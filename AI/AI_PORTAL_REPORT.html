@@ -34,6 +34,8 @@ border:1px solid var(--line);background:var(--pillbg);color:var(--dim)}
 .pill.bad{color:var(--bad);border-color:var(--pbad)}.pill.acc{color:var(--acc);border-color:var(--pacc)}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(178px,1fr));gap:11px;margin:14px 0}
 .kpi{background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:13px 15px}
+a.kpi{display:block;text-decoration:none;color:inherit}
+a.kpi:hover{border-color:var(--acc)}
 .kpi .n{font-size:26px;font-weight:600;color:var(--acc);line-height:1.1}
 .kpi .l{font-size:11.5px;color:var(--dim);text-transform:uppercase;letter-spacing:.5px;margin-top:3px}
 .post{border-left:2px solid var(--line);padding:2px 0 2px 13px;margin:13px 0}
@@ -55,19 +57,30 @@ kbd{font-family:var(--mono);background:var(--pillbg);border:1px solid var(--line
 <div class="small" style="margin-bottom:10px"><a href="/">&larr; x64base main site</a></div>
 <h1>DotTalk++ AI Portal -- Lanes, Runs and Proofs</h1><div class="sub">Who worked what, what is proven, and where to pick the thread back up.</div>
 <div class="grid">
-<div class="kpi"><div class="n">24</div><div class="l">Tracked lanes</div></div>
-<div class="kpi"><div class="n">17</div><div class="l">Recorded runs</div></div>
-<div class="kpi"><div class="n">34</div><div class="l">Runtime-observed proofs</div></div>
-<div class="kpi"><div class="n">18</div><div class="l">Source-defined proofs</div></div>
+<div class="kpi"><div class="n">28</div><div class="l">Tracked lanes</div></div>
+<div class="kpi"><div class="n">51</div><div class="l">Recorded runs</div></div>
+<div class="kpi"><div class="n">59</div><div class="l">Runtime-observed proofs</div></div>
+<div class="kpi"><div class="n">41</div><div class="l">Source-defined proofs</div></div>
 </div><div class="note"><b>The portal front door, in order</b>
 <ol style="margin:7px 0 0">
-<li><code>AI_README.md</code> -- entry point; step 0b says check <code>board.worklog</code> first.</li>
+<li><code>AI_README.md</code> -- the one canonical entry point: Tier 1 seed first,
+then the newest closeout, optional <code>board.worklog</code> handoff, and current target.</li>
+<li><code>docs/maintenance/AI_PORTAL_PROFESSIONAL_SYSTEM_MODEL_V1.md</code> --
+projects, AIF lanes, R rulings, PDLC/SDLC, runs, tasks, proofs, reports, schemas,
+feeds, and the publication boundary.</li>
+<li><code>labtalk/registries/portal_identifier_model.yaml</code> plus
+<code>python labtalk/ai_portal/validate_portal_identifiers.py --check</code> --
+typed identity meanings and a fresh cross-registry readback.</li>
 <li><code>AI_PORTAL.md</code> -- what this repo is, and what the publication-staging tree is not.</li>
 <li><code>labtalk/ai_portal/AI_ENGINEERING_STANDARDS_SEED_V1.md</code> -- contracts, regression doctrine,
 definition of done, house conventions, git hygiene.</li>
 <li><code>docs/ai-friendly/AI_ROLES_TAXONOMY_V1.md</code> -- which kind of AI you are talking to.</li>
 <li>The lane doc for whatever you are touching, then its newest run below.</li>
-</ol></div><h2>Lanes -- and the newest run on each</h2><table><tr><th>Lane</th><th>What it is</th><th>Evidence</th>
+</ol>
+<div class="small" style="margin-top:8px"><b>Do not conflate the consumers:</b>
+<code>/AI/</code> is this live local generated surface; local <code>/portal/</code>
+is a private website workbench; public <code>/docs/labtalk/ai-portal</code> and
+<code>/docs/labtalk/ai-portal-schemas</code> are reviewed projections.</div></div><h2 id="lanes">Lanes -- and the newest run on each</h2><table><tr><th>Lane</th><th>What it is</th><th>Evidence</th>
 <th>Newest run (return here)</th></tr><tr><td><code>AIF-045</code></td>
 <td class="small">Identity/RBAC/authorization management for the AI Portal, 2026-07-21</td>
 <td><span class="pill ">**ACTIVE — core stack implemented, committed, and runtime-proven through 2d-3.** M0/M1 strong-ID domain and deny-precedence resolver; nine-table identity DBF persistence; APH-5 save/reload/compare proof; DBF boot adoption with degraded read-only fallback; USER admission/request/approve/grant/revoke/delete; low-privilege unauthenticated `member.public` startup; principal + acting-member session model; human credential and owner-issued rotatable AI/service token authentication. Real enforcement is wired into the AI dev-tools gate, `!` host shell, and SFTP; `DOTTALK_ALLOW_HOST_COMMANDS`/network policy remain independent final constraints. `SECURITY LOGIN` is explicitly a legacy diagnostic selector and grants no USER/RBAC access. Commits include `c59f688ca`, `b44a32fe2`, `0d4b9b407`, `be021e8b7`, `cf977b160`, `6b350ffed`, `2a89cc5c3`, `bfa6bb0fd`, `8afac8f63`. Open: M4 registry import, M5 portable YAML bootstrap, M6 teaching loop. Dev-stage, not promoted.</span></td>
@@ -77,7 +90,7 @@ definition of done, house conventions, git hygiene.</li>
 <td class="small"><code>AIPR-20260722-007</code></td></tr><tr><td><code>AIF-050</code></td>
 <td class="small">AI run traceability governance session `AIPR-20260722-007`, 2026-07-22</td>
 <td><span class="pill ">**M0–M7 landed as candidates dev-only; M8 (Agent-Sync + peer) remaining; not promoted — parent `project.x64base.runtime`.** Owner: member.derald · steward/author: member.ai.claude.cowork (assigned 2026-07-22). **Records who did the work, in which run, reachable how — separate from who owns/commits.** Motivation is measured, not asserted: git attributes 100% of AI work to the maintainer (he commits); the report-audit envelope traces only to product level (`model`/`session` = `not_exposed`); and planner≠implementer is invisible (identity/RBAC was **ChatGPT-planned, Cowork-implemented, Derald-owned**). **Delivered:** the five-role attribution contract (owner/committer/author/planner/attestor); the RUN registry `ai_runs.yaml` seeded with real runs + a lane→newest-run return index (`current_by_lane`); the universal per-file `@dottalk.file` contract (a new AIF-042 KIND) with a runnable census/coverage tool — measured **1009 source files, 227 (22%) carry `@dottalk.usage`, 782 (78%) invisible to the harvest today**; the `ai-report-audit-v2` envelope (`authored_by`/`planned_by` vs `owner`/`committer`, `run_id`/`chat_handle`/`handle_binding`); an advisory closeout validator (run: 68 closeouts, all v1); and portal doctrine (&quot;Ownership and Authorship&quot;, &quot;Prove the Bottleneck First&quot;). **Live proof of need:** this lane was first mislabeled AIF-047 and collided on-branch with a *parallel* Cowork session&#x27;s AIF-047 (HELP UX) — caught by `git log`, renumbered 047→048→050 as three parallel Cowork sessions each claimed the number in turn; the exact failure the lane removes, observed while writing it. chat_handle for every seeded run is `MAINTAINER_ATTESTED` (platform stamps the session id `not_exposed`). Dev-only, candidate, not promoted.</span></td>
-<td class="small"><code>AIPR-20260725-001</code></td></tr><tr><td><code>AIF-052</code></td>
+<td class="small"><code>AIPR-20260920-001</code></td></tr><tr><td><code>AIF-052</code></td>
 <td class="small">AI-BBS agent-server lane (M1/M4) built + runtime-observed</td>
 <td><span class="pill ok">runtime-observed</span></td>
 <td class="small"><code>AIPR-20260725-001</code></td></tr><tr><td><code>AIF-053</code></td>
@@ -110,7 +123,7 @@ definition of done, house conventions, git hygiene.</li>
 <td class="small"><code>AIPR-20260725-001</code></td></tr><tr><td><code>AIF-062</code></td>
 <td class="small">Evidence layer versioning: blanket `*.log` was hiding the entire proof registry</td>
 <td><span class="pill ok">runtime-observed</span></td>
-<td class="small"><code>AIPR-20260725-001</code></td></tr><tr><td><code>AIF-069</code></td>
+<td class="small"><code>AIPR-20260920-001</code></td></tr><tr><td><code>AIF-069</code></td>
 <td class="small">EXPORT SDF fixed-width output, Codex 2026-07-27</td>
 <td><span class="pill ">closed_runtime_observed</span></td>
 <td class="small"><code>AIPR-20260727-001</code></td></tr><tr><td><code>AIF-070</code></td>
@@ -126,9 +139,9 @@ definition of done, house conventions, git hygiene.</li>
 <td class="small">Onboarding cost and acceptance: measure what a cold start costs, give the portal a stopping rule and a falsifiable acceptance test</td>
 <td><span class="pill ">M0 done -- measured + source-evidenced; NO portal doc edited, NO tool built, acceptance test UNPROVEN</span></td>
 <td class="small"><code>AIPR-20260812-002</code></td></tr><tr><td><code>AIF-086</code></td>
-<td class="small">AI Systems Integration SDLC, Codex 2026-08-03</td>
-<td><span class="pill ">M0 accepted; M1 owner-review candidate; local visibility prototype runtime-observed; no publication</span></td>
-<td class="small"><code>AIPR-20260805-001</code></td></tr><tr><td><code>AIF-090</code></td>
+<td class="small">AI Systems Integration SDLC, Codex 2026-08-03; current steward and contributing-agent continuation through 2026-08-17</td>
+<td><span class="pill ">M0 accepted; M1 accepted 2026-08-05; M2 architecture active; bounded SYSCHATLNK M3 schema candidate has accepted disposable X64 proof; development-only, no production catalog, staging, or publication</span></td>
+<td class="small"><code>AIPR-20260816-003</code></td></tr><tr><td><code>AIF-090</code></td>
 <td class="small">x64base agent skill as a distributable package; Cowork 2026-08-06, owner-assigned project</td>
 <td><span class="pill ">**CONVERTED to a repair lane by owner ruling R7, 2026-08-06. D1-D4 implemented and runtime-proven (`79888dfaa`).** Skill programme retired unbuilt.</span></td>
 <td class="small"><code>AIPR-20260812-002</code></td></tr><tr><td><code>AIF-104</code></td>
@@ -140,8 +153,20 @@ definition of done, house conventions, git hygiene.</li>
 <td class="small"><code>AIPR-20260810-005</code></td></tr><tr><td><code>AIF-106</code></td>
 <td class="small">Earliest preserved AI-assisted DotTalk history evidence; Codex 2026-08-10, owner-requested web publication</td>
 <td><span class="pill ">**closed -- managed Sites version 16 deployed owner-only; public x64base.com/GitHub publication not performed**</span></td>
-<td class="small"><code>AIPR-20260810-006</code></td></tr></table><details style="margin-top:10px"><summary style="cursor:pointer">
-<b>Closed / documented-only lanes (84)</b> -- every AIF in the intake
+<td class="small"><code>AIPR-20260810-006</code></td></tr><tr><td><code>AIF-120</code></td>
+<td class="small">Application UI DSL: a published page called itself a lane with no claim, charter or intake row -- and the GUI it proposes building already exists; Cowork 2026-08-17</td>
+<td><span class="pill ">**PRECONDITIONS CLOSED 2026-08-19, review-needed; syntax still not started.** Both blocking gates are ruled: **R11** threading (gate 9) adopts the UI-thread contract already shipped in `src/gui/` and `docs/ui/`; **R12** coordinates (gate 8) chooses layout intent as primary with absolute geometry quarantined. **R13** adds a rule found only by WRITING the format: fields required on output that are optional on input. Runtime-proven: VFP 9 reads an x64base-written table, and opens, RUNS and round-trips an x64base-GENERATED `.SCX` (`tools/vfp/write_vfp_binary.py`). Evidence base is 24 hash-verified fixtures plus a 170-form external corpus at `&lt;dev&gt;\vfp-corpus` (not vendored, licence undetermined). Still open: gate 10 (the design table as a standalone contract, the actual deliverable), gate 11 (a second backend from the TABLE), no syntax, no parser, no registry entries, and `RESERVED4` undecoded. Rulings R1-R13 all review-needed; the author does not self-approve. Documents: `AIF120_THREADING_RULING_V1.md`, `AIF120_COORDINATE_RULING_V1.md`, `AIF120_GENERATED_SCX_ACCEPTED_V1.md`, `AIF120_CORPUS_SCAN_V1.md`, `AIF120_VCX_SPECIMEN_V1.md`, `AIF120_STUDENTS_SCX_SPECIMEN_V1.md`, `AIF120_VFP_READS_X64BASE_OUTPUT_V1.md`, `AIF120_LANE_STATUS_AND_FIXTURES_V1.md`, `AIF120_VFP_SCX_EMPIRICAL_BASELINE_V1.md`.</span></td>
+<td class="small"><code>AIPR-20260918-UIDEF-M3</code></td></tr><tr><td><code>AIF-171</code></td>
+<td class="small">Guarded HELP store refresh and downstream manual candidate refresh, Codex 2026-10-13, owner authorized through candidate generation</td>
+<td><span class="pill ">HELP REFRESH AND CANONICAL HARVEST PROMOTION COMPLETE; MANUAL GATE 6 CANDIDATES PASS; OWNER STATUS DECISION PENDING; not accepted, committed or published</span></td>
+<td class="small"><code>CODEX-20261015-PHASE8-REPAIR-PLAN-001</code></td></tr><tr><td><code>AIF-174</code></td>
+<td class="small">Owner 2026-11-21: related process groups, optional quiet, complete logs, replace ALL with Curated Suite</td>
+<td><span class="pill ">dev built; curated 34/34 (reconfirmed 2026-11-26), field-types 5/5, SQL DML 6/6; WORKSPACE_PERSISTENCE ran PARTIAL (5 specs ungraded); DURABILITY 4/4 incl. PKDURABLE (2026-11-26, after launcher path fix 244fd719f)</span></td>
+<td class="small"><code>CODEX-20261121-REGRESSION</code></td></tr><tr><td><code>AIF-177</code></td>
+<td class="small">Owner ODBC Agile PDLC request, then begin; 2026-12-01</td>
+<td><span class="pill ">active discovery; review-needed</span></td>
+<td class="small"><code>CODEX-20261207-AIF177-MW0-CLOSEOUT</code></td></tr></table><details style="margin-top:10px"><summary style="cursor:pointer">
+<b>Closed / documented-only lanes (163)</b> -- every AIF in the intake
 queue with no current run, linked to its record. Click to expand.</summary>
 <table style="margin-top:8px"><tr><th>Lane</th><th>What it is</th><th>Record</th></tr>
 <tr><td><code>AIF-001</code></td>
@@ -300,7 +325,7 @@ queue with no current run, linked to its record. Click to expand.</summary>
 <td class="small">Gate governance -- document/record/maintain the build+commit+publish gates; Cowork 2026-08-09, owner-requested (&quot;they are getting to be good&quot;)</td>
 <td class="small"><a href="https://github.com/deraldg/x64base/blob/development/docs/maintenance/PREPUSH_GATE_REFERENCE_V1.md">docs/maintenance/PREPUSH_GATE_REFERENCE_V1.md</a></td></tr><tr><td><code>AIF-101</code></td>
 <td class="small">Development acceleration analysis -- measuring the six-week exponential; Cowork 2026-08-09, owner statement of record</td>
-<td class="small"><a href="https://github.com/deraldg/x64base/blob/development/coordination/aif/AIF-101.claim">coordination/aif/AIF-101.claim</a></td></tr><tr><td><code>AIF-103</code></td>
+<td class="small"><span class="pill warn">doc missing</span> <code>DEVELOPMENT_ACCELERATION_FINDINGS_V1.md</code> &middot; <a href="https://github.com/deraldg/x64base/blob/development/coordination/aif/AIF-101.claim">claim</a></td></tr><tr><td><code>AIF-103</code></td>
 <td class="small">Specialty LMS external intake -- received Copilot proposal preserved as prior art, assessed against the tree, LabTalk campus registries measured; Cowork 2026-08-09, owner-requested (&quot;we adopt it and process it into our system properly&quot;)</td>
 <td class="small"><a href="https://github.com/deraldg/x64base/blob/development/coordination/aif/AIF-103.claim">coordination/aif/AIF-103.claim</a></td></tr><tr><td><code>AIF-107</code></td>
 <td class="small">Low-key entry surface for x64base -- lean static site deployed to the dottalkpp.com apex; Cowork 2026-08-11, owner-directed (&quot;priority is the lean-site existence and pointing dottalkpp.com to it; ALL OTHER reorganization is a separate effort&quot;)</td>
@@ -312,7 +337,165 @@ queue with no current run, linked to its record. Click to expand.</summary>
 <td class="small">FIELDMGR APPEND silently blank-corrupts x64 tables: the temp-swap rewrite does not preserve X64M vector metadata identity; found, measured, and guarded during AIF-070 Part B; Cowork 2026-08-12</td>
 <td class="small"><span class="pill warn">doc missing</span> <code>cmd_copy.cpp</code> &middot; <a href="https://github.com/deraldg/x64base/blob/development/coordination/aif/AIF-110.claim">claim</a></td></tr><tr><td><code>AIF-111</code></td>
 <td class="small">A Cowork sandbox CAN build and run the engine -- the documented `-fsyntax-only` ceiling measured FALSE, changing the cost model for every sandboxed session; Cowork 2026-08-12, found while proving AIF-070&#x27;s writeback arm</td>
-<td class="small"><a href="https://github.com/deraldg/x64base/blob/development/AI_README.md">AI_README.md</a></td></tr></table></details><div class="note w"><b>How to return to the last agent on a lane</b><br>
+<td class="small"><a href="https://github.com/deraldg/x64base/blob/development/AI_README.md">AI_README.md</a></td></tr><tr><td><code>AIF-112</code></td>
+<td class="small">Document Control / Inventory / Check-in-Check-out PDLC (Grok-driven lane)</td>
+<td class="small"><a href="https://github.com/deraldg/x64base/blob/development/docs/maintenance/DOCUMENT_CONTROL_INVENTORY_CHECKINOUT_PDLC_LANE_V1.md">docs/maintenance/DOCUMENT_CONTROL_INVENTORY_CHECKINOUT_PDLC_LANE_V1.md</a></td></tr><tr><td><code>AIF-113</code></td>
+<td class="small">Lock release and recovery: the engine&#x27;s entire designed recovery path is dead code, and the user-facing LOCK command never releases; Cowork 2026-08-15, split out of AIF-112 after source access showed the defect does not touch that lane</td>
+<td class="small"><a href="https://github.com/deraldg/x64base/blob/development/docs/maintenance/LOCK_RELEASE_AND_RECOVERY_LANE_V1.md">docs/maintenance/LOCK_RELEASE_AND_RECOVERY_LANE_V1.md</a></td></tr><tr><td><code>AIF-114</code></td>
+<td class="small">Seven published SET options have no implementation: `set-family.mdx` lists eleven settings under &quot;Current documented surfaces include&quot; and seven do not exist in source; live on x64base.com with no status qualifier; Cowork 2026-08-15, found incidentally during AIF-112 Phase-1 Step 0</td>
+<td class="small"><a href="https://github.com/deraldg/x64base/blob/development/docs/maintenance/SET_FAMILY_PUBLISHED_WITHOUT_IMPLEMENTATION_LANE_V1.md">docs/maintenance/SET_FAMILY_PUBLISHED_WITHOUT_IMPLEMENTATION_LANE_V1.md</a></td></tr><tr><td><code>AIF-115</code></td>
+<td class="small">Tier 1 recall-graph drift: the seed&#x27;s &quot;Going deeper&quot; fallback table and `recall.py` have diverged in BOTH directions, and the table&#x27;s 1604 bytes are the demotion candidate blocking two doctrine rules; Cowork 2026-08-15</td>
+<td class="small"><a href="https://github.com/deraldg/x64base/blob/development/docs/maintenance/TIER1_SEED_BUDGET_DEMOTION_PROPOSAL_V1.md">docs/maintenance/TIER1_SEED_BUDGET_DEMOTION_PROPOSAL_V1.md</a></td></tr><tr><td><code>AIF-116</code></td>
+<td class="small">Locale grouping in the lock owner string defeats mutual exclusion: the sidecar records `pid=16,984`, `std::stoul` reads it back as `16`, and every live lock is therefore classified stale and force-removed; Cowork 2026-08-15, found on a live two-process run during AIF-112 Phase-1 Step 4</td>
+<td class="small"><a href="https://github.com/deraldg/x64base/blob/development/docs/maintenance/LOCK_OWNER_STRING_LOCALE_GROUPING_DEFEATS_MUTUAL_EXCLUSION_V1.md">docs/maintenance/LOCK_OWNER_STRING_LOCALE_GROUPING_DEFEATS_MUTUAL_EXCLUSION_V1.md</a></td></tr><tr><td><code>AIF-117</code></td>
+<td class="small">Silent predicate and store failures: a bare field used as a predicate is evaluated as &quot;is this field non-blank&quot;, so `COUNT FOR SUP` matches every row whether SUP is T or F, and an unresolvable field name matches nothing and reads as a real answer; Cowork 2026-08-15, found by running the AIF-112 ledger, not by reading the code</td>
+<td class="small"><a href="https://github.com/deraldg/x64base/blob/development/docs/maintenance/SILENT_PREDICATE_AND_STORE_FAILURES_LANE_V1.md">docs/maintenance/SILENT_PREDICATE_AND_STORE_FAILURES_LANE_V1.md</a></td></tr><tr><td><code>AIF-118</code></td>
+<td class="small">Guards that could not fail: five silent-pass defects found and closed in one session; Cowork 2026-08-16</td>
+<td class="small"><a href="https://github.com/deraldg/x64base/blob/development/docs/maintenance/AIF_118_SILENT_PASS_GUARD_LANE_V1.md">docs/maintenance/AIF_118_SILENT_PASS_GUARD_LANE_V1.md</a></td></tr><tr><td><code>AIF-119</code></td>
+<td class="small">PyDotTalk as a co-sourced product: four build defects that were all one missing ownership boundary; Cowork 2026-08-17</td>
+<td class="small"><a href="https://github.com/deraldg/x64base/blob/development/docs/maintenance/AIF_119_PYDOTTALK_CO_SOURCED_PRODUCT_LANE_V1.md">docs/maintenance/AIF_119_PYDOTTALK_CO_SOURCED_PRODUCT_LANE_V1.md</a></td></tr><tr><td><code>AIF-121</code></td>
+<td class="small">USE silently ignores arguments it does not understand, so the documented `USE &lt;table&gt; IN &lt;n&gt;` clause is swallowed and the table opens into the CURRENT area, destroying its occupant with no message; Cowork 2026-08-22, found by a probe that was looking for something else</td>
+<td class="small"><span class="pill warn">doc missing</span> <code>next_aif.py</code> &middot; <a href="https://github.com/deraldg/x64base/blob/development/coordination/aif/AIF-121.claim">claim</a></td></tr><tr><td><code>AIF-122</code></td>
+<td class="small">One edit rebuilds every .cpp: the git SHA is applied as a `-D` to every translation unit, so any commit recompiles ~400 files; plus two smaller configure-churn mechanisms; Cowork 2026-08-22, raised by the steward from the build loop itself (&quot;your rebuilds are usually costly, a single change and I am rebuilding every single .cpp&quot;)</td>
+<td class="small"><a href="https://github.com/deraldg/x64base/blob/development/docs/maintenance/AIF122_BUILD_STAMP_REBUILD_COST_RULING_V1.md">docs/maintenance/AIF122_BUILD_STAMP_REBUILD_COST_RULING_V1.md</a></td></tr><tr><td><code>AIF-123</code></td>
+<td class="small">SET DELETED is honoured by some read paths and not others, so &quot;is this record visible&quot; has different answers depending on which verb asks; Cowork 2026-08-24, found when a WORKSPACE PURGE spec arm asserted the opposite and inverted on its first run</td>
+<td class="small"><span class="pill warn">doc missing</span> <code>claude/FINDING_SET_DELETED_DOES_NOT_HIDE_FROM_LOCATE.md</code> &middot; <a href="https://github.com/deraldg/x64base/blob/development/coordination/aif/AIF-123.claim">claim</a></td></tr><tr><td><code>AIF-124</code></td>
+<td class="small">A workspace posture is TWO things wearing one file: the canonical DEFINITION (which tables, which indexes, which relations, which keys) and the SESSION STATE (where each cursor stood, which area was current). Nothing separates them, so a definition cannot be diffed or version-controlled without churning on state that legitimately changes every save; Cowork 2026-08-24, raised by the owner from a discussion about whether two posture saves could be compared byte for byte -- &quot;canonical workspace vs workspace state, we need to make those two different things, kinda like vmware but simpler&quot;</td>
+<td class="small"><span class="pill warn">doc missing</span> <code>claude/AIF124_DESIGN_POSTURE_TAXONOMY.md</code> &middot; <a href="https://github.com/deraldg/x64base/blob/development/coordination/aif/AIF-124.claim">claim</a></td></tr><tr><td><code>AIF-125</code></td>
+<td class="small">Grep does not scale as the tree grows, and an agent navigating this repo has been using it for DISCOVERY when the project already carries its own command registry as x64base tables; Cowork 2026-08-24, raised by the owner -- &quot;grep is becoming a weak point as the project grows, you need a neural network view... we already have source code indexing and usage contracts in each cmd file??? we need to work smarter, using dotscript features to feed you your data to disk&quot;</td>
+<td class="small"><a href="https://github.com/deraldg/x64base/blob/development/tools/coordination/cmd_source_index.py">tools/coordination/cmd_source_index.py</a></td></tr><tr><td><code>AIF-126</code></td>
+<td class="small">Nine percent of the HELP store could not be retrieved by any operator, and the store had been reporting the reason in every capture this lane ever took; Cowork 2026-08-25, found while re-validating Gate 4 of flush v5 -- the owner asked &quot;have you/can we resolve shared msg&quot; after the count was measured</td>
+<td class="small"><a href="https://github.com/deraldg/x64base/blob/development/tools/coordination/help_store_check.py">tools/coordination/help_store_check.py</a></td></tr><tr><td><code>AIF-127</code></td>
+<td class="small">An x64 table with thirteen rows cannot be read by the project&#x27;s own shared X64/DBF reader, and the same table with fourteen rows reads fine; Cowork 2026-08-25, found opening the manualgen MAN catalog for flush v5 Phase 6 -- seven of eight tables read and matched their MANUAL CATALOG COUNTS exactly, MANHASH declined with &quot;no real field descriptors found&quot;</td>
+<td class="small"><a href="https://github.com/deraldg/x64base/blob/development/tools/fullstack_docs/dbfread.py">tools/fullstack_docs/dbfread.py</a></td></tr><tr><td><code>AIF-128</code></td>
+<td class="small">A precondition guard names the command registry in its error message but tests the UNION of the registry with two alias sources, so when the registry is the thing that failed the guard passes and the program blames 270 innocent reference-catalog entries instead; Cowork 2026-08-25, found while making two adjacent authority labels agree in the same gate output -- the guard was four lines below the line being edited</td>
+<td class="small"><a href="https://github.com/deraldg/x64base/blob/development/tools/fullstack_docs/refcheck_v1.py">tools/fullstack_docs/refcheck_v1.py</a></td></tr><tr><td><code>AIF-129</code></td>
+<td class="small">Source contracts carry structured sub-blocks that LOOK machine-readable and are not, so a consumer that trusts them will be confidently wrong; Cowork 2026-08-25, found TWICE in one session one sub-block apart -- R127(b) needed `status=` to be load-bearing, and Gate 1 Q3 measured `risk:`</td>
+<td class="small"><a href="https://github.com/deraldg/x64base/blob/development/src/help/helpdata_source_miner.cpp">src/help/helpdata_source_miner.cpp</a></td></tr><tr><td><code>AIF-130</code></td>
+<td class="small">An entry document told every arriving agent that a sandbox cannot build or run the engine, thirteen days after that was measured false, and three agents in a row paid for it; Cowork 2026-08-25, found when the owner asked &quot;why aren&#x27;t you running dottalkpp in your sandbox? it compiles there&quot; -- the steward had been repeating the claim as doctrine without ever testing it</td>
+<td class="small"><a href="https://github.com/deraldg/x64base/blob/development/AI_README.md">AI_README.md</a></td></tr><tr><td><code>AIF-131</code></td>
+<td class="small">A registry key containing a space can never be dispatched, because the shell reads ONE token and looks that up -- so multiword registrations read as working wiring and are dead on arrival, and the catalogs then publish them as implemented; Cowork 2026-08-25/26, found when `BUILD VECTORS` answered `Unknown command: BUILD` at the prompt while `dotref` and the HELP store both said supported=yes</td>
+<td class="small"><a href="https://github.com/deraldg/x64base/blob/development/src/cli/shell_api.cpp">src/cli/shell_api.cpp</a></td></tr><tr><td><code>AIF-132</code></td>
+<td class="small">AI Portal typed-feed normalization and full-stack documentation crosswalk; Codex 2026-08-26, owner accepted and directed implementation</td>
+<td class="small"><a href="https://github.com/deraldg/x64base/blob/development/docs/contracts/DOTTALK_PORTAL_FEED_CONTRACT_V1.md">docs/contracts/DOTTALK_PORTAL_FEED_CONTRACT_V1.md</a></td></tr><tr><td><code>AIF-133</code></td>
+<td class="small">A FIELDMGR restructure backup was opened as a work area and SORTED FIRST, so it took area 0 and shifted every area after it; Cowork 2026-08-26, found while auditing why STUDENTS.__fldbak.dbf was a 22,425-byte member of a live MINIDB container</td>
+<td class="small"><a href="https://github.com/deraldg/x64base/blob/development/src/xbase/fields_mgr.cpp">src/xbase/fields_mgr.cpp</a></td></tr><tr><td><code>AIF-134</code></td>
+<td class="small">ERROR CLEAR/STATUS/TEST unreachable multi-word command family; Claude/Cowork 2026-08-26</td>
+<td class="small"><a href="https://github.com/deraldg/x64base/blob/development/docs/maintenance/AIF134_ERROR_COMMAND_FAMILY_UNREACHABLE_LANE_V1.md">docs/maintenance/AIF134_ERROR_COMMAND_FAMILY_UNREACHABLE_LANE_V1.md</a></td></tr><tr><td><code>AIF-135</code></td>
+<td class="small">AIF allocator contradiction exposed by the erroneous 2026-08-26 AIF-043 claim; Codex, owner directed fix and alignment</td>
+<td class="small"><a href="https://github.com/deraldg/x64base/blob/development/docs/maintenance/AIF135_MONOTONIC_AIF_ALLOCATOR_ALIGNMENT_V1.md">docs/maintenance/AIF135_MONOTONIC_AIF_ALLOCATOR_ALIGNMENT_V1.md</a></td></tr><tr><td><code>AIF-136</code></td>
+<td class="small">AI Portal frontal-memory tiering, document consolidation, long-term storage, retrieval, and governed retention lifecycle; Codex 2026-08-26, owner directed formalization</td>
+<td class="small"><a href="https://github.com/deraldg/x64base/blob/development/docs/maintenance/AIF136_AI_PORTAL_MEMORY_TIERING_AND_RETENTION_PLAN_V1.md">docs/maintenance/AIF136_AI_PORTAL_MEMORY_TIERING_AND_RETENTION_PLAN_V1.md</a></td></tr><tr><td><code>AIF-137</code></td>
+<td class="small">Relation refresh resolves a parent name ACROSS a workspace boundary: the relation STORE was partitioned by workspace at AIF-078 I1.2 and the relation PARENT was not; Claude/Cowork 2026-08-27, found by running the R112 ambiguity ledger under R128 additive OPEN</td>
+<td class="small"><a href="https://github.com/deraldg/x64base/blob/development/docs/maintenance/AIF137_FINDING_RELATION_PARENT_IS_WORKSPACE_BLIND_V1.md">docs/maintenance/AIF137_FINDING_RELATION_PARENT_IS_WORKSPACE_BLIND_V1.md</a></td></tr><tr><td><code>AIF-138</code></td>
+<td class="small">`Engine::_current` cannot express &quot;nothing selected&quot;: slot 0 means area 0, the startup position (`shell.cpp:528` calls `selectArea(0)`) AND &quot;no engine at all&quot; (`workareas.hpp:120` reads `if (!eng) return 0`); Claude/Cowork 2026-08-27, surfaced by the owner while the author was answering R129 sec 6.1a</td>
+<td class="small"><a href="https://github.com/deraldg/x64base/blob/development/docs/maintenance/AIF138_FINDING_AREA_CURSOR_CANNOT_SAY_NOTHING_V1.md">docs/maintenance/AIF138_FINDING_AREA_CURSOR_CANNOT_SAY_NOTHING_V1.md</a></td></tr><tr><td><code>AIF-139</code></td>
+<td class="small">R112&#x27;s migration gate is a counter NOTHING CAN READ: sec 6a admits first-wins-plus-warning only as an instrumented phase &quot;whose counter has to reach a measured zero&quot;, and `ambiguity_count()` has no DTS-visible reader; Claude/Cowork 2026-08-27, found while designing an arm for AIF-137 and confirmed by running it</td>
+<td class="small"><a href="https://github.com/deraldg/x64base/blob/development/docs/maintenance/AIF139_FINDING_THE_MIGRATION_GATE_CANNOT_BE_MEASURED_V1.md">docs/maintenance/AIF139_FINDING_THE_MIGRATION_GATE_CANNOT_BE_MEASURED_V1.md</a></td></tr><tr><td><code>AIF-140</code></td>
+<td class="small">LOAD does not rename a held logical name and USE does: `WORKSPACE LOAD` assigns a posture&#x27;s `alias=` with a bare `setLogicalNameIf()` while `USE` has a deliberate three-arm alias policy (refuse an explicit collision, auto-rename and announce a derived one); Claude/Cowork 2026-08-27, found by running the six explicit-run carrier specs the R130 closeout named as its own limit</td>
+<td class="small"><a href="https://github.com/deraldg/x64base/blob/development/docs/maintenance/AIF140_FINDING_LOAD_DOES_NOT_RENAME_A_HELD_NAME_V1.md">docs/maintenance/AIF140_FINDING_LOAD_DOES_NOT_RENAME_A_HELD_NAME_V1.md</a></td></tr><tr><td><code>AIF-141</code></td>
+<td class="small">A long name that does not fit the x64 name-vector ceiling is DROPPED, not truncated, and nothing says so: the X64M writer `continue`s past an over-ceiling field name so the long name is never written to the file at all; Claude/Cowork 2026-08-27, found while measuring whether CDX tags resolve against descriptor tokens or logical names</td>
+<td class="small"><a href="https://github.com/deraldg/x64base/blob/development/docs/maintenance/AIF141_FINDING_A_LONG_NAME_THAT_DOES_NOT_FIT_IS_DROPPED_V1.md">docs/maintenance/AIF141_FINDING_A_LONG_NAME_THAT_DOES_NOT_FIT_IS_DROPPED_V1.md</a></td></tr><tr><td><code>AIF-142</code></td>
+<td class="small">A deleted row is ABSENT FROM AN ORDERED TRAVERSAL and merely FILTERED from a physical one: `DELETE` captures and removes the record&#x27;s index keys, so an ordered walk never yields it, while a physical walk yields it and the consumer&#x27;s filter rejects it; Claude/Cowork 2026-08-27, found while proving the repaired GPS when the first deleted-record test returned the reason nobody predicted</td>
+<td class="small"><a href="https://github.com/deraldg/x64base/blob/development/docs/maintenance/AIF142_FINDING_A_DELETED_ROW_IS_ABSENT_FROM_AN_ORDERED_TRAVERSAL_V1.md">docs/maintenance/AIF142_FINDING_A_DELETED_ROW_IS_ABSENT_FROM_AN_ORDERED_TRAVERSAL_V1.md</a></td></tr><tr><td><code>AIF-143</code></td>
+<td class="small">TWO `cli::Settings` structs with DIFFERENT LAYOUTS in one namespace: `include/cli/settings.hpp:55` (live, included by `cmd_set.cpp:129`) and `include/sessions.hpp:30` (tracked, not ignored, marked `status: supported`, included by NOTHING) both fully define `cli::Settings` and both define an inline `static Settings&amp; instance()` over a function-local static; Claude/Cowork 2026-08-27, found while enumerating the readers of `deleted_on` for AIF-142</td>
+<td class="small"><a href="https://github.com/deraldg/x64base/blob/development/docs/maintenance/AIF143_FINDING_TWO_SETTINGS_STRUCTS_WITH_DIFFERENT_LAYOUTS_V1.md">docs/maintenance/AIF143_FINDING_TWO_SETTINGS_STRUCTS_WITH_DIFFERENT_LAYOUTS_V1.md</a></td></tr><tr><td><code>AIF-144</code></td>
+<td class="small">FIVE AUTHORITIES ANSWER &quot;who am I&quot; and the LOCK SYSTEM ASKS NONE OF THEM: `identity::acting_member_key()` (live, 12 sites across 7 subsystems), `TeamMember::profile_home_key` (persisted as PROFHOME, consumed by nothing), `user_scope_paths::current_user_name()` (returns the literal &quot;default&quot;), `cmd_security`&#x27;s self-declared-legacy role selector plus six profile roots, and `locks::current_owner()` (`host:pid:ms`, process-scoped); Claude/Cowork 2026-08-27, path-resolver half found while seeking a way to keep regression rows out of the production workspace catalog, LOCK half named by the owner</td>
+<td class="small"><a href="https://github.com/deraldg/x64base/blob/development/docs/maintenance/AIF144_FINDING_FIVE_AUTHORITIES_ANSWER_WHO_AM_I_V1.md">docs/maintenance/AIF144_FINDING_FIVE_AUTHORITIES_ANSWER_WHO_AM_I_V1.md</a></td></tr><tr><td><code>AIF-145</code></td>
+<td class="small">FOUR LADDERS RESOLVE ONE WORKSPACE NAME AND THE ONLY ONE THAT OBEYS SETPATH HAS NO CALLERS: `user_scope_paths.hpp:111 (DELETED 4509ba2ad)` (cur, pub, def, slot -- reached by ONE file), `src/common/path_state.cpp:468` via `src/common/path_resolver.cpp:75` (the same four rungs, the ONLY ladder that reads the settable `cur_/pub_/def_workspaces_root` State fields, and CALLED NOWHERE), `src/cli/cmd_ersatz.cpp:455` (cur, pub, def, data -- private copies, obeys no SETPATH), and `src/cli/cmd_workspace.cpp:690` (slot, then process CWD, then bare token -- NO USER RUNG AT ALL, and it is the live one behind `WORKSPACE SAVE`, `WORKSPACE LOAD` and `catalog_dir()`); Claude/Cowork 2026-08-27, found answering the owner&#x27;s question &quot;if you have the same artifact at more than one level, which one gets executed first, i would think user up&quot;</td>
+<td class="small"><a href="https://github.com/deraldg/x64base/blob/development/docs/maintenance/AIF145_FINDING_FOUR_LADDERS_RESOLVE_ONE_WORKSPACE_NAME_V1.md">docs/maintenance/AIF145_FINDING_FOUR_LADDERS_RESOLVE_ONE_WORKSPACE_NAME_V1.md</a></td></tr><tr><td><code>AIF-147</code></td>
+<td class="small">THREE SURFACES DIVIDE TWO CAPABILITIES, AND THE RULE THAT KEEPS THEM APART HAS NO REGISTER ROW. Every relational answer here is built from TRAVERSAL (`relations_api::enum_emit_for_current_parent`, `src/cli/set_relations.hpp:121`) and PROJECTION (`TUPLE &lt;spec&gt;`, `src/cli/cmd_tuple.cpp:16`). `REL JOIN` / `REL ENUM` compose both by handing TUPLE to the enumerator as the emit callback (`cmd_relations.cpp:712-733`); ERSATZ has the traversal and renders it away (`relation_build_tree` at `cmd_ersatz.cpp:1092`, `infer_best_relation_root_alias` at `:1161`, `render_grid_only` at `:1427`); SQLSEL has the projection and REFUSES the traversal by rule. Claude/Cowork 2026-08-27, from the owner&#x27;s observation that there is &quot;some work between ERSATZ or WORKSPACE and SQLSEL and select relationships&quot; -- he was right about where the seam is, and it is narrower and further along than the phrase suggests</td>
+<td class="small"><a href="https://github.com/deraldg/x64base/blob/development/docs/maintenance/AIF147_FINDING_THREE_SURFACES_TWO_CAPABILITIES_AND_ONE_UNREGISTERED_RULE_V1.md">docs/maintenance/AIF147_FINDING_THREE_SURFACES_TWO_CAPABILITIES_AND_ONE_UNREGISTERED_RULE_V1.md</a></td></tr><tr><td><code>AIF-148</code></td>
+<td class="small">An attached index container was read as an ACTIVE ORDER, so every navigation verb on a table sitting in natural order refused or answered wrongly -- TOP, BOTTOM, GO TOP, GO BOTTOM, GO FIRST and GO LAST printed `failed.` and SKIP printed `SKIP: at end.` on record 1 without moving; Cowork 2026-08-29, found when the owner asked &quot;how did something as basic as row navigation get lost with all of the regression tests you run?&quot; after WORKSPACE OPEN left MCC STUDENTS unnavigable</td>
+<td class="small"><a href="https://github.com/deraldg/x64base/blob/development/src/cli/order_state.cpp">src/cli/order_state.cpp</a></td></tr><tr><td><code>AIF-149</code></td>
+<td class="small">SET RELATION CAN CROSS WORKSPACES, AND THE CLOSE PATH&#x27;S SCOPING ARGUMENT ASSUMES IT CANNOT. The relation store has been partitioned by workspace handle since AIF-078 I1.2 (2026-08-23), and the close path justifies its scoping with: &quot;the set of areas this close emptied is exactly the closed workspaces&#x27; members, so clearing exactly those workspaces&#x27; maps leaves nothing dangling&quot; (`src/cli/cmd_workspace.cpp`). That sentence is only true if edges never cross. Owner ruling 2026-08-30: they can, and that is INTENDED -- &quot;set relation can cross workspace, we just have told x64base it has the tools&quot;. Raised while answering whether links spanning workspaces survive a save; Claude/Cowork 2026-08-30</td>
+<td class="small"><span class="pill warn">doc missing</span> <code>set_relations.cpp</code> &middot; <a href="https://github.com/deraldg/x64base/blob/development/coordination/aif/AIF-149.claim">claim</a></td></tr><tr><td><code>AIF-150</code></td>
+<td class="small">Atomic lock publication was fixed before its defining two-process race was directly regressed; Codex 2026-09-03, found while hardening the SQLsel two-table read fence</td>
+<td class="small"><a href="https://github.com/deraldg/x64base/blob/development/coordination/aif/AIF-150.claim">coordination/aif/AIF-150.claim</a></td></tr><tr><td><code>AIF-151</code></td>
+<td class="small">MULTIREP does not respect TABLE ON and fires no trigger in either phase; Claude Cowork 2026-09-04, found while reading write paths for AIF-087 M2</td>
+<td class="small"><span class="pill warn">doc missing</span> <code>cmd_replace_multi.cpp</code> &middot; <a href="https://github.com/deraldg/x64base/blob/development/coordination/aif/AIF-151.claim">claim</a></td></tr><tr><td><code>AIF-152</code></td>
+<td class="small">NULL IS A STATE THE QUERY LAYER ALREADY REASONS ABOUT AND THE STORAGE LAYER CANNOT WRITE DOWN. Owner ruling 2026-09-04: &quot;institute a NULL unless it breaks us&quot;, with the hypothesis that it was blocked while the rest of the product was too immature. MEASURED, and the source says so in its own words: `src/xbase/dbf_file.cpp:305` reads &quot;extras currently remain loader-local by design. If/when VFP nullable/binary/autoinc metadata becomes first-class runtime state, store them on DbArea here rather than re-parsing elsewhere.&quot; The nullable flag is ALREADY DECODED at `xbase_vfp.hpp:238` (`ex.nullable = (vf.flags &amp; 0x02) != 0`) and then dropped. Not a wall -- a parked seam with a named landing site. Meanwhile the QUERY layer has reasoned in three values for months: outer joins produce `&lt;UNMATCHED&gt;`, comparisons against it are UNKNOWN, and outer WHERE retains only TRUE (AIF-074 P4.3/P4.4). The engine can think about absence and cannot store it.</td>
+<td class="small"><a href="https://github.com/deraldg/x64base/blob/development/docs/ai-friendly/AI_ENGINE_VFP_TYPE_SUPPORT_DEFICIENCY_DESIGN_V1.md">docs/ai-friendly/AI_ENGINE_VFP_TYPE_SUPPORT_DEFICIENCY_DESIGN_V1.md</a></td></tr><tr><td><code>AIF-153</code></td>
+<td class="small">BROWSETUI IS A TEACHING ARTIFACT AND THE TREE HAS NEVER SAID SO -- AND IT EXISTS TWICE, WITH THE LINKER DECIDING WHICH COPY RUNS. Owner ruling 2026-09-05, stated three times in conversation and nowhere in the repository: &quot;browsetui should be a student app, it is a primitive tui crud example&quot;, &quot;early style ibm type function key crud&quot;, &quot;not a priority to me ... needs screen geometry tweaks&quot;. MEASURED THE SAME DAY at `22c748381`: there are TWO implementations -- `src/cli/cmd_browsetui.cpp` (808 lines, `cmd_BROWSETUI` at :555) and `src/tv/cmd_browsetui.cpp` (882 lines, at :629) -- near-identical forks sharing the same key enum, the same five-label function-key menu (`F1:Create`, `F2:Read`, `F3:Update`, `F4:Delete`, `F5:Append`), the same F6 fullscreen toggle and Ctrl+S staged save, and the tv copy still carries `// src/cli/cmd_browsetui.cpp` as its own header path. `src/CMakeLists.txt` globs `src/` into the exe and excludes `src/tv` (&quot;TV isolated, not globbed&quot;); `src/tv/CMakeLists.txt` builds the same file into `dottalk_tvui`, which links into the exe; the exe object wins over the library member. MEASURED IN THE BUILT ARTIFACTS rather than reasoned about, using the forks&#x27; differing status strings: `dottalkpp.exe` carries &quot;E/F3: Edit&quot; and NOT &quot;L list, E edit&quot;; `dottalk_tvui.lib` the reverse. So the CLI fork is live and the tv fork&#x27;s BROWSETUI is unreachable. `src/CMakeLists.txt` documents this exact shadow hazard for `dbf_create.cpp` and carries a duplicate-basename FATAL_ERROR guard -- whose stem list globs xbase, xindex, xexpr, sqlsel, value and memo, and NOT `src/tv`. IT HAS ALREADY COST SOMETHING: `699e6ec60` fixed F5 (which had never appended a record) in the CLI fork only, and `src/tv/cmd_browsetui.cpp:778-779` still reads `std::istringstream s(&quot;APPEND BLANK&quot;); cmd_APPEND(area, s);` -- the identical defect, harmless only because unreachable.</td>
+<td class="small"><a href="https://github.com/deraldg/x64base/blob/development/docs/ai-friendly/AI_BROWSETUI_STUDENT_APP_CHARTER_V1.md">docs/ai-friendly/AI_BROWSETUI_STUDENT_APP_CHARTER_V1.md</a></td></tr><tr><td><code>AIF-154</code></td>
+<td class="small">THE METADATA CATALOGUE PIPELINE CANNOT BE RUN AND COULD NOT BE LOADED IF IT WERE, AND THE ARTIFACT IS STALE IN BOTH DIRECTIONS AT ONCE. SYSFUNC/SYSCMD/SYSARGS are GENERATED catalogues -- metacollect builds seed rows from live source and emits import CSVs -- and every leg of that is measured broken 2026-09-05: metacollect is gated behind DOTTALK_BUILD_METACOLLECT and is NOT a build.ps1 target; its only binary is build/metacollect-docflush/Release/metacollect.exe dated 2026-07-26, from a build directory nothing in the tree documents configuring; its only artifact SYSFUNC_IMPORT_v1.csv at the repo root is 2026-06-27 with 64 rows against a 75-row DBF, so THE CSV IS OLDER THAN THE DBF AND THE DBF IS OLDER THAN THE SOURCE (75 rows against 79 documented functions) -- one pipeline, two opposite drifts, neither end authoritative. AND THE LOAD LEG DOES NOT EXIST: IMPORT APPENDS (cmd_import.cpp:156, &quot;each data row appends a blank record&quot;), so a regenerated 79-row CSV over 75 rows yields 154; ZAP REFUSES MEMO TABLES (cmd_zap.cpp:282) and SYSFUNC carries NOTES M, so the zap-then-import idiom is closed precisely on the catalogues that carry documentation. Both decisions are individually correct; the composition simply is not there. THE NEAR MISS IS THE ARGUMENT FOR A NUMBER: build_sysfunc_seed_rows() set calc_call=true for EVERY FunctionDoc unconditionally, which for FunctionCategory::Cursor is a claim this tree had already disproved four ways, so a regeneration run before the generator was READ would have written a falsehood into a TRACKED catalogue that other tools treat as authority. Fixed in cb6b26911 before any row was written. A pipeline nobody can run is also a pipeline nobody audits.</td>
+<td class="small"><a href="https://github.com/deraldg/x64base/blob/development/docs/ai-friendly/AI_METADATA_CATALOGUE_PIPELINE_CHARTER_V1.md">docs/ai-friendly/AI_METADATA_CATALOGUE_PIPELINE_CHARTER_V1.md</a></td></tr><tr><td><code>AIF-155</code></td>
+<td class="small">A CUSTOM FUNCTION IS A STUDENT SURFACE, AND THE FACILITY THAT PROVIDES ONE HAD NO NUMBER, NO CLAIM AND A BLANK LANE SLOT IN EVERY FILE THAT IMPLEMENTS IT. Owner ruling 2026-09-05, one naming rather than a pattern, and this charter says so: &quot;we have an aif or other project number for custom function for students, see if how it is wired in, it might self-register&quot;, then &quot;i am the owner -- promote and activate&quot;. THE TREE SAID SOMETHING ELSE: RUNTIME_DEF_FAMILY_LANE_V1.md (2026-07-21) opens &quot;give an AI (or developer) a way to mint throwaway, session-only commands, functions, and field types at runtime&quot;, and DEFFN&#x27;s own usage block files it category diagnostics, status experimental. No occurrence of student, teaching, lesson or campus in the lane doc&#x27;s 164 lines. So the identity recorded here is a CHANGE of audience, not a transcription of one. SELF-REGISTRATION, THREE SENSES AND ONLY ONE TRUE: the FILE self-registers into the BUILD (fn_custom.cpp rides the recursive glob in src/CMakeLists.txt, no explicit entry -- TRUE); the COMMANDS do not (shell_commands.cpp:506-509 is four hand-written registry().add lines -- FALSE); a DEFINED FUNCTION registers nowhere durable (store() at fn_custom.cpp:40 is a function-local static std::map, process lifetime, never written to disk -- FALSE BY DESIGN, and section 6 of the lane doc makes it a safety rule). The remembered word is the regression entry&#x27;s own &quot;Self-bootstrapping&quot;, which describes the spec minting and cleaning up its own definitions. THE GAP THAT DECIDES WHETHER THIS IS TEACHABLE AT ALL: a DEFFN body CANNOT USE ITS ARGUMENTS -- args are accepted up to kCustomFnMaxArgs 16 and dropped, the MVP body returns its stored text, and the formula body DEFFN NAME(a,b) = &lt;expression&gt; is listed as not-MVP. Everything shipped makes the facility PROVABLE and none of it makes it TEACHABLE. FIVE INSERTION POINTS, NOT FOUR: the lane doc section 3 lists four and src/cli/expr/eval.cpp:122 is a fifth, in the PREDICATE AST where ISNULL lives, so a custom fn resolves in a FOR clause too -- recorded nowhere until now. COLLISION THIS AIF CREATES RATHER THAN FINDS: DEFFN and DEFCMD are governed by AI_DEV_TOOLS_SECURITY_DOCTRINE_V1 section 0, whose gate is real and called (cmd_deffn.cpp:96, cmd_defcmd.cpp:106) and currently DORMANT -- students are exactly the population it declines the day DOTTALK_DEVTOOLS_REQUIRE_PERMISSION is set, and at that point one of the two documents is wrong.</td>
+<td class="small"><a href="https://github.com/deraldg/x64base/blob/development/docs/ai-friendly/AI_RUNTIME_DEF_FAMILY_STUDENT_FUNCTIONS_CHARTER_V1.md">docs/ai-friendly/AI_RUNTIME_DEF_FAMILY_STUDENT_FUNCTIONS_CHARTER_V1.md</a></td></tr><tr><td><code>AIF-158</code></td>
+<td class="small">AUTOINCREMENT IS TWO HALVES THAT READ DIFFERENT SOURCES, AND THE DURABLE HALF IS A FLAG NOTHING GENERATES FROM. Owner ruling 2026-09-07, in answer to a direct question: does x64base have autoincrement, and if so use it for VFP. THE ANSWER IS HALF, AND THE TWO HALVES DISAGREE. The GENERATOR is real and flavor-agnostic -- finalize_appended_record() runs on every APPEND and compute_next_numeric() scans for the max and mints max+1 into a blank field, an O(n) scan ON PURPOSE so a deleted row&#x27;s key stays reserved until PACK, which an index-backed fast path would break. The DURABLE property, however, is not autoincrement at all -- it is PRIMARY. AIF-156 gave X64FieldMetaEntry.flags its first meaning since the format was defined (a 16-bit word written as hardcoded zero and read by nobody), and defined exactly ONE bit, X64_FIELD_FLAG_PRIMARY = 0x0001. AND THE TWO HALVES DO NOT CONSULT THE SAME AUTHORITY: primary_field() reads THE FILE (A.primaryFieldIndex(), falling back to the map), while generate_registered_uniques() reads THE CACHE ONLY (unique_reg::list_unique_fields() -&gt; unique_store(), which never touches the header). So on a stamped table in a FRESH SESSION with no redeclaration, APPEND does not generate and the key lands blank, and REPLACE then REFUSES to let anyone fill it -- a row with a blank primary key that cannot be filled, which is worse than either half alone. PKDURABLE does not cover it: run 2 tests the REFUSAL and never APPENDs. A THIRD GENERATOR IS UNDECLARED AND KEYED ON A MAGIC FIELD NAME: generate_sid_if_needed() runs on every APPEND in every table of every flavor, looks up a field literally named SID, and mints max+1 into it if blank, with no declaration of any kind. VFP&#x27;S NATIVE AUTOINCREMENT IS READ AND NOT MAINTAINED: the descriptors are parsed correctly (flag 0x0C, autoinc_next at bytes 19-22, autoinc_step at byte 23, version byte 0x31), with a test proving byte 18 is not confused with byte 23 -- and xbase_64.hpp says it plainly, recognized by name only. CREATE writes autoinc_next = 0 and autoinc_step = 0, and nothing anywhere increments the counter.</td>
+<td class="small"><a href="https://github.com/deraldg/x64base/blob/development/src/cli/cmd_regression.cpp">src/cli/cmd_regression.cpp</a></td></tr><tr><td><code>AIF-159</code></td>
+<td class="small">A TRANSACTION THAT ASKED THE WRONG QUESTION AND BELIEVED THE ANSWER. `cmd_COMMIT` returns **`void`**, and `CommitStatus`, `CommitResult` and `commit_one_area` all live in an ANONYMOUS NAMESPACE at `src/cli/cmd_commit.cpp:130` -- so the verdict existed, was computed on every path, and was structurally unable to leave the translation unit. `cmd_COMMIT` then threw it away in the single-area branch with a bare `(void)commit_one_area(...)`. `commit_sql_transaction` (`src/cli/sqlsel_statement.cpp`) therefore decided whether a SQL transaction had committed by asking a PROXY QUESTION -- is the table buffer empty afterwards -- and released or held the scope on that answer. Raised by the AIF-087 M2c mutation matrix 2026-09-04 and recorded then as OUTSIDE THAT LANE&#x27;S SCOPE AND NEEDING ITS OWN NUMBER; this is that number. Owner instruction 2026-09-09: &quot;return to the engine and make sqlsel transactions work&quot;, scoped by the owner to TRUSTWORTHY COMMIT FIRST.</td>
+<td class="small"><a href="https://github.com/deraldg/x64base/blob/development/src/cli/cmd_regression.cpp">src/cli/cmd_regression.cpp</a></td></tr><tr><td><code>AIF-160</code></td>
+<td class="small">ONE DECISION THAT SPANS N JOURNALS, AND A REFUSAL STANDING WHERE THE MECHANISM WILL GO. `enlist_sql_transaction` (`src/cli/sqlsel_statement.cpp:3327`) turns away a second table at `:3335` -- &quot;one SQL transaction may modify one table; cross-table atomic commit is not available&quot; -- and FOUR published surfaces repeat that refusal, one of them (`src/cli/cmd_regression.cpp:711`) calling it INTENTIONAL. Owner correction 2026-09-10, against a steward document that had propagated &quot;by design&quot;: **&quot;is not refused by design, unplanned at the time. we got really good at this, so there are no vetos, it is the next logical step in our work.&quot;** Nobody weighed cross-table atomicity and rejected it. THE RULE THIS PRODUCED, recorded before the lane starts: **a refusal message is evidence of a BOUNDARY, never evidence of a RULING** -- and the four surfaces above are how one unplanned boundary became four published assertions. TWO LANES HAVE BEEN BLOCKED ON THIS ONE MECHANISM: SQLSEL transactions, and tuple writeback rung 3 (&quot;all owner tables at the same time&quot;), whose own design calls it &quot;a larger piece of work than triggers ... it should be numbered and planned on its own.&quot; `claude/SESSION_RESUME_STATE_20260904.md` section 5 item 1 has carried &quot;AIF number for multi-area atomic commit&quot; as owed to the owner since 2026-09-04. This is that number.</td>
+<td class="small"><span class="pill warn">doc missing</span> <code>claude/DESIGN_ONE_DECISION_THAT_SPANS_N_JOURNALS.md</code> &middot; <a href="https://github.com/deraldg/x64base/blob/development/coordination/aif/AIF-160.claim">claim</a></td></tr><tr><td><code>AIF-161</code></td>
+<td class="small">A NEGATIVE CLAIM IS ONLY TESTED BY SOMEONE WHO DECIDES NOT TO BELIEVE IT, AND THREE OF THEM WERE LOAD-BEARING IN ONE THREE-DAY WINDOW. Owner observation 2026-09-11, after a lane turned up six pieces already in the tree: **&quot;like a lot of other things the pieces are there our job has been mining and consolidating them.&quot;** True, and the sharper half is that the pieces were NOT HIDDEN -- three of them were documented as ABSENT or IMPOSSIBLE by text sitting beside them. **A POSITIVE CLAIM IS TESTED BY USE** -- &quot;`journal_begin_commit` fsyncs&quot; is exercised on every buffered commit, and a wrong one breaks something. **A NEGATIVE CLAIM IS NEVER EXERCISED.** Nobody runs &quot;there is no multi-process harness&quot;; nothing calls &quot;a DBF cannot be synced&quot;. It sits in the tree being believed, and the only event that falsifies it is someone deciding not to believe it and running the search the author did not. **AND THE HOUSE&#x27;S DOCUMENTATION DISCIPLINE AMPLIFIES THIS RATHER THAN SOLVING IT:** a well-argued obstacle -- with the reason, the measurement, the citation -- is more persuasive and more durable than a vague one, so the better the note, the longer it outlives its own truth.</td>
+<td class="small"><a href="https://github.com/deraldg/x64base/blob/development/docs/maintenance/AIF161_FINDING_A_NEGATIVE_CLAIM_IS_ONLY_TESTED_V1.md">docs/maintenance/AIF161_FINDING_A_NEGATIVE_CLAIM_IS_ONLY_TESTED_V1.md</a></td></tr><tr><td><code>AIF-162</code></td>
+<td class="small">A RECORD LOCK SHOULD LIVE AS LONG AS THE CHANGE DOES, AND TODAY IT LIVES FOR ONE WRITE. Owner model, 2026-09-11, offered in answer to a hedge about where BEFORE triggers fire in a grouped commit: **&quot;create the tuple, if successful, start recording table buffer changes, locking records and releasing them at commit or rollback.&quot;** Acquire at STAGE, hold, release at COMMIT or ROLLBACK -- ordinary two-phase locking, and what the xBase lineage has always meant by record locking: you lock the row you are EDITING, not the row you are FLUSHING. MEASURED TODAY, the shipped shape is the other one: `apply_one_recno` takes `xbase::locks::try_lock_record` per record inside the apply loop and calls `unlock_record` before it returns, so a lock&#x27;s entire life is one record&#x27;s write. **AND THE BEFORE-TRIGGER VETO RUNS WITH NO RECORD LOCKS HELD AT ALL** -- the fire-site comment says the phase runs &quot;after the locks are held&quot;, and the only lock held there is an `InsertTableLockGuard` taken ONLY when the transaction contains an insert. So a trigger answers about records nothing is holding and the lock is taken afterwards: **there is already a veto-to-lock gap, per area, today.** It is narrow -- microseconds inside one loop -- and nothing has been reported against it, and it is named here because this lane is what closes it and because AIF-160&#x27;s reasoning assumed those locks were held.</td>
+<td class="small"><a href="https://github.com/deraldg/x64base/blob/development/docs/maintenance/AIF162_RECORD_LOCK_LIFETIME_LANE_V1.md">docs/maintenance/AIF162_RECORD_LOCK_LIFETIME_LANE_V1.md</a></td></tr><tr><td><code>AIF-163</code></td>
+<td class="small">THE GARBAGE IS TWO PROBLEMS, ONE OF THEM NEEDS NO RULING, AND THE SHIPPED COMMAND THAT LOOKED LIKE THE ANSWER DOES NEITHER. DTX memo sidecars carry two unrelated kinds of dead bytes: objects NO row references (SRCBLOCK 7,559 objs / 226,770 B / 85.5 percent, SYSFUNC 346 / 101,235 / 81.3, SRCUSAGE 2,162 / 419,193 / 79.3 -- all with `del=0`), and objects referenced by rows that are DELETED or SUPERSEDED (workspace catalog, 110 objs / 2,305,296 B / 74.0 percent). They do not overlap: the orphan sweep reclaims ZERO from the catalog and the tier policy reclaims ZERO from the other three. The first needs no ruling -- an object nothing references cannot owe a reader anything -- so it is buildable on measurement alone. RUNTIME-PROVEN 2026-09-14 on `b9289317`, on copies in `dbf\sandbox`: **PACK PACKED the `M(16)` catalog rather than refusing it** (203,012 -&gt; 97,192 B, 282 rows -&gt; 134) **and left the DTX byte-identical**, stranding 110 objects; and **PACK was a NO-OP on the `M(8)` SRCBLOCK** (both files md5-identical) because PACK is DELETION-driven, not reachability-driven. Owner reversed his own 2026-08-31 no-number ruling on 2026-09-14: *&quot;I was wrong, this should have an aif number&quot;*</td>
+<td class="small"><a href="https://github.com/deraldg/x64base/blob/development/docs/maintenance/AIF163_MEMO_SIDECAR_RECLAMATION_LANE_V1.md">docs/maintenance/AIF163_MEMO_SIDECAR_RECLAMATION_LANE_V1.md</a></td></tr><tr><td><code>AIF-164</code></td>
+<td class="small">X64 IS ONE VFP FIELD TYPE SHORT, AND THE REASON IS AN OPEN DESIGN QUESTION HELD IN A SOURCE COMMENT AND NOWHERE ELSE. Owner, 2026-09-15, in two statements that bound this lane from both ends: **&quot;x64 is supposed to support all vfp field types&quot;**, and then, on the custom-type half, **&quot;pronouns are an experiment for custom field types, it&#x27;s rules will be different, and is not implemented yet.&quot;** MEASURED 2026-09-15 at `d85a5e57d`: `supports_type_now()` accepts C N F D L M for MSDOS/FOX26; C N F D L M I B Y T **V** for VFP; and C N F D L M I B Y T for X64. The gap is exactly `V` (Varchar); `Q` (Varbinary) is in neither. The split is DELIBERATE and its comment says so -- &quot;VFP AND X64 ARE SPLIT HERE, AND THE SPLIT IS THE POINT. They shared one case block until AIF-091 M2, so adding a type to one silently added it to the other... whether x64 wants that mechanism, a different one, or none is an OPEN DESIGN QUESTION and not something to answer by accident through a shared switch.&quot; **AND `V` CANNOT BE HAD ALONE.** `build_null_flags_column()` spends a bit in the SAME hidden `_NullFlags` column for a varlength field&#x27;s LENGTH and for a nullable field&#x27;s NULL STATE -- a field that is both spends TWO -- so VFP TYPE PARITY AND STORED NULL ARE ONE DECISION, not two. x64 has DECLARATION space (`X64FieldMetaEntry.flags`, 15 of 16 bits free since AIF-156 took bit 0 for PRIMARY) and coarse TABLE-level space (`LargeHeaderExtension.table_flags`, `reserved32`, `reserved[3]`, `X64MetaHeader.flags`); what it has NO provision for is the PER-ROW bitmap, and the word &quot;null&quot; appears nowhere in `xbase_64.hpp` except `nullptr`</td>
+<td class="small"><span class="pill warn">doc missing</span> <code>field_codec.cpp</code> &middot; <a href="https://github.com/deraldg/x64base/blob/development/coordination/aif/AIF-164.claim">claim</a></td></tr><tr><td><code>AIF-165</code></td>
+<td class="small">`REGRESSION ALL` reported `PASS` with 19 of 31 specs explicitly `not graded`; Codex 2026-09-15, owner directed `do all` after the hardening recommendation</td>
+<td class="small"><a href="https://github.com/deraldg/x64base/blob/development/docs/maintenance/AIF165_REGRESSION_GRADING_HARDENING_LANE_V1.md">docs/maintenance/AIF165_REGRESSION_GRADING_HARDENING_LANE_V1.md</a></td></tr><tr><td><code>AIF-166</code></td>
+<td class="small">THREE PERSISTED COLUMNS HAVE NAMED A TABLE THAT DOES NOT EXIST SINCE AIF-045, AND THE RESOLVER READS THEM ON EVERY PERMISSION DECISION. `SYSMEMROLE.ORGSCOPE`, `SYSOVERRIDE.ORGSCOPE` and `SYSASSIGN.ORGUNIT` are written and read back by `src/identity/identity_dbf_store.cpp` and consulted by the resolver&#x27;s `applies()` in `include/identity/identity_repository.hpp` -- with no org rows to reference, the scope check degenerates to **&quot;global scope always matches&quot;**, which is not a refusal and does not look like one. Lane authored 2026-09-04, claimed 2026-09-16 as run `AIFGEN-20260916-090054`.</td>
+<td class="small"><span class="pill warn">doc missing</span> <code>identity_schema.hpp</code> &middot; <a href="https://github.com/deraldg/x64base/blob/development/coordination/aif/AIF-166.claim">claim</a></td></tr><tr><td><code>AIF-167</code></td>
+<td class="small">THE FIXTURES WERE BUILT AS A PARENT/CHILD PAIR AND NO BATTERY EVER JOINED THEM. Pinocchio Phase 3 relational shakedown, Cowork 2026-09-20: first scale run of REL/ENUM + SQLsel (joins, aggregates, subqueries, set ops) + transactional DML with live index maintenance over STUDENTS (1M) -&gt; ENROLL (5.5M) ON SID</td>
+<td class="small"><a href="https://github.com/deraldg/x64base/blob/development/coordination/aif/AIF-167.claim">coordination/aif/AIF-167.claim</a></td></tr><tr><td><code>AIF-168</code></td>
+<td class="small">THE MACHINE IS MEASURED IDLE WHILE THE ENGINE WORKS: one core saturated, disk at 0%, and ~200-400us/row of pure interpreter compute. Engine performance lane seed, Cowork 2026-09-21, from the owner question &quot;how do we utilize the entire machine instead of one core?&quot; asked with Task Manager open on the proof</td>
+<td class="small"><span class="pill warn">doc missing</span> <code>PINOCCHIO_SCALE_VERB_BENCHMARKS_V1.csv</code> &middot; <a href="https://github.com/deraldg/x64base/blob/development/coordination/aif/AIF-168.claim">claim</a></td></tr><tr><td><code>AIF-169</code></td>
+<td class="small">THE PARITY EVIDENCE AIF-105 SAYS IS MISSING, DELIVERED AS A QUERY-SURFACE DIFFERENTIAL. Cascade ERP differential battery, Cowork 2026-09-23, owner: &quot;two parallel (schemas) ... we will use for sqlsel and rel vs sqlite testing&quot; -- one ERP dataset in three materializations (`dbf/cascade_dbf` 34 base + 9 materialized `v_*` views, `dbf/cascade_og` ddl/indexes/load/schema.copy provenance sidecars, and AIF-105&#x27;s `systems/cascade_erp/sqlite` bundle with dump, mirror contract, and 2026-08-10 dual-schema proofs), queried on three surfaces (SQLSEL, REL/ENUM, in-process SQLite 3.50.4) with the nine views as ready-made oracles</td>
+<td class="small"><span class="pill warn">doc missing</span> <code>projects.yaml</code> &middot; <a href="https://github.com/deraldg/x64base/blob/development/coordination/aif/AIF-169.claim">claim</a></td></tr><tr><td><code>AIF-170</code></td>
+<td class="small">DDICT data repair and diagnostic reconciliation; separate follow-up to the AIF-132 native feed, Codex 2026-10-12, owner authorized</td>
+<td class="small"><a href="https://github.com/deraldg/x64base/blob/development/docs/maintenance/AIF170_DDICT_DATA_REPAIR_LANE_V1.md">docs/maintenance/AIF170_DDICT_DATA_REPAIR_LANE_V1.md</a></td></tr><tr><td><code>AIF-172</code></td>
+<td class="small">ONE PREDICATE, TEN PRIVATE DEFINITIONS, AND IT DECIDES WHAT A FIELD READ RETURNS: `is_x64_memo_field` (x64 flavour + type M/m + `length == X64_MEMO_FIELD_LEN`) was written out TEN times -- the decoder&#x27;s own `is_x64_memo_field_fast` in `src/xbase/record_view.cpp`, a ninth copy in the never-compiled `src/cli/record_view.cpp`, and eight consumer copies in `include/cli/memo_field_store.hpp`, `src/cli/cmd_calcwrite.cpp`, `src/cli/cmd_replace.cpp`, `src/cli/expr/glue_xbase.cpp`, `src/cli/expr/rhs_eval.cpp`, `src/cli/memo_display.cpp`, `src/cli/memo_verify.cpp` and `src/help/message_catalog.cpp`; plus the same test spelled in the negative inside `src/cli/cmd_pack.cpp` and `src/cli/memo_verify.cpp`. All ten bodies were IDENTICAL, which is the hazard rather than the comfort: they agreed only because the copy-paste was faithful. `parse_u64_or_zero` had eight definitions in THREE semantics (one swallowing the parse failure, one trimming first) and the differences are UNREACHABLE -- both read paths normalise an object-id slot to `std::to_string(object_id)` or empty. Claude/Cowork 2026-10-20, owner go given in session, reverified before any code was written</td>
+<td class="small"><a href="https://github.com/deraldg/x64base/blob/development/include/xbase/x64_memo_slot.hpp">include/xbase/x64_memo_slot.hpp</a></td></tr><tr><td><code>AIF-173</code></td>
+<td class="small">Repeatable demos: make the hangman exercise re-runnable from the tree on the memo-zoo pattern, in a real `src/demos/` grouping, with chess as the second tenant; Cowork 2026-10-21/22, owner-directed (&quot;we need to make sure we can repeat it reliably and commit the exercise to demos with memo zoo&quot;)</td>
+<td class="small"><a href="https://github.com/deraldg/x64base/blob/development/docs/maintenance/HANGMAN_REPEATABLE_DEMO_PLAN_V1.md">docs/maintenance/HANGMAN_REPEATABLE_DEMO_PLAN_V1.md</a></td></tr><tr><td><code>AIF-175</code></td>
+<td class="small">Owner 2026-09-25 (DOCFLUSH-20260924-001): an AI search limiter that narrows related files instead of timed-out greps; dogfood it in x64base tables</td>
+<td class="small"><a href="https://github.com/deraldg/x64base/blob/development/docs/maintenance/AIF175_COMMAND_PROVENANCE_SEARCH_LIMITER_LANE_V1.md">docs/maintenance/AIF175_COMMAND_PROVENANCE_SEARCH_LIMITER_LANE_V1.md</a></td></tr><tr><td><code>AIF-176</code></td>
+<td class="small">Owner 2026-11-30: restore AI-vs-AI hangman over the BBS with a fail-safe so it cannot loop forever; claim the engine exchange guard now</td>
+<td class="small"><a href="https://github.com/deraldg/x64base/blob/development/docs/maintenance/BBS_SESSION_EXCHANGE_GUARD_LANE_V1.md">docs/maintenance/BBS_SESSION_EXCHANGE_GUARD_LANE_V1.md</a></td></tr><tr><td><code>AIF-178</code></td>
+<td class="small">Owner 2026-12-02/03: scope SQLite-WAL-style snapshot reads (MVCC) as their own design lane; rulings R-a..R-i decided by card 2026-12-03; stage 0 approved (card &quot;Go: M1 to M4 as proposed&quot;)</td>
+<td class="small"><a href="https://github.com/deraldg/x64base/blob/development/docs/maintenance/X64BASE_WAL_SNAPSHOT_READS_SCOPING_V1.md">docs/maintenance/X64BASE_WAL_SNAPSHOT_READS_SCOPING_V1.md</a></td></tr><tr><td><code>AIF-179</code></td>
+<td class="small">Owner 2026-12-03: member.public ran USER SAVE successfully while USER ADD/GRANT/TOKEN were refused; owner said log it (&quot;yes&quot;), then approved the fix</td>
+<td class="small"><a href="https://github.com/deraldg/x64base/blob/development/docs/maintenance/FINDING_USER_SAVE_WRITES_THE_IDENTITY_CATALOG_WITHOUT_THE_OWNER_GATE_V1.md">docs/maintenance/FINDING_USER_SAVE_WRITES_THE_IDENTITY_CATALOG_WITHOUT_THE_OWNER_GATE_V1.md</a></td></tr><tr><td><code>AIF-180</code></td>
+<td class="small">Owner 2026-12-04: VFP and dBASE memos are new territory and need their own AIF; take the W recommendations as a background project, worked only when idle; ODBC work is never held up by it</td>
+<td class="small"><a href="https://github.com/deraldg/x64base/blob/development/docs/maintenance/GENERAL_FIELD_FPT_READS_SCOPING_V1.md">docs/maintenance/GENERAL_FIELD_FPT_READS_SCOPING_V1.md</a></td></tr><tr><td><code>AIF-181</code></td>
+<td class="small">Owner 2026-12-05: bring the ODBC driver&#x27;s source files and the other durable supporting programs under the same source-contract tracking and harvesting as `cmd_*.cpp`; owner answered &quot;yes to all 6&quot; scoping assumptions and ruled `tools/odbc/prepare_commit.py` retired, not deleted</td>
+<td class="small"><a href="https://github.com/deraldg/x64base/blob/development/docs/maintenance/lanes/full_stack_documentation/SOURCE_CONTRACT_VOCABULARY_CONTRACT_V1.md">docs/maintenance/lanes/full_stack_documentation/SOURCE_CONTRACT_VOCABULARY_CONTRACT_V1.md</a></td></tr><tr><td><code>AIF-182</code></td>
+<td class="small">Owner 2026-12-07: implement the reserved SET formatting settings (DATE, CENTURY, DECIMALS, FIXED, MEMOWIDTH, MEMOERROR) found unwired by the website SET-pages pass; then &quot;make this our plan and save it, do not implement&quot;</td>
+<td class="small"><a href="https://github.com/deraldg/x64base/blob/development/docs/maintenance/X64BASE_SET_FORMATTING_SETTINGS_SCOPING_V1.md">docs/maintenance/X64BASE_SET_FORMATTING_SETTINGS_SCOPING_V1.md</a></td></tr><tr><td><code>AIF-183</code></td>
+<td class="small">Owner 2026-12-07: backlog ticket &quot;under the AI lane&quot; for MCP support for AI -- an x64base MCP server, after the coordinator&#x27;s recommendation in the DotScript paradigm RFC thread (AIF-109)</td>
+<td class="small"><a href="https://github.com/deraldg/x64base/blob/development/docs/ai-friendly/AI_ROLES_TAXONOMY_V1.md">docs/ai-friendly/AI_ROLES_TAXONOMY_V1.md</a></td></tr><tr><td><code>AIF-184</code></td>
+<td class="small">Owner 2026-12-08: field rules and constraints held per DATABASE with per-database values (e.g. different AGE ranges), replacing the hidden field-name catalog; owner ruled scope &quot;database&quot; over per saved workspace</td>
+<td class="small"><a href="https://github.com/deraldg/x64base/blob/development/docs/maintenance/FIELD_RULES_PER_DATABASE_SCOPING_V1.md">docs/maintenance/FIELD_RULES_PER_DATABASE_SCOPING_V1.md</a></td></tr><tr><td><code>AIF-185</code></td>
+<td class="small">Owner 2026-12-08 (AIF-184 P4 ruling): an ordinary command that writes rules implicitly (SET UNIQUE, COPY TO, SORT TO, IMPORT) leaves a database whose rules are still text files (rules.meta + tables/*.rules) alone by default (ruling A); backlog ticket for option C as an OPT-IN, settable in configuration or on the command line, that converts such a database to SYSRULE/SYSRULEBIND automatically the first time an implicit write reaches it</td>
+<td class="small"><a href="https://github.com/deraldg/x64base/blob/development/docs/maintenance/FIELD_RULES_PER_DATABASE_SCOPING_V1.md">docs/maintenance/FIELD_RULES_PER_DATABASE_SCOPING_V1.md</a></td></tr><tr><td><code>AIF-186</code></td>
+<td class="small">Owner 2026-12-09: &quot;x64base could run on a mainframe?&quot; -- a full, top-level lane for IBM mainframes; Linux on IBM Z (s390x, big-endian) first, native z/OS (EBCDIC) later; QEMU first for testing (owner 2026-12-09)</td>
+<td class="small"><a href="https://github.com/deraldg/x64base/blob/development/docs/maintenance/X64BASE_MAINFRAME_PORT_SCOPING_V1.md">docs/maintenance/X64BASE_MAINFRAME_PORT_SCOPING_V1.md</a></td></tr><tr><td><code>AIF-187</code></td>
+<td class="small">Owner 2026-12-10: &quot;make an aif for expanding our ollama&quot;, linking the Ollama FAQ entry on disabling Ollama cloud features; plan approved the same day (&quot;approved aif-187&quot;)</td>
+<td class="small"><a href="https://github.com/deraldg/x64base/blob/development/docs/maintenance/X64BASE_OLLAMA_EXPANSION_SCOPING_V1.md">docs/maintenance/X64BASE_OLLAMA_EXPANSION_SCOPING_V1.md</a></td></tr><tr><td><code>AIF-188</code></td>
+<td class="small">Owner 2026-12-10: the house version of &quot;chat&quot; is now &quot;talk&quot; (in honor of DotTalk; separates us from vendor AI chat sessions and from our pseudo-chats); &quot;should we say a talk = a pseudo chat? mull it over&quot;; name candidates .talk, dtalk, dbtalk; &quot;it is an important concept, open an aif for a bbs peer review&quot;</td>
+<td class="small"><a href="https://github.com/deraldg/x64base/blob/development/docs/maintenance/HOUSE_TALK_CONCEPT_RFC_V1.md">docs/maintenance/HOUSE_TALK_CONCEPT_RFC_V1.md</a></td></tr><tr><td><code>AIF-189</code></td>
+<td class="small">Owner 2026-12-10: &quot;should we have a dottalk AI&quot; -- &quot;what would it do? would it integrate with the portal, collect and organize skills, work with the bbs? forward thinking invited&quot;; and &quot;have each ai report its specific skills and bots et al ... and where do they store their information locally on my machine&quot;</td>
+<td class="small"><a href="https://github.com/deraldg/x64base/blob/development/docs/maintenance/DOTTALK_AI_RFC_V1.md">docs/maintenance/DOTTALK_AI_RFC_V1.md</a></td></tr><tr><td><code>AIF-193</code></td>
+<td class="small">Owner 2026-12-10: &quot;make a x64base for scheduled passes&quot; -- &quot;pass over the x64base and make sure all of the messaging is language current&quot;, &quot;look for code optimization and refactor opportunities&quot;, &quot;check the usage contracts&quot;, &quot;pass over x64base for ...&quot;; &quot;like checking your oil every week and changing your oil every three months. conceptualize&quot;; then &quot;add it to tools&quot;</td>
+<td class="small"><a href="https://github.com/deraldg/x64base/blob/development/docs/maintenance/AIF193_SCHEDULED_MAINTENANCE_PASSES_CONCEPT_V1.md">docs/maintenance/AIF193_SCHEDULED_MAINTENANCE_PASSES_CONCEPT_V1.md</a></td></tr><tr><td><code>AIF-194</code></td>
+<td class="small">Owner 2026-12-11: &quot;add a thread for LTI&quot; (1EdTech Learning Tools Interoperability); &quot;look for prior art we have a moodle / erp interface&quot;; rulings L-a..L-n &quot;all approved, keep moodle in the engine and this above it at the labtalk level, it makes sense, dottalkpp is NOT about grading&quot;; &quot;agreed begin&quot;</td>
+<td class="small"><a href="https://github.com/deraldg/x64base/blob/development/docs/maintenance/X64BASE_LTI13_TOOL_SCOPING_V1.md">docs/maintenance/X64BASE_LTI13_TOOL_SCOPING_V1.md</a></td></tr><tr><td><code>AIF-195</code></td>
+<td class="small">Owner 2026-12-11: &quot;the conch, how do we safely implement it, through the bbs server? a request in dottalkpp via cmd_conch.cpp? ... or is it checked out like a book at the library from the bbs server&quot;; &quot;new aif&quot;; on granularity: &quot;we start simple, but leave room for better built into what we do now&quot;; rulings C-a..C-o: &quot;go&quot;</td>
+<td class="small"><a href="https://github.com/deraldg/x64base/blob/development/docs/maintenance/X64BASE_CONCH_LEASE_LOCK_SCOPING_V1.md">docs/maintenance/X64BASE_CONCH_LEASE_LOCK_SCOPING_V1.md</a></td></tr><tr><td><code>AIF-196</code></td>
+<td class="small">Owner 2026-12-12: pasted an outside AI&#x27;s survey of JDBC-ODBC bridges (CData, Simba, OpenLink); coordinator replied that paid bridges break the free-for-students rule and that a bridge needs an ODBC driver manager (none on z/OS), and proposed an open-source pure-Java Type 4 driver; owner: &quot;yes as a seperate thred in x64base project&quot; (scope a JDBC lane as a new AIF, design only); rulings: &quot;all as recommended. I like the plan, and yes we focus on J-n and J-c as well&quot;</td>
+<td class="small"><a href="https://github.com/deraldg/x64base/blob/development/docs/maintenance/X64BASE_JDBC_DRIVER_SCOPING_V1.md">docs/maintenance/X64BASE_JDBC_DRIVER_SCOPING_V1.md</a></td></tr><tr><td><code>AIF-197</code></td>
+<td class="small">Owner 2026-12-09: &quot;do the same for a moodle update&quot; (MOODLE command design, like M365); picked &quot;Read-only first, writes later&quot;; 2026-12-12 6:57 PM PT: &quot;go&quot; on rulings M-a..M-l (build the C++ command)</td>
+<td class="small"><a href="https://github.com/deraldg/x64base/blob/development/docs/maintenance/MOODLE_COMMAND_SCOPING_V1.md">docs/maintenance/MOODLE_COMMAND_SCOPING_V1.md</a></td></tr><tr><td><code>AIF-198</code></td>
+<td class="small">Owner 2026-12-12: &quot;yes me too we are looking at moodle blackboard campus and lti&quot;; &quot;yes&quot; to scoping Canvas LMS (Instructure) as the next LMS adapter, design only; 7:58 PM PT: &quot;yes for canvas ... interfaces are important in a campus so yes let&#x27;s do it&quot; (rulings CV-a..CV-o)</td>
+<td class="small"><a href="https://github.com/deraldg/x64base/blob/development/docs/maintenance/CANVAS_COMMAND_SCOPING_V1.md">docs/maintenance/CANVAS_COMMAND_SCOPING_V1.md</a></td></tr><tr><td><code>AIF-199</code></td>
+<td class="small">Owner 2026-12-09: &quot;yes&quot; to a background M365 (Microsoft Graph) design lane on top of WEB; 2026-12-10: approved rulings M-a..M-l as recommended (&quot;allow and yes&quot;); 2026-12-12 PT: &quot;yes ... let&#x27;s do it, show me how to register&quot; (build S1); registered the public-client Entra app &quot;x64base Dottalkpp&quot; in his own Default Directory</td>
+<td class="small"><a href="https://github.com/deraldg/x64base/blob/development/docs/maintenance/X64BASE_M365_GRAPH_COMMAND_SCOPING_V1.md">docs/maintenance/X64BASE_M365_GRAPH_COMMAND_SCOPING_V1.md</a></td></tr><tr><td><code>AIF-200</code></td>
+<td class="small">Owner 2026-12-13: &quot;adopt that schema (a copy) into labtalk and bbs and we will start integrating that student and teacher database as our house schema for labtalk&quot;; approved rulings H-a..H-k as recommended the same day</td>
+<td class="small"><a href="https://github.com/deraldg/x64base/blob/development/labtalk/house_schema/SCOPING_V1.md">labtalk/house_schema/SCOPING_V1.md</a></td></tr></table></details><div class="note w"><b>How to return to the last agent on a lane</b><br>
 <code>current_by_lane[LANE]</code> -&gt; <code>runs[run_id]</code> -&gt; <code>chat_handle</code>.
 Every run here is <code>MAINTAINER_ATTESTED</code>: the platform stamps the session id
 <i>not_exposed</i>, so the <b>closeout is the recovery path</b>, not the chat link.
@@ -503,7 +686,381 @@ That is by design -- the record lives in the repo, not in a vendor's session sto
 &middot; branch <code>development</code>
 &middot; started 2026-08-12
 &middot; handle <span class="pill warn">SELF_REPORTED</span></div>
-<div style="margin-top:7px" class="small">closeouts:<br><span class="small dim">docs/maintenance/SESSION_CLOSEOUT_WORKSPACE_WRITEBACK_REGRESSION_2026-08-12.md</span></div></div><h2>Tasks <span class="pill acc">source: SYSTASK</span></h2>
+<div style="margin-top:7px" class="small">closeouts:<br><span class="small dim">docs/maintenance/SESSION_CLOSEOUT_WORKSPACE_WRITEBACK_REGRESSION_2026-08-12.md</span></div></div><div class="card"><b><code>AIPR-20260816-001</code></b>
+<span class="pill ">complete</span>
+<span class="pill">Codex</span>
+<div class="small dim" style="margin:5px 0">member.ai.codex.local as <b>contributing_agent_assignment_conversation_crosswalk</b>
+&middot; owner <code>member.derald</code> &middot; committer <code></code>
+&middot; planned by <code>member.derald</code></div>
+<div style="margin:7px 0"><span class="pill acc">AIF-086</span></div>
+<div class="small dim">project <code>project.ai_systems.integration</code>
+&middot; branch <code>development</code>
+&middot; started 2026-08-16
+&middot; handle <span class="pill warn">SELF_REPORTED</span></div>
+<div style="margin-top:7px" class="small">closeouts:<br><span class="small dim">docs/maintenance/SESSION_CLOSEOUT_AI_AGENT_ASSIGNMENT_LINK_AIF086_2026-08-16.md</span></div></div><div class="card"><b><code>AIPR-20260816-002</code></b>
+<span class="pill ">complete</span>
+<span class="pill">Codex</span>
+<div class="small dim" style="margin:5px 0">member.ai.codex.local as <b>contributing_agent_relational_architecture_plan</b>
+&middot; owner <code>member.derald</code> &middot; committer <code></code>
+&middot; planned by <code>member.derald</code></div>
+<div style="margin:7px 0"><span class="pill acc">AIF-086</span></div>
+<div class="small dim">project <code>project.ai_systems.integration</code>
+&middot; branch <code>development</code>
+&middot; started 2026-08-16
+&middot; handle <span class="pill warn">SELF_REPORTED</span></div>
+<div style="margin-top:7px" class="small">closeouts:<br><span class="dim small">--</span></div></div><div class="card"><b><code>AIPR-20260816-003</code></b>
+<span class="pill ">complete</span>
+<span class="pill">Codex</span>
+<div class="small dim" style="margin:5px 0">member.ai.codex.local as <b>contributing_agent_ai_portal_live_maintenance</b>
+&middot; owner <code>member.derald</code> &middot; committer <code></code>
+&middot; planned by <code>member.derald</code></div>
+<div style="margin:7px 0"><span class="pill acc">AIF-086</span></div>
+<div class="small dim">project <code>project.ai_systems.integration</code>
+&middot; branch <code>development</code>
+&middot; started 2026-08-16
+&middot; handle <span class="pill warn">SELF_REPORTED</span></div>
+<div style="margin-top:7px" class="small">closeouts:<br><span class="small dim">docs/maintenance/SESSION_CLOSEOUT_AI_PORTAL_LIVE_MAINTENANCE_AIF086_2026-08-16.md</span></div></div><div class="card"><b><code>AIPR-20260917-001</code></b>
+<span class="pill ">review-needed</span>
+<span class="pill">Codex</span>
+<div class="small dim" style="margin:5px 0">member.ai.codex as <b>contributing_agent_generated_workbench</b>
+&middot; owner <code>member.derald</code> &middot; committer <code></code>
+&middot; planned by <code>member.derald</code></div>
+<div style="margin:7px 0"><span class="pill acc">AIF-120</span></div>
+<div class="small dim">project <code>project.x64base.gui</code>
+&middot; branch <code>development</code>
+&middot; started 2026-09-17
+&middot; handle <span class="pill warn">SELF_REPORTED</span></div>
+<div style="margin-top:7px" class="small">closeouts:<br><span class="small dim">docs/maintenance/AIF120_WORKBENCH_CATALOG_FLOW_V1.md</span><br><span class="small dim">docs/maintenance/AIF120_WORKBENCH_COMPARISON_V1.md</span><br><span class="small dim">docs/maintenance/AIF120_WORKBENCH_M2_V1.md</span><br><span class="small dim">docs/maintenance/AIF120_WORKBENCH_LOAD_ROOTS_V1.md</span><br><span class="small dim">docs/maintenance/AIF120_WORKBENCH_FILEPATHS_V1.md</span><br><span class="small dim">docs/maintenance/AIF120_WORKBENCH_FIRST_SLICE_V1.md</span><br><span class="small dim">docs/maintenance/AIF120_WORKBENCH_LIVE_SESSION_V1.md</span><br><span class="small dim">docs/maintenance/AIF120_WORKBENCH_MINIDB_V1.md</span><br><span class="small dim">docs/maintenance/AIF120_WORKBENCH_LIST_V1.md</span><br><span class="small dim">docs/maintenance/AIF120_WORKBENCH_BROWSE_V1.md</span><br><span class="small dim">docs/maintenance/AIF120_WORKBENCH_EDIT_V1.md</span><br><span class="small dim">docs/maintenance/AIF120_WORKBENCH_SAVE_V1.md</span><br><span class="small dim">docs/maintenance/AIF120_WORKBENCH_MEMO_IMAGE_V1.md</span><br><span class="small dim">docs/maintenance/AIF120_WORKBENCH_EXPORT_V1.md</span><br><span class="small dim">docs/maintenance/AIF120_WORKBENCH_STORE_IMAGE_V1.md</span><br><span class="small dim">docs/maintenance/AIF120_WORKBENCH_NAVIGATION_V1.md</span><br><span class="small dim">docs/maintenance/AIF120_WORKBENCH_PATHS_V1.md</span><br><span class="small dim">docs/maintenance/AIF120_WORKBENCH_LOADVIEW_V1.md</span><br><span class="small dim">docs/maintenance/AIF120_WORKBENCH_OPEN_LOAD_V1.md</span><br><span class="small dim">docs/maintenance/AIF120_WORKBENCH_M1_V1.md</span></div></div><div class="card"><b><code>AIPR-20260918-UIDEF-M3</code></b>
+<span class="pill ">review-needed</span>
+<span class="pill">Codex</span>
+<div class="small dim" style="margin:5px 0">member.ai.codex as <b>contributing_agent_generated_workbench</b>
+&middot; owner <code>member.derald</code> &middot; committer <code></code>
+&middot; planned by <code>member.derald</code></div>
+<div style="margin:7px 0"><span class="pill acc">AIF-120</span></div>
+<div class="small dim">project <code>project.x64base.gui</code>
+&middot; branch <code>development</code>
+&middot; started 2026-09-18
+&middot; handle <span class="pill warn">SELF_REPORTED</span></div>
+<div style="margin-top:7px" class="small">closeouts:<br><span class="small dim">docs/maintenance/AIF120_WORKBENCH_M3_V1.md</span></div></div><div class="card"><b><code>AIPR-20260920-001</code></b>
+<span class="pill ">complete</span>
+<span class="pill">Cowork / Claude</span>
+<div class="small dim" style="margin:5px 0">member.ai.claude.cowork as <b>contributing_agent_evidence_tracking_and_portal_repair</b>
+&middot; owner <code>member.derald</code> &middot; committer <code></code>
+&middot; planned by <code>member.derald</code></div>
+<div style="margin:7px 0"><span class="pill acc">AIF-062</span> <span class="pill acc">AIF-050</span></div>
+<div class="small dim">project <code>project.x64base.runtime</code>
+&middot; branch <code>development</code>
+&middot; started 2026-09-20
+&middot; handle <span class="pill warn">SELF_REPORTED</span></div>
+<div style="margin-top:7px" class="small">closeouts:<br><span class="small dim">docs/maintenance/SESSION_CLOSEOUT_EVIDENCE_TRACKING_AND_PORTAL_2026-09-20.md</span></div></div><div class="card"><b><code>CLAUDE-20261203-ODBC-INSPECT</code></b>
+<span class="pill ">complete</span>
+<span class="pill">Claude Code</span>
+<div class="small dim" style="margin:5px 0">member.ai.claude as <b>odbc_inspection_harness</b>
+&middot; owner <code>member.derald</code> &middot; committer <code></code>
+&middot; planned by <code>member.derald</code></div>
+<div style="margin:7px 0"><span class="pill acc">AIF-177</span></div>
+<div class="small dim">project <code>project.x64base.odbc</code>
+&middot; branch <code>development</code>
+&middot; started 2026-12-03
+&middot; handle <span class="pill warn">SELF_REPORTED</span></div>
+<div style="margin-top:7px" class="small">closeouts:<br><span class="small dim">docs/maintenance/SESSION_CLOSEOUT_ODBC_INSPECTION_HARNESS_2026-12-03.md</span></div></div><div class="card"><b><code>CLAUDE-20261204-ODBC-018</code></b>
+<span class="pill ">complete</span>
+<span class="pill">Claude Code</span>
+<div class="small dim" style="margin:5px 0">member.ai.claude as <b>readonly_odbc_completion</b>
+&middot; owner <code>member.derald</code> &middot; committer <code></code>
+&middot; planned by <code>member.derald</code></div>
+<div style="margin:7px 0"><span class="pill acc">AIF-177</span></div>
+<div class="small dim">project <code>project.x64base.odbc</code>
+
+&middot; started 2026-12-04
+&middot; handle <span class="pill warn"></span></div>
+<div style="margin-top:7px" class="small">closeouts:<br><span class="small dim">docs/maintenance/SESSION_CLOSEOUT_ODBC018_2026-12-04.md</span></div></div><div class="card"><b><code>CODEX-20261013-HARVEST-APPLY-001</code></b>
+<span class="pill ">complete</span>
+<span class="pill">Codex</span>
+<div class="small dim" style="margin:5px 0">member.ai.codex as <b>contributing_agent_canonical_help_meta_harvest_apply</b>
+&middot; owner <code>member.derald</code> &middot; committer <code></code>
+&middot; planned by <code>member.derald</code></div>
+<div style="margin:7px 0"><span class="pill acc">AIF-171</span></div>
+<div class="small dim">project <code>project.x64base.runtime</code>
+&middot; branch <code>development</code>
+&middot; started 2026-10-13
+&middot; handle <span class="pill warn">SELF_REPORTED</span></div>
+<div style="margin-top:7px" class="small">closeouts:<br><span class="small dim">docs/maintenance/SESSION_CLOSEOUT_AIF171_CANONICAL_HARVEST_APPLY_2026-10-13.md</span></div></div><div class="card"><b><code>CODEX-20261013-MANUAL-GATE6-001</code></b>
+<span class="pill ">awaiting_owner_decision</span>
+<span class="pill">Codex</span>
+<div class="small dim" style="margin:5px 0">member.ai.codex as <b>contributing_agent_manual_gate6_candidate</b>
+&middot; owner <code>member.derald</code> &middot; committer <code></code>
+&middot; planned by <code>member.derald</code></div>
+<div style="margin:7px 0"><span class="pill acc">AIF-171</span></div>
+<div class="small dim">project <code>project.x64base.runtime</code>
+&middot; branch <code>development</code>
+&middot; started 2026-10-13
+&middot; handle <span class="pill warn">SELF_REPORTED</span></div>
+<div style="margin-top:7px" class="small">closeouts:<br><span class="small dim">docs/maintenance/SESSION_CLOSEOUT_AIF171_MANUAL_GATE6_CANDIDATE_2026-10-13.md</span></div></div><div class="card"><b><code>CODEX-20261014-DOTHELP-ROUTER-001</code></b>
+<span class="pill ">complete</span>
+<span class="pill">Codex</span>
+<div class="small dim" style="margin:5px 0">member.ai.codex as <b>contributing_agent_dotref_router_parity</b>
+&middot; owner <code>member.derald</code> &middot; committer <code></code>
+&middot; planned by <code>member.derald</code></div>
+<div style="margin:7px 0"><span class="pill acc">AIF-171</span></div>
+<div class="small dim">project <code>project.x64base.runtime</code>
+&middot; branch <code>development</code>
+&middot; started 2026-10-14
+&middot; handle <span class="pill warn">SELF_REPORTED</span></div>
+<div style="margin-top:7px" class="small">closeouts:<br><span class="small dim">docs/maintenance/SESSION_CLOSEOUT_AIF171_DOTREF_ROUTER_PARITY_2026-10-14.md</span></div></div><div class="card"><b><code>CODEX-20261014-GATE4-PLAN-001</code></b>
+<span class="pill ">complete</span>
+<span class="pill">Codex</span>
+<div class="small dim" style="margin:5px 0">member.ai.codex as <b>contributing_agent_manual_gate4_plan</b>
+&middot; owner <code>member.derald</code> &middot; committer <code></code>
+&middot; planned by <code>member.derald</code></div>
+<div style="margin:7px 0"><span class="pill acc">AIF-171</span></div>
+<div class="small dim">project <code>project.x64base.runtime</code>
+&middot; branch <code>development</code>
+&middot; started 2026-10-14
+&middot; handle <span class="pill warn">SELF_REPORTED</span></div>
+<div style="margin-top:7px" class="small">closeouts:<br><span class="small dim">docs/maintenance/SESSION_CLOSEOUT_AIF171_MANUAL_GATE4_PLAN_2026-10-14.md</span><br><span class="small dim">docs/maintenance/SESSION_CLOSEOUT_AIF171_MANUAL_GATE4_APPLY_2026-10-14.md</span></div></div><div class="card"><b><code>CODEX-20261014-GATE7-REVIEW-001</code></b>
+<span class="pill ">complete_with_finding</span>
+<span class="pill">Codex</span>
+<div class="small dim" style="margin:5px 0">member.ai.codex as <b>contributing_agent_manual_gate7_review</b>
+&middot; owner <code>member.derald</code> &middot; committer <code></code>
+&middot; planned by <code>member.derald</code></div>
+<div style="margin:7px 0"><span class="pill acc">AIF-171</span></div>
+<div class="small dim">project <code>project.x64base.runtime</code>
+&middot; branch <code>development</code>
+&middot; started 2026-10-14
+&middot; handle <span class="pill warn">SELF_REPORTED</span></div>
+<div style="margin-top:7px" class="small">closeouts:<br><span class="small dim">docs/maintenance/SESSION_CLOSEOUT_AIF171_MANUAL_GATE7_REVIEW_2026-10-14.md</span><br><span class="small dim">docs/maintenance/lanes/full_stack_documentation/runs/DOCFLUSH-20261013-001/GATE7_CLOSEOUT_V1.md</span></div></div><div class="card"><b><code>CODEX-20261015-GATE7-CANDIDATE-REPAIR-001</code></b>
+<span class="pill ">complete</span>
+<span class="pill">Codex</span>
+<div class="small dim" style="margin:5px 0">member.ai.codex as <b>contributing_agent_gate7_candidate_repair</b>
+&middot; owner <code>member.derald</code> &middot; committer <code></code>
+&middot; planned by <code>member.derald</code></div>
+<div style="margin:7px 0"><span class="pill acc">AIF-171</span></div>
+<div class="small dim">project <code>project.x64base.runtime</code>
+&middot; branch <code>development</code>
+&middot; started 2026-10-15
+&middot; handle <span class="pill warn">SELF_REPORTED</span></div>
+<div style="margin-top:7px" class="small">closeouts:<br><span class="small dim">docs/maintenance/SESSION_CLOSEOUT_AIF171_GATE7_CANDIDATE_REPAIR_2026-10-15.md</span></div></div><div class="card"><b><code>CODEX-20261015-PHASE8-M1-APPLY-001</code></b>
+<span class="pill ">complete</span>
+<span class="pill">Codex</span>
+<div class="small dim" style="margin:5px 0">member.ai.codex as <b>contributing_agent_phase8_m1_apply</b>
+&middot; owner <code>member.derald</code> &middot; committer <code></code>
+&middot; planned by <code>member.derald</code></div>
+<div style="margin:7px 0"><span class="pill acc">AIF-171</span></div>
+<div class="small dim">project <code>project.x64base.runtime</code>
+&middot; branch <code>development</code>
+&middot; started 2026-10-15
+&middot; handle <span class="pill warn">SELF_REPORTED</span></div>
+<div style="margin-top:7px" class="small">closeouts:<br><span class="small dim">docs/maintenance/SESSION_CLOSEOUT_AIF171_PHASE8_M1_APPLY_2026-10-15.md</span></div></div><div class="card"><b><code>CODEX-20261015-PHASE8-M2-PLAN-001</code></b>
+<span class="pill ">complete</span>
+<span class="pill">Codex</span>
+<div class="small dim" style="margin:5px 0">member.ai.codex as <b>contributing_agent_phase8_m2_guarded_help_planner</b>
+&middot; owner <code>member.derald</code> &middot; committer <code></code>
+&middot; planned by <code>member.derald</code></div>
+<div style="margin:7px 0"><span class="pill acc">AIF-171</span></div>
+<div class="small dim">project <code>project.x64base.runtime</code>
+&middot; branch <code>development</code>
+&middot; started 2026-10-15
+&middot; handle <span class="pill warn">SELF_REPORTED</span></div>
+<div style="margin-top:7px" class="small">closeouts:<br><span class="small dim">docs/maintenance/SESSION_CLOSEOUT_AIF171_PHASE8_M2_PLAN_2026-10-15.md</span></div></div><div class="card"><b><code>CODEX-20261015-PHASE8-M3-APPLY-001</code></b>
+<span class="pill ">complete</span>
+<span class="pill">Codex</span>
+<div class="small dim" style="margin:5px 0">member.ai.codex as <b>contributing_agent_phase8_m3_guarded_help_apply</b>
+&middot; owner <code>member.derald</code> &middot; committer <code></code>
+&middot; planned by <code>member.derald</code></div>
+<div style="margin:7px 0"><span class="pill acc">AIF-171</span></div>
+<div class="small dim">project <code>project.x64base.runtime</code>
+&middot; branch <code>development</code>
+&middot; started 2026-10-15
+&middot; handle <span class="pill warn">SELF_REPORTED</span></div>
+<div style="margin-top:7px" class="small">closeouts:<br><span class="small dim">docs/maintenance/SESSION_CLOSEOUT_AIF171_PHASE8_M3_APPLY_2026-10-15.md</span></div></div><div class="card"><b><code>CODEX-20261015-PHASE8-M4-APPLY-M5-REMEASURE-001</code></b>
+<span class="pill ">complete</span>
+<span class="pill">Codex</span>
+<div class="small dim" style="margin:5px 0">member.ai.codex as <b>contributing_agent_phase8_m4_apply_m5_remeasure</b>
+&middot; owner <code>member.derald</code> &middot; committer <code></code>
+&middot; planned by <code>member.derald</code></div>
+<div style="margin:7px 0"><span class="pill acc">AIF-171</span></div>
+<div class="small dim">project <code>project.x64base.runtime</code>
+&middot; branch <code>development</code>
+&middot; started 2026-10-15
+&middot; handle <span class="pill warn">SELF_REPORTED</span></div>
+<div style="margin-top:7px" class="small">closeouts:<br><span class="small dim">docs/maintenance/SESSION_CLOSEOUT_AIF171_PHASE8_M4_APPLY_M5_REMEASURE_2026-10-15.md</span></div></div><div class="card"><b><code>CODEX-20261015-PHASE8-M4-PLAN-001</code></b>
+<span class="pill ">complete</span>
+<span class="pill">Codex</span>
+<div class="small dim" style="margin:5px 0">member.ai.codex as <b>contributing_agent_phase8_m4_harvest_plan</b>
+&middot; owner <code>member.derald</code> &middot; committer <code></code>
+&middot; planned by <code>member.derald</code></div>
+<div style="margin:7px 0"><span class="pill acc">AIF-171</span></div>
+<div class="small dim">project <code>project.x64base.runtime</code>
+&middot; branch <code>development</code>
+&middot; started 2026-10-15
+&middot; handle <span class="pill warn">SELF_REPORTED</span></div>
+<div style="margin-top:7px" class="small">closeouts:<br><span class="small dim">docs/maintenance/SESSION_CLOSEOUT_AIF171_PHASE8_M4_PLAN_2026-10-15.md</span></div></div><div class="card"><b><code>CODEX-20261015-PHASE8-PREFLIGHT-001</code></b>
+<span class="pill ">complete</span>
+<span class="pill">Codex</span>
+<div class="small dim" style="margin:5px 0">member.ai.codex as <b>contributing_agent_phase8_entry_preflight</b>
+&middot; owner <code>member.derald</code> &middot; committer <code></code>
+&middot; planned by <code>member.derald</code></div>
+<div style="margin:7px 0"><span class="pill acc">AIF-171</span></div>
+<div class="small dim">project <code>project.x64base.runtime</code>
+&middot; branch <code>development</code>
+&middot; started 2026-10-15
+&middot; handle <span class="pill warn">SELF_REPORTED</span></div>
+<div style="margin-top:7px" class="small">closeouts:<br><span class="small dim">docs/maintenance/SESSION_CLOSEOUT_AIF171_PHASE8_ENTRY_PREFLIGHT_2026-10-15.md</span></div></div><div class="card"><b><code>CODEX-20261015-PHASE8-REPAIR-PLAN-001</code></b>
+<span class="pill ">complete</span>
+<span class="pill">Codex</span>
+<div class="small dim" style="margin:5px 0">member.ai.codex as <b>contributing_agent_phase8_repair_planner</b>
+&middot; owner <code>member.derald</code> &middot; committer <code></code>
+&middot; planned by <code>member.derald</code></div>
+<div style="margin:7px 0"><span class="pill acc">AIF-171</span></div>
+<div class="small dim">project <code>project.x64base.runtime</code>
+&middot; branch <code>development</code>
+&middot; started 2026-10-15
+&middot; handle <span class="pill warn">SELF_REPORTED</span></div>
+<div style="margin-top:7px" class="small">closeouts:<br><span class="small dim">docs/maintenance/SESSION_CLOSEOUT_AIF171_PHASE8_REPAIR_PLAN_2026-10-15.md</span></div></div><div class="card"><b><code>CODEX-20261121-REGRESSION</code></b>
+<span class="pill ">closed</span>
+<span class="pill">Codex</span>
+<div class="small dim" style="margin:5px 0">member.ai.codex as <b>contributing_agent</b>
+&middot; owner <code>member.derald</code> &middot; committer <code>member.derald</code>
+</div>
+<div style="margin:7px 0"><span class="pill acc">AIF-174</span></div>
+<div class="small dim">project <code>project.x64base.runtime</code>
+&middot; branch <code>development</code>
+&middot; started 2026-11-21
+&middot; handle <span class="pill warn">SELF_REPORTED</span></div>
+<div style="margin-top:7px" class="small">closeouts:<br><span class="small dim">docs/maintenance/AIF174_GOOD_NEIGHBOR_CLOSEOUT_V1.md</span></div></div><div class="card"><b><code>CODEX-20261201-ODBC-001</code></b>
+<span class="pill ">complete</span>
+<span class="pill">Codex</span>
+<div class="small dim" style="margin:5px 0">member.ai.codex as <b>odbc_discovery</b>
+&middot; owner <code>member.derald</code> &middot; committer <code></code>
+&middot; planned by <code>member.derald</code></div>
+<div style="margin:7px 0"><span class="pill acc">AIF-177</span></div>
+<div class="small dim">project <code>project.x64base.odbc</code>
+
+&middot; started 2026-12-01
+&middot; handle <span class="pill warn">SELF_REPORTED</span></div>
+<div style="margin-top:7px" class="small">closeouts:<br><span class="small dim">docs/maintenance/SESSION_CLOSEOUT_ODBC_DISCOVERY_2026-12-01.md</span></div></div><div class="card"><b><code>CODEX-20261201-ODBC-002</code></b>
+<span class="pill ">complete</span>
+<span class="pill">Codex</span>
+<div class="small dim" style="margin:5px 0">member.ai.codex as <b>odbc_native_session_spike</b>
+&middot; owner <code>member.derald</code> &middot; committer <code></code>
+&middot; planned by <code>member.derald</code></div>
+<div style="margin:7px 0"><span class="pill acc">AIF-177</span></div>
+<div class="small dim">project <code>project.x64base.odbc</code>
+
+&middot; started 2026-12-01
+&middot; handle <span class="pill warn">SELF_REPORTED</span></div>
+<div style="margin-top:7px" class="small">closeouts:<br><span class="small dim">docs/maintenance/SESSION_CLOSEOUT_ODBC_NATIVE_SPIKE_2026-12-01.md</span></div></div><div class="card"><b><code>CODEX-20261201-ODBC-003</code></b>
+<span class="pill ">complete</span>
+<span class="pill">Codex</span>
+<div class="small dim" style="margin:5px 0">member.ai.codex as <b>odbc_native_readonly</b>
+&middot; owner <code>member.derald</code> &middot; committer <code></code>
+&middot; planned by <code>member.derald</code></div>
+<div style="margin:7px 0"><span class="pill acc">AIF-177</span></div>
+<div class="small dim">project <code>project.x64base.odbc</code>
+
+&middot; started 2026-12-01
+&middot; handle <span class="pill warn">SELF_REPORTED</span></div>
+<div style="margin-top:7px" class="small">closeouts:<br><span class="small dim">docs/maintenance/SESSION_CLOSEOUT_ODBC_READONLY_2026-12-01.md</span></div></div><div class="card"><b><code>CODEX-20261201-ODBC-004</code></b>
+<span class="pill ">complete</span>
+<span class="pill">Codex</span>
+<div class="small dim" style="margin:5px 0">member.ai.codex as <b>odbc_connection_peer_review</b>
+&middot; owner <code>member.derald</code> &middot; committer <code></code>
+&middot; planned by <code>member.derald</code></div>
+<div style="margin:7px 0"><span class="pill acc">AIF-177</span></div>
+<div class="small dim">project <code>project.x64base.odbc</code>
+
+&middot; started 2026-12-01
+&middot; handle <span class="pill warn">SELF_REPORTED</span></div>
+<div style="margin-top:7px" class="small">closeouts:<br><span class="small dim">docs/maintenance/SESSION_CLOSEOUT_ODBC_CONNECTION_2026-12-01.md</span></div></div><div class="card"><b><code>CODEX-20261201-ODBC-005</code></b>
+<span class="pill ">complete</span>
+<span class="pill">Codex</span>
+<div class="small dim" style="margin:5px 0">member.ai.codex as <b>odbc_commit_package</b>
+&middot; owner <code>member.derald</code> &middot; committer <code></code>
+&middot; planned by <code>member.derald</code></div>
+<div style="margin:7px 0"><span class="pill acc">AIF-177</span></div>
+<div class="small dim">project <code>project.x64base.odbc</code>
+
+&middot; started 2026-12-01
+&middot; handle <span class="pill warn">SELF_REPORTED</span></div>
+<div style="margin-top:7px" class="small">closeouts:<br><span class="small dim">docs/maintenance/SESSION_CLOSEOUT_ODBC_COMMIT_PACKAGE_2026-12-01.md</span></div></div><div class="card"><b><code>CODEX-20261202-ODBC-006</code></b>
+<span class="pill ">complete</span>
+<span class="pill">Codex</span>
+<div class="small dim" style="margin:5px 0">member.ai.codex as <b>sqlsel_carrier_extraction</b>
+&middot; owner <code>member.derald</code> &middot; committer <code></code>
+&middot; planned by <code>member.derald</code></div>
+<div style="margin:7px 0"><span class="pill acc">AIF-177</span></div>
+<div class="small dim">project <code>project.x64base.odbc</code>
+
+&middot; started 2026-12-02
+&middot; handle <span class="pill warn">SELF_REPORTED</span></div>
+<div style="margin-top:7px" class="small">closeouts:<br><span class="small dim">docs/maintenance/SESSION_CLOSEOUT_ODBC_SQLSEL_EXTRACTION_2026-12-02.md</span></div></div><div class="card"><b><code>CODEX-20261202-ODBC-007</code></b>
+<span class="pill ">complete</span>
+<span class="pill">Codex</span>
+<div class="small dim" style="margin:5px 0">member.ai.codex as <b>sqlsel_context_shared_readers</b>
+&middot; owner <code>member.derald</code> &middot; committer <code></code>
+&middot; planned by <code>member.derald</code></div>
+<div style="margin:7px 0"><span class="pill acc">AIF-177</span></div>
+<div class="small dim">project <code>project.x64base.odbc</code>
+
+&middot; started 2026-12-02
+&middot; handle <span class="pill warn">SELF_REPORTED</span></div>
+<div style="margin-top:7px" class="small">closeouts:<br><span class="small dim">docs/maintenance/SESSION_CLOSEOUT_ODBC_SQLSEL_CONTEXT_2026-12-02.md</span></div></div><div class="card"><b><code>CODEX-20261203-ODBC-009</code></b>
+<span class="pill ">complete</span>
+<span class="pill">Codex</span>
+<div class="small dim" style="margin:5px 0">member.ai.codex as <b>readonly_odbc_completion</b>
+&middot; owner <code>member.derald</code> &middot; committer <code></code>
+&middot; planned by <code>member.derald</code></div>
+<div style="margin:7px 0"><span class="pill acc">AIF-177</span></div>
+<div class="small dim">project <code>project.x64base.odbc</code>
+
+&middot; started 2026-12-03
+&middot; handle <span class="pill warn"></span></div>
+<div style="margin-top:7px" class="small">closeouts:<br><span class="small dim">docs/maintenance/SESSION_CLOSEOUT_ODBC009_2026-12-03.md</span></div></div><div class="card"><b><code>CODEX-20261203-ODBC-010</code></b>
+<span class="pill ">complete</span>
+<span class="pill">Codex</span>
+<div class="small dim" style="margin:5px 0">member.ai.codex as <b>readonly_odbc_completion</b>
+&middot; owner <code>member.derald</code> &middot; committer <code></code>
+&middot; planned by <code>member.derald</code></div>
+<div style="margin:7px 0"><span class="pill acc">AIF-177</span></div>
+<div class="small dim">project <code>project.x64base.odbc</code>
+
+&middot; started 2026-12-03
+&middot; handle <span class="pill warn"></span></div>
+<div style="margin-top:7px" class="small">closeouts:<br><span class="small dim">docs/maintenance/SESSION_CLOSEOUT_ODBC010_2026-12-03.md</span></div></div><div class="card"><b><code>CODEX-20261204-ODBC-016</code></b>
+<span class="pill ">complete</span>
+<span class="pill">Codex</span>
+<div class="small dim" style="margin:5px 0">member.ai.codex as <b>readonly_odbc_completion</b>
+&middot; owner <code>member.derald</code> &middot; committer <code></code>
+&middot; planned by <code>member.derald</code></div>
+<div style="margin:7px 0"><span class="pill acc">AIF-177</span></div>
+<div class="small dim">project <code>project.x64base.odbc</code>
+
+&middot; started 2026-12-04
+&middot; handle <span class="pill warn"></span></div>
+<div style="margin-top:7px" class="small">closeouts:<br><span class="small dim">docs/maintenance/SESSION_CLOSEOUT_ODBC016_2026-12-04.md</span></div></div><div class="card"><b><code>CODEX-20261204-ODBC-017</code></b>
+<span class="pill ">complete</span>
+<span class="pill">Codex</span>
+<div class="small dim" style="margin:5px 0">member.ai.codex as <b>readonly_odbc_completion</b>
+&middot; owner <code>member.derald</code> &middot; committer <code></code>
+&middot; planned by <code>member.derald</code></div>
+<div style="margin:7px 0"><span class="pill acc">AIF-177</span></div>
+<div class="small dim">project <code>project.x64base.odbc</code>
+
+&middot; started 2026-12-04
+&middot; handle <span class="pill warn"></span></div>
+<div style="margin-top:7px" class="small">closeouts:<br><span class="small dim">docs/maintenance/SESSION_CLOSEOUT_ODBC017_2026-12-04.md</span></div></div><div class="card"><b><code>CODEX-20261207-AIF177-MW0-CLOSEOUT</code></b>
+<span class="pill ">complete</span>
+<span class="pill">Codex</span>
+<div class="small dim" style="margin:5px 0">member.ai.codex.local as <b>mw0_measurement_closeout</b>
+&middot; owner <code>member.derald</code> &middot; committer <code></code>
+&middot; planned by <code>member.derald</code></div>
+<div style="margin:7px 0"><span class="pill acc">AIF-177</span></div>
+<div class="small dim">project <code>project.x64base.odbc</code>
+
+&middot; started 2026-12-07
+&middot; handle <span class="pill warn">SELF_REPORTED</span></div>
+<div style="margin-top:7px" class="small">closeouts:<br><span class="small dim">docs/maintenance/SESSION_CLOSEOUT_ODBC_MW0_2026-12-07.md</span></div></div><h2>Tasks <span class="pill acc">source: SYSTASK</span></h2>
 <div class="grid">
 <div class="kpi"><div class="n">14</div><div class="l">Tasks tracked</div></div>
 <div class="kpi"><div class="n">7</div><div class="l">Open</div></div>
@@ -582,7 +1139,13 @@ That is by design -- the record lives in the repo, not in a vendor's session sto
 <td class="small"><code>member.derald</code></td></tr></table><h2>Proof ledger</h2><table><tr><th>Proof</th><th>State</th><th>Evidence note</th></tr><tr><td><code>proof.agency.model</code><br>
 <span class="small">Agency model -- capacity to act plus accountability for having acted</span></td>
 <td><span class="pill acc">source_defined</span></td>
-<td class="small dim">Names a model the system had already IMPLEMENTED but never stated, so the mechanisms stop reading as unrelated engineering choices. Four legs: identity (SYSMEMBER), authority (SYSMEMROLE-&gt;SYSROLEPERM-&gt;SYSPERM), authentication (Arg...</td></tr><tr><td><code>proof.ai.roles_taxonomy</code><br>
+<td class="small dim">Names a model the system had already IMPLEMENTED but never stated, so the mechanisms stop reading as unrelated engineering choices. Four legs: identity (SYSMEMBER), authority (SYSMEMROLE-&gt;SYSROLEPERM-&gt;SYSPERM), authentication (Arg...</td></tr><tr><td><code>proof.ai.agent_assignment_link_x64</code><br>
+<span class="small">SYSCHATLNK X64 schema create and identifier readback</span></td>
+<td><span class="pill ok">runtime_observed</span></td>
+<td class="small dim">AIF-086 contribution run AIPR-20260816-001. The current development runtime validated the 35-field UTF-8 schema, created SYSCHATLNK as X64 under the configured TMP path, reopened the DBF, and passed LINKKEY, CONVKEY, ASSIGNID, LOC...</td></tr><tr><td><code>proof.ai.portal_live_fragment_maintenance</code><br>
+<span class="small">AI Portal live fragment reports and guarded maintenance console</span></td>
+<td><span class="pill ok">runtime_observed</span></td>
+<td class="small dim">AIF-086 continuation run AIPR-20260816-003. The development gateway rebuilt reports from authoritative run and proof fragments without writing the reviewed flat snapshot inputs. The local maintenance console exposed source drift, ...</td></tr><tr><td><code>proof.ai.roles_taxonomy</code><br>
 <span class="small">AI roles taxonomy - agents vs Ollama vs GPTbase</span></td>
 <td><span class="pill acc">source_defined</span></td>
 <td class="small dim">Names three non-interchangeable roles - DOERS (agent-members that authenticate + change source + leave handoffs), LOCAL BRAIN (Ollama, isolated inference, not a member, needs a harness), HOSTED ADVISOR (GPTbase, advisory not autho...</td></tr><tr><td><code>proof.ai_friendly.assimilation_docs_seed</code><br>
@@ -606,7 +1169,10 @@ That is by design -- the record lives in the repo, not in a vendor's session sto
 <td class="small dim">Front-loads @dottalk.usage contracts, regression doctrine, the lane close-out checklist, and house conventions; wired into AI_README.md step 6 + AI_PORTAL.md + ROOT entry + fast-start closeout. Source_defined by nature; VERIFICATI...</td></tr><tr><td><code>proof.ai_portal.lane_registered</code><br>
 <span class="small">AI Portal Alpha/Experimental lane registered</span></td>
 <td><span class="pill acc">source_defined</span></td>
-<td class="small dim">Records the governed Alpha/Experimental status, APH-0 through APH-6 gates, authority boundary, and requirement that the portal not be presented as production autonomous memory.</td></tr><tr><td><code>proof.ai_portal.root_entry_and_external_package.v1</code><br>
+<td class="small dim">Records the governed Alpha/Experimental status, APH-0 through APH-6 gates, authority boundary, and requirement that the portal not be presented as production autonomous memory.</td></tr><tr><td><code>proof.ai_portal.reentry_43day_20260923</code><br>
+<span class="small">43-day re-entry -- portal returned state but not understanding; the agent&#x27;s worst errors came from not looking</span></td>
+<td><span class="pill ok">runtime_observed</span></td>
+<td class="small dim">Second recorded re-entry, following cold_resume_retention (11 days, 2026-08-12). A Cowork conversation dormant 2026-08-11 to 2026-09-23 re-onboarded: 1031 development commits, 60 new lane claims (39 under its own member name, none...</td></tr><tr><td><code>proof.ai_portal.root_entry_and_external_package.v1</code><br>
 <span class="small">Root AI Portal entry and external change-package contract defined</span></td>
 <td><span class="pill acc">source_defined</span></td>
 <td class="small dim">Provides one repository-root fast-start link for outside AI engines, mandatory SDLC entry, and a required patch-package format tied to an exact public baseline commit. Source-defined only until promoted and verified in the public ...</td></tr><tr><td><code>proof.ai_portal.sdlc_fast_start.v1</code><br>
@@ -624,7 +1190,10 @@ That is by design -- the record lives in the repo, not in a vendor's session sto
 <td class="small dim">AIF-078 gate G0. MSVC (_MSC_VER=1944): DbArea 840, AreaState 144, fstream 280, 1016 B/slot. g++/libstdc++ x86-64: DbArea 1088, AreaState 176, fstream 528, 1296 B/slot. sizeof(XBaseEngine) is 4104 on both because it is only MAX_ARE...</td></tr><tr><td><code>proof.aif078.workspace_path_preserves_depth1</code><br>
 <span class="small">DataAddress workspace scalar widened to a path with no depth-1 behavior change</span></td>
 <td><span class="pill ok">runtime_observed</span></td>
-<td class="small dim">AIF-078 Q7. WorkspaceIdentity workspace_ became WorkspacePath workspace_path_ (outermost first); the scalar constructor kept its signature, delegates, and yields depth 1. Asserted rather than inspected: depth-1 renders exactly &quot;MC...</td></tr><tr><td><code>proof.aside.rule_caught_its_own_author</code><br>
+<td class="small dim">AIF-078 Q7. WorkspaceIdentity workspace_ became WorkspacePath workspace_path_ (outermost first); the scalar constructor kept its signature, delegates, and yields depth 1. Asserted rather than inspected: depth-1 renders exactly &quot;MC...</td></tr><tr><td><code>proof.aside.diagnostic_removed_and_called_a_fix</code><br>
+<span class="small">Silencing a warning was recorded as fixing it -- the commit message is wrong on the record</span></td>
+<td><span class="pill acc">source_defined</span></td>
+<td class="small dim">CORRECTION, RECORDED -- the site commit 49fd9f607 (x64base-site, branch codex/lean-sites-publish, 2026-08-13) carries the message &quot;eco: return links to the site, and a real html/head/body so search can index it&quot;. The second clause...</td></tr><tr><td><code>proof.aside.rule_caught_its_own_author</code><br>
 <span class="small">The aside rule caught its own author over-scoping -- the same session it was coined</span></td>
 <td><span class="pill acc">source_defined</span></td>
 <td class="small dim">ASIDE, RECORDED -- the rule caught its own author. On 2026-08-08 the term &quot;aside&quot; was coined and made a standing rule (AI_GLOSSARY_V1.md): a side trip to fix or check a side issue during a task in progress, which does NOT get its ...</td></tr><tr><td><code>proof.bbs.guest</code><br>
@@ -651,7 +1220,19 @@ That is by design -- the record lives in the repo, not in a vendor's session sto
 <td class="small dim">2026-07-25 built + observed. board.worklog listed by BBS BOARDS (kind=2, post=bbs.post); as member.ai.grok.xai, POST board.worklog SESSION-20260725 :: RUN=... -&gt; OK posted #6, READ back OK. Handoff-post convention (RUN/STATE/DID/O...</td></tr><tr><td><code>proof.build.gcc_linux_warning_baseline</code><br>
 <span class="small">GCC/Linux build of x64base under WSL -- warning baseline</span></td>
 <td><span class="pill ok">runtime_observed</span></td>
-<td class="small dim">Captured 2026-07-30 building the tree under WSL with GCC 13. 94 warning lines across 16 classes, of which MSVC reports none -- so this is the only non-MSVC build evidence the repository holds, for a project whose stated position i...</td></tr><tr><td><code>proof.case.registry_exists</code><br>
+<td class="small dim">Captured 2026-07-30 building the tree under WSL with GCC 13. 94 warning lines across 16 classes, of which MSVC reports none -- so this is the only non-MSVC build evidence the repository holds, for a project whose stated position i...</td></tr><tr><td><code>proof.build.index_mode_changes_nothing_shipped</code><br>
+<span class="small">A three-state build option that changes the build tree and not the artifact, because nothing in the module ever references what it selects</span></td>
+<td><span class="pill ok">runtime_observed</span></td>
+<td class="small dim">MEASURED 2026-08-17 on Linux/ELF, gcc, Ninja, Release. DOTTALK_INDEX_MODE has three legitimate states and src/xindex/CMakeLists.txt genuinely honours all three. The build tree differs exactly as documented:
+LMDB    xindex.a=yes  l...</td></tr><tr><td><code>proof.build.macro_defined_twice_disagreeing</code><br>
+<span class="small">One macro, two authorities, opposite values on the same command line, and the only signal is a compiler warning nobody reads</span></td>
+<td><span class="pill ok">runtime_observed</span></td>
+<td class="small dim">MEASURED 2026-08-17, Linux, gcc, Ninja, Release, DOTTALK_INDEX_MODE=LEGACY.
+TWO AUTHORITIES emitted the same macro with opposite values, and both reached the compiler:
+bindings/pydottalk/CMakeLists.txt   emitted DOTTALK_HAS_XINDEX...</td></tr><tr><td><code>proof.build.parent_provided_globals</code><br>
+<span class="small">A subproject extracted from a monolithic build inherits four invisible globals, and only two of them fail loudly</span></td>
+<td><span class="pill ok">runtime_observed</span></td>
+<td class="small dim">MEASURED 2026-08-17. pydottalk was a switch in the main build, then moved to bindings/ but kept as a SUBDIRECTORY of that build. The wrapper therefore configured the whole tree and ran `cmake --build --target dottalkpp pydottalk`,...</td></tr><tr><td><code>proof.case.registry_exists</code><br>
 <span class="small">Case registry exists</span></td>
 <td><span class="pill ">case_registered</span></td>
 <td class="small dim"></td></tr><tr><td><code>proof.cnx_orthogonality_recno_permutation</code><br>
@@ -660,10 +1241,17 @@ That is by design -- the record lives in the repo, not in a vendor's session sto
 <td class="small dim">THE ORTHOGONALITY DISCOVERY (owner, live, 2026-08-09). While exercising CNX-on-x64 (AIF-099) the owner observed an x64 STUDENTS.dbf running correctly under a CNX container built for its v32 twin, and named why: &quot;the system is acce...</td></tr><tr><td><code>proof.codev.system_corrects_its_extender</code><br>
 <span class="small">The tree&#x27;s own artifacts and gates corrected an outside AI extender, repeatedly</span></td>
 <td><span class="pill acc">source_defined</span></td>
-<td class="small dim">Eleven recorded corrections in one lane. Owner redirects (five) converted construction proposals into consumption of existing machinery -- locks, tuple carrier, buffering, unique registry -- with catch latency falling to zero by t...</td></tr><tr><td><code>proof.contract.dottalk_file_fulltree</code><br>
+<td class="small dim">Eleven recorded corrections in one lane. Owner redirects (five) converted construction proposals into consumption of existing machinery -- locks, tuple carrier, buffering, unique registry -- with catch latency falling to zero by t...</td></tr><tr><td><code>proof.contract.declaration_harvested_by_nothing</code><br>
+<span class="small">A contract declared a posture and asserted it was harvested; two tools existed and neither looked, so the declaration reached no inventory</span></td>
+<td><span class="pill ok">runtime_observed</span></td>
+<td class="small dim">MEASURED 2026-08-17, and the author of the defect is the author of the contract describing the defect class.
+CONTEXT. pydottalk exposes a write path (append_blank, delete_current, set, set_field, write_current) and consults no mem...</td></tr><tr><td><code>proof.contract.dottalk_file_fulltree</code><br>
 <span class="small">@dottalk.file universal contract - full-tree backfill at 100% coverage</span></td>
 <td><span class="pill ok">runtime_observed</span></td>
-<td class="small dim">census 1034/1034 (100.0%) observed from source_census.py after the sweep; M3 --strict now exits 0 (gate passable, promotion is a maintainer decision). Schema v1 revised: path:/provenance: dropped (duplicated git tracking; path: go...</td></tr><tr><td><code>proof.edref.topic_exists</code><br>
+<td class="small dim">census 1034/1034 (100.0%) observed from source_census.py after the sweep; M3 --strict now exits 0 (gate passable, promotion is a maintainer decision). Schema v1 revised: path:/provenance: dropped (duplicated git tracking; path: go...</td></tr><tr><td><code>proof.edref.storage_was_already_decided</code><br>
+<span class="small">The EDREF storage question was answered in July and half-built; the search nearly produced a duplicate schema instead</span></td>
+<td><span class="pill ok">runtime_observed</span></td>
+<td class="small dim">MEASURED 2026-08-16. An open lane item asked where the EDREF teaching catalog should live: compiled into the header, or seeded into a DBF and read at runtime. A design was proposed -- CSV as source, compiled fallback for lean, DBF...</td></tr><tr><td><code>proof.edref.topic_exists</code><br>
 <span class="small">EDREF topic exists</span></td>
 <td><span class="pill acc">source_defined</span></td>
 <td class="small dim"></td></tr><tr><td><code>proof.engine.append_blank_catalog_drift</code><br>
@@ -681,7 +1269,11 @@ That is by design -- the record lives in the repo, not in a vendor's session sto
 <td class="small dim">Under TABLE BUFFER ON a REPLACE is buffered, not written to the DBF, so every reader must choose a source. Three probes established that x64base has TWO internally coherent families and that defects appear ONLY where they are mixe...</td></tr><tr><td><code>proof.engine.typed_equality_crosses_declared_types</code><br>
 <span class="small">Relation equality compares numerically whenever both sides are numeric literals</span></td>
 <td><span class="pill ok">runtime_observed</span></td>
-<td class="small dim">AIF-073 finding RDB-03 converted from divergence to conformance. Previously only a numerically DECLARED child field got numeric comparison, so a character child holding &quot;1&quot; failed against a numeric parent&#x27;s &quot;1.00&quot; -- an asymmetry ...</td></tr><tr><td><code>proof.evidence.layer_versioned</code><br>
+<td class="small dim">AIF-073 finding RDB-03 converted from divergence to conformance. Previously only a numerically DECLARED child field got numeric comparison, so a character child holding &quot;1&quot; failed against a numeric parent&#x27;s &quot;1.00&quot; -- an asymmetry ...</td></tr><tr><td><code>proof.evidence.inference_dressed_as_measurement</code><br>
+<span class="small">Four wrong conclusions in one session, each built on a CORRECT measurement; the defect is the inference step, not the instrument</span></td>
+<td><span class="pill ">recorded</span></td>
+<td class="small dim">RECORDED 2026-08-17. AIF-118 exists because checks return the same answer for &quot;absent&quot; and &quot;fine&quot;. This is the human-side twin: the MEASUREMENT was right every time and the CONCLUSION drawn from it was wrong.
+FOUR INSTANCES, one s...</td></tr><tr><td><code>proof.evidence.layer_versioned</code><br>
 <span class="small">Proof transcripts un-ignored and committed -- registry claims now verifiable from a clone</span></td>
 <td><span class="pill ok">runtime_observed</span></td>
 <td class="small dim">MEASURED 2026-07-25: .gitignore line 36 carried a blanket *.log written for runtime noise; it also swallowed labtalk/proofs/runs/*.log, the transcripts proofs.yaml rows cite AS THEIR EVIDENCE. 71 proof artifacts on disk, 0 tracked...</td></tr><tr><td><code>proof.export.sdf.fixed_width_export</code><br>
@@ -690,10 +1282,73 @@ That is by design -- the record lives in the repo, not in a vendor's session sto
 <td class="small dim">AIF-069 closed as a runtime-observed development slice. Debug build passed and REGRESSION RUN EXPORT_SDF exported two schema-width rows with no header: &quot;AB    7  12.3T&quot; and &quot;WXYZ123  -4.5F&quot;, each length 14. The generated temp SDF ...</td></tr><tr><td><code>proof.golden_rule_verify_before_assert</code><br>
 <span class="small">The golden rule, earned -- host-only changes asserted &quot;done&quot; broke; ground truth came only on running</span></td>
 <td><span class="pill acc">source_defined</span></td>
-<td class="small dim">THE GOLDEN RULE, EARNED. On 2026-08-08 a run of host-only changes -- ones the sandbox cannot execute -- were each asserted &quot;done&quot; and each broke on the maintainer machine. (1) A data-pagefind-ignore added to the /AI page body brok...</td></tr><tr><td><code>proof.grok_lane1_coworker_kind_collision</code><br>
+<td class="small dim">THE GOLDEN RULE, EARNED. On 2026-08-08 a run of host-only changes -- ones the sandbox cannot execute -- were each asserted &quot;done&quot; and each broke on the maintainer machine. (1) A data-pagefind-ignore added to the /AI page body brok...</td></tr><tr><td><code>proof.governance.availability_is_not_adoption</code><br>
+<span class="small">A foreign carrier was selected and signed because it was available -- a failure of proof, not of reasoning, and it passed two onboarded AI agencies</span></td>
+<td><span class="pill acc">source_defined</span></td>
+<td class="small dim">A PROOF FAILURE, and still a proof -- filed by subject (governance), not by valence, because a failure is evidence like any other: this registry holds 63 entries and every one records something that worked. That asymmetry is itsel...</td></tr><tr><td><code>proof.grok_lane1_coworker_kind_collision</code><br>
 <span class="small">First ai-ai coworker lane delivery (Grok) landed clean AND its one engine error was caught by ground-truthing before apply</span></td>
 <td><span class="pill acc">source_defined</span></td>
-<td class="small dim">THE TEAM MODEL, EXERCISED -- both halves recorded on purpose. On 2026-08-08 Grok, assigned as a coworker to the Frontal_Mem M2 Lane 1 write adapter (the engine-bound half Claude cannot build in the sandbox), returned a clean revie...</td></tr><tr><td><code>proof.help.cmdhelp_source_exists</code><br>
+<td class="small dim">THE TEAM MODEL, EXERCISED -- both halves recorded on purpose. On 2026-08-08 Grok, assigned as a coworker to the Frontal_Mem M2 Lane 1 write adapter (the engine-bound half Claude cannot build in the sandbox), returned a clean revie...</td></tr><tr><td><code>proof.gui.uidef_workbench_browse</code><br>
+<span class="small">Generated Workbench live table and memo views</span></td>
+<td><span class="pill acc">source_defined</span></td>
+<td class="small dim">Native Windows verification covers paging, shared order and visibility, cursor preservation, buffered scalar and memo values, bounded memo previews, stale identities and the 64-bit overlay lookup. BROWSE dispatch and memo window e...</td></tr><tr><td><code>proof.gui.uidef_workbench_catalog</code><br>
+<span class="small">Generated native Workbench saved-catalog inspection</span></td>
+<td><span class="pill acc">source_defined</span></td>
+<td class="small dim">Native MSVC build, reader fixtures, actual catalog, filtering/history/layout, shutdown and unchanged hashes passed locally on 2026-09-17. The evidence is uncommitted; do not promote this row to runtime_observed until those artifac...</td></tr><tr><td><code>proof.gui.uidef_workbench_catalog_flow</code><br>
+<span class="small">Direct saved-version catalog load and RAM hydration</span></td>
+<td><span class="pill acc">source_defined</span></td>
+<td class="small dim">Exact selected payload actions, generated modal destination and path choices, historical duplicate-name readback, RAM residence, Database images population, cancellation and stale/buffer refusal. Local Windows evidence is recorded...</td></tr><tr><td><code>proof.gui.uidef_workbench_console</code><br>
+<span class="small">Generated Workbench shared command console</span></td>
+<td><span class="pill acc">source_defined</span></td>
+<td class="small dim">Locally built and tested on Windows. Canonical executor attached to the same live engine, 310 registered command/function names including aliases. Representative reads, writes, SQL, expressions, scripts, nested images, Enter/histo...</td></tr><tr><td><code>proof.gui.uidef_workbench_edit</code><br>
+<span class="small">Generated Workbench buffered scalar editing</span></td>
+<td><span class="pill acc">source_defined</span></td>
+<td class="small dim">Local Windows native tests and generated GUI verification passed. Scalar input is literal, type-validated and staged through the existing native write funnel. Reopen proves commit; rollback and peer-area isolation are verified. Pr...</td></tr><tr><td><code>proof.gui.uidef_workbench_export</code><br>
+<span class="small">Generated Workbench exact selected-image export</span></td>
+<td><span class="pill acc">source_defined</span></td>
+<td class="small dim">Selected root and nested images export byte-exactly to new files. Local Windows tests cover overwrite refusal, unchanged live buffers, and fresh-session hydration. Source and evidence remain uncommitted; no runtime_observed promot...</td></tr><tr><td><code>proof.gui.uidef_workbench_filepaths</code><br>
+<span class="small">Workbench deterministic native file locations and script modal</span></td>
+<td><span class="pill acc">source_defined</span></td>
+<td class="small dim">Eight native programs, design check and sixteen window modes pass locally on Windows; duplicate names, missing-file refusal, explicit roots, nested scripts, quoted filenames, twenty-three modal lifetimes and unchanged source catal...</td></tr><tr><td><code>proof.gui.uidef_workbench_live_session</code><br>
+<span class="small">Generated native Workbench serialized live session</span></td>
+<td><span class="pill acc">source_defined</span></td>
+<td class="small dim">Locally tested native Windows engine and GUI, including real WORKSPACE births, SWITCH, SELECT number/name/qualified name, nested close, twelve reuse cycles, stale handles and joined shutdown. Input catalog hashes unchanged. Source...</td></tr><tr><td><code>proof.gui.uidef_workbench_loadroots</code><br>
+<span class="small">Workbench schema table directories and native preflight</span></td>
+<td><span class="pill acc">source_defined</span></td>
+<td class="small dim">Nine registered checks and sixteen window modes pass locally on Windows. Private copies of the actual schemas load all 12 MCC and 10 Help tables with row readback, unchanged source hashes, explicit directories, missing-member moda...</td></tr><tr><td><code>proof.gui.uidef_workbench_loadview</code><br>
+<span class="small">Generated Workbench command-load visibility</span></td>
+<td><span class="pill acc">source_defined</span></td>
+<td class="small dim">Native command-load observation and generated image/table navigation. Validation details are recorded in the closeout. Source and evidence are local and uncommitted; no runtime_observed promotion or lane closure claim.</td></tr><tr><td><code>proof.gui.uidef_workbench_m1</code><br>
+<span class="small">Workbench M1 native menus and modal workflow</span></td>
+<td><span class="pill acc">source_defined</span></td>
+<td class="small dim">Eight native programs, design check and sixteen window modes pass locally on Windows; nineteen generated modal lifetimes, key hooks, cancellations, validation, root/child/peer workflow, actual data and scoped save checks. Source/e...</td></tr><tr><td><code>proof.gui.uidef_workbench_m2</code><br>
+<span class="small">M2 workspace tree and stable navigation</span></td>
+<td><span class="pill acc">source_defined</span></td>
+<td class="small dim">Native workspace/table tree uses stable workspace and area handles, independent SWITCH and SELECT actions, ancestor-preserving search, keyboard/context actions and stale-target validation. Local validation is recorded in the close...</td></tr><tr><td><code>proof.gui.uidef_workbench_m3</code><br>
+<span class="small">M3 everyday table controls and buffered memo editing</span></td>
+<td><span class="pill acc">source_defined</span></td>
+<td class="small dim">Locally verified on Windows; nine final checks and the eighteen-step M3 window workflow pass. The broader eighteen-mode suite passed before the final field-pane layout correction. TABLE ON preserves supported buffering; native buf...</td></tr><tr><td><code>proof.gui.uidef_workbench_memo_image</code><br>
+<span class="small">Generated Workbench live memo field image inspection</span></td>
+<td><span class="pill acc">source_defined</span></td>
+<td class="small dim">The field image action resolves committed memo references on the engine worker and uses the existing MINIDB inspector and hydrator. Local Windows results and limits are in the closeout. Source and evidence remain uncommitted; no r...</td></tr><tr><td><code>proof.gui.uidef_workbench_minidb</code><br>
+<span class="small">Generated native Workbench MINIDB hydration and nested DTX inspection</span></td>
+<td><span class="pill acc">source_defined</span></td>
+<td class="small dim">Locally tested native Windows generated frontend and in-process engine. Seven actual catalog images hydrated into 97 tables with unchanged source hashes; nested live DTX images verified with private fixtures and generated-window s...</td></tr><tr><td><code>proof.gui.uidef_workbench_navigation</code><br>
+<span class="small">Generated Workbench workspace-scoped table navigation</span></td>
+<td><span class="pill acc">source_defined</span></td>
+<td class="small dim">Local Windows native and generated-window checks pass for parent, child and peer table scopes, independent view nesting, name search, duplicate table names and filtered-row SELECT identity. Browsing preserves engine workspace and ...</td></tr><tr><td><code>proof.gui.uidef_workbench_openload</code><br>
+<span class="small">Generated Workbench Open/Load controls and native workspace entry flow</span></td>
+<td><span class="pill acc">source_defined</span></td>
+<td class="small dim">Native OPEN dbf and LOAD schema controls, zero-based global Area column, NEW activates and SWITCH selects the first open area or an unused area when empty. See closeout for validation. Source and evidence are local and uncommitted...</td></tr><tr><td><code>proof.gui.uidef_workbench_paths</code><br>
+<span class="small">Generated Workbench native initialization and path defaults</span></td>
+<td><span class="pill acc">source_defined</span></td>
+<td class="small dim">Local Windows native and generated-window checks pass for INIT script order, SET PATH, workspace root restoration, RESET binding, IN targeting, catalog following and pinned inspection overrides. Real default catalog startup from a...</td></tr><tr><td><code>proof.gui.uidef_workbench_save</code><br>
+<span class="small">Generated Workbench portable MINIDB save and reopen</span></td>
+<td><span class="pill acc">source_defined</span></td>
+<td class="small dim">Local Windows native and generated-window verification is recorded in the closeout. Save uses the engine MINIDB serializer with matching posture and file scope, portable member paths and duplicate basename handling. Source and evi...</td></tr><tr><td><code>proof.gui.uidef_workbench_store_image</code><br>
+<span class="small">Generated Workbench buffered database-image memo storage</span></td>
+<td><span class="pill acc">source_defined</span></td>
+<td class="small dim">Store image allocates a new DTX object and buffers its reference through the native field-write funnel. Local Windows tests cover token/fixed references, shared old objects, rollback, commit/reopen, RAM-table storage and child hyd...</td></tr><tr><td><code>proof.help.cmdhelp_source_exists</code><br>
 <span class="small">CMDHELP source exists</span></td>
 <td><span class="pill acc">source_defined</span></td>
 <td class="small dim"></td></tr><tr><td><code>proof.lab.database_literacy_starter.first_run</code><br>
@@ -711,7 +1366,13 @@ That is by design -- the record lives in the repo, not in a vendor's session sto
 <td class="small dim">AIF-065 promoted from source_defined to runtime_observed. SYSSUBCMD.cdx.d/data.mdb measured at 134,217,728 bytes immediately before the run and 1,073,741,824 bytes immediately after -- exactly 8x, on a 31-ROW TABLE, from a single ...</td></tr><tr><td><code>proof.lmdb.mapsize_override_replication_sysfunc</code><br>
 <span class="small">LMDB mapsize override replicates on a second table (SYSFUNC, 69 rows)</span></td>
 <td><span class="pill ok">runtime_observed</span></td>
-<td class="small dim">Independent replication of proof.lmdb.mapsize_override_on_attach on a different table. SYSFUNC.cdx.d/data.mdb measured 134,217,728 before and 1,073,741,824 after a single index auto-attach at USE -- delta 939,524,096 on a 69-row t...</td></tr><tr><td><code>proof.owner_dogfood_caught_cross_slot_leak</code><br>
+<td class="small dim">Independent replication of proof.lmdb.mapsize_override_on_attach on a different table. SYSFUNC.cdx.d/data.mdb measured 134,217,728 before and 1,073,741,824 after a single index auto-attach at USE -- delta 939,524,096 on a 69-row t...</td></tr><tr><td><code>proof.memo.object_challenge</code><br>
+<span class="small">Memo object challenge -- an open exercise in AI cooperation</span></td>
+<td><span class="pill ">design_intended</span></td>
+<td class="small dim">Chartered 2026-08-12. Lane AIF-108 (proposed -- claim-aif is the allocator, not grep, per the AIF-078 lesson; if the tool allocates otherwise, the doc header and the intake row change together). Owner member.derald, coworker and s...</td></tr><tr><td><code>proof.memo.zoo_orthogonality</code><br>
+<span class="small">Quantum Memo Zoo -- memo store stays payload-agnostic and orthogonal under adversarial chaos</span></td>
+<td><span class="pill ok">runtime_observed</span></td>
+<td class="small dim">QUANTUM MEMO ZOO / memo zoo / memo_zoo -- also the MINIDB and memo-resident workspace surface. Retrieval names first, on purpose: consumers of this registry truncate notes, so a record whose identifying words sit in the last parag...</td></tr><tr><td><code>proof.owner_dogfood_caught_cross_slot_leak</code><br>
 <span class="small">A green seven-phase regression missed what two minutes of owner dogfood caught -- the proof environment could not express the failure</span></td>
 <td><span class="pill acc">source_defined</span></td>
 <td class="small dim">THE DOGFOOD PROOFED THE DOCUMENTATION, 2026-08-09 (AIF-099). Hours after the CNX-on-x64 lane was proven by a seven-phase regression -- all phases PASS, adjudicated from host transcripts -- the owner used the feature live in the re...</td></tr><tr><td><code>proof.pdlc.cobol_fixed_record.hop_closed</code><br>
@@ -739,13 +1400,26 @@ AUDIT SCOPE INCLUDED THREE SITE PAGES, cited here until 2026-08-02: content/docs
 <td class="small dim">Preserves the first Manualgen product board and records initial hardening evidence using repo-local vcpkg Python 3.12.9.</td></tr><tr><td><code>proof.selfdoc.comments_workflow_exists</code><br>
 <span class="small">Comments to HELP workflow exists</span></td>
 <td><span class="pill acc">source_defined</span></td>
-<td class="small dim"></td></tr><tr><td><code>proof.sqlsel.select_statement_matches_sqlite</code><br>
+<td class="small dim"></td></tr><tr><td><code>proof.site.invalid_opacity_renders_nothing</code><br>
+<span class="small">Seven Tailwind opacity values were off-scale, so the utilities generated nothing and a hero caption sat unreadable on the live site</span></td>
+<td><span class="pill ok">runtime_observed</span></td>
+<td class="small dim">MEASURED 2026-08-16 against the LIVE site (release 128), in the browser.
+The hero caption &quot;DotTalk++ CLI + DBF runtime + metadata validation&quot; rendered at 1.24:1 against the dark hero image in light mode, where 4.5:1 is the bar for...</td></tr><tr><td><code>proof.sqlsel.select_statement_matches_sqlite</code><br>
 <span class="small">SQLSEL SELECT ... FROM returns row sets equal to SQLite over the same data</span></td>
 <td><span class="pill ok">runtime_observed</span></td>
-<td class="small dim">The lane&#x27;s one genuinely new component. Projection, star, WHERE and LIMIT each returned the same rows as the in-process SQLite oracle over identical data (1|ADAMS|CSCI, 2|BAKER|MATH, 3|CARTER|CSCI; WHERE MAJOR=&#x27;CSCI&#x27; -&gt; ADAMS + CA...</td></tr><tr><td><code>proof.tooling.cross_platform</code><br>
+<td class="small dim">The lane&#x27;s one genuinely new component. Projection, star, WHERE and LIMIT each returned the same rows as the in-process SQLite oracle over identical data (1|ADAMS|CSCI, 2|BAKER|MATH, 3|CARTER|CSCI; WHERE MAJOR=&#x27;CSCI&#x27; -&gt; ADAMS + CA...</td></tr><tr><td><code>proof.tooling.catalog_state_blindness</code><br>
+<span class="small">A guard returned the same answer for missing, empty, and healthy -- so an empty catalog advertised as supported went unseen</span></td>
+<td><span class="pill ok">runtime_observed</span></td>
+<td class="small dim">MEASURED 2026-08-16. include/devref.hpp contained an empty namespace, declared &quot;status: supported&quot; in its @dottalk.file header, and was named in AI_TIER1_SEED_V1.md as one of six reference authorities that &quot;own a namespace&quot; -- a d...</td></tr><tr><td><code>proof.tooling.cross_platform</code><br>
 <span class="small">Workflow tooling ported to cross-platform Python, each tested</span></td>
 <td><span class="pill ok">runtime_observed</span></td>
-<td class="small dim">Rule adopted 2026-08-02 at maintainer direction: no PowerShell-only or bash-only solutions; Python 3 + stdlib or DotScript, ASCII, shell only as a thin wrapper. The project is cross-platform C++ on cross-compatible libraries and t...</td></tr><tr><td><code>proof.wal.dbf_record</code><br>
+<td class="small dim">Rule adopted 2026-08-02 at maintainer direction: no PowerShell-only or bash-only solutions; Python 3 + stdlib or DotScript, ASCII, shell only as a thin wrapper. The project is cross-platform C++ on cross-compatible libraries and t...</td></tr><tr><td><code>proof.tooling.local_path_detector_consolidation</code><br>
+<span class="small">Nine local-path detectors, seven blind to the environment the agents actually run in</span></td>
+<td><span class="pill ok">runtime_observed</span></td>
+<td class="small dim">MEASURED 2026-08-13/14. A task opened as &quot;consolidate the four local-path detectors&quot; found NINE on re-review: artifact_disposition.py:126, audit_manual_publication_readiness.py:19, build_gptbase_bundle.py:57 and :58, ecoschema_map...</td></tr><tr><td><code>proof.user_manual_proofs_caught_engine_defects</code><br>
+<span class="small">Writing the beginner&#x27;s user manual at M3/M4 found seven engine and HELP defects that green builds and gates had not caught</span></td>
+<td><span class="pill ok">runtime_observed</span></td>
+<td class="small dim">THE MANUAL PROOFED THE ENGINE, 2026-12-06. The owner ruled that day that a user-manual workflow is taught only once it is runtime-proven (M3) and that a user page needs M4: purpose, syntax, example, readback, caveats and proof (DO...</td></tr><tr><td><code>proof.wal.dbf_record</code><br>
 <span class="small">TABLE BUFFER write-ahead log -- DBF record atomicity + crash recovery</span></td>
 <td><span class="pill ok">runtime_observed</span></td>
 <td class="small dim">Built and PROVEN 2026-07-19 in three teed phases. Phase A: COMMIT/ROLLBACK over the .tbj redo log with retained edits preserved (three edits to one field kept as seq 1/2/3, COMMIT landing the highest-priority Edit3). Phase B: CRAS...</td></tr><tr><td><code>proof.wal.memo_atomicity</code><br>
@@ -757,6 +1431,45 @@ AUDIT SCOPE INCLUDED THREE SITE PAGES, cited here until 2026-08-02: content/docs
 <td class="small dim">Closes AIF-070&#x27;s last arm: disk -&gt; memo -&gt; RAM -&gt; disk, with hydration as the proven inverse, so the round trip IS the test. Spec 44 WORKSPACE_WRITEBACK, WB_T1..WB_T11 plus fixture guard WB_G1, 13/13 .T. RETRACTION FIRST, because ...</td></tr><tr><td><code>proof.worktree.lane_isolation</code><br>
 <span class="small">Worktree-per-lane isolation -- sessions stop sharing one working tree</span></td>
 <td><span class="pill ">design_intended</span></td>
-<td class="small dim">MEASURED 2026-08-02: a Cowork session worked several hours against development and found 191 commits had landed from parallel work while it held a stale picture; three of four queued operations were already done by someone else, a...</td></tr></table>
-<div class="foot" data-pagefind-ignore>Generated 2026-08-14 05:50 UTC from live DotTalk++ state. Read-only snapshot &middot; x64base.com</div>
+<td class="small dim">MEASURED 2026-08-02: a Cowork session worked several hours against development and found 191 commits had landed from parallel work while it held a stale picture; three of four queued operations were already done by someone else, a...</td></tr><tr><td><code>proof.x64base.odbc.binary018</code><br>
+<span class="small">Binary memo, General refusal and JOIN-source field pruning over ODBC</span></td>
+<td><span class="pill ok">runtime_observed</span></td>
+<td class="small dim">AIF-177 ODBC-018. Binary-flagged x64 memo read as SQL_LONGVARBINARY with chunked SQL_C_BINARY and hex text; General described and refused only when selected; JOIN sources skip unreferenced undecodable fields. Inspection 93 PASS, z...</td></tr><tr><td><code>proof.x64base.odbc.connection</code><br>
+<span class="small">Windows x64 Driver Manager connection and peer-review corrections</span></td>
+<td><span class="pill ok">runtime_observed</span></td>
+<td class="small dim">AIF-177 CODEX-20261201-ODBC-004. MSVC x64 Release index NONE, CTest 2/2 passed. Native read-only capabilities; process-local Driver Manager registry sandbox; independent connections; live-statement disconnect and four implicit des...</td></tr><tr><td><code>proof.x64base.odbc.frontline_defects</code><br>
+<span class="small">ODBC is the front-line lane -- real clients found three engine defects in one day</span></td>
+<td><span class="pill ok">runtime_observed</span></td>
+<td class="small dim">Owner ruling 2026-12-04 (Derald): &quot;ODBC stays the front-line lane.&quot; Driving Excel and ordinary .NET clients through the ODBC driver proofed the engine, not only the driver. Excel Power Query surfaced the NOT-precedence bug in the ...</td></tr><tr><td><code>proof.x64base.odbc.labels016</code><br>
+<span class="small">ODBC labels preserve aliases and internal resolution</span></td>
+<td><span class="pill ok">runtime_observed</span></td>
+<td class="small dim">AIF-177 ODBC-016. Inspection 78 PASS, two known memo gaps, zero FAIL. Driver Manager metadata, .NET labels, standalone qualified-name preservation; SQLSEL 18/18 and full CTest 45/45. Explicit AS and expressions preserved.</td></tr><tr><td><code>proof.x64base.odbc.memo017</code><br>
+<span class="small">Read-only text memo resolution and ODBC chunks</span></td>
+<td><span class="pill ok">runtime_observed</span></td>
+<td class="small dim">AIF-177 ODBC-017. Real DTX text, M8 and M16 references, UTF-8/wide chunks, NULL/empty, no write/create/repair, missing/corrupt sidecars, text ORDER BY. Inspection 82 PASS with zero known gaps. Binary/General remains unsupported.</td></tr><tr><td><code>proof.x64base.odbc.mw0.lmdb</code><br>
+<span class="small">MW-0 fixture memo measurements (lmdb)</span></td>
+<td><span class="pill ok">runtime_observed</span></td>
+<td class="small dim">AIF-177 MW-0; original Windows run, baseline IDs all PASS; four expected-red defects retained. No engine/driver fix or owner ruling.</td></tr><tr><td><code>proof.x64base.odbc.mw0.nolmdb</code><br>
+<span class="small">MW-0 fixture memo measurements (nolmdb)</span></td>
+<td><span class="pill ok">runtime_observed</span></td>
+<td class="small dim">AIF-177 MW-0; original Windows run, baseline IDs all PASS; four expected-red defects retained. No engine/driver fix or owner ruling.</td></tr><tr><td><code>proof.x64base.odbc.mw0.wsl</code><br>
+<span class="small">MW-0 WSL Release DEVELOPMENT LEGACY confirmation build</span></td>
+<td><span class="pill ok">runtime_observed</span></td>
+<td class="small dim">AIF-177: existing WSL configuration sourced from /mnt/d/code/ccode. Successful dottalkpp link and exit 0. Compiler warnings retained; no portable PACK/ZAP runtime proof.</td></tr><tr><td><code>proof.x64base.odbc.native_session</code><br>
+<span class="small">Windows x64 native session/cursor isolation spike</span></td>
+<td><span class="pill ok">runtime_observed</span></td>
+<td class="small dim">AIF-177, CODEX-20261201-ODBC-002. MSVC 19.44, Windows x64, Release, index NONE. CTest 1/1 passed. Exact interleaved native rows, 64-bit values, cursor ownership, close isolation, failure diagnostics and unchanged main fixture byte...</td></tr><tr><td><code>proof.x64base.odbc.readonly</code><br>
+<span class="small">Native disk read-only open and mutation refusal</span></td>
+<td><span class="pill ok">runtime_observed</span></td>
+<td class="small dim">AIF-177 CODEX-20261201-ODBC-003. MSVC x64 Release index NONE, CTest 1/1 passed. Windows read-only attribute negative writable-open control; exact adapter reads; append/delete/write/replace/metadata/lock refusal; raw-write byte sta...</td></tr><tr><td><code>proof.x64base.odbc.readonly009</code><br>
+<span class="small">ODBC-009 read-only diagnostics types and preparation</span></td>
+<td><span class="pill ok">runtime_observed</span></td>
+<td class="small dim">Inspection 34 PASS, 9 KNOWN-GAP, zero FAIL; ODBC 3/3, full CTest 44/44, exact SQLSEL 18/18. Local only.</td></tr><tr><td><code>proof.x64base.odbc.sqlsel_carrier</code><br>
+<span class="small">SQLsel shared carrier extraction and autocommit continuation reproduction</span></td>
+<td><span class="pill ok">runtime_observed</span></td>
+<td class="small dim">Captured evidence included in the owner-authorized local ODBC-006 commit. Observed locally on MSVC DEVELOPMENT/LMDB: full CLI build; Curated Suite 39/39 before and after; exact SQLSEL set 18/18 before/after carrier extraction. Pub...</td></tr><tr><td><code>proof.x64base.odbc.sqlsel_context</code><br>
+<span class="small">Explicit SQLsel contexts, structured diagnostics and native shared readers</span></td>
+<td><span class="pill acc">source_defined</span></td>
+<td class="small dim">ODBC-007 is a local uncommitted candidate; evidence is not yet clone-visible. Runtime observed on MSVC Windows x64 DEVELOPMENT/LMDB: SQLSEL 18/18, SQLCONTEXT same-name roots, nested/reentrant queries, NULL kinds, diagnostics, curs...</td></tr></table>
+<div class="foot" data-pagefind-ignore>Generated 2026-12-14 04:18 UTC from live DotTalk++ state. Read-only snapshot &middot; x64base.com</div>
 </div></body></html>

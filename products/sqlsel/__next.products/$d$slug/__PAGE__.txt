@@ -1,7 +1,7 @@
 1:"$Sreact.fragment"
-4:I[97367,["/_next/static/chunks/2rvnqb6nprd1-.js","/_next/static/chunks/14mumt5_n0xhi.js"],"OutletBoundary"]
+4:I[97367,["/_next/static/chunks/1lhxhra8b8oxq.js","/_next/static/chunks/14mumt5_n0xhi.js"],"OutletBoundary"]
 5:"$Sreact.suspense"
-2:T44a1,<h2 id="overview"><a class="no-underline" href="#overview">Overview</a></h2>
+2:T58cb,<h2 id="overview"><a class="no-underline" href="#overview">Overview</a></h2>
 <p>SQLsel names the SQL-facing query workflow in the DotTalk++ / x64base system.</p>
 <p>Its subject is set-oriented retrieval: a <code>SELECT</code> statement that describes the
 rows it wants and returns them, rather than positioning a cursor and navigating.
@@ -17,12 +17,29 @@ transaction's own staged rows. The table must already be open.</p>
 <p>What ships today:</p>
 <ul>
 <li><code>SELECT</code> with typed expression projection, <code>WHERE</code>, multi-column <code>ORDER BY</code>
-and <code>LIMIT</code>, <code>DISTINCT</code>, and <code>COUNT(*)</code></li>
+and <code>LIMIT</code>, <code>DISTINCT</code>, and <code>COUNT(*)</code>; a grouped query takes several
+<code>ORDER BY</code> keys too, and under <code>LIMIT n</code> only the first n rows are put in
+order (a Top-N sort)</li>
 <li><code>INNER</code>, <code>LEFT</code>, <code>RIGHT</code>, <code>FULL</code> and <code>CROSS</code> joins, self-joins, composite
-<code>ON</code>, and <code>INNER</code> / <code>LEFT</code> / <code>CROSS</code> chains of three or more tables</li>
-<li><code>UNION</code>, <code>UNION ALL</code>, <code>INTERSECT</code> and <code>EXCEPT</code></li>
-<li><code>GROUP BY</code> / <code>HAVING</code> with <code>COUNT</code>, <code>SUM</code>, <code>AVG</code>, <code>MIN</code> and <code>MAX</code></li>
-<li>scalar, <code>IN</code>, <code>NOT IN</code>, <code>EXISTS</code> and <code>NOT EXISTS</code> subqueries, correlated or not</li>
+<code>ON</code>, and <code>INNER</code> / <code>LEFT</code> / <code>CROSS</code> chains of three or more tables; tables
+listed with commas, the older SQL spelling (engine PR 66)</li>
+<li><code>UNION</code>, <code>UNION ALL</code>, <code>INTERSECT</code> and <code>EXCEPT</code>, hashed, as is <code>DISTINCT</code>
+(PR 85)</li>
+<li><code>GROUP BY</code> / <code>HAVING</code> with <code>COUNT</code>, <code>SUM</code>, <code>AVG</code>, <code>MIN</code>, <code>MAX</code> and <code>STDDEV</code>;
+<code>GROUP BY ROLLUP</code> with <code>GROUPING()</code>; <code>CAST</code> (PR 78); window functions such as
+<code>SUM(...) OVER (PARTITION BY ... ORDER BY ...)</code> and <code>RANK()</code> (PR 83)</li>
+<li>derived tables (a query in <code>FROM</code>) and <code>WITH</code> names, each run once per
+statement (PR 63)</li>
+<li>scalar, <code>IN</code>, <code>NOT IN</code>, <code>EXISTS</code> and <code>NOT EXISTS</code> subqueries, correlated or
+not, anywhere inside <code>AND</code> / <code>OR</code> / <code>NOT</code> (PR 53), and correlated to a
+joined outer query as well as a single table (PR 60)</li>
+<li>index-driven <code>WHERE</code> for <code>SELECT</code>, <code>UPDATE</code> and <code>DELETE</code>: equality, multi-field
+and range seeks on numbers (PR 50, 56), and on text, dates and <code>IN</code> lists
+(PR 99)</li>
+<li>constant expressions folded once, with a faster path for decimal read-back
+(PR 59)</li>
+<li>a column qualifier that names no table in <code>FROM</code> is refused, never guessed
+(PR 96)</li>
 <li>standard SQL <code>NULL</code> logic: <code>IS [NOT] NULL</code>, <code>COALESCE</code> / <code>NVL</code> / <code>IFNULL</code>,
 <code>CASE</code>, three-valued <code>WHERE</code> / <code>ON</code> / <code>HAVING</code>, and
 <code>ORDER BY ... NULLS FIRST | NULLS LAST</code></li>
@@ -30,8 +47,9 @@ and <code>LIMIT</code>, <code>DISTINCT</code>, and <code>COUNT(*)</code></li>
 with <code>DATEADD</code>, <code>DATEDIFF</code> and ISO <code>YYYY-MM-DD</code> date literals in DML</li>
 <li><code>INSERT</code>, <code>UPDATE</code> and <code>DELETE</code>, autocommitted or inside an explicit
 transaction that may span several tables</li>
-<li>the same core behind the <a href="/products/odbc">ODBC driver</a>, so Excel, Access,
-LibreOffice Base and .NET run these statements too</li>
+<li>the same core behind the <a href="/products/odbc">ODBC driver</a>: since release 0.3.5
+the driver compiles this SQLSEL core itself, so Excel, Access, LibreOffice
+Base and .NET run these statements, at the CLI's speed</li>
 <li><code>SQLSEL USAGE</code> for the runtime grammar and <code>SQLHELP</code> for the SQL reference and
 conformance map</li>
 </ul>
@@ -115,14 +133,41 @@ sorts lowest (first under <code>ASC</code>, last under <code>DESC</code>, unless
 DotScript keep VFP-style behaviour, so the same table can answer a
 <code>COUNT FOR x = y</code> and a <code>SQLSEL COUNT(*) ... WHERE x = y</code> differently once
 nulls are stored. That difference is the ruling, not a defect.</p>
+<h2 id="tpc-derived-results-what-most-of-decembers-work-was-for"><a class="no-underline" href="#tpc-derived-results-what-most-of-decembers-work-was-for">TPC-derived results: what most of December's work was for</a></h2>
+<p>Most of the SQLsel work merged from 2026-12-10 to 2026-12-13 (engine PRs 40 to
+102) was written to close the gaps three TPC-derived workloads found. Each run
+compares every answer with DuckDB, row for row:</p>
+<ul>
+<li><strong>TPC-H-derived:</strong> 23 of 23 queries answered and matching, 0 wrong. On
+2026-12-10 it answered 9; subqueries inside joins (PR 60) took it to 17, and
+derived tables and <code>WITH</code> (PR 63) to all 23.</li>
+<li><strong>TPC-DS-derived:</strong> 100 of 100 answered and matching, 0 wrong (comma joins,
+<code>CAST</code>, <code>ROLLUP</code>, window functions and hashed set operations: PRs 66 to 85).</li>
+<li><strong>TPC-E-derived:</strong> 337 of 337 read-only statements matching (text and date
+seeks, hashed correlated <code>EXISTS</code>, multi-join read by key: PRs 99, 101, 102).</li>
+</ul>
+<p>Every one is slower than DuckDB, and the slower number is read as a lesson,
+not a failure. SQLsel reads whole DBF rows one at a time and plans by fixed
+rules; DuckDB stores columns, processes thousands of rows at once, plans by cost
+and uses every core. No single bug is left to fix; cost-based join order,
+compiled expressions and multi-core joins would improve it, and none is
+approved yet. DuckDB is better here because it was built for analytics from its
+first line, and x64base grew from record-at-a-time xBase. The measured runs,
+every one kept, and the footnotes are on the
+<a href="/docs/engine/pinocchio-benchmarks#scorecard">Pinocchio scorecard</a>.</p>
+<p>These are TPC-derived workloads: they are not TPC results, are not audited,
+and are not comparable to published TPC results.</p>
 <h2 id="the-guards-and-what-promoting-them-found"><a class="no-underline" href="#the-guards-and-what-promoting-them-found">The guards, and what promoting them found</a></h2>
-<p>There are <strong>18 <code>SQLSEL_*</code> specifications, 7 of them in the default suite</strong> and
-11 explicit-run, and every one is graded against the SQLite oracle except
+<p>There are <strong>34 <code>SQLSEL_*</code> specifications, 7 of them in the default suite</strong> and
+27 explicit-run, and every one is graded against the SQLite oracle except
 <code>SQLSEL_PARALLEL</code>, whose serial leg is its own oracle. The default seven cover
 <code>SELECT</code>, buffer visibility, the inner and left joins, the <code>RIGHT</code> / <code>FULL</code> /
-<code>CROSS</code> family, join edges and the <code>SET PARALLEL</code> differential. Aggregates, set operations, subqueries, chains,
-DML, the stored-<code>NULL</code> and date-arithmetic specs, and the Cascade ERP battery
-run on request.</p>
+<code>CROSS</code> family, join edges and the <code>SET PARALLEL</code> differential. Aggregates, set
+operations, subqueries, chains, DML, the stored-<code>NULL</code> and date-arithmetic
+specs, the Cascade ERP battery, and the December specs for seeks, semi- and
+anti-joins, read by key, derived tables, window functions and the qualifier
+refusal run on request. The counts are derived from the engine's regression
+registry, so this sentence fails the site build when they change.</p>
 <p>The first promotion is worth reporting because of what it cost. On
 <code>8df02addf</code> four of them (outer joins, join edges, the full family and buffer
 visibility) moved into the default suite, which went from 22 specs to 26,
@@ -174,31 +219,67 @@ separate resolver and is not covered by it.</p>
 <p>Stated as boundaries rather than a to-do list, because each is a decision with a
 reason:</p>
 <ul>
-<li><strong><code>NULL</code> only where it was declared.</strong> SQLsel DML stores a <code>NULL</code> in a field
+<li>
+<p><strong><code>NULL</code> only where it was declared.</strong> SQLsel DML stores a <code>NULL</code> in a field
 declared <code>NULL</code> at <code>CREATE</code> (graded by <code>SQLSEL_DML_NULL</code>) and refuses one in
 any other field rather than coercing it to a blank. An <code>INSERT</code> that does not
 name a nullable column stores <code>NULL</code> there; a column not declared <code>NULL</code>
 stays blank. Inside a statement a blank remains a value, a stored null is a
-null, and outer-join absence is a produced cell -- three distinct kinds.</li>
-<li><strong>Memo writes stop at the store's boundary.</strong> Token memos, engine containers
+null, and outer-join absence is a produced cell -- three distinct kinds.</p>
+</li>
+<li>
+<p><strong>Memo writes stop at the store's boundary.</strong> Token memos, engine containers
 and non-x64 memos refuse, because writing them through SQL could break the
-object-oriented memo formats the engine keeps in them.</li>
-<li><strong>Cross-table atomic commit SHIPPED 2026-09-11</strong>, and this bullet used to deny
+object-oriented memo formats the engine keeps in them.</p>
+</li>
+<li>
+<p><strong>Cross-table atomic commit SHIPPED 2026-09-11</strong>, and this bullet used to deny
 it. A SQL transaction enlists every table it touches; each member prepares
 durably; ONE group-log row decides all of them; the apply follows and
 converges by replay. A multi-table commit says so in the transcript --
 <code>SQLSEL: N tables committed as ONE decision (group commit).</code> <code>COMMIT ALL</code> is
 deliberately unchanged and remains partial across DBF, memo and index
-storage; <code>GROUPCOMMIT</code> is its atomic twin.</li>
-<li><strong>No generalized multi-chain <code>RIGHT</code> / <code>FULL</code> join.</strong> The two-table forms
+storage; <code>GROUPCOMMIT</code> is its atomic twin.</p>
+</li>
+<li>
+<p><strong>No generalized multi-chain <code>RIGHT</code> / <code>FULL</code> join.</strong> The two-table forms
 ship and are oracle-checked on every run (<code>SQLSEL_JOIN_FAMILY</code> covers
 <code>RIGHT</code>, <code>FULL</code> and <code>CROSS</code>); it is the three-table CHAINS that remain
-<code>INNER</code> / <code>LEFT</code> / <code>CROSS</code> only (<code>SQLSEL_ADVANCED_JOIN</code>).</li>
-<li><strong>No correlation against a joined outer scope.</strong> A subquery may correlate to a
-single-table outer query, and reports how many times it was evaluated.</li>
-<li><strong>No cost-based optimizer.</strong> SQLsel reports the access path it took (CDX
-seek, nested-loop scan, or parallel scan under <code>SET PARALLEL</code>); it does not
-choose one by cost, and there is no <code>EXPLAIN</code>.</li>
+<code>INNER</code> / <code>LEFT</code> / <code>CROSS</code> only (<code>SQLSEL_ADVANCED_JOIN</code>).</p>
+</li>
+<li>
+<p><strong>A correlated aggregate subquery correlates through equalities only.</strong>
+Since 2026-12-11 a subquery may correlate to a joined outer query as well as
+a single table (engine PR 60). A correlated aggregate subquery is run once,
+grouped by its correlation columns, so it may correlate only through
+<code>&#x3C;inner column> = &#x3C;outer column></code> conditions.</p>
+</li>
+<li>
+<p><strong>No cost-based optimizer.</strong> SQLsel picks its access paths by fixed rules,
+not by cost, and there is no <code>EXPLAIN</code>. Instead every statement prints the
+path it took, one line per decision. A join prints its kind and path:</p>
+<pre><code class="language-text">SQLSEL: INNER JOIN access path -- CDX seek (inner=SQLJNR, tag=ID, probes=3, candidates=3).
+SQLSEL: CROSS JOIN access path -- nested-loop scan (outer=6 row(s), inner=7 row(s)).
+</code></pre>
+<p>A <code>WHERE</code> that an index can answer prints the seek it used, by key, range or
+<code>IN</code> list (engine PRs 50, 56, 99):</p>
+<pre><code class="language-text">SQLSEL: WHERE access path -- CDX seek (tag=AMT, range=>20, candidates=4).
+SQLSEL: WHERE access path -- CDX seek (tag=CODE, in=3 key(s), candidates=4).
+</code></pre>
+<p>In a join of three or more tables, a large table tied by an <code>INNER</code> equality
+to a table read before it is read through its own tag, key by key, when the
+keys are few (PR 102, <code>SQLSEL_JOIN_KEYREAD</code>). A correlated <code>EXISTS</code> or
+<code>IN</code> is read once into a hash and stops at the first match, a semi-join, or
+an anti-join for <code>NOT EXISTS</code> (PRs 55, 101, <code>SQLSEL_SEMI_ANTI</code>):</p>
+<pre><code class="language-text">SQLSEL: correlated subquery read once -- 7 row(s), 2 column(s), hashed on 2 key(s), first match.
+</code></pre>
+<p>An uncorrelated subquery that is a whole <code>AND</code> term runs once before the
+<code>WHERE</code> is read (PR 68):</p>
+<pre><code class="language-text">SQLSEL: IN subquery run once -- 21 value(s), filtered before the join.
+</code></pre>
+<p>A source with staged changes, the optional side of an outer join and a few
+other cases are read in full instead, and the line says so.</p>
+</li>
 </ul>
 <p>The surface moves faster than this page. <a href="https://github.com/deraldg/x64base/blob/development/docs/manuals/user/sqlsel.md">The SQLsel manual</a>
 is the authority for what the command accepts today.</p>
@@ -210,6 +291,6 @@ RelTalk is the older model, inherited through the xBase line; SQLsel is the newe
 one. Neither replaces the other.</p>
 <p>See <a href="/docs/engine/sqlsel-and-sql-conformance">SQLsel and SQL Conformance</a> for the
 verification detail and the conformance map, <a href="/docs/talk-family/reltalk">RelTalk docs</a>,
-and the canonical public repo <a href="https://github.com/deraldg/x64base">deraldg/x64base</a>.</p>0:{"rsc":["$","$1","c",{"children":[["$","div",null,{"children":[["$","nav",null,{"aria-label":"Breadcrumb","className":"mb-6 text-sm text-muted","children":["$","ol",null,{"className":"flex flex-wrap items-center gap-2","children":[["$","li","/",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/?v=38cd0ebb34e7","children":"Home"}],["$","span",null,{"className":"text-border","children":"/"}]]}],["$","li","/products",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/products/?v=38cd0ebb34e7","children":"Products"}],["$","span",null,{"className":"text-border","children":"/"}]]}],["$","li","/products/sqlsel",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/products/sqlsel/?v=38cd0ebb34e7","children":"SQLsel"}],null]}]]}]}],["$","h1",null,{"className":"text-3xl font-semibold tracking-tight","children":"SQLsel"}],["$","p",null,{"className":"mt-2 text-muted","children":"Set-oriented SELECT over open work areas, verified against a SQLite oracle."}],["$","div",null,{"className":"mt-8","children":["$","article",null,{"className":"prose dark:prose-invert max-w-none prose-a:text-brand prose-a:no-underline hover:prose-a:underline prose-code:break-words prose-code:whitespace-normal prose-code:rounded prose-code:bg-bg/50 prose-code:px-1 prose-code:py-0.5 prose-pre:border prose-pre:border-border prose-pre:bg-bg/30 prose-pre:text-fg [&_pre_code]:text-fg [&_pre_code_span]:text-inherit","dangerouslySetInnerHTML":{"__html":"$2"},"children":null}]}]]}],null,"$L3"]}],"isPartial":false,"staleTime":300,"varyParams":null,"buildId":"w9XKhD3i4iQ_BAzUEcR3j"}
+and the canonical public repo <a href="https://github.com/deraldg/x64base">deraldg/x64base</a>.</p>0:{"rsc":["$","$1","c",{"children":[["$","div",null,{"children":[["$","nav",null,{"aria-label":"Breadcrumb","className":"mb-6 text-sm text-muted","children":["$","ol",null,{"className":"flex flex-wrap items-center gap-2","children":[["$","li","/",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/?v=25807dc928b5","children":"Home"}],["$","span",null,{"className":"text-border","children":"/"}]]}],["$","li","/products",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/products/?v=25807dc928b5","children":"Products"}],["$","span",null,{"className":"text-border","children":"/"}]]}],["$","li","/products/sqlsel",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/products/sqlsel/?v=25807dc928b5","children":"SQLsel"}],null]}]]}]}],["$","h1",null,{"className":"text-3xl font-semibold tracking-tight","children":"SQLsel"}],["$","p",null,{"className":"mt-2 text-muted","children":"Set-oriented SELECT over open work areas, verified against a SQLite oracle."}],["$","div",null,{"className":"mt-8","children":["$","article",null,{"className":"prose dark:prose-invert max-w-none prose-a:text-brand prose-a:no-underline hover:prose-a:underline prose-code:break-words prose-code:whitespace-normal prose-code:rounded prose-code:bg-bg/50 prose-code:px-1 prose-code:py-0.5 prose-code:before:content-none prose-code:after:content-none prose-pre:border prose-pre:border-border prose-pre:bg-bg/30 prose-pre:text-fg [&_pre_code]:text-fg [&_pre_code_span]:text-inherit","dangerouslySetInnerHTML":{"__html":"$2"},"children":null}]}]]}],null,"$L3"]}],"isPartial":false,"staleTime":300,"varyParams":null,"buildId":"KacPx9S6-pkGbtl3RDCKp"}
 3:["$","$L4",null,{"children":["$","$5",null,{"name":"Next.MetadataOutlet","children":"$@6"}]}]
 6:null

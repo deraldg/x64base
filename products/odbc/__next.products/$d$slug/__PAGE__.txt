@@ -1,7 +1,7 @@
 1:"$Sreact.fragment"
-4:I[97367,["/_next/static/chunks/2rvnqb6nprd1-.js","/_next/static/chunks/14mumt5_n0xhi.js"],"OutletBoundary"]
+4:I[97367,["/_next/static/chunks/1lhxhra8b8oxq.js","/_next/static/chunks/14mumt5_n0xhi.js"],"OutletBoundary"]
 5:"$Sreact.suspense"
-2:T14dd,<h2 id="overview"><a class="no-underline" href="#overview">Overview</a></h2>
+2:T193f,<h2 id="overview"><a class="no-underline" href="#overview">Overview</a></h2>
 <p>The x64base ODBC driver lets an ordinary database client read and write
 x64base tables: Excel and Power Query, Microsoft Access linked tables,
 LibreOffice Base, .NET <code>System.Data.Odbc</code>, Python <code>pyodbc</code>, or anything else
@@ -11,9 +11,13 @@ that speaks ODBC.</p>
 cross-process locks and index maintenance as the same statement typed in the
 DotTalk++ CLI. The CLI sees an ODBC commit from its next statement, and the
 driver sees a CLI commit the same way.</p>
-<p><strong>Status as of 2026-12-06:</strong> 0.3.2, pre-release. Windows x64 only, no
+<p><strong>Status as of 2026-12-11:</strong> 0.3.5, pre-release. Windows x64 only, no
 installer; the driver is registered by hand. Every behaviour the user guide
 describes is checked by a probe in the ODBC inspection harness.</p>
+<p>0.3.5 compiles the CLI's own SQLSEL core, so a query runs as fast through the
+driver as at the DotTalk++ prompt and returns the same rows. The change came
+from a TPC-C-derived run that found the 0.3.4-era driver about 17,000 times
+slower than the CLI on a two-table join.</p>
 <h2 id="two-flavors-both-permanent"><a class="no-underline" href="#two-flavors-both-permanent">Two flavors, both permanent</a></h2>
 <p>Both flavors are built from one source and released together under one
 version. Either can be installed, or both side by side under their own driver
@@ -90,6 +94,16 @@ nullability fixes.</li>
 <p>DDL (<code>CREATE</code>, <code>DROP</code>, <code>ALTER</code>), positioned updates, <code>INSERT ... SELECT</code>,
 reading datetime (T) columns, isolation levels other than READ COMMITTED, a
 setup dialog and an installer. Each is refused with a message, never ignored.</p>
+<h2 id="jdbc-design-only"><a class="no-underline" href="#jdbc-design-only">JDBC: design only</a></h2>
+<p>Java programs are the next client family: BI and ETL tools, DBeaver, app
+servers, student Java code, and later a JVM on a mainframe. ODBC cannot reach
+all of them, because a JDBC-to-ODBC bridge needs an ODBC driver manager, and
+z/OS has none. The plan (AIF-196, scoped and approved 2026-12-12) is an
+open-source, pure-Java Type 4 JDBC driver that talks to a dedicated x64base SQL
+server process. The first step, the J0 wire protocol specification with golden
+test frames, is written (<code>docs/contracts/X64BASE_XWP_V1.md</code>). <strong>No driver is
+built yet.</strong> Scoping:
+<a href="https://github.com/deraldg/x64base/blob/development/docs/maintenance/X64BASE_JDBC_DRIVER_SCOPING_V1.md">X64BASE_JDBC_DRIVER_SCOPING_V1.md</a>.</p>
 <h2 id="where-the-current-state-lives"><a class="no-underline" href="#where-the-current-state-lives">Where the current state lives</a></h2>
 <p>The surface moves faster than this page.</p>
 <ul>
@@ -97,9 +111,9 @@ setup dialog and an installer. Each is refused with a message, never ignored.</p
 is the authority for installing, connecting and what a write accepts.</li>
 <li><a href="https://github.com/deraldg/x64base/blob/development/bindings/odbc/RELEASE_NOTES.md">Release notes</a>
 record every version, with the inspection run that verified it.</li>
-<li>Downloads: <a href="https://github.com/deraldg/x64base/releases/tag/odbc-v0.3.2-nolmdb">0.3.2 nolmdb</a>
-and <a href="https://github.com/deraldg/x64base/releases/tag/odbc-v0.3.2-lmdb">0.3.2 lmdb</a>,
+<li>Downloads: <a href="https://github.com/deraldg/x64base/releases/tag/odbc-v0.3.5-nolmdb">0.3.5 nolmdb</a>
+and <a href="https://github.com/deraldg/x64base/releases/tag/odbc-v0.3.5-lmdb">0.3.5 lmdb</a>,
 or <a href="https://github.com/deraldg/x64base/releases">all releases</a>.</li>
-</ul>0:{"rsc":["$","$1","c",{"children":[["$","div",null,{"children":[["$","nav",null,{"aria-label":"Breadcrumb","className":"mb-6 text-sm text-muted","children":["$","ol",null,{"className":"flex flex-wrap items-center gap-2","children":[["$","li","/",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/?v=38cd0ebb34e7","children":"Home"}],["$","span",null,{"className":"text-border","children":"/"}]]}],["$","li","/products",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/products/?v=38cd0ebb34e7","children":"Products"}],["$","span",null,{"className":"text-border","children":"/"}]]}],["$","li","/products/odbc",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/products/odbc/?v=38cd0ebb34e7","children":"ODBC Driver"}],null]}]]}]}],["$","h1",null,{"className":"text-3xl font-semibold tracking-tight","children":"ODBC Driver"}],["$","p",null,{"className":"mt-2 text-muted","children":"x64base tables through standard ODBC: Excel, Access, LibreOffice Base and .NET, read-only by default, in two permanent flavors."}],["$","div",null,{"className":"mt-8","children":["$","article",null,{"className":"prose dark:prose-invert max-w-none prose-a:text-brand prose-a:no-underline hover:prose-a:underline prose-code:break-words prose-code:whitespace-normal prose-code:rounded prose-code:bg-bg/50 prose-code:px-1 prose-code:py-0.5 prose-pre:border prose-pre:border-border prose-pre:bg-bg/30 prose-pre:text-fg [&_pre_code]:text-fg [&_pre_code_span]:text-inherit","dangerouslySetInnerHTML":{"__html":"$2"},"children":null}]}]]}],null,"$L3"]}],"isPartial":false,"staleTime":300,"varyParams":null,"buildId":"w9XKhD3i4iQ_BAzUEcR3j"}
+</ul>0:{"rsc":["$","$1","c",{"children":[["$","div",null,{"children":[["$","nav",null,{"aria-label":"Breadcrumb","className":"mb-6 text-sm text-muted","children":["$","ol",null,{"className":"flex flex-wrap items-center gap-2","children":[["$","li","/",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/?v=25807dc928b5","children":"Home"}],["$","span",null,{"className":"text-border","children":"/"}]]}],["$","li","/products",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/products/?v=25807dc928b5","children":"Products"}],["$","span",null,{"className":"text-border","children":"/"}]]}],["$","li","/products/odbc",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/products/odbc/?v=25807dc928b5","children":"ODBC Driver"}],null]}]]}]}],["$","h1",null,{"className":"text-3xl font-semibold tracking-tight","children":"ODBC Driver"}],["$","p",null,{"className":"mt-2 text-muted","children":"x64base tables through standard ODBC: Excel, Access, LibreOffice Base and .NET, read-only by default, in two permanent flavors."}],["$","div",null,{"className":"mt-8","children":["$","article",null,{"className":"prose dark:prose-invert max-w-none prose-a:text-brand prose-a:no-underline hover:prose-a:underline prose-code:break-words prose-code:whitespace-normal prose-code:rounded prose-code:bg-bg/50 prose-code:px-1 prose-code:py-0.5 prose-code:before:content-none prose-code:after:content-none prose-pre:border prose-pre:border-border prose-pre:bg-bg/30 prose-pre:text-fg [&_pre_code]:text-fg [&_pre_code_span]:text-inherit","dangerouslySetInnerHTML":{"__html":"$2"},"children":null}]}]]}],null,"$L3"]}],"isPartial":false,"staleTime":300,"varyParams":null,"buildId":"KacPx9S6-pkGbtl3RDCKp"}
 3:["$","$L4",null,{"children":["$","$5",null,{"name":"Next.MetadataOutlet","children":"$@6"}]}]
 6:null

@@ -1,30 +1,31 @@
 1:"$Sreact.fragment"
-2:I[62474,["/_next/static/chunks/2rvnqb6nprd1-.js","/_next/static/chunks/14mumt5_n0xhi.js"],"ThemeToggle"]
-3:I[62319,["/_next/static/chunks/2rvnqb6nprd1-.js","/_next/static/chunks/14mumt5_n0xhi.js"],"Navbar"]
-4:I[39756,["/_next/static/chunks/2rvnqb6nprd1-.js","/_next/static/chunks/14mumt5_n0xhi.js"],"default"]
-5:I[37457,["/_next/static/chunks/2rvnqb6nprd1-.js","/_next/static/chunks/14mumt5_n0xhi.js"],"default"]
-e:I[68027,["/_next/static/chunks/2rvnqb6nprd1-.js","/_next/static/chunks/14mumt5_n0xhi.js"],"default",1]
-:HL["/_next/static/chunks/34a8vvd0lmu5i.css","style"]
+2:I[62474,["/_next/static/chunks/1lhxhra8b8oxq.js","/_next/static/chunks/14mumt5_n0xhi.js"],"ThemeToggle"]
+3:I[62319,["/_next/static/chunks/1lhxhra8b8oxq.js","/_next/static/chunks/14mumt5_n0xhi.js"],"Navbar"]
+4:I[39756,["/_next/static/chunks/1lhxhra8b8oxq.js","/_next/static/chunks/14mumt5_n0xhi.js"],"default"]
+5:I[37457,["/_next/static/chunks/1lhxhra8b8oxq.js","/_next/static/chunks/14mumt5_n0xhi.js"],"default"]
+f:I[68027,["/_next/static/chunks/1lhxhra8b8oxq.js","/_next/static/chunks/14mumt5_n0xhi.js"],"default",1]
+:HL["/_next/static/chunks/2o5wuym8nn730.css","style"]
 :HL["/_next/static/media/70bc3e132a0a741e-s.p.3t6q91iet4nsy.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
 :HL["/_next/static/media/83afe278b6a6bb3c-s.p.27fa3ydrbgk29.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
-0:{"P":null,"c":["","products","sqlsel",""],"q":"","i":false,"f":[[["",{"children":["products",{"children":[["slug","sqlsel","d",null],{"children":["__PAGE__",{}]}]}]},"$undefined","$undefined",16],[["$","$1","c",{"children":[[["$","link","0",{"rel":"stylesheet","href":"/_next/static/chunks/34a8vvd0lmu5i.css","precedence":"next","crossOrigin":"$undefined","nonce":"$undefined"}],["$","script","script-0",{"src":"/_next/static/chunks/2rvnqb6nprd1-.js","async":true,"nonce":"$undefined"}],["$","script","script-1",{"src":"/_next/static/chunks/14mumt5_n0xhi.js","async":true,"nonce":"$undefined"}]],["$","html",null,{"lang":"en","suppressHydrationWarning":true,"className":"inter_5901b7c6-module__ec5Qua__variable jetbrains_mono_eaae45be-module__q-fJ7q__variable","children":["$","body",null,{"className":"min-h-screen","children":[["$","script",null,{"dangerouslySetInnerHTML":{"__html":"(function(){try{var t=localStorage.getItem('theme')||'light';var d=t==='dark'||(t==='system'&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.toggle('dark',d);}catch(e){}})();"}}],null,["$","div",null,{"className":"flex flex-wrap items-center justify-center gap-x-2 gap-y-1 border-b border-border bg-card/40 px-4 py-1.5 text-center text-xs text-muted","children":[["$","$L2",null,{}],["$","span",null,{"className":"font-mono text-brand","children":"WEBSITE ALPHA"}]," · ",["$","span",null,{"className":"text-fg","children":"AI-assisted, source-reviewed documentation"}]," · ","Full-stack docs reconciled ","2026-12-07",null]}],["$","$L3",null,{}],["$","main",null,{"className":"mx-auto w-full max-w-6xl px-4 py-10","data-pagefind-body":true,"children":["$","$L4",null,{"parallelRouterKey":"children","error":"$undefined","errorStyles":"$undefined","errorScripts":"$undefined","template":["$","$L5",null,{}],"templateStyles":"$undefined","templateScripts":"$undefined","notFound":[["$","div",null,{"className":"space-y-6","children":[["$","h1",null,{"className":"text-3xl font-semibold tracking-tight","children":"Page not found"}],["$","p",null,{"className":"text-muted","children":"The page you requested does not exist (or hasn’t been published yet)."}],["$","a",null,{"className":"inline-flex rounded-2xl border border-border bg-bg/30 px-4 py-2 text-sm font-semibold hover:bg-bg/40","href":"/?v=38cd0ebb34e7","children":"Back to home"}]]}],[]],"forbidden":"$undefined","unauthorized":"$undefined"}]}],["$","footer",null,{"className":"border-t border-border bg-bg/40","children":["$","div",null,{"className":"mx-auto w-full max-w-6xl px-4 py-10","children":[["$","div",null,{"className":"flex flex-col gap-6 md:flex-row md:items-start md:justify-between","children":[["$","div",null,{"className":"max-w-xl","children":[["$","div",null,{"className":"font-semibold","children":"x64base"}],["$","p",null,{"className":"mt-2 text-sm text-muted","children":"A modern 64-bit research evolution of the xBase lineage. Born in 1993. Reimagined for 2026."}],["$","div",null,{"className":"mt-4 flex flex-wrap gap-4 text-xs","children":[["$","a",null,{"href":"https://github.com/deraldg/x64base","target":"_blank","rel":"noreferrer","className":"text-muted hover:text-fg","children":"GitHub: x64base"}],["$","a",null,{"className":"text-muted hover:text-fg","href":"/docs/dev/selfdoc-website-publication/?v=38cd0ebb34e7","children":"SelfDoc → Website"}],["$","a",null,{"className":"text-muted hover:text-fg","href":"/downloads/?v=38cd0ebb34e7","children":"Downloads"}]]}],["$","div",null,{"className":"mt-4","children":[["$","div",null,{"className":"text-xs font-semibold uppercase tracking-wide text-muted","children":"Credits & Contributors"}],["$","div",null,{"className":"mt-2 flex flex-wrap gap-4 text-xs","children":[["$","a",null,{"className":"text-muted hover:text-fg","href":"/about/contributors/?v=38cd0ebb34e7","children":"Contributors"}],["$","a",null,{"className":"text-muted hover:text-fg","href":"/docs/dev/third-party-acknowledgements/?v=38cd0ebb34e7","children":"Third-party credits"}]]}]]}]]}],["$","div",null,{"className":"grid grid-cols-2 gap-3 text-sm","children":[["$","a",null,{"className":"text-muted hover:text-fg","href":"/docs/?v=38cd0ebb34e7","children":"Documentation"}],["$","a",null,{"className":"text-muted hover:text-fg","href":"/products/?v=38cd0ebb34e7","children":"Products"}],["$","a",null,{"className":"text-muted hover:text-fg","href":"/downloads/?v=38cd0ebb34e7","children":"Downloads"}],"$L6","$L7"]}]]}],"$L8"]}]}]]}]}]]}],{"children":["$L9",{"children":["$La",{"children":["$Lb",{},null,false,null]},null,false,"$@c"]},null,false,"$@c"]},null,false,null],"$Ld",false]],"m":"$undefined","G":["$e",["$Lf"]],"S":true,"h":null,"s":"$undefined","l":"$undefined","p":"$undefined","d":"$undefined","b":"w9XKhD3i4iQ_BAzUEcR3j"}
-10:I[1922,["/_next/static/chunks/2rvnqb6nprd1-.js","/_next/static/chunks/14mumt5_n0xhi.js"],"ReleaseStamp"]
-11:I[6463,["/_next/static/chunks/2rvnqb6nprd1-.js","/_next/static/chunks/14mumt5_n0xhi.js"],"VisitorCount"]
-13:I[97367,["/_next/static/chunks/2rvnqb6nprd1-.js","/_next/static/chunks/14mumt5_n0xhi.js"],"OutletBoundary"]
-14:"$Sreact.suspense"
-17:I[97367,["/_next/static/chunks/2rvnqb6nprd1-.js","/_next/static/chunks/14mumt5_n0xhi.js"],"ViewportBoundary"]
-19:I[97367,["/_next/static/chunks/2rvnqb6nprd1-.js","/_next/static/chunks/14mumt5_n0xhi.js"],"MetadataBoundary"]
-6:["$","a",null,{"className":"text-muted hover:text-fg","href":"/news/?v=38cd0ebb34e7","children":"News"}]
-7:["$","a",null,{"className":"text-muted hover:text-fg","href":"/contact/?v=38cd0ebb34e7","children":"Contact"}]
-8:["$","div",null,{"className":"mt-8 flex flex-col gap-3 border-t border-border pt-6 text-xs text-muted md:flex-row md:items-center md:justify-between","children":[["$","span",null,{"children":["© 1993–2026 Derald R Grimwood Jr. Dual-licensed: GPLv3, or a ",["$","a",null,{"href":"/licensing","className":"hover:text-fg hover:underline","children":"commercial license"}],". ",["$","a",null,{"href":"/about/legal","className":"hover:text-fg hover:underline","children":"Legal, warranty & trademarks"}],"."]}],["$","span",null,{"className":"flex flex-wrap items-center gap-x-3 gap-y-1","children":[["$","span",null,{"className":"font-mono","children":"DBF_64 • FPT64 • Indexing • Education-first"}],["$","$L10",null,{}],["$","$L11",null,{}]]}]]}]
-9:["$","$1","c",{"children":[null,["$","$L4",null,{"parallelRouterKey":"children","error":"$undefined","errorStyles":"$undefined","errorScripts":"$undefined","template":["$","$L5",null,{}],"templateStyles":"$undefined","templateScripts":"$undefined","notFound":"$undefined","forbidden":"$undefined","unauthorized":"$undefined"}]]}]
+0:{"P":null,"c":["","products","sqlsel",""],"q":"","i":false,"f":[[["",{"children":["products",{"children":[["slug","sqlsel","d",null],{"children":["__PAGE__",{}]}]}]},"$undefined","$undefined",16],[["$","$1","c",{"children":[[["$","link","0",{"rel":"stylesheet","href":"/_next/static/chunks/2o5wuym8nn730.css","precedence":"next","crossOrigin":"$undefined","nonce":"$undefined"}],["$","script","script-0",{"src":"/_next/static/chunks/1lhxhra8b8oxq.js","async":true,"nonce":"$undefined"}],["$","script","script-1",{"src":"/_next/static/chunks/14mumt5_n0xhi.js","async":true,"nonce":"$undefined"}]],["$","html",null,{"lang":"en","suppressHydrationWarning":true,"className":"inter_5901b7c6-module__ec5Qua__variable jetbrains_mono_eaae45be-module__q-fJ7q__variable","children":["$","body",null,{"className":"min-h-screen","children":[["$","script",null,{"dangerouslySetInnerHTML":{"__html":"(function(){try{var t=localStorage.getItem('theme')||'light';var d=t==='dark'||(t==='system'&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.toggle('dark',d);}catch(e){}})();"}}],null,["$","div",null,{"className":"flex flex-wrap items-center justify-center gap-x-2 gap-y-1 border-b border-border bg-card/40 px-4 py-1.5 text-center text-xs text-muted","children":[["$","$L2",null,{}],["$","span",null,{"className":"font-mono text-brand","children":"WEBSITE ALPHA"}]," · ",["$","span",null,{"className":"text-fg","children":"AI-assisted, source-reviewed documentation"}]," · ","Full-stack docs reconciled ","2026-12-13",null]}],["$","$L3",null,{}],["$","main",null,{"className":"mx-auto w-full max-w-6xl px-4 py-10","data-pagefind-body":true,"children":["$","$L4",null,{"parallelRouterKey":"children","error":"$undefined","errorStyles":"$undefined","errorScripts":"$undefined","template":["$","$L5",null,{}],"templateStyles":"$undefined","templateScripts":"$undefined","notFound":[["$","div",null,{"className":"space-y-6","children":[["$","h1",null,{"className":"text-3xl font-semibold tracking-tight","children":"Page not found"}],["$","p",null,{"className":"text-muted","children":"The page you requested does not exist (or hasn’t been published yet)."}],["$","a",null,{"className":"inline-flex rounded-2xl border border-border bg-bg/30 px-4 py-2 text-sm font-semibold hover:bg-bg/40","href":"/?v=25807dc928b5","children":"Back to home"}]]}],[]],"forbidden":"$undefined","unauthorized":"$undefined"}]}],["$","footer",null,{"className":"border-t border-border bg-bg/40","children":["$","div",null,{"className":"mx-auto w-full max-w-6xl px-4 py-10","children":[["$","div",null,{"className":"flex flex-col gap-6 md:flex-row md:items-start md:justify-between","children":[["$","div",null,{"className":"max-w-xl","children":[["$","div",null,{"className":"font-semibold","children":"x64base"}],["$","p",null,{"className":"mt-2 text-sm text-muted","children":"A modern 64-bit research evolution of the xBase lineage. Born in 1993. Reimagined for 2026."}],["$","div",null,{"className":"mt-4 flex flex-wrap gap-4 text-xs","children":[["$","a",null,{"href":"https://github.com/deraldg/x64base","target":"_blank","rel":"noreferrer","className":"text-muted hover:text-fg","children":"GitHub: x64base"}],["$","a",null,{"className":"text-muted hover:text-fg","href":"/docs/dev/selfdoc-website-publication/?v=25807dc928b5","children":"SelfDoc → Website"}],["$","a",null,{"className":"text-muted hover:text-fg","href":"/downloads/?v=25807dc928b5","children":"Downloads"}]]}],["$","div",null,{"className":"mt-4","children":[["$","div",null,{"className":"text-xs font-semibold uppercase tracking-wide text-muted","children":"Credits & Contributors"}],["$","div",null,{"className":"mt-2 flex flex-wrap gap-4 text-xs","children":[["$","a",null,{"className":"text-muted hover:text-fg","href":"/about/contributors/?v=25807dc928b5","children":"Contributors"}],["$","a",null,{"className":"text-muted hover:text-fg","href":"/docs/dev/third-party-acknowledgements/?v=25807dc928b5","children":"Third-party credits"}]]}]]}]]}],["$","div",null,{"className":"grid grid-cols-2 gap-3 text-sm","children":[["$","a",null,{"className":"text-muted hover:text-fg","href":"/docs/?v=25807dc928b5","children":"Documentation"}],["$","a",null,{"className":"text-muted hover:text-fg","href":"/products/?v=25807dc928b5","children":"Products"}],["$","a",null,{"className":"text-muted hover:text-fg","href":"/downloads/?v=25807dc928b5","children":"Downloads"}],"$L6","$L7","$L8"]}]]}],"$L9"]}]}]]}]}]]}],{"children":["$La",{"children":["$Lb",{"children":["$Lc",{},null,false,null]},null,false,"$@d"]},null,false,"$@d"]},null,false,null],"$Le",false]],"m":"$undefined","G":["$f",["$L10"]],"S":true,"h":null,"s":"$undefined","l":"$undefined","p":"$undefined","d":"$undefined","b":"KacPx9S6-pkGbtl3RDCKp"}
+11:I[1922,["/_next/static/chunks/1lhxhra8b8oxq.js","/_next/static/chunks/14mumt5_n0xhi.js"],"ReleaseStamp"]
+12:I[6463,["/_next/static/chunks/1lhxhra8b8oxq.js","/_next/static/chunks/14mumt5_n0xhi.js"],"VisitorCount"]
+14:I[97367,["/_next/static/chunks/1lhxhra8b8oxq.js","/_next/static/chunks/14mumt5_n0xhi.js"],"OutletBoundary"]
+15:"$Sreact.suspense"
+18:I[97367,["/_next/static/chunks/1lhxhra8b8oxq.js","/_next/static/chunks/14mumt5_n0xhi.js"],"ViewportBoundary"]
+1a:I[97367,["/_next/static/chunks/1lhxhra8b8oxq.js","/_next/static/chunks/14mumt5_n0xhi.js"],"MetadataBoundary"]
+6:["$","a",null,{"className":"text-muted hover:text-fg","href":"/docs/dev/coined-vocabulary-index/?v=25807dc928b5","children":"Glossary"}]
+7:["$","a",null,{"className":"text-muted hover:text-fg","href":"/news/?v=25807dc928b5","children":"News"}]
+8:["$","a",null,{"className":"text-muted hover:text-fg","href":"/contact/?v=25807dc928b5","children":"Contact"}]
+9:["$","div",null,{"className":"mt-8 flex flex-col gap-3 border-t border-border pt-6 text-xs text-muted md:flex-row md:items-center md:justify-between","children":[["$","span",null,{"children":["© 1993–2026 Derald R Grimwood Jr. Dual-licensed: GPLv3, or a ",["$","a",null,{"href":"/licensing","className":"hover:text-fg hover:underline","children":"commercial license"}],". ",["$","a",null,{"href":"/about/legal","className":"hover:text-fg hover:underline","children":"Legal, warranty & trademarks"}],"."]}],["$","span",null,{"className":"flex flex-wrap items-center gap-x-3 gap-y-1","children":[["$","span",null,{"className":"font-mono","children":"DBF_64 • FPT64 • Indexing • Education-first"}],["$","$L11",null,{}],["$","$L12",null,{}]]}]]}]
 a:["$","$1","c",{"children":[null,["$","$L4",null,{"parallelRouterKey":"children","error":"$undefined","errorStyles":"$undefined","errorScripts":"$undefined","template":["$","$L5",null,{}],"templateStyles":"$undefined","templateScripts":"$undefined","notFound":"$undefined","forbidden":"$undefined","unauthorized":"$undefined"}]]}]
-b:["$","$1","c",{"children":["$L12",null,["$","$L13",null,{"children":["$","$14",null,{"name":"Next.MetadataOutlet","children":"$@15"}]}]]}]
-16:[]
-c:"$W16"
-d:["$","$1","h",{"children":[null,["$","$L17",null,{"children":"$L18"}],["$","div",null,{"hidden":true,"children":["$","$L19",null,{"children":["$","$14",null,{"name":"Next.Metadata","children":"$L1a"}]}]}],["$","meta",null,{"name":"next-size-adjust","content":""}]]}]
-f:["$","link","0",{"rel":"stylesheet","href":"/_next/static/chunks/34a8vvd0lmu5i.css","precedence":"next","crossOrigin":"$undefined","nonce":"$undefined"}]
-1b:T44a1,<h2 id="overview"><a class="no-underline" href="#overview">Overview</a></h2>
+b:["$","$1","c",{"children":[null,["$","$L4",null,{"parallelRouterKey":"children","error":"$undefined","errorStyles":"$undefined","errorScripts":"$undefined","template":["$","$L5",null,{}],"templateStyles":"$undefined","templateScripts":"$undefined","notFound":"$undefined","forbidden":"$undefined","unauthorized":"$undefined"}]]}]
+c:["$","$1","c",{"children":["$L13",null,["$","$L14",null,{"children":["$","$15",null,{"name":"Next.MetadataOutlet","children":"$@16"}]}]]}]
+17:[]
+d:"$W17"
+e:["$","$1","h",{"children":[null,["$","$L18",null,{"children":"$L19"}],["$","div",null,{"hidden":true,"children":["$","$L1a",null,{"children":["$","$15",null,{"name":"Next.Metadata","children":"$L1b"}]}]}],["$","meta",null,{"name":"next-size-adjust","content":""}]]}]
+10:["$","link","0",{"rel":"stylesheet","href":"/_next/static/chunks/2o5wuym8nn730.css","precedence":"next","crossOrigin":"$undefined","nonce":"$undefined"}]
+1c:T58cb,<h2 id="overview"><a class="no-underline" href="#overview">Overview</a></h2>
 <p>SQLsel names the SQL-facing query workflow in the DotTalk++ / x64base system.</p>
 <p>Its subject is set-oriented retrieval: a <code>SELECT</code> statement that describes the
 rows it wants and returns them, rather than positioning a cursor and navigating.
@@ -40,12 +41,29 @@ transaction's own staged rows. The table must already be open.</p>
 <p>What ships today:</p>
 <ul>
 <li><code>SELECT</code> with typed expression projection, <code>WHERE</code>, multi-column <code>ORDER BY</code>
-and <code>LIMIT</code>, <code>DISTINCT</code>, and <code>COUNT(*)</code></li>
+and <code>LIMIT</code>, <code>DISTINCT</code>, and <code>COUNT(*)</code>; a grouped query takes several
+<code>ORDER BY</code> keys too, and under <code>LIMIT n</code> only the first n rows are put in
+order (a Top-N sort)</li>
 <li><code>INNER</code>, <code>LEFT</code>, <code>RIGHT</code>, <code>FULL</code> and <code>CROSS</code> joins, self-joins, composite
-<code>ON</code>, and <code>INNER</code> / <code>LEFT</code> / <code>CROSS</code> chains of three or more tables</li>
-<li><code>UNION</code>, <code>UNION ALL</code>, <code>INTERSECT</code> and <code>EXCEPT</code></li>
-<li><code>GROUP BY</code> / <code>HAVING</code> with <code>COUNT</code>, <code>SUM</code>, <code>AVG</code>, <code>MIN</code> and <code>MAX</code></li>
-<li>scalar, <code>IN</code>, <code>NOT IN</code>, <code>EXISTS</code> and <code>NOT EXISTS</code> subqueries, correlated or not</li>
+<code>ON</code>, and <code>INNER</code> / <code>LEFT</code> / <code>CROSS</code> chains of three or more tables; tables
+listed with commas, the older SQL spelling (engine PR 66)</li>
+<li><code>UNION</code>, <code>UNION ALL</code>, <code>INTERSECT</code> and <code>EXCEPT</code>, hashed, as is <code>DISTINCT</code>
+(PR 85)</li>
+<li><code>GROUP BY</code> / <code>HAVING</code> with <code>COUNT</code>, <code>SUM</code>, <code>AVG</code>, <code>MIN</code>, <code>MAX</code> and <code>STDDEV</code>;
+<code>GROUP BY ROLLUP</code> with <code>GROUPING()</code>; <code>CAST</code> (PR 78); window functions such as
+<code>SUM(...) OVER (PARTITION BY ... ORDER BY ...)</code> and <code>RANK()</code> (PR 83)</li>
+<li>derived tables (a query in <code>FROM</code>) and <code>WITH</code> names, each run once per
+statement (PR 63)</li>
+<li>scalar, <code>IN</code>, <code>NOT IN</code>, <code>EXISTS</code> and <code>NOT EXISTS</code> subqueries, correlated or
+not, anywhere inside <code>AND</code> / <code>OR</code> / <code>NOT</code> (PR 53), and correlated to a
+joined outer query as well as a single table (PR 60)</li>
+<li>index-driven <code>WHERE</code> for <code>SELECT</code>, <code>UPDATE</code> and <code>DELETE</code>: equality, multi-field
+and range seeks on numbers (PR 50, 56), and on text, dates and <code>IN</code> lists
+(PR 99)</li>
+<li>constant expressions folded once, with a faster path for decimal read-back
+(PR 59)</li>
+<li>a column qualifier that names no table in <code>FROM</code> is refused, never guessed
+(PR 96)</li>
 <li>standard SQL <code>NULL</code> logic: <code>IS [NOT] NULL</code>, <code>COALESCE</code> / <code>NVL</code> / <code>IFNULL</code>,
 <code>CASE</code>, three-valued <code>WHERE</code> / <code>ON</code> / <code>HAVING</code>, and
 <code>ORDER BY ... NULLS FIRST | NULLS LAST</code></li>
@@ -53,8 +71,9 @@ and <code>LIMIT</code>, <code>DISTINCT</code>, and <code>COUNT(*)</code></li>
 with <code>DATEADD</code>, <code>DATEDIFF</code> and ISO <code>YYYY-MM-DD</code> date literals in DML</li>
 <li><code>INSERT</code>, <code>UPDATE</code> and <code>DELETE</code>, autocommitted or inside an explicit
 transaction that may span several tables</li>
-<li>the same core behind the <a href="/products/odbc">ODBC driver</a>, so Excel, Access,
-LibreOffice Base and .NET run these statements too</li>
+<li>the same core behind the <a href="/products/odbc">ODBC driver</a>: since release 0.3.5
+the driver compiles this SQLSEL core itself, so Excel, Access, LibreOffice
+Base and .NET run these statements, at the CLI's speed</li>
 <li><code>SQLSEL USAGE</code> for the runtime grammar and <code>SQLHELP</code> for the SQL reference and
 conformance map</li>
 </ul>
@@ -138,14 +157,41 @@ sorts lowest (first under <code>ASC</code>, last under <code>DESC</code>, unless
 DotScript keep VFP-style behaviour, so the same table can answer a
 <code>COUNT FOR x = y</code> and a <code>SQLSEL COUNT(*) ... WHERE x = y</code> differently once
 nulls are stored. That difference is the ruling, not a defect.</p>
+<h2 id="tpc-derived-results-what-most-of-decembers-work-was-for"><a class="no-underline" href="#tpc-derived-results-what-most-of-decembers-work-was-for">TPC-derived results: what most of December's work was for</a></h2>
+<p>Most of the SQLsel work merged from 2026-12-10 to 2026-12-13 (engine PRs 40 to
+102) was written to close the gaps three TPC-derived workloads found. Each run
+compares every answer with DuckDB, row for row:</p>
+<ul>
+<li><strong>TPC-H-derived:</strong> 23 of 23 queries answered and matching, 0 wrong. On
+2026-12-10 it answered 9; subqueries inside joins (PR 60) took it to 17, and
+derived tables and <code>WITH</code> (PR 63) to all 23.</li>
+<li><strong>TPC-DS-derived:</strong> 100 of 100 answered and matching, 0 wrong (comma joins,
+<code>CAST</code>, <code>ROLLUP</code>, window functions and hashed set operations: PRs 66 to 85).</li>
+<li><strong>TPC-E-derived:</strong> 337 of 337 read-only statements matching (text and date
+seeks, hashed correlated <code>EXISTS</code>, multi-join read by key: PRs 99, 101, 102).</li>
+</ul>
+<p>Every one is slower than DuckDB, and the slower number is read as a lesson,
+not a failure. SQLsel reads whole DBF rows one at a time and plans by fixed
+rules; DuckDB stores columns, processes thousands of rows at once, plans by cost
+and uses every core. No single bug is left to fix; cost-based join order,
+compiled expressions and multi-core joins would improve it, and none is
+approved yet. DuckDB is better here because it was built for analytics from its
+first line, and x64base grew from record-at-a-time xBase. The measured runs,
+every one kept, and the footnotes are on the
+<a href="/docs/engine/pinocchio-benchmarks#scorecard">Pinocchio scorecard</a>.</p>
+<p>These are TPC-derived workloads: they are not TPC results, are not audited,
+and are not comparable to published TPC results.</p>
 <h2 id="the-guards-and-what-promoting-them-found"><a class="no-underline" href="#the-guards-and-what-promoting-them-found">The guards, and what promoting them found</a></h2>
-<p>There are <strong>18 <code>SQLSEL_*</code> specifications, 7 of them in the default suite</strong> and
-11 explicit-run, and every one is graded against the SQLite oracle except
+<p>There are <strong>34 <code>SQLSEL_*</code> specifications, 7 of them in the default suite</strong> and
+27 explicit-run, and every one is graded against the SQLite oracle except
 <code>SQLSEL_PARALLEL</code>, whose serial leg is its own oracle. The default seven cover
 <code>SELECT</code>, buffer visibility, the inner and left joins, the <code>RIGHT</code> / <code>FULL</code> /
-<code>CROSS</code> family, join edges and the <code>SET PARALLEL</code> differential. Aggregates, set operations, subqueries, chains,
-DML, the stored-<code>NULL</code> and date-arithmetic specs, and the Cascade ERP battery
-run on request.</p>
+<code>CROSS</code> family, join edges and the <code>SET PARALLEL</code> differential. Aggregates, set
+operations, subqueries, chains, DML, the stored-<code>NULL</code> and date-arithmetic
+specs, the Cascade ERP battery, and the December specs for seeks, semi- and
+anti-joins, read by key, derived tables, window functions and the qualifier
+refusal run on request. The counts are derived from the engine's regression
+registry, so this sentence fails the site build when they change.</p>
 <p>The first promotion is worth reporting because of what it cost. On
 <code>8df02addf</code> four of them (outer joins, join edges, the full family and buffer
 visibility) moved into the default suite, which went from 22 specs to 26,
@@ -197,31 +243,67 @@ separate resolver and is not covered by it.</p>
 <p>Stated as boundaries rather than a to-do list, because each is a decision with a
 reason:</p>
 <ul>
-<li><strong><code>NULL</code> only where it was declared.</strong> SQLsel DML stores a <code>NULL</code> in a field
+<li>
+<p><strong><code>NULL</code> only where it was declared.</strong> SQLsel DML stores a <code>NULL</code> in a field
 declared <code>NULL</code> at <code>CREATE</code> (graded by <code>SQLSEL_DML_NULL</code>) and refuses one in
 any other field rather than coercing it to a blank. An <code>INSERT</code> that does not
 name a nullable column stores <code>NULL</code> there; a column not declared <code>NULL</code>
 stays blank. Inside a statement a blank remains a value, a stored null is a
-null, and outer-join absence is a produced cell -- three distinct kinds.</li>
-<li><strong>Memo writes stop at the store's boundary.</strong> Token memos, engine containers
+null, and outer-join absence is a produced cell -- three distinct kinds.</p>
+</li>
+<li>
+<p><strong>Memo writes stop at the store's boundary.</strong> Token memos, engine containers
 and non-x64 memos refuse, because writing them through SQL could break the
-object-oriented memo formats the engine keeps in them.</li>
-<li><strong>Cross-table atomic commit SHIPPED 2026-09-11</strong>, and this bullet used to deny
+object-oriented memo formats the engine keeps in them.</p>
+</li>
+<li>
+<p><strong>Cross-table atomic commit SHIPPED 2026-09-11</strong>, and this bullet used to deny
 it. A SQL transaction enlists every table it touches; each member prepares
 durably; ONE group-log row decides all of them; the apply follows and
 converges by replay. A multi-table commit says so in the transcript --
 <code>SQLSEL: N tables committed as ONE decision (group commit).</code> <code>COMMIT ALL</code> is
 deliberately unchanged and remains partial across DBF, memo and index
-storage; <code>GROUPCOMMIT</code> is its atomic twin.</li>
-<li><strong>No generalized multi-chain <code>RIGHT</code> / <code>FULL</code> join.</strong> The two-table forms
+storage; <code>GROUPCOMMIT</code> is its atomic twin.</p>
+</li>
+<li>
+<p><strong>No generalized multi-chain <code>RIGHT</code> / <code>FULL</code> join.</strong> The two-table forms
 ship and are oracle-checked on every run (<code>SQLSEL_JOIN_FAMILY</code> covers
 <code>RIGHT</code>, <code>FULL</code> and <code>CROSS</code>); it is the three-table CHAINS that remain
-<code>INNER</code> / <code>LEFT</code> / <code>CROSS</code> only (<code>SQLSEL_ADVANCED_JOIN</code>).</li>
-<li><strong>No correlation against a joined outer scope.</strong> A subquery may correlate to a
-single-table outer query, and reports how many times it was evaluated.</li>
-<li><strong>No cost-based optimizer.</strong> SQLsel reports the access path it took (CDX
-seek, nested-loop scan, or parallel scan under <code>SET PARALLEL</code>); it does not
-choose one by cost, and there is no <code>EXPLAIN</code>.</li>
+<code>INNER</code> / <code>LEFT</code> / <code>CROSS</code> only (<code>SQLSEL_ADVANCED_JOIN</code>).</p>
+</li>
+<li>
+<p><strong>A correlated aggregate subquery correlates through equalities only.</strong>
+Since 2026-12-11 a subquery may correlate to a joined outer query as well as
+a single table (engine PR 60). A correlated aggregate subquery is run once,
+grouped by its correlation columns, so it may correlate only through
+<code>&#x3C;inner column> = &#x3C;outer column></code> conditions.</p>
+</li>
+<li>
+<p><strong>No cost-based optimizer.</strong> SQLsel picks its access paths by fixed rules,
+not by cost, and there is no <code>EXPLAIN</code>. Instead every statement prints the
+path it took, one line per decision. A join prints its kind and path:</p>
+<pre><code class="language-text">SQLSEL: INNER JOIN access path -- CDX seek (inner=SQLJNR, tag=ID, probes=3, candidates=3).
+SQLSEL: CROSS JOIN access path -- nested-loop scan (outer=6 row(s), inner=7 row(s)).
+</code></pre>
+<p>A <code>WHERE</code> that an index can answer prints the seek it used, by key, range or
+<code>IN</code> list (engine PRs 50, 56, 99):</p>
+<pre><code class="language-text">SQLSEL: WHERE access path -- CDX seek (tag=AMT, range=>20, candidates=4).
+SQLSEL: WHERE access path -- CDX seek (tag=CODE, in=3 key(s), candidates=4).
+</code></pre>
+<p>In a join of three or more tables, a large table tied by an <code>INNER</code> equality
+to a table read before it is read through its own tag, key by key, when the
+keys are few (PR 102, <code>SQLSEL_JOIN_KEYREAD</code>). A correlated <code>EXISTS</code> or
+<code>IN</code> is read once into a hash and stops at the first match, a semi-join, or
+an anti-join for <code>NOT EXISTS</code> (PRs 55, 101, <code>SQLSEL_SEMI_ANTI</code>):</p>
+<pre><code class="language-text">SQLSEL: correlated subquery read once -- 7 row(s), 2 column(s), hashed on 2 key(s), first match.
+</code></pre>
+<p>An uncorrelated subquery that is a whole <code>AND</code> term runs once before the
+<code>WHERE</code> is read (PR 68):</p>
+<pre><code class="language-text">SQLSEL: IN subquery run once -- 21 value(s), filtered before the join.
+</code></pre>
+<p>A source with staged changes, the optional side of an outer join and a few
+other cases are read in full instead, and the line says so.</p>
+</li>
 </ul>
 <p>The surface moves faster than this page. <a href="https://github.com/deraldg/x64base/blob/development/docs/manuals/user/sqlsel.md">The SQLsel manual</a>
 is the authority for what the command accepts today.</p>
@@ -233,8 +315,8 @@ RelTalk is the older model, inherited through the xBase line; SQLsel is the newe
 one. Neither replaces the other.</p>
 <p>See <a href="/docs/engine/sqlsel-and-sql-conformance">SQLsel and SQL Conformance</a> for the
 verification detail and the conformance map, <a href="/docs/talk-family/reltalk">RelTalk docs</a>,
-and the canonical public repo <a href="https://github.com/deraldg/x64base">deraldg/x64base</a>.</p>12:["$","div",null,{"children":[["$","nav",null,{"aria-label":"Breadcrumb","className":"mb-6 text-sm text-muted","children":["$","ol",null,{"className":"flex flex-wrap items-center gap-2","children":[["$","li","/",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/?v=38cd0ebb34e7","children":"Home"}],["$","span",null,{"className":"text-border","children":"/"}]]}],["$","li","/products",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/products/?v=38cd0ebb34e7","children":"Products"}],["$","span",null,{"className":"text-border","children":"/"}]]}],["$","li","/products/sqlsel",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/products/sqlsel/?v=38cd0ebb34e7","children":"SQLsel"}],null]}]]}]}],["$","h1",null,{"className":"text-3xl font-semibold tracking-tight","children":"SQLsel"}],["$","p",null,{"className":"mt-2 text-muted","children":"Set-oriented SELECT over open work areas, verified against a SQLite oracle."}],["$","div",null,{"className":"mt-8","children":["$","article",null,{"className":"prose dark:prose-invert max-w-none prose-a:text-brand prose-a:no-underline hover:prose-a:underline prose-code:break-words prose-code:whitespace-normal prose-code:rounded prose-code:bg-bg/50 prose-code:px-1 prose-code:py-0.5 prose-pre:border prose-pre:border-border prose-pre:bg-bg/30 prose-pre:text-fg [&_pre_code]:text-fg [&_pre_code_span]:text-inherit","dangerouslySetInnerHTML":{"__html":"$1b"},"children":null}]}]]}]
-18:[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]
-1c:I[27201,["/_next/static/chunks/2rvnqb6nprd1-.js","/_next/static/chunks/14mumt5_n0xhi.js"],"IconMark"]
-15:null
-1a:[["$","title","0",{"children":"SQLsel — x64base"}],["$","meta","1",{"name":"description","content":"Set-oriented SELECT over open work areas, verified against a SQLite oracle."}],["$","link","2",{"rel":"canonical","href":"https://x64base.com/products/sqlsel/"}],["$","meta","3",{"property":"og:title","content":"SQLsel"}],["$","meta","4",{"property":"og:description","content":"Set-oriented SELECT over open work areas, verified against a SQLite oracle."}],["$","meta","5",{"property":"og:url","content":"https://x64base.com/products/sqlsel/"}],["$","meta","6",{"property":"og:image","content":"https://x64base.com/og.svg"}],["$","meta","7",{"property":"og:image:width","content":"1200"}],["$","meta","8",{"property":"og:image:height","content":"630"}],["$","meta","9",{"property":"og:image:alt","content":"x64base"}],["$","meta","10",{"name":"twitter:card","content":"summary_large_image"}],["$","meta","11",{"name":"twitter:title","content":"SQLsel"}],["$","meta","12",{"name":"twitter:description","content":"Set-oriented SELECT over open work areas, verified against a SQLite oracle."}],["$","meta","13",{"name":"twitter:image","content":"https://x64base.com/og.svg"}],["$","link","14",{"rel":"shortcut icon","href":"/images/brand/x64base-smiling-database-site-icon.jpg"}],["$","link","15",{"rel":"icon","href":"/images/brand/x64base-smiling-database-site-icon.jpg","type":"image/jpeg"}],["$","link","16",{"rel":"apple-touch-icon","href":"/images/brand/x64base-smiling-database-site-icon.jpg"}],["$","$L1c","17",{}]]
+and the canonical public repo <a href="https://github.com/deraldg/x64base">deraldg/x64base</a>.</p>13:["$","div",null,{"children":[["$","nav",null,{"aria-label":"Breadcrumb","className":"mb-6 text-sm text-muted","children":["$","ol",null,{"className":"flex flex-wrap items-center gap-2","children":[["$","li","/",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/?v=25807dc928b5","children":"Home"}],["$","span",null,{"className":"text-border","children":"/"}]]}],["$","li","/products",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/products/?v=25807dc928b5","children":"Products"}],["$","span",null,{"className":"text-border","children":"/"}]]}],["$","li","/products/sqlsel",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/products/sqlsel/?v=25807dc928b5","children":"SQLsel"}],null]}]]}]}],["$","h1",null,{"className":"text-3xl font-semibold tracking-tight","children":"SQLsel"}],["$","p",null,{"className":"mt-2 text-muted","children":"Set-oriented SELECT over open work areas, verified against a SQLite oracle."}],["$","div",null,{"className":"mt-8","children":["$","article",null,{"className":"prose dark:prose-invert max-w-none prose-a:text-brand prose-a:no-underline hover:prose-a:underline prose-code:break-words prose-code:whitespace-normal prose-code:rounded prose-code:bg-bg/50 prose-code:px-1 prose-code:py-0.5 prose-code:before:content-none prose-code:after:content-none prose-pre:border prose-pre:border-border prose-pre:bg-bg/30 prose-pre:text-fg [&_pre_code]:text-fg [&_pre_code_span]:text-inherit","dangerouslySetInnerHTML":{"__html":"$1c"},"children":null}]}]]}]
+19:[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]
+1d:I[27201,["/_next/static/chunks/1lhxhra8b8oxq.js","/_next/static/chunks/14mumt5_n0xhi.js"],"IconMark"]
+16:null
+1b:[["$","title","0",{"children":"SQLsel — x64base"}],["$","meta","1",{"name":"description","content":"Set-oriented SELECT over open work areas, verified against a SQLite oracle."}],["$","link","2",{"rel":"canonical","href":"https://x64base.com/products/sqlsel/"}],["$","meta","3",{"property":"og:title","content":"SQLsel"}],["$","meta","4",{"property":"og:description","content":"Set-oriented SELECT over open work areas, verified against a SQLite oracle."}],["$","meta","5",{"property":"og:url","content":"https://x64base.com/products/sqlsel/"}],["$","meta","6",{"property":"og:image","content":"https://x64base.com/og.svg"}],["$","meta","7",{"property":"og:image:width","content":"1200"}],["$","meta","8",{"property":"og:image:height","content":"630"}],["$","meta","9",{"property":"og:image:alt","content":"x64base"}],["$","meta","10",{"name":"twitter:card","content":"summary_large_image"}],["$","meta","11",{"name":"twitter:title","content":"SQLsel"}],["$","meta","12",{"name":"twitter:description","content":"Set-oriented SELECT over open work areas, verified against a SQLite oracle."}],["$","meta","13",{"name":"twitter:image","content":"https://x64base.com/og.svg"}],["$","link","14",{"rel":"shortcut icon","href":"/images/brand/x64base-smiling-database-site-icon.jpg"}],["$","link","15",{"rel":"icon","href":"/images/brand/x64base-smiling-database-site-icon.jpg","type":"image/jpeg"}],["$","link","16",{"rel":"apple-touch-icon","href":"/images/brand/x64base-smiling-database-site-icon.jpg"}],["$","$L1d","17",{}]]

@@ -1,0 +1,155 @@
+1:"$Sreact.fragment"
+2:I[87771,["/_next/static/chunks/1lhxhra8b8oxq.js","/_next/static/chunks/14mumt5_n0xhi.js","/_next/static/chunks/3xuq_c5klwj32.js"],"Sidebar"]
+8:I[97367,["/_next/static/chunks/1lhxhra8b8oxq.js","/_next/static/chunks/14mumt5_n0xhi.js"],"OutletBoundary"]
+9:"$Sreact.suspense"
+0:{"rsc":["$","$1","c",{"children":[["$","div",null,{"className":"flex gap-8","children":[["$","$L2",null,{"groups":[{"label":"Getting Started","items":[{"label":"Overview","href":"/docs/getting-started/overview"},{"label":"Installation","href":"/docs/getting-started/installation"},{"label":"Quickstart","href":"/docs/getting-started/quickstart"},{"label":"User Manual","href":"/docs/getting-started/user-manual"},{"label":"FAQ","href":"/docs/getting-started/faq"}]},{"label":"x64base Engine","items":[{"label":"Architecture","href":"/docs/engine/architecture"},{"label":"Engine Specifications","href":"/docs/engine/specifications"},{"label":"Proven Capabilities","href":"/docs/engine/proven-capabilities"},{"label":"ACID and the Glass-Box Engine","href":"/docs/engine/acid-and-glass-box"},{"label":"Runtime Footprint","href":"/docs/engine/runtime-footprint"},{"label":"xBase Ecosystem Context","href":"/docs/engine/xbase-ecosystem-context"},{"label":"Ecosystem Feature Comparison","href":"/docs/engine/ecosystem-feature-comparison"},{"label":"x64 Capacity Math","href":"/docs/engine/x64-capacity-math"},{"label":"DBF Flavors and Index Defaults","href":"/docs/engine/dbf-flavors-and-indexes"},{"label":"DBF_64 Specification","href":"/docs/engine/dbf-64-specification"},{"label":"FPT64 Memo Format","href":"/docs/engine/fpt64-memo-format"},{"label":"Memo File History","href":"/docs/engine/memo-file-history"},{"label":"RAM DBF and VDISK","href":"/docs/engine/ram-dbf-vdisk"},{"label":"Workspaces","href":"/docs/engine/workspaces"},{"label":"In-Memory Databases","href":"/docs/engine/in-memory-databases"},{"label":"Indexing Rules","href":"/docs/engine/indexing-rules"},{"label":"CDX and LMDB Indexing","href":"/docs/engine/cdx-lmdb-indexing"},{"label":"Pinocchio Benchmarks","href":"/docs/engine/pinocchio-benchmarks"},{"label":"Regression & Proof Testing","href":"/docs/engine/regression-and-proof-testing"},{"label":"Engine Feature Crosswalk","href":"/docs/engine/feature-crosswalk"},{"label":"DBMS and RDBMS","href":"/docs/engine/rdbms"},{"label":"Primary Keys","href":"/docs/engine/primary-keys"},{"label":"SQLsel and SQL Conformance","href":"/docs/engine/sqlsel-and-sql-conformance"},{"label":"Error Codes","href":"/docs/engine/error-codes"},{"label":"Messaging & Localization","href":"/docs/engine/messaging-and-localization"},{"label":"Identity, Authentication & RBAC","href":"/docs/engine/identity-security"},{"label":"API Reference","href":"/docs/engine/api-reference"},{"label":"Python Integration","href":"/docs/engine/python-integration"}]},{"label":"DotTalk++","items":[{"label":"Language Guide","href":"/docs/dottalk/language-guide"},{"label":"DotScript Language Guide","href":"/docs/dottalk/dotscript-language-guide"},{"label":"SET Family","href":"/docs/dottalk/set-family"},{"label":"SET: Output and Session","href":"/docs/dottalk/set-output-and-session"},{"label":"SET: Data and Editing","href":"/docs/dottalk/set-data-and-editing"},{"label":"SET: Paths","href":"/docs/dottalk/set-paths"},{"label":"SET: Filters and Relations","href":"/docs/dottalk/set-filters-and-relations"},{"label":"SET: Formatting","href":"/docs/dottalk/set-formatting"},{"label":"SET: Control and Diagnostics","href":"/docs/dottalk/set-control-and-diagnostics"},{"label":"Command Families","href":"/docs/dottalk/command-families"},{"label":"Data Mutators","href":"/docs/dottalk/data-mutators"},{"label":"Syntax","href":"/docs/dottalk/syntax"},{"label":"REPL","href":"/docs/dottalk/repl"},{"label":"Command Catalog","href":"/docs/dottalk/command-catalog"},{"label":"Command Reference","href":"/docs/dottalk/command-reference"},{"label":"Function Catalog","href":"/docs/dottalk/function-catalog"},{"label":"Examples","href":"/docs/dottalk/examples"},{"label":"Curriculum","href":"/docs/dottalk/curriculum"}]},{"label":"DotTalk++ Workbench","items":[{"label":"TupTalk","href":"/docs/talk-family/tuptalk"},{"label":"TableTalk","href":"/docs/talk-family/tabletalk"},{"label":"RelTalk","href":"/docs/talk-family/reltalk"},{"label":"SQLsel","href":"/docs/talk-family/sqlsel"},{"label":"Parallel GUI/TUI","href":"/docs/talk-family/parallel-gui-tui"},{"label":"Arctic TUI","href":"/docs/talk-family/arctic"}]},{"label":"Laboratory Campus","items":[{"label":"Academic Start Here","href":"/docs/labtalk/academic-start"},{"label":"Overview","href":"/docs/labtalk/overview"},{"label":"AI Portal — Alpha/Experimental","href":"/docs/labtalk/ai-portal"},{"label":"AI Agent Sync -- Snapshot","href":"/docs/labtalk/agent-sync"},{"label":"Current Tasks & Projects","href":"/docs/labtalk/current-work"},{"label":"Cases and Storyboard","href":"/docs/labtalk/cases-storyboard"},{"label":"Database Evolution Path","href":"/docs/labtalk/database-evolution"},{"label":"Education Features","href":"/docs/labtalk/education-features"},{"label":"Lesson Platform","href":"/docs/labtalk/lessons"},{"label":"LMS Communications Lane","href":"/docs/labtalk/lms-integration-lane"},{"label":"Student Lessons","href":"/docs/labtalk/student-lessons"},{"label":"Guided Lesson: Records, Fields, Tables","href":"/docs/labtalk/lesson-records-fields-tables"},{"label":"Career Lessons","href":"/docs/labtalk/career-lessons"},{"label":"Suggest a Lesson","href":"/docs/labtalk/suggest-a-lesson"},{"label":"Runtime Evidence Gallery","href":"/docs/labtalk/runtime-evidence"},{"label":"SelfDoc Lane Diagrams","href":"/docs/labtalk/selfdoc-lane"},{"label":"Non-Profit Guide","href":"/docs/labtalk/non-profit-guide"},{"label":"Examples","href":"/docs/labtalk/examples"},{"label":"Academic Positioning","href":"/docs/labtalk/academic-positioning"}]},{"label":"Developer Resources","items":[{"label":"Current Project Truth","href":"/docs/dev/project-truth"},{"label":"Recursive Co-development","href":"/docs/dev/recursive-co-development"},{"label":"Current Work Lanes","href":"/docs/dev/current-lanes"},{"label":"Roadmap","href":"/docs/dev/roadmap"},{"label":"Developer Manual (Assembled)","href":"/docs/dev/developer-manual"},{"label":"How the Manual Assembles Itself","href":"/docs/dev/manual-assembly"},{"label":"Documentation Progress","href":"/docs/dev/documentation-progress"},{"label":"Full-stack Documentation Push","href":"/docs/dev/full-stack-documentation-push"},{"label":"Site Improvement Plan","href":"/docs/dev/site-improvement-plan"},{"label":"Important Documents","href":"/docs/dev/important-documents"},{"label":"Website Documentation Matrix","href":"/docs/dev/website-documentation-matrix"},{"label":"Coined Vocabulary (Glossary)","href":"/docs/dev/coined-vocabulary"},{"label":"Vocabulary Index (all terms)","href":"/docs/dev/coined-vocabulary-index"},{"label":"Historical Source Lineage","href":"/docs/dev/historical-source-lineage"},{"label":"Historical Family Tree","href":"/docs/dev/historical-family-tree"},{"label":"Historical Source Files","href":"/docs/dev/historical-source-files"},{"label":"Application UI DSL Lane","href":"/docs/dev/application-ui-dsl-lane"},{"label":"Developer Profile","href":"/docs/dev/developer-profile"},{"label":"Developer Handbook","href":"/docs/dev/developer-handbook"},{"label":"SelfDoc Website Publication","href":"/docs/dev/selfdoc-website-publication"},{"label":"Public Site Architecture","href":"/docs/dev/public-site-architecture"},{"label":"SelfDoc Feed Pipeline","href":"/docs/dev/selfdoc-feed-pipeline"},{"label":"HELP / Message / SelfDoc DFD","href":"/docs/dev/help-message-selfdoc-dfd"},{"label":"Onboarding Guide","href":"/docs/dev/onboarding-guide"},{"label":"Naming Conventions","href":"/docs/dev/naming-conventions"},{"label":"Coding Standards","href":"/docs/dev/coding-standards"},{"label":"Contribution Guide","href":"/docs/dev/contribution-guide"}]}]}],"$L3"]}],["$L4"],"$L5"]}],"isPartial":false,"staleTime":300,"varyParams":null,"buildId":"KacPx9S6-pkGbtl3RDCKp"}
+6:T1ce1,<p>For most of its life the Laboratory Campus was a design: a way of organizing
+learning around a live system, written down before the pieces existed. This page
+records the first pieces that connect it to the learning systems schools
+actually use. Three engine commands read your own data from Moodle, Canvas and
+Microsoft 365, and an LTI 1.3 tool runs inside a Moodle course.</p>
+<p>The authority for this page is the developer manual, chapter DEV-44 ("LabTalk:
+the Campus Layer and the House Schema"), sections 4.0 to 4.4. The page traces to
+the manual anchor <code>ANCHOR-LABTALK-LMS-COMMANDS</code>. Where this page and the manual
+disagree, the manual and the code win.</p>
+<h2 id="what-runs-today"><a class="no-underline" href="#what-runs-today">What runs today</a></h2>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Piece</th><th>Layer</th><th>State</th></tr></thead><tbody><tr><td><code>MOODLE</code> command (AIF-197)</td><td>engine</td><td>read-only Moodle Web Services into MDL* x64 tables; proven on Linux against the local sandbox (spec MOODLERO)</td></tr><tr><td><code>CANVAS</code> command (AIF-198)</td><td>engine</td><td>read-only Canvas REST API into CNV* x64 tables; proven on Linux against a fixture server and the sandbox (spec CANVASRO)</td></tr><tr><td><code>M365</code> command (AIF-199)</td><td>engine</td><td>Microsoft Graph: profile, calendar, Inbox headers, OneDrive folders, and one plain-text SEND; proven live on the owner's Windows machine</td></tr><tr><td>LTI 1.3 tool (AIF-194)</td><td>LabTalk</td><td>launch, Deep Linking, grades, class progress and the house-person map, all built and proven against a local Moodle 5.3 sandbox</td></tr><tr><td>LMS outbox</td><td>LabTalk</td><td>the provider-neutral queue from the <a href="/docs/labtalk/lms-integration-lane">LMS Communications Lane</a>; a queued message is intent, not delivery</td></tr></tbody></table>
+<p>Everything here is local and loopback. No real student, grade or person data
+enters the repository, and no school system was connected to build it: the
+Moodle and Canvas proofs ran against sandboxes seeded with fictional users.</p>
+<h2 id="common-rules-for-the-three-commands"><a class="no-underline" href="#common-rules-for-the-three-commands">Common rules for the three commands</a></h2>
+<p><code>MOODLE</code>, <code>CANVAS</code> and <code>M365</code> share one shape:</p>
+<ul>
+<li><strong>Read-only by design.</strong> <code>MOODLE</code> and <code>CANVAS</code> never change anything on the
+site. <code>M365 SEND</code>, one plain-text mail from your own account, is the only
+write.</li>
+<li><strong>Local verbs make no network request</strong> and never print a token. <code>USAGE</code> and
+<code>STATUS</code> work on all three.</li>
+<li><strong>Network verbs are off by default.</strong> They need
+<code>DOTTALK_ALLOW_HOST_COMMANDS=1</code>, <code>DOTTALK_ALLOW_NETWORK=1</code> and the
+<code>host.shell</code> permission.</li>
+<li><strong>Tokens stay out of the tree.</strong> On Windows they are DPAPI-encrypted for the
+current user; elsewhere they go in a file only the owner can read. A token typed on the
+command line is refused.</li>
+<li><strong>Tables are snapshots of your own data</strong>, kept under <code>DATA/lms/</code> or
+<code>DATA/m365/</code>. They are never committed or backed up.</li>
+</ul>
+<h2 id="moodle"><a class="no-underline" href="#moodle">MOODLE</a></h2>
+<p>Reads your own Moodle courses, assignments, grades and calendar through Moodle
+Web Services and saves them as MDL* x64 tables.</p>
+<pre><code class="language-text">MOODLE SITE &#x3C;url>
+MOODLE TOKEN SET
+MOODLE PROBE
+MOODLE PULL
+MOODLE COURSES | CONTENTS &#x3C;courseid> | ASSIGNMENTS [&#x3C;courseid>] | SUBMISSION &#x3C;assignid>
+MOODLE GRADES [&#x3C;courseid>] | CALENDAR [DAYS &#x3C;n>]
+MOODLE CALL &#x3C;wsfunction> [&#x3C;name>=&#x3C;value> ...] [TO &#x3C;file>]
+</code></pre>
+<p><code>CALL</code> accepts only function names that read (<code>_get_</code> or <code>_search_</code>), so it
+cannot be turned into a write. The proof, spec MOODLERO, checks three refusals
+that send nothing, then a full <code>PULL</code>, then reads the results back from the tables.</p>
+<h2 id="canvas"><a class="no-underline" href="#canvas">CANVAS</a></h2>
+<p>The same shape for Canvas LMS, through the Canvas REST API, into CNV* tables.
+Every call is a GET. The token goes only in a header, and a redirect to any other
+host is refused, so the token reaches only the site you named. Canvas tokens
+expire; <code>STATUS</code> warns 7 days before.</p>
+<p><strong>Not built yet:</strong> the OAuth2 sign-in slice (C4). Today <code>CANVAS</code> uses a
+personal access token.</p>
+<p>canvas-lms is open source (AGPL-3.0); hosted Canvas is Instructure's service,
+and x64base is not affiliated with Instructure.</p>
+<h2 id="m365"><a class="no-underline" href="#m365">M365</a></h2>
+<p>Reads your Microsoft 365 or personal Microsoft account through Microsoft Graph,
+and can send one plain-text mail from it. It is an optional connector.</p>
+<pre><code class="language-text">M365 AUTH [FOR &#x3C;CAL|MAIL|FILES|SEND> ...]
+M365 ME
+M365 LIST CAL [DAYS &#x3C;n>] [INTO [&#x3C;table>]]
+M365 LIST MAIL [TOP &#x3C;n>] [INTO [&#x3C;table>]]
+M365 LIST FILES [INTO [&#x3C;table>]] [PATH &#x3C;folder>]
+M365 SEND FROM &#x3C;body-file> [TO &#x3C;address>] SUBJECT &#x3C;text>
+M365 LOGOUT
+</code></pre>
+<p>Sign-in uses Microsoft's device-code flow. Each verb asks only for its own
+permission, and <code>SEND</code> is the only write permission. <code>LIST MAIL</code> reads headers
+only; mail bodies are never fetched. <code>INTO</code> is proven only against a fake Graph
+server so far, and has no Windows proof yet. ODBC remains the path for Excel,
+Access and DBeaver; M365 is for the Microsoft 365 data itself.</p>
+<h2 id="the-lti-13-tool"><a class="no-underline" href="#the-lti-13-tool">The LTI 1.3 tool</a></h2>
+<p>The LTI tool lives above the engine, in the LabTalk layer. It is Python, bound
+to <code>127.0.0.1</code>, and tested inside a local Moodle 5.3 sandbox.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Slice</th><th>What it does</th></tr></thead><tbody><tr><td>L1 launch</td><td>OIDC sign-in and a signed launch; a replayed launch is refused</td></tr><tr><td>L2 Deep Linking</td><td>a teacher picks a LabTalk lab or lesson from inside Moodle</td></tr><tr><td>L3 grades</td><td>"I finished this" posts a completion score back to the course</td></tr><tr><td>L4 class progress</td><td>a teacher sees each member's role and finished state; the roster is fetched live and never stored</td></tr><tr><td>S5 house map</td><td>a launch from a house user shows the matching house person and class (see <a href="/docs/labtalk/overview#two-college-workspaces-distinct-but-linked">two college workspaces</a>)</td></tr></tbody></table>
+<p>Names and e-mail addresses are never requested or stored. <strong>Not built yet:</strong>
+dynamic registration (L5), x64 tables in place of the interim JSON files, and
+DPAPI protection for the tool's private key.</p>
+<h2 id="credits"><a class="no-underline" href="#credits">Credits</a></h2>
+<p>LTI(R) and OneRoster(R) are trademarks of the 1EdTech(R) Consortium, Inc.
+(1edtech.org). Moodle is open-source software from Moodle and its community.
+Microsoft 365 and Microsoft Graph are Microsoft services. Naming them here
+implies no sponsorship, endorsement or certification.</p>3:["$","div",null,{"className":"min-w-0 flex-1","children":[["$","nav",null,{"aria-label":"Breadcrumb","className":"mb-6 text-sm text-muted","children":["$","ol",null,{"className":"flex flex-wrap items-center gap-2","children":[["$","li","/",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/?v=25807dc928b5","children":"Home"}],["$","span",null,{"className":"text-border","children":"/"}]]}],["$","li","/docs",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/docs/?v=25807dc928b5","children":"Documentation"}],["$","span",null,{"className":"text-border","children":"/"}]]}],["$","li","/docs/labtalk/lms-connectors",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/docs/labtalk/lms-connectors/?v=25807dc928b5","children":"LMS Connectors: MOODLE, CANVAS, M365 and the LTI Tool"}],null]}]]}]}],["$","h1",null,{"className":"text-3xl font-semibold tracking-tight","children":"LMS Connectors: MOODLE, CANVAS, M365 and the LTI Tool"}],["$","p",null,{"className":"mt-2 text-muted","children":"What the Laboratory Campus can now read from Moodle, Canvas and Microsoft 365, and what the LTI 1.3 tool does inside a Moodle course. Read-only by design, local and loopback, with the proof for each."}],["$","div",null,{"className":"mt-8","children":["$","article",null,{"className":"prose dark:prose-invert max-w-none prose-a:text-brand prose-a:no-underline hover:prose-a:underline prose-code:break-words prose-code:whitespace-normal prose-code:rounded prose-code:bg-bg/50 prose-code:px-1 prose-code:py-0.5 prose-code:before:content-none prose-code:after:content-none prose-pre:border prose-pre:border-border prose-pre:bg-bg/30 prose-pre:text-fg [&_pre_code]:text-fg [&_pre_code_span]:text-inherit","dangerouslySetInnerHTML":{"__html":"$6"},"children":null}]}],"$L7"]}]
+4:["$","script","script-0",{"src":"/_next/static/chunks/3xuq_c5klwj32.js","async":true}]
+5:["$","$L8",null,{"children":["$","$9",null,{"name":"Next.MetadataOutlet","children":"$@a"}]}]
+7:["$","div",null,{"className":"mt-10 flex flex-col gap-3 border-t border-border pt-6 text-sm md:flex-row md:items-center md:justify-between","children":[["$","div",null,{"children":null}],["$","div",null,{"children":null}]]}]
+a:null
