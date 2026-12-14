@@ -40,25 +40,6 @@ static void append_u32_le_(std::vector<std::uint8_t>& out, std::uint32_t v)
     out.push_back(static_cast<std::uint8_t>((v >> 24) & 0xFFu));
 }
 
-static std::string trim_copy_(std::string s)
-{
-    std::size_t b = 0;
-    while (b < s.size()) {
-        const unsigned char ch = static_cast<unsigned char>(s[b]);
-        if (ch != ' ' && ch != '\0' && ch != '\t' && ch != '\r' && ch != '\n') break;
-        ++b;
-    }
-
-    std::size_t e = s.size();
-    while (e > b) {
-        const unsigned char ch = static_cast<unsigned char>(s[e - 1]);
-        if (ch != ' ' && ch != '\0' && ch != '\t' && ch != '\r' && ch != '\n') break;
-        --e;
-    }
-
-    return s.substr(b, e - b);
-}
-
 static std::string upper_copy_ascii_local_(std::string s)
 {
     for (char& c : s) {
@@ -1132,8 +1113,10 @@ void CnxBackend::drop_trees_() noexcept
 }
 
 // Build a tag's tree from its CURRENT permutation, keying each record by its
-// live field value through the same helper a rebuild uses. n record reads and
-// n O(log n) inserts, once per tag per attach.
+// live field value through the same helper a rebuild uses: n record reads,
+// then one bottom-up bulk load (BPTBULK, scoping doc section 13) in place of
+// n O(log n) inserts. The file's permutation is usually already in live order
+// (it is right after a save), so the sort runs only when it is not.
 CnxBackend::TagTree* CnxBackend::ensure_tree_(CnxTag& tag, const std::string& tag_name,
                                               int field1, SortKind_ kind)
 {
@@ -1144,20 +1127,25 @@ CnxBackend::TagTree* CnxBackend::ensure_tree_(CnxTag& tag, const std::string& ta
 
     const int saved_recno = area_.recno();
     bool ok = true;
+    bool dropped = false;   // the file held a recno twice
+    std::vector<std::pair<SortEntry_, RecNo>> sorted;
     try {
-        for (const auto& e : tag.payload().entries()) {
+        const auto& entries = tag.payload().entries();
+        sorted.reserve(entries.size());
+        t->key_of.reserve(entries.size());
+        for (const auto& e : entries) {
             const std::uint64_t rn = static_cast<std::uint64_t>(e.recno);
-            if (t->key_of.count(rn) != 0) continue;   // a duplicate in the file
+            if (t->key_of.count(rn) != 0) {   // a duplicate in the file
+                dropped = true;
+                continue;
+            }
             SortEntry_ se{};
             if (!read_sort_entry_for_recno_(area_, field1, kind, rn, se)) {
                 ok = false;
                 break;
             }
-            if (!t->tree.insert(se, static_cast<RecNo>(rn))) {
-                ok = false;
-                break;
-            }
             t->key_of.emplace(rn, se);
+            sorted.emplace_back(std::move(se), static_cast<RecNo>(rn));
         }
     } catch (...) {
         ok = false;
@@ -1167,9 +1155,22 @@ CnxBackend::TagTree* CnxBackend::ensure_tree_(CnxTag& tag, const std::string& ta
     }
     if (!ok) return nullptr;
 
-    // The tree's order is the live order. If the file's permutation disagreed
-    // with the live values, the payload is behind from this moment.
-    t->payload_behind = true;
+    // bulkLoad refuses input that is not strictly ascending in (key, recno),
+    // leaving the tree empty; then the file disagreed with the live values.
+    bool in_file_order = t->tree.bulkLoad(sorted);
+    if (!in_file_order) {
+        const EntryLess less{kind};
+        std::sort(sorted.begin(), sorted.end(), [&](const auto& a, const auto& b) {
+            if (less(a.first, b.first)) return true;
+            if (less(b.first, a.first)) return false;
+            return a.second < b.second;
+        });
+        if (!t->tree.bulkLoad(sorted)) return nullptr;
+    }
+
+    // The tree's order is the live order. The payload is behind it unless the
+    // file already listed every record once, in exactly that order.
+    t->payload_behind = dropped || !in_file_order;
 
     TagTree* raw = t.get();
     trees_.emplace(tag_name, std::move(t));
