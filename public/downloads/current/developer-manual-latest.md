@@ -7,15 +7,15 @@
 | | |
 | --- | --- |
 | Manual id | `developer_manual_publication_v1` |
-| Repository HEAD (context only) | `09adad973` |
+| Repository HEAD (context only) | `1998c946f` |
 | Accepted reader baseline | `EA2E12A9D3E1` (accepted 2026-09-25T02:00:29Z) |
 | Command-reference pages (this build) | 191 |
 | Command-reference pages (accepted baseline) | 183 |
-| Build date (UTC) | 2026-12-10T00:17:07Z |
+| Build date (UTC) | 2026-12-14T03:17:33Z |
 | Machine (maintainer-attested) | unattested machine |
 <!-- MAN:END id=fm-title -->
 
-<!-- MAN:APPEND id=fm-provenance at=2026-12-10T00:17:07Z -->
+<!-- MAN:APPEND id=fm-provenance at=2026-12-14T03:17:33Z -->
 ## Provenance & attestation
 
 This manual is assembled from source, HELP/metadata, SelfDoc reports, and
@@ -246,6 +246,7 @@ _To be authored._
   - [Current truth](#current-truth-1)
   - [Future/maturing META feeders](#futurematuring-meta-feeders-3)
   - [Crosswalk targets](#crosswalk-targets)
+  - [DTSCHEMA 4: the posture header (R154, 2026-12-13)](#dtschema-4-the-posture-header-r154-2026-12-13)
 - [DEV-13 Browsers and TUI](#dev-13-browsers-and-tui)
   - [Temporary evidence lane / future META feeder note](#temporary-evidence-lane--future-meta-feeder-note-6)
   - [Ownership doctrine](#ownership-doctrine)
@@ -508,6 +509,30 @@ _To be authored._
   - [12. Known gaps and defects](#12-known-gaps-and-defects)
   - [13. Evidence index](#13-evidence-index)
   - [14. Maintenance rule for this chapter](#14-maintenance-rule-for-this-chapter)
+- [DEV-44 LabTalk: the Campus Layer and the House Schema](#dev-44-labtalk-the-campus-layer-and-the-house-schema)
+  - [0. Evidence key](#0-evidence-key-1)
+  - [1. What LabTalk is](#1-what-labtalk-is)
+  - [2. The boundary: LabTalk consumes, the engine is the authority](#2-the-boundary-labtalk-consumes-the-engine-is-the-authority)
+  - [3. Registries: the campus is described as data](#3-registries-the-campus-is-described-as-data)
+  - [4. What runs on the campus today](#4-what-runs-on-the-campus-today)
+  - [5. The house schema (AIF-200)](#5-the-house-schema-aif-200)
+  - [6. Labs, lessons and cases](#6-labs-lessons-and-cases)
+  - [7. Where to read next](#7-where-to-read-next)
+  - [8. Known gaps](#8-known-gaps-2)
+- [DEV-45 Index Engines: SORTED, the B+tree, and the Index Object](#dev-45-index-engines-sorted-the-btree-and-the-index-object)
+  - [0. Evidence key](#0-evidence-key-2)
+  - [1. Two axes: container and engine](#1-two-axes-container-and-engine)
+  - [2. The index object](#2-the-index-object)
+  - [3. Where the B+tree came from](#3-where-the-btree-came-from)
+  - [4. The B+tree in the IDX sort lab](#4-the-btree-in-the-idx-sort-lab)
+  - [5. SET INDEXENGINE: the second CNX engine](#5-set-indexengine-the-second-cnx-engine)
+  - [6. INDEXBENCH and the IDXBENCH log](#6-indexbench-and-the-idxbench-log)
+  - [7. Making the tree win reads too](#7-making-the-tree-win-reads-too)
+  - [8. SKIP and SET ORDER direction](#8-skip-and-set-order-direction)
+  - [9. One contract suite: INDEX_CONTRACT](#9-one-contract-suite-index_contract)
+  - [10. Parked and planned](#10-parked-and-planned)
+  - [11. Evidence index](#11-evidence-index)
+  - [12. Maintenance rule for this chapter](#12-maintenance-rule-for-this-chapter)
 - [Command Reference](#command-reference)
   - [ALLTRIM](#alltrim)
   - [APPEND](#append)
@@ -882,7 +907,7 @@ Python line.
 
 ### Next
 
-[Getting started](https://github.com/deraldg/x64base/blob/09adad97317f88fe4685d4668bf2b610a95ba70a/docs/manuals/user/getting-started.md).
+[Getting started](https://github.com/deraldg/x64base/blob/1998c946f73aebffde9e6aafb4904044667b48ab/docs/manuals/user/getting-started.md).
 <!-- MAN:END id=user-install -->
 
 <!-- MAN:BEGIN id=user-getting-started gen=authored src=docs/manuals/user/getting-started.md -->
@@ -898,7 +923,7 @@ The website's Quickstart is built from this page. Do not edit it separately.
 ### 1. Build, sample data and the shell
 
 Build the engine, build the sample databases, then start the shell with
-`datarun.ps1`. [Installing DotTalk++](https://github.com/deraldg/x64base/blob/09adad97317f88fe4685d4668bf2b610a95ba70a/docs/manuals/user/install.md) covers both routes: the
+`datarun.ps1`. [Installing DotTalk++](https://github.com/deraldg/x64base/blob/1998c946f73aebffde9e6aafb4904044667b48ab/docs/manuals/user/install.md) covers both routes: the
 release zip, and building from source with the sample databases.
 
 ```powershell
@@ -1136,16 +1161,16 @@ USR_GS_V1.
 
 ### Next
 
-- [Core commands](https://github.com/deraldg/x64base/blob/09adad97317f88fe4685d4668bf2b610a95ba70a/docs/manuals/user/core-commands.md): change, delete, recall and pack.
-- [Indexes and orders](https://github.com/deraldg/x64base/blob/09adad97317f88fe4685d4668bf2b610a95ba70a/docs/manuals/user/indexes-and-orders.md): put your own table in order.
-- [Troubleshooting and known issues](https://github.com/deraldg/x64base/blob/09adad97317f88fe4685d4668bf2b610a95ba70a/docs/manuals/user/troubleshooting.md).
+- [Core commands](https://github.com/deraldg/x64base/blob/1998c946f73aebffde9e6aafb4904044667b48ab/docs/manuals/user/core-commands.md): change, delete, recall and pack.
+- [Indexes and orders](https://github.com/deraldg/x64base/blob/1998c946f73aebffde9e6aafb4904044667b48ab/docs/manuals/user/indexes-and-orders.md): put your own table in order.
+- [Troubleshooting and known issues](https://github.com/deraldg/x64base/blob/1998c946f73aebffde9e6aafb4904044667b48ab/docs/manuals/user/troubleshooting.md).
 - `HELP <command>` gives the current syntax of any command.
 <!-- MAN:END id=user-getting-started -->
 
 <!-- MAN:BEGIN id=user-core-commands gen=authored src=docs/manuals/user/core-commands.md -->
 ## Core commands: change, delete, recall, pack
 
-This page uses the USR_GS_V1 table from [Getting started](https://github.com/deraldg/x64base/blob/09adad97317f88fe4685d4668bf2b610a95ba70a/docs/manuals/user/getting-started.md).
+This page uses the USR_GS_V1 table from [Getting started](https://github.com/deraldg/x64base/blob/1998c946f73aebffde9e6aafb4904044667b48ab/docs/manuals/user/getting-started.md).
 For the syntax of any command, `HELP <command>` is the authority. This page
 shows the steps in order and what you should see.
 
@@ -1165,6 +1190,13 @@ shows the steps in order and what you should see.
 
 > **Trap:** plain `LIST` starts at the current record and stops at 20 rows.
 > Put `GO TOP` before `LIST ALL`.
+
+> **Unknown names refuse.** A FOR condition or a SUM value that names a
+> field the table does not have is refused before any record is read:
+> `COUNT FOR NOSUCH > 0` prints `Command error: unknown field 'NOSUCH'`,
+> `LIST FOR` and `SUM` print their own refusal, and nothing is counted,
+> listed, summed or deleted. Until 2026-12-12 `COUNT FOR NOSUCH + 1 > 0`
+> counted every record and `DELETE FOR NOSUCH + 1 > 0` deleted every record.
 
 ### Change a value
 
@@ -1410,7 +1442,7 @@ rerun. The two rows still open are tracked as open items OI-053 and OI-054.
 - **KI-3:** LOCATE and CONTINUE both follow the active order.
 - **KI-4:** `INDEX ON <f> TAG <f>` on an x64 table adds the tag to the
   table's CDX, builds it and sets the order; a mismatched tag name is refused
-  with a hint ([Indexes and orders](https://github.com/deraldg/x64base/blob/09adad97317f88fe4685d4668bf2b610a95ba70a/docs/manuals/user/indexes-and-orders.md)).
+  with a hint ([Indexes and orders](https://github.com/deraldg/x64base/blob/1998c946f73aebffde9e6aafb4904044667b48ab/docs/manuals/user/indexes-and-orders.md)).
 - **KI-5:** `DOTSCRIPT ... OUT <file>` captures the full output.
 - **KI-7:** HELP CONTINUE, HELP INDEX ON, HELP SET ORDER (`TO TAG`) and
   HELP DOTSCRIPT (`OUT`) are corrected, and INDEX STATUS reports the order.
@@ -1607,9 +1639,52 @@ SQLSEL MAJOR,LNAME,SID FROM STUDENTS
 SQLsel reports materialized sorting and reports when LIMIT hides additional
 rows. Without `ORDER BY`, observed output order is not a durable contract.
 
+Since 2026-12-11 (TPC-DS-derived round 2):
+
+- `CAST(x AS type)`: `DATE` over a `'YYYY-MM-DD'` literal is a date;
+  `DECIMAL(p,s)` / `NUMERIC(p,s)` rounds to s decimals and `INT` / `INTEGER` /
+  `BIGINT` / `SMALLINT` to a whole number (half away from zero); `DOUBLE`,
+  `REAL`, `FLOAT` and the text types (`VARCHAR`, `CHAR`, `TEXT`) leave the value
+  as it is. Any other type is refused. `SUBSTRING(s, start, len)` is `SUBSTR`.
+- An alias may be quoted: `SUM(QTY) AS "total qty"`.
+- `*` and `alias.*` may stand beside other items: `SQLSEL UPPER(NAME) AS U, *
+  FROM CUSTOMER`.
+- ORDER BY may name a column the select list does not carry, or a column under
+  its alias's original name (`SELECT QTY AS Q2 ... ORDER BY QTY`).
+- A scalar subquery that does not refer to the outer query may stand in the
+  select list; it runs once.
+- Computed numbers print six decimals (`7.000000`), as computed aggregates
+  always have; a stored column prints at its declared width.
+
 `NULLS FIRST` or `NULLS LAST` after the direction places stored NULL cells
 explicitly; the sort report names the choice (2026-12-06, measured:
 `ORDER BY GPA ASC NULLS LAST -- materialized sort over 200 matching row(s)`).
+
+Since 2026-12-10 (multi-key ORDER BY round):
+
+- A query with `GROUP BY` takes several ORDER BY keys too. A key may be a
+  column, `table.column`, an alias, a 1-based position in the select list
+  (`ORDER BY 2 DESC, 1`), or the text of a select item (`ORDER BY SUM(AMT)`).
+- Keys compare by the column's type. Character fields sort as text, byte by
+  byte, so `'10' < '10a' < '9'` and `'A' < 'Z' < 'a'`; numeric fields sort as
+  numbers, negatives included; dates sort by their stored stamp; NULL is the
+  lowest value. (Before, two values that both looked like numbers were compared
+  as numbers even in a character field.)
+- With `LIMIT n`, only the first n rows are put in order (a Top-N sort); the
+  answer is the same as a full sort, ties kept in record order.
+- Index ride. When the table's active order is a CDX tag on the ORDER BY field
+  (`SET ORDER TO TAG AMT`), a numeric or date field, `ORDER BY AMT [DESC] LIMIT
+  n` reads rows in tag order and stops once n rows matched:
+
+  ```text
+  SQLSEL: ORDER BY AMT DESC -- index ride on tag AMT (backward), 3 row(s) read for LIMIT 3; no sort.
+  ```
+
+  The tag's own ASCEND/DESCEND setting does not matter. A character tag is not
+  ridden (its keys are stored upper-cased), nor is a NULLS FIRST/LAST that
+  differs from the default; those sort as before. Because the ride stops
+  early, its LIMIT line says the remaining rows were not read instead of
+  counting them.
 
 ### 4. Joins
 
@@ -1660,7 +1735,27 @@ SQLSEL E.NAME,B.KIND,C.LABEL
 ```
 
 RIGHT and FULL remain two-table forms. A chain containing a RIGHT or FULL stage
-refuses rather than rewriting the query.
+refuses rather than rewriting the query. `LEFT OUTER JOIN`, `RIGHT OUTER JOIN`
+and `FULL OUTER JOIN` mean the same as the short forms (2026-12-11).
+
+#### Comma joins
+
+Tables may also be listed with commas, the older SQL spelling, with the join
+conditions in WHERE (2026-12-11):
+
+```text
+SQLSEL S.NAME, E.CID
+       FROM STUDENTS S, ENROLL E
+       WHERE S.SID = E.SID AND E.STATUS = 'A'
+       ORDER BY S.NAME
+```
+
+A WHERE term `column = column` between two listed items becomes their join
+condition; every other term stays a filter, and the whole WHERE still decides
+every row, so the answer is the one SQL defines. An item with no such equality
+is joined to every row of the others (a cross product); SQLsel prints a line
+naming it and the number of row combinations. A listed item may be a WITH name,
+a derived table, or a JOIN chain of its own (`FROM A, B LEFT JOIN C ON ...`).
 
 #### Outer absence and three-valued logic
 
@@ -1763,6 +1858,45 @@ and only `COUNT(*)` accepts `*`. Measured on the student sample:
 `SUM(*) is not supported; only COUNT(*) accepts '*'`. A computed aggregate
 prints with more decimals than a stored column's declared width.
 
+Since 2026-12-11 (TPC-DS-derived round 2):
+
+- `STDDEV_SAMP` (also `STDDEV`) and `VAR_SAMP` (also `VARIANCE`) are
+  aggregates. Fewer than two values give NULL; the result prints six decimals.
+- `GROUP BY ROLLUP (a, b)` adds the subtotal rows: one level per prefix of the
+  list down to the grand total, with the rolled-up columns NULL. Fixed columns
+  may come first (`GROUP BY region, ROLLUP (city)`). `GROUPING(col)` is 1 on
+  rows where `col` is rolled up, 0 otherwise, and may be used in ORDER BY.
+  `GROUP BY CUBE` and `GROUPING SETS` are refused by name.
+
+```text
+SQLSEL ST, CITY, SUM(QTY) AS Q, GROUPING(CITY) AS G
+       FROM SALES GROUP BY ROLLUP (ST, CITY) ORDER BY ST, G, CITY
+```
+
+Window functions (since 2026-12-12, TPC-DS-derived round 3) compute a value
+per row from the rows of its partition, after WHERE, GROUP BY and HAVING and
+before ORDER BY and LIMIT:
+
+```text
+SQLSEL ST, SID, QTY,
+       RANK() OVER (PARTITION BY ST ORDER BY QTY DESC) AS RK,
+       SUM(QTY) OVER (PARTITION BY ST) AS ST_TOTAL
+       FROM SALES ORDER BY ST, RK
+
+SQLSEL ST, SUM(QTY) AS Q,
+       SUM(QTY) * 100.0 / SUM(SUM(QTY)) OVER () AS PCT
+       FROM SALES GROUP BY ST
+```
+
+`RANK` leaves gaps after ties, `DENSE_RANK` does not, `ROW_NUMBER` numbers
+every row. `SUM`, `AVG`, `MIN`, `MAX` and `COUNT` cover the whole partition
+when the window has no ORDER BY; with ORDER BY they run from the start of the
+partition through the current row and the rows tied with it, or through the
+current row alone with `ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW`.
+A window may read a grouped aggregate (`SUM(SUM(QTY)) OVER (...)`) and
+`GROUPING()` under ROLLUP. `LAG`, `LEAD`, other frames and a window in WHERE
+are refused; filter a window's result in a derived table instead.
+
 Grouping can consume a joined result as well as one table:
 
 ```text
@@ -1791,8 +1925,47 @@ the current outer TupleRow and report the actual evaluation count. Scalar
 subqueries must produce at most one row and one column. IN operands must have
 compatible types.
 
-A subquery may correlate to a single-table outer query. Correlation against a
-joined outer scope is currently refused explicitly.
+A subquery may correlate to a single-table or a joined outer query. A
+correlated aggregate subquery, such as
+`l.qty < (SELECT AVG(l2.qty) FROM lineitem AS l2 WHERE l2.partkey = p.partkey)`,
+is run once grouped by its correlation columns; it may correlate only through
+`<inner column> = <outer column>` conditions. `x NOT IN (SELECT ...)` is
+UNKNOWN (no row) when the subquery returns a NULL and no match, as in SQL.
+
+An uncorrelated subquery that is a whole AND term of the WHERE is run once
+before the WHERE is read, and its answer is written in as values:
+`col IN (SELECT ...)` becomes a list of up to 1024 values of the column's own
+type, and a one-row scalar subquery becomes its value. In a join the list
+filters its table before the join. The engine prints one line for each, for
+example `SQLSEL: IN subquery run once -- 21 value(s), filtered before the
+join.` The answers follow SQL: a scalar subquery with no row is NULL, so a
+comparison with it keeps no row, and `NOT IN` against an answer holding NULL
+keeps no row either.
+
+#### Derived tables and WITH
+
+A query in FROM, or a name defined by WITH, runs once per statement, the first
+time the statement reads it, and is kept in memory; the statement then reads it
+like a table. A statement refused before it reads a name never runs that name's
+query:
+
+```text
+SQLSEL CNT, COUNT(*) AS N
+       FROM (SELECT S.SID, COUNT(E.SID) AS CNT
+             FROM STUDENTS S LEFT JOIN ENROLL E ON S.SID = E.SID
+             GROUP BY S.SID) AS X
+       GROUP BY CNT ORDER BY CNT
+
+SQLSEL WITH LOADS (SID, N) AS (SELECT SID, COUNT(*) FROM ENROLL GROUP BY SID)
+       SELECT S.NAME, L.N FROM STUDENTS S JOIN LOADS L ON S.SID = L.SID
+       WHERE L.N = (SELECT MAX(N) FROM LOADS)
+```
+
+A derived table needs an alias and may name its columns, `AS X (K, CNT)`. A
+WITH name is visible to the whole statement, subqueries included, and a later
+WITH name may read an earlier one. Both may be join inputs (INNER, LEFT, CROSS);
+hash joins and WHERE pushdown apply, index seeks do not. `WITH RECURSIVE` and
+`LATERAL` are refused.
 
 ### 8. INSERT, UPDATE, and DELETE
 
@@ -1928,6 +2101,17 @@ Common corrective results include:
 
 - table not open in the current workspace: switch/open the intended workspace;
 - ambiguous column: qualify it with the table alias;
+- a qualifier that names no FROM table (`SELECT zzz.CUST_ID ... FROM customers c`):
+  over one table, a qualifier must be that table's alias (given with or without
+  AS) or its own name. Spec SQLSEL_QUALIFIER pins the refusal on every path
+  (select, expression, aggregate, GROUP BY, ORDER BY, correlated subquery,
+  join); from 2026-12-11 to 2026-12-12 an aggregate or expression path
+  accepted any qualifier;
+- a name that is not a column (`SELECT NOSUCH + 1 FROM t`,
+  `WHERE NOSUCH + 1 > 0`, `SUM(NOSUCH * 2)`): refused before any row is read,
+  so an empty table refuses too (`column 'NOSUCH' was not found in t.`).
+  Until 2026-12-12 arithmetic read an unknown name as 0 and returned rows.
+  A blank N field still reads as 0. Spec EXPR_UNKNOWN_NAME;
 - incompatible set columns: align arity and TupleRow types;
 - scalar subquery returned more than one row: make it scalar deliberately;
 - RIGHT/FULL in a multi-join chain: use a two-table form or materialize a stage;
@@ -1967,7 +2151,7 @@ and subquery predicates scan serial with the reason printed. DML, joins and
 transactions are untouched; this is a read-side feature only. Measured on the
 1M-row fixture: the reference function-WHERE fell from 46.6s serial to 2.08s
 at 12 workers. Full treatment -- worker-count curve, decline rules, and why
-it was slow -- in the [Performance chapter](https://github.com/deraldg/x64base/blob/09adad97317f88fe4685d4668bf2b610a95ba70a/docs/manuals/user/performance.md).
+it was slow -- in the [Performance chapter](https://github.com/deraldg/x64base/blob/1998c946f73aebffde9e6aafb4904044667b48ab/docs/manuals/user/performance.md).
 
 ### 12. Current development capability boundary
 
@@ -1976,10 +2160,18 @@ it was slow -- in the [Performance chapter](https://github.com/deraldg/x64base/b
 | typed column and expression projection | implemented |
 | WHERE with fail-closed parsing | implemented |
 | multi-column ORDER BY and LIMIT | implemented |
+| multi-key ORDER BY over GROUP BY results, ordinals, typed keys, Top-N | implemented (2026-12-10) |
+| single-table ORDER BY ... LIMIT riding an active CDX tag (N, F, I, B, Y, D) | implemented (2026-12-10) |
 | ORDER BY ... NULLS FIRST / NULLS LAST | implemented (measured 2026-12-06) |
 | two-table INNER/LEFT/RIGHT/FULL/CROSS | implemented |
 | self-join and composite ON | implemented |
 | INNER/LEFT/CROSS join chains | implemented |
+| comma joins (`FROM A, B WHERE A.X = B.X`) | implemented; WHERE equalities become join conditions (2026-12-11) |
+| GROUP BY ROLLUP with GROUPING() | implemented (2026-12-11) |
+| window functions: RANK, DENSE_RANK, ROW_NUMBER, SUM/AVG/MIN/MAX/COUNT OVER (...) | implemented (2026-12-12) |
+| GROUP BY CUBE / GROUPING SETS, LAG/LEAD, sliding window frames | refused |
+| CAST, SUBSTRING, STDDEV_SAMP / VAR_SAMP, quoted aliases, `*` beside other items | implemented (2026-12-11) |
+| RIGHT/FULL JOIN with a derived table or WITH name | implemented (2026-12-12) |
 | RIGHT/FULL inside a join chain | refused |
 | outer-join UNKNOWN semantics | implemented |
 | CDX-assisted two-table equi-join | implemented and path-reported |
@@ -1988,7 +2180,9 @@ it was slow -- in the [Performance chapter](https://github.com/deraldg/x64base/b
 | aggregate over an expression, e.g. `SUM(GPA+1)` | implemented (measured 2026-12-06) |
 | scalar/IN/NOT IN/EXISTS/NOT EXISTS subqueries | implemented |
 | correlation to a single-table outer scope | implemented and counted |
-| correlation to a joined outer scope | refused |
+| correlation to a joined outer scope | implemented (2026-12-11) |
+| derived tables in FROM and non-recursive WITH | implemented, kept in memory per statement (2026-12-11) |
+| WITH RECURSIVE, LATERAL | refused |
 | INSERT/UPDATE/DELETE | implemented through house write machinery |
 | write to a declared PRIMARY key | refused; keys are minted at append (2026-09-07) |
 | autocommit DML | implemented, one target table |
@@ -2091,7 +2285,7 @@ x64base tables: Excel and Power Query, .NET `System.Data.Odbc`, Python
 `pyodbc`, or anything else that speaks ODBC. It is not a second database. A
 write goes through the same SQL engine (SQLsel), table buffer, write-ahead
 journal, group commit, locks and index maintenance as the same statement typed
-in the DotTalk++ CLI. See [SQLsel](https://github.com/deraldg/x64base/blob/09adad97317f88fe4685d4668bf2b610a95ba70a/docs/manuals/user/sqlsel.md) for the SQL itself.
+in the DotTalk++ CLI. See [SQLsel](https://github.com/deraldg/x64base/blob/1998c946f73aebffde9e6aafb4904044667b48ab/docs/manuals/user/sqlsel.md) for the SQL itself.
 
 ### 2. Installing it (development only)
 
@@ -2194,7 +2388,7 @@ send them); a non-empty one is refused, never ignored.
 
 Scripts: `tools\odbc_inspect\clients\` (see the README there).
 
-Every ODBC function, info answer and client status, derived from evidence: [ODBC capability matrix](https://github.com/deraldg/x64base/blob/09adad97317f88fe4685d4668bf2b610a95ba70a/docs/manuals/user/odbc-capability-matrix.md).
+Every ODBC function, info answer and client status, derived from evidence: [ODBC capability matrix](https://github.com/deraldg/x64base/blob/1998c946f73aebffde9e6aafb4904044667b48ab/docs/manuals/user/odbc-capability-matrix.md).
 
 #### SQL Server linked server (2026-12-07)
 
@@ -3092,16 +3286,24 @@ run it once, or restart rather than trusting a second pass.
 
 Three things can be saved, and the difference is the PAYLOAD.
 
-| form | line one | what it carries |
+| form | top of the file | what it carries |
 |---|---|---|
-| `WORKSPACE SAVE <file>` | `DTSHEMA 2` | the DEFINITION -- AREA, RELATION, KEY. Relative paths, no cursor. **Portable, and the one to commit.** |
-| `WORKSPACE SAVE <file> V3` | `DTSHEMA 3` | the SESSION -- adds FLAVOR / DBFROOT / IDXROOT / LMDBROOT and CURSOR / CURRENT. Machine-specific BY NATURE. |
+| `WORKSPACE SAVE <file>` (or `V2`) | `DTSCHEMA 4` / `KIND DEFINITION` | the DEFINITION -- AREA, RELATION, KEY. Relative paths, no cursor. **Portable, and the one to commit.** |
+| `WORKSPACE SAVE <file> V3` | `DTSCHEMA 4` / `KIND SESSION` | the SESSION -- adds FLAVOR / DBFROOT / IDXROOT / LMDBROOT and CURSOR / CURRENT. Machine-specific BY NATURE. |
 | `WORKSPACE SAVE <name> MEMO MINIDB` | `MINIDB 1` | a CONTAINER whose payload IS the database. The table bytes ride along. |
+
+**Older files say `DTSHEMA 2` or `DTSHEMA 3`.** That was the header until
+2026-12-13: a misspelling of DTSCHEMA ("DotTalk schema"), with the kind carried
+by the number (2 = definition, 3 = session). Every engine since then still
+LOADS those files unchanged, so there is nothing to convert. A file written now
+opens only in an engine of that date or later; an older engine refuses it with
+"bad or unsupported file header" and changes nothing.
 
 `MEMO` means the artifact is stored as a row in the workspace catalog instead of
 as a file. `WORKSPACE CATALOG` lists those rows read-only, and the `FMT` column
-is exactly the table above -- it is the cheapest way to check what you actually
-saved.
+is the payload kind -- `DTSCHEMA 4` for a posture (`DTSHEMA 2`/`3` on rows saved
+before 2026-12-13), `MINIDB 1` for a container. It is the cheapest way to check
+what you actually saved.
 
 Two things worth internalising:
 
@@ -4107,7 +4309,12 @@ its own data root and its own identity catalog.
 
 ### Expected layout
 
-`make_venv.ps1` expects vcpkg to sit beside the clone on the same card:
+`make_venv.ps1` builds `.venv312` on python.org Python 3.12 when the machine
+has it (the house standard since 2026-12-13; install with
+`winget install --id Python.Python.3.12 --scope user --source winget`). When
+it does not, it falls back, with a warning, to vcpkg's python beside the clone
+on the same card. That fallback has no `python3.dll`, so packages built for the
+stable ABI (cryptography, the LTI tool) will not import under it.
 
 ```
 <card>:\
@@ -4258,9 +4465,12 @@ cd (git rev-parse --show-toplevel); git ls-files dottalkpp/data/metadata/identit
 - **`ModuleNotFoundError: yaml`.** The tool ran under the wrong Python, or the
   venv still points at an old drive letter. Rerun `.\make_venv.ps1` and call
   tools through `$py12`.
-- **"vcpkg python not found".** `make_venv.ps1` looks for
-  `<card>\vcpkg\installed\x64-windows\tools\python3\python.exe`. vcpkg is not
-  beside the clone, or its packages were never installed.
+- **"No standard Python 3.12 found and no vcpkg python3 fallback".** Install
+  python.org 3.12 (the winget line above), or put vcpkg beside the clone with
+  `<card>\vcpkg\installed\x64-windows\tools\python3\python.exe` populated.
+- **`DLL load failed while importing _rust`** (or another `.pyd`). The venv
+  sits on the vcpkg fallback. Install python.org 3.12 and rerun
+  `.\make_venv.ps1`, then `.\build_pydottalk.ps1`.
 - **The exe fails to load a DLL** (`lmdb.dll`, `sqlite3.dll`, `tvision.dll`).
   Build with a vcpkg preset first so `vcpkg_installed` is populated;
   `datarun.ps1` stages those DLLs beside the exe.
@@ -4370,15 +4580,15 @@ Publish to website as an attached view.
 
 ### Figures
 
-![Important documents evidence spine](../../../../assets/diagrams/rendered/important-documents-evidence-spine-v2.svg)
+![Important documents evidence spine](../../_fullstack_run2_contracts/docs/manuals/assets/diagrams/rendered/important-documents-evidence-spine-v2.svg)
 
 *Figure DEV-00.1 -- Important documents evidence spine.* Source: `labtalk/diagrams/important_documents_evidence_spine_v2.mmd` (mermaid). Proof: governance-derived, reviewed. Matrix row `DIAG-EVIDSPINE-023`.
 
-![Manual / website artifact authority gates](../../../../../../labtalk/diagrams/important-documents-authority-gates.svg)
+![Manual / website artifact authority gates](../../_fullstack_run2_contracts/labtalk/diagrams/important-documents-authority-gates.svg)
 
 *Figure DEV-00.2 -- Manual / website artifact authority gates.* Source: `labtalk/diagrams/important-documents-authority-gates.svg` (hand-svg). Proof: generated-reviewed. Matrix row `DIAG-AUTHGATES-024`.
 
-![Runtime proof loop](../../../../assets/diagrams/readback_proof_loop_v1.svg)
+![Runtime proof loop](../../_fullstack_run2_contracts/docs/manuals/assets/diagrams/readback_proof_loop_v1.svg)
 
 *Figure DEV-00.3 -- Runtime proof loop.* Source: `docs/manuals/assets/diagrams/readback_proof_loop_v1.svg` (hand-svg). Proof: generated-reviewed. Matrix row `DIAG-PROOFLOOP-038`.
 <!-- MAN:END id=dev-00 -->
@@ -4440,7 +4650,7 @@ These counts are identity evidence: HELP is broad and richly mined; META is sema
 
 ### Figures
 
-![x64base / DotTalk++ campus relationship map](../../../../assets/diagrams/rendered/x64base-dottalkpp-campus-relationship-map-v1.svg)
+![x64base / DotTalk++ campus relationship map](../../_fullstack_run2_contracts/docs/manuals/assets/diagrams/rendered/x64base-dottalkpp-campus-relationship-map-v1.svg)
 
 *Figure DEV-01.1 -- x64base / DotTalk++ campus relationship map.* Source: `labtalk/diagrams/x64base_dottalkpp_campus_relationship_map_v1.mmd` (mermaid). Proof: source-derived, reviewed. Matrix row `DIAG-CAMPUSREL-013`.
 <!-- MAN:END id=dev-01 -->
@@ -4663,11 +4873,11 @@ DotTalk++ is a visible database runtime whose documentation and metadata systems
 
 ### Figures
 
-![DotTalk++ architecture layers](../../../../assets/diagrams/dottalkpp_architecture_layers_v1.svg)
+![DotTalk++ architecture layers](../../_fullstack_run2_contracts/docs/manuals/assets/diagrams/dottalkpp_architecture_layers_v1.svg)
 
 *Figure DEV-04.1 -- DotTalk++ architecture layers.* Source: `docs/manuals/assets/diagrams/dottalkpp_architecture_layers_v1.svg` (hand-svg). Proof: source-evidenced. Matrix row `DIAG-ARCHLAYERS-009`.
 
-![x64base / DotTalk++ campus relationship map](../../../../assets/diagrams/rendered/x64base-dottalkpp-campus-relationship-map-v1.svg)
+![x64base / DotTalk++ campus relationship map](../../_fullstack_run2_contracts/docs/manuals/assets/diagrams/rendered/x64base-dottalkpp-campus-relationship-map-v1.svg)
 
 *Figure DEV-04.2 -- x64base / DotTalk++ campus relationship map.* Source: `labtalk/diagrams/x64base_dottalkpp_campus_relationship_map_v1.mmd` (mermaid). Proof: source-derived, reviewed. Matrix row `DIAG-CAMPUSREL-013`.
 <!-- MAN:END id=dev-04 -->
@@ -4905,7 +5115,7 @@ project already owns that truth.
 
 ### Figures
 
-![Command reference harvest](../../../../assets/diagrams/command_reference_harvest_v1.svg)
+![Command reference harvest](../../_fullstack_run2_contracts/docs/manuals/assets/diagrams/command_reference_harvest_v1.svg)
 
 *Figure DEV-05.1 -- Command reference harvest.* Source: `docs/manuals/assets/diagrams/command_reference_harvest_v1.svg` (svg-template). Proof: source-evidenced. Matrix row `DIAG-CMDAUTH-004`.
 <!-- MAN:END id=dev-05 -->
@@ -4990,7 +5200,7 @@ DbArea's authoritative cursor state is 64-bit (`_crn64`, `_rec_count64`, exposed
 
 ### Figures
 
-![Work areas and cursor control](../../../../assets/diagrams/workareas_cursor_control_v1.svg)
+![Work areas and cursor control](../../_fullstack_run2_contracts/docs/manuals/assets/diagrams/workareas_cursor_control_v1.svg)
 
 *Figure DEV-07.1 -- Work areas and cursor control.* Source: `docs/manuals/assets/diagrams/workareas_cursor_control_v1.svg` (hand-svg). Proof: runtime-evidenced. Matrix row `DIAG-WORKAREA-008`.
 <!-- MAN:END id=dev-07 -->
@@ -5107,11 +5317,11 @@ So the current recommended proof strategy is:
 
 ### Figures
 
-![Trinity headers](../../../../assets/diagrams/trinity_headers_v1.svg)
+![Trinity headers](../../_fullstack_run2_contracts/docs/manuals/assets/diagrams/trinity_headers_v1.svg)
 
 *Figure DEV-08.1 -- Trinity headers.* Source: `docs/manuals/assets/diagrams/trinity_headers_v1.svg` (hand-svg). Proof: runtime-evidenced. Matrix row `DIAG-X64GEOM-005`.
 
-![Self-describing x64 DBF](../../../../assets/diagrams/x64_self_describing_dbf_v1.svg)
+![Self-describing x64 DBF](../../_fullstack_run2_contracts/docs/manuals/assets/diagrams/x64_self_describing_dbf_v1.svg)
 
 *Figure DEV-08.2 -- Self-describing x64 DBF.* Source: `docs/manuals/assets/diagrams/x64_self_describing_dbf_v1.svg` (hand-svg). Proof: source-evidenced. Matrix row `DIAG-X64SELFDESC-006`.
 <!-- MAN:END id=dev-08 -->
@@ -5216,7 +5426,7 @@ Reported active order must agree with actual traversal order before marking an o
 
 ### Figures
 
-![Index order: CDX and LMDB](../../../../assets/diagrams/index_order_cdx_lmdb_v1.svg)
+![Index order: CDX and LMDB](../../_fullstack_run2_contracts/docs/manuals/assets/diagrams/index_order_cdx_lmdb_v1.svg)
 
 *Figure DEV-09.1 -- Index order: CDX and LMDB.* Source: `docs/manuals/assets/diagrams/index_order_cdx_lmdb_v1.svg` (hand-svg). Proof: runtime-evidenced. Matrix row `DIAG-INDEXARCH-007`.
 <!-- MAN:END id=dev-09 -->
@@ -5262,7 +5472,7 @@ metadata alignment should mature through SYSFLDDIC, SYSMSG, SYSCMD, SYSARGS, and
 
 ### Figures
 
-![x64 memo DTX sidecar](../../../../assets/diagrams/memo_dtx_sidecar_v1.svg)
+![x64 memo DTX sidecar](../../_fullstack_run2_contracts/docs/manuals/assets/diagrams/memo_dtx_sidecar_v1.svg)
 
 *Figure DEV-10.1 -- x64 memo DTX sidecar.* Source: `docs/manuals/assets/diagrams/memo_dtx_sidecar_v1.svg` (hand-svg). Proof: generated-reviewed. Matrix row `DIAG-MEMODTX-037`.
 <!-- MAN:END id=dev-10 -->
@@ -5313,7 +5523,7 @@ SYSFUNC is the future semantic feeder for function metadata. Until it is populat
 page_id: DEV-12
 title: Relations, Workspaces, and Tuple Traversal
 status: DRAFT_WITH_TEMPORARY_EVIDENCE_LANES
-last_verified: 2026-05-24
+last_verified: 2026-12-13
 ```
 
 ### Temporary evidence lane / future META feeder note
@@ -5350,9 +5560,54 @@ REL ENUM is a meaningful metadata seed point
 - `tuple-command-crosswalk-v0.csv`
 - `relation-proof-ledger-v0.md`
 
+### DTSCHEMA 4: the posture header (R154, 2026-12-13)
+
+A saved workspace posture starts with a header line naming its format. Until
+2026-12-13 that line was `DTSHEMA 1`, `2` or `3`, a misspelling of DTSCHEMA
+("DotTalk schema"), and the number also carried the kind (2 = definition,
+3 = session). Owner: "we do need dtschema 4 - dottalk schema is misspelled in
+several places". Ruling R154 (`docs/ai-friendly/R_RULING_REGISTER_V1.md`,
+rulings S-a to S-g, lane AIF-070) fixed both.
+
+**The header now says the kind instead of numbering it** (S-a):
+
+    DTSCHEMA 4
+    KIND DEFINITION        <- WORKSPACE SAVE <file>  (or V2): AREA, RELATION, KEY; portable
+    KIND SESSION           <- WORKSPACE SAVE <file> V3: adds roots and cursor; machine-specific
+
+| Ruling | What it says |
+|---|---|
+| S-a | One version, `DTSCHEMA 4`; line two is `KIND DEFINITION` or `KIND SESSION`. |
+| S-b | Readers accept `DTSHEMA 1/2/3`, `DTSCHEMA 1/2/3` and `DTSCHEMA 4`. `DTSHEMA 4`, `DTSCHEMA 5` or later, and a v4 with no known KIND are refused before anything opens. |
+| S-c | Every save writes v4. `V2` and `V3` stay as the kind keywords on WORKSPACE SAVE. |
+| S-d | v4 readers ignore AREA fields they do not know, by whole-key lookup, so an optional field with a safe default lands without a bump. The first one is B-j's `engine=` (DEV-45, 5.1). |
+| S-e | Shipped postures migrate; the frozen `DTSHEMA 1-3` fixtures stay as they are, forever. |
+| S-f | Catalog rows (append-only) and historical docs keep the old spelling. |
+| S-g | MINIDB stays `MINIDB 1`. |
+
+**Built in three PRs:**
+
+| PR | Commit | What | Proof |
+|---|---|---|---|
+| 166 | `d8ed7066b` | Readers: the shared parser `include/dottalk/dtschema.hpp` accepts the old and new headers | spec DTSCHEMA_READ |
+| 171, 172 | `011395b97` | Writer: every save writes `DTSCHEMA 4` + `KIND` | spec DTSCHEMA_WRITE |
+| 173 | `bd0bc0a7b` | The 38 shipped postures in `dottalkpp/data/workspaces` migrated, header only (3 from `DTSHEMA 1`, 35 from `DTSHEMA 2`). Two misnamed `.dtshema` files renamed `.dtschema`. | LOAD ... PARTIAL + REGISTRY + CLOSE over all 38, before and after, byte-identical transcripts (Linux cloud) |
+
+[R, Grimwood, MSVC Release, development `1bb0560cf`, 2026-12-13 PT]:
+DTSCHEMA_READ, DTSCHEMA_WRITE and DTSCHEMA_ENGINE PASS (run for DEV-45,
+section 11.1).
+
+**Compatibility, both ways.** Every engine since 2026-12-13 loads the old
+headers unchanged, so there is nothing to convert. A file written now opens
+only in an engine of that date or later: an older engine refuses it with
+"bad or unsupported file header" and changes nothing. In `WORKSPACE CATALOG`
+the `FMT` column reads `DTSCHEMA 4` for a posture saved since then and
+`DTSHEMA 2`/`3` for older rows (S-f). The reader-facing account is in the user
+manual, "Workspaces and MiniDBs", Part 3.
+
 ### Figures
 
-![Work areas and cursor control](../../../../assets/diagrams/workareas_cursor_control_v1.svg)
+![Work areas and cursor control](../../_fullstack_run2_contracts/docs/manuals/assets/diagrams/workareas_cursor_control_v1.svg)
 
 *Figure DEV-12.1 -- Work areas and cursor control.* Source: `docs/manuals/assets/diagrams/workareas_cursor_control_v1.svg` (hand-svg). Proof: runtime-evidenced. Matrix row `DIAG-WORKAREA-008`.
 <!-- MAN:END id=dev-12 -->
@@ -5464,7 +5719,7 @@ must be repaired.
 
 ### Figures
 
-![Work areas and cursor control](../../../../assets/diagrams/workareas_cursor_control_v1.svg)
+![Work areas and cursor control](../../_fullstack_run2_contracts/docs/manuals/assets/diagrams/workareas_cursor_control_v1.svg)
 
 *Figure DEV-13.1 -- Work areas and cursor control.* Source: `docs/manuals/assets/diagrams/workareas_cursor_control_v1.svg` (hand-svg). Proof: runtime-evidenced. Matrix row `DIAG-WORKAREA-008`.
 <!-- MAN:END id=dev-13 -->
@@ -5689,15 +5944,15 @@ CMDHELPCHK validates reflected structure. Source verifies. Runtime proves.
 
 ### Figures
 
-![Evidence to manual pipeline](../../../../assets/diagrams/evidence_to_manual_pipeline_v1.svg)
+![Evidence to manual pipeline](../../_fullstack_run2_contracts/docs/manuals/assets/diagrams/evidence_to_manual_pipeline_v1.svg)
 
 *Figure DEV-14.1 -- Evidence to manual pipeline.* Source: `docs/manuals/assets/diagrams/evidence_to_manual_pipeline_v1.svg` (hand-svg). Proof: generated-reviewed. Matrix row `DIAG-SELFDOCCORE-001`.
 
-![HELP / SelfDoc context DFD](../../../../assets/diagrams/rendered/help-message-selfdoc-context-dfd-v1.svg)
+![HELP / SelfDoc context DFD](../../_fullstack_run2_contracts/docs/manuals/assets/diagrams/rendered/help-message-selfdoc-context-dfd-v1.svg)
 
 *Figure DEV-14.2 -- HELP / SelfDoc context DFD.* Source: `labtalk/diagrams/help_message_selfdoc_context_dfd_v1.mmd` (mermaid). Proof: source-derived-draft, reviewed. Matrix row `DIAG-HELPCTX-017`.
 
-![HELP / SelfDoc level 1 DFD](../../../../assets/diagrams/rendered/help-message-selfdoc-level1-dfd-v1.svg)
+![HELP / SelfDoc level 1 DFD](../../_fullstack_run2_contracts/docs/manuals/assets/diagrams/rendered/help-message-selfdoc-level1-dfd-v1.svg)
 
 *Figure DEV-14.3 -- HELP / SelfDoc level 1 DFD.* Source: `labtalk/diagrams/help_message_selfdoc_level1_dfd_v1.mmd` (mermaid). Proof: source-derived-draft, reviewed. Matrix row `DIAG-HELPL1-018`.
 <!-- MAN:END id=dev-14 -->
@@ -5934,23 +6189,23 @@ evidence, not invent a parallel prose-only truth.
 
 ### Figures
 
-![Evidence to manual pipeline](../../../../assets/diagrams/evidence_to_manual_pipeline_v1.svg)
+![Evidence to manual pipeline](../../_fullstack_run2_contracts/docs/manuals/assets/diagrams/evidence_to_manual_pipeline_v1.svg)
 
 *Figure DEV-15.1 -- Evidence to manual pipeline.* Source: `docs/manuals/assets/diagrams/evidence_to_manual_pipeline_v1.svg` (hand-svg). Proof: generated-reviewed. Matrix row `DIAG-SELFDOCCORE-001`.
 
-![Procedural curation: six coordinated lanes](../../../../../../labtalk/diagrams/parallel-lanes-procedural-curation-v2.svg)
+![Procedural curation: six coordinated lanes](../../_fullstack_run2_contracts/labtalk/diagrams/parallel-lanes-procedural-curation-v2.svg)
 
 *Figure DEV-15.2 -- Procedural curation: six coordinated lanes.* Source: `labtalk/diagrams/parallel-lanes-procedural-curation-v2.svg` (hand-svg). Proof: generated-reviewed. Matrix row `DIAG-SDLCCURATION-003`.
 
-![MDO / manualgen publication dataflow](../../../../assets/diagrams/rendered/mdo_manualgen_publication_dataflow_v0.svg)
+![MDO / manualgen publication dataflow](../../_fullstack_run2_contracts/docs/manuals/assets/diagrams/rendered/mdo_manualgen_publication_dataflow_v0.svg)
 
 *Figure DEV-15.3 -- MDO / manualgen publication dataflow.* Source: `labtalk/diagrams/mdo_manualgen_publication_dataflow_v0.mmd` (mermaid). Proof: generated-reviewed. Matrix row `DIAG-MDOFLOW-012`.
 
-![HELP / SelfDoc level 2: runtime](../../../../assets/diagrams/rendered/help-message-selfdoc-level2-runtime-dfd-v1.svg)
+![HELP / SelfDoc level 2: runtime](../../_fullstack_run2_contracts/docs/manuals/assets/diagrams/rendered/help-message-selfdoc-level2-runtime-dfd-v1.svg)
 
 *Figure DEV-15.4 -- HELP / SelfDoc level 2: runtime.* Source: `labtalk/diagrams/help_message_selfdoc_level2_runtime_dfd_v1.mmd` (mermaid). Proof: source-derived-draft, reviewed. Matrix row `DIAG-HELPL2RT-019`.
 
-![SelfDoc full-stack doc push DFD](../../../../assets/diagrams/rendered/selfdoc-full-stack-docpush-dfd-v1.svg)
+![SelfDoc full-stack doc push DFD](../../_fullstack_run2_contracts/docs/manuals/assets/diagrams/rendered/selfdoc-full-stack-docpush-dfd-v1.svg)
 
 *Figure DEV-15.5 -- SelfDoc full-stack doc push DFD.* Source: `labtalk/diagrams/selfdoc_full_stack_docpush_dfd_v1.mmd` (mermaid). Proof: source-derived-draft, review-needed. Matrix row `DIAG-DOCPUSH-022`.
 <!-- MAN:END id=dev-15 -->
@@ -6028,7 +6283,7 @@ Verified 2026-07-07 outcome:
 
 ### Figures
 
-![Runtime proof loop](../../../../assets/diagrams/readback_proof_loop_v1.svg)
+![Runtime proof loop](../../_fullstack_run2_contracts/docs/manuals/assets/diagrams/readback_proof_loop_v1.svg)
 
 *Figure DEV-16.1 -- Runtime proof loop.* Source: `docs/manuals/assets/diagrams/readback_proof_loop_v1.svg` (hand-svg). Proof: generated-reviewed. Matrix row `DIAG-PROOFLOOP-038`.
 <!-- MAN:END id=dev-16 -->
@@ -6112,7 +6367,7 @@ than hidden behind polished publication copy.
 
 ### Figures
 
-![Command reference harvest](../../../../assets/diagrams/command_reference_harvest_v1.svg)
+![Command reference harvest](../../_fullstack_run2_contracts/docs/manuals/assets/diagrams/command_reference_harvest_v1.svg)
 
 *Figure DEV-17.1 -- Command reference harvest.* Source: `docs/manuals/assets/diagrams/command_reference_harvest_v1.svg` (svg-template). Proof: source-evidenced. Matrix row `DIAG-CMDAUTH-004`.
 <!-- MAN:END id=dev-17 -->
@@ -6301,31 +6556,31 @@ docs/manuals/developer/manualgen/reports/help-topic-to-website-section-map-v1.cs
 
 ### Figures
 
-![Evidence to manual pipeline](../../../../assets/diagrams/evidence_to_manual_pipeline_v1.svg)
+![Evidence to manual pipeline](../../_fullstack_run2_contracts/docs/manuals/assets/diagrams/evidence_to_manual_pipeline_v1.svg)
 
 *Figure DEV-19.1 -- Evidence to manual pipeline.* Source: `docs/manuals/assets/diagrams/evidence_to_manual_pipeline_v1.svg` (hand-svg). Proof: generated-reviewed. Matrix row `DIAG-SELFDOCCORE-001`.
 
-![Procedural curation: six coordinated lanes](../../../../../../labtalk/diagrams/parallel-lanes-procedural-curation-v2.svg)
+![Procedural curation: six coordinated lanes](../../_fullstack_run2_contracts/labtalk/diagrams/parallel-lanes-procedural-curation-v2.svg)
 
 *Figure DEV-19.2 -- Procedural curation: six coordinated lanes.* Source: `labtalk/diagrams/parallel-lanes-procedural-curation-v2.svg` (hand-svg). Proof: generated-reviewed. Matrix row `DIAG-SDLCCURATION-003`.
 
-![MDO / manualgen publication dataflow](../../../../assets/diagrams/rendered/mdo_manualgen_publication_dataflow_v0.svg)
+![MDO / manualgen publication dataflow](../../_fullstack_run2_contracts/docs/manuals/assets/diagrams/rendered/mdo_manualgen_publication_dataflow_v0.svg)
 
 *Figure DEV-19.3 -- MDO / manualgen publication dataflow.* Source: `labtalk/diagrams/mdo_manualgen_publication_dataflow_v0.mmd` (mermaid). Proof: generated-reviewed. Matrix row `DIAG-MDOFLOW-012`.
 
-![HELP / SelfDoc level 2: promotion](../../../../assets/diagrams/rendered/help-message-selfdoc-level2-promotion-dfd-v1.svg)
+![HELP / SelfDoc level 2: promotion](../../_fullstack_run2_contracts/docs/manuals/assets/diagrams/rendered/help-message-selfdoc-level2-promotion-dfd-v1.svg)
 
 *Figure DEV-19.4 -- HELP / SelfDoc level 2: promotion.* Source: `labtalk/diagrams/help_message_selfdoc_level2_promotion_dfd_v1.mmd` (mermaid). Proof: source-derived-draft, reviewed. Matrix row `DIAG-HELPL2PR-020`.
 
-![SelfDoc full-stack doc push DFD](../../../../assets/diagrams/rendered/selfdoc-full-stack-docpush-dfd-v1.svg)
+![SelfDoc full-stack doc push DFD](../../_fullstack_run2_contracts/docs/manuals/assets/diagrams/rendered/selfdoc-full-stack-docpush-dfd-v1.svg)
 
 *Figure DEV-19.5 -- SelfDoc full-stack doc push DFD.* Source: `labtalk/diagrams/selfdoc_full_stack_docpush_dfd_v1.mmd` (mermaid). Proof: source-derived-draft, review-needed. Matrix row `DIAG-DOCPUSH-022`.
 
-![Manual family](../../../../assets/diagrams/manual_family_v1.svg)
+![Manual family](../../_fullstack_run2_contracts/docs/manuals/assets/diagrams/manual_family_v1.svg)
 
 *Figure DEV-19.6 -- Manual family.* Source: `docs/manuals/assets/diagrams/manual_family_v1.svg` (hand-svg). Proof: generated-reviewed. Matrix row `DIAG-MANFAMILY-039`.
 
-![Manual maturity model (M0-M6)](../../../../assets/diagrams/maturity_model_v1.svg)
+![Manual maturity model (M0-M6)](../../_fullstack_run2_contracts/docs/manuals/assets/diagrams/maturity_model_v1.svg)
 
 *Figure DEV-19.7 -- Manual maturity model (M0-M6).* Source: `docs/manuals/assets/diagrams/maturity_model_v1.svg` (hand-svg). Proof: generated-reviewed. Matrix row `DIAG-MATURITY-040`.
 <!-- MAN:END id=dev-19 -->
@@ -7751,11 +8006,11 @@ evidence, and this chapter asserts nothing that could be proved or disproved.
 
 ### Figures
 
-![Record and table locking lifecycle](../../../../assets/diagrams/locking_lifecycle_v1.svg)
+![Record and table locking lifecycle](../../_fullstack_run2_contracts/docs/manuals/assets/diagrams/locking_lifecycle_v1.svg)
 
 *Figure DEV-25.1 -- Record and table locking lifecycle.* Source: `docs/manuals/assets/diagrams/locking_lifecycle_v1.svg` (hand-svg). Proof: generated-reviewed. Matrix row `DIAG-LOCKING-035`.
 
-![Table buffering, commit and rollback](../../../../assets/diagrams/table_buffer_commit_rollback_v1.svg)
+![Table buffering, commit and rollback](../../_fullstack_run2_contracts/docs/manuals/assets/diagrams/table_buffer_commit_rollback_v1.svg)
 
 *Figure DEV-25.2 -- Table buffering, commit and rollback.* Source: `docs/manuals/assets/diagrams/table_buffer_commit_rollback_v1.svg` (hand-svg). Proof: generated-reviewed. Matrix row `DIAG-BUFFER-036`.
 <!-- MAN:END id=dev-25 -->
@@ -8048,19 +8303,19 @@ evidence, and this chapter asserts nothing that could be proved or disproved.
 
 ### Figures
 
-![AI Portal ERD](../../../../assets/diagrams/rendered/ai-portal-erd-v1.svg)
+![AI Portal ERD](../../_fullstack_run2_contracts/docs/manuals/assets/diagrams/rendered/ai-portal-erd-v1.svg)
 
 *Figure DEV-31.1 -- AI Portal ERD.* Source: `labtalk/diagrams/ai_portal_erd_v1.mmd` (mermaid). Proof: source-derived, review-needed. Matrix row `DIAG-PORTALERD-025`.
 
-![AI Portal DFD](../../../../assets/diagrams/rendered/ai-portal-dfd-v1.svg)
+![AI Portal DFD](../../_fullstack_run2_contracts/docs/manuals/assets/diagrams/rendered/ai-portal-dfd-v1.svg)
 
 *Figure DEV-31.2 -- AI Portal DFD.* Source: `labtalk/diagrams/ai_portal_dfd_v1.mmd` (mermaid). Proof: source-derived, review-needed. Matrix row `DIAG-PORTALDFD-026`.
 
-![AI Portal PFD](../../../../assets/diagrams/rendered/ai-portal-pfd-v1.svg)
+![AI Portal PFD](../../_fullstack_run2_contracts/docs/manuals/assets/diagrams/rendered/ai-portal-pfd-v1.svg)
 
 *Figure DEV-31.3 -- AI Portal PFD.* Source: `labtalk/diagrams/ai_portal_pfd_v1.mmd` (mermaid). Proof: source-derived, review-needed. Matrix row `DIAG-PORTALPFD-027`.
 
-![Frontal memory architecture](../../../../../../labtalk/diagrams/frontal-mem-architecture-v1.svg)
+![Frontal memory architecture](../../_fullstack_run2_contracts/labtalk/diagrams/frontal-mem-architecture-v1.svg)
 
 *Figure DEV-31.4 -- Frontal memory architecture.* Source: `labtalk/diagrams/frontal-mem-architecture-v1.svg` (hand-svg). Proof: generated-reviewed. Matrix row `DIAG-FRONTALMEM-028`.
 <!-- MAN:END id=dev-31 -->
@@ -9810,19 +10065,19 @@ No count is stated above; each is one command away. Run from the clone root in
 
 ### Figures
 
-![x64base.com site architecture](../../../../assets/diagrams/rendered/x64base-com-site-architecture-v1.svg)
+![x64base.com site architecture](../../_fullstack_run2_contracts/docs/manuals/assets/diagrams/rendered/x64base-com-site-architecture-v1.svg)
 
 *Figure DEV-39.1 -- x64base.com site architecture.* Source: `labtalk/diagrams/x64base_com_site_architecture_v1.mmd` (mermaid). Proof: source-derived, reviewed. Matrix row `DIAG-SITEX64-014`.
 
-![dottalkpp.com site architecture](../../../../assets/diagrams/rendered/dottalkpp-com-site-architecture-v1.svg)
+![dottalkpp.com site architecture](../../_fullstack_run2_contracts/docs/manuals/assets/diagrams/rendered/dottalkpp-com-site-architecture-v1.svg)
 
 *Figure DEV-39.2 -- dottalkpp.com site architecture.* Source: `labtalk/diagrams/dottalkpp_com_site_architecture_v1.mmd` (mermaid). Proof: source-derived, reviewed. Matrix row `DIAG-SITEDTPP-015`.
 
-![Public sites connection](../../../../assets/diagrams/rendered/x64base-dottalkpp-public-sites-connection-v1.svg)
+![Public sites connection](../../_fullstack_run2_contracts/docs/manuals/assets/diagrams/rendered/x64base-dottalkpp-public-sites-connection-v1.svg)
 
 *Figure DEV-39.3 -- Public sites connection.* Source: `labtalk/diagrams/x64base_dottalkpp_public_sites_connection_v1.mmd` (mermaid). Proof: source-derived, reviewed. Matrix row `DIAG-SITECONN-016`.
 
-![DotTalk++ runtime promotion path](../../../../assets/diagrams/rendered/dottalk-runtime-promotion-path-v2.svg)
+![DotTalk++ runtime promotion path](../../_fullstack_run2_contracts/docs/manuals/assets/diagrams/rendered/dottalk-runtime-promotion-path-v2.svg)
 
 *Figure DEV-39.4 -- DotTalk++ runtime promotion path.* Source: `labtalk/diagrams/dottalk_runtime_promotion_path_v2.mmd` (mermaid). Proof: contract-derived, reviewed. Matrix row `DIAG-PROMOPATH-021`.
 <!-- MAN:END id=dev-39 -->
@@ -10270,7 +10525,7 @@ flag, so nothing is posted or mailed. Never run `--install-hook`,
 
 ### Figures
 
-![Manual / website artifact authority gates](../../../../../../labtalk/diagrams/important-documents-authority-gates.svg)
+![Manual / website artifact authority gates](../../_fullstack_run2_contracts/labtalk/diagrams/important-documents-authority-gates.svg)
 
 *Figure DEV-40.1 -- Manual / website artifact authority gates.* Source: `labtalk/diagrams/important-documents-authority-gates.svg` (hand-svg). Proof: generated-reviewed. Matrix row `DIAG-AUTHGATES-024`.
 <!-- MAN:END id=dev-40 -->
@@ -10717,6 +10972,24 @@ from memory.** Every `:line` cite was read at HEAD `13cde100c` (development,
 The commit that carries this chapter adds a banner to
 `src/sqlsel/CMakeLists.txt` and changes no C++ file, so no cited line moves.
 
+**Revised 2026-12-11** (sections 3 "Subqueries", 6, 9, 10 and 11) for four
+changes that landed after the chapter was written: the multi-key ORDER BY round
+and its index ride (PR 36), the index-driven WHERE seek (PR 50) with SET
+INDEXTXN on by default (PR 51), subquery predicates inside AND / OR / NOT
+(OI-078, PR 53), the hash semi-join for correlated subqueries (PR 55), and
+multi-field and range seeks (PR 56). The revised text cites functions by NAME,
+read at `28e512e1` (development, 2026-12-11) plus PR 56, because the line
+numbers above have moved; the `:line` cites elsewhere in the chapter still
+refer to `13cde100c`. The revision was measured in the cloud (Linux, LMDB
+build) and on Grimwood through the specs named in section 10; the evidence
+folder was not re-captured. Owner review of the revised sections is pending.
+
+**Revised again 2026-12-11** (section 3 "Subqueries" and "Two-table joins",
+section 10) for the re-profile round (owner card "Go, as planned"):
+uncorrelated subqueries written into the WHERE as literals, the hashed numeric
+IN list, the Q17 seek rule, and cached WHERE splits. Measured in the cloud
+(Linux, LMDB build).
+
 The measurements are in `docs/manuals/developer/evidence/dev-42/`, taken on the
 Windows host (Windows 11, PowerShell 7, MSVC Release) on 2026-12-06 with
 `build\src\Release\dottalkpp.exe` (banner `ffc7c63c`, built after the last
@@ -10849,19 +11122,223 @@ S0,COUNT(*) AS N` over the x64 student sample returns `788.740000 | 588.74 |
 200`; `SUM(*)` refuses (`select_transcript.console.txt`). A computed number
 prints with more decimals than a stored column's declared width.
 
+Since TPC-DS round 2 (2026-12-11) the aggregate list also takes
+`STDDEV_SAMP` / `STDDEV` and `VAR_SAMP` / `VARIANCE` (NULL for fewer than
+two values; six decimals). `GROUP BY ROLLUP (a, b)`, optionally after fixed
+columns, is expanded by `expand_group_by_rollup` before routing: each level
+runs as its own GROUP BY, rolled-up columns become `NULL AS col`,
+`GROUPING(col)` becomes 0 or 1 (in ORDER BY too, through hidden `__GRPk`
+columns), and the levels are concatenated into one relation that the outer
+statement then orders and cuts. `CUBE` and `GROUPING SETS` are still refused
+by `statement_shape_ok`. An aggregate over a computed column of a relation
+with no rows no longer refuses on type (no row to type it from; the answer is
+NULL either way).
+
+#### TPC-DS round 2 additions (2026-12-11)
+
+- **Expressions** (`src/cli/expr/parser.cpp`): `CAST(x AS DATE)` over an ISO
+  literal is a date; `DECIMAL(p,s)` / `NUMERIC` is `ROUND(x, s)`; the integer
+  names are `ROUND(x, 0)`; `DOUBLE` / `REAL` / `FLOAT` and the text types pass
+  the value through; any other type is a ParseError. `SUBSTRING` is `SUBSTR`.
+- **Select list**: `AS "two words"` (`accept_select_alias`); `*` and
+  `alias.*` beside other items expand to the source columns; `NULL AS col` is
+  the literal, not a column; a direct column plan copies the source column's
+  width and decimals (a SUM after a subquery WHERE kept no decimals before).
+- **ORDER BY**: a key that matches a select item's expression (`ORDER BY
+  qty` under `qty AS q2`) becomes that item's position
+  (`map_order_keys_to_select_items`); in an expression projection a key the
+  select list does not carry is projected hidden (`__ORDn`), sorted on, and
+  cut off.
+- **Subqueries**: uncorrelated scalar subqueries in the select list run once
+  (`literalize_select_list_subqueries`); an unqualified name that only the
+  outer FROM has makes a subquery correlated (`names_outer_column_unqualified`,
+  TPC-DS Q32/Q92); a correlated subquery whose FROM is a comma list
+  materializes its items joined by the inner-only WHERE terms
+  (`term_reads_only_inner`).
+- **Joins**: a two-table ON written unqualified, or wrapped in parentheses
+  (`unwrap_parens`), now buckets (TPC-DS Q05's LEFT JOIN: 30 s -> 0.26 s).
+
+#### TPC-DS round 3 additions (2026-12-12)
+
+- **Window functions** (`expand_window_functions`, run before
+  `expand_group_by_rollup`): each `<func>(...) OVER (...)` in the select list
+  is cut out; its argument, PARTITION BY expressions and ORDER BY keys become
+  hidden columns of an inner statement (`__W<i>_A`, `_P<k>`, `_O<k>`;
+  aggregates left in the item become `__A<k>`, GROUPING() calls in the outer
+  ORDER BY `__G<k>`, ORDER BY columns the select list lacks `__K<k>`). The
+  inner statement (FROM through HAVING) runs once into a relation; one pass
+  per window sorts row positions by partition then order keys (the shared
+  ORDER BY comparator) and writes the column: RANK, DENSE_RANK, ROW_NUMBER,
+  SUM / AVG / MIN / MAX / COUNT over the whole partition (no ORDER BY), through
+  the current row's peers (default frame) or through the current row (`ROWS
+  BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW`). The outer statement selects
+  the visible items from the relation with the original ORDER BY and LIMIT.
+  LAG / LEAD / NTILE, other frames and named windows are refused by name.
+- **RIGHT / FULL JOIN over a relation**: a single RIGHT or FULL stage runs in
+  the lean multi-join executor (`run_lean_stages` keeps unmatched right rows
+  with an absent left side); both sides are optional, so neither is pushed
+  down. Longer chains and comma items still refuse RIGHT / FULL.
+- **A relation holds values**: `register_relation` turns produced-absent
+  cells (an outer-join miss, printed `<UNMATCHED>` by the join itself) into SQL
+  NULL.
+- **Small items**: `squeeze_qualifier_spaces` (`v1. cc_name`, Q57);
+  ORDER BY a position routes to the expression projection (Q74);
+  `unwrap_setop_operands` drops parentheses around plain SELECT operands of a
+  set operation used as a derived table (Q87); `fold_factor_into_subquery`
+  writes `n * (SELECT agg ...)` as `(SELECT n * agg ...)` (Q06, Q44); CASE is
+  an ORDER BY expression key; an aggregate over an empty computed column does
+  not refuse on type in the expression paths either (Q49).
+
 #### Set operations
 
 `apply_set_operation` (`:4383`). INTERSECT binds tighter than UNION and EXCEPT
 (`:6288`). Operands need equal column counts and compatible column families.
 ORDER BY or LIMIT on a set expression is refused (`:6273`; measured).
 
+Since the speed round (2026-12-12) UNION, INTERSECT, EXCEPT and
+`distinct_rows` (SELECT DISTINCT) keep a hash set of `tuple_row_key` strings
+instead of comparing each row with every earlier row. The key is equal
+exactly when `tuple_value_equal` is: cell kinds must match, a NULL kind keys
+by kind, a trimmed numeric literal keys by its parsed double (1, 1.0 and 1.00
+agree), anything else by its trimmed text. First-seen order is kept, so the
+rows and their order are what the old pairwise walk returned. Q14's INTERSECT
+(16,848 x 10,445 rows) went from about 176 million row comparisons to one
+hash lookup per row.
+
+GROUP BY ROLLUP (`expand_group_by_rollup`) also runs its source once since
+the speed round: `scan_rollup_refs` collects the column references in the
+select items, GROUP BY and ROLLUP columns, HAVING and GROUPING() arguments;
+the statement `SELECT <refs> AS __RS_<field> ... FROM ... WHERE ...` runs
+once into a relation `__RSRC<n>`, and every level groups that relation. A
+field name used under two qualifiers becomes `__RS_<q>__<field>`. It falls
+back to one full run per level (and says so) for a subquery or OVER in those
+texts, a `*` item, an unqualified name that two qualifiers also use, or an
+unlabeled expression whose printed name the rename would change.
+
 #### Subqueries
 
 `materialize_subquery` (`:2082`), `evaluate_sql_predicate` (`:2200`). Scalar,
 IN, NOT IN, EXISTS and NOT EXISTS, correlated or not. An uncorrelated subquery
 is evaluated once and IN probes a hash set (`:2309`); a correlated one reports
-its evaluation count. A subquery over a JOINED outer scope is refused
-(`:3512`).
+its evaluation count.
+
+**Subqueries over a joined outer query** (TPC-H gaps round B, 2026-12-11).
+`execute_join_subquery_where` splits the WHERE at top-level AND: the plain
+conditions run in the join as before, and the subquery conditions are decided
+per joined row by `evaluate_sql_predicate` (a top-level OR keeps the whole
+WHERE for that pass). An uncorrelated `col [NOT] IN (SELECT ...)` whose answer
+is numeric, NULL-free and at most 256 values runs once and becomes a literal
+list among the plain conditions, so it filters a table before the join. A
+correlated scalar aggregate (`build_aggregate_plan`) correlated only by
+`<inner column> = <outer column>` terms runs once, grouped by the inner
+columns, and each outer row looks its value up; a missing group is NULL, or 0
+for COUNT. IN is three-valued: no match against an answer holding NULL is
+UNKNOWN, so NOT IN is too. Spec SQLSEL_JOIN_SUBQUERY.
+
+**Uncorrelated subqueries become literals** (re-profile round, 2026-12-11).
+`literalize_uncorrelated_subqueries` runs in `execute_select_term` right
+after `rewrite_comma_joins`, so it applies to single-table, joined and
+WITH-body statements alike. It looks only at top-level AND terms of the
+WHERE, and leaves the WHERE alone when it has a top-level OR. A term is
+rewritten only when its subquery is uncorrelated (names no outer alias) and
+is not EXISTS, ANY, ALL or SOME:
+
+- `col [NOT] IN (SELECT ...)`, the whole term, with an answer of the
+  column's own kind (number, character or date) and at most 1024 values,
+  becomes `col [NOT] IN (v1, v2, ...)`. NULL values are dropped for IN. An
+  empty answer becomes `1 = 0` (IN) or `1 = 1` (NOT IN). NOT IN against an
+  answer holding NULL becomes `1 = 0`, because SQL makes it UNKNOWN for
+  every row. In a join the literal list is a plain condition, so it filters
+  its table before the join (TPC-DS Q58, Q83).
+- A scalar `(SELECT ...)` with one row and one column, compared with a
+  column of the same kind or used inside arithmetic (numeric answers only),
+  is replaced by its value. No row means NULL: a plain comparison against
+  NULL keeps no row, so the term becomes `1 = 0`; a term with IS, COALESCE,
+  NVL, IFNULL or CASE is left to the general path. More than one row is
+  refused with the usual message.
+
+Each rewrite prints one line (`IN subquery run once -- N value(s), filtered
+before the join.`, `... written into the WHERE as a list.`, `scalar subquery
+run once -- <value>, written into the WHERE.`). Known cost: a subquery the
+pass inspects but does not rewrite (wrong kind, too many values) is run
+again by the general path. Spec SQLSEL_SUBQUERY_FILTER.
+
+**Hashed numeric IN lists.** The expression parser (`src/cli/expr`) marks an
+`InList` whose operand is a field and whose items are all numbers or dates
+(`numeric_set`) and keeps the values in a hash set, so each row costs one
+lookup instead of a walk of the list; anything else keeps the walk. The
+three-valued rules are unchanged (the hash answers only a definite match).
+
+**Cached splits.** `SubqueryRuntime` keeps each WHERE's top-level split
+(`bool_splits`) and each compiled plain leaf (`plain_programs`), so a
+predicate holding a subquery is split and compiled once per statement, not
+once per row (about 20% of TPC-H Q04 under callgrind).
+
+**Derived tables and WITH names** (TPC-H gaps round C, 2026-12-11).
+`materialize_with_clause` (from `try_execute_select` and
+`execute_select_term`) registers each non-recursive `WITH name [(columns)] AS
+(...)` in order, and `materialize_derived_tables` registers each depth-0
+`(SELECT ...) [AS] alias [(columns)]` after FROM, JOIN or a comma, then
+rewrites the text to `__DT<n> AS alias`; since TPC-DS round 1 each runs when
+first read (below). Both go through `register_relation`
+into `QueryExecution::relations` (a `QueryResult` kept in memory, columns
+unqualified; a computed numeric column takes the decimals its values show).
+A WITH scope (`RelationScope`) restores the earlier names when it ends.
+`execute_relation_select` serves a single relation in FROM; in a join,
+`TableRef::relation` makes `join_source_columns` and `materialize_lean_source`
+read the relation's rows, the read fence covers only stored tables, and a
+two-table join holding a relation goes through `execute_multi_join` (RIGHT and
+FULL refused there). LATERAL and WITH RECURSIVE are refused. The same round
+made `project_query_expressions` read `alias.field` over one table, and the
+two-table join buckets on the equality conjunct of an `ON a = b AND ...`.
+Spec SQLSEL_DERIVED.
+
+**Comma joins and the early structural check** (TPC-DS gaps round 1,
+2026-12-11, owner card "Structural check, 2-round tag"). WITH names and
+derived tables are now registered as `QueryExecution::pending_relations`
+and run by `materialize_pending_relation` the first time `relation(name)`
+is asked for (self-reference refused). In `execute_select_term`,
+`drop_outer_noise_word` turns `LEFT/RIGHT/FULL OUTER JOIN` into the short
+form, then `statement_shape_ok` refuses, before any relation runs, a WHERE
+that `compile_where` cannot parse (no subquery in it; same message as
+later) and `GROUP BY ROLLUP / CUBE / GROUPING SETS`. Then
+`rewrite_comma_joins` turns `FROM a, b, ...` into INNER JOINs: it splits
+the FROM items (`split_csv`; an item holding JOIN goes through
+`parse_multi_join_clause(..., 1)`), reads each table's field names
+(a relation is materialized for this), takes WHERE top-level AND terms
+`bare = bare` between two items as edges, orders items plain-first and
+greedily by edge, and writes `INNER JOIN item ON <qualified edges>` or
+`ON 1 = 1` (a cross product, reported with its row combinations). The WHERE
+is left untouched, so the existing pushdown and pooled multi-table terms
+still apply and the full WHERE decides every row. Spec SQLSEL_COMMA_JOIN.
+Known cost: a refusal that needs a WITH result's columns (TPC-DS Q78,
+Q64, Q71) still runs the body first.
+
+**Seek or hash** (re-profile round, 2026-12-11). In the two-table
+`execute_join`, the CDX seek per outer row (`index_candidate`) is dropped
+when the inner side has pushed-down filters (`right_filters`) and the outer
+side has more rows than the inner side: filtering the inner side once and
+hashing it beats one seek per outer row (TPC-H Q17, 0.41 -> 0.04 s, cloud).
+
+**Subquery predicates combined with other conditions** (OI-078, revised
+2026-12-11). A single-table WHERE holding a subquery is split by
+`split_top_level_bool` at top-level OR, then at top-level AND, outside quotes
+and parentheses; the AND of a BETWEEN is not a split point. Each leaf is one
+subquery predicate (`evaluate_single_subquery_predicate`) or a plain
+condition, and the leaves are combined with SQL three-valued logic, plain
+leaves first so a false plain leaf skips the subquery. A parenthesized group
+and `NOT ( ... )` recurse. A subquery inside HAVING is still a gap.
+
+**Hash semi-join** (revised 2026-12-11). A correlated subquery is planned once
+per statement (`CorrelatedPlan` in `SubqueryRuntime`, keyed by the subquery's
+text): the inner table is read once and its WHERE compiled once. When that
+WHERE has an `inner.col = outer.col` AND term, the inner rows are bucketed by
+that column (each value filed under its text key and its number key; L fields
+are not bucketed), so each outer row tests only its bucket. The full inner
+WHERE still re-checks every candidate, and the correlated evaluation count is
+still reported per outer row. Measured on Grimwood: TPC-H-derived Q04 from
+898.7 s to 1.0 s; the pseudo-SAP Q06 shape from 47 s to under 1.4 s for its
+whole oracle.
 
 ### 4. Writes and transactions
 
@@ -10958,10 +11435,40 @@ the WM-2 seam ctest grades.
 
 Narrow, and stated rather than implied:
 
-- **Single-table WHERE and ORDER BY never use an index.** The scan reads every
-  record and ORDER BY always materializes and sorts; the engine's own comment
-  defers an index-ordered path (`:4266-4268`). Measured: `ORDER BY GPA ASC
-  NULLS LAST -- materialized sort over 200 matching row(s)`. OI-063.
+- **Single-table WHERE seek** (revised 2026-12-11; `plan_where_seek`,
+  `materialize_where_source`, `report_where_seek`). SELECT (file scan and
+  staged paths, aggregates included), UPDATE and DELETE read candidates from a
+  tag when a top-level AND term compares a field to a number literal:
+  - the field is N, F, I, B or Y, and has its own tag of the same name in an
+    attached, self-maintaining CDX/LMDB index (`isCdx` and
+    `maintainsIncrementally`);
+  - `field = number` seeks one key (the literal 0 is not seeked: a blank cell
+    reads 0 but is not filed under the 0 key);
+  - `field > / >= / < / <= number`, one or two bounds per field, the number on
+    either side, is one inclusive tag scan (PR 56); a range holding 0 is not
+    seeked, nor one whose candidates pass max(1000, a quarter of the table);
+  - the lists of several fields are intersected (PR 56) and read in record
+    order;
+  - the FULL WHERE still decides every row, and inside a transaction the
+    staged rows are added to the candidates;
+  - C fields are never seeked (SQL `=` folds case and trims; C tag keys are
+    upper-cased), nor D fields (not yet), nor a negative literal (it parses as
+    unary minus);
+  - in the CLI the seek runs only under `SET INDEXTXN ON`, because with it OFF
+    a COMMIT leaves the tags unmaintained. ON is the default since PR 51
+    (`default_index_txn_enabled` in `include/cli/settings.hpp`;
+    `DOTTALK_INDEX_TXN=0` opts out). The ODBC driver maintains every tag in its
+    commit and has no such switch.
+
+  Each seek prints its access path, for example
+  `SQLSEL: WHERE access path -- CDX seek (tag=GRP, key=2; tag=AMT, range=>9, candidates=3).`
+  Anything else keeps the full scan. Measured: TPC-C-derived W=1 on Grimwood
+  went from 2.8 to 58.8 new orders per minute with the single-field seek.
+- **ORDER BY index ride** (PR 36). With `SET ORDER TO TAG <field>` active on an
+  N/F/I/B/Y/D field, a single-table `ORDER BY <field> [DESC] LIMIT n` with the
+  default NULL placement walks the tag (backward for DESC) instead of sorting,
+  and reports the ride. A C tag is never ridden (its keys are upper-cased), nor
+  a NULLS override. Every other ORDER BY materializes and sorts.
 - **The JOIN inner side** is probed with `seek()` when its ON field is the
   ACTIVE tag of an attached CDX index (`:1483-1494`); every landed row is
   re-verified against the ON comparison, and a probe that cannot serve an
@@ -11007,16 +11514,17 @@ re-anchored to `13cde100c` by this chapter's commit.
 | Area | Supported | Refused, with a message | Not implemented |
 | --- | --- | --- | --- |
 | Statements | SELECT (keyword optional), INSERT, UPDATE, DELETE, BEGIN [TRANSACTION], COMMIT, ROLLBACK | BEGIN outside SQL mode | DDL, `INSERT ... SELECT`, parameter markers |
-| Select list | `*`, columns, `t.col`, typed expressions with `AS`, DISTINCT | | |
+| Select list | `*` and `alias.*` (alone or beside other items), columns, `t.col`, typed expressions with `AS` (also `AS "quoted"`), DISTINCT, uncorrelated scalar subqueries (run once) | | |
 | FROM | one open table, alias; joins below | a table not OPEN | `workspace.table`, quoted identifiers |
-| Joins | two-table INNER/LEFT/RIGHT/FULL/CROSS; INNER/LEFT/CROSS chains; composite ON | RIGHT/FULL in a chain; RIGHT/FULL over staged rows | |
-| WHERE | three-valued; IS [NOT] NULL, CASE, COALESCE/NVL/IFNULL, LIKE, BETWEEN, INLIST and the xBase function library | | |
-| Grouping | GROUP BY, HAVING, COUNT/SUM/AVG/MIN/MAX over a column or expression | `SUM(*)` and the like; unsupported aggregates | |
+| Joins | two-table INNER/LEFT/RIGHT/FULL/CROSS (also over a derived table or WITH name); INNER/LEFT/CROSS chains; composite ON | RIGHT/FULL in a chain or comma item; RIGHT/FULL over staged rows | |
+| WHERE | three-valued; IS [NOT] NULL, CASE, COALESCE/NVL/IFNULL, LIKE, BETWEEN, INLIST, CAST (DATE, DECIMAL, integer, floating and text types), SUBSTRING and the xBase function library | CAST to any other type | |
+| Grouping | GROUP BY, HAVING, COUNT/SUM/AVG/MIN/MAX/STDDEV_SAMP/VAR_SAMP over a column or expression; GROUP BY ROLLUP with GROUPING() | `SUM(*)` and the like; unsupported aggregates; CUBE; GROUPING SETS | |
+| Windows | RANK, DENSE_RANK, ROW_NUMBER, SUM/AVG/MIN/MAX/COUNT OVER ([PARTITION BY] [ORDER BY]), default frame or ROWS UNBOUNDED PRECEDING to CURRENT ROW; over GROUP BY and ROLLUP | LAG/LEAD/NTILE and other functions; other frames; a window in WHERE | named WINDOW clauses |
 | Ordering | ORDER BY multi-key, ASC/DESC, NULLS FIRST/LAST; LIMIT | ORDER BY or LIMIT on a set expression | OFFSET, TOP |
 | Sets | UNION [ALL], INTERSECT, EXCEPT | INTERSECT ALL; mismatched operands | |
-| Subqueries | scalar, IN, NOT IN, EXISTS, NOT EXISTS, correlated or not | over a joined outer scope | |
+| Subqueries | scalar, IN, NOT IN, EXISTS, NOT EXISTS, correlated or not, over one table or a join; correlated aggregates by grouped lookup | an aggregate correlated by anything but `<inner> = <outer>` | |
 | Writes | as section 4 | UPDATE/DELETE without WHERE; NULL into a non-NULL field; PRIMARY key writes; memos other than x64 `M(8)` | |
-| Planning | reported access paths | | EXPLAIN, cost-based planning, single-table index use |
+| Planning | reported access paths; single-table WHERE seek on numeric tags (equality, range, several fields intersected); ORDER BY tag ride with LIMIT | | EXPLAIN, cost-based planning, composite (multi-field) tags, C and D field seeks |
 
 ### 10. Testing and evidence
 
@@ -11028,6 +11536,51 @@ cursor and refusal lines. `SQLSEL_CASCADE` (AIF-169) compares SQLsel against
 SQLite over the shipped Cascade ERP bundle, both sides selecting from the same
 sealed data. `REGRESSION SQLCONTEXT` runs the context API in-process on two
 throwaway roots.
+
+**Index use and subqueries** (revised 2026-12-11). `SQLSEL_WHERE_SEEK` (14
+row sets, 17 seek lines pinned), `SQLSEL_RANGE_SEEK` (15 row sets, 16 seek
+lines), `SQLSEL_ORDERBY` (15 row sets, the ride lines) and
+`SQLSEL_SUBQUERY_BOOL` (11 row sets, OI-078 and the semi-join) are all
+explicit-run, compared in order against an in-run SQLite oracle, and need an
+LMDB build. `INDEX_TXN` checks that COMMIT keeps the tags current.
+
+**Joins over relations** (2026-12-11). `SQLSEL_DERIVED` (14 row sets) and
+`SQLSEL_COMMA_JOIN` (12 row sets, an intentional cross product, a WHERE
+refused before its WITH body runs) are explicit-run in the same style.
+`SQLSEL_SUBQUERY_FILTER` (16 row sets, 2026-12-11) pins the literal
+rewrite: IN and NOT IN with numbers, text, dates, empty answers and NULLs,
+scalar values in comparisons and arithmetic, the NULL scalar, a correlated
+subquery left alone, and two refusals. `SQLSEL_DS_ROUND2` (16 row sets,
+2026-12-11) pins CAST, SUBSTRING, quoted aliases, `*` beside items, ROLLUP
+(all levels, a fixed column, GROUPING), ORDER BY by alias and by an unselected
+column, NULL AS col, select-list scalar subqueries, EXISTS over a comma join,
+STDDEV_SAMP and an unqualified parenthesized LEFT JOIN ON; three refusals
+(CUBE, GROUPING SETS, CAST AS BLOB). `SQLSEL_WINDOW` (16 row sets,
+2026-12-12) pins the window functions, FULL JOIN of two WITH results and the
+round 3 small items; three refusals (LAG, a sliding frame, a window in WHERE).
+`SQLSEL_SET_HASH` (14 row sets, 2026-12-12) pins the hashed set operations
+and DISTINCT (1.50 vs 1.5, different field widths, NULLs) and the run-once
+ROLLUP source (join, self-join with shared column names, HAVING, GROUPING in
+ORDER BY) plus its per-level fallback. `SQLSEL_QUALIFIER` (6 row sets,
+2026-12-12) pins name resolution over one table: a qualifier is the table's
+alias or its own name and nothing else. `resolve_result_column` reads
+`alias.field` as `field` in an unqualified single-table source only when
+the caller passes that table (`const TableRef*`) and `qualifier_matches`
+accepts the qualifier; the aggregate path passes its FROM item, expression
+projection passes its single table, and qualified names inside a projection
+expression are bound before any row is evaluated. Ten refusals, one per path
+(the ODBC probe `select.alias-qualified-wrong-table` is arm R02).
+`EXPR_UNKNOWN_NAME` (2 row sets, 2026-12-12) pins unknown-name refusals.
+The shared evaluator's `value_as_number` got "no number" both for a blank
+field and for a missing name, and arithmetic read both as 0; it now asks
+`row_knows_name` (the row view's own `get_field_type`, then `get_field_str`)
+on that path only and throws `unknown field`. SQLSEL also binds every name
+of a projection, an aggregate argument, a single-table WHERE and a derived-table
+WHERE once against a blank row of the source layout (`unknown_name_in_layout`
+over `first_unknown_name`), so an empty table refuses; joins, subquery WHERE,
+HAVING and DML refuse per row. Native COUNT/DELETE/RECALL (scan selector),
+LOCATE/CONTINUE, LIST and the SUM family check once before the scan. Fifteen
+refusals and five exact native counterweights.
 
 **ctests.** `dottalkpp_sqlsel_statement_result_seam_test` (WM-2: kinds,
 affected counts and SQLSTATEs from the real CLI) and `odbc_standalone_sqlsel`
@@ -11049,7 +11602,9 @@ by `<NAME>`; its header says so.
 
 ### 11. Known gaps
 
-1. **No index for single-table queries** (section 6; OI-063).
+1. **Single-table index use is narrow** (section 6; OI-063): numeric fields
+   with their own tag only. C and D fields, composite tags, OR, IN lists and
+   negative literals keep the scan.
 2. **The join probe is CDX-only** despite its comment (OI-064).
 3. **Stale comments in the engine**, one of which reaches readers: the
    `@dottalk.usage` notes in `src/cli/cmd_sql_select.cpp:56-57` still say a
@@ -11723,6 +12278,877 @@ tier and its line here, and close it in the lane record -- do not restate the
 lane's status. Re-read every `:line` cite against HEAD before raising
 `last_verified`.
 <!-- MAN:END id=dev-43 -->
+
+<!-- MAN:BEGIN id=dev-44 gen=authored src=docs/manuals/developer/dev/dev-44-labtalk-campus-house-schema.md -->
+## DEV-44 LabTalk: the Campus Layer and the House Schema
+
+```yaml
+page_id: DEV-44
+title: "LabTalk: the Campus Layer and the House Schema"
+status: DRAFT
+review: PENDING
+anchor: ANCHOR-LABTALK-CAMPUS
+last_verified: 2026-12-13
+evidence_classes: [SOURCE, MEASURED]
+lane: AIF-200
+related_lanes: [AIF-194, AIF-197, AIF-198, AIF-199, AIF-176, AIF-179]
+future_home: LabTalk manual (owner 2026-12-13: "it will become its own manual later")
+```
+
+**Written to lift out.** The owner plans a separate LabTalk manual. This chapter is
+self-contained so it can move there whole: it cites the tree by path, and its
+references to developer-manual chapters (DEV-28, DEV-31, DEV-38, DEV-40, DEV-43)
+are the only links that become cross-manual references when it moves.
+
+What LabTalk is, where it stops and the engine begins, what runs on the campus
+today, and the house student/teacher schema that the campus shares. This is the
+first LabTalk chapter in the manual. Until now LabTalk lived in design drafts
+(`labtalk/*_v0.md`), registries and lane READMEs, and on about twenty website
+pages under `/docs/labtalk/`. This chapter gathers what those sources say and
+marks which parts are built.
+
+**Written from the tree, not from memory.** Every path below was read on
+`development` at `aa6d682` or later on 2026-12-13 (Pacific). Counts were measured
+the same day in a cloud Linux container. The house schema build was run there
+too (section 5). Nothing in this chapter has been run on Grimwood (MSVC) yet.
+
+### 0. Evidence key
+
+The house tiers, as in DEV-43:
+
+    [P]  planned           -- intended or declared, not built or not wired
+    [S]  source-evidenced  -- read in the tree at the cited path, not run
+    [R]  runtime-proven    -- measured on the named platform; transcript cited
+
+LabTalk adds its own proof states for teaching material (`idea`,
+`source_defined`, `runtime_observed`, `help_documented`, `validated`,
+`case_registered`, `student_ready`, `simulated`, `historical_review_needed`),
+defined in `labtalk/LABTALK_CAMPUS_ARCHITECTURE_v0.md`, "Proof States". A lab
+or lesson carries one of those in its registry row. They say how far a
+student-facing claim has been proven, which is a different question from the
+tiers above.
+
+### 1. What LabTalk is
+
+The canonical statement is
+`dottalkpp/docs/architecture/X64BASE_LABORATORY_CAMPUS_MISSION_VISION_V1.md`
+(curated, 2026-07-12). Its mission: *build a configurable Laboratory Campus
+where people learn data systems by using, inspecting, and helping to build the
+same engine, language, documentation, and proof tools that operate the
+campus.* Its thesis:
+
+```text
+Everything is data.
+Everything can become a lesson.
+Everything important should be inspectable.
+```
+
+with the qualifier that not everything is implemented or self-hosted yet. [S]
+
+"Laboratory Campus" is the public name. "LabTalk" is the project mark and the
+workspace name (`labtalk/README.md`). The campus is a set of buildings, and
+DotTalk++ is one of them: the Runtime Systems Lab. The others are listed in
+`LABTALK_CAMPUS_ARCHITECTURE_v0.md`, "Campus Buildings": the Campus Map,
+Historical Data Systems Lab, Self-Documenting Systems Lab, Dataset Library,
+Case Library, GUI Design Lab, AI-Assisted Development Lab and Proof Dashboard.
+Most of them are still draft architecture. [S]
+
+### 2. The boundary: LabTalk consumes, the engine is the authority
+
+`labtalk/REPO_BOUNDARIES_LABTALK_CONSUMER_v1.md` is the rule. **LabTalk is a
+consumer layer.** It may consume runtime behavior, transcripts, manuals, data
+specimens, labs and registries. It must not silently become the authority for
+engine behavior, cursor, relation, index or order truth, locking, or table
+semantics. [S]
+
+Where things live:
+
+| What | Where |
+|---|---|
+| Planning, registries, labs, lessons, proofs, campus overlays | `labtalk/` |
+| LabTalk runtime code (Python) | `src/labtalk/` (gitignored by `.gitignore` `/src/labtalk/`, so a new file there needs `git add -f`) |
+| Engine, GUI, TUI | `src/cli`, `src/xbase`, `src/xindex`, `src/gui`, `src/tv` |
+
+Two owner rulings sharpen the line [S]:
+
+- **2026-12-11, AIF-194:** the MOODLE command stays in the engine, and LTI
+  lives above it at the LabTalk level. "DotTalk++ is not about grading": no
+  launch, grade or LMS identity code goes into the engine
+  (`labtalk/lti/README.md`).
+- **AIF-200 ruling H-b:** the house schema's source lives in
+  `labtalk/house_schema/`, and its built tables are derived output under the
+  engine's data root (section 5).
+
+The four-layer map (x64base, DotTalk++, LabTalk, xAIbase) and its
+AI-orthogonality gate are in DEV-31 and DEV-40.
+
+### 3. Registries: the campus is described as data
+
+The campus is registry-first (`LABTALK_CAMPUS_ARCHITECTURE_v0.md`,
+"Registry-First Model"). The registries are in `labtalk/registries/`. The ones
+this chapter relies on, measured 2026-12-13 [R, cloud Linux, read with PyYAML]:
+
+| Registry | Holds | Measured |
+|---|---|---|
+| `projects.yaml` | every project and its lanes; LabTalk is `project.labtalk.campus` and `project.labtalk.lms` | `house_schema` is a lane of `project.labtalk.campus` |
+| `labs.yaml` | labs | 4 labs: database literacy starter (draft), comments to contracts to HELP (first_runnable), historical data systems trail (draft), ACID contract (design_ready) |
+| `lessons.yaml` + `lessons.d/` | lessons | 16 lessons: 7 student, 9 career; 12 draft, 3 idea, 1 proof_linked |
+| `campus_services.yaml` | long-running local services | Moodle sandbox `127.0.0.1:8000`, BBS daemon `127.0.0.1:8765`, house Ollama `127.0.0.1:11434`, site dev server `127.0.0.1:3000` |
+| `lms.yaml` | LMS interfaces, contracts and tools | provider-neutral outbox, Moodle sandbox, probes, LTI tool, Canvas endpoints |
+| `database_ecology.yaml` | the data sets the tree carries | includes `dbf.mcc_x64/x32/vfp/original` and `dbf.labtalk_house` |
+| `datasets.yaml` | the datasets a lab, lesson or tool may name | `dataset.house.mcc`, one `dataset.house.<table>` row per table, the frozen `dataset.mcc.original` |
+
+Until 2026-12-13 `labs.yaml` and the lessons named `dataset.students` and
+`dataset.teachers`, ids no registry defined. AIF-200 slice S2 added
+`datasets.yaml` (planned in the campus architecture draft) and pointed them at
+`dataset.house.students` and `dataset.house.teachers`; a test now refuses any
+`dataset.*` id a lab or lesson names that the registry does not define [S].
+
+### 4. What runs on the campus today
+
+**The campus spine** (`labtalk/campus/README.md`, AIF-194, PR 69) is the
+service list plus one command, `.\campus.ps1 list | status | up <svc> |
+stop <svc>`. It dispatches; each service keeps its own start script. Rows must
+listen on loopback only and carry no credential values (both enforced by
+`labtalk/campus/tests/test_campus_services.py`). [S]
+
+**LMS and LTI**, all local and loopback:
+
+| Piece | Layer | State |
+|---|---|---|
+| LMS outbox (`labtalk/lms`, `src/labtalk/lms`) | LabTalk | provider-neutral queue; queued JSON is intent, not delivery [S] |
+| MOODLE command (`src/cli/cmd_moodle.cpp`, AIF-197) | engine | read-only Moodle Web Services into MDL* x64 tables; Linux-proven against the sandbox (MOODLERO spec) (section 4.1) |
+| CANVAS command (`src/cli/cmd_canvas.cpp`, AIF-198) | engine | read-only Canvas REST into CNV* x64 tables; Linux-proven against the fixture server and the sandbox (CANVASRO spec) (section 4.2) |
+| M365 command (`src/cli/cmd_m365.cpp`, AIF-199) | engine | Microsoft Graph: profile, calendar, Inbox headers, OneDrive folders, one plain-text SEND; proven live on Grimwood (section 4.3) |
+| LTI 1.3 tool (`src/labtalk/lti`, AIF-194) | LabTalk | L1 launch, L2 Deep Linking, L3 grades, L4 class progress, and the S5 house-person map built (section 4.4) |
+| Moodle sandbox (`labtalk/lti/sandbox`) | test platform | Moodle 5.3 in WSL Docker, fake course LTI101 and the house college (S4), fake users only [S] |
+
+LTI(R) is a trademark of the 1EdTech(R) Consortium, Inc. (1edtech.org).
+
+#### 4.0 Common rules for the network commands
+
+MOODLE, CANVAS and M365 share one shape. This is read from their usage
+contracts (`src/cli/cmd_moodle.cpp`, `cmd_canvas.cpp`, `cmd_m365.cpp`, the
+`@dottalk.usage v1` blocks), which is also where HELP gets them [S]:
+
+- **Read-only by design.** MOODLE and CANVAS never change anything on the
+  site. M365's one write is SEND, one mail from your own account.
+- **Local verbs make no network request** and never print a token: USAGE and
+  STATUS on all three, plus OUTBOX on MOODLE and CANVAS and ENDPOINTS on
+  CANVAS. Those are the only verbs AI members may run.
+- **Network verbs need** `DOTTALK_ALLOW_HOST_COMMANDS=1`,
+  `DOTTALK_ALLOW_NETWORK=1` and the `host.shell` permission.
+- **Tokens stay out of the tree.** On Windows they are DPAPI-encrypted for the
+  current user under `%LOCALAPPDATA%\x64base\<command>`; elsewhere a mode-0600
+  file. `TOKEN SET` reads with a no-echo prompt, and a token typed on the
+  command line is refused.
+- **https only**, except plain http to a loopback host (the local sandbox).
+- **Tables are snapshots of your own data**, under `DATA/lms/<provider>/<site>/`
+  or `DATA/m365/`, never committed or backed up.
+
+[R, Grimwood, MSVC Release, development `1bb0560cf`, 2026-12-13 PT, no network]:
+`MOODLE USAGE`, `MOODLE STATUS` and `CANVAS STATUS` answer with no request.
+
+#### 4.1 MOODLE (AIF-197)
+
+Read your own Moodle courses, assignments, grades and calendar through Moodle
+Web Services and land them as MDL* x64 tables.
+
+    MOODLE SITE <url>
+    MOODLE TOKEN SET
+    MOODLE PROBE
+    MOODLE PULL
+    MOODLE COURSES | CONTENTS <courseid> | ASSIGNMENTS [<courseid>] | SUBMISSION <assignid>
+    MOODLE GRADES [<courseid>] | CALENDAR [DAYS <n>]
+    MOODLE CALL <wsfunction> [<name>=<value> ...] [TO <file>]
+
+- SITE remembers one site; the token and tables are kept per site.
+  `X64BASE_MOODLE_SITE` overrides it for one process and writes nothing.
+- PULL runs PROBE, COURSES, ASSIGNMENTS, GRADES and CALENDAR. Each read verb
+  replaces its MDL* table.
+- CALL accepts only function names containing `_get_` or `_search_`, and
+  refuses any `*_view_*` name, so it cannot be turned into a write.
+- Get the token in Moodle under Preferences > Security keys. If the site has
+  web services or the mobile service off, PROBE says so.
+
+**Proof:** spec **MOODLERO** (opt-in; UNMEASURED unless
+`DOTTALK_MOODLE_TEST_SITE` names the seeded sandbox). It proves three refusals
+that send nothing, runs PROBE and PULL (5 of 5 steps), and reads the claims
+back from the tables: MDLSITE as lti_student1, MDLCOURSE has LTI101,
+MDLGRADE has 87 [R, Linux cloud, `labtalk/proofs/runs/20261212_moodlero_regression_cloud.txt`].
+
+#### 4.2 CANVAS (AIF-198)
+
+The same shape for Canvas LMS, through the Canvas REST API, into CNV* tables.
+Every call is a GET.
+
+    CANVAS SITE <url>
+    CANVAS TOKEN SET
+    CANVAS STATUS | ENDPOINTS | OUTBOX
+    CANVAS PROBE | PULL
+    CANVAS COURSES | CONTENTS <courseid> | ASSIGNMENTS [<courseid>] | SUBMISSION <courseid> <assignid>
+    CANVAS GRADES [<courseid>] | CALENDAR [DAYS <n>]
+    CANVAS CALL <path> [<name>=<value> ...] [TO <file>]
+
+- Make the token in Canvas under Account > Settings > New access token. Canvas
+  tokens expire (90 days at most), so TOKEN SET also asks for the expiry;
+  STATUS warns 7 days before it, and after it the read verbs refuse.
+- The token goes only in an Authorization header, never in a URL. A next-page
+  link or redirect to any other host is refused, so the token reaches only the
+  SITE.
+- Lists follow the Link header (100 rows a page, at most 100 pages a call).
+  On throttling (429, or 403 "Rate Limit Exceeded") CANVAS waits and retries up
+  to 4 times.
+- Every call shows in your Canvas page views. canvas-lms is open source
+  (AGPL-3.0); hosted Canvas is Instructure's service, and x64base is not
+  affiliated with Instructure.
+
+**Proof:** spec **CANVASRO** (opt-in; `DOTTALK_CANVAS_TEST_SITE`). Three
+refusals that send nothing, PROBE and PULL (6 of 6 steps), then the tables:
+CNVSITE as Casey Student (fake), CNVCOURSE has CNV101 at 87.50, CNVGRADE has
+Lab 1 at 87.5. Either the offline fixture server
+(`labtalk/canvas/fixtures/canvas_fixture_server.py`) or the seeded canvas-lms
+sandbox may be the test site [R, Linux cloud,
+`labtalk/proofs/runs/20261213_canvas_c3_canvasro_cloud.txt`]. Only the merged
+token slices are taught here; the OAuth2 sign-in slice (C4) is not.
+
+#### 4.3 M365 (AIF-199)
+
+Read your Microsoft 365 or personal Microsoft account through Microsoft Graph,
+and send a plain-text mail from it. An optional connector.
+
+    M365 AUTH [FOR <CAL|MAIL|FILES|SEND> ...] [TENANT <common|organizations|consumers|tenant-id>]
+    M365 ME
+    M365 LIST CAL [DAYS <n>] [INTO [<table>]]
+    M365 LIST MAIL [TOP <n>] [INTO [<table>]]
+    M365 LIST FILES [INTO [<table>]] [PATH <folder>]
+    M365 SEND FROM <body-file> [TO <address>] SUBJECT <text to end of line>
+    M365 LOGOUT
+
+- AUTH is the device-code sign-in: it prints an address and a code (valid 15
+  minutes); you sign in in any browser. Each verb asks only for its own
+  permission: `AUTH FOR CAL` (Calendars.Read), `MAIL` (Mail.Read), `FILES`
+  (Files.Read), `SEND` (Mail.Send, the only write permission).
+- LIST MAIL shows headers only; bodies are never fetched. LIST CAL shows now
+  through DAYS (default 7, 1 to 31) in local time.
+- INTO saves the list as an x64 table (M365CAL, M365MAIL, M365FILES or your
+  name) under `DATA/m365/`, times in UTC. It replaces only a table M365 wrote.
+- SEND has no SMTP fallback: if Graph cannot send, it says so and names SMTP
+  SEND. The body file is plain text, at most 128 KB.
+- Sign-in runs in `tools/m365/m365_token.py` with Microsoft's MSAL library.
+  The cache is DPAPI-encrypted; the access token lives only in memory. A
+  school account may need an administrator's approval first.
+- ODBC stays the path for Excel, Access and DBeaver; M365 is for the Microsoft
+  365 data itself.
+
+**Proof:** there is no M365 spec, because every graded verb needs a real
+account. Owner-run live proofs on Grimwood cover S1 (AUTH, ME), S2 (LIST CAL),
+S3 (LIST MAIL, LIST FILES) and S4 (SEND) [R, Grimwood,
+`labtalk/proofs/runs/20261212_m365_s1_windows.txt` and
+`20261213_m365_s2|s3|s4_windows.txt`]. INTO (S5) is proven only against the
+fake Graph server on Linux [R, Linux cloud, `20261213_m365_s5_cloud.txt`]; it
+has no Windows proof yet.
+
+#### 4.4 The LTI 1.3 tool (AIF-194)
+
+LTI lives above the engine (section 2). It is Python in `src/labtalk/lti/`,
+bound to `127.0.0.1`, tested against the local Moodle sandbox. Reader's guide:
+`labtalk/lti/README.md`; design and rulings:
+`docs/maintenance/X64BASE_LTI13_TOOL_SCOPING_V1.md`.
+
+| Slice | What it does | Proof |
+|---|---|---|
+| L1 core launch | OIDC login, signed id_token launch, a hello page with course, activity and role; JWKS published; each nonce retired on the server, so a replayed launch is refused | [R, Grimwood, `20261213_103937_lti_l1_grimwood_launch.txt`] |
+| L2 Deep Linking | a teacher's "Select content" shows a picker of LabTalk labs and lessons read from `labs.yaml` and `lessons.yaml`; the signed response carries `labtalk_item=<registry id>` | [R, Linux cloud, `20261213_114354_lti_l2_deep_linking_cloud.txt`] |
+| L3 grades | "I finished this" queues a 1-of-1 completion score in the LMS outbox and posts it through AGS; idempotent per learner, activity and item | [R, Linux cloud, `20261213_132507_lti_l3_ags_grades_cloud.txt`] |
+| L4 class progress | a teacher sees each member's opaque id, role and finished state; the roster is fetched live and never written | [R, Linux cloud, `20261213_142517_lti_l4_nrps_roster_cloud.txt`] |
+| S5 house map | a launch from a house user shows "House person" and "House class" (section 5.1) | [R, Linux cloud, `20261214_aif200_house_schema_s5_lti_cloud.txt`] |
+
+The state folder is `%LOCALAPPDATA%\x64base\lti` on Windows (or
+`X64BASE_LTI_HOME`), outside the tree; it holds the tool key pair, launches,
+scores, the outbox and the house map. Names and e-mails are never requested or
+stored (ruling L-g). Not built: dynamic registration (L5), x64 tables in place
+of the interim JSON files, and DPAPI protection for the private key (L-h).
+
+**The BBS** is engine-side (DEV-38). LabTalk uses it as the campus message
+board, and its identity store (DEV-28) already seeds the campus roles
+`role.teacher` ("Lesson author + DB mutate") and `role.student` ("Read-mostly
+learner") in `src/identity/identity_bootstrap.cpp`, and org-unit types that
+include `Department` and `Class` (`include/identity/identity_entities.hpp`). [S]
+
+### 5. The house schema (AIF-200)
+
+The campus needs one student/teacher database that labs, lessons, the LMS
+sandboxes and the LTI tool all use. On 2026-12-13 the owner chose a **forked
+copy of My Community College (MCC)**. Scoping and rulings H-a..H-l:
+`labtalk/house_schema/SCOPING_V1.md`. Use and repair rules:
+`labtalk/house_schema/README.md`.
+
+**Credits.** The My Community College dataset was invented by ChatGPT (OpenAI)
+for this project, about July 2025 (the zip's files are dated 2025-09-11).
+OneRoster(R) is a trademark of the 1EdTech(R) Consortium, Inc.; the schema
+files only carry mapping notes to it. **All people in the schema are
+fictional**, and their e-mail addresses use the reserved `.example` domain
+(RFC 2606).
+
+**Fork, not alias.** The original `dottalkpp/data/dbf/MyCommunityCollege.zip`
+and its x32/vfp/x64 builds stay frozen: they are onboarding step 5 and the
+fixture for about twenty MCC regression scripts. The house copy evolves on its
+own. [S]
+
+**Dogfooded.** The 12 schema_json_v1 DDL files in
+`labtalk/house_schema/schemas/` are the single source: fields, CDX index
+declarations, the 15 relations, the primary keys, and OneRoster notes in
+`x-house`. `house_bundle.py build` runs `DDL VALIDATE`, `DDL CREATE DBF X64`,
+`IMPORTSQL`, `CDX CREATE` / `CDX ADDTAG` and `BUILDLMDB` into
+`dottalkpp/data/systems/labtalk_house/` (gitignored). `house_bundle.py check`
+runs 41 SQLSEL statements: a row count per table, duplicate keys per primary
+key, orphan rows per relation, and two controls with known non-zero answers, so
+an instrument that answered 0 to everything could not pass.
+
+Measured 2026-12-13, cloud Linux, engine built from `development` aa6d682
+[R, `labtalk/proofs/runs/20261213_aif200_house_schema_s1_cloud.txt`]: engine-free
+tests 12/12, `FEED VERIFY OK`, `BUILD OK: 12 of 12 tables, 1669 rows`,
+`CHECK OK: 41 of 41 pass`.
+
+**What the copy found in the original.** Three keys in MCC were broken by
+truncation, and the copy repairs them by written, deterministic rules (owner
+choice, 2026-12-13; the original is not changed) [R, same transcript]:
+
+| Table | In the original | In the house copy |
+|---|---|---|
+| ROOMS | ROOM is C(8): 30 rooms, 6 distinct keys ("BLDG01-101" cut to "BLDG01-1") | C(10), numbered per building from 101 |
+| CLASSES | CLS_ID is C(10): 200 sections, 146 distinct keys (the section number did not fit) | C(13) = TERM + CID + "-" + SEC |
+| ENROLL | 320 of 686 rows name a CLS_ID shared by several sections | each row goes to one section, by a stated rule |
+| TASSIGN | one row per section, CLS_ID repeated | matched to its section |
+
+That is a co-development example in the house sense: building the
+documentation-grade copy (declaring keys in DDL and checking them with SQLSEL)
+found defects that the MCC regression scripts over the original had never
+looked for.
+
+**Figure.** `DIAG-HOUSESCHEMA-057` (`labtalk/diagrams/labtalk_house_bbs_schema_v1.mmd`)
+shows the house schema, the BBS identity, board and conch tables, and the
+MOODLE tables. Solid edges are built; dashed edges are planned. For the BBS and
+MOODLE tables the edges are the keys the code joins on (`src/identity`,
+`src/bbs`, the MDL* DDL); only the house schema's 15 edges are declared as DDL
+relations.
+
+**How it connects, and what is not built yet** [P, AIF-200 slices]:
+
+| Link | Slice |
+|---|---|
+| `dataset.house.*` registry ids; labs and lessons retargeted (done 2026-12-13) | S2 |
+| DEPT and CLASSES mirrored into SYSORG as Department and Class org units under the campus root `org.labtalk` and the instance `org.labtalk.mcc`, by an owner-run script; `USER ORG RETIRE ... TREE` retires an instance (built 2026-12-13, owner run pending) | S3 |
+| The Moodle sandbox seed (one course per section, fictional users, enrolments) generated from the house schema and loaded by Moodle's own upload tools (`moodle_sandbox.sh house-seed`, built 2026-12-13); LTI101 kept for the existing LTI tests | S4 |
+| A launch user mapped to a house person by the house key Moodle sends as the LIS person and course sourcedid; the map (`house_people.json`, `house_classes.json`) lives in LTI state outside the tree, `cli.py people [--forget]` lists or deletes it (built 2026-12-14) | S5 |
+
+**Where S3 to S5 stand** (2026-12-13 PT):
+
+| Slice | PR | State | Proof |
+|---|---|---|---|
+| S3 SYSORG mirror | 147 | built. `house_bundle.py sysorg [--instance mcc]` writes `sysorg_mirror_mcc.dts` (212 rows: campus, instance, 10 departments, 200 classes) and `sysorg_retire_mcc.dts` and runs neither. The owner runs the mirror as `member.derald`; that run is pending. Org rows only: no members, role bindings or permissions (H-f). | [R, Linux cloud, `labtalk/proofs/runs/20261213_aif200_house_schema_s3_sysorg_cloud.txt`] |
+| S4 Moodle house-seed | 158 | built. `house_bundle.py moodle` writes Moodle's own upload CSVs; `moodle_sandbox.sh house-seed [mcc] [--check]` loads them with tool_uploadcourse and tool_uploaduser and compares counts with `expect.json`. A second run creates nothing. | [R, Linux cloud, `20261213_aif200_house_schema_s4_moodle_cloud.txt`] |
+| S5 LTI house map | 184 | built and merged. `src/labtalk/lti/house.py` accepts a value only when it has the house key shape and the SID, TID or CLS_ID is in the house feed. | [R, Linux cloud, `20261214_aif200_house_schema_s5_lti_cloud.txt`] |
+
+Two rules hold across all slices (rulings H-d, H-f): fictional people never
+become BBS members automatically, and a real member (a beta tester, say) links
+to a house person only through a local, untracked map. Real student or person
+data never enters the tree.
+
+#### 5.1 Two college workspaces, distinct but linked
+
+The tree now carries **two** My Community College data sets. They are kept
+apart on purpose and linked on purpose (owner, 2026-12-13: "we have two college
+workplaces now, the house test version and the incorporated labtalk version
+embedded as our working teachers/students workspace schema", and "they remain
+linked"). Both are rows in `labtalk/registries/datasets.yaml` [S]:
+
+| | `dataset.mcc.original` | `dataset.house.mcc` |
+|---|---|---|
+| Title | My Community College, original sample (frozen fixture) | My Community College, LabTalk house copy |
+| What it is | the engine's test fixture: onboarding step 5 and about twenty MCC regression scripts | the working teachers/students schema that labs, lessons, the Moodle sandbox and the LTI tool use |
+| Source | `dottalkpp/data/dbf/MyCommunityCollege.zip` (sha256 recorded in the registry) and its x32/vfp/x64 builds | `labtalk/house_schema/schemas` (12 DDL files) and `labtalk/house_schema/feed` (12 .psv files) |
+| Mutability | frozen: never edited | rebuild only: change the DDL or the generator, then rebuild |
+| Keys | known broken (ROOMS, CLASSES, TASSIGN) and left so | repaired by six written rules (section 5) |
+| Who may name it | regression and onboarding | labs and lessons (`dataset.house.*`); the LTI map refuses anything else |
+
+**The word "house" names the copy only.** "The house schema", "a house
+person" and "the house feed" always mean `dataset.house.mcc`. The original is
+"the original MCC" or "the frozen fixture", never "house".
+
+**The link is one-way.** The house feed is derived from the original zip by the
+repair rules and then committed. `house_bundle.py feed --verify` (the registry's
+`integrity` command, and the first step of `house_bundle.py all`) rebuilds the
+feed from the zip plus the rules and requires it to equal the committed feed
+byte for byte. So the original can always reproduce the copy, the copy never
+writes back, and any change to the original would fail the check until the
+rules or the feed were updated on purpose [S, `labtalk/house_schema/README.md`].
+
+**What the two share, and where they differ:**
+
+- **The same people, by number.** The repair rules touch e-mail domains, ROOM,
+  CLS_ID and the ENROLL/TASSIGN section assignment, never SID or TID. A
+  student or teacher has the same SID or TID in both, so a finding in one can
+  be traced to the other.
+- **CLS_ID is widened.** The original's C(10) CLS_ID lost the section number
+  (200 sections, 146 distinct keys). The copy's CLS_ID is C(13) = TERM + CID +
+  "-" + SEC, for example `F25PSYC120-05`. That widened key is what the SYSORG
+  class units (S3), the Moodle course idnumbers (S4) and the LTI house map (S5)
+  carry, so those three only ever point at the house copy.
+- **E-mail.** The original uses a real college's domain; the copy rewrites it
+  to the reserved `.example` domain (RFC 2606).
+
+**Credit.** My Community College was invented by ChatGPT (OpenAI) for this
+project, about July 2025 (registry `credit:` field on both rows).
+
+### 6. Labs, lessons and cases
+
+Labs and lessons are registry rows (section 3) with teaching documents under
+`labtalk/labs/` and `labtalk/lessons/`. Engineering and historical cases are in
+`docs/cases/` (27 files on 2026-12-13); the anchor map reserves
+`ANCHOR-LABTALK-CASES` for a LabTalk Case Catalog chapter that has not been
+written [P]. The LTI Deep Linking picker (PR 138) offers the labs and the
+student-lane lessons to a Moodle teacher as LabTalk content. It reports three
+registry entries with no teaching document on disk:
+`lesson.student.cursor_versus_set`, `lesson.student.properties_of_valid_data`
+and `lab.history.data_systems_trail` [S, PR 138 description].
+
+### 7. Where to read next
+
+| For | Read |
+|---|---|
+| Mission and vision | `dottalkpp/docs/architecture/X64BASE_LABORATORY_CAMPUS_MISSION_VISION_V1.md` |
+| Campus design (draft) | `labtalk/LABTALK_CAMPUS_ARCHITECTURE_v0.md`, `LABTALK_EDUCATION_MAP_v0.md`, `LABTALK_PORTAL_CONCEPT_v0.md`, `LABTALK_SDLC_FRAMEWORK_v0.md` |
+| The boundary | `labtalk/REPO_BOUNDARIES_LABTALK_CONSUMER_v1.md` |
+| Services | `labtalk/campus/README.md` |
+| LMS, MOODLE, Canvas, LTI | `labtalk/lms/README.md`, `docs/maintenance/MOODLE_COMMAND_SCOPING_V1.md`, `docs/maintenance/CANVAS_COMMAND_SCOPING_V1.md`, `labtalk/lti/README.md` |
+| House schema | `labtalk/house_schema/README.md`, `labtalk/house_schema/SCOPING_V1.md` |
+| BBS and identity | DEV-38, DEV-28 |
+| AI Portal (the machine-facing LabTalk sublane) | DEV-31 |
+
+### 8. Known gaps
+
+- The v0 campus drafts are July 2026 design text. This chapter cites them for
+  intent, not for current state; where a draft and a registry disagree, the
+  registry and the code win.
+- No LabTalk page of the website was read for this chapter (the site tree was
+  not reachable from the cloud). The website section matrix lists about twenty
+  `/docs/labtalk/` pages; aligning them with this chapter is a site-review item.
+- Nothing here has been run on Grimwood (MSVC) yet.
+
+### Figures
+
+![LabTalk house schema and BBS tables (x64)](../../_fullstack_run2_contracts/docs/manuals/assets/diagrams/rendered/labtalk_house_bbs_schema_v1.svg)
+
+*Figure DEV-44.1 -- LabTalk house schema and BBS tables (x64).* Source: `labtalk/diagrams/labtalk_house_bbs_schema_v1.mmd` (mermaid). Proof: source-derived, review-needed. Matrix row `DIAG-HOUSESCHEMA-057`.
+<!-- MAN:END id=dev-44 -->
+
+<!-- MAN:BEGIN id=dev-45 gen=authored src=docs/manuals/developer/dev/dev-45-bptree-index-engines.md -->
+## DEV-45 Index Engines: SORTED, the B+tree, and the Index Object
+
+```yaml
+page_id: DEV-45
+title: "Index Engines: SORTED, the B+tree, and the Index Object"
+status: DRAFT
+review: PENDING
+anchor: ANCHOR-X64-INDEX-ENGINES
+last_verified: 2026-12-13
+evidence_classes: [SOURCE, MEASURED]
+lane: bptree_reuse
+related_lanes: [XIDX-TXN-02, AIF-070, AIF-168, AIF-186]
+parent_chapter: DEV-09
+sibling_chapter: DEV-43
+```
+
+How a CNX index keeps its order during a session, and how you choose the
+structure that does it. DEV-43 is the CNX container: the file, the
+permutation, realtime maintenance and persistence. This chapter is the
+**engine** that sits on top of that container, the in-memory B+tree that
+became the second engine, the benchmark that compares them, and the index
+object that both live behind.
+
+**Written from the tree.** The lane record is
+`docs/maintenance/BPTREE_REUSE_IDX_MINIDB_SCOPING_V1.md` (sections 7 to 17;
+section 17 is the hand-over listing what landed and what is parked). The
+object's contract is `docs/maintenance/INDEX_OBJECT_DESIGN_NOTE_V1.md`. Every
+section below cites the PR and commit that landed it, and the spec that proves
+it. This chapter teaches only forms a spec grades. Anything else is marked
+planned or source-evidenced.
+
+### 0. Evidence key
+
+The house tiers, as in DEV-43:
+
+    [P]  planned           -- intended or declared, not built or not wired
+    [S]  source-evidenced  -- read in the code at the cited path, not run
+    [R]  runtime-proven    -- measured on the named platform; transcript cited
+
+Platforms named here: **Grimwood** (Windows 11, MSVC Release, the owner's
+host) and **Linux cloud** (g++ 13, a cloud clone). A green in one is not a
+green in the other; each claim says which.
+
+### 1. Two axes: container and engine
+
+An index has two independent properties (ruling I-b, owner: "I STRONGLY
+AGREE - Orthogonal").
+
+| Axis | What it is | Values | Set by |
+|---|---|---|---|
+| Container | The file format and where the index lives | CDX (disk: an LMDB environment; RAM: native CDX-V64), CNX, INX (read directly by order_nav, not behind the object), SIX/SCX (recognised, not served) | the file extension, `xindex::fmt::IndexFormat` |
+| Engine | The in-memory structure that keeps the order during a session | SORTED, BPTREE (AUTO planned) | `SET INDEXENGINE`, or a WORKSPACE LOAD pin |
+
+Only CNX has an engine choice today. CDX and INX have one structure each, so
+nothing about them changes with SET INDEXENGINE [S, design note section 2].
+
+### 2. The index object
+
+The index object is one per work area [S, `include/xindex/index_manager.hpp`,
+`include/xindex/index_backend.hpp`]:
+
+- `xindex::IndexManager` is what the area holds: one open container, one
+  active tag, `orderGeneration()`, and the engine pin.
+- `xindex::IIndexBackend` is the contract every index type answers.
+- A concrete backend (`CdxBackend`, `CdxNativeBackend`, `CnxBackend`) serves
+  one container type and may hold more than one engine.
+
+It sits **beside** `DbArea`, reached from `src/xbase` only through
+`index_hooks`; the memo object, by contrast, sits inside `DbArea`. That keeps
+the table core independent of the index layer.
+
+Callers ask for a **capability**, never the concrete type. Three walk calls
+answer `Walked`, `Absent` or `Unsupported`, and every caller has a safe
+fallback for `Unsupported`:
+
+| Call | Meaning | Landed |
+|---|---|---|
+| `walkValue(value, backward, visit)` | keyed walk from a value's place (SEEK) | PR 178, `48f055aff` |
+| `walkAll(backward, visit)` | the whole order | PR 181, `542a1891f` |
+| `walkAfter(from, backward, visit)` | from the entry after record `from` (SKIP) | PR 181 (CNX); PR 183, `bc1084a57` (CDX, ruling I-c) |
+
+`engineName()` and `enginePinned()` are on the interface too, so SET
+INDEXENGINE and WORKSPACE SAVE need no cast. After PR 178 no command outside
+`src/xindex` casts to a concrete backend except two on purpose:
+`cmd_indexbench` (a CNX engine benchmark) and the pin call
+`IndexManager::pinCnxEngine` [S, scoping doc section 14].
+
+The CNX and CDX container builders and maintainers are curriculum: no change
+to them without the owner's OK (owner, 2026-12-14 PT). None of the work in
+this chapter changed them.
+
+### 3. Where the B+tree came from
+
+The in-memory B+tree in `include/xindex/bptree.hpp` was adapted by the owner in
+2025 from an open-source B+tree library of about 1992. Its original author and
+license are pending (PR 161, `17f7cc7db`; `CREDITS.md`, "Software we build on").
+
+When the lane opened, nothing included it. Reading it found seven defects
+(scoping doc section 1, D1 to D7), among them a separator convention that sent
+erases to the wrong leaf, no merge on erase, no cursor, and int32 values.
+Ruling B-a fixed it **in place** rather than replacing it: PR 163, `55a1e4889`
+added the cursor, the BPT2 stream and an oracle CTest
+(`dottalkpp_bptree_oracle_test`, every operation checked against `std::set`).
+PR 128's AIF-186 work had already made its XIDX save file little-endian
+(`d1f95df8c`).
+
+### 4. The B+tree in the IDX sort lab
+
+IDX is the memory-only lab for teaching sort and index ideas (DEV-09). PR 164,
+`af733c9af`, added the tree as a sort method [R, Grimwood, MSVC Release, build
+`61c10205`, 2026-12-13 15:23 PT, run by the owner: ctest bptree_oracle passed;
+IDXALGO_BPTREE, IDXALGO_STABLE, IDXORACLE and IDXRUNLOG PASS]:
+
+    IDX ON <field> TAG <tag> SORT BPTREE [ORDER <n>]
+    IDX ON <field> TAG <tag> SORT STABLE
+    IDX SHOW <tag> TREE
+
+- `ORDER` is 4 to 4096, default 64, and is refused for every other method.
+- The tree holds row positions and compares them through the lab's one counted
+  comparison, so `KEYS TYPED`/`KEYS TEXT` and the compare counts work unchanged.
+- The run log IDXRUNS gained ORDER_N, HEIGHT, NODES and SPLITS (blank for other
+  methods).
+- On five rows at ORDER 4, sorted input costs 6 compares, mixed 12, reversed 20,
+  graded exactly by IDXALGO_BPTREE.
+
+### 5. SET INDEXENGINE: the second CNX engine
+
+PR 167, `f114ee103` [R, Grimwood: REGRESSION CURATED SUITE under
+`DOTTALK_INDEX_ENGINE=BPTREE` read 39 passed, 0 failed, run by the owner after
+PRs 167 and 168]:
+
+    SET INDEXENGINE TO SORTED
+    SET INDEXENGINE TO BPTREE
+    SET INDEXENGINE
+
+- A session setting. SORTED is the default. Bare `SET INDEXENGINE` reports it.
+- `DOTTALK_INDEX_ENGINE=BPTREE` at startup sets the starting value, so a whole
+  suite can run under the tree.
+- Scope: every CNX index, RAM and disk. CDX and LMDB are untouched.
+- Under BPTREE each tag gets a session `BasicBPlusTree<EntryLess,
+  sortkey::Entry>`. It uses the **same** `sortkey::Entry` and `sortkey::less`
+  that a REBUILD sorts with, so the two orders agree by construction; there is
+  no second key encoding to drift.
+- The engine is latched when the order is attached (open, SET ORDER, tag
+  select). A tree is built on first need, so a read-only session pays nothing.
+- One deliberate difference: an upsert of a record already in the tree moves
+  it. The SORTED path would insert a second copy, which no REBUILD produces.
+
+Spec **CNXENGINE** runs one literal script under both engines and requires
+them to agree in every phase, with maintained = saved = rebuilt. A reversed
+tree comparator turns it red.
+
+#### 5.1 The engine= pin on a CNX AREA line (ruling B-j)
+
+PR 174, `ad07f31a8` [R, Linux cloud; spec DTSCHEMA_ENGINE]. WORKSPACE SAVE ends
+every AREA line whose index type is CNX with the engine **that area** runs:
+
+    AREA ... | engine=SORTED
+    AREA ... | engine=BPTREE
+
+- No other index type gets the field, since none has a choice.
+- On LOAD, `engine=` pins that area. The pin lives on the area's
+  `IndexManager`, not the backend, because SET ORDER reopens the backend on
+  every tag change. A different container clears it; it dies with the table.
+- A CNX AREA line with no `engine=` (every file written before B-j) pins SORTED.
+  An unknown word warns and leaves the area to the session setting.
+- Bare `SET INDEXENGINE` adds `INDEXENGINE AREA: <engine>`, with
+  `(pinned by WORKSPACE LOAD)` when pinned. LOAD echoes
+  `ENGINE: AREA n (slot s) pinned <engine>`.
+
+The field needed no format bump: DTSCHEMA 4 readers ignore AREA fields they do
+not know (R154 S-d). See DEV-12, "DTSCHEMA 4".
+
+#### 5.2 RAM LOAD reattaches its CNX
+
+PR 176 [R, Linux cloud; spec CNX_RAMLOAD]. Found while building B-j. WORKSPACE
+LOAD checked an AREA line's index with `std::filesystem` in three places, and
+the in-process RAM disk is invisible to it, so a VDISK table came back with no
+order and no message. `index_file_exists` now asks ramfs for RAM paths and the
+OS otherwise. An index that still does not attach prints
+`! AREA n (slot s): index not attached (...)` instead of passing silently.
+
+### 6. INDEXBENCH and the IDXBENCH log
+
+PR 169, `66a460fea` [R, Grimwood, MSVC Release, after PR 170, run by the owner;
+spec INDEXBENCH]:
+
+    INDEXBENCH [ROWS n[,n...]] [OPS n] [ENGINES SORTED,BPTREE] [WORKERS n[,n...]] [SEED n] [LOGDIR dir] [NOLOG]
+
+- It times the CNX index layer by calling `CnxBackend` directly, so record
+  writes are outside the timer: BUILD, SEEK, RANGE, INSERT, UPDATE, DELETE and
+  MIXED 90/10 per engine and size, plus SKIP since PR 181. Each engine gets a
+  fresh scratch table from the same seed.
+- SCAN is a SQLSEL range COUNT under each `WORKERS` value (`SET PARALLEL`,
+  AIF-168). CNX work is serial, so its rows record WORKERS 1.
+- **IDXBENCH is a log table, not a command.** One row per engine x size x
+  operation lands in `<DBF_X64>/edu/IDXBENCH.dbf`: RUN_AT, ENGINE, ROWS, OP,
+  N_OPS, US_TOTAL, US_PER_OP, HEIGHT, NODES, WORKERS, HWTHREADS, STORAGE,
+  PLATFORM, BUILD, NOTE. Query it with SQLSEL like any table. The DBF_X64 slot
+  is chosen on purpose, so the log outlives VDISK UNMOUNT.
+- `NOTE` is filled on **every row where an engine lost**, saying why and what
+  could improve it. That is the house rule: a slower result is a lesson.
+
+The spec INDEXBENCH grades the shape (36 rows land, then restore), not the
+timings. It goes red with only one size.
+
+#### 6.1 The lesson
+
+`labtalk/lessons/student/sorted_array_vs_btree_v0.md` (draft, registered in
+`labtalk/registries/lessons.yaml`) runs the matrix and asks a student to explain
+the curves: why binary search over a sorted array wins small reads and loses on
+writes (an insert shifts the array, O(n)), why the tree costs memory and build
+time, and where the crossover sits.
+
+#### 6.2 The numbers
+
+From the scoping doc, section 17 (IDXBENCH, microseconds per operation unless
+stated):
+
+| Where | Rows | Op | SORTED | BPTREE |
+|---|---|---|---|---|
+| Grimwood, Release, RAM, 2026-12-13 | 1,000,000 | INSERT | 37,380 | 2.9 |
+| Grimwood, after tree-direct SEEK and BPTBULK | 1,000,000 | SEEK | 8.2 | 1.5 |
+| same | 1,000,000 | MIXED 90/10 | 6,474 | 2.1 |
+| same | 1,000,000 | BUILD (s) | 1.06 | 1.88 |
+| Linux cloud, 2026-12-14 | 100,000 | SKIP (one step) | 86.9 | 0.98 |
+| Linux cloud, 2026-12-14 | 10,000 | SKIP (one step) | 7.9 | 0.48 |
+
+- The edit gap grows with n (an O(n) copy against O(log n)): on Grimwood INSERT
+  is 17x at 1k rows and 13,000x at 1M.
+- At 1M rows the tree's extra BUILD time is paid back after about 20 edits.
+- SQLSEL range COUNT at 1M rows on Grimwood: 1.86 s at 1 worker, 0.23 s at 16;
+  flat after 16. At 1k rows workers do not help: the split costs more than the
+  scan.
+
+### 7. Making the tree win reads too
+
+The first Grimwood run (section 6) showed the tree losing SEEK (48.9 against
+9.3 us at 1M) and BUILD. Each loss got a NOTE, and each note became a change.
+
+#### 7.1 Tree-direct SEEK
+
+PR 175, `c2ac863f1` [R, Linux cloud; owner paste from Grimwood 2026-12-13 PT:
+CNXSEEKTREE PASS, CNX_SEEK PASS with 12 markers and 3 INDEXSEEK lines, L3
+catalog isolation 6/6]. Before, a SEEK under BPTREE refreshed the flat
+permutation from the tree after any edit (O(n)), then binary-searched it.
+`CnxBackend::walkFrom` now takes the lower bound from the tree itself: no
+refresh and no record reads for the bound. SEEK, SET NEAR and INDEXSEEK walk
+through it and keep their confirm-against-the-field and skip-deleted checks.
+Spec **CNXSEEKTREE**: eleven SEEK, NEAR and INDEXSEEK answers, each after an
+edit and after every SET ORDER, exact on both engines.
+
+#### 7.2 SEEK through the backend interface
+
+PR 178, `48f055aff` [R, Linux cloud; spec CDXSEEK, the first CDX SEEK spec].
+`cmd_seek` has one route for CDX and CNX: keyed walk (`walkValue`), then
+"absent with SET NEAR OFF" as the answer, then the ordered walk through
+`IIndexBackend::scan` that CDX always used. One behaviour change, CNX only:
+when the keyed walk cannot vouch for an answer, the fallback is now that
+ordered walk instead of a table scan. CDXSEEK's seventeen answers were recorded
+on the binary **before** the change and required unchanged.
+
+#### 7.3 BPTBULK: build the tree bottom-up
+
+PR 177, `0407ac9e7` [R, Linux cloud; the bptree oracle CTest].
+`BasicBPlusTree::bulkLoad(sorted)` builds the tree in one pass from entries
+already in (key, recno) order: no splits, no descents, every non-root node at
+or above the minimum fill. It refuses input that is not strictly ascending.
+`CnxBackend` tries the bulk load in the file's own order and sorts only when
+that order disagrees with the live values, so after a REBUILD or SAVE the first
+SEEK no longer rewrites the permutation. Linux cloud BUILD at 1M rows: BPTREE
+2.11 s before, 1.81 s after, against SORTED 1.25 s. What remains is the n
+record reads that key the tree, since the sorted payload stores no keys; that
+is noted on the BUILD loss row.
+
+### 8. SKIP and SET ORDER direction
+
+#### 8.1 SKIP follows the index's own order
+
+PR 179, `bf87b7537` [R, Linux cloud; spec CNX_SKIPORDER]. With SET DELETED OFF,
+SKIP, GO TOP and GO BOTTOM under a CNX order, and ERSATZ TOP/BOTTOM and
+relations, each rebuilt the order themselves by sorting the keys **as text**.
+A numeric, negative or date tag stepped in an order the index did not have,
+the relation stream ignored DESC, and the cache was keyed only on RECCOUNT(),
+so a REPLACE left it stale. Both now take the order LIST walks, and the record
+cache is also keyed on `IndexManager::orderGeneration()`, which every index
+edit moves. Before the fix every graded walk was wrong on both engines
+(GO TOP + SKIP read 5 6 1 4; correct is 5 2 3 1 4 6).
+
+#### 8.2 SKIP walks the tree
+
+PR 181, `542a1891f` [R, Linux cloud; spec CNX_TREEWALK]. Under BPTREE,
+`walkAfter` finds the current record's key in the tree's record-to-key map,
+positions with one O(log n) descent and steps to the neighbour.
+`order_stream_after` uses it when the attached manager holds exactly the active
+order, and falls back to streaming from the top otherwise. SORTED, CDX and INX
+are still O(position) per step, on purpose. CNX_TREEWALK's nine walks per table
+(GO TOP, GO BOTTOM, SKIP n, SKIP -n, ascending and DESC, SET DELETED ON and OFF,
+after a REPLACE, an APPEND and a DELETE with no rebuild) were recorded on the
+binary before the change and are the same on both engines. At the prompt
+(Linux cloud, 50k rows, 20,000 SKIPs, SET DELETED ON): BPTREE 2.2 s before,
+0.27 s after; SORTED unchanged at 1.8 s.
+
+#### 8.3 SET ORDER ... ASCENDING | DESCENDING
+
+PR 180, `1d3f518ec` [R, Linux cloud; spec CNX_SKIPORDER K8 and K9]. Found
+during 8.1: SET ORDER ignored the word DESCENDING and stayed ascending.
+Owner card, "Accept it as DESC":
+
+    SET ORDER TO TAG <tag> ASC
+    SET ORDER TO TAG <tag> DESC
+    SET ORDER TO TAG <tag> ASCENDING
+    SET ORDER TO TAG <tag> DESCENDING
+
+ASCENDING and DESCENDING are read as ASC and DESC. INDEX ON and LIST LMDB
+already took DESCENDING. K8/K9 grade it: GO TOP after `SET ORDER TO TAG AMT
+DESCENDING` lands on record 4 (it was 6, ascending).
+
+### 9. One contract suite: INDEX_CONTRACT
+
+PR 182, `013723f37` (plan: `docs/maintenance/INDEX_CONTRACT_SUITE_PLAN_V1.md`;
+owner card "Suite first, own PR"). Each change in sections 7 and 8 had added its
+own spec. INDEX_CONTRACT replaces that habit: one fixture, one command block,
+four pairs (CNX SORTED, CNX BPTREE, CDX disk, CDX RAM), 22 graded rows each:
+walks, DESC, SEEK and NEAR, a date tag, edits with no rebuild, SET DELETED OFF,
+reopen, each pair's own builder, and ADDTAG on a built index. A new backend or
+engine is one setup block and one column, not a new spec.
+
+Marked cells record today's behaviour on purpose: RAM CDX ignores SET NEAR ON,
+and RAM CDX does not maintain its order on edits until REINDEX CDX.
+
+### 10. Parked and planned
+
+Nothing here is built. Each waits for the owner to restart it (scoping doc
+section 17, "Landed, in review, parked").
+
+- **AUTO v1** [P] and its lesson. A third engine value that chooses SORTED or
+  BPTREE per area. Design: INDEXENGINE_AUTO_DESIGN_V1 (rulings A-a to A-k,
+  approved 2026-12-13), kept in the project files until AUTO is built.
+- **Derald's AUTO theory** (credit: Derald, member.derald, 2026-12-13):
+
+  > scope vs session time vs worktype = index type selection
+
+  The right engine for an area is a function of SCOPE (size, reach and
+  residence), SESSION TIME (how many operations before the area closes) and
+  WORK TYPE (the mix of edits, keyed reads and scans). Neither engine wins
+  everywhere, and section 6.2 shows why: the sorted index pays O(n) per edit,
+  the tree O(log n) per edit but more to build. BPTBULK and the tree-direct
+  SEEK were built first because the AUTO design (ruling A-j) needed them.
+- **Deleted rows under an index** [P, open owner question]. Measured on every
+  pair, CDX included: a deleted record leaves the order, so SET DELETED OFF
+  cannot show it under an index.
+- **I-d**: RAM CDX SEEK with SET NEAR. It needs RAM CDX staleness to survive a
+  reopen, which is a builder and maintainer question.
+- **A keyed SEEK for RAM CDX.**
+- **Retiring the specs INDEX_CONTRACT folds in**, after two greens.
+- **A position map for SORTED**, so SKIP is not O(position) there [P].
+
+### 11. Evidence index
+
+| Section | PR | Commit | Spec or test |
+|---|---|---|---|
+| 3 | 161, 163 | `17f7cc7db`, `55a1e4889` | ctest `dottalkpp_bptree_oracle_test` |
+| 4 | 164 | `af733c9af` | IDXALGO_BPTREE, IDXALGO_STABLE, IDXORACLE, IDXRUNLOG |
+| 5 | 167, 168 | `f114ee103` | CNXENGINE; curated suite under BPTREE |
+| 5.1 | 174 | `ad07f31a8` | DTSCHEMA_ENGINE |
+| 5.2 | 176 | (PR 176) | CNX_RAMLOAD |
+| 6 | 169, 170 | `66a460fea`, `8a2312e01` | INDEXBENCH |
+| 7.1 | 175 | `c2ac863f1` | CNXSEEKTREE |
+| 7.2 | 178 | `48f055aff` | CDXSEEK |
+| 7.3 | 177 | `0407ac9e7` | bptree oracle (bulk loads, refusals, BPT2 round trip) |
+| 8.1 | 179 | `bf87b7537` | CNX_SKIPORDER |
+| 8.2 | 181 | `542a1891f` | CNX_TREEWALK |
+| 8.3 | 180 | `1d3f518ec` | CNX_SKIPORDER K8, K9 |
+| 9 | 182 | `013723f37` | INDEX_CONTRACT |
+| 2 (I-c) | 183 | `bc1084a57` | INDEX_CONTRACT |
+
+#### 11.1 Re-run on Grimwood for this chapter
+
+[R, Grimwood, Windows 11, MSVC Release, built from development `1bb0560cf`
+plus the HELP store commit `b823c8a7e` in a clean worktree, 2026-12-13 PT, one
+`./datarun.ps1 -CommandLines 'REGRESSION RUN <spec>'` per spec]: CNXENGINE,
+CNXSEEKTREE, CNX_SEEK, CNX_SKIPORDER, CNX_TREEWALK, CNX_RAMLOAD, CDXSEEK,
+INDEX_CONTRACT, IDXALGO_BPTREE, IDXORACLE, INDEXBENCH, DTSCHEMA_READ,
+DTSCHEMA_WRITE and DTSCHEMA_ENGINE all PASS.
+
+**Fresh-clone trap, found by that run.** On the first pass CNX_SKIPORDER and
+CNX_TREEWALK failed with `CNX CREATE: open/create failed`. Their scripts
+`SET PATH INDEXES indexes/sandbox`, which does not exist in a fresh checkout
+(it is gitignored), and the engine only warns `path does not exist`. With no
+index the walks came back in natural order. Once a later spec had created the
+folder, both passed unchanged. A spec that uses `indexes/sandbox` should
+create it first, or run after one that does.
+
+Lane record: `docs/maintenance/BPTREE_REUSE_IDX_MINIDB_SCOPING_V1.md`. Object
+contract: `docs/maintenance/INDEX_OBJECT_DESIGN_NOTE_V1.md`.
+
+### 12. Maintenance rule for this chapter
+
+This chapter teaches what landed and cites the lane record; the lane record
+owns state and open items. When a parked item is built, move it out of
+section 10 with its PR, commit and spec. Re-run the specs in section 11 on the
+named platform before raising `last_verified`.
+<!-- MAN:END id=dev-45 -->
 
 <!-- MAN:BEGIN id=spine-command-reference gen=manualgen build-command-reference-candidate src=HELP/META harvest -> command_reference_candidate.py -->
 ## Command Reference
@@ -22064,7 +23490,7 @@ if ($LASTEXITCODE -ne 0) { throw 'DDICT regression failed.' }
 Select-String -Path "$run\regression.log" -Pattern 'FIXTURES|PASS TOTAL|tests passed'
 ```
 
-The [native regression](https://github.com/deraldg/x64base/blob/09adad97317f88fe4685d4668bf2b610a95ba70a/src/tests/test_ddict_catalog_view.cpp) creates
+The [native regression](https://github.com/deraldg/x64base/blob/1998c946f73aebffde9e6aafb4904044667b48ab/src/tests/test_ddict_catalog_view.cpp) creates
 disposable x64 DBFs with the engine's writer and native DTX memos. It checks a
 long physical filename, a different long logical table name, long field names
 sharing the first ten characters, wide values, both catalog families, qualified
@@ -22090,7 +23516,7 @@ Inspector exit 0 means its checks passed; 2 means review diagnostics; 1 means
 failure. This is a read-only inspection, not a repair. Presence and row counts
 do not establish freshness or valid references. The October 9 baseline found
 missing memo payloads, space-filled native memo links, and unresolved relation
-endpoints. See the [dated proof](https://github.com/deraldg/x64base/blob/09adad97317f88fe4685d4668bf2b610a95ba70a/docs/maintenance/reviews/DDICT_CATALOG_VIEW_IMPLEMENTATION_2026-10-09.md).
+endpoints. See the [dated proof](https://github.com/deraldg/x64base/blob/1998c946f73aebffde9e6aafb4904044667b48ab/docs/maintenance/reviews/DDICT_CATALOG_VIEW_IMPLEMENTATION_2026-10-09.md).
 Re-measure these findings; do not bake those counts into a permanent test.
 
 ### 5. Report tables, fields and objects
@@ -22211,7 +23637,7 @@ uses its compiled registry. `--no-source` suppresses the ordinary fact harvest,
 not the seed export work. The source-root filter does not constrain SYSARGS or
 SYSFUNC. Validate SYSARGS with `validate_sysargs_candidate.py` and pass the
 SYSCMD candidate from the same invocation using `--syscmd-candidate`.
-Review the [metacollect runbook](https://github.com/deraldg/x64base/blob/09adad97317f88fe4685d4668bf2b610a95ba70a/docs/maintenance/lanes/full_stack_documentation/METACOLLECT_RUNBOOK_V1.md)
+Review the [metacollect runbook](https://github.com/deraldg/x64base/blob/1998c946f73aebffde9e6aafb4904044667b48ab/docs/maintenance/lanes/full_stack_documentation/METACOLLECT_RUNBOOK_V1.md)
 before importing. SYSCMD/SYSFUNC/SYSARGS describe command/function/argument
 metadata; they do not populate DDICT object and evidence tables automatically.
 
@@ -22252,7 +23678,7 @@ manual does not rebuild MAN* tables or generated Word/PDF/publication bundles.
 
 There is no verified single end-to-end DDICT refresh command. The historical
 orchestrator can emit planned or blocked stages; those reports do not mean it
-rebuilt a catalog. Use the [tool guide](https://github.com/deraldg/x64base/blob/09adad97317f88fe4685d4668bf2b610a95ba70a/tools/datadict/README.md) to choose
+rebuilt a catalog. Use the [tool guide](https://github.com/deraldg/x64base/blob/1998c946f73aebffde9e6aafb4904044667b48ab/tools/datadict/README.md) to choose
 the exact extractor, reconciliation or promotion stage needed for a specific
 source and destination.
 
@@ -22324,20 +23750,20 @@ validated dictionary candidate; it does not accept or publish either.
 The website candidate producer is
 `tools/fullstack_docs/build_ddict_website_candidate.py --out <new-directory>`.
 It reads the current dictionary pointer and produces internal candidates only.
-See the [feed contract](https://github.com/deraldg/x64base/blob/09adad97317f88fe4685d4668bf2b610a95ba70a/docs/datadict/contracts/DDICT_FEED_CONTRACT_V1.md) for identity, memo,
+See the [feed contract](https://github.com/deraldg/x64base/blob/1998c946f73aebffde9e6aafb4904044667b48ab/docs/datadict/contracts/DDICT_FEED_CONTRACT_V1.md) for identity, memo,
 freshness and promotion rules. SYSARGS candidate v2 now uses
 `ARG:COMMAND:<owner>:<KEYWORD|PLACEHOLDER>:<name>`; existing live IDs are unchanged.
 
 ### Source and proof map
 
-- [DDICT command](https://github.com/deraldg/x64base/blob/09adad97317f88fe4685d4668bf2b610a95ba70a/src/cli/cmd_ddict.cpp), `cmd_DDICT` and report functions.
-- [Shared catalog view](https://github.com/deraldg/x64base/blob/09adad97317f88fe4685d4668bf2b610a95ba70a/src/datadict/ddict_catalog_view.cpp), schema and memo adapter.
-- [Collector entrypoint](https://github.com/deraldg/x64base/blob/09adad97317f88fe4685d4668bf2b610a95ba70a/src/tools/metacollect_main.cpp) and
-  [collector](https://github.com/deraldg/x64base/blob/09adad97317f88fe4685d4668bf2b610a95ba70a/src/meta/metacollect.cpp), flags and independent export scopes.
-- [CMDHELP](https://github.com/deraldg/x64base/blob/09adad97317f88fe4685d4668bf2b610a95ba70a/src/cli/cmdhelp.cpp) and
-  [CMDHELPCHK](https://github.com/deraldg/x64base/blob/09adad97317f88fe4685d4668bf2b610a95ba70a/src/cli/command_helpchk.cpp), candidate build and validation.
-- [MANUAL](https://github.com/deraldg/x64base/blob/09adad97317f88fe4685d4668bf2b610a95ba70a/src/cli/cmd_manual.cpp), runtime catalog reports.
-- [October 9 regression evidence](../../../../../maintenance/reviews/DDICT_RECIPE_REGRESSION_2026-10-09.json).
+- [DDICT command](https://github.com/deraldg/x64base/blob/1998c946f73aebffde9e6aafb4904044667b48ab/src/cli/cmd_ddict.cpp), `cmd_DDICT` and report functions.
+- [Shared catalog view](https://github.com/deraldg/x64base/blob/1998c946f73aebffde9e6aafb4904044667b48ab/src/datadict/ddict_catalog_view.cpp), schema and memo adapter.
+- [Collector entrypoint](https://github.com/deraldg/x64base/blob/1998c946f73aebffde9e6aafb4904044667b48ab/src/tools/metacollect_main.cpp) and
+  [collector](https://github.com/deraldg/x64base/blob/1998c946f73aebffde9e6aafb4904044667b48ab/src/meta/metacollect.cpp), flags and independent export scopes.
+- [CMDHELP](https://github.com/deraldg/x64base/blob/1998c946f73aebffde9e6aafb4904044667b48ab/src/cli/cmdhelp.cpp) and
+  [CMDHELPCHK](https://github.com/deraldg/x64base/blob/1998c946f73aebffde9e6aafb4904044667b48ab/src/cli/command_helpchk.cpp), candidate build and validation.
+- [MANUAL](https://github.com/deraldg/x64base/blob/1998c946f73aebffde9e6aafb4904044667b48ab/src/cli/cmd_manual.cpp), runtime catalog reports.
+- [October 9 regression evidence](../../_fullstack_run2_contracts/docs/maintenance/reviews/DDICT_RECIPE_REGRESSION_2026-10-09.json).
 
 Commands are source-evidenced unless a linked proof records their execution.
 Candidate generation and live catalog promotion were not performed to write
@@ -22345,7 +23771,7 @@ this chapter. The regression runs native x64base against disposable fixtures.
 
 ### Figures
 
-![Database ecology schema catalog](../../../../assets/diagrams/rendered/database-ecology-schema-catalog-v1.svg)
+![Database ecology schema catalog](../../_fullstack_run2_contracts/docs/manuals/assets/diagrams/rendered/database-ecology-schema-catalog-v1.svg)
 
 *Figure art-ddict-recipes.1 -- Database ecology schema catalog.* Source: `labtalk/diagrams/database_ecology_schema_catalog_v1.mmd` (mermaid). Proof: source-observed, review-needed. Matrix row `DIAG-DDECOLOGY-029`.
 <!-- MAN:END id=art-ddict-recipes -->
@@ -22353,7 +23779,7 @@ this chapter. The regression runs native x64base against disposable fixtures.
 <!-- MAN:BEGIN id=diagrams-from-matrix gen=assembler:diagrams src=diagram_matrix -->
 ## Diagrams
 
-34 promoted diagrams bound from the attachment matrix (`docs/manuals/assets/diagrams/diagram_attachment_matrix_v1.csv`), each placed at its manual target and carrying its proof level.
+35 promoted diagrams bound from the attachment matrix (`docs/manuals/assets/diagrams/diagram_attachment_matrix_v1.csv`), each placed at its manual target and carrying its proof level.
 
 | Diagram | Source asset | Manual target | Proof |
 | --- | --- | --- | --- |
@@ -22391,6 +23817,7 @@ this chapter. The regression runs native x64base against disposable fixtures.
 | `DIAG-PROOFLOOP-038` | `docs/manuals/assets/diagrams/readback_proof_loop_v1.svg` | DEV-00; DEV-16 | generated-reviewed |
 | `DIAG-MANFAMILY-039` | `docs/manuals/assets/diagrams/manual_family_v1.svg` | DEV-19 | generated-reviewed |
 | `DIAG-MATURITY-040` | `docs/manuals/assets/diagrams/maturity_model_v1.svg` | DEV-19 | generated-reviewed |
+| `DIAG-HOUSESCHEMA-057` | `labtalk/diagrams/labtalk_house_bbs_schema_v1.mmd` | DEV-44 | source-derived, review-needed |
 <!-- MAN:END id=diagrams-from-matrix -->
 
 <!-- MAN:BEGIN id=bm-appendices gen=manualgen build-dry-run (section candidate) src=HELP reference + deferred-review sets -->
@@ -22475,16 +23902,19 @@ _To be authored._
 - [1. Log in](#1-log-in)
 - [1. Prerequisites](#1-prerequisites)
 - [1. The shape of the cost](#1-the-shape-of-the-cost)
+- [1. Two axes: container and engine](#1-two-axes-container-and-engine)
 - [1. Two ways to type SQLsel](#1-two-ways-to-type-sqlsel)
 - [1. What a UIDEF document is](#1-what-a-uidef-document-is)
 - [1. What CNX is, in one paragraph](#1-what-cnx-is-in-one-paragraph)
 - [1. What it is](#1-what-it-is)
+- [1. What LabTalk is](#1-what-labtalk-is)
 - [1. Why this exists](#1-why-this-exists)
 - [10. `SOURCE` -- relative to this document, always](#10-source----relative-to-this-document-always)
 - [10. Blanks, NULL, and memo fields](#10-blanks-null-and-memo-fields)
 - [10. Known gaps](#10-known-gaps)
 - [10. Measuring](#10-measuring)
 - [10. Not supported](#10-not-supported)
+- [10. Parked and planned](#10-parked-and-planned)
 - [10. Rebuild or repair the dictionary deliberately](#10-rebuild-or-repair-the-dictionary-deliberately)
 - [10. Sources](#10-sources)
 - [10. Testing and evidence](#10-testing-and-evidence)
@@ -22492,6 +23922,7 @@ _To be authored._
 - [11. `BINDING`](#11-binding)
 - [11. Close the reporting run](#11-close-the-reporting-run)
 - [11. Corrections to the outside summary of 2026-12-08](#11-corrections-to-the-outside-summary-of-2026-12-08)
+- [11. Evidence index](#11-evidence-index)
 - [11. Known gaps](#11-known-gaps)
 - [11. Refusals that protect correctness](#11-refusals-that-protect-correctness)
 - [11. Where the evidence is](#11-where-the-evidence-is)
@@ -22500,6 +23931,7 @@ _To be authored._
 - [12. Build the native Portal/manual/website feed](#12-build-the-native-portalmanualwebsite-feed)
 - [12. Current development capability boundary](#12-current-development-capability-boundary)
 - [12. Known gaps and defects](#12-known-gaps-and-defects)
+- [12. Maintenance rule for this chapter](#12-maintenance-rule-for-this-chapter)
 - [12. Measuring](#12-measuring)
 - [12. The report vocabulary](#12-the-report-vocabulary)
 - [12. Where to look](#12-where-to-look)
@@ -22523,6 +23955,8 @@ _To be authored._
 - [2. Repository roles and the manifest](#2-repository-roles-and-the-manifest)
 - [2. SET PARALLEL -- the knob you own](#2-set-parallel----the-knob-you-own)
 - [2. Tables, workspaces, and session state](#2-tables-workspaces-and-session-state)
+- [2. The boundary: LabTalk consumes, the engine is the authority](#2-the-boundary-labtalk-consumes-the-engine-is-the-authority)
+- [2. The index object](#2-the-index-object)
 - [2. The six supporting agent tools](#2-the-six-supporting-agent-tools)
 - [2. Where CNX sits among the index families](#2-where-cnx-sits-among-the-index-families)
 - [3. A table of your own](#3-a-table-of-your-own)
@@ -22534,6 +23968,7 @@ _To be authored._
 - [3. Field reference](#3-field-reference)
 - [3. First session](#3-first-session)
 - [3. Read a board](#3-read-a-board)
+- [3. Registries: the campus is described as data](#3-registries-the-campus-is-described-as-data)
 - [3. Security model](#3-security-model)
 - [3. SELECT grammar and typed expressions](#3-select-grammar-and-typed-expressions)
 - [3. Statement flow](#3-statement-flow)
@@ -22541,6 +23976,7 @@ _To be authored._
 - [3. The container format](#3-the-container-format)
 - [3. The staging rebuild](#3-the-staging-rebuild)
 - [3. What "registered" means: five surfaces](#3-what-registered-means-five-surfaces)
+- [3. Where the B+tree came from](#3-where-the-btree-came-from)
 - [4. A tag is a field, and how the order is derived](#4-a-tag-is-a-field-and-how-the-order-is-derived)
 - [4. Drift audit](#4-drift-audit)
 - [4. Joins](#4-joins)
@@ -22549,10 +23985,12 @@ _To be authored._
 - [4. Requiredness has three values](#4-requiredness-has-three-values)
 - [4. Snapshot and inspect the maintained catalog](#4-snapshot-and-inspect-the-maintained-catalog)
 - [4. Supporting gate tools](#4-supporting-gate-tools)
+- [4. The B+tree in the IDX sort lab](#4-the-btree-in-the-idx-sort-lab)
 - [4. The CHAT bridge](#4-the-chat-bridge)
 - [4. The exported surface](#4-the-exported-surface)
 - [4. The Python API](#4-the-python-api)
 - [4. The recall graph](#4-the-recall-graph)
+- [4. What runs on the campus today](#4-what-runs-on-the-campus-today)
 - [4. What you can write](#4-what-you-can-write)
 - [4. Why it was slow: three walls, told honestly](#4-why-it-was-slow-three-walls-told-honestly)
 - [4. Writes and transactions](#4-writes-and-transactions)
@@ -22570,6 +24008,8 @@ _To be authored._
 - [5. Release packaging](#5-release-packaging)
 - [5. Report tables, fields and objects](#5-report-tables-fields-and-objects)
 - [5. Scheduled jobs](#5-scheduled-jobs)
+- [5. SET INDEXENGINE: the second CNX engine](#5-set-indexengine-the-second-cnx-engine)
+- [5. The house schema (AIF-200)](#5-the-house-schema-aif-200)
 - [5. Values](#5-values)
 - [6. `FLOW` -- geometry is INTENT](#6-flow----geometry-is-intent)
 - [6. Caveats](#6-caveats)
@@ -22577,6 +24017,8 @@ _To be authored._
 - [6. GitHub Actions](#6-github-actions)
 - [6. Grouping and aggregates](#6-grouping-and-aggregates)
 - [6. Index use](#6-index-use)
+- [6. INDEXBENCH and the IDXBENCH log](#6-indexbench-and-the-idxbench-log)
+- [6. Labs, lessons and cases](#6-labs-lessons-and-cases)
 - [6. Log out](#6-log-out)
 - [6. Persistence (XIDX-TXN-02 M2, 2026-08-01)](#6-persistence-xidx-txn-02-m2-2026-08-01)
 - [6. Python companions](#6-python-companions)
@@ -22589,6 +24031,7 @@ _To be authored._
 - [7. Adding a skill](#7-adding-a-skill)
 - [7. Harvest a small source area into candidate reports](#7-harvest-a-small-source-area-into-candidate-reports)
 - [7. Known gaps and owed work](#7-known-gaps-and-owed-work)
+- [7. Making the tree win reads too](#7-making-the-tree-win-reads-too)
 - [7. ODBC releases](#7-odbc-releases)
 - [7. Other users at the same time](#7-other-users-at-the-same-time)
 - [7. Owed sections (recorded, not written)](#7-owed-sections-recorded-not-written)
@@ -22599,6 +24042,7 @@ _To be authored._
 - [7. The CLI and SQL mode](#7-the-cli-and-sql-mode)
 - [7. The commands](#7-the-commands)
 - [7. Troubleshooting](#7-troubleshooting)
+- [7. Where to read next](#7-where-to-read-next)
 - [8. `ORIGIN` -- quarantined, advisory, carrying its own unit](#8-origin----quarantined-advisory-carrying-its-own-unit)
 - [8. Gates touching promotion](#8-gates-touching-promotion)
 - [8. Generate metadata import candidates](#8-generate-metadata-import-candidates)
@@ -22606,6 +24050,7 @@ _To be authored._
 - [8. INSERT, UPDATE, and DELETE](#8-insert-update-and-delete)
 - [8. Known gaps](#8-known-gaps)
 - [8. Known gaps and owed work](#8-known-gaps-and-owed-work)
+- [8. SKIP and SET ORDER direction](#8-skip-and-set-order-direction)
 - [8. The 32-bit ceiling](#8-the-32-bit-ceiling)
 - [8. The ODBC seam](#8-the-odbc-seam)
 - [8. Verifying the registration](#8-verifying-the-registration)
@@ -22616,6 +24061,7 @@ _To be authored._
 - [9. Explicit transactions](#9-explicit-transactions)
 - [9. Known gaps](#9-known-gaps)
 - [9. Measuring](#9-measuring)
+- [9. One contract suite: INDEX_CONTRACT](#9-one-contract-suite-index_contract)
 - [9. SEEK under a CNX order](#9-seek-under-a-cnx-order)
 - [9. Supported and refused surface](#9-supported-and-refused-surface)
 - [9. Testing and evidence](#9-testing-and-evidence)
@@ -22850,6 +24296,8 @@ _To be authored._
 - [DEV-41 pydottalk, the Python Binding](#dev-41-pydottalk-the-python-binding)
 - [DEV-42 SQLsel Internals](#dev-42-sqlsel-internals)
 - [DEV-43 CNX: the Keyless Permutation Index Container](#dev-43-cnx-the-keyless-permutation-index-container)
+- [DEV-44 LabTalk: the Campus Layer and the House Schema](#dev-44-labtalk-the-campus-layer-and-the-house-schema)
+- [DEV-45 Index Engines: SORTED, the B+tree, and the Index Object](#dev-45-index-engines-sorted-the-btree-and-the-index-object)
 - [Diagrams](#diagrams)
 - [DIR](#dir)
 - [DIR (command)](#cmd-dir)
@@ -22869,6 +24317,7 @@ _To be authored._
 - [DTOC (command)](#cmd-dtoc)
 - [DTOC (function)](#function-reference)
 - [DTOS (function)](#function-reference)
+- [DTSCHEMA 4: the posture header (R154, 2026-12-13)](#dtschema-4-the-posture-header-r154-2026-12-13)
 - [DUMP](#dump)
 - [DUMP (command)](#cmd-dump)
 
@@ -23434,7 +24883,7 @@ _To be authored._
 - [ZIP (command)](#cmd-zip)
 <!-- MAN:END id=bm-index -->
 
-<!-- MAN:APPEND id=bm-colophon at=2026-12-10T00:17:07Z -->
+<!-- MAN:APPEND id=bm-colophon at=2026-12-14T03:17:33Z -->
 ## Colophon — build provenance
 
 This manual assembled itself. The record below is emitted by the assembler
@@ -23444,11 +24893,11 @@ so the self-documentation claim is auditable end to end.
 | --- | --- |
 | Assembler | `manual-assembler/0.1.0 (MANUAL-ASSEMBLY M3)` |
 | Manifest | `tools/manualgen/manual_assembly_manifest.yaml` (dottalk.manual.assembly_manifest.v1) |
-| Parts assembled | 85 (of 85 declared) |
+| Parts assembled | 87 (of 87 declared) |
 | Greenfield parts generated | 8 |
-| Repository HEAD (context only) | `09adad973` |
-| Python (build) | 3.12.9 (target 3.12) |
-| Build timestamp (UTC) | 2026-12-10T00:17:07Z |
+| Repository HEAD (context only) | `1998c946f` |
+| Python (build) | 3.12.10 (target 3.12) |
+| Build timestamp (UTC) | 2026-12-14T03:17:33Z |
 | Machine | n/a — n/a |
 | Accepted reader baseline | `EA2E12A9D3E1` |
 <!-- MAN:END id=bm-colophon -->

@@ -227,11 +227,11 @@ export default function DownloadsPage() {
         <h2 className="text-lg font-semibold tracking-tight">Latest staged assembled-manual snapshot</h2>
         <p className="mt-2 text-sm leading-6 text-muted">
           These permanent links resolve to the assembled manual generated on
-          <strong> 2026-12-10</strong>: 85 parts, 191 bound command pages, and 34,471 lines.
-          It was built from a clean checkout of source commit <code>09adad973</code>, harvests 80
-          functions from source, places 34 diagrams as 43 figures in the chapters they explain (each
-          captioned with its editable source), and renders to an 817-page PDF (HTML 3.7 MB,
-          PDF 23.7 MB, Markdown 1.2 MB). The 2026-12-07 build bound 183 command pages because
+          <strong> 2026-12-14</strong>: 87 parts, 191 bound command pages, and 35,920 lines.
+          It was built from source commit <code>1998c946f</code>, harvests 80
+          functions from source, places 35 diagrams as 44 figures in the chapters they explain (each
+          captioned with its editable source), and renders to an 844-page PDF (HTML 4.1 MB,
+          PDF 24.8 MB, Markdown 1.3 MB). The 2026-12-07 build bound 183 command pages because
           eight accepted pages (BUILDVECTORS, DEFCMD, DEFFN, STOP_ON_ERROR, UNDEFCMD, UNDEFFN,
           USER and VDISK) had gone missing from the source tree; they were restored byte-exact
           from a saved snapshot on 2026-12-07, so this build is back to the full 191. A stable address is not an automatic freshness claim. Its status is
