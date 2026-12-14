@@ -821,6 +821,18 @@ Website work is separate. When verified behavior changes public documentation,
 update and build `D:\dev\x64base-site`, then commit and publish that repository
 with a reference to the supporting x64base source commit.
 
+**Website dev -> prod (owner rule 2026-12-14: "dev->prod not the other way
+around").** The dev folder is `D:\dev\x64base-site` on its site branch (see
+`docs/contracts/REPOSITORY_ROLE_AND_PROMOTION_CONTRACT_V1.md`). Every change is
+committed there or merged into that branch, pushed, and shown to the owner on
+the local dev server run from that folder; the owner approves the final
+content, and any change made after that approval needs a new review. Then stop
+the dev server (a production build replaces `.next` under it) and publish from
+that folder at the pushed commit with `npm run publish:github-pages`, which
+refuses any other folder, branch, a dirty tree, or a commit that is not the
+branch tip on origin. Nothing is copied from `gh-pages` or the live site back
+into the source. dottalkpp.com has no equivalent step yet (OI-093).
+
 ## Required Closeout
 
 Report each state separately:
