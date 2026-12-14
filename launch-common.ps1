@@ -794,12 +794,22 @@ function Test-LabTalkPythonModule {
 }
 
 function Resolve-LabTalkPython {
-    # The portal needs an interpreter this repo does NOT otherwise use, and
-    # that is the whole finding. Measured 2026-09-18 on this machine:
+    # Measured 2026-09-18 on this machine, when the portal needed an
+    # interpreter this repo did not otherwise use:
     #
     #   vcpkg python3  -- what bare `python` resolves to here    tkinter NO   yaml NO
     #   .venv312       -- based on the vcpkg python              tkinter NO   yaml yes
     #   Anaconda 3.12.7                                          tkinter yes  yaml yes
+    #
+    # SUPERSEDED 2026-12-14. Since 2026-12-13 make_venv.ps1 builds .venv312 on
+    # python.org CPython 3.12, whose base install ships tcl/tk, and a venv uses
+    # its base's stdlib and DLLs. Measured on Grimwood: .venv312 on python.org
+    # 3.12.10 imports tkinter, Tk() opens (patchlevel 8.6.15), yaml 6.0.3. So
+    # the repo venv is now FIRST after LABTALK_PYTHON. Anaconda stays in the
+    # list as a fallback for a clone whose venv was built on the vcpkg
+    # fallback (make_venv.ps1 warns loudly when it does that, e.g. a machine
+    # with no python.org 3.12): the probe below finds no _tkinter there and
+    # moves on, exactly as before.
     #
     # Both copies of launch_portal.ps1 said `python`, which on this box is the
     # one interpreter of the three that can do neither, so the portal window
@@ -816,9 +826,9 @@ function Resolve-LabTalkPython {
     # NOT the same question as Resolve-DotTalkPython, deliberately kept apart:
     # that one resolves an interpreter to BUILD or IMPORT the pydottalk
     # module and prefers the venv CLAUDE.md pins host tooling to. This one
-    # needs a desktop GUI toolkit, which that venv structurally cannot have.
-    # One function answering both would have to rank Anaconda above .venv312
-    # for every caller, and that contradicts the house rule.
+    # needs a desktop GUI toolkit, which the venv has only when its base
+    # install has tcl/tk -- so this one PROBES, and may still fall past the
+    # venv on a clone whose base lacks it. Both now prefer .venv312.
     param(
         [Parameter(Mandatory = $true)]
         [string]$RepoRoot,
@@ -876,11 +886,11 @@ function Resolve-LabTalkPython {
 
     $ordered = @(
         $env:LABTALK_PYTHON,
+        (Join-Path $RepoRoot ".venv312\Scripts\python.exe"),
         (Join-Path $env:USERPROFILE "anaconda3\python.exe"),
         (Join-Path $env:USERPROFILE "AppData\Local\Programs\Python\Python312\python.exe"),
         (Join-Path $env:USERPROFILE "AppData\Local\Programs\Python\Python313\python.exe"),
-        (Get-Command python -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source -First 1),
-        (Join-Path $RepoRoot ".venv312\Scripts\python.exe")
+        (Get-Command python -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source -First 1)
     )
 
     $present = @($ordered | Where-Object { $_ -and (Test-Path -LiteralPath $_ -PathType Leaf) } | Select-Object -Unique)
