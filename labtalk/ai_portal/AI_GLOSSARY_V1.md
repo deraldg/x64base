@@ -329,6 +329,47 @@ are the ontology, the seed-rise plan, and the recall graph named below.
   chat-only); capability is a property of the deployment, not the brand. Home:
   `labtalk/ai_portal/EXTERNAL_CALL_CONTRACT_V1.md`.
 
+## Index engines, the campus and the scorecard (full-stack run 2 -- 2026-12-13)
+
+Product terms for these (SORTED, BPTREE, INDEXENGINE, INDEXBENCH, IDXBENCH, BPTBULK,
+INDEX_CONTRACT, MOODLE, CANVAS, M365, the LTI tool, DTSCHEMA 4 / KIND and both MCC datasets)
+are rows in `docs/glossary/glossary_master_v0.csv`; the lines below are the house's own words
+around them.
+
+- **engine pin** -- the `engine=` field WORKSPACE SAVE writes on a CNX AREA line; LOAD pins that
+  area to the engine it was saved with, whatever the session setting says. Ruling B-j, owner
+  2026-12-13. Home: `docs/manuals/developer/dev/dev-45-bptree-index-engines.md` (section 5.1).
+- **index object** -- `IndexManager` plus the `IIndexBackend` contract, one per work area, beside
+  DbArea; container type and engine type are its two orthogonal axes. Named by the owner's
+  question "are we developing an index object with index types?" (2026-12-14 PT, rulings
+  I-a..I-h). Home: `docs/maintenance/INDEX_OBJECT_DESIGN_NOTE_V1.md`.
+- **Derald's AUTO theory** -- "scope vs session time vs worktype = index type selection": the
+  right index engine for an area is a function of its SCOPE (size, reach, residence), its
+  SESSION TIME (operations before it closes) and its WORK TYPE (edits, keyed reads, scans).
+  Credit: Derald (member.derald), 2026-12-13. The planned AUTO engine value builds on it.
+  Home: `docs/maintenance/BPTREE_REUSE_IDX_MINIDB_SCOPING_V1.md` (section 17).
+- **campus spine** -- the LabTalk service list plus one command, `campus.ps1 list | status | up
+  | stop`, that dispatches to each service's own start script; loopback only, no credentials.
+  Owner "go" 2026-12-11 (AIF-194, PR 69). Home: `labtalk/campus/README.md`.
+- **house (the copy only)** -- in LabTalk, "house" names the LabTalk house copy of My Community
+  College (`dataset.house.mcc`) and nothing else: the house schema, a house person, the house
+  feed. The frozen original is "the original MCC", never "house". The two are **distinct but
+  linked** (owner 2026-12-13: "they remain linked"): one-way, checked by
+  `house_bundle.py feed --verify`. Not to be confused with `org.house` (the BBS identity org).
+  Home: `labtalk/house_schema/README.md`; `docs/manuals/developer/dev/dev-44-labtalk-campus-house-schema.md` (section 5.1).
+- **pseudo-SAP** -- the house's synthetic S/4-style ERP test schema, used as a business-data
+  benchmark against SQLite (19 of 19 oracle queries match on the scorecard) and as the source of
+  query shapes such as Q06 in the SQLSEL specs. Not affiliated with SAP SE; every row is
+  synthetic. Started 2026-12-09 by member.ai.claude. The bundle lives untracked under
+  `dottalkpp/data/systems/s4style_erp` on Grimwood. Home: `dottalkpp/data/systems/tpch_derived/README.md`
+  (names it as the first target); `dottalkpp/data/scripts/sqlsel_subquery_bool_regression.dts`.
+- **Pinocchio (benchmarks, scorecard)** -- the public scorecard of x64base measured against
+  mature systems (DuckDB, SQLite, SQL Server, ODBC clients, big-endian hardware): "becoming a
+  real boy". Correctness is pass or fail; a slower result is a lesson with a footnote. Scorecard
+  form adopted by the owner 2026-12-11 ("this is beautiful - make it so"). The live page is the
+  website's docs/engine/pinocchio-benchmarks route (x64base-site, outside this tree). Home:
+  `docs/maintenance/lanes/full_stack_documentation/PINOCCHIO_MATURITY_MILESTONES_DRAFT_V1.md`.
+
 ## The team model (AI agencies as coworkers -- reinforced 2026-08-08)
 
 Each AI agency (Claude, Grok, Codex, Ollama) is accepted as a **team-member entity**: a
