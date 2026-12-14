@@ -1,4 +1,5 @@
-DTSHEMA 2
+DTSCHEMA 4
+KIND DEFINITION
 
 AREA 0 | dbf=BUILDING.DBF | index=BUILDING.cdx | indextype=CDX | tag=BLDG | alias=BUILDING
 AREA 1 | dbf=CLASSES.DBF  | index=CLASSES.cdx  | indextype=CDX | tag=CLS_ID | alias=CLASSES

@@ -84,7 +84,7 @@ REL LIST
 
 ECHO
 ECHO --- LOAD RELATION WORKSPACE ---
-WORKSPACE LOAD workspace_rel_smoke.dtshema
+WORKSPACE LOAD workspace_rel_smoke.dtschema
 WORKSPACE
 
 ECHO
