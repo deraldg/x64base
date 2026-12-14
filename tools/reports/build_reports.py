@@ -335,7 +335,7 @@ for b in B['SYSBOARD']:
 <td><span class="pill {cls}">{e(pp)}</span></td>
 <td style="text-align:right">{n}</td><td class="small dim">{ts(b['VFROM'])}</td></tr>"""
 
-board_tbl=f"""<table><tr><th>Board</th><th>Kind</th><th>Post permission</th>
+board_tbl=f"""<table id="boards"><tr><th>Board</th><th>Kind</th><th>Post permission</th>
 <th style="text-align:right">Posts</th><th>Created</th></tr>{rows}</table>"""
 
 feed=''
@@ -514,7 +514,7 @@ r2=page("DotTalk++ BBS -- Access and Identity",
 </div>"""
         + sec
         + "<h2>Agency -- who may act, and who answers for it</h2>" + AGENCY_LEGS + agency_tbl
-        + "<h2>Members</h2>" + mem_tbl
+        + '<h2 id="members">Members</h2>' + mem_tbl
         + "<h2>Who may post where</h2>" + who_tbl
         + "<h2>Roles and their permissions</h2>" + role_tbl
         + "<h2>Connecting</h2>" + conn,
@@ -872,18 +872,20 @@ _contracts = _build_private_daily('build_contract_inventory_report.py',
 def _kpi_tile(n, label, href):
     # A count tile links to its detail page, unless that page is not emitted (a private
     # report in a --public build): then the tile stays plain rather than a dead link.
-    if PUBLIC and is_private(href):
+    if PUBLIC and is_private(href.split('#')[0]):
         return f'<div class="kpi"><div class="n">{n}</div><div class="l">{label}</div></div>'
     return f'<a class="kpi" href="{href}"><div class="n">{n}</div><div class="l">{label}</div></a>'
 
 
+# Each count tile opens the list it counts, at that list's own anchor (owner
+# 2026-12-14: "links from the number cards to the items", on the live view).
 _idx_kpi = f"""<div class="grid">
-<a class="kpi" href="BBS_BOARDS_REPORT.html"><div class="n">{len(B['SYSBOARD'])}</div><div class="l">BBS boards</div></a>
-<a class="kpi" href="BBS_BOARDS_REPORT.html#posts"><div class="n">{len(B['SYSPOST'])}</div><div class="l">Posts</div></a>
-{_kpi_tile(len(I['SYSMEMBER']), 'Members', 'BBS_ACCESS_REPORT.html')}
-<a class="kpi" href="AI_PORTAL_REPORT.html#lanes"><div class="n">{len(by_lane)}</div><div class="l">Lanes</div></a>
-{f'<div class="kpi"><div class="n">{_rulings[0]}</div><div class="l">Open rulings</div></div>' if _rulings else ''}
-{f'<div class="kpi"><div class="n">{_open_items[0]}</div><div class="l">Open items due</div></div>' if _open_items else ''}
+{_kpi_tile(len(B['SYSBOARD']), 'BBS boards', 'BBS_BOARDS_REPORT.html#boards')}
+{_kpi_tile(len(B['SYSPOST']), 'Posts', 'BBS_BOARDS_REPORT.html#posts')}
+{_kpi_tile(len(I['SYSMEMBER']), 'Members', 'BBS_ACCESS_REPORT.html#members')}
+{_kpi_tile(len(by_lane), 'Lanes', 'AI_PORTAL_REPORT.html#lanes')}
+{_kpi_tile(_rulings[0], 'Open rulings', 'AIF_RULINGS_REPORT.html#open') if _rulings else ''}
+{_kpi_tile(_open_items[0], 'Open items due', 'OPEN_ITEMS_REPORT.html#due') if _open_items else ''}
 </div>"""
 
 _open_items_card = ('' if _open_items is None else f"""
