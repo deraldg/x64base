@@ -10,6 +10,12 @@ export function Prose({ children, className, html }: PropsWithChildren<{ classNa
         "prose dark:prose-invert max-w-none",
         "prose-a:text-brand prose-a:no-underline hover:prose-a:underline",
         "prose-code:break-words prose-code:whitespace-normal prose-code:rounded prose-code:bg-bg/50 prose-code:px-1 prose-code:py-0.5",
+        // No backtick decoration on inline code. Tailwind Typography's default
+        // theme paints a literal ` before and after every inline <code> with
+        // ::before/::after content, so a <code> cell read as `2026-12-09` --
+        // the Pinocchio milestone table, OI-091 (2026-12-13). The chip
+        // (background, padding, mono font) already marks it as code.
+        "prose-code:before:content-none prose-code:after:content-none",
         // Code BLOCKS. prose-pre:text-fg is load-bearing, not tidying.
         //
         // Tailwind Typography's default `pre` is a dark chip on a light page:
