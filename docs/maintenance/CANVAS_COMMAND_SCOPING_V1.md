@@ -586,8 +586,43 @@ the owner's check.
     CALL with per_page=5 followed Canvas's own Link header to 12 items; PULL
     6 of 6; CONTENTS 999 -> 404 hint; a wrong token -> 401 hint.
   - Proof: `labtalk/proofs/runs/20261213_canvas_c2b_sandbox_live_cloud.txt`.
-- **Next:** C3 (spec CANVASRO against the sandbox, manual page, credits);
-  the current-build sandbox script for Grimwood WSL (owner choice above).
+- **C3 (2026-12-13 PT): spec CANVASRO, user manual page, credits.** Owner
+  "go" 2026-12-13 ~2:20 PM PT.
+  - **Spec `REGRESSION RUN CANVASRO`** (validator `CanvasReadOnlyV1`, script
+    `dottalkpp/data/scripts/canvasro_regression.dts`). Opt-in like MOODLERO:
+    UNMEASURED with `DOTTALK_CANVAS_TEST_SITE` unset, network switches off, no
+    CANVAS in the build, or an acting member without `host.shell`. When it runs
+    the runner sets `X64BASE_CANVAS_SITE` for the process, deletes the site's
+    CNV* tables and proves they are gone (sentinel), and points the DBF slot at
+    the table directory. Graded: three no-network refusals, PROBE, PULL 6 of 6,
+    then 11 CNVRO_ markers read back from the tables (one CNVSITE row as
+    "Casey Student (fake)", CNV101 at 87.50, Lab 1 out of 100, Lab 1 scored
+    87.5). **Only values the fixture server and the canvas-lms sandbox share are
+    graded**, so either may be the test site (ruling CV-l: fixture first).
+  - **One runner for both LMS specs:** MOODLERO's `moodlero_unmeasured_reason`
+    and `MoodleTestSiteBracket` became `lms_unmeasured_reason` and
+    `LmsTestSiteBracket` over an `LmsSpecSite` row per command, so the two
+    cannot drift. MOODLERO's wording is unchanged (its sentinel included).
+    `src/cli/canvas_site.hpp` exposes `cli::canvas::table_dir_for_site`.
+  - **Fixture server `--write-token [SITE]`:** writes its published fake token
+    (0600) and a 60-day `.expires` where CANVAS reads them
+    (`X64BASE_CANVAS_STATE`, else `%LOCALAPPDATA%`, else `~/.local/share`), slug
+    computed the engine's way; tested.
+  - **Measured (Linux cloud):** fixture PASS 11/11; sandbox PASS 11/11; MOODLERO
+    PASS 11/11 in the same run; wrong token -> FAIL (2 required lines absent, 4
+    red, 4 missing); network off and unset -> UNMEASURED.
+  - **User manual:** `docs/manuals/user/lms-connectors.md` (M4, MOODLE and
+    CANVAS together), proof `docs/manuals/user/proofs/user_lms_connectors_v1.*`
+    (+ network-off RED). Reads back with SQLSEL. Not yet in
+    `tools/manualgen/manual_assembly_manifest.yaml`: adding a part changes the
+    assembled manual, so it waits for the next full-stack doc push.
+  - **Credits:** `CREDITS.md` "Software we build on": Moodle + moodle-docker
+    (GPL-3.0) and canvas-lms (AGPL-3.0), with the trademark lines.
+  - **Not done in C3:** the website LMS page update (site changes wait for the
+    owner's review in dev; next site batch).
+  - Proof: `labtalk/proofs/runs/20261213_canvas_c3_canvasro_cloud.txt`.
+- **Next:** the current-build sandbox script for Grimwood WSL (owner choice
+  above), then C4 (OAuth2, ruling CV-e) on the owner's go.
 
 ## References
 

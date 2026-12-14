@@ -51,6 +51,18 @@ features switched off. Its inference runs on **ggml / llama.cpp** (MIT), which i
 Each model the house pulls carries its own license and is credited in the model roster when it is
 added. Lane: AIF-187 (`docs/maintenance/X64BASE_OLLAMA_EXPANSION_SCOPING_V1.md`).
 
+**Moodle** (GPL-3.0, Moodle HQ and contributors, `github.com/moodle/moodle`) and **moodle-docker**
+(GPL-3.0, `github.com/moodlehq/moodle-docker`) -- the LMS behind `MOODLE` and the local test site it
+is proven against (`labtalk/lti/sandbox/moodle_sandbox.sh`), which is also the LTI 1.3 test platform.
+Lanes: AIF-197, AIF-194.
+
+**canvas-lms** (AGPL-3.0, Instructure, Inc. and contributors, `github.com/instructure/canvas-lms`) --
+the LMS behind `CANVAS`. The house runs Instructure's published image as a local test site
+(`labtalk/canvas/sandbox/canvas_sandbox.sh`) and only calls its REST API; no canvas-lms code is
+copied into the tree. Hosted Canvas is Instructure's own service. Canvas is a trademark of
+Instructure, Inc.; Moodle is a trademark of Moodle Pty Ltd; x64base is not affiliated with either.
+Lane: AIF-198 (`docs/maintenance/CANVAS_COMMAND_SCOPING_V1.md`).
+
 **An open-source B+tree library, c. 1992 (author pending)** -- the origin of `include/xindex/bptree.hpp`.
 
 The in-memory B+tree in `include/xindex/bptree.hpp` (leaf and internal nodes, splits, merges, linked

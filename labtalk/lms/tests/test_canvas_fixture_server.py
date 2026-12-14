@@ -115,5 +115,32 @@ class FixtureServerTest(unittest.TestCase):
         self.assertEqual(cm.exception.code, 405)
 
 
+class WriteTokenTest(unittest.TestCase):
+    def test_slug_matches_the_engine(self) -> None:
+        self.assertEqual(fx.site_slug("http://127.0.0.1:8790"), "127-0-0-1-8790")
+        self.assertEqual(fx.site_slug("http://localhost:8791/"), "localhost-8791")
+        self.assertEqual(fx.site_slug("https://canvas.example.edu"), "canvas-example-edu")
+
+    def test_write_token_is_private_and_dated(self) -> None:
+        import os
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            old = os.environ.get("X64BASE_CANVAS_STATE")
+            os.environ["X64BASE_CANVAS_STATE"] = d
+            try:
+                tok = fx.write_token("http://127.0.0.1:8790")
+            finally:
+                if old is None:
+                    os.environ.pop("X64BASE_CANVAS_STATE")
+                else:
+                    os.environ["X64BASE_CANVAS_STATE"] = old
+            self.assertEqual(tok.name, "127-0-0-1-8790.token")
+            self.assertEqual(tok.read_text().strip(), fx.FIXTURE_TOKEN)
+            if os.name != "nt":
+                self.assertEqual(tok.stat().st_mode & 0o777, 0o600)
+            exp = (Path(d) / "127-0-0-1-8790.expires").read_text().strip()
+            self.assertRegex(exp, r"^\d{4}-\d{2}-\d{2}$")
+
+
 if __name__ == "__main__":
     unittest.main()

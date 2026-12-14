@@ -1,0 +1,133 @@
+AIF-198 C3 -- REGRESSION RUN CANVASRO, proof (2026-12-13 PT)
+Platform: Linux cloud container (Ubuntu, g++ 13, libcurl, Docker), NOT MSVC.
+Build: claude/aif-198-c3-canvasro on development dc3d7aba; DOTTALK_PRODUCT=DEVELOPMENT, DOTTALK_INDEX_MODE=LMDB.
+Scratch root: bin/ + data/schemas/{canvas,moodle} + data/scripts/{canvasro,moodlero}_regression.dts; fresh identity store (owner = USER LOGIN member.derald bootstrap).
+Sites (FAKE data only): fixture server 127.0.0.1:8790 (token via --write-token into a scratch X64BASE_CANVAS_STATE);
+  canvas-lms sandbox http://localhost:8791 (canvas_sandbox.sh up/token); moodle-docker sandbox http://localhost:8000.
+
+=== 1. DOTTALK_CANVAS_TEST_SITE unset -> UNMEASURED ===
+REGRESSION CANVASRO: UNMEASURED -- DOTTALK_CANVAS_TEST_SITE is not set (opt-in; point it at the fixture server, e.g. http://127.0.0.1:8790, or the seeded sandbox, http://localhost:8791).
+
+=== 2. Network switches off -> UNMEASURED ===
+REGRESSION CANVASRO: UNMEASURED -- the network switches are off (DOTTALK_ALLOW_HOST_COMMANDS=1 and DOTTALK_ALLOW_NETWORK=1).
+
+=== 3. Against the fixture server -> PASS ===
+REGRESSION: running CANVASRO
+  Script: canvasro_regression.dts
+  Resolved: <data>/scripts/canvasro_regression.dts
+REGRESSION: CANVASRO pre-clear -- the old CNV tables are gone; site http://127.0.0.1:8790, tables in <data>/lms/canvas/127-0-0-1-8790
+DOTSCRIPT: running <data>/scripts/canvasro_regression.dts
+Talk is OFF
+STOP_ON_ERROR: threshold set to OFF
+CANVASRO-BEGIN
+CNVRO_G0_reached:.T.
+CANVAS CALL: refused 'access_token' -- the token is sent only as an Authorization header
+CANVAS SITE: only https sites are accepted (plain http only for localhost, 127.0.0.1 or ::1)
+CANVAS TOKEN SET: refused -- a token typed on the command line lands in scrollback and transcripts; run CANVAS TOKEN SET and paste it at the prompt
+CANVAS PROBE: signed in as Casey Student (fake) (user id 4001) on http://127.0.0.1:8790
+CANVAS PROBE: wrote CNVSITE in <data>/lms/canvas/127-0-0-1-8790
+CANVAS PROBE: signed in as Casey Student (fake) (user id 4001) on http://127.0.0.1:8790
+CANVAS PROBE: wrote CNVSITE in <data>/lms/canvas/127-0-0-1-8790
+CANVAS COURSES: 2 course(s) -> CNVCOURSE
+  101  CNV101  CNV101 -- x64base Canvas sandbox (fake)
+  102  CNV102  CNV102 -- hidden totals (fake)
+CANVAS PULL: course 102 skipped (HTTP 404: The specified resource does not exist. -- not found: check the id (CANVAS COURSES lists your course ids))
+CANVAS PULL: 2 module(s) -> CNVMODULE, 3 item(s) -> CNVITEM
+CANVAS PULL: 2 assignment(s) in 2 course(s) -> CNVASSIGN
+CANVAS PULL: 2 course total(s) and 2 assignment score(s) -> CNVGRADE
+CANVAS PULL: 2 event(s) in the next 30 day(s) -> CNVEVENT
+CANVAS PULL: 6 of 6 step(s) done; tables in <data>/lms/canvas/127-0-0-1-8790
+Opened CNVSITE (v64) : Record count 1
+Valid Index/Indices   : CDX, CNX
+CNVRO_T1_site_one_row:.T.
+CNVRO_T2_site_user:.T.
+Opened CNVCOURSE (v64) : Record count 2
+Valid Index/Indices   : CDX, CNX
+Located.
+CNVRO_T3_course_cnv101:.T.
+CNVRO_T4_course_score:.T.
+Opened CNVASSIGN (v64) : Record count 2
+Valid Index/Indices   : CDX, CNX
+Located.
+CNVRO_T5_assign_lab1:.T.
+CNVRO_T6_assign_points100:.T.
+Opened CNVGRADE (v64) : Record count 4
+Valid Index/Indices   : CDX, CNX
+Located.
+CNVRO_T7_grade_lab1:.T.
+CNVRO_T8_grade_875:.T.
+CNVRO_T9_grade_site:.T.
+Closed.
+CNVRO_G1_finished:.T.
+CANVASRO-END
+  Routed-channel capture: <data>/tmp/regression_CANVASRO.alt
+CANVASRO: markers 11 of 11 green, 0 red, 0 missing; 0 required line(s) absent.
+CANVASRO: PASS -- refusals, PROBE, PULL and the table read-back all held.
+REGRESSION: L3 CATALOG ISOLATION ARM -- AFTER the suite
+  Script  : l3_catalog_isolation_arm.dts
+  Resolved: <data>/scripts/l3_catalog_isolation_arm.dts
+  NOT RUN -- the arm is not on disk at that path.
+  THIS IS NOT A PASS. Catalog isolation is UNMEASURED for
+  this run. A missing instrument and a green one must not
+  read alike.
+  CANVASRO: PASS
+
+=== 4. Against the canvas-lms sandbox, then MOODLERO in the same run -> PASS, PASS ===
+REGRESSION: CANVASRO pre-clear -- the old CNV tables are gone; site http://localhost:8791, tables in <data>/lms/canvas/localhost-8791
+CNVRO_G0_reached:.T.
+CANVAS PROBE: signed in as Casey Student (fake) (user id 3) on http://localhost:8791
+CANVAS PROBE: signed in as Casey Student (fake) (user id 3) on http://localhost:8791
+CANVAS PULL: 6 of 6 step(s) done; tables in <data>/lms/canvas/localhost-8791
+CNVRO_T1_site_one_row:.T.
+CNVRO_T2_site_user:.T.
+CNVRO_T3_course_cnv101:.T.
+CNVRO_T4_course_score:.T.
+CNVRO_T5_assign_lab1:.T.
+CNVRO_T6_assign_points100:.T.
+CNVRO_T7_grade_lab1:.T.
+CNVRO_T8_grade_875:.T.
+CNVRO_T9_grade_site:.T.
+CNVRO_G1_finished:.T.
+CANVASRO: markers 11 of 11 green, 0 red, 0 missing; 0 required line(s) absent.
+CANVASRO: PASS -- refusals, PROBE, PULL and the table read-back all held.
+  CANVASRO: PASS
+REGRESSION: MOODLERO pre-clear -- the old MDL tables are gone; site http://localhost:8000, tables in <data>/lms/moodle/localhost-8000
+MDLRO_G0_reached:.T.
+MOODLE PROBE: x64base LTI sandbox (Moodle 5.3.2+ (Build: 20261208)) as lti_student1, user id 4, 7 function(s) allowed
+MOODLE PROBE: x64base LTI sandbox (Moodle 5.3.2+ (Build: 20261208)) as lti_student1, user id 4, 7 function(s) allowed
+MOODLE PULL: 5 of 5 step(s) done; tables in <data>/lms/moodle/localhost-8000
+MDLRO_T1_site_one_row:.T.
+MDLRO_T2_site_user:.T.
+MDLRO_T3_site_funcs:.T.
+MDLRO_T4_course_lti101:.T.
+MDLRO_T5_assign_lab1:.T.
+MDLRO_T6_assign_max100:.T.
+MDLRO_T7_grade_row:.T.
+MDLRO_T8_grade_87:.T.
+MDLRO_T9_grade_site:.T.
+MDLRO_G1_finished:.T.
+MOODLERO: markers 11 of 11 green, 0 red, 0 missing; 0 required line(s) absent.
+MOODLERO: PASS -- refusals, PROBE, PULL and the table read-back all held.
+  MOODLERO: PASS
+
+=== 5. Wrong token against the fixture -> FAIL (the spec can fail) ===
+CANVAS PROBE: HTTP 401: Invalid access token. -- the token is not valid for this site (expired, revoked or mistyped): make a new token in Canvas and run CANVAS TOKEN SET
+CANVAS PROBE: HTTP 401: Invalid access token. -- the token is not valid for this site (expired, revoked or mistyped): make a new token in Canvas and run CANVAS TOKEN SET
+CANVASRO: FAIL -- no line for a PROBE answer from the site (wanted: PROBE: signed in as)
+CANVASRO: FAIL -- no line for PULL finishing all 6 steps (wanted: PULL: 6 of 6 step(s) done)
+CANVASRO: MISSING CNVRO_T1_site_one_row (an error printed nothing)
+CANVASRO: RED     CNVRO_T2_site_user
+CANVASRO: MISSING CNVRO_T3_course_cnv101 (an error printed nothing)
+CANVASRO: RED     CNVRO_T4_course_score
+CANVASRO: MISSING CNVRO_T5_assign_lab1 (an error printed nothing)
+CANVASRO: RED     CNVRO_T6_assign_points100
+CANVASRO: MISSING CNVRO_T7_grade_lab1 (an error printed nothing)
+CANVASRO: RED     CNVRO_T8_grade_875
+CANVASRO: markers 3 of 11 green, 4 red, 4 missing; 2 required line(s) absent.
+CANVASRO: FAIL
+  CANVASRO: FAIL
+
+=== 6. Unit tests ===
+test_canvas_fixture_server.py: Ran 13 tests in 0.532s OK 
+test_canvas_registry.py: Ran 4 tests in 0.011s OK 
+test_campus_services.py: Ran 10 tests in 0.410s OK 

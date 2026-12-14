@@ -1,0 +1,69 @@
+[32mINIT: Paths
+  BIN        : <scratch>/root/bin
+  DATA       : <data>
+  DBF        : <data>/dbf
+  INDEXES    : <data>/indexes
+  LMDB       : <data>/lmdb
+  WORKSPACES : <data>/workspaces
+  SCHEMAS    : <data>/schemas
+  PROJECTS   : <data>/projects
+  SCRIPTS    : <data>/scripts
+  TESTS      : <data>/tests
+  HELP       : <data>/help
+  LOGS       : <data>/logs
+  SYS        : <data>/sys
+  TMP        : <data>/tmp
+INIT: no .ini file found in <scratch>/root/bin
+DotTalk++ type HELP. USE, SELECT <n>, AREA, COLOR <GREEN|AMBER|DEFAULT>, ABOUT, QUIT.
+
+Dev: CMDHELPCHK, GPS, WORKSPACE, ERSATZ.
+
+Hello World!
+. USER LOGIN: logged in as member.derald (bootstrap: no password set -- run USER PASSWD to secure)
+. DOTSCRIPT: running <repo>/docs/manuals/user/proofs/user_lms_connectors_v1.dts
+Talk is OFF
+CANVAS SITE: http://127.0.0.1:8790 (127-0-0-1-8790)
+CANVAS STATUS
+  site        : http://127.0.0.1:8790  (127-0-0-1-8790)
+  token       : present (plain file; local sandbox)
+  token file  : ~/.local/share/x64base/canvas/127-0-0-1-8790.token
+  expires     : 2027-02-15 (64 day(s) left)
+  tables      : <data>/lms/canvas/127-0-0-1-8790
+                CNVSITE (1535 bytes)
+                CNVCOURSE (2153 bytes)
+                CNVMODULE (1471 bytes)
+                CNVITEM (2775 bytes)
+                CNVASSIGN (2386 bytes)
+                CNVGRADE (2755 bytes)
+                CNVEVENT (2131 bytes)
+  network     : off (DOTTALK_ALLOW_HOST_COMMANDS and DOTTALK_ALLOW_NETWORK)
+  identity    : member.derald -- may use network verbs
+  http client : libcurl
+  outbox      : <scratch>/labtalk/lms/queue/outbox
+CANVAS PROBE: network is off -- set DOTTALK_ALLOW_HOST_COMMANDS=1 and DOTTALK_ALLOW_NETWORK=1
+CANVAS COURSES: network is off -- set DOTTALK_ALLOW_HOST_COMMANDS=1 and DOTTALK_ALLOW_NETWORK=1
+CANVAS PULL: network is off -- set DOTTALK_ALLOW_HOST_COMMANDS=1 and DOTTALK_ALLOW_NETWORK=1
+Opened CNVCOURSE (v64) : Record count 2
+Valid Index/Indices   : CDX, CNX
+CODE | CURSCORE
+CNV101 | 87.50
+CNV102 | 
+2 row(s) selected.
+Opened CNVGRADE (v64) : Record count 4
+Valid Index/Indices   : CDX, CNX
+NAME | SCORE
+Lab 1 -- Database literacy | 87.50
+1 row(s) selected.
+MOODLE SITE: http://localhost:8000 (localhost-8000)
+MOODLE PROBE: network is off -- set DOTTALK_ALLOW_HOST_COMMANDS=1 and DOTTALK_ALLOW_NETWORK=1
+MOODLE PULL: network is off -- set DOTTALK_ALLOW_HOST_COMMANDS=1 and DOTTALK_ALLOW_NETWORK=1
+Opened MDLGRADE (v64) : Record count 2
+Valid Index/Indices   : CDX, CNX
+ITEMNAME | GRADE | GRADEMAX
+Lab 1 -- Database literacy (sandbox) | 87.0000 | 100.0000
+1 row(s) selected.
+Closed.
+CANVAS SITE: only https sites are accepted (plain http only for localhost, 127.0.0.1 or ::1)
+CANVAS CALL: refused 'access_token' -- the token is sent only as an Authorization header
+CANVAS TOKEN SET: refused -- a token typed on the command line lands in scrollback and transcripts; run CANVAS TOKEN SET and paste it at the prompt
+. SHUTDOWN: no shutdown.ini found in <scratch>/root/bin
