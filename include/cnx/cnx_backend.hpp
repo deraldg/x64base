@@ -111,6 +111,14 @@ public:
     // Walked when walkFrom answered, Unsupported when it could not.
     ValueWalk walkValue(const std::string& value, bool backward,
                         const std::function<bool(RecNo)>& visit) const override;
+    // Order walks (section 16). Under BPTREE they walk the session tree's
+    // leaf chain: no O(n) refresh of the permutation after edits, and
+    // walkAfter finds `from` through its key in O(log n) (the tree is built on
+    // first use). Under SORTED walkAll reads the permutation as before and
+    // walkAfter is Unsupported (the caller's walk is unchanged).
+    ValueWalk walkAll(bool backward, const std::function<bool(RecNo)>& visit) const override;
+    ValueWalk walkAfter(RecNo from, bool backward,
+                        const std::function<bool(RecNo)>& visit) const override;
     std::size_t entryCount() const;
     RecNo recnoAt(std::size_t pos) const;   // 0 when pos is out of range
     std::unique_ptr<Cursor> scan(const Key& low, const Key& high) const override;

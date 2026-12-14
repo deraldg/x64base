@@ -23,6 +23,9 @@
 //   UPDATE  the index half of a REPLACE that moves the key (erase + upsert).
 //   DELETE  the index half of a DELETE (CnxBackend::erase).
 //   MIXED   90% SEEK / 10% UPDATE, interleaved.
+//   SKIP    one step to the next record in index order from a random record
+//           (walkAfter under BPTREE; SORTED walks from the top until it sees the
+//           record, the path SKIP takes there), a key moved every 10th op.
 //   SCAN    SQLSEL COUNT(*) with a range WHERE over the whole table, under
 //           SET PARALLEL <workers>. Engine-independent: SQLSEL does not seek CNX.
 // The record writes themselves (set + writeCurrent) are NOT inside the timer,
@@ -442,6 +445,40 @@ bool time_engine(IndexEngine eng, const std::string& dbf, const std::string& cnx
             }
             row("MIXED", m, us);
         }
+        // SKIP: one step to the next record in index order, from a random
+        // record, the way SKIP does it at the prompt. BPTREE positions on the
+        // record in its session tree (walkAfter, O(log n)) and steps once.
+        // SORTED has no position lookup (walkAfter is Unsupported), so it
+        // takes the fallback SKIP always took: walk the order from the top
+        // until the record is seen, then take the next one (O(position)).
+        // Every 10th op first moves a key (untimed), so the step runs on an
+        // index that is being edited, with no rebuild.
+        {
+            double us = 0;
+            for (std::uint64_t i = 0; i < m; ++i) {
+                if (i % 10 == 0) {
+                    const std::uint64_t er = pick(live);
+                    be.erase(xindex::Key{}, static_cast<xindex::RecNo>(er));
+                    edit_key(er);
+                    be.upsert(xindex::Key{}, static_cast<xindex::RecNo>(er));
+                }
+                const auto from = static_cast<xindex::RecNo>(pick(live));
+                xindex::RecNo next = 0;
+                auto t = Clock::now();
+                auto w = be.walkAfter(from, false, [&](xindex::RecNo r) { next = r; return false; });
+                if (w != xindex::IIndexBackend::ValueWalk::Walked) {
+                    bool seen = false;
+                    (void)be.walkAll(false, [&](xindex::RecNo r) {
+                        if (seen) { next = r; return false; }
+                        if (r == from) seen = true;
+                        return true;
+                    });
+                }
+                us += us_since(t);
+                (void)next;
+            }
+            row("SKIP", m, us);
+        }
         // DELETE (the index half only; distinct records, so each erase finds one)
         {
             std::vector<std::uint64_t> recs;
@@ -532,10 +569,13 @@ std::string loss_note(const std::string& loser, const std::string& op)
         if (op == "SEEK" || op == "RANGE")
             return "the tree walks pointer-linked nodes; at this size a flat array's cache locality can still win, and a larger ORDER (fewer, wider nodes) is the lever";
         if (op == "MIXED")  return "the tree pays its edit cost on the 10% writes; check UPDATE at this size for which part of the tree is slow";
+        if (op == "SKIP")   return "the tree pays one recno->key lookup and an O(log n) descent per step; at this size walking a short flat array from the top can still be cheaper";
         return "the tree pays node splits/merges and a recno->key map per edit; a larger ORDER or pooled nodes can help at this size";
     }
     if (op == "INSERT" || op == "UPDATE" || op == "DELETE" || op == "MIXED")
         return "the sorted permutation copies the whole array on every edit, O(n); this is the cost the B+tree exists to remove";
+    if (op == "SKIP")
+        return "the sorted index cannot find a record's place in its order without walking it from the top, so each step is O(position); the tree finds it in O(log n) and steps to the neighbour";
     if (op == "BUILD") return "both engines sort the same way; the difference here is noise or the tree build being skipped";
     if (op == "SEEK" || op == "RANGE")
         return "the sorted index stores no keys, so each probe of its binary search reads a record (about log2(n) reads); the tree keeps its keys in memory";

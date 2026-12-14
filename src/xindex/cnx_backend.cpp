@@ -960,6 +960,69 @@ CnxBackend::ValueWalk CnxBackend::walkValue(const std::string& value, bool backw
     return walkFrom(value, backward, visit) ? ValueWalk::Walked : ValueWalk::Unsupported;
 }
 
+CnxBackend::ValueWalk CnxBackend::walkAll(bool backward,
+                                          const std::function<bool(RecNo)>& visit) const
+{
+    if (stale_) return ValueWalk::Unsupported;
+    const CnxTag* tag = activeTag_();
+    if (!tag) return ValueWalk::Unsupported;
+    const auto found = engine_bptree_ ? trees_.find(upper_copy_ascii_(tag->tagName())) : trees_.end();
+    if (found != trees_.end()) {
+        const auto& tree = found->second->tree;
+        if (!backward) {
+            for (auto c = tree.first(); c.valid(); c.next())
+                if (!visit(c.value())) break;
+        } else {
+            for (auto c = tree.last(); c.valid(); c.prev())
+                if (!visit(c.value())) break;
+        }
+        return ValueWalk::Walked;
+    }
+    // SORTED, or BPTREE before a tree exists (the permutation is current).
+    sync_payloads_();
+    const auto& entries = tag->payload().entries();
+    if (!backward) {
+        for (const auto& e : entries)
+            if (!visit(static_cast<RecNo>(e.recno))) break;
+    } else {
+        for (auto it = entries.rbegin(); it != entries.rend(); ++it)
+            if (!visit(static_cast<RecNo>(it->recno))) break;
+    }
+    return ValueWalk::Walked;
+}
+
+CnxBackend::ValueWalk CnxBackend::walkAfter(RecNo from, bool backward,
+                                            const std::function<bool(RecNo)>& visit) const
+{
+    if (stale_ || !engine_bptree_) return ValueWalk::Unsupported;
+    const CnxTag* tag = activeTag_();
+    if (!tag) return ValueWalk::Unsupported;
+    const std::string tag_name = upper_copy_ascii_(tag->tagName());
+    auto found = trees_.find(tag_name);
+    if (found == trees_.end()) {
+        // Build the session tree on first use: one O(n) build, then every
+        // walk is O(log n). The tree is a cache of this index (trees_ is
+        // mutable for the same reason sync_payload_ is const), so this is a
+        // logically const operation.
+        if (!const_cast<CnxBackend*>(this)->prepareEngine()) return ValueWalk::Unsupported;
+        found = trees_.find(tag_name);
+        if (found == trees_.end()) return ValueWalk::Unsupported;
+    }
+    const TagTree& t = *found->second;
+    const auto key = t.key_of.find(static_cast<std::uint64_t>(from));
+    if (key == t.key_of.end()) return ValueWalk::Unsupported;   // not in this index
+    auto c = t.tree.lowerBound(key->second, from);
+    if (!c.valid() || c.value() != from) return ValueWalk::Unsupported;
+    if (!backward) {
+        for (c.next(); c.valid(); c.next())
+            if (!visit(c.value())) break;
+    } else {
+        for (c.prev(); c.valid(); c.prev())
+            if (!visit(c.value())) break;
+    }
+    return ValueWalk::Walked;
+}
+
 std::size_t CnxBackend::entryCount() const
 {
     sync_payloads_();

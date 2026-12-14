@@ -270,7 +270,8 @@ enum class RegressionValidator {
     CnxSeekTreeV1,       // 2026-12-14 tree-direct SEEK: SORTED and BPTREE answer alike
     CnxRamLoadV1,        // 2026-12-14 a RAM posture LOAD reattaches its CNX
     CdxSeekV1,           // 2026-12-14 SEEK/INDEXSEEK under CDX through IIndexBackend::walkValue
-    CnxSkipOrderV1       // 2026-12-14 SKIP / ERSATZ under CNX follow the index's own order
+    CnxSkipOrderV1,      // 2026-12-14 SKIP / ERSATZ under CNX follow the index's own order
+    CnxTreeWalkV1        // 2026-12-14 SKIP / GO TOP under a BPTREE CNX order walk the tree
 };
 
 struct RegressionSpec {
@@ -394,7 +395,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 146> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 147> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -592,6 +593,15 @@ constexpr std::array<RegressionSpec, 146> kRegressionSpecs{{
         false,
         RegressionValidator::CnxSkipOrderV1,
         true    // ERSATZ lines are routed
+    },
+    {
+        "CNX_TREEWALK",
+        "cnx_tree_walk_regression.dts",
+        "SKIP WALKS THE TREE (2026-12-14 PT, owner: \"go\" then \"do it\"). Under a BPTREE CNX order, SKIP steps through the session tree through IIndexBackend::walkAfter (one O(log n) position, then neighbours) instead of streaming the order from the top to find the current record (O(position) per step), and GO TOP / GO BOTTOM / LIST walk it through IIndexBackend::walkAll; SORTED keeps its payload walk; CDX, INX and LMDB walks unchanged; no CNX casts in order_iterator / order_nav. One literal block on disk, TWS under SORTED and TWT under BPTREE, AMT 5, -10, -1, 5, -100, 20. CnxTreeWalkV1 grades the RID lines after nine fences per table exactly: GO TOP + SKIP to EOF, GO BOTTOM + SKIP -1, SKIP 3 / SKIP -2, then after a REPLACE, an APPEND and a DELETE with no rebuild the same walks under SET DELETED ON and OFF, ascending and DESC. The expected answers were RECORDED ON THE BINARY BEFORE THE CHANGE (development 07b15809, Linux) and are identical on both engines: the walk must not change a step. Disk sandbox, tables erased at both ends; leaves SET INDEXENGINE at SORTED and SET DELETED ON; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::CnxTreeWalkV1,
+        false
     },
     {
         "DTSCHEMA_READ",
@@ -1589,7 +1599,7 @@ constexpr std::array<RegressionSpec, 146> kRegressionSpecs{{
     {
         "INDEXBENCH",
         "indexbench_regression.dts",
-        "INDEXBENCH LOGS ITS RUN INTO IDXBENCH (2026-12-13, ruling B-k 'yes'; processor count as a dimension per the owner the same day). INDEXBENCH times the CNX index layer under SET INDEXENGINE SORTED and BPTREE (BUILD, SEEK, RANGE, INSERT, UPDATE, DELETE, MIXED 90/10) and a SQLSEL range COUNT under SET PARALLEL workers (SCAN), and appends one row per engine x size x op to the x64 table IDXBENCH with WORKERS, HWTHREADS, STORAGE, PLATFORM and BUILD, plus a 'why, and can it improve' NOTE on every row where an engine lost. TIMINGS ARE NOT GRADED: they belong to the machine. IndexBenchV1 grades six exact true markers on a RAM run at 50 and 200 rows, 20 ops, workers 1 and 2 with LOGDIR edu: 32 rows landed (IB_T1), a BPTREE row carries its tree height and a SORTED row none (T2/T3), a losing row carries a NOTE (T4), a SCAN row was logged at 2 workers (T5), storage is RAM (T6); and the transcript shows INDEXENGINE: SORTED afterwards, so the run restored the setting. A SQLSEL scan that is refused stops the run instead of timing as a win (checked by pointing it at a missing table). RAM only, VDISK UNMOUNT at both ends; mints no catalog row. Explicit-run until soaked.",
+        "INDEXBENCH LOGS ITS RUN INTO IDXBENCH (2026-12-13, ruling B-k 'yes'; processor count as a dimension per the owner the same day). INDEXBENCH times the CNX index layer under SET INDEXENGINE SORTED and BPTREE (BUILD, SEEK, RANGE, INSERT, UPDATE, DELETE, MIXED 90/10, SKIP one step in index order; SKIP added 2026-12-14 PT) and a SQLSEL range COUNT under SET PARALLEL workers (SCAN), and appends one row per engine x size x op to the x64 table IDXBENCH with WORKERS, HWTHREADS, STORAGE, PLATFORM and BUILD, plus a 'why, and can it improve' NOTE on every row where an engine lost. TIMINGS ARE NOT GRADED: they belong to the machine. IndexBenchV1 grades six exact true markers on a RAM run at 50 and 200 rows, 20 ops, workers 1 and 2 with LOGDIR edu: 36 rows landed (IB_T1), a BPTREE row carries its tree height and a SORTED row none (T2/T3), a losing row carries a NOTE (T4), a SCAN row was logged at 2 workers (T5), storage is RAM (T6); and the transcript shows INDEXENGINE: SORTED afterwards, so the run restored the setting. A SQLSEL scan that is refused stops the run instead of timing as a win (checked by pointing it at a missing table). RAM only, VDISK UNMOUNT at both ends; mints no catalog row. Explicit-run until soaked.",
         false,
         false,
         RegressionValidator::IndexBenchV1,
@@ -7145,7 +7155,7 @@ bool validate_cnx_engine(const std::string& transcript)
 bool validate_index_bench(const std::string& transcript)
 {
     static constexpr std::array<const char*, 6> kExpected = {{
-        "IB_T1_32_rows_landed",
+        "IB_T1_36_rows_landed",
         "IB_T2_bptree_row_has_height",
         "IB_T3_sorted_row_has_no_tree",
         "IB_T4_a_losing_row_has_a_note",
@@ -7153,8 +7163,8 @@ bool validate_index_bench(const std::string& transcript)
         "IB_T6_storage_is_RAM"
     }};
     bool ok = validate_true_marker_contract(transcript, "INDEXBENCH", "IB_", kExpected);
-    if (transcript.find("INDEXBENCH: 32 row(s) written") == std::string::npos) {
-        std::cout << "INDEXBENCH: the run did not report 32 rows written\n";
+    if (transcript.find("INDEXBENCH: 36 row(s) written") == std::string::npos) {
+        std::cout << "INDEXBENCH: the run did not report 36 rows written\n";
         ok = false;
     }
     if (transcript.find("INDEXBENCH: stopped") != std::string::npos) {
@@ -7811,6 +7821,63 @@ bool validate_cnx_skip_order(const std::string& transcript)
     return ok;
 }
 
+// 2026-12-14 PT: SKIP / GO TOP under a BPTREE CNX order walk the session tree.
+bool validate_cnx_tree_walk(const std::string& transcript)
+{
+    struct Want { const char* tag; const char* seq; };
+    static const Want kWant[] = {
+        {"W1", "5 2 3 1 4 6 T."}, {"W2", "6 4 1 3 2 5"},     {"W3", "1 2"},
+        {"W4", "6 5 3 7 1 4 T."}, {"W5", "4 1 7 3 5 6"},     {"W6", "6 5 3 7 1 4"},
+        {"W7", "4 1 7 3 5 6 6"},  {"W8", "4 1 7 3 5 6"},     {"W9", "6 5 3 7 1 4 4"},
+    };
+    auto trim = [](std::string v) {
+        while (!v.empty() && (v.back() == '\r' || v.back() == ' ')) v.pop_back();
+        std::size_t i = 0;
+        while (i < v.size() && (v[i] == '.' || v[i] == ' ')) ++i;   // prompt dots
+        return v.substr(i);
+    };
+    auto is_value = [](const std::string& l) {
+        if (l == "T." || l == "F.") return true;
+        if (l.empty()) return false;
+        std::size_t i = (l[0] == '-') ? 1 : 0;
+        if (i == l.size()) return false;
+        for (; i < l.size(); ++i) if (!std::isdigit(static_cast<unsigned char>(l[i]))) return false;
+        return true;
+    };
+    std::vector<std::string> lines;
+    {
+        std::istringstream in(transcript);
+        std::string l;
+        while (std::getline(in, l)) lines.push_back(trim(l));
+    }
+    bool ok = true;
+    std::size_t from = 0;
+    for (const char* tbl : {"TWS", "TWT"}) {
+        int good = 0;
+        for (const auto& w : kWant) {
+            const std::string fence = std::string("TW|") + tbl + "|" + w.tag;
+            std::size_t i = from;
+            while (i < lines.size() && lines[i] != fence) ++i;
+            if (i == lines.size()) {
+                std::cout << "CNX_TREEWALK: FAIL -- fence " << fence << " not found (in order).\n";
+                ok = false; continue;
+            }
+            from = i + 1;
+            std::string got;
+            for (std::size_t j = i + 1; j < lines.size() && lines[j].rfind("TW|", 0) != 0; ++j)
+                if (is_value(lines[j])) got += (got.empty() ? "" : " ") + lines[j];
+            if (got == w.seq) { ++good; continue; }
+            std::cout << "CNX_TREEWALK: FAIL -- " << fence << " walked [" << got
+                      << "], expected [" << w.seq << "]\n";
+            ok = false;
+        }
+        std::cout << "CNX_TREEWALK: " << tbl << (std::string(tbl) == "TWS" ? " (SORTED) " : " (BPTREE) ")
+                  << good << "/" << (sizeof(kWant) / sizeof(kWant[0])) << " walks exact\n";
+    }
+    std::cout << "CNX_TREEWALK: " << (ok ? "PASS" : "FAIL") << "\n";
+    return ok;
+}
+
 // 2026-12-14: a RAM (VDISK) posture LOAD reattaches its CNX order.
 bool validate_cnx_ramload(const std::string& transcript)
 {
@@ -8134,6 +8201,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_cdx_seek(transcript);
         case RegressionValidator::CnxSkipOrderV1:
             return validate_cnx_skip_order(transcript);
+        case RegressionValidator::CnxTreeWalkV1:
+            return validate_cnx_tree_walk(transcript);
         case RegressionValidator::BulkNumericV1:
             return validate_bulk_numeric(transcript);
         case RegressionValidator::CnxVdiskV1:

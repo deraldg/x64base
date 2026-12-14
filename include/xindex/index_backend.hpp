@@ -80,6 +80,26 @@ struct IIndexBackend {
         return ValueWalk::Unsupported;
     }
 
+    // ORDER WALKS (2026-12-14 PT, scoping doc section 16). The neutral way for
+    // the order pipeline (order_iterator, logical_nav, order_nav) to walk an
+    // index without casting to a concrete backend. Same answers as walkValue;
+    // the DEFAULT is Unsupported and the caller keeps its own walk.
+    //   walkAll    every record in index order (backward: last to first).
+    //   walkAfter  the records after `from` in index order (backward: the
+    //              records before it, nearest first), `from` itself not
+    //              visited. Unsupported when `from` is not in the index.
+    virtual ValueWalk walkAll(bool backward, const std::function<bool(RecNo)>& visit) const
+    {
+        (void)backward; (void)visit;
+        return ValueWalk::Unsupported;
+    }
+    virtual ValueWalk walkAfter(RecNo from, bool backward,
+                                const std::function<bool(RecNo)>& visit) const
+    {
+        (void)from; (void)backward; (void)visit;
+        return ValueWalk::Unsupported;
+    }
+
     // ENGINE REPORT (B-j). Which in-memory engine serves this index and
     // whether a WORKSPACE LOAD pinned it. Empty and false for a backend with
     // one engine (B-j: shown only where more than one engine is possible).
