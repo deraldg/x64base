@@ -317,9 +317,25 @@ connectors, one row in the website matrix (tag: manual), CMDHELPCHK picks up the
   Retired: `src/ms365/`, `include/dot_talk_m365_integration.hpp`, two unbuilt tests.
 - App registration: "x64base Dottalkpp", client ID `1d547f4e-f063-4165-a0e2-4ddb06fa406b`,
   registered by Derald in his own Default Directory (personal Microsoft account). Supported
-  account types: work, school and personal. Still to do in the portal: Authentication >
-  Mobile and desktop applications, and "Allow public client flows" = Yes. Until then
-  Microsoft answers AADSTS70002, which the helper reports as exit 9 with that fix.
+  account types: work, school and personal. Portal settings it needs: Authentication >
+  Mobile and desktop applications (redirect URI
+  `https://login.microsoftonline.com/common/oauth2/nativeclient`), and "Allow public client
+  flows" = Yes. Both were set by the owner on 2026-12-12 PT (screenshots of the redirect
+  entry: `labtalk/proofs/runs/20261212_m365_app_registration/`). Without them Microsoft
+  answers AADSTS70002, which the helper reports as exit 9 with that fix.
+- How the app was registered (owner, Entra admin centre, 2026-12-12 PT), for anyone who
+  registers their own and sets DOTTALK_M365_CLIENT_ID:
+  1. App registrations > New registration; name it; supported account types = accounts in
+     any organizational directory and personal Microsoft accounts; the redirect URI can be
+     left blank here.
+  2. Copy the Application (client) ID into `m365_app.json` (or DOTTALK_M365_CLIENT_ID).
+  3. Authentication > Add a platform > Mobile and desktop applications > tick the
+     nativeclient URI above.
+  4. Authentication > Settings > "Allow public client flows" = Yes.
+  5. No client secret or certificate. The API permissions tab needs nothing beyond the
+     User.Read entry Entra adds by default: the command asks for each Graph permission at
+     sign-in (User.Read, then Calendars.Read, Mail.Read,
+     Files.Read, Mail.Send through AUTH FOR ...).
 - Publisher verification: an app registered by a personal Microsoft account can never be
   publisher-verified (it needs a work-account registration, a Microsoft AI Cloud Partner
   Program business account and a DNS-verified domain). It is free. Without it, users in other
