@@ -26,13 +26,19 @@ Get-Content D:\code\_bbsd_logs\bbsd.log -Tail 8
 ## 2. Rebuild the daemon
 
 ```
-Stop-ScheduledTask -TaskName 'DotTalkBBSD'          # elevated; frees the exe (else LNK1104)
-cmake --build build --target dottalkpp dottalk_bbsd --config Release
-Start-ScheduledTask -TaskName 'DotTalkBBSD'
+cd D:\code\ccode
+.\start_dtbbsd.ps1 status     # STALE lines say whether the running copy is behind
+.\start_dtbbsd.ps1 rebuild    # Release link while it runs; restarts it if this shell is elevated
+.\start_dtbbsd.ps1 restart    # elevated; only needed when rebuild ran unelevated
 ```
 
-A running daemon locks `dottalk_bbsd.exe`; stop it before building or the link fails with
-`LNK1104: cannot open ... dottalk_bbsd.exe`.
+A running daemon locks `dottalk_bbsd.exe`, so a plain build fails with
+`LNK1104: cannot open ... dottalk_bbsd.exe`. `rebuild` tries the link in place first; on
+LNK1104 it renames the running exe to `dottalk_bbsd.exe.prev-<stamp>` (Windows allows renaming
+a running image) and relinks, so the BBS stays up until the restart. It never deletes the
+moved-aside copies -- the newest is still in use -- and lists them so they can be removed after
+the restart. `Stop-ScheduledTask` alone does NOT free the exe (measured 2026-08-21); `stop`
+also kills the process.
 
 ## 3. Run the CLI over the work data
 

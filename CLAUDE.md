@@ -116,7 +116,13 @@ Detail: `AI_README.md`, "WSL working environment".
 - Runs headless via the **`DotTalkBBSD`** scheduled task (boot trigger, runs as SYSTEM); binds `127.0.0.1:8765` (loopback only).
 - Shares the SAME data root as the CLI: `dottalkpp\data` (launched with `--data D:\code\ccode\dottalkpp\data`).
 - Log: `D:\code\_bbsd_logs\bbsd.log`. Register/start scripts in `D:\code\` (`register-bbsd-startup.ps1`).
-- **Rebuilding the daemon requires KILLING THE PROCESS, from an ELEVATED shell.** A running instance
+- **Rebuild it with `.\start_dtbbsd.ps1 rebuild`** (2026-12-13). It links WHILE THE DAEMON RUNS: on
+  LNK1104 it renames the running exe aside (Windows allows renaming a running image, not
+  overwriting it) and relinks, so the only downtime is the restart. Elevated, it restarts too;
+  unelevated, it says loudly that the old copy is still serving. `status` reports STALE when the
+  running daemon predates its exe or the exe predates xbase/memo/xindex.lib -- `build.ps1` skips
+  this target (OI-022), so after any engine build expect STALE until you rebuild.
+- **Stopping the daemon requires KILLING THE PROCESS, from an ELEVATED shell** (`start_dtbbsd.ps1 stop` does both). A running instance
   locks `dottalk_bbsd.exe` (LNK1104 on build otherwise). `Stop-ScheduledTask -TaskName 'DotTalkBBSD'`
   alone is NOT enough and this line used to say it was: it stops what the scheduler still tracks,
   returns success, and leaves the process running. Measured 2026-08-21, two builds in a row still

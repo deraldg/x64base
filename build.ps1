@@ -355,8 +355,8 @@ if (Test-Path $CacheFile) {
 if ($BbsdConfigured -and ($Targets -notcontains 'dottalk_bbsd')) {
   Write-Host ">>> NOT BUILT HERE: dottalk_bbsd -- configured ON, deliberately outside this build."
   Write-Host ">>>   A running daemon holds its own exe open, so building it here would fail"
-  Write-Host ">>>   for anyone with it up. Prove it yourself when you touch it:"
-  Write-Host (">>>   cmake --build " + $BuildDir + " --config " + $Config + " --target dottalk_bbsd")
+  Write-Host ">>>   for anyone with it up. Relink it while it runs, and restart it:"
+  Write-Host ">>>   .\start_dtbbsd.ps1 rebuild     (then .\start_dtbbsd.ps1 status to check)"
 }
 
 Write-Host ">>> NOT BUILT HERE: memo_zoo -- the AIF-070 memo zoo stress harness."
