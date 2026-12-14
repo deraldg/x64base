@@ -267,7 +267,8 @@ enum class RegressionValidator {
     ScriptLookupV1,      // 2026-12-09 AIF-145: one script search order, SCRIPTS per workspace
     DtschemaWriteV1,     // 2026-12-13 DTSCHEMA 4 PR 2: the writer emits DTSCHEMA 4 + KIND
     DtschemaEngineV1,    // 2026-12-14 B-j: engine= on CNX AREA lines, pinned on LOAD
-    CnxSeekTreeV1        // 2026-12-14 tree-direct SEEK: SORTED and BPTREE answer alike
+    CnxSeekTreeV1,       // 2026-12-14 tree-direct SEEK: SORTED and BPTREE answer alike
+    CnxRamLoadV1         // 2026-12-14 a RAM posture LOAD reattaches its CNX
 };
 
 struct RegressionSpec {
@@ -391,7 +392,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 143> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 144> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -562,6 +563,15 @@ constexpr std::array<RegressionSpec, 143> kRegressionSpecs{{
         false,
         RegressionValidator::CnxSeekTreeV1,
         true    // INDEXSEEK and INDEXENGINE lines are routed
+    },
+    {
+        "CNX_RAMLOAD",
+        "cnx_ramload_regression.dts",
+        "A RAM POSTURE COMES BACK WITH ITS CNX ORDER (2026-12-14, owner 'yes' to the fix found while building B-j). WORKSPACE LOAD tested each AREA line's index with std::filesystem, which cannot see the in-process ramfs, so a workspace saved from VDISK tables reopened them with NO order and said nothing: the order returned only at the next SET ORDER, edits in between were not indexed, and B-j's engine pin had no backend to land on. The index lookup, attach_workspace_index and open_into_area now ask ramfs for RAM paths (index_file_exists), and an AREA line whose index still does not attach prints '! AREA n (slot s): index not attached (...)'. CnxRamLoadV1 grades five exact true markers read straight after LOAD with no SET ORDER in between -- rows loaded (RL_G0), GO TOP and GO BOTTOM follow LNAME (RL_T1/T2), an APPEND is placed by the live index (RL_T3), and after CLOSE and reopen in RAM the appended row is still first (RL_T4) -- and, from the transcript, that the area loaded pinned BPTREE under a SORTED session and that no 'index not attached' warning appeared. MEASURED BEFORE THE FIX (2026-12-14, Linux): RL_T1, T2, T3 and T4 false and the pin missing; RL_G0 true. RAM only, VDISK UNMOUNT at both ends; leaves DATA/tmp/rl_ram.dtschema; mints no catalog row; leaves SET INDEXENGINE at SORTED. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::CnxRamLoadV1,
+        true    // INDEXENGINE lines are routed
     },
     {
         "DTSCHEMA_READ",
@@ -7666,6 +7676,32 @@ bool validate_cnx_seek_tree(const std::string& transcript)
     return ok;
 }
 
+// 2026-12-14: a RAM (VDISK) posture LOAD reattaches its CNX order.
+bool validate_cnx_ramload(const std::string& transcript)
+{
+    bool ok = true;
+    const std::size_t at = transcript.find("RL-LOADED");
+    if (at == std::string::npos ||
+        transcript.find("INDEXENGINE AREA: BPTREE (pinned by WORKSPACE LOAD)", at) == std::string::npos) {
+        std::cout << "CNX_RAMLOAD: FAIL -- after LOAD the area was not pinned BPTREE "
+                     "(no CNX backend attached to pin).\n";
+        ok = false;
+    }
+    if (transcript.find("index not attached") != std::string::npos) {
+        std::cout << "CNX_RAMLOAD: FAIL -- LOAD reported an index that did not attach.\n";
+        ok = false;
+    }
+    static constexpr std::array<const char*, 5> kExpected = {{
+        "RL_G0_rows_loaded",
+        "RL_T1_top_is_A_without_set_order",
+        "RL_T2_bottom_is_C",
+        "RL_T3_append_placed_by_live_index",
+        "RL_T4_append_survived_reopen"
+    }};
+    const bool markers = validate_true_marker_contract(transcript, "CNX_RAMLOAD", "RL_", kExpected);
+    return ok && markers;
+}
+
 bool validate_rel_save_load(const std::string& transcript)
 {
     static constexpr std::array<const char*, 8> kT1 = {{
@@ -7957,6 +7993,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_dtschema_engine(transcript);
         case RegressionValidator::CnxSeekTreeV1:
             return validate_cnx_seek_tree(transcript);
+        case RegressionValidator::CnxRamLoadV1:
+            return validate_cnx_ramload(transcript);
         case RegressionValidator::BulkNumericV1:
             return validate_bulk_numeric(transcript);
         case RegressionValidator::CnxVdiskV1:

@@ -423,3 +423,21 @@ would need a new container or posture version, and M-B waits for benchmarks.
 - Still to do: SKIP / SCAN / GO TOP still refresh the permutation once after
   edits (order_iterator reads document()); walking the tree there is the step
   after BPTBULK.
+
+## 12. RAM posture LOAD reattaches its CNX (2026-12-14 PT, owner "yes")
+
+- Found while building B-j (section 10). WORKSPACE LOAD tested an AREA line's
+  index with std::filesystem in three places (the index resolver,
+  attach_workspace_index, open_into_area). The in-process ramfs is invisible
+  to it, so a VDISK table reloaded with NO order and nothing was printed: the
+  order came back at the next SET ORDER, edits before that were not indexed,
+  and the B-j pin had no backend to land on.
+- Fix (src/cli/cmd_workspace.cpp): `index_file_exists` asks ramfs for RAM
+  paths and the OS otherwise; all three sites use it. An AREA line whose
+  index still does not attach now prints `! AREA n (slot s): index not
+  attached (...)` instead of passing silently.
+- Spec CNX_RAMLOAD (CnxRamLoadV1, array 144): five true markers read straight
+  after LOAD with no SET ORDER, plus the BPTREE pin and the absence of the
+  warning. Before the fix (Linux, same day): RL_T1..T4 false, no pin.
+- Linux g++ 13: CNX_RAMLOAD, DTSCHEMA_ENGINE, DTSCHEMA_WRITE, DTSCHEMA_READ,
+  CNX_VDISK, CNXSEEKTREE, CNXENGINE PASS; curated suite 24 of 39, unchanged.
