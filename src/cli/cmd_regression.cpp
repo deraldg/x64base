@@ -271,7 +271,8 @@ enum class RegressionValidator {
     CnxRamLoadV1,        // 2026-12-14 a RAM posture LOAD reattaches its CNX
     CdxSeekV1,           // 2026-12-14 SEEK/INDEXSEEK under CDX through IIndexBackend::walkValue
     CnxSkipOrderV1,      // 2026-12-14 SKIP / ERSATZ under CNX follow the index's own order
-    CnxTreeWalkV1        // 2026-12-14 SKIP / GO TOP under a BPTREE CNX order walk the tree
+    CnxTreeWalkV1,       // 2026-12-14 SKIP / GO TOP under a BPTREE CNX order walk the tree
+    IndexContractV1      // 2026-12-14 one answer table across every index container/engine pair
 };
 
 struct RegressionSpec {
@@ -395,7 +396,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 147> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 148> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -602,6 +603,15 @@ constexpr std::array<RegressionSpec, 147> kRegressionSpecs{{
         false,
         RegressionValidator::CnxTreeWalkV1,
         false
+    },
+    {
+        "INDEX_CONTRACT",
+        "index_contract_regression.dts",
+        "ONE ANSWER TABLE FOR EVERY INDEX CONTAINER/ENGINE PAIR (2026-12-14 PT, owner card 'Suite first, own PR'; index object rulings I-a..I-h). The index object (IndexManager + IIndexBackend) allows CNX under SORTED and BPTREE, CDX on disk (LMDB) and CDX in RAM (native CDX-V64). One fixture and one literal command block run on each (ICS, ICB, ICD, ICR) and IndexContractV1 grades every row against one table: walks GO TOP / GO BOTTOM / SKIP n / SKIP -n ascending and DESC, SEEK hit / duplicate / miss with NEAR OFF and ON / past end on a character tag and a numeric tag with negatives, a date-tag walk, the walks and a SEEK after a REPLACE, an APPEND and a DELETE with no rebuild, under SET DELETED OFF, after CLOSE and reopen, after each pair's own builder (CNX REBUILD, BUILDLMDB, REINDEX CDX), and after an ADDTAG on the built index (the first tag must survive). The owner ruled the same day that the CNX and CDX builders and maintainers are curriculum: this spec is where their correctness on every pair is graded. A new backend or engine is one block and one column, not a new spec. Answers recorded on development 07b15809 before any index-object change. MARKED CELLS, graded as they are today and listed by the validator: RAM CDX ignores SET NEAR ON, and RAM CDX does not maintain itself on edits (its order is the pre-edit one). Measured: a deleted record is absent from the order on every pair under SET DELETED OFF. Not yet covered: the engine/pin report and NULL keys. Disk tables erased at both ends, VDISK unmounted; leaves SET INDEXENGINE SORTED, SET NEAR OFF, SET DELETED ON; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::IndexContractV1,
+        true    // SEEK near/not-found lines are routed
     },
     {
         "DTSCHEMA_READ",
@@ -7878,6 +7888,97 @@ bool validate_cnx_tree_walk(const std::string& transcript)
     return ok;
 }
 
+// 2026-12-14 PT: one answer table across every index container/engine pair.
+bool validate_index_contract(const std::string& transcript)
+{
+    // The common answer: every pair gives it unless a marked cell says otherwise.
+    struct Row { const char* row; const char* seq; };
+    static const Row kCommon[] = {
+        {"R1.1", "5 2 3 1 4 6 T."}, {"R1.2", "6 4 1 3 2 5"},   {"R1.3", "1 2"},
+        {"R2.1", "6 4 1 3 2 5 T."}, {"R2.2", "5 2 3 1 4 6"},
+        {"R3.1", "1 T."},  {"R3.2", "2 6"},  {"R3.3", "F. T."}, {"R3.4", "F. 5"},
+        {"R3.5", "F. T."}, {"R3.6", "3 1 4"},
+        {"R8.1", "6 4 2 1 5 3 T."},
+        {"R4.1", "6 5 3 7 1 4 T."}, {"R4.2", "4 1 7 3 5 6"},   {"R4.3", "T. 7"},
+        {"R5.1", "6 5 3 7 1 4 T."}, {"R5.2", "4 1 7 3 5 6 6"},
+        {"R6.1", "6 5 3 7 1 4 T."},
+        {"R9.1", "6 5 3 7 1 4 T."}, {"R9.2", "T. 7"},
+        {"R10.1", "1 3 4 5 6 7 T."}, {"R10.2", "6 5 3 7 1 4 T."},
+    };
+    // Marked cells: where a pair differs today, recorded as it is, with why.
+    // Each is a known difference for the index object to close; a change
+    // that closes one must update its cell here.
+    struct Mark { const char* tbl; const char* row; const char* seq; const char* why; };
+    static const Mark kMarked[] = {
+        {"ICR", "R3.4", "F.",             "RAM CDX ignores SET NEAR ON (Not found, lands at EOF)"},
+        {"ICR", "R4.1", "5 3 1 4 6 T.",   "RAM CDX does not maintain on edits (pre-edit order)"},
+        {"ICR", "R4.2", "6 4 1 3 5 5",    "RAM CDX does not maintain on edits (pre-edit order)"},
+        {"ICR", "R5.1", "5 2 3 1 4 6 T.", "RAM CDX does not maintain on edits (pre-edit order)"},
+        {"ICR", "R5.2", "6 4 1 3 2 5 5",  "RAM CDX does not maintain on edits (pre-edit order)"},
+        {"ICR", "R6.1", "5 3 1 4 6 T.",   "RAM CDX does not maintain on edits (pre-edit order)"},
+    };
+    struct Pair { const char* tbl; const char* label; };
+    static const Pair kPairs[] = {
+        {"ICS", "CNX SORTED"}, {"ICB", "CNX BPTREE"}, {"ICD", "CDX disk"}, {"ICR", "CDX RAM"},
+    };
+    auto trim = [](std::string v) {
+        while (!v.empty() && (v.back() == '\r' || v.back() == ' ')) v.pop_back();
+        std::size_t i = 0;
+        while (i < v.size() && (v[i] == '.' || v[i] == ' ')) ++i;   // prompt dots
+        return v.substr(i);
+    };
+    auto is_value = [](const std::string& l) {
+        if (l == "T." || l == "F.") return true;
+        if (l.empty()) return false;
+        std::size_t i = (l[0] == '-') ? 1 : 0;
+        if (i == l.size()) return false;
+        for (; i < l.size(); ++i) if (!std::isdigit(static_cast<unsigned char>(l[i]))) return false;
+        return true;
+    };
+    std::vector<std::string> lines;
+    {
+        std::istringstream in(transcript);
+        std::string l;
+        while (std::getline(in, l)) lines.push_back(trim(l));
+    }
+    bool ok = true;
+    std::size_t from = 0;
+    int marked_seen = 0;
+    for (const auto& p : kPairs) {
+        int good = 0;
+        for (const auto& r : kCommon) {
+            const char* want = r.seq;
+            const char* why = nullptr;
+            for (const auto& m : kMarked)
+                if (std::string(m.tbl) == p.tbl && std::string(m.row) == r.row) { want = m.seq; why = m.why; }
+            const std::string fence = std::string("IC|") + p.tbl + "|" + r.row;
+            std::size_t i = from;
+            while (i < lines.size() && lines[i] != fence) ++i;
+            if (i == lines.size()) {
+                std::cout << "INDEX_CONTRACT: FAIL -- fence " << fence << " not found (in order).\n";
+                ok = false; continue;
+            }
+            from = i + 1;
+            std::string got;
+            for (std::size_t j = i + 1; j < lines.size() && lines[j].rfind("IC|", 0) != 0; ++j)
+                if (is_value(lines[j])) got += (got.empty() ? "" : " ") + lines[j];
+            if (got == want) {
+                ++good;
+                if (why) { ++marked_seen; std::cout << "INDEX_CONTRACT: marked " << p.label << " " << r.row << ": " << why << "\n"; }
+                continue;
+            }
+            std::cout << "INDEX_CONTRACT: FAIL -- " << p.label << " " << r.row << " answered [" << got
+                      << "], expected [" << want << "]" << (why ? " (marked cell)" : "") << "\n";
+            ok = false;
+        }
+        std::cout << "INDEX_CONTRACT: " << p.label << " " << good << "/"
+                  << (sizeof(kCommon) / sizeof(kCommon[0])) << " rows exact\n";
+    }
+    std::cout << "INDEX_CONTRACT: " << marked_seen << " marked cell(s) hold as recorded\n";
+    std::cout << "INDEX_CONTRACT: " << (ok ? "PASS" : "FAIL") << "\n";
+    return ok;
+}
+
 // 2026-12-14: a RAM (VDISK) posture LOAD reattaches its CNX order.
 bool validate_cnx_ramload(const std::string& transcript)
 {
@@ -8203,6 +8304,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_cnx_skip_order(transcript);
         case RegressionValidator::CnxTreeWalkV1:
             return validate_cnx_tree_walk(transcript);
+        case RegressionValidator::IndexContractV1:
+            return validate_index_contract(transcript);
         case RegressionValidator::BulkNumericV1:
             return validate_bulk_numeric(transcript);
         case RegressionValidator::CnxVdiskV1:
