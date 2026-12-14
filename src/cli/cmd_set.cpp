@@ -58,6 +58,9 @@
 //   SET INDEXTXN
 //   SET INDEXTXN ON
 //   SET INDEXTXN OFF
+//   SET INDEXENGINE
+//   SET INDEXENGINE TO SORTED
+//   SET INDEXENGINE TO BPTREE
 //   SET CASE ON
 //   SET CASE OFF
 //   SET NEAR ON
@@ -97,6 +100,11 @@
 //   CDX/LMDB tags current incrementally, which SQLSEL's index-driven WHERE
 //   relies on. OFF (or DOTTALK_INDEX_TXN=0/N/F at startup) restores the legacy
 //   batch rebuild (BUILDLMDB / REBUILD / REINDEX) and SQLSEL scans instead.
+//   SET INDEXENGINE (default SORTED) chooses the in-memory structure that keeps
+//   a CNX order current for the session: SORTED (permutation, binary search) or
+//   BPTREE (session B+tree, O(log n) per edit). Read when an order is attached;
+//   files are identical either way (ruling B-i, 2026-12-13).
+//   DOTTALK_INDEX_ENGINE=BPTREE at startup sets the initial value.
 //   SET may mutate table-buffer, order, path, relation, filter, and output state depending on the option.
 //   SET ERRORSTOP [TO] <severity> is the compatibility form of STOP_ON_ERROR; it sets the
 //   DotScript stop-on-error threshold (OFF|WARNING|ERROR), mutating errorstop policy only,
@@ -127,6 +135,10 @@
 #include "workarea_util.hpp"
 #include "xbase.hpp"
 #include "xbase/workspace_membership.hpp"   // SET RECURSION (AIF-078 stage 3)
+#include "xindex/index_engine.hpp"   // SET INDEXENGINE (B+tree reuse step 3)
+#if DOTTALK_HAS_XINDEX
+#include "xindex/attach.hpp"           // B-j: the current area's engine + pin
+#endif
 
 #include <algorithm>
 #include <cctype>
@@ -1652,6 +1664,83 @@ void cmd_SET(xbase::DbArea& A, std::istringstream& args) {
         }
         S.index_txn_on.store(on);
         cli::cmdout::print_line(std::string("SET INDEXTXN: ") + (on ? "ON" : "OFF"));
+        return;
+    }
+
+    // SET INDEXENGINE [TO] SORTED|BPTREE  (B+tree reuse step 3, ruling B-i)
+    // Session setting. SORTED is the default and is what CNX has always done.
+    // BPTREE keeps each CNX tag's order in a session B+tree, so an edit costs
+    // O(log n) instead of an O(n) permutation copy. The CNX file is the same
+    // RUN1 permutation either way; nothing is recorded. Read when an order is
+    // attached (USE, SET ORDER), so one session can time a table both ways.
+    // @dottalk.subusage v1
+    // parent: SET
+    // sub: INDEXENGINE
+    // category: index
+    // tier: public
+    // status: candidate
+    // disp-style: inline
+    // handler: cmd_SET
+    // usage-access: SET USAGE
+    // summary:
+    //   Choose the in-memory structure that keeps a CNX order current for the
+    //   session: SORTED (default; sorted permutation, binary search) or BPTREE
+    //   (session B+tree). Takes effect at the next order attach. Files and
+    //   results are identical either way; only the cost of an edit differs.
+    //   WORKSPACE SAVE records each CNX area's engine (engine=) and WORKSPACE
+    //   LOAD pins that area to it; the bare form also shows the current area.
+    // usage:
+    //   SET INDEXENGINE
+    //   SET INDEXENGINE TO SORTED|BPTREE
+    //   SET INDEXENGINE USAGE|HELP|?
+    if (opt == "INDEXENGINE") {
+        auto status = [&A](xindex::engine::IndexEngine e) {
+            cli::cmdout::print_message(
+                dottalk::helpdata::MessageId::SetIndexEngineStatusText,
+                {{"state", xindex::engine::name(e)}});
+#if DOTTALK_HAS_XINDEX
+            // B-j: a WORKSPACE LOAD can pin one area to the engine its posture
+            // recorded, so the session setting alone no longer says what the
+            // current area runs. One line, only when the area has a CNX order.
+            try {
+                if (auto* im = xindex::manager_if_attached(A)) {
+                    const auto* be = im->backend();
+                    const std::string eng = be ? be->engineName() : std::string{};
+                    if (!eng.empty()) {
+                        cli::cmdout::print_line(
+                            "INDEXENGINE AREA: " + eng
+                            + (be->enginePinned() ? " (pinned by WORKSPACE LOAD)" : ""));
+                    }
+                }
+            } catch (...) {}
+#endif
+        };
+        std::string tok;
+        if (!(args >> tok)) {
+            status(xindex::engine::get());
+            return;
+        }
+        std::string up = up_copy(tok);
+        if (up == "USAGE" || up == "HELP" || up == "?") {
+            cli::cmdout::print_message(dottalk::helpdata::MessageId::SetIndexEngineUsageText);
+            return;
+        }
+        if (up == "TO") {
+            if (!(args >> tok)) {
+                cli::cmdout::print_message(dottalk::helpdata::MessageId::SetIndexEngineUsageText);
+                return;
+            }
+            up = up_copy(tok);
+        }
+        if (up == "SORTED") {
+            xindex::engine::set(xindex::engine::IndexEngine::Sorted);
+        } else if (up == "BPTREE") {
+            xindex::engine::set(xindex::engine::IndexEngine::Bptree);
+        } else {
+            cli::cmdout::print_message(dottalk::helpdata::MessageId::SetIndexEngineUsageText);
+            return;
+        }
+        status(xindex::engine::get());
         return;
     }
 

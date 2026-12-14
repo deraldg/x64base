@@ -120,10 +120,14 @@ def shape(path):
                     areas += 1
                 elif u.startswith('RELATION '):
                     rels += 1
-                elif u.startswith('DTSHEMA '):
+                elif u.startswith('DTSCHEMA ') or u.startswith('DTSHEMA '):
+                    # DTSCHEMA 4, or the old DTSHEMA 1-3 spelling (2026-12-13).
                     try:
-                        ver = int(u.split()[1])
-                    except (IndexError, ValueError):
+                        word, num = u.split()[:2]
+                        ver = int(num)
+                    except ValueError:
+                        ver = 0
+                    if ver < 1 or ver > (4 if word == 'DTSCHEMA' else 3):
                         ver = 0
     except OSError:
         return None

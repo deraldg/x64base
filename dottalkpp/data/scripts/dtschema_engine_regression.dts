@@ -1,0 +1,109 @@
+* dtschema_engine_regression.dts -- DTSCHEMA_ENGINE (ruling B-j, owner
+* 2026-12-13: "yes but only where more than one engine is possible"; card
+* "CNX areas, always").
+*
+* CNX is the one index type with a choice of in-memory engine (SET INDEXENGINE
+* TO SORTED|BPTREE), so every CNX AREA line a WORKSPACE SAVE writes now ends
+* "| engine=SORTED" or "| engine=BPTREE": the engine THAT AREA runs, not the
+* session setting. WORKSPACE LOAD pins that area to it. The pin lives on the
+* area's index manager, so SET ORDER (which reopens the CNX backend) keeps it;
+* it dies with the table. A CNX AREA line with no engine= (every file written
+* before B-j) loads SORTED; an unknown word warns and leaves the area to the
+* session setting.
+*
+* HOW IT IS GRADED (validate_dtschema_engine). Files: tmp/dte_tree must carry
+* engine=BPTREE, tmp/dte_pinned engine=BPTREE (saved from the pinned area while
+* the SESSION said SORTED), tmp/dte_sorted engine=SORTED. Transcript: after
+* each fence below, the bare SET INDEXENGINE must print the session state and
+* the area line named in the validator. Values: DTE_T1/T2 show the pinned tree
+* still maintains order after an APPEND.
+*
+* Fixtures: workspaces/fixtures/dtschema/dte_absent and dte_badword (frozen).
+* RESIDUE: DATA/tmp/dte_tree.dtschema, dte_pinned.dtschema, dte_sorted.dtschema
+* (overwritten each run). DTEA is erased at both ends. Mints no catalog row.
+* Leaves SET INDEXENGINE at SORTED.
+
+SET ECHO OFF
+STOP_ON_ERROR OFF
+CLOSE ALL
+ERASE DTEA CONFIRM
+FORMULA "DTE-BEGIN"
+SET INDEXENGINE TO BPTREE
+CREATE X64 DTEA (RID N(6), LNAME C(12))
+APPEND
+REPLACE RID WITH 1
+REPLACE LNAME WITH "C"
+APPEND
+REPLACE RID WITH 2
+REPLACE LNAME WITH "A"
+APPEND
+REPLACE RID WITH 3
+REPLACE LNAME WITH "D"
+APPEND
+REPLACE RID WITH 4
+REPLACE LNAME WITH "B"
+CNX CREATE
+CNX ADDTAG LNAME
+CNX ADDTAG RID
+REBUILD
+SET CNX
+SET ORDER TAG LNAME
+WORKSPACE SAVE tmp/dte_tree
+
+SET INDEXENGINE TO SORTED
+WORKSPACE CLOSE
+WORKSPACE LOAD tmp/dte_tree
+SELECT DTEA
+FORMULA "DTE-P1-LOADED"
+SET INDEXENGINE
+SET ORDER TAG RID
+FORMULA "DTE-P1-REORDERED"
+SET INDEXENGINE
+APPEND
+REPLACE RID WITH 0
+REPLACE LNAME WITH "E"
+GO TOP
+? "DTE_T1_pinned_tree_keeps_rid_order:" + (RID = 0)
+SET ORDER TAG LNAME
+GO BOTTOM
+? "DTE_T2_pinned_tree_keeps_lname_order:" + (ALLTRIM(LNAME) == "E")
+WORKSPACE SAVE tmp/dte_pinned
+
+WORKSPACE CLOSE
+CLOSE ALL
+USE DTEA
+SET CNX
+SET ORDER TAG LNAME
+WORKSPACE SAVE tmp/dte_sorted
+SET INDEXENGINE TO BPTREE
+WORKSPACE CLOSE
+WORKSPACE LOAD tmp/dte_sorted
+SELECT DTEA
+FORMULA "DTE-P3-LOADED"
+SET INDEXENGINE
+
+WORKSPACE CLOSE
+CLOSE ALL
+USE DTEA
+SET CNX
+SET ORDER TAG LNAME
+FORMULA "DTE-P4-REOPENED"
+SET INDEXENGINE
+
+WORKSPACE CLOSE
+WORKSPACE LOAD workspaces/fixtures/dtschema/dte_absent
+SELECT DTEA
+FORMULA "DTE-P5-ABSENT"
+SET INDEXENGINE
+
+WORKSPACE CLOSE
+WORKSPACE LOAD workspaces/fixtures/dtschema/dte_badword
+SELECT DTEA
+FORMULA "DTE-P6-BADWORD"
+SET INDEXENGINE
+
+SET INDEXENGINE TO SORTED
+WORKSPACE CLOSE
+CLOSE ALL
+ERASE DTEA CONFIRM
+FORMULA "DTE-END"

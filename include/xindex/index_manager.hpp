@@ -79,6 +79,17 @@ public:
     IIndexBackend* backend() noexcept { return backend_.get(); }
     const IIndexBackend* backend() const noexcept { return backend_.get(); }
 
+    // Ruling B-j (owner 2026-12-13): WORKSPACE LOAD pins THIS AREA's CNX
+    // container to the engine its posture recorded (`engine=` on the AREA
+    // line). The pin lives here, on the area's manager, and not on the
+    // backend, because SET ORDER closes and reopens the backend on every tag
+    // change; every openCnx of the SAME container re-applies it. Opening a
+    // different container clears it, and it dies with the manager when the
+    // table closes. Under it the session's SET INDEXENGINE does not reach
+    // this area.
+    void pinCnxEngine(const std::string& cnx_path, bool bptree);
+    int  cnxEnginePin() const noexcept { return pin_engine_; }   // -1, 0 SORTED, 1 BPTREE
+
     // Capability passthrough -- see IIndexBackend::maintainsIncrementally.
     // Ask THIS, not isCdx()/isCnx(), when deciding between incremental
     // maintenance and a rebuild.
@@ -135,6 +146,14 @@ public:
                                 const DeleteSnapshot& after,
                                 RecNo rec);
     bool apply_insert_snapshot(const DeleteSnapshot& snap, RecNo rec);
+
+    // Order generation (2026-12-14 PT, scoping doc section 15): counts every
+    // index mutation through this manager (insert, replace, delete snapshot)
+    // and every backend close/reopen. A cache of the order's record list
+    // (order_nav's SKIP cache) is current only while this has not moved;
+    // REPLACE changes the order without changing RECCOUNT(), so the record
+    // count alone cannot tell.
+    std::uint64_t orderGeneration() const noexcept { return edits_; }
 
     // ---- Bulk write batching (CDX only) -----------------------------------
     // Batches per-row erase/upsert index writes into one LMDB transaction for a
@@ -208,7 +227,11 @@ private:
     std::unique_ptr<IIndexBackend> backend_{};
     std::string container_path_{};
     std::string tag_upper_{};
+    std::string pin_path_{};        // B-j: container the engine pin is for
+    int         pin_engine_{-1};    // B-j: -1 none, 0 SORTED, 1 BPTREE
+    std::uint64_t edits_{0};        // orderGeneration()
 
+    void apply_engine_pin_();
     static std::string to_upper_copy_ascii_(std::string s);
 };
 

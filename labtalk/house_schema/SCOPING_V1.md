@@ -111,7 +111,7 @@ CSV export later.
 - **S1** The bundle: 12 DDL files, feed generator from the zip (with the e-mail rewrite), build .dts, proof .dts, README with credits. Linux proof in the cloud; Grimwood check script for MSVC.
 - **S2** Registry wiring: `dataset.house.*` ids, `database_ecology.yaml` rows, labs/lessons retarget (after PR 138).
 - **S3** SYSORG mirror script (owner-run), per ruling H-m: engine `USER ORG ADD ... TYPE ... PARENT` and `USER ORG RETIRE`.
-- **S4** Moodle sandbox seed generator from the house schema.
+- **S4** Moodle sandbox seed generator from the house schema: `house_bundle.py moodle` + `moodle_sandbox.sh house-seed` (Moodle's tool_uploadcourse / tool_uploaduser).
 - **S5** LTI launch-user map; manual and site page (site waits for owner review).
 
 ## 6. Questions for the owner (answered 2026-12-13 PT)

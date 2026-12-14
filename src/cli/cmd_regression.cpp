@@ -146,6 +146,8 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
+#include <map>
 #include <optional>
 #include <cstddef>
 #include <ctime>
@@ -164,6 +166,7 @@
 #include <vector>
 
 #include "common/path_state.hpp"
+#include "dottalk/dtschema.hpp"      // DTSCHEMA 4: DTSCHEMA_WRITE reads saved headers
 #include "cli/path_resolver.hpp"
 #include "shell_api.hpp"
 #include "textio.hpp"
@@ -253,6 +256,8 @@ enum class RegressionValidator {
     CnxVdiskV1,          // 2026-12-08 DEV-43 F7: CNX on the vdisk
     CnxAddtagV1,         // 2026-12-08 DEV-43 F8: ADDTAG on a built container
     CnxSeekV1,           // 2026-12-08 DEV-43 s9: keyed SEEK/INDEXSEEK under CNX
+    CnxEngineV1,         // 2026-12-13 SET INDEXENGINE: SORTED vs BPTREE give one order
+    IndexBenchV1,        // 2026-12-13 INDEXBENCH rows land in IDXBENCH (B-k)
     IdxOracleV1,         // 2026-12-08 IDX sort lab: CNX as the ordering oracle
     IdxAlgoV1,           // 2026-12-08 IDX sort lab: one graded spec per algorithm
     IdxRunLogV1,         // 2026-12-08 IDX sort lab: the IDXRUNS run table
@@ -261,7 +266,14 @@ enum class RegressionValidator {
     ImportsqlIsoV1,      // 2026-12-08 Chinook: IMPORTSQL ISO D/T, all-or-nothing
     TableFileSetV1,      // 2026-12-08 ERASE family ownership; memo store travels
     SetVerboseSqlselV1,  // 2026-12-09 SET VERBOSE; SQLSEL 01S07 note quiet by default
-    ScriptLookupV1       // 2026-12-09 AIF-145: one script search order, SCRIPTS per workspace
+    ScriptLookupV1,      // 2026-12-09 AIF-145: one script search order, SCRIPTS per workspace
+    DtschemaWriteV1,     // 2026-12-13 DTSCHEMA 4 PR 2: the writer emits DTSCHEMA 4 + KIND
+    DtschemaEngineV1,    // 2026-12-14 B-j: engine= on CNX AREA lines, pinned on LOAD
+    CnxSeekTreeV1,       // 2026-12-14 tree-direct SEEK: SORTED and BPTREE answer alike
+    CnxRamLoadV1,        // 2026-12-14 a RAM posture LOAD reattaches its CNX
+    CdxSeekV1,           // 2026-12-14 SEEK/INDEXSEEK under CDX through IIndexBackend::walkValue
+    CnxSkipOrderV1,      // 2026-12-14 SKIP / ERSATZ under CNX follow the index's own order
+    CnxTreeWalkV1        // 2026-12-14 SKIP / GO TOP under a BPTREE CNX order walk the tree
 };
 
 struct RegressionSpec {
@@ -385,7 +397,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 136> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 148> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -530,6 +542,76 @@ constexpr std::array<RegressionSpec, 136> kRegressionSpecs{{
         true,
         RegressionValidator::WorkspacePersistenceV1,
         true // Capture routed operation evidence as well as value markers.
+    },
+    {
+        "DTSCHEMA_WRITE",
+        "dtschema_write_regression.dts",
+        "DTSCHEMA 4 WRITE SIDE (owner ruling 2026-12-13, DTSCHEMA 4 plan rulings S-a/S-c/S-d; PR 2 of 3). Every WORKSPACE SAVE writes the right spelling and names its kind: line one DTSCHEMA 4, line two KIND DEFINITION (bare SAVE or V2) or KIND SESSION (V3); the catalog FMT of a posture row is DTSCHEMA 4 (older rows keep DTSHEMA 2/3: the catalog is append-only, S-f). Every path that inserts lines under the header must put them AFTER the KIND line, because a v4 reader refuses a file whose line two is not KIND: the WSID stamp (file and memo), the memo->RAM re-point and the MINIDB->RAM re-point (dottalk/dtschema.hpp header_block_end). GRADED: the validator reads DATA/tmp/dtw4_def, dtw4_v2 and dtw4_ses .dtschema from disk -- each must be written by THIS run (modified within the last 15 minutes, so a stale file cannot pass), start DTSCHEMA 4 / KIND DEFINITION|SESSION / WSID F..., and parse as v4 with the right kind through the shared reader. Then ten markers BY VALUE: the three files, a definition memo, a session memo, the session memo hydrated to RAM, and a MINIDB container hydrated to RAM each LOAD back with STUDENTS open and rows (RECCOUNT() > 0, not a field test -- with no table open a bare field name evaluates as its own text, measured 2026-12-13), and the catalog rows read FMT DTSCHEMA 4, DTSCHEMA 4 and MINIDB 1. Leaves DATA/tmp/dtw4_*.dtschema (overwritten each run); the four memo saves mint catalog rows, bracketed into the scratch catalog. Explicit-run until soaked.",
+        false,
+        true,   // mints: four memo saves -- bracket it
+        RegressionValidator::DtschemaWriteV1
+    },
+    {
+        "DTSCHEMA_ENGINE",
+        "dtschema_engine_regression.dts",
+        "A CNX AREA LINE RECORDS ITS ENGINE AND LOAD PINS IT (ruling B-j, owner 2026-12-13: 'yes but only where more than one engine is possible'; card 'CNX areas, always'). CNX is the one index type with a choice of in-memory engine (SET INDEXENGINE TO SORTED|BPTREE), so every CNX AREA line a WORKSPACE SAVE writes ends '| engine=SORTED' or '| engine=BPTREE' -- the engine THAT AREA runs, not the session setting; no other index type gets the field. WORKSPACE LOAD pins that area to it; the pin lives on the area's IndexManager, so SET ORDER, which reopens the CNX backend, keeps it, and it dies with the table. A CNX AREA line with no engine= (every file written before B-j) loads SORTED whatever the session says; an unknown word warns and leaves the area to the session setting. DtschemaEngineV1 reads DATA/tmp/dte_tree, dte_pinned and dte_sorted .dtschema from disk (written by THIS run: within 15 minutes) for engine=BPTREE, BPTREE and SORTED -- dte_pinned is saved from the pinned area while the SESSION is SORTED, so it proves the save asks the area; then after six fences the bare SET INDEXENGINE must print the session state and 'INDEXENGINE AREA: ...' exactly: P1 BPTREE pinned under a SORTED session, P1 again after SET ORDER TAG RID, P3 SORTED pinned under a BPTREE session, P4 unpinned BPTREE after the table is closed and reopened, P5 SORTED pinned from the fixture with no engine=, P6 unpinned BPTREE from the fixture with engine=QUICKSORT plus its warning line; and two value markers (DTE_T1/T2) show the pinned tree still maintains both tags across an APPEND. Fixtures workspaces/fixtures/dtschema/dte_absent and dte_badword. Disk table DTEA erased at both ends; leaves DATA/tmp/dte_*.dtschema (overwritten each run); mints no catalog row; leaves SET INDEXENGINE at SORTED. KNOWN AND NOT COVERED: a RAM posture (VDISK) does not re-attach its CNX on LOAD at all, because attach_workspace_index tests the path with std::filesystem; that predates B-j and is why this spec runs on disk. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::DtschemaEngineV1,
+        true    // INDEXENGINE lines are routed (print_message / print_line)
+    },
+    {
+        "CNXSEEKTREE",
+        "cnx_seek_tree_regression.dts",
+        "TREE-DIRECT SEEK (2026-12-14; the owner approved it 2026-12-13 as the first step before INDEXENGINE AUTO). Under SET INDEXENGINE TO BPTREE, SEEK, SET NEAR and INDEXSEEK used to refresh the flat permutation from the session tree after any edit (O(n)) and then binary-search it with about log2(n) record reads, because CNX stores no keys; that is why the tree lost SEEK (48.9 vs 9.3 us at 1M rows on Grimwood) and why its MIXED 90/10 cost about 3 ms per op. They now go through CnxBackend::walkFrom, which takes the bound from the session tree, whose keys are in memory: no refresh and no record reads to find it. Under SORTED, and under BPTREE before the first edit builds a tree, walkFrom is lowerBoundLive plus the permutation, exactly as before. One literal block runs twice in RAM, STS under SORTED and STT under BPTREE, editing before it seeks (a REPLACE, an APPEND, a DELETE, no REBUILD) and after every SET ORDER (which reopens the backend), so every BPTREE seek uses the tree. CnxSeekTreeV1 grades the SEEK or INDEXSEEK line after each of eleven fences on both tables, exactly: a duplicate lands on the lowest recno, a deleted duplicate is skipped, an edited and an appended value are found with no rebuild, the replaced value misses, SET NEAR ascending and descending, a numeric tag, INDEXSEEK exact, SOFT and miss; then both INDEXENGINE states. NOT CLAIMED: SKIP, SCAN and GO TOP still refresh the permutation once after edits; making those walk the tree is a later step. RAM only, VDISK UNMOUNT at both ends; mints no catalog row; leaves SET INDEXENGINE at SORTED. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::CnxSeekTreeV1,
+        true    // INDEXSEEK and INDEXENGINE lines are routed
+    },
+    {
+        "CNX_RAMLOAD",
+        "cnx_ramload_regression.dts",
+        "A RAM POSTURE COMES BACK WITH ITS CNX ORDER (2026-12-14, owner 'yes' to the fix found while building B-j). WORKSPACE LOAD tested each AREA line's index with std::filesystem, which cannot see the in-process ramfs, so a workspace saved from VDISK tables reopened them with NO order and said nothing: the order returned only at the next SET ORDER, edits in between were not indexed, and B-j's engine pin had no backend to land on. The index lookup, attach_workspace_index and open_into_area now ask ramfs for RAM paths (index_file_exists), and an AREA line whose index still does not attach prints '! AREA n (slot s): index not attached (...)'. CnxRamLoadV1 grades five exact true markers read straight after LOAD with no SET ORDER in between -- rows loaded (RL_G0), GO TOP and GO BOTTOM follow LNAME (RL_T1/T2), an APPEND is placed by the live index (RL_T3), and after CLOSE and reopen in RAM the appended row is still first (RL_T4) -- and, from the transcript, that the area loaded pinned BPTREE under a SORTED session and that no 'index not attached' warning appeared. MEASURED BEFORE THE FIX (2026-12-14, Linux): RL_T1, T2, T3 and T4 false and the pin missing; RL_G0 true. RAM only, VDISK UNMOUNT at both ends; leaves DATA/tmp/rl_ram.dtschema; mints no catalog row; leaves SET INDEXENGINE at SORTED. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::CnxRamLoadV1,
+        true    // INDEXENGINE lines are routed
+    },
+    {
+        "CDXSEEK",
+        "cdx_seek_regression.dts",
+        "SEEK UNDER A CDX ORDER, THROUGH THE BACKEND INTERFACE (2026-12-14 PT, owner: gold standard, option b). SEEK and INDEXSEEK used to cast to CdxBackend (seekRecnoUserKey) and CnxBackend (walkFrom); they now ask any index through IIndexBackend::walkValue -- walked from the value's place, known absent, or unsupported -- and fall back to the same linear walk of the order as before. There was no CDX SEEK spec, so this one was written first and its seventeen answers recorded on the binary before the change (Linux, 2026-12-14). CdxSeekV1 grades the SEEK or INDEXSEEK line after each fence, exactly: text duplicates land on the lowest recno, exact hits, a miss with SET NEAR OFF, SET NEAR ON ascending and descending, a numeric tag (30 and 30.00 alike, a negative value, a near numeric), a deleted exact hit falling through to the next live duplicate, INDEXSEEK exact, SOFT, miss and past a deleted duplicate. CNX SEEK keeps its own specs (CNX_SEEK, CNXSEEKTREE). Disk sandbox (dbf/sandbox, indexes/sandbox, lmdb/sandbox), table CDXSK erased at both ends (the harness restores the path slots); needs an LMDB build; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::CdxSeekV1,
+        true    // INDEXSEEK lines are routed
+    },
+    {
+        "CNX_SKIPORDER",
+        "cnx_skip_order_regression.dts",
+        "SKIP FOLLOWS THE INDEX'S OWN ORDER (2026-12-14 PT, owner: gold standard, option c). With SET DELETED OFF, SKIP / GO TOP / GO BOTTOM under a CNX order step through order_nav's record cache, and ERSATZ TOP / BOTTOM and relations through DbTupleStream. Both rebuilt the order themselves by rescanning the table and sorting the keys AS TEXT (so -100 < -10 < -1 < 20 < 5), DbTupleStream ignored DESC, and the cache was keyed only on RECCOUNT() so a REPLACE left it stale. Both now take the order LIST walks (order_collect_recnos_asc, through the backend; reversed for DESC in the stream), and the cache is also keyed on IndexManager::orderGeneration(), which every index insert/replace/delete and backend close moves. One literal block on disk, KSS under SORTED and KST under BPTREE, AMT 5, -10, -1, 5, -100, 20. CnxSkipOrderV1 grades the RID lines after six fences per table exactly: GO TOP + SKIP (5 2 3 1 4 6, then EOF), GO BOTTOM + SKIP -1, DESC GO TOP + SKIP, the walk after a REPLACE moves record 6 to the front, ERSATZ TOP/BOTTOM ascending and DESC, then SET ORDER ... DESCENDING and ASCENDING (accepted as DESC/ASC by the owner's card the same day; they were silently ignored). MEASURED BEFORE THE FIX (Linux, same day): every fence wrong on both engines (K1 5 6 1 4 then at end). Disk sandbox, tables erased at both ends; leaves SET INDEXENGINE at SORTED and SET DELETED ON; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::CnxSkipOrderV1,
+        true    // ERSATZ lines are routed
+    },
+    {
+        "CNX_TREEWALK",
+        "cnx_tree_walk_regression.dts",
+        "SKIP WALKS THE TREE (2026-12-14 PT, owner: \"go\" then \"do it\"). Under a BPTREE CNX order, SKIP steps through the session tree through IIndexBackend::walkAfter (one O(log n) position, then neighbours) instead of streaming the order from the top to find the current record (O(position) per step), and GO TOP / GO BOTTOM / LIST walk it through IIndexBackend::walkAll; SORTED keeps its payload walk; CDX, INX and LMDB walks unchanged; no CNX casts in order_iterator / order_nav. One literal block on disk, TWS under SORTED and TWT under BPTREE, AMT 5, -10, -1, 5, -100, 20. CnxTreeWalkV1 grades the RID lines after nine fences per table exactly: GO TOP + SKIP to EOF, GO BOTTOM + SKIP -1, SKIP 3 / SKIP -2, then after a REPLACE, an APPEND and a DELETE with no rebuild the same walks under SET DELETED ON and OFF, ascending and DESC. The expected answers were RECORDED ON THE BINARY BEFORE THE CHANGE (development 07b15809, Linux) and are identical on both engines: the walk must not change a step. Disk sandbox, tables erased at both ends; leaves SET INDEXENGINE at SORTED and SET DELETED ON; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::CnxTreeWalkV1,
+        false
+    },
+    {
+        "DTSCHEMA_READ",
+        "dtschema_read_regression.dts",
+        "DTSCHEMA 4 READ SIDE (owner ruling 2026-12-13, DTSCHEMA 4 plan rulings S-a/S-b/S-d; PR 1 of 3). The posture header was spelled DTSHEMA (missing C) in every file and catalog row from 2026-07 to 2026-12; version 4 fixes it as DTSCHEMA 4 with a KIND DEFINITION|SESSION line two, read by one shared parser (include/dottalk/dtschema.hpp) that the CLI loader, the GUI workbench and the SQLSEL container sniff all call. This spec proves only the READ side -- nothing in PR 1 writes v4. T1-T6: every header a file on disk can carry still LOADS -- DTSHEMA 1, 2 and 3 (the old spelling, kept frozen on purpose in dottalkpp/data/workspaces/fixtures/dtschema), DTSCHEMA 2, DTSCHEMA 4 / KIND DEFINITION, and DTSCHEMA 4 / KIND SESSION carrying an AREA field this reader does not know (engine=), which is ignored (S-d). T7-T10: refused before anything opens -- DTSHEMA 4 (never existed), DTSCHEMA 5 (newer than the reader), DTSCHEMA 4 with no KIND, DTSCHEMA 4 with an unknown KIND. Graded BY VALUE: after a good LOAD the selected alias is STUDENTS (T6 also reads a SID); after a refused LOAD the selected area is still empty. The parser's edge cases are graded separately by the dottalkpp_dtschema_header_test ctest. Reads dbf/x64 STUDENTS only; writes nothing; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::WorkspaceMarkersV1
     },
     {
         "WORKSPACE_V3",
@@ -1519,6 +1601,24 @@ constexpr std::array<RegressionSpec, 136> kRegressionSpecs{{
         false   // markers and INDEXSEEK lines are std::cout
     },
     {
+        "CNXENGINE",
+        "cnx_engine_regression.dts",
+        "SET INDEXENGINE: THE SORTED PERMUTATION AND THE SESSION B+TREE GIVE ONE ORDER (2026-12-13, B+tree reuse step 3, owner card 'Go as planned'). Under the default SORTED engine a CNX edit copies the whole permutation, O(n) per edit; SET INDEXENGINE TO BPTREE keeps each tag's order in a session B+tree (include/xindex/bptree.hpp) keyed by the same sortkey::Entry and ordered by the same sortkey::less a REBUILD sorts with, O(log n) per edit, and writes its leaves back as the same RUN1 permutation, so the file cannot tell which engine maintained it. One literal script (rows and edits generated once from seed 20261213) runs twice in RAM, on CEXS under SORTED and CEXB under BPTREE, walking LNAME (C) and AMT (N) after REBUILD (P0), 20 REPLACEs that move values (P1), 6 APPENDs (P2), CLOSE and reopen (P3), a REBUILD (P4), 4 DELETEs (P5) and, on CEXB, SET INDEXENGINE TO SORTED and a reattach (P6). CnxEngineV1 FAILS unless every phase walks every row, the two tables agree in every phase, P2 = P3 = P4 on both (maintained = saved = rebuilt), P1 differs from P0, CEXB P6 = P5, the four SEEK markers are true and both INDEXENGINE states were shown. MUTATION-CHECKED 2026-12-13 on Linux: reversing the tree comparator turns it red. NOT CLAIMED: speed (that is the IDXBENCH ruling, B-k); native CDX-V64 and LMDB are untouched; the engine is not recorded with a workspace (ruling B-j). RAM only, VDISK UNMOUNT at both ends; mints no catalog row; leaves SET INDEXENGINE at SORTED. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::CnxEngineV1,
+        true    // INDEXENGINE status lines are routed (print_message)
+    },
+    {
+        "INDEXBENCH",
+        "indexbench_regression.dts",
+        "INDEXBENCH LOGS ITS RUN INTO IDXBENCH (2026-12-13, ruling B-k 'yes'; processor count as a dimension per the owner the same day). INDEXBENCH times the CNX index layer under SET INDEXENGINE SORTED and BPTREE (BUILD, SEEK, RANGE, INSERT, UPDATE, DELETE, MIXED 90/10, SKIP one step in index order; SKIP added 2026-12-14 PT) and a SQLSEL range COUNT under SET PARALLEL workers (SCAN), and appends one row per engine x size x op to the x64 table IDXBENCH with WORKERS, HWTHREADS, STORAGE, PLATFORM and BUILD, plus a 'why, and can it improve' NOTE on every row where an engine lost. TIMINGS ARE NOT GRADED: they belong to the machine. IndexBenchV1 grades six exact true markers on a RAM run at 50 and 200 rows, 20 ops, workers 1 and 2 with LOGDIR edu: 36 rows landed (IB_T1), a BPTREE row carries its tree height and a SORTED row none (T2/T3), a losing row carries a NOTE (T4), a SCAN row was logged at 2 workers (T5), storage is RAM (T6); and the transcript shows INDEXENGINE: SORTED afterwards, so the run restored the setting. A SQLSEL scan that is refused stops the run instead of timing as a win (checked by pointing it at a missing table). RAM only, VDISK UNMOUNT at both ends; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::IndexBenchV1,
+        true    // INDEXBENCH and INDEXENGINE lines are routed (print_line)
+    },
+    {
         "IDXORACLE",
         "idx_cnx_oracle_regression.dts",
         "CNX IS THE ORDERING ORACLE FOR THE EDU IDX SORT LAB (2026-12-08, owner go-ahead the same day). IDX is the memory-only student sort lab and had no way to show its order, so nothing could check it; IDX SHOW now prints position, record number and key. CNX orders through derive_sort_entry_/sort_entry_less_ and, like IDX, breaks ties by record number, so for every field both must give the same record sequence. A 6-row disk X64 fixture (RID = recno) with ties, mixed case, negatives, 9 vs 10, decimals and leading spaces; every algorithm IDX ALGOS lists is run on LNAME, LNAME DESC, AMT (N), QTY (I), HIRED (D) and NOTE (C) and walked against CNX. KEYS TYPED IS THE DEFAULT (owner ruling 2026-12-08, '1 typed keys for lessons'): IDX now orders through xindex/sort_key.hpp, the rules CNX itself uses, moved out of cnx_backend.cpp so there is no second copy to drift. IdxOracleV1 FAILS if an algorithm IDX ALGOS lists was not exercised (adding a sort without testing it goes red), if two algorithms disagree on a field, or if any KEYS TYPED tag differs from CNX. KEYS TEXT IS THE LESSON: AMT, QTY and NOTE are also built with raw text keys and must read the pinned text order (9 after 100.25/100, leading spaces first) AND differ from CNX -- before the ruling that was IDX's only behaviour, measured the same day. IDX LOG OFF for the run; disposable IDXORC erased at both ends; mints no catalog row. Explicit-run until soaked.",
@@ -1544,6 +1644,24 @@ constexpr std::array<RegressionSpec, 136> kRegressionSpecs{{
         false,
         RegressionValidator::IdxAlgoV1,
         true    // compares/swaps print through cli::cmdout: routed channel
+    },
+    {
+        "IDXALGO_STABLE",
+        "idx_algo_stable_regression.dts",
+        "IDX SORT LAB, ONE GRADED SPEC PER ALGORITHM: STABLE (2026-12-13, B+tree lane step 2; switch names owner-agreed the same day). STABLE is std::stable_sort, the sort INDEX ON, SORT, CNX and native CDX actually use, so the lab can reproduce production order exactly rather than only std::sort's. Same three 5-row textbook inputs as IDXALGO_STD; IdxAlgoV1 grades the exact IDX SHOW order of all four tags. Counts depend on the compiler's library (libstdc++ and MSVC differ), so, as for STD, they are not graded. IDX LOG OFF for the duration. Disk, default slots, self-erasing; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::IdxAlgoV1,
+        true    // compares/swaps print through cli::cmdout: routed channel
+    },
+    {
+        "IDXALGO_BPTREE",
+        "idx_algo_bptree_regression.dts",
+        "IDX SORT LAB, ONE GRADED SPEC PER ALGORITHM: BPTREE (2026-12-13, B+tree lane step 2). Every key is inserted into the in-memory B+tree of include/xindex/bptree.hpp (the owner's 2025 adaptation, fixed in place in step 1) and the order is read off the leaf chain. ORDER 4, the smallest the tree allows, so five rows split one leaf and IDX SHOW <tag> TREE has two levels to print. The tree compares row positions through the lab's one counted comparison, so its counts are this tree's own and the same on every compiler: IdxAlgoV1 grades the exact order, the exact compares/swaps (swaps are 0: a tree moves entries, it does not swap them) and the height and split count from the 'tree' line. Same three 5-row textbook inputs as IDXALGO_STD. IDX LOG OFF for the duration. Disk, default slots, self-erasing; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::IdxAlgoV1,
+        true    // compares/swaps and the tree line print through cli::cmdout: routed channel
     },
     {
         "IDXRUNLOG",
@@ -6004,6 +6122,21 @@ bool validate_workspace_markers(const RegressionSpec& spec,
         }};
         return validate_true_marker_contract(transcript, spec.name, "WS_", kExpected);
     }
+    if (name == "DTSCHEMA_READ") {
+        static constexpr std::array<const char*, 10> kExpected = {{
+            "DTR_T1_legacy_v1_loads",
+            "DTR_T2_legacy_v2_loads",
+            "DTR_T3_legacy_v3_loads",
+            "DTR_T4_spelled_v2_loads",
+            "DTR_T5_v4_definition_loads",
+            "DTR_T6_v4_session_loads_unknown_field_ignored",
+            "DTR_T7_legacy_v4_refused",
+            "DTR_T8_v5_refused",
+            "DTR_T9_v4_without_kind_refused",
+            "DTR_T10_v4_unknown_kind_refused"
+        }};
+        return validate_true_marker_contract(transcript, spec.name, "DTR_", kExpected);
+    }
     if (name == "WSMULTI") {
         static constexpr std::array<const char*, 11> kExpected = {{
             "WSM_G0_default_sentinel",
@@ -7011,6 +7144,120 @@ bool validate_cnx_addtag(const std::string& transcript)
     return validate_true_marker_contract(transcript, "CNX_ADDTAG", "CA_", kExpected);
 }
 
+// 2026-12-13, B+tree reuse step 3: SET INDEXENGINE SORTED and BPTREE must give
+// ONE order, edit for edit, and the tree must agree with a REBUILD. The walk
+// lines are CE|<table>|<phase>|<L|A>|<RID>; the oracle is the engine itself
+// (REBUILD, and the other engine), so nothing here restates the sort rules.
+bool validate_cnx_engine(const std::string& transcript)
+{
+    using Walk = std::vector<long>;
+    std::map<std::string, Walk> walks;   // "CEXS|P1|L" -> RIDs in order
+    bool saw_sorted = false;
+    bool saw_bptree = false;
+
+    std::istringstream in(transcript);
+    std::string line;
+    while (std::getline(in, line)) {
+        line = clean_transcript_line(std::move(line));
+        if (line.find("INDEXENGINE: SORTED") != std::string::npos) saw_sorted = true;
+        if (line.find("INDEXENGINE: BPTREE") != std::string::npos) saw_bptree = true;
+        if (line.rfind("CE|", 0) != 0) continue;
+        const std::size_t last = line.rfind('|');
+        if (last == std::string::npos || last < 3) continue;
+        const std::string key = line.substr(3, last - 3);
+        try {
+            walks[key].push_back(std::stol(line.substr(last + 1)));
+        } catch (...) {
+            std::cout << "CNXENGINE: unreadable walk line: " << line << "\n";
+            return false;
+        }
+    }
+
+    bool ok = true;
+    auto fail = [&](const std::string& why) {
+        std::cout << "CNXENGINE: " << why << "\n";
+        ok = false;
+    };
+    auto get = [&](const std::string& k) -> const Walk* {
+        auto it = walks.find(k);
+        return it == walks.end() ? nullptr : &it->second;
+    };
+
+    if (!saw_sorted) fail("no INDEXENGINE: SORTED line");
+    if (!saw_bptree) fail("no INDEXENGINE: BPTREE line");
+
+    // Rows walked per phase: 24 built, 6 appended, 4 deleted.
+    const std::array<std::pair<const char*, std::size_t>, 6> phases = {{
+        {"P0", 24}, {"P1", 24}, {"P2", 30}, {"P3", 30}, {"P4", 30}, {"P5", 26}
+    }};
+    for (const char* tag : {"L", "A"}) {
+        for (const auto& ph : phases) {
+            const std::string ks = std::string("CEXS|") + ph.first + "|" + tag;
+            const std::string kb = std::string("CEXB|") + ph.first + "|" + tag;
+            const Walk* ws = get(ks);
+            const Walk* wb = get(kb);
+            if (!ws || ws->size() != ph.second) { fail(ks + " did not walk " + std::to_string(ph.second) + " rows"); continue; }
+            if (!wb || wb->size() != ph.second) { fail(kb + " did not walk " + std::to_string(ph.second) + " rows"); continue; }
+            if (*ws != *wb) fail(std::string(ph.first) + " " + tag + ": SORTED and BPTREE disagree");
+        }
+        for (const char* t : {"CEXS", "CEXB"}) {
+            const std::string b = std::string(t) + "|";
+            const Walk* p0 = get(b + "P0|" + tag);
+            const Walk* p1 = get(b + "P1|" + tag);
+            const Walk* p2 = get(b + "P2|" + tag);
+            const Walk* p3 = get(b + "P3|" + tag);
+            const Walk* p4 = get(b + "P4|" + tag);
+            if (!p0 || !p1 || !p2 || !p3 || !p4) continue;   // reported above
+            if (*p0 == *p1) fail(b + tag + ": P1 equals P0, the edits moved nothing");
+            if (*p2 != *p3) fail(b + tag + ": the order did not survive CLOSE and reopen");
+            if (*p3 != *p4) fail(b + tag + ": a REBUILD disagrees with the maintained order");
+        }
+        const Walk* b5 = get(std::string("CEXB|P5|") + tag);
+        const Walk* b6 = get(std::string("CEXB|P6|") + tag);
+        if (!b6) fail(std::string("CEXB|P6|") + tag + " missing");
+        else if (b5 && *b5 != *b6) fail(std::string("CEXB ") + tag + ": leaving BPTREE changed the order");
+    }
+
+    static constexpr std::array<const char*, 4> kExpected = {{
+        "CE_SORTED_T1_seek_after_edits_finds_AAAAA",
+        "CE_SORTED_T2_seek_miss_not_found",
+        "CE_BPTREE_T1_seek_after_edits_finds_AAAAA",
+        "CE_BPTREE_T2_seek_miss_not_found"
+    }};
+    if (!validate_true_marker_contract(transcript, "CNXENGINE", "CE_", kExpected)) ok = false;
+    return ok;
+}
+
+// 2026-12-13, ruling B-k: INDEXBENCH logs its rows. Timings are not graded.
+bool validate_index_bench(const std::string& transcript)
+{
+    static constexpr std::array<const char*, 6> kExpected = {{
+        "IB_T1_36_rows_landed",
+        "IB_T2_bptree_row_has_height",
+        "IB_T3_sorted_row_has_no_tree",
+        "IB_T4_a_losing_row_has_a_note",
+        "IB_T5_scan_row_at_2_workers",
+        "IB_T6_storage_is_RAM"
+    }};
+    bool ok = validate_true_marker_contract(transcript, "INDEXBENCH", "IB_", kExpected);
+    if (transcript.find("INDEXBENCH: 36 row(s) written") == std::string::npos) {
+        std::cout << "INDEXBENCH: the run did not report 36 rows written\n";
+        ok = false;
+    }
+    if (transcript.find("INDEXBENCH: stopped") != std::string::npos) {
+        std::cout << "INDEXBENCH: the run stopped early\n";
+        ok = false;
+    }
+    const std::size_t end = transcript.find("INDEXBENCH-REGRESSION-END");
+    const std::size_t restored = transcript.rfind("INDEXENGINE: SORTED", end);
+    if (end == std::string::npos || restored == std::string::npos ||
+        restored < transcript.find("row(s) written")) {
+        std::cout << "INDEXBENCH: SET INDEXENGINE was not shown restored to SORTED\n";
+        ok = false;
+    }
+    return ok;
+}
+
 // AIF-184: field rules per database. One grader, one marker list per spec.
 bool validate_rules_db(const RegressionSpec& spec, const std::string& transcript)
 {
@@ -7309,6 +7556,431 @@ bool validate_bulk_numeric(const std::string& transcript)
     return true;
 }
 
+// ---------------------------------------------------------------------------
+// DTSCHEMA_WRITE (2026-12-13, DTSCHEMA 4 PR 2) -- the writer's headers, read
+// from disk, then the round-trip markers. A header check from the transcript
+// alone could not see the file; a marker alone could not see the header.
+bool validate_dtschema_write(const std::string& transcript)
+{
+    namespace fs = std::filesystem;
+    namespace d = dottalk::dtschema;
+    const fs::path tmp = dottalk::paths::get_slot(dottalk::paths::Slot::TMP);
+    struct Want { const char* file; const char* kind_line; d::Kind kind; };
+    const Want wants[] = {
+        {"dtw4_def.dtschema", "KIND DEFINITION", d::Kind::Definition},
+        {"dtw4_v2.dtschema",  "KIND DEFINITION", d::Kind::Definition},
+        {"dtw4_ses.dtschema", "KIND SESSION",    d::Kind::Session},
+    };
+    bool ok = true;
+    const auto now = fs::file_time_type::clock::now();
+    for (const auto& w : wants) {
+        const fs::path p = tmp / w.file;
+        std::error_code ec;
+        const auto when = fs::last_write_time(p, ec);
+        if (ec) {
+            std::cout << "DTSCHEMA_WRITE: FAIL -- " << p.string() << " was not written.\n";
+            ok = false; continue;
+        }
+        if (now - when > std::chrono::minutes(15)) {
+            std::cout << "DTSCHEMA_WRITE: FAIL -- " << p.string()
+                      << " is older than 15 minutes, so THIS run did not write it.\n";
+            ok = false; continue;
+        }
+        std::ifstream in(p, std::ios::binary);
+        std::ostringstream all; all << in.rdbuf();
+        const std::string text = all.str();
+        std::istringstream lines(text);
+        std::string l1, l2, l3;
+        std::getline(lines, l1); std::getline(lines, l2); std::getline(lines, l3);
+        auto chomp = [](std::string& v) { if (!v.empty() && v.back() == '\r') v.pop_back(); };
+        chomp(l1); chomp(l2); chomp(l3);
+        const auto h = d::read_header(text);
+        const bool good = l1 == "DTSCHEMA 4" && l2 == w.kind_line &&
+                          l3.rfind("WSID F", 0) == 0 &&
+                          h.version == 4 && h.kind == w.kind && !h.legacy_spelling;
+        std::cout << "DTSCHEMA_WRITE: " << (good ? "ok   " : "FAIL ") << w.file
+                  << " -- [" << l1 << "] [" << l2 << "] [" << l3.substr(0, 6) << "...]\n";
+        ok = ok && good;
+    }
+    static constexpr std::array<const char*, 10> kExpected = {{
+        "DTW_T1_definition_file_loads",
+        "DTW_T2_v2_keyword_file_loads",
+        "DTW_T3_session_file_loads",
+        "DTW_T4_definition_memo_loads",
+        "DTW_T5_session_memo_loads",
+        "DTW_T6_session_memo_hydrates_to_ram",
+        "DTW_T7_minidb_hydrates_to_ram",
+        "DTW_T8_definition_row_fmt",
+        "DTW_T9_session_row_fmt",
+        "DTW_T10_container_row_fmt"
+    }};
+    const bool markers = validate_true_marker_contract(transcript, "DTSCHEMA_WRITE", "DTW_", kExpected);
+    return ok && markers;
+}
+
+// 2026-12-14, ruling B-j: engine= on CNX AREA lines; WORKSPACE LOAD pins it.
+bool validate_dtschema_engine(const std::string& transcript)
+{
+    namespace fs = std::filesystem;
+    const fs::path tmp = dottalk::paths::get_slot(dottalk::paths::Slot::TMP);
+    bool ok = true;
+
+    struct FileWant { const char* file; const char* engine; };
+    const FileWant files[] = {
+        {"dte_tree.dtschema",   "BPTREE"},
+        {"dte_pinned.dtschema", "BPTREE"},
+        {"dte_sorted.dtschema", "SORTED"},
+    };
+    const auto now = fs::file_time_type::clock::now();
+    for (const auto& w : files) {
+        const fs::path p = tmp / w.file;
+        std::error_code ec;
+        const auto when = fs::last_write_time(p, ec);
+        if (ec || now - when > std::chrono::minutes(15)) {
+            std::cout << "DTSCHEMA_ENGINE: FAIL -- " << p.string()
+                      << (ec ? " was not written." : " is older than 15 minutes, so THIS run did not write it.")
+                      << "\n";
+            ok = false; continue;
+        }
+        std::ifstream in(p, std::ios::binary);
+        std::string line, area;
+        int cnx_lines = 0;
+        while (std::getline(in, line)) {
+            if (!line.empty() && line.back() == '\r') line.pop_back();
+            if (line.rfind("AREA ", 0) == 0 && line.find("indextype=CNX") != std::string::npos) {
+                ++cnx_lines; area = line;
+            }
+        }
+        const std::string want = std::string("| engine=") + w.engine;
+        const bool good = cnx_lines == 1 && area.size() >= want.size() &&
+                          area.compare(area.size() - want.size(), want.size(), want) == 0;
+        std::cout << "DTSCHEMA_ENGINE: " << (good ? "ok   " : "FAIL ") << w.file
+                  << " -- [" << area << "]\n";
+        ok = ok && good;
+    }
+
+    // After each fence, the next two INDEXENGINE lines.
+    struct Fence { const char* fence; const char* session; const char* area; };
+    const Fence fences[] = {
+        {"DTE-P1-LOADED",    "INDEXENGINE: SORTED", "INDEXENGINE AREA: BPTREE (pinned by WORKSPACE LOAD)"},
+        {"DTE-P1-REORDERED", "INDEXENGINE: SORTED", "INDEXENGINE AREA: BPTREE (pinned by WORKSPACE LOAD)"},
+        {"DTE-P3-LOADED",    "INDEXENGINE: BPTREE", "INDEXENGINE AREA: SORTED (pinned by WORKSPACE LOAD)"},
+        {"DTE-P4-REOPENED",  "INDEXENGINE: BPTREE", "INDEXENGINE AREA: BPTREE"},
+        {"DTE-P5-ABSENT",    "INDEXENGINE: BPTREE", "INDEXENGINE AREA: SORTED (pinned by WORKSPACE LOAD)"},
+        {"DTE-P6-BADWORD",   "INDEXENGINE: BPTREE", "INDEXENGINE AREA: BPTREE"},
+    };
+    auto trim = [](std::string v) {
+        while (!v.empty() && (v.back() == '\r' || v.back() == ' ')) v.pop_back();
+        std::size_t i = 0;
+        while (i < v.size() && (v[i] == '.' || v[i] == ' ')) ++i;   // prompt dots
+        return v.substr(i);
+    };
+    std::vector<std::string> lines;
+    {
+        std::istringstream in(transcript);
+        std::string l;
+        while (std::getline(in, l)) lines.push_back(trim(l));
+    }
+    std::size_t from = 0;
+    for (const auto& f : fences) {
+        std::size_t i = from;
+        while (i < lines.size() && lines[i] != f.fence) ++i;
+        if (i == lines.size()) {
+            std::cout << "DTSCHEMA_ENGINE: FAIL -- fence " << f.fence << " not found (in order).\n";
+            ok = false; continue;
+        }
+        std::string got_s, got_a;
+        for (std::size_t j = i + 1; j < lines.size(); ++j) {
+            if (got_s.empty() && lines[j].rfind("INDEXENGINE: ", 0) == 0) { got_s = lines[j]; continue; }
+            if (!got_s.empty() && lines[j].rfind("INDEXENGINE", 0) == 0) { got_a = lines[j]; break; }
+        }
+        const bool good = got_s == f.session && got_a == f.area;
+        std::cout << "DTSCHEMA_ENGINE: " << (good ? "ok   " : "FAIL ") << f.fence
+                  << " -- [" << got_s << "] [" << got_a << "]";
+        if (!good) std::cout << " expected [" << f.session << "] [" << f.area << "]";
+        std::cout << "\n";
+        ok = ok && good;
+        from = i + 1;
+    }
+
+    if (transcript.find("engine='QUICKSORT' is not SORTED or BPTREE; not pinned.") == std::string::npos) {
+        std::cout << "DTSCHEMA_ENGINE: FAIL -- the unknown engine word was not reported.\n";
+        ok = false;
+    }
+
+    static constexpr std::array<const char*, 2> kExpected = {{
+        "DTE_T1_pinned_tree_keeps_rid_order",
+        "DTE_T2_pinned_tree_keeps_lname_order"
+    }};
+    const bool markers = validate_true_marker_contract(transcript, "DTSCHEMA_ENGINE", "DTE_", kExpected);
+    return ok && markers;
+}
+
+// 2026-12-14: tree-direct SEEK. Both engines must give these exact answers.
+bool validate_cnx_seek_tree(const std::string& transcript)
+{
+    struct Want { const char* tag; const char* line; };
+    static const Want kWant[] = {
+        {"C1",  "Found at 1."},      {"C2",  "Found at 6."},
+        {"C3",  "Found at 5."},      {"C4",  "Not found."},
+        {"C5",  "Near match at 1."}, {"C6",  "Not found."},
+        {"C7",  "Near match at 5."}, {"C8",  "Found at 7."},   // C7: DESC (section 15)
+        {"C9",  "INDEXSEEK(): 7"},   {"C10", "INDEXSEEK(): 7"},
+        {"C11", "INDEXSEEK(): 0"},
+    };
+    auto trim = [](std::string v) {
+        while (!v.empty() && (v.back() == '\r' || v.back() == ' ')) v.pop_back();
+        std::size_t i = 0;
+        while (i < v.size() && (v[i] == '.' || v[i] == ' ')) ++i;   // prompt dots
+        return v.substr(i);
+    };
+    std::vector<std::string> lines;
+    {
+        std::istringstream in(transcript);
+        std::string l;
+        while (std::getline(in, l)) lines.push_back(trim(l));
+    }
+    auto is_answer = [](const std::string& l) {
+        return l.rfind("Found at ", 0) == 0 || l.rfind("Near match at ", 0) == 0 ||
+               l == "Not found." || l.rfind("INDEXSEEK(): ", 0) == 0;
+    };
+    bool ok = true;
+    std::size_t from = 0;
+    for (const char* tbl : {"STS", "STT"}) {
+        int good = 0;
+        for (const auto& w : kWant) {
+            const std::string fence = std::string("ST|") + tbl + "|" + w.tag;
+            std::size_t i = from;
+            while (i < lines.size() && lines[i] != fence) ++i;
+            if (i == lines.size()) {
+                std::cout << "CNXSEEKTREE: FAIL -- fence " << fence << " not found (in order).\n";
+                ok = false; continue;
+            }
+            from = i + 1;
+            std::string got;
+            for (std::size_t j = i + 1; j < lines.size() && lines[j].rfind("ST|", 0) != 0; ++j)
+                if (is_answer(lines[j])) { got = lines[j]; break; }
+            if (got == w.line) { ++good; continue; }
+            std::cout << "CNXSEEKTREE: FAIL -- " << fence << " answered [" << got
+                      << "], expected [" << w.line << "]\n";
+            ok = false;
+        }
+        std::cout << "CNXSEEKTREE: " << tbl << (std::string(tbl) == "STS" ? " (SORTED) " : " (BPTREE) ")
+                  << good << "/" << (sizeof(kWant) / sizeof(kWant[0])) << " answers exact\n";
+        const std::string end = std::string("ST|") + tbl + "|END";
+        std::size_t i = from;
+        while (i < lines.size() && lines[i] != end) ++i;
+        const std::string want_eng = std::string("INDEXENGINE: ") + (std::string(tbl) == "STS" ? "SORTED" : "BPTREE");
+        bool eng = false;
+        for (std::size_t j = i + 1; j < lines.size() && j < i + 4; ++j) if (lines[j] == want_eng) eng = true;
+        if (!eng) {
+            std::cout << "CNXSEEKTREE: FAIL -- " << tbl << " did not run under " << want_eng << "\n";
+            ok = false;
+        }
+        from = i;
+    }
+    std::cout << "CNXSEEKTREE: " << (ok ? "PASS" : "FAIL") << "\n";
+    return ok;
+}
+
+// 2026-12-14 PT: SEEK / INDEXSEEK under CDX through IIndexBackend::walkValue.
+// The answers were recorded on the binary before the change.
+bool validate_cdx_seek(const std::string& transcript)
+{
+    struct Want { const char* tag; const char* line; };
+    static const Want kWant[] = {
+        {"C1",  "Found at 1."},      {"C2",  "Found at 2."},
+        {"C3",  "Found at 4."},      {"C4",  "Not found."},
+        {"C5",  "Near match at 5."}, {"C6",  "Not found."},
+        {"C7",  "Near match at 5."}, {"C8",  "Found at 3."},
+        {"C9",  "Found at 3."},      {"C10", "Found at 5."},
+        {"C11", "Not found."},       {"C12", "Near match at 4."},
+        {"C13", "Found at 3."},      {"C14", "INDEXSEEK(): 4"},
+        {"C15", "INDEXSEEK(): 5"},   {"C16", "INDEXSEEK(): 0"},
+        {"C17", "INDEXSEEK(): 3"},
+    };
+    auto trim = [](std::string v) {
+        while (!v.empty() && (v.back() == '\r' || v.back() == ' ')) v.pop_back();
+        std::size_t i = 0;
+        while (i < v.size() && (v[i] == '.' || v[i] == ' ')) ++i;   // prompt dots
+        return v.substr(i);
+    };
+    std::vector<std::string> lines;
+    {
+        std::istringstream in(transcript);
+        std::string l;
+        while (std::getline(in, l)) lines.push_back(trim(l));
+    }
+    auto is_answer = [](const std::string& l) {
+        return l.rfind("Found at ", 0) == 0 || l.rfind("Near match at ", 0) == 0 ||
+               l == "Not found." || l.rfind("INDEXSEEK(): ", 0) == 0;
+    };
+    bool ok = true;
+    int good = 0;
+    std::size_t from = 0;
+    for (const auto& w : kWant) {
+        const std::string fence = std::string("CS|") + w.tag;
+        std::size_t i = from;
+        while (i < lines.size() && lines[i] != fence) ++i;
+        if (i == lines.size()) {
+            std::cout << "CDXSEEK: FAIL -- fence " << fence << " not found (in order).\n";
+            ok = false; continue;
+        }
+        from = i + 1;
+        std::string got;
+        for (std::size_t j = i + 1; j < lines.size() && lines[j].rfind("CS|", 0) != 0; ++j)
+            if (is_answer(lines[j])) { got = lines[j]; break; }
+        if (got == w.line) { ++good; continue; }
+        std::cout << "CDXSEEK: FAIL -- " << fence << " answered [" << got
+                  << "], expected [" << w.line << "]\n";
+        ok = false;
+    }
+    std::cout << "CDXSEEK: " << good << "/" << (sizeof(kWant) / sizeof(kWant[0]))
+              << " answers exact\n";
+    std::cout << "CDXSEEK: " << (ok ? "PASS" : "FAIL") << "\n";
+    return ok;
+}
+
+// 2026-12-14 PT: SKIP / ERSATZ under CNX walk the index's own order.
+bool validate_cnx_skip_order(const std::string& transcript)
+{
+    struct Want { const char* tag; const char* seq; };
+    static const Want kWant[] = {
+        {"K1", "5 2 3 1 4 6 T."}, {"K2", "6 4 1 3 2 5"}, {"K3", "6 4 1 3 2 5"},
+        {"K4", "6 5 2 3 1 4"},    {"K5", "6 4"},         {"K6", "4 6"},
+        {"K8", "4"},              {"K9", "6"},   // DESCENDING / ASCENDING words
+    };
+    auto trim = [](std::string v) {
+        while (!v.empty() && (v.back() == '\r' || v.back() == ' ')) v.pop_back();
+        std::size_t i = 0;
+        while (i < v.size() && (v[i] == '.' || v[i] == ' ')) ++i;   // prompt dots
+        return v.substr(i);
+    };
+    auto is_value = [](const std::string& l) {
+        if (l == "T." || l == "F.") return true;
+        if (l.empty()) return false;
+        std::size_t i = (l[0] == '-') ? 1 : 0;
+        if (i == l.size()) return false;
+        for (; i < l.size(); ++i) if (!std::isdigit(static_cast<unsigned char>(l[i]))) return false;
+        return true;
+    };
+    std::vector<std::string> lines;
+    {
+        std::istringstream in(transcript);
+        std::string l;
+        while (std::getline(in, l)) lines.push_back(trim(l));
+    }
+    bool ok = true;
+    std::size_t from = 0;
+    for (const char* tbl : {"KSS", "KST"}) {
+        int good = 0;
+        for (const auto& w : kWant) {
+            const std::string fence = std::string("KS|") + tbl + "|" + w.tag;
+            std::size_t i = from;
+            while (i < lines.size() && lines[i] != fence) ++i;
+            if (i == lines.size()) {
+                std::cout << "CNX_SKIPORDER: FAIL -- fence " << fence << " not found (in order).\n";
+                ok = false; continue;
+            }
+            from = i + 1;
+            std::string got;
+            for (std::size_t j = i + 1; j < lines.size() && lines[j].rfind("KS|", 0) != 0; ++j)
+                if (is_value(lines[j])) got += (got.empty() ? "" : " ") + lines[j];
+            if (got == w.seq) { ++good; continue; }
+            std::cout << "CNX_SKIPORDER: FAIL -- " << fence << " walked [" << got
+                      << "], expected [" << w.seq << "]\n";
+            ok = false;
+        }
+        std::cout << "CNX_SKIPORDER: " << tbl << (std::string(tbl) == "KSS" ? " (SORTED) " : " (BPTREE) ")
+                  << good << "/" << (sizeof(kWant) / sizeof(kWant[0])) << " walks exact\n";
+    }
+    std::cout << "CNX_SKIPORDER: " << (ok ? "PASS" : "FAIL") << "\n";
+    return ok;
+}
+
+// 2026-12-14 PT: SKIP / GO TOP under a BPTREE CNX order walk the session tree.
+bool validate_cnx_tree_walk(const std::string& transcript)
+{
+    struct Want { const char* tag; const char* seq; };
+    static const Want kWant[] = {
+        {"W1", "5 2 3 1 4 6 T."}, {"W2", "6 4 1 3 2 5"},     {"W3", "1 2"},
+        {"W4", "6 5 3 7 1 4 T."}, {"W5", "4 1 7 3 5 6"},     {"W6", "6 5 3 7 1 4"},
+        {"W7", "4 1 7 3 5 6 6"},  {"W8", "4 1 7 3 5 6"},     {"W9", "6 5 3 7 1 4 4"},
+    };
+    auto trim = [](std::string v) {
+        while (!v.empty() && (v.back() == '\r' || v.back() == ' ')) v.pop_back();
+        std::size_t i = 0;
+        while (i < v.size() && (v[i] == '.' || v[i] == ' ')) ++i;   // prompt dots
+        return v.substr(i);
+    };
+    auto is_value = [](const std::string& l) {
+        if (l == "T." || l == "F.") return true;
+        if (l.empty()) return false;
+        std::size_t i = (l[0] == '-') ? 1 : 0;
+        if (i == l.size()) return false;
+        for (; i < l.size(); ++i) if (!std::isdigit(static_cast<unsigned char>(l[i]))) return false;
+        return true;
+    };
+    std::vector<std::string> lines;
+    {
+        std::istringstream in(transcript);
+        std::string l;
+        while (std::getline(in, l)) lines.push_back(trim(l));
+    }
+    bool ok = true;
+    std::size_t from = 0;
+    for (const char* tbl : {"TWS", "TWT"}) {
+        int good = 0;
+        for (const auto& w : kWant) {
+            const std::string fence = std::string("TW|") + tbl + "|" + w.tag;
+            std::size_t i = from;
+            while (i < lines.size() && lines[i] != fence) ++i;
+            if (i == lines.size()) {
+                std::cout << "CNX_TREEWALK: FAIL -- fence " << fence << " not found (in order).\n";
+                ok = false; continue;
+            }
+            from = i + 1;
+            std::string got;
+            for (std::size_t j = i + 1; j < lines.size() && lines[j].rfind("TW|", 0) != 0; ++j)
+                if (is_value(lines[j])) got += (got.empty() ? "" : " ") + lines[j];
+            if (got == w.seq) { ++good; continue; }
+            std::cout << "CNX_TREEWALK: FAIL -- " << fence << " walked [" << got
+                      << "], expected [" << w.seq << "]\n";
+            ok = false;
+        }
+        std::cout << "CNX_TREEWALK: " << tbl << (std::string(tbl) == "TWS" ? " (SORTED) " : " (BPTREE) ")
+                  << good << "/" << (sizeof(kWant) / sizeof(kWant[0])) << " walks exact\n";
+    }
+    std::cout << "CNX_TREEWALK: " << (ok ? "PASS" : "FAIL") << "\n";
+    return ok;
+}
+
+// 2026-12-14: a RAM (VDISK) posture LOAD reattaches its CNX order.
+bool validate_cnx_ramload(const std::string& transcript)
+{
+    bool ok = true;
+    const std::size_t at = transcript.find("RL-LOADED");
+    if (at == std::string::npos ||
+        transcript.find("INDEXENGINE AREA: BPTREE (pinned by WORKSPACE LOAD)", at) == std::string::npos) {
+        std::cout << "CNX_RAMLOAD: FAIL -- after LOAD the area was not pinned BPTREE "
+                     "(no CNX backend attached to pin).\n";
+        ok = false;
+    }
+    if (transcript.find("index not attached") != std::string::npos) {
+        std::cout << "CNX_RAMLOAD: FAIL -- LOAD reported an index that did not attach.\n";
+        ok = false;
+    }
+    static constexpr std::array<const char*, 5> kExpected = {{
+        "RL_G0_rows_loaded",
+        "RL_T1_top_is_A_without_set_order",
+        "RL_T2_bottom_is_C",
+        "RL_T3_append_placed_by_live_index",
+        "RL_T4_append_survived_reopen"
+    }};
+    const bool markers = validate_true_marker_contract(transcript, "CNX_RAMLOAD", "RL_", kExpected);
+    return ok && markers;
+}
+
 bool validate_rel_save_load(const std::string& transcript)
 {
     static constexpr std::array<const char*, 8> kT1 = {{
@@ -7596,6 +8268,20 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_tuptalk(transcript);
         case RegressionValidator::RelSaveLoadV1:
             return validate_rel_save_load(transcript);
+        case RegressionValidator::DtschemaWriteV1:
+            return validate_dtschema_write(transcript);
+        case RegressionValidator::DtschemaEngineV1:
+            return validate_dtschema_engine(transcript);
+        case RegressionValidator::CnxSeekTreeV1:
+            return validate_cnx_seek_tree(transcript);
+        case RegressionValidator::CnxRamLoadV1:
+            return validate_cnx_ramload(transcript);
+        case RegressionValidator::CdxSeekV1:
+            return validate_cdx_seek(transcript);
+        case RegressionValidator::CnxSkipOrderV1:
+            return validate_cnx_skip_order(transcript);
+        case RegressionValidator::CnxTreeWalkV1:
+            return validate_cnx_tree_walk(transcript);
         case RegressionValidator::BulkNumericV1:
             return validate_bulk_numeric(transcript);
         case RegressionValidator::CnxVdiskV1:
@@ -7604,6 +8290,10 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_cnx_addtag(transcript);
         case RegressionValidator::CnxSeekV1:
             return validate_cnx_seek(transcript);
+        case RegressionValidator::CnxEngineV1:
+            return validate_cnx_engine(transcript);
+        case RegressionValidator::IndexBenchV1:
+            return validate_index_bench(transcript);
         case RegressionValidator::IdxOracleV1:
             return cli::idx_regression::validate_oracle(transcript);
         case RegressionValidator::IdxAlgoV1:

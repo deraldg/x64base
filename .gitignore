@@ -71,6 +71,7 @@ DartConfiguration.tcl
 /dottalkpp/data/logs/
 /dottalkpp/data/tmp/
 /dottalkpp/data/lms/
+/dottalkpp/data/m365/
 /dottalkpp/data/logfile.txt
 /dottalkpp/data/tmp_stdin_quit.txt
 /dottalkpp/dottalkpp_runtime_*.csv
