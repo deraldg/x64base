@@ -1,7 +1,13 @@
 1:"$Sreact.fragment"
-4:I[97367,["/_next/static/chunks/1lhxhra8b8oxq.js","/_next/static/chunks/14mumt5_n0xhi.js"],"OutletBoundary"]
+4:I[97367,["/_next/static/chunks/3h4slhepv7g-b.js","/_next/static/chunks/14mumt5_n0xhi.js"],"OutletBoundary"]
 5:"$Sreact.suspense"
-2:T376e,<blockquote>
+2:T4e6a,<blockquote>
+<p><strong>Scope.</strong> The evidence record below covers how AI-assisted work <em>began</em>
+(2025). What followed, and who does the work today, is in
+<a href="#after-the-start-the-ai-members">After the start: the AI members</a>, added
+2026-12-14.</p>
+</blockquote>
+<blockquote>
 <p><strong>Public history decision.</strong> Use <strong>August 2, 2025</strong> as the earliest directly
 documented date of AI-assisted DotTalk development. Preserve <strong>July 21,
 2025</strong> as the earliest probable date, explicitly labeled as an inference.</p>
@@ -344,6 +350,68 @@ followed minutes later.</p>
 <p><strong>Concise wording:</strong> Documented AI-assisted DotTalk development began by
 August 2, 2025, with probable modernization activity preserved from July 21,
 2025.</p>
+<h2 id="after-the-start-the-ai-members"><a class="no-underline" href="#after-the-start-the-ai-members">After the start: the AI members</a></h2>
+<p>The evidence record above stops in December 2025. Since then the work has
+passed through several AI partners, and the project now gives each one a
+member identity in its own BBS identity tables. The earliest work mixed several
+assistants; ChatGPT then became the main partner, Codex followed, and Claude is
+the primary AI contributor today. Every AI here is a member that reads,
+reviews or proposes; none is a release authority, and the owner accepts every
+change.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>AI</th><th>Member identity</th><th>What it did (sourced)</th></tr></thead><tbody><tr><td><strong>Claude</strong> (Anthropic)</td><td><code>member.ai.claude.cowork</code> (seeded; Cowork and Claude Code sessions)</td><td>The primary contributor today. Its co-author line first appears in the development tree on 2026-08-22; since 2026-09-01, 726 of 965 non-merge commits carry it. Since lanes began landing by pull request (2026-12-10), 159 of the 168 merged pull requests came from <code>claude/</code> branches. Engine changes and their regression specs, the BBS and coordination tooling, the manuals pipeline, and the reconciliation and publication passes for this site. A hosted identity, <code>member.ai.claude.hosted</code>, was proposed in August 2026 and never ratified.</td></tr><tr><td><strong>ChatGPT</strong> (OpenAI)</td><td><code>member.ai.chatgpt.openai</code> (seeded 2026-12-06, hosted)</td><td>The main partner of the earlier phase. It authored the role-based access plan that the identity lane implemented, and it invented the <strong>My Community College</strong> sample dataset (about July 2025), which became the engine's onboarding and regression fixture and, from 2026-12-13, the LabTalk house schema. It now answers project questions as a hosted member.</td></tr><tr><td><strong>Codex</strong> (OpenAI)</td><td><code>member.ai.codex.local</code> (seeded)</td><td>Works in its own local worktree (<code>codex/work</code>). It closed out the MW-0 memo-write measurements for AIF-177 on 2026-12-07 and keeps a daily project tracker.</td></tr><tr><td><strong>Microsoft Copilot</strong></td><td><code>member.ai.copilot.microsoft</code> (seeded 2026-12-06, hosted)</td><td>A web AI. Its Specialty LMS proposal (<code>AIPR-20260809-COPILOT-001</code>, 2026-08-09) was adopted as lane AIF-103. It answered the project's design questions on a DotTalk AI and on the house "talk" naming (December 2026).</td></tr><tr><td><strong>GitHub Copilot</strong></td><td>separate from Microsoft Copilot; its member identity is part of lane AIF-191, still in review</td><td>The coding agent on GitHub. It reviews pull requests into <code>development</code> automatically, and its findings have been fixed in commits (for example the six findings on the scheduled-pass runner). The continuous-integration assignment is lane AIF-191.</td></tr><tr><td><strong>Grok</strong> (xAI)</td><td><code>member.ai.grok.xai</code> (seeded, AIF-054)</td><td>Its July 2026 change package on workspaces (<code>AIPR-20260728-GROK-002</code>) fed the workspaces-and-areas lane (AIF-070). It runs a read-only watch that reads this site's agent-sync page every four hours and reports only new items.</td></tr><tr><td><strong>Gemini</strong> (Google)</td><td><code>member.ai.gemini.google</code> (hosted, free tier)</td><td>The first AI named in the project's records (<code>gemini.txt</code>, 2025-08-02, above). It now answers the same design questions as the other hosted members.</td></tr><tr><td><strong>Local models</strong> (Ollama)</td><td>none, on purpose</td><td>The house's local-only models answer through the BBS <code>CHAT</code> bridge, invoked by a member that has the permission. A model that produces work is a service, not a member, so it has no identity of its own. Expanding them is lane AIF-187.</td></tr></tbody></table>
+<p>The counts above were measured on the engine's <code>development</code> branch at
+<code>112ef0920</code> on 2026-12-14 from commit co-author lines; a commit without the
+line may still have had AI help.</p>
 <h2 id="source-register"><a class="no-underline" href="#source-register">Source register</a></h2>
 
 
@@ -390,9 +458,42 @@ August 2, 2025, with probable modernization activity preserved from July 21,
 
 
 
-<table><thead><tr><th>ID</th><th>Source</th><th>Role in the finding</th></tr></thead><tbody><tr><td>S1</td><td>Connected message, <code>Initial Research</code>, June 25, 2025</td><td>Establishes general AI use, not DotTalk-specific work.</td></tr><tr><td>S2</td><td>Preserved <code>pyxbase.zip</code> with the full archive hash above</td><td>Establishes internal artifacts and stored timestamps.</td></tr><tr><td>S3</td><td><code>pyxbase/text/new 1.txt</code></td><td>Establishes direct AI-style assistance on DotTalk work-area architecture.</td></tr><tr><td>S4</td><td><code>pyxbase/text/gemini.txt</code></td><td>Establishes explicit Gemini-attributed project work.</td></tr><tr><td>S5</td><td>Connected message, <code>files</code>, August 2, 2025, with the archive</td><td>Establishes independent possession by that time.</td></tr><tr><td>S6</td><td>Connected message, <code>pyxbase</code>, August 3, 2025, with the archive</td><td>Supplies a second preservation copy.</td></tr><tr><td>S7</td><td>Connected message, <code>My Summer Proect</code> [sic], December 13, 2025, with <code>dottalkpp_Alpha7.zip</code></td><td>Later corroboration of project identity and direction.</td></tr></tbody></table>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>ID</th><th>Source</th><th>Role in the finding</th></tr></thead><tbody><tr><td>S1</td><td>Connected message, <code>Initial Research</code>, June 25, 2025</td><td>Establishes general AI use, not DotTalk-specific work.</td></tr><tr><td>S2</td><td>Preserved <code>pyxbase.zip</code> with the full archive hash above</td><td>Establishes internal artifacts and stored timestamps.</td></tr><tr><td>S3</td><td><code>pyxbase/text/new 1.txt</code></td><td>Establishes direct AI-style assistance on DotTalk work-area architecture.</td></tr><tr><td>S4</td><td><code>pyxbase/text/gemini.txt</code></td><td>Establishes explicit Gemini-attributed project work.</td></tr><tr><td>S5</td><td>Connected message, <code>files</code>, August 2, 2025, with the archive</td><td>Establishes independent possession by that time.</td></tr><tr><td>S6</td><td>Connected message, <code>pyxbase</code>, August 3, 2025, with the archive</td><td>Supplies a second preservation copy.</td></tr><tr><td>S7</td><td>Connected message, <code>My Summer Proect</code> [sic], December 13, 2025, with <code>dottalkpp_Alpha7.zip</code></td><td>Later corroboration of project identity and direction.</td></tr><tr><td>S8</td><td>Engine identity seed <code>src/identity/identity_bootstrap.cpp</code> and <code>labtalk/ai_portal/AI_HOSTED_BOOTSTRAP_V1.md</code></td><td>Member identities of the AI partners.</td></tr><tr><td>S9</td><td><code>docs/ai-friendly/AI_MEMBER_ASSETS_SURVEY_V1.md</code> (2026-12-10)</td><td>What each AI member holds and does, in its own answers.</td></tr><tr><td>S10</td><td><code>docs/ai-friendly/AGENCY_MODEL_V1.md</code></td><td>ChatGPT's access plan; why local models have no member identity.</td></tr><tr><td>S11</td><td><code>labtalk/house_schema/README.md</code> and <a href="/docs/dev/third-party-acknowledgements">Third-Party Acknowledgements</a></td><td>The My Community College credit.</td></tr><tr><td>S12</td><td>Commit co-author lines and merged pull requests on <code>development</code> at <code>112ef0920</code></td><td>The Claude counts.</td></tr></tbody></table>
 <p>Private message bodies and attachments remain outside this public page. The
 source register records their evidentiary role without exposing mailbox
-addresses or republishing private correspondence.</p>0:{"rsc":["$","$1","c",{"children":[["$","div",null,{"children":[["$","nav",null,{"aria-label":"Breadcrumb","className":"mb-6 text-sm text-muted","children":["$","ol",null,{"className":"flex flex-wrap items-center gap-2","children":[["$","li","/",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/?v=25807dc928b5","children":"Home"}],["$","span",null,{"className":"text-border","children":"/"}]]}],["$","li","/about",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/about/?v=25807dc928b5","children":"About"}],["$","span",null,{"className":"text-border","children":"/"}]]}],["$","li","/about/ai-assisted-history",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/about/ai-assisted-history/?v=25807dc928b5","children":"Earliest Preserved AI-Assisted DotTalk Work"}],null]}]]}]}],["$","h1",null,{"className":"text-3xl font-semibold tracking-tight","children":"Earliest Preserved AI-Assisted DotTalk Work"}],["$","p",null,{"className":"mt-2 text-muted","children":"The evidence, chronology, limits, and public wording behind the documented 2025 start of AI-assisted DotTalk development."}],["$","div",null,{"className":"mt-8","children":["$","article",null,{"className":"prose dark:prose-invert max-w-none prose-a:text-brand prose-a:no-underline hover:prose-a:underline prose-code:break-words prose-code:whitespace-normal prose-code:rounded prose-code:bg-bg/50 prose-code:px-1 prose-code:py-0.5 prose-code:before:content-none prose-code:after:content-none prose-pre:border prose-pre:border-border prose-pre:bg-bg/30 prose-pre:text-fg [&_pre_code]:text-fg [&_pre_code_span]:text-inherit","dangerouslySetInnerHTML":{"__html":"$2"},"children":null}]}]]}],null,"$L3"]}],"isPartial":false,"staleTime":300,"varyParams":null,"buildId":"KacPx9S6-pkGbtl3RDCKp"}
+addresses or republishing private correspondence.</p>
+<h2 id="page-history"><a class="no-underline" href="#page-history">Page history</a></h2>
+<ul>
+<li><strong>2026-12-14:</strong> added the scope note and "After the start: the AI members":
+every AI partner with its member identity and sourced work, the Claude
+co-author and pull-request counts, the My Community College credit, and
+sources S8 to S12. The 2025 evidence record is unchanged.</li>
+<li><strong>2026-08-10:</strong> first published as the evidence record.</li>
+</ul>0:{"rsc":["$","$1","c",{"children":[["$","div",null,{"children":[["$","nav",null,{"aria-label":"Breadcrumb","className":"mb-6 text-sm text-muted","children":["$","ol",null,{"className":"flex flex-wrap items-center gap-2","children":[["$","li","/",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/?v=c56fee5c6311","children":"Home"}],["$","span",null,{"className":"text-border","children":"/"}]]}],["$","li","/about",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/about/?v=c56fee5c6311","children":"About"}],["$","span",null,{"className":"text-border","children":"/"}]]}],["$","li","/about/ai-assisted-history",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/about/ai-assisted-history/?v=c56fee5c6311","children":"Earliest Preserved AI-Assisted DotTalk Work"}],null]}]]}]}],["$","h1",null,{"className":"text-3xl font-semibold tracking-tight","children":"Earliest Preserved AI-Assisted DotTalk Work"}],["$","p",null,{"className":"mt-2 text-muted","children":"The evidence, chronology, limits, and public wording behind the documented 2025 start of AI-assisted DotTalk development."}],["$","div",null,{"className":"mt-8","children":["$","article",null,{"className":"prose dark:prose-invert max-w-none prose-a:text-brand prose-a:no-underline hover:prose-a:underline prose-code:break-words prose-code:whitespace-normal prose-code:rounded prose-code:bg-bg/50 prose-code:px-1 prose-code:py-0.5 prose-code:before:content-none prose-code:after:content-none prose-pre:border prose-pre:border-border prose-pre:bg-bg/30 prose-pre:text-fg [&_pre_code]:text-fg [&_pre_code_span]:text-inherit","dangerouslySetInnerHTML":{"__html":"$2"},"children":null}]}]]}],null,"$L3"]}],"isPartial":false,"staleTime":300,"varyParams":null,"buildId":"uw0CzgTDoz5NVkdLhvkGP"}
 3:["$","$L4",null,{"children":["$","$5",null,{"name":"Next.MetadataOutlet","children":"$@6"}]}]
 6:null
