@@ -20,3 +20,36 @@ ID), bookmarks bar, signed-in account and directory name were removed; nothing e
 edited.
 
 File: `entra-authentication-redirect.png`
+
+## Second capture (new "Preview" Authentication page), 2026-12-13 PT
+
+File: `entra-authentication-redirect-preview-20261213.png`
+
+Captured by the owner later the same evening, after S1 through S4 had run live. Microsoft
+had switched the page to its new "Authentication (Preview)" layout, which splits it into
+three tabs: Redirect URI configuration, Supported accounts, and Settings. The shot shows the
+Redirect URI configuration tab, with the same single entry as the first capture:
+
+- Platform: Mobile and desktop applications.
+- Redirect URI: `https://login.microsoftonline.com/common/oauth2/nativeclient`.
+
+It shows that the registration the live runs used is still in place and unchanged.
+
+Redaction: cropped to the page body. The browser tabs, address bar (application and object
+IDs), bookmarks bar, and the portal header (signed-in account and directory name) were
+removed; nothing else was edited. The blue dot near the top is the owner's mouse cursor
+highlight.
+
+## Third capture (Settings tab), 2026-12-13 PT
+
+File: `entra-authentication-settings-preview-20261213.png`
+
+Same page, Settings tab, same redaction as the second capture. It shows:
+
+- Allow public client flows: Enabled. This is the toggle the device-code flow needs (without
+  it Microsoft answers AADSTS70002, helper exit 9). It is now shown directly, not only
+  inferred from the runs.
+- Enable Live SDK support: Enabled. M365 does not use the Live SDK; the toggle is shown here
+  as found, for the record.
+- Web and SPA settings: hidden, because the app has no Web or SPA redirect URI (it is a
+  public client only).
