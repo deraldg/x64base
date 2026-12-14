@@ -143,6 +143,33 @@ gets its own categories, `DEMO2-` courses, `demo2_` users and plus-addressed `.e
 under the same campus root. `status` also prints the house check. Proof:
 `labtalk/proofs/runs/20261213_aif200_house_schema_s4_moodle_cloud.txt`.
 
+## LTI launch-user map (S5)
+
+Ruling H-h: an LTI launch user is matched to a house person, and the map lives in the LTI tool's
+state folder, never in the tree. S4 gave every house user and course a Moodle idnumber that is the
+house key, and Moodle sends it in the LTI 1.3 LIS claim (`person_sourcedid`,
+`course_section_sourcedid`) and in the roster (`lis_person_sourcedid`). `src/labtalk/lti/house.py`
+accepts a value only when it has the house key shape AND the SID, TID or CLS_ID is in the house
+feed; anything else is "not a house person" and is not recorded.
+
+| Where | What it shows |
+|---|---|
+| launch pages | "House person" and "House class" rows |
+| Class progress (teachers) | a "House person" column; "-" for non-house members |
+| `house_people.json`, `house_classes.json` in the LTI state folder (0600) | `"<iss> <sub>"` -> house key, role, first and last seen, launch count; the same for courses |
+| `python src/labtalk/lti/cli.py people [--forget]` | lists the map, or deletes both files |
+
+Names, usernames and e-mails are never requested or stored (ruling L-g); the map holds only opaque
+LMS ids and house keys. LTI101 users have no house idnumber and stay unmapped (ruling H-g). Tests:
+`labtalk/lti/tests/test_lti_house.py` (offline) and `labtalk/lti/tests/e2e_moodle_house.py`
+(needs `house-seed`). Proof: `labtalk/proofs/runs/20261214_aif200_house_schema_s5_lti_cloud.txt`.
+
+Finding: Moodle offers the course roster only in a course that holds an activity bound to the tool
+type. A deep-linked item that carried a `url` was saved as a url-matched activity (typeid 0), so a
+house course whose only LabTalk items were deep-linked had no Class progress page. The tool now
+sends no `url` (the LTI Deep Linking default is the tool's launch URL), and Moodle binds the item
+to the tool type.
+
 ## What comes next
 
-S5 LTI launch-user map and the manual and site pages.
+The manual and site pages (the site page waits for owner review).

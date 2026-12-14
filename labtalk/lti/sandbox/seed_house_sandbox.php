@@ -17,6 +17,9 @@
 //                 DIR/users_pw.csv = users.csv plus a random password per row. The shell
 //                 deletes that file right after the upload; passwords are never printed.
 //   --check DIR   compare what Moodle holds with DIR/expect.json; changes nothing.
+//   --course SHORTNAME   (AIF-200 S5 test harness) print one line HOUSECOURSE {json}: the
+//                 course's Moodle id and idnumber and its enrolled users' ids, usernames and
+//                 idnumbers by role. Changes nothing.
 // LTI101 and its users (seed_lti_sandbox.php) are never touched (ruling H-g).
 define('CLI_SCRIPT', true);
 require('/var/www/html/config.php');
@@ -24,8 +27,22 @@ require_once($CFG->libdir . '/clilib.php');
 
 $mode = $argv[1] ?? '';
 $dir = rtrim($argv[2] ?? '', '/');
+if ($mode === '--course' && $dir !== '') {
+    $c = $DB->get_record('course', ['shortname' => $dir], 'id, idnumber', MUST_EXIST);
+    $ctx = context_course::instance($c->id);
+    $out = ['course_id' => (int)$c->id, 'idnumber' => $c->idnumber];
+    foreach (['editingteacher' => 'teachers', 'student' => 'students'] as $role => $key) {
+        $rid = $DB->get_field('role', 'id', ['shortname' => $role]);
+        $out[$key] = [];
+        foreach (get_role_users($rid, $ctx, false, 'u.id, u.username, u.idnumber', 'u.id') as $u) {
+            $out[$key][] = ['id' => (int)$u->id, 'username' => $u->username, 'idnumber' => $u->idnumber];
+        }
+    }
+    echo 'HOUSECOURSE ' . json_encode($out, JSON_UNESCAPED_SLASHES) . "\n";
+    exit(0);
+}
 if (!in_array($mode, ['--prep', '--check'], true) || $dir === '' || !is_dir($dir)) {
-    cli_error("usage: seed_house_sandbox.php --prep|--check DIR");
+    cli_error("usage: seed_house_sandbox.php --prep|--check DIR | --course SHORTNAME");
 }
 
 function out($s) { echo "house-seed: $s\n"; }

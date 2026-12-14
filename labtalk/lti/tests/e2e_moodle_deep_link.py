@@ -136,15 +136,15 @@ def main() -> int:
         head, payload, sig = jwt_val.split(".")
         bad = t.post(action, data={"JWT": f"{head}.{payload}.{sig[:-4]}AAAA"})
         bad_rd = returndata(bad.text)
-        check("L2-4 tampered response refused by Moodle", not (bad_rd and bad_rd.get("toolurl")),
+        check("L2-4 tampered response refused by Moodle", not (bad_rd and (bad_rd.get("toolurl") or bad_rd.get("typeid"))),
               text(bad.text)[:140])
 
         ok = t.post(action, data={"JWT": jwt_val})
         rd = returndata(ok.text) or {}
         custom = rd.get("instructorcustomparameters", "")
         check("L2-3 Moodle accepts the signed response",
-              ok.status_code == 200 and rd.get("toolurl", "").startswith(TOOL) and f"{catalog.CUSTOM_KEY}={PICK}" in custom,
-              f"name {rd.get('name')!r}; toolurl {rd.get('toolurl')}; custom {custom!r}")
+              ok.status_code == 200 and str(rd.get("typeid")) == str(typeid) and f"{catalog.CUSTOM_KEY}={PICK}" in custom,
+              f"name {rd.get('name')!r}; typeid {rd.get('typeid')} (tool type {typeid}); custom {custom!r}")
 
         r5 = t.post(TOOL + "/lti/deeplink", data=pick_fields)
         check("L2-5 picker token is single use", r5.status_code >= 400, f"HTTP {r5.status_code}: {r5.text.strip()[:90]}")

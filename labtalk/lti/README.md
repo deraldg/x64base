@@ -92,6 +92,20 @@ launch, grade or LMS identity code goes into the engine.
   at `http://localhost:8000` with it to test as a real teacher. A real school
   adds you as a teacher in its own LMS instead.
 
+## House people (AIF-200 S5)
+
+- A launch from a house college user (seeded by `moodle_sandbox.sh
+  house-seed`) shows "House person" and "House class": the house key that
+  Moodle sends as the LIS person and course sourcedid (the user and course
+  idnumber). `src/labtalk/lti/house.py` accepts it only when it matches the
+  house feed. Class progress gains a "House person" column.
+- The map (`house_people.json`, `house_classes.json`, 0600) holds the LMS
+  issuer + opaque id -> house key, role, first/last seen and a count. No
+  names, usernames or e-mails. `python src/labtalk/lti/cli.py people` lists
+  it, `people --forget` deletes it.
+- Deep-linked items now carry no `url`, so Moodle binds them to the tool type;
+  a course whose only LabTalk items were deep-linked otherwise got no roster.
+
 Not yet:
 dynamic registration (L5), x64 tables in place of the interim JSON files, and
 DPAPI protection for the private key (ruling L-h).
@@ -101,7 +115,8 @@ DPAPI protection for the private key (ruling L-h).
 `%LOCALAPPDATA%\x64base\lti` on Windows, `~/.x64base/lti` elsewhere, or
 `X64BASE_LTI_HOME`. It holds the tool key pair (private key 0600), the Flask
 session secret, `platforms.json`, `launches.jsonl`, `scores.jsonl`, `nonces/`, `picks/` and
-`outbox/` (grades: learner data). Nothing in
+`outbox/` (grades: learner data), and the house map `house_people.json` /
+`house_classes.json` (AIF-200 S5). Nothing in
 it goes into git.
 
 ## Use
@@ -150,6 +165,8 @@ python labtalk/lms/tests/test_lms_pipe.py -v       # offline: outbox delivery, r
 python labtalk/lti/tests/e2e_moodle_grades.py      # needs the sandbox up and seeded, and docker (L3)
 python labtalk/lti/tests/test_lti_nrps.py -v       # offline, no Moodle (L4)
 python labtalk/lti/tests/e2e_moodle_roster.py      # needs the sandbox up and seeded (L4)
+python labtalk/lti/tests/test_lti_house.py -v      # offline, no Moodle (AIF-200 S5)
+python labtalk/lti/tests/e2e_moodle_house.py       # needs house-seed too (AIF-200 S5)
 ```
 
 Run the unit test by file path, not with `python -m unittest labtalk/...`:
@@ -172,7 +189,12 @@ once Moodle is back. Proof:
 roster test has a student finish an item, then opens Class progress as the
 teacher, the site admin and through `cli.py progress`, and checks no names
 appear and the roster is stored nowhere. Proof:
-`labtalk/proofs/runs/20261213_142517_lti_l4_nrps_roster_cloud.txt`.
+`labtalk/proofs/runs/20261213_142517_lti_l4_nrps_roster_cloud.txt`. The
+house test deep-links an item into house course MCC-W26HIST150-03, launches
+as a house student and teacher and as LTI101's lti_student1, checks Class
+progress, `cli.py people`, that no name or e-mail reaches state or pages, and
+`people --forget`. Proof:
+`labtalk/proofs/runs/20261214_aif200_house_schema_s5_lti_cloud.txt`.
 
 ## Credits
 

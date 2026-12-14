@@ -1,4 +1,4 @@
-"""Command line for the x64base LabTalk LTI 1.3 tool (AIF-194 L1-L4).
+"""Command line for the x64base LabTalk LTI 1.3 tool (AIF-194 L1-L4, AIF-200 S5).
 
   python src/labtalk/lti/cli.py keys
   python src/labtalk/lti/cli.py register-moodle [--base http://localhost:5001]
@@ -6,6 +6,7 @@
   python src/labtalk/lti/cli.py status
   python src/labtalk/lti/cli.py deliver [--max-attempts 5]
   python src/labtalk/lti/cli.py progress [--item <registry id>]
+  python src/labtalk/lti/cli.py people [--forget]
 
 register-moodle runs labtalk/lti/sandbox/moodle_sandbox.sh lti-register in
 the local Moodle sandbox (through WSL on Windows) and stores the platform's
@@ -16,6 +17,9 @@ progress is the developer's view of an item's "Class progress" (slice L4):
 it reuses the roster and grade-column URLs of the newest teacher or admin
 launch of that item, fetches the roster live and prints opaque ids, roles and
 completion state. Nothing is stored. Access = access to the state folder.
+people lists the house map (AIF-200 S5): which platform user (opaque sub) is
+which LabTalk house person, and which course is which house class, learned
+from the LIS sourcedIds of launches; --forget deletes both map files.
 """
 
 from __future__ import annotations
@@ -74,6 +78,8 @@ def main(argv: list[str] | None = None) -> int:
     d.add_argument("--max-attempts", type=int, default=5)
     g = sub.add_parser("progress", help="class progress for an item (roster live over NRPS; opaque ids only)")
     g.add_argument("--item", help="LabTalk registry id (default: the newest staff launch's item)")
+    p = sub.add_parser("people", help="the house map: platform user -> house person, course -> house class")
+    p.add_argument("--forget", action="store_true", help="delete the house map files")
     a = ap.parse_args(argv)
     st = ToolState(Path(a.home) if a.home else None)
 
@@ -151,10 +157,26 @@ def main(argv: list[str] | None = None) -> int:
                           "learners": learners, "finished": finished})
         print(f"lti: {row['labtalk_item']} in {row.get('context_title') or row.get('context_id')}: "
               f"{finished} of {learners} learners finished")
-        print(f"{'LMS id':>10}  {'roles':24} {'status':8} this item")
+        print(f"{'LMS id':>10}  {'house person':30} {'roles':24} {'status':8} this item")
         for m in joined:
             state = (m["state"] or "not yet") if m["learner"] else "-"
-            print(f"{m['user_id']:>10}  {', '.join(m['roles'])[:24]:24} {m['status']:8} {state}")
+            print(f"{m['user_id']:>10}  {(m.get('house_person') or '-'):30} "
+                  f"{', '.join(m['roles'])[:24]:24} {m['status']:8} {state}")
+        return 0
+    if a.cmd == "people":
+        from labtalk.lti.house import HouseMap
+        hm = HouseMap(st.home)
+        if a.forget:
+            print(f"lti: forgot {hm.forget()} house map row(s)")
+            return 0
+        people, classes = hm.people(), hm.classes()
+        print(f"lti: house people {len(people)}, house classes {len(classes)} (state {st.home})")
+        for k, r in sorted(people.items()):
+            iss, sub_id = k.rsplit(" ", 1)
+            print(f"  person {r['person']:32} sub {sub_id:>8}  {r.get('role') or '':7} launches {r['launches']}  {iss}")
+        for k, r in sorted(classes.items()):
+            iss, ctx = k.rsplit(" ", 1)
+            print(f"  class  {r['class']:40} context {ctx:>6}  launches {r['launches']}  {iss}")
         return 0
     return 2
 

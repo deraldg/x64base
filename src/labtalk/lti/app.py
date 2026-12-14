@@ -21,7 +21,9 @@ Grades leave only through the outbox (ruling L-d, ags.py). The roster (nrps.py)
 is fetched live, minimized and never stored (ruling L-g).
 Only privacy-safe claims are kept: the opaque `sub`, roles, course and
 activity ids/titles (ruling L-g). Name and email are not requested and not
-stored even if a platform sends them.
+stored even if a platform sends them. A LIS sourcedId is kept only when it is
+a LabTalk house key (house.py, AIF-200 S5): the launch user's house person
+and the course's house class, mapped in the private state folder.
 """
 
 from __future__ import annotations
@@ -38,7 +40,7 @@ from pylti1p3.tool_config import ToolConfDict
 
 from labtalk.lms.pipe import FileOutbox
 
-from . import ags, catalog, nrps
+from . import ags, catalog, house, nrps
 from .state import ToolState
 
 CLAIM = "https://purl.imsglobal.org/spec/lti/claim/"
@@ -75,6 +77,7 @@ def summarize(data: dict[str, Any]) -> dict[str, Any]:
         "labtalk_item": (data.get(CLAIM + "custom") or {}).get(catalog.CUSTOM_KEY),
         "ags": ags.endpoint(data),
         "nrps": nrps.endpoint(data),
+        **house.from_launch(data),
     }
 
 
@@ -102,6 +105,8 @@ td:first-child{{color:#555}}</style></head>
 <tr><td>Platform</td><td id="iss">{iss}</td></tr>
 <tr><td>Deployment</td><td id="deployment">{deployment}</td></tr>
 <tr><td>Message</td><td id="message">{message} {version}</td></tr>
+<tr><td>House person</td><td id="house-person">{house_person}</td></tr>
+<tr><td>House class</td><td id="house-class">{house_class}</td></tr>
 </table>
 <p><small>Slice L1 (AIF-194): launch only. No grade is sent back yet.
 LTI&reg; is a trademark of the 1EdTech&reg; Consortium, Inc.</small></p>
@@ -142,6 +147,8 @@ ITEM = """<!DOCTYPE html>
 <tr><td>Document</td><td id="doc">{doc}</td></tr>
 <tr><td>Course</td><td id="course">{course}</td></tr>
 <tr><td>Role</td><td id="roles">{roles}</td></tr>
+<tr><td>House person</td><td id="house-person">{house_person}</td></tr>
+<tr><td>House class</td><td id="house-class">{house_class}</td></tr>
 </table>
 {grading}
 <p><small>Slices L2-L3 (AIF-194): opened through an LTI 1.3 launch of a deep-linked activity.
@@ -178,7 +185,7 @@ PROGRESS_PAGE = """<!DOCTYPE html>
 <h1 id="title">{title}</h1>
 <p id="summary">{finished} of {learners} learners finished. {note}</p>
 <table id="roster">
-<tr><td><b>LMS id (opaque)</b></td><td><b>Role</b></td><td><b>Status</b></td><td><b>This item</b></td></tr>
+<tr><td><b>LMS id (opaque)</b></td><td><b>House person</b></td><td><b>Role</b></td><td><b>Status</b></td><td><b>This item</b></td></tr>
 {rows}
 </table>
 <p><small>Slice L4 (AIF-194): roster fetched live from the LMS (Names and Role Provisioning
@@ -242,6 +249,8 @@ def create_app(state: ToolState | None = None, base_url: str = "") -> Flask:
             abort(400, "id_token nonce already used (replayed launch)")
         s = summarize(data)
         state.record_launch(s)
+        house.HouseMap(state.home).record(s)
+        not_house = "(not a house person)"
         roles = ", ".join(s["roles"]) or "(none sent)"
         if s["message_type"] == DEEP_LINK_REQUEST:
             return deep_link_picker(data, s)
@@ -256,6 +265,8 @@ def create_app(state: ToolState | None = None, base_url: str = "") -> Flask:
                 item_id=e(item.id), status=e(item.status),
                 doc=e((item.doc if item.doc_exists() else f"{item.doc} (not written yet)") if item.doc else "(none)"),
                 course=e(s["context_title"]), roles=e(roles), grading=grading_block(s, item),
+                house_person=e(s["house_person"] or not_house),
+                house_class=e(s["house_class"] or "(not a house class)"),
             )
         who = "instructor" if any("Instructor" in r for r in s["roles"]) else "learner"
         return HELLO.format(
@@ -263,6 +274,8 @@ def create_app(state: ToolState | None = None, base_url: str = "") -> Flask:
             roles=e(roles), sub=e(s["sub"]), iss=e(s["iss"]),
             deployment=e(s["deployment_id"]), message=e(s["message_type"]),
             version=e(s["version"]),
+            house_person=e(s["house_person"] or not_house),
+            house_class=e(s["house_class"] or "(not a house class)"),
         )
 
     def grading_block(s: dict[str, Any], item: catalog.Item) -> str:
@@ -330,14 +343,16 @@ def create_app(state: ToolState | None = None, base_url: str = "") -> Flask:
             abort(502, f"the LMS did not return the roster: {err}")
         joined, learners, finished = nrps.join_progress(members, outbox, t["iss"], t["lineitem"], t["item"])
         rows = [f'<tr class="member" data-user="{e(m["user_id"])}" data-state="{e(m["state"] or "none")}">'
-                f'<td>{e(m["user_id"])}</td><td>{e(", ".join(m["roles"]))}</td>'
+                f'<td>{e(m["user_id"])}</td><td class="house">{e(m.get("house_person") or "-")}</td>'
+                f'<td>{e(", ".join(m["roles"]))}</td>'
                 f'<td>{e(m["status"])}</td><td>{e(PROGRESS_TEXT[m["state"]] if m["learner"] else "-")}</td></tr>'
                 for m in joined]
         state.record_launch({"message_type": "RosterView", "iss": t["iss"], "labtalk_item": t["item"],
                              "members": len(members), "learners": learners, "finished": finished})
         return PROGRESS_PAGE.format(style=STYLE, title=e(item.title if item else t["item"]),
                                     finished=finished, learners=learners,
-                                    note="Ids are the LMS's own; match them to names in the LMS gradebook.",
+                                    note="Ids are the LMS's own; match them to names in the LMS gradebook. "
+                                         "House person shows only for LabTalk house users.",
                                     rows="\n".join(rows))
 
     def deep_link_picker(data: dict[str, Any], s: dict[str, Any]):
@@ -374,8 +389,13 @@ def create_app(state: ToolState | None = None, base_url: str = "") -> Flask:
         reg = conf.find_registration_by_params(pick["iss"], pick["client_id"])
         if reg is None:
             abort(400, "the platform for this selection is no longer registered")
+        # No url (AIF-200 S5): the LTI Deep Linking spec makes the tool's own
+        # launch URL the default, and Moodle then saves the activity bound to
+        # this tool type (typeid), not as a url-matched typeid 0 activity.
+        # Moodle offers the course roster (NRPS) only in a course that holds
+        # an activity bound to the type, so a course whose only LabTalk items
+        # were deep-linked had no Class progress page.
         resource = (DeepLinkResource()
-                    .set_url(app.config["X64_BASE_URL"] + "/lti/launch")
                     .set_title(item.title)
                     .set_custom_params({catalog.CUSTOM_KEY: item.id})
                     .set_lineitem(LineItem().set_score_maximum(1).set_label(item.title)

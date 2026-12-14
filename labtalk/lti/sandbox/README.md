@@ -33,6 +33,7 @@ bash labtalk/lti/sandbox/moodle_sandbox.sh up       # first run ~2 min + image p
 bash labtalk/lti/sandbox/moodle_sandbox.sh seed     # course LTI101, 1 teacher, 2 students
 python3 labtalk/house_schema/scripts/house_bundle.py moodle   # house schema -> Moodle upload CSVs
 bash labtalk/lti/sandbox/moodle_sandbox.sh house-seed   # AIF-200 S4: the fictional house college
+bash labtalk/lti/sandbox/moodle_sandbox.sh house-course MCC-W26HIST150-03   # S5: course id + member idnumbers (JSON)
 bash labtalk/lti/sandbox/moodle_sandbox.sh ws-token # read-only web service + token for lti_student1
 bash labtalk/lti/sandbox/moodle_sandbox.sh status
 bash labtalk/lti/sandbox/moodle_sandbox.sh stop     # keeps the site

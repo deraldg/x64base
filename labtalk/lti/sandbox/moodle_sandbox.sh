@@ -7,7 +7,7 @@
 # lane: AIF-194
 # owner: member.derald
 # status: candidate
-# entry: bash labtalk/lti/sandbox/moodle_sandbox.sh up|seed|house-seed|ws-token|lti-register|lti-add-activity|lti-grades|status|stop|down
+# entry: bash labtalk/lti/sandbox/moodle_sandbox.sh up|seed|house-seed|house-course|ws-token|lti-register|lti-add-activity|lti-grades|status|stop|down
 #
 # Runs Moodle HQ's moodle-docker (GPL-3.0) with Postgres, bound to
 # 127.0.0.1 only. All state (Moodle code, moodle-docker checkout, the
@@ -29,7 +29,9 @@
 #           moodle/<host>-<port>.token and, under WSL, the Windows user's
 #           %LOCALAPPDATA%\x64base\moodle\<host>-<port>.token (LabTalk campus)
 #   lti-register <tool_base_url> <public_key.pem>
-#   lti-add-activity <returndata.json>   (L2 test harness: save a deep-linked activity)
+#   lti-add-activity <returndata.json> [course]   (L2 test harness: save a deep-linked activity;
+#           course shortname defaults to LTI101)
+#   house-course <shortname>             (AIF-200 S5 test harness: a house course's Moodle ids)
 #   lti-grades <cmid>                    (L3 test harness: read that activity's gradebook column)
 #           register the x64base LTI 1.3 tool + an LTI101 activity (AIF-194 L1)
 #   status  containers, HTTP code, Moodle release, seeded objects
@@ -220,14 +222,24 @@ cmd_lti_register() {  # $1 = tool base URL, $2 = tool public key PEM (AIF-194 L1
   php_in /tmp/register_lti_tool.php "$1" /tmp/x64base_lti_tool_public.pem
 }
 
-cmd_lti_add_activity() {  # $1 = returndata JSON from contentitem_return (AIF-194 L2 test harness)
+cmd_lti_add_activity() {  # $1 = returndata JSON from contentitem_return, $2 = course (AIF-194 L2 test harness)
   need
-  [ $# -eq 1 ] || die "usage: $0 lti-add-activity <returndata.json>"
+  [ $# -eq 1 ] || [ $# -eq 2 ] || die "usage: $0 lti-add-activity <returndata.json> [course_shortname]"
   [ -f "$1" ] || die "no such file: $1"
+  if [ $# -eq 2 ]; then case "$2" in *[!A-Za-z0-9_-]*|"") die "bad course shortname: $2" ;; esac; fi
   require_running
   dc cp "$HERE/add_deep_linked_activity.php" webserver:/tmp/add_deep_linked_activity.php
   dc cp "$1" webserver:/tmp/x64base_lti_returndata.json
-  php_in /tmp/add_deep_linked_activity.php /tmp/x64base_lti_returndata.json
+  php_in /tmp/add_deep_linked_activity.php /tmp/x64base_lti_returndata.json ${2:+"$2"}
+}
+
+cmd_house_course() {  # $1 = house course shortname (AIF-200 S5 test harness)
+  need
+  [ $# -eq 1 ] || die "usage: $0 house-course <shortname>"
+  case "$1" in *[!A-Za-z0-9_-]*|"") die "bad course shortname: $1" ;; esac
+  require_running
+  dc cp "$HERE/seed_house_sandbox.php" webserver:/tmp/seed_house_sandbox.php
+  php_in /tmp/seed_house_sandbox.php --course "$1"
 }
 
 cmd_lti_grades() {  # $1 = cmid of an LTI activity (AIF-194 L3 test harness)
@@ -273,6 +285,7 @@ case "${1:-}" in
   up)     cmd_up ;;
   seed)   cmd_seed ;;
   house-seed) shift; cmd_house_seed "$@" ;;
+  house-course) shift; cmd_house_course "$@" ;;
   ws-token) cmd_ws_token ;;
   lti-register) shift; cmd_lti_register "$@" ;;
   lti-add-activity) shift; cmd_lti_add_activity "$@" ;;
@@ -280,5 +293,5 @@ case "${1:-}" in
   status) cmd_status ;;
   stop)   need; dc stop ;;
   down)   need; dc down ;;
-  *) echo "usage: $0 up|seed|house-seed|ws-token|lti-register|lti-add-activity|lti-grades|status|stop|down" >&2; exit 2 ;;
+  *) echo "usage: $0 up|seed|house-seed|house-course|ws-token|lti-register|lti-add-activity|lti-grades|status|stop|down" >&2; exit 2 ;;
 esac
