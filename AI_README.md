@@ -808,6 +808,10 @@ General implementation conventions:
 - Preserve dirty and untracked work unless the user explicitly authorizes
   cleanup.
 - Inspect source and authority docs before changing files.
+- Land on a Grimwood repository only while holding the conch (the BBS lease,
+  AIF-195): use `New-LanePR.ps1`, `Sync-Development.ps1` or `Sync-SetAside.ps1`,
+  which take it for you, or `Assert-GitReady -Conch` in a handed script.
+  Process, fallback and limits: `AI_PORTAL.md`, section "The Conch".
 - Treat raw AI interaction material as source material, not authority.
 - Promote only after material is classified, distilled, anchored, routed, and
   reviewed.

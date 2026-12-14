@@ -3,7 +3,7 @@
     status      : seed (lane AIF-082; ruling state lives in the lane doc)
     owner       : member.derald   steward: member.ai.claude.cowork
     created_utc : 2026-07-31T13:25:00Z
-    updated_utc : 2026-12-10T00:00:00Z
+    updated_utc : 2026-12-14T00:00:00Z
     budget      : 16384 B hard ceiling (raised from 8192, 2026-09-04; see "Maintenance contract")
 
 The smallest set that makes you **safe to act**. Engine knowledge loads per
@@ -79,10 +79,13 @@ modified and hundreds of untracked files belonging to other sessions.
   `check-ignore`. That list is EXHAUSTIVE, not illustrative -- `git diff` in ANY
   form takes the lock (measured 2026-08-17). Every mutating git goes to the
   maintainer. (Why: `CLAUDE.md`.)
-- **A commit script takes the conch first** (glossary: `conch`). Every commit or
-  landing script handed to the maintainer dot-sources
-  `tools/git/Assert-GitReady.ps1`, calls `Assert-GitReady` before any git write
-  (no lock file, no half-done rebase/merge, on `development`), and calls
+- **A commit script takes the conch first** (glossary: `conch`; process:
+  `AI_PORTAL.md` "The Conch"). Every commit or landing script handed to the
+  maintainer dot-sources `tools/git/Assert-GitReady.ps1`, calls
+  `Assert-GitReady -Conch` before any git write (BBS lease for the repository,
+  then no lock file, no half-done rebase/merge, on `development`), calls
+  `Assert-ConchHeld` right before each commit/merge/push, ends with
+  `finally { Release-Conch }`, and calls
   `Assert-StagedOnly` before and after `git add` (prints
   `git diff --cached --name-status`, stops on foreign paths). Loading it also
   makes any failed git stop the script. It never removes a lock.
