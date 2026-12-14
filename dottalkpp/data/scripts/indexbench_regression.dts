@@ -26,6 +26,10 @@ DO mem
 VDISK UNMOUNT
 DO mem
 FORMULA "INDEXBENCH-REGRESSION-BEGIN"
+* Pin the starting engine, so the restore check below means the same thing
+* when the suite runs under DOTTALK_INDEX_ENGINE=BPTREE (measured 2026-12-14:
+* without this line the spec went red there for a reason that is not a defect).
+SET INDEXENGINE TO SORTED
 INDEXBENCH ROWS 50,200 OPS 20 WORKERS 1,2 LOGDIR edu
 USE ram/edu/IDXBENCH
 ? "IB_T1_32_rows_landed:" + (RECCOUNT() = 32)
