@@ -126,8 +126,11 @@ classes:
           - bindings/odbc/RELEASE_NOTES.md
           - docs/manuals/user/odbc.md
       # Added 2026-12-10 (AIF-188): placeholder product page; fills in after the talk rulings.
+      # 2026-12-14: the page now documents the shipped TALK command (AIF-192), so the
+      # command and its usage header lead; the RFC stays as background for the vocabulary.
       - path: products/talk
         contract:
+          - src/cli/cmd_talk.cpp
           - docs/maintenance/HOUSE_TALK_CONCEPT_RFC_V1.md
       # Added 2026-12-07 (AIF-033 M2): the SET family split into six topic pages.
       - path: docs/dottalk/set-control-and-diagnostics

@@ -9,18 +9,18 @@ Owner ruling 2026-12-07: every page and every section is categorized as static
 or dynamic, and as updated manually, automatically, or by AI, so each full-stack
 run knows what to update and why (AIF-033 M2).
 
-Rows: 1112 (176 pages, 936 sections).
+Rows: 1116 (176 pages, 940 sections).
 
 | content_kind | manual | automatic | ai |
 | --- | ---: | ---: | ---: |
-| static | 101 | 0 | 0 |
-| dynamic | 618 | 93 | 300 |
+| static | 102 | 0 | 0 |
+| dynamic | 618 | 93 | 303 |
 
 ## Pages
 
 | Page | Class | Kind | Update by | Sections | Source of record |
 | --- | --- | --- | --- | ---: | --- |
-| [about/ai-assisted-history](https://x64base.com/about/ai-assisted-history/) | reported | static | manual | 11 | none: dated historical finding; static (owner accepted 2026-12-07, may revise) |
+| [about/ai-assisted-history](https://x64base.com/about/ai-assisted-history/) | reported | static | manual | 13 | none: dated historical finding; static (owner accepted 2026-12-07, may revise) |
 | [about/brand-story](https://x64base.com/about/brand-story/) | static | static | manual | 1 |  |
 | [about/contributors](https://x64base.com/about/contributors/) | static | static | manual | 4 |  |
 | [about/legal](https://x64base.com/about/legal/) | static | static | manual | 5 |  |
@@ -175,7 +175,7 @@ Rows: 1112 (176 pages, 936 sections).
 | [products/reltalk](https://x64base.com/products/reltalk/) | derived | dynamic | ai | 2 | src/cli/join_engine.cpp |
 | [products/sqlsel](https://x64base.com/products/sqlsel/) | derived | dynamic | ai | 10 | SQLSEL statement contract + `docs/maintenance/SQLSEL_PDLC_LANE_V1.md` (R19 names the product, R20 publishes it); site:public/artifacts/sqlsel-conformance-v1.json |
 | [products/tabletalk](https://x64base.com/products/tabletalk/) | derived | dynamic | ai | 1 | src/cli/table_buffer.cpp; src/cli/table_commit_core.cpp; src/cli/cmd_commit.cpp; src/cli/cmd_rollback.cpp |
-| [products/talk](https://x64base.com/products/talk/) | derived | dynamic | ai | 4 | contract: docs/maintenance/HOUSE_TALK_CONCEPT_RFC_V1.md |
+| [products/talk](https://x64base.com/products/talk/) | derived | dynamic | ai | 6 | contract: src/cli/cmd_talk.cpp, docs/maintenance/HOUSE_TALK_CONCEPT_RFC_V1.md |
 | [products/tuptalk](https://x64base.com/products/tuptalk/) | derived | dynamic | ai | 2 | src/cli/cmd_tuptalk.cpp; src/cli/cmd_tuple.cpp; src/cli/cmd_tupexport.cpp; src/cli/cmd_tupvalidate.cpp |
 | [products/turbotalk](https://x64base.com/products/turbotalk/) | derived | dynamic | ai | 1 | docs/gui/ARCTICTALK_BRANDING_AND_LINEAGE_V1.md |
 | [products/x64base-engine](https://x64base.com/products/x64base-engine/) | derived | dynamic | ai | 6 | docs/manuals/developer/dev/dev-04-architecture-overview.md; docs/manuals/developer/dev/dev-08-dbf-x32-x64-formats.md |
@@ -214,7 +214,9 @@ inherited value is not repeated here.
 | [about/ai-assisted-history -- Key artifact manifest](https://x64base.com/about/ai-assisted-history/#key-artifact-manifest) |  |  |  |  |
 | [about/ai-assisted-history -- Interpretation rules and limitations](https://x64base.com/about/ai-assisted-history/#interpretation-rules-and-limitations) |  |  |  |  |
 | [about/ai-assisted-history -- Approved project-history wording](https://x64base.com/about/ai-assisted-history/#approved-project-history-wording) |  |  |  |  |
+| [about/ai-assisted-history -- After the start: the AI members](https://x64base.com/about/ai-assisted-history/#after-the-start-the-ai-members) | dynamic | ai |  |  |
 | [about/ai-assisted-history -- Source register](https://x64base.com/about/ai-assisted-history/#source-register) |  |  |  |  |
+| [about/ai-assisted-history -- Page history](https://x64base.com/about/ai-assisted-history/#page-history) |  |  |  |  |
 | [about/brand-story -- Voice guidelines](https://x64base.com/about/brand-story/#voice-guidelines) |  |  |  |  |
 | [about/contributors -- Primary Author](https://x64base.com/about/contributors/#primary-author) |  |  |  |  |
 | [about/contributors -- Contributors](https://x64base.com/about/contributors/#contributors) |  |  |  |  |
@@ -1128,9 +1130,11 @@ inherited value is not repeated here.
 | [products/sqlsel -- Relationship to RelTalk](https://x64base.com/products/sqlsel/#relationship-to-reltalk) |  |  |  |  |
 | [products/tabletalk -- Overview](https://x64base.com/products/tabletalk/#overview) |  |  |  |  |
 | [products/talk -- Overview](https://x64base.com/products/talk/#overview) |  |  |  |  |
-| [products/talk -- Status: design in review](https://x64base.com/products/talk/#status-design-in-review) |  |  |  |  |
+| [products/talk -- Status](https://x64base.com/products/talk/#status) |  |  |  |  |
+| [products/talk -- Using TALK](https://x64base.com/products/talk/#using-talk) |  |  |  |  |
 | [products/talk -- What this page will cover](https://x64base.com/products/talk/#what-this-page-will-cover) |  |  |  |  |
 | [products/talk -- Where the current state lives](https://x64base.com/products/talk/#where-the-current-state-lives) |  |  |  |  |
+| [products/talk -- Credits](https://x64base.com/products/talk/#credits) |  |  |  |  |
 | [products/tuptalk -- Overview](https://x64base.com/products/tuptalk/#overview) |  |  |  |  |
 | [products/tuptalk -- Typical tasks](https://x64base.com/products/tuptalk/#typical-tasks) |  |  |  |  |
 | [products/turbotalk -- Legacy alias](https://x64base.com/products/turbotalk/#legacy-alias) |  |  |  |  |

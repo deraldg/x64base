@@ -253,6 +253,11 @@ pages:
 # Ledger views (owner ruling 5, 2026-12-11): these sections render rows of the
 # accomplishments ledger (SYSACCOMP / SYSACCANCH) through a {{LEDGER:<view>}} marker.
 sections:
+  "about/ai-assisted-history#after-the-start-the-ai-members":
+    content_kind: dynamic
+    update_by: ai
+    source_of_record: "src/identity/identity_bootstrap.cpp; labtalk/ai_portal/AI_HOSTED_BOOTSTRAP_V1.md; docs/ai-friendly/AI_MEMBER_ASSETS_SURVEY_V1.md; docs/ai-friendly/AGENCY_MODEL_V1.md; labtalk/house_schema/README.md"   # added 2026-12-14: the AI members and their identities; the co-author and PR counts come from git history and age with every merge
+    stale_trigger: "a change to a source_of_record path, or a month of new commits (the counts)"
   "products/labtalk#working-today":
     source_of_record: "docs/manuals/developer/dev/dev-44-labtalk-campus-house-schema.md"   # added 2026-12-13: evidence cards, each written from DEV-44 and its proof run (ANCHOR-LABTALK-LMS-COMMANDS, ANCHOR-LABTALK-TWO-COLLEGES, ANCHOR-LABTALK-CAMPUS)
   "products/labtalk#an-lti-13-tool-that-runs-inside-a-moodle-course":
