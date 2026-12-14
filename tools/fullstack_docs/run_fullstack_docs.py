@@ -53,6 +53,7 @@ class Ctx:
         self.build_out = a.build_out
         self.site_manifest = a.site_manifest
         self.demo_source = a.demo_source
+        self.site_root = a.site_root
         self.demo_out = a.demo_out
         self.specs = [s.strip() for s in (a.specs or ",".join(DEFAULT_SPECS)).split(",") if s.strip()]
 
@@ -495,6 +496,36 @@ def st_demo(ctx: Ctx, d: Path, log: list[str]) -> tuple[str, dict]:
                                                          "diffs": bad, "demo_out": str(root)}
 
 
+def st_site(ctx: Ctx, d: Path, log: list[str]) -> tuple[str, dict]:
+    """Website traceability and build, on a site WORKTREE (never the shared site checkout).
+
+    Recorded 2026-12-13 PT (run 2). --site-root names a separate git worktree of
+    x64base-site. Steps: the card/menu trace check (report mode: UNMATCHED is listed, not
+    failed), the section-matrix re-derive against this engine tree, and `npm run build`.
+    Staging the downloads (stage_assembled_manual_to_site.py) and /AI/ (stage_public.py)
+    are run by hand before this stage; publishing is never part of it.
+    """
+    if not ctx.site_root:
+        log.append("  --site-root not given (a worktree of x64base-site)")
+        return "NOT_RECORDED", {"todo": "pass --site-root <site worktree>"}
+    site = Path(ctx.site_root)
+    rc_t = run([ctx.py, "tools/fullstack_docs/website_trace_check.py", "--site-root", str(site),
+                "--json", str(d / "website_trace.json")], ctx.wt, log, d / "website_trace.txt")
+    trace = json.loads((d / "website_trace.json").read_text(encoding="utf-8")) if rc_t == 0 else {}
+    unmatched = [f"{r['source']} {r['href']}" for r in trace.get("rows", [])
+                 if r["status"] == "UNMATCHED"]
+    rc_m = run(["node", "scripts/derive-section-matrix-authority.mjs", "--engine", str(ctx.wt)],
+               site, log, d / "derive_section_matrix.txt")
+    npm = "npm.cmd" if os.name == "nt" else "npm"
+    rc_b = run([npm, "run", "build"], site, log, d / "site_build.txt")
+    for u in unmatched:
+        log.append(f"  UNMATCHED {u}")
+    ok = rc_t == 0 and rc_m == 0 and rc_b == 0
+    return ("PASS" if ok else "FAIL"), {"trace_exit": rc_t, "trace_counts": trace.get("counts"),
+                                        "unmatched": unmatched, "derive_exit": rc_m,
+                                        "build_exit": rc_b}
+
+
 def st_mdo(ctx: Ctx, d: Path, log: list[str]) -> tuple[str, dict]:
     rc = run([ctx.py, "tools/manualgen/assemble_manual.py", "--out-dir", str(d / "assembled")],
              ctx.wt, log, d / "assemble.txt")
@@ -519,7 +550,7 @@ HANDLERS = {
     "mdo": st_mdo,
     "build": st_build,
     "glossary": st_glossary,
-    "site": not_recorded("website cards and menu traceability (x64base-site)"),
+    "site": st_site,
     "demo": st_demo,
 }
 
@@ -541,6 +572,8 @@ def main() -> int:
                     "copied, never written")
     ap.add_argument("--demo-out", default="", help="demo copy root, outside any repo "
                     "(default: <worktree parent>/_fullstack_run_out/demo)")
+    ap.add_argument("--site-root", default="", help="site stage: a git worktree of x64base-site, "
+                    "never the shared checkout")
     a = ap.parse_args()
     ctx = Ctx(a)
     wanted = [s.strip() for s in a.stages.split(",") if s.strip()]
