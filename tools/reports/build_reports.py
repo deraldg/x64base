@@ -121,9 +121,19 @@ def _redacted_boards():
     except Exception:
         pass
     return []
+# The public-render path redaction (owner card 2026-12-14 UTC); imported here, not with
+# the other imports, so this change shares no lines with PR 18.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from public_redact import public_text
+
 def emit(fname, htmltext):
     if PUBLIC and is_private(fname):
         print(f"SKIPPED (private per portal.yaml): {fname}"); return False
+    # Public render only: local drive paths in report text (lane rows, BBS posts) are
+    # rewritten with the manual's --public rules; the sources stay as written.
+    htmltext, _red = public_text(htmltext, PUBLIC)
+    if _red:
+        print(f"redacted (public): {fname}: {len(_red)} rewrite(s)")
     (OUT/fname).write_text(htmltext, encoding='utf-8')
     print(("wrote (public): " if PUBLIC else "wrote ")+fname); return True
 
