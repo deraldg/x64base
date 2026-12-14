@@ -273,6 +273,9 @@ public:
 
     // First entry whose key is not below target (any record number).
     Cursor lowerBound(const K& target) const { return lowerBoundEntry_(target, 0); }
+    // First entry not below the exact pair (k, v): the entry itself when it
+    // is present (tree walk from a record, scoping doc section 16).
+    Cursor lowerBound(const K& k, RecNo v) const { return lowerBoundEntry_(k, v); }
 
     // Read-only picture of the tree, root level first, nodes left to right.
     // An internal node lists its separators; a leaf lists its entries.

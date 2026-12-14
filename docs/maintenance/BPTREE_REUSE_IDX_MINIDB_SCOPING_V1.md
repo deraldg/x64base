@@ -548,3 +548,63 @@ would need a new container or posture version, and M-B waits for benchmarks.
   DESCENDING and ASCENDING as DESC and ASC (src/cli/cmd_setorder.cpp; INDEX ON
   and LIST LMDB already took DESCENDING). CNX_SKIPORDER K8/K9 grade it: GO TOP
   after SET ORDER TAG AMT DESCENDING lands on 4 (was 6, ascending).
+
+## 16. SKIP walks the tree (2026-12-14 PT; owner "go", then "do it" on the plan)
+
+- Was parked in section 14 ("SKIP tree walk PARKED"); unparked by the owner
+  once (b) and (c) landed. Same rule as SEEK: behind the common backend
+  interface, no CNX casts in the order pipeline, CDX / INX / LMDB walks
+  unchanged. No src/xbase change.
+- Interface (include/xindex/index_backend.hpp), both default Unsupported:
+  `walkAll(backward, visit)` walks the whole order, and
+  `walkAfter(from, backward, visit)` walks from the entry after record `from`.
+  CnxBackend answers both. walkAll walks the session tree under BPTREE and
+  the permutation otherwise. walkAfter is BPTREE only: it finds `from`'s key
+  in the tree's record-to-key map, positions with `bptree::lowerBound(key,
+  from)` (one O(log n) descent, new public wrapper over the existing
+  lowerBoundEntry_) and steps to the neighbours. It builds the session tree
+  on first use. A record not in the index answers Unsupported.
+- Callers (src/cli): order_iterator's CNX arms (collect and stream) call
+  walkAll instead of casting to CnxBackend and reading its document; the
+  include of cnx_backend.hpp is gone. New `order_stream_after(area, from,
+  reverse, visit)` tries walkAfter when the attached manager holds exactly
+  the active order, else streams from the top and skips until `from`, the
+  old way. logical_nav next/prev (SET DELETED ON) call it. order_nav
+  (SET DELETED OFF): SKIP tries walkAfter first and falls back to the record
+  cache; GO TOP / GO BOTTOM under CNX stream and stop at the first record
+  instead of building the cache.
+- Still O(position) per step, on purpose: SORTED (the permutation has no
+  record-to-position map; walkAfter stays Unsupported) and CDX / INX
+  (unchanged). A lazily built position map for SORTED is possible later; it
+  is not part of this step.
+- Found by timing, fixed in the same PR: handing the caller's visitor to
+  walkAll inside a counting lambda doubled the per-entry cost of the SORTED
+  stream (2000-step SKIP at 50k rows, SET DELETED ON: 1.8 s became 4.1 s).
+  The stream now probes for one entry first and passes the visitor straight
+  through; SORTED is back to the old time.
+- Spec CNX_TREEWALK (CnxTreeWalkV1, array 147), disk sandbox, TWS under
+  SORTED and TWT under BPTREE: nine exact walks per table, GO TOP / GO BOTTOM
+  / SKIP n / SKIP -n, ascending and DESC, SET DELETED ON and OFF, after a
+  REPLACE, an APPEND and a DELETE with no rebuild. The expected answers were
+  recorded on the binary before the change (development 07b15809) and are
+  the same on both engines. Mutation-checked: skipping one neighbour in
+  walkAfter's forward step turns five TWT walks red and leaves TWS green.
+- INDEXBENCH gains a SKIP row (one step in index order from a random record,
+  a key moved every 10th op, untimed). IndexBenchV1 now expects 36 rows.
+  Linux g++ 13 cloud, us per step: 10k rows SORTED 7.9 vs BPTREE 0.48;
+  100k rows SORTED 86.9 vs BPTREE 0.98. Both rows carry a loss note.
+- At the prompt (Linux cloud, 50k rows, 20000 SKIPs from record 25000,
+  wall time above the same script with no SKIPs): SET DELETED ON, BPTREE
+  2.2 s before, 0.27 s after; SORTED 1.8 s before and after. SET DELETED OFF
+  was already about 0.2 s on both (the record cache), and stays so; what it
+  gains is that an edit no longer forces the cache to rebuild before a SKIP.
+- Finding, not changed: the CNX index holds no deleted record, so under SET
+  DELETED OFF a deleted row is absent from LIST, SKIP and GO under a CNX
+  order, on both engines, before and after this step. Left for the owner.
+- Linux g++ 13 cloud, both engines: CNX_TREEWALK, CDXSEEK, CNX_SKIPORDER,
+  CNXSEEKTREE, CNX_SEEK, CNXENGINE, CNX_VDISK, CNX_ADDTAG, CNX_RAMLOAD,
+  IDXORACLE, INDEXBENCH, DTSCHEMA_ENGINE, EOF_SEMANTICS, SCOPE_NAV,
+  NAV_NATURAL, SQLSEL_ORDERBY, RELSAVE, INDEX_X64 PASS. Curated suite 24 of
+  39 on both engines, the same failing list as before. Full build clean;
+  ctest all pass but dottalkpp_demo_erp_tour (Cascade LMDB envs absent in a
+  cloud clone).

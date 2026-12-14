@@ -728,13 +728,17 @@ static inline bool order_first_recno(xbase::DbArea& area, std::int64_t& out_recn
     case xindex::fmt::IndexFormat::CNX: {
         const std::string tagName = orderstate::activeTag(area);
         if (tagName.empty()) return false;
-        auto& cache = order_nav_detail::cnx_cache_singleton();
-        if (!order_nav_detail::cnx_cache_build(cache, area, tagName)) return false;
-        if (cache.recnos.empty()) return false;
-        const bool asc = orderstate::isAscending(area);
-        out_recno = asc ? static_cast<std::int64_t>(cache.recnos.front())
-                        : static_cast<std::int64_t>(cache.recnos.back());
-        return (out_recno != 0);
+        // The index's own walk (section 16): one record, no O(n) cache
+        // rebuild after an edit.
+        std::int64_t rn = 0;
+        cli::order_stream_display(area, /*reverse=*/false,
+            [&](std::uint64_t recno) -> bool {
+                rn = static_cast<std::int64_t>(recno);
+                return false;
+            });
+        if (rn < 1 || rn > static_cast<std::int64_t>(area.recCount64())) return false;
+        out_recno = rn;
+        return true;
     }
     case xindex::fmt::IndexFormat::INX: {
         order_nav_detail::InxMeta meta{};
@@ -793,13 +797,17 @@ static inline bool order_last_recno(xbase::DbArea& area, std::int64_t& out_recno
     case xindex::fmt::IndexFormat::CNX: {
         const std::string tagName = orderstate::activeTag(area);
         if (tagName.empty()) return false;
-        auto& cache = order_nav_detail::cnx_cache_singleton();
-        if (!order_nav_detail::cnx_cache_build(cache, area, tagName)) return false;
-        if (cache.recnos.empty()) return false;
-        const bool asc = orderstate::isAscending(area);
-        out_recno = asc ? static_cast<std::int64_t>(cache.recnos.back())
-                        : static_cast<std::int64_t>(cache.recnos.front());
-        return (out_recno != 0);
+        // The index's own walk (section 16): one record, no O(n) cache
+        // rebuild after an edit.
+        std::int64_t rn = 0;
+        cli::order_stream_display(area, /*reverse=*/true,
+            [&](std::uint64_t recno) -> bool {
+                rn = static_cast<std::int64_t>(recno);
+                return false;
+            });
+        if (rn < 1 || rn > static_cast<std::int64_t>(area.recCount64())) return false;
+        out_recno = rn;
+        return true;
     }
     case xindex::fmt::IndexFormat::INX: {
         order_nav_detail::InxMeta meta{};
@@ -921,6 +929,41 @@ static inline bool order_skip(xbase::DbArea& area, int delta) {
     case xindex::fmt::IndexFormat::CNX: {
         const std::string tag = orderstate::activeTag(area);
         if (tag.empty()) return false;
+
+        // The backend walks from the current record when it can (section 16:
+        // a BPTREE CNX order, O(log n + |delta|)); partial-to-boundary like
+        // the cache below. A backend that cannot falls through to the cache.
+        {
+            const std::uint64_t cur = area.recno64();
+            const int steps = delta < 0 ? -delta : delta;
+            std::uint64_t landed = 0;
+            int moved = 0;
+            bool walked = false;
+#if DOTTALK_HAS_XINDEX
+            if (const auto* im = xindex::manager_if_attached(area)) {
+                const xindex::IIndexBackend* be = im->backend();
+                auto up = [](std::string v) {
+                    for (auto& ch : v) ch = static_cast<char>(std::toupper(static_cast<unsigned char>(ch)));
+                    return v;
+                };
+                if (be && cur >= 1 && im->containerPath() == path && up(im->activeTag()) == up(tag)) {
+                    // delta is in display order; walkAfter is in index order.
+                    const bool backward = (delta < 0) == orderstate::isAscending(area);
+                    walked = be->walkAfter(static_cast<xindex::RecNo>(cur), backward,
+                        [&](xindex::RecNo r) {
+                            landed = static_cast<std::uint64_t>(r);
+                            return ++moved < steps;
+                        }) == xindex::IIndexBackend::ValueWalk::Walked;
+                }
+            }
+#endif
+            if (walked) {
+                if (moved == 0) return false;   // already at the boundary; no move
+                if (landed < 1 || landed > area.recCount64()) return false;
+                if (!area.gotoRec64(landed)) return false;
+                return area.readCurrent();
+            }
+        }
 
         auto& cache = order_nav_detail::cnx_cache_singleton();
         if (!order_nav_detail::cnx_cache_build(cache, area, tag) || cache.recnos.empty()) return false;
