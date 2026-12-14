@@ -51,11 +51,11 @@ TOKEN = "fake-token"
 def events_page_1(base):
     return {
         "value": [
-            {"subject": "Office hours", "isAllDay": False, "isCancelled": False, "showAs": "busy",
+            {"id": "AAMk-evt-1", "subject": "Office hours", "isAllDay": False, "isCancelled": False, "showAs": "busy",
              "start": {"dateTime": "2026-12-14T17:00:00.0000000", "timeZone": "UTC"},
              "end": {"dateTime": "2026-12-14T18:00:00.0000000", "timeZone": "UTC"},
              "location": {"displayName": "Room 101"}},
-            {"subject": "Semester break", "isAllDay": True, "isCancelled": False, "showAs": "free",
+            {"id": "AAMk-evt-2", "subject": "Semester break", "isAllDay": True, "isCancelled": False, "showAs": "free",
              "start": {"dateTime": "2026-12-15T00:00:00.0000000", "timeZone": "UTC"},
              "end": {"dateTime": "2026-12-16T00:00:00.0000000", "timeZone": "UTC"},
              "location": {"displayName": ""}},
@@ -67,7 +67,7 @@ def events_page_1(base):
 def events_page_2():
     return {
         "value": [
-            {"subject": "Late review\nsecond line", "isAllDay": False, "isCancelled": True, "showAs": "tentative",
+            {"id": "AAMk-evt-3", "subject": "Late review\nsecond line", "isAllDay": False, "isCancelled": True, "showAs": "tentative",
              "start": {"dateTime": "2026-12-16T23:30:00.0000000", "timeZone": "UTC"},
              "end": {"dateTime": "2026-12-17T01:00:00.0000000", "timeZone": "UTC"},
              "location": {"displayName": "Online"}},
@@ -77,32 +77,32 @@ def events_page_2():
 
 def inbox():
     return {"value": [
-        {"receivedDateTime": "2026-12-13T16:05:00Z", "isRead": False, "hasAttachments": True,
+        {"id": "AAMk-msg-1", "receivedDateTime": "2026-12-13T16:05:00Z", "isRead": False, "hasAttachments": True,
          "subject": "Lab 7 feedback", "from": {"emailAddress": {"name": "Prof. Example", "address": "prof@example.edu"}}},
-        {"receivedDateTime": "2026-12-12T22:40:00Z", "isRead": True, "hasAttachments": False,
+        {"id": "AAMk-msg-2", "receivedDateTime": "2026-12-12T22:40:00Z", "isRead": True, "hasAttachments": False,
          "subject": "", "from": {"emailAddress": {"name": "", "address": "noreply@example.org"}}},
-        {"receivedDateTime": "2026-12-11T09:00:00Z", "isRead": True, "hasAttachments": False,
+        {"id": "AAMk-msg-3", "receivedDateTime": "2026-12-11T09:00:00Z", "isRead": True, "hasAttachments": False,
          "subject": "Line one\nline two", "from": {"emailAddress": {"name": "A Very Long Sender Name That Goes On", "address": "x@example.com"}}},
     ]}
 
 
 def drive_root_1(base):
     return {"value": [
-        {"name": "notes.txt", "size": 812, "lastModifiedDateTime": "2026-12-10T18:00:00Z", "file": {}},
-        {"name": "Documents", "size": 0, "lastModifiedDateTime": "2026-12-01T12:00:00Z", "folder": {"childCount": 4}},
+        {"id": "F001", "name": "notes.txt", "size": 812, "lastModifiedDateTime": "2026-12-10T18:00:00Z", "file": {}},
+        {"id": "F002", "name": "Documents", "size": 0, "lastModifiedDateTime": "2026-12-01T12:00:00Z", "folder": {"childCount": 4}},
     ], "@odata.nextLink": base + "/me/drive/root/children?page=2"}
 
 
 def drive_root_2():
     return {"value": [
-        {"name": "big video.mp4", "size": 734003200, "lastModifiedDateTime": "2026-11-20T03:15:00Z", "file": {}},
-        {"name": "Archive", "size": 0, "lastModifiedDateTime": "2026-10-05T08:00:00Z", "folder": {"childCount": 0}},
+        {"id": "F003", "name": "big video.mp4", "size": 734003200, "lastModifiedDateTime": "2026-11-20T03:15:00Z", "file": {}},
+        {"id": "F004", "name": "Archive", "size": 0, "lastModifiedDateTime": "2026-10-05T08:00:00Z", "folder": {"childCount": 0}},
     ]}
 
 
 def drive_school():
     return {"value": [
-        {"name": "Essay draft.docx", "size": 23552, "lastModifiedDateTime": "2026-12-12T05:30:00Z", "file": {}},
+        {"id": "F005", "name": "Essay draft.docx", "size": 23552, "lastModifiedDateTime": "2026-12-12T05:30:00Z", "file": {}},
     ]}
 
 
