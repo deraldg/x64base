@@ -341,6 +341,26 @@ would need a new container or posture version, and M-B waits for benchmarks.
   refresh, one-by-one inserts). Those are the next improvements: a tree-direct
   SEEK and BPTBULK.
 
+- Windows benchmark proof (Grimwood, MSVC Release, development after PR 170,
+  2026-12-13 PT, run by the owner): `DO mem`, then `INDEXBENCH ROWS
+  1000,10000,100000,1000000 OPS 1000 WORKERS 1,2,4,8,12,16,22`. Storage RAM
+  (the run says so); 84 rows logged to `dbf\x64\edu\IDXBENCH.dbf`. The log
+  goes to the DBF_X64 slot on purpose so it outlives VDISK UNMOUNT; only the
+  spec uses LOGDIR to keep its rows on the RAM disk. Spec runs the same day:
+  INDEXBENCH, DTSCHEMA_WRITE, DTSCHEMA_READ PASS.
+- At 1M rows, us/op, sorted vs tree: INSERT 37,380 vs 2.9, UPDATE 61,927 vs
+  5.9, DELETE 26,661 vs 3.2, MIXED 6,080 vs 3,174, SEEK 9.3 vs 48.9, RANGE 13.9
+  vs 22.4; BUILD 1.25 s vs 2.50 s; tree height 4. The edit gap grows with n
+  (O(n) copy vs O(log n)): INSERT is 17x at 1k rows and 13,000x at 1M.
+- The tree's MIXED (90% reads) at 1M is still ~3 ms/op: each read after an edit
+  pays the one O(n) permutation refresh (section 8, "known first-cut cost").
+  A tree-direct SEEK/positional read removes it; that is the first improvement
+  to make, then BPTBULK for BUILD.
+- SQLSEL range COUNT at 1M: 1.86 s at 1 worker, 0.92 s at 2, 0.56 s at 4,
+  0.30 s at 8, 0.26 s at 12, 0.23 s at 16, 0.23 s at 22 (8x at 16, flat after).
+  At 1k rows workers do not help (about 2.1-2.4 ms at every count): the split
+  costs more than the scan.
+
 ## 10. B-j as built: the engine recorded in DTSCHEMA 4 (2026-12-14 PT)
 
 - Rulings: B-j "yes but only where more than one engine is possible"; card
