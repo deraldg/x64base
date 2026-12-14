@@ -208,6 +208,8 @@ border:1px solid var(--line);background:var(--pillbg);color:var(--dim)}
 .pill.bad{color:var(--bad);border-color:var(--pbad)}.pill.acc{color:var(--acc);border-color:var(--pacc)}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(178px,1fr));gap:11px;margin:14px 0}
 .kpi{background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:13px 15px}
+a.kpi{display:block;text-decoration:none;color:inherit}
+a.kpi:hover{border-color:var(--acc)}
 .kpi .n{font-size:26px;font-weight:600;color:var(--acc);line-height:1.1}
 .kpi .l{font-size:11.5px;color:var(--dim);text-transform:uppercase;letter-spacing:.5px;margin-top:3px}
 .post{border-left:2px solid var(--line);padding:2px 0 2px 13px;margin:13px 0}
@@ -358,7 +360,7 @@ QUIT</pre></div>"""
 
 r1=page("DotTalk++ BBS -- Boards and Traffic",
         "Every room on the board, who may post to it, and everything posted so far.",
-        kpi+board_tbl+howto+"<h2>All posts, by board</h2>"+feed)
+        kpi+board_tbl+howto+'<h2 id="posts">All posts, by board</h2>'+feed)
 emit('BBS_BOARDS_REPORT.html', r1)
 
 # =====================================================================
@@ -757,7 +759,7 @@ r3=page("DotTalk++ AI Portal -- Lanes, Runs and Proofs",
 <div class="kpi"><div class="n">{nsrc}</div><div class="l">Source-defined proofs</div></div>
 </div>"""
         + portal_map
-        + "<h2>Lanes -- and the newest run on each</h2>" + lane_tbl + closed_block + howret
+        + '<h2 id="lanes">Lanes -- and the newest run on each</h2>' + lane_tbl + closed_block + howret
         + "<h2>Runs</h2>" + runcards
         + tasks_block
         + "<h2>Proof ledger</h2>" + proof_tbl)
@@ -857,11 +859,19 @@ _contracts = _build_private_daily('build_contract_inventory_report.py',
 # =====================================================================
 # INDEX
 # =====================================================================
+def _kpi_tile(n, label, href):
+    # A count tile links to its detail page, unless that page is not emitted (a private
+    # report in a --public build): then the tile stays plain rather than a dead link.
+    if PUBLIC and is_private(href):
+        return f'<div class="kpi"><div class="n">{n}</div><div class="l">{label}</div></div>'
+    return f'<a class="kpi" href="{href}"><div class="n">{n}</div><div class="l">{label}</div></a>'
+
+
 _idx_kpi = f"""<div class="grid">
-<div class="kpi"><div class="n">{len(B['SYSBOARD'])}</div><div class="l">BBS boards</div></div>
-<div class="kpi"><div class="n">{len(B['SYSPOST'])}</div><div class="l">Posts</div></div>
-<div class="kpi"><div class="n">{len(I['SYSMEMBER'])}</div><div class="l">Members</div></div>
-<div class="kpi"><div class="n">{len(by_lane)}</div><div class="l">Lanes</div></div>
+<a class="kpi" href="BBS_BOARDS_REPORT.html"><div class="n">{len(B['SYSBOARD'])}</div><div class="l">BBS boards</div></a>
+<a class="kpi" href="BBS_BOARDS_REPORT.html#posts"><div class="n">{len(B['SYSPOST'])}</div><div class="l">Posts</div></a>
+{_kpi_tile(len(I['SYSMEMBER']), 'Members', 'BBS_ACCESS_REPORT.html')}
+<a class="kpi" href="AI_PORTAL_REPORT.html#lanes"><div class="n">{len(by_lane)}</div><div class="l">Lanes</div></a>
 {f'<div class="kpi"><div class="n">{_rulings[0]}</div><div class="l">Open rulings</div></div>' if _rulings else ''}
 {f'<div class="kpi"><div class="n">{_open_items[0]}</div><div class="l">Open items due</div></div>' if _open_items else ''}
 </div>"""
