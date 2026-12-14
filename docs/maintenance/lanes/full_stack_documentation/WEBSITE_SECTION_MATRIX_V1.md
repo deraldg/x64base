@@ -9,12 +9,12 @@ Owner ruling 2026-12-07: every page and every section is categorized as static
 or dynamic, and as updated manually, automatically, or by AI, so each full-stack
 run knows what to update and why (AIF-033 M2).
 
-Rows: 1098 (176 pages, 922 sections).
+Rows: 1104 (176 pages, 928 sections).
 
 | content_kind | manual | automatic | ai |
 | --- | ---: | ---: | ---: |
 | static | 101 | 0 | 0 |
-| dynamic | 611 | 93 | 293 |
+| dynamic | 611 | 92 | 300 |
 
 ## Pages
 
@@ -33,7 +33,7 @@ Rows: 1098 (176 pages, 922 sections).
 | [brand/visual-identity](https://x64base.com/brand/visual-identity/) | static | static | manual | 3 |  |
 | [docs/dev/application-ui-dsl-lane](https://x64base.com/docs/dev/application-ui-dsl-lane/) | maintained | dynamic | manual | 13 | docs/maintenance/AIF120_UIDEF_FIRST_IMPLEMENTATION_V1.md; cmake/AddUidefWorkbench.cmake |
 | [docs/dev/coding-standards](https://x64base.com/docs/dev/coding-standards/) | maintained | dynamic | manual | 10 | include/dotref.hpp; tools/comments/upsert_source_comment_contract.py; tools/contracts/contract_scan.py |
-| [docs/dev/coined-vocabulary-index](https://x64base.com/docs/dev/coined-vocabulary-index/) | generated | dynamic | automatic | 12 | generator: tools/fullstack_docs/glossary_sync.py; AI glossary + product terminology registries |
+| [docs/dev/coined-vocabulary-index](https://x64base.com/docs/dev/coined-vocabulary-index/) | generated | dynamic | automatic | 11 | generator: tools/fullstack_docs/glossary_sync.py; AI glossary + product terminology registries |
 | [docs/dev/coined-vocabulary](https://x64base.com/docs/dev/coined-vocabulary/) | maintained | dynamic | manual | 3 | labtalk/ai_portal/AI_GLOSSARY_V1.md; tools/fullstack_docs/glossary_sync.py |
 | [docs/dev/contribution-guide](https://x64base.com/docs/dev/contribution-guide/) | maintained | dynamic | manual | 4 | CONTRIBUTING.md; docs/manuals/developer/dev/dev-17-contributor-rules.md |
 | [docs/dev/current-lanes](https://x64base.com/docs/dev/current-lanes/) | maintained_current | dynamic | manual | 1 | lane-state snapshot (dashboard) **(confirm: derived vs reported)** |
@@ -168,12 +168,12 @@ Rows: 1098 (176 pages, 922 sections).
 | [products/arctictalk](https://x64base.com/products/arctictalk/) | derived | dynamic | ai | 1 | docs/gui/ARCTICTALK_BRANDING_AND_LINEAGE_V1.md |
 | [products/dotscript](https://x64base.com/products/dotscript/) | derived | dynamic | ai | 4 | docs/manuals/developer/dev/dev-06-dotscript.md |
 | [products/dottalk](https://x64base.com/products/dottalk/) | derived | dynamic | ai | 5 | src/cli/shell_commands.cpp; docs/manuals/user/core-commands.md |
-| [products/labtalk](https://x64base.com/products/labtalk/) | derived | dynamic | ai | 7 | labtalk/LABTALK_CAMPUS_ARCHITECTURE_v0.md |
+| [products/labtalk](https://x64base.com/products/labtalk/) | derived | dynamic | ai | 13 | labtalk/LABTALK_CAMPUS_ARCHITECTURE_v0.md |
 | [products/memotalk](https://x64base.com/products/memotalk/) | derived | dynamic | ai | 6 | src/memo; include/dottalk/minidb.hpp; src/memo/memo_zoo.cpp |
 | [products/odbc](https://x64base.com/products/odbc/) | derived | dynamic | ai | 7 | contract: bindings/odbc/CMakeLists.txt, bindings/odbc/RELEASE_NOTES.md, docs/manuals/user/odbc.md |
 | [products/parallel-gui-tui](https://x64base.com/products/parallel-gui-tui/) | derived | dynamic | ai | 8 | docs/gui/GUI_TUI_STATUS_AND_BRANCH_STRATEGY_V1.md; docs/gui/WORKBENCH_STORY_V1.md |
 | [products/reltalk](https://x64base.com/products/reltalk/) | derived | dynamic | ai | 2 | src/cli/join_engine.cpp |
-| [products/sqlsel](https://x64base.com/products/sqlsel/) | derived | dynamic | ai | 9 | SQLSEL statement contract + `docs/maintenance/SQLSEL_PDLC_LANE_V1.md` (R19 names the product, R20 publishes it); site:public/artifacts/sqlsel-conformance-v1.json |
+| [products/sqlsel](https://x64base.com/products/sqlsel/) | derived | dynamic | ai | 10 | SQLSEL statement contract + `docs/maintenance/SQLSEL_PDLC_LANE_V1.md` (R19 names the product, R20 publishes it); site:public/artifacts/sqlsel-conformance-v1.json |
 | [products/tabletalk](https://x64base.com/products/tabletalk/) | derived | dynamic | ai | 1 | src/cli/table_buffer.cpp; src/cli/table_commit_core.cpp; src/cli/cmd_commit.cpp; src/cli/cmd_rollback.cpp |
 | [products/talk](https://x64base.com/products/talk/) | derived | dynamic | ai | 4 | contract: docs/maintenance/HOUSE_TALK_CONCEPT_RFC_V1.md |
 | [products/tuptalk](https://x64base.com/products/tuptalk/) | derived | dynamic | ai | 2 | src/cli/cmd_tuptalk.cpp; src/cli/cmd_tuple.cpp; src/cli/cmd_tupexport.cpp; src/cli/cmd_tupvalidate.cpp |
@@ -283,10 +283,9 @@ inherited value is not repeated here.
 | [docs/dev/coined-vocabulary-index -- Learning doctrine (the macro-system teaches -- coined 2026-08-10)](https://x64base.com/docs/dev/coined-vocabulary-index/#learning-doctrine-the-macro-system-teaches----coined-2026-08-10) |  |  |  |  |
 | [docs/dev/coined-vocabulary-index -- Relational doctrine (Cascade double milestone -- 2026-08-10)](https://x64base.com/docs/dev/coined-vocabulary-index/#relational-doctrine-cascade-double-milestone----2026-08-10) |  |  |  |  |
 | [docs/dev/coined-vocabulary-index -- Derived / conceptual terms](https://x64base.com/docs/dev/coined-vocabulary-index/#derived--conceptual-terms) |  |  |  |  |
+| [docs/dev/coined-vocabulary-index -- Index engines, the campus and the scorecard (full-stack run 2 -- 2026-12-13)](https://x64base.com/docs/dev/coined-vocabulary-index/#index-engines-the-campus-and-the-scorecard-full-stack-run-2----2026-12-13) |  |  |  |  |
 | [docs/dev/coined-vocabulary-index -- The team model (AI agencies as coworkers -- reinforced 2026-08-08)](https://x64base.com/docs/dev/coined-vocabulary-index/#the-team-model-ai-agencies-as-coworkers----reinforced-2026-08-08) |  |  |  |  |
 | [docs/dev/coined-vocabulary-index -- Product terminology (reader dictionary)](https://x64base.com/docs/dev/coined-vocabulary-index/#product-terminology-reader-dictionary) |  |  |  |  |
-| [docs/dev/coined-vocabulary-index -- Aliases -- say this, not that](https://x64base.com/docs/dev/coined-vocabulary-index/#aliases----say-this-not-that) |  |  |  |  |
-| [docs/dev/coined-vocabulary-index -- Legacy and watch terms](https://x64base.com/docs/dev/coined-vocabulary-index/#legacy-and-watch-terms) |  |  |  |  |
 | [docs/dev/coined-vocabulary -- Where the glossary lives](https://x64base.com/docs/dev/coined-vocabulary/#where-the-glossary-lives) |  |  |  |  |
 | [docs/dev/coined-vocabulary -- What kind of terms it holds](https://x64base.com/docs/dev/coined-vocabulary/#what-kind-of-terms-it-holds) |  |  |  |  |
 | [docs/dev/coined-vocabulary -- Why a glossary is doctrine here](https://x64base.com/docs/dev/coined-vocabulary/#why-a-glossary-is-doctrine-here) |  |  |  |  |
@@ -739,23 +738,23 @@ inherited value is not repeated here.
 | [docs/engine/specifications -- Workspaces](https://x64base.com/docs/engine/specifications/#workspaces) |  |  |  |  |
 | [docs/engine/specifications -- Verification surface](https://x64base.com/docs/engine/specifications/#verification-surface) |  |  |  |  |
 | [docs/engine/specifications -- Command and documentation surface](https://x64base.com/docs/engine/specifications/#command-and-documentation-surface) |  |  |  |  |
-| [docs/engine/sqlsel-and-sql-conformance -- What SQLsel is](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#what-sqlsel-is) |  |  | sqlsel-conformance | `c4d9af0a9` 2026-12-09 |
-| [docs/engine/sqlsel-and-sql-conformance -- How it is verified](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#how-it-is-verified) |  |  |  | `c4d9af0a9` 2026-12-09 |
-| [docs/engine/sqlsel-and-sql-conformance -- What it does and does not do](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#what-it-does-and-does-not-do) |  |  | sqlsel-conformance | `c4d9af0a9` 2026-12-09 |
-| &nbsp;&nbsp;[docs/engine/sqlsel-and-sql-conformance -- Not supported](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#not-supported) |  |  |  | `c4d9af0a9` 2026-12-09 |
-| &nbsp;&nbsp;[docs/engine/sqlsel-and-sql-conformance -- NULL, blank and absence](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#null-blank-and-absence) |  |  |  | `c4d9af0a9` 2026-12-09 |
-| &nbsp;&nbsp;[docs/engine/sqlsel-and-sql-conformance -- Memo writes](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#memo-writes) |  |  |  | `c4d9af0a9` 2026-12-09 |
-| &nbsp;&nbsp;[docs/engine/sqlsel-and-sql-conformance -- What a SELECT sees inside a transaction (WM-5)](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#what-a-select-sees-inside-a-transaction-wm-5) |  |  |  | `c4d9af0a9` 2026-12-09 |
-| &nbsp;&nbsp;[docs/engine/sqlsel-and-sql-conformance -- Index use](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#index-use) |  |  |  | `c4d9af0a9` 2026-12-09 |
-| &nbsp;&nbsp;[docs/engine/sqlsel-and-sql-conformance -- The same core under ODBC](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#the-same-core-under-odbc) |  |  |  | `c4d9af0a9` 2026-12-09 |
-| &nbsp;&nbsp;[docs/engine/sqlsel-and-sql-conformance -- Verification counts](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#verification-counts) |  |  | sqlsel-conformance | `c4d9af0a9` 2026-12-09 |
-| [docs/engine/sqlsel-and-sql-conformance -- The hard switch: SET MODE SQL](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#the-hard-switch-set-mode-sql) |  |  | sqlsel-conformance | `c4d9af0a9` 2026-12-09 |
-| [docs/engine/sqlsel-and-sql-conformance -- The SQL command family](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#the-sql-command-family) |  |  | sqlsel-conformance | `c4d9af0a9` 2026-12-09 |
-| [docs/engine/sqlsel-and-sql-conformance -- RelTalk and SQLsel: two ways to reach connected data](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#reltalk-and-sqlsel-two-ways-to-reach-connected-data) |  |  |  | `c4d9af0a9` 2026-12-09 |
-| [docs/engine/sqlsel-and-sql-conformance -- SQL conformance map](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#sql-conformance-map) |  |  | sqlsel-conformance | `c4d9af0a9` 2026-12-09 |
-| [docs/engine/sqlsel-and-sql-conformance -- Checking these claims](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#checking-these-claims) |  |  |  | `c4d9af0a9` 2026-12-09 |
-| [docs/engine/sqlsel-and-sql-conformance -- How this page is kept honest](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#how-this-page-is-kept-honest) |  |  | sqlsel-conformance | `c4d9af0a9` 2026-12-09 |
-| [docs/engine/sqlsel-and-sql-conformance -- Page history](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#page-history) |  |  |  | `c4d9af0a9` 2026-12-09 |
+| [docs/engine/sqlsel-and-sql-conformance -- What SQLsel is](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#what-sqlsel-is) |  |  | sqlsel-conformance | `15d2af622` 2026-12-13 |
+| [docs/engine/sqlsel-and-sql-conformance -- How it is verified](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#how-it-is-verified) |  |  |  | `15d2af622` 2026-12-13 |
+| [docs/engine/sqlsel-and-sql-conformance -- What it does and does not do](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#what-it-does-and-does-not-do) |  |  | sqlsel-conformance | `15d2af622` 2026-12-13 |
+| &nbsp;&nbsp;[docs/engine/sqlsel-and-sql-conformance -- Not supported](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#not-supported) |  |  |  | `15d2af622` 2026-12-13 |
+| &nbsp;&nbsp;[docs/engine/sqlsel-and-sql-conformance -- NULL, blank and absence](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#null-blank-and-absence) |  |  |  | `15d2af622` 2026-12-13 |
+| &nbsp;&nbsp;[docs/engine/sqlsel-and-sql-conformance -- Memo writes](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#memo-writes) |  |  |  | `15d2af622` 2026-12-13 |
+| &nbsp;&nbsp;[docs/engine/sqlsel-and-sql-conformance -- What a SELECT sees inside a transaction (WM-5)](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#what-a-select-sees-inside-a-transaction-wm-5) |  |  |  | `15d2af622` 2026-12-13 |
+| &nbsp;&nbsp;[docs/engine/sqlsel-and-sql-conformance -- Index use](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#index-use) |  |  |  | `15d2af622` 2026-12-13 |
+| &nbsp;&nbsp;[docs/engine/sqlsel-and-sql-conformance -- The same core under ODBC](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#the-same-core-under-odbc) |  |  |  | `15d2af622` 2026-12-13 |
+| &nbsp;&nbsp;[docs/engine/sqlsel-and-sql-conformance -- Verification counts](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#verification-counts) |  |  | sqlsel-conformance | `15d2af622` 2026-12-13 |
+| [docs/engine/sqlsel-and-sql-conformance -- The hard switch: SET MODE SQL](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#the-hard-switch-set-mode-sql) |  |  | sqlsel-conformance | `15d2af622` 2026-12-13 |
+| [docs/engine/sqlsel-and-sql-conformance -- The SQL command family](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#the-sql-command-family) |  |  | sqlsel-conformance | `15d2af622` 2026-12-13 |
+| [docs/engine/sqlsel-and-sql-conformance -- RelTalk and SQLsel: two ways to reach connected data](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#reltalk-and-sqlsel-two-ways-to-reach-connected-data) |  |  |  | `15d2af622` 2026-12-13 |
+| [docs/engine/sqlsel-and-sql-conformance -- SQL conformance map](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#sql-conformance-map) |  |  | sqlsel-conformance | `15d2af622` 2026-12-13 |
+| [docs/engine/sqlsel-and-sql-conformance -- Checking these claims](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#checking-these-claims) |  |  |  | `15d2af622` 2026-12-13 |
+| [docs/engine/sqlsel-and-sql-conformance -- How this page is kept honest](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#how-this-page-is-kept-honest) |  |  | sqlsel-conformance | `15d2af622` 2026-12-13 |
+| [docs/engine/sqlsel-and-sql-conformance -- Page history](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#page-history) |  |  |  | `15d2af622` 2026-12-13 |
 | [docs/engine/workspaces -- The command surface](https://x64base.com/docs/engine/workspaces/#the-command-surface) |  |  |  |  |
 | &nbsp;&nbsp;[docs/engine/workspaces -- Version 3, and why version 2 stays](https://x64base.com/docs/engine/workspaces/#version-3-and-why-version-2-stays) |  |  |  |  |
 | &nbsp;&nbsp;[docs/engine/workspaces -- The catalog](https://x64base.com/docs/engine/workspaces/#the-catalog) |  |  |  |  |
@@ -1073,7 +1072,13 @@ inherited value is not repeated here.
 | [products/dottalk -- Status](https://x64base.com/products/dottalk/#status) |  |  |  |  |
 | [products/dottalk -- Runtime footprint](https://x64base.com/products/dottalk/#runtime-footprint) |  |  |  |  |
 | [products/dottalk -- References](https://x64base.com/products/dottalk/#references) |  |  |  |  |
-| [products/labtalk -- Overview](https://x64base.com/products/labtalk/#overview) |  |  |  |  |
+| [products/labtalk -- Working today](https://x64base.com/products/labtalk/#working-today) |  |  |  |  |
+| &nbsp;&nbsp;[products/labtalk -- An LTI 1.3 tool that runs inside a Moodle course](https://x64base.com/products/labtalk/#an-lti-13-tool-that-runs-inside-a-moodle-course) |  |  |  |  |
+| &nbsp;&nbsp;[products/labtalk -- MOODLE, CANVAS and M365, read-only](https://x64base.com/products/labtalk/#moodle-canvas-and-m365-read-only) |  |  |  |  |
+| &nbsp;&nbsp;[products/labtalk -- The college, loaded into Moodle](https://x64base.com/products/labtalk/#the-college-loaded-into-moodle) |  |  |  |  |
+| &nbsp;&nbsp;[products/labtalk -- Two college workspaces, distinct but linked](https://x64base.com/products/labtalk/#two-college-workspaces-distinct-but-linked) |  |  |  |  |
+| &nbsp;&nbsp;[products/labtalk -- The campus in the identity store](https://x64base.com/products/labtalk/#the-campus-in-the-identity-store) |  |  |  |  |
+| [products/labtalk -- Where the campus is going](https://x64base.com/products/labtalk/#where-the-campus-is-going) |  |  |  |  |
 | [products/labtalk -- Academic Start Here](https://x64base.com/products/labtalk/#academic-start-here) |  |  |  |  |
 | [products/labtalk -- Cases and Storyboard](https://x64base.com/products/labtalk/#cases-and-storyboard) |  |  |  |  |
 | [products/labtalk -- What It Is](https://x64base.com/products/labtalk/#what-it-is) |  |  |  |  |
@@ -1107,6 +1112,7 @@ inherited value is not repeated here.
 | [products/sqlsel -- The SQL family](https://x64base.com/products/sqlsel/#the-sql-family) |  |  |  |  |
 | [products/sqlsel -- Joins, and how they are proven](https://x64base.com/products/sqlsel/#joins-and-how-they-are-proven) |  |  |  |  |
 | [products/sqlsel -- The join family, and a refusal that was retired](https://x64base.com/products/sqlsel/#the-join-family-and-a-refusal-that-was-retired) |  |  |  |  |
+| [products/sqlsel -- TPC-derived results: what most of December's work was for](https://x64base.com/products/sqlsel/#tpc-derived-results-what-most-of-decembers-work-was-for) |  |  |  |  |
 | [products/sqlsel -- The guards, and what promoting them found](https://x64base.com/products/sqlsel/#the-guards-and-what-promoting-them-found) |  |  | sqlsel-product-counts |  |
 | [products/sqlsel -- Writes: keys, dates and memos](https://x64base.com/products/sqlsel/#writes-keys-dates-and-memos) |  |  |  |  |
 | [products/sqlsel -- Names resolve inside the current workspace](https://x64base.com/products/sqlsel/#names-resolve-inside-the-current-workspace) |  |  |  |  |

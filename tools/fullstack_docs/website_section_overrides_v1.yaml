@@ -253,6 +253,18 @@ pages:
 # Ledger views (owner ruling 5, 2026-12-11): these sections render rows of the
 # accomplishments ledger (SYSACCOMP / SYSACCANCH) through a {{LEDGER:<view>}} marker.
 sections:
+  "products/labtalk#working-today":
+    source_of_record: "docs/manuals/developer/dev/dev-44-labtalk-campus-house-schema.md"   # added 2026-12-14: evidence cards, each written from DEV-44 and its proof run (ANCHOR-LABTALK-LMS-COMMANDS, ANCHOR-LABTALK-TWO-COLLEGES, ANCHOR-LABTALK-CAMPUS)
+  "products/labtalk#an-lti-13-tool-that-runs-inside-a-moodle-course":
+    source_of_record: "docs/manuals/developer/dev/dev-44-labtalk-campus-house-schema.md; src/labtalk/lti; labtalk/proofs/runs/20261213_103937_lti_l1_grimwood_launch.txt; labtalk/proofs/runs/20261213_132507_lti_l3_ags_grades_cloud.txt; labtalk/proofs/runs/20261213_142517_lti_l4_nrps_roster_cloud.txt; labtalk/proofs/runs/20261214_aif200_house_schema_s5_lti_cloud.txt"   # DEV-44 4.4 (ANCHOR-LABTALK-LMS-COMMANDS)
+  "products/labtalk#moodle-canvas-and-m365-read-only":
+    source_of_record: "docs/manuals/developer/dev/dev-44-labtalk-campus-house-schema.md; src/cli/cmd_moodle.cpp; src/cli/cmd_canvas.cpp; src/cli/cmd_m365.cpp; labtalk/proofs/runs/20261212_moodlero_regression_cloud.txt; labtalk/proofs/runs/20261213_canvas_c3_canvasro_cloud.txt; labtalk/proofs/runs/20261213_m365_s4_windows.txt"   # DEV-44 4.1 to 4.3 (ANCHOR-LABTALK-LMS-COMMANDS)
+  "products/labtalk#the-college-loaded-into-moodle":
+    source_of_record: "docs/manuals/developer/dev/dev-44-labtalk-campus-house-schema.md; labtalk/lti/sandbox; labtalk/proofs/runs/20261213_aif200_house_schema_s4_moodle_cloud.txt"   # DEV-44 5, slice S4 (ANCHOR-LABTALK-CAMPUS)
+  "products/labtalk#two-college-workspaces-distinct-but-linked":
+    source_of_record: "docs/manuals/developer/dev/dev-44-labtalk-campus-house-schema.md; labtalk/registries/datasets.yaml; labtalk/house_schema/README.md; labtalk/proofs/runs/20261213_aif200_house_schema_s1_cloud.txt"   # DEV-44 5.1 (ANCHOR-LABTALK-TWO-COLLEGES)
+  "products/labtalk#the-campus-in-the-identity-store":
+    source_of_record: "docs/manuals/developer/dev/dev-44-labtalk-campus-house-schema.md; labtalk/proofs/runs/20261213_aif200_house_schema_s3_sysorg_cloud.txt"   # DEV-44 5, slice S3; owner run pending (ANCHOR-LABTALK-CAMPUS)
   "docs/labtalk/overview#two-college-workspaces-distinct-but-linked":
     source_of_record: "docs/manuals/developer/dev/dev-44-labtalk-campus-house-schema.md; labtalk/registries/datasets.yaml; labtalk/house_schema/README.md"   # added 2026-12-14: DEV-44 section 5.1 (ANCHOR-LABTALK-TWO-COLLEGES, ANCHOR-LABTALK-CAMPUS)
   "docs/dev/roadmap#current--proven-runtime-surfaces":
