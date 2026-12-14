@@ -508,3 +508,39 @@ would need a new container or posture version, and M-B waits for benchmarks.
   which needs the Cascade LMDB envs a cloud clone does not have.
 - Still CNX-specific on purpose: cmd_indexbench (a CNX engine benchmark) and
   the B-j pin call (IndexManager::pinCnxEngine).
+
+## 15. SKIP follows the index's own order (2026-12-14 PT; owner "gold standard", option c)
+
+- Found during the section 14 audit. With SET DELETED OFF, SKIP / GO TOP /
+  GO BOTTOM under a CNX order step through order_nav's record cache
+  (include/cli/order_nav.hpp, cnx_cache_build), and ERSATZ TOP / BOTTOM and
+  relations through DbTupleStream (src/cli/db_tuple_stream.cpp). Both rebuilt
+  the order themselves: rescan the table, sort the keys AS TEXT
+  (build_cnx_recnos_from_db). A numeric, negative or date tag stepped in an
+  order the index did not have; DbTupleStream also ignored DESC; and the cache
+  was keyed only on RECCOUNT(), so a REPLACE left it stale. SET DELETED ON
+  takes logical_nav and was already right.
+- Fix: both take the order LIST walks, `order_collect_recnos_asc` (the CNX
+  permutation through the backend, brought up to date from the session tree
+  under BPTREE), reversed for DESC in the stream: the same source the CDX
+  cache already used. `build_cnx_recnos_from_db` is removed (no callers). The
+  cache (CNX and CDX) is also keyed on `IndexManager::orderGeneration()`,
+  which every index insert / replace / delete snapshot and every backend close
+  moves. No src/xbase change.
+- Spec CNX_SKIPORDER (CnxSkipOrderV1, array 146), disk sandbox, KSS under
+  SORTED and KST under BPTREE: six exact walks per table. Before the fix every
+  walk was wrong on both engines (GO TOP + SKIP: 5 6 1 4, then "at end";
+  correct: 5 2 3 1 4 6). Mutation-checked: dropping the generation from the
+  cache key turns the after-REPLACE walk red (6, then at end).
+- Also found: SET ORDER ignores the word DESCENDING (it takes DESC, DESCEND or
+  --desc) and stays ascending without a word. CNXSEEKTREE C7 and CDXSEEK C7
+  used DESCENDING, so their "descending" case graded an ascending near; both
+  now use DESC and expect near 5, the answer every binary since gives. Whether
+  SET ORDER should accept or refuse DESCENDING is left for the owner.
+- Linux g++ 13 cloud: CNX_SKIPORDER, CNXSEEKTREE, CNX_SEEK, CNXENGINE,
+  CNX_VDISK, CNX_ADDTAG, CNX_RAMLOAD, CDXSEEK, IDXORACLE, INDEXBENCH,
+  DTSCHEMA_ENGINE, EOF_SEMANTICS, SCOPE_NAV PASS under both engines;
+  NAV_NATURAL, RELSAVE, SQLSEL_ORDERBY, INDEX_X64, NULL_INDEX, NULL_INX PASS
+  and RELJOIN, RELSCOPE2 FAIL (cloud fixtures), the same verdicts as before
+  the change. Curated suite 24 of 39, same failing list. ctest all pass but
+  dottalkpp_demo_erp_tour (Cascade LMDB envs absent in a cloud clone).
