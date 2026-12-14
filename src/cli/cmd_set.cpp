@@ -2215,7 +2215,7 @@ void cmd_SET(xbase::DbArea& A, std::istringstream& args) {
     //   Routed to the SETORDER handler. Tag 0 clears the controlling
     //   order. Present only when the index subsystem is compiled in.
     // usage:
-    //   SET ORDER TO [TAG] <tag> [ASC|DESC]
+    //   SET ORDER TO [TAG] <tag> [ASC|DESC|ASCENDING|DESCENDING]
     //   SET ORDER TO 0
     if (opt == "ORDER") {
         std::istringstream r(rest(args));

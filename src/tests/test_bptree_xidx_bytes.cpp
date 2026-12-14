@@ -1,3 +1,12 @@
+// @dottalk.file v1
+// subsystem: tests
+// layer: test
+// owns:
+// project: project.x64base.runtime
+// lane: AIF-186
+// owner: member.derald
+// status: supported
+
 // AIF-186 (ruling M-b) endian/bptree-xidx. The map-backed B+tree backend saves
 // an XIDX file on close: "XIDX", a u32 count, then per entry a u32 key length,
 // the key bytes and a u32 recno, all little-endian. Checked as byte literals,

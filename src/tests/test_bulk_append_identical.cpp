@@ -1,3 +1,12 @@
+// @dottalk.file v1
+// subsystem: tests
+// layer: test
+// owns:
+// project: project.x64base.runtime
+// lane: OI-088
+// owner: member.derald
+// status: supported
+
 // OI-088 (2026-12-12): the bulk append must write the bytes the per-row path writes.
 //
 // For each fixture table (x64, dBase/x32, VFP with NULLs and Varchar) this makes
