@@ -80,7 +80,7 @@ than a table does.
 | Grouping | `GROUP BY`, `HAVING`, `COUNT` / `SUM` / `AVG` / `MIN` / `MAX` over a column **or an expression** -- `SUM(GPA+1)` works. Numeric aggregates skip blank and `NULL` cells and report the split (R28) | `SUM(*)` and the like (only `COUNT(*)` takes `*`); unsupported aggregates |
 | Ordering | `ORDER BY` with several keys, `ASC` / `DESC`, `NULLS FIRST` / `NULLS LAST`; `LIMIT` | `ORDER BY` or `LIMIT` on a set expression |
 | Set operations | `UNION [ALL]`, `INTERSECT`, `EXCEPT`; `INTERSECT` binds tighter than `UNION` and `EXCEPT` | `INTERSECT ALL`; operands with different column counts or incompatible column families |
-| Subqueries | scalar, `IN`, `NOT IN`, `EXISTS`, `NOT EXISTS`, correlated or not | a subquery over a joined outer scope |
+| Subqueries | scalar, `IN`, `NOT IN`, `EXISTS`, `NOT EXISTS`, correlated or not, to a single-table or (since 2026-12-11, engine PR 60) a joined outer query; inside `AND` / `OR` / `NOT`; derived tables and `WITH` | a correlated aggregate subquery correlated other than through `<inner column> = <outer column>`; `WITH RECURSIVE` |
 | Writes | `INSERT` (explicit field list, several `VALUES` groups), `UPDATE`, `DELETE` (logical; it does not `PACK`); transactional, single- or multi-table, with one group-log row deciding every enlisted table | `UPDATE` or `DELETE` without `WHERE`; `NULL` into a field not declared `NULL`; writes to a declared primary key; memo writes other than text into an x64 `M(8)` memo |
 | Dates on write | an ISO `'YYYY-MM-DD'` date is converted to the `D` field's stored form; an ISO datetime with a zone is converted to UTC for a `T` field | a datetime with a non-zero fractional second (refused rather than dropped) |
 | Planning | the access path is always reported | |
@@ -158,17 +158,12 @@ each.
 
 `SQLSEL` result sets are compared against an in-process SQLite oracle by
 executable validators, which also assert the reported access path **separately
-from the answer** -- **18 `SQLSEL_*` specifications, 7 of them in the default suite**
-and 11 explicit-run. Counting specs graded against the oracle rather than specs
-named `SQLSEL_*` also gives **18 oracle-graded specs**, but they are not the same
-eighteen: `SQLMODE_SMOKE` is oracle-graded without the `SQLSEL_` name, and
+from the answer** -- **34 `SQLSEL_*` specifications, 7 of them in the default suite**
+and 27 explicit-run. Counting specs graded against the oracle rather than specs
+named `SQLSEL_*` gives **35 oracle-graded specs**, and they are not the same
+set: `SQLMODE_SMOKE` and `EXPR_UNKNOWN_NAME` are oracle-graded without the `SQLSEL_` name, and
 `SQLSEL_PARALLEL` carries the name without the oracle -- its serial leg is its
-own oracle. The specs are `SQLSEL_ADVANCED_JOIN`, `SQLSEL_AGGREGATES`,
-`SQLSEL_BUFFER_VIS`, `SQLSEL_CASCADE`, `SQLSEL_DATE_ARITH`, `SQLSEL_DML`,
-`SQLSEL_DML_NULL`, `SQLSEL_INNER_JOIN`, `SQLSEL_JOIN_EDGES`,
-`SQLSEL_JOIN_FAMILY`, `SQLSEL_LEFT_JOIN`, `SQLSEL_NULL_CASE`,
-`SQLSEL_PARALLEL`, `SQLSEL_SELECT_V1`, `SQLSEL_SET_OPS`,
-`SQLSEL_STORED_NULL`, `SQLSEL_SUBQUERIES` and `SQLSEL_WORKSPACE` -- the
+own oracle. The specs are `SQLSEL_ADVANCED_JOIN`, `SQLSEL_AGGREGATES`, `SQLSEL_BUFFER_VIS`, `SQLSEL_CASCADE`, `SQLSEL_COMMA_JOIN`, `SQLSEL_DATE_ARITH`, `SQLSEL_DERIVED`, `SQLSEL_DML`, `SQLSEL_DML_NULL`, `SQLSEL_DS_ROUND2`, `SQLSEL_INNER_JOIN`, `SQLSEL_JOIN_EDGES`, `SQLSEL_JOIN_FAMILY`, `SQLSEL_JOIN_KEYREAD`, `SQLSEL_JOIN_SUBQUERY`, `SQLSEL_LEFT_JOIN`, `SQLSEL_NULL_CASE`, `SQLSEL_ORDERBY`, `SQLSEL_PARALLEL`, `SQLSEL_PREDICATES`, `SQLSEL_QUALIFIER`, `SQLSEL_RANGE_SEEK`, `SQLSEL_SELECT_V1`, `SQLSEL_SEMI_ANTI`, `SQLSEL_SET_HASH`, `SQLSEL_SET_OPS`, `SQLSEL_STORED_NULL`, `SQLSEL_SUBQUERIES`, `SQLSEL_SUBQUERY_BOOL`, `SQLSEL_SUBQUERY_FILTER`, `SQLSEL_TEXT_SEEK`, `SQLSEL_WHERE_SEEK`, `SQLSEL_WINDOW` and `SQLSEL_WORKSPACE` -- the
 `SQLSEL_*` entries of `kRegressionSpecs` in `src/cli/cmd_regression.cpp`. See
 [Regression & Proof Testing](/docs/engine/regression-and-proof-testing) for the
 full registry.
@@ -378,7 +373,7 @@ this page to that artifact -- change the spec count, the command list, the alias
 set or the map's coverage in the engine without changing this page, and the
 build fails naming the sentence.
 
-**Derived from engine commit `c4d9af0a9` (2026-12-09).**
+**Derived from engine commit `15d2af622` (2026-12-13).**
 
 A build runs on machines with no engine clone, so the generator does not make
 this page self-updating; it makes re-deriving one command against a checked-out

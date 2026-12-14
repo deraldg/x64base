@@ -25,12 +25,29 @@ transaction's own staged rows. The table must already be open.
 What ships today:
 
 - `SELECT` with typed expression projection, `WHERE`, multi-column `ORDER BY`
-  and `LIMIT`, `DISTINCT`, and `COUNT(*)`
+  and `LIMIT`, `DISTINCT`, and `COUNT(*)`; a grouped query takes several
+  `ORDER BY` keys too, and under `LIMIT n` only the first n rows are put in
+  order (a Top-N sort)
 - `INNER`, `LEFT`, `RIGHT`, `FULL` and `CROSS` joins, self-joins, composite
-  `ON`, and `INNER` / `LEFT` / `CROSS` chains of three or more tables
-- `UNION`, `UNION ALL`, `INTERSECT` and `EXCEPT`
-- `GROUP BY` / `HAVING` with `COUNT`, `SUM`, `AVG`, `MIN` and `MAX`
-- scalar, `IN`, `NOT IN`, `EXISTS` and `NOT EXISTS` subqueries, correlated or not
+  `ON`, and `INNER` / `LEFT` / `CROSS` chains of three or more tables; tables
+  listed with commas, the older SQL spelling (engine PR 66)
+- `UNION`, `UNION ALL`, `INTERSECT` and `EXCEPT`, hashed, as is `DISTINCT`
+  (PR 85)
+- `GROUP BY` / `HAVING` with `COUNT`, `SUM`, `AVG`, `MIN`, `MAX` and `STDDEV`;
+  `GROUP BY ROLLUP` with `GROUPING()`; `CAST` (PR 78); window functions such as
+  `SUM(...) OVER (PARTITION BY ... ORDER BY ...)` and `RANK()` (PR 83)
+- derived tables (a query in `FROM`) and `WITH` names, each run once per
+  statement (PR 63)
+- scalar, `IN`, `NOT IN`, `EXISTS` and `NOT EXISTS` subqueries, correlated or
+  not, anywhere inside `AND` / `OR` / `NOT` (PR 53), and correlated to a
+  joined outer query as well as a single table (PR 60)
+- index-driven `WHERE` for `SELECT`, `UPDATE` and `DELETE`: equality, multi-field
+  and range seeks on numbers (PR 50, 56), and on text, dates and `IN` lists
+  (PR 99)
+- constant expressions folded once, with a faster path for decimal read-back
+  (PR 59)
+- a column qualifier that names no table in `FROM` is refused, never guessed
+  (PR 96)
 - standard SQL `NULL` logic: `IS [NOT] NULL`, `COALESCE` / `NVL` / `IFNULL`,
   `CASE`, three-valued `WHERE` / `ON` / `HAVING`, and
   `ORDER BY ... NULLS FIRST | NULLS LAST`
@@ -38,8 +55,9 @@ What ships today:
   with `DATEADD`, `DATEDIFF` and ISO `YYYY-MM-DD` date literals in DML
 - `INSERT`, `UPDATE` and `DELETE`, autocommitted or inside an explicit
   transaction that may span several tables
-- the same core behind the [ODBC driver](/products/odbc), so Excel, Access,
-  LibreOffice Base and .NET run these statements too
+- the same core behind the [ODBC driver](/products/odbc): since release 0.3.5
+  the driver compiles this SQLSEL core itself, so Excel, Access, LibreOffice
+  Base and .NET run these statements, at the CLI's speed
 - `SQLSEL USAGE` for the runtime grammar and `SQLHELP` for the SQL reference and
   conformance map
 
@@ -142,15 +160,45 @@ DotScript keep VFP-style behaviour, so the same table can answer a
 `COUNT FOR x = y` and a `SQLSEL COUNT(*) ... WHERE x = y` differently once
 nulls are stored. That difference is the ruling, not a defect.
 
+## TPC-derived results: what most of December's work was for
+
+Most of the SQLsel work merged from 2026-12-10 to 2026-12-13 (engine PRs 40 to
+102) was written to close the gaps three TPC-derived workloads found. Each run
+compares every answer with DuckDB, row for row:
+
+- **TPC-H-derived:** 23 of 23 queries answered and matching, 0 wrong. On
+  2026-12-10 it answered 9; subqueries inside joins (PR 60) took it to 17, and
+  derived tables and `WITH` (PR 63) to all 23.
+- **TPC-DS-derived:** 100 of 100 answered and matching, 0 wrong (comma joins,
+  `CAST`, `ROLLUP`, window functions and hashed set operations: PRs 66 to 85).
+- **TPC-E-derived:** 337 of 337 read-only statements matching (text and date
+  seeks, hashed correlated `EXISTS`, multi-join read by key: PRs 99, 101, 102).
+
+Every one is slower than DuckDB, and the slower number is read as a lesson,
+not a failure. SQLsel reads whole DBF rows one at a time and plans by fixed
+rules; DuckDB stores columns, processes thousands of rows at once, plans by cost
+and uses every core. No single bug is left to fix; cost-based join order,
+compiled expressions and multi-core joins would improve it, and none is
+approved yet. DuckDB is better here because it was built for analytics from its
+first line, and x64base grew from record-at-a-time xBase. The measured runs,
+every one kept, and the footnotes are on the
+[Pinocchio scorecard](/docs/engine/pinocchio-benchmarks#scorecard).
+
+These are TPC-derived workloads: they are not TPC results, are not audited,
+and are not comparable to published TPC results.
+
 ## The guards, and what promoting them found
 
-There are **18 `SQLSEL_*` specifications, 7 of them in the default suite** and
-11 explicit-run, and every one is graded against the SQLite oracle except
+There are **34 `SQLSEL_*` specifications, 7 of them in the default suite** and
+27 explicit-run, and every one is graded against the SQLite oracle except
 `SQLSEL_PARALLEL`, whose serial leg is its own oracle. The default seven cover
 `SELECT`, buffer visibility, the inner and left joins, the `RIGHT` / `FULL` /
-`CROSS` family, join edges and the `SET PARALLEL` differential. Aggregates, set operations, subqueries, chains,
-DML, the stored-`NULL` and date-arithmetic specs, and the Cascade ERP battery
-run on request.
+`CROSS` family, join edges and the `SET PARALLEL` differential. Aggregates, set
+operations, subqueries, chains, DML, the stored-`NULL` and date-arithmetic
+specs, the Cascade ERP battery, and the December specs for seeks, semi- and
+anti-joins, read by key, derived tables, window functions and the qualifier
+refusal run on request. The counts are derived from the engine's regression
+registry, so this sentence fails the site build when they change.
 
 The first promotion is worth reporting because of what it cost. On
 `8df02addf` four of them (outer joins, join edges, the full family and buffer
@@ -233,11 +281,47 @@ reason:
   ship and are oracle-checked on every run (`SQLSEL_JOIN_FAMILY` covers
   `RIGHT`, `FULL` and `CROSS`); it is the three-table CHAINS that remain
   `INNER` / `LEFT` / `CROSS` only (`SQLSEL_ADVANCED_JOIN`).
-- **No correlation against a joined outer scope.** A subquery may correlate to a
-  single-table outer query, and reports how many times it was evaluated.
-- **No cost-based optimizer.** SQLsel reports the access path it took (CDX
-  seek, nested-loop scan, or parallel scan under `SET PARALLEL`); it does not
-  choose one by cost, and there is no `EXPLAIN`.
+- **A correlated aggregate subquery correlates through equalities only.**
+  Since 2026-12-11 a subquery may correlate to a joined outer query as well as
+  a single table (engine PR 60). A correlated aggregate subquery is run once,
+  grouped by its correlation columns, so it may correlate only through
+  `<inner column> = <outer column>` conditions.
+- **No cost-based optimizer.** SQLsel picks its access paths by fixed rules,
+  not by cost, and there is no `EXPLAIN`. Instead every statement prints the
+  path it took, one line per decision. A join prints its kind and path:
+
+  ```text
+  SQLSEL: INNER JOIN access path -- CDX seek (inner=SQLJNR, tag=ID, probes=3, candidates=3).
+  SQLSEL: CROSS JOIN access path -- nested-loop scan (outer=6 row(s), inner=7 row(s)).
+  ```
+
+  A `WHERE` that an index can answer prints the seek it used, by key, range or
+  `IN` list (engine PRs 50, 56, 99):
+
+  ```text
+  SQLSEL: WHERE access path -- CDX seek (tag=AMT, range=>20, candidates=4).
+  SQLSEL: WHERE access path -- CDX seek (tag=CODE, in=3 key(s), candidates=4).
+  ```
+
+  In a join of three or more tables, a large table tied by an `INNER` equality
+  to a table read before it is read through its own tag, key by key, when the
+  keys are few (PR 102, `SQLSEL_JOIN_KEYREAD`). A correlated `EXISTS` or
+  `IN` is read once into a hash and stops at the first match, a semi-join, or
+  an anti-join for `NOT EXISTS` (PRs 55, 101, `SQLSEL_SEMI_ANTI`):
+
+  ```text
+  SQLSEL: correlated subquery read once -- 7 row(s), 2 column(s), hashed on 2 key(s), first match.
+  ```
+
+  An uncorrelated subquery that is a whole `AND` term runs once before the
+  `WHERE` is read (PR 68):
+
+  ```text
+  SQLSEL: IN subquery run once -- 21 value(s), filtered before the join.
+  ```
+
+  A source with staged changes, the optional side of an outer join and a few
+  other cases are read in full instead, and the line says so.
 
 The surface moves faster than this page. [The SQLsel manual](https://github.com/deraldg/x64base/blob/development/docs/manuals/user/sqlsel.md)
 is the authority for what the command accepts today.

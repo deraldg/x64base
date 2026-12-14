@@ -221,7 +221,6 @@ Also absent, and each refused rather than silently approximated:
   `_NullFlags` field or an x64 field declared `NULL`, through the table buffer
   and its journal, graded against SQLite by the explicit-run `SQLSEL_DML_NULL`
   spec. Into any other field they refuse the null rather than coercing a blank.
-- **Subqueries over a joined outer scope.**
 - **Memo writes outside an x64 object-id memo.** Since 2026-12-05 SQL writes
   text into an x64 `M(8)` memo, copy-on-write, and the ODBC driver writes binary
   memos from a binary parameter; token memos, engine containers and non-x64
