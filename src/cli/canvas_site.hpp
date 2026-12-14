@@ -1,4 +1,13 @@
 #pragma once
+// @dottalk.file v1
+// subsystem: cli
+// layer: header
+// owns:
+// project: project.x64base.runtime
+// lane: canvas_command
+// owner: member.derald
+// status: experimental
+
 // canvas_site.hpp -- the one CANVAS helper another file needs (AIF-198).
 // Defined in cmd_canvas.cpp, which is built only when DOTTALK_COMPONENT_EXTERNAL
 // is on; callers must sit behind the same guard.

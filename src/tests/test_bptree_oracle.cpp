@@ -1,3 +1,12 @@
+// @dottalk.file v1
+// subsystem: tests
+// layer: test
+// owns:
+// project: project.x64base.runtime
+// lane: bptree_reuse
+// owner: member.derald
+// status: supported
+
 // Step 1 of BPTREE_REUSE_IDX_MINIDB_SCOPING_V1 (owner ruling B-a, 2026-12-13).
 // The in-memory B+tree in include/xindex/bptree.hpp checked against an
 // independent reference, std::set<(key, recno)>, which orders entries the same
