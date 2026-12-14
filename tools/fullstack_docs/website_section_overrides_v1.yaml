@@ -140,9 +140,9 @@ pages:
   docs/labtalk/lessons:
     source_of_record: "labtalk/lessons"   # lane/source owning the subject
   docs/labtalk/lms-connectors:
-    source_of_record: "docs/manuals/developer/dev/dev-44-labtalk-campus-house-schema.md; src/cli/cmd_moodle.cpp; src/cli/cmd_canvas.cpp; src/cli/cmd_m365.cpp; src/labtalk/lti"   # added 2026-12-14: written from DEV-44 sections 4.0 to 4.4 (ANCHOR-LABTALK-LMS-COMMANDS)
+    source_of_record: "docs/manuals/developer/dev/dev-44-labtalk-campus-house-schema.md; src/cli/cmd_moodle.cpp; src/cli/cmd_canvas.cpp; src/cli/cmd_m365.cpp; src/labtalk/lti"   # added 2026-12-13: written from DEV-44 sections 4.0 to 4.4 (ANCHOR-LABTALK-LMS-COMMANDS)
   docs/labtalk/lms-integration-lane:
-    source_of_record: "docs/manuals/developer/dev/dev-44-labtalk-campus-house-schema.md; labtalk/lms/README.md; labtalk/lms/contracts/lms_message_v1.schema.json; labtalk/lms/queue/outbox; labtalk/portal/labtalk_portal.py; labtalk/proofs/runs/20260710_180641_lms_pipe_status.txt; labtalk/registries/lms.yaml; src/labtalk/lms/cli.py; src/labtalk/lms/pipe.py"   # paths the page cites (8), plus DEV-44 for its 2026-12-14 connectors note
+    source_of_record: "docs/manuals/developer/dev/dev-44-labtalk-campus-house-schema.md; labtalk/lms/README.md; labtalk/lms/contracts/lms_message_v1.schema.json; labtalk/lms/queue/outbox; labtalk/portal/labtalk_portal.py; labtalk/proofs/runs/20260710_180641_lms_pipe_status.txt; labtalk/registries/lms.yaml; src/labtalk/lms/cli.py; src/labtalk/lms/pipe.py"   # paths the page cites (8), plus DEV-44 for its 2026-12-13 connectors note
   docs/labtalk/non-profit-guide:
     source_of_record: "labtalk/LABTALK_X64BASE_PRESENTATION_PLAN_v0.md"   # owner accepted 2026-12-07, may revise
     stale_trigger: "a change to labtalk/LABTALK_X64BASE_PRESENTATION_PLAN_v0.md"
@@ -254,7 +254,7 @@ pages:
 # accomplishments ledger (SYSACCOMP / SYSACCANCH) through a {{LEDGER:<view>}} marker.
 sections:
   "products/labtalk#working-today":
-    source_of_record: "docs/manuals/developer/dev/dev-44-labtalk-campus-house-schema.md"   # added 2026-12-14: evidence cards, each written from DEV-44 and its proof run (ANCHOR-LABTALK-LMS-COMMANDS, ANCHOR-LABTALK-TWO-COLLEGES, ANCHOR-LABTALK-CAMPUS)
+    source_of_record: "docs/manuals/developer/dev/dev-44-labtalk-campus-house-schema.md"   # added 2026-12-13: evidence cards, each written from DEV-44 and its proof run (ANCHOR-LABTALK-LMS-COMMANDS, ANCHOR-LABTALK-TWO-COLLEGES, ANCHOR-LABTALK-CAMPUS)
   "products/labtalk#an-lti-13-tool-that-runs-inside-a-moodle-course":
     source_of_record: "docs/manuals/developer/dev/dev-44-labtalk-campus-house-schema.md; src/labtalk/lti; labtalk/proofs/runs/20261213_103937_lti_l1_grimwood_launch.txt; labtalk/proofs/runs/20261213_132507_lti_l3_ags_grades_cloud.txt; labtalk/proofs/runs/20261213_142517_lti_l4_nrps_roster_cloud.txt; labtalk/proofs/runs/20261214_aif200_house_schema_s5_lti_cloud.txt"   # DEV-44 4.4 (ANCHOR-LABTALK-LMS-COMMANDS)
   "products/labtalk#moodle-canvas-and-m365-read-only":
@@ -266,7 +266,7 @@ sections:
   "products/labtalk#the-campus-in-the-identity-store":
     source_of_record: "docs/manuals/developer/dev/dev-44-labtalk-campus-house-schema.md; labtalk/proofs/runs/20261213_aif200_house_schema_s3_sysorg_cloud.txt"   # DEV-44 5, slice S3; owner run pending (ANCHOR-LABTALK-CAMPUS)
   "docs/labtalk/overview#two-college-workspaces-distinct-but-linked":
-    source_of_record: "docs/manuals/developer/dev/dev-44-labtalk-campus-house-schema.md; labtalk/registries/datasets.yaml; labtalk/house_schema/README.md"   # added 2026-12-14: DEV-44 section 5.1 (ANCHOR-LABTALK-TWO-COLLEGES, ANCHOR-LABTALK-CAMPUS)
+    source_of_record: "docs/manuals/developer/dev/dev-44-labtalk-campus-house-schema.md; labtalk/registries/datasets.yaml; labtalk/house_schema/README.md"   # added 2026-12-13: DEV-44 section 5.1 (ANCHOR-LABTALK-TWO-COLLEGES, ANCHOR-LABTALK-CAMPUS)
   "docs/dev/roadmap#current--proven-runtime-surfaces":
     content_kind: dynamic
     update_by: automatic

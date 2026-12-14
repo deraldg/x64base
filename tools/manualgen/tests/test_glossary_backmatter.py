@@ -3,7 +3,7 @@ Index list the same terms.
 
 Both are projections of two maintained sources -- labtalk/ai_portal/AI_GLOSSARY_V1.md
 and docs/glossary/glossary_master_v0.csv -- read through glossary_sync.load. Built
-2026-12-14 on owner card ("Build it, move the 7 terms in"). These checks compare the
+2026-12-13 on owner card ("Build it, move the 7 terms in"). These checks compare the
 two RENDERED outputs, not the shared reader, so a projection that drops or invents a
 term fails even if the reader is right.
 """

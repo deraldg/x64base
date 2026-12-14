@@ -300,7 +300,7 @@ def st_glossary(ctx: Ctx, d: Path, log: list[str]) -> tuple[str, dict]:
       1. glossary_audit.py in report mode (exit 0 OK / 3 REVIEW pass; 4 FAIL stops).
       2. With --site-root: glossary_sync.py check of the site worktree's generated
          Vocabulary Index (content/docs/dev/coined-vocabulary-index.mdx) against this
-         engine tree. A drifted index FAILS the stage. Added 2026-12-14 after run 2
+         engine tree. A drifted index FAILS the stage. Added 2026-12-13 after run 2
          found the site index generated from an older glossary, with none of the
          run's new terms on it, and nothing had said so. Fix a FAIL with
          `glossary_sync.py emit --source-root . --out <that page>`, then re-run.

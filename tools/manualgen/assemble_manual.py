@@ -462,7 +462,7 @@ def gen_glossary(ctx):
     The same reader as the website's Vocabulary Index (tools/fullstack_docs/glossary_sync.py
     load), so the manual and the site list the same terms; test_glossary_backmatter.py
     holds them to that. Coined house terms come first, with their homes; then the
-    product terms, with the per-audience notes. Built 2026-12-14 on owner card ("Build
+    product terms, with the per-audience notes. Built 2026-12-13 on owner card ("Build
     it, move the 7 terms in"): this replaced a stub of eight hand-written definitions,
     now rows of glossary_master_v0.csv, and forty command names awaiting definitions,
     which the Command Reference already covers.

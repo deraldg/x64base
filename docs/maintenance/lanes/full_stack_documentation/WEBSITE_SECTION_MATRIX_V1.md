@@ -663,7 +663,7 @@ inherited value is not repeated here.
 | [docs/engine/messaging-and-localization -- Locales and regions](https://x64base.com/docs/engine/messaging-and-localization/#locales-and-regions) |  |  |  |  |
 | [docs/engine/messaging-and-localization -- Proof](https://x64base.com/docs/engine/messaging-and-localization/#proof) |  |  |  |  |
 | [docs/engine/messaging-and-localization -- Status](https://x64base.com/docs/engine/messaging-and-localization/#status) |  |  |  |  |
-| [docs/engine/pinocchio-benchmarks -- Becoming a real boy](https://x64base.com/docs/engine/pinocchio-benchmarks/#becoming-a-real-boy) |  |  | pinocchio-scorecard-review |  |
+| [docs/engine/pinocchio-benchmarks -- Becoming a real boy](https://x64base.com/docs/engine/pinocchio-benchmarks/#becoming-a-real-boy) |  |  |  |  |
 | [docs/engine/pinocchio-benchmarks -- Scorecard](https://x64base.com/docs/engine/pinocchio-benchmarks/#scorecard) |  |  |  |  |
 | [docs/engine/pinocchio-benchmarks -- TPC-H-derived analytic queries](https://x64base.com/docs/engine/pinocchio-benchmarks/#tpc-h-derived-analytic-queries) |  |  |  |  |
 | [docs/engine/pinocchio-benchmarks -- TPC-DS-derived analytic queries](https://x64base.com/docs/engine/pinocchio-benchmarks/#tpc-ds-derived-analytic-queries) |  |  |  |  |
@@ -800,7 +800,7 @@ inherited value is not repeated here.
 | [docs/getting-started/faq -- Lanes](https://x64base.com/docs/getting-started/faq/#lanes) |  |  | faq-reconciliation-check |  |
 | &nbsp;&nbsp;[docs/getting-started/faq -- What is a lane?](https://x64base.com/docs/getting-started/faq/#what-is-a-lane) |  |  |  |  |
 | &nbsp;&nbsp;[docs/getting-started/faq -- What is the SelfDoc lane?](https://x64base.com/docs/getting-started/faq/#what-is-the-selfdoc-lane) |  |  |  |  |
-| &nbsp;&nbsp;[docs/getting-started/faq -- What is the Master Documentation Organizer?](https://x64base.com/docs/getting-started/faq/#what-is-the-master-documentation-organizer) |  |  |  |  |
+| &nbsp;&nbsp;[docs/getting-started/faq -- What is the Master Document Organizer?](https://x64base.com/docs/getting-started/faq/#what-is-the-master-document-organizer) |  |  |  |  |
 | &nbsp;&nbsp;[docs/getting-started/faq -- What is the application UI DSL lane?](https://x64base.com/docs/getting-started/faq/#what-is-the-application-ui-dsl-lane) |  |  | faq-reconciliation-check |  |
 | &nbsp;&nbsp;[docs/getting-started/faq -- What is the historical source lineage lane?](https://x64base.com/docs/getting-started/faq/#what-is-the-historical-source-lineage-lane) |  |  |  |  |
 | [docs/getting-started/faq -- Formats And Engine](https://x64base.com/docs/getting-started/faq/#formats-and-engine) |  |  |  |  |
@@ -871,7 +871,7 @@ inherited value is not repeated here.
 | [docs/labtalk/academic-start -- What Can Be Evaluated Now](https://x64base.com/docs/labtalk/academic-start/#what-can-be-evaluated-now) |  |  |  |  |
 | [docs/labtalk/academic-start -- What Still Needs Academic Work](https://x64base.com/docs/labtalk/academic-start/#what-still-needs-academic-work) |  |  |  |  |
 | [docs/labtalk/academic-start -- Collaboration Paths](https://x64base.com/docs/labtalk/academic-start/#collaboration-paths) |  |  |  |  |
-| [docs/labtalk/agent-sync -- Purpose](https://x64base.com/docs/labtalk/agent-sync/#purpose) |  |  | agent-sync-snapshot-disclosure |  |
+| [docs/labtalk/agent-sync -- Purpose](https://x64base.com/docs/labtalk/agent-sync/#purpose) |  |  |  |  |
 | [docs/labtalk/agent-sync -- Current tasks and projects](https://x64base.com/docs/labtalk/agent-sync/#current-tasks-and-projects) |  |  |  |  |
 | [docs/labtalk/agent-sync -- Working agreement](https://x64base.com/docs/labtalk/agent-sync/#working-agreement) |  |  |  |  |
 | [docs/labtalk/agent-sync -- Doctrine to honor](https://x64base.com/docs/labtalk/agent-sync/#doctrine-to-honor) |  |  |  |  |

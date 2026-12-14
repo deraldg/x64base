@@ -111,7 +111,7 @@ def md_cell(s: str) -> str:
     A bare | ends the cell, and the site renders Markdown with rehype-raw, so a
     placeholder such as <table> or <DBF_X64> in a gloss would be parsed as raw HTML
     and swallow the rest of the page. The site's public-content guard refuses such a
-    line (found 2026-12-14 when run 2 re-emitted the index). Escape both."""
+    line (found 2026-12-13 when run 2 re-emitted the index). Escape both."""
     return s.replace("|", "\\|").replace("<", "&lt;").replace(">", "&gt;")
 
 
