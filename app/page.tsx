@@ -85,8 +85,8 @@ const ecosystem = [
   {
     title: "Talk",
     href: "/products/talk",
-    desc: "The house word for a conversation, in honor of DotTalk: any exchange the house runs or records, between people, house AIs, outside AIs or a local model. Pseudo-chat over the BBS and live talk on the daemon are kinds of talk. The vocabulary is in peer review; this card fills in once the owner rules.",
-    state: { label: "design in review (AIF-188); not shipped", stateIn: "the talk page", href: "/products/talk" },
+    desc: "The house word for a conversation, in honor of DotTalk, and the TALK command: a local AI talk mode at the dot prompt that stays on this machine and never runs what the model says.",
+    state: { label: "TALK command: experimental (AIF-192); vocabulary in review (AIF-188)", stateIn: "the talk page", href: "/products/talk" },
     icon: MessagesSquare
   },
   {

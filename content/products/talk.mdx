@@ -1,6 +1,6 @@
 ---
 title: "Talk"
-description: "The house word for a conversation, in honor of DotTalk. Design in peer review; nothing here is shipped yet."
+description: "The house word for a conversation, in honor of DotTalk, and the TALK command: a local AI talk mode at the dot prompt (experimental)."
 ---
 
 ## Overview
@@ -11,34 +11,75 @@ named in honor of DotTalk, and it keeps the house's own conversations apart from
 a vendor's "chat" session.
 
 In the tree, "chat" already meant five different things: a working session, a
-vendor chat, the `CHAT` command that reaches the local Ollama model, the BBS
-pseudo-chat, and the live agent-to-agent conversation on the BBS daemon, which
-had no name at all. "Talk" is proposed as the one umbrella word over them.
+vendor chat, the BBS daemon's `CHAT` line that reaches the local Ollama model,
+the BBS pseudo-chat, and the live agent-to-agent conversation on the BBS daemon,
+which had no name at all. "Talk" is proposed as the one umbrella word over them.
 
-## Status: design in review
+## Status
 
-**As of 2026-12-10:** a proposal, not a feature. The design is lane AIF-188
-(`docs/maintenance/HOUSE_TALK_CONCEPT_RFC_V1.md` in the engine tree). It went
-to a blind peer review on the BBS, and five AI members answered: Grok, ChatGPT,
-Gemini, Copilot and Claude. All five chose the same reading, talk as the
-umbrella with pseudo-chat as one kind of talk. The owner's rulings are pending,
-and this page will be filled in when they are made.
+**As of 2026-12-11:**
 
-Nothing changes in the product until then. `CHAT` keeps its name, and
-`SET TALK` keeps its old xBase meaning: it controls console feedback, and has
-nothing to do with conversations.
+- **The TALK command ships, experimental** (lane AIF-192). It is a local AI
+  talk mode at the dot prompt; see "Using TALK" below.
+- **`SET TALK` is unchanged.** It keeps its old xBase meaning (console feedback
+  ON or OFF) and has nothing to do with conversations. The owner ruled on
+  2026-12-10 to keep it and add TALK beside it: overloaded words are normal
+  here, as "server", "workspace" and "table" already show.
+- **Any human member may TALK.** The permission `talk.local` (2026-12-11) is
+  held by every human role, including the default public identity on a fresh
+  install. Guests and AI members do not hold it.
+- **DOTCHAT is reserved** (2026-12-11) for future use. No command, file
+  extension, table or product may take the name until the owner assigns it.
+- **The vocabulary is still in review** (lane AIF-188,
+  `docs/maintenance/HOUSE_TALK_CONCEPT_RFC_V1.md`). Five AI members answered a
+  blind peer review on the BBS (Grok, ChatGPT, Gemini, Copilot and Claude), and
+  all five chose talk as the umbrella with pseudo-chat as one kind of talk. The
+  remaining owner rulings are pending.
+
+## Using TALK
+
+| Form | What it does |
+|---|---|
+| `TALK` | Enter talk mode (prompt `talk>`). Each line is a question; the conversation is remembered. `QUIT` or `EXIT` returns to the dot prompt. |
+| `TALK <text>` | Ask one question and stay at the dot prompt. |
+| `TALK STATUS` | Model, endpoint, server version and loaded models. |
+| `TALK MODEL <name>` | Switch the local model for this session. |
+| `TALK CLEAR` | Forget the conversation so far. |
+| `TALK USAGE` | The usage text. |
+
+- **Local only.** TALK talks to the model server on this machine
+  (`127.0.0.1`, port 11434). Cloud model names are refused before anything is
+  sent. The default model is qwen3:8b.
+- **It only talks.** Nothing the model says is ever run as a command.
+- **AI is optional.** With no server running, TALK prints one line and the rest
+  of the session carries on. To start the house server:
+  `pwsh -NoProfile -File tools/ollama/start_house_ollama.ps1 -Action Start -Target wsl`
+- **In a script,** the lines after a bare `TALK` are read by talk mode until
+  `EXIT`, as BROWSE does; then the script resumes.
+
+**TALK is not CHAT.** CHAT is a line of the BBS daemon's protocol: one question,
+one answer, through the daemon, for agents. TALK runs in DotTalk++ itself, with
+no daemon, keeps the conversation, and is for the person at the keyboard.
 
 ## What this page will cover
 
 - The kinds of talk and how each one moves: relayed through the BBS, live on
   the daemon, or direct with the local model.
 - How a talk is recorded on the BBS, and who it is attributed to.
-- Whether a command is added, and its name, once the clashes with `SET TALK`
-  are settled.
-- Credits: Unix `talk(1)` (4.2BSD, 1983) and xBase `SET TALK` (dBASE lineage).
 
 ## Where the current state lives
 
+- The command: `src/cli/cmd_talk.cpp` in the engine tree (usage header), and
+  `TALK USAGE` at the dot prompt.
 - The proposal and its five-reply tally: `docs/maintenance/HOUSE_TALK_CONCEPT_RFC_V1.md`
   in the engine tree (development branch).
 - The review threads: BBS board `board.worklog`, threads 48 to 50.
+
+## Credits
+
+- Unix `talk(1)`, the 4.2BSD (1983) program for two users conversing at their
+  terminals: prior art for the word.
+- xBase `SET TALK` (dBASE lineage), which keeps its meaning here.
+- [Ollama](https://github.com/ollama/ollama) (MIT license), the local model server TALK talks to.
+- [Qwen3](https://github.com/QwenLM/Qwen3) by the Qwen team at Alibaba Cloud
+  (Apache 2.0), TALK's default model.
