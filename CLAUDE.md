@@ -115,8 +115,14 @@ Detail: `AI_README.md`, "WSL working environment".
 
 - Runs headless via the **`DotTalkBBSD`** scheduled task (boot trigger, runs as SYSTEM); binds `127.0.0.1:8765` (loopback only).
 - Shares the SAME data root as the CLI: `dottalkpp\data` (launched with `--data D:\code\ccode\dottalkpp\data`).
-- Log: `D:\code\_bbsd_logs\bbsd.log`. Register/start scripts in `D:\code\` (`register-bbsd-startup.ps1`).
-- **Rebuilding the daemon requires KILLING THE PROCESS, from an ELEVATED shell.** A running instance
+- Log: `D:\code\_bbsd_logs\bbsd.log`. Register/start scripts in `D:\code\` (egister-bbsd-startup.ps1`).
+- **Rebuild it with `.\start_dtbbsd.ps1 rebuild`** (2026-12-13). It links WHILE THE DAEMON RUNS: on
+  LNK1104 it renames the running exe aside (Windows allows renaming a running image, not
+  overwriting it) and relinks, so the only downtime is the restart. Elevated, it restarts too;
+  unelevated, it says loudly that the old copy is still serving. `status` reports STALE when the
+  running daemon predates its exe or the exe predates xbase/memo/xindex.lib -- `build.ps1` skips
+  this target (OI-022), so after any engine build expect STALE until you rebuild.
+- **Stopping the daemon requires KILLING THE PROCESS, from an ELEVATED shell** (`start_dtbbsd.ps1 stop` does both). A running instance
   locks `dottalk_bbsd.exe` (LNK1104 on build otherwise). `Stop-ScheduledTask -TaskName 'DotTalkBBSD'`
   alone is NOT enough and this line used to say it was: it stops what the scheduler still tracks,
   returns success, and leaves the process running. Measured 2026-08-21, two builds in a row still
@@ -204,7 +210,7 @@ a worked example: `docs/ai-friendly/AI_SESSION_CLOSEOUT_CONTRACT_V1.md`.
    env vars, catalog rows. A device shell cannot delete; reporting what you cannot
    remove is still the job, not an excuse to skip it.
    Corrected 2026-09-23: "cannot delete" is a PERMISSION DEFAULT, not a wall. When
-   `rm` fails with `Operation not permitted` on a mounted folder, ASK for the
+   m` fails with `Operation not permitted` on a mounted folder, ASK for the
    delete grant (the Cowork file-delete permission tool) and retry -- measured:
    the grant was given and five gitignored tmp files unlinked from the sandbox.
    Reporting is the fallback when the grant is refused or no such tool exists,
@@ -249,7 +255,7 @@ If you are running in a mounted Linux sandbox rather than on the Windows host:
   pass every path to ONE `git add`, or clear between adds; and an `add` whose
   stderr you filtered is not an `add` you verified -- one returned exit 0 here
   and staged nothing. **`git commit` does not work from a sandbox at all** -- the `pre-commit` hook runs
-  `repository_role_guard.py` then `prepush_gate.py`, minutes of work that
+  epository_role_guard.py` then `prepush_gate.py`, minutes of work that
   outlives a sandbox tool's per-call timeout, and a killed commit leaves exactly
   the zero-byte lock this bullet warns about (it happened twice that night).
   **So: stage from here, commit from the host.** A sandbox cannot delete either,
@@ -289,7 +295,7 @@ If you are running in a mounted Linux sandbox rather than on the Windows host:
   sandbox detail: `AI_README.md`, "A sandbox is not the WSL host". What this
   changes about the doc push:
   `docs/maintenance/lanes/full_stack_documentation/AI_PUSH_AUTOMATION_WHAT_THE_SANDBOX_CHANGES_V1.md`.
-- **`repository_role_guard.py` will refuse a root it does not recognise.** In
+- **epository_role_guard.py` will refuse a root it does not recognise.** In
   the sandbox that is correct and expected -- the mount path is unrelated to
   either declared root (`AI_PORTAL.md`, "Sandbox / non-host agents"). Verify the
   slice by hand and hand it over.
@@ -332,7 +338,7 @@ Anti-collision loop (prevents two sessions claiming the same AIF-NNN lane number
 
 **Per-clone one-time setup (hooks are NOT version-controlled):**
 `python tools/staging/prepush_gate.py --install-hook` installs `.git/hooks/pre-commit` AND
-`.git/hooks/pre-push` (via `repository_role_guard.py --install-hooks`), so every `git commit`
+`.git/hooks/pre-push` (via epository_role_guard.py --install-hooks`), so every `git commit`
 runs the gate automatically. Re-run on each machine/clone/worktree. Re-running it rewrites
 pre-commit and drops the tier0-refresh block: run `tools/staging/refresh-tier0.ps1 -InstallHook`
 afterwards.
