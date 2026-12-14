@@ -49,6 +49,28 @@ jobs:
     runs-on: windows-2022
     steps:
       - uses: actions/checkout@v4
+      # vcpkg cache (2026-12-13 PT, AIF-082): main went red when git.openldap.org
+      # answered HTTP 429 to the LMDB source download. vcpkg checks every source
+      # against its portfile SHA512, so the downloads folder is safe to cache.
+      # A release builds every package fresh: only sources come from the cache.
+      - name: Point vcpkg at cache folders
+        shell: pwsh
+        run: |
+          $dl = Join-Path $env:RUNNER_TEMP 'vcpkg-downloads'
+          $bc = Join-Path $env:RUNNER_TEMP 'vcpkg-bincache'
+          New-Item -ItemType Directory -Force -Path $dl, $bc | Out-Null
+          "VCPKG_DOWNLOADS=$dl" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+      - name: Restore vcpkg cache
+        id: vcpkg-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ${{ runner.temp }}/vcpkg-downloads
+            ${{ runner.temp }}/vcpkg-bincache
+          key: vcpkg-${{ runner.os }}-${{ github.job }}-${{ hashFiles('vcpkg.json') }}
+          restore-keys: |
+            vcpkg-${{ runner.os }}-${{ github.job }}-
+            vcpkg-${{ runner.os }}-
       # The presets read VCPKG_INSTALLATION_ROOT / VCPKG_ROOT. The windows-2022
       # image does not set them (the v1.1.0-beta run failed: "Could not find
       # toolchain file: /scripts/buildsystems/vcpkg.cmake"), so bootstrap a
