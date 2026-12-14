@@ -288,6 +288,69 @@ void positionKeys()
     check(lv.size() == 2 && lv[0].size() == 1 && !lv[0][0].leaf && lv[1].size() == 2, "levels view");
 }
 
+// BPTBULK: bottom-up build from sorted input. Every size from empty through
+// several levels, at the smallest orders (where min fill bites hardest) and a
+// working one. The loaded tree must verify, walk exactly like the oracle, and
+// then survive random inserts and erases as a tree grown by insert() does.
+void bulkLoads()
+{
+    for (int order : {4, 5, 6, 7, 16, 64}) {
+        for (unsigned n = 0; n <= 700; n += (n < 140 ? 1 : 37)) {
+            const std::string ctx = "bulk order " + std::to_string(order) + " n " + std::to_string(n);
+            std::vector<std::pair<Key, RecNo>> in;
+            Oracle o;
+            for (unsigned i = 0; i < n; ++i) {
+                in.emplace_back(key(i / 3, 2), i % 3 + 1);   // duplicate keys, recno tie-break
+                o.insert(in.back());
+            }
+            BPlusTree t(order);
+            check(t.bulkLoad(in), ctx + ": accepts sorted input");
+            checkTree(t, ctx);
+            compareAll(t, o, ctx);
+            check(t.stats().splits == 0, ctx + ": no splits");
+            if (n > 0) probe(t, o, key(n / 6, 2), ctx);
+            if (g_fail) return;
+            std::mt19937 rng(n * 31u + static_cast<unsigned>(order));
+            for (int op = 0; op < 300; ++op) {
+                const Key k = key(rng() % (n / 3 + 4), 2);
+                const RecNo v = rng() % 4 + 1;
+                if (rng() % 2) {
+                    check(t.insert(k, v) == o.insert({k, v}).second, ctx + ": insert after bulk");
+                } else {
+                    check(t.erase(k, v) == (o.erase({k, v}) == 1), ctx + ": erase after bulk");
+                }
+                checkTree(t, ctx + " op " + std::to_string(op));
+                if (g_fail) return;
+            }
+            compareAll(t, o, ctx + " after edits");
+        }
+    }
+
+    // Refusals leave the tree exactly as it was.
+    BPlusTree t(8);
+    for (unsigned i = 0; i < 50; ++i) t.insert(key(i, 2), 1);
+    const std::vector<std::pair<Key, RecNo>> unsorted{{key(2, 2), 1}, {key(1, 2), 1}};
+    const std::vector<std::pair<Key, RecNo>> dup{{key(1, 2), 1}, {key(1, 2), 1}};
+    const std::vector<std::pair<Key, RecNo>> recDesc{{key(1, 2), 2}, {key(1, 2), 1}};
+    check(!t.bulkLoad(unsorted), "bulk refuses descending keys");
+    check(!t.bulkLoad(dup), "bulk refuses a repeated (key, recno)");
+    check(!t.bulkLoad(recDesc), "bulk refuses recnos out of order under one key");
+    check(t.size() == 50 && t.contains(key(49, 2), 1), "refused bulk leaves tree unchanged");
+    checkTree(t, "after refused bulk");
+
+    // A bulk-loaded tree saves to BPT2 and loads back the same.
+    std::vector<std::pair<Key, RecNo>> in;
+    for (unsigned i = 0; i < 1000; ++i) in.emplace_back(key(i, 3), i + 1);
+    BPlusTree b(16);
+    check(b.bulkLoad(in), "bulk 1000");
+    std::stringstream ss;
+    b.save(ss);
+    BPlusTree u(16);
+    u.load(ss);
+    checkTree(u, "bulk BPT2 reload");
+    check(u.size() == 1000 && u.contains(key(999, 3), 1000), "bulk BPT2 reload content");
+}
+
 } // namespace
 
 int main()
@@ -303,6 +366,7 @@ int main()
     roundTrip();
     bpt1Read();
     positionKeys();
+    bulkLoads();
     if (g_fail) {
         std::fprintf(stderr, "test_bptree_oracle: %d failure(s)\n", g_fail);
         return 1;

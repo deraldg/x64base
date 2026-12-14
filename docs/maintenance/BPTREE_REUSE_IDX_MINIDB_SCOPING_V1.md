@@ -441,3 +441,33 @@ would need a new container or posture version, and M-B waits for benchmarks.
   warning. Before the fix (Linux, same day): RL_T1..T4 false, no pin.
 - Linux g++ 13: CNX_RAMLOAD, DTSCHEMA_ENGINE, DTSCHEMA_WRITE, DTSCHEMA_READ,
   CNX_VDISK, CNXSEEKTREE, CNXENGINE PASS; curated suite 24 of 39, unchanged.
+
+## 13. BPTBULK: bottom-up tree build (2026-12-14 PT; AUTO design ruling A-j)
+
+- `BasicBPlusTree::bulkLoad(sorted)` (include/xindex/bptree.hpp) replaces the
+  tree in one pass from entries already in (key, recno) order: no splits, no
+  descents. It refuses input that is not strictly ascending (returns false,
+  tree unchanged). Each level is cut into the fewest groups of at most ORDER
+  and the entries spread evenly, so every non-root node meets the min fill
+  that verify() checks; a separator is the first entry of its right subtree,
+  the convention splitLeaf_ already uses.
+- `CnxBackend::ensure_tree_` reads the keys as before, tries the bulk load in
+  the file's own order, and sorts only when that order disagrees with the live
+  values. When the file listed every record once in live order (the normal
+  case after a REBUILD or SAVE), the tree starts in sync with the payload, so
+  the first SEEK after a build no longer rewrites the permutation.
+- Oracle CTest (dottalkpp_bptree_oracle_test): bulk loads at orders 4, 5, 6,
+  7, 16, 64 and sizes 0..700, with duplicate keys, each verified and walked
+  against std::set, then 300 random inserts/erases on top; three refusal
+  cases; a bulk-loaded tree through BPT2 save/load. Mutation-checked: putting
+  the remainder in the last leaf turns it red (leaf over order).
+- Measured, Linux g++ 13 cloud, INDEXBENCH BUILD in ms (REBUILD plus the
+  session tree; same binary except cnx_backend.cpp, runs interleaved):
+  100k rows, three runs each: SORTED about 95; BPTREE 167 before, 134 after.
+  1M rows, two runs each: SORTED about 1.25 s; BPTREE 2.11 s before, 1.81 s
+  after. The tree's cost over SORTED falls by about 40 to 45 percent. What is
+  left is the n record reads that key the tree (the sorted payload stores no
+  keys); that is the next lever, and it is noted on the BUILD loss row.
+- Checks, both engines: CNXSEEKTREE, CNX_SEEK, CNXENGINE, CNX_VDISK,
+  CNX_ADDTAG, CNX_RAMLOAD, IDXORACLE, INDEXBENCH, DTSCHEMA_ENGINE PASS; curated
+  suite 24 of 39, the same failing list as the binary before the change.

@@ -111,6 +111,77 @@ public:
         return true;
     }
 
+    // Bottom-up build (BPTBULK, scoping doc section 13). Replaces the whole
+    // tree with `sorted`, which must be STRICTLY ascending in this tree's own
+    // (key, recno) order; otherwise returns false and the tree is unchanged.
+    // One pass, no splits: leaves are cut into the fewest groups of at most
+    // order_ entries and the entries spread evenly over them, so every
+    // non-root node holds at least minFill_() and verify() holds as for a
+    // tree grown by insert(). Each separator is the first entry of the
+    // subtree to its right, the same convention splitLeaf_ uses.
+    bool bulkLoad(const std::vector<std::pair<K, RecNo>>& sorted)
+    {
+        for (std::size_t i = 1; i < sorted.size(); ++i) {
+            if (!entLess_(sorted[i - 1].first, sorted[i - 1].second,
+                          sorted[i].first, sorted[i].second))
+                return false;
+        }
+        clear();
+        if (sorted.empty()) return true;
+
+        const std::size_t cap = static_cast<std::size_t>(order_);
+        // Group sizes for n items: fewest groups of <= cap, spread evenly.
+        auto groups = [cap](std::size_t n) {
+            const std::size_t g = (n + cap - 1) / cap;
+            std::vector<std::size_t> sz(g, n / g);
+            for (std::size_t i = 0; i < n % g; ++i) ++sz[i];
+            return sz;
+        };
+
+        // Level 0: leaves. root_ from clear() is reused as the first leaf.
+        std::vector<int> level;          // node ids, left to right
+        std::vector<Entry> lowest;       // first entry of each node's subtree
+        {
+            std::size_t at = 0;
+            int prev = -1;
+            for (const std::size_t n : groups(sorted.size())) {
+                const int id = level.empty() ? root_ : newNode_(true);
+                Node& L = node_(id);
+                L.entries.reserve(n);
+                for (std::size_t j = 0; j < n; ++j, ++at)
+                    L.entries.push_back(Entry{sorted[at].first, sorted[at].second});
+                L.prev = prev;
+                if (prev >= 0) node_(prev).next = id;
+                prev = id;
+                level.push_back(id);
+                lowest.push_back(L.entries.front());
+            }
+        }
+
+        // Internal levels until one node is left.
+        while (level.size() > 1) {
+            std::vector<int> up;
+            std::vector<Entry> upLowest;
+            std::size_t at = 0;
+            for (const std::size_t n : groups(level.size())) {
+                const int id = newNode_(false);
+                Node& P = node_(id);
+                P.children.assign(level.begin() + static_cast<std::ptrdiff_t>(at),
+                                  level.begin() + static_cast<std::ptrdiff_t>(at + n));
+                P.entries.reserve(n - 1);
+                for (std::size_t j = 1; j < n; ++j) P.entries.push_back(lowest[at + j]);
+                up.push_back(id);
+                upLowest.push_back(lowest[at]);
+                at += n;
+            }
+            level.swap(up);
+            lowest.swap(upLowest);
+        }
+        root_ = level.front();
+        size_ = sorted.size();
+        return true;
+    }
+
     // Removes (k, v). False when that exact pair is not present.
     bool erase(const K& k, RecNo v)
     {

@@ -528,7 +528,7 @@ bool time_scan(xbase::DbArea& A, const std::string& dbf, std::uint64_t n,
 std::string loss_note(const std::string& loser, const std::string& op)
 {
     if (loser == "BPTREE") {
-        if (op == "BUILD")  return "tree is built by n one-by-one inserts after the sort; a bulk load from the sorted order (BPTBULK) would cut it";
+        if (op == "BUILD")  return "the tree is bulk-loaded from the sorted order (BPTBULK), but it still reads every record once for its keys on top of the sort; keeping keys in the file would remove those reads";
         if (op == "SEEK" || op == "RANGE")
             return "the tree walks pointer-linked nodes; at this size a flat array's cache locality can still win, and a larger ORDER (fewer, wider nodes) is the lever";
         if (op == "MIXED")  return "the tree pays its edit cost on the 10% writes; check UPDATE at this size for which part of the tree is slow";
