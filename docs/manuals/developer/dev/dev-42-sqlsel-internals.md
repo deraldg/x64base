@@ -44,6 +44,17 @@ uncorrelated subqueries written into the WHERE as literals, the hashed numeric
 IN list, the Q17 seek rule, and cached WHERE splits. Measured in the cloud
 (Linux, LMDB build).
 
+**Revised 2026-12-14** (section 3 "Joins", sections 6, 9, 10 and 11) to the
+code at development `112ef0920`, after the website's summary of this chapter
+was found to say that single-table WHERE never uses an index and that join
+chains are always nested-loop. Changes since the 12-11 revisions: C `=`, IN
+lists and D `=` / ranges seek (PR 99, `59dd2bf53`); join sources read by key
+(PR 102, `a7657cef5`); hash-bucket joins and planned join order (PR 15
+`be8b1b297`, PR 40 `ed8905514`); the composite-key correlated subquery hash
+(PR 101, `e34efff41`). Read from source and commit records, not re-measured
+for this revision; the specs named in section 10 pin each path. Owner review
+of the revised sections is pending.
+
 The measurements are in `docs/manuals/developer/evidence/dev-42/`, taken on the
 Windows host (Windows 11, PowerShell 7, MSVC Release) on 2026-12-06 with
 `build\src\Release\dottalkpp.exe` (banner `ffc7c63c`, built after the last
@@ -164,7 +175,11 @@ row, tables too small to partition, or a failed private open.
   `execute_multi_join` `:1044`): INNER, LEFT and CROSS stages only; a RIGHT or
   FULL stage is refused at parse time.
 - The access path is always reported: `CDX seek`, `hybrid CDX seek +
-  nested-loop scan`, or `nested-loop scan` (`:1706-1724`). See section 6.
+  nested-loop scan`, or `nested-loop scan` (`:1706-1724`), and a hashed scan
+  adds its own line (`inner rows read once ... ON-key bucket`). Chains print
+  one line per stage (`... JOIN stage n access path -- nested-loop scan over
+  hash buckets on a = b`) and `join source read by key` when a source was read
+  through its tag. See section 6.
 
 ### Aggregates
 
@@ -487,27 +502,37 @@ the WM-2 seam ctest grades.
 
 ## 6. Index use
 
-Narrow, and stated rather than implied:
+Narrow, and stated rather than implied. Revised 2026-12-14 to the code at
+`112ef0920`; functions are cited by name.
 
-- **Single-table WHERE seek** (revised 2026-12-11; `plan_where_seek`,
-  `materialize_where_source`, `report_where_seek`). SELECT (file scan and
-  staged paths, aggregates included), UPDATE and DELETE read candidates from a
-  tag when a top-level AND term compares a field to a number literal:
-  - the field is N, F, I, B or Y, and has its own tag of the same name in an
-    attached, self-maintaining CDX/LMDB index (`isCdx` and
-    `maintainsIncrementally`);
-  - `field = number` seeks one key (the literal 0 is not seeked: a blank cell
-    reads 0 but is not filed under the 0 key);
-  - `field > / >= / < / <= number`, one or two bounds per field, the number on
-    either side, is one inclusive tag scan (PR 56); a range holding 0 is not
-    seeked, nor one whose candidates pass max(1000, a quarter of the table);
-  - the lists of several fields are intersected (PR 56) and read in record
-    order;
+- **Single-table WHERE seek** (`plan_where_seek`, `materialize_where_source`,
+  `report_where_seek`). SELECT (file scan and staged paths, aggregates
+  included), UPDATE and DELETE read candidates from a tag when a top-level AND
+  term of the WHERE qualifies. The field must have its own single-field tag of
+  the same name in an attached, self-maintaining CDX/LMDB index (`isCdx` and
+  `maintainsIncrementally`). What seeks:
+  - **numeric** (N, F, I, B, Y): `field = number` (PR 50, `f75f1da7a`; the
+    literal 0 is not seeked: a blank cell reads 0 but is not filed under the 0
+    key), and `field > / >= / < / <= number`, one or two bounds per field, the
+    number on either side, as one inclusive tag scan (PR 56, `50ca108fc`). A
+    range holding 0 is not seeked, nor one whose candidates pass max(1000, a
+    quarter of the table);
+  - **character** (C): `field = 'text'` when the text does not look like a
+    number; the key is trimmed, upper-cased and padded to the field length
+    (PR 99, `59dd2bf53`). A tag holding keys that start with a space or a
+    control character is probed first and, when such a key exists, the term
+    is scanned instead, because the trim-both comparison cannot be honoured by
+    a seek;
+  - **IN lists**: `field IN (literal, ...)` on a numeric field (values above 0)
+    or a C field, up to 1000 items; NOT IN is not seeked (PR 99);
+  - **dates** (D): `field = date` and `>`, `>=`, `<`, `<=` ranges; the blank
+    key is the low bound, so `<` keeps blank dates as the scan does (PR 99);
+  - the candidate lists of several terms are **intersected** and read in
+    record order (PR 56);
   - the FULL WHERE still decides every row, and inside a transaction the
     staged rows are added to the candidates;
-  - C fields are never seeked (SQL `=` folds case and trims; C tag keys are
-    upper-cased), nor D fields (not yet), nor a negative literal (it parses as
-    unary minus);
+  - not seeked: OR, NOT IN, a negative literal (it parses as unary minus), a
+    number-looking C literal, T fields, composite (multi-field) tags;
   - in the CLI the seek runs only under `SET INDEXTXN ON`, because with it OFF
     a COMMIT leaves the tags unmaintained. ON is the default since PR 51
     (`default_index_txn_enabled` in `include/cli/settings.hpp`;
@@ -518,23 +543,54 @@ Narrow, and stated rather than implied:
   `SQLSEL: WHERE access path -- CDX seek (tag=GRP, key=2; tag=AMT, range=>9, candidates=3).`
   Anything else keeps the full scan. Measured: TPC-C-derived W=1 on Grimwood
   went from 2.8 to 58.8 new orders per minute with the single-field seek.
-- **ORDER BY index ride** (PR 36). With `SET ORDER TO TAG <field>` active on an
-  N/F/I/B/Y/D field, a single-table `ORDER BY <field> [DESC] LIMIT n` with the
-  default NULL placement walks the tag (backward for DESC) instead of sorting,
-  and reports the ride. A C tag is never ridden (its keys are upper-cased), nor
-  a NULLS override. Every other ORDER BY materializes and sorts.
-- **The JOIN inner side** is probed with `seek()` when its ON field is the
-  ACTIVE tag of an attached CDX index (`:1483-1494`); every landed row is
-  re-verified against the ON comparison, and a probe that cannot serve an
+- **ORDER BY index ride** (PR 36, `018476afd`). With `SET ORDER TO TAG
+  <field>` active on an N/F/I/B/Y/D field, a single-table `ORDER BY <field>
+  [DESC] LIMIT n` with the default NULL placement walks the tag (backward for
+  DESC) instead of sorting, stops at n matches, and reports the ride
+  (`index ride on tag ...`). A C tag is never ridden (its keys are
+  upper-cased), nor a NULLS override, DISTINCT, a subquery, staged rows or a
+  parallel scan. Every other ORDER BY materializes and sorts; with LIMIT only
+  the first n positions are sorted (Top-N).
+- **The two-table JOIN inner side** is probed with `seek()` when its ON field
+  is the ACTIVE tag of an attached CDX index (`:1483-1494`); every landed row
+  is re-verified against the ON comparison, and a probe that cannot serve an
   outer row falls back to scanning for that row (the "hybrid" report). The
-  comment at `:1228-1229` says CDX/LMDB; the gate is `isCdx()` only. OI-064.
-- **Join chains** are always nested-loop.
+  comment at `:1228-1229` says CDX/LMDB; the gate is `isCdx()` only, still so
+  at `112ef0920`. OI-064. Without a probe the inner side is read once (its own
+  WHERE terms applied first) and the scan is offered only the ON-key hash
+  bucket (PR 15, `be8b1b297`).
+- **Join chains of three or more** run without index probes, but not as a
+  plain nested loop any more (PR 40, `ed8905514`): every top-level `a = b`
+  term between the joined side and the new table is a composite hash-bucket
+  key; the leading INNER stages are ordered by filtered size and the output is
+  sorted back to FROM order; WHERE terms are pushed down to each source not on
+  an optional side; sources keep only the fields the statement names.
+- **Join source read by key** (PR 102, `a7657cef5`; `read_source_by_keys`).
+  In a chain, a stored table of 2,000 rows or more tied by an INNER equality
+  (a top-level WHERE AND term, or the ON of an INNER stage when no stage is
+  RIGHT or FULL) to a source read before it is read through its own
+  single-field CDX/LMDB tag when the fewest distinct non-NULL keys over such
+  ties is at most 1,000 and at most a quarter of its rows. Each key is sought,
+  record numbers are read in ascending order, and the full ON and WHERE still
+  decide every joined row. Not used for the optional side of an outer join, a
+  number-looking C key, a C tag holding a leading-space key, staged changes,
+  `SET INDEXTXN OFF` or a relation source. Reported as `join source read by
+  key`.
+- **Correlated subqueries** are read once and hashed on every top-level
+  `inner = outer` AND term (up to four parts); EXISTS and NOT EXISTS stop at
+  the first match (PR 55, then PR 101 `e34efff41`).
+- **Parallel scan** (AIF-168, `61a1f85d4`): under `SET PARALLEL`, a
+  single-table read of 2,000 rows or more is split over private work areas and
+  merged; it declines (and says so) for subquery predicates and memo rows.
 - **An index-NONE build** (`DOTTALK_INDEX_MODE NONE`) compiles the probe out
   (`DOTTALK_HAS_XINDEX`), so every join scans.
 
-The CDX-seek path is exercised by `SQLSEL_INNER_JOIN`, `SQLSEL_LEFT_JOIN` and
-`SQLSEL_JOIN_FAMILY`, which pin seek and scan parity. The dev-42 transcript's
-joins ran nested-loop (no active tag on the inner table).
+The paths are pinned by specs (section 10): `SQLSEL_WHERE_SEEK`,
+`SQLSEL_RANGE_SEEK`, `SQLSEL_TEXT_SEEK`, `SQLSEL_ORDERBY`,
+`SQLSEL_JOIN_KEYREAD`, `SQLSEL_SEMI_ANTI`, `SQLSEL_PARALLEL`, and for the
+CDX probe `SQLSEL_INNER_JOIN`, `SQLSEL_LEFT_JOIN` and `SQLSEL_JOIN_FAMILY`.
+The dev-42 transcript's joins ran nested-loop (no active tag on the inner
+table).
 
 ## 7. The CLI and SQL mode
 
@@ -570,7 +626,7 @@ re-anchored to `13cde100c` by this chapter's commit.
 | Statements | SELECT (keyword optional), INSERT, UPDATE, DELETE, BEGIN [TRANSACTION], COMMIT, ROLLBACK | BEGIN outside SQL mode | DDL, `INSERT ... SELECT`, parameter markers |
 | Select list | `*` and `alias.*` (alone or beside other items), columns, `t.col`, typed expressions with `AS` (also `AS "quoted"`), DISTINCT, uncorrelated scalar subqueries (run once) | | |
 | FROM | one open table, alias; joins below | a table not OPEN | `workspace.table`, quoted identifiers |
-| Joins | two-table INNER/LEFT/RIGHT/FULL/CROSS (also over a derived table or WITH name); INNER/LEFT/CROSS chains; composite ON | RIGHT/FULL in a chain or comma item; RIGHT/FULL over staged rows | |
+| Joins | two-table INNER/LEFT/RIGHT/FULL/CROSS (also over a derived table or WITH name); INNER/LEFT/CROSS chains; comma joins; composite ON | RIGHT/FULL in a longer chain or a comma item; RIGHT/FULL over staged rows | |
 | WHERE | three-valued; IS [NOT] NULL, CASE, COALESCE/NVL/IFNULL, LIKE, BETWEEN, INLIST, CAST (DATE, DECIMAL, integer, floating and text types), SUBSTRING and the xBase function library | CAST to any other type | |
 | Grouping | GROUP BY, HAVING, COUNT/SUM/AVG/MIN/MAX/STDDEV_SAMP/VAR_SAMP over a column or expression; GROUP BY ROLLUP with GROUPING() | `SUM(*)` and the like; unsupported aggregates; CUBE; GROUPING SETS | |
 | Windows | RANK, DENSE_RANK, ROW_NUMBER, SUM/AVG/MIN/MAX/COUNT OVER ([PARTITION BY] [ORDER BY]), default frame or ROWS UNBOUNDED PRECEDING to CURRENT ROW; over GROUP BY and ROLLUP | LAG/LEAD/NTILE and other functions; other frames; a window in WHERE | named WINDOW clauses |
@@ -578,7 +634,7 @@ re-anchored to `13cde100c` by this chapter's commit.
 | Sets | UNION [ALL], INTERSECT, EXCEPT | INTERSECT ALL; mismatched operands | |
 | Subqueries | scalar, IN, NOT IN, EXISTS, NOT EXISTS, correlated or not, over one table or a join; correlated aggregates by grouped lookup | an aggregate correlated by anything but `<inner> = <outer>` | |
 | Writes | as section 4 | UPDATE/DELETE without WHERE; NULL into a non-NULL field; PRIMARY key writes; memos other than x64 `M(8)` | |
-| Planning | reported access paths; single-table WHERE seek on numeric tags (equality, range, several fields intersected); ORDER BY tag ride with LIMIT | | EXPLAIN, cost-based planning, composite (multi-field) tags, C and D field seeks |
+| Planning | reported access paths; single-table WHERE seek on single-field tags: numeric `=` and ranges, C `=`, IN lists, D `=` and ranges, several terms intersected; ORDER BY tag ride with LIMIT; hash-bucket joins, planned INNER join order and join sources read by key; parallel single-table scan (`SET PARALLEL`) | | EXPLAIN, cost-based planning, composite (multi-field) tags, OR and NOT IN seeks, T field seeks |
 
 ## 10. Testing and evidence
 
@@ -596,7 +652,12 @@ row sets, 17 seek lines pinned), `SQLSEL_RANGE_SEEK` (15 row sets, 16 seek
 lines), `SQLSEL_ORDERBY` (15 row sets, the ride lines) and
 `SQLSEL_SUBQUERY_BOOL` (11 row sets, OI-078 and the semi-join) are all
 explicit-run, compared in order against an in-run SQLite oracle, and need an
-LMDB build. `INDEX_TXN` checks that COMMIT keeps the tags current.
+LMDB build. `INDEX_TXN` checks that COMMIT keeps the tags current. Since
+2026-12-12/13: `SQLSEL_TEXT_SEEK` (17 pairs, 15 seeks: C `=`, IN lists, D),
+`SQLSEL_SEMI_ANTI` (11 statements over NULL-able keys: the hashed correlated
+EXISTS / NOT EXISTS) and `SQLSEL_JOIN_KEYREAD` (11 row sets; every
+read-by-key and read-by-WHERE-seek line pinned), all explicit-run against
+SQLite.
 
 **Joins over relations** (2026-12-11). `SQLSEL_DERIVED` (14 row sets) and
 `SQLSEL_COMMA_JOIN` (12 row sets, an intentional cross product, a WHERE
@@ -656,9 +717,12 @@ by `<NAME>`; its header says so.
 
 ## 11. Known gaps
 
-1. **Single-table index use is narrow** (section 6; OI-063): numeric fields
-   with their own tag only. C and D fields, composite tags, OR, IN lists and
-   negative literals keep the scan.
+1. **Index use is still narrow** (section 6; OI-063, narrowed 2026-12-14):
+   single-field tags only. Composite (multi-field) tags, OR, NOT IN, T fields,
+   negative literals and number-looking C literals keep the scan; ORDER BY
+   rides a tag only with LIMIT and only on a non-C field; there is no cost
+   model, so a seek is taken by fixed rules (the candidate caps above), not by
+   estimate.
 2. **The join probe is CDX-only** despite its comment (OI-064).
 3. **Stale comments in the engine**, one of which reaches readers: the
    `@dottalk.usage` notes in `src/cli/cmd_sql_select.cpp:56-57` still say a
