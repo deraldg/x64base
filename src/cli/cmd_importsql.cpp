@@ -112,6 +112,7 @@
 #include "cli/rule_catalog.hpp"
 #include "cli/append_support.hpp"
 #include "cli/field_store_validation.hpp"
+#include "cli/bulk_rows.hpp"
 #include "cli/import_index.hpp"
 #include "cli/iso_datetime.hpp"
 #include "cli/table_state.hpp"
@@ -992,162 +993,132 @@ namespace
         std::size_t importedRows = 0;
         std::size_t indexMisses = 0;
 
-        // PASS TWO, BULK (OI-088, 2026-12-12; owner scope check "Go, as scoped").
-        // The per-row loop below seeks, writes and flushes about eight times per
-        // row, which cost 0.8 ms a row on Windows (201 of 212 s of a TPC-E-derived
-        // build). When nothing that loop does per row can matter, the rows go out
-        // through DbArea's bulk append instead: same blank bytes, same encoder
-        // (storeFieldsToBuffer), written in 4 MiB chunks with the record count
-        // patched after each chunk. Byte-identical to the per-row loop
-        // (dottalkpp_bulk_append_identical_test). Used only when ALL hold:
-        //   - no memo/General/Picture/blob field (their slots are written by the
-        //     memo store, which the bulk path does not drive);
-        //   - no index manager attached (the per-row loop puts each row's keys
-        //     into the attached tags; build-then-index callers attach none);
-        //   - every key field the generator could mint (registered unique or
-        //     header primary, and SID) is among the imported columns, so a
-        //     minted value would be overwritten by the import anyway;
-        //   - DOTTALK_IMPORTSQL_BULK is not 0 (the opt-out, and how the identity
-        //     of the two paths is checked on whole runs).
-        bool bulk = true;
-        {
-            const char* env = std::getenv("DOTTALK_IMPORTSQL_BULK");
-            if (env != nullptr && std::string(env) == "0") bulk = false;
-        }
-        for (const xbase::FieldDef& fd : area.fields())
-        {
-            const char t = static_cast<char>(std::toupper(static_cast<unsigned char>(fd.type)));
-            if (t == 'M' || t == 'G' || t == 'P' || t == 'W') { bulk = false; break; }
-        }
-        if (bulk)
-        {
-            try { if (xbase::index_hooks::capture(area)) bulk = false; }
-            catch (...) { bulk = false; }
-        }
-        if (bulk)
+        // PASS TWO goes through the one row writer (cli/bulk_rows.hpp,
+        // bulk-write lane PR 2, 2026-12-14 PT). OI-088 (2026-12-12) measured
+        // the per-row loop at about eight seeks, writes and flushes a row (0.8 ms
+        // a row on Windows, 201 of 212 s of a TPC-E-derived build); the sink's
+        // bulk path writes 4 MiB chunks of byte-identical rows instead
+        // (dottalkpp_bulk_append_identical_test). The sink stays per-row when
+        // DOTTALK_BULK=0 (DOTTALK_IMPORTSQL_BULK=0 still works), when an index
+        // is attached, when the table has a memo field (IMPORTSQL may write
+        // memo text), and -- the IMPORTSQL-specific case below -- when a key
+        // field the generator would mint lies beyond the imported columns.
+        //
+        // MINT AT THE LAST NANOSECOND (per-row path). The per-row append is
+        // dottalk_append_blank_raw_locked(): it appends under the fence this
+        // command already holds (borrowed, not retaken) and runs the key
+        // generator APPEND uses, so a stamped key field beyond the imported
+        // columns comes out minted rather than blank -- a stamped blank can
+        // never be filled. The generator scans the table per append; ruling
+        // B-d replaces that scan with a counter in a later PR.
+        cli::bulk::Options sink_opts;
+        sink_opts.legacy_switch = "DOTTALK_IMPORTSQL_BULK";
+        sink_opts.writes_memo_payloads = true;
         {
             std::vector<std::string> minters;
+            bool minters_known = true;
             try { minters = unique_reg::list_unique_fields(area); }
-            catch (...) { bulk = false; }
+            catch (...) { minters_known = false; }
             minters.push_back("SID");
+            std::string uncovered;
             for (const std::string& name : minters)
             {
-                for (std::size_t i = 0; bulk && i < nf; ++i)
+                for (std::size_t i = scan.expectedColumns; uncovered.empty() && i < nf; ++i)
                 {
                     std::string a = area.fields()[i].name, b = name;
                     for (char& c : a) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
                     for (char& c : b) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
-                    if (a == b && i >= scan.expectedColumns) bulk = false;
+                    if (a == b) uncovered = a;
                 }
-                if (!bulk) break;
+                if (!uncovered.empty()) break;
+            }
+            if (!minters_known)
+            {
+                sink_opts.force_per_row = true;
+                sink_opts.force_reason = "the key-field registry could not be read";
+            }
+            else if (!uncovered.empty())
+            {
+                sink_opts.force_per_row = true;
+                sink_opts.force_reason = "key field " + uncovered +
+                                         " is not imported and must be minted per row";
             }
         }
-        if (bulk && !plan.empty())
+        sink_opts.per_row_append = [](xbase::DbArea& a) {
+            std::uint32_t rn = 0;
+            return dottalk_append_blank_raw_locked(a, rn);
+        };
+        // The raw append and writeCurrent() run no index hooks; put each row's
+        // keys into every attached tag (cli/import_index.hpp).
+        sink_opts.per_row_after_write = [](xbase::DbArea& a) {
+            return cli::importidx::index_appended_row(a);
+        };
+
+        if (!plan.empty())
         {
             const std::uint64_t before = area.recCount64();
-            if (!area.bulkAppendBegin())
+            cli::bulk::RowSink sink(area, std::move(sink_opts));
+            const bool bulk = sink.path() == cli::bulk::Path::Bulk;
+            if (!sink.ok())
             {
                 std::cout << "IMPORT: FAILED\n";
-                std::cout << "  Could not start the bulk append; nothing was written\n";
+                std::cout << "  Could not start the " << sink.path_name()
+                          << " write; nothing was written\n";
                 return;
             }
+            auto written = [&]() -> std::uint64_t {
+                return bulk ? area.recCount64() - before : sink.rows();
+            };
             for (const PlannedRow& row : plan)
             {
-                bool ok = area.bulkAppendStageRow();
-                for (std::size_t i = 0; ok && i < row.values.size(); ++i)
+                if (!sink.stage())
                 {
-                    if (row.is_null[i]) ok = area.setFieldNull(static_cast<int>(i + 1), true);
-                    else                ok = area.set(static_cast<int>(i + 1), row.values[i]);
+                    (void)sink.finish();
+                    std::cout << "IMPORT: FAILED\n";
+                    std::cout << "  Line " << row.lineNumber
+                              << (bulk ? ": bulk write failed" : ": appendBlank() failed")
+                              << " after " << written() << " row(s) were written\n";
+                    return;
+                }
+                for (std::size_t i = 0; i < row.values.size(); ++i)
+                {
+                    const bool ok = row.is_null[i]
+                        ? sink.set_null(static_cast<int>(i + 1))
+                        : sink.set(static_cast<int>(i + 1), row.values[i]);
                     if (!ok)
                     {
-                        (void)area.bulkAppendEnd();
+                        (void)sink.finish();
                         std::cout << "IMPORT: FAILED\n";
                         std::cout << "  Line " << row.lineNumber << ", column " << (i + 1)
                                   << " (" << scan.normalizedHeaders[i] << "): "
                                   << (row.is_null[i] ? "NULL not stored" : "set() failed")
-                                  << " after " << (area.recCount64() - before)
-                                  << " row(s) were written\n";
+                                  << " after " << written() << " row(s) were written\n";
                         return;
                     }
                 }
-                if (ok) ok = area.bulkAppendCommitRow();
-                if (!ok)
+                if (!sink.commit())
                 {
-                    (void)area.bulkAppendEnd();
+                    (void)sink.finish();
                     std::cout << "IMPORT: FAILED\n";
                     std::cout << "  Line " << row.lineNumber
-                              << ": bulk write failed after " << (area.recCount64() - before)
-                              << " row(s) were written\n";
+                              << (bulk ? ": bulk write failed" : ": writeCurrent() failed")
+                              << " after " << written() << " row(s) were written\n";
                     return;
                 }
             }
-            if (!area.bulkAppendEnd())
+            if (!sink.finish())
             {
                 std::cout << "IMPORT: FAILED\n";
-                std::cout << "  Final bulk write failed after " << (area.recCount64() - before)
+                std::cout << "  Final bulk write failed after " << written()
                           << " row(s) were written\n";
                 return;
             }
-            importedRows = static_cast<std::size_t>(area.recCount64() - before);
-            plan.clear();   // written; the per-row loop below has nothing left to do
-        }
-        for (const PlannedRow& row : plan)
-        {
-            // MINT AT THE LAST NANOSECOND. dottalk_append_blank_raw_locked()
-            // appends under the fence this loop already holds (the lock is
-            // borrowed, not retaken) and runs the same key generator APPEND
-            // uses, so a stamped key field beyond the imported columns comes
-            // out minted rather than blank -- a stamped blank can never be
-            // filled, which is the state this line exists to prevent. The
-            // generator scans the table per append; a bulk import pays that
-            // scan per row, and correct-and-slow beats fast-and-blank here
-            // for the same reason it does in append_support.cpp.
-            std::uint32_t import_rn = 0;
-            if (!dottalk_append_blank_raw_locked(area, import_rn))
-            {
-                std::cout << "IMPORT: FAILED\n";
-                std::cout << "  Line " << row.lineNumber
-                          << ": appendBlank() failed after " << importedRows
-                          << " row(s) were written\n";
-                return;
-            }
-
-            for (std::size_t i = 0; i < row.values.size(); ++i)
-            {
-                if (row.is_null[i])
-                {
-                    if (!area.setFieldNull(static_cast<int>(i + 1), true))
-                    {
-                        std::cout << "IMPORT: FAILED\n";
-                        std::cout << "  Line " << row.lineNumber
-                                  << ", column " << (i + 1)
-                                  << " (" << scan.normalizedHeaders[i] << "): NULL not stored\n";
-                        return;
-                    }
-                    continue;
-                }
-                if (!area.set(static_cast<int>(i + 1), row.values[i]))
-                {
-                    std::cout << "IMPORT: FAILED\n";
-                    std::cout << "  Line " << row.lineNumber
-                              << ", column " << (i + 1)
-                              << " (" << scan.normalizedHeaders[i] << "): set() failed\n";
-                    return;
-                }
-            }
-
-            if (!area.writeCurrent())
-            {
-                std::cout << "IMPORT: FAILED\n";
-                std::cout << "  Line " << row.lineNumber
-                          << ": writeCurrent() failed\n";
-                return;
-            }
-
-            // The raw append and writeCurrent() run no index hooks; put this
-            // row's keys into every attached tag (cli/import_index.hpp).
-            if (!cli::importidx::index_appended_row(area)) ++indexMisses;
-            ++importedRows;
+            importedRows = static_cast<std::size_t>(written());
+            indexMisses = static_cast<std::size_t>(sink.index_misses());
+            // Which path wrote the rows, and why when it was not the bulk one.
+            std::cout << "IMPORT: write path " << sink.path_name();
+            if (!bulk) std::cout << " (" << sink.why_per_row() << ")";
+            std::cout << "\n";
         }
 
         if (indexMisses > 0)
