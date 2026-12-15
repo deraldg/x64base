@@ -7,6 +7,7 @@ status: DRAFT
 review: PENDING
 anchor: null
 last_verified: 2026-12-14
+revision: 2 (owner 2026-12-14 "flesh it out in more detail": toolkit names, layout, state, dialog conventions)
 evidence_classes: [SOURCE, EXTERNAL]
 lane: self_describing_objects
 related_lanes: [AIF-120, AIF-201]
@@ -85,6 +86,38 @@ it but I would like the list in our references for dev."
 | value on a track | `slider` | `Slider` | none | none | none |
 | link | `link` | `Hyperlink` | none | `Hyperlink` | none |
 
+### 3b. The same parts in the toolkits we render to
+
+UIDEF documents render through wxWidgets, Tk and HTML, and the TUI through Turbo
+Vision. The class a backend uses is an implementation name, never the term in
+prose. Measured 2026-12-14: the wx and Tk names marked * are the ones the tree
+already uses (`src/`, `gui/`); the rest are the toolkit's standard class.
+
+| standard term | wxWidgets | Tk (ttk) | HTML element (+ ARIA) |
+| --- | --- | --- | --- |
+| window (top level) | `wxFrame`* | `Tk` / `Toplevel` | the page (`body`) |
+| dialog | `wxDialog`* | `Toplevel` + `grab_set()` | `dialog` |
+| menu bar | `wxMenuBar`* | `Menu`* as the window's `menu` | `nav` + `role="menubar"` |
+| menu | `wxMenu`* | `Menu`* | `ul role="menu"` |
+| toolbar | `wxToolBar` | `ttk.Frame` of buttons | `div role="toolbar"` |
+| status bar | `wxStatusBar` | `ttk.Label` at the bottom | `div role="status"` |
+| container | `wxPanel`* | `ttk.Frame`* | `div` / `section` |
+| titled group | `wxStaticBox`* / `wxStaticBoxSizer`* | `ttk.LabelFrame`* | `fieldset` + `legend` |
+| tabbed pages | `wxNotebook`* | `ttk.Notebook`* | `role="tablist"` / `tab` / `tabpanel` |
+| splitter | `wxSplitterWindow`* | `ttk.PanedWindow`* | (CSS resize; `role="separator"`) |
+| label | `wxStaticText`* | `ttk.Label`* | `label` |
+| text box | `wxTextCtrl`* | `ttk.Entry`* / `Text`* | `input type="text"` / `textarea` |
+| button | `wxButton`* | `ttk.Button`* | `button` |
+| check box | `wxCheckBox`* | `ttk.Checkbutton`* | `input type="checkbox"` |
+| radio button | `wxRadioButton`* / `wxRadioBox` | `ttk.Radiobutton`* | `input type="radio"` |
+| list box | `wxListBox`* / `wxListCtrl`* | `Listbox`* | `select size>1` / `role="listbox"` |
+| combo box | `wxComboBox`* / `wxChoice`* | `ttk.Combobox`* | `select` / `input list=` |
+| spinner | `wxSpinCtrl` | `ttk.Spinbox` | `input type="number"` |
+| grid | `wxGrid`* | `ttk.Treeview`* (columns) | `table role="grid"` |
+| tree | `wxTreeCtrl`* | `ttk.Treeview`* | `role="tree"` |
+| image | `wxStaticBitmap` | `Label image=` / `Canvas`* | `img` |
+| scroll area | `wxScrolledWindow`* | `Canvas` + `Scrollbar` | `overflow: auto` |
+
 UIDEF's `summary` data frame has no single standard counterpart. It is a
 read-only aggregate view; ARIA would mark it `table` or `region`.
 
@@ -120,6 +153,55 @@ purpose: `caption` -> accessible name, `help` -> `HelpText` /
 `aria-description`, `hidden` -> `aria-hidden`, `align` and `display_width`
 have no accessibility mapping because they are layout, not meaning.
 
+### 5b. Layout words
+
+| term | meaning | where it shows up here |
+| --- | --- | --- |
+| layout manager (sizer, geometry manager) | the object that sizes and places children | wx sizers (`wxBoxSizer`, `wxGridBagSizer`), Tk `pack`/`grid`/`place`, CSS flex/grid; UIDEF `FLOW` states the INTENT and each backend picks its manager (DEV-22 section 6) |
+| box (stack) layout | children in one row or one column | `wxBoxSizer`, Tk `pack`, CSS flex |
+| grid layout | children in rows and columns of a table | `wxGridBagSizer`/`wxFlexGridSizer`, Tk `grid`, CSS grid |
+| absolute (fixed) positioning | children at stated x,y | Tk `place`, VFP `Top`/`Left`; UIDEF `ORIGIN` is quarantined advisory data for exactly this reason |
+| margin / padding | space outside / inside an element's edge | CSS terms; wx "border" flag means margin, not a drawn line |
+| alignment | left, right, center (horizontal); top, middle, bottom (vertical) | DESCRIBE `align` is horizontal only |
+| stretch (fill, weight, proportion) | how a child shares spare space | UIDEF `fill` / `weight`; wx `proportion`; CSS `flex-grow` |
+| anchor / dock | pin a control to an edge so it moves or grows with the window | WinForms/VFP `Anchor`; wx `wxEXPAND` + alignment |
+| minimum size | the size below which a child is not squeezed | UIDEF `minpane` for splitter panes |
+| tab order (z-order is different) | focus order vs. stacking order | z-order is which window is on top |
+| viewport | the visible part of a scrollable area | grid and tree frames scroll their rows |
+| responsive | layout that changes with the window size | HTML; for the TUI, DESCRIBE `FIT` (phase D3, planned) is meant to answer it |
+
+### 5c. State and appearance words
+
+| term | meaning |
+| --- | --- |
+| selected / selection | the item(s) chosen in a list, grid or tree (ARIA `aria-selected`) |
+| current (active) item | the one row the cursor is on; in a grid this is the record pointer |
+| highlighted | drawn in the selection colour; not the same as selected or focused |
+| hover | the pointer is over it (no keyboard equivalent) |
+| pressed | a button held down; a toggle button's on state (ARIA `aria-pressed`) |
+| checked | a check box or radio that is on (ARIA `aria-checked`, may be `mixed`) |
+| expanded / collapsed | a tree node or drop-down open or shut (ARIA `aria-expanded`) |
+| dirty (modified) | the edit buffer differs from the stored record |
+| invalid | a value that failed validation (ARIA `aria-invalid`); our field rules (AIF-184) say why |
+| placeholder | grey hint text inside an empty text box; never a substitute for a label |
+| theme / palette | the named set of colours and fonts; Turbo Vision `TPalette`, COLOR GREEN/AMBER here |
+| contrast | WCAG 2.2 asks 4.5:1 for normal text (1.4.3); not yet measured for our themes |
+
+### 5d. Window and dialog conventions
+
+| term | meaning |
+| --- | --- |
+| OK / Cancel / Apply | commit and close; discard and close; commit and stay |
+| default button | the one Enter presses, drawn emphasised |
+| cancel button | the one Esc presses; Close on a window means the same |
+| modal dialog | blocks its owner until closed; use for a question that must be answered |
+| modeless dialog | lives beside its owner (find/replace, property sheets) |
+| wizard (assistant) | a sequence of pages with Back / Next / Finish |
+| property sheet | a tabbed dialog of settings |
+| message box | an alert dialog with fixed buttons (OK; Yes/No; Retry/Cancel) |
+| master-detail | a list (master) beside the selected record's fields (detail); UIDEF `grid` + `detail` |
+| MDI / SDI / tabbed documents | many child windows inside one window / one document per window / documents as tabs |
+
 ## 6. Character-cell (TUI) words
 
 | term | meaning |
@@ -130,6 +212,11 @@ have no accessibility mapping because they are layout, not meaning.
 | view | Turbo Vision's base class for anything drawn (`TView`); a group of views is a `TGroup` |
 | event | keyboard, mouse, command or broadcast message (`TEvent`) |
 | box-drawing characters | the line characters a border is drawn with |
+| shadow | the offset dark cells Turbo Vision draws under a window or dialog |
+| hot key | a letter shown highlighted (`~F~ile` in Turbo Vision menu text) that selects the item |
+| status line hints | the key/command pairs shown in the status bar (`F1 Help  Alt-X Exit`) |
+| text-mode mouse | the cell-sized cursor; clicks are reported in cell coordinates |
+| code page | which characters the cells can show (CP437 box drawing vs. UTF-8) |
 
 ## 7. Sources (credited; nothing copied)
 
@@ -139,6 +226,11 @@ have no accessibility mapping because they are layout, not meaning.
 - W3C, *ARIA in HTML* and *Core Accessibility API Mappings 1.2*:
   https://www.w3.org/TR/html-aria/ ,
   https://www.w3.org/TR/core-aam-1.2/
+- W3C, *Web Content Accessibility Guidelines (WCAG) 2.2*, success criterion
+  1.4.3 Contrast (Minimum): https://www.w3.org/TR/WCAG22/
+- wxWidgets class reference: https://docs.wxwidgets.org/ ; Tk/ttk reference:
+  https://www.tcl.tk/man/tcl/TkCmd/ ; HTML Living Standard (WHATWG):
+  https://html.spec.whatwg.org/
 - Microsoft, *UI Automation Control Types Overview*:
   https://learn.microsoft.com/en-us/windows/win32/winauto/uiauto-controltypesoverview
 - Turbo Vision: Borland's class library, used here through the open-source
