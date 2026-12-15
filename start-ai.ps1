@@ -6,7 +6,8 @@
 # This script refuses occupied ports rather than terminating an unverified process.
 #
 # What it does, in order:
-#   1. verify ports 3000 / 3002 / 8770 are free (never kill an unknown listener)
+#   1. verify ports 3000 / 3002 are free (never kill an unknown listener);
+#      :8770 (standalone maint console) is only reported, never refused
 #   2. start the website on :3002                      (its own window)
 #         default   : `next dev`  -- live editing/HMR, BUT SEE THE WARNING BELOW.
 #                     Site SEARCH does not work (Pagefind has no index under dev)
