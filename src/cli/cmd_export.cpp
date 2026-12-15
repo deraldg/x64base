@@ -71,6 +71,7 @@
 #include "textio.hpp"
 #include "filters/filter_registry.hpp"
 #include "cli/workarea_cursor_restore.hpp"
+#include "cli/bulk_source.hpp"
 
 using namespace xbase;
 
@@ -409,12 +410,36 @@ static bool export_area_to_file(xbase::DbArea& area,
     }
 
     std::size_t exported = 0;
-    const int nrecs = area.recCount();
 
-    for (int recno = 1; recno <= nrecs; ++recno) {
+    // BLOCK READS for the common case (bulk-write lane PR 3b): CSV or PIPE
+    // with no SET FILTER and SET DELETED OFF reads the table through the
+    // shared block reader (cli/bulk_source.hpp) and decodes each value from
+    // the record buffer. SDF and any filtered view keep the per-row loop
+    // below, because they need the fully decoded row. DOTTALK_BULK=0 makes
+    // the reader go row by row; the file written is the same either way.
+    if (format != ExportFormat::Sdf && !filter::view_is_filtered(&area)) {
+        cli::bulk::RowSource src(area);
+        std::vector<std::string> row;
+        while (src.next()) {
+            row.clear();
+            row.reserve(fields.size());
+            for (std::size_t i = 0; i < fields.size(); ++i) {
+                row.push_back(area.decodeFieldFromBuffer(static_cast<int>(i + 1)));
+            }
+            write_delimited_row(out, row, export_delimiter(format));
+            ++exported;
+        }
+        src.finish();
+    } else {
+    // ONE READ PER ROW, 64-BIT RECORD NUMBERS (bulk-write lane, 2026-12-15).
+    // gotoRec64() already ends in readCurrent(), so the extra readCurrent()
+    // that stood here read every row twice; and the int recCount()/gotoRec()
+    // pair stopped at INT32_MAX on an x64 table.
+    const std::uint64_t nrecs = area.recCount64();
+
+    for (std::uint64_t recno = 1; recno <= nrecs; ++recno) {
         try {
-            (void)area.gotoRec(recno);
-            (void)area.readCurrent();
+            if (!area.gotoRec64(recno)) continue;
         } catch (...) {
             continue;
         }
@@ -433,6 +458,7 @@ static bool export_area_to_file(xbase::DbArea& area,
             write_delimited_row(out, row, export_delimiter(format));
         }
         ++exported;
+    }
     }
 
     if (!out) {
