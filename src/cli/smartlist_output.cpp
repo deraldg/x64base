@@ -7,6 +7,7 @@
 // owner: member.derald
 // status: supported
 
+#include "cli/field_display.hpp"
 #include "cli/null_display.hpp"
 #include "cli/memo_display.hpp"
 #include "smartlist_output.hpp"
@@ -34,16 +35,15 @@ constexpr int LIST_FIELD_NAME_DISPLAY_CAP = 24;
 // nullability is a property of the table rather than of the FieldDef. The header
 // and every row call THIS -- if only one of them widened, the columns after a
 // nullable field would shift and the table would be unreadable.
+//
+// The VALUE width (binary types that display wider than they store, AIF-197)
+// is no longer worked out here: it comes from cli::fielddisp, the one answer
+// every surface now shares (self-describing objects D1, 2026-12-14). What stays
+// here is LIST's own presentation policy -- a column is at least as wide as its
+// (capped) header.
 static int field_column_width(const xbase::DbArea& a, int field1) {
     const auto& f = a.fields().at(static_cast<std::size_t>(field1 - 1));
-    // Binary types store fewer bytes than they display. A DateTime (T) holds 8
-    // bytes and displays YYYYMMDDHHMMSS (14); an Integer (I) holds 4 and can
-    // display -2147483648 (11). Sizing those by storage bytes cut the value
-    // (found by the MOODLE lane, AIF-197: PULLED_AT listed as 9 characters).
-    int stored = static_cast<int>(f.length);
-    if (f.type == 'T') stored = std::max(stored, 14);
-    if (f.type == 'I') stored = std::max(stored, 11);
-    const int data_width = std::max(1, stored);
+    const int data_width = cli::fielddisp::display_data_width(f);
     const int name_width = std::min(
         static_cast<int>(f.name.size()),
         LIST_FIELD_NAME_DISPLAY_CAP

@@ -683,9 +683,11 @@ projects:
     root: D:/code/ccode/gui
     languages: [python, c++, dbf]
     lanes: [uidef_contract, tk_backend, html_backend, character_cell_backend,
-            wx_backend, scx_import, lock_provider, tuple_stream_binding]
+            wx_backend, scx_import, lock_provider, tuple_stream_binding,
+            self_describing_objects]
     docs:
       - README.md
+      - ../docs/maintenance/lanes/self_describing_objects/SELF_DESCRIBING_OBJECTS_DESCRIBE_SCOPING_V1.md
       - ../docs/maintenance/AIF120_DESIGN_TABLE_CONTRACT_V1.md
       - ../docs/maintenance/AIF120_LANE_STATUS_AND_FIXTURES_V1.md
       - ../docs/maintenance/AIF120_PROJECT_PROMOTION_V1.md
