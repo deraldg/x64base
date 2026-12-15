@@ -355,7 +355,7 @@ flowchart LR
 | LX-j | Where Linux tests run | cloud + WSL by hand / also CI | **Cloud and WSL by hand through L4; add an `ubuntu-24.04` CI job under AIF-191 once development CI is on.** |
 | LX-k | Version line | one version for both OSes / separate | **One version**: the first release that ships Linux is the next minor (0.4.0), both OSes, both flavors. |
 | LX-l | License of the Linux driver | same as Windows driver / other | **Same as the Windows driver (the tree's GPLv3)**; no new terms. unixODBC is LGPL and only linked dynamically. |
-| LX-m | `widen()` Latin-1 vs MW1 code page (section 3.6) | fix here / hand to AIF-177 | **Hand to AIF-177**; Linux keeps exact parity with Windows meanwhile. |
+| LX-m | `widen()` Latin-1 vs MW1 code page (section 3.6) | fix here / hand to AIF-177 | **Hand to AIF-177**; Linux keeps exact parity with Windows meanwhile. **FIXED in ODBC 0.3.6 (2026-12-15 PT, owner "fix it")**: engine text crosses through `x64odbc_platform::ansi_to_utf16` (CP_ACP on Windows, Windows-1252 on Linux). |
 | LX-n | AIF-186 lane `odbc_linux` and ruling M-j | keep in AIF-186 / serve from AIF-203 | **Served by AIF-203**; s390x driver becomes L6 here, after AIF-186 M5. M-j stands as written. |
 | LX-o | Credits | | **Add credit lines for unixODBC and pyodbc** (and iODBC at L6) on the third-party credits page and in the user guide, per the owner's credit rule. |
 

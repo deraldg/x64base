@@ -24,8 +24,22 @@ cloud Linux, a 2,000-row SQLSEL INSERT: 1.12 s -> 0.27 s, fsync 2,008 -> 8
 **Internal, no behavior change on Windows:** the session core moved to a
 shared library `x64base_session` (src/session, AIF-203 L1, PR 223) and the
 driver's text conversions moved behind one header, `odbc_text.hpp` (AIF-203
-L2, PR 224). Bytes 0x80-0xFF still widen one byte to one unit exactly as in
-0.3.5 (ruling LX-m); the Windows code page question stays with AIF-177.
+L2, PR 224).
+
+**Fixed: accented and other non-ASCII engine text arrives as the right
+characters** (AIF-203 finding LX-m, owner "fix it" 2026-12-15 PT, ruling MW1).
+Up to 0.3.5 the driver turned engine text into wide text by copying signed
+`char`s, so every byte 0x80-0xFF became U+FF80-U+FFFF: 0xE9 (e-acute) arrived
+as U+FFE9, 0x80 (euro) as U+FF80. Now that text is read as the process ANSI
+code page (MultiByteToWideChar(CP_ACP), Windows-1252 on Grimwood), as MW1
+ruled. Where it shows: column and table names (SQLColumns, SQLDescribeCol,
+SQLColAttribute) and the text of engine messages in SQLGetDiagRec. Not
+changed: a C column fetched as SQL_C_WCHAR with a byte above 0x7F is still
+refused with 22018 (a C field's own code page is not ruled yet), SQL_C_CHAR
+data is passed through as stored, and memo text stays UTF-8 as before.
+Linux has no ANSI code page and uses Windows-1252 (AIF-203 platform row).
+Guard: odbc_text_boundary checks the 1252 table, and on Windows checks all
+256 bytes against MultiByteToWideChar(1252).
 
 
 **Added: SQLColumns REMARKS carries a field's stored help text** (AIF-201

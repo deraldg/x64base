@@ -596,12 +596,12 @@ SQLRETURN end_transaction(Handle& h, bool commit) {
     if (!h.session) return fail(&h, "08003", u"Connection not open");
     auto r = h.session->end_transaction(commit);
     for (const auto& d : r.diagnostics) if (d.is_error())
-        h.diagnostics.push_back({d.sqlstate(), wtext(d.text.begin(), d.text.end())});
+        h.diagnostics.push_back({d.sqlstate(), x64odbc_platform::ansi_to_utf16(d.text)});
     if (!h.diagnostics.empty())
         return fail(&h, h.diagnostics.front().first.c_str(), h.diagnostics.front().second.c_str());
     if (r.has_error()) return fail(&h, "HY000", u"Transaction end failed without diagnostics");
     for (const auto& d : r.diagnostics) if (d.severity == sqlsel::DiagnosticSeverity::Warning)
-        h.diagnostics.push_back({"01000", wtext(d.text.begin(), d.text.end())});
+        h.diagnostics.push_back({"01000", x64odbc_platform::ansi_to_utf16(d.text)});
     return h.diagnostics.empty() ? SQL_SUCCESS : SQL_SUCCESS_WITH_INFO;
 }
 }
@@ -1155,7 +1155,9 @@ ColumnFacts result_facts(const Handle& h, size_t index) {
         for (const auto& row:h.result.rows) if (index<row.values.size()) longest=std::max(longest,SQLULEN(row.values[index].size()));
     return facts(c,longest);
 }
-wtext widen(const std::string& s) { return wtext(s.begin(),s.end()); }
+// Engine text (names, messages) as driver text: the ANSI code page (MW1);
+// before 0.3.6 this sign-extended bytes 0x80-0xFF (LX-m).
+wtext widen(const std::string& s) { return x64odbc_platform::ansi_to_utf16(s); }
 
 // SQLSEL retains alias.field for resolution. Only shorten that exact shape at
 // the ODBC metadata boundary: AS labels are simple identifiers in SQLSEL, and
@@ -2160,7 +2162,7 @@ X64_ODBC_API SQLExecDirectW(SQLHSTMT id, SQLWCHAR* input, SQLINTEGER length) {
             auto dml=dbc->session->execute_dml(sql);
             DriverTrace::note("result",dml.has_error() ? std::string("error") : std::to_string(dml.affected)+" rows");
             for(const auto& d:dml.diagnostics) if(d.is_error())
-                h.diagnostics.push_back({d.sqlstate(),wtext(d.text.begin(),d.text.end())});
+                h.diagnostics.push_back({d.sqlstate(),x64odbc_platform::ansi_to_utf16(d.text)});
             if(!h.diagnostics.empty())
                 return fail(&h,h.diagnostics.front().first.c_str(),h.diagnostics.front().second.c_str());
             if(dml.has_error()) return fail(&h,"HY000",u"Statement failed without diagnostics");
@@ -2170,14 +2172,14 @@ X64_ODBC_API SQLExecDirectW(SQLHSTMT id, SQLWCHAR* input, SQLINTEGER length) {
             // to its field's decimals (owner ruling 2026-12-09). The core's
             // progress lines are not diagnostics.
             for(const auto& d:dml.diagnostics) if(d.severity==sqlsel::DiagnosticSeverity::Warning)
-                h.diagnostics.push_back({d.sqlstate(),wtext(d.text.begin(),d.text.end())});
+                h.diagnostics.push_back({d.sqlstate(),x64odbc_platform::ansi_to_utf16(d.text)});
             return h.diagnostics.empty() ? SQL_SUCCESS : SQL_SUCCESS_WITH_INFO;
         }
         auto result=dbc->session->execute_select(sql);
         DriverTrace::note("result",result.rows.ok ? std::to_string(result.rows.rows.size())+" rows" : std::string("error"));
         if(!result.rows.ok) {
             for(const auto& d:result.diagnostics) if(d.is_error())
-                h.diagnostics.push_back({d.sqlstate(),wtext(d.text.begin(),d.text.end())});
+                h.diagnostics.push_back({d.sqlstate(),x64odbc_platform::ansi_to_utf16(d.text)});
             if(h.diagnostics.empty()) return fail(&h,"HY000",u"SELECT failed without diagnostics");
             return fail(&h,h.diagnostics.front().first.c_str(),h.diagnostics.front().second.c_str());
         }
@@ -2188,7 +2190,7 @@ X64_ODBC_API SQLExecDirectW(SQLHSTMT id, SQLWCHAR* input, SQLINTEGER length) {
         h.base_tables=dbc->session->last_select_base_tables();
         h.catalog_result=false;
         for(const auto& d:result.diagnostics) if(!d.is_error())
-            h.diagnostics.push_back({d.sqlstate(),wtext(d.text.begin(),d.text.end())});
+            h.diagnostics.push_back({d.sqlstate(),x64odbc_platform::ansi_to_utf16(d.text)});
         return h.diagnostics.empty() ? SQL_SUCCESS : SQL_SUCCESS_WITH_INFO;
     });
 }
