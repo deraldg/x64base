@@ -1022,10 +1022,23 @@ SQLRETURN copy_cell(Handle& h, SQLUSMALLINT column, SQLSMALLINT type,
             else if(value=="F" || value==".F." || value=="0") value="0";
             else return fail(&h,"22018",u"Invalid logical value");
         }
-        if(type==SQL_C_WCHAR && source=='M') {
-            if(value.size()>INT_MAX) return fail(&h,"22003",u"Memo exceeds Unicode conversion range");
+        // Ruling 2026-12-15 PT (card "Windows code page (MW1)", ODBC 0.3.7):
+        // a C field read as SQL_C_WCHAR decodes as the process ANSI code page,
+        // the same path names and messages take since 0.3.6. Until 0.3.7 a
+        // byte above 0x7F was refused with 22018. Memo text stays UTF-8.
+        // Lengths and SQLGetData offsets count SQLWCHAR units of the decoded
+        // text, so a double-byte code page cannot split a character.
+        const bool wide_ansi=type==SQL_C_WCHAR && source!='M' &&
+            std::any_of(value.begin(),value.end(),[](unsigned char c){return c>127;});
+        if(type==SQL_C_WCHAR && (source=='M' || wide_ansi)) {
+            if(value.size()>INT_MAX) return fail(&h,"22003",
+                source=='M' ? u"Memo exceeds Unicode conversion range" : u"Text exceeds Unicode conversion range");
             wtext utf16;
-            if(!x64text::utf8_to_utf16(value,utf16)) return fail(&h,"22018",u"Memo contains invalid UTF-8");
+            if(source=='M') {
+                if(!x64text::utf8_to_utf16(value,utf16)) return fail(&h,"22018",u"Memo contains invalid UTF-8");
+            } else {
+                utf16=x64odbc_platform::ansi_to_utf16(value);
+            }
             const auto wide=x64text::to_sql<SQLWCHAR>(utf16);   // AIF-203 L2: SQLWCHAR units
             const size_t start=chunks ? offset : 0;
             const size_t remain=wide.size()-std::min(start,wide.size());
@@ -1037,8 +1050,6 @@ SQLRETURN copy_cell(Handle& h, SQLUSMALLINT column, SQLSMALLINT type,
             if(n<remain || !slots) { fail(&h,"01004",u"String data right truncated"); return SQL_SUCCESS_WITH_INFO; }
             return SQL_SUCCESS;
         }
-        if(type==SQL_C_WCHAR && std::any_of(value.begin(),value.end(),[](unsigned char c){return c>127;}))
-            return fail(&h,"22018",u"Non-ASCII text encoding is not defined by this slice");
         const size_t unit=type==SQL_C_WCHAR ? sizeof(SQLWCHAR) : 1;
         const size_t start=chunks ? offset : 0;
         const size_t remain=value.size()-std::min(start,value.size());
