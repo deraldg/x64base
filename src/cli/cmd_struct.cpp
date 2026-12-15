@@ -60,6 +60,7 @@
 #include "cli/command_output.hpp"
 #include "cli/field_display.hpp"
 #include "cli/index_summary.hpp"
+#include "xbase/field_name_policy.hpp"   // descriptor tokens for long names
 #include "cnx/cnx.hpp"  // CNX API
 
 #include <algorithm>
@@ -183,14 +184,29 @@ static void print_struct_for_area(DbArea& A, int area_no, bool wantIndex, bool v
     cli::cmdout::print_message(dottalk::helpdata::MessageId::StructFieldColumnHeaderText);
 
     // Fields rows ? no blank lines between entries
+    // A name longer than the 12-cell column prints as its x64 descriptor
+    // token (field_name_policy::plan_x64_unique_fallback: 10 bytes, DOS-style
+    // ~n on a collision), which the field resolver accepts as an alias, so the
+    // row stays aligned and the shown name can be typed back (owner
+    // 2026-12-15). DESCRIBE and FIELDS keep the full name.
+    constexpr std::size_t kNameCells = 12;
+    std::vector<std::string> shown;
+    shown.reserve(fields.size());
+    for (const auto& f : fields) shown.push_back(f.name);
+    if (A.versionByte() == 0x64) {
+        const auto plans = xbase::field_name_policy::plan_x64_unique_fallback(shown);
+        for (std::size_t k = 0; k < shown.size() && k < plans.size(); ++k)
+            if (shown[k].size() > kNameCells) shown[k] = plans[k].descriptor_name;
+    }
     int i = 1;
     for (const auto& f : fields) {
-        cout << "  " << std::setw(2) << i++ << "  "
-             << std::left  << std::setw(12) << f.name << "  "
+        cout << "  " << std::setw(2) << i << "  "
+             << std::left  << std::setw(12) << shown[static_cast<std::size_t>(i - 1)] << "  "
              << std::left  << std::setw(4)  << f.type << "  "
              << std::right << std::setw(4)  << (int)f.length << "  "
              << std::right << std::setw(4)  << (int)f.decimals
              << "\n";
+        ++i;
     }
 
     // If caller only wants field layout, stop here

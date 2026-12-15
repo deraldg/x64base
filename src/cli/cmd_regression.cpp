@@ -1631,7 +1631,7 @@ constexpr std::array<RegressionSpec, 157> kRegressionSpecs{{
     {
         "FIELD_REPORTS",
         "field_reports_regression.dts",
-        "FIELD-LIST REPORT GOLDENS, SELF-DESCRIBING OBJECTS PHASE U1 (2026-12-14, owner rulings U-a..U-h: \"yes on all, but protect our code\"). Phase U moves the old field-list reports onto the shared DESCRIBE fact layer (cli::fielddisp::describe_fields); ruling U-a says their printed text must not change. FieldReportsV1 records that text BEFORE the move and grades it RAW -- leading and trailing spaces and blank lines count, only a carriage return and the CLI prompt prefix are removed: FIELDS header, divider and rows (FR-T1), STRUCT title, header and rows (FR-T2), and DBAREA's Fields section from its title to the closing divider (FR-T3), over one X64 table holding C N D L M T I Y B F, a nullable field, a PRIMARY field and a 13-character name. RECORDED AS IS, NOT ENDORSED: STRUCT's 12-cell name column is overrun by CUSTOMER_NAME; DBAREA prints T I Y B F as Other; FIELDS' header does not follow its name width. Fixing any of these is a separate owner decision and changes this spec with it. NOT CLAIMED: path, workspace and index lines (machine-specific), TUI RECORDVIEW (no TUI in a script run), FIELDMGR SHOW (engine core, U-g). Disposable SANDBOX FRFIX erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        "FIELD-LIST REPORT GOLDENS, SELF-DESCRIBING OBJECTS PHASE U1 (2026-12-14, owner rulings U-a..U-h: \"yes on all, but protect our code\"). Phase U moves the old field-list reports onto the shared DESCRIBE fact layer (cli::fielddisp::describe_fields); ruling U-a says their printed text must not change. FieldReportsV1 records that text BEFORE the move and grades it RAW -- leading and trailing spaces and blank lines count, only a carriage return and the CLI prompt prefix are removed: FIELDS header, divider and rows (FR-T1), STRUCT title, header and rows (FR-T2), and DBAREA's Fields section from its title to the closing divider (FR-T3), over one X64 table holding C N D L M T I Y B F, a nullable field, a PRIMARY field and a 13-character name. STRUCT prints a name longer than its 12-cell column as the x64 descriptor token (CUSTOMER_NAME -> CUSTOMER_N, owner 2026-12-15; it used to overrun the column). RECORDED AS IS, NOT ENDORSED: DBAREA prints T I Y B F as Other; FIELDS' header does not follow its name width. Fixing any of these is a separate owner decision and changes this spec with it. NOT CLAIMED: path, workspace and index lines (machine-specific), TUI RECORDVIEW (no TUI in a script run), FIELDMGR SHOW (engine core, U-g). Disposable SANDBOX FRFIX erased at both ends; mints no catalog row. Explicit-run until soaked.",
         false,
         false,
         RegressionValidator::FieldReportsV1,
@@ -8746,13 +8746,15 @@ bool validate_field_reports(const std::string& transcript)
         "10 RATE          B      8   0",
         "11 F2            F     10   3"
     }};
-    // STRUCT: title, column header, rows. CUSTOMER_NAME overflows the
-    // 12-cell name column and pushes its row right (recorded, not endorsed).
+    // STRUCT: title, column header, rows. CUSTOMER_NAME (13) is longer than
+    // the 12-cell name column, so it prints as its x64 descriptor token
+    // CUSTOMER_N and the row stays aligned (owner 2026-12-15; until then it
+    // overran the column).
     static constexpr std::array<const char*, 13> kT2 = {{
         "Fields (11)",
         "  #  Name          Type   Len   Dec",
         "   1  ID            N        6     0",
-        "   2  CUSTOMER_NAME  C       20     0",
+        "   2  CUSTOMER_N    C       20     0",
         "   3  GPA           N        4     2",
         "   4  BORN          D        8     0",
         "   5  OK            L        1     0",
