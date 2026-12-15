@@ -1,0 +1,23 @@
+AIF-201 self-describing objects, phase U1 (U1a goldens + U1b switch) -- cloud proof
+Date: 2026-12-14 PT. Platform: Linux cloud container, g++ Release, LMDB index mode.
+Owner rulings U-a..U-h approved 2026-12-14 ("yes on all, but protect our code").
+
+1. U1a, branch claude/describe-u1a: REGRESSION RUN FIELD_REPORTS PASS on the
+   unchanged reports (FIELDS exact, STRUCT exact, DBAREA exact).
+2. Negative control: STRUCT name column widened 12 -> 13 -> FIELD_REPORTS FAIL,
+   FR-T2 line 3 differs (expected/actual printed). Reverted.
+3. U1b, branch claude/describe-u1b: FIELDS, STRUCT and DBAREA iterate
+   cli::fielddisp::describe_fields. FIELD_REPORTS PASS, DESCRIBE PASS,
+   DESCRIBE_STORED PASS.
+4. Side-by-side, old binary vs U1b binary, whole transcript diffed (only the
+   binary path line differs): no table open (FIELDS, STRUCT, DBAREA, STRUCT ALL),
+   dbf/vfp/STUDENTS (VFP), metadata/SYSCMD -> IDENTICAL.
+5. Not touched: src/xbase, FIELDMGR SHOW (U-g), TABLEMETA and DISPLAY (measured:
+   TABLEMETA prints counts only, DISPLAY prints a record, neither lists fields).
+
+Recorded as is, not endorsed (U-a keeps text unchanged; fixing is an owner call):
+- STRUCT's 12-cell name column is overrun by a 13-character name.
+- DBAREA prints T I Y B F as "Other".
+- FIELDS' header is fixed text and does not follow the name column width.
+
+Windows (MSVC) is the authority: run D:\code\ccode\tmp\Check-PR-U1-Windows.ps1.

@@ -42,6 +42,7 @@
 
 #include "xbase.hpp"
 #include "cli/command_output.hpp"
+#include "cli/field_display.hpp"
 #include <cctype>
 #include <iomanip>
 #include <iostream>
@@ -98,13 +99,16 @@ void cmd_FIELDS(DbArea& area, std::istringstream& args)
         return;
     }
 
-    const auto& defs = area.fields();
     const std::size_t n = static_cast<std::size_t>(area.fieldCount());
 
     if (n == 0) {
         cli::cmdout::print_message(dottalk::helpdata::MessageId::FieldsNoFieldsText);
         return;
     }
+
+    // Phase U (AIF-201, ruling U-a): the facts come from the shared DESCRIBE
+    // layer; the text is unchanged (REGRESSION RUN FIELD_REPORTS, FR-T1).
+    const auto defs = cli::fielddisp::describe_fields(area);
 
     // Column widths
     int w_idx  = std::max(1, digits(n));                // '#'
@@ -113,7 +117,7 @@ void cmd_FIELDS(DbArea& area, std::istringstream& args)
     int w_len  = 3;
     int w_dec  = 3;                                     // 'Len'
 
-    for (const FieldDef& f : defs) {
+    for (const auto& f : defs) {
         w_name = std::max<int>(w_name, static_cast<int>(f.name.size()));
         w_type = std::max<int>(w_type, 1);              // single letter
         w_len  = std::max<int>(w_len,  (f.length > 0 ? (f.length < 10 ? 1 : (f.length < 100 ? 2 : 3)) : 1));
@@ -130,7 +134,7 @@ void cmd_FIELDS(DbArea& area, std::istringstream& args)
 
     // Rows
     for (std::size_t i = 0; i < n; ++i) {
-        const FieldDef& f = defs[i];
+        const auto& f = defs[i];
         std::cout
             << std::right << std::setw(w_idx)  << (i+1) << ' '
             << std::left  << std::setw(w_name) << f.name << ' '

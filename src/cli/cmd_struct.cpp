@@ -58,6 +58,7 @@
 #include "textio.hpp"
 #include "cli/order_state.hpp"
 #include "cli/command_output.hpp"
+#include "cli/field_display.hpp"
 #include "cli/index_summary.hpp"
 #include "cnx/cnx.hpp"  // CNX API
 
@@ -159,7 +160,9 @@ static void print_struct_for_area(DbArea& A, int area_no, bool wantIndex, bool v
 
     const std::string full = A.filename().empty() ? A.name() : A.filename();
     const std::string base = fs::path(full).filename().string();
-    const auto& fields = A.fields();
+    // Phase U (AIF-201, ruling U-a): the facts come from the shared DESCRIBE
+    // layer; the text is unchanged (REGRESSION RUN FIELD_REPORTS, FR-T2).
+    const auto fields = cli::fielddisp::describe_fields(A);
     const std::size_t field_count = fields.size();
 
     // Header line for multi-area mode
