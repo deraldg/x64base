@@ -1,0 +1,227 @@
+# Agent objects -- scoping (v1)
+
+Lane: **AIF-204**, lane `agent_objects` under `project.x64base.runtime`, claim `coordination/aif/AIF-204.claim`.
+Status: **SCOPED; rulings A-a..A-j APPROVED 2026-12-15 9:24 AM PT, all as recommended.** A1 next,
+on its own branch, merged after the comparison-test engine freeze lifts.
+Date: 2026-12-15 (Pacific). Author: Claude (thread "Scope agent objects callable from code and scripts").
+Owner: `member.derald`.
+
+## 0. The owner's words
+
+> "we need agent objects (new idea) --- places in code and in scripts where we can call an agent
+> to perform a function or action, like clean up the temp files, or show me a mermaid graph of
+> this table data (in the program itself)"
+>
+> "agent objects have two classes in-line and interactive?"
+
+How I read it: a named, catalogued job that the program, a DotTalk script, the dot prompt, TALK
+or the GUI can call by name, the way it calls a command or a function. It does one job and
+reports what it did. Some jobs are plain code, some may use the local AI.
+
+## 1. The short answer
+
+Yes, and the two classes are the right first cut. I propose one more axis next to them, because
+it decides the safety rules:
+
+|                     | **PRODUCE** (reads, makes an output)            | **CHANGE** (alters files or tables)                         |
+| ---                 | ---                                             | ---                                                         |
+| **IN-LINE**         | `AGENT MERMAID STUDENTS TO students.mmd` in a script; returns a path or value; never stops to ask | runs only with an explicit `APPLY`; without it, a dry run that lists what it would do |
+| **INTERACTIVE**     | opens at the dot prompt / GUI, asks what to show, shows it | shows the plan, waits for y/N, then acts; every change reversible |
+
+And a third, quieter axis: **what does the work**. Not every agent needs a model.
+
+- `CODE` -- plain engine code. Cleanup of temp files and a Mermaid ER diagram are both this.
+- `LOCAL_AI` -- the **house Ollama server**, the default model engine for any agent that needs AI
+  (AIF-187 rules: local-only, cloud off, everything still works when it is off). See section 4a.
+- `HOSTED_AI` -- reserved; off by default, owner call per agent (egress).
+
+The agent object is the **contract** (name, inputs, output, effect, permission). The engine
+behind it is a detail that can change, so "AI is optional" still holds: every `CODE` agent works
+with every AI switched off, and an AI agent that cannot reach its model says so and stops.
+
+## 2. What already exists (measured 2026-12-15 on Grimwood, D:\code\ccode)
+
+| Piece | Where | What it gives agent objects |
+| --- | --- | --- |
+| Agency model | `docs/ai-friendly/AGENCY_MODEL_V1.md` | "Capability is not agency." Four legs: identity, authority, authentication, accountability. An agent object has **no identity of its own**: it acts with the caller's agency, and the run row is the accountability |
+| DotTalk AI RFC | `docs/maintenance/DOTTALK_AI_RFC_V1.md` (AIF-189) | capabilities C1-C9 are candidate agents; shape D-1 (service, no member row) is exactly what an agent object is. Rulings D-a..D-g still open |
+| TALK + R3 | `src/cli/cmd_talk.cpp`, `docs/maintenance/TALK_SMARTER_SCOPING_V1.md` | R3 (TALK runs read-only allowlisted commands, shown first, y/N, logged to SYSTALKRUN) is scoped, rulings R3-a..d open. Agent objects are the natural allowlist: TALK may call any PRODUCE agent |
+| Scheduled passes | `docs/maintenance/AIF193_SCHEDULED_MAINTENANCE_PASSES_CONCEPT_V1.md`, `tools/passes/` | SYSPASS / SYSPASSRUN pattern (CSV source, derived x64 table, append-only run log, verdict words, claim file). A pass's ENTRY can name an agent |
+| DESCRIBE | `src/cli/cmd_describe.cpp` (AIF-201) | self-describing objects: `DESCRIBE AGENT <name>` should report inputs, effect and permission the same way |
+| MAINT | `src/cli/cmd_maint.cpp` | read-only reports only; no cleanup verbs |
+| SETPATH TMP slot | `src/cli/cmd_setpath.cpp:91` | `TMP = <root>/tmp` -- the one place a cleanup agent may touch by default |
+| Mermaid | `tools/fullstack_docs/render_manual_mermaid.py`; site pins mermaid-cli 11.16.0 | build-time rendering exists. **The engine itself emits no Mermaid** (no hit in `src/cli`) |
+| Relations | `cmd_rel.cpp`, `cmd_relations.cpp`, DDL schema JSON | the facts an ER diagram needs |
+| MCP server backlog | AIF-183 | later, the same catalog can be offered as MCP tools |
+
+What is **not** there: no AGENT command or function, no agent catalog, no temp cleanup, no
+Mermaid output from the program.
+
+Evidence the cleanup agent is worth having: `dottalkpp/data/tmp` holds **1,615 files**
+(mostly old AIF-177 `*.log` runs), and `dottalkpp/data` itself holds stray files that scripts made
+by accident, e.g. files named `&& REM positive control`, `AS`, `docs        && REM target ...` and a
+directory literally named `tmp\wscat_l3` (backslash in the name, made from Linux).
+
+## 3. Industry prior art (standing on shoulders, credited)
+
+- **Snowflake Cortex AI functions** (`AI_COMPLETE`, `AI_CLASSIFY`, ...): AI called in-line inside SQL,
+  one value in, one value out. The in-line class.
+- **Excel `COPILOT()` function**: a model called from a cell formula; Microsoft warns it is not for
+  tasks needing accuracy or reproducibility. Lesson: in-line AI output is a draft, never a test gold.
+- **Oracle Select AI Agent** (`DBMS_CLOUD_AI_AGENT`): named agents, tools and tasks defined in the
+  database and run by conversation. The interactive class, catalogued in tables.
+- **MCP tools** and function-calling: a tool = name + typed inputs + description. Same contract shape.
+- **xBase itself**: `DO <program> WITH args` and user-defined functions -- the house way to call a
+  named job from a script. An agent is "a function the house ships, with a safety contract".
+
+## 4. The object
+
+One catalog row per agent. Built-in agents are registered in C++ (the code is the truth, the way
+commands are) and mirrored at startup into a derived x64 table, **SYSAGENT**, so they can be
+listed, queried with SQLSEL, described and allowlisted. Dogfood: the same pattern as SYSCMD and
+SYSPASS.
+
+| Field | Example | Meaning |
+| --- | --- | --- |
+| AGENT_ID | `MERMAID` | the name you call |
+| CLASSES | `INLINE,INTERACTIVE` | which classes it supports |
+| EFFECT | `PRODUCE` / `CHANGE` | decides the safety rules |
+| ENGINE | `CODE` / `LOCAL_AI` / `HOSTED_AI` | what does the work |
+| PERM | `agent.produce` / `agent.change.tmp` | permission key, checked against the caller (SYSPERM) |
+| INPUTS | `table, [BY field], [TO file]` | the argument shape, shown by `DESCRIBE AGENT` |
+| OUTPUT | `file`, `value`, `table`, `report` | what it returns |
+| SCOPE | `TMP` | for CHANGE agents: the only roots it may touch |
+| STATUS | `active` / `proposed` | only active agents run |
+
+Every run writes one row to **SYSAGENTRUN** (append-only, gitignored data folder, like SYSPASSRUN):
+when, member, agent, class, args, APPLY or dry run, verdict (OK / REFUSED / FAILED / DRYRUN),
+items touched, ms, output path, and for CHANGE agents the path of its undo list. If TALK R3 is
+built, SYSTALKRUN folds into this table rather than being a second log.
+
+## 4a. The house Ollama server as the LOCAL_AI engine
+
+What is there today, and what an agent must not assume:
+
+- Two in-program clients exist. **CHAT** (BBS daemon, `bbs_server.cpp`) posts to
+  `127.0.0.1:11434 /api/generate`, hard-coded, no env override, default `qwen2.5-coder:7b`, and its
+  `serve()` handles one connection at a time and blocks during a model call. **TALK**
+  (`cmd_talk.cpp`) uses `/api/chat` with `DOTTALK_TALK_PORT` / `DOTTALK_TALK_MODEL` overrides,
+  refuses cloud model names, and fails cleanly.
+- Two Ollama installs (Windows and WSL) compete for port 11434 on Grimwood, so a good reply does
+  not prove which server answered or that cloud is off there.
+
+Proposal: LOCAL_AI agents reuse **TALK's client code** (moved into one shared `cli::house_ai` call),
+never the BBS CHAT path, so an agent never queues behind the daemon. Each run records in
+SYSAGENTRUN which server answered (`/api/version` and the model name) so the "which install?"
+question has an answer in the log. When the server is down or slow past a timeout, the agent
+returns REFUSED with a plain sentence and its CODE half (if it has one) still works.
+
+## 5. How it is called
+
+| Surface | Form (proposed) | Class |
+| --- | --- | --- |
+| Dot prompt / script command | `AGENT <name> [args] [TO <file>] [APPLY]` | in-line |
+| Expression / DotScript function | `x = AGENT("mermaid", "STUDENTS")` returns the output path or value; CHANGE agents refused here | in-line, PRODUCE only |
+| Interactive | `AGENT <name>` with no args, or `AGENT <name> ASK` | interactive |
+| Listing | `AGENT LIST`, `DESCRIBE AGENT <name>`, `SQLSEL SELECT * FROM SYSAGENT` | -- |
+| C++ code | `cli::agents::run(name, args, ctx)` -- the one entry every surface goes through | either |
+| TALK | TALK may call PRODUCE agents (shown first); CHANGE agents only with y/N | interactive |
+| GUI / TUI | menu "Agents" built from SYSAGENT | either |
+| Pass runner (AIF-193) | a pass ENTRY may be `AGENT <name> APPLY` | in-line |
+| Later | pydottalk `run_agent()`, AIF-183 MCP tool list | either |
+
+## 6. The first two agents
+
+### 6.1 MERMAID (PRODUCE, CODE, in-line + interactive)
+
+- `AGENT MERMAID <table>` -- ER diagram (`erDiagram`) of the table, its fields and its relations
+  (from the relation graph and DDL schema JSON). `AGENT MERMAID DATABASE` for all tables.
+- `AGENT MERMAID <table> BY <field>` -- a chart of the data: `pie` for counts by a category,
+  `xychart-beta` bar/line for a numeric field by a category or date. The numbers come from a
+  SQLSEL GROUP BY the agent shows you, so the chart is checkable.
+- Output: always a `.mmd` text file (TMP slot by default, or `TO <file>`), and the text printed at
+  the dot prompt. If mermaid-cli is installed, also an `.svg`; the wx GUI shows the SVG; the
+  console says where it is and can open it in the browser. No mermaid-cli = text only, said plainly.
+- Interactive: asks which table, which kind of chart, which field, then shows it.
+- AI (later, optional): "show me something interesting about ENROLL" -> the local model proposes
+  a chart spec; the CODE agent builds the Mermaid from real data. The model never writes the
+  diagram text itself, so it cannot invent numbers.
+- Credit: Mermaid (MIT, Knut Sveidqvist and contributors).
+
+### 6.2 CLEANUP TEMP (CHANGE, CODE, in-line + interactive)
+
+- Scope: the SETPATH `TMP` slot only. Other roots need a SCOPE ruling per agent.
+- Rules: files older than N days (default 14), never a file another session holds open or locked,
+  never a protected name list (SYSAGENTRUN, run logs a pass still points at).
+- **Never touches test data.** Owner rule 2026-12-15: test databases and data made for a project are
+  kept until the owner decides. So tables and their sidecars (`.dbf .dbt .fpt .cdx .cnx .inx`, LMDB
+  folders) are never candidates, even inside TMP; the dry run lists them under "kept (data)" so you
+  can see them. Logs, captured output and scratch text are the candidates.
+- In-line without `APPLY` = dry run: lists what it would move and the total size.
+- With `APPLY` (script) or after y/N (interactive): files are **moved to a dated trash folder**
+  (`TMP/.trash/<date>/`) with an undo list; `AGENT CLEANUP UNDO <run>` puts them back. A later
+  run empties trash older than 30 days. Nothing is deleted outright on the first pass.
+- A second, separate agent (`STRAYS`, PRODUCE only) could report the stray files in the data root
+  shown in section 2, for a person to decide; it never moves them.
+
+## 7. Guard rails (all agents)
+
+1. Acts **as the caller**, with the caller's permissions. No member row, no token of its own.
+2. CHANGE needs `APPLY` in-line or y/N interactive. No silent writes from an expression.
+3. CHANGE is reversible (trash + undo list) or it is not built.
+4. Allowlisted scope per agent; anything outside is refused before it starts.
+5. Every run logged in SYSAGENTRUN, refusals included.
+6. AI-backed agents: local-only by default, output marked draft, never used as a regression gold,
+   fail cleanly when the model is down.
+7. The engine never reads xAIbase paths (AI orthogonality gate, pre-push 6b).
+8. Every agent ships with a REGRESSION spec (dry-run and apply on a fixture) and a negative
+   control, like every other command.
+
+## 8. Phases
+
+| Phase | What | Done when |
+| --- | --- | --- |
+| A0 | this doc, rulings | owner rules |
+| A1 | `cli::agents` registry + `AGENT LIST/DESCRIBE` + SYSAGENT mirror + SYSAGENTRUN; MERMAID ER diagram (in-line) | spec AGENT_MERMAID green on Linux and Windows |
+| A2 | MERMAID charts (`BY field`) + interactive mode + SVG when mermaid-cli is present + wx GUI view | a chart of STUDENTS by MAJOR shown in the GUI |
+| A3 | CLEANUP TEMP with dry run, APPLY, trash, UNDO | spec proves dry-run, apply and undo restore byte-identical files |
+| A4 | `AGENT()` function in expressions/DotScript; TALK calls PRODUCE agents (folds into R3) | -- |
+| A5 | LOCAL_AI agents (first: the "interesting chart" proposer), pass runner and MCP hookups | -- |
+
+One PR per phase, small and stacked, no engine-core (`src/xbase`) edits.
+Timing: the engine is frozen for the comparison tests (tag `comparison-baseline-2026-12-15`), so
+A1 code starts after that freeze lifts, or on a branch that is not merged until then.
+
+## 9. Rulings for Derald
+
+- **A-a Name.** Keep "agent object" and the verb `AGENT`, defined in the glossary as "a named,
+  catalogued job that acts with the caller's agency; it is not a member". [Recommend yes. It is the
+  industry word; the definition keeps it consistent with the agency model.]
+- **A-b Classes.** IN-LINE and INTERACTIVE, plus the effect axis PRODUCE / CHANGE. [Recommend yes.]
+- **A-c Engines.** CODE, LOCAL_AI (= the house Ollama server, through TALK's client, not CHAT),
+  HOSTED_AI (reserved, off). [Recommend yes; CODE agents first.]
+- **A-d CHANGE safety.** `APPLY` or y/N, reversible via trash + undo, scope allowlist. [Recommend yes.]
+- **A-e Catalog.** Built-ins registered in C++, mirrored to derived x64 table SYSAGENT; run log
+  SYSAGENTRUN; SYSTALKRUN folds into it. [Recommend yes.]
+- **A-f Surfaces.** Command, function (PRODUCE only), interactive, TALK, GUI menu, pass runner;
+  pydottalk and MCP later. [Recommend yes, in the phase order of section 8.]
+- **A-g First agents.** MERMAID and CLEANUP TEMP. [Recommend yes, MERMAID first because it only reads.]
+- **A-h Mermaid display.** Always `.mmd`; SVG when mermaid-cli is present; GUI shows SVG; console
+  prints text + path. [Recommend yes. mermaid-cli is Node, MIT, already pinned for the site.]
+- **A-i User-defined agents.** Let a DotTalk script register itself as an agent (header block naming
+  inputs, effect, permission)? [Recommend later, after A4; built-ins prove the contract first.]
+- **A-j Lane and priority.** New AIF (next free number), project.x64base.runtime; background, behind
+  the comparison-test readiness work. [Recommend yes.]
+
+## 9a. Owner rulings
+
+2026-12-15 9:24 AM PT, `member.derald`: "Approve all as recommended" -- A-a..A-j decided as
+recommended in section 9. Also from the owner the same morning: the house Ollama server is the
+default model engine for agents that need AI (section 4a), local-only, everything still works
+when it is off.
+
+## 10. Credits
+
+Mermaid (MIT); Snowflake Cortex AI functions, Microsoft Excel COPILOT function and Oracle Select AI
+Agent as prior art for in-line and catalogued agents; Model Context Protocol for the tool contract
+shape; Ollama (MIT) for local AI, already credited under AIF-187.
