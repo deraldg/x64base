@@ -139,7 +139,7 @@ projects:
     status: active_beta
     root: D:/code/ccode
     owner_repo: deraldg/x64base
-    lanes: [engine, cli, export_sdf, ddl_schema_pdlc, sql_family, x32_traditional_xbase_support, dotscript, help, selfdoc, contracts, gui, arctictalk_tui_workbench, retro_launchpad, maintenance, memo, legacy_memo_files_vfp_dbase, moodle_command, canvas_command, m365_command]
+    lanes: [engine, cli, export_sdf, ddl_schema_pdlc, sql_family, x32_traditional_xbase_support, dotscript, help, selfdoc, contracts, gui, arctictalk_tui_workbench, retro_launchpad, maintenance, memo, legacy_memo_files_vfp_dbase, moodle_command, canvas_command, m365_command, index_object]
     docs:
       - README.md
       - AI_PORTAL.md
@@ -162,6 +162,9 @@ projects:
       - docs/maintenance/AI_MEMO_WAL_ATOMICITY_LANE_V1.md
       - docs/maintenance/WORKSPACE_MEMO_RESIDENCE_PLAN_V1.md
       - docs/maintenance/GENERAL_FIELD_FPT_READS_SCOPING_V1.md
+      - docs/maintenance/BPTREE_REUSE_IDX_MINIDB_SCOPING_V1.md
+      - docs/maintenance/INDEX_OBJECT_DESIGN_NOTE_V1.md
+      - docs/maintenance/INDEX_CONTRACT_SUITE_PLAN_V1.md
     related_aif_legacy_memo_files: >-
       AIF-180 (claimed 2026-12-04, lane legacy_memo_files_vfp_dbase): VFP and
       dBASE memo files -- .fpt reader, .dbt slot, writer, PACK/ZAP, code pages.
@@ -185,6 +188,15 @@ projects:
       objects or containers); display only, ODBC not affected. Not implemented; each phase
       waits for an owner go. Plan:
       docs/maintenance/X64BASE_SET_FORMATTING_SETTINGS_SCOPING_V1.md.
+    related_aif_index_object: >-
+      AIF-202 (claimed 2026-12-14, lane index_object): the index object
+      (IndexManager plus IIndexBackend, beside DbArea via index_hooks) with a
+      container axis (CNX, CDX disk/LMDB, CDX RAM/native) and an engine axis
+      (SORTED, BPTREE, later AUTO). B+tree reuse PRs 163-183 landed; graded by
+      INDEX_CONTRACT and IDXBENCH. Parent lane AIF-080
+      (docs/maintenance/INDEX_BACKEND_ORTHOGONALITY_LANE_V1.md). Rulings D1-D4
+      open. CNX/CDX builders and maintainers are curriculum: no change without
+      the owner's OK. Docs: docs/maintenance/INDEX_OBJECT_DESIGN_NOTE_V1.md.
     proofs:
       - >-
         AIF-180 W0 (b82238c60): every write into an M/G/P field of a non-x64
