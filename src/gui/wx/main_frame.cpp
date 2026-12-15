@@ -409,10 +409,29 @@ wxSize record_view_size(const std::vector<TableColumn>& columns) {
     return wxSize(640, 520);
 }
 
+// A caption the database stored (AIF-201 U6). The snapshot carries the field
+// name as the caption when nothing was stored, so "differs from the name" is
+// the test; an equal caption would change nothing on screen anyway.
+bool has_stored_caption(const TableColumn& column) {
+    return !column.caption.empty() && column.caption != column.name;
+}
+
 std::string column_label(const TableColumn& column) {
     std::ostringstream out;
+    if (has_stored_caption(column)) {
+        out << column.caption << " (";
+    }
     out << column.name << " " << column.type << "(" << column.width << "," << column.decimals << ")";
+    if (has_stored_caption(column)) {
+        out << ")";
+    }
     return out.str();
+}
+
+// The cells a user sees: the snapshot's display_values (stored format applied
+// by the core, phase U4) when present, the raw values otherwise.
+const std::vector<std::string>& shown_values(const TableRow& row) {
+    return row.display_values.size() == row.values.size() ? row.display_values : row.values;
 }
 
 void configure_readonly_grid(wxGrid* grid, int label_size = 64) {
@@ -1849,8 +1868,17 @@ void MainFrame::ApplySnapshot(const TableSnapshot& snapshot) {
         for (std::size_t col = 0; col < snapshot.columns.size(); ++col) {
             const auto& column = snapshot.columns[col];
             std::ostringstream label;
-            label << column.name << " " << column.type << "(" << column.width << ")";
+            if (has_stored_caption(column)) {
+                label << column.caption;
+            } else {
+                label << column.name << " " << column.type << "(" << column.width << ")";
+            }
             grid_->SetColLabelValue(static_cast<int>(col), label.str());
+            // A column the database marks hidden stays in the grid (cell
+            // positions still match field order) but takes no width.
+            if (column.hidden) {
+                grid_->HideCol(static_cast<int>(col));
+            }
         }
     }
 
@@ -1863,14 +1891,19 @@ void MainFrame::ApplySnapshot(const TableSnapshot& snapshot) {
             if (source.record_number == snapshot.current_record_number) {
                 current_row = static_cast<int>(row);
             }
-            for (std::size_t col = 0; col < source.values.size() && col < snapshot.columns.size(); ++col) {
-                grid_->SetCellValue(static_cast<int>(row), static_cast<int>(col), source.values[col]);
+            const auto& cells = shown_values(source);
+            for (std::size_t col = 0; col < cells.size() && col < snapshot.columns.size(); ++col) {
+                grid_->SetCellValue(static_cast<int>(row), static_cast<int>(col), cells[col]);
             }
         }
         if (current_row != wxNOT_FOUND && grid_->GetNumberCols() > 0) {
-            grid_->SetGridCursor(current_row, 0);
+            int first_shown = 0;
+            while (first_shown + 1 < grid_->GetNumberCols() && !grid_->IsColShown(first_shown)) {
+                ++first_shown;
+            }
+            grid_->SetGridCursor(current_row, first_shown);
             grid_->SelectRow(current_row);
-            grid_->MakeCellVisible(current_row, 0);
+            grid_->MakeCellVisible(current_row, first_shown);
         }
     }
 
@@ -2036,7 +2069,8 @@ void MainFrame::RefreshRecordView() {
 
     for (std::size_t index = 0; index < current_snapshot_.columns.size(); ++index) {
         const auto& column = current_snapshot_.columns[index];
-        const std::string value = index < selected_row->values.size() ? selected_row->values[index] : std::string{};
+        const auto& cells = shown_values(*selected_row);
+        const std::string value = index < cells.size() ? cells[index] : std::string{};
         auto* box = new wxStaticBoxSizer(wxVERTICAL, scroll, column_label(column));
 
         const bool multiline = column.type == 'M' || column.width > 60 || value.size() > 80;
@@ -2049,6 +2083,9 @@ void MainFrame::RefreshRecordView() {
                                      wxSize(-1, height),
                                      style);
         field->Bind(wxEVT_CHAR_HOOK, &MainFrame::OnRecordViewKeyDown, this);
+        if (!column.help.empty()) {
+            field->SetToolTip(column.help);
+        }
         box->Add(field, 1, wxEXPAND | wxALL, 4);
         fields->Add(box, 1, wxEXPAND);
     }

@@ -70,6 +70,9 @@
 
 #include "xbase.hpp"
 #include "textio.hpp"
+#include "cli/field_display.hpp"
+#include "cli/display_catalog_read.hpp"
+#include "cli/record_view.hpp"
 
 #include <iostream>
 #include <sstream>
@@ -111,15 +114,60 @@ extern void cmd_REPLACE(xbase::DbArea&, std::istringstream&);
 #endif
 
 // ---------- shared helpers ----------
-struct ColSpec { std::string name; int width; };
+//
+// Stored display hints (AIF-201 phase U6). The windows below read the same
+// self-description DESCRIBE prints: describe_fields (derived) with the table's
+// database display catalog laid over it (stored properties and domains, U3
+// reader). What they use, and only when the database states it:
+//   caption  -> column header (browse) and field label (record windows)
+//   format   -> the cell text, through RecordView::formatted (TRANSFORM picture)
+//   hidden   -> the browse grid leaves the column out; the record windows keep
+//               every field, because the edit window addresses fields by place
+// A table with no stored hints looks exactly as before. The edit window shows
+// captions but RAW values: it edits the stored value, not a picture of it.
+// The CLI fallback (cli_record_dump) stays raw, like LIST and DISPLAY.
+using cli::fielddisp::FieldDescription;
+
+static std::vector<FieldDescription> displayDescs(const DbArea& a){
+    auto ds = cli::fielddisp::describe_fields(a);
+    try {
+        std::string source;
+        (void)dottalk::display::overlay_all(a, ds, source);
+    } catch (const std::exception&) {
+        // An unreadable catalog leaves the derived description: the table
+        // still browses, under its field names.
+    }
+    return ds;
+}
+
+static bool hasStoredCaption(const FieldDescription& d){
+    return d.caption_prov != "default:name" && !d.caption.empty();
+}
+
+static std::string displayLabel(const FieldDescription& d){
+    return hasStoredCaption(d) ? d.caption : d.name;
+}
+
+// The value as a user interface shows it: formatted when the database gives
+// the field a format, the raw stored text otherwise (unchanged from before).
+static std::string displayValue(DbArea& a, const FieldDescription& d){
+    if (d.format.empty()) return a.get(d.ordinal);
+    try { return RecordView(a).formatted(d.ordinal - 1, d); }
+    catch (const std::exception&) { return a.get(d.ordinal); }
+}
+
+struct ColSpec { std::string name; int width; FieldDescription desc; };
 
 static std::vector<ColSpec> columnsFrom(const DbArea& a){
     std::vector<ColSpec> cols;
-    for (auto &f : a.fields()){
+    for (auto& d : displayDescs(a)){
+        if (d.hidden) continue;
         // Preserve the complete schema. GridView's horizontal scrollbar makes
         // wide records navigable instead of silently dropping trailing fields.
-        const int w = std::max({1, (int)f.length, (int)f.name.size()});
-        cols.push_back({f.name, w});
+        const std::string label = displayLabel(d);
+        int w = std::max({1, (int)d.length, (int)label.size()});
+        if (!d.format.empty()) w = std::max(w, d.display_width);
+        cols.push_back({label, w, d});
     }
     return cols;
 }
@@ -129,31 +177,38 @@ static std::string rowAsString(DbArea& a, const std::vector<ColSpec>& cols, int 
     std::string r = std::to_string(a.recno());
     if ((int)r.size() < recw) s.append((size_t)(recw-(int)r.size()), ' ');
     s += r; s.push_back(' ');
-    for (int i=0;i<(int)cols.size();++i){
-        std::string v = a.get(i+1);
-        if ((int)v.size() > cols[(size_t)i].width) v.resize((size_t)cols[(size_t)i].width);
-        if ((int)v.size() < cols[(size_t)i].width) v.append((size_t)(cols[(size_t)i].width-(int)v.size()), ' ');
+    for (const auto& c : cols){
+        std::string v = displayValue(a, c.desc);
+        if (!c.desc.format.empty() && c.desc.align == "right" && (int)v.size() < c.width)
+            v.insert(v.begin(), (size_t)(c.width-(int)v.size()), ' ');
+        if ((int)v.size() > c.width) v.resize((size_t)c.width);
+        if ((int)v.size() < c.width) v.append((size_t)(c.width-(int)v.size()), ' ');
         s += v; s.push_back(' ');
     }
     return s;
 }
 
-static std::vector<std::string> recordLines(DbArea& a){
+// `ds` is the window's cached description (displayDescs); `formatValues`
+// is false for the edit window, which shows the stored value it edits.
+static std::vector<std::string> recordLines(DbArea& a, const std::vector<FieldDescription>& ds,
+                                            bool formatValues){
     std::vector<std::string> lines;
     lines.push_back(std::string("Record ") + std::to_string(a.recno()));
-    int nameW=0; for (auto& f:a.fields()) nameW=std::max(nameW,(int)f.name.size());
+    int nameW=0; for (auto& d:ds) nameW=std::max(nameW,(int)displayLabel(d).size());
     auto pad=[&](const std::string& s,int w){ return s + std::string((size_t)std::max(0,w-(int)s.size()),' '); };
-    for (int i=0;i<(int)a.fields().size();++i){
-        std::string v=a.get(i+1); const size_t Limit=120;
+    for (const auto& d : ds){
+        std::string v = formatValues ? displayValue(a, d) : a.get(d.ordinal);
+        const size_t Limit=120;
         if (v.size()>Limit){ v.resize(Limit); v+=" ?"; }
-        lines.push_back(" " + pad(a.fields()[(size_t)i].name, nameW) + " : " + v);
+        lines.push_back(" " + pad(displayLabel(d), nameW) + " : " + v);
     }
     if (lines.size()==1) lines.push_back("(no fields)");
     return lines;
 }
 
-static std::vector<std::string> recordLinesHighlighted(DbArea& a, int hiIdx){
-    auto lines = recordLines(a);
+static std::vector<std::string> recordLinesHighlighted(DbArea& a, const std::vector<FieldDescription>& ds,
+                                                       int hiIdx){
+    auto lines = recordLines(a, ds, false);
     if (hiIdx >= 0 && hiIdx+1 < (int)lines.size())
         lines[(size_t)hiIdx+1][0] = '>'; // leading marker for clarity
     return lines;
@@ -268,7 +323,7 @@ static TRect centeredRecordRect(DbArea* a, const std::string& footerText, int mi
     int lineCount = 4;
     if(a){
         a->readCurrent();
-        auto lines = recordLines(*a);
+        auto lines = recordLines(*a, displayDescs(*a), true);
         contentW = std::max(contentW, maxLineWidth(lines));
         lineCount = std::max(1, (int)lines.size());
     }
@@ -310,6 +365,7 @@ public:
     : TWindow(TRect(0,0,S(60),S(12)),"Record (read-only)",0), TWindowInit(&TWindow::initFrame), a_(a)
     {
         flags|=wfGrow|wfZoom; growMode=gfGrowAll;
+        if(a_) descs_ = displayDescs(*a_);   // read once: the catalog is on disk
         if(a_&&rec>=1&&rec<=a_->recCount()) a_->gotoRec((int32_t)rec);
 
         const char* footerText = "~?/?~ rec   ~PgUp/PgDn/Home/End~   ~Esc~ close";
@@ -325,7 +381,7 @@ public:
         reload();
     }
 
-    void reload(){ if(!a_) return; a_->readCurrent(); view_->set(recordLines(*a_)); }
+    void reload(){ if(!a_) return; a_->readCurrent(); view_->set(recordLines(*a_, descs_, true)); }
 
     void handleEvent(TEvent& ev) override{
         TWindow::handleEvent(ev);
@@ -342,7 +398,7 @@ public:
             if(moved){ reload(); clearEvent(ev); }
         }
     }
-private: DbArea* a_{nullptr}; LinesView* view_{nullptr};
+private: DbArea* a_{nullptr}; LinesView* view_{nullptr}; std::vector<FieldDescription> descs_;
 };
 
 class RecordEditWindow : public TWindow {
@@ -351,6 +407,7 @@ public:
     : TWindow(TRect(0,0,S(60),S(12)),"Record (edit)",0), TWindowInit(&TWindow::initFrame), a_(a)
     {
         flags|=wfGrow|wfZoom; growMode=gfGrowAll;
+        if(a_) descs_ = displayDescs(*a_);   // read once: the catalog is on disk
 
         const char* footerText = "~?/?~ field   ~Enter~ edit   ~PgUp/PgDn/Home/End~ rec   ~Esc~ close";
         TRect rc = centeredRecordRect(a_, footerText, 58, 10);
@@ -404,7 +461,7 @@ private:
     void reload(){
         if(!a_) return;
         a_->readCurrent();
-        view_->set(recordLinesHighlighted(*a_, sel_));
+        view_->set(recordLinesHighlighted(*a_, descs_, sel_));
         view_->setHighlight(sel_+1);          // first row is the header
         view_->ensureVisible(sel_+1);
     }
@@ -451,6 +508,7 @@ private:
 
     DbArea* a_{nullptr};
     LinesView* view_{nullptr};
+    std::vector<FieldDescription> descs_;
     int sel_{0};
 };
 
@@ -577,7 +635,8 @@ private:
 
     void reload(){
         std::vector<std::string> lines;
-        auto cols=columnsFrom(*a_);
+        if(!colsReady_){ cols_=columnsFrom(*a_); colsReady_=true; }
+        const auto& cols=cols_;
         std::string hdr = "D ";
         std::string recTitle = "RECNO";
         if((int)recTitle.size()<recw_)
@@ -659,6 +718,8 @@ private:
 
     DbArea* a_{nullptr};
     GridView* view_{nullptr};
+    std::vector<ColSpec> cols_;   // read once: the catalog is on disk
+    bool colsReady_{false};
     int recw_{3};
     int32_t cur_{1};
     bool showAll_{false};
