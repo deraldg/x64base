@@ -25,6 +25,7 @@
 
 #include "cli/append_support.hpp"
 #include "cli/row_key_plan.hpp"   // WM-11: the key planners, shared with COMMIT
+#include "cli/bulk_rows.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -258,7 +259,91 @@ bool dottalk_append_many_core(xbase::DbArea& A, std::size_t count)
     std::size_t done = 0;
     std::uint32_t rn = 0;
 
-    for (; done < count; ++done)
+    // BULK PATH (bulk-write lane PR 4, ruling B-d, 2026-12-14).
+    //
+    // The per-row loop below costs two flushes per row AND one full-table scan
+    // per minted key field per row (compute_next_numeric in row_key_plan.cpp),
+    // so APPEND n into a table of m rows is O(n*(m+n)). The first row always
+    // goes through the per-row steps -- it plans and writes its keys exactly
+    // as before. If the shared row writer then picks the bulk path (no index
+    // attached, DOTTALK_BULK not 0), every later row is staged through
+    // cli::bulk::RowSink with each minted key COUNTED FORWARD from the first
+    // row's value: key(i) = key(1) + i. That is the value the per-row scan
+    // would find, because this process holds the table lock and every row it
+    // adds is blank apart from those keys. Byte-identical to the per-row loop
+    // (DOTTALK_BULK=0). With an index attached, or APPEND TRACE on, the
+    // per-row loop runs for every row, as before.
+    const std::uint64_t before_count = A.recCount64();
+    bool handled = false;
+    // DECIDED BEFORE THE FIRST ROW. finalize_appended_record() calls
+    // xindex::ensure_manager(), which leaves an (empty) index manager on the
+    // area, and after that the row writer reads the table as indexed. So the
+    // index check is made here, and the bulk branch writes its first row's
+    // keys itself -- the same readCurrent / set / writeCurrent steps, without
+    // the inline index step, which has nothing to update.
+    bool indexed = true;
+    try { indexed = static_cast<bool>(xbase::index_hooks::capture(A)); }
+    catch (...) { indexed = true; }
+    if (count >= 2 && !append_trace_enabled() && !indexed && cli::bulk::enabled())
+    {
+        try
+        {
+            std::vector<std::pair<int, long long>> keys;
+            if (!A.appendBlank())
+            {
+                ok = false;
+                handled = true;
+            }
+            else
+            {
+                rn = static_cast<std::uint32_t>(A.recno());
+                const auto plan = dottalk::rowkeys::plan_new_row_keys(A, false);
+                for (const auto& p : plan)
+                    keys.emplace_back(p.first, std::stoll(p.second));
+                bool first_ok = A.readCurrent();
+                for (const auto& p : plan)
+                    if (first_ok) (void)A.set(p.first, p.second);   // as finalize_appended_record does
+                if (first_ok && !plan.empty()) first_ok = A.writeCurrent();
+                if (!first_ok)
+                {
+                    ok = false;
+                    handled = true;
+                }
+                else
+                {
+                    done = 1;
+                    // A per-row sink starts nothing, so when the writer picks
+                    // the per-row path the loop below simply carries on.
+                    cli::bulk::RowSink sink(A, cli::bulk::Options{});
+                    if (sink.ok() && sink.path() == cli::bulk::Path::Bulk)
+                    {
+                        handled = true;
+                        for (; ok && done < count; ++done)
+                        {
+                            if (!sink.stage()) { ok = false; break; }
+                            for (const auto& k : keys)
+                            {
+                                const long long v = k.second + static_cast<long long>(done);
+                                if (!sink.set(k.first, std::to_string(v))) { ok = false; break; }
+                            }
+                            if (!ok || !sink.commit()) { ok = false; break; }
+                        }
+                        if (!sink.finish()) ok = false;
+                        // Rows that reached the file, whatever the sink still held.
+                        done = static_cast<std::size_t>(A.recCount64() - before_count);
+                    }
+                }
+            }
+        }
+        catch (...)
+        {
+            ok = false;
+            handled = true;
+            done = static_cast<std::size_t>(A.recCount64() - before_count);
+        }
+    }
+
+    for (; !handled && ok && done < count; ++done)
     {
         try
         {
