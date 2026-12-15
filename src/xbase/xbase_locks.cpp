@@ -424,7 +424,9 @@ static std::string lock_temp_path(const std::string& path) {
     return (dir / (".x64lock-" + std::to_string(pid) + "-" + std::to_string(++serial) + ".tmp")).string();
 }
 
-// PROTOTYPE (owner card "Prototype and measure first", 2026-12-15): a lock
+// OWNER RULING 2026-12-15 (card "Yes, open the PR", after the prototype was
+// measured on Grimwood: 1-row SQLSEL INSERT median 25.0 -> 17.6 ms, 200
+// record locks ~740 -> ~466 ms): a lock
 // file is NOT synced to disk. A lock never outlives its process -- after a
 // crash or power cut every lock is stale and is reclaimed -- so durability
 // buys nothing for the lock itself, and it cost three FlushFileBuffers per
