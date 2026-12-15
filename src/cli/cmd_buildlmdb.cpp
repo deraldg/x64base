@@ -61,6 +61,7 @@
 //   BUILDLMDB MAPSIZE <size> YES
 //   BUILDLMDB CLEAN MAPSIZE <size> YES
 //   BUILDLMDB CLEAN ARCHIVE YES
+//   BUILDLMDB ROWWISE YES
 //
 // notes:
 //   BUILDLMDB requires an open table except for usage/help requests.
@@ -88,6 +89,18 @@
 //     KEY_FORMAT=3 and LMDB_HOST (le64/be64). A container with a built tag in an
 //     older key format, or another host's byte order, is refused at open with
 //     "run BUILDLMDB"; this command is the upgrade.
+//   BULK BUILDER (2026-12-15). By default every tag is built from ONE block-read
+//     pass over the table, each tag's keys sorted in memory and written with
+//     MDB_APPEND (see "THE BULK BUILDER" below). ROWWISE, DOTTALK_BULK=0 or
+//     DOTTALK_BUILDLMDB_BULK=0 selects the row-by-row builder, which stays as
+//     the reference the bulk builder is checked against (spec BUILDLMDB_BULK).
+//     Without MAPSIZE the map is sized from the entry count; a full map is
+//     doubled and the tag written again, said aloud. DOTTALK_BUILDLMDB_MEM_MIB
+//     caps the sort memory (default 2048).
+//   HONEST REPORT (2026-12-15). The last line is "done OK=N of M tags rebuilt."
+//     only when every tag built; otherwise "INCOMPLETE: OK=N of M tags; not
+//     built: ...". The needs-rebuild mark is set before the first write and
+//     cleared only after a complete build, so a partial build refuses to open.
 //   UNBUILDABLE TAGS (2026-12-09). A tag naming no field, or whose key exceeds
 //     LMDB's limit, is named as unbuildable and its named database removed; the
 //     container is still stamped, and SET ORDER to that tag refuses ("not built
@@ -126,6 +139,8 @@
 #include "xindex/null_key.hpp"   // AIF-169 P4: NULL in a key
 #include "xindex/lmdb_key.hpp"   // numeric keys in numeric order
 #include "cdx/cdx_meta.hpp"       // WM-14: clear the needs-rebuild mark
+#include "cli/bulk_rows.hpp"      // cli::bulk::enabled: the DOTTALK_BULK switch
+#include "cli/bulk_source.hpp"    // cli::bulk::RowSource: the one block reader
 #include <iostream>
 
 #include <algorithm>
@@ -137,6 +152,8 @@
 #include <sstream>
 #include <string>
 #include <system_error>
+#include <thread>
+#include <cstdlib>
 #include <vector>
 #include <ctime>
 #include <cstdio>
@@ -635,14 +652,387 @@ static TagBuild build_tag_lmdb_from_field(xbase::DbArea& area,
     return TagBuild::Built;
 }
 
-static bool build_lmdb_env_for_cdx(xbase::DbArea& area,
-                                   const fs::path& cdx_container,
-                                   std::uint64_t mapsize_bytes,
-                                   std::vector<std::string>* out_tags_built,
-                                   bool* out_all_built = nullptr)
+// ===========================================================================
+// THE BULK BUILDER (2026-12-15, owner card "Go: full speed round").
+//
+// WHY. Measured on TPC-H-derived SF1 (Grimwood, 2026-12-14): lineitem's three
+// tags took 379 s, and the row-by-row builder above spent most of it READING.
+// It visits the table once PER TAG, and each visit positions and decodes one
+// record at a time (gotoRec64 already ends in readCurrent, and the loop calls
+// readCurrent again, so every row is read and decoded twice per tag). One
+// plain record-by-record pass over lineitem costs 89 s; three tags, three
+// passes. The writes then go into LMDB in table order, which for any key that
+// is not the table's own order is random order: pages split half-full (91 to
+// 116 bytes per entry measured, against 62 for a key already in order).
+//
+// WHAT THIS DOES INSTEAD, in four steps a student can follow:
+//   1. RESOLVE every tag first (same resolver, same "unbuildable" wording).
+//   2. READ the table ONCE for all tags, in big blocks (one OS read for many
+//      records), building each tag's key bytes exactly as the row-by-row
+//      builder does, into a flat array of fixed-width (key || recno) entries.
+//   3. SORT each tag's entries, one thread per tag. A key that is already in
+//      order (a primary key in a sorted feed) is detected and not sorted.
+//   4. WRITE each tag in sorted order with MDB_APPEND: LMDB then fills every
+//      page and never searches for the insertion point.
+// The bytes stored are the same bytes: the spec BUILDLMDB_BULK dumps every
+// DBI built both ways and compares them.
+//
+// SAFETY NOTES.
+//   * The environment is opened MDB_NOSYNC and synced ONCE at the end. A crash
+//     mid-build can leave it unusable, which is why the container's
+//     needs-rebuild mark is set BEFORE the first write and cleared only after
+//     every tag is built: the index refuses to open until a build succeeds.
+//   * Sorting needs memory: about (key + 16) bytes per entry. Tags are grouped
+//     into as few table passes as fit under a cap (2 GiB, or
+//     DOTTALK_BUILDLMDB_MEM_MIB); a single tag bigger than the cap is built
+//     row by row, and the run says so.
+//   * A full map is not a failure here: the map is doubled (said aloud) and
+//     the tag is written again.
+// ===========================================================================
+
+constexpr std::uint64_t kCommitEvery        = 1000000;              // entries per write txn
+constexpr int           kMaxMapDoublings    = 16;
+constexpr std::uint64_t kDefaultSortCapMiB  = 2048;
+
+// One tag's work for the bulk builder.
+struct BulkTag {
+    std::string name;              // upper case, as the container names it
+    int fld = 0;                   // 1-based field number
+    char type = 'C';
+    std::size_t field_len = 0;
+    std::size_t base_len = 0;      // key bytes before the NULL class byte
+    bool carries_class = false;    // AIF-169 P4: nullable field, class byte first
+    std::size_t entry_len = 0;     // stored key + 8-byte recno suffix
+    bool irregular = false;        // a key came out another length: row by row
+    std::uint64_t count = 0;
+    std::vector<unsigned char> entries;    // fixed-width (key || recno), record order
+    std::vector<std::uint64_t> order;      // sorted positions; empty = already in order
+};
+
+static std::uint64_t sort_cap_bytes()
 {
-    if (out_tags_built) out_tags_built->clear();
-    if (out_all_built) *out_all_built = false;
+    std::uint64_t mib = kDefaultSortCapMiB;
+    if (const char* e = std::getenv("DOTTALK_BUILDLMDB_MEM_MIB"); e && *e) {
+        try { mib = static_cast<std::uint64_t>(std::stoull(e)); } catch (...) {}
+        if (mib == 0) mib = 1;
+    }
+    return mib * 1024ull * 1024ull;
+}
+
+// Bytes the sort needs for one tag: the entries plus one 8-byte position each.
+static std::uint64_t sort_bytes(const BulkTag& t, std::uint64_t rows)
+{
+    return rows * (static_cast<std::uint64_t>(t.entry_len) + 8ull);
+}
+
+// Step 2 for one record: build each tag's key exactly as the row-by-row
+// builder does (cell_is_null -> null_key, else value_key(base_key(get()))),
+// then append (key || recno).
+static void add_row_keys(xbase::DbArea& area, std::uint64_t rn, std::vector<BulkTag*>& tags)
+{
+    unsigned char recbuf[8]{};
+    xindex::lmdbkey::encode_recno(rn, recbuf);
+    for (BulkTag* t : tags) {
+        if (t->irregular) continue;
+        xindex::Key stored;
+        if (area.fieldIsNullable(t->fld) && area.fieldIsNullFromBuffer(t->fld)) {
+            stored = xindex::nullkey::null_key(t->base_len);
+        } else {
+            stored = xindex::nullkey::value_key(
+                xindex::lmdbkey::base_key(t->type, t->field_len, area.decodeFieldFromBuffer(t->fld)),
+                t->carries_class);
+        }
+        if (stored.size() + 8 != t->entry_len) { t->irregular = true; continue; }
+        t->entries.insert(t->entries.end(), stored.begin(), stored.end());
+        t->entries.insert(t->entries.end(), recbuf, recbuf + 8);
+        ++t->count;
+    }
+}
+
+// Step 3. Entries end in the record number, so no two are equal and the order
+// is total: the same order LMDB keeps.
+static void sort_tag(BulkTag& t)
+{
+    const std::size_t L = t.entry_len;
+    const unsigned char* b = t.entries.data();
+    bool in_order = true;
+    for (std::uint64_t i = 1; i < t.count; ++i) {
+        if (std::memcmp(b + (i - 1) * L, b + i * L, L) > 0) { in_order = false; break; }
+    }
+    if (in_order) return;
+    t.order.resize(static_cast<std::size_t>(t.count));
+    for (std::uint64_t i = 0; i < t.count; ++i) t.order[static_cast<std::size_t>(i)] = i;
+    std::sort(t.order.begin(), t.order.end(), [b, L](std::uint64_t x, std::uint64_t y) {
+        return std::memcmp(b + x * L, b + y * L, L) < 0;
+    });
+}
+
+// The record number an entry ends in (big-endian, KEY_FORMAT 3).
+static std::uint64_t decode_recno_suffix(const unsigned char* recno8)
+{
+    std::uint64_t v = 0;
+    for (int i = 0; i < 8; ++i) v = (v << 8) | recno8[i];
+    return v;
+}
+
+// Step 4, one attempt: clear the tag's DBI and write its entries in sorted
+// order with MDB_APPEND, committing every kCommitEvery entries. Returns the
+// LMDB code; on a put failure, *bad_recno names the record.
+static int write_sorted_once(MDB_env* env, const BulkTag& t, std::uint64_t* bad_recno, std::string* step)
+{
+    MDB_txn* txn = nullptr;
+    int rc = mdb_txn_begin(env, nullptr, 0, &txn);
+    if (rc != MDB_SUCCESS) { *step = "mdb_txn_begin"; return rc; }
+    MDB_dbi dbi = 0;
+    rc = mdb_dbi_open(txn, t.name.c_str(), MDB_CREATE, &dbi);
+    if (rc != MDB_SUCCESS) { mdb_txn_abort(txn); *step = "dbi_open"; return rc; }
+    rc = mdb_drop(txn, dbi, 0);
+    if (rc != MDB_SUCCESS) { mdb_txn_abort(txn); *step = "drop/clear"; return rc; }
+
+    const std::size_t L = t.entry_len;
+    std::uint64_t in_txn = 0;
+    for (std::uint64_t i = 0; i < t.count; ++i) {
+        const std::uint64_t pos = t.order.empty() ? i : t.order[static_cast<std::size_t>(i)];
+        unsigned char* e = const_cast<unsigned char*>(t.entries.data() + pos * L);
+        MDB_val mkey{ L, e };
+        MDB_val mval{ 8, e + (L - 8) };   // the value is the record number, as before
+        rc = mdb_put(txn, dbi, &mkey, &mval, MDB_APPEND);
+        if (rc != MDB_SUCCESS) {
+            mdb_txn_abort(txn);
+            *step = "put";
+            *bad_recno = decode_recno_suffix(e + (L - 8));
+            return rc;
+        }
+        if (++in_txn == kCommitEvery) {
+            rc = mdb_txn_commit(txn);
+            if (rc != MDB_SUCCESS) { *step = "txn_commit"; return rc; }
+            rc = mdb_txn_begin(env, nullptr, 0, &txn);
+            if (rc != MDB_SUCCESS) { *step = "mdb_txn_begin"; return rc; }
+            in_txn = 0;
+        }
+    }
+    rc = mdb_txn_commit(txn);
+    if (rc != MDB_SUCCESS) { *step = "txn_commit"; return rc; }
+    return MDB_SUCCESS;
+}
+
+// Step 4 with the full-map rule: double the map and write the tag again.
+static TagBuild write_sorted_tag(MDB_env* env, const BulkTag& t, std::uint64_t& mapsize,
+                                 std::string* why_unbuildable)
+{
+    for (int doublings = 0;; ++doublings) {
+        std::uint64_t bad_recno = 0;
+        std::string step;
+        const int rc = write_sorted_once(env, t, &bad_recno, &step);
+        if (rc == MDB_SUCCESS) return TagBuild::Built;
+        if (rc == MDB_BAD_VALSIZE) {
+            if (why_unbuildable) *why_unbuildable = "its key is longer than LMDB allows";
+            return TagBuild::Unbuildable;
+        }
+        if (rc == MDB_MAP_FULL && doublings < kMaxMapDoublings) {
+            const std::uint64_t grown = mapsize * 2;
+            const int src = mdb_env_set_mapsize(env, grown);
+            if (src == MDB_SUCCESS) {
+                mapsize = grown;
+                cli::cmdout::print_prefixed_message(
+                    "BUILDLMDB", MessageId::BuildLmdbMapGrownLine,
+                    {{"tag", t.name}, {"value", format_mapsize_bytes(mapsize)}});
+                continue;
+            }
+        }
+        if (step == "put") {
+            cli::cmdout::print_prefixed_message(
+                "BUILDLMDB", MessageId::BuildLmdbPutFailed,
+                {{"tag", t.name}, {"recno", std::to_string(bad_recno)},
+                 {"code", std::to_string(rc)}, {"detail", lmdb_err(rc)}});
+        } else {
+            cli::cmdout::print_prefixed_message(
+                "BUILDLMDB", MessageId::BuildLmdbLmdbStepTagFailed,
+                {{"step", step}, {"tag", t.name}, {"code", std::to_string(rc)}, {"detail", lmdb_err(rc)}});
+        }
+        return TagBuild::Failed;
+    }
+}
+
+// What one environment build did, for the caller's report.
+struct EnvBuildOutcome {
+    bool env_ok = false;                 // the environment opened and tags were tried
+    int tried = 0;
+    int unbuildable = 0;
+    std::vector<std::string> built;
+    std::vector<std::string> failed;     // retryable: these hold back the stamp and the mark
+    std::uint64_t mapsize = 0;           // the map size the build ended with
+};
+
+// Record one tag's result exactly as the row-by-row loop always has.
+static void record_tag_result(MDB_env* env, const std::string& tag_uc, TagBuild r,
+                              const std::string& why, EnvBuildOutcome& out)
+{
+    if (r == TagBuild::Built) {
+        out.built.push_back(tag_uc);
+    } else if (r == TagBuild::Unbuildable) {
+        // Named, never silent (AIF-157). The tag's LMDB data goes, so it
+        // cannot be read in an older key format after the stamp.
+        if (drop_tag_dbi(env, tag_uc)) {
+            ++out.unbuildable;
+            std::cout << "BUILDLMDB: tag " << tag_uc << " cannot be built in LMDB (" << why
+                      << "); its LMDB data was removed, so SET ORDER to it is refused.\n";
+        } else {
+            out.failed.push_back(tag_uc);
+            std::cout << "BUILDLMDB: tag " << tag_uc << " cannot be built in LMDB (" << why
+                      << ") and its old LMDB data could not be removed.\n";
+        }
+    } else {
+        out.failed.push_back(tag_uc);
+    }
+}
+
+// The bulk builder over every tag of the container (steps 1-4 above).
+// `mark` is called once, before the first write.
+template <class Mark>
+static void build_tags_bulk(xbase::DbArea& area, MDB_env* env, const std::vector<std::string>& tag_names,
+                            std::uint64_t& mapsize, bool mapsize_explicit, bool quiet,
+                            Mark&& mark, EnvBuildOutcome& out)
+{
+    const std::uint64_t rows = area.recCount64();
+    const auto& Fs = area.fields();
+
+    // Step 1: resolve. Results are recorded in container order at the end.
+    std::vector<BulkTag> tags(tag_names.size());
+    std::vector<TagBuild> result(tag_names.size(), TagBuild::Failed);
+    std::vector<std::string> why(tag_names.size());
+    std::vector<bool> rowwise(tag_names.size(), false);
+    for (std::size_t i = 0; i < tag_names.size(); ++i) {
+        BulkTag& t = tags[i];
+        t.name = tag_names[i];
+        const int idx0 = xfg::resolve_field_index_std(area, t.name);
+        if (idx0 < 0) {
+            result[i] = TagBuild::Unbuildable;
+            why[i] = "not a field of this table";
+            continue;
+        }
+        t.fld = idx0 + 1;
+        const auto& fdef = Fs[static_cast<std::size_t>(idx0)];
+        t.type = fdef.type;
+        t.field_len = static_cast<std::size_t>(fdef.length > 0 ? fdef.length : 0);
+        t.base_len = xindex::lmdbkey::base_key_length(t.type, t.field_len);
+        t.carries_class = xindex::nullkey::field_keys_carry_class(area, t.fld);
+        t.entry_len = t.base_len + (t.carries_class ? 1u : 0u) + 8u;
+    }
+
+    // Group the resolvable tags into table passes that fit the sort cap.
+    const std::uint64_t cap = sort_cap_bytes();
+    std::vector<std::vector<std::size_t>> passes;
+    std::uint64_t in_pass = 0;
+    std::uint64_t entries_total = 0;
+    for (std::size_t i = 0; i < tags.size(); ++i) {
+        if (tags[i].fld == 0) continue;
+        const std::uint64_t need = sort_bytes(tags[i], rows);
+        if (need > cap) {
+            rowwise[i] = true;
+            cli::cmdout::print_prefixed_message(
+                "BUILDLMDB", MessageId::BuildLmdbRowwiseFallbackLine,
+                {{"tag", tags[i].name},
+                 {"need", std::to_string(need / (1024ull * 1024ull) + 1)},
+                 {"cap", std::to_string(cap / (1024ull * 1024ull))}});
+            continue;
+        }
+        if (passes.empty() || in_pass + need > cap) { passes.emplace_back(); in_pass = 0; }
+        passes.back().push_back(i);
+        in_pass += need;
+        entries_total += rows;
+    }
+    if (!quiet) {
+        cli::cmdout::print_prefixed_message(
+            "BUILDLMDB", MessageId::BuildLmdbBuilderBulkLine,
+            {{"passes", std::to_string(passes.size())}, {"rows", std::to_string(rows)}});
+    }
+
+    // No MAPSIZE given: size the map from what is about to be written, with
+    // room left for the rows the live index will add later. A sorted append
+    // fills pages, so about (entry + 18) bytes per entry: the 8-byte value,
+    // LMDB's 8-byte node header and 2-byte slot. Measured 2026-12-14 on SF1:
+    // 61.9 bytes per entry for a 28-byte numeric entry written in order.
+    if (!mapsize_explicit) {
+        std::uint64_t need = 4ull * 1024ull * 1024ull;
+        for (std::size_t i = 0; i < tags.size(); ++i) {
+            if (tags[i].fld == 0) continue;
+            need += rows * (static_cast<std::uint64_t>(tags[i].entry_len) + 18ull);
+        }
+        need += need / 10;                     // branch pages and page slack
+        const std::uint64_t want = need + need / 2;   // headroom for the live index
+        if (want > mapsize && mdb_env_set_mapsize(env, want) == MDB_SUCCESS) {
+            mapsize = want;
+            if (!quiet) {
+                cli::cmdout::print_prefixed_message(
+                    "BUILDLMDB", MessageId::BuildLmdbMapsizeRaisedLine,
+                    {{"value", format_mapsize_bytes(mapsize)}, {"entries", std::to_string(entries_total)}});
+            }
+        }
+    }
+
+    bool marked = false;
+    auto mark_once = [&]() { if (!marked) { marked = true; mark(); } };
+
+    for (const auto& pass : passes) {
+        // Step 2: one read of the table for every tag in this pass.
+        std::vector<BulkTag*> live;
+        for (std::size_t i : pass) {
+            tags[i].entries.reserve(static_cast<std::size_t>(rows * tags[i].entry_len));
+            live.push_back(&tags[i]);
+        }
+        // The shared block reader (cli/bulk_source.hpp). The area is left
+        // RAW on each row: add_row_keys reads values with
+        // decodeFieldFromBuffer / fieldIsNullFromBuffer only. A record that
+        // cannot be read is skipped, as the row-by-row builder skips it.
+        {
+            cli::bulk::RowSource src(area, "DOTTALK_BUILDLMDB_BULK");
+            src.skip_unreadable(true);
+            while (src.next()) {
+                if (src.deleted()) continue;
+                add_row_keys(area, src.recno(), live);
+            }
+        }
+
+        // Step 3: sort, one thread per tag.
+        std::vector<std::thread> workers;
+        for (BulkTag* t : live) {
+            if (t->irregular) continue;
+            workers.emplace_back([t]() { sort_tag(*t); });
+        }
+        for (auto& w : workers) w.join();
+
+        // Step 4: write, one tag at a time (LMDB has one writer).
+        for (std::size_t i : pass) {
+            BulkTag& t = tags[i];
+            if (t.irregular) { rowwise[i] = true; continue; }
+            mark_once();
+            result[i] = write_sorted_tag(env, t, mapsize, &why[i]);
+            std::vector<unsigned char>().swap(t.entries);
+            std::vector<std::uint64_t>().swap(t.order);
+        }
+    }
+
+    // A tag over the sort cap, or whose keys did not come out one length,
+    // goes through the row-by-row builder: slower, never wrong.
+    for (std::size_t i = 0; i < tags.size(); ++i) {
+        if (!rowwise[i]) continue;
+        mark_once();
+        result[i] = build_tag_lmdb_from_field(area, env, tags[i].name, &why[i]);
+    }
+
+    for (std::size_t i = 0; i < tags.size(); ++i)
+        record_tag_result(env, tags[i].name, result[i], why[i], out);
+}
+
+static EnvBuildOutcome build_lmdb_env_for_cdx(xbase::DbArea& area,
+                                              const fs::path& cdx_container,
+                                              std::uint64_t mapsize_bytes,
+                                              bool mapsize_explicit,
+                                              bool bulk,
+                                              bool quiet)
+{
+    EnvBuildOutcome out;
 
     const fs::path envdir = lmdb_env_dir_for_container(cdx_container);
     if (!ensure_dir(envdir)) {
@@ -650,7 +1040,7 @@ static bool build_lmdb_env_for_cdx(xbase::DbArea& area,
             "BUILDLMDB",
             MessageId::BuildLmdbUnableCreateEnvDir,
             {{"path", envdir.string()}});
-        return false;
+        return out;
     }
 
     MDB_env* env = nullptr;
@@ -662,7 +1052,7 @@ static bool build_lmdb_env_for_cdx(xbase::DbArea& area,
             {{"step", "mdb_env_create"},
              {"code", std::to_string(rc)},
              {"detail", lmdb_err(rc)}});
-        return false;
+        return out;
     }
 
     rc = mdb_env_set_maxdbs(env, 1024);
@@ -674,7 +1064,7 @@ static bool build_lmdb_env_for_cdx(xbase::DbArea& area,
              {"code", std::to_string(rc)},
              {"detail", lmdb_err(rc)}});
         mdb_env_close(env);
-        return false;
+        return out;
     }
 
     rc = mdb_env_set_mapsize(env, mapsize_bytes);
@@ -686,10 +1076,12 @@ static bool build_lmdb_env_for_cdx(xbase::DbArea& area,
              {"code", std::to_string(rc)},
              {"detail", lmdb_err(rc)}});
         mdb_env_close(env);
-        return false;
+        return out;
     }
 
-    rc = mdb_env_open(env, envdir.string().c_str(), 0, 0664);
+    // The bulk builder syncs once at the end instead of at every commit (see
+    // the SAFETY NOTES above); the row-by-row builder keeps LMDB's defaults.
+    rc = mdb_env_open(env, envdir.string().c_str(), bulk ? MDB_NOSYNC : 0, 0664);
     if (rc != MDB_SUCCESS) {
         cli::cmdout::print_prefixed_message(
             "BUILDLMDB",
@@ -698,7 +1090,7 @@ static bool build_lmdb_env_for_cdx(xbase::DbArea& area,
              {"code", std::to_string(rc)},
              {"detail", lmdb_err(rc)}});
         mdb_env_close(env);
-        return false;
+        return out;
     }
 
     // Tag discovery
@@ -724,40 +1116,42 @@ static bool build_lmdb_env_for_cdx(xbase::DbArea& area,
         }
     }
 
-    int ok = 0;
-    int tried = 0;
-    int unbuildable = 0;
+    std::vector<std::string> names;
     for (const auto& t : tags) {
         const std::string tag_uc = up_copy(t.name);
-        if (tag_uc.empty()) continue;
-        ++tried;
-        std::string why;
-        const TagBuild r = build_tag_lmdb_from_field(area, env, tag_uc, &why);
-        if (r == TagBuild::Built) {
-            ++ok;
-            if (out_tags_built) out_tags_built->push_back(tag_uc);
-        } else if (r == TagBuild::Unbuildable) {
-            // Named, never silent (AIF-157). The tag's LMDB data goes, so it
-            // cannot be read in an older key format after the stamp below.
-            if (drop_tag_dbi(env, tag_uc)) {
-                ++unbuildable;
-                std::cout << "BUILDLMDB: tag " << tag_uc << " cannot be built in LMDB (" << why
-                          << "); its LMDB data was removed, so SET ORDER to it is refused.\n";
-            } else {
-                std::cout << "BUILDLMDB: tag " << tag_uc << " cannot be built in LMDB (" << why
-                          << ") and its old LMDB data could not be removed.\n";
-            }
+        if (!tag_uc.empty()) names.push_back(tag_uc);
+    }
+    out.tried = static_cast<int>(names.size());
+
+    // WM-14 + this round: the needs-rebuild mark goes ON before the first
+    // write, and the caller takes it OFF only when every tag is built. Until
+    // then the index refuses to open ("run BUILDLMDB") instead of answering
+    // from a half-written environment.
+    auto mark = [&]() {
+        std::string merr;
+        if (!xindex::cdxmeta::set_needs_rebuild(area, cdx_container.string(), true, &merr)) {
+            cli::cmdout::print_prefixed_message(
+                "BUILDLMDB", MessageId::BuildLmdbMarkSetFailedLine, {{"detail", merr}});
+        }
+    };
+
+    if (bulk) {
+        build_tags_bulk(area, env, names, mapsize_bytes, mapsize_explicit, quiet, mark, out);
+    } else {
+        bool marked = false;
+        for (const auto& tag_uc : names) {
+            std::string why;
+            if (xfg::resolve_field_index_std(area, tag_uc) >= 0 && !marked) { mark(); marked = true; }
+            const TagBuild r = build_tag_lmdb_from_field(area, env, tag_uc, &why);
+            record_tag_result(env, tag_uc, r, why, out);
         }
     }
 
+    if (bulk) (void)mdb_env_sync(env, 1);   // the one sync (MDB_NOSYNC above)
     mdb_env_close(env);
-    // Every tag rebuilt in the current key format: the caller may stamp the
-    // container (cdx_meta.hpp KEY_FORMAT). A tag that failed keeps whatever
-    // bytes it had, so a partial build does not stamp.
-    // An unbuildable tag whose data was removed holds nothing in an older
-    // format, so it does not hold the stamp back.
-    if (out_all_built) *out_all_built = (ok > 0 && ok + unbuildable == tried);
-    return ok > 0;
+    out.env_ok = true;
+    out.mapsize = mapsize_bytes;
+    return out;
 }
 
 } // anonymous namespace
@@ -774,6 +1168,7 @@ void cmd_BUILDLMDB(xbase::DbArea& area, std::istringstream& args)
     bool do_archive = false;
     bool quiet = false;
     bool show_help = false;
+    bool rowwise = false;          // 2026-12-15: the row-by-row reference builder
     bool mapsize_explicit = false;
     std::uint64_t chosen_mapsize = LMDB_DEFAULT_MAPSIZE;
     std::vector<std::string> unknown_args;
@@ -799,6 +1194,8 @@ void cmd_BUILDLMDB(xbase::DbArea& area, std::istringstream& args)
             do_archive = true;
         } else if (t == "AUTO" || t == "NOPROMPT" || t == "YES" || t == "Y") {
             auto_confirm = true;
+        } else if (t == "ROWWISE") {
+            rowwise = true;
         } else if (t == "QUIET" || t == "SILENT") {
             auto_confirm = true;
             quiet = true;
@@ -831,7 +1228,10 @@ void cmd_BUILDLMDB(xbase::DbArea& area, std::istringstream& args)
         }
     }
 
-    (void)mapsize_explicit; // available if you later want to report preset/default distinction
+    // The bulk builder is the default; ROWWISE, DOTTALK_BULK=0 (the one switch,
+    // bulk-write ruling B-f) or its alias DOTTALK_BUILDLMDB_BULK=0 selects the
+    // row-by-row builder it is checked against.
+    const bool bulk = !rowwise && cli::bulk::enabled("DOTTALK_BUILDLMDB_BULK");
 
     if (show_help) {
         print_buildlmdb_usage();
@@ -920,35 +1320,66 @@ void cmd_BUILDLMDB(xbase::DbArea& area, std::istringstream& args)
         }
     }
 
-    std::vector<std::string> built;
-    bool all_built = false;
-    if (build_lmdb_env_for_cdx(area, cdx_container, chosen_mapsize, &built, &all_built)) {
-        // WM-14 (AIF-177): the index now matches the table again, so the
-        // needs-rebuild mark a crash recovery left (cdx_meta.hpp) is cleared.
-        // When every tag was rebuilt, the container is also stamped with the
-        // current key format (numeric keys in numeric order, lmdb_key.hpp).
-        {
+    if (!bulk && !quiet) {
+        cli::cmdout::print_prefixed_message(
+            "BUILDLMDB", MessageId::BuildLmdbBuilderRowwiseLine,
+            {{"why", rowwise ? "ROWWISE" : "DOTTALK_BULK=0 or DOTTALK_BUILDLMDB_BULK=0"}});
+    }
+
+    const EnvBuildOutcome r =
+        build_lmdb_env_for_cdx(area, cdx_container, chosen_mapsize, mapsize_explicit, bulk, quiet);
+
+    // HONEST REPORTING (2026-12-15). "done OK=N" used to count only the tags
+    // that built: a tag that failed (a full map, measured on TPC-H SF1) was
+    // simply not counted, the line still said done, and the needs-rebuild mark
+    // was cleared anyway. Now the line says N of M, a failure is a failure, and
+    // the mark (set before the first write) is cleared only when every tag is
+    // built. An UNBUILDABLE tag (no such field, key too long) is named and its
+    // data removed, so it holds nothing stale and does not hold the stamp back
+    // -- unchanged from the 2026-12-09 rule.
+    if (r.env_ok && (!r.built.empty() || !r.failed.empty())) {
+        const bool all_built = r.failed.empty() && !r.built.empty() &&
+                               static_cast<int>(r.built.size()) + r.unbuildable == r.tried;
+        if (all_built) {
+            // WM-14 (AIF-177): the index now matches the table again, so the
+            // needs-rebuild mark is cleared, and the container is stamped with
+            // the current key format (numeric keys in numeric order, lmdb_key.hpp).
             std::string merr;
             if (!xindex::cdxmeta::set_needs_rebuild(area, cdx_container.string(), false, &merr) && !quiet) {
                 std::cout << "BUILDLMDB: could not clear the needs-rebuild mark: " << merr << "\n";
             }
-            if (all_built &&
-                !xindex::cdxmeta::set_key_format(area, cdx_container.string(), xindex::lmdbkey::kKeyFormat, &merr) &&
+            if (!xindex::cdxmeta::set_key_format(area, cdx_container.string(), xindex::lmdbkey::kKeyFormat, &merr) &&
                 !quiet) {
                 std::cout << "BUILDLMDB: could not record the key format: " << merr << "\n";
             }
         }
-        if (!quiet) {
-            for (size_t i = 0; i < built.size(); ++i) {
+        if (!quiet || !all_built) {
+            for (size_t i = 0; i < r.built.size(); ++i) {
                 cli::cmdout::print_message(
                     MessageId::BuildLmdbTagOkLine,
                     {{"index", std::to_string(i + 1)},
-                     {"tag", built[i]}});
+                     {"tag", r.built[i]}});
             }
+        }
+        if (all_built) {
+            if (!quiet) {
+                cli::cmdout::print_prefixed_message(
+                    "BUILDLMDB",
+                    MessageId::BuildLmdbDoneOfTotal,
+                    {{"count", std::to_string(r.built.size())},
+                     {"total", std::to_string(r.tried)}});
+            }
+        } else {
+            std::string failed;
+            for (size_t i = 0; i < r.failed.size(); ++i) failed += (i ? ", " : "") + r.failed[i];
             cli::cmdout::print_prefixed_message(
                 "BUILDLMDB",
-                MessageId::BuildLmdbDoneTagsRebuilt,
-                {{"count", std::to_string(built.size())}});
+                MessageId::BuildLmdbIncompleteLine,
+                {{"count", std::to_string(r.built.size())},
+                 {"total", std::to_string(r.tried)},
+                 {"tags", failed.empty() ? std::string("(none)") : failed}});
+        }
+        if (!quiet) {
             cli::cmdout::print_message(
                 MessageId::BuildLmdbCdxContainerLine,
                 {{"path", cdx_container.string()}});
@@ -957,7 +1388,7 @@ void cmd_BUILDLMDB(xbase::DbArea& area, std::istringstream& args)
                 {{"path", envdir.string()}});
             cli::cmdout::print_message(
                 MessageId::BuildLmdbMapsizeReportLine,
-                {{"value", format_mapsize_bytes(chosen_mapsize)}});
+                {{"value", format_mapsize_bytes(r.mapsize)}});
         }
         return;
     }

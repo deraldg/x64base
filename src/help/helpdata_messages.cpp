@@ -1848,6 +1848,70 @@ const std::vector<MessageDef>& all_messages()
             "INDEXENGINE: {state}"
         },
         {
+            MessageId::BuildLmdbBuilderBulkLine,
+            "BUILDLMDB_BUILDER_BULK_LINE",
+            "COMMAND:BUILDLMDB",
+            "STATUS",
+            "INFO",
+            "builder         bulk: {passes} block-read pass(es) over {rows} record(s), keys sorted, append writes"
+        },
+        {
+            MessageId::BuildLmdbBuilderRowwiseLine,
+            "BUILDLMDB_BUILDER_ROWWISE_LINE",
+            "COMMAND:BUILDLMDB",
+            "STATUS",
+            "INFO",
+            "builder         row by row ({why})"
+        },
+        {
+            MessageId::BuildLmdbMapsizeRaisedLine,
+            "BUILDLMDB_MAPSIZE_RAISED_LINE",
+            "COMMAND:BUILDLMDB",
+            "STATUS",
+            "INFO",
+            "mapsize raised to {value} for {entries} index entries (no MAPSIZE given)"
+        },
+        {
+            MessageId::BuildLmdbMapGrownLine,
+            "BUILDLMDB_MAP_GROWN_LINE",
+            "COMMAND:BUILDLMDB",
+            "STATUS",
+            "WARNING",
+            "map full while writing tag {tag}; map grown to {value}, rebuilding the tag"
+        },
+        {
+            MessageId::BuildLmdbRowwiseFallbackLine,
+            "BUILDLMDB_ROWWISE_FALLBACK_LINE",
+            "COMMAND:BUILDLMDB",
+            "STATUS",
+            "WARNING",
+            "tag {tag} needs about {need} MiB to sort, over the {cap} MiB cap (DOTTALK_BUILDLMDB_MEM_MIB); building it row by row"
+        },
+        {
+            MessageId::BuildLmdbDoneOfTotal,
+            "BUILDLMDB_DONE_OF_TOTAL",
+            "COMMAND:BUILDLMDB",
+            "STATUS",
+            "INFO",
+            "done OK={count} of {total} tags rebuilt."
+        },
+        {
+            MessageId::BuildLmdbIncompleteLine,
+            "BUILDLMDB_INCOMPLETE_LINE",
+            "COMMAND:BUILDLMDB",
+            "ERROR",
+            "ERROR",
+            "INCOMPLETE: OK={count} of {total} tags; not built: {tags}. The index stays marked for rebuild; run BUILDLMDB again."
+        },
+        {
+            MessageId::BuildLmdbMarkSetFailedLine,
+            "BUILDLMDB_MARK_SET_FAILED_LINE",
+            "COMMAND:BUILDLMDB",
+            "ERROR",
+            "ERROR",
+            "could not set the needs-rebuild mark before writing: {detail}"
+        },
+        {
             MessageId::FieldsCaptionHeaderText,
             "FIELDS_CAPTION_HEADER_TEXT",
             "COMMAND:FIELDS",
@@ -6465,7 +6529,7 @@ const std::vector<MessageDef>& all_messages()
             "INFO",
             "Usage: BUILDLMDB [HELP|?] [MAPSIZE <n[K|M|G]> | SIZE <n[K|M|G]> |\n"
             "                  TINY|SMALL|MEDIUM|LARGE|XL|HUGE]\n"
-            "                 [YES|AUTO|NOPROMPT] [CLEAN|FORCE] [QUIET]\n"
+            "                 [YES|AUTO|NOPROMPT] [CLEAN|FORCE] [QUIET] [ROWWISE]\n"
             "\n"
             "  BUILDLMDB\n"
             "      Rebuild LMDB backing store for the current CDX container.\n"
@@ -6485,6 +6549,11 @@ const std::vector<MessageDef>& all_messages()
             "\n"
             "  BUILDLMDB CLEAN MAPSIZE 512M YES\n"
             "      Archive existing LMDB env first, then rebuild at 512 MiB.\n"
+            "\n"
+            "  BUILDLMDB ROWWISE YES\n"
+            "      Use the row-by-row builder instead of the one-pass bulk builder\n"
+            "      (the reference the bulk builder is checked against).\n"
+            "      DOTTALK_BUILDLMDB_BULK=0 makes it the default.\n"
             "\n"
             "Presets:\n"
             "  TINY=32 MiB  SMALL=64 MiB  MEDIUM=128 MiB\n"
@@ -10096,6 +10165,14 @@ const std::vector<MessageTextDef>& all_message_texts()
         { MessageId::RelDiagAddFailedOpenElsewhereText, "en-US", "add failed ({area} is open in workspace {workspace}, not the current one)" },
         { MessageId::SetIndexEngineUsageText, "en-US", "Usage:\n  SET INDEXENGINE\n  SET INDEXENGINE USAGE\n  SET INDEXENGINE TO SORTED\n  SET INDEXENGINE TO BPTREE" },
         { MessageId::SetIndexEngineStatusText, "en-US", "INDEXENGINE: {state}" },
+        { MessageId::BuildLmdbBuilderBulkLine, "en-US", "builder         bulk: {passes} block-read pass(es) over {rows} record(s), keys sorted, append writes" },
+        { MessageId::BuildLmdbBuilderRowwiseLine, "en-US", "builder         row by row ({why})" },
+        { MessageId::BuildLmdbMapsizeRaisedLine, "en-US", "mapsize raised to {value} for {entries} index entries (no MAPSIZE given)" },
+        { MessageId::BuildLmdbMapGrownLine, "en-US", "map full while writing tag {tag}; map grown to {value}, rebuilding the tag" },
+        { MessageId::BuildLmdbRowwiseFallbackLine, "en-US", "tag {tag} needs about {need} MiB to sort, over the {cap} MiB cap (DOTTALK_BUILDLMDB_MEM_MIB); building it row by row" },
+        { MessageId::BuildLmdbDoneOfTotal, "en-US", "done OK={count} of {total} tags rebuilt." },
+        { MessageId::BuildLmdbIncompleteLine, "en-US", "INCOMPLETE: OK={count} of {total} tags; not built: {tags}. The index stays marked for rebuild; run BUILDLMDB again." },
+        { MessageId::BuildLmdbMarkSetFailedLine, "en-US", "could not set the needs-rebuild mark before writing: {detail}" },
         { MessageId::FieldsCaptionHeaderText, "en-US", "# Name Type Len Dec Caption" },
         { MessageId::RelDiagParentFieldNotFoundText, "en-US", "parent field not found: {field}" },
         { MessageId::RelDiagChildFieldNotFoundText, "en-US", "child field not found: {field}" },
@@ -11952,7 +12029,7 @@ const std::vector<MessageTextDef>& all_message_texts()
         { MessageId::BuildLmdbUsageText,    "en-US",
             "Usage: BUILDLMDB [HELP|?] [MAPSIZE <n[K|M|G]> | SIZE <n[K|M|G]> |\n"
             "                  TINY|SMALL|MEDIUM|LARGE|XL|HUGE]\n"
-            "                 [YES|AUTO|NOPROMPT] [CLEAN|FORCE] [QUIET]\n"
+            "                 [YES|AUTO|NOPROMPT] [CLEAN|FORCE] [QUIET] [ROWWISE]\n"
             "\n"
             "  BUILDLMDB\n"
             "      Rebuild LMDB backing store for the current CDX container.\n"
@@ -11972,6 +12049,11 @@ const std::vector<MessageTextDef>& all_message_texts()
             "\n"
             "  BUILDLMDB CLEAN MAPSIZE 512M YES\n"
             "      Archive existing LMDB env first, then rebuild at 512 MiB.\n"
+            "\n"
+            "  BUILDLMDB ROWWISE YES\n"
+            "      Use the row-by-row builder instead of the one-pass bulk builder\n"
+            "      (the reference the bulk builder is checked against).\n"
+            "      DOTTALK_BUILDLMDB_BULK=0 makes it the default.\n"
             "\n"
             "Presets:\n"
             "  TINY=32 MiB  SMALL=64 MiB  MEDIUM=128 MiB\n"

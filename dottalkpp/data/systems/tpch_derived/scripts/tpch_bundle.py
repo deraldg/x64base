@@ -237,11 +237,18 @@ def key_width(typ):
 
 def lmdb_mapsize_mib(rows, key_widths):
     """Per-table LMDB map size from the expected row count (Derald 2026-12-09).
-    One LMDB env backs the whole CDX container, so every tag shares it. Each entry costs
-    key width + 8 (record number) + 16 (LMDB node/page overhead); x2 headroom covers half-full
-    B-tree pages and later appends; +1 MiB for the env's meta pages. BUILDLMDB's floor is 8 MiB.
-    On Windows data.mdb takes the full map size on disk, so this is the disk cost per table."""
-    need = sum(rows * (w + 8 + 16) for w in key_widths) * 2 + (1 << 20)
+    One LMDB env backs the whole CDX container, so every tag shares it. On Windows data.mdb
+    takes the full map size on disk, so this is the disk cost per table. BUILDLMDB's floor is 8 MiB.
+
+    Corrected 2026-12-15. The first formula allowed key + 24 bytes per entry, x2, and ran out:
+    measured on SF1 (Grimwood, 2026-12-14, read from each data.mdb) a tag written row by row
+    costs 62 bytes per entry when its key arrives in table order and 91 to 116 when it does
+    not (half-full pages), so BUILDLMDB hit MDB_MAP_FULL on four tags. This is now the TPC-C
+    and TPC-E bundles' formula, key + 64 bytes, x2, which covers the measured worst case
+    (116 bytes for a 14-byte key) with room for the rows the live index adds later.
+    BUILDLMDB itself also grows a full map since the same date, so this sizes the disk, it
+    no longer decides whether the build succeeds; TPC-DS reuses this function."""
+    need = sum(rows * (w + 64) for w in key_widths) * 2 + (1 << 20)
     return max(8, -(-need // (1 << 20)))
 
 

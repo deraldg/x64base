@@ -92,12 +92,25 @@ struct TableFence {
 //
 // Returns 0 on refusal and leaves the table untouched; `err` carries the reason.
 // Safe to call inside an enclosing TableFence: the lock is borrowed, not retaken.
-inline std::uint64_t append_fenced(xbase::DbArea& A, std::string* err = nullptr) {
+//
+// caller_holds_fence (2026-12-15 PT, SQLSEL INSERT speed round): a loop that
+// has ALREADY PROVEN, once, that this process holds the table lock (COMMIT's
+// insert fence, checked with table_lock_holder before its row loop) passes
+// true, and the per-row borrow is skipped. The borrow re-reads the lock file,
+// re-validates it and lists the directory for foreign record locks on every
+// row: about a dozen file operations per row, measured 2026-12-15 on Linux,
+// and the bulk of the ~1 ms/row left on Windows. While the lock is held no
+// other process can take the table or a record (try_lock_record refuses under
+// a foreign table lock, test_lock_protocol G4), so the re-check per row can
+// find nothing the first check did not. Same reasoning as COMMIT skipping
+// per-row record lock files under its own table lock (owner, 2026-12-15 PT).
+inline std::uint64_t append_fenced(xbase::DbArea& A, std::string* err = nullptr,
+                                   bool caller_holds_fence = false) {
     if (!A.isOpen()) {
         if (err) *err = "no open table";
         return 0;
     }
-    TableFence fence(A);
+    TableFence fence(A, /*required=*/!caller_holds_fence);
     if (!fence.ready) {
         if (err) *err = fence.error.empty() ? std::string("table locked") : fence.error;
         return 0;

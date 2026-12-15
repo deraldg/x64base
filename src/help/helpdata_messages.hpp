@@ -1378,6 +1378,17 @@ enum class MessageId {
     // APPENDED, same rule as above.
     SetIndexEngineUsageText,
     SetIndexEngineStatusText,
+    // 2026-12-15, BUILDLMDB speed round (owner card "Go: full speed round"):
+    // the bulk builder's lines and its honest partial-build report.
+    // APPENDED, same rule as above.
+    BuildLmdbBuilderBulkLine,
+    BuildLmdbBuilderRowwiseLine,
+    BuildLmdbMapsizeRaisedLine,
+    BuildLmdbMapGrownLine,
+    BuildLmdbRowwiseFallbackLine,
+    BuildLmdbDoneOfTotal,
+    BuildLmdbIncompleteLine,
+    BuildLmdbMarkSetFailedLine,
     // 2026-12-14, AIF-201 (FIELDS CAPTIONS): the caption column header for
     // the opt-in form. APPENDED, same rule as above.
     FieldsCaptionHeaderText
