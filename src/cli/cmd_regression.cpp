@@ -143,6 +143,7 @@
 
 #include "shell_commands.hpp"
 #include "cli/workspace_persistence_grader.hpp"
+#include "cli/agents.hpp"          // AIF-204: AGENT_MERMAID reads the agent home
 
 #include <algorithm>
 #include <array>
@@ -260,6 +261,7 @@ enum class RegressionValidator {
     DescribeStoredV1,    // 2026-12-14 self-describing objects D2: stored display properties
     TransformPictureV1,  // 2026-12-14 self-describing objects U2: TRANSFORM pictures
     FieldReportsV1,      // 2026-12-14 self-describing objects U1: field-list report goldens
+    AgentMermaidV1,      // 2026-12-15 AIF-204 agent objects A1: AGENT, DESCRIBE AGENT, MERMAID
     BulkNumericV1,       // 2026-12-08 IMPORT/COPY/SORT numeric gate
     CnxVdiskV1,          // 2026-12-08 DEV-43 F7: CNX on the vdisk
     CnxAddtagV1,         // 2026-12-08 DEV-43 F8: ADDTAG on a built container
@@ -408,7 +410,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 157> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 158> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -1636,6 +1638,15 @@ constexpr std::array<RegressionSpec, 157> kRegressionSpecs{{
         false,
         RegressionValidator::FieldReportsV1,
         true    // FIELDS rows and DBAREA are std::cout; titles are cli::cmdout
+    },
+    {
+        "AGENT_MERMAID",
+        "agent_mermaid_regression.dts",
+        "AGENT OBJECTS, PHASE A1 (AIF-204, 2026-12-15, owner rulings A-a..A-j). An agent object is a named, catalogued job that code, scripts, TALK and the GUI call by name; it acts with the caller's agency and has no member row of its own. A1 builds the registry (cli::agents), AGENT LIST, DESCRIBE AGENT, the derived catalog TMP/agents/SYSAGENT, the append-only run log TMP/agents/SYSAGENTRUN, and the first agent, MERMAID: a Mermaid erDiagram of open tables. AgentMermaidV1 grades: AGENT LIST (AGM-T1: MERMAID active, CLEANUP proposed for A3); DESCRIBE AGENT MERMAID (AGM-T2); AGENT MERMAID AGMPAR draws AGMPAR and the one table related to it but no other, PK from the x64 header, types as stated (N(8,2), D, L), one relation line labelled 'ID = PAR_ID' (AGM-T3, printed text exact AND the written file AGMPAR_er.mmd compared byte for byte, indentation included); AGENT MERMAID ALL draws five tables and three relations, sorted, with cardinality taken ONLY from declared PRIMARY keys: parent side primary gives AGMPAR ||--o{ AGMCHD with FK PAR_ID, child side primary is a lookup and gives AGMLKP ||--o{ AGMCHD with FK KID, neither is drawn dotted as '(no declared key)' because an xBase relation does not say which side is the many (AGM-T4, text and file); seven refusals each naming why or the phase that brings the feature (AGM-T5: interactive A2, unknown alias, charts A2, APPLY on a PRODUCE agent, TO without a file, CLEANUP proposed A3, unknown agent); AGENT LIST AS TABLE (AGM-T6) read back by SQLSEL (AGM-T7); and the run log's last nine rows are exactly the nine calls of T3-T5, refusals included, with class, APPLY flag, verdict and item count (AGM-T8). NOT CLAIMED: charts of data, interactive mode, SVG (A2), CLEANUP (A3), the AGENT() function and TALK (A4); Mermaid validity is checked by mermaid-cli outside this spec. Disposable SANDBOX AGMPAR/AGMCHD/AGMSOLO/AGMLKP/AGMNOTE erased at both ends; leaves TMP/agents/AGMPAR_er.mmd, ALL_er.mmd and SYSAGENT (overwritten each run) and appends to SYSAGENTRUN (gitignored). Mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::AgentMermaidV1,
+        true    // AGENT and DESCRIBE lines are cli::cmdout; SQLSEL and ? are std::cout
     },
     {
         "BULKNUM",
@@ -8728,6 +8739,172 @@ bool field_reports_compare(const std::string& transcript, const char* marker,
 }
 } // namespace
 
+// 2026-12-15 AIF-204 agent objects A1. Printed blocks are graded line for
+// line; the two .mmd files MERMAID wrote are read back and compared byte for
+// byte, so the indentation Mermaid needs is graded too.
+bool validate_agent_mermaid(const std::string& transcript)
+{
+    static constexpr std::array<const char*, 5> kT1 = {{
+        "AGENT LIST  (agent_v1)",
+        "AGENT     CLASSES             EFFECT   ENGINE     STATUS    PHASE",
+        "MERMAID   INLINE              PRODUCE  CODE       active    A1",
+        "CLEANUP   -                   CHANGE   CODE       proposed  A3",
+        "2 agent(s). DESCRIBE AGENT <name> for one agent's contract."
+    }};
+    static constexpr std::array<const char*, 10> kT2 = {{
+        "DESCRIBE AGENT MERMAID  (agent_v1)",
+        "summary:    Draws a Mermaid ER diagram of open tables: fields, primary keys and the relations between them.",
+        "classes:    INLINE",
+        "effect:     PRODUCE",
+        "engine:     CODE",
+        "permission: none of its own: reads only tables the caller has open, writes only under TMP/agents",
+        "call:       AGENT MERMAID <alias> | ALL  [TO <file.mmd>]",
+        "output:     file (.mmd Mermaid text), also printed",
+        "scope:      TMP/agents (write)",
+        "status:     active  (phase A1 (ER diagram); A2 adds charts from data, interactive mode and SVG)"
+    }};
+    static const char* const kHead =
+        "%% AGENT MERMAID (agent objects A1): ER diagram of open tables; facts from the table headers and live relations\n"
+        "erDiagram\n";
+    static const char* const kPar =
+        "    AGMPAR {\n"
+        "        N(6) ID PK\n"
+        "        C(20) NAME\n"
+        "    }\n";
+    static const char* const kChd3 =
+        "    AGMCHD {\n"
+        "        N(6) LINE\n"
+        "        N(6) PAR_ID FK\n"
+        "        N(6) KID\n"
+        "        N(8,2) AMT\n"
+        "        D WHEN\n"
+        "        L PAID\n"
+        "    }\n";
+    // Under ALL the lookup AGMLKP is drawn too, so KID becomes a foreign key.
+    static const char* const kChd4 =
+        "    AGMCHD {\n"
+        "        N(6) LINE\n"
+        "        N(6) PAR_ID FK\n"
+        "        N(6) KID FK\n"
+        "        N(8,2) AMT\n"
+        "        D WHEN\n"
+        "        L PAID\n"
+        "    }\n";
+    static const char* const kRest4 =
+        "    AGMSOLO {\n"
+        "        C(4) CODE\n"
+        "    }\n"
+        "    AGMLKP {\n"
+        "        N(6) KID PK\n"
+        "        C(10) LABEL\n"
+        "    }\n"
+        "    AGMNOTE {\n"
+        "        N(6) LINE\n"
+        "        C(10) TXT\n"
+        "    }\n";
+    static const char* const kRel = "    AGMPAR ||--o{ AGMCHD : \"ID = PAR_ID\"\n";
+    // Sorted by parent then child: AGMCHD->AGMLKP, AGMCHD->AGMNOTE, AGMPAR->AGMCHD.
+    // The first is a lookup (the child side is AGMLKP's PRIMARY), so the one
+    // side is AGMLKP; the second has no declared key and is drawn dotted.
+    static const char* const kRels4 =
+        "    AGMLKP ||--o{ AGMCHD : \"KID\"\n"
+        "    AGMCHD }o..o{ AGMNOTE : \"LINE (no declared key)\"\n"
+        "    AGMPAR ||--o{ AGMCHD : \"ID = PAR_ID\"\n";
+    const std::string file3 = std::string(kHead) + kPar + kChd3 + kRel;
+    const std::string file4 = std::string(kHead) + kPar + kChd4 + kRest4 + kRels4;
+
+    // The printed form is the file's lines, trimmed by the transcript reader,
+    // plus the agent's summary line.
+    auto printed = [](const std::string& file, const char* tail) {
+        std::vector<std::string> out;
+        std::istringstream in(file);
+        std::string l;
+        while (std::getline(in, l)) {
+            const auto a = l.find_first_not_of(' ');
+            out.push_back(a == std::string::npos ? std::string() : l.substr(a));
+        }
+        out.push_back(tail);
+        return out;
+    };
+    static constexpr std::array<const char*, 7> kT5 = {{
+        "AGENT MERMAID: MERMAID has no interactive mode yet (phase A2); give its arguments: AGENT MERMAID <alias> | ALL  [TO <file.mmd>].",
+        "AGENT MERMAID: no open table with alias 'NOSUCH'.",
+        "AGENT MERMAID: charts of table data are phase A2; A1 draws the ER diagram.",
+        "AGENT MERMAID: APPLY is for agents that change things; MERMAID only produces output.",
+        "AGENT MERMAID: TO needs a file name: AGENT MERMAID <alias> | ALL TO <file.mmd>.",
+        "AGENT CLEANUP: CLEANUP is proposed, not built yet (phase A3).",
+        "AGENT NOSUCH: no agent named 'NOSUCH'; AGENT LIST shows them."
+    }};
+    static constexpr std::array<const char*, 1> kT6 = {{
+        "AGENT LIST: 2 agent row(s) written to SYSAGENT.dbf"
+    }};
+    static constexpr std::array<const char*, 5> kT7 = {{
+        "AGENT_ID | CLASSES | EFFECT | STATUS",
+        "CLEANUP | - | CHANGE | proposed",
+        "MERMAID | INLINE | PRODUCE | active",
+        "2 row(s) selected.",
+        "SQLSEL: ORDER BY AGENT_ID ASC -- materialized sort over 2 matching row(s)."
+    }};
+    static constexpr std::array<const char*, 9> kT8 = {{
+        "MERMAID INLINE F OK 2",
+        "MERMAID INLINE F OK 5",
+        "MERMAID INTERACTIVE F REFUSED 0",
+        "MERMAID INLINE F REFUSED 0",
+        "MERMAID INLINE F REFUSED 0",
+        "MERMAID INLINE T REFUSED 0",
+        "MERMAID INLINE F REFUSED 0",
+        "CLEANUP INLINE F REFUSED 0",
+        "NOSUCH INLINE F REFUSED 0"
+    }};
+
+    if (!require_exact_transcript_block(transcript, "AGENT_MERMAID", "AGM-T1", kT1) ||
+        !require_exact_transcript_block(transcript, "AGENT_MERMAID", "AGM-T2", kT2) ||
+        !require_exact_transcript_block(transcript, "AGENT_MERMAID", "AGM-T5", kT5) ||
+        !require_exact_transcript_block(transcript, "AGENT_MERMAID", "AGM-T6", kT6) ||
+        !require_exact_transcript_block(transcript, "AGENT_MERMAID", "AGM-T7", kT7) ||
+        !require_exact_transcript_block(transcript, "AGENT_MERMAID", "AGM-T8", kT8)) {
+        return false;
+    }
+
+    struct Diagram { const char* marker; const std::string* file; const char* name; const char* tail; };
+    const Diagram diagrams[] = {
+        {"AGM-T3", &file3, "AGMPAR_er.mmd", "AGENT MERMAID: 2 table(s), 1 relation(s) written to AGMPAR_er.mmd"},
+        {"AGM-T4", &file4, "ALL_er.mmd",    "AGENT MERMAID: 5 table(s), 3 relation(s) written to ALL_er.mmd"},
+    };
+    for (const auto& d : diagrams) {
+        std::vector<std::string> actual;
+        std::string error;
+        if (!transcript_block(transcript, std::string(d.marker) + "-BEGIN",
+                              std::string(d.marker) + "-END", actual, error)) {
+            std::cout << "AGENT_MERMAID: FAIL -- " << error << "\n";
+            return false;
+        }
+        const std::vector<std::string> want = printed(*d.file, d.tail);
+        if (actual != want) {
+            std::cout << "AGENT_MERMAID: FAIL -- " << d.marker << " printed diagram differs (expected "
+                      << want.size() << " line(s), got " << actual.size() << ")\n";
+            for (std::size_t i = 0; i < want.size() && i < actual.size(); ++i) {
+                if (want[i] != actual[i]) {
+                    std::cout << "  expected: " << want[i] << "\n  actual  : " << actual[i] << "\n";
+                    break;
+                }
+            }
+            return false;
+        }
+        const std::filesystem::path p = cli::agents::home() / d.name;
+        std::ifstream f(p, std::ios::binary);
+        std::ostringstream body;
+        body << f.rdbuf();
+        if (!f || body.str() != *d.file) {
+            std::cout << "AGENT_MERMAID: FAIL -- " << d.marker << " file " << p.filename().string()
+                      << (f ? " differs from the expected Mermaid text byte for byte" : " was not written") << "\n";
+            return false;
+        }
+    }
+    std::cout << "AGENT_MERMAID: PASS -- registry, DESCRIBE AGENT, 2 diagrams (text and file), 7 refusals, SYSAGENT, 9 run-log rows\n";
+    return true;
+}
+
 bool validate_field_reports(const std::string& transcript)
 {
     // FIELDS: header, divider, one row per field.
@@ -9098,6 +9275,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_transform_picture(transcript);
         case RegressionValidator::FieldReportsV1:
             return validate_field_reports(transcript);
+        case RegressionValidator::AgentMermaidV1:
+            return validate_agent_mermaid(transcript);
         case RegressionValidator::DtschemaWriteV1:
             return validate_dtschema_write(transcript);
         case RegressionValidator::DtschemaEngineV1:
