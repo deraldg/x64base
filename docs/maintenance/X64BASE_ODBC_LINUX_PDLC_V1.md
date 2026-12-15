@@ -2,7 +2,7 @@
 
 Date: 2026-12-14 (Pacific). Status: **Rulings LX-a..LX-o APPROVED 2026-12-14
 ~9:51 PM PT, all as recommended (owner: "I accept your recommendations to
-accellerate this part"). L1 (PR 223) and L2 (PR 224) merged, Windows gates PASS; L3 in review.**
+accellerate this part"). L1 (PR 223) and L2 (PR 224) merged, Windows gates PASS; L3 (PR 250) merged; L4 in review. Joint Windows+Linux release 0.3.8 after comparison testing.**
 Owner: member.derald. Steward: member.ai.claude.cowork.
 Program: project.x64base.odbc, lane `linux_unixodbc`. Parent lane: AIF-177
 (`docs/maintenance/X64BASE_ODBC_PDLC_V1.md`). Claim:
@@ -175,7 +175,7 @@ risk_class: medium (text encoding is silent when wrong); no data mutation in thi
 source_path: docs/maintenance/X64BASE_ODBC_LINUX_PDLC_V1.md
 next_gate: L3 WSL + Windows check (rulings LX-a..LX-o approved 2026-12-14 PT)
 owner: member.derald
-status: rulings approved; L1 and L2 merged (Windows gates PASS 2026-12-14); L3 in review
+status: rulings approved; L1 and L2 merged (Windows gates PASS 2026-12-14); L3 merged; L4 in review
 
 ---
 
@@ -303,6 +303,39 @@ Findings on the way (co-development):
 Still open for the L3 gate: the same two presets on WSL (Grimwood), and the
 Windows build of the shared `connection_test.cpp` (MSVC).
 
+**L4 status (2026-12-15 PT):** the oracle runs on Linux (cloud: Ubuntu 24.04,
+PowerShell 7.7.1, unixODBC 2.3.12, pyodbc 5.5.0). The same harness and the same
+`probes.psd1` run on both platforms: `OdbcProbe.cs` resolves `odbc32.dll` to
+`libodbc.so.2` (NativeLibrary resolver), the runner registers the driver in a
+temporary `ODBCSYSINI` directory (libc `setenv`; .NET's environment copy is not
+what libodbc reads), and `Invoke-OdbcInspection.ps1` / `Invoke-OdbcRegression.ps1`
+build with Ninja and take `-CliExe` for the Linux CLI. A probe's `Linux = @{...}`
+replaces Want / ExpectedRed / Known on Linux only (a documented platform row,
+never a silent pass). New `tools/odbc_inspect/clients/linux_clients_check.py`:
+pyodbc (DRIVER= and DSN=), `isql` and `iusql` against the Cascade SQLite oracle.
+Measured:
+- nolmdb: `Invoke-OdbcRegression.ps1 -Flavors nolmdb` (build + ctest + matrix)
+  gate PASS: PASS 237, EXPECTED-RED 3, KNOWN-GAP 2, FAIL 0, SKIP 2.
+- lmdb (system shared liblmdb, see L3): gate PASS: PASS 243, EXPECTED-RED 3,
+  KNOWN-GAP 2, FAIL 0, SKIP 3.
+- Cascade: 43/43 row counts and the GL totals match SQLite through the probe
+  matrix, pyodbc (both connection styles), isql and iusql: 8/8 both flavors.
+Platform rows:
+- SKIP: `write.network-share`, `wm12.remote-lock-respected-unc`,
+  `lmdb.share-refused` (UNC paths are a Windows feature).
+- PASS instead of Windows' EXPECTED-RED: `cli.memo-accented-ansi-then-odbc`
+  (the Linux ANSI code page is UTF-8, so the CLI writes UTF-8 memo bytes).
+- **KNOWN-GAP, a real finding: `lock.pack-during-txn`, `lock.zap-during-txn`.**
+  On Windows the CLI's PACK/ZAP fails because the OS will not rename a file the
+  driver holds open. Linux renames it, so PACK/ZAP runs inside the open ODBC
+  transaction; COMMIT then returns SQL_SUCCESS but the staged update is lost and
+  memo objects are rewritten (copy-on-write FAIL). The engine has no lock rule
+  that refuses PACK/ZAP while another process holds a write transaction; Windows
+  was protected only by file sharing. Fix belongs to the engine core (owner scope
+  check), not to this lane.
+Still open for the L4 gate: the same run on WSL with the vcpkg lmdb preset, and
+the Windows run of the shared harness (counts unchanged).
+
 L1 and L2 are refactors with an unchanged-behavior gate on Windows; they can be
 reviewed as two small PRs. L3 is the first PR that adds a platform.
 
@@ -386,7 +419,7 @@ flowchart LR
 | LX-h | Distribution | tarball + `install.sh` / `.deb`/`.rpm` / both | **Tarball + `install.sh` + `odbcinst.ini` template** first; native packages later if users ask. |
 | LX-i | Harness on Linux | reuse PowerShell probes / new Python runner / both | **Both: the PowerShell runner keeps one probe list; pyodbc is the independent client.** |
 | LX-j | Where Linux tests run | cloud + WSL by hand / also CI | **Cloud and WSL by hand through L4; add an `ubuntu-24.04` CI job under AIF-191 once development CI is on.** |
-| LX-k | Version line | one version for both OSes / separate | **One version**: the first release that ships Linux is the next minor (0.4.0), both OSes, both flavors. |
+| LX-k | Version line | one version for both OSes / separate | **One version**: the first release that ships Linux is the next minor (0.4.0), both OSes, both flavors. 2026-12-15 PT owner: Windows ODBC and unixODBC stay in sync (same version, same features, released together) after comparison testing; agreed with the AIF-177 release thread: the first joint release is **0.3.8** (0.3.7 + SQL_C_WCHAR parameter writes + Linux). |
 | LX-l | License of the Linux driver | same as Windows driver / other | **Same as the Windows driver (the tree's GPLv3)**; no new terms. unixODBC is LGPL and only linked dynamically. |
 | LX-m | `widen()` Latin-1 vs MW1 code page (section 3.6) | fix here / hand to AIF-177 | **Hand to AIF-177**; Linux keeps exact parity with Windows meanwhile. **FIXED in ODBC 0.3.6 (2026-12-15 PT, owner "fix it")**: engine text crosses through `x64odbc_platform::ansi_to_utf16` (CP_ACP on Windows, Windows-1252 on Linux). |
 | LX-n | AIF-186 lane `odbc_linux` and ruling M-j | keep in AIF-186 / serve from AIF-203 | **Served by AIF-203**; s390x driver becomes L6 here, after AIF-186 M5. M-j stands as written. |
