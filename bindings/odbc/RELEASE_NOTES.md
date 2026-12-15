@@ -2,12 +2,14 @@
 
 Experimental. No installer; see `docs/manuals/user/odbc.md`, section 2.
 
-## 0.3.6 nolmdb and lmdb -- release candidate 2026-12-15 (tags `odbc-v0.3.6-nolmdb`, `odbc-v0.3.6-lmdb` when published)
+## 0.3.6 nolmdb and lmdb -- 2026-12-15 (tags `odbc-v0.3.6-nolmdb`, `odbc-v0.3.6-lmdb`)
 
-Owner ask 2026-12-15 PT ("we need a new odbc"), cut from development
-b19977499 without waiting for result-set labels (AIF-201 U5b, a later
-release). Grimwood, b19977499, before the version bump: ODBC_DRIVER regression
-PASS both flavors (nolmdb 240, lmdb 248, 0 FAIL).
+Owner ask 2026-12-15 PT ("we need a new odbc"), built from development
+6e51c5127 (the code-page fix merged; owner "fix it") without waiting for
+result-set labels (AIF-201 U5b, a later release). Grimwood, 6e51c5127:
+ODBC_DRIVER regression PASS both flavors (nolmdb 240, lmdb 248, 0 FAIL),
+driver CTest 6/6, odbc_text_test PASS (parity with MultiByteToWideChar for
+UTF-8 and 1252), 43/43 Cascade row counts match, GL journal balances.
 
 **Changed: SQLSEL INSERT and COMMIT through the driver are faster (same rows).**
 The driver compiles the CLI's SQL core, so it carries the bulk-write lane
