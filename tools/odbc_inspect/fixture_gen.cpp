@@ -27,7 +27,7 @@
 #include "cnx/cnx.hpp"
 #include "xindex/attach.hpp"
 #include "xindex/index_manager.hpp"
-#include "session.hpp"
+#include "session/session.hpp"
 #include <sstream>
 #include <filesystem>
 #include <fstream>

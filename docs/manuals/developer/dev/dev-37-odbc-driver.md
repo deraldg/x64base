@@ -21,8 +21,8 @@ this chapter is the inside.
 
 **This chapter was written from the source and from fresh measurements, not
 from memory.** Every path, line and ruling below was read out of
-`bindings/odbc/src/driver.cpp`, `bindings/odbc/src/session.cpp`,
-`bindings/odbc/include/session.hpp`, `bindings/odbc/CMakeLists.txt`,
+`bindings/odbc/src/driver.cpp`, `src/session/session.cpp`,
+`include/session/session.hpp`, `bindings/odbc/CMakeLists.txt`,
 `bindings/odbc/RELEASE_NOTES.md`, `cmake/X64baseSqlselCore.cmake`,
 `include/sqlsel/dml_context.hpp`, `include/sqlsel/select_context.hpp`,
 `include/xbase_locks.hpp`, `src/cli/sqlsel_statement.cpp`,
@@ -82,8 +82,11 @@ table; the connection handle owns a `Session`. The seams worth knowing:
   column, shared by `SQLDescribeColW`, `SQLColAttributeW` and `SQLColumnsW` so
   the three cannot disagree.
 
-**2.2 The session: `bindings/odbc/include/session.hpp`,
-`bindings/odbc/src/session.cpp`.** `odbc::Session` (`session.hpp:46`) is one
+**2.2 The session: `include/session/session.hpp`,
+`src/session/session.cpp`** (moved from `bindings/odbc/` by AIF-203 L1 into
+the shared library `x64base_session`, `cmake/X64baseSession.cmake`, which the
+JDBC server `x64base_sqld` will link too; same code and line numbers).
+`odbc::Session` (`session.hpp:46`) is one
 connection's view of a data root. It owns cursors; callers never see a
 `DbArea`. Per connection it holds a `sqlsel::SelectContext` and its own
 `sqlsel::DmlContextPtr` (`session.cpp:109`, `:122`), created at

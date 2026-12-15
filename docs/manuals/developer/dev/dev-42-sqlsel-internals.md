@@ -125,7 +125,7 @@ code path the clause shape selects; there is no cost model.
 | --- | --- | --- |
 | `try_execute_statement` | `:6471` | `cmd_SQL_SELECT` (`src/cli/cmd_sql_select.cpp:197`) |
 | `execute_dml_statement(const std::string&)` | `:6440` | the line above; anything that is not DML or transaction control returns NotAStatement |
-| `execute_dml_statement(DmlContext&, ...)` | `:6465` | ODBC (`bindings/odbc/src/session.cpp:538`, `:569`, `:572`) |
+| `execute_dml_statement(DmlContext&, ...)` | `:6465` | ODBC (`src/session/session.cpp:538`, `:569`, `:572`) |
 | `try_execute_select` | `:6260` (CLI wrapper `:6348`) | the statement path |
 | `execute_select(const SelectContext&, ...)` | `:6318` | ODBC (`session.cpp:738`), `REGRESSION SQLCONTEXT` |
 | `create_dml_context` | `:4625`, `:4632` | ODBC |

@@ -38,7 +38,7 @@ set(X64BASE_ODBC_TEST_HOOKS ON CACHE BOOL "Compile the commit's test-only crash 
 add_subdirectory("${ODBC_INSPECT_ROOT}/bindings/odbc" "${CMAKE_BINARY_DIR}/odbc")
 
 add_executable(odbc_inspect_fixture fixture_gen.cpp)
-target_link_libraries(odbc_inspect_fixture PRIVATE xbase memo xindex odbc_session_spike)
+target_link_libraries(odbc_inspect_fixture PRIVATE xbase memo xindex x64base_session)
 # Same ABI-relevant settings bindings/odbc applies directory-wide (DbArea layout
 # depends on them); repeated here because directory settings do not propagate up.
 target_compile_features(odbc_inspect_fixture PRIVATE cxx_std_20)
