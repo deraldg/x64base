@@ -78,6 +78,7 @@ struct Handle {
     bool access_read_only = false;
     // WM-11: on a statement, each result column's base table (SELECT only).
     std::vector<std::string> base_tables;
+    std::vector<std::string> labels;   // AIF-201 U5b: stored captions, per column ("" = none)
     // 0.3.3: h.result is a catalog result set (SQLTables, SQLColumns...),
     // whose columns carry an exact nullable flag.
     bool catalog_result = false;
@@ -393,7 +394,7 @@ X64_ODBC_API SQLFreeStmt(SQLHSTMT id, SQLUSMALLINT option) {
     DriverTrace trace("SQLFreeStmt",SQL_HANDLE_STMT,id);
     if (option == SQL_DROP) return SQLFreeHandle(SQL_HANDLE_STMT,id);
     return call(id,SQL_HANDLE_STMT,[&](Handle& h) -> SQLRETURN {
-        if (option == SQL_CLOSE) { h.result={}; h.base_tables.clear(); h.described_only=false; h.next_row=0; h.current_row=size_t(-1); h.offsets.clear(); h.need_data=false; return SQL_SUCCESS; }
+        if (option == SQL_CLOSE) { h.result={}; h.base_tables.clear(); h.labels.clear(); h.described_only=false; h.next_row=0; h.current_row=size_t(-1); h.offsets.clear(); h.need_data=false; return SQL_SUCCESS; }
         if (option == SQL_UNBIND) { h.bindings.clear(); return SQL_SUCCESS; }
         if (option == SQL_RESET_PARAMS) { h.params.clear(); h.need_data=false; return SQL_SUCCESS; }
         return fail(&h,"HY092",u"Invalid statement cleanup option");
@@ -1238,7 +1239,7 @@ void catalog_row(sqlsel::QueryResult& r, std::vector<CatalogCell> cells) {
 }
 SQLRETURN open_catalog(Handle& h, sqlsel::QueryResult&& r) {
     r.ok=true;
-    h.result=std::move(r); h.base_tables.clear(); h.catalog_result=true; h.next_row=0; h.current_row=size_t(-1); h.offsets.clear();
+    h.result=std::move(r); h.base_tables.clear(); h.labels.clear(); h.catalog_result=true; h.next_row=0; h.current_row=size_t(-1); h.offsets.clear();
     return h.diagnostics.empty() ? SQL_SUCCESS : SQL_SUCCESS_WITH_INFO;
 }
 x64odbc::Session* catalog_session(Handle& h) {
@@ -1307,7 +1308,13 @@ X64_ODBC_API SQLColAttributeW(SQLHSTMT id, SQLUSMALLINT column, SQLUSMALLINT fie
         const auto& c=h.result.columns[column-1];
         const auto f=result_facts(h,column-1);
         switch (field) {
-        case SQL_DESC_NAME: case SQL_COLUMN_NAME: case SQL_DESC_LABEL: return put_text(result_label(c));
+        case SQL_DESC_NAME: case SQL_COLUMN_NAME: return put_text(result_label(c));
+        // AIF-201 U5b: LABEL is the column's title. A stored caption when the
+        // column copies a field that has one (Session::last_select_labels),
+        // else the name, as ODBC says a column with no label reports.
+        case SQL_DESC_LABEL:
+            if (column<=h.labels.size() && !h.labels[column-1].empty()) return put_text(widen(h.labels[column-1]));
+            return put_text(result_label(c));
         case SQL_DESC_BASE_COLUMN_NAME: return put_text(widen(c.field.empty() ? c.name : c.field));
         case SQL_DESC_TABLE_NAME: case SQL_DESC_BASE_TABLE_NAME: return put_text(widen(base_table(h,column)));
         case SQL_DESC_SCHEMA_NAME: case SQL_DESC_CATALOG_NAME: return put_text(u"");
@@ -2121,7 +2128,7 @@ X64_ODBC_API SQLExecDirectW(SQLHSTMT id, SQLWCHAR* input, SQLINTEGER length) {
         auto* dbc=find(h.parent,SQL_HANDLE_DBC);
         if(!dbc || !dbc->session) return fail(&h,"08003",u"Connection is not open");
         if(h.result.ok && !h.described_only) return fail(&h,"24000",u"Close the active cursor before executing again");
-        if(h.described_only) { h.result={}; h.base_tables.clear(); h.described_only=false; }
+        if(h.described_only) { h.result={}; h.base_tables.clear(); h.labels.clear(); h.described_only=false; }
         if(!input) return fail(&h,"HY009",u"Null SQL text");
         if(length<0 && length!=SQL_NTS) return fail(&h,"HY090",u"Invalid SQL length");
         const size_t n=length==SQL_NTS ? x64text::sql_len(input) : static_cast<size_t>(length);
@@ -2188,6 +2195,7 @@ X64_ODBC_API SQLExecDirectW(SQLHSTMT id, SQLWCHAR* input, SQLINTEGER length) {
         fit_numeric_columns(result.rows);
         h.result=std::move(result.rows); h.next_row=0; h.current_row=size_t(-1); h.offsets.clear();
         h.base_tables=dbc->session->last_select_base_tables();
+        h.labels=dbc->session->last_select_labels();
         h.catalog_result=false;
         for(const auto& d:result.diagnostics) if(!d.is_error())
             h.diagnostics.push_back({d.sqlstate(),x64odbc_platform::ansi_to_utf16(d.text)});
@@ -2197,7 +2205,7 @@ X64_ODBC_API SQLExecDirectW(SQLHSTMT id, SQLWCHAR* input, SQLINTEGER length) {
 X64_ODBC_API SQLPrepareW(SQLHSTMT id, SQLWCHAR* input, SQLINTEGER length) {
     return call(id,SQL_HANDLE_STMT,[&](Handle& h)->SQLRETURN {
         if(h.result.ok && !h.described_only) return fail(&h,"24000",u"Close the active cursor before preparing");
-        if(h.described_only) { h.result={}; h.base_tables.clear(); h.described_only=false; }
+        if(h.described_only) { h.result={}; h.base_tables.clear(); h.labels.clear(); h.described_only=false; }
         h.prepared_sql.clear();
         if(!input) return fail(&h,"HY009",u"Null SQL text");
         if(length<0 && length!=SQL_NTS) return fail(&h,"HY090",u"Invalid SQL length");
@@ -2315,7 +2323,7 @@ void describe_prepared(SQLHSTMT id, Handle& h) {
         h.result.rows.clear(); h.next_row=0; h.current_row=size_t(-1); h.offsets.clear();
         h.described_only=true;
     } else {
-        h.result={}; h.base_tables.clear();
+        h.result={}; h.base_tables.clear(); h.labels.clear();
     }
 }
 X64_ODBC_API SQLNumResultCols(SQLHSTMT id, SQLSMALLINT* count) {
@@ -2421,7 +2429,7 @@ X64_ODBC_API SQLGetData(SQLHSTMT id, SQLUSMALLINT column, SQLSMALLINT type, SQLP
 X64_ODBC_API SQLCloseCursor(SQLHSTMT id) {
     return call(id,SQL_HANDLE_STMT,[&](Handle& h)->SQLRETURN {
         if(!h.result.ok) return fail(&h,"24000",u"No open cursor");
-        h.result={}; h.base_tables.clear(); h.current_row=size_t(-1); h.next_row=0; h.offsets.clear(); return SQL_SUCCESS;
+        h.result={}; h.base_tables.clear(); h.labels.clear(); h.current_row=size_t(-1); h.next_row=0; h.offsets.clear(); return SQL_SUCCESS;
     });
 }
 X64_ODBC_API SQLRowCount(SQLHSTMT id, SQLLEN* count) {
@@ -2434,6 +2442,6 @@ X64_ODBC_API SQLRowCount(SQLHSTMT id, SQLLEN* count) {
 }
 X64_ODBC_API SQLMoreResults(SQLHSTMT id) {
     return call(id,SQL_HANDLE_STMT,[&](Handle& h)->SQLRETURN {
-        h.result={}; h.base_tables.clear(); h.current_row=size_t(-1); h.next_row=0; h.offsets.clear(); return SQL_NO_DATA;
+        h.result={}; h.base_tables.clear(); h.labels.clear(); h.current_row=size_t(-1); h.next_row=0; h.offsets.clear(); return SQL_NO_DATA;
     });
 }
