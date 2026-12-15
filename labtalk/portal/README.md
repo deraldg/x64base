@@ -116,6 +116,9 @@ in git, and `tests/test_launcher_paths_tracked.py` fails if one is not):
 | WSL Build DotTalk++ | `wsl_build_dottalkpp.sh` | WSL |
 | WSL DotTalk++ CLI | `datarun_wsl.sh` | WSL |
 | WSL DotTalk++ Runtime | `wslrun.sh` | WSL |
+| AI views + maintenance console (:3000) | `start-ai.ps1` | PowerShell |
+| Campus services status | `campus.ps1` | PowerShell |
+| x64base.com dev site (localhost:3000; needs D:\dev\x64base-site) | `start-localhost.ps1` | PowerShell |
 
 All paths are relative to the repository root. Aliases that only forward to
 another launcher (`wb.run.ps1` -> `run-wb.ps1`, `run-cli.ps1` beside
