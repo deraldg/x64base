@@ -29,6 +29,7 @@
 //   DESCRIBE [<alias>] AS JSON
 //   DESCRIBE [<alias>] AS TEXT
 //   DESCRIBE [<alias>] AS TABLE <out.dbf>
+//   DESCRIBE AGENT <name> [AS JSON]
 //   DESCRIBE USAGE
 //
 // notes:
@@ -71,6 +72,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include "cli/agents.hpp"
 #include "cli/command_output.hpp"
 #include "cli/display_catalog.hpp"
 #include "cli/field_display.hpp"
@@ -111,6 +113,7 @@ void print_describe_usage()
     cli::cmdout::print_line("  DESCRIBE [<alias>] AS TEXT   the report (default)");
     cli::cmdout::print_line("  DESCRIBE [<alias>] AS TABLE <out.dbf>   one row per field, as an X64 table");
     cli::cmdout::print_line("                               (a relative path lands under TMP; never overwrites)");
+    cli::cmdout::print_line("  DESCRIBE AGENT <name> [AS JSON]   an agent object's contract (AIF-204)");
     cli::cmdout::print_line("  DESCRIBE USAGE               this text");
     cli::cmdout::print_line("Notes:");
     cli::cmdout::print_line("  - Facts (type, length, decimals, null, key) are the table's own and are never overridden.");
@@ -300,6 +303,16 @@ void cmd_DESCRIBE(xbase::DbArea& area, std::istringstream& is)
             refuse("FIT is not available yet (phase D3 of the describe contract).");
             return;
         }
+    }
+
+    // AIF-204: DESCRIBE AGENT <name> describes an agent object (agent_v1).
+    if (tok.size() == 2 && desc_upper(tok[0]) == "AGENT") {
+        if (!table_out.empty()) {
+            refuse("AS TABLE is for tables; AGENT LIST AS TABLE writes the agent catalog.");
+            return;
+        }
+        cli::agents::describe(tok[1], as_json);
+        return;
     }
 
     if (tok.size() > 1) {
