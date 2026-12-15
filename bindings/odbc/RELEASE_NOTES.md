@@ -2,7 +2,57 @@
 
 Experimental. No installer; see `docs/manuals/user/odbc.md`, section 2.
 
-## 0.3.7 release candidate (not yet tagged)
+## 0.3.8 release candidate -- Windows and Linux together (not yet tagged)
+
+Owner rulings 2026-12-15 PT: the Windows driver and the Linux (unixODBC)
+driver are released together, with one version number and the same features,
+after the engine comparison tests ("we want them but after testing and also
+sync odbc and unix_odbc"). 0.3.7 was built and installed for those tests but
+never tagged; 0.3.8 is 0.3.7 plus the two items below, so its notes follow
+here. Grimwood results go here when the release is cut.
+
+**Added: a Linux driver** (AIF-203, phases L1-L4, PRs 223, 224, 250, 251).
+`libx64base_odbc.so` (nolmdb) and `libx64base_odbc_lmdb.so` (lmdb), built for
+unixODBC 2.3.12 (`cmake --preset odbc-linux` / `odbc-linux-lmdb` in
+`bindings/odbc`), exporting exactly the entry points of `driver.def`. Same
+source as the Windows DLL: the same SQL core, the same probes. Platform rows,
+measured: Linux has no ANSI code page, so engine text and C fields are
+Windows-1252 (the code page the tables are written in on Windows); unixODBC
+refuses a descriptor read of the row descriptor before the statement is
+prepared (`HY007`), which the Windows Driver Manager passes through; network
+share (UNC) probes do not apply. Evidence: driver CTest 7/7 in both flavors
+(cloud Ubuntu 24.04, g++ 13.3) and in Grimwood's WSL (nolmdb); the shared
+probe matrix on Linux (nolmdb and lmdb, 0 FAIL); pyodbc, isql and iusql against
+the Cascade ERP oracle 8/8.
+
+**Added: Unicode text parameters (SQL_C_WCHAR) with characters above
+U+007F** (AIF-177 MW1, the write side of the 0.3.7 read rule). Until 0.3.7
+such a parameter was refused with 22018. Now:
+
+- stored into a memo field, it is written as UTF-8 and reads back unchanged
+  (`write.memo-wchar-nonascii`, which was expected-red);
+- stored into a character (C) field, it is written in the ANSI code page
+  (Windows-1252 on Linux), the code page a C field is read in since 0.3.7
+  (`write.char-wchar-nonascii`, `write.char-wchar-insert`);
+- in a WHERE, or inside an expression, it is ANSI-code-page text, so it
+  matches an accented C field (`params.wchar-nonascii-where`,
+  `write.wchar-in-expression`);
+- a character the code page cannot hold (for example Chinese text into a C
+  field) is refused with 22018 and nothing is written -- never stored as a
+  question mark or a best-fit look-alike (`write.char-wchar-unencodable`,
+  `params.wchar-unencodable-where`). A memo field takes any Unicode text.
+
+How: the driver cannot see which column a parameter feeds (parameters are
+bound into the SQL text), so a value that is stored travels beside the SQL,
+the way binary parameters do since WM-10b, and the SQL core's store step
+picks UTF-8 or the code page once it knows the target column
+(`sqlsel::WideTextScope`). Guard: odbc_text_boundary checks the Windows-1252
+write table both ways for all 256 bytes, UTF-16 to UTF-8, and refusals of
+lone surrogates; on Windows it also checks the write table against
+WideCharToMultiByte(1252). SQL_C_CHAR parameters are unchanged: their bytes
+are taken as the client's code page, as before.
+
+## 0.3.7 (built and installed for the comparison tests, never tagged; folded into 0.3.8)
 
 Comparison-readiness release (owner card 2026-12-15 PT "Rounds 1-4, then
 freeze"): the build every engine comparison runs on. Built from development

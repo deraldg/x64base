@@ -1753,7 +1753,10 @@ SQLSMALLINT default_c_type(SQLSMALLINT sql) {
     }
 }
 struct ParamValue {
-    enum Kind { Null, Text, Integer, Real, Date, Bit, Bytes, Timestamp } kind=Null;
+    // 0.3.8: Wide = SQL_C_WCHAR text with a character above U+007F, kept as
+    // UTF-16 in `wide` until bind_markers knows where the value goes.
+    enum Kind { Null, Text, Integer, Real, Date, Bit, Bytes, Timestamp, Wide } kind=Null;
+    x64text::wtext wide;
     std::string text; long long integer=0; double real=0; int y=0,m=0,d=0; bool bit=false;
     int hh=0,mi=0,ss=0; unsigned long fraction=0;   // WM-11: Timestamp
 };
@@ -1794,11 +1797,16 @@ bool read_param(Handle& h, SQLUSMALLINT number, const ParamBinding& b, ParamValu
         if (ind==SQL_NTS) { const size_t cap=b.buffer_length>0 ? size_t(b.buffer_length)/sizeof(SQLWCHAR) : size_t(INT32_MAX); while (n<cap && p[n]) ++n; }
         else if (ind<0 || ind%SQLLEN(sizeof(SQLWCHAR))) { fail(&h,"HY090",(u"Invalid parameter length"+where).c_str()); return false; }
         else n=size_t(ind)/sizeof(SQLWCHAR);
-        v.kind=ParamValue::Text;
-        for (size_t i=0;i<n;++i) {
-            if (p[i]>127) { fail(&h,"22018",(u"Non-ASCII text encoding is not defined by this slice"+where).c_str()); return false; }
-            v.text+=static_cast<char>(p[i]);
+        // 0.3.8 (MW1): a value with a character above U+007F is no longer
+        // refused here (22018 until 0.3.7). It stays UTF-16 until bind_markers
+        // knows where it goes; SQLWCHAR units become UTF-16 first (iODBC's are
+        // four bytes).
+        const auto text16=x64text::from_sql(p,n);
+        if (std::any_of(text16.begin(),text16.end(),[](x64text::wch c){return c>127;})) {
+            v.kind=ParamValue::Wide; v.wide=text16; break;
         }
+        v.kind=ParamValue::Text;
+        v.text.assign(text16.begin(),text16.end());
         break;
     }
     case SQL_C_SLONG: case SQL_C_LONG: v.kind=ParamValue::Integer; v.integer=*static_cast<const SQLINTEGER*>(value); break;
@@ -1885,7 +1893,11 @@ bool timestamp_text(const ParamValue& v, std::string& out) {
 // Renders one value for the marker's declared SQL type. Returns false after fail().
 // WM-10b: bytes do not become a literal. They are kept in `bytes` and the
 // SQL gets the core's token for them (sqlsel::byte_value_token).
-struct ByteValues { std::string prefix; std::vector<std::string> values; };
+struct ByteValues {
+    std::string prefix; std::vector<std::string> values;
+    // 0.3.8: Unicode text values (sqlsel::WideTextScope), their own prefix.
+    std::string wide_prefix; std::vector<sqlsel::WideTextValue> wide;
+};
 bool render_param(Handle& h, SQLUSMALLINT number, SQLSMALLINT sql, const ParamValue& v, std::string& out,
                   ByteValues& bytes) {
     const auto where=u" (parameter "+x64text::number(number)+u")";
@@ -1997,6 +2009,7 @@ size_t top_level_where(const std::string& sql) {
     return std::string::npos;
 }
 std::string leading_verb(const std::string& sql);
+std::string new_wide_prefix();
 bool bind_markers(Handle& h, std::string& sql, ByteValues& bytes) {
     const auto markers=marker_positions(sql);
     if (markers.empty()) return true;
@@ -2016,6 +2029,53 @@ bool bind_markers(Handle& h, std::string& sql, ByteValues& bytes) {
         if (v.kind==ParamValue::Bytes && !(verb=="INSERT" || (verb=="UPDATE" && markers[i]<where_at))) {
             fail(&h,"07006",(u"A binary parameter is accepted only as a value INSERT or UPDATE stores (parameter "+x64text::number(number)+u")").c_str());
             return false;
+        }
+        if (v.kind==ParamValue::Wide) {
+            // 0.3.8 (MW1). Where a value is stored and the parameter is text,
+            // the store step picks the bytes by the target column (memo UTF-8,
+            // C field ANSI code page); the SQL carries a token for it. Anywhere
+            // else (a WHERE, a number, a date) the value is the ANSI code page,
+            // which is how a C field compares and reads back.
+            // Only a marker that IS the stored value -- after '=' / '(' / ',' and
+            // before ',' / ')' / the WHERE / the end -- carries the token; one
+            // inside an expression (UPPER(?), ? || 'x') becomes ANSI text, as
+            // in a WHERE, since the expression has to see the characters.
+            const auto prev=sql.find_last_not_of(" \t\r\n",markers[i]? markers[i]-1 : 0);
+            const auto next=sql.find_first_not_of(" \t\r\n",markers[i]+1);
+            bool opens_values=false;   // '(' right after VALUES
+            if (prev!=std::string::npos && sql[prev]=='(' && prev>0) {
+                const auto k=sql.find_last_not_of(" \t\r\n",prev-1);
+                if (k!=std::string::npos && k>=5) {
+                    std::string w=sql.substr(k-5,6);
+                    for (auto& ch:w) ch=char(std::toupper(static_cast<unsigned char>(ch)));
+                    opens_values=w=="VALUES" && (k<6 || !std::isalnum(static_cast<unsigned char>(sql[k-6])));
+                }
+            }
+            const bool after=prev!=std::string::npos &&
+                (verb=="UPDATE" ? sql[prev]=='=' : (opens_values || sql[prev]==','));
+            const bool before=next==std::string::npos || next==where_at || sql[next]==';' ||
+                (verb=="UPDATE" ? sql[next]==',' : (sql[next]==',' || sql[next]==')'));
+            const bool alone=markers[i]>0 && after && before;
+            const bool store=alone && (verb=="INSERT" || (verb=="UPDATE" && markers[i]<where_at));
+            sqlsel::WideTextValue w;
+            w.ansi_ok=x64odbc_platform::utf16_to_ansi(v.wide,w.ansi);
+            if (store && char_sql_type(it->second.sql_type)) {
+                if (!x64text::utf16_to_utf8(v.wide,w.utf8)) {
+                    fail(&h,"22018",(u"Unpaired surrogate in a Unicode parameter (parameter "+x64text::number(number)+u")").c_str());
+                    return false;
+                }
+                if (bytes.wide_prefix.empty()) bytes.wide_prefix=new_wide_prefix();
+                literal=text_literal(sqlsel::wide_text_token(bytes.wide_prefix,bytes.wide.size()));
+                bytes.wide.push_back(std::move(w));
+                out.append(sql,from,markers[i]-from); out+=' '; out+=literal; out+=' ';
+                from=markers[i]+1;
+                continue;
+            }
+            if (!w.ansi_ok) {
+                fail(&h,"22018",(u"The value has a character the ANSI code page cannot hold (parameter "+x64text::number(number)+u")").c_str());
+                return false;
+            }
+            v.kind=ParamValue::Text; v.text=std::move(w.ansi);
         }
         if (!render_param(h,number,it->second.sql_type,v,literal,bytes)) return false;
         out.append(sql,from,markers[i]-from); out+=' '; out+=literal; out+=' ';
@@ -2124,6 +2184,13 @@ std::string new_byte_prefix() {
                   static_cast<unsigned long long>(++counter));
     return std::string("\x1F" "x64bytes:")+buf+":";
 }
+// 0.3.8: as new_byte_prefix, for Unicode text tokens (a different word, so a
+// text token is never taken for bytes nor bytes for text).
+std::string new_wide_prefix() {
+    std::string p=new_byte_prefix();
+    p.replace(p.find("x64bytes"),8,"x64wtext");
+    return p;
+}
 // WM-10b: the size SQLPutData copies for a fixed-length C type, 0 for a
 // variable-length one (CHAR, WCHAR, BINARY).
 size_t fixed_c_size(SQLSMALLINT c) {
@@ -2184,6 +2251,7 @@ X64_ODBC_API SQLExecDirectW(SQLHSTMT id, SQLWCHAR* input, SQLINTEGER length) {
                 return fail(&h,"25006",u"The connection is read-only; ACCESS=READWRITE in the connection string allows writes");
             if(stacked(sql)) return fail(&h,"0A000",u"One statement per call");
             const sqlsel::ByteValueScope byte_scope(bytes.prefix,std::move(bytes.values));
+            const sqlsel::WideTextScope wide_scope(bytes.wide_prefix,std::move(bytes.wide));
             auto dml=dbc->session->execute_dml(sql);
             DriverTrace::note("result",dml.has_error() ? std::string("error") : std::to_string(dml.affected)+" rows");
             for(const auto& d:dml.diagnostics) if(d.is_error())

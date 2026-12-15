@@ -74,6 +74,36 @@ inline x64text::wtext ansi_to_utf16(std::string_view s) {
     return x64text::cp1252_to_utf16(s);
 }
 
+// ODBC 0.3.8: the inverse of ansi_to_utf16, for SQL_C_WCHAR parameters
+// written into C fields. False when a character has no byte in the code page
+// (the value is refused 22018, never stored as a best-fit or '?'). Windows asks
+// WideCharToMultiByte(CP_ACP) with no best fit; on a UTF-8 ACP (65001) the
+// strict UTF-8 rule applies. Linux uses the Windows-1252 table.
+inline bool utf16_to_ansi(const x64text::wtext& s, std::string& out) {
+    bool ascii = true;
+    for (const auto c : s) if (c > 0x7F) { ascii = false; break; }
+    if (ascii) { out.assign(s.begin(), s.end()); return true; }
+#ifdef _WIN32
+    if (s.size() <= 0x3FFFFFFF) {
+        const std::wstring w(s.begin(), s.end());   // wchar_t is 2 bytes here: unit for unit
+        const UINT cp = GetACP();
+        if (cp == CP_UTF8) return x64text::utf16_to_utf8(s, out);
+        BOOL used_default = FALSE;
+        const int n = WideCharToMultiByte(cp, WC_NO_BEST_FIT_CHARS, w.data(), static_cast<int>(w.size()),
+                                          nullptr, 0, nullptr, &used_default);
+        if (n > 0 && !used_default) {
+            out.assign(static_cast<std::size_t>(n), '\0');
+            used_default = FALSE;
+            WideCharToMultiByte(cp, WC_NO_BEST_FIT_CHARS, w.data(), static_cast<int>(w.size()),
+                                out.data(), n, nullptr, &used_default);
+            if (!used_default) return true;
+        }
+        if (n > 0) return false;
+    }
+#endif
+    return x64text::utf16_to_cp1252(s, out);
+}
+
 // Bits of a monotonic clock, to mix into a random seed.
 inline std::uint64_t clock_bits() noexcept {
     return static_cast<std::uint64_t>(std::chrono::steady_clock::now().time_since_epoch().count());
