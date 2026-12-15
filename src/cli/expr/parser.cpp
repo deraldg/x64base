@@ -9,6 +9,7 @@
 
 #include "cli/expr/parser.hpp"
 #include "cli/expr/eval.hpp"
+#include "cli/iso_datetime.hpp"
 #include <cctype>
 #include <optional>
 #include <string>
@@ -127,6 +128,18 @@ std::unique_ptr<Expr> Parser::nud(Token t) {
         if (!ok) throw ParseError{"DATE literal must be 'YYYY-MM-DD'"};
         return std::make_unique<LitDate>(v.substr(0, 4) + v.substr(5, 2) + v.substr(8, 2));
       }
+      // SQL TIMESTAMP 'YYYY-MM-DD hh:mm:ss[.fff][zone]' literal (OI-085). Same
+      // rules as SQL writes into a T field (UTC; an offset converts), except
+      // a non-zero fraction is kept for comparisons. DATETIME is a synonym.
+      if ((U == "TIMESTAMP" || U == "DATETIME") && m_lex.peek().kind == TokKind::String) {
+        const std::string v = m_lex.peek().lexeme;
+        m_lex.consume();
+        std::string stamp, why;
+        if (sqlsel::iso_compare_stamp(v, stamp, why) != sqlsel::IsoDatetime::Converted)
+          throw ParseError{"TIMESTAMP literal must be 'YYYY-MM-DD hh:mm:ss'" +
+                           (why.empty() ? std::string() : " (" + why + ")")};
+        return std::make_unique<LitDateTime>(stamp);
+      }
       // INTERVAL n DAY|MONTH|YEAR (or INTERVAL 'n' ...), for date +/- (round A).
       if (U == "INTERVAL" && (m_lex.peek().kind == TokKind::Number || m_lex.peek().kind == TokKind::String)) {
         const Token n = m_lex.peek();
@@ -207,6 +220,16 @@ std::unique_ptr<Expr> Parser::nud(Token t) {
               if (i != 4 && i != 7 && !std::isdigit(static_cast<unsigned char>(v[i]))) ok = false;
             if (!ok) throw ParseError{"CAST to DATE needs 'YYYY-MM-DD'"};
             return std::make_unique<LitDate>(v.substr(0, 4) + v.substr(5, 2) + v.substr(8, 2));
+          }
+          return value;
+        }
+        if (type == "TIMESTAMP" || type == "DATETIME") {
+          // OI-085: CAST('...' AS TIMESTAMP) on a literal is a TIMESTAMP literal.
+          if (auto* s = dynamic_cast<LitString*>(value.get())) {
+            std::string stamp, why;
+            if (sqlsel::iso_compare_stamp(s->v, stamp, why) != sqlsel::IsoDatetime::Converted)
+              throw ParseError{"CAST to TIMESTAMP needs 'YYYY-MM-DD hh:mm:ss'"};
+            return std::make_unique<LitDateTime>(stamp);
           }
           return value;
         }
@@ -326,6 +349,14 @@ std::unique_ptr<Expr> Parser::led(std::unique_ptr<Expr> left, Token op) {
           node->operand = std::move(left);
           node->pattern = expression(41);
           node->negated = neg;
+          if (is_word(m_lex.peek(), "ESCAPE")) {
+            m_lex.consume();
+            const Token e = m_lex.peek();
+            if (e.kind != TokKind::String || e.lexeme.size() != 1)
+              throw ParseError{"ESCAPE needs a one-character string, e.g. ESCAPE '!'"};
+            m_lex.consume();
+            node->escape = e.lexeme[0];
+          }
           return node;
         }
         if (is_word(word, "BETWEEN")) {

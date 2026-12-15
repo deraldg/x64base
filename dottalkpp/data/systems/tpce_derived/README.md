@@ -70,9 +70,12 @@ that differs in the kit version shows up there.
 
 ## Engine workarounds in the SQL (each logged)
 
-- T fields compare correctly only with 14-digit literals today: the engine side writes
-  `'20050103090000'`, DuckDB `TIMESTAMP '2005-01-03 09:00:00'` (OI-085).
-- Correlated EXISTS projects a column, not `1` (OI-086).
+None since 2026-12-15 (comparison readiness round 1, spec SQLSEL_STANDARD_SQL). Until then:
+
+- T fields compared correctly only with 14-digit literals, so the engine side wrote
+  `'20050103090000'` where DuckDB had `TIMESTAMP '2005-01-03 09:00:00'` (OI-085). Both sides now
+  send the TIMESTAMP literal.
+- Correlated EXISTS projected a column, not `1` (OI-086). The load check now sends `SELECT 1`.
 
 ## Credits
 

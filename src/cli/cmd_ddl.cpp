@@ -30,7 +30,6 @@
 //   DDL CREATE DBF <out.dbf> FROM <schema.json> OVERWRITE
 //   DDL CREATE DBF <out.dbf> FROM <schema.json> SEED CSV <path.csv>
 //   DDL CREATE DBF <out.dbf> FROM <schema.json> SEED BLANK <n>
-//   DDL CREATE DBF <out.dbf> FROM <schema.json> REJECTS <rejects.csv>
 //   DDL CREATE DBF <out.dbf> FROM <schema.json> EMIT SIDECARS
 //   DDL DISPLAY FROM <schema.json> TO <table.dbf>
 //
@@ -53,7 +52,9 @@
 //   Relative FETCH outputs resolve under SCHEMAS.
 //   Relative CREATE DBF outputs resolve under TMP.
 //   EMIT SIDECARS writes companion schema, load, and index metadata files.
-//   SEED CSV is recognized but not yet implemented in this drop-in.
+//   SEED CSV loads the file through IMPORTSQL FILE ... DELIM COMMA (header row,
+//   typing, primary-key rules, all-or-nothing). A refused or empty seed removes
+//   the new table. REJECTS is refused before anything is written (OI-087).
 //
 // risk:
 //   reads_files: yes
@@ -73,6 +74,7 @@
 //
 
 #include "cli/bulk_rows.hpp"
+#include "cmd_importsql.hpp"
 #include "cmd_ddl.hpp"
 
 #include <algorithm>
@@ -1180,8 +1182,34 @@ static int ddl_create_dbf_real(
                           << s8(seed_csv) << "\n";
                 return 1;
             }
-            std::cout << "DDL CREATE DBF: SEED CSV not yet implemented in this drop-in\n";
-            return 1;
+            // OI-087 (2026-12-15, dogfood): SEED CSV is IMPORTSQL FILE ... DELIM
+            // COMMA over the table just written, with the same header, typing
+            // and primary-key rules. A refused import removes the new table,
+            // so a refused CREATE leaves nothing behind.
+            if (s8(seed_csv).find(' ') != std::string::npos) {
+                std::error_code ec;
+                fs::remove(out_dbf, ec);
+                std::cout << "DDL CREATE DBF: SEED CSV path holds a space, which IMPORTSQL FILE "
+                             "cannot read; the new table was removed.\n";
+                return 1;
+            }
+            xbase::DbArea seed_area;
+            seed_area.open(s8(out_dbf));
+            std::istringstream import_args("FILE " + s8(seed_csv) + " TO " +
+                                           out_dbf.stem().string() + " DELIM COMMA");
+            cmd_IMPORTSQL(seed_area, import_args);
+            seed_area.close();
+            xbase::DbArea check;
+            check.open(s8(out_dbf));
+            rows_written = static_cast<uint32_t>(check.recCount64());
+            check.close();
+            if (rows_written == 0) {
+                std::error_code ec;
+                fs::remove(out_dbf, ec);
+                std::cout << "DDL CREATE DBF: SEED CSV loaded no rows; the new table was removed"
+                          << (ec ? " (remove failed: " + ec.message() + ")" : std::string()) << ".\n";
+                return 1;
+            }
         }
     } catch (const std::exception& ex) {
         std::cout << "DDL CREATE DBF: seeding failed: " << ex.what() << "\n";
@@ -1284,7 +1312,7 @@ static int ddl_create_dbf_real(
     ok << "\n  schema = " << s8(schema);
     ok << "\n  output = " << s8(out_dbf);
     ok << "\n  flavor = " << ddl_flavor_name(flavor);
-    if (rows_written > 0) ok << "\n  blank_rows = " << rows_written;
+    if (rows_written > 0) ok << "\n  " << (seed_csv.empty() ? "blank_rows" : "seeded_rows") << " = " << rows_written;
     if (emit_sidecars) ok << "\n  sidecars = " << s8(sidecar_dir);
     ok << "\n";
     std::cout << ok.str();
@@ -1365,7 +1393,7 @@ static void print_ddl_usage()
         << "  DDL CREATE DBF <out.dbf> FROM <schema.json> [OVERWRITE]\n"
         << "  DDL CREATE DBF <MSDOS|DBASE|FOX26|FOXPRO|VFP|X64> <out.dbf> FROM <schema.json> [OVERWRITE]\n"
         << "      [SEED CSV <path.csv>] [SEED BLANK <n>]\n"
-        << "      [REJECTS <rejects.csv>] [EMIT SIDECARS]\n"
+        << "      [EMIT SIDECARS]\n"
         << "  DDL DISPLAY FROM <schema.json> TO <table.dbf>\n"
         << "Path rules:\n"
         << "  - Relative schema inputs resolve under SCHEMAS.\n"
@@ -1564,6 +1592,16 @@ void cmd_DDL(xbase::DbArea& /*area*/, std::istringstream& iss) {
 
         if (!seed_csv_raw.empty() && seed_blank > 0) {
             std::cout << "DDL CREATE DBF: both SEED CSV and SEED BLANK provided; CSV takes precedence.\n";
+        }
+        // OI-087 (2026-12-15): refuse before anything is written. SEED CSV
+        // loads through IMPORTSQL FILE, which is all-or-nothing (every row is
+        // checked before the first append), so there is never a partial set
+        // of rejected rows to write.
+        if (!rejects_raw.empty()) {
+            std::cout << "DDL CREATE DBF: REFUSED -- REJECTS is not supported: SEED CSV loads through "
+                         "IMPORTSQL FILE, which refuses the whole file on a bad row and names it. "
+                         "Nothing was written.\n";
+            return;
         }
 
         const fs::path out_dbf = resolve_ddl_dbf_output(out_dbf_raw);

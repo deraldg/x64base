@@ -1940,7 +1940,7 @@ bool plan_where_seek_terms(QueryExecution& execution, const TableRef& table,
     };
     const auto text_key = [](const Expr* e, std::string& out) -> bool {
         const auto* lit = dynamic_cast<const LitString*>(e);
-        if (!lit || dynamic_cast<const LitDate*>(e)) return false;
+        if (!lit || dynamic_cast<const LitDate*>(e) || dynamic_cast<const LitDateTime*>(e)) return false;
         std::string v = lit->v;
         const auto sp = [](unsigned char c) { return std::isspace(c) != 0; };
         while (!v.empty() && sp(static_cast<unsigned char>(v.back()))) v.pop_back();
@@ -5107,6 +5107,11 @@ bool materialize_subquery(QueryExecution& execution, const std::string& sql,
             return false;
         }
         const std::string select_text = trim(query.substr(6, from_pos - 6));
+        // OI-086 (2026-12-15): EXISTS ignores its select list (SQL), so a
+        // constant item such as `EXISTS (SELECT 1 ...)`, the most common
+        // spelling, is neither read nor projected. Only EXISTS / NOT EXISTS
+        // ask for the first match.
+        const bool exists_only = first_match_only;
         const std::size_t from_end = where_pos == std::string::npos ? query.size() : where_pos;
         const std::string table_text = trim(query.substr(from_pos + 4, from_end - from_pos - 4));
         if (where_pos != std::string::npos) plan->where_text = trim(query.substr(where_pos + 5));
@@ -5150,7 +5155,10 @@ bool materialize_subquery(QueryExecution& execution, const std::string& sql,
                 auto probe = dottalk::expr::compile_where(plan->where_text);
                 std::vector<std::string> names;
                 bool ok = probe && collect_predicate_fields(probe.program.get(), names);
-                for (const std::string& token : split_csv(select_text)) names.push_back(trim(token));
+                for (const std::string& token : split_csv(select_text)) {
+                    if (exists_only && !is_bare_column(trim(token))) continue;
+                    names.push_back(trim(token));
+                }
                 const std::string alias_up = up(table.alias);
                 std::vector<std::string> fields;
                 for (const std::string& name : names) {
@@ -5183,6 +5191,7 @@ bool materialize_subquery(QueryExecution& execution, const std::string& sql,
 
         if (select_text != "*") {
             for (const std::string& token : split_csv(select_text)) {
+                if (exists_only && !is_bare_column(token)) continue;
                 if (!is_bare_column(token)) {
                     error = "correlated subquery projects bare columns or '*' only";
                     return false;
@@ -5670,6 +5679,7 @@ char projected_expression_type(const dottalk::expr::Expr* expression,
         dynamic_cast<const Between*>(expression) ||
         dynamic_cast<const Like*>(expression)) return 'L';
     if (dynamic_cast<const LitDate*>(expression)) return 'D';
+    if (dynamic_cast<const LitDateTime*>(expression)) return 'T';
     if (const auto* field = dynamic_cast<const FieldRef*>(expression)) {
         if (view && view->get_field_type) {
             if (const auto type = view->get_field_type(field->name)) {

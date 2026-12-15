@@ -219,6 +219,7 @@ enum class RegressionValidator {
     SqlselSemiAntiV1,
     SqlselJoinKeyreadV1,
     SqlselPredicatesV1,
+    SqlselStandardSqlV1,
     SqlselJoinSubqueryV1,
     SqlselDerivedV1,
     SqlselCommaJoinV1,
@@ -405,7 +406,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 154> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 155> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -1095,6 +1096,14 @@ constexpr std::array<RegressionSpec, 154> kRegressionSpecs{{
         false,
         false,
         RegressionValidator::SqlselPredicatesV1
+    },
+    {
+        "SQLSEL_STANDARD_SQL",
+        "sqlsel_standard_sql_regression.dts",
+        "Comparison readiness round 1 (2026-12-15; owner card \"Rounds 1-4, then freeze\"): the SQL the TPC-derived bundles had to work around. Eighteen SQLsel row sets are compared in order with an in-run SQLite oracle that keeps T as ISO text. OI-085: a T field against ISO date-time text, ISO date text, DATE '...', TIMESTAMP '...' (with a zone offset), CAST(... AS TIMESTAMP), the house YYYYMMDDhhmmss form, a D field, IN and BETWEEN compares as a point in time (a date is midnight, no zone is UTC, an offset converts, a fraction is kept); before, ISO text and DATE literals matched every row, silently. Text that is not a date-time refuses (two refusal lines). OI-086: EXISTS / NOT EXISTS (SELECT 1 ...) and (SELECT NULL ...) are accepted, since EXISTS ignores its select list. OI-069: LIKE ... ESCAPE 'c' makes % and _ literal. OI-087: the table is built by DDL CREATE DBF ... SEED CSV, which loads through IMPORTSQL FILE; REJECTS refuses before anything is written. Fixtures DATA/sqlsel_datetime_rows.csv and DATA/schemas/sqlsel_datetime_ddl.schema.json; self-erasing SANDBOX tables; mints no catalog rows. Explicit-run pending soak.",
+        false,
+        false,
+        RegressionValidator::SqlselStandardSqlV1
     },
     {
         "SQLSEL_JOIN_SUBQUERY",
@@ -3950,6 +3959,41 @@ bool validate_sqlsel_join_keyread(const std::string& transcript)
     }
     std::cout << "SQLSEL_JOIN_KEYREAD: PASS -- 11/11 ordered row sets equal SQLite; 11 sources "
                  "read by key, 3 by WHERE seek, the rest in full.\n";
+    return true;
+}
+
+// Comparison readiness round 1 (2026-12-15): T-field comparisons (OI-085),
+// EXISTS (SELECT 1) (OI-086), LIKE ESCAPE (OI-069), DDL SEED CSV (OI-087).
+bool validate_sqlsel_standard_sql(const std::string& transcript)
+{
+    static constexpr std::array<SqlselOraclePair, 18> pairs{{
+        {"DT-S01", "DT-O01", false}, {"DT-S02", "DT-O02", false}, {"DT-S03", "DT-O03", false},
+        {"DT-S04", "DT-O04", false}, {"DT-S05", "DT-O05", false}, {"DT-S06", "DT-O06", false},
+        {"DT-S07", "DT-O07", false}, {"DT-S08", "DT-O08", false}, {"DT-S09", "DT-O09", false},
+        {"DT-S10", "DT-O10", false}, {"DT-S11", "DT-O11", false}, {"DT-S12", "DT-O12", false},
+        {"DT-S13", "DT-O13", false}, {"DT-S14", "DT-O14", false}, {"DT-S15", "DT-O15", false},
+        {"DT-S16", "DT-O16", false}, {"DT-S17", "DT-O17", false}, {"DT-S18", "DT-O18", false},
+    }};
+    struct Exact { const char* fragment; std::size_t count; };
+    static constexpr std::array<Exact, 6> lines{{
+        {"DTS_T1_rejects_wrote_no_table:.T.", 1},
+        {"DTS_T2_seeded_rows_6:.T.", 1},
+        {"DDL CREATE DBF: REFUSED -- REJECTS is not supported", 1},
+        {"  seeded_rows = 6", 1},
+        {"cannot compare a date-time with 'yesterday'", 1},
+        {"'2005-02-30 00:00:00' is not a valid date-time", 1},
+    }};
+    for (const Exact& line : lines) {
+        const std::size_t got = transcript_count(transcript, line.fragment);
+        if (got != line.count) {
+            std::cout << "SQLSEL_STANDARD_SQL: FAIL -- expected " << line.count << " line(s) '"
+                      << line.fragment << "'; got " << got << ".\n";
+            return false;
+        }
+    }
+    if (!validate_sqlsel_oracle_rows(transcript, "SQLSEL_STANDARD_SQL", pairs)) return false;
+    std::cout << "SQLSEL_STANDARD_SQL: PASS -- 18/18 ordered row sets equal SQLite; 2 refusals; "
+                 "SEED CSV loaded 6 rows; REJECTS refused with nothing written.\n";
     return true;
 }
 
@@ -8848,6 +8892,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_sqlsel_join_keyread(transcript);
         case RegressionValidator::SqlselPredicatesV1:
             return validate_sqlsel_predicates(transcript);
+        case RegressionValidator::SqlselStandardSqlV1:
+            return validate_sqlsel_standard_sql(transcript);
         case RegressionValidator::SqlselJoinSubqueryV1:
             return validate_sqlsel_join_subquery(transcript);
         case RegressionValidator::SqlselDerivedV1:
