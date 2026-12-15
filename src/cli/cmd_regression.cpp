@@ -1727,7 +1727,7 @@ constexpr std::array<RegressionSpec, 162> kRegressionSpecs{{
     {
         "RELSEEK",
         "rel_seek_regression.dts",
-        "THE KEYED RELATION HOP (2026-12-15 PT, thread 'Run TPC-H SF1 through RelTalk'; owner: 'fix the reltalk hop problem'). A relation hop read the child from record 1 until the key matched (lookup) or to the end (REL ENUM): parent rows x child rows. On the TPC-H-derived bundle at SF0.001 that was 97% of a RelTalk run and SF1 projected to years. Now a hop on a NUMERIC child key seeks the child's index tag for that field (the child's own manager when its active tag is the field; otherwise a private read-only open for the length of one REL or TUPEXPORT command) and keeps the scan's answer: same record for a lookup, same rows in record order for ENUM. Character child keys stay on the scan (trimmed compare vs leading blanks in a tag key: needs a ruling). Every arm runs under REL SEEK ON and OFF on one fixture. RelSeekV1 FAILS unless ten true markers hold (a deleted first copy is skipped, an all-deleted key and an absent key send the child to the top, the first copy by record wins, a blank key, a character parent against a numeric key compared as numbers, a two-field relation confirmed on both fields, a character child key and a child under REL SEEK MIN scanned with the same answer, and the child can be ERASEd after the keyed hops); the REL ENUM block under ON equals the block under OFF line for line and is not empty; and the REL SEEK STATUS lines show the ON arms seeked with no fallback while the OFF, character-key and MIN arms seeked nothing. Fixture RSKCHD (200 rows, keys 1..100 twice, three deleted) and RSKPAR (6 rows); SANDBOX only, both erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        "THE KEYED RELATION HOP (2026-12-15 PT, thread 'Run TPC-H SF1 through RelTalk'; owner: 'fix the reltalk hop problem'). A relation hop read the child from record 1 until the key matched (lookup) or to the end (REL ENUM): parent rows x child rows. On the TPC-H-derived bundle at SF0.001 that was 97% of a RelTalk run and SF1 projected to years. Now a hop on a NUMERIC child key seeks the child's index tag for that field (the child's own manager when its active tag is the field; otherwise a private read-only open for the length of one REL or TUPEXPORT command) and keeps the scan's answer: same record for a lookup, same rows in record order for ENUM. Character child keys seek too (owner ruling 2026-12-15 PT) unless the tag holds a value with a leading blank or the needle reads as a number. Every arm runs under REL SEEK ON and OFF on one fixture. RelSeekV1 FAILS unless eleven true markers hold (a deleted first copy is skipped, an all-deleted key and an absent key send the child to the top, the first copy by record wins, a blank key, a character parent against a numeric key compared as numbers, a two-field relation confirmed on both fields, a character child key seeked with the same answer (owner ruling 2026-12-15 PT), a character tag holding a value with a leading blank scanned instead (the scan trims, a key does not), a child under REL SEEK MIN scanned with the same answer, and the child can be ERASEd after the keyed hops); the REL ENUM block under ON equals the block under OFF line for line and is not empty; and the REL SEEK STATUS lines show the ON arms seeked with no fallback while the OFF, leading-blank and MIN arms seeked nothing. Fixture RSKCHD (200 rows, keys 1..100 twice, three deleted) and RSKPAR (6 rows); SANDBOX only, both erased at both ends; mints no catalog row. Explicit-run until soaked.",
         false,
         false,
         RegressionValidator::RelSeekV1,
@@ -7761,7 +7761,8 @@ bool validate_rel_seek(const std::string& transcript)
     }
 
     // STATUS order in the script: lookups ON, lookups OFF, enum ON, two-field ON,
-    // character key ON, below-MIN ON.
+    // character key ON (seeks since the 2026-12-15 ruling), a character tag with
+    // a leading-blank value ON (must scan), below-MIN ON.
     auto parse = [](const std::string& s, unsigned long long& seeked, unsigned long long& fallbacks) {
         seeked = fallbacks = 0;
         const auto a = s.find("seeked ");
@@ -7771,9 +7772,10 @@ bool validate_rel_seek(const std::string& transcript)
         fallbacks = std::strtoull(s.c_str() + b + 13, nullptr, 10);
         return true;
     };
-    static constexpr std::array<int, 6> kWantSeek = {{1, 0, 1, 1, 0, 0}};  // 1 = seeked > 0, 0 = none
-    static constexpr std::array<const char*, 6> kArm = {{"lookups ON", "lookups OFF", "REL ENUM ON",
-                                                         "two-field ON", "character key ON", "below MIN"}};
+    static constexpr std::array<int, 7> kWantSeek = {{1, 0, 1, 1, 1, 0, 0}};  // 1 = seeked > 0, 0 = none
+    static constexpr std::array<const char*, 7> kArm = {{"lookups ON", "lookups OFF", "REL ENUM ON",
+                                                         "two-field ON", "character key ON",
+                                                         "leading-blank character tag ON", "below MIN"}};
     if (status.size() != kWantSeek.size()) {
         fail("expected " + std::to_string(kWantSeek.size()) + " REL SEEK STATUS line(s), saw "
              + std::to_string(status.size()));
@@ -7787,7 +7789,7 @@ bool validate_rel_seek(const std::string& transcript)
         }
     }
 
-    static constexpr std::array<const char*, 10> kMarkers = {{
+    static constexpr std::array<const char*, 11> kMarkers = {{
         "RSK_T1_lookup_skips_deleted_copy",
         "RSK_T2_lookup_all_deleted_goes_top",
         "RSK_T3_lookup_absent_goes_top",
@@ -7795,13 +7797,14 @@ bool validate_rel_seek(const std::string& transcript)
         "RSK_T5_blank_key_same_answer",
         "RSK_T6_char_parent_numeric_child",
         "RSK_T7_two_field_relation",
-        "RSK_T8_char_key_scanned_same_answer",
+        "RSK_T8_char_key_seeked_same_answer",
+        "RSK_T8B_leading_blank_tag_scanned_same_answer",
         "RSK_T9_below_min_scanned_same_answer",
         "RSK_T10_child_erased_after_keyed_hops"
     }};
     if (!validate_true_marker_contract(transcript, "RELSEEK", "RSK_", kMarkers)) ok = false;
     if (ok) {
-        std::cout << "RELSEEK: PASS -- ten markers, REL ENUM identical under SEEK ON and OFF ("
+        std::cout << "RELSEEK: PASS -- eleven markers, REL ENUM identical under SEEK ON and OFF ("
                   << on_block.size() << " line(s)), keyed arms seeked with no fallback, scan arms seeked nothing\n";
     }
     return ok;
