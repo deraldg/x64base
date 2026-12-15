@@ -68,6 +68,12 @@ ENDIF
 VAR k = LINEITEM_L_ORDERKEY
 ENDSCAN
 SORT OVERWRITE TO rt_q21d ON LINEITEM_L_ORDERKEY FOR GFIRST = 1
+* Index the per-order stats table on its join key, so the RelTalk hop into it
+* can seek (engines with the keyed hop, 2026-12-15 PT); older engines scan it.
+USE rt_q21d
+CDX CREATE
+CDX ADDTAG LINEITEM_L_ORDERKEY
+BUILDLMDB CLEAN YES
 CLOSE ALL
 SELECT 1
 USE lineitem

@@ -97,6 +97,32 @@ Teaching point: a relation is a lookup (one parent row -> first child), a join i
 5. **AUTODBF on an empty CSV fails** ("Empty CSV"), and a SCAN with no table open runs its body once;
    the ports guard with `RECCOUNT()`.
 
+## After the keyed hop (PR 268, same day)
+
+Derald: "fix the reltalk hop problem". PR 268 makes a relation hop on a numeric child key seek the
+child's index tag instead of reading the child from the top, with the scan's answer (same record for a
+lookup, same rows in record order for ENUM). Q21's port now indexes its scratch stats table on the join
+key (`CDX ADDTAG LINEITEM_L_ORDERKEY` + `BUILDLMDB`), so that hop seeks too. Same cloud machine, the
+PR 268 build, one process per port:
+
+| Run | 22 ports, process s | RelTalk walks s | Other passes s | Verdicts |
+|---|---:|---:|---:|---|
+| SF0.001, seek OFF (`DOTTALK_REL_SEEK=0`, the old scan) | 319.3 | 302.1 | 17.2 | 28 PASS, 1 FAIL (Q09) |
+| SF0.001, seek ON (Q21 before its scratch index) | 50.0 | 33.0 | 17.0 | same ROW lines as OFF, every port |
+| SF0.01, seek ON | 305.3 | 141.0 | 164.3 | 29 PASS, 0 FAIL (Q09 passes: no duplicate partsupp keys at this size) |
+
+With all 7 variants the SF0.001 runs were 458.8 s (OFF) and 88.6 s (ON). Joins now grow about
+linearly with the data instead of with its square: walks were 33 s at SF0.001 and 141 s at SF0.01.
+
+**New SF1 projection:** walks about 141 s x 100 = ~4 hours, other passes about 164 s x 100 = ~4.5
+hours, so roughly 8 to 9 hours of one core for the 22 ports, down from ~9.5 years. Still far from
+SQLSEL (692 s) and DuckDB (1 s). The time now sits in the non-join passes: DotScript SCAN loops with
+VAR and REPLACE per row (Q21 87 s, Q18 43 s, Q01 18 s at SF0.01). That is the next thing to measure,
+not to guess. The Grimwood SF1 single-hop probe will check the per-hop cost on the real SF1 tables.
+
+Character keys (none in these ports' joins) still scan: the scan compares trimmed text and a tag key
+keeps leading blanks, so seeking them needs an owner ruling first.
+
 ## Still to do
 
 - Grimwood run with the Windows tag exe: `reltalk/scripts/run_reltalk_grimwood.ps1` (SF0.001 ports +
