@@ -1,7 +1,7 @@
 // @dottalk.file v1
 // subsystem: cli
 // layer: helper
-// owns: SYSDISPDOM / SYSDISPFLD read, overlay and write; DDL display loading
+// owns: SYSDISPDOM / SYSDISPFLD write; DDL display loading (the reader is display_catalog_read.cpp)
 // project: project.x64base.runtime
 // lane: self-describing-objects
 // owner: member.derald
@@ -20,6 +20,7 @@
 // shared supersede helper is a recorded follow-up, not a silent fork.
 
 #include "cli/display_catalog.hpp"
+#include "cli/display_catalog_read.hpp"
 #include "cli/picture.hpp"
 #include "cli/append_fence.hpp"
 #include "cli/rule_catalog.hpp"
@@ -40,29 +41,13 @@ namespace fs = std::filesystem;
 namespace rules = dottalk::constraints::rules;
 
 namespace dottalk::display {
+
+// The read helpers (row access, the active-row scan, kDomTable/kFldTable) live
+// with the reader in display_catalog_read.cpp (AIF-201 U3) and are shared here,
+// so the writer and the reader read a row the same way.
+using namespace detail;
+
 namespace {
-
-constexpr const char* kDomTable = "SYSDISPDOM";
-constexpr const char* kFldTable = "SYSDISPFLD";
-
-std::string up_copy(std::string s)
-{
-    for (char& c : s) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
-    return s;
-}
-
-std::string trim_copy(std::string s)
-{
-    while (!s.empty() && std::isspace(static_cast<unsigned char>(s.front()))) s.erase(s.begin());
-    while (!s.empty() && std::isspace(static_cast<unsigned char>(s.back()))) s.pop_back();
-    return s;
-}
-
-std::string lower_copy(std::string s)
-{
-    for (char& c : s) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-    return s;
-}
 
 std::string utc_now()
 {
@@ -153,83 +138,12 @@ bool create_x64(const fs::path& path, const char* table, std::vector<FieldSpec> 
 
 // ---- row access -------------------------------------------------------------
 
-int idx1(const xbase::DbArea& a, const char* name)
-{
-    const auto& f = a.fields();
-    for (std::size_t i = 0; i < f.size(); ++i) {
-        if (up_copy(f[i].name) == name) return static_cast<int>(i) + 1;
-    }
-    return 0;
-}
-
-std::string get(const xbase::DbArea& a, const char* name)
-{
-    const int i = idx1(a, name);
-    return i ? trim_copy(a.get(i)) : std::string();
-}
-
 bool put(xbase::DbArea& a, const char* name, const std::string& v, std::string& err)
 {
     const int i = idx1(a, name);
     if (!i) { err = std::string("DISPLAY: catalog column missing: ") + name; return false; }
     if (!a.set(i, v)) { err = std::string("DISPLAY: cannot set ") + name; return false; }
     return true;
-}
-
-bool file_exists(const fs::path& p)
-{
-    return rules::rule_file_exists(p.string());
-}
-
-Props read_props(const xbase::DbArea& a)
-{
-    Props p;
-    auto opt = [&](const char* c) -> std::optional<std::string> {
-        std::string v = get(a, c);
-        if (v.empty()) return std::nullopt;
-        return v;
-    };
-    p.caption = opt("CAPTION");
-    p.msgid = opt("MSGID");
-    p.format = opt("FORMAT");
-    if (auto v = opt("ALIGN")) p.align = lower_copy(*v);
-    if (auto v = opt("WIDTH")) {
-        try {
-            const int w = std::stoi(*v);
-            if (w > 0) p.width = w;
-        } catch (...) {}
-    }
-    if (auto v = opt("HIDDEN")) p.hidden = (up_copy(*v) == "T");
-    p.help = opt("HELP");
-    return p;
-}
-
-template <typename Fn>
-void scan(const fs::path& path, std::vector<std::string>& warnings, Fn&& on_row)
-{
-    xbase::DbArea a;
-    try {
-        a.open(path.string(), rules::path_is_virtual(path.string()) ? xbase::DbArea::OpenMode::ReadWrite
-                                                                    : xbase::DbArea::OpenMode::ReadOnly);
-    } catch (const std::exception& e) {
-        warnings.push_back("cannot open " + path.string() + ": " + e.what());
-        return;
-    } catch (...) {
-        warnings.push_back("cannot open " + path.string());
-        return;
-    }
-    if (!a.isOpen()) {
-        warnings.push_back("cannot open " + path.string());
-        return;
-    }
-    const std::uint64_t n = a.recCount64();
-    for (std::uint64_t r = 1; r <= n; ++r) {
-        if (!a.gotoRec64(r) || !a.readCurrent()) continue;
-        if (a.isDeleted()) continue;
-        if (up_copy(get(a, "ACTIVE")) != "T") continue;
-        on_row(a);
-    }
-    a.close();
 }
 
 std::vector<std::pair<const char*, std::string>> props_image(const Props& p)
@@ -301,149 +215,7 @@ bool supersede(const fs::path& path, const char* id_col, Match&& match,
     return ok;
 }
 
-// Apply one layer's properties to `d`, tagging each with `prov`.
-void apply_layer(const Props& p, const std::string& prov, cli::fielddisp::FieldDescription& d)
-{
-    if (p.caption) { d.caption = *p.caption; d.caption_prov = prov; }
-    if (p.msgid)   { d.caption_msgid = *p.msgid; }
-    if (p.format)  { d.format = *p.format; d.format_prov = prov; }
-    if (p.align)   { d.align = *p.align; d.align_prov = prov; }
-    if (p.width)   { d.display_width = *p.width; d.display_width_prov = prov; }
-    if (p.hidden)  { d.hidden = *p.hidden; d.hidden_prov = prov; }
-    if (p.help)    { d.help = *p.help; d.help_prov = prov; }
-}
-
 } // namespace
-
-// ---- reader -----------------------------------------------------------------
-
-Catalog load(const std::string& schemas_dir)
-{
-    Catalog c;
-    c.schemas_dir = schemas_dir;
-    const fs::path dir(schemas_dir);
-    const fs::path dom = dir / (std::string(kDomTable) + ".dbf");
-    const fs::path fld = dir / (std::string(kFldTable) + ".dbf");
-    if (file_exists(dom)) {
-        c.present = true;
-        scan(dom, c.warnings, [&](const xbase::DbArea& a) {
-            Domain d;
-            d.name = up_copy(get(a, "DOM_NAME"));
-            if (d.name.empty()) return;
-            d.p = read_props(a);
-            d.origin = get(a, "ORIGIN");
-            c.domains[d.name] = std::move(d);
-        });
-    }
-    if (file_exists(fld)) {
-        c.present = true;
-        scan(fld, c.warnings, [&](const xbase::DbArea& a) {
-            FieldEntry e;
-            e.table = up_copy(get(a, "TABLE_NAME"));
-            e.field = up_copy(get(a, "FIELD_NAME"));
-            if (e.table.empty() || e.field.empty()) return;
-            e.domain = up_copy(get(a, "DOM_NAME"));
-            e.p = read_props(a);
-            c.fields[e.table][e.field] = std::move(e);
-        });
-    }
-    return c;
-}
-
-std::string own_schemas_dir(const xbase::DbArea& A)
-{
-    const auto chain = rules::schemas_chain_for_area(A);
-    return chain.empty() ? std::string() : chain.front();
-}
-
-namespace {
-
-// One field: domain layer first (nearest database first up the chain), then
-// the stored field row. `cache` holds catalogs already loaded for this chain.
-bool overlay_one(const std::vector<std::string>& chain, std::vector<Catalog>& cache,
-                 const std::string& table, const std::string& field,
-                 cli::fielddisp::FieldDescription& d)
-{
-    // COPY the entry: the loop below may push_back onto `cache`, which can
-    // reallocate and leave a reference into cache.front() dangling. Measured
-    // 2026-12-14 on MSVC Release: a child database's field read its domain
-    // name through such a reference after the parent catalog was loaded and
-    // reported "domain=MONEY (not found)". It passed on g++ and under ASan
-    // there because libstdc++'s std::map move is noexcept, so the vector MOVES
-    // the maps and the tree nodes (and the reference) survive; MSVC's map move
-    // constructor is not noexcept, so the vector COPIES and frees the originals.
-    FieldEntry e;
-    {
-        const Catalog& own = cache.front();
-        const auto t = own.fields.find(table);
-        if (t == own.fields.end()) return false;
-        const auto f = t->second.find(field);
-        if (f == t->second.end()) return false;
-        e = f->second;
-    }
-    cache.reserve(chain.size());
-
-    if (!e.domain.empty()) {
-        d.domain = e.domain;
-        bool found = false;
-        for (std::size_t i = 0; i < chain.size() && !found; ++i) {
-            while (cache.size() <= i) cache.push_back(load(chain[cache.size()]));
-            const auto dm = cache[i].domains.find(e.domain);
-            if (dm == cache[i].domains.end()) continue;
-            apply_layer(dm->second.p, "domain:" + e.domain, d);
-            found = true;
-        }
-        if (!found) d.domain += " (not found)";
-    }
-    apply_layer(e.p, "stored", d);
-    return true;
-}
-
-std::string db_label(const std::string& schemas_dir)
-{
-    const fs::path p = fs::path(schemas_dir).parent_path();
-    const std::string n = p.filename().string();
-    return n.empty() ? std::string("(unnamed)") : n;
-}
-
-} // namespace
-
-bool overlay(const xbase::DbArea& A, int field1, cli::fielddisp::FieldDescription& d)
-{
-    if (!A.isOpen() || field1 < 1 || field1 > static_cast<int>(A.fields().size())) return false;
-    const auto chain = rules::schemas_chain_for_area(A);
-    if (chain.empty()) return false;
-    std::vector<Catalog> cache{load(chain.front())};
-    return overlay_one(chain, cache, rules::table_name_for_area(A),
-                       up_copy(A.fields()[static_cast<std::size_t>(field1 - 1)].name), d);
-}
-
-int overlay_all(const xbase::DbArea& A, std::vector<cli::fielddisp::FieldDescription>& ds,
-                std::string& source)
-{
-    source.clear();
-    if (!A.isOpen()) { source = "none (no table open)"; return 0; }
-    const auto chain = rules::schemas_chain_for_area(A);
-    if (chain.empty()) {
-        source = "none (the table is not in a database with a schemas folder)";
-        return 0;
-    }
-    std::vector<Catalog> cache{load(chain.front())};
-    if (!cache.front().present) {
-        source = "none (database " + db_label(chain.front()) + " has no display catalog)";
-        return 0;
-    }
-    const std::string table = rules::table_name_for_area(A);
-    const auto& f = A.fields();
-    int n = 0;
-    for (auto& d : ds) {
-        if (d.ordinal < 1 || d.ordinal > static_cast<int>(f.size())) continue;
-        if (overlay_one(chain, cache, table, up_copy(f[static_cast<std::size_t>(d.ordinal - 1)].name), d)) ++n;
-    }
-    source = std::to_string(n) + " field(s) from database " + db_label(chain.front());
-    for (const auto& w : cache.front().warnings) source += "; warning: " + w;
-    return n;
-}
 
 bool write_description_table(const std::string& path,
                              const std::vector<cli::fielddisp::FieldDescription>& ds,
@@ -537,8 +309,8 @@ bool ensure_catalog(const std::string& schemas_dir, std::string& err)
     }
     const fs::path dom = dir / (std::string(kDomTable) + ".dbf");
     const fs::path fld = dir / (std::string(kFldTable) + ".dbf");
-    if (!file_exists(dom) && !create_x64(dom, kDomTable, dom_fields(), err)) return false;
-    if (!file_exists(fld) && !create_x64(fld, kFldTable, fld_fields(), err)) return false;
+    if (!file_exists(dom.string()) && !create_x64(dom, kDomTable, dom_fields(), err)) return false;
+    if (!file_exists(fld.string()) && !create_x64(fld, kFldTable, fld_fields(), err)) return false;
     return true;
 }
 
