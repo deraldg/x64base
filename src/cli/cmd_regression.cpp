@@ -288,7 +288,8 @@ enum class RegressionValidator {
     CnxTreeWalkV1,       // 2026-12-14 SKIP / GO TOP under a BPTREE CNX order walk the tree
     IndexContractV1,     // 2026-12-14 one answer table across every index container/engine pair
     ForDollarListV1,     // 2026-12-15 $ operator, unknown characters refuse, LIST FIELDS/clauses
-    CountEvalRefuseV1    // 2026-12-15 COUNT refuses a predicate it cannot evaluate
+    CountEvalRefuseV1,   // 2026-12-15 COUNT refuses a predicate it cannot evaluate
+    WriteForRefuseV1     // 2026-12-15 DELETE/RECALL/REPLACE refuse a FOR they cannot use
 };
 
 struct RegressionSpec {
@@ -412,7 +413,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 160> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 161> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -1883,6 +1884,15 @@ constexpr std::array<RegressionSpec, 160> kRegressionSpecs{{
         false,
         RegressionValidator::CountEvalRefuseV1,
         true    // COUNT's number and refusals are cli::cmdout lines
+    },
+    {
+        "WRITE_FOR_REFUSE",
+        "write_for_refuse_regression.dts",
+        "DELETE, RECALL AND REPLACE REFUSE A FOR THEY CANNOT USE, BEFORE ANY ROW CHANGES (owner ruling 2026-12-15 PT: 'pros win -- we don't have a legacy to protect'). After COUNT_EVAL_REFUSE the writing commands still had the hole: DELETE FOR and RECALL FOR read every row whose predicate could not be evaluated as a non-match and printed '0 deleted' / '0 recalled'; and REPLACE, which has no FOR or WHILE clause, took the whole tail as the value, so REPLACE TOPICKEY WITH \"X\" FOR <pred> STORED the text of the clause in the field. DELETE FOR and RECALL FOR now read SelectionResult::eval_error_rows after selection and before any write, and refuse with the first message; REPLACE refuses a FOR or WHILE word that stands outside quotes and parentheses. WriteForRefuseV1 grades six exact blocks and three true markers: W1/W3/W5 are the discriminators (each refusal followed by a reading that proves nothing changed: COUNT DELETED stays 0, then 1; the field keeps DOT|PACK), W2/W4 the counterweight (a working function FOR still deletes and recalls), M2 the quoted word FOR is still a value, W7/M3 WHILE refuses. Negative control, cloud Linux 2026-12-15 on the pre-change build: W1 '0 deleted', W3 '0 recalled', M1 and M3 .F. (the clause text was written). COPY has no FOR clause and already refuses one. Disposable SANDBOX WFRFIX erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::WriteForRefuseV1,
+        true    // DELETE/RECALL counts and the refusals are cli::cmdout lines
     }
 }};
 
@@ -7291,6 +7301,45 @@ bool validate_count_eval_refuse(const std::string& transcript)
     return true;
 }
 
+// WRITE_FOR_REFUSE (2026-12-15 PT): DELETE/RECALL/REPLACE refuse a FOR they
+// cannot use, before any row changes.
+bool validate_write_for_refuse(const RegressionSpec& spec, const std::string& transcript)
+{
+    const char* L = "WRITE_FOR_REFUSE";
+    static constexpr std::array<const char*, 2> w1{{
+        "DELETE FOR error: unknown function 'NOSUCHFN' (3 row(s) could not be evaluated) - refusing; nothing was deleted.",
+        "0"}};
+    static constexpr std::array<const char*, 2> w2{{"1 deleted", "1"}};
+    static constexpr std::array<const char*, 2> w3{{
+        "RECALL FOR error: unknown function 'NOSUCHFN' (1 row(s) could not be evaluated) - refusing; nothing was recalled.",
+        "1"}};
+    static constexpr std::array<const char*, 2> w4{{"1 recalled", "0"}};
+    static constexpr std::array<const char*, 1> w5{{
+        "REPLACE: FOR is not supported in REPLACE yet - refusing; nothing was written."}};
+    static constexpr std::array<const char*, 1> w7{{
+        "REPLACE: WHILE is not supported in REPLACE yet - refusing; nothing was written."}};
+    if (!require_exact_transcript_block(transcript, L, "WFR-W1", w1) ||
+        !require_exact_transcript_block(transcript, L, "WFR-W2", w2) ||
+        !require_exact_transcript_block(transcript, L, "WFR-W3", w3) ||
+        !require_exact_transcript_block(transcript, L, "WFR-W4", w4) ||
+        !require_exact_transcript_block(transcript, L, "WFR-W5", w5) ||
+        !require_exact_transcript_block(transcript, L, "WFR-W7", w7)) {
+        return false;
+    }
+    static constexpr std::array<const char*, 3> kMarkers = {{
+        "WFR_M1_replace_for_wrote_nothing",
+        "WFR_M2_quoted_for_is_a_value",
+        "WFR_M3_replace_while_wrote_nothing"
+    }};
+    if (!validate_true_marker_contract(transcript, spec.name, "WFR_", kMarkers)) {
+        return false;
+    }
+    std::cout << "WRITE_FOR_REFUSE: PASS -- DELETE FOR and RECALL FOR refuse an unevaluable\n"
+                 "  predicate and change nothing, working FORs still write, REPLACE refuses FOR\n"
+                 "  and WHILE without writing, and a quoted FOR is still a value.\n";
+    return true;
+}
+
 // DOTSCRIPT_OUT (2026-12-06): OUT writes both channels, in order.
 std::string slurp_capture_file(const std::filesystem::path& path);
 
@@ -9433,6 +9482,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_for_dollar_list(spec, transcript);
         case RegressionValidator::CountEvalRefuseV1:
             return validate_count_eval_refuse(transcript);
+        case RegressionValidator::WriteForRefuseV1:
+            return validate_write_for_refuse(spec, transcript);
         case RegressionValidator::DotscriptOutV1:
             return validate_dotscript_out(transcript);
         case RegressionValidator::TuptalkV1:
