@@ -31,11 +31,12 @@
 //   SQLSEL DELETE FROM <table> [[AS] <alias>] WHERE <predicate>
 //
 //   predicate forms (also usable in native FOR clauses):
-//     <x> [NOT] LIKE '<pattern>'          % any run, _ one character
+//     <x> [NOT] LIKE '<pattern>' [ESCAPE 'c']  % any run, _ one character
 //     <x> [NOT] IN (<value>[,...])  |  <x> [NOT] IN (SELECT ...)
 //     <x> [NOT] BETWEEN <lo> AND <hi>
 //     [NOT] EXISTS (SELECT ...)  |  <x> <op> (SELECT <scalar> ...)
 //     DATE 'YYYY-MM-DD'  [+|- INTERVAL <n> DAY|MONTH|YEAR]
+//     TIMESTAMP 'YYYY-MM-DD hh:mm:ss[.fff][Z|+hh:mm]'  (also CAST(... AS TIMESTAMP))
 //     EXTRACT(YEAR|MONTH|DAY FROM <date>)
 //   aggregates: COUNT(*) COUNT/SUM/AVG/MIN/MAX(<x>) COUNT/SUM/AVG(DISTINCT <x>)
 //   ORDER BY item: column | table.column | alias | 1-based ordinal | select
@@ -100,7 +101,12 @@
 //   NOT IN are three-valued (NOT IN over an answer holding NULL is UNKNOWN).
 //   A subquery in HAVING runs only when uncorrelated and scalar.
 //   DATES. ISO date text compared with a date operand reads as that date
-//   (OI-080). INTERVAL months/years step as GOMONTH. Constant arithmetic on
+//   (OI-080). A T (date-time) field compared with a TIMESTAMP literal, ISO
+//   text 'YYYY-MM-DD[ hh:mm:ss[.fff][zone]]', the house 'YYYYMMDDhhmmss', a D
+//   field or DATE '...' compares as a point in time; a date is midnight, no
+//   zone is UTC, an offset converts, a fraction is kept (OI-085). Text that
+//   is not a date-time refuses. EXISTS ignores its select list, so
+//   EXISTS (SELECT 1 ...) works (OI-086). INTERVAL months/years step as GOMONTH. Constant arithmetic on
 //   literals (0.06 + 0.01, DATE '...' + INTERVAL 1 YEAR) is folded once at
 //   parse time; a sum or difference reads back at 15 significant digits.
 //   ORDER BY compares by the column's declared type: C/V/M as right-trimmed

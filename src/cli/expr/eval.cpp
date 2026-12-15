@@ -17,6 +17,7 @@
 #include "cli/expr/fn_custom.hpp"
 #include "date/date_arith.hpp"
 #include "date/date_utils.hpp"
+#include "cli/iso_datetime.hpp"
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -245,10 +246,86 @@ bool iso_date_text(const std::string& v, std::string& yyyymmdd) {
 }
 } // namespace
 
+namespace {
+// OI-085 (2026-12-15, comparison readiness): a T field (or a TIMESTAMP
+// literal) compared with anything date-like is compared as a point in time.
+// Before this, the T text YYYYMMDDhhmmss met ISO text or a D value's
+// YYYYMMDD as plain numbers or text and returned wrong rows with no warning:
+// `t >= '2005-01-03 00:00:00'` and `t >= DATE '2005-01-03'` both matched
+// every row.
+bool expr_is_datetime(const RecordView& rv, const Expr* e) {
+  if (dynamic_cast<const LitDateTime*>(e)) return true;
+  if (dynamic_cast<const FieldRef*>(e)) {
+    const auto t = field_type(rv, e);
+    return t && std::toupper(static_cast<unsigned char>(*t)) == 'T';
+  }
+  return false;
+}
+
+std::optional<double> stamp_number(const std::string& stamp) {
+  return to_number(stamp);
+}
+
+// The comparable value of one side, as the number YYYYMMDDhhmmss[.f]. Empty
+// for a blank value (the old comparison decides blanks, unchanged). A
+// literal that cannot be a date or time refuses instead of comparing as
+// text: that silent text comparison is the bug.
+std::optional<double> datetime_key(const RecordView& rv, const Expr* e) {
+  if (const auto* lt = dynamic_cast<const LitDateTime*>(e)) return stamp_number(lt->v);
+  const auto blank = [](const std::string& v) { return v.find_first_not_of(' ') == std::string::npos; };
+  if (expr_is_datetime(rv, e)) {
+    const std::string v = value_as_string(rv, e);
+    if (blank(v)) return std::nullopt;
+    std::string stamp, why;
+    if (sqlsel::iso_compare_stamp(v, stamp, why) == sqlsel::IsoDatetime::Converted) return stamp_number(stamp);
+    return std::nullopt;
+  }
+  if (expr_is_date(rv, e)) {
+    const std::string v = value_as_string(rv, e);
+    if (blank(v)) return std::nullopt;
+    std::string stamp, why;
+    if (sqlsel::iso_compare_stamp(v, stamp, why) == sqlsel::IsoDatetime::Converted) return stamp_number(stamp);
+    return std::nullopt;
+  }
+  if (const auto* ls = dynamic_cast<const LitString*>(e)) {
+    if (blank(ls->v)) return std::nullopt;
+    std::string stamp, why;
+    switch (sqlsel::iso_compare_stamp(ls->v, stamp, why)) {
+      case sqlsel::IsoDatetime::Converted: return stamp_number(stamp);
+      case sqlsel::IsoDatetime::Refused:
+        throw std::runtime_error("'" + ls->v + "' is not a valid date-time: " + why);
+      case sqlsel::IsoDatetime::NotIso:
+        break;
+    }
+    throw std::runtime_error("cannot compare a date-time with '" + ls->v +
+                             "': write 'YYYY-MM-DD hh:mm:ss', TIMESTAMP '...' or 'YYYYMMDDhhmmss'");
+  }
+  const std::string v = value_as_string(rv, e);
+  if (blank(v)) return std::nullopt;
+  std::string stamp, why;
+  if (sqlsel::iso_compare_stamp(v, stamp, why) == sqlsel::IsoDatetime::Converted) return stamp_number(stamp);
+  return std::nullopt;
+}
+} // namespace
+
 // The comparison behind every relational operator, IN and BETWEEN.
 static bool compare_exprs(const RecordView& rv, const Expr* lhs_in, CmpOp op, const Expr* rhs_in) {
   const Expr* lhs = lhs_in;
   const Expr* rhs = rhs_in;
+  if (expr_is_datetime(rv, lhs) || expr_is_datetime(rv, rhs)) {
+    const auto a = datetime_key(rv, lhs);
+    const auto b = datetime_key(rv, rhs);
+    if (a && b) {
+      switch (op) {
+        case CmpOp::EQ: return *a == *b;
+        case CmpOp::NE: return *a != *b;
+        case CmpOp::LT: return *a <  *b;
+        case CmpOp::LE: return *a <= *b;
+        case CmpOp::GT: return *a >  *b;
+        case CmpOp::GE: return *a >= *b;
+      }
+    }
+  }
   std::unique_ptr<LitDate> as_date;
   {
     std::string d8;
@@ -383,6 +460,30 @@ bool like_match(const std::string& s, const std::string& p) {
   while (pi < p.size() && p[pi] == '%') ++pi;
   return pi == p.size();
 }
+// LIKE with an ESCAPE character (OI-069): the pattern becomes tokens first,
+// so an escaped % or _ is an ordinary character. Same greedy-backtrack walk as
+// like_match. An escape at the end of the pattern stands for itself.
+bool like_match_escaped(const std::string& s, const std::string& p, char esc) {
+  enum Kind : char { Lit, One, Any };
+  std::vector<std::pair<Kind, char>> t;
+  for (std::size_t i = 0; i < p.size(); ++i) {
+    if (p[i] == esc && i + 1 < p.size()) { t.push_back({Lit, p[++i]}); continue; }
+    if (p[i] == '%') t.push_back({Any, 0});
+    else if (p[i] == '_') t.push_back({One, 0});
+    else t.push_back({Lit, p[i]});
+  }
+  std::size_t si = 0, ti = 0, star_t = std::string::npos, star_s = 0;
+  while (si < s.size()) {
+    if (ti < t.size() && (t[ti].first == One || (t[ti].first == Lit && t[ti].second == s[si]))) {
+      ++si; ++ti; continue;
+    }
+    if (ti < t.size() && t[ti].first == Any) { star_t = ti++; star_s = si; continue; }
+    if (star_t != std::string::npos) { ti = star_t + 1; si = ++star_s; continue; }
+    return false;
+  }
+  while (ti < t.size() && t[ti].first == Any) ++ti;
+  return ti == t.size();
+}
 std::string fold_upper(std::string v) {
   for (char& c : v) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
   return v;
@@ -394,6 +495,11 @@ bool Like::eval(const RecordView& rv) const {
   std::string p = pattern->evalString(rv);
   while (!v.empty() && (v.back() == ' ' || v.back() == '\t')) v.pop_back();
   if (!expression_case_sensitive()) { v = fold_upper(v); p = fold_upper(p); }
+  if (escape != 0) {
+    char esc = escape;
+    if (!expression_case_sensitive()) esc = static_cast<char>(std::toupper(static_cast<unsigned char>(esc)));
+    return like_match_escaped(v, p, esc) != negated;
+  }
   return like_match(v, p) != negated;
 }
 
