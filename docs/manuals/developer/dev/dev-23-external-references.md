@@ -77,6 +77,17 @@ written by people who had to make the bytes work rather than describe them:
 | `go-foxpro-dbf` (Sebastiaan Klippert), issue #9 "Support VFP Varchar field" | The `_NullFlags` varlength-bit plus last-byte length behaviour |
 | tDBF (Delphi/BCB), open-discussion thread "_NullFlags Field on Visual FoxPro" | The same field, arrived at independently |
 
+### User-interface vocabulary (added 2026-12-14)
+
+The names this house uses for the parts of a screen. Crosswalk and the rule for
+choosing a name: DEV-46.
+
+| Source | URL | Good for | Where it stops |
+|---|---|---|---|
+| W3C WAI-ARIA 1.2 (Recommendation, 2023-06-06) | https://www.w3.org/TR/WAI-ARIA/ | the role name of every widget, composite, structure, landmark, live-region and window role; platform-neutral | no window furniture (title bar, border, desktop): the web has none |
+| W3C Core-AAM 1.2 | https://www.w3.org/TR/core-aam-1.2/ | how each ARIA role maps to UIA, NSAccessibility and AT-SPI | a mapping, not a vocabulary of its own |
+| Microsoft UI Automation control types | https://learn.microsoft.com/en-us/windows/win32/winauto/uiauto-controltypesoverview | window furniture names: Window, TitleBar, MenuBar, ToolBar, StatusBar, Pane | Windows-centred; some names (DataGrid, AppBar) are Microsoft's own |
+
 ## How to add to this page
 
 One row, one URL, one sentence on what the page is *good for*, and one on where
