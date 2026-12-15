@@ -303,7 +303,14 @@ bool supported(SQLUSMALLINT id) {
     }
 }
 }
+// AIF-203 L3 (LX-f): Windows exports through driver.def; Linux builds with
+// hidden visibility, so the ODBC entry points say so here, and the version
+// script generated from driver.def keeps everything else local.
+#if defined(_WIN32)
 #define X64_ODBC_API SQLRETURN SQL_API
+#else
+#define X64_ODBC_API extern "C" __attribute__((visibility("default"))) SQLRETURN SQL_API
+#endif
 
 // WM-11 (AIF-177): connect by DSN name; the DSN's keys are read as
 // SQLDriverConnectW reads a DSN= connection string. Credentials are refused,
