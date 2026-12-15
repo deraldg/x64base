@@ -1388,7 +1388,10 @@ enum class MessageId {
     BuildLmdbRowwiseFallbackLine,
     BuildLmdbDoneOfTotal,
     BuildLmdbIncompleteLine,
-    BuildLmdbMarkSetFailedLine
+    BuildLmdbMarkSetFailedLine,
+    // 2026-12-14, AIF-201 (FIELDS CAPTIONS): the caption column header for
+    // the opt-in form. APPENDED, same rule as above.
+    FieldsCaptionHeaderText
 };
 
 struct MessageDef {

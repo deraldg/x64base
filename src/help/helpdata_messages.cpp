@@ -1912,6 +1912,14 @@ const std::vector<MessageDef>& all_messages()
             "could not set the needs-rebuild mark before writing: {detail}"
         },
         {
+            MessageId::FieldsCaptionHeaderText,
+            "FIELDS_CAPTION_HEADER_TEXT",
+            "COMMAND:FIELDS",
+            "STATUS",
+            "INFO",
+            "# Name Type Len Dec Caption"
+        },
+        {
             MessageId::RelDiagParentFieldNotFoundText,
             "REL_DIAG_PARENT_FIELD_NOT_FOUND_TEXT",
             "SUBSYSTEM:REL",
@@ -5066,7 +5074,7 @@ const std::vector<MessageDef>& all_messages()
             "COMMAND:FIELDS",
             "STATUS",
             "INFO",
-            "Usage:\n  FIELDS\n  FIELDS USAGE\nNotes:\n  - Reports field number, name, type, length, and decimals for the current area.\n  - FIELDS is read-only.\n"
+            "Usage:\n  FIELDS\n  FIELDS CAPTIONS\n  FIELDS USAGE\nNotes:\n  - Reports field number, name, type, length, and decimals for the current area.\n  - CAPTIONS adds the caption the database stores for each field (DESCRIBE shows where it came from); \"-\" when none is stored.\n  - FIELDS is read-only.\n"
         },
         {
             MessageId::FieldsNoFieldsText,
@@ -10165,6 +10173,7 @@ const std::vector<MessageTextDef>& all_message_texts()
         { MessageId::BuildLmdbDoneOfTotal, "en-US", "done OK={count} of {total} tags rebuilt." },
         { MessageId::BuildLmdbIncompleteLine, "en-US", "INCOMPLETE: OK={count} of {total} tags; not built: {tags}. The index stays marked for rebuild; run BUILDLMDB again." },
         { MessageId::BuildLmdbMarkSetFailedLine, "en-US", "could not set the needs-rebuild mark before writing: {detail}" },
+        { MessageId::FieldsCaptionHeaderText, "en-US", "# Name Type Len Dec Caption" },
         { MessageId::RelDiagParentFieldNotFoundText, "en-US", "parent field not found: {field}" },
         { MessageId::RelDiagChildFieldNotFoundText, "en-US", "child field not found: {field}" },
         { MessageId::RelDiagAddedText, "en-US", "{parent} -> {child} ON {fields}" },
@@ -11746,7 +11755,7 @@ const std::vector<MessageTextDef>& all_message_texts()
         { MessageId::DbareasChildMatchLineText, "en-US", "  -> {child}  (matches: {count})" },
         { MessageId::DbareasRelationTreeTitleText, "en-US", "Relation tree" },
         { MessageId::DbareasRelationTreeDividerText, "en-US", "-------------" },
-        { MessageId::FieldsUsageText,       "en-US", "Usage:\n  FIELDS\n  FIELDS USAGE\nNotes:\n  - Reports field number, name, type, length, and decimals for the current area.\n  - FIELDS is read-only.\n" },
+        { MessageId::FieldsUsageText,       "en-US", "Usage:\n  FIELDS\n  FIELDS CAPTIONS\n  FIELDS USAGE\nNotes:\n  - Reports field number, name, type, length, and decimals for the current area.\n  - CAPTIONS adds the caption the database stores for each field (DESCRIBE shows where it came from); \"-\" when none is stored.\n  - FIELDS is read-only.\n" },
         { MessageId::FieldsNoFieldsText,    "en-US", "(No fields)" },
         { MessageId::FieldsColumnHeaderText, "en-US", "# Name Type Len Dec" },
         { MessageId::FieldsDividerText,     "en-US", "- ---- ---- --- ---" },

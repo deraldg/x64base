@@ -1593,7 +1593,7 @@ constexpr std::array<RegressionSpec, 154> kRegressionSpecs{{
     {
         "DESCRIBE_STORED",
         "describe_stored_regression.dts",
-        "DESCRIBE STORED DISPLAY PROPERTIES, SELF-DESCRIBING OBJECTS PHASE D2 (2026-12-14, owner rulings D-a..D-l). A database stores display hints for its tables -- caption, message key, format, align, width, hidden, help -- and named display DOMAINS, written from the DDL schema file (a field's \"display\" object, a top-level \"domains\" list) and kept per DATABASE like the AIF-184 rule catalog: schemas/SYSDISPFLD and schemas/SYSDISPDOM, supersede chain under a table FLOCK. DescribeStoredV1 grades: DDL CREATE DBF stores 3 field rows and 1 domain (DSS-T1); DESCRIBE shows the stored caption, the domain's format/align/width tagged domain:MONEY, hidden, and the database the hints came from (DSS-T2, exact); the JSON carries each hint with provenance and the msgid (DSS-T3, parsed); DDL DISPLAY re-run on the same schema writes nothing (DSS-T4, exact); a child database's table resolves the parent's domain and its own stored width beats the domain's (DSS-T5, exact); a misspelled display key is refused by name with nothing stored and the earlier caption survives (DSS-T6, exact); and DESCRIBE AS TABLE writes one X64 row per field with provenance columns and refuses to overwrite (DSS-T7); DDL VALIDATE catches the misspelled key with the writer's own rules (DSS-T8). NOT CLAIMED: LIST and ODBC do not yet use stored hints (LIST keeps the derived value width; ODBC labels are a later step), FIT (D3), non-table objects (D4). Fixture database systems/describe_fixture (+ child/); its tables and catalogs are erased at both ends. Explicit-run until soaked.",
+        "DESCRIBE STORED DISPLAY PROPERTIES, SELF-DESCRIBING OBJECTS PHASE D2 (2026-12-14, owner rulings D-a..D-l). A database stores display hints for its tables -- caption, message key, format, align, width, hidden, help -- and named display DOMAINS, written from the DDL schema file (a field's \"display\" object, a top-level \"domains\" list) and kept per DATABASE like the AIF-184 rule catalog: schemas/SYSDISPFLD and schemas/SYSDISPDOM, supersede chain under a table FLOCK. DescribeStoredV1 grades: DDL CREATE DBF stores 3 field rows and 1 domain (DSS-T1); DESCRIBE shows the stored caption, the domain's format/align/width tagged domain:MONEY, hidden, and the database the hints came from (DSS-T2, exact); the JSON carries each hint with provenance and the msgid (DSS-T3, parsed); DDL DISPLAY re-run on the same schema writes nothing (DSS-T4, exact); a child database's table resolves the parent's domain and its own stored width beats the domain's (DSS-T5, exact); a misspelled display key is refused by name with nothing stored and the earlier caption survives (DSS-T6, exact); and DESCRIBE AS TABLE writes one X64 row per field with provenance columns and refuses to overwrite (DSS-T7); DDL VALIDATE catches the misspelled key with the writer's own rules (DSS-T8). FIELDS CAPTIONS (2026-12-14) adds the stored caption per field, \"-\" where none is stored (DSS-T9, exact); plain FIELDS is unchanged and graded by FIELD_REPORTS. NOT CLAIMED: LIST and ODBC do not yet use stored hints (LIST keeps the derived value width; ODBC labels are a later step), FIT (D3), non-table objects (D4). Fixture database systems/describe_fixture (+ child/); its tables and catalogs are erased at both ends. Explicit-run until soaked.",
         false,
         false,
         RegressionValidator::DescribeStoredV1,
@@ -8366,11 +8366,21 @@ bool validate_describe_stored(const std::string& transcript)
         "stored display properties: 3 field(s) from database describe_fixture"
     }};
 
+    static constexpr std::array<const char*, 6> kT9 = {{
+        "# Name Type Len Dec Caption",
+        "- ---- ---- --- ---",
+        "1 ID     N      6   0 -",
+        "2 NAME   C     20   0 Customer name",
+        "3 PRICE  N      8   2 Price",
+        "4 SECRET C     10   0 -"
+    }};
+
     if (!block_has("DSS-T1", {
             "DDL CREATE DBF: OK",
             "display = 3 field(s) written, 0 unchanged; 1 domain(s) written, 0 unchanged",
             "display: stored in database describe_fixture"}) ||
         !require_exact_transcript_block(transcript, "DESCRIBE_STORED", "DSS-T2", kT2) ||
+        !require_exact_transcript_block(transcript, "DESCRIBE_STORED", "DSS-T9", kT9) ||
         !require_exact_transcript_block(transcript, "DESCRIBE_STORED", "DSS-T4", kT4) ||
         !require_exact_transcript_block(transcript, "DESCRIBE_STORED", "DSS-T5", kT5) ||
         !require_exact_transcript_block(transcript, "DESCRIBE_STORED", "DSS-T6", kT6) ||
