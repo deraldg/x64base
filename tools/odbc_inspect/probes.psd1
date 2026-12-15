@@ -1168,7 +1168,7 @@
     @{ Id='cascade.gl-journal-balances'; Group='cascade'; Kind='exec'; Root='cascade'; Tables='CASCADE_GL_Journal'
        Sql='SELECT SUM(DEBIT), SUM(CREDIT) FROM CASCADE_GL_Journal'
        Want=@{ Rc='OK'; Rows=1; First='14794.750000','14794.750000'; NoFetchError=$true }
-       Why='The general ledger balances: debits = credits = 14,794.75, the figure SQLite, SQL Server (OPENQUERY) and DBeaver all reported on 2026-12-07. SQLsel types SUM over these fields as DECIMAL(13,6), so the text carries six decimals (measured 2026-12-07; whether SUM should keep the field scale is a separate question, not this probe).' }
+       Why='The general ledger balances: debits = credits = 14,794.75, the figure SQLite, SQL Server (OPENQUERY) and DBeaver all reported on 2026-12-07. DEBIT and CREDIT are N(20,6), and SUM over a plain decimal field keeps the field scale (SQL standard; owner ruling 2026-12-15 PT), so the text carries six decimals.' }
     @{ Id='cascade.gl-journal-fetchscroll'; Group='cascade'; Kind='scroll'; Root='cascade'; Tables='CASCADE_GL_Journal'
        Sql='SELECT * FROM CASCADE_GL_Journal'
        Want=@{ Rc='OK'; Rows=20; NoFetchError=$true }
