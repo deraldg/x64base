@@ -1,0 +1,64 @@
+; ============================================================
+; TRANSFORM_PICTURE -- THE ENGINE'S PICTURE FORMATTER (AIF-201 U2, 2026-12-14)
+;
+; WHY THIS EXISTS. Before U2, TRANSFORM() returned its input unchanged, so a
+; stored display FORMAT could not be applied anywhere. U2 adds one formatter,
+; cli::picture (include/cli/picture.hpp), used by TRANSFORM(), RecordView and
+; the display catalog's writer. Owner rulings U-a..U-h (2026-12-14); U-c:
+; implement a stated subset and refuse the rest by name.
+;
+; WHAT IS ASSERTED. TransformPictureV1 grades three exact blocks. Every result
+; is printed inside [ ] so leading and trailing spaces are graded too:
+;   TP-T1  numbers: group separators, rounding half away from zero, a leading
+;          0 before the point, a negative sign, asterisk fill, overflow shown
+;          as asterisks across the width, @Z @B @J @$
+;   TP-T2  text: @! and !, @R inserting literals vs literals writing over data,
+;          @I centring, and TRANSFORM with no picture returning its input
+;   TP-T3  refusals, each naming what is not supported: @K, @^, template $,
+;          template Y; then DDL VALIDATE refusing a stored format "$999,999.99"
+;          with the same sentence (fixture DSCFMT.schema.json)
+;
+; NOT CLAIMED: RecordView::formatted (no caller until U4/U6), dates (no D/E
+; codes in the subset), SET CURRENCY / SET POINT / SET SEPARATOR (not built;
+; the separator is ",", the point "." and the currency sign "$").
+; Read-only: creates and erases nothing.
+; ============================================================
+SET ECHO OFF
+STOP_ON_ERROR OFF
+
+FORMULA "TRANSFORM-PICTURE-REGRESSION-BEGIN"
+
+FORMULA "TP-T1-BEGIN"
+? "[" + TRANSFORM(1234.5, "999,999.99") + "]"
+? "[" + TRANSFORM(12.5, "999,999.99") + "]"
+? "[" + TRANSFORM(0.5, "999.99") + "]"
+? "[" + TRANSFORM(-12.5, "999.99") + "]"
+? "[" + TRANSFORM(-123.5, "999.99") + "]"
+? "[" + TRANSFORM(1234567, "999,999.99") + "]"
+? "[" + TRANSFORM(2.675, "9.99") + "]"
+? "[" + TRANSFORM(-2.5, "999") + "]"
+? "[" + TRANSFORM(42, "*****") + "]"
+? "[" + TRANSFORM(0, "@Z 999.99") + "]"
+? "[" + TRANSFORM(12.5, "@B 999.99") + "]"
+? "[" + TRANSFORM(12.5, "@$ 999.99") + "]"
+? "[" + TRANSFORM(1234.5, "@$ 9999.99") + "]"
+FORMULA "TP-T1-END"
+
+FORMULA "TP-T2-BEGIN"
+? "[" + TRANSFORM("abc", "@!") + "]"
+? "[" + TRANSFORM("abcdef", "!!X-XX") + "]"
+? "[" + TRANSFORM("abcdef", "@R !!X-XX") + "]"
+? "[" + TRANSFORM("ab", "@J XXXX") + "]"
+? "[" + TRANSFORM("ab  ", "@I") + "]"
+? "[" + TRANSFORM("hello") + "]"
+FORMULA "TP-T2-END"
+
+FORMULA "TP-T3-BEGIN"
+? TRANSFORM(1, "@K 999")
+? TRANSFORM(1, "@^")
+? TRANSFORM(1, "$999.99")
+? TRANSFORM("T", "Y")
+DDL VALIDATE systems/describe_fixture/DSCFMT.schema.json USING ../../src/cli/schema_json_v1.schema.json
+FORMULA "TP-T3-END"
+
+FORMULA "TRANSFORM-PICTURE-REGRESSION-END"

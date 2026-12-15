@@ -13,9 +13,11 @@
 // Notes:
 // - Functions operate on string-based argument/return model (current engine).
 // - EMPTY() implements practical FoxPro semantics over string inputs.
-// - TRANSFORM() is currently a pass-through placeholder.
+// - TRANSFORM(x) returns x; TRANSFORM(x, picture) formats through
+//   cli::picture (AIF-201 U2): a stated VFP-style subset, the rest refused.
 
 #include "cli/expr/fn_string.hpp"
+#include "cli/picture.hpp"
 #include "cli/path_resolver.hpp"
 #include "cli/text_match.hpp"
 #include "common/path_state.hpp"
@@ -27,6 +29,7 @@
 #include <iomanip>
 #include <locale>
 #include <sstream>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -338,8 +341,18 @@ static std::string dt_str(const std::vector<std::string>& args) {
          + rendered;
 }
 
+// TRANSFORM(x) returns x unchanged (no picture, nothing to apply).
+// TRANSFORM(x, picture) formats x through the engine's one picture formatter,
+// cli::picture (AIF-201 phase U2, rulings U-c/U-d); a picture outside its
+// stated subset is refused by name, not passed through.
 static std::string dt_transform(const std::vector<std::string>& args) {
-    return args.empty() ? "" : args[0];
+    if (args.empty()) return "";
+    if (args.size() < 2) return args[0];
+    try {
+        return cli::picture::apply(args[0], args[1]);
+    } catch (const std::invalid_argument& e) {
+        throw std::runtime_error(std::string("TRANSFORM(): ") + e.what());
+    }
 }
 
 // STUFF(cExpr, nStart, nLen, cRepl): replace nLen chars of cExpr at 1-based nStart
