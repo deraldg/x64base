@@ -2,7 +2,7 @@
 
 Date: 2026-12-14 (Pacific). Status: **Rulings LX-a..LX-o APPROVED 2026-12-14
 ~9:51 PM PT, all as recommended (owner: "I accept your recommendations to
-accellerate this part"). L1 started.**
+accellerate this part"). L1 merged (PR 223); L2 in review.**
 Owner: member.derald. Steward: member.ai.claude.cowork.
 Program: project.x64base.odbc, lane `linux_unixodbc`. Parent lane: AIF-177
 (`docs/maintenance/X64BASE_ODBC_PDLC_V1.md`). Claim:
@@ -148,11 +148,15 @@ work:
 
 ### 3.6 A finding to hand to AIF-177 (not this lane)
 
-`widen()` (`driver.cpp:1158`) turns engine bytes into wide text byte by byte,
-which is Latin-1, while MW1 ruled that narrow text is the Windows code page both
-ways. Bytes 0x80-0x9F differ (for example the euro sign in cp1252). Linux will
-keep **exactly** the Windows behavior (parity), and the question goes to the
-parent lane as a co-development finding (LX-m).
+`widen()` (`driver.cpp:1158`) turns engine bytes into wide text byte by byte
+with `std::wstring(s.begin(), s.end())`, while MW1 ruled that narrow text is the
+Windows code page both ways. Corrected during L2 (measured): it is not even
+Latin-1. `char` is signed on MSVC, so the copy SIGN-EXTENDS, and bytes 0x80-0xFF
+become U+FF80-U+FFFF (0xE9 'e-acute' arrives as U+FFE9, not U+00E9). Every byte
+above 0x7F is therefore wrong today, not only 0x80-0x9F. Linux keeps **exactly**
+the Windows behavior (parity, `x64text::widen_bytes`, pinned by
+`odbc_text_boundary`), and the question goes to the parent lane as a
+co-development finding (LX-m).
 
 ---
 
@@ -169,9 +173,9 @@ truth_state: planned; source-evidenced and build-measured findings (section 3)
 proof_state: cloud compile measurement only; no Linux ODBC runtime proof
 risk_class: medium (text encoding is silent when wrong); no data mutation in this slice
 source_path: docs/maintenance/X64BASE_ODBC_LINUX_PDLC_V1.md
-next_gate: L1 (rulings LX-a..LX-o approved 2026-12-14 PT)
+next_gate: L2 Windows check (rulings LX-a..LX-o approved 2026-12-14 PT)
 owner: member.derald
-status: rulings approved; L1 in progress
+status: rulings approved; L1 merged; L2 in review
 
 ---
 
@@ -249,6 +253,22 @@ stops before the driver. `session_test` uses `std::filesystem::permissions` inst
 of `SetFileAttributesW`. Linux (Ubuntu 24.04, g++ 13.3): ctest 4/4 PASS as root and
 as an ordinary user (root cannot be denied a writable open; the test says so). The
 Windows gate (ODBC_DRIVER counts unchanged on Grimwood) is the owner's run.
+
+**L2 status (2026-12-14 PT):** built in the cloud. New
+`bindings/odbc/src/odbc_text.hpp` (namespace `x64text`): driver text is
+`std::u16string`; `to_sql` / `from_sql` copy across the ODBC boundary for a
+2-byte `SQLWCHAR` (Windows, unixODBC) or a 4-byte one (iODBC, L6); a strict
+UTF-8 to UTF-16 decoder replaces `MultiByteToWideChar` on the memo path (rejects
+overlong forms, surrogates, values above U+10FFFF, truncated and stray bytes,
+like `MB_ERR_INVALID_CHARS`); parity helpers keep today's `widen()` /
+`narrow()` / `towupper` / `iswspace` results exactly. New
+`bindings/odbc/src/odbc_platform.hpp`: trace-file open, DSN key lookup through
+`SQLGetPrivateProfileStringW` (both driver managers), and the random seed.
+`driver.cpp` includes `windows.h` only on Windows. Measured: `driver.cpp`
+compiles on Linux (g++ 13.3) with 0 errors (was 17); new CTest
+`odbc_text_boundary` plus the four L1 tests 5/5 PASS. The Windows gate
+(ODBC_DRIVER counts unchanged both flavors, codec test incl. the
+`MultiByteToWideChar` comparison) is the owner's run on Grimwood.
 
 L1 and L2 are refactors with an unchanged-behavior gate on Windows; they can be
 reviewed as two small PRs. L3 is the first PR that adds a platform.
