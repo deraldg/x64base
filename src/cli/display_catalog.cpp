@@ -20,6 +20,7 @@
 // shared supersede helper is a recorded follow-up, not a silent fork.
 
 #include "cli/display_catalog.hpp"
+#include "cli/picture.hpp"
 #include "cli/append_fence.hpp"
 #include "cli/rule_catalog.hpp"
 #include "identity/identity_admin.hpp"
@@ -564,6 +565,15 @@ bool validate(const Props& p, const std::string& where, std::string& err)
     if (too_long(p.caption, 64, "caption") || too_long(p.msgid, 64, "msgid") ||
         too_long(p.format, 64, "format") || too_long(p.help, 254, "help")) {
         return false;
+    }
+    // AIF-201 U2: a stored format must be a picture the engine can apply, so a
+    // DDL author learns at VALIDATE/CREATE time, not when a GUI renders it.
+    if (p.format) {
+        const std::string bad = cli::picture::check(*p.format);
+        if (!bad.empty()) {
+            err = "DISPLAY: " + where + " format: " + bad;
+            return false;
+        }
     }
     return true;
 }

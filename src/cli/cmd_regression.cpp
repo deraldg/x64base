@@ -256,6 +256,7 @@ enum class RegressionValidator {
     RelSaveLoadV1,       // 2026-12-08 health check: REL SAVE/LOAD had no spec
     DescribeV1,          // 2026-12-14 self-describing objects D1: DESCRIBE
     DescribeStoredV1,    // 2026-12-14 self-describing objects D2: stored display properties
+    TransformPictureV1,  // 2026-12-14 self-describing objects U2: TRANSFORM pictures
     FieldReportsV1,      // 2026-12-14 self-describing objects U1: field-list report goldens
     BulkNumericV1,       // 2026-12-08 IMPORT/COPY/SORT numeric gate
     CnxVdiskV1,          // 2026-12-08 DEV-43 F7: CNX on the vdisk
@@ -403,7 +404,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 152> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 153> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -1596,6 +1597,15 @@ constexpr std::array<RegressionSpec, 152> kRegressionSpecs{{
         false,
         RegressionValidator::DescribeStoredV1,
         true    // DESCRIBE lines are cli::cmdout; DDL and SMARTLIST are std::cout
+    },
+    {
+        "TRANSFORM_PICTURE",
+        "transform_picture_regression.dts",
+        "TRANSFORM() PICTURES, SELF-DESCRIBING OBJECTS PHASE U2 (2026-12-14, owner rulings U-a..U-h). Before U2, TRANSFORM() returned its input unchanged, so a stored display FORMAT could not be applied anywhere. U2 adds one formatter, cli::picture (include/cli/picture.hpp, header-only because fn_string.cpp is in four link closures), used by TRANSFORM(), RecordView::formatted and the display catalog's writer. Ruling U-c: a stated VFP-style subset, the rest refused by name -- function codes @! @Z @B @J @I @R @$, template 9 # * . , X ! A N L and literals; refused: every other code (@K @T @S @D @E @L @X @C @^) and the template characters $ and Y. TransformPictureV1 grades, inside [ ] so padding counts: 13 number pictures -- group separators, rounding half away from zero (2.675 -> 2.68), a leading 0, a negative sign, asterisk fill, overflow as asterisks across the width, @Z @B @$ (TP-T1); 6 text pictures -- @! and !, @R inserting literals vs literals writing over data, @J, @I, no picture (TP-T2); and 5 refusals naming what is unsupported, the last from DDL VALIDATE on a stored format (fixture describe_fixture/DSCFMT.schema.json) (TP-T3). A builtin's refusal sentence now reaches FORMULA (rhs_eval.cpp; before, it said only 'function evaluation failed'). NOT CLAIMED: RecordView::formatted has no caller until U4/U6; dates; SET CURRENCY/POINT/SEPARATOR (not built). Read-only. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::TransformPictureV1,
+        true    // ? output and DDL lines
     },
     {
         "FIELD_REPORTS",
@@ -8366,6 +8376,78 @@ bool validate_describe_stored(const std::string& transcript)
     return true;
 }
 
+// 2026-12-14 self-describing objects phase U2: TRANSFORM() pictures through
+// cli::picture. Results are printed inside [ ] so the padding is graded.
+bool validate_transform_picture(const std::string& transcript)
+{
+    static constexpr std::array<const char*, 13> kT1 = {{
+        "[  1,234.50]",
+        "[     12.50]",
+        "[  0.50]",
+        "[-12.50]",
+        "[******]",
+        "[**********]",
+        "[2.68]",
+        "[ -3]",
+        "[***42]",
+        "[      ]",
+        "[12.50 ]",
+        "[$12.50]",
+        "[$1234.50]"
+    }};
+    static constexpr std::array<const char*, 6> kT2 = {{
+        "[ABC]",
+        "[ABc-ef]",
+        "[ABc-de]",
+        "[  ab]",
+        "[ ab ]",
+        "[hello]"
+    }};
+    // TP-T3: the four refusals exactly; then the DDL VALIDATE lines that do not
+    // name a machine path (schema = / validator = are skipped).
+    static constexpr std::array<const char*, 7> kT3 = {{
+        "FORMULA error: function evaluation failed: TRANSFORM(): picture function @K is not supported; supported: function codes @! @Z @B @J @I @R @$; template 9 # * . , X ! A N L and literals -- in: TRANSFORM(1, \"@K 999\")",
+        "FORMULA error: function evaluation failed: TRANSFORM(): picture function @^ is not supported; supported: function codes @! @Z @B @J @I @R @$; template 9 # * . , X ! A N L and literals -- in: TRANSFORM(1, \"@^\")",
+        "FORMULA error: function evaluation failed: TRANSFORM(): picture template character '$' is not supported (use @$ for a currency sign); supported: function codes @! @Z @B @J @I @R @$; template 9 # * . , X ! A N L and literals -- in: TRANSFORM(1, \"$999.99\")",
+        "FORMULA error: function evaluation failed: TRANSFORM(): picture template character 'Y' (Y/N logical) is not supported; supported: function codes @! @Z @B @J @I @R @$; template 9 # * . , X ! A N L and literals -- in: TRANSFORM(\"T\", \"Y\")",
+        "DDL VALIDATE: FAILED",
+        "errors    = 1",
+        "- DISPLAY: field PRICE display format: picture template character '$' is not supported (use @$ for a currency sign); supported: function codes @! @Z @B @J @I @R @$; template 9 # * . , X ! A N L and literals"
+    }};
+
+    if (!require_exact_transcript_block(transcript, "TRANSFORM_PICTURE", "TP-T1", kT1) ||
+        !require_exact_transcript_block(transcript, "TRANSFORM_PICTURE", "TP-T2", kT2)) {
+        return false;
+    }
+    std::vector<std::string> lines;
+    std::string error;
+    if (!transcript_block(transcript, "TP-T3-BEGIN", "TP-T3-END", lines, error)) {
+        std::cout << "TRANSFORM_PICTURE: FAIL -- " << error << "\n";
+        return false;
+    }
+    std::vector<std::string> kept;
+    for (const auto& l : lines) {
+        if (l.rfind("schema ", 0) == 0 || l.rfind("validator ", 0) == 0) continue;
+        kept.push_back(l);
+    }
+    if (kept.size() != kT3.size()) {
+        std::cout << "TRANSFORM_PICTURE: FAIL -- TP-T3 expected " << kT3.size()
+                  << " line(s), got " << kept.size() << "\n";
+        return false;
+    }
+    for (std::size_t i = 0; i < kT3.size(); ++i) {
+        if (kept[i] != kT3[i]) {
+            std::cout << "TRANSFORM_PICTURE: FAIL -- TP-T3 line " << (i + 1) << " mismatch\n"
+                      << "  expected: " << kT3[i] << "\n"
+                      << "  actual  : " << kept[i] << "\n";
+            return false;
+        }
+    }
+    std::cout << "TRANSFORM_PICTURE: PASS -- 13 number pictures, 6 text pictures and 5 refusals exact.\n";
+    return true;
+}
+
+
 // 2026-12-14 self-describing objects phase U (rulings U-a..U-h). Golden text of
 // the field-list reports, recorded BEFORE they move onto describe_fields, so
 // the move is graded against it (U-a: text unchanged). Compared RAW: only a
@@ -8786,6 +8868,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_describe(transcript);
         case RegressionValidator::DescribeStoredV1:
             return validate_describe_stored(transcript);
+        case RegressionValidator::TransformPictureV1:
+            return validate_transform_picture(transcript);
         case RegressionValidator::FieldReportsV1:
             return validate_field_reports(transcript);
         case RegressionValidator::DtschemaWriteV1:

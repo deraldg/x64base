@@ -1,0 +1,24 @@
+AIF-201 self-describing objects, phase U2 (TRANSFORM pictures) -- cloud proof
+Date: 2026-12-14 PT. Platform: Linux cloud container, g++ Release, LMDB index mode.
+Owner rulings U-a..U-h approved 2026-12-14 ("yes on all, but protect our code").
+
+1. REGRESSION RUN TRANSFORM_PICTURE: PASS (13 number pictures, 6 text
+   pictures, 5 refusals exact).
+2. Negative control: dt_transform made pass-through again ->
+   TRANSFORM_PICTURE FAIL, TP-T1 line 1 expected [  1,234.50] actual [1234.5].
+   Reverted; PASS.
+3. DESCRIBE, DESCRIBE_STORED, DEF_FAMILY: PASS (DEF_FAMILY grades the
+   "function evaluation failed" wording, unchanged when nothing is thrown).
+4. Curated suite, old binary vs U2 binary in the same cloud data root: same
+   verdict list both runs (24 pass, 15 fail; the 15 are the known cloud
+   environment gaps and fail identically on the base). The only new
+   "function evaluation failed" text in either transcript is the spec's own
+   description.
+5. Unit check of include/cli/picture.hpp (scratch program, g++ -Wall -Wextra):
+   26 cases, 0 failures.
+
+Call sites of TRANSFORM( measured before the change (ruling U-d): the
+function catalog example and scripts/Single_Dottalk.dts:259-260 (a demo CALC
+line). No spec graded the pass-through.
+
+Not touched: src/xbase and every engine-core file.
