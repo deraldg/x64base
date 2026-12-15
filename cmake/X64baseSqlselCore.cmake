@@ -50,6 +50,9 @@ set(X64BASE_SQLSEL_CORE_SOURCES
   # WM-3e-3: the DML path itself, and the field constraints it checks.
   src/cli/field_constraints.cpp
   src/cli/rule_catalog.cpp
+  # AIF-201 U5a: the session reports stored help (SQLColumns REMARKS) through
+  # the display catalog's reader half (U3); it needs only rule_catalog above.
+  src/cli/display_catalog_read.cpp
   src/cli/row_key_plan.cpp
   src/cli/unique_registry.cpp
 )

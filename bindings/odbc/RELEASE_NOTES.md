@@ -2,6 +2,18 @@
 
 Experimental. No installer; see `docs/manuals/user/odbc.md`, section 2.
 
+## Unreleased (next: 0.3.6)
+
+**Added: SQLColumns REMARKS carries a field's stored help text** (AIF-201
+phase U5a, owner rulings U-a..U-h, 2026-12-14). A table in a database whose
+DDL schema gives a field a `"display": {"help": ...}` (or binds it to a
+display domain with help) now reports that line in REMARKS; every other field
+still reports NULL, so a table with no display catalog -- the Cascade ERP,
+for one -- describes exactly as before. The session reads the catalog through
+its reader half (`src/cli/display_catalog_read.cpp`), the same one DESCRIBE
+and the GUI use. Not changed: COLUMN_NAME and the result-set labels stay the
+field names; DISPLAY_SIZE stays the ODBC data width.
+
 ## 0.3.5 nolmdb and lmdb -- 2026-12-11 (tags `odbc-v0.3.5-nolmdb`, `odbc-v0.3.5-lmdb`)
 
 Owner go 2026-12-11 PT ("go", thread "Build an SAP-style ERP test schema"),

@@ -1419,7 +1419,8 @@ X64_ODBC_API SQLColumnsW(SQLHSTMT id, SQLWCHAR* catalog, SQLSMALLINT catalog_len
                     number(known ? SQLLEN(f.size) : SQLLEN(fi.length)), number(known ? f.octet : SQLLEN(fi.length)),
                     numeric ? CatalogCell(number(f.scale)) : std::nullopt,
                     numeric ? CatalogCell(number(f.radix)) : std::nullopt,
-                    number(nulls), std::nullopt, std::nullopt,
+                    // REMARKS: the field's stored help text (AIF-201 U5a), else NULL.
+                    number(nulls), fi.help.empty() ? CatalogCell(std::nullopt) : CatalogCell(fi.help), std::nullopt,
                     number(known ? f.verbose : SQL_UNKNOWN_TYPE),
                     f.datetime_sub ? CatalogCell(number(f.datetime_sub)) : std::nullopt,
                     f.character ? CatalogCell(number(f.octet)) : std::nullopt,
