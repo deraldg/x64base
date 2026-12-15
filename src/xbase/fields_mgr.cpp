@@ -10,6 +10,7 @@
 #include "dottalk/scratch_sidecar.hpp"
 #include "xbase/fields.hpp"
 #include "xbase/dbf_create.hpp"
+#include "xbase/bulk_append_scope.hpp"
 #include "xbase/null_carry.hpp"
 #include "xbase/field_name_policy.hpp"
 #include "xbase_64.hpp"
@@ -256,6 +257,29 @@ Result append_rewrite_table(xbase::DbArea& db,
         xbase::DbArea out;
         out.open(tempPath.string());
 
+        // BULK-WRITE LANE (owner ruling B-a, 2026-12-14 PT). The rewrite used to
+        // append each row with appendBlank() + writeCurrent() (+ deleteCurrent()
+        // for a deleted row): about eight seeks, writes and flushes per row, the
+        // pattern OI-088 measured at 0.8 ms a row on Windows. The rows now go
+        // out through DbArea's bulk append in 4 MiB chunks: the same blank bytes,
+        // the same encoder (storeFieldsToBuffer), the delete flag in the same
+        // byte, so the file is byte-identical to the per-row rewrite
+        // (dottalkpp_bulk_append_identical_test). Memo SLOTS are copied as
+        // field bytes exactly as before; the memo store travels separately.
+        // The temp table is removed on any failure, so a half-written chunk
+        // never survives.
+        xbase::BulkAppendScope bulk(out);
+        auto fail = [&](const char* why) {
+            r.status = Status::Failed;
+            r.message = why;
+            (void)bulk.end();
+            out.close();
+            std::error_code ec;
+            std::filesystem::remove(tempPath, ec);
+            return r;
+        };
+        if (!bulk.ok()) return fail("FIELDMGR APPEND: could not start writing the temp table");
+
         for (int rec = 1; rec <= db.recCount(); ++rec) {
             // gotoRec POSITIONS; readCurrent FILLS THE BUFFER. Without the
             // second call every db.get() below reads a never-filled buffer
@@ -263,89 +287,37 @@ Result append_rewrite_table(xbase::DbArea& db,
             // on the canonical MCC fixtures (200 blank STUDENTS rows,
             // counts intact, every marker red by value). The proven prior
             // art, cmd_copy's logical_copy_to_as, has always done both.
-            if (!db.gotoRec(rec) || !db.readCurrent()) {
-                r.status = Status::Failed;
-                r.message = "FIELDMGR APPEND: failed reading source record";
-                out.close();
-                std::error_code ec;
-                std::filesystem::remove(tempPath, ec);
-                return r;
-            }
+            if (!db.gotoRec(rec) || !db.readCurrent())
+                return fail("FIELDMGR APPEND: failed reading source record");
 
-            if (!out.appendBlank()) {
-                r.status = Status::Failed;
-                r.message = "FIELDMGR APPEND: failed appending destination record";
-                out.close();
-                std::error_code ec;
-                std::filesystem::remove(tempPath, ec);
-                return r;
-            }
+            // The new row starts from the blank bytes appendBlank() writes.
+            if (!out.bulkAppendStageRow())
+                return fail("FIELDMGR APPEND: failed appending destination record");
 
             for (int i = 0; i < db.fieldCount(); ++i) {
                 // AIF-169 P2: a NULL cell stays NULL (set(get()) wrote it as
                 // a blank).
                 if (xbase::null_carry::source_cell_is_null(db, i + 1)) {
-                    if (!out.setFieldNull(i + 1, true)) {
-                        r.status = Status::Failed;
-                        r.message = "FIELDMGR APPEND: failed copying a NULL field";
-                        out.close();
-                        std::error_code ec;
-                        std::filesystem::remove(tempPath, ec);
-                        return r;
-                    }
+                    if (!out.setFieldNull(i + 1, true))
+                        return fail("FIELDMGR APPEND: failed copying a NULL field");
                     continue;
                 }
-                if (!out.set(i + 1, db.get(i + 1))) {
-                    r.status = Status::Failed;
-                    r.message = "FIELDMGR APPEND: failed copying field data";
-                    out.close();
-                    std::error_code ec;
-                    std::filesystem::remove(tempPath, ec);
-                    return r;
-                }
+                if (!out.set(i + 1, db.get(i + 1)))
+                    return fail("FIELDMGR APPEND: failed copying field data");
             }
 
-            if (!out.set(out.fieldCount(), default_field_value(fd))) {
-                r.status = Status::Failed;
-                r.message = "FIELDMGR APPEND: failed default-filling appended field";
-                out.close();
-                std::error_code ec;
-                std::filesystem::remove(tempPath, ec);
-                return r;
-            }
+            if (!out.set(out.fieldCount(), default_field_value(fd)))
+                return fail("FIELDMGR APPEND: failed default-filling appended field");
 
-            // THE MISSING WRITE (AIF-110, found 2026-08-12 by full-path
-            // trace). set() only stores into the in-memory _fd vector;
-            // appendBlank() writes a SPACE-PADDED row to disk immediately
-            // and the next appendBlank() discards pending _fd values
-            // (dbf_file.cpp appendBlank -> gotoRec64 -> readCurrent). Only
-            // writeCurrent() encodes _fd into the record and lands it --
-            // without this call every rewritten table was 0x20 wall to
-            // wall while counts, headers, and X64M all read correct.
-            // Must run INSIDE the loop, before deleteCurrent() (which
-            // finishes with its own writeCurrent under the deleted flag).
-            // The proven sibling, cmd_copy's loop, always had this line.
-            if (!out.writeCurrent()) {
-                r.status = Status::Failed;
-                r.message = "FIELDMGR APPEND: failed writing destination record";
-                out.close();
-                std::error_code ec;
-                std::filesystem::remove(tempPath, ec);
-                return r;
-            }
-
-            if (db.isDeleted()) {
-                if (!out.deleteCurrent()) {
-                    r.status = Status::Failed;
-                    r.message = "FIELDMGR APPEND: failed preserving deleted flag";
-                    out.close();
-                    std::error_code ec;
-                    std::filesystem::remove(tempPath, ec);
-                    return r;
-                }
-            }
+            // THE MISSING WRITE (AIF-110, found 2026-08-12) is now the commit:
+            // set() only fills the in-memory _fd; CommitRow encodes it into the
+            // record. The deleted flag rides in the same call, where the
+            // per-row path needed a second write through deleteCurrent().
+            if (!out.bulkAppendCommitRow(db.isDeleted()))
+                return fail("FIELDMGR APPEND: failed writing destination record");
         }
 
+        if (!bulk.end()) return fail("FIELDMGR APPEND: failed writing destination record");
         out.close();
     } catch (const std::exception& ex) {
         r.status = Status::Failed;

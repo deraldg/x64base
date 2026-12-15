@@ -653,6 +653,15 @@ bool DbArea::bulkAppendStageRow() {
 
 bool DbArea::bulkAppendFlushChunk_() {
     if (_bulk_pending == 0) return true;
+    // A classic or VFP header holds the record count in 32 bits, and
+    // patchRecordCount_() clamps it there; only x64 carries the 64-bit count.
+    // Refuse the chunk whole, before a byte of it is written, rather than land
+    // rows the header cannot count (2026-12-14 PT, bulk-write lane ruling B-a).
+    if (_dbf_version_byte != DBF_VERSION_64 &&
+        _rec_count64 + _bulk_pending >
+            static_cast<std::uint64_t>(std::numeric_limits<int32_t>::max())) {
+        return false;
+    }
     io().clear();
     io().seekp(_bulk_pos, std::ios::beg);
     io().write(_bulk_buf.data(), static_cast<std::streamsize>(_bulk_buf.size()));
@@ -671,8 +680,11 @@ bool DbArea::bulkAppendFlushChunk_() {
     return true;
 }
 
-bool DbArea::bulkAppendCommitRow() {
+bool DbArea::bulkAppendCommitRow(bool deleted) {
     if (!_bulk_active) return false;
+    // storeFieldsToBuffer() writes _del into byte 0, so the flag is set here:
+    // the same byte deleteCurrent() writes after the per-row append.
+    _del = deleted ? IS_DELETED : NOT_DELETED;
     storeFieldsToBuffer();
     _bulk_buf.insert(_bulk_buf.end(), _recbuf.begin(), _recbuf.end());
     ++_bulk_pending;

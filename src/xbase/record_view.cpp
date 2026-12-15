@@ -79,13 +79,16 @@ static inline std::streampos checked_record_pos_(const DbArea& area, std::uint64
 
 bool DbArea::readCurrent()
 {
-    if (_crn == 0) return false;
+    // Position from the 64-bit record number. _crn is the 32-bit mirror and
+    // clamps at INT32_MAX, so past that row every read, raw read and write
+    // landed on record 2,147,483,647 (found 2026-12-14 PT, bulk-write lane).
+    if (_crn64 == 0) return false;
     // At the end-of-file position there is no record on disk to read; the
     // buffer gotoEof() blanked IS the phantom row, so leave it and say no.
     if (_crn64 > _rec_count64) return false;
 
     const std::streampos pos =
-        checked_record_pos_(*this, static_cast<std::uint64_t>(_crn));
+        checked_record_pos_(*this, _crn64);
 
     io().seekg(pos, std::ios::beg);
     io().read(_recbuf.data(), _recbuf.size());
@@ -97,11 +100,11 @@ bool DbArea::readCurrent()
 
 bool DbArea::readCurrentRaw()
 {
-    if (_crn == 0) return false;
+    if (_crn64 == 0) return false;   // 64-bit position: see readCurrent()
     if (_crn64 > _rec_count64) return false;   // end-of-file position
 
     const std::streampos pos =
-        checked_record_pos_(*this, static_cast<std::uint64_t>(_crn));
+        checked_record_pos_(*this, _crn64);
 
     io().seekg(pos, std::ios::beg);
     io().read(_recbuf.data(), _recbuf.size());
@@ -280,7 +283,7 @@ bool DbArea::isDeleted() const
 bool DbArea::writeCurrent()
 {
     if (_read_only) return false;
-    if (_crn == 0) return false;
+    if (_crn64 == 0) return false;   // 64-bit position: see readCurrent()
     // Nothing may be written at the end-of-file position: the offset is one
     // record past the last, so a write there would grow the file behind the
     // header's back. A caller that wants a new row appends.
@@ -289,7 +292,7 @@ bool DbArea::writeCurrent()
     storeFieldsToBuffer();
 
     const std::streampos pos =
-        checked_record_pos_(*this, static_cast<std::uint64_t>(_crn));
+        checked_record_pos_(*this, _crn64);
 
     io().seekp(pos, std::ios::beg);
     io().write(_recbuf.data(), _recbuf.size());
