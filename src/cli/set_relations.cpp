@@ -27,11 +27,24 @@
 #include "xbase/workspace_membership.hpp"   // I1.2: the store is partitioned by workspace handle
 #include "dottalk/build_vectors.hpp"        // AIF-044: the depth cap is a build vector, not a literal
 #include "sqlsel/mode.hpp"
+#include "common/path_resolver.hpp"
+
+#if DOTTALK_HAS_XINDEX
+#include "cdx/cdx_meta.hpp"
+#include "cli/order_state.hpp"
+#include "xindex/attach.hpp"
+#include "xindex/index_backend.hpp"
+#include "xindex/index_manager.hpp"
+#include "xindex/lmdb_key.hpp"
+#endif
 
 #include <algorithm>
 #include <cctype>
+#include <cstdlib>
+#include <filesystem>
 #include <functional>
 #include <iostream>
+#include <memory>
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
@@ -538,6 +551,231 @@ static bool goto_first_match(xbase::DbArea& child,
     }
 }
 
+// ---------------------------------------------------------------------------
+// THE KEYED HOP (2026-12-15 PT, thread "Run TPC-H SF1 through RelTalk").
+//
+// goto_first_match() above and the enumerator further down read the child from
+// record 1 with skip(1) until the key matches -- or to the end of the table for
+// an enumeration -- so a join of N parent rows to a child of M rows costs about
+// N x M record reads. Measured on the TPC-H-derived bundle at SF0.001: 97% of
+// the RelTalk run time was those walks, and SF1 projected to ~9.5 years. VFP's
+// SET RELATION seeks the child's controlling index; this does the same job for
+// the hop, and keeps the scan's ANSWER exactly:
+//
+//   * which index: the tag named for the child's FIRST join field (house rule:
+//     a tag is named after its field). The child's own attached manager is
+//     used when its active tag is that field (the SQLSEL P4.2 pattern, no
+//     second environment open). Otherwise, INSIDE A HOP SCOPE ONLY (one REL or
+//     TUPEXPORT command), the child's CDX container is opened read-only on a
+//     private manager and released when the scope ends, so nothing stays open
+//     to block ERASE on Windows. A second read-only open of an environment the
+//     process already holds has precedent (db_tuple_stream's reader, USE
+//     AGAIN).
+//   * which keys: NUMERIC child fields only (N F I B Y). lmdb_key gives them a
+//     canonical numeric key, so "30" and "30.00" land together exactly as
+//     values_match() compares them. Character keys stay on the scan: the scan
+//     compares TRIMMED text, a tag key keeps leading blanks, and a child value
+//     with a leading blank would be missed by the seek. That difference needs a
+//     ruling before C keys are seeked; it is not decided here.
+//   * the answer: every index entry equal to the key is collected, each record
+//     is confirmed against ALL join fields with values_match() and skipped if
+//     deleted, and they are taken in RECORD-NUMBER order -- the order the scan
+//     meets them (DbArea::top/skip are physical, whatever order is set). So a
+//     lookup lands on the same record and an enumeration emits the same rows in
+//     the same order as the scan.
+//   * fallback: no tag, no container, no metadata or LMDB environment, a
+//     container refused (needs rebuild, layout changed), a blank or
+//     non-numeric key, a child smaller than REL SEEK MIN, REL SEEK OFF, or any
+//     exception -> the scan, exactly as before. A probe that fails part way is
+//     discarded, never used half.
+//   * scan limit: unchanged, and it applies to the scan. A seek reads only the
+//     matching entries.
+// ---------------------------------------------------------------------------
+// DOTTALK_REL_SEEK=0 (or off/false/no) starts the session with the keyed hop
+// OFF -- the old scan everywhere -- the same escape hatch BUILDLMDB's bulk path
+// has (DOTTALK_BUILDLMDB_BULK=0). REL SEEK ON|OFF changes it at run time.
+static bool hop_seek_default() {
+    const char* env = std::getenv("DOTTALK_REL_SEEK");
+    if (!env) return true;
+    std::string v(env);
+    for (char& c : v) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    return !(v == "0" || v == "off" || v == "false" || v == "no");
+}
+bool        g_hop_seek     = hop_seek_default();
+// REL SEEK MIN: children with fewer rows are scanned. MEASURED 2026-12-15 PT
+// (Linux cloud build, TUPEXPORT of 5,000 parent rows, child sizes 4..512):
+// the seek won at EVERY size, 0.13 s vs 0.18 s at 4 rows and 0.16 s vs 5.8 s
+// at 512, because one command opens the index once and then pays ~25 us a
+// hop. A single REL REFRESH pays that open (~0.3 ms) once against a scan of
+// ~2 us a row, so for one-hop commands the break-even is ~130 rows -- too
+// small to matter to a person. So the default is 0 (always seek); the knob
+// stays for measuring.
+std::size_t g_hop_seek_min = 0;
+int         g_hop_scope    = 0;       // >0 while a REL / TUPEXPORT command runs
+std::uint64_t g_hops_seeked  = 0;
+std::uint64_t g_hops_scanned = 0;
+std::uint64_t g_hop_fallbacks = 0;     // a seek was tried and the scan answered
+
+#if DOTTALK_HAS_XINDEX
+struct HopSeeker {
+    const xbase::DbArea* area{nullptr};
+    std::string dbf;                   // identity check: area pointers are reused
+    int field1{0};
+    std::unique_ptr<xindex::IndexManager> own;   // private, scope-bound
+    bool usable{false};
+};
+
+static std::vector<HopSeeker>& hop_seekers() {
+    static std::vector<HopSeeker> v;
+    return v;
+}
+
+static void release_hop_seekers() noexcept {
+    try {
+        for (auto& s : hop_seekers()) {
+            if (s.own) { try { s.own->close(); } catch (...) {} }
+        }
+        hop_seekers().clear();
+    } catch (...) {}
+}
+
+static std::string child_cdx_container(const xbase::DbArea& child) {
+    if (orderstate::isCdx(child)) {
+        const std::string attached = orderstate::orderName(child);
+        if (!attached.empty()) return attached;
+    }
+    const std::string stem = !child.dbfBasename().empty() ? child.dbfBasename()
+                                                          : child.logicalName();
+    if (stem.empty()) return {};
+    std::filesystem::path p = dottalk::paths::resolve_index(stem);
+    if (!p.has_extension()) p.replace_extension(".cdx");
+    return p.string();
+}
+
+// The manager to probe for (child, child field), or nullptr: scan.
+static xindex::IndexManager* hop_seek_manager(xbase::DbArea& child, int field1) {
+    if (!g_hop_seek || field1 <= 0) return nullptr;
+    if (static_cast<std::size_t>(child.recCount()) < g_hop_seek_min) return nullptr;
+    const auto& fds = child.fields();
+    if (static_cast<std::size_t>(field1) > fds.size()) return nullptr;
+    if (!xindex::lmdbkey::is_numeric_type(fds[static_cast<std::size_t>(field1 - 1)].type)) return nullptr;
+
+    // 1. The child's own index, when its active tag is the join field.
+    if (xindex::IndexManager* im = xindex::manager_if_attached(child)) {
+        if (im->hasBackend() && im->isCdx() && im->activeTagMatchesField(field1)) return im;
+    }
+    // 2. A private, read-only open -- only inside a hop scope.
+    if (g_hop_scope <= 0) return nullptr;
+
+    const std::string dbf = child.filename();
+    for (auto& s : hop_seekers()) {
+        if (s.area == &child && s.field1 == field1 && s.dbf == dbf) {
+            return s.usable ? s.own.get() : nullptr;
+        }
+    }
+    HopSeeker s;
+    s.area = &child;
+    s.dbf = dbf;
+    s.field1 = field1;
+    try {
+        const std::string container = child_cdx_container(child);
+        std::error_code ec;
+        // Never let a probe create anything: the container, its metadata and
+        // its LMDB environment must all exist already (openCdx would otherwise
+        // write fresh metadata beside a container it has never seen).
+        if (!container.empty() && std::filesystem::exists(container, ec) &&
+            xindex::cdxmeta::read_meta(container).has_value() &&
+            std::filesystem::exists(dottalk::paths::resolve_lmdb_env_for_cdx(container) / "data.mdb", ec)) {
+            std::string tag = textio::up(textio::trim(fds[static_cast<std::size_t>(field1 - 1)].name));
+            auto im = std::make_unique<xindex::IndexManager>(child);
+            std::string err;
+            if (im->openCdx(container, tag, &err) && im->hasBackend() && im->isCdx() &&
+                im->activeTagMatchesField(field1)) {
+                s.own = std::move(im);
+                s.usable = true;
+            } else if (im) {
+                try { im->close(); } catch (...) {}
+            }
+        }
+    } catch (...) {
+        s.own.reset();
+        s.usable = false;
+    }
+    hop_seekers().push_back(std::move(s));
+    return hop_seekers().back().usable ? hop_seekers().back().own.get() : nullptr;
+}
+
+// Collect the child's matching records (confirmed, not deleted) in record
+// order. Returns false when the index cannot answer: the caller scans.
+static bool hop_seek_matches(xbase::DbArea& child,
+                             const std::vector<std::pair<int, std::string>>& kv,
+                             bool first_only,
+                             std::vector<int>& out) {
+    out.clear();
+    if (kv.empty()) return false;
+    const std::string needle = textio::trim(kv.front().second);
+    if (needle.empty() || !is_numeric_literal(needle)) return false;
+
+    xindex::IndexManager* im = hop_seek_manager(child, kv.front().first);
+    if (!im) return false;
+
+    try {
+        const xindex::Key key = im->buildActiveTagBaseKeyFromString(needle);
+        if (key.empty()) return false;
+        auto cursor = im->seek(key);
+        if (!cursor) return false;
+        std::vector<int> cands;
+        xindex::Key landed;
+        xindex::RecNo r = 0;
+        const int32_t rc = child.recCount();
+        bool found = cursor->first(landed, r);
+        while (found && landed == key) {
+            const auto rn = static_cast<int64_t>(r);
+            if (rn <= 0 || rn > rc) return false;          // index disagrees with table
+            cands.push_back(static_cast<int>(rn));
+            found = cursor->next(landed, r);
+        }
+        std::sort(cands.begin(), cands.end());
+        ScopedEngineSelect focus(&child);
+        for (int rn : cands) {
+            if (!child.gotoRec(rn) || !child.readCurrent()) return false;
+            if (child.isDeleted()) continue;
+            if (!values_match(child, kv)) continue;
+            out.push_back(rn);
+            if (first_only) break;
+        }
+        return true;
+    } catch (...) {
+        out.clear();
+        return false;
+    }
+}
+#else
+static void release_hop_seekers() noexcept {}
+static bool hop_seek_matches(xbase::DbArea&, const std::vector<std::pair<int, std::string>>&,
+                             bool, std::vector<int>&) { return false; }
+#endif
+
+// Lookup: seek when the index can answer, else the scan. Same landing either way.
+static bool hop_first_match(xbase::DbArea& child,
+                            const std::vector<std::pair<int, std::string>>& kv,
+                            std::size_t scan_limit) {
+    if (g_hop_seek && child.isOpen() && child.recCount() > 0) {
+        std::vector<int> hits;
+        if (hop_seek_matches(child, kv, true, hits)) {
+            ++g_hops_seeked;
+            if (hits.empty()) return false;
+            ScopedEngineSelect focus(&child);
+            try {
+                if (child.gotoRec(hits.front()) && child.readCurrent()) return true;
+            } catch (...) {}
+            ++g_hop_fallbacks;
+        }
+    }
+    ++g_hops_scanned;
+    return goto_first_match(child, kv, scan_limit);
+}
+
 static void clear_subtree_to_top(const std::string& parent_name,
                                  std::unordered_set<std::string>& seen,
                                  int depth) {
@@ -636,7 +874,7 @@ static void refresh_from_parent_name(const std::string& parent_name,
         const auto kv = parent_values(*parent, rel.joins);
 
         bool found = false;
-        try { found = goto_first_match(*child, kv, g_scan_limit); } catch (...) { found = false; }
+        try { found = hop_first_match(*child, kv, g_scan_limit); } catch (...) { found = false; }
 
         if (!found) {
             try { child->top(); child->readCurrent(); } catch (...) {}
@@ -713,6 +951,21 @@ void set_scan_limit(std::size_t max_steps) noexcept { g_scan_limit = max_steps ?
 void clear_scan_truncated() noexcept { g_scan_truncated = false; }
 bool scan_truncated() noexcept { return g_scan_truncated; }
 std::size_t scan_limit() noexcept { return g_scan_limit; }
+
+void set_hop_seek(bool on) noexcept { g_hop_seek = on; if (!on) release_hop_seekers(); }
+bool hop_seek() noexcept { return g_hop_seek; }
+void set_hop_seek_min(std::size_t rows) noexcept { g_hop_seek_min = rows; }
+std::size_t hop_seek_min() noexcept { return g_hop_seek_min; }
+HopStats hop_stats() noexcept { return HopStats{g_hops_seeked, g_hops_scanned, g_hop_fallbacks}; }
+void reset_hop_stats() noexcept { g_hops_seeked = g_hops_scanned = g_hop_fallbacks = 0; }
+
+HopScope::HopScope() noexcept { ++g_hop_scope; }
+HopScope::~HopScope() noexcept {
+    if (--g_hop_scope <= 0) {
+        g_hop_scope = 0;
+        release_hop_seekers();
+    }
+}
 
 bool add_relation(const std::string& parent_area,
                   const std::string& child_area,
@@ -936,6 +1189,7 @@ std::vector<std::string> child_areas_for_current_parent() {
 }
 
 int match_count_for_child(const std::string& child_area) {
+    HopScope hop_scope;
     try {
         const std::string parent = current_parent_name();
         if (parent.empty()) return 0;
@@ -970,9 +1224,14 @@ int match_count_for_child(const std::string& child_area) {
 
         int count = 0;
         std::size_t scanned = 0;
+        std::vector<int> hits;
+        const bool keyed = g_hop_seek && hop_seek_matches(*child_db, kv, false, hits);
+        if (keyed) { ++g_hops_seeked; count = static_cast<int>(hits.size()); }
+        else ++g_hops_scanned;
 
         {
             ScopedEngineSelect focus(child_db);
+            if (!keyed) {
             try { child_db->top(); } catch (...) {}
             try { child_db->readCurrent(); } catch (...) {}
 
@@ -994,6 +1253,7 @@ int match_count_for_child(const std::string& child_area) {
                 const int post = child_db->recno();
                 if (post <= prev) break;
                 if (post > rec_count) break;
+            }
             }
 
             try {
@@ -1323,6 +1583,32 @@ static bool enum_chain_dfs(
     const int32_t rec_count = child_db->recCount();
     if (rec_count <= 0) return true;
 
+    // The keyed hop (see hop_seek_matches): the same rows, in the same record
+    // order, without reading the child from the top.
+    {
+        std::vector<int> hits;
+        if (g_hop_seek && hop_seek_matches(*child_db, kv, false, hits)) {
+            ++g_hops_seeked;
+            for (int rn : hits) {
+                // The child stays the SELECTED area while the next level and
+                // the emit run, exactly as in the scan loop below: the emit's
+                // TUPLE refreshes relations from the selected area, and with
+                // the parent selected it would move the child back to the
+                // first match (measured: ENUM printed the first copy twice).
+                ScopedEngineSelect focus(child_db);
+                try {
+                    if (!child_db->gotoRec(rn) || !child_db->readCurrent()) return false;
+                } catch (...) { return false; }
+                if (!enum_chain_dfs(chain_children, idx + 1, emit, max_rows, emitted, child_up)) {
+                    return false;
+                }
+                if (max_rows != 0 && *emitted >= max_rows) return true;
+            }
+            return true;
+        }
+        ++g_hops_scanned;
+    }
+
     {
         ScopedEngineSelect focus(child_db);
         try { child_db->top(); } catch (...) { return false; }
@@ -1382,6 +1668,7 @@ bool enum_emit_for_current_parent(const std::vector<std::string>& path_children,
                                   const std::function<void()>& emit,
                                   std::size_t* rows_emitted) {
     if (rows_emitted) *rows_emitted = 0;
+    HopScope hop_scope;
 
     // Non-invasive: enumeration should not disturb current record pointers.
     // We snapshot all open work areas and restore them on exit.

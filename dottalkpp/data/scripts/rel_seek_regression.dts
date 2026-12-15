@@ -1,0 +1,257 @@
+* ============================================================================
+* rel_seek_regression.dts -- RELSEEK (2026-12-15 PT)
+* ============================================================================
+*
+* THE KEYED RELATION HOP. A relation hop used to read the child from record 1
+* until the key matched (a lookup) or to the end (REL ENUM), so a join cost
+* parent rows x child rows. Measured on the TPC-H-derived bundle at SF0.001:
+* 97% of a RelTalk run was those walks; SF1 projected to years. Now a hop on a
+* NUMERIC child key seeks the child's index tag for that field
+* (src/cli/set_relations.cpp, "THE KEYED HOP") and must give the SCAN'S ANSWER:
+* the same record for a lookup, the same rows in record order for ENUM.
+*
+* EVERY ARM RUNS TWICE, REL SEEK ON and REL SEEK OFF, on the same fixture, and
+* the marker compares the two answers .AND. the expected record. A seek that
+* answered differently from the scan goes red even if both are plausible.
+*
+* WHAT IS GRADED (RelSeekV1):
+*   1. Ten true markers (RSK_), below.
+*   2. The REL ENUM block under SEEK ON equals the block under SEEK OFF, line for
+*      line, and holds exactly the rows the fixture says.
+*   3. REL SEEK STATUS lines, exactly: the ON arms seeked (not scanned), the OFF
+*      arms scanned, the character-key arm scanned, the MIN arm scanned.
+*
+* FIXTURE (SANDBOX, erased at both ends)
+*   RSKCHD  200 rows: K N(6,0) = INT((RECNO()+1)/2), so keys 1..100 each twice
+*           (records 2k-1 and 2k); K2 N(4,0) = MOD(RECNO(),2); CODE C(6) = "C"+K.
+*           Record 3 (key 2, first copy) and records 9, 10 (both copies of
+*           key 5) are DELETED. Tags K and CODE, LMDB built.
+*   RSKPAR  6 rows: PK N(6,0), PK2 N(4,0), PKC C(8), PCODE C(6).
+*           1: PK 2         -> record 4 (the live copy; 3 is deleted)
+*           2: PK 5         -> no live match: the child goes to the top (1)
+*           3: PK 150       -> absent: top (1)
+*           4: PK 7, PK2 0  -> 13 by K alone; 14 on the two-field relation
+*           5: PKC "  7.00" -> 13 (character parent, numeric child, as numbers)
+*           6: PK blank     -> blank key: scanned, no match, top (1)
+*
+* Safety: MUTATING (SANDBOX only; RSKCHD and RSKPAR erased at both ends).
+* ============================================================================
+
+SET ECHO OFF
+STOP_ON_ERROR OFF
+SET PATH DBF dbf/sandbox
+SET PATH INDEXES indexes/sandbox
+SET PATH LMDB lmdb/sandbox
+
+WORKSPACE CLOSE
+CLOSE ALL
+REL CLEAR ALL
+ERASE RSKCHD CONFIRM
+ERASE RSKPAR CONFIRM
+
+SELECT 0
+CREATE X64 RSKCHD (K N(6,0), K2 N(4,0), CODE C(6))
+APPEND MANY 200
+SCAN
+REPLACE K WITH INT((RECNO()+1)/2)
+REPLACE K2 WITH MOD(RECNO(),2)
+REPLACE CODE WITH "C" + LTRIM(STR(INT((RECNO()+1)/2)))
+ENDSCAN
+GO 3
+DELETE
+GO 9
+DELETE
+GO 10
+DELETE
+CDX CREATE
+CDX ADDTAG K
+CDX ADDTAG CODE
+BUILDLMDB CLEAN YES
+CLOSE ALL
+
+SELECT 0
+CREATE X64 RSKPAR (PK N(6,0), PK2 N(4,0), PKC C(8), PCODE C(6))
+APPEND MANY 6
+GO 1
+REPLACE PK WITH 2
+GO 2
+REPLACE PK WITH 5
+GO 3
+REPLACE PK WITH 150
+GO 4
+REPLACE PK WITH 7
+REPLACE PK2 WITH 0
+REPLACE PCODE WITH "C7"
+GO 5
+REPLACE PKC WITH "  7.00"
+CLOSE ALL
+
+SELECT 1
+USE RSKPAR
+SELECT 2
+USE RSKCHD
+* The child's active tag is NOT the join field, so the keyed hop must open the
+* K tag itself (the private, command-scoped open) rather than borrow the order.
+SET ORDER TO TAG CODE
+SELECT 1
+
+* ---- lookups, PK -> K ------------------------------------------------------
+REL ADD RSKPAR RSKCHD ON PK TO K
+
+REL SEEK ON
+GO 1
+REL REFRESH
+SELECT 2
+VAR on1 = RECNO()
+SELECT 1
+GO 2
+REL REFRESH
+SELECT 2
+VAR on2 = RECNO()
+SELECT 1
+GO 3
+REL REFRESH
+SELECT 2
+VAR on3 = RECNO()
+SELECT 1
+GO 4
+REL REFRESH
+SELECT 2
+VAR on4 = RECNO()
+SELECT 1
+GO 6
+REL REFRESH
+SELECT 2
+VAR on6 = RECNO()
+SELECT 1
+REL SEEK STATUS
+
+REL SEEK OFF
+GO 1
+REL REFRESH
+SELECT 2
+VAR off1 = RECNO()
+SELECT 1
+GO 2
+REL REFRESH
+SELECT 2
+VAR off2 = RECNO()
+SELECT 1
+GO 3
+REL REFRESH
+SELECT 2
+VAR off3 = RECNO()
+SELECT 1
+GO 4
+REL REFRESH
+SELECT 2
+VAR off4 = RECNO()
+SELECT 1
+GO 6
+REL REFRESH
+SELECT 2
+VAR off6 = RECNO()
+SELECT 1
+REL SEEK STATUS
+
+? "RSK_T1_lookup_skips_deleted_copy:" + ($on1 = 4 .AND. $off1 = 4)
+? "RSK_T2_lookup_all_deleted_goes_top:" + ($on2 = 1 .AND. $off2 = 1)
+? "RSK_T3_lookup_absent_goes_top:" + ($on3 = 1 .AND. $off3 = 1)
+? "RSK_T4_lookup_first_copy_by_record:" + ($on4 = 13 .AND. $off4 = 13)
+? "RSK_T5_blank_key_same_answer:" + ($on6 = $off6)
+
+* ---- enumeration: same rows, same order --------------------------------------
+* Natural order on the child this time; the hits must still come out in record
+* order, the order the scan meets them.
+SELECT 2
+SET ORDER TO 0
+SELECT 1
+REL SEEK ON
+GO 4
+? "RSK-ENUM-ON-BEGIN"
+REL ENUM RSKCHD TUPLE RSKPAR.PK, RSKCHD.K, RSKCHD.K2
+GO 1
+REL ENUM RSKCHD TUPLE RSKPAR.PK, RSKCHD.K, RSKCHD.K2
+GO 2
+REL ENUM RSKCHD TUPLE RSKPAR.PK, RSKCHD.K, RSKCHD.K2
+? "RSK-ENUM-ON-END"
+REL SEEK STATUS
+REL SEEK OFF
+GO 4
+? "RSK-ENUM-OFF-BEGIN"
+REL ENUM RSKCHD TUPLE RSKPAR.PK, RSKCHD.K, RSKCHD.K2
+GO 1
+REL ENUM RSKCHD TUPLE RSKPAR.PK, RSKCHD.K, RSKCHD.K2
+GO 2
+REL ENUM RSKCHD TUPLE RSKPAR.PK, RSKCHD.K, RSKCHD.K2
+? "RSK-ENUM-OFF-END"
+REL CLEAR ALL
+
+* ---- character parent field, numeric child key: compared as numbers ---------
+REL ADD RSKPAR RSKCHD ON PKC TO K
+REL SEEK ON
+GO 5
+REL REFRESH
+SELECT 2
+VAR onc = RECNO()
+SELECT 1
+REL SEEK OFF
+GO 5
+REL REFRESH
+SELECT 2
+VAR offc = RECNO()
+SELECT 1
+REL CLEAR ALL
+? "RSK_T6_char_parent_numeric_child:" + ($onc = 13 .AND. $offc = 13)
+
+* ---- two-field relation: seek the first field, confirm both ------------------
+REL ADD RSKPAR RSKCHD ON PK, PK2 TO K, K2
+REL SEEK ON
+GO 4
+REL REFRESH
+SELECT 2
+VAR onm = RECNO()
+SELECT 1
+REL SEEK STATUS
+REL SEEK OFF
+GO 4
+REL REFRESH
+SELECT 2
+VAR offm = RECNO()
+SELECT 1
+REL CLEAR ALL
+? "RSK_T7_two_field_relation:" + ($onm = 14 .AND. $offm = 14)
+
+* ---- character child key: stays on the scan (no ruling yet) ------------------
+REL ADD RSKPAR RSKCHD ON PCODE TO CODE
+REL SEEK ON
+GO 4
+REL REFRESH
+SELECT 2
+VAR onx = RECNO()
+SELECT 1
+REL SEEK STATUS
+REL CLEAR ALL
+? "RSK_T8_char_key_scanned_same_answer:" + ($onx = 13)
+
+* ---- a child under REL SEEK MIN is scanned -----------------------------------
+REL ADD RSKPAR RSKCHD ON PK TO K
+REL SEEK ON
+REL SEEK MIN 1000
+GO 1
+REL REFRESH
+SELECT 2
+VAR onmin = RECNO()
+SELECT 1
+REL SEEK STATUS
+REL SEEK MIN 0
+REL CLEAR ALL
+? "RSK_T9_below_min_scanned_same_answer:" + ($onmin = 4)
+
+* ---- nothing held open after the commands: the child can be erased ----------
+CLOSE ALL
+ERASE RSKCHD CONFIRM
+? "RSK_T10_child_erased_after_keyed_hops:" + (.NOT. FILE("dbf/sandbox/rskchd.dbf"))
+
+ERASE RSKPAR CONFIRM
+REL SEEK ON

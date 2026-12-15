@@ -39,6 +39,30 @@ bool scan_truncated() noexcept;
 // Current relation scan limit (CLI: REL SCANLIMIT [<n>]).
 std::size_t scan_limit() noexcept;
 
+// KEYED HOP (2026-12-15 PT; set_relations.cpp "THE KEYED HOP"). A relation
+// hop on a numeric child key seeks the child's index tag for that field and
+// keeps the scan's answer (same records, record-number order); anything the
+// index cannot answer falls back to the scan. CLI: REL SEEK ON|OFF|MIN <n>|STATUS.
+void set_hop_seek(bool on) noexcept;
+bool hop_seek() noexcept;
+void set_hop_seek_min(std::size_t rows) noexcept;   // children below this are scanned
+std::size_t hop_seek_min() noexcept;
+struct HopStats { std::uint64_t seeked; std::uint64_t scanned; std::uint64_t fallbacks; };
+HopStats hop_stats() noexcept;
+void reset_hop_stats() noexcept;
+
+// One command's worth of hops (REL ..., TUPEXPORT). Inside a scope a child
+// whose own active tag is not the join field may be probed through a
+// private, read-only index open; it is released when the OUTERMOST scope ends.
+// Outside any scope only the child's own attached index is used.
+class HopScope {
+public:
+    HopScope() noexcept;
+    ~HopScope() noexcept;
+    HopScope(const HopScope&) = delete;
+    HopScope& operator=(const HopScope&) = delete;
+};
+
 // Relation graph editing
 // Same-field relation: parent.<field> == child.<field>.
 bool add_relation(const std::string& parent_area,
