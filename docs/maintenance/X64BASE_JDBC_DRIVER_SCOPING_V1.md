@@ -390,6 +390,13 @@ priority, as the house rule already says. J0 can be written any time; J1 should 
 until WM-3 (per-connection DML core) is done, so the server is built on the final
 session shape.
 
+**Added 2026-12-14 PT (AIF-203, owner: "this will naturally upgrade to the jdbc or
+branch off").** The ODBC-on-Linux lane (AIF-203,
+`docs/maintenance/X64BASE_ODBC_LINUX_PDLC_V1.md`) does the J-d move first, as its phase
+L1: the session core becomes `x64base_session` (`src/session/`, ruling S-b), and its L3
+proves that library builds and runs on Linux. **J1 builds on that library and branches
+off after L1**; it must not make a second copy of the session core. Proposed ruling LX-b.
+
 ---
 
 ## 10. Test oracle
