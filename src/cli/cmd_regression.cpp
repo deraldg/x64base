@@ -220,6 +220,7 @@ enum class RegressionValidator {
     SqlselJoinKeyreadV1,
     SqlselPredicatesV1,
     SqlselStandardSqlV1,
+    SqlselJoinStreamV1,   // 2026-12-15 round 3: joined rows filtered as built; plain COUNT by block
     SqlselJoinSubqueryV1,
     SqlselDerivedV1,
     SqlselCommaJoinV1,
@@ -407,7 +408,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 156> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 157> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -1105,6 +1106,15 @@ constexpr std::array<RegressionSpec, 156> kRegressionSpecs{{
         false,
         false,
         RegressionValidator::SqlselStandardSqlV1
+    },
+    {
+        "SQLSEL_JOIN_STREAM",
+        "sqlsel_join_stream_regression.dts",
+        "Comparison readiness round 3 (2026-12-15 PT; owner card \"Rounds 1-4, then freeze\"): memory and speed on the SF1 comparison path. TPC-H Q12 at SF1 peaked at 21 GB on Grimwood because the two-table join built a joined row for every pair the index offered (about 6 million) and filtered afterwards; measured at SF 0.1 in the cloud: 2,061 MB, 5.6 s. Now an INNER or CROSS joined row the WHERE rejects is dropped as it is built, the inner side's pushed WHERE terms also drop index-probe candidates, and an inner side of at least 2,000 rows with pushed filters is read once (filtered, bucketed) when the outer side has no filter of its own and holds at least an eighth of its rows (Q12 at SF 0.1: 48 MB, 1.8 s; smaller tables keep the probe plan the join specs pin). Plain COUNT under SET DELETED ON in natural order reads delete flags through the shared block reader (SF 0.1 lineitem 1.66 s -> 0.03 s). SqlselJoinStreamV1: five SQLsel row sets over JSO (400 rows) and JSL (2,400 rows, CDX tag K) equal the in-run SQLite oracle in order (INNER with a GROUP BY, INNER via CDX seek with both filters, LEFT with WHERE after the extension, CROSS, no WHERE); JS-S01 reads JSL once and JS-S02 probes the K tag; COUNT prints 997 of 1,000 with three deleted and leaves the record pointer, 1000 with SET DELETED OFF, and 2400 through an active order. Self-erasing SANDBOX fixtures; mints no catalog rows. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::SqlselJoinStreamV1,
+        true    // COUNT prints through the routed channel (print_line)
     },
     {
         "SQLSEL_JOIN_SUBQUERY",
@@ -4004,6 +4014,53 @@ bool validate_sqlsel_standard_sql(const std::string& transcript)
     if (!validate_sqlsel_oracle_rows(transcript, "SQLSEL_STANDARD_SQL", pairs)) return false;
     std::cout << "SQLSEL_STANDARD_SQL: PASS -- 18/18 ordered row sets equal SQLite; 2 refusals; "
                  "SEED CSV loaded 6 rows; REJECTS refused with nothing written.\n";
+    return true;
+}
+
+// Comparison readiness round 3 (2026-12-15 PT): joined rows filtered as they
+// are built, filtered probes, the read-once choice, and plain COUNT by block.
+bool validate_sqlsel_join_stream(const std::string& transcript)
+{
+    static constexpr std::array<SqlselOraclePair, 5> pairs{{
+        {"JS-S01", "JS-O01", false}, {"JS-S02", "JS-O02", false}, {"JS-S03", "JS-O03", false},
+        {"JS-S04", "JS-O04", false}, {"JS-S05", "JS-O05", false},
+    }};
+    struct Exact { const char* fragment; std::size_t count; };
+    static constexpr std::array<Exact, 3> lines{{
+        {"SQLSEL: WHERE pushdown -- l: 1466 of 2400 row(s) kept when the inner side was read once", 1},
+        {"SQLSEL: INNER JOIN access path -- CDX seek (inner=JSL, tag=K, probes=4, candidates=24).", 1},
+        {"JSC_T1_count_leaves_the_record:.T.", 1},
+    }};
+    for (const Exact& line : lines) {
+        const std::size_t got = transcript_count(transcript, line.fragment);
+        if (got != line.count) {
+            std::cout << "SQLSEL_JOIN_STREAM: FAIL -- expected " << line.count << " line(s) '"
+                      << line.fragment << "'; got " << got << ".\n";
+            return false;
+        }
+    }
+    static constexpr std::array<std::pair<const char*, const char*>, 3> counts{{
+        {"JSC-1", "997"}, {"JSC-2", "1000"}, {"JSC-3", "2400"},
+    }};
+    for (const auto& c : counts) {
+        std::vector<std::string> block;
+        std::string error;
+        if (!transcript_block(transcript, std::string(c.first) + "-BEGIN", std::string(c.first) + "-END", block, error)) {
+            std::cout << "SQLSEL_JOIN_STREAM: FAIL -- " << c.first << ": " << error << "\n";
+            return false;
+        }
+        bool seen = false;
+        for (const std::string& raw : block) {
+            if (clean_transcript_line(raw) == c.second) seen = true;
+        }
+        if (!seen) {
+            std::cout << "SQLSEL_JOIN_STREAM: FAIL -- " << c.first << " did not print COUNT " << c.second << ".\n";
+            return false;
+        }
+    }
+    if (!validate_sqlsel_oracle_rows(transcript, "SQLSEL_JOIN_STREAM", pairs)) return false;
+    std::cout << "SQLSEL_JOIN_STREAM: PASS -- 5/5 ordered row sets equal SQLite; inner side read once, "
+                 "filtered probes, COUNT 997/1000/2400.\n";
     return true;
 }
 
@@ -8940,6 +8997,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_sqlsel_predicates(transcript);
         case RegressionValidator::SqlselStandardSqlV1:
             return validate_sqlsel_standard_sql(transcript);
+        case RegressionValidator::SqlselJoinStreamV1:
+            return validate_sqlsel_join_stream(transcript);
         case RegressionValidator::SqlselJoinSubqueryV1:
             return validate_sqlsel_join_subquery(transcript);
         case RegressionValidator::SqlselDerivedV1:

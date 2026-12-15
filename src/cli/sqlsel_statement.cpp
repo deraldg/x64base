@@ -3429,6 +3429,12 @@ bool execute_multi_join(QueryExecution& execution, const std::string& select_lis
 // The correctness-first nested loop remains the fallback. When the inner ON
 // field is the active tag of an attached CDX/LMDB index, P4.2 probes that tag
 // and still re-verifies every landed row against the ON comparison.
+// "CDX/LMDB" is ONE backend: the CDX container whose tags live in an LMDB
+// environment (xindex::CdxBackend), which is what isCdx() tests and what
+// BUILDLMDB builds (OI-064, read 2026-12-15 PT: the TPC-H-derived Q12 at
+// SF 0.1 probed lineitem's L_ORDERKEY tag this way). A CNX or another
+// single-order container probes by the field's text, not lmdb_key bytes, so
+// it takes the scan with hash buckets.
 // Bucket keys for the two-table scan (see the note in execute_join). A value
 // is filed under its trimmed text and, when value_equal() would read it as a
 // number, under that number too; value_equal() is true only when both sides
@@ -3820,7 +3826,41 @@ bool execute_join(QueryExecution& execution, const std::string& select_list,
     // the outer side has more rows than the inner, one filtered read of the
     // inner side, bucketed on the ON key, beats a seek per outer row (TPC-H
     // Q17: 60,175 probes of part, whose WHERE keeps a handful of rows).
-    if (index_candidate && !right_filters.empty() && left_count > right_count) index_candidate = false;
+    // Comparison-readiness round 3 (2026-12-15 PT): also when the outer side
+    // has no pushed filter of its own and is at least an eighth of the inner
+    // side's size. Every outer row then probes, so the probes touch about the
+    // whole inner table anyway, one random read per row (TPC-H Q12: 150,000
+    // orders probed all 600,572 lineitem rows of SF 0.1 to keep 3,155); one
+    // filtered sequential read, bucketed on the ON key, reads it once.
+    // Below 2,000 inner rows (the WHERE-seek floor of the multi-join path)
+    // either plan is instant, and the join specs pin the probe plan there.
+    if (index_candidate && !right_filters.empty() &&
+        (left_count > right_count ||
+         (left_filters.empty() && right_count >= 2000 && left_count * 8 >= right_count)))
+        index_candidate = false;
+
+    const bool where_inline = where_program &&
+                              (join_kind == JoinKind::Inner || join_kind == JoinKind::Cross);
+    dottalk::exprglue::TupleViewContext where_inline_ctx;
+    std::string where_inline_error;
+    // Round 3: the inner side's pushed filters also drop index-probe
+    // candidates before a joined row is built (they dropped only scanned rows).
+    const auto right_side_keeps = [&](const std::vector<std::string>& rv,
+                                      const std::vector<bool>& rnull) {
+        if (right_filters.empty()) return true;
+        right_probe_row.values = rv;
+        right_probe_row.cell_kinds.assign(rv.size(), dottalk::TupleCellKind::Present);
+        for (std::size_t i = 0; i < rnull.size() && i < rv.size(); ++i) {
+            if (rnull[i]) {
+                right_probe_row.cell_kinds[i] = dottalk::TupleCellKind::Null;
+                right_probe_row.values[i].clear();
+            }
+        }
+        for (const auto& filter : right_filters) {
+            if (!push_filter_keeps(filter, right_probe_row, right_push_ctx)) return false;
+        }
+        return true;
+    };
 
     for (std::uint64_t li = 1; li <= left_count; ++li) {
         std::vector<std::string> lv;
@@ -3875,6 +3915,20 @@ bool execute_join(QueryExecution& execution, const std::string& select_list,
                     (join_kind == JoinKind::Right || join_kind == JoinKind::Full)) {
                     right_matched[static_cast<std::size_t>(ri)] = true;
                 }
+                if (where_inline) {
+                    // Round 3 (2026-12-15 PT): an INNER or CROSS joined row the
+                    // WHERE rejects is dropped here, not kept until every pair
+                    // is built (TPC-H Q12 at SF1 held ~6 million joined rows,
+                    // 21 GB, to keep about 30,000). Same rows, same order: the
+                    // WHERE below ran over exactly these rows in this order.
+                    const PredicateVerdict verdict =
+                        evaluate_tuple_predicate(where_program.get(), candidate, where_inline_ctx);
+                    if (verdict.state == PredicateState::Error) {
+                        where_inline_error = verdict.error;
+                        return;
+                    }
+                    if (verdict.state != PredicateState::True) return;
+                }
                 rows.push_back(std::move(candidate));
             }
         };
@@ -3918,7 +3972,8 @@ bool execute_join(QueryExecution& execution, const std::string& select_list,
         const auto focus = execution.cli ? execution.cli->focus_area(*right.area) : nullptr;
                                 if (!right_reader.read_at(ri, rv, &rnull)) {
                                     probe_usable = false;
-                                } else if (!right.area->isDeleted()) {
+                                } else if (!right.area->isDeleted() &&
+                                           right_side_keeps(rv, rnull)) {
                                     const std::size_t rows_before_candidate = rows.size();
                                     append_match(std::move(rv), std::move(rnull), ri, false);
                                     if (rows.size() != rows_before_candidate &&
@@ -4031,10 +4086,15 @@ bool execute_join(QueryExecution& execution, const std::string& select_list,
         for (const std::size_t ci : scan_rows) {
             const auto& cached = right_cache[ci];
             append_match(cached.rv, cached.rnull, cached.ri, true);
-            if (!join_evaluation_error.empty()) break;
+            if (!join_evaluation_error.empty() || !where_inline_error.empty()) break;
         }
-        if (!join_evaluation_error.empty()) break;
+        if (!join_evaluation_error.empty() || !where_inline_error.empty()) break;
         append_unmatched();
+    }
+
+    if (!where_inline_error.empty()) {
+        diagnostic(execution, DiagnosticCode::Evaluation) << "SQLSEL: predicate evaluation failed: " << where_inline_error << "\n";
+        return true;
     }
 
     if (!join_evaluation_error.empty()) {
@@ -4058,7 +4118,7 @@ bool execute_join(QueryExecution& execution, const std::string& select_list,
         }
     }
 
-    if (where_program) {
+    if (where_program && !where_inline) {
         dottalk::exprglue::TupleViewContext where_view_ctx;   // PERF-1a
         std::vector<dottalk::TupleRow> filtered;
         filtered.reserve(rows.size());
