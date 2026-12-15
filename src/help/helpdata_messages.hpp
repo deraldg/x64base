@@ -1377,7 +1377,10 @@ enum class MessageId {
     // 2026-12-13, B+tree reuse step 3 (ruling B-i): SET INDEXENGINE.
     // APPENDED, same rule as above.
     SetIndexEngineUsageText,
-    SetIndexEngineStatusText
+    SetIndexEngineStatusText,
+    // 2026-12-14, AIF-201 (FIELDS CAPTIONS): the caption column header for
+    // the opt-in form. APPENDED, same rule as above.
+    FieldsCaptionHeaderText
 };
 
 struct MessageDef {

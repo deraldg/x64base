@@ -22,6 +22,8 @@
 ;   DSS-T7  AS TABLE writes one row per field and refuses to overwrite.
 ;   DSS-T8  DDL VALIDATE catches the same misspelled key with the writer's own
 ;           rules (the good schema validates OK).
+;   DSS-T9  FIELDS CAPTIONS adds the stored caption per field, "-" where none
+;           is stored (2026-12-14); plain FIELDS text is FIELD_REPORTS' job.
 ;
 ; Fixture database systems/describe_fixture (+ child/). Tables and catalogs are
 ; erased at both ends; only README, schema files and .gitkeep are tracked.
@@ -58,6 +60,10 @@ USE DSCDOM
 FORMULA "DSS-T2-BEGIN"
 DESCRIBE
 FORMULA "DSS-T2-END"
+
+FORMULA "DSS-T9-BEGIN"
+FIELDS CAPTIONS
+FORMULA "DSS-T9-END"
 
 FORMULA "DSS-T3-BEGIN"
 DESCRIBE DSCDOM AS JSON

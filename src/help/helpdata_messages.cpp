@@ -1848,6 +1848,14 @@ const std::vector<MessageDef>& all_messages()
             "INDEXENGINE: {state}"
         },
         {
+            MessageId::FieldsCaptionHeaderText,
+            "FIELDS_CAPTION_HEADER_TEXT",
+            "COMMAND:FIELDS",
+            "STATUS",
+            "INFO",
+            "# Name Type Len Dec Caption"
+        },
+        {
             MessageId::RelDiagParentFieldNotFoundText,
             "REL_DIAG_PARENT_FIELD_NOT_FOUND_TEXT",
             "SUBSYSTEM:REL",
@@ -5002,7 +5010,7 @@ const std::vector<MessageDef>& all_messages()
             "COMMAND:FIELDS",
             "STATUS",
             "INFO",
-            "Usage:\n  FIELDS\n  FIELDS USAGE\nNotes:\n  - Reports field number, name, type, length, and decimals for the current area.\n  - FIELDS is read-only.\n"
+            "Usage:\n  FIELDS\n  FIELDS CAPTIONS\n  FIELDS USAGE\nNotes:\n  - Reports field number, name, type, length, and decimals for the current area.\n  - CAPTIONS adds the caption the database stores for each field (DESCRIBE shows where it came from); \"-\" when none is stored.\n  - FIELDS is read-only.\n"
         },
         {
             MessageId::FieldsNoFieldsText,
@@ -10088,6 +10096,7 @@ const std::vector<MessageTextDef>& all_message_texts()
         { MessageId::RelDiagAddFailedOpenElsewhereText, "en-US", "add failed ({area} is open in workspace {workspace}, not the current one)" },
         { MessageId::SetIndexEngineUsageText, "en-US", "Usage:\n  SET INDEXENGINE\n  SET INDEXENGINE USAGE\n  SET INDEXENGINE TO SORTED\n  SET INDEXENGINE TO BPTREE" },
         { MessageId::SetIndexEngineStatusText, "en-US", "INDEXENGINE: {state}" },
+        { MessageId::FieldsCaptionHeaderText, "en-US", "# Name Type Len Dec Caption" },
         { MessageId::RelDiagParentFieldNotFoundText, "en-US", "parent field not found: {field}" },
         { MessageId::RelDiagChildFieldNotFoundText, "en-US", "child field not found: {field}" },
         { MessageId::RelDiagAddedText, "en-US", "{parent} -> {child} ON {fields}" },
@@ -11669,7 +11678,7 @@ const std::vector<MessageTextDef>& all_message_texts()
         { MessageId::DbareasChildMatchLineText, "en-US", "  -> {child}  (matches: {count})" },
         { MessageId::DbareasRelationTreeTitleText, "en-US", "Relation tree" },
         { MessageId::DbareasRelationTreeDividerText, "en-US", "-------------" },
-        { MessageId::FieldsUsageText,       "en-US", "Usage:\n  FIELDS\n  FIELDS USAGE\nNotes:\n  - Reports field number, name, type, length, and decimals for the current area.\n  - FIELDS is read-only.\n" },
+        { MessageId::FieldsUsageText,       "en-US", "Usage:\n  FIELDS\n  FIELDS CAPTIONS\n  FIELDS USAGE\nNotes:\n  - Reports field number, name, type, length, and decimals for the current area.\n  - CAPTIONS adds the caption the database stores for each field (DESCRIBE shows where it came from); \"-\" when none is stored.\n  - FIELDS is read-only.\n" },
         { MessageId::FieldsNoFieldsText,    "en-US", "(No fields)" },
         { MessageId::FieldsColumnHeaderText, "en-US", "# Name Type Len Dec" },
         { MessageId::FieldsDividerText,     "en-US", "- ---- ---- --- ---" },
