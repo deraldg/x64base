@@ -27,13 +27,12 @@
 //                       per process when the used pages pass 80% of the map.
 #pragma once
 
-// Same guard as xindex/cdx_backend.hpp: a lmdb.h on the include path is not
-// enough (a system liblmdb-dev on Linux, vcpkg on Windows); the build must
-// also have asked for LMDB. Without DOTTALK_WITH_INDEX, cdx_backend.hpp
-// declares its own MDB_val and a second definition here does not compile
-// (measured: Linux nolmdb ODBC build with liblmdb-dev installed, AIF-203 L3).
-#if defined(__has_include)
-#  if DOTTALK_WITH_INDEX && __has_include(<lmdb.h>)
+// Same rule as cdx_backend.hpp (WM-8b): the build mode decides, not whether
+// lmdb.h happens to be visible. A LEGACY build (DOTTALK_WITH_INDEX=0, the
+// ODBC driver) declares its own MDB_val stub there and must not see lmdb.h,
+// or MSVC refuses a second MDB_val (C2011) and the driver would link lmdb.
+#if DOTTALK_WITH_INDEX && defined(__has_include)
+#  if __has_include(<lmdb.h>)
 #    include <lmdb.h>
 #    define XINDEX_LMDB_GROWTH 1
 #  endif

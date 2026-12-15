@@ -292,8 +292,9 @@ Findings on the way (co-development):
   for L4).
 - **`xindex/lmdb_map_growth.hpp` (OI-076)** included `<lmdb.h>` whenever one was
   on the include path, so a nolmdb build broke (MDB_val redefined) on any Linux
-  box with `liblmdb-dev`. It now uses the same guard as `cdx_backend.hpp`
-  (`DOTTALK_WITH_INDEX && __has_include`). Windows builds are unchanged.
+  box with `liblmdb-dev`. Found here independently of the MSVC C2011 report;
+  PR 249 fixed it the same way (guard on `DOTTALK_WITH_INDEX`), so L3 carries
+  no change to that header.
 - **Static LMDB on Linux needs vcpkg (LX-g confirmed).** The distribution's
   `liblmdb.a` is not position-independent and cannot go into a `.so`
   (measured: R_X86_64_PC32 relocation error). The cloud proxy refuses the
