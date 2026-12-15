@@ -2,7 +2,31 @@
 
 Experimental. No installer; see `docs/manuals/user/odbc.md`, section 2.
 
-## Unreleased (next: 0.3.6)
+## 0.3.6 nolmdb and lmdb -- release candidate 2026-12-15 (tags `odbc-v0.3.6-nolmdb`, `odbc-v0.3.6-lmdb` when published)
+
+Owner ask 2026-12-15 PT ("we need a new odbc"), cut from development
+b19977499 without waiting for result-set labels (AIF-201 U5b, a later
+release). Grimwood, b19977499, before the version bump: ODBC_DRIVER regression
+PASS both flavors (nolmdb 240, lmdb 248, 0 FAIL).
+
+**Changed: SQLSEL INSERT and COMMIT through the driver are faster (same rows).**
+The driver compiles the CLI's SQL core, so it carries the bulk-write lane
+(OI-088) since 0.3.5: one field-rule snapshot per INSERT statement instead of
+one per row (PR 235); COMMIT counts minted primary keys forward instead of
+scanning the table per insert (PR 230); while COMMIT holds the table lock it
+takes no per-row record lock file, because no other owner can lock a record
+under that lock (PR 236; update-only commits keep their per-row locks); an
+insert under the held fence skips the per-row table-lock borrow (PR 238); the
+shared append path gains a deleted-flag/count guard (PR 226). Measured on
+cloud Linux, a 2,000-row SQLSEL INSERT: 1.12 s -> 0.27 s, fsync 2,008 -> 8
+(PR 236's own gate; not a Windows or driver measurement).
+
+**Internal, no behavior change on Windows:** the session core moved to a
+shared library `x64base_session` (src/session, AIF-203 L1, PR 223) and the
+driver's text conversions moved behind one header, `odbc_text.hpp` (AIF-203
+L2, PR 224). Bytes 0x80-0xFF still widen one byte to one unit exactly as in
+0.3.5 (ruling LX-m); the Windows code page question stays with AIF-177.
+
 
 **Added: SQLColumns REMARKS carries a field's stored help text** (AIF-201
 phase U5a, owner rulings U-a..U-h, 2026-12-14). A table in a database whose
