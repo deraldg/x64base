@@ -40,8 +40,8 @@ projects:
       oracle (same 250 probes via PowerShell 7, pyodbc, isql/iusql, Cascade vs
       SQLite), L5 release. Measured 2026-12-14 in the cloud: engine and SQL core
       build clean on Linux; driver.cpp 17 errors, plus silent wchar_t (4 bytes)
-      vs SQLWCHAR (2 bytes) copies. Rulings LX-b..LX-o proposed; no code until
-      the owner rules. Doc: docs/maintenance/X64BASE_ODBC_LINUX_PDLC_V1.md.
+      vs SQLWCHAR (2 bytes) copies. Rulings LX-a..LX-o APPROVED 2026-12-14 PT,
+      all as recommended; L1 started. Doc: docs/maintenance/X64BASE_ODBC_LINUX_PDLC_V1.md.
 
   - id: project.x64base.jdbc
     name: x64base JDBC driver (pure-Java Type 4) and SQL server process
