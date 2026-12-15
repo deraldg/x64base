@@ -173,6 +173,11 @@ private:
     bool composite_mode_{true};
 
     static void throw_on_mdb_err_(int rc, const char* what);
+    // OI-076: the single-transaction bodies of rebuild/upsert/erase. The
+    // public methods retry one of these once after growing a full map.
+    void rebuild_once_();
+    void upsert_once_(const Key& key, RecNo rec);
+    void erase_once_(const Key& key, RecNo rec);
 
     static std::string trim_copy_(const std::string& s);
     static std::string upper_copy_(std::string s);

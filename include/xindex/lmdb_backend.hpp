@@ -75,6 +75,8 @@ private:
     static RecNo unpack_recno(const void* p, std::size_t n);
 
     static void throw_on_mdb_err(int rc, const char* what);
+    void upsert_once_(const Key& key, RecNo rec);
+    void erase_once_(const Key& key, RecNo rec);
 
     void ensure_opened_() const;
     void open_db_(MDB_txn* txn);
