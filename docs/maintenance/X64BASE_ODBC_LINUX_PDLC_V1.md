@@ -1,8 +1,8 @@
 # x64base ODBC on Linux (unixODBC) -- Agile PDLC (AIF-203)
 
-Date: 2026-12-14 (Pacific). Status: **PDLC drafted, review-needed. Rulings
-LX-a..LX-o proposed, none decided except LX-a (owner, 2026-12-14). No code until
-the owner rules.**
+Date: 2026-12-14 (Pacific). Status: **Rulings LX-a..LX-o APPROVED 2026-12-14
+~9:51 PM PT, all as recommended (owner: "I accept your recommendations to
+accellerate this part"). L1 started.**
 Owner: member.derald. Steward: member.ai.claude.cowork.
 Program: project.x64base.odbc, lane `linux_unixodbc`. Parent lane: AIF-177
 (`docs/maintenance/X64BASE_ODBC_PDLC_V1.md`). Claim:
@@ -169,9 +169,9 @@ truth_state: planned; source-evidenced and build-measured findings (section 3)
 proof_state: cloud compile measurement only; no Linux ODBC runtime proof
 risk_class: medium (text encoding is silent when wrong); no data mutation in this slice
 source_path: docs/maintenance/X64BASE_ODBC_LINUX_PDLC_V1.md
-next_gate: owner rulings LX-b..LX-o, then L1
+next_gate: L1 (rulings LX-a..LX-o approved 2026-12-14 PT)
 owner: member.derald
-status: review-needed
+status: rulings approved; L1 in progress
 
 ---
 
@@ -308,7 +308,7 @@ flowchart LR
 
 ---
 
-## 10. Rulings (proposed; LX-a decided)
+## 10. Rulings (APPROVED 2026-12-14 PT, all as recommended)
 
 | ID | Question | Options | Recommendation |
 | --- | --- | --- | --- |
@@ -327,6 +327,13 @@ flowchart LR
 | LX-m | `widen()` Latin-1 vs MW1 code page (section 3.6) | fix here / hand to AIF-177 | **Hand to AIF-177**; Linux keeps exact parity with Windows meanwhile. |
 | LX-n | AIF-186 lane `odbc_linux` and ruling M-j | keep in AIF-186 / serve from AIF-203 | **Served by AIF-203**; s390x driver becomes L6 here, after AIF-186 M5. M-j stands as written. |
 | LX-o | Credits | | **Add credit lines for unixODBC and pyodbc** (and iODBC at L6) on the third-party credits page and in the user guide, per the owner's credit rule. |
+
+### 10.1 Approval record
+
+LX-a decided by the owner 2026-12-14 PT ("my gut says separate"). LX-b..LX-o
+approved by the owner 2026-12-14 ~9:51 PM PT, project chat: "I accept your
+recommendations to accellerate this part". Each ruling is the Recommendation
+column above. Next: L1 (section 6).
 
 ---
 
