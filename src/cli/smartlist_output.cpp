@@ -76,6 +76,18 @@ static std::string fit_display(std::string s, int width) {
     return s;
 }
 
+// The field numbers a row or header prints: the projection when one is given,
+// otherwise every field in table order.
+static std::vector<int> columns_to_print(const xbase::DbArea& a,
+                                         const std::vector<int>* cols) {
+    if (cols && !cols->empty()) return *cols;
+    std::vector<int> all;
+    const int n = static_cast<int>(a.fields().size());
+    all.reserve(static_cast<std::size_t>(n));
+    for (int i = 1; i <= n; ++i) all.push_back(i);
+    return all;
+}
+
 } // namespace
 
 int recno_width(const xbase::DbArea& a) {
@@ -88,13 +100,13 @@ int recno_width(const xbase::DbArea& a) {
     return std::max(3, w);
 }
 
-void print_header(const xbase::DbArea& a, int recw) {
+void print_header(const xbase::DbArea& a, int recw, const std::vector<int>* cols) {
     const auto& Fs = a.fields();
 
     bool truncated = false;
     std::cout << "  " << std::setw(recw) << "" << " ";
 
-    for (int i = 1; i <= static_cast<int>(Fs.size()); ++i) {
+    for (const int i : columns_to_print(a, cols)) {
         const auto& f = Fs[static_cast<std::size_t>(i - 1)];
         const int w = field_column_width(a, i);
         const std::string label = fit_display(f.name, w);
@@ -112,13 +124,11 @@ void print_header(const xbase::DbArea& a, int recw) {
     }
 }
 
-void print_row(const xbase::DbArea& a, int recw) {
-    const auto& Fs = a.fields();
-
+void print_row(const xbase::DbArea& a, int recw, const std::vector<int>* cols) {
     std::cout << ' ' << (a.isDeleted() ? '*' : ' ')
               << ' ' << std::setw(recw) << a.recno() << " ";
 
-    for (int i = 1; i <= (int)Fs.size(); ++i) {
+    for (const int i : columns_to_print(a, cols)) {
         std::string s = a.get(i);
         (void)cli_memo::legacy_memo_list_marker(a, i, s, s);
         // A NULL prints as VFP prints it. Applied AFTER get() and BEFORE the
@@ -137,8 +147,8 @@ void print_row(const xbase::DbArea& schema_area,
                const dottalk::table::Row& row,
                int recw,
                bool physical_deleted,
-               const dottalk::table::Overlay* overlay) {
-    const auto& Fs = schema_area.fields();
+               const dottalk::table::Overlay* overlay,
+               const std::vector<int>* cols) {
 
     // THE NULL MARKER IS ONLY SAFE HERE IF THIS AREA IS PARKED ON THE ROW BEING
     // PRINTED, because fieldIsNullFromBuffer() reads the record in `_recbuf` and
@@ -155,8 +165,8 @@ void print_row(const xbase::DbArea& schema_area,
     std::cout << ' ' << ((physical_deleted || buffered_delete) ? '*' : ' ')
               << ' ' << std::setw(recw) << row.recno << " ";
 
-    const int field_count = static_cast<int>(Fs.size());
-    for (int i = 0; i < field_count; ++i) {
+    for (const int field1 : columns_to_print(schema_area, cols)) {
+        const int i = field1 - 1;
         std::string s;
         if (i < static_cast<int>(row.values.size())) {
             s = row.values[static_cast<size_t>(i)];
