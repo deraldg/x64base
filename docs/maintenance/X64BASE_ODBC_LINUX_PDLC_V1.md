@@ -2,7 +2,7 @@
 
 Date: 2026-12-14 (Pacific). Status: **Rulings LX-a..LX-o APPROVED 2026-12-14
 ~9:51 PM PT, all as recommended (owner: "I accept your recommendations to
-accellerate this part"). L1 merged (PR 223); L2 in review.**
+accellerate this part"). L1 (PR 223) and L2 (PR 224) merged, Windows gates PASS; L3 in review.**
 Owner: member.derald. Steward: member.ai.claude.cowork.
 Program: project.x64base.odbc, lane `linux_unixodbc`. Parent lane: AIF-177
 (`docs/maintenance/X64BASE_ODBC_PDLC_V1.md`). Claim:
@@ -173,9 +173,9 @@ truth_state: planned; source-evidenced and build-measured findings (section 3)
 proof_state: cloud compile measurement only; no Linux ODBC runtime proof
 risk_class: medium (text encoding is silent when wrong); no data mutation in this slice
 source_path: docs/maintenance/X64BASE_ODBC_LINUX_PDLC_V1.md
-next_gate: L2 Windows check (rulings LX-a..LX-o approved 2026-12-14 PT)
+next_gate: L3 WSL + Windows check (rulings LX-a..LX-o approved 2026-12-14 PT)
 owner: member.derald
-status: rulings approved; L1 merged; L2 in review
+status: rulings approved; L1 and L2 merged (Windows gates PASS 2026-12-14); L3 in review
 
 ---
 
@@ -269,6 +269,38 @@ compiles on Linux (g++ 13.3) with 0 errors (was 17); new CTest
 `odbc_text_boundary` plus the four L1 tests 5/5 PASS. The Windows gate
 (ODBC_DRIVER counts unchanged both flavors, codec test incl. the
 `MultiByteToWideChar` comparison) is the owner's run on Grimwood.
+
+**L3 status (2026-12-15 PT):** built in the cloud (Ubuntu 24.04, g++ 13.3,
+unixODBC 2.3.12). `bindings/odbc/CMakeLists.txt` builds `libx64base_odbc.so`
+/ `libx64base_odbc_lmdb.so` on Linux: hidden visibility, a version script
+generated at configure time from `driver.def`'s EXPORTS (one list, LX-f), and
+links `libodbcinst` for DSN keys. New `bindings/odbc/CMakePresets.json`
+(`odbc-linux`, `odbc-linux-lmdb`). `connection_test.cpp` is now one test for
+both Driver Managers (W()/Q()/S() text helpers; on Linux a temporary
+`ODBCSYSINI`/`ODBCINI` directory replaces the process-local registry view).
+Measured: exports are exactly the 45 `driver.def` names; ctest 7/7 PASS for
+both flavors, as root and as an ordinary user, including the full unixODBC
+connection test (memo UTF-8 with a non-BMP character arrives intact as UTF-16).
+Findings on the way (co-development):
+- **ELF interposition.** The driver calls its own entry points (`SQLExecute`
+  runs `SQLExecDirectW`). On Linux those calls bound to the Driver Manager's
+  `libodbc` functions of the same name and crashed (SIGSEGV in libodbc). Fix:
+  link with `-Bsymbolic`. Windows DLLs bind internal calls locally.
+- **unixODBC follows the spec on IRD reads.** `SQLGetDescField` on the IRD
+  before a prepare is HY007 from unixODBC (the driver is never called); the
+  Windows DM passes the call on. The test expects HY007 on Linux (platform row
+  for L4).
+- **`xindex/lmdb_map_growth.hpp` (OI-076)** included `<lmdb.h>` whenever one was
+  on the include path, so a nolmdb build broke (MDB_val redefined) on any Linux
+  box with `liblmdb-dev`. It now uses the same guard as `cdx_backend.hpp`
+  (`DOTTALK_WITH_INDEX && __has_include`). Windows builds are unchanged.
+- **Static LMDB on Linux needs vcpkg (LX-g confirmed).** The distribution's
+  `liblmdb.a` is not position-independent and cannot go into a `.so`
+  (measured: R_X86_64_PC32 relocation error). The cloud proxy refuses the
+  LMDB source download, so the `odbc-linux-lmdb` preset (vcpkg `x64-linux`) is
+  verified on WSL; the cloud lmdb run above used the shared system `liblmdb`.
+Still open for the L3 gate: the same two presets on WSL (Grimwood), and the
+Windows build of the shared `connection_test.cpp` (MSVC).
 
 L1 and L2 are refactors with an unchanged-behavior gate on Windows; they can be
 reviewed as two small PRs. L3 is the first PR that adds a platform.
