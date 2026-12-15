@@ -270,6 +270,7 @@ enum class RegressionValidator {
     IndexBenchV1,        // 2026-12-13 INDEXBENCH rows land in IDXBENCH (B-k)
     BuildLmdbBulkV1,     // 2026-12-15 BUILDLMDB bulk builder writes the row-by-row bytes
     LmdbMapGrowthV1,     // 2026-12-15 OI-076 a full index map grows on the write path
+    RelSeekV1,           // 2026-12-15 the keyed relation hop answers as the scan does
     IdxOracleV1,         // 2026-12-08 IDX sort lab: CNX as the ordering oracle
     IdxAlgoV1,           // 2026-12-08 IDX sort lab: one graded spec per algorithm
     IdxRunLogV1,         // 2026-12-08 IDX sort lab: the IDXRUNS run table
@@ -413,7 +414,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 161> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 162> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -1722,6 +1723,15 @@ constexpr std::array<RegressionSpec, 161> kRegressionSpecs{{
         false,
         RegressionValidator::LmdbMapGrowthV1,
         false   // the LMDB: lines and the markers are std::cout
+    },
+    {
+        "RELSEEK",
+        "rel_seek_regression.dts",
+        "THE KEYED RELATION HOP (2026-12-15 PT, thread 'Run TPC-H SF1 through RelTalk'; owner: 'fix the reltalk hop problem'). A relation hop read the child from record 1 until the key matched (lookup) or to the end (REL ENUM): parent rows x child rows. On the TPC-H-derived bundle at SF0.001 that was 97% of a RelTalk run and SF1 projected to years. Now a hop on a NUMERIC child key seeks the child's index tag for that field (the child's own manager when its active tag is the field; otherwise a private read-only open for the length of one REL or TUPEXPORT command) and keeps the scan's answer: same record for a lookup, same rows in record order for ENUM. Character child keys stay on the scan (trimmed compare vs leading blanks in a tag key: needs a ruling). Every arm runs under REL SEEK ON and OFF on one fixture. RelSeekV1 FAILS unless ten true markers hold (a deleted first copy is skipped, an all-deleted key and an absent key send the child to the top, the first copy by record wins, a blank key, a character parent against a numeric key compared as numbers, a two-field relation confirmed on both fields, a character child key and a child under REL SEEK MIN scanned with the same answer, and the child can be ERASEd after the keyed hops); the REL ENUM block under ON equals the block under OFF line for line and is not empty; and the REL SEEK STATUS lines show the ON arms seeked with no fallback while the OFF, character-key and MIN arms seeked nothing. Fixture RSKCHD (200 rows, keys 1..100 twice, three deleted) and RSKPAR (6 rows); SANDBOX only, both erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::RelSeekV1,
+        true    // REL ENUM tuple rows are routed (cli::cmdout); markers and STATUS ride along
     },
     {
         "IDXORACLE",
@@ -7719,6 +7729,84 @@ bool validate_lmdb_map_growth(const std::string& transcript)
     return ok;
 }
 
+// RELSEEK (2026-12-15 PT): the keyed relation hop gives the scan's answer.
+bool validate_rel_seek(const std::string& transcript)
+{
+    bool ok = true;
+    auto fail = [&](const std::string& why) { std::cout << "RELSEEK: FAIL -- " << why << "\n"; ok = false; };
+
+    std::vector<std::string> on_block, off_block, status;
+    int in_block = 0;   // 1 ON, 2 OFF
+    std::istringstream in(transcript);
+    std::string line;
+    while (std::getline(in, line)) {
+        line = clean_transcript_line(std::move(line));
+        if (line == "RSK-ENUM-ON-BEGIN") { in_block = 1; continue; }
+        if (line == "RSK-ENUM-OFF-BEGIN") { in_block = 2; continue; }
+        if (line == "RSK-ENUM-ON-END" || line == "RSK-ENUM-OFF-END") { in_block = 0; continue; }
+        if (in_block == 1) on_block.push_back(line);
+        else if (in_block == 2) off_block.push_back(line);
+        if (line.rfind("REL: hops since REL SEEK ON|OFF: seeked ", 0) == 0) status.push_back(line);
+    }
+    if (on_block.empty()) fail("the REL ENUM block under SEEK ON is empty");
+    if (on_block != off_block) {
+        fail("REL ENUM under SEEK ON differs from SEEK OFF (" + std::to_string(on_block.size())
+             + " vs " + std::to_string(off_block.size()) + " line(s))");
+        const std::size_t n = std::max(on_block.size(), off_block.size());
+        for (std::size_t i = 0; i < n; ++i) {
+            const std::string a = i < on_block.size() ? on_block[i] : "(none)";
+            const std::string b = i < off_block.size() ? off_block[i] : "(none)";
+            if (a != b) { std::cout << "  line " << (i + 1) << " ON : " << a << "\n            OFF: " << b << "\n"; break; }
+        }
+    }
+
+    // STATUS order in the script: lookups ON, lookups OFF, enum ON, two-field ON,
+    // character key ON, below-MIN ON.
+    auto parse = [](const std::string& s, unsigned long long& seeked, unsigned long long& fallbacks) {
+        seeked = fallbacks = 0;
+        const auto a = s.find("seeked ");
+        const auto b = s.find("after a seek ");
+        if (a == std::string::npos || b == std::string::npos) return false;
+        seeked = std::strtoull(s.c_str() + a + 7, nullptr, 10);
+        fallbacks = std::strtoull(s.c_str() + b + 13, nullptr, 10);
+        return true;
+    };
+    static constexpr std::array<int, 6> kWantSeek = {{1, 0, 1, 1, 0, 0}};  // 1 = seeked > 0, 0 = none
+    static constexpr std::array<const char*, 6> kArm = {{"lookups ON", "lookups OFF", "REL ENUM ON",
+                                                         "two-field ON", "character key ON", "below MIN"}};
+    if (status.size() != kWantSeek.size()) {
+        fail("expected " + std::to_string(kWantSeek.size()) + " REL SEEK STATUS line(s), saw "
+             + std::to_string(status.size()));
+    } else {
+        for (std::size_t i = 0; i < status.size(); ++i) {
+            unsigned long long s = 0, f = 0;
+            if (!parse(status[i], s, f)) { fail(std::string("unreadable STATUS line for ") + kArm[i]); continue; }
+            if (f != 0) fail(std::string(kArm[i]) + ": " + std::to_string(f) + " seek(s) fell back to the scan");
+            if (kWantSeek[i] == 1 && s == 0) fail(std::string(kArm[i]) + ": no hop seeked");
+            if (kWantSeek[i] == 0 && s != 0) fail(std::string(kArm[i]) + ": " + std::to_string(s) + " hop(s) seeked, expected none");
+        }
+    }
+
+    static constexpr std::array<const char*, 10> kMarkers = {{
+        "RSK_T1_lookup_skips_deleted_copy",
+        "RSK_T2_lookup_all_deleted_goes_top",
+        "RSK_T3_lookup_absent_goes_top",
+        "RSK_T4_lookup_first_copy_by_record",
+        "RSK_T5_blank_key_same_answer",
+        "RSK_T6_char_parent_numeric_child",
+        "RSK_T7_two_field_relation",
+        "RSK_T8_char_key_scanned_same_answer",
+        "RSK_T9_below_min_scanned_same_answer",
+        "RSK_T10_child_erased_after_keyed_hops"
+    }};
+    if (!validate_true_marker_contract(transcript, "RELSEEK", "RSK_", kMarkers)) ok = false;
+    if (ok) {
+        std::cout << "RELSEEK: PASS -- ten markers, REL ENUM identical under SEEK ON and OFF ("
+                  << on_block.size() << " line(s)), keyed arms seeked with no fallback, scan arms seeked nothing\n";
+    }
+    return ok;
+}
+
 bool validate_index_bench(const std::string& transcript)
 {
     static constexpr std::array<const char*, 6> kExpected = {{
@@ -9532,6 +9620,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_buildlmdb_bulk(transcript);
         case RegressionValidator::LmdbMapGrowthV1:
             return validate_lmdb_map_growth(transcript);
+        case RegressionValidator::RelSeekV1:
+            return validate_rel_seek(transcript);
         case RegressionValidator::IdxOracleV1:
             return cli::idx_regression::validate_oracle(transcript);
         case RegressionValidator::IdxAlgoV1:
