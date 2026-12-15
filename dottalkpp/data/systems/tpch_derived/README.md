@@ -159,5 +159,8 @@ queries 4.1-4.5 s -> 3.14 s, still 23 pass, 0 fail.
   a later round. Why DuckDB is faster (6 ms): it turns both subqueries into joins and runs vectorized
   over columns, so lineitem is scanned once as packed columns.
 
+Microsoft Access on the same data and queries, graded against DuckDB the same way: `access/README.md`
+(2026-12-14).
+
 Generated folders (`duckdb/ feed/ schemas/ scripts/ dbf/ indexes/ lmdb/`) are not committed. The
 contract and proofs are. Bundle scripts carry the repository license (GPL-3.0).
