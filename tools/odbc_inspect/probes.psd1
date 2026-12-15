@@ -520,12 +520,14 @@
        StageSteps=@('ATTR:102=0',"UPDATE t_mw_pack SET NOTES = 'staged pack memo' WHERE ID = 1")
        InterleaveCli='PACK'; Steps=@('ENDTRAN:COMMIT'); CheckSql='SELECT ID, NOTES FROM t_mw_pack ORDER BY ID'
        Want=@{ Rc='SQL_SUCCESS'; Cow='PASS'; First=@('1','staged pack memo'); CallsLike='*PACK: Failed to rename original DBF*' }
-       Why='MW-0 G2 Windows measurement: CLI PACK during a staged memo transaction; census, commit and fresh readback are retained.' }
+       Why='MW-0 G2 Windows measurement: CLI PACK during a staged memo transaction; census, commit and fresh readback are retained.'
+       Linux=@{ Known='gap'; GapNote='AIF-203 L4 finding (2026-12-15, unixODBC 2.3.12): Linux lets PACK rename a file the driver holds open, so PACK runs inside the open ODBC transaction; COMMIT then returns SQL_SUCCESS but the staged update is lost and memo objects are rewritten (copy-on-write FAIL). Windows refuses only because of OS file sharing. Needs an engine lock rule (owner ruling, core).' } }
     @{ Id='lock.zap-during-txn'; Group='mw0'; Kind='dml'; Tables='t_mw_zap'; CowCheck=$true
        StageSteps=@('ATTR:102=0',"UPDATE t_mw_zap SET NOTES = 'staged zap memo' WHERE ID = 1")
        InterleaveCli='ZAP'; Steps=@('ENDTRAN:COMMIT'); CheckSql='SELECT ID, NOTES FROM t_mw_zap'
        Want=@{ Rc='SQL_SUCCESS'; Cow='PASS'; First=@('1','staged zap memo'); CallsLike='*ZAP: Failed to rename original*' }
-       Why='MW-0 G2 Windows measurement: CLI ZAP during staged memo transaction; record loss or refusal, never repair the engine.' }
+       Why='MW-0 G2 Windows measurement: CLI ZAP during staged memo transaction; record loss or refusal, never repair the engine.'
+       Linux=@{ Known='gap'; GapNote='AIF-203 L4 finding: as lock.pack-during-txn, ZAP is not refused on Linux while the ODBC transaction holds the table, so the staged update is lost. Needs an engine lock rule (owner ruling, core).' } }
     @{ Id='write.memo-wchar-nonascii'; Group='mw0'; Kind='dml'; Tables='t_memo'; CowCheck=$true; ExpectedRed=$true
        Params='wchar:café'; Steps=@('UPDATE t_memo SET NOTES = ? WHERE ID = 1')
        Want=@{ Rc='SQL_ERROR'; State='22018'; Cow='PASS'; TableBytes='unchanged' }
@@ -549,7 +551,9 @@
     @{ Id='cli.memo-accented-ansi-then-odbc'; Group='mw0'; Kind='dml'; Tables='t_memo'; CowCheck=$true; CliEncoding='ansi'; ExpectedRed=$true
        CliSetup=@('USE t_memo','GO TOP','REPLACE NOTES WITH "café"'); Steps=@('SELECT NOTES FROM t_memo')
        Want=@{ Rc='SQL_SUCCESS'; State='22018'; Cow='PASS' }
-       Why='MW-0 G8 expected-red on non-UTF8 ACP: compare explicit ANSI script bytes with UTF-8 input. Record actual ACP; never infer encoding from rendered output.' }
+       Why='MW-0 G8 expected-red on non-UTF8 ACP: compare explicit ANSI script bytes with UTF-8 input. Record actual ACP; never infer encoding from rendered output.'
+       Linux=@{ ExpectedRed=$false; Want=@{ Rc='SQL_SUCCESS'; NoState='22018'; Cow='PASS'; First=@('café') }
+                Why='AIF-203 L4 platform row: the Linux ANSI code page is UTF-8, so the CLI script writes UTF-8 memo bytes and the driver reads them back as written; the Windows red (1252 bytes in a UTF-8 memo) cannot occur.' } }
     @{ Id='soak.memo-growth'; Group='mw0'; Kind='dml'; Tables='t_memo'; CowCheck=$true; GrowthSteps=10
        Want=@{ Rc='SQL_SUCCESS'; Cow='PASS'; CallsLike='*growth step=10 rc=SQL_SUCCESS bytes=*' }
        Why='MW-0 G4: ten autocommitted updates of one memo; each step records sidecar bytes and the original-object census. No reclamation.' }

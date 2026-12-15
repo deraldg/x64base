@@ -7,7 +7,7 @@
 // owner: member.derald
 // status: experimental
 //
-// Raw ODBC 3 client over odbc32.dll (the Windows Driver Manager). It calls the
+// Raw ODBC 3 client over odbc32.dll (the Windows Driver Manager; on Linux unixODBC's libodbc.so.2, AIF-203 L4). It calls the
 // API directly so a probe observes the driver, not a client library's
 // workarounds. Every call records its return code and every diagnostic record.
 // Compiled at run time by OdbcProbeRunner.ps1 (Add-Type); no build step.
@@ -43,6 +43,22 @@ public sealed class ProbeResult {
 
 public static class OdbcProbe {
     const string DM = "odbc32.dll";
+    // AIF-203 L4: on Linux and macOS the same [DllImport(DM)] declarations bind
+    // to unixODBC's libodbc.so.2 (iODBC's libiodbc.2.dylib on macOS, L6). Its
+    // SQLWCHAR is 2 bytes like Windows', so CharSet.Unicode marshalling is the
+    // same UTF-16 on every platform.
+    static OdbcProbe() {
+        if (OperatingSystem.IsWindows()) return;
+        System.Runtime.InteropServices.NativeLibrary.SetDllImportResolver(typeof(OdbcProbe).Assembly, (name, asm, path) => {
+            if (name != DM) return IntPtr.Zero;
+            string[] candidates = OperatingSystem.IsMacOS()
+                ? new[] { "libiodbc.2.dylib", "libodbc.2.dylib" }
+                : new[] { "libodbc.so.2", "libodbc.so" };
+            foreach (var c in candidates)
+                if (System.Runtime.InteropServices.NativeLibrary.TryLoad(c, asm, path, out var h)) return h;
+            return IntPtr.Zero;
+        });
+    }
     [DllImport(DM)] static extern short SQLAllocHandle(short t, IntPtr inH, out IntPtr outH);
     [DllImport(DM)] static extern short SQLFreeHandle(short t, IntPtr h);
     [DllImport(DM)] static extern short SQLSetEnvAttr(IntPtr env, int attr, IntPtr val, int len);
