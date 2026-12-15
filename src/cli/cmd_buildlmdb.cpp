@@ -140,6 +140,7 @@
 #include "xindex/lmdb_key.hpp"   // numeric keys in numeric order
 #include "cdx/cdx_meta.hpp"       // WM-14: clear the needs-rebuild mark
 #include "cli/bulk_rows.hpp"      // cli::bulk::enabled: the DOTTALK_BULK switch
+#include "cli/bulk_source.hpp"    // cli::bulk::RowSource: the one block reader
 #include <iostream>
 
 #include <algorithm>
@@ -689,52 +690,9 @@ static TagBuild build_tag_lmdb_from_field(xbase::DbArea& area,
 //     the tag is written again.
 // ===========================================================================
 
-constexpr std::size_t   kScanBlockBytes     = 4u * 1024u * 1024u;   // one OS read
 constexpr std::uint64_t kCommitEvery        = 1000000;              // entries per write txn
 constexpr int           kMaxMapDoublings    = 16;
 constexpr std::uint64_t kDefaultSortCapMiB  = 2048;
-
-// Visit every record of the table once, in record order, reading the file in
-// large blocks (DbArea::readRecordBlock). For each record fn(recno, deleted)
-// is called with the area positioned on that record RAW: its bytes and deleted
-// flag are loaded, its fields are NOT decoded. Read a value with
-// decodeFieldFromBuffer() and a NULL with fieldIsNullFromBuffer(): the same
-// codec and the same bitmap readCurrent() fills get() and fieldIsNull() from
-// (record_view.cpp), so the key bytes come out the same. No per-tag logic
-// lives here.
-// To be replaced by cli::bulk::RowSource, plan P2/P6.
-template <class Fn>
-static void for_each_row_in_blocks(xbase::DbArea& area, Fn&& fn)
-{
-    const std::uint64_t total = area.recCount64();
-    const std::size_t rec_len = static_cast<std::size_t>(area.recLength64());
-    if (total == 0 || rec_len == 0) return;
-    const std::size_t per_block = std::max<std::size_t>(1, kScanBlockBytes / rec_len);
-
-    std::vector<char> block;
-    std::uint64_t rn = 1;
-    while (rn <= total) {
-        std::size_t got = 0;
-        try { got = area.readRecordBlock(rn, per_block, block); } catch (...) { got = 0; }
-        if (got == 0) {
-            // The block read failed: one raw read for this record instead. It
-            // fails exactly where the old per-record read failed, and a record
-            // that cannot be read is skipped, as the row-by-row loop skips it.
-            bool ok = false;
-            try { ok = area.gotoRec64Raw(rn); } catch (...) { ok = false; }
-            if (ok) fn(rn, area.isDeleted());
-            ++rn;
-            continue;
-        }
-        for (std::size_t i = 0; i < got; ++i, ++rn) {
-            if (!area.loadRecordRaw(rn, block.data() + i * rec_len, rec_len)) continue;
-            fn(rn, area.isDeleted());
-        }
-    }
-    // Leave the area as the row-by-row builder left it: on the last record,
-    // every field decoded.
-    try { (void)area.gotoRec64(total); } catch (...) {}
-}
 
 // One tag's work for the bulk builder.
 struct BulkTag {
@@ -1023,10 +981,18 @@ static void build_tags_bulk(xbase::DbArea& area, MDB_env* env, const std::vector
             tags[i].entries.reserve(static_cast<std::size_t>(rows * tags[i].entry_len));
             live.push_back(&tags[i]);
         }
-        for_each_row_in_blocks(area, [&](std::uint64_t rn, bool deleted) {
-            if (deleted) return;
-            add_row_keys(area, rn, live);
-        });
+        // The shared block reader (cli/bulk_source.hpp). The area is left
+        // RAW on each row: add_row_keys reads values with
+        // decodeFieldFromBuffer / fieldIsNullFromBuffer only. A record that
+        // cannot be read is skipped, as the row-by-row builder skips it.
+        {
+            cli::bulk::RowSource src(area, "DOTTALK_BUILDLMDB_BULK");
+            src.skip_unreadable(true);
+            while (src.next()) {
+                if (src.deleted()) continue;
+                add_row_keys(area, src.recno(), live);
+            }
+        }
 
         // Step 3: sort, one thread per tag.
         std::vector<std::thread> workers;

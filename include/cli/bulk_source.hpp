@@ -69,33 +69,50 @@ public:
     RowSource& operator=(const RowSource&) = delete;
 
     // Advance to the next record in physical order. False at the end or on a
-    // read failure (failed() tells them apart).
+    // read failure (failed() tells them apart). With skip_unreadable(true) a
+    // record that cannot be read is passed over instead (a failed block read
+    // falls back to one raw read of that record), as a gotoRec64Raw loop that
+    // skips failures would; next() then fails only at the end.
     bool next() {
-        if (_failed || _done) return false;
-        const std::uint64_t rn = _last + 1;
-        if (rn > _total || _rec_len == 0) { _done = true; return false; }
-        bool ok = false;
-        if (_blocked) {
-            if (_pos >= _have) {
-                const std::size_t want = static_cast<std::size_t>(
-                    std::min<std::uint64_t>(_per_block, _total - rn + 1));
-                _have = _area->readRecordBlock(rn, want, _buf);
-                _pos = 0;
-                _first = rn;
-                if (_have == 0) { _failed = true; return false; }
+        while (!_failed && !_done) {
+            const std::uint64_t rn = _last + 1;
+            if (rn > _total || _rec_len == 0) { _done = true; return false; }
+            bool ok = false;
+            if (_blocked) {
+                if (_pos >= _have) {
+                    const std::size_t want = static_cast<std::size_t>(
+                        std::min<std::uint64_t>(_per_block, _total - rn + 1));
+                    if (_skip) {
+                        try { _have = _area->readRecordBlock(rn, want, _buf); } catch (...) { _have = 0; }
+                    } else {
+                        _have = _area->readRecordBlock(rn, want, _buf);   // a throw reaches the caller, as before
+                    }
+                    _pos = 0;
+                    _first = rn;
+                }
+                if (_have == 0) {
+                    if (!_skip) { _failed = true; return false; }
+                    try { ok = _area->gotoRec64Raw(rn); } catch (...) { ok = false; }
+                } else {
+                    const char* bytes = _buf.data() + (rn - _first) * _rec_len;
+                    ok = _area->loadRecordRaw(rn, bytes, _rec_len);
+                    ++_pos;
+                }
+            } else if (_skip) {
+                try { ok = _area->gotoRec64Raw(rn); } catch (...) { ok = false; }
+            } else {
+                ok = _area->gotoRec64Raw(rn);
             }
-            const char* bytes = _buf.data() + (rn - _first) * _rec_len;
-            ok = _area->loadRecordRaw(rn, bytes, _rec_len);
-            ++_pos;
-        } else {
-            ok = _area->gotoRec64Raw(rn);
+            if (ok) { _last = rn; _visited = rn; return true; }
+            if (!_skip) { _failed = true; return false; }
+            _last = rn;   // passed over: move on
         }
-        if (!ok) { _failed = true; return false; }
-        _last = rn;
-        return true;
+        return false;
     }
 
-    std::uint64_t recno() const noexcept { return _last; }
+    void skip_unreadable(bool on) noexcept { _skip = on; }
+
+    std::uint64_t recno() const noexcept { return _visited; }
     bool deleted() const { return _area->isDeleted(); }
     bool failed() const noexcept { return _failed; }
     bool blocked() const noexcept { return _blocked; }
@@ -106,8 +123,8 @@ public:
     void finish() {
         if (_finished) return;
         _finished = true;
-        if (_last > 0) {
-            try { (void)_area->gotoRec64(_last); } catch (...) {}
+        if (_visited > 0) {
+            try { (void)_area->gotoRec64(_visited); } catch (...) {}
         }
     }
 
@@ -121,7 +138,9 @@ private:
     std::size_t _have = 0;
     std::size_t _pos = 0;
     std::uint64_t _first = 0;
-    std::uint64_t _last = 0;
+    std::uint64_t _last = 0;      // last record tried
+    std::uint64_t _visited = 0;   // last record actually loaded
+    bool _skip = false;
     bool _done = false;
     bool _failed = false;
     bool _finished = false;
