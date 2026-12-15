@@ -224,14 +224,17 @@ static std::string dt_soundex(const std::vector<std::string>& args) {
 // Search functions
 // --------------------------------------------------
 
+// An EMPTY search string is found nowhere: AT("", x) and RAT("", x) are 0, as in
+// Visual FoxPro, so `"" $ x` is .F. (2026-12-15 PT, with the $ operator, which
+// is AT(a, b) > 0). std::string::find("") would answer 1.
 static std::string dt_at(const std::vector<std::string>& args) {
-    if (args.size() < 2) return "0";
+    if (args.size() < 2 || args[0].empty()) return "0";
     auto pos = args[1].find(args[0]);
     return (pos == std::string::npos) ? "0" : std::to_string(pos + 1);
 }
 
 static std::string dt_rat(const std::vector<std::string>& args) {
-    if (args.size() < 2) return "0";
+    if (args.size() < 2 || args[0].empty()) return "0";
     auto pos = args[1].rfind(args[0]);
     return (pos == std::string::npos) ? "0" : std::to_string(pos + 1);
 }

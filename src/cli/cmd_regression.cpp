@@ -286,7 +286,8 @@ enum class RegressionValidator {
     CdxSeekV1,           // 2026-12-14 SEEK/INDEXSEEK under CDX through IIndexBackend::walkValue
     CnxSkipOrderV1,      // 2026-12-14 SKIP / ERSATZ under CNX follow the index's own order
     CnxTreeWalkV1,       // 2026-12-14 SKIP / GO TOP under a BPTREE CNX order walk the tree
-    IndexContractV1      // 2026-12-14 one answer table across every index container/engine pair
+    IndexContractV1,     // 2026-12-14 one answer table across every index container/engine pair
+    ForDollarListV1      // 2026-12-15 $ operator, unknown characters refuse, LIST FIELDS/clauses
 };
 
 struct RegressionSpec {
@@ -410,7 +411,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 158> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 159> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -1863,6 +1864,15 @@ constexpr std::array<RegressionSpec, 158> kRegressionSpecs{{
         false,
         RegressionValidator::SetVerboseSqlselV1,
         true    // SET VERBOSE replies are cli::cmdout lines
+    },
+    {
+        "FOR_DOLLAR_LIST",
+        "for_dollar_list_regression.dts",
+        "THE $ OPERATOR, UNKNOWN CHARACTERS, AND LIST'S CLAUSES (2026-12-15 PT, found by the HELP store rebuild; owner ruling: $ has the Visual FoxPro meaning). COUNT FOR \"implemented\" $ TEXT printed 0 over 494 matching HELP_LINE rows and LIST ALL FOR the same predicate printed every row: the expression lexer had no $ and returned an unknown character as END OF INPUT, so compile_where's leftover-text check passed on the bare string. LIST FIELDS TOPICKEY FOR TOPICKEY = \"DOT|PACK\" printed every row: LIST had no FIELDS clause and dropped the first unknown word with the rest of the line, FOR included. Now `a $ b` is AT(a, b) > 0 (case-sensitive; AT(\"\", x) is 0 as in VFP), any other unknown character refuses, and LIST takes FIELDS <list>, the dBASE form LIST <f1>, <f2>, and refuses a word it does not know. ForDollarListV1 grades six COUNT blocks (C1 is the discriminator: 1, the pre-fix build printed 0; C6 refuses '@'), four true markers ($ in LOCATE and ?, AT with an empty search string), and seven LIST blocks with the Cursor: line set aside (L1 is the discriminator: one column, two rows; the pre-fix build printed both columns and four rows). Negative control, cloud Linux 2026-12-15 on the pre-change build c50cc2c: every C block 0, M1/M2/M4 not .T., L1-L3 printed all four rows. Disposable SANDBOX FDLFIX erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::ForDollarListV1,
+        true    // COUNT's number and refusals are cli::cmdout lines
     }
 }};
 
@@ -7123,6 +7133,112 @@ bool validate_scope_nav(const RegressionSpec& spec, const std::string& transcrip
     return true;
 }
 
+// FOR_DOLLAR_LIST (2026-12-15 PT): the $ operator, unknown characters refuse,
+// LIST FIELDS and LIST's refusal of words it does not know.
+//
+// A LIST block ends with the `Cursor:` status line, which names the work area
+// and is not what this spec is about, so it is set aside before the exact
+// comparison; every other line, the header included, must match. The header
+// is what proves the projection: rows alone cannot tell one column from two.
+template <std::size_t N>
+bool require_list_block(const std::string& transcript,
+                        const char* marker,
+                        const std::array<const char*, N>& expected)
+{
+    std::vector<std::string> raw;
+    std::string error;
+    if (!transcript_block(transcript, std::string(marker) + "-BEGIN",
+                          std::string(marker) + "-END", raw, error)) {
+        std::cout << "FOR_DOLLAR_LIST: FAIL -- " << error << "\n";
+        return false;
+    }
+    std::vector<std::string> actual;
+    for (auto& l : raw) {
+        if (l.rfind("Cursor:", 0) != 0) actual.push_back(std::move(l));
+    }
+    if (actual.size() != expected.size()) {
+        std::cout << "FOR_DOLLAR_LIST: FAIL -- " << marker << " expected "
+                  << expected.size() << " line(s), got " << actual.size() << "\n";
+        for (const auto& l : actual) std::cout << "  got: " << l << "\n";
+        return false;
+    }
+    for (std::size_t i = 0; i < N; ++i) {
+        if (actual[i] != expected[i]) {
+            std::cout << "FOR_DOLLAR_LIST: FAIL -- " << marker << " line " << (i + 1)
+                      << " mismatch\n  expected: " << expected[i]
+                      << "\n  actual  : " << actual[i] << "\n";
+            return false;
+        }
+    }
+    return true;
+}
+
+bool validate_for_dollar_list(const RegressionSpec& spec, const std::string& transcript)
+{
+    const char* L = "FOR_DOLLAR_LIST";
+    static constexpr std::array<const char*, 1> c1{{"1"}};
+    static constexpr std::array<const char*, 1> c2{{"2"}};
+    static constexpr std::array<const char*, 1> c3{{"0"}};
+    static constexpr std::array<const char*, 1> c4{{"3"}};
+    static constexpr std::array<const char*, 1> c5{{"1"}};
+    static constexpr std::array<const char*, 1> c6{{
+        "COUNT FOR error: unexpected character '@' in expression - refusing."}};
+    if (!require_exact_transcript_block(transcript, L, "FDL-C1", c1) ||
+        !require_exact_transcript_block(transcript, L, "FDL-C2", c2) ||
+        !require_exact_transcript_block(transcript, L, "FDL-C3", c3) ||
+        !require_exact_transcript_block(transcript, L, "FDL-C4", c4) ||
+        !require_exact_transcript_block(transcript, L, "FDL-C5", c5) ||
+        !require_exact_transcript_block(transcript, L, "FDL-C6", c6)) {
+        return false;
+    }
+
+    static constexpr std::array<const char*, 4> kMarkers = {{
+        "FDL_M1_locate_dollar_is_case_sensitive",
+        "FDL_M2_dollar_in_print",
+        "FDL_M3_dollar_absent",
+        "FDL_M4_at_empty_is_zero"
+    }};
+    if (!validate_true_marker_contract(transcript, spec.name, "FDL_", kMarkers)) {
+        return false;
+    }
+
+    static constexpr std::array<const char*, 3> l0{{
+        "TOPICKEY     TXT",
+        "1 DOT|PACK     PACK is implemented here",
+        "1 record(s) listed."}};
+    static constexpr std::array<const char*, 4> l1{{
+        "TOPICKEY",
+        "1 DOT|PACK",
+        "3 DOT|PACK",
+        "2 record(s) listed."}};
+    static constexpr std::array<const char*, 3> l2{{
+        "TXT                            TOPICKEY",
+        "4 not yet                        DOT|COUNT",
+        "1 record(s) listed."}};
+    static constexpr std::array<const char*, 1> l3{{
+        "LIST: unrecognized word: 'NOSUCH' (not a LIST clause or a field of this table) - refusing. See LIST USAGE."}};
+    static constexpr std::array<const char*, 1> l4{{
+        "LIST FIELDS: unknown field 'NOSUCH' - refusing."}};
+    static constexpr std::array<const char*, 1> l5{{
+        "LIST: WHILE is not supported yet; use FOR: 'WHILE' - refusing. See LIST USAGE."}};
+    static constexpr std::array<const char*, 1> l6{{
+        "; LIST FOR error: unexpected character '@' in expression - refusing."}};
+    if (!require_list_block(transcript, "FDL-L0", l0) ||
+        !require_list_block(transcript, "FDL-L1", l1) ||
+        !require_list_block(transcript, "FDL-L2", l2) ||
+        !require_list_block(transcript, "FDL-L3", l3) ||
+        !require_list_block(transcript, "FDL-L4", l4) ||
+        !require_list_block(transcript, "FDL-L5", l5) ||
+        !require_list_block(transcript, "FDL-L6", l6)) {
+        return false;
+    }
+
+    std::cout << "FOR_DOLLAR_LIST: PASS -- $ counts and lists the VFP way (6/6 COUNT\n"
+                 "  blocks, 4/4 markers), an unknown character refuses, LIST FIELDS and\n"
+                 "  LIST <f1>, <f2> project with FOR applied, and LIST refuses unknown words.\n";
+    return true;
+}
+
 // DOTSCRIPT_OUT (2026-12-06): OUT writes both channels, in order.
 std::string slurp_capture_file(const std::filesystem::path& path);
 
@@ -9261,6 +9377,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_remaining_default(spec, transcript);
         case RegressionValidator::ScopeNavV1:
             return validate_scope_nav(spec, transcript);
+        case RegressionValidator::ForDollarListV1:
+            return validate_for_dollar_list(spec, transcript);
         case RegressionValidator::DotscriptOutV1:
             return validate_dotscript_out(transcript);
         case RegressionValidator::TuptalkV1:

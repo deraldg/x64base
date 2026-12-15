@@ -17,7 +17,8 @@ enum class TokKind {
   Eq, EqEq, Ne, Lt, Le, Gt, Ge,
   LParen, RParen, Comma,
   KW_NOT, KW_AND, KW_OR,
-  Plus, Minus, Star, Slash        // <-- arithmetic
+  Plus, Minus, Star, Slash,       // <-- arithmetic
+  Dollar                          // xBase substring operator: a $ b
 };
 
 struct Token {

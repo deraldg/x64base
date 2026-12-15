@@ -88,7 +88,8 @@ int Parser::lbp(const Token& t) const {
     case TokKind::Lt:
     case TokKind::Le:
     case TokKind::Gt:
-    case TokKind::Ge: return 40;
+    case TokKind::Ge:
+    case TokKind::Dollar: return 40;
     case TokKind::KW_AND: return 20;
     case TokKind::KW_OR:  return 10;
     default: return 0;
@@ -323,6 +324,22 @@ std::unique_ptr<Expr> Parser::led(std::unique_ptr<Expr> left, Token op) {
       else if (op.kind==TokKind::Ge) c = CmpOp::GE;
       auto right = expression(41);
       return std::make_unique<Cmp>(std::move(left), c, std::move(right));
+    }
+    case TokKind::Dollar: {
+      // `a $ b` (owner ruling 2026-12-15 PT: Visual FoxPro meaning) is true
+      // when a occurs inside b, case-sensitive. It is DESUGARED to
+      // AT(a, b) > 0 rather than given a node of its own, so every walker that
+      // already understands a function call and a comparison (evaluation,
+      // unknown-name checks, the compile-once scan path) handles it unchanged.
+      // AT() is the one definition of "occurs inside"; $ is its spelling.
+      auto right = expression(41);
+      std::vector<std::unique_ptr<Expr>> args;
+      args.push_back(std::move(left));
+      args.push_back(std::move(right));
+      return std::make_unique<Cmp>(
+          std::make_unique<FunctionCall>("AT", std::move(args)),
+          CmpOp::GT,
+          std::make_unique<LitNumber>(0.0));
     }
     case TokKind::KW_AND: {
       auto right = expression(21);
