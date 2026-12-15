@@ -56,8 +56,17 @@ Two rules decide how a result is read:
   can be fixed (and the ticket that tracks it), whether it can be improved,
   and why the other system does better.
 
+**Reference baseline, 2026-12-15.** The TPC-derived rows dated 2026-12-15
+were all run on one frozen engine build, git tag
+`comparison-baseline-2026-12-15` (engine commit `e3cb13a65`, version
+"beta 1.e"), on one machine, with every run at 0 wrong answers, 0 timeouts and
+0 crashes. That set is the reference later runs are compared against. Day to
+day, performance work is measured at small scale factors because they are
+fast. Large scale factors are rerun only at milestones, to show a difference
+or to check for a regression.
+
 > **Re-checked at every full-stack push. Current push: 2026-12-13; scorecard
-> last edited 2026-12-13.** The scorecard is maintained by hand: a new
+> last edited 2026-12-15.** The scorecard is maintained by hand: a new
 > comparison run, a closed gap or a published release updates its row and
 > section the same day; each full-stack push re-reads every row against its
 > source and moves the push date above.
@@ -66,10 +75,12 @@ Two rules decide how a result is read:
 
 | Test | Measured against | Where x64base matches | Where it falls short | As of |
 | --- | --- | --- | --- | --- |
-| [SQL answers: TPC-H-derived](#tpc-h-derived-analytic-queries) | DuckDB | 23 of 23 queries answered, every answer row for row | About 6 to 17 times slower on query time | 2026-12-12 |
-| [SQL answers: TPC-DS-derived](#tpc-ds-derived-analytic-queries) | DuckDB | 100 of 100 queries answered, all matching; 0 wrong | About 45 to 60 times slower on query time, mostly multi-table joins | 2026-12-12 |
-| [Transactions: TPC-C-derived](#tpc-c-derived-transactions) | SQLite | 100 transactions replay exactly; 11 of 11 consistency checks, every run | About 70 times fewer new orders per minute | 2026-12-12 |
-| [Read-only transactions: TPC-E-derived](#tpc-e-derived-read-only-transactions) | DuckDB | 337 of 337 statements match, including 82 key checks | About 29 times fewer read-only transactions per minute | 2026-12-12 |
+| [SQL answers: TPC-H-derived](#tpc-h-derived-analytic-queries) | DuckDB | 23 of 23 queries answered, every answer row for row, at scale factors 0.01 and 1 | About 15 to 19 times slower at scale factor 0.01; about 300 to 400 times slower at scale factor 1[^sf1-gap] | 2026-12-15 |
+| [SQL answers: TPC-DS-derived](#tpc-ds-derived-analytic-queries) | DuckDB | 100 of 100 queries answered, all matching; 0 wrong | About 42 to 48 times slower on query time, mostly multi-table joins | 2026-12-15 |
+| [Transactions: TPC-C-derived](#tpc-c-derived-transactions) | SQLite | 100 transactions replay exactly; 11 of 11 consistency checks, every run | About 51 times fewer new orders per minute | 2026-12-15 |
+| [Read-only transactions: TPC-E-derived](#tpc-e-derived-read-only-transactions) | DuckDB | 337 of 337 statements match, including 82 key checks | About 24 times fewer read-only transactions per minute | 2026-12-15 |
+| [SQL answers: TPC-H-derived at scale factor 1, three ways](#tpc-h-derived-at-scale-factor-1-x64base-access-and-duckdb) | Microsoft Access (and DuckDB) | Answered all 23 queries (Access answered 20 of 22 within an hour); faster than Access on the 20 both answered, 555 s against 924 s, and won 3 of them | Access was faster on 17 of those 20 queries[^access-wins] | 2026-12-15 |
+| [Cores and scaling](#cores-and-scaling) | DuckDB, Microsoft Access | Uses one core, the same as Access | Turning on more cores made TPC-H-derived scale factor 1 slower, not faster[^par-loss] | 2026-12-15 |
 | [Business data: pseudo-SAP, Cascade, Chinook](#business-schemas-against-sqlite) | SQLite | 19/19, 43/43 table counts, 14/14 | Bulk import was 37 rows/s (fixed: 964) | 2026-12-11 |
 | [Connectivity: ODBC](#odbc-real-tools-other-people-wrote) | Excel, Access, LibreOffice, .NET, DBeaver, SQL Server | Six clients verified, Access and LibreOffice also write | SQL Server linked server is partial | 2026-12-11 |
 | [Byte order and IBM mainframes](#byte-order-and-ibm-mainframes) | Big-endian hardware (IBM Z) | Every on-disk format goes through one little-endian codec; a big-endian s390x build writes byte-identical files and passes 61 of 62 tests in a full s390x virtual machine | Run under QEMU emulation only, not yet on real IBM Z hardware | 2026-12-13 |
@@ -122,6 +133,7 @@ when more queries are answered, because the new ones are the hard ones.
 | 2026-12-12 4:24 PM | text, date and IN-list seeks (99) | 23 | 0 | 0 | 4.69 s | 0.26 s | 0.31 s |
 | 2026-12-12 4:51 PM | correlated EXISTS read once (101) | 23 | 0 | 0 | 5.61 s[^busy] | 0.32 s | 0.37 s |
 | 2026-12-12 5:32 PM | join tables read by key (102) | 23 | 0 | 0 | 5.36 s | 0.91 s[^h-duck] | 0.31 s |
+| 2026-12-15 | reference baseline: tag `comparison-baseline-2026-12-15` | 23 | 0 | 0 | 5.15 s | 0.27 s | 0.34 s |
 
 ## TPC-DS-derived analytic queries
 
@@ -153,6 +165,7 @@ at this scale.
 | 2026-12-12 4:26 PM | text, date and IN-list seeks (99) | 100 (27) | 0 | 0 | 73.20 s | 1.39 s | 1.05 s |
 | 2026-12-12 4:54 PM | correlated EXISTS read once (101) | 100 (27) | 0 | 0 | 99.79 s[^busy] | 1.74 s | 1.61 s |
 | 2026-12-12 5:35 PM | join tables read by key (102) | 100 (27) | 0 | 0 | 72.13 s[^ds-gap] | 1.61 s | 1.23 s |
+| 2026-12-15 | reference baseline: tag `comparison-baseline-2026-12-15` | 100 (27) | 0 | 0 | 60.4 s | 1.43 s | 1.27 s |
 
 ## TPC-C-derived transactions
 
@@ -179,6 +192,7 @@ transactions.
 | 2026-12-12 2:43 AM | window functions (83) | 53.9 | 4,501 |
 | 2026-12-12 3:43 AM | hashed set operations (85) | 61.6 | 3,922 |
 | 2026-12-12 4:18 AM | empty lock files reclaimed (88) | 54.8 | 4,024 |
+| 2026-12-15 | reference baseline: tag `comparison-baseline-2026-12-15` | 79.7[^c-write] | 4,043 |
 
 After the index round the rate stays between 53.9 and 68.2 while no later
 round touched the transaction path, and SQLite on the same machine moves
@@ -186,6 +200,11 @@ between 3,273 and 4,865: that spread is run-to-run noise on one Windows
 machine, not a regression. The figure is "new orders per minute
 (TPC-C-derived)", not tpmC: one terminal, no keying or think times, no
 response-time rules.
+
+The same baseline engine was also driven through the ODBC driver (0.3.7, built
+from the tag): 42.6 new orders per minute on the one-warehouse data, slower
+than the pipe's 79.7. On the small "mini" data it was the other way round, 114.5
+through ODBC against 77.1 through the pipe.[^c-odbc] Both replayed exactly.
 
 ## TPC-E-derived read-only transactions
 
@@ -203,6 +222,7 @@ the same flat files. Grimwood, query time only, one session each. Rows on the
 | 2026-12-12 4:37 PM | same | text, date and IN-list seeks (99) | 337 of 337 | 44.7 | 6,141 | 610 s | 1.70 s |
 | 2026-12-12 5:01 PM | same | correlated EXISTS read once (101) | 337 of 337 | 37.0[^busy] | 5,682 | 391 s | 1.64 s |
 | 2026-12-12 5:39 PM | same | join tables read by key (102) | 337 of 337 | 198.9[^e-gap] | 5,725 | 225 s | 1.60 s |
+| 2026-12-15 | same | reference baseline: tag `comparison-baseline-2026-12-15` | 337 of 337 | 218.2[^e-join] | 5,286 | - | - |
 
 The 10-workday data is 33 tables, 5,041,731 rows and 576,000 trades. The
 figure is "read-only transactions per minute (TPC-E-derived)", not tpsE:
@@ -211,6 +231,75 @@ terminal, no think time.[^e-rate] The bulk IMPORTSQL round (98) changed the
 build, not the queries, so it has no row here: on the 300-customer stand-in
 data the import went from 276.6 s to 3.3 s and the build from 290 s to 16 s,
 66 table files byte-identical old vs new (OI-088, closed).
+
+## TPC-H-derived at scale factor 1: x64base, Access and DuckDB
+
+Scale factor 1 is 8 tables and 8,661,245 rows (lineitem alone is 6,001,215),
+about a hundred times the data above. It ran on Grimwood (Windows, 22 logical
+CPUs, 63.5 GB RAM), one engine process per query, `SET PARALLEL OFF`. Microsoft
+Access ran the same queries through its own database engine (ACE), and DuckDB
+2.0.1 graded every answer. Each query in Access was warmed once, then timed as
+the median of 3 runs. Access needed its own SQL dialect: only Q17 ran as written, and the
+other answered queries were ported (`IIF` for `CASE`, `#date#` literals,
+`TOP` for `LIMIT` and so on). Q05 and Q18 were still running in Access after
+the one-hour limit.
+
+| Date | Engine build | x64base, 23 queries | x64base, the 20 Access answered | Access, its 20 | DuckDB, all cores | DuckDB, one thread |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 2026-12-14 | development `2de62907b` | 839 s | 695 s | 924 s | 1.5 s | - |
+| 2026-12-15 | tag `comparison-baseline-2026-12-15` | 692 s[^sf1-ab] | 555 s | 924 s (12-14 run, not repeated) | 1.73 s | 2.30 s |
+
+Every answer from x64base matched DuckDB, 23 of 23, both days. Access was
+faster on 17 of the 20 queries both answered. x64base won Q07, Q09 and Q16, and
+it finished Q05 and Q18, which Access did not. Access's total is mostly Q16
+alone (721 s). The slowest queries for x64base on 2026-12-15 were Q20 (115 s),
+Q05 (97 s) and Q21 (68 s).[^sf1-gap] Building the scale-factor-1 tables took
+229.8 s with the baseline engine (the import 199 s, the LMDB indexes 27 s),
+against about 840 s on 2026-12-14.
+
+Two Access queries were also rewritten by hand into a shape its planner
+prefers. They are kept apart from the totals because they change the query,
+not only its dialect: Q18 then finished in 17.0 s and Q19 in 5.5 s (DuckDB
+0.06 s and 0.02 s). At scale factor 0.01, Access answered all 22 queries
+(489 s on 2026-12-15, almost all of it Q18 and Q19 as ported; the other 20
+together take about 1.5 s, faster than x64base's whole run). The
+scale-factor-1 `.accdb` file is 1,803.5 MiB, 88% of Access's 2 GB file limit.
+
+## Cores and scaling
+
+How many cores each engine really used, measured on 2026-12-15 as processor
+time divided by wall time:
+
+| Engine | Workload | Wall | Processor time | Cores used |
+| --- | --- | ---: | ---: | ---: |
+| Microsoft Access (ACE) | scale factor 1, Q01 ported | 20.57 s | 21.02 s | 1.02 |
+| Microsoft Access (ACE) | scale factor 1, Q07 ported | 75.18 s | 75.80 s | 1.01 |
+| x64base, baseline tag | scale factor 1, Q01 | 40.39 s | 39.66 s | 0.98 |
+| x64base, baseline tag | scale factor 1, Q07 | 19.86 s | 19.17 s | 0.97 |
+| DuckDB, 22 threads | scale factor 1, 22 queries x 10 passes | 9.63 s | 45.91 s | 4.77 |
+| DuckDB, 1 thread | the same | 21.10 s | 21.00 s | 1.00 |
+| DuckDB, default | TPC-E-derived, 100 transactions | 0.96 s | 2.06 s | 2.14 |
+| DuckDB, 1 thread | the same | 0.91 s | 0.91 s | 0.99 |
+
+Access and x64base each kept one core busy. DuckDB at one thread still ran
+TPC-H-derived scale factor 1 in 2.30 s against x64base's 692 s, and the
+TPC-E-derived workload at 6,565 read-only transactions per minute against
+218. So cores are not what separates them; the engine design is.
+
+Then the core count was varied on the same scale-factor-1 tables:
+
+| Engine | 1 core (x64base: PARALLEL OFF) | 2 | 10 | 20 |
+| --- | ---: | ---: | ---: | ---: |
+| x64base, total (cores used) | 629.6 s (0.98) | 910.1 s (1.32) | 679.5 s (2.30) | 688.5 s (2.73) |
+| DuckDB, 22 queries (cores used) | 1,973 ms (1.0) | 1,369 ms (1.7) | 929 ms (4.1) | 944 ms (4.5) |
+
+In x64base only a single-table scan runs on several cores. That still reached
+11 of the 23 queries, through the derived tables and subqueries inside their
+joins. Every one of those 11 was slower with 2 workers. At 10 and 20 workers
+only Q06 (24% faster at 20) and Q15 (4%) beat one core.[^par-loss] DuckDB
+stopped improving at about 10 threads at this size. The three one-core x64base
+totals of the day, 692, 667 and 630 s, show about 10% run-to-run drift on this
+machine.
 
 ## Business schemas against SQLite
 
@@ -635,3 +724,52 @@ but the shared oracle matched 15-digit trade ids within a relative tolerance
 (1e-9 of 2e14 is 2e5) and paired rows first-fit, so two correct rows read as
 missing. Fixed for TPC-H, TPC-DS and TPC-E alike (PR 94): identical rows pair
 first, then the closest.
+
+[^sf1-gap]: Why slower at scale factor 1: x64base joins, aggregates and sorts
+on one core over xBase rows, while DuckDB is columnar, works on batches of
+rows and uses many cores. Four causes were measured. First, SQLSEL aggregates
+hold values as text and parse each one, about 30% of Q01; the fix is typed
+numeric cells. Second, the join order follows the FROM text (Q05); the fix is
+choosing the order by filtered table size. Third, Q20 and Q21's correlated
+subqueries read lineitem again; the fix is a shared read, or rewriting them
+into a grouped hash. Fourth, joins and aggregates use one core; the fix is
+multi-core joins and aggregates. All four are proposals, not yet ticketed.
+Why DuckDB is better: it was designed for analytics from the start. Even at
+one thread it is about 300 times faster here.
+
+[^sf1-ab]: Checked by an A/B on the same tables, each executable run twice: the
+baseline tag 692.0 s and 666.8 s, the 2026-12-14 executable 804.5 s. The one
+real change is Q12, 162.6 s and 21 GB of memory down to about 21 s and 188 MB
+(join streaming, readiness round 3). Without Q12 the older executable was about
+2.6% faster, which is inside the measured noise (25 s on the total). The
+baseline uses 2 to 6% more peak memory on many queries. Q19 (-3.4 s) and Q14
+(-2.6 s) lean towards the older build on one sample each, worth a look later.
+
+[^access-wins]: Why Access is faster on most of them: ACE reads through its
+indexes and stores typed native rows, while SQLSEL holds values as text. Where
+Access loses badly, its planner picked nested loops: Q16 (12 minutes, because
+COUNT(DISTINCT) has to be written as a DISTINCT derived table over an
+800,000-row join), Q05 and the ported Q18 (over an hour each). DuckDB rewrites
+such queries itself. SQLSEL fixed the same weakness inside the engine with
+semi-joins and subquery pushdown (PRs 55, 68).
+
+[^par-loss]: Why more cores made it slower: each worker opens its own copy of
+the table and the results are merged afterwards, and the part that runs in
+parallel is a small share of each query, so the setup and merge cost more than
+they save (Amdahl's law). It can be improved by partitioning joins and
+aggregates across cores and cutting the worker setup and merge cost; proposed,
+not yet ticketed.
+
+[^c-write]: Why so far behind SQLite: each write transaction costs about 400
+to 800 ms in x64base against SQLite's few milliseconds, from per-row flushes
+and table-level locks, and a write costs 4 to 5 times more on Windows than on
+Linux. It can be improved by batching the flushes inside a transaction.
+
+[^c-odbc]: Why the order flips between the two data sets has not been measured
+yet; it is recorded here so it is not forgotten.
+
+[^e-join]: Market-Watch (730 ms) and Trade-Lookup (555 ms) are two-table joins
+that still go through the general join path, with no read by key and no seek on
+date-time (T) fields. The foreign-key load check on trade_history (24.9 s) reads
+both tables in full. Cores are not the cause: DuckDB at one thread reaches
+6,565 read-only transactions per minute.
