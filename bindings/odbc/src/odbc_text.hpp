@@ -17,7 +17,8 @@
 //
 // No Windows API, no iconv, no locale: the codec is here and unit-tested
 // (bindings/odbc/tests/odbc_text_test.cpp). Behavior is the driver's
-// behavior before L2, unit for unit, on Windows.
+// behavior before L2, unit for unit, on Windows -- except narrow engine text,
+// which 0.3.6 decodes as the ANSI code page (MW1, LX-m; see cp1252_unit).
 #pragma once
 #include <cstddef>
 #include <cstdint>
@@ -117,13 +118,38 @@ inline bool utf8_to_utf16(std::string_view in, wtext& out) {
     return true;
 }
 
-// Engine bytes as driver text, one byte to one unit, exactly as the driver's
-// std::wstring(s.begin(), s.end()) did on Windows before L2: `char` is signed
-// on x86 and x64, so a byte 0x80-0xFF becomes U+FF80-U+FFFF. Kept for parity
-// (ruling LX-m); the question of the right code page belongs to AIF-177.
+// The driver's behavior up to 0.3.5, kept only so the unit test can show
+// the old defect: std::wstring(s.begin(), s.end()) SIGN-EXTENDS a signed
+// `char`, so a byte 0x80-0xFF became U+FF80-U+FFFF (0xE9 e-acute arrived as
+// U+FFE9). The driver no longer calls it: engine text crosses through
+// x64odbc_platform::ansi_to_utf16 (0.3.6, LX-m fixed).
 inline wtext widen_bytes(std::string_view s) {
     wtext out(s.size(), u'\0');
     for (std::size_t i = 0; i < s.size(); ++i) out[i] = static_cast<wch>(s[i]);
+    return out;
+}
+
+// Windows-1252 bytes as UTF-16 (AIF-177 MW1 / AIF-203 LX-m, fixed 2026-12-15
+// PT, ODBC 0.3.6). MW1 rules narrow engine text is the ANSI code page both
+// ways; on Windows the driver asks the process code page (odbc_platform.hpp,
+// ansi_to_utf16), and this table is what it uses where there is no ANSI code
+// page (Linux) and the fallback if the Windows call fails. Bytes 0x00-0x7F and
+// 0xA0-0xFF are the same numbers in Unicode; 0x80-0x9F carry the 1252
+// punctuation (euro, curly quotes, dashes ...). The five bytes 1252 leaves
+// undefined (0x81 0x8D 0x8F 0x90 0x9D) map to U+0081 etc., which is what
+// MultiByteToWideChar(1252) returns for them (checked in odbc_text_test).
+inline wch cp1252_unit(unsigned char b) {
+    static constexpr char16_t k80[32] = {
+        0x20AC, 0x0081, 0x201A, 0x0192, 0x201E, 0x2026, 0x2020, 0x2021,
+        0x02C6, 0x2030, 0x0160, 0x2039, 0x0152, 0x008D, 0x017D, 0x008F,
+        0x0090, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2013, 0x2014,
+        0x02DC, 0x2122, 0x0161, 0x203A, 0x0153, 0x009D, 0x017E, 0x0178};
+    return (b >= 0x80 && b <= 0x9F) ? static_cast<wch>(k80[b - 0x80]) : static_cast<wch>(b);
+}
+
+inline wtext cp1252_to_utf16(std::string_view s) {
+    wtext out(s.size(), u'\0');
+    for (std::size_t i = 0; i < s.size(); ++i) out[i] = cp1252_unit(static_cast<unsigned char>(s[i]));
     return out;
 }
 

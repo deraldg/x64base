@@ -90,6 +90,25 @@ int main() {
 
     // Parity helpers.
     check(widen_bytes("\xE9") == wtext{char16_t(0xFFE9)}, "widen_bytes sign-extends like std::wstring(begin,end) on Windows");
+
+    // Windows-1252 (MW1 / LX-m, 0.3.6): what narrow engine text means.
+    check(cp1252_to_utf16("Caf\xE9") == u"Caf\u00E9", "cp1252 e-acute is U+00E9, not U+FFE9");
+    check(cp1252_unit(0x80) == 0x20AC, "cp1252 0x80 is the euro sign");
+    check(cp1252_unit(0x92) == 0x2019 && cp1252_unit(0x96) == 0x2013, "cp1252 curly quote and en dash");
+    check(cp1252_unit(0x9F) == 0x0178 && cp1252_unit(0xFF) == 0x00FF, "cp1252 0x9F and 0xFF");
+    check(cp1252_unit(0x81) == 0x0081 && cp1252_unit(0x9D) == 0x009D, "cp1252 undefined bytes pass through");
+    check(cp1252_to_utf16("Ab") == u"Ab", "cp1252 ASCII");
+#ifdef _WIN32
+    // Every byte against Windows' own 1252 table.
+    for (int b = 0; b < 256; ++b) {
+        const char c = static_cast<char>(b);
+        wchar_t w = 0;
+        const int n = MultiByteToWideChar(1252, 0, &c, 1, &w, 1);
+        if (n != 1 || static_cast<char16_t>(w) != cp1252_unit(static_cast<unsigned char>(b))) {
+            ++failures; std::cout << "FAIL: cp1252 byte " << b << " differs from MultiByteToWideChar(1252)\n";
+        }
+    }
+#endif
     check(widen_bytes("Ab") == u"Ab", "widen_bytes ASCII");
     check(narrow_units(u"VARCHAR") == "VARCHAR", "narrow_units ASCII");
     check(upper_ascii(u'a') == u'A' && upper_ascii(char16_t(0xE9)) == 0xE9, "upper_ascii is ASCII-only");
@@ -97,9 +116,9 @@ int main() {
     check(number(-5) == u"-5" && number(12001) == u"12001", "number");
 
     if (failures) { std::cout << failures << " failure(s)\n"; return 1; }
-    std::cout << "PASS: odbc_text codec, SQLWCHAR 2- and 4-byte crossings, parity helpers"
+    std::cout << "PASS: odbc_text codec, SQLWCHAR 2- and 4-byte crossings, parity helpers, cp1252"
 #ifdef _WIN32
-              << ", parity with MultiByteToWideChar"
+              << ", parity with MultiByteToWideChar (UTF-8 and 1252)"
 #endif
               << "\n";
     return 0;
