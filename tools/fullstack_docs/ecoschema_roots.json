@@ -1,0 +1,26 @@
+{
+  "_": [
+    "Source roots scanned by ecoschema_map.py for the engine-subsystem pier, and used",
+    "by its proof->subsystem join. ONE list, read by the generator; --src-root on the",
+    "command line replaces it for one run.",
+    "",
+    "name: 'dir'      -> a subsystem is the first-level directory name (src/cli -> cli).",
+    "                    src/ and include/ both use it on purpose: they are the",
+    "                    implementation and header halves of the same subsystem, so",
+    "                    include/xbase and src/xbase merge into one 'xbase'.",
+    "name: 'root/dir' -> namespaced (bindings/odbc). Used for every root outside the",
+    "                    engine pair so a name can never collide with a src/ subsystem:",
+    "                    src/ODBC and bindings/odbc stay two rows, by design.",
+    "",
+    "Measured 2026-12-14 (git ls-files, C/C++ extensions): outside src/ and include/",
+    "the code lives in gui/uidef (34), bindings/odbc (9), bindings/pydottalk (1) and",
+    "tests/ (14, fixtures and probes, not a subsystem). tools/ is Python tooling, which",
+    "this scan does not count (C/C++ only), so it is not a root."
+  ],
+  "roots": [
+    {"path": "src",      "name": "dir"},
+    {"path": "include",  "name": "dir"},
+    {"path": "bindings", "name": "root/dir"},
+    {"path": "gui",      "name": "root/dir"}
+  ]
+}

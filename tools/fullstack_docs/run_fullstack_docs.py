@@ -16,6 +16,8 @@ not do.
 Stage order: audit, helpstore, marks, harvest, verify, specs, mdo, build,
 glossary, site, demo. "specs" creates the fixture folders the spec scripts
 assume (OI-089), then runs each spec in its own datarun (--specs to choose).
+"site" also regenerates the /eco/ ecoschema page (ecoschema_map.py) into the site
+worktree and re-derives its stamp authority, so no pass leaves it stale.
 
 Interpreter: run under the repo .venv312 (Python 3.12 with PyYAML). The
 worktree's own .venv312 is used when present, else --python.
@@ -522,7 +524,10 @@ def st_site(ctx: Ctx, d: Path, log: list[str]) -> tuple[str, dict]:
 
     Recorded 2026-12-13 PT (run 2). --site-root names a separate git worktree of
     x64base-site. Steps: the card/menu trace check (report mode: UNMATCHED is listed, not
-    failed), the section-matrix re-derive against this engine tree, and `npm run build`.
+    failed), the ecoschema page regenerated into the site worktree and its stamp
+    re-derived (scripts/derive-eco-authority.mjs; added 2026-12-14 so every pass
+    refreshes /eco/ -- the page is the site's only copy and check:freshness fails on a
+    stale one), the section-matrix re-derive against this engine tree, and `npm run build`.
     Staging the downloads (stage_assembled_manual_to_site.py) and /AI/ (stage_public.py)
     are run by hand before this stage; publishing is never part of it.
     """
@@ -535,15 +540,21 @@ def st_site(ctx: Ctx, d: Path, log: list[str]) -> tuple[str, dict]:
     trace = json.loads((d / "website_trace.json").read_text(encoding="utf-8")) if rc_t == 0 else {}
     unmatched = [f"{r['source']} {r['href']}" for r in trace.get("rows", [])
                  if r["status"] == "UNMATCHED"]
+    rc_e = run([ctx.py, "tools/fullstack_docs/ecoschema_map.py",
+                "--out", str(site / "public" / "eco" / "index.html")],
+               ctx.wt, log, d / "ecoschema_map.txt")
+    rc_ea = run(["node", "scripts/derive-eco-authority.mjs", "--engine", str(ctx.wt)],
+                site, log, d / "derive_eco.txt")
     rc_m = run(["node", "scripts/derive-section-matrix-authority.mjs", "--engine", str(ctx.wt)],
                site, log, d / "derive_section_matrix.txt")
     npm = "npm.cmd" if os.name == "nt" else "npm"
     rc_b = run([npm, "run", "build"], site, log, d / "site_build.txt")
     for u in unmatched:
         log.append(f"  UNMATCHED {u}")
-    ok = rc_t == 0 and rc_m == 0 and rc_b == 0
+    ok = rc_t == 0 and rc_e == 0 and rc_ea == 0 and rc_m == 0 and rc_b == 0
     return ("PASS" if ok else "FAIL"), {"trace_exit": rc_t, "trace_counts": trace.get("counts"),
-                                        "unmatched": unmatched, "derive_exit": rc_m,
+                                        "unmatched": unmatched, "eco_exit": rc_e,
+                                        "eco_derive_exit": rc_ea, "derive_exit": rc_m,
                                         "build_exit": rc_b}
 
 
