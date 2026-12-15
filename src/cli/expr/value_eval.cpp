@@ -783,6 +783,19 @@ EvalValue eval_any(xbase::DbArea& A, const std::string& exprText, std::string* e
     return EvalValue{};
 }
 
+// Why a FOR/WHILE value is not a usable verdict. A K_None value carries an
+// evaluation error in `text`; a string or date value carries its own VALUE
+// there, which is not a message (2026-12-15 PT: COUNT FOR UPPER(TEXT) reported
+// the row's text as its error).
+static std::string predicate_kind_error(const EvalValue& ev) {
+    if (ev.kind == EvalValue::K_String)
+        return "FOR/WHILE must evaluate to logical/boolean (or numeric truthy); got a character value";
+    if (ev.kind == EvalValue::K_Date)
+        return "FOR/WHILE must evaluate to logical/boolean (or numeric truthy); got a date value";
+    return ev.text.empty()
+        ? "FOR/WHILE must evaluate to logical/boolean (or numeric truthy)" : ev.text;
+}
+
 bool eval_bool(xbase::DbArea& A, const std::string& exprText, bool& out, std::string* errOut) {
     const std::string expandedCalls = expand_value_builtins_in_text(A, exprText);
     const std::string foldedDates   = fold_constant_date_algebra_in_text(A, expandedCalls);
@@ -819,8 +832,7 @@ bool eval_bool(xbase::DbArea& A, const std::string& exprText, bool& out, std::st
     if (ev.kind == EvalValue::K_Bool) { out = ev.tf; return true; }
     if (ev.kind == EvalValue::K_Number) { out = (ev.number != 0.0); return true; }
 
-    if (errOut) *errOut = ev.text.empty()
-        ? "FOR/WHILE must evaluate to logical/boolean (or numeric truthy)" : ev.text;
+    if (errOut) *errOut = predicate_kind_error(ev);
     return false;
 }
 
@@ -918,8 +930,7 @@ bool eval_bool_compiled(CompiledPredicate& cp, xbase::DbArea& A, bool& out, std:
     if (ev.kind == EvalValue::K_Bool)   { out = ev.tf; return true; }
     if (ev.kind == EvalValue::K_Number) { out = (ev.number != 0.0); return true; }
 
-    if (errOut) *errOut = ev.text.empty()
-        ? "FOR/WHILE must evaluate to logical/boolean (or numeric truthy)" : ev.text;
+    if (errOut) *errOut = predicate_kind_error(ev);
     return false;
 }
 

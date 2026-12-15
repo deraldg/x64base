@@ -1,0 +1,76 @@
+* ============================================================================
+* COUNT_EVAL_REFUSE -- COUNT refuses a predicate it cannot evaluate
+*
+* Status: CANDIDATE / explicit-run. Owner "yes" 2026-12-15 PT.
+* Safety: MUTATING (SANDBOX only; self-bootstrapping and self-erasing)
+*
+* WHY THIS SPEC EXISTS. COUNT compiles its FOR first and refuses a predicate
+* that does not compile -- EXCEPT when the predicate contains a function call,
+* because those run on a per-row path the compiler does not model. A broken
+* function predicate (unknown function, wrong argument count, a non-logical
+* result) then failed on EVERY row, the selector read each failure as "no
+* match", and COUNT printed a confident 0. The selector now counts rows it
+* could not evaluate, and COUNT refuses instead of printing a number.
+*
+* CER-E1..E3 are the discriminators: the pre-change build prints 0 for each.
+* CER-E4/E5 are the counterweight: a working function predicate still counts,
+* so a fix that refused every function predicate would go red there.
+* ============================================================================
+
+SET ECHO OFF
+STOP_ON_ERROR OFF
+SET PATH DBF dbf/sandbox
+SET PATH INDEXES indexes/sandbox
+SET PATH LMDB lmdb/sandbox
+
+FORMULA "CER-BEGIN"
+
+ERASE TABLE CERFIX CONFIRM
+
+CREATE X64 CERFIX (TOPICKEY C(12), TXT C(30))
+APPEND
+REPLACE TOPICKEY WITH "DOT|PACK"
+REPLACE TXT WITH "PACK is implemented here"
+APPEND
+REPLACE TOPICKEY WITH "DOT|LIST"
+REPLACE TXT WITH "LIST is Implemented"
+APPEND
+REPLACE TOPICKEY WITH "DOT|PACK"
+REPLACE TXT WITH "second pack line"
+CLOSE ALL
+
+USE CERFIX
+
+* E1: an unknown function.
+FORMULA "CER-E1-BEGIN"
+COUNT FOR NOSUCHFN(TXT) > 0
+FORMULA "CER-E1-END"
+
+* E2: a known function with the wrong number of arguments.
+FORMULA "CER-E2-BEGIN"
+COUNT FOR LEFT(TXT) = "P"
+FORMULA "CER-E2-END"
+
+* E3: a predicate whose value is character, not logical.
+FORMULA "CER-E3-BEGIN"
+COUNT FOR UPPER(TXT)
+FORMULA "CER-E3-END"
+
+* E4: a working function predicate still counts (row 1).
+FORMULA "CER-E4-BEGIN"
+COUNT FOR LEFT(TXT,4) = "PACK"
+FORMULA "CER-E4-END"
+
+* E5: and with LIST, rows and count come from the same selection (rows 1, 3).
+FORMULA "CER-E5-BEGIN"
+COUNT LIST FOR UPPER(TOPICKEY) = "DOT|PACK"
+FORMULA "CER-E5-END"
+
+* E6: LIST mode refuses too, and prints no rows.
+FORMULA "CER-E6-BEGIN"
+COUNT LIST FOR NOSUCHFN(TXT) > 0
+FORMULA "CER-E6-END"
+
+CLOSE ALL
+ERASE TABLE CERFIX CONFIRM
+FORMULA "CER-END"

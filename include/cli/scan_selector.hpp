@@ -45,6 +45,15 @@ struct SelectionSpec {
 struct SelectionResult {
     std::vector<uint64_t> recnos;
     std::string warning;
+
+    // 2026-12-15 PT: rows whose predicate could NOT BE EVALUATED (an unknown
+    // function, a wrong argument count, a type mismatch, a non-logical result).
+    // They are not in `recnos`, and until this field existed they were
+    // indistinguishable from rows that evaluated false. A caller that reports a
+    // number must refuse when this is non-zero: "no row matched" and "I could
+    // not answer" are different answers. `eval_error` is the first message.
+    uint64_t eval_error_rows = 0;
+    std::string eval_error;
 };
 
 // Match the current row only.
