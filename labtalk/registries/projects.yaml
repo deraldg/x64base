@@ -688,6 +688,7 @@ projects:
     docs:
       - README.md
       - ../docs/maintenance/lanes/self_describing_objects/SELF_DESCRIBING_OBJECTS_DESCRIBE_SCOPING_V1.md
+      - ../docs/manuals/developer/dev/dev-46-ui-vocabulary.md
       - ../docs/maintenance/AIF120_DESIGN_TABLE_CONTRACT_V1.md
       - ../docs/maintenance/AIF120_LANE_STATUS_AND_FIXTURES_V1.md
       - ../docs/maintenance/AIF120_PROJECT_PROMOTION_V1.md
