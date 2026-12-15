@@ -44,11 +44,14 @@ export const moreNav: NavItem[] = [
   { label: "Schemas", href: "/schemas" },
   // ECO: the ecoschema drill-down map. This artifact is GENERATED, not static
   // -- tools/fullstack_docs/ecoschema_map.py in the x64base tree emits it from
-  // projects.yaml + proofs.yaml + coordination/aif/*.claim + a scan of src/.
-  // DO NOT HAND-EDIT public/eco/index.html: the next generator run reverts you
-  // silently and the site then disagrees with the tree until somebody notices.
-  // To change it, re-run the generator and re-copy, then compare hashes --
-  // two hashes, one value, or the copy is not a copy.
+  // projects.yaml + proofs.yaml + coordination/aif/*.claim + the intake queue
+  // + a scan of the source roots in tools/fullstack_docs/ecoschema_roots.json.
+  // DO NOT HAND-EDIT public/eco/index.html: the next generator run reverts you.
+  // Since 2026-12-14 this file is the ONLY copy (the engine tree's old
+  // docs/maintenance/ECOSCHEMA_MAP_V1.html is a pointer): the generator writes it
+  // here directly and stamps the hash of its inputs, and check:freshness
+  // (contract eco-page-inputs, authority public/artifacts/eco-authority-v1.json
+  // from scripts/derive-eco-authority.mjs) fails when the registries moved on.
   //
   // It is self-contained (one <style>, one <script>, zero external refs), so
   // it needs no build step and cannot break the Next build. Linked as

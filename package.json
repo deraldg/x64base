@@ -22,6 +22,8 @@
     "check:accomplishments": "node scripts/derive-accomplishments-authority.mjs --check",
     "derive:test-schemas": "node scripts/derive-test-schemas-authority.mjs",
     "check:test-schemas": "node scripts/derive-test-schemas-authority.mjs --check",
+    "derive:eco": "node scripts/derive-eco-authority.mjs",
+    "check:eco": "node scripts/derive-eco-authority.mjs --check",
     "check:section-matrix-artifact": "node scripts/check-section-matrix-artifact.mjs",
     "build": "node scripts/check-diagrams.mjs && node scripts/check-image-sources.mjs && node scripts/check-public-content.mjs && node scripts/check-site-freshness.mjs && node scripts/check-section-matrix-artifact.mjs && node scripts/check-retirement-polarity.mjs && node scripts/check-opacity-scale.mjs && node scripts/clean-build-output.mjs && next build && pagefind --site out",
     "index:search": "pagefind --site out",

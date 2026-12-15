@@ -226,6 +226,15 @@
       "mustContain": [
         "**Re-checked at every full-stack push. Current push: {as_of_date}; scorecard"
       ]
+    },
+    {
+      "id": "eco-page-inputs",
+      "authority": "public/artifacts/eco-authority-v1.json",
+      "target": "public/eco/index.html",
+      "mustContain": [
+        "\"inputs_digest\": \"{inputs_digest}\"",
+        "scan roots {scan_roots_line}"
+      ]
     }
   ]
 }
