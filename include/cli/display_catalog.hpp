@@ -45,6 +45,7 @@
 
 #pragma once
 
+#include "cli/display_catalog_read.hpp"
 #include "cli/field_display.hpp"
 #include "xbase.hpp"
 
@@ -57,57 +58,10 @@
 
 namespace dottalk::display {
 
-// One set of display properties as stored. Absent = inherit.
-struct Props {
-    std::optional<std::string> caption;
-    std::optional<std::string> msgid;
-    std::optional<std::string> format;
-    std::optional<std::string> align;     // left | right | center
-    std::optional<int>         width;     // cells
-    std::optional<bool>        hidden;
-    std::optional<std::string> help;
-    bool any() const noexcept {
-        return caption || msgid || format || align || width || hidden || help;
-    }
-};
-
-struct Domain {
-    std::string name;     // upper-case
-    Props p;
-    std::string origin;   // provenance only
-};
-
-struct FieldEntry {
-    std::string table;    // upper-case
-    std::string field;    // upper-case
-    std::string domain;   // upper-case; may be empty
-    Props p;
-};
-
-struct Catalog {
-    std::string schemas_dir;
-    bool present = false;                                          // SYSDISPFLD or SYSDISPDOM exists
-    std::map<std::string, Domain> domains;                         // by name
-    std::map<std::string, std::map<std::string, FieldEntry>> fields;   // table -> field
-    std::vector<std::string> warnings;
-};
-
-// Read one database's display catalog (no cache: DESCRIBE reads it once).
-Catalog load(const std::string& schemas_dir);
-
-// Overlay the stored layers onto a D1 description of A.<field1>. Returns true
-// when any stored or domain property applied.
-bool overlay(const xbase::DbArea& A, int field1, cli::fielddisp::FieldDescription& d);
-
-// The schemas folder that holds A's display rows (its own database), or empty
-// when A has no database.
-std::string own_schemas_dir(const xbase::DbArea& A);
-
-// Overlay every field of `A` in one pass (loads each catalog once).
-// Returns the number of fields that carried a stored row. `source` gets a
-// one-line, path-free account of where stored hints came from.
-int overlay_all(const xbase::DbArea& A, std::vector<cli::fielddisp::FieldDescription>& ds,
-                std::string& source);
+// The catalog structures and the READER (load, overlay, overlay_all,
+// own_schemas_dir) are in cli/display_catalog_read.hpp (AIF-201 U3), so the
+// GUI and the ODBC driver can read stored hints without the writer's
+// identity and fence dependencies. This header adds the writers.
 
 // DESCRIBE ... AS TABLE: write `ds` as an X64 table at `path` (refuses to
 // overwrite an existing file).
