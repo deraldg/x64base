@@ -111,6 +111,12 @@ declared clone as well. Cloud threads still never run mutating git over the
   `DevelopmentTopicWorktreeTests`.
 * `Assert-GitReady -Lane`: lane branch name, and a linked worktree, never the
   shared tree.
+* `Assert-GitReady -Conch` (AIF-195): the BBS lease for the repository
+  (`git:ccode` covers the shared tree and every lane worktree), renewed in the
+  background, re-checked by `Assert-ConchHeld` before each commit and push, and
+  released in `finally`. New-LanePR, Sync-Development and Sync-SetAside take it
+  by default. Daemon down: warning, `conch_fallback.log`, local rule only.
+  Full process: `AI_PORTAL.md`, section "The Conch".
 * GitHub ruleset on `development` (after the tooling PR merges): no deletion,
   no force push, PR required, 0 approvals (a one-owner repo cannot approve its
   own PR), merge commits only, no bypass.
