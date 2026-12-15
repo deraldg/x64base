@@ -164,3 +164,9 @@ Microsoft Access on the same data and queries, graded against DuckDB the same wa
 
 Generated folders (`duckdb/ feed/ schemas/ scripts/ dbf/ indexes/ lmdb/`) are not committed. The
 contract and proofs are. Bundle scripts carry the repository license (GPL-3.0).
+
+## RelTalk ports
+
+`reltalk/` holds the 22 queries written with RelTalk (REL) joins instead of SQLSEL, graded against
+DuckDB at a tiny scale factor, plus an SF1 single-hop probe. Results:
+`results/TPCH_DERIVED_RELTALK_2026-12-15.md`.

@@ -1,0 +1,95 @@
+* Q13 customer distribution.
+* Step 1 (no join): count each customer's orders whose comment is not like %special%requests%.
+* Step 2, the LEFT OUTER JOIN (RelTalk): customer -> those counts. A customer with no orders finds no
+* match; the relation then leaves the child on its first row, so the exported child key differs from the
+* customer key and that customer counts 0.
+* Step 3: group the per-customer counts (count of counts), order by custdist DESC, c_count DESC.
+SELECT 1
+USE orders
+SET ORDER TO 0
+TUPEXPORT CSV {SCRATCH}/q13_orders.csv orders.o_custkey, orders.o_orderkey, orders.o_comment FOR orders.o_comment NOT LIKE "%special%requests%"
+CLOSE ALL
+SELECT 1
+VAR ok = 0
+AUTODBF X64 rt_q13a FROM {SCRATCH}/q13_orders.csv OVERWRITE
+VAR ok = RECCOUNT()
+IF $ok > 0
+FIELDMGR APPEND RCNT N(10,0)
+FIELDMGR APPEND GFIRST N(1,0)
+USE rt_q13a
+SORT OVERWRITE TO rt_q13b ON ORDERS_O_CUSTKEY
+USE rt_q13b
+VAR k = -1
+VAR n = 0
+SCAN
+IF ORDERS_O_CUSTKEY <> $k
+VAR n = 0
+ENDIF
+VAR k = ORDERS_O_CUSTKEY
+VAR n = $n + 1
+REPLACE RCNT WITH $n
+ENDSCAN
+SORT OVERWRITE TO rt_q13c ON ORDERS_O_CUSTKEY, RCNT DESC
+USE rt_q13c
+VAR k = -1
+SCAN
+IF ORDERS_O_CUSTKEY <> $k
+REPLACE GFIRST WITH 1
+ENDIF
+VAR k = ORDERS_O_CUSTKEY
+ENDSCAN
+SORT OVERWRITE TO rt_q13d ON ORDERS_O_CUSTKEY FOR GFIRST = 1
+CLOSE ALL
+SELECT 1
+USE customer
+SELECT 2
+USE rt_q13d
+SELECT 1
+REL ADD customer rt_q13d ON c_custkey TO ORDERS_O_CUSTKEY
+SET ORDER TO 0
+GO TOP
+TUPEXPORT CSV {SCRATCH}/q13_cust.csv customer.c_custkey, rt_q13d.ORDERS_O_CUSTKEY, rt_q13d.RCNT
+REL CLEAR ALL
+CLOSE ALL
+SELECT 1
+AUTODBF X64 rt_q13e FROM {SCRATCH}/q13_cust.csv OVERWRITE
+FIELDMGR APPEND CCOUNT N(10,0)
+FIELDMGR APPEND RCNT2 N(10,0)
+FIELDMGR APPEND GFIRST N(1,0)
+USE rt_q13e
+SCAN
+VAR a = CUSTOMER_C_CUSTKEY
+VAR b = RT_Q13D_ORDERS_O_CUSTKEY
+IF $a = $b
+REPLACE CCOUNT WITH RT_Q13D_RCNT
+ELSE
+REPLACE CCOUNT WITH 0
+ENDIF
+ENDSCAN
+SORT OVERWRITE TO rt_q13f ON CCOUNT
+USE rt_q13f
+VAR k = -1
+VAR n = 0
+SCAN
+IF CCOUNT <> $k
+VAR n = 0
+ENDIF
+VAR k = CCOUNT
+VAR n = $n + 1
+REPLACE RCNT2 WITH $n
+ENDSCAN
+SORT OVERWRITE TO rt_q13g ON CCOUNT, RCNT2 DESC
+USE rt_q13g
+VAR k = -1
+SCAN
+IF CCOUNT <> $k
+REPLACE GFIRST WITH 1
+ENDIF
+VAR k = CCOUNT
+ENDSCAN
+SORT OVERWRITE TO rt_q13o ON RCNT2 DESC, CCOUNT DESC FOR GFIRST = 1
+USE rt_q13o
+SCAN
+? "ROW|" + STR(CCOUNT,10,0) + "|" + STR(RCNT2,10,0)
+ENDSCAN
+ENDIF

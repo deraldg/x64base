@@ -1,0 +1,77 @@
+* Q08 national market share.
+* Join (RelTalk): lineitem -> part, lineitem -> supplier -> n2 (supplier nation),
+* lineitem -> orders -> customer -> n1 (customer nation) -> region.
+* Group by order year; share = sum(volume where supplier nation is BRAZIL) / sum(volume).
+SELECT 1
+USE lineitem
+SELECT 2
+USE part
+SELECT 3
+USE supplier
+SELECT 4
+USE orders
+SELECT 5
+USE customer
+SELECT 6
+USE nation ALIAS n1
+SELECT 7
+USE nation ALIAS n2 AGAIN
+SELECT 8
+USE region
+SELECT 1
+REL ADD lineitem part ON l_partkey TO p_partkey
+REL ADD lineitem supplier ON l_suppkey TO s_suppkey
+REL ADD supplier n2 ON s_nationkey TO n_nationkey
+REL ADD lineitem orders ON l_orderkey TO o_orderkey
+REL ADD orders customer ON o_custkey TO c_custkey
+REL ADD customer n1 ON c_nationkey TO n_nationkey
+REL ADD n1 region ON n_regionkey TO r_regionkey
+SET ORDER TO 0
+GO TOP
+TUPEXPORT CSV {SCRATCH}/q08_join.csv orders.o_orderdate, lineitem.l_extendedprice, lineitem.l_discount, n2.n_name, region.r_name, part.p_type FOR region.r_name = "AMERICA" AND part.p_type = "ECONOMY ANODIZED STEEL" AND orders.o_orderdate >= "19950101" AND orders.o_orderdate <= "19961231"
+REL CLEAR ALL
+CLOSE ALL
+SELECT 1
+VAR ok = 0
+AUTODBF X64 rt_q08j FROM {SCRATCH}/q08_join.csv OVERWRITE
+VAR ok = RECCOUNT()
+IF $ok > 0
+FIELDMGR APPEND RSUM N(24,4)
+FIELDMGR APPEND RBR N(24,4)
+FIELDMGR APPEND RCNT N(10,0)
+FIELDMGR APPEND GKEY C(10)
+FIELDMGR APPEND GFIRST N(1,0)
+USE rt_q08j
+SORT OVERWRITE TO rt_q08s ON ORDERS_O_ORDERDATE
+USE rt_q08s
+VAR k = ""
+VAR r = 0
+VAR b = 0
+VAR n = 0
+SCAN
+IF STR(INT(ORDERS_O_ORDERDATE / 10000),4,0) <> $k
+VAR r = 0
+VAR b = 0
+VAR n = 0
+ENDIF
+VAR k = STR(INT(ORDERS_O_ORDERDATE / 10000),4,0)
+VAR r = $r + LINEITEM_L_EXTENDEDPRICE * (1 - LINEITEM_L_DISCOUNT)
+IF ALLTRIM(N2_N_NAME) = "BRAZIL"
+VAR b = $b + LINEITEM_L_EXTENDEDPRICE * (1 - LINEITEM_L_DISCOUNT)
+ENDIF
+VAR n = $n + 1
+REPLACE RSUM WITH $r
+REPLACE RBR WITH $b
+REPLACE RCNT WITH $n
+REPLACE GKEY WITH $k
+ENDSCAN
+SORT OVERWRITE TO rt_q08t ON GKEY, RCNT DESC
+USE rt_q08t
+VAR k = ""
+SCAN
+IF GKEY <> $k
+? "ROW|" + GKEY + "|" + STR(RBR / RSUM,20,10)
+ENDIF
+VAR k = GKEY
+ENDSCAN
+ENDIF
