@@ -255,6 +255,7 @@ enum class RegressionValidator {
     TuptalkV1,           // 2026-12-08 health check: TUPTALK had no spec
     RelSaveLoadV1,       // 2026-12-08 health check: REL SAVE/LOAD had no spec
     DescribeV1,          // 2026-12-14 self-describing objects D1: DESCRIBE
+    DescribeStoredV1,    // 2026-12-14 self-describing objects D2: stored display properties
     BulkNumericV1,       // 2026-12-08 IMPORT/COPY/SORT numeric gate
     CnxVdiskV1,          // 2026-12-08 DEV-43 F7: CNX on the vdisk
     CnxAddtagV1,         // 2026-12-08 DEV-43 F8: ADDTAG on a built container
@@ -401,7 +402,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 150> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 151> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -1585,6 +1586,15 @@ constexpr std::array<RegressionSpec, 150> kRegressionSpecs{{
         false,
         RegressionValidator::DescribeV1,
         true    // DESCRIBE lines are cli::cmdout; SMARTLIST is std::cout
+    },
+    {
+        "DESCRIBE_STORED",
+        "describe_stored_regression.dts",
+        "DESCRIBE STORED DISPLAY PROPERTIES, SELF-DESCRIBING OBJECTS PHASE D2 (2026-12-14, owner rulings D-a..D-l). A database stores display hints for its tables -- caption, message key, format, align, width, hidden, help -- and named display DOMAINS, written from the DDL schema file (a field's \"display\" object, a top-level \"domains\" list) and kept per DATABASE like the AIF-184 rule catalog: schemas/SYSDISPFLD and schemas/SYSDISPDOM, supersede chain under a table FLOCK. DescribeStoredV1 grades: DDL CREATE DBF stores 3 field rows and 1 domain (DSS-T1); DESCRIBE shows the stored caption, the domain's format/align/width tagged domain:MONEY, hidden, and the database the hints came from (DSS-T2, exact); the JSON carries each hint with provenance and the msgid (DSS-T3, parsed); DDL DISPLAY re-run on the same schema writes nothing (DSS-T4, exact); a child database's table resolves the parent's domain and its own stored width beats the domain's (DSS-T5, exact); a misspelled display key is refused by name with nothing stored and the earlier caption survives (DSS-T6, exact); and DESCRIBE AS TABLE writes one X64 row per field with provenance columns and refuses to overwrite (DSS-T7); DDL VALIDATE catches the misspelled key with the writer's own rules (DSS-T8). NOT CLAIMED: LIST and ODBC do not yet use stored hints (LIST keeps the derived value width; ODBC labels are a later step), FIT (D3), non-table objects (D4). Fixture database systems/describe_fixture (+ child/); its tables and catalogs are erased at both ends. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::DescribeStoredV1,
+        true    // DESCRIBE lines are cli::cmdout; DDL and SMARTLIST are std::cout
     },
     {
         "BULKNUM",
@@ -8111,14 +8121,14 @@ bool validate_describe(const std::string& transcript)
         "6  STAMP  T        8   0  no    -           14  left   STAMP",
         "7  QTY    I        4   0  no    -           11  right  QTY",
         "hints from: derived:length derived:type_numeric default:name derived:type_text derived:nullable_marker derived:type_T_displays_14 derived:type_I_displays_11",
-        "stored display properties: none (phase D2)"
+        "stored display properties: none (database data has no display catalog)"
     }};
     static constexpr std::array<const char*, 5> kT3 = {{
-        "DESCRIBE: AS TABLE is not available yet (phase D2 of the describe contract).",
+        "DESCRIBE: AS TABLE needs an output path: DESCRIBE [<alias>] AS TABLE <out.dbf>.",
         "DESCRIBE: FIT is not available yet (phase D3 of the describe contract).",
-        "DESCRIBE: FUNCTION objects are not described yet (phase D4); D1 describes open tables.",
+        "DESCRIBE: FUNCTION objects are not described yet (phase D4); DESCRIBE describes open tables for now.",
         "DESCRIBE: no open table with alias 'NOSUCH'.",
-        "DESCRIBE: unknown output form 'XML'; use AS JSON or AS TEXT."
+        "DESCRIBE: unknown output form 'XML'; use AS JSON, AS TEXT or AS TABLE <out.dbf>."
     }};
     // The DateTime column is 14 wide and the value is whole. Before D1 this
     // path printed `20261214` under an 8-wide STAMP header.
@@ -8161,6 +8171,7 @@ bool validate_describe(const std::string& transcript)
     expected["describe"] = "describe_v1";
     expected["object"] = ordered_json{{"kind", "table"}, {"alias", "DSCFIX"},
                                       {"file", "DSCFIX.dbf"}, {"records", 1}};
+    expected["stored"] = "none (database data has no display catalog)";
     expected["fields"] = ordered_json::array();
     int ordinal = 0;
     for (const F& f : kFields) {
@@ -8175,6 +8186,9 @@ bool validate_describe(const std::string& transcript)
         o["display_width"] = ordered_json{{"value", f.w}, {"prov", f.wp}};
         o["align"] = ordered_json{{"value", f.al}, {"prov", f.ap}};
         o["caption"] = ordered_json{{"value", f.n}, {"prov", "default:name"}};
+        o["format"] = ordered_json{{"value", ""}, {"prov", "none"}};
+        o["hidden"] = ordered_json{{"value", false}, {"prov", "default:shown"}};
+        o["help"] = ordered_json{{"value", ""}, {"prov", "none"}};
         expected["fields"].push_back(std::move(o));
     }
 
@@ -8196,6 +8210,149 @@ bool validate_describe(const std::string& transcript)
 
     std::cout << "DESCRIBE: PASS -- text report, five refusals and the LIST projection exact; "
                  "the describe_v1 JSON parsed and equal to the expected document in contract order.\n";
+    return true;
+}
+
+bool validate_describe_stored(const std::string& transcript)
+{
+    auto squeeze = [](const std::string& in) {
+        std::string out;
+        bool sp = false;
+        for (char c : in) {
+            if (c == ' ' || c == '\t') { sp = true; continue; }
+            if (sp && !out.empty()) out += ' ';
+            sp = false;
+            out += c;
+        }
+        return out;
+    };
+    auto block_has = [&](const char* id, const std::vector<std::string>& want) {
+        std::vector<std::string> lines;
+        std::string error;
+        if (!transcript_block(transcript, std::string(id) + "-BEGIN", std::string(id) + "-END", lines, error)) {
+            std::cout << "DESCRIBE_STORED: FAIL -- " << error << "\n";
+            return false;
+        }
+        for (auto& l : lines) l = squeeze(l);
+        for (const auto& w : want) {
+            if (std::find(lines.begin(), lines.end(), squeeze(w)) == lines.end()) {
+                std::cout << "DESCRIBE_STORED: FAIL -- " << id << " has no line '" << w << "'\n";
+                return false;
+            }
+        }
+        return true;
+    };
+
+    static constexpr std::array<const char*, 9> kT2 = {{
+        "DESCRIBE DSCDOM  (describe_v1)",
+        "kind: table  file: DSCDOM.dbf  records: 0  fields: 4",
+        "#  FIELD   TYPE   LEN DEC  NULL  KEY      WIDTH  ALIGN  CAPTION",
+        "1  ID      N        6   0  no    -            6  right  ID",
+        "2  NAME    C       20   0  no    -           20  left   Customer name",
+        "3  PRICE   N        8   2  no    -           10  right  Price  [domain=MONEY format=999,999.99 help]",
+        "4  SECRET  C       10   0  no    -           10  left   SECRET  [hidden]",
+        "hints from: derived:length derived:type_numeric default:name derived:type_text stored domain:MONEY",
+        "stored display properties: 3 field(s) from database describe_fixture"
+    }};
+    static constexpr std::array<const char*, 4> kT4 = {{
+        "DDL DISPLAY: DSCDOM.dbf FROM DSCDOM.schema.json",
+        "display = 0 field(s) written, 3 unchanged; 0 domain(s) written, 1 unchanged",
+        "display: stored in database describe_fixture",
+        "DDL DISPLAY: OK"
+    }};
+    static constexpr std::array<const char*, 7> kT5 = {{
+        "DESCRIBE DSCKID  (describe_v1)",
+        "kind: table  file: DSCKID.dbf  records: 0  fields: 2",
+        "#  FIELD  TYPE   LEN DEC  NULL  KEY      WIDTH  ALIGN  CAPTION",
+        "1  CODE   C        4   0  no    -            4  left   CODE",
+        "2  COST   N        9   2  no    -           12  right  COST  [domain=MONEY format=999,999.99 help]",
+        "hints from: derived:length derived:type_text default:name stored domain:MONEY",
+        "stored display properties: 1 field(s) from database child"
+    }};
+    static constexpr std::array<const char*, 11> kT6 = {{
+        "DDL DISPLAY: DSCDOM.dbf FROM DSCBAD.schema.json",
+        "DDL DISPLAY: display properties NOT stored: DISPLAY: DSCDOM.NAME has unknown key 'captoin' (known: caption, msgid, format, align, width, hidden, help, domain)",
+        "DESCRIBE DSCDOM  (describe_v1)",
+        "kind: table  file: DSCDOM.dbf  records: 0  fields: 4",
+        "#  FIELD   TYPE   LEN DEC  NULL  KEY      WIDTH  ALIGN  CAPTION",
+        "1  ID      N        6   0  no    -            6  right  ID",
+        "2  NAME    C       20   0  no    -           20  left   Customer name",
+        "3  PRICE   N        8   2  no    -           10  right  Price  [domain=MONEY format=999,999.99 help]",
+        "4  SECRET  C       10   0  no    -           10  left   SECRET  [hidden]",
+        "hints from: derived:length derived:type_numeric default:name derived:type_text stored domain:MONEY",
+        "stored display properties: 3 field(s) from database describe_fixture"
+    }};
+
+    if (!block_has("DSS-T1", {
+            "DDL CREATE DBF: OK",
+            "display = 3 field(s) written, 0 unchanged; 1 domain(s) written, 0 unchanged",
+            "display: stored in database describe_fixture"}) ||
+        !require_exact_transcript_block(transcript, "DESCRIBE_STORED", "DSS-T2", kT2) ||
+        !require_exact_transcript_block(transcript, "DESCRIBE_STORED", "DSS-T4", kT4) ||
+        !require_exact_transcript_block(transcript, "DESCRIBE_STORED", "DSS-T5", kT5) ||
+        !require_exact_transcript_block(transcript, "DESCRIBE_STORED", "DSS-T6", kT6) ||
+        !block_has("DSS-T7", {
+            "DESCRIBE DSCDOM: 4 field row(s) written to DSCOUT.dbf",
+            "DESCRIBE: DSCOUT.dbf already exists; erase it or pick another name.",
+            "1 ID ID default:name none",
+            "2 NAME Customer name stored none",
+            "3 PRICE Price stored domain:MONEY MONEY",
+            "4 SECRET SECRET default:name none",
+            "4 record(s) listed (limit 20). Use SMARTLIST ALL to show more."}) ||
+        !block_has("DSS-T8", {
+            "DDL VALIDATE: OK",
+            "DDL VALIDATE: FAILED",
+            "errors = 1",
+            "- DISPLAY: field NAME display has unknown key 'captoin' (known: caption, msgid, format, align, width, hidden, help, domain)"})) {
+        return false;
+    }
+
+    std::vector<std::string> lines;
+    std::string error;
+    if (!transcript_block(transcript, "DSS-T3-BEGIN", "DSS-T3-END", lines, error)) {
+        std::cout << "DESCRIBE_STORED: FAIL -- " << error << "\n";
+        return false;
+    }
+    std::string text;
+    for (const auto& l : lines) text += l + "\n";
+    nlohmann::ordered_json j;
+    try {
+        j = nlohmann::ordered_json::parse(text);
+    } catch (const std::exception& e) {
+        std::cout << "DESCRIBE_STORED: FAIL -- DSS-T3 is not valid JSON: " << e.what() << "\n";
+        return false;
+    }
+    auto fail = [](const std::string& why) {
+        std::cout << "DESCRIBE_STORED: FAIL -- DSS-T3 " << why << "\n";
+        return false;
+    };
+    try {
+        if (j.at("stored") != "3 field(s) from database describe_fixture") return fail("stored source");
+        const auto& f = j.at("fields");
+        if (f.size() != 4) return fail("field count");
+        const auto& name = f.at(1);
+        if (name.at("caption") != nlohmann::ordered_json{{"value", "Customer name"}, {"prov", "stored"},
+                                                         {"msgid", "dsc.customer_name"}})
+            return fail("NAME caption: " + name.at("caption").dump());
+        const auto& price = f.at(2);
+        if (price.at("domain") != "MONEY") return fail("PRICE domain");
+        if (price.at("format") != nlohmann::ordered_json{{"value", "999,999.99"}, {"prov", "domain:MONEY"}})
+            return fail("PRICE format: " + price.at("format").dump());
+        if (price.at("display_width") != nlohmann::ordered_json{{"value", 10}, {"prov", "domain:MONEY"}})
+            return fail("PRICE width: " + price.at("display_width").dump());
+        if (price.at("help") != nlohmann::ordered_json{{"value", "An amount in dollars"}, {"prov", "domain:MONEY"}})
+            return fail("PRICE help: " + price.at("help").dump());
+        if (price.at("length") != 8 || price.at("decimals") != 2) return fail("PRICE facts changed");
+        const auto& secret = f.at(3);
+        if (secret.at("hidden") != nlohmann::ordered_json{{"value", true}, {"prov", "stored"}})
+            return fail("SECRET hidden: " + secret.at("hidden").dump());
+    } catch (const std::exception& e) {
+        return fail(std::string("missing key: ") + e.what());
+    }
+
+    std::cout << "DESCRIBE_STORED: PASS -- DDL stores display blocks and a domain; DESCRIBE text, JSON and "
+                 "AS TABLE report them with provenance; a child database resolves the parent's domain; "
+                 "a re-run writes nothing; a misspelled key is refused with nothing stored and fails DDL VALIDATE.\n";
     return true;
 }
 
@@ -8488,6 +8645,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_rel_save_load(transcript);
         case RegressionValidator::DescribeV1:
             return validate_describe(transcript);
+        case RegressionValidator::DescribeStoredV1:
+            return validate_describe_stored(transcript);
         case RegressionValidator::DtschemaWriteV1:
             return validate_dtschema_write(transcript);
         case RegressionValidator::DtschemaEngineV1:

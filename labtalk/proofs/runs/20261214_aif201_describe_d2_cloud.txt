@@ -1,0 +1,258 @@
+AIF-201 self-describing objects D2 (stored display properties) -- cloud Linux proof (2026-12-14 PT)
+Platform: Linux cloud container, g++ 13.3, Ninja Release, DOTTALK_INDEX_MODE=LMDB, DOTTALK_PRODUCT=DEVELOPMENT. NOT the Windows/MSVC authority.
+Base: branch claude/describe-d1 (affdf95, PR 207) + claude/describe-d2 (uncommitted at run time).
+
+1. REGRESSION RUN DESCRIBE_STORED: PASS. REGRESSION RUN DESCRIBE (D1, expectations updated for D2): PASS. RULES_CATALOG: PASS.
+2. Negative control: the domain layer in display_catalog.cpp overlay disabled -> DESCRIBE_STORED: FAIL
+   DSS-T2 line 6 mismatch / expected: ... 10  right  Price  [domain=MONEY format=999,999.99 help] / actual: ... 8  right  Price  [domain=MONEY]
+   Restored -> PASS.
+3. IMPORT_INDEX and NULL_CONVERT (the other DDL-using specs) FAIL identically on the D1 binary and the D2 binary in this container (marker 7 / marker 17); pre-existing environment, not D2.
+4. DDL CREATE with a schema that has no display blocks does not reopen the table (behaviour unchanged).
+
+Transcript of the graded run:
+. DESCRIBE-STORED-BEGIN
+. DSS-T1-BEGIN
+DDL CREATE DBF: OK
+  schema = <clone>/dottalkpp/data/systems/describe_fixture/DSCDOM.schema.json
+  output = <clone>/dottalkpp/data/systems/describe_fixture/dbf/DSCDOM.dbf
+  flavor = X64
+  display = 3 field(s) written, 0 unchanged; 1 domain(s) written, 0 unchanged
+  display: stored in database describe_fixture
+DSS-T1-END
+. Selected area 1.
+Current area: 1
+Opened DSCDOM (v64) : Record count 0
+Valid Index/Indices   : CDX, CNX
+. DSS-T2-BEGIN
+DESCRIBE DSCDOM  (describe_v1)
+  kind: table  file: DSCDOM.dbf  records: 0  fields: 4
+     #  FIELD   TYPE   LEN DEC  NULL  KEY      WIDTH  ALIGN  CAPTION
+     1  ID      N        6   0  no    -            6  right  ID
+     2  NAME    C       20   0  no    -           20  left   Customer name
+     3  PRICE   N        8   2  no    -           10  right  Price  [domain=MONEY format=999,999.99 help]
+     4  SECRET  C       10   0  no    -           10  left   SECRET  [hidden]
+  hints from: derived:length derived:type_numeric default:name derived:type_text stored domain:MONEY
+  stored display properties: 3 field(s) from database describe_fixture
+DSS-T2-END
+. DSS-T3-BEGIN
+{
+  "describe": "describe_v1",
+  "object": {
+    "kind": "table",
+    "alias": "DSCDOM",
+    "file": "DSCDOM.dbf",
+    "records": 0
+  },
+  "stored": "3 field(s) from database describe_fixture",
+  "fields": [
+    {
+      "ordinal": 1,
+      "name": "ID",
+      "type": "N",
+      "length": 6,
+      "decimals": 0,
+      "nullable": false,
+      "primary": false,
+      "display_width": {
+        "value": 6,
+        "prov": "derived:length"
+      },
+      "align": {
+        "value": "right",
+        "prov": "derived:type_numeric"
+      },
+      "caption": {
+        "value": "ID",
+        "prov": "default:name"
+      },
+      "format": {
+        "value": "",
+        "prov": "none"
+      },
+      "hidden": {
+        "value": false,
+        "prov": "default:shown"
+      },
+      "help": {
+        "value": "",
+        "prov": "none"
+      }
+    },
+    {
+      "ordinal": 2,
+      "name": "NAME",
+      "type": "C",
+      "length": 20,
+      "decimals": 0,
+      "nullable": false,
+      "primary": false,
+      "display_width": {
+        "value": 20,
+        "prov": "derived:length"
+      },
+      "align": {
+        "value": "left",
+        "prov": "derived:type_text"
+      },
+      "caption": {
+        "value": "Customer name",
+        "prov": "stored",
+        "msgid": "dsc.customer_name"
+      },
+      "format": {
+        "value": "",
+        "prov": "none"
+      },
+      "hidden": {
+        "value": false,
+        "prov": "default:shown"
+      },
+      "help": {
+        "value": "",
+        "prov": "none"
+      }
+    },
+    {
+      "ordinal": 3,
+      "name": "PRICE",
+      "type": "N",
+      "length": 8,
+      "decimals": 2,
+      "nullable": false,
+      "primary": false,
+      "display_width": {
+        "value": 10,
+        "prov": "domain:MONEY"
+      },
+      "align": {
+        "value": "right",
+        "prov": "domain:MONEY"
+      },
+      "caption": {
+        "value": "Price",
+        "prov": "stored"
+      },
+      "format": {
+        "value": "999,999.99",
+        "prov": "domain:MONEY"
+      },
+      "hidden": {
+        "value": false,
+        "prov": "default:shown"
+      },
+      "help": {
+        "value": "An amount in dollars",
+        "prov": "domain:MONEY"
+      },
+      "domain": "MONEY"
+    },
+    {
+      "ordinal": 4,
+      "name": "SECRET",
+      "type": "C",
+      "length": 10,
+      "decimals": 0,
+      "nullable": false,
+      "primary": false,
+      "display_width": {
+        "value": 10,
+        "prov": "derived:length"
+      },
+      "align": {
+        "value": "left",
+        "prov": "derived:type_text"
+      },
+      "caption": {
+        "value": "SECRET",
+        "prov": "default:name"
+      },
+      "format": {
+        "value": "",
+        "prov": "none"
+      },
+      "hidden": {
+        "value": true,
+        "prov": "stored"
+      },
+      "help": {
+        "value": "",
+        "prov": "none"
+      }
+    }
+  ]
+}
+DSS-T3-END
+. DSS-T4-BEGIN
+DDL DISPLAY: DSCDOM.dbf FROM DSCDOM.schema.json
+  display = 0 field(s) written, 3 unchanged; 0 domain(s) written, 1 unchanged
+  display: stored in database describe_fixture
+DDL DISPLAY: OK
+DSS-T4-END
+. SETPATH: DBF = <clone>/dottalkpp/data/systems/describe_fixture/child/dbf
+SETPATH: INDEXES = <clone>/dottalkpp/data/systems/describe_fixture/child/dbf
+SETPATH: LMDB = <clone>/dottalkpp/data/systems/describe_fixture/child/dbf
+DDL CREATE DBF: OK
+  schema = <clone>/dottalkpp/data/systems/describe_fixture/DSCKID.schema.json
+  output = <clone>/dottalkpp/data/systems/describe_fixture/child/dbf/DSCKID.dbf
+  flavor = X64
+  display = 1 field(s) written, 0 unchanged; 0 domain(s) written, 0 unchanged
+  display: stored in database child
+Selected area 2.
+Current area: 2
+Opened DSCKID (v64) : Record count 0
+Valid Index/Indices   : CDX, CNX
+. DSS-T5-BEGIN
+DESCRIBE DSCKID  (describe_v1)
+  kind: table  file: DSCKID.dbf  records: 0  fields: 2
+     #  FIELD  TYPE   LEN DEC  NULL  KEY      WIDTH  ALIGN  CAPTION
+     1  CODE   C        4   0  no    -            4  left   CODE
+     2  COST   N        9   2  no    -           12  right  COST  [domain=MONEY format=999,999.99 help]
+  hints from: derived:length derived:type_text default:name stored domain:MONEY
+  stored display properties: 1 field(s) from database child
+DSS-T5-END
+. Selected area 1.
+Current area: 1
+  File: <clone>/dottalkpp/data/systems/describe_fixture/dbf/DSCDOM.dbf  Recs: 0  Recno: 0
+DSS-T6-BEGIN
+DDL DISPLAY: DSCDOM.dbf FROM DSCBAD.schema.json
+DDL DISPLAY: display properties NOT stored: DISPLAY: DSCDOM.NAME has unknown key 'captoin' (known: caption, msgid, format, align, width, hidden, help, domain)
+DESCRIBE DSCDOM  (describe_v1)
+  kind: table  file: DSCDOM.dbf  records: 0  fields: 4
+     #  FIELD   TYPE   LEN DEC  NULL  KEY      WIDTH  ALIGN  CAPTION
+     1  ID      N        6   0  no    -            6  right  ID
+     2  NAME    C       20   0  no    -           20  left   Customer name
+     3  PRICE   N        8   2  no    -           10  right  Price  [domain=MONEY format=999,999.99 help]
+     4  SECRET  C       10   0  no    -           10  left   SECRET  [hidden]
+  hints from: derived:length derived:type_numeric default:name derived:type_text stored domain:MONEY
+  stored display properties: 3 field(s) from database describe_fixture
+DSS-T6-END
+. SETPATH: DBF = <clone>/dottalkpp/data/systems/describe_fixture/dbf
+SETPATH: INDEXES = <clone>/dottalkpp/data/systems/describe_fixture/dbf
+SETPATH: LMDB = <clone>/dottalkpp/data/systems/describe_fixture/dbf
+DSS-T7-BEGIN
+DESCRIBE DSCDOM: 4 field row(s) written to DSCOUT.dbf
+DESCRIBE: DSCOUT.dbf already exists; erase it or pick another name.
+Selected area 3.
+Current area: 3
+Opened DSCOUT (v64) : Record count 4
+Valid Index/Indices   : CDX, CNX
+RECNO FIELD_NAME                       CAPTION                          CAPT_PROV                        FMT_PROV                         DOM_NAME                         
+
+  1 ID                               ID                               default:name                     none                                                              
+  2 NAME                             Customer name                    stored                           none                                                              
+  3 PRICE                            Price                            stored                           domain:MONEY                     MONEY                            
+  4 SECRET                           SECRET                           default:name                     none                                                              
+4 record(s) listed (limit 20). Use SMARTLIST ALL to show more.
+DSS-T7-END
+. DSS-T8-BEGIN
+DDL VALIDATE: OK
+  schema    = <clone>/dottalkpp/data/systems/describe_fixture/DSCDOM.schema.json
+  validator = <clone>/src/cli/schema_json_v1.schema.json
+  contract  = schema_json_v1
+DDL VALIDATE: FAILED
+  schema    = <clone>/dottalkpp/data/systems/describe_fixture/DSCBAD.schema.json
+  validator = <clone>/src/cli/schema_json_v1.schema.json
+  errors    = 1
+  - DISPLAY: field NAME display has unknown key 'captoin' (known: caption, msgid, format, align, width, hidden, help, domain)
+DSS-T8-END
+. DESCRIBE-STORED-END

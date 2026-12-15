@@ -28,22 +28,26 @@
 //   DESCRIBE <alias>
 //   DESCRIBE [<alias>] AS JSON
 //   DESCRIBE [<alias>] AS TEXT
+//   DESCRIBE [<alias>] AS TABLE <out.dbf>
 //   DESCRIBE USAGE
 //
 // notes:
 //   Phase D1 of the self-describing-objects contract (owner rulings D-a..D-l,
 //   2026-12-14). With no alias it describes the current area.
 //   FACTS come from the table and are never overridden. HINTS (width, align,
-//   caption) may be replaced by later layers; each carries a provenance string:
-//   derived:<rule> or default:<rule> in D1, because nothing is stored yet.
+//   caption, format, hidden, help) may be replaced by later layers; each
+//   carries a provenance string: derived:<rule>, default:<rule>,
+//   domain:<NAME> or stored (phase D2: schemas/SYSDISPFLD + SYSDISPDOM of the
+//   table's own database, domains resolved up the database chain).
 //   Widths are character cells, never pixels; a renderer maps them with its
 //   own font.
 //   The width DESCRIBE reports is the value width LIST uses, from the same
 //   function (cli::fielddisp), so the two cannot disagree.
 //   AS JSON prints the describe_v1 document, keys in contract order.
-//   Not in D1, refused by name: AS TABLE, FIT, and the non-table kinds
-//   (FUNCTION, EXPR, ORDER, WORKSPACE, SQLSEL). Stored captions, formats and
-//   domains arrive in D2.
+//   AS TABLE <out.dbf> writes one X64 row per field (relative paths under TMP;
+//   never overwrites).
+//   Not yet, refused by name: FIT (D3) and the non-table kinds (FUNCTION,
+//   EXPR, ORDER, WORKSPACE, SQLSEL; D4).
 //   Same verb as DESCRIBE in Oracle, MySQL, DuckDB, Snowflake, Spark and Db2,
 //   and as the ISO SQL dynamic-SQL DESCRIBE: those report facts only; the
 //   display hints are this engine's addition.
@@ -68,8 +72,17 @@
 #include <nlohmann/json.hpp>
 
 #include "cli/command_output.hpp"
+#include "cli/display_catalog.hpp"
 #include "cli/field_display.hpp"
 #include "workareas.hpp"
+
+#if __has_include("cli/path_resolver.hpp") && __has_include("cli/cmd_setpath.hpp")
+  #include "cli/path_resolver.hpp"
+  #include "cli/cmd_setpath.hpp"
+  #define DESCRIBE_HAVE_PATHS 1
+#else
+  #define DESCRIBE_HAVE_PATHS 0
+#endif
 #include "xbase.hpp"
 
 namespace {
@@ -96,12 +109,16 @@ void print_describe_usage()
     cli::cmdout::print_line("  DESCRIBE <alias>             describe an open table by alias");
     cli::cmdout::print_line("  DESCRIBE [<alias>] AS JSON   the describe_v1 document");
     cli::cmdout::print_line("  DESCRIBE [<alias>] AS TEXT   the report (default)");
+    cli::cmdout::print_line("  DESCRIBE [<alias>] AS TABLE <out.dbf>   one row per field, as an X64 table");
+    cli::cmdout::print_line("                               (a relative path lands under TMP; never overwrites)");
     cli::cmdout::print_line("  DESCRIBE USAGE               this text");
     cli::cmdout::print_line("Notes:");
     cli::cmdout::print_line("  - Facts (type, length, decimals, null, key) are the table's own and are never overridden.");
-    cli::cmdout::print_line("  - Hints (width, align, caption) say where they came from: derived or default until stored");
-    cli::cmdout::print_line("    display properties arrive (phase D2). Widths are character cells, never pixels.");
-    cli::cmdout::print_line("  - Not yet: AS TABLE, FIT, and FUNCTION / EXPR / ORDER / WORKSPACE / SQLSEL objects.");
+    cli::cmdout::print_line("  - Hints (width, align, caption, format, hidden, help) say where they came from:");
+    cli::cmdout::print_line("    derived, default, domain:<NAME> or stored. Widths are character cells, never pixels.");
+    cli::cmdout::print_line("  - Stored hints live in the table's database (schemas/SYSDISPFLD, SYSDISPDOM) and are");
+    cli::cmdout::print_line("    written from the DDL schema file: DDL CREATE DBF ... FROM, or DDL DISPLAY FROM ... TO.");
+    cli::cmdout::print_line("  - Not yet: FIT, and FUNCTION / EXPR / ORDER / WORKSPACE / SQLSEL objects.");
 }
 
 void refuse(const std::string& why)
@@ -138,7 +155,8 @@ std::string type_text(char t)
     return std::string(1, t);
 }
 
-void print_text(const xbase::DbArea& a, const std::vector<cli::fielddisp::FieldDescription>& fs)
+void print_text(const xbase::DbArea& a, const std::vector<cli::fielddisp::FieldDescription>& fs,
+                const std::string& stored_source)
 {
     cli::cmdout::print_line(std::string("DESCRIBE ") + desc_upper(a.name()) + "  (" +
                             cli::fielddisp::kContract + ")");
@@ -169,23 +187,33 @@ void print_text(const xbase::DbArea& a, const std::vector<cli::fielddisp::FieldD
                       d.display_width, d.align.c_str());
         line += buf;
         line += d.caption;
+        // Stored or domain hints that have no column of their own.
+        std::string extra;
+        if (!d.domain.empty()) extra += " domain=" + d.domain;
+        if (!d.format.empty()) extra += " format=" + d.format;
+        if (d.hidden)          extra += " hidden";
+        if (!d.help.empty())   extra += " help";
+        if (!extra.empty()) line += "  [" + extra.substr(1) + "]";
         cli::cmdout::print_line(line);
     }
 
     // Provenance, grouped so the report stays readable: one line per rule.
     std::vector<std::string> rules;
     for (const auto& d : fs) {
-        for (const std::string* r : {&d.display_width_prov, &d.align_prov, &d.caption_prov}) {
+        for (const std::string* r : {&d.display_width_prov, &d.align_prov, &d.caption_prov,
+                                     &d.format_prov, &d.hidden_prov, &d.help_prov}) {
+            if (*r == "none" || *r == "default:shown") continue;
             if (std::find(rules.begin(), rules.end(), *r) == rules.end()) rules.push_back(*r);
         }
     }
     std::string prov = "  hints from:";
     for (const auto& r : rules) prov += " " + r;
     cli::cmdout::print_line(prov);
-    cli::cmdout::print_line("  stored display properties: none (phase D2)");
+    cli::cmdout::print_line("  stored display properties: " + stored_source);
 }
 
-void print_json(const xbase::DbArea& a, const std::vector<cli::fielddisp::FieldDescription>& fs)
+void print_json(const xbase::DbArea& a, const std::vector<cli::fielddisp::FieldDescription>& fs,
+                const std::string& stored_source)
 {
     using nlohmann::ordered_json;
     ordered_json doc;
@@ -196,6 +224,7 @@ void print_json(const xbase::DbArea& a, const std::vector<cli::fielddisp::FieldD
         {"file", file_base(a)},
         {"records", a.recCount()}
     };
+    doc["stored"] = stored_source;
     ordered_json fields = ordered_json::array();
     for (const auto& d : fs) {
         ordered_json f;
@@ -209,6 +238,11 @@ void print_json(const xbase::DbArea& a, const std::vector<cli::fielddisp::FieldD
         f["display_width"] = ordered_json{{"value", d.display_width}, {"prov", d.display_width_prov}};
         f["align"]         = ordered_json{{"value", d.align},         {"prov", d.align_prov}};
         f["caption"]       = ordered_json{{"value", d.caption},       {"prov", d.caption_prov}};
+        if (!d.caption_msgid.empty()) f["caption"]["msgid"] = d.caption_msgid;
+        f["format"]        = ordered_json{{"value", d.format},        {"prov", d.format_prov}};
+        f["hidden"]        = ordered_json{{"value", d.hidden},        {"prov", d.hidden_prov}};
+        f["help"]          = ordered_json{{"value", d.help},          {"prov", d.help_prov}};
+        if (!d.domain.empty()) f["domain"] = d.domain;
         fields.push_back(std::move(f));
     }
     doc["fields"] = std::move(fields);
@@ -235,19 +269,27 @@ void cmd_DESCRIBE(xbase::DbArea& area, std::istringstream& is)
         }
     }
 
-    // Trailing AS <form>.
+    // Trailing AS TABLE <path>.
     bool as_json = false;
-    if (tok.size() >= 2 && desc_upper(tok[tok.size() - 2]) == "AS") {
+    std::string table_out;
+    if (tok.size() >= 3 && desc_upper(tok[tok.size() - 3]) == "AS" &&
+        desc_upper(tok[tok.size() - 2]) == "TABLE") {
+        table_out = tok.back();
+        tok.resize(tok.size() - 3);
+    } else if (tok.size() >= 2 && desc_upper(tok[tok.size() - 2]) == "AS"
+               && desc_upper(tok.back()) == "TABLE") {
+        refuse("AS TABLE needs an output path: DESCRIBE [<alias>] AS TABLE <out.dbf>.");
+        return;
+    }
+    // Trailing AS <form>.
+    if (table_out.empty() && tok.size() >= 2 && desc_upper(tok[tok.size() - 2]) == "AS") {
         const std::string form = desc_upper(tok.back());
         if (form == "JSON") {
             as_json = true;
         } else if (form == "TEXT") {
             as_json = false;
-        } else if (form == "TABLE") {
-            refuse("AS TABLE is not available yet (phase D2 of the describe contract).");
-            return;
         } else {
-            refuse("unknown output form '" + tok.back() + "'; use AS JSON or AS TEXT.");
+            refuse("unknown output form '" + tok.back() + "'; use AS JSON, AS TEXT or AS TABLE <out.dbf>.");
             return;
         }
         tok.resize(tok.size() - 2);
@@ -263,7 +305,7 @@ void cmd_DESCRIBE(xbase::DbArea& area, std::istringstream& is)
     if (tok.size() > 1) {
         const std::string k = desc_upper(tok[0]);
         if (k == "FUNCTION" || k == "EXPR" || k == "ORDER" || k == "WORKSPACE" || k == "SQLSEL") {
-            refuse(k + " objects are not described yet (phase D4); D1 describes open tables.");
+            refuse(k + " objects are not described yet (phase D4); DESCRIBE describes open tables for now.");
             return;
         }
         refuse("expected at most one alias, got '" + rest + "'.");
@@ -291,7 +333,26 @@ void cmd_DESCRIBE(xbase::DbArea& area, std::istringstream& is)
         return;
     }
 
-    const auto fs = cli::fielddisp::describe_fields(*target);
-    if (as_json) print_json(*target, fs);
-    else         print_text(*target, fs);
+    auto fs = cli::fielddisp::describe_fields(*target);
+    std::string stored_source;
+    dottalk::display::overlay_all(*target, fs, stored_source);
+
+    if (!table_out.empty()) {
+        std::filesystem::path p(table_out);
+        if (p.extension().empty()) p += ".dbf";
+#if DESCRIBE_HAVE_PATHS
+        if (!p.is_absolute()) p = dottalk::paths::get_slot(dottalk::paths::Slot::TMP) / p;
+#endif
+        std::string err;
+        if (!dottalk::display::write_description_table(p.string(), fs, err)) {
+            cli::cmdout::print_line(err.rfind("DESCRIBE:", 0) == 0 ? err : "DESCRIBE: " + err);
+            return;
+        }
+        cli::cmdout::print_line("DESCRIBE " + desc_upper(target->name()) + ": " +
+                                std::to_string(fs.size()) + " field row(s) written to " +
+                                p.filename().string());
+        return;
+    }
+    if (as_json) print_json(*target, fs, stored_source);
+    else         print_text(*target, fs, stored_source);
 }

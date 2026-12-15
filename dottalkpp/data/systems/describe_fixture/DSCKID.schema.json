@@ -1,0 +1,15 @@
+{
+  "version": "1.0",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_EMPTY",
+  "logical_policy": "TF",
+  "name": "DSCKID",
+  "table": "DSCKID",
+  "description": "AIF-201 D2 fixture: child-database table using the parent's domain MONEY.",
+  "fields": [
+    { "name": "CODE", "type": "C", "length": 4 },
+    { "name": "COST", "type": "N", "length": 9, "decimals": 2,
+      "display": { "domain": "MONEY", "width": 12 } }
+  ]
+}
