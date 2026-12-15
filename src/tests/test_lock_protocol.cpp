@@ -451,6 +451,40 @@ int main(int argc, char** argv) {
                       "G9 an aged empty record sidecar was not reclaimed: " + error);
         error.clear();
         ok &= require(xbase::locks::unlock_table(area, me, &error), "G9 second table unlock failed: " + error);
+
+        // G10 (2026-12-15, lock files no longer synced): a power cut can leave
+        // a lock whose size landed and whose body did not -- on NTFS a body of
+        // ZERO BYTES. That names no owner either, so it follows G9 exactly:
+        // fresh respected, aged reclaimed. A body with any non-zero byte is
+        // owner text and stays presumed alive (AIF-116) however old it is.
+        auto plant_bytes = [&](const fs::path& path, const std::string& body, bool aged) {
+            { std::ofstream f(path, std::ios::binary | std::ios::trunc); f.write(body.data(), static_cast<std::streamsize>(body.size())); }
+            if (aged) fs::last_write_time(path, fs::file_time_type::clock::now() - std::chrono::minutes(5), ec);
+        };
+        const std::string zeros(117, '\0');
+        plant_bytes(table_lock, zeros, false);
+        error.clear();
+        ok &= require(!xbase::locks::try_lock_table(area, me, &error) && fs::exists(table_lock),
+                      "G10 a fresh zero-filled table lock was not respected");
+        plant_bytes(table_lock, zeros, true);
+        error.clear();
+        ok &= require(xbase::locks::try_lock_table(area, me, &error),
+                      "G10 an aged zero-filled table lock was not reclaimed: " + error);
+        error.clear();
+        ok &= require(xbase::locks::unlock_table(area, me, &error), "G10 table unlock failed: " + error);
+        plant_bytes(record_lock, zeros, true);
+        error.clear();
+        ok &= require(xbase::locks::try_lock_table(area, me, &error) && !fs::exists(record_lock),
+                      "G10 an aged zero-filled record sidecar was not reclaimed: " + error);
+        error.clear();
+        ok &= require(xbase::locks::unlock_table(area, me, &error), "G10 second table unlock failed: " + error);
+        std::string partial = zeros;
+        partial[40] = 'x';
+        plant_bytes(table_lock, partial, true);
+        error.clear();
+        ok &= require(!xbase::locks::try_lock_table(area, me, &error) && fs::exists(table_lock),
+                      "G10 an aged lock with a non-zero byte was reclaimed (AIF-116 says presumed alive)");
+        fs::remove(table_lock, ec);
         bool temp_left = false;
         for (const auto& e : fs::directory_iterator(dir, ec))
             if (e.path().filename().string().rfind(".x64lock-", 0) == 0) temp_left = true;
