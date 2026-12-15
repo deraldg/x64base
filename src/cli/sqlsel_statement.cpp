@@ -11122,6 +11122,27 @@ ByteValueScope::~ByteValueScope() {
     t_byte_values = static_cast<const ByteValues*>(prior_);
 }
 
+// ODBC 0.3.8: the Unicode text values of the statement running on this thread
+// (dml_context.hpp, WideTextScope). Empty prefix: none.
+struct WideTextValues {
+    std::string prefix;
+    std::vector<WideTextValue> values;
+};
+thread_local const WideTextValues* t_wide_values = nullptr;
+std::string wide_text_token(const std::string& prefix, std::size_t index) {
+    return prefix + std::to_string(index) + "\x1F";
+}
+
+WideTextScope::WideTextScope(std::string prefix, std::vector<WideTextValue> values)
+    : prior_(t_wide_values) {
+    t_wide_values = new WideTextValues{std::move(prefix), std::move(values)};
+}
+
+WideTextScope::~WideTextScope() {
+    delete t_wide_values;
+    t_wide_values = static_cast<const WideTextValues*>(prior_);
+}
+
 DmlContextScope::DmlContextScope(DmlContext& context) noexcept
     : prior_(t_current_dml_context), prior_store_(t_dml_store),
       // WM-3e-3: a created context ACTS AS its owner on this thread, so the
@@ -11449,12 +11470,12 @@ bool commit_sql_transaction(std::string& error,
     // write-ahead marker, apply -- and replaces the N commit markers with N
     // prepare markers and a single decision row.
     //
-    // N == 1 GOES DOWN THIS PATH TOO, deliberately. Every SQLSEL arm in the
-    // regression suite is a one-table transaction, so routing the single case
-    // through the group path is what makes those arms the net for this change
-    // instead of something that has to be written separately. The observable
-    // difference for N == 1 is that the journal carries `P <key> 1` and a
-    // decision row instead of `C <count>`.
+    // N == 1 GOES DOWN THIS PATH TOO, deliberately, so every one-table SQLSEL
+    // arm in the regression suite still runs commit_group's pass 1 and
+    // apply. Inside it a group of one commits ONE-PHASE (owner ruling
+    // 2026-12-15): the journal carries `C <count>`, as plain COMMIT writes,
+    // and no members or decision row is written. The P record and decision
+    // row are for two or more tables.
     std::vector<cli::commit::GroupMember> group;
     group.reserve(state.members.size());
     for (const auto& m : state.members) {
@@ -11677,6 +11698,23 @@ const std::string* resolve_byte_value(const std::string& value) {
     return nullptr;
 }
 
+// ODBC 0.3.8: as value_names_bytes / resolve_byte_value, for Unicode text.
+bool value_names_wide_text(const std::string& value) {
+    // Any piece of a token: the prefix starts with the unit separator 0x1F,
+    // which an expression (UPPER, SUBSTR) keeps; the driver passes a token only
+    // as a column's whole value, so this is the defence behind it.
+    return t_wide_values && !t_wide_values->prefix.empty() &&
+           value.find('\x1F') != std::string::npos;
+}
+
+const sqlsel::WideTextValue* resolve_wide_text(const std::string& value) {
+    if (!t_wide_values || t_wide_values->prefix.empty()) return nullptr;
+    const auto& w = *t_wide_values;
+    for (std::size_t i = 0; i < w.values.size(); ++i)
+        if (value == sqlsel::wide_text_token(w.prefix, i)) return &w.values[i];
+    return nullptr;
+}
+
 bool field_is_binary_memo(const xbase::DbArea& area, int field1) {
     const auto& extras = area.fieldExtras();
     return field_is_memo(area, field1) &&
@@ -11745,6 +11783,31 @@ bool evaluate_store_expression(const std::string& expression,
         out_code = DiagnosticCode::Evaluation;
         error = "value expression '" + expression + "' failed: " + ex.what();
         return false;
+    }
+    // ODBC 0.3.8 (MW1): a Unicode parameter becomes the target's bytes here,
+    // the first point that knows the target: UTF-8 for a text memo, the ANSI
+    // code page for any other field (22018 when the code page cannot hold a
+    // character). Only as a column's whole value; inside an expression the
+    // token would be compared or concatenated as text, so that is refused.
+    if (value_names_wide_text(value)) {
+        const sqlsel::WideTextValue* wide = resolve_wide_text(value);
+        const std::string& name = area.fields()[static_cast<std::size_t>(field1 - 1)].name;
+        if (!wide) {
+            out_code = DiagnosticCode::Unsupported;
+            error = name + ": a Unicode parameter is stored only as a column's whole value";
+            return false;
+        }
+        if (memo && !field_is_binary_memo(area, field1)) {
+            value = wide->utf8;
+        } else if (!memo) {
+            if (!wide->ansi_ok) {
+                out_code = DiagnosticCode::InvalidCharacterValue;
+                error = name + ": the value has a character the ANSI code page cannot hold; "
+                        "a character field stores that code page (use a memo field for any Unicode text)";
+                return false;
+            }
+            value = wide->ansi;
+        }
     }
     // WM-10b: a byte value goes into a binary memo column, whole, and nowhere
     // else; a binary memo takes nothing but a byte value.

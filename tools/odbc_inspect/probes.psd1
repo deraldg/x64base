@@ -526,10 +526,34 @@
        InterleaveCli='ZAP'; Steps=@('ENDTRAN:COMMIT'); CheckSql='SELECT ID, NOTES FROM t_mw_zap'
        Want=@{ Rc='SQL_SUCCESS'; Cow='PASS'; First=@('1','staged zap memo'); CallsLike='*ZAP: refused -- the table is in use*' }
        Why='MW3 (ruled 2026-12-15 PT): CLI ZAP during an open ODBC write transaction is refused by the engine exclusive table lock on every OS; COMMIT then succeeds and the staged memo reads back.' }
-    @{ Id='write.memo-wchar-nonascii'; Group='mw0'; Kind='dml'; Tables='t_memo'; CowCheck=$true; ExpectedRed=$true
-       Params='wchar:café'; Steps=@('UPDATE t_memo SET NOTES = ? WHERE ID = 1')
-       Want=@{ Rc='SQL_ERROR'; State='22018'; Cow='PASS'; TableBytes='unchanged' }
-       Why='MW-0 G3 expected-red: explicit UTF-16 accented input is refused today; no Unicode write fix.' }
+    @{ Id='write.memo-wchar-nonascii'; Group='mw0'; Kind='dml'; Tables='t_memo'; CowCheck=$true
+       Params='wchar:café €'; Steps=@('UPDATE t_memo SET NOTES = ? WHERE ID = 1'); CheckSql='SELECT ID, NOTES FROM t_memo'
+       Want=@{ Rc='SQL_SUCCESS'; Cow='PASS'; First=@('1','café €') }
+       Why='ODBC 0.3.8 (MW1, was MW-0 G3 expected-red 22018): a SQL_C_WCHAR parameter with accented text stores into a memo as UTF-8 and reads back unchanged; the old object stays in the store (copy-on-write).' }
+    @{ Id='write.char-wchar-nonascii'; Group='mw0'; Kind='dml'; Tables='t_text'
+       Params='wchar:Ñandú €'; Steps=@('UPDATE t_text SET NAME = ? WHERE ID = 3'); CheckSql='SELECT ID, NAME FROM t_text WHERE ID = 3'
+       Want=@{ Rc='SQL_SUCCESS'; Rows=1; CheckRows=1; First=@('3','Ñandú €'); TableBytes='changed' }
+       Why='ODBC 0.3.8 (MW1 write side): a SQL_C_WCHAR parameter into a C field is stored in the ANSI code page (Windows) or Windows-1252 (Linux) and reads back as the same characters (0.3.7 read rule).' }
+    @{ Id='write.char-wchar-insert'; Group='mw0'; Kind='dml'; Tables='t_text'
+       Params=@('int:9','wchar:Zoë'); Steps=@('INSERT INTO t_text (ID, NAME) VALUES (?, ?)'); CheckSql='SELECT ID, NAME FROM t_text WHERE ID = 9'
+       Want=@{ Rc='SQL_SUCCESS'; Rows=1; CheckRows=1; First=@('9','Zoë') }
+       Why='ODBC 0.3.8: the same through INSERT VALUES.' }
+    @{ Id='write.char-wchar-unencodable'; Group='mw0'; Kind='dml'; Tables='t_text'
+       Params='wchar:中文'; Steps=@('UPDATE t_text SET NAME = ? WHERE ID = 3')
+       Want=@{ Rc='SQL_ERROR'; State='22018'; TableBytes='unchanged' }
+       Why='ODBC 0.3.8: a character the code page cannot hold is refused 22018 and nothing is written (never stored as a question mark or a best fit). A memo field takes any Unicode text.' }
+    @{ Id='write.wchar-in-expression'; Group='mw0'; Kind='dml'; Tables='t_text'
+       Params='wchar:café'; Steps=@('UPDATE t_text SET NAME = UPPER(?) WHERE ID = 3'); CheckSql='SELECT ID, NAME FROM t_text WHERE ID = 3'
+       Want=@{ Rc='SQL_SUCCESS'; Rows=1; CheckRows=1; First=@('3','CAFé') }
+       Why='ODBC 0.3.8: inside an expression an accented SQL_C_WCHAR value is ANSI-code-page text, as in a WHERE, so the expression sees the characters (UPPER changes ASCII letters only, as the engine does) and the C field stores the result.' }
+    @{ Id='params.wchar-nonascii-where'; Group='params'; Kind='params'; Params='wchar:Café €'; Tables='t_text'
+       Sql='SELECT ID, NAME FROM t_text WHERE NAME = ?'
+       Want=@{ Rc='OK'; Rows=1; First=@('4','Café €') }
+       Why='ODBC 0.3.8: a SQL_C_WCHAR parameter in a WHERE compares in the ANSI code page, so it matches the accented C field; the row reads back wide as the same characters (0.3.7).' }
+    @{ Id='params.wchar-unencodable-where'; Group='params'; Kind='params'; Params='wchar:中'; Tables='t_text'
+       Sql='SELECT ID FROM t_text WHERE NAME = ?'
+       Want=@{ Rc='SQL_ERROR'; State='22018' }
+       Why='ODBC 0.3.8: a WHERE value the code page cannot hold is refused 22018 rather than compared as a question mark.' }
     @{ Id='write.memo-empty-string'; Group='mw0'; Kind='dml'; Tables='t_memo'; CowCheck=$true
        Steps=@("UPDATE t_memo SET NOTES = '' WHERE ID = 1"); CheckSql='SELECT ID, NOTES FROM t_memo'
        Want=@{ Rc='SQL_SUCCESS'; Cow='PASS'; First=@('1','') }
