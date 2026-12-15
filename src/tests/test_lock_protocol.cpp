@@ -21,6 +21,11 @@
 //   G8  two processes released by one start gate, 16 rounds: a reader taking a
 //       lease against a writer that holds an intent lock and marks it pending.
 //       Never both: either the reader is refused or the commit is.
+//
+// MW3 (AIF-177, owner ruling 2026-12-15 PT):
+//   G9  ExclusiveTableHold, the lock PACK/ZAP/TURBOPACK/FIELDMGR APPEND take:
+//       refused by an intent, table or record lock or a reader lease; survives
+//       DbArea::close(); removes only a lock it created
 
 #include "xbase.hpp"
 #include "xbase/dbf_create.hpp"
@@ -522,6 +527,71 @@ int main(int argc, char** argv) {
         std::cout << "write_intent_ladder: " << (ok ? "PASS" : "FAIL") << "\n";
     }
     {
+        // G9: MW3 (AIF-177, owner ruling 2026-12-15 PT). The exclusive hold that
+        // PACK, ZAP, TURBOPACK and FIELDMGR APPEND take is refused by every
+        // foreign holder -- intent lock (an ODBC transaction), table lock,
+        // record lock, reader lease -- leaves nothing behind when refused,
+        // SURVIVES DbArea::close() (each command closes the area before it
+        // swaps the files), and on release removes only a lock it created.
+        using namespace xbase::locks;
+        const auto other = new_owner("other.g9");
+        xbase::DbArea mine, theirs;
+        mine.open(dbf.string());
+        theirs.open(dbf.string());
+        error.clear();
+        const auto refused_clean = [&](const char* what) {
+            ExclusiveTableHold hold;
+            std::string why;
+            const bool refused = !hold.acquire(mine, &why);
+            bool clean = !hold.held();
+            LockHolder h;
+            // The foreign holder's own sidecar is still the foreign holder's.
+            if (table_lock_holder(mine, &h)) clean = clean && h.owner_id == other.id;
+            ok &= require(refused && clean, std::string("G9 refused by ") + what + ": " + why);
+        };
+        ok &= require(try_lock_table_intent(theirs, other, &error), "G9 intent: " + error);
+        refused_clean("a write-intent lock");
+        ok &= require(unlock_table(theirs, other, &error), "G9 intent release");
+        ok &= require(try_lock_table(theirs, other, &error), "G9 table: " + error);
+        refused_clean("a table lock");
+        ok &= require(unlock_table(theirs, other, &error), "G9 table release");
+        ok &= require(try_lock_record(theirs, 1, other, &error), "G9 record: " + error);
+        refused_clean("a record lock");
+        ok &= require(unlock_record(theirs, 1, other, &error), "G9 record release");
+        ok &= require(try_lock_read(theirs, other, &error), "G9 reader: " + error);
+        refused_clean("a reader lease");
+        ok &= require(unlock_read(theirs, other, &error), "G9 reader release");
+        ok &= require(!fs::exists(table_lock), "G9 refusals leave no table lock");
+        {
+            ExclusiveTableHold hold;
+            ok &= require(hold.acquire(mine, &error) && hold.held() && fs::exists(table_lock),
+                          "G9 acquired with no foreign holder: " + error);
+            mine.close();
+            ok &= require(fs::exists(table_lock), "G9 the hold survives DbArea::close()");
+            ok &= require(!try_lock_read(theirs, other, &error) &&
+                          !try_lock_table_intent(theirs, other, &error),
+                          "G9 a closed-and-held table still refuses others");
+            mine.open(dbf.string());
+            hold.release();
+            ok &= require(!fs::exists(table_lock), "G9 release removes the lock it created");
+        }
+        {
+            // The caller's own FLOCK before the command: kept, and handed back.
+            ok &= require(try_lock_table(mine, current_owner(), &error), "G9 own FLOCK: " + error);
+            {
+                ExclusiveTableHold hold;
+                ok &= require(hold.acquire(mine, &error), "G9 re-entrant on own FLOCK: " + error);
+                mine.close();
+                mine.open(dbf.string());
+            }
+            ok &= require(fs::exists(table_lock), "G9 the caller's FLOCK outlives the hold");
+            mine.close();
+            ok &= require(!fs::exists(table_lock), "G9 the handed-back FLOCK is released by close()");
+        }
+        theirs.close();
+        std::cout << "exclusive_hold: " << (ok ? "PASS" : "FAIL") << "\n";
+    }
+    {
         ChildProcess child;
         ok &= require(launch_race_child(fs::absolute(argv[0]),dbf,dir/"dead.ready",dir/"dead.go",dir/"dead.release",dir/"dead.result","reader-dead",child),"launch abandoned-reader child");
         ok &= require(wait_for_file(dir/"dead.ready",std::chrono::seconds(10)),"dead reader ready");
@@ -608,6 +678,6 @@ int main(int argc, char** argv) {
 
     fs::remove_all(dir, ec);
     ok &= require(!fs::exists(dir), "scratch directory did not self-erase");
-    if (ok) std::cout << "lock_protocol: PASS -- table/record handshake, abandoned empty sidecars, shared readers, write-intent ladder, ACL access and process races\n";
+    if (ok) std::cout << "lock_protocol: PASS -- table/record handshake, abandoned empty sidecars, shared readers, write-intent ladder, exclusive hold, ACL access and process races\n";
     return ok ? EXIT_SUCCESS : EXIT_FAILURE;
 }

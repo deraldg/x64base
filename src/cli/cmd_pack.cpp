@@ -61,6 +61,11 @@
 //     it; the plain path would rewrite the DBF and leave the sidecar untouched,
 //     stranding the payloads the removed rows named. WORKSPACES.SNAPSHOT is the
 //     field this refusal exists for.
+//   PACK needs the table EXCLUSIVELY (MW3, AIF-177, owner ruling 2026-12-15 PT):
+//     it holds the engine table lock from before the area is closed until the
+//     files are swapped and refuses, without waiting and with nothing changed,
+//     while another session holds a table, record or write-intent lock (an open
+//     ODBC transaction), a reader lease or a pending commit on the table.
 //   Index containers must be rebuilt/rebound after PACK.
 //
 // risk:
@@ -71,6 +76,7 @@
 //   refuses_undecodable_memo_width: yes -- x64 M(n != 8), nothing changed
 //   closes_table: yes
 //   clears_order_state: yes
+//   requires_exclusive_table: yes -- refused while another session holds the table
 //
 // related:
 //   TURBOPACK
@@ -92,6 +98,7 @@
 
 #include "xbase.hpp"
 #include "xbase_64.hpp"
+#include "xbase_locks.hpp"
 #include "xbase/x64_memo_slot.hpp"
 #include "textio.hpp"
 #include "cli/command_output.hpp"
@@ -946,6 +953,23 @@ void cmd_PACK(xbase::DbArea& A, std::istringstream& in)
                   " leaving the sidecar untouched -- stranding every payload the"
                   " removed rows named: unreachable, still on disk, and not"
                   " collectable by MEMO GC. Nothing was changed.");
+            return;
+        }
+    }
+
+    // MW3 (AIF-177, owner ruling 2026-12-15 PT): this command replaces the
+    // table's files, so it holds the table EXCLUSIVELY from here until it
+    // returns -- close, rewrite and rename included -- and refuses, without
+    // waiting, when any other session holds the table: a table or record
+    // lock, an open ODBC write transaction, a reader. Taken before the area is
+    // touched, so a refusal changes nothing.
+    xbase::locks::ExclusiveTableHold exclusive;
+    {
+        std::string lock_err;
+        if (!exclusive.acquire(A, &lock_err)) {
+            cli::cmdout::print_prefixed_message(
+                "PACK", dottalk::helpdata::MessageId::TableExclusiveRefusedText,
+                {{"detail", lock_err}});
             return;
         }
     }

@@ -58,6 +58,10 @@
 //   blank-record corruption -- and the X64M temp-name identity stamp).
 //   Known example drift: 'APPEND ZIP C10' below predates the paren
 //   grammar; the parser wants C(10).
+//   APPEND rewrites the table's file, so it needs the table EXCLUSIVELY (MW3,
+//     AIF-177, owner ruling 2026-12-15 PT): refused, nothing changed, while
+//     another session holds a table, record or write-intent lock, a reader
+//     lease or a pending commit on the table.
 //   COPY exports or copies field metadata through the fields manager layer.
 //   VALIDATE and CHECK report field/schema consistency.
 //   REBUILD INDEXES delegates index rebuild through the fields manager layer.
