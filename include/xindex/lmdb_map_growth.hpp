@@ -27,7 +27,11 @@
 //                       per process when the used pages pass 80% of the map.
 #pragma once
 
-#if defined(__has_include)
+// Same rule as cdx_backend.hpp (WM-8b): the build mode decides, not whether
+// lmdb.h happens to be visible. A LEGACY build (DOTTALK_WITH_INDEX=0, the
+// ODBC driver) declares its own MDB_val stub there and must not see lmdb.h,
+// or MSVC refuses a second MDB_val (C2011) and the driver would link lmdb.
+#if DOTTALK_WITH_INDEX && defined(__has_include)
 #  if __has_include(<lmdb.h>)
 #    include <lmdb.h>
 #    define XINDEX_LMDB_GROWTH 1
