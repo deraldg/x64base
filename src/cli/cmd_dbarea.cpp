@@ -23,6 +23,7 @@
 #include "xbase.hpp"
 #include "xbase/workspace_membership.hpp"
 #include "cli/command_output.hpp"
+#include "cli/field_display.hpp"
 #include "cli/order_state.hpp"
 #include "cli/order_report.hpp"
 
@@ -139,7 +140,9 @@ void cmd_DBAREA(xbase::DbArea& a, std::istringstream& iss){
     const int     reclen       = a.recLength();
     const int     nfields      = a.fieldCount();
     const int32_t crn          = a.recno();
-    const auto&   fdefs        = a.fields();
+    // Phase U (AIF-201, ruling U-a): the facts come from the shared DESCRIBE
+    // layer; the text is unchanged (REGRESSION RUN FIELD_REPORTS, FR-T3).
+    const auto    fdefs        = cli::fielddisp::describe_fields(a);
 
     cli::cmdout::print_message(dottalk::helpdata::MessageId::DbareaBannerDividerText);
     cli::cmdout::print_message(dottalk::helpdata::MessageId::DbareaBannerTitle);
