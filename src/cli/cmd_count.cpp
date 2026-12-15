@@ -628,6 +628,26 @@ void cmd_COUNT(xbase::DbArea& area, std::istringstream& args)
         } else {
             const cli::scan::SelectionSpec sel_spec = to_selection_spec(spec);
             const cli::scan::SelectionResult sel = cli::scan::collect_selected_recnos(area, sel_spec);
+
+            // 2026-12-15 PT: the compile check above exempts predicates with a
+            // function call, so a broken one (unknown function, wrong argument
+            // count, type mismatch, non-logical result) used to fail on every
+            // row and print 0. The selector now reports rows it could not
+            // evaluate, and COUNT refuses rather than print a number.
+            if (sel.eval_error_rows > 0) {
+                if (will_scan) {
+                    shell_rel_refresh_pop();
+                    if (saved_recno >= 1 && saved_recno <= total) {
+                        (void)area.gotoRec((int32_t)saved_recno);
+                        (void)area.readCurrent();
+                    }
+                }
+                print_line("COUNT FOR error: " + sel.eval_error + " (" +
+                           std::to_string(sel.eval_error_rows) +
+                           " row(s) could not be evaluated) - refusing.");
+                return;
+            }
+
             result = static_cast<uint64_t>(sel.recnos.size());
 
             if (wants_rows) {

@@ -287,7 +287,8 @@ enum class RegressionValidator {
     CnxSkipOrderV1,      // 2026-12-14 SKIP / ERSATZ under CNX follow the index's own order
     CnxTreeWalkV1,       // 2026-12-14 SKIP / GO TOP under a BPTREE CNX order walk the tree
     IndexContractV1,     // 2026-12-14 one answer table across every index container/engine pair
-    ForDollarListV1      // 2026-12-15 $ operator, unknown characters refuse, LIST FIELDS/clauses
+    ForDollarListV1,     // 2026-12-15 $ operator, unknown characters refuse, LIST FIELDS/clauses
+    CountEvalRefuseV1    // 2026-12-15 COUNT refuses a predicate it cannot evaluate
 };
 
 struct RegressionSpec {
@@ -411,7 +412,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 159> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 160> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -1872,6 +1873,15 @@ constexpr std::array<RegressionSpec, 159> kRegressionSpecs{{
         false,
         false,
         RegressionValidator::ForDollarListV1,
+        true    // COUNT's number and refusals are cli::cmdout lines
+    },
+    {
+        "COUNT_EVAL_REFUSE",
+        "count_eval_refuse_regression.dts",
+        "COUNT REFUSES A PREDICATE IT CANNOT EVALUATE (2026-12-15 PT, owner 'yes'). COUNT compiles its FOR and refuses one that does not compile, but it exempts predicates with a function call, which run on a per-row path the compiler does not model. A broken function predicate -- an unknown function, a wrong argument count, a character value where a logical is needed -- then failed on every row, cli::scan::collect_selected_recnos read each failure as 'no match', and COUNT printed a confident 0. The selector now counts rows it could not evaluate (SelectionResult::eval_error_rows, first message in eval_error) and COUNT refuses with that message instead of a number; eval_bool also stops reporting a character value AS its error text. CountEvalRefuseV1 grades E1-E3 (the discriminators: the pre-change build prints 0 for each), E4 and E5 (the counterweight: a working function predicate still counts, alone and with LIST, so refusing every function predicate goes red), and E6 (COUNT LIST refuses and prints no rows). Disposable SANDBOX CERFIX erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::CountEvalRefuseV1,
         true    // COUNT's number and refusals are cli::cmdout lines
     }
 }};
@@ -7239,6 +7249,48 @@ bool validate_for_dollar_list(const RegressionSpec& spec, const std::string& tra
     return true;
 }
 
+// COUNT_EVAL_REFUSE (2026-12-15 PT): a predicate COUNT cannot evaluate refuses.
+bool validate_count_eval_refuse(const std::string& transcript)
+{
+    const char* L = "COUNT_EVAL_REFUSE";
+    static constexpr std::array<const char*, 1> e1{{
+        "COUNT FOR error: unknown function 'NOSUCHFN' (3 row(s) could not be evaluated) - refusing."}};
+    static constexpr std::array<const char*, 1> e2{{
+        "COUNT FOR error: LEFT() received the wrong number of arguments (3 row(s) could not be evaluated) - refusing."}};
+    static constexpr std::array<const char*, 1> e3{{
+        "COUNT FOR error: FOR/WHILE must evaluate to logical/boolean (or numeric truthy); got a character value (3 row(s) could not be evaluated) - refusing."}};
+    static constexpr std::array<const char*, 1> e4{{"1"}};
+    if (!require_exact_transcript_block(transcript, L, "CER-E1", e1) ||
+        !require_exact_transcript_block(transcript, L, "CER-E2", e2) ||
+        !require_exact_transcript_block(transcript, L, "CER-E3", e3) ||
+        !require_exact_transcript_block(transcript, L, "CER-E4", e4) ||
+        !require_exact_transcript_block(transcript, L, "CER-E6", e1)) {
+        return false;
+    }
+
+    // E5: COUNT LIST over a working function predicate. The row lines name
+    // the fields the predicate mentions, and that rendering is not what this
+    // spec is about, so only the record numbers and the count are graded.
+    std::vector<std::string> e5;
+    std::string error;
+    if (!transcript_block(transcript, "CER-E5-BEGIN", "CER-E5-END", e5, error)) {
+        std::cout << L << ": FAIL -- " << error << "\n";
+        return false;
+    }
+    if (e5.size() != 3 || e5[0].rfind("[rec 1]", 0) != 0 ||
+        e5[1].rfind("[rec 3]", 0) != 0 || e5[2] != "2") {
+        std::cout << L << ": FAIL -- CER-E5 expected rows [rec 1], [rec 3] and the count 2, got "
+                  << e5.size() << " line(s)\n";
+        for (const auto& l : e5) std::cout << "  got: " << l << "\n";
+        return false;
+    }
+
+    std::cout << "COUNT_EVAL_REFUSE: PASS -- an unknown function, a wrong argument count and a\n"
+                 "  character-valued predicate each refuse with their own message; a working\n"
+                 "  function predicate still counts, alone and with LIST.\n";
+    return true;
+}
+
 // DOTSCRIPT_OUT (2026-12-06): OUT writes both channels, in order.
 std::string slurp_capture_file(const std::filesystem::path& path);
 
@@ -9379,6 +9431,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_scope_nav(spec, transcript);
         case RegressionValidator::ForDollarListV1:
             return validate_for_dollar_list(spec, transcript);
+        case RegressionValidator::CountEvalRefuseV1:
+            return validate_count_eval_refuse(transcript);
         case RegressionValidator::DotscriptOutV1:
             return validate_dotscript_out(transcript);
         case RegressionValidator::TuptalkV1:
