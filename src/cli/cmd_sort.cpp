@@ -81,6 +81,7 @@
 //   EXPORT
 //
 
+#include "cli/bulk_rows.hpp"
 #include "cli/cmd_sort.hpp"
 
 #include <algorithm>
@@ -1077,6 +1078,17 @@ void cmd_SORT(xbase::DbArea& A, std::istringstream& in) {
         int32_t written = 0;
         int32_t skipped_dupes = 0;
 
+        // BULK-WRITE LANE PR 3 (owner rulings B-a..B-g, 2026-12-14 PT): the
+        // sorted rows go through the one row writer (cli/bulk_rows.hpp), bulk
+        // 4 MiB chunks instead of appendBlank() + writeCurrent() (+
+        // deleteCurrent()) per row, the same bytes either way. The output is a
+        // new table, so no index is attached. DOTTALK_BULK=0 takes the per-row
+        // path.
+        cli::bulk::RowSink sink(out, cli::bulk::Options{});
+        if (!sink.ok()) {
+            throw std::runtime_error("SORT: could not start writing the output.");
+        }
+
         for (const auto& rk : rows) {
             if (unique) {
                 if (have_last && keys_equal(last_keys, rk.keys)) {
@@ -1090,7 +1102,7 @@ void cmd_SORT(xbase::DbArea& A, std::istringstream& in) {
             if (!A.gotoRec(rk.recno)) continue;
             (void)A.readCurrent();
 
-            if (!out.appendBlank()) {
+            if (!sink.stage()) {
                 throw std::runtime_error("SORT: appendBlank failed while writing output.");
             }
 
@@ -1100,18 +1112,23 @@ void cmd_SORT(xbase::DbArea& A, std::istringstream& in) {
                 // it (a VFP or X64 output; a classic one was refused above).
                 if (xbase::null_carry::source_cell_is_null(A, in_idx0 + 1) &&
                     out.fieldIsNullable(out_i + 1)) {
-                    if (!out.setFieldNull(out_i + 1, true)) {
+                    if (!sink.set_null(out_i + 1)) {
                         throw std::runtime_error("SORT: failed setting a NULL in the output.");
                     }
                     continue;
                 }
                 const std::string v = A.get(in_idx0 + 1);
-                (void)out.set(out_i + 1, v);
+                (void)sink.set(out_i + 1, v);
             }
-            (void)out.writeCurrent();
-
-            if (rk.deleted) (void)out.deleteCurrent();
+            // The deleted state travels in the same commit. The per-row code
+            // this replaces ignored both results; a failed write now stops SORT.
+            if (!sink.commit(rk.deleted)) {
+                throw std::runtime_error("SORT: failed writing a row of the output.");
+            }
             ++written;
+        }
+        if (!sink.finish()) {
+            throw std::runtime_error("SORT: failed writing the last rows of the output.");
         }
 
         // R142. THE DESIGNATION TRAVELS LAST -- xbase_cli.hpp carries the

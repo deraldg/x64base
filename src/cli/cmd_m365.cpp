@@ -98,6 +98,7 @@
 // and never written anywhere. Its stderr is the user's console: sign-in
 // instructions and plain-words errors appear there directly.
 
+#include "cli/bulk_rows.hpp"
 #include "cli/append_fence.hpp"
 #include "cli/external_process_policy.hpp"
 #include "cli/lms/lms_core.hpp"
@@ -925,9 +926,20 @@ bool write_m365_table(const std::string& schema, const std::string& table,
     try { a.open(out.string()); }
     catch (const std::exception& e) { err = std::string("cannot open ") + out.string() + ": " + e.what(); return false; }
     const std::string pulled_at = cli::lms::now_stamp();
+    // Bulk-write lane PR 3 (2026-12-14 PT): the rows go through the one row
+    // writer (cli/bulk_rows.hpp) under ONE table fence for the batch, where
+    // each row used to take append_fenced() + writeCurrent(). Same bytes.
+    cli::bulk::Options sink_opts;
+    sink_opts.take_fence = true;
+    cli::bulk::RowSink sink(a, std::move(sink_opts));
+    if (!sink.ok()) {
+        err = "append failed on " + table + ": " +
+              (sink.fence_error().empty() ? std::string("could not start writing") : sink.fence_error());
+        a.close();
+        return false;
+    }
     for (const auto& r : rows) {
-        std::string aerr;
-        if (cli::fence::append_fenced(a, &aerr) == 0) { err = "append failed on " + table + ": " + aerr; a.close(); return false; }
+        if (!sink.stage()) { (void)sink.finish(); err = "append failed on " + table; a.close(); return false; }
         for (const auto& spec : specs) {
             std::string v;
             if (spec.name == "PULLED_AT") v = pulled_at;
@@ -945,10 +957,11 @@ bool write_m365_table(const std::string& schema, const std::string& table,
                 }
             }
             const int idx = fields::findFieldCI(a, spec.name.c_str());
-            if (idx >= 0) a.set(idx + 1, v);
+            if (idx >= 0) sink.set(idx + 1, v);
         }
-        if (!a.writeCurrent()) { err = "write failed on " + table; a.close(); return false; }
+        if (!sink.commit()) { (void)sink.finish(); err = "write failed on " + table; a.close(); return false; }
     }
+    if (!sink.finish()) { err = "write failed on " + table; a.close(); return false; }
     a.close();
     return true;
 }

@@ -46,10 +46,15 @@
 //     new memo PAYLOADS (copying a memo SLOT as field bytes is fine either way);
 //   - the caller forced it (Options::force_per_row, with its own reason).
 //
-// WHAT IT DOES NOT DO: take the table fence (callers that need one already hold
-// it, and a new target table needs none), mint keys, run triggers or rules, or
-// validate values. Callers keep their own all-or-nothing validation pass.
+// THE FENCE. By default the sink takes none: callers that need one already hold
+// it, and a brand-new target table needs none. Options::take_fence holds ONE
+// cli::fence::TableFence for the whole batch (borrowed when the caller already
+// holds the lock), for writers that used to take append_fenced() per row.
+//
+// WHAT IT DOES NOT DO: mint keys, run triggers or rules, or validate values.
+// Callers keep their own all-or-nothing validation pass.
 
+#include "cli/append_fence.hpp"
 #include "xbase.hpp"
 #include "xbase/bulk_append_scope.hpp"
 #include "xbase/index_hooks.hpp"
@@ -92,6 +97,8 @@ struct Options {
     // True when the caller writes new memo payloads (memo_field_store) rather
     // than copying memo slots as bytes. Until PR 4 such a caller stays per-row.
     bool writes_memo_payloads = false;
+    // Hold one table fence for the whole batch (see THE FENCE above).
+    bool take_fence = false;
     // Force the per-row path, with the reason why_per_row() reports.
     bool force_per_row = false;
     std::string force_reason;
@@ -109,6 +116,16 @@ class RowSink {
 public:
     RowSink(xbase::DbArea& area, Options opts)
         : _area(&area), _opts(std::move(opts)) {
+        if (_opts.take_fence) {
+            _fence = std::make_unique<cli::fence::TableFence>(area);
+            if (!_fence->ready) {
+                _fence_error = _fence->error.empty() ? std::string("table locked") : _fence->error;
+                _path = Path::PerRow;
+                _why = "table fence refused: " + _fence_error;
+                _ok = false;
+                return;
+            }
+        }
         decide_();
         if (_path == Path::Bulk) {
             _scope = std::make_unique<xbase::BulkAppendScope>(area, _opts.chunk_bytes);
@@ -127,6 +144,8 @@ public:
     const char* path_name() const noexcept { return _path == Path::Bulk ? "bulk" : "per-row"; }
     // Empty on the bulk path.
     const std::string& why_per_row() const noexcept { return _why; }
+    // Set when take_fence was asked for and the lock was refused.
+    const std::string& fence_error() const noexcept { return _fence_error; }
 
     // A blank new row: the state appendBlank() + readCurrent() leaves.
     bool stage() {
@@ -199,6 +218,10 @@ private:
 
     xbase::DbArea* _area;
     Options _opts;
+    // Declared before _scope so it is destroyed after it: the last chunk is
+    // written while the fence is still held.
+    std::unique_ptr<cli::fence::TableFence> _fence;
+    std::string _fence_error;
     Path _path = Path::PerRow;
     std::string _why;
     bool _ok = false;
