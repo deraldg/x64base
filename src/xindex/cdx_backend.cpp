@@ -11,6 +11,7 @@
 #include "xindex/cdx_backend.hpp"
 #include "xindex/null_key.hpp"   // AIF-169 P4: NULL in a key
 #include "xindex/lmdb_key.hpp"   // numeric keys in numeric order
+#include "xindex/lmdb_map_growth.hpp"   // OI-076: grow a full map, warn at 80%
 
 #include "xbase.hpp"
 
@@ -129,6 +130,7 @@ inline std::vector<std::uint8_t> make_storage_val(RecNo rec)
 
 void CdxBackend::throw_on_mdb_err_(int rc, const char* what) {
     if (rc == MDB_SUCCESS) return;
+    if (rc == MDB_MAP_FULL) throw LmdbMapFull(std::string(what) + ": " + mdb_strerror(rc));
     throw std::runtime_error(std::string(what) + ": " + mdb_strerror(rc));
 }
 
@@ -266,7 +268,7 @@ void CdxBackend::close_env_() noexcept {
 
 MDB_txn* CdxBackend::ensure_ro_txn_() const {
     MDB_txn* txn = nullptr;
-    const int rc = mdb_txn_begin(env_, nullptr, MDB_RDONLY, &txn);
+    const int rc = lmdb_begin_txn(env_, MDB_RDONLY, &txn);   // adopts a map another process grew
     throw_on_mdb_err_(rc, "mdb_txn_begin(ro)");
     return txn;
 }
@@ -281,7 +283,7 @@ void CdxBackend::reset_ro_txn_() const noexcept {
 
 MDB_txn* CdxBackend::begin_rw_txn_() const {
     MDB_txn* txn = nullptr;
-    throw_on_mdb_err_(mdb_txn_begin(env_, nullptr, 0, &txn), "mdb_txn_begin(rw)");
+    throw_on_mdb_err_(lmdb_begin_txn(env_, 0, &txn), "mdb_txn_begin(rw)");
     return txn;
 }
 
@@ -399,10 +401,23 @@ bool CdxBackend::open(const std::string& path) {
 
 void CdxBackend::close() { close_env_(); }
 
+// OI-076 (2026-12-15): each single-transaction write retries once after a full
+// map is doubled; the failed transaction was already aborted, so the retry
+// starts clean. Afterwards the map's use is checked (one warning at 80%).
 void CdxBackend::rebuild() {
     if (!env_ || tag_upper_.empty() || !area_.isOpen()) {
         return;
     }
+    for (int attempt = 0;; ++attempt) {
+        try { rebuild_once_(); break; }
+        catch (const LmdbMapFull&) {
+            if (attempt > 0 || !lmdb_grow_map(env_, "tag rebuild", env_dir_)) throw;
+        }
+    }
+    lmdb_capacity_check(env_, env_dir_);
+}
+
+void CdxBackend::rebuild_once_() {
 
     int fld = -1;
     const auto& defs = area_.fields();
@@ -469,7 +484,9 @@ void CdxBackend::rebuild() {
             throw_on_mdb_err_(mdb_put(txn, active_dbi, &k, &v, 0), "mdb_put(rebuild)");
         }
 
-        end_txn_commit_(txn);
+        MDB_txn* done = txn;
+        txn = nullptr;            // commit frees the txn, even when it fails
+        end_txn_commit_(done);
         reset_ro_txn_();
         stale_ = false;
     } catch (...) {
@@ -499,6 +516,16 @@ void CdxBackend::upsert(const Key& key, RecNo rec) {
         return;
     }
 
+    for (int attempt = 0;; ++attempt) {
+        try { upsert_once_(key, rec); break; }
+        catch (const LmdbMapFull&) {
+            if (attempt > 0 || !lmdb_grow_map(env_, "index write", env_dir_)) throw;
+        }
+    }
+    lmdb_capacity_check(env_, env_dir_);
+}
+
+void CdxBackend::upsert_once_(const Key& key, RecNo rec) {
     reset_ro_txn_();
     MDB_txn* txn = begin_rw_txn_();
     try {
@@ -523,7 +550,9 @@ void CdxBackend::upsert(const Key& key, RecNo rec) {
 
         throw_on_mdb_err_(mdb_put(txn, active_dbi, &k, &v, 0), "mdb_put(upsert)");
 
-        end_txn_commit_(txn);
+        MDB_txn* done = txn;
+        txn = nullptr;            // commit frees the txn, even when it fails
+        end_txn_commit_(done);
         reset_ro_txn_();
     } catch (...) {
         end_txn_abort_(txn);
@@ -557,6 +586,15 @@ void CdxBackend::erase(const Key& key, RecNo rec) {
         return;
     }
 
+    for (int attempt = 0;; ++attempt) {
+        try { erase_once_(key, rec); break; }
+        catch (const LmdbMapFull&) {
+            if (attempt > 0 || !lmdb_grow_map(env_, "index delete", env_dir_)) throw;
+        }
+    }
+}
+
+void CdxBackend::erase_once_(const Key& key, RecNo rec) {
     reset_ro_txn_();
     MDB_txn* txn = begin_rw_txn_();
     try {
@@ -582,7 +620,9 @@ void CdxBackend::erase(const Key& key, RecNo rec) {
             throw_on_mdb_err_(rc, "mdb_del(erase)");
         }
 
-        end_txn_commit_(txn);
+        MDB_txn* done = txn;
+        txn = nullptr;            // commit frees the txn, even when it fails
+        end_txn_commit_(done);
         reset_ro_txn_();
     } catch (...) {
         end_txn_abort_(txn);
@@ -786,8 +826,19 @@ bool CdxBackend::beginBulk(std::string* err) {
     if (!env_) { if (err) *err = "no CDX env"; return false; }
     if (bulk_txn_) return true;           // already open; idempotent
     reset_ro_txn_();
+    {
+        // OI-076: a bulk transaction cannot be replayed after a full map, so
+        // give it headroom first: past half full, double the map now.
+        MDB_envinfo info{};
+        MDB_stat st{};
+        if (mdb_env_info(env_, &info) == MDB_SUCCESS && mdb_env_stat(env_, &st) == MDB_SUCCESS) {
+            const std::uint64_t used = (static_cast<std::uint64_t>(info.me_last_pgno) + 1) * st.ms_psize;
+            if (used * 2 >= static_cast<std::uint64_t>(info.me_mapsize))
+                (void)lmdb_grow_map(env_, "bulk write (headroom)", env_dir_);
+        }
+    }
     MDB_txn* t = nullptr;
-    const int rc = mdb_txn_begin(env_, nullptr, 0, &t);
+    const int rc = lmdb_begin_txn(env_, 0, &t);
     if (rc != MDB_SUCCESS) { if (err) *err = mdb_strerror(rc); return false; }
     bulk_txn_ = t;
     return true;
@@ -799,7 +850,15 @@ bool CdxBackend::commitBulk(std::string* err) {
     bulk_txn_ = nullptr;                  // clear first: commit consumes the txn
     const int rc = mdb_txn_commit(t);     // on failure LMDB has already aborted it
     reset_ro_txn_();
-    if (rc != MDB_SUCCESS) { if (err) *err = mdb_strerror(rc); return false; }
+    if (rc != MDB_SUCCESS) {
+        if (err) {
+            *err = mdb_strerror(rc);
+            if (rc == MDB_MAP_FULL)
+                *err += " (index map full; rebuild the tags with BUILDLMDB YES)";
+        }
+        return false;
+    }
+    lmdb_capacity_check(env_, env_dir_);
     return true;
 }
 

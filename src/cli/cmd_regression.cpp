@@ -266,6 +266,7 @@ enum class RegressionValidator {
     CnxEngineV1,         // 2026-12-13 SET INDEXENGINE: SORTED vs BPTREE give one order
     IndexBenchV1,        // 2026-12-13 INDEXBENCH rows land in IDXBENCH (B-k)
     BuildLmdbBulkV1,     // 2026-12-15 BUILDLMDB bulk builder writes the row-by-row bytes
+    LmdbMapGrowthV1,     // 2026-12-15 OI-076 a full index map grows on the write path
     IdxOracleV1,         // 2026-12-08 IDX sort lab: CNX as the ordering oracle
     IdxAlgoV1,           // 2026-12-08 IDX sort lab: one graded spec per algorithm
     IdxRunLogV1,         // 2026-12-08 IDX sort lab: the IDXRUNS run table
@@ -406,7 +407,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 155> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 156> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -1688,6 +1689,15 @@ constexpr std::array<RegressionSpec, 155> kRegressionSpecs{{
         false,
         RegressionValidator::BuildLmdbBulkV1,
         true    // BUILDLMDB lines are routed (print_message); LMDBDUMP is std::cout, also in the capture
+    },
+    {
+        "LMDB_MAP_GROWTH",
+        "lmdb_map_growth_regression.dts",
+        "A FULL LMDB INDEX MAP GROWS ON THE WRITE PATH (2026-12-15 PT, OI-076; owner design 2026-12-09, build card 'Go, as planned'). BUILDLMDB sizes and grows its own map, but a write that kept an attached tag current (APPEND, IMPORT, REPLACE, COMMIT) died on MDB_MAP_FULL; measured 2026-12-15 PT on Linux g++ 13.3, this script crashed the unchanged engine (segmentation fault: a failed commit was followed by an abort of the freed transaction). Now the CDX and single-tag LMDB backends warn once per environment at 80% used, double a full map (said aloud) and retry the write once, and adopt a map another process grew (MDB_MAP_RESIZED, not graded: one process). Fixture LMG (ID N(6,0), BIG C(240), blank keys) built at MAPSIZE 8M with 200 rows, then APPEND MANY 24000 and 16000 with the tag attached. LmdbMapGrowthV1 FAILS unless the 80% line appears exactly once and before the growth line, the 'grown 8 MiB -> 16 MiB' line exactly once, and five true markers hold: 40,200 rows, the ordered walk reaches recno 1 and 40200, and after CLOSE/reopen a REPLACE keeps the tag current (SEEK finds it, it sorts last). Mutates SANDBOX only; LMG erased at both ends. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::LmdbMapGrowthV1,
+        false   // the LMDB: lines and the markers are std::cout
     },
     {
         "IDXORACLE",
@@ -7388,6 +7398,42 @@ bool validate_buildlmdb_bulk(const std::string& transcript)
     return ok;
 }
 
+// 2026-12-15 PT, OI-076: a full index map grows on the write path. The 80%
+// warning must appear once and BEFORE the growth line (it warns ahead of the
+// full map, not after it); the growth line exactly once. The "Appended" lines
+// go to the routed channel, so this std::cout capture orders by the LMDB lines.
+bool validate_lmdb_map_growth(const std::string& transcript)
+{
+    int warn80 = 0, grown = 0;
+    bool warned_before_growth = false;
+    std::istringstream in(transcript);
+    std::string line;
+    while (std::getline(in, line)) {
+        line = clean_transcript_line(std::move(line));
+        if (line.find("LMDB: index map 80% used (") != std::string::npos) {
+            if (grown == 0) warned_before_growth = true;
+            ++warn80;
+        }
+        if (line.find("LMDB: index map full during index write (") != std::string::npos &&
+            line.find("grown 8 MiB -> 16 MiB.") != std::string::npos) ++grown;
+    }
+    bool ok = true;
+    auto fail = [&](const std::string& why) { std::cout << "LMDB_MAP_GROWTH: " << why << "\n"; ok = false; };
+    if (warn80 != 1) fail("expected one 80% warning, saw " + std::to_string(warn80));
+    else if (!warned_before_growth) fail("the 80% warning came after the map was already full");
+    if (grown != 1) fail("expected one 'grown 8 MiB -> 16 MiB' line, saw " + std::to_string(grown));
+    static constexpr std::array<const char*, 5> kMarkers = {{
+        "LMG_T1_every_row_landed",
+        "LMG_T2_ordered_walk_starts_at_1",
+        "LMG_T3_ordered_walk_ends_at_40200",
+        "LMG_T4_seek_after_reopen_finds_40200",
+        "LMG_T5_replaced_key_sorts_last"
+    }};
+    if (!validate_true_marker_contract(transcript, "LMDB_MAP_GROWTH", "LMG_", kMarkers)) ok = false;
+    if (ok) std::cout << "LMDB_MAP_GROWTH: 80% warned once, map grown 8 -> 16 MiB once, 40,200 rows indexed, tag current after reopen\n";
+    return ok;
+}
+
 bool validate_index_bench(const std::string& transcript)
 {
     static constexpr std::array<const char*, 6> kExpected = {{
@@ -9021,6 +9067,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_index_bench(transcript);
         case RegressionValidator::BuildLmdbBulkV1:
             return validate_buildlmdb_bulk(transcript);
+        case RegressionValidator::LmdbMapGrowthV1:
+            return validate_lmdb_map_growth(transcript);
         case RegressionValidator::IdxOracleV1:
             return cli::idx_regression::validate_oracle(transcript);
         case RegressionValidator::IdxAlgoV1:

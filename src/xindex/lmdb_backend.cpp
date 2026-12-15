@@ -10,6 +10,7 @@
 // src/xindex/lmdb_backend.cpp
 #include "xindex/lmdb_backend.hpp"
 #include "xindex/lmdb_key.hpp"   // KEY_FORMAT 3 recno encoding
+#include "xindex/lmdb_map_growth.hpp"   // OI-076 map growth
 
 #include <lmdb.h>
 
@@ -50,6 +51,8 @@ RecNo LmdbBackend::unpack_recno(const void* p, std::size_t n) {
 void LmdbBackend::throw_on_mdb_err(int rc, const char* what) {
     if (rc != MDB_SUCCESS) {
         const char* msg = mdb_strerror(rc);
+        if (rc == MDB_MAP_FULL)
+            throw LmdbMapFull(std::string(what) + ": " + (msg ? msg : "LMDB error"));
         throw std::runtime_error(std::string(what) + ": " + (msg ? msg : "LMDB error"));
     }
 }
@@ -111,7 +114,7 @@ bool LmdbBackend::open(const std::string& path) {
     }
 
     MDB_txn* txn = nullptr;
-    rc = mdb_txn_begin(env_, nullptr, 0, &txn);
+    rc = lmdb_begin_txn(env_, 0, &txn);
     if (rc != MDB_SUCCESS || !txn) {
         mdb_env_close(env_);
         env_ = nullptr;
@@ -120,9 +123,14 @@ bool LmdbBackend::open(const std::string& path) {
 
     try {
         open_db_(txn);
-        throw_on_mdb_err(mdb_txn_commit(txn), "mdb_txn_commit(open)");
     } catch (...) {
         mdb_txn_abort(txn);
+        mdb_env_close(env_);
+        env_ = nullptr;
+        return false;
+    }
+    // mdb_txn_commit frees the txn even when it fails: no abort after it.
+    if (mdb_txn_commit(txn) != MDB_SUCCESS) {
         mdb_env_close(env_);
         env_ = nullptr;
         return false;
@@ -151,11 +159,13 @@ void LmdbBackend::setFingerprint(std::uint32_t fp) {
 
 // ---------------- core ops --------------------------------------------------
 
-void LmdbBackend::upsert(const Key& key, RecNo rec) {
-    ensure_opened_();
-
+// One write transaction per call. On MDB_MAP_FULL the transaction is already
+// aborted (or freed by mdb_txn_commit), so the map can grow and the write
+// retries once (OI-076). mdb_txn_commit frees the txn even when it fails, so
+// a failed commit is never followed by mdb_txn_abort.
+void LmdbBackend::upsert_once_(const Key& key, RecNo rec) {
     MDB_txn* txn = nullptr;
-    int rc = mdb_txn_begin(env_, nullptr, 0, &txn);
+    int rc = lmdb_begin_txn(static_cast<MDB_env*>(env_), 0, &txn);
     throw_on_mdb_err(rc, "mdb_txn_begin(upsert)");
 
     MDB_val k{};
@@ -168,24 +178,16 @@ void LmdbBackend::upsert(const Key& key, RecNo rec) {
     v.mv_data = vbytes.data();
 
     rc = mdb_put(txn, static_cast<MDB_dbi>(dbi_), &k, &v, 0);
-    if (rc == MDB_SUCCESS) {
-        rc = mdb_txn_commit(txn);
-        if (rc != MDB_SUCCESS) {
-            mdb_txn_abort(txn);
-            throw_on_mdb_err(rc, "mdb_txn_commit(upsert)");
-        }
-        return;
+    if (rc != MDB_SUCCESS) {
+        mdb_txn_abort(txn);
+        throw_on_mdb_err(rc, "mdb_put(upsert)");
     }
-
-    mdb_txn_abort(txn);
-    throw_on_mdb_err(rc, "mdb_put(upsert)");
+    throw_on_mdb_err(mdb_txn_commit(txn), "mdb_txn_commit(upsert)");
 }
 
-void LmdbBackend::erase(const Key& key, RecNo rec) {
-    ensure_opened_();
-
+void LmdbBackend::erase_once_(const Key& key, RecNo rec) {
     MDB_txn* txn = nullptr;
-    int rc = mdb_txn_begin(env_, nullptr, 0, &txn);
+    int rc = lmdb_begin_txn(static_cast<MDB_env*>(env_), 0, &txn);
     throw_on_mdb_err(rc, "mdb_txn_begin(erase)");
 
     MDB_val k{};
@@ -202,18 +204,36 @@ void LmdbBackend::erase(const Key& key, RecNo rec) {
         mdb_txn_abort(txn);
         return;
     }
-
-    if (rc == MDB_SUCCESS) {
-        rc = mdb_txn_commit(txn);
-        if (rc != MDB_SUCCESS) {
-            mdb_txn_abort(txn);
-            throw_on_mdb_err(rc, "mdb_txn_commit(erase)");
-        }
-        return;
+    if (rc != MDB_SUCCESS) {
+        mdb_txn_abort(txn);
+        throw_on_mdb_err(rc, "mdb_del(erase)");
     }
+    throw_on_mdb_err(mdb_txn_commit(txn), "mdb_txn_commit(erase)");
+}
 
-    mdb_txn_abort(txn);
-    throw_on_mdb_err(rc, "mdb_del(erase)");
+void LmdbBackend::upsert(const Key& key, RecNo rec) {
+    ensure_opened_();
+    for (int attempt = 0;; ++attempt) {
+        try {
+            upsert_once_(key, rec);
+            break;
+        } catch (const LmdbMapFull&) {
+            if (attempt > 0 || !lmdb_grow_map(static_cast<MDB_env*>(env_), "upsert", path_)) throw;
+        }
+    }
+    lmdb_capacity_check(static_cast<MDB_env*>(env_), path_);
+}
+
+void LmdbBackend::erase(const Key& key, RecNo rec) {
+    ensure_opened_();
+    for (int attempt = 0;; ++attempt) {
+        try {
+            erase_once_(key, rec);
+            return;
+        } catch (const LmdbMapFull&) {
+            if (attempt > 0 || !lmdb_grow_map(static_cast<MDB_env*>(env_), "erase", path_)) throw;
+        }
+    }
 }
 
 void LmdbBackend::rebuild() {
@@ -224,7 +244,7 @@ void LmdbBackend::rebuild() {
     // - Clear DB contents (mdb_drop with del=0)
     // - Leave actual DBF scan/reinsert to the caller/planner
     MDB_txn* txn = nullptr;
-    int rc = mdb_txn_begin(env_, nullptr, 0, &txn);
+    int rc = lmdb_begin_txn(static_cast<MDB_env*>(env_), 0, &txn);
     throw_on_mdb_err(rc, "mdb_txn_begin(rebuild)");
 
     rc = mdb_drop(txn, static_cast<MDB_dbi>(dbi_), 0);
@@ -236,11 +256,7 @@ void LmdbBackend::rebuild() {
     // Optional tiny sentinel insert can be removed; kept OFF by default.
     // (If you want it, make it conditional with a dev flag.)
 
-    rc = mdb_txn_commit(txn);
-    if (rc != MDB_SUCCESS) {
-        mdb_txn_abort(txn);
-        throw_on_mdb_err(rc, "mdb_txn_commit(rebuild)");
-    }
+    throw_on_mdb_err(mdb_txn_commit(txn), "mdb_txn_commit(rebuild)");
 }
 
 // ---------------- cursor factory --------------------------------------------
