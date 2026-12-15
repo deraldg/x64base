@@ -442,7 +442,10 @@ static bool apply_one_recno(xbase::DbArea& A, const Agg& agg, bool talk,
         // Borrows the fence commit_area already holds (insert_lock). Routed
         // anyway so the gate sees ONE route rather than one route plus an
         // exception nobody re-checks.
-        if (!cli::fence::append_fenced(A) || !A.readCurrent()) return false;
+        // table_lock_held: commit_apply_area proved once, before the row loop,
+        // that this process holds the table lock, so the per-row borrow (a
+        // dozen lock-file operations per row) is skipped.
+        if (!cli::fence::append_fenced(A, nullptr, table_lock_held) || !A.readCurrent()) return false;
         appended_now = true;
         // appendBlank ends in gotoRec64(_rec_count64), so this IS the new row.
         rn = A.recno64();
