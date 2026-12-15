@@ -52,6 +52,7 @@
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include "rule_catalog.hpp"   // OI-077 SnapshotScope, one per DML statement
 #include <string_view>
 #include <unordered_map>
 #include <unordered_set>
@@ -12598,6 +12599,14 @@ bool transaction_active() noexcept {
 
 namespace {
 bool run_dml_statement(const std::string& statement, const std::string& verb) {
+    // ONE FIELD-RULE SNAPSHOT PER DML STATEMENT (OI-077 applied to SQLSEL,
+    // 2026-12-15). Without it every staged value re-walked the schemas folder
+    // chain and re-stamped every rule file: measured on cloud Linux, a
+    // 2,000-row INSERT made about 200,000 file-system calls for that alone.
+    // IMPORT and IMPORTSQL already hold one scope per command; a statement is
+    // the same unit here. A writer in this process (invalidate_cache) still
+    // drops the snapshot. See SnapshotScope in rule_catalog.hpp.
+    dottalk::constraints::rules::SnapshotScope rule_snapshot;
 
     if (verb == "INSERT") return execute_insert_statement(statement);
     if (verb == "UPDATE") return execute_update_statement(statement);
