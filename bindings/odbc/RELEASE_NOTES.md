@@ -2,6 +2,21 @@
 
 Experimental. No installer; see `docs/manuals/user/odbc.md`, section 2.
 
+## Unreleased (next: 0.3.7)
+
+**Added: result-set column labels carry a field's stored caption (AIF-201 U5b).**
+SQLColAttribute(SQL_DESC_LABEL) for a result column that is a plain copy of a
+table field, under that field's own name, now returns the caption the field's
+database stores (DDL schema `"display": {"caption": ...}`, or its display
+domain). This holds through joins, derived tables and GROUP BY keys, and for a
+UNION only when both branches copy the same field. An AS alias, an expression,
+an aggregate or a field with no stored caption keeps today's label (the column
+name). SQL_DESC_NAME, SQLDescribeCol's column name, COLUMN_NAME and the rows do
+not change, so Access and other clients that title columns by name see nothing
+new. Inside the SQL core each result column now records the table field it
+copies (an interned id), which the session reads after the statement; catalogs
+are read once per table per statement.
+
 ## 0.3.6 nolmdb and lmdb -- 2026-12-15 (tags `odbc-v0.3.6-nolmdb`, `odbc-v0.3.6-lmdb`)
 
 Owner ask 2026-12-15 PT ("we need a new odbc"), built from development

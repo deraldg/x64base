@@ -107,6 +107,7 @@ std::optional<fs::path> bound_index(const fs::path& dbf, const fs::path& data_ro
 struct Session::Impl {
     struct Scan { xbase::DbArea area; std::uint64_t next{1}; };
     std::vector<std::string> last_base_tables;   // WM-11, per result column
+    std::vector<std::string> last_labels;        // AIF-201 U5b, per result column
     sqlsel::SelectContext query_context;
     std::unordered_map<std::string, Cursor> query_tables;
     fs::path root;
@@ -641,6 +642,29 @@ std::vector<std::string> Session::list_tables() {
     if (ec) throw Error(Code::io, "Data root listing failed");
     return names;
 }
+// AIF-201 U5b: upper-cased field name -> the caption the table's database
+// stores for it (only stored ones; a derived default is not a label). Reads
+// through an area the statement already has open when one matches the path.
+// A catalog that cannot be read gives no captions and never fails the query.
+static std::unordered_map<std::string, std::string> stored_captions(
+        const std::string& path, const std::vector<xbase::DbArea*>& open_areas) {
+    std::unordered_map<std::string, std::string> out;
+    try {
+        const xbase::DbArea* area=nullptr;
+        for (const auto* candidate : open_areas)
+            if (candidate && candidate->filename()==path) { area=candidate; break; }
+        xbase::DbArea own;
+        if (!area) { own.open(path, xbase::DbArea::OpenMode::ReadOnly); area=&own; }
+        auto descs=cli::fielddisp::describe_fields(*area);
+        std::string source;
+        (void)dottalk::display::overlay_all(*area, descs, source);
+        for (const auto& d : descs)
+            if (d.caption_prov!="default:name" && !d.caption.empty()) out.emplace(upper(d.name), d.caption);
+    } catch (...) {
+        out.clear();
+    }
+    return out;
+}
 std::vector<FieldInfo> Session::describe_table(const std::string& name) {
     const auto path = table_path(name);
     xbase::DbArea area;
@@ -801,6 +825,29 @@ sqlsel::SelectResult Session::execute_select(const std::string& sql) {
             }
         }
     }
+    // AIF-201 U5b: a column that is a plain copy of a table field, under that
+    // field's own name, takes the caption its database STORES for the field.
+    // An AS alias names the column itself and wins; an expression has no
+    // field origin. Catalogs are read once per table per statement, through
+    // the area the statement already opened when there is one.
+    impl_->last_labels.clear();
+    if (result.rows.ok) {
+        impl_->last_labels.assign(result.rows.columns.size(), std::string());
+        std::unordered_map<std::string, std::unordered_map<std::string, std::string>> captions_by_path;
+        for (size_t i=0;i<result.rows.columns.size();++i) {
+            const auto& column=result.rows.columns[i];
+            const auto* origin=dottalk::column_source(column.source);
+            if (!origin) continue;
+            const auto dot=column.name.rfind('.');
+            const std::string label=dot==std::string::npos ? column.name : column.name.substr(dot+1);
+            if (upper(label)!=upper(origin->field)) continue;
+            auto found=captions_by_path.find(origin->path);
+            if (found==captions_by_path.end())
+                found=captions_by_path.emplace(origin->path,stored_captions(origin->path,touched)).first;
+            if (const auto caption=found->second.find(upper(origin->field)); caption!=found->second.end())
+                impl_->last_labels[i]=caption->second;
+        }
+    }
     // Do not retain a callback borrowing this invocation's error slot.
     impl_->query_context.resolve_table={};
     impl_->query_context.decode_field={};
@@ -809,6 +856,9 @@ sqlsel::SelectResult Session::execute_select(const std::string& sql) {
 }
 const std::vector<std::string>& Session::last_select_base_tables() const noexcept {
     return impl_->last_base_tables;
+}
+const std::vector<std::string>& Session::last_select_labels() const noexcept {
+    return impl_->last_labels;
 }
 bool Session::fetch(Cursor cursor, Row& row) {
     impl_->require_connected();

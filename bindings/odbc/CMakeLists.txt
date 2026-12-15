@@ -117,6 +117,10 @@ add_test(NAME odbc_commit_core COMMAND odbc_commit_core_test)
 add_executable(odbc_dml_context_test tests/dml_context_test.cpp)
 target_link_libraries(odbc_dml_context_test PRIVATE x64base_session)
 add_test(NAME odbc_dml_context COMMAND odbc_dml_context_test)
+# AIF-201 U5b: result-set labels from the display catalog (SQL_DESC_LABEL).
+add_executable(odbc_labels_test tests/labels_test.cpp)
+target_link_libraries(odbc_labels_test PRIVATE x64base_session)
+add_test(NAME odbc_result_labels COMMAND odbc_labels_test)
 # AIF-203 L2: the driver's text boundary (src/odbc_text.hpp), on every platform.
 add_executable(odbc_text_test tests/odbc_text_test.cpp)
 add_test(NAME odbc_text_boundary COMMAND odbc_text_test)

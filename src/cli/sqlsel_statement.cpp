@@ -1529,6 +1529,7 @@ std::vector<dottalk::TupleColumn> join_source_columns(const TableRef& table) {
         columns.push_back({table.alias + "." + field.name, -1, field.name,
                            field.type, static_cast<int>(field.length),
                            static_cast<int>(field.decimals)});
+        columns.back().source = dottalk::intern_column_source(table.area->filename(), field.name);   // U5b
     }
     return columns;
 }
@@ -3795,12 +3796,14 @@ bool execute_join(QueryExecution& execution, const std::string& select_list,
             side_columns[0].push_back({left.alias + "." + fd.name, -1, fd.name, fd.type,
                                        static_cast<int>(fd.length), static_cast<int>(fd.decimals),
                                        left.area->fieldIsNullable(static_cast<int>(i) + 1)});
+            side_columns[0].back().source = dottalk::intern_column_source(left.area->filename(), fd.name);   // U5b
         }
         for (std::size_t i = 0; i < right.area->fields().size(); ++i) {
             const auto& fd = right.area->fields()[i];
             side_columns[1].push_back({right.alias + "." + fd.name, -1, fd.name, fd.type,
                                        static_cast<int>(fd.length), static_cast<int>(fd.decimals),
                                        right.area->fieldIsNullable(static_cast<int>(i) + 1)});
+            side_columns[1].back().source = dottalk::intern_column_source(right.area->filename(), fd.name);   // U5b
         }
         auto per_side = plan_where_pushdown(where_program.get(), side_columns);
         left_filters = std::move(per_side[0]);
@@ -4172,6 +4175,8 @@ bool execute_join(QueryExecution& execution, const std::string& select_list,
                                       static_cast<int>(fd.length), static_cast<int>(fd.decimals),
                                       (col.side == 0 ? left.area : right.area)
                                           ->fieldIsNullable(static_cast<int>(col.field_index) + 1)});
+            result.columns.back().source = dottalk::intern_column_source(
+                (col.side == 0 ? left.area : right.area)->filename(), fd.name);   // U5b
         }
         const std::size_t shown = limit_n >= 0
             ? std::min<std::size_t>(rows.size(), static_cast<std::size_t>(limit_n))
@@ -9779,6 +9784,7 @@ bool execute_select_term(QueryExecution& execution, const std::string& tail_in, 
             result.columns.push_back({fd.name, -1, fd.name, fd.type,
                                       static_cast<int>(fd.length), static_cast<int>(fd.decimals),
                                       area->fieldIsNullable(star_field1)});
+            result.columns.back().source = dottalk::intern_column_source(area->filename(), fd.name);   // U5b
         }
     } else {
         for (const auto& token : split_csv(select_list)) {
@@ -9794,6 +9800,7 @@ bool execute_select_term(QueryExecution& execution, const std::string& tail_in, 
             result.columns.push_back({fd.name, -1, fd.name, fd.type,
                                       static_cast<int>(fd.length), static_cast<int>(fd.decimals),
                                       area->fieldIsNullable(static_cast<int>(*index) + 1)});
+            result.columns.back().source = dottalk::intern_column_source(area->filename(), fd.name);   // U5b
         }
     }
 
@@ -10722,6 +10729,15 @@ QueryResult apply_set_operation(QueryResult left,
     QueryResult result;
     result.ok = true;
     result.columns = left.columns;
+    // AIF-201 U5b: a UNION column holds both branches' values, so it keeps a
+    // field origin only when both branches name the same one. INTERSECT and
+    // EXCEPT return left rows only and keep the left origin.
+    if (op == SetOperation::UnionAll || op == SetOperation::UnionDistinct) {
+        for (std::size_t i = 0; i < result.columns.size(); ++i) {
+            if (i >= right.columns.size() || right.columns[i].source != result.columns[i].source)
+                result.columns[i].source = 0;
+        }
+    }
     auto append = [&](dottalk::TupleRow row) {
         row.columns = result.columns;
         result.rows.push_back(std::move(row));
