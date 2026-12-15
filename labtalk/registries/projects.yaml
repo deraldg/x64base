@@ -13,10 +13,11 @@ projects:
     upstream_authority: project.x64base.runtime
     owning_lifecycle: dottalkpp_sdlc
     sdlc_lane: design
-    related_aifs: [AIF-177]
-    lanes: [connection, read_only, insert, update, logical_delete, release]
+    related_aifs: [AIF-177, AIF-203]
+    lanes: [connection, read_only, insert, update, logical_delete, release, linux_unixodbc]
     docs:
       - docs/maintenance/X64BASE_ODBC_PDLC_V1.md
+      - docs/maintenance/X64BASE_ODBC_LINUX_PDLC_V1.md
       - docs/maintenance/X64BASE_ODBC_SESSION_SPIKE_V1.md
       - bindings/odbc/README.md
       - docs/contracts/X64BASE_ODBC_SPIKE_CONTRACT_V1.md
@@ -31,6 +32,16 @@ projects:
       Peer-review connection corrections passed CTest 2/2 in ODBC-004.
       Next gate is SQL context/results and read-only SELECT. No DSN installed,
       engine mutation, staging promotion or public release in the opening slice.
+    related_aif_linux_unixodbc: >-
+      AIF-203 (claimed 2026-12-14, lane linux_unixodbc, parent AIF-177): the
+      same driver on Linux through unixODBC, iODBC/macOS and s390x later (L6).
+      Phases L1 shared session library x64base_session (J-d/S-b, which AIF-196
+      J1 then builds on), L2 portable driver.cpp, L3 Linux .so + CTest, L4
+      oracle (same 250 probes via PowerShell 7, pyodbc, isql/iusql, Cascade vs
+      SQLite), L5 release. Measured 2026-12-14 in the cloud: engine and SQL core
+      build clean on Linux; driver.cpp 17 errors, plus silent wchar_t (4 bytes)
+      vs SQLWCHAR (2 bytes) copies. Rulings LX-b..LX-o proposed; no code until
+      the owner rules. Doc: docs/maintenance/X64BASE_ODBC_LINUX_PDLC_V1.md.
 
   - id: project.x64base.jdbc
     name: x64base JDBC driver (pure-Java Type 4) and SQL server process
@@ -44,7 +55,7 @@ projects:
     upstream_authority: project.x64base.runtime
     owning_lifecycle: dottalkpp_sdlc
     sdlc_lane: design
-    related_aifs: [AIF-196, AIF-177, AIF-186]
+    related_aifs: [AIF-196, AIF-177, AIF-186, AIF-203]
     lanes: [xwp_protocol_spec, sqld_server_readonly, jdbc_driver_readonly, jdbc_regression, remote_tls, jdbc_writes, jdbc_mainframe, pgwire_frontend]
     docs:
       - docs/maintenance/X64BASE_JDBC_DRIVER_SCOPING_V1.md
@@ -64,7 +75,9 @@ projects:
       sub-rulings N-a..N-e and S-a..S-g APPROVED 2026-12-12 as recommended
       (process per connection; Universal FOSS Exception on the jar). J0
       drafted 2026-12-12: XWP 1.0 spec + golden frames (tools/jdbc/xwp_vectors.py). Background; ODBC
-      keeps priority. No code.
+      keeps priority. No code. 2026-12-14: the ODBC-on-Linux lane (AIF-203) comes first;
+      its L1 creates x64base_session, which J1 builds on (JDBC branches off
+      after L1).
   - id: project.x64base.mainframe
     name: x64base on IBM mainframes (Linux on IBM Z first, z/OS later)
     kind: pdlc_project

@@ -266,3 +266,20 @@ AUTHORIZATION: owner (Derald) answered "yes" in the project thread,
   2026-12-02 PT, to recording this.
 VERIFY: re-read the cited lines.
 UNDO: delete this section.
+
+## Successor lane: ODBC on Linux (AIF-203)
+
+Added 2026-12-14 PT. "unixODBC" was in this plan's deferred list (Decisions and
+boundaries). The owner asked for it as its own AIF with this one as parent ("my
+gut says separate"; "setup a pdlc for it"): AIF-203, lane `linux_unixodbc`,
+`docs/maintenance/X64BASE_ODBC_LINUX_PDLC_V1.md`. Every behavior ruling of this
+lane (D1-D7, OW1-OW13, MW1) applies unchanged on Linux; that PDLC reopens none
+of them. One finding handed back here: `widen()` in `driver.cpp` widens engine
+bytes as Latin-1 while MW1 says Windows code page (AIF-203 section 3.6, LX-m).
+
+Good Neighbor:
+WHAT_CHANGED: this appended section only. No plan text above was edited.
+WHOSE_AREA: AIF-177 (steward member.ai.codex; driver work taken back by the owner 2026-12-07).
+AUTHORIZATION: owner (Derald), project chat 2026-12-14 PT, "setup a pdlc for it".
+VERIFY: re-read this section and the AIF-203 PDLC.
+UNDO: delete this section.
