@@ -72,6 +72,7 @@
 //   FIELDMGR
 //
 
+#include "cli/bulk_rows.hpp"
 #include "cmd_ddl.hpp"
 
 #include <algorithm>
@@ -1020,8 +1021,18 @@ static void append_blank_records(const fs::path& out_dbf,
 
     xbase::DbArea area;
     area.open(s8(out_dbf));
-    for (uint32_t i = 0; i < count; ++i) {
-        if (!area.appendBlank()) throw std::runtime_error("failed to append blank record");
+    // Bulk-write lane PR 3 (2026-12-14 PT): blank rows through the one row
+    // writer (cli/bulk_rows.hpp), the bytes appendBlank() writes, in chunks.
+    {
+        cli::bulk::RowSink sink(area, cli::bulk::Options{});
+        if (!sink.ok()) throw std::runtime_error("failed to append blank record");
+        for (uint32_t i = 0; i < count; ++i) {
+            if (!sink.stage() || !sink.commit()) {
+                (void)sink.finish();
+                throw std::runtime_error("failed to append blank record");
+            }
+        }
+        if (!sink.finish()) throw std::runtime_error("failed to append blank record");
     }
     area.close();
 }
