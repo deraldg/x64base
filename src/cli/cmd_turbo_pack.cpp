@@ -46,6 +46,11 @@
 //   TURBOPACK is a fast path for plain DBF tables only.
 //   Memo tables and x64 tables are refused; use PACK instead.
 //   TURBOPACK closes the table on success.
+//   TURBOPACK needs the table EXCLUSIVELY (MW3, AIF-177, owner ruling 2026-12-15 PT):
+//     it holds the engine table lock from before the area is closed until the
+//     files are swapped and refuses, without waiting and with nothing changed,
+//     while another session holds a table, record or write-intent lock (an open
+//     ODBC transaction), a reader lease or a pending commit on the table.
 //   Index containers must be rebuilt/rebound after TURBOPACK.
 //
 // risk:
@@ -54,6 +59,7 @@
 //   mutates_table_file: yes
 //   closes_table: yes
 //   clears_order_state: yes
+//   requires_exclusive_table: yes -- refused while another session holds the table
 //
 // related:
 //   PACK
@@ -76,6 +82,7 @@
 
 #include "xbase.hpp"
 #include "xbase_64.hpp"
+#include "xbase_locks.hpp"
 #include "cli/command_output.hpp"
 #include "cli/order_state.hpp"
 
@@ -306,6 +313,23 @@ void cmd_TURBOPACK(xbase::DbArea& A, std::istringstream& S)
     if (!fs::exists(srcP) || !fs::is_regular_file(srcP)) {
         cli::cmdout::print_prefixed_message("TURBOPACK", dottalk::helpdata::MessageId::TurbopackFileNotFoundText, {{"file", srcStr}});
         return;
+    }
+
+    // MW3 (AIF-177, owner ruling 2026-12-15 PT): this command replaces the
+    // table's files, so it holds the table EXCLUSIVELY from here until it
+    // returns -- close, rewrite and rename included -- and refuses, without
+    // waiting, when any other session holds the table: a table or record
+    // lock, an open ODBC write transaction, a reader. Taken before the area is
+    // touched, so a refusal changes nothing.
+    xbase::locks::ExclusiveTableHold exclusive;
+    {
+        std::string lock_err;
+        if (!exclusive.acquire(A, &lock_err)) {
+            cli::cmdout::print_prefixed_message(
+                "TURBOPACK", dottalk::helpdata::MessageId::TableExclusiveRefusedText,
+                {{"detail", lock_err}});
+            return;
+        }
     }
 
     string origOrder;

@@ -519,15 +519,13 @@
        CliSetup=@('USE t_mw_pack','GO 2','DELETE NEXT 1')
        StageSteps=@('ATTR:102=0',"UPDATE t_mw_pack SET NOTES = 'staged pack memo' WHERE ID = 1")
        InterleaveCli='PACK'; Steps=@('ENDTRAN:COMMIT'); CheckSql='SELECT ID, NOTES FROM t_mw_pack ORDER BY ID'
-       Want=@{ Rc='SQL_SUCCESS'; Cow='PASS'; First=@('1','staged pack memo'); CallsLike='*PACK: Failed to rename original DBF*' }
-       Why='MW-0 G2 Windows measurement: CLI PACK during a staged memo transaction; census, commit and fresh readback are retained.'
-       Linux=@{ Known='gap'; GapNote='AIF-203 L4 finding (2026-12-15, unixODBC 2.3.12): Linux lets PACK rename a file the driver holds open, so PACK runs inside the open ODBC transaction; COMMIT then returns SQL_SUCCESS but the staged update is lost and memo objects are rewritten (copy-on-write FAIL). Windows refuses only because of OS file sharing. Needs an engine lock rule (owner ruling, core).' } }
+       Want=@{ Rc='SQL_SUCCESS'; Cow='PASS'; First=@('1','staged pack memo'); CallsLike='*PACK: refused -- the table is in use*' }
+       Why='MW3 (ruled 2026-12-15 PT): CLI PACK during an open ODBC write transaction is refused by the engine exclusive table lock on every OS (before MW3 Windows refused only by OS file sharing and Linux lost the staged update, AIF-203 L4); COMMIT then succeeds and the staged memo reads back.' }
     @{ Id='lock.zap-during-txn'; Group='mw0'; Kind='dml'; Tables='t_mw_zap'; CowCheck=$true
        StageSteps=@('ATTR:102=0',"UPDATE t_mw_zap SET NOTES = 'staged zap memo' WHERE ID = 1")
        InterleaveCli='ZAP'; Steps=@('ENDTRAN:COMMIT'); CheckSql='SELECT ID, NOTES FROM t_mw_zap'
-       Want=@{ Rc='SQL_SUCCESS'; Cow='PASS'; First=@('1','staged zap memo'); CallsLike='*ZAP: Failed to rename original*' }
-       Why='MW-0 G2 Windows measurement: CLI ZAP during staged memo transaction; record loss or refusal, never repair the engine.'
-       Linux=@{ Known='gap'; GapNote='AIF-203 L4 finding: as lock.pack-during-txn, ZAP is not refused on Linux while the ODBC transaction holds the table, so the staged update is lost. Needs an engine lock rule (owner ruling, core).' } }
+       Want=@{ Rc='SQL_SUCCESS'; Cow='PASS'; First=@('1','staged zap memo'); CallsLike='*ZAP: refused -- the table is in use*' }
+       Why='MW3 (ruled 2026-12-15 PT): CLI ZAP during an open ODBC write transaction is refused by the engine exclusive table lock on every OS; COMMIT then succeeds and the staged memo reads back.' }
     @{ Id='write.memo-wchar-nonascii'; Group='mw0'; Kind='dml'; Tables='t_memo'; CowCheck=$true; ExpectedRed=$true
        Params='wchar:café'; Steps=@('UPDATE t_memo SET NOTES = ? WHERE ID = 1')
        Want=@{ Rc='SQL_ERROR'; State='22018'; Cow='PASS'; TableBytes='unchanged' }

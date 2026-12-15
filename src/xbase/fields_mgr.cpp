@@ -14,6 +14,7 @@
 #include "xbase/null_carry.hpp"
 #include "xbase/field_name_policy.hpp"
 #include "xbase_64.hpp"
+#include "xbase_locks.hpp"
 #include <cstdlib>
 #include "xindex/attach.hpp"
 #include "xindex/index_manager.hpp"
@@ -196,6 +197,24 @@ Result append_rewrite_table(xbase::DbArea& db,
 {
     Result r;
     (void)opts;
+
+    // MW3 (AIF-177, owner ruling 2026-12-15 PT): the rewrite replaces the
+    // table's file, so it holds the table EXCLUSIVELY from here until it
+    // returns -- copy, close, rename and reopen included -- and refuses,
+    // without waiting, when any other session holds it (table or record lock,
+    // an open ODBC write transaction, a reader). Before the copy, so a
+    // refusal changes nothing.
+    xbase::locks::ExclusiveTableHold exclusive;
+    {
+        std::string lock_err;
+        if (!exclusive.acquire(db, &lock_err)) {
+            r.status = Status::InvalidState;
+            r.message = "FIELDMGR APPEND: refused -- the table is in use (" + lock_err +
+                        "). This command replaces the table's file and needs it"
+                        " exclusively; nothing was changed.";
+            return r;
+        }
+    }
 
     const std::string finalPathStr = db.filename();
     const std::filesystem::path tempPath = make_temp_dbf_path(db);
@@ -388,7 +407,8 @@ std::string usage()
         "  - FIELDMGR changes table structure.\n"
         "  - APPEND adds fields only at the end.\n"
         "  - Rearranging fields is not supported.\n"
-        "  - Structural changes preserve existing records; they do not PACK the table.\n";
+        "  - Structural changes preserve existing records; they do not PACK the table.\n"
+        "  - APPEND needs the table exclusively; it is refused while another session holds it.\n";
 }
 
 std::string opName(Op op)

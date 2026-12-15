@@ -1391,7 +1391,10 @@ enum class MessageId {
     BuildLmdbMarkSetFailedLine,
     // 2026-12-14, AIF-201 (FIELDS CAPTIONS): the caption column header for
     // the opt-in form. APPENDED, same rule as above.
-    FieldsCaptionHeaderText
+    FieldsCaptionHeaderText,
+    // 2026-12-15, MW3 (AIF-177): PACK/ZAP/TURBO PACK/MODIFY STRUCTURE refuse
+    // when another session holds the table. APPENDED, same rule as above.
+    TableExclusiveRefusedText
 };
 
 struct MessageDef {

@@ -333,6 +333,11 @@ Platform rows:
   that refuses PACK/ZAP while another process holds a write transaction; Windows
   was protected only by file sharing. Fix belongs to the engine core (owner scope
   check), not to this lane.
+  FIXED by MW3 (owner ruling 2026-12-15 PT, branch claude/mw3-exclusive-lock):
+  PACK, ZAP, TURBOPACK and FIELDMGR APPEND hold the engine table lock
+  exclusively and are refused while any other session holds the table. Both
+  probes now want the refusal on both platforms; the Linux overrides are gone.
+  See X64BASE_ODBC_MEMO_WRITE_SCOPING_V1.md s5a.
 Still open for the L4 gate: the same run on WSL with the vcpkg lmdb preset, and
 the Windows run of the shared harness (counts unchanged).
 

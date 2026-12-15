@@ -1296,4 +1296,49 @@ void release_held(DbArea& a) {
     book().erase(it);
 }
 
+// ---------------- Exclusive hold (MW3) ---------------------------------------
+
+bool ExclusiveTableHold::acquire(DbArea& a, std::string* err) {
+    std::lock_guard<std::recursive_mutex> guard(lock_mutex);
+    if (held_) return true;
+    if (xbase::ramfs::is_virtual(a.filename())) return true;   // no sidecars on RAM tables
+    const Owner& me = current_owner();
+    const std::string lp = table_lock_path(a);
+    bool prior_mine = false;
+    if (fs::exists(lp)) {
+        LockMeta prior;
+        prior_mine = read_lock_meta(lp, prior) && lock_is_mine(prior, me);
+    }
+    if (!try_lock_table(a, me, err)) return false;
+    // Detach from the area: close() must not release it mid-operation.
+    auto it = book().find(&a);
+    if (it != book().end()) it->second.table = false;
+    area_     = &a;
+    path_     = lp;
+    owner_    = me;
+    held_     = true;
+    was_held_ = prior_mine;
+    return true;
+}
+
+void ExclusiveTableHold::release() {
+    std::lock_guard<std::recursive_mutex> guard(lock_mutex);
+    if (!held_) return;
+    held_ = false;
+    if (was_held_) {
+        // The caller's own FLOCK: give it back to the (reopened) area so its
+        // UNLOCK and close() still find it.
+        if (area_ && area_->isOpen() && area_->filename() + ".lock" == path_)
+            book()[area_].table = true;
+        return;
+    }
+    std::string ignored;
+    (void)remove_if_owned(path_ + ".pending", owner_, &ignored);
+    (void)remove_if_owned(path_, owner_, &ignored);
+}
+
+ExclusiveTableHold::~ExclusiveTableHold() {
+    try { release(); } catch (...) {}
+}
+
 } // namespace xbase::locks
