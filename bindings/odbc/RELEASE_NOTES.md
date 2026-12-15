@@ -2,14 +2,44 @@
 
 Experimental. No installer; see `docs/manuals/user/odbc.md`, section 2.
 
-## 0.3.8 release candidate -- Windows and Linux together (not yet tagged)
+## 0.3.8 -- Windows and Linux together
 
 Owner rulings 2026-12-15 PT: the Windows driver and the Linux (unixODBC)
 driver are released together, with one version number and the same features,
 after the engine comparison tests ("we want them but after testing and also
 sync odbc and unix_odbc"). 0.3.7 was built and installed for those tests but
-never tagged; 0.3.8 is 0.3.7 plus the two items below, so its notes follow
-here. Grimwood results go here when the release is cut.
+never tagged; 0.3.8 is 0.3.7 plus the items below, so its notes follow here.
+
+Built from development c50cc2c30 (PRs 256 and 259 merged). Downloads: one
+zip per Windows flavor (`x64base_odbc.dll`, `x64base_odbc_lmdb.dll`) and one
+tarball per Linux flavor (`libx64base_odbc.so`, `libx64base_odbc_lmdb.so`),
+each with this file and the user guide. Release evidence, 2026-12-15 PT:
+
+- Windows (Grimwood, MSVC Release): driver CTest 7/7; driver regression
+  nolmdb 247 PASS / lmdb 255 PASS, 0 FAIL, 0 known gaps; both DLLs report
+  version 0.3.8; curated CLI suite 39/39.
+- Linux (cloud Ubuntu 24.04, g++ 13.3, unixODBC 2.3.12, the shipped
+  stripped `.so` files): driver CTest 7/7; probe matrix nolmdb 246 PASS /
+  lmdb 253 PASS, 0 FAIL (UNC share probes skipped: Windows only).
+
+**Linux requirements.** unixODBC 2.3.x (its 2-byte SQLWCHAR; iODBC is not
+supported yet), x86-64, glibc 2.38 or newer and libstdc++ from GCC 13.2 or
+newer (measured from the symbol versions: GLIBC_2.38, GLIBCXX_3.4.32; for
+example Ubuntu 24.04, Debian 13, Fedora 39 or newer). The lmdb flavor also needs the LMDB
+shared library (`liblmdb.so.0`; on Ubuntu `sudo apt install liblmdb0`).
+Register the driver in `odbcinst.ini`, for example:
+
+    [x64base ODBC]
+    Driver = /opt/x64base/odbc/libx64base_odbc.so
+
+**Fixed: PACK, ZAP, TURBOPACK and FIELDMGR APPEND no longer run under an
+open ODBC transaction** (MW3, owner ruling 2026-12-15 PT, PR 256). Those CLI
+commands replace a table's files. They now take the table exclusively and are
+refused, with nothing changed, while any other session holds a lock, a reader
+lease or a pending commit on the table. Before, Windows refused them only by
+accident of OS file sharing, and on Linux a CLI PACK or ZAP during an ODBC
+write transaction lost the staged update. Probes `lock.pack-during-txn` and
+`lock.zap-during-txn` now pass on the refusal on both systems.
 
 **Added: a Linux driver** (AIF-203, phases L1-L4, PRs 223, 224, 250, 251).
 `libx64base_odbc.so` (nolmdb) and `libx64base_odbc_lmdb.so` (lmdb), built for
