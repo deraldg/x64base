@@ -1377,7 +1377,18 @@ enum class MessageId {
     // 2026-12-13, B+tree reuse step 3 (ruling B-i): SET INDEXENGINE.
     // APPENDED, same rule as above.
     SetIndexEngineUsageText,
-    SetIndexEngineStatusText
+    SetIndexEngineStatusText,
+    // 2026-12-15, BUILDLMDB speed round (owner card "Go: full speed round"):
+    // the bulk builder's lines and its honest partial-build report.
+    // APPENDED, same rule as above.
+    BuildLmdbBuilderBulkLine,
+    BuildLmdbBuilderRowwiseLine,
+    BuildLmdbMapsizeRaisedLine,
+    BuildLmdbMapGrownLine,
+    BuildLmdbRowwiseFallbackLine,
+    BuildLmdbDoneOfTotal,
+    BuildLmdbIncompleteLine,
+    BuildLmdbMarkSetFailedLine
 };
 
 struct MessageDef {
