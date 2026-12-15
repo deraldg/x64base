@@ -109,6 +109,37 @@ int main() {
         }
     }
 #endif
+    // 0.3.8 (MW1 write side): the inverse. Every byte round-trips through
+    // cp1252_to_utf16 and utf16_to_cp1252; a character 1252 has no byte for,
+    // and a lone surrogate, are refused, never stored as '?'.
+    {
+        std::string all(256, '\0');
+        for (int b = 0; b < 256; ++b) all[static_cast<std::size_t>(b)] = static_cast<char>(b);
+        std::string back;
+        check(utf16_to_cp1252(cp1252_to_utf16(all), back) && back == all, "cp1252 round trip, all 256 bytes");
+        check(utf16_to_cp1252(u"caf\u00E9 \u20AC5", back) && back == "caf\xE9 \x80" "5", "cp1252 write: e-acute and euro");
+        check(!utf16_to_cp1252(u"\u4E2D", back), "cp1252 write refuses a CJK character");
+        check(!utf16_to_cp1252(wtext{char16_t(0xD83D), char16_t(0xDE00)}, back), "cp1252 write refuses an emoji");
+        std::string u8;
+        check(utf16_to_utf8(u"caf\u00E9 \u20AC \U0001F600", u8) && u8 == "caf\xC3\xA9 \xE2\x82\xAC \xF0\x9F\x98\x80", "utf16_to_utf8");
+        wtext again;
+        check(utf8_to_utf16(u8, again) && again == u"caf\u00E9 \u20AC \U0001F600", "utf8 round trip");
+        check(!utf16_to_utf8(wtext{u'a', char16_t(0xD83D)}, u8), "utf16_to_utf8 refuses an unpaired high surrogate");
+        check(!utf16_to_utf8(wtext{char16_t(0xDE00), u'a'}, u8), "utf16_to_utf8 refuses an unpaired low surrogate");
+#ifdef _WIN32
+        // The write table against Windows' own 1252 encoder, every byte.
+        for (int b = 0; b < 256; ++b) {
+            const wchar_t w = static_cast<wchar_t>(cp1252_unit(static_cast<unsigned char>(b)));
+            char c = 0; BOOL used = FALSE;
+            const int n = WideCharToMultiByte(1252, WC_NO_BEST_FIT_CHARS, &w, 1, &c, 1, nullptr, &used);
+            std::string mine;
+            const bool ok = utf16_to_cp1252(wtext{static_cast<char16_t>(w)}, mine);
+            if (n != 1 || used || !ok || mine.size() != 1 || mine[0] != c) {
+                ++failures; std::cout << "FAIL: cp1252 write byte " << b << " differs from WideCharToMultiByte(1252)\n";
+            }
+        }
+#endif
+    }
     check(widen_bytes("Ab") == u"Ab", "widen_bytes ASCII");
     check(narrow_units(u"VARCHAR") == "VARCHAR", "narrow_units ASCII");
     check(upper_ascii(u'a') == u'A' && upper_ascii(char16_t(0xE9)) == 0xE9, "upper_ascii is ASCII-only");
@@ -116,7 +147,7 @@ int main() {
     check(number(-5) == u"-5" && number(12001) == u"12001", "number");
 
     if (failures) { std::cout << failures << " failure(s)\n"; return 1; }
-    std::cout << "PASS: odbc_text codec, SQLWCHAR 2- and 4-byte crossings, parity helpers, cp1252"
+    std::cout << "PASS: odbc_text codec, SQLWCHAR 2- and 4-byte crossings, parity helpers, cp1252 both ways, UTF-16 to UTF-8"
 #ifdef _WIN32
               << ", parity with MultiByteToWideChar (UTF-8 and 1252)"
 #endif

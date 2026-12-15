@@ -153,6 +153,48 @@ inline wtext cp1252_to_utf16(std::string_view s) {
     return out;
 }
 
+// ODBC 0.3.8 (AIF-177 MW1, AIF-203): the inverse, for SQL_C_WCHAR parameters
+// written into C fields. Every unit cp1252_unit produces maps back to its
+// byte, so cp1252_to_utf16 then utf16_to_cp1252 is the identity on all 256
+// bytes (odbc_text_test). A character Windows-1252 cannot hold -- and any
+// surrogate -- returns false: the value is refused, never stored as '?'.
+inline bool utf16_to_cp1252(const wtext& in, std::string& out) {
+    out.clear();
+    out.reserve(in.size());
+    for (const wch c : in) {
+        if (c < 0x80 || (c >= 0xA0 && c <= 0xFF)) { out.push_back(static_cast<char>(c)); continue; }
+        bool found = false;
+        for (unsigned b = 0x80; b <= 0x9F; ++b) {
+            if (cp1252_unit(static_cast<unsigned char>(b)) == c) { out.push_back(static_cast<char>(b)); found = true; break; }
+        }
+        if (!found) return false;
+    }
+    return true;
+}
+
+// Strict UTF-16 -> UTF-8, for SQL_C_WCHAR parameters written into memo
+// fields (memo text is UTF-8, MW1). An unpaired surrogate fails the whole
+// conversion (22018), the mirror of utf8_to_utf16 refusing an encoded one.
+inline bool utf16_to_utf8(const wtext& in, std::string& out) {
+    out.clear();
+    out.reserve(in.size());
+    for (std::size_t i = 0; i < in.size(); ++i) {
+        std::uint32_t cp = in[i];
+        if (cp >= 0xD800 && cp <= 0xDBFF) {
+            if (i + 1 >= in.size() || in[i + 1] < 0xDC00 || in[i + 1] > 0xDFFF) return false;
+            cp = 0x10000 + ((cp - 0xD800) << 10) + (in[i + 1] - 0xDC00);
+            ++i;
+        } else if (cp >= 0xDC00 && cp <= 0xDFFF) {
+            return false;
+        }
+        if (cp < 0x80) out.push_back(static_cast<char>(cp));
+        else if (cp < 0x800) { out.push_back(static_cast<char>(0xC0 | (cp >> 6))); out.push_back(static_cast<char>(0x80 | (cp & 0x3F))); }
+        else if (cp < 0x10000) { out.push_back(static_cast<char>(0xE0 | (cp >> 12))); out.push_back(static_cast<char>(0x80 | ((cp >> 6) & 0x3F))); out.push_back(static_cast<char>(0x80 | (cp & 0x3F))); }
+        else { out.push_back(static_cast<char>(0xF0 | (cp >> 18))); out.push_back(static_cast<char>(0x80 | ((cp >> 12) & 0x3F))); out.push_back(static_cast<char>(0x80 | ((cp >> 6) & 0x3F))); out.push_back(static_cast<char>(0x80 | (cp & 0x3F))); }
+    }
+    return true;
+}
+
 // Driver text as bytes, one unit to one byte (the inverse construction the
 // driver used for ASCII names: std::string(w.begin(), w.end())).
 inline std::string narrow_units(const wtext& s) {
