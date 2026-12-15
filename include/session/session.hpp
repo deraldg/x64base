@@ -64,6 +64,12 @@ public:
     // SQLColAttribute's SQL_DESC_BASE_TABLE_NAME, which .NET's
     // OdbcCommandBuilder and Access need to write a row back.
     const std::vector<std::string>& last_select_base_tables() const noexcept;
+    // AIF-201 U5b: for the last execute_select, one entry per result column:
+    // the caption the column's database stores for the table field the column
+    // copies (cli/display_catalog_read.hpp), or empty. Empty for an
+    // expression, for a column renamed with AS, and when nothing is stored.
+    // SQLColAttribute's SQL_DESC_LABEL; the column NAME never changes.
+    const std::vector<std::string>& last_select_labels() const noexcept;
     // WM-7: one INSERT, UPDATE or DELETE in this connection's own DML context
     // (its own lock owner, buffers, journals and transaction). The statement's
     // own diagnostics come back; affected is the exact row count.

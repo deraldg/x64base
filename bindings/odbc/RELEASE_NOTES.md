@@ -2,12 +2,76 @@
 
 Experimental. No installer; see `docs/manuals/user/odbc.md`, section 2.
 
-## 0.3.6 nolmdb and lmdb -- release candidate 2026-12-15 (tags `odbc-v0.3.6-nolmdb`, `odbc-v0.3.6-lmdb` when published)
+## 0.3.7 release candidate (not yet tagged)
 
-Owner ask 2026-12-15 PT ("we need a new odbc"), cut from development
-b19977499 without waiting for result-set labels (AIF-201 U5b, a later
-release). Grimwood, b19977499, before the version bump: ODBC_DRIVER regression
-PASS both flavors (nolmdb 240, lmdb 248, 0 FAIL).
+Comparison-readiness release (owner card 2026-12-15 PT "Rounds 1-4, then
+freeze"): the build every engine comparison runs on. Built from development
+6f7c4f3df or later. The driver compiles the CLI's SQL core
+(`cmake/X64baseSqlselCore.cmake`), so the SQLSEL entries below reach ODBC by
+a rebuild. Grimwood results go here when the release is cut.
+
+**Fixed: a date-time (T) field compared with a date or date-time value
+compares as a date-time** (OI-085, PR 243). `ts >= '2005-01-03 00:00:00'`,
+`ts >= DATE '2005-01-03'` and `ts > d` returned every row; they now compare
+the instants, and `TIMESTAMP '...'` / `DATETIME '...'` literals and
+`CAST(x AS TIMESTAMP)` are accepted. A value that is not a date-time is
+refused in words. Also from PR 243: `EXISTS (SELECT 1 ...)` (OI-086) and
+`LIKE p ESCAPE 'c'`.
+
+**Changed: joins hold far less memory (same rows)** (PR 246). An INNER or
+CROSS joined row the WHERE rejects is dropped as it is built, the inner
+side's own WHERE terms also drop index-probe candidates, and a large inner
+side with its own filter is read once instead of probed per outer row.
+TPC-H-derived Q12 at SF 0.1 (cloud Linux): 2,061 MB -> 48 MB, 5.6 s -> 1.4 s;
+at SF1 it peaked at 21 GB on Grimwood.
+
+**Changed: many-row SQLSEL INSERT is no longer quadratic** (PR 242). Past
+10,000 buffered entries each new record recounted the buffer; 10,000 rows
+2.7 s -> 0.11 s (cloud Linux).
+
+**Fixed, lmdb flavor: a full LMDB index map grows instead of failing the
+write** (OI-076, PR 245). An index write that hits MDB_MAP_FULL now doubles
+the map and retries once (said in one line), a map another process grew is
+adopted, and one warning prints at 80% used. Before, the write failed, and on
+Linux the engine crashed (a failed commit was followed by an abort of the
+freed transaction).
+
+**Changed: a character field read as SQL_C_WCHAR decodes accented bytes as
+the Windows ANSI code page** (owner ruling 2026-12-15 PT, MW1). A C field
+holding a byte above 0x7F used to fail SQLGetData with 22018 ("Non-ASCII text
+encoding is not defined by this slice"); it now returns the same characters
+the narrow read shows, converted through the ANSI code page. Memo fields stay
+UTF-8. Binding a SQL_C_WCHAR *parameter* with such a character is still
+refused with 22018 (the ruling covers reads).
+
+**Confirmed: SUM over a plain decimal field keeps the field's scale** (owner
+ruling 2026-12-15 PT, SQL standard, CLI and ODBC alike). This was already the
+engine's behaviour, so nothing changed in code: SUM over N(10,2) returns two
+decimals. The Cascade general-ledger probe's six decimals come from DEBIT and
+CREDIT being N(20,6); its explanation said otherwise and is corrected. AVG
+keeps max(2, scale) and an expression keeps six.
+
+**Added: result-set column labels carry a field's stored caption (AIF-201 U5b).**
+SQLColAttribute(SQL_DESC_LABEL) for a result column that is a plain copy of a
+table field, under that field's own name, now returns the caption the field's
+database stores (DDL schema `"display": {"caption": ...}`, or its display
+domain). This holds through joins, derived tables and GROUP BY keys, and for a
+UNION only when both branches copy the same field. An AS alias, an expression,
+an aggregate or a field with no stored caption keeps today's label (the column
+name). SQL_DESC_NAME, SQLDescribeCol's column name, COLUMN_NAME and the rows do
+not change, so Access and other clients that title columns by name see nothing
+new. Inside the SQL core each result column now records the table field it
+copies (an interned id), which the session reads after the statement; catalogs
+are read once per table per statement.
+
+## 0.3.6 nolmdb and lmdb -- 2026-12-15 (tags `odbc-v0.3.6-nolmdb`, `odbc-v0.3.6-lmdb`)
+
+Owner ask 2026-12-15 PT ("we need a new odbc"), built from development
+6e51c5127 (the code-page fix merged; owner "fix it") without waiting for
+result-set labels (AIF-201 U5b, a later release). Grimwood, 6e51c5127:
+ODBC_DRIVER regression PASS both flavors (nolmdb 240, lmdb 248, 0 FAIL),
+driver CTest 6/6, odbc_text_test PASS (parity with MultiByteToWideChar for
+UTF-8 and 1252), 43/43 Cascade row counts match, GL journal balances.
 
 **Changed: SQLSEL INSERT and COMMIT through the driver are faster (same rows).**
 The driver compiles the CLI's SQL core, so it carries the bulk-write lane

@@ -769,6 +769,34 @@ lessons:
   proof_state: runtime_observed
   next_gate: Run the full matrix (1k-1M rows, workers 1-22) on Grimwood and the Surface, then add a
     reviewed worksheet with the measured curves and answers written by someone other than the author.
+- id: lesson.student.lmdb_map_growth_80_20
+  title: 'The 80/20 Rule and a Full Index Map'
+  kind: lesson
+  lane: student
+  status: draft
+  audience:
+  - student
+  - self-learner
+  - instructor
+  path: lessons/student/lmdb_map_growth_80_20_v0.md
+  website_path: /docs/labtalk/student-lessons
+  concepts:
+  - concept.capacity.headroom
+  - concept.growth.doubling
+  - concept.resource.ownership
+  apps:
+  - app.dottalkpp.runtime
+  commands:
+  - BUILDLMDB
+  - CDX
+  - APPEND
+  - SEEK
+  - REGRESSION
+  proofs:
+  - proof.regression.lmdb_map_growth
+  proof_state: runtime_observed
+  next_gate: Run LMDB_MAP_GROWTH on Grimwood (MSVC), record the Windows numbers, then add a reviewed
+    worksheet with answers written by someone other than the author.
 - id: lesson.student.selfdoc_comments_to_help
   title: Comments to Contracts to HELP
   kind: lesson

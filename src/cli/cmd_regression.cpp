@@ -143,6 +143,7 @@
 
 #include "shell_commands.hpp"
 #include "cli/workspace_persistence_grader.hpp"
+#include "cli/agents.hpp"          // AIF-204: AGENT_MERMAID reads the agent home
 
 #include <algorithm>
 #include <array>
@@ -219,6 +220,8 @@ enum class RegressionValidator {
     SqlselSemiAntiV1,
     SqlselJoinKeyreadV1,
     SqlselPredicatesV1,
+    SqlselStandardSqlV1,
+    SqlselJoinStreamV1,   // 2026-12-15 round 3: joined rows filtered as built; plain COUNT by block
     SqlselJoinSubqueryV1,
     SqlselDerivedV1,
     SqlselCommaJoinV1,
@@ -258,6 +261,7 @@ enum class RegressionValidator {
     DescribeStoredV1,    // 2026-12-14 self-describing objects D2: stored display properties
     TransformPictureV1,  // 2026-12-14 self-describing objects U2: TRANSFORM pictures
     FieldReportsV1,      // 2026-12-14 self-describing objects U1: field-list report goldens
+    AgentMermaidV1,      // 2026-12-15 AIF-204 agent objects A1: AGENT, DESCRIBE AGENT, MERMAID
     BulkNumericV1,       // 2026-12-08 IMPORT/COPY/SORT numeric gate
     CnxVdiskV1,          // 2026-12-08 DEV-43 F7: CNX on the vdisk
     CnxAddtagV1,         // 2026-12-08 DEV-43 F8: ADDTAG on a built container
@@ -265,6 +269,7 @@ enum class RegressionValidator {
     CnxEngineV1,         // 2026-12-13 SET INDEXENGINE: SORTED vs BPTREE give one order
     IndexBenchV1,        // 2026-12-13 INDEXBENCH rows land in IDXBENCH (B-k)
     BuildLmdbBulkV1,     // 2026-12-15 BUILDLMDB bulk builder writes the row-by-row bytes
+    LmdbMapGrowthV1,     // 2026-12-15 OI-076 a full index map grows on the write path
     IdxOracleV1,         // 2026-12-08 IDX sort lab: CNX as the ordering oracle
     IdxAlgoV1,           // 2026-12-08 IDX sort lab: one graded spec per algorithm
     IdxRunLogV1,         // 2026-12-08 IDX sort lab: the IDXRUNS run table
@@ -405,7 +410,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 154> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 158> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -1097,6 +1102,23 @@ constexpr std::array<RegressionSpec, 154> kRegressionSpecs{{
         RegressionValidator::SqlselPredicatesV1
     },
     {
+        "SQLSEL_STANDARD_SQL",
+        "sqlsel_standard_sql_regression.dts",
+        "Comparison readiness round 1 (2026-12-15; owner card \"Rounds 1-4, then freeze\"): the SQL the TPC-derived bundles had to work around. Eighteen SQLsel row sets are compared in order with an in-run SQLite oracle that keeps T as ISO text. OI-085: a T field against ISO date-time text, ISO date text, DATE '...', TIMESTAMP '...' (with a zone offset), CAST(... AS TIMESTAMP), the house YYYYMMDDhhmmss form, a D field, IN and BETWEEN compares as a point in time (a date is midnight, no zone is UTC, an offset converts, a fraction is kept); before, ISO text and DATE literals matched every row, silently. Text that is not a date-time refuses (two refusal lines). OI-086: EXISTS / NOT EXISTS (SELECT 1 ...) and (SELECT NULL ...) are accepted, since EXISTS ignores its select list. OI-069: LIKE ... ESCAPE 'c' makes % and _ literal. OI-087: the table is built by DDL CREATE DBF ... SEED CSV, which loads through IMPORTSQL FILE; REJECTS refuses before anything is written. Fixtures DATA/sqlsel_datetime_rows.csv and DATA/schemas/sqlsel_datetime_ddl.schema.json; self-erasing SANDBOX tables; mints no catalog rows. Explicit-run pending soak.",
+        false,
+        false,
+        RegressionValidator::SqlselStandardSqlV1
+    },
+    {
+        "SQLSEL_JOIN_STREAM",
+        "sqlsel_join_stream_regression.dts",
+        "Comparison readiness round 3 (2026-12-15 PT; owner card \"Rounds 1-4, then freeze\"): memory and speed on the SF1 comparison path. TPC-H Q12 at SF1 peaked at 21 GB on Grimwood because the two-table join built a joined row for every pair the index offered (about 6 million) and filtered afterwards; measured at SF 0.1 in the cloud: 2,061 MB, 5.6 s. Now an INNER or CROSS joined row the WHERE rejects is dropped as it is built, the inner side's pushed WHERE terms also drop index-probe candidates, and an inner side of at least 2,000 rows with pushed filters is read once (filtered, bucketed) when the outer side has no filter of its own and holds at least an eighth of its rows (Q12 at SF 0.1: 48 MB, 1.8 s; smaller tables keep the probe plan the join specs pin). Plain COUNT under SET DELETED ON in natural order reads delete flags through the shared block reader (SF 0.1 lineitem 1.66 s -> 0.03 s). SqlselJoinStreamV1: five SQLsel row sets over JSO (400 rows) and JSL (2,400 rows, CDX tag K) equal the in-run SQLite oracle in order (INNER with a GROUP BY, INNER via CDX seek with both filters, LEFT with WHERE after the extension, CROSS, no WHERE); JS-S01 reads JSL once and JS-S02 probes the K tag; COUNT prints 997 of 1,000 with three deleted and leaves the record pointer, 1000 with SET DELETED OFF, and 2400 through an active order. Self-erasing SANDBOX fixtures; mints no catalog rows. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::SqlselJoinStreamV1,
+        true    // COUNT prints through the routed channel (print_line)
+    },
+    {
         "SQLSEL_JOIN_SUBQUERY",
         "sqlsel_join_subquery_regression.dts",
         "TPC-H gaps round B (2026-12-11; owner card \"Fix the slowdown first\", then B): subquery predicates over a JOINED outer query. The WHERE is split at top-level AND; plain conditions run in the join as before, and the subquery conditions are decided per joined row by the single-table evaluator. An uncorrelated col [NOT] IN (SELECT ...) whose answer is numeric, NULL-free and at most 256 values runs once and becomes a literal list filtered before the join. A correlated scalar aggregate (AVG, MIN, SUM, COUNT, also inside an expression such as 10 * SUM(...)) correlated only by <inner column> = <outer column> runs once, grouped by the inner columns, and each outer row looks its value up (a missing group is NULL, or 0 for COUNT). Fourteen SQLsel row sets over three SANDBOX x64 tables are compared in order with an in-run SQLite oracle: IN and NOT IN (numeric, character, and an answer holding NULL, where NOT IN is UNKNOWN), correlated EXISTS and NOT EXISTS (Q21 shape), correlated AVG (Q17), MIN over a joined subquery (Q02), COUNT with an empty group, SUM with a factor (Q20 inner), an aggregate over a three-table join with IN ... GROUP BY ... HAVING (Q18), a nested IN with a correlated SUM inside (Q20), a top-level OR, and DISTINCT. The validator pins seven IN lists run once (four before the re-profile round of 2026-12-11, which runs character answers, answers holding NULL and nested single-table IN subqueries once too; see SQLSEL_SUBQUERY_FILTER) and five grouped plans. Self-erasing SANDBOX fixtures; mints no catalog rows. Explicit-run pending soak.",
@@ -1611,11 +1633,20 @@ constexpr std::array<RegressionSpec, 154> kRegressionSpecs{{
     {
         "FIELD_REPORTS",
         "field_reports_regression.dts",
-        "FIELD-LIST REPORT GOLDENS, SELF-DESCRIBING OBJECTS PHASE U1 (2026-12-14, owner rulings U-a..U-h: \"yes on all, but protect our code\"). Phase U moves the old field-list reports onto the shared DESCRIBE fact layer (cli::fielddisp::describe_fields); ruling U-a says their printed text must not change. FieldReportsV1 records that text BEFORE the move and grades it RAW -- leading and trailing spaces and blank lines count, only a carriage return and the CLI prompt prefix are removed: FIELDS header, divider and rows (FR-T1), STRUCT title, header and rows (FR-T2), and DBAREA's Fields section from its title to the closing divider (FR-T3), over one X64 table holding C N D L M T I Y B F, a nullable field, a PRIMARY field and a 13-character name. RECORDED AS IS, NOT ENDORSED: STRUCT's 12-cell name column is overrun by CUSTOMER_NAME; DBAREA prints T I Y B F as Other; FIELDS' header does not follow its name width. Fixing any of these is a separate owner decision and changes this spec with it. NOT CLAIMED: path, workspace and index lines (machine-specific), TUI RECORDVIEW (no TUI in a script run), FIELDMGR SHOW (engine core, U-g). Disposable SANDBOX FRFIX erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        "FIELD-LIST REPORT GOLDENS, SELF-DESCRIBING OBJECTS PHASE U1 (2026-12-14, owner rulings U-a..U-h: \"yes on all, but protect our code\"). Phase U moves the old field-list reports onto the shared DESCRIBE fact layer (cli::fielddisp::describe_fields); ruling U-a says their printed text must not change. FieldReportsV1 records that text BEFORE the move and grades it RAW -- leading and trailing spaces and blank lines count, only a carriage return and the CLI prompt prefix are removed: FIELDS header, divider and rows (FR-T1), STRUCT title, header and rows (FR-T2), and DBAREA's Fields section from its title to the closing divider (FR-T3), over one X64 table holding C N D L M T I Y B F, a nullable field, a PRIMARY field and a 13-character name. STRUCT prints a name longer than its 12-cell column as the x64 descriptor token (CUSTOMER_NAME -> CUSTOMER_N, owner 2026-12-15; it used to overrun the column). RECORDED AS IS, NOT ENDORSED: DBAREA prints T I Y B F as Other; FIELDS' header does not follow its name width. Fixing any of these is a separate owner decision and changes this spec with it. NOT CLAIMED: path, workspace and index lines (machine-specific), TUI RECORDVIEW (no TUI in a script run), FIELDMGR SHOW (engine core, U-g). Disposable SANDBOX FRFIX erased at both ends; mints no catalog row. Explicit-run until soaked.",
         false,
         false,
         RegressionValidator::FieldReportsV1,
         true    // FIELDS rows and DBAREA are std::cout; titles are cli::cmdout
+    },
+    {
+        "AGENT_MERMAID",
+        "agent_mermaid_regression.dts",
+        "AGENT OBJECTS, PHASE A1 (AIF-204, 2026-12-15, owner rulings A-a..A-j). An agent object is a named, catalogued job that code, scripts, TALK and the GUI call by name; it acts with the caller's agency and has no member row of its own. A1 builds the registry (cli::agents), AGENT LIST, DESCRIBE AGENT, the derived catalog TMP/agents/SYSAGENT, the append-only run log TMP/agents/SYSAGENTRUN, and the first agent, MERMAID: a Mermaid erDiagram of open tables. AgentMermaidV1 grades: AGENT LIST (AGM-T1: MERMAID active, CLEANUP proposed for A3); DESCRIBE AGENT MERMAID (AGM-T2); AGENT MERMAID AGMPAR draws AGMPAR and the one table related to it but no other, PK from the x64 header, types as stated (N(8,2), D, L), one relation line labelled 'ID = PAR_ID' (AGM-T3, printed text exact AND the written file AGMPAR_er.mmd compared byte for byte, indentation included); AGENT MERMAID ALL draws five tables and three relations, sorted, with cardinality taken ONLY from declared PRIMARY keys: parent side primary gives AGMPAR ||--o{ AGMCHD with FK PAR_ID, child side primary is a lookup and gives AGMLKP ||--o{ AGMCHD with FK KID, neither is drawn dotted as '(no declared key)' because an xBase relation does not say which side is the many (AGM-T4, text and file); seven refusals each naming why or the phase that brings the feature (AGM-T5: interactive A2, unknown alias, charts A2, APPLY on a PRODUCE agent, TO without a file, CLEANUP proposed A3, unknown agent); AGENT LIST AS TABLE (AGM-T6) read back by SQLSEL (AGM-T7); and the run log's last nine rows are exactly the nine calls of T3-T5, refusals included, with class, APPLY flag, verdict and item count (AGM-T8). NOT CLAIMED: charts of data, interactive mode, SVG (A2), CLEANUP (A3), the AGENT() function and TALK (A4); Mermaid validity is checked by mermaid-cli outside this spec. Disposable SANDBOX AGMPAR/AGMCHD/AGMSOLO/AGMLKP/AGMNOTE erased at both ends; leaves TMP/agents/AGMPAR_er.mmd, ALL_er.mmd and SYSAGENT (overwritten each run) and appends to SYSAGENTRUN (gitignored). Mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::AgentMermaidV1,
+        true    // AGENT and DESCRIBE lines are cli::cmdout; SQLSEL and ? are std::cout
     },
     {
         "BULKNUM",
@@ -1679,6 +1710,15 @@ constexpr std::array<RegressionSpec, 154> kRegressionSpecs{{
         false,
         RegressionValidator::BuildLmdbBulkV1,
         true    // BUILDLMDB lines are routed (print_message); LMDBDUMP is std::cout, also in the capture
+    },
+    {
+        "LMDB_MAP_GROWTH",
+        "lmdb_map_growth_regression.dts",
+        "A FULL LMDB INDEX MAP GROWS ON THE WRITE PATH (2026-12-15 PT, OI-076; owner design 2026-12-09, build card 'Go, as planned'). BUILDLMDB sizes and grows its own map, but a write that kept an attached tag current (APPEND, IMPORT, REPLACE, COMMIT) died on MDB_MAP_FULL; measured 2026-12-15 PT on Linux g++ 13.3, this script crashed the unchanged engine (segmentation fault: a failed commit was followed by an abort of the freed transaction). Now the CDX and single-tag LMDB backends warn once per environment at 80% used, double a full map (said aloud) and retry the write once, and adopt a map another process grew (MDB_MAP_RESIZED, not graded: one process). Fixture LMG (ID N(6,0), BIG C(240), blank keys) built at MAPSIZE 8M with 200 rows, then APPEND MANY 24000 and 16000 with the tag attached. LmdbMapGrowthV1 FAILS unless the 80% line appears exactly once and before the growth line, the 'grown 8 MiB -> 16 MiB' line exactly once, and five true markers hold: 40,200 rows, the ordered walk reaches recno 1 and 40200, and after CLOSE/reopen a REPLACE keeps the tag current (SEEK finds it, it sorts last). Mutates SANDBOX only; LMG erased at both ends. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::LmdbMapGrowthV1,
+        false   // the LMDB: lines and the markers are std::cout
     },
     {
         "IDXORACLE",
@@ -3950,6 +3990,88 @@ bool validate_sqlsel_join_keyread(const std::string& transcript)
     }
     std::cout << "SQLSEL_JOIN_KEYREAD: PASS -- 11/11 ordered row sets equal SQLite; 11 sources "
                  "read by key, 3 by WHERE seek, the rest in full.\n";
+    return true;
+}
+
+// Comparison readiness round 1 (2026-12-15): T-field comparisons (OI-085),
+// EXISTS (SELECT 1) (OI-086), LIKE ESCAPE (OI-069), DDL SEED CSV (OI-087).
+bool validate_sqlsel_standard_sql(const std::string& transcript)
+{
+    static constexpr std::array<SqlselOraclePair, 18> pairs{{
+        {"DT-S01", "DT-O01", false}, {"DT-S02", "DT-O02", false}, {"DT-S03", "DT-O03", false},
+        {"DT-S04", "DT-O04", false}, {"DT-S05", "DT-O05", false}, {"DT-S06", "DT-O06", false},
+        {"DT-S07", "DT-O07", false}, {"DT-S08", "DT-O08", false}, {"DT-S09", "DT-O09", false},
+        {"DT-S10", "DT-O10", false}, {"DT-S11", "DT-O11", false}, {"DT-S12", "DT-O12", false},
+        {"DT-S13", "DT-O13", false}, {"DT-S14", "DT-O14", false}, {"DT-S15", "DT-O15", false},
+        {"DT-S16", "DT-O16", false}, {"DT-S17", "DT-O17", false}, {"DT-S18", "DT-O18", false},
+    }};
+    struct Exact { const char* fragment; std::size_t count; };
+    static constexpr std::array<Exact, 6> lines{{
+        {"DTS_T1_rejects_wrote_no_table:.T.", 1},
+        {"DTS_T2_seeded_rows_6:.T.", 1},
+        {"DDL CREATE DBF: REFUSED -- REJECTS is not supported", 1},
+        {"  seeded_rows = 6", 1},
+        {"cannot compare a date-time with 'yesterday'", 1},
+        {"'2005-02-30 00:00:00' is not a valid date-time", 1},
+    }};
+    for (const Exact& line : lines) {
+        const std::size_t got = transcript_count(transcript, line.fragment);
+        if (got != line.count) {
+            std::cout << "SQLSEL_STANDARD_SQL: FAIL -- expected " << line.count << " line(s) '"
+                      << line.fragment << "'; got " << got << ".\n";
+            return false;
+        }
+    }
+    if (!validate_sqlsel_oracle_rows(transcript, "SQLSEL_STANDARD_SQL", pairs)) return false;
+    std::cout << "SQLSEL_STANDARD_SQL: PASS -- 18/18 ordered row sets equal SQLite; 2 refusals; "
+                 "SEED CSV loaded 6 rows; REJECTS refused with nothing written.\n";
+    return true;
+}
+
+// Comparison readiness round 3 (2026-12-15 PT): joined rows filtered as they
+// are built, filtered probes, the read-once choice, and plain COUNT by block.
+bool validate_sqlsel_join_stream(const std::string& transcript)
+{
+    static constexpr std::array<SqlselOraclePair, 5> pairs{{
+        {"JS-S01", "JS-O01", false}, {"JS-S02", "JS-O02", false}, {"JS-S03", "JS-O03", false},
+        {"JS-S04", "JS-O04", false}, {"JS-S05", "JS-O05", false},
+    }};
+    struct Exact { const char* fragment; std::size_t count; };
+    static constexpr std::array<Exact, 3> lines{{
+        {"SQLSEL: WHERE pushdown -- l: 1466 of 2400 row(s) kept when the inner side was read once", 1},
+        {"SQLSEL: INNER JOIN access path -- CDX seek (inner=JSL, tag=K, probes=4, candidates=24).", 1},
+        {"JSC_T1_count_leaves_the_record:.T.", 1},
+    }};
+    for (const Exact& line : lines) {
+        const std::size_t got = transcript_count(transcript, line.fragment);
+        if (got != line.count) {
+            std::cout << "SQLSEL_JOIN_STREAM: FAIL -- expected " << line.count << " line(s) '"
+                      << line.fragment << "'; got " << got << ".\n";
+            return false;
+        }
+    }
+    static constexpr std::array<std::pair<const char*, const char*>, 3> counts{{
+        {"JSC-1", "997"}, {"JSC-2", "1000"}, {"JSC-3", "2400"},
+    }};
+    for (const auto& c : counts) {
+        std::vector<std::string> block;
+        std::string error;
+        if (!transcript_block(transcript, std::string(c.first) + "-BEGIN", std::string(c.first) + "-END", block, error)) {
+            std::cout << "SQLSEL_JOIN_STREAM: FAIL -- " << c.first << ": " << error << "\n";
+            return false;
+        }
+        bool seen = false;
+        for (const std::string& raw : block) {
+            if (clean_transcript_line(raw) == c.second) seen = true;
+        }
+        if (!seen) {
+            std::cout << "SQLSEL_JOIN_STREAM: FAIL -- " << c.first << " did not print COUNT " << c.second << ".\n";
+            return false;
+        }
+    }
+    if (!validate_sqlsel_oracle_rows(transcript, "SQLSEL_JOIN_STREAM", pairs)) return false;
+    std::cout << "SQLSEL_JOIN_STREAM: PASS -- 5/5 ordered row sets equal SQLite; inner side read once, "
+                 "filtered probes, COUNT 997/1000/2400.\n";
     return true;
 }
 
@@ -7344,6 +7466,42 @@ bool validate_buildlmdb_bulk(const std::string& transcript)
     return ok;
 }
 
+// 2026-12-15 PT, OI-076: a full index map grows on the write path. The 80%
+// warning must appear once and BEFORE the growth line (it warns ahead of the
+// full map, not after it); the growth line exactly once. The "Appended" lines
+// go to the routed channel, so this std::cout capture orders by the LMDB lines.
+bool validate_lmdb_map_growth(const std::string& transcript)
+{
+    int warn80 = 0, grown = 0;
+    bool warned_before_growth = false;
+    std::istringstream in(transcript);
+    std::string line;
+    while (std::getline(in, line)) {
+        line = clean_transcript_line(std::move(line));
+        if (line.find("LMDB: index map 80% used (") != std::string::npos) {
+            if (grown == 0) warned_before_growth = true;
+            ++warn80;
+        }
+        if (line.find("LMDB: index map full during index write (") != std::string::npos &&
+            line.find("grown 8 MiB -> 16 MiB.") != std::string::npos) ++grown;
+    }
+    bool ok = true;
+    auto fail = [&](const std::string& why) { std::cout << "LMDB_MAP_GROWTH: " << why << "\n"; ok = false; };
+    if (warn80 != 1) fail("expected one 80% warning, saw " + std::to_string(warn80));
+    else if (!warned_before_growth) fail("the 80% warning came after the map was already full");
+    if (grown != 1) fail("expected one 'grown 8 MiB -> 16 MiB' line, saw " + std::to_string(grown));
+    static constexpr std::array<const char*, 5> kMarkers = {{
+        "LMG_T1_every_row_landed",
+        "LMG_T2_ordered_walk_starts_at_1",
+        "LMG_T3_ordered_walk_ends_at_40200",
+        "LMG_T4_seek_after_reopen_finds_40200",
+        "LMG_T5_replaced_key_sorts_last"
+    }};
+    if (!validate_true_marker_contract(transcript, "LMDB_MAP_GROWTH", "LMG_", kMarkers)) ok = false;
+    if (ok) std::cout << "LMDB_MAP_GROWTH: 80% warned once, map grown 8 -> 16 MiB once, 40,200 rows indexed, tag current after reopen\n";
+    return ok;
+}
+
 bool validate_index_bench(const std::string& transcript)
 {
     static constexpr std::array<const char*, 6> kExpected = {{
@@ -8581,6 +8739,172 @@ bool field_reports_compare(const std::string& transcript, const char* marker,
 }
 } // namespace
 
+// 2026-12-15 AIF-204 agent objects A1. Printed blocks are graded line for
+// line; the two .mmd files MERMAID wrote are read back and compared byte for
+// byte, so the indentation Mermaid needs is graded too.
+bool validate_agent_mermaid(const std::string& transcript)
+{
+    static constexpr std::array<const char*, 5> kT1 = {{
+        "AGENT LIST  (agent_v1)",
+        "AGENT     CLASSES             EFFECT   ENGINE     STATUS    PHASE",
+        "MERMAID   INLINE              PRODUCE  CODE       active    A1",
+        "CLEANUP   -                   CHANGE   CODE       proposed  A3",
+        "2 agent(s). DESCRIBE AGENT <name> for one agent's contract."
+    }};
+    static constexpr std::array<const char*, 10> kT2 = {{
+        "DESCRIBE AGENT MERMAID  (agent_v1)",
+        "summary:    Draws a Mermaid ER diagram of open tables: fields, primary keys and the relations between them.",
+        "classes:    INLINE",
+        "effect:     PRODUCE",
+        "engine:     CODE",
+        "permission: none of its own: reads only tables the caller has open, writes only under TMP/agents",
+        "call:       AGENT MERMAID <alias> | ALL  [TO <file.mmd>]",
+        "output:     file (.mmd Mermaid text), also printed",
+        "scope:      TMP/agents (write)",
+        "status:     active  (phase A1 (ER diagram); A2 adds charts from data, interactive mode and SVG)"
+    }};
+    static const char* const kHead =
+        "%% AGENT MERMAID (agent objects A1): ER diagram of open tables; facts from the table headers and live relations\n"
+        "erDiagram\n";
+    static const char* const kPar =
+        "    AGMPAR {\n"
+        "        N(6) ID PK\n"
+        "        C(20) NAME\n"
+        "    }\n";
+    static const char* const kChd3 =
+        "    AGMCHD {\n"
+        "        N(6) LINE\n"
+        "        N(6) PAR_ID FK\n"
+        "        N(6) KID\n"
+        "        N(8,2) AMT\n"
+        "        D WHEN\n"
+        "        L PAID\n"
+        "    }\n";
+    // Under ALL the lookup AGMLKP is drawn too, so KID becomes a foreign key.
+    static const char* const kChd4 =
+        "    AGMCHD {\n"
+        "        N(6) LINE\n"
+        "        N(6) PAR_ID FK\n"
+        "        N(6) KID FK\n"
+        "        N(8,2) AMT\n"
+        "        D WHEN\n"
+        "        L PAID\n"
+        "    }\n";
+    static const char* const kRest4 =
+        "    AGMSOLO {\n"
+        "        C(4) CODE\n"
+        "    }\n"
+        "    AGMLKP {\n"
+        "        N(6) KID PK\n"
+        "        C(10) LABEL\n"
+        "    }\n"
+        "    AGMNOTE {\n"
+        "        N(6) LINE\n"
+        "        C(10) TXT\n"
+        "    }\n";
+    static const char* const kRel = "    AGMPAR ||--o{ AGMCHD : \"ID = PAR_ID\"\n";
+    // Sorted by parent then child: AGMCHD->AGMLKP, AGMCHD->AGMNOTE, AGMPAR->AGMCHD.
+    // The first is a lookup (the child side is AGMLKP's PRIMARY), so the one
+    // side is AGMLKP; the second has no declared key and is drawn dotted.
+    static const char* const kRels4 =
+        "    AGMLKP ||--o{ AGMCHD : \"KID\"\n"
+        "    AGMCHD }o..o{ AGMNOTE : \"LINE (no declared key)\"\n"
+        "    AGMPAR ||--o{ AGMCHD : \"ID = PAR_ID\"\n";
+    const std::string file3 = std::string(kHead) + kPar + kChd3 + kRel;
+    const std::string file4 = std::string(kHead) + kPar + kChd4 + kRest4 + kRels4;
+
+    // The printed form is the file's lines, trimmed by the transcript reader,
+    // plus the agent's summary line.
+    auto printed = [](const std::string& file, const char* tail) {
+        std::vector<std::string> out;
+        std::istringstream in(file);
+        std::string l;
+        while (std::getline(in, l)) {
+            const auto a = l.find_first_not_of(' ');
+            out.push_back(a == std::string::npos ? std::string() : l.substr(a));
+        }
+        out.push_back(tail);
+        return out;
+    };
+    static constexpr std::array<const char*, 7> kT5 = {{
+        "AGENT MERMAID: MERMAID has no interactive mode yet (phase A2); give its arguments: AGENT MERMAID <alias> | ALL  [TO <file.mmd>].",
+        "AGENT MERMAID: no open table with alias 'NOSUCH'.",
+        "AGENT MERMAID: charts of table data are phase A2; A1 draws the ER diagram.",
+        "AGENT MERMAID: APPLY is for agents that change things; MERMAID only produces output.",
+        "AGENT MERMAID: TO needs a file name: AGENT MERMAID <alias> | ALL TO <file.mmd>.",
+        "AGENT CLEANUP: CLEANUP is proposed, not built yet (phase A3).",
+        "AGENT NOSUCH: no agent named 'NOSUCH'; AGENT LIST shows them."
+    }};
+    static constexpr std::array<const char*, 1> kT6 = {{
+        "AGENT LIST: 2 agent row(s) written to SYSAGENT.dbf"
+    }};
+    static constexpr std::array<const char*, 5> kT7 = {{
+        "AGENT_ID | CLASSES | EFFECT | STATUS",
+        "CLEANUP | - | CHANGE | proposed",
+        "MERMAID | INLINE | PRODUCE | active",
+        "2 row(s) selected.",
+        "SQLSEL: ORDER BY AGENT_ID ASC -- materialized sort over 2 matching row(s)."
+    }};
+    static constexpr std::array<const char*, 9> kT8 = {{
+        "MERMAID INLINE F OK 2",
+        "MERMAID INLINE F OK 5",
+        "MERMAID INTERACTIVE F REFUSED 0",
+        "MERMAID INLINE F REFUSED 0",
+        "MERMAID INLINE F REFUSED 0",
+        "MERMAID INLINE T REFUSED 0",
+        "MERMAID INLINE F REFUSED 0",
+        "CLEANUP INLINE F REFUSED 0",
+        "NOSUCH INLINE F REFUSED 0"
+    }};
+
+    if (!require_exact_transcript_block(transcript, "AGENT_MERMAID", "AGM-T1", kT1) ||
+        !require_exact_transcript_block(transcript, "AGENT_MERMAID", "AGM-T2", kT2) ||
+        !require_exact_transcript_block(transcript, "AGENT_MERMAID", "AGM-T5", kT5) ||
+        !require_exact_transcript_block(transcript, "AGENT_MERMAID", "AGM-T6", kT6) ||
+        !require_exact_transcript_block(transcript, "AGENT_MERMAID", "AGM-T7", kT7) ||
+        !require_exact_transcript_block(transcript, "AGENT_MERMAID", "AGM-T8", kT8)) {
+        return false;
+    }
+
+    struct Diagram { const char* marker; const std::string* file; const char* name; const char* tail; };
+    const Diagram diagrams[] = {
+        {"AGM-T3", &file3, "AGMPAR_er.mmd", "AGENT MERMAID: 2 table(s), 1 relation(s) written to AGMPAR_er.mmd"},
+        {"AGM-T4", &file4, "ALL_er.mmd",    "AGENT MERMAID: 5 table(s), 3 relation(s) written to ALL_er.mmd"},
+    };
+    for (const auto& d : diagrams) {
+        std::vector<std::string> actual;
+        std::string error;
+        if (!transcript_block(transcript, std::string(d.marker) + "-BEGIN",
+                              std::string(d.marker) + "-END", actual, error)) {
+            std::cout << "AGENT_MERMAID: FAIL -- " << error << "\n";
+            return false;
+        }
+        const std::vector<std::string> want = printed(*d.file, d.tail);
+        if (actual != want) {
+            std::cout << "AGENT_MERMAID: FAIL -- " << d.marker << " printed diagram differs (expected "
+                      << want.size() << " line(s), got " << actual.size() << ")\n";
+            for (std::size_t i = 0; i < want.size() && i < actual.size(); ++i) {
+                if (want[i] != actual[i]) {
+                    std::cout << "  expected: " << want[i] << "\n  actual  : " << actual[i] << "\n";
+                    break;
+                }
+            }
+            return false;
+        }
+        const std::filesystem::path p = cli::agents::home() / d.name;
+        std::ifstream f(p, std::ios::binary);
+        std::ostringstream body;
+        body << f.rdbuf();
+        if (!f || body.str() != *d.file) {
+            std::cout << "AGENT_MERMAID: FAIL -- " << d.marker << " file " << p.filename().string()
+                      << (f ? " differs from the expected Mermaid text byte for byte" : " was not written") << "\n";
+            return false;
+        }
+    }
+    std::cout << "AGENT_MERMAID: PASS -- registry, DESCRIBE AGENT, 2 diagrams (text and file), 7 refusals, SYSAGENT, 9 run-log rows\n";
+    return true;
+}
+
 bool validate_field_reports(const std::string& transcript)
 {
     // FIELDS: header, divider, one row per field.
@@ -8599,13 +8923,15 @@ bool validate_field_reports(const std::string& transcript)
         "10 RATE          B      8   0",
         "11 F2            F     10   3"
     }};
-    // STRUCT: title, column header, rows. CUSTOMER_NAME overflows the
-    // 12-cell name column and pushes its row right (recorded, not endorsed).
+    // STRUCT: title, column header, rows. CUSTOMER_NAME (13) is longer than
+    // the 12-cell name column, so it prints as its x64 descriptor token
+    // CUSTOMER_N and the row stays aligned (owner 2026-12-15; until then it
+    // overran the column).
     static constexpr std::array<const char*, 13> kT2 = {{
         "Fields (11)",
         "  #  Name          Type   Len   Dec",
         "   1  ID            N        6     0",
-        "   2  CUSTOMER_NAME  C       20     0",
+        "   2  CUSTOMER_N    C       20     0",
         "   3  GPA           N        4     2",
         "   4  BORN          D        8     0",
         "   5  OK            L        1     0",
@@ -8848,6 +9174,10 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_sqlsel_join_keyread(transcript);
         case RegressionValidator::SqlselPredicatesV1:
             return validate_sqlsel_predicates(transcript);
+        case RegressionValidator::SqlselStandardSqlV1:
+            return validate_sqlsel_standard_sql(transcript);
+        case RegressionValidator::SqlselJoinStreamV1:
+            return validate_sqlsel_join_stream(transcript);
         case RegressionValidator::SqlselJoinSubqueryV1:
             return validate_sqlsel_join_subquery(transcript);
         case RegressionValidator::SqlselDerivedV1:
@@ -8945,6 +9275,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_transform_picture(transcript);
         case RegressionValidator::FieldReportsV1:
             return validate_field_reports(transcript);
+        case RegressionValidator::AgentMermaidV1:
+            return validate_agent_mermaid(transcript);
         case RegressionValidator::DtschemaWriteV1:
             return validate_dtschema_write(transcript);
         case RegressionValidator::DtschemaEngineV1:
@@ -8975,6 +9307,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_index_bench(transcript);
         case RegressionValidator::BuildLmdbBulkV1:
             return validate_buildlmdb_bulk(transcript);
+        case RegressionValidator::LmdbMapGrowthV1:
+            return validate_lmdb_map_growth(transcript);
         case RegressionValidator::IdxOracleV1:
             return cli::idx_regression::validate_oracle(transcript);
         case RegressionValidator::IdxAlgoV1:

@@ -510,3 +510,18 @@ sections:
         script: ../wslrun.sh
         workdir: ..
         status: interactive
+      - id: launcher.start_ai
+        label: AI views + maintenance console (:3000)
+        kind: powershell_launcher
+        path: ../start-ai.ps1
+        status: interactive
+      - id: launcher.campus_status
+        label: Campus services status
+        kind: powershell_launcher
+        path: ../campus.ps1
+        status: interactive
+      - id: launcher.x64base_site_dev
+        label: 'x64base.com dev site (localhost:3000; needs D:\dev\x64base-site)'
+        kind: powershell_launcher
+        path: ../start-localhost.ps1
+        status: interactive

@@ -416,9 +416,9 @@ def load_checks():
             p = rel["parent_table"]
             on = " AND ".join(f"p.{x['parent']} = c.{x['child']}" for x in rel["on"])
             nn = " AND ".join(f"c.{x['child']} IS NOT NULL" for x in rel["on"])
-            # SQLSEL's correlated subqueries project bare columns (SELECT 1 is refused, measured 2026-12-12).
+            # The standard spelling; SELECT 1 was refused until OI-086 was fixed (2026-12-15).
             sql = (f"SELECT COUNT(*) FROM {t} c WHERE {nn} AND NOT EXISTS "
-                   f"(SELECT p.{rel['on'][0]['parent']} FROM {p} p WHERE {on})")
+                   f"(SELECT 1 FROM {p} p WHERE {on})")
             out.append((f"FK.{rel['name']}", f"orphans {t} -> {p}", "maybe", sql, sql))
         pk = S.DOCS[t]["x-tpce-derived"]["primary_key"]
         sql = (f"SELECT COUNT(*) FROM (SELECT {', '.join(pk)} FROM {t} GROUP BY {', '.join(pk)} "

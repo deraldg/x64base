@@ -1,0 +1,151 @@
+; ============================================================
+; AGENT MERMAID v1 -- AGENT OBJECTS, PHASE A1 (AIF-204, 2026-12-15)
+;
+; WHY THIS EXISTS. Agent objects are named, catalogued jobs called from code,
+; scripts, TALK or the GUI (owner rulings A-a..A-j, 2026-12-15 PT; design
+; docs/maintenance/lanes/agent_objects/AGENT_OBJECTS_SCOPING_V1.md). A1 builds
+; the registry, AGENT LIST, DESCRIBE AGENT, the SYSAGENT / SYSAGENTRUN tables
+; and the first agent, MERMAID: an ER diagram of open tables.
+;
+; WHAT IS ASSERTED. AgentMermaidV1 grades eight exact blocks:
+;   AGM-T1  AGENT LIST: MERMAID active, CLEANUP proposed (phase A3).
+;   AGM-T2  DESCRIBE AGENT MERMAID: the agent_v1 contract in words.
+;   AGM-T3  AGENT MERMAID AGMPAR: AGMPAR and the one table related to it
+;           (AGMCHD) are drawn, the rest are not; PK from the x64 header,
+;           types as the table states them (N(8,2), D, L), one relation line
+;           labelled parent key = child key.
+;   AGM-T4  AGENT MERMAID ALL: every open table and the three relations,
+;           sorted, each drawn from DECLARED keys only: parent side is the
+;           parent's PRIMARY (AGMPAR ||--o{ AGMCHD, FK PAR_ID); child side is
+;           the child's PRIMARY, a lookup (AGMLKP ||--o{ AGMCHD, FK KID);
+;           neither (AGMCHD }o..o{ AGMNOTE, dotted, "(no declared key)").
+;   AGM-T5  seven refusals, each naming why or the phase that brings it.
+;   AGM-T6  AGENT LIST AS TABLE writes SYSAGENT,
+;   AGM-T7  read back by SQLSEL.
+;   AGM-T8  the run log's last nine rows are the nine calls of T3-T5,
+;           refusals included: agent, class, APPLY flag, verdict, item count.
+;
+; NOT CLAIMED: charts of table data, interactive mode, SVG (A2); CLEANUP (A3);
+; the AGENT() function and TALK calling agents (A4). The .mmd text is valid
+; Mermaid by construction here; the cloud run also rendered it with
+; mermaid-cli 11 as an outside check, which this spec does not repeat.
+;
+; Disposable SANDBOX fixtures AGMPAR/AGMCHD/AGMSOLO/AGMLKP/AGMNOTE, erased at both ends.
+; Leaves TMP/agents/AGMPAR_er.mmd, ALL_er.mmd, SYSAGENT.dbf and appends to
+; TMP/agents/SYSAGENTRUN.dbf (gitignored). Mints no catalog row.
+; ============================================================
+SET ECHO OFF
+STOP_ON_ERROR OFF
+
+SET PATH DBF dbf/sandbox
+SET PATH INDEXES indexes/sandbox
+SET PATH LMDB lmdb/sandbox
+WORKSPACE CLOSE ALL
+ERASE AGMPAR CONFIRM
+ERASE AGMCHD CONFIRM
+ERASE AGMSOLO CONFIRM
+ERASE AGMLKP CONFIRM
+ERASE AGMNOTE CONFIRM
+
+FORMULA "AGENT-MERMAID-REGRESSION-BEGIN"
+
+SELECT 1
+CREATE X64 AGMPAR (ID N(6,0), NAME C(20))
+SET UNIQUE FIELD ID PRIMARY
+APPEND
+REPLACE NAME WITH "Ada"
+
+SELECT 2
+CREATE X64 AGMCHD (LINE N(6,0), PAR_ID N(6,0), KID N(6,0), AMT N(8,2), WHEN D, PAID L)
+APPEND
+REPLACE LINE WITH 1
+REPLACE PAR_ID WITH 1
+REPLACE AMT WITH 12.5
+
+SELECT 3
+CREATE X64 AGMSOLO (CODE C(4))
+
+SELECT 4
+CREATE X64 AGMLKP (KID N(6,0), LABEL C(10))
+SET UNIQUE FIELD KID PRIMARY
+
+SELECT 5
+CREATE X64 AGMNOTE (LINE N(6,0), TXT C(10))
+
+REL ADD AGMPAR AGMCHD ON ID TO PAR_ID
+REL ADD AGMCHD AGMLKP ON KID
+REL ADD AGMCHD AGMNOTE ON LINE
+
+FORMULA "AGM-T1-BEGIN"
+AGENT LIST
+FORMULA "AGM-T1-END"
+
+FORMULA "AGM-T2-BEGIN"
+DESCRIBE AGENT MERMAID
+FORMULA "AGM-T2-END"
+
+FORMULA "AGM-T3-BEGIN"
+AGENT MERMAID AGMPAR
+FORMULA "AGM-T3-END"
+
+FORMULA "AGM-T4-BEGIN"
+AGENT MERMAID ALL
+FORMULA "AGM-T4-END"
+
+FORMULA "AGM-T5-BEGIN"
+AGENT MERMAID
+AGENT MERMAID NOSUCH
+AGENT MERMAID AGMPAR BY NAME
+AGENT MERMAID AGMPAR APPLY
+AGENT MERMAID AGMPAR TO
+AGENT CLEANUP TEMP
+AGENT NOSUCH X
+FORMULA "AGM-T5-END"
+
+FORMULA "AGM-T6-BEGIN"
+AGENT LIST AS TABLE
+FORMULA "AGM-T6-END"
+
+SET PATH DBF tmp/agents
+SELECT 6
+USE SYSAGENT
+FORMULA "AGM-T7-BEGIN"
+SQLSEL SELECT AGENT_ID, CLASSES, EFFECT, STATUS FROM SYSAGENT ORDER BY AGENT_ID
+FORMULA "AGM-T7-END"
+
+SELECT 7
+USE SYSAGENTRUN
+SET TALK OFF
+GO BOTTOM
+SKIP -8
+FORMULA "AGM-T8-BEGIN"
+? TRIM(AGENT) + " " + TRIM(CLASS) + " " + APPLY + " " + TRIM(VERDICT) + " " + LTRIM(STR(ITEMS))
+SKIP
+? TRIM(AGENT) + " " + TRIM(CLASS) + " " + APPLY + " " + TRIM(VERDICT) + " " + LTRIM(STR(ITEMS))
+SKIP
+? TRIM(AGENT) + " " + TRIM(CLASS) + " " + APPLY + " " + TRIM(VERDICT) + " " + LTRIM(STR(ITEMS))
+SKIP
+? TRIM(AGENT) + " " + TRIM(CLASS) + " " + APPLY + " " + TRIM(VERDICT) + " " + LTRIM(STR(ITEMS))
+SKIP
+? TRIM(AGENT) + " " + TRIM(CLASS) + " " + APPLY + " " + TRIM(VERDICT) + " " + LTRIM(STR(ITEMS))
+SKIP
+? TRIM(AGENT) + " " + TRIM(CLASS) + " " + APPLY + " " + TRIM(VERDICT) + " " + LTRIM(STR(ITEMS))
+SKIP
+? TRIM(AGENT) + " " + TRIM(CLASS) + " " + APPLY + " " + TRIM(VERDICT) + " " + LTRIM(STR(ITEMS))
+SKIP
+? TRIM(AGENT) + " " + TRIM(CLASS) + " " + APPLY + " " + TRIM(VERDICT) + " " + LTRIM(STR(ITEMS))
+SKIP
+? TRIM(AGENT) + " " + TRIM(CLASS) + " " + APPLY + " " + TRIM(VERDICT) + " " + LTRIM(STR(ITEMS))
+FORMULA "AGM-T8-END"
+SET TALK ON
+SET PATH DBF dbf/sandbox
+
+REL CLEAR ALL
+WORKSPACE CLOSE ALL
+ERASE AGMPAR CONFIRM
+ERASE AGMCHD CONFIRM
+ERASE AGMSOLO CONFIRM
+ERASE AGMLKP CONFIRM
+ERASE AGMNOTE CONFIRM
+
+FORMULA "AGENT-MERMAID-REGRESSION-END"
