@@ -152,7 +152,7 @@ projects:
     status: active_beta
     root: D:/code/ccode
     owner_repo: deraldg/x64base
-    lanes: [engine, cli, export_sdf, ddl_schema_pdlc, sql_family, x32_traditional_xbase_support, dotscript, help, selfdoc, contracts, gui, arctictalk_tui_workbench, retro_launchpad, maintenance, memo, legacy_memo_files_vfp_dbase, moodle_command, canvas_command, m365_command, index_object]
+    lanes: [engine, cli, export_sdf, ddl_schema_pdlc, sql_family, x32_traditional_xbase_support, dotscript, help, selfdoc, contracts, gui, arctictalk_tui_workbench, retro_launchpad, maintenance, memo, legacy_memo_files_vfp_dbase, moodle_command, canvas_command, m365_command, index_object, agent_objects]
     docs:
       - README.md
       - AI_PORTAL.md
@@ -177,6 +177,7 @@ projects:
       - docs/maintenance/GENERAL_FIELD_FPT_READS_SCOPING_V1.md
       - docs/maintenance/BPTREE_REUSE_IDX_MINIDB_SCOPING_V1.md
       - docs/maintenance/INDEX_OBJECT_DESIGN_NOTE_V1.md
+      - docs/maintenance/lanes/agent_objects/AGENT_OBJECTS_SCOPING_V1.md
       - docs/maintenance/INDEX_CONTRACT_SUITE_PLAN_V1.md
     related_aif_legacy_memo_files: >-
       AIF-180 (claimed 2026-12-04, lane legacy_memo_files_vfp_dbase): VFP and
