@@ -256,6 +256,7 @@ enum class RegressionValidator {
     RelSaveLoadV1,       // 2026-12-08 health check: REL SAVE/LOAD had no spec
     DescribeV1,          // 2026-12-14 self-describing objects D1: DESCRIBE
     DescribeStoredV1,    // 2026-12-14 self-describing objects D2: stored display properties
+    FieldReportsV1,      // 2026-12-14 self-describing objects U1: field-list report goldens
     BulkNumericV1,       // 2026-12-08 IMPORT/COPY/SORT numeric gate
     CnxVdiskV1,          // 2026-12-08 DEV-43 F7: CNX on the vdisk
     CnxAddtagV1,         // 2026-12-08 DEV-43 F8: ADDTAG on a built container
@@ -402,7 +403,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 151> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 152> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -1595,6 +1596,15 @@ constexpr std::array<RegressionSpec, 151> kRegressionSpecs{{
         false,
         RegressionValidator::DescribeStoredV1,
         true    // DESCRIBE lines are cli::cmdout; DDL and SMARTLIST are std::cout
+    },
+    {
+        "FIELD_REPORTS",
+        "field_reports_regression.dts",
+        "FIELD-LIST REPORT GOLDENS, SELF-DESCRIBING OBJECTS PHASE U1 (2026-12-14, owner rulings U-a..U-h: \"yes on all, but protect our code\"). Phase U moves the old field-list reports onto the shared DESCRIBE fact layer (cli::fielddisp::describe_fields); ruling U-a says their printed text must not change. FieldReportsV1 records that text BEFORE the move and grades it RAW -- leading and trailing spaces and blank lines count, only a carriage return and the CLI prompt prefix are removed: FIELDS header, divider and rows (FR-T1), STRUCT title, header and rows (FR-T2), and DBAREA's Fields section from its title to the closing divider (FR-T3), over one X64 table holding C N D L M T I Y B F, a nullable field, a PRIMARY field and a 13-character name. RECORDED AS IS, NOT ENDORSED: STRUCT's 12-cell name column is overrun by CUSTOMER_NAME; DBAREA prints T I Y B F as Other; FIELDS' header does not follow its name width. Fixing any of these is a separate owner decision and changes this spec with it. NOT CLAIMED: path, workspace and index lines (machine-specific), TUI RECORDVIEW (no TUI in a script run), FIELDMGR SHOW (engine core, U-g). Disposable SANDBOX FRFIX erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::FieldReportsV1,
+        true    // FIELDS rows and DBAREA are std::cout; titles are cli::cmdout
     },
     {
         "BULKNUM",
@@ -8356,6 +8366,135 @@ bool validate_describe_stored(const std::string& transcript)
     return true;
 }
 
+// 2026-12-14 self-describing objects phase U (rulings U-a..U-h). Golden text of
+// the field-list reports, recorded BEFORE they move onto describe_fields, so
+// the move is graded against it (U-a: text unchanged). Compared RAW: only a
+// carriage return and the CLI's ". " prompt prefix are removed, so a column
+// that shifts by one space, a lost trailing pad or a new blank line goes red.
+namespace {
+bool field_reports_raw_block(const std::string& transcript, const char* marker,
+                             std::vector<std::string>& out)
+{
+    const std::string b = std::string(marker) + "-BEGIN";
+    const std::string e = std::string(marker) + "-END";
+    const std::size_t at = transcript.find(b);
+    if (at == std::string::npos) return false;
+    const std::size_t body = transcript.find('\n', at);
+    if (body == std::string::npos) return false;
+    const std::size_t end = transcript.find(e, body + 1);
+    if (end == std::string::npos) return false;
+    std::istringstream in(transcript.substr(body + 1, end - body - 1));
+    std::string l;
+    while (std::getline(in, l)) {
+        if (!l.empty() && l.back() == '\r') l.pop_back();
+        while (l.size() >= 2 && l[0] == '.' && l[1] == ' ') l.erase(0, 2);
+        out.push_back(l);
+    }
+    // The last line is the prompt that echoed the END marker's FORMULA.
+    while (!out.empty() && (out.back().empty() || out.back() == ".")) out.pop_back();
+    return true;
+}
+
+template <std::size_t N>
+bool field_reports_compare(const std::string& transcript, const char* marker,
+                           const char* anchor, const std::array<const char*, N>& want)
+{
+    std::vector<std::string> got;
+    if (!field_reports_raw_block(transcript, marker, got)) {
+        std::cout << "FIELD_REPORTS: FAIL -- markers " << marker << "-BEGIN/END not found\n";
+        return false;
+    }
+    std::size_t from = 0;
+    if (anchor) {
+        while (from < got.size() && got[from] != anchor) ++from;
+        if (from == got.size()) {
+            std::cout << "FIELD_REPORTS: FAIL -- " << marker << " has no line '" << anchor << "'\n";
+            return false;
+        }
+    }
+    for (std::size_t i = 0; i < N; ++i) {
+        const std::size_t j = from + i;
+        const std::string have = j < got.size() ? got[j] : std::string("<missing>");
+        if (have != want[i]) {
+            std::cout << "FIELD_REPORTS: FAIL -- " << marker << " line " << (i + 1) << " differs\n"
+                      << "  expected: [" << want[i] << "]\n"
+                      << "  actual  : [" << have << "]\n";
+            return false;
+        }
+    }
+    return true;
+}
+} // namespace
+
+bool validate_field_reports(const std::string& transcript)
+{
+    // FIELDS: header, divider, one row per field.
+    static constexpr std::array<const char*, 13> kT1 = {{
+        "# Name Type Len Dec",
+        "- ---- ---- --- ---",
+        " 1 ID            N      6   0",
+        " 2 CUSTOMER_NAME C     20   0",
+        " 3 GPA           N      4   2",
+        " 4 BORN          D      8   0",
+        " 5 OK            L      1   0",
+        " 6 STAMP         T      8   0",
+        " 7 QTY           I      4   0",
+        " 8 NOTES         M      8   0",
+        " 9 PRICE         Y      8   4",
+        "10 RATE          B      8   0",
+        "11 F2            F     10   3"
+    }};
+    // STRUCT: title, column header, rows. CUSTOMER_NAME overflows the
+    // 12-cell name column and pushes its row right (recorded, not endorsed).
+    static constexpr std::array<const char*, 13> kT2 = {{
+        "Fields (11)",
+        "  #  Name          Type   Len   Dec",
+        "   1  ID            N        6     0",
+        "   2  CUSTOMER_NAME  C       20     0",
+        "   3  GPA           N        4     2",
+        "   4  BORN          D        8     0",
+        "   5  OK            L        1     0",
+        "   6  STAMP         T        8     0",
+        "   7  QTY           I        4     0",
+        "   8  NOTES         M        8     0",
+        "   9  PRICE         Y        8     4",
+        "  10  RATE          B        8     0",
+        "  11  F2            F       10     3"
+    }};
+    // DBAREA, Fields section only (the rest names paths and workspace handles).
+    // T I Y B F print as "Other" and rows keep their trailing pad (recorded,
+    // not endorsed).
+    static constexpr std::array<const char*, 16> kT3 = {{
+        "Fields",
+        "-------------",
+        "#    Name              Type      Len     Dec",
+        "-------------------------------------------------",
+        "1    ID                Numeric   6       0       ",
+        "2    CUSTOMER_NAME     Character 20      0       ",
+        "3    GPA               Numeric   4       2       ",
+        "4    BORN              Date      8       0       ",
+        "5    OK                Logical   1       0       ",
+        "6    STAMP             Other     8       0       ",
+        "7    QTY               Other     4       0       ",
+        "8    NOTES             Memo      8       0       ",
+        "9    PRICE             Other     8       4       ",
+        "10   RATE              Other     8       0       ",
+        "11   F2                Other     10      3       ",
+        "============================================================"
+    }};
+
+    const bool t1 = field_reports_compare(transcript, "FR-T1", nullptr, kT1);
+    const bool t2 = field_reports_compare(transcript, "FR-T2", nullptr, kT2);
+    const bool t3 = field_reports_compare(transcript, "FR-T3", "Fields", kT3);
+    const bool ok = t1 && t2 && t3;
+    std::cout << "FIELD_REPORTS: FIELDS " << (t1 ? "exact" : "DIFFERS")
+              << ", STRUCT " << (t2 ? "exact" : "DIFFERS")
+              << ", DBAREA " << (t3 ? "exact" : "DIFFERS") << "\n";
+    std::cout << "FIELD_REPORTS: " << (ok ? "PASS" : "FAIL") << "\n";
+    return ok;
+}
+
+
 bool validate_rel_save_load(const std::string& transcript)
 {
     static constexpr std::array<const char*, 8> kT1 = {{
@@ -8647,6 +8786,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_describe(transcript);
         case RegressionValidator::DescribeStoredV1:
             return validate_describe_stored(transcript);
+        case RegressionValidator::FieldReportsV1:
+            return validate_field_reports(transcript);
         case RegressionValidator::DtschemaWriteV1:
             return validate_dtschema_write(transcript);
         case RegressionValidator::DtschemaEngineV1:

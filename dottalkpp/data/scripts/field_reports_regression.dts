@@ -1,0 +1,62 @@
+; ============================================================
+; FIELD_REPORTS -- GOLDEN TRANSCRIPTS FOR THE FIELD-LIST REPORTS (2026-12-14)
+;
+; WHY THIS EXISTS. Self-describing objects phase U (owner rulings U-a..U-h,
+; 2026-12-14: "yes on all, but protect our code") moves the old field-list
+; reports onto the shared DESCRIBE fact layer (cli::fielddisp::describe_fields).
+; Ruling U-a: their printed text must not change. This spec records that text
+; BEFORE the switch, so the switch is graded against it.
+;
+; WHAT IS ASSERTED. FieldReportsV1 compares the field rows of three reports
+; RAW -- leading and trailing spaces and blank lines count; only a carriage
+; return and the CLI's ". " prompt prefix are removed:
+;   FR-T1  FIELDS             header, divider, 11 rows
+;   FR-T2  STRUCT             title, header, 11 rows
+;   FR-T3  DBAREA             the Fields section: title to closing divider
+; One table holds every common type, a nullable field, a PRIMARY field and a
+; name longer than STRUCT's 12-cell column.
+;
+; RECORDED AS IS, NOT ENDORSED. Three defects are part of today's text and are
+; graded as they print, because U-a forbids changing them inside phase U:
+;   - STRUCT's name column is 12 cells; CUSTOMER_NAME pushes its row right.
+;   - DBAREA names only C N D L M; T I Y B F print as "Other".
+;   - FIELDS' header is fixed text and does not follow the name column width.
+; Fixing any of them is a separate owner decision; this spec then changes with it.
+;
+; NOT CLAIMED: path, workspace and index lines (machine-specific), TUI
+; RECORDVIEW (no TUI in a script run), FIELDMGR SHOW (engine core, U-g).
+;
+; Disposable SANDBOX fixture FRFIX, erased at both ends. Mints no catalog row.
+; ============================================================
+SET ECHO OFF
+STOP_ON_ERROR OFF
+
+SET PATH DBF dbf/sandbox
+SET PATH INDEXES indexes/sandbox
+SET PATH LMDB lmdb/sandbox
+WORKSPACE CLOSE ALL
+ERASE FRFIX CONFIRM
+
+FORMULA "FIELD-REPORTS-REGRESSION-BEGIN"
+
+SELECT 1
+CREATE X64 FRFIX (ID N(6,0), CUSTOMER_NAME C(20), GPA N(4,2) NULL, BORN D, OK L, STAMP T, QTY I, NOTES M, PRICE Y, RATE B(4), F2 F(10,3))
+SET UNIQUE FIELD ID PRIMARY
+
+FORMULA "FR-T1-BEGIN"
+FIELDS
+FORMULA "FR-T1-END"
+
+FORMULA "FR-T2-BEGIN"
+STRUCT
+FORMULA "FR-T2-END"
+
+FORMULA "FR-T3-BEGIN"
+DBAREA
+FORMULA "FR-T3-END"
+
+FORMULA "FIELD-REPORTS-REGRESSION-END"
+
+USE
+WORKSPACE CLOSE ALL
+ERASE FRFIX CONFIRM
