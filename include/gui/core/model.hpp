@@ -307,12 +307,24 @@ struct TableColumn {
     std::string caption;
     std::string align {"left"};
     std::string hint_prov;
+    // Stored display properties (DESCRIBE D2, applied here in phase U4,
+    // AIF-201): what the table's database says, when it says anything.
+    // `format` is a TRANSFORM() picture (cli/picture.hpp); `formatted` values
+    // already have it applied, see TableRow::display_values. Empty = none.
+    std::string caption_msgid;
+    std::string format;
+    bool hidden {false};
+    std::string help;
 };
 
 struct TableRow {
     std::uint64_t record_number {0};
     bool deleted {false};
     std::vector<std::string> values;
+    // The same cells as a user interface shows them (phase U4, AIF-201): a
+    // column with a stored format has it applied through RecordView::formatted
+    // (one formatter, cli/picture.hpp); any other column carries its raw value.
+    std::vector<std::string> display_values;
 };
 
 struct TableSnapshot {
