@@ -165,6 +165,8 @@
 #include <utility>
 #include <vector>
 
+#include <nlohmann/json.hpp>
+
 #include "common/path_state.hpp"
 #include "dottalk/dtschema.hpp"      // DTSCHEMA 4: DTSCHEMA_WRITE reads saved headers
 #include "cli/path_resolver.hpp"
@@ -252,6 +254,7 @@ enum class RegressionValidator {
     DotscriptOutV1,      // 2026-12-06 DOTSCRIPT OUT full transcript
     TuptalkV1,           // 2026-12-08 health check: TUPTALK had no spec
     RelSaveLoadV1,       // 2026-12-08 health check: REL SAVE/LOAD had no spec
+    DescribeV1,          // 2026-12-14 self-describing objects D1: DESCRIBE
     BulkNumericV1,       // 2026-12-08 IMPORT/COPY/SORT numeric gate
     CnxVdiskV1,          // 2026-12-08 DEV-43 F7: CNX on the vdisk
     CnxAddtagV1,         // 2026-12-08 DEV-43 F8: ADDTAG on a built container
@@ -398,7 +401,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 149> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 150> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -1573,6 +1576,15 @@ constexpr std::array<RegressionSpec, 149> kRegressionSpecs{{
         false,
         RegressionValidator::RelSaveLoadV1,
         true    // REL messages are cli::cmdout lines
+    },
+    {
+        "DESCRIBE",
+        "describe_regression.dts",
+        "DESCRIBE, SELF-DESCRIBING OBJECTS PHASE D1 (2026-12-14, owner rulings D-a..D-l). DESCRIBE reports what an open table says about itself for a user interface: FACTS (name, type, length, decimals, nullable, primary) that nothing may override, and HINTS (display width in character cells, alignment, caption) each tagged with the rule it came from. DescribeV1 grades the TEXT report exactly (DS-T1): a DateTime stored in 8 bytes displays 14 and an Integer stored in 4 displays 11, a nullable N(4,2) widens to the six-cell .NULL. marker, numbers align right, and PRIMARY is read from the x64 header; the describe_v1 JSON document (DS-T2) is PARSED and compared whole to the expected document, keys in contract order, so a reordered or renamed key goes red; five refusals each name the phase that brings the feature (DS-T3: AS TABLE D2, FIT D3, FUNCTION D4, an unknown alias, an unknown form); and LIST's projection path now shows a DateTime whole (DS-T4). Before D1 that path sized the column from the stored length and cut the value to 8 characters -- the AIF-197 fix had reached the full-row path only. Both LIST paths, DESCRIBE and the GUI snapshot now take the value width from one function, cli::fielddisp. NOT CLAIMED: stored captions, formats and domains (D2), AS TABLE, FIT, non-table objects, and the GUI snapshot's hints (no GUI in a script run). Disposable SANDBOX DSCFIX erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::DescribeV1,
+        true    // DESCRIBE lines are cli::cmdout; SMARTLIST is std::cout
     },
     {
         "BULKNUM",
@@ -8082,6 +8094,111 @@ bool validate_cnx_ramload(const std::string& transcript)
     return ok && markers;
 }
 
+// 2026-12-14 self-describing objects D1. The TEXT report and the refusals are
+// graded line for line; the JSON document is PARSED and compared whole, so the
+// grade is about the contract (keys, order, values) and not about indentation.
+bool validate_describe(const std::string& transcript)
+{
+    static constexpr std::array<const char*, 12> kT1 = {{
+        "DESCRIBE DSCFIX  (describe_v1)",
+        "kind: table  file: DSCFIX.dbf  records: 1  fields: 7",
+        "#  FIELD  TYPE   LEN DEC  NULL  KEY      WIDTH  ALIGN  CAPTION",
+        "1  ID     N        6   0  no    PRIMARY      6  right  ID",
+        "2  NAME   C       20   0  no    -           20  left   NAME",
+        "3  GPA    N        4   2  yes   -            6  right  GPA",
+        "4  BORN   D        8   0  no    -            8  left   BORN",
+        "5  OK     L        1   0  no    -            1  left   OK",
+        "6  STAMP  T        8   0  no    -           14  left   STAMP",
+        "7  QTY    I        4   0  no    -           11  right  QTY",
+        "hints from: derived:length derived:type_numeric default:name derived:type_text derived:nullable_marker derived:type_T_displays_14 derived:type_I_displays_11",
+        "stored display properties: none (phase D2)"
+    }};
+    static constexpr std::array<const char*, 5> kT3 = {{
+        "DESCRIBE: AS TABLE is not available yet (phase D2 of the describe contract).",
+        "DESCRIBE: FIT is not available yet (phase D3 of the describe contract).",
+        "DESCRIBE: FUNCTION objects are not described yet (phase D4); D1 describes open tables.",
+        "DESCRIBE: no open table with alias 'NOSUCH'.",
+        "DESCRIBE: unknown output form 'XML'; use AS JSON or AS TEXT."
+    }};
+    // The DateTime column is 14 wide and the value is whole. Before D1 this
+    // path printed `20261214` under an 8-wide STAMP header.
+    static constexpr std::array<const char*, 3> kT4 = {{
+        "RECNO ID       STAMP",
+        "1        1 20261214183000",
+        "1 record(s) listed (limit 20). Use SMARTLIST ALL to show more."
+    }};
+
+    if (!require_exact_transcript_block(transcript, "DESCRIBE", "DS-T1", kT1) ||
+        !require_exact_transcript_block(transcript, "DESCRIBE", "DS-T3", kT3) ||
+        !require_exact_transcript_block(transcript, "DESCRIBE", "DS-T4", kT4)) {
+        return false;
+    }
+
+    std::vector<std::string> lines;
+    std::string error;
+    if (!transcript_block(transcript, "DS-T2-BEGIN", "DS-T2-END", lines, error)) {
+        std::cout << "DESCRIBE: FAIL -- " << error << "\n";
+        return false;
+    }
+    std::string text;
+    for (const auto& l : lines) text += l + "\n";
+
+    // One field per row: name, type, length, decimals, nullable, primary,
+    // width, width rule, align, align rule.
+    struct F { const char* n; const char* t; int len; int dec; bool nul; bool pk;
+               int w; const char* wp; const char* al; const char* ap; };
+    static constexpr F kFields[] = {
+        {"ID",    "N",  6, 0, false, true,   6, "derived:length",             "right", "derived:type_numeric"},
+        {"NAME",  "C", 20, 0, false, false, 20, "derived:length",             "left",  "derived:type_text"},
+        {"GPA",   "N",  4, 2, true,  false,  6, "derived:nullable_marker",    "right", "derived:type_numeric"},
+        {"BORN",  "D",  8, 0, false, false,  8, "derived:length",             "left",  "derived:type_text"},
+        {"OK",    "L",  1, 0, false, false,  1, "derived:length",             "left",  "derived:type_text"},
+        {"STAMP", "T",  8, 0, false, false, 14, "derived:type_T_displays_14", "left",  "derived:type_text"},
+        {"QTY",   "I",  4, 0, false, false, 11, "derived:type_I_displays_11", "right", "derived:type_numeric"}
+    };
+    using nlohmann::ordered_json;
+    ordered_json expected;
+    expected["describe"] = "describe_v1";
+    expected["object"] = ordered_json{{"kind", "table"}, {"alias", "DSCFIX"},
+                                      {"file", "DSCFIX.dbf"}, {"records", 1}};
+    expected["fields"] = ordered_json::array();
+    int ordinal = 0;
+    for (const F& f : kFields) {
+        ordered_json o;
+        o["ordinal"] = ++ordinal;
+        o["name"] = f.n;
+        o["type"] = f.t;
+        o["length"] = f.len;
+        o["decimals"] = f.dec;
+        o["nullable"] = f.nul;
+        o["primary"] = f.pk;
+        o["display_width"] = ordered_json{{"value", f.w}, {"prov", f.wp}};
+        o["align"] = ordered_json{{"value", f.al}, {"prov", f.ap}};
+        o["caption"] = ordered_json{{"value", f.n}, {"prov", "default:name"}};
+        expected["fields"].push_back(std::move(o));
+    }
+
+    ordered_json actual;
+    try {
+        actual = ordered_json::parse(text);
+    } catch (const std::exception& e) {
+        std::cout << "DESCRIBE: FAIL -- DS-T2 is not valid JSON: " << e.what() << "\n";
+        return false;
+    }
+    // ordered_json compares objects as ordered sequences, so a key moved out of
+    // contract order fails here as surely as a wrong value.
+    if (actual != expected) {
+        std::cout << "DESCRIBE: FAIL -- DS-T2 JSON differs from the describe_v1 document\n"
+                  << "  expected: " << expected.dump() << "\n"
+                  << "  actual:   " << actual.dump() << "\n";
+        return false;
+    }
+
+    std::cout << "DESCRIBE: PASS -- text report, five refusals and the LIST projection exact; "
+                 "the describe_v1 JSON parsed and equal to the expected document in contract order.\n";
+    return true;
+}
+
 bool validate_rel_save_load(const std::string& transcript)
 {
     static constexpr std::array<const char*, 8> kT1 = {{
@@ -8369,6 +8486,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_tuptalk(transcript);
         case RegressionValidator::RelSaveLoadV1:
             return validate_rel_save_load(transcript);
+        case RegressionValidator::DescribeV1:
+            return validate_describe(transcript);
         case RegressionValidator::DtschemaWriteV1:
             return validate_dtschema_write(transcript);
         case RegressionValidator::DtschemaEngineV1:

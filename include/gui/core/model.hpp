@@ -297,8 +297,16 @@ struct WorkspaceModel {
 struct TableColumn {
     std::string name;
     char type {'C'};
-    int width {0};
+    int width {0};          // STORED length: a fact (the "T(8,0)" label reads it)
     int decimals {0};
+    // Display hints from the engine's self-description (cli::fielddisp, DESCRIBE
+    // phase D1, 2026-12-14). Character cells, never pixels. A renderer should
+    // size and align from these rather than working them out again; `hint_prov`
+    // says they are derived/default until stored display properties exist (D2).
+    int display_width {0};
+    std::string caption;
+    std::string align {"left"};
+    std::string hint_prov;
 };
 
 struct TableRow {

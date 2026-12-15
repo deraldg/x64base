@@ -1,0 +1,30 @@
+AIF-201 self-describing objects D1 -- cloud Linux proof (2026-12-14 PT)
+Platform: Linux cloud container, g++ 13.3, Ninja Release, DOTTALK_INDEX_MODE=LMDB, DOTTALK_PRODUCT=DEVELOPMENT. NOT the Windows/MSVC authority.
+Base: origin/development 2690958 + branch claude/describe-d1 (uncommitted at run time).
+
+1. REGRESSION RUN DESCRIBE: PASS (twice, before and after the negative control).
+2. Negative control: cmd_smartlist.cpp projection width reverted to the stored length -> DESCRIBE: FAIL
+   DS-T4 line 2 mismatch / expected: 1        1 20261214183000 / actual  : 1        1 20261214
+   Restored -> PASS. The projection-path DateTime truncation is real on the base and fixed by D1.
+3. REGRESSION CURATED SUITE, base binary vs D1 binary, same data root, same container:
+   base: specs 39, passed 24, FAILED 15. D1: specs 39, passed 24, FAILED 15. Identical FAILED lists:
+   INDEX_X32 RELJOIN SQLSEL_JOIN_EDGES SQLSEL_LEFT_JOIN SQLSEL_JOIN_FAMILY WORKSPACE_SCOPE USE_ARGS NAME_AMBIG
+   WSMULTI WSLADDER RELSCOPE2 MWXSHAKE OPENJOIN NULL_CONVERT METAREPORT
+   These are environmental in this container (e.g. 'Open failed: file does not exist: .../dbf/sandbox/wspar.dbf',
+   case-sensitive paths, missing untracked fixtures) and are NOT introduced by D1. Windows run is the authority.
+
+DS-T1 TEXT report as measured:
+DS-T1-BEGIN
+DESCRIBE DSCFIX  (describe_v1)
+  kind: table  file: DSCFIX.dbf  records: 1  fields: 7
+     #  FIELD  TYPE   LEN DEC  NULL  KEY      WIDTH  ALIGN  CAPTION
+     1  ID     N        6   0  no    PRIMARY      6  right  ID
+     2  NAME   C       20   0  no    -           20  left   NAME
+     3  GPA    N        4   2  yes   -            6  right  GPA
+     4  BORN   D        8   0  no    -            8  left   BORN
+     5  OK     L        1   0  no    -            1  left   OK
+     6  STAMP  T        8   0  no    -           14  left   STAMP
+     7  QTY    I        4   0  no    -           11  right  QTY
+  hints from: derived:length derived:type_numeric default:name derived:type_text derived:nullable_marker derived:type_T_displays_14 derived:type_I_displays_11
+  stored display properties: none (phase D2)
+DS-T1-END

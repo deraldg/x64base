@@ -8,6 +8,7 @@
 // status: supported
 
 #include "gui/core/gui_runtime_adapter.hpp"
+#include "cli/field_display.hpp"
 #include "xbase/workspace_membership.hpp"   // an area knows its workspace (AIF-078)
 
 #include "cli/order_iterator.hpp"
@@ -213,13 +214,20 @@ TableSnapshot gui_snapshot_from_dbarea(AreaId area_id,
 
         const auto& fields = area.fields();
         snapshot.columns.reserve(fields.size());
-        for (const auto& field : fields) {
-            snapshot.columns.push_back(TableColumn{
-                field.name,
-                field.type,
-                static_cast<int>(field.length),
-                static_cast<int>(field.decimals)
-            });
+        for (std::size_t i = 0; i < fields.size(); ++i) {
+            const auto& field = fields[i];
+            TableColumn column;
+            column.name = field.name;
+            column.type = field.type;
+            column.width = static_cast<int>(field.length);
+            column.decimals = static_cast<int>(field.decimals);
+            // The same self-description DESCRIBE prints (phase D1).
+            const auto d = cli::fielddisp::describe_field(area, static_cast<int>(i + 1));
+            column.display_width = d.display_width;
+            column.caption = d.caption;
+            column.align = d.align;
+            column.hint_prov = d.display_width_prov + " " + d.align_prov + " " + d.caption_prov;
+            snapshot.columns.push_back(std::move(column));
         }
 
         const std::uint64_t total = area.recCount64();
