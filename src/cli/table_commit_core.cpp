@@ -292,9 +292,22 @@ struct RecordLockGuard {
     std::uint64_t  recno = 0;
     bool           held  = false;
 
-    RecordLockGuard(xbase::DbArea& value, std::uint64_t rn, std::string* err)
+    // COVERED BY THE TABLE LOCK (owner choice 2026-12-15, "Yes, skip them").
+    // When this process already holds the table lock, no other owner can take
+    // ANY record lock on the table: try_lock_record() refuses a foreign table
+    // lock before it publishes and again after (table_lock_allows_owner, both
+    // sides of the publication race). A per-row lock file then protects
+    // nothing and costs a create, an fsync, a link, a directory scan and an
+    // unlink per row -- measured on cloud Linux, 2,008 fsyncs for a 2,000-row
+    // SQLSEL INSERT, and the largest single cost of that commit on Windows.
+    // So the guard takes no file and reports ok(); release() has nothing to do.
+    bool covered = false;
+
+    RecordLockGuard(xbase::DbArea& value, std::uint64_t rn, std::string* err,
+                    bool table_lock_held = false)
         : area(&value), recno(rn)
     {
+        if (table_lock_held) { covered = true; return; }
         held = xbase::locks::try_lock_record(value, rn, err);
     }
 
@@ -308,7 +321,7 @@ struct RecordLockGuard {
         xbase::locks::unlock_record(*area, recno);
     }
 
-    bool ok() const noexcept { return held; }
+    bool ok() const noexcept { return held || covered; }
 
     RecordLockGuard(const RecordLockGuard&)            = delete;
     RecordLockGuard& operator=(const RecordLockGuard&) = delete;
@@ -378,7 +391,8 @@ static bool parse_whole_number(const std::string& v, long long& out) {
 }
 
 static bool apply_one_recno(xbase::DbArea& A, const Agg& agg, bool talk,
-                            bool maintain_index, CommitKeyCounter* kc = nullptr) {
+                            bool maintain_index, CommitKeyCounter* kc = nullptr,
+                            bool table_lock_held = false) {
     // THE STAGED NUMBER IS A BUFFER KEY, NOT AN ADDRESS (OWNER RULING 2026-09-19,
     // OI-043 option A). It orders the multimap and joins read-your-own-writes to
     // its row. It is NOT where the record goes.
@@ -440,7 +454,7 @@ static bool apply_one_recno(xbase::DbArea& A, const Agg& agg, bool talk,
 
     // Lock at commit time (per-record). If you later add table locks, this is where it goes.
     std::string lock_err;
-    RecordLockGuard rec_lock(A, rn, &lock_err);
+    RecordLockGuard rec_lock(A, rn, &lock_err, table_lock_held);
     if (!rec_lock.ok()) {
         if (talk) commit_msg(
             "COMMIT", dottalk::helpdata::MessageId::CommitRecLockedText,
@@ -938,12 +952,24 @@ static CommitResult commit_apply_area(AreaCommitContext& ctx)
     CommitKeyCounter key_counter;
     key_counter.off = cli_bulk_switched_off() || table_has_after_trigger(A);
 
+    // Asked ONCE, of the lock store, not inferred from has_insert: an insert
+    // commit takes the fence in phase 1 (insert_lock), and a commit inside an
+    // outer FLOCK borrows it; both answer here as "held by me". An update-only
+    // commit holds no table lock and keeps its per-row record locks.
+    bool table_lock_held = false;
+    {
+        xbase::locks::LockHolder holder;
+        table_lock_held = xbase::locks::table_lock_holder(A, &holder) &&
+                          holder.owner_id == xbase::locks::current_owner().id;
+    }
+
     for (auto it = tb.changes.begin(); it != tb.changes.end(); ) {
         const std::uint64_t recno = it->first;
         const auto range = tb.changes.equal_range(recno);
 
         const Agg agg = aggregate_for_recno(tb, recno);
-        const bool ok = apply_one_recno(A, agg, talk, maintain_index, &key_counter);
+        const bool ok = apply_one_recno(A, agg, talk, maintain_index, &key_counter,
+                                        table_lock_held);
 
         if (ok) {
             ++applied_ok;
