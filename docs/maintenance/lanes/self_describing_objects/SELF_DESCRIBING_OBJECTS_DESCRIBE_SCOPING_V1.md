@@ -66,6 +66,33 @@ That is why this is realistic and not just a nice idea.
   paths and the GUI snapshot on the shared function, spec `REGRESSION RUN DESCRIBE`.
 - D1 finding: LIST had TWO copies of the width math and only the full-row one
   carried the AIF-197 fix, so a projected LIST cut a DateTime to 8 characters.
+- D2 built (2026-12-14 PT, branch `claude/describe-d2`, stacked on D1):
+  `include/cli/display_catalog.hpp` + `src/cli/display_catalog.cpp`
+  (per-DATABASE `schemas/SYSDISPFLD` and `schemas/SYSDISPDOM`, supersede chain
+  under a table FLOCK, read live, domains resolved nearest-first up the
+  database chain). Authored only in the DDL schema file: a field's `"display"`
+  object and a top-level `"domains"` list (`src/cli/schema_json_v1.schema.json`
+  `$defs` display_props / display_field). `DDL CREATE DBF` stores them after the
+  table is written; new `DDL DISPLAY FROM <schema.json> TO <table.dbf>` for an
+  existing table; `DDL VALIDATE` checks them with the writer's own rules.
+  DESCRIBE TEXT/JSON show them with provenance (`stored`, `domain:<NAME>`);
+  `DESCRIBE ... AS TABLE <out.dbf>` writes one X64 row per field. Spec
+  `REGRESSION RUN DESCRIBE_STORED`, fixture database `systems/describe_fixture`.
+- Owner 2026-12-14 7:23-7:26 PM PT: "we have a lot of commands in dottalkpp for
+  meta data" / "record_view is almost atomic" / "we also actually have a ddl".
+  Measured: eight field reporters (FIELDS, STRUCT, FIELDMGR SHOW, TABLEMETA,
+  DDICT FIELDS, DBAREA, DISPLAY, RECORDVIEW), each with its own printer, none
+  with JSON. Direction: `cli::fielddisp::describe_fields` is the shared fact
+  layer; a stored format is applied through `RecordView`
+  (`include/cli/record_view.hpp`), not a second formatter; the existing reports
+  move onto `describe_fields` one at a time later, text unchanged; the DDL file
+  is the only authoring surface (no separate editor command).
+- Not yet (honest list): LIST and ODBC do not apply stored hints; the GUI
+  snapshot still shows derived hints (gui_core does not link the CLI catalog);
+  the supersede template is restated from `rule_catalog_write.cpp` (extract a
+  shared helper later); two contract copies differ
+  (`src/cli/schema_json_v1.schema.json` is the one `DDL VALIDATE` accepts;
+  `src/schemas/spec/schema_json_v1.schema.json` is older and was left alone).
 
 ## 1. Plan and assumptions (as agreed in the thread, 2026-12-14)
 

@@ -106,6 +106,17 @@ struct FieldDescription {
     std::string align_prov;
     std::string caption;
     std::string caption_prov;
+
+    // Phase D2 hints. Empty until a stored property or a domain supplies one;
+    // prov "none" means nothing stated it and the renderer chooses.
+    std::string caption_msgid;  // message-catalog key for a translated caption
+    std::string format;         // a TRANSFORM() picture
+    std::string format_prov{"none"};
+    bool        hidden{false};
+    std::string hidden_prov{"default:shown"};
+    std::string help;
+    std::string help_prov{"none"};
+    std::string domain;         // the display domain bound, if any
 };
 
 inline FieldDescription describe_field(const xbase::DbArea& a, int field1)
@@ -130,7 +141,8 @@ inline FieldDescription describe_field(const xbase::DbArea& a, int field1)
     d.align      = num ? "right" : "left";
     d.align_prov = num ? "derived:type_numeric" : "derived:type_text";
 
-    // No stored caption exists before phase D2, so the caption is the name.
+    // The name, until a stored property or a domain says otherwise (phase D2,
+    // cli/display_catalog.hpp, overlays this).
     d.caption      = f.name;
     d.caption_prov = "default:name";
     return d;

@@ -32,12 +32,19 @@
 //   DDL CREATE DBF <out.dbf> FROM <schema.json> SEED BLANK <n>
 //   DDL CREATE DBF <out.dbf> FROM <schema.json> REJECTS <rejects.csv>
 //   DDL CREATE DBF <out.dbf> FROM <schema.json> EMIT SIDECARS
+//   DDL DISPLAY FROM <schema.json> TO <table.dbf>
 //
 // notes:
 //   DDL with no arguments shows usage.
 //   FETCH writes a schema-side file and refuses overwrite unless OVERWRITE is supplied.
 //   VALIDATE parses both inputs and enforces the in-tree schema_json_v1 contract subset.
 //   CREATE DBF writes a DBF file from schema field definitions.
+//   A schema's "domains" list and per-field "display" objects (caption, msgid,
+//   format, align, width, hidden, help, domain) are stored in the table's own
+//   database (schemas/SYSDISPFLD + SYSDISPDOM) after CREATE DBF writes the
+//   table; DISPLAY stores them for an existing table. Unknown keys are refused
+//   by name and nothing is written until all of it validates. DESCRIBE reports
+//   the stored hints with provenance (AIF-201 D2).
 //   CREATE DBF defaults to the legacy MSDOS/DBASE flavor unless a flavor token is supplied.
 //   CREATE DBF refuses existing output unless OVERWRITE is supplied.
 //   CREATE DBF ... OVERWRITE retires the old table's indexes, LMDB envs, memo store
@@ -86,6 +93,7 @@
 #include "xbase/dbf_create.hpp"
 #include "xbase/field_name_policy.hpp"
 #include "cli/table_companions.hpp"
+#include "cli/display_catalog.hpp"
 
 #if __has_include("cli/path_resolver.hpp") && __has_include("cli/cmd_setpath.hpp")
   #include "cli/path_resolver.hpp"
@@ -1048,7 +1056,10 @@ static int ddl_validate_schema_v1(const fs::path& schema, const fs::path& valida
     }
 
     std::vector<std::string> errors;
-    const bool ok = validate_schema_v1_contract(schema_json, validator_json, errors);
+    bool ok = validate_schema_v1_contract(schema_json, validator_json, errors);
+    // Display hints (AIF-201 D2) are checked with the writer's own rules, so a
+    // misspelled key fails here before DDL CREATE / DISPLAY would refuse it.
+    if (!dottalk::display::check_schema_display(schema_json, errors)) ok = false;
     if (!ok) {
         std::cout << "DDL VALIDATE: FAILED\n";
         std::cout << "  schema    = " << s8(schema) << "\n";
@@ -1066,6 +1077,8 @@ static int ddl_validate_schema_v1(const fs::path& schema, const fs::path& valida
     std::cout << "  contract  = schema_json_v1\n";
     return 0;
 }
+
+static int ddl_apply_display(const fs::path& dbf, const fs::path& schema, const char* who);
 
 static int ddl_create_dbf_real(
     const fs::path&    out_dbf,
@@ -1264,9 +1277,72 @@ static int ddl_create_dbf_real(
     if (emit_sidecars) ok << "\n  sidecars = " << s8(sidecar_dir);
     ok << "\n";
     std::cout << ok.str();
-    return 0;
+    return ddl_apply_display(out_dbf, schema, "DDL CREATE DBF");
 }
 
+
+// Display properties (AIF-201 D2, describe contract). The schema file may carry
+// a top-level "domains" list and a "display" object per field; they are stored
+// in the table's own database (schemas/SYSDISPFLD + SYSDISPDOM) and DESCRIBE
+// reads them. Everything is validated before anything is written.
+// Returns 0 when stored or nothing to store, 1 on refusal.
+static int ddl_apply_display(const fs::path& dbf, const fs::path& schema, const char* who)
+{
+    // A schema with no display blocks and no domains leaves CREATE exactly as
+    // it was: the table is not reopened.
+    {
+        bool any = false;
+        try {
+            std::ifstream sf(schema);
+            const json j = json::parse(sf, nullptr, true, true);
+            any = j.contains("domains");
+            if (!any && j.contains("fields") && j["fields"].is_array()) {
+                for (const auto& f : j["fields"]) {
+                    if (f.is_object() && f.contains("display")) { any = true; break; }
+                }
+            }
+        } catch (...) {
+            any = true;   // let the writer report the parse failure
+        }
+        if (!any) {
+            if (std::string(who) == "DDL DISPLAY") {
+                std::cout << "  display: the schema has no \"domains\" and no field \"display\" blocks; nothing stored\n";
+            }
+            return 0;
+        }
+    }
+    xbase::DbArea a;
+    try { a.open(s8(dbf)); }
+    catch (const std::exception& ex) {
+        std::cout << who << ": display: cannot open " << s8(dbf) << ": " << ex.what() << "\n";
+        return 1;
+    }
+    catch (...) {
+        std::cout << who << ": display: cannot open " << s8(dbf) << "\n";
+        return 1;
+    }
+    if (!a.isOpen()) {
+        std::cout << who << ": display: cannot open " << s8(dbf) << "\n";
+        return 1;
+    }
+    dottalk::display::Report rep;
+    std::string err;
+    const bool ok = dottalk::display::apply_schema_json(s8(schema), a, rep, err);
+    a.close();
+    if (!ok) {
+        std::cout << who << ": display properties NOT stored: " << err << "\n";
+        return 1;
+    }
+    if (rep.domains_written + rep.domains_unchanged + rep.fields_written + rep.fields_unchanged == 0) {
+        return 0;   // the schema declares no display properties
+    }
+    std::cout << "  display = " << rep.fields_written << " field(s) written, "
+              << rep.fields_unchanged << " unchanged; "
+              << rep.domains_written << " domain(s) written, "
+              << rep.domains_unchanged << " unchanged\n";
+    for (const auto& n : rep.notes) std::cout << "  display: " << n << "\n";
+    return 0;
+}
 
 static void print_ddl_usage()
 {
@@ -1279,6 +1355,7 @@ static void print_ddl_usage()
         << "  DDL CREATE DBF <MSDOS|DBASE|FOX26|FOXPRO|VFP|X64> <out.dbf> FROM <schema.json> [OVERWRITE]\n"
         << "      [SEED CSV <path.csv>] [SEED BLANK <n>]\n"
         << "      [REJECTS <rejects.csv>] [EMIT SIDECARS]\n"
+        << "  DDL DISPLAY FROM <schema.json> TO <table.dbf>\n"
         << "Path rules:\n"
         << "  - Relative schema inputs resolve under SCHEMAS.\n"
         << "  - Relative FETCH outputs resolve under SCHEMAS.\n"
@@ -1287,7 +1364,11 @@ static void print_ddl_usage()
         << "  - CREATE DBF defaults to MSDOS/DBASE unless a flavor token is supplied.\n"
         << "  - CREATE DBF refuses existing output unless OVERWRITE is supplied.\n"
         << "  - CREATE DBF ... OVERWRITE retires the old table's indexes, LMDB envs, memo store and journal.\n"
-        << "  - EMIT SIDECARS writes companion schema/load/index metadata.\n";
+        << "  - EMIT SIDECARS writes companion schema/load/index metadata.\n"
+        << "  - A schema's \"domains\" list and per-field \"display\" objects are stored in the\n"
+        << "    table's database (schemas/SYSDISPFLD, SYSDISPDOM); DESCRIBE reports them.\n"
+        << "    CREATE DBF stores them after the table is written; DISPLAY stores them for an\n"
+        << "    existing table (relative <table.dbf> resolves under TMP, like CREATE).\n";
 }
 
 // ---------- command entry ---------------------------------------------------
@@ -1338,6 +1419,37 @@ void cmd_DDL(xbase::DbArea& /*area*/, std::istringstream& iss) {
         const fs::path schema = resolve_ddl_input(schema_raw);
         const fs::path validator = resolve_ddl_input(validator_raw);
         (void)ddl_validate_schema_v1(schema, validator);
+        return;
+    }
+
+    if (subcmd == "DISPLAY") {
+        if (up(read_word(iss)) != "FROM") {
+            std::cout << "DDL DISPLAY: expected FROM <schema.json> TO <table.dbf>\n";
+            return;
+        }
+        const std::string schema_raw = read_pathish(iss);
+        if (up(read_word(iss)) != "TO") {
+            std::cout << "DDL DISPLAY: expected TO <table.dbf>\n";
+            return;
+        }
+        const std::string dbf_raw = read_pathish(iss);
+        if (schema_raw.empty() || dbf_raw.empty()) {
+            std::cout << "DDL DISPLAY: expected FROM <schema.json> TO <table.dbf>\n";
+            return;
+        }
+        const fs::path schema = resolve_ddl_input(schema_raw);
+        fs::path dbf = resolve_ddl_dbf_output(dbf_raw);
+        if (dbf.extension().empty()) dbf += ".dbf";
+        if (!file_exists(schema)) {
+            std::cout << "DDL DISPLAY: schema file not found: " << s8(schema) << "\n";
+            return;
+        }
+        if (!file_exists(dbf)) {
+            std::cout << "DDL DISPLAY: table not found: " << s8(dbf) << "\n";
+            return;
+        }
+        std::cout << "DDL DISPLAY: " << dbf.filename().string() << " FROM " << schema.filename().string() << "\n";
+        if (ddl_apply_display(dbf, schema, "DDL DISPLAY") == 0) std::cout << "DDL DISPLAY: OK\n";
         return;
     }
 
