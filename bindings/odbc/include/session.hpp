@@ -38,6 +38,11 @@ struct FieldInfo {
     std::uint8_t decimals{};
     bool nullable{};   // the descriptor carries the stored-NULL flag
     bool primary{};    // the x64 header's durable PRIMARY designation
+    // AIF-201 U5a: what the table's database STORES for this field (the
+    // display catalog, cli/display_catalog_read.hpp). Empty when nothing is
+    // stored; derived hints are not reported here.
+    std::string caption;
+    std::string help;
 };
 
 // Experimental native seam only, NOT an ODBC API or SQL executor. No mutations

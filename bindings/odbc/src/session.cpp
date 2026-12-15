@@ -18,6 +18,7 @@
 #include "common/path_state.hpp"
 #include "common/path_resolver.hpp"   // WM-14: a .cdx's LMDB env
 #include "cli/table_state.hpp"
+#include "cli/display_catalog_read.hpp"   // AIF-201 U5a: stored caption/help
 #include "xindex/attach.hpp"
 #include "xindex/index_manager.hpp"
 #include "cnx/cnx.hpp"
@@ -647,10 +648,27 @@ std::vector<FieldInfo> Session::describe_table(const std::string& name) {
     catch (const std::exception&) { throw Error(Code::io, "Native table open failed"); }
     std::vector<FieldInfo> out;
     const int primary = area.primaryFieldIndex();
+    // Stored display properties (AIF-201 U5a): the same reader DESCRIBE and
+    // the GUI use. A table outside any database, or one with no catalog,
+    // reports none. A catalog that cannot be read never fails the describe.
+    std::vector<cli::fielddisp::FieldDescription> descs;
+    try {
+        descs = cli::fielddisp::describe_fields(area);
+        std::string source;
+        (void)dottalk::display::overlay_all(area, descs, source);
+    } catch (...) {
+        descs.clear();
+    }
     int index = 0;
     for (const auto& f : area.fields()) {
         ++index;
-        out.push_back({f.name, reported_type(area, index), f.length, f.decimals, area.fieldIsNullable(index), index == primary});
+        FieldInfo fi{f.name, reported_type(area, index), f.length, f.decimals, area.fieldIsNullable(index), index == primary};
+        if (static_cast<std::size_t>(index) <= descs.size()) {
+            const auto& d = descs[static_cast<std::size_t>(index - 1)];
+            if (d.caption_prov != "default:name") fi.caption = d.caption;
+            if (d.help_prov != "none") fi.help = d.help;
+        }
+        out.push_back(std::move(fi));
     }
     return out;
 }
