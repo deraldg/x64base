@@ -1305,6 +1305,48 @@ GroupCommitResult commit_group(const std::vector<GroupMember>& members,
     out.members = static_cast<int>(live.size());
     if (live.empty()) { out.committed = true; return out; }   // nothing to do
 
+    // ---- ONE MEMBER: ONE-PHASE COMMIT (owner ruling 2026-12-15) -----------
+    //
+    // A group of one needs no coordinator. Its own journal's `C <count>`
+    // marker is already a single durable decision -- the one plain COMMIT has
+    // always written -- so the P record, the members row and the decision row
+    // would be a second and third spelling of a fact the journal states alone.
+    // This is the standard one-phase optimisation of two-phase commit (X/Open
+    // XA's TMONEPHASE). What it saves is measured, not argued: three fsyncs
+    // and two SYS table locks per statement, and one permanent row in each of
+    // sys/GROUPS and sys/GROUPMEM, which retention (ruled, not built) would
+    // otherwise never reclaim. Two or more members still decide in the log.
+    //
+    // THE CRASH POINTS KEEP THEIR MEANING. "prepare" fires before anything
+    // durable decides (presumed abort, as for a P with no decision row) and
+    // "decision" fires after the C marker is durable and before apply
+    // (recovery replays, as for a decided P).
+    if (live.size() == 1) {
+        const std::size_t i = live.front();
+        test_crash_point("prepare");
+        if (!dottalk::table::journal_begin_commit(ctxs[i].area0)) {
+            dottalk::table::journal_note_rollback(ctxs[i].area0);
+            dottalk::table::set_dirty(ctxs[i].area0, true);
+            out.error = "commit aborted -- the table's write-ahead commit"
+                        " marker could not be made durable";
+            return out;
+        }
+        // The log now replays at the next USE if apply fails; teardown must
+        // not delete it. Same ownership transfer as a decided P.
+        (void)dottalk::table::journal_note_decided(ctxs[i].area0);
+        test_crash_point("decision");
+
+        out.committed = true;
+        const CommitResult r = commit_apply_area(ctxs[i]);
+        out.applied_ok  += r.applied_ok;
+        out.applied_bad += r.applied_fail;
+        if (r.status != CommitStatus::Complete) {
+            out.error = "the commit is durable and the table did not finish"
+                        " applying; its journal replays at the next USE";
+        }
+        return out;
+    }
+
     // ---- The group's identity, and the members table ----------------------
     const std::string key = dottalk::group::mint_group_key();
     std::vector<std::string> member_paths;

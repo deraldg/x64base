@@ -167,6 +167,11 @@ struct BufferJournalInfo {
     // after the group is already true.
     bool                  prepared {false};
     bool                  decided  {false};
+    // A durable `C <count>` marker is on the platter (journal_begin_commit
+    // succeeded). Read ONLY by journal_note_decided, so that a one-member
+    // group committed one-phase (owner ruling 2026-12-15) can hand its log to
+    // recovery exactly as a decided P does. Plain COMMIT never reads it.
+    bool                  commit_marked {false};
 
     // ---- WHOSE LOG IS IT, ACROSS PROCESSES? (AIF-178 M1) -------------------
     //
@@ -318,7 +323,8 @@ bool journal_begin_commit(int area0);
 bool journal_begin_prepare(int area0, const std::string& group_key, int members);
 
 // THE GROUP SAID YES. Called once per member the instant decide_committed
-// returns true, and nothing else may call it: it is the transfer of ownership
+// returns true -- or, for a one-member group committed one-phase, the instant
+// journal_begin_commit's C marker is durable -- and nothing else may call it: it is the transfer of ownership
 // described on BufferJournalInfo::decided. After this, journal_note_rollback
 // refuses this area's journal and only journal_note_commit can remove it.
 //

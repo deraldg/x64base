@@ -11449,12 +11449,12 @@ bool commit_sql_transaction(std::string& error,
     // write-ahead marker, apply -- and replaces the N commit markers with N
     // prepare markers and a single decision row.
     //
-    // N == 1 GOES DOWN THIS PATH TOO, deliberately. Every SQLSEL arm in the
-    // regression suite is a one-table transaction, so routing the single case
-    // through the group path is what makes those arms the net for this change
-    // instead of something that has to be written separately. The observable
-    // difference for N == 1 is that the journal carries `P <key> 1` and a
-    // decision row instead of `C <count>`.
+    // N == 1 GOES DOWN THIS PATH TOO, deliberately, so every one-table SQLSEL
+    // arm in the regression suite still runs commit_group's pass 1 and
+    // apply. Inside it a group of one commits ONE-PHASE (owner ruling
+    // 2026-12-15): the journal carries `C <count>`, as plain COMMIT writes,
+    // and no members or decision row is written. The P record and decision
+    // row are for two or more tables.
     std::vector<cli::commit::GroupMember> group;
     group.reserve(state.members.size());
     for (const auto& m : state.members) {
