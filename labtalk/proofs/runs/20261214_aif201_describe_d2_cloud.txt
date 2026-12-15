@@ -256,3 +256,17 @@ DDL VALIDATE: FAILED
   - DISPLAY: field NAME display has unknown key 'captoin' (known: caption, msgid, format, align, width, hidden, help, domain)
 DSS-T8-END
 . DESCRIBE-STORED-END
+
+ADDENDUM 2026-12-14 ~7:50 PM PT -- WINDOWS RUN AND FIX
+Grimwood MSVC Release (development e914f303, both PRs merged): curated suite 39/39 PASS, DESCRIBE PASS,
+RULES_CATALOG PASS, DESCRIBE_STORED FAIL:
+  DSS-T5 line 5 mismatch
+  expected: 2  COST   N        9   2  no    -           12  right  COST  [domain=MONEY format=999,999.99 help]
+  actual  : 2  COST   N        9   2  no    -           12  right  COST  [domain=MONEY (not found)]
+Cause: display_catalog.cpp overlay_one held a reference into cache.front() and then push_back'ed the parent
+catalog onto the same vector. MSVC's std::map move constructor is not noexcept, so vector reallocation COPIES
+and frees the old maps and the reference dangles; libstdc++'s is noexcept, the nodes move and the reference
+survives, which is why Linux and an ASan build both passed. Only a domain resolved from a PARENT database
+reaches the push_back, so DSS-T2 (domain in the table's own database) was green on Windows too.
+Fix: copy the field entry before the loop and reserve the cache. Linux DESCRIBE + DESCRIBE_STORED PASS after.
+The Windows re-run is the proof of the fix.

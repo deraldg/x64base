@@ -363,12 +363,24 @@ bool overlay_one(const std::vector<std::string>& chain, std::vector<Catalog>& ca
                  const std::string& table, const std::string& field,
                  cli::fielddisp::FieldDescription& d)
 {
-    const Catalog& own = cache.front();
-    const auto t = own.fields.find(table);
-    if (t == own.fields.end()) return false;
-    const auto f = t->second.find(field);
-    if (f == t->second.end()) return false;
-    const FieldEntry& e = f->second;
+    // COPY the entry: the loop below may push_back onto `cache`, which can
+    // reallocate and leave a reference into cache.front() dangling. Measured
+    // 2026-12-14 on MSVC Release: a child database's field read its domain
+    // name through such a reference after the parent catalog was loaded and
+    // reported "domain=MONEY (not found)". It passed on g++ and under ASan
+    // there because libstdc++'s std::map move is noexcept, so the vector MOVES
+    // the maps and the tree nodes (and the reference) survive; MSVC's map move
+    // constructor is not noexcept, so the vector COPIES and frees the originals.
+    FieldEntry e;
+    {
+        const Catalog& own = cache.front();
+        const auto t = own.fields.find(table);
+        if (t == own.fields.end()) return false;
+        const auto f = t->second.find(field);
+        if (f == t->second.end()) return false;
+        e = f->second;
+    }
+    cache.reserve(chain.size());
 
     if (!e.domain.empty()) {
         d.domain = e.domain;
