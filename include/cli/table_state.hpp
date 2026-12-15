@@ -83,10 +83,19 @@ public:
     // WM-4a, AIF-177), in non-history mode 1. 0 means "not added"
     // (buffer full). Callers use this to journal full-fidelity retained edits.
     // make_null (AIF-169 P3b) stages field1 as SQL NULL; new_value is ignored.
+    // capacity_prechecked: the caller has already proven, for its WHOLE
+    // batch, that record_count() plus the batch's new records stays within
+    // kMaxChanges (SQLSEL's stage_dml_rows_body does, before its first row).
+    // The per-call check is then skipped. Without it, history mode re-counted
+    // every distinct record (O(n)) on every new record once the ENTRY count
+    // reached kMaxChanges: a 2-field INSERT went quadratic past 5,000 rows
+    // (measured 2026-12-15 PT, Linux: 5,000 rows 44 ms, 6,000 264 ms,
+    // 10,000 2.7 s).
     std::uint64_t add_change(std::uint64_t recno, std::uint64_t flags,
                    const std::uint64_t* source_field_bits = nullptr,
                    int field1 = 0, const std::string& new_value = "",
-                   bool make_null = false);
+                   bool make_null = false,
+                   bool capacity_prechecked = false);
 
     // WM-4b (AIF-177). The distinct records held: the capacity unit since WM-4a.
     std::size_t record_count() const;

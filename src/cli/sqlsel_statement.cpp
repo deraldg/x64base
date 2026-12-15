@@ -11894,7 +11894,10 @@ bool stage_dml_rows_body(xbase::DbArea& area,
 
     for (const auto& row : rows) {
         if (row.fields.empty()) {
-            const auto priority = buffer.add_change(row.recno, row.flags);
+            // Capacity for the whole batch was checked above (record_count +
+            // new_records), so add_change skips its per-call re-count.
+            const auto priority = buffer.add_change(row.recno, row.flags, nullptr, 0, "",
+                                                    false, /*capacity_prechecked=*/true);
             if (priority == 0) { error = "table buffer refused a change"; return false; }
             dottalk::table::ChangeEntry journal;
             journal.recno = row.recno;
@@ -11913,7 +11916,8 @@ bool stage_dml_rows_body(xbase::DbArea& area,
             bits[index0 / 64] |= (std::uint64_t{1} << (index0 % 64));
             const bool make_null = row.nulls.count(field1) != 0;
             const auto priority = buffer.add_change(
-                row.recno, row.flags, bits, field1, value, make_null);
+                row.recno, row.flags, bits, field1, value, make_null,
+                /*capacity_prechecked=*/true);
             if (priority == 0) { error = "table buffer refused a change"; return false; }
             dottalk::table::ChangeEntry journal;
             journal.recno = row.recno;
