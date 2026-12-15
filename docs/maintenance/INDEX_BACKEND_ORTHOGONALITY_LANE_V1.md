@@ -166,3 +166,14 @@ The reverse order also works but wastes the wasStale signal: without M2, native-
 Found while wiring `wasStale()` into the replace seam to earn runtime evidence for item E of the 2026-07-30 index-seam slice. The wiring is what made the batch backends' silence audible; the owner's orthogonality question is what identified the silence as a design boundary rather than a defect.
 
 Owner `member.derald`; steward `member.ai.claude.cowork`.
+
+## 10. Successor lane: the index object (AIF-202)
+
+Added 2026-12-14 PT. The engine axis this charter separated from the container
+format was built out under its own lane, AIF-202 (lane `index_object`):
+SET INDEXENGINE SORTED|BPTREE on CNX, the `engine=` pin, tree SEEK and SKIP
+through `IIndexBackend`, IDXBENCH, and the INDEX_CONTRACT spec that grades every
+container/engine pair. This charter stays the parent for the FORMAT vs ENGINE
+split itself. Read next: `docs/maintenance/INDEX_OBJECT_DESIGN_NOTE_V1.md`,
+`docs/maintenance/BPTREE_REUSE_IDX_MINIDB_SCOPING_V1.md`,
+`docs/maintenance/INDEX_CONTRACT_SUITE_PLAN_V1.md`.
