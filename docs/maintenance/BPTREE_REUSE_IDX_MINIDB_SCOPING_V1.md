@@ -674,6 +674,11 @@ O(n) per edit, the tree O(log n) per edit but more to build. Design:
 INDEXENGINE_AUTO_DESIGN_V1 (rulings A-a..A-k approved 2026-12-13), kept in the
 project files; it enters the tree when AUTO is built.
 
+The same break-even question was measured for buffered writes on
+2026-12-15 (Derald tied the two: "it ties in with our questions of which is
+the right index/sort/search to use"): `X64BASE_BULK_WRITE_CODEVELOPMENT_GAINS_V1.md`,
+section D3, and its sweep `tools/bench/bulk_crossover.py`.
+
 ### Landed, in review, parked
 
 - Merged: PRs 163, 164, 167-180 (sections 1-15).
