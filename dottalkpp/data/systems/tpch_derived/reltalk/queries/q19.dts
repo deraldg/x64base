@@ -1,0 +1,26 @@
+* Q19 discounted revenue.
+* Join (RelTalk): lineitem -> part; the three OR blocks are one FOR on the joined tuple.
+SELECT 1
+USE lineitem
+SELECT 2
+USE part
+SELECT 1
+REL ADD lineitem part ON l_partkey TO p_partkey
+SET ORDER TO 0
+GO TOP
+TUPEXPORT CSV {SCRATCH}/q19_join.csv lineitem.l_extendedprice, lineitem.l_discount, part.p_brand, part.p_container, part.p_size, lineitem.l_quantity, lineitem.l_shipmode, lineitem.l_shipinstruct FOR lineitem.l_shipmode IN ("AIR", "AIR REG") AND lineitem.l_shipinstruct = "DELIVER IN PERSON" AND ((part.p_brand = "Brand#12" AND part.p_container IN ("SM CASE", "SM BOX", "SM PACK", "SM PKG") AND lineitem.l_quantity >= 1 AND lineitem.l_quantity <= 11 AND part.p_size >= 1 AND part.p_size <= 5) OR (part.p_brand = "Brand#23" AND part.p_container IN ("MED BAG", "MED BOX", "MED PKG", "MED PACK") AND lineitem.l_quantity >= 10 AND lineitem.l_quantity <= 20 AND part.p_size >= 1 AND part.p_size <= 10) OR (part.p_brand = "Brand#34" AND part.p_container IN ("LG CASE", "LG BOX", "LG PACK", "LG PKG") AND lineitem.l_quantity >= 20 AND lineitem.l_quantity <= 30 AND part.p_size >= 1 AND part.p_size <= 15))
+REL CLEAR ALL
+CLOSE ALL
+SELECT 1
+VAR ok = 0
+AUTODBF X64 rt_q19j FROM {SCRATCH}/q19_join.csv OVERWRITE
+VAR ok = RECCOUNT()
+IF $ok > 0
+VAR r = 0
+SCAN
+VAR r = $r + LINEITEM_L_EXTENDEDPRICE * (1 - LINEITEM_L_DISCOUNT)
+ENDSCAN
+? "ROW|" + STR($r,24,4)
+ELSE
+? "ROW|"
+ENDIF

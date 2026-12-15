@@ -1,0 +1,131 @@
+* Q21 suppliers who kept orders waiting.
+* Step 1 (no join): per order, the number of distinct suppliers and of distinct LATE suppliers
+* (receipt after commit). EXISTS (another supplier) = 2+ suppliers; NOT EXISTS (another late supplier)
+* = exactly 1 late supplier, the l1 row's own.
+* Step 2 (RelTalk): lineitem -> orders, lineitem -> supplier -> nation, lineitem -> step-1 order stats.
+* Step 3: count l1 rows per supplier name, order by numwait DESC, s_name; top 100.
+* Variant v1 (graded only with --variants): SF 0.001 returns no rows for the standard parameters,
+* so the same parameter change is made on both sides to make the comparison bite.
+* VARIANT v1 PORT "SAUDI ARABIA" => "PERU"
+* VARIANT v1 SQL 'SAUDI ARABIA' => 'PERU'
+SELECT 1
+USE lineitem
+SET ORDER TO 0
+TUPEXPORT CSV {SCRATCH}/q21_li.csv lineitem.l_orderkey, lineitem.l_suppkey, lineitem.l_receiptdate, lineitem.l_commitdate
+CLOSE ALL
+SELECT 1
+VAR ok = 0
+AUTODBF X64 rt_q21a FROM {SCRATCH}/q21_li.csv OVERWRITE
+VAR ok = RECCOUNT()
+IF $ok > 0
+FIELDMGR APPEND NSUPP N(6,0)
+FIELDMGR APPEND NLATE N(6,0)
+FIELDMGR APPEND RCNT N(10,0)
+FIELDMGR APPEND GFIRST N(1,0)
+FIELDMGR APPEND LATE N(1,0)
+USE rt_q21a
+SCAN
+VAR rd = LINEITEM_L_RECEIPTDATE
+VAR cd = LINEITEM_L_COMMITDATE
+IF $rd > $cd
+REPLACE LATE WITH 1
+ENDIF
+ENDSCAN
+SORT OVERWRITE TO rt_q21b ON LINEITEM_L_ORDERKEY, LINEITEM_L_SUPPKEY, LATE DESC
+USE rt_q21b
+VAR k = -1
+VAR sk = -1
+VAR ns = 0
+VAR nl = 0
+VAR n = 0
+SCAN
+IF LINEITEM_L_ORDERKEY <> $k
+VAR ns = 0
+VAR nl = 0
+VAR n = 0
+VAR sk = -1
+ENDIF
+IF LINEITEM_L_SUPPKEY <> $sk
+VAR ns = $ns + 1
+IF LATE = 1
+VAR nl = $nl + 1
+ENDIF
+ENDIF
+VAR k = LINEITEM_L_ORDERKEY
+VAR sk = LINEITEM_L_SUPPKEY
+VAR n = $n + 1
+REPLACE NSUPP WITH $ns
+REPLACE NLATE WITH $nl
+REPLACE RCNT WITH $n
+ENDSCAN
+SORT OVERWRITE TO rt_q21c ON LINEITEM_L_ORDERKEY, RCNT DESC
+USE rt_q21c
+VAR k = -1
+SCAN
+IF LINEITEM_L_ORDERKEY <> $k
+REPLACE GFIRST WITH 1
+ENDIF
+VAR k = LINEITEM_L_ORDERKEY
+ENDSCAN
+SORT OVERWRITE TO rt_q21d ON LINEITEM_L_ORDERKEY FOR GFIRST = 1
+CLOSE ALL
+SELECT 1
+USE lineitem
+SELECT 2
+USE orders
+SELECT 3
+USE supplier
+SELECT 4
+USE nation
+SELECT 5
+USE rt_q21d
+SELECT 1
+REL ADD lineitem orders ON l_orderkey TO o_orderkey
+REL ADD lineitem supplier ON l_suppkey TO s_suppkey
+REL ADD supplier nation ON s_nationkey TO n_nationkey
+REL ADD lineitem rt_q21d ON l_orderkey TO LINEITEM_L_ORDERKEY
+SET ORDER TO 0
+GO TOP
+TUPEXPORT CSV {SCRATCH}/q21_join.csv supplier.s_name, lineitem.l_receiptdate, lineitem.l_commitdate, orders.o_orderstatus, nation.n_name, rt_q21d.NSUPP, rt_q21d.NLATE FOR lineitem.l_receiptdate > lineitem.l_commitdate AND orders.o_orderstatus = "F" AND nation.n_name = "SAUDI ARABIA" AND rt_q21d.NSUPP >= 2 AND rt_q21d.NLATE = 1
+REL CLEAR ALL
+CLOSE ALL
+SELECT 1
+VAR ok2 = 0
+AUTODBF X64 rt_q21e FROM {SCRATCH}/q21_join.csv OVERWRITE
+VAR ok2 = RECCOUNT()
+IF $ok2 > 0
+FIELDMGR APPEND RCNT N(10,0)
+FIELDMGR APPEND GFIRST N(1,0)
+USE rt_q21e
+SORT OVERWRITE TO rt_q21f ON SUPPLIER_S_NAME
+USE rt_q21f
+VAR k = ""
+VAR n = 0
+SCAN
+IF SUPPLIER_S_NAME <> $k
+VAR n = 0
+ENDIF
+VAR k = SUPPLIER_S_NAME
+VAR n = $n + 1
+REPLACE RCNT WITH $n
+ENDSCAN
+SORT OVERWRITE TO rt_q21g ON SUPPLIER_S_NAME, RCNT DESC
+USE rt_q21g
+VAR k = ""
+SCAN
+IF SUPPLIER_S_NAME <> $k
+REPLACE GFIRST WITH 1
+ENDIF
+VAR k = SUPPLIER_S_NAME
+ENDSCAN
+SORT OVERWRITE TO rt_q21o ON RCNT DESC, SUPPLIER_S_NAME FOR GFIRST = 1
+USE rt_q21o
+VAR i = 0
+SCAN
+VAR i = $i + 1
+IF $i <= 100
+? "ROW|" + ALLTRIM(SUPPLIER_S_NAME) + "|" + STR(RCNT,10,0)
+ENDIF
+ENDSCAN
+ENDIF
+ENDIF

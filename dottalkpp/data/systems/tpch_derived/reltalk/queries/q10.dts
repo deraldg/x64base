@@ -1,0 +1,63 @@
+* Q10 returned item reporting.
+* Join (RelTalk): lineitem -> orders -> customer -> nation. Group by customer, top 20 by revenue.
+SELECT 1
+USE lineitem
+SELECT 2
+USE orders
+SELECT 3
+USE customer
+SELECT 4
+USE nation
+SELECT 1
+REL ADD lineitem orders ON l_orderkey TO o_orderkey
+REL ADD orders customer ON o_custkey TO c_custkey
+REL ADD customer nation ON c_nationkey TO n_nationkey
+SET ORDER TO 0
+GO TOP
+TUPEXPORT CSV {SCRATCH}/q10_join.csv customer.c_custkey, customer.c_name, customer.c_acctbal, nation.n_name, customer.c_address, customer.c_phone, customer.c_comment, lineitem.l_extendedprice, lineitem.l_discount, lineitem.l_returnflag, orders.o_orderdate FOR orders.o_orderdate >= "19931001" AND orders.o_orderdate < "19940101" AND lineitem.l_returnflag = "R"
+REL CLEAR ALL
+CLOSE ALL
+SELECT 1
+VAR ok = 0
+AUTODBF X64 rt_q10j FROM {SCRATCH}/q10_join.csv OVERWRITE
+VAR ok = RECCOUNT()
+IF $ok > 0
+FIELDMGR APPEND RSUM N(24,4)
+FIELDMGR APPEND RCNT N(10,0)
+FIELDMGR APPEND GFIRST N(1,0)
+USE rt_q10j
+SORT OVERWRITE TO rt_q10s ON CUSTOMER_C_CUSTKEY
+USE rt_q10s
+VAR k = -1
+VAR r = 0
+VAR n = 0
+SCAN
+IF CUSTOMER_C_CUSTKEY <> $k
+VAR r = 0
+VAR n = 0
+ENDIF
+VAR k = CUSTOMER_C_CUSTKEY
+VAR r = $r + LINEITEM_L_EXTENDEDPRICE * (1 - LINEITEM_L_DISCOUNT)
+VAR n = $n + 1
+REPLACE RSUM WITH $r
+REPLACE RCNT WITH $n
+ENDSCAN
+SORT OVERWRITE TO rt_q10t ON CUSTOMER_C_CUSTKEY, RCNT DESC
+USE rt_q10t
+VAR k = -1
+SCAN
+IF CUSTOMER_C_CUSTKEY <> $k
+REPLACE GFIRST WITH 1
+ENDIF
+VAR k = CUSTOMER_C_CUSTKEY
+ENDSCAN
+SORT OVERWRITE TO rt_q10o ON RSUM DESC FOR GFIRST = 1
+USE rt_q10o
+VAR i = 0
+SCAN
+VAR i = $i + 1
+IF $i <= 20
+? "ROW|" + STR(CUSTOMER_C_CUSTKEY,12,0) + "|" + ALLTRIM(CUSTOMER_C_NAME) + "|" + STR(RSUM,24,4) + "|" + STR(CUSTOMER_C_ACCTBAL,16,2) + "|" + ALLTRIM(NATION_N_NAME) + "|" + ALLTRIM(CUSTOMER_C_ADDRESS) + "|" + ALLTRIM(CUSTOMER_C_PHONE) + "|" + ALLTRIM(CUSTOMER_C_COMMENT)
+ENDIF
+ENDSCAN
+ENDIF

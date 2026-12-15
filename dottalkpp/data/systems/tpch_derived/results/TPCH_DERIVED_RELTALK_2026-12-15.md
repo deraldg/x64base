@@ -1,0 +1,106 @@
+# TPC-H-derived queries through RelTalk: SF0.001 results and SF1 projection (2026-12-15 PT)
+
+Status: review-needed. member.ai.claude, thread "Run TPC-H SF1 through RelTalk". Numbers are
+TPC-H-derived, not TPC-H results. Ports and runner: `../reltalk/` (README there).
+
+## Short answer
+
+RelTalk can answer all 22 queries. At SF0.001 the ports agree with DuckDB on 21 of 22, plus all 7
+parameter variants (28 PASS, 1 FAIL). The one FAIL (Q09) is a data artifact of the tiny scale factor,
+explained below, not a wrong port.
+
+It cannot run SF1 in any useful time. A relation hop scans the child table from the top instead of
+seeking an index, so every join costs (parent rows) x (child rows). From SF0.001 to SF1 both sides grow
+1,000x, so join time grows about 1,000,000x. Projected SF1 total: about 3.0e8 s, roughly 9.5 years
+of one core, against 692 s for SQLSEL and 1.05 s for DuckDB on the same tag engine and data.
+
+## Setup
+
+- Engine: comparison tag `comparison-baseline-2026-12-15` (e3cb13a65), Linux Release build in the cloud
+  container (Grimwood run of the same ports with the Windows tag exe: pending, see the end).
+- Data: `tpch_bundle.py gen --sf 0.001` (DuckDB dbgen): lineitem 6,005, orders 1,500, customer 150,
+  part 200, partsupp 800, supplier 10, nation 25, region 5. The SQLSEL oracle on the same tables:
+  23/23 PASS (7 empty on both sides).
+- One engine process per port; DuckDB 2.0.0 is the oracle (multiset compare, dates YYYYMMDD, numbers
+  within a cent).
+
+## Results (SF0.001, cloud, one process each)
+
+"Walk" = time inside TUPEXPORT / REL ENUM (the RelTalk joins); "other" = everything else in the
+process (AUTODBF, SORT, SCAN, start-up). SF1 projection = walk x 1,000,000 + other x 1,000 (order of
+magnitude only; the SF1 hop probe checks the per-row cost).
+
+| Query | Verdict | Rows | Process s | Walk s | Other s | SF1 projection |
+|---|---|---:|---:|---:|---:|---|
+| Q01 | PASS | 4 | 1.76 | 0.00 | 1.76 | ~30 min (no join) |
+| Q02 | PASS | 0 | 0.62 | 0.60 | 0.01 | ~7 days |
+| Q02/v1 | PASS | 4 | 0.63 | 0.61 | 0.02 | |
+| Q03 | PASS | 8 | 25.15 | 25.11 | 0.05 | ~290 days |
+| Q04 | PASS | 5 | 22.79 | 22.68 | 0.11 | ~260 days |
+| Q05 | PASS | 0 | 26.07 | 26.06 | 0.01 | ~300 days |
+| Q05/v1 | PASS | 2 | 26.01 | 25.98 | 0.04 | |
+| Q06 | PASS | 1 | 0.09 | 0.00 | 0.09 | ~1.5 min (no join) |
+| Q07 | PASS | 0 | 26.03 | 26.02 | 0.01 | ~300 days |
+| Q07/v1 | PASS | 4 | 26.11 | 26.00 | 0.10 | |
+| Q08 | PASS | 2 | 29.74 | 29.70 | 0.04 | ~340 days |
+| Q09 | FAIL | 60 | 37.72 | 37.06 | 0.67 | ~430 days |
+| Q10 | PASS | 20 | 25.67 | 25.39 | 0.28 | ~290 days |
+| Q11 | PASS | 0 | 0.12 | 0.12 | 0.01 | ~1.3 days |
+| Q11/v1 | PASS | 122 | 0.46 | 0.12 | 0.34 | |
+| Q12 | PASS | 2 | 22.80 | 22.73 | 0.07 | ~260 days |
+| Q13 | PASS | 27 | 1.65 | 0.09 | 1.56 | ~1 day |
+| Q14 | PASS | 1 | 3.59 | 3.57 | 0.02 | ~41 days |
+| Q15 | PASS | 1 | 0.83 | 0.52 | 0.31 | ~6 days |
+| Q16 | PASS | 34 | 0.75 | 0.51 | 0.24 | ~6 days |
+| Q17 | PASS | 1 | 3.61 | 3.60 | 0.01 | ~42 days |
+| Q18 | PASS | 0 | 33.94 | 24.85 | 9.08 | ~290 days |
+| Q18/v1 | PASS | 84 | 34.10 | 25.18 | 8.92 | |
+| Q19 | PASS | 1 | 3.73 | 3.71 | 0.01 | ~43 days |
+| Q20 | PASS | 0 | 4.44 | 4.41 | 0.03 | ~51 days |
+| Q20/v1 | PASS | 1 | 4.26 | 4.22 | 0.04 | |
+| Q21 | PASS | 0 | 61.26 | 43.34 | 17.93 | ~500 days |
+| Q21/v1 | PASS | 2 | 60.58 | 42.98 | 17.60 | |
+| Q22 | PASS | 7 | 0.13 | 0.04 | 0.09 | ~10 hours |
+
+Totals: 28 PASS, 1 FAIL; 484.6 s of engine processes for 29 runs (22 base ports: about 330 s).
+For scale, at SF0.001 on the same data: SQLSEL answers all 23 statements in 0.19 s in one session, and
+DuckDB in 0.09 s. Walks are 97% of the RelTalk time.
+
+The projection also hides a hard stop: RelTalk's per-hop scan limit is 500,000 rows (`REL SCANLIMIT`
+raises it). At SF1 orders has 1.5 million rows and lineitem 6 million, so with the default limit those
+hops stop early and the answer is short. The runner fails any port that prints the scan-limit message.
+
+## Q09: why it fails at SF0.001 (and why that is a lesson, not a port bug)
+
+DuckDB's SF0.001 partsupp has duplicate (ps_partkey, ps_suppkey) pairs because there are only 10
+suppliers; for example (35, 6) appears twice, with supply costs 451.58 and 669.19. An SQL join returns
+both partsupp rows for each matching lineitem, so profit is counted twice with two costs. A RelTalk
+lookup (and TUPEXPORT's many-to-one walk) takes the first matching child row only. Only KENYA's sums
+differ (3 of 60 rows). At real scale factors the pair is the partsupp primary key and the two agree.
+Teaching point: a relation is a lookup (one parent row -> first child), a join is a multiset product.
+
+## Engine findings (for after the freeze; no engine change made)
+
+1. **A relation hop should seek.** `goto_first_match` / `enum_chain_dfs` (`src/cli/set_relations.cpp`)
+   walk the child from `top()` with `skip(1)` and compare keys; they never use the child's index, even
+   when one exists on the key (every TPC-H key has a CDX tag and an LMDB env). VFP's SET RELATION seeks
+   the child's controlling index. With a seek, a hop is O(log M) instead of O(M), and Q03 at SF1 would
+   be about 6 million lookups x 2 hops: seconds to minutes, not ~290 days. This is the one change that
+   would make RelTalk usable for joins at scale.
+2. **IF and `?` evaluate differently.** In a script, `IF fieldA = fieldB` was false on rows where
+   `? fieldA = fieldB` printed .T.; `IF LEFT(PART_P_TYPE,5) ...` was read as a field named
+   `PART_P_TYPE5`. Workaround used in the ports: assign to a VAR first, then `IF $var ...`.
+3. **Missing or odd functions in the expression engine:** `INLIST()`, `IIF()` and `LIKE()` (as a
+   function) failed; `"abc" $ "x"` printed `abc` instead of a logical.
+4. **SCAN body is pinned to the scan area:** `SELECT` inside a SCAN body does not redirect `APPEND` /
+   `REPLACE`, so the ports keep running totals in the scanned rows themselves.
+5. **AUTODBF on an empty CSV fails** ("Empty CSV"), and a SCAN with no table open runs its body once;
+   the ports guard with `RECCOUNT()`.
+
+## Still to do
+
+- Grimwood run with the Windows tag exe: `reltalk/scripts/run_reltalk_grimwood.ps1` (SF0.001 ports +
+  the SF1 single-hop probe, which measures the real per-row hop cost on the 6-million-row lineitem and
+  so checks the projection above). Waiting for a free Grimwood slot.
+- All data is kept: `sf0_001/` (tables, DuckDB db), `sf0_001/reltalk_scratch/`,
+  `sf0_001/reltalk_proofs/`.

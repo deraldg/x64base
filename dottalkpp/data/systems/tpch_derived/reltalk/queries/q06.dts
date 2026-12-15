@@ -1,0 +1,8 @@
+* Q06 forecasting revenue change -- no join, so RelTalk has nothing to do: native SCAN FOR.
+USE lineitem
+SET ORDER TO 0
+VAR r = 0
+SCAN FOR DTOS(l_shipdate) >= "19940101" .AND. DTOS(l_shipdate) < "19950101" .AND. l_discount >= 0.05 .AND. l_discount <= 0.07 .AND. l_quantity < 24
+VAR r = $r + l_extendedprice * l_discount
+ENDSCAN
+? "ROW|" + STR($r,24,4)

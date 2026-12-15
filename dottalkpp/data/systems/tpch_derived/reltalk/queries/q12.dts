@@ -1,0 +1,55 @@
+* Q12 shipping modes and order priority.
+* Join (RelTalk): lineitem -> orders. Group by ship mode, two conditional counts.
+SELECT 1
+USE lineitem
+SELECT 2
+USE orders
+SELECT 1
+REL ADD lineitem orders ON l_orderkey TO o_orderkey
+SET ORDER TO 0
+GO TOP
+TUPEXPORT CSV {SCRATCH}/q12_join.csv lineitem.l_shipmode, orders.o_orderpriority, lineitem.l_shipdate, lineitem.l_commitdate, lineitem.l_receiptdate FOR lineitem.l_shipmode IN ("MAIL", "SHIP") AND lineitem.l_commitdate < lineitem.l_receiptdate AND lineitem.l_shipdate < lineitem.l_commitdate AND lineitem.l_receiptdate >= "19940101" AND lineitem.l_receiptdate < "19950101"
+REL CLEAR ALL
+CLOSE ALL
+SELECT 1
+VAR ok = 0
+AUTODBF X64 rt_q12j FROM {SCRATCH}/q12_join.csv OVERWRITE
+VAR ok = RECCOUNT()
+IF $ok > 0
+FIELDMGR APPEND RHI N(10,0)
+FIELDMGR APPEND RLO N(10,0)
+FIELDMGR APPEND RCNT N(10,0)
+USE rt_q12j
+SORT OVERWRITE TO rt_q12s ON LINEITEM_L_SHIPMODE
+USE rt_q12s
+VAR k = ""
+VAR h = 0
+VAR l = 0
+VAR n = 0
+SCAN
+IF LINEITEM_L_SHIPMODE <> $k
+VAR h = 0
+VAR l = 0
+VAR n = 0
+ENDIF
+VAR k = LINEITEM_L_SHIPMODE
+IF ALLTRIM(ORDERS_O_ORDERPRIORITY) = "1-URGENT" .OR. ALLTRIM(ORDERS_O_ORDERPRIORITY) = "2-HIGH"
+VAR h = $h + 1
+ELSE
+VAR l = $l + 1
+ENDIF
+VAR n = $n + 1
+REPLACE RHI WITH $h
+REPLACE RLO WITH $l
+REPLACE RCNT WITH $n
+ENDSCAN
+SORT OVERWRITE TO rt_q12t ON LINEITEM_L_SHIPMODE, RCNT DESC
+USE rt_q12t
+VAR k = ""
+SCAN
+IF LINEITEM_L_SHIPMODE <> $k
+? "ROW|" + ALLTRIM(LINEITEM_L_SHIPMODE) + "|" + STR(RHI,10,0) + "|" + STR(RLO,10,0)
+ENDIF
+VAR k = LINEITEM_L_SHIPMODE
+ENDSCAN
+ENDIF
