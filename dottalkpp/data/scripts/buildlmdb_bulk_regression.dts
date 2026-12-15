@@ -31,7 +31,7 @@
 
 SET ECHO OFF
 STOP_ON_ERROR OFF
-SET PATH DBF dbf/sandbox
+SET PATH DBF DBF/SANDBOX
 SET PATH INDEXES indexes/sandbox
 SET PATH LMDB lmdb/sandbox
 
@@ -122,52 +122,52 @@ SET ORDER TO 0
 CLOSE
 
 ? "BLB-DUMP BLBA.ID BULK"
-LMDBDUMP lmdb/sandbox/blb_bulk/blba.cdx.d --db ID
+LMDBDUMP lmdb/sandbox/blb_bulk/BLBA.cdx.d --db ID
 ? "BLB-DUMP-END"
 ? "BLB-DUMP BLBA.ID ROWWISE"
-LMDBDUMP lmdb/sandbox/blb_row/blba.cdx.d --db ID
+LMDBDUMP lmdb/sandbox/blb_row/BLBA.cdx.d --db ID
 ? "BLB-DUMP-END"
 ? "BLB-DUMP BLBA.NAME BULK"
-LMDBDUMP lmdb/sandbox/blb_bulk/blba.cdx.d --db NAME
+LMDBDUMP lmdb/sandbox/blb_bulk/BLBA.cdx.d --db NAME
 ? "BLB-DUMP-END"
 ? "BLB-DUMP BLBA.NAME ROWWISE"
-LMDBDUMP lmdb/sandbox/blb_row/blba.cdx.d --db NAME
+LMDBDUMP lmdb/sandbox/blb_row/BLBA.cdx.d --db NAME
 ? "BLB-DUMP-END"
 ? "BLB-DUMP BLBA.AMT BULK"
-LMDBDUMP lmdb/sandbox/blb_bulk/blba.cdx.d --db AMT
+LMDBDUMP lmdb/sandbox/blb_bulk/BLBA.cdx.d --db AMT
 ? "BLB-DUMP-END"
 ? "BLB-DUMP BLBA.AMT ROWWISE"
-LMDBDUMP lmdb/sandbox/blb_row/blba.cdx.d --db AMT
+LMDBDUMP lmdb/sandbox/blb_row/BLBA.cdx.d --db AMT
 ? "BLB-DUMP-END"
 ? "BLB-DUMP BLBA.QTY BULK"
-LMDBDUMP lmdb/sandbox/blb_bulk/blba.cdx.d --db QTY
+LMDBDUMP lmdb/sandbox/blb_bulk/BLBA.cdx.d --db QTY
 ? "BLB-DUMP-END"
 ? "BLB-DUMP BLBA.QTY ROWWISE"
-LMDBDUMP lmdb/sandbox/blb_row/blba.cdx.d --db QTY
+LMDBDUMP lmdb/sandbox/blb_row/BLBA.cdx.d --db QTY
 ? "BLB-DUMP-END"
 ? "BLB-DUMP BLBA.BORN BULK"
-LMDBDUMP lmdb/sandbox/blb_bulk/blba.cdx.d --db BORN
+LMDBDUMP lmdb/sandbox/blb_bulk/BLBA.cdx.d --db BORN
 ? "BLB-DUMP-END"
 ? "BLB-DUMP BLBA.BORN ROWWISE"
-LMDBDUMP lmdb/sandbox/blb_row/blba.cdx.d --db BORN
+LMDBDUMP lmdb/sandbox/blb_row/BLBA.cdx.d --db BORN
 ? "BLB-DUMP-END"
 ? "BLB-DUMP BLBA.PRICE BULK"
-LMDBDUMP lmdb/sandbox/blb_bulk/blba.cdx.d --db PRICE
+LMDBDUMP lmdb/sandbox/blb_bulk/BLBA.cdx.d --db PRICE
 ? "BLB-DUMP-END"
 ? "BLB-DUMP BLBA.PRICE ROWWISE"
-LMDBDUMP lmdb/sandbox/blb_row/blba.cdx.d --db PRICE
+LMDBDUMP lmdb/sandbox/blb_row/BLBA.cdx.d --db PRICE
 ? "BLB-DUMP-END"
 ? "BLB-DUMP BLBA.RATE BULK"
-LMDBDUMP lmdb/sandbox/blb_bulk/blba.cdx.d --db RATE
+LMDBDUMP lmdb/sandbox/blb_bulk/BLBA.cdx.d --db RATE
 ? "BLB-DUMP-END"
 ? "BLB-DUMP BLBA.RATE ROWWISE"
-LMDBDUMP lmdb/sandbox/blb_row/blba.cdx.d --db RATE
+LMDBDUMP lmdb/sandbox/blb_row/BLBA.cdx.d --db RATE
 ? "BLB-DUMP-END"
 ? "BLB-DUMP BLBA.CODE BULK"
-LMDBDUMP lmdb/sandbox/blb_bulk/blba.cdx.d --db CODE
+LMDBDUMP lmdb/sandbox/blb_bulk/BLBA.cdx.d --db CODE
 ? "BLB-DUMP-END"
 ? "BLB-DUMP BLBA.CODE ROWWISE"
-LMDBDUMP lmdb/sandbox/blb_row/blba.cdx.d --db CODE
+LMDBDUMP lmdb/sandbox/blb_row/BLBA.cdx.d --db CODE
 ? "BLB-DUMP-END"
 
 ; ---- BLBM: 3,000 rows, keys out of order, many duplicates -------------------
@@ -197,16 +197,16 @@ SET ORDER TO 0
 CLOSE
 
 ? "BLB-DUMP BLBM.K BULK"
-LMDBDUMP lmdb/sandbox/blb_bulk/blbm.cdx.d --db K
+LMDBDUMP lmdb/sandbox/blb_bulk/BLBM.cdx.d --db K
 ? "BLB-DUMP-END"
 ? "BLB-DUMP BLBM.K ROWWISE"
-LMDBDUMP lmdb/sandbox/blb_row/blbm.cdx.d --db K
+LMDBDUMP lmdb/sandbox/blb_row/BLBM.cdx.d --db K
 ? "BLB-DUMP-END"
 ? "BLB-DUMP BLBM.S BULK"
-LMDBDUMP lmdb/sandbox/blb_bulk/blbm.cdx.d --db S
+LMDBDUMP lmdb/sandbox/blb_bulk/BLBM.cdx.d --db S
 ? "BLB-DUMP-END"
 ? "BLB-DUMP BLBM.S ROWWISE"
-LMDBDUMP lmdb/sandbox/blb_row/blbm.cdx.d --db S
+LMDBDUMP lmdb/sandbox/blb_row/BLBM.cdx.d --db S
 ? "BLB-DUMP-END"
 
 ; ---- BLBE: an empty table -----------------------------------------------------
@@ -221,10 +221,10 @@ BUILDLMDB CLEAN YES
 CLOSE
 
 ? "BLB-DUMP BLBE.ID BULK"
-LMDBDUMP lmdb/sandbox/blb_bulk/blbe.cdx.d --db ID
+LMDBDUMP lmdb/sandbox/blb_bulk/BLBE.cdx.d --db ID
 ? "BLB-DUMP-END"
 ? "BLB-DUMP BLBE.ID ROWWISE"
-LMDBDUMP lmdb/sandbox/blb_row/blbe.cdx.d --db ID
+LMDBDUMP lmdb/sandbox/blb_row/BLBE.cdx.d --db ID
 ? "BLB-DUMP-END"
 
 ; ---- BLBG: a full map grows; a partial build keeps the mark -----------------
