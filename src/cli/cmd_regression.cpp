@@ -264,6 +264,7 @@ enum class RegressionValidator {
     CnxSeekV1,           // 2026-12-08 DEV-43 s9: keyed SEEK/INDEXSEEK under CNX
     CnxEngineV1,         // 2026-12-13 SET INDEXENGINE: SORTED vs BPTREE give one order
     IndexBenchV1,        // 2026-12-13 INDEXBENCH rows land in IDXBENCH (B-k)
+    BuildLmdbBulkV1,     // 2026-12-15 BUILDLMDB bulk builder writes the row-by-row bytes
     IdxOracleV1,         // 2026-12-08 IDX sort lab: CNX as the ordering oracle
     IdxAlgoV1,           // 2026-12-08 IDX sort lab: one graded spec per algorithm
     IdxRunLogV1,         // 2026-12-08 IDX sort lab: the IDXRUNS run table
@@ -404,7 +405,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 153> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 154> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -1669,6 +1670,15 @@ constexpr std::array<RegressionSpec, 153> kRegressionSpecs{{
         false,
         RegressionValidator::IndexBenchV1,
         true    // INDEXBENCH and INDEXENGINE lines are routed (print_line)
+    },
+    {
+        "BUILDLMDB_BULK",
+        "buildlmdb_bulk_regression.dts",
+        "THE BULK BUILDLMDB WRITES THE SAME BYTES AS THE ROW-BY-ROW ONE (2026-12-15, owner card 'Go: full speed round'). BUILDLMDB now reads the table ONCE for all tags in 4 MiB blocks, sorts each tag's (key || recno) entries in memory (one thread per tag) and writes them with MDB_APPEND; BUILDLMDB ROWWISE keeps the old builder as the reference. Each fixture table is built both ways into two LMDB slots (lmdb/sandbox/blb_bulk and blb_row) and every DBI is dumped with LMDBDUMP; BuildLmdbBulkV1 FAILS unless every expected DBI was dumped both ways and every key/value line agrees. Fixtures: BLBA covers C, N, F, I, D, Y and B keys, two NULLable fields (AIF-169 class byte) with NULLs, and DELETED records; BLBM is 3,000 generated rows on two tags whose keys arrive out of order with heavy duplication, so the sort is exercised; BLBE is an EMPTY table. Two more arms read the honesty fixes: BLBG (40,000 rows, C(240)) built at MAPSIZE 8M must say 'map grown' and 'done OK=1 of 1'; built ROWWISE at 8M it must say INCOMPLETE, and SET ORDER must then refuse with the needs-rebuild message until a bulk rebuild clears it (BLB_G1). Timings are not graded. Mutates SANDBOX only; every table is erased at the end. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::BuildLmdbBulkV1,
+        true    // BUILDLMDB lines are routed (print_message); LMDBDUMP is std::cout, also in the capture
     },
     {
         "IDXORACLE",
@@ -7281,6 +7291,59 @@ bool validate_cnx_engine(const std::string& transcript)
 }
 
 // 2026-12-13, ruling B-k: INDEXBENCH logs its rows. Timings are not graded.
+// 2026-12-15, BUILDLMDB speed round: the bulk builder must write exactly the
+// bytes the row-by-row builder writes. The script dumps each DBI twice between
+// "BLB-DUMP <TABLE>.<TAG> BULK|ROWWISE" and "BLB-DUMP-END"; only the key/value
+// lines and the record count are compared (the env path differs on purpose).
+bool validate_buildlmdb_bulk(const std::string& transcript)
+{
+    static const std::array<const char*, 11> kExpected = {{
+        "BLBA.ID", "BLBA.NAME", "BLBA.AMT", "BLBA.QTY", "BLBA.BORN", "BLBA.PRICE",
+        "BLBA.RATE", "BLBA.CODE", "BLBM.K", "BLBM.S", "BLBE.ID"
+    }};
+    std::map<std::string, std::vector<std::string>> dumps;   // "BLBA.ID BULK" -> lines
+    bool saw_grown = false, saw_grown_done = false, saw_incomplete = false, saw_refusal = false;
+    std::istringstream in(transcript);
+    std::string line, open_key;
+    while (std::getline(in, line)) {
+        line = clean_transcript_line(std::move(line));
+        if (line.find("map grown to") != std::string::npos) saw_grown = true;
+        if (saw_grown && line.find("done OK=1 of 1 tags rebuilt.") != std::string::npos) saw_grown_done = true;
+        if (line.find("INCOMPLETE: OK=0 of 1 tags; not built: BIG") != std::string::npos) saw_incomplete = true;
+        if (saw_incomplete && line.find("needs a rebuild") != std::string::npos) saw_refusal = true;
+        if (line.rfind("BLB-DUMP-END", 0) == 0) { open_key.clear(); continue; }
+        if (line.rfind("BLB-DUMP ", 0) == 0) { open_key = line.substr(9); dumps[open_key]; continue; }
+        if (open_key.empty()) continue;
+        if (line.rfind("key.", 0) == 0 || line.rfind("val.", 0) == 0 || line.rfind("Scanned:", 0) == 0)
+            dumps[open_key].push_back(line);
+    }
+    bool ok = true;
+    auto fail = [&](const std::string& why) { std::cout << "BUILDLMDB_BULK: " << why << "\n"; ok = false; };
+    for (const char* k : kExpected) {
+        const std::string b = std::string(k) + " BULK", r = std::string(k) + " ROWWISE";
+        auto ib = dumps.find(b), ir = dumps.find(r);
+        if (ib == dumps.end() || ir == dumps.end()) { fail(std::string(k) + " was not dumped both ways"); continue; }
+        if (ib->second.empty() || ib->second.back().rfind("Scanned:", 0) != 0) { fail(b + " has no record count"); continue; }
+        if (ib->second != ir->second) {
+            std::size_t i = 0;
+            while (i < ib->second.size() && i < ir->second.size() && ib->second[i] == ir->second[i]) ++i;
+            fail(std::string(k) + ": bulk and row-by-row differ at line " + std::to_string(i + 1) + ": '" +
+                 (i < ib->second.size() ? ib->second[i] : "<end>") + "' vs '" +
+                 (i < ir->second.size() ? ir->second[i] : "<end>") + "'");
+        }
+    }
+    if (!saw_grown) fail("no 'map grown' line for BLBG at MAPSIZE 8M");
+    if (!saw_grown_done) fail("BLBG did not finish 'done OK=1 of 1 tags rebuilt.' after growing");
+    if (!saw_incomplete) fail("the row-by-row BLBG build at 8M did not report INCOMPLETE");
+    if (!saw_refusal) fail("after the INCOMPLETE build SET ORDER did not refuse with the needs-rebuild message");
+    static constexpr std::array<const char*, 3> kMarkers = {{
+        "BLB_A1_deleted_rows_not_indexed", "BLB_M1_bulk_order_top_is_lowest_k", "BLB_G1_rebuild_clears_the_mark"
+    }};
+    if (!validate_true_marker_contract(transcript, "BUILDLMDB_BULK", "BLB_", kMarkers)) ok = false;
+    if (ok) std::cout << "BUILDLMDB_BULK: " << kExpected.size() << " DBIs identical both ways; growth, INCOMPLETE and the mark read back\n";
+    return ok;
+}
+
 bool validate_index_bench(const std::string& transcript)
 {
     static constexpr std::array<const char*, 6> kExpected = {{
@@ -8900,6 +8963,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_cnx_engine(transcript);
         case RegressionValidator::IndexBenchV1:
             return validate_index_bench(transcript);
+        case RegressionValidator::BuildLmdbBulkV1:
+            return validate_buildlmdb_bulk(transcript);
         case RegressionValidator::IdxOracleV1:
             return cli::idx_regression::validate_oracle(transcript);
         case RegressionValidator::IdxAlgoV1:
