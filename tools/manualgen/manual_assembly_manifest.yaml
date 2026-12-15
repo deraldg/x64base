@@ -1016,9 +1016,24 @@ parts:
     status: exists
     note: "DRAFT 2026-12-13, owner review pending. Child of dev-09, sibling of dev-43; anchor ANCHOR-X64-INDEX-ENGINES. Spine command reference moved from order 103 to 104 to keep orders unique."
 
+  - id: dev-46
+    order: 104
+    kind: article
+    class: maintained
+    direction: authored
+    title: "DEV-46 UI Vocabulary: the Industry Names We Use"
+    anchor: null
+    region_mode: authored
+    binding: {generator: null, exists: true}
+    source_of_record: docs/manuals/developer/dev/dev-46-ui-vocabulary.md
+    source_file: docs/manuals/developer/dev/dev-46-ui-vocabulary.md
+    proof_label: source-evidenced
+    status: exists
+    note: "DRAFT 2026-12-14, owner review pending. Owner asked for the industry-standard UI vocabulary as a dev reference (AIF-201 thread). Crosswalk to UIDEF (dev-22) and sources registered in dev-23. Spine command reference moved from order 104 to 105 to keep orders unique."
+
   # ===================== SPINE (generated reference) =====================
   - id: spine-command-reference
-    order: 104
+    order: 105
     kind: spine
     class: generated
     direction: S-impl
