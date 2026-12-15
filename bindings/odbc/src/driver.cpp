@@ -11,7 +11,7 @@
 #include <sql.h>
 #include <sqlext.h>
 #include <odbcinst.h>   // WM-11: a named DSN's keys (SQLGetPrivateProfileStringW)
-#include "session.hpp"
+#include "session/session.hpp"
 #include "x64base_odbc_version.hpp"   // generated: version and flavor, set in CMakeLists.txt
 #include "sqlsel/dml_context.hpp"   // WM-10b: byte values beside the SQL text
 #include <algorithm>

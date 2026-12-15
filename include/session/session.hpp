@@ -1,9 +1,9 @@
 // @dottalk.file v1
-// subsystem: bindings
+// subsystem: session
 // layer: header
-// owns: ODBC native session feasibility adapter
+// owns: shared native SQL session (ODBC driver, x64base_sqld)
 // project: project.x64base.odbc
-// lane: AIF-177
+// lane: AIF-203
 // owner: member.derald
 // status: experimental
 // @dottalk.contract X64BASE_ODBC_SPIKE_CONTRACT_V1

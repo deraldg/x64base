@@ -39,8 +39,9 @@ set(X64BASE_SQLSEL_CORE_SOURCES
   src/cli/expr/date/date_utils.cpp
   src/cli/field_store_validation.cpp
   # WM-3e-2b: the commit and rollback bodies, and what they stand on. The
-  # work-area paths they name (common/path_state.cpp) come from the driver's
-  # session library, which the CLI adds outside its source glob.
+  # work-area paths they name (common/path_state.cpp) come from the session
+  # support library (cmake/X64baseSession.cmake, AIF-203 L1), which the CLI
+  # adds outside its source glob.
   src/cli/table_commit_core.cpp
   src/cli/table_rollback_core.cpp
   src/cli/table_core_output.cpp

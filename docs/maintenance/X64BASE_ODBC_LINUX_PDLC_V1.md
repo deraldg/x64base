@@ -239,6 +239,17 @@ directly. Both are tested in L4 (LX-e).
 | **L5** | First release with Linux: tarball per flavor (`.so`, `odbcinst.ini` template, `install.sh`, user guide section, release notes, `.sha256`); capability matrix and clients table get Linux rows | Clean-container install from the tarball, then L4 green against the installed driver; owner "go" to publish the pre-release |
 | **L6** (later) | iODBC / macOS (needs a Mac or a free macOS CI runner); Linux on Z under AIF-186 after M5 (QEMU); aarch64 | own gates, each by owner ruling |
 
+**L1 status (2026-12-14 PT):** built in the cloud. `src/session/` +
+`include/session/`, `cmake/X64baseSession.cmake` (`x64base_session`, and
+`x64base_session_support` for `order_state` / `path_resolver` / `path_state`, which
+the SQL core and xindex also need: GNU ld is single-pass, so they get a library of
+their own instead of a link cycle MSVC never noticed). `bindings/odbc/CMakeLists.txt`
+now accepts Linux and builds the session library plus its four CTests there, then
+stops before the driver. `session_test` uses `std::filesystem::permissions` instead
+of `SetFileAttributesW`. Linux (Ubuntu 24.04, g++ 13.3): ctest 4/4 PASS as root and
+as an ordinary user (root cannot be denied a writable open; the test says so). The
+Windows gate (ODBC_DRIVER counts unchanged on Grimwood) is the owner's run.
+
 L1 and L2 are refactors with an unchanged-behavior gate on Windows; they can be
 reviewed as two small PRs. L3 is the first PR that adds a platform.
 

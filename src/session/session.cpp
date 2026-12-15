@@ -1,13 +1,13 @@
 // @dottalk.file v1
-// subsystem: bindings
+// subsystem: session
 // layer: adapter
-// owns: connection-owned native cursors and typed fixture rows
+// owns: connection-owned native cursors, DML context and transaction (shared session library)
 // project: project.x64base.odbc
-// lane: AIF-177
+// lane: AIF-203
 // owner: member.derald
 // status: experimental
 // @dottalk.contract X64BASE_ODBC_SPIKE_CONTRACT_V1
-#include "session.hpp"
+#include "session/session.hpp"
 #include "xbase.hpp"
 #include "xbase/x64_memo_slot.hpp"
 #include "xbase/fpt_reader.hpp"
