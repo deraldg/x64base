@@ -170,6 +170,11 @@ PATH_NAMES = [
     (r"[Cc]:[\\/]x64base", "the staging root"),
     (r"[Dd]:[\\/]dev[\\/]x64base-site", "the website root"),
     (r"[Dd]:[\\/]dev", "the website tree"),
+    # Not a path, but the same job: the site's check-public-content.mjs refuses
+    # the retired support host by name, and a proof note quoting it (the
+    # host-ownership finding) reached the page on 2026-12-14 and would have
+    # failed `npm run build`. The note stays true; the page names the role.
+    (r"\b(?:www\.)?derald\.com\b", "the retired support host"),
 ]
 # The lookbehind is the house pattern, borrowed from
 # manualgen_lib/command_reference_candidate.py (LOCAL_PATH_RE) rather than
