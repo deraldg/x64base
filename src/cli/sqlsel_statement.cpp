@@ -82,6 +82,9 @@
 #include "xbase/x64_memo_slot.hpp"     // WM-10: which memo slots SQL may write
 #include "cli/iso_datetime.hpp"        // WM-3e ISO D/T literals, shared with IMPORTSQL
 #include "dottalk/dtschema.hpp"         // DTSCHEMA 4: session-posture header sniff
+#ifndef SQLSEL_CORE_ONLY
+#include "predicate_eval.hpp"           // SET CASE: one text-equality rule (2026-12-16 PT)
+#endif
 
 extern "C" xbase::XBaseEngine* shell_engine();
 
@@ -374,13 +377,38 @@ bool value_less(const std::string& a, const std::string& b) {
     return a < b;
 }
 
+// ONE TEXT-EQUALITY RULE (2026-12-16 PT, comma-join hardening after Codex's
+// review; owner card "Follow SET CASE everywhere"). SQLSEL's WHERE (Cmp::eval)
+// has always compared text trimmed and, unless SET CASE ON, case-folded; the
+// ODBC core folds always. The 2-table JOIN ON, GROUP BY, DISTINCT, the set
+// operations and the hashed IN probe compared case-sensitively, so the same
+// `ON a.K = b.K` kept 'abc' = 'ABC' with three tables and dropped it with two.
+// Every SQLSEL equality and every hash key that stands for one now goes
+// through sql_text_key, so the answer no longer depends on the plan.
+// Ordering (value_less) is unchanged: this is about which rows are EQUAL.
+bool sql_text_folds() {
+#ifdef SQLSEL_CORE_ONLY
+    return true;   // the driver core has no SET CASE; Cmp::eval folds there too
+#else
+    return !predx::get_case_sensitive();
+#endif
+}
+
+// The text an equality compares (already trimmed): upper-cased unless SET CASE ON.
+std::string sql_text_key(std::string t) {
+    if (sql_text_folds())
+        for (char& c : t) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+    return t;
+}
+
 bool value_equal(const std::string& a_raw, const std::string& b_raw) {
     const std::string a = trim(a_raw);
     const std::string b = trim(b_raw);
     if (!a.empty() && !b.empty() && is_numeric_literal(a) && is_numeric_literal(b)) {
         try { return std::stod(a) == std::stod(b); } catch (...) {}
     }
-    return a == b;
+    if (a == b) return true;
+    return a.size() == b.size() && sql_text_folds() && sql_text_key(a) == sql_text_key(b);
 }
 
 // ---- ORDER BY and SQL NULL (AIF-169 P3a; R4 and owner cards 2026-11-29) ----
@@ -1216,7 +1244,7 @@ std::string tuple_row_key(const dottalk::TupleRow& row) {
             key += 'T';
             key += std::to_string(v.size());
             key += ':';
-            key += v;
+            key += sql_text_key(v);   // value_equal's text rule (SET CASE)
         }
     }
     return key;
@@ -3438,11 +3466,12 @@ bool execute_multi_join(QueryExecution& execution, const std::string& select_lis
 // Bucket keys for the two-table scan (see the note in execute_join). A value
 // is filed under its trimmed text and, when value_equal() would read it as a
 // number, under that number too; value_equal() is true only when both sides
-// are numbers that compare equal or the trimmed texts are identical, so the
-// matching row is always in at least one shared bucket.
+// are numbers that compare equal or the trimmed texts are equal under the SET
+// CASE rule (sql_text_key), so the matching row is always in at least one
+// shared bucket.
 void join_scan_keys(const std::string& raw, std::string& text_key, std::optional<std::string>& number_key) {
     const std::string t = trim(raw);
-    text_key = "S:" + t;
+    text_key = "S:" + sql_text_key(t);   // value_equal's text rule (SET CASE)
     number_key.reset();
     if (!t.empty() && is_numeric_literal(t)) {
         try {
@@ -4734,7 +4763,7 @@ std::string in_probe_key(const std::string& raw) {
             return "N:" + os.str();
         } catch (...) {}
     }
-    return "S:" + t;
+    return "S:" + sql_text_key(t);   // value_equal's text rule (SET CASE)
 }
 
 std::size_t find_subquery_paren(const std::string& text) {

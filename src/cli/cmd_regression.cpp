@@ -225,6 +225,7 @@ enum class RegressionValidator {
     SqlselJoinSubqueryV1,
     SqlselDerivedV1,
     SqlselCommaJoinV1,
+    SqlselCommaEdgesV1,   // 2026-12-16 PT comma-join hardening; one text-equality rule
     SqlselSubqueryFilterV1,
     SqlselSubqueryBoolV1,
     SqlselDsRound2V1,
@@ -427,7 +428,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 175> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 176> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -1158,6 +1159,14 @@ constexpr std::array<RegressionSpec, 175> kRegressionSpecs{{
         false,
         false,
         RegressionValidator::SqlselCommaJoinV1
+    },
+    {
+        "SQLSEL_COMMA_EDGES",
+        "sqlsel_comma_edges_regression.dts",
+        "Comma-join hardening (2026-12-16 PT) after Codex's review of TPC-DS round 1; owner card \"Follow SET CASE everywhere\". An optimization must never change the rows: one text equality written four ways (comma join, explicit two-table INNER JOIN, a WHERE no join can use, and a three-table chain) gives the same rows. Under the default SET CASE OFF, SQLSEL text equality is trimmed and case-folded in every plan, as WHERE always was: 'abc' = 'ABC' (before this a two-table JOIN ON, GROUP BY, DISTINCT, set operations and the hashed IN probe compared exactly, so a third table changed the answer); under SET CASE ON it is exact everywhere. GROUP BY and DISTINCT follow the rule. Also: NULL keys never match, duplicate keys multiply, an empty table joins to no rows, a self-join, a composite key, an OR holding the equality stays a filter (not a join key), SELECT * column order and alias.*. Sixteen SQLsel row sets over four SANDBOX x64 tables are compared in order with an in-run SQLite oracle (COLLATE NOCASE where SET CASE is OFF). Two refusals: an unqualified column two joined tables share (named ambiguous; it read \"unknown field\") and duplicate aliases; the next statement still answers. Self-erasing SANDBOX fixtures; mints no catalog rows. Explicit-run pending soak.",
+        false,
+        false,
+        RegressionValidator::SqlselCommaEdgesV1
     },
     {
         "SQLSEL_SUBQUERY_FILTER",
@@ -2160,7 +2169,7 @@ const RegressionGroup kRegressionGroups[] = {
      "INDEX_X32 INDEX_X64 X64_METRICS SQLSEL_BUFFER_VIS NULLASSERT VARCHARRESET",
      "x32/x64 index fixtures and SQL buffer fixtures; no child processes."},
     {"SQL_QUERY", "mode routing -> select -> joins -> equivalent execution paths",
-     "SQLMODE_SMOKE SQLSEL_SELECT_V1 SQLSEL_INNER_JOIN SQLSEL_JOIN_EDGES SQLSEL_LEFT_JOIN SQLSEL_JOIN_FAMILY SQLSEL_PARALLEL SQLSEL_CASCADE SQLSEL_NULL_CASE SQLSEL_STORED_NULL SQLSEL_ORDERBY SQLSEL_WHERE_SEEK SQLSEL_RANGE_SEEK SQLSEL_TEXT_SEEK SQLSEL_SEMI_ANTI SQLSEL_JOIN_KEYREAD SQLSEL_PREDICATES SQLSEL_JOIN_SUBQUERY SQLSEL_DERIVED SQLSEL_COMMA_JOIN SQLSEL_SUBQUERY_FILTER SQLSEL_SUBQUERY_BOOL SQLSEL_DS_ROUND2 SQLSEL_WINDOW SQLSEL_SET_HASH SQLSEL_QUALIFIER EXPR_UNKNOWN_NAME SQLSEL_DML_NULL SQLSEL_DATE_ARITH",
+     "SQLMODE_SMOKE SQLSEL_SELECT_V1 SQLSEL_INNER_JOIN SQLSEL_JOIN_EDGES SQLSEL_LEFT_JOIN SQLSEL_JOIN_FAMILY SQLSEL_PARALLEL SQLSEL_CASCADE SQLSEL_NULL_CASE SQLSEL_STORED_NULL SQLSEL_ORDERBY SQLSEL_WHERE_SEEK SQLSEL_RANGE_SEEK SQLSEL_TEXT_SEEK SQLSEL_SEMI_ANTI SQLSEL_JOIN_KEYREAD SQLSEL_PREDICATES SQLSEL_JOIN_SUBQUERY SQLSEL_DERIVED SQLSEL_COMMA_JOIN SQLSEL_COMMA_EDGES SQLSEL_SUBQUERY_FILTER SQLSEL_SUBQUERY_BOOL SQLSEL_DS_ROUND2 SQLSEL_WINDOW SQLSEL_SET_HASH SQLSEL_QUALIFIER EXPR_UNKNOWN_NAME SQLSEL_DML_NULL SQLSEL_DATE_ARITH",
      "SQL scripts create SANDBOX fixtures; SQLite oracle supplied by the engine."},
     {"SQL_DML", "SQL mutations -> transactions -> index maintenance -> read visibility",
      "SQLSEL_DML SQLSEL_BUFFER_VIS INDEX_X64 NULLASSERT",
@@ -4385,6 +4394,41 @@ bool validate_sqlsel_comma_join(const std::string& transcript)
     }
     std::cout << "SQLSEL_COMMA_JOIN: PASS -- 12/12 ordered row sets equal SQLite; 12 comma-join rewrites, "
                  "2 cross products, 2 relations run once; 3 refusals.\n";
+    return true;
+}
+
+// Comma-join hardening (2026-12-16 PT): one text-equality rule in every plan.
+bool validate_sqlsel_comma_edges(const std::string& transcript)
+{
+    // Arms 1-4 state ONE equality four ways and must all equal the same
+    // COLLATE NOCASE oracle; arm 16 (SET CASE ON) shares arm 15's exact one.
+    static constexpr std::array<SqlselOraclePair, 16> pairs{{
+        {"CE-S01", "CE-O01", false}, {"CE-S02", "CE-O01", false}, {"CE-S03", "CE-O01", false},
+        {"CE-S04", "CE-O01", false}, {"CE-S05", "CE-O05", false}, {"CE-S06", "CE-O06", false},
+        {"CE-S07", "CE-O07", false}, {"CE-S08", "CE-O08", false}, {"CE-S09", "CE-O09", false},
+        {"CE-S10", "CE-O10", false}, {"CE-S11", "CE-O11", false}, {"CE-S12", "CE-O12", false},
+        {"CE-S13", "CE-O13", false}, {"CE-S14", "CE-O14", false}, {"CE-S15", "CE-O15", false},
+        {"CE-S16", "CE-O15", false},
+    }};
+    if (!validate_sqlsel_oracle_rows(transcript, "SQLSEL_COMMA_EDGES", pairs)) return false;
+    // An OR holding the equality (arms 3 and 9) must NOT become a join key.
+    const auto no_key = transcript_count(transcript, "SQLSEL: comma join -- 2 item(s) joined on 0 WHERE equality(ies)");
+    if (no_key != 4) {   // arms 3, 9 and the two refusals
+        std::cout << "SQLSEL_COMMA_EDGES: FAIL -- expected 4 comma joins with no join key (got " << no_key << ").\n";
+        return false;
+    }
+    static constexpr std::array<const char*, 2> refusals{{
+        "SQLSEL: predicate evaluation failed: column 'N' is ambiguous; qualify it with a table alias",
+        "SQLSEL: joined table aliases must be distinct.",
+    }};
+    for (const char* refusal : refusals) {
+        if (transcript_count(transcript, refusal) != 1) {
+            std::cout << "SQLSEL_COMMA_EDGES: FAIL -- expected the refusal once: " << refusal << "\n";
+            return false;
+        }
+    }
+    std::cout << "SQLSEL_COMMA_EDGES: PASS -- 16/16 ordered row sets equal SQLite; one text equality, four plans, "
+                 "same rows (SET CASE OFF folds, ON exact); 2 OR terms kept as filters; 2 refusals.\n";
     return true;
 }
 
@@ -10472,6 +10516,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_sqlsel_derived(transcript);
         case RegressionValidator::SqlselCommaJoinV1:
             return validate_sqlsel_comma_join(transcript);
+        case RegressionValidator::SqlselCommaEdgesV1:
+            return validate_sqlsel_comma_edges(transcript);
         case RegressionValidator::SqlselSubqueryFilterV1:
             return validate_sqlsel_subquery_filter(transcript);
         case RegressionValidator::SqlselDsRound2V1:

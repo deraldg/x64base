@@ -10,7 +10,8 @@
 ;       SET DELETED OFF makes them visible to the surrounding xBase session.
 ;   JE3 an unmatched outer and an unmatched inner key add no rows.
 ;   JE4 CDX character-key case collisions are candidates, not matches: SQLsel
-;       re-verifies landed rows with its typed ON equality.
+;       re-verifies landed rows with its typed ON equality (under SET CASE
+;       ON; with the default OFF, 'aa' = 'AA' as in WHERE, 2026-12-16 PT).
 ;   JE5 an active tag on the wrong inner field selects scan, not false seek.
 ;   JE6 four source cursors survive all successful and refused statements.
 ;   JE7 duplicate aliases, same-side ON, a second JOIN, and self-join refuse.
@@ -174,6 +175,11 @@ FORMULA "SQLSEL-JE-NUM-SCAN-BEGIN"
 SQLSEL L.LBL,R.PAYLOAD FROM SQLJNR R JOIN SQLJNL L ON R.ID = L.ID ORDER BY R.PAYLOAD
 FORMULA "SQLSEL-JE-NUM-SCAN-END"
 
+; JE4 pins EXACT text equality, so the two character arms run under SET CASE
+; ON. Under the default SET CASE OFF, SQLSEL text equality folds case in every
+; plan (owner card 2026-12-16 PT, "Follow SET CASE everywhere"); that rule is
+; pinned by SQLSEL_COMMA_JOIN.
+SET CASE ON
 SELECT 4
 SET ORDER TO TAG CKEY
 GO 6
@@ -190,6 +196,7 @@ SELECT 1
 FORMULA "SQLSEL-JE-CHAR-SCAN-BEGIN"
 SQLSEL L.LBL,L.CKEY,R.PAYLOAD FROM SQLJCL L JOIN SQLJCR R ON L.CKEY = R.CKEY ORDER BY R.PAYLOAD
 FORMULA "SQLSEL-JE-CHAR-SCAN-END"
+SET CASE OFF
 
 SELECT 1
 ? "JE_C1_numeric_left_cursor_restored:" + (ID = 3 AND ALLTRIM(LBL) = "L3")

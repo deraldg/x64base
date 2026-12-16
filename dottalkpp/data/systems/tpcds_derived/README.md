@@ -316,3 +316,16 @@ the engine is row-at-a-time by design, which is the teaching point.
 - IMPORTSQL converted values by a type guessed from the feed column, not by the target field: a
   column holding only Y and N was stored as T and F in a C(1) field, so `WHERE p_channel_email = 'N'`
   matched nothing (Q7, Q26 wrong rows). Fixed separately: text fields now store the feed's text.
+
+## Comma-join hardening (2026-12-16 PT)
+
+Codex reviewed the round 1 proposal after it had landed. Checking its points against the code
+found one real wrong-answer class, outside TPC-DS's data: under the default SET CASE OFF a
+two-table JOIN ON compared text exactly while WHERE and joins of three or more tables folded case,
+so adding a table could change the rows. Owner card "Follow SET CASE everywhere": every SQLSEL
+text equality (joins, GROUP BY, DISTINCT, set operations, IN) now follows SET CASE. Spec
+`SQLSEL_COMMA_EDGES` (16 row sets against SQLite) pins it with Codex's other cases (NULL and
+duplicate keys, empty table, self-join, composite key, an OR kept as a filter, `*`, ambiguous
+column and duplicate alias refusals). The oracle now reports an engine that stopped mid-run as
+harness ERROR, not GAP or FAIL.
+
