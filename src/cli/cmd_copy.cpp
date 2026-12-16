@@ -168,6 +168,7 @@
 #include "xbase.hpp"
 #include "xbase_64.hpp"
 #include "xbase/dbf_create.hpp"
+#include "xbase/table_name_budget.hpp"
 #include "xbase/null_carry.hpp"
 #include "xbase/rewrite_specs.hpp"
 #include "xbase_cli.hpp"
@@ -1586,6 +1587,13 @@ void cmd_COPY(DbArea& a, std::istringstream& iss) {
         if (refuse_rule_drop(dstp)) return;
 
         std::string err;
+        // A byte copy makes a new table without create_dbf(), so it checks
+        // the file-system name budget itself (2026-12-15 PT).
+        if (!xbase::name_budget::table_path_fits(dstp.string(), err)) {
+            ::cli::cmdout::print_message(
+                dottalk::helpdata::MessageId::CopyToFailedText, {{"detail", err}});
+            return;
+        }
         if (!copy_file_binary(srcp, dstp, overwrite, &err)) {
             ::cli::cmdout::print_message(
                 dottalk::helpdata::MessageId::CopyToFailedText, {{"detail", err}});

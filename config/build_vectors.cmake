@@ -18,13 +18,35 @@ set(DOTTALK_LEGACY_MAX_INDEX_SLOTS   "5"                   CACHE STRING "Legacy 
 set(DOTTALK_X64_MAX_RECORD_BYTES     "16777216"            CACHE STRING "Hard x64 fixed-record-size ceiling (bytes, 16 MiB)")
 set(DOTTALK_X64_RECORD_ADVISORY_BYTES "65536"              CACHE STRING "Advisory move-to-memo point (bytes, 64 KiB)")
 set(DOTTALK_X64_TABLE_NAME_DEFAULT   "128"                 CACHE STRING "x64 table-name default length")
-set(DOTTALK_X64_TABLE_NAME_MAX       "256"                 CACHE STRING "Greatest x64 table name this build accepts")
+set(DOTTALK_X64_TABLE_NAME_MAX       "192"                 CACHE STRING "Greatest x64 table name this build accepts (<= 255 - DOTTALK_TABLE_FILE_SUFFIX_RESERVE)")
 set(DOTTALK_X64_FIELD_NAME_DEFAULT   "128"                 CACHE STRING "x64 field-name default length")
 set(DOTTALK_X64_FIELD_NAME_MAX       "256"                 CACHE STRING "Greatest x64 field name this build accepts")
 set(DOTTALK_TABLE_BUFFER_MAX_CHANGES "10000"               CACHE STRING "Maximum buffered changes per area")
 set(DOTTALK_MAX_RELATION_DEPTH       "24"                  CACHE STRING "Maximum relation-graph traversal depth")
 set(DOTTALK_MAX_WORKSPACE_DEPTH      "32"                  CACHE STRING "Maximum workspace-nesting traversal depth")
 set(DOTTALK_PROMPT_CHAR              "."                   CACHE STRING "Default interactive shell prompt character (single char; runtime-mutable)")
+
+# FILE-SYSTEM NAME BUDGET (2026-12-15 PT, owner ruling: cap 192). A table name
+# becomes a file name, file names are limited to 255 bytes (NTFS, ext4, APFS,
+# XFS), and the engine puts files beside a table whose names are longer than
+# the table's own: ".dbf" plus, at worst, the read-lock lease tail
+# ".lock.r<pid>_<clock>_<seq>" -- 63 bytes in all. Not a cache variable: it is
+# a measured fact about the engine, not a choice. include/xbase/table_name_budget.hpp
+# derives the same number from the code's own integer types and static_asserts
+# that they agree, so a longer suffix added later fails the build.
+set(DOTTALK_TABLE_FILE_SUFFIX_RESERVE "63")
+# An existing build directory still caches the OLD default (256), because
+# set(... CACHE ...) never overwrites a cached value. 256 was a default, never
+# a choice, and it cannot work, so move it to the new default with a notice
+# rather than failing every existing build tree. Any other too-long value was
+# chosen by someone and fails below with the reason.
+if (DOTTALK_X64_TABLE_NAME_MAX STREQUAL "256")
+  message(NOTICE "build_vectors: DOTTALK_X64_TABLE_NAME_MAX was the old default 256, "
+                 "which cannot fit a 255-byte file name; using the new default 192.")
+  set(DOTTALK_X64_TABLE_NAME_MAX "192" CACHE STRING
+      "Greatest x64 table name this build accepts (<= 255 - DOTTALK_TABLE_FILE_SUFFIX_RESERVE)" FORCE)
+endif()
+math(EXPR DOTTALK_TABLE_NAME_FS_MAX "255 - ${DOTTALK_TABLE_FILE_SUFFIX_RESERVE}")
 
 # --- Validation: fail configuration early on invalid combinations. ---
 # NOTE: MAX_ROWS is intentionally not range-checked in CMake (its value can exceed
@@ -58,6 +80,12 @@ endif()
 if (DOTTALK_X64_TABLE_NAME_MAX GREATER 65535)
   message(FATAL_ERROR "build_vectors: TABLE_NAME_MAX must fit uint16 metadata capacity (<= 65535)")
 endif()
+if (DOTTALK_X64_TABLE_NAME_MAX GREATER DOTTALK_TABLE_NAME_FS_MAX)
+  message(FATAL_ERROR "build_vectors: TABLE_NAME_MAX=${DOTTALK_X64_TABLE_NAME_MAX} is too long for the file system. "
+                      "File names are limited to 255 bytes and the engine adds up to "
+                      "${DOTTALK_TABLE_FILE_SUFFIX_RESERVE} bytes to a table name (.dbf plus lock files), "
+                      "so TABLE_NAME_MAX must be <= ${DOTTALK_TABLE_NAME_FS_MAX}.")
+endif()
 if (DOTTALK_X64_FIELD_NAME_MAX GREATER 65535)
   message(FATAL_ERROR "build_vectors: FIELD_NAME_MAX must fit uint16 metadata capacity (<= 65535)")
 endif()
@@ -73,4 +101,5 @@ message(STATUS "== Build vectors (AIF-044) ==")
 message(STATUS "   areas=${DOTTALK_MAX_AREAS} fields=${DOTTALK_MAX_FIELDS} rows=${DOTTALK_MAX_ROWS} index_slots=${DOTTALK_LEGACY_MAX_INDEX_SLOTS}")
 message(STATUS "   x64 record hard=${DOTTALK_X64_MAX_RECORD_BYTES} advisory=${DOTTALK_X64_RECORD_ADVISORY_BYTES}")
 message(STATUS "   depth caps relation=${DOTTALK_MAX_RELATION_DEPTH} workspace=${DOTTALK_MAX_WORKSPACE_DEPTH}")
+message(STATUS "   table file suffix reserve=${DOTTALK_TABLE_FILE_SUFFIX_RESERVE} (table names <= ${DOTTALK_TABLE_NAME_FS_MAX} bytes fit a 255-byte file name)")
 message(STATUS "   x64 names default=${DOTTALK_X64_TABLE_NAME_DEFAULT}/${DOTTALK_X64_FIELD_NAME_DEFAULT} max=${DOTTALK_X64_TABLE_NAME_MAX}/${DOTTALK_X64_FIELD_NAME_MAX} table-buffer changes=${DOTTALK_TABLE_BUFFER_MAX_CHANGES} prompt='${DOTTALK_PROMPT_CHAR}'")
