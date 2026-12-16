@@ -1,0 +1,2139 @@
+datarun: staging D:\code\ccode\build\src\Release\dottalkpp.exe
+         chosen by timestamp from 14 candidate(s); built 4.8 min ago.
+         other candidate(s), newest first:
+           D:\code\ccode\build\test-work\cnx_dev43\bin\dottalkpp.exe  (12/9/2026 9:57:27 PM)
+           D:\code\ccode\build\test-work\cnx_every_tag\bin\dottalkpp.exe  (12/9/2026 9:57:27 PM)
+           D:\code\ccode\build\test-work\format_golden_bytes_indexes\bin\dottalkpp.exe  (12/9/2026 9:57:27 PM)
+           D:\code\ccode\build\test-work\format_golden_bytes_tables\bin\dottalkpp.exe  (12/9/2026 9:57:27 PM)
+           D:\code\ccode\build\test-work\inx_commit_routing\bin\dottalkpp.exe  (12/9/2026 9:57:27 PM)
+           D:\code\ccode\build\test-work\lmdb_key_format\bin\dottalkpp.exe  (12/9/2026 9:57:27 PM)
+           D:\code\ccode\build\test-work\sqlsel_statement_result_seam\bin\dottalkpp.exe  (12/9/2026 9:57:27 PM)
+           D:\code\ccode\build\uidef-native\src\Release\dottalkpp.exe  (12/9/2026 1:57:23 PM)
+           D:\code\ccode\build\test-work\bbs_read_view\bin\dottalkpp.exe  (12/8/2026 10:52:16 PM)
+           D:\code\ccode\build\test-work\cnx_vdisk_addtag\bin\dottalkpp.exe  (12/8/2026 11:46:51 AM)
+           D:\code\ccode\build\core-vcpkg\src\dottalkpp.exe  (8/10/2026 4:50:33 AM)
+           D:\code\ccode\build\core-vcpkg\stage-proof\bin\dottalkpp.exe  (8/10/2026 4:50:33 AM)
+           D:\code\ccode\build\src\Debug\dottalkpp.exe  (7/27/2026 2:04:15 PM)
+[32mINIT: Paths
+  BIN        : D:\code\ccode\dottalkpp\bin
+  DATA       : D:\code\ccode\dottalkpp\data
+  DBF        : D:\code\ccode\dottalkpp\data\dbf
+  INDEXES    : D:\code\ccode\dottalkpp\data\indexes
+  LMDB       : D:\code\ccode\dottalkpp\data\lmdb
+  WORKSPACES : D:\code\ccode\dottalkpp\data\workspaces
+  SCHEMAS    : D:\code\ccode\dottalkpp\data\schemas
+  PROJECTS   : D:\code\ccode\dottalkpp\data\projects
+  SCRIPTS    : D:\code\ccode\dottalkpp\data\scripts
+  TESTS      : D:\code\ccode\dottalkpp\data\tests
+  HELP       : D:\code\ccode\dottalkpp\data\help
+  LOGS       : D:\code\ccode\dottalkpp\data\logs
+  SYS        : D:\code\ccode\dottalkpp\data\sys
+  TMP        : D:\code\ccode\dottalkpp\data\tmp
+INIT: processing system .ini D:\code\ccode\dottalkpp\bin\dottalkpp.ini
+INIT: processing user .ini D:\code\ccode\dottalkpp\bin\init.ini
+Echo is OFF
+Paging is OFF
+Talk is OFF
+dottalk++ beta 1.d, ab87f323  (Dec 09 2026 21:57:27)
+DotTalk++ build Dec 09 2026 21:57:27
+SQLite available: 1, version: 3.50.4
+[0m         [33m*[0m
+[0m         [32m^[0m
+[0m        [32m^[31mo[32m^[0m
+[0m       [32m^^[36m#[32m^^[0m
+[0m      [32m^^^[33m*[32m^^^[0m
+[0m     [32m^^[33m+[32m^^^^^^[0m
+[0m    [32m^^^^^[31mo[32m^^^^^[0m
+[0m   [32m^^^[36m#[32m^^^^^[33m+[32m^^^[0m
+[0m  [32m^^[31mo[32m^^^^[33m*[32m^^^^^^^[0m
+[0m [32m^^^^^[33m+[32m^^^^^^[31mo[32m^^^^[0m
+[32m^^^^[36m#[32m^^^^[31mo[32m^^^^[33m+[32m^^^^[0m
+[0m         [37m|||[0m
+[0m         [37m|||[0m
+EDU_BIBLETALK: opened BibleTalk seed biblebase\bible_kjv_x64.sqlite
+BibleTalk Quote
+  Esther 9:2
+  The Jews gathered themselves together in their cities throughout all the provinces of the king Ahasuerus, to lay hand on such as sought their hurt: and no man could withstand them; for the fear of them fell upon all people.
+DotTalk++ type HELP. USE, SELECT <n>, AREA, COLOR <GREEN|AMBER|DEFAULT>, ABOUT, QUIT.
+
+Dev: CMDHELPCHK, GPS, WORKSPACE, ERSATZ.
+
+Hello World!
+. DOTSCRIPT: running D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\scripts\build.dts
+Talk is ON
+SETPATH: DBF = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf
+SETPATH: INDEXES = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes
+SETPATH: LMDB = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb
+SETPATH: TMP = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf
+; S4STYLE BUILD BEGIN
+; S4STYLE TABLE T001 EXPECT_ROWS 1 TAGS BUKRS
+DDL VALIDATE: OK
+  schema    = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\T001.schema.json
+  validator = D:\code\ccode\dottalkpp\data\schemas\schema_json_v1.schema.json
+  contract  = schema_json_v1
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\T001.cdx
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\T001.cdx.meta
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\T001.cdx.d
+DDL CREATE DBF: OK
+  schema = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\T001.schema.json
+  output = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf\T001.dbf
+  flavor = X64
+  sidecars = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf
+Opened T001 (v64) : Record count 0
+Valid Index/Indices   : CDX, CNX
+IMPORTSQL command invoked
+Mode: FILE
+File: systems/s4style_erp/sf0_01/feed/T001.psv
+Target: T001
+Delimiter: PIPE
+NULL token: '\N'
+
+IMPORT: OK
+  Rows imported: 1
+1
+CDX: created: "D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\T001.cdx"
+CDX ADDTAG: added 'BUKRS'.
+BUILDLMDB: target container D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\T001.cdx
+BUILDLMDB: LMDB env        D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\T001.cdx.d
+BUILDLMDB: mapsize         8388608 bytes (8.0 MiB)
+ [1] BUKRS : OK
+BUILDLMDB: done OK=1 tags rebuilt.
+CDX container   : D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\T001.cdx
+LMDB environment: D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\T001.cdx.d
+Mapsize         : 8388608 bytes (8.0 MiB)
+Closed.
+; S4STYLE TABLE T001W EXPECT_ROWS 2 TAGS WERKS,BUKRS
+DDL VALIDATE: OK
+  schema    = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\T001W.schema.json
+  validator = D:\code\ccode\dottalkpp\data\schemas\schema_json_v1.schema.json
+  contract  = schema_json_v1
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\T001W.cdx
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\T001W.cdx.meta
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\T001W.cdx.d
+DDL CREATE DBF: OK
+  schema = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\T001W.schema.json
+  output = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf\T001W.dbf
+  flavor = X64
+  sidecars = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf
+Opened T001W (v64) : Record count 0
+Valid Index/Indices   : CDX, CNX
+IMPORTSQL command invoked
+Mode: FILE
+File: systems/s4style_erp/sf0_01/feed/T001W.psv
+Target: T001W
+Delimiter: PIPE
+NULL token: '\N'
+
+IMPORT: OK
+  Rows imported: 2
+2
+CDX: created: "D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\T001W.cdx"
+CDX ADDTAG: added 'WERKS'.
+CDX ADDTAG: added 'BUKRS'.
+BUILDLMDB: target container D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\T001W.cdx
+BUILDLMDB: LMDB env        D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\T001W.cdx.d
+BUILDLMDB: mapsize         8388608 bytes (8.0 MiB)
+ [1] WERKS : OK
+ [2] BUKRS : OK
+BUILDLMDB: done OK=2 tags rebuilt.
+CDX container   : D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\T001W.cdx
+LMDB environment: D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\T001W.cdx.d
+Mapsize         : 8388608 bytes (8.0 MiB)
+Closed.
+; S4STYLE TABLE T001L EXPECT_ROWS 4 TAGS WERKS
+DDL VALIDATE: OK
+  schema    = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\T001L.schema.json
+  validator = D:\code\ccode\dottalkpp\data\schemas\schema_json_v1.schema.json
+  contract  = schema_json_v1
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\T001L.cdx
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\T001L.cdx.meta
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\T001L.cdx.d
+DDL CREATE DBF: OK
+  schema = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\T001L.schema.json
+  output = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf\T001L.dbf
+  flavor = X64
+  sidecars = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf
+Opened T001L (v64) : Record count 0
+Valid Index/Indices   : CDX, CNX
+IMPORTSQL command invoked
+Mode: FILE
+File: systems/s4style_erp/sf0_01/feed/T001L.psv
+Target: T001L
+Delimiter: PIPE
+NULL token: '\N'
+
+IMPORT: OK
+  Rows imported: 4
+4
+CDX: created: "D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\T001L.cdx"
+CDX ADDTAG: added 'WERKS'.
+BUILDLMDB: target container D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\T001L.cdx
+BUILDLMDB: LMDB env        D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\T001L.cdx.d
+BUILDLMDB: mapsize         8388608 bytes (8.0 MiB)
+ [1] WERKS : OK
+BUILDLMDB: done OK=1 tags rebuilt.
+CDX container   : D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\T001L.cdx
+LMDB environment: D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\T001L.cdx.d
+Mapsize         : 8388608 bytes (8.0 MiB)
+Closed.
+; S4STYLE TABLE TVKO EXPECT_ROWS 1 TAGS VKORG,BUKRS
+DDL VALIDATE: OK
+  schema    = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\TVKO.schema.json
+  validator = D:\code\ccode\dottalkpp\data\schemas\schema_json_v1.schema.json
+  contract  = schema_json_v1
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\TVKO.cdx
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\TVKO.cdx.meta
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\TVKO.cdx.d
+DDL CREATE DBF: OK
+  schema = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\TVKO.schema.json
+  output = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf\TVKO.dbf
+  flavor = X64
+  sidecars = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf
+Opened TVKO (v64) : Record count 0
+Valid Index/Indices   : CDX, CNX
+IMPORTSQL command invoked
+Mode: FILE
+File: systems/s4style_erp/sf0_01/feed/TVKO.psv
+Target: TVKO
+Delimiter: PIPE
+NULL token: '\N'
+
+IMPORT: OK
+  Rows imported: 1
+1
+CDX: created: "D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\TVKO.cdx"
+CDX ADDTAG: added 'VKORG'.
+CDX ADDTAG: added 'BUKRS'.
+BUILDLMDB: target container D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\TVKO.cdx
+BUILDLMDB: LMDB env        D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\TVKO.cdx.d
+BUILDLMDB: mapsize         8388608 bytes (8.0 MiB)
+ [1] VKORG : OK
+ [2] BUKRS : OK
+BUILDLMDB: done OK=2 tags rebuilt.
+CDX container   : D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\TVKO.cdx
+LMDB environment: D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\TVKO.cdx.d
+Mapsize         : 8388608 bytes (8.0 MiB)
+Closed.
+; S4STYLE TABLE BUT000 EXPECT_ROWS 30 TAGS PARTNER
+DDL VALIDATE: OK
+  schema    = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\BUT000.schema.json
+  validator = D:\code\ccode\dottalkpp\data\schemas\schema_json_v1.schema.json
+  contract  = schema_json_v1
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\BUT000.cdx
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\BUT000.cdx.meta
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\BUT000.cdx.d
+DDL CREATE DBF: OK
+  schema = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\BUT000.schema.json
+  output = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf\BUT000.dbf
+  flavor = X64
+  sidecars = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf
+Opened BUT000 (v64) : Record count 0
+Valid Index/Indices   : CDX, CNX
+IMPORTSQL command invoked
+Mode: FILE
+File: systems/s4style_erp/sf0_01/feed/BUT000.psv
+Target: BUT000
+Delimiter: PIPE
+NULL token: '\N'
+
+IMPORT: OK
+  Rows imported: 30
+30
+CDX: created: "D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\BUT000.cdx"
+CDX ADDTAG: added 'PARTNER'.
+BUILDLMDB: target container D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\BUT000.cdx
+BUILDLMDB: LMDB env        D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\BUT000.cdx.d
+BUILDLMDB: mapsize         8388608 bytes (8.0 MiB)
+ [1] PARTNER : OK
+BUILDLMDB: done OK=1 tags rebuilt.
+CDX container   : D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\BUT000.cdx
+LMDB environment: D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\BUT000.cdx.d
+Mapsize         : 8388608 bytes (8.0 MiB)
+Closed.
+; S4STYLE TABLE KNA1 EXPECT_ROWS 20 TAGS KUNNR
+DDL VALIDATE: OK
+  schema    = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\KNA1.schema.json
+  validator = D:\code\ccode\dottalkpp\data\schemas\schema_json_v1.schema.json
+  contract  = schema_json_v1
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\KNA1.cdx
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\KNA1.cdx.meta
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\KNA1.cdx.d
+DDL CREATE DBF: OK
+  schema = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\KNA1.schema.json
+  output = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf\KNA1.dbf
+  flavor = X64
+  sidecars = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf
+Opened KNA1 (v64) : Record count 0
+Valid Index/Indices   : CDX, CNX
+IMPORTSQL command invoked
+Mode: FILE
+File: systems/s4style_erp/sf0_01/feed/KNA1.psv
+Target: KNA1
+Delimiter: PIPE
+NULL token: '\N'
+
+IMPORT: OK
+  Rows imported: 20
+20
+CDX: created: "D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\KNA1.cdx"
+CDX ADDTAG: added 'KUNNR'.
+BUILDLMDB: target container D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\KNA1.cdx
+BUILDLMDB: LMDB env        D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\KNA1.cdx.d
+BUILDLMDB: mapsize         8388608 bytes (8.0 MiB)
+ [1] KUNNR : OK
+BUILDLMDB: done OK=1 tags rebuilt.
+CDX container   : D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\KNA1.cdx
+LMDB environment: D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\KNA1.cdx.d
+Mapsize         : 8388608 bytes (8.0 MiB)
+Closed.
+; S4STYLE TABLE KNB1 EXPECT_ROWS 20 TAGS KUNNR,BUKRS
+DDL VALIDATE: OK
+  schema    = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\KNB1.schema.json
+  validator = D:\code\ccode\dottalkpp\data\schemas\schema_json_v1.schema.json
+  contract  = schema_json_v1
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\KNB1.cdx
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\KNB1.cdx.meta
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\KNB1.cdx.d
+DDL CREATE DBF: OK
+  schema = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\KNB1.schema.json
+  output = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf\KNB1.dbf
+  flavor = X64
+  sidecars = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf
+Opened KNB1 (v64) : Record count 0
+Valid Index/Indices   : CDX, CNX
+IMPORTSQL command invoked
+Mode: FILE
+File: systems/s4style_erp/sf0_01/feed/KNB1.psv
+Target: KNB1
+Delimiter: PIPE
+NULL token: '\N'
+
+IMPORT: OK
+  Rows imported: 20
+20
+CDX: created: "D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\KNB1.cdx"
+CDX ADDTAG: added 'KUNNR'.
+CDX ADDTAG: added 'BUKRS'.
+BUILDLMDB: target container D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\KNB1.cdx
+BUILDLMDB: LMDB env        D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\KNB1.cdx.d
+BUILDLMDB: mapsize         8388608 bytes (8.0 MiB)
+ [1] KUNNR : OK
+ [2] BUKRS : OK
+BUILDLMDB: done OK=2 tags rebuilt.
+CDX container   : D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\KNB1.cdx
+LMDB environment: D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\KNB1.cdx.d
+Mapsize         : 8388608 bytes (8.0 MiB)
+Closed.
+; S4STYLE TABLE KNVV EXPECT_ROWS 20 TAGS KUNNR,VKORG
+DDL VALIDATE: OK
+  schema    = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\KNVV.schema.json
+  validator = D:\code\ccode\dottalkpp\data\schemas\schema_json_v1.schema.json
+  contract  = schema_json_v1
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\KNVV.cdx
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\KNVV.cdx.meta
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\KNVV.cdx.d
+DDL CREATE DBF: OK
+  schema = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\KNVV.schema.json
+  output = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf\KNVV.dbf
+  flavor = X64
+  sidecars = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf
+Opened KNVV (v64) : Record count 0
+Valid Index/Indices   : CDX, CNX
+IMPORTSQL command invoked
+Mode: FILE
+File: systems/s4style_erp/sf0_01/feed/KNVV.psv
+Target: KNVV
+Delimiter: PIPE
+NULL token: '\N'
+
+IMPORT: OK
+  Rows imported: 20
+20
+CDX: created: "D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\KNVV.cdx"
+CDX ADDTAG: added 'KUNNR'.
+CDX ADDTAG: added 'VKORG'.
+BUILDLMDB: target container D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\KNVV.cdx
+BUILDLMDB: LMDB env        D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\KNVV.cdx.d
+BUILDLMDB: mapsize         8388608 bytes (8.0 MiB)
+ [1] KUNNR : OK
+ [2] VKORG : OK
+BUILDLMDB: done OK=2 tags rebuilt.
+CDX container   : D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\KNVV.cdx
+LMDB environment: D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\KNVV.cdx.d
+Mapsize         : 8388608 bytes (8.0 MiB)
+Closed.
+; S4STYLE TABLE LFA1 EXPECT_ROWS 10 TAGS LIFNR
+DDL VALIDATE: OK
+  schema    = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\LFA1.schema.json
+  validator = D:\code\ccode\dottalkpp\data\schemas\schema_json_v1.schema.json
+  contract  = schema_json_v1
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\LFA1.cdx
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\LFA1.cdx.meta
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\LFA1.cdx.d
+DDL CREATE DBF: OK
+  schema = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\LFA1.schema.json
+  output = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf\LFA1.dbf
+  flavor = X64
+  sidecars = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf
+Opened LFA1 (v64) : Record count 0
+Valid Index/Indices   : CDX, CNX
+IMPORTSQL command invoked
+Mode: FILE
+File: systems/s4style_erp/sf0_01/feed/LFA1.psv
+Target: LFA1
+Delimiter: PIPE
+NULL token: '\N'
+
+IMPORT: OK
+  Rows imported: 10
+10
+CDX: created: "D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\LFA1.cdx"
+CDX ADDTAG: added 'LIFNR'.
+BUILDLMDB: target container D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\LFA1.cdx
+BUILDLMDB: LMDB env        D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\LFA1.cdx.d
+BUILDLMDB: mapsize         8388608 bytes (8.0 MiB)
+ [1] LIFNR : OK
+BUILDLMDB: done OK=1 tags rebuilt.
+CDX container   : D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\LFA1.cdx
+LMDB environment: D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\LFA1.cdx.d
+Mapsize         : 8388608 bytes (8.0 MiB)
+Closed.
+; S4STYLE TABLE LFB1 EXPECT_ROWS 10 TAGS LIFNR,BUKRS
+DDL VALIDATE: OK
+  schema    = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\LFB1.schema.json
+  validator = D:\code\ccode\dottalkpp\data\schemas\schema_json_v1.schema.json
+  contract  = schema_json_v1
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\LFB1.cdx
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\LFB1.cdx.meta
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\LFB1.cdx.d
+DDL CREATE DBF: OK
+  schema = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\LFB1.schema.json
+  output = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf\LFB1.dbf
+  flavor = X64
+  sidecars = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf
+Opened LFB1 (v64) : Record count 0
+Valid Index/Indices   : CDX, CNX
+IMPORTSQL command invoked
+Mode: FILE
+File: systems/s4style_erp/sf0_01/feed/LFB1.psv
+Target: LFB1
+Delimiter: PIPE
+NULL token: '\N'
+
+IMPORT: OK
+  Rows imported: 10
+10
+CDX: created: "D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\LFB1.cdx"
+CDX ADDTAG: added 'LIFNR'.
+CDX ADDTAG: added 'BUKRS'.
+BUILDLMDB: target container D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\LFB1.cdx
+BUILDLMDB: LMDB env        D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\LFB1.cdx.d
+BUILDLMDB: mapsize         8388608 bytes (8.0 MiB)
+ [1] LIFNR : OK
+ [2] BUKRS : OK
+BUILDLMDB: done OK=2 tags rebuilt.
+CDX container   : D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\LFB1.cdx
+LMDB environment: D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\LFB1.cdx.d
+Mapsize         : 8388608 bytes (8.0 MiB)
+Closed.
+; S4STYLE TABLE LFM1 EXPECT_ROWS 10 TAGS LIFNR
+DDL VALIDATE: OK
+  schema    = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\LFM1.schema.json
+  validator = D:\code\ccode\dottalkpp\data\schemas\schema_json_v1.schema.json
+  contract  = schema_json_v1
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\LFM1.cdx
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\LFM1.cdx.meta
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\LFM1.cdx.d
+DDL CREATE DBF: OK
+  schema = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\LFM1.schema.json
+  output = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf\LFM1.dbf
+  flavor = X64
+  sidecars = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf
+Opened LFM1 (v64) : Record count 0
+Valid Index/Indices   : CDX, CNX
+IMPORTSQL command invoked
+Mode: FILE
+File: systems/s4style_erp/sf0_01/feed/LFM1.psv
+Target: LFM1
+Delimiter: PIPE
+NULL token: '\N'
+
+IMPORT: OK
+  Rows imported: 10
+10
+CDX: created: "D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\LFM1.cdx"
+CDX ADDTAG: added 'LIFNR'.
+BUILDLMDB: target container D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\LFM1.cdx
+BUILDLMDB: LMDB env        D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\LFM1.cdx.d
+BUILDLMDB: mapsize         8388608 bytes (8.0 MiB)
+ [1] LIFNR : OK
+BUILDLMDB: done OK=1 tags rebuilt.
+CDX container   : D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\LFM1.cdx
+LMDB environment: D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\LFM1.cdx.d
+Mapsize         : 8388608 bytes (8.0 MiB)
+Closed.
+; S4STYLE TABLE MARA EXPECT_ROWS 50 TAGS MATNR
+DDL VALIDATE: OK
+  schema    = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\MARA.schema.json
+  validator = D:\code\ccode\dottalkpp\data\schemas\schema_json_v1.schema.json
+  contract  = schema_json_v1
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\MARA.cdx
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\MARA.cdx.meta
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\MARA.cdx.d
+DDL CREATE DBF: OK
+  schema = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\MARA.schema.json
+  output = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf\MARA.dbf
+  flavor = X64
+  sidecars = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf
+Opened MARA (v64) : Record count 0
+Valid Index/Indices   : CDX, CNX
+IMPORTSQL command invoked
+Mode: FILE
+File: systems/s4style_erp/sf0_01/feed/MARA.psv
+Target: MARA
+Delimiter: PIPE
+NULL token: '\N'
+
+IMPORT: OK
+  Rows imported: 50
+50
+CDX: created: "D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\MARA.cdx"
+CDX ADDTAG: added 'MATNR'.
+BUILDLMDB: target container D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\MARA.cdx
+BUILDLMDB: LMDB env        D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\MARA.cdx.d
+BUILDLMDB: mapsize         8388608 bytes (8.0 MiB)
+ [1] MATNR : OK
+BUILDLMDB: done OK=1 tags rebuilt.
+CDX container   : D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\MARA.cdx
+LMDB environment: D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\MARA.cdx.d
+Mapsize         : 8388608 bytes (8.0 MiB)
+Closed.
+; S4STYLE TABLE MAKT EXPECT_ROWS 50 TAGS MATNR
+DDL VALIDATE: OK
+  schema    = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\MAKT.schema.json
+  validator = D:\code\ccode\dottalkpp\data\schemas\schema_json_v1.schema.json
+  contract  = schema_json_v1
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\MAKT.cdx
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\MAKT.cdx.meta
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\MAKT.cdx.d
+DDL CREATE DBF: OK
+  schema = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\MAKT.schema.json
+  output = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf\MAKT.dbf
+  flavor = X64
+  sidecars = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf
+Opened MAKT (v64) : Record count 0
+Valid Index/Indices   : CDX, CNX
+IMPORTSQL command invoked
+Mode: FILE
+File: systems/s4style_erp/sf0_01/feed/MAKT.psv
+Target: MAKT
+Delimiter: PIPE
+NULL token: '\N'
+
+IMPORT: OK
+  Rows imported: 50
+50
+CDX: created: "D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\MAKT.cdx"
+CDX ADDTAG: added 'MATNR'.
+BUILDLMDB: target container D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\MAKT.cdx
+BUILDLMDB: LMDB env        D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\MAKT.cdx.d
+BUILDLMDB: mapsize         8388608 bytes (8.0 MiB)
+ [1] MATNR : OK
+BUILDLMDB: done OK=1 tags rebuilt.
+CDX container   : D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\MAKT.cdx
+LMDB environment: D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\MAKT.cdx.d
+Mapsize         : 8388608 bytes (8.0 MiB)
+Closed.
+; S4STYLE TABLE MARC EXPECT_ROWS 100 TAGS MATNR,WERKS
+DDL VALIDATE: OK
+  schema    = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\MARC.schema.json
+  validator = D:\code\ccode\dottalkpp\data\schemas\schema_json_v1.schema.json
+  contract  = schema_json_v1
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\MARC.cdx
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\MARC.cdx.meta
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\MARC.cdx.d
+DDL CREATE DBF: OK
+  schema = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\MARC.schema.json
+  output = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf\MARC.dbf
+  flavor = X64
+  sidecars = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf
+Opened MARC (v64) : Record count 0
+Valid Index/Indices   : CDX, CNX
+IMPORTSQL command invoked
+Mode: FILE
+File: systems/s4style_erp/sf0_01/feed/MARC.psv
+Target: MARC
+Delimiter: PIPE
+NULL token: '\N'
+
+IMPORT: OK
+  Rows imported: 100
+100
+CDX: created: "D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\MARC.cdx"
+CDX ADDTAG: added 'MATNR'.
+CDX ADDTAG: added 'WERKS'.
+BUILDLMDB: target container D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\MARC.cdx
+BUILDLMDB: LMDB env        D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\MARC.cdx.d
+BUILDLMDB: mapsize         8388608 bytes (8.0 MiB)
+ [1] MATNR : OK
+ [2] WERKS : OK
+BUILDLMDB: done OK=2 tags rebuilt.
+CDX container   : D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\MARC.cdx
+LMDB environment: D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\MARC.cdx.d
+Mapsize         : 8388608 bytes (8.0 MiB)
+Closed.
+; S4STYLE TABLE MARD EXPECT_ROWS 82 TAGS MATNR,WERKS
+DDL VALIDATE: OK
+  schema    = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\MARD.schema.json
+  validator = D:\code\ccode\dottalkpp\data\schemas\schema_json_v1.schema.json
+  contract  = schema_json_v1
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\MARD.cdx
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\MARD.cdx.meta
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\MARD.cdx.d
+DDL CREATE DBF: OK
+  schema = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\MARD.schema.json
+  output = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf\MARD.dbf
+  flavor = X64
+  sidecars = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf
+Opened MARD (v64) : Record count 0
+Valid Index/Indices   : CDX, CNX
+IMPORTSQL command invoked
+Mode: FILE
+File: systems/s4style_erp/sf0_01/feed/MARD.psv
+Target: MARD
+Delimiter: PIPE
+NULL token: '\N'
+
+IMPORT: OK
+  Rows imported: 82
+82
+CDX: created: "D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\MARD.cdx"
+CDX ADDTAG: added 'MATNR'.
+CDX ADDTAG: added 'WERKS'.
+BUILDLMDB: target container D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\MARD.cdx
+BUILDLMDB: LMDB env        D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\MARD.cdx.d
+BUILDLMDB: mapsize         8388608 bytes (8.0 MiB)
+ [1] MATNR : OK
+ [2] WERKS : OK
+BUILDLMDB: done OK=2 tags rebuilt.
+CDX container   : D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\MARD.cdx
+LMDB environment: D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\MARD.cdx.d
+Mapsize         : 8388608 bytes (8.0 MiB)
+Closed.
+; S4STYLE TABLE MBEW EXPECT_ROWS 100 TAGS MATNR
+DDL VALIDATE: OK
+  schema    = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\MBEW.schema.json
+  validator = D:\code\ccode\dottalkpp\data\schemas\schema_json_v1.schema.json
+  contract  = schema_json_v1
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\MBEW.cdx
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\MBEW.cdx.meta
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\MBEW.cdx.d
+DDL CREATE DBF: OK
+  schema = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\MBEW.schema.json
+  output = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf\MBEW.dbf
+  flavor = X64
+  sidecars = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf
+Opened MBEW (v64) : Record count 0
+Valid Index/Indices   : CDX, CNX
+IMPORTSQL command invoked
+Mode: FILE
+File: systems/s4style_erp/sf0_01/feed/MBEW.psv
+Target: MBEW
+Delimiter: PIPE
+NULL token: '\N'
+
+IMPORT: OK
+  Rows imported: 100
+100
+CDX: created: "D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\MBEW.cdx"
+CDX ADDTAG: added 'MATNR'.
+BUILDLMDB: target container D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\MBEW.cdx
+BUILDLMDB: LMDB env        D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\MBEW.cdx.d
+BUILDLMDB: mapsize         8388608 bytes (8.0 MiB)
+ [1] MATNR : OK
+BUILDLMDB: done OK=1 tags rebuilt.
+CDX container   : D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\MBEW.cdx
+LMDB environment: D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\MBEW.cdx.d
+Mapsize         : 8388608 bytes (8.0 MiB)
+Closed.
+; S4STYLE TABLE SKA1 EXPECT_ROWS 19 TAGS KTOPL
+DDL VALIDATE: OK
+  schema    = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\SKA1.schema.json
+  validator = D:\code\ccode\dottalkpp\data\schemas\schema_json_v1.schema.json
+  contract  = schema_json_v1
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\SKA1.cdx
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\SKA1.cdx.meta
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\SKA1.cdx.d
+DDL CREATE DBF: OK
+  schema = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\SKA1.schema.json
+  output = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf\SKA1.dbf
+  flavor = X64
+  sidecars = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf
+Opened SKA1 (v64) : Record count 0
+Valid Index/Indices   : CDX, CNX
+IMPORTSQL command invoked
+Mode: FILE
+File: systems/s4style_erp/sf0_01/feed/SKA1.psv
+Target: SKA1
+Delimiter: PIPE
+NULL token: '\N'
+
+IMPORT: OK
+  Rows imported: 19
+19
+CDX: created: "D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\SKA1.cdx"
+CDX ADDTAG: added 'KTOPL'.
+BUILDLMDB: target container D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\SKA1.cdx
+BUILDLMDB: LMDB env        D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\SKA1.cdx.d
+BUILDLMDB: mapsize         8388608 bytes (8.0 MiB)
+ [1] KTOPL : OK
+BUILDLMDB: done OK=1 tags rebuilt.
+CDX container   : D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\SKA1.cdx
+LMDB environment: D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\SKA1.cdx.d
+Mapsize         : 8388608 bytes (8.0 MiB)
+Closed.
+; S4STYLE TABLE SKAT EXPECT_ROWS 19 TAGS SPRAS,KTOPL
+DDL VALIDATE: OK
+  schema    = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\SKAT.schema.json
+  validator = D:\code\ccode\dottalkpp\data\schemas\schema_json_v1.schema.json
+  contract  = schema_json_v1
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\SKAT.cdx
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\SKAT.cdx.meta
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\SKAT.cdx.d
+DDL CREATE DBF: OK
+  schema = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\SKAT.schema.json
+  output = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf\SKAT.dbf
+  flavor = X64
+  sidecars = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf
+Opened SKAT (v64) : Record count 0
+Valid Index/Indices   : CDX, CNX
+IMPORTSQL command invoked
+Mode: FILE
+File: systems/s4style_erp/sf0_01/feed/SKAT.psv
+Target: SKAT
+Delimiter: PIPE
+NULL token: '\N'
+
+IMPORT: OK
+  Rows imported: 19
+19
+CDX: created: "D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\SKAT.cdx"
+CDX ADDTAG: added 'SPRAS'.
+CDX ADDTAG: added 'KTOPL'.
+BUILDLMDB: target container D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\SKAT.cdx
+BUILDLMDB: LMDB env        D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\SKAT.cdx.d
+BUILDLMDB: mapsize         8388608 bytes (8.0 MiB)
+ [1] SPRAS : OK
+ [2] KTOPL : OK
+BUILDLMDB: done OK=2 tags rebuilt.
+CDX container   : D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\SKAT.cdx
+LMDB environment: D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\SKAT.cdx.d
+Mapsize         : 8388608 bytes (8.0 MiB)
+Closed.
+; S4STYLE TABLE SKB1 EXPECT_ROWS 19 TAGS BUKRS
+DDL VALIDATE: OK
+  schema    = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\SKB1.schema.json
+  validator = D:\code\ccode\dottalkpp\data\schemas\schema_json_v1.schema.json
+  contract  = schema_json_v1
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\SKB1.cdx
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\SKB1.cdx.meta
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\SKB1.cdx.d
+DDL CREATE DBF: OK
+  schema = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\SKB1.schema.json
+  output = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf\SKB1.dbf
+  flavor = X64
+  sidecars = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf
+Opened SKB1 (v64) : Record count 0
+Valid Index/Indices   : CDX, CNX
+IMPORTSQL command invoked
+Mode: FILE
+File: systems/s4style_erp/sf0_01/feed/SKB1.psv
+Target: SKB1
+Delimiter: PIPE
+NULL token: '\N'
+
+IMPORT: OK
+  Rows imported: 19
+19
+CDX: created: "D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\SKB1.cdx"
+CDX ADDTAG: added 'BUKRS'.
+BUILDLMDB: target container D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\SKB1.cdx
+BUILDLMDB: LMDB env        D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\SKB1.cdx.d
+BUILDLMDB: mapsize         8388608 bytes (8.0 MiB)
+ [1] BUKRS : OK
+BUILDLMDB: done OK=1 tags rebuilt.
+CDX container   : D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\SKB1.cdx
+LMDB environment: D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\SKB1.cdx.d
+Mapsize         : 8388608 bytes (8.0 MiB)
+Closed.
+; S4STYLE TABLE CSKS EXPECT_ROWS 12 TAGS KOKRS,BUKRS
+DDL VALIDATE: OK
+  schema    = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\CSKS.schema.json
+  validator = D:\code\ccode\dottalkpp\data\schemas\schema_json_v1.schema.json
+  contract  = schema_json_v1
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\CSKS.cdx
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\CSKS.cdx.meta
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\CSKS.cdx.d
+DDL CREATE DBF: OK
+  schema = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\CSKS.schema.json
+  output = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf\CSKS.dbf
+  flavor = X64
+  sidecars = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf
+Opened CSKS (v64) : Record count 0
+Valid Index/Indices   : CDX, CNX
+IMPORTSQL command invoked
+Mode: FILE
+File: systems/s4style_erp/sf0_01/feed/CSKS.psv
+Target: CSKS
+Delimiter: PIPE
+NULL token: '\N'
+
+IMPORT: OK
+  Rows imported: 12
+12
+CDX: created: "D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\CSKS.cdx"
+CDX ADDTAG: added 'KOKRS'.
+CDX ADDTAG: added 'BUKRS'.
+BUILDLMDB: target container D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\CSKS.cdx
+BUILDLMDB: LMDB env        D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\CSKS.cdx.d
+BUILDLMDB: mapsize         8388608 bytes (8.0 MiB)
+ [1] KOKRS : OK
+ [2] BUKRS : OK
+BUILDLMDB: done OK=2 tags rebuilt.
+CDX container   : D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\CSKS.cdx
+LMDB environment: D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\CSKS.cdx.d
+Mapsize         : 8388608 bytes (8.0 MiB)
+Closed.
+; S4STYLE TABLE CRHD EXPECT_ROWS 8 TAGS ARBPL,WERKS
+DDL VALIDATE: OK
+  schema    = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\CRHD.schema.json
+  validator = D:\code\ccode\dottalkpp\data\schemas\schema_json_v1.schema.json
+  contract  = schema_json_v1
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\CRHD.cdx
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\CRHD.cdx.meta
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\CRHD.cdx.d
+DDL CREATE DBF: OK
+  schema = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\CRHD.schema.json
+  output = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf\CRHD.dbf
+  flavor = X64
+  sidecars = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf
+Opened CRHD (v64) : Record count 0
+Valid Index/Indices   : CDX, CNX
+IMPORTSQL command invoked
+Mode: FILE
+File: systems/s4style_erp/sf0_01/feed/CRHD.psv
+Target: CRHD
+Delimiter: PIPE
+NULL token: '\N'
+
+IMPORT: OK
+  Rows imported: 8
+8
+CDX: created: "D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\CRHD.cdx"
+CDX ADDTAG: added 'ARBPL'.
+CDX ADDTAG: added 'WERKS'.
+BUILDLMDB: target container D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\CRHD.cdx
+BUILDLMDB: LMDB env        D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\CRHD.cdx.d
+BUILDLMDB: mapsize         8388608 bytes (8.0 MiB)
+ [1] ARBPL : OK
+ [2] WERKS : OK
+BUILDLMDB: done OK=2 tags rebuilt.
+CDX container   : D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\CRHD.cdx
+LMDB environment: D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\CRHD.cdx.d
+Mapsize         : 8388608 bytes (8.0 MiB)
+Closed.
+; S4STYLE TABLE STKO EXPECT_ROWS 30 TAGS STLNR
+DDL VALIDATE: OK
+  schema    = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\STKO.schema.json
+  validator = D:\code\ccode\dottalkpp\data\schemas\schema_json_v1.schema.json
+  contract  = schema_json_v1
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\STKO.cdx
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\STKO.cdx.meta
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\STKO.cdx.d
+DDL CREATE DBF: OK
+  schema = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\STKO.schema.json
+  output = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf\STKO.dbf
+  flavor = X64
+  sidecars = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf
+Opened STKO (v64) : Record count 0
+Valid Index/Indices   : CDX, CNX
+IMPORTSQL command invoked
+Mode: FILE
+File: systems/s4style_erp/sf0_01/feed/STKO.psv
+Target: STKO
+Delimiter: PIPE
+NULL token: '\N'
+
+IMPORT: OK
+  Rows imported: 30
+30
+CDX: created: "D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\STKO.cdx"
+CDX ADDTAG: added 'STLNR'.
+BUILDLMDB: target container D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\STKO.cdx
+BUILDLMDB: LMDB env        D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\STKO.cdx.d
+BUILDLMDB: mapsize         8388608 bytes (8.0 MiB)
+ [1] STLNR : OK
+BUILDLMDB: done OK=1 tags rebuilt.
+CDX container   : D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\STKO.cdx
+LMDB environment: D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\STKO.cdx.d
+Mapsize         : 8388608 bytes (8.0 MiB)
+Closed.
+; S4STYLE TABLE MAST EXPECT_ROWS 30 TAGS MATNR,STLNR
+DDL VALIDATE: OK
+  schema    = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\MAST.schema.json
+  validator = D:\code\ccode\dottalkpp\data\schemas\schema_json_v1.schema.json
+  contract  = schema_json_v1
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\MAST.cdx
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\MAST.cdx.meta
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\MAST.cdx.d
+DDL CREATE DBF: OK
+  schema = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\MAST.schema.json
+  output = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf\MAST.dbf
+  flavor = X64
+  sidecars = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf
+Opened MAST (v64) : Record count 0
+Valid Index/Indices   : CDX, CNX
+IMPORTSQL command invoked
+Mode: FILE
+File: systems/s4style_erp/sf0_01/feed/MAST.psv
+Target: MAST
+Delimiter: PIPE
+NULL token: '\N'
+
+IMPORT: OK
+  Rows imported: 30
+30
+CDX: created: "D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\MAST.cdx"
+CDX ADDTAG: added 'MATNR'.
+CDX ADDTAG: added 'STLNR'.
+BUILDLMDB: target container D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\MAST.cdx
+BUILDLMDB: LMDB env        D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\MAST.cdx.d
+BUILDLMDB: mapsize         8388608 bytes (8.0 MiB)
+ [1] MATNR : OK
+ [2] STLNR : OK
+BUILDLMDB: done OK=2 tags rebuilt.
+CDX container   : D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\MAST.cdx
+LMDB environment: D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\MAST.cdx.d
+Mapsize         : 8388608 bytes (8.0 MiB)
+Closed.
+; S4STYLE TABLE STPO EXPECT_ROWS 116 TAGS STLNR,IDNRK
+DDL VALIDATE: OK
+  schema    = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\STPO.schema.json
+  validator = D:\code\ccode\dottalkpp\data\schemas\schema_json_v1.schema.json
+  contract  = schema_json_v1
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\STPO.cdx
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\STPO.cdx.meta
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\STPO.cdx.d
+DDL CREATE DBF: OK
+  schema = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\STPO.schema.json
+  output = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf\STPO.dbf
+  flavor = X64
+  sidecars = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf
+Opened STPO (v64) : Record count 0
+Valid Index/Indices   : CDX, CNX
+IMPORTSQL command invoked
+Mode: FILE
+File: systems/s4style_erp/sf0_01/feed/STPO.psv
+Target: STPO
+Delimiter: PIPE
+NULL token: '\N'
+
+IMPORT: OK
+  Rows imported: 116
+116
+CDX: created: "D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\STPO.cdx"
+CDX ADDTAG: added 'STLNR'.
+CDX ADDTAG: added 'IDNRK'.
+BUILDLMDB: target container D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\STPO.cdx
+BUILDLMDB: LMDB env        D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\STPO.cdx.d
+BUILDLMDB: mapsize         8388608 bytes (8.0 MiB)
+ [1] STLNR : OK
+ [2] IDNRK : OK
+BUILDLMDB: done OK=2 tags rebuilt.
+CDX container   : D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\STPO.cdx
+LMDB environment: D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\STPO.cdx.d
+Mapsize         : 8388608 bytes (8.0 MiB)
+Closed.
+; S4STYLE TABLE PLKO EXPECT_ROWS 30 TAGS PLNNR,WERKS
+DDL VALIDATE: OK
+  schema    = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\PLKO.schema.json
+  validator = D:\code\ccode\dottalkpp\data\schemas\schema_json_v1.schema.json
+  contract  = schema_json_v1
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\PLKO.cdx
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\PLKO.cdx.meta
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\PLKO.cdx.d
+DDL CREATE DBF: OK
+  schema = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\PLKO.schema.json
+  output = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf\PLKO.dbf
+  flavor = X64
+  sidecars = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf
+Opened PLKO (v64) : Record count 0
+Valid Index/Indices   : CDX, CNX
+IMPORTSQL command invoked
+Mode: FILE
+File: systems/s4style_erp/sf0_01/feed/PLKO.psv
+Target: PLKO
+Delimiter: PIPE
+NULL token: '\N'
+
+IMPORT: OK
+  Rows imported: 30
+30
+CDX: created: "D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\PLKO.cdx"
+CDX ADDTAG: added 'PLNNR'.
+CDX ADDTAG: added 'WERKS'.
+BUILDLMDB: target container D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\PLKO.cdx
+BUILDLMDB: LMDB env        D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\PLKO.cdx.d
+BUILDLMDB: mapsize         8388608 bytes (8.0 MiB)
+ [1] PLNNR : OK
+ [2] WERKS : OK
+BUILDLMDB: done OK=2 tags rebuilt.
+CDX container   : D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\PLKO.cdx
+LMDB environment: D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\PLKO.cdx.d
+Mapsize         : 8388608 bytes (8.0 MiB)
+Closed.
+; S4STYLE TABLE MAPL EXPECT_ROWS 30 TAGS MATNR,PLNNR
+DDL VALIDATE: OK
+  schema    = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\MAPL.schema.json
+  validator = D:\code\ccode\dottalkpp\data\schemas\schema_json_v1.schema.json
+  contract  = schema_json_v1
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\MAPL.cdx
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\MAPL.cdx.meta
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\MAPL.cdx.d
+DDL CREATE DBF: OK
+  schema = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\MAPL.schema.json
+  output = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf\MAPL.dbf
+  flavor = X64
+  sidecars = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf
+Opened MAPL (v64) : Record count 0
+Valid Index/Indices   : CDX, CNX
+IMPORTSQL command invoked
+Mode: FILE
+File: systems/s4style_erp/sf0_01/feed/MAPL.psv
+Target: MAPL
+Delimiter: PIPE
+NULL token: '\N'
+
+IMPORT: OK
+  Rows imported: 30
+30
+CDX: created: "D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\MAPL.cdx"
+CDX ADDTAG: added 'MATNR'.
+CDX ADDTAG: added 'PLNNR'.
+BUILDLMDB: target container D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\MAPL.cdx
+BUILDLMDB: LMDB env        D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\MAPL.cdx.d
+BUILDLMDB: mapsize         8388608 bytes (8.0 MiB)
+ [1] MATNR : OK
+ [2] PLNNR : OK
+BUILDLMDB: done OK=2 tags rebuilt.
+CDX container   : D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\MAPL.cdx
+LMDB environment: D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\MAPL.cdx.d
+Mapsize         : 8388608 bytes (8.0 MiB)
+Closed.
+; S4STYLE TABLE PLPO EXPECT_ROWS 91 TAGS PLNNR,ARBPL
+DDL VALIDATE: OK
+  schema    = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\PLPO.schema.json
+  validator = D:\code\ccode\dottalkpp\data\schemas\schema_json_v1.schema.json
+  contract  = schema_json_v1
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\PLPO.cdx
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\PLPO.cdx.meta
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\PLPO.cdx.d
+DDL CREATE DBF: OK
+  schema = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\PLPO.schema.json
+  output = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf\PLPO.dbf
+  flavor = X64
+  sidecars = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf
+Opened PLPO (v64) : Record count 0
+Valid Index/Indices   : CDX, CNX
+IMPORTSQL command invoked
+Mode: FILE
+File: systems/s4style_erp/sf0_01/feed/PLPO.psv
+Target: PLPO
+Delimiter: PIPE
+NULL token: '\N'
+
+IMPORT: OK
+  Rows imported: 91
+91
+CDX: created: "D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\PLPO.cdx"
+CDX ADDTAG: added 'PLNNR'.
+CDX ADDTAG: added 'ARBPL'.
+BUILDLMDB: target container D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\PLPO.cdx
+BUILDLMDB: LMDB env        D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\PLPO.cdx.d
+BUILDLMDB: mapsize         8388608 bytes (8.0 MiB)
+ [1] PLNNR : OK
+ [2] ARBPL : OK
+BUILDLMDB: done OK=2 tags rebuilt.
+CDX container   : D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\PLPO.cdx
+LMDB environment: D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\PLPO.cdx.d
+Mapsize         : 8388608 bytes (8.0 MiB)
+Closed.
+; S4STYLE TABLE EINA EXPECT_ROWS 40 TAGS INFNR,MATNR,LIFNR
+DDL VALIDATE: OK
+  schema    = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\EINA.schema.json
+  validator = D:\code\ccode\dottalkpp\data\schemas\schema_json_v1.schema.json
+  contract  = schema_json_v1
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\EINA.cdx
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\EINA.cdx.meta
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\EINA.cdx.d
+DDL CREATE DBF: OK
+  schema = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\EINA.schema.json
+  output = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf\EINA.dbf
+  flavor = X64
+  sidecars = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf
+Opened EINA (v64) : Record count 0
+Valid Index/Indices   : CDX, CNX
+IMPORTSQL command invoked
+Mode: FILE
+File: systems/s4style_erp/sf0_01/feed/EINA.psv
+Target: EINA
+Delimiter: PIPE
+NULL token: '\N'
+
+IMPORT: OK
+  Rows imported: 40
+40
+CDX: created: "D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\EINA.cdx"
+CDX ADDTAG: added 'INFNR'.
+CDX ADDTAG: added 'MATNR'.
+CDX ADDTAG: added 'LIFNR'.
+BUILDLMDB: target container D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\EINA.cdx
+BUILDLMDB: LMDB env        D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\EINA.cdx.d
+BUILDLMDB: mapsize         8388608 bytes (8.0 MiB)
+ [1] INFNR : OK
+ [2] MATNR : OK
+ [3] LIFNR : OK
+BUILDLMDB: done OK=3 tags rebuilt.
+CDX container   : D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\EINA.cdx
+LMDB environment: D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\EINA.cdx.d
+Mapsize         : 8388608 bytes (8.0 MiB)
+Closed.
+; S4STYLE TABLE EINE EXPECT_ROWS 80 TAGS INFNR
+DDL VALIDATE: OK
+  schema    = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\EINE.schema.json
+  validator = D:\code\ccode\dottalkpp\data\schemas\schema_json_v1.schema.json
+  contract  = schema_json_v1
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\EINE.cdx
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\EINE.cdx.meta
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\EINE.cdx.d
+DDL CREATE DBF: OK
+  schema = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\EINE.schema.json
+  output = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf\EINE.dbf
+  flavor = X64
+  sidecars = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf
+Opened EINE (v64) : Record count 0
+Valid Index/Indices   : CDX, CNX
+IMPORTSQL command invoked
+Mode: FILE
+File: systems/s4style_erp/sf0_01/feed/EINE.psv
+Target: EINE
+Delimiter: PIPE
+NULL token: '\N'
+
+IMPORT: OK
+  Rows imported: 80
+80
+CDX: created: "D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\EINE.cdx"
+CDX ADDTAG: added 'INFNR'.
+BUILDLMDB: target container D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\EINE.cdx
+BUILDLMDB: LMDB env        D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\EINE.cdx.d
+BUILDLMDB: mapsize         8388608 bytes (8.0 MiB)
+ [1] INFNR : OK
+BUILDLMDB: done OK=1 tags rebuilt.
+CDX container   : D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\EINE.cdx
+LMDB environment: D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\EINE.cdx.d
+Mapsize         : 8388608 bytes (8.0 MiB)
+Closed.
+; S4STYLE TABLE KONH EXPECT_ROWS 23 TAGS KNUMH
+DDL VALIDATE: OK
+  schema    = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\KONH.schema.json
+  validator = D:\code\ccode\dottalkpp\data\schemas\schema_json_v1.schema.json
+  contract  = schema_json_v1
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\KONH.cdx
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\KONH.cdx.meta
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\KONH.cdx.d
+DDL CREATE DBF: OK
+  schema = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\KONH.schema.json
+  output = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf\KONH.dbf
+  flavor = X64
+  sidecars = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf
+Opened KONH (v64) : Record count 0
+Valid Index/Indices   : CDX, CNX
+IMPORTSQL command invoked
+Mode: FILE
+File: systems/s4style_erp/sf0_01/feed/KONH.psv
+Target: KONH
+Delimiter: PIPE
+NULL token: '\N'
+
+IMPORT: OK
+  Rows imported: 23
+23
+CDX: created: "D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\KONH.cdx"
+CDX ADDTAG: added 'KNUMH'.
+BUILDLMDB: target container D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\KONH.cdx
+BUILDLMDB: LMDB env        D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\KONH.cdx.d
+BUILDLMDB: mapsize         8388608 bytes (8.0 MiB)
+ [1] KNUMH : OK
+BUILDLMDB: done OK=1 tags rebuilt.
+CDX container   : D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\KONH.cdx
+LMDB environment: D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\KONH.cdx.d
+Mapsize         : 8388608 bytes (8.0 MiB)
+Closed.
+; S4STYLE TABLE KONP EXPECT_ROWS 23 TAGS KNUMH
+DDL VALIDATE: OK
+  schema    = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\KONP.schema.json
+  validator = D:\code\ccode\dottalkpp\data\schemas\schema_json_v1.schema.json
+  contract  = schema_json_v1
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\KONP.cdx
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\KONP.cdx.meta
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\KONP.cdx.d
+DDL CREATE DBF: OK
+  schema = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\KONP.schema.json
+  output = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf\KONP.dbf
+  flavor = X64
+  sidecars = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf
+Opened KONP (v64) : Record count 0
+Valid Index/Indices   : CDX, CNX
+IMPORTSQL command invoked
+Mode: FILE
+File: systems/s4style_erp/sf0_01/feed/KONP.psv
+Target: KONP
+Delimiter: PIPE
+NULL token: '\N'
+
+IMPORT: OK
+  Rows imported: 23
+23
+CDX: created: "D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\KONP.cdx"
+CDX ADDTAG: added 'KNUMH'.
+BUILDLMDB: target container D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\KONP.cdx
+BUILDLMDB: LMDB env        D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\KONP.cdx.d
+BUILDLMDB: mapsize         8388608 bytes (8.0 MiB)
+ [1] KNUMH : OK
+BUILDLMDB: done OK=1 tags rebuilt.
+CDX container   : D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\KONP.cdx
+LMDB environment: D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\KONP.cdx.d
+Mapsize         : 8388608 bytes (8.0 MiB)
+Closed.
+; S4STYLE TABLE VBAK EXPECT_ROWS 500 TAGS VBELN,KUNNR,VKORG
+DDL VALIDATE: OK
+  schema    = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\VBAK.schema.json
+  validator = D:\code\ccode\dottalkpp\data\schemas\schema_json_v1.schema.json
+  contract  = schema_json_v1
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\VBAK.cdx
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\VBAK.cdx.meta
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\VBAK.cdx.d
+DDL CREATE DBF: OK
+  schema = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\VBAK.schema.json
+  output = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf\VBAK.dbf
+  flavor = X64
+  sidecars = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf
+Opened VBAK (v64) : Record count 0
+Valid Index/Indices   : CDX, CNX
+IMPORTSQL command invoked
+Mode: FILE
+File: systems/s4style_erp/sf0_01/feed/VBAK.psv
+Target: VBAK
+Delimiter: PIPE
+NULL token: '\N'
+
+IMPORT: OK
+  Rows imported: 500
+500
+CDX: created: "D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\VBAK.cdx"
+CDX ADDTAG: added 'VBELN'.
+CDX ADDTAG: added 'KUNNR'.
+CDX ADDTAG: added 'VKORG'.
+BUILDLMDB: target container D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\VBAK.cdx
+BUILDLMDB: LMDB env        D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\VBAK.cdx.d
+BUILDLMDB: mapsize         8388608 bytes (8.0 MiB)
+ [1] VBELN : OK
+ [2] KUNNR : OK
+ [3] VKORG : OK
+BUILDLMDB: done OK=3 tags rebuilt.
+CDX container   : D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\VBAK.cdx
+LMDB environment: D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\VBAK.cdx.d
+Mapsize         : 8388608 bytes (8.0 MiB)
+Closed.
+; S4STYLE TABLE VBAP EXPECT_ROWS 1659 TAGS VBELN,MATNR,WERKS
+DDL VALIDATE: OK
+  schema    = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\VBAP.schema.json
+  validator = D:\code\ccode\dottalkpp\data\schemas\schema_json_v1.schema.json
+  contract  = schema_json_v1
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\VBAP.cdx
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\VBAP.cdx.meta
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\VBAP.cdx.d
+DDL CREATE DBF: OK
+  schema = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\VBAP.schema.json
+  output = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf\VBAP.dbf
+  flavor = X64
+  sidecars = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf
+Opened VBAP (v64) : Record count 0
+Valid Index/Indices   : CDX, CNX
+IMPORTSQL command invoked
+Mode: FILE
+File: systems/s4style_erp/sf0_01/feed/VBAP.psv
+Target: VBAP
+Delimiter: PIPE
+NULL token: '\N'
+
+IMPORT: OK
+  Rows imported: 1659
+1659
+CDX: created: "D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\VBAP.cdx"
+CDX ADDTAG: added 'VBELN'.
+CDX ADDTAG: added 'MATNR'.
+CDX ADDTAG: added 'WERKS'.
+BUILDLMDB: target container D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\VBAP.cdx
+BUILDLMDB: LMDB env        D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\VBAP.cdx.d
+BUILDLMDB: mapsize         8388608 bytes (8.0 MiB)
+ [1] VBELN : OK
+ [2] MATNR : OK
+ [3] WERKS : OK
+BUILDLMDB: done OK=3 tags rebuilt.
+CDX container   : D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\VBAP.cdx
+LMDB environment: D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\VBAP.cdx.d
+Mapsize         : 8388608 bytes (8.0 MiB)
+Closed.
+; S4STYLE TABLE VBEP EXPECT_ROWS 1659 TAGS VBELN
+DDL VALIDATE: OK
+  schema    = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\VBEP.schema.json
+  validator = D:\code\ccode\dottalkpp\data\schemas\schema_json_v1.schema.json
+  contract  = schema_json_v1
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\VBEP.cdx
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\VBEP.cdx.meta
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\VBEP.cdx.d
+DDL CREATE DBF: OK
+  schema = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\VBEP.schema.json
+  output = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf\VBEP.dbf
+  flavor = X64
+  sidecars = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf
+Opened VBEP (v64) : Record count 0
+Valid Index/Indices   : CDX, CNX
+IMPORTSQL command invoked
+Mode: FILE
+File: systems/s4style_erp/sf0_01/feed/VBEP.psv
+Target: VBEP
+Delimiter: PIPE
+NULL token: '\N'
+
+IMPORT: OK
+  Rows imported: 1659
+1659
+CDX: created: "D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\VBEP.cdx"
+CDX ADDTAG: added 'VBELN'.
+BUILDLMDB: target container D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\VBEP.cdx
+BUILDLMDB: LMDB env        D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\VBEP.cdx.d
+BUILDLMDB: mapsize         8388608 bytes (8.0 MiB)
+ [1] VBELN : OK
+BUILDLMDB: done OK=1 tags rebuilt.
+CDX container   : D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\VBEP.cdx
+LMDB environment: D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\VBEP.cdx.d
+Mapsize         : 8388608 bytes (8.0 MiB)
+Closed.
+; S4STYLE TABLE LIKP EXPECT_ROWS 490 TAGS VBELN,KUNNR
+DDL VALIDATE: OK
+  schema    = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\LIKP.schema.json
+  validator = D:\code\ccode\dottalkpp\data\schemas\schema_json_v1.schema.json
+  contract  = schema_json_v1
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\LIKP.cdx
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\LIKP.cdx.meta
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\LIKP.cdx.d
+DDL CREATE DBF: OK
+  schema = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\LIKP.schema.json
+  output = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf\LIKP.dbf
+  flavor = X64
+  sidecars = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf
+Opened LIKP (v64) : Record count 0
+Valid Index/Indices   : CDX, CNX
+IMPORTSQL command invoked
+Mode: FILE
+File: systems/s4style_erp/sf0_01/feed/LIKP.psv
+Target: LIKP
+Delimiter: PIPE
+NULL token: '\N'
+
+IMPORT: OK
+  Rows imported: 490
+490
+CDX: created: "D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\LIKP.cdx"
+CDX ADDTAG: added 'VBELN'.
+CDX ADDTAG: added 'KUNNR'.
+BUILDLMDB: target container D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\LIKP.cdx
+BUILDLMDB: LMDB env        D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\LIKP.cdx.d
+BUILDLMDB: mapsize         8388608 bytes (8.0 MiB)
+ [1] VBELN : OK
+ [2] KUNNR : OK
+BUILDLMDB: done OK=2 tags rebuilt.
+CDX container   : D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\LIKP.cdx
+LMDB environment: D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\LIKP.cdx.d
+Mapsize         : 8388608 bytes (8.0 MiB)
+Closed.
+; S4STYLE TABLE LIPS EXPECT_ROWS 1598 TAGS VBELN,VGBEL
+DDL VALIDATE: OK
+  schema    = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\LIPS.schema.json
+  validator = D:\code\ccode\dottalkpp\data\schemas\schema_json_v1.schema.json
+  contract  = schema_json_v1
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\LIPS.cdx
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\LIPS.cdx.meta
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\LIPS.cdx.d
+DDL CREATE DBF: OK
+  schema = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\LIPS.schema.json
+  output = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf\LIPS.dbf
+  flavor = X64
+  sidecars = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf
+Opened LIPS (v64) : Record count 0
+Valid Index/Indices   : CDX, CNX
+IMPORTSQL command invoked
+Mode: FILE
+File: systems/s4style_erp/sf0_01/feed/LIPS.psv
+Target: LIPS
+Delimiter: PIPE
+NULL token: '\N'
+
+IMPORT: OK
+  Rows imported: 1598
+1598
+CDX: created: "D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\LIPS.cdx"
+CDX ADDTAG: added 'VBELN'.
+CDX ADDTAG: added 'VGBEL'.
+BUILDLMDB: target container D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\LIPS.cdx
+BUILDLMDB: LMDB env        D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\LIPS.cdx.d
+BUILDLMDB: mapsize         8388608 bytes (8.0 MiB)
+ [1] VBELN : OK
+ [2] VGBEL : OK
+BUILDLMDB: done OK=2 tags rebuilt.
+CDX container   : D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\LIPS.cdx
+LMDB environment: D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\LIPS.cdx.d
+Mapsize         : 8388608 bytes (8.0 MiB)
+Closed.
+; S4STYLE TABLE VBRK EXPECT_ROWS 489 TAGS VBELN,KUNRG
+DDL VALIDATE: OK
+  schema    = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\VBRK.schema.json
+  validator = D:\code\ccode\dottalkpp\data\schemas\schema_json_v1.schema.json
+  contract  = schema_json_v1
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\VBRK.cdx
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\VBRK.cdx.meta
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\VBRK.cdx.d
+DDL CREATE DBF: OK
+  schema = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\VBRK.schema.json
+  output = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf\VBRK.dbf
+  flavor = X64
+  sidecars = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf
+Opened VBRK (v64) : Record count 0
+Valid Index/Indices   : CDX, CNX
+IMPORTSQL command invoked
+Mode: FILE
+File: systems/s4style_erp/sf0_01/feed/VBRK.psv
+Target: VBRK
+Delimiter: PIPE
+NULL token: '\N'
+
+IMPORT: OK
+  Rows imported: 489
+489
+CDX: created: "D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\VBRK.cdx"
+CDX ADDTAG: added 'VBELN'.
+CDX ADDTAG: added 'KUNRG'.
+BUILDLMDB: target container D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\VBRK.cdx
+BUILDLMDB: LMDB env        D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\VBRK.cdx.d
+BUILDLMDB: mapsize         8388608 bytes (8.0 MiB)
+ [1] VBELN : OK
+ [2] KUNRG : OK
+BUILDLMDB: done OK=2 tags rebuilt.
+CDX container   : D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\VBRK.cdx
+LMDB environment: D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\VBRK.cdx.d
+Mapsize         : 8388608 bytes (8.0 MiB)
+Closed.
+; S4STYLE TABLE VBRP EXPECT_ROWS 1595 TAGS VBELN,VGBEL,AUBEL
+DDL VALIDATE: OK
+  schema    = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\VBRP.schema.json
+  validator = D:\code\ccode\dottalkpp\data\schemas\schema_json_v1.schema.json
+  contract  = schema_json_v1
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\VBRP.cdx
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\VBRP.cdx.meta
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\VBRP.cdx.d
+DDL CREATE DBF: OK
+  schema = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\VBRP.schema.json
+  output = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf\VBRP.dbf
+  flavor = X64
+  sidecars = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf
+Opened VBRP (v64) : Record count 0
+Valid Index/Indices   : CDX, CNX
+IMPORTSQL command invoked
+Mode: FILE
+File: systems/s4style_erp/sf0_01/feed/VBRP.psv
+Target: VBRP
+Delimiter: PIPE
+NULL token: '\N'
+
+IMPORT: OK
+  Rows imported: 1595
+1595
+CDX: created: "D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\VBRP.cdx"
+CDX ADDTAG: added 'VBELN'.
+CDX ADDTAG: added 'VGBEL'.
+CDX ADDTAG: added 'AUBEL'.
+BUILDLMDB: target container D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\VBRP.cdx
+BUILDLMDB: LMDB env        D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\VBRP.cdx.d
+BUILDLMDB: mapsize         8388608 bytes (8.0 MiB)
+ [1] VBELN : OK
+ [2] VGBEL : OK
+ [3] AUBEL : OK
+BUILDLMDB: done OK=3 tags rebuilt.
+CDX container   : D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\VBRP.cdx
+LMDB environment: D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\VBRP.cdx.d
+Mapsize         : 8388608 bytes (8.0 MiB)
+Closed.
+; S4STYLE TABLE VBFA EXPECT_ROWS 4791 TAGS VBELV
+DDL VALIDATE: OK
+  schema    = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\VBFA.schema.json
+  validator = D:\code\ccode\dottalkpp\data\schemas\schema_json_v1.schema.json
+  contract  = schema_json_v1
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\VBFA.cdx
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\VBFA.cdx.meta
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\VBFA.cdx.d
+DDL CREATE DBF: OK
+  schema = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\VBFA.schema.json
+  output = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf\VBFA.dbf
+  flavor = X64
+  sidecars = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf
+Opened VBFA (v64) : Record count 0
+Valid Index/Indices   : CDX, CNX
+IMPORTSQL command invoked
+Mode: FILE
+File: systems/s4style_erp/sf0_01/feed/VBFA.psv
+Target: VBFA
+Delimiter: PIPE
+NULL token: '\N'
+
+IMPORT: OK
+  Rows imported: 4791
+4791
+CDX: created: "D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\VBFA.cdx"
+CDX ADDTAG: added 'VBELV'.
+BUILDLMDB: target container D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\VBFA.cdx
+BUILDLMDB: LMDB env        D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\VBFA.cdx.d
+BUILDLMDB: mapsize         8388608 bytes (8.0 MiB)
+ [1] VBELV : OK
+BUILDLMDB: done OK=1 tags rebuilt.
+CDX container   : D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\VBFA.cdx
+LMDB environment: D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\VBFA.cdx.d
+Mapsize         : 8388608 bytes (8.0 MiB)
+Closed.
+; S4STYLE TABLE EBAN EXPECT_ROWS 269 TAGS BANFN,MATNR
+DDL VALIDATE: OK
+  schema    = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\EBAN.schema.json
+  validator = D:\code\ccode\dottalkpp\data\schemas\schema_json_v1.schema.json
+  contract  = schema_json_v1
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\EBAN.cdx
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\EBAN.cdx.meta
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\EBAN.cdx.d
+DDL CREATE DBF: OK
+  schema = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\EBAN.schema.json
+  output = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf\EBAN.dbf
+  flavor = X64
+  sidecars = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf
+Opened EBAN (v64) : Record count 0
+Valid Index/Indices   : CDX, CNX
+IMPORTSQL command invoked
+Mode: FILE
+File: systems/s4style_erp/sf0_01/feed/EBAN.psv
+Target: EBAN
+Delimiter: PIPE
+NULL token: '\N'
+
+IMPORT: OK
+  Rows imported: 269
+269
+CDX: created: "D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\EBAN.cdx"
+CDX ADDTAG: added 'BANFN'.
+CDX ADDTAG: added 'MATNR'.
+BUILDLMDB: target container D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\EBAN.cdx
+BUILDLMDB: LMDB env        D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\EBAN.cdx.d
+BUILDLMDB: mapsize         8388608 bytes (8.0 MiB)
+ [1] BANFN : OK
+ [2] MATNR : OK
+BUILDLMDB: done OK=2 tags rebuilt.
+CDX container   : D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\EBAN.cdx
+LMDB environment: D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\EBAN.cdx.d
+Mapsize         : 8388608 bytes (8.0 MiB)
+Closed.
+; S4STYLE TABLE EKKO EXPECT_ROWS 319 TAGS EBELN,LIFNR,BUKRS
+DDL VALIDATE: OK
+  schema    = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\EKKO.schema.json
+  validator = D:\code\ccode\dottalkpp\data\schemas\schema_json_v1.schema.json
+  contract  = schema_json_v1
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\EKKO.cdx
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\EKKO.cdx.meta
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\EKKO.cdx.d
+DDL CREATE DBF: OK
+  schema = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\EKKO.schema.json
+  output = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf\EKKO.dbf
+  flavor = X64
+  sidecars = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf
+Opened EKKO (v64) : Record count 0
+Valid Index/Indices   : CDX, CNX
+IMPORTSQL command invoked
+Mode: FILE
+File: systems/s4style_erp/sf0_01/feed/EKKO.psv
+Target: EKKO
+Delimiter: PIPE
+NULL token: '\N'
+
+IMPORT: OK
+  Rows imported: 319
+319
+CDX: created: "D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\EKKO.cdx"
+CDX ADDTAG: added 'EBELN'.
+CDX ADDTAG: added 'LIFNR'.
+CDX ADDTAG: added 'BUKRS'.
+BUILDLMDB: target container D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\EKKO.cdx
+BUILDLMDB: LMDB env        D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\EKKO.cdx.d
+BUILDLMDB: mapsize         8388608 bytes (8.0 MiB)
+ [1] EBELN : OK
+ [2] LIFNR : OK
+ [3] BUKRS : OK
+BUILDLMDB: done OK=3 tags rebuilt.
+CDX container   : D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\EKKO.cdx
+LMDB environment: D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\EKKO.cdx.d
+Mapsize         : 8388608 bytes (8.0 MiB)
+Closed.
+; S4STYLE TABLE EKPO EXPECT_ROWS 351 TAGS EBELN,MATNR
+DDL VALIDATE: OK
+  schema    = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\EKPO.schema.json
+  validator = D:\code\ccode\dottalkpp\data\schemas\schema_json_v1.schema.json
+  contract  = schema_json_v1
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\EKPO.cdx
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\EKPO.cdx.meta
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\EKPO.cdx.d
+DDL CREATE DBF: OK
+  schema = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\EKPO.schema.json
+  output = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf\EKPO.dbf
+  flavor = X64
+  sidecars = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf
+Opened EKPO (v64) : Record count 0
+Valid Index/Indices   : CDX, CNX
+IMPORTSQL command invoked
+Mode: FILE
+File: systems/s4style_erp/sf0_01/feed/EKPO.psv
+Target: EKPO
+Delimiter: PIPE
+NULL token: '\N'
+
+IMPORT: OK
+  Rows imported: 351
+351
+CDX: created: "D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\EKPO.cdx"
+CDX ADDTAG: added 'EBELN'.
+CDX ADDTAG: added 'MATNR'.
+BUILDLMDB: target container D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\EKPO.cdx
+BUILDLMDB: LMDB env        D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\EKPO.cdx.d
+BUILDLMDB: mapsize         8388608 bytes (8.0 MiB)
+ [1] EBELN : OK
+ [2] MATNR : OK
+BUILDLMDB: done OK=2 tags rebuilt.
+CDX container   : D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\EKPO.cdx
+LMDB environment: D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\EKPO.cdx.d
+Mapsize         : 8388608 bytes (8.0 MiB)
+Closed.
+; S4STYLE TABLE EKET EXPECT_ROWS 351 TAGS EBELN
+DDL VALIDATE: OK
+  schema    = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\EKET.schema.json
+  validator = D:\code\ccode\dottalkpp\data\schemas\schema_json_v1.schema.json
+  contract  = schema_json_v1
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\EKET.cdx
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\EKET.cdx.meta
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\EKET.cdx.d
+DDL CREATE DBF: OK
+  schema = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\EKET.schema.json
+  output = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf\EKET.dbf
+  flavor = X64
+  sidecars = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf
+Opened EKET (v64) : Record count 0
+Valid Index/Indices   : CDX, CNX
+IMPORTSQL command invoked
+Mode: FILE
+File: systems/s4style_erp/sf0_01/feed/EKET.psv
+Target: EKET
+Delimiter: PIPE
+NULL token: '\N'
+
+IMPORT: OK
+  Rows imported: 351
+351
+CDX: created: "D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\EKET.cdx"
+CDX ADDTAG: added 'EBELN'.
+BUILDLMDB: target container D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\EKET.cdx
+BUILDLMDB: LMDB env        D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\EKET.cdx.d
+BUILDLMDB: mapsize         8388608 bytes (8.0 MiB)
+ [1] EBELN : OK
+BUILDLMDB: done OK=1 tags rebuilt.
+CDX container   : D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\EKET.cdx
+LMDB environment: D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\EKET.cdx.d
+Mapsize         : 8388608 bytes (8.0 MiB)
+Closed.
+; S4STYLE TABLE RBKP EXPECT_ROWS 306 TAGS BELNR,LIFNR
+DDL VALIDATE: OK
+  schema    = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\RBKP.schema.json
+  validator = D:\code\ccode\dottalkpp\data\schemas\schema_json_v1.schema.json
+  contract  = schema_json_v1
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\RBKP.cdx
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\RBKP.cdx.meta
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\RBKP.cdx.d
+DDL CREATE DBF: OK
+  schema = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\RBKP.schema.json
+  output = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf\RBKP.dbf
+  flavor = X64
+  sidecars = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf
+Opened RBKP (v64) : Record count 0
+Valid Index/Indices   : CDX, CNX
+IMPORTSQL command invoked
+Mode: FILE
+File: systems/s4style_erp/sf0_01/feed/RBKP.psv
+Target: RBKP
+Delimiter: PIPE
+NULL token: '\N'
+
+IMPORT: OK
+  Rows imported: 306
+306
+CDX: created: "D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\RBKP.cdx"
+CDX ADDTAG: added 'BELNR'.
+CDX ADDTAG: added 'LIFNR'.
+BUILDLMDB: target container D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\RBKP.cdx
+BUILDLMDB: LMDB env        D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\RBKP.cdx.d
+BUILDLMDB: mapsize         8388608 bytes (8.0 MiB)
+ [1] BELNR : OK
+ [2] LIFNR : OK
+BUILDLMDB: done OK=2 tags rebuilt.
+CDX container   : D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\RBKP.cdx
+LMDB environment: D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\RBKP.cdx.d
+Mapsize         : 8388608 bytes (8.0 MiB)
+Closed.
+; S4STYLE TABLE RSEG EXPECT_ROWS 337 TAGS BELNR,EBELN
+DDL VALIDATE: OK
+  schema    = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\RSEG.schema.json
+  validator = D:\code\ccode\dottalkpp\data\schemas\schema_json_v1.schema.json
+  contract  = schema_json_v1
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\RSEG.cdx
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\RSEG.cdx.meta
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\RSEG.cdx.d
+DDL CREATE DBF: OK
+  schema = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\RSEG.schema.json
+  output = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf\RSEG.dbf
+  flavor = X64
+  sidecars = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf
+Opened RSEG (v64) : Record count 0
+Valid Index/Indices   : CDX, CNX
+IMPORTSQL command invoked
+Mode: FILE
+File: systems/s4style_erp/sf0_01/feed/RSEG.psv
+Target: RSEG
+Delimiter: PIPE
+NULL token: '\N'
+
+IMPORT: OK
+  Rows imported: 337
+337
+CDX: created: "D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\RSEG.cdx"
+CDX ADDTAG: added 'BELNR'.
+CDX ADDTAG: added 'EBELN'.
+BUILDLMDB: target container D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\RSEG.cdx
+BUILDLMDB: LMDB env        D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\RSEG.cdx.d
+BUILDLMDB: mapsize         8388608 bytes (8.0 MiB)
+ [1] BELNR : OK
+ [2] EBELN : OK
+BUILDLMDB: done OK=2 tags rebuilt.
+CDX container   : D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\RSEG.cdx
+LMDB environment: D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\RSEG.cdx.d
+Mapsize         : 8388608 bytes (8.0 MiB)
+Closed.
+; S4STYLE TABLE EKBE EXPECT_ROWS 675 TAGS EBELN
+DDL VALIDATE: OK
+  schema    = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\EKBE.schema.json
+  validator = D:\code\ccode\dottalkpp\data\schemas\schema_json_v1.schema.json
+  contract  = schema_json_v1
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\EKBE.cdx
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\EKBE.cdx.meta
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\EKBE.cdx.d
+DDL CREATE DBF: OK
+  schema = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\EKBE.schema.json
+  output = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf\EKBE.dbf
+  flavor = X64
+  sidecars = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf
+Opened EKBE (v64) : Record count 0
+Valid Index/Indices   : CDX, CNX
+IMPORTSQL command invoked
+Mode: FILE
+File: systems/s4style_erp/sf0_01/feed/EKBE.psv
+Target: EKBE
+Delimiter: PIPE
+NULL token: '\N'
+
+IMPORT: OK
+  Rows imported: 675
+675
+CDX: created: "D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\EKBE.cdx"
+CDX ADDTAG: added 'EBELN'.
+BUILDLMDB: target container D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\EKBE.cdx
+BUILDLMDB: LMDB env        D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\EKBE.cdx.d
+BUILDLMDB: mapsize         8388608 bytes (8.0 MiB)
+ [1] EBELN : OK
+BUILDLMDB: done OK=1 tags rebuilt.
+CDX container   : D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\EKBE.cdx
+LMDB environment: D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\EKBE.cdx.d
+Mapsize         : 8388608 bytes (8.0 MiB)
+Closed.
+; S4STYLE TABLE MATDOC EXPECT_ROWS 4108 TAGS MBLNR,MATNR
+DDL VALIDATE: OK
+  schema    = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\MATDOC.schema.json
+  validator = D:\code\ccode\dottalkpp\data\schemas\schema_json_v1.schema.json
+  contract  = schema_json_v1
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\MATDOC.cdx
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\MATDOC.cdx.meta
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\MATDOC.cdx.d
+DDL CREATE DBF: OK
+  schema = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\MATDOC.schema.json
+  output = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf\MATDOC.dbf
+  flavor = X64
+  sidecars = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf
+Opened MATDOC (v64) : Record count 0
+Valid Index/Indices   : CDX, CNX
+IMPORTSQL command invoked
+Mode: FILE
+File: systems/s4style_erp/sf0_01/feed/MATDOC.psv
+Target: MATDOC
+Delimiter: PIPE
+NULL token: '\N'
+
+IMPORT: OK
+  Rows imported: 4108
+4108
+CDX: created: "D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\MATDOC.cdx"
+CDX ADDTAG: added 'MBLNR'.
+CDX ADDTAG: added 'MATNR'.
+BUILDLMDB: target container D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\MATDOC.cdx
+BUILDLMDB: LMDB env        D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\MATDOC.cdx.d
+BUILDLMDB: mapsize         8388608 bytes (8.0 MiB)
+ [1] MBLNR : OK
+ [2] MATNR : OK
+BUILDLMDB: done OK=2 tags rebuilt.
+CDX container   : D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\MATDOC.cdx
+LMDB environment: D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\MATDOC.cdx.d
+Mapsize         : 8388608 bytes (8.0 MiB)
+Closed.
+; S4STYLE TABLE AUFK EXPECT_ROWS 454 TAGS AUFNR,WERKS
+DDL VALIDATE: OK
+  schema    = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\AUFK.schema.json
+  validator = D:\code\ccode\dottalkpp\data\schemas\schema_json_v1.schema.json
+  contract  = schema_json_v1
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\AUFK.cdx
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\AUFK.cdx.meta
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\AUFK.cdx.d
+DDL CREATE DBF: OK
+  schema = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\AUFK.schema.json
+  output = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf\AUFK.dbf
+  flavor = X64
+  sidecars = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf
+Opened AUFK (v64) : Record count 0
+Valid Index/Indices   : CDX, CNX
+IMPORTSQL command invoked
+Mode: FILE
+File: systems/s4style_erp/sf0_01/feed/AUFK.psv
+Target: AUFK
+Delimiter: PIPE
+NULL token: '\N'
+
+IMPORT: OK
+  Rows imported: 454
+454
+CDX: created: "D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\AUFK.cdx"
+CDX ADDTAG: added 'AUFNR'.
+CDX ADDTAG: added 'WERKS'.
+BUILDLMDB: target container D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\AUFK.cdx
+BUILDLMDB: LMDB env        D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\AUFK.cdx.d
+BUILDLMDB: mapsize         8388608 bytes (8.0 MiB)
+ [1] AUFNR : OK
+ [2] WERKS : OK
+BUILDLMDB: done OK=2 tags rebuilt.
+CDX container   : D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\AUFK.cdx
+LMDB environment: D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\AUFK.cdx.d
+Mapsize         : 8388608 bytes (8.0 MiB)
+Closed.
+; S4STYLE TABLE AFKO EXPECT_ROWS 454 TAGS AUFNR,PLNNR,STLNR
+DDL VALIDATE: OK
+  schema    = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\AFKO.schema.json
+  validator = D:\code\ccode\dottalkpp\data\schemas\schema_json_v1.schema.json
+  contract  = schema_json_v1
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\AFKO.cdx
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\AFKO.cdx.meta
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\AFKO.cdx.d
+DDL CREATE DBF: OK
+  schema = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\AFKO.schema.json
+  output = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf\AFKO.dbf
+  flavor = X64
+  sidecars = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf
+Opened AFKO (v64) : Record count 0
+Valid Index/Indices   : CDX, CNX
+IMPORTSQL command invoked
+Mode: FILE
+File: systems/s4style_erp/sf0_01/feed/AFKO.psv
+Target: AFKO
+Delimiter: PIPE
+NULL token: '\N'
+
+IMPORT: OK
+  Rows imported: 454
+454
+CDX: created: "D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\AFKO.cdx"
+CDX ADDTAG: added 'AUFNR'.
+CDX ADDTAG: added 'PLNNR'.
+CDX ADDTAG: added 'STLNR'.
+BUILDLMDB: target container D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\AFKO.cdx
+BUILDLMDB: LMDB env        D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\AFKO.cdx.d
+BUILDLMDB: mapsize         8388608 bytes (8.0 MiB)
+ [1] AUFNR : OK
+ [2] PLNNR : OK
+ [3] STLNR : OK
+BUILDLMDB: done OK=3 tags rebuilt.
+CDX container   : D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\AFKO.cdx
+LMDB environment: D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\AFKO.cdx.d
+Mapsize         : 8388608 bytes (8.0 MiB)
+Closed.
+; S4STYLE TABLE AFPO EXPECT_ROWS 454 TAGS AUFNR,MATNR
+DDL VALIDATE: OK
+  schema    = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\AFPO.schema.json
+  validator = D:\code\ccode\dottalkpp\data\schemas\schema_json_v1.schema.json
+  contract  = schema_json_v1
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\AFPO.cdx
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\AFPO.cdx.meta
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\AFPO.cdx.d
+DDL CREATE DBF: OK
+  schema = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\AFPO.schema.json
+  output = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf\AFPO.dbf
+  flavor = X64
+  sidecars = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf
+Opened AFPO (v64) : Record count 0
+Valid Index/Indices   : CDX, CNX
+IMPORTSQL command invoked
+Mode: FILE
+File: systems/s4style_erp/sf0_01/feed/AFPO.psv
+Target: AFPO
+Delimiter: PIPE
+NULL token: '\N'
+
+IMPORT: OK
+  Rows imported: 454
+454
+CDX: created: "D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\AFPO.cdx"
+CDX ADDTAG: added 'AUFNR'.
+CDX ADDTAG: added 'MATNR'.
+BUILDLMDB: target container D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\AFPO.cdx
+BUILDLMDB: LMDB env        D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\AFPO.cdx.d
+BUILDLMDB: mapsize         8388608 bytes (8.0 MiB)
+ [1] AUFNR : OK
+ [2] MATNR : OK
+BUILDLMDB: done OK=2 tags rebuilt.
+CDX container   : D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\AFPO.cdx
+LMDB environment: D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\AFPO.cdx.d
+Mapsize         : 8388608 bytes (8.0 MiB)
+Closed.
+; S4STYLE TABLE RESB EXPECT_ROWS 1641 TAGS RSNUM,AUFNR,MATNR
+DDL VALIDATE: OK
+  schema    = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\RESB.schema.json
+  validator = D:\code\ccode\dottalkpp\data\schemas\schema_json_v1.schema.json
+  contract  = schema_json_v1
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\RESB.cdx
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\RESB.cdx.meta
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\RESB.cdx.d
+DDL CREATE DBF: OK
+  schema = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\RESB.schema.json
+  output = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf\RESB.dbf
+  flavor = X64
+  sidecars = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf
+Opened RESB (v64) : Record count 0
+Valid Index/Indices   : CDX, CNX
+IMPORTSQL command invoked
+Mode: FILE
+File: systems/s4style_erp/sf0_01/feed/RESB.psv
+Target: RESB
+Delimiter: PIPE
+NULL token: '\N'
+
+IMPORT: OK
+  Rows imported: 1641
+1641
+CDX: created: "D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\RESB.cdx"
+CDX ADDTAG: added 'RSNUM'.
+CDX ADDTAG: added 'AUFNR'.
+CDX ADDTAG: added 'MATNR'.
+BUILDLMDB: target container D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\RESB.cdx
+BUILDLMDB: LMDB env        D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\RESB.cdx.d
+BUILDLMDB: mapsize         8388608 bytes (8.0 MiB)
+ [1] RSNUM : OK
+ [2] AUFNR : OK
+ [3] MATNR : OK
+BUILDLMDB: done OK=3 tags rebuilt.
+CDX container   : D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\RESB.cdx
+LMDB environment: D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\RESB.cdx.d
+Mapsize         : 8388608 bytes (8.0 MiB)
+Closed.
+; S4STYLE TABLE AFVC EXPECT_ROWS 1420 TAGS AUFPL,AUFNR,ARBPL
+DDL VALIDATE: OK
+  schema    = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\AFVC.schema.json
+  validator = D:\code\ccode\dottalkpp\data\schemas\schema_json_v1.schema.json
+  contract  = schema_json_v1
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\AFVC.cdx
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\AFVC.cdx.meta
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\AFVC.cdx.d
+DDL CREATE DBF: OK
+  schema = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\AFVC.schema.json
+  output = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf\AFVC.dbf
+  flavor = X64
+  sidecars = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf
+Opened AFVC (v64) : Record count 0
+Valid Index/Indices   : CDX, CNX
+IMPORTSQL command invoked
+Mode: FILE
+File: systems/s4style_erp/sf0_01/feed/AFVC.psv
+Target: AFVC
+Delimiter: PIPE
+NULL token: '\N'
+
+IMPORT: OK
+  Rows imported: 1420
+1420
+CDX: created: "D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\AFVC.cdx"
+CDX ADDTAG: added 'AUFPL'.
+CDX ADDTAG: added 'AUFNR'.
+CDX ADDTAG: added 'ARBPL'.
+BUILDLMDB: target container D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\AFVC.cdx
+BUILDLMDB: LMDB env        D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\AFVC.cdx.d
+BUILDLMDB: mapsize         8388608 bytes (8.0 MiB)
+ [1] AUFPL : OK
+ [2] AUFNR : OK
+ [3] ARBPL : OK
+BUILDLMDB: done OK=3 tags rebuilt.
+CDX container   : D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\AFVC.cdx
+LMDB environment: D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\AFVC.cdx.d
+Mapsize         : 8388608 bytes (8.0 MiB)
+Closed.
+; S4STYLE TABLE AFRU EXPECT_ROWS 1404 TAGS RUECK,AUFNR
+DDL VALIDATE: OK
+  schema    = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\AFRU.schema.json
+  validator = D:\code\ccode\dottalkpp\data\schemas\schema_json_v1.schema.json
+  contract  = schema_json_v1
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\AFRU.cdx
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\AFRU.cdx.meta
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\AFRU.cdx.d
+DDL CREATE DBF: OK
+  schema = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\AFRU.schema.json
+  output = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf\AFRU.dbf
+  flavor = X64
+  sidecars = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf
+Opened AFRU (v64) : Record count 0
+Valid Index/Indices   : CDX, CNX
+IMPORTSQL command invoked
+Mode: FILE
+File: systems/s4style_erp/sf0_01/feed/AFRU.psv
+Target: AFRU
+Delimiter: PIPE
+NULL token: '\N'
+
+IMPORT: OK
+  Rows imported: 1404
+1404
+CDX: created: "D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\AFRU.cdx"
+CDX ADDTAG: added 'RUECK'.
+CDX ADDTAG: added 'AUFNR'.
+BUILDLMDB: target container D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\AFRU.cdx
+BUILDLMDB: LMDB env        D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\AFRU.cdx.d
+BUILDLMDB: mapsize         8388608 bytes (8.0 MiB)
+ [1] RUECK : OK
+ [2] AUFNR : OK
+BUILDLMDB: done OK=2 tags rebuilt.
+CDX container   : D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\AFRU.cdx
+LMDB environment: D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\AFRU.cdx.d
+Mapsize         : 8388608 bytes (8.0 MiB)
+Closed.
+; S4STYLE TABLE BKPF EXPECT_ROWS 3234 TAGS BUKRS
+DDL VALIDATE: OK
+  schema    = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\BKPF.schema.json
+  validator = D:\code\ccode\dottalkpp\data\schemas\schema_json_v1.schema.json
+  contract  = schema_json_v1
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\BKPF.cdx
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\BKPF.cdx.meta
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\BKPF.cdx.d
+DDL CREATE DBF: OK
+  schema = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\BKPF.schema.json
+  output = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf\BKPF.dbf
+  flavor = X64
+  sidecars = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf
+Opened BKPF (v64) : Record count 0
+Valid Index/Indices   : CDX, CNX
+IMPORTSQL command invoked
+Mode: FILE
+File: systems/s4style_erp/sf0_01/feed/BKPF.psv
+Target: BKPF
+Delimiter: PIPE
+NULL token: '\N'
+
+IMPORT: OK
+  Rows imported: 3234
+3234
+CDX: created: "D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\BKPF.cdx"
+CDX ADDTAG: added 'BUKRS'.
+BUILDLMDB: target container D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\BKPF.cdx
+BUILDLMDB: LMDB env        D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\BKPF.cdx.d
+BUILDLMDB: mapsize         8388608 bytes (8.0 MiB)
+ [1] BUKRS : OK
+BUILDLMDB: done OK=1 tags rebuilt.
+CDX container   : D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\BKPF.cdx
+LMDB environment: D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\BKPF.cdx.d
+Mapsize         : 8388608 bytes (8.0 MiB)
+Closed.
+; S4STYLE TABLE ACDOCA EXPECT_ROWS 13746 TAGS RLDNR,RBUKRS,RACCT
+DDL VALIDATE: OK
+  schema    = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\ACDOCA.schema.json
+  validator = D:\code\ccode\dottalkpp\data\schemas\schema_json_v1.schema.json
+  contract  = schema_json_v1
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\ACDOCA.cdx
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\ACDOCA.cdx.meta
+DDL CREATE DBF: retired D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\ACDOCA.cdx.d
+DDL CREATE DBF: OK
+  schema = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\schemas\ACDOCA.schema.json
+  output = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf\ACDOCA.dbf
+  flavor = X64
+  sidecars = D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\dbf
+Opened ACDOCA (v64) : Record count 0
+Valid Index/Indices   : CDX, CNX
+IMPORTSQL command invoked
+Mode: FILE
+File: systems/s4style_erp/sf0_01/feed/ACDOCA.psv
+Target: ACDOCA
+Delimiter: PIPE
+NULL token: '\N'
+
+IMPORT: OK
+  Rows imported: 13746
+13746
+CDX: created: "D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\ACDOCA.cdx"
+CDX ADDTAG: added 'RLDNR'.
+CDX ADDTAG: added 'RBUKRS'.
+CDX ADDTAG: added 'RACCT'.
+BUILDLMDB: target container D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\ACDOCA.cdx
+BUILDLMDB: LMDB env        D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\ACDOCA.cdx.d
+BUILDLMDB: mapsize         8388608 bytes (8.0 MiB)
+ [1] RLDNR : OK
+ [2] RBUKRS : OK
+ [3] RACCT : OK
+BUILDLMDB: done OK=3 tags rebuilt.
+CDX container   : D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\indexes\ACDOCA.cdx
+LMDB environment: D:\code\ccode\dottalkpp\data\systems\s4style_erp\sf0_01\lmdb\ACDOCA.cdx.d
+Mapsize         : 8388608 bytes (8.0 MiB)
+Closed.
+SETPATH: TMP = D:\code\ccode\dottalkpp\data\tmp
+; S4STYLE BUILD END
+. SHUTDOWN: processing D:\code\ccode\dottalkpp\bin\shutdown.ini

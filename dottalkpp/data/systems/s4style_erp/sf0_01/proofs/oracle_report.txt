@@ -1,0 +1,20 @@
+PASS Q01 trial balance by G/L account: 19 row(s); sqlite 16.0 ms
+PASS Q02 revenue by period: 12 row(s); sqlite 0.8 ms
+PASS Q03 order-to-cash chain: order item -> delivery item -> billing item: 1 row(s); sqlite 4.9 ms
+PASS Q04 order value by customer region: 11 row(s); sqlite 1.1 ms
+PASS Q05 open receivables by customer (NULL clearing): 9 row(s); sqlite 0.5 ms
+PASS Q06 three-way match: received, not yet invoiced PO items: 1 row(s); sqlite 63.5 ms
+PASS Q07 stock value by valuation class: 4 row(s); sqlite 0.7 ms
+PASS Q08 material movements by type: 4 row(s); sqlite 1.9 ms
+PASS Q09 production orders by plant: 2 row(s); sqlite 1.9 ms
+PASS Q10 BOM components per header material, plant 1000: 15 row(s); sqlite 0.6 ms
+PASS Q11 business partners that are persons (NULL org name): 1 row(s); sqlite 0.1 ms
+PASS Q12 expenses by cost center: 12 row(s); sqlite 3.9 ms
+PASS Q13 first sales orders (D field round trip, leading-zero keys): 5 row(s); sqlite 0.4 ms
+PASS Q14 customers with no sales orders (NOT EXISTS): 1 row(s); sqlite 0.5 ms
+PASS Q15 universal journal grand totals: 1 row(s); sqlite 0.9 ms
+PASS Q17 three-way match from PO history: items with goods receipt and no invoice: 1 row(s); sqlite 1.2 ms
+PASS Q18 confirmed machine minutes by work center: 8 row(s); sqlite 1.3 ms
+PASS Q19 sales price conditions (PR00) count and total: 2 row(s); sqlite 0.3 ms
+PASS Q16 billing documents per payer, top-level totals: 20 row(s); sqlite 2.1 ms
+TOTAL 19/19 pass; engine run (open sf0_01 + 19 queries) 1.8 s; sqlite queries 0.1 s
