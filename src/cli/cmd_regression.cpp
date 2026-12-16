@@ -1765,7 +1765,7 @@ constexpr std::array<RegressionSpec, 173> kRegressionSpecs{{
     {
         "GEOJSON_EXPORT",
         "geojson_export_regression.dts",
-        "TABLES OUT AS GEOJSON (2026-12-16 PT, AIF-206 data formats lane M4 step G2; owner card 'Approve all, start G1', rulings G-a..G-g). EXPORT [TO] <file> GEOJSON|GEOJSONSEQ GEOMETRY <field> [ID <field>] writes one Feature per row: one FeatureCollection (RFC 7946) or one RS-prefixed Feature per line (GeoJSONSeq, RFC 8142). The GEOMETRY field (memo or text) holds each row's geometry as GeoJSON text; it is written as stored with the whitespace outside strings removed and every number kept as written; blank or NULL is null; text that is not a geometry object (one of the seven RFC 7946 types) refuses the whole export, row and field named, and no file is left. The ID field, if named (text or number), is the feature id, left out when blank. Every other field is a property by the JSON value rules (memo text, NULL as null, a blank number/date/logical left out). Same block reads, per-row loop under SET FILTER, and side file as EXPORT JSON. GeojsonExportV1 grades two blocks by required lines and seven true markers: GX-T1 the G1 fixture exported as GEOJSON and GEOJSONSEQ and both files re-seeded through G1, 4 rows each, with each exported file's bytes and SHA-256 pinned (byte-exact output); GX_T2..T5 the re-seeded rows match the source (geometry text, id, properties, NULL Pop, null geometry, blank id left out); GX-T6 five refusals (no GEOMETRY, unknown field, number field as geometry, ID same as GEOMETRY, a Feature stored as the geometry); GX_T7 no file left by a refusal; GX_T8 a pretty-printed geometry written on one line with 1.50 kept; GX_T9 a SET FILTER export of one feature. Disposable SANDBOX tables in dbf/sandbox/gjexport removed with ERASE DIR at both ends; mints no catalog row. Explicit-run until soaked.",
+        "TABLES OUT AS GEOJSON (2026-12-16 PT, AIF-206 data formats lane M4 step G2; owner card 'Approve all, start G1', rulings G-a..G-g). EXPORT [TO] <file> GEOJSON|GEOJSONSEQ GEOMETRY <field> [ID <field>] writes one Feature per row: one FeatureCollection (RFC 7946) or one RS-prefixed Feature per line (GeoJSONSeq, RFC 8142). The GEOMETRY field (memo or text) holds each row's geometry as GeoJSON text; it is written as stored with the whitespace outside strings removed and every number kept as written; blank or NULL is null; text that fails IMPORTSQL's own geometry checks (cli/geojson_tree.hpp: the seven RFC 7946 types, 2 or 3 numbers per position, closed rings, no extra members) refuses the whole export, row and field named, and no file is left. The ID field, if named (text or number), is the feature id, left out when blank. Every other field is a property by the JSON value rules (memo text, NULL as null, a blank number/date/logical left out). Same block reads, per-row loop under SET FILTER, and side file as EXPORT JSON. GeojsonExportV1 grades two blocks by required lines and seven true markers: GX-T1 the G1 fixture exported as GEOJSON and GEOJSONSEQ and both files re-seeded through G1, 4 rows each, with each exported file's bytes and SHA-256 pinned (byte-exact output); GX_T2..T5 the re-seeded rows match the source (geometry text, id, properties, NULL Pop, null geometry, blank id left out); GX-T6 seven refusals (no GEOMETRY, unknown field, number field as geometry, ID same as GEOMETRY, a Feature stored as the geometry, a Point with no coordinates, an open ring); GX_T7 no file left by a refusal; GX_T8 a pretty-printed geometry written on one line with 1.50 kept; GX_T9 a SET FILTER export of one feature. Disposable SANDBOX tables in dbf/sandbox/gjexport removed with ERASE DIR at both ends; mints no catalog row. Explicit-run until soaked.",
         false,
         false,
         RegressionValidator::GeojsonExportV1,
@@ -8439,12 +8439,14 @@ bool validate_geojson_export(const std::string& transcript)
         "source_bytes = 577",
         "source_sha256 = c105988b416eaf493c9de217f083e3fc309b5b1eb180d963fe0181d2a1ef3f2c"
     }};
-    static constexpr std::array<const char*, 5> kT6 = {{
+    static constexpr std::array<const char*, 7> kT6 = {{
         "EXPORT: GeoJSON needs the geometry field: EXPORT [TO] <file> GEOJSON|GEOJSONSEQ GEOMETRY <field> [ID <field>]. Nothing was exported.",
         "EXPORT: GEOMETRY field 'NOPE' is not a field of this table. Nothing was exported.",
         "EXPORT: GEOMETRY field 'POP' must be a memo or text field holding GeoJSON text. Nothing was exported.",
         "EXPORT: the ID field and the GEOMETRY field are the same field. Nothing was exported.",
-        "EXPORT: GEOJSON refused at row 1, field GEOMETRY: the geometry is not a GeoJSON geometry object (Point, MultiPoint, LineString, MultiLineString, Polygon, MultiPolygon or GeometryCollection). Nothing was exported."
+        "EXPORT: GEOJSON refused at row 1, field GEOMETRY: 'Feature' is not a GeoJSON geometry type (RFC 7946). Nothing was exported.",
+        "EXPORT: GEOJSON refused at row 1, field GEOMETRY: a Point has no \"coordinates\" array. Nothing was exported.",
+        "EXPORT: GEOJSON refused at row 1, field GEOMETRY: a polygon ring is not closed (its first and last positions differ) (ruling G-e). Nothing was exported."
     }};
     static constexpr std::array<const char*, 7> kMarkers = {{
         "GX_T2_point_and_properties",
@@ -8461,7 +8463,7 @@ bool validate_geojson_export(const std::string& transcript)
         return false;
     }
     std::cout << "GEOJSON_EXPORT: PASS -- EXPORT GEOJSON and GEOJSONSEQ write byte-exact features "
-                 "that re-seed through IMPORTSQL, geometry text kept as written, and five kinds of "
+                 "that re-seed through IMPORTSQL, geometry text kept as written, and seven kinds of "
                  "bad request are refused with no file left (2 blocks, 7 markers).\n";
     return true;
 }
