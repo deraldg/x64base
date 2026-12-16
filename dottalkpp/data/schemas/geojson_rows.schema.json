@@ -1,0 +1,16 @@
+{
+  "version": "1.0",
+  "name": "GEOJSON_ROWS",
+  "table": "GJT",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_NULL",
+  "logical_policy": "TF",
+  "fields": [
+    {"name": "NAME", "type": "C", "length": 20, "source_name": "Name"},
+    {"name": "POP", "type": "N", "length": 9, "decimals": 0, "nullable": true, "source_name": "Pop"},
+    {"name": "NOTE", "type": "C", "length": 20, "source_name": "Note"},
+    {"name": "ID", "type": "C", "length": 10, "source_name": "id"},
+    {"name": "GEOMETRY", "type": "M", "nullable": true, "source_name": "geometry"}
+  ]
+}

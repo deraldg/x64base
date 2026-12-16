@@ -28,6 +28,7 @@
 //   IMPORTSQL CREATE <file> TO <table> [DELIM PIPE|TAB|COMMA]
 //   IMPORTSQL FILE <file> TO <table> [DELIM PIPE|TAB|COMMA | FORMAT JSON|NDJSON] [NULL AS <token>]
 //   IMPORTSQL FILE <db> TO <table> FORMAT SQLITE TABLE <sqlite-table>
+//   IMPORTSQL FILE <file> TO <table> FORMAT GEOJSON|GEOJSONSEQ
 //   IMPORTSQL MAP <subcommand> <mapfile>
 // notes:
 //   IMPORTSQL FILE TAKES THE TABLE FENCE ONCE, BEFORE THE FIRST ROW (OI-043,
@@ -112,6 +113,7 @@
 #include <fstream>
 #include <iostream>
 #include <sstream>
+#include <initializer_list>
 #include <optional>
 #include <string>
 #include <unordered_map>
@@ -236,6 +238,8 @@ namespace
         case 'J':  return "JSON";
         case 'N':  return "NDJSON";
         case 'Q':  return "SQLITE";
+        case 'G':  return "GEOJSON";
+        case 'S':  return "GEOJSONSEQ";
         default:   return std::string(1, delim);
         }
     }
@@ -438,6 +442,11 @@ namespace
         }
     }
 
+    bool map_json_records(std::vector<std::vector<std::pair<std::string, JsonCell>>>& records,
+                          std::vector<std::size_t>& lines, const std::string& where,
+                          const std::vector<xbase::FieldDef>* target,
+                          JsonTable& out, std::string& error);
+
     // Reads the whole source into text cells. `target` (the open table's
     // fields) is null for PREVIEW / VALIDATE / SCHEMA.
     bool load_json_rows(const std::string& filePath, bool ndjson,
@@ -495,6 +504,17 @@ namespace
                 lines.push_back(r + 1);
         }
 
+        return map_json_records(records, lines, ndjson ? "line " : "record ", target, out, error);
+    }
+
+    // Flat records (key, cell) -> the text cells pass one reads. Shared by
+    // FORMAT JSON / NDJSON and FORMAT GEOJSON / GEOJSONSEQ. `where` names a
+    // record in messages ("line ", "record ", "feature ").
+    bool map_json_records(std::vector<std::vector<std::pair<std::string, JsonCell>>>& records,
+                          std::vector<std::size_t>& lines, const std::string& where,
+                          const std::vector<xbase::FieldDef>* target,
+                          JsonTable& out, std::string& error)
+    {
         // Columns: the table's fields in order (into a table), or the keys in
         // first-seen order (no table).
         std::vector<std::string> columns;
@@ -513,14 +533,14 @@ namespace
                     auto it = fieldOf.find(norm);
                     if (it == fieldOf.end())
                     {
-                        error = (ndjson ? "line " : "record ") + std::to_string(lines[r]) +
+                        error = where + std::to_string(lines[r]) +
                                 ": key '" + kv.first + "' matches no field of the table";
                         return false;
                     }
                     const xbase::FieldDef& fd = (*target)[it->second];
                     if (!json_kind_suits(kv.second.kind, fd.type))
                     {
-                        error = (ndjson ? "line " : "record ") + std::to_string(lines[r]) +
+                        error = where + std::to_string(lines[r]) +
                                 ": key '" + kv.first + "' holds " + json_kind_name(kv.second.kind) +
                                 ", which a " + std::string(1, fd.type) + " field (" + fd.name +
                                 ") does not take";
@@ -709,7 +729,490 @@ namespace
         return true;
     }
 
-    bool is_json_format(char delim) { return delim == 'J' || delim == 'N' || delim == 'Q'; }
+    // FORMAT GEOJSON / GEOJSONSEQ: A FOURTH ROW READER (AIF-206 M4 G1,
+    // 2026-12-16 PT; owner-approved plan, rulings G-a..G-g). GeoJSON is RFC
+    // 7946; GeoJSONSeq is RFC 8142 (one Feature per line, an RS byte before
+    // each record optional). Each Feature becomes one row of flat records
+    // for map_json_records, so pass one, the gates and the one row writer
+    // are the JSON path's, unchanged:
+    //   * properties -> one key each, flat values only (G-c: a nested object
+    //     or array is refused, naming the feature and the property);
+    //   * id -> key "id" (G-f), a string or a number;
+    //   * geometry -> key "GEOMETRY" holding the geometry's own GeoJSON text,
+    //     compact, numbers in their source spelling (G-a); "geometry": null
+    //     is NULL. A property that maps to ID or GEOMETRY beside them is
+    //     refused, never merged.
+    //   * G-d: WGS84 longitude/latitude only. A "crs" member is taken only
+    //     when it names CRS84 or EPSG:4326 (and is not stored); no reprojection.
+    //   * G-e: Feature / FeatureCollection shape, the seven geometry types,
+    //     2 or 3 numbers per position, LineString >= 2 positions, polygon
+    //     rings >= 4 positions and closed. Winding order is kept as written.
+    //   * G-f: "bbox" is accepted and not stored (it can be recomputed); any
+    //     other member not in RFC 7946 is refused, never silently dropped.
+    //   * G-g: FORMAT GEOJSON reads one FeatureCollection (or one Feature)
+    //     whole; FORMAT GEOJSONSEQ reads one Feature per line.
+    struct JNode
+    {
+        char kind = 'z';   // o object, a array, s string, n number, b boolean, z null
+        std::string text;  // string bytes, a number's source spelling, "T"/"F"
+        std::vector<std::pair<std::string, JNode>> members;
+        std::vector<JNode> items;
+
+        const JNode* member(const std::string& k) const
+        {
+            for (const auto& m : members)
+                if (m.first == k)
+                    return &m.second;
+            return nullptr;
+        }
+    };
+
+    // A DOM that keeps each number's source text (nlohmann's own DOM keeps a
+    // double), so 12.50 and -122.4194 are stored as written.
+    class LexemeTreeSax
+    {
+    public:
+        using json = nlohmann::json;
+        JNode root;
+        std::string error;
+
+        bool null() { return value(JNode{}); }
+        bool boolean(bool v) { JNode n; n.kind = 'b'; n.text = v ? "T" : "F"; return value(std::move(n)); }
+        bool number_integer(json::number_integer_t v) { return number(std::to_string(v)); }
+        bool number_unsigned(json::number_unsigned_t v) { return number(std::to_string(v)); }
+        bool number_float(json::number_float_t, const std::string& s) { return number(s); }
+        bool string(std::string& v) { JNode n; n.kind = 's'; n.text = v; return value(std::move(n)); }
+        bool binary(json::binary_t&) { return fail("binary values are not JSON text"); }
+        bool start_object(std::size_t) { JNode n; n.kind = 'o'; return open(std::move(n)); }
+        bool key(std::string& k)
+        {
+            for (const auto& m : stack_.back()->members)
+                if (m.first == k)
+                    return fail("key '" + k + "' appears twice in one object");
+            key_ = k;
+            return true;
+        }
+        bool end_object() { stack_.pop_back(); return true; }
+        bool start_array(std::size_t) { JNode n; n.kind = 'a'; return open(std::move(n)); }
+        bool end_array() { stack_.pop_back(); return true; }
+        bool parse_error(std::size_t pos, const std::string&, const nlohmann::detail::exception& ex)
+        {
+            if (error.empty())
+                error = "not valid JSON at byte " + std::to_string(pos) + " (" + ex.what() + ")";
+            return false;
+        }
+
+    private:
+        std::vector<JNode*> stack_;
+        std::string key_;
+        bool started_ = false;
+        bool fail(const std::string& why) { if (error.empty()) error = why; return false; }
+        bool number(const std::string& s) { JNode n; n.kind = 'n'; n.text = s; return value(std::move(n)); }
+        JNode* place(JNode&& n)
+        {
+            if (stack_.empty())
+            {
+                if (started_)
+                    return nullptr;
+                started_ = true;
+                root = std::move(n);
+                return &root;
+            }
+            JNode* parent = stack_.back();
+            if (parent->kind == 'o')
+            {
+                parent->members.emplace_back(key_, std::move(n));
+                return &parent->members.back().second;
+            }
+            parent->items.push_back(std::move(n));
+            return &parent->items.back();
+        }
+        bool value(JNode&& n) { if (!place(std::move(n))) return fail("more than one JSON value"); return true; }
+        bool open(JNode&& n)
+        {
+            JNode* at = place(std::move(n));
+            if (!at)
+                return fail("more than one JSON value");
+            stack_.push_back(at);
+            return true;
+        }
+    };
+
+    void geo_dump(const JNode& n, std::string& out)
+    {
+        switch (n.kind)
+        {
+        case 'o':
+            out += '{';
+            for (std::size_t i = 0; i < n.members.size(); ++i)
+            {
+                if (i) out += ',';
+                out += nlohmann::json(n.members[i].first).dump();
+                out += ':';
+                geo_dump(n.members[i].second, out);
+            }
+            out += '}';
+            return;
+        case 'a':
+            out += '[';
+            for (std::size_t i = 0; i < n.items.size(); ++i)
+            {
+                if (i) out += ',';
+                geo_dump(n.items[i], out);
+            }
+            out += ']';
+            return;
+        case 's': out += nlohmann::json(n.text).dump(); return;
+        case 'n': out += n.text; return;
+        case 'b': out += n.text == "T" ? "true" : "false"; return;
+        default:  out += "null"; return;
+        }
+    }
+
+    // G-d: a legacy "crs" member, taken only for WGS84 longitude/latitude.
+    bool geo_crs_ok(const JNode& crs, std::string& why)
+    {
+        const JNode* props = crs.kind == 'o' ? crs.member("properties") : nullptr;
+        const JNode* name = props && props->kind == 'o' ? props->member("name") : nullptr;
+        if (name && name->kind == 's')
+        {
+            std::string u = name->text;
+            for (char& c : u) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+            if (u == "URN:OGC:DEF:CRS:OGC:1.3:CRS84" || u == "URN:OGC:DEF:CRS:OGC::CRS84" ||
+                u == "CRS84" || u == "EPSG:4326" || u == "URN:OGC:DEF:CRS:EPSG::4326")
+                return true;
+            why = "the crs names '" + name->text + "'; only WGS84 longitude/latitude (CRS84, "
+                  "EPSG:4326) is taken, and nothing is reprojected (ruling G-d)";
+            return false;
+        }
+        why = "a crs member that does not name CRS84 or EPSG:4326 (ruling G-d)";
+        return false;
+    }
+
+    // G-f: every member of `obj` must be one of `allowed`, "bbox", or a WGS84 "crs".
+    bool geo_members_ok(const JNode& obj, std::initializer_list<const char*> allowed,
+                        const char* what, std::string& why)
+    {
+        for (const auto& m : obj.members)
+        {
+            bool ok = m.first == "bbox";
+            for (const char* a : allowed)
+                if (m.first == a) ok = true;
+            if (!ok && m.first == "crs")
+            {
+                if (!geo_crs_ok(m.second, why))
+                    return false;
+                ok = true;
+            }
+            if (!ok)
+            {
+                why = std::string(what) + " member '" + m.first +
+                      "' is not part of GeoJSON (RFC 7946); extra members are refused (ruling G-f)";
+                return false;
+            }
+        }
+        return true;
+    }
+
+    bool geo_position(const JNode& p, std::string& why)
+    {
+        if (p.kind != 'a' || p.items.size() < 2 || p.items.size() > 3)
+        {
+            why = "a position must be 2 or 3 numbers (longitude, latitude[, height]) (ruling G-e)";
+            return false;
+        }
+        for (const auto& c : p.items)
+            if (c.kind != 'n')
+            {
+                why = "a position holds a value that is not a number (ruling G-e)";
+                return false;
+            }
+        return true;
+    }
+
+    bool geo_positions(const JNode& a, std::size_t min_count, const char* what, std::string& why)
+    {
+        if (a.kind != 'a')
+        {
+            why = std::string(what) + " coordinates must be an array";
+            return false;
+        }
+        for (const auto& p : a.items)
+            if (!geo_position(p, why))
+                return false;
+        if (!a.items.empty() && a.items.size() < min_count)
+        {
+            why = std::string(what) + " needs at least " + std::to_string(min_count) + " positions";
+            return false;
+        }
+        return true;
+    }
+
+    bool geo_ring(const JNode& r, std::string& why)
+    {
+        if (!geo_positions(r, 4, "a polygon ring", why))
+            return false;
+        if (r.items.empty())
+            return true;
+        const JNode& a = r.items.front();
+        const JNode& b = r.items.back();
+        bool same = a.items.size() == b.items.size();
+        for (std::size_t i = 0; same && i < a.items.size(); ++i)
+            same = std::strtod(a.items[i].text.c_str(), nullptr) ==
+                   std::strtod(b.items[i].text.c_str(), nullptr);
+        if (!same)
+        {
+            why = "a polygon ring is not closed (its first and last positions differ) (ruling G-e)";
+            return false;
+        }
+        return true;
+    }
+
+    bool geo_geometry(const JNode& g, std::string& why, int depth = 0)
+    {
+        if (g.kind != 'o')
+        {
+            why = "a geometry must be an object or null";
+            return false;
+        }
+        const JNode* type = g.member("type");
+        if (!type || type->kind != 's')
+        {
+            why = "a geometry has no \"type\"";
+            return false;
+        }
+        const std::string& t = type->text;
+        if (t == "GeometryCollection")
+        {
+            if (!geo_members_ok(g, {"type", "geometries"}, "a GeometryCollection", why))
+                return false;
+            const JNode* gs = g.member("geometries");
+            if (!gs || gs->kind != 'a')
+            {
+                why = "a GeometryCollection has no \"geometries\" array";
+                return false;
+            }
+            if (depth > 16)
+            {
+                why = "GeometryCollections nested too deep";
+                return false;
+            }
+            for (const auto& child : gs->items)
+                if (!geo_geometry(child, why, depth + 1))
+                    return false;
+            return true;
+        }
+        if (!geo_members_ok(g, {"type", "coordinates"}, ("a " + t).c_str(), why))
+            return false;
+        const JNode* c = g.member("coordinates");
+        if (!c || c->kind != 'a')
+        {
+            why = "a " + t + " has no \"coordinates\" array";
+            return false;
+        }
+        if (t == "Point")
+            return geo_position(*c, why);
+        if (t == "MultiPoint")
+            return geo_positions(*c, 1, "a MultiPoint", why);
+        if (t == "LineString")
+            return geo_positions(*c, 2, "a LineString", why);
+        if (t == "MultiLineString" || t == "Polygon")
+        {
+            for (const auto& part : c->items)
+                if (t == "Polygon" ? !geo_ring(part, why) : !geo_positions(part, 2, "a LineString", why))
+                    return false;
+            return true;
+        }
+        if (t == "MultiPolygon")
+        {
+            for (const auto& poly : c->items)
+            {
+                if (poly.kind != 'a')
+                {
+                    why = "a MultiPolygon part must be an array of rings";
+                    return false;
+                }
+                for (const auto& ring : poly.items)
+                    if (!geo_ring(ring, why))
+                        return false;
+            }
+            return true;
+        }
+        why = "'" + t + "' is not a GeoJSON geometry type (RFC 7946)";
+        return false;
+    }
+
+    // One Feature -> one flat record: properties, then id, then GEOMETRY.
+    bool geo_feature(const JNode& f, std::vector<std::pair<std::string, JsonCell>>& rec, std::string& why)
+    {
+        const JNode* type = f.kind == 'o' ? f.member("type") : nullptr;
+        if (!type || type->kind != 's' || type->text != "Feature")
+        {
+            why = "expected a Feature (an object with \"type\": \"Feature\")";
+            return false;
+        }
+        if (!geo_members_ok(f, {"type", "id", "geometry", "properties"}, "a Feature", why))
+            return false;
+        const JNode* geom = f.member("geometry");
+        if (!geom)
+        {
+            why = "a Feature has no \"geometry\" member (RFC 7946 requires it; null is allowed)";
+            return false;
+        }
+        const JNode* props = f.member("properties");
+        const JNode* id = f.member("id");
+        if (props && props->kind != 'o' && props->kind != 'z')
+        {
+            why = "\"properties\" must be an object or null";
+            return false;
+        }
+        if (props && props->kind == 'o')
+        {
+            for (const auto& m : props->members)
+            {
+                const std::string norm = normalize_field_name(m.first);
+                if (norm == "GEOMETRY" || (id && norm == "ID"))
+                {
+                    why = "property '" + m.first + "' maps to " + norm +
+                          ", which this feature's " + (norm == "ID" ? "id" : "geometry") + " uses";
+                    return false;
+                }
+                const JNode& v = m.second;
+                if (v.kind == 'o' || v.kind == 'a')
+                {
+                    why = "property '" + m.first + "' is a nested " +
+                          std::string(v.kind == 'o' ? "object" : "array") +
+                          ", which is not supported (flat properties only, ruling G-c)";
+                    return false;
+                }
+                rec.emplace_back(m.first, JsonCell{v.kind, v.text});
+            }
+        }
+        if (id)
+        {
+            if (id->kind != 's' && id->kind != 'n')
+            {
+                why = "a Feature id must be a string or a number";
+                return false;
+            }
+            rec.emplace_back("id", JsonCell{id->kind, id->text});
+        }
+        if (geom->kind == 'z')
+        {
+            rec.emplace_back("GEOMETRY", JsonCell{'z', std::string()});
+            return true;
+        }
+        if (!geo_geometry(*geom, why))
+            return false;
+        JsonCell g{'s', std::string()};
+        geo_dump(*geom, g.text);
+        rec.emplace_back("GEOMETRY", std::move(g));
+        return true;
+    }
+
+    bool load_geojson_rows(const std::string& filePath, bool seq,
+                           const std::vector<xbase::FieldDef>* target,
+                           JsonTable& out, std::string& error)
+    {
+        std::ifstream in(filePath, std::ios::in | std::ios::binary);
+        if (!in)
+        {
+            error = "unable to open " + filePath;
+            return false;
+        }
+        std::vector<std::vector<std::pair<std::string, JsonCell>>> records;
+        std::vector<std::size_t> lines;
+        std::string why;
+        if (seq)
+        {
+            std::string line;
+            std::size_t physical = 0;
+            while (std::getline(in, line))
+            {
+                ++physical;
+                strip_trailing_cr(line);
+                if (physical == 1 && line.size() >= 3 &&
+                    static_cast<unsigned char>(line[0]) == 0xEF &&
+                    static_cast<unsigned char>(line[1]) == 0xBB &&
+                    static_cast<unsigned char>(line[2]) == 0xBF)
+                    line.erase(0, 3);
+                std::size_t at = 0;
+                while (at < line.size() && line[at] == '\x1e')   // RFC 8142 record separator
+                    ++at;
+                if (line.find_first_not_of(" \t", at) == std::string::npos)
+                    continue;
+                LexemeTreeSax sax;
+                if (!nlohmann::json::sax_parse(line.substr(at), &sax))
+                {
+                    error = "line " + std::to_string(physical) + ": " +
+                            (sax.error.empty() ? std::string("not valid JSON") : sax.error);
+                    return false;
+                }
+                records.emplace_back();
+                if (!geo_feature(sax.root, records.back(), why))
+                {
+                    error = "line " + std::to_string(physical) + ": " + why;
+                    return false;
+                }
+                lines.push_back(physical);
+            }
+            return map_json_records(records, lines, "line ", target, out, error);
+        }
+
+        LexemeTreeSax sax;
+        if (!nlohmann::json::sax_parse(in, &sax))
+        {
+            error = sax.error.empty() ? std::string("not valid JSON") : sax.error;
+            return false;
+        }
+        const JNode& root = sax.root;
+        const JNode* type = root.kind == 'o' ? root.member("type") : nullptr;
+        if (type && type->kind == 's' && type->text == "Feature")
+        {
+            records.emplace_back();
+            if (!geo_feature(root, records.back(), why))
+            {
+                error = "feature 1: " + why;
+                return false;
+            }
+            lines.push_back(1);
+            return map_json_records(records, lines, "feature ", target, out, error);
+        }
+        if (!type || type->kind != 's' || type->text != "FeatureCollection")
+        {
+            error = type && type->kind == 's'
+                ? "the file is a bare " + type->text + "; GeoJSON rows come from a Feature or a FeatureCollection"
+                : std::string("expected a GeoJSON FeatureCollection or Feature");
+            return false;
+        }
+        if (!geo_members_ok(root, {"type", "features"}, "the FeatureCollection", why))
+        {
+            error = why;
+            return false;
+        }
+        const JNode* features = root.member("features");
+        if (!features || features->kind != 'a')
+        {
+            error = "the FeatureCollection has no \"features\" array";
+            return false;
+        }
+        for (std::size_t i = 0; i < features->items.size(); ++i)
+        {
+            records.emplace_back();
+            if (!geo_feature(features->items[i], records.back(), why))
+            {
+                error = "feature " + std::to_string(i + 1) + ": " + why;
+                return false;
+            }
+            lines.push_back(i + 1);
+        }
+        return map_json_records(records, lines, "feature ", target, out, error);
+    }
+
+    bool is_json_format(char delim)
+    {
+        return delim == 'J' || delim == 'N' || delim == 'Q' || delim == 'G' || delim == 'S';
+    }
 
     // One feed over either reader: the header, then data rows as cells.
     struct RowFeed
@@ -973,6 +1476,8 @@ namespace
             result.json = std::make_shared<JsonTable>();
             const bool loaded = delim == 'Q'
                 ? load_sqlite_rows(filePath, g_sqlite_table, target, *result.json, result.jsonError)
+                : (delim == 'G' || delim == 'S')
+                ? load_geojson_rows(filePath, delim == 'S', target, *result.json, result.jsonError)
                 : load_json_rows(filePath, delim == 'N', target, *result.json, result.jsonError);
             if (!loaded)
             {
@@ -1039,6 +1544,17 @@ namespace
                 update_profile(result.profiles[i], fields[i]);
             }
         }
+
+        // GeoJSON (ruling G-a): the geometry is a memo however short it is
+        // (a Point is ~40 bytes), so the profile proposes M for GEOMETRY.
+        if ((delim == 'G' || delim == 'S') && target == nullptr)
+            for (std::size_t i = 0; i < result.headers.size() && i < result.profiles.size(); ++i)
+                if (result.headers[i] == "GEOMETRY")
+                {
+                    result.profiles[i].sawLineBreak = true;
+                    result.profiles[i].seenText = true;
+                    result.profiles[i].sawAnyNonEmpty = true;
+                }
 
         return result;
     }
@@ -1112,6 +1628,8 @@ namespace
                 const std::string f = normalize_field_name(fmt);
                 if (f == "JSON") delim = 'J';
                 else if (f == "NDJSON" || f == "JSONL") delim = 'N';
+                else if (f == "GEOJSON") delim = 'G';                     // AIF-206 M4
+                else if (f == "GEOJSONSEQ" || f == "GEOJSONL") delim = 'S';
                 else if (f == "CSV") delim = ',';
                 else if (f == "PIPE") delim = '|';
                 else if (f == "TAB" || f == "TSV") delim = '\t';
@@ -1818,6 +2336,8 @@ static void print_importsql_usage_contract()
         << "  IMPORTSQL CREATE <file> TO <table> [DELIM PIPE|TAB|COMMA]\n"
         << "  IMPORTSQL FILE <file> TO <table> [DELIM PIPE|TAB|COMMA | FORMAT JSON|NDJSON] [NULL AS <token>]\n"
         << "  IMPORTSQL FILE <db> TO <table> FORMAT SQLITE TABLE <sqlite-table>\n"
+        << "  IMPORTSQL FILE <file> TO <table> FORMAT GEOJSON|GEOJSONSEQ\n"
+        << "  IMPORTSQL SCHEMA <file> FORMAT JSON|NDJSON|GEOJSON|GEOJSONSEQ\n"
         << "  IMPORTSQL MAP <subcommand> <mapfile>\n"
         << "Examples:\n"
         << "  IMPORTSQL PREVIEW data\\students.psv\n"
@@ -1834,6 +2354,12 @@ static void print_importsql_usage_contract()
         << "  - FORMAT JSON (one array of flat objects) or NDJSON (one object per line)\n"
         << "    maps keys to fields by name; an unknown key, a nested value, a value of\n"
         << "    the wrong JSON type and null into a non-NULL field are refused.\n"
+        << "  - FORMAT GEOJSON (a FeatureCollection or one Feature, RFC 7946) or\n"
+        << "    GEOJSONSEQ (one Feature per line, RFC 8142): one feature is one row;\n"
+        << "    flat properties by key, the feature id into ID, the geometry as its\n"
+        << "    own GeoJSON text in memo GEOMETRY (null geometry is NULL). WGS84 only;\n"
+        << "    nested properties, other crs, open rings, bad positions and extra\n"
+        << "    members are refused; bbox is not stored.\n"
         << "  - FILE never imports into a declared PRIMARY key: an import whose\n"
         << "    columns would land on it is refused before the first row, and a\n"
         << "    key field beyond the imported columns is minted at append.\n"

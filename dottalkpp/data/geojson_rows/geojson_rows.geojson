@@ -1,0 +1,14 @@
+{"type": "FeatureCollection",
+ "bbox": [-122.5, 37.7, -122.3, 37.9],
+ "features": [
+  {"type": "Feature", "id": "sf",
+   "properties": {"Name": "San Francisco", "Pop": 815201, "Note": "fog, often"},
+   "geometry": {"type": "Point", "coordinates": [-122.4194, 37.7749]}},
+  {"type": "Feature", "id": "route",
+   "properties": {"Name": "Route 1", "Pop": null},
+   "geometry": {"type": "LineString", "coordinates": [[-122.5, 37.7], [-122.4, 37.8, 12.5]]}},
+  {"type": "Feature", "id": "park",
+   "properties": {"Name": "Park"},
+   "geometry": {"type": "Polygon", "coordinates": [[[-122.5, 37.7], [-122.4, 37.7], [-122.4, 37.8], [-122.5, 37.7]]]}},
+  {"type": "Feature", "properties": null, "geometry": null}
+ ]}
