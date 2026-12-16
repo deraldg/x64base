@@ -74,6 +74,7 @@ F-l  NEW. Phase 0 gates (must pass on a live build before M1 starts):
 | DDL schema_json_v1 (types C N F D L M I B Y T) | existing; the converters' write path (F-b) | src/cli/cmd_ddl.cpp |
 | pydottalk memo read | get_memo_text returns "" on failure; strict read = F-j, not built | bindings/pydottalk/src/module.cpp |
 | pydottalk memo write | NOT possible (set() stages into the 8-byte id slot) | src/xbase/record_view.cpp DbArea::set |
+| tools/xfmt csv-in / csv-out (M1) | built 2026-12-15 PT on engine commands only; publish after verify; FMTMAP/FMTSRC; CSV equivalence rule v1 in tools/xfmt/README.md; self-check XF_T1..T8 8/8 on Linux | tools/xfmt/ |
 | GEDCOM, vCard, GeoJSON, XLSX, Parquet, shapefile | none in the tree | grep over .cpp/.hpp/.py |
 
 Findings recorded while building M0 (not fixed; candidates for their own small lane):
@@ -104,7 +105,7 @@ verify step, never as a loader.
 | --- | --- | --- |
 | M0 | F-f EXPORT ... MEMO TEXT (DONE, PR 286); F-j strict pydottalk memo read | spec green on Linux and Windows |
 | Phase 0 | gates G1-G3 (F-l); tools/xfmt skeleton; FMTMAP/FMTSRC as x64 tables via DDL | G1-G3 measured on a live build |
-| M1 | CSV/TSV with memo text, both directions | fixture: long names (over 10, 128, 192/256 bytes), UTF-8, quotes, LF and CRLF, blank and unreadable memos, payloads around 64 KiB; publish-after-verify (F-i) |
+| M1 | CSV with memo text, both directions (BUILT, branch claude/xfmt-csv-m1; TSV later) | fixture: long names (over 10, 128, 192/256 bytes), UTF-8, quotes, LF and CRLF, blank and unreadable memos, payloads around 64 KiB; publish-after-verify (F-i) |
 | M2 | JSON / NDJSON on the M1 fixture | written equivalence rule (F-d) passes both ways |
 | M3..M6 | SQLite, GeoJSON, vCard, GEDCOM 5.5.1, one milestone each | each with its own written rule |
 | later | the long list (XLSX, ODS, XML family, GPX/KML, GeoPackage, Parquet/Arrow, finance, library, health, logs, legacy) | not scheduled; Shapefile and GDAL excluded for now (F-c) |

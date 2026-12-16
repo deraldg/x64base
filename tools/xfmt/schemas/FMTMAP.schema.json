@@ -1,0 +1,18 @@
+{
+  "version": "1.0",
+  "name": "FMTMAP",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_EMPTY",
+  "logical_policy": "TF",
+  "fields": [
+    { "name": "TABLENAME", "type": "C", "length": 192 },
+    { "name": "FIELDNAME", "type": "C", "length": 256 },
+    { "name": "FIELDTYPE", "type": "C", "length": 1 },
+    { "name": "SRCORDER",  "type": "N", "length": 6, "decimals": 0 },
+    { "name": "SRCNAME",   "type": "M" },
+    { "name": "FORMAT",    "type": "C", "length": 16 },
+    { "name": "SRCHASH",   "type": "C", "length": 64 },
+    { "name": "MAPPED",    "type": "C", "length": 20 }
+  ]
+}
