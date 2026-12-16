@@ -70,9 +70,14 @@ Python adds only what the engine does not do:
                                     [--schema <schema.json>] [--overwrite]
     python -m tools.xfmt sqlite-out <table.dbf> <db.sqlite> --table <t> [--replace]
 
+    python -m tools.xfmt geojson-in  <source.geojson|.geojsons> --table <NAME> --dest <folder>
+                                     [--format GEOJSON|GEOJSONSEQ] [--schema <schema.json>] [--overwrite]
+    python -m tools.xfmt geojson-out <table.dbf> <out.geojson|.geojsons> [--geometry <field>]
+                                     [--id <field>] [--format GEOJSON|GEOJSONSEQ] [--original-names]
+
 Self-checks (temp folders only): `python -m tools.xfmt.test_xfmt_csv` (XF_T1 .. XF_T9),
-`python -m tools.xfmt.test_xfmt_json` (XJ_T1 .. XJ_T7) and `python -m tools.xfmt.test_xfmt_sqlite`
-(XS_T1 .. XS_T9).
+`python -m tools.xfmt.test_xfmt_json` (XJ_T1 .. XJ_T7), `python -m tools.xfmt.test_xfmt_sqlite`
+(XS_T1 .. XS_T9) and `python -m tools.xfmt.test_xfmt_geojson` (XG_T1 .. XG_T8).
 
 ## JSON and NDJSON (M2)
 
@@ -136,6 +141,40 @@ to fields through `source_name`, normalized like a CSV header):
 8. **BLOB** is refused by the engine (ruling S-b).
 Out direction (sqlite-out): the same rules, with the x64 table as the source; a blank number,
 date, logical or datetime is SQL NULL there (ruling S-c).
+
+## GeoJSON and GeoJSONSeq (M4)
+
+The engine reads and writes GeoJSON itself (AIF-206 section 4b, rulings G-a..G-g, 2026-12-16 PT):
+`IMPORTSQL FILE <src> TO <T> FORMAT GEOJSON|GEOJSONSEQ`, `DDL CREATE ... SEED GEOJSON|GEOJSONSEQ`
+and `EXPORT TO <file> GEOJSON|GEOJSONSEQ GEOMETRY <field> [ID <field>]`. GEOJSON is one
+FeatureCollection (or one Feature) per RFC 7946; GEOJSONSEQ is one Feature per line with a leading
+RS (0x1E), per RFC 8142. One feature is one row: its properties by key, its `id` in ID, and its
+geometry as GeoJSON text in memo GEOMETRY (null geometry is NULL). geojson-in / geojson-out wrap
+them as json-in / json-out do; the oracle is Python's `json` module with numbers as Decimal.
+geojson-out checks the engine's GeoJSON against the table's own `EXPORT ... NDJSON` before it
+publishes, and `--original-names` puts the source property keys back (numbers stay as written).
+
+What the engine refuses (nothing is written): a nested property (G-c), a `crs` other than
+CRS84/EPSG:4326 (G-d), a position that is not 2 or 3 numbers or an open polygon ring (G-e), any
+member RFC 7946 does not define other than `bbox` (G-f), and a bare geometry with no Feature.
+Credits: RFC 7946, RFC 8142, and the GDAL GeoJSON and GeoJSONSeq drivers (properties as fields,
+geometry as a column).
+
+## GeoJSON equivalence rule, version 1
+
+A read-back feature equals the source feature when:
+
+1. **Properties** pass the JSON equivalence rule (above), field by field, keys matched through
+   `source_name`.
+2. **id.** A string id reads back as the same text (trailing spaces dropped, C field); a number id
+   reads back equal by value (N field). A feature with no id reads back with none.
+3. **geometry.** The stored text parses to the same geometry object: the same members and nesting,
+   numbers equal by value (`1e2` = `100`), member order ignored. The engine stores the text with
+   every number as written, so the text itself also comes back unchanged apart from the white space
+   outside strings. `null` reads back as `null`.
+4. **Not kept:** `bbox` (it can be recomputed from the geometry), an accepted WGS84 `crs`, member
+   order, white space, and the FeatureCollection/GeoJSONSeq form.
+5. **Winding** of polygon rings is kept as written; nothing is re-oriented (G-e).
 
 ## CSV equivalence rule (F-d), version 1
 
