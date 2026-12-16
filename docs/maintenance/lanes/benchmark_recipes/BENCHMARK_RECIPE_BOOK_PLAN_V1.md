@@ -251,3 +251,45 @@ Each had a recommendation; the owner accepted every one. "Gold standard unless p
   from `/proc/<pid>/status`); this is gap G6 closing for SF 1.
 - Not in R1: other families (R2), `run_*.ps1` as wrappers (R2), recipe cards in the manual (R3),
   scheduled daily tier (R4).
+
+## 9. R2 as built (2026-12-16 PT)
+
+Derald's go: "yes and don't forget cascade erp". Every family now has an adapter and
+at least one daily recipe; 13 recipes in all.
+
+| Family | Recipes | Method (existing bundle tools, wrapped) | Oracle |
+| --- | --- | --- | --- |
+| TPC-H | SF0.001, SF0.01 daily; SF1 per-query milestone | `tpch_bundle.py`, `tpch_sf_per_query.py` | DuckDB |
+| TPC-DS | SF0.01 daily; SF1 milestone (draft) | `tpcds_bundle.py` (same shape as TPC-H) | DuckDB |
+| TPC-C | W=1 mini pipe daily; W=1 pipe milestone; W=1 mini ODBC weekly (Windows) | `tpcc_bundle.py` gen/snapshot/sqlite/run/replay | SQLite replay + consistency conditions |
+| TPC-E | stand-in daily; EGen 1000 customers milestone (kit in `$X64BASE_EGEN_KIT`) | `tpce_bundle.py`; data under `$X64BASE_TPC_DATA`, never in a work tree | DuckDB |
+| Chinook (MIT, Luis Rocha) | daily | `chinook_oracle.py --engine` | SQLite |
+| Pseudo-SAP (S/4-style, not affiliated with SAP) | SF0.01 daily | `generate_s4style.py`, checks, feeds, `build.dts`, `s4style_oracle.py --engine` | SQLite |
+| Cascade ERP | daily | the `SQLSEL_CASCADE` battery script as written, graded by `tools/cascade_erp/aif169/cmp.py` | engine `SQLITE SELECT` in the same session |
+
+- In-session timing everywhere: the Chinook, pseudo-SAP and Cascade runs now set
+  `SET TIMER ON`; `tpch_bundle.strip_timer` (shared) takes the ELAPSED lines out before grading.
+- `cmp.py` became functions (`grade`) so the recipe runner reuses the battery's own grader;
+  its command-line output is unchanged.
+- Tracked proof files that bundles rewrite on every run (Chinook and pseudo-SAP proofs,
+  TPC-C and pseudo-SAP contracts) are put back byte for byte after a cook; the fresh
+  copies stay in the run folder.
+- Ledger layout 2: `SYSBENCHITEM.ITEM` is C(40) (TPC-E load-check ids collided at 12);
+  an older ledger is rebuilt in place on first use. `SYSRECIPE.SCALE` is C(60).
+- `compare` totals only items timed on both sides, so a query that becomes answered is
+  not read as a slowdown.
+- `import <recipe> --from <folder> --exe-sha <sha>`: older evidence enters the ledger as a
+  run, graded by the same parser as a cook (`parse_saved`). Used for the 2026-12-15
+  comparison series (`D:\code\ccode\tmp\comparison_2026-12-15`, engine SHA C3A40C85...).
+  TPC-C recipes use the same transaction counts as that series (W=1: 100, mini: 200), so
+  the baseline and later cooks are the same dish.
+- `run_tpch.ps1` and `run_tpcds.ps1` are now thin wrappers: they find the recipe for `-SF`
+  and run it (ruling R-d). `run_tpcc.ps1` and `run_tpce.ps1` stay as they are for now
+  (they also drive the ODBC leg and the EGen kit by hand).
+- Cloud (Linux, 4 cores, engine at development 88a4edf, DuckDB stand-in): every daily recipe
+  cooks with no wrong answer. Chinook 14/0/0, Cascade 18/0/0, pseudo-SAP 19/0/0,
+  TPC-H SF0.001 23/0/0, TPC-DS SF0.01 100/0/0, TPC-C mini replay PASS, TPC-E stand-in 357/0/0.
+- Prior art credited: BenchBase, HammerDB and ClickBench (section 3) for the
+  recipe/ledger shape; DuckDB for the TPC-H and TPC-DS generators and oracle; SQLite for the
+  replay and SQLite oracles; Chinook (MIT, Luis Rocha).
+- Not in R2: recipe cards in the manual (R3), scheduled daily tier (R4).

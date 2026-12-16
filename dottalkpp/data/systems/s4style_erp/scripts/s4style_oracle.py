@@ -7,8 +7,9 @@ Same method as systems/chinook/scripts/chinook_oracle.py: one engine run opens e
 (open.dts inlined; nested DOTSCRIPT paths do not resolve), runs each SQLSEL between ECHO markers,
 and the transcript is compared with SQLite as multisets. Numbers compare at 6 dp, dates in any of
 YYYY-MM-DD / YYYYMMDD / MM/DD/YYYY compare as YYYYMMDD, other text trimmed.
-Timings: the engine run is timed as a whole, and SQLite per query; per-query engine timings come
-from s4style_bench.py.
+Timings: the engine run is timed as a whole, and SQLite per query. Since 2026-12-16 (AIF-207, the
+benchmark recipe book) the run also has SET TIMER ON after the open, so each PASS line carries the
+statement's own in-session time ("in-session engine N ms"), the same measure the TPC bundles use.
 """
 from __future__ import annotations
 
@@ -23,6 +24,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[5]   # clone root (dottalkpp/data/systems/s4style_erp/scripts)
 BUNDLE = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(BUNDLE.parent / "tpch_derived" / "scripts"))
+import tpch_bundle as tb  # noqa: E402  (strip_timer: the shared in-session timing)
 
 PAIRS = [
     ("Q01 trial balance by G/L account",
@@ -131,7 +134,7 @@ def main() -> int:
     proofs = sfdir / "proofs"
     proofs.mkdir(exist_ok=True)
     lines = (sfdir / "scripts" / "open.dts").read_text(encoding="utf-8").splitlines()
-    lines.append("SET TALK OFF")
+    lines += ["SET TALK OFF", "SET TIMER ON"]
     for qid, sql in PAIRS:
         lines += [f"ECHO =={qid.split()[0]}", "SQLSEL " + sql.replace("SELECT ", "", 1)]
     lines.append("ECHO ==END")
@@ -156,7 +159,7 @@ def main() -> int:
     out, engine_s = run_dts(dts)
     per_query = {}
     if a.per_query:
-        base = [l for l in lines if not l.startswith(("ECHO ==", "SQLSEL "))]
+        base = [l for l in lines if not l.startswith(("ECHO ==", "SQLSEL ")) and l != "SET TIMER ON"]
         one = proofs / "oracle_one.dts"
         one.write_text("\n".join(base) + "\n", encoding="utf-8")
         _, open_s = run_dts(one)
@@ -167,7 +170,8 @@ def main() -> int:
         one.unlink()
     raw = (out.stdout + out.stderr).splitlines()
     (proofs / "oracle_engine_transcript.txt").write_text("\n".join(raw) + "\n", encoding="utf-8")
-    got = parse(raw)
+    clean, timings = tb.strip_timer(raw)
+    got = parse(clean)
     con = sqlite3.connect(db.resolve().as_uri() + "?mode=ro", uri=True)
     report, passed, sqlite_total = [], 0, 0.0
     for qid, sql in PAIRS:
@@ -184,7 +188,8 @@ def main() -> int:
         if collections.Counter(map(tuple, have)) == collections.Counter(map(tuple, want)):
             passed += 1
             eng = f"; engine {per_query[key] * 1000:.0f} ms" if key in per_query else ""
-            report.append(f"PASS {qid}: {len(want)} row(s); sqlite {dt_ms:.1f} ms{eng}")
+            ins = f"; in-session engine {timings[key] * 1000:.0f} ms, sqlite {dt_ms:.0f} ms" if key in timings else ""
+            report.append(f"PASS {qid}: {len(want)} row(s); sqlite {dt_ms:.1f} ms{eng}{ins}")
         else:
             extra = collections.Counter(map(tuple, have)) - collections.Counter(map(tuple, want))
             miss = collections.Counter(map(tuple, want)) - collections.Counter(map(tuple, have))

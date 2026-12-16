@@ -163,6 +163,114 @@ class Compare(unittest.TestCase):
         c = rr.compare_items(self.items(Q01=100), self.items(Q02=100), 10)
         self.assertEqual([r[0] for r in c["rows"]], ["Q01", "Q02"])
         self.assertEqual(c["slower"] + c["faster"], [])
+        self.assertEqual((c["total_change"], c["one_side"]), (0.0, 2))
+
+    def test_newly_answered_item_is_not_a_slowdown(self):
+        c = rr.compare_items(self.items(Q01=100), self.items(Q01=100, Q02=500), 10)
+        self.assertEqual(c["total_change"], 0.0)
+
+
+SQLITE_REPORT = """PASS Q01 genres by track count: 25 row(s); in-session engine 12 ms, sqlite 3 ms
+PASS Q02 empty set: 0 row(s); in-session engine 4 ms, sqlite 1 ms
+FAIL Q03 wrong: engine 2 rows, sqlite 3
+TOTAL 2/3 pass
+"""
+
+
+class R2Parsers(unittest.TestCase):
+    """R2: the SQLite-oracle report, the TPC-C saved-run reader, $ENV kits and the catalog widths."""
+
+    def test_sqlite_oracle_report(self):
+        res = rr.parse_sqlite_oracle_report(SQLITE_REPORT)
+        self.assertEqual((res["N_ITEMS"], res["N_PASS"], res["N_FAIL"]), (3, 2, 1))
+        by = {i["ITEM"]: i for i in res["items"]}
+        self.assertEqual(by["Q01"]["ENGINE_MS"], 12.0)
+        self.assertEqual(by["Q01"]["ORACLE_MS"], 3.0)
+        self.assertEqual(by["Q02"]["VERDICT"], "PASS-EMPTY")
+        self.assertIn("engine 2 rows", by["Q03"]["WHY"])
+
+    def test_sqlite_report_without_total_is_an_error(self):
+        with self.assertRaises(ValueError):
+            rr.parse_sqlite_oracle_report(SQLITE_REPORT.replace("TOTAL 2/3 pass", ""))
+
+    def _tpcc_folder(self, txns=200, replay="  VERDICT: PASS", name="replay_engine.txt"):
+        import json
+        d = Path(tempfile.mkdtemp())
+        types = {"new_order": {"n": 2, "rollback": 0, "avg_ms": 10.0, "max_ms": 12.0},
+                 "payment": {"n": 1, "rollback": 0, "avg_ms": 5.0, "max_ms": 5.0}}
+        se = {"w": 1, "mini": True, "txns": txns, "new_orders_per_minute_tpcc_derived": 77.1, "types": types,
+              "consistency": [["C1", True, "ok"], ["C2", False, "off by one"]]}
+        ss = dict(se, new_orders_per_minute_tpcc_derived=4272.1,
+                  types={k: dict(v, avg_ms=0.5) for k, v in types.items()})
+        (d / "summary_engine.json").write_text(json.dumps(se))
+        (d / "summary_sqlite.json").write_text(json.dumps(ss))
+        (d / name).write_text("REPLAY engine vs sqlite: 3 transactions\n" + replay + "\n")
+        return d
+
+    def tpcc(self):
+        r = recipe(RECIPE_ID="RCP.TPCC.W1_MINI.PIPE", FAMILY="tpcc", SCALE="w=1;mini;txns=200",
+                   PATH="engine-pipe", ORACLE="sqlite")
+        return rr.TpccAdapter(r, sys.executable, None, Path("dottalkpp"))
+
+    def test_tpcc_saved_run(self):
+        d = self._tpcc_folder()
+        try:
+            res = self.tpcc().parse_saved(d)
+        finally:
+            shutil.rmtree(d)
+        by = {i["ITEM"]: i for i in res["items"]}
+        self.assertEqual(by["T.NEW_ORDER"]["ENGINE_MS"], 20.0)
+        self.assertEqual(by["T.NEW_ORDER"]["ORACLE_MS"], 1.0)
+        self.assertEqual(by["REPLAY"]["VERDICT"], "PASS")
+        self.assertEqual(by["C2"]["VERDICT"], "FAIL")
+        self.assertEqual(res["N_FAIL"], 1)
+        self.assertIn("engine-pipe 77.1, sqlite 4272.1", res["METRIC"])
+
+    def test_tpcc_failed_replay_fails_every_type(self):
+        d = self._tpcc_folder(replay="  VERDICT: FAIL", name="replay.txt")
+        try:
+            res = self.tpcc().parse_saved(d)
+        finally:
+            shutil.rmtree(d)
+        self.assertTrue(all(i["VERDICT"] == "FAIL" for i in res["items"] if i["ITEM"].startswith("T.")))
+
+    def test_tpcc_other_size_refused(self):
+        d = self._tpcc_folder(txns=100)
+        try:
+            with self.assertRaises(rr.RecipeError):
+                self.tpcc().parse_saved(d)
+        finally:
+            shutil.rmtree(d)
+
+    def test_external_kit_from_env(self):
+        d = tempfile.mkdtemp()
+        os.environ["X64BASE_TEST_KIT"] = d
+        try:
+            rr.check_external(recipe(EXTERNAL="egen:$X64BASE_TEST_KIT"))
+            del os.environ["X64BASE_TEST_KIT"]
+            with self.assertRaises(rr.RecipeError):
+                rr.check_external(recipe(EXTERNAL="egen:$X64BASE_TEST_KIT"))
+        finally:
+            os.environ.pop("X64BASE_TEST_KIT", None)
+            shutil.rmtree(d)
+
+    def test_catalog_width_refused(self):
+        p = write_catalog([recipe(TITLE="x" * 81)])
+        try:
+            with self.assertRaises(rr.RecipeError):
+                rr.load_catalog(p)
+        finally:
+            shutil.rmtree(p.parent)
+
+    def test_every_family_has_an_adapter(self):
+        fams = {r["FAMILY"] for r in rr.load_catalog()}
+        self.assertEqual(fams - set(rr.ADAPTERS), set())
+
+    def test_ledger_items_shape(self):
+        rows = rr.ledger_items("RUN", [{"ITEM": "Q" * 50, "VERDICT": "PASS", "ROWS": 1, "ENGINE_MS": 1.25,
+                                        "ORACLE_MS": None, "PEAK_MB": None, "WHY": ""}])
+        self.assertEqual(len(rows[0]["ITEM"]), 40)
+        self.assertEqual((rows[0]["ENGINE_MS"], rows[0]["ORACLE_MS"], rows[0]["REPEAT"]), ("1.2", "", 1))
 
 
 @unittest.skipUnless(os.environ.get("DOTTALKPP_EXE"), "set DOTTALKPP_EXE to run the engine round trip")

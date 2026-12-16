@@ -6,18 +6,26 @@ Each pair is (id, SQLSEL text, SQLite text). The oracle side does the mapping:
   - numbers compare numerically (6 dp), everything else as trimmed text
   - rows compare as multisets unless the pair is marked ordered
 Run from the clone root:  .venv312\\Scripts\\python.exe -I dottalkpp\\data\\systems\\chinook\\scripts\\chinook_oracle.py
+  --engine <dottalkpp>  run that binary with --script (cwd dottalkpp/data) instead of datarun.ps1;
+                        the benchmark recipe book (tools/recipes) always passes a staged copy.
+Timing (2026-12-16, AIF-207): the engine run has SET TIMER ON after the open, so each line carries
+the statement's own in-session time ("in-session engine N ms"), and SQLite's time per query.
 """
 from __future__ import annotations
+import argparse
 
 import collections
 import sqlite3
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[5]           # clone root
 BUNDLE = Path(__file__).resolve().parents[1]
 DB = BUNDLE / "sqlite" / "Chinook.db"
+sys.path.insert(0, str(BUNDLE.parent / "tpch_derived" / "scripts"))
+import tpch_bundle as tb  # noqa: E402  (strip_timer: the shared in-session timing)
 
 PAIRS = [
     ("Q01 artists with 10+ albums (JOIN, GROUP BY, HAVING)",
@@ -75,7 +83,12 @@ def norm(v) -> str:
         return s
 
 
-def run_engine(script: Path) -> list[str]:
+def run_engine(script: Path, engine: str | None = None) -> list[str]:
+    if engine:
+        out = subprocess.run([engine, "--script", str(script.resolve())], cwd=ROOT / "dottalkpp" / "data",
+                             stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                             encoding="utf-8", errors="replace")
+        return (out.stdout + out.stderr).splitlines()
     cmd = ["pwsh", "-NoProfile", "-File", str(ROOT / "datarun.ps1"),
            "-CommandLines", f"DOTSCRIPT {script.relative_to(ROOT / 'dottalkpp' / 'data').as_posix()}"]
     out = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace")
@@ -111,23 +124,29 @@ def parse(lines: list[str]) -> dict[str, list[list[str]] | str]:
 
 
 def main() -> int:
+    ap = argparse.ArgumentParser(description="SQLSEL over the Chinook x64 tables vs SQLite.")
+    ap.add_argument("--engine", help="run this dottalkpp binary with --script instead of datarun.ps1")
+    a = ap.parse_args()
     dts = BUNDLE / "proofs" / "chinook_oracle_run.dts"
     # Inline the open script: a DOTSCRIPT nested in a DOTSCRIPT did not resolve
     # the data-root-relative path ("script not found"), so do not nest.
     lines = (BUNDLE / "scripts" / "chinook_open.dts").read_text(encoding="utf-8").splitlines()
-    lines.append("SET TALK OFF")
+    lines += ["SET TALK OFF", "SET TIMER ON"]
     for qid, sqlsel, _ in PAIRS:
         lines += [f"ECHO =={qid.split()[0]}", sqlsel]
     lines.append("ECHO ==END")
     dts.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    raw = run_engine(dts)
+    raw = run_engine(dts, a.engine)
     (BUNDLE / "proofs" / "oracle_engine_transcript.txt").write_text("\n".join(raw) + "\n", encoding="utf-8")
-    got = parse(raw)
+    clean, timings = tb.strip_timer(raw)
+    got = parse(clean)
     con = sqlite3.connect(DB.resolve().as_uri() + "?mode=ro", uri=True)
     report, passed = [], 0
     for qid, sqlsel, sql in PAIRS:
         key = qid.split()[0]
+        t1 = time.perf_counter()
         want = [[norm(v) for v in r] for r in con.execute(sql).fetchall()]
+        sqlite_ms = (time.perf_counter() - t1) * 1000
         have = got.get(key, "missing from transcript")
         if isinstance(have, str):
             report.append(f"FAIL {qid}: engine said: {have}")
@@ -135,7 +154,8 @@ def main() -> int:
         have = [[norm(v) for v in r] for r in have]
         if collections.Counter(map(tuple, have)) == collections.Counter(map(tuple, want)):
             passed += 1
-            report.append(f"PASS {qid}: {len(want)} row(s)")
+            eng = f"in-session engine {timings[key] * 1000:.0f} ms, " if key in timings else ""
+            report.append(f"PASS {qid}: {len(want)} row(s); {eng}sqlite {sqlite_ms:.0f} ms")
         else:
             extra = collections.Counter(map(tuple, have)) - collections.Counter(map(tuple, want))
             miss = collections.Counter(map(tuple, want)) - collections.Counter(map(tuple, have))

@@ -30,14 +30,13 @@ Recipes: `RCP.TPCH.SF0_001.SQLSEL`, `RCP.TPCH.SF0_01.SQLSEL` (daily) and
 
     pwsh -NoProfile -File D:\code\ccode\dottalkpp\data\systems\tpch_derived\scripts\run_tpch.ps1 -SF 0.01
 
-The script runs three steps:
-
-1. Generate the data with DuckDB.
-2. Build: DDL CREATE, IMPORTSQL, CDX tags and BUILDLMDB for the 8 tables, through datarun.
-3. Run the oracle.
-
-It stops if any table's imported row count differs from what DuckDB wrote. Report:
-`sf0_01/proofs/oracle_report.txt`.
+Since R2 of the recipe book the script is a thin wrapper: it cooks the recipe for `-SF`
+(`tools/recipes/run_recipe.py run RCP.TPCH.SF<X_Y>.*`). The cook generates the data with DuckDB
+when the contract is missing, builds the 8 tables (DDL CREATE, IMPORTSQL, CDX tags, BUILDLMDB)
+with a STAGED engine copy (never datarun), checks every imported row count against what DuckDB
+wrote, runs the oracle, and records the run in the ledger. `-Rebuild` rebuilds the tables first;
+`-Milestone` is needed for SF 1. Report: `sf0_01/proofs/oracle_report.txt` (and a copy in the
+run folder under `dottalkpp/data/bench/runs/`).
 
 ## How the oracle grades
 
