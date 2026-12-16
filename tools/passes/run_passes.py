@@ -227,7 +227,11 @@ class Store:
             shutil.rmtree(stage)
         stage.mkdir(parents=True)
         (stage / f"{table}.csv").write_text(csv_text(spec, rows), encoding="ascii", newline="\n")
-        rel = f"{PASSES_DIR}/_stage"
+        # Absolute paths, always: the engine takes its data root from a data folder
+        # beside its exe (dottalkpp/bin/../data, cmd_init.cpp find_data_root_guess)
+        # before the working directory, so a relative SETPATH made the EngineRoundTrip
+        # test recreate the REAL SYSPASSRUN on Grimwood (2026-12-16).
+        rel = stage.resolve().as_posix()
         body = (f"SETPATH DBF {rel}\nWORKSPACE CLOSE\nSELECT 0\n{create_ddl(table, spec)}\n"
                 + (f"IMPORT {rel}/{table}.csv\n" if rows else "")
                 + f"? RECCOUNT()\nUSE\nWORKSPACE CLOSE")
@@ -248,9 +252,9 @@ class Store:
         inbox = self.work / f"{table}_append.csv"
         self.work.mkdir(parents=True, exist_ok=True)
         inbox.write_text(csv_text(spec, rows), encoding="ascii", newline="\n")
-        body = (f"SETPATH DBF {PASSES_DIR}\nWORKSPACE CLOSE\nSELECT 0\n"
+        body = (f"SETPATH DBF {self.dir.resolve().as_posix()}\nWORKSPACE CLOSE\nSELECT 0\n"
                 + (f"USE {table}\n" if exists else f"{create_ddl(table, spec)}\n")
-                + f"IMPORT {PASSES_DIR}/_work/{table}_append.csv\nUSE\nWORKSPACE CLOSE")
+                + f"IMPORT {inbox.resolve().as_posix()}\nUSE\nWORKSPACE CLOSE")
         text = self.engine(body, f"append_{table}")
         if f"Imported {len(rows)} records" not in text:
             raise ValueError(f"{table}: append not confirmed (log: {self.work / ('append_' + table + '.log')})")
@@ -259,7 +263,7 @@ class Store:
         if not (self.dir / f"{table}.dbf").is_file():
             return []
         cols = fields(spec)
-        body = (f"SETPATH DBF {PASSES_DIR}\nWORKSPACE CLOSE\nSELECT 0\nUSE {table}\n"
+        body = (f"SETPATH DBF {self.dir.resolve().as_posix()}\nWORKSPACE CLOSE\nSELECT 0\nUSE {table}\n"
                 f"SQLSEL SELECT {', '.join(cols)} FROM {table}\nUSE\nWORKSPACE CLOSE")
         return parse_select(self.engine(body, f"read_{table}"), cols)
 
