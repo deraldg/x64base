@@ -5,7 +5,7 @@
 // project: project.x64base.runtime
 // lane: AIF-120
 // owner: member.derald
-// status: supported
+// status: experimental
 
 #include "memo_browser_frame.hpp"
 
