@@ -1,12 +1,12 @@
 # @dottalk.file v1
 # subsystem: tools
 # layer: tool
-# owns: the xfmt command line (csv-in/out, json-in/out, sqlite-in/out)
+# owns: the xfmt command line (csv-in/out, json-in/out, sqlite-in/out, geojson-in/out)
 # project: project.x64base.runtime
 # lane: data_formats
 # owner: member.derald
 # status: candidate
-# entry: python -m tools.xfmt csv-in | csv-out | json-in | json-out | sqlite-in | sqlite-out   (run from the clone root)
+# entry: python -m tools.xfmt csv-in | csv-out | json-in | json-out | sqlite-in | sqlite-out | geojson-in | geojson-out   (run from the clone root)
 # invoked_by: manual
 """Command line for tools.xfmt. Run from the clone root:
 
@@ -22,6 +22,12 @@
                                     [--schema <schema.json>] [--overwrite] [--keep-staging]
     python -m tools.xfmt sqlite-out <table.dbf> <db.sqlite> --table <t> [--replace]
                                     [--keep-staging]
+    python -m tools.xfmt geojson-in  <source.geojson|.geojsons> --table <NAME> --dest <folder>
+                                     [--format GEOJSON|GEOJSONSEQ] [--schema <schema.json>]
+                                     [--overwrite] [--keep-staging]
+    python -m tools.xfmt geojson-out <table.dbf> <out.geojson|.geojsons> [--geometry <field>]
+                                     [--id <field>] [--format GEOJSON|GEOJSONSEQ]
+                                     [--original-names] [--keep-staging]
 """
 from __future__ import annotations
 
@@ -32,6 +38,7 @@ from pathlib import Path
 from .csvfmt import ConvertError, csv_in, csv_out
 from .engine import EngineError
 from .jsonfmt import json_in, json_out
+from .geojsonfmt import geojson_in, geojson_out
 from .sqlitefmt import sqlite_in, sqlite_out
 
 
@@ -82,6 +89,25 @@ def main(argv: list[str] | None = None) -> int:
     g.add_argument("--table", dest="sqlite_table", required=True, help="the SQLite table to write")
     g.add_argument("--replace", action="store_true", help="replace that table if it exists")
     g.add_argument("--keep-staging", action="store_true")
+    h = sub.add_parser("geojson-in", help="load GeoJSON or GeoJSONSeq features into a new x64 table")
+    h.add_argument("source", type=Path)
+    h.add_argument("--table", required=True)
+    h.add_argument("--dest", required=True, type=Path)
+    h.add_argument("--format", choices=["GEOJSON", "GEOJSONSEQ", "geojson", "geojsonseq"],
+                   help="default: GEOJSONSEQ for .geojsons/.geojsonl/.geojsonseq, else GEOJSON")
+    h.add_argument("--schema", type=Path, help="schema_json_v1 file instead of IMPORTSQL SCHEMA")
+    h.add_argument("--overwrite", action="store_true")
+    h.add_argument("--keep-staging", action="store_true")
+    k = sub.add_parser("geojson-out", help="write an x64 table as GeoJSON or GeoJSONSeq features")
+    k.add_argument("table", type=Path)
+    k.add_argument("out", type=Path)
+    k.add_argument("--geometry", default="GEOMETRY", help="the field holding GeoJSON geometry text")
+    k.add_argument("--id", dest="id_field", help="the field to write as the feature id")
+    k.add_argument("--format", choices=["GEOJSON", "GEOJSONSEQ", "geojson", "geojsonseq"],
+                   help="default: GEOJSONSEQ for .geojsons/.geojsonl/.geojsonseq, else GEOJSON")
+    k.add_argument("--original-names", action="store_true",
+                   help="property keys from <T>.ddl.json source_name (the source's own keys)")
+    k.add_argument("--keep-staging", action="store_true")
     args = ap.parse_args(argv)
     try:
         if args.cmd == "csv-in":
@@ -107,6 +133,15 @@ def main(argv: list[str] | None = None) -> int:
                           args.overwrite, args.keep_staging)
             print(f"xfmt sqlite-in: OK -- {r.rows} row(s) into {r.dest_dbf}, "
                   f"{len(r.fields)} field(s), verified against the source")
+        elif args.cmd == "geojson-in":
+            r = geojson_in(args.source, args.table, args.dest, args.schema, args.format,
+                           args.overwrite, args.keep_staging)
+            print(f"xfmt geojson-in: OK -- {r.rows} feature(s) into {r.dest_dbf}, "
+                  f"{len(r.fields)} field(s), verified against the source")
+        elif args.cmd == "geojson-out":
+            n = geojson_out(args.table, args.out, args.geometry, args.id_field, args.format,
+                            args.original_names, args.keep_staging)
+            print(f"xfmt geojson-out: OK -- {n} feature(s) to {args.out.resolve()}, verified")
         else:
             n = sqlite_out(args.table, args.out, args.sqlite_table, args.replace, args.keep_staging)
             print(f"xfmt sqlite-out: OK -- {n} row(s) to {args.out.resolve()} "

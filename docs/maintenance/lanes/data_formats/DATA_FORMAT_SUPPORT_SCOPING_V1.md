@@ -121,7 +121,7 @@ way found two SEED CSV defects (no memo attach; OK printed after a failed import
 | M1 | CSV with memo text, both directions (BUILT PR 290; DDL refit 2026-12-16; TSV later) | fixture: long names (over 10, 128, 192/256 bytes), UTF-8, quotes, LF and CRLF, blank and unreadable memos, payloads around 64 KiB; publish-after-verify (F-i) |
 | M2 | JSON / NDJSON (BUILT 2026-12-16 in the engine: IMPORTSQL FORMAT, DDL SEED, EXPORT; xfmt json-in/out). Gap: a JSON array is parsed whole (SAX into text cells); NDJSON is per line | written equivalence rule (F-d) passes both ways |
 | M3 | SQLite (DONE 2026-12-16; plan and state: section 4a) | SQLite equivalence rule v1 |
-| M4 | GeoJSON (plan and state: section 4b) | GeoJSON equivalence rule v1 |
+| M4 | GeoJSON (G1-G3 built 2026-12-16; plan and state: section 4b) | GeoJSON equivalence rule v1 |
 | M5..M6 | vCard, GEDCOM 5.5.1, one milestone each | each with its own written rule |
 | follow-up | binary-safe BLOB transfer, OI-094 (owner 2026-12-16: a distinct BLOB field type whose bytes live in the memo object store; header change needs a scope check first) | scoping note with rulings |
 | later | the long list (XLSX, ODS, XML family, GPX/KML, GeoPackage, Parquet/Arrow, finance, library, health, logs, legacy) | not scheduled; Shapefile and GDAL excluded for now (F-c) |
@@ -184,7 +184,7 @@ Steps, one PR each, each with its own check:
 |---|---|---|
 | G1 | IMPORTSQL FILE ... FORMAT GEOJSON|GEOJSONSEQ (fourth row reader: a number-keeping JSON tree, the G checks, then the JSON rows mapping), IMPORTSQL SCHEMA profile (GEOMETRY proposed as M), DDL CREATE ... SEED GEOJSON|GEOJSONSEQ; spec GEOJSON_IMPORT (fixtures dottalkpp/data/geojson_rows/, schema geojson_rows.schema.json) | built 2026-12-16 |
 | G2 | EXPORT [TO] <file> GEOJSON|GEOJSONSEQ GEOMETRY <field> [ID <field>] (memo or text geometry field; text or number id field, left out when blank); geometry text written as stored minus whitespace outside strings, numbers as written; blank/NULL geometry -> null; a non-geometry text refuses the export (row, field, no file); other fields as properties by the JSON value rules; block reads, per row under SET FILTER; spec GEOJSON_EXPORT (exports re-seed through G1, bytes pinned) | built 2026-12-16 |
-| G3 | xfmt geojson-in/out, GeoJSON equivalence rule v1 in tools/xfmt/README.md, self-check | next |
+| G3 | xfmt geojson-in/out (tools/xfmt/geojsonfmt.py) on the G1/G2 commands, publish-after-verify with Python json (Decimal numbers) as the oracle, geojson-out checked against the table's own EXPORT NDJSON, --original-names; GeoJSON equivalence rule v1 in tools/xfmt/README.md; self-check test_xfmt_geojson XG_T1..T8 | built 2026-12-16 |
 
 Gaps, stated: a FeatureCollection is parsed whole (GeoJSONSeq streams line by line); a numeric
 feature id needs an N field named ID (a C field refuses it, as for JSON); there are no spatial
