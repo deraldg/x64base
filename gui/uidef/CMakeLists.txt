@@ -37,6 +37,14 @@ cmake_minimum_required(VERSION 3.21)
 #   written in parallel as tests, for someone to copy from. They are not a
 #   permanent product and this target is not one of them.
 #
+#   2026-12-15, owner: "the generated one outgrew the internal copy. freeze
+#   app_gui as alpha/exp. I accept the recommendation to make arctictalk
+#   workbench our house gui." The Workbench below (arctictalk_workbench, under
+#   DOTTALK_BUILD_UIDEF_WORKBENCH) is the HOUSE GUI, launched by WORKBENCH and
+#   built with the CLI by build.ps1 / pro-md. dottalk_wb (DOTTALK_WITH_WX,
+#   launched by APPGUI / GUI) is frozen as alpha/experimental. uidef_wx_demo and
+#   the other small samples are still samples and still attach to no switch.
+#
 #   So this file defines its own target and does not attach to either switch.
 #   Wiring `uidef_wx_demo` into `DOTTALK_WITH_WX` would fuse a generated frontend
 #   into the sample's build and make one option mean two things. If the root
@@ -257,6 +265,26 @@ if(UIDEF_BUILD_WORKBENCH)
   target_link_libraries(arctictalk_workbench PRIVATE uidef_session dottalk_cli_runtime ${wxWidgets_LIBRARIES})
   set(UIDEF_WORKBENCH_OUTPUT_NAME "arctictalk_workbench" CACHE STRING "Executable name for a side-by-side Workbench preview")
   set_target_properties(arctictalk_workbench PROPERTIES OUTPUT_NAME "${UIDEF_WORKBENCH_OUTPUT_NAME}")
+  # House GUI freshness (owner, 2026-12-15). <name>.stamp beside the exe holds
+  # the commit identity in the format of dottalk::build_identity(); WORKBENCH
+  # refuses a copy whose stamp is missing or different. file(CONFIGURE) is
+  # copy-if-different; a changed identity recompiles build_stamp.cpp, which
+  # relinks this target, which reruns the POST_BUILD copy.
+  set(UIDEF_WORKBENCH_STAMP "${CMAKE_BINARY_DIR}/generated/dottalk/workbench.stamp" CACHE INTERNAL "")
+  file(CONFIGURE OUTPUT "${UIDEF_WORKBENCH_STAMP}"
+    CONTENT "identity=${DOTTALKPP_VERSION_LABEL}|${DOTTALKPP_GIT_SHA}|${DOTTALKPP_GIT_DIRTY}\n")
+  add_custom_command(TARGET arctictalk_workbench POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${UIDEF_WORKBENCH_STAMP}"
+      "$<TARGET_FILE_DIR:arctictalk_workbench>/$<TARGET_FILE_BASE_NAME:arctictalk_workbench>.stamp"
+    COMMENT "Stamping the Workbench with the commit it was built from")
+  if(DOTTALK_STAGE_WORKBENCH)
+    add_custom_command(TARGET arctictalk_workbench POST_BUILD
+      COMMAND ${CMAKE_COMMAND}
+        "-DEXE=$<TARGET_FILE:arctictalk_workbench>"
+        "-DDEST=${DOTTALK_ROOT}/dottalkpp/bin"
+        -P "${DOTTALK_ROOT}/cmake/StageWorkbench.cmake"
+      COMMENT "Staging the Workbench into dottalkpp/bin (the GUI path slot)")
+  endif()
   add_executable(uidef_catalog_test workbench_catalog_test.cpp)
   target_link_libraries(uidef_catalog_test PRIVATE uidef_catalog)
   foreach(_exe arctictalk_workbench uidef_catalog_test uidef_session_test uidef_paths_test uidef_images_test uidef_table_test uidef_save_test uidef_memo_image_test uidef_store_image_test)
