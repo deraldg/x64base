@@ -15,6 +15,17 @@ audited run under the TPC EULA. Column lengths follow the TPC-H specification.
 Tool pin: DuckDB CLI 2.0.1 (LTS). The same DuckDB version must write and read `duckdb/tpch.duckdb`.
 The first run downloads the `tpch` extension from extensions.duckdb.org.
 
+## Run as a recipe (AIF-207)
+
+The benchmark recipe book cooks this bundle by name, with a staged engine copy, and records
+each run in the x64 tables `SYSBENCHRUN` / `SYSBENCHITEM` (`tools/recipes/README.md`):
+
+    .venv312\Scripts\python.exe tools\recipes\run_recipe.py run RCP.TPCH.SF0_01.SQLSEL
+
+Recipes: `RCP.TPCH.SF0_001.SQLSEL`, `RCP.TPCH.SF0_01.SQLSEL` (daily) and
+`RCP.TPCH.SF1.SQLSEL_PQ` (milestone, needs `--milestone`). Milestone runs also append to
+`results/RECIPE_MILESTONE_RUNS.csv`.
+
 ## Run (Grimwood)
 
     pwsh -NoProfile -File D:\code\ccode\dottalkpp\data\systems\tpch_derived\scripts\run_tpch.ps1 -SF 0.01

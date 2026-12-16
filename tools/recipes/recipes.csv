@@ -1,0 +1,4 @@
+RECIPE_ID,VERSION,FAMILY,TITLE,SCALE,SEED,PATH,FLAVOR,PARALLEL,ORACLE,ORACLE_THREADS,REPEATS,TIMEOUT_S,BAND_PCT,TIER,EST_MIN,EXTERNAL,STATUS,NOTES
+RCP.TPCH.SF0_001.SQLSEL,1,tpch,TPC-H-derived SF 0.001: SQLSEL vs DuckDB in one session,sf=0.001,,sqlsel,lmdb,OFF,duckdb,"default,1",1,600,10,daily,1,,active,Smoke size: proves the kitchen works; times are too small to compare
+RCP.TPCH.SF0_01.SQLSEL,1,tpch,TPC-H-derived SF 0.01: SQLSEL vs DuckDB in one session,sf=0.01,,sqlsel,lmdb,OFF,duckdb,"default,1",1,600,10,daily,2,,active,The day-to-day recipe (small SF policy 2026-12-15)
+RCP.TPCH.SF1.SQLSEL_PQ,1,tpch,TPC-H-derived SF 1: one engine process per query vs DuckDB,sf=1,,sqlsel-per-query,lmdb,OFF,duckdb,default,3,3600,10,milestone,40,,active,Milestone only; reference baseline = tag comparison-baseline-2026-12-15 (692 s)
