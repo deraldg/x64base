@@ -101,6 +101,58 @@ Once the `development` ruleset is active GitHub refuses a direct push from the
 declared clone as well. Cloud threads still never run mutating git over the
 `D:\code\ccode` mount.
 
+## Merge order: the PR queue
+
+Added 2026-12-16 (owner ask: "some times you and possibly another ai will
+create a pr, a queue would insure I merge them in the correct order").
+
+Before merging, the owner runs, from the clone root:
+
+    cd D:\code\ccode
+    pwsh -NoProfile -File .\PR-Queue.ps1 -Next
+
+`-Next` prints the one PR to merge now; without it the whole queue prints.
+After each merge: `.\Sync-Development.ps1`, then `-Next` again. The logic is
+`tools/git/pr_queue.py`; it only reads GitHub (`gh api` GET) and never merges.
+Not the conch's QUEUE: that orders who may write to a repository now; this
+orders the owner's merges of PRs that are already open.
+
+Order, in this priority:
+
+1. **Stacked PRs.** A PR whose base branch is another open PR's head branch
+   waits for that PR. Found from GitHub, so it holds even when nobody said so.
+2. **Declared dependencies.** A line `Depends-on: #291` in the PR body.
+   `New-LanePR.ps1 -DependsOn 291,292` writes it.
+3. **Shared files.** Two open PRs that change the same path are flagged; the
+   later one is re-checked after the earlier one merges.
+4. **Otherwise oldest first.**
+
+States: READY (merge it), WAIT (an open PR it depends on comes first, or
+checks are still running), BLOCKED (draft, merge conflict, red checks, a
+dependency closed without merging, or a dependency cycle).
+
+**Every agent that opens a PR (Claude, Codex, Copilot, Grok) writes a
+`Depends-on: #N` line for each open PR its change needs merged first.** A
+stacked base is found anyway; a dependency on a sibling PR's file or row is
+not, unless the line is there.
+
+**The ledger (dogfooding, owner "yes" 2026-12-16).** Each run (unless
+`-NoRecord`) appends a dated snapshot to three append-only log CSVs in
+`dottalkpp\data\metadata\reports\` (gitignored, machine-local) and rebuilds
+the x64 tables with `scripts/metadata/SYSPRQ_SEED_v1.dts`:
+
+| Table | One row per | Use |
+| --- | --- | --- |
+| SYSPRQRUN | run | when, how many open, how many READY, the next PR |
+| SYSPRQ | open PR per run | position, state, depends, shared files, why |
+| SYSPRQDONE | PR that left the queue | merged or closed, when, the state it was last seen in, IN_ORDER yes/no |
+
+`.\PR-Queue.ps1 -Mode history` reads SYSPRQDONE through SQLSEL;
+`-Mode check` fails when a table disagrees with its CSV; `-Mode rebuild`
+rebuilds them. GitHub stays the source of truth: the tables are a history,
+never an input to the order. Same pattern as SYSCONTRACTCHG
+(`tools/reports/contract_change_log.py`). Tests: `tools/git/test_pr_queue.py`.
+
 ## What the guard and the conch enforce
 
 * `repository_role_guard.py`, role `development-topic`: a linked worktree of

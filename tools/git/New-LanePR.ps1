@@ -36,6 +36,13 @@
        role) and opens the PR with gh, assigned to the owner. Without gh it
        prints the compare URL and the body file instead.
 
+  -DependsOn names open PRs that must merge before this one (for example
+  -DependsOn 291,292). Each becomes a "Depends-on: #N" line at the top of the
+  PR body, which tools/git/pr_queue.py (.\PR-Queue.ps1) reads to put this PR
+  after them in the merge queue. A lane cut from another lane's branch
+  (-Base claude/<other-lane>) is ordered after that PR without it; say it
+  anyway. Added 2026-12-16 (owner ask: merge PRs from several AIs in order).
+
   -PushOnly resumes after a red gate was fixed: the lane worktree already
   holds the commits, so it skips steps 3 to 6 and runs the gate, the push and
   the PR. -Files and -Delete are then not needed.
@@ -71,6 +78,7 @@ param(
   [string]$Title,
   [string]$Aif = '',
   [string]$Notes = '',
+  [string[]]$DependsOn = @(),
   [string]$NotesFile,
   [string[]]$GateRow = @(),
   [string]$Source = 'D:\code\ccode',
@@ -106,6 +114,11 @@ $Files = @($Files | ForEach-Object { $_ -split ',' } | Where-Object { $_.Trim() 
 $Delete = @($Delete | ForEach-Object { $_ -split ',' } | Where-Object { $_.Trim() } | ForEach-Object { & $norm $_ })
 if (-not $PushOnly -and $Files.Count -eq 0 -and $Delete.Count -eq 0) { throw 'STOP: name at least one -Files or -Delete path (or use -PushOnly).' }
 $all = @($Files + $Delete)
+# -DependsOn 291,292 also arrives as one string under pwsh -File; accept #291 too.
+$dependsNums = @($DependsOn | ForEach-Object { $_ -split '[,\s]+' } | ForEach-Object { $_.Trim().TrimStart('#') } | Where-Object { $_ })
+$badDep = @($dependsNums | Where-Object { $_ -notmatch '^\d+$' })
+if ($badDep.Count -gt 0) { throw "STOP: -DependsOn takes PR numbers, not: $($badDep -join ', ')" }
+$dependsLines = @($dependsNums | ForEach-Object { [int]$_ } | Sort-Object -Unique | ForEach-Object { "Depends-on: #$_" })
 $normPath = { param($x) ($x -replace '\\', '/').Trim() }
 $undeclared = if ($PushOnly) { @() } else { @($AllowData | Where-Object { @($Files | ForEach-Object { & $normPath $_ }) -notcontains (& $normPath $_) }) }
 if ($undeclared.Count -gt 0) {
@@ -146,6 +159,7 @@ Write-Host "gh        : $(if ($gh) { $gh.Source } else { 'NOT FOUND -- the scrip
 Write-Host 'files     :'
 foreach ($f in $Files) { Write-Host ('  copy    {0}  ({1} bytes)' -f $f, (Get-Item -LiteralPath (Join-Path $Source $f)).Length) }
 foreach ($f in $Delete) { Write-Host "  delete  $f" }
+if ($dependsLines.Count -gt 0) { Write-Host "depends   : $($dependsLines -join ', ') (merge queue: .\PR-Queue.ps1)" }
 Write-Host '--- commit message ---'
 Write-Host $Message.TrimEnd()
 Write-Host '----------------------'
@@ -220,6 +234,7 @@ $fileList = @(git -C $wt -c core.quotePath=false diff --name-status "$baseRef...
 $body = @(
   "Lane ``$Lane``$(if ($Aif) { ", $Aif" }). **Do not merge without owner review.**",
   '',
+  $(if ($dependsLines.Count -gt 0) { ($dependsLines -join "`n") + "`n" } else { '' }),
   '## What and why',
   $(if ($msgBody.Trim()) { $msgBody.Trim() } else { $Title }),
   '',
