@@ -29,6 +29,7 @@
 //   DDL CREATE DBF <MSDOS|DBASE|FOX26|FOXPRO|VFP|X64> <out.dbf> FROM <schema.json>
 //   DDL CREATE DBF <out.dbf> FROM <schema.json> OVERWRITE
 //   DDL CREATE DBF <out.dbf> FROM <schema.json> SEED CSV <path.csv>
+//   DDL CREATE DBF <out.dbf> FROM <schema.json> SEED JSON|NDJSON <path>
 //   DDL CREATE DBF <out.dbf> FROM <schema.json> SEED BLANK <n>
 //   DDL CREATE DBF <out.dbf> FROM <schema.json> EMIT SIDECARS
 //   DDL DISPLAY FROM <schema.json> TO <table.dbf>
@@ -1128,6 +1129,7 @@ static int ddl_create_dbf_real(
     DbfFlavor          flavor,
     bool               overwrite,
     const fs::path&    seed_csv,
+    const std::string& seed_format,     // "CSV", "JSON" or "NDJSON" (AIF-206 M2)
     uint32_t           seed_blank,
     const fs::path&    rejects_csv,
     bool               emit_sidecars)
@@ -1215,7 +1217,7 @@ static int ddl_create_dbf_real(
             rows_written += seed_blank;
         } else if (!seed_csv.empty()) {
             if (!file_exists(seed_csv)) {
-                std::cout << "DDL CREATE DBF: SEED CSV failed: cannot open CSV: "
+                std::cout << "DDL CREATE DBF: SEED " << seed_format << " failed: cannot open " << seed_format << ": "
                           << s8(seed_csv) << "\n";
                 return 1;
             }
@@ -1226,7 +1228,7 @@ static int ddl_create_dbf_real(
             if (s8(seed_csv).find(' ') != std::string::npos) {
                 std::error_code ec;
                 fs::remove(out_dbf, ec);
-                std::cout << "DDL CREATE DBF: SEED CSV path holds a space, which IMPORTSQL FILE "
+                std::cout << "DDL CREATE DBF: SEED " << seed_format << " path holds a space, which IMPORTSQL FILE "
                              "cannot read; the new table was removed.\n";
                 return 1;
             }
@@ -1246,11 +1248,13 @@ static int ddl_create_dbf_real(
                 std::string memo_err;
                 if (seed_has_memo &&
                     !cli_memo::memo_auto_on_use(seed_area, s8(out_dbf), true, memo_err)) {
-                    std::cout << "DDL CREATE DBF: SEED CSV cannot attach the memo store ("
+                    std::cout << "DDL CREATE DBF: SEED " << seed_format << " cannot attach the memo store ("
                               << memo_err << ")\n";
                 } else {
                     std::istringstream import_args("FILE " + s8(seed_csv) + " TO " +
-                                                   out_dbf.stem().string() + " DELIM COMMA");
+                                                   out_dbf.stem().string() +
+                                                   (seed_format == "CSV" ? std::string(" DELIM COMMA")
+                                                                         : " FORMAT " + seed_format));
                     cmd_IMPORTSQL(seed_area, import_args);
                     import_ok = importsql_last_file_ok();
                 }
@@ -1276,7 +1280,7 @@ static int ddl_create_dbf_real(
                     fs::remove_all(c, ec2);
                     if (ec2 && !ec) ec = ec2;
                 }
-                std::cout << "DDL CREATE DBF: SEED CSV "
+                std::cout << "DDL CREATE DBF: SEED " << seed_format << " "
                           << (import_ok ? "loaded no rows" : "import did not finish (IMPORT: OK not reached)")
                           << "; the new table was removed"
                           << (ec ? " (remove failed: " + ec.message() + ")" : std::string()) << ".\n";
@@ -1339,7 +1343,7 @@ static int ddl_create_dbf_real(
 
         json source = json::object();
         if (!seed_csv.empty()) {
-            source["type"] = "CSV";
+            source["type"] = seed_format;
             source["path"] = s8(seed_csv);
             // AIF-206: the source's identity, so a later reader can tell
             // whether the file it has is the one that was loaded. Hashed in
@@ -1496,7 +1500,7 @@ static void print_ddl_usage()
         << "  DDL VALIDATE <schema.json> USING <validator.json>\n"
         << "  DDL CREATE DBF <out.dbf> FROM <schema.json> [OVERWRITE]\n"
         << "  DDL CREATE DBF <MSDOS|DBASE|FOX26|FOXPRO|VFP|X64> <out.dbf> FROM <schema.json> [OVERWRITE]\n"
-        << "      [SEED CSV <path.csv>] [SEED BLANK <n>]\n"
+        << "      [SEED CSV <path.csv>] [SEED JSON|NDJSON <path>] [SEED BLANK <n>]\n"
         << "      [EMIT SIDECARS]\n"
         << "  DDL DISPLAY FROM <schema.json> TO <table.dbf>\n"
         << "Path rules:\n"
@@ -1508,6 +1512,7 @@ static void print_ddl_usage()
         << "  - CREATE DBF refuses existing output unless OVERWRITE is supplied.\n"
         << "  - CREATE DBF ... OVERWRITE retires the old table's indexes, LMDB envs, memo store and journal.\n"
         << "  - EMIT SIDECARS writes companion schema/load/index metadata.\n"
+        << "  - SEED JSON|NDJSON loads flat objects by key (IMPORTSQL FILE ... FORMAT).\n"
         << "  - SEED CSV reports source_bytes and source_sha256 of the CSV; a schema\n"
         << "    field may carry \"source_name\" (its column name in the source file).\n"
         << "  - A schema's \"domains\" list and per-field \"display\" objects are stored in the\n"
@@ -1643,6 +1648,7 @@ void cmd_DDL(xbase::DbArea& /*area*/, std::istringstream& iss) {
 
         bool overwrite = false;
         std::string seed_csv_raw;
+        std::string seed_format = "CSV";
         uint32_t    seed_blank = 0;
         std::string rejects_raw;
         bool emit_sidecars = false;
@@ -1659,7 +1665,11 @@ void cmd_DDL(xbase::DbArea& /*area*/, std::istringstream& iss) {
 
             if (tok == "SEED") {
                 const std::string mode_kw = up(read_word(iss));
-                if (mode_kw == "CSV") {
+                if (mode_kw == "CSV" || mode_kw == "JSON" || mode_kw == "NDJSON") {
+                    // AIF-206 M2: SEED JSON / NDJSON load through IMPORTSQL FILE
+                    // ... FORMAT JSON|NDJSON, with the same checks, removal on
+                    // failure and source identity as SEED CSV.
+                    seed_format = mode_kw;
                     seed_csv_raw = read_pathish(iss);
                     continue;
                 } else if (mode_kw == "BLANK") {
@@ -1671,7 +1681,7 @@ void cmd_DDL(xbase::DbArea& /*area*/, std::istringstream& iss) {
                     seed_blank = (uint32_t)std::stoul(n);
                     continue;
                 } else {
-                    std::cout << "DDL CREATE DBF: expected CSV or BLANK after SEED\n";
+                    std::cout << "DDL CREATE DBF: expected CSV, JSON, NDJSON or BLANK after SEED\n";
                     return;
                 }
             }
@@ -1715,7 +1725,7 @@ void cmd_DDL(xbase::DbArea& /*area*/, std::istringstream& iss) {
         const fs::path seed_csv = seed_csv_raw.empty() ? fs::path{} : resolve_seed_csv_input(seed_csv_raw);
         const fs::path rejects_csv = rejects_raw.empty() ? fs::path{} : resolve_rejects_output(rejects_raw);
 
-        (void)ddl_create_dbf_real(out_dbf, schema, flavor, overwrite, seed_csv, seed_blank, rejects_csv, emit_sidecars);
+        (void)ddl_create_dbf_real(out_dbf, schema, flavor, overwrite, seed_csv, seed_format, seed_blank, rejects_csv, emit_sidecars);
         return;
     }
 

@@ -26,7 +26,7 @@
 //   IMPORTSQL VALIDATE <file> [DELIM PIPE|TAB|COMMA]
 //   IMPORTSQL SCHEMA <file> [DELIM PIPE|TAB|COMMA]
 //   IMPORTSQL CREATE <file> TO <table> [DELIM PIPE|TAB|COMMA]
-//   IMPORTSQL FILE <file> TO <table> [DELIM PIPE|TAB|COMMA] [NULL AS <token>]
+//   IMPORTSQL FILE <file> TO <table> [DELIM PIPE|TAB|COMMA | FORMAT JSON|NDJSON] [NULL AS <token>]
 //   IMPORTSQL MAP <subcommand> <mapfile>
 // notes:
 //   IMPORTSQL FILE TAKES THE TABLE FENCE ONCE, BEFORE THE FIRST ROW (OI-043,
@@ -103,6 +103,8 @@
 
 #include <algorithm>
 #include "csv.hpp"
+#include <memory>
+#include <nlohmann/json.hpp>
 
 #include <cstdlib>
 #include <filesystem>
@@ -149,6 +151,8 @@ namespace
     // that failed after one row reported DDL CREATE DBF: OK.
     bool g_importsql_last_file_ok = false;
 
+    struct JsonTable;   // FORMAT JSON / NDJSON rows (defined with the reader below)
+
     struct HeaderIssue
     {
         bool hasEmptyHeaders = false;
@@ -175,6 +179,11 @@ namespace
         std::vector<std::uint64_t> nullTokenCells;
 
         HeaderIssue headerIssue;
+
+        // FORMAT JSON / NDJSON (AIF-206): the parsed rows, kept for pass one,
+        // or why the source was refused.
+        std::shared_ptr<JsonTable> json;
+        std::string jsonError;
     };
 
     std::vector<std::string> split_simple(const std::string& line, char delim)
@@ -218,6 +227,8 @@ namespace
         case '|':  return "PIPE";
         case '\t': return "TAB";
         case ',':  return "COMMA";
+        case 'J':  return "JSON";
+        case 'N':  return "NDJSON";
         default:   return std::string(1, delim);
         }
     }
@@ -284,6 +295,313 @@ namespace
                 cols[0].erase(0, 3);
             }
             return cols;
+        }
+    };
+
+
+    // FORMAT JSON / NDJSON: A SECOND ROW READER, NOT A SECOND LOADER (AIF-206
+    // M2, 2026-12-16 PT; owner card "Engine EXPORT/IMPORT JSON"). JSON rows go
+    // through everything a delimited file goes through: the column profile,
+    // pass one (every cell decided against its field, all or nothing) and the
+    // one row writer. This reader only turns flat JSON objects into the same
+    // text cells, following RFC 8259 (JSON) and JSON Lines (jsonlines.org,
+    // one object per line) for NDJSON.
+    //
+    //   * FORMAT JSON is one array of objects; FORMAT NDJSON is one object per
+    //     line (blank lines skipped). A nested object or array is refused.
+    //   * Into a table (IMPORTSQL FILE, DDL SEED), a key matches the field
+    //     whose name equals the key normalized the way a CSV header is
+    //     (upper case, other characters to _). A key that matches no field
+    //     is REFUSED -- IMPORT skips an unknown CSV column silently; a JSON
+    //     load does not. Columns then map by position over the table's
+    //     fields, as for CSV; a missing key is a blank cell.
+    //   * Each value's JSON type must suit its field: a string for C M D T,
+    //     a number for N F I B Y, true/false for L. A mismatch is refused,
+    //     not converted. Numbers keep their source text (the parser's lexeme),
+    //     so 12.50 is not rounded through a double.
+    //   * null is NULL: stored where the field is declared NULL, refused
+    //     elsewhere (the NULL AS <token> rule, with JSON's own null).
+    //   * Without a table (PREVIEW, VALIDATE, SCHEMA) the columns are the
+    //     keys in first-seen order.
+    //   * NDJSON is read line by line; a JSON array is read whole by the SAX
+    //     parser into text cells (no DOM). The whole plan is in memory either
+    //     way, as for CSV (pass one keeps every row).
+    // Line numbers in messages: NDJSON = the physical line; JSON = the record
+    // number within the array (1 = first object).
+    const std::string kJsonNull("\x01" "JSON_NULL" "\x01");
+
+    struct JsonCell
+    {
+        char kind = 's';          // s string, n number, b boolean, z null
+        std::string text;
+    };
+
+    struct JsonTable
+    {
+        std::vector<std::string> header;
+        std::vector<std::vector<std::string>> rows;
+        std::vector<std::size_t> lines;
+    };
+
+    class FlatRecordSax
+    {
+    public:
+        using json = nlohmann::json;
+        std::vector<std::vector<std::pair<std::string, JsonCell>>> records;
+        std::string error;
+        bool top_is_array = false;   // FORMAT JSON: records live in one array
+
+        bool null() { return value({'z', std::string()}); }
+        bool boolean(bool v) { return value({'b', v ? "T" : "F"}); }
+        bool number_integer(json::number_integer_t v) { return value({'n', std::to_string(v)}); }
+        bool number_unsigned(json::number_unsigned_t v) { return value({'n', std::to_string(v)}); }
+        bool number_float(json::number_float_t, const std::string& s) { return value({'n', s}); }
+        bool string(std::string& v) { return value({'s', v}); }
+        bool binary(json::binary_t&) { return fail("binary values are not JSON text"); }
+        bool start_object(std::size_t)
+        {
+            if (depth_ == record_depth())
+            {
+                ++depth_;
+                records.emplace_back();
+                return true;
+            }
+            return fail(depth_ < record_depth() ? "expected an array of objects"
+                                                : "a nested object is not supported (flat records only)");
+        }
+        bool key(std::string& k)
+        {
+            for (const auto& kv : records.back())
+                if (kv.first == k)
+                    return fail("key '" + k + "' appears twice in one record");
+            key_ = k;
+            return true;
+        }
+        bool end_object() { --depth_; return true; }
+        bool start_array(std::size_t)
+        {
+            if (top_is_array && depth_ == 0) { ++depth_; return true; }
+            return fail(depth_ == 0 ? "expected one object per line"
+                                    : "an array value is not supported (flat records only)");
+        }
+        bool end_array() { --depth_; return true; }
+        bool parse_error(std::size_t pos, const std::string&, const nlohmann::detail::exception& ex)
+        {
+            if (error.empty())
+                error = "not valid JSON at byte " + std::to_string(pos) + " (" + ex.what() + ")";
+            return false;
+        }
+
+    private:
+        int depth_ = 0;
+        std::string key_;
+        int record_depth() const { return top_is_array ? 1 : 0; }
+        bool fail(const std::string& why) { if (error.empty()) error = why; return false; }
+        bool value(JsonCell c)
+        {
+            if (depth_ != record_depth() + 1)
+                return fail(depth_ <= record_depth() ? "expected an object, found a bare value"
+                                                     : "a nested value is not supported");
+            records.back().emplace_back(key_, std::move(c));
+            return true;
+        }
+    };
+
+    bool json_kind_suits(char kind, char fieldType)
+    {
+        const char t = static_cast<char>(std::toupper(static_cast<unsigned char>(fieldType)));
+        switch (kind)
+        {
+        case 'z': return true;
+        case 's': return t == 'C' || t == 'V' || t == 'M' || t == 'D' || t == 'T';
+        case 'n': return t == 'N' || t == 'F' || t == 'I' || t == 'B' || t == 'Y';
+        case 'b': return t == 'L';
+        default:  return false;
+        }
+    }
+
+    const char* json_kind_name(char kind)
+    {
+        switch (kind)
+        {
+        case 's': return "a string";
+        case 'n': return "a number";
+        case 'b': return "true/false";
+        default:  return "null";
+        }
+    }
+
+    // Reads the whole source into text cells. `target` (the open table's
+    // fields) is null for PREVIEW / VALIDATE / SCHEMA.
+    bool load_json_rows(const std::string& filePath, bool ndjson,
+                        const std::vector<xbase::FieldDef>* target,
+                        JsonTable& out, std::string& error)
+    {
+        std::ifstream in(filePath, std::ios::in | std::ios::binary);
+        if (!in)
+        {
+            error = "unable to open " + filePath;
+            return false;
+        }
+        std::vector<std::vector<std::pair<std::string, JsonCell>>> records;
+        std::vector<std::size_t> lines;
+        if (ndjson)
+        {
+            std::string line;
+            std::size_t physical = 0;
+            while (std::getline(in, line))
+            {
+                ++physical;
+                strip_trailing_cr(line);
+                if (physical == 1 && line.size() >= 3 &&
+                    static_cast<unsigned char>(line[0]) == 0xEF &&
+                    static_cast<unsigned char>(line[1]) == 0xBB &&
+                    static_cast<unsigned char>(line[2]) == 0xBF)
+                    line.erase(0, 3);
+                if (line.find_first_not_of(" \t") == std::string::npos)
+                    continue;
+                FlatRecordSax sax;
+                const bool ok = nlohmann::json::sax_parse(line, &sax);
+                if (!ok || sax.records.size() != 1)
+                {
+                    error = "line " + std::to_string(physical) + ": " +
+                            (sax.error.empty() ? std::string("expected one object") : sax.error);
+                    return false;
+                }
+                records.push_back(std::move(sax.records.front()));
+                lines.push_back(physical);
+            }
+        }
+        else
+        {
+            FlatRecordSax sax;
+            sax.top_is_array = true;
+            const bool ok = nlohmann::json::sax_parse(in, &sax);
+            if (!ok)
+            {
+                error = "record " + std::to_string(sax.records.size()) + ": " +
+                        (sax.error.empty() ? std::string("expected an array of objects") : sax.error);
+                return false;
+            }
+            records = std::move(sax.records);
+            for (std::size_t r = 0; r < records.size(); ++r)
+                lines.push_back(r + 1);
+        }
+
+        // Columns: the table's fields in order (into a table), or the keys in
+        // first-seen order (no table).
+        std::vector<std::string> columns;
+        std::unordered_map<std::string, std::size_t> colOf;   // normalized key -> column
+        if (target != nullptr)
+        {
+            std::unordered_map<std::string, std::size_t> fieldOf;
+            for (std::size_t i = 0; i < target->size(); ++i)
+                fieldOf.emplace(normalize_field_name((*target)[i].name), i);
+            std::size_t width = 0;
+            for (std::size_t r = 0; r < records.size(); ++r)
+            {
+                for (const auto& kv : records[r])
+                {
+                    const std::string norm = normalize_field_name(kv.first);
+                    auto it = fieldOf.find(norm);
+                    if (it == fieldOf.end())
+                    {
+                        error = (ndjson ? "line " : "record ") + std::to_string(lines[r]) +
+                                ": key '" + kv.first + "' matches no field of the table";
+                        return false;
+                    }
+                    const xbase::FieldDef& fd = (*target)[it->second];
+                    if (!json_kind_suits(kv.second.kind, fd.type))
+                    {
+                        error = (ndjson ? "line " : "record ") + std::to_string(lines[r]) +
+                                ": key '" + kv.first + "' holds " + json_kind_name(kv.second.kind) +
+                                ", which a " + std::string(1, fd.type) + " field (" + fd.name +
+                                ") does not take";
+                        return false;
+                    }
+                    width = std::max(width, it->second + 1);
+                }
+            }
+            for (std::size_t i = 0; i < width; ++i)
+            {
+                columns.push_back((*target)[i].name);
+                colOf.emplace(normalize_field_name((*target)[i].name), i);
+            }
+        }
+        else
+        {
+            for (const auto& rec : records)
+                for (const auto& kv : rec)
+                {
+                    const std::string norm = normalize_field_name(kv.first);
+                    if (colOf.emplace(norm, columns.size()).second)
+                        columns.push_back(kv.first);
+                }
+        }
+
+        out.header = columns;
+        out.rows.clear();
+        out.rows.reserve(records.size());
+        for (const auto& rec : records)
+        {
+            std::vector<std::string> cells(columns.size());
+            for (const auto& kv : rec)
+            {
+                const std::size_t c = colOf.at(normalize_field_name(kv.first));
+                cells[c] = kv.second.kind == 'z' ? kJsonNull : kv.second.text;
+            }
+            out.rows.push_back(std::move(cells));
+        }
+        out.lines = std::move(lines);
+        return true;
+    }
+
+    bool is_json_format(char delim) { return delim == 'J' || delim == 'N'; }
+
+    // One feed over either reader: the header, then data rows as cells.
+    struct RowFeed
+    {
+        DelimitedReader* delimited = nullptr;
+        const JsonTable* json = nullptr;
+        std::size_t next_row = 0;
+
+        bool header(std::vector<std::string>& cells, std::size_t& line)
+        {
+            if (json != nullptr)
+            {
+                if (json->rows.empty() && json->header.empty())
+                    return false;
+                cells = json->header;
+                line = 0;
+                return true;
+            }
+            std::string record;
+            if (!delimited->next(record, line))
+                return false;
+            cells = delimited->split(record, true);
+            return true;
+        }
+
+        bool next(std::vector<std::string>& cells, std::size_t& line)
+        {
+            if (json != nullptr)
+            {
+                if (next_row >= json->rows.size())
+                    return false;
+                cells = json->rows[next_row];
+                line = json->lines[next_row];
+                ++next_row;
+                return true;
+            }
+            std::string record;
+            while (delimited->next(record, line))
+            {
+                if (record.empty())
+                    continue;
+                cells = delimited->split(record);
+                return true;
+            }
+            return false;
         }
     };
 
@@ -472,7 +790,8 @@ namespace
     }
 
     ValidateResult run_profile_scan(const std::string& filePath, char delim,
-                                    const std::string* nullToken = nullptr)
+                                    const std::string* nullToken = nullptr,
+                                    const std::vector<xbase::FieldDef>* target = nullptr)
     {
         ValidateResult result;
 
@@ -492,16 +811,35 @@ namespace
         }
 
         DelimitedReader reader{in, delim};
-        std::string headerLine;
+        RowFeed feed;
+        if (is_json_format(delim))
+        {
+            // JSON null is the null token (AIF-206): it never shapes a profile.
+            if (nullToken == nullptr)
+                nullToken = &kJsonNull;
+            result.json = std::make_shared<JsonTable>();
+            if (!load_json_rows(filePath, delim == 'N', target, *result.json, result.jsonError))
+            {
+                if (target == nullptr)   // IMPORTSQL FILE prints its own IMPORT: REFUSED
+                    std::cout << delimiter_label(delim) << ": REFUSED -- " << result.jsonError << "\n";
+                result.ok = false;
+                return result;
+            }
+            feed.json = result.json.get();
+        }
+        else
+        {
+            feed.delimited = &reader;
+        }
+
         std::size_t headerLineNumber = 0;
-        if (!reader.next(headerLine, headerLineNumber))
+        if (!feed.header(result.headers, headerLineNumber))
         {
             std::cout << "File is empty: " << filePath << "\n";
             result.ok = false;
             return result;
         }
 
-        result.headers = reader.split(headerLine, true);
         result.headerColumnCount = result.headers.size();
         result.expectedColumns = result.headers.size();
 
@@ -520,15 +858,11 @@ namespace
             result.ok = false;
         }
 
-        std::string line;
+        std::vector<std::string> fields;
         std::size_t lineNumber = 1;
 
-        while (reader.next(line, lineNumber))
+        while (feed.next(fields, lineNumber))
         {
-            if (line.empty())
-                continue;
-
-            const std::vector<std::string> fields = reader.split(line);
             ++result.rowsChecked;
 
             if (fields.size() != result.expectedColumns)
@@ -611,6 +945,19 @@ namespace
                 iss >> delimName;
                 if (!delimName.empty())
                     delim = detect_delimiter_from_name(delimName);
+            }
+            else if (upperKw == "FORMAT")
+            {
+                // AIF-206 M2: FORMAT JSON | NDJSON (and CSV / PIPE / TAB, the
+                // DELIM spellings). An unknown name keeps the default.
+                std::string fmt;
+                iss >> fmt;
+                const std::string f = normalize_field_name(fmt);
+                if (f == "JSON") delim = 'J';
+                else if (f == "NDJSON" || f == "JSONL") delim = 'N';
+                else if (f == "CSV") delim = ',';
+                else if (f == "PIPE") delim = '|';
+                else if (f == "TAB" || f == "TSV") delim = '\t';
             }
             else if (upperKw == "NULL" && nullToken != nullptr)
             {
@@ -788,7 +1135,29 @@ namespace
             return;
         }
 
-        const ValidateResult scan = run_profile_scan(filePath, delim, nullToken);
+        // FORMAT JSON / NDJSON (AIF-206): JSON has its own null, so the NULL AS
+        // option is for delimited text only; keys map to the open table.
+        if (is_json_format(delim))
+        {
+            if (nullToken != nullptr)
+            {
+                std::cout << "IMPORT: REFUSED\n";
+                std::cout << "  NULL AS is for delimited text; JSON writes null itself."
+                             " Nothing was imported.\n";
+                return;
+            }
+            nullToken = &kJsonNull;
+        }
+
+        const ValidateResult scan = run_profile_scan(filePath, delim, nullToken,
+                                                     is_json_format(delim) ? &area.fields() : nullptr);
+
+        if (!scan.jsonError.empty())
+        {
+            std::cout << "IMPORT: REFUSED\n";
+            std::cout << "  " << scan.jsonError << ". Nothing was imported.\n";
+            return;
+        }
 
         if (scan.headers.empty())
             return;
@@ -819,9 +1188,14 @@ namespace
         }
 
         DelimitedReader reader{in, delim};
-        std::string line;
+        RowFeed feed;
+        if (scan.json)
+            feed.json = scan.json.get();     // parsed once, by the scan
+        else
+            feed.delimited = &reader;
+        std::vector<std::string> headerCells;
         std::size_t headerLineNumber = 0;
-        if (!reader.next(line, headerLineNumber))
+        if (!feed.header(headerCells, headerLineNumber))
         {
             std::cout << "File is empty: " << filePath << "\n";
             return;
@@ -942,13 +1316,9 @@ namespace
         }
 
         std::size_t lineNumber = 1;
-        while (reader.next(line, lineNumber))
+        std::vector<std::string> fields;
+        while (feed.next(fields, lineNumber))
         {
-            if (line.empty())
-                continue;
-
-            const std::vector<std::string> fields = reader.split(line);
-
             if (fields.size() != scan.expectedColumns)
             {
                 std::cout << "IMPORT: FAILED\n";
@@ -1250,7 +1620,7 @@ static void print_importsql_usage_contract()
         << "  IMPORTSQL VALIDATE <file> [DELIM PIPE|TAB|COMMA]\n"
         << "  IMPORTSQL SCHEMA <file> [DELIM PIPE|TAB|COMMA]\n"
         << "  IMPORTSQL CREATE <file> TO <table> [DELIM PIPE|TAB|COMMA]\n"
-        << "  IMPORTSQL FILE <file> TO <table> [DELIM PIPE|TAB|COMMA] [NULL AS <token>]\n"
+        << "  IMPORTSQL FILE <file> TO <table> [DELIM PIPE|TAB|COMMA | FORMAT JSON|NDJSON] [NULL AS <token>]\n"
         << "  IMPORTSQL MAP <subcommand> <mapfile>\n"
         << "Examples:\n"
         << "  IMPORTSQL PREVIEW data\\students.psv\n"
@@ -1261,6 +1631,9 @@ static void print_importsql_usage_contract()
         << "  - IMPORTSQL USAGE returns before file or table work.\n"
         << "  - PREVIEW/VALIDATE/SCHEMA read input files.\n"
         << "  - CREATE/FILE may create tables and import records.\n"
+        << "  - FORMAT JSON (one array of flat objects) or NDJSON (one object per line)\n"
+        << "    maps keys to fields by name; an unknown key, a nested value, a value of\n"
+        << "    the wrong JSON type and null into a non-NULL field are refused.\n"
         << "  - FILE never imports into a declared PRIMARY key: an import whose\n"
         << "    columns would land on it is refused before the first row, and a\n"
         << "    key field beyond the imported columns is minted at append.\n"
@@ -1331,7 +1704,7 @@ void cmd_IMPORTSQL(xbase::DbArea& area, std::istringstream& iss)
         std::cout << "  IMPORTSQL VALIDATE <file> [DELIM PIPE|TAB|COMMA]\n";
         std::cout << "  IMPORTSQL SCHEMA <file> [DELIM PIPE|TAB|COMMA]\n";
         std::cout << "  IMPORTSQL CREATE <file> TO <table> [DELIM PIPE|TAB|COMMA]\n";
-        std::cout << "  IMPORTSQL FILE <file> TO <table> [DELIM PIPE|TAB|COMMA] [NULL AS <token>]\n";
+        std::cout << "  IMPORTSQL FILE <file> TO <table> [DELIM PIPE|TAB|COMMA | FORMAT JSON|NDJSON] [NULL AS <token>]\n";
         std::cout << "  IMPORTSQL MAP <subcommand> <mapfile>\n";
         return;
     }
@@ -1348,7 +1721,7 @@ void cmd_IMPORTSQL(xbase::DbArea& area, std::istringstream& iss)
             std::cout << "  IMPORTSQL VALIDATE <file> [DELIM PIPE|TAB|COMMA]\n";
             std::cout << "  IMPORTSQL SCHEMA <file> [DELIM PIPE|TAB|COMMA]\n";
             std::cout << "  IMPORTSQL CREATE <file> TO <table> [DELIM PIPE|TAB|COMMA]\n";
-            std::cout << "  IMPORTSQL FILE <file> TO <table> [DELIM PIPE|TAB|COMMA] [NULL AS <token>]\n";
+            std::cout << "  IMPORTSQL FILE <file> TO <table> [DELIM PIPE|TAB|COMMA | FORMAT JSON|NDJSON] [NULL AS <token>]\n";
             std::cout << "  IMPORTSQL MAP <subcommand> <mapfile>\n";
             return;
         }

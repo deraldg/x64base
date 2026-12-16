@@ -22,8 +22,8 @@
 //
 // usage:
 //   EXPORT USAGE
-//   EXPORT [TO] <file> [CSV|PIPE|SDF] [MEMO TEXT]
-//   EXPORT <open-area-token> TO <file> [CSV|PIPE|SDF] [MEMO TEXT]
+//   EXPORT [TO] <file> [CSV|PIPE|SDF|JSON|NDJSON] [MEMO TEXT]
+//   EXPORT <open-area-token> TO <file> [CSV|PIPE|SDF|JSON|NDJSON] [MEMO TEXT]
 //
 // notes:
 //   EXPORT [TO] <file> writes the current table to the named file.
@@ -44,6 +44,10 @@
 //   that cannot be read as text (binary object, General/Picture, dBASE .dbt, no
 //   memo backend, unreadable object) refuses the whole export, naming the row and
 //   field, and no output file is left behind. MEMO TEXT with SDF is refused.
+//   JSON writes one array of objects, NDJSON one object per line (AIF-206 M2):
+//   keys are the field names, N/F/I/B/Y numbers, L true/false, D "YYYY-MM-DD",
+//   C trimmed text, M memo text (JSON implies MEMO TEXT), NULL -> null, a
+//   blank number/date/logical -> key left out. Same block reads, same all-or-nothing side file as MEMO TEXT.
 //
 // risk:
 //   reads_table_records: yes
@@ -79,6 +83,7 @@
 #include "cli/workarea_cursor_restore.hpp"
 #include "cli/bulk_source.hpp"
 #include "cli/memo_display.hpp"
+#include <nlohmann/json.hpp>
 
 using namespace xbase;
 
@@ -89,7 +94,9 @@ namespace fs = std::filesystem;
 enum class ExportFormat {
     Csv,
     Pipe,
-    Sdf
+    Sdf,
+    Json,     // AIF-206 M2: one array of objects
+    Ndjson    // AIF-206 M2: one object per line (JSON Lines)
 };
 
 extern "C" xbase::XBaseEngine* shell_engine();
@@ -165,6 +172,12 @@ static void add_default_export_extension(std::string& dest, ExportFormat format)
             break;
         case ExportFormat::Sdf:
             dest += ".sdf";
+            break;
+        case ExportFormat::Json:
+            dest += ".json";
+            break;
+        case ExportFormat::Ndjson:
+            dest += ".ndjson";
             break;
     }
 }
@@ -388,6 +401,106 @@ static void print_ambiguous_export_token(const std::string& token,
         {{"token", token}, {"matches", matches}});
 }
 
+// JSON / NDJSON ROWS (AIF-206 M2, 2026-12-16 PT; owner card "Engine
+// EXPORT/IMPORT JSON"). One object per row, keys = the field names (long x64
+// names), in field order. Types follow RFC 8259: N F I B Y are JSON numbers,
+// L is true/false, D is an ISO "YYYY-MM-DD" string, C is its text without the
+// pad spaces, M is the memo's TEXT (always: a memo object id means nothing
+// outside this table, so JSON implies MEMO TEXT, strict). null means NULL
+// (the field's NULL flag is set). A BLANK N/F/I/B/Y, D or L is left out of the
+// object: JSON has no blank number or date, and IMPORTSQL FILE ... FORMAT JSON
+// reads a missing key as blank and null as NULL, so both round-trip. Text must be valid
+// UTF-8 or the export is refused, row and field named, nothing written.
+static bool is_json_format(ExportFormat f)
+{
+    return f == ExportFormat::Json || f == ExportFormat::Ndjson;
+}
+
+static bool json_number_text(std::string t, std::string& out)
+{
+    t = textio::trim(t);
+    if (!t.empty() && t[0] == '+') t.erase(0, 1);
+    bool neg = false;
+    if (!t.empty() && t[0] == '-') { neg = true; t.erase(0, 1); }
+    if (!t.empty() && t[0] == '.') t.insert(0, "0");
+    std::size_t i = 0;
+    while (i + 1 < t.size() && t[i] == '0' && std::isdigit(static_cast<unsigned char>(t[i + 1]))) ++i;
+    t.erase(0, i);
+    // JSON number grammar: int [frac] [exp]
+    std::size_t p = 0;
+    auto digits = [&]() { std::size_t s0 = p; while (p < t.size() && std::isdigit(static_cast<unsigned char>(t[p]))) ++p; return p > s0; };
+    if (!digits()) return false;
+    if (p < t.size() && t[p] == '.') { ++p; if (!digits()) return false; }
+    if (p < t.size() && (t[p] == 'e' || t[p] == 'E')) {
+        ++p;
+        if (p < t.size() && (t[p] == '+' || t[p] == '-')) ++p;
+        if (!digits()) return false;
+    }
+    if (p != t.size()) return false;
+    out = (neg ? "-" : "") + t;
+    return true;
+}
+
+static bool json_value_text(const xbase::FieldDef& f, const std::string& raw, bool is_null,
+                            std::string& out, std::string& why)
+{
+    const char t = static_cast<char>(std::toupper(static_cast<unsigned char>(f.type)));
+    if (is_null) { out = "null"; return true; }
+    const std::string trimmed = textio::trim(raw);
+    try {
+        switch (t) {
+        case 'N': case 'F': case 'I': case 'B': case 'Y':
+            if (trimmed.empty()) { out.clear(); return true; }   // blank: key left out
+            if (!json_number_text(trimmed, out)) { why = "'" + trimmed + "' is not a number"; return false; }
+            return true;
+        case 'L': {
+            const char c = trimmed.empty() ? ' ' : static_cast<char>(std::toupper(static_cast<unsigned char>(trimmed[0])));
+            if (c == 'T' || c == 'Y') { out = "true"; return true; }
+            if (c == 'F' || c == 'N') { out = "false"; return true; }
+            out.clear();                                        // blank: key left out
+            return true;
+        }
+        case 'D':
+            if (trimmed.empty()) { out.clear(); return true; }   // blank: key left out
+            if (trimmed.size() == 8) {
+                out = nlohmann::json(trimmed.substr(0, 4) + "-" + trimmed.substr(4, 2) + "-" +
+                                     trimmed.substr(6, 2)).dump();
+                return true;
+            }
+            why = "'" + trimmed + "' is not a date";
+            return false;
+        case 'M':
+            out = nlohmann::json(raw).dump(-1, ' ', false, nlohmann::json::error_handler_t::strict);
+            return true;
+        default: {
+            std::string text = raw;
+            while (!text.empty() && text.back() == ' ') text.pop_back();
+            out = nlohmann::json(text).dump(-1, ' ', false, nlohmann::json::error_handler_t::strict);
+            return true;
+        }
+        }
+    } catch (const std::exception&) {
+        why = "the text is not valid UTF-8";
+        return false;
+    }
+}
+
+static void write_json_row(std::ostream& out, const std::vector<xbase::FieldDef>& fields,
+                           const std::vector<std::string>& values, bool first, ExportFormat format)
+{
+    if (format == ExportFormat::Json) out << (first ? "" : ",\n");
+    out << '{';
+    bool any = false;
+    for (std::size_t i = 0; i < fields.size(); ++i) {
+        if (values[i].empty()) continue;                 // a blank value is left out
+        if (any) out << ',';
+        any = true;
+        out << nlohmann::json(std::string(fields[i].name)).dump() << ':' << values[i];
+    }
+    out << '}';
+    if (format == ExportFormat::Ndjson) out << '\n';
+}
+
 // MEMO TEXT cell (opt-in, 2026-12-15). Non-memo fields pass through unchanged;
 // a memo becomes its text or a refusal. The default path never calls this.
 static bool memo_text_cell(xbase::DbArea& area,
@@ -415,6 +528,7 @@ static bool export_area_to_file(xbase::DbArea& area,
                                 bool memo_text = false)
 {
     add_default_export_extension(dest, format);
+    if (is_json_format(format)) memo_text = true;   // JSON implies MEMO TEXT (AIF-206)
 
     if (memo_text && format == ExportFormat::Sdf) {
         cli::cmdout::print_prefixed_message(
@@ -443,7 +557,8 @@ static bool export_area_to_file(xbase::DbArea& area,
 
     const auto& fields = area.fields();
 
-    if (format != ExportFormat::Sdf) {
+    if (format == ExportFormat::Json) out << "[\n";
+    if (format != ExportFormat::Sdf && !is_json_format(format)) {
         std::vector<std::string> header;
         header.reserve(fields.size());
         for (const auto& f : fields) header.push_back(f.name);
@@ -474,9 +589,18 @@ static bool export_area_to_file(xbase::DbArea& area,
                     refusal_field = fields[i].name;
                     break;
                 }
+                if (is_json_format(format) &&
+                    !json_value_text(fields[i], row.back(),
+                                     area.fieldIsNullFromBuffer(static_cast<int>(i + 1)),
+                                     row.back(), refusal)) {
+                    refusal_row = static_cast<std::uint64_t>(exported + 1);
+                    refusal_field = fields[i].name;
+                    break;
+                }
             }
             if (!refusal.empty()) break;
-            write_delimited_row(out, row, export_delimiter(format));
+            if (is_json_format(format)) write_json_row(out, fields, row, exported == 0, format);
+            else write_delimited_row(out, row, export_delimiter(format));
             ++exported;
         }
         src.finish();
@@ -509,13 +633,25 @@ static bool export_area_to_file(xbase::DbArea& area,
                     refusal_field = fields[i].name;
                     break;
                 }
+                if (is_json_format(format) &&
+                    !json_value_text(fields[i], row.back(),
+                                     area.fieldIsNull(static_cast<int>(i + 1)),
+                                     row.back(), refusal)) {
+                    refusal_row = recno;
+                    refusal_field = fields[i].name;
+                    break;
+                }
             }
             if (!refusal.empty()) break;
-            write_delimited_row(out, row, export_delimiter(format));
+            if (is_json_format(format)) write_json_row(out, fields, row, exported == 0, format);
+            else write_delimited_row(out, row, export_delimiter(format));
         }
         ++exported;
     }
     }
+
+    if (format == ExportFormat::Json && refusal.empty())
+        out << (exported ? "\n]\n" : "]\n");
 
     if (memo_text) {
         out.close();
@@ -527,7 +663,9 @@ static bool export_area_to_file(xbase::DbArea& area,
                 (void)restore_guard->restore(restore_error);
             }
             const std::string detail = !refusal.empty()
-                ? "MEMO TEXT refused at row " + std::to_string(refusal_row) +
+                ? std::string(is_json_format(format) ? (format == ExportFormat::Json ? "JSON" : "NDJSON")
+                                                     : "MEMO TEXT") +
+                  " refused at row " + std::to_string(refusal_row) +
                   ", field " + textio::trim(refusal_field) + ": " + refusal +
                   ". Nothing was exported."
                 : "could not write " + dest + ". Nothing was exported.";
@@ -614,6 +752,12 @@ void cmd_EXPORT(DbArea& a, std::istringstream& iss) {
             toks.pop_back();
         } else if (last == "SDF") {
             format = ExportFormat::Sdf;
+            toks.pop_back();
+        } else if (last == "JSON") {
+            format = ExportFormat::Json;
+            toks.pop_back();
+        } else if (last == "NDJSON" || last == "JSONL") {
+            format = ExportFormat::Ndjson;
             toks.pop_back();
         }
     }

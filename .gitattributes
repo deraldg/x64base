@@ -107,3 +107,6 @@ docs/maintenance/reviews/DDICT_*/feed/** -text
 # its bytes exactly on every OS.
 dottalkpp/data/ddl_seed_csv.csv     -text
 dottalkpp/data/ddl_seed_csv_bad.csv -text
+# JSON_ROWS regression fixtures (AIF-206 M2): the spec pins the NDJSON's byte
+# count and SHA-256.
+dottalkpp/data/json_rows/** -text

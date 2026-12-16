@@ -326,8 +326,8 @@ def csv_in(source: Path, table: str, dest: Path, schema: Path | None = None,
         f"EXPORT TO {engine.engine_path(readback)} MEMO TEXT",
     ], staging, "load")
     try:
-        t.require("IMPORT: OK", "DDL SEED CSV (IMPORTSQL FILE)")
         t.require("DDL CREATE DBF: OK", "DDL CREATE ... SEED CSV")
+        t.require("Rows imported:", "DDL SEED CSV (IMPORTSQL FILE)")
         t.require("Exported ", "EXPORT ... MEMO TEXT")
     except EngineError as exc:
         raise ConvertError(f"{exc}\nNothing was published; staging kept at {staging}")

@@ -61,7 +61,45 @@ Python adds only what the engine does not do:
 - Engine commands split on spaces, so a path that holds a space is refused before anything
   runs.
 
-Self-check: `python -m tools.xfmt.test_xfmt_csv` (cases XF_T1 .. XF_T9, temp folders only).
+    python -m tools.xfmt json-in  <source.json|.ndjson> --table <NAME> --dest <folder>
+                                  [--format JSON|NDJSON] [--schema <schema.json>] [--overwrite]
+    python -m tools.xfmt json-out <table.dbf> <out.json|.ndjson> [--format JSON|NDJSON]
+                                  [--original-names]
+
+Self-checks (temp folders only): `python -m tools.xfmt.test_xfmt_csv` (XF_T1 .. XF_T9) and
+`python -m tools.xfmt.test_xfmt_json` (XJ_T1 .. XJ_T7).
+
+## JSON and NDJSON (M2)
+
+The engine reads and writes JSON rows itself (2026-12-16 PT, owner card "Engine EXPORT/IMPORT
+JSON"): `IMPORTSQL FILE <src> TO <T> FORMAT JSON|NDJSON`, `DDL CREATE ... SEED JSON|NDJSON`, and
+`EXPORT TO <file> JSON|NDJSON`. JSON is one array of flat objects (RFC 8259); NDJSON is one object
+per line (JSON Lines, jsonlines.org). json-in/json-out wrap them exactly as csv-in/csv-out wrap the
+CSV commands: profile, `DDL CREATE ... SEED ... EMIT SIDECARS`, `EXPORT ... NDJSON` read-back,
+check with Python's `json` module, publish. json-in also marks a field `"nullable": true` when its
+key is ever `null` in the source, because JSON null loads as NULL.
+
+What the engine refuses (nothing is written): a key that matches no field, a nested object or
+array, a value whose JSON type does not suit its field (string for C M D T, number for N F I B Y,
+true/false for L), and `null` into a field not declared NULL.
+
+## JSON equivalence rule, version 1
+
+A read-back record equals the source record when every field passes its rule:
+
+1. **null** is NULL and reads back as `null`, and only `null` reads back as `null`.
+2. **M (memo).** The string must match exactly (CRLF inside the string becomes LF).
+3. **C (character).** Trailing spaces are not kept. A missing key and `""` are the same.
+4. **Blank.** A missing key on a number, date or logical field reads back missing: EXPORT leaves
+   a blank value out of the object, and IMPORTSQL reads a missing key as blank.
+5. **N / F / I / B / Y.** Numbers are equal by value (`12.5` = `12.50`). The engine keeps the
+   source's digits (the parser's own text, not a double), so EXPORT writes the field's stored
+   decimals, for example `12.50` in an N(8,2).
+6. **L.** `true` and `false` only.
+7. **D.** An ISO `YYYY-MM-DD` string, read back the same.
+8. **Structure.** Key order, white space and the array/one-per-line form are not kept. Keys are
+   matched through `source_name`; without `--original-names` the read-back keys are the x64 field
+   names.
 
 ## CSV equivalence rule (F-d), version 1
 
