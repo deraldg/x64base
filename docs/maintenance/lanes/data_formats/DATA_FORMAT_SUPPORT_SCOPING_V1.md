@@ -69,7 +69,7 @@ F-l  NEW. Phase 0 gates (must pass on a live build before M1 starts):
 | EXPORT CSV / PIPE / SDF | existing; memo fields write the stored value (x64: object id) | src/cli/cmd_export.cpp |
 | EXPORT ... MEMO TEXT (CSV, PIPE) | LANDED PR 286; spec EXPORTMEMO; Windows check PASS (curated 39/39) | src/cli/cmd_export.cpp, src/cli/memo_display.cpp (read_memo_text_strict) |
 | IMPORT (CSV, memo text, two-pass gate) | existing; CRLF inside a quoted cell comes back as LF | src/cli/csv.cpp read_record; src/cli/cmd_import.cpp |
-| IMPORTSQL (comma/pipe/tab), MAP | existing; MAP is a stub (OI-075) | src/cli/cmd_importsql.cpp |
+| IMPORTSQL (comma/pipe/tab), MAP | existing; MAP is a stub (OI-075). Until 2026-12-15 PT COMMA ignored quotes and FILE stored memo cells in the id slot (memos read back empty); fixed with spec IMPORTSQL_CSV (lane branch claude/importsql-quoted-csv) | src/cli/cmd_importsql.cpp |
 | EXPORTSQL | stub | src/cli/cmd_importsql.cpp |
 | DDL schema_json_v1 (types C N F D L M I B Y T) | existing; the converters' write path (F-b) | src/cli/cmd_ddl.cpp |
 | pydottalk memo read | get_memo_text returns "" on failure; strict read = F-j, not built | bindings/pydottalk/src/module.cpp |
@@ -82,6 +82,21 @@ Findings recorded while building M0 (not fixed; candidates for their own small l
   not exist. read_memo_text_strict names it as a blank memo.
 - USE datadict/DDBASE (an x64 header beside a .dbt) creates an empty DDBASE.dtx beside a tracked
   fixture.
+
+Phase 0 gates, measured 2026-12-15 PT on a Linux Release build (Windows not yet):
+- G1 PASS. Quoted CSV cells with line breaks, blank lines, doubled quotes, edge spaces and tabs
+  IMPORT into an x64 memo unchanged, except CRLF inside a cell -> LF (the F-a rule); EXPORT ...
+  MEMO TEXT and IMPORT again keep every length.
+- G2 PASS. EXPORT headers carry the full long field names; IMPORT maps columns by header name.
+- G3 PASS. Memos of 70,000, 100,000 and 200,000 bytes round-trip; no 64 KiB limit on this path.
+- Found alongside: IMPORTSQL ignored CSV quotes and stored memo cells in the id slot (memos read
+  back empty). Fixed with spec IMPORTSQL_CSV, so M1 can create tables through engine commands.
+
+M1 revised 2026-12-15 PT (owner: "you know we have csv support"): CSV in and out go through the
+engine's own commands (IMPORTSQL SCHEMA / DDL CREATE, IMPORT, EXPORT ... CSV MEMO TEXT). Python in
+tools/xfmt adds only what the engine lacks: FMTMAP/FMTSRC rows, build-in-staging and publish after
+verify (F-i), and the fixture. Python's csv module appears only as an independent oracle in the
+verify step, never as a loader.
 
 ## 4. Roadmap
 

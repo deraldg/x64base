@@ -61,6 +61,13 @@
 //   appended row is also placed in the attached index. Graded by REGRESSION
 //   IMPORTSQL_ISO and IMPORT_INDEX.
 //
+//   DELIM COMMA IS QUOTED CSV; MEMO CELLS ARE STORED AS MEMO TEXT
+//   (2026-12-15 PT, AIF-206). COMMA reads RFC 4180 records through the
+//   reader IMPORT uses: quotes, doubled quotes, embedded commas, and line
+//   breaks inside quotes (joined with LF). PIPE and TAB are not quoted: a
+//   quote there is data. A memo cell goes to the memo store (it used to land
+//   in the x64 id slot and read back empty). SCHEMA proposes M for a column
+//   whose values hold a line break. Graded by REGRESSION IMPORTSQL_CSV.
 //   A TEXT FIELD STORES THE FEED'S TEXT AS WRITTEN (2026-12-10, PR 33). A
 //   value is converted by the type of the field it lands in, not by the type
 //   the column profile guessed: Y/N into a C(1) stays Y/N (it used to become
@@ -94,6 +101,9 @@
 
 #include "cmd_importsql.hpp"
 
+#include <algorithm>
+#include "csv.hpp"
+
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -113,6 +123,7 @@
 #include "cli/append_support.hpp"
 #include "cli/field_store_validation.hpp"
 #include "cli/bulk_rows.hpp"
+#include "cli/memo_field_store.hpp"
 #include "cli/import_index.hpp"
 #include "cli/iso_datetime.hpp"
 #include "cli/table_state.hpp"
@@ -216,6 +227,59 @@ namespace
         if (!line.empty() && line.back() == '\r')
             line.pop_back();
     }
+
+    // DELIM COMMA READS RFC 4180 CSV THROUGH THE READER IMPORT USES (AIF-206,
+    // 2026-12-15 PT). Before this IMPORTSQL split every physical line on every
+    // comma: a quoted "a, b" or a quoted cell holding a line break failed with
+    // "expected N column(s), found M", so no engine command could profile or
+    // load an ordinary quoted CSV (measured on Linux, data-formats lane, Phase
+    // 0). COMMA now takes one logical record at a time (csv::read_record joins
+    // the physical lines of a quoted line break with LF, so CRLF inside a cell
+    // arrives as LF, the IMPORT rule) and splits it with csv::split_line
+    // (quotes, doubled quotes, embedded commas). A UTF-8 BOM before the first
+    // header is dropped, as IMPORT does. PIPE and TAB feeds are NOT quoted
+    // formats in this house (the TPC-derived and Chinook bundles write raw
+    // text), so they keep the plain split, unchanged. Line numbers in messages
+    // are the PHYSICAL line a record starts on.
+    struct DelimitedReader
+    {
+        std::istream& in;
+        char delim;
+        std::size_t physicalLines = 0;
+
+        bool next(std::string& record, std::size_t& startLine)
+        {
+            if (delim == ',')
+            {
+                if (!csv::read_record(in, record))
+                    return false;
+                startLine = physicalLines + 1;
+                physicalLines += 1 + static_cast<std::size_t>(
+                    std::count(record.begin(), record.end(), '\n'));
+                return true;
+            }
+            if (!std::getline(in, record))
+                return false;
+            strip_trailing_cr(record);
+            startLine = ++physicalLines;
+            return true;
+        }
+
+        std::vector<std::string> split(const std::string& record, bool header = false) const
+        {
+            if (delim != ',')
+                return split_simple(record, delim);
+            std::vector<std::string> cols = csv::split_line(record);
+            if (header && !cols.empty() && cols[0].size() >= 3 &&
+                static_cast<unsigned char>(cols[0][0]) == 0xEF &&
+                static_cast<unsigned char>(cols[0][1]) == 0xBB &&
+                static_cast<unsigned char>(cols[0][2]) == 0xBF)
+            {
+                cols[0].erase(0, 3);
+            }
+            return cols;
+        }
+    };
 
     HeaderIssue analyze_header(const std::vector<std::string>& headers)
     {
@@ -421,17 +485,17 @@ namespace
             return result;
         }
 
+        DelimitedReader reader{in, delim};
         std::string headerLine;
-        if (!std::getline(in, headerLine))
+        std::size_t headerLineNumber = 0;
+        if (!reader.next(headerLine, headerLineNumber))
         {
             std::cout << "File is empty: " << filePath << "\n";
             result.ok = false;
             return result;
         }
 
-        strip_trailing_cr(headerLine);
-
-        result.headers = split_simple(headerLine, delim);
+        result.headers = reader.split(headerLine, true);
         result.headerColumnCount = result.headers.size();
         result.expectedColumns = result.headers.size();
 
@@ -453,15 +517,12 @@ namespace
         std::string line;
         std::size_t lineNumber = 1;
 
-        while (std::getline(in, line))
+        while (reader.next(line, lineNumber))
         {
-            ++lineNumber;
-            strip_trailing_cr(line);
-
             if (line.empty())
                 continue;
 
-            const std::vector<std::string> fields = split_simple(line, delim);
+            const std::vector<std::string> fields = reader.split(line);
             ++result.rowsChecked;
 
             if (fields.size() != result.expectedColumns)
@@ -751,8 +812,10 @@ namespace
             return;
         }
 
+        DelimitedReader reader{in, delim};
         std::string line;
-        if (!std::getline(in, line))
+        std::size_t headerLineNumber = 0;
+        if (!reader.next(line, headerLineNumber))
         {
             std::cout << "File is empty: " << filePath << "\n";
             return;
@@ -873,15 +936,12 @@ namespace
         }
 
         std::size_t lineNumber = 1;
-        while (std::getline(in, line))
+        while (reader.next(line, lineNumber))
         {
-            ++lineNumber;
-            strip_trailing_cr(line);
-
             if (line.empty())
                 continue;
 
-            const std::vector<std::string> fields = split_simple(line, delim);
+            const std::vector<std::string> fields = reader.split(line);
 
             if (fields.size() != scan.expectedColumns)
             {
@@ -1082,16 +1142,30 @@ namespace
                 }
                 for (std::size_t i = 0; i < row.values.size(); ++i)
                 {
+                    // MEMO TEXT GOES TO THE MEMO STORE (AIF-206, 2026-12-15 PT).
+                    // sink.set() put the cell's TEXT into an x64 memo's 8-byte
+                    // object-id slot, so every memo came back empty while the
+                    // command reported "Rows imported" and "writes memo text"
+                    // (measured on Linux at b92440a, also on the build before
+                    // the quoted-CSV change). store_user_value() is the call
+                    // IMPORT makes: it writes the text into the .dtx and the
+                    // object id into the slot, and passes every other field
+                    // straight to set(), which is all sink.set() did. A memo
+                    // forces the per-row path (bulk_rows.hpp), so the bulk
+                    // chunk never sees it.
+                    std::string store_err;
                     const bool ok = row.is_null[i]
                         ? sink.set_null(static_cast<int>(i + 1))
-                        : sink.set(static_cast<int>(i + 1), row.values[i]);
+                        : dottalk::cli::memo_field_store::store_user_value(
+                              area, static_cast<int>(i + 1), row.values[i], store_err);
                     if (!ok)
                     {
                         (void)sink.finish();
                         std::cout << "IMPORT: FAILED\n";
                         std::cout << "  Line " << row.lineNumber << ", column " << (i + 1)
                                   << " (" << scan.normalizedHeaders[i] << "): "
-                                  << (row.is_null[i] ? "NULL not stored" : "set() failed")
+                                  << (row.is_null[i] ? "NULL not stored"
+                                      : (store_err.empty() ? std::string("set() failed") : store_err))
                                   << " after " << written() << " row(s) were written\n";
                         return;
                     }

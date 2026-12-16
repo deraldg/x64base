@@ -35,6 +35,10 @@ namespace dottalkpp::import
         std::size_t maxIntegerDigits = 0;
         std::size_t maxDecimalDigits = 0;
         bool sawNegative = false;
+
+        // A value holding a line break (a quoted CSV cell) can only live in a
+        // memo: classify_profile answers LONGTEXT, proposed type M (AIF-206).
+        bool sawLineBreak = false;
     };
 
     bool is_integer_text(const std::string& s);
