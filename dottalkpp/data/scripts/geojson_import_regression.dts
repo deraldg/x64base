@@ -1,0 +1,100 @@
+; ============================================================
+; GeoJSON features into tables through the engine's own commands
+; (AIF-206 data formats lane, M4 step G1, 2026-12-16 PT; owner card
+; "Approve all, start G1", rulings G-a..G-g)
+;
+; WHAT IS NEW. IMPORTSQL FILE ... FORMAT GEOJSON|GEOJSONSEQ reads RFC 7946
+; features (a FeatureCollection or one Feature; GeoJSONSeq per RFC 8142, one
+; Feature per line, RS 0x1E prefix allowed) as rows and hands them to the
+; same mapping, pass one and row writer as JSON rows. One feature -> one
+; row: flat properties by key (G-c: nested refused), the feature "id" -> ID
+; (G-f), and the geometry as its own compact GeoJSON text in memo GEOMETRY
+; (G-a), numbers kept as written; a null geometry is NULL. Checks (G-e):
+; Feature/FeatureCollection shape, 2 or 3 numbers per position, closed
+; polygon rings, winding kept. WGS84 only: a crs member other than
+; CRS84/EPSG:4326 is refused (G-d). bbox is accepted and not stored; any
+; other extra member is refused (G-f). DDL CREATE ... SEED GEOJSON|GEOJSONSEQ
+; loads through it; IMPORTSQL SCHEMA proposes M for GEOMETRY.
+;
+; WHAT IS ASSERTED (GeojsonImportV1):
+;   GJ-T1  block: SEED GEOJSON of a 4-feature FeatureCollection, source
+;          bytes and SHA-256 (DATA/geojson_rows/* are -text)
+;   GJ_T2..T9 markers: row count, Point/LineString(3D)/Polygon text, id,
+;          properties, null Pop -> NULL, missing Pop blank, null geometry
+;          NULL with null properties blank
+;   GJ-T10 block: SEED GEOJSONSEQ (RS-prefixed) loads 2 rows
+;   GJ_T11 the number lexeme 1e2 is kept as written
+;   GJ-T12 block: six refusals (nested property, EPSG:3857 crs, open ring,
+;          extra member, bare geometry, one-number position)
+;   GJ_T13 none of the refused tables is left behind
+;   GJ-T14 block: IMPORTSQL SCHEMA proposes the fields and GEOMETRY M
+;
+; Disposable SANDBOX tables in dbf/sandbox/gjimport, removed with ERASE DIR
+; at both ends. Mints no catalog row.
+; ============================================================
+
+SET ECHO OFF
+STOP_ON_ERROR OFF
+
+WORKSPACE CLOSE ALL
+CLOSE ALL
+ERASE DIR dbf/sandbox/gjimport CONFIRM
+SET PATH DBF dbf/sandbox/gjimport
+SET PATH INDEXES indexes/sandbox
+SET PATH LMDB lmdb/sandbox
+
+FORMULA "GEOJSON-IMPORT-REGRESSION-BEGIN"
+
+SET PATH TMP dbf/sandbox/gjimport
+FORMULA "GJ-T1-BEGIN"
+DDL CREATE DBF X64 GJT.dbf FROM geojson_rows.schema.json OVERWRITE SEED GEOJSON geojson_rows/geojson_rows.geojson EMIT SIDECARS
+FORMULA "GJ-T1-END"
+SET PATH TMP tmp
+
+USE GJT
+? "GJ_T2_four_rows:" + (RECCOUNT() = 4)
+GOTO 1
+? "GJ_T3_point_text:" + (GEOMETRY = '{"type":"Point","coordinates":[-122.4194,37.7749]}')
+? "GJ_T4_id_and_properties:" + (TRIM(ID) = "sf" .AND. TRIM(NAME) = "San Francisco" .AND. POP = 815201 .AND. TRIM(NOTE) = "fog, often")
+GOTO 2
+? "GJ_T5_linestring_3d_text:" + (GEOMETRY = '{"type":"LineString","coordinates":[[-122.5,37.7],[-122.4,37.8,12.5]]}')
+? "GJ_T6_null_property_is_null:" + ISNULL(POP)
+GOTO 3
+? "GJ_T7_polygon_text:" + (GEOMETRY = '{"type":"Polygon","coordinates":[[[-122.5,37.7],[-122.4,37.7],[-122.4,37.8],[-122.5,37.7]]]}')
+? "GJ_T8_missing_property_blank:" + (EMPTY(POP) .AND. EMPTY(NOTE) .AND. TRIM(ID) = "park")
+GOTO 4
+? "GJ_T9_null_geometry_and_properties:" + (ISNULL(GEOMETRY) .AND. EMPTY(NAME) .AND. EMPTY(ID))
+CLOSE ALL
+
+SET PATH TMP dbf/sandbox/gjimport
+FORMULA "GJ-T10-BEGIN"
+DDL CREATE DBF X64 GJS.dbf FROM geojson_rows.schema.json OVERWRITE SEED GEOJSONSEQ geojson_rows/geojson_rows.geojsons
+FORMULA "GJ-T10-END"
+SET PATH TMP tmp
+USE GJS
+GOTO 2
+? "GJ_T11_number_lexeme_kept:" + (GEOMETRY = '{"type":"MultiPoint","coordinates":[[0,0],[1e2,-0.5]]}' .AND. TRIM(NAME) = "Beta")
+CLOSE ALL
+
+SET PATH TMP dbf/sandbox/gjimport
+FORMULA "GJ-T12-BEGIN"
+DDL CREATE DBF X64 GJB1.dbf FROM geojson_rows.schema.json SEED GEOJSON geojson_rows/geojson_bad_nested.geojson
+DDL CREATE DBF X64 GJB2.dbf FROM geojson_rows.schema.json SEED GEOJSON geojson_rows/geojson_bad_crs.geojson
+DDL CREATE DBF X64 GJB3.dbf FROM geojson_rows.schema.json SEED GEOJSON geojson_rows/geojson_bad_ring.geojson
+DDL CREATE DBF X64 GJB4.dbf FROM geojson_rows.schema.json SEED GEOJSON geojson_rows/geojson_bad_member.geojson
+DDL CREATE DBF X64 GJB5.dbf FROM geojson_rows.schema.json SEED GEOJSON geojson_rows/geojson_bad_bare.geojson
+DDL CREATE DBF X64 GJB6.dbf FROM geojson_rows.schema.json SEED GEOJSON geojson_rows/geojson_bad_position.geojson
+FORMULA "GJ-T12-END"
+SET PATH TMP tmp
+
+? "GJ_T13_refused_left_nothing:" + (.NOT. FILE("dbf/sandbox/gjimport/GJB1.dbf") .AND. .NOT. FILE("dbf/sandbox/gjimport/GJB2.dbf") .AND. .NOT. FILE("dbf/sandbox/gjimport/GJB3.dbf") .AND. .NOT. FILE("dbf/sandbox/gjimport/GJB4.dbf") .AND. .NOT. FILE("dbf/sandbox/gjimport/GJB5.dbf") .AND. .NOT. FILE("dbf/sandbox/gjimport/GJB6.dbf"))
+
+FORMULA "GJ-T14-BEGIN"
+IMPORTSQL SCHEMA geojson_rows/geojson_rows.geojson FORMAT GEOJSON
+FORMULA "GJ-T14-END"
+
+FORMULA "GEOJSON-IMPORT-REGRESSION-END"
+
+WORKSPACE CLOSE ALL
+CLOSE ALL
+ERASE DIR dbf/sandbox/gjimport CONFIRM

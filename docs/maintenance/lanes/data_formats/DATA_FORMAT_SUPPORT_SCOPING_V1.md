@@ -120,7 +120,10 @@ way found two SEED CSV defects (no memo attach; OK printed after a failed import
 | Phase 0 | gates G1-G3 (F-l); tools/xfmt skeleton (DONE) | G1-G3 measured on a live build |
 | M1 | CSV with memo text, both directions (BUILT PR 290; DDL refit 2026-12-16; TSV later) | fixture: long names (over 10, 128, 192/256 bytes), UTF-8, quotes, LF and CRLF, blank and unreadable memos, payloads around 64 KiB; publish-after-verify (F-i) |
 | M2 | JSON / NDJSON (BUILT 2026-12-16 in the engine: IMPORTSQL FORMAT, DDL SEED, EXPORT; xfmt json-in/out). Gap: a JSON array is parsed whole (SAX into text cells); NDJSON is per line | written equivalence rule (F-d) passes both ways |
-| M3..M6 | SQLite (plan and state: section 4a), GeoJSON, vCard, GEDCOM 5.5.1, one milestone each | each with its own written rule |
+| M3 | SQLite (DONE 2026-12-16; plan and state: section 4a) | SQLite equivalence rule v1 |
+| M4 | GeoJSON (plan and state: section 4b) | GeoJSON equivalence rule v1 |
+| M5..M6 | vCard, GEDCOM 5.5.1, one milestone each | each with its own written rule |
+| follow-up | binary-safe BLOB transfer, OI-094 (owner 2026-12-16: a distinct BLOB field type whose bytes live in the memo object store; header change needs a scope check first) | scoping note with rulings |
 | later | the long list (XLSX, ODS, XML family, GPX/KML, GeoPackage, Parquet/Arrow, finance, library, health, logs, legacy) | not scheduled; Shapefile and GDAL excluded for now (F-c) |
 
 ## 4a. M3 SQLite plan (owner approved 2026-12-16 PT, rulings S-a..S-f as recommended)
@@ -154,6 +157,38 @@ Rulings:
   readers cannot open it).
 - S-e Export never overwrites an existing table unless REPLACE; side file, then rename.
 - S-f The Cascade and Chinook generators stay as they are; moving them onto S2 is a later, separate ask.
+
+## 4b. M4 GeoJSON plan (owner approved 2026-12-16 PT, rulings G-a..G-g as recommended)
+
+Prior art in the tree: nothing spatial (no lat/lon, WKT or geometry code found by grep). Reused: the
+JSON row reader and mapping in src/cli/cmd_importsql.cpp (IMPORTSQL FORMAT JSON), the EXPORT JSON
+writer, DDL SEED/SCHEMA and the fixture-folder pattern (dottalkpp/data/json_rows/).
+Outside prior art (credited): RFC 7946 GeoJSON, RFC 8142 GeoJSON Text Sequences, and the GDAL
+GeoJSON and GeoJSONSeq drivers (properties become fields, geometry a column; GDAL also writes a
+top-level "name" member on a FeatureCollection, which ruling G-f refuses).
+
+Rulings:
+- G-a The geometry is kept as its own GeoJSON text in memo GEOMETRY (compact, numbers as written).
+  WKT can come later.
+- G-b No LON/LAT fields are made.
+- G-c Nested properties are refused, naming the feature and the property.
+- G-d WGS84 only: a "crs" member is refused unless it names CRS84 or EPSG:4326. No reprojection, no GDAL.
+- G-e Light checks: Feature/FeatureCollection shape, 2 or 3 numbers per position, closed polygon
+  rings. Winding is kept as written.
+- G-f The feature "id" goes into a field (ID). "bbox" is accepted and not stored (it can be
+  recomputed). Any other extra member is refused.
+- G-g Both FeatureCollection (.geojson) and GeoJSONSeq (one Feature per line, RS prefix allowed).
+
+Steps, one PR each, each with its own check:
+| Step | What | State |
+|---|---|---|
+| G1 | IMPORTSQL FILE ... FORMAT GEOJSON|GEOJSONSEQ (fourth row reader: a number-keeping JSON tree, the G checks, then the JSON rows mapping), IMPORTSQL SCHEMA profile (GEOMETRY proposed as M), DDL CREATE ... SEED GEOJSON|GEOJSONSEQ; spec GEOJSON_IMPORT (fixtures dottalkpp/data/geojson_rows/, schema geojson_rows.schema.json) | built 2026-12-16 |
+| G2 | EXPORT TO <file> GEOJSON|GEOJSONSEQ GEOMETRY <memo field> [ID <field>]; other fields as properties by the JSON value rules; block reads; spec GEOJSON_EXPORT | next |
+| G3 | xfmt geojson-in/out, GeoJSON equivalence rule v1 in tools/xfmt/README.md, self-check | after G2 |
+
+Gaps, stated: a FeatureCollection is parsed whole (GeoJSONSeq streams line by line); a numeric
+feature id needs an N field named ID (a C field refuses it, as for JSON); there are no spatial
+queries or indexes.
 
 ## 5. Name map (FMTMAP) and source store (FMTSRC) -- SUPERSEDED 2026-12-16
 

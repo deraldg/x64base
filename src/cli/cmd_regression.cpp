@@ -272,6 +272,7 @@ enum class RegressionValidator {
     SqliteSchemaV1,       // 2026-12-16 DDL SCHEMA FROM SQLITE (AIF-206 M3 S2)
     SqliteImportV1,       // 2026-12-16 IMPORTSQL FORMAT SQLITE + DDL SEED SQLITE (AIF-206 M3 S3)
     SqliteExportV1,       // 2026-12-16 EXPORT ... SQLITE TABLE (AIF-206 M3 S4)
+    GeojsonImportV1,      // 2026-12-16 IMPORTSQL/DDL SEED GEOJSON|GEOJSONSEQ (AIF-206 M4 G1)
     CnxVdiskV1,          // 2026-12-08 DEV-43 F7: CNX on the vdisk
     CnxAddtagV1,         // 2026-12-08 DEV-43 F8: ADDTAG on a built container
     CnxSeekV1,           // 2026-12-08 DEV-43 s9: keyed SEEK/INDEXSEEK under CNX
@@ -423,7 +424,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 171> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 172> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -1750,6 +1751,15 @@ constexpr std::array<RegressionSpec, 171> kRegressionSpecs{{
         false,
         RegressionValidator::SqliteExportV1,
         true    // EXPORT's result lines go through cli::cmdout (the routed channel)
+    },
+    {
+        "GEOJSON_IMPORT",
+        "geojson_import_regression.dts",
+        "GEOJSON FEATURES INTO TABLES (2026-12-16 PT, AIF-206 data formats lane M4 step G1; owner card 'Approve all, start G1', rulings G-a..G-g). IMPORTSQL FILE ... FORMAT GEOJSON|GEOJSONSEQ reads RFC 7946 features (a FeatureCollection or one Feature; GeoJSONSeq per RFC 8142, one Feature per line, a leading RS 0x1E allowed) as rows and hands them to the same mapping, pass one (all or nothing) and row writer as JSON rows. One feature is one row: flat properties by key (nested refused, G-c), the feature id into ID (G-f), and the geometry as its own compact GeoJSON text in memo GEOMETRY with every number kept as written (G-a); a null geometry is NULL. Checks (G-e): Feature/FeatureCollection shape, 2 or 3 numbers per position, closed polygon rings, winding kept as written. WGS84 only: a crs member other than CRS84/EPSG:4326 is refused, nothing is reprojected (G-d). bbox is accepted and not stored; any other extra member is refused (G-f). A FeatureCollection is parsed whole; GeoJSONSeq is read line by line. DDL CREATE ... SEED GEOJSON|GEOJSONSEQ loads through it with source_bytes and source_sha256; IMPORTSQL SCHEMA proposes M for GEOMETRY. GeojsonImportV1 grades ten true markers and four blocks by required lines: GJ-T1 SEED GEOJSON loads 4 features with the fixture's bytes and SHA-256 (DATA/geojson_rows/* are -text); GJ_T2..T9 row count, Point, 3D LineString and Polygon text, id and properties, null property NULL, missing property blank, null geometry NULL; GJ-T10 SEED GEOJSONSEQ (RS-prefixed) loads 2; GJ_T11 the lexeme 1e2 kept; GJ-T12 six refusals (nested property, EPSG:3857 crs, open ring, extra member, bare geometry, one-number position); GJ_T13 nothing left behind; GJ-T14 the SCHEMA proposal. Disposable SANDBOX tables in dbf/sandbox/gjimport removed with ERASE DIR at both ends; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::GeojsonImportV1,
+        false   // IMPORTSQL and DDL report on std::cout; markers are ? lines
     },
     {
         "CNX_VDISK",
@@ -8351,6 +8361,64 @@ bool validate_json_rows(const std::string& transcript)
     return true;
 }
 
+
+bool validate_geojson_import(const std::string& transcript)
+{
+    static constexpr std::array<const char*, 4> kT1 = {{
+        "IMPORT: OK",
+        "seeded_rows = 4",
+        "source_bytes = 709",
+        "source_sha256 = ccbbf46cc7c253311aa1318f0d2b373bb291d27c8097a407541ae2e0235f2176"
+    }};
+    static constexpr std::array<const char*, 4> kT10 = {{
+        "IMPORT: OK",
+        "seeded_rows = 2",
+        "source_bytes = 244",
+        "source_sha256 = 035be706ba02089415a4f0d883949781ce6b612e39d428c4c55d2bd3762d9b2e"
+    }};
+    static constexpr std::array<const char*, 7> kT12 = {{
+        "feature 1: property 'Tags' is a nested object, which is not supported (flat properties only, ruling G-c). Nothing was imported.",
+        "the crs names 'urn:ogc:def:crs:EPSG::3857'; only WGS84 longitude/latitude (CRS84, EPSG:4326) is taken, and nothing is reprojected (ruling G-d). Nothing was imported.",
+        "feature 1: a polygon ring is not closed (its first and last positions differ) (ruling G-e). Nothing was imported.",
+        "feature 1: a Feature member 'title' is not part of GeoJSON (RFC 7946); extra members are refused (ruling G-f). Nothing was imported.",
+        "the file is a bare Point; GeoJSON rows come from a Feature or a FeatureCollection. Nothing was imported.",
+        "feature 1: a position must be 2 or 3 numbers (longitude, latitude[, height]) (ruling G-e). Nothing was imported.",
+        "DDL CREATE DBF: SEED GEOJSON import did not finish (IMPORT: OK not reached); the new table was removed."
+    }};
+    static constexpr std::array<const char*, 7> kT14 = {{
+        "NAME  C(15)",
+        "POP  N(6,0)",
+        "NOTE  C(12)",
+        "ID  C(7)",
+        "GEOMETRY  M",
+        "Delimiter: GEOJSON",
+        "SCHEMA: OK"
+    }};
+    static constexpr std::array<const char*, 10> kMarkers = {{
+        "GJ_T2_four_rows",
+        "GJ_T3_point_text",
+        "GJ_T4_id_and_properties",
+        "GJ_T5_linestring_3d_text",
+        "GJ_T6_null_property_is_null",
+        "GJ_T7_polygon_text",
+        "GJ_T8_missing_property_blank",
+        "GJ_T9_null_geometry_and_properties",
+        "GJ_T11_number_lexeme_kept",
+        "GJ_T13_refused_left_nothing"
+    }};
+    if (!validate_true_marker_contract(transcript, "GEOJSON_IMPORT", "GJ_", kMarkers) ||
+        !require_lines_in_transcript_block(transcript, "GEOJSON_IMPORT", "GJ-T1", kT1) ||
+        !require_lines_in_transcript_block(transcript, "GEOJSON_IMPORT", "GJ-T10", kT10) ||
+        !require_lines_in_transcript_block(transcript, "GEOJSON_IMPORT", "GJ-T12", kT12) ||
+        !require_lines_in_transcript_block(transcript, "GEOJSON_IMPORT", "GJ-T14", kT14)) {
+        return false;
+    }
+    std::cout << "GEOJSON_IMPORT: PASS -- SEED GEOJSON and GEOJSONSEQ load features (properties, "
+                 "id, geometry text kept as written) through IMPORTSQL's gates, six kinds of bad "
+                 "input are refused, and SCHEMA proposes M for GEOMETRY (4 blocks, 10 markers).\n";
+    return true;
+}
+
 bool validate_sqlite_schema(const std::string& transcript)
 {
     static constexpr std::array<const char*, 16> kT1 = {{
@@ -10342,6 +10410,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_sqlite_import(transcript);
         case RegressionValidator::SqliteExportV1:
             return validate_sqlite_export(transcript);
+        case RegressionValidator::GeojsonImportV1:
+            return validate_geojson_import(transcript);
         case RegressionValidator::CnxVdiskV1:
             return validate_cnx_vdisk(transcript);
         case RegressionValidator::CnxAddtagV1:

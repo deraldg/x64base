@@ -30,6 +30,7 @@
 //   DDL CREATE DBF <out.dbf> FROM <schema.json> OVERWRITE
 //   DDL CREATE DBF <out.dbf> FROM <schema.json> SEED CSV <path.csv>
 //   DDL CREATE DBF <out.dbf> FROM <schema.json> SEED JSON|NDJSON <path>
+//   DDL CREATE DBF <out.dbf> FROM <schema.json> SEED GEOJSON|GEOJSONSEQ <path>
 //   DDL CREATE DBF <out.dbf> FROM <schema.json> SEED SQLITE <db> TABLE <table>
 //   DDL CREATE DBF <out.dbf> FROM <schema.json> SEED BLANK <n>
 //   DDL CREATE DBF <out.dbf> FROM <schema.json> EMIT SIDECARS
@@ -1133,7 +1134,7 @@ static int ddl_create_dbf_real(
     DbfFlavor          flavor,
     bool               overwrite,
     const fs::path&    seed_csv,
-    const std::string& seed_format,     // "CSV", "JSON" or "NDJSON" (AIF-206 M2)
+    const std::string& seed_format,     // "CSV", "JSON", "NDJSON", "GEOJSON", "GEOJSONSEQ" or "SQLITE TABLE t"
     uint32_t           seed_blank,
     const fs::path&    rejects_csv,
     bool               emit_sidecars)
@@ -1514,7 +1515,8 @@ static void print_ddl_usage()
         << "  DDL VALIDATE <schema.json> USING <validator.json>\n"
         << "  DDL CREATE DBF <out.dbf> FROM <schema.json> [OVERWRITE]\n"
         << "  DDL CREATE DBF <MSDOS|DBASE|FOX26|FOXPRO|VFP|X64> <out.dbf> FROM <schema.json> [OVERWRITE]\n"
-        << "      [SEED CSV <path.csv>] [SEED JSON|NDJSON <path>] [SEED SQLITE <db> TABLE <t>]\n"
+        << "      [SEED CSV <path.csv>] [SEED JSON|NDJSON|GEOJSON|GEOJSONSEQ <path>]\n"
+        << "      [SEED SQLITE <db> TABLE <t>]\n"
         << "      [SEED BLANK <n>]\n"
         << "      [EMIT SIDECARS]\n"
         << "  DDL DISPLAY FROM <schema.json> TO <table.dbf>\n"
@@ -1529,6 +1531,8 @@ static void print_ddl_usage()
         << "  - CREATE DBF ... OVERWRITE retires the old table's indexes, LMDB envs, memo store and journal.\n"
         << "  - EMIT SIDECARS writes companion schema/load/index metadata.\n"
         << "  - SEED JSON|NDJSON loads flat objects by key (IMPORTSQL FILE ... FORMAT).\n"
+        << "  - SEED GEOJSON|GEOJSONSEQ loads features: properties by key, id, and the\n"
+        << "    geometry as GeoJSON text into memo GEOMETRY (WGS84 only).\n"
         << "  - SEED SQLITE <db> TABLE <t> loads one SQLite table, columns by name\n"
         << "    (IMPORTSQL FILE ... FORMAT SQLITE TABLE <t>); load.json records the table.\n"
         << "  - SCHEMA FROM SQLITE writes schema_json_v1 for one SQLite table or view from its\n"
@@ -1709,10 +1713,12 @@ void cmd_DDL(xbase::DbArea& /*area*/, std::istringstream& iss) {
 
             if (tok == "SEED") {
                 const std::string mode_kw = up(read_word(iss));
-                if (mode_kw == "CSV" || mode_kw == "JSON" || mode_kw == "NDJSON") {
+                if (mode_kw == "CSV" || mode_kw == "JSON" || mode_kw == "NDJSON"
+                    || mode_kw == "GEOJSON" || mode_kw == "GEOJSONSEQ") {
                     // AIF-206 M2: SEED JSON / NDJSON load through IMPORTSQL FILE
                     // ... FORMAT JSON|NDJSON, with the same checks, removal on
-                    // failure and source identity as SEED CSV.
+                    // failure and source identity as SEED CSV. M4 G1 adds
+                    // GEOJSON / GEOJSONSEQ the same way (rulings G-a..G-g).
                     seed_format = mode_kw;
                     seed_csv_raw = read_pathish(iss);
                     continue;
@@ -1744,7 +1750,7 @@ void cmd_DDL(xbase::DbArea& /*area*/, std::istringstream& iss) {
                     seed_blank = (uint32_t)std::stoul(n);
                     continue;
                 } else {
-                    std::cout << "DDL CREATE DBF: expected CSV, JSON, NDJSON, SQLITE or BLANK after SEED\n";
+                    std::cout << "DDL CREATE DBF: expected CSV, JSON, NDJSON, GEOJSON, GEOJSONSEQ, SQLITE or BLANK after SEED\n";
                     return;
                 }
             }
