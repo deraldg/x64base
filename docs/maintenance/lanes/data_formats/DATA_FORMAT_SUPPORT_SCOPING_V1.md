@@ -234,6 +234,13 @@ CARD column (an unknown key is refused, as for JSON). EXPORT writes PARAMS as st
 parameter forms (TYPE=pref, TYPE=INTERNET) are not rewritten for 4.0; a CRLF inside a value comes
 back as one line break.
 
+Owner ruling 2026-12-16 PT ("refuse"): IMPORTSQL FILE with a target, and so every DDL SEED format,
+refuses the whole load when a text value is longer than its C field, naming the line, column and
+field; width counts bytes, trailing spaces do not (src/cli/cmd_importsql.cpp; spec IMPORTSQL_CSV
+IQ_T9/T10). Found by xfmt vcard-in: a 90-byte FN was stored in CARD.FN C(80) cut short with
+IMPORT: OK. The store gate (field_store_validation) still truncates for REPLACE, and the plain
+IMPORT command is unchanged.
+
 ## 5. Name map (FMTMAP) and source store (FMTSRC) -- SUPERSEDED 2026-12-16
 
 Not built. The DDL sidecars hold the same facts (section 2 amendment). The proposal is kept below

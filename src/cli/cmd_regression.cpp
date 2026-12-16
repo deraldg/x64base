@@ -1713,7 +1713,7 @@ constexpr std::array<RegressionSpec, 176> kRegressionSpecs{{
     {
         "IMPORTSQL_CSV",
         "importsql_csv_quoted_regression.dts",
-        "IMPORTSQL READS QUOTED CSV AND STORES MEMO TEXT (2026-12-15 PT, AIF-206 data formats lane, found planning the CSV round trip through the engine's own commands). Two defects. IMPORTSQL split every physical line on every delimiter and ignored quotes, so a quoted \"Smith, Jane\" or a quoted cell holding a line break failed with 'expected N column(s), found M' and no engine command could profile or load an ordinary quoted CSV; DELIM COMMA now reads through the reader IMPORT uses (src/cli/csv.cpp read_record and split_line: quotes, doubled quotes, embedded commas, line breaks joined with LF, a UTF-8 BOM before the header dropped), while PIPE and TAB keep the plain split because a quote there is data. And IMPORTSQL FILE put a memo cell's text into the x64 memo's 8-byte object-id slot, so every memo read back empty while it reported 'Rows imported' (measured on the build before this change with a plain pipe feed); it now stores the text through memo_field_store::store_user_value, the call IMPORT makes. IMPORTSQL SCHEMA also proposes M for a column whose values hold a line break. ImportsqlCsvQuotedV1 grades seven true markers and one exact block: three rows land (IQ_T1); an embedded comma stays in its cell (T2); the quoted line break lands in the memo, LEN 17 with LF inside (T3); a doubled quote decodes to one (T4); a plain memo cell is stored (T5, the id-slot defect); an empty quoted cell is blank (T6); PIPE keeps a quote as data (T7); IMPORTSQL SCHEMA on the quoted file proposes CUSTOMER_NAME C and NOTES M (IQ-T8). Negative control on the pre-change build: IQ_T1..T6 .F., T7 held, IQ-T8 'SCHEMA: FAILED'. Disposable SANDBOX IQT and IQP erased at both ends; reads DATA/importsql_csv_quoted.csv and DATA/importsql_pipe_quote.psv; mints no catalog row. Explicit-run until soaked.",
+        "IMPORTSQL READS QUOTED CSV AND STORES MEMO TEXT (2026-12-15 PT, AIF-206 data formats lane, found planning the CSV round trip through the engine's own commands). Two defects. IMPORTSQL split every physical line on every delimiter and ignored quotes, so a quoted \"Smith, Jane\" or a quoted cell holding a line break failed with 'expected N column(s), found M' and no engine command could profile or load an ordinary quoted CSV; DELIM COMMA now reads through the reader IMPORT uses (src/cli/csv.cpp read_record and split_line: quotes, doubled quotes, embedded commas, line breaks joined with LF, a UTF-8 BOM before the header dropped), while PIPE and TAB keep the plain split because a quote there is data. And IMPORTSQL FILE put a memo cell's text into the x64 memo's 8-byte object-id slot, so every memo read back empty while it reported 'Rows imported' (measured on the build before this change with a plain pipe feed); it now stores the text through memo_field_store::store_user_value, the call IMPORT makes. IMPORTSQL SCHEMA also proposes M for a column whose values hold a line break. ImportsqlCsvQuotedV1 grades seven true markers and one exact block: three rows land (IQ_T1); an embedded comma stays in its cell (T2); the quoted line break lands in the memo, LEN 17 with LF inside (T3); a doubled quote decodes to one (T4); a plain memo cell is stored (T5, the id-slot defect); an empty quoted cell is blank (T6); PIPE keeps a quote as data (T7); IMPORTSQL SCHEMA on the quoted file proposes CUSTOMER_NAME C and NOTES M (IQ-T8). Negative control on the pre-change build: IQ_T1..T6 .F., T7 held, IQ-T8 'SCHEMA: FAILED'. ADDED 2026-12-16 PT (owner ruling 'refuse', found by xfmt vcard-in, where DDL SEED stored a 90-byte FN in CARD.FN C(80) cut short and said OK): a text value longer than its C field refuses the whole load, naming line, column and field, because the store gate keeps REPLACE's truncate-to-width; width is bytes, trailing spaces do not count. IQ_T9 loads the quoted file into CUSTOMER_NAME C(10) ('Smith, Jane' is 11 bytes): no row lands and the validator requires the exact refusal line; IQ_T10/T10B load it into C(11): the value fits exactly. Negative control, development 48c7b884 (Linux): IQ_T9 .F. (the load was not refused). Disposable SANDBOX IQT, IQP, IQW and IQX erased at both ends; reads DATA/importsql_csv_quoted.csv and DATA/importsql_pipe_quote.psv; mints no catalog row. Explicit-run until soaked.",
         false,
         false,
         RegressionValidator::ImportsqlCsvQuotedV1,
@@ -8295,23 +8295,36 @@ bool validate_importsql_csv_quoted(const std::string& transcript)
         "NOTES  M",
         "SCHEMA: OK"
     }};
-    static constexpr std::array<const char*, 7> kMarkers = {{
+    static constexpr std::array<const char*, 10> kMarkers = {{
         "IQ_T1_three_rows",
         "IQ_T2_embedded_comma",
         "IQ_T3_line_break_memo",
         "IQ_T4_doubled_quote",
         "IQ_T5_plain_memo_stored",
         "IQ_T6_empty_quoted_blank",
-        "IQ_T7_pipe_quote_is_data"
+        "IQ_T7_pipe_quote_is_data",
+        "IQ_T9_long_text_refused",
+        "IQ_T10_exact_width_fits",
+        "IQ_T10B_exact_width_value"
     }};
     if (!validate_true_marker_contract(transcript, "IMPORTSQL_CSV", "IQ_", kMarkers) ||
         !require_exact_transcript_block(transcript, "IMPORTSQL_CSV", "IQ-T8", kT8)) {
         return false;
     }
+    // IQ_T9's refusal names the line, column and field (owner ruling 2026-12-16 PT).
+    static const char* kT9 =
+        "Line 2, column 2 (CUSTOMER_NAME -> field CUSTOMER_NAME): the text is 11 bytes and "
+        "field CUSTOMER_NAME holds 10 (C); a value is never stored cut short: \"Smith, Jane\". "
+        "Nothing was imported.";
+    if (transcript.find(kT9) == std::string::npos) {
+        std::cout << "IMPORTSQL_CSV: FAIL -- IQ_T9 refusal line missing; expected:\n  " << kT9 << "\n";
+        return false;
+    }
     std::cout << "IMPORTSQL_CSV: PASS -- DELIM COMMA reads quoted cells, doubled quotes, "
                  "embedded commas and line breaks; memo cells are stored as memo text; PIPE "
-                 "keeps a quote as data; SCHEMA proposes M for a line-break column "
-                 "(1 exact block, 7 markers).\n";
+                 "keeps a quote as data; SCHEMA proposes M for a line-break column; a text value "
+                 "longer than its C field refuses the load (1 exact block, 1 refusal line, "
+                 "10 markers).\n";
     return true;
 }
 

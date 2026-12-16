@@ -27,6 +27,12 @@
 ;   IQ_T7  PIPE keeps a quote as data (DATA/importsql_pipe_quote.psv)
 ;   IQ-T8  exact block: IMPORTSQL SCHEMA on the quoted file proposes
 ;          CUSTOMER_NAME C and NOTES M
+;   IQ_T9  a text value longer than its C field refuses the whole load
+;          (owner ruling 2026-12-16 PT, "refuse"; found by xfmt vcard-in:
+;          DDL SEED stored a 90-byte FN in C(80) cut short and said OK).
+;          "Smith, Jane" is 11 bytes and IQW.CUSTOMER_NAME is C(10): no row
+;          lands, and the refusal names line, column and field (validator)
+;   IQ_T10 the same file into C(11): the 11-byte value fits exactly, 3 rows
 ;
 ; Disposable SANDBOX tables IQT and IQP, erased at both ends. Mints no
 ; catalog row.
@@ -41,6 +47,8 @@ SET PATH LMDB lmdb/sandbox
 WORKSPACE CLOSE ALL
 ERASE IQT CONFIRM
 ERASE IQP CONFIRM
+ERASE IQW CONFIRM
+ERASE IQX CONFIRM
 
 FORMULA "IMPORTSQL-CSV-QUOTED-REGRESSION-BEGIN"
 
@@ -71,8 +79,26 @@ FORMULA "IQ-T8-BEGIN"
 IMPORTSQL SCHEMA importsql_csv_quoted.csv DELIM COMMA
 FORMULA "IQ-T8-END"
 
+CREATE X64 IQW (ID N(4,0), CUSTOMER_NAME C(10), NOTES M)
+CLOSE
+USE IQW
+IMPORTSQL FILE importsql_csv_quoted.csv TO IQW DELIM COMMA
+? "IQ_T9_long_text_refused:" + (RECCOUNT() = 0)
+CLOSE ALL
+
+CREATE X64 IQX (ID N(4,0), CUSTOMER_NAME C(11), NOTES M)
+CLOSE
+USE IQX
+IMPORTSQL FILE importsql_csv_quoted.csv TO IQX DELIM COMMA
+? "IQ_T10_exact_width_fits:" + (RECCOUNT() = 3)
+GOTO 1
+? "IQ_T10B_exact_width_value:" + (CUSTOMER_NAME = "Smith, Jane")
+CLOSE ALL
+
 WORKSPACE CLOSE ALL
 ERASE IQT CONFIRM
 ERASE IQP CONFIRM
+ERASE IQW CONFIRM
+ERASE IQX CONFIRM
 
 FORMULA "IMPORTSQL-CSV-QUOTED-REGRESSION-END"

@@ -1917,6 +1917,33 @@ namespace
                     // that guess stored 'T'/'F' in a C(1) field, so WHERE x = 'N' matched nothing.
                     // Width and the other field rules are still checked by the store gate below.
                     value = fields[i];
+                    // A C field never stores a value cut short (owner ruling 2026-12-16 PT,
+                    // "refuse"): the store gate below keeps REPLACE's truncate-to-width
+                    // behaviour, so an import checks the width itself and refuses the whole
+                    // load, naming the row and field, as it does for a numeric overflow.
+                    // Width is in bytes (UTF-8); trailing spaces are padding and do not count.
+                    if (t == 'C')
+                    {
+                        std::size_t used = value.size();
+                        while (used > 0 && value[used - 1] == ' ')
+                            --used;
+                        if (used > static_cast<std::size_t>(fd.length))
+                        {
+                            std::string shown = value.substr(0, used);
+                            if (shown.size() > 60)
+                                shown = shown.substr(0, 57) + "...";
+                            std::cout << "IMPORT: REFUSED\n";
+                            std::cout << "  Line " << lineNumber
+                                      << ", column " << (i + 1)
+                                      << " (" << scan.normalizedHeaders[i] << " -> field "
+                                      << fd.name << "): the text is " << used
+                                      << " bytes and field " << fd.name << " holds "
+                                      << static_cast<unsigned>(fd.length)
+                                      << " (C); a value is never stored cut short: \""
+                                      << shown << "\". Nothing was imported.\n";
+                            return;
+                        }
+                    }
                 }
                 else if (!convert_field_value(fields[i], scan.profiles[i], value, error))
                 {
