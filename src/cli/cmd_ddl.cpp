@@ -30,6 +30,7 @@
 //   DDL CREATE DBF <out.dbf> FROM <schema.json> OVERWRITE
 //   DDL CREATE DBF <out.dbf> FROM <schema.json> SEED CSV <path.csv>
 //   DDL CREATE DBF <out.dbf> FROM <schema.json> SEED JSON|NDJSON <path>
+//   DDL CREATE DBF <out.dbf> FROM <schema.json> SEED SQLITE <db> TABLE <table>
 //   DDL CREATE DBF <out.dbf> FROM <schema.json> SEED BLANK <n>
 //   DDL CREATE DBF <out.dbf> FROM <schema.json> EMIT SIDECARS
 //   DDL DISPLAY FROM <schema.json> TO <table.dbf>
@@ -1220,8 +1221,13 @@ static int ddl_create_dbf_real(
             rows_written += seed_blank;
         } else if (!seed_csv.empty()) {
             if (!file_exists(seed_csv)) {
-                std::cout << "DDL CREATE DBF: SEED " << seed_format << " failed: cannot open " << seed_format << ": "
-                          << s8(seed_csv) << "\n";
+                // AIF-206 M3 (found by SQLITE_IMPORT, 2026-12-16): the empty
+                // table was already written above; a missing source left it
+                // behind. Remove it, as every other refused SEED does.
+                std::error_code ec;
+                fs::remove(out_dbf, ec);
+                std::cout << "DDL CREATE DBF: SEED " << seed_format << " source not found: "
+                          << s8(seed_csv) << "; the new table was removed.\n";
                 return 1;
             }
             // OI-087 (2026-12-15, dogfood): SEED CSV is IMPORTSQL FILE ... DELIM
@@ -1346,7 +1352,12 @@ static int ddl_create_dbf_real(
 
         json source = json::object();
         if (!seed_csv.empty()) {
-            source["type"] = seed_format;
+            if (seed_format.rfind("SQLITE TABLE ", 0) == 0) {
+                source["type"] = "SQLITE";
+                source["table"] = seed_format.substr(13);
+            } else {
+                source["type"] = seed_format;
+            }
             source["path"] = s8(seed_csv);
             // AIF-206: the source's identity, so a later reader can tell
             // whether the file it has is the one that was loaded. Hashed in
@@ -1503,7 +1514,8 @@ static void print_ddl_usage()
         << "  DDL VALIDATE <schema.json> USING <validator.json>\n"
         << "  DDL CREATE DBF <out.dbf> FROM <schema.json> [OVERWRITE]\n"
         << "  DDL CREATE DBF <MSDOS|DBASE|FOX26|FOXPRO|VFP|X64> <out.dbf> FROM <schema.json> [OVERWRITE]\n"
-        << "      [SEED CSV <path.csv>] [SEED JSON|NDJSON <path>] [SEED BLANK <n>]\n"
+        << "      [SEED CSV <path.csv>] [SEED JSON|NDJSON <path>] [SEED SQLITE <db> TABLE <t>]\n"
+        << "      [SEED BLANK <n>]\n"
         << "      [EMIT SIDECARS]\n"
         << "  DDL DISPLAY FROM <schema.json> TO <table.dbf>\n"
         << "  DDL SCHEMA FROM SQLITE <db> TABLE <table> TO <schema.json> [OVERWRITE]\n"
@@ -1517,6 +1529,8 @@ static void print_ddl_usage()
         << "  - CREATE DBF ... OVERWRITE retires the old table's indexes, LMDB envs, memo store and journal.\n"
         << "  - EMIT SIDECARS writes companion schema/load/index metadata.\n"
         << "  - SEED JSON|NDJSON loads flat objects by key (IMPORTSQL FILE ... FORMAT).\n"
+        << "  - SEED SQLITE <db> TABLE <t> loads one SQLite table, columns by name\n"
+        << "    (IMPORTSQL FILE ... FORMAT SQLITE TABLE <t>); load.json records the table.\n"
         << "  - SCHEMA FROM SQLITE writes schema_json_v1 for one SQLite table or view from its\n"
         << "    DECLARED types (no guessing from values); an unmapped type or a BLOB column is\n"
         << "    refused by name. Fields keep the column name as source_name. The database is\n"
@@ -1702,6 +1716,25 @@ void cmd_DDL(xbase::DbArea& /*area*/, std::istringstream& iss) {
                     seed_format = mode_kw;
                     seed_csv_raw = read_pathish(iss);
                     continue;
+                } else if (mode_kw == "SQLITE") {
+                    // AIF-206 M3 S3: SEED SQLITE <db> TABLE <t> loads through
+                    // IMPORTSQL FILE ... FORMAT SQLITE TABLE <t>. The format
+                    // string carries the table so every SEED message and the
+                    // IMPORTSQL arguments name it.
+                    seed_csv_raw = read_pathish(iss);
+                    const std::string table_kw = up(read_word(iss));
+                    const std::string sqlite_table = read_pathish(iss);
+                    if (seed_csv_raw.empty() || table_kw != "TABLE" || sqlite_table.empty()) {
+                        std::cout << "DDL CREATE DBF: expected SEED SQLITE <db> TABLE <table>\n";
+                        return;
+                    }
+                    if (sqlite_table.find(' ') != std::string::npos) {
+                        std::cout << "DDL CREATE DBF: SEED SQLITE table name holds a space, which "
+                                     "IMPORTSQL FILE cannot read; nothing was written.\n";
+                        return;
+                    }
+                    seed_format = "SQLITE TABLE " + sqlite_table;
+                    continue;
                 } else if (mode_kw == "BLANK") {
                     const std::string n = read_word(iss);
                     if (!is_digits(n)) {
@@ -1711,7 +1744,7 @@ void cmd_DDL(xbase::DbArea& /*area*/, std::istringstream& iss) {
                     seed_blank = (uint32_t)std::stoul(n);
                     continue;
                 } else {
-                    std::cout << "DDL CREATE DBF: expected CSV, JSON, NDJSON or BLANK after SEED\n";
+                    std::cout << "DDL CREATE DBF: expected CSV, JSON, NDJSON, SQLITE or BLANK after SEED\n";
                     return;
                 }
             }
