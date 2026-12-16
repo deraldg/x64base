@@ -271,6 +271,7 @@ enum class RegressionValidator {
     JsonRowsV1,           // 2026-12-16 IMPORTSQL/DDL SEED/EXPORT JSON and NDJSON rows (AIF-206 M2)
     SqliteSchemaV1,       // 2026-12-16 DDL SCHEMA FROM SQLITE (AIF-206 M3 S2)
     SqliteImportV1,       // 2026-12-16 IMPORTSQL FORMAT SQLITE + DDL SEED SQLITE (AIF-206 M3 S3)
+    SqliteExportV1,       // 2026-12-16 EXPORT ... SQLITE TABLE (AIF-206 M3 S4)
     CnxVdiskV1,          // 2026-12-08 DEV-43 F7: CNX on the vdisk
     CnxAddtagV1,         // 2026-12-08 DEV-43 F8: ADDTAG on a built container
     CnxSeekV1,           // 2026-12-08 DEV-43 s9: keyed SEEK/INDEXSEEK under CNX
@@ -422,7 +423,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 170> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 171> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -1740,6 +1741,15 @@ constexpr std::array<RegressionSpec, 170> kRegressionSpecs{{
         false,
         RegressionValidator::SqliteImportV1,
         false   // IMPORTSQL and DDL report on std::cout; markers are ? lines
+    },
+    {
+        "SQLITE_EXPORT",
+        "sqlite_export_regression.dts",
+        "EXPORT ... SQLITE TABLE <t> [REPLACE] (2026-12-16 PT, AIF-206 data formats lane M3 step S4; owner-approved plan with rulings S-a..S-f). EXPORT writes ONE table of a SQLite database (S-a), creating the database if it is missing. Each x64 field gets one declared type chosen so DDL SCHEMA FROM SQLITE maps it back (S-b): C/V(n) VARCHAR(n), M TEXT, I INTEGER, B DOUBLE, N/F(l,d) DECIMAL(l-2,d), Y DECIMAL(17,4), L BOOLEAN, D DATE, T DATETIME; a field type with no rule is refused by name before anything is opened. The table is plain, not STRICT (S-d). Memo fields export their TEXT through the strict reader; a blank number, date, logical or datetime and an x64 NULL are SQL NULL (S-c); C text loses only its pad spaces; L is 1/0; D is 'YYYY-MM-DD' and T 'YYYY-MM-DD hh:mm:ss' (UTC, as stored). One prepared INSERT per row, all in one BEGIN IMMEDIATE transaction; rows come through the shared block reader, row by row when SET FILTER is active. S-e: an existing table is refused unless REPLACE, a view is never replaced, and every refusal leaves the database as it was (a new database is built under a side name <db>.exporting and renamed into place; an existing one is rolled back). SqliteExportV1 grades six blocks by required lines and five true markers: SE-T1 a 3-row export to a new database; SE-T2 the CREATE TABLE text and per-row storage classes (NULLs, integer booleans, ISO text, real 12.5, a 17-byte memo); SE-T7 DDL SCHEMA FROM SQLITE of the export gives the source's x64 types back; SE_T3..T6 SEED SQLITE of the export gives the same values back, NULLs as NULLs and an empty memo as an empty memo; SE-T8 F and Y fields into the EXISTING database as a second table (a binary Y written as 0 by the engine after a REPLACE on its row exports 0); SE-T9 refusals (table exists without REPLACE, a view, SQLITE without TABLE), REPLACE, and a SET FILTER export of one row; SE-T10 the filtered database holds row 3 only and the refused database still holds 3 rows and 3 objects; SE_T10 no file created by a refusal and no side file left. The source table is itself loaded from SQLite with S2 and S3; the fixture database is built in the script with SQLITE EXEC (no binary in the tree). Disposable files in dbf/sandbox/sqlexport removed with ERASE DIR at both ends; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::SqliteExportV1,
+        true    // EXPORT's result lines go through cli::cmdout (the routed channel)
     },
     {
         "CNX_VDISK",
@@ -8484,6 +8494,67 @@ bool validate_sqlite_import(const std::string& transcript)
     return true;
 }
 
+bool validate_sqlite_export(const std::string& transcript)
+{
+    static constexpr std::array<const char*, 1> kT1 = {{
+        "Exported 3 records to dbf/sandbox/sqlexport/out.sqlite (SQLite table people)"
+    }};
+    static constexpr std::array<const char*, 5> kT2 = {{
+        "CREATE TABLE \"people\" (\"PERSON_ID\" INTEGER, \"name\" VARCHAR(30), \"amt\" DECIMAL(10,2), \"born\" DATE, \"seen\" DATETIME, \"ok\" BOOLEAN, \"notes\" TEXT, \"score\" DOUBLE)",
+        "integer,text,real,text,text,integer,text,real",
+        "integer,null,null,null,null,integer,null,null",
+        "integer,text,integer,text,null,null,text,real",
+        "12.5|2001-02-03|2009-01-01 10:20:30|1|17"
+    }};
+    static constexpr std::array<const char*, 8> kT7 = {{
+        "PERSON_ID I  <- PERSON_ID INTEGER",
+        "name C(30)  <- name VARCHAR(30)",
+        "amt N(12,2)  <- amt DECIMAL(10,2)",
+        "born D  <- born DATE",
+        "seen T  <- seen DATETIME",
+        "ok L  <- ok BOOLEAN",
+        "notes M  <- notes TEXT",
+        "score B  <- score DOUBLE"
+    }};
+    static constexpr std::array<const char*, 4> kT8 = {{
+        "Exported 2 records to dbf/sandbox/sqlexport/out.sqlite (SQLite table fy)",
+        "CREATE TABLE \"fy\" (\"K\" INTEGER, \"F1\" DECIMAL(8,3), \"Y1\" DECIMAL(17,4))",
+        "1:1.5:3.25",
+        "2:NULL:0"
+    }};
+    static constexpr std::array<const char*, 5> kT9 = {{
+        "EXPORT: table 'people' already exists in dbf/sandbox/sqlexport/out.sqlite (add REPLACE). Nothing was exported.",
+        "EXPORT: 'v_people' is a view in dbf/sandbox/sqlexport/out.sqlite; REPLACE replaces tables only. Nothing was exported.",
+        "EXPORT: SQLITE needs a table: EXPORT [TO] <db> SQLITE TABLE <name> [REPLACE]. Nothing was exported.",
+        "Exported 3 records to dbf/sandbox/sqlexport/out.sqlite (SQLite table people)",
+        "Exported 1 records to dbf/sandbox/sqlexport/one.sqlite (SQLite table one)"
+    }};
+    static constexpr std::array<const char*, 2> kT10 = {{
+        "3/Smith, Jane",
+        "after 3 rows, 3 objects"
+    }};
+    static constexpr std::array<const char*, 5> kMarkers = {{
+        "SE_T3_same_rows",
+        "SE_T4_row1_same",
+        "SE_T5_nulls_back",
+        "SE_T6_row3_same",
+        "SE_T10_nothing_left"
+    }};
+    if (!validate_true_marker_contract(transcript, "SQLITE_EXPORT", "SE_", kMarkers) ||
+        !require_lines_in_transcript_block(transcript, "SQLITE_EXPORT", "SE-T1", kT1) ||
+        !require_lines_in_transcript_block(transcript, "SQLITE_EXPORT", "SE-T2", kT2) ||
+        !require_lines_in_transcript_block(transcript, "SQLITE_EXPORT", "SE-T7", kT7) ||
+        !require_lines_in_transcript_block(transcript, "SQLITE_EXPORT", "SE-T8", kT8) ||
+        !require_lines_in_transcript_block(transcript, "SQLITE_EXPORT", "SE-T9", kT9) ||
+        !require_lines_in_transcript_block(transcript, "SQLITE_EXPORT", "SE-T10", kT10)) {
+        return false;
+    }
+    std::cout << "SQLITE_EXPORT: PASS -- EXPORT ... SQLITE TABLE writes declared types that map "
+                 "back, NULL for blanks, memo text, a second table into an existing database, "
+                 "and refuses without changing the database (6 blocks, 5 markers).\n";
+    return true;
+}
+
 bool validate_export_memo_text(const std::string& transcript)
 {
     static constexpr std::array<const char*, 1> kT5 = {{
@@ -10269,6 +10340,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_sqlite_schema(transcript);
         case RegressionValidator::SqliteImportV1:
             return validate_sqlite_import(transcript);
+        case RegressionValidator::SqliteExportV1:
+            return validate_sqlite_export(transcript);
         case RegressionValidator::CnxVdiskV1:
             return validate_cnx_vdisk(transcript);
         case RegressionValidator::CnxAddtagV1:

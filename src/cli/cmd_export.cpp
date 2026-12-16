@@ -24,6 +24,8 @@
 //   EXPORT USAGE
 //   EXPORT [TO] <file> [CSV|PIPE|SDF|JSON|NDJSON] [MEMO TEXT]
 //   EXPORT <open-area-token> TO <file> [CSV|PIPE|SDF|JSON|NDJSON] [MEMO TEXT]
+//   EXPORT [TO] <db> SQLITE TABLE <name> [REPLACE]
+//   EXPORT <open-area-token> TO <db> SQLITE TABLE <name> [REPLACE]
 //
 // notes:
 //   EXPORT [TO] <file> writes the current table to the named file.
@@ -48,6 +50,12 @@
 //   keys are the field names, N/F/I/B/Y numbers, L true/false, D "YYYY-MM-DD",
 //   C trimmed text, M memo text (JSON implies MEMO TEXT), NULL -> null, a
 //   blank number/date/logical -> key left out. Same block reads, same all-or-nothing side file as MEMO TEXT.
+//   SQLITE TABLE <name> (AIF-206 M3 S4) writes one table of a SQLite database
+//   (created if missing): declared types DDL SCHEMA FROM SQLITE maps back, a
+//   plain (not STRICT) table, memo text, blank number/date/logical/datetime and
+//   NULL -> SQL NULL, one prepared INSERT per row in one transaction. An
+//   existing table is refused unless REPLACE; any refusal leaves the database
+//   as it was (new file: side file + rename; existing file: rollback).
 //
 // risk:
 //   reads_table_records: yes
@@ -83,6 +91,7 @@
 #include "cli/workarea_cursor_restore.hpp"
 #include "cli/bulk_source.hpp"
 #include "cli/memo_display.hpp"
+#include "cli/export_sqlite.hpp"
 #include <nlohmann/json.hpp>
 
 using namespace xbase;
@@ -729,6 +738,41 @@ void cmd_EXPORT(DbArea& a, std::istringstream& iss) {
     std::vector<std::string> toks;
     for (std::string t; iss >> t; ) toks.push_back(t);
 
+    // SQLITE TABLE <t> [REPLACE] (AIF-206 M3 step S4): the file is a SQLite
+    // database and <t> the table to write. TYPE before SQLITE is accepted
+    // (the plan's spelling). Memo fields always export their text.
+    bool sqlite_out = false;
+    bool sqlite_replace = false;
+    std::string sqlite_table;
+    {
+        std::vector<std::string> t2 = toks;
+        bool rep = false;
+        if (!t2.empty() && export_upper(t2.back()) == "REPLACE") { rep = true; t2.pop_back(); }
+        if (t2.size() >= 3 && export_upper(t2[t2.size() - 2]) == "TABLE" &&
+            export_upper(t2[t2.size() - 3]) == "SQLITE") {
+            sqlite_table = t2.back();
+            if (sqlite_table.size() >= 2 &&
+                (sqlite_table.front() == '"' || sqlite_table.front() == '\'') &&
+                sqlite_table.back() == sqlite_table.front())
+                sqlite_table = sqlite_table.substr(1, sqlite_table.size() - 2);
+            t2.resize(t2.size() - 3);
+            if (!t2.empty() && export_upper(t2.back()) == "TYPE") t2.pop_back();
+            toks = std::move(t2);
+            sqlite_out = true;
+            sqlite_replace = rep;
+        } else if (!t2.empty() && export_upper(t2.back()) == "SQLITE") {
+            cli::cmdout::print_prefixed_message(
+                "EXPORT", dottalk::helpdata::MessageId::ExportErrorDetailText,
+                {{"detail", "SQLITE needs a table: EXPORT [TO] <db> SQLITE TABLE <name> [REPLACE]. Nothing was exported."}});
+            return;
+        }
+    }
+    auto run_export = [&](xbase::DbArea& area, const std::string& dest, ExportFormat format,
+                          bool restore, bool memo) {
+        if (sqlite_out) (void)cli_export::export_area_to_sqlite(area, dest, sqlite_table, sqlite_replace, restore);
+        else (void)export_area_to_file(area, dest, format, restore, memo);
+    };
+
     // MEMO TEXT (opt-in) may come before or after the format keyword.
     bool memo_text = false;
     auto take_memo_text = [&]() {
@@ -781,7 +825,7 @@ void cmd_EXPORT(DbArea& a, std::istringstream& iss) {
             return;
         }
         dest = toks[1];
-        (void)export_area_to_file(a, dest, format, false, memo_text);
+        run_export(a, dest, format, false, memo_text);
         return;
     }
 
@@ -810,7 +854,7 @@ void cmd_EXPORT(DbArea& a, std::istringstream& iss) {
             return;
         }
 
-        (void)export_area_to_file(*resolved.matches[0].area, dest, format, true, memo_text);
+        run_export(*resolved.matches[0].area, dest, format, true, memo_text);
         return;
     }
 
@@ -821,7 +865,7 @@ void cmd_EXPORT(DbArea& a, std::istringstream& iss) {
             return;
         }
         dest = toks[0];
-        (void)export_area_to_file(a, dest, format, false, memo_text);
+        run_export(a, dest, format, false, memo_text);
         return;
     }
 

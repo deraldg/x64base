@@ -1,0 +1,151 @@
+; ============================================================
+; EXPORT ... SQLITE TABLE <t> [REPLACE]
+; (AIF-206 data formats lane, M3 step S4, 2026-12-16 PT; owner-approved
+; plan, rulings S-a..S-f)
+;
+; WHAT IS NEW. EXPORT writes one table of a SQLite database (S-a), created
+; if missing. Each x64 field gets ONE declared type, chosen so DDL SCHEMA
+; FROM SQLITE maps it back (S-b); the table is plain, not STRICT (S-d).
+; Memo fields export their TEXT; a blank number, date, logical or datetime
+; and an x64 NULL are SQL NULL (S-c). One prepared INSERT per row inside
+; one transaction, rows read through the shared block reader (row by row
+; under SET FILTER). An existing table is refused unless REPLACE, and a
+; refusal leaves the database as it was (S-e): a new file is built under a
+; side name and renamed, an existing file is rolled back.
+;
+; WHAT IS ASSERTED (SqliteExportV1):
+;   SE-T1  block: EXPORT PEOPLE to a new database: 3 records
+;   SE-T2  block: the CREATE TABLE text (declared types) and per-row storage
+;          classes (NULL for blanks and NULLs, integer booleans, ISO text)
+;   SE-T7  block: DDL SCHEMA FROM SQLITE of the exported table gives the
+;          source's x64 types back (DECIMAL(10,2) -> N(12,2) and so on)
+;   SE_T3..T6  round trip: SEED SQLITE of the exported table gives the same
+;          values back, NULLs as NULLs, an empty memo as an empty memo
+;   SE-T8  block: F and Y fields into the EXISTING database (second table)
+;   SE-T9  block: refusals (table exists without REPLACE, a view, SQLITE
+;          without TABLE) and REPLACE; SET FILTER exports only visible rows
+;   SE-T10 block: the filtered export holds row 3 only; out.sqlite still
+;          holds people (3 rows), fy and the view
+;   SE_T10 refusals created no file and left no side file
+;
+; Disposable files in dbf/sandbox/sqlexport, removed with ERASE DIR at both
+; ends. Mints no catalog row.
+; ============================================================
+
+SET ECHO OFF
+STOP_ON_ERROR OFF
+
+WORKSPACE CLOSE ALL
+CLOSE ALL
+SQLITE CLOSE
+ERASE DIR dbf/sandbox/sqlexport CONFIRM
+SET PATH DBF dbf/sandbox/sqlexport
+SET PATH INDEXES indexes/sandbox
+SET PATH LMDB lmdb/sandbox
+
+FORMULA "SQLITE-EXPORT-REGRESSION-BEGIN"
+
+* The folder: DDL CREATE makes it (the CLI has no MKDIR).
+SET PATH TMP dbf/sandbox/sqlexport
+DDL CREATE DBF X64 DIRSEED.dbf FROM json_rows.schema.json OVERWRITE
+SET PATH TMP tmp
+
+* The source table, itself loaded from SQLite (S2 + S3), so every type the
+* declared-type rule knows is present, with NULLs in nullable fields.
+SQLITE OPEN dbf/sandbox/sqlexport/fx.sqlite
+SQLITE EXEC CREATE TABLE people("Person ID" INTEGER NOT NULL PRIMARY KEY, name VARCHAR(30), amt NUMERIC(10,2), born DATE, seen DATETIME, ok BOOLEAN, notes TEXT, score DOUBLE)
+SQLITE EXEC INSERT INTO people VALUES (1, 'caf' || char(233) || ' "q"', 12.50, '2001-02-03', '2009-01-01 10:20:30', 1, 'line one' || char(10) || 'line two', 2.5)
+SQLITE EXEC INSERT INTO people VALUES (2, NULL, NULL, NULL, NULL, 0, NULL, NULL)
+SQLITE EXEC INSERT INTO people VALUES (3, 'Smith, Jane', 7, '1999-12-31', NULL, NULL, '', -1.25)
+SQLITE CLOSE
+SET PATH SCHEMAS dbf/sandbox/sqlexport
+SET PATH TMP dbf/sandbox/sqlexport
+DDL SCHEMA FROM SQLITE dbf/sandbox/sqlexport/fx.sqlite TABLE people TO people.schema.json
+DDL CREATE DBF X64 PEOPLE.dbf FROM people.schema.json OVERWRITE SEED SQLITE dbf/sandbox/sqlexport/fx.sqlite TABLE people
+SET PATH TMP tmp
+
+USE PEOPLE
+FORMULA "SE-T1-BEGIN"
+EXPORT TO dbf/sandbox/sqlexport/out.sqlite SQLITE TABLE people
+FORMULA "SE-T1-END"
+CLOSE ALL
+
+SQLITE OPEN dbf/sandbox/sqlexport/out.sqlite
+FORMULA "SE-T2-BEGIN"
+SQLITE SELECT SELECT sql AS ddl FROM sqlite_schema WHERE name = 'people'
+SQLITE SELECT SELECT typeof(PERSON_ID) || ',' || typeof(name) || ',' || typeof(amt) || ',' || typeof(born) || ',' || typeof(seen) || ',' || typeof(ok) || ',' || typeof(notes) || ',' || typeof(score) AS kinds FROM people ORDER BY rowid
+SQLITE SELECT SELECT quote(amt) || '|' || born || '|' || seen || '|' || ok || '|' || length(notes) AS vals FROM people WHERE PERSON_ID = 1
+FORMULA "SE-T2-END"
+SQLITE CLOSE
+
+* Round trip: the exported table read back through S2 and S3.
+SET PATH TMP dbf/sandbox/sqlexport
+FORMULA "SE-T7-BEGIN"
+DDL SCHEMA FROM SQLITE dbf/sandbox/sqlexport/out.sqlite TABLE people TO back.schema.json
+FORMULA "SE-T7-END"
+DDL CREATE DBF X64 BACK.dbf FROM back.schema.json OVERWRITE SEED SQLITE dbf/sandbox/sqlexport/out.sqlite TABLE people
+SET PATH TMP tmp
+USE BACK
+? "SE_T3_same_rows:" + (RECCOUNT() = 3)
+GOTO 1
+? "SE_T4_row1_same:" + (PERSON_ID = 1 .AND. TRIM(name) = "caf" + CHR(195) + CHR(169) + ' "q"' .AND. amt = 12.5 .AND. DTOS(born) = "20010203" .AND. .NOT. EMPTY(seen) .AND. ok .AND. notes = "line one" + CHR(10) + "line two" .AND. score = 2.5)
+GOTO 2
+? "SE_T5_nulls_back:" + (ISNULL(name) .AND. ISNULL(amt) .AND. ISNULL(born) .AND. ISNULL(seen) .AND. .NOT. ok .AND. ISNULL(notes) .AND. ISNULL(score))
+GOTO 3
+? "SE_T6_row3_same:" + (TRIM(name) = "Smith, Jane" .AND. amt = 7 .AND. score = -1.25 .AND. ISNULL(seen) .AND. ISNULL(ok) .AND. EMPTY(notes) .AND. .NOT. ISNULL(notes))
+CLOSE ALL
+
+* F and Y fields, into the database that now exists (one transaction).
+* Row 2's F1 was never written: blank -> NULL. Its Y1 reads 0, not blank:
+* the engine writes a binary Y/I/B as 0 once any field of the row is
+* replaced (measured 2026-12-16), so 0 is what EXPORT finds and writes.
+CREATE X64 FY (K I, F1 F(10,3), Y1 Y)
+USE FY
+APPEND BLANK
+REPLACE K WITH 1
+REPLACE F1 WITH 1.5
+REPLACE Y1 WITH 3.25
+APPEND BLANK
+REPLACE K WITH 2
+FORMULA "SE-T8-BEGIN"
+EXPORT TO dbf/sandbox/sqlexport/out.sqlite SQLITE TABLE fy
+SQLITE OPEN dbf/sandbox/sqlexport/out.sqlite
+SQLITE SELECT SELECT sql AS ddl FROM sqlite_schema WHERE name = 'fy'
+SQLITE SELECT SELECT K || ':' || quote(F1) || ':' || quote(Y1) AS fy FROM fy ORDER BY K
+SQLITE SELECT SELECT count(*) AS tables_now FROM sqlite_schema WHERE type = 'table'
+SQLITE CLOSE
+FORMULA "SE-T8-END"
+CLOSE ALL
+
+USE PEOPLE
+SQLITE OPEN dbf/sandbox/sqlexport/out.sqlite
+SQLITE EXEC CREATE VIEW v_people AS SELECT * FROM people
+SQLITE CLOSE
+FORMULA "SE-T9-BEGIN"
+EXPORT TO dbf/sandbox/sqlexport/out.sqlite SQLITE TABLE people
+EXPORT TO dbf/sandbox/sqlexport/out.sqlite SQLITE TABLE v_people REPLACE
+EXPORT TO dbf/sandbox/sqlexport/never.sqlite SQLITE
+EXPORT TO dbf/sandbox/sqlexport/out.sqlite SQLITE TABLE people REPLACE
+SET FILTER TO PERSON_ID = 3
+EXPORT TO dbf/sandbox/sqlexport/one.sqlite TYPE SQLITE TABLE one
+SET FILTER TO
+FORMULA "SE-T9-END"
+CLOSE ALL
+SQLITE OPEN dbf/sandbox/sqlexport/one.sqlite
+FORMULA "SE-T10-BEGIN"
+SQLITE SELECT SELECT PERSON_ID || '/' || name AS only_row FROM one
+SQLITE CLOSE
+SQLITE OPEN dbf/sandbox/sqlexport/out.sqlite
+SQLITE SELECT SELECT 'after ' || count(*) || ' rows, ' || (SELECT count(*) FROM sqlite_schema) || ' objects' AS after FROM people
+SQLITE CLOSE
+FORMULA "SE-T10-END"
+
+? "SE_T10_nothing_left:" + (.NOT. FILE("dbf/sandbox/sqlexport/never.sqlite") .AND. .NOT. FILE("dbf/sandbox/sqlexport/out.sqlite.exporting") .AND. .NOT. FILE("dbf/sandbox/sqlexport/one.sqlite.exporting"))
+
+SET PATH TMP tmp
+SET PATH SCHEMAS schemas
+FORMULA "SQLITE-EXPORT-REGRESSION-END"
+
+WORKSPACE CLOSE ALL
+CLOSE ALL
+ERASE DIR dbf/sandbox/sqlexport CONFIRM
