@@ -269,6 +269,7 @@ enum class RegressionValidator {
     ImportsqlCsvQuotedV1, // 2026-12-15 IMPORTSQL DELIM COMMA quoted CSV + memo text stored
     DdlSeedCsvV1,         // 2026-12-16 DDL SEED CSV memo attach, honest failure, source_name, source sha256
     JsonRowsV1,           // 2026-12-16 IMPORTSQL/DDL SEED/EXPORT JSON and NDJSON rows (AIF-206 M2)
+    SqliteSchemaV1,       // 2026-12-16 DDL SCHEMA FROM SQLITE (AIF-206 M3 S2)
     CnxVdiskV1,          // 2026-12-08 DEV-43 F7: CNX on the vdisk
     CnxAddtagV1,         // 2026-12-08 DEV-43 F8: ADDTAG on a built container
     CnxSeekV1,           // 2026-12-08 DEV-43 s9: keyed SEEK/INDEXSEEK under CNX
@@ -420,7 +421,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 168> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 169> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -1720,6 +1721,15 @@ constexpr std::array<RegressionSpec, 168> kRegressionSpecs{{
         false,
         RegressionValidator::JsonRowsV1,
         false   // IMPORTSQL, DDL and EXPORT counts are std::cout / cmdout lines; markers are ? lines
+    },
+    {
+        "SQLITE_SCHEMA",
+        "sqlite_schema_regression.dts",
+        "DDL SCHEMA FROM SQLITE: ONE SQLITE TABLE OR VIEW -> schema_json_v1 (2026-12-16 PT, AIF-206 data formats lane M3 step S2; owner-approved plan with rulings S-a..S-f). DDL SCHEMA FROM SQLITE <db> TABLE <t> TO <schema.json> [OVERWRITE] opens the database READ-ONLY (sqlite_open_mode ReadOnly, PR 294: a path typo fails, it never creates an empty file) and writes a schema from the columns' DECLARED types through the one written rule in include/sqlite/sqlite_type_map.hpp (ruling S-b: no type guessing from values) -- the rule the Chinook mirror generator already used, widened with SQLite's own affinity names: INTEGER family -> I, BIGINT -> N(20,0), NUMERIC(p,s) -> N(p+2,s), REAL/DOUBLE/FLOAT -> B, CHAR family (n) -> C(n) with no 254 clamp, TEXT/CLOB -> M, DATE -> D, DATETIME/TIMESTAMP -> T, BOOLEAN -> L. NOT NULL or a primary-key column is required, every other field nullable; a column name that is not an identifier becomes the IMPORTSQL header name (Person ID -> PERSON_ID) and EVERY field keeps the column name as source_name; plain indexes become CNX indexes (expression and partial indexes are skipped and listed in x-sqlite.skipped); foreign keys become SOFT relations with their ON DELETE/UPDATE. The file is written to a side name and renamed into place. SqliteSchemaV1 grades five blocks by required lines and four true markers: SS-T1 every declared type of the PEOPLE fixture maps (2 indexes, 1 relation, 1 skipped); SS-T2 DDL VALIDATE accepts the output; SS-T3 DDL CREATE DBF X64 builds a table from it; SS_T4 both files exist; SS_T5 a row written through the field names (PERSON_ID, a 300-byte C field); SS-T6 a view maps; SS-T7 seven refusals each ending 'Nothing was written.' (BLOB, no declared type, NUMERIC without (p,s), two columns becoming one field, unknown table, missing file, existing output without OVERWRITE); SS_T8 no refused output exists and the missing database was not created. The fixture database is built in the script with SQLITE EXEC, so no binary file is kept in the tree; its hash differs by SQLite version and is not pinned. Disposable files in dbf/sandbox/sqlschema removed with ERASE DIR at both ends; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::SqliteSchemaV1,
+        false   // DDL reports on std::cout; markers are ? lines
     },
     {
         "CNX_VDISK",
@@ -8321,6 +8331,86 @@ bool validate_json_rows(const std::string& transcript)
     return true;
 }
 
+bool validate_sqlite_schema(const std::string& transcript)
+{
+    static constexpr std::array<const char*, 16> kT1 = {{
+        "DDL SCHEMA: OK",
+        "object        = table people -> people",
+        "fields        = 11",
+        "PERSON_ID I  <- Person ID INTEGER",
+        "FIRST_NAME C(20)  <- first name VARCHAR(20)",
+        "notes M  <- notes TEXT",
+        "amt N(12,2)  <- amt NUMERIC(10,2)",
+        "big N(20,0)  <- big BIGINT",
+        "ratio B  <- ratio REAL",
+        "born D  <- born DATE",
+        "seen T  <- seen DATETIME",
+        "ok L  <- ok BOOLEAN",
+        "wide C(300)  <- wide NVARCHAR(300)",
+        "indexes       = 2",
+        "relations     = 1",
+        "skipped       = 1 (listed in x-sqlite.skipped)"
+    }};
+    static constexpr std::array<const char*, 2> kT2 = {{
+        "DDL VALIDATE: OK",
+        "contract  = schema_json_v1"
+    }};
+    static constexpr std::array<const char*, 2> kT3 = {{
+        "DDL CREATE DBF: OK",
+        "flavor = X64"
+    }};
+    static constexpr std::array<const char*, 4> kT6 = {{
+        "DDL SCHEMA: OK",
+        "object        = view v_people -> v_people",
+        "PERSON_ID I  <- Person ID INTEGER",
+        "amt N(12,2)  <- amt NUMERIC(10,2)"
+    }};
+    static constexpr std::array<const char*, 6> kT7 = {{
+        "column pic: BLOB columns are refused (ruling S-b)",
+        "column x: no declared type (ruling S-b: no type guessing; declare one or pass a schema)",
+        "column n: declared type 'NUMERIC' has no (precision, scale); the rule needs them",
+        "columns 'a b' and 'A_B' both become field A_B",
+        "no table or view named 'nope' in fx.sqlite",
+        "Nothing was written."
+    }};
+    // The missing-file and existing-output refusals carry machine paths, so
+    // they are counted instead of matched whole.
+    std::vector<std::string> t7;
+    std::string error;
+    if (!transcript_block(transcript, "SS-T7-BEGIN", "SS-T7-END", t7, error)) {
+        std::cout << "SQLITE_SCHEMA: FAIL -- " << error << "\n";
+        return false;
+    }
+    const auto count_prefix = [&](const char* prefix) {
+        return std::count_if(t7.begin(), t7.end(), [&](const std::string& l) {
+            return l.rfind(prefix, 0) == 0;
+        });
+    };
+    if (count_prefix("DDL SCHEMA: REFUSED") != 7 || count_prefix("Nothing was written.") != 7 ||
+        count_prefix("SQLite file not found: ") != 1 || count_prefix("output exists (add OVERWRITE): ") != 1) {
+        std::cout << "SQLITE_SCHEMA: FAIL -- SS-T7 wants 7 refusals (one missing file, one existing output), "
+                     "each ending 'Nothing was written.'\n";
+        return false;
+    }
+    static constexpr std::array<const char*, 3> kMarkers = {{
+        "SS_T4_schema_and_table",
+        "SS_T5_fields_by_name",
+        "SS_T8_nothing_written"
+    }};
+    if (!validate_true_marker_contract(transcript, "SQLITE_SCHEMA", "SS_", kMarkers) ||
+        !require_lines_in_transcript_block(transcript, "SQLITE_SCHEMA", "SS-T1", kT1) ||
+        !require_lines_in_transcript_block(transcript, "SQLITE_SCHEMA", "SS-T2", kT2) ||
+        !require_lines_in_transcript_block(transcript, "SQLITE_SCHEMA", "SS-T3", kT3) ||
+        !require_lines_in_transcript_block(transcript, "SQLITE_SCHEMA", "SS-T6", kT6) ||
+        !require_lines_in_transcript_block(transcript, "SQLITE_SCHEMA", "SS-T7", kT7)) {
+        return false;
+    }
+    std::cout << "SQLITE_SCHEMA: PASS -- DDL SCHEMA FROM SQLITE maps every declared type, "
+                 "the schema validates and builds a table, a view maps, and seven bad inputs "
+                 "are refused with nothing written (5 blocks, 3 markers).\n";
+    return true;
+}
+
 bool validate_export_memo_text(const std::string& transcript)
 {
     static constexpr std::array<const char*, 1> kT5 = {{
@@ -10102,6 +10192,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_ddl_seed_csv(transcript);
         case RegressionValidator::JsonRowsV1:
             return validate_json_rows(transcript);
+        case RegressionValidator::SqliteSchemaV1:
+            return validate_sqlite_schema(transcript);
         case RegressionValidator::CnxVdiskV1:
             return validate_cnx_vdisk(transcript);
         case RegressionValidator::CnxAddtagV1:
