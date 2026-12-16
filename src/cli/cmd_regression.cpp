@@ -416,7 +416,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 163> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 164> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -1925,6 +1925,17 @@ constexpr std::array<RegressionSpec, 163> kRegressionSpecs{{
         true    // DELETE/RECALL counts and the refusals are cli::cmdout lines
     }
 }};
+
+// THE COUNT ABOVE IS HAND-MAINTAINED, and two PRs that each add one spec
+// against the same base merge cleanly and leave it one short (2026-12-15:
+// PR 276 DESCRIBE_FIT + PR 281 TBLNAMELEN -> MSVC C2078 "too many
+// initializers" on development). Too MANY entries is that compile error.
+// Too FEW is silent -- the trailing slots are value-initialised to a spec
+// with no name -- so this assert turns it into a compile error too. When
+// you add a spec, bump the count; when two lanes do, the second merge fails
+// here or at C2078 instead of shipping an empty spec.
+static_assert(kRegressionSpecs.back().name != nullptr,
+              "kRegressionSpecs: the declared count is larger than the number of entries");
 
 std::string trim_copy(std::string s)
 {
