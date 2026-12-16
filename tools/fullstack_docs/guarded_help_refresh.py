@@ -13,6 +13,7 @@ import hashlib
 import json
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 from typing import Any, Callable
 
@@ -23,6 +24,13 @@ EXECUTION_SCHEMA = "dottalk.fullstack.guarded_help_refresh_execution.v1"
 ROLLBACK_SCHEMA = "dottalk.fullstack.guarded_help_refresh_rollback.v1"
 CONFIRM_APPLY = "APPLY GUARDED HELP REFRESH"
 CONFIRM_ROLLBACK = "ROLLBACK GUARDED HELP REFRESH"
+RUNTIME_WORKING_DIRECTORY = "dottalkpp"
+LEGACY_REQUIRED_TRANSCRIPT_MARKERS = (
+    "CMDHELP LEGACY wrote:",
+    "Usage contracts mined directly:",
+    "OK no structural issues found",
+    "DOCFLUSH-E2-REFRESH-END",
+)
 
 
 def sha256_bytes(data: bytes) -> str:
@@ -70,6 +78,38 @@ def inventory(root: Path, repo: Path) -> list[dict[str, Any]]:
     ]
 
 
+def validate_command_script(repo: Path, command_script: Path, run_id: str) -> str:
+    script_text = command_script.read_text(encoding="utf-8")
+    lines = [line.strip() for line in script_text.splitlines() if line.strip()]
+    if any(line.startswith(";") for line in lines):
+        raise ValueError("command script uses unsupported semicolon comments")
+    invalid_stop = [
+        line for line in lines
+        if line.upper().startswith("STOP_ON_ERROR ")
+        and line.upper() not in {"STOP_ON_ERROR OFF", "STOP_ON_ERROR WARNING", "STOP_ON_ERROR ERROR"}
+    ]
+    if invalid_stop:
+        raise ValueError(f"invalid STOP_ON_ERROR severity: {invalid_stop[0]}")
+    expected_data = str((repo / "dottalkpp" / "data").resolve())
+    expected_setpath = f"SETPATH DATA {expected_data}".upper()
+    executable_lines = [
+        line for line in lines
+        if not line.startswith(("*", "&&", "#", "//"))
+        and not line.upper().startswith("REM ")
+    ]
+    if not executable_lines or executable_lines[0].upper() != expected_setpath:
+        raise ValueError(
+            "command script must pin canonical SETPATH DATA before any other command: "
+            + expected_data
+        )
+    end_marker = f"{run_id}-REFRESH-END"
+    if end_marker not in script_text:
+        raise ValueError(
+            f"command script does not carry its run-specific end marker: {end_marker}"
+        )
+    return end_marker
+
+
 def build_plan(
     repo: Path,
     run_id: str,
@@ -85,6 +125,7 @@ def build_plan(
         raise ValueError(f"runtime executable missing: {exe}")
     command_script = command_script.resolve()
     command_script.relative_to(repo)
+    end_marker = validate_command_script(repo, command_script, run_id)
     files = inventory(help_root, repo)
     if not files:
         raise ValueError("HELP root contains no files")
@@ -96,6 +137,7 @@ def build_plan(
         "status": "PLAN_ONLY",
         "mutation_authorized": 0,
         "help_root": "dottalkpp/data/help",
+        "runtime_working_directory": RUNTIME_WORKING_DIRECTORY,
         "runtime_executable": {
             "path": exe.relative_to(repo).as_posix(),
             "bytes": exe.stat().st_size,
@@ -111,6 +153,12 @@ def build_plan(
             "CMDHELP BUILD . D:\\code\\ccode\\src D:\\code\\ccode\\include D:\\code\\ccode\\bindings",
             "CMDHELPCHK",
         ],
+        "required_transcript_markers": [
+            "CMDHELP LEGACY wrote:",
+            "Usage contracts mined directly:",
+            "OK no structural issues found",
+            end_marker,
+        ],
         "protected_files": files,
         "protected_file_count": len(files),
         "store_newest_mtime_ns": newest_store_ns,
@@ -118,10 +166,14 @@ def build_plan(
         "required_controls": [
             "authorization binds exact plan SHA-256 and protected file count",
             "no dottalkpp.exe process is open before mutation",
+            "runner invokes the exact runtime executable bound by the plan",
+            "runner starts at the application root and the script pins canonical SETPATH DATA",
+            "nested data/data/help shadow output is refused",
             "complete recursive backup is byte-verified before execution",
             "legacy build precedes current build",
+            "command script and plan bind one run-specific end marker",
             "CMDHELPCHK reports no structural issues",
-            "direct HELP table join validation passes",
+            "direct HELP table join validation passes under the active interpreter",
             "all failures restore the complete before set",
         ],
         "publication_authority_claimed": 0,
@@ -152,6 +204,18 @@ def validate_plan(repo: Path, plan: dict[str, Any]) -> None:
     script_path = resolve_under(repo, script["path"])
     if not script_path.is_file() or sha256_file(script_path) != script["sha256"]:
         raise ValueError("command script drift")
+    if plan.get("runtime_working_directory") != RUNTIME_WORKING_DIRECTORY:
+        raise ValueError("runtime working directory is not the canonical application root")
+    validate_command_script(repo, script_path, str(plan.get("run_id", "")))
+    markers = plan.get("required_transcript_markers")
+    if markers is not None:
+        if not isinstance(markers, list) or not markers or not all(
+            isinstance(marker, str) and marker for marker in markers
+        ):
+            raise ValueError("invalid required transcript markers")
+        script_text = script_path.read_text(encoding="utf-8")
+        if markers[-1] not in script_text:
+            raise ValueError("command script no longer carries the required end marker")
 
 
 def default_process_probe() -> list[str]:
@@ -167,13 +231,20 @@ def default_process_probe() -> list[str]:
     return [line for line in cp.stdout.splitlines() if "dottalkpp.exe" in line.lower()]
 
 
-def default_runner(repo: Path, command_script: Path) -> subprocess.CompletedProcess[str]:
+def default_runner(
+    repo: Path,
+    command_script: Path,
+    runtime_executable: Path,
+) -> subprocess.CompletedProcess[str]:
     command = (
-        "& { Set-Location -LiteralPath '"
-        + str(repo).replace("'", "''")
-        + "'; .\\datarun.ps1 -CommandLines (Get-Content -LiteralPath '"
+        "& { $env:DOTTALK_APPEND_TRACE = '0'; $env:DOTTALK_INDEX_TRACE = '0'; "
+        "Set-Location -LiteralPath '"
+        + str(repo / RUNTIME_WORKING_DIRECTORY).replace("'", "''")
+        + "'; & '"
+        + str(runtime_executable).replace("'", "''")
+        + "' --script '"
         + str(command_script).replace("'", "''")
-        + "') }"
+        + "'; exit $LASTEXITCODE }"
     )
     return subprocess.run(
         ["powershell", "-NoProfile", "-Command", command],
@@ -188,7 +259,7 @@ def default_runner(repo: Path, command_script: Path) -> subprocess.CompletedProc
 
 def default_semantic_validator(repo: Path) -> tuple[bool, str]:
     cp = subprocess.run(
-        ["python", str(repo / "tools" / "coordination" / "help_store_check.py"), "--json"],
+        [sys.executable, str(repo / "tools" / "coordination" / "help_store_check.py"), "--json"],
         cwd=repo,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
@@ -219,7 +290,7 @@ def apply_plan(
     execution_path: Path,
     confirm: str,
     observed_at_utc: str,
-    runner: Callable[[Path, Path], subprocess.CompletedProcess[str]] = default_runner,
+    runner: Callable[[Path, Path, Path], subprocess.CompletedProcess[str]] = default_runner,
     semantic_validator: Callable[[Path], tuple[bool, str]] = default_semantic_validator,
     process_probe: Callable[[], list[str]] = default_process_probe,
 ) -> dict[str, Any]:
@@ -249,6 +320,9 @@ def apply_plan(
         raise ValueError(f"dottalkpp.exe is open: {open_processes}")
 
     help_root = resolve_under(repo, plan["help_root"])
+    shadow_help_root = repo / "dottalkpp" / "data" / "data" / "help"
+    if shadow_help_root.exists():
+        raise ValueError(f"unplanned shadow HELP root exists: {shadow_help_root}")
     if backup_dir.exists():
         raise ValueError(f"backup target already exists: {backup_dir}")
     backup_dir.parent.mkdir(parents=True, exist_ok=True)
@@ -274,23 +348,26 @@ def apply_plan(
     }
     transcript_path.parent.mkdir(parents=True, exist_ok=True)
     try:
-        result = runner(repo, resolve_under(repo, plan["command_script"]["path"]))
+        result = runner(
+            repo,
+            resolve_under(repo, plan["command_script"]["path"]),
+            resolve_under(repo, plan["runtime_executable"]["path"]),
+        )
         transcript_path.write_text(result.stdout, encoding="utf-8")
         transcript = result.stdout
         findings = []
         if result.returncode != 0:
             findings.append(f"RUNTIME_EXIT:{result.returncode}")
-        required_text = [
-            "CMDHELP LEGACY wrote:",
-            "Usage contracts mined directly:",
-            "OK no structural issues found",
-            "DOCFLUSH-E2-REFRESH-END",
-        ]
+        required_text = plan.get("required_transcript_markers")
+        if required_text is None:
+            required_text = list(LEGACY_REQUIRED_TRANSCRIPT_MARKERS)
         for marker in required_text:
             if marker not in transcript:
                 findings.append(f"TRANSCRIPT_MARKER_MISSING:{marker}")
         if "Unknown command" in transcript:
             findings.append("TRANSCRIPT_UNKNOWN_COMMAND")
+        if shadow_help_root.exists():
+            findings.append("UNPLANNED_SHADOW_HELP_CREATED")
         semantic_ok, semantic_output = semantic_validator(repo)
         if not semantic_ok:
             findings.append("SEMANTIC_HELP_STORE_CHECK_FAILED")
@@ -321,6 +398,8 @@ def apply_plan(
         )
     except Exception as exc:
         restore_complete(help_root, backup_dir)
+        if shadow_help_root.exists():
+            shutil.rmtree(shadow_help_root)
         record.update(
             {
                 "status": "FAILED_ROLLED_BACK",

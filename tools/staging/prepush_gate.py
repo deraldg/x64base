@@ -1147,6 +1147,67 @@ def main() -> int:
                   "demoting means moving, not restating.", file=sys.stderr)
             exit_code = 2
 
+        # 5a-ter. PROGRESS AUTHORITY AGE -- ADVISORY, and deliberately so.
+        #
+        # documentation-progress-v1.json is the authority for ELEVEN of the
+        # site's sixteen freshness contracts, and every one of them compares a
+        # PAGE to it, never it to the engine. check_site_artifacts.py reports
+        # exactly this drift -- for the two authorities whose generators are
+        # `.mjs` in the SITE tree, which is what its glob finds. This one's
+        # generator is Python in THIS tree, so it is never asked, and the most
+        # load-bearing authority is watched only by preflight step 9, which runs
+        # during a flush: the one time somebody is already looking.
+        #
+        # Measured 2026-11-15: the authority read as_of 2026-09-25 while a newer
+        # run had closed, and four measurable fields had drifted. Fifty-one days.
+        #
+        # ADVISORY because a stale authority is a thing to re-derive, not a
+        # reason to refuse a commit -- and a gate that blocked on it would teach
+        # people to stop closing runs, losing the signal AND the record. It needs
+        # the site tree, so it reports NOT MEASURED rather than passing when it
+        # cannot see one: an absence reported as a pass is this lane's oldest
+        # defect.
+        rc = _run_portal_check(
+            "tools/staging/check_progress_authority_age.py", [], (0, 3))
+        if rc == 3:
+            print("\n  ADVISORY -- the website's progress authority predates a "
+                  "closed run. NOT blocking. Re-derive it per the Phase 8 order "
+                  "in the lane field notes; do not re-derive blind.",
+                  file=sys.stderr)
+
+        # 5a-bis. THE FULLSTACK TEST SUITE -- hard, and it took two months to
+        # get here on purpose.
+        #
+        # Measured 2026-09-25: tools/fullstack_docs/tests held 26 files and 104
+        # tests, was invoked by NOTHING, and SEVEN had been erroring since
+        # 2026-09-13 -- in the harvest-promotion code that same run used to
+        # promote the canonical harvest. The promotion was sound, verified by its
+        # own ledgers and by E5 reaching 14/14. The point is that the suite
+        # contributed nothing to that confidence and could not have:
+        #
+        #     COVERAGE IS WHAT A GATE RUNS. A test file no gate invokes measures
+        #     only that somebody once cared.
+        #
+        # The ordering was stated when the finding was filed and is why this
+        # wiring is dated 2026-11-14 and not 2026-09-25: FIX THE RED FIRST, THEN
+        # WIRE IT, because wiring in a red suite gets the wiring reverted by the
+        # first person it blocks. Measured 2026-11-14: 172 tests, 0 failures.
+        #
+        # Hard rather than advisory because the suite is green and a green suite
+        # going red is exactly the signal a gate is for. The override follows
+        # X64BASE_ALLOW_MASS's precedent -- narrow, scoped to one invocation,
+        # announced on stdout -- so nobody reaches for --no-verify and takes the
+        # hard-block, house-style and mandatory-tracked checks down with it.
+        rc = _run_portal_check(
+            "tools/fullstack_docs/run_fullstack_tests.py", [], (0, 2))
+        if rc == 2:
+            print("\n  BLOCKED -- the fullstack_docs test suite is present and "
+                  "red. Detail is above on stderr. Fix the tests; if one commit "
+                  "must land first, acknowledge once with "
+                  "X64BASE_ALLOW_TESTFAIL=1 and fix them in the same run.",
+                  file=sys.stderr)
+            exit_code = 2
+
         # 5b. OPEN ITEMS -- ADVISORY, and deliberately never anything else.
         # coordination/OPEN_ITEMS.md is the rung below a lane: work too small
         # for an AIF claim and too real to lose in chat. Every row is deferred
