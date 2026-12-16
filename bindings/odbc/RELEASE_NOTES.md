@@ -2,6 +2,16 @@
 
 Experimental. No installer; see `docs/manuals/user/odbc.md`, section 2.
 
+## Unreleased (next after 0.3.8)
+
+**Fixed: SQL_DESC_BASE_COLUMN_NAME names the field under an AS alias.**
+`SELECT ID AS ITEM_ID ...` reported ITEM_ID as the base column; it now reports
+ID, the field the column copies (the origin the SQL core records since AIF-201
+U5b), also through joins. An expression keeps its old answer. BASE_TABLE_NAME
+is unchanged: still filled for one-table SELECTs only (WM-11), so clients do not
+write through joins. Owner 2026-12-15 ("if we don't fix it now it won't get
+done").
+
 ## 0.3.8 -- Windows and Linux together
 
 Owner rulings 2026-12-15 PT: the Windows driver and the Linux (unixODBC)

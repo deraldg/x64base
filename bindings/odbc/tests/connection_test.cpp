@@ -326,6 +326,25 @@ int main(int argc, char** argv) {
         labels(W("SELECT ID AS ITEM_ID FROM rows WHERE ID=0"),{W("ITEM_ID")},true);
         labels(W("SELECT a.ID FROM rows a JOIN rows b ON a.ID=b.ID WHERE a.ID=0"),{W("ID")},true);
         labels(W("SELECT a.ID + 0.5, b.ID + 1 AS NEXT_ID FROM rows a JOIN rows b ON a.ID=b.ID"),{W("a.ID + 0.5"),W("NEXT_ID")});
+        // SQL_DESC_BASE_COLUMN_NAME is the field a column copies, also under an
+        // AS alias (2026-12-15; it used to return the alias). An expression keeps
+        // its old answer, its own text.
+        auto base_columns=[&](const wch* query, std::initializer_list<const wch*> expected) {
+            std::cout << "Base column case: " << out(query) << '\n';
+            execute(stmt,query);
+            SQLUSMALLINT column=0;
+            for(const auto* wanted:expected) {
+                ++column;
+                SQLWCHAR name[128]{}; SQLSMALLINT length{};
+                ok(SQLColAttributeW(stmt,column,SQL_DESC_BASE_COLUMN_NAME,name,sizeof(name),&length,nullptr),
+                    SQL_HANDLE_STMT,stmt,"Base column attribute");
+                require(S(name)==wanted && length==wlen(wanted)*sizeof(SQLWCHAR),"Base column name mismatch");
+            }
+            ok(SQLCloseCursor(stmt),SQL_HANDLE_STMT,stmt,"Close base column query");
+        };
+        base_columns(W("SELECT ID AS ITEM_ID, LABEL FROM rows ORDER BY ID"),{W("ID"),W("LABEL")});
+        base_columns(W("SELECT a.ID AS LEFT_ID, b.ID AS RIGHT_ID FROM rows a JOIN rows b ON a.ID=b.ID"),{W("ID"),W("ID")});
+        base_columns(W("SELECT b.ID + 1 AS NEXT_ID FROM rows a JOIN rows b ON a.ID=b.ID"),{W("NEXT_ID")});
         execute(stmt,W("SELECT ID, LABEL FROM rows ORDER BY ID"));
         SQLSMALLINT cols=0;ok(SQLNumResultCols(stmt,&cols),SQL_HANDLE_STMT,stmt,"Column count");require(cols==2,"Wrong column count");
         SQLWCHAR cname[40]{};SQLSMALLINT ctype{},cn{},scale{},nullable{};SQLULEN width{};
