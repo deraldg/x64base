@@ -55,6 +55,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import hashlib
 import datetime as dt
 import importlib.util
 import re
@@ -83,6 +84,14 @@ HOOK_FILES = (
 )
 
 WORD = re.compile(r"\b([a-z_]+)=(\d+(?:\.\d+)?)\b")
+KEY_MAX = 100          # SYSPASSFIND.FIND_KEY is C(100); the runner refuses a longer one
+
+
+def fkey(key: str) -> str:
+    """A finding key that fits FIND_KEY: long ones keep their head and get a stable hash tail."""
+    if len(key) <= KEY_MAX:
+        return key
+    return key[:KEY_MAX - 13] + "~" + hashlib.sha1(key.encode("utf-8")).hexdigest()[:12]
 
 
 def _load(name: str, path: Path):
@@ -191,7 +200,11 @@ def prqueue_findings(placed, prq_rows: list[dict], done_rows: list[dict], now: d
                                       + "; ".join(p.why)[:160]})
     cutoff = (now - dt.timedelta(days=lim["order_days"])).strftime("%Y%m%d")
     for d in done_rows:
-        if d.get("IN_ORDER") == "no" and d.get("DONE_DATE", "") >= cutoff:
+        # Only a PR last seen WAITING (something ahead of it, or one it depends on, was
+        # still open) jumped the queue. One last seen BLOCKED by its own conflict or red
+        # checks was fixed and then merged, which is the queue working (first Grimwood
+        # run, 2026-12-16: PRs 18/19/21/134 were flagged for exactly that).
+        if d.get("IN_ORDER") == "no" and d.get("LAST_STATE") == "WAIT" and d.get("DONE_DATE", "") >= cutoff:
             finds.append({"key": f"PASS.PRQUEUE:#{d['PR']}:out-of-order", "severity": "REVIEW",
                           "text": f"#{d['PR']} {d.get('TITLE', '')[:80]}: merged {d.get('DONE_DATE')} while "
                                   f"the queue had it {d.get('LAST_STATE')} at position {d.get('LAST_POS')}; "
@@ -262,22 +275,28 @@ def same_as(root: Path, ref: str, path: str) -> bool:
 
 def worktree_findings(rows: list[dict], root: Path, ref: str, now: dt.datetime, lim: dict,
                       mtime=None, same=None) -> list[dict]:
-    """rows: worktree_owners build_rows output (PATH, STATUS, OWNER, LANE ...)."""
+    """rows: worktree_owners build_rows output (PATH, STATUS, OWNER, LANE ...).
+
+    Safe-to-clear and hook-file findings are one per path (each is one action).
+    Stale edits are ONE finding per owner and lane, with a count, the oldest age and
+    a few paths: the first Grimwood run found 224 stale files, and 224 findings is a
+    list nobody reads (2026-12-16). worktree_owners.py --report lists every path."""
     mtime = mtime or (lambda p: dt.datetime.fromtimestamp((root / p).stat().st_mtime)
                       if (root / p).exists() else None)
     same = same or (lambda p: same_as(root, ref, p))
     finds = []
+    groups: dict[tuple[str, str], list[tuple[float, str]]] = {}
     for r in rows:
         path, st = r["PATH"], r["STATUS"]
         owner = r.get("OWNER") or "UNKNOWN"
-        who = owner + (f" ({r['LANE']})" if r.get("LANE") else "")
-        key = f"PASS.WORKTREE:{path}"
+        lane = r.get("LANE") or ""
+        who = owner + (f" ({lane})" if lane else "")
         if st != "D" and same(path):
-            finds.append({"key": key, "severity": "REVIEW",
+            finds.append({"key": fkey(f"PASS.WORKTREE:clear:{path}"), "severity": "REVIEW",
                           "text": f"{path}: identical to {ref}; safe to clear (git restore), owner {who}"})
             continue
         if path in HOOK_FILES:
-            finds.append({"key": key, "severity": "FAIL",
+            finds.append({"key": fkey(f"PASS.WORKTREE:hook:{path}"), "severity": "FAIL",
                           "text": f"{path}: local edit to a file the git hooks run (OI-057); every commit here "
                                   f"is checked by it. Land it by PR or restore it. Owner {who}"})
             continue
@@ -285,15 +304,20 @@ def worktree_findings(rows: list[dict], root: Path, ref: str, now: dt.datetime, 
         if when is None:
             continue
         age = _days(when, now)
-        if age >= lim["stale_fail"]:
-            sev = "FAIL"
-        elif age >= lim["stale_review"]:
-            sev = "REVIEW"
-        else:
-            continue
-        finds.append({"key": key, "severity": sev,
-                      "text": f"{path}: [{st}] uncommitted for {age:.0f} day(s), owner {who}; land it by PR, "
-                              f"or set it aside with Sync-SetAside"})
+        if age >= lim["stale_review"]:
+            groups.setdefault((owner, lane), []).append((age, path))
+    for (owner, lane), items in sorted(groups.items()):
+        items.sort(reverse=True)
+        oldest = items[0][0]
+        sev = "FAIL" if oldest >= lim["stale_fail"] else "REVIEW"
+        n_fail = sum(1 for a, _ in items if a >= lim["stale_fail"])
+        who = owner + (f" ({lane})" if lane else "")
+        sample = ", ".join(p for _, p in items[:3]) + (", ..." if len(items) > 3 else "")
+        finds.append({"key": fkey(f"PASS.WORKTREE:stale:{owner}:{lane}"), "severity": sev,
+                      "text": f"{who}: {len(items)} file(s) uncommitted {lim['stale_review']:.0f}+ days"
+                              + (f" ({n_fail} past {lim['stale_fail']:.0f})" if n_fail else "")
+                              + f", oldest {oldest:.0f} days: {sample}. Land them by PR or set them aside; "
+                              f"full list: worktree_owners.py --report"})
     return finds
 
 
@@ -314,9 +338,11 @@ def check_worktree(root: Path, now: dt.datetime | None = None) -> tuple[str, flo
     ref = dev_ref(root)
     local_now = (now or dt.datetime.now(dt.timezone.utc)).astimezone().replace(tzinfo=None)
     finds = worktree_findings(rows, root, ref, local_now, lim)
-    clear = sum("safe to clear" in f["text"] for f in finds)
+    clear = sum(":clear:" in f["key"] for f in finds)
+    hooks = sum(":hook:" in f["key"] for f in finds)
+    stale = len(finds) - clear - hooks
     summary = (f"{len(rows)} tracked file(s) edited in {root}, compared with {ref or 'no development ref'}; "
-               f"{clear} safe to clear, {len(finds) - clear} other finding(s)")
+               f"{clear} safe to clear, {hooks} hook file(s), {stale} owner group(s) with stale edits")
     return worst(f["severity"] for f in finds), float(len(finds)), summary, finds
 
 

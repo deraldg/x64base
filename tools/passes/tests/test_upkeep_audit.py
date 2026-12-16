@@ -38,6 +38,16 @@ def snap(days_ago, n, why="", checks="green"):
     return {"RUN_ID": "prq." + t.strftime("%Y%m%dT%H%M%S"), "PR": str(n), "WHY": why, "CHECKS": checks}
 
 
+def _rmtree(d):
+    """Windows: git object files are read-only, and plain rmtree fails on them."""
+    import stat
+
+    def onexc(func, path, exc):
+        os.chmod(path, stat.S_IWRITE)
+        func(path)
+    shutil.rmtree(d, onexc=onexc) if sys.version_info >= (3, 12) else shutil.rmtree(d, onerror=onexc)
+
+
 def keys(finds):
     return {f["key"]: f["severity"] for f in finds}
 
@@ -81,7 +91,9 @@ class PrQueue(unittest.TestCase):
                 {"PR": "9", "IN_ORDER": "no", "DONE_DATE": "20261201", "LAST_STATE": "WAIT",
                  "LAST_POS": "2", "TITLE": "old"},
                 {"PR": "18", "IN_ORDER": "yes", "DONE_DATE": "20261215", "LAST_STATE": "READY",
-                 "LAST_POS": "1", "TITLE": "y"}]
+                 "LAST_POS": "1", "TITLE": "y"},
+                {"PR": "21", "IN_ORDER": "no", "DONE_DATE": "20261215", "LAST_STATE": "BLOCKED",
+                 "LAST_POS": "4", "TITLE": "fixed then merged"}]
         self.assertEqual(keys(ua.prqueue_findings([], [], done, NOW, LIM_Q)),
                          {"PASS.PRQUEUE:#19:out-of-order": "REVIEW"})
 
@@ -115,11 +127,33 @@ class Worktree(unittest.TestCase):
         f = ua.worktree_findings(rows, Path("."), "origin/development", NOW, LIM_W,
                                  mtime=lambda p: NOW - dt.timedelta(days=ages[p]) if p in ages else None,
                                  same=lambda p: p == "a.txt")
-        self.assertEqual(keys(f), {"PASS.WORKTREE:a.txt": "REVIEW",
-                                   "PASS.WORKTREE:tools/staging/prepush_gate.py": "FAIL",
-                                   "PASS.WORKTREE:old.txt": "REVIEW",
-                                   "PASS.WORKTREE:older.txt": "FAIL"})
+        self.assertEqual(keys(f), {"PASS.WORKTREE:clear:a.txt": "REVIEW",
+                                   "PASS.WORKTREE:hook:tools/staging/prepush_gate.py": "FAIL",
+                                   "PASS.WORKTREE:stale:member.x:": "FAIL"})
         self.assertIn("safe to clear", f[0]["text"])
+        stale = [x for x in f if ":stale:" in x["key"]][0]["text"]
+        self.assertIn("2 file(s)", stale)
+        self.assertIn("1 past 14", stale)
+        self.assertIn("older.txt, old.txt", stale)
+
+    def test_stale_groups_by_owner_and_lane(self):
+        rows = [{"PATH": f"d/f{i}.md", "STATUS": "M", "OWNER": o, "LANE": l}
+                for i, (o, l) in enumerate([("member.a", "AIF-1")] * 5 + [("member.b", "")] * 2)]
+        f = ua.worktree_findings(rows, Path("."), "origin/development", NOW, LIM_W,
+                                 mtime=lambda p: NOW - dt.timedelta(days=9), same=lambda p: False)
+        self.assertEqual(keys(f), {"PASS.WORKTREE:stale:member.a:AIF-1": "REVIEW",
+                                   "PASS.WORKTREE:stale:member.b:": "REVIEW"})
+        self.assertIn("5 file(s)", f[0]["text"])
+        self.assertIn(", ...", f[0]["text"])
+
+    def test_long_keys_fit_find_key(self):
+        long_path = "docs/manuals/developer/manualgen/accepted_manifests/developer_manual_canonical_manifest_v1.json"
+        rows = self.rows((long_path, "M"))
+        f = ua.worktree_findings(rows, Path("."), "origin/development", NOW, LIM_W,
+                                 mtime=lambda p: NOW, same=lambda p: True)
+        self.assertEqual(len(f[0]["key"]), ua.KEY_MAX)
+        self.assertEqual(f[0]["key"], ua.fkey(f"PASS.WORKTREE:clear:{long_path}"))   # stable
+        self.assertEqual(ua.fkey("short"), "short")
 
     @unittest.skipUnless(shutil.which("git"), "git not on PATH")
     def test_same_as_ignores_line_endings(self):
@@ -140,7 +174,7 @@ class Worktree(unittest.TestCase):
             self.assertFalse(ua.same_as(d, "development", "f.txt"))
             self.assertFalse(ua.same_as(d, "development", "missing.txt"))
         finally:
-            shutil.rmtree(d)
+            _rmtree(d)
 
 
 class Runner(unittest.TestCase):
