@@ -38,7 +38,7 @@ def main(argv: list[str] | None = None) -> int:
     b.add_argument("table", type=Path)
     b.add_argument("out", type=Path)
     b.add_argument("--original-names", action="store_true",
-                   help="header from FMTMAP (the source's own column names)")
+                   help="header from <T>.ddl.json source_name (the source's own column names)")
     b.add_argument("--keep-staging", action="store_true")
     args = ap.parse_args(argv)
     try:
