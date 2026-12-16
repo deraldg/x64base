@@ -84,12 +84,14 @@ self-describing objects". Phase U scope and its rulings:
 | extra | `FIELDS CAPTIONS` (opt-in caption column) | `cmd_fields.cpp` | `DESCRIBE_STORED` DSS-T9 |
 | extra | STRUCT prints an x64 name longer than its 12-cell column as the descriptor token (`plan_x64_unique_fallback`, owner 2026-12-15) | `cmd_struct.cpp` | `FIELD_REPORTS` FR-T2 |
 | AIF-204 | `DESCRIBE AGENT <name>` (another lane, same command) | `cmd_describe.cpp` | that lane's specs |
+| D3a | `DESCRIBE [<alias>] FIT <cols>x<rows>` (TEXT, JSON): grid pages of columns (chrome 3 lines, hidden skipped, width = max(display width, caption), cut at the screen), rows visible, record form (chrome 2 lines, label/value widths, fields per page, two-up, cut fields); provenance `derived:fit_v1`; reads no rows. Owner go 2026-12-15 6:29 PM PT; record form reported (the open question below, answered yes). PR open, not merged at the time of writing | `include/cli/field_fit.hpp`, `cmd_describe.cpp` | `DESCRIBE_FIT` (fixture `systems/describe_fit_fixture`); cloud only so far |
 
 Ruled to stay as they are: LIST and DISPLAY print raw values (U-ruling);
 FIELDMGR SHOW is engine core and untouched (U-g).
 
-**Not built** (section 7; each needs an owner "go"): D3 `FIT` layout
-calculation for TUIs; D4 DESCRIBE of non-table objects (EXPR, FUNCTION,
+**Not built** (section 7; each needs an owner "go"): D3b the TUIs and the
+generated ArcticTalk Workbench (house GUI, owner 2026-12-15 5:44 PM PT) read
+`FIT` instead of their own layout; D4 DESCRIBE of non-table objects (EXPR, FUNCTION,
 SQLSEL view; SYSFUNC argument/result types); D5 UIDEF inheriting from
 DESCRIBE (a default form with no UIDEF).
 
