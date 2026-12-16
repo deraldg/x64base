@@ -266,6 +266,7 @@ enum class RegressionValidator {
     BulkNumericV1,       // 2026-12-08 IMPORT/COPY/SORT numeric gate
     TblNameLenV1,        // 2026-12-15 table names must fit the file system (cap 192)
     ExportMemoTextV1,    // 2026-12-15 EXPORT ... MEMO TEXT (opt-in memo text, default unchanged)
+    ImportsqlCsvQuotedV1, // 2026-12-15 IMPORTSQL DELIM COMMA quoted CSV + memo text stored
     CnxVdiskV1,          // 2026-12-08 DEV-43 F7: CNX on the vdisk
     CnxAddtagV1,         // 2026-12-08 DEV-43 F8: ADDTAG on a built container
     CnxSeekV1,           // 2026-12-08 DEV-43 s9: keyed SEEK/INDEXSEEK under CNX
@@ -417,7 +418,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 165> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 166> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -1690,6 +1691,15 @@ constexpr std::array<RegressionSpec, 165> kRegressionSpecs{{
         true,   // AIF-078 L2: WORKSPACE SAVE exm_regress MEMO MINIDB mints a catalog row
         RegressionValidator::ExportMemoTextV1,
         true    // EXPORT/IMPORT counts and refusals are cli::cmdout lines
+    },
+    {
+        "IMPORTSQL_CSV",
+        "importsql_csv_quoted_regression.dts",
+        "IMPORTSQL READS QUOTED CSV AND STORES MEMO TEXT (2026-12-15 PT, AIF-206 data formats lane, found planning the CSV round trip through the engine's own commands). Two defects. IMPORTSQL split every physical line on every delimiter and ignored quotes, so a quoted \"Smith, Jane\" or a quoted cell holding a line break failed with 'expected N column(s), found M' and no engine command could profile or load an ordinary quoted CSV; DELIM COMMA now reads through the reader IMPORT uses (src/cli/csv.cpp read_record and split_line: quotes, doubled quotes, embedded commas, line breaks joined with LF, a UTF-8 BOM before the header dropped), while PIPE and TAB keep the plain split because a quote there is data. And IMPORTSQL FILE put a memo cell's text into the x64 memo's 8-byte object-id slot, so every memo read back empty while it reported 'Rows imported' (measured on the build before this change with a plain pipe feed); it now stores the text through memo_field_store::store_user_value, the call IMPORT makes. IMPORTSQL SCHEMA also proposes M for a column whose values hold a line break. ImportsqlCsvQuotedV1 grades seven true markers and one exact block: three rows land (IQ_T1); an embedded comma stays in its cell (T2); the quoted line break lands in the memo, LEN 17 with LF inside (T3); a doubled quote decodes to one (T4); a plain memo cell is stored (T5, the id-slot defect); an empty quoted cell is blank (T6); PIPE keeps a quote as data (T7); IMPORTSQL SCHEMA on the quoted file proposes CUSTOMER_NAME C and NOTES M (IQ-T8). Negative control on the pre-change build: IQ_T1..T6 .F., T7 held, IQ-T8 'SCHEMA: FAILED'. Disposable SANDBOX IQT and IQP erased at both ends; reads DATA/importsql_csv_quoted.csv and DATA/importsql_pipe_quote.psv; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::ImportsqlCsvQuotedV1,
+        false   // IMPORTSQL reports on std::cout; markers are ? lines
     },
     {
         "CNX_VDISK",
@@ -8138,6 +8148,39 @@ bool validate_cnx_seek(const std::string& transcript)
     return true;
 }
 
+bool validate_importsql_csv_quoted(const std::string& transcript)
+{
+    static constexpr std::array<const char*, 9> kT8 = {{
+        "IMPORTSQL command invoked",
+        "Mode: SCHEMA",
+        "File: importsql_csv_quoted.csv",
+        "Delimiter: COMMA",
+        "Proposed DBF Schema",
+        "ID  N(1,0)",
+        "CUSTOMER_NAME  C(13)",
+        "NOTES  M",
+        "SCHEMA: OK"
+    }};
+    static constexpr std::array<const char*, 7> kMarkers = {{
+        "IQ_T1_three_rows",
+        "IQ_T2_embedded_comma",
+        "IQ_T3_line_break_memo",
+        "IQ_T4_doubled_quote",
+        "IQ_T5_plain_memo_stored",
+        "IQ_T6_empty_quoted_blank",
+        "IQ_T7_pipe_quote_is_data"
+    }};
+    if (!validate_true_marker_contract(transcript, "IMPORTSQL_CSV", "IQ_", kMarkers) ||
+        !require_exact_transcript_block(transcript, "IMPORTSQL_CSV", "IQ-T8", kT8)) {
+        return false;
+    }
+    std::cout << "IMPORTSQL_CSV: PASS -- DELIM COMMA reads quoted cells, doubled quotes, "
+                 "embedded commas and line breaks; memo cells are stored as memo text; PIPE "
+                 "keeps a quote as data; SCHEMA proposes M for a line-break column "
+                 "(1 exact block, 7 markers).\n";
+    return true;
+}
+
 bool validate_export_memo_text(const std::string& transcript)
 {
     static constexpr std::array<const char*, 1> kT5 = {{
@@ -9913,6 +9956,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_tblnamelen(transcript);
         case RegressionValidator::ExportMemoTextV1:
             return validate_export_memo_text(transcript);
+        case RegressionValidator::ImportsqlCsvQuotedV1:
+            return validate_importsql_csv_quoted(transcript);
         case RegressionValidator::CnxVdiskV1:
             return validate_cnx_vdisk(transcript);
         case RegressionValidator::CnxAddtagV1:
