@@ -271,3 +271,10 @@ abbrev,Grimwood,term,curated: a blind all-caps scan is mostly emphasis,claude (A
 abbrev,dogfood table,term,curated: a blind all-caps scan is mostly emphasis,claude (AIF-193 coverage),2026-12-13
 abbrev,service pass,term,curated: a blind all-caps scan is mostly emphasis,claude (AIF-193 coverage),2026-12-13
 abbrev,check pass,term,curated: a blind all-caps scan is mostly emphasis,claude (AIF-193 coverage),2026-12-13
+phrase,string stamp,not-a-term,AIF-112 attribution mode; lane-local,claude (AIF-193 coverage),2026-12-13
+phrase,zero coordinates,not-a-term,AIF-120 fixture property; lane-local,claude (AIF-193 coverage),2026-12-13
+phrase,check-in check-out,alias:document control,,claude (AIF-193 coverage),2026-12-13
+phrase,design table,term,,claude (AIF-193 coverage),2026-12-13
+phrase,live verification,term,,claude (AIF-193 coverage),2026-12-13
+phrase,xBridge Protocol,not-ours,coined by an outside model's deck; exists nowhere in the tree (dashboard 2026-08-09),claude (AIF-193 coverage),2026-12-13
+phrase,Is the glossary current,not-a-term,a search-map row heading,claude (AIF-193 coverage),2026-12-13

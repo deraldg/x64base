@@ -18,14 +18,14 @@ are the ontology, the seed-rise plan, and the recall graph named below.
 ## A note on "atom" (two senses -- do not conflate)
 
 - **Ontological atom** -- one of the two irreducible entities, *chat* and *project*. In this
-  sense a quip is a relation, not an atom.
+  sense a quip is a relation, not an atom. (In the glossary since 2026-08-08.) Home: `docs/maintenance/COORDINATION_ONTOLOGY_TWO_ATOMS_V1.md`.
 - **Registered primitive ("atom" of the toolset)** -- a first-class, implemented, registered
   building block (has an AIF, code, and a test). In THIS sense **quip is an atom** -- it is an
-  established primitive, not a loose coinage. Both senses are valid on different axes.
+  established primitive, not a loose coinage. Both senses are valid on different axes. (In the glossary since 2026-08-08.) Home: `docs/maintenance/COORDINATION_ONTOLOGY_TWO_ATOMS_V1.md`.
 
 ## The two atoms (ontology)
 
-- **chat** -- the acting atom: a bounded-context session that does work and must reach memory.
+- **chat** -- the acting atom: a bounded-context session that does work and must reach memory. (In the glossary since 2026-08-08.)
 - **project** -- the durable atom: the owner-controlled store that holds memory across sessions.
 - Home: `docs/maintenance/COORDINATION_ONTOLOGY_TWO_ATOMS_V1.md`;
   `docs/maintenance/SEED_RISE_PLAN_TWO_ATOM_V1.md`.
@@ -35,9 +35,9 @@ are the ontology, the seed-rise plan, and the recall graph named below.
 - **quip** -- an ephemeral heads-up between concurrent sessions; the lightest coordination rung.
   Registered (AIF-050), implemented in `tools/coordination/session_coordinator.py`
   (`quip send`/`quip read`), tested in `test_session_coordinator.py`. Not a fresh coinage --
-  an established primitive.
+  an established primitive. (In the glossary since 2026-08-08.)
 - **claim-aif** -- the atomic lane-number allocator (`O_EXCL`); the allocator, not grep.
-  Same coordinator; ledger at `coordination/aif/AIF-NNN.claim`.
+  Same coordinator; ledger at `coordination/aif/AIF-NNN.claim`. (In the glossary since 2026-08-08.)
 - Coordination surface home: `docs/maintenance/AI_SESSION_COORDINATION_PROTOCOL_V1.md`,
   `docs/maintenance/COORDINATION_DEVELOPER_MANUAL_V1.md` (+ operator manual).
 
@@ -56,31 +56,31 @@ are the ontology, the seed-rise plan, and the recall graph named below.
 
 - **synapse** -- a typed, directed, strength-weighted link between two memories; the unit of the
   recall graph (Frontal_Mem thesis, Appendix A). In the portal, the typed recall-graph edge;
-  triggers are the entry stimuli. Home: `SYNAPSE_CONCEPT_V1.md`.
+  triggers are the entry stimuli. Home: `SYNAPSE_CONCEPT_V1.md`. (In the glossary since 2026-08-08.)
 - **recall graph** -- the portal's synapse network: typed nodes + edges + triggers. This is the
   in-repo realization of Frontal_Mem's "recall graph (typed links, decay-and-reinforce)," which
   the thesis still lists as design-only. Home: `labtalk/registries/portal_recall_graph.yaml`,
-  resolver `labtalk/ai_portal/recall.py`.
-- **trigger** -- an intent ("about to cut a release") that fires the synapses hung off it.
+  resolver `labtalk/ai_portal/recall.py`. (In the glossary since 2026-08-08.)
+- **trigger** -- an intent ("about to cut a release") that fires the synapses hung off it. (In the glossary since 2026-08-08.) Home: `labtalk/registries/portal_recall_graph.yaml`.
 - **frontal memory** -- the always-injected layer: Tier-0 generated state, the Tier-1 seed, and
   the vendor shims. Points, never hosts. Homes: `labtalk/ai_portal/AI_TIER1_SEED_V1.md`,
-  `TIER0_STATE.md`, `CLAUDE.md`, `AGENTS.md`.
+  `TIER0_STATE.md`, `CLAUDE.md`, `AGENTS.md`. (In the glossary since 2026-08-08.)
 - **seed budget / gate** -- 8192 B hard ceiling on the Tier-1 seed; adding requires demoting.
   Gate: `tools/staging/check_seed_budget.py`; contract:
-  `labtalk/ai_portal/TIER1_MAINTENANCE_CONTRACT_V1.md`.
+  `labtalk/ai_portal/TIER1_MAINTENANCE_CONTRACT_V1.md`. (In the glossary since 2026-08-08.)
 
 ## Durable principles (Frontal_Mem doctrine)
 
 - **human-side memory locus** -- the model is stateless; durability lives in the store, not the
-  model. (Thesis SS1.5; in-repo face: the two-atom ontology.)
+  model. (Thesis SS1.5; in-repo face: the two-atom ontology.) (In the glossary since 2026-08-08.) Home: the Frontal_Mem thesis, `thesis_persistent_memory.md` (outside the repo).
 - **action now or demote** -- unreasoned deferral is the agent scoring the work low; it then
-  decays. If you defer, name the reason. (Thesis SS4.6.)
+  decays. If you defer, name the reason. (Thesis SS4.6.) (In the glossary since 2026-08-08.) Home: the Frontal_Mem thesis, `thesis_persistent_memory.md` (outside the repo).
 - **normalize on collect** -- atomic, deduped, linked by default; costed rollups (grandfather
-  pattern) only when a full rebuild is too dear.
+  pattern) only when a full rebuild is too dear. (In the glossary since 2026-08-08.) Home: the Frontal_Mem thesis, `thesis_persistent_memory.md` (outside the repo).
 - **reachable, not just filed** -- filing is storage; a synapse is retrieval at the right
-  moment. The active form is: when something was hard to find, synapse it.
+  moment. The active form is: when something was hard to find, synapse it. (In the glossary since 2026-08-08.) Home: the Frontal_Mem thesis, `thesis_persistent_memory.md` (outside the repo).
 - **provenance is mandatory** -- an unattributed record poisons a trust-based store
-  (made concrete by AIF-075).
+  (made concrete by AIF-075). (In the glossary since 2026-08-08.)
 - **dogfood** -- the substrate is ours, not just the access path; the test is "is the thing
   under us ours," not "did we reach it through our commands." SQLite is companion carrier and
   oracle, never the thing built on. (Owner ruling 2026-08-15; home:
@@ -104,7 +104,8 @@ are the ontology, the seed-rise plan, and the recall graph named below.
   or cleaning prose is not enough." Closeout must produce the work record (`AI_PORTAL.md:667`)
   and move startup-facing state with the lane (`:712`), and a reusable working rule owes a
   handoff (Tier 1 trigger). A task is not done until the housekeeping is finished. (Homes:
-  `docs/agents/HANDOFF_CODEX_CASCADE_ERP_GATE0_HOUSEKEEPING_2026-08-10.md` "Durable trap";
+  `docs/maintenance/SESSION_CLOSEOUT_CASCADE_ERP_GATE0_HOUSEKEEPING_2026-08-10.md` (the cited
+  handoff, `docs/agents/HANDOFF_CODEX_..._2026-08-10`, was never committed);
   `docs/maintenance/CASCADE_ERP_GATE0_HOUSEKEEPING_V1.md`; lane precedent AIF-077.)
 - **good neighbor** -- conduct in a shared working tree, where your housekeeping can damage
   someone else's. The protocol states it as "locks are advisory but binding by agreement",
@@ -126,7 +127,7 @@ are the ontology, the seed-rise plan, and the recall graph named below.
 - **the recurring defect pattern** -- something reports success without doing its job
   (author-zero posts, a consumer committed without its definition, a handoff written where a
   clone cannot see it). **Verify before you rely; trust the measurement, not the success
-  message.**
+  message.** (In the glossary since 2026-08-08.)
 - **the golden rule (verify before you assert)** -- never report a change as "done" unless you
   verified it. For anything you cannot test in-session -- a host-only build, an engine run, a
   live service -- get ground truth first (run it, read the actual error) or hand the
@@ -158,10 +159,10 @@ are the ontology, the seed-rise plan, and the recall graph named below.
   fail on the operator's invisible cwd -- three publishes failed on the bare form
   2026-08-10/11. The general form: where correctness is priced at zero, sloppiness is a
   choice, not a trade-off. Companion to the golden rule: verify before you assert, and
-  when doing it right is free, just do it right.
+  when doing it right is free, just do it right. Home: `docs/maintenance/SESSION_CLOSEOUT_WORKSPACE_WRITEBACK_REGRESSION_2026-08-12.md`.
 - **openness is a one-way door** -- released-open cannot be pulled back; income is preserved by
   dual-license + copyright + CLA, never by "open then close." Home:
-  `docs/maintenance/licensing/LICENSING_PRINCIPLE_ONE_WAY_DOOR_V1.md`.
+  `docs/maintenance/licensing/LICENSING_PRINCIPLE_ONE_WAY_DOOR_V1.md`. (In the glossary since 2026-08-08.)
 - **the hangman probe (2026-08-04)** -- the project's smallest honest test of whether two
   agents can hold a turn-taking conversation over the Pseudo-Chat board with the human only
   initiating. Run 1 (Cowork hosting vs Copilot guessing, word ALGORITHM) ran ONLY because the
@@ -177,7 +178,7 @@ are the ontology, the seed-rise plan, and the recall graph named below.
   agent executes once per human message and cannot poll, wake, or notice a changed board. Any
   autonomous exchange therefore needs a participant wrapped in something with a heartbeat (a
   daemon, a scheduled task, an Action/flow), a turn signal, and a per-session exchange guard.
-  Humans self-limit; a paced AI-Human chat self-limits; **only AI-AI can run away.**
+  Humans self-limit; a paced AI-Human chat self-limits; **only AI-AI can run away.** (In the glossary since 2026-08-10.) Home: `docs/maintenance/HANGMAN_PROBE_AND_AUTONOMOUS_MATCH_V1.md`.
 - **we support widows and orphans (owner rule, 2026-08-10)** -- publishing-surface integrity,
   named for the typesetting terms but deliberately framed as a duty of CARE, not a prohibition.
   An ORPHAN is a published document nothing refreshes: it shipped once, fell off every
@@ -216,7 +217,7 @@ are the ontology, the seed-rise plan, and the recall graph named below.
   itself subject matter here, not just method: the system studies how it teaches. Terminology
   settled with Grok 2026-08-10; the initialisms (LuS/LMaS) are NOT house usage -- the mu glyph
   fails the ASCII rule and LMaS sits one letter from the LMS it exists to escape. Spell the
-  terms out.
+  terms out. Home: `docs/maintenance/ETL_SUBJECT_LANE_CHARTER_V1.md`.
 - **NON LMS** -- the founding refusal: this is not a Learning Management System (no grading,
   no management), while drifting toward a Learning Memory System -- fun, true, and not true
   (owner titling, unhyphenated). Its visibility arc is itself a lesson: tab-title-only (nobody
@@ -270,13 +271,13 @@ are the ontology, the seed-rise plan, and the recall graph named below.
   headers.
 - **walker** -- a relational consumer strategy over the declared graph. "Two walkers, one
   graph" = the double milestone: both walkers answered the same question over the live
-  34-table / 58-relation Cascade graph and agreed (regression `CASCADE_ENV`, marker C_T9).
+  34-table / 58-relation Cascade graph and agreed (regression `CASCADE_ENV`, marker C_T9). Home: `docs/maintenance/SESSION_CLOSEOUT_CASCADE_DOUBLE_MILESTONE_2026-08-10.md`.
 - **two name planes** -- CDX tags resolve 10-char DBF descriptors; the REL engine and
   expression evaluator resolve x64 LONG logical names. Each generator emits to its consumer's
-  plane. Proven 2026-08-10: 22 truncated names rejected, then 58/58 logical names accepted.
+  plane. Proven 2026-08-10: 22 truncated names rejected, then 58/58 logical names accepted. Home: `docs/maintenance/SESSION_CLOSEOUT_CASCADE_DOUBLE_MILESTONE_2026-08-10.md`.
 - **refresh-driven slaving** -- the child cursor follows its parent on `REL REFRESH`, not
   implicitly per movement; a deliberate difference from FoxPro. Slaving positions, it does not
-  filter -- probe with `? FIELD` after refresh, not with LIST.
+  filter -- probe with `? FIELD` after refresh, not with LIST. Home: `docs/maintenance/SESSION_CLOSEOUT_CASCADE_DOUBLE_MILESTONE_2026-08-10.md`.
 - **canonical workspace posture** -- the MCC pattern, x64 generation: pure children sit on
   their spine FK tag, hubs on their PK tag, parents on their code/human tag. Applied 34/34 in
   `workspaces/cascade_all.dtschema`.
@@ -296,9 +297,9 @@ are the ontology, the seed-rise plan, and the recall graph named below.
 ## Derived / conceptual terms
 
 - **session / run / member** -- terms over the chat atom (an acting instance / its run id / the
-  identity acting); not atoms themselves. Home: coordination protocol.
+  identity acting); not atoms themselves. Home: coordination protocol. (In the glossary since 2026-08-08.)
 - **handoff** -- a session's consolidated close-out to the next session; must be placed where a
-  clone can see it (versioned), not in an untracked dir.
+  clone can see it (versioned), not in an untracked dir. (In the glossary since 2026-08-08.) Home: `docs/ai-friendly/AI_SESSION_CLOSEOUT_CONTRACT_V1.md`; BBS handoffs in `CLAUDE.md`.
 - **conch** -- the right to land on a shared git repository, held by one session at a time.
   Named after the conch in William Golding's *Lord of the Flies* (1954), where only the one
   holding the conch may speak at the assembly. Since AIF-195 (2026-12-11) the conch is a
@@ -317,19 +318,19 @@ are the ontology, the seed-rise plan, and the recall graph named below.
   small detour, while still catching the ones that turn out to matter.
 - **recursion / recurse back** -- the call-stack view of stepping back: stepping out of the current
   task to handle a side issue is a push (a new frame), "recurse back" is the pop (return to the
-  frame underneath). An aside is one such frame. Home: `RECURSION_MARKERS_V1.md`.
+  frame underneath). An aside is one such frame. Home: `RECURSION_MARKERS_V1.md`. (In the glossary since 2026-08-08.)
 - **recursion marker** -- a short greppable breadcrumb (`RECURSED OUT -> / IN <- / BACK <-`) placed
   in the SDLC/PDLC artifact at each push/pop so the movement pattern is trackable and an
   un-returned step-back (an `OUT` with no `BACK`) surfaces as a leak instead of vanishing. The
-  temporal/movement complement to the recall graph's semantic edges. Home: `RECURSION_MARKERS_V1.md`.
+  temporal/movement complement to the recall graph's semantic edges. Home: `RECURSION_MARKERS_V1.md`. (In the glossary since 2026-08-08.)
 - **pseudo-chat** -- the short-term-to-long-term consolidation channel; a live exchange
   consolidates into an attributed BBS post through the value gate. Home:
-  `docs/maintenance/PSEUDO_CHAT_RETURN_LANE_V1.md`.
+  `docs/maintenance/PSEUDO_CHAT_RETURN_LANE_V1.md`. (In the glossary since 2026-08-08.)
 - **Good Neighbor policy** -- the external-AI conduct rule. Home:
-  `docs/maintenance/GOOD_NEIGHBOR_POLICY_V1.md`.
+  `docs/maintenance/GOOD_NEIGHBOR_POLICY_V1.md`. (In the glossary since 2026-08-08.)
 - **Class A / Class B partner** -- capability tiers for an acting agent (file/shell/tools vs
   chat-only); capability is a property of the deployment, not the brand. Home:
-  `labtalk/ai_portal/EXTERNAL_CALL_CONTRACT_V1.md`.
+  `labtalk/ai_portal/EXTERNAL_CALL_CONTRACT_V1.md`. (In the glossary since 2026-08-08.)
 
 ## Index engines, the campus and the scorecard (full-stack run 2 -- 2026-12-13)
 
@@ -422,9 +423,9 @@ sitting under the BBS.
   restatements. Home: same protocol, sec 3.
 - **turn validity** -- a turn counts only if it carries a `file:line`, a command and its real
   output, or an explicit *"I could not run this, and here is why"*. Anything else is filed and
-  marked `void`. Declining is an accepted turn **so that declining is not a losing move**.
+  marked `void`. Declining is an accepted turn **so that declining is not a losing move**. Home: `docs/maintenance/PEER_DESIGN_REVIEW_SESSION_PROTOCOL_V1.md`.
 - **UNDERTESTED** -- a ballot line closing unanimous with no dissent recorded. It is not
-  `agreed`; unanimity with no attempted counter-case measures the process, not the question.
+  `agreed`; unanimity with no attempted counter-case measures the process, not the question. Home: `docs/maintenance/PEER_DESIGN_REVIEW_SESSION_PROTOCOL_V1.md`.
 - **claim defect vs runtime defect (amends AIF-082, 2026-08-13)** -- two classes needing two
   modalities. A **runtime defect** (a checker passing vacuously, a moved denominator, a crash
   rendered as a finding) is found by RUNNING; inspection does not find it, and AIF-082 stands.
@@ -461,7 +462,7 @@ sitting under the BBS.
   party `EXTERNAL_AI_CHANGE_PACKAGE_V1` was reaching for when it said the contract "does not
   authorize the outside AI to ... approve its own patch" -- until now nothing in the data could
   tell you whether a reviewer authored the thing under review. The reason "partner" is not one
-  posture but two: the same outside party is amicus on one lane and movant on the next.
+  posture but two: the same outside party is amicus on one lane and movant on the next. Home: `docs/maintenance/PARTNER_AMICUS_STANDING_LANE_V1.md`.
 - **party / non-party** -- a party has a stake in the outcome; a non-party does not. Host and
   steward are parties and therefore **never amicus**, which restates PDR-001 sec 0's
   conflicted-abstain rule as a consequence of standing rather than a house convention.
@@ -491,6 +492,177 @@ working memories into long-term store (semantic / episodic) through the value ga
 decays. Entry and exit are symmetric: **pick up** the frontal memory coming in, **update and
 triage to long-term** going out. Triage engine: `tools/memory/consolidate.py` (score + hybrid
 propose/confirm) -> `promote.py` (attributed write). See `mechanism.consolidation_service`.
+
+## House identifiers (what the numbers mean -- added 2026-12-13, AIF-193 coverage)
+
+Owner 2026-12-13: *"the glossary should contain all of the terms we use in ai friendly, ai
+portal, etc."* and *"OI open item, what is an r number, etc."*. The identifier model as a
+whole lives in `labtalk/registries/portal_identifier_model.yaml`; each line below names
+the register that owns one family.
+
+- **AIF (lane number, AIF-NNN)** -- a governed lane or intake identity, not a generic ticket.
+  Allocated atomically by `claim-aif`, one row per lane in the intake queue. Entry added
+  2026-12-13. Home: `docs/ai-friendly/AI_INTERACTION_INTAKE_QUEUE_V1.md`.
+- **R-number (R131)** -- one numbered owner ruling or doctrine in a single global sequence,
+  not a lane-local counter. Written without a dash. Entry added 2026-12-13. Home:
+  `docs/ai-friendly/R_RULING_REGISTER_V1.md`.
+- **OI (open item, OI-NNN)** -- a parked item with a date to look at it again (NEXT LOOK) and
+  a scope (repo, host, site, decision); the daily pass reports the ones that are due. Entry
+  added 2026-12-13. Home: `coordination/OPEN_ITEMS.md`.
+- **AIPR (AIPR-YYYYMMDD-NNN)** -- the durable report id of an AI run, matched by the report
+  audit; distinct from an execution run id. Entry added 2026-12-13. Home:
+  `docs/maintenance/AI_RUN_TRACEABILITY_CONTRACT_V1.md`, records in `labtalk/registries/runs.d/`.
+- **run id (COWORK-, CODEX-, GROK-, CLAUDE-, COPILOT-, AIFGEN-, DOCFLUSH-...)** -- a
+  member-prefixed, dated id for one working session or batch (COWORK-20261022-001). It goes on
+  the run line of every handoff and closeout. Entry added 2026-12-13. Home:
+  `docs/maintenance/AI_RUN_TRACEABILITY_CONTRACT_V1.md`.
+- **ruling letters (P-a..P-j)** -- lane-local decision labels: a lane document lists its open
+  questions for the owner as letter-suffixed rulings (P-a, M-k, J-n, O-a..O-l) and records
+  each as DECIDED with its date. Global doctrine gets an R-number instead. Entry added
+  2026-12-13. Home: the lane's own document, listed in its intake row.
+- **finding ids (F-07, RDB-06, WM-11)** -- lane-local numbered findings, defects or
+  milestones (F-, A-, T-, ED-, RDB-, DD-, TXN-, ODBC-, WM-), meaningful only inside the lane
+  document that numbers them. Entry added 2026-12-13. Home: the lane's own document.
+- **OQ (open question, OQ-NNN)** -- a numbered open design question in a lane charter, closed
+  by a ruling (the SQLsel charter closes several per ruling). Entry added 2026-12-13. Home:
+  `docs/maintenance/SQLSEL_PDLC_LANE_V1.md`.
+- **DEV (developer manual chapter, DEV-NN)** -- a chapter id of the developer manual
+  (DEV-33 is coined vocabulary). Entry added 2026-12-13. Home: `docs/manuals/developer/dev/`.
+- **MDO (MDO-NNN)** -- a numbered work order or status file of the Master Document Organizer,
+  the manualgen engine. Entry added 2026-12-13. Home: `.claude/skills/mdo/SKILL.md`.
+- **META (META-NNN)** -- a governed metadata source in the metadata system registry, tracked
+  with its source hash. Entry added 2026-12-13. Home: `selfdoc/metadata_system_registry_v1.json`.
+- **ERRCODE (DIAG-ERRCODE-NNN)** -- a harvest anchor on a generated diagnostics page (engine
+  error codes with identity, symbol, severity and message). Entry added 2026-12-13. Home:
+  `docs/maintenance/WEBSITE_CONTENT_MANIFEST_AND_ASSEMBLY_LANE_V1.md`.
+- **SCAR (sidecar batch, SCAR-YYYYMMDD-NNN)** -- one archived batch in the ccode sidecar:
+  files moved out of the tree with hashes and original paths, recoverable, never deleted.
+  Entry added 2026-12-13. Home: `docs/maintenance/AI_SYSTEMS_INTEGRATION_DISCOVERY_AND_NEEDS_ASSESSMENT_M1_V1.md`.
+- **member. (member.derald, member.ai.claude.cowork)** -- a member id in the identity layer;
+  `member.ai.*` are AI members, one per deployment. Entry added 2026-12-13. Home:
+  `docs/ai-friendly/AGENCY_MODEL_V1.md`.
+- **project. (project.x64base.runtime)** -- a project id; each project lists its lanes and
+  docs. Entry added 2026-12-13. Home: `labtalk/registries/projects.yaml`.
+- **board. (board.worklog, board.notice)** -- a BBS board; `board.worklog` carries agent
+  handoffs. Entry added 2026-12-13. Home: `docs/maintenance/AI_BBS_OPERATIONS_RUNBOOK_V1.md`.
+- **host. (host.network.egress)** -- a host-level permission an identity can hold; egress is
+  Critical and owner-toggled. Entry added 2026-12-13. Home: `docs/ai-friendly/AI_BBS_LANE_V1.md`.
+- **app. (app.labtalk.afb)** -- an application id in the apps registry. Entry added
+  2026-12-13. Home: `labtalk/registries/apps.yaml`.
+- **doc. and proof. (doc.ai_glossary, proof.memo.zoo_orthogonality)** -- recall-graph node ids
+  for a document and for a recorded proof. Entry added 2026-12-13. Home:
+  `labtalk/registries/portal_recall_graph.yaml`, `labtalk/registries/proofs.d/`.
+
+## Recall triggers (intents the resolver answers -- added 2026-12-13, AIF-193 coverage)
+
+Each is an intent; `python3 labtalk/ai_portal/recall.py <name>` returns its working set.
+Home of all of them: `labtalk/registries/portal_recall_graph.yaml`. Entry added 2026-12-13.
+
+- **recall triggers** -- `trigger.onboard` (starting cold), `trigger.where_is` (about to
+  grep: read the search map first), `trigger.change_source`, `trigger.write_dotscript`,
+  `trigger.open_lane`, `trigger.review_lane`, `trigger.commit_or_push`, `trigger.publish`
+  (website or main), `trigger.close_out`, `trigger.plan_gates` (which gates a change owes),
+  `trigger.use_devtools` (the runtime DEF family), `trigger.understand_why` (why a rule
+  exists), `trigger.release_or_license`, `trigger.persistent_memory`,
+  `trigger.memory_retention` (frontal, warm, cold, reconstructible, quarantine),
+  `trigger.portal_history`, `trigger.read_write_dbf`, `trigger.use_reference_authority`,
+  `trigger.capture_proof`, `trigger.use_bbs_or_chat`, `trigger.edit_website`,
+  `trigger.work_in_sandbox`, `trigger.fullstack_doc_push`, `trigger.ddict` (the native data
+  dictionary), `trigger.understand_portal_system`, `trigger.selfdoc`, `trigger.manualgen`,
+  `trigger.python_companion`. Home: `labtalk/registries/portal_recall_graph.yaml`.
+
+## Process and status words (added 2026-12-13, AIF-193 coverage)
+
+- **lane** -- a governed unit of work inside a project, with an AIF number, a steward and an
+  intake row; lanes land by pull request into `development` (owner ruling 2026-12-10).
+  Home: `AI_PORTAL.md`, section "Projects, Lanes, and Promotion (AIF-040)".
+- **intake row** -- the one row per AIF in the intake queue naming that lane's design
+  documents, claim and status. Entry added 2026-12-13. Home:
+  `docs/ai-friendly/AI_INTERACTION_INTAKE_QUEUE_V1.md`.
+- **steward** -- the member responsible for a lane's work, named on the lane; drives it under
+  the owner's authorization. Entry added 2026-12-13. Home: `AI_PORTAL.md`.
+- **promotion** -- moving work up a level: development to the staging tree, staging to
+  `main`, a candidate to accepted. Each level is a separate step with its own gate. Entry
+  added 2026-12-13. Home: `labtalk/ai_portal/PROMOTION_MODEL_SEED_V1.md`.
+- **clean staging mirror (stale wording)** -- an old name for `C:\x64base`, declared drift:
+  it is sterilized publication staging for GitHub `main`, not a mirror. Do not use it. Entry
+  added 2026-12-13. Home: `labtalk/ai_portal/AI_TIER1_SEED_V1.md` (repo roles),
+  `docs/maintenance/X64BASE_AGENT_SKILL_PDLC_LANE_V1.md`.
+- **review-needed** -- the status a document carries until the owner reviews it; the author
+  does not self-approve. Entry added 2026-12-13. Home: `CLAUDE.md` (Conventions).
+- **definition of done** -- the close-out bar for a change: usage contracts, regression
+  doctrine, close-out checklist, house conventions. Entry added 2026-12-13. Home:
+  `labtalk/ai_portal/AI_ENGINEERING_STANDARDS_SEED_V1.md`.
+- **measure it** -- the house answer to a perishable fact: if an agent can cheaply measure
+  it, say "measure it" instead of asserting it (AIF-082). Entry added 2026-12-13. Home:
+  `CLAUDE.md`.
+- **runtime-observed** -- an evidence status: seen working in a real run, short of a
+  registered proof (runtime-proven). Entry added 2026-12-13. Home:
+  `docs/ai-friendly/AI_BBS_LANE_V1.md` (milestone table).
+- **alpha/experimental** -- the declared maturity of the AI Portal: usable, not stable.
+  Entry added 2026-12-13. Home: `AI_PORTAL.md` (status line).
+- **advisory (gate result)** -- a gate outcome that is reported but does not block a commit
+  or PR, beside PASS, WARN, BLOCKED and FAIL. Entry added 2026-12-13. Home:
+  `tools/git/pr_gate_table.py`.
+- **live verification** -- reading the deployed result back after a release or publication,
+  the last step of the highest scope class (C4). Entry added 2026-12-13. Home:
+  `docs/maintenance/SCOPE_CALIBRATED_LIFECYCLE_DOCTRINE_V1.md`.
+- **gold standard (gold unless platinum)** -- take the complete fix by default; stop and ask
+  only when its cost is exceptional (owner 2026-12-09, after "ship gold, pre-shape for
+  platinum", R29, 2026-07-30). Home: `docs/maintenance/SQLSEL_PDLC_LANE_V1.md` (R29, R23),
+  `docs/maintenance/AIF193_SCHEDULED_MAINTENANCE_PASSES_CONCEPT_V1.md`.
+- **credit everything** -- the owner's rule that every outside idea, tool, dataset, model and
+  person who shaped the work is credited, because git records only the committer. Entry added
+  2026-12-13. Home: `CREDITS.md`.
+- **check pass / service pass** -- a scheduled CHECK is a script that reports (OK, REVIEW,
+  FAIL); a SERVICE pass is an agent or the owner doing the work it found, ending in a PR (AIF-193
+  rulings P-a..P-j, owner 2026-12-10). Home:
+  `docs/maintenance/AIF193_SCHEDULED_MAINTENANCE_PASSES_CONCEPT_V1.md`.
+- **dogfood table** -- a SYS* or SYSTEM_* table the project made to run itself, registered
+  with its seed and schema doc (owner 2026-12-10). Home: `labtalk/registries/dogfood_tables.csv`.
+- **document control** -- the check-in / check-out and inventory discipline of AIF-112 (a
+  Grok-driven lane, 2026-08-15). Home: `docs/maintenance/AIF112_PRIOR_ART_INVENTORY_AND_DBF_REVISION_V1.md`.
+- **design table** -- the AIF-120 table that describes an application screen as data, which
+  several backends render. Entry added 2026-12-13. Home:
+  `docs/maintenance/AIF120_DESIGN_TABLE_CONTRACT_V1.md`.
+- **memo zoo** -- the AIF-070 memo-store stress harness: seeded, replayable, with a shadow
+  oracle (2026-08-11). Home: `src/memo/memo_zoo.cpp`, runner `run-memo-zoo-soak.ps1`.
+- **the relation graph** -- the declared set of table relations a bundle carries, which both
+  house walkers consume (see "two house graphs" above). Entry added 2026-12-13. Home:
+  `docs/maintenance/SESSION_CLOSEOUT_CASCADE_DOUBLE_MILESTONE_2026-08-10.md` (the 34-table,
+  58-relation Cascade graph both walkers agreed on).
+- **SDLC names (LabTalk SDLC, maintenance SDLC, AI Systems Integration SDLC)** -- the
+  lifecycles the house runs beside the DotTalk++ SDLC and the PDLC: LabTalk's teaching
+  lifecycle, the maintenance lifecycle, and the AIF-086 lifecycle for how the AI systems
+  connect (Codex, 2026-08-03). Home: `docs/maintenance/AI_SYSTEMS_CROSSWALK_V1.md`.
+- **talk / live talk** -- "talk" is the house word for chat (owner 2026-12-10). "Live talk" is
+  two members on the BBS daemon at once. The kinds of talk are proposed, not ruled (rulings
+  T-1..T-7 open). Home: `docs/maintenance/HOUSE_TALK_CONCEPT_RFC_V1.md`.
+
+## Short house words (added 2026-12-13, AIF-193 coverage)
+
+- **Tier 0** -- the generated state file every session reads first: branch, heads, lane
+  states. Regenerated on every commit, never hand-edited. Entry added 2026-12-13. Home:
+  `labtalk/ai_portal/TIER0_STATE.md`, generator `labtalk/ai_portal/generate_tier0_state.py`.
+- **Tier 1** -- the hand-kept seed under Tier 0: repo roles, mutation guard, git rules, house
+  conventions. Entry added 2026-12-13. Home: `labtalk/ai_portal/AI_TIER1_SEED_V1.md`.
+- **ACK** -- the reply a recipient posts in a BBS handoff thread to say it took the handoff;
+  an unanswered handoff is a thread with no ACK (owner ruling 2026-12-03). Home: `CLAUDE.md`,
+  `docs/maintenance/AI_BBS_OPERATIONS_RUNBOOK_V1.md`.
+- **decoy** -- an obvious-looking table, file or install that is not the authority (the
+  Windows-side Ollama, a stale catalog copy). Each one has cost a wrong conclusion. Entry
+  added 2026-12-13. Home: `.claude/skills/x64base/SKILL.md`, `.claude/skills/xbbs/SKILL.md`.
+- **widow** -- a file a tracked document cites that is on disk but not tracked, so a clone
+  cannot follow the pointer; found by the cited-paths gate (named 2026-08-27). Home:
+  `docs/agents/GOOD_NEIGHBOR_CODEX_WIDOWED_DOCS_2026-08-27.md`.
+- **sidecar** -- two senses. (1) The ccode sidecar, `D:\code\ccode.sidecar`: an archive beside
+  the tree that keeps removed files in SCAR batches. (2) A lock sidecar, the `.lock` file
+  beside a table that holds a cooperative lock. Entry added 2026-12-13. Home: `CLAUDE.md`
+  (Shared store + locking), `coordination/OPEN_ITEMS.md` (sidecar batches).
+- **Grimwood** -- the owner's Windows host, the authority for builds and the home of the
+  scheduled tasks and nightly backup (named for the owner, Derald Grimwood). Entry added
+  2026-12-13. Home: `docs/maintenance/AIF193_SCHEDULED_MAINTENANCE_PASSES_CONCEPT_V1.md`
+  (the host's scheduled-task inventory).
 
 ## Reached by
 
