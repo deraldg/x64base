@@ -1,0 +1,185 @@
+; ============================================================
+; EXPORT ... MEMO TEXT v1 (2026-12-15)
+;
+; WHY THIS EXISTS. Plain EXPORT writes a memo field's STORED value, and on an
+; x64 table that is the memo object id (src/xbase/record_view.cpp): a CSV of a
+; NOTES column held numbers, not notes. Owner approved (2026-12-15, thread
+; "Plan data format import and export") an OPT-IN clause, on the condition
+; that nothing is lost for workspaces, minidb and similar paths. So:
+;   EXPORT [TO] <file> [CSV|PIPE] MEMO TEXT
+;   EXPORT <open-area-token> TO <file> [CSV|PIPE] MEMO TEXT
+; write each memo's text; plain EXPORT is unchanged, byte for byte.
+;
+; WHAT IS ASSERTED. ExportMemoTextV1 grades the EXM_ markers and the exact
+; refusal blocks EXM-T5 .. EXM-T7.
+;   T1  default EXPORT is unchanged: a memo column still carries the object
+;       id (a number), not the text.
+;   T2  MEMO TEXT writes the text -- quotes, a comma, a line break and UTF-8
+;       bytes -- and IMPORT reads it back to the same text and length; a
+;       blank memo (never written; APPEND BLANK space-fills the slot) comes
+;       back empty.
+;   T3  PIPE MEMO TEXT and the named-area form (EXPORT <alias> TO ...) run
+;       and write their files. (Graded: the files exist. Measured by hand on
+;       Linux 2026-12-15: the named-area CSV is identical to T2's, and the
+;       PIPE file differs only by delimiter.)
+;   T4  a table carried in a WORKSPACE SAVE ... MEMO MINIDB container and
+;       hydrated into RAM (WORKSPACE LOAD ... MEMO RAM) exports its memo text,
+;       and that file re-imports on disk to the same text.
+;   T5  MEMO TEXT with SDF is refused; no file is written.
+;   T6  an x64 table whose memo object cannot be read refuses the whole
+;       export by row and field; an existing file at the destination is left
+;       untouched and no side file (.exporting) is left behind. The fixture is
+;       made here: EXBAD writes memo object 1, then its .dtx is replaced (COPY
+;       FILE) by the empty store of EXNONE, so the row points at an object the
+;       store does not have.
+;   T7  a FoxPro memo the reader refuses (dbf/memo/MEMO_VFP row 1) refuses
+;       the export the same way.
+;
+; NOT CLAIMED: CRLF inside a memo comes back from IMPORT as LF (the CSV reader
+; rejoins lines with LF; data-format ruling F-a, canonical not byte-exact);
+; binary DTX objects are refused by the same branch as T6 but no fixture
+; writes one from the CLI; General/Picture fields are refused by code that has
+; no committed fixture with a G/P value.
+;
+; Disposable SANDBOX fixtures EXMEMO, EXBACK, EXBACK2, EXDFLT, EXKEEP, EXBAD,
+; EXNONE, erased at both ends; files under tmp/exm_*. dbf/memo/MEMO_VFP is
+; only read (it is opened, and its tracked .dtx is already there). Workspace memo exm_regress is written under the regression
+; workspace redirect. Mints no catalog row.
+; ============================================================
+
+SET ECHO OFF
+STOP_ON_ERROR OFF
+
+SET PATH DBF dbf/sandbox
+SET PATH INDEXES indexes/sandbox
+SET PATH LMDB lmdb/sandbox
+WORKSPACE CLOSE ALL
+ERASE EXMEMO CONFIRM
+ERASE EXBACK CONFIRM
+ERASE EXBACK2 CONFIRM
+ERASE EXDFLT CONFIRM
+ERASE EXKEEP CONFIRM
+ERASE EXBAD CONFIRM
+ERASE EXNONE CONFIRM
+
+FORMULA "EXPORTMEMO-REGRESSION-BEGIN"
+
+SELECT 1
+CREATE X64 EXMEMO (ID N(4,0), NOTES M)
+APPEND BLANK
+REPLACE ID WITH 1
+REPLACE NOTES WITH 'He said "hi", then' + CHR(10) + 'left. caf' + CHR(195) + CHR(169)
+APPEND BLANK
+REPLACE ID WITH 2
+APPEND BLANK
+REPLACE ID WITH 3
+REPLACE NOTES WITH "plain"
+
+; T1 -- default EXPORT unchanged: the memo column is the object id.
+EXPORT TO tmp/exm_default.csv
+SELECT 2
+CREATE X64 EXDFLT (ID N(4,0), NOTES C(24))
+IMPORT tmp/exm_default.csv
+GOTO 1
+? "EXM_T1_default_writes_object_id:" + (VAL(NOTES) > 0 .AND. AT("said", NOTES) = 0)
+GOTO 3
+? "EXM_T1_default_row3_is_number:" + (VAL(NOTES) > 0)
+USE
+
+; T2 -- MEMO TEXT writes the text; IMPORT reads it back.
+SELECT 1
+EXPORT TO tmp/exm_text.csv MEMO TEXT
+SELECT 2
+CREATE X64 EXBACK (ID N(4,0), NOTES M)
+IMPORT tmp/exm_text.csv
+? "EXM_T2_three_rows:" + (RECCOUNT() = 3)
+GOTO 1
+? "EXM_T2_row1_text_back:" + (NOTES = 'He said "hi", then' + CHR(10) + 'left. caf' + CHR(195) + CHR(169) .AND. LEN(NOTES) = 30)
+GOTO 2
+? "EXM_T2_row2_blank_back:" + (LEN(NOTES) = 0)
+GOTO 3
+? "EXM_T2_row3_text_back:" + (NOTES = "plain" .AND. LEN(NOTES) = 5)
+USE
+
+; T3 -- PIPE and the named-area form.
+SELECT 1
+EXPORT TO tmp/exm_pipe.txt PIPE MEMO TEXT
+? "EXM_T3_pipe_written:" + FILE("tmp/exm_pipe.txt")
+SELECT 2
+EXPORT EXMEMO TO tmp/exm_named.csv MEMO TEXT
+? "EXM_T3_named_written:" + FILE("tmp/exm_named.csv")
+
+; T4 -- through a MINIDB container hydrated in RAM.
+SELECT 1
+WORKSPACE SAVE exm_regress MEMO MINIDB
+WORKSPACE CLOSE
+DO mem
+WORKSPACE LOAD exm_regress MEMO RAM
+SELECT EXMEMO
+GOTO 1
+? "EXM_T4_ram_memo_readable:" + (LEN(NOTES) = 30)
+EXPORT EXMEMO TO tmp/exm_minidb.csv MEMO TEXT
+WORKSPACE CLOSE
+VDISK UNMOUNT
+SET PATH DBF dbf/sandbox
+SET PATH INDEXES indexes/sandbox
+SET PATH LMDB lmdb/sandbox
+SELECT 1
+CREATE X64 EXBACK2 (ID N(4,0), NOTES M)
+IMPORT tmp/exm_minidb.csv
+? "EXM_T4_three_rows:" + (RECCOUNT() = 3)
+GOTO 1
+? "EXM_T4_row1_text_back:" + (NOTES = 'He said "hi", then' + CHR(10) + 'left. caf' + CHR(195) + CHR(169) .AND. LEN(NOTES) = 30)
+GOTO 3
+? "EXM_T4_row3_text_back:" + (NOTES = "plain" .AND. LEN(NOTES) = 5)
+USE
+
+; T5 -- SDF refused.
+USE EXMEMO
+FORMULA "EXM-T5-BEGIN"
+EXPORT TO tmp/exm_sdf SDF MEMO TEXT
+FORMULA "EXM-T5-END"
+? "EXM_T5_no_file:" + NOT FILE("tmp/exm_sdf.sdf")
+
+; T6 -- unreadable x64 memo: refused, existing file untouched, no side file.
+EXPORT TO tmp/exm_keep.csv MEMO TEXT
+USE
+CREATE X64 EXNONE (ID N(4,0), NOTES M)
+USE
+CREATE X64 EXBAD (ID N(4,0), NOTES M)
+APPEND BLANK
+REPLACE ID WITH 1
+REPLACE NOTES WITH "this text is orphaned below"
+USE
+COPY FILE dbf/sandbox/EXNONE.dtx TO dbf/sandbox/EXBAD.dtx OVERWRITE
+USE EXBAD
+FORMULA "EXM-T6-BEGIN"
+EXPORT TO tmp/exm_keep.csv MEMO TEXT
+FORMULA "EXM-T6-END"
+? "EXM_T6_no_side_file:" + NOT FILE("tmp/exm_keep.csv.exporting")
+USE
+CREATE X64 EXKEEP (ID N(4,0), NOTES M)
+IMPORT tmp/exm_keep.csv
+? "EXM_T6_existing_file_untouched:" + (RECCOUNT() = 3)
+USE
+
+; T7 -- FoxPro memo the reader refuses.
+SET PATH DBF dbf/memo
+USE MEMO_VFP
+FORMULA "EXM-T7-BEGIN"
+EXPORT TO tmp/exm_vfp.csv MEMO TEXT
+FORMULA "EXM-T7-END"
+? "EXM_T7_no_file:" + NOT FILE("tmp/exm_vfp.csv")
+USE
+
+SET PATH DBF dbf/sandbox
+WORKSPACE CLOSE ALL
+ERASE EXMEMO CONFIRM
+ERASE EXBACK CONFIRM
+ERASE EXBACK2 CONFIRM
+ERASE EXDFLT CONFIRM
+ERASE EXKEEP CONFIRM
+ERASE EXBAD CONFIRM
+ERASE EXNONE CONFIRM
+
+FORMULA "EXPORTMEMO-REGRESSION-END"

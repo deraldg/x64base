@@ -1,0 +1,21 @@
+{
+  "version": "1.0",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_EMPTY",
+  "logical_policy": "TF",
+  "name": "DSCFMT",
+  "table": "DSCFMT",
+  "description": "AIF-201 U2 fixture: a display format outside the picture subset must be refused by name.",
+  "fields": [
+    {
+      "name": "PRICE",
+      "type": "N",
+      "length": 9,
+      "decimals": 2,
+      "display": {
+        "format": "$999,999.99"
+      }
+    }
+  ]
+}

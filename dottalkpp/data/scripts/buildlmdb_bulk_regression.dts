@@ -1,0 +1,258 @@
+; ============================================================================
+; buildlmdb_bulk_regression.dts -- BUILDLMDB_BULK (2026-12-15)
+; ============================================================================
+;
+; Owner card 2026-12-15 "Go: full speed round": BUILDLMDB reads the table ONCE
+; for every tag, in 4 MiB blocks, sorts each tag's (key || recno) entries in
+; memory and writes them with MDB_APPEND. BUILDLMDB ROWWISE keeps the old
+; row-by-row builder, and it is the reference here.
+;
+; WHAT IS GRADED (BuildLmdbBulkV1):
+;   1. Every fixture is built BOTH ways, into two LMDB slots, and every DBI is
+;      dumped with LMDBDUMP between "BLB-DUMP <TABLE>.<TAG> BULK|ROWWISE" and
+;      "BLB-DUMP-END". Every key and value line must agree.
+;   2. BLBG at MAPSIZE 8M: the bulk build grows the map and finishes
+;      "done OK=1 of 1"; the row-by-row build at 8M reports INCOMPLETE, and SET
+;      ORDER then refuses ("needs a rebuild") until a complete build clears the
+;      needs-rebuild mark (BLB_G1).
+;   3. Three true markers (BLB_A1, BLB_M1, BLB_G1).
+;
+; FIXTURES
+;   BLBA  every key type the builder encodes differently: C, N, F, I, D, Y, B;
+;         NAME and CODE are NULLable (AIF-169 class byte) and hold NULLs;
+;         records 2 and 5 are DELETED, so they must not be indexed.
+;   BLBM  3,000 generated rows; K and S arrive out of order with heavy
+;         duplication, so the bulk builder's sort does real work.
+;   BLBE  an empty table: both builders must write an empty DBI.
+;   BLBG  40,000 blank rows of C(240): about 11 MB of index, more than an 8M map.
+;
+; Safety: MUTATING (SANDBOX only; every table is erased at the end).
+; ============================================================================
+
+SET ECHO OFF
+STOP_ON_ERROR OFF
+SET PATH DBF DBF/SANDBOX
+SET PATH INDEXES indexes/sandbox
+SET PATH LMDB lmdb/sandbox
+
+WORKSPACE CLOSE
+CLOSE ALL
+ERASE BLBA CONFIRM
+ERASE BLBM CONFIRM
+ERASE BLBE CONFIRM
+ERASE BLBG CONFIRM
+
+; ---- BLBA: every key type, NULLs, deleted records ---------------------------
+SELECT 0
+CREATE X64 BLBA (ID N(6,0), NAME C(12) NULL, AMT F(10,3), QTY I, BORN D, PRICE Y, RATE B(4), CODE N(8,2) NULL)
+APPEND
+REPLACE ID WITH 30
+REPLACE NAME WITH "bravo"
+REPLACE AMT WITH 12.5
+REPLACE QTY WITH -4
+REPLACE BORN WITH CTOD("2026-03-01")
+REPLACE PRICE WITH 19.99
+REPLACE RATE WITH 0.25
+REPLACE CODE WITH -1.5
+APPEND
+REPLACE ID WITH 10
+REPLACE NAME WITH NULL
+REPLACE AMT WITH -3.125
+REPLACE QTY WITH 7
+REPLACE BORN WITH CTOD("1999-12-31")
+REPLACE PRICE WITH 0
+REPLACE RATE WITH -2.5
+REPLACE CODE WITH NULL
+APPEND
+REPLACE ID WITH 20
+REPLACE AMT WITH 0
+REPLACE QTY WITH 0
+REPLACE PRICE WITH -5.5
+REPLACE RATE WITH 1000
+REPLACE CODE WITH 2.25
+APPEND
+REPLACE ID WITH 10
+REPLACE NAME WITH "Alpha"
+REPLACE AMT WITH 12.5
+REPLACE QTY WITH 2000000
+REPLACE BORN WITH CTOD("2026-03-01")
+REPLACE PRICE WITH 19.99
+REPLACE RATE WITH 0.25
+REPLACE CODE WITH NULL
+APPEND
+REPLACE ID WITH 5
+REPLACE NAME WITH "zulu"
+REPLACE AMT WITH 999999.999
+REPLACE QTY WITH -2000000
+REPLACE BORN WITH CTOD("2000-01-01")
+REPLACE PRICE WITH 1000000
+REPLACE RATE WITH -0.001
+REPLACE CODE WITH 99999.99
+APPEND
+REPLACE ID WITH 40
+REPLACE NAME WITH NULL
+REPLACE AMT WITH -0.001
+REPLACE QTY WITH 3
+REPLACE BORN WITH CTOD("1970-01-01")
+REPLACE PRICE WITH 3.3333
+REPLACE RATE WITH 7
+REPLACE CODE WITH 0
+GO 2
+DELETE
+GO 5
+DELETE
+CDX CREATE
+CDX ADDTAG ID
+CDX ADDTAG NAME
+CDX ADDTAG AMT
+CDX ADDTAG QTY
+CDX ADDTAG BORN
+CDX ADDTAG PRICE
+CDX ADDTAG RATE
+CDX ADDTAG CODE
+SET PATH LMDB lmdb/sandbox/blb_row
+BUILDLMDB CLEAN ROWWISE YES
+SET PATH LMDB lmdb/sandbox/blb_bulk
+BUILDLMDB CLEAN YES
+SET INDEX TO blba
+SET ORDER TO TAG ID
+TOP
+? "BLB_A1_deleted_rows_not_indexed:" + (ID = 10)
+SET ORDER TO 0
+CLOSE
+
+? "BLB-DUMP BLBA.ID BULK"
+LMDBDUMP lmdb/sandbox/blb_bulk/BLBA.cdx.d --db ID
+? "BLB-DUMP-END"
+? "BLB-DUMP BLBA.ID ROWWISE"
+LMDBDUMP lmdb/sandbox/blb_row/BLBA.cdx.d --db ID
+? "BLB-DUMP-END"
+? "BLB-DUMP BLBA.NAME BULK"
+LMDBDUMP lmdb/sandbox/blb_bulk/BLBA.cdx.d --db NAME
+? "BLB-DUMP-END"
+? "BLB-DUMP BLBA.NAME ROWWISE"
+LMDBDUMP lmdb/sandbox/blb_row/BLBA.cdx.d --db NAME
+? "BLB-DUMP-END"
+? "BLB-DUMP BLBA.AMT BULK"
+LMDBDUMP lmdb/sandbox/blb_bulk/BLBA.cdx.d --db AMT
+? "BLB-DUMP-END"
+? "BLB-DUMP BLBA.AMT ROWWISE"
+LMDBDUMP lmdb/sandbox/blb_row/BLBA.cdx.d --db AMT
+? "BLB-DUMP-END"
+? "BLB-DUMP BLBA.QTY BULK"
+LMDBDUMP lmdb/sandbox/blb_bulk/BLBA.cdx.d --db QTY
+? "BLB-DUMP-END"
+? "BLB-DUMP BLBA.QTY ROWWISE"
+LMDBDUMP lmdb/sandbox/blb_row/BLBA.cdx.d --db QTY
+? "BLB-DUMP-END"
+? "BLB-DUMP BLBA.BORN BULK"
+LMDBDUMP lmdb/sandbox/blb_bulk/BLBA.cdx.d --db BORN
+? "BLB-DUMP-END"
+? "BLB-DUMP BLBA.BORN ROWWISE"
+LMDBDUMP lmdb/sandbox/blb_row/BLBA.cdx.d --db BORN
+? "BLB-DUMP-END"
+? "BLB-DUMP BLBA.PRICE BULK"
+LMDBDUMP lmdb/sandbox/blb_bulk/BLBA.cdx.d --db PRICE
+? "BLB-DUMP-END"
+? "BLB-DUMP BLBA.PRICE ROWWISE"
+LMDBDUMP lmdb/sandbox/blb_row/BLBA.cdx.d --db PRICE
+? "BLB-DUMP-END"
+? "BLB-DUMP BLBA.RATE BULK"
+LMDBDUMP lmdb/sandbox/blb_bulk/BLBA.cdx.d --db RATE
+? "BLB-DUMP-END"
+? "BLB-DUMP BLBA.RATE ROWWISE"
+LMDBDUMP lmdb/sandbox/blb_row/BLBA.cdx.d --db RATE
+? "BLB-DUMP-END"
+? "BLB-DUMP BLBA.CODE BULK"
+LMDBDUMP lmdb/sandbox/blb_bulk/BLBA.cdx.d --db CODE
+? "BLB-DUMP-END"
+? "BLB-DUMP BLBA.CODE ROWWISE"
+LMDBDUMP lmdb/sandbox/blb_row/BLBA.cdx.d --db CODE
+? "BLB-DUMP-END"
+
+; ---- BLBM: 3,000 rows, keys out of order, many duplicates -------------------
+SELECT 0
+CREATE X64 BLBM (ID N(6,0), K N(6,0), S C(10))
+APPEND MANY 3000
+SET TALK OFF
+GO 1
+SCAN
+REPLACE ID WITH RECNO()
+REPLACE K WITH MOD(RECNO() * 7919, 997)
+REPLACE S WITH STR(MOD(RECNO() * 104729, 211), 10)
+ENDSCAN
+SET TALK ON
+CDX CREATE
+CDX ADDTAG K
+CDX ADDTAG S
+SET PATH LMDB lmdb/sandbox/blb_row
+BUILDLMDB CLEAN ROWWISE YES
+SET PATH LMDB lmdb/sandbox/blb_bulk
+BUILDLMDB CLEAN YES
+SET INDEX TO blbm
+SET ORDER TO TAG K
+TOP
+? "BLB_M1_bulk_order_top_is_lowest_k:" + (K = 0)
+SET ORDER TO 0
+CLOSE
+
+? "BLB-DUMP BLBM.K BULK"
+LMDBDUMP lmdb/sandbox/blb_bulk/BLBM.cdx.d --db K
+? "BLB-DUMP-END"
+? "BLB-DUMP BLBM.K ROWWISE"
+LMDBDUMP lmdb/sandbox/blb_row/BLBM.cdx.d --db K
+? "BLB-DUMP-END"
+? "BLB-DUMP BLBM.S BULK"
+LMDBDUMP lmdb/sandbox/blb_bulk/BLBM.cdx.d --db S
+? "BLB-DUMP-END"
+? "BLB-DUMP BLBM.S ROWWISE"
+LMDBDUMP lmdb/sandbox/blb_row/BLBM.cdx.d --db S
+? "BLB-DUMP-END"
+
+; ---- BLBE: an empty table -----------------------------------------------------
+SELECT 0
+CREATE X64 BLBE (ID N(6,0))
+CDX CREATE
+CDX ADDTAG ID
+SET PATH LMDB lmdb/sandbox/blb_row
+BUILDLMDB CLEAN ROWWISE YES
+SET PATH LMDB lmdb/sandbox/blb_bulk
+BUILDLMDB CLEAN YES
+CLOSE
+
+? "BLB-DUMP BLBE.ID BULK"
+LMDBDUMP lmdb/sandbox/blb_bulk/BLBE.cdx.d --db ID
+? "BLB-DUMP-END"
+? "BLB-DUMP BLBE.ID ROWWISE"
+LMDBDUMP lmdb/sandbox/blb_row/BLBE.cdx.d --db ID
+? "BLB-DUMP-END"
+
+; ---- BLBG: a full map grows; a partial build keeps the mark -----------------
+SET PATH LMDB lmdb/sandbox
+SELECT 0
+CREATE X64 BLBG (ID N(6,0), BIG C(240))
+; BIG stays blank: every entry is still 240 key bytes + 8 recno bytes (LMDB
+; does no prefix compression), so the size is the same as filled rows and the
+; fixture costs one APPEND MANY instead of 40,000 REPLACEs. Ties sort by recno.
+APPEND MANY 40000
+CDX CREATE
+CDX ADDTAG BIG
+BUILDLMDB CLEAN MAPSIZE 8M YES
+BUILDLMDB CLEAN ROWWISE MAPSIZE 8M YES
+SET INDEX TO blbg
+SET ORDER TO TAG BIG
+BUILDLMDB CLEAN YES
+SET INDEX TO blbg
+SET ORDER TO TAG BIG
+TOP
+? "BLB_G1_rebuild_clears_the_mark:" + (RECNO() = 1)
+SET ORDER TO 0
+CLOSE
+
+; ---- teardown ----------------------------------------------------------------
+WORKSPACE CLOSE
+CLOSE ALL
+ERASE BLBA CONFIRM
+ERASE BLBM CONFIRM
+ERASE BLBE CONFIRM
+ERASE BLBG CONFIRM

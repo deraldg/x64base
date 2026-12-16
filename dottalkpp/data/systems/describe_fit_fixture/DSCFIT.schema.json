@@ -1,0 +1,30 @@
+{
+  "version": "1.0",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_EMPTY",
+  "logical_policy": "TF",
+  "name": "DSCFIT",
+  "table": "DSCFIT",
+  "description": "AIF-201 D3a fixture: an order table laid out by DESCRIBE FIT (captions wider than values, a memo, a wide text field, a hidden field).",
+  "fields": [
+    { "name": "ID", "type": "N", "length": 6, "decimals": 0,
+      "display": { "caption": "Order number" } },
+    { "name": "CUST", "type": "C", "length": 30,
+      "display": { "caption": "Customer" } },
+    { "name": "ORDERED", "type": "D", "length": 8,
+      "display": { "caption": "Ordered on" } },
+    { "name": "QTY", "type": "N", "length": 5, "decimals": 0 },
+    { "name": "PRICE", "type": "N", "length": 9, "decimals": 2,
+      "display": { "caption": "Unit price" } },
+    { "name": "TOTAL", "type": "N", "length": 11, "decimals": 2 },
+    { "name": "STATUS", "type": "C", "length": 1 },
+    { "name": "SHIPTO", "type": "C", "length": 100,
+      "display": { "caption": "Ship-to address" } },
+    { "name": "INTERNAL", "type": "C", "length": 10,
+      "display": { "hidden": true } },
+    { "name": "UPDATED", "type": "T", "length": 8 },
+    { "name": "NOTES", "type": "M", "length": 10 },
+    { "name": "ACTIVE", "type": "L", "length": 1 }
+  ]
+}

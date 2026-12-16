@@ -1,0 +1,93 @@
+* @dottalk.file v1
+* subsystem: metadata
+* layer: registry
+* owns: the PR merge-order queue ledger (SYSPRQRUN, SYSPRQ, SYSPRQDONE), rebuilt from its append-only log CSVs
+* project: project.x64base.runtime
+* lane: AIF-082
+* owner: member.derald
+* status: candidate
+* entry: python tools/git/pr_queue.py rebuild
+* invoked_by: tools/git/pr_queue.py (after every recorded run; .\PR-Queue.ps1 at the clone root)
+&& SYSPRQ_SEED_v1.dts
+&&
+&& The local PR merge-order queue, kept as x64 tables (owner ask 2026-12-16:
+&& "is this something that could be done with x64base?" -- "yes"). GitHub stays
+&& the source of truth; each run of tools/git/pr_queue.py appends a dated
+&& snapshot to the log CSVs and this script rebuilds the tables from them.
+&&     SYSPRQRUN   one row per run: when, how many open, how many READY, the next PR
+&&     SYSPRQ      one row per open PR per run: queue position, state, why
+&&     SYSPRQDONE  one row per PR that left the queue (merged or closed), with the
+&&                 state it was last seen in, so "merged in order?" is a query
+&&
+&& Same shape as SYSCONTRACTCHG (tools/reports/contract_change_log.py): the CSVs
+&& are append-only, the tables are rebuilt from them, `pr_queue.py check` reads
+&& the tables back through SQLSEL and fails when they disagree with the CSVs.
+&& Location: metadata/reports/ is gitignored (machine-local run output, inside
+&& the nightly data backup).
+&&
+&& Widths: IMPORT truncates a value wider than its C field WITHOUT a warning
+&& (SYSACCOMP finding, 2026-12-10), so pr_queue.py cuts every value to these
+&& widths first. Dates are YYYYMMDD, the only form IMPORT takes for a D field.
+&&
+&& Canonical order, per table: CREATE -> USE -> CDX CREATE -> CDX ADDTAG -> IMPORT -> BUILDLMDB
+&&
+&& Read it:
+&&   USE metadata/reports/SYSPRQDONE
+&&   SQLSEL SELECT PR, DONE_DATE, LAST_STATE, IN_ORDER, TITLE FROM SYSPRQDONE WHERE IN_ORDER = 'no'
+
+SET TALK OFF
+
+; ===== SYSPRQ SEED START =====
+
+SETPATH DBF metadata/reports
+SETPATH INDEXES indexes/metadata/reports
+SETPATH LMDB lmdb/metadata/reports
+
+WORKSPACE CLOSE
+SELECT 0
+
+CREATE X64 SYSPRQRUN ( RUN_ID C(24), RUN_DATE D, RUN_TS C(25), REPO C(40), OPEN_N N(4), READY_N N(4), NEXT_PR N(6), DONE_N N(4) )
+
+USE SYSPRQRUN
+
+CDX CREATE
+CDX ADDTAG RUN_ID
+CDX ADDTAG RUN_DATE
+
+IMPORT metadata/reports/SYSPRQRUN_LOG_v1.csv
+
+BUILDLMDB CLEAN SMALL YES
+
+WORKSPACE CLOSE
+SELECT 0
+
+CREATE X64 SYSPRQ ( RUN_ID C(24), POS N(4), PR N(6), AGENT C(10), HEAD C(80), BASE C(80), STATE C(8), CHECKS C(8), DEPENDS C(40), SHARED C(40), CREATED D, WHY C(200), TITLE C(120) )
+
+USE SYSPRQ
+
+CDX CREATE
+CDX ADDTAG RUN_ID
+CDX ADDTAG PR
+
+IMPORT metadata/reports/SYSPRQ_LOG_v1.csv
+
+BUILDLMDB CLEAN SMALL YES
+
+WORKSPACE CLOSE
+SELECT 0
+
+CREATE X64 SYSPRQDONE ( PR N(6), OUTCOME C(8), DONE_DATE D, DONE_TS C(25), MERGE_SHA C(12), AGENT C(10), HEAD C(80), LAST_POS N(4), LAST_STATE C(8), IN_ORDER C(3), RUN_ID C(24), TITLE C(120) )
+
+USE SYSPRQDONE
+
+CDX CREATE
+CDX ADDTAG PR
+CDX ADDTAG DONE_DATE
+
+IMPORT metadata/reports/SYSPRQDONE_LOG_v1.csv
+
+BUILDLMDB CLEAN SMALL YES
+
+WORKSPACE CLOSE
+
+; ===== SYSPRQ SEED END =====

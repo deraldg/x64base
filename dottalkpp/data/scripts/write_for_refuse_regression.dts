@@ -1,0 +1,92 @@
+* ============================================================================
+* WRITE_FOR_REFUSE -- DELETE / RECALL / REPLACE refuse a FOR they cannot use
+*
+* Status: CANDIDATE / explicit-run. Owner ruling 2026-12-15 PT ("pros win --
+* we don't have a legacy to protect").
+* Safety: MUTATING (SANDBOX only; self-bootstrapping and self-erasing)
+*
+* WHY THIS SPEC EXISTS. COUNT_EVAL_REFUSE made COUNT refuse a FOR it could not
+* evaluate. The writing commands had the same hole and a worse one:
+*   - DELETE FOR / RECALL FOR read every row they could not evaluate as a
+*     non-match and printed "0 deleted" / "0 recalled".
+*   - REPLACE has no FOR or WHILE clause, and took the whole tail as the value:
+*     REPLACE TOPICKEY WITH "X" FOR <pred> STORED the text `"X" FOR <pred>`.
+* Each now refuses BEFORE any row changes, and every refusal arm is followed
+* by a reading that proves nothing was written.
+*
+* WFR-W1/W3/W5 are the discriminators (the pre-change build deletes nothing
+* silently, recalls nothing silently, and writes the clause into the field).
+* WFR-W2/W4/W6 are the counterweight: working FORs and a value that merely
+* CONTAINS the word FOR inside quotes still work.
+* ============================================================================
+
+SET ECHO OFF
+STOP_ON_ERROR OFF
+SET PATH DBF dbf/sandbox
+SET PATH INDEXES indexes/sandbox
+SET PATH LMDB lmdb/sandbox
+
+FORMULA "WFR-BEGIN"
+
+ERASE TABLE WFRFIX CONFIRM
+
+CREATE X64 WFRFIX (TOPICKEY C(12), TXT C(30))
+APPEND
+REPLACE TOPICKEY WITH "DOT|PACK"
+REPLACE TXT WITH "PACK is implemented here"
+APPEND
+REPLACE TOPICKEY WITH "DOT|LIST"
+REPLACE TXT WITH "LIST is Implemented"
+APPEND
+REPLACE TOPICKEY WITH "DOT|PACK"
+REPLACE TXT WITH "second pack line"
+CLOSE ALL
+
+USE WFRFIX
+
+* W1: DELETE FOR with an unknown function refuses, and deletes nothing.
+FORMULA "WFR-W1-BEGIN"
+DELETE FOR NOSUCHFN(TXT) > 0
+COUNT DELETED
+FORMULA "WFR-W1-END"
+
+* W2: a working function FOR still deletes (row 1 only).
+FORMULA "WFR-W2-BEGIN"
+DELETE FOR LEFT(TXT,4) = "PACK"
+COUNT DELETED
+FORMULA "WFR-W2-END"
+
+* W3: RECALL FOR with an unknown function refuses, and recalls nothing.
+FORMULA "WFR-W3-BEGIN"
+RECALL FOR NOSUCHFN(TXT) > 0
+COUNT DELETED
+FORMULA "WFR-W3-END"
+
+* W4: a working function FOR still recalls.
+FORMULA "WFR-W4-BEGIN"
+RECALL FOR LEFT(TXT,4) = "PACK"
+COUNT DELETED
+FORMULA "WFR-W4-END"
+
+* W5: REPLACE ... FOR refuses and the field keeps its value.
+GO 1
+FORMULA "WFR-W5-BEGIN"
+REPLACE TOPICKEY WITH "X" FOR NOSUCHFN(TXT) > 0
+FORMULA "WFR-W5-END"
+? "WFR_M1_replace_for_wrote_nothing:" + (TRIM(TOPICKEY) = "DOT|PACK")
+
+* W6: the word FOR inside a quoted value is a value, not a clause.
+FORMULA "WFR-W6-BEGIN"
+REPLACE TXT WITH "FOR SALE"
+FORMULA "WFR-W6-END"
+? "WFR_M2_quoted_for_is_a_value:" + (TRIM(TXT) = "FOR SALE")
+
+* W7: REPLACE ... WHILE refuses too.
+FORMULA "WFR-W7-BEGIN"
+REPLACE TOPICKEY WITH "Z" WHILE .T.
+FORMULA "WFR-W7-END"
+? "WFR_M3_replace_while_wrote_nothing:" + (TRIM(TOPICKEY) = "DOT|PACK")
+
+CLOSE ALL
+ERASE TABLE WFRFIX CONFIRM
+FORMULA "WFR-END"

@@ -1,0 +1,4 @@
+{"Customer ID": 1, "Customer Name": "Smith, Jane", "Notes": "line one\nline two", "Amt": 12.50, "Ok": true, "Born": "2001-02-03"}
+{"Customer ID": 2, "Customer Name": "caf\u00e9 \"q\"", "Notes": "plain", "Amt": null, "Ok": false}
+
+{"Customer ID": 3, "Notes": ""}

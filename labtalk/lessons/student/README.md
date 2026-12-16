@@ -10,6 +10,8 @@ Current seed lessons:
 - `comments_to_contracts_to_help_v0.md`
 - `data_systems_history_trail_v0.md`
 - `schema_change_real_world_field_types_v0.md`
+- `sorted_array_vs_btree_v0.md`
+- `lmdb_map_growth_80_20_v0.md`
 
 Promotion rule:
 

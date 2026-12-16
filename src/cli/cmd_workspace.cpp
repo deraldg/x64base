@@ -95,8 +95,8 @@
 //   WORKSPACE CLOSE ALL
 //   WORKSPACE CLOSE <n> [m ...]
 //   WORKSPACE CLOSE <name|file|stem|alias>[,...]
-//   WORKSPACE SAVE <file> [V2]         -- the CANONICAL SCHEMA (DTSHEMA 2)
-//   WORKSPACE SAVE <file> V3           -- the SESSION (DTSHEMA 3)
+//   WORKSPACE SAVE <file> [V2]         -- the CANONICAL SCHEMA (DTSCHEMA 4, KIND DEFINITION)
+//   WORKSPACE SAVE <file> V3           -- the SESSION (DTSCHEMA 4, KIND SESSION)
 //   WORKSPACE SAVE <name> MEMO [V2|V3]
 //
 //   V2 IS THE DEFAULT AND IS ALSO SPELLABLE. Saying it changes nothing about
@@ -104,9 +104,19 @@
 //   default. V2 and MINIDB together are REFUSED rather than upgraded.
 //   WORKSPACE SAVE <name> MEMO MINIDB
 //
+//   FIELD RULES TRAVEL WITH A MINIDB (AIF-184 P3, 2026-12-08). SAVE ... MEMO
+//   MINIDB carries schemas/SYSRULE.dbf and schemas/SYSRULEBIND.dbf, derived at
+//   save: the in-scope tables' live bindings and every rule they name,
+//   flattened from wherever in the folder chain it is defined (ORIGIN names
+//   the folder), no history. LOAD ... MEMO RAM carries the same pair, and a
+//   RAM table's rule chain is sealed at the mount root (it no longer climbs
+//   onto the data root's schemas). RULE BIND may write the RAM catalog.
+//
 //   V2 IS THE CANONICAL WORKSPACE SCHEMA; V3 IS THE SESSION (AIF-124,
 //   owner 2026-08-24). They are two different artifacts and the file says
-//   which it is on line one:
+//   which it is at the top. Since DTSCHEMA 4 (owner 2026-12-13) line one is
+//   "DTSCHEMA 4" and line two is KIND DEFINITION or KIND SESSION; before it,
+//   the version number carried the kind (and the header was misspelled):
 //     DTSHEMA 2 -- AREA, RELATION, KEY. The DEFINITION. Relative paths, no
 //                  cursor, portable, and the one to commit.
 //     DTSHEMA 3 -- adds FLAVOR / DBFROOT / IDXROOT / LMDBROOT (where it
@@ -606,11 +616,13 @@
 #if DOTTALK_HAS_XINDEX
 #include "xindex/index_manager.hpp"
 #include "xindex/attach.hpp"
+#include "xindex/index_engine.hpp"
 #endif
 #include "cli/dirty_prompt.hpp"
 #include "cli/order_state.hpp"
 #include "cli/path_resolver.hpp"
 #include "cli/workspace_definition.hpp"
+#include "dottalk/dtschema.hpp"          // posture header: DTSCHEMA 4 + legacy DTSHEMA 1-3
 #include "cli/cmd_setpath.hpp"
 #include "relations_boot.hpp"
 #include "tuple_builder.hpp"
@@ -987,6 +999,55 @@ static inline std::string getActiveTagSafe(Area& a) {
     return {};
 }
 
+static inline std::string xindex_engine_session_name() {
+#if DOTTALK_HAS_XINDEX
+    return xindex::engine::name(xindex::engine::get());
+#else
+    return "SORTED";
+#endif
+}
+
+// Ruling B-j (owner 2026-12-13, "only where more than one engine is possible";
+// card "CNX areas, always"): the engine a CNX area runs, as recorded by
+// `engine=` on its AREA line. Empty when the area has no CNX backend, which is
+// exactly when no `engine=` is written.
+template <typename Area>
+static inline std::string getCnxEngineSafe(Area& a) {
+    try {
+#if DOTTALK_HAS_XINDEX
+        if (auto* im = xindex::manager_if_attached(a)) {
+            if (const auto* be = im->backend())
+                return be->engineName();   // empty for a one-engine backend
+        }
+#else
+        (void)a;
+#endif
+    } catch (...) {}
+    return {};
+}
+
+// Pin one area's CNX backend to an engine (WORKSPACE LOAD of `engine=`).
+// False when the area has no CNX backend.
+template <typename Area>
+static inline bool pinCnxEngineSafe(Area& a, bool bptree) {
+    try {
+#if DOTTALK_HAS_XINDEX
+        // attach_workspace_index() has already opened the CNX backend; the
+        // pin goes on the area's manager so it survives SET ORDER reopening
+        // the backend (see IndexManager::pinCnxEngine).
+        const std::string path = orderstate::orderName(a);
+        if (path.empty()) return false;
+        auto* im = xindex::manager_if_attached(a);
+        if (!im || !im->isCnx()) return false;
+        im->pinCnxEngine(im->containerPath(), bptree);
+        return im->cnxEnginePin() >= 0;
+#else
+        (void)a; (void)bptree;
+#endif
+    } catch (...) {}
+    return false;
+}
+
 template <typename Area>
 static inline bool setActiveTagSafe(Area& a, const std::string& tag) {
     if (tag.empty() || ci_equal(tag, "none")) return true;
@@ -1012,6 +1073,18 @@ static inline fs::path dbf_root()       { return paths::get_slot(paths::Slot::DB
 static inline fs::path idx_root()       { return paths::get_slot(paths::Slot::INDEXES); }
 static inline fs::path data_root()      { return paths::get_slot(paths::Slot::DATA); }
 static inline fs::path WORKSPACE_root()   { return paths::get_slot(paths::Slot::WORKSPACES); }
+
+// RAM-aware existence for an index container named by a posture (2026-12-14,
+// owner "yes" to the RAM-posture reattach fix). A file on the VDISK lives in
+// the in-process ramfs, which std::filesystem cannot see; asking only the OS
+// made WORKSPACE LOAD skip a RAM table's CNX without a word, so its order came
+// back only at the next SET ORDER and edits in between went unindexed.
+static bool index_file_exists(const fs::path& p) {
+    const std::string sp = p.string();
+    if (xbase::ramfs::is_virtual(sp)) return xbase::ramfs::exists(sp);
+    std::error_code ec;
+    return fs::exists(p, ec) && !ec;
+}
 
 static inline fs::path resolve_relative_to_root(const fs::path& p) {
     if (p.is_absolute()) return p;
@@ -1309,8 +1382,7 @@ static bool attach_workspace_index(xbase::DbArea& A,
     fs::path ip = indexPath;
     if (!ip.is_absolute()) ip = resolve_relative_to_root(ip);
 
-    std::error_code ec;
-    if (!fs::exists(ip, ec) || ec) {
+    if (!index_file_exists(ip)) {
         err = "index file not found: " + s8(ip);
         return false;
     }
@@ -1631,7 +1703,7 @@ static bool open_into_area(int area0,
         if (index && !index->empty()) {
             fs::path ip = *index;
             if (!ip.is_absolute()) ip = resolve_relative_to_root(ip);
-            if (fs::exists(ip)) {
+            if (index_file_exists(ip)) {
                 std::string attach_err;
                 const bool attached = attach_workspace_index(A, ip, attach_err);
                 if (index_attached) *index_attached = attached;
@@ -2354,7 +2426,12 @@ static std::string workspace_save_to_string(int version, const SaveScope& sc) {
     const fs::path rootDbf = dbf_root();
     const fs::path rootIdx = idx_root();
 
-    out << "DTSHEMA " << (version == 3 ? 3 : 2) << "\n";
+    // DTSCHEMA 4 (owner 2026-12-13, rulings S-a/S-c): the right spelling, and
+    // the kind on line two instead of in the version number. The caller's
+    // version still says which kind it wants: 3 = SESSION (roots + cursor),
+    // anything else = DEFINITION. Readers keep accepting DTSHEMA 1-3.
+    out << dottalk::dtschema::kHeaderToken << ' ' << dottalk::dtschema::kCurrentVersion << "\n"
+        << "KIND " << (version == 3 ? "SESSION" : "DEFINITION") << "\n";
     if (version == 3) {
         // v3 declarative lines (owner-chartered 2026-08-11). Roots make the
         // posture SELF-LOCATING: the v3 loader resolves relative dbf/index
@@ -2391,6 +2468,13 @@ static std::string workspace_save_to_string(int version, const SaveScope& sc) {
                 << " | tag="       << (tag.empty() ? "none" : tag);
 
             if (!alias.empty()) out << " | alias=" << alias;
+            // B-j: CNX is the one index type with a choice of engine, so its
+            // AREA lines always say which; every other line stays as it was.
+            if (indexType == "CNX") {
+                std::string eng = getCnxEngineSafe(A);
+                if (eng.empty()) eng = xindex_engine_session_name();
+                out << " | engine=" << eng;
+            }
             out << "\n";
         } catch (...) {}
     }
@@ -2451,13 +2535,15 @@ static std::string workspace_save_to_string(int version, const SaveScope& sc) {
 // Instance identity (owner rule 2026-08-11): every serialized posture carries
 // a unique WSID line whose PREFIX is its carrier flavor -- F<utc-stamp> for
 // file/RAM saves, M<catalog ws_id> for memo saves. This does NOT replace the
-// format version line (DTSHEMA 2 stays). The FORMAT is identical across
-// carriers; the INSTANCE is identified. Old loaders skip the line unharmed
-// (the KEY-line tolerance precedent); the current loader echoes it.
+// format version line. The FORMAT is identical across carriers; the INSTANCE
+// is identified. Old loaders skip the line unharmed (the KEY-line tolerance
+// precedent); the current loader echoes it.
+//
+// DTSCHEMA 4: the WSID goes AFTER the KIND line, never between the header and
+// it -- a v4 reader requires KIND as line two and refuses the file otherwise.
 static std::string stamp_ws_id(std::string payload, const std::string& id) {
-    const auto nl = payload.find('\n');
-    if (nl == std::string::npos) return payload;
-    payload.insert(nl + 1, "WSID " + id + "\n");
+    if (payload.find('\n') == std::string::npos) return payload;
+    payload.insert(dottalk::dtschema::header_block_end(payload), "WSID " + id + "\n");
     return payload;
 }
 
@@ -2550,13 +2636,27 @@ static fs::path resolve_member_dbf(const fs::path& rootDbf, const fs::path& p) {
 
 // Field extraction for an AREA line ("AREA n | dbf=... | index=... | ...").
 // Shared with the loader for the same no-drift reason as the resolver.
+// WHOLE-KEY match (DTSCHEMA 4 ruling S-d, owner 2026-12-13). An AREA line is
+// "AREA <n> | key=value | key=value ...". This used to find(key) anywhere in
+// the line, so "dbf=" would also match inside any later key ending in "dbf="
+// -- harmless only while no such key existed. v4 promises that readers ignore
+// AREA fields they do not know (so B-j's engine= can land without a bump),
+// and that promise needs a lookup that reads each segment's own key. Keys
+// compare case-insensitively, as the GUI reader (session.cpp) already does.
 static std::string posture_area_field(const std::string& line, const char* key) {
-    auto pos = line.find(std::string(key));
-    if (pos == std::string::npos) return {};
-    pos += std::char_traits<char>::length(key);
-    auto end = line.find('|', pos);
-    std::string v = (end == std::string::npos) ? line.substr(pos) : line.substr(pos, end - pos);
-    return trim_copy(v);
+    std::string want = to_lower(std::string(key));          // "dbf="
+    if (!want.empty() && want.back() == '=') want.pop_back();
+    std::size_t start = line.find('|');                      // skip "AREA <n>"
+    while (start != std::string::npos) {
+        const std::size_t end = line.find('|', start + 1);
+        const std::string seg = line.substr(start + 1,
+            end == std::string::npos ? std::string::npos : end - start - 1);
+        const std::size_t eq = seg.find('=');
+        if (eq != std::string::npos && to_lower(trim_copy(seg.substr(0, eq))) == want)
+            return trim_copy(seg.substr(eq + 1));
+        start = end;
+    }
+    return {};
 }
 
 // ---- LOAD shortfall preflight (owner ruling 2026-08-12) ---------------------
@@ -2618,12 +2718,13 @@ static std::vector<std::string> preflight_missing_members(const std::string& pay
     return missing;
 }
 
-static int workspace_schema_version(const std::string& header) {
-    const auto normalized = to_lower(trim_copy(header));
-    if (normalized == "dtshema 1") return 1;
-    if (normalized == "dtshema 2") return 2;
-    if (normalized == "dtshema 3") return 3;
-    return 0;
+// DTSCHEMA 4 (owner, 2026-12-13, rulings S-a/S-b): the header is read by the
+// shared parser in dottalk/dtschema.hpp. It accepts the old DTSHEMA 1/2/3
+// spelling every existing file carries, DTSCHEMA 1-3, and DTSCHEMA 4 with its
+// KIND line. Anything else -- DTSHEMA 4, DTSCHEMA 5, a v4 with no or an unknown
+// KIND -- is version 0 and refused before anything is closed.
+static int workspace_schema_version(const std::string& payload) {
+    return dottalk::dtschema::read_header(payload).version;
 }
 
 cli::WorkspaceDefinitionCheck cli::check_workspace_definition(const fs::path& file,
@@ -2634,8 +2735,7 @@ cli::WorkspaceDefinitionCheck cli::check_workspace_definition(const fs::path& fi
     std::ostringstream bytes; bytes << in.rdbuf();
     if (in.bad()) { result.error = "Cannot read complete workspace definition: " + s8(file); return result; }
     const auto payload = bytes.str();
-    std::istringstream header(payload); std::string first; std::getline(header, first);
-    result.version = workspace_schema_version(first);
+    result.version = workspace_schema_version(payload);
     if (!result.version) { result.error = "Bad or unsupported workspace definition header."; return result; }
     result.missing = preflight_missing_members(payload, result.declared,
                                               default_dbf.empty() ? dbf_root() : default_dbf);
@@ -2674,8 +2774,7 @@ static void workspace_load_from_stream(std::istream& in, const std::string& sour
         }
 
         fs::path cand = rootIdx / q;
-        std::error_code ec;
-        if (fs::exists(cand, ec) && !ec) return weak_can(cand);
+        if (index_file_exists(cand)) return weak_can(cand);
 
         return weak_can(rootDbf / q);
     };
@@ -2698,11 +2797,14 @@ static void workspace_load_from_stream(std::istream& in, const std::string& sour
 
     std::string header;
     std::getline(payloadIn, header);
-    const int schemaVersion = workspace_schema_version(header);
+    const int schemaVersion = workspace_schema_version(payloadText);
     if (!schemaVersion) {
         std::cout << "WORKSPACE LOAD: bad or unsupported file header.\n";
         return;
     }
+    // A v4 posture's line two is its KIND, already validated by the header
+    // read above; the line loop below skips it rather than reporting it as
+    // an unknown line.
 
     // ---- the refusal, BEFORE anything is closed -----------------------------
     if (!allowPartial) {
@@ -2803,6 +2905,7 @@ static void workspace_load_from_stream(std::istream& in, const std::string& sour
             std::string indexType = get_field("indextype=");
             std::string tag = get_field("tag=");
             std::string alias = get_field("alias=");
+            std::string engineField = get_field("engine=");
 
             if (dbf.empty()) {
                 std::cout << "  ! AREA " << n << ": missing dbf path, skipping.\n";
@@ -2837,7 +2940,17 @@ static void workspace_load_from_stream(std::istream& in, const std::string& sour
             if (broke) broke_contiguity_any = true;
 
             std::string err;
-            bool ok = open_into_area(slot, dbf_resolved, indexPath, &err);
+            bool index_attached = false;
+            std::string index_error;
+            bool ok = open_into_area(slot, dbf_resolved, indexPath, &err,
+                                     &index_attached, &index_error);
+            // A posture that names an index which did not attach says so: a
+            // table opened without its order is not "restored".
+            if (ok && indexPath.has_value() && !index_attached) {
+                std::cout << "  ! AREA " << n << " (slot " << slot << "): index not attached ("
+                          << (index_error.empty() ? std::string("unknown reason") : index_error)
+                          << ")\n";
+            }
             if (!ok) {
                 // Report the KEY the user's file says AND the slot it was
                 // tried at. Reporting only one of them makes a load failure
@@ -2858,6 +2971,31 @@ static void workspace_load_from_stream(std::istream& in, const std::string& sour
                                       << "' could not be activated";
                             if (!indexType.empty()) std::cout << " (type=" << indexType << ")";
                             std::cout << ".\n";
+                        }
+                    }
+                    // B-j: pin THIS area's CNX index to the recorded engine
+                    // after the tag is activated (it names the order to attach).
+                    // ABSENT ON A CNX AREA MEANS SORTED (owner card "CNX areas,
+                    // always"): every file written before B-j was maintained
+                    // by the sorted permutation, so it loads that way whatever
+                    // the session setting says. An unknown word warns and
+                    // leaves the area to the session setting.
+                    if (to_upper(indexType) == "CNX" || !engineField.empty()) {
+                        const std::string eu = engineField.empty()
+                            ? std::string("SORTED") : to_upper(engineField);
+                        if (eu != "SORTED" && eu != "BPTREE") {
+                            std::cout << "  ! AREA " << n << " (slot " << slot
+                                      << "): engine='" << engineField
+                                      << "' is not SORTED or BPTREE; not pinned.\n";
+                        } else if (!pinCnxEngineSafe(A, eu == "BPTREE")) {
+                            if (!engineField.empty()) std::cout << "  ! AREA " << n << " (slot " << slot
+                                      << "): engine=" << eu
+                                      << " ignored (no CNX index open).\n";
+                        } else {
+                            std::cout << "  ENGINE: AREA " << n << " (slot " << slot
+                                      << ") pinned " << eu
+                                      << (engineField.empty() ? " (no engine= recorded)" : "")
+                                      << "\n";
                         }
                     }
                 } catch (...) {}
@@ -2995,6 +3133,10 @@ static void workspace_load_from_stream(std::istream& in, const std::string& sour
             } else {
                 std::cout << "  ! KEY skipped (table not open): " << tbl << "\n";
             }
+        } else if (schemaVersion >= 4 &&
+                   dottalk::dtschema::parse_kind_line(t) != dottalk::dtschema::Kind::None) {
+            // DTSCHEMA 4 line two: KIND DEFINITION | KIND SESSION (validated
+            // with the header, before anything was closed).
         } else {
             std::cout << "  ~ Unknown line (ignored): " << t << "\n";
         }
@@ -3184,7 +3326,7 @@ static bool ensure_catalog(std::string& err) {
     C("SCHEMA_NAME", 64);  // dimension: "My Community College" (M2 populates)
     C("FLAVOR", 8);        // dimension: X64/X32/VFP/REF (M2 populates)
     C("OS_COMPAT", 8);     // dimension: ALL/WIN/POSIX/MAC -- a CLAIM, not a partition
-    C("FMT", 12);          // payload format tag: "DTSHEMA 2" now, "MINIDB n" later
+    C("FMT", 12);          // payload format tag: "DTSCHEMA 4" (was "DTSHEMA 2/3"), "MINIDB 1", "BIRTH 1"
     C("PAYLOAD_SHA", 64);  // SHA-256 hex of the payload AS WRITTEN -- written
                            // since 2026-10-13. 64 == crypto_hash_sha256 hex.
                            // Integrity today; content identity is what it is
@@ -3974,7 +4116,7 @@ static void save_to_memo(const std::string& name, int version,
 
         // Instance identity (owner rule 2026-08-11): memo-carried postures
         // stamp a memo-flavored unique id -- M<ws_id> -- as a WSID line
-        // after the DTSHEMA 2 header (version line untouched). The catalog
+        // after the header and its KIND line (version line untouched). The catalog
         // row and the payload now name each other.
         const std::string posture = stamp_ws_id(base, "M" + std::to_string(newId));
 
@@ -4050,8 +4192,10 @@ static void save_to_memo(const std::string& name, int version,
                && set_by_name(a, "SCHEMA_NAME", name, err)   // display name; defaults to handle until owner supplies one
                && set_by_name(a, "FLAVOR", measure_open_flavor(sc), err)
                && set_by_name(a, "OS_COMPAT", "ALL", err)    // a CLAIM column, not a measurement
-               && set_by_name(a, "FMT", minidb ? "MINIDB 1"
-                                               : (version == 3 ? "DTSHEMA 3" : "DTSHEMA 2"), err)
+               // DTSCHEMA 4: one FMT for both kinds; the kind is line two of the
+               // payload. Rows written before 2026-12-13 keep "DTSHEMA 2/3"
+               // (the catalog is append-only, ruling S-f).
+               && set_by_name(a, "FMT", minidb ? "MINIDB 1" : "DTSCHEMA 4", err)
                && set_by_name(a, "SIZE_B", std::to_string(payload.size()), err)
                // AIF-120: EST_HYD_B's first writer. mdBytes is the sum of the
                // container's FILE lengths -- exactly what hydration will put in
@@ -4293,7 +4437,7 @@ static void report_catalog() {
 
     std::cout << "  " << n << " row(s): " << live << " live, " << superseded
               << " superseded.\n";
-    std::cout << "  FMT is the PAYLOAD: DTSHEMA 2/3 carry a posture and the tables stay\n"
+    std::cout << "  FMT is the PAYLOAD: DTSCHEMA 4 (older rows: DTSHEMA 2/3) carries a posture and the tables stay\n"
                  "  where they are; MINIDB 1 carries the table bytes themselves ("
               << minidb << " here).\n"
                  "  Every row the SYSTEM writes here is the MEMO carrier: appending to this\n"
@@ -4942,13 +5086,9 @@ static void hydrate_to_ram(const std::string& name) {
             if (low.rfind("dbfroot ", 0) == 0)      srcDbf = fs::path(trim_copy(t.substr(8)));
             else if (low.rfind("idxroot ", 0) == 0) srcIdx = fs::path(trim_copy(t.substr(8)));
             else if (low.rfind("area ", 0) == 0) {
+                // Whole-key lookup (DTSCHEMA 4 S-d), the loader's own.
                 auto field = [&](const char* key) -> std::string {
-                    auto pos = t.find(key);
-                    if (pos == std::string::npos) return {};
-                    pos += std::char_traits<char>::length(key);
-                    auto end = t.find('|', pos);
-                    return trim_copy(end == std::string::npos ? t.substr(pos)
-                                                             : t.substr(pos, end - pos));
+                    return posture_area_field(t, key);
                 };
                 Entry e; e.dbf = field("dbf="); e.idx = field("index=");
                 if (!e.dbf.empty()) entries.push_back(e);
@@ -5027,23 +5167,20 @@ static void hydrate_to_ram(const std::string& name) {
     }
 
     // Re-point the payload at RAM and load through the standard v3 mechanism:
-    // strip any root lines, inject RAM roots after the header.
+    // strip any root lines, inject RAM roots after the header (and after a
+    // DTSCHEMA 4 KIND line, which must stay line two).
     std::string hydrated;
     {
         std::istringstream scan(f.text);
         std::string line;
-        bool first = true;
         while (std::getline(scan, line)) {
             const std::string low = to_lower(trim_copy(line));
             if (low.rfind("dbfroot ", 0) == 0 || low.rfind("idxroot ", 0) == 0 ||
                 low.rfind("lmdbroot ", 0) == 0) continue;
             hydrated += line; hydrated += "\n";
-            if (first) {
-                hydrated += "DBFROOT " + s8(ramRoot) + "\n";
-                hydrated += "IDXROOT " + s8(ramIdx) + "\n";
-                first = false;
-            }
         }
+        if (!hydrated.empty()) hydrated.insert(dottalk::dtschema::header_block_end(hydrated),
+                        "DBFROOT " + s8(ramRoot) + "\nIDXROOT " + s8(ramIdx) + "\n");
     }
     std::istringstream in(hydrated);
     workspace_load_from_stream(in, "ram-memo:" + name);
@@ -5395,7 +5532,7 @@ static void workspace_print_usage() {
     std::cout << "  - Relative targets resolve from SETPATH/INIT slots, primarily DBF.\n";
     std::cout << "  - WORKSPACE OPEN dbf uses the configured DBF slot directly.\n";
     std::cout << "  - Bare stems like WORKSPACE OPEN students try <DBF>/students.dbf.\n";
-    std::cout << "  - CATALOG reports FMT, the PAYLOAD axis: posture (DTSHEMA 2/3) vs table\n";
+    std::cout << "  - CATALOG reports FMT, the PAYLOAD axis: posture (DTSCHEMA 4; older rows DTSHEMA 2/3) vs table\n";
     std::cout << "    bytes (MINIDB 1). Every catalogued row is the MEMO carrier by construction;\n";
     std::cout << "    the FILE carrier is the .dtschema files beside it, counted in the footer.\n";
     std::cout << "  - MEMO stores a POSTURE (tables stay on disk); MINIDB stores the TABLE BYTES,\n";
@@ -6563,7 +6700,8 @@ void cmd_WORKSPACE(xbase::DbArea& current, std::istringstream& in) {
             // identical. A default is not information; a declaration is.
             //
             // BEHAVIOUR IS UNCHANGED FOR EVERY COMMAND THAT ALREADY WORKED.
-            // Bare SAVE still writes DTSHEMA 2. What is new is that the author
+            // Bare SAVE still writes the DEFINITION (DTSHEMA 2 then; DTSCHEMA 4 /
+            // KIND DEFINITION since 2026-12-13). What is new is that the author
             // can now SAY so, and that two contradictions became EXPRESSIBLE
             // for the first time and are refused rather than silently resolved.
             int  ver          = 2;

@@ -1,0 +1,112 @@
+{
+  "version": "1.0",
+  "name": "ENROLL",
+  "table": "ENROLL",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_EMPTY",
+  "logical_policy": "TF",
+  "description": "Student enrolments in class sections, with the grade. All people in this schema are fictional.",
+  "fields": [
+    {
+      "name": "ENR_ID",
+      "type": "N",
+      "length": 9,
+      "decimals": 0,
+      "required": true
+    },
+    {
+      "name": "SID",
+      "type": "N",
+      "length": 8,
+      "decimals": 0
+    },
+    {
+      "name": "CLS_ID",
+      "type": "C",
+      "length": 13,
+      "description": "Widened from C(10) in the original MCC (repair rule, see README)"
+    },
+    {
+      "name": "GRADE",
+      "type": "C",
+      "length": 2
+    },
+    {
+      "name": "STATUS",
+      "type": "C",
+      "length": 1
+    },
+    {
+      "name": "ENR_DATE",
+      "type": "D"
+    }
+  ],
+  "indexes": [
+    {
+      "name": "ENR_ID",
+      "engine": "CDX",
+      "order": [
+        "ENR_ID"
+      ]
+    },
+    {
+      "name": "SID",
+      "engine": "CDX",
+      "order": [
+        "SID"
+      ]
+    },
+    {
+      "name": "CLS_ID",
+      "engine": "CDX",
+      "order": [
+        "CLS_ID"
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "name": "enroll_sid_students",
+      "parent_table": "STUDENTS",
+      "child_table": "ENROLL",
+      "cardinality": "N:1",
+      "on": [
+        {
+          "parent": "SID",
+          "child": "SID"
+        }
+      ]
+    },
+    {
+      "name": "enroll_cls_id_classes",
+      "parent_table": "CLASSES",
+      "child_table": "ENROLL",
+      "cardinality": "N:1",
+      "on": [
+        {
+          "parent": "CLS_ID",
+          "child": "CLS_ID"
+        }
+      ]
+    }
+  ],
+  "x-house": {
+    "bundle": "house.mcc",
+    "primary_key": [
+      "ENR_ID"
+    ],
+    "source": "My Community College sample (MyCommunityCollege.zip, dBase III, invented by ChatGPT about July 2025); forked as the LabTalk house schema, AIF-200",
+    "oneroster": {
+      "standard": "1EdTech OneRoster 1.2 (mapping note only; no export yet)",
+      "entity": "enrollments",
+      "role": "student",
+      "fields": {
+        "ENR_ID": "sourcedId",
+        "SID": "userSourcedId",
+        "CLS_ID": "classSourcedId",
+        "ENR_DATE": "beginDate"
+      }
+    }
+  }
+}

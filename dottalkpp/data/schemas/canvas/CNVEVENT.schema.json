@@ -1,0 +1,70 @@
+{
+  "version": "1.0",
+  "name": "CNVEVENT",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_EMPTY",
+  "logical_policy": "TF",
+  "table": "CNVEVENT",
+  "description": "Calendar events and assignment due dates of the user's courses (/api/v1/calendar_events). Written by CANVAS (AIF-198); PULL replaces the table whole.",
+  "fields": [
+    {
+      "name": "SITE",
+      "type": "C",
+      "length": 40,
+      "description": "Site slug (host, plus -port when not the default)"
+    },
+    {
+      "name": "PULLED_AT",
+      "type": "T",
+      "description": "UTC time this row was read"
+    },
+    {
+      "name": "EVENTID",
+      "type": "C",
+      "length": 40,
+      "description": "Canvas id; assignment events look like assignment_123"
+    },
+    {
+      "name": "TITLE",
+      "type": "C",
+      "length": 254
+    },
+    {
+      "name": "CONTEXT",
+      "type": "C",
+      "length": 40,
+      "description": "context_code, e.g. course_12"
+    },
+    {
+      "name": "COURSEID",
+      "type": "N",
+      "length": 20,
+      "decimals": 0
+    },
+    {
+      "name": "TYPE",
+      "type": "C",
+      "length": 20,
+      "description": "event or assignment"
+    },
+    {
+      "name": "STARTAT",
+      "type": "T"
+    },
+    {
+      "name": "ENDAT",
+      "type": "T"
+    },
+    {
+      "name": "ALLDAY",
+      "type": "L"
+    },
+    {
+      "name": "URL",
+      "type": "C",
+      "length": 254,
+      "description": "html_url"
+    }
+  ]
+}

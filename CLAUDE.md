@@ -77,8 +77,10 @@ clone is recognised by `git config --local x64base.role development` (see
 `detect_declared_clone_role` in `tools/staging/repository_role_guard.py`), and its
 `.venv312` is rebuilt by `make_venv.ps1` whenever the drive letter changes.
 
-`datarun.ps1` (via `launch-common.ps1`) stages the **newest** built `dottalkpp.exe` into the
-runtime bin and runs it over the work data:
+`datarun.ps1` (via `launch-common.ps1`) stages the **newest** built `dottalkpp.exe` of the
+chosen configuration into the runtime bin and runs it over the work data. `-Config Release`
+(the house build) is the default; `-Config Debug` stages a Debug build instead and stops with
+the build command if there is none. It never falls back to the other configuration.
 
 - Runtime exe: `dottalkpp\bin\dottalkpp.exe`  (staged copy; `*.exe` is gitignored)
 - Runtime data root (cwd when it runs): `dottalkpp\data`
@@ -93,7 +95,7 @@ and quantifies staleness instead of silently running the old copy.
 
 ## Build outputs (MSVC Release, default `pro-md` preset)
 
-- `dottalkpp.exe`   -> `build\src\Release\dottalkpp.exe`   (datarun finds newest across presets)
+- `dottalkpp.exe`   -> `build\src\Release\dottalkpp.exe`   (datarun finds the newest Release across presets)
 - `dottalk_bbsd.exe` -> `build\Release\dottalk_bbsd.exe`   (standalone BBS daemon, M6)
 
 Build both:  `cmake --build build --target dottalkpp dottalk_bbsd --config Release`
@@ -114,7 +116,13 @@ Detail: `AI_README.md`, "WSL working environment".
 - Runs headless via the **`DotTalkBBSD`** scheduled task (boot trigger, runs as SYSTEM); binds `127.0.0.1:8765` (loopback only).
 - Shares the SAME data root as the CLI: `dottalkpp\data` (launched with `--data D:\code\ccode\dottalkpp\data`).
 - Log: `D:\code\_bbsd_logs\bbsd.log`. Register/start scripts in `D:\code\` (`register-bbsd-startup.ps1`).
-- **Rebuilding the daemon requires KILLING THE PROCESS, from an ELEVATED shell.** A running instance
+- **Rebuild it with `.\start_dtbbsd.ps1 rebuild`** (2026-12-13). It links WHILE THE DAEMON RUNS: on
+  LNK1104 it renames the running exe aside (Windows allows renaming a running image, not
+  overwriting it) and relinks, so the only downtime is the restart. Elevated, it restarts too;
+  unelevated, it says loudly that the old copy is still serving. `status` reports STALE when the
+  running daemon predates its exe or the exe predates xbase/memo/xindex.lib -- `build.ps1` skips
+  this target (OI-022), so after any engine build expect STALE until you rebuild.
+- **Stopping the daemon requires KILLING THE PROCESS, from an ELEVATED shell** (`start_dtbbsd.ps1 stop` does both). A running instance
   locks `dottalk_bbsd.exe` (LNK1104 on build otherwise). `Stop-ScheduledTask -TaskName 'DotTalkBBSD'`
   alone is NOT enough and this line used to say it was: it stops what the scheduler still tracks,
   returns success, and leaves the process running. Measured 2026-08-21, two builds in a row still
@@ -165,9 +173,12 @@ handoff (AIF-057)".
 - No em-dashes in scripts or docs; use `--` / `->`. The tree is cross-platform and a stray
   em-dash has broken a PowerShell script. Fix: `python tools/staging/ascii_normalize.py --apply FILE`.
 - **Python 3.12 host tools** (`tools/fullstack_docs/**`, anything importing yaml) run under the
-  repo venv `.venv312` via `$py12 = Join-Path (git rev-parse --show-toplevel) '.venv312\Scripts\python.exe'`. NOT `py -3.12`
-  (not installed) and NOT the vcpkg python (minimal, no PyYAML -> `ModuleNotFoundError: yaml`).
-  Recipes + the vcpkg-vs-venv rationale: the full-stack flush cookbook interpreters note.
+  repo venv `.venv312` via `$py12 = Join-Path (git rev-parse --show-toplevel) '.venv312\Scripts\python.exe'`. NOT a bare
+  `py`/`python` and NOT the vcpkg python (minimal, no PyYAML -> `ModuleNotFoundError: yaml`).
+  House rule (owner 2026-12-13, "standardize"): one minor version, 3.12, on Windows and WSL;
+  `make_venv.ps1` builds `.venv312` on python.org 3.12 (vcpkg python only as a loud fallback: it
+  lacks `python3.dll`, so abi3 wheels such as cryptography fail to import). Measure the base:
+  `.venv312\pyvenv.cfg` `home =`. Recipes: the full-stack flush cookbook interpreters note.
 - **Every runnable block establishes its own environment.** Added 2026-09-25 after four round
   trips lost to blocks that assumed one. A block a reader pastes hours later, into a shell whose
   state nobody recorded, has to stand alone:
@@ -302,6 +313,8 @@ Full WSL build/run detail and the host-vs-sandbox table: `AI_README.md`,
 **Lanes land by pull request (owner ruling 2026-12-10).** Own branch
 `<agent>/<lane>`, own worktree, PR into `development`, the owner merges; never
 push `development`. `docs/maintenance/AI_LANE_BRANCH_PR_WORKFLOW_V1.md`.
+A PR that needs another open PR merged first says so with a `Depends-on: #N`
+line in its body; the owner merges in `.\PR-Queue.ps1` order.
 
 Concurrent AI sessions share ONE working tree, so commits go out as scoped, per-path
 slices -- NEVER `git add -A`/`git add .` (that fuses several sessions' half-done work).

@@ -1,4 +1,5 @@
-DTSHEMA 2
+DTSCHEMA 4
+KIND DEFINITION
 AREA 0 | dbf=BUILDING.dbf | index=BUILDING.cnx | indextype=CNX | tag=BLDG | alias=BUILDING
 AREA 1 | dbf=CLASSES.dbf | index=CLASSES.cnx | indextype=CNX | tag=CLS_ID | alias=CLASSES
 AREA 2 | dbf=COURSES.dbf | index=COURSES.cnx | indextype=CNX | tag=CID | alias=COURSES

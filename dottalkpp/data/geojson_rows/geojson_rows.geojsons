@@ -1,0 +1,2 @@
+{"type":"Feature","id":"a","properties":{"Name":"Alpha","Pop":1},"geometry":{"type":"Point","coordinates":[1.5,2.25]}}
+{"type":"Feature","id":"b","properties":{"Name":"Beta"},"geometry":{"type":"MultiPoint","coordinates":[[0,0],[1e2,-0.5]]}}

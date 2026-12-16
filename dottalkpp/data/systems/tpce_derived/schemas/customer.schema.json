@@ -1,0 +1,249 @@
+{
+  "version": "1.0",
+  "name": "customer",
+  "table": "customer",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_NULL",
+  "logical_policy": "TF",
+  "fields": [
+    {
+      "name": "c_id",
+      "required": true,
+      "type": "N",
+      "length": 15,
+      "decimals": 0
+    },
+    {
+      "name": "c_tax_id",
+      "required": true,
+      "type": "C",
+      "length": 20
+    },
+    {
+      "name": "c_st_id",
+      "required": true,
+      "type": "C",
+      "length": 4
+    },
+    {
+      "name": "c_l_name",
+      "required": true,
+      "type": "C",
+      "length": 25
+    },
+    {
+      "name": "c_f_name",
+      "required": true,
+      "type": "C",
+      "length": 20
+    },
+    {
+      "name": "c_m_name",
+      "required": false,
+      "nullable": true,
+      "type": "C",
+      "length": 1
+    },
+    {
+      "name": "c_gndr",
+      "required": false,
+      "nullable": true,
+      "type": "C",
+      "length": 1
+    },
+    {
+      "name": "c_tier",
+      "required": true,
+      "type": "N",
+      "length": 2,
+      "decimals": 0
+    },
+    {
+      "name": "c_dob",
+      "required": true,
+      "type": "D"
+    },
+    {
+      "name": "c_ad_id",
+      "required": true,
+      "type": "N",
+      "length": 15,
+      "decimals": 0
+    },
+    {
+      "name": "c_ctry_1",
+      "required": false,
+      "nullable": true,
+      "type": "C",
+      "length": 3
+    },
+    {
+      "name": "c_area_1",
+      "required": false,
+      "nullable": true,
+      "type": "C",
+      "length": 3
+    },
+    {
+      "name": "c_local_1",
+      "required": false,
+      "nullable": true,
+      "type": "C",
+      "length": 10
+    },
+    {
+      "name": "c_ext_1",
+      "required": false,
+      "nullable": true,
+      "type": "C",
+      "length": 5
+    },
+    {
+      "name": "c_ctry_2",
+      "required": false,
+      "nullable": true,
+      "type": "C",
+      "length": 3
+    },
+    {
+      "name": "c_area_2",
+      "required": false,
+      "nullable": true,
+      "type": "C",
+      "length": 3
+    },
+    {
+      "name": "c_local_2",
+      "required": false,
+      "nullable": true,
+      "type": "C",
+      "length": 10
+    },
+    {
+      "name": "c_ext_2",
+      "required": false,
+      "nullable": true,
+      "type": "C",
+      "length": 5
+    },
+    {
+      "name": "c_ctry_3",
+      "required": false,
+      "nullable": true,
+      "type": "C",
+      "length": 3
+    },
+    {
+      "name": "c_area_3",
+      "required": false,
+      "nullable": true,
+      "type": "C",
+      "length": 3
+    },
+    {
+      "name": "c_local_3",
+      "required": false,
+      "nullable": true,
+      "type": "C",
+      "length": 10
+    },
+    {
+      "name": "c_ext_3",
+      "required": false,
+      "nullable": true,
+      "type": "C",
+      "length": 5
+    },
+    {
+      "name": "c_email_1",
+      "required": false,
+      "nullable": true,
+      "type": "C",
+      "length": 50
+    },
+    {
+      "name": "c_email_2",
+      "required": false,
+      "nullable": true,
+      "type": "C",
+      "length": 50
+    }
+  ],
+  "indexes": [
+    {
+      "name": "c_id",
+      "engine": "CDX",
+      "order": [
+        "c_id"
+      ]
+    },
+    {
+      "name": "c_tax_id",
+      "engine": "CDX",
+      "order": [
+        "c_tax_id"
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "name": "customer_c_st_id_status_type",
+      "parent_table": "status_type",
+      "child_table": "customer",
+      "cardinality": "N:1",
+      "on": [
+        {
+          "parent": "st_id",
+          "child": "c_st_id"
+        }
+      ]
+    },
+    {
+      "name": "customer_c_ad_id_address",
+      "parent_table": "address",
+      "child_table": "customer",
+      "cardinality": "N:1",
+      "on": [
+        {
+          "parent": "ad_id",
+          "child": "c_ad_id"
+        }
+      ]
+    }
+  ],
+  "x-tpce-derived": {
+    "source": "written from the public TPC-E specification, clause 2.2 (not TPC code)",
+    "group": "customer",
+    "primary_key": [
+      "c_id"
+    ],
+    "flat_columns": [
+      "c_id",
+      "c_tax_id",
+      "c_st_id",
+      "c_l_name",
+      "c_f_name",
+      "c_m_name",
+      "c_gndr",
+      "c_tier",
+      "c_dob",
+      "c_ad_id",
+      "c_ctry_1",
+      "c_area_1",
+      "c_local_1",
+      "c_ext_1",
+      "c_ctry_2",
+      "c_area_2",
+      "c_local_2",
+      "c_ext_2",
+      "c_ctry_3",
+      "c_area_3",
+      "c_local_3",
+      "c_ext_3",
+      "c_email_1",
+      "c_email_2"
+    ],
+    "not_loaded": []
+  }
+}

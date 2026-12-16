@@ -115,7 +115,7 @@ Assumptions:
 | --- | --- | --- | --- |
 | MW1 | Unicode into memos | Accept non-ASCII `SQL_C_WCHAR` for **memo columns only**: strict UTF-16 to UTF-8 (unpaired surrogate `22018`), stored as `TextUtf8`. C fields keep `22018` until the code-page ruling, because a C field has a code page and a memo does not. `SQL_C_CHAR` non-ASCII: **RULED by the owner 2026-12-06 PT (card): convert narrow text through the process ANSI code page in both directions** (narrow memo reads stop returning raw UTF-8; unencodable characters on a narrow read follow the ODBC conversion rules). Correction (outside review, s9): the driver runs in the client's process, so it does know the ANSI code page (`GetACP()`); the earlier reason given here was wrong. Today narrow memo reads return UTF-8 while narrow writes refuse, an asymmetry the ruling must close. This is what Microsoft's drivers do. A surrogate pair split across `SQLPutData` calls must be joined, not refused. SQL text stays ASCII; use parameters. Gate: G8 measured first. | REC |
 | MW2 | Blank memo slot | An M(8) slot of all zeros **or all spaces** is "no memo". Fix it once, in the AIF-172 predicate owner (`x64_memo_slot.hpp`) and the decoder, not in the driver. Reads give `''`; a write to such a row records no previous version. Changes CLI reads too (they would stop seeing the decimal id). | REC |
-| MW3 | PACK and ZAP | Both require the table exclusively, as VFP requires `EXCLUSIVE`: PACK/ZAP **acquire and hold** the exclusive table lock for the whole operation, sidecar swap included, and are refused if they cannot get it. Checking for lock files and then acting is not enough (a writer can arrive in between; outside review, s9). Pending journal recovery is resolved under the lock before PACK proceeds. CLI behaviour change. | REC |
+| MW3 | PACK and ZAP | Both require the table exclusively, as VFP requires `EXCLUSIVE`: PACK/ZAP **acquire and hold** the exclusive table lock for the whole operation, sidecar swap included, and are refused if they cannot get it. Checking for lock files and then acting is not enough (a writer can arrive in between; outside review, s9). Pending journal recovery is resolved under the lock before PACK proceeds. CLI behaviour change. | **RULED 2026-12-15 PT** (owner: "Go: all four commands, readers too": PACK, ZAP, TURBO PACK, MODIFY STRUCTURE / FIELDMGR APPEND; readers refused as well) |
 | MW4 | Compaction | Add a sidecar-only compaction (VFP's `PACK MEMO`), CLI only, exclusive (MW3), built on AIF-163 M1 (orphan sweep, id-preserving) and M1a (directory sync), obeying the MW5 retention classes (s4.1). Never automatic, never over ODBC. | REC |
 | MW5 | Version history | **Retention depends on the payload** (owner, 2026-12-05: "it depends on the payload ... if we are talking workspace.dbf we are versioning our minidbs"). Three classes, decided per object at compaction time, with a per-field override; see s4.1. Default: containers and catalog memos are kept whole; plain text and binary memos keep only the current version. | **RULED** 2026-12-05 PT (owner: "1 yes", answering "current version only by default, or keep every version?") |
 | MW6 | Size bound | Enforce the advertised limit on write (ODBC states column size for text in characters and octet length in bytes; the cap is checked on the bound input, on each `SQLPutData` piece and on the UTF-8 payload after conversion; outside review, s9). Limit: 2,147,483,647 bytes per memo value (`22001` above it, nothing written). Add a connection attribute for a lower cap. Streaming pieces straight to the store instead of RAM is parked: worth it only when a client needs memos near that size. | REC |
@@ -186,10 +186,52 @@ census. Sizes are S/M/L as in the write-mode doc.
 | --- | --- | --- | --- | --- |
 | MW-0 | **Measure, no code.** Probes that record today's behaviour, expected red where marked: `read.memo-blank-slot` (CLI APPEND, ODBC SELECT memo; expect the error, G1), `write.memo-blank-slot-prev` (census: prev id), `lock.pack-during-txn` and `lock.zap-during-txn` (CLI PACK while an ODBC transaction holds a staged memo; then commit and read back, G2), `write.memo-wchar-nonascii` (expect `22018`), `write.memo-empty-string`, `write.memo-null-*`, a CLI REPLACE of accented text then an ODBC read (G8), and a growth soak (N updates of one memo, sidecar bytes). | none | inspection report; red results recorded, not fixed | S |
 | MW-1 | Blank slot (MW2) in the AIF-172 owner; driver unchanged. | MW-0 | `read.memo-blank-slot` green, prev 0 in census; CTest, curated, memo regression set, memo zoo soak | S |
-| MW-2 | PACK/ZAP exclusive (MW3). | MW-0 | `lock.pack-during-txn` refused, table and DTX byte-equal after; PACK specs in curated still green | S-M |
+| MW-2 | PACK/ZAP exclusive (MW3). Built 2026-12-15 PT, see s5a. | MW-0 | `lock.pack-during-txn` refused, table and DTX byte-equal after; PACK specs in curated still green | S-M |
 | MW-3 | Unicode memo parameters (MW1), driver only, plus the CLI fix if G8 measured red. | MW-0 | `write.memo-wchar-nonascii` stores and reads back, round trip through .NET and Access; C field still `22018` | S-M |
 | MW-4 | Size bound (MW6). | none | one byte over the cap `22001` with no object written; the cap itself writes | S |
 | MW-5 | Compaction command (MW4, MW5), CLI only. | MW-2, MW5 ruled, AIF-163 M1/M1a | soak: sidecar returns to live size; every row's memo byte-equal before and after; containers untouched | M-L |
+
+### 5a. MW-2 as built (2026-12-15 PT)
+
+Found by AIF-203 L4 (Linux ODBC oracle): on Linux CLI PACK/ZAP ran inside an
+open ODBC write transaction, so COMMIT returned SQL_SUCCESS and the staged
+update was lost (copy-on-write census FAIL). Windows refused only because the
+OS would not rename a file the driver held open. The owner then ruled MW3 for
+all four file-replacing commands, readers included.
+
+- One helper, `xbase::locks::ExclusiveTableHold` (`include/xbase_locks.hpp`).
+  It takes `try_lock_table`, which already refuses a foreign table lock, a
+  write-intent lock (the ODBC transaction), any foreign record lock, any
+  foreign reader lease and a pending commit. No waiting.
+- It DETACHES the lock from the area's bookkeeping, because `DbArea::close()`
+  calls `release_held()` and every one of these commands closes the area
+  before it swaps the files: a plain table lock would be dropped at exactly
+  the moment it matters. The hold owns `<table>.dbf.lock` by path until the
+  command returns. The renames never touch that name.
+- A table lock the caller already held (FLOCK, then PACK) is kept and handed
+  back to the reopened area, not removed.
+- Taken BEFORE the area is touched (order cleared, memo store closed, area
+  closed), so a refusal changes nothing. Message
+  `TableExclusiveRefusedText` ("refused -- the table is in use (...)").
+- Sites: `cmd_PACK`, `cmd_ZAP`, `cmd_TURBOPACK`, and `fields_mgr.cpp`
+  `append_rewrite_table` (FIELDMGR APPEND, the tree's MODIFY STRUCTURE).
+- Journal recovery: a table's dead-writer journal is recovered at USE, and all
+  four commands need an open table; a live foreign pending commit refuses the
+  hold.
+- Proof: `dottalkpp_lock_protocol_test` G9 (each foreign holder refuses, a
+  refusal leaves nothing, the hold survives close, own FLOCK handed back);
+  probes `lock.pack-during-txn` and `lock.zap-during-txn` now want the
+  refusal, COMMIT success, the staged memo read back and Cow PASS on BOTH
+  platforms (the AIF-203 Linux known-gap overrides are removed).
+- Measured 2026-12-15 PT, cloud Linux (Ubuntu 24.04, g++ 13.3, unixODBC
+  2.3.12): lock test PASS, and red with the detach line removed (5 G9 checks
+  fail); both probes PASS with the MW3 CLI and FAIL with the pre-MW3 CLI;
+  ODBC inspection nolmdb 239 PASS / 3 expected-red / 0 known-gap / 0 FAIL /
+  2 SKIP, lmdb 246 / 3 / 0 / 0 / 3; a planted foreign reader lease refuses all
+  four commands with nothing changed; REGRESSION CURATED SUITE verdicts
+  identical to the pre-MW3 binary (cloud environment gaps unchanged);
+  m16_guard_regression transcript and FIELDMGR_APPEND markers identical.
+  Windows (MSVC) proof is the Grimwood check, owed.
 
 MW-1 and MW-2 are correctness and should go first. MW-3 is the one users will
 notice. MW-5 can wait for a real sidecar that hurts.

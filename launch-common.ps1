@@ -74,10 +74,49 @@ function Set-DotTalkLastExitCode {
     }
 }
 
+function Get-DotTalkExeConfig {
+    param(
+        [Parameter(Mandatory = $true)]
+        [System.IO.FileInfo]$Exe
+    )
+
+    # Which build configuration produced this exe. Multi-config generators
+    # (Visual Studio, the house pro-md preset) put it in a folder named for the
+    # configuration: build\src\Release, build\src\Debug. Single-config
+    # generators (Ninja presets such as core / index-vcpkg) do not, so read
+    # CMAKE_BUILD_TYPE from the nearest CMakeCache.txt above the exe instead.
+    # Returns '' when neither says, and the caller treats that as "not a match".
+    $leaf = Split-Path -Leaf $Exe.DirectoryName
+    foreach ($known in 'Release', 'Debug', 'RelWithDebInfo', 'MinSizeRel') {
+        if ($leaf -ieq $known) { return $known }
+    }
+
+    $dir = $Exe.Directory
+    while ($dir) {
+        $cache = Join-Path $dir.FullName 'CMakeCache.txt'
+        if (Test-Path -LiteralPath $cache) {
+            $line = Select-String -LiteralPath $cache -Pattern '^CMAKE_BUILD_TYPE:[A-Z]+=(.*)$' -ErrorAction SilentlyContinue |
+                Select-Object -First 1
+            if ($line) { return $line.Matches[0].Groups[1].Value.Trim() }
+            return ''
+        }
+        $dir = $dir.Parent
+    }
+    return ''
+}
+
 function Resolve-DotTalkBuiltExe {
     param(
         [Parameter(Mandatory = $true)]
-        [hashtable]$Layout
+        [hashtable]$Layout,
+
+        # Which build configuration to stage. Release is the house build and the
+        # default; Debug is for diagnosis (owner, 2026-12-13). Only exes built in
+        # THIS configuration are candidates. There is no fallback to the other
+        # one: running a Release exe when Debug was asked for (or the reverse)
+        # is exactly the silent wrong-binary run this function exists to stop.
+        [ValidateSet('Release', 'Debug')]
+        [string]$Config = 'Release'
     )
 
     # Different presets build to different roots:
@@ -98,8 +137,24 @@ function Resolve-DotTalkBuiltExe {
         Get-ChildItem -LiteralPath $root -Recurse -Filter "dottalkpp.exe" -File -ErrorAction SilentlyContinue
     }
 
-    $all    = @($candidates)
+    $every  = @($candidates)
+    $all    = @($every | Where-Object { (Get-DotTalkExeConfig -Exe $_) -ieq $Config })
     $newest = $all | Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1
+
+    # Say so when the OTHER configuration holds a newer build: before -Config
+    # existed, that newer exe would have been staged, so a reader used to that
+    # behaviour needs one line telling them it was passed over, and how to get it.
+    $otherNewest = @($every | Where-Object { (Get-DotTalkExeConfig -Exe $_) -ine $Config }) |
+        Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1
+    if ($otherNewest -and (-not $newest -or $otherNewest.LastWriteTimeUtc -gt $newest.LastWriteTimeUtc)) {
+        $otherCfg = Get-DotTalkExeConfig -Exe $otherNewest
+        if (-not $otherCfg) { $otherCfg = 'unknown-config' }
+        Write-Host ("datarun: passing over a newer {0} build: {1} ({2})." -f $otherCfg, $otherNewest.FullName, $otherNewest.LastWriteTime)
+        if ($otherCfg -in 'Release', 'Debug') {
+            Write-Host ("         staging {0} as asked; use -Config {1} to run that one." -f $Config, $otherCfg)
+        }
+    }
+
     if ($newest) {
         # REPORT THE CHOICE, BECAUSE IT IS A CHOICE.
         #
@@ -121,17 +176,18 @@ function Resolve-DotTalkBuiltExe {
         # exe path -- a bare string here would join the output stream and the
         # caller would receive an array instead of a path.
         $ageMin = [math]::Round(((Get-Date).ToUniversalTime() - $newest.LastWriteTimeUtc).TotalMinutes, 1)
-        Write-Host "datarun: staging $($newest.FullName)"
-        Write-Host "         chosen by timestamp from $($all.Count) candidate(s); built $ageMin min ago."
+        Write-Host "datarun: staging $($newest.FullName)  [$Config]"
+        Write-Host "         chosen by timestamp from $($all.Count) $Config candidate(s); built $ageMin min ago."
 
-        if ($newest.FullName -ne $Layout.BuildExe) {
+        $defaultExe = Join-Path $Layout.BuildRoot "src\$Config\dottalkpp.exe"
+        if ($newest.FullName -ne $defaultExe) {
             # NOT AN ERROR. Building a non-default preset and running it is a
             # legitimate thing to do, and refusing would break it. But the
             # DEFAULT preset is what nearly every session builds, so a winner
             # from anywhere else is worth a sentence rather than silence.
             Write-Warning "datarun: the staged exe is NOT the default pro-md build."
             Write-Warning "  staged : $($newest.FullName)"
-            Write-Warning "  default: $($Layout.BuildExe)"
+            Write-Warning "  default: $defaultExe"
             Write-Warning "  This is correct IF you meant to run another preset. If you just built"
             Write-Warning "  the default, another tree holds a NEWER exe and you are about to run IT."
         }
@@ -146,27 +202,45 @@ function Resolve-DotTalkBuiltExe {
         return $newest.FullName
     }
 
-    # Nothing built yet; return the canonical pro-md path so the caller's
-    # existence check produces a clear "build first" error.
-    return $Layout.BuildExe
+    # Nothing built in this configuration. Stop here with the build command
+    # rather than return a path for a generic "not found": the caller would
+    # otherwise fall back to the runtime bin copy, which may be the OTHER
+    # configuration, and run it.
+    $expected = Join-Path $Layout.BuildRoot "src\$Config\dottalkpp.exe"
+    throw ("datarun: no {0} build of dottalkpp.exe found (looked under build, build-labtalk, build-ansi-mt; expected {1}). " +
+           "Build it first: .\build.ps1 -Config {0}") -f $Config, $expected
 }
 
 function Update-DotTalkRuntimeExe {
     param(
         [Parameter(Mandatory = $true)]
-        [hashtable]$Layout
+        [hashtable]$Layout,
+
+        [ValidateSet('Release', 'Debug')]
+        [string]$Config = 'Release'
     )
 
     # Stage the freshly-built exe into dottalkpp/bin, then run it. Assert the
     # SOURCE (a build output); the destination must NOT be required to pre-exist
     # -- on a fresh clone dottalkpp/bin has no exe (*.exe is gitignored) and this
     # function's whole job is to create it.
-    $builtExe = Resolve-DotTalkBuiltExe -Layout $Layout
+    $builtExe = Resolve-DotTalkBuiltExe -Layout $Layout -Config $Config
     Assert-DotTalkPath -LiteralPath $builtExe -Label "Built executable"
 
     $runtimeDir = Split-Path -Parent $Layout.RuntimeExe
     if (-not (Test-Path -LiteralPath $runtimeDir)) {
         New-Item -ItemType Directory -Path $runtimeDir -Force | Out-Null
+    }
+
+    # ALREADY CURRENT: Copy-Item keeps the source's LastWriteTime, so a runtime copy with the same
+    # size and timestamp IS this build. Skip the copy (and the window where a holder makes it fail).
+    if (Test-Path -LiteralPath $Layout.RuntimeExe) {
+        $b = Get-Item -LiteralPath $builtExe
+        $r = Get-Item -LiteralPath $Layout.RuntimeExe
+        if ($b.Length -eq $r.Length -and $b.LastWriteTimeUtc -eq $r.LastWriteTimeUtc) {
+            Write-Host "         the runtime bin already holds this build; not copied."
+            return
+        }
     }
 
     try {
@@ -298,6 +372,39 @@ function Update-DotTalkRuntimeExe {
     }
 }
 
+function Test-DotTalkAppCompatLayer {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$ExePath
+    )
+
+    # A Windows compatibility layer stored for this exact exe path silently changes how Windows
+    # runs it. Measured 2026-12-10 on Grimwood: HKCU ...\AppCompatFlags\Layers held
+    # "D:\code\ccode\dottalkpp\bin\dottalkpp.exe = ~ WIN7RTM", and that one path ran heavy
+    # SQLSEL queries 4-7x slower than the byte-identical exe in any other folder (TPC-H 16.3 s vs
+    # 3.3 s of query time). Nothing in the engine's own output shows it, so the launcher says so.
+    # Not $IsWindows: Windows PowerShell 5.1 does not define it, and under StrictMode the bare
+    # reference throws -- which broke every datarun launch from the LabTalk Portal (it runs
+    # powershell.exe). Measured 2026-12-11.
+    if ([System.Environment]::OSVersion.Platform -ne [System.PlatformID]::Win32NT) { return }
+    foreach ($hive in 'HKCU:', 'HKLM:') {
+        $key = "$hive\Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers"
+        try {
+            $props = Get-ItemProperty -LiteralPath $key -ErrorAction Stop
+        } catch {
+            continue
+        }
+        $hit = $props.PSObject.Properties | Where-Object { $_.Name -ieq $ExePath } | Select-Object -First 1
+        if ($hit) {
+            $root = ($hive -replace ':', '')
+            Write-Warning "datarun: Windows has a compatibility layer set for this exe: '$($hit.Value)' ($root)."
+            Write-Warning "  It can make the engine much slower (measured 4-7x on heavy queries, 2026-12-10)."
+            Write-Warning "  To remove it (HKLM needs an elevated shell):"
+            Write-Warning "    Remove-ItemProperty -LiteralPath '$key' -Name '$ExePath'"
+        }
+    }
+}
+
 function Invoke-DotTalkCliRuntime {
     param(
         [Parameter(Mandatory = $true)]
@@ -305,8 +412,19 @@ function Invoke-DotTalkCliRuntime {
 
         [string[]]$CommandLines,
 
-        [string[]]$AppArgs
+        [string[]]$AppArgs,
+
+        [switch]$NoStage,
+
+        [ValidateSet('Release', 'Debug')]
+        [string]$Config = 'Release'
     )
+
+    # -NoStage runs whatever the bin already holds, so a -Config alongside it
+    # would be a promise this launcher cannot keep. Refuse rather than ignore.
+    if ($NoStage -and $PSBoundParameters.ContainsKey('Config')) {
+        throw "datarun: -Config and -NoStage cannot be used together (-NoStage runs the copy already in dottalkpp\bin, whatever configuration it is). Drop -NoStage to stage the $Config build."
+    }
 
     $layout = Get-DotTalkLayout -EntryScriptPath $EntryScriptPath
     Set-DotTalkTraceDefaults
@@ -314,7 +432,13 @@ function Invoke-DotTalkCliRuntime {
     Assert-DotTalkPath -LiteralPath $layout.AppRoot -Label "Application root"
     Assert-DotTalkPath -LiteralPath $layout.RuntimeData -Label "Runtime data path"
 
-    Update-DotTalkRuntimeExe -Layout $layout
+    if ($NoStage) {
+        Assert-DotTalkPath -LiteralPath $layout.RuntimeExe -Label "Runtime executable (-NoStage)"
+        Write-Host ("datarun: -NoStage; running the runtime bin copy as is (built {0})." -f (Get-Item -LiteralPath $layout.RuntimeExe).LastWriteTime)
+    } else {
+        Update-DotTalkRuntimeExe -Layout $layout -Config $Config
+    }
+    Test-DotTalkAppCompatLayer -ExePath $layout.RuntimeExe
 
     $runtimeArgs = Get-DotTalkAppArgs -AppArgs $AppArgs
 
@@ -476,6 +600,20 @@ function Invoke-DotTalkWbRuntime {
     }
 }
 
+# The base interpreter behind .venv312, read from its pyvenv.cfg ("home = <dir>").
+# House rule 2026-12-13 (make_venv.ps1): .venv312 sits on python.org 3.12, and
+# pydottalk is built against THAT base so the module and the venv always match.
+function Get-DotTalkVenvBasePython {
+    param([Parameter(Mandatory = $true)][string]$RepoRoot)
+    $cfg = Join-Path $RepoRoot ".venv312\pyvenv.cfg"
+    if (-not (Test-Path -LiteralPath $cfg)) { return $null }
+    $homeLine = Get-Content -LiteralPath $cfg | Where-Object { $_ -match '^\s*home\s*=' } | Select-Object -First 1
+    if (-not $homeLine) { return $null }
+    $exe = Join-Path (($homeLine -split '=', 2)[1].Trim()) "python.exe"
+    if (Test-Path -LiteralPath $exe -PathType Leaf) { return $exe }
+    return $null
+}
+
 function Resolve-DotTalkPython {
     # ONE interpreter resolver for the launchers. Until 2026-09-18 there were
     # four, and three of them were a single hardcoded path that had stopped
@@ -500,8 +638,12 @@ function Resolve-DotTalkPython {
     #       (-> ModuleNotFoundError: yaml).
     #
     #   BuildExtension -- configuring CMake for the module itself. There the
-    #       vcpkg install wins, because FindPython3 needs Development (headers
-    #       plus lib), which a venv only resolves through its base prefix.
+    #       BASE behind .venv312 wins (Get-DotTalkVenvBasePython), because
+    #       FindPython3 needs Development (headers plus lib), which a venv only
+    #       resolves through its base prefix, and the module must match the
+    #       venv that imports it. Since 2026-12-13 that base is python.org 3.12
+    #       (make_venv.ps1); the vcpkg install below is the fallback. Before
+    #       that date the vcpkg install won outright.
     #       .venv312\pyvenv.cfg names that base outright:
     #           home    = C:\Users\deral\vcpkg\installed\x64-windows\tools\python3
     #           version = 3.12.9
@@ -544,8 +686,10 @@ function Resolve-DotTalkPython {
         $pydTree     = Join-Path $RepoRoot "build-pydottalk\vcpkg_installed\$VcpkgTriplet\tools\python3\python.exe"
         $pycrudVenv  = Join-Path $RepoRoot "pycrud\.venv\Scripts\python.exe"
 
+        $venvBase    = Get-DotTalkVenvBasePython -RepoRoot $RepoRoot
+
         if ($Purpose -eq 'BuildExtension') {
-            $ordered = @($vcpkgRootPython, $pydTree, $labtalkTree, $buildTree,
+            $ordered = @($venvBase, $vcpkgRootPython, $pydTree, $labtalkTree, $buildTree,
                          $env:PYDOTTALK_PYTHON, $env:PY12, $venv312, $pycrudVenv)
         } else {
             $ordered = @($env:PYDOTTALK_PYTHON, $env:PY12, $venv312, $vcpkgRootPython,
@@ -650,12 +794,22 @@ function Test-LabTalkPythonModule {
 }
 
 function Resolve-LabTalkPython {
-    # The portal needs an interpreter this repo does NOT otherwise use, and
-    # that is the whole finding. Measured 2026-09-18 on this machine:
+    # Measured 2026-09-18 on this machine, when the portal needed an
+    # interpreter this repo did not otherwise use:
     #
     #   vcpkg python3  -- what bare `python` resolves to here    tkinter NO   yaml NO
     #   .venv312       -- based on the vcpkg python              tkinter NO   yaml yes
     #   Anaconda 3.12.7                                          tkinter yes  yaml yes
+    #
+    # SUPERSEDED 2026-12-14. Since 2026-12-13 make_venv.ps1 builds .venv312 on
+    # python.org CPython 3.12, whose base install ships tcl/tk, and a venv uses
+    # its base's stdlib and DLLs. Measured on Grimwood: .venv312 on python.org
+    # 3.12.10 imports tkinter, Tk() opens (patchlevel 8.6.15), yaml 6.0.3. So
+    # the repo venv is now FIRST after LABTALK_PYTHON. Anaconda stays in the
+    # list as a fallback for a clone whose venv was built on the vcpkg
+    # fallback (make_venv.ps1 warns loudly when it does that, e.g. a machine
+    # with no python.org 3.12): the probe below finds no _tkinter there and
+    # moves on, exactly as before.
     #
     # Both copies of launch_portal.ps1 said `python`, which on this box is the
     # one interpreter of the three that can do neither, so the portal window
@@ -672,9 +826,9 @@ function Resolve-LabTalkPython {
     # NOT the same question as Resolve-DotTalkPython, deliberately kept apart:
     # that one resolves an interpreter to BUILD or IMPORT the pydottalk
     # module and prefers the venv CLAUDE.md pins host tooling to. This one
-    # needs a desktop GUI toolkit, which that venv structurally cannot have.
-    # One function answering both would have to rank Anaconda above .venv312
-    # for every caller, and that contradicts the house rule.
+    # needs a desktop GUI toolkit, which the venv has only when its base
+    # install has tcl/tk -- so this one PROBES, and may still fall past the
+    # venv on a clone whose base lacks it. Both now prefer .venv312.
     param(
         [Parameter(Mandatory = $true)]
         [string]$RepoRoot,
@@ -732,11 +886,11 @@ function Resolve-LabTalkPython {
 
     $ordered = @(
         $env:LABTALK_PYTHON,
+        (Join-Path $RepoRoot ".venv312\Scripts\python.exe"),
         (Join-Path $env:USERPROFILE "anaconda3\python.exe"),
         (Join-Path $env:USERPROFILE "AppData\Local\Programs\Python\Python312\python.exe"),
         (Join-Path $env:USERPROFILE "AppData\Local\Programs\Python\Python313\python.exe"),
-        (Get-Command python -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source -First 1),
-        (Join-Path $RepoRoot ".venv312\Scripts\python.exe")
+        (Get-Command python -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source -First 1)
     )
 
     $present = @($ordered | Where-Object { $_ -and (Test-Path -LiteralPath $_ -PathType Leaf) } | Select-Object -Unique)

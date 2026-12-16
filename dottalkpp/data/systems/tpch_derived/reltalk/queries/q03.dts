@@ -1,0 +1,62 @@
+* Q03 shipping priority.
+* Join (RelTalk): lineitem -> orders -> customer, walked by TUPEXPORT; FOR filters the joined tuple.
+* Group/sum/order: SORT, then SCAN keeps running totals in the scratch rows, the last row of each group
+* (highest RCNT) carries the group's totals, and a final SORT picks those rows in ORDER BY order.
+SELECT 1
+USE lineitem
+SELECT 2
+USE orders
+SELECT 3
+USE customer
+SELECT 1
+REL ADD lineitem orders ON l_orderkey TO o_orderkey
+REL ADD orders customer ON o_custkey TO c_custkey
+SET ORDER TO 0
+GO TOP
+TUPEXPORT CSV {SCRATCH}/q03_join.csv lineitem.l_orderkey, lineitem.l_extendedprice, lineitem.l_discount, orders.o_orderdate, orders.o_shippriority, lineitem.l_shipdate, customer.c_mktsegment FOR lineitem.l_shipdate > "19950315" AND orders.o_orderdate < "19950315" AND customer.c_mktsegment = "BUILDING"
+REL CLEAR ALL
+CLOSE ALL
+SELECT 1
+VAR ok = 0
+AUTODBF X64 rt_q03j FROM {SCRATCH}/q03_join.csv OVERWRITE
+VAR ok = RECCOUNT()
+IF $ok > 0
+FIELDMGR APPEND RSUM N(24,4)
+FIELDMGR APPEND RCNT N(10,0)
+FIELDMGR APPEND GFIRST N(1,0)
+USE rt_q03j
+SORT OVERWRITE TO rt_q03s ON LINEITEM_L_ORDERKEY
+USE rt_q03s
+VAR k = -1
+VAR r = 0
+VAR n = 0
+SCAN
+IF LINEITEM_L_ORDERKEY <> $k
+VAR r = 0
+VAR n = 0
+ENDIF
+VAR k = LINEITEM_L_ORDERKEY
+VAR r = $r + LINEITEM_L_EXTENDEDPRICE * (1 - LINEITEM_L_DISCOUNT)
+VAR n = $n + 1
+REPLACE RSUM WITH $r
+REPLACE RCNT WITH $n
+ENDSCAN
+SORT OVERWRITE TO rt_q03t ON LINEITEM_L_ORDERKEY, RCNT DESC
+USE rt_q03t
+VAR k = -1
+SCAN
+IF LINEITEM_L_ORDERKEY <> $k
+REPLACE GFIRST WITH 1
+ENDIF
+VAR k = LINEITEM_L_ORDERKEY
+ENDSCAN
+SORT OVERWRITE TO rt_q03o ON RSUM DESC, ORDERS_O_ORDERDATE FOR GFIRST = 1
+USE rt_q03o
+VAR i = 0
+SCAN
+VAR i = $i + 1
+IF $i <= 10
+? "ROW|" + STR(LINEITEM_L_ORDERKEY,12,0) + "|" + STR(RSUM,24,4) + "|" + STR(ORDERS_O_ORDERDATE,8,0) + "|" + STR(ORDERS_O_SHIPPRIORITY,6,0)
+ENDIF
+ENDSCAN
+ENDIF

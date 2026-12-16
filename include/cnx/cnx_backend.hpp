@@ -13,12 +13,17 @@
 #include "xindex/key_common.hpp"
 #include "cnx/cnx_document.hpp"
 #include "xindex/cdx_backend.hpp"   // <-- REQUIRED (this defines ITagBackend)
+#include "xindex/bptree.hpp"
+#include "xindex/sort_key.hpp"
 
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <memory>
 #include <set>
+#include <map>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 namespace xbase { class DbArea; }
@@ -90,6 +95,30 @@ public:
     // blank needle, text for a numeric field, a date that is not YYYYMMDD), or
     // a probe cannot be read. Leaves the record pointer where it found it.
     bool lowerBoundLive(const std::string& value, std::size_t& out_pos) const;
+
+    // Ordered walk from the lower bound of `value` (tree-direct SEEK, approved
+    // 2026-12-13 as the first step before INDEXENGINE AUTO). Forward visits the
+    // first entry at or after the value, then the next ones in order; backward
+    // visits the entry just BEFORE the bound, then earlier ones (descending SET
+    // NEAR). visit(recno) returns true to keep walking. Same false cases as
+    // lowerBoundLive. Under BPTREE, once the active tag has a session tree,
+    // the bound comes from the tree: its keys are in memory, so there are no
+    // record reads for the bound and no O(n) refresh of the permutation after
+    // edits. Otherwise it is lowerBoundLive + recnoAt, exactly as before.
+    bool walkFrom(const std::string& value, bool backward,
+                  const std::function<bool(RecNo)>& visit) const;
+    // IIndexBackend's neutral form of walkFrom (scoping doc section 14):
+    // Walked when walkFrom answered, Unsupported when it could not.
+    ValueWalk walkValue(const std::string& value, bool backward,
+                        const std::function<bool(RecNo)>& visit) const override;
+    // Order walks (section 16). Under BPTREE they walk the session tree's
+    // leaf chain: no O(n) refresh of the permutation after edits, and
+    // walkAfter finds `from` through its key in O(log n) (the tree is built on
+    // first use). Under SORTED walkAll reads the permutation as before and
+    // walkAfter is Unsupported (the caller's walk is unchanged).
+    ValueWalk walkAll(bool backward, const std::function<bool(RecNo)>& visit) const override;
+    ValueWalk walkAfter(RecNo from, const Key& fromKey, bool backward,
+                        const std::function<bool(RecNo)>& visit) const override;
     std::size_t entryCount() const;
     RecNo recnoAt(std::size_t pos) const;   // 0 when pos is out of range
     std::unique_ptr<Cursor> scan(const Key& low, const Key& high) const override;
@@ -102,13 +131,81 @@ public:
     std::vector<std::string> listTags() const;
 
     const std::filesystem::path& path() const noexcept { return cnx_path_; }
-    const CnxDocument& document() const noexcept { return doc_; }
-    CnxDocument& document() noexcept { return doc_; }
+
+    // The document. Under SET INDEXENGINE TO BPTREE the session trees are the
+    // ordering authority, so a reader of the payloads gets them brought up to
+    // date first (sync_payloads_). Every ordered traversal (order_iterator.cpp)
+    // reads the order through here, which is why it needed no change: under
+    // SORTED this is the same plain accessor it always was.
+    const CnxDocument& document() const;
+    CnxDocument& document();
+
+    // Engine latched at the last attach (open / tag select): "SORTED" or
+    // "BPTREE". Diagnostics and regressions read this.
+    std::string engineName() const override;
+
+    // Ruling B-j (owner 2026-12-13): a DTSCHEMA 4 posture records each CNX
+    // area's engine as `engine=` on its AREA line, and WORKSPACE LOAD pins
+    // that area to it. The pin is OWNED by the area's IndexManager (it must
+    // outlive this backend: SET ORDER reopens it), which calls pinEngine on
+    // every backend it opens for the pinned container. While pinned, every
+    // attach latches the pinned engine instead of the session setting.
+    void pinEngine(bool bptree);
+    void unpinEngine();
+    bool enginePinned() const override { return engine_pin_ >= 0; }
+
+    // INDEXBENCH (ruling B-k). Under BPTREE, build the active tag's session
+    // tree now instead of at the first edit, so a benchmark can time "build"
+    // honestly. No-op under SORTED. False when the tree could not be built.
+    bool prepareEngine();
+
+    // Shape of the active tag's session tree; false under SORTED or before
+    // the tree exists.
+    bool treeStats(int& height, std::size_t& nodes) const;
 
     void invalidate();
 
 private:
     class CnxCursor;
+
+    // ---- SET INDEXENGINE TO BPTREE (B+tree reuse step 3) --------------------
+    //
+    // One session tree per tag, keyed by the SAME sortkey::Entry and ordered by
+    // the SAME sortkey::less that REBUILD sorts with. That is the whole
+    // correctness argument: the tree cannot disagree with a rebuild about
+    // order, because there is no second encoding to drift. Entry carries the
+    // recno, so the order is total and duplicates of a value keep record order.
+    //
+    // key_of maps recno -> the Entry it was inserted under. Erase needs it: by
+    // the time the commit seam erases a REPLACEd record, the live field already
+    // holds the NEW value, so the old key cannot be re-derived from the table.
+    //
+    // payload_behind says the tag's InxPayload (the permutation the SORTED
+    // path, save() and every positional reader use) no longer matches the
+    // tree. It is brought up to date lazily -- once per batch of edits, not
+    // once per edit -- by sync_payload_.
+    struct EntryLess {
+        sortkey::Kind kind{sortkey::Kind::Other};
+        bool operator()(const sortkey::Entry& a, const sortkey::Entry& b) const
+        {
+            return sortkey::less(a, b, kind);
+        }
+    };
+    struct TagTree {
+        TagTree(int order, EntryLess less) : tree(order, less) {}
+        BasicBPlusTree<EntryLess, sortkey::Entry> tree;
+        std::unordered_map<std::uint64_t, sortkey::Entry> key_of{};
+        bool payload_behind{false};
+    };
+
+    void latch_engine_();
+    TagTree* ensure_tree_(CnxTag& tag, const std::string& tag_name,
+                          int field1, sortkey::Kind kind);
+    void sync_payload_(CnxTag& tag) const;
+    void sync_payloads_() const;
+    void drop_trees_() noexcept;
+    bool upsert_tree_(CnxTag& tag, const std::string& tag_name, RecNo rec);
+    bool erase_tree_(CnxTag& tag, const std::string& tag_name, RecNo rec);
 
 private:
     xbase::DbArea& area_;
@@ -126,6 +223,10 @@ private:
     // container. Empty means save() has nothing to do and returns success
     // without opening the file at all.
     std::set<std::string> dirty_tags_{};
+
+    bool engine_bptree_{false};
+    int  engine_pin_{-1};        // B-j: -1 none, 0 SORTED, 1 BPTREE
+    mutable std::map<std::string, std::unique_ptr<TagTree>> trees_{};
 
 private:
     static std::string upper_copy_ascii_(std::string s);

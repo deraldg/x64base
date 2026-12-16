@@ -11,6 +11,9 @@
 #include "tuple_builder.hpp"
 
 #include <algorithm>
+#include <deque>
+#include <map>
+#include <mutex>
 #include <cctype>
 #include <sstream>
 #include <string>
@@ -309,6 +312,33 @@ int resolve_field1(const xbase::DbArea* ar, const std::string& canonicalField) {
 } // namespace
 
 namespace dottalk {
+
+// AIF-201 U5b: column origins, interned so a TupleColumn carries one int.
+// std::deque keeps element addresses stable as it grows, so column_source()
+// can hand out a pointer without holding the lock.
+namespace {
+std::mutex g_column_source_mutex;
+std::deque<ColumnSource> g_column_sources;                 // id N at [N-1]
+std::map<std::pair<std::string, std::string>, int> g_column_source_ids;
+}
+
+int intern_column_source(const std::string& path, const std::string& field) {
+    if (path.empty() || field.empty()) return 0;
+    std::lock_guard<std::mutex> lock(g_column_source_mutex);
+    auto key = std::make_pair(path, field);
+    if (auto it = g_column_source_ids.find(key); it != g_column_source_ids.end()) return it->second;
+    g_column_sources.push_back(ColumnSource{path, field});
+    const int id = static_cast<int>(g_column_sources.size());
+    g_column_source_ids.emplace(std::move(key), id);
+    return id;
+}
+
+const ColumnSource* column_source(int id) {
+    if (id <= 0) return nullptr;
+    std::lock_guard<std::mutex> lock(g_column_source_mutex);
+    if (static_cast<std::size_t>(id) > g_column_sources.size()) return nullptr;
+    return &g_column_sources[static_cast<std::size_t>(id - 1)];
+}
 
 #ifndef SQLSEL_CORE_ONLY
 TupleBuildResult build_tuple_default(const TupleBuildOptions& opt) {
@@ -617,6 +647,7 @@ TupleBuildPlan compile_tuple_plan(const std::string& spec_in, const TupleBuildOp
                 col.flen  = static_cast<int>(fd.length);
                 col.fdec  = static_cast<int>(fd.decimals);
                 col.nullable = ar->fieldIsNullable(field1);   // AIF-169 item 4
+                col.source = intern_column_source(ar->filename(), fd.name);   // U5b, once per plan
             } catch (...) {}
         }
         plan.prototype.columns.push_back(std::move(col));

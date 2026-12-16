@@ -69,7 +69,16 @@ def measure(root: Path) -> dict[str, int]:
     inv = mi.inventory(root, None)
     counts = {r["path"]: r["literals"] for r in inv["files"]
               if r["literals"] and not r["exempt"]}
-    counts[DRIFT_KEY] = mi.drift_count(mi.drift(root, inv["_used_ids"]))
+    try:
+        d = mi.drift(root, inv["_used_ids"])
+    except mi.StoreMissing as e:
+        # A fresh lane worktree has no store (its .dbf files are local state).
+        # Say so and leave DRIFT out: a missing measurement is not a zero.
+        print(f"message literals: store drift NOT MEASURED -- {e}")
+        return counts
+    if d.get("store_source") == "main checkout":
+        print("message literals: no store in this tree; drift measured against the main checkout's store")
+    counts[DRIFT_KEY] = mi.drift_count(d)
     return counts
 
 
@@ -103,6 +112,9 @@ def main(argv=None) -> int:
 
     now = measure(root)
     if a.write_baseline:
+        if DRIFT_KEY not in now:
+            print("message literals: refusing to write a baseline without a drift measurement")
+            return 2
         write_baseline(base_path, now)
         lit = sum(n for k, n in now.items() if k != DRIFT_KEY)
         print(f"message literals baseline written: {len(now) - 1} file(s), "
@@ -115,10 +127,12 @@ def main(argv=None) -> int:
               "--write-baseline once. NOT blocking.")
         return 0
     worse = sorted((k, base.get(k, 0), n) for k, n in now.items() if n > base.get(k, 0))
-    better = sorted((k, b, now.get(k, 0)) for k, b in base.items() if now.get(k, 0) < b)
+    better = sorted((k, b, now.get(k, 0)) for k, b in base.items()
+                    if now.get(k, 0) < b and not (k == DRIFT_KEY and k not in now))
     lit_now = sum(n for k, n in now.items() if k != DRIFT_KEY)
     print(f"message literals: {lit_now} hard-coded output literal(s) in "
-          f"{len(now) - 1} file(s); message-store drift {now.get(DRIFT_KEY, 0)}")
+          f"{len(now) - (DRIFT_KEY in now)} file(s); message-store drift "
+          f"{now[DRIFT_KEY] if DRIFT_KEY in now else 'not measured'}")
     for k, b, n in worse:
         print(f"  NEW    {k}: {b} -> {n}")
     for k, b, n in better:

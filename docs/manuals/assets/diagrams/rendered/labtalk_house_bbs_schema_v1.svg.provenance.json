@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "diagram_id": "DIAG-HOUSESCHEMA-057",
+  "path": "docs/manuals/assets/diagrams/rendered/labtalk_house_bbs_schema_v1.svg",
+  "derived_from": [
+    "labtalk/diagrams/labtalk_house_bbs_schema_v1.mmd"
+  ],
+  "upstream_authority": "ccode:labtalk/diagrams/labtalk_house_bbs_schema_v1.mmd",
+  "generator": "@mermaid-js/mermaid-cli@11.16.0",
+  "generator_config": "mermaid-cli defaults (cloud render 2026-12-13 PT; the site config was not reachable -- re-render on Grimwood with render_manual_mermaid.py --site to use x64base-site:diagrams/mermaid-config.json)",
+  "source_sha256": "dd9199198675a82ada662f262146cfb61614c2bcf850e5da42eebaeb5e8574d0",
+  "output_sha256": "0cd365e7b5863df3c795f5ca45d5bc6d7f0f303fc195b2769a214e51e85ff13f",
+  "truth_status": "source-derived",
+  "review_status": "review-needed"
+}

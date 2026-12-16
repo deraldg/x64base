@@ -8,7 +8,7 @@
 // status: experimental
 // @dottalk.contract X64BASE_ODBC_SPIKE_CONTRACT_V1
 // Real standalone consumer; no shell engine, workareas or CLI stubs.
-#include "session.hpp"
+#include "session/session.hpp"
 #include "fixture.hpp"
 #include <chrono>
 #include <iostream>

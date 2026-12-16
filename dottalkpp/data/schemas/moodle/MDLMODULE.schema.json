@@ -1,0 +1,68 @@
+{
+  "version": "1.0",
+  "name": "MDLMODULE",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_EMPTY",
+  "logical_policy": "TF",
+  "table": "MDLMODULE",
+  "description": "Activities and resources of one course (core_course_get_contents). Written by MOODLE (AIF-197); PULL replaces the table whole.",
+  "fields": [
+    {
+      "name": "SITE",
+      "type": "C",
+      "length": 40,
+      "description": "Site slug (host, plus -port when not the default)"
+    },
+    {
+      "name": "PULLED_AT",
+      "type": "T",
+      "description": "UTC time this row was read"
+    },
+    {
+      "name": "COURSEID",
+      "type": "N",
+      "length": 10,
+      "decimals": 0
+    },
+    {
+      "name": "SECTIONID",
+      "type": "N",
+      "length": 10,
+      "decimals": 0
+    },
+    {
+      "name": "CMID",
+      "type": "N",
+      "length": 10,
+      "decimals": 0,
+      "description": "Course module id"
+    },
+    {
+      "name": "INSTANCE",
+      "type": "N",
+      "length": 10,
+      "decimals": 0
+    },
+    {
+      "name": "MODNAME",
+      "type": "C",
+      "length": 40,
+      "description": "assign, quiz, page, ..."
+    },
+    {
+      "name": "NAME",
+      "type": "C",
+      "length": 254
+    },
+    {
+      "name": "VISIBLE",
+      "type": "L"
+    },
+    {
+      "name": "URL",
+      "type": "C",
+      "length": 254
+    }
+  ]
+}

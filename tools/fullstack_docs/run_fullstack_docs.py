@@ -1,0 +1,644 @@
+#!/usr/bin/env python3
+"""Full-stack documentation run driver (DRAFT, full-stack run 2, 2026-12-13).
+
+Every stage wraps the exact command lines recorded in a run's
+stage_commands.md. Nothing here commits, pushes or edits tracked files except
+what the wrapped tool itself writes (CMDHELP rewrites dottalkpp/data/help).
+
+  run_fullstack_docs.py --worktree D:\\code\\_wt --base <sha> [--stages a,b] [--run-id ID]
+
+Each stage writes tmp/fullstack_run/<run-id>/<stage>/{report.md,result.json}
+with status PASS, FAIL or NOT_RECORDED. The run stops at the first stage that
+is not PASS. NOT_RECORDED means no repeatable command has been recorded for
+that stage yet: it is a stop, not a skip, so a run never claims a stage it did
+not do.
+
+Stage order: audit, helpstore, marks, harvest, verify, specs, mdo, build,
+glossary, site, demo. "specs" creates the fixture folders the spec scripts
+assume (OI-089), then runs each spec in its own datarun (--specs to choose).
+"site" also regenerates the /eco/ ecoschema page (ecoschema_map.py) into the site
+worktree and re-derives its stamp authority, so no pass leaves it stale.
+
+Interpreter: run under the repo .venv312 (Python 3.12 with PyYAML). The
+worktree's own .venv312 is used when present, else --python.
+Platform: Windows host (MSVC, datarun.ps1). Name the platform in any report.
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import datetime as _dt
+import json
+import os
+import re
+import subprocess
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+STAGES = ["audit", "helpstore", "marks", "harvest", "verify", "specs",
+          "mdo", "build", "glossary", "site", "demo"]
+
+
+class Ctx:
+    def __init__(self, a: argparse.Namespace) -> None:
+        self.wt = Path(a.worktree).resolve()
+        self.base = a.base
+        self.branch = a.branch
+        self.run_id = a.run_id
+        self.out = self.wt / "tmp" / "fullstack_run" / self.run_id
+        self.py = a.python or str(self.wt / ".venv312" / "Scripts" / "python.exe")
+        if not Path(self.py).exists():
+            self.py = sys.executable
+        self.harvest = self.out / "harvest" / "tables"
+        self.help_store = self.wt / "dottalkpp" / "data" / "help"
+        self.build_out = a.build_out
+        self.site_manifest = a.site_manifest
+        self.demo_source = a.demo_source
+        self.site_root = a.site_root
+        self.demo_out = a.demo_out
+        self.specs = [s.strip() for s in (a.specs or ",".join(DEFAULT_SPECS)).split(",") if s.strip()]
+
+
+def run(cmd: list[str], cwd: Path, log: list[str], stdout_to: Path | None = None,
+        env: dict | None = None) -> int:
+    log.append("$ " + " ".join(cmd))
+    p = subprocess.run(cmd, cwd=str(cwd), capture_output=True, text=True,
+                       encoding="utf-8", errors="replace",
+                       env={**os.environ, **(env or {})})
+    out = (p.stdout or "") + (p.stderr or "")
+    if stdout_to:
+        stdout_to.parent.mkdir(parents=True, exist_ok=True)
+        stdout_to.write_text(out, encoding="utf-8")
+        log.append(f"  -> {stdout_to.name} (exit {p.returncode})")
+    else:
+        tail = out.strip().splitlines()[-6:]
+        log.extend("  " + t for t in tail)
+        log.append(f"  exit {p.returncode}")
+    return p.returncode
+
+
+def pwsh(script: str, ctx: Ctx, log: list[str], stdout_to: Path | None = None) -> int:
+    return run(["pwsh", "-NoProfile", "-Command", script], ctx.wt, log, stdout_to)
+
+
+def assert_git_ready(ctx: Ctx, log: list[str]) -> int:
+    # ALWAYS pass -Repo: Assert-GitReady defaults to D:\code\ccode.
+    b = f" -Branch '{ctx.branch}'" if ctx.branch else ""
+    return pwsh(f". '{ctx.wt}\\tools\\git\\Assert-GitReady.ps1'; "
+                f"Assert-GitReady -Repo '{ctx.wt}'{b}", ctx, log)
+
+
+# ------------------------------------------------------------------ stages
+def st_audit(ctx: Ctx, d: Path, log: list[str]) -> tuple[str, dict]:
+    py = ctx.py
+    rc = run([py, "tools/reports/build_contract_change_audit.py", "--root", ".",
+              "--ref", "HEAD", "--days", "3",
+              "--out-md", str(d / "contract_audit.md"),
+              "--out-json", str(d / "contract_audit.json")], ctx.wt, log)
+    run([py, "tools/selfdoc/audit_contracts.py"], ctx.wt, log, d / "audit_contracts.txt")
+    run([py, "tools/selfdoc/audit_contracts.py", "--scripts"], ctx.wt, log,
+        d / "audit_contracts_scripts.txt")
+    run([py, "tools/fullstack_docs/docpush_preflight.py", "--root", ".", "--no-git"],
+        ctx.wt, log, d / "docpush_preflight.txt")
+    counts: dict = {}
+    try:
+        j = json.loads((d / "contract_audit.json").read_text(encoding="utf-8"))
+        counts = j.get("counts") or j.get("summary") or {}
+    except Exception as e:  # noqa: BLE001
+        log.append(f"  could not read audit json: {e}")
+    fails = int(counts.get("FAIL", 0) or 0)
+    # exit 3 = advisory findings (REVIEW), not a failure
+    ok = rc in (0, 3) and fails == 0
+    return ("PASS" if ok else "FAIL"), {"audit_exit": rc, "counts": counts}
+
+
+def st_helpstore(ctx: Ctx, d: Path, log: list[str]) -> tuple[str, dict]:
+    if assert_git_ready(ctx, log) != 0:
+        return "FAIL", {"why": "Assert-GitReady refused"}
+    env_vcpkg = "if (-not $env:VCPKG_ROOT) { $env:VCPKG_ROOT = 'C:\\Users\\deral\\vcpkg' }; "
+    if not (ctx.wt / "build" / "CMakeCache.txt").exists():
+        if pwsh(env_vcpkg + "cmake --preset pro-md", ctx, log, d / "configure.txt") != 0:
+            return "FAIL", {"why": "cmake configure"}
+    if pwsh(env_vcpkg + "cmake --build build --target dottalkpp --config Release -- /m /v:minimal",
+            ctx, log, d / "build.txt") != 0:
+        return "FAIL", {"why": "engine build"}
+    # baseline: the committed store, binary-safe
+    before = d / "help_before"
+    before.mkdir(parents=True, exist_ok=True)
+    files = subprocess.run(["git", "-C", str(ctx.wt), "ls-files", "dottalkpp/data/help"],
+                           capture_output=True, text=True).stdout.split()
+    for f in files:
+        blob = subprocess.run(["git", "-C", str(ctx.wt), "show", f"HEAD:{f}"],
+                              capture_output=True).stdout
+        (before / Path(f).name).write_bytes(blob)
+    # TWO SEPARATE RUNS -- never one -CommandLines array (stdin trap)
+    if pwsh("./datarun.ps1 -CommandLines 'CMDHELP BUILD LEGACY'", ctx, log,
+            d / "run1_legacy.txt") != 0:
+        return "FAIL", {"why": "CMDHELP BUILD LEGACY"}
+    if pwsh("./datarun.ps1 -CommandLines 'CMDHELP BUILD . ..\\..\\src'", ctx, log,
+            d / "run2_source.txt") != 0:
+        return "FAIL", {"why": "CMDHELP BUILD source"}
+    run([ctx.py, "tools/fullstack_docs/contract_inventory.py", "drift", "--source-root", ".",
+         "--store", "dottalkpp/data/help", "--limit", "500"], ctx.wt, log, d / "drift.txt")
+    rc_chk = run([ctx.py, "tools/coordination/help_store_check.py", "--store",
+                  "dottalkpp/data/help", "--against", str(before)], ctx.wt, log,
+                 d / "help_store_check.txt")
+    drift = (d / "drift.txt").read_text(encoding="utf-8", errors="replace")
+    clean = "CONTRACT DRIFT: CLEAN" in drift
+    ok = clean and rc_chk == 0
+    return ("PASS" if ok else "FAIL"), {
+        "drift_clean": clean, "help_store_check_exit": rc_chk,
+        "next": "commit dottalkpp/data/help by hand with X64BASE_ALLOW_DATA=1 (not done here)"}
+
+
+def _contracts_module(ctx: Ctx):
+    sys.path.insert(0, str(ctx.wt / "tools" / "fullstack_docs"))
+    import contract_inventory as ci  # noqa: E402
+    return ci
+
+
+def _git(ctx: Ctx, *a: str) -> str:
+    return subprocess.run(["git", "-C", str(ctx.wt), *a], capture_output=True, text=True,
+                          encoding="utf-8", errors="replace").stdout
+
+
+def st_marks(ctx: Ctx, d: Path, log: list[str]) -> tuple[str, dict]:
+    ci = _contracts_module(ctx)
+    changed = _git(ctx, "diff", "--name-only", "--diff-filter=AM", ctx.base, "HEAD").splitlines()
+    cmd_files = sorted(p for p in changed if re.match(r"src/cli/cmd_.*\.cpp$", p))
+    rows, missing = [], []
+    for p in cmd_files:
+        txt = (ctx.wt / p).read_text(encoding="utf-8", errors="replace")
+        has_usage = bool(ci.contracts_in_text(p, txt))
+        voluntary = "@dottalk.usage.voluntary" in txt
+        has_file = "@dottalk.file" in txt
+        rows.append((p, has_usage, voluntary, has_file))
+        if not has_file or not (has_usage or voluntary):
+            missing.append(p)
+    with open(d / "marks.tsv", "w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f, delimiter="\t")
+        w.writerow(["path", "has_usage", "voluntary_only", "has_file_mark"])
+        w.writerows(rows)
+    log.append(f"  {len(cmd_files)} changed cmd_*.cpp since {ctx.base}; {len(missing)} missing a mark")
+    log.extend(f"  MISSING {p}" for p in missing)
+    return ("PASS" if not missing else "FAIL"), {"files": len(cmd_files), "missing": missing}
+
+
+def st_harvest(ctx: Ctx, d: Path, log: list[str]) -> tuple[str, dict]:
+    run([ctx.py, "tools/reports/regression_index.py", "--root", ".", "--md"], ctx.wt, log,
+        d / "regression_index.md")
+    rc = run([ctx.py, "tools/fullstack_docs/export_help_meta_harvest.py", "--repo-root", ".",
+              "--out", str(ctx.harvest)], ctx.wt, log)
+    n = len(list(ctx.harvest.glob("*.csv"))) if ctx.harvest.exists() else 0
+    return ("PASS" if rc == 0 and n >= 14 else "FAIL"), {"export_exit": rc, "tables": n}
+
+
+def st_verify(ctx: Ctx, d: Path, log: list[str]) -> tuple[str, dict]:
+    """Every usage contract changed since --base is in the harvest with matching text.
+
+    Compares the store's rows in LINEID order with whitespace removed, because the
+    store splits long lines into PART_NO pieces mid-word. contract_inventory drift
+    is run too and is the authority.
+    """
+    run([ctx.py, "tools/fullstack_docs/contract_inventory.py", "drift", "--source-root", ".",
+         "--store", "dottalkpp/data/help", "--limit", "500"], ctx.wt, log, d / "drift.txt")
+    clean = "CONTRACT DRIFT: CLEAN" in (d / "drift.txt").read_text(encoding="utf-8", errors="replace")
+    ci = _contracts_module(ctx)
+    lines_csv = ctx.harvest / "HELP_HELP_LINE.csv"
+    if not lines_csv.exists():
+        return "FAIL", {"why": "no harvest; run the harvest stage first"}
+    by: dict = defaultdict(list)
+    with open(lines_csv, encoding="utf-8", newline="") as f:
+        for r in csv.DictReader(f):
+            if r["SOURCE"] == "USAGE_CONTRACT" and r["ROLE"] == "TEXT":
+                by[(r["TOPICKEY"], r["KIND"])].append((int(r["LINEID"]), r["TEXT"]))
+    kind = {"USAGE": "USAGE", "SYNTAX": "USAGE", "EXAMPLES": "EXAMPLE", "NOTES": "NOTE",
+            "RELATED": "RELATED", "ALIASES": "ALIAS", "SUMMARY": "SUMMARY",
+            "WARNINGS": "WARNING", "DETAILS": "DETAIL"}
+    squash = lambda s: re.sub(r"\s+", "", s)  # noqa: E731
+    changed = _git(ctx, "diff", "--name-only", "--diff-filter=AM", ctx.base, "HEAD").splitlines()
+    rows, bad, keys = [], [], set()
+    for p in sorted(x for x in changed if re.match(r"src/cli/cmd_.*\.cpp$", x)):
+        old = {c.key: c for c in ci.contracts_in_text(p, _git(ctx, "show", f"{ctx.base}:{p}"))}
+        for c in ci.contracts_in_text(p, (ctx.wt / p).read_text(encoding="utf-8", errors="replace")):
+            if not c.key or (c.key in old and old[c.key].sections == c.sections):
+                continue
+            keys.add(c.key)
+            for sec, src_lines in c.sections.items():
+                k = kind.get(sec, sec)
+                har = "".join(t for _, t in sorted(by.get((c.key, k), [])))
+                ok = squash("".join(src_lines)) == squash(har)
+                rows.append((c.key, k, p, "yes" if ok else "no"))
+                if not ok:
+                    bad.append(f"{c.key} [{k}]")
+    with open(d / "verify.tsv", "w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f, delimiter="\t")
+        w.writerow(["topic", "kind", "source", "text_matches"])
+        w.writerows(rows)
+    log.append(f"  {len(keys)} changed contracts, {len(rows)} sections, {len(bad)} mismatched; drift clean={clean}")
+    log.extend(f"  MISMATCH {b}" for b in bad)
+    return ("PASS" if clean and not bad else "FAIL"), {
+        "changed_contracts": sorted(keys), "sections": len(rows), "mismatched": bad,
+        "drift_clean": clean}
+
+
+SET_PATH_RE = re.compile(
+    r"^\s*SET\s+PATH\s+(DBF|INDEXES|LMDB)\s+([A-Za-z0-9_./\\-]+)\s*(?:&&.*)?$", re.I | re.M)
+
+FIXTURE_SLOT_RE = re.compile(r"^(dbf|indexes|lmdb)/(sandbox|pinocchio)$", re.I)
+
+DEFAULT_SPECS = ["CNXENGINE", "CNXSEEKTREE", "CNX_SEEK", "CNX_SKIPORDER", "CNX_TREEWALK",
+                 "CNX_RAMLOAD", "CDXSEEK", "INDEX_CONTRACT", "IDXALGO_BPTREE", "IDXORACLE",
+                 "INDEXBENCH", "DTSCHEMA_READ", "DTSCHEMA_WRITE", "DTSCHEMA_ENGINE"]
+
+
+def ensure_fixture_dirs(ctx: Ctx, log: list[str]) -> list[str]:
+    """Create the shared fixture slots the spec scripts SET PATH into (dbf|indexes|lmdb/sandbox|pinocchio).
+
+    OI-089: a fresh clone lacks the gitignored sandbox slots, SET PATH only warns, and a
+    spec that then cannot create its index fails or passes depending on which spec ran
+    first. Creating empty folders under the data root is safe and makes the run order-free.
+    """
+    data = ctx.wt / "dottalkpp" / "data"
+    made = []
+    for f in sorted((data / "scripts").rglob("*.dts")):
+        for m in SET_PATH_RE.finditer(f.read_text(encoding="utf-8", errors="replace")):
+            rel = m.group(2).replace("\\", "/").strip("/")
+            # Only the shared fixture slots (OI-089). Other SET PATH targets are made by
+            # their own scripts, or their absence is what the spec tests; creating them
+            # would change what a spec measures (curated-suite LMDB trap).
+            if not FIXTURE_SLOT_RE.match(rel):
+                continue
+            p = (data / rel).resolve()
+            if data.resolve() not in p.parents and p != data.resolve():
+                continue
+            if not p.exists():
+                p.mkdir(parents=True, exist_ok=True)
+                made.append(rel)
+    log.append(f"  fixture folders created: {len(made)}" + (f" ({', '.join(sorted(set(made)))})" if made else ""))
+    return made
+
+
+def st_specs(ctx: Ctx, d: Path, log: list[str]) -> tuple[str, dict]:
+    made = ensure_fixture_dirs(ctx, log)
+    results = {}
+    for s in ctx.specs:
+        out = d / f"{s}.txt"
+        pwsh(f"./datarun.ps1 -CommandLines 'REGRESSION RUN {s}'", ctx, log, out)
+        txt = out.read_text(encoding="utf-8", errors="replace")
+        hits = re.findall(rf"^\s*{re.escape(s)}: (PASS|FAIL|UNMEASURED)", txt, re.M)
+        results[s] = hits[-1] if hits else "NO VERDICT"
+        log.append(f"  {s}: {results[s]}")
+    bad = [s for s, v in results.items() if v != "PASS"]
+    return ("PASS" if not bad else "FAIL"), {"specs": results, "not_pass": bad,
+                                             "fixture_dirs_created": made}
+
+
+def st_glossary(ctx: Ctx, d: Path, log: list[str]) -> tuple[str, dict]:
+    """The glossary pass (PASS.GLOSSARY.CHECK), between the manual and the website.
+
+    Two checks:
+      1. glossary_audit.py in report mode (exit 0 OK / 3 REVIEW pass; 4 FAIL stops).
+      2. With --site-root: glossary_sync.py check of the site worktree's generated
+         Vocabulary Index (content/docs/dev/coined-vocabulary-index.mdx) against this
+         engine tree. A drifted index FAILS the stage. Added 2026-12-13 after run 2
+         found the site index generated from an older glossary, with none of the
+         run's new terms on it, and nothing had said so. Fix a FAIL with
+         `glossary_sync.py emit --source-root . --out <that page>`, then re-run.
+    Without --site-root the second check is skipped and recorded as not run.
+    """
+    rc = run([ctx.py, "tools/passes/glossary_audit.py", "--root", "."], ctx.wt, log,
+             d / "glossary_audit.txt")
+    rcj = run([ctx.py, "tools/passes/glossary_audit.py", "--root", ".", "--json"], ctx.wt, log,
+              d / "glossary_audit.json")
+    head = (d / "glossary_audit.txt").read_text(encoding="utf-8", errors="replace").splitlines()
+    first = next((h for h in head if h.startswith("glossary-audit:")), "")
+    log.append("  " + first)
+    audit_ok = rc in (0, 3)
+    site_check = "not run (no --site-root)"
+    rc_s = None
+    if ctx.site_root:
+        page = Path(ctx.site_root) / "content" / "docs" / "dev" / "coined-vocabulary-index.mdx"
+        rc_s = run([ctx.py, "tools/fullstack_docs/glossary_sync.py", "check", "--source-root", ".",
+                    "--page", str(page)], ctx.wt, log, d / "glossary_site_check.txt")
+        txt = (d / "glossary_site_check.txt").read_text(encoding="utf-8", errors="replace")
+        site_check = next((h.strip() for h in txt.splitlines() if "glossary-index:" in h),
+                          f"exit {rc_s}")
+        log.append("  site index: " + site_check)
+    else:
+        log.append("  site index: " + site_check)
+    ok = audit_ok and (rc_s in (None, 0))
+    return ("PASS" if ok else "FAIL"), {"audit_exit": rc, "json_exit": rcj, "summary": first,
+                                        "site_index_exit": rc_s, "site_index": site_check}
+
+
+def _pdf_pages(pdf: Path) -> int:
+    return len(re.findall(rb"/Type\s*/Page[^s]", pdf.read_bytes()))
+
+
+def _sha256(p: Path) -> str:
+    import hashlib
+    return hashlib.sha256(p.read_bytes()).hexdigest().upper()
+
+
+def st_build(ctx: Ctx, d: Path, log: list[str]) -> tuple[str, dict]:
+    """Assemble and render the full developer manual, internal and --public, OUTSIDE the repo.
+
+    Committed tools only: assemble_manual.py, render_manual_formats.ps1 (pandoc HTML,
+    figure print check, Chromium PDF), check_manual_drift.py. Output goes to
+    --build-out/<internal|public>_<sha> so nothing lands in a tree. With --site-manifest
+    the public build is compared with the site's current downloads (report only; nothing
+    is copied into the site).
+    """
+    head = _git(ctx, "rev-parse", "--short", "HEAD").strip()
+    root = Path(ctx.build_out) if ctx.build_out else ctx.wt.parent / "_fullstack_run_out"
+    if str(root.resolve()).lower().startswith(str(ctx.wt).lower()):
+        log.append(f"  refused: build output {root} is inside the worktree")
+        return "FAIL", {"refused": "build-out inside worktree"}
+    builds, ok = {}, True
+    for kind in ("internal", "public"):
+        out = root / f"{kind}_{head}"
+        out.mkdir(parents=True, exist_ok=True)
+        cmd = [ctx.py, "tools/manualgen/assemble_manual.py", "--out-dir", str(out)]
+        if kind == "public":
+            cmd.append("--public")
+        rc_a = run(cmd, ctx.wt, log, out / "assemble.log")
+        rc_r = run(["pwsh", "-NoProfile", "-File", "tools/manualgen/render_manual_formats.ps1",
+                    "-AssembledDir", str(out)], ctx.wt, log, out / "render.log")
+        b = {"dir": str(out), "assemble_exit": rc_a, "render_exit": rc_r}
+        if rc_a == 0 and rc_r == 0:
+            rep = json.loads((out / "assembly_report_v1.json").read_text(encoding="utf-8"))
+            fig = json.loads((out / "figure_check_v1.json").read_text(encoding="utf-8"))
+            b["counts"] = rep.get("counts", {})
+            b["total_lines"] = rep.get("total_lines")
+            b["figure_check_failed"] = fig.get("failed")
+            b["pdf_pages"] = _pdf_pages(out / "developer_manual_v1.pdf")
+            b["artifacts"] = {n: {"bytes": (out / n).stat().st_size, "sha256": _sha256(out / n)}
+                              for n in ("developer_manual_assembled_v1.md",
+                                        "developer_manual_v1.html", "developer_manual_v1.pdf")}
+            log.append(f"  {kind}: parts {b['counts'].get('parts')}, command pages "
+                       f"{b['counts'].get('command_pages_bound')}, figures "
+                       f"{b['counts'].get('figures_placed')}, PDF pages {b['pdf_pages']}")
+        else:
+            ok = False
+        builds[kind] = b
+    internal_md = root / f"internal_{head}" / "developer_manual_assembled_v1.md"
+    rc_d = run([ctx.py, "tools/manualgen/check_manual_drift.py", "--manual", str(internal_md),
+                "--report", str(root / f"internal_{head}" / "drift_report.json")],
+               ctx.wt, log, root / f"internal_{head}" / "drift.log")
+    ok = ok and rc_d == 0
+    detail = {"builds": builds, "drift_exit": rc_d}
+    if ctx.site_manifest and ok:
+        sm = Path(ctx.site_manifest)
+        cur = json.loads(sm.read_text(encoding="utf-8"))
+        pub = builds["public"]
+        new_md = (root / f"public_{head}" / "developer_manual_assembled_v1.md").read_text(encoding="utf-8")
+        old_md = (sm.parent / "developer-manual-latest.md").read_text(encoding="utf-8")
+        part = re.compile(r"<!-- MAN:BEGIN id=([^\s]+)")
+        po, pn = part.findall(old_md), part.findall(new_md)
+        old_pdf = sm.parent / "developer-manual-latest.pdf"
+        detail["vs_site"] = {
+            "site_source_commit": cur.get("source_commit"),
+            "counts_delta": {k: [cur.get("counts", {}).get(k), v]
+                             for k, v in pub["counts"].items()
+                             if cur.get("counts", {}).get(k) != v},
+            "parts_added": [p for p in pn if p not in po],
+            "parts_removed": [p for p in po if p not in pn],
+            "pdf_pages": [_pdf_pages(old_pdf) if old_pdf.exists() else None, pub["pdf_pages"]],
+            "lines": [cur.get("total_lines"), pub["total_lines"]],
+        }
+        log.append("  vs site: " + json.dumps(detail["vs_site"]))
+    return ("PASS" if ok else "FAIL"), detail
+
+
+# The McCann demo card (DEMO_CARD.md, project Library), parts A, B and E as one script,
+# with the line each step must print. A count that may only grow is checked as >=.
+DEMO_SCRIPT = [
+    "DOTSCRIPT systems/cascade_erp/scripts/cascade_erp.dts",
+    "SELECT CASCADE_Customers",
+    "LIST ALL",
+    "SQLSEL o.SO_Number, c.Customer_Name, o.Status, o.Total_Amount FROM CASCADE_Sales_Orders o "
+    "JOIN CASCADE_Customers c ON o.Customer_ID = c.Customer_ID ORDER BY o.SO_Number",
+    "SET PATH DBF tmp/mccann/dbf",
+    "SET PATH INDEXES tmp/mccann/indexes",
+    "SET PATH LMDB tmp/mccann/lmdb",
+    "CREATE X64 DEMO_NUMR (AMT N(6,2))",
+    "APPEND",
+    "REPLACE AMT WITH 12.5",
+    "DISPLAY",
+    "REPLACE AMT WITH 123456.78",
+    "DISPLAY",
+    "HELP BBS",
+    "USER WHOAMI",
+    "USER LIST",
+    "BBS READ board.worklog THREAD 41",
+    "QUIT",
+]
+DEMO_EXPECT = [
+    ("A1 cascade script", r"7 areas open", None),
+    ("A2 customers", r"^6 record\(s\) listed\.", None),
+    ("A3 join access path", r"INNER JOIN access path -- (.*)$", None),
+    ("A3 first row", r"^SO-260001 \| Alpha Robotics \| CONFIRMED \| 2040\.0$", None),
+    ("A3 last row", r"^SO-260006 \| Field Service Internal \| CLOSED \| 256\.5$", None),
+    ("B1 display", r"AMT = 12\.50", None),
+    ("B2 overflow refused", r"REPLACE: invalid numeric for field\.", None),
+    ("E1 whoami", r"acting as member\.public\s+\[HUMAN\]\s+role=STUDENT", None),
+    ("E2 members", r"Members \((\d+)\):", 12),
+    ("E3 thread", r"BOARD board\.worklog\s+showing 1 of (\d+) threads\s+posts=2", None),
+    ("E3 thread 41", r"\[thread 41\] HANDOFF AIF-171 -> member\.ai\.codex\.local", None),
+    ("E3 post 77", r"#77 \(thr 41\) member\.ai\.claude\.cowork", None),
+    ("E3 post 84", r"#84 \(thr 41\) member\.ai\.codex\.local: ACK", None),
+]
+DEMO_AREAS = ["Items", "Vendors", "Customers", "Sales_Orders", "Purchase_Orders",
+              "Work_Orders", "GL_Journal"]
+
+
+def st_demo(ctx: Ctx, d: Path, log: list[str]) -> tuple[str, dict]:
+    """Dry-run the McCann demo card on a COPY of the data, with the worktree's staged exe.
+
+    The engine takes its data root from the nearest data/ above the EXE, so the copy is laid
+    out as <demo-out>/bin + <demo-out>/data. Copied from --demo-source: the Cascade bundle
+    (only the seven areas' LMDB envs), help, identity, BBS, messaging. The shared data is never
+    opened for writing. Part C (ODBC) runs read only through sqlcmd when it is present. Never
+    runs USER TOKEN or a login.
+    """
+    if not ctx.demo_source:
+        log.append("  --demo-source not given (the data root the card ran on)")
+        return "NOT_RECORDED", {"todo": "pass --demo-source <data root>"}
+    import shutil
+    src = Path(ctx.demo_source)
+    root = Path(ctx.demo_out) if ctx.demo_out else ctx.wt.parent / "_fullstack_run_out" / "demo"
+    if str(root.resolve()).lower().startswith(str(ctx.wt).lower()) or \
+       str(root.resolve()).lower().startswith(str(src.resolve()).lower()):
+        return "FAIL", {"refused": "demo-out inside the worktree or the source data"}
+    if root.exists():
+        shutil.rmtree(root)
+    data = root / "data"
+    ce = "systems/cascade_erp"
+    shutil.copytree(src / ce, data / ce, ignore=shutil.ignore_patterns("lmdb"))
+    for t in DEMO_AREAS:
+        env = src / ce / "lmdb" / f"CASCADE_{t}.cdx.d"
+        if env.exists():
+            shutil.copytree(env, data / ce / "lmdb" / env.name)
+    for sub in ("help", "metadata/identity", "metadata/bbs", "messaging", "locale", "meta"):
+        if (src / sub).exists():
+            shutil.copytree(src / sub, data / sub, ignore=shutil.ignore_patterns("_pre_*"))
+    shutil.copytree(ctx.wt / "dottalkpp" / "bin", root / "bin")
+    script = root / "demo_card.dts"
+    script.write_text("\n".join(DEMO_SCRIPT) + "\n", encoding="ascii")
+    rc = run([str(root / "bin" / "dottalkpp.exe"), "--script", str(script)], data, log,
+             d / "demo_out.txt")
+    out = (d / "demo_out.txt").read_text(encoding="utf-8", errors="replace")
+    steps, bad = {}, []
+    for name, pat, floor in DEMO_EXPECT:
+        m = re.search(pat, out, re.M)
+        got = m.group(0).strip() if m else None
+        val = m.group(1) if (m and m.groups()) else None
+        ok = m is not None and (floor is None or int(val) >= floor)
+        steps[name] = {"ok": ok, "actual": got, "value": val}
+        log.append(f"  {name}: {'ok' if ok else 'DIFF'}  {got}")
+        if not ok:
+            bad.append(name)
+    sqlcmd = shutil.which("sqlcmd")
+    if sqlcmd:
+        q = ("SET NOCOUNT ON; SELECT SUM(j.Debit), SUM(j.Credit) FROM OPENQUERY(CASCADE_X64, "
+             "'SELECT Debit, Credit FROM CASCADE_GL_Journal') j; SELECT COUNT(*) FROM "
+             "OPENQUERY(CASCADE_X64, 'SELECT * FROM CASCADE_v_Trial_Balance') t;")
+        run([sqlcmd, "-S", ".", "-E", "-C", "-l", "15", "-W", "-h", "-1", "-s", "|", "-Q", q],
+            ctx.wt, log, d / "odbc_out.txt")
+        o = (d / "odbc_out.txt").read_text(encoding="utf-8", errors="replace").split()
+        c_ok = len(o) >= 2 and o[0] == "14794.750000|14794.750000" and o[1] == "12"
+        steps["C1 trial balance"] = {"ok": c_ok, "actual": " ".join(o[:2])}
+        log.append(f"  C1 trial balance: {'ok' if c_ok else 'DIFF'}  {' '.join(o[:2])}")
+        if not c_ok:
+            bad.append("C1 trial balance")
+    else:
+        steps["C1 trial balance"] = {"ok": None, "actual": "sqlcmd not found; not run"}
+    return ("PASS" if rc == 0 and not bad else "FAIL"), {"exe_exit": rc, "steps": steps,
+                                                         "diffs": bad, "demo_out": str(root)}
+
+
+def st_site(ctx: Ctx, d: Path, log: list[str]) -> tuple[str, dict]:
+    """Website traceability and build, on a site WORKTREE (never the shared site checkout).
+
+    Recorded 2026-12-13 PT (run 2). --site-root names a separate git worktree of
+    x64base-site. Steps: the card/menu trace check (report mode: UNMATCHED is listed, not
+    failed), the ecoschema page regenerated into the site worktree and its stamp
+    re-derived (scripts/derive-eco-authority.mjs; added 2026-12-14 so every pass
+    refreshes /eco/ -- the page is the site's only copy and check:freshness fails on a
+    stale one), the section-matrix re-derive against this engine tree, and `npm run build`.
+    Staging the downloads (stage_assembled_manual_to_site.py) and /AI/ (stage_public.py)
+    are run by hand before this stage; publishing is never part of it.
+    """
+    if not ctx.site_root:
+        log.append("  --site-root not given (a worktree of x64base-site)")
+        return "NOT_RECORDED", {"todo": "pass --site-root <site worktree>"}
+    site = Path(ctx.site_root)
+    rc_t = run([ctx.py, "tools/fullstack_docs/website_trace_check.py", "--site-root", str(site),
+                "--json", str(d / "website_trace.json")], ctx.wt, log, d / "website_trace.txt")
+    trace = json.loads((d / "website_trace.json").read_text(encoding="utf-8")) if rc_t == 0 else {}
+    unmatched = [f"{r['source']} {r['href']}" for r in trace.get("rows", [])
+                 if r["status"] == "UNMATCHED"]
+    rc_e = run([ctx.py, "tools/fullstack_docs/ecoschema_map.py",
+                "--out", str(site / "public" / "eco" / "index.html")],
+               ctx.wt, log, d / "ecoschema_map.txt")
+    rc_ea = run(["node", "scripts/derive-eco-authority.mjs", "--engine", str(ctx.wt)],
+                site, log, d / "derive_eco.txt")
+    rc_m = run(["node", "scripts/derive-section-matrix-authority.mjs", "--engine", str(ctx.wt)],
+               site, log, d / "derive_section_matrix.txt")
+    npm = "npm.cmd" if os.name == "nt" else "npm"
+    rc_b = run([npm, "run", "build"], site, log, d / "site_build.txt")
+    for u in unmatched:
+        log.append(f"  UNMATCHED {u}")
+    ok = rc_t == 0 and rc_e == 0 and rc_ea == 0 and rc_m == 0 and rc_b == 0
+    return ("PASS" if ok else "FAIL"), {"trace_exit": rc_t, "trace_counts": trace.get("counts"),
+                                        "unmatched": unmatched, "eco_exit": rc_e,
+                                        "eco_derive_exit": rc_ea, "derive_exit": rc_m,
+                                        "build_exit": rc_b}
+
+
+def st_mdo(ctx: Ctx, d: Path, log: list[str]) -> tuple[str, dict]:
+    rc = run([ctx.py, "tools/manualgen/assemble_manual.py", "--out-dir", str(d / "assembled")],
+             ctx.wt, log, d / "assemble.txt")
+    return ("PASS" if rc == 0 else "FAIL"), {"assemble_exit": rc,
+                                             "note": "dry run only; inventory/validate need --harvest-workspace"}
+
+
+def not_recorded(what: str):
+    def _st(ctx: Ctx, d: Path, log: list[str]) -> tuple[str, dict]:
+        log.append(f"  no repeatable command recorded yet for: {what}")
+        return "NOT_RECORDED", {"todo": what}
+    return _st
+
+
+HANDLERS = {
+    "audit": st_audit,
+    "helpstore": st_helpstore,
+    "marks": st_marks,
+    "harvest": st_harvest,
+    "verify": st_verify,
+    "specs": st_specs,
+    "mdo": st_mdo,
+    "build": st_build,
+    "glossary": st_glossary,
+    "site": st_site,
+    "demo": st_demo,
+}
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--worktree", required=True)
+    ap.add_argument("--base", required=True, help="sha the run is measured from")
+    ap.add_argument("--branch", default="", help="branch Assert-GitReady should expect")
+    ap.add_argument("--stages", default=",".join(STAGES))
+    ap.add_argument("--run-id", default=_dt.datetime.now().strftime("%Y%m%d-%H%M%S"))
+    ap.add_argument("--python", default="")
+    ap.add_argument("--specs", default="", help="comma list for the specs stage (default: the index and DTSCHEMA set)")
+    ap.add_argument("--build-out", default="", help="build stage output root, outside any repo "
+                    "(default: <worktree parent>/_fullstack_run_out)")
+    ap.add_argument("--site-manifest", default="", help="the site's DEVELOPER_MANUAL_LATEST.json "
+                    "to compare the public build with (report only)")
+    ap.add_argument("--demo-source", default="", help="data root the demo card runs on; "
+                    "copied, never written")
+    ap.add_argument("--demo-out", default="", help="demo copy root, outside any repo "
+                    "(default: <worktree parent>/_fullstack_run_out/demo)")
+    ap.add_argument("--site-root", default="", help="site stage: a git worktree of x64base-site, "
+                    "never the shared checkout")
+    a = ap.parse_args()
+    ctx = Ctx(a)
+    wanted = [s.strip() for s in a.stages.split(",") if s.strip()]
+    unknown = [s for s in wanted if s not in HANDLERS]
+    if unknown:
+        ap.error(f"unknown stage(s): {unknown}; known: {STAGES}")
+    head = _git(ctx, "rev-parse", "--short", "HEAD").strip()
+    summary = []
+    for s in [x for x in STAGES if x in wanted]:
+        d = ctx.out / s
+        d.mkdir(parents=True, exist_ok=True)
+        log: list[str] = []
+        started = _dt.datetime.now().isoformat(timespec="seconds")
+        try:
+            status, detail = HANDLERS[s](ctx, d, log)
+        except Exception as e:  # noqa: BLE001
+            status, detail = "FAIL", {"exception": repr(e)}
+        res = {"stage": s, "status": status, "worktree": str(ctx.wt), "head": head,
+               "base": ctx.base, "run_id": ctx.run_id, "started": started,
+               "finished": _dt.datetime.now().isoformat(timespec="seconds"),
+               "platform": sys.platform, "detail": detail}
+        (d / "result.json").write_text(json.dumps(res, indent=2), encoding="utf-8")
+        (d / "report.md").write_text(
+            f"# Stage {s}: {status}\n\nWorktree `{ctx.wt}` at {head}, base {ctx.base}, "
+            f"run {ctx.run_id}, platform {sys.platform}.\n\n```\n" + "\n".join(log) + "\n```\n",
+            encoding="utf-8")
+        summary.append((s, status))
+        print(f"{s:10s} {status}")
+        if status != "PASS":
+            print(f"stopped at {s}; see {d / 'report.md'}")
+            return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

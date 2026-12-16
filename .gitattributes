@@ -101,3 +101,13 @@ dottalkpp/data/systems/cascade_erp/sqlite/** -text
 # this, dictionary.html (text=auto) checks out CRLF on Windows and fails its
 # hash; tools/datadict/catalog/ddict_feed.py writes LF for every artifact.
 docs/maintenance/reviews/DDICT_*/feed/** -text
+
+# DDL_SEED_CSV regression fixtures (AIF-206): the spec pins the CSV's byte
+# count and SHA-256 and the file is CRLF on purpose, so checkout must keep
+# its bytes exactly on every OS.
+dottalkpp/data/ddl_seed_csv.csv     -text
+dottalkpp/data/ddl_seed_csv_bad.csv -text
+# JSON_ROWS regression fixtures (AIF-206 M2): the spec pins the NDJSON's byte
+# count and SHA-256.
+dottalkpp/data/json_rows/** -text
+dottalkpp/data/geojson_rows/** -text

@@ -21,7 +21,7 @@ snapshot from being mistaken for interchangeable Git worktrees or branches.
 | --- | --- | --- | --- |
 | `D:\code\ccode` | `development` | Sole development and authoring authority | `development` only |
 | `C:\x64base` | `main` | Sterilized publication staging | `main` only |
-| `D:\dev\x64base-site` | `codex/lean-sites-publish` | Website source tree | `codex/lean-sites-publish` only |
+| `D:\dev\x64base-site` | `claude/project-thread-s6mew5` | Website source tree (the dev folder) | `claude/project-thread-s6mew5`; site lane branches by pull request |
 | `github.com/deraldg/x64base` | `main` | Public snapshot | not an authoring authority |
 
 `D:\code\ccode` defines active development truth. `C:\x64base` is a controlled
@@ -77,7 +77,7 @@ COMMON ANCESTOR.** Proven by root commit, `git rev-list --max-parents=0 <ref>`:
 | --- | --- | --- | --- |
 | `7c56022a1` | Public C++ engine | `C:\x64base` (STAGING) | `main`, and the `ai-portal-*`, `ci/*`, `copilot/*` topics |
 | `ee49498b1` | Development tree | `D:\code\ccode` | `development` |
-| `6ee42f04c` | Website | `D:\dev\x64base-site` | `codex/lean-sites-publish` -- the ONLY site branch on the remote |
+| `6ee42f04c` | Website | `D:\dev\x64base-site` | `claude/project-thread-s6mew5` (the site branch since 2026-12; `codex/lean-sites-publish` is its ancestor, last moved 2026-12-05) and site lane branches |
 | `572f33cd5` | Built site output | publisher worktree | `gh-pages` |
 
 **Read the first row carefully: `C:\x64base` IS the staging worktree, and the
@@ -102,6 +102,10 @@ directly onto the published history. The other two roots never touch it.
    prevent -- it happened on 2026-09-02.
 4. The `codex/` prefix on the website branch is an AUTHORSHIP artifact: Codex
    scaffolded the site and named the branch. It encodes no workflow meaning.
+   The same holds for `claude/project-thread-s6mew5`, the site branch since
+   2026-12 (recorded 2026-12-14 after the docs were found naming the old one):
+   the name is history, not policy, and the owner may rename it. The publish
+   script names the branch in one place (`SITE_BRANCH`).
 
 ## Non-Negotiable Rules
 
@@ -128,7 +132,11 @@ directly onto the published history. The other two roots never touch it.
    this rule used to describe is retired; it had not run since 2026-08-09. The
    managed hook still fails closed on non-`main` staging branches unless the
    operator sets `X64BASE_ALLOW_STAGING_BRANCH=1` for an authorized
-   `promotion/*` branch.
+   `promotion/*` branch. Since 2026-12-10 that branch is how promotion
+   reaches `main`: staging pushes `promotion/YYYY-MM-DD` (role
+   `staging-promotion`: own branch only, every commit descends from
+   `origin/main` and carries no development history) and the owner merges a
+   pull request into `main` (`PROMOTION_PROCESS.md` section 5 steps 5-6).
 8. Publication remains selective: source, data and documentation all follow
    `PROMOTE.manifest`, an allow-list intersected with `git ls-files` in
    development. Nothing authorizes a blanket copy or a development-to-main

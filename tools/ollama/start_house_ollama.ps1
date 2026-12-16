@@ -35,6 +35,14 @@
   systemd drop-in /etc/systemd/system/ollama.service.d/house.conf, which
   -Install writes once.
 
+  KEEP-ALIVE (2026-12-12). WSL stops a distro instance about 8-15 s after its
+  last wsl.exe client exits, systemd services included (.wslconfig
+  instanceIdleTimeout). Measured on Grimwood: the server started, then reset
+  the first embedding call and refused after it. -Action Start -Target wsl
+  therefore starts one hidden `wsl.exe -u root -- sleep infinity` and records
+  its pid in %LOCALAPPDATA%\x64base\ollama\wsl-keepalive.pid; -Action Stop
+  ends it. -NoKeepAlive skips it. Status shows it.
+
 .EXAMPLE
   pwsh -NoProfile -File tools\ollama\start_house_ollama.ps1 -Action Status
   pwsh -NoProfile -File tools\ollama\start_house_ollama.ps1 -Action Start -Target both
@@ -46,7 +54,8 @@ param(
   [ValidateSet('Status', 'Start', 'Stop', 'Install')][string]$Action = 'Status',
   [ValidateSet('wsl', 'windows', 'both')][string]$Target = 'both',
   [ValidateSet('off', 'on')][string]$Cloud = 'off',
-  [int]$WaitSeconds = 30
+  [int]$WaitSeconds = 30,
+  [switch]$NoKeepAlive
 )
 $ErrorActionPreference = 'Stop'
 
@@ -56,6 +65,29 @@ $WinExe  = Join-Path $env:LOCALAPPDATA 'Programs\Ollama\ollama.exe'
 $WinLogDir = Join-Path $env:LOCALAPPDATA 'x64base\ollama'
 $WinLog  = Join-Path $WinLogDir 'windows-serve.log'
 $WinPidFile = Join-Path $WinLogDir 'windows-serve.pid'
+$WslKeepPidFile = Join-Path $WinLogDir 'wsl-keepalive.pid'
+
+function Get-WslKeepAlive {
+  if (-not (Test-Path $WslKeepPidFile)) { return $null }
+  $id = [int](Get-Content $WslKeepPidFile -TotalCount 1)
+  $p = Get-Process -Id $id -ErrorAction SilentlyContinue
+  if ($p -and $p.ProcessName -eq 'wsl') { $p } else { $null }
+}
+
+function Start-WslKeepAlive {
+  $k = Get-WslKeepAlive
+  if ($k) { Write-Host "wsl: keep-alive already running (pid $($k.Id))"; return }
+  New-Item -ItemType Directory -Force -Path $WinLogDir | Out-Null
+  $p = Start-Process -FilePath 'wsl.exe' -ArgumentList '-u', 'root', '--', 'sleep', 'infinity' -WindowStyle Hidden -PassThru
+  Set-Content -Path $WslKeepPidFile -Value $p.Id
+  Write-Host "wsl: keep-alive pid $($p.Id) holds the WSL instance open (WSL stops an idle instance, services included)"
+}
+
+function Stop-WslKeepAlive {
+  $k = Get-WslKeepAlive
+  if ($k) { Stop-Process -Id $k.Id -ErrorAction SilentlyContinue; Write-Host "wsl: keep-alive pid $($k.Id) ended" }
+  Remove-Item $WslKeepPidFile -ErrorAction SilentlyContinue
+}
 
 function Get-OllamaVersion([int]$Port) {
   try { (Invoke-RestMethod -Uri "http://127.0.0.1:$Port/api/version" -TimeoutSec 3).version } catch { $null }
@@ -103,11 +135,14 @@ function Show-Status {
   # Probe the ports first. The WSL journal is read only when the WSL server answers,
   # so a status check never boots a stopped WSL VM. Windows cannot see the port WSL
   # forwards, so an answering WSL server with no Windows listener is shown as forwarded.
+  # Some machines show the forward as a Windows listener named wslrelay; that is still
+  # the WSL server, so its journal is read (measured 2026-12-12 on Grimwood).
   foreach ($row in @(@{ N = 'wsl'; P = $WslPort }, @{ N = 'windows'; P = $WinPort })) {
     $v = Get-OllamaVersion $row.P
     $o = Get-PortOwner $row.P
     if ($row.N -eq 'wsl') {
-      $flag = if ($v -and -not $o) { Get-WslCloudFlag } elseif ($v) { 'n/a (not the WSL server)' } else { 'n/a (down; VM not started)' }
+      $relay = $o -and $o.Name -eq 'wslrelay'
+      $flag = if ($v -and (-not $o -or $relay)) { Get-WslCloudFlag } elseif ($v) { 'n/a (not the WSL server)' } else { 'n/a (down; VM not started)' }
       $who = if ($o) { "$($o.Name) pid $($o.Pid)" } elseif ($v) { 'wsl (forwarded)' } else { 'nobody' }
     } else {
       $flag = if ($v) { Get-WinCloudFlag } else { 'n/a (down)' }
@@ -115,6 +150,8 @@ function Show-Status {
     }
     Write-Host ("{0,-8} 127.0.0.1:{1}  version={2}  listener={3}  cloud_disabled={4}" -f $row.N, $row.P, ($v ?? 'DOWN'), $who, $flag)
   }
+  $k = Get-WslKeepAlive
+  Write-Host ("wsl keep-alive: {0}" -f $(if ($k) { "running, pid $($k.Id)" } else { 'none (WSL may stop the server about 8-15 s after the last wsl.exe exits)' }))
   $vw = Get-OllamaVersion $WslPort; $vn = Get-OllamaVersion $WinPort
   if ($vw -and $vn -and $vw -ne $vn) { Write-Warning "Version mismatch: wsl $vw, windows $vn. The house keeps both on the same version." }
   $o = Get-PortOwner $WslPort
@@ -161,6 +198,7 @@ function Start-Wsl {
     throw "STOP: the Windows Ollama (pid $($o.Pid)) holds $WslPort. Quit the Ollama tray app first."
   }
   $line = if ($Cloud -eq 'off') { 'OLLAMA_NO_CLOUD=1' } else { '# cloud on (OLLAMA_NO_CLOUD unset)' }
+  if (-not $NoKeepAlive) { Start-WslKeepAlive }
   & wsl -u root -- bash -lc "mkdir -p /etc/ollama && printf '%s\n' '$line' > /etc/ollama/house.env && systemctl restart ollama"
   Wait-Port $WslPort
   Start-Sleep -Seconds 2
@@ -188,7 +226,7 @@ function Start-Windows {
   Write-Host "Windows Ollama pid $($proc.Id) on 127.0.0.1:$WinPort; log $WinLog"
 }
 
-function Stop-Wsl { & wsl -u root -- bash -lc 'systemctl stop ollama'; Write-Host 'wsl: stopped' }
+function Stop-Wsl { & wsl -u root -- bash -lc 'systemctl stop ollama'; Write-Host 'wsl: stopped'; Stop-WslKeepAlive }
 function Stop-Windows {
   if (Test-Path $WinPidFile) {
     $id = [int](Get-Content $WinPidFile)

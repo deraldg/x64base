@@ -1,0 +1,57 @@
+{
+  "version": "1.0",
+  "name": "M365FILES",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_EMPTY",
+  "logical_policy": "TF",
+  "table": "M365FILES",
+  "description": "One OneDrive folder from Microsoft Graph /me/drive/root[:/path:]/children. Written by M365 LIST FILES ... INTO (AIF-199 S5); replaces the table whole. Personal data: lives under DATA/m365/, which git ignores.",
+  "fields": [
+    {
+      "name": "PULLED_AT",
+      "type": "T",
+      "description": "UTC time this row was read"
+    },
+    {
+      "name": "ITEMID",
+      "type": "C",
+      "length": 64,
+      "description": "Graph driveItem id"
+    },
+    {
+      "name": "FOLDER",
+      "type": "C",
+      "length": 254,
+      "description": "The folder listed, / for the top"
+    },
+    {
+      "name": "NAME",
+      "type": "C",
+      "length": 254
+    },
+    {
+      "name": "ISFOLDER",
+      "type": "L"
+    },
+    {
+      "name": "SIZE",
+      "type": "N",
+      "length": 20,
+      "decimals": 0,
+      "description": "Bytes"
+    },
+    {
+      "name": "CHILDREN",
+      "type": "N",
+      "length": 10,
+      "decimals": 0,
+      "description": "Items in a folder; empty for a file"
+    },
+    {
+      "name": "MODIFIED",
+      "type": "T",
+      "description": "lastModifiedDateTime, UTC"
+    }
+  ]
+}

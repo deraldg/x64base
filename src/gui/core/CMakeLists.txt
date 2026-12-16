@@ -44,6 +44,11 @@ target_sources(dottalk_gui_core PRIVATE
   "${CMAKE_SOURCE_DIR}/src/datadict/ddict_read_helpers.cpp"
   "${CMAKE_SOURCE_DIR}/src/cli/order_iterator.cpp"
   "${CMAKE_SOURCE_DIR}/src/cli/order_state.cpp"
+  # AIF-201 U4: the snapshot lays stored display properties over the derived
+  # hints. The reader half of the display catalog only (U3 split it from the
+  # writer); it needs rule_catalog.cpp for database discovery.
+  "${CMAKE_SOURCE_DIR}/src/cli/display_catalog_read.cpp"
+  "${CMAKE_SOURCE_DIR}/src/cli/rule_catalog.cpp"
 )
 
 if (MSVC)

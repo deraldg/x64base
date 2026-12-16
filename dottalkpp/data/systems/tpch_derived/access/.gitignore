@@ -1,0 +1,5 @@
+# Generated output goes to <root>/tmp/access_tpch by default; keep stray runs out of the tree too.
+__pycache__/
+*.accdb
+*.laccdb
+sf*/

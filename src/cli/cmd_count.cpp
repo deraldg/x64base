@@ -109,6 +109,7 @@
 #include "xbase_field_getters.hpp"      // COUNT LIST/VERBOSE row rendering (folded from SQL)
 #include "cli/where_eval_shared.hpp"    // extract_field_names, dt_trim, dt_upcase
 #include "cli/scan_selector.hpp"
+#include "cli/bulk_source.hpp"         // cli::bulk::RowSource: block reads for a plain COUNT
 #include "cli/order_state.hpp"
 #include "cli/order_iterator.hpp"
 #include "cli/expr/api.hpp"          // compile_where: refuse an unparseable FOR
@@ -605,6 +606,20 @@ void cmd_COUNT(xbase::DbArea& area, std::istringstream& args)
         // True fast-path: no persistent SET FILTER and SET DELETED OFF, so the
         // logical rowset really is every physical record.
         result = static_cast<uint64_t>(area.recCount());
+    } else if (!wants_rows && spec.mode == CountMode::ALLRECS && !has_persistent_filter &&
+               hides_deleted && orderstate::isNaturalOrder(area)) {
+        // Comparison-readiness round 3 (2026-12-15 PT): a plain COUNT under
+        // SET DELETED ON needs only each record's delete flag. The selector
+        // path positioned and fully decoded every row (SF1 lineitem after
+        // IMPORTSQL, 6 million rows: 89 s on Grimwood; SF 0.1 in the cloud:
+        // 2.7 s). The shared block reader reads the table in 4 MiB blocks and
+        // the flag is byte 0 of each record. With an index order active the
+        // selector keeps the walk (the order decides which records it sees).
+        cli::bulk::RowSource rows(area);
+        rows.skip_unreadable(true);   // the selector passed over unreadable rows too
+        while (rows.next()) {
+            if (!rows.deleted()) ++result;
+        }
     } else {
         // Keep COUNT's local optimization.
         const CountFastPath fp = try_parse_simple_eq_fast_path(spec);
@@ -613,6 +628,26 @@ void cmd_COUNT(xbase::DbArea& area, std::istringstream& args)
         } else {
             const cli::scan::SelectionSpec sel_spec = to_selection_spec(spec);
             const cli::scan::SelectionResult sel = cli::scan::collect_selected_recnos(area, sel_spec);
+
+            // 2026-12-15 PT: the compile check above exempts predicates with a
+            // function call, so a broken one (unknown function, wrong argument
+            // count, type mismatch, non-logical result) used to fail on every
+            // row and print 0. The selector now reports rows it could not
+            // evaluate, and COUNT refuses rather than print a number.
+            if (sel.eval_error_rows > 0) {
+                if (will_scan) {
+                    shell_rel_refresh_pop();
+                    if (saved_recno >= 1 && saved_recno <= total) {
+                        (void)area.gotoRec((int32_t)saved_recno);
+                        (void)area.readCurrent();
+                    }
+                }
+                print_line("COUNT FOR error: " + sel.eval_error + " (" +
+                           std::to_string(sel.eval_error_rows) +
+                           " row(s) could not be evaluated) - refusing.");
+                return;
+            }
+
             result = static_cast<uint64_t>(sel.recnos.size());
 
             if (wants_rows) {

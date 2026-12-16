@@ -1,6 +1,6 @@
 # MOODLE Command Scoping V1
 
-    status            : proposed (design only; no code until owner OK)
+    status            : building (rulings M-a..M-l approved 2026-12-12 PT; lane AIF-197)
     date (PT)         : 2026-12-09
     owner             : member.derald
     author            : member.ai.claude (thread "Design a MOODLE command on WEB")
@@ -181,7 +181,7 @@ that, the 7 site-page gates apply as written.
 // usage:
 //   MOODLE USAGE
 //   MOODLE STATUS
-//   MOODLE SITE <https-url>
+//   MOODLE SITE <url>
 //   MOODLE TOKEN SET
 //   MOODLE TOKEN CLEAR
 //   MOODLE PROBE
@@ -208,7 +208,7 @@ that, the 7 site-page gates apply as written.
 //   MOODLE TOKEN SET reads the token with a no-echo prompt (same prompt as USER login).
 //   Get the token from Moodle: user menu > Preferences > Security keys.
 //   The token is stored DPAPI-encrypted under %LOCALAPPDATA%\x64base\moodle\.
-//   Only HTTPS sites are accepted.
+//   Only HTTPS sites are accepted, except plain http on a loopback host (the local sandbox).
 //   If the site has web services or the mobile service turned off, PROBE says so;
 //   use a local moodle-docker sandbox instead.
 //   CALL refuses function names that are not read-only (get/search) in phase 1.
@@ -239,6 +239,11 @@ count from the LMS lane.
 2. `authorize_external_process("MOODLE", true)` -> `DOTTALK_ALLOW_HOST_COMMANDS=1`
    and `DOTTALK_ALLOW_NETWORK=1`.
 3. HTTPS only; certificate errors are fatal (no "ignore cert" switch).
+   One exception (owner "go" 2026-12-11 PT): plain `http://` is accepted
+   when the host is loopback (`localhost`, `127.0.0.1`, `::1`), because the
+   local sandbox (section 8, `labtalk/lti/sandbox`) serves
+   `http://localhost:8000` and never leaves the machine. Any other http URL
+   is refused.
 4. Function allow-list from the registry; CALL limited to read names.
 5. selfdoc event per network call: verb, wsfunction, site slug, HTTP status,
    row count. Never the token, never row contents.
@@ -282,6 +287,12 @@ count from the LMS lane.
 - **M-j** Moodle 5.3 new REST API (scoped personal tokens): watch, not phase 1.
   [Later]
 - **M-k** Sandbox = moodle-docker in WSL; spec MOODLERO opt-in. [Adopt]
+  Built: `labtalk/lti/sandbox` (AIF-194 L0), and `moodle_sandbox.sh ws-token`
+  sets up the read-only service `x64base_readonly` for `lti_student1`. The
+  LabTalk read-only probe `src/labtalk/lms/moodle_probe.py` is the first
+  client and the reference for the C++ command's function list and error
+  handling. The sandbox is listed on the campus spine
+  (`labtalk/registries/campus_services.yaml`).
 - **M-l** Lane number: register as a new AIF when coded (claim file needed).
   [At code time]
 
@@ -295,6 +306,48 @@ count from the LMS lane.
 4. Spec MOODLERO, registry block, user-manual page, site LMS page update
    ("reserved" -> "read adapter live; writes reserved").
 5. Writes: separate scoping pass against section 9 and the 7 gates.
+
+## 16. Build status (AIF-197, 2026-12-12 PT)
+
+Owner "go" 2026-12-12 6:57 PM PT approved M-a..M-l as recommended.
+
+- **S0 (PR 108):** `src/cli/net/http_client.{hpp,cpp}`; WEB GET/HEAD/FETCH
+  moved onto it and gated (findings F1, F2 closed; F3 closed where libcurl
+  is present). ctest `dottalkpp_http_client_test`.
+- **S1 (this slice):** `src/cli/cmd_moodle.cpp` with every phase 1 verb in
+  section 6 plus SITE, TOKEN SET/CLEAR, STATUS, OUTBOX.
+  - Table shapes are schema_json_v1 files in `dottalkpp/data/schemas/moodle/`.
+    PULL and the read verbs create the tables through `xbase::dbf_create`
+    (X64) and write rows with the fenced append.
+  - `labtalk/registries/lms.yaml` block `moodle_functions:` must match the
+    compiled list. `labtalk/lms/tests/test_moodle_registry.py` checks that.
+  - Token handling as section 12. One decision made while building: a
+    plain-text token file (what `moodle_sandbox.sh ws-token` writes) is
+    accepted only for a loopback site on Windows. A real site needs
+    MOODLE TOKEN SET (DPAPI). TOKEN SET refuses a token typed on the command
+    line and refuses to run without a console.
+  - `/dottalkpp/data/lms/` is gitignored. The backup scripts exclude
+    `data/lms` and `%LOCALAPPDATA%\x64base\moodle` (ruling M-g).
+  - The sandbox read-only service gains `mod_assign_get_submission_status`.
+- **Proven** in the cloud container against the moodle-docker sandbox
+  (Moodle 5.3.2+). Proof file:
+  `labtalk/proofs/runs/20261212_moodle_command_readonly_cloud.txt`.
+- **Spec MOODLERO** (2026-12-12 PT): `REGRESSION RUN MOODLERO`, explicit-run,
+  validator `MoodleReadOnlyV1`, script
+  `dottalkpp/data/scripts/moodlero_regression.dts`. UNMEASURED (script not
+  run) without `DOTTALK_MOODLE_TEST_SITE`, in a build without MOODLE, with the
+  network switches off, or for a member that may not use the network verbs.
+  The runner sets `X64BASE_MOODLE_SITE` (new: a per-process site override that
+  writes nothing, so the operator's saved site is untouched), deletes the old
+  MDL* tables and prints a sentinel, and points the DBF slot at the table
+  directory. Graded: three no-network refusals, PROBE, PULL 5 of 5, and eleven
+  markers read from the tables. Proof:
+  `labtalk/proofs/runs/20261212_moodlero_regression_cloud.txt`.
+- **Finding while writing it:** the `$` (contains) operator is not built.
+  `? "ab" $ "xabx"` fails scalar evaluation and `LOCATE FOR "Lab 1" $ NAME`
+  reads false on a matching row. The spec uses `AT()` instead.
+- **Still open:** the manual page and the site page, at the next site review.
+  The MSVC build is the owner's check.
 
 ## References
 

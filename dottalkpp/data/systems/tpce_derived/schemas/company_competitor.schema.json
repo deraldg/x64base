@@ -1,0 +1,93 @@
+{
+  "version": "1.0",
+  "name": "company_competitor",
+  "table": "company_competitor",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_NULL",
+  "logical_policy": "TF",
+  "fields": [
+    {
+      "name": "cp_co_id",
+      "required": true,
+      "type": "N",
+      "length": 15,
+      "decimals": 0
+    },
+    {
+      "name": "cp_comp_co_id",
+      "required": true,
+      "type": "N",
+      "length": 15,
+      "decimals": 0
+    },
+    {
+      "name": "cp_in_id",
+      "required": true,
+      "type": "C",
+      "length": 2
+    }
+  ],
+  "indexes": [
+    {
+      "name": "cp_co_id",
+      "engine": "CDX",
+      "order": [
+        "cp_co_id"
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "name": "company_competitor_cp_co_id_company",
+      "parent_table": "company",
+      "child_table": "company_competitor",
+      "cardinality": "N:1",
+      "on": [
+        {
+          "parent": "co_id",
+          "child": "cp_co_id"
+        }
+      ]
+    },
+    {
+      "name": "company_competitor_cp_comp_co_id_company",
+      "parent_table": "company",
+      "child_table": "company_competitor",
+      "cardinality": "N:1",
+      "on": [
+        {
+          "parent": "co_id",
+          "child": "cp_comp_co_id"
+        }
+      ]
+    },
+    {
+      "name": "company_competitor_cp_in_id_industry",
+      "parent_table": "industry",
+      "child_table": "company_competitor",
+      "cardinality": "N:1",
+      "on": [
+        {
+          "parent": "in_id",
+          "child": "cp_in_id"
+        }
+      ]
+    }
+  ],
+  "x-tpce-derived": {
+    "source": "written from the public TPC-E specification, clause 2.2 (not TPC code)",
+    "group": "market",
+    "primary_key": [
+      "cp_co_id",
+      "cp_comp_co_id",
+      "cp_in_id"
+    ],
+    "flat_columns": [
+      "cp_co_id",
+      "cp_comp_co_id",
+      "cp_in_id"
+    ],
+    "not_loaded": []
+  }
+}

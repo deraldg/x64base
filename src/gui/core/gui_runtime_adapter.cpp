@@ -8,6 +8,9 @@
 // status: supported
 
 #include "gui/core/gui_runtime_adapter.hpp"
+#include "cli/field_display.hpp"
+#include "cli/display_catalog_read.hpp"   // stored hints (AIF-201 U3/U4)
+#include "cli/record_view.hpp"
 #include "xbase/workspace_membership.hpp"   // an area knows its workspace (AIF-078)
 
 #include "cli/order_iterator.hpp"
@@ -213,14 +216,48 @@ TableSnapshot gui_snapshot_from_dbarea(AreaId area_id,
 
         const auto& fields = area.fields();
         snapshot.columns.reserve(fields.size());
-        for (const auto& field : fields) {
-            snapshot.columns.push_back(TableColumn{
-                field.name,
-                field.type,
-                static_cast<int>(field.length),
-                static_cast<int>(field.decimals)
-            });
+        // The same self-description DESCRIBE prints: derived hints (D1) with
+        // the database's stored properties and domains laid over them (D2,
+        // read through the U3 reader; AIF-201 phase U4).
+        auto descs = cli::fielddisp::describe_fields(area);
+        {
+            std::string source;
+            (void)dottalk::display::overlay_all(area, descs, source);
         }
+        bool any_format = false;
+        for (std::size_t i = 0; i < fields.size(); ++i) {
+            const auto& field = fields[i];
+            TableColumn column;
+            column.name = field.name;
+            column.type = field.type;
+            column.width = static_cast<int>(field.length);
+            column.decimals = static_cast<int>(field.decimals);
+            const auto& d = descs[i];
+            column.display_width = d.display_width;
+            column.caption = d.caption;
+            column.align = d.align;
+            column.hint_prov = d.display_width_prov + " " + d.align_prov + " " + d.caption_prov;
+            column.caption_msgid = d.caption_msgid;
+            column.format = d.format;
+            column.hidden = d.hidden;
+            column.help = d.help;
+            any_format = any_format || !d.format.empty();
+            snapshot.columns.push_back(std::move(column));
+        }
+        // One row's display cells: formatted where a column has a stored
+        // format, raw otherwise. A stored format the formatter refuses (one
+        // written before formats were checked) shows the raw value.
+        const RecordView view(area);
+        auto display_cells = [&](const TableRow& row) {
+            std::vector<std::string> out;
+            out.reserve(row.values.size());
+            for (std::size_t i = 0; i < row.values.size(); ++i) {
+                if (!any_format || descs[i].format.empty()) { out.push_back(row.values[i]); continue; }
+                try { out.push_back(view.formatted(static_cast<int>(i), descs[i])); }
+                catch (const std::exception&) { out.push_back(row.values[i]); }
+            }
+            return out;
+        };
 
         const std::uint64_t total = area.recCount64();
         snapshot.total_records = total;
@@ -266,6 +303,7 @@ TableSnapshot gui_snapshot_from_dbarea(AreaId area_id,
                     for (std::size_t field_index = 0; field_index < fields.size(); ++field_index) {
                         row.values.push_back(area.get(static_cast<int>(field_index + 1)));
                     }
+                    row.display_values = display_cells(row);
                     snapshot.rows.push_back(std::move(row));
                 }
 
@@ -316,6 +354,7 @@ TableSnapshot gui_snapshot_from_dbarea(AreaId area_id,
             for (std::size_t i = 0; i < fields.size(); ++i) {
                 row.values.push_back(area.get(static_cast<int>(i + 1)));
             }
+            row.display_values = display_cells(row);
             snapshot.rows.push_back(std::move(row));
         }
 

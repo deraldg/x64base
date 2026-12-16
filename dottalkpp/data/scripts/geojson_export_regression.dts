@@ -1,0 +1,107 @@
+; ============================================================
+; Tables out as GeoJSON through the engine's own EXPORT
+; (AIF-206 data formats lane, M4 step G2, 2026-12-16 PT; owner card
+; "Approve all, start G1", rulings G-a..G-g)
+;
+; WHAT IS NEW. EXPORT [TO] <file> GEOJSON|GEOJSONSEQ GEOMETRY <field>
+; [ID <field>] writes one Feature per row: one FeatureCollection (RFC 7946)
+; or one RS-prefixed Feature per line (GeoJSONSeq, RFC 8142). The GEOMETRY
+; field's GeoJSON text is the geometry, whitespace outside strings removed
+; and numbers kept as written; blank or NULL is null; text that is not a
+; geometry object refuses the export (row and field named, no file). The ID
+; field, if named, is the feature id (left out when blank). Every other
+; field is a property by the JSON value rules (memo text, NULL null, blank
+; number/date/logical left out). Block reads; per row under SET FILTER.
+;
+; WHAT IS ASSERTED (GeojsonExportV1):
+;   GX-T1  block: the G1 fixture seeded, exported as GEOJSON and GEOJSONSEQ,
+;          and both exports re-seeded through G1: 4 rows each, and each
+;          exported file's bytes and SHA-256 pinned (byte-exact output)
+;   GX_T2..T5 markers: the re-seeded rows match the source (geometry text,
+;          id, properties, NULL Pop, null geometry, blank id left out)
+;   GX-T6  block: seven refusals (no GEOMETRY, unknown field, number field
+;          as geometry, ID = GEOMETRY, a Feature stored as the geometry, a
+;          Point with no coordinates, an open ring); the geometry checks are
+;          IMPORTSQL's own (cli/geojson_tree.hpp), so what EXPORT writes re-seeds
+;   GX_T7  no file left by a refusal
+;   GX_T8  a pretty-printed geometry is written on one line, 1.50 kept
+;   GX_T9  SET FILTER: one feature exported and re-seeded
+;
+; Disposable SANDBOX tables in dbf/sandbox/gjexport, removed with ERASE DIR
+; at both ends. Mints no catalog row.
+; ============================================================
+
+SET ECHO OFF
+STOP_ON_ERROR OFF
+
+WORKSPACE CLOSE ALL
+CLOSE ALL
+ERASE DIR dbf/sandbox/gjexport CONFIRM
+SET PATH DBF dbf/sandbox/gjexport
+SET PATH INDEXES indexes/sandbox
+SET PATH LMDB lmdb/sandbox
+
+FORMULA "GEOJSON-EXPORT-REGRESSION-BEGIN"
+
+SET PATH TMP dbf/sandbox/gjexport
+DDL CREATE DBF X64 GXS.dbf FROM geojson_rows.schema.json OVERWRITE SEED GEOJSON geojson_rows/geojson_rows.geojson
+USE GXS
+EXPORT TO dbf/sandbox/gjexport/gx_out.geojson GEOJSON GEOMETRY GEOMETRY ID ID
+EXPORT TO dbf/sandbox/gjexport/gx_out.geojsons GEOJSONSEQ GEOMETRY GEOMETRY ID ID
+CLOSE ALL
+FORMULA "GX-T1-BEGIN"
+DDL CREATE DBF X64 GXA.dbf FROM geojson_rows.schema.json OVERWRITE SEED GEOJSON dbf/sandbox/gjexport/gx_out.geojson
+DDL CREATE DBF X64 GXB.dbf FROM geojson_rows.schema.json OVERWRITE SEED GEOJSONSEQ dbf/sandbox/gjexport/gx_out.geojsons
+FORMULA "GX-T1-END"
+SET PATH TMP tmp
+
+USE GXA
+GOTO 1
+? "GX_T2_point_and_properties:" + (GEOMETRY = '{"type":"Point","coordinates":[-122.4194,37.7749]}' .AND. TRIM(ID) = "sf" .AND. POP = 815201 .AND. TRIM(NOTE) = "fog, often")
+GOTO 2
+? "GX_T3_null_pop_and_3d_line:" + (ISNULL(POP) .AND. GEOMETRY = '{"type":"LineString","coordinates":[[-122.5,37.7],[-122.4,37.8,12.5]]}')
+GOTO 4
+? "GX_T4_null_geometry_blank_id:" + (ISNULL(GEOMETRY) .AND. EMPTY(ID) .AND. EMPTY(NAME))
+USE GXB
+GOTO 3
+? "GX_T5_seq_polygon:" + (TRIM(ID) = "park" .AND. GEOMETRY = '{"type":"Polygon","coordinates":[[[-122.5,37.7],[-122.4,37.7],[-122.4,37.8],[-122.5,37.7]]]}')
+CLOSE ALL
+
+USE GXS
+FORMULA "GX-T6-BEGIN"
+EXPORT TO dbf/sandbox/gjexport/gxbad1.geojson GEOJSON
+EXPORT TO dbf/sandbox/gjexport/gxbad2.geojson GEOJSON GEOMETRY NOPE
+EXPORT TO dbf/sandbox/gjexport/gxbad3.geojson GEOJSON GEOMETRY POP
+EXPORT TO dbf/sandbox/gjexport/gxbad4.geojson GEOJSON GEOMETRY GEOMETRY ID GEOMETRY
+GOTO 1
+REPLACE GEOMETRY WITH '{"type":"Feature"}'
+EXPORT TO dbf/sandbox/gjexport/gxbad5.geojson GEOJSON GEOMETRY GEOMETRY
+REPLACE GEOMETRY WITH '{"type":"Point"}'
+EXPORT TO dbf/sandbox/gjexport/gxbad6.geojson GEOJSON GEOMETRY GEOMETRY
+REPLACE GEOMETRY WITH '{"type":"Polygon","coordinates":[[[0,0],[1,0],[1,1],[0,1]]]}'
+EXPORT TO dbf/sandbox/gjexport/gxbad7.geojson GEOJSON GEOMETRY GEOMETRY
+FORMULA "GX-T6-END"
+? "GX_T7_refusals_left_no_file:" + (.NOT. FILE("dbf/sandbox/gjexport/gxbad1.geojson") .AND. .NOT. FILE("dbf/sandbox/gjexport/gxbad2.geojson") .AND. .NOT. FILE("dbf/sandbox/gjexport/gxbad3.geojson") .AND. .NOT. FILE("dbf/sandbox/gjexport/gxbad4.geojson") .AND. .NOT. FILE("dbf/sandbox/gjexport/gxbad5.geojson") .AND. .NOT. FILE("dbf/sandbox/gjexport/gxbad5.geojson.exporting") .AND. .NOT. FILE("dbf/sandbox/gjexport/gxbad6.geojson") .AND. .NOT. FILE("dbf/sandbox/gjexport/gxbad7.geojson"))
+REPLACE GEOMETRY WITH '{ "type" : "Point",' + CHR(10) + '  "coordinates" : [ 1.50 , 2 ] }'
+EXPORT TO dbf/sandbox/gjexport/gx_pretty.geojsons GEOJSONSEQ GEOMETRY GEOMETRY ID ID
+SET FILTER TO TRIM(ID) = "park"
+EXPORT TO dbf/sandbox/gjexport/gx_filter.geojson GEOJSON GEOMETRY GEOMETRY ID ID
+SET FILTER TO
+CLOSE ALL
+
+SET PATH TMP dbf/sandbox/gjexport
+DDL CREATE DBF X64 GXP.dbf FROM geojson_rows.schema.json OVERWRITE SEED GEOJSONSEQ dbf/sandbox/gjexport/gx_pretty.geojsons
+DDL CREATE DBF X64 GXF.dbf FROM geojson_rows.schema.json OVERWRITE SEED GEOJSON dbf/sandbox/gjexport/gx_filter.geojson
+SET PATH TMP tmp
+USE GXP
+GOTO 1
+? "GX_T8_pretty_geometry_one_line:" + (RECCOUNT() = 4 .AND. GEOMETRY = '{"type":"Point","coordinates":[1.50,2]}')
+USE GXF
+? "GX_T9_filtered_export:" + (RECCOUNT() = 1 .AND. TRIM(ID) = "park")
+CLOSE ALL
+
+FORMULA "GEOJSON-EXPORT-REGRESSION-END"
+
+WORKSPACE CLOSE ALL
+CLOSE ALL
+ERASE DIR dbf/sandbox/gjexport CONFIRM

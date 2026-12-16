@@ -105,13 +105,34 @@ def rows(root: Path, rel: str):
         return [r for r in csv.DictReader(fh) if any((v or "").strip() for v in r.values())]
 
 
+def md_cell(s: str) -> str:
+    """Make text safe inside a Markdown table cell on the site.
+
+    A bare | ends the cell, and the site renders Markdown with rehype-raw, so a
+    placeholder such as <table> or <DBF_X64> in a gloss would be parsed as raw HTML
+    and swallow the rest of the page. The site's public-content guard refuses such a
+    line (found 2026-12-13 when run 2 re-emitted the index). Escape both."""
+    return s.replace("|", "\\|").replace("<", "&lt;").replace(">", "&gt;")
+
+
 def cell(r, k):
-    return (r.get(k) or "").strip().replace("|", "\\|")
+    return md_cell((r.get(k) or "").strip())
 
 
-def render(root: Path) -> str:
-    src = (root / GLOSSARY)
-    raw = src.read_text(encoding="utf-8", errors="replace")
+def load(root: Path) -> dict:
+    """Both vocabulary sources, parsed, as data.
+
+    The one reader shared by this page (render) and the developer manual's back-matter
+    glossary (tools/manualgen/assemble_manual.py gen_glossary, MAN-BM-GLOSSARY), so the
+    two cannot list different terms. Keys:
+      coined   [(section, term, gloss, home)] from the AI glossary, in document order
+      terms    rows of the product glossary CSV (dicts, raw values)
+      aliases, legacy   rows of the alias and legacy CSVs ([] when the file is absent)
+      sha      the short commit of the source tree
+    Refuses (SystemExit) when a glossary bullet does not parse: a projection that
+    silently drops terms is worse than no projection.
+    """
+    raw = (root / GLOSSARY).read_text(encoding="utf-8", errors="replace")
     entries = parse(raw)
     bullets = [l for l in raw.splitlines() if l.startswith("- **")]
     if len(entries) != len(bullets):
@@ -121,6 +142,20 @@ def render(root: Path) -> str:
             f"REFUSING TO EMIT: parsed {len(entries)} of {len(bullets)} glossary bullets. "
             f"A projection that silently drops terms is worse than no projection.\n  "
             + "\n  ".join(lost))
+    return {"coined": entries, "terms": rows(root, TERMS_CSV),
+            "aliases": rows(root, ALIAS_CSV), "legacy": rows(root, LEGACY_CSV),
+            "sha": sha(root)}
+
+
+def term_names(data: dict) -> tuple[list[str], list[str]]:
+    """(coined term names, product term names) in source order -- what any projection lists."""
+    return ([t for _, t, _, _ in data["coined"]],
+            [(r.get("canonical_term") or "").strip() for r in data["terms"]])
+
+
+def render(root: Path) -> str:
+    data = load(root)
+    entries = data["coined"]
     homed = sum(1 for e in entries if e[3])
     L = []
     L.append("---")
@@ -153,10 +188,10 @@ def render(root: Path) -> str:
     L.append("a home, and the home holds the definition -- it is a pointer index, and so is")
     L.append("this.")
     L.append("")
-    n_t, n_a, n_l = len(rows(root, TERMS_CSV)), len(rows(root, ALIAS_CSV)), len(rows(root, LEGACY_CSV))
+    n_t, n_a, n_l = len(data["terms"]), len(data["aliases"]), len(data["legacy"])
     L.append(f"Source extraction snapshot: {len(entries)} coined terms ({homed} with a home), "
              f"{n_t} product terms, {n_a} aliases, {n_l} legacy terms; "
-             f"from `{GLOSSARY}` and `docs/glossary/` at commit `{sha(root)}`.")
+             f"from `{GLOSSARY}` and `docs/glossary/` at commit `{data['sha']}`.")
     L.append("")
     cur = None
     for section, term, gloss, home in entries:
@@ -166,13 +201,13 @@ def render(root: Path) -> str:
             L.append("")
             L.append("| Term | Gloss | Home |")
             L.append("| --- | --- | --- |")
-        h = home.replace("|", "\\|") if home else "_(in this glossary)_"
-        g = gloss.replace("|", "\\|")
+        h = md_cell(home) if home else "_(in this glossary)_"
+        g = md_cell(gloss)
         L.append(f"| **{term}** | {g} | {h} |")
 
     coined = {term.lower() for _, term, _, _ in entries}
 
-    terms = rows(root, TERMS_CSV)
+    terms = data["terms"]
     if terms:
         L.append("")
         L.append("## Product terminology (reader dictionary)")
@@ -194,7 +229,7 @@ def render(root: Path) -> str:
             L.append("coined vocabulary above as well. Two maintained sources, one term -- the")
             L.append("coined entry governs house practice, this entry governs reader-facing prose.")
 
-    al = rows(root, ALIAS_CSV)
+    al = data["aliases"]
     if al:
         L.append("")
         L.append("## Aliases -- say this, not that")
@@ -207,7 +242,7 @@ def render(root: Path) -> str:
             L.append(f"| {cell(r,'alias')} | **{cell(r,'canonical_term')}** | "
                      f"{cell(r,'term_status')} | {cell(r,'notes')} |")
 
-    lg = rows(root, LEGACY_CSV)
+    lg = data["legacy"]
     if lg:
         L.append("")
         L.append("## Legacy and watch terms")

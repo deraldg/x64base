@@ -1,0 +1,70 @@
+* canvasro_regression.dts -- AIF-198, written 2026-12-13 (PT).
+*
+* THE CANVAS READ-ONLY REGRESSION, run as REGRESSION RUN CANVASRO (ruling CV-l:
+* opt-in; the offline fixture server first, the canvas-lms sandbox as the live
+* second check). Graded in C++ by validate_canvas_readonly() in
+* cmd_regression.cpp.
+*
+* THE RUNNER DOES THREE THINGS BEFORE THIS SCRIPT STARTS, because the script
+* language has no way to read an environment variable:
+*   1. It reports UNMEASURED and does not run this script when
+*      DOTTALK_CANVAS_TEST_SITE is unset, when the build has no CANVAS, when
+*      the network switches are off, or when the acting member may not use
+*      CANVAS's network verbs. A refusal there is correct, not a failure.
+*   2. It sets X64BASE_CANVAS_SITE to the test site for this process, so
+*      CANVAS uses it without changing the site the operator saved.
+*   3. It deletes the old CNV* tables for that site and points the DBF slot at
+*      their directory, so the bare USE lines below open THIS run's tables.
+* The DBF slot and X64BASE_CANVAS_SITE are put back when the spec returns.
+*
+* THE TEST SITE IS EITHER ONE OF:
+*   - the fixture server: python labtalk/canvas/fixtures/canvas_fixture_server.py
+*     (127.0.0.1:8790), after --write-token puts its FAKE token where CANVAS
+*     reads it;
+*   - the seeded sandbox: bash labtalk/canvas/sandbox/canvas_sandbox.sh up, then
+*     token (http://localhost:8791).
+* Only values the two share are graded: the fake student's name, course CNV101
+* and its 87.50 current score, "Lab 1 -- Database literacy" out of 100, scored
+* 87.5. Ids differ between them and are not graded.
+*
+* NOT CLAIMED: ids, CONTENTS, SUBMISSION and CALENDAR values, throttling and
+* the same-origin guard (the fixture unit tests and the C2a proof hold those),
+* Windows DPAPI tokens, and any write to Canvas (there are none).
+*
+* EXPLICIT-RUN. Writes only the test site's CNV* tables under DATA/lms/canvas.
+
+SET TALK OFF
+STOP_ON_ERROR OFF
+
+FORMULA "CANVASRO-BEGIN"
+? "CNVRO_G0_reached:" + (1 = 1)
+
+* --- refusals (no request leaves the process) ---
+CANVAS CALL /api/v1/users/self access_token=abc123
+CANVAS SITE http://example.com
+CANVAS TOKEN SET abc123
+
+* --- network ---
+CANVAS PROBE
+CANVAS PULL
+
+* --- read back from the tables ---
+USE CNVSITE
+? "CNVRO_T1_site_one_row:" + (RECCOUNT() = 1)
+? "CNVRO_T2_site_user:" + (TRIM(NAME) = "Casey Student (fake)")
+USE CNVCOURSE
+LOCATE FOR TRIM(CODE) = "CNV101"
+? "CNVRO_T3_course_cnv101:" + FOUND()
+? "CNVRO_T4_course_score:" + (CURSCORE = 87.5)
+USE CNVASSIGN
+LOCATE FOR AT("Lab 1", NAME) > 0
+? "CNVRO_T5_assign_lab1:" + FOUND()
+? "CNVRO_T6_assign_points100:" + (POINTS = 100)
+USE CNVGRADE
+LOCATE FOR TRIM(KIND) = "ASSIGN" .AND. AT("Lab 1", NAME) > 0
+? "CNVRO_T7_grade_lab1:" + FOUND()
+? "CNVRO_T8_grade_875:" + (SCORE = 87.5)
+? "CNVRO_T9_grade_site:" + (LEN(TRIM(SITE)) > 0)
+USE
+? "CNVRO_G1_finished:" + (1 = 1)
+FORMULA "CANVASRO-END"

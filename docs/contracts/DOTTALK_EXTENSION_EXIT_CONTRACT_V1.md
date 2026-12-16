@@ -401,6 +401,14 @@ Review this contract when:
 - teaching material asks students to run extension code
 - metacollect starts mining a non-C++ language
 
+Review log:
+
+- 2026-12-11 (weekly contract pass): `src/cli/shell_api.cpp` changed in
+  b228ae9a0 (AIF-145 S-1..S-7, one script search order at the prompt and inside
+  a script; `shell_resolve_script` reports rungs tried and shadowed files). It
+  touches script path resolution only, not command registration or exits; no
+  change to this contract.
+
 ## Deferred
 
 - `SYSEXIT` table schema

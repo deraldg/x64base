@@ -1,0 +1,72 @@
+{
+  "version": "1.0",
+  "name": "watch_item",
+  "table": "watch_item",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_NULL",
+  "logical_policy": "TF",
+  "fields": [
+    {
+      "name": "wi_wl_id",
+      "required": true,
+      "type": "N",
+      "length": 15,
+      "decimals": 0
+    },
+    {
+      "name": "wi_s_symb",
+      "required": true,
+      "type": "C",
+      "length": 15
+    }
+  ],
+  "indexes": [
+    {
+      "name": "wi_wl_id",
+      "engine": "CDX",
+      "order": [
+        "wi_wl_id"
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "name": "watch_item_wi_wl_id_watch_list",
+      "parent_table": "watch_list",
+      "child_table": "watch_item",
+      "cardinality": "N:1",
+      "on": [
+        {
+          "parent": "wl_id",
+          "child": "wi_wl_id"
+        }
+      ]
+    },
+    {
+      "name": "watch_item_wi_s_symb_security",
+      "parent_table": "security",
+      "child_table": "watch_item",
+      "cardinality": "N:1",
+      "on": [
+        {
+          "parent": "s_symb",
+          "child": "wi_s_symb"
+        }
+      ]
+    }
+  ],
+  "x-tpce-derived": {
+    "source": "written from the public TPC-E specification, clause 2.2 (not TPC code)",
+    "group": "customer",
+    "primary_key": [
+      "wi_wl_id",
+      "wi_s_symb"
+    ],
+    "flat_columns": [
+      "wi_wl_id",
+      "wi_s_symb"
+    ],
+    "not_loaded": []
+  }
+}

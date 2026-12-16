@@ -241,8 +241,37 @@ def read_registry(root: Path) -> dict:
 # --------------------------------------------------------------------------- #
 # store
 # --------------------------------------------------------------------------- #
+class StoreMissing(FileNotFoundError):
+    """The message store is not in this tree, nor in the main checkout."""
+
+
+def find_store(root: Path) -> Path | None:
+    """The message store folder this tree should be measured against.
+
+    The store's .dbf files are local, untracked state: a fresh lane worktree
+    has none (measured 2026-12-10, a pre-commit traceback in a new worktree).
+    So: this tree's store if present; else the store of the main checkout that
+    owns this worktree (git --git-common-dir); else None. Never a guess.
+    """
+    own = root / STORE_DIR
+    if (own / "SYSTEM_MESSAGES.dbf").is_file():
+        return own
+    try:
+        r = subprocess.run(["git", "--no-optional-locks", "-C", str(root), "rev-parse",
+                            "--path-format=absolute", "--git-common-dir"],
+                           capture_output=True, text=True, timeout=30)
+        main = Path(r.stdout.strip()).parent if r.returncode == 0 and r.stdout.strip() else None
+    except (OSError, subprocess.SubprocessError):
+        main = None
+    if main and (main / STORE_DIR / "SYSTEM_MESSAGES.dbf").is_file():
+        return main / STORE_DIR
+    return None
+
+
 def read_store(root: Path) -> dict:
-    d = root / STORE_DIR
+    d = find_store(root)
+    if d is None:
+        raise StoreMissing(f"no message store at {root / STORE_DIR} or in the main checkout")
     msgs = dbfread.read(d / "SYSTEM_MESSAGES.dbf").rows
     texts = dbfread.read(d / "SYSTEM_MESSAGE_TEXT.dbf").rows
     return {"messages": {r["ENUMNAME"]: r for r in msgs},
@@ -319,6 +348,7 @@ def inventory(root: Path, since: str | None) -> dict:
 # --------------------------------------------------------------------------- #
 def drift(root: Path, used: set[str]) -> dict:
     reg, store = read_registry(root), read_store(root)
+    store_dir = find_store(root)
     enum = reg["enum"]
     locales = sorted({loc for _e, loc in reg["texts"]} |
                      {loc for _e, loc in store["texts"]})
@@ -350,6 +380,7 @@ def drift(root: Path, used: set[str]) -> dict:
     unreferenced = sorted(e for e in enum
                           if e not in used and "sym:" + sym[e] not in used)
     return {
+        "store_source": "this tree" if store_dir == root / STORE_DIR else "main checkout",
         "registry_messages": len(enum),
         "store_messages": len(store["messages"]),
         "missing_in_store": missing_msg,
@@ -391,6 +422,8 @@ def write_json(path: str | None, data: dict) -> None:
 def print_drift(d: dict, limit: int) -> None:
     print(f"MESSAGE DRIFT: {d['count']} item(s)" if d["count"] else
           "MESSAGE DRIFT: none")
+    if d.get("store_source") == "main checkout":
+        print("  (this tree has no message store; measured against the main checkout's store)")
     print(f"registry messages {d['registry_messages']}  store messages "
           f"{d['store_messages']}  drift items {d['count']}")
     print(f"  missing in store: {len(d['missing_in_store'])}  "
@@ -422,7 +455,12 @@ def mode_inventory(a) -> int:
 
 
 def mode_drift(a) -> int:
-    p = payload(Path(a.source_root).resolve(), a.since, True)
+    try:
+        p = payload(Path(a.source_root).resolve(), a.since, True)
+    except StoreMissing as e:
+        print(f"MESSAGE DRIFT: NOT MEASURED -- {e}. Not a pass and not a fail; "
+              "run from a checkout that has dottalkpp/data/messaging/*.dbf.")
+        return 0
     write_json(a.out_json, p)
     print_drift(p["drift"], a.limit)
     return 2 if p["drift"]["count"] and not a.report_only else 0

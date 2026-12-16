@@ -39,8 +39,9 @@ set(X64BASE_SQLSEL_CORE_SOURCES
   src/cli/expr/date/date_utils.cpp
   src/cli/field_store_validation.cpp
   # WM-3e-2b: the commit and rollback bodies, and what they stand on. The
-  # work-area paths they name (common/path_state.cpp) come from the driver's
-  # session library, which the CLI adds outside its source glob.
+  # work-area paths they name (common/path_state.cpp) come from the session
+  # support library (cmake/X64baseSession.cmake, AIF-203 L1), which the CLI
+  # adds outside its source glob.
   src/cli/table_commit_core.cpp
   src/cli/table_rollback_core.cpp
   src/cli/table_core_output.cpp
@@ -50,6 +51,9 @@ set(X64BASE_SQLSEL_CORE_SOURCES
   # WM-3e-3: the DML path itself, and the field constraints it checks.
   src/cli/field_constraints.cpp
   src/cli/rule_catalog.cpp
+  # AIF-201 U5a: the session reports stored help (SQLColumns REMARKS) through
+  # the display catalog's reader half (U3); it needs only rule_catalog above.
+  src/cli/display_catalog_read.cpp
   src/cli/row_key_plan.cpp
   src/cli/unique_registry.cpp
 )

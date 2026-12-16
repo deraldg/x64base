@@ -1,0 +1,56 @@
+AIF-194 slice L3 -- LTI 1.3 Assignment and Grade Services (AGS) score passback
+Platform: Anthropic cloud container (Linux, Python 3.13.18), Moodle sandbox 5.3.2+ (Build: 20261208) in moodle-docker
+Branch: claude/aif-194-l3-ags (base development ddbcdf13)
+Measured: 2026-12-13 (Pacific)
+
+== python labtalk/lti/tests/e2e_moodle_grades.py
+register: tool type updated (id 1), activity present (cmid 2)
+registered: issuer http://localhost:8000 client 9CfjCimxCjFfM9Q type/deployment 1
+PASS  L3-1 deep link gives the activity a 1-point grade column  acceptgrades 1; max 1; tag 'labtalk-completion'
+saved deep-linked activity cmid 6 graded True max 1
+PASS  L3-2 teacher sees the grading note, no button  Learners see an "I finished this" button; their completion is sent to this activity's grad
+PASS  L3-3 student launch has the AGS score scope and the button  lineitem http://localhost:8000/mod/lti/services.php/2/lineitems/5/lineitem?type_id=1; scopes 3
+PASS  L3-4 press reports sent, receipt in outbox/sent  state sent; outbox {'pending': 0, 'sent': 1, 'failed': 0}
+PASS  L3-5 Moodle gradebook holds 1 of 1 for student1 only  {"cmid": 6, "max": 1, "grades": {"lti_student1": 1, "lti_student2": null}}
+PASS  L3-6 replayed press refused  HTTP 400: LTI launch refused: this completion button expired or was already used; open the
+PASS  L3-7 reopening shows sent; a delivery pass resends nothing  state sent; pass tried 0
+PASS  L3-8 Moodle down: score stays queued for retry  state retry; outbox {'pending': 1, 'sent': 1, 'failed': 0}; last error "network: ReadTimeout: HTTPConnectionPool(host='localhost', port=8000):"
+lti: sent   f27a4cec-c258-4714-b8ba-732c0fa6c399 attempt 2
+lti: delivered 1 of 1 tried; now pending 0 sent 2 failed 0
+PASS  L3-9 cli deliver sends it once Moodle is back  {"cmid": 6, "max": 1, "grades": {"lti_student1": 1, "lti_student2": 1}}
+PASS  audit has no token  5 audit lines
+VERDICT: PASS (10/10)
+
+== regression: earlier slices against the re-registered tool
+== e2e_moodle_launch
+VERDICT: PASS (6/6)
+== e2e_moodle_deep_link
+VERDICT: PASS (7/7)
+
+== offline unit tests
+labtalk/lms/tests/test_lms_pipe.py: Ran 12 tests in 0.027s  OK 
+labtalk/lti/tests/test_lti_ags.py: Ran 10 tests in 0.493s  OK 
+labtalk/lti/tests/test_lti_deep_link.py: Ran 10 tests in 0.380s  OK 
+labtalk/lti/tests/test_lti_state.py: Ran 5 tests in 0.097s  OK 
+
+== notes
+- Score = completion, 1 of 1 (activityProgress Completed, gradingProgress
+  FullyGraded). LabTalk has no auto-graded labs yet; a lab validator can fill
+  the same outbox message later.
+- Ruling L-d held: /lti/complete only enqueues (FileOutbox.enqueue_once) and
+  runs one delivery pass for that message; the AGS POST happens inside
+  FileOutbox.deliver(LtiAgsTransport). Receipt in <state>/outbox/sent/,
+  give-ups in failed/ with the reason, retry count in .attempts/.
+- Moodle grade sync is READ (1): scopes lineitem.readonly, result.readonly,
+  score. The token request asks only for score.
+- L3-8 pauses the Moodle webserver container (docker pause); the AGS call
+  times out (X64BASE_LTI_HTTP_TIMEOUT=4 in the test, 15 s default) and the
+  score stays pending. Without a timeout requests would hang forever.
+- Cloud Python is 3.13; the house Python is 3.12 (PR 130). Grimwood run owed.
+- Residue per run: one deep-linked graded activity in LTI101 and two grades
+  (sandbox fake users only); the tool state is a throwaway temp folder.
+- Finding while testing: PyLTI1p3 ToolConfDict.find_registration_by_params
+  raises a bare Exception for an unknown issuer instead of returning None;
+  the transport checks the registration first (unit test
+  test_unregistered_platform_is_permanent).
+LTI(R) is a trademark of the 1EdTech(R) Consortium, Inc. (1edtech.org)

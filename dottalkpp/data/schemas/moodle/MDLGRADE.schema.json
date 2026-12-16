@@ -1,0 +1,85 @@
+{
+  "version": "1.0",
+  "name": "MDLGRADE",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_EMPTY",
+  "logical_policy": "TF",
+  "table": "MDLGRADE",
+  "description": "The user's own grade items (gradereport_user_get_grade_items). Written by MOODLE (AIF-197); PULL replaces the table whole.",
+  "fields": [
+    {
+      "name": "SITE",
+      "type": "C",
+      "length": 40,
+      "description": "Site slug (host, plus -port when not the default)"
+    },
+    {
+      "name": "PULLED_AT",
+      "type": "T",
+      "description": "UTC time this row was read"
+    },
+    {
+      "name": "COURSEID",
+      "type": "N",
+      "length": 10,
+      "decimals": 0
+    },
+    {
+      "name": "ITEMID",
+      "type": "N",
+      "length": 10,
+      "decimals": 0
+    },
+    {
+      "name": "ITEMNAME",
+      "type": "C",
+      "length": 254
+    },
+    {
+      "name": "ITEMTYPE",
+      "type": "C",
+      "length": 30
+    },
+    {
+      "name": "ITEMMOD",
+      "type": "C",
+      "length": 30
+    },
+    {
+      "name": "INSTANCE",
+      "type": "N",
+      "length": 10,
+      "decimals": 0
+    },
+    {
+      "name": "GRADE",
+      "type": "N",
+      "length": 14,
+      "decimals": 4,
+      "description": "Raw grade; blank when not graded"
+    },
+    {
+      "name": "GRADEMAX",
+      "type": "N",
+      "length": 14,
+      "decimals": 4
+    },
+    {
+      "name": "GRADETEXT",
+      "type": "C",
+      "length": 60,
+      "description": "Grade as the site displays it"
+    },
+    {
+      "name": "PCT",
+      "type": "C",
+      "length": 30
+    },
+    {
+      "name": "FEEDBACK",
+      "type": "C",
+      "length": 254
+    }
+  ]
+}

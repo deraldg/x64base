@@ -1,0 +1,58 @@
+M365 S3 (AUTH FOR MAIL FILES, LIST MAIL, LIST FILES) -- Windows live proof, 2026-12-13 PT
+Lane AIF-199. Run by the owner on Grimwood in D:\code\ccode (synced to development after PR 139).
+Build: Debug, dottalk++ beta 1.e, ddbcdf13 (Dec 13 2026 12:44), staged by .\datarun.ps1.
+Env: DOTTALK_ALLOW_HOST_COMMANDS=1, DOTTALK_ALLOW_NETWORK=1,
+     DOTTALK_M365_PYTHON=D:\code\ccode\.venv312\Scripts\python.exe
+Account: the owner's personal Microsoft account (same one as S1 and S2).
+
+Redaction: only the shape of each line and the counts are kept. The account, name,
+device code, and every sender, subject, file or folder name, size and date are replaced.
+None of the owner's mail or OneDrive content is in the tree.
+
+== Transcript (redacted) ==
+First try, in a window where the two switches had not been set (the gate working as
+designed; each verb refused before any request was made):
+. M365 AUTH FOR MAIL FILES
+M365 AUTH: network is off -- set DOTTALK_ALLOW_HOST_COMMANDS=1 and DOTTALK_ALLOW_NETWORK=1
+. M365 LIST MAIL
+M365 LIST MAIL: network is off -- set DOTTALK_ALLOW_HOST_COMMANDS=1 and DOTTALK_ALLOW_NETWORK=1
+. M365 LIST FILES
+M365 LIST FILES: network is off -- set DOTTALK_ALLOW_HOST_COMMANDS=1 and DOTTALK_ALLOW_NETWORK=1
+
+After setting the switches and restarting:
+. USER LOGIN member.derald
+USER LOGIN: logged in as member.derald
+. M365 AUTH FOR MAIL FILES
+To sign in, use a web browser to open the page https://login.microsoft.com/device and enter the code [code] to authenticate.
+m365_token: signed in as [account]
+M365 AUTH: signed in. Try M365 ME.
+. m365 me
+M365 ME
+  name        : [name]
+  sign-in     : [account]
+  mail        : [account]
+. m365 list  mail
+M365 LIST MAIL: 10 newest Inbox message(s), local time (* = unread)
+  * [Day] [MM-DD] [hh:mm]  [sender, 24 columns]      [subject, up to 70 columns]
+  (10 lines of this shape; all 10 unread; long senders and subjects cut with "...")
+. m365 list files
+M365 LIST FILES: 93 item(s) in OneDrive /, local time
+  [YYYY-MM-DD hh:mm]     <DIR> [n]  [folder name]
+  (folders first, then files, each sorted by name; 93 lines in all)
+
+== What this proves ==
+- Incremental consent for two scopes in one sign-in (Mail.Read and Files.Read) on a
+  personal account, with no admin approval. Microsoft mailed the account its usual "new app
+  connected" and "new sign-in" notices, which showed up as the newest two Inbox lines.
+- LIST MAIL read the Inbox headers live (TOP default 10), newest first, in local time.
+- LIST FILES read the OneDrive root live: 93 items in one listing (one Graph page of up
+  to 200; the next-link loop is proven against the fake server in 20261213_m365_s3_cloud.txt).
+- The command line is case-insensitive and tolerates a doubled space ("m365 list  mail").
+
+== Findings ==
+1. Cosmetic: in LIST FILES the folder item count sat inside the size column
+   ("<DIR> 7490"), so the column edge wandered with the count. Fixed in the same PR as this
+   file: the size column shows "<DIR>" alone and the count follows the name as "(n items)".
+2. A first run in a fresh window refused with "network is off": the switches are per window.
+   Working as designed; the run instructions now always set them in the same block.
+3. School accounts: on hold until the owner has the school's permission to try one.

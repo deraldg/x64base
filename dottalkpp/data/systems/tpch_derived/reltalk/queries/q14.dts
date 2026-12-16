@@ -1,0 +1,31 @@
+* Q14 promotion effect.
+* Join (RelTalk): lineitem -> part. 100 * promo revenue / all revenue.
+SELECT 1
+USE lineitem
+SELECT 2
+USE part
+SELECT 1
+REL ADD lineitem part ON l_partkey TO p_partkey
+SET ORDER TO 0
+GO TOP
+TUPEXPORT CSV {SCRATCH}/q14_join.csv lineitem.l_extendedprice, lineitem.l_discount, part.p_type, lineitem.l_shipdate FOR lineitem.l_shipdate >= "19950901" AND lineitem.l_shipdate < "19951001"
+REL CLEAR ALL
+CLOSE ALL
+SELECT 1
+VAR ok = 0
+AUTODBF X64 rt_q14j FROM {SCRATCH}/q14_join.csv OVERWRITE
+VAR ok = RECCOUNT()
+IF $ok > 0
+VAR p = 0
+VAR t = 0
+SCAN
+VAR ty = LEFT(PART_P_TYPE,5)
+IF $ty = "PROMO"
+VAR p = $p + LINEITEM_L_EXTENDEDPRICE * (1 - LINEITEM_L_DISCOUNT)
+ENDIF
+VAR t = $t + LINEITEM_L_EXTENDEDPRICE * (1 - LINEITEM_L_DISCOUNT)
+ENDSCAN
+? "ROW|" + STR(100 * $p / $t,20,10)
+ELSE
+? "ROW|"
+ENDIF

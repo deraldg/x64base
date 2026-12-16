@@ -1,0 +1,67 @@
+{
+  "spec": "cdx",
+  "version": 1,
+  "title": "House CDX container: file header, table bind, tag directory entry",
+  "header": "cdx/cdx.hpp",
+  "namespace": "cdxfile",
+  "byte_order": "little",
+  "ruling": "AIF-186 M-b: every on-disk integer is little-endian, on every host.",
+  "notes": [
+    "The house .cdx container (magic CDX1, read as the bytes 'C' 'D' 'X' '1') is written by src/cdx/cdx_file.cpp. Layout: CDXHeader at offset 0, TableBind at offset 56, then RUN8 tag blocks appended by the native rebuild, then the tag directory (tag_count TagDirEntry records) at tagdir_offset. A fresh container puts the directory at 200, right after the bind block.",
+    "RUN8 blocks are written by src/xindex/cdx_native_backend.cpp with explicit little-endian byte pushes and are not part of this spec.",
+    "The x64 default flow (BUILDLMDB) keeps its keys in the LMDB environment beside the container and reads this directory for tag names only; root_page_off, stats_rec and updated_ts are set only by the native rebuild.",
+    "TagDirEntry carries a 4-byte zero pad at offset 44, where natural alignment of the following u64 left a hole. It was always zero on disk (the writer memsets the entry); the spec names it so the layout has no gaps."
+  ],
+  "records": [
+    {
+      "name": "CDXHeader",
+      "size": 56,
+      "doc": "File header at offset 0.",
+      "fields": [
+        {"name": "magic",         "offset": 0,  "kind": "u32", "doc": "0x31584443, the bytes \"CDX1\"."},
+        {"name": "version",       "offset": 4,  "kind": "u32", "doc": "1."},
+        {"name": "page_size",     "offset": 8,  "kind": "u32", "doc": "4096."},
+        {"name": "flags",         "offset": 12, "kind": "u32", "doc": "Bit 0x0001: dirty."},
+        {"name": "tagdir_offset", "offset": 16, "kind": "u64", "doc": "Offset of the tag directory; 0 if none."},
+        {"name": "tag_count",     "offset": 24, "kind": "u32", "doc": "Entries in the tag directory."},
+        {"name": "reserved0",     "offset": 28, "kind": "u32"},
+        {"name": "reserved1",     "offset": 32, "kind": "u64"},
+        {"name": "reserved2",     "offset": 40, "kind": "u64"},
+        {"name": "reserved3",     "offset": 48, "kind": "u64"}
+      ]
+    },
+    {
+      "name": "TableBind",
+      "size": 144,
+      "doc": "Identity of the table the container was built for, at offset 56.",
+      "fields": [
+        {"name": "table_uuid",     "offset": 0,  "kind": "u8",   "count": 16},
+        {"name": "schema_hash64",  "offset": 16, "kind": "u64"},
+        {"name": "record_len",     "offset": 24, "kind": "u32"},
+        {"name": "field_count",    "offset": 28, "kind": "u32"},
+        {"name": "table_basename", "offset": 32, "kind": "char", "count": 40},
+        {"name": "build_dbftime",  "offset": 72, "kind": "u64"},
+        {"name": "_pad",           "offset": 80, "kind": "u8",   "count": 64}
+      ]
+    },
+    {
+      "name": "TagDirEntry",
+      "size": 96,
+      "doc": "One per tag, tag_count of them at tagdir_offset.",
+      "fields": [
+        {"name": "name",          "offset": 0,  "kind": "char", "count": 32, "doc": "Upper-case tag name, NUL-padded."},
+        {"name": "tag_id",        "offset": 32, "kind": "u32"},
+        {"name": "flags",         "offset": 36, "kind": "u32"},
+        {"name": "collation_id",  "offset": 40, "kind": "u32"},
+        {"name": "pad0",          "offset": 44, "kind": "u8",   "count": 4, "doc": "Zero; the alignment hole before expr_hash64."},
+        {"name": "expr_hash64",   "offset": 48, "kind": "u64"},
+        {"name": "for_hash64",    "offset": 56, "kind": "u64"},
+        {"name": "root_page_off", "offset": 64, "kind": "u64", "doc": "RUN8 block offset (native rebuild only)."},
+        {"name": "key_type",      "offset": 72, "kind": "u32"},
+        {"name": "key_len",       "offset": 76, "kind": "u32"},
+        {"name": "stats_rec",     "offset": 80, "kind": "u64"},
+        {"name": "updated_ts",    "offset": 88, "kind": "u64"}
+      ]
+    }
+  ]
+}

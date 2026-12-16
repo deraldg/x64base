@@ -115,13 +115,18 @@ into a gate (section 7, ruling M-e).
 | `endian/dbf-header` | DBF base header, field descriptors (all flavors) | `dbf_header.json` | 257556e00 |
 | `endian/lmdb-keys` | LMDB record-number suffix (big-endian, KEY_FORMAT 3), LMDB_HOST | `lmdb_key.hpp` | 4d982f336, 7b0817911 |
 | `endian/x64-header` | x64 64-byte extension, metadata header, field entries, locator; record count and table-flag patches in place | `x64_header.json` | 935e8e9ee |
-| `endian/x64-memo` | x64 memo slot M(8) (record views, PACK); DTX file header and object header | `dtx.json` | this branch |
+| `endian/x64-memo` | x64 memo slot M(8) (record views, PACK); DTX file header and object header | `dtx.json` | 0acb707ca |
+| `endian/cdx-house` | house CDX container: file header, table bind, tag directory (RUN8 blocks were already explicit LE) | `cdx.json` | PR 95 |
+| `endian/cnx-house` | house CNX container: file header, tag directory; alignment hole now written as zero (was stack residue) | `cnx.json` | PR 106 |
+| `endian/dbt-seed` | dBASE DBT seed: next-free-block number (the help DBF writers were already moved onto the codec by `endian/dbf-header`) | none (one u32) | PR 124 |
+| `endian/local-index` | local index stub, SCX and SIX: file header (with fingerprint), tag descriptor, entry key length and recno. Measured: an SCX written by the s390x build under qemu is byte-identical to the Windows one | `local_index.json` | PR 127 |
+| `endian/bptree-xidx` | XIDX save file of the map-backed B+tree backend: count, key length, recno (no caller constructs this backend today) | none (u32 only) | PR 128 |
 
 `include/memo/memo64.hpp` declares memo structs that nothing in the tree
 includes; it is dead and was left alone.
 
-Still to do, from the table above: house CDX, CNX, local index stub / bptree, help/metadata DBF writers, the
-dBASE DBT seed.
+Nothing left from the table above: every writer it lists now goes through an explicit
+little-endian codec. The help/metadata DBF writers were moved onto it by `endian/dbf-header`.
 
 **Count, rounded.** About **60 call sites in about 20 files** need a codec,
 behind **17 packed structs**. Concentrated, not scattered: `include/xbase_vfp.hpp`,
@@ -338,6 +343,79 @@ runners for IBM Z for open-source projects (via a GitHub App). Both are
 outward-facing steps and the owner's call (ruling M-i).
 
 ---
+
+### 7.1 R1 measured: the first big-endian run (2026-12-12, Grimwood WSL)
+
+Ubuntu 24.04.4 under WSL, `g++-s390x-linux-gnu` 13.3.0, `qemu-user-static`
+8.2.2 (ruling M-h, installed by the owner the same evening). Source:
+development `e54670c75` (DBF header, LMDB keys, x64 header, x64 memo and CDX
+codecs landed) plus the CNX branch (PR 106) and this branch.
+
+Recipe (the `s390x-cross` preset carries the same settings):
+
+    cd /mnt/d/code/ccode            # or a Linux-side clone; see "worktrees" below
+    export VCPKG_ROOT=$HOME/vcpkg
+    cmake --preset s390x-cross -DVCPKG_MANIFEST_INSTALL=ON   # first time: builds 4 deps for s390x
+    cmake --build build-s390x -j 20
+    ctest --preset s390x-cross -j 8 --timeout 900
+
+| Measured | Result |
+| --- | --- |
+| Dependencies (libsodium, lmdb, nlohmann-json, sqlite3) for s390x via vcpkg | built, about 5 minutes |
+| `dottalkpp` | `ELF 64-bit MSB pie executable, IBM S/390` |
+| ctest (`-LE demo`, LMDB/DEVELOPMENT) | 55 of 60 pass. 4 `package_manifest_*` fail on an environment trap (below); 1 real: `dottalkpp_lock_protocol_test` |
+| Golden bytes, tables and indexes | PASS: every file the s390x build writes is byte-identical to the x86 fixtures (DBF, x64, DTX, FPT, CDX, CNX, INX, `.meta`) |
+| `dottalkpp_lmdb_key_format_test` | PASS (KEY_FORMAT 3 on big-endian) |
+| x64 NULL format test | first run FAILED one arm: the TEST's own tamper helper wrote host order. Fixed (`xbase::le`); PASS |
+
+Findings, each with what it is and is not:
+
+1. **Lock protocol fails under qemu-user, reproducibly.** The atomic
+   table-lock race has one child return nothing, and the log shows `LOCK:
+   reclaimed an empty lock file left by an interrupted run` within a run of
+   under 5 seconds, although `empty_lock_is_abandoned` needs a 10-second-old
+   empty file (`src/xbase/xbase_locks.cpp`). So the lock file's age reads
+   wrong here: either qemu-user 8.2's file times or a real s390x clock
+   difference. R1 cannot tell which. **Owed: R3** (full `qemu-system-s390x` VM),
+   which is the rung the plan already gave to locking.
+2. **The NONE index mode does not link, on any platform.** SQLSEL calls
+   `xindex::manager_if_attached` / `IndexManager` outside the
+   `DOTTALK_HAS_XINDEX` guards, and `execute_join` assigns a `const bool
+   index_candidate` (GCC refuses; MSVC builds with LMDB so never sees the
+   guarded branch). Not an s390x defect; reported to the SQLSEL lane. The
+   preset uses LMDB/DEVELOPMENT meanwhile.
+3. **Environment traps, not defects.** (a) A test that runs the s390x exe
+   itself, not through ctest's emulator, needs `QEMU_LD_PREFIX=/usr/s390x-linux-gnu`
+   (the test preset sets it); without it 11 tests failed in 0.06 s. (b) A git
+   worktree made on Windows has a `.git` file holding `D:/...`, which WSL git
+   cannot follow, so `package_manifest_*` (they call `git ls-files`) fail from
+   such a worktree. A clone, or a worktree made from WSL, does not have this.
+
+### 7.2 R3 measured: a full s390x VM (2026-12-13, Grimwood WSL)
+
+`qemu-system-s390x` 8.2.2 (TCG), machine `s390-ccw-virtio`, 4 vCPUs, 4 GB,
+Ubuntu 24.04 server cloud image for s390x (SHA256 checked), user-mode network
+with SSH forwarded on 127.0.0.1:2222 only. The VM lives in WSL at
+`~/x64b-s390x/vm` (`start_vm.sh`; first-boot settings are served from a
+directory through QEMU's vvfat driver, so no `cloud-image-utils` and no sudo).
+Inside it: Ubuntu's own GCC 13.3, cmake 3.28, ninja; development `c3041b5`
+cloned from GitHub; the four dependencies copied in from the R1 vcpkg tree
+(pass `-D_VCPKG_INSTALLED_DIR=` and `-DVCPKG_TARGET_TRIPLET=` so their config
+files resolve).
+
+| Measured | Result |
+| --- | --- |
+| Native s390x build, `-j 4` | PASS, 3 h 2 min wall under full emulation |
+| ctest `-LE demo` | 61 of 62 pass, `package_manifest_*` included (a real clone) |
+| `dottalkpp_lock_protocol_test` | FAILED, the same way as under qemu-user (R1 finding 1) |
+
+**R1 finding 1 settled: a test-harness race, not the engine and not s390x.**
+The test's `write_text` created each gate or result file empty and filled it
+in afterwards, and the parent polls those files by EXISTENCE, so it could read
+a race child's result as ''. Emulation slowed the child enough to hit it every
+run. The `reclaimed an empty lock file` line was expected all along: the test
+ages an empty lock on purpose (the OI-084 case). Fixed by publishing through a
+temp file and a rename; R3 VM 3/3 PASS, Windows MSVC 5/5 PASS.
 
 ## 8. Build-matrix entries (proposed SYSBUILDMX rows)
 

@@ -1,0 +1,73 @@
+; ============================================================
+; DESCRIBE v1 -- SELF-DESCRIBING OBJECTS, PHASE D1 (2026-12-14)
+;
+; WHY THIS EXISTS. DESCRIBE is the engine's answer to "what does this table say
+; about itself, for a user interface to render from". It reports FACTS (name,
+; type, length, decimals, nullable, primary) and HINTS (display width in
+; character cells, alignment, caption), each hint tagged with its provenance.
+; Design: SELF_DESCRIBING_OBJECTS_DESCRIBE_SCOPING_V1 (rulings D-a..D-l).
+;
+; WHAT IS ASSERTED. DescribeV1 grades four exact blocks:
+;   DS-T1  the TEXT report: binary types display wider than they store (T=14,
+;          I=11), a nullable N(4,2) widens to the six-cell .NULL. marker,
+;          numbers align right, the PRIMARY designation is read from the x64
+;          header, and every hint names its rule.
+;   DS-T2  the describe_v1 JSON document, keys in contract order.
+;   DS-T3  the refusals, each naming the phase that brings the feature.
+;   DS-T4  LIST's projection path now shows a DateTime whole. Before D1 it
+;          sized the column from the stored length and cut the value to 8
+;          characters; the full-row path had the AIF-197 fix and this one did
+;          not. Both now take the value width from cli::fielddisp, the same
+;          function DESCRIBE reports.
+;
+; NOT CLAIMED: stored captions, formats and domains (D2), AS TABLE (D2), FIT
+; itself (D3a, graded by DESCRIBE_FIT; DS-T3 here only checks FIT without a
+; screen size is refused), non-table objects (D4). The GUI snapshot's new display hints are read
+; from the same function but are not graded here (no GUI in a script run).
+;
+; Disposable SANDBOX fixture DSCFIX, erased at both ends. Mints no catalog row.
+; ============================================================
+SET ECHO OFF
+STOP_ON_ERROR OFF
+
+SET PATH DBF dbf/sandbox
+SET PATH INDEXES indexes/sandbox
+SET PATH LMDB lmdb/sandbox
+WORKSPACE CLOSE ALL
+ERASE dscfix CONFIRM
+
+FORMULA "DESCRIBE-REGRESSION-BEGIN"
+
+SELECT 1
+CREATE X64 DSCFIX (ID N(6,0), NAME C(20), GPA N(4,2) NULL, BORN D, OK L, STAMP T, QTY I)
+SET UNIQUE FIELD ID PRIMARY
+APPEND
+REPLACE NAME WITH "Ada"
+REPLACE GPA WITH 3.75
+REPLACE STAMP WITH "20261214183000"
+REPLACE QTY WITH 42
+
+FORMULA "DS-T1-BEGIN"
+DESCRIBE
+FORMULA "DS-T1-END"
+
+FORMULA "DS-T2-BEGIN"
+DESCRIBE DSCFIX AS JSON
+FORMULA "DS-T2-END"
+
+FORMULA "DS-T3-BEGIN"
+DESCRIBE DSCFIX AS TABLE
+DESCRIBE DSCFIX FIT
+DESCRIBE FUNCTION UPPER
+DESCRIBE NOSUCH
+DESCRIBE DSCFIX AS XML
+FORMULA "DS-T3-END"
+
+FORMULA "DS-T4-BEGIN"
+SMARTLIST ID,STAMP
+FORMULA "DS-T4-END"
+
+FORMULA "DESCRIBE-REGRESSION-END"
+
+WORKSPACE CLOSE ALL
+ERASE dscfix CONFIRM

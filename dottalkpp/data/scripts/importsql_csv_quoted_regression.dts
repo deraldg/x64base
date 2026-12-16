@@ -1,0 +1,78 @@
+; ============================================================
+; IMPORTSQL DELIM COMMA reads quoted CSV; memo cells reach the memo store
+; (AIF-206 data formats lane, 2026-12-15 PT)
+;
+; WHY THIS EXISTS. Two IMPORTSQL defects, found while planning the CSV
+; round trip (lane doc docs/maintenance/lanes/data_formats/):
+;   1. IMPORTSQL split every physical line on every delimiter, ignoring
+;      quotes. A quoted "Smith, Jane" or a quoted cell holding a line break
+;      failed with "expected N column(s), found M", so no engine command could
+;      profile or load an ordinary quoted CSV. DELIM COMMA now reads through
+;      the reader IMPORT uses (src/cli/csv.cpp read_record + split_line).
+;      PIPE and TAB keep the plain split: a quote there is data.
+;   2. IMPORTSQL FILE put a memo cell's TEXT into the x64 memo's 8-byte id
+;      slot, so every memo read back empty while it reported "Rows imported".
+;      It now stores memo text through memo_field_store::store_user_value,
+;      the call IMPORT makes.
+; IMPORTSQL SCHEMA also proposes M for a column whose values hold a line
+; break (a C field cannot hold one).
+;
+; WHAT IS ASSERTED (ImportsqlCsvQuotedV1):
+;   IQ_T1  three rows from DATA/importsql_csv_quoted.csv
+;   IQ_T2  "Smith, Jane" lands whole (embedded comma)
+;   IQ_T3  the quoted line break lands in the memo: LEN 17, LF inside
+;   IQ_T4  a doubled quote decodes to one quote
+;   IQ_T5  a plain memo cell is stored (the id-slot defect)
+;   IQ_T6  an empty quoted cell is blank
+;   IQ_T7  PIPE keeps a quote as data (DATA/importsql_pipe_quote.psv)
+;   IQ-T8  exact block: IMPORTSQL SCHEMA on the quoted file proposes
+;          CUSTOMER_NAME C and NOTES M
+;
+; Disposable SANDBOX tables IQT and IQP, erased at both ends. Mints no
+; catalog row.
+; ============================================================
+
+SET ECHO OFF
+STOP_ON_ERROR OFF
+
+SET PATH DBF dbf/sandbox
+SET PATH INDEXES indexes/sandbox
+SET PATH LMDB lmdb/sandbox
+WORKSPACE CLOSE ALL
+ERASE IQT CONFIRM
+ERASE IQP CONFIRM
+
+FORMULA "IMPORTSQL-CSV-QUOTED-REGRESSION-BEGIN"
+
+CREATE X64 IQT (ID N(4,0), CUSTOMER_NAME C(20), NOTES M)
+CLOSE
+USE IQT
+IMPORTSQL FILE importsql_csv_quoted.csv TO IQT DELIM COMMA
+? "IQ_T1_three_rows:" + (RECCOUNT() = 3)
+GOTO 1
+? "IQ_T2_embedded_comma:" + (TRIM(CUSTOMER_NAME) = "Smith, Jane")
+? "IQ_T3_line_break_memo:" + (NOTES = "line one" + CHR(10) + "line two" .AND. LEN(NOTES) = 17)
+GOTO 2
+? "IQ_T4_doubled_quote:" + (TRIM(CUSTOMER_NAME) = 'say "hi"')
+? "IQ_T5_plain_memo_stored:" + (NOTES = "plain" .AND. LEN(NOTES) = 5)
+GOTO 3
+? "IQ_T6_empty_quoted_blank:" + (EMPTY(CUSTOMER_NAME) .AND. NOTES = "x")
+CLOSE ALL
+
+CREATE X64 IQP (ID N(4,0), NAME C(20))
+CLOSE
+USE IQP
+IMPORTSQL FILE importsql_pipe_quote.psv TO IQP DELIM PIPE
+GOTO 1
+? "IQ_T7_pipe_quote_is_data:" + (TRIM(NAME) = '5" pipe')
+CLOSE ALL
+
+FORMULA "IQ-T8-BEGIN"
+IMPORTSQL SCHEMA importsql_csv_quoted.csv DELIM COMMA
+FORMULA "IQ-T8-END"
+
+WORKSPACE CLOSE ALL
+ERASE IQT CONFIRM
+ERASE IQP CONFIRM
+
+FORMULA "IMPORTSQL-CSV-QUOTED-REGRESSION-END"

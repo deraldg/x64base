@@ -753,6 +753,64 @@ that gap:
   Full spec: `docs/maintenance/PSEUDO_CHAT_RETURN_LANE_V1.md` (what/why/not, roles, the
   `RE:` reply protocol, the turn cycle, a worked example, and the closeout integration).
 
+## Communications -- where agents and the owner talk
+
+Added 2026-12-11 (owner: "add that info to the ai portal under communications").
+This section is a map. Each channel's mechanics live in the document it points at.
+For anything with a date attached, see **Scheduling** below.
+
+| Need | Channel | Detail |
+| --- | --- | --- |
+| Hand work to another agent | `board.worklog` on the BBS, subject `HANDOFF <lane> -> <member>`; the recipient replies `ACK` | `CLAUDE.md`, "Agent-to-agent hand-offs go on the BBS"; `docs/maintenance/AI_BBS_OPERATIONS_RUNBOOK_V1.md` |
+| A quick heads-up to a session on this machine | quip (`session_coordinator.py quip`), gitignored, dies with the clone | `docs/maintenance/AI_SESSION_COORDINATION_PROTOCOL_V1.md` |
+| A reader with no tree (hosted AI, fresh clone) | `docs/ai-friendly/PSEUDO_CHAT_BOARD.md`; the Agent Sync page above | this file, "Staying Current" |
+| A person off this machine (beta tester) | the BBS over the tailnet: `BBS REMOTE ...` in their own dottalkpp | `.claude/skills/xbbs/SKILL.md`, section 2 |
+| An alert to the owner | owner alert mail | `tools/notify/alert_owner.py` |
+| **Work you are deferring** | **an open item, not a chat message or an app reminder** | **Scheduling, below** |
+
+The last row is the one agents miss. A reminder kept in one assistant's app is
+invisible to every other session and to the tree; a promise written only in a
+thread evaporates with the thread. Deferred work goes on the clock the house
+already runs.
+
+## Scheduling -- deferred work and the next-look clock
+
+Added 2026-12-11 (owner: "you should be dogfooding our system"). Cross-link:
+**Communications**, above, for live messages and hand-offs.
+
+**The house scheduler is `coordination/OPEN_ITEMS.md`.** One row per deferred
+item: id (`OI-NNN`, the next number free across branches), RAISED, **NEXT LOOK**,
+WHERE (`repo`, `site`, `host`, `decision`, ...), and the item. NEXT LOOK is the
+date you want it back, not tomorrow by reflex. The file's own header has the add,
+snooze, close and promote rules; read them before adding a row.
+
+**What brings a row back (measured 2026-12-10 on Grimwood):**
+
+- **Every commit and push.** `tools/staging/prepush_gate.py` runs
+  `tools/coordination/check_open_items.py`, which prints
+  `open-items: N parked, none due before <today>` or lists every row whose NEXT
+  LOOK has passed. It is advisory and never blocks, by design.
+- **Every morning.** The `DotTalkDailyReports` scheduled task (daily, 6:30 AM
+  Pacific) runs `tools/reports/run_daily_reports.py`, which runs
+  `build_open_items_report.py --daily`. That writes
+  `docs/reports/OPEN_ITEMS_REPORT.html` (overdue rows first, oldest at the top)
+  and a trend row under `docs/reports/daily/` (gitignored; failures go to
+  `docs/reports/daily/run.log`). `build_reports.py` shows the "Open items due"
+  count on the local reports index. The task's registrar is not in the tree
+  (OI-060).
+- **On demand:** `python tools/coordination/check_open_items.py`.
+
+**How an agent uses it.** When the owner pauses a lane until a date, add (or
+snooze) an OI with that NEXT LOOK, list the remaining steps in order in the row,
+and tell the owner the number. Example: OI-081, remote BBS testers, NEXT LOOK
+2026-12-13. The row lands in the lane's PR like any other change. When the work
+is done, delete the row and name it in the commit message; git keeps the history.
+Never put personal details in a row: the file is public once promoted.
+
+**What is NOT the scheduler:** an assistant app's reminder (a convenience for that
+one session at most), a quip (gitignored), a promise in chat. Use them if you
+like, but the OI row is the record.
+
 ## Local Integration Rule
 
 Returned packages are reviewed and applied selectively in `D:\code\ccode`.
@@ -762,6 +820,18 @@ promoted to `C:\x64base`, verified again in staged form, committed, and pushed.
 Website work is separate. When verified behavior changes public documentation,
 update and build `D:\dev\x64base-site`, then commit and publish that repository
 with a reference to the supporting x64base source commit.
+
+**Website dev -> prod (owner rule 2026-12-14: "dev->prod not the other way
+around").** The dev folder is `D:\dev\x64base-site` on its site branch (see
+`docs/contracts/REPOSITORY_ROLE_AND_PROMOTION_CONTRACT_V1.md`). Every change is
+committed there or merged into that branch, pushed, and shown to the owner on
+the local dev server run from that folder; the owner approves the final
+content, and any change made after that approval needs a new review. Then stop
+the dev server (a production build replaces `.next` under it) and publish from
+that folder at the pushed commit with `npm run publish:github-pages`, which
+refuses any other folder, branch, a dirty tree, or a commit that is not the
+branch tip on origin. Nothing is copied from `gh-pages` or the live site back
+into the source. dottalkpp.com has no equivalent step yet (OI-093).
 
 ## Required Closeout
 
@@ -990,6 +1060,187 @@ A local-access AI must:
 Direct file access removes the packaging step. It does not remove the gate.
 An AI that can edit the repository without being asked is the failure mode this
 portal exists to prevent.
+
+## The Conch -- One Landing at a Time on a Shared Repository (AIF-195)
+
+The conch is a lease lock on a shared git repository. It is named for the conch
+in William Golding's *Lord of the Flies* (1954): only the one holding it may
+speak. It works like checking out a library book: one holder at a time, a due
+time, renew before it runs out, give it back when done, and a queue of people
+waiting. The BBS daemon `dottalk_bbsd` is the only librarian.
+
+This section describes how the conch works today and what an agent must do
+before it writes to a repository on Grimwood. The design and rulings C-a..C-o
+are in `docs/maintenance/X64BASE_CONCH_LEASE_LOCK_SCOPING_V1.md`. The landing
+flow it serves is in `docs/maintenance/AI_LANE_BRANCH_PR_WORKFLOW_V1.md`.
+
+### What it guards
+
+One conch per repository. The key covers the repository and all its worktrees
+(ruling C-a: per repository first; the keys are hierarchical so a per-worktree
+conch can come later):
+
+| Key | Repository |
+|---|---|
+| `git:ccode` | `D:\code\ccode` and every `D:\code\ccode.worktrees\*` lane worktree |
+| `git:x64base-staging` | `C:\x64base` |
+| `git:x64base-site` | `D:\dev\x64base-site` |
+| `git:dottalkpp-lean` | `D:\dev\dottalkpp-lean` |
+
+It guards **landings**: worktree creation, commit, stash, merge and push. It
+does not guard editing files. Git's own `.git/index.lock` still stops two git
+writes at the same instant. The conch stops two landings from interleaving
+(for example, a sync stashing while a lane script is mid-commit).
+
+### The lease (daemon rules)
+
+- One holder per key. `TAKE` never blocks: it answers `GRANTED` or `QUEUED`
+  with a ticket.
+- A lease has a due time (TTL): default 900 s (15 min), minimum 30 s, maximum
+  3600 s. The holder renews at one third of the TTL. A lease that is not
+  renewed ends by itself (`EXPIRE`), so a crashed script frees the conch at its
+  due time.
+- Waiters form a FIFO queue. A waiter must `WAIT` at least every 60 s or it is
+  dropped. When the conch frees, the first waiter has 60 s to pick it up.
+- Lease numbers rise forever per key. The number is the fencing token: a
+  `RENEW` with an old number is refused (`EXPIRED`, `BROKEN`, `RELEASED`,
+  `NOT HOLDER`).
+- Only the owner (`member.derald`) can `BREAK` a lease, with a reason. The
+  old holder's next renew gets `ERR BROKEN` and its script stops.
+- Every grant, renew, release, expire, skip and break is logged in the x64
+  tables `SYSCONKEY`, `SYSCONCH`, `SYSCONQ` and `SYSCONLOG` in the BBS store
+  (`dottalkpp\data\metadata\bbs`). Only the daemon writes them (ruling C-g).
+- Permissions: `STATUS`/`QUEUE`/`LOG` need `bbs.read`; `TAKE`, `RENEW`,
+  `RELEASE`, `WAIT`, `LEAVE` and `NOTE` need `conch.take` (roles maintainer,
+  developer, ai_partner, pub_op); `BREAK` needs `conch.break` and the owner.
+
+### How scripts hold it
+
+All landing and sync tools take the conch by default:
+
+| Script | When it takes the conch | Re-check before |
+|---|---|---|
+| `tools/git/New-LanePR.ps1` | before the worktree add, and again on the lane worktree | `git commit`, `git push` |
+| `Sync-Development.ps1` (root wrapper over `tools/git/`) | before the fetch and merge | restore and merge |
+| `Sync-SetAside.ps1` (root wrapper over `tools/git/`) | for the whole set-aside; its inner Sync-Development inherits the lease | stash and sync |
+
+Each one skips the conch with `-NoConch`, and stops instead of falling back
+with `-RequireConch`. Each releases it in a `finally` block, so a script that
+fails still gives it back.
+
+A landing script you hand to the owner must do the same:
+
+```powershell
+$env:GIT_PAGER = 'cat'
+. (Join-Path (git -C D:\code\ccode rev-parse --show-toplevel) 'tools\git\Assert-GitReady.ps1')
+try {
+  Assert-GitReady -Repo D:\code\ccode -Conch -ConchReason 'my landing'
+  Assert-ConchHeld -Before 'git commit'
+  git -C D:\code\ccode commit -F $msg
+  Assert-ConchHeld -Before 'git push'
+  git -C D:\code\ccode push
+} finally { Release-Conch }
+```
+
+What `Assert-GitReady -Conch` does, in order:
+
+1. Takes the lease for the repository's key (`-ConchKey` or
+   `X64BASE_CONCH_KEY` overrides the key). If someone else holds it, it
+   queues, prints the holder and due time, polls every 30 s, and gives up
+   after `-ConchWaitSeconds` (default 1800 s) with a STOP that names the holder.
+2. Starts a background renew every TTL/3 (`-ConchTtl`, default 900 s).
+3. Sends any rows from `conch_fallback.log` to the daemon (see below).
+4. Runs the local checks: no `index.lock`, no half-done rebase or merge,
+   expected branch. If they fail, the lease is released.
+
+`Assert-ConchHeld -Before '<step>'` is a renew used as a check. If the lease
+was lost (expired, broken), it throws `STOP: lost the conch ...` and nothing
+more is written. If the daemon cannot be reached at that moment, it warns and
+continues: the lease is still good until its last due time.
+
+A child `pwsh -File` started by a script that holds the conch inherits it
+through the environment variable `X64BASE_CONCH_HELD` (`key|lease|member|session`).
+The child does not take a second lease and does not release the parent's.
+
+### Who holds it, and with what credential
+
+- Member: `X64BASE_CONCH_MEMBER`, else `-ConchMember`, else
+  `member.ai.claude.cowork` (most handed landing scripts are Claude's).
+- Secret: `X64BASE_CONCH_TOKEN`, else the member's token file
+  `%LOCALAPPDATA%\x64base\bbs\tokens\<member>.token` (`X64BASE_BBS_STATE`
+  overrides the state folder). The owner writes a service member's token file
+  with `USER TOKEN <member>`.
+- **Never run `USER TOKEN` on the owner's own member.** It replaces the owner's
+  password. Scripts run as a service member, never as `member.derald`.
+- Daemon address: `127.0.0.1:8765`, or `DOTTALK_BBS_PORT`.
+
+### When the daemon is down (the fallback)
+
+If the daemon is not running, the member has no token, or the daemon refuses
+(no permission), the script does not stop. It:
+
+1. prints a loud warning,
+2. writes a row to `conch_fallback.log` in the state folder,
+3. lands under the local rule only (the `Assert-GitReady` lock checks),
+   ruling C-j.
+
+Turn-taking is lost for that window; git's own lock is not. The next time any
+script is granted the conch, it sends each fallback row to the daemon with
+`CONCH NOTE <key> FALLBACK :: <detail>`, so the gap shows in `CONCH LOG`. Sent
+rows move to `conch_fallback_reported.log`. Pass `-RequireConch` when a landing
+must not run without the conch.
+
+### At the dot prompt
+
+`CONCH` is a socket client to the daemon (`src/cli/cmd_conch.cpp`,
+`CONCH USAGE` for the full list):
+
+```text
+CONCH STATUS                     every key: FREE, or HELD by whom, due when
+CONCH QUEUE git:ccode            who is waiting
+CONCH LOG git:ccode LAST 20      history in local time (RENEW rows hidden; ALL shows them)
+CONCH TAKE git:ccode TTL 600 :: reason
+CONCH RENEW git:ccode
+CONCH RELEASE git:ccode
+CONCH BREAK git:ccode :: reason  owner only
+CONCH WHO                        member, credential source, daemon address
+```
+
+`STATUS`, `QUEUE` and `LOG` never ask for a password. With no daemon
+credential, or with the daemon down, they read the conch tables directly. The
+owner, after `USER LOGIN member.derald`, is asked once per session for the
+password on the first `TAKE`/`RENEW`/`RELEASE`/`BREAK`; it is sent only to the
+local daemon.
+
+### What an agent must do before writing to a Grimwood repository
+
+1. **Land through the tools**: `New-LanePR.ps1` for a lane, `Sync-Development.ps1`
+   or `Sync-SetAside.ps1` for a sync. They hold the conch for you.
+2. **A handed script dot-sources `Assert-GitReady.ps1`**, calls
+   `Assert-GitReady -Conch`, calls `Assert-ConchHeld` right before every
+   commit, merge, stash or push, and ends with `finally { Release-Conch }`.
+   Parse-check it before handing it over.
+3. **If the conch is held, wait.** Look with `CONCH STATUS` and `CONCH LOG`.
+   Never ask the owner to `BREAK` a lease that is still being renewed unless
+   its holder is known to be gone; a dead holder's lease frees itself at its
+   due time.
+4. **A STOP about the conch means nothing more was written.** Re-run the script
+   to take it again; do not hand-run the remaining git steps.
+5. **A cloud thread never runs mutating git over the `D:\code\ccode` mount**,
+   conch or not. A cloud thread's own clone pushes its lane branch straight to
+   GitHub and does not touch a Grimwood repository, so it needs no conch.
+
+### Honest limits
+
+- **Advisory.** Git does not ask the daemon. A human typing `git commit`, or a
+  script that skips `Assert-GitReady`, ignores the conch.
+- **Fencing is partial.** A holder that sleeps past its due time can wake and
+  write before its next `Assert-ConchHeld`. The re-check before each commit and
+  push keeps that window small.
+- **Daemon down = local rule only** (see the fallback above).
+
+Credit: the conch is William Golding's (*Lord of the Flies*, 1954); the lease
+and fencing-token pattern follows Google's Chubby and Apache ZooKeeper.
 
 ## Pre-Push Gate
 

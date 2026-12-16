@@ -1,0 +1,51 @@
+{
+  "version": "1.0",
+  "name": "MDLSUBMIT",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_EMPTY",
+  "logical_policy": "TF",
+  "table": "MDLSUBMIT",
+  "description": "The user's own submission status for one assignment (mod_assign_get_submission_status). Written by MOODLE (AIF-197); PULL replaces the table whole.",
+  "fields": [
+    {
+      "name": "SITE",
+      "type": "C",
+      "length": 40,
+      "description": "Site slug (host, plus -port when not the default)"
+    },
+    {
+      "name": "PULLED_AT",
+      "type": "T",
+      "description": "UTC time this row was read"
+    },
+    {
+      "name": "ASSIGNID",
+      "type": "N",
+      "length": 10,
+      "decimals": 0
+    },
+    {
+      "name": "STATUS",
+      "type": "C",
+      "length": 30,
+      "description": "new, draft, submitted, ..."
+    },
+    {
+      "name": "GRADING",
+      "type": "C",
+      "length": 30,
+      "description": "Grading status"
+    },
+    {
+      "name": "TIMEMOD",
+      "type": "T"
+    },
+    {
+      "name": "GRADE",
+      "type": "C",
+      "length": 60,
+      "description": "Grade as the site displays it"
+    }
+  ]
+}

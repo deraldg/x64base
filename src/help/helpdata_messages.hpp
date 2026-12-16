@@ -1373,7 +1373,28 @@ enum class MessageId {
     // 2026-08-30, AIF-149. "not open" and "open, but in another workspace" had
     // ONE sentence between them, which is the AIF-118 shape at the exact place
     // a reader asks where the boundary is. APPENDED, same rule as above.
-    RelDiagAddFailedOpenElsewhereText
+    RelDiagAddFailedOpenElsewhereText,
+    // 2026-12-13, B+tree reuse step 3 (ruling B-i): SET INDEXENGINE.
+    // APPENDED, same rule as above.
+    SetIndexEngineUsageText,
+    SetIndexEngineStatusText,
+    // 2026-12-15, BUILDLMDB speed round (owner card "Go: full speed round"):
+    // the bulk builder's lines and its honest partial-build report.
+    // APPENDED, same rule as above.
+    BuildLmdbBuilderBulkLine,
+    BuildLmdbBuilderRowwiseLine,
+    BuildLmdbMapsizeRaisedLine,
+    BuildLmdbMapGrownLine,
+    BuildLmdbRowwiseFallbackLine,
+    BuildLmdbDoneOfTotal,
+    BuildLmdbIncompleteLine,
+    BuildLmdbMarkSetFailedLine,
+    // 2026-12-14, AIF-201 (FIELDS CAPTIONS): the caption column header for
+    // the opt-in form. APPENDED, same rule as above.
+    FieldsCaptionHeaderText,
+    // 2026-12-15, MW3 (AIF-177): PACK/ZAP/TURBO PACK/MODIFY STRUCTURE refuse
+    // when another session holds the table. APPENDED, same rule as above.
+    TableExclusiveRefusedText
 };
 
 struct MessageDef {

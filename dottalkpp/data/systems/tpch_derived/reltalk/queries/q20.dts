@@ -1,0 +1,108 @@
+* Q20 potential part promotion.
+* Step 1 (RelTalk lineitem -> part): 1994 quantity per (part, supplier) for forest% parts.
+* Step 2 (RelTalk partsupp -> part, partsupp -> supplier -> nation, partsupp -> step-1 sums on TWO
+* fields): keep CANADA suppliers whose availqty > 0.5 * that sum. A pair with no 1994 lineitem has no
+* sum (SQL NULL, so the row is out): there the relation finds no match and the keys differ.
+* Step 3: distinct suppliers by name.
+* Variant v1 (graded only with --variants): SF 0.001 returns no rows for the standard parameters,
+* so the same parameter change is made on both sides to make the comparison bite.
+* VARIANT v1 PORT "CANADA" => "KENYA"
+* VARIANT v1 SQL 'CANADA' => 'KENYA'
+SELECT 1
+USE lineitem
+SELECT 2
+USE part
+SELECT 1
+REL ADD lineitem part ON l_partkey TO p_partkey
+SET ORDER TO 0
+GO TOP
+TUPEXPORT CSV {SCRATCH}/q20_li.csv lineitem.l_partkey, lineitem.l_suppkey, lineitem.l_quantity, part.p_name, lineitem.l_shipdate FOR part.p_name LIKE "forest%" AND lineitem.l_shipdate >= "19940101" AND lineitem.l_shipdate < "19950101"
+REL CLEAR ALL
+CLOSE ALL
+SELECT 1
+VAR ok = 0
+AUTODBF X64 rt_q20a FROM {SCRATCH}/q20_li.csv OVERWRITE
+VAR ok = RECCOUNT()
+IF $ok > 0
+FIELDMGR APPEND RQ N(24,4)
+FIELDMGR APPEND RCNT N(10,0)
+FIELDMGR APPEND GFIRST N(1,0)
+USE rt_q20a
+SORT OVERWRITE TO rt_q20b ON LINEITEM_L_PARTKEY, LINEITEM_L_SUPPKEY
+USE rt_q20b
+VAR k = ""
+VAR q = 0
+VAR n = 0
+SCAN
+IF STR(LINEITEM_L_PARTKEY,12,0) + STR(LINEITEM_L_SUPPKEY,12,0) <> $k
+VAR q = 0
+VAR n = 0
+ENDIF
+VAR k = STR(LINEITEM_L_PARTKEY,12,0) + STR(LINEITEM_L_SUPPKEY,12,0)
+VAR q = $q + LINEITEM_L_QUANTITY
+VAR n = $n + 1
+REPLACE RQ WITH $q
+REPLACE RCNT WITH $n
+ENDSCAN
+SORT OVERWRITE TO rt_q20c ON LINEITEM_L_PARTKEY, LINEITEM_L_SUPPKEY, RCNT DESC
+USE rt_q20c
+VAR k = ""
+SCAN
+IF STR(LINEITEM_L_PARTKEY,12,0) + STR(LINEITEM_L_SUPPKEY,12,0) <> $k
+REPLACE GFIRST WITH 1
+ENDIF
+VAR k = STR(LINEITEM_L_PARTKEY,12,0) + STR(LINEITEM_L_SUPPKEY,12,0)
+ENDSCAN
+SORT OVERWRITE TO rt_q20d ON LINEITEM_L_PARTKEY, LINEITEM_L_SUPPKEY FOR GFIRST = 1
+CLOSE ALL
+SELECT 1
+USE partsupp
+SELECT 2
+USE part
+SELECT 3
+USE supplier
+SELECT 4
+USE nation
+SELECT 5
+USE rt_q20d
+SELECT 1
+REL ADD partsupp part ON ps_partkey TO p_partkey
+REL ADD partsupp supplier ON ps_suppkey TO s_suppkey
+REL ADD supplier nation ON s_nationkey TO n_nationkey
+REL ADD partsupp rt_q20d ON ps_partkey, ps_suppkey TO LINEITEM_L_PARTKEY, LINEITEM_L_SUPPKEY
+SET ORDER TO 0
+GO TOP
+TUPEXPORT CSV {SCRATCH}/q20_ps.csv supplier.s_name, supplier.s_address, partsupp.ps_partkey, partsupp.ps_suppkey, partsupp.ps_availqty, rt_q20d.LINEITEM_L_PARTKEY, rt_q20d.LINEITEM_L_SUPPKEY, rt_q20d.RQ, part.p_name, nation.n_name FOR part.p_name LIKE "forest%" AND nation.n_name = "CANADA"
+REL CLEAR ALL
+CLOSE ALL
+SELECT 1
+VAR ok2 = 0
+AUTODBF X64 rt_q20e FROM {SCRATCH}/q20_ps.csv OVERWRITE
+VAR ok2 = RECCOUNT()
+IF $ok2 > 0
+FIELDMGR APPEND KEEP N(1,0)
+USE rt_q20e
+SCAN
+VAR a1 = PARTSUPP_PS_PARTKEY
+VAR b1 = RT_Q20D_LINEITEM_L_PARTKEY
+VAR a2 = PARTSUPP_PS_SUPPKEY
+VAR b2 = RT_Q20D_LINEITEM_L_SUPPKEY
+VAR av = PARTSUPP_PS_AVAILQTY
+VAR lim = 0.5 * RT_Q20D_RQ
+IF $a1 = $b1 .AND. $a2 = $b2
+IF $av > $lim
+REPLACE KEEP WITH 1
+ENDIF
+ENDIF
+ENDSCAN
+SORT OVERWRITE TO rt_q20f ON SUPPLIER_S_NAME, SUPPLIER_S_ADDRESS FOR KEEP = 1
+USE rt_q20f
+VAR k = ""
+SCAN
+IF SUPPLIER_S_NAME + SUPPLIER_S_ADDRESS <> $k
+? "ROW|" + ALLTRIM(SUPPLIER_S_NAME) + "|" + ALLTRIM(SUPPLIER_S_ADDRESS)
+ENDIF
+VAR k = SUPPLIER_S_NAME + SUPPLIER_S_ADDRESS
+ENDSCAN
+ENDIF
+ENDIF

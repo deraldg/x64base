@@ -1,10 +1,10 @@
-# x64base 1.3 (beta 1.d) -- release notes
+# x64base 1.4 (beta 1.e) -- release notes
 
-Tag `v1.3.0-beta`. This is an evaluation release of the DotTalk++ / x64base
+Tag `v1.4.0-beta`. This is an evaluation release of the DotTalk++ / x64base
 educational DBF runtime. It is not production-ready and is not a drop-in
 replacement for a commercial xBase product.
 
-## Upgrading from beta 1.d (next release; not yet tagged)
+## Upgrading from beta 1.d
 
 LMDB indexes move to key format 3 (AIF-186): records with equal keys now come
 back in record order (beta 1.d could return record 256 before record 1), and
@@ -14,6 +14,68 @@ that says "run BUILDLMDB". Run `.\start.ps1 -FirstRun` once after unzipping,
 or `BUILDLMDB YES` on each table you indexed yourself. A fresh install builds
 its indexes on first run and needs nothing more. An index copied from a
 different kind of machine is refused the same way; rebuild it where it runs.
+
+## M365: Microsoft Graph sign-in (experimental)
+
+The DEVELOPMENT build adds `M365`, an optional connector to a Microsoft 365 or
+personal Microsoft account. This release signs in (`M365 AUTH`, a device code
+you enter in any browser), shows your profile (`M365 ME`) and lists your
+calendar (`M365 LIST CAL`); mail and OneDrive come later. It needs Python
+with `pip install msal msal-extensions`, both network switches, and the `host.shell` permission. School accounts may
+need an administrator to approve the app. `M365 STATUS` shows the setup without
+touching the network.
+
+## WEB needs the network switches
+
+Breaking change: `WEB GET`, `WEB HEAD` and `WEB FETCH` now stop with
+`network is off -- set DOTTALK_ALLOW_HOST_COMMANDS=1 and DOTTALK_ALLOW_NETWORK=1`
+unless both variables are set, the same rule every other network command
+already follows. Set both in the shell before starting DotTalk++ if a script
+of yours uses them. `WEB OPEN` and the named pages (`WEB DEFAULT`, `WEB RETRO`)
+still open the browser without them. Also new: an HTTP error shows the
+server's error text, `WEB HEAD` lists the response headers, and `WEB FETCH`
+leaves no file behind when the server answers with an error.
+
+## Changes since beta 1.d
+
+New:
+
+- Remote BBS for beta testers. `USER INVITE <member> [HOURS n] [MAIL <address>]
+  [HOST <bbs-host>]` issues a one-time setup code. `BBS REMOTE SETUP`, `LOGIN`,
+  `LOGOUT`, `STATUS`, `BOARDS`, `READ` and `POST` use a BBS on another machine
+  over a private network such as Tailscale, and the person sets their own
+  password (8 or more characters). The BBS daemon picks up USER changes made at
+  the console without a restart. `BBS REMOTE REPLY` is refused by the daemon in
+  this release.
+- `TALK`: a house-AI talk mode at the dot prompt. It answers from the manual,
+  the portal and the site FAQ, and quotes exact command help. It needs the
+  local model server.
+- `CONCH`: a lease lock held through the BBS daemon (`CONCH STATUS`, `QUEUE`,
+  `LOG`).
+- Connectors, all experimental and read-only: `MOODLE`, `CANVAS` (local verbs
+  only so far) and `M365` (sign-in, profile, calendar).
+- SQLSEL coverage: window functions, RIGHT and FULL JOIN, WITH and derived
+  tables, ROLLUP, CAST, STDDEV, comma joins, subqueries inside AND/OR/NOT and
+  inside joins, multi-key ORDER BY and Top-N.
+- SQLSEL speed: WHERE uses an index when one fits (equality, range, text,
+  date, IN list), hash joins and semi-joins, a planned join order, and
+  constant folding.
+- Benchmark bundles derived from TPC-H, TPC-DS, TPC-C and TPC-E, each with a
+  reference oracle.
+
+Changed:
+
+- `SET INDEXTXN` is ON by default: COMMIT keeps CDX and LMDB tags current.
+
+Fixed:
+
+- SQLSEL compared a date field with an ISO date literal as text and returned
+  wrong rows. It now also refuses an unknown name, or a qualifier that names
+  no FROM table, before reading any row.
+- `IMPORTSQL` loads in bulk (chunked writes, identical rows), and text fields
+  keep the feed's text as written (Y/N had become T/F).
+- Lock files are published complete, and aged empty ones are reclaimed.
+- `datarun` warns when Windows runs it under a compatibility layer.
 
 ## Upgrading from beta 1.c
 

@@ -1,0 +1,73 @@
+* @dottalk.file v1
+* subsystem: metadata
+* layer: registry
+* owns: the SYSCONTRACTCHG contract change log and its SYSCONTRACTRUN run table, rebuilt from their append-only log CSVs
+* project: project.x64base.runtime
+* lane: AIF-060
+* owner: member.derald
+* status: candidate
+* entry: python tools/reports/contract_change_log.py rebuild
+* invoked_by: tools/reports/contract_change_log.py (after every weekly audit and daily inventory run)
+&& SYSCONTRACTCHG_SEED_v1.dts
+&&
+&& Rebuilds the contract change log tables from the two CSVs beside them in
+&& metadata/reports/. The CSVs are APPEND-ONLY and are the record; these tables
+&& are what a person queries. Both are machine-local run output (gitignored),
+&& carried off the machine by the nightly data.zip backup.
+&&     SYSCONTRACTCHG  one row per change of a file's or command's contract state
+&&     SYSCONTRACTRUN  one row per weekly audit or daily inventory run
+&& Column meanings: tools/reports/contract_change_log.py, module docstring.
+&& Dates are imported as YYYYMMDD (the only form IMPORT takes for a D field).
+&& Widths match WIDTH in contract_change_log.py, which cuts values first because
+&& IMPORT truncates a wider value without a warning.
+&&
+&& Canonical order, per table: CREATE -> USE -> CDX CREATE -> CDX ADDTAG -> IMPORT -> BUILDLMDB
+&&
+&& Query, for example:
+&&   SETPATH DBF metadata/reports
+&&   USE SYSCONTRACTCHG
+&&   SQLSEL SELECT CHG_NO, LOGGED, VERDICT, CTR_MOVED, LAST_SHA FROM SYSCONTRACTCHG WHERE PATH = 'src/cli/cmd_seek.cpp'
+
+SET TALK OFF
+
+; ===== SYSCONTRACTCHG SEED START =====
+
+SETPATH DBF metadata/reports
+SETPATH INDEXES indexes/metadata/reports
+SETPATH LMDB lmdb/metadata/reports
+
+WORKSPACE CLOSE
+SELECT 0
+
+CREATE X64 SYSCONTRACTCHG ( CHG_NO N(8), LOGGED D, RUN_ID C(32), SOURCE C(8), SCOPE C(8), PATH C(96), COMMAND C(32), LAST_SHA C(12), LAST_DATE D, VERDICT C(16), CTR_MOVED C(3), STATUS C(16), CTR_HASH C(12), FINDINGS C(200) )
+
+USE SYSCONTRACTCHG
+
+CDX CREATE
+CDX ADDTAG CHG_NO
+CDX ADDTAG PATH
+CDX ADDTAG COMMAND
+CDX ADDTAG LOGGED
+
+IMPORT metadata/reports/SYSCONTRACTCHG_LOG_v1.csv
+
+BUILDLMDB CLEAN SMALL YES
+
+WORKSPACE CLOSE
+SELECT 0
+
+CREATE X64 SYSCONTRACTRUN ( RUN_ID C(32), SOURCE C(8), RUN_DATE D, RUN_TS C(25), HEAD C(12), SEEN N(6), ADDED N(6), REPORT C(120) )
+
+USE SYSCONTRACTRUN
+
+CDX CREATE
+CDX ADDTAG RUN_ID
+CDX ADDTAG RUN_DATE
+
+IMPORT metadata/reports/SYSCONTRACTRUN_LOG_v1.csv
+
+BUILDLMDB CLEAN SMALL YES
+
+WORKSPACE CLOSE
+
+; ===== SYSCONTRACTCHG SEED END =====

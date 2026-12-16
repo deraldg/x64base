@@ -122,9 +122,19 @@ def _redacted_boards():
     except Exception:
         pass
     return []
+# The public-render path redaction (owner card 2026-12-14 UTC); imported here, not with
+# the other imports, so this change shares no lines with PR 18.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from public_redact import public_text
+
 def emit(fname, htmltext):
     if PUBLIC and is_private(fname):
         print(f"SKIPPED (private per portal.yaml): {fname}"); return False
+    # Public render only: local drive paths in report text (lane rows, BBS posts) are
+    # rewritten with the manual's --public rules; the sources stay as written.
+    htmltext, _red = public_text(htmltext, PUBLIC)
+    if _red:
+        print(f"redacted (public): {fname}: {len(_red)} rewrite(s)")
     (OUT/fname).write_text(htmltext, encoding='utf-8')
     print(("wrote (public): " if PUBLIC else "wrote ")+fname); return True
 
@@ -209,6 +219,8 @@ border:1px solid var(--line);background:var(--pillbg);color:var(--dim)}
 .pill.bad{color:var(--bad);border-color:var(--pbad)}.pill.acc{color:var(--acc);border-color:var(--pacc)}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(178px,1fr));gap:11px;margin:14px 0}
 .kpi{background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:13px 15px}
+a.kpi{display:block;text-decoration:none;color:inherit}
+a.kpi:hover{border-color:var(--acc)}
 .kpi .n{font-size:26px;font-weight:600;color:var(--acc);line-height:1.1}
 .kpi .l{font-size:11.5px;color:var(--dim);text-transform:uppercase;letter-spacing:.5px;margin-top:3px}
 .post{border-left:2px solid var(--line);padding:2px 0 2px 13px;margin:13px 0}
@@ -324,7 +336,7 @@ for b in B['SYSBOARD']:
 <td><span class="pill {cls}">{e(pp)}</span></td>
 <td style="text-align:right">{n}</td><td class="small dim">{ts(b['VFROM'])}</td></tr>"""
 
-board_tbl=f"""<table><tr><th>Board</th><th>Kind</th><th>Post permission</th>
+board_tbl=f"""<table id="boards"><tr><th>Board</th><th>Kind</th><th>Post permission</th>
 <th style="text-align:right">Posts</th><th>Created</th></tr>{rows}</table>"""
 
 feed=''
@@ -359,7 +371,7 @@ QUIT</pre></div>"""
 
 r1=page("DotTalk++ BBS -- Boards and Traffic",
         "Every room on the board, who may post to it, and everything posted so far.",
-        kpi+board_tbl+howto+"<h2>All posts, by board</h2>"+feed)
+        kpi+board_tbl+howto+'<h2 id="posts">All posts, by board</h2>'+feed)
 emit('BBS_BOARDS_REPORT.html', r1)
 
 # =====================================================================
@@ -503,7 +515,7 @@ r2=page("DotTalk++ BBS -- Access and Identity",
 </div>"""
         + sec
         + "<h2>Agency -- who may act, and who answers for it</h2>" + AGENCY_LEGS + agency_tbl
-        + "<h2>Members</h2>" + mem_tbl
+        + '<h2 id="members">Members</h2>' + mem_tbl
         + "<h2>Who may post where</h2>" + who_tbl
         + "<h2>Roles and their permissions</h2>" + role_tbl
         + "<h2>Connecting</h2>" + conn,
@@ -829,7 +841,7 @@ r3=page("DotTalk++ AI Portal -- Lanes, Runs and Proofs",
 <div class="kpi"><div class="n">{nsrc}</div><div class="l">Source-defined proofs</div></div>
 </div>"""
         + portal_map
-        + "<h2>Lanes -- and the newest run on each</h2>" + lane_tbl + closed_block + howret
+        + '<h2 id="lanes">Lanes -- and the newest run on each</h2>' + lane_tbl + closed_block + howret
         + "<h2>Runs</h2>" + runcards
         + tasks_block
         + "<h2>Proof ledger</h2>" + proof_tbl)
@@ -929,13 +941,23 @@ _contracts = _build_private_daily('build_contract_inventory_report.py',
 # =====================================================================
 # INDEX
 # =====================================================================
+def _kpi_tile(n, label, href):
+    # A count tile links to its detail page, unless that page is not emitted (a private
+    # report in a --public build): then the tile stays plain rather than a dead link.
+    if PUBLIC and is_private(href.split('#')[0]):
+        return f'<div class="kpi"><div class="n">{n}</div><div class="l">{label}</div></div>'
+    return f'<a class="kpi" href="{href}"><div class="n">{n}</div><div class="l">{label}</div></a>'
+
+
+# Each count tile opens the list it counts, at that list's own anchor (owner
+# 2026-12-14: "links from the number cards to the items", on the live view).
 _idx_kpi = f"""<div class="grid">
-<div class="kpi"><div class="n">{len(B['SYSBOARD'])}</div><div class="l">BBS boards</div></div>
-<div class="kpi"><div class="n">{len(B['SYSPOST'])}</div><div class="l">Posts</div></div>
-<div class="kpi"><div class="n">{len(I['SYSMEMBER'])}</div><div class="l">Members</div></div>
-<div class="kpi"><div class="n">{len(by_lane)}</div><div class="l">Lanes</div></div>
-{f'<div class="kpi"><div class="n">{_rulings[0]}</div><div class="l">Open rulings</div></div>' if _rulings else ''}
-{f'<div class="kpi"><div class="n">{_open_items[0]}</div><div class="l">Open items due</div></div>' if _open_items else ''}
+{_kpi_tile(len(B['SYSBOARD']), 'BBS boards', 'BBS_BOARDS_REPORT.html#boards')}
+{_kpi_tile(len(B['SYSPOST']), 'Posts', 'BBS_BOARDS_REPORT.html#posts')}
+{_kpi_tile(len(I['SYSMEMBER']), 'Members', 'BBS_ACCESS_REPORT.html#members')}
+{_kpi_tile(len(by_lane), 'Lanes', 'AI_PORTAL_REPORT.html#lanes')}
+{_kpi_tile(_rulings[0], 'Open rulings', 'AIF_RULINGS_REPORT.html#open') if _rulings else ''}
+{_kpi_tile(_open_items[0], 'Open items due', 'OPEN_ITEMS_REPORT.html#due') if _open_items else ''}
 </div>"""
 
 _open_items_card = ('' if _open_items is None else f"""

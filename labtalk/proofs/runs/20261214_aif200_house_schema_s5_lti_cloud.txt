@@ -1,0 +1,82 @@
+AIF-200 S5 LTI launch-user map -- cloud Linux proof, 2026-12-14 PT
+Platform: cloud Linux container, Docker 29.9.3, moodle-docker f0583ec8b, Moodle MOODLE_503_STABLE (pgsql),
+sandbox seeded (LTI101) and house-seeded (mcc); tool Python 3.13.18, PyLTI1p3 2.0.0. Not Grimwood/WSL.
+All people are fictional (dataset.house.mcc). Flask access-log lines elided.
+
+== unit tests (offline)
+labtalk/lti/tests/test_lti_house.py: Ran 7 tests in 0.005s OK 
+labtalk/lti/tests/test_lti_nrps.py: Ran 7 tests in 0.678s OK 
+labtalk/lti/tests/test_lti_state.py: Ran 5 tests in 0.063s OK 
+labtalk/lti/tests/test_lti_deep_link.py: Ran 10 tests in 0.308s OK 
+labtalk/lti/tests/test_lti_ags.py: Ran 10 tests in 0.577s OK 
+
+== labtalk/lti/tests/e2e_moodle_house.py
+house course MCC-W26HIST150-03 (id 179, org.labtalk.mcc.class.w26hist150-03): teacher house.mcc.teacher.100000, 8 students
+deep-linked activity cmid 210 in MCC-W26HIST150-03
+PASS  S5-1 student page shows house person and house class  house.mcc.student.50000008 / org.labtalk.mcc.class.w26hist150-03
+PASS  S5-2 teacher page shows the teacher's house person  house.mcc.teacher.100000
+PASS  S5-3 Class progress shows every member's house person  9 of 9 house people shown; progress button True
+PASS  S5-4 LTI101 user is not a house person and is not mapped  (not a house person); sub 4 mapped None
+lti: house people 2, house classes 1 (state /tmp/x64lti_s5_rwgrx7uu)
+  person house.mcc.student.50000008       sub       14  student launches 1  http://localhost:8000
+  person house.mcc.teacher.100000         sub      206  teacher launches 2  http://localhost:8000
+  class  org.labtalk.mcc.class.w26hist150-03      context    179  launches 3  http://localhost:8000
+PASS  S5-5 cli people lists 2 launch users and 1 house class  exit 0
+PASS  S5-6 no house names, usernames or e-mails in state files or pages  27 values checked
+lti: forgot 3 house map row(s)
+PASS  S5-7 people --forget deletes the map  lti: forgot 3 house map row(s)
+VERDICT: PASS (7/7)
+
+== labtalk/lti/tests/e2e_moodle_deep_link.py
+register: tool type updated (id 1), activity present (cmid 202)
+registered: issuer http://localhost:8000 client cCKctPbGbpdvE2X type/deployment 1
+PASS  L2-1 teacher gets the picker  HTTP 200; 12 items shown, 12 in registries
+PASS  L2-2 choice returns an auto-post form to Moodle  HTTP 200; action http://localhost:8000/mod/lti/contentitem_return.php?course=2&id=1&ses
+PASS  L2-4 tampered response refused by Moodle  Error | x64lti Skip to main content Exception - Signature verification failed More information about this error Debug info: Error code: gene
+PASS  L2-3 Moodle accepts the signed response  name 'Records, Fields, and Tables'; typeid 1 (tool type 1); custom 'labtalk_item=lesson.student.records_fields_tables'
+PASS  L2-5 picker token is single use  HTTP 400: LTI launch refused: content selection expired or already used; start again from the LMS
+saved deep-linked activity cmid 211
+PASS  L2-6 student sees the chosen item  HTTP 200; LabTalk -- Records, Fields, and Tables LabTalk lesson Records, Fields, and Tables Teach the beginner database vocabulary behind LabTalk and DotTalk++: table, re
+PASS  L2-7 student cannot reach the picker  HTTP 404; Error | x64lti Skip to main content Side panel x64lti Dashboard More 1 Notifications You have no notifications See all 0
+VERDICT: PASS (7/7)
+
+== labtalk/lti/tests/e2e_moodle_grades.py
+register: tool type updated (id 1), activity present (cmid 202)
+registered: issuer http://localhost:8000 client cCKctPbGbpdvE2X type/deployment 1
+PASS  L3-1 deep link gives the activity a 1-point grade column  acceptgrades 1; max 1; tag 'labtalk-completion'
+saved deep-linked activity cmid 212 graded True max 1
+PASS  L3-2 teacher sees the grading note, no button  Learners see an "I finished this" button; their completion is sent to this activity's grad
+PASS  L3-3 student launch has the AGS score scope and the button  lineitem http://localhost:8000/mod/lti/services.php/2/lineitems/12/lineitem?type_id=1; scopes 3
+PASS  L3-4 press reports sent, receipt in outbox/sent  state sent; outbox {'pending': 0, 'sent': 1, 'failed': 0}
+PASS  L3-5 Moodle gradebook holds 1 of 1 for student1 only  {"cmid": 212, "max": 1, "grades": {"lti_student1": 1, "lti_student2": null}}
+PASS  L3-6 replayed press refused  HTTP 400: LTI launch refused: this completion button expired or was already used; open the
+PASS  L3-7 reopening shows sent; a delivery pass resends nothing  state sent; pass tried 0
+PASS  L3-8 Moodle down: score stays queued for retry  state retry; outbox {'pending': 1, 'sent': 1, 'failed': 0}; last error "network: ReadTimeout: HTTPConnectionPool(host='localhost', port=8000):"
+lti: sent   b1495efd-4c4f-4c4b-9afe-8ab5dae3dbf7 attempt 2
+lti: delivered 1 of 1 tried; now pending 0 sent 2 failed 0
+PASS  L3-9 cli deliver sends it once Moodle is back  {"cmid": 212, "max": 1, "grades": {"lti_student1": 1, "lti_student2": 1}}
+PASS  audit has no token  5 audit lines
+VERDICT: PASS (10/10)
+
+== labtalk/lti/tests/e2e_moodle_roster.py
+register: tool type updated (id 1), activity present (cmid 202)
+registered: issuer http://localhost:8000 client cCKctPbGbpdvE2X type/deployment 1
+saved deep-linked activity cmid 213 graded True
+student1 pressed I finished this: sent
+PASS  L4-1 teacher launch has the NRPS claim and the progress button  memberships url http://localhost:8000/mod/lti/services.php/CourseSection/2/bindings/1/memberships
+PASS  L4-2 every course member listed by opaque id and role  HTTP 200; ids ['226', '3', '4', '5']; want ['226', '3', '4', '5']
+PASS  L4-3 student1 finished (in gradebook), student2 not yet  1 of 2 learners finished. Ids are the LMS's own; match them to names in the LMS gradebook. House person shows only for LabTalk house users.
+PASS  L4-4 no names, usernames or email on the page  none found
+PASS  L4-5 roster not stored (student2's id in no state file)  11 state files checked
+PASS  L4-6 students get no progress button; a completion ticket cannot open it  cross-kind ticket -> HTTP 400
+PASS  L4-7 progress ticket is single use  HTTP 400: LTI launch refused: this class progress button expired or was already 
+PASS  L4-8 site admin's own launch shows and opens Class progress  admin roles ['Administrator', 'Instructor']
+lti: lesson.student.records_fields_tables in LTI 101 -- x64base tool sandbox: 1 of 2 learners finished
+    LMS id  house person                   roles                    status   this item
+       226  -                              Instructor               Active   -
+         3  -                              Instructor               Active   -
+         4  -                              Learner                  Active   sent
+         5  -                              Learner                  Active   not yet
+PASS  L4-9 cli progress prints 1 of 2, opaque ids only  exit 0
+PASS  L4-10 owner's teacher account signs in and opens Class progress  signed in True; button True
+VERDICT: PASS (10/10)

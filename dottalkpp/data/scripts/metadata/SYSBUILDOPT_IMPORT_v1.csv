@@ -39,7 +39,7 @@ DOTTALK_LEGACY_MAX_INDEX_SLOTS,vector,root+odbc,5,int>=1,build_vectors.cmake,Leg
 DOTTALK_X64_MAX_RECORD_BYTES,vector,root+odbc,16777216,int,build_vectors.cmake,x64 hard record ceiling,0,live,default only,
 DOTTALK_X64_RECORD_ADVISORY_BYTES,vector,root+odbc,65536,int,build_vectors.cmake,Advisory move-to-memo point,0,live,default only,
 DOTTALK_X64_TABLE_NAME_DEFAULT,vector,root+odbc,128,int,build_vectors.cmake,x64 table-name default length,0,live,default only,
-DOTTALK_X64_TABLE_NAME_MAX,vector,root+odbc,256,int<=65535,build_vectors.cmake,x64 table-name max,0,live,default only,
+DOTTALK_X64_TABLE_NAME_MAX,vector,root+odbc,192,int<=192 (255 - file suffix reserve 63),build_vectors.cmake,x64 table-name max,0,live,default only,was 256 until 2026-12-15; table names must fit a 255-byte file name
 DOTTALK_X64_FIELD_NAME_DEFAULT,vector,root+odbc,128,int,build_vectors.cmake,x64 field-name default length,0,live,default only,
 DOTTALK_X64_FIELD_NAME_MAX,vector,root+odbc,256,int<=65535,build_vectors.cmake,x64 field-name max,0,live,default only,
 DOTTALK_TABLE_BUFFER_MAX_CHANGES,vector,root+odbc,10000,int,build_vectors.cmake,Buffered changes per area,0,live,default only,

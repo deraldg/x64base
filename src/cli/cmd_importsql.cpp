@@ -26,7 +26,9 @@
 //   IMPORTSQL VALIDATE <file> [DELIM PIPE|TAB|COMMA]
 //   IMPORTSQL SCHEMA <file> [DELIM PIPE|TAB|COMMA]
 //   IMPORTSQL CREATE <file> TO <table> [DELIM PIPE|TAB|COMMA]
-//   IMPORTSQL FILE <file> TO <table> [DELIM PIPE|TAB|COMMA] [NULL AS <token>]
+//   IMPORTSQL FILE <file> TO <table> [DELIM PIPE|TAB|COMMA | FORMAT JSON|NDJSON] [NULL AS <token>]
+//   IMPORTSQL FILE <db> TO <table> FORMAT SQLITE TABLE <sqlite-table>
+//   IMPORTSQL FILE <file> TO <table> FORMAT GEOJSON|GEOJSONSEQ
 //   IMPORTSQL MAP <subcommand> <mapfile>
 // notes:
 //   IMPORTSQL FILE TAKES THE TABLE FENCE ONCE, BEFORE THE FIRST ROW (OI-043,
@@ -61,6 +63,19 @@
 //   appended row is also placed in the attached index. Graded by REGRESSION
 //   IMPORTSQL_ISO and IMPORT_INDEX.
 //
+//   DELIM COMMA IS QUOTED CSV; MEMO CELLS ARE STORED AS MEMO TEXT
+//   (2026-12-15 PT, AIF-206). COMMA reads RFC 4180 records through the
+//   reader IMPORT uses: quotes, doubled quotes, embedded commas, and line
+//   breaks inside quotes (joined with LF). PIPE and TAB are not quoted: a
+//   quote there is data. A memo cell goes to the memo store (it used to land
+//   in the x64 id slot and read back empty). SCHEMA proposes M for a column
+//   whose values hold a line break. Graded by REGRESSION IMPORTSQL_CSV.
+//   A TEXT FIELD STORES THE FEED'S TEXT AS WRITTEN (2026-12-10, PR 33). A
+//   value is converted by the type of the field it lands in, not by the type
+//   the column profile guessed: Y/N into a C(1) stays Y/N (it used to become
+//   T/F), and an ISO date into a C field stays ISO (it used to become
+//   YYYYMMDD). Found by the TPC-DS-derived bundle (Q7, Q26).
+//
 // examples:
 //   IMPORTSQL PREVIEW data\students.psv
 //   IMPORTSQL VALIDATE data\students.csv DELIM COMMA
@@ -88,10 +103,18 @@
 
 #include "cmd_importsql.hpp"
 
+#include <algorithm>
+#include "csv.hpp"
+#include <memory>
+#include <nlohmann/json.hpp>
+
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <sstream>
+#include <initializer_list>
+#include "cli/geojson_tree.hpp"
 #include <optional>
 #include <string>
 #include <unordered_map>
@@ -105,11 +128,15 @@
 #include "cli/rule_catalog.hpp"
 #include "cli/append_support.hpp"
 #include "cli/field_store_validation.hpp"
+#include "cli/bulk_rows.hpp"
+#include "cli/memo_field_store.hpp"
 #include "cli/import_index.hpp"
 #include "cli/iso_datetime.hpp"
 #include "cli/table_state.hpp"
+#include "cli/unique_registry.hpp"
 #include "textio.hpp"
 #include "workarea_util.hpp"
+#include "sqlite/sqlite_adapter.hpp"   // FORMAT SQLITE (AIF-206 M3 S3)
 #include <algorithm>
 #include <cctype>
 
@@ -123,6 +150,18 @@ using dottalkpp::import::update_profile;
 
 namespace
 {
+    // Whether the last IMPORTSQL FILE ended in "IMPORT: OK" (AIF-206). DDL
+    // CREATE ... SEED CSV runs IMPORTSQL FILE and needs to know whether it
+    // worked; before this it judged only by a non-zero row count, so a load
+    // that failed after one row reported DDL CREATE DBF: OK.
+    bool g_importsql_last_file_ok = false;
+
+    // FORMAT SQLITE TABLE <name> (AIF-206 M3 S3): the SQLite table to read,
+    // set by parse_common_options for the command being parsed.
+    std::string g_sqlite_table;
+
+    struct JsonTable;   // FORMAT JSON / NDJSON rows (defined with the reader below)
+
     struct HeaderIssue
     {
         bool hasEmptyHeaders = false;
@@ -149,6 +188,11 @@ namespace
         std::vector<std::uint64_t> nullTokenCells;
 
         HeaderIssue headerIssue;
+
+        // FORMAT JSON / NDJSON (AIF-206): the parsed rows, kept for pass one,
+        // or why the source was refused.
+        std::shared_ptr<JsonTable> json;
+        std::string jsonError;
     };
 
     std::vector<std::string> split_simple(const std::string& line, char delim)
@@ -192,6 +236,11 @@ namespace
         case '|':  return "PIPE";
         case '\t': return "TAB";
         case ',':  return "COMMA";
+        case 'J':  return "JSON";
+        case 'N':  return "NDJSON";
+        case 'Q':  return "SQLITE";
+        case 'G':  return "GEOJSON";
+        case 'S':  return "GEOJSONSEQ";
         default:   return std::string(1, delim);
         }
     }
@@ -207,6 +256,730 @@ namespace
         if (!line.empty() && line.back() == '\r')
             line.pop_back();
     }
+
+    // DELIM COMMA READS RFC 4180 CSV THROUGH THE READER IMPORT USES (AIF-206,
+    // 2026-12-15 PT). Before this IMPORTSQL split every physical line on every
+    // comma: a quoted "a, b" or a quoted cell holding a line break failed with
+    // "expected N column(s), found M", so no engine command could profile or
+    // load an ordinary quoted CSV (measured on Linux, data-formats lane, Phase
+    // 0). COMMA now takes one logical record at a time (csv::read_record joins
+    // the physical lines of a quoted line break with LF, so CRLF inside a cell
+    // arrives as LF, the IMPORT rule) and splits it with csv::split_line
+    // (quotes, doubled quotes, embedded commas). A UTF-8 BOM before the first
+    // header is dropped, as IMPORT does. PIPE and TAB feeds are NOT quoted
+    // formats in this house (the TPC-derived and Chinook bundles write raw
+    // text), so they keep the plain split, unchanged. Line numbers in messages
+    // are the PHYSICAL line a record starts on.
+    struct DelimitedReader
+    {
+        std::istream& in;
+        char delim;
+        std::size_t physicalLines = 0;
+
+        bool next(std::string& record, std::size_t& startLine)
+        {
+            if (delim == ',')
+            {
+                if (!csv::read_record(in, record))
+                    return false;
+                startLine = physicalLines + 1;
+                physicalLines += 1 + static_cast<std::size_t>(
+                    std::count(record.begin(), record.end(), '\n'));
+                return true;
+            }
+            if (!std::getline(in, record))
+                return false;
+            strip_trailing_cr(record);
+            startLine = ++physicalLines;
+            return true;
+        }
+
+        std::vector<std::string> split(const std::string& record, bool header = false) const
+        {
+            if (delim != ',')
+                return split_simple(record, delim);
+            std::vector<std::string> cols = csv::split_line(record);
+            if (header && !cols.empty() && cols[0].size() >= 3 &&
+                static_cast<unsigned char>(cols[0][0]) == 0xEF &&
+                static_cast<unsigned char>(cols[0][1]) == 0xBB &&
+                static_cast<unsigned char>(cols[0][2]) == 0xBF)
+            {
+                cols[0].erase(0, 3);
+            }
+            return cols;
+        }
+    };
+
+
+    // FORMAT JSON / NDJSON: A SECOND ROW READER, NOT A SECOND LOADER (AIF-206
+    // M2, 2026-12-16 PT; owner card "Engine EXPORT/IMPORT JSON"). JSON rows go
+    // through everything a delimited file goes through: the column profile,
+    // pass one (every cell decided against its field, all or nothing) and the
+    // one row writer. This reader only turns flat JSON objects into the same
+    // text cells, following RFC 8259 (JSON) and JSON Lines (jsonlines.org,
+    // one object per line) for NDJSON.
+    //
+    //   * FORMAT JSON is one array of objects; FORMAT NDJSON is one object per
+    //     line (blank lines skipped). A nested object or array is refused.
+    //   * Into a table (IMPORTSQL FILE, DDL SEED), a key matches the field
+    //     whose name equals the key normalized the way a CSV header is
+    //     (upper case, other characters to _). A key that matches no field
+    //     is REFUSED -- IMPORT skips an unknown CSV column silently; a JSON
+    //     load does not. Columns then map by position over the table's
+    //     fields, as for CSV; a missing key is a blank cell.
+    //   * Each value's JSON type must suit its field: a string for C M D T,
+    //     a number for N F I B Y, true/false for L. A mismatch is refused,
+    //     not converted. Numbers keep their source text (the parser's lexeme),
+    //     so 12.50 is not rounded through a double.
+    //   * null is NULL: stored where the field is declared NULL, refused
+    //     elsewhere (the NULL AS <token> rule, with JSON's own null).
+    //   * Without a table (PREVIEW, VALIDATE, SCHEMA) the columns are the
+    //     keys in first-seen order.
+    //   * NDJSON is read line by line; a JSON array is read whole by the SAX
+    //     parser into text cells (no DOM). The whole plan is in memory either
+    //     way, as for CSV (pass one keeps every row).
+    // Line numbers in messages: NDJSON = the physical line; JSON = the record
+    // number within the array (1 = first object).
+    const std::string kJsonNull("\x01" "JSON_NULL" "\x01");
+
+    struct JsonCell
+    {
+        char kind = 's';          // s string, n number, b boolean, z null
+        std::string text;
+    };
+
+    struct JsonTable
+    {
+        std::vector<std::string> header;
+        std::vector<std::vector<std::string>> rows;
+        std::vector<std::size_t> lines;
+    };
+
+    class FlatRecordSax
+    {
+    public:
+        using json = nlohmann::json;
+        std::vector<std::vector<std::pair<std::string, JsonCell>>> records;
+        std::string error;
+        bool top_is_array = false;   // FORMAT JSON: records live in one array
+
+        bool null() { return value({'z', std::string()}); }
+        bool boolean(bool v) { return value({'b', v ? "T" : "F"}); }
+        bool number_integer(json::number_integer_t v) { return value({'n', std::to_string(v)}); }
+        bool number_unsigned(json::number_unsigned_t v) { return value({'n', std::to_string(v)}); }
+        bool number_float(json::number_float_t, const std::string& s) { return value({'n', s}); }
+        bool string(std::string& v) { return value({'s', v}); }
+        bool binary(json::binary_t&) { return fail("binary values are not JSON text"); }
+        bool start_object(std::size_t)
+        {
+            if (depth_ == record_depth())
+            {
+                ++depth_;
+                records.emplace_back();
+                return true;
+            }
+            return fail(depth_ < record_depth() ? "expected an array of objects"
+                                                : "a nested object is not supported (flat records only)");
+        }
+        bool key(std::string& k)
+        {
+            for (const auto& kv : records.back())
+                if (kv.first == k)
+                    return fail("key '" + k + "' appears twice in one record");
+            key_ = k;
+            return true;
+        }
+        bool end_object() { --depth_; return true; }
+        bool start_array(std::size_t)
+        {
+            if (top_is_array && depth_ == 0) { ++depth_; return true; }
+            return fail(depth_ == 0 ? "expected one object per line"
+                                    : "an array value is not supported (flat records only)");
+        }
+        bool end_array() { --depth_; return true; }
+        bool parse_error(std::size_t pos, const std::string&, const nlohmann::detail::exception& ex)
+        {
+            if (error.empty())
+                error = "not valid JSON at byte " + std::to_string(pos) + " (" + ex.what() + ")";
+            return false;
+        }
+
+    private:
+        int depth_ = 0;
+        std::string key_;
+        int record_depth() const { return top_is_array ? 1 : 0; }
+        bool fail(const std::string& why) { if (error.empty()) error = why; return false; }
+        bool value(JsonCell c)
+        {
+            if (depth_ != record_depth() + 1)
+                return fail(depth_ <= record_depth() ? "expected an object, found a bare value"
+                                                     : "a nested value is not supported");
+            records.back().emplace_back(key_, std::move(c));
+            return true;
+        }
+    };
+
+    bool json_kind_suits(char kind, char fieldType)
+    {
+        const char t = static_cast<char>(std::toupper(static_cast<unsigned char>(fieldType)));
+        switch (kind)
+        {
+        case 'z': return true;
+        case 's': return t == 'C' || t == 'V' || t == 'M' || t == 'D' || t == 'T';
+        case 'n': return t == 'N' || t == 'F' || t == 'I' || t == 'B' || t == 'Y';
+        case 'b': return t == 'L';
+        default:  return false;
+        }
+    }
+
+    const char* json_kind_name(char kind)
+    {
+        switch (kind)
+        {
+        case 's': return "a string";
+        case 'n': return "a number";
+        case 'b': return "true/false";
+        default:  return "null";
+        }
+    }
+
+    bool map_json_records(std::vector<std::vector<std::pair<std::string, JsonCell>>>& records,
+                          std::vector<std::size_t>& lines, const std::string& where,
+                          const std::vector<xbase::FieldDef>* target,
+                          JsonTable& out, std::string& error);
+
+    // Reads the whole source into text cells. `target` (the open table's
+    // fields) is null for PREVIEW / VALIDATE / SCHEMA.
+    bool load_json_rows(const std::string& filePath, bool ndjson,
+                        const std::vector<xbase::FieldDef>* target,
+                        JsonTable& out, std::string& error)
+    {
+        std::ifstream in(filePath, std::ios::in | std::ios::binary);
+        if (!in)
+        {
+            error = "unable to open " + filePath;
+            return false;
+        }
+        std::vector<std::vector<std::pair<std::string, JsonCell>>> records;
+        std::vector<std::size_t> lines;
+        if (ndjson)
+        {
+            std::string line;
+            std::size_t physical = 0;
+            while (std::getline(in, line))
+            {
+                ++physical;
+                strip_trailing_cr(line);
+                if (physical == 1 && line.size() >= 3 &&
+                    static_cast<unsigned char>(line[0]) == 0xEF &&
+                    static_cast<unsigned char>(line[1]) == 0xBB &&
+                    static_cast<unsigned char>(line[2]) == 0xBF)
+                    line.erase(0, 3);
+                if (line.find_first_not_of(" \t") == std::string::npos)
+                    continue;
+                FlatRecordSax sax;
+                const bool ok = nlohmann::json::sax_parse(line, &sax);
+                if (!ok || sax.records.size() != 1)
+                {
+                    error = "line " + std::to_string(physical) + ": " +
+                            (sax.error.empty() ? std::string("expected one object") : sax.error);
+                    return false;
+                }
+                records.push_back(std::move(sax.records.front()));
+                lines.push_back(physical);
+            }
+        }
+        else
+        {
+            FlatRecordSax sax;
+            sax.top_is_array = true;
+            const bool ok = nlohmann::json::sax_parse(in, &sax);
+            if (!ok)
+            {
+                error = "record " + std::to_string(sax.records.size()) + ": " +
+                        (sax.error.empty() ? std::string("expected an array of objects") : sax.error);
+                return false;
+            }
+            records = std::move(sax.records);
+            for (std::size_t r = 0; r < records.size(); ++r)
+                lines.push_back(r + 1);
+        }
+
+        return map_json_records(records, lines, ndjson ? "line " : "record ", target, out, error);
+    }
+
+    // Flat records (key, cell) -> the text cells pass one reads. Shared by
+    // FORMAT JSON / NDJSON and FORMAT GEOJSON / GEOJSONSEQ. `where` names a
+    // record in messages ("line ", "record ", "feature ").
+    bool map_json_records(std::vector<std::vector<std::pair<std::string, JsonCell>>>& records,
+                          std::vector<std::size_t>& lines, const std::string& where,
+                          const std::vector<xbase::FieldDef>* target,
+                          JsonTable& out, std::string& error)
+    {
+        // Columns: the table's fields in order (into a table), or the keys in
+        // first-seen order (no table).
+        std::vector<std::string> columns;
+        std::unordered_map<std::string, std::size_t> colOf;   // normalized key -> column
+        if (target != nullptr)
+        {
+            std::unordered_map<std::string, std::size_t> fieldOf;
+            for (std::size_t i = 0; i < target->size(); ++i)
+                fieldOf.emplace(normalize_field_name((*target)[i].name), i);
+            std::size_t width = 0;
+            for (std::size_t r = 0; r < records.size(); ++r)
+            {
+                for (const auto& kv : records[r])
+                {
+                    const std::string norm = normalize_field_name(kv.first);
+                    auto it = fieldOf.find(norm);
+                    if (it == fieldOf.end())
+                    {
+                        error = where + std::to_string(lines[r]) +
+                                ": key '" + kv.first + "' matches no field of the table";
+                        return false;
+                    }
+                    const xbase::FieldDef& fd = (*target)[it->second];
+                    if (!json_kind_suits(kv.second.kind, fd.type))
+                    {
+                        error = where + std::to_string(lines[r]) +
+                                ": key '" + kv.first + "' holds " + json_kind_name(kv.second.kind) +
+                                ", which a " + std::string(1, fd.type) + " field (" + fd.name +
+                                ") does not take";
+                        return false;
+                    }
+                    width = std::max(width, it->second + 1);
+                }
+            }
+            for (std::size_t i = 0; i < width; ++i)
+            {
+                columns.push_back((*target)[i].name);
+                colOf.emplace(normalize_field_name((*target)[i].name), i);
+            }
+        }
+        else
+        {
+            for (const auto& rec : records)
+                for (const auto& kv : rec)
+                {
+                    const std::string norm = normalize_field_name(kv.first);
+                    if (colOf.emplace(norm, columns.size()).second)
+                        columns.push_back(kv.first);
+                }
+        }
+
+        out.header = columns;
+        out.rows.clear();
+        out.rows.reserve(records.size());
+        for (const auto& rec : records)
+        {
+            std::vector<std::string> cells(columns.size());
+            for (const auto& kv : rec)
+            {
+                const std::size_t c = colOf.at(normalize_field_name(kv.first));
+                cells[c] = kv.second.kind == 'z' ? kJsonNull : kv.second.text;
+            }
+            out.rows.push_back(std::move(cells));
+        }
+        out.lines = std::move(lines);
+        return true;
+    }
+
+    // FORMAT SQLITE: A THIRD ROW READER (AIF-206 M3 S3, 2026-12-16 PT; owner-
+    // approved plan, rulings S-a..S-f). One SQLite table, read through a
+    // READ-ONLY connection (a path typo fails, it never creates a file), into
+    // the same text cells the JSON reader makes, so pass one, the gates and
+    // the one row writer are unchanged.
+    //   * Columns map to fields like JSON keys: the column name normalized as
+    //     a CSV header (Person ID -> PERSON_ID). A column that matches no
+    //     field is REFUSED; a field with no column is blank.
+    //   * INTEGER and REAL go in as their text (SQLite's own rendering of a
+    //     REAL), TEXT as its bytes; pass one then types each cell for its
+    //     field exactly as it types a CSV cell (an ISO date for D, 1/0 for L).
+    //   * A BLOB is refused (ruling S-b).
+    //   * NULL is NULL. Ruling S-c: into a field declared NULL it is stored
+    //     NULL; into any other field it is stored blank -- what an empty CSV
+    //     cell does -- and IMPORTSQL FILE prints the count.
+    //   * The rows are read in rowid order (SELECT * stepped one row at a
+    //     time; SQLite pages the file itself). The whole plan is held in
+    //     memory, as for JSON and CSV (pass one keeps every row).
+    bool load_sqlite_rows(const std::string& filePath, const std::string& table,
+                          const std::vector<xbase::FieldDef>* target,
+                          JsonTable& out, std::string& error)
+    {
+        namespace sq = dottalk::sqlite;
+        if (table.empty())
+        {
+            error = "FORMAT SQLITE needs TABLE <name>";
+            return false;
+        }
+        sq::SqliteDb db;
+        if (!sq::sqlite_open_mode(db, filePath, sq::OpenMode::ReadOnly, error))
+            return false;
+        struct Closer { sq::SqliteDb& d; ~Closer() { sq::sqlite_close(d); } } closer{db};
+
+        std::unordered_map<std::string, std::size_t> fieldOf;
+        if (target != nullptr)
+            for (std::size_t i = 0; i < target->size(); ++i)
+                fieldOf.emplace(normalize_field_name((*target)[i].name), i);
+
+        std::vector<std::size_t> colToCell;   // source column -> output cell
+        std::size_t width = 0;
+        bool headerDone = false;
+        std::size_t rowNo = 0;
+        out.header.clear();
+        out.rows.clear();
+        out.lines.clear();
+        std::string bad;
+        // Rowid order for a rowid table; a view or a WITHOUT ROWID table has
+        // no rowid, and is read in SQLite's own scan order.
+        std::string sql = "SELECT * FROM " + sq::sqlite_quote_ident(table);
+        {
+            std::string probe_err;
+            bool has_rowid = false;
+            sq::sqlite_query_typed(db, "SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = ?1 "
+                                       "AND sql NOT LIKE '%WITHOUT ROWID%'",
+                {sq::Cell::text_value(table)},
+                [&](const sq::TypedCols&, const sq::TypedRow&) { has_rowid = true; return false; },
+                probe_err);
+            if (has_rowid) sql += " ORDER BY rowid";
+        }
+        const bool ok = sq::sqlite_query_typed(db, sql, {},
+            [&](const sq::TypedCols& cols, const sq::TypedRow& row) -> bool {
+                if (!headerDone)
+                {
+                    headerDone = true;
+                    for (const auto& c : cols)
+                    {
+                        if (target == nullptr)
+                        {
+                            colToCell.push_back(out.header.size());
+                            out.header.push_back(c.name);
+                            continue;
+                        }
+                        auto it = fieldOf.find(normalize_field_name(c.name));
+                        if (it == fieldOf.end())
+                        {
+                            bad = "column '" + c.name + "' matches no field of the table";
+                            return false;
+                        }
+                        colToCell.push_back(it->second);
+                        width = std::max(width, it->second + 1);
+                    }
+                    if (target != nullptr)
+                        for (std::size_t i = 0; i < width; ++i)
+                            out.header.push_back((*target)[i].name);
+                }
+                ++rowNo;
+                std::vector<std::string> cells(out.header.size());
+                for (std::size_t c = 0; c < row.size(); ++c)
+                {
+                    const sq::Cell& v = row[c];
+                    if (v.kind == sq::CellKind::Blob)
+                    {
+                        bad = "row " + std::to_string(rowNo) + ", column '" + cols[c].name +
+                              "': BLOB values are refused (ruling S-b)";
+                        return false;
+                    }
+                    cells[colToCell[c]] = v.kind == sq::CellKind::Null ? kJsonNull : v.text;
+                }
+                out.rows.push_back(std::move(cells));
+                out.lines.push_back(rowNo);
+                return true;
+            }, error);
+        if (!bad.empty())
+        {
+            error = bad;
+            return false;
+        }
+        if (!ok)
+        {
+            if (error.find("no such table") != std::string::npos)
+                error = "no table named '" + table + "' in " + filePath;
+            return false;
+        }
+        if (!headerDone)
+        {
+            // An empty table still has columns: read them for the header.
+            std::vector<std::string> names;
+            sq::sqlite_query_typed(db, "SELECT name FROM pragma_table_info(?1) ORDER BY cid",
+                {sq::Cell::text_value(table)},
+                [&](const sq::TypedCols&, const sq::TypedRow& r) { names.push_back(r[0].text); return true; },
+                error);
+            if (names.empty())
+            {
+                error = "no table named '" + table + "' in " + filePath;
+                return false;
+            }
+            if (target == nullptr) out.header = names;
+            else
+                for (const auto& n : names)
+                {
+                    auto it = fieldOf.find(normalize_field_name(n));
+                    if (it == fieldOf.end())
+                    {
+                        error = "column '" + n + "' matches no field of the table";
+                        return false;
+                    }
+                    width = std::max(width, it->second + 1);
+                }
+            if (target != nullptr)
+                for (std::size_t i = 0; i < width; ++i)
+                    out.header.push_back((*target)[i].name);
+        }
+        error.clear();
+        return true;
+    }
+
+    // FORMAT GEOJSON / GEOJSONSEQ: A FOURTH ROW READER (AIF-206 M4 G1,
+    // 2026-12-16 PT; owner-approved plan, rulings G-a..G-g). GeoJSON is RFC
+    // 7946; GeoJSONSeq is RFC 8142 (one Feature per line, an RS byte before
+    // each record optional). Each Feature becomes one row of flat records
+    // for map_json_records, so pass one, the gates and the one row writer
+    // are the JSON path's, unchanged:
+    //   * properties -> one key each, flat values only (G-c: a nested object
+    //     or array is refused, naming the feature and the property);
+    //   * id -> key "id" (G-f), a string or a number;
+    //   * geometry -> key "GEOMETRY" holding the geometry's own GeoJSON text,
+    //     compact, numbers in their source spelling (G-a); "geometry": null
+    //     is NULL. A property that maps to ID or GEOMETRY beside them is
+    //     refused, never merged.
+    //   * G-d: WGS84 longitude/latitude only. A "crs" member is taken only
+    //     when it names CRS84 or EPSG:4326 (and is not stored); no reprojection.
+    //   * G-e: Feature / FeatureCollection shape, the seven geometry types,
+    //     2 or 3 numbers per position, LineString >= 2 positions, polygon
+    //     rings >= 4 positions and closed. Winding order is kept as written.
+    //   * G-f: "bbox" is accepted and not stored (it can be recomputed); any
+    //     other member not in RFC 7946 is refused, never silently dropped.
+    //   * G-g: FORMAT GEOJSON reads one FeatureCollection (or one Feature)
+    //     whole; FORMAT GEOJSONSEQ reads one Feature per line.
+    // The number-keeping JSON tree and the geometry checks (rulings G-a,
+    // G-d, G-e, G-f) live in cli/geojson_tree.hpp, shared with EXPORT ...
+    // GEOJSON so a file EXPORT writes always re-seeds here.
+    using cli_geojson::JNode;
+    using cli_geojson::LexemeTreeSax;
+    using cli_geojson::geo_dump;
+    using cli_geojson::geo_crs_ok;
+    using cli_geojson::geo_members_ok;
+    using cli_geojson::geo_geometry;
+
+    // One Feature -> one flat record: properties, then id, then GEOMETRY.
+    bool geo_feature(const JNode& f, std::vector<std::pair<std::string, JsonCell>>& rec, std::string& why)
+    {
+        const JNode* type = f.kind == 'o' ? f.member("type") : nullptr;
+        if (!type || type->kind != 's' || type->text != "Feature")
+        {
+            why = "expected a Feature (an object with \"type\": \"Feature\")";
+            return false;
+        }
+        if (!geo_members_ok(f, {"type", "id", "geometry", "properties"}, "a Feature", why))
+            return false;
+        const JNode* geom = f.member("geometry");
+        if (!geom)
+        {
+            why = "a Feature has no \"geometry\" member (RFC 7946 requires it; null is allowed)";
+            return false;
+        }
+        const JNode* props = f.member("properties");
+        const JNode* id = f.member("id");
+        if (props && props->kind != 'o' && props->kind != 'z')
+        {
+            why = "\"properties\" must be an object or null";
+            return false;
+        }
+        if (props && props->kind == 'o')
+        {
+            for (const auto& m : props->members)
+            {
+                const std::string norm = normalize_field_name(m.first);
+                if (norm == "GEOMETRY" || (id && norm == "ID"))
+                {
+                    why = "property '" + m.first + "' maps to " + norm +
+                          ", which this feature's " + (norm == "ID" ? "id" : "geometry") + " uses";
+                    return false;
+                }
+                const JNode& v = m.second;
+                if (v.kind == 'o' || v.kind == 'a')
+                {
+                    why = "property '" + m.first + "' is a nested " +
+                          std::string(v.kind == 'o' ? "object" : "array") +
+                          ", which is not supported (flat properties only, ruling G-c)";
+                    return false;
+                }
+                rec.emplace_back(m.first, JsonCell{v.kind, v.text});
+            }
+        }
+        if (id)
+        {
+            if (id->kind != 's' && id->kind != 'n')
+            {
+                why = "a Feature id must be a string or a number";
+                return false;
+            }
+            rec.emplace_back("id", JsonCell{id->kind, id->text});
+        }
+        if (geom->kind == 'z')
+        {
+            rec.emplace_back("GEOMETRY", JsonCell{'z', std::string()});
+            return true;
+        }
+        if (!geo_geometry(*geom, why))
+            return false;
+        JsonCell g{'s', std::string()};
+        geo_dump(*geom, g.text);
+        rec.emplace_back("GEOMETRY", std::move(g));
+        return true;
+    }
+
+    bool load_geojson_rows(const std::string& filePath, bool seq,
+                           const std::vector<xbase::FieldDef>* target,
+                           JsonTable& out, std::string& error)
+    {
+        std::ifstream in(filePath, std::ios::in | std::ios::binary);
+        if (!in)
+        {
+            error = "unable to open " + filePath;
+            return false;
+        }
+        std::vector<std::vector<std::pair<std::string, JsonCell>>> records;
+        std::vector<std::size_t> lines;
+        std::string why;
+        if (seq)
+        {
+            std::string line;
+            std::size_t physical = 0;
+            while (std::getline(in, line))
+            {
+                ++physical;
+                strip_trailing_cr(line);
+                if (physical == 1 && line.size() >= 3 &&
+                    static_cast<unsigned char>(line[0]) == 0xEF &&
+                    static_cast<unsigned char>(line[1]) == 0xBB &&
+                    static_cast<unsigned char>(line[2]) == 0xBF)
+                    line.erase(0, 3);
+                std::size_t at = 0;
+                while (at < line.size() && line[at] == '\x1e')   // RFC 8142 record separator
+                    ++at;
+                if (line.find_first_not_of(" \t", at) == std::string::npos)
+                    continue;
+                LexemeTreeSax sax;
+                if (!nlohmann::json::sax_parse(line.substr(at), &sax))
+                {
+                    error = "line " + std::to_string(physical) + ": " +
+                            (sax.error.empty() ? std::string("not valid JSON") : sax.error);
+                    return false;
+                }
+                records.emplace_back();
+                if (!geo_feature(sax.root, records.back(), why))
+                {
+                    error = "line " + std::to_string(physical) + ": " + why;
+                    return false;
+                }
+                lines.push_back(physical);
+            }
+            return map_json_records(records, lines, "line ", target, out, error);
+        }
+
+        LexemeTreeSax sax;
+        if (!nlohmann::json::sax_parse(in, &sax))
+        {
+            error = sax.error.empty() ? std::string("not valid JSON") : sax.error;
+            return false;
+        }
+        const JNode& root = sax.root;
+        const JNode* type = root.kind == 'o' ? root.member("type") : nullptr;
+        if (type && type->kind == 's' && type->text == "Feature")
+        {
+            records.emplace_back();
+            if (!geo_feature(root, records.back(), why))
+            {
+                error = "feature 1: " + why;
+                return false;
+            }
+            lines.push_back(1);
+            return map_json_records(records, lines, "feature ", target, out, error);
+        }
+        if (!type || type->kind != 's' || type->text != "FeatureCollection")
+        {
+            error = type && type->kind == 's'
+                ? "the file is a bare " + type->text + "; GeoJSON rows come from a Feature or a FeatureCollection"
+                : std::string("expected a GeoJSON FeatureCollection or Feature");
+            return false;
+        }
+        if (!geo_members_ok(root, {"type", "features"}, "the FeatureCollection", why))
+        {
+            error = why;
+            return false;
+        }
+        const JNode* features = root.member("features");
+        if (!features || features->kind != 'a')
+        {
+            error = "the FeatureCollection has no \"features\" array";
+            return false;
+        }
+        for (std::size_t i = 0; i < features->items.size(); ++i)
+        {
+            records.emplace_back();
+            if (!geo_feature(features->items[i], records.back(), why))
+            {
+                error = "feature " + std::to_string(i + 1) + ": " + why;
+                return false;
+            }
+            lines.push_back(i + 1);
+        }
+        return map_json_records(records, lines, "feature ", target, out, error);
+    }
+
+    bool is_json_format(char delim)
+    {
+        return delim == 'J' || delim == 'N' || delim == 'Q' || delim == 'G' || delim == 'S';
+    }
+
+    // One feed over either reader: the header, then data rows as cells.
+    struct RowFeed
+    {
+        DelimitedReader* delimited = nullptr;
+        const JsonTable* json = nullptr;
+        std::size_t next_row = 0;
+
+        bool header(std::vector<std::string>& cells, std::size_t& line)
+        {
+            if (json != nullptr)
+            {
+                if (json->rows.empty() && json->header.empty())
+                    return false;
+                cells = json->header;
+                line = 0;
+                return true;
+            }
+            std::string record;
+            if (!delimited->next(record, line))
+                return false;
+            cells = delimited->split(record, true);
+            return true;
+        }
+
+        bool next(std::vector<std::string>& cells, std::size_t& line)
+        {
+            if (json != nullptr)
+            {
+                if (next_row >= json->rows.size())
+                    return false;
+                cells = json->rows[next_row];
+                line = json->lines[next_row];
+                ++next_row;
+                return true;
+            }
+            std::string record;
+            while (delimited->next(record, line))
+            {
+                if (record.empty())
+                    continue;
+                cells = delimited->split(record);
+                return true;
+            }
+            return false;
+        }
+    };
 
     HeaderIssue analyze_header(const std::vector<std::string>& headers)
     {
@@ -393,7 +1166,8 @@ namespace
     }
 
     ValidateResult run_profile_scan(const std::string& filePath, char delim,
-                                    const std::string* nullToken = nullptr)
+                                    const std::string* nullToken = nullptr,
+                                    const std::vector<xbase::FieldDef>* target = nullptr)
     {
         ValidateResult result;
 
@@ -412,17 +1186,41 @@ namespace
             return result;
         }
 
-        std::string headerLine;
-        if (!std::getline(in, headerLine))
+        DelimitedReader reader{in, delim};
+        RowFeed feed;
+        if (is_json_format(delim))
+        {
+            // JSON null is the null token (AIF-206): it never shapes a profile.
+            if (nullToken == nullptr)
+                nullToken = &kJsonNull;
+            result.json = std::make_shared<JsonTable>();
+            const bool loaded = delim == 'Q'
+                ? load_sqlite_rows(filePath, g_sqlite_table, target, *result.json, result.jsonError)
+                : (delim == 'G' || delim == 'S')
+                ? load_geojson_rows(filePath, delim == 'S', target, *result.json, result.jsonError)
+                : load_json_rows(filePath, delim == 'N', target, *result.json, result.jsonError);
+            if (!loaded)
+            {
+                if (target == nullptr)   // IMPORTSQL FILE prints its own IMPORT: REFUSED
+                    std::cout << delimiter_label(delim) << ": REFUSED -- " << result.jsonError << "\n";
+                result.ok = false;
+                return result;
+            }
+            feed.json = result.json.get();
+        }
+        else
+        {
+            feed.delimited = &reader;
+        }
+
+        std::size_t headerLineNumber = 0;
+        if (!feed.header(result.headers, headerLineNumber))
         {
             std::cout << "File is empty: " << filePath << "\n";
             result.ok = false;
             return result;
         }
 
-        strip_trailing_cr(headerLine);
-
-        result.headers = split_simple(headerLine, delim);
         result.headerColumnCount = result.headers.size();
         result.expectedColumns = result.headers.size();
 
@@ -441,18 +1239,11 @@ namespace
             result.ok = false;
         }
 
-        std::string line;
+        std::vector<std::string> fields;
         std::size_t lineNumber = 1;
 
-        while (std::getline(in, line))
+        while (feed.next(fields, lineNumber))
         {
-            ++lineNumber;
-            strip_trailing_cr(line);
-
-            if (line.empty())
-                continue;
-
-            const std::vector<std::string> fields = split_simple(line, delim);
             ++result.rowsChecked;
 
             if (fields.size() != result.expectedColumns)
@@ -473,6 +1264,17 @@ namespace
                 update_profile(result.profiles[i], fields[i]);
             }
         }
+
+        // GeoJSON (ruling G-a): the geometry is a memo however short it is
+        // (a Point is ~40 bytes), so the profile proposes M for GEOMETRY.
+        if ((delim == 'G' || delim == 'S') && target == nullptr)
+            for (std::size_t i = 0; i < result.headers.size() && i < result.profiles.size(); ++i)
+                if (result.headers[i] == "GEOMETRY")
+                {
+                    result.profiles[i].sawLineBreak = true;
+                    result.profiles[i].seenText = true;
+                    result.profiles[i].sawAnyNonEmpty = true;
+                }
 
         return result;
     }
@@ -524,6 +1326,7 @@ namespace
                               std::optional<std::string>* nullToken = nullptr)
     {
         char delim = '|';
+        g_sqlite_table.clear();
 
         std::string kw;
         while (iss >> kw)
@@ -535,6 +1338,36 @@ namespace
                 iss >> delimName;
                 if (!delimName.empty())
                     delim = detect_delimiter_from_name(delimName);
+            }
+            else if (upperKw == "FORMAT")
+            {
+                // AIF-206 M2: FORMAT JSON | NDJSON (and CSV / PIPE / TAB, the
+                // DELIM spellings). An unknown name keeps the default.
+                std::string fmt;
+                iss >> fmt;
+                const std::string f = normalize_field_name(fmt);
+                if (f == "JSON") delim = 'J';
+                else if (f == "NDJSON" || f == "JSONL") delim = 'N';
+                else if (f == "GEOJSON") delim = 'G';                     // AIF-206 M4
+                else if (f == "GEOJSONSEQ" || f == "GEOJSONL") delim = 'S';
+                else if (f == "CSV") delim = ',';
+                else if (f == "PIPE") delim = '|';
+                else if (f == "TAB" || f == "TSV") delim = '\t';
+                else if (f == "SQLITE")
+                {
+                    // AIF-206 M3 S3: FORMAT SQLITE TABLE <name>.
+                    delim = 'Q';
+                    std::string tableKw;
+                    if (iss >> tableKw && normalize_field_name(tableKw) == "TABLE")
+                    {
+                        std::string name;
+                        iss >> name;
+                        if (name.size() >= 2 && (name.front() == '"' || name.front() == '\'') &&
+                            name.back() == name.front())
+                            name = name.substr(1, name.size() - 2);
+                        g_sqlite_table = name;
+                    }
+                }
             }
             else if (upperKw == "NULL" && nullToken != nullptr)
             {
@@ -712,7 +1545,53 @@ namespace
             return;
         }
 
-        const ValidateResult scan = run_profile_scan(filePath, delim, nullToken);
+        // FORMAT JSON / NDJSON (AIF-206): JSON has its own null, so the NULL AS
+        // option is for delimited text only; keys map to the open table.
+        if (is_json_format(delim))
+        {
+            if (nullToken != nullptr)
+            {
+                std::cout << "IMPORT: REFUSED\n";
+                std::cout << "  NULL AS is for delimited text; " << delimiter_label(delim)
+                          << " writes null itself. Nothing was imported.\n";
+                return;
+            }
+            nullToken = &kJsonNull;
+        }
+
+        ValidateResult scan = run_profile_scan(filePath, delim, nullToken,
+                                               is_json_format(delim) ? &area.fields() : nullptr);
+
+        if (!scan.jsonError.empty())
+        {
+            std::cout << "IMPORT: REFUSED\n";
+            std::cout << "  " << scan.jsonError << ". Nothing was imported.\n";
+            return;
+        }
+
+        // FORMAT SQLITE, ruling S-c (AIF-206 M3): a SQLite NULL aimed at a
+        // field not declared NULL is stored blank, as an empty CSV cell is,
+        // and counted -- not refused as a JSON null is. SQLite has NULL in
+        // every column by default; refusing would make most real databases
+        // unloadable into a classic table.
+        if (delim == 'Q' && scan.json)
+        {
+            std::uint64_t blanked = 0;
+            const std::size_t nf = area.fields().size();
+            for (auto& row : scan.json->rows)
+                for (std::size_t c = 0; c < row.size() && c < nf; ++c)
+                    if (row[c] == kJsonNull && !area.fieldIsNullable(static_cast<int>(c + 1)))
+                    {
+                        row[c].clear();
+                        ++blanked;
+                    }
+            for (std::size_t c = 0; c < scan.nullTokenCells.size() && c < nf; ++c)
+                if (!area.fieldIsNullable(static_cast<int>(c + 1)))
+                    scan.nullTokenCells[c] = 0;
+            if (blanked > 0)
+                std::cout << "  NULL stored as blank: " << blanked
+                          << " (fields not declared NULL; ruling S-c)\n";
+        }
 
         if (scan.headers.empty())
             return;
@@ -742,8 +1621,15 @@ namespace
             return;
         }
 
-        std::string line;
-        if (!std::getline(in, line))
+        DelimitedReader reader{in, delim};
+        RowFeed feed;
+        if (scan.json)
+            feed.json = scan.json.get();     // parsed once, by the scan
+        else
+            feed.delimited = &reader;
+        std::vector<std::string> headerCells;
+        std::size_t headerLineNumber = 0;
+        if (!feed.header(headerCells, headerLineNumber))
         {
             std::cout << "File is empty: " << filePath << "\n";
             return;
@@ -864,16 +1750,9 @@ namespace
         }
 
         std::size_t lineNumber = 1;
-        while (std::getline(in, line))
+        std::vector<std::string> fields;
+        while (feed.next(fields, lineNumber))
         {
-            ++lineNumber;
-            strip_trailing_cr(line);
-
-            if (line.empty())
-                continue;
-
-            const std::vector<std::string> fields = split_simple(line, delim);
-
             if (fields.size() != scan.expectedColumns)
             {
                 std::cout << "IMPORT: FAILED\n";
@@ -911,7 +1790,16 @@ namespace
 
                 std::string value;
                 std::string error;
-                if (!convert_field_value(fields[i], scan.profiles[i], value, error))
+                if (t == 'C' || t == 'V' || t == 'M')
+                {
+                    // A text field stores the feed's text as written (2026-12-11, found by the
+                    // TPC-DS-derived bundle). The column profile guesses a type from the values
+                    // alone, and a column holding only Y and N profiles as logical: converting by
+                    // that guess stored 'T'/'F' in a C(1) field, so WHERE x = 'N' matched nothing.
+                    // Width and the other field rules are still checked by the store gate below.
+                    value = fields[i];
+                }
+                else if (!convert_field_value(fields[i], scan.profiles[i], value, error))
                 {
                     refuse(error);
                     return;
@@ -970,67 +1858,174 @@ namespace
             plan.push_back(std::move(row));
         }
 
+        // A MEMO COLUMN NEEDS AN ATTACHED MEMO STORE (AIF-206, 2026-12-16).
+        // Measured: DDL CREATE ... SEED CSV opened its new table without the
+        // memo attach USE does, so the first memo cell failed in pass two
+        // ("memo backend not attached after 0 row(s) were written") and left
+        // a blank row behind. Refuse here, before the first append.
+        {
+            bool memo_column = false;
+            for (std::size_t i = 0; i < scan.expectedColumns && i < area.fields().size(); ++i)
+            {
+                const char ft = static_cast<char>(std::toupper(
+                    static_cast<unsigned char>(area.fields()[i].type)));
+                if (ft == 'M') { memo_column = true; break; }
+            }
+            if (memo_column && !plan.empty() &&
+                dottalk::cli::memo_field_store::memo_store_for_area(area) == nullptr)
+            {
+                std::cout << "IMPORT: REFUSED\n";
+                std::cout << "  The table has a memo column but no memo store is attached"
+                             " (open it with USE). Nothing was imported.\n";
+                return;
+            }
+        }
+
         // PASS TWO: append. Every cell already passed every gate, so what can
         // still fail here is the disk or the index, and both are reported.
         std::size_t importedRows = 0;
         std::size_t indexMisses = 0;
-        for (const PlannedRow& row : plan)
+
+        // PASS TWO goes through the one row writer (cli/bulk_rows.hpp,
+        // bulk-write lane PR 2, 2026-12-14 PT). OI-088 (2026-12-12) measured
+        // the per-row loop at about eight seeks, writes and flushes a row (0.8 ms
+        // a row on Windows, 201 of 212 s of a TPC-E-derived build); the sink's
+        // bulk path writes 4 MiB chunks of byte-identical rows instead
+        // (dottalkpp_bulk_append_identical_test). The sink stays per-row when
+        // DOTTALK_BULK=0 (DOTTALK_IMPORTSQL_BULK=0 still works), when an index
+        // is attached, when the table has a memo field (IMPORTSQL may write
+        // memo text), and -- the IMPORTSQL-specific case below -- when a key
+        // field the generator would mint lies beyond the imported columns.
+        //
+        // MINT AT THE LAST NANOSECOND (per-row path). The per-row append is
+        // dottalk_append_blank_raw_locked(): it appends under the fence this
+        // command already holds (borrowed, not retaken) and runs the key
+        // generator APPEND uses, so a stamped key field beyond the imported
+        // columns comes out minted rather than blank -- a stamped blank can
+        // never be filled. The generator scans the table per append; ruling
+        // B-d replaces that scan with a counter in a later PR.
+        cli::bulk::Options sink_opts;
+        sink_opts.legacy_switch = "DOTTALK_IMPORTSQL_BULK";
+        sink_opts.writes_memo_payloads = true;
         {
-            // MINT AT THE LAST NANOSECOND. dottalk_append_blank_raw_locked()
-            // appends under the fence this loop already holds (the lock is
-            // borrowed, not retaken) and runs the same key generator APPEND
-            // uses, so a stamped key field beyond the imported columns comes
-            // out minted rather than blank -- a stamped blank can never be
-            // filled, which is the state this line exists to prevent. The
-            // generator scans the table per append; a bulk import pays that
-            // scan per row, and correct-and-slow beats fast-and-blank here
-            // for the same reason it does in append_support.cpp.
-            std::uint32_t import_rn = 0;
-            if (!dottalk_append_blank_raw_locked(area, import_rn))
+            std::vector<std::string> minters;
+            bool minters_known = true;
+            try { minters = unique_reg::list_unique_fields(area); }
+            catch (...) { minters_known = false; }
+            minters.push_back("SID");
+            std::string uncovered;
+            for (const std::string& name : minters)
+            {
+                for (std::size_t i = scan.expectedColumns; uncovered.empty() && i < nf; ++i)
+                {
+                    std::string a = area.fields()[i].name, b = name;
+                    for (char& c : a) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+                    for (char& c : b) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+                    if (a == b) uncovered = a;
+                }
+                if (!uncovered.empty()) break;
+            }
+            if (!minters_known)
+            {
+                sink_opts.force_per_row = true;
+                sink_opts.force_reason = "the key-field registry could not be read";
+            }
+            else if (!uncovered.empty())
+            {
+                sink_opts.force_per_row = true;
+                sink_opts.force_reason = "key field " + uncovered +
+                                         " is not imported and must be minted per row";
+            }
+        }
+        sink_opts.per_row_append = [](xbase::DbArea& a) {
+            std::uint32_t rn = 0;
+            return dottalk_append_blank_raw_locked(a, rn);
+        };
+        // The raw append and writeCurrent() run no index hooks; put each row's
+        // keys into every attached tag (cli/import_index.hpp).
+        sink_opts.per_row_after_write = [](xbase::DbArea& a) {
+            return cli::importidx::index_appended_row(a);
+        };
+
+        if (!plan.empty())
+        {
+            const std::uint64_t before = area.recCount64();
+            cli::bulk::RowSink sink(area, std::move(sink_opts));
+            const bool bulk = sink.path() == cli::bulk::Path::Bulk;
+            if (!sink.ok())
             {
                 std::cout << "IMPORT: FAILED\n";
-                std::cout << "  Line " << row.lineNumber
-                          << ": appendBlank() failed after " << importedRows
-                          << " row(s) were written\n";
+                std::cout << "  Could not start the " << sink.path_name()
+                          << " write; nothing was written\n";
                 return;
             }
-
-            for (std::size_t i = 0; i < row.values.size(); ++i)
+            auto written = [&]() -> std::uint64_t {
+                return bulk ? area.recCount64() - before : sink.rows();
+            };
+            for (const PlannedRow& row : plan)
             {
-                if (row.is_null[i])
+                if (!sink.stage())
                 {
-                    if (!area.setFieldNull(static_cast<int>(i + 1), true))
-                    {
-                        std::cout << "IMPORT: FAILED\n";
-                        std::cout << "  Line " << row.lineNumber
-                                  << ", column " << (i + 1)
-                                  << " (" << scan.normalizedHeaders[i] << "): NULL not stored\n";
-                        return;
-                    }
-                    continue;
-                }
-                if (!area.set(static_cast<int>(i + 1), row.values[i]))
-                {
+                    (void)sink.finish();
                     std::cout << "IMPORT: FAILED\n";
                     std::cout << "  Line " << row.lineNumber
-                              << ", column " << (i + 1)
-                              << " (" << scan.normalizedHeaders[i] << "): set() failed\n";
+                              << (bulk ? ": bulk write failed" : ": appendBlank() failed")
+                              << " after " << written() << " row(s) were written\n";
+                    return;
+                }
+                for (std::size_t i = 0; i < row.values.size(); ++i)
+                {
+                    // MEMO TEXT GOES TO THE MEMO STORE (AIF-206, 2026-12-15 PT).
+                    // sink.set() put the cell's TEXT into an x64 memo's 8-byte
+                    // object-id slot, so every memo came back empty while the
+                    // command reported "Rows imported" and "writes memo text"
+                    // (measured on Linux at b92440a, also on the build before
+                    // the quoted-CSV change). store_user_value() is the call
+                    // IMPORT makes: it writes the text into the .dtx and the
+                    // object id into the slot, and passes every other field
+                    // straight to set(), which is all sink.set() did. A memo
+                    // forces the per-row path (bulk_rows.hpp), so the bulk
+                    // chunk never sees it.
+                    std::string store_err;
+                    const bool ok = row.is_null[i]
+                        ? sink.set_null(static_cast<int>(i + 1))
+                        : dottalk::cli::memo_field_store::store_user_value(
+                              area, static_cast<int>(i + 1), row.values[i], store_err);
+                    if (!ok)
+                    {
+                        (void)sink.finish();
+                        std::cout << "IMPORT: FAILED\n";
+                        std::cout << "  Line " << row.lineNumber << ", column " << (i + 1)
+                                  << " (" << scan.normalizedHeaders[i] << "): "
+                                  << (row.is_null[i] ? "NULL not stored"
+                                      : (store_err.empty() ? std::string("set() failed") : store_err))
+                                  << " after " << written() << " row(s) were written\n";
+                        return;
+                    }
+                }
+                if (!sink.commit())
+                {
+                    (void)sink.finish();
+                    std::cout << "IMPORT: FAILED\n";
+                    std::cout << "  Line " << row.lineNumber
+                              << (bulk ? ": bulk write failed" : ": writeCurrent() failed")
+                              << " after " << written() << " row(s) were written\n";
                     return;
                 }
             }
-
-            if (!area.writeCurrent())
+            if (!sink.finish())
             {
                 std::cout << "IMPORT: FAILED\n";
-                std::cout << "  Line " << row.lineNumber
-                          << ": writeCurrent() failed\n";
+                std::cout << "  Final bulk write failed after " << written()
+                          << " row(s) were written\n";
                 return;
             }
-
-            // The raw append and writeCurrent() run no index hooks; put this
-            // row's keys into every attached tag (cli/import_index.hpp).
-            if (!cli::importidx::index_appended_row(area)) ++indexMisses;
-            ++importedRows;
+            importedRows = static_cast<std::size_t>(written());
+            indexMisses = static_cast<std::size_t>(sink.index_misses());
+            // Which path wrote the rows, and why when it was not the bulk one.
+            std::cout << "IMPORT: write path " << sink.path_name();
+            if (!bulk) std::cout << " (" << sink.why_per_row() << ")";
+            std::cout << "\n";
         }
 
         if (indexMisses > 0)
@@ -1046,6 +2041,7 @@ namespace
         std::cout << "\n";
         std::cout << "IMPORT: OK\n";
         std::cout << "  Rows imported: " << importedRows << "\n";
+        g_importsql_last_file_ok = true;
     }
 }
 
@@ -1058,7 +2054,10 @@ static void print_importsql_usage_contract()
         << "  IMPORTSQL VALIDATE <file> [DELIM PIPE|TAB|COMMA]\n"
         << "  IMPORTSQL SCHEMA <file> [DELIM PIPE|TAB|COMMA]\n"
         << "  IMPORTSQL CREATE <file> TO <table> [DELIM PIPE|TAB|COMMA]\n"
-        << "  IMPORTSQL FILE <file> TO <table> [DELIM PIPE|TAB|COMMA] [NULL AS <token>]\n"
+        << "  IMPORTSQL FILE <file> TO <table> [DELIM PIPE|TAB|COMMA | FORMAT JSON|NDJSON] [NULL AS <token>]\n"
+        << "  IMPORTSQL FILE <db> TO <table> FORMAT SQLITE TABLE <sqlite-table>\n"
+        << "  IMPORTSQL FILE <file> TO <table> FORMAT GEOJSON|GEOJSONSEQ\n"
+        << "  IMPORTSQL SCHEMA <file> FORMAT JSON|NDJSON|GEOJSON|GEOJSONSEQ\n"
         << "  IMPORTSQL MAP <subcommand> <mapfile>\n"
         << "Examples:\n"
         << "  IMPORTSQL PREVIEW data\\students.psv\n"
@@ -1069,6 +2068,18 @@ static void print_importsql_usage_contract()
         << "  - IMPORTSQL USAGE returns before file or table work.\n"
         << "  - PREVIEW/VALIDATE/SCHEMA read input files.\n"
         << "  - CREATE/FILE may create tables and import records.\n"
+        << "  - FORMAT SQLITE TABLE <t> reads one SQLite table read-only; columns map to\n"
+        << "    fields by name as JSON keys do; BLOB refused; NULL into a field not\n"
+        << "    declared NULL is stored blank and counted.\n"
+        << "  - FORMAT JSON (one array of flat objects) or NDJSON (one object per line)\n"
+        << "    maps keys to fields by name; an unknown key, a nested value, a value of\n"
+        << "    the wrong JSON type and null into a non-NULL field are refused.\n"
+        << "  - FORMAT GEOJSON (a FeatureCollection or one Feature, RFC 7946) or\n"
+        << "    GEOJSONSEQ (one Feature per line, RFC 8142): one feature is one row;\n"
+        << "    flat properties by key, the feature id into ID, the geometry as its\n"
+        << "    own GeoJSON text in memo GEOMETRY (null geometry is NULL). WGS84 only;\n"
+        << "    nested properties, other crs, open rings, bad positions and extra\n"
+        << "    members are refused; bbox is not stored.\n"
         << "  - FILE never imports into a declared PRIMARY key: an import whose\n"
         << "    columns would land on it is refused before the first row, and a\n"
         << "    key field beyond the imported columns is minted at append.\n"
@@ -1095,8 +2106,14 @@ static bool import_export_sql_usage_token_contract(std::string tok)
         [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
     return tok == "USAGE" || tok == "HELP" || tok == "?";
 }
+bool importsql_last_file_ok()
+{
+    return g_importsql_last_file_ok;
+}
+
 void cmd_IMPORTSQL(xbase::DbArea& area, std::istringstream& iss)
 {
+    g_importsql_last_file_ok = false;
     // IMPORTSQL_USAGE_CONTRACT_BRANCH
     {
         const std::streampos usage_pos = iss.tellg();
@@ -1133,7 +2150,7 @@ void cmd_IMPORTSQL(xbase::DbArea& area, std::istringstream& iss)
         std::cout << "  IMPORTSQL VALIDATE <file> [DELIM PIPE|TAB|COMMA]\n";
         std::cout << "  IMPORTSQL SCHEMA <file> [DELIM PIPE|TAB|COMMA]\n";
         std::cout << "  IMPORTSQL CREATE <file> TO <table> [DELIM PIPE|TAB|COMMA]\n";
-        std::cout << "  IMPORTSQL FILE <file> TO <table> [DELIM PIPE|TAB|COMMA] [NULL AS <token>]\n";
+        std::cout << "  IMPORTSQL FILE <file> TO <table> [DELIM PIPE|TAB|COMMA | FORMAT JSON|NDJSON] [NULL AS <token>]\n";
         std::cout << "  IMPORTSQL MAP <subcommand> <mapfile>\n";
         return;
     }
@@ -1150,7 +2167,7 @@ void cmd_IMPORTSQL(xbase::DbArea& area, std::istringstream& iss)
             std::cout << "  IMPORTSQL VALIDATE <file> [DELIM PIPE|TAB|COMMA]\n";
             std::cout << "  IMPORTSQL SCHEMA <file> [DELIM PIPE|TAB|COMMA]\n";
             std::cout << "  IMPORTSQL CREATE <file> TO <table> [DELIM PIPE|TAB|COMMA]\n";
-            std::cout << "  IMPORTSQL FILE <file> TO <table> [DELIM PIPE|TAB|COMMA] [NULL AS <token>]\n";
+            std::cout << "  IMPORTSQL FILE <file> TO <table> [DELIM PIPE|TAB|COMMA | FORMAT JSON|NDJSON] [NULL AS <token>]\n";
             std::cout << "  IMPORTSQL MAP <subcommand> <mapfile>\n";
             return;
         }

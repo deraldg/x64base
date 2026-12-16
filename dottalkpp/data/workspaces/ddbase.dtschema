@@ -1,4 +1,5 @@
-DTSHEMA 2
+DTSCHEMA 4
+KIND DEFINITION
 
 AREA 0 | dbf=DDARTIF.dbf   | index=ddartif.cdx   | indextype=CDX | tag=ARTID    | alias=DDARTIF
 AREA 1 | dbf=DDATTR.dbf    | index=ddattr.cdx    | indextype=CDX | tag=ATTRNAME | alias=DDATTR

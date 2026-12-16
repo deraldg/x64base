@@ -27,7 +27,10 @@ def main():
         schema = data / 'workspaces' / definition
         body = schema.read_text(encoding='utf-8')
         names = re.findall(r'^AREA\s+\d+\s*\|\s*dbf=([^|\r\n]+)', body, re.MULTILINE)
-        assert len(names) == expected and body.startswith('DTSHEMA 2'), definition
+        # DTSCHEMA 4 (owner 2026-12-13): shipped definitions say DTSCHEMA 4 +
+        # KIND DEFINITION; the old DTSHEMA 2 spelling is still accepted.
+        assert len(names) == expected and (body.startswith('DTSCHEMA 4\nKIND DEFINITION\n')
+                                           or body.startswith('DTSHEMA 2')), definition
         stems = {Path(name.strip()).stem.lower() for name in names}
         source_tables = {p.name.lower(): p for p in tables.iterdir() if p.is_file()}
         assert all(name.strip().lower() in source_tables for name in names)

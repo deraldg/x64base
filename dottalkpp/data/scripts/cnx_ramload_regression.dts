@@ -1,0 +1,69 @@
+* cnx_ramload_regression.dts -- CNX_RAMLOAD (2026-12-14, owner "yes" to the
+* RAM-posture reattach fix).
+*
+* A workspace saved from RAM (VDISK) tables used to come back WITHOUT its CNX
+* order: WORKSPACE LOAD asked std::filesystem whether the index existed, the
+* in-process ramfs is invisible to it, and the index was skipped without a
+* word. The order returned only at the next SET ORDER, and edits made before
+* that were not indexed. The loader now asks ramfs for RAM paths.
+*
+* GRADED (CnxRamLoadV1): five exact true markers, read straight after LOAD with
+* NO SET ORDER in between -- the order is LNAME (RL_T1 GO TOP lands on "A",
+* RL_T2 GO BOTTOM on "C"), an APPEND is placed by the live index (RL_T3), the
+* table has its rows (RL_G0) -- and, after a CLOSE and reopen in RAM, the
+* appended row is still first (RL_T4, the CNX saved into ramfs). Transcript:
+* the area loads pinned BPTREE (B-j could not pin a RAM area before: no
+* backend was attached) and no "index not attached" warning appears.
+* Measured before the fix (2026-12-14, Linux): RL_T1..T4 false, no pin; G0 true.
+* RAM only; VDISK UNMOUNT at both ends; mints no catalog row; leaves
+* SET INDEXENGINE at SORTED. RESIDUE: DATA/tmp/rl_ram.dtschema.
+
+SET ECHO OFF
+STOP_ON_ERROR OFF
+DO mem
+VDISK UNMOUNT
+DO mem
+WORKSPACE CLOSE
+FORMULA "CNX-RAMLOAD-BEGIN"
+SET INDEXENGINE TO BPTREE
+CREATE X64 RLA (RID N(6), LNAME C(12))
+APPEND
+REPLACE RID WITH 1
+REPLACE LNAME WITH "C"
+APPEND
+REPLACE RID WITH 2
+REPLACE LNAME WITH "A"
+APPEND
+REPLACE RID WITH 3
+REPLACE LNAME WITH "B"
+CNX CREATE
+CNX ADDTAG LNAME
+REBUILD
+SET CNX
+SET ORDER TAG LNAME
+WORKSPACE SAVE tmp/rl_ram
+SET INDEXENGINE TO SORTED
+WORKSPACE CLOSE
+WORKSPACE LOAD tmp/rl_ram
+SELECT RLA
+FORMULA "RL-LOADED"
+SET INDEXENGINE
+? "RL_G0_rows_loaded:" + (RECCOUNT() = 3)
+GO TOP
+? "RL_T1_top_is_A_without_set_order:" + (RID = 2)
+GO BOTTOM
+? "RL_T2_bottom_is_C:" + (RID = 1)
+APPEND
+REPLACE RID WITH 4
+REPLACE LNAME WITH "0"
+GO TOP
+? "RL_T3_append_placed_by_live_index:" + (RID = 4)
+CLOSE ALL
+USE RLA
+SET CNX
+SET ORDER TAG LNAME
+GO TOP
+? "RL_T4_append_survived_reopen:" + (RID = 4)
+CLOSE ALL
+VDISK UNMOUNT
+FORMULA "CNX-RAMLOAD-END"

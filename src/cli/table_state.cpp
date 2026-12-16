@@ -363,6 +363,7 @@ void clear_journal_state(int area0) {
     j.change_count = 0;
     j.prepared = false;
     j.decided = false;
+    j.commit_marked = false;
 
     // Deliberately do not force mode back to RamOnly. Mode is a user/session
     // setting; COMMIT/ROLLBACK should close or clear journal state without
@@ -845,6 +846,7 @@ bool journal_note_buffer_on(int area0, const std::string& table_name, JournalOpe
     // undeletable.
     j.prepared = false;
     j.decided  = false;
+    j.commit_marked = false;
     j.open = true;
     return true;
 }
@@ -974,7 +976,10 @@ bool journal_begin_commit(int area0) {
     if (j.prepared) return false;
     const std::string marker = "C " + std::to_string(j.change_count) + "\n";
     if (std::fwrite(marker.data(), 1, marker.size(), j.fp) != marker.size()) return false;
-    return wal_durable_sync(j.fp);
+    if (!wal_durable_sync(j.fp)) return false;
+    // SET LAST, AFTER THE FSYNC, for the reason `prepared` is.
+    j.commit_marked = true;
+    return true;
 }
 
 // Write-ahead for ONE MEMBER OF A GROUP (AIF-160). Appends `P <group-key>
@@ -1075,7 +1080,10 @@ bool journal_is_prepared(int area0) {
 bool journal_note_decided(int area0) {
     if (!in_range(area0)) return false;
     auto& j = state_store()[area0].journal;
-    if (!j.prepared) return false;   // nothing was prepared; nothing to own
+    // A durable P, or -- for a one-member group committed one-phase -- a
+    // durable C. Either way recovery replays this log, so teardown must not
+    // delete it.
+    if (!j.prepared && !j.commit_marked) return false;   // nothing to own
     j.decided = true;
     return true;
 }
@@ -1738,7 +1746,7 @@ bool apply_staged_field(xbase::DbArea& area, int field1,
 std::uint64_t TableBuffer::add_change(std::uint64_t recno, std::uint64_t flags,
                                       const std::uint64_t* source_field_bits,
                                       int field1, const std::string& new_value,
-                                      bool make_null) {
+                                      bool make_null, bool capacity_prechecked) {
     // CAPACITY COUNTS RECORDS, NOT WRITES (WM-4a, AIF-177). A write to a record
     // the buffer already holds consumes no capacity, in either mode: in
     // snapshot mode it merges into that record's entry, and in history mode it
@@ -1746,8 +1754,10 @@ std::uint64_t TableBuffer::add_change(std::uint64_t recno, std::uint64_t flags,
     // meant history mode refused the 10001st REPLACE of ONE record. The
     // distinct-record count is only taken when the entry count is already at
     // the limit, so the common path stays O(log n).
+    // capacity_prechecked: the caller proved the whole batch fits (see the
+    // header); re-counting records here per call made a large batch O(n^2).
     const bool known_record = changes.find(recno) != changes.end();
-    if (!known_record && changes.size() >= kMaxChanges) {
+    if (!capacity_prechecked && !known_record && changes.size() >= kMaxChanges) {
         if (record_count() >= kMaxChanges) {
             std::cout << "Warning: TableBuffer max changes reached (" << kMaxChanges << ").";
             return 0;

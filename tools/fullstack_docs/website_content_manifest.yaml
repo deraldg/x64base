@@ -15,7 +15,7 @@ candidate_feeds:
 generated_at: "2026-12-07"
 spine: simplex_duplex_direction_gates   # S-impl | S-rep | D-man | WO
 site_root: x64base-site/content
-totals: {generated: 8, derived: 41, maintained: 78, maintained_current: 9, reported: 5, static: 20, total: 161, app_routes: 17}
+totals: {generated: 8, derived: 41, maintained: 80, maintained_current: 9, reported: 4, static: 20, total: 162, app_routes: 17}
 publication_check:
   runner: tools/fullstack_docs/website_matrix_check.py
   required_gates:
@@ -53,7 +53,7 @@ app_routes:
   - {path: news/announcements, class: maintained_current, generator: tools/fullstack_docs/draft_news_milestones.py, source: "site:content/news/announcements; site:content/news/milestones.json (working log)"}
   - {path: news/press-releases, class: static}
   - {path: products, class: derived, generator: "site:app/products/page.tsx (walks content/products/*.mdx at build)", source: "site:content/products"}
-  - {path: schemas, class: maintained, source: "labtalk/registries; docs/database"}
+  - {path: schemas, class: maintained, source: "labtalk/registries; labtalk/registries/test_schemas_v1.json (test and benchmark schemas, measured by tools/fullstack_docs/measure_test_schemas.py); docs/database"}
   - {path: search, class: generated, generator: "site build (pagefind index)", source: "every published page"}
 # Generated HTML staged into the site's public/ tree (not MDX, not page.tsx), so
 # neither inventory above sees them. Added 2026-12-10 on owner request: the /AI/
@@ -145,8 +145,11 @@ classes:
           - bindings/odbc/RELEASE_NOTES.md
           - docs/manuals/user/odbc.md
       # Added 2026-12-10 (AIF-188): placeholder product page; fills in after the talk rulings.
+      # 2026-12-14: the page now documents the shipped TALK command (AIF-192), so the
+      # command and its usage header lead; the RFC stays as background for the vocabulary.
       - path: products/talk
         contract:
+          - src/cli/cmd_talk.cpp
           - docs/maintenance/HOUSE_TALK_CONCEPT_RFC_V1.md
       # Added 2026-12-07 (AIF-033 M2): the SET family split into six topic pages.
       - path: docs/dottalk/set-control-and-diagnostics
@@ -208,6 +211,7 @@ classes:
       - docs/engine/acid-and-glass-box
       - docs/engine/dbf-flavors-and-indexes
       - docs/engine/indexing-rules
+      - docs/engine/pinocchio-benchmarks   # moved from reported 2026-12-11 (Derald: scorecard is maintained; re-checked every full-stack push via site freshness contract pinocchio-scorecard-review)
       - docs/engine/regression-and-proof-testing
       - docs/engine/runtime-footprint
       - docs/engine/xbase-ecosystem-context
@@ -228,6 +232,7 @@ classes:
       - docs/labtalk/education-features
       - docs/labtalk/examples
       - docs/labtalk/lessons
+      - docs/labtalk/lms-connectors
       - docs/labtalk/lms-integration-lane
       - docs/labtalk/non-profit-guide
       - docs/labtalk/overview
@@ -288,7 +293,6 @@ classes:
     rule: "append snapshot + provenance; never overwrite prior rows"
     proof_default: generated-reviewed
     pages:
-      - docs/engine/pinocchio-benchmarks
       - docs/dev/historical-family-tree
       - docs/dev/historical-source-lineage
       - docs/labtalk/runtime-evidence
