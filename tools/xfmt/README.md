@@ -66,8 +66,13 @@ Python adds only what the engine does not do:
     python -m tools.xfmt json-out <table.dbf> <out.json|.ndjson> [--format JSON|NDJSON]
                                   [--original-names]
 
-Self-checks (temp folders only): `python -m tools.xfmt.test_xfmt_csv` (XF_T1 .. XF_T9) and
-`python -m tools.xfmt.test_xfmt_json` (XJ_T1 .. XJ_T7).
+    python -m tools.xfmt sqlite-in  <db.sqlite> --source-table <t> --table <NAME> --dest <folder>
+                                    [--schema <schema.json>] [--overwrite]
+    python -m tools.xfmt sqlite-out <table.dbf> <db.sqlite> --table <t> [--replace]
+
+Self-checks (temp folders only): `python -m tools.xfmt.test_xfmt_csv` (XF_T1 .. XF_T9),
+`python -m tools.xfmt.test_xfmt_json` (XJ_T1 .. XJ_T7) and `python -m tools.xfmt.test_xfmt_sqlite`
+(XS_T1 .. XS_T9).
 
 ## JSON and NDJSON (M2)
 
@@ -100,6 +105,37 @@ A read-back record equals the source record when every field passes its rule:
 8. **Structure.** Key order, white space and the array/one-per-line form are not kept. Keys are
    matched through `source_name`; without `--original-names` the read-back keys are the x64 field
    names.
+
+## SQLite (M3)
+
+The engine reads and writes SQLite itself (AIF-206 section 4a, rulings S-a..S-f, 2026-12-16 PT):
+`DDL SCHEMA FROM SQLITE <db> TABLE <t> TO <schema.json>` (the declared-type rule),
+`IMPORTSQL FILE <db> TO <T> FORMAT SQLITE TABLE <t>`, `DDL CREATE ... SEED SQLITE <db> TABLE <t>`
+and `EXPORT TO <db> SQLITE TABLE <t> [REPLACE]`. One table per command. sqlite-in copies the
+database into staging (so the oracle and the engine read the same bytes), lets the engine write the
+schema and load it, reads it back with `EXPORT ... NDJSON`, and checks every row against Python's own
+`sqlite3` module opened read-only. sqlite-out exports into a staging database first, checks it the
+same way against the table's NDJSON, and only then publishes: a new file is moved into place; an
+existing database gets the table from a second engine EXPORT (one transaction, all or nothing).
+
+## SQLite equivalence rule, version 1
+
+A read-back row equals the SQLite row when every column passes its rule (columns are matched
+to fields through `source_name`, normalized like a CSV header):
+
+1. **NULL** reads back as `null` in a field declared NULL. In a field not declared NULL it is
+   stored blank (ruling S-c) and reads back blank.
+2. **Text into C / M.** C drops trailing spaces; M must match exactly.
+3. **Empty text into a number, date, logical or datetime** reads back blank.
+4. **Numbers.** Equal by exact value: `12.5` = `12.50`, but `12.5` stored as `13` in an N(4,0)
+   is a mismatch (narrowing is refused, nothing published). B compares as a double.
+5. **L.** 1/0 (or true/false, yes/no, T/F, Y/N) read back as true/false.
+6. **D.** ISO `YYYY-MM-DD`, read back the same.
+7. **T.** An ISO datetime; a zone offset is converted to UTC, as the engine stores it
+   (`2009-01-01 10:20:30+02:00` reads back `20090101082030`).
+8. **BLOB** is refused by the engine (ruling S-b).
+Out direction (sqlite-out): the same rules, with the x64 table as the source; a blank number,
+date, logical or datetime is SQL NULL there (ruling S-c).
 
 ## CSV equivalence rule (F-d), version 1
 
