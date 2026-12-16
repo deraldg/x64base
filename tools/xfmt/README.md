@@ -12,10 +12,24 @@ This was the owner's ruling on 2026-12-15 PT ("you know we have csv support").
 | Step | Engine command |
 | --- | --- |
 | profile a CSV, propose a schema | `IMPORTSQL SCHEMA <src> DELIM COMMA` |
-| create the table | `DDL CREATE DBF X64 <stage>\<T>.dbf FROM <schema.json>` |
-| load it | `IMPORTSQL FILE <src> TO <T> DELIM COMMA` (quoted CSV, memo text) |
+| create and load, record provenance | `DDL CREATE DBF X64 <stage>\<T>.dbf FROM <schema.json> SEED CSV <src> EMIT SIDECARS` (SEED CSV runs `IMPORTSQL FILE ... DELIM COMMA`: quoted CSV, memo text) |
 | read it back | `EXPORT TO <file> MEMO TEXT` (block reads through RowSource) |
-| catalog rows | `IMPORT` into FMTMAP / FMTSRC, created by DDL from `schemas/` |
+
+The owner's follow-up the same evening was "ddl" and "why are you not dogfooding our own
+system": the first M1 built its own CREATE + load steps and two catalog tables (FMTMAP,
+FMTSRC) for facts DDL already has a place for. They were retired on 2026-12-16 (PR 291 added
+the two DDL pieces that were missing). Where a table came from now lives in the DDL sidecars
+EMIT SIDECARS writes beside it:
+
+| Sidecar | What it holds |
+| --- | --- |
+| `<T>.ddl.json` | the fields, each with `source_name` = its header in the source file |
+| `<T>.load.json` | `source{}`: path, `sha256`, `bytes`; `result{}`: `rows_written` |
+| `<T>.schema.copy.json` | the schema_json_v1 the table was built from |
+| `<T>.indexes.json` | declared indexes (metadata only) |
+
+`<T>.load.json` `schema.path` names the run's staging schema, which is removed after a
+successful run; `<T>.schema.copy.json` is the kept copy.
 
 Python adds only what the engine does not do:
 
@@ -26,10 +40,11 @@ Python adds only what the engine does not do:
   keeps its staging folder for inspection. A run that passes removes it.
 - **An independent check.** Python's `csv` module parses the source file and the read-back
   file. It is used only to check the result, never to load data.
-- **FMTMAP / FMTSRC (F-a, F-k).** FMTMAP keeps each column's original header beside the
-  x64 field name the engine gave it, in source order. FMTSRC records the source file's
-  SHA-256, path, size and row count. Both are x64 tables in `<dest>`, defined by
-  `schemas/*.schema.json`.
+- **Source identity check.** The SHA-256 DDL prints for the source must equal the one
+  Python computed for the file it checked, or nothing is published.
+- **The schema is the contract.** A `--schema` field that already has `source_name` must
+  match the source's header in that position, or the run is refused before anything is
+  created.
 
 ## Use (from the clone root)
 
@@ -39,14 +54,14 @@ Python adds only what the engine does not do:
 
 - `--schema` gives a schema_json_v1 file to use instead of the engine's profile. Use it
   when a column must keep its text, for example ZIP codes with leading zeros.
-- `--original-names` writes the header from FMTMAP, so the CSV gets back the source's own
-  column names.
+- `--original-names` writes the header from `<T>.ddl.json` (`source_name`), so the CSV gets
+  back the source's own column names.
 - The engine is the staged runtime copy `dottalkpp\bin\dottalkpp.exe`; run `.\datarun.ps1`
   once to stage it. Set `XFMT_DOTTALKPP` to use a different one.
 - Engine commands split on spaces, so a path that holds a space is refused before anything
   runs.
 
-Self-check: `python -m tools.xfmt.test_xfmt_csv` (cases XF_T1 .. XF_T8, temp folders only).
+Self-check: `python -m tools.xfmt.test_xfmt_csv` (cases XF_T1 .. XF_T9, temp folders only).
 
 ## CSV equivalence rule (F-d), version 1
 
@@ -68,10 +83,10 @@ type says so. Anything this list does not cover is refused, not changed.
    case. The source's spelling is not kept.
 7. **Empty cells** stay empty. An empty L cell may read back as `F`.
 8. **Structure.** A UTF-8 BOM before the header is dropped. Blank lines between records
-   are skipped. Headers are compared through FMTMAP, not by text: the x64 field name is
-   the engine's normalized name (upper case, any other character becomes `_`).
+   are skipped. Headers are compared through `source_name`, not by text: the x64 field
+   name is the engine's normalized name (upper case, any other character becomes `_`).
 
-Byte-for-byte checks belong to FMTSRC (the source's hash), not to the table.
+Byte-for-byte checks belong to the source's hash in `<T>.load.json`, not to the table.
 
 ## Known limits (M1)
 
@@ -79,5 +94,7 @@ Byte-for-byte checks belong to FMTSRC (the source's hash), not to the table.
   such names should get a `~n` suffix instead; that is not built yet.
 - Writes to a table with memo fields go one row at a time until the bulk-write lane's
   PR 4 (`include/cli/bulk_rows.hpp`, `writes_memo_payloads`).
+- DDL SEED CSV refuses a source with a header and no data rows (it removes a table that
+  loaded no rows), so csv-in cannot make an empty table from a header-only file.
 - pydottalk has no block read, so the converters do not read tables through it. They use
   `EXPORT ... MEMO TEXT` instead.

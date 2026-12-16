@@ -21,7 +21,9 @@ publish-after-verify (a refused run publishes nothing).
          source under the CSV equivalence rule (README.md)
   XF_T2  CRLF file, long names (11/128/192/256 bytes), UTF-8, blank memo,
          memos of 65,536 and 200,000 bytes: round trip equal
-  XF_T3  FMTMAP keeps every original header in order; FMTSRC has the hash
+  XF_T3  the DDL sidecars beside the table: <T>.ddl.json keeps every original
+         header in order as source_name; <T>.load.json has the source's
+         SHA-256, byte count and 4 rows written
   XF_T4  "007" in a column the engine types N is REFUSED; no table published,
          staging kept
   XF_T5  the same file with --schema (ZIP as C) keeps "007"
@@ -29,6 +31,8 @@ publish-after-verify (a refused run publishes nothing).
   XF_T7  csv-out of a table whose memo object cannot be read is REFUSED and
          writes no file
   XF_T8  a 257-byte header is refused before anything is created
+  XF_T9  a --schema whose source_name does not match the source header is
+         refused before anything is created (the schema is the contract)
 
 Prints one XF_ line per case and a final verdict; exit 0 only when all pass.
 SKIPPED (exit 0) when no engine is found.
@@ -113,27 +117,19 @@ def main() -> int:
     except Exception as exc:  # noqa: BLE001
         run.check("XF_T2_crlf_longnames_utf8_bigmemo", False, str(exc)[:300])
 
-    # T3 FMTMAP / FMTSRC
+    # T3 DDL sidecars (source_name in ddl.json, source identity in load.json)
     try:
-        mapped = root / "out" / "fmtmap.csv"
-        engine.run([f"USE {engine.engine_path(dest / 'FMTMAP.dbf')}",
-                    f"EXPORT TO {engine.engine_path(mapped)} MEMO TEXT"], root, "t3map")
-        m = rows(mapped)
-        col = {n: i for i, n in enumerate(m[0])}
-        long_rows = sorted((r for r in m[1:] if r[col["TABLENAME"]] == "XLONG"),
-                           key=lambda r: int(r[col["SRCORDER"]]))
-        srcd = root / "out" / "fmtsrc.csv"
-        engine.run([f"USE {engine.engine_path(dest / 'FMTSRC.dbf')}",
-                    f"EXPORT TO {engine.engine_path(srcd)} MEMO TEXT"], root, "t3src")
-        s = rows(srcd)
-        scol = {n: i for i, n in enumerate(s[0])}
-        want_hash = hashlib.sha256(src2.read_bytes()).hexdigest()
-        ok = ([r[col["SRCNAME"]] for r in long_rows] == names and
-              any(r[scol["SRCHASH"]] == want_hash and r[scol["ROWS"]].strip() == "4"
-                  for r in s[1:]))
-        run.check("XF_T3_fmtmap_fmtsrc", ok)
+        ddl = json.loads((dest / "XLONG.ddl.json").read_text(encoding="utf-8"))
+        load = json.loads((dest / "XLONG.load.json").read_text(encoding="utf-8"))
+        raw = src2.read_bytes()
+        ok = ([f.get("source_name") for f in ddl["fields"]] == names and
+              load["source"].get("sha256") == hashlib.sha256(raw).hexdigest() and
+              load["source"].get("bytes") == len(raw) and
+              load["result"].get("rows_written") == 4 and
+              (dest / "XLONG.schema.copy.json").is_file())
+        run.check("XF_T3_ddl_sidecars", ok)
     except Exception as exc:  # noqa: BLE001
-        run.check("XF_T3_fmtmap_fmtsrc", False, str(exc)[:300])
+        run.check("XF_T3_ddl_sidecars", False, str(exc)[:300])
 
     # T4 narrowing refused, nothing published
     src4 = root / "zip.csv"
@@ -202,6 +198,21 @@ def main() -> int:
     except ConvertError as exc:
         run.check("XF_T8_overlong_name_refused",
                   not (dest / "XTOOLONG.dbf").exists(), str(exc).splitlines()[0][:120])
+
+    # T9 --schema source_name must match the header
+    bad = root / "zip_badname.schema.json"
+    bad.write_text(json.dumps({
+        "version": "1.0", "name": "XZIPB", "encoding": "UTF-8", "date_policy": "ISO",
+        "null_policy": "EMPTY_AS_EMPTY", "logical_policy": "TF",
+        "fields": [{"name": "ZIP", "type": "C", "length": 10, "source_name": "Postcode"},
+                   {"name": "CITY", "type": "C", "length": 20}]}), encoding="utf-8")
+    try:
+        csv_in(src4, "XZIPB", dest, schema=bad)
+        run.check("XF_T9_schema_source_name_mismatch", False, "accepted a wrong source_name")
+    except ConvertError as exc:
+        run.check("XF_T9_schema_source_name_mismatch",
+                  not (dest / "XZIPB.dbf").exists() and "'Postcode'" in str(exc),
+                  str(exc).splitlines()[0][:120])
 
     passed = sum(1 for _, ok, _ in run.results if ok)
     total = len(run.results)

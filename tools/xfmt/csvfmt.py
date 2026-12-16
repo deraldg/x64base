@@ -11,27 +11,36 @@
 """CSV <-> x64 table, milestone M1 of the data formats lane (AIF-206).
 
 THE ENGINE DOES THE WORK (owner, 2026-12-15 PT: "you know we have csv
-support"). Every table operation is an engine command:
+support", then "ddl" and "why are you not dogfooding our own system").
+Every table operation is an engine command, and the load is the engine's own
+DDL:
 
     profile + schema   IMPORTSQL SCHEMA <src> DELIM COMMA   (or --schema FILE)
-    create             DDL CREATE DBF X64 <stage>/<T>.dbf FROM <schema.json>
-    load               IMPORTSQL FILE <src> TO <T> DELIM COMMA
+    create + load      DDL CREATE DBF X64 <stage>/<T>.dbf FROM <schema.json>
+                           SEED CSV <src> EMIT SIDECARS
     read back          EXPORT TO <file> MEMO TEXT  (block reads, RowSource)
-    catalog rows       IMPORT into FMTMAP / FMTSRC (created by DDL from schemas/)
+
+The schema is schema_json_v1, and each field carries "source_name", the
+column's header in the source file. EMIT SIDECARS writes <T>.ddl.json (the
+fields with their source_name), <T>.load.json (the source's SHA-256 and byte
+count, rows written) and <T>.schema.copy.json beside the table. Those sidecars
+are the record of where a table came from; csv-out --original-names reads the
+headers back from <T>.ddl.json. (Until 2026-12-16 this module kept the same
+facts in two x64 tables of its own, FMTMAP and FMTSRC; DDL already had the
+place for them, so they were retired.)
 
 What this module adds is only what the engine does not do (rulings F-a, F-d,
-F-i, F-k):
+F-i):
 
   * BUILD IN STAGING, PUBLISH AFTER VERIFY (F-i). The table is built in
-    <dest>/.xfmt_staging/<T>_<stamp>/. It is moved into <dest> only after the
-    engine's own EXPORT ... MEMO TEXT of the staged table matches the source,
-    cell by cell, under the written CSV equivalence rule (README.md). A failed
-    run publishes nothing and leaves the staging folder for inspection.
+    <dest>/.xfmt_staging/<T>_<stamp>_*/. It is moved into <dest> only after
+    the engine's own EXPORT ... MEMO TEXT of the staged table matches the
+    source, cell by cell, under the written CSV equivalence rule (README.md),
+    and the SHA-256 the engine recorded matches the file this module checked.
+    A failed run publishes nothing and leaves the staging folder for
+    inspection.
   * THE ORACLE. The source and the read-back file are compared with Python's
     csv module: an independent reader, used only to CHECK, never to load.
-  * FMTMAP / FMTSRC (F-a, F-k). Every column's original header is kept in
-    FMTMAP beside the x64 field name the engine gave it; FMTSRC records the
-    source file's SHA-256, name, size and row count.
 
 Refused, not changed: a value the equivalence rule does not cover (for
 example "007" landing in N as 7). Pass --schema with a C field to keep it.
@@ -52,7 +61,6 @@ from pathlib import Path
 from . import engine
 from .engine import EngineError
 
-SCHEMA_DIR = Path(__file__).resolve().parent / "schemas"
 TABLE_NAME_MAX = 192          # DOTTALK_X64_TABLE_NAME_MAX (PR 281)
 FIELD_NAME_MAX = 256
 _NAME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_]*$")
@@ -75,6 +83,7 @@ class Field:
     type: str
     length: int = 0
     decimals: int = 0
+    source_name: str = ""
 
     def schema_entry(self) -> dict:
         e = {"name": self.name, "type": self.type}
@@ -82,6 +91,8 @@ class Field:
             e["length"] = self.length
         if self.type in ("N", "F"):
             e["decimals"] = self.decimals
+        if self.source_name:
+            e["source_name"] = self.source_name
         return e
 
 
@@ -155,18 +166,21 @@ def _parse_schema_report(text: str) -> list[Field]:
     return fields
 
 
-def _fields_from_schema_file(path: Path) -> list[Field]:
-    doc = json.loads(path.read_text(encoding="utf-8"))
+def _fields_from_schema_doc(doc: dict) -> list[Field]:
     return [Field(f["name"], f["type"].upper(), int(f.get("length", 0)),
-                  int(f.get("decimals", 0))) for f in doc["fields"]]
+                  int(f.get("decimals", 0)), str(f.get("source_name", "")))
+            for f in doc["fields"]]
 
 
-def _write_schema(path: Path, table: str, fields: list[Field]) -> None:
-    doc = {
+def _generated_schema(table: str, fields: list[Field]) -> dict:
+    return {
         "version": "1.0", "name": table, "encoding": "UTF-8", "date_policy": "ISO",
         "null_policy": "EMPTY_AS_EMPTY", "logical_policy": "TF",
         "fields": [f.schema_entry() for f in fields],
     }
+
+
+def _write_schema(path: Path, doc: dict) -> None:
     path.write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8", newline="\n")
 
 
@@ -267,35 +281,61 @@ def csv_in(source: Path, table: str, dest: Path, schema: Path | None = None,
     headers = src_rows[0]
 
     # 1. schema: the engine's profile, or the caller's schema_json_v1 file.
+    #    Every field gets "source_name" = its header in the source (the
+    #    caller's schema may already carry it; then it must match).
     if schema is None:
         t = engine.run([f"IMPORTSQL SCHEMA {engine.engine_path(staged_src)} DELIM COMMA"],
                        staging, "schema")
         fields = _parse_schema_report(t.text)
+        if len(fields) != len(headers):
+            raise ConvertError(f"the schema has {len(fields)} fields and the source "
+                               f"{len(headers)} columns")
+        for f, h in zip(fields, headers):
+            f.source_name = h
+        doc = _generated_schema(table, fields)
     else:
-        fields = _fields_from_schema_file(Path(schema))
-    if len(fields) != len(headers):
-        raise ConvertError(f"the schema has {len(fields)} fields and the source {len(headers)} columns")
+        doc = json.loads(Path(schema).read_text(encoding="utf-8"))
+        if len(doc.get("fields", [])) != len(headers):
+            raise ConvertError(f"the schema has {len(doc.get('fields', []))} fields and the "
+                               f"source {len(headers)} columns")
+        for f, h in zip(doc["fields"], headers):
+            given = f.get("source_name")
+            if given is not None and given != h:
+                raise ConvertError(f"schema field {f.get('name')} has source_name {given!r} "
+                                   f"but the source column is {h!r}")
+            f["source_name"] = h
+        fields = _fields_from_schema_doc(doc)
     for f in fields:
         if len(f.name.encode("utf-8")) > FIELD_NAME_MAX:
             raise ConvertError(f"field name over {FIELD_NAME_MAX} bytes: {f.name[:40]}...")
     schema_path = staging / f"{table}.schema.json"
-    _write_schema(schema_path, table, fields)
+    _write_schema(schema_path, doc)
 
-    # 2. create, load and read back, all engine commands.
+    # 2. create and load in one engine command (DDL SEED CSV, which runs
+    #    IMPORTSQL FILE and writes the sidecars), then read back. SEED CSV
+    #    reads the caller's own file, so <T>.load.json names it; a path with
+    #    a space (which IMPORTSQL FILE cannot read) falls back to the staged
+    #    copy. Either way the engine's SHA-256 must equal the staged copy's.
+    seed_src = source if " " not in str(source) else staged_src
     dbf = staging / f"{table}.dbf"
     readback = staging / "readback.csv"
     t = engine.run([
-        f"DDL CREATE DBF X64 {engine.engine_path(dbf)} FROM {engine.engine_path(schema_path)}",
+        f"DDL CREATE DBF X64 {engine.engine_path(dbf)} FROM {engine.engine_path(schema_path)} "
+        f"SEED CSV {engine.engine_path(seed_src)} EMIT SIDECARS",
         f"USE {engine.engine_path(dbf)}",
-        f"IMPORTSQL FILE {engine.engine_path(staged_src)} TO {table} DELIM COMMA",
         f"EXPORT TO {engine.engine_path(readback)} MEMO TEXT",
     ], staging, "load")
     try:
-        t.require("DDL CREATE DBF: OK", "DDL CREATE")
-        t.require("IMPORT: OK", "IMPORTSQL FILE")
+        t.require("IMPORT: OK", "DDL SEED CSV (IMPORTSQL FILE)")
+        t.require("DDL CREATE DBF: OK", "DDL CREATE ... SEED CSV")
         t.require("Exported ", "EXPORT ... MEMO TEXT")
     except EngineError as exc:
         raise ConvertError(f"{exc}\nNothing was published; staging kept at {staging}")
+    m = re.search(r"source_sha256 = ([0-9a-f]{64})", t.text)
+    if not m or m.group(1) != src_hash:
+        raise ConvertError(f"the engine recorded source SHA-256 {m.group(1) if m else 'none'}, "
+                           f"the file checked here is {src_hash} (the source changed during the "
+                           f"run?)\nNothing was published; staging kept at {staging}")
 
     # 3. verify with the oracle (F-i).
     rows, problems = _verify(staged_src, readback, fields)
@@ -304,7 +344,9 @@ def csv_in(source: Path, table: str, dest: Path, schema: Path | None = None,
                            + "\n  ".join(problems)
                            + f"\nNothing was published; staging kept at {staging}")
 
-    # 4. publish: the table's files move into dest.
+    # 4. publish: the table's files and its DDL sidecars move into dest. The
+    #    schema written for the run stays in staging; <T>.schema.copy.json is
+    #    the engine's copy of it.
     if clash:
         replaced = staging / "replaced"
         replaced.mkdir()
@@ -312,87 +354,30 @@ def csv_in(source: Path, table: str, dest: Path, schema: Path | None = None,
             shutil.move(str(p), str(replaced / p.name))
     built = [p for p in staging.iterdir()
              if p.is_file() and p.name.lower().startswith(table.lower() + ".")
-             and not p.name.lower().endswith(".schema.json")]
+             and p.name.lower() != f"{table.lower()}.schema.json"]
     for p in built:
         shutil.move(str(p), str(dest / p.name))
     result = Result(table, dest / f"{table}.dbf", rows, fields, src_hash, staging)
-
-    # 5. catalog rows (FMTMAP, FMTSRC). The table is already valid here; a
-    #    catalog failure is reported, and the staging folder kept.
-    try:
-        _record_catalog(dest, staging, table, headers, fields, source, src_hash, rows)
-    except (ConvertError, EngineError) as exc:
-        result.notes.append(f"published, but the FMTMAP/FMTSRC rows were not written: {exc}")
-        return result
-
     if not keep_staging:
         _drop_staging(staging)
     return result
 
 
-def _ensure_catalog(dest: Path, staging: Path, name: str) -> Path:
-    dbf = dest / f"{name}.dbf"
-    if not any(p.name.lower() == f"{name.lower()}.dbf" for p in dest.iterdir()):
-        t = engine.run([f"DDL CREATE DBF X64 {engine.engine_path(dbf)} FROM "
-                        f"{engine.engine_path(SCHEMA_DIR / f'{name}.schema.json')}"],
-                       staging, f"create_{name.lower()}")
-        try:
-            t.require("DDL CREATE DBF: OK", f"DDL CREATE {name}")
-        except EngineError as exc:
-            raise ConvertError(str(exc))
-    return dbf
-
-
-def _record_catalog(dest: Path, staging: Path, table: str, headers: list[str],
-                    fields: list[Field], source: Path, src_hash: str, rows: int) -> None:
-    now = _dt.datetime.now().strftime("%Y-%m-%dT%H:%M:%S")
-    map_dbf = _ensure_catalog(dest, staging, "FMTMAP")
-    src_dbf = _ensure_catalog(dest, staging, "FMTSRC")
-    map_csv, src_csv = staging / "fmtmap_rows.csv", staging / "fmtsrc_rows.csv"
-    with map_csv.open("w", encoding="utf-8", newline="") as f:
-        w = csv.writer(f, lineterminator="\n")
-        w.writerow(["TABLENAME", "FIELDNAME", "FIELDTYPE", "SRCORDER", "SRCNAME",
-                    "FORMAT", "SRCHASH", "MAPPED"])
-        for i, (h, fd) in enumerate(zip(headers, fields), start=1):
-            w.writerow([table, fd.name, fd.type, i, h, "csv", src_hash, now])
-    with src_csv.open("w", encoding="utf-8", newline="") as f:
-        w = csv.writer(f, lineterminator="\n")
-        w.writerow(["SRCHASH", "FORMAT", "SRCFILE", "SRCBYTES", "TABLENAME", "ROWS", "LOADED"])
-        w.writerow([src_hash, "csv", str(source), source.stat().st_size, table, rows, now])
-    t = engine.run([
-        f"USE {engine.engine_path(map_dbf)}",
-        f"IMPORT {engine.engine_path(map_csv)}",
-        f"USE {engine.engine_path(src_dbf)}",
-        f"IMPORT {engine.engine_path(src_csv)}",
-    ], staging, "catalog")
-    imported = re.findall(r"Imported (\d+) records", t.text)
-    if imported != [str(len(fields)), "1"]:
-        raise ConvertError(f"catalog IMPORT reported {imported}; expected "
-                           f"[{len(fields)}, 1]\n{t.tail()}")
-
-
 # --------------------------------------------------------------- CSV out
 
-def _original_names(dbf: Path, staging: Path, table: str) -> list[str] | None:
-    map_dbf = next((p for p in dbf.parent.iterdir()
-                    if p.name.lower() == "fmtmap.dbf"), None)
-    if map_dbf is None:
+def _original_names(dbf: Path) -> list[str] | None:
+    """The source headers DDL recorded for this table: <T>.ddl.json fields[]
+    source_name, in field order. None when there is no such sidecar or a field
+    has no source_name."""
+    want = f"{dbf.stem.lower()}.ddl.json"
+    side = next((p for p in dbf.parent.iterdir() if p.name.lower() == want), None)
+    if side is None:
         return None
-    out = staging / "fmtmap.csv"
-    t = engine.run([f"USE {engine.engine_path(map_dbf)}",
-                    f"EXPORT TO {engine.engine_path(out)} MEMO TEXT"], staging, "fmtmap")
-    t.require("Exported ", "EXPORT FMTMAP")
-    rows = _oracle_rows(out)
-    if not rows:
+    doc = json.loads(side.read_text(encoding="utf-8"))
+    names = [f.get("source_name") for f in doc.get("fields", [])]
+    if not names or any(not n for n in names):
         return None
-    col = {name: i for i, name in enumerate(rows[0])}
-    mine = [r for r in rows[1:] if r[col["TABLENAME"]].strip().upper() == table.upper()]
-    if not mine:
-        return None
-    latest = max(r[col["MAPPED"]] for r in mine)
-    mine = sorted((r for r in mine if r[col["MAPPED"]] == latest),
-                  key=lambda r: int(r[col["SRCORDER"]]))
-    return [r[col["SRCNAME"]] for r in mine]
+    return names
 
 
 def csv_out(dbf: Path, out: Path, original_names: bool = False,
@@ -413,15 +398,16 @@ def csv_out(dbf: Path, out: Path, original_names: bool = False,
     rows = int(m.group(1))
 
     if original_names:
-        names = _original_names(dbf, staging, dbf.stem)
+        names = _original_names(dbf)
         if names is None:
-            raise ConvertError(f"no FMTMAP rows for {dbf.stem} beside {dbf}; "
-                               f"export without --original-names. Staging kept at {staging}")
+            raise ConvertError(f"no {dbf.stem}.ddl.json with a source_name for every field "
+                               f"beside {dbf}; export without --original-names. "
+                               f"Staging kept at {staging}")
         data = tmp.read_bytes()
         nl = data.find(b"\n")                       # field names hold no line break
         engine_header = data[:nl].decode("utf-8").split(",")
         if len(engine_header) != len(names):
-            raise ConvertError(f"FMTMAP lists {len(names)} names, the table has "
+            raise ConvertError(f"{dbf.stem}.ddl.json lists {len(names)} names, the table has "
                                f"{len(engine_header)} fields")
         with (staging / "header.csv").open("w", encoding="utf-8", newline="") as f:
             csv.writer(f, lineterminator="\n").writerow(names)
