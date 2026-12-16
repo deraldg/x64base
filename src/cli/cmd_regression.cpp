@@ -1637,7 +1637,7 @@ constexpr std::array<RegressionSpec, 162> kRegressionSpecs{{
     {
         "FIELD_REPORTS",
         "field_reports_regression.dts",
-        "FIELD-LIST REPORT GOLDENS, SELF-DESCRIBING OBJECTS PHASE U1 (2026-12-14, owner rulings U-a..U-h: \"yes on all, but protect our code\"). Phase U moves the old field-list reports onto the shared DESCRIBE fact layer (cli::fielddisp::describe_fields); ruling U-a says their printed text must not change. FieldReportsV1 records that text BEFORE the move and grades it RAW -- leading and trailing spaces and blank lines count, only a carriage return and the CLI prompt prefix are removed: FIELDS header, divider and rows (FR-T1), STRUCT title, header and rows (FR-T2), and DBAREA's Fields section from its title to the closing divider (FR-T3), over one X64 table holding C N D L M T I Y B F, a nullable field, a PRIMARY field and a 13-character name. STRUCT prints a name longer than its 12-cell column as the x64 descriptor token (CUSTOMER_NAME -> CUSTOMER_N, owner 2026-12-15; it used to overrun the column). RECORDED AS IS, NOT ENDORSED: DBAREA prints T I Y B F as Other; FIELDS' header does not follow its name width. Fixing any of these is a separate owner decision and changes this spec with it. NOT CLAIMED: path, workspace and index lines (machine-specific), TUI RECORDVIEW (no TUI in a script run), FIELDMGR SHOW (engine core, U-g). Disposable SANDBOX FRFIX erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        "FIELD-LIST REPORT GOLDENS, SELF-DESCRIBING OBJECTS PHASE U1 (2026-12-14, owner rulings U-a..U-h: \"yes on all, but protect our code\"). Phase U moves the old field-list reports onto the shared DESCRIBE fact layer (cli::fielddisp::describe_fields); ruling U-a says their printed text must not change. FieldReportsV1 records that text BEFORE the move and grades it RAW -- leading and trailing spaces and blank lines count, only a carriage return and the CLI prompt prefix are removed: FIELDS header, divider and rows (FR-T1), STRUCT title, header and rows (FR-T2), and DBAREA's Fields section from its title to the closing divider (FR-T3), over one X64 table holding C N D L M T I Y B F, a nullable field, a PRIMARY field and a 13-character name. STRUCT prints a name longer than its 12-cell column as the x64 descriptor token (CUSTOMER_NAME -> CUSTOMER_N, owner 2026-12-15; it used to overrun the column). DBAREA names every type from the house type registry (DateTime, Integer, Currency, Double, Float; owner 2026-12-15; it used to print T I Y B F as Other). RECORDED AS IS, NOT ENDORSED: FIELDS' header does not follow its name width. Fixing it is a separate owner decision and changes this spec with it. NOT CLAIMED: path, workspace and index lines (machine-specific), TUI RECORDVIEW (no TUI in a script run), FIELDMGR SHOW (engine core, U-g). Disposable SANDBOX FRFIX erased at both ends; mints no catalog row. Explicit-run until soaked.",
         false,
         false,
         RegressionValidator::FieldReportsV1,
@@ -9251,8 +9251,8 @@ bool validate_field_reports(const std::string& transcript)
         "  11  F2            F       10     3"
     }};
     // DBAREA, Fields section only (the rest names paths and workspace handles).
-    // T I Y B F print as "Other" and rows keep their trailing pad (recorded,
-    // not endorsed).
+    // Type names come from the house type registry (owner 2026-12-15; T I Y B
+    // F used to print as "Other"). Rows keep their trailing pad (recorded).
     static constexpr std::array<const char*, 16> kT3 = {{
         "Fields",
         "-------------",
@@ -9263,12 +9263,12 @@ bool validate_field_reports(const std::string& transcript)
         "3    GPA               Numeric   4       2       ",
         "4    BORN              Date      8       0       ",
         "5    OK                Logical   1       0       ",
-        "6    STAMP             Other     8       0       ",
-        "7    QTY               Other     4       0       ",
+        "6    STAMP             DateTime  8       0       ",
+        "7    QTY               Integer   4       0       ",
         "8    NOTES             Memo      8       0       ",
-        "9    PRICE             Other     8       4       ",
-        "10   RATE              Other     8       0       ",
-        "11   F2                Other     10      3       ",
+        "9    PRICE             Currency  8       4       ",
+        "10   RATE              Double    8       0       ",
+        "11   F2                Float     10      3       ",
         "============================================================"
     }};
 

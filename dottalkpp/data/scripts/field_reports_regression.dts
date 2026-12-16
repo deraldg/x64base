@@ -21,11 +21,14 @@
 ; prints as its x64 descriptor token (CUSTOMER_NAME -> CUSTOMER_N), the
 ; house shortening (field_name_policy::plan_x64_unique_fallback).
 ;
-; RECORDED AS IS, NOT ENDORSED. Two defects are part of today's text and are
-; graded as they print, because U-a forbids changing them inside phase U:
-;   - DBAREA names only C N D L M; T I Y B F print as "Other".
+; FIXED 2026-12-15 (owner): DBAREA named only C N D L M and printed T I Y B F
+; as "Other"; it now takes every type name from the house type registry
+; (include/datatype_index.hpp: DateTime, Integer, Currency, Double, Float).
+;
+; RECORDED AS IS, NOT ENDORSED. One defect is part of today's text and is
+; graded as it prints, because U-a forbids changing it inside phase U:
 ;   - FIELDS' header is fixed text and does not follow the name column width.
-; Fixing any of them is a separate owner decision; this spec then changes with it.
+; Fixing it is a separate owner decision; this spec then changes with it.
 ;
 ; NOT CLAIMED: path, workspace and index lines (machine-specific), TUI
 ; RECORDVIEW (no TUI in a script run), FIELDMGR SHOW (engine core, U-g).
