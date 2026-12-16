@@ -304,7 +304,7 @@ if ($WithWx) { $Targets += 'dottalk_wb' }
 # ctest would grade binaries from an earlier build.
 $WbTests = @('uidef_catalog_test','uidef_session_test','uidef_paths_test',
              'uidef_images_test','uidef_table_test','uidef_save_test',
-             'uidef_memo_image_test','uidef_store_image_test')
+             'uidef_memo_image_test','uidef_store_image_test','uidef_describe_test')
 if ($WbEnabled) {
   $Targets += 'arctictalk_workbench'
   if ($Testing -and -not $NoTests) { $Targets += $WbTests }

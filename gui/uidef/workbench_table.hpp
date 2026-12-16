@@ -12,17 +12,28 @@
 #include <vector>
 namespace xbase { class XBaseEngine; }
 namespace dottalk::workbench {
-struct TableField { std::string name; char type{}; unsigned length{}; };
+// A field as the table describes itself (AIF-201 DESCRIBE): the facts, plus the
+// display hints a renderer may use. caption and help are set only when the
+// database stores them (DESCRIBE provenance not "default:name" / "none"), so an
+// empty caption means "show the name". display_width is in character cells.
+struct TableField {
+    std::string name; char type{}; unsigned length{};
+    std::string caption, help, format, align{"left"};
+    int display_width{};
+    bool hidden{};
+};
 struct TableRow {
     std::uint64_t recno{};
     bool deleted{}, pending{}, delete_pending{};
-    std::vector<std::string> values;
+    std::vector<std::string> values;   // raw cells (record form, edits)
+    std::vector<std::string> display;  // grid cells: the stored format applied
 };
 struct TablePage {
     std::uint64_t area_handle{}, records{}, current_record{}, offset{};
     std::size_t pending_records{};
     int slot{-1};
     std::string name, order, error;
+    std::string display_source;  // where stored display hints came from (DESCRIBE wording)
     bool open{}, filtered{}, expression_filter{}, deleted_hidden{}, buffered{}, more{}, limited{};
     std::vector<TableField> fields;
     std::vector<TableRow> rows;
