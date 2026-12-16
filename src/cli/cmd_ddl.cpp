@@ -33,6 +33,8 @@
 //   DDL CREATE DBF <out.dbf> FROM <schema.json> SEED BLANK <n>
 //   DDL CREATE DBF <out.dbf> FROM <schema.json> EMIT SIDECARS
 //   DDL DISPLAY FROM <schema.json> TO <table.dbf>
+//   DDL SCHEMA FROM SQLITE <db> TABLE <table> TO <schema.json>
+//   DDL SCHEMA FROM SQLITE <db> TABLE <table> TO <schema.json> OVERWRITE
 //
 // notes:
 //   DDL with no arguments shows usage.
@@ -106,6 +108,7 @@
 #include "cli/display_catalog.hpp"
 #include "memo/memo_auto.hpp"   // cli_memo::memo_auto_on_use -- SEED CSV memo attach (AIF-206)
 #include "security/token_crypto.hpp"   // sha256_hex_file -- SEED source identity (AIF-206)
+#include "cli/ddl_schema_sqlite.hpp"    // DDL SCHEMA FROM SQLITE (AIF-206 M3 S2)
 
 #if __has_include("cli/path_resolver.hpp") && __has_include("cli/cmd_setpath.hpp")
   #include "cli/path_resolver.hpp"
@@ -1503,6 +1506,7 @@ static void print_ddl_usage()
         << "      [SEED CSV <path.csv>] [SEED JSON|NDJSON <path>] [SEED BLANK <n>]\n"
         << "      [EMIT SIDECARS]\n"
         << "  DDL DISPLAY FROM <schema.json> TO <table.dbf>\n"
+        << "  DDL SCHEMA FROM SQLITE <db> TABLE <table> TO <schema.json> [OVERWRITE]\n"
         << "Path rules:\n"
         << "  - Relative schema inputs resolve under SCHEMAS.\n"
         << "  - Relative FETCH outputs resolve under SCHEMAS.\n"
@@ -1513,6 +1517,11 @@ static void print_ddl_usage()
         << "  - CREATE DBF ... OVERWRITE retires the old table's indexes, LMDB envs, memo store and journal.\n"
         << "  - EMIT SIDECARS writes companion schema/load/index metadata.\n"
         << "  - SEED JSON|NDJSON loads flat objects by key (IMPORTSQL FILE ... FORMAT).\n"
+        << "  - SCHEMA FROM SQLITE writes schema_json_v1 for one SQLite table or view from its\n"
+        << "    DECLARED types (no guessing from values); an unmapped type or a BLOB column is\n"
+        << "    refused by name. Fields keep the column name as source_name. The database is\n"
+        << "    opened read-only; a relative <db> resolves like SEED (TMP, SCHEMAS, then the\n"
+        << "    current folder) and a relative output under SCHEMAS.\n"
         << "  - SEED CSV reports source_bytes and source_sha256 of the CSV; a schema\n"
         << "    field may carry \"source_name\" (its column name in the source file).\n"
         << "  - A schema's \"domains\" list and per-field \"display\" objects are stored in the\n"
@@ -1569,6 +1578,27 @@ void cmd_DDL(xbase::DbArea& /*area*/, std::istringstream& iss) {
         const fs::path schema = resolve_ddl_input(schema_raw);
         const fs::path validator = resolve_ddl_input(validator_raw);
         (void)ddl_validate_schema_v1(schema, validator);
+        return;
+    }
+
+    if (subcmd == "SCHEMA") {
+        const std::string usage =
+            "DDL SCHEMA: expected FROM SQLITE <db> TABLE <table> TO <schema.json> [OVERWRITE]\n";
+        if (up(read_word(iss)) != "FROM" || up(read_word(iss)) != "SQLITE") { std::cout << usage; return; }
+        const std::string db_raw = read_pathish(iss);
+        if (db_raw.empty() || up(read_word(iss)) != "TABLE") { std::cout << usage; return; }
+        const std::string table = read_pathish(iss);   // quotes allowed: "Order Details"
+        if (table.empty() || up(read_word(iss)) != "TO") { std::cout << usage; return; }
+        const std::string out_raw = read_pathish(iss);
+        if (out_raw.empty()) { std::cout << usage; return; }
+        bool overwrite = false;
+        for (std::string tok = up(read_word(iss)); !tok.empty(); tok = up(read_word(iss))) {
+            if (tok == "OVERWRITE") { overwrite = true; continue; }
+            std::cout << "DDL SCHEMA: unexpected '" << tok << "'\n" << usage;
+            return;
+        }
+        (void)cli_ddl::ddl_schema_from_sqlite(resolve_seed_csv_input(db_raw), table,
+                                              resolve_ddl_fetch_output(out_raw), overwrite);
         return;
     }
 
