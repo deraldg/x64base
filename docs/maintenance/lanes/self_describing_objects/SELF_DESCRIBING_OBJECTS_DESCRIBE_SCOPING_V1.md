@@ -59,40 +59,55 @@ hand-edited). DESCRIBE gives every UI a correct *default*. UIDEF stays the
 override layer for screens a person designs. We already have both halves.
 That is why this is realistic and not just a nice idea.
 
-## 0b. Status
+## 0b. Status (refreshed 2026-12-15 PT)
 
-- Rulings D-a..D-l approved as recommended (owner, 2026-12-14 7:04 PM PT).
-- D1 built: `include/cli/field_display.hpp`, `src/cli/cmd_describe.cpp`, both LIST
-  paths and the GUI snapshot on the shared function, spec `REGRESSION RUN DESCRIBE`.
-- D1 finding: LIST had TWO copies of the width math and only the full-row one
-  carried the AIF-197 fix, so a projected LIST cut a DateTime to 8 characters.
-- D2 built (2026-12-14 PT, branch `claude/describe-d2`, stacked on D1):
-  `include/cli/display_catalog.hpp` + `src/cli/display_catalog.cpp`
-  (per-DATABASE `schemas/SYSDISPFLD` and `schemas/SYSDISPDOM`, supersede chain
-  under a table FLOCK, read live, domains resolved nearest-first up the
-  database chain). Authored only in the DDL schema file: a field's `"display"`
-  object and a top-level `"domains"` list (`src/cli/schema_json_v1.schema.json`
-  `$defs` display_props / display_field). `DDL CREATE DBF` stores them after the
-  table is written; new `DDL DISPLAY FROM <schema.json> TO <table.dbf>` for an
-  existing table; `DDL VALIDATE` checks them with the writer's own rules.
-  DESCRIBE TEXT/JSON show them with provenance (`stored`, `domain:<NAME>`);
-  `DESCRIBE ... AS TABLE <out.dbf>` writes one X64 row per field. Spec
-  `REGRESSION RUN DESCRIBE_STORED`, fixture database `systems/describe_fixture`.
-- Owner 2026-12-14 7:23-7:26 PM PT: "we have a lot of commands in dottalkpp for
-  meta data" / "record_view is almost atomic" / "we also actually have a ddl".
-  Measured: eight field reporters (FIELDS, STRUCT, FIELDMGR SHOW, TABLEMETA,
-  DDICT FIELDS, DBAREA, DISPLAY, RECORDVIEW), each with its own printer, none
-  with JSON. Direction: `cli::fielddisp::describe_fields` is the shared fact
-  layer; a stored format is applied through `RecordView`
-  (`include/cli/record_view.hpp`), not a second formatter; the existing reports
-  move onto `describe_fields` one at a time later, text unchanged; the DDL file
-  is the only authoring surface (no separate editor command).
-- Not yet (honest list): LIST and ODBC do not apply stored hints; the GUI
-  snapshot still shows derived hints (gui_core does not link the CLI catalog);
-  the supersede template is restated from `rule_catalog_write.cpp` (extract a
-  shared helper later); two contract copies differ
-  (`src/cli/schema_json_v1.schema.json` is the one `DDL VALIDATE` accepts;
-  `src/schemas/spec/schema_json_v1.schema.json` is older and was left alone).
+Owner rulings: D-a..D-l approved 2026-12-14 7:04 PM PT; phase U ("unify")
+rulings U-a..U-h approved 2026-12-14 8:56 PM PT ("yes on all, but protect our
+code": no engine-core edits without the owner's OK, byte-identical goldens
+first, small stacked PRs). Owner 2026-12-15: "scope is gold standard for
+self-describing objects". Phase U scope and its rulings:
+`DESCRIBE_UNIFY_SCOPE_V1.md` (this folder).
+
+**Built and merged** (development; Windows-proven unless noted)
+
+| step | what | where | proof |
+| --- | --- | --- | --- |
+| D1 | `DESCRIBE [<alias>]` AS TEXT / JSON (describe_v1): facts + derived hints with provenance; one width function for LIST, GUI snapshot and ODBC | `include/cli/field_display.hpp`, `src/cli/cmd_describe.cpp` | `REGRESSION RUN DESCRIBE` |
+| D2 | stored hints per DATABASE: `schemas/SYSDISPFLD`, `schemas/SYSDISPDOM` (domains inherited down the database chain), authored only in the DDL schema file (`"display"`, `"domains"`); `DDL CREATE`, `DDL DISPLAY FROM .. TO`, `DDL VALIDATE`; `DESCRIBE ... AS TABLE <out.dbf>` | `src/cli/display_catalog.cpp`, `src/cli/schema_json_v1.schema.json` | `DESCRIBE_STORED` (fixture `systems/describe_fixture`) |
+| U1 | FIELDS, STRUCT, DBAREA read `describe_fields`; text byte-identical | `cmd_fields.cpp`, `cmd_struct.cpp`, `cmd_dbarea.cpp` | `FIELD_REPORTS` (raw goldens) |
+| U2 | real `TRANSFORM()` (VFP picture subset); stored format applied through `RecordView::formatted` | `include/cli/picture.hpp` | `TRANSFORM_PICTURE` |
+| U3 | catalog reader split from the writer (links with xbase + memo + xindex + rule_catalog only) | `include/cli/display_catalog_read.hpp`, `src/cli/display_catalog_read.cpp` | stand-alone link |
+| U4 | GUI snapshot overlays stored caption/format/hidden/help | `src/gui/core` | gui core build |
+| U5a | ODBC `SQLColumns` REMARKS = stored help (ODBC 0.3.6) | `src/session/session.cpp` | ODBC_DRIVER both flavors |
+| U5b | ODBC `SQL_DESC_LABEL` = stored caption for a result column that copies a field under its own name (joins, derived tables, GROUP BY keys; UNION only when both branches agree); NAME unchanged. SQL core: `TupleColumn.source` (interned origin id) | `include/sqlsel/tuple_types.hpp`, `src/session/session.cpp`, `bindings/odbc/src/driver.cpp` | ctest `odbc_result_labels`; ODBC 0.3.8 (Windows + Linux) |
+| U6 | TUI record windows and the wx workbench grid use stored caption/format/hidden (help = wx tooltip) | `src/tv/cmd_recordview.cpp`, `src/gui/wx/main_frame.cpp` | Windows build; not yet looked at by the owner |
+| extra | `FIELDS CAPTIONS` (opt-in caption column) | `cmd_fields.cpp` | `DESCRIBE_STORED` DSS-T9 |
+| extra | STRUCT prints an x64 name longer than its 12-cell column as the descriptor token (`plan_x64_unique_fallback`, owner 2026-12-15) | `cmd_struct.cpp` | `FIELD_REPORTS` FR-T2 |
+| AIF-204 | `DESCRIBE AGENT <name>` (another lane, same command) | `cmd_describe.cpp` | that lane's specs |
+
+Ruled to stay as they are: LIST and DISPLAY print raw values (U-ruling);
+FIELDMGR SHOW is engine core and untouched (U-g).
+
+**Not built** (section 7; each needs an owner "go"): D3 `FIT` layout
+calculation for TUIs; D4 DESCRIBE of non-table objects (EXPR, FUNCTION,
+SQLSEL view; SYSFUNC argument/result types); D5 UIDEF inheriting from
+DESCRIBE (a default form with no UIDEF).
+
+**Open items** (2026-12-15)
+- Report defects recorded in `FIELD_REPORTS`: DBAREA names only C N D L M and
+  prints T I Y B F as "Other" (owner order 2026-12-15: fix next); the FIELDS
+  header is fixed text and does not follow the name-column width.
+- ODBC: `SQL_DESC_BASE_COLUMN_NAME` returns the AS alias, not the field, for an
+  aliased column; `SQL_DESC_BASE_TABLE_NAME` is filled for one-table SELECTs
+  only (WM-11, deliberate: no write-through on joins).
+- Two contract copies differ: `src/cli/schema_json_v1.schema.json` is the one
+  `DDL VALIDATE` accepts; `src/schemas/spec/schema_json_v1.schema.json` is older.
+- The catalog writer restates the supersede template of
+  `rule_catalog_write.cpp`; a shared helper is owed.
+- Findings worth keeping: LIST had two copies of the width math (D1); a
+  reference into a growing `std::vector<Catalog>` dangled on MSVC only (D2 fix,
+  "Linux green is not MSVC green"); COUNT(*) result columns carried an
+  uninitialized `area_slot` (fixed with U5b).
 
 ## 1. Plan and assumptions (as agreed in the thread, 2026-12-14)
 
