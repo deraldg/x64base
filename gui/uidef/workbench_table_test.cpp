@@ -92,11 +92,13 @@ int main() {
         command("TABLE OFF");
         command("CDX CREATE"); command("CDX ADDTAG NUMBER"); command("BUILDLMDB YES");
         s = command("SET ORDER PEOPLE.cdx NUMBER DESC");
-        // Current BUILDLMDB encodes N keys as right-padded display strings, so
-        // this fixture is lexical (99 before 205). Preserve the engine order.
-        require(s.table.rows.front().recno == 99 && s.table.rows.back().recno == 194, "descending index order: " + s.transcript +
+        // N keys order as numbers (LMDB numeric keys fixed in ODBC 0.3.1, KEY_FORMAT
+        // 2 and later). This test was written when they ordered as text (99 before
+        // 205) and pinned that bug. NUMBER = recno here, so the first DESC page is
+        // 205 down to 106.
+        require(s.table.rows.front().recno == 205 && s.table.rows.back().recno == 106, "descending index order: " + s.transcript +
             "first=" + std::to_string(s.table.rows.front().recno) + " last=" + std::to_string(s.table.rows.back().recno) + " order=" + s.table.order);
-        require(command("LIST TOP 1").transcript.find("Person 99") != std::string::npos, "grid agrees with LIST on CDX order");
+        require(command("LIST TOP 1").transcript.find("Person 205") != std::string::npos, "grid agrees with LIST on CDX order");
         command("SET ORDER NATURAL");
         Request select; select.action = Action::SelectRecord; select.slot = slot; select.area_handle = handle; select.record = 42;
         s = run(select); require(s.table.current_record == 42, "explicit select record");
@@ -192,7 +194,11 @@ int main() {
         command("CDX CREATE"); command("CDX ADDTAG NUMBER"); command("BUILDLMDB YES");
         s = run(operation("order", "PEOPLE.cdx NUMBER ASC"));
         s = run(operation("seek", "42")); require(s.table.current_record == 42, "M3 seek matches native index: " + s.transcript + " order=" + s.table.order + " record=" + std::to_string(s.table.current_record));
-        require(!session.submit(operation("seek", "'Person 42'")).get().ok(), "M3 unsupported spaced key explained");
+        // SEEK keeps a quoted key with spaces as one value (2026-12-15), so the
+        // Workbench passes it through; an unquoted key with spaces is refused
+        // with a hint, because native SEEK would read it as <field> <value>.
+        require(session.submit(operation("seek", "'Person 42'")).get().ok(), "M3 quoted spaced key reaches native SEEK");
+        require(!session.submit(operation("seek", "Person 42")).get().ok(), "M3 unquoted spaced key explained");
         s = run(operation("order")); s = run(operation("go", "", 7)); require(s.table.current_record == 7, "M3 go");
         Request stale = operation("delete", "", 7); stale.area_handle += 100000;
         require(!session.submit(stale).get().ok(), "M3 stale record operation refused");

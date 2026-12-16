@@ -995,8 +995,19 @@ private:
                     if (!r.record || r.record > live_.table.records) throw std::runtime_error("Record is outside this table.");
                 }
                 if (action == "seek" && r.payload.empty()) throw std::runtime_error("Enter a key expression.");
-                if (action == "seek" && r.payload.find_first_of(" \t") != std::string::npos)
-                    throw std::runtime_error("Use Filter for a key containing spaces.");
+                if (action == "seek" && r.payload.find_first_of(" \t") != std::string::npos) {
+                    // A key with spaces goes to native SEEK quoted, so it stays one
+                    // value (SEEK keeps quoted keys whole since 2026-12-15).
+                    const auto& k = r.payload;
+                    const bool quoted = k.size() >= 2 && ((k.front() == '\'' && k.back() == '\'') ||
+                        (k.front() == '"' && k.back() == '"') || (k.front() == '[' && k.back() == ']'));
+                    if (!quoted) {
+                        if (k.find('\'') == std::string::npos) r.payload = "'" + k + "'";
+                        else if (k.find('"') == std::string::npos) r.payload = "\"" + k + "\"";
+                        else if (k.find(']') == std::string::npos) r.payload = "[" + k + "]";
+                        else throw std::runtime_error("Use Filter for a key containing ', \" and ].");
+                    }
+                }
                 if (action == "order" && !r.payload.empty()) {
                     const auto tag_text = tag->GetValue().ToStdString(wxConvUTF8);
                     if (r.payload.find('"') != std::string::npos || tag_text.find_first_of("\r\n\"") != std::string::npos)

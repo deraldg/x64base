@@ -98,6 +98,7 @@
 #include <cctype>
 #include <cstdint>
 #include <iostream>
+#include <iterator>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -160,11 +161,43 @@ static inline std::string strip_outer_quotes(std::string s) {
         const char a = s.front();
         const char b = s.back();
         if ((a == '"' && b == '"') ||
-            (a == '\'' && b == '\'')) {
+            (a == '\'' && b == '\'') ||
+            (a == '[' && b == ']')) {
             s = s.substr(1, s.size() - 2);
         }
     }
     return s;
+}
+
+// Split SEEK's arguments on whitespace, but keep a quoted value ('...',
+// "..." or [...], the VFP string delimiters) as ONE token with its quotes, so
+// SEEK 'committed parent' seeks the two-word key. Before 2026-12-15 a plain
+// >> split it into 'committed and parent', and the two-token branch took the
+// first half as a field name ("unknown field: 'committed"). Quotes stay on the
+// token: strip_outer_quotes() removes them where the value is used, and ''
+// stays a token (the empty key) instead of vanishing.
+static std::vector<std::string> seek_tokens(std::istringstream& iss) {
+    std::string rest((std::istreambuf_iterator<char>(iss)), std::istreambuf_iterator<char>());
+    std::vector<std::string> toks;
+    std::string cur;
+    char close = 0;
+    bool have = false;
+    for (char c : rest) {
+        if (close) {
+            cur.push_back(c);
+            if (c == close) close = 0;
+            continue;
+        }
+        if (std::isspace(static_cast<unsigned char>(c))) {
+            if (have) { toks.push_back(cur); cur.clear(); have = false; }
+            continue;
+        }
+        if (!have && (c == '\'' || c == '"' || c == '[')) close = (c == '[') ? ']' : c;
+        cur.push_back(c);
+        have = true;
+    }
+    if (have) toks.push_back(cur);
+    return toks;
 }
 
 static inline std::string norm_seek_text(std::string s) {
@@ -504,10 +537,7 @@ void cmd_SEEK(xbase::DbArea& a, std::istringstream& iss)
     }
 
     // Tokenize remaining args.
-    std::vector<std::string> toks;
-    for (std::string t; iss >> t; ) {
-        toks.push_back(t);
-    }
+    std::vector<std::string> toks = seek_tokens(iss);
 
     if (toks.empty()) {
         seek_usage();
