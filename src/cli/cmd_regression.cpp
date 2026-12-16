@@ -1785,7 +1785,7 @@ constexpr std::array<RegressionSpec, 175> kRegressionSpecs{{
     {
         "VCARD_EXPORT",
         "vcard_export_regression.dts",
-        "PROPERTY TABLES OUT AS VCARDS (2026-12-16 PT, AIF-206 data formats lane M5 step V2; owner card 'Approve the vCard plan with its eight recommended rulings', V-a..V-h). EXPORT [TO] <file.vcf> VCARD [VERSION 3.0|4.0] (src/cli/export_vcard.cpp) writes a CARDPROP-shaped table (CARD_ID, SEQ, NAME, VALUE; GRP and PARAMS used when present; the IMPORTSQL ... FORMAT VCARDPROP shape) as vCards: one card per CARD_ID in CARD_ID/SEQ order (stable), VERSION 4.0 by default or 3.0, never 2.1 (V-b), stored VERSION rows replaced by the chosen version; text values escaped, structured and list values written with their stored escapes, URI values as stored (V-c); a base64 value becomes a data: URI built from TYPE in 4.0 and stays ENCODING=b in 3.0, a data: URI gets VALUE=uri in 3.0 (V-d); PARAMS written as stored; CRLF, lines folded at 75 octets without splitting a UTF-8 character (V-h). A card with no FN (3.0: no N), a table that is not property-shaped, or a NAME/GRP a vCard cannot carry refuses the whole export, row or card named, and no file is left (side file + rename). Same block reads, per-row loop under SET FILTER, and strict memo text as EXPORT JSON. VcardExportV1 grades twelve true markers and three blocks: VX-T1 the V1 fixture and a fold-edge file exported (4.0, 3.0) and re-seeded through V1 with each exported file's bytes and SHA-256 pinned (byte-exact output); VX_T2..T7 the re-seeded rows match the source (text escapes, groups, parameters, structured escapes, folded ADR and RFC 6868, 4.0 data: URI, VERSION rows, a 2.1 CRLF note as one line break, 3.0 base64 and VALUE=uri, a long UTF-8 line folded and unfolded intact); VX-T8 six refusals (VERSION 2.1, 3.0 card with no N, card with no FN, not a property table, bad property name, bad syntax); VX_T9 no file left; VX-T10/VX_T11 a SET FILTER export of one card. Disposable SANDBOX tables in dbf/sandbox/vcexport removed with ERASE DIR at both ends; mints no catalog row. Explicit-run until soaked.",
+        "PROPERTY TABLES OUT AS VCARDS (2026-12-16 PT, AIF-206 data formats lane M5 step V2; owner card 'Approve the vCard plan with its eight recommended rulings', V-a..V-h). EXPORT [TO] <file.vcf> VCARD [VERSION 3.0|4.0] (src/cli/export_vcard.cpp) writes a CARDPROP-shaped table (CARD_ID, SEQ, NAME, VALUE; GRP and PARAMS used when present; the IMPORTSQL ... FORMAT VCARDPROP shape) as vCards: one card per CARD_ID in CARD_ID/SEQ order (stable), VERSION 4.0 by default or 3.0, never 2.1 (V-b), stored VERSION rows replaced by the chosen version; text values escaped, structured and list values written with their stored escapes, URI values as stored (V-c); a base64 value becomes a data: URI built from TYPE in 4.0 and stays ENCODING=b in 3.0, a data: URI gets VALUE=uri in 3.0 (V-d); PARAMS written as stored; CRLF, lines folded at 75 octets without splitting a UTF-8 character (V-h). A card with no FN (3.0: no N), a table that is not property-shaped, or a NAME/GRP a vCard cannot carry refuses the whole export, row or card named, and no file is left (side file + rename). Same block reads, per-row loop under SET FILTER, and strict memo text as EXPORT JSON. VcardExportV1 grades thirteen true markers and three blocks: VX-T1 the V1 fixture and a fold-edge file exported (4.0, 3.0) and re-seeded through V1 with each exported file's bytes and SHA-256 pinned (byte-exact output); VX_T2..T7 the re-seeded rows match the source (text escapes, groups, parameters, structured escapes, folded ADR and RFC 6868, 4.0 data: URI, VERSION rows, a 2.1 CRLF note as one line break, 3.0 base64 and VALUE=uri, a long UTF-8 line folded and unfolded intact); VX-T8 seven refusals (VERSION 2.1, 3.0 card with no N, card with no FN, not a property table, bad property name, bad syntax, a line break in PARAMS); VX_T9 no file left; VX-T10/VX_T11 a SET FILTER export of one card; VX_T12 an empty parameter value keeps its '='. After a Copilot review: CARD_ID/SEQ parsed exactly with a range check, a read failure refuses the export, an existing file is never removed before the new one is in place, KEY/RELATED/UID (4.0) written as URIs unless VALUE=text, and PARAMS checked (no line break, balanced quotes, parameter names). Disposable SANDBOX tables in dbf/sandbox/vcexport removed with ERASE DIR at both ends; mints no catalog row. Explicit-run until soaked.",
         false,
         false,
         RegressionValidator::VcardExportV1,
@@ -8536,18 +8536,19 @@ bool validate_vcard_export(const std::string& transcript)
         "source_sha256 = 469969edd1964decf8be96ac51d4be6d5768912dd9ddaee53296fb0af3649536",
         "IMPORT: OK"
     }};
-    static constexpr std::array<const char*, 6> kT8 = {{
+    static constexpr std::array<const char*, 7> kT8 = {{
         "EXPORT: VCARD writes VERSION 4.0 or 3.0 (ruling V-b), not '2.1'. Nothing was exported.",
         "EXPORT: VCARD refused: card 1 has no N, which vCard 3.0 requires (RFC 2426). Nothing was exported.",
         "EXPORT: VCARD refused: card 1 has no FN, which vCard 4.0 requires. Nothing was exported.",
         "EXPORT: VCARD needs a property table (IMPORTSQL ... FORMAT VCARDPROP shape: CARD_ID, SEQ, NAME, VALUE, and GRP / PARAMS if present); this table has no SEQ, NAME, VALUE. Nothing was exported.",
         "EXPORT: VCARD refused at row 3, field NAME: 'BAD NAME' is not a property name a vCard can carry. Nothing was exported.",
-        "EXPORT: expected EXPORT [TO] <file> VCARD [VERSION 3.0|4.0]. Nothing was exported."
+        "EXPORT: expected EXPORT [TO] <file> VCARD [VERSION 3.0|4.0]. Nothing was exported.",
+        "EXPORT: VCARD refused: row 8, field PARAMS: PARAMS holds a line break, which would split the content line. Nothing was exported."
     }};
     static constexpr std::array<const char*, 1> kT10 = {{
         "Exported 8 records to dbf/sandbox/vcexport/vx_one.vcf (vCard 4.0, 1 card(s))"
     }};
-    static constexpr std::array<const char*, 12> kMarkers = {{
+    static constexpr std::array<const char*, 13> kMarkers = {{
         "VX_T2_text_escapes_round_trip",
         "VX_T3_groups_params_structured",
         "VX_T3b_structured_escapes_kept",
@@ -8559,6 +8560,7 @@ bool validate_vcard_export(const std::string& transcript)
         "VX_T6b_30_data_uri_value_uri",
         "VX_T7_long_utf8_line_folds_intact",
         "VX_T9_refusals_left_no_file",
+        "VX_T12_empty_param_value_kept",
         "VX_T11_filtered_export_one_card"
     }};
     if (!validate_true_marker_contract(transcript, "VCARD_EXPORT", "VX_", kMarkers) ||
@@ -8569,8 +8571,9 @@ bool validate_vcard_export(const std::string& transcript)
     }
     std::cout << "VCARD_EXPORT: PASS -- EXPORT VCARD writes byte-exact vCard 4.0 and 3.0 that "
                  "re-seed through IMPORTSQL FORMAT VCARDPROP (escapes, groups, parameters, base64 "
-                 "and data: URIs, folding inside UTF-8), six kinds of bad request are refused with "
-                 "no file left, and SET FILTER exports one card (3 blocks, 12 markers).\n";
+                 "and data: URIs, folding inside UTF-8, empty parameter values), seven kinds of bad "
+                 "request are refused with no file left, and SET FILTER exports one card (3 blocks, "
+                 "13 markers).\n";
     return true;
 }
 

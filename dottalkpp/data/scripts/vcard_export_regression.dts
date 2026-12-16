@@ -19,8 +19,10 @@
 ;   VX_T2..T7 markers: re-seeded rows match the source (text, groups,
 ;          parameters, escapes kept), 4.0 PHOTO as data: URI, VERSION rows,
 ;          CRLF note, 3.0 base64, a long UTF-8 line folds and unfolds intact
-;   VX-T8  block: six refusals (VERSION 2.1, 3.0 card with no N, card with
-;          no FN, not a property table, bad property name, bad syntax)
+;   VX-T8  block: seven refusals (VERSION 2.1, 3.0 card with no N, card with
+;          no FN, not a property table, bad property name, bad syntax, a
+;          line break in PARAMS)
+;   VX_T12 an empty parameter value (X-EMPTY=) keeps its '='
 ;   VX_T9  no file left by a refusal
 ;   VX-T10 block + VX_T11: SET FILTER exports one card
 ;
@@ -85,10 +87,14 @@ SET PATH TMP dbf/sandbox/vcexport
 DDL CREATE DBF X64 VXN.dbf FROM vcard_prop.schema.json OVERWRITE SEED VCARDPROP vcard_rows/vcard_no_fn_21.vcf
 DDL CREATE DBF X64 VXC.dbf FROM vcard_card.schema.json OVERWRITE SEED VCARD vcard_rows/vcard_rows.vcf
 DDL CREATE DBF X64 VXB.dbf FROM vcard_prop.schema.json OVERWRITE SEED VCARDPROP vcard_rows/vcard_rows.vcf
+DDL CREATE DBF X64 VXP.dbf FROM vcard_prop.schema.json OVERWRITE SEED VCARDPROP vcard_rows/vcard_rows.vcf
 SET PATH TMP tmp
 USE VXB
 GOTO 3
 REPLACE NAME WITH "BAD NAME"
+USE VXP
+GOTO 8
+REPLACE PARAMS WITH "TYPE=work" + CHR(10) + "PREF=1"
 CLOSE ALL
 
 FORMULA "VX-T8-BEGIN"
@@ -104,10 +110,28 @@ USE VXB
 EXPORT TO dbf/sandbox/vcexport/vx_bad5.vcf VCARD
 USE VXS
 EXPORT TO dbf/sandbox/vcexport/vx_bad6.vcf VCARD VERSION
+USE VXP
+EXPORT TO dbf/sandbox/vcexport/vx_bad7.vcf VCARD
 FORMULA "VX-T8-END"
 CLOSE ALL
 
-? "VX_T9_refusals_left_no_file:" + (.NOT. FILE("dbf/sandbox/vcexport/vx_bad1.vcf") .AND. .NOT. FILE("dbf/sandbox/vcexport/vx_bad2.vcf") .AND. .NOT. FILE("dbf/sandbox/vcexport/vx_bad3.vcf") .AND. .NOT. FILE("dbf/sandbox/vcexport/vx_bad4.vcf") .AND. .NOT. FILE("dbf/sandbox/vcexport/vx_bad5.vcf") .AND. .NOT. FILE("dbf/sandbox/vcexport/vx_bad6.vcf"))
+? "VX_T9_refusals_left_no_file:" + (.NOT. FILE("dbf/sandbox/vcexport/vx_bad1.vcf") .AND. .NOT. FILE("dbf/sandbox/vcexport/vx_bad2.vcf") .AND. .NOT. FILE("dbf/sandbox/vcexport/vx_bad3.vcf") .AND. .NOT. FILE("dbf/sandbox/vcexport/vx_bad4.vcf") .AND. .NOT. FILE("dbf/sandbox/vcexport/vx_bad5.vcf") .AND. .NOT. FILE("dbf/sandbox/vcexport/vx_bad6.vcf") .AND. .NOT. FILE("dbf/sandbox/vcexport/vx_bad7.vcf"))
+
+SET PATH TMP dbf/sandbox/vcexport
+DDL CREATE DBF X64 VXQ.dbf FROM vcard_prop.schema.json OVERWRITE SEED VCARDPROP vcard_rows/vcard_rows.vcf
+SET PATH TMP tmp
+USE VXQ
+GOTO 13
+REPLACE PARAMS WITH "X-EMPTY=;X-BARE"
+EXPORT TO dbf/sandbox/vcexport/vx_q.vcf VCARD
+CLOSE ALL
+SET PATH TMP dbf/sandbox/vcexport
+DDL CREATE DBF X64 VXQ2.dbf FROM vcard_prop.schema.json OVERWRITE SEED VCARDPROP dbf/sandbox/vcexport/vx_q.vcf
+SET PATH TMP tmp
+USE VXQ2
+GOTO 13
+? "VX_T12_empty_param_value_kept:" + (TRIM(NAME) = "X-SHOE-SIZE" .AND. PARAMS = "X-EMPTY=;TYPE=X-BARE")
+CLOSE ALL
 
 USE VXS
 SET FILTER TO CARD_ID = 2

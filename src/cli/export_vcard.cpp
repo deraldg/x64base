@@ -36,6 +36,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cerrno>
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>
@@ -86,11 +87,13 @@ struct PropRow
     std::string grp, name, params, value;
 };
 
-bool uri_property(const std::string& n)
+// Properties whose default value type is a URI (RFC 6350 section 6; KEY,
+// RELATED and UID in 4.0). VALUE=text on the row overrides this.
+bool uri_property(const std::string& n, bool v4)
 {
     return n == "PHOTO" || n == "LOGO" || n == "SOUND" || n == "URL" || n == "SOURCE" ||
            n == "MEMBER" || n == "IMPP" || n == "FBURL" || n == "CALADRURI" || n == "CALURI" ||
-           n == "GEO";
+           n == "GEO" || n == "KEY" || (v4 && (n == "RELATED" || n == "UID"));
 }
 
 std::string escape_text(const std::string& v, bool structured)
@@ -136,17 +139,35 @@ void write_folded(std::ostream& out, const std::string& line)
 }
 
 // PARAMS text -> (name, raw text after '=') pairs, quotes kept.
-std::vector<std::pair<std::string, std::string>> split_params(const std::string& text)
+// PARAMS text -> (name, "=" + raw text after it) pairs, quotes kept. The
+// "=" is kept in the second part so an empty value ("TYPE=") is written back
+// as it was, not as a bare parameter. False (with why) for a line break,
+// an unbalanced quote or a parameter name a vCard cannot carry.
+bool split_params(const std::string& text,
+                  std::vector<std::pair<std::string, std::string>>& out, std::string& why)
 {
-    std::vector<std::pair<std::string, std::string>> out;
-    if (textio::trim(text).empty()) return out;
+    out.clear();
+    if (textio::trim(text).empty()) return true;
+    if (text.find_first_of("\r\n") != std::string::npos) {
+        why = "PARAMS holds a line break, which would split the content line";
+        return false;
+    }
+    if (std::count(text.begin(), text.end(), '"') % 2 != 0) {
+        why = "PARAMS has an unbalanced double quote";
+        return false;
+    }
     for (const std::string& part : cli_vcard::detail::split_outside_quotes(text, ';')) {
         if (part.empty()) continue;
         const std::size_t eq = part.find('=');
-        if (eq == std::string::npos) out.emplace_back(upper(part), std::string());
-        else out.emplace_back(upper(part.substr(0, eq)), part.substr(eq + 1));
+        const std::string name = part.substr(0, eq);
+        if (!cli_vcard::detail::name_token(name)) {
+            why = "PARAMS names a parameter '" + name + "' that a vCard cannot carry";
+            return false;
+        }
+        if (eq == std::string::npos) out.emplace_back(upper(name), std::string());
+        else out.emplace_back(upper(name), part.substr(eq));
     }
-    return out;
+    return true;
 }
 
 std::string join_params(const std::vector<std::pair<std::string, std::string>>& ps)
@@ -155,16 +176,14 @@ std::string join_params(const std::vector<std::pair<std::string, std::string>>& 
     for (const auto& p : ps) {
         out.push_back(';');
         out += p.first;
-        if (!p.second.empty()) {
-            out.push_back('=');
-            out += p.second;
-        }
+        out += p.second;   // "" for a bare parameter, else "=" + value text
     }
     return out;
 }
 
-std::string first_value(const std::string& raw)
+std::string first_value(const std::string& raw_with_eq)
 {
+    const std::string raw = raw_with_eq.empty() ? raw_with_eq : raw_with_eq.substr(1);
     std::string v = cli_vcard::detail::split_outside_quotes(raw, ',')[0];
     if (v.size() >= 2 && v.front() == '"' && v.back() == '"') v = v.substr(1, v.size() - 2);
     return v;
@@ -177,15 +196,26 @@ std::string media_type(const std::string& prop, const std::string& type)
     return (prop == "SOUND" ? "audio/" : "image/") + lower(type);
 }
 
+// A whole number written in digits (an optional sign, then 0-9 only; a
+// trailing ".0..." from an N field with decimals is accepted), parsed exactly
+// with a range check, so two distinct keys never collapse into one.
 bool number_cell(const std::string& raw, long long& out)
 {
-    const std::string t = textio::trim(raw);
-    if (t.empty()) return false;
+    std::string t = textio::trim(raw);
+    const std::size_t dot = t.find('.');
+    if (dot != std::string::npos) {
+        if (t.find_first_not_of('0', dot + 1) != std::string::npos) return false;
+        t.resize(dot);
+    }
+    if (t.empty() || t == "-" || t == "+") return false;
+    for (std::size_t i = (t[0] == '-' || t[0] == '+') ? 1 : 0; i < t.size(); ++i)
+        if (!std::isdigit(static_cast<unsigned char>(t[i]))) return false;
+    errno = 0;
     char* end = nullptr;
-    const double d = std::strtod(t.c_str(), &end);
-    if (end == t.c_str() || *end != '\0') return false;
-    out = static_cast<long long>(d);
-    return static_cast<double>(out) == d;
+    const long long v = std::strtoll(t.c_str(), &end, 10);
+    if (errno == ERANGE || end == t.c_str() || *end != '\0') return false;
+    out = v;
+    return true;
 }
 
 } // namespace
@@ -302,14 +332,26 @@ bool export_area_to_vcard(xbase::DbArea& area,
         cli::bulk::RowSource src(area);
         std::uint64_t n = 0;
         while (ok && src.next()) ok = one_row(true, ++n);
+        if (ok && src.failed()) {
+            ok = false;
+            bad_row = n + 1;
+            why = "the record could not be read";
+        }
         src.finish();
     } else {
         const std::uint64_t nrecs = area.recCount64();
         for (std::uint64_t recno = 1; ok && recno <= nrecs; ++recno) {
+            bool read = false;
             try {
-                if (!area.gotoRec64(recno)) continue;
+                read = area.gotoRec64(recno);
             } catch (...) {
-                continue;
+                read = false;
+            }
+            if (!read) {
+                ok = false;
+                bad_row = recno;
+                why = "the record could not be read";
+                break;
             }
             if (!filter::visible(&area, nullptr)) continue;
             ok = one_row(false, recno);
@@ -357,15 +399,21 @@ bool export_area_to_vcard(xbase::DbArea& area,
         for (std::size_t k = i; k < j; ++k) {
             const PropRow& r = rows[k];
             if (r.name == "VERSION") continue;
-            auto ps = split_params(r.params);
+            std::vector<std::pair<std::string, std::string>> ps;
+            std::string pwhy;
+            if (!split_params(r.params, ps, pwhy)) {
+                refusal = "row " + std::to_string(r.rowno) + ", field PARAMS: " + pwhy;
+                break;
+            }
             std::string enc, type;
-            bool has_value_param = false, value_uri = false;
+            bool has_value_param = false, value_uri = false, value_text = false;
             for (const auto& p : ps) {
                 if (p.first == "ENCODING") enc = upper(first_value(p.second));
                 if (p.first == "TYPE" && type.empty()) type = first_value(p.second);
                 if (p.first == "VALUE") {
                     has_value_param = true;
                     value_uri = upper(first_value(p.second)) == "URI";
+                    value_text = upper(first_value(p.second)) == "TEXT";
                 }
             }
             std::string value;
@@ -379,7 +427,7 @@ bool export_area_to_vcard(xbase::DbArea& area,
                 const bool media = r.name == "PHOTO" || r.name == "LOGO" || r.name == "SOUND" || r.name == "KEY";
                 for (const auto& p : ps) {
                     if (p.first == "ENCODING") {
-                        if (!v4) kept.emplace_back("ENCODING", "b");
+                        if (!v4) kept.emplace_back("ENCODING", "=b");
                         continue;
                     }
                     if (v4 && media && p.first == "TYPE") continue;   // became the media type
@@ -387,7 +435,7 @@ bool export_area_to_vcard(xbase::DbArea& area,
                 }
                 ps = std::move(kept);
                 value = v4 ? "data:" + media_type(r.name, type) + ";base64," + b64 : b64;
-            } else if (value_uri || uri_property(r.name) || r.value.rfind("data:", 0) == 0) {
+            } else if (value_uri || (!value_text && (uri_property(r.name, v4) || r.value.rfind("data:", 0) == 0))) {
                 if (r.value.find_first_of("\r\n") != std::string::npos) {
                     refusal = "row " + std::to_string(r.rowno) + ", field VALUE: a " + r.name +
                               " URI value holds a line break";
@@ -395,7 +443,7 @@ bool export_area_to_vcard(xbase::DbArea& area,
                 }
                 value = r.value;
                 if (!v4 && !has_value_param && r.value.rfind("data:", 0) == 0)
-                    ps.emplace_back("VALUE", "uri");
+                    ps.emplace_back("VALUE", "=uri");
             } else {
                 value = escape_text(r.value, cli_vcard::detail::structured_name(r.name));
             }
@@ -424,16 +472,27 @@ bool export_area_to_vcard(xbase::DbArea& area,
                     ". Nothing was exported.");
         return false;
     }
+    // Into place without ever losing an existing file: a plain rename first
+    // (it replaces dest where the platform allows); if that fails, move the
+    // old file aside, rename, and put the old file back on any failure.
     fs::rename(work, final_dest, ec);
-    if (ec) {
-        fs::remove(final_dest, ec);
-        ec.clear();
-        fs::rename(work, final_dest, ec);
+    if (ec && fs::exists(final_dest)) {
+        const std::string aside = final_dest + ".replaced";
+        std::error_code e1, e2;
+        fs::remove(aside, e1);
+        fs::rename(final_dest, aside, e1);
+        if (!e1) {
+            ec.clear();
+            fs::rename(work, final_dest, ec);
+            if (ec) fs::rename(aside, final_dest, e2);   // restore the old file
+            else fs::remove(aside, e2);
+        }
     }
     if (ec) {
         fs::remove(work, ec);
         restore();
-        say_refused("could not move the export into place at " + final_dest + ". Nothing was exported.");
+        say_refused("could not move the export into place at " + final_dest +
+                    " (an existing file there was left as it was). Nothing was exported.");
         return false;
     }
     restore();
