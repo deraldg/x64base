@@ -19,8 +19,10 @@
 ;          exported file's bytes and SHA-256 pinned (byte-exact output)
 ;   GX_T2..T5 markers: the re-seeded rows match the source (geometry text,
 ;          id, properties, NULL Pop, null geometry, blank id left out)
-;   GX-T6  block: five refusals (no GEOMETRY, unknown field, number field as
-;          geometry, ID = GEOMETRY, a Feature stored as the geometry)
+;   GX-T6  block: seven refusals (no GEOMETRY, unknown field, number field
+;          as geometry, ID = GEOMETRY, a Feature stored as the geometry, a
+;          Point with no coordinates, an open ring); the geometry checks are
+;          IMPORTSQL's own (cli/geojson_tree.hpp), so what EXPORT writes re-seeds
 ;   GX_T7  no file left by a refusal
 ;   GX_T8  a pretty-printed geometry is written on one line, 1.50 kept
 ;   GX_T9  SET FILTER: one feature exported and re-seeded
@@ -74,8 +76,12 @@ EXPORT TO dbf/sandbox/gjexport/gxbad4.geojson GEOJSON GEOMETRY GEOMETRY ID GEOME
 GOTO 1
 REPLACE GEOMETRY WITH '{"type":"Feature"}'
 EXPORT TO dbf/sandbox/gjexport/gxbad5.geojson GEOJSON GEOMETRY GEOMETRY
+REPLACE GEOMETRY WITH '{"type":"Point"}'
+EXPORT TO dbf/sandbox/gjexport/gxbad6.geojson GEOJSON GEOMETRY GEOMETRY
+REPLACE GEOMETRY WITH '{"type":"Polygon","coordinates":[[[0,0],[1,0],[1,1],[0,1]]]}'
+EXPORT TO dbf/sandbox/gjexport/gxbad7.geojson GEOJSON GEOMETRY GEOMETRY
 FORMULA "GX-T6-END"
-? "GX_T7_refusals_left_no_file:" + (.NOT. FILE("dbf/sandbox/gjexport/gxbad1.geojson") .AND. .NOT. FILE("dbf/sandbox/gjexport/gxbad2.geojson") .AND. .NOT. FILE("dbf/sandbox/gjexport/gxbad3.geojson") .AND. .NOT. FILE("dbf/sandbox/gjexport/gxbad4.geojson") .AND. .NOT. FILE("dbf/sandbox/gjexport/gxbad5.geojson") .AND. .NOT. FILE("dbf/sandbox/gjexport/gxbad5.geojson.exporting"))
+? "GX_T7_refusals_left_no_file:" + (.NOT. FILE("dbf/sandbox/gjexport/gxbad1.geojson") .AND. .NOT. FILE("dbf/sandbox/gjexport/gxbad2.geojson") .AND. .NOT. FILE("dbf/sandbox/gjexport/gxbad3.geojson") .AND. .NOT. FILE("dbf/sandbox/gjexport/gxbad4.geojson") .AND. .NOT. FILE("dbf/sandbox/gjexport/gxbad5.geojson") .AND. .NOT. FILE("dbf/sandbox/gjexport/gxbad5.geojson.exporting") .AND. .NOT. FILE("dbf/sandbox/gjexport/gxbad6.geojson") .AND. .NOT. FILE("dbf/sandbox/gjexport/gxbad7.geojson"))
 REPLACE GEOMETRY WITH '{ "type" : "Point",' + CHR(10) + '  "coordinates" : [ 1.50 , 2 ] }'
 EXPORT TO dbf/sandbox/gjexport/gx_pretty.geojsons GEOJSONSEQ GEOMETRY GEOMETRY ID ID
 SET FILTER TO TRIM(ID) = "park"

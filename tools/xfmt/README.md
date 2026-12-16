@@ -77,7 +77,7 @@ Python adds only what the engine does not do:
 
 Self-checks (temp folders only): `python -m tools.xfmt.test_xfmt_csv` (XF_T1 .. XF_T9),
 `python -m tools.xfmt.test_xfmt_json` (XJ_T1 .. XJ_T7), `python -m tools.xfmt.test_xfmt_sqlite`
-(XS_T1 .. XS_T9) and `python -m tools.xfmt.test_xfmt_geojson` (XG_T1 .. XG_T8).
+(XS_T1 .. XS_T9) and `python -m tools.xfmt.test_xfmt_geojson` (XG_T1 .. XG_T9).
 
 ## JSON and NDJSON (M2)
 
@@ -156,7 +156,9 @@ publishes, and `--original-names` puts the source property keys back (numbers st
 
 What the engine refuses (nothing is written): a nested property (G-c), a `crs` other than
 CRS84/EPSG:4326 (G-d), a position that is not 2 or 3 numbers or an open polygon ring (G-e), any
-member RFC 7946 does not define other than `bbox` (G-f), and a bare geometry with no Feature.
+member RFC 7946 does not define other than `bbox` (G-f), a property whose key maps to GEOMETRY
+(or to ID when the feature has an id), and a bare geometry with no Feature. EXPORT applies the same
+geometry checks (include/cli/geojson_tree.hpp), so every file it writes re-seeds.
 Credits: RFC 7946, RFC 8142, and the GDAL GeoJSON and GeoJSONSeq drivers (properties as fields,
 geometry as a column).
 
