@@ -296,6 +296,8 @@ tool already measures it and the pass only wraps it.
 | --- | --- | --- | --- | --- | --- | --- |
 | `PASS.WATCH` -- did every scheduled job run and succeed | CHECK | daily | Task Scheduler last result, job logs, `SYSPASSRUN` | FAIL to BBS + owner email | script | new; would have caught the 2026-12-09 backup |
 | `PASS.OPENITEMS` -- overdue NEXT LOOK rows | CHECK | daily | `coordination/OPEN_ITEMS.md` | daily report | script | yes, `check_open_items.py` (today only at commit time) |
+| `PASS.PRQUEUE` -- PR queue upkeep: conflicts, red checks, stale and draft PRs, merges out of order | CHECK | daily | GitHub open PRs, the `SYSPRQ*` ledger | REVIEW; FAIL (owner email) after 3 days in conflict | script | built 2026-12-16 (section 18) |
+| `PASS.WORKTREE` -- uncommitted edits in `D:\code\ccode`: stale, safe to clear, hook files | CHECK | daily | `git status`, `worktree_owners.py`, `origin/development` | REVIEW; FAIL at 14 days or on a hook file | script | built 2026-12-16 (section 18) |
 | `PASS.MSG.CHECK` -- messaging and locale currency | CHECK | weekly:mon | compiled registry vs message store, per locale | REVIEW + metric; triggers `PASS.MSG.SERVICE` when missing grows | script | yes, `message_inventory.py drift` |
 | `PASS.MSG.SERVICE` -- add missing en-US texts (326), draft es/fr/it (1,005 each), fix 18 stale hashes, retire 14 unreferenced ids | SERVICE | quarterly, or on trigger | the drift JSON, sources | PR; translations marked draft until the owner accepts | Claude, Copilot for batches | new |
 | `PASS.CONTRACT.CHECK` -- source change matched by its contract | CHECK | weekly:mon | committed sources and contracts | report, BBS, `SYSCONTRACTCHG` | script | yes, the weekly audit |
@@ -645,3 +647,28 @@ model's deck and exists nowhere in the tree), and G7 now honours the register.
 The public index is NOT regenerated here; that happens in the website tree, at push
 Phase 7b.
 
+## 18. Upkeep of the PR queue and the checkout (owner, 2026-12-16)
+
+Owner: "we are instituting a pr queue, we need to also maintain it so this doesn't
+happen" (four PRs sat in conflict for days, one superseded PR stayed open, and
+Sync-Development stopped on forgotten local edits in `D:\code\ccode`, one of them to
+`tools/staging/prepush_gate.py`, the file every commit hook runs; OI-057). Two daily
+CHECKs, both in `tools/passes/upkeep_audit.py`, both report only:
+
+* `PASS.PRQUEUE` runs the same code as `.\PR-Queue.ps1` (`tools/git/pr_queue.py`),
+  records the run to `SYSPRQRUN` / `SYSPRQ` / `SYSPRQDONE` (so the ledger gets a daily
+  snapshot), then raises: conflict or red checks for 1 day REVIEW, 3 days FAIL; open
+  3 days REVIEW; draft 7 days REVIEW; merged out of order (`IN_ORDER = no`) in the last
+  7 days REVIEW. How long a PR has been in conflict is the unbroken run of ledger
+  snapshots that show it, so a fixed and re-made conflict starts again.
+* `PASS.WORKTREE` lists tracked files with uncommitted edits in the checkout it runs in,
+  names each owner with `tools/coordination/worktree_owners.py`, and raises: identical
+  to `origin/development` (line endings aside) REVIEW "safe to clear"; an edit to a file
+  the hooks run (`HOOK_FILES`) FAIL at once; untouched 7 days REVIEW, 14 days FAIL. It
+  compares with `origin/development` as last fetched and never fetches, restores or
+  stashes.
+
+The thresholds are `name=N` words in each pass's `ENTRY` column of `passes.csv`, so a
+change is a one-line catalog PR. Tests: `tools/passes/tests/test_upkeep_audit.py`.
+First live run (Linux cloud clone, 2026-12-16): `PASS.WORKTREE` found 5 report files whose
+only change was line endings, all "safe to clear"; `PASS.PRQUEUE` 2 open PRs, no findings.

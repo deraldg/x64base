@@ -153,6 +153,12 @@ rebuilds them. GitHub stays the source of truth: the tables are a history,
 never an input to the order. Same pattern as SYSCONTRACTCHG
 (`tools/reports/contract_change_log.py`). Tests: `tools/git/test_pr_queue.py`.
 
+Upkeep: the daily pass `PASS.PRQUEUE` (`tools/passes/upkeep_audit.py`, AIF-193)
+records a snapshot every day and raises a finding for a PR in conflict or with red
+checks for a day (FAIL, e-mailed, after 3), open 3 days, a draft 7 days, or merged
+out of order. Its partner `PASS.WORKTREE` flags uncommitted edits in `D:\code\ccode`
+that would stop `Sync-Development` (stale, already on development, or a hook file).
+
 ## What the guard and the conch enforce
 
 * `repository_role_guard.py`, role `development-topic`: a linked worktree of

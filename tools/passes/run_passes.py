@@ -498,8 +498,17 @@ def check_schemas(root: Path) -> tuple[str, float, str, list[dict]]:
     return mod.check(root)
 
 
+def _upkeep():
+    spec = importlib.util.spec_from_file_location("upkeep_audit", HERE / "upkeep_audit.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
 CHECKS = {
     "PASS.WATCH": lambda root, now: check_watch(now),
+    "PASS.PRQUEUE": lambda root, now: _upkeep().check_prqueue(root, now),
+    "PASS.WORKTREE": lambda root, now: _upkeep().check_worktree(root, now),
     "PASS.SCHEMA.CHECK": lambda root, now: check_schemas(root),
     "PASS.GLOSSARY.CHECK": lambda root, now: check_glossary(root),
     "PASS.OPENITEMS": lambda root, now: check_open_items(root, now.astimezone().date()),
