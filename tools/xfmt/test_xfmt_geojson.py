@@ -27,7 +27,8 @@ Every case runs in a fresh temp folder; nothing in the tree is touched.
   XG_T6  a crs other than WGS84 (EPSG:3857) is refused, nothing published
   XG_T7  an open polygon ring is refused, nothing published
   XG_T8  geojson-out of a table whose geometry text is not a geometry is
-         refused and writes no file
+         refused and writes no file (the engine's own G1 checks)
+  XG_T9  a property "id" beside a feature id is refused, never merged
 
 Prints one XG_ line per case and a final verdict; exit 0 only when all pass.
 SKIPPED (exit 0) when no engine is found.
@@ -202,6 +203,12 @@ def main() -> int:
             '"geometry":{"type":"Polygon","coordinates":[[[0,0],[1,0],[1,1],[0,1]]]}}]}',
             "XGR", "ruling G-e")
 
+    # T9 a property that would share the GEOMETRY slot is refused
+    refused("XG_T9_property_collision_refused",
+            '{"type":"FeatureCollection","features":[{"type":"Feature","id":"a",'
+            '"properties":{"Name":"x","id":"b"},"geometry":null}]}',
+            "XGK", "maps to the field")
+
     # T8 geojson-out refuses a geometry text that is not a geometry
     try:
         t = engine.run([f"USE {engine.engine_path(dest / 'XGL.dbf')}",
@@ -212,7 +219,7 @@ def main() -> int:
             run.check("XG_T8_bad_geometry_refused", False, "exported")
         except ConvertError as exc:
             run.check("XG_T8_bad_geometry_refused",
-                      not o8.exists() and "not a GeoJSON geometry object" in str(exc),
+                      not o8.exists() and "not a GeoJSON geometry type" in str(exc),
                       str(exc).splitlines()[0][:200])
     except Exception as exc:  # noqa: BLE001
         run.check("XG_T8_bad_geometry_refused", False, str(exc)[:300])

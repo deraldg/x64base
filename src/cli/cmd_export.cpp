@@ -61,8 +61,8 @@
 //   GEOJSON (one FeatureCollection, RFC 7946) or GEOJSONSEQ (one Feature per
 //   line, RS-prefixed, RFC 8142) (AIF-206 M4 G2): one Feature per row; the
 //   GEOMETRY field's GeoJSON text is the geometry (whitespace outside strings
-//   removed, numbers as written; blank or NULL -> null; text that is not a
-//   geometry object refuses the export); the ID field, if named, is the
+//   removed, numbers as written; blank or NULL -> null; text that fails
+//   IMPORTSQL's geometry checks refuses the export); the ID field, if named, is the
 //   feature id (left out when blank); every other field is a property by the
 //   JSON value rules. Same block reads and side file as JSON.
 //
@@ -101,6 +101,7 @@
 #include "cli/bulk_source.hpp"
 #include "cli/memo_display.hpp"
 #include "cli/export_sqlite.hpp"
+#include "cli/geojson_tree.hpp"
 #include <nlohmann/json.hpp>
 
 using namespace xbase;
@@ -467,50 +468,19 @@ static const char* json_format_label(ExportFormat f)
 }
 
 // GEOMETRY CELL (AIF-206 M4 G2, rulings G-a, G-d, G-e). The stored text is
-// written as stored, with the whitespace outside strings removed (so a
-// pretty-printed geometry still fits one GeoJSONSeq line) and every number
-// kept as written. It must parse as JSON and be an object whose "type" is one
-// of the seven RFC 7946 geometry types; anything else refuses the export,
-// row and field named. A blank cell or an x64 NULL is "geometry": null.
+// written compact (so a pretty-printed geometry still fits one GeoJSONSeq
+// line) with every number kept as written. It must pass the same checks
+// IMPORTSQL FORMAT GEOJSON applies (cli/geojson_tree.hpp: the seven RFC 7946
+// types, 2 or 3 numbers per position, closed rings of >= 4 positions, no
+// extra members); anything else refuses the export, row and field named.
+// A blank cell or an x64 NULL is "geometry": null.
 static bool geometry_json_text(const std::string& raw, bool is_null, std::string& out, std::string& why)
 {
     const std::string trimmed = textio::trim(raw);
     if (is_null || trimmed.empty()) { out = "null"; return true; }
-    nlohmann::json j;
-    try {
-        j = nlohmann::json::parse(trimmed);
-    } catch (const std::exception&) {
-        why = "the geometry is not valid JSON";
-        return false;
-    }
-    static const char* kTypes[] = {"Point", "MultiPoint", "LineString", "MultiLineString",
-                                   "Polygon", "MultiPolygon", "GeometryCollection"};
-    bool ok = false;
-    if (j.is_object() && j.contains("type") && j["type"].is_string()) {
-        const std::string t = j["type"].get<std::string>();
-        for (const char* k : kTypes) if (t == k) ok = true;
-    }
-    if (!ok) {
-        why = "the geometry is not a GeoJSON geometry object (Point, MultiPoint, LineString, "
-              "MultiLineString, Polygon, MultiPolygon or GeometryCollection)";
-        return false;
-    }
-    out.clear();
-    out.reserve(trimmed.size());
-    bool in_str = false, esc = false;
-    for (char c : trimmed) {
-        if (in_str) {
-            out.push_back(c);
-            if (esc) esc = false;
-            else if (c == '\\') esc = true;
-            else if (c == '"') in_str = false;
-            continue;
-        }
-        if (c == '"') { in_str = true; out.push_back(c); continue; }
-        if (c == ' ' || c == '\t' || c == '\n' || c == '\r') continue;
-        out.push_back(c);
-    }
-    return true;
+    // The same tree and checks IMPORTSQL FORMAT GEOJSON uses (cli/geojson_tree.hpp),
+    // so every geometry written here re-seeds through G1.
+    return cli_geojson::geometry_text_ok(trimmed, out, why);
 }
 
 static bool json_number_text(std::string t, std::string& out)

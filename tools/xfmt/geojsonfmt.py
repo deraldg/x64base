@@ -103,9 +103,18 @@ def _oracle_features(path: Path, fmt: str) -> list[dict]:
     return feats
 
 
-def _record(feat: dict) -> dict:
-    """A feature as the engine's flat record: properties, then id, then GEOMETRY."""
-    rec = dict(feat.get("properties") or {})
+def _record(feat: dict, n: int = 0) -> dict:
+    """A feature as the engine's flat record: properties, then id, then GEOMETRY.
+    A property whose key normalizes to GEOMETRY, or to ID when the feature has
+    an id, would share a slot with them; it is refused here, as the engine
+    refuses it, never merged (ruling G-f; Copilot review on PR 303)."""
+    props = feat.get("properties") or {}
+    for k in props:
+        if _norm(k) == "GEOMETRY" or ("id" in feat and _norm(k) == "ID"):
+            raise ConvertError(f"feature {n}: property {k!r} maps to the field the feature's "
+                               f"{'id' if _norm(k) == 'ID' else 'geometry'} uses; rename it. "
+                               "Nothing was published.")
+    rec = dict(props)
     if "id" in feat:
         rec["id"] = feat["id"]
     rec["GEOMETRY"] = feat.get("geometry")
@@ -131,7 +140,7 @@ def _verify(src_feats: list[dict], out_recs: list[dict], fields) -> list[str]:
         return [f"feature count: source {len(src_feats)}, table {len(out_recs)}"]
     by_norm = {_norm(f.source_name or f.name): f for f in fields}
     for r, (feat, o) in enumerate(zip(src_feats, out_recs), start=1):
-        s = _record(feat)
+        s = _record(feat, r)
         for key in s:
             if _norm(key) not in by_norm:
                 problems.append(f"feature {r}: source key {key!r} has no field")
@@ -178,8 +187,8 @@ def geojson_in(source: Path, table: str, dest: Path, schema: Path | None = None,
         raise ConvertError("the source has no features")
     keys: list[str] = []
     nullable: set[str] = set()
-    for feat in src_feats:
-        for k, v in _record(feat).items():
+    for n, feat in enumerate(src_feats, start=1):
+        for k, v in _record(feat, n).items():
             if k not in keys:
                 keys.append(k)
             if v is None:
