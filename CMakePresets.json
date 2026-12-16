@@ -120,7 +120,7 @@
     },
     {
       "name": "pro-md",
-      "displayName": "DotTalk++ development (MSVC, /MD, TV + index)",
+      "displayName": "DotTalk++ development (MSVC, /MD, TV + index + house GUI)",
       "generator": "Visual Studio 17 2022",
       "architecture": {
         "value": "x64"
@@ -129,12 +129,14 @@
       "cacheVariables": {
         "CMAKE_TOOLCHAIN_FILE": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake",
         "VCPKG_TARGET_TRIPLET": "x64-windows",
-        "VCPKG_MANIFEST_FEATURES": "tv;index",
+        "VCPKG_MANIFEST_FEATURES": "tv;index;wx",
         "CMAKE_MSVC_RUNTIME_LIBRARY": "MultiThreaded$<$<CONFIG:Debug>:Debug>DLL",
         "DOTTALK_PROFILE": "DEV",
         "DOTTALK_INDEX_MODE": "LMDB",
         "DOTTALK_PRODUCT": "DEVELOPMENT",
         "DOTTALK_WITH_TV": "ON",
+        "DOTTALK_BUILD_UIDEF_WORKBENCH": "ON",
+        "DOTTALK_STAGE_WORKBENCH": "ON",
         "BUILD_PYDOTTALK": "OFF"
       }
     },

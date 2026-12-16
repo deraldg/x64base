@@ -5,11 +5,19 @@
 // project: project.x64base.runtime
 // lane: AIF-120
 // owner: member.derald
-// status: supported
+// status: experimental
 
 // src/cli/app_gui.cpp
 // -----------------------------------------------------------------------------
 // Launch the windowed GUI from the shell.
+//
+// FROZEN, ALPHA/EXPERIMENTAL (owner, 2026-12-15): "the generated one outgrew the
+// internal copy. freeze app_gui as alpha/exp. I accept the recommendation to make
+// arctictalk workbench our house gui." The house GUI is the generated ArcticTalk
+// Workbench, launched by WORKBENCH (src/cli/cmd_workbench.cpp). This command and
+// dottalk_wb stay as they are: no new features, still launchable, built only by
+// `build.ps1 -WithWx`. Each launch says so, and warns when dottalk_wb is older
+// than this CLI (it carries its own compiled engine).
 //
 // The windowed GUI is a SEPARATE EXECUTABLE (`dottalk_wb`, built by
 // src/gui/wx/CMakeLists.txt behind DOTTALK_WITH_WX, OFF by default). dottalkpp
@@ -33,7 +41,7 @@
 // command: APPGUI
 // aliases: GUI
 // category: gui
-// status: supported
+// status: experimental
 // noargs: launch
 // effect: launch-ui-or-report
 // mutates: none
@@ -58,6 +66,9 @@
 //   APPGUI USAGE
 //
 // notes:
+//   FROZEN alpha/experimental since 2026-12-15 (owner). The house GUI is
+//   WORKBENCH (the ArcticTalk Workbench). APPGUI keeps launching dottalk_wb,
+//   prints that it is frozen, and warns when dottalk_wb is older than this CLI.
 //   Authorized by identity permission `app.gui` (resource class "app", NOT
 //   "host"), so it does not require DOTTALK_ALLOW_HOST_COMMANDS. The owner is
 //   exempt; any other member needs the permission through a role or a grant.
@@ -90,6 +101,7 @@
 // @dottalk.end
 
 #include "cli/command_output.hpp"
+#include "dottalk/build_stamp.hpp"
 #include "shell_commands.hpp"
 #include "identity/identity_admin.hpp"
 #include "common/path_state.hpp"
@@ -228,6 +240,8 @@ void print_usage()
     cli::cmdout::print_line(
         "  Authorized by identity permission 'app.gui'. The GUI itself is a "
         "separate executable built by DOTTALK_WITH_WX.");
+    cli::cmdout::print_line(
+        "  FROZEN (alpha/experimental). The house GUI is WORKBENCH.");
 }
 
 } // namespace
@@ -310,6 +324,21 @@ void app_GUI(DbArea& /*area*/, std::istringstream& iss)
         return;
     }
 
+    cli::cmdout::print_line(
+        "APPGUI: dottalk_wb is frozen (alpha/experimental); the house GUI is WORKBENCH.");
+    {
+        // It carries its own compiled engine, so an older file is older table
+        // code. Warn only: frozen means unchanged, not refused.
+        std::error_code ec1, ec2;
+        const fs::path me = dottalk::executable_path();
+        const auto gui_time = fs::last_write_time(exe, ec1);
+        const auto cli_time = me.empty() ? gui_time : fs::last_write_time(me, ec2);
+        if (!ec1 && !ec2 && gui_time < cli_time) {
+            cli::cmdout::print_line(
+                "APPGUI: WARNING " + exe.filename().string() +
+                " is older than this CLI; rebuild with .\\build.ps1 -WithWx to refresh it.");
+        }
+    }
     cli::cmdout::print_line("APPGUI: launching " + exe.string());
     launch_detached(exe);
 }

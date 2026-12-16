@@ -86,8 +86,11 @@ jobs:
       # pro-md is the build BUILDING.md tells a reader to make (LMDB indexing +
       # Turbo Vision), so the download matches the source on main (owner ruling
       # 2026-11-27). It was windows-core, which cannot run the quickstart.
+      # wx since 2026-12-15 (owner: the generated ArcticTalk Workbench is the
+      # house GUI). pro-md turns DOTTALK_BUILD_UIDEF_WORKBENCH on, so the feature
+      # list here must carry wx or configure stops at the wxWidgets check.
       - name: Configure
-        run: cmake --preset pro-md "-DVCPKG_MANIFEST_FEATURES=tv;index;sqlite-tool"
+        run: cmake --preset pro-md "-DVCPKG_MANIFEST_FEATURES=tv;index;wx;sqlite-tool"
       - name: Build and test
         run: |
           cmake --build --preset pro-md-Release --parallel

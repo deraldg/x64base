@@ -20,6 +20,7 @@ Param(
   [switch]$NoGui,
   [switch]$WithGui,
   [switch]$WithWx,
+  [switch]$NoWorkbench,
   [switch]$WithPyDotTalk,
   [switch]$NoTests
 )
@@ -49,6 +50,27 @@ $ErrorActionPreference = 'Stop'
 # every script and habit that spells it. -NoWx is NOT added: wxWidgets is a
 # heavier dependency and DOTTALK_WITH_WX stays opt-in.
 $GuiEnabled = (-not $NoGui) -or $WithGui
+
+# THE HOUSE GUI, 2026-12-15 (owner: "I accept the recommendation to make
+# arctictalk workbench our house gui"; "freeze app_gui as alpha/exp").
+#
+# The generated ArcticTalk Workbench (gui/uidef, launched by WORKBENCH) is now
+# built with the CLI by default, through the root option
+# DOTTALK_BUILD_UIDEF_WORKBENCH, and staged into dottalkpp\bin with a commit
+# stamp (DOTTALK_STAGE_WORKBENCH). It used to be built only by
+# gui\uidef\build_workbench.py into its own tree, so the copy a user ran was
+# whatever that script last produced.
+#
+# Cost, measured in the configure graph (Linux/Ninja, 2026-12-15): the CLI alone
+# is 550 compiles; CLI + Workbench was 1045, because the Workbench compiled every
+# CLI source a second time. cmake/AddUidefWorkbench.cmake now gives dottalkpp the
+# SAME objects, so CLI + Workbench is 561. The one-time cost is vcpkg installing
+# wxWidgets (the 'wx' feature) into this build tree.
+#
+# -NoWorkbench opts out. -WithPyDotTalk (its own build-labtalk tree) leaves it
+# out unless asked, for the same reason it leaves out the frozen wx GUI.
+# -WithWx still builds the FROZEN dottalk_wb that APPGUI launches; opt-in.
+$WbEnabled = (-not $NoWorkbench) -and (-not $WithPyDotTalk)
 $RepoRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
 Set-Location $RepoRoot
 
@@ -135,7 +157,7 @@ if ($Toolchain) {
 $ManifestFeatures = @()
 if (-not $NoIndex) { $ManifestFeatures += 'index' }
 if (-not $NoTV) { $ManifestFeatures += 'tv' }
-if ($WithWx) { $ManifestFeatures += 'wx' }
+if ($WithWx -or $WbEnabled) { $ManifestFeatures += 'wx' }
 if ($WithPyDotTalk) { $ManifestFeatures += 'python' }
 $ManifestFeatureValue = $ManifestFeatures -join ';'
 if ($ManifestFeatureValue) {
@@ -201,6 +223,8 @@ $configureArgs = @(
   '-D', ('DOTTALK_WITH_GUI=' + ($(if ($GuiEnabled) { 'ON' } else { 'OFF' }))),
   '-D', ('DOTTALK_WITH_WX=' + ($(if ($WithWx) { 'ON' } else { 'OFF' }))),
   '-D', ('BUILD_PYDOTTALK=' + ($(if ($WithPyDotTalk) { 'ON' } else { 'OFF' }))),
+  '-D', ('DOTTALK_BUILD_UIDEF_WORKBENCH=' + ($(if ($WbEnabled) { 'ON' } else { 'OFF' }))),
+  '-D', ('DOTTALK_STAGE_WORKBENCH=' + ($(if ($WbEnabled) { 'ON' } else { 'OFF' }))),
   '-D', "DOTTALK_PROFILE=DEV"
 )
 if (-not $UseNinja) { $configureArgs += @('-A','x64') }
@@ -272,6 +296,31 @@ if ($GuiEnabled -or $WithWx) {
   }
 }
 if ($WithWx) { $Targets += 'dottalk_wb' }
+
+# The house GUI and its native tests. dottalkpp already depends on the
+# Workbench, so naming it here only makes the transcript say so. Its tests are
+# registered with ctest by gui/uidef/CMakeLists.txt but are not in
+# test_targets.txt (that list is src/tests only), so they are named here or
+# ctest would grade binaries from an earlier build.
+$WbTests = @('uidef_catalog_test','uidef_session_test','uidef_paths_test',
+             'uidef_images_test','uidef_table_test','uidef_save_test',
+             'uidef_memo_image_test','uidef_store_image_test')
+if ($WbEnabled) {
+  $Targets += 'arctictalk_workbench'
+  if ($Testing -and -not $NoTests) { $Targets += $WbTests }
+} else {
+  # A Workbench an earlier build staged is now older than the CLI. Retire its
+  # stamp so WORKBENCH refuses it by name instead of opening today's data with
+  # older engine code.
+  $WbStamp = Join-Path $RepoRoot 'dottalkpp\bin\arctictalk_workbench.stamp'
+  if ($NoWorkbench -and (Test-Path -LiteralPath $WbStamp)) {
+    Remove-Item -LiteralPath $WbStamp -Force
+    Write-Warning ("-NoWorkbench: the house GUI was NOT rebuilt; its stamp in dottalkpp\bin " +
+                   "was removed, so WORKBENCH refuses the old copy until a build without -NoWorkbench.")
+  } else {
+    Write-Host ">>> NOT BUILT HERE: arctictalk_workbench (the house GUI)."
+  }
+}
 
 # THE GAP ABOVE IS CLOSED, 2026-09-11 (steward: "i was using .build to build").
 #
