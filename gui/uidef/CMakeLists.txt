@@ -265,6 +265,14 @@ if(UIDEF_BUILD_WORKBENCH)
   add_executable(arctictalk_workbench WIN32 "${_wb_cpp}" wx_workbench.cpp
     "${DOTTALK_ROOT}/src/gui/core/localization.cpp")
   target_link_libraries(arctictalk_workbench PRIVATE uidef_session dottalk_cli_runtime ${wxWidgets_LIBRARIES})
+  # The x64base logo (owner, 2026-12-15): reuse the tracked icon set the wx GUI
+  # already carries (src/gui/wx/res, provenance in its README). On Windows the
+  # .rc links the .ico as the exe icon (Explorer) and the named resource
+  # app_icon_bundle() loads; elsewhere the XPMs are compiled in.
+  target_include_directories(arctictalk_workbench PRIVATE "${DOTTALK_ROOT}/src/gui/wx/res")
+  if(WIN32)
+    target_sources(arctictalk_workbench PRIVATE "${DOTTALK_ROOT}/src/gui/wx/res/x64base.rc")
+  endif()
   set(UIDEF_WORKBENCH_OUTPUT_NAME "arctictalk_workbench" CACHE STRING "Executable name for a side-by-side Workbench preview")
   set_target_properties(arctictalk_workbench PROPERTIES OUTPUT_NAME "${UIDEF_WORKBENCH_OUTPUT_NAME}")
   # House GUI freshness (owner, 2026-12-15). <name>.stamp beside the exe holds
