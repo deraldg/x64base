@@ -10,6 +10,11 @@
 #include "workbench_catalog.hpp"
 #include "workbench_session.hpp"
 #include "gui/core/localization.hpp"
+#include "dottalk/build_stamp.hpp"
+// The x64base mark (the smiling database, identity intake 2026-07-12 image 5):
+// the tracked icon set in src/gui/wx/res, linked in, never read from disk.
+#include "app_icon.hpp"
+#include <wx/aboutdlg.h>
 #include <wx/listctrl.h>
 #include <wx/filedlg.h>
 #include <wx/dcclient.h>
@@ -61,6 +66,25 @@ dottalk::workbench::SessionOptions startup_options() {
     return options;
 }
 wxString wstr(const std::string& s) { return wxString::FromUTF8(s.data(), s.size()); }
+// The version the app shows (owner, 2026-12-15: "clear version numbers on the
+// app"): the release label, the numeric version and the commit, from the
+// engine compiled into this executable, so it is the version of what the GUI
+// actually runs. Example: "beta 1.e (1.4), commit 3470c2c5". The dirty flag is
+// left out on purpose, as in the CLI banner (dottalk/version.hpp explains why);
+// About shows the full commit identity including it.
+std::string app_version() {
+    const std::string identity = dottalk::build_identity();          // "<numeric>|<sha>|<dirty>"
+    const auto bar = identity.find('|');
+    const std::string numeric = identity.substr(0, bar);
+    const std::string sha = bar == std::string::npos ? std::string{} :
+        identity.substr(bar + 1, identity.find('|', bar + 1) - bar - 1);
+    std::string label = dottalk::version_identity();                  // "<release label>, <sha>"
+    if (const auto comma = label.find(", "); comma != std::string::npos) label.resize(comma);
+    std::string text = label;
+    if (!numeric.empty() && label.find(numeric) == std::string::npos) text += " (" + numeric + ")";
+    if (!sha.empty() && sha != "nogit") text += ", commit " + sha;
+    return text;
+}
 const auto locale = dottalk::gui::locale_context_from_environment();
 wxString text(const char* key, const char* fallback) {
     return wstr(dottalk::gui::render_label(key, fallback, locale));
@@ -498,15 +522,30 @@ public:
         if (closing_ || workflow_dialog_) return;
         auto* main = dynamic_cast<wxNotebook*>(wxWindow::FindWindowByName("MAIN", frame_));
         if (action == "exit") { frame_->Close(); return; }
-        if (action == "about" || action == "help") {
-            wxMessageBox(action == "about" ? "ArcticTalk Workbench\nGenerated UIDEF / native x64base session" :
-                "New creates and enters a workspace. Open loads a directory of tables.\n"
+        if (action == "about") {
+            wxAboutDialogInfo info;
+            info.SetName("ArcticTalk Workbench");
+            info.SetVersion(wstr(app_version()));
+            info.SetDescription(wstr("The x64base house GUI.\nGenerated UIDEF / native x64base session.\n\n"
+                "Built: " + dottalk::build_stamp() +
+                "\nCommit identity: " + dottalk::build_identity() +
+                "\n(WORKBENCH compares this with the CLI's before launching.)"));
+            const auto icons = dottalk::gui::wxui::app_icon_bundle();
+            // 128 px where the .ico carries it (Windows); the 48 px XPM elsewhere.
+            wxIcon logo = icons.GetIcon(wxSize(128, 128), wxIconBundle::FALLBACK_NONE);
+            if (!logo.IsOk()) logo = icons.GetIcon(wxSize(48, 48), wxIconBundle::FALLBACK_NEAREST_LARGER);
+            if (logo.IsOk()) info.SetIcon(logo);
+            wxAboutBox(info, frame_);
+            return;
+        }
+        if (action == "help") {
+            wxMessageBox("New creates and enters a workspace. Open loads a directory of tables.\n"
                 "Load restores a saved definition. Save writes a new database image.\n\n"
                 "SWITCH changes workspace; SELECT 0 or SELECT students selects a table.\n"
                 "Areas are numbered from zero across the session.\n\n"
                 "Use Paths and defaults for native directories. Commit or roll back\n"
                 "table edits before saving. Ctrl+K focuses the command input.",
-                action == "about" ? "About ArcticTalk" : "Workbench help", wxOK | wxICON_INFORMATION, frame_);
+                "Workbench help", wxOK | wxICON_INFORMATION, frame_);
             return;
         }
         main->SetSelection(action == "catalogs" ? 0 : action == "images" ? 2 : 1);
@@ -2478,6 +2517,8 @@ void uidef_register(uidef::Runtime& runtime) {
 }
 void uidef_after_init(wxWindow* window) {
     auto* frame = dynamic_cast<wxFrame*>(window);
+    frame->SetIcons(dottalk::gui::wxui::app_icon_bundle());   // title bar, taskbar, Alt+Tab
+    frame->SetTitle(frame->GetTitle() + " -- " + wstr(app_version()));
     auto controller = std::make_shared<Workbench>(frame);
     active = controller;
     frame->Bind(wxEVT_DESTROY, [controller, frame](wxWindowDestroyEvent& e) {
