@@ -183,8 +183,8 @@ Steps, one PR each, each with its own check:
 | Step | What | State |
 |---|---|---|
 | G1 | IMPORTSQL FILE ... FORMAT GEOJSON|GEOJSONSEQ (fourth row reader: a number-keeping JSON tree, the G checks, then the JSON rows mapping), IMPORTSQL SCHEMA profile (GEOMETRY proposed as M), DDL CREATE ... SEED GEOJSON|GEOJSONSEQ; spec GEOJSON_IMPORT (fixtures dottalkpp/data/geojson_rows/, schema geojson_rows.schema.json) | built 2026-12-16 |
-| G2 | EXPORT TO <file> GEOJSON|GEOJSONSEQ GEOMETRY <memo field> [ID <field>]; other fields as properties by the JSON value rules; block reads; spec GEOJSON_EXPORT | next |
-| G3 | xfmt geojson-in/out, GeoJSON equivalence rule v1 in tools/xfmt/README.md, self-check | after G2 |
+| G2 | EXPORT [TO] <file> GEOJSON|GEOJSONSEQ GEOMETRY <field> [ID <field>] (memo or text geometry field; text or number id field, left out when blank); geometry text written as stored minus whitespace outside strings, numbers as written; blank/NULL geometry -> null; a non-geometry text refuses the export (row, field, no file); other fields as properties by the JSON value rules; block reads, per row under SET FILTER; spec GEOJSON_EXPORT (exports re-seed through G1, bytes pinned) | built 2026-12-16 |
+| G3 | xfmt geojson-in/out, GeoJSON equivalence rule v1 in tools/xfmt/README.md, self-check | next |
 
 Gaps, stated: a FeatureCollection is parsed whole (GeoJSONSeq streams line by line); a numeric
 feature id needs an N field named ID (a C field refuses it, as for JSON); there are no spatial

@@ -26,6 +26,8 @@
 //   EXPORT <open-area-token> TO <file> [CSV|PIPE|SDF|JSON|NDJSON] [MEMO TEXT]
 //   EXPORT [TO] <db> SQLITE TABLE <name> [REPLACE]
 //   EXPORT <open-area-token> TO <db> SQLITE TABLE <name> [REPLACE]
+//   EXPORT [TO] <file> GEOJSON|GEOJSONSEQ GEOMETRY <field> [ID <field>]
+//   EXPORT <open-area-token> TO <file> GEOJSON|GEOJSONSEQ GEOMETRY <field> [ID <field>]
 //
 // notes:
 //   EXPORT [TO] <file> writes the current table to the named file.
@@ -56,6 +58,13 @@
 //   NULL -> SQL NULL, one prepared INSERT per row in one transaction. An
 //   existing table is refused unless REPLACE; any refusal leaves the database
 //   as it was (new file: side file + rename; existing file: rollback).
+//   GEOJSON (one FeatureCollection, RFC 7946) or GEOJSONSEQ (one Feature per
+//   line, RS-prefixed, RFC 8142) (AIF-206 M4 G2): one Feature per row; the
+//   GEOMETRY field's GeoJSON text is the geometry (whitespace outside strings
+//   removed, numbers as written; blank or NULL -> null; text that is not a
+//   geometry object refuses the export); the ID field, if named, is the
+//   feature id (left out when blank); every other field is a property by the
+//   JSON value rules. Same block reads and side file as JSON.
 //
 // risk:
 //   reads_table_records: yes
@@ -105,7 +114,17 @@ enum class ExportFormat {
     Pipe,
     Sdf,
     Json,     // AIF-206 M2: one array of objects
-    Ndjson    // AIF-206 M2: one object per line (JSON Lines)
+    Ndjson,   // AIF-206 M2: one object per line (JSON Lines)
+    Geojson,  // AIF-206 M4 G2: one FeatureCollection (RFC 7946)
+    GeojsonSeq // AIF-206 M4 G2: one Feature per record, RS-prefixed (RFC 8142)
+};
+
+// GeoJSON export choices (AIF-206 M4 G2): the memo or text field holding each
+// row's geometry as GeoJSON text, and an optional field for the feature id
+// (0-based indexes, -1 when not used).
+struct GeoExport {
+    int geometry = -1;
+    int id = -1;
 };
 
 extern "C" xbase::XBaseEngine* shell_engine();
@@ -187,6 +206,12 @@ static void add_default_export_extension(std::string& dest, ExportFormat format)
             break;
         case ExportFormat::Ndjson:
             dest += ".ndjson";
+            break;
+        case ExportFormat::Geojson:
+            dest += ".geojson";
+            break;
+        case ExportFormat::GeojsonSeq:
+            dest += ".geojsons";
             break;
     }
 }
@@ -420,9 +445,72 @@ static void print_ambiguous_export_token(const std::string& token,
 // object: JSON has no blank number or date, and IMPORTSQL FILE ... FORMAT JSON
 // reads a missing key as blank and null as NULL, so both round-trip. Text must be valid
 // UTF-8 or the export is refused, row and field named, nothing written.
+static bool is_geojson_format(ExportFormat f)
+{
+    return f == ExportFormat::Geojson || f == ExportFormat::GeojsonSeq;
+}
+
 static bool is_json_format(ExportFormat f)
 {
-    return f == ExportFormat::Json || f == ExportFormat::Ndjson;
+    return f == ExportFormat::Json || f == ExportFormat::Ndjson || is_geojson_format(f);
+}
+
+static const char* json_format_label(ExportFormat f)
+{
+    switch (f) {
+        case ExportFormat::Json: return "JSON";
+        case ExportFormat::Ndjson: return "NDJSON";
+        case ExportFormat::Geojson: return "GEOJSON";
+        case ExportFormat::GeojsonSeq: return "GEOJSONSEQ";
+        default: return "MEMO TEXT";
+    }
+}
+
+// GEOMETRY CELL (AIF-206 M4 G2, rulings G-a, G-d, G-e). The stored text is
+// written as stored, with the whitespace outside strings removed (so a
+// pretty-printed geometry still fits one GeoJSONSeq line) and every number
+// kept as written. It must parse as JSON and be an object whose "type" is one
+// of the seven RFC 7946 geometry types; anything else refuses the export,
+// row and field named. A blank cell or an x64 NULL is "geometry": null.
+static bool geometry_json_text(const std::string& raw, bool is_null, std::string& out, std::string& why)
+{
+    const std::string trimmed = textio::trim(raw);
+    if (is_null || trimmed.empty()) { out = "null"; return true; }
+    nlohmann::json j;
+    try {
+        j = nlohmann::json::parse(trimmed);
+    } catch (const std::exception&) {
+        why = "the geometry is not valid JSON";
+        return false;
+    }
+    static const char* kTypes[] = {"Point", "MultiPoint", "LineString", "MultiLineString",
+                                   "Polygon", "MultiPolygon", "GeometryCollection"};
+    bool ok = false;
+    if (j.is_object() && j.contains("type") && j["type"].is_string()) {
+        const std::string t = j["type"].get<std::string>();
+        for (const char* k : kTypes) if (t == k) ok = true;
+    }
+    if (!ok) {
+        why = "the geometry is not a GeoJSON geometry object (Point, MultiPoint, LineString, "
+              "MultiLineString, Polygon, MultiPolygon or GeometryCollection)";
+        return false;
+    }
+    out.clear();
+    out.reserve(trimmed.size());
+    bool in_str = false, esc = false;
+    for (char c : trimmed) {
+        if (in_str) {
+            out.push_back(c);
+            if (esc) esc = false;
+            else if (c == '\\') esc = true;
+            else if (c == '"') in_str = false;
+            continue;
+        }
+        if (c == '"') { in_str = true; out.push_back(c); continue; }
+        if (c == ' ' || c == '\t' || c == '\n' || c == '\r') continue;
+        out.push_back(c);
+    }
+    return true;
 }
 
 static bool json_number_text(std::string t, std::string& out)
@@ -494,6 +582,30 @@ static bool json_value_text(const xbase::FieldDef& f, const std::string& raw, bo
     }
 }
 
+static void write_geo_row(std::ostream& out, const std::vector<xbase::FieldDef>& fields,
+                          const std::vector<std::string>& values, bool first, ExportFormat format,
+                          const GeoExport& geo)
+{
+    if (format == ExportFormat::Geojson) out << (first ? "" : ",\n");
+    else out << '\x1e';                                // RFC 8142 record separator
+    out << "{\"type\":\"Feature\"";
+    if (geo.id >= 0 && !values[static_cast<std::size_t>(geo.id)].empty() &&
+        values[static_cast<std::size_t>(geo.id)] != "null" &&
+        values[static_cast<std::size_t>(geo.id)] != "\"\"")      // a blank id is left out
+        out << ",\"id\":" << values[static_cast<std::size_t>(geo.id)];
+    out << ",\"properties\":{";
+    bool any = false;
+    for (std::size_t i = 0; i < fields.size(); ++i) {
+        if (static_cast<int>(i) == geo.geometry || static_cast<int>(i) == geo.id) continue;
+        if (values[i].empty()) continue;                 // a blank value is left out
+        if (any) out << ',';
+        any = true;
+        out << nlohmann::json(std::string(fields[i].name)).dump() << ':' << values[i];
+    }
+    out << "},\"geometry\":" << values[static_cast<std::size_t>(geo.geometry)] << '}';
+    if (format == ExportFormat::GeojsonSeq) out << '\n';
+}
+
 static void write_json_row(std::ostream& out, const std::vector<xbase::FieldDef>& fields,
                            const std::vector<std::string>& values, bool first, ExportFormat format)
 {
@@ -534,7 +646,8 @@ static bool export_area_to_file(xbase::DbArea& area,
                                 std::string dest,
                                 ExportFormat format,
                                 bool restore_cursors,
-                                bool memo_text = false)
+                                bool memo_text = false,
+                                const GeoExport& geo = GeoExport{})
 {
     add_default_export_extension(dest, format);
     if (is_json_format(format)) memo_text = true;   // JSON implies MEMO TEXT (AIF-206)
@@ -567,6 +680,7 @@ static bool export_area_to_file(xbase::DbArea& area,
     const auto& fields = area.fields();
 
     if (format == ExportFormat::Json) out << "[\n";
+    if (format == ExportFormat::Geojson) out << "{\"type\":\"FeatureCollection\",\"features\":[\n";
     if (format != ExportFormat::Sdf && !is_json_format(format)) {
         std::vector<std::string> header;
         header.reserve(fields.size());
@@ -599,16 +713,21 @@ static bool export_area_to_file(xbase::DbArea& area,
                     break;
                 }
                 if (is_json_format(format) &&
-                    !json_value_text(fields[i], row.back(),
-                                     area.fieldIsNullFromBuffer(static_cast<int>(i + 1)),
-                                     row.back(), refusal)) {
+                    !(static_cast<int>(i) == geo.geometry
+                          ? geometry_json_text(row.back(),
+                                               area.fieldIsNullFromBuffer(static_cast<int>(i + 1)),
+                                               row.back(), refusal)
+                          : json_value_text(fields[i], row.back(),
+                                            area.fieldIsNullFromBuffer(static_cast<int>(i + 1)),
+                                            row.back(), refusal))) {
                     refusal_row = static_cast<std::uint64_t>(exported + 1);
                     refusal_field = fields[i].name;
                     break;
                 }
             }
             if (!refusal.empty()) break;
-            if (is_json_format(format)) write_json_row(out, fields, row, exported == 0, format);
+            if (is_geojson_format(format)) write_geo_row(out, fields, row, exported == 0, format, geo);
+            else if (is_json_format(format)) write_json_row(out, fields, row, exported == 0, format);
             else write_delimited_row(out, row, export_delimiter(format));
             ++exported;
         }
@@ -643,16 +762,20 @@ static bool export_area_to_file(xbase::DbArea& area,
                     break;
                 }
                 if (is_json_format(format) &&
-                    !json_value_text(fields[i], row.back(),
-                                     area.fieldIsNull(static_cast<int>(i + 1)),
-                                     row.back(), refusal)) {
+                    !(static_cast<int>(i) == geo.geometry
+                          ? geometry_json_text(row.back(), area.fieldIsNull(static_cast<int>(i + 1)),
+                                               row.back(), refusal)
+                          : json_value_text(fields[i], row.back(),
+                                            area.fieldIsNull(static_cast<int>(i + 1)),
+                                            row.back(), refusal))) {
                     refusal_row = recno;
                     refusal_field = fields[i].name;
                     break;
                 }
             }
             if (!refusal.empty()) break;
-            if (is_json_format(format)) write_json_row(out, fields, row, exported == 0, format);
+            if (is_geojson_format(format)) write_geo_row(out, fields, row, exported == 0, format, geo);
+            else if (is_json_format(format)) write_json_row(out, fields, row, exported == 0, format);
             else write_delimited_row(out, row, export_delimiter(format));
         }
         ++exported;
@@ -661,6 +784,8 @@ static bool export_area_to_file(xbase::DbArea& area,
 
     if (format == ExportFormat::Json && refusal.empty())
         out << (exported ? "\n]\n" : "]\n");
+    if (format == ExportFormat::Geojson && refusal.empty())
+        out << (exported ? "\n]}\n" : "]}\n");
 
     if (memo_text) {
         out.close();
@@ -672,8 +797,7 @@ static bool export_area_to_file(xbase::DbArea& area,
                 (void)restore_guard->restore(restore_error);
             }
             const std::string detail = !refusal.empty()
-                ? std::string(is_json_format(format) ? (format == ExportFormat::Json ? "JSON" : "NDJSON")
-                                                     : "MEMO TEXT") +
+                ? std::string(json_format_label(format)) +
                   " refused at row " + std::to_string(refusal_row) +
                   ", field " + textio::trim(refusal_field) + ": " + refusal +
                   ". Nothing was exported."
@@ -767,9 +891,84 @@ void cmd_EXPORT(DbArea& a, std::istringstream& iss) {
             return;
         }
     }
+    // GEOJSON|GEOJSONSEQ GEOMETRY <field> [ID <field>] (AIF-206 M4 G2): the
+    // format word, then the geometry field (required) and the id field
+    // (optional), in either order. Field names are checked against the area
+    // being exported, before any file is opened.
+    bool geo_out = false;
+    ExportFormat geo_format = ExportFormat::Geojson;
+    std::string geo_geometry_name, geo_id_name;
+    for (std::size_t k = 0; k < toks.size(); ++k) {
+        const std::string u = export_upper(toks[k]);
+        if (u != "GEOJSON" && u != "GEOJSONSEQ" && u != "GEOJSONL") continue;
+        geo_out = true;
+        geo_format = (u == "GEOJSON") ? ExportFormat::Geojson : ExportFormat::GeojsonSeq;
+        std::size_t j = k + 1;
+        bool bad = false;
+        while (j < toks.size()) {
+            const std::string kw = export_upper(toks[j]);
+            if ((kw == "GEOMETRY" || kw == "ID") && j + 1 < toks.size()) {
+                (kw == "GEOMETRY" ? geo_geometry_name : geo_id_name) = toks[j + 1];
+                j += 2;
+            } else {
+                bad = true;
+                break;
+            }
+        }
+        if (bad || geo_geometry_name.empty()) {
+            cli::cmdout::print_prefixed_message(
+                "EXPORT", dottalk::helpdata::MessageId::ExportErrorDetailText,
+                {{"detail", "GeoJSON needs the geometry field: EXPORT [TO] <file> GEOJSON|GEOJSONSEQ GEOMETRY <field> [ID <field>]. Nothing was exported."}});
+            return;
+        }
+        toks.resize(k);
+        break;
+    }
+    auto resolve_geo = [&](xbase::DbArea& area, GeoExport& geo) -> bool {
+        const auto& fields = area.fields();
+        auto find = [&](const std::string& name) -> int {
+            const std::string u = export_upper(name);
+            for (std::size_t i = 0; i < fields.size(); ++i)
+                if (export_upper(textio::trim(fields[i].name)) == u) return static_cast<int>(i);
+            return -1;
+        };
+        std::string why;
+        geo.geometry = find(geo_geometry_name);
+        if (geo.geometry < 0) {
+            why = "GEOMETRY field '" + geo_geometry_name + "' is not a field of this table";
+        } else {
+            const char t = static_cast<char>(std::toupper(static_cast<unsigned char>(fields[static_cast<std::size_t>(geo.geometry)].type)));
+            if (t != 'M' && t != 'C' && t != 'V')
+                why = "GEOMETRY field '" + geo_geometry_name + "' must be a memo or text field holding GeoJSON text";
+        }
+        if (why.empty() && !geo_id_name.empty()) {
+            geo.id = find(geo_id_name);
+            if (geo.id < 0) {
+                why = "ID field '" + geo_id_name + "' is not a field of this table";
+            } else if (geo.id == geo.geometry) {
+                why = "the ID field and the GEOMETRY field are the same field";
+            } else {
+                const char t = static_cast<char>(std::toupper(static_cast<unsigned char>(fields[static_cast<std::size_t>(geo.id)].type)));
+                if (std::string("CVNFIBY").find(t) == std::string::npos)
+                    why = "ID field '" + geo_id_name + "' must be a text or number field (a GeoJSON id is a string or a number)";
+            }
+        }
+        if (!why.empty()) {
+            cli::cmdout::print_prefixed_message(
+                "EXPORT", dottalk::helpdata::MessageId::ExportErrorDetailText,
+                {{"detail", why + ". Nothing was exported."}});
+            return false;
+        }
+        return true;
+    };
     auto run_export = [&](xbase::DbArea& area, const std::string& dest, ExportFormat format,
                           bool restore, bool memo) {
         if (sqlite_out) (void)cli_export::export_area_to_sqlite(area, dest, sqlite_table, sqlite_replace, restore);
+        else if (geo_out) {
+            GeoExport geo;
+            if (!resolve_geo(area, geo)) return;
+            (void)export_area_to_file(area, dest, geo_format, restore, true, geo);
+        }
         else (void)export_area_to_file(area, dest, format, restore, memo);
     };
 
