@@ -25,6 +25,7 @@ import csv
 import hashlib
 import io
 import json
+import os
 import re
 import subprocess
 import sys
@@ -61,13 +62,12 @@ TAGS = {"region": ["r_regionkey"], "nation": ["n_nationkey", "n_regionkey"], "pa
 # the validation substitution parameters); SQLSEL runs the text below, which keeps the meaning and
 # changes only the spelling SQLSEL needs today:
 #   - explicit JOIN ... ON instead of comma joins;
-#   - date literals as 'YYYYMMDD' (a D field compared with an ISO text literal compares as TEXT
-#     today and gives a wrong answer silently: OI-080), DATE 'x' +/- INTERVAL precomputed;
-#   - IN ('a', 'b') written as ORs and BETWEEN as >= AND <= where SQLSEL lacks them;
-#   - LIKE 'PROMO%' as SUBSTR(x, 1, 5) = 'PROMO' where the pattern is a plain prefix.
-#   - ORDER BY keeps only its FIRST key: SQLSEL takes one ORDER BY key today, and the oracle compares
-#     row sets, so later keys change nothing except which rows a LIMIT keeps on an exact tie at the
-#     cut (Q2, Q3, Q18, Q21); the DuckDB side keeps the full ORDER BY.
+#   - since the TPC-H gaps round A (2026-12-11) the texts use the spec's own DATE 'x' +/- INTERVAL,
+#     IN (...), BETWEEN, LIKE and EXTRACT; until then they carried 'YYYYMMDD' dates (OI-080: a D
+#     field compared with ISO text compared as TEXT), ORs for IN, >= AND <= for BETWEEN and SUBSTR
+#     for a prefix LIKE;
+#   - ORDER BY is the spec's full key list (since the multi-key ORDER BY round, 2026-12-10; before it
+#     SQLSEL took one key and these texts kept only the first).
 # expect: "run" = SQLSEL should answer it today; "maybe" = it might; anything else names the features
 # SQLSEL lacks for it (a refusal there is a GAP, a lesson, not a failure). Every query is still
 # sent to the engine, so a gap that closes shows up as a PASS without editing this table.
@@ -77,9 +77,9 @@ QUERIES = [
      "SUM(l_extendedprice * (1 - l_discount)) AS sum_disc_price, "
      "SUM(l_extendedprice * (1 - l_discount) * (1 + l_tax)) AS sum_charge, AVG(l_quantity) AS avg_qty, "
      "AVG(l_extendedprice) AS avg_price, AVG(l_discount) AS avg_disc, COUNT(*) AS count_order "
-     "FROM lineitem WHERE l_shipdate <= '19980902' GROUP BY l_returnflag, l_linestatus "
-     "ORDER BY l_returnflag"),
-    (2, "minimum cost supplier", "LIKE; correlated aggregate subquery",
+     "FROM lineitem WHERE l_shipdate <= DATE '1998-12-01' - INTERVAL 90 DAY GROUP BY l_returnflag, l_linestatus "
+     "ORDER BY l_returnflag, l_linestatus"),
+    (2, "minimum cost supplier", "run",
      "s.s_acctbal, s.s_name, n.n_name, p.p_partkey, p.p_mfgr, s.s_address, s.s_phone, s.s_comment "
      "FROM part AS p JOIN partsupp AS ps ON p.p_partkey = ps.ps_partkey "
      "JOIN supplier AS s ON s.s_suppkey = ps.ps_suppkey JOIN nation AS n ON s.s_nationkey = n.n_nationkey "
@@ -88,15 +88,15 @@ QUERIES = [
      "(SELECT MIN(ps2.ps_supplycost) FROM partsupp AS ps2 JOIN supplier AS s2 ON s2.s_suppkey = ps2.ps_suppkey "
      "JOIN nation AS n2 ON s2.s_nationkey = n2.n_nationkey JOIN region AS r2 ON n2.n_regionkey = r2.r_regionkey "
      "WHERE p.p_partkey = ps2.ps_partkey AND r2.r_name = 'EUROPE') "
-     "ORDER BY s.s_acctbal DESC LIMIT 100"),
+     "ORDER BY s.s_acctbal DESC, n.n_name, s.s_name, p.p_partkey LIMIT 100"),
     (3, "shipping priority", "run",
      "l.l_orderkey, SUM(l.l_extendedprice * (1 - l.l_discount)) AS revenue, o.o_orderdate, o.o_shippriority "
      "FROM customer AS c JOIN orders AS o ON c.c_custkey = o.o_custkey JOIN lineitem AS l ON l.l_orderkey = o.o_orderkey "
-     "WHERE c.c_mktsegment = 'BUILDING' AND o.o_orderdate < '19950315' AND l.l_shipdate > '19950315' "
-     "GROUP BY l.l_orderkey, o.o_orderdate, o.o_shippriority ORDER BY revenue DESC LIMIT 10"),
-    (4, "order priority checking", "condition AND EXISTS (OI-078)",
+     "WHERE c.c_mktsegment = 'BUILDING' AND o.o_orderdate < DATE '1995-03-15' AND l.l_shipdate > DATE '1995-03-15' "
+     "GROUP BY l.l_orderkey, o.o_orderdate, o.o_shippriority ORDER BY revenue DESC, o.o_orderdate LIMIT 10"),
+    (4, "order priority checking", "run",
      "o.o_orderpriority, COUNT(*) AS order_count FROM orders AS o "
-     "WHERE o.o_orderdate >= '19930701' AND o.o_orderdate < '19931001' AND EXISTS "
+     "WHERE o.o_orderdate >= DATE '1993-07-01' AND o.o_orderdate < DATE '1993-07-01' + INTERVAL 3 MONTH AND EXISTS "
      "(SELECT l.l_orderkey FROM lineitem AS l WHERE l.l_orderkey = o.o_orderkey AND l.l_commitdate < l.l_receiptdate) "
      "GROUP BY o.o_orderpriority ORDER BY o.o_orderpriority"),
     (5, "local supplier volume", "run",
@@ -105,11 +105,11 @@ QUERIES = [
      "JOIN supplier AS s ON l.l_suppkey = s.s_suppkey JOIN nation AS n ON s.s_nationkey = n.n_nationkey "
      "JOIN region AS r ON n.n_regionkey = r.r_regionkey "
      "WHERE c.c_nationkey = s.s_nationkey AND r.r_name = 'ASIA' "
-     "AND o.o_orderdate >= '19940101' AND o.o_orderdate < '19950101' GROUP BY n.n_name ORDER BY revenue DESC"),
+     "AND o.o_orderdate >= DATE '1994-01-01' AND o.o_orderdate < DATE '1994-01-01' + INTERVAL 1 YEAR GROUP BY n.n_name ORDER BY revenue DESC"),
     (6, "forecasting revenue change", "run",
-     "SUM(l_extendedprice * l_discount) AS revenue FROM lineitem WHERE l_shipdate >= '19940101' "
-     "AND l_shipdate < '19950101' AND l_discount >= 0.05 AND l_discount <= 0.07 AND l_quantity < 24"),
-    (7, "volume shipping", "derived table; EXTRACT in GROUP BY",
+     "SUM(l_extendedprice * l_discount) AS revenue FROM lineitem WHERE l_shipdate >= DATE '1994-01-01' "
+     "AND l_shipdate < DATE '1994-01-01' + INTERVAL 1 YEAR AND l_discount BETWEEN 0.06 - 0.01 AND 0.06 + 0.01 AND l_quantity < 24"),
+    (7, "volume shipping", "run",
      "supp_nation, cust_nation, l_year, SUM(volume) AS revenue FROM (SELECT n1.n_name AS supp_nation, "
      "n2.n_name AS cust_nation, EXTRACT(YEAR FROM l.l_shipdate) AS l_year, "
      "l.l_extendedprice * (1 - l.l_discount) AS volume FROM supplier AS s "
@@ -117,33 +117,33 @@ QUERIES = [
      "JOIN customer AS c ON c.c_custkey = o.o_custkey JOIN nation AS n1 ON s.s_nationkey = n1.n_nationkey "
      "JOIN nation AS n2 ON c.c_nationkey = n2.n_nationkey "
      "WHERE ((n1.n_name = 'FRANCE' AND n2.n_name = 'GERMANY') OR (n1.n_name = 'GERMANY' AND n2.n_name = 'FRANCE')) "
-     "AND l.l_shipdate >= '19950101' AND l.l_shipdate <= '19961231') AS shipping "
-     "GROUP BY supp_nation, cust_nation, l_year ORDER BY supp_nation"),
-    (8, "national market share", "derived table; EXTRACT in GROUP BY",
+     "AND l.l_shipdate >= DATE '1995-01-01' AND l.l_shipdate <= DATE '1996-12-31') AS shipping "
+     "GROUP BY supp_nation, cust_nation, l_year ORDER BY supp_nation, cust_nation, l_year"),
+    (8, "national market share", "run",
      "o_year, SUM(CASE WHEN nation = 'BRAZIL' THEN volume ELSE 0 END) / SUM(volume) AS mkt_share FROM "
      "(SELECT EXTRACT(YEAR FROM o.o_orderdate) AS o_year, l.l_extendedprice * (1 - l.l_discount) AS volume, "
      "n2.n_name AS nation FROM part AS p JOIN lineitem AS l ON p.p_partkey = l.l_partkey "
      "JOIN supplier AS s ON s.s_suppkey = l.l_suppkey JOIN orders AS o ON l.l_orderkey = o.o_orderkey "
      "JOIN customer AS c ON o.o_custkey = c.c_custkey JOIN nation AS n1 ON c.c_nationkey = n1.n_nationkey "
      "JOIN region AS r ON n1.n_regionkey = r.r_regionkey JOIN nation AS n2 ON s.s_nationkey = n2.n_nationkey "
-     "WHERE r.r_name = 'AMERICA' AND o.o_orderdate >= '19950101' AND o.o_orderdate <= '19961231' "
+     "WHERE r.r_name = 'AMERICA' AND o.o_orderdate >= DATE '1995-01-01' AND o.o_orderdate <= DATE '1996-12-31' "
      "AND p.p_type = 'ECONOMY ANODIZED STEEL') AS all_nations GROUP BY o_year ORDER BY o_year"),
-    (9, "product type profit measure", "LIKE; derived table; EXTRACT in GROUP BY",
+    (9, "product type profit measure", "run",
      "nation, o_year, SUM(amount) AS sum_profit FROM (SELECT n.n_name AS nation, "
      "EXTRACT(YEAR FROM o.o_orderdate) AS o_year, "
      "l.l_extendedprice * (1 - l.l_discount) - ps.ps_supplycost * l.l_quantity AS amount "
      "FROM part AS p JOIN lineitem AS l ON p.p_partkey = l.l_partkey JOIN supplier AS s ON s.s_suppkey = l.l_suppkey "
      "JOIN partsupp AS ps ON ps.ps_suppkey = l.l_suppkey AND ps.ps_partkey = l.l_partkey "
      "JOIN orders AS o ON o.o_orderkey = l.l_orderkey JOIN nation AS n ON s.s_nationkey = n.n_nationkey "
-     "WHERE p.p_name LIKE '%green%') AS profit GROUP BY nation, o_year ORDER BY nation"),
+     "WHERE p.p_name LIKE '%green%') AS profit GROUP BY nation, o_year ORDER BY nation, o_year DESC"),
     (10, "returned item reporting", "run",
      "c.c_custkey, c.c_name, SUM(l.l_extendedprice * (1 - l.l_discount)) AS revenue, c.c_acctbal, n.n_name, "
      "c.c_address, c.c_phone, c.c_comment FROM customer AS c JOIN orders AS o ON c.c_custkey = o.o_custkey "
      "JOIN lineitem AS l ON l.l_orderkey = o.o_orderkey JOIN nation AS n ON c.c_nationkey = n.n_nationkey "
-     "WHERE o.o_orderdate >= '19931001' AND o.o_orderdate < '19940101' AND l.l_returnflag = 'R' "
+     "WHERE o.o_orderdate >= DATE '1993-10-01' AND o.o_orderdate < DATE '1993-10-01' + INTERVAL 3 MONTH AND l.l_returnflag = 'R' "
      "GROUP BY c.c_custkey, c.c_name, c.c_acctbal, c.c_phone, n.n_name, c.c_address, c.c_comment "
      "ORDER BY revenue DESC LIMIT 20"),
-    (11, "important stock identification", "HAVING compared with a subquery",
+    (11, "important stock identification", "run",
      "ps.ps_partkey, SUM(ps.ps_supplycost * ps.ps_availqty) AS value FROM partsupp AS ps "
      "JOIN supplier AS s ON ps.ps_suppkey = s.s_suppkey JOIN nation AS n ON s.s_nationkey = n.n_nationkey "
      "WHERE n.n_name = 'GERMANY' GROUP BY ps.ps_partkey HAVING SUM(ps.ps_supplycost * ps.ps_availqty) > "
@@ -154,69 +154,69 @@ QUERIES = [
      "l.l_shipmode, SUM(CASE WHEN o.o_orderpriority = '1-URGENT' OR o.o_orderpriority = '2-HIGH' THEN 1 ELSE 0 END) "
      "AS high_line_count, SUM(CASE WHEN o.o_orderpriority <> '1-URGENT' AND o.o_orderpriority <> '2-HIGH' "
      "THEN 1 ELSE 0 END) AS low_line_count FROM orders AS o JOIN lineitem AS l ON o.o_orderkey = l.l_orderkey "
-     "WHERE (l.l_shipmode = 'MAIL' OR l.l_shipmode = 'SHIP') AND l.l_commitdate < l.l_receiptdate "
-     "AND l.l_shipdate < l.l_commitdate AND l.l_receiptdate >= '19940101' AND l.l_receiptdate < '19950101' "
+     "WHERE l.l_shipmode IN ('MAIL', 'SHIP') AND l.l_commitdate < l.l_receiptdate "
+     "AND l.l_shipdate < l.l_commitdate AND l.l_receiptdate >= DATE '1994-01-01' AND l.l_receiptdate < DATE '1994-01-01' + INTERVAL 1 YEAR "
      "GROUP BY l.l_shipmode ORDER BY l.l_shipmode"),
-    (13, "customer distribution", "NOT LIKE; derived table",
+    (13, "customer distribution", "run",
      "c_count, COUNT(*) AS custdist FROM (SELECT c.c_custkey, COUNT(o.o_orderkey) AS c_count FROM customer AS c "
      "LEFT JOIN orders AS o ON c.c_custkey = o.o_custkey AND o.o_comment NOT LIKE '%special%requests%' "
-     "GROUP BY c.c_custkey) AS c_orders GROUP BY c_count ORDER BY custdist DESC"),
+     "GROUP BY c.c_custkey) AS c_orders GROUP BY c_count ORDER BY custdist DESC, c_count DESC"),
     (14, "promotion effect", "run",
-     "100.00 * SUM(CASE WHEN SUBSTR(p.p_type, 1, 5) = 'PROMO' THEN l.l_extendedprice * (1 - l.l_discount) "
+     "100.00 * SUM(CASE WHEN p.p_type LIKE 'PROMO%' THEN l.l_extendedprice * (1 - l.l_discount) "
      "ELSE 0 END) / SUM(l.l_extendedprice * (1 - l.l_discount)) AS promo_revenue FROM lineitem AS l "
-     "JOIN part AS p ON l.l_partkey = p.p_partkey WHERE l.l_shipdate >= '19950901' AND l.l_shipdate < '19951001'"),
-    (15, "top supplier", "WITH (CTE) or view",
+     "JOIN part AS p ON l.l_partkey = p.p_partkey WHERE l.l_shipdate >= DATE '1995-09-01' AND l.l_shipdate < DATE '1995-09-01' + INTERVAL 1 MONTH"),
+    (15, "top supplier", "run",
      "WITH revenue0 AS (SELECT l_suppkey AS supplier_no, SUM(l_extendedprice * (1 - l_discount)) AS total_revenue "
-     "FROM lineitem WHERE l_shipdate >= '19960101' AND l_shipdate < '19960401' GROUP BY l_suppkey) "
+     "FROM lineitem WHERE l_shipdate >= DATE '1996-01-01' AND l_shipdate < DATE '1996-04-01' GROUP BY l_suppkey) "
      "SELECT s.s_suppkey, s.s_name, s.s_address, s.s_phone, r.total_revenue FROM supplier AS s "
      "JOIN revenue0 AS r ON s.s_suppkey = r.supplier_no "
      "WHERE r.total_revenue = (SELECT MAX(total_revenue) FROM revenue0) ORDER BY s.s_suppkey"),
-    (16, "parts/supplier relationship", "COUNT(DISTINCT); NOT LIKE; IN list; NOT IN (subquery) inside a joined query",
+    (16, "parts/supplier relationship", "run",
      "p.p_brand, p.p_type, p.p_size, COUNT(DISTINCT ps.ps_suppkey) AS supplier_cnt FROM partsupp AS ps "
      "JOIN part AS p ON p.p_partkey = ps.ps_partkey WHERE p.p_brand <> 'Brand#45' "
      "AND p.p_type NOT LIKE 'MEDIUM POLISHED%' AND p.p_size IN (49, 14, 23, 45, 19, 3, 36, 9) "
      "AND ps.ps_suppkey NOT IN (SELECT s_suppkey FROM supplier WHERE s_comment LIKE '%Customer%Complaints%') "
-     "GROUP BY p.p_brand, p.p_type, p.p_size ORDER BY supplier_cnt DESC"),
-    (17, "small-quantity-order revenue", "correlated aggregate subquery",
+     "GROUP BY p.p_brand, p.p_type, p.p_size ORDER BY supplier_cnt DESC, p.p_brand, p.p_type, p.p_size"),
+    (17, "small-quantity-order revenue", "run",
      "SUM(l.l_extendedprice) / 7.0 AS avg_yearly FROM lineitem AS l JOIN part AS p ON p.p_partkey = l.l_partkey "
      "WHERE p.p_brand = 'Brand#23' AND p.p_container = 'MED BOX' AND l.l_quantity < "
      "(SELECT 0.2 * AVG(l2.l_quantity) FROM lineitem AS l2 WHERE l2.l_partkey = p.p_partkey)"),
-    (18, "large volume customer", "IN (subquery) inside a joined query",
+    (18, "large volume customer", "run",
      "c.c_name, c.c_custkey, o.o_orderkey, o.o_orderdate, o.o_totalprice, SUM(l.l_quantity) AS sum_qty "
      "FROM customer AS c JOIN orders AS o ON c.c_custkey = o.o_custkey JOIN lineitem AS l ON o.o_orderkey = l.l_orderkey "
      "WHERE o.o_orderkey IN (SELECT l_orderkey FROM lineitem GROUP BY l_orderkey HAVING SUM(l_quantity) > 300) "
      "GROUP BY c.c_name, c.c_custkey, o.o_orderkey, o.o_orderdate, o.o_totalprice "
-     "ORDER BY o.o_totalprice DESC LIMIT 100"),
+     "ORDER BY o.o_totalprice DESC, o.o_orderdate LIMIT 100"),
     (19, "discounted revenue", "run",
      "SUM(l.l_extendedprice * (1 - l.l_discount)) AS revenue FROM lineitem AS l JOIN part AS p ON p.p_partkey = l.l_partkey "
-     "WHERE (p.p_brand = 'Brand#12' AND (p.p_container = 'SM CASE' OR p.p_container = 'SM BOX' "
-     "OR p.p_container = 'SM PACK' OR p.p_container = 'SM PKG') AND l.l_quantity >= 1 AND l.l_quantity <= 11 "
-     "AND p.p_size >= 1 AND p.p_size <= 5 AND (l.l_shipmode = 'AIR' OR l.l_shipmode = 'AIR REG') "
+     "WHERE (p.p_brand = 'Brand#12' AND p.p_container IN ('SM CASE', 'SM BOX', "
+     "'SM PACK', 'SM PKG') AND l.l_quantity BETWEEN 1 AND 11 "
+     "AND p.p_size BETWEEN 1 AND 5 AND l.l_shipmode IN ('AIR', 'AIR REG') "
      "AND l.l_shipinstruct = 'DELIVER IN PERSON') "
-     "OR (p.p_brand = 'Brand#23' AND (p.p_container = 'MED BAG' OR p.p_container = 'MED BOX' "
-     "OR p.p_container = 'MED PKG' OR p.p_container = 'MED PACK') AND l.l_quantity >= 10 AND l.l_quantity <= 20 "
-     "AND p.p_size >= 1 AND p.p_size <= 10 AND (l.l_shipmode = 'AIR' OR l.l_shipmode = 'AIR REG') "
+     "OR (p.p_brand = 'Brand#23' AND p.p_container IN ('MED BAG', 'MED BOX', "
+     "'MED PKG', 'MED PACK') AND l.l_quantity BETWEEN 10 AND 20 "
+     "AND p.p_size BETWEEN 1 AND 10 AND l.l_shipmode IN ('AIR', 'AIR REG') "
      "AND l.l_shipinstruct = 'DELIVER IN PERSON') "
-     "OR (p.p_brand = 'Brand#34' AND (p.p_container = 'LG CASE' OR p.p_container = 'LG BOX' "
-     "OR p.p_container = 'LG PACK' OR p.p_container = 'LG PKG') AND l.l_quantity >= 20 AND l.l_quantity <= 30 "
-     "AND p.p_size >= 1 AND p.p_size <= 15 AND (l.l_shipmode = 'AIR' OR l.l_shipmode = 'AIR REG') "
+     "OR (p.p_brand = 'Brand#34' AND p.p_container IN ('LG CASE', 'LG BOX', "
+     "'LG PACK', 'LG PKG') AND l.l_quantity BETWEEN 20 AND 30 "
+     "AND p.p_size BETWEEN 1 AND 15 AND l.l_shipmode IN ('AIR', 'AIR REG') "
      "AND l.l_shipinstruct = 'DELIVER IN PERSON')"),
-    (20, "potential part promotion", "LIKE; correlated aggregate subquery",
+    (20, "potential part promotion", "run",
      "s.s_name, s.s_address FROM supplier AS s JOIN nation AS n ON s.s_nationkey = n.n_nationkey "
      "WHERE s.s_suppkey IN (SELECT ps.ps_suppkey FROM partsupp AS ps WHERE ps.ps_partkey IN "
      "(SELECT p_partkey FROM part WHERE p_name LIKE 'forest%') AND ps.ps_availqty > "
      "(SELECT 0.5 * SUM(l.l_quantity) FROM lineitem AS l WHERE l.l_partkey = ps.ps_partkey "
-     "AND l.l_suppkey = ps.ps_suppkey AND l.l_shipdate >= '19940101' AND l.l_shipdate < '19950101')) "
+     "AND l.l_suppkey = ps.ps_suppkey AND l.l_shipdate >= DATE '1994-01-01' AND l.l_shipdate < DATE '1995-01-01')) "
      "AND n.n_name = 'CANADA' ORDER BY s.s_name"),
-    (21, "suppliers who kept orders waiting", "EXISTS / NOT EXISTS with other conditions (OI-078)",
+    (21, "suppliers who kept orders waiting", "run",
      "s.s_name, COUNT(*) AS numwait FROM supplier AS s JOIN lineitem AS l1 ON s.s_suppkey = l1.l_suppkey "
      "JOIN orders AS o ON o.o_orderkey = l1.l_orderkey JOIN nation AS n ON s.s_nationkey = n.n_nationkey "
      "WHERE o.o_orderstatus = 'F' AND l1.l_receiptdate > l1.l_commitdate AND EXISTS "
      "(SELECT l2.l_orderkey FROM lineitem AS l2 WHERE l2.l_orderkey = l1.l_orderkey AND l2.l_suppkey <> l1.l_suppkey) "
      "AND NOT EXISTS (SELECT l3.l_orderkey FROM lineitem AS l3 WHERE l3.l_orderkey = l1.l_orderkey "
      "AND l3.l_suppkey <> l1.l_suppkey AND l3.l_receiptdate > l3.l_commitdate) AND n.n_name = 'SAUDI ARABIA' "
-     "GROUP BY s.s_name ORDER BY numwait DESC LIMIT 100"),
-    (22, "global sales opportunity", "IN list; derived table; NOT EXISTS with other conditions",
+     "GROUP BY s.s_name ORDER BY numwait DESC, s.s_name LIMIT 100"),
+    (22, "global sales opportunity", "run",
      "cntrycode, COUNT(*) AS numcust, SUM(c_acctbal) AS totacctbal FROM (SELECT SUBSTR(c.c_phone, 1, 2) AS cntrycode, "
      "c.c_acctbal FROM customer AS c WHERE SUBSTR(c.c_phone, 1, 2) IN ('13', '31', '23', '29', '30', '18', '17') "
      "AND c.c_acctbal > (SELECT AVG(c2.c_acctbal) FROM customer AS c2 WHERE c2.c_acctbal > 0.00 "
@@ -237,16 +237,45 @@ def key_width(typ):
 
 def lmdb_mapsize_mib(rows, key_widths):
     """Per-table LMDB map size from the expected row count (Derald 2026-12-09).
-    One LMDB env backs the whole CDX container, so every tag shares it. Each entry costs
-    key width + 8 (record number) + 16 (LMDB node/page overhead); x2 headroom covers half-full
-    B-tree pages and later appends; +1 MiB for the env's meta pages. BUILDLMDB's floor is 8 MiB.
-    On Windows data.mdb takes the full map size on disk, so this is the disk cost per table."""
-    need = sum(rows * (w + 8 + 16) for w in key_widths) * 2 + (1 << 20)
+    One LMDB env backs the whole CDX container, so every tag shares it. On Windows data.mdb
+    takes the full map size on disk, so this is the disk cost per table. BUILDLMDB's floor is 8 MiB.
+
+    Corrected 2026-12-15. The first formula allowed key + 24 bytes per entry, x2, and ran out:
+    measured on SF1 (Grimwood, 2026-12-14, read from each data.mdb) a tag written row by row
+    costs 62 bytes per entry when its key arrives in table order and 91 to 116 when it does
+    not (half-full pages), so BUILDLMDB hit MDB_MAP_FULL on four tags. This is now the TPC-C
+    and TPC-E bundles' formula, key + 64 bytes, x2, which covers the measured worst case
+    (116 bytes for a 14-byte key) with room for the rows the live index adds later.
+    BUILDLMDB itself also grows a full map since the same date, so this sizes the disk, it
+    no longer decides whether the build succeeds; TPC-DS reuses this function."""
+    need = sum(rows * (w + 64) for w in key_widths) * 2 + (1 << 20)
     return max(8, -(-need // (1 << 20)))
 
 
 def tag_of(sf: str) -> str:
     return "sf" + sf.replace(".", "_")
+
+
+def duck_session(exe: str, db: Path | None, prefix: str, items) -> tuple[dict, float]:
+    """All queries in ONE DuckDB CLI process (.timer on), the way the engine runs them in one
+    session: no per-query process start. Returns {qid: seconds from 'Run Time (s): real'} (a
+    multi-statement text sums its statements) and the wall time of the whole process."""
+    script = [".mode csv", ".timer on"] + ([prefix.strip().rstrip(";"), ";"] if prefix else [])
+    for qid, dsql in items:
+        script += [f".print =={qid}", dsql.strip().rstrip(";"), ";"]
+    t0 = time.perf_counter()
+    out = subprocess.run([exe] + ([str(db)] if db else []), input="\n".join(script) + "\n",
+                         capture_output=True, text=True, encoding="utf-8", errors="replace")
+    wall = time.perf_counter() - t0
+    times, cur = {}, None
+    for ln in out.stdout.splitlines():
+        if ln.startswith("==") and ln[2:].strip() in dict(items):
+            cur = ln[2:].strip()
+            continue
+        m = re.match(r"Run Time \(s\): real\s+([0-9.]+)", ln)
+        if m and cur:
+            times[cur] = times.get(cur, 0.0) + float(m.group(1))
+    return times, wall
 
 
 def duck(exe: str, db: Path | None, sql: str, fmt: str = "-csv") -> str:
@@ -333,7 +362,14 @@ def gen(a) -> int:
 
 DATE_ISO = re.compile(r"^(\d{4})-(\d{2})-(\d{2})$")
 INFO = ("access path", "read transaction", "read once", "aggregation produced", "subquery evaluation count",
-        "materialized sort", "LIMIT reached", "left-extended", "Talk is")
+        "materialized sort", "LIMIT reached", "left-extended", "Talk is",
+        # TPC-DS round 1 (2026-12-11): progress lines that are not the refusal. Without these the
+        # report named a pushdown or join-order line as the reason a query was refused.
+        "pushdown", "join order planned", "aggregate --", "run once", "expression projection evaluated",
+        "set operation --", "DISTINCT reduced", "subquery predicate over a joined query", "cross product",
+        "comma join --", "also bound the inner stages", "carried a value", "evaluated once --")
+# A wrapper line printed after the real refusal of an inner query; named only when nothing else is.
+WRAPPER = re.compile(r"^SQLSEL: (derived table|WITH) \S+ failed\.$")
 
 
 def norm(v) -> str:
@@ -362,39 +398,82 @@ def cell_eq(a: str, b: str) -> bool:
     return abs(fa - fb) <= max(0.01, 1e-9 * max(abs(fa), abs(fb)))
 
 
+def _gap(r, w) -> float:
+    d = 0.0
+    for x, y in zip(r, w):
+        if x != y:
+            try:
+                d += abs(float(x) - float(y))
+            except ValueError:
+                return float("inf")
+    return d
+
+
 def rows_match(have, want):
-    """Multiset match with cell_eq; returns (ok, engine-only rows, duckdb-only rows)."""
-    left = [list(r) for r in want]
+    """Multiset match with cell_eq; returns (ok, engine-only rows, duckdb-only rows).
+
+    Exact rows pair off first; only what is left is matched within cell_eq's tolerance, and each
+    such row takes the CLOSEST candidate, not the first. Measured 2026-12-12 (TPC-E-derived
+    TL0077.4, EGen data): the relative tolerance (1e-9 of 2e14 = 2e5) let trade id 200000000039761
+    "equal" 200000000057124, the first-fit pass paired rows across trades, and two correct rows were
+    reported engine-only / duckdb-only although both sides held the same 50 rows."""
+    from collections import Counter
+    hk = Counter(tuple(r) for r in have)
+    wk = Counter(tuple(w) for w in want)
+    both = hk & wk
+    rest_have = list((hk - both).elements())
+    left = [list(w) for w in (wk - both).elements()]
     extra = []
-    for r in have:
+    for r in rest_have:
+        best, best_gap = None, None
         for i, w in enumerate(left):
             if len(w) == len(r) and all(cell_eq(x, y) for x, y in zip(r, w)):
-                del left[i]
-                break
-        else:
+                g = _gap(r, w)
+                if best is None or g < best_gap:
+                    best, best_gap = i, g
+        if best is None:
             extra.append(tuple(r))
+        else:
+            del left[best]
     return (not extra and not left), extra, [tuple(w) for w in left]
 
 
-def parse(lines):
+TIMER_LINE = re.compile(r"^(TIMER START|TIMER END|ELAPSED)\s*:")
+
+
+def parse(lines, timings=None):
     """Split the engine transcript at the '; ==<id>' markers. A block is a result only when it ends
-    with 'N row(s) selected.'; anything else is a refusal, reported with the engine's own words."""
+    with 'N row(s) selected.'; anything else is a refusal, reported with the engine's own words.
+    SET TIMER ON lines are skipped; with timings given, the last 'ELAPSED' of each block (the
+    SQLSEL's own, after the marker ECHO's) is stored as that query's in-session time, in seconds."""
     res, cur, rows, hdr, msgs = {}, None, [], False, []
+    last = None
 
     def close():
         if cur and cur not in res:
             words = [m for m in msgs if not any(k in m for k in INFO)]
-            res[cur] = "refused: " + (" / ".join(words[:2]) if words else "no result printed")
+            words = [m for m in words if not WRAPPER.match(m)] or words
+            # The engine stops at its first refusal, so the LAST remaining line is that refusal; earlier
+            # lines are progress the INFO list has not learned yet (TPC-DS round 1, 2026-12-11).
+            res[cur] = "refused: " + (words[-1] if words else "no result printed")
 
     for ln in lines:
         if "; ==" in ln:
             close()
             cur, rows, hdr, msgs = ln.split("; ==", 1)[1].strip().split()[0], [], False, []
-            continue
-        if cur is None:
+            last = cur
             continue
         body = ln[2:] if ln.startswith(". ") else ln
         body = body.strip()
+        if TIMER_LINE.match(body):
+            if timings is not None and last and body.startswith("ELAPSED"):
+                try:
+                    timings[last] = float(body.split(":", 1)[1].split()[0])
+                except ValueError:
+                    pass
+            continue
+        if cur is None:
+            continue
         if not body:
             continue
         if "row(s) selected" in body:
@@ -436,67 +515,191 @@ def run_engine(a, dts: Path):
     return (out.stdout + out.stderr).splitlines(), time.perf_counter() - t0
 
 
-def oracle(a) -> int:
+def oracle(a, bundle: Path = BUNDLE, dbname: str = "tpch.duckdb", queries=None, sfdir: Path | None = None) -> int:
+    """The oracle run. The TPC-DS-derived bundle calls it with its own folder, database and queries
+    (tpcds_bundle.py); everything else -- grading, cores lines, per-query timing -- is shared.
+    sfdir: a run folder anywhere (the TPC-E-derived bundle keeps its data outside the repository)."""
     tag = tag_of(a.sf)
-    sfdir = BUNDLE / tag
-    db = sfdir / "duckdb" / "tpch.duckdb"
+    sfdir = sfdir or bundle / tag
+    db = sfdir / "duckdb" / dbname
     proofs = sfdir / "proofs"
     proofs.mkdir(exist_ok=True)
-    opener = (sfdir / "scripts" / "open.dts").read_text(encoding="utf-8").splitlines() + ["SET TALK OFF"]
-    qs = list(all_queries())
-    lines = list(opener)
-    for qid, _t, _e, sql, _d in qs:
-        lines += [f"ECHO =={qid}", "SQLSEL " + sql]
+    # Cores (owner, 2026-12-10): the engine began single-core and was never tuned for many cores,
+    # so every run records the core picture next to its timings. SET PARALLEL is the engine's only
+    # multi-core switch (default OFF); SQLSEL spreads just the single-table filter pass over workers.
+    opener = ((sfdir / "scripts" / "open.dts").read_text(encoding="utf-8").splitlines()
+              + [f"SET PARALLEL {a.engine_parallel}", "SET TALK OFF"])
+    qs = list(all_queries() if queries is None else queries)
+    # SET TIMER ON (after the open): the engine reports each statement's own elapsed time, so the
+    # one-session run gives per-query times with no process start in them (the fair comparison).
+    lines = list(opener) + ["SET PARALLEL STATUS", "SET TIMER ON"]
+    for qid, _t, expect, sql, _d in qs:
+        if not expect.startswith("hold:"):   # a held query is never sent (it harms the engine run)
+            lines += [f"ECHO =={qid}", "SQLSEL " + sql]
     lines.append("ECHO ==END")
     dts = proofs / "oracle_run.dts"
     dts.write_text("\n".join(lines) + "\n", encoding="utf-8")
     raw, engine_s = run_engine(a, dts)
     (proofs / "oracle_engine_transcript.txt").write_text("\n".join(raw) + "\n", encoding="utf-8")
-    got = parse(raw)
+    eng_q = {}
+    got = parse(raw, eng_q)
+    status = []
+    for l in raw:   # the SET echo and SET PARALLEL STATUS repeat lines; keep each once, drop the usage hint
+        if "SET PARALLEL:" in l:
+            l = l.strip(". ").split(" (SET PARALLEL DEFAULT")[0].strip()
+            if l not in status:
+                status.append(l)
+    parallel_used = sum(1 for l in raw if "access path -- parallel (workers=" in l)
+    settings = [t.strip() for t in a.duckdb_threads.split(",") if t.strip()] or ["default"]
+    duck_threads = {}
+    for t in settings:
+        prefix = "" if t == "default" else f"SET threads={int(t)}; "
+        try:
+            duck_threads[t] = duck(a.duckdb, db, prefix + "SELECT current_setting('threads')", "-csv").splitlines()[-1].strip()
+        except Exception as ex:   # report, never fail the run on the probe
+            duck_threads[t] = f"unknown ({ex})"
     per_query, open_s = {}, None
     if a.per_query:
-        # Each query alone (open + one query) minus open alone; queries that did not answer are skipped.
+        # Each query alone (open + one query) minus open alone. GAP queries are timed too (a refusal can
+        # come late, after a long join), so the slow ones show; only held queries are never sent.
         one = proofs / "oracle_one.dts"
         one.write_text("\n".join(opener + ["ECHO ==END"]) + "\n", encoding="utf-8")
         _, open_s = run_engine(a, one)
         for qid, _t, _e, sql, _d in qs:
-            if isinstance(got.get(qid), list):
+            if not str(_e).startswith("hold:"):
                 one.write_text("\n".join(opener + [f"ECHO =={qid}", "SQLSEL " + sql, "ECHO ==END"]) + "\n",
                                encoding="utf-8")
                 _, s = run_engine(a, one)
                 per_query[qid] = max(0.0, s - open_s)
-    report, npass, nfail, ngap, duck_s = [], 0, 0, 0, 0.0
+    # The fair comparison (owner question 2026-12-10, "why all of the CLI restarts?"): the grading runs
+    # below start the DuckDB CLI once per query, so their times include ~100-300 ms of process start
+    # each. One more DuckDB process per thread setting runs every query in a single session with
+    # .timer on, matching the engine's single session with SET TIMER ON. Correctness still comes
+    # from the per-query runs.
+    session = {}
+    for t in settings:
+        try:
+            session[t] = duck_session(a.duckdb, db, "" if t == "default" else f"SET threads={int(t)};",
+                                      [(qid, dsql) for qid, _t, _e, _s, dsql in qs])
+        except Exception as ex:   # report, never fail the run on a timing pass
+            session[t] = ({}, 0.0)
+            print(f"duckdb session timing ({t}) failed: {ex}", file=sys.stderr)
+
+    def in_session(qid):
+        parts = ([f"engine {eng_q[qid] * 1000:.0f} ms"] if qid in eng_q else []) + \
+            [f"duckdb{'' if t == 'default' else f' threads={t}'} {session[t][0][qid] * 1000:.0f} ms"
+             for t in settings if qid in session[t][0]]
+        return f"; in-session {', '.join(parts)}" if parts else ""
+
+    report, npass, nfail, ngap, nempty = [], 0, 0, 0, 0
+    duck_s = {t: 0.0 for t in settings}
+    report.append(f"CORES: this machine has {os.cpu_count()} logical CPU(s).")
+    report.append(f"ENGINE: {'; '.join(status) or 'SET PARALLEL status not reported'} (asked: SET PARALLEL "
+                  f"{a.engine_parallel}); {parallel_used} statement(s) used parallel workers. SQLSEL spreads only "
+                  "the single-table filter pass over workers; joins, aggregate math and sorting run on one core.")
+    report.append("DUCKDB: " + "; ".join(f"run '{t}' = threads {duck_threads[t]}" for t in settings)
+                  + " (default = all cores; vectorized, multi-threaded)")
+    differ = []
     for qid, title, expect, sql, dsql in qs:
-        t1 = time.perf_counter()
-        text = duck(a.duckdb, db, dsql, "-csv")
-        dq = time.perf_counter() - t1
-        duck_s += dq
-        want = [[norm(v) for v in r] for r in list(csv.reader(io.StringIO(text)))[1:]]
+        text, dq = None, {}
+        for t in settings:
+            prefix = "" if t == "default" else f"SET threads={int(t)}; "
+            t1 = time.perf_counter()
+            out_text = duck(a.duckdb, db, prefix + dsql, "-csv")
+            dq[t] = time.perf_counter() - t1
+            duck_s[t] += dq[t]
+            rows = [[norm(v) for v in r] for r in list(csv.reader(io.StringIO(out_text)))[1:]]
+            if text is None:
+                text, want = out_text, rows
+            elif not rows_match(rows, want)[0]:
+                # Float sums may differ in the last digits between thread counts; rows_match allows
+                # that. Rows that still differ come from ties at a LIMIT cut (an ORDER BY that is not
+                # a total order picks any of the tied rows): grade against the first setting, say so.
+                differ.append(qid)
+        if expect.startswith("hold:"):
+            ngap += 1
+            report.append(f"GAP  {qid} {title} (held, not sent to the engine: {expect[5:].strip()})")
+            continue
         have = got.get(qid, "refused: missing from transcript")
-        timing = f"; duckdb {dq * 1000:.0f} ms" + (f"; engine {per_query[qid] * 1000:.0f} ms" if qid in per_query else "")
+        timing = "".join(f"; duckdb{'' if t == 'default' else f' threads={t}'} {dq[t] * 1000:.0f} ms" for t in settings) \
+            + (f"; engine {per_query[qid] * 1000:.0f} ms" if qid in per_query else "")
         if isinstance(have, str):
             if expect in ("run",):
                 nfail += 1
                 report.append(f"FAIL {qid} {title}: expected to run today, engine {have}")
             else:
                 ngap += 1
-                needs = "" if expect == "maybe" else f" (needs: {expect})"
-                report.append(f"GAP  {qid} {title}{needs}: engine {have}")
+                # TPC-DS round 1 (owner card 2026-12-11, "2-round tag"): the engine's own refusal
+                # is the measured first wall. The hand-written "expected" label followed it for
+                # rounds 1 and 2 and is gone from round 2 on (2026-12-11).
+                report.append(f"GAP  {qid} {title}: engine {have}"
+                              + (f"; engine {per_query[qid] * 1000:.0f} ms" if qid in per_query else "")
+                              + in_session(qid))
             continue
         ok, extra, miss = rows_match([[norm(v) for v in r] for r in have], want)
         if ok:
             npass += 1
             note = "" if expect in ("run", "maybe") else " [gap closed: update its expect]"
-            report.append(f"PASS {qid} {title}: {len(want)} row(s){timing}{note}")
+            # No rows on either side proves the query ran and invented nothing, not that the engine
+            # computes the right rows: say so, and count it apart (TPC-DS at SF 0.01 has nine).
+            label = "PASS"
+            if not want:
+                label = "PASS (empty)"
+                nempty += 1
+            report.append(f"{label} {qid} {title}: {len(want)} row(s){timing}{in_session(qid)}{note}")
         else:
             nfail += 1
             report.append(f"FAIL {qid} {title}: engine {len(have)} rows, duckdb {len(want)}; "
                           f"engine-only {extra[:3]}; duckdb-only {miss[:3]}")
+    if not any("; ==END" in l for l in raw):
+        started = [l.split("; ==", 1)[1].strip().split()[0] for l in raw if "; ==" in l]
+        report.append("NOTE: the engine run stopped before its last query"
+                      + (f" (last query started: {started[-1]})" if started else "")
+                      + "; every later query reads 'missing from transcript'.")
+    if differ:
+        report.append(f"NOTE: DuckDB returned different rows under different thread settings for {', '.join(differ)} "
+                      f"(ties at a LIMIT cut); each was graded against the '{settings[0]}' run.")
+    answered = [q for q, v in got.items() if isinstance(v, list)]
+    sent = [qid for qid, _t, e, _s, _d in qs if not e.startswith("hold:")]
+
+    def total(times, ids):
+        return sum(times.get(q, 0.0) for q in ids)
+    if eng_q:
+        report.append(
+            f"IN-SESSION (one process per side, query time only, no process starts): answered queries "
+            f"({len(answered)}): engine {total(eng_q, answered):.2f} s; "
+            + "; ".join(f"duckdb{'' if t == 'default' else f' threads={t}'} {total(session[t][0], answered):.2f} s"
+                        for t in settings)
+            + f". Every query sent to the engine ({len(sent)}): engine {total(eng_q, sent):.2f} s; "
+            + "; ".join(f"duckdb{'' if t == 'default' else f' threads={t}'} {total(session[t][0], sent):.2f} s"
+                        for t in settings)
+            + f". Whole processes: engine {engine_s:.1f} s (so start + open + output ~ "
+            f"{max(0.0, engine_s - total(eng_q, sent)):.1f} s); "
+            + "; ".join(f"duckdb{'' if t == 'default' else f' threads={t}'} {session[t][1]:.1f} s" for t in settings))
+        # TPC-DS round 1 (2026-12-11): what refusing costs. A refused query should stop in
+        # milliseconds; round C made some run every WITH body first (Q75 14.85 s on Grimwood).
+        refused = [q for q in sent if q in eng_q and q not in answered]
+        if refused:
+            spent = total(eng_q, refused)
+            report.append(f"REFUSED (in-session): {len(refused)} refused quer{'y' if len(refused) == 1 else 'ies'} "
+                          f"took {spent:.2f} s; mean refusal latency {spent / len(refused) * 1000:.0f} ms; "
+                          f"slowest " + ", ".join(f"{q} {eng_q[q]:.2f} s" for q in
+                                                   sorted(refused, key=lambda q: -eng_q[q])[:3]))
+        slow = sorted(((q, eng_q[q]) for q in sent if q in eng_q), key=lambda kv: -kv[1])[:10]
+        report.append("SLOWEST in-session engine statements: " + ", ".join(f"{q} {v:.2f} s" for q, v in slow))
+    else:
+        report.append("IN-SESSION: the engine printed no SET TIMER lines; no in-session times.")
     if open_s is not None:
         report.append(f"OPEN alone (open.dts, {tag}) {open_s:.2f} s; per-query engine times exclude it")
-    report.append(f"TOTAL {npass} pass, {nfail} fail, {ngap} gap of {len(qs)}; correctness "
+        slow = sorted(per_query.items(), key=lambda kv: -kv[1])[:10]
+        report.append(f"SLOWEST engine queries (alone, minus open): "
+                      + ", ".join(f"{q} {v:.2f} s" for q, v in slow)
+                      + f"; all {len(per_query)} timed queries sum to {sum(per_query.values()):.1f} s")
+    report.append(f"TOTAL {npass} pass, {nfail} fail, {ngap} gap of {len(qs)}"
+                  f"{f' ({nempty} of the passes empty on both sides)' if nempty else ''}; correctness "
                   f"{'PASS' if nfail == 0 else 'FAIL'}; engine run (open + {len(qs)} queries) {engine_s:.1f} s; "
-                  f"duckdb {duck_s:.1f} s (includes {len(qs)} CLI starts)")
+                  + "; ".join(f"duckdb{'' if t == 'default' else f' threads={t}'} {duck_s[t]:.1f} s" for t in settings)
+                  + f" (each includes {len(qs)} CLI starts)")
     text = "\n".join(report)
     (proofs / "oracle_report.txt").write_text(text + "\n", encoding="utf-8")
     print(text)
@@ -510,7 +713,11 @@ def main() -> int:
     ap.add_argument("--duckdb", default="duckdb")
     ap.add_argument("--engine", help="run this dottalkpp binary with --script instead of datarun.ps1")
     ap.add_argument("--per-query", action="store_true",
-                    help="also time each answered query in its own engine run (open + query, minus open alone)")
+                    help="also time each query sent to the engine in its own run (open + query, minus open alone)")
+    ap.add_argument("--engine-parallel", default="OFF",
+                    help="SET PARALLEL value for the engine run: OFF (default, one core), ON, or 2..64")
+    ap.add_argument("--duckdb-threads", default="default,1",
+                    help="comma list of DuckDB thread settings to time: 'default' (all cores) and/or numbers")
     a = ap.parse_args()
     return gen(a) if a.mode == "gen" else oracle(a)
 

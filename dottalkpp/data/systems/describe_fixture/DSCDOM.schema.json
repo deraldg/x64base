@@ -1,0 +1,22 @@
+{
+  "version": "1.0",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_EMPTY",
+  "logical_policy": "TF",
+  "name": "DSCDOM",
+  "table": "DSCDOM",
+  "description": "AIF-201 D2 fixture: parent-database table; declares domain MONEY.",
+  "domains": [
+    { "name": "MONEY", "format": "999,999.99", "align": "right", "width": 10, "help": "An amount in dollars" }
+  ],
+  "fields": [
+    { "name": "ID", "type": "N", "length": 6, "decimals": 0 },
+    { "name": "NAME", "type": "C", "length": 20,
+      "display": { "caption": "Customer name", "msgid": "dsc.customer_name" } },
+    { "name": "PRICE", "type": "N", "length": 8, "decimals": 2,
+      "display": { "domain": "MONEY", "caption": "Price" } },
+    { "name": "SECRET", "type": "C", "length": 10,
+      "display": { "hidden": true } }
+  ]
+}

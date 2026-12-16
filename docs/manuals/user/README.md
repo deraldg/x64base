@@ -35,6 +35,10 @@ Generated HELP/CMDHELP owns command existence and syntax. The User Manual explai
   open a table, read fields and records, close; read path only.
 - [The BBS (boards and posts)](bbs.md) -- log in, list boards, read, post and
   read back.
+- [Reading your courses from Moodle and Canvas](lms-connectors.md) -- the
+  read-only MOODLE and CANVAS commands: switches, site and token, PULL into
+  x64 tables, SQLSEL over them, and the local test sites (experimental,
+  2026-12).
 - [Running DotTalk++ from a card clone](card-clone.md) -- the mobile setup:
   a development clone on a removable drive, its role declaration, venv,
   hooks, build, local identity catalog, and the pre-pull identity backup.
@@ -58,4 +62,5 @@ Proof scripts and their console captures are in [proofs/](proofs/README.md).
 | HELP/CMDHELP guide | M1 | HELP gaps fixed in c53e59e04; guide page owed |
 | ERSATZ | M0 | not started |
 | Reading tables from Python (pydottalk) | M4 | read path only; owed: a write workflow, after the trust contract's shipping ruling |
+| Reading your courses from Moodle and Canvas | M4 | proven on Linux with fake data; owed: a Windows (WinHTTP, DPAPI) run, and the manual-build manifest entry at the next doc push |
 | BBS (boards and posts) | M4 | owner run landed 2026-12-07; REPLY not proven; remove OI-052/OI-055 notes when fixed; teach CLOSE after OI-056 |

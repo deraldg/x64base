@@ -1,0 +1,111 @@
+{
+  "version": "1.0",
+  "name": "customer_account",
+  "table": "customer_account",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_NULL",
+  "logical_policy": "TF",
+  "fields": [
+    {
+      "name": "ca_id",
+      "required": true,
+      "type": "N",
+      "length": 15,
+      "decimals": 0
+    },
+    {
+      "name": "ca_b_id",
+      "required": true,
+      "type": "N",
+      "length": 15,
+      "decimals": 0
+    },
+    {
+      "name": "ca_c_id",
+      "required": true,
+      "type": "N",
+      "length": 15,
+      "decimals": 0
+    },
+    {
+      "name": "ca_name",
+      "required": false,
+      "nullable": true,
+      "type": "C",
+      "length": 50
+    },
+    {
+      "name": "ca_tax_st",
+      "required": true,
+      "type": "N",
+      "length": 2,
+      "decimals": 0
+    },
+    {
+      "name": "ca_bal",
+      "required": true,
+      "type": "N",
+      "length": 14,
+      "decimals": 2
+    }
+  ],
+  "indexes": [
+    {
+      "name": "ca_id",
+      "engine": "CDX",
+      "order": [
+        "ca_id"
+      ]
+    },
+    {
+      "name": "ca_c_id",
+      "engine": "CDX",
+      "order": [
+        "ca_c_id"
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "name": "customer_account_ca_b_id_broker",
+      "parent_table": "broker",
+      "child_table": "customer_account",
+      "cardinality": "N:1",
+      "on": [
+        {
+          "parent": "b_id",
+          "child": "ca_b_id"
+        }
+      ]
+    },
+    {
+      "name": "customer_account_ca_c_id_customer",
+      "parent_table": "customer",
+      "child_table": "customer_account",
+      "cardinality": "N:1",
+      "on": [
+        {
+          "parent": "c_id",
+          "child": "ca_c_id"
+        }
+      ]
+    }
+  ],
+  "x-tpce-derived": {
+    "source": "written from the public TPC-E specification, clause 2.2 (not TPC code)",
+    "group": "customer",
+    "primary_key": [
+      "ca_id"
+    ],
+    "flat_columns": [
+      "ca_id",
+      "ca_b_id",
+      "ca_c_id",
+      "ca_name",
+      "ca_tax_st",
+      "ca_bal"
+    ],
+    "not_loaded": []
+  }
+}

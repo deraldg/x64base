@@ -1,0 +1,84 @@
+{
+  "version": "1.0",
+  "name": "CNVCOURSE",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_EMPTY",
+  "logical_policy": "TF",
+  "table": "CNVCOURSE",
+  "description": "Active courses the user is enrolled in (/api/v1/courses, include term and total_scores). Written by CANVAS (AIF-198); PULL replaces the table whole.",
+  "fields": [
+    {
+      "name": "SITE",
+      "type": "C",
+      "length": 40,
+      "description": "Site slug (host, plus -port when not the default)"
+    },
+    {
+      "name": "PULLED_AT",
+      "type": "T",
+      "description": "UTC time this row was read"
+    },
+    {
+      "name": "COURSEID",
+      "type": "N",
+      "length": 20,
+      "decimals": 0,
+      "description": "Canvas ids can be long on shared cloud shards, so N(20,0)"
+    },
+    {
+      "name": "CODE",
+      "type": "C",
+      "length": 100,
+      "description": "course_code"
+    },
+    {
+      "name": "NAME",
+      "type": "C",
+      "length": 254
+    },
+    {
+      "name": "STATE",
+      "type": "C",
+      "length": 20,
+      "description": "workflow_state"
+    },
+    {
+      "name": "STARTAT",
+      "type": "T"
+    },
+    {
+      "name": "ENDAT",
+      "type": "T"
+    },
+    {
+      "name": "TERMID",
+      "type": "N",
+      "length": 20,
+      "decimals": 0
+    },
+    {
+      "name": "TERMNAME",
+      "type": "C",
+      "length": 100
+    },
+    {
+      "name": "ROLE",
+      "type": "C",
+      "length": 40,
+      "description": "First enrollment type, e.g. student"
+    },
+    {
+      "name": "CURSCORE",
+      "type": "N",
+      "length": 10,
+      "decimals": 2,
+      "description": "computed_current_score; blank when the course hides totals"
+    },
+    {
+      "name": "CURGRADE",
+      "type": "C",
+      "length": 20
+    }
+  ]
+}

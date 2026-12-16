@@ -40,6 +40,11 @@
 //   ZAP USAGE prints usage before open-table checks.
 //   ZAP rewrites the current DBF with zero records and closes the table on success.
 //   ZAP currently refuses memo tables.
+//   ZAP needs the table EXCLUSIVELY (MW3, AIF-177, owner ruling 2026-12-15 PT):
+//     it holds the engine table lock from before the area is closed until the
+//     files are swapped and refuses, without waiting and with nothing changed,
+//     while another session holds a table, record or write-intent lock (an open
+//     ODBC transaction), a reader lease or a pending commit on the table.
 //   Index containers must be rebuilt/rebound afterward.
 //
 // risk:
@@ -48,6 +53,7 @@
 //   mutates_table_file: yes
 //   closes_table: yes
 //   clears_order_state: yes
+//   requires_exclusive_table: yes -- refused while another session holds the table
 //
 // related:
 //   ERASE
@@ -67,6 +73,7 @@
 
 #include "xbase.hpp"
 #include "xbase_64.hpp"
+#include "xbase_locks.hpp"
 #include "textio.hpp"
 #include "cli/command_output.hpp"
 #include "cli/order_state.hpp"
@@ -284,6 +291,23 @@ void cmd_ZAP(xbase::DbArea& A, std::istringstream& in) {
     if (A.memoKind() != xbase::DbArea::MemoKind::NONE) {
         cli::cmdout::print_prefixed_message("ZAP", dottalk::helpdata::MessageId::ZapCannotZapMemoText);
         return;
+    }
+
+    // MW3 (AIF-177, owner ruling 2026-12-15 PT): this command replaces the
+    // table's files, so it holds the table EXCLUSIVELY from here until it
+    // returns -- close, rewrite and rename included -- and refuses, without
+    // waiting, when any other session holds the table: a table or record
+    // lock, an open ODBC write transaction, a reader. Taken before the area is
+    // touched, so a refusal changes nothing.
+    xbase::locks::ExclusiveTableHold exclusive;
+    {
+        std::string lock_err;
+        if (!exclusive.acquire(A, &lock_err)) {
+            cli::cmdout::print_prefixed_message(
+                "ZAP", dottalk::helpdata::MessageId::TableExclusiveRefusedText,
+                {{"detail", lock_err}});
+            return;
+        }
     }
 
     std::string orderContainer;

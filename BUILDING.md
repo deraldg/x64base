@@ -37,7 +37,7 @@ Pick the preset that matches what you want. All are defined in
 | --- | --- | --- | --- | --- |
 | `windows-core` | MSVC + vcpkg | none | none | The simplest Windows build of the core engine. |
 | `index-vcpkg` | Ninja + vcpkg | **LMDB** | none | Core plus LMDB indexing. |
-| `pro-md` | MSVC + vcpkg (/MD) | **LMDB** | Turbo Vision | Full DotTalk++ development build. |
+| `pro-md` | MSVC + vcpkg (/MD) | **LMDB** | Turbo Vision + house GUI (ArcticTalk Workbench, wx) | Full DotTalk++ development build. |
 | `pro-md-labtalk` | MSVC + vcpkg (/MD) | **LMDB** | Turbo Vision + Python | Development build with the pydottalk bindings. |
 | `ansi-mt` | MSVC (/MT static) | LMDB | none | ANSI, static runtime, no TV. |
 | `core` / `core-vcpkg` | Ninja | none | none | Portable core (system deps / vcpkg). |
@@ -46,8 +46,18 @@ Pick the preset that matches what you want. All are defined in
 | `wsl-gui-core` | Ninja (Linux) | LMDB | none | GUI-neutral Linux core. |
 
 **If you just want a working database runtime on Windows, use `pro-md`** -- it is
-the fullest build (indexing + the Turbo Vision UI) and is the one named for
-day-to-day development.
+the fullest build (indexing, the Turbo Vision UI and the house GUI) and is the one
+named for day-to-day development.
+
+**The house GUI, the ArcticTalk Workbench (`WORKBENCH` at the prompt), is built
+by default on Windows** by `pro-md` and `.\build.ps1` (owner, 2026-12-15). The
+CLI sources compile once for both; building `dottalkpp` builds the Workbench
+too, and the build stages it into `dottalkpp\bin` with an
+`arctictalk_workbench.stamp` naming the commit it came from. `WORKBENCH` refuses
+a copy from another commit (`WORKBENCH STALE` launches anyway). The first build
+installs wxWidgets through vcpkg once. `.\build.ps1 -NoWorkbench` skips it.
+Linux presets leave it off. The older wx GUI, `dottalk_wb` (APPGUI), is frozen
+and built only with `.\build.ps1 -WithWx`.
 
 ## Build it
 

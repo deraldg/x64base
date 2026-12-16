@@ -127,11 +127,17 @@ def dtx_objects(blob):
         off += ((56 + o[4]) + align - 1) // align * align
 
 
+def _is_posture(blob):
+    # DTSCHEMA 4, or the old DTSHEMA spelling every pre-v4 posture carries.
+    head = blob[:12].upper()
+    return head.startswith(b'DTSCHEMA') or head.startswith(b'DTSHEMA')
+
+
 def classify(payload):
     if payload.startswith(CONTAINER_MAGIC):
         return 'MINIDB container'
-    if payload[:12].upper().startswith(b'DTSHEMA'):
-        return 'DTSHEMA posture'
+    if _is_posture(payload):
+        return 'DTSCHEMA posture'
     if payload[:4] == b'DTX1':
         return 'DTX store'
     return 'other/text'
@@ -162,7 +168,7 @@ def census_containers(directory):
             ext[os.path.splitext(rel)[1].lower() or '(none)'] += 1
             if blob.startswith(CONTAINER_MAGIC):
                 nested_containers.append((name, rel))
-            if blob[:12].upper().startswith(b'DTSHEMA'):
+            if _is_posture(blob):
                 nested_postures.append((name, rel))
             if rel.lower().endswith('.dtx'):
                 dtx_members.append((name, rel, dtx_header(blob)))
@@ -194,7 +200,7 @@ def census_objects(directory):
                 total += 1
                 k = classify(ob['payload'])
                 kinds[(rel, k)] += 1
-                if k in ('MINIDB container', 'DTSHEMA posture'):
+                if k in ('MINIDB container', 'DTSCHEMA posture'):
                     deep.append((name, rel, ob['object_id'], k, ob['payload_bytes']))
 
     print('live memo objects inside carried .dtx members:', total)

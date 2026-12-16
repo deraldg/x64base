@@ -160,6 +160,9 @@ namespace dottalkpp::import
         if (value.size() > profile.maxLen)
             profile.maxLen = value.size();
 
+        if (value.find_first_of("\r\n") != std::string::npos)
+            profile.sawLineBreak = true;
+
         if (is_integer_text(value))
         {
             profile.seenInteger = true;
@@ -222,6 +225,9 @@ namespace dottalkpp::import
 
         if (!p.sawAnyNonEmpty)
             return "EMPTY";
+
+        if (p.sawLineBreak)
+            return "LONGTEXT";
 
         if (categories > 1)
         {

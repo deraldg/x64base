@@ -457,13 +457,25 @@ elsewhere is `07006` in a WHERE, `0A000` into another column), and
 data-at-execution (`SQLParamData`, `SQLPutData`, `SQLCancel`) is provided.
 Container memos and container values are `0A000`. Values go through the shared field-store gate:
 `23000` NULL into a field not declared NULL, `22001` too wide (never
-truncated), `22003` out of range or too many decimals, `22018` not a value of
+truncated), `22003` out of range, `22018` not a value of
 the type, `22007` a date or datetime it cannot read. `''` into a D field
 is refused `22007` (owner ruling 2026-12-05, the mirror of D1's read
 refusal; `write.empty-date`, `write.empty-date-param`), and CLI SQL refuses it
 the same way (second ruling the same day: SQL is consistent everywhere). A
 blank date is written in SQL only by omitting the column; native xBase
-commands (REPLACE, CALCWRITE) still write blank dates. Bootstrap field constraints apply by field name.
+commands (REPLACE, CALCWRITE) still write blank dates. Field rules apply only
+where the table's own database binds one (SYSRULE/SYSRULEBIND or its text
+rules); the hidden name-keyed rules (STATUS, GPA, AGE ...) were retired
+2026-12-08 (AIF-184 P5, 849ad9636).
+
+**Extra decimals round, with a warning (owner ruling 2026-12-09, 0.3.5).** A
+number with more decimals than its N or F field holds is rounded half away from
+zero, the CLI's rule (2179d6054), instead of being refused `22003`. The
+statement returns `SQL_SUCCESS_WITH_INFO` with `01S07` naming the column, once
+per column per statement; exactly the field's decimals (or only trailing zeros
+past them) stays `SQL_SUCCESS`. Probes `write.decimals-over`,
+`write.decimals-exact`, `write.decimals-exact-insert`. One statement, one result
+set: `SQL_MULT_RESULT_SETS` answers `N` (probe `info.mult-result-sets`).
 
 **Keys (WM-11).** A row's PRIMARY or registered-unique key and a blank SID
 are minted when the row is created, the column's highest value plus one, by
@@ -506,9 +518,12 @@ refuses writes `HY000` and the CLI refuses the index at `SET ORDER`, until
 `BUILDLMDB` rebuilds it and clears the mark. On a network share a table with
 a bound `.cdx` stays readable and refuses writes `0A000` in both flavors:
 LMDB is not used over SMB. Numeric fields key in numeric order
-(`xindex/lmdb_key.hpp`, from 0.3.1); an env whose `.meta` lacks `KEY_FORMAT=2`
-and has a non-empty numeric tag is refused `HY000` until `BUILDLMDB`. Probes
-`lmdb.*`.
+(`xindex/lmdb_key.hpp`, from 0.3.1). Since 0.3.5 (AIF-186, owner 2026-12-09)
+keys are KEY_FORMAT 3: the record-number suffix is big-endian, so equal keys
+walk in record order, and the `.meta` carries `KEY_FORMAT=3` and `LMDB_HOST`
+(`le64`/`be64`). A container with a built tag in an older key format, or
+stamped by another host byte order, is refused `HY000` until `BUILDLMDB`.
+Probes `lmdb.*`; test `dottalkpp_lmdb_key_format_test`.
 
 **Version and flavors (owner 2026-12-05).** `bindings/odbc/CMakeLists.txt`
 holds the driver version (`X64BASE_ODBC_VERSION`, first set to 0.2.0) and its
@@ -519,6 +534,13 @@ permanent, built from the same source: `nolmdb` (this clause's OW7 build, no
 LMDB linked or imported) and `lmdb` (WM-14: LMDB linked in statically, DLL `x64base_odbc_lmdb.dll`, so the two install side by side under different driver names). A driver release is tagged
 `odbc-v<version>-<flavor>`, never `v*`, which would trigger the product
 release workflow. Notes: `bindings/odbc/RELEASE_NOTES.md`.
+
+**SQL core (0.3.5, 2026-12-11).** The driver compiles the CLI's SQLSEL core
+(`cmake/X64baseSqlselCore.cmake`), so each driver build carries the SQLSEL of
+its commit; the SQLSEL usage contract in `src/cli/cmd_sql_select.cpp` is the
+statement-language contract for both. 0.3.5 carried the join, scan and ORDER BY
+work through 018476afd: same rows, faster, except that ORDER BY now compares by
+declared type (a numeric-looking C column sorts as text).
 
 **Recovery (s10).** The commit decision is a row in `GROUPS.dbf` under the
 nearest `sys` at or above DATABASE holding an engine SYS table, else

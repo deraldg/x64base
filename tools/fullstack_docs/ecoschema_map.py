@@ -19,12 +19,28 @@ Sources of truth, read at run time:
     coordination/aif/AIF-*.claim       the atomic lane ledger
     src/*/                             the engine's actual decomposition
     labtalk/proofs/runs/               captured transcripts (counted, not parsed)
+    docs/ai-friendly/AI_INTERACTION_INTAKE_QUEUE_V1.md   work state per lane
 
-Output:
-    docs/maintenance/ECOSCHEMA_MAP_V1.html   self-contained, no network deps
+Output (ONE derived copy, 2026-12-14):
+    <site>/public/eco/index.html   self-contained, no network deps
+The site tree is the published page's only home. <site> comes from
+X64BASE_SITE_TREE or the first line of tmp/site_tree.txt -- the same
+configuration tools/staging/check_site_artifacts.py reads -- and is never
+guessed. docs/maintenance/ECOSCHEMA_MAP_V1.html, the old second copy, is now a
+pointer: two generated copies of one page drifted apart for four months.
+
+STAMP. The page carries the hash of every input it was built from
+(<script id="eco-provenance">, deterministic) and the engine commit
+(<script id="eco-engine">, provenance only). The site's
+scripts/derive-eco-authority.mjs reads the same stamp through --print-stamp and
+its check:freshness contract fails when the page's inputs_digest is not the
+registries' current one. --check ignores the engine block, so a new commit that
+changes no input is not drift.
 
 Usage:
     python tools/fullstack_docs/ecoschema_map.py [--out PATH]
+    python tools/fullstack_docs/ecoschema_map.py --check PATH
+    python tools/fullstack_docs/ecoschema_map.py --print-stamp
 
 Owner: member.derald - steward: member.ai.claude.cowork
 """
@@ -38,11 +54,13 @@ import re
 import sys
 from collections import Counter, defaultdict
 
+import hashlib
+import subprocess
+
 try:
     import yaml
-except ImportError:
-    print("ecoschema-map: PyYAML required (pip install pyyaml)", file=sys.stderr)
-    sys.exit(4)
+except ImportError:  # --print-stamp needs no YAML; load() refuses without it
+    yaml = None
 
 
 # Prose rule for this map (owner direction 2026-08-13): write to a READER who
@@ -152,6 +170,11 @@ PATH_NAMES = [
     (r"[Cc]:[\\/]x64base", "the staging root"),
     (r"[Dd]:[\\/]dev[\\/]x64base-site", "the website root"),
     (r"[Dd]:[\\/]dev", "the website tree"),
+    # Not a path, but the same job: the site's check-public-content.mjs refuses
+    # the retired support host by name, and a proof note quoting it (the
+    # host-ownership finding) reached the page on 2026-12-14 and would have
+    # failed `npm run build`. The note stays true; the page names the role.
+    (r"\b(?:www\.)?derald\.com\b", "the retired support host"),
 ]
 # The lookbehind is the house pattern, borrowed from
 # manualgen_lib/command_reference_candidate.py (LOCAL_PATH_RE) rather than
@@ -255,6 +278,19 @@ def load_intake(root: str) -> dict:
     return out
 
 
+def display_path(path: str, root: str) -> str:
+    """Path relative to the repo when it can be; absolute when it cannot.
+
+    os.path.relpath raises ValueError on Windows when the two paths are on
+    different drives (--out C:\\...\\eco.html from a repo on D:). Measured
+    2026-12-14: the page was already written, then the summary line crashed.
+    """
+    try:
+        return os.path.relpath(path, root)
+    except ValueError:
+        return os.path.abspath(path)
+
+
 def repo_root() -> str:
     here = os.path.abspath(os.path.dirname(__file__))
     for _ in range(6):
@@ -265,20 +301,140 @@ def repo_root() -> str:
     return os.getcwd()
 
 
-def scan_subsystems(root: str) -> list[dict]:
-    """The built pole, SCANNED. No declared list to go stale."""
-    subs = []
-    for d in sorted(glob.glob(os.path.join(root, "src", "*", ""))):
-        name = os.path.basename(d.rstrip(os.sep))
-        srcs = [f for f in glob.glob(os.path.join(d, "**", "*"), recursive=True)
-                if f.rsplit(".", 1)[-1] in ("cpp", "c", "cc", "cxx")]
-        hdrs = [f for f in glob.glob(os.path.join(d, "**", "*"), recursive=True)
-                if f.rsplit(".", 1)[-1] in ("hpp", "h", "hh", "inl", "ipp")]
-        subs.append({"name": name, "src": len(srcs), "hdr": len(hdrs)})
-    return [s for s in subs if s["src"] or s["hdr"]]
+# --- source roots ----------------------------------------------------------
+# ONE list, in ecoschema_roots.json beside this file; --src-root replaces it for
+# a run. Owner ask 2026-12-14: "when we harvest src we can also harvest
+# ccode/(other source)". Until then the scan read src/*/ only, so bindings/odbc
+# (the ODBC driver, 9 files) and gui/uidef (34) had no subsystem and the ODBC
+# proofs could not map to anything.
+ROOTS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                          "ecoschema_roots.json")
+_SRC_EXT = ("cpp", "c", "cc", "cxx")
+_HDR_EXT = ("hpp", "h", "hh", "inl", "ipp")
 
 
-def load(root: str) -> dict:
+def load_roots(cli_roots: list[str] | None = None) -> list[dict]:
+    """[{path, name}] -- name is 'dir' (merged by directory) or 'root/dir'.
+
+    --src-root PATH[=dir|=root/dir]; a bare path defaults to 'root/dir' except
+    src and include, which are the engine pair and always merge by 'dir'.
+    """
+    if cli_roots:
+        out = []
+        for r in cli_roots:
+            path, _, how = r.replace("\\", "/").strip("/").partition("=")
+            if not how:
+                how = "dir" if path in ("src", "include") else "root/dir"
+            if how not in ("dir", "root/dir"):
+                raise SystemExit(f"ecoschema-map: --src-root {r!r}: naming must be dir or root/dir")
+            out.append({"path": path, "name": how})
+        return out
+    with open(ROOTS_FILE, encoding="utf-8") as fh:
+        return [{"path": r["path"].strip("/"), "name": r["name"]}
+                for r in json.load(fh)["roots"]]
+
+
+def _sub_name(r: dict, d: str) -> str:
+    return d if r["name"] == "dir" else f"{r['path']}/{d}"
+
+
+def scan_subsystems(root: str, roots: list[dict] | None = None) -> list[dict]:
+    """The built pole, SCANNED. No declared list to go stale.
+
+    One row per subsystem name across every root; src/x and include/x merge.
+    """
+    roots = roots or load_roots()
+    agg: dict[str, dict] = {}
+    for r in roots:
+        for d in sorted(glob.glob(os.path.join(root, r["path"], "*", ""))):
+            dname = os.path.basename(d.rstrip(os.sep))
+            files = glob.glob(os.path.join(d, "**", "*"), recursive=True)
+            srcs = sum(1 for f in files if f.rsplit(".", 1)[-1] in _SRC_EXT)
+            hdrs = sum(1 for f in files if f.rsplit(".", 1)[-1] in _HDR_EXT)
+            if not (srcs or hdrs):
+                continue
+            name = _sub_name(r, dname)
+            s = agg.setdefault(name, {"name": name, "src": 0, "hdr": 0, "roots": []})
+            s["src"] += srcs
+            s["hdr"] += hdrs
+            s["roots"].append(r["path"])
+    return [agg[k] for k in sorted(agg)]
+
+
+def _root_regex(roots: list[dict]):
+    alt = "|".join(re.escape(r["path"]) for r in roots)
+    return re.compile(rf"(?:^|/)({alt})/([A-Za-z0-9_]+)/")
+
+
+# --- stamp -------------------------------------------------------------------
+# The inputs whose change makes the page stale. Hashed with CRLF folded to LF,
+# so a Windows checkout and a Linux one of the same commit agree.
+STAMP_FILES = ("labtalk/registries/projects.yaml",
+               "labtalk/registries/proofs.yaml",
+               INTAKE_QUEUE)
+
+
+def _sha(data: bytes) -> str:
+    return hashlib.sha256(data.replace(b"\r\n", b"\n")).hexdigest()
+
+
+def stamp(root: str, roots: list[dict], subsystems: list[dict] | None = None) -> tuple[dict, dict]:
+    """(facts, engine). facts is deterministic in the inputs; engine is provenance."""
+    inputs = {}
+    for rel in STAMP_FILES:
+        p = os.path.join(root, rel)
+        inputs[rel] = _sha(open(p, "rb").read()) if os.path.isfile(p) else "absent"
+    claim_files = sorted(glob.glob(os.path.join(root, "coordination/aif/AIF-*.claim")))
+    ch = hashlib.sha256()
+    for f in claim_files:
+        ch.update(os.path.basename(f).encode() + b"\n")
+        ch.update(_sha(open(f, "rb").read()).encode() + b"\n")
+    subs = subsystems if subsystems is not None else scan_subsystems(root, roots)
+    scan_text = "".join(f"{s['name']} {s['src']} {s['hdr']}\n" for s in subs)
+    facts = {
+        "schema": "x64base.eco-stamp.v1",
+        "generator": "tools/fullstack_docs/ecoschema_map.py",
+        "inputs": inputs,
+        "claims": {"count": len(claim_files), "sha256": ch.hexdigest()},
+        "scan_roots": [f"{r['path']}={r['name']}" for r in roots],
+        "scan": {"subsystems": len(subs), "sha256": hashlib.sha256(scan_text.encode()).hexdigest()},
+    }
+    facts["inputs_digest"] = hashlib.sha256(
+        json.dumps(facts, sort_keys=True).encode()).hexdigest()
+
+    def git(*a):
+        try:
+            return subprocess.run(["git", "--no-optional-locks", "-C", root, *a],
+                                  capture_output=True, text=True, check=True).stdout.strip()
+        except (OSError, subprocess.CalledProcessError):
+            return ""
+    commit = git("log", "-1", "--format=%H")
+    dirty = git("status", "--porcelain", "--untracked-files=all", "--",
+                *STAMP_FILES, "coordination/aif")
+    engine = {"commit": commit, "commit_short": commit[:9],
+              "inputs_match_commit": bool(commit) and dirty == ""}
+    return facts, engine
+
+
+def site_tree(root: str) -> str | None:
+    """Same configuration check_site_artifacts.py reads; never guessed."""
+    env = os.environ.get("X64BASE_SITE_TREE", "").strip()
+    if env:
+        return env
+    cfg = os.path.join(root, "tmp", "site_tree.txt")
+    if os.path.isfile(cfg):
+        for line in open(cfg, encoding="utf-8"):
+            line = line.strip()
+            if line and not line.startswith("#"):
+                return line
+    return None
+
+
+def load(root: str, roots: list[dict] | None = None) -> dict:
+    roots = roots or load_roots()
+    if yaml is None:
+        print("ecoschema-map: PyYAML required (pip install pyyaml)", file=sys.stderr)
+        raise SystemExit(4)
     projects = yaml.safe_load(
         open(os.path.join(root, "labtalk/registries/projects.yaml"), encoding="utf-8")
     )["projects"]
@@ -318,29 +474,89 @@ def load(root: str) -> dict:
     return {"projects": projects, "claims": claims, "proofs": proofs,
             "intake": intake,
             "declared_states": declared,
-            "subsystems": scan_subsystems(root),
+            "roots": roots,
+            "subsystems": scan_subsystems(root, roots),
             "labtalk": labtalk_areas,
             "transcripts": len(glob.glob(os.path.join(root, "labtalk/proofs/runs/*"))),
             "dts": len(glob.glob(os.path.join(root, "dottalkpp/data/scripts/**/*.dts"),
                                  recursive=True))}
 
 
+# A path inside a subsystem directory: <root>/<dir>/... for each scan root
+# (src/cli/x.cpp -> cli, bindings/odbc/src/y.cpp -> bindings/odbc). Absolute or
+# relative; the LEFTMOST root in the path wins, so bindings/odbc/include/z.hpp
+# is bindings/odbc, not include/z. Measured 2026-12-14: the old pattern required
+# a leading "/" and read only `source`, which for 75 of 109 records is a
+# document or a run transcript -- while 29 of those 75 list engine files under
+# `related`. The join was looking in the one field least likely to name code.
+ENGINE_PAIR = [{"path": "src", "name": "dir"}, {"path": "include", "name": "dir"}]
+
+# How a proof reached its subsystem, strongest evidence first. Shown on the page
+# so a reader can tell a record ABOUT that code from one that merely cites it.
+MAP_BASIS = (
+    ("source",  "its source path is in this subsystem"),
+    ("id",      "its id names this subsystem"),
+    ("related", "its related paths name files in this subsystem"),
+)
+
+
+def _subsys_of(path: str, names: set, roots: list[dict]) -> str | None:
+    m = _root_regex(roots).search((path or "").replace("\\", "/"))
+    if not m:
+        return None
+    r = next(x for x in roots if x["path"] == m.group(1))
+    name = _sub_name(r, m.group(2))
+    return name if name in names else None
+
+
+def map_proof(p: dict, names: set,
+              roots: list[dict] | None = None) -> tuple[str, list[str]]:
+    """Return (basis, [subsystems]) for one proof record; ("", []) if none.
+
+    Rule, in order, and the first rule that hits decides:
+      1. source  -- the record's own `source` path sits under src/<sub>/ or
+                    include/<sub>/. Direct evidence; one subsystem.
+      2. id      -- segment 2 or 3 of the dotted id is a subsystem name
+                    (proof.gui.*, proof.x64base.bbs.*). The registry's own
+                    naming; kept from v1.
+      3. related -- `related` lists files under src/<sub>/ or include/<sub>/.
+                    Every subsystem so named, because a record that cites files
+                    in two subsystems is evidence filed against both.
+    No keyword guessing: a record with none of these stays unmapped and listed.
+    Paths count only under a scan root (roots; default the src/include pair).
+    """
+    roots = roots or ENGINE_PAIR
+    hit = _subsys_of(p.get("source") or "", names, roots)
+    if hit:
+        return "source", [hit]
+    for seg in p["id"].split(".")[1:3]:
+        if seg in names:
+            return "id", [seg]
+    rel = p.get("related") or []
+    if isinstance(rel, str):
+        rel = [rel]
+    subs = []
+    for r in rel:
+        s = _subsys_of(str(r), names, roots)
+        if s and s not in subs:
+            subs.append(s)
+    return ("related", subs) if subs else ("", [])
+
+
 def join_proofs(data: dict) -> dict:
     """Map proof records onto scanned subsystems. Report what will not map."""
     names = {s["name"] for s in data["subsystems"]}
     by_sub, unmapped = defaultdict(list), []
+    basis, basis_count = {}, Counter()
     for p in data["proofs"]:
-        src = (p.get("source") or "").replace("\\", "/")
-        hit = None
-        m = re.search(r"/(?:src|include)/([A-Za-z0-9_]+)/", src)
-        if m and m.group(1) in names:
-            hit = m.group(1)
-        if not hit:
-            for seg in p["id"].split(".")[1:3]:
-                if seg in names:
-                    hit = seg
-                    break
-        (by_sub[hit].append(p) if hit else unmapped.append(p))
+        how, subs = map_proof(p, names, data.get("roots") or ENGINE_PAIR)
+        if not subs:
+            unmapped.append(p)
+            continue
+        basis_count[how] += 1
+        for s in subs:
+            by_sub[s].append(p)
+            basis[(s, p["id"])] = how
 
     undeclared = [(p["id"], p.get("state"))
                   for p in data["proofs"]
@@ -358,7 +574,8 @@ def join_proofs(data: dict) -> dict:
         else:
             where["a document"] += 1
 
-    return {"by_sub": by_sub, "unmapped": unmapped,
+    return {"by_sub": by_sub, "unmapped": unmapped, "basis": basis,
+            "basis_count": basis_count,
             "undeclared": undeclared, "where": where}
 
 
@@ -470,7 +687,10 @@ def build(data: dict, jn: dict) -> dict:
     subs = data["subsystems"]
     add("grp:engine", "pole:dottalkpp", "Engine subsystems", "group", "",
         {"count": len(subs)},
-        f"Scanned from src/*/ at run time -- {len(subs)} directories carrying source.")
+        f"Scanned at run time from "
+        + ", ".join(f"{r['path']}/*/" for r in data.get("roots") or ENGINE_PAIR)
+        + f" -- {len(subs)} subsystems carrying source (src/x and include/x are "
+        "one subsystem; other roots are named root/dir).")
     for s in sorted(subs, key=lambda x: -(x["src"] + x["hdr"])):
         pr = jn["by_sub"].get(s["name"], [])
         best = "no proof registered"
@@ -492,9 +712,12 @@ def build(data: dict, jn: dict) -> dict:
             # still could not answer "quantum", "memo zoo" or "minidb". Same
             # 380-character budget the project notes already use, so this stays
             # a summary line rather than a second copy of the record.
+            how = jn.get("basis", {}).get((s["name"], p["id"]), "")
             add(f"{nid}:pf:{p['id']}", nid, p["id"], "proof",
-                p.get("state", ""), {"notes": (p.get("notes") or "")[:380]},
-                (p.get("label") or "")[:200])
+                p.get("state", ""), {"notes": (p.get("notes") or "")[:380],
+                                     "mapped_by": how},
+                (f"[mapped by {how}] " if how else "")
+                + (p.get("label") or "")[:200])
 
     # --- labtalk pole: SCANNED ----------------------------------------------
     areas = data.get("labtalk", [])
@@ -590,6 +813,15 @@ def build(data: dict, jn: dict) -> dict:
         + (f"{len(unc)} row(s) bucket to 'unclassified' and are listed under Work state."
            if unc else "All rows bucket."))
 
+    bc = jn.get("basis_count", Counter())
+    add("br:mapbasis", "pole:bridge",
+        f"{sum(bc.values())} of {len(data['proofs'])} proof records map to a subsystem",
+        "measure", "", {"count": sum(bc.values())},
+        "How each one got there, strongest evidence first: "
+        + "; ".join(f"{bc.get(k, 0)} because {why}" for k, why in MAP_BASIS)
+        + ". A 'related' mapping says the record cites files in that "
+        "subsystem, not that the subsystem is what it proves; each proof node "
+        "carries its basis so the two readings stay apart.")
     add("br:unmapped", "pole:bridge",
         f"{len(jn['unmapped'])} of {len(data['proofs'])} proof records map to no subsystem",
         "measure", "", {"count": len(jn["unmapped"])},
@@ -768,6 +1000,8 @@ footer a:hover,.home:hover{text-decoration:underline}
   <a class="home" href="https://x64base.com/">&larr; x64base.com</a>
   <h1>x64base &mdash; ecoschema drill-down</h1>
   <span class="sub">GENERATED &middot; __NP__ projects &middot; __NL__ lanes &middot; __NC__ claims &middot; __NS__ subsystems scanned &middot; __NPF__ proof records</span>
+  <span class="sub" id="eco-stamp">inputs __DIGEST12__ &middot; scan roots __ROOTS__</span>
+__ENGINE_LINE__
   <input id="search" placeholder="filter (searches every level)">
 </header>
 <div id="crumbs"></div>
@@ -782,10 +1016,13 @@ __INDEX__
 </section>
 <footer>Generated by <code>tools/fullstack_docs/ecoschema_map.py</code> from
 <code>projects.yaml</code>, <code>proofs.yaml</code>, <code>coordination/aif/*.claim</code>
-and a scan of <code>src/*/</code>. Do not hand-edit; re-run the generator.
+and a scan of the source roots in <code>tools/fullstack_docs/ecoschema_roots.json</code>.
+Do not hand-edit; re-run the generator.
 <br><a href="https://x64base.com/">Return to x64base.com</a> &middot;
 <a href="https://x64base.com/docs">Documentation</a> &middot;
 <a href="https://x64base.com/products">Products</a></footer>
+<script type="application/json" id="eco-provenance">__PROVENANCE__</script>
+__ENGINE_JSON__
 <script>
 const D = __DATA__;
 let path = ["root"];
@@ -849,24 +1086,69 @@ render();
 """
 
 
+_ENGINE_BLOCKS = re.compile(
+    r'  <span class="sub" id="eco-engine">[^<]*</span>\n'
+    r'|<script type="application/json" id="eco-engine">[^<]*</script>\n')
+
+
+def strip_engine(doc: str) -> str:
+    """The page minus its engine-commit provenance: what --check compares."""
+    return _ENGINE_BLOCKS.sub("", doc)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="Generate the ecoschema drill-down map.")
     ap.add_argument("--out", default=None)
     ap.add_argument("--check", metavar="PATH", default=None,
-                    help="compare PATH against a fresh generate; exit 3 on drift")
+                    help="compare PATH against a fresh generate; exit 3 on drift "
+                         "(the engine-commit block is ignored)")
+    ap.add_argument("--src-root", action="append", default=None, metavar="PATH[=dir|=root/dir]",
+                    help="scan root, repeatable; replaces ecoschema_roots.json for this run")
+    ap.add_argument("--print-stamp", action="store_true",
+                    help="print the input stamp as JSON and exit (read by the site's "
+                         "scripts/derive-eco-authority.mjs); needs no PyYAML")
     args = ap.parse_args()
 
     root = repo_root()
     os.chdir(root)
-    data = load(root)
+    roots = load_roots(args.src_root)
+    if args.print_stamp:
+        facts, engine = stamp(root, roots)
+        print(json.dumps({**facts, "engine": engine}, indent=2, sort_keys=True))
+        return 0
+    data = load(root, roots)
     jn = join_proofs(data)
     built = build(data, jn)
 
     built = scrub_tree(built)
+    facts, engine = stamp(root, roots, data["subsystems"])
 
     nl = sum(len(p.get("lanes") or []) for p in data["projects"])
-    out = args.out or os.path.join(root, "docs/maintenance/ECOSCHEMA_MAP_V1.html")
+    if args.out:
+        out = args.out
+    elif args.check:
+        out = args.check
+    else:
+        site = site_tree(root)
+        if not site:
+            print("ecoschema-map: no output named. The page's one home is the site tree's\n"
+                  "  public/eco/index.html: set X64BASE_SITE_TREE, or put the site tree's\n"
+                  "  path on one line in tmp/site_tree.txt, or pass --out PATH.",
+                  file=sys.stderr)
+            return 2
+        out = os.path.join(site, "public", "eco", "index.html")
+    engine_line = (f'  <span class="sub" id="eco-engine">from x64base '
+                   f'{engine["commit_short"] or "unknown"}'
+                   + ("" if engine["inputs_match_commit"] else " + uncommitted inputs")
+                   + "</span>")
+    engine_json = ('<script type="application/json" id="eco-engine">'
+                   + json.dumps(engine, sort_keys=True) + "</script>")
     doc = (TEMPLATE.replace("__INDEX__", static_index(built["nodes"]))
+           .replace("__PROVENANCE__", json.dumps(facts, sort_keys=True))
+           .replace("__DIGEST12__", facts["inputs_digest"][:12])
+           .replace("__ROOTS__", ", ".join(facts["scan_roots"]))
+           .replace("__ENGINE_LINE__", engine_line)
+           .replace("__ENGINE_JSON__", engine_json)
            .replace("__DATA__", json.dumps(built))
            .replace("__NP__", str(len(data["projects"])))
            .replace("__NL__", str(nl))
@@ -888,7 +1170,7 @@ def main() -> int:
             print(f"ecoschema-map: CHECK ERROR -- no such file: {target}", file=sys.stderr)
             return 4
         published = open(target, encoding="utf-8").read()
-        if published == doc:
+        if strip_engine(published) == strip_engine(doc):
             print(f"ecoschema-map: CHECK PASS -- {os.path.basename(target)} matches "
                   f"a fresh generate")
             return 0
@@ -912,9 +1194,8 @@ def main() -> int:
         except Exception:
             print("    (published file is not parseable for a counts diff)",
                   file=sys.stderr)
-        print("\n  Regenerate and re-copy:\n"
-              "    python tools/fullstack_docs/ecoschema_map.py\n"
-              "    copy docs/maintenance/ECOSCHEMA_MAP_V1.html <site>/public/eco/index.html",
+        print("\n  Regenerate (writes the site tree's public/eco/index.html):\n"
+              "    python tools/fullstack_docs/ecoschema_map.py",
               file=sys.stderr)
         return 3
 
@@ -931,10 +1212,17 @@ def main() -> int:
         fh.write(doc)
 
     covered = len([s for s in data["subsystems"] if jn["by_sub"].get(s["name"])])
-    print(f"ecoschema-map: wrote {os.path.relpath(out, root)}")
+    print(f"ecoschema-map: wrote {display_path(out, root)}")
     print(f"  projects {len(data['projects'])} | lanes {nl} | claims {len(data['claims'])}")
     print(f"  subsystems scanned {len(data['subsystems'])} | proof records {len(data['proofs'])}")
+    print(f"  scan roots {', '.join(facts['scan_roots'])}")
+    print(f"  STAMP inputs_digest {facts['inputs_digest'][:12]} | engine "
+          f"{engine['commit_short']}"
+          + ("" if engine["inputs_match_commit"] else " (inputs differ from that commit)"))
     print(f"  BRIDGE: {covered}/{len(data['subsystems'])} subsystems carry a registered proof")
+    bc = jn["basis_count"]
+    print(f"          {sum(bc.values())}/{len(data['proofs'])} proof records map to a subsystem "
+          f"(" + ", ".join(f"{k}={bc.get(k, 0)}" for k, _ in MAP_BASIS) + ")")
     print(f"          {len(jn['unmapped'])}/{len(data['proofs'])} proof records map to no subsystem")
     print(f"          proof records point at: " +
           ", ".join(f"{k}={v}" for k, v in jn["where"].most_common()))

@@ -179,4 +179,48 @@ inline IsoDatetime iso_datetime_to_stamp(std::string& value, std::string& why) {
     return IsoDatetime::Converted;
 }
 
+// OI-085 (2026-12-15, comparison readiness): the same literal rules, for a
+// COMPARISON with a T field or a TIMESTAMP literal instead of a store. The
+// result is a comparable stamp "YYYYMMDDhhmmss" with ".fff" kept when the
+// literal carries a non-zero fraction (a stored T value has whole seconds, so
+// t >= '09:00:00.5' must read as t >= 09:00:01, and t = '09:00:00.5' never
+// matches). Accepted text, after trimming:
+//
+//   YYYY-MM-DD                        midnight
+//   YYYY-MM-DD[T| ]hh:mm:ss[.f][zone] as iso_datetime_to_stamp, fraction kept
+//   YYYYMMDDhhmmss                    the house T text, as is
+//   YYYYMMDD                          the house D text, midnight
+//
+// Returns NotIso for anything else (the caller decides), Refused with `why`
+// for an ISO shape that is not a real date and time.
+inline IsoDatetime iso_compare_stamp(const std::string& text, std::string& stamp, std::string& why) {
+    std::string s = isodetail::trim_copy(text);
+    const auto all_digits = [](const std::string& v) {
+        for (char c : v) if (c < '0' || c > '9') return false;
+        return !v.empty();
+    };
+    if ((s.size() == 14 || s.size() == 8) && all_digits(s)) {
+        stamp = s.size() == 8 ? s + "000000" : s;
+        return IsoDatetime::Converted;
+    }
+    // Keep a non-zero fraction aside; the store helper refuses one.
+    std::string fraction;
+    if (s.size() > 19 && s[19] == '.') {
+        std::size_t at = 20;
+        while (at < s.size() && s[at] >= '0' && s[at] <= '9') ++at;
+        if (at == 20) { why = "malformed fractional seconds"; return IsoDatetime::Refused; }
+        const std::string digits = s.substr(20, at - 20);
+        if (digits.find_first_not_of('0') != std::string::npos) {
+            fraction = "." + digits;
+            while (!fraction.empty() && fraction.back() == '0') fraction.pop_back();
+        }
+        s.erase(19, at - 19);
+    }
+    std::string value = s;
+    const IsoDatetime got = iso_datetime_to_stamp(value, why);
+    if (got != IsoDatetime::Converted) return got;
+    stamp = (value.size() == 8 ? value + "000000" : value) + fraction;
+    return IsoDatetime::Converted;
+}
+
 } // namespace sqlsel

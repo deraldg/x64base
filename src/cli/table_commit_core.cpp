@@ -55,7 +55,7 @@ void cmd_REINDEX(xbase::DbArea& A, std::istringstream& args);
 void cmd_REBUILD(xbase::DbArea& A, std::istringstream& args);
 #endif
 
-// SET INDEXTXN (default OFF): transactional in-COMMIT index maintenance.
+// SET INDEXTXN (default ON since 2026-12-11): transactional in-COMMIT index maintenance.
 #include "xindex/attach.hpp"          // xindex::ensure_manager
 #include "xindex/index_manager.hpp"   // IndexManager::{isCdx,beginBulkWrite,commitBulkWrite,abortBulkWrite}
 #include "xbase/index_hooks.hpp"      // xbase::index_hooks::{capture,apply_replace}
@@ -292,9 +292,22 @@ struct RecordLockGuard {
     std::uint64_t  recno = 0;
     bool           held  = false;
 
-    RecordLockGuard(xbase::DbArea& value, std::uint64_t rn, std::string* err)
+    // COVERED BY THE TABLE LOCK (owner choice 2026-12-15, "Yes, skip them").
+    // When this process already holds the table lock, no other owner can take
+    // ANY record lock on the table: try_lock_record() refuses a foreign table
+    // lock before it publishes and again after (table_lock_allows_owner, both
+    // sides of the publication race). A per-row lock file then protects
+    // nothing and costs a create, an fsync, a link, a directory scan and an
+    // unlink per row -- measured on cloud Linux, 2,008 fsyncs for a 2,000-row
+    // SQLSEL INSERT, and the largest single cost of that commit on Windows.
+    // So the guard takes no file and reports ok(); release() has nothing to do.
+    bool covered = false;
+
+    RecordLockGuard(xbase::DbArea& value, std::uint64_t rn, std::string* err,
+                    bool table_lock_held = false)
         : area(&value), recno(rn)
     {
+        if (table_lock_held) { covered = true; return; }
         held = xbase::locks::try_lock_record(value, rn, err);
     }
 
@@ -308,14 +321,78 @@ struct RecordLockGuard {
         xbase::locks::unlock_record(*area, recno);
     }
 
-    bool ok() const noexcept { return held; }
+    bool ok() const noexcept { return held || covered; }
 
     RecordLockGuard(const RecordLockGuard&)            = delete;
     RecordLockGuard& operator=(const RecordLockGuard&) = delete;
 };
 
+// KEYS COUNTED FORWARD ACROSS ONE COMMIT (bulk-write lane PR 5, owner choice
+// 2026-12-14 PT: "Key counter only").
+//
+// plan_new_row_keys() scans the whole table once per minted key field, and
+// COMMIT called it for EVERY staged insert, so an INSERT of n rows into a
+// table of m cost O(n*(m+n)) reads: measured 2026-12-14 on cloud Linux, 2,000
+// rows took 1.2 s with no generated key and 3.4 s with SID. The writing itself
+// is unchanged -- WAL marker, record lock, index snapshot, AFTER trigger and
+// the crash points all stay per row.
+//
+// THE COUNTER IS THE SCAN'S ANSWER, NOT AN ESTIMATE. The first insert of the
+// commit runs the real scan. Every later insert takes, for each minted field,
+// one more than the highest value this commit has written to it so far (or the
+// scan's answer, if higher). That is what the next scan would find, because
+// commit_area holds the table fence for the whole apply when it has inserts,
+// so nothing else can append, and every row this commit writes is folded in.
+//
+// IT FALLS BACK TO THE SCAN, rather than guess, when anything else could have
+// written the table between two of its rows:
+//   - the record count is not what this commit left it at (somebody appended,
+//     for example an AFTER trigger in its own transaction);
+//   - the table has an AFTER trigger at all (asked through
+//     xbase::trigger_hooks::has_after_callback, the one registration seam; a
+//     future user TRIGGER or SQL CREATE TRIGGER must register there too), since
+//     one could also REWRITE a
+//     key field on an existing row without changing the count;
+//   - a written key value is not a whole number (the scan counts it as
+//     unreadable and warns; the counter will not pretend to know better);
+//   - DOTTALK_BULK=0.
+// row_key_plan.cpp's note says "correct and slow beats fast and occasionally
+// wrong"; these fallbacks are what keep this on the correct side of it.
+static bool cli_bulk_switched_off() noexcept {
+    const char* v = std::getenv("DOTTALK_BULK");
+    return v != nullptr && std::string(v) == "0";
+}
+
+struct CommitKeyCounter {
+    bool primed = false;
+    bool off = false;
+    std::uint64_t expect_count = 0;
+    std::vector<std::pair<int, long long>> next;   // field1 -> next key
+};
+
+static bool table_has_after_trigger(xbase::DbArea& A) noexcept {
+    return xbase::trigger_hooks::has_after_callback(A);
+}
+
+static bool parse_whole_number(const std::string& v, long long& out) {
+    const auto b = v.find_first_not_of(' ');
+    if (b == std::string::npos) return false;
+    const auto e = v.find_last_not_of(' ');
+    const std::string t = v.substr(b, e - b + 1);
+    try {
+        std::size_t used = 0;
+        const long long n = std::stoll(t, &used);
+        if (used != t.size()) return false;
+        out = n;
+        return true;
+    } catch (...) {
+        return false;
+    }
+}
+
 static bool apply_one_recno(xbase::DbArea& A, const Agg& agg, bool talk,
-                            bool maintain_index) {
+                            bool maintain_index, CommitKeyCounter* kc = nullptr,
+                            bool table_lock_held = false) {
     // THE STAGED NUMBER IS A BUFFER KEY, NOT AN ADDRESS (OWNER RULING 2026-09-19,
     // OI-043 option A). It orders the multimap and joins read-your-own-writes to
     // its row. It is NOT where the record goes.
@@ -357,11 +434,18 @@ static bool apply_one_recno(xbase::DbArea& A, const Agg& agg, bool talk,
     const bool inserting = (agg.flags & dottalk::table::CHANGE_INSERT) != 0;
     bool appended_now = false;
     std::uint64_t rn = 0;
+    // Decided BEFORE the append: the counter is only trusted when the table
+    // is exactly as this commit's previous row left it.
+    const bool counter_ready = kc && kc->primed && !kc->off &&
+                               A.recCount64() == kc->expect_count;
     if (inserting) {
         // Borrows the fence commit_area already holds (insert_lock). Routed
         // anyway so the gate sees ONE route rather than one route plus an
         // exception nobody re-checks.
-        if (!cli::fence::append_fenced(A) || !A.readCurrent()) return false;
+        // table_lock_held: commit_apply_area proved once, before the row loop,
+        // that this process holds the table lock, so the per-row borrow (a
+        // dozen lock-file operations per row) is skipped.
+        if (!cli::fence::append_fenced(A, nullptr, table_lock_held) || !A.readCurrent()) return false;
         appended_now = true;
         // appendBlank ends in gotoRec64(_rec_count64), so this IS the new row.
         rn = A.recno64();
@@ -373,7 +457,7 @@ static bool apply_one_recno(xbase::DbArea& A, const Agg& agg, bool talk,
 
     // Lock at commit time (per-record). If you later add table locks, this is where it goes.
     std::string lock_err;
-    RecordLockGuard rec_lock(A, rn, &lock_err);
+    RecordLockGuard rec_lock(A, rn, &lock_err, table_lock_held);
     if (!rec_lock.ok()) {
         if (talk) commit_msg(
             "COMMIT", dottalk::helpdata::MessageId::CommitRecLockedText,
@@ -403,7 +487,22 @@ static bool apply_one_recno(xbase::DbArea& A, const Agg& agg, bool talk,
     // every attempt to fill it.
     auto values = agg.field_values;
     if (appended_now) {
-        for (auto& [f1, minted] : dottalk::rowkeys::plan_new_row_keys(A, false)) {
+        std::vector<std::pair<int, std::string>> plan;
+        if (counter_ready) {
+            for (const auto& [f1, nx] : kc->next) plan.emplace_back(f1, std::to_string(nx));
+        } else {
+            plan = dottalk::rowkeys::plan_new_row_keys(A, false);
+            if (kc && !kc->off) {
+                kc->next.clear();
+                kc->primed = true;
+                for (const auto& [f1, minted] : plan) {
+                    long long n = 0;
+                    if (!parse_whole_number(minted, n)) { kc->off = true; break; }
+                    kc->next.emplace_back(f1, n);
+                }
+            }
+        }
+        for (auto& [f1, minted] : plan) {
             const auto staged = values.find(f1);
             if (staged == values.end() ||
                 staged->second.find_first_not_of(' ') == std::string::npos)
@@ -465,6 +564,18 @@ static bool apply_one_recno(xbase::DbArea& A, const Agg& agg, bool talk,
     }
 #endif
 
+    // Fold this row's key values into the counter: the next scan would see them.
+    if (ok && kc && kc->primed && !kc->off && !(agg.flags & dottalk::table::CHANGE_DELETE)) {
+        for (auto& [f1, nx] : kc->next) {
+            const auto w = values.find(f1);
+            if (w == values.end()) continue;
+            long long n = 0;
+            if (w->second.find_first_not_of(' ') == std::string::npos) continue;
+            if (!parse_whole_number(w->second, n)) { kc->off = true; break; }
+            if (n >= nx) nx = n + 1;
+        }
+    }
+
     // EXPLICIT, and the position is the contract -- see RecordLockGuard above.
     // The AFTER trigger below must run with this lock already gone.
     rec_lock.release();
@@ -501,6 +612,10 @@ static bool apply_one_recno(xbase::DbArea& A, const Agg& agg, bool talk,
         ev.field_count = fields.size();
         xbase::trigger_hooks::fire_record_write(A, ev);
     }
+
+    // What this commit left the table at; a different count before the next
+    // insert means someone else wrote it, and the counter steps aside.
+    if (kc) kc->expect_count = A.recCount64();
 
     return ok;
 }
@@ -837,12 +952,27 @@ static CommitResult commit_apply_area(AreaCommitContext& ctx)
     int applied_ok = 0;
     int applied_fail = 0;
 
+    CommitKeyCounter key_counter;
+    key_counter.off = cli_bulk_switched_off() || table_has_after_trigger(A);
+
+    // Asked ONCE, of the lock store, not inferred from has_insert: an insert
+    // commit takes the fence in phase 1 (insert_lock), and a commit inside an
+    // outer FLOCK borrows it; both answer here as "held by me". An update-only
+    // commit holds no table lock and keeps its per-row record locks.
+    bool table_lock_held = false;
+    {
+        xbase::locks::LockHolder holder;
+        table_lock_held = xbase::locks::table_lock_holder(A, &holder) &&
+                          holder.owner_id == xbase::locks::current_owner().id;
+    }
+
     for (auto it = tb.changes.begin(); it != tb.changes.end(); ) {
         const std::uint64_t recno = it->first;
         const auto range = tb.changes.equal_range(recno);
 
         const Agg agg = aggregate_for_recno(tb, recno);
-        const bool ok = apply_one_recno(A, agg, talk, maintain_index);
+        const bool ok = apply_one_recno(A, agg, talk, maintain_index, &key_counter,
+                                        table_lock_held);
 
         if (ok) {
             ++applied_ok;
@@ -1174,6 +1304,48 @@ GroupCommitResult commit_group(const std::vector<GroupMember>& members,
 
     out.members = static_cast<int>(live.size());
     if (live.empty()) { out.committed = true; return out; }   // nothing to do
+
+    // ---- ONE MEMBER: ONE-PHASE COMMIT (owner ruling 2026-12-15) -----------
+    //
+    // A group of one needs no coordinator. Its own journal's `C <count>`
+    // marker is already a single durable decision -- the one plain COMMIT has
+    // always written -- so the P record, the members row and the decision row
+    // would be a second and third spelling of a fact the journal states alone.
+    // This is the standard one-phase optimisation of two-phase commit (X/Open
+    // XA's TMONEPHASE). What it saves is measured, not argued: three fsyncs
+    // and two SYS table locks per statement, and one permanent row in each of
+    // sys/GROUPS and sys/GROUPMEM, which retention (ruled, not built) would
+    // otherwise never reclaim. Two or more members still decide in the log.
+    //
+    // THE CRASH POINTS KEEP THEIR MEANING. "prepare" fires before anything
+    // durable decides (presumed abort, as for a P with no decision row) and
+    // "decision" fires after the C marker is durable and before apply
+    // (recovery replays, as for a decided P).
+    if (live.size() == 1) {
+        const std::size_t i = live.front();
+        test_crash_point("prepare");
+        if (!dottalk::table::journal_begin_commit(ctxs[i].area0)) {
+            dottalk::table::journal_note_rollback(ctxs[i].area0);
+            dottalk::table::set_dirty(ctxs[i].area0, true);
+            out.error = "commit aborted -- the table's write-ahead commit"
+                        " marker could not be made durable";
+            return out;
+        }
+        // The log now replays at the next USE if apply fails; teardown must
+        // not delete it. Same ownership transfer as a decided P.
+        (void)dottalk::table::journal_note_decided(ctxs[i].area0);
+        test_crash_point("decision");
+
+        out.committed = true;
+        const CommitResult r = commit_apply_area(ctxs[i]);
+        out.applied_ok  += r.applied_ok;
+        out.applied_bad += r.applied_fail;
+        if (r.status != CommitStatus::Complete) {
+            out.error = "the commit is durable and the table did not finish"
+                        " applying; its journal replays at the next USE";
+        }
+        return out;
+    }
 
     // ---- The group's identity, and the members table ----------------------
     const std::string key = dottalk::group::mint_group_key();

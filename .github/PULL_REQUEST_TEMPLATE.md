@@ -23,4 +23,4 @@ Lane `<agent>/<lane>`, AIF-NNN. **Do not merge without owner review.**
      follow-ups, engine-core changes that had the owner's scope check. -->
 
 Merge with a merge commit (the only method enabled). After merging, run
-tools/git/Sync-Development.ps1 on Grimwood.
+.\Sync-Development.ps1 (clone root) on Grimwood.

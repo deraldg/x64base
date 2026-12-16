@@ -1,5 +1,5 @@
 // @dottalk.file v1
-// subsystem: bindings
+// subsystem: session
 // layer: test
 // owns: native x64 two-session isolation spike
 // project: project.x64base.odbc
@@ -7,11 +7,13 @@
 // owner: member.derald
 // status: experimental
 // @dottalk.contract X64BASE_ODBC_SPIKE_CONTRACT_V1
-#include "session.hpp"
+#include "session/session.hpp"
 #include "xbase.hpp"
 #include "xbase/dbf_create.hpp"
 #include "xbase_locks.hpp"
-#include <windows.h>
+#ifndef _WIN32
+#include <unistd.h>   // geteuid: root ignores permission bits
+#endif
 #include <chrono>
 #include <fstream>
 #include <iostream>
@@ -106,22 +108,34 @@ int main() {
             require(bytes(path) == before_a, "Read-only close flushed a raw write");
             require(xbase::locks::is_table_locked(writer), "Reader close released writer lock");
             writer.close();
-            // Windows READONLY attribute rejects a writable open but admits our
-            // input-only stream. Restore attributes even when an assertion fails.
-            const auto attrs = GetFileAttributesW(path.c_str());
-            require(attrs != INVALID_FILE_ATTRIBUTES, "Cannot read fixture attributes");
-            require(SetFileAttributesW(path.c_str(), attrs | FILE_ATTRIBUTE_READONLY) != 0,
-                "Cannot mark fixture read-only");
+            // An OS read-only file (Windows READONLY attribute, POSIX mode
+            // without write bits; std::filesystem sets either) rejects a
+            // writable open but admits our input-only stream. AIF-203 L1: one
+            // portable path instead of SetFileAttributesW. Restore the
+            // permissions even when an assertion fails.
+            const auto perms = fs::status(path).permissions();
+            fs::permissions(path, fs::perms::owner_write | fs::perms::group_write | fs::perms::others_write,
+                fs::perm_options::remove);
+            // POSIX root opens a file for writing whatever its mode, so the
+            // writable-open control cannot be denied there; said, not hidden.
+#ifndef _WIN32
+            const bool privileged = ::geteuid() == 0;
+#else
+            const bool privileged = false;
+#endif
             try {
                 bool denied = false;
                 try { xbase::DbArea rw; rw.open(path.string()); }
                 catch (const std::exception&) { denied = true; }
-                require(denied, "Writable control unexpectedly opened read-only fixture");
+                if (privileged)
+                    std::cout << "NOTE: running as root; the writable-open denial control is not checked\n";
+                else
+                    require(denied, "Writable control unexpectedly opened read-only fixture");
                 Session ro(root / "a"); Row row;
                 require(ro.fetch(ro.open_table("rows"), row), "Adapter cannot read OS read-only fixture");
                 check_row(row, 100, 1);
-            } catch (...) { SetFileAttributesW(path.c_str(), attrs); throw; }
-            require(SetFileAttributesW(path.c_str(), attrs) != 0, "Cannot restore fixture attributes");
+            } catch (...) { fs::permissions(path, perms); throw; }
+            fs::permissions(path, perms);
             xbase::DbArea reopened;
             reopened.open(path.string(), xbase::DbArea::OpenMode::ReadOnly);
             reopened.close();

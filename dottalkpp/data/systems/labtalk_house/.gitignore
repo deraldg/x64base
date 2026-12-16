@@ -1,0 +1,5 @@
+# Derived: built by labtalk/house_schema/scripts/house_bundle.py build (AIF-200). Never committed.
+# The source (DDL, feed, scripts) lives in labtalk/house_schema/.
+*
+!.gitignore
+!README.md

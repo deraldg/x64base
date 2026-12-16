@@ -16,7 +16,8 @@ Recording influence honestly costs nothing and keeps the record true.
 ## Maintainer / owner
 
 **Derald Grimwood** (`member.derald`) -- owner, architect, sole committer. Authority for every change
-in this repository rests here.
+in this repository rests here. The conversational surface of the system (the AI-BBS lane, AIF-052..057:
+`BBS CHAT`, The Lounge, the guestbook, and ultimately `board.worklog`) is Derald's idea and work.
 
 ## Contributors
 
@@ -29,14 +30,14 @@ than their footprint suggests: the isolated local model is what makes `CHAT` ans
 isolation, not an air-gap) -- and
 GPTbase established the "ask the project expert" front-end pattern. Both are documented in
 `docs/ai-friendly/AI_ROLES_TAXONOMY_V1.md`, where they are named as distinct roles precisely because
-neither is an agent.
+neither is an agent. Nathaniel A. Strickland is also a permanent beta tester on the x64base BBS.
 
-**Nathaniel L. Grimwood** -- the **chat idea**.
+**Nathaniel L. "Nate" Grimwood** -- inspired the **SelfDoc / MDO concept**.
 
-The concept that the system should have a conversational surface at all. That idea became the AI-BBS
-lane (AIF-052..057): `BBS CHAT`, The Lounge, the guestbook, and ultimately `board.worklog`, the
-handoff drop-point that lets agency survive a session ending. A large part of the 2026-07-25 build
-descends from it.
+The idea that the source should document itself: `@dottalk.usage` / `@dottalk.contract` SelfDoc
+contracts in the code, harvested and organized (MDO) into the manuals and the website, so the
+documentation is built from the same tree it describes. Also gave advice and guidance on AI use
+during the LabTalk/x64base work, and is a permanent beta tester on the x64base BBS.
 
 ---
 
@@ -49,6 +50,35 @@ Ollama is what lets the house run a language model on Grimwood with nothing leav
 features switched off. Its inference runs on **ggml / llama.cpp** (MIT), which is credited with it.
 Each model the house pulls carries its own license and is credited in the model roster when it is
 added. Lane: AIF-187 (`docs/maintenance/X64BASE_OLLAMA_EXPANSION_SCOPING_V1.md`).
+
+**Moodle** (GPL-3.0, Moodle HQ and contributors, `github.com/moodle/moodle`) and **moodle-docker**
+(GPL-3.0, `github.com/moodlehq/moodle-docker`) -- the LMS behind `MOODLE` and the local test site it
+is proven against (`labtalk/lti/sandbox/moodle_sandbox.sh`), which is also the LTI 1.3 test platform.
+Lanes: AIF-197, AIF-194.
+
+**canvas-lms** (AGPL-3.0, Instructure, Inc. and contributors, `github.com/instructure/canvas-lms`) --
+the LMS behind `CANVAS`. The house runs Instructure's published image as a local test site
+(`labtalk/canvas/sandbox/canvas_sandbox.sh`) and only calls its REST API; no canvas-lms code is
+copied into the tree. Hosted Canvas is Instructure's own service. Canvas is a trademark of
+Instructure, Inc.; Moodle is a trademark of Moodle Pty Ltd; x64base is not affiliated with either.
+Lane: AIF-198 (`docs/maintenance/CANVAS_COMMAND_SCOPING_V1.md`).
+
+**ODBC** -- the Open Database Connectivity API (Microsoft, after the SQL Access Group's Call Level
+Interface, later ISO/IEC 9075-3 SQL/CLI). The `ODBC` command reads other databases through a driver
+manager: the **Microsoft ODBC Driver Manager** (`odbc32`, part of Windows) on Windows and **unixODBC**
+(LGPL-2.1, Peter Harvey, Nick Gorham and contributors, `www.unixodbc.org`, linked dynamically, never
+copied) elsewhere. Drivers it is tested with are used, not shipped: the **SQLite ODBC driver** by
+Christian Werner (BSD-style license, `www.ch-werner.de/sqliteodbc`), the **Microsoft Access Database
+Engine** and **Microsoft ODBC Driver for SQL Server**. The test data is **Chinook** by Luis Rocha (MIT,
+`github.com/lerocha/chinook-database`). Lane: AIF-205 (`docs/maintenance/X64BASE_ODBC_CLIENT_SCOPING_V1.md`).
+
+**An open-source B+tree library, c. 1992 (author pending)** -- the origin of `include/xindex/bptree.hpp`.
+
+The in-memory B+tree in `include/xindex/bptree.hpp` (leaf and internal nodes, splits, merges, linked
+leaves, a `BPT1` save format) was adapted by Derald Grimwood in 2025 from an open-source B+tree library
+from about 1992. The original author and license may be recorded in the owner's notes and are not yet
+restated here; credit is pending, and this entry is to be completed when they are found. Nothing in
+the tree includes the header today; it is kept for historical purposes (owner ruling, 2026-12-13).
 
 ---
 

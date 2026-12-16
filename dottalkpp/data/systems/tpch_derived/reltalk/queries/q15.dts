@@ -1,0 +1,59 @@
+* Q15 top supplier.
+* Join (RelTalk): lineitem -> supplier. Revenue per supplier, the maximum, and the suppliers at it.
+SELECT 1
+USE lineitem
+SELECT 2
+USE supplier
+SELECT 1
+REL ADD lineitem supplier ON l_suppkey TO s_suppkey
+SET ORDER TO 0
+GO TOP
+TUPEXPORT CSV {SCRATCH}/q15_join.csv supplier.s_suppkey, supplier.s_name, supplier.s_address, supplier.s_phone, lineitem.l_extendedprice, lineitem.l_discount, lineitem.l_shipdate FOR lineitem.l_shipdate >= "19960101" AND lineitem.l_shipdate < "19960401"
+REL CLEAR ALL
+CLOSE ALL
+SELECT 1
+VAR ok = 0
+AUTODBF X64 rt_q15j FROM {SCRATCH}/q15_join.csv OVERWRITE
+VAR ok = RECCOUNT()
+IF $ok > 0
+FIELDMGR APPEND RSUM N(24,4)
+FIELDMGR APPEND RCNT N(10,0)
+FIELDMGR APPEND GFIRST N(1,0)
+USE rt_q15j
+SORT OVERWRITE TO rt_q15s ON SUPPLIER_S_SUPPKEY
+USE rt_q15s
+VAR k = -1
+VAR r = 0
+VAR n = 0
+SCAN
+IF SUPPLIER_S_SUPPKEY <> $k
+VAR r = 0
+VAR n = 0
+ENDIF
+VAR k = SUPPLIER_S_SUPPKEY
+VAR r = $r + LINEITEM_L_EXTENDEDPRICE * (1 - LINEITEM_L_DISCOUNT)
+VAR n = $n + 1
+REPLACE RSUM WITH $r
+REPLACE RCNT WITH $n
+ENDSCAN
+SORT OVERWRITE TO rt_q15t ON SUPPLIER_S_SUPPKEY, RCNT DESC
+USE rt_q15t
+VAR k = -1
+VAR mx = 0
+SCAN
+IF SUPPLIER_S_SUPPKEY <> $k
+REPLACE GFIRST WITH 1
+IF RSUM > $mx
+VAR mx = RSUM
+ENDIF
+ENDIF
+VAR k = SUPPLIER_S_SUPPKEY
+ENDSCAN
+SORT OVERWRITE TO rt_q15o ON SUPPLIER_S_SUPPKEY FOR GFIRST = 1
+USE rt_q15o
+SCAN
+IF RSUM = $mx
+? "ROW|" + STR(SUPPLIER_S_SUPPKEY,12,0) + "|" + ALLTRIM(SUPPLIER_S_NAME) + "|" + ALLTRIM(SUPPLIER_S_ADDRESS) + "|" + ALLTRIM(SUPPLIER_S_PHONE) + "|" + STR(RSUM,24,4)
+ENDIF
+ENDSCAN
+ENDIF

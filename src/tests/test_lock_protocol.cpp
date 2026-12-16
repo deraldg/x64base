@@ -21,6 +21,11 @@
 //   G8  two processes released by one start gate, 16 rounds: a reader taking a
 //       lease against a writer that holds an intent lock and marks it pending.
 //       Never both: either the reader is refused or the commit is.
+//
+// MW3 (AIF-177, owner ruling 2026-12-15 PT):
+//   G9  ExclusiveTableHold, the lock PACK/ZAP/TURBOPACK/FIELDMGR APPEND take:
+//       refused by an intent, table or record lock or a reader lease; survives
+//       DbArea::close(); removes only a lock it created
 
 #include "xbase.hpp"
 #include "xbase/dbf_create.hpp"
@@ -81,11 +86,29 @@ bool write_live_foreign_lock(const std::filesystem::path& path) {
     return static_cast<bool>(out);
 }
 
+// Publishes atomically: write a sibling temp file, then rename it into place.
+// The gates and results here are polled by EXISTENCE (wait_for_file), so a
+// file that appears empty and is filled in afterwards can be read in between.
+// AIF-186 R3 measured exactly that on s390x (qemu-user and a full
+// qemu-system VM): a race child's result read back as '' every run, which the
+// test reported as "did not produce exactly one winner". Emulation only
+// widened a window that native hosts also have.
 bool write_text(const std::filesystem::path& path, const std::string& text) {
-    std::ofstream out(path, std::ios::binary | std::ios::trunc);
-    out << text;
-    out.flush();
-    return static_cast<bool>(out);
+    std::filesystem::path tmp = path;
+    tmp += ".tmp." + std::to_string(process_id());
+    {
+        std::ofstream out(tmp, std::ios::binary | std::ios::trunc);
+        out << text;
+        out.flush();
+        if (!out) return false;
+    }
+    std::error_code ec;
+    std::filesystem::rename(tmp, path, ec);
+    if (ec) {
+        std::filesystem::remove(tmp, ec);
+        return false;
+    }
+    return true;
 }
 
 bool wait_for_file(const std::filesystem::path& path,
@@ -396,6 +419,77 @@ int main(int argc, char** argv) {
         ok &= require(xbase::locks::unlock_record(area, 1, me, &error),
                       "own record unlock failed: " + error);
 
+        // G9 (OI-084, 2026-12-12): an EMPTY sidecar is what a process stopped
+        // between creating and writing a lock left behind. A fresh one is
+        // respected (its creator may still be writing); one older than the
+        // grace names no owner, is reclaimed, and the lock is taken. Both for
+        // the table lock itself and for a record sidecar under a table fence.
+        auto plant_empty = [&](const fs::path& path, bool aged) {
+            { std::ofstream f(path, std::ios::binary | std::ios::trunc); }
+            if (aged) fs::last_write_time(path, fs::file_time_type::clock::now() - std::chrono::minutes(5), ec);
+        };
+        plant_empty(table_lock, false);
+        error.clear();
+        ok &= require(!xbase::locks::try_lock_table(area, me, &error) && fs::exists(table_lock),
+                      "G9 a fresh empty table lock was not respected");
+        plant_empty(table_lock, true);
+        error.clear();
+        ok &= require(xbase::locks::try_lock_table(area, me, &error),
+                      "G9 an aged empty table lock was not reclaimed: " + error);
+        ok &= require(xbase::locks::table_lock_holder(area, &holder) && holder.owner_id == me.id,
+                      "G9 reclaimed table lock does not name the current owner");
+        error.clear();
+        ok &= require(xbase::locks::unlock_table(area, me, &error), "G9 table unlock failed: " + error);
+        plant_empty(record_lock, false);
+        error.clear();
+        ok &= require(!xbase::locks::try_lock_table(area, me, &error) &&
+                      error == "record locked (owner unreadable)" && fs::exists(record_lock),
+                      "G9 a fresh empty record sidecar was not respected: " + error);
+        plant_empty(record_lock, true);
+        error.clear();
+        ok &= require(xbase::locks::try_lock_table(area, me, &error) && !fs::exists(record_lock),
+                      "G9 an aged empty record sidecar was not reclaimed: " + error);
+        error.clear();
+        ok &= require(xbase::locks::unlock_table(area, me, &error), "G9 second table unlock failed: " + error);
+
+        // G10 (2026-12-15, lock files no longer synced): a power cut can leave
+        // a lock whose size landed and whose body did not -- on NTFS a body of
+        // ZERO BYTES. That names no owner either, so it follows G9 exactly:
+        // fresh respected, aged reclaimed. A body with any non-zero byte is
+        // owner text and stays presumed alive (AIF-116) however old it is.
+        auto plant_bytes = [&](const fs::path& path, const std::string& body, bool aged) {
+            { std::ofstream f(path, std::ios::binary | std::ios::trunc); f.write(body.data(), static_cast<std::streamsize>(body.size())); }
+            if (aged) fs::last_write_time(path, fs::file_time_type::clock::now() - std::chrono::minutes(5), ec);
+        };
+        const std::string zeros(117, '\0');
+        plant_bytes(table_lock, zeros, false);
+        error.clear();
+        ok &= require(!xbase::locks::try_lock_table(area, me, &error) && fs::exists(table_lock),
+                      "G10 a fresh zero-filled table lock was not respected");
+        plant_bytes(table_lock, zeros, true);
+        error.clear();
+        ok &= require(xbase::locks::try_lock_table(area, me, &error),
+                      "G10 an aged zero-filled table lock was not reclaimed: " + error);
+        error.clear();
+        ok &= require(xbase::locks::unlock_table(area, me, &error), "G10 table unlock failed: " + error);
+        plant_bytes(record_lock, zeros, true);
+        error.clear();
+        ok &= require(xbase::locks::try_lock_table(area, me, &error) && !fs::exists(record_lock),
+                      "G10 an aged zero-filled record sidecar was not reclaimed: " + error);
+        error.clear();
+        ok &= require(xbase::locks::unlock_table(area, me, &error), "G10 second table unlock failed: " + error);
+        std::string partial = zeros;
+        partial[40] = 'x';
+        plant_bytes(table_lock, partial, true);
+        error.clear();
+        ok &= require(!xbase::locks::try_lock_table(area, me, &error) && fs::exists(table_lock),
+                      "G10 an aged lock with a non-zero byte was reclaimed (AIF-116 says presumed alive)");
+        fs::remove(table_lock, ec);
+        bool temp_left = false;
+        for (const auto& e : fs::directory_iterator(dir, ec))
+            if (e.path().filename().string().rfind(".x64lock-", 0) == 0) temp_left = true;
+        ok &= require(!temp_left, "G9 a lock publish left its temp file behind");
+
         area.close();
     }
 
@@ -465,6 +559,71 @@ int main(int argc, char** argv) {
         reader_area.close();
         writer_area.close();
         std::cout << "write_intent_ladder: " << (ok ? "PASS" : "FAIL") << "\n";
+    }
+    {
+        // G9: MW3 (AIF-177, owner ruling 2026-12-15 PT). The exclusive hold that
+        // PACK, ZAP, TURBOPACK and FIELDMGR APPEND take is refused by every
+        // foreign holder -- intent lock (an ODBC transaction), table lock,
+        // record lock, reader lease -- leaves nothing behind when refused,
+        // SURVIVES DbArea::close() (each command closes the area before it
+        // swaps the files), and on release removes only a lock it created.
+        using namespace xbase::locks;
+        const auto other = new_owner("other.g9");
+        xbase::DbArea mine, theirs;
+        mine.open(dbf.string());
+        theirs.open(dbf.string());
+        error.clear();
+        const auto refused_clean = [&](const char* what) {
+            ExclusiveTableHold hold;
+            std::string why;
+            const bool refused = !hold.acquire(mine, &why);
+            bool clean = !hold.held();
+            LockHolder h;
+            // The foreign holder's own sidecar is still the foreign holder's.
+            if (table_lock_holder(mine, &h)) clean = clean && h.owner_id == other.id;
+            ok &= require(refused && clean, std::string("G9 refused by ") + what + ": " + why);
+        };
+        ok &= require(try_lock_table_intent(theirs, other, &error), "G9 intent: " + error);
+        refused_clean("a write-intent lock");
+        ok &= require(unlock_table(theirs, other, &error), "G9 intent release");
+        ok &= require(try_lock_table(theirs, other, &error), "G9 table: " + error);
+        refused_clean("a table lock");
+        ok &= require(unlock_table(theirs, other, &error), "G9 table release");
+        ok &= require(try_lock_record(theirs, 1, other, &error), "G9 record: " + error);
+        refused_clean("a record lock");
+        ok &= require(unlock_record(theirs, 1, other, &error), "G9 record release");
+        ok &= require(try_lock_read(theirs, other, &error), "G9 reader: " + error);
+        refused_clean("a reader lease");
+        ok &= require(unlock_read(theirs, other, &error), "G9 reader release");
+        ok &= require(!fs::exists(table_lock), "G9 refusals leave no table lock");
+        {
+            ExclusiveTableHold hold;
+            ok &= require(hold.acquire(mine, &error) && hold.held() && fs::exists(table_lock),
+                          "G9 acquired with no foreign holder: " + error);
+            mine.close();
+            ok &= require(fs::exists(table_lock), "G9 the hold survives DbArea::close()");
+            ok &= require(!try_lock_read(theirs, other, &error) &&
+                          !try_lock_table_intent(theirs, other, &error),
+                          "G9 a closed-and-held table still refuses others");
+            mine.open(dbf.string());
+            hold.release();
+            ok &= require(!fs::exists(table_lock), "G9 release removes the lock it created");
+        }
+        {
+            // The caller's own FLOCK before the command: kept, and handed back.
+            ok &= require(try_lock_table(mine, current_owner(), &error), "G9 own FLOCK: " + error);
+            {
+                ExclusiveTableHold hold;
+                ok &= require(hold.acquire(mine, &error), "G9 re-entrant on own FLOCK: " + error);
+                mine.close();
+                mine.open(dbf.string());
+            }
+            ok &= require(fs::exists(table_lock), "G9 the caller's FLOCK outlives the hold");
+            mine.close();
+            ok &= require(!fs::exists(table_lock), "G9 the handed-back FLOCK is released by close()");
+        }
+        theirs.close();
+        std::cout << "exclusive_hold: " << (ok ? "PASS" : "FAIL") << "\n";
     }
     {
         ChildProcess child;
@@ -553,6 +712,6 @@ int main(int argc, char** argv) {
 
     fs::remove_all(dir, ec);
     ok &= require(!fs::exists(dir), "scratch directory did not self-erase");
-    if (ok) std::cout << "lock_protocol: PASS -- table/record handshake, shared readers, write-intent ladder, ACL access and process races\n";
+    if (ok) std::cout << "lock_protocol: PASS -- table/record handshake, abandoned empty sidecars, shared readers, write-intent ladder, exclusive hold, ACL access and process races\n";
     return ok ? EXIT_SUCCESS : EXIT_FAILURE;
 }

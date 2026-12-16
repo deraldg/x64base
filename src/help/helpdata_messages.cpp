@@ -1832,6 +1832,102 @@ const std::vector<MessageDef>& all_messages()
             "add failed ({area} is open in workspace {workspace}, not the current one)"
         },
         {
+            MessageId::SetIndexEngineUsageText,
+            "SET_INDEXENGINE_USAGE_TEXT",
+            "COMMAND:SET INDEXENGINE",
+            "USAGE",
+            "INFO",
+            "Usage:\n  SET INDEXENGINE\n  SET INDEXENGINE USAGE\n  SET INDEXENGINE TO SORTED\n  SET INDEXENGINE TO BPTREE"
+        },
+        {
+            MessageId::SetIndexEngineStatusText,
+            "SET_INDEXENGINE_STATUS_TEXT",
+            "COMMAND:SET INDEXENGINE",
+            "STATUS",
+            "INFO",
+            "INDEXENGINE: {state}"
+        },
+        {
+            MessageId::BuildLmdbBuilderBulkLine,
+            "BUILDLMDB_BUILDER_BULK_LINE",
+            "COMMAND:BUILDLMDB",
+            "STATUS",
+            "INFO",
+            "builder         bulk: {passes} block-read pass(es) over {rows} record(s), keys sorted, append writes"
+        },
+        {
+            MessageId::BuildLmdbBuilderRowwiseLine,
+            "BUILDLMDB_BUILDER_ROWWISE_LINE",
+            "COMMAND:BUILDLMDB",
+            "STATUS",
+            "INFO",
+            "builder         row by row ({why})"
+        },
+        {
+            MessageId::BuildLmdbMapsizeRaisedLine,
+            "BUILDLMDB_MAPSIZE_RAISED_LINE",
+            "COMMAND:BUILDLMDB",
+            "STATUS",
+            "INFO",
+            "mapsize raised to {value} for {entries} index entries (no MAPSIZE given)"
+        },
+        {
+            MessageId::BuildLmdbMapGrownLine,
+            "BUILDLMDB_MAP_GROWN_LINE",
+            "COMMAND:BUILDLMDB",
+            "STATUS",
+            "WARNING",
+            "map full while writing tag {tag}; map grown to {value}, rebuilding the tag"
+        },
+        {
+            MessageId::BuildLmdbRowwiseFallbackLine,
+            "BUILDLMDB_ROWWISE_FALLBACK_LINE",
+            "COMMAND:BUILDLMDB",
+            "STATUS",
+            "WARNING",
+            "tag {tag} needs about {need} MiB to sort, over the {cap} MiB cap (DOTTALK_BUILDLMDB_MEM_MIB); building it row by row"
+        },
+        {
+            MessageId::BuildLmdbDoneOfTotal,
+            "BUILDLMDB_DONE_OF_TOTAL",
+            "COMMAND:BUILDLMDB",
+            "STATUS",
+            "INFO",
+            "done OK={count} of {total} tags rebuilt."
+        },
+        {
+            MessageId::BuildLmdbIncompleteLine,
+            "BUILDLMDB_INCOMPLETE_LINE",
+            "COMMAND:BUILDLMDB",
+            "ERROR",
+            "ERROR",
+            "INCOMPLETE: OK={count} of {total} tags; not built: {tags}. The index stays marked for rebuild; run BUILDLMDB again."
+        },
+        {
+            MessageId::BuildLmdbMarkSetFailedLine,
+            "BUILDLMDB_MARK_SET_FAILED_LINE",
+            "COMMAND:BUILDLMDB",
+            "ERROR",
+            "ERROR",
+            "could not set the needs-rebuild mark before writing: {detail}"
+        },
+        {
+            MessageId::FieldsCaptionHeaderText,
+            "FIELDS_CAPTION_HEADER_TEXT",
+            "COMMAND:FIELDS",
+            "STATUS",
+            "INFO",
+            "# Name Type Len Dec Caption"
+        },
+        {
+            MessageId::TableExclusiveRefusedText,
+            "TABLE_EXCLUSIVE_REFUSED_TEXT",
+            "SUBSYSTEM:LOCK",
+            "ERROR",
+            "ERROR",
+            "refused -- the table is in use ({detail}). This command replaces the table's files and needs it exclusively; nothing was changed."
+        },
+        {
             MessageId::RelDiagParentFieldNotFoundText,
             "REL_DIAG_PARENT_FIELD_NOT_FOUND_TEXT",
             "SUBSYSTEM:REL",
@@ -2557,7 +2653,7 @@ const std::vector<MessageDef>& all_messages()
             "COMMAND:IDX",
             "USAGE",
             "INFO",
-            "IDX is a memory-only educational index lab.\nIt teaches sorting and index concepts without writing .inx files.\nUse INDEX for persistent INX files.\n\nUsage:\n  IDX\n  IDX USAGE\n  IDX ON <field|#n> TAG <name> [SORT <algo>|<algo>] [ASC|DESC] [KEYS TYPED|TEXT]\n  IDX LIST\n  IDX SHOW <tag> [n]\n  IDX ALGOS\n  IDX LOG [ON|OFF|TO <dir>|TO DEFAULT]\n  IDX DROP <tag>\n  IDX DROP ALL\n  IDX HELP\n\nIDX ALGOS lists the sort algorithms (STD and BUBBLE today).\nIDX SHOW prints the sorted order: position, record number, key.\nKEYS TYPED (default) sorts numbers as numbers and dates as dates, the\nsame rules CNX uses. KEYS TEXT compares the stored text: 9 after 100.\nEvery IDX ON appends a row to the IDXRUNS run log (x64, under\n<DBF_X64>/edu): algorithm, n, compares, swaps, moves, microseconds.\nIDX LOG OFF stops it for the session.\n\nExamples:\n  IDX ON LNAME TAG lname_std\n  IDX ON LNAME TAG lname_bubble BUBBLE\n  IDX ON LNAME TAG lname_bubble2 SORT BUBBLE DESC\n  IDX SHOW lname_bubble 10\n  IDX ON AMT TAG amt_text KEYS TEXT"
+            "IDX is a memory-only educational index lab.\nIt teaches sorting and index concepts without writing .inx files.\nUse INDEX for persistent INX files.\n\nUsage:\n  IDX\n  IDX USAGE\n  IDX ON <field|#n> TAG <name> [SORT <algo>|<algo>] [ORDER <n>] [ASC|DESC] [KEYS TYPED|TEXT]\n  IDX LIST\n  IDX SHOW <tag> [n]\n  IDX SHOW <tag> TREE\n  IDX ALGOS\n  IDX LOG [ON|OFF|TO <dir>|TO DEFAULT]\n  IDX DROP <tag>\n  IDX DROP ALL\n  IDX HELP\n\nIDX ALGOS lists the sort algorithms (STD, BUBBLE, STABLE, BPTREE).\nSTABLE is std::stable_sort, the sort INDEX ON, SORT and CNX use.\nBPTREE builds an in-memory B+tree; ORDER <n> (4-4096, default 64) sets\nits fan-out and IDX SHOW <tag> TREE prints it level by level.\nIDX SHOW prints the sorted order: position, record number, key.\nKEYS TYPED (default) sorts numbers as numbers and dates as dates, the\nsame rules CNX uses. KEYS TEXT compares the stored text: 9 after 100.\nEvery IDX ON appends a row to the IDXRUNS run log (x64, under\n<DBF_X64>/edu): algorithm, n, compares, swaps, moves, microseconds,\nand for BPTREE the order, height, nodes and splits.\nIDX LOG OFF stops it for the session.\n\nExamples:\n  IDX ON LNAME TAG lname_std\n  IDX ON LNAME TAG lname_bubble BUBBLE\n  IDX ON LNAME TAG lname_bubble2 SORT BUBBLE DESC\n  IDX SHOW lname_bubble 10\n  IDX ON AMT TAG amt_text KEYS TEXT\n  IDX ON LNAME TAG lname_tree SORT BPTREE ORDER 4\n  IDX SHOW lname_tree TREE"
         },
         {
             MessageId::IdxExpectedOnText,
@@ -2781,7 +2877,7 @@ const std::vector<MessageDef>& all_messages()
             "COMMAND:IDX",
             "USAGE",
             "INFO",
-            "Usage: IDX ON <field|#n> TAG <name> [SORT <algo>|<algo>] [ASC|DESC]"
+            "Usage: IDX ON <field|#n> TAG <name> [SORT <algo>|<algo>] [ORDER <n>] [ASC|DESC] [KEYS TYPED|TEXT]"
         },
         {
             MessageId::IdxUnknownCommandText,
@@ -3680,7 +3776,7 @@ const std::vector<MessageDef>& all_messages()
             "field name '{name}' uses DBF/VFP descriptor fallback token '{token}'; authoritative x64 metadata name will be preserved{suffix}."
         },
         { MessageId::ZapUsageText, "ZAP_USAGE_TEXT", "COMMAND:ZAP", "USAGE", "INFO",
-          "Usage:\n  ZAP USAGE\n  ZAP\nExamples:\n  ZAP\nNotes:\n  - ZAP USAGE does not require an open table.\n  - ZAP removes all records from the current non-memo DBF while preserving structure.\n  - ZAP closes the table on success; reopen with USE <table>.\n  - Index containers must be rebuilt/rebound after ZAP." },
+          "Usage:\n  ZAP USAGE\n  ZAP\nExamples:\n  ZAP\nNotes:\n  - ZAP USAGE does not require an open table.\n  - ZAP removes all records from the current non-memo DBF while preserving structure.\n  - ZAP closes the table on success; reopen with USE <table>.\n  - ZAP needs the table exclusively: it is refused, and nothing changes, while another session holds a lock, a reader lease or an open ODBC transaction on it.\n  - Index containers must be rebuilt/rebound after ZAP." },
         { MessageId::ZapNoTableOpenText, "ZAP_NO_TABLE_OPEN_TEXT", "COMMAND:ZAP", "ERROR", "ERROR", "No table open" },
         { MessageId::ZapCannotZapMemoText, "ZAP_CANNOT_ZAP_MEMO_TEXT", "COMMAND:ZAP", "ERROR", "ERROR", "Cannot zap memo table (memo block handling not implemented)." },
         { MessageId::ZapFileNotFoundText, "ZAP_FILE_NOT_FOUND_TEXT", "COMMAND:ZAP", "ERROR", "ERROR", "File not found: {path}" },
@@ -3706,7 +3802,7 @@ const std::vector<MessageDef>& all_messages()
         { MessageId::ZapSidecarsNoneText, "ZAP_SIDECARS_NONE_TEXT", "COMMAND:ZAP", "STATUS", "INFO", "Sidecar(s): none." },
         { MessageId::ZapReopenText, "ZAP_REOPEN_TEXT", "COMMAND:ZAP", "STATUS", "INFO", "Table is closed. Reopen with: USE {stem}" },
         { MessageId::ZapRebuildIndexesText, "ZAP_REBUILD_INDEXES_TEXT", "COMMAND:ZAP", "STATUS", "INFO", "Rebuild/rebind indexes as needed." },
-        { MessageId::PackUsageText, "PACK_USAGE_TEXT", "COMMAND:PACK", "USAGE", "INFO", "Usage:\n  PACK USAGE\n  PACK\nExamples:\n  PACK\nNotes:\n  - PACK USAGE does not require an open table and does not rewrite files.\n  - PACK physically removes deleted records from the current DBF.\n  - PACK closes the table on success; reopen with USE <table>.\n  - PACK supports x64 M(8) memo tables by rebuilding DBF and DTX together.\n  - Legacy memo tables are refused.\n  - Index containers must be rebuilt/rebound after PACK." },
+        { MessageId::PackUsageText, "PACK_USAGE_TEXT", "COMMAND:PACK", "USAGE", "INFO", "Usage:\n  PACK USAGE\n  PACK\nExamples:\n  PACK\nNotes:\n  - PACK USAGE does not require an open table and does not rewrite files.\n  - PACK physically removes deleted records from the current DBF.\n  - PACK closes the table on success; reopen with USE <table>.\n  - PACK supports x64 M(8) memo tables by rebuilding DBF and DTX together.\n  - Legacy memo tables are refused.\n  - PACK needs the table exclusively: it is refused, and nothing changes, while another session holds a lock, a reader lease or an open ODBC transaction on it.\n  - Index containers must be rebuilt/rebound after PACK." },
         { MessageId::PackNoTableOpenText, "PACK_NO_TABLE_OPEN_TEXT", "COMMAND:PACK", "ERROR", "ERROR", "No table open" },
         { MessageId::PackMemoNotSupportedText, "PACK_MEMO_NOT_SUPPORTED_TEXT", "COMMAND:PACK", "ERROR", "ERROR", "Memo tables not supported yet (legacy memo block remapping missing)." },
         { MessageId::PackFileNotFoundText, "PACK_FILE_NOT_FOUND_TEXT", "COMMAND:PACK", "ERROR", "ERROR", "File not found on disk: {path}" },
@@ -3782,7 +3878,7 @@ const std::vector<MessageDef>& all_messages()
         { MessageId::CommitCannotDetermineAreaText, "COMMIT_CANNOT_DETERMINE_AREA_TEXT", "COMMAND:COMMIT", "ERROR", "ERROR", "cannot determine current area." },
         { MessageId::CommitAllNoBufferedText, "COMMIT_ALL_NO_BUFFERED_TEXT", "COMMAND:COMMIT", "STATUS", "INFO", "no buffered changes." },
         { MessageId::CommitAllCompleteText, "COMMIT_ALL_COMPLETE_TEXT", "COMMAND:COMMIT", "STATUS", "INFO", "complete={committed} failed={failed}." },
-        { MessageId::TurbopackUsageText, "TURBOPACK_USAGE_TEXT", "COMMAND:TURBOPACK", "USAGE", "INFO", "Usage:\n  TURBOPACK USAGE\n  TURBOPACK\nExamples:\n  TURBOPACK\nNotes:\n  - TURBOPACK USAGE does not require an open table and does not rewrite files.\n  - TURBOPACK is a fast path for plain non-memo, non-x64 DBF tables only.\n  - Memo tables and x64 tables are refused; use PACK instead.\n  - TURBOPACK closes the table on success; reopen with USE <table>.\n  - Index containers must be rebuilt/rebound after TURBOPACK." },
+        { MessageId::TurbopackUsageText, "TURBOPACK_USAGE_TEXT", "COMMAND:TURBOPACK", "USAGE", "INFO", "Usage:\n  TURBOPACK USAGE\n  TURBOPACK\nExamples:\n  TURBOPACK\nNotes:\n  - TURBOPACK USAGE does not require an open table and does not rewrite files.\n  - TURBOPACK is a fast path for plain non-memo, non-x64 DBF tables only.\n  - Memo tables and x64 tables are refused; use PACK instead.\n  - TURBOPACK closes the table on success; reopen with USE <table>.\n  - TURBOPACK needs the table exclusively: it is refused, and nothing changes, while another session holds a lock, a reader lease or an open ODBC transaction on it.\n  - Index containers must be rebuilt/rebound after TURBOPACK." },
         { MessageId::TurbopackNoTableOpenText, "TURBOPACK_NO_TABLE_OPEN_TEXT", "COMMAND:TURBOPACK", "ERROR", "ERROR", "No table open." },
         { MessageId::TurbopackMemoNotSupportedText, "TURBOPACK_MEMO_NOT_SUPPORTED_TEXT", "COMMAND:TURBOPACK", "ERROR", "ERROR", "Memo tables not supported. Use PACK instead." },
         { MessageId::TurbopackX64NotSupportedText, "TURBOPACK_X64_NOT_SUPPORTED_TEXT", "COMMAND:TURBOPACK", "ERROR", "ERROR", "X64 tables not supported. Use PACK instead." },
@@ -4986,7 +5082,7 @@ const std::vector<MessageDef>& all_messages()
             "COMMAND:FIELDS",
             "STATUS",
             "INFO",
-            "Usage:\n  FIELDS\n  FIELDS USAGE\nNotes:\n  - Reports field number, name, type, length, and decimals for the current area.\n  - FIELDS is read-only.\n"
+            "Usage:\n  FIELDS\n  FIELDS CAPTIONS\n  FIELDS USAGE\nNotes:\n  - Reports field number, name, type, length, and decimals for the current area.\n  - CAPTIONS adds the caption the database stores for each field (DESCRIBE shows where it came from); \"-\" when none is stored.\n  - FIELDS is read-only.\n"
         },
         {
             MessageId::FieldsNoFieldsText,
@@ -6441,7 +6537,7 @@ const std::vector<MessageDef>& all_messages()
             "INFO",
             "Usage: BUILDLMDB [HELP|?] [MAPSIZE <n[K|M|G]> | SIZE <n[K|M|G]> |\n"
             "                  TINY|SMALL|MEDIUM|LARGE|XL|HUGE]\n"
-            "                 [YES|AUTO|NOPROMPT] [CLEAN|FORCE] [QUIET]\n"
+            "                 [YES|AUTO|NOPROMPT] [CLEAN|FORCE] [QUIET] [ROWWISE]\n"
             "\n"
             "  BUILDLMDB\n"
             "      Rebuild LMDB backing store for the current CDX container.\n"
@@ -6461,6 +6557,11 @@ const std::vector<MessageDef>& all_messages()
             "\n"
             "  BUILDLMDB CLEAN MAPSIZE 512M YES\n"
             "      Archive existing LMDB env first, then rebuild at 512 MiB.\n"
+            "\n"
+            "  BUILDLMDB ROWWISE YES\n"
+            "      Use the row-by-row builder instead of the one-pass bulk builder\n"
+            "      (the reference the bulk builder is checked against).\n"
+            "      DOTTALK_BUILDLMDB_BULK=0 makes it the default.\n"
             "\n"
             "Presets:\n"
             "  TINY=32 MiB  SMALL=64 MiB  MEDIUM=128 MiB\n"
@@ -10070,6 +10171,18 @@ const std::vector<MessageTextDef>& all_message_texts()
         { MessageId::RelDiagAddFailedFieldCountMismatchText, "en-US", "add failed (parent/child field counts differ)" },
         { MessageId::RelDiagAddFailedNotOpenText, "en-US", "add failed (parent/child not open)" },
         { MessageId::RelDiagAddFailedOpenElsewhereText, "en-US", "add failed ({area} is open in workspace {workspace}, not the current one)" },
+        { MessageId::SetIndexEngineUsageText, "en-US", "Usage:\n  SET INDEXENGINE\n  SET INDEXENGINE USAGE\n  SET INDEXENGINE TO SORTED\n  SET INDEXENGINE TO BPTREE" },
+        { MessageId::SetIndexEngineStatusText, "en-US", "INDEXENGINE: {state}" },
+        { MessageId::BuildLmdbBuilderBulkLine, "en-US", "builder         bulk: {passes} block-read pass(es) over {rows} record(s), keys sorted, append writes" },
+        { MessageId::BuildLmdbBuilderRowwiseLine, "en-US", "builder         row by row ({why})" },
+        { MessageId::BuildLmdbMapsizeRaisedLine, "en-US", "mapsize raised to {value} for {entries} index entries (no MAPSIZE given)" },
+        { MessageId::BuildLmdbMapGrownLine, "en-US", "map full while writing tag {tag}; map grown to {value}, rebuilding the tag" },
+        { MessageId::BuildLmdbRowwiseFallbackLine, "en-US", "tag {tag} needs about {need} MiB to sort, over the {cap} MiB cap (DOTTALK_BUILDLMDB_MEM_MIB); building it row by row" },
+        { MessageId::BuildLmdbDoneOfTotal, "en-US", "done OK={count} of {total} tags rebuilt." },
+        { MessageId::BuildLmdbIncompleteLine, "en-US", "INCOMPLETE: OK={count} of {total} tags; not built: {tags}. The index stays marked for rebuild; run BUILDLMDB again." },
+        { MessageId::BuildLmdbMarkSetFailedLine, "en-US", "could not set the needs-rebuild mark before writing: {detail}" },
+        { MessageId::FieldsCaptionHeaderText, "en-US", "# Name Type Len Dec Caption" },
+        { MessageId::TableExclusiveRefusedText, "en-US", "refused -- the table is in use ({detail}). This command replaces the table's files and needs it exclusively; nothing was changed." },
         { MessageId::RelDiagParentFieldNotFoundText, "en-US", "parent field not found: {field}" },
         { MessageId::RelDiagChildFieldNotFoundText, "en-US", "child field not found: {field}" },
         { MessageId::RelDiagAddedText, "en-US", "{parent} -> {child} ON {fields}" },
@@ -10160,7 +10273,7 @@ const std::vector<MessageTextDef>& all_message_texts()
         { MessageId::IndexGotPathText, "en-US", "Got: {path}" },
         { MessageId::IndexCannotWriteFileText, "en-US", "cannot write file: {path}" },
         { MessageId::IndexWrittenText, "en-US", "written: {file} ({format}, expr: {expr}, {direction})" },
-        { MessageId::IdxUsageText,          "en-US", "IDX is a memory-only educational index lab.\nIt teaches sorting and index concepts without writing .inx files.\nUse INDEX for persistent INX files.\n\nUsage:\n  IDX\n  IDX USAGE\n  IDX ON <field|#n> TAG <name> [SORT <algo>|<algo>] [ASC|DESC] [KEYS TYPED|TEXT]\n  IDX LIST\n  IDX SHOW <tag> [n]\n  IDX ALGOS\n  IDX LOG [ON|OFF|TO <dir>|TO DEFAULT]\n  IDX DROP <tag>\n  IDX DROP ALL\n  IDX HELP\n\nIDX ALGOS lists the sort algorithms (STD and BUBBLE today).\nIDX SHOW prints the sorted order: position, record number, key.\nKEYS TYPED (default) sorts numbers as numbers and dates as dates, the\nsame rules CNX uses. KEYS TEXT compares the stored text: 9 after 100.\nEvery IDX ON appends a row to the IDXRUNS run log (x64, under\n<DBF_X64>/edu): algorithm, n, compares, swaps, moves, microseconds.\nIDX LOG OFF stops it for the session.\n\nExamples:\n  IDX ON LNAME TAG lname_std\n  IDX ON LNAME TAG lname_bubble BUBBLE\n  IDX ON LNAME TAG lname_bubble2 SORT BUBBLE DESC\n  IDX SHOW lname_bubble 10\n  IDX ON AMT TAG amt_text KEYS TEXT" },
+        { MessageId::IdxUsageText,          "en-US", "IDX is a memory-only educational index lab.\nIt teaches sorting and index concepts without writing .inx files.\nUse INDEX for persistent INX files.\n\nUsage:\n  IDX\n  IDX USAGE\n  IDX ON <field|#n> TAG <name> [SORT <algo>|<algo>] [ORDER <n>] [ASC|DESC] [KEYS TYPED|TEXT]\n  IDX LIST\n  IDX SHOW <tag> [n]\n  IDX SHOW <tag> TREE\n  IDX ALGOS\n  IDX LOG [ON|OFF|TO <dir>|TO DEFAULT]\n  IDX DROP <tag>\n  IDX DROP ALL\n  IDX HELP\n\nIDX ALGOS lists the sort algorithms (STD, BUBBLE, STABLE, BPTREE).\nSTABLE is std::stable_sort, the sort INDEX ON, SORT and CNX use.\nBPTREE builds an in-memory B+tree; ORDER <n> (4-4096, default 64) sets\nits fan-out and IDX SHOW <tag> TREE prints it level by level.\nIDX SHOW prints the sorted order: position, record number, key.\nKEYS TYPED (default) sorts numbers as numbers and dates as dates, the\nsame rules CNX uses. KEYS TEXT compares the stored text: 9 after 100.\nEvery IDX ON appends a row to the IDXRUNS run log (x64, under\n<DBF_X64>/edu): algorithm, n, compares, swaps, moves, microseconds,\nand for BPTREE the order, height, nodes and splits.\nIDX LOG OFF stops it for the session.\n\nExamples:\n  IDX ON LNAME TAG lname_std\n  IDX ON LNAME TAG lname_bubble BUBBLE\n  IDX ON LNAME TAG lname_bubble2 SORT BUBBLE DESC\n  IDX SHOW lname_bubble 10\n  IDX ON AMT TAG amt_text KEYS TEXT\n  IDX ON LNAME TAG lname_tree SORT BPTREE ORDER 4\n  IDX SHOW lname_tree TREE" },
         { MessageId::IdxExpectedOnText,     "en-US", "expected ON." },
         { MessageId::IdxMissingFieldTokenText, "en-US", "missing field token." },
         { MessageId::IdxExpectedTagText,    "en-US", "expected TAG." },
@@ -10188,7 +10301,7 @@ const std::vector<MessageTextDef>& all_message_texts()
         { MessageId::IdxDroppedAllText,     "en-US", "dropped all memory indexes." },
         { MessageId::IdxDroppedMemoryIndexText, "en-US", "dropped memory index {tag}." },
         { MessageId::IdxMemoryIndexNotFoundText, "en-US", "memory index not found: {tag}" },
-        { MessageId::IdxBuildUsageText,     "en-US", "Usage: IDX ON <field|#n> TAG <name> [SORT <algo>|<algo>] [ASC|DESC]" },
+        { MessageId::IdxBuildUsageText,     "en-US", "Usage: IDX ON <field|#n> TAG <name> [SORT <algo>|<algo>] [ORDER <n>] [ASC|DESC] [KEYS TYPED|TEXT]" },
         { MessageId::IdxUnknownCommandText, "en-US", "unknown command '{command}'." },
         { MessageId::SkipUsageText,         "en-US", "Usage:\n  SKIP\n  SKIP USAGE\n  SKIP <n>" },
         { MessageId::CountUsageText,        "en-US", "Usage:\n  COUNT\n  COUNT USAGE\n  COUNT ALL\n  COUNT FOR <expr>\n  COUNT WHERE <expr>\n  COUNT <expr>\n  COUNT DELETED\n  COUNT NOT DELETED\n  COUNT !DELETED\nNotes:\n  - COUNT with no arguments counts the current logical rowset.\n  - With no open table, COUNT preserves existing behavior and prints 0.\n  - COUNT preserves the active cursor where possible after scans." },
@@ -10417,7 +10530,7 @@ const std::vector<MessageTextDef>& all_message_texts()
         { MessageId::ImportedCountText, "fr", "{count} enregistrements importés depuis {file}" },
         { MessageId::ImportedCountText, "de", "{count} Datensätze aus {file} importiert" },
         { MessageId::ImportedCountText, "it", "Importati {count} record da {file}" },
-        { MessageId::ExportUsageText, "en-US", "Usage:\n  EXPORT USAGE\n  EXPORT [TO] <file> [CSV|PIPE|SDF]\n  EXPORT <open-area-token> TO <file> [CSV|PIPE|SDF]\nNotes:\n  - EXPORT writes the current table as CSV by default.\n  - EXPORT <open-area-token> TO <file> writes an already-open named work area.\n  - Named EXPORT does not auto-open tables from disk.\n  - PIPE uses | as the delimiter.\n  - SDF writes fixed-width, space-padded records with no header row.\n  - A missing extension is added automatically (.csv for CSV, .txt for PIPE, .sdf for SDF).\n  - EXPORT honors the active SET FILTER for the exported area.\n  - EXPORT requires an open table except for EXPORT USAGE." },
+        { MessageId::ExportUsageText, "en-US", "Usage:\n  EXPORT USAGE\n  EXPORT [TO] <file> [CSV|PIPE|SDF|JSON|NDJSON] [MEMO TEXT]\n  EXPORT <open-area-token> TO <file> [CSV|PIPE|SDF|JSON|NDJSON] [MEMO TEXT]\n  EXPORT [TO] <db> SQLITE TABLE <name> [REPLACE]\n  EXPORT <open-area-token> TO <db> SQLITE TABLE <name> [REPLACE]\n  EXPORT [TO] <file> GEOJSON|GEOJSONSEQ GEOMETRY <field> [ID <field>]\n  EXPORT <open-area-token> TO <file> GEOJSON|GEOJSONSEQ GEOMETRY <field> [ID <field>]\nNotes:\n  - EXPORT writes the current table as CSV by default.\n  - EXPORT <open-area-token> TO <file> writes an already-open named work area.\n  - Named EXPORT does not auto-open tables from disk.\n  - PIPE uses | as the delimiter.\n  - SDF writes fixed-width, space-padded records with no header row.\n  - A missing extension is added automatically (.csv for CSV, .txt for PIPE, .sdf for SDF).\n  - EXPORT honors the active SET FILTER for the exported area.\n  - Memo fields export their stored value (on x64 tables, the memo object id) unless MEMO TEXT is given.\n  - MEMO TEXT (CSV and PIPE) writes each memo's text; a memo that cannot be read as text refuses the whole export and leaves no file.\n  - JSON writes an array of objects and NDJSON one object per line, keyed by field name; memos are always written as text, NULL as null, and a blank number, date or logical is left out.\n  - SQLITE TABLE <name> writes one table of a SQLite database (created if missing): memos as text, a blank number, date, logical or datetime and NULL as SQL NULL. An existing table is refused unless REPLACE; a refusal leaves the database unchanged.\n  - GEOJSON writes one FeatureCollection and GEOJSONSEQ one Feature per line (RS-prefixed): the GEOMETRY field's GeoJSON text is each feature's geometry (blank or NULL -> null), the ID field (optional) its id, and every other field a property by the JSON rules.\n  - EXPORT requires an open table except for EXPORT USAGE." },
         { MessageId::ExportUsageText, "es", "Uso:\n  EXPORT USAGE\n  EXPORT [TO] <file> [CSV|PIPE|SDF]\n  EXPORT <open-area-token> TO <file> [CSV|PIPE|SDF]\nNotas:\n  - EXPORT escribe la tabla actual como CSV de forma predeterminada.\n  - EXPORT <open-area-token> TO <file> escribe un área de trabajo ya abierta.\n  - EXPORT con nombre no abre tablas desde el disco automáticamente.\n  - PIPE usa | como delimitador.\n  - SDF escribe registros de ancho fijo, rellenados con espacios, sin encabezado.\n  - Se añade automáticamente una extensión que falte (.csv para CSV, .txt para PIPE, .sdf para SDF).\n  - EXPORT respeta el SET FILTER activo del área exportada.\n  - EXPORT requiere una tabla abierta, excepto EXPORT USAGE." },
         { MessageId::ExportUsageText, "fr", "Utilisation :\n  EXPORT USAGE\n  EXPORT [TO] <file> [CSV|PIPE|SDF]\n  EXPORT <open-area-token> TO <file> [CSV|PIPE|SDF]\nRemarques :\n  - EXPORT écrit la table courante au format CSV par défaut.\n  - EXPORT <open-area-token> TO <file> écrit une zone de travail déjà ouverte.\n  - EXPORT nommé n'ouvre pas de tables depuis le disque.\n  - PIPE utilise | comme délimiteur.\n  - SDF écrit des enregistrements à largeur fixe, remplis par des espaces, sans ligne d'en-tête.\n  - Une extension manquante est ajoutée automatiquement (.csv pour CSV, .txt pour PIPE, .sdf pour SDF).\n  - EXPORT respecte le SET FILTER actif de la zone exportée.\n  - EXPORT requiert une table ouverte, sauf EXPORT USAGE." },
         { MessageId::ExportUsageText, "de", "Verwendung:\n  EXPORT USAGE\n  EXPORT [TO] <file> [CSV|PIPE|SDF]\n  EXPORT <open-area-token> TO <file> [CSV|PIPE|SDF]\nHinweise:\n  - EXPORT schreibt die aktuelle Tabelle standardmäßig als CSV.\n  - EXPORT <open-area-token> TO <file> schreibt einen bereits geöffneten Arbeitsbereich.\n  - Benanntes EXPORT öffnet keine Tabellen von der Festplatte.\n  - PIPE verwendet | als Trennzeichen.\n  - SDF schreibt feste, mit Leerzeichen aufgefüllte Datensätze ohne Kopfzeile.\n  - Eine fehlende Erweiterung wird automatisch ergänzt (.csv für CSV, .txt für PIPE, .sdf für SDF).\n  - EXPORT berücksichtigt das aktive SET FILTER des exportierten Bereichs.\n  - EXPORT erfordert eine geöffnete Tabelle, außer EXPORT USAGE." },
@@ -10512,7 +10625,7 @@ const std::vector<MessageTextDef>& all_message_texts()
         { MessageId::CreateX64FallbackTokenWarningText, "fr", "le nom de champ '{name}' utilise le jeton de secours du descripteur DBF/VFP '{token}' ; le nom de métadonnées x64 faisant autorité sera conservé{suffix}." },
         { MessageId::CreateX64FallbackTokenWarningText, "de", "Feldname '{name}' verwendet das DBF/VFP-Deskriptor-Ersatztoken '{token}'; der maßgebliche x64-Metadatenname bleibt erhalten{suffix}." },
         { MessageId::CreateX64FallbackTokenWarningText, "it", "il nome del campo '{name}' usa il token di ripiego del descrittore DBF/VFP '{token}'; il nome di metadati x64 autorevole verrà conservato{suffix}." },
-        { MessageId::ZapUsageText, "en-US", "Usage:\n  ZAP USAGE\n  ZAP\nExamples:\n  ZAP\nNotes:\n  - ZAP USAGE does not require an open table.\n  - ZAP removes all records from the current non-memo DBF while preserving structure.\n  - ZAP closes the table on success; reopen with USE <table>.\n  - Index containers must be rebuilt/rebound after ZAP." },
+        { MessageId::ZapUsageText, "en-US", "Usage:\n  ZAP USAGE\n  ZAP\nExamples:\n  ZAP\nNotes:\n  - ZAP USAGE does not require an open table.\n  - ZAP removes all records from the current non-memo DBF while preserving structure.\n  - ZAP closes the table on success; reopen with USE <table>.\n  - ZAP needs the table exclusively: it is refused, and nothing changes, while another session holds a lock, a reader lease or an open ODBC transaction on it.\n  - Index containers must be rebuilt/rebound after ZAP." },
         { MessageId::ZapUsageText, "es", "Uso:\n  ZAP USAGE\n  ZAP\nEjemplos:\n  ZAP\nNotas:\n  - ZAP USAGE no requiere una tabla abierta.\n  - ZAP elimina todos los registros del DBF no-memo actual conservando la estructura.\n  - ZAP cierra la tabla al finalizar correctamente; reábrala con USE <table>.\n  - Los contenedores de índice deben reconstruirse/revincularse después de ZAP." },
         { MessageId::ZapUsageText, "fr", "Utilisation :\n  ZAP USAGE\n  ZAP\nExemples :\n  ZAP\nRemarques :\n  - ZAP USAGE ne requiert pas de table ouverte.\n  - ZAP supprime tous les enregistrements du DBF non-mémo courant en conservant la structure.\n  - ZAP ferme la table en cas de succès ; rouvrez-la avec USE <table>.\n  - Les conteneurs d'index doivent être reconstruits/reliés après ZAP." },
         { MessageId::ZapUsageText, "de", "Verwendung:\n  ZAP USAGE\n  ZAP\nBeispiele:\n  ZAP\nHinweise:\n  - ZAP USAGE erfordert keine geöffnete Tabelle.\n  - ZAP entfernt alle Datensätze aus der aktuellen Nicht-Memo-DBF unter Beibehaltung der Struktur.\n  - ZAP schließt die Tabelle bei Erfolg; mit USE <table> erneut öffnen.\n  - Index-Container müssen nach ZAP neu erstellt/neu gebunden werden." },
@@ -10642,7 +10755,7 @@ const std::vector<MessageTextDef>& all_message_texts()
         { MessageId::ZapRebuildIndexesText, "fr", "Reconstruisez/reliez les index selon les besoins." },
         { MessageId::ZapRebuildIndexesText, "de", "Indizes nach Bedarf neu erstellen/neu binden." },
         { MessageId::ZapRebuildIndexesText, "it", "Ricostruire/ricollegare gli indici secondo necessità." },
-        { MessageId::PackUsageText, "en-US", "Usage:\n  PACK USAGE\n  PACK\nExamples:\n  PACK\nNotes:\n  - PACK USAGE does not require an open table and does not rewrite files.\n  - PACK physically removes deleted records from the current DBF.\n  - PACK closes the table on success; reopen with USE <table>.\n  - PACK supports x64 M(8) memo tables by rebuilding DBF and DTX together.\n  - Legacy memo tables are refused.\n  - Index containers must be rebuilt/rebound after PACK." },
+        { MessageId::PackUsageText, "en-US", "Usage:\n  PACK USAGE\n  PACK\nExamples:\n  PACK\nNotes:\n  - PACK USAGE does not require an open table and does not rewrite files.\n  - PACK physically removes deleted records from the current DBF.\n  - PACK closes the table on success; reopen with USE <table>.\n  - PACK supports x64 M(8) memo tables by rebuilding DBF and DTX together.\n  - Legacy memo tables are refused.\n  - PACK needs the table exclusively: it is refused, and nothing changes, while another session holds a lock, a reader lease or an open ODBC transaction on it.\n  - Index containers must be rebuilt/rebound after PACK." },
         { MessageId::PackUsageText, "es", "Uso:\n  PACK USAGE\n  PACK\nEjemplos:\n  PACK\nNotas:\n  - PACK USAGE no requiere una tabla abierta y no reescribe archivos.\n  - PACK elimina físicamente los registros borrados del DBF actual.\n  - PACK cierra la tabla si tiene éxito; reábrala con USE <table>.\n  - PACK admite tablas memo x64 M(8) reconstruyendo DBF y DTX juntos.\n  - Las tablas memo heredadas se rechazan.\n  - Los contenedores de índice deben reconstruirse/revincularse tras PACK." },
         { MessageId::PackUsageText, "fr", "Utilisation :\n  PACK USAGE\n  PACK\nExemples :\n  PACK\nRemarques :\n  - PACK USAGE ne nécessite pas de table ouverte et ne réécrit aucun fichier.\n  - PACK supprime physiquement les enregistrements supprimés du DBF actuel.\n  - PACK ferme la table en cas de succès ; rouvrez avec USE <table>.\n  - PACK prend en charge les tables mémo x64 M(8) en reconstruisant DBF et DTX ensemble.\n  - Les tables mémo héritées sont refusées.\n  - Les conteneurs d'index doivent être reconstruits/reliés après PACK." },
         { MessageId::PackUsageText, "de", "Verwendung:\n  PACK USAGE\n  PACK\nBeispiele:\n  PACK\nHinweise:\n  - PACK USAGE erfordert keine geöffnete Tabelle und schreibt keine Dateien neu.\n  - PACK entfernt gelöschte Datensätze physisch aus der aktuellen DBF.\n  - PACK schließt die Tabelle bei Erfolg; erneut öffnen mit USE <table>.\n  - PACK unterstützt x64-M(8)-Memotabellen durch gemeinsames Neuaufbauen von DBF und DTX.\n  - Ältere Memotabellen werden abgelehnt.\n  - Indexcontainer müssen nach PACK neu aufgebaut/neu gebunden werden." },
@@ -11006,7 +11119,7 @@ const std::vector<MessageTextDef>& all_message_texts()
         { MessageId::CommitAllCompleteText, "fr", "validés={committed} échoués={failed}." },
         { MessageId::CommitAllCompleteText, "de", "abgeschlossen={committed} fehlgeschlagen={failed}." },
         { MessageId::CommitAllCompleteText, "it", "completati={committed} falliti={failed}." },
-        { MessageId::TurbopackUsageText, "en-US", "Usage:\n  TURBOPACK USAGE\n  TURBOPACK\nExamples:\n  TURBOPACK\nNotes:\n  - TURBOPACK USAGE does not require an open table and does not rewrite files.\n  - TURBOPACK is a fast path for plain non-memo, non-x64 DBF tables only.\n  - Memo tables and x64 tables are refused; use PACK instead.\n  - TURBOPACK closes the table on success; reopen with USE <table>.\n  - Index containers must be rebuilt/rebound after TURBOPACK." },
+        { MessageId::TurbopackUsageText, "en-US", "Usage:\n  TURBOPACK USAGE\n  TURBOPACK\nExamples:\n  TURBOPACK\nNotes:\n  - TURBOPACK USAGE does not require an open table and does not rewrite files.\n  - TURBOPACK is a fast path for plain non-memo, non-x64 DBF tables only.\n  - Memo tables and x64 tables are refused; use PACK instead.\n  - TURBOPACK closes the table on success; reopen with USE <table>.\n  - TURBOPACK needs the table exclusively: it is refused, and nothing changes, while another session holds a lock, a reader lease or an open ODBC transaction on it.\n  - Index containers must be rebuilt/rebound after TURBOPACK." },
         { MessageId::TurbopackUsageText, "es", "Uso:\n  TURBOPACK USAGE\n  TURBOPACK\nEjemplos:\n  TURBOPACK\nNotas:\n  - TURBOPACK USAGE no requiere una tabla abierta y no reescribe archivos.\n  - TURBOPACK es una vía rápida solo para tablas DBF planas sin memo y sin x64.\n  - Las tablas memo y x64 se rechazan; use PACK en su lugar.\n  - TURBOPACK cierra la tabla si tiene éxito; reábrala con USE <table>.\n  - Los contenedores de índice deben reconstruirse/revincularse tras TURBOPACK." },
         { MessageId::TurbopackUsageText, "fr", "Utilisation :\n  TURBOPACK USAGE\n  TURBOPACK\nExemples :\n  TURBOPACK\nRemarques :\n  - TURBOPACK USAGE ne nécessite pas de table ouverte et ne réécrit aucun fichier.\n  - TURBOPACK est une voie rapide uniquement pour les tables DBF simples sans mémo et non x64.\n  - Les tables mémo et x64 sont refusées ; utilisez PACK à la place.\n  - TURBOPACK ferme la table en cas de succès ; rouvrez avec USE <table>.\n  - Les conteneurs d'index doivent être reconstruits/reliés après TURBOPACK." },
         { MessageId::TurbopackUsageText, "de", "Verwendung:\n  TURBOPACK USAGE\n  TURBOPACK\nBeispiele:\n  TURBOPACK\nHinweise:\n  - TURBOPACK USAGE erfordert keine geöffnete Tabelle und schreibt keine Dateien neu.\n  - TURBOPACK ist ein schneller Pfad nur für einfache DBF-Tabellen ohne Memo und ohne x64.\n  - Memo- und x64-Tabellen werden abgelehnt; verwenden Sie stattdessen PACK.\n  - TURBOPACK schließt die Tabelle bei Erfolg; erneut öffnen mit USE <table>.\n  - Indexcontainer müssen nach TURBOPACK neu aufgebaut/neu gebunden werden." },
@@ -11651,7 +11764,7 @@ const std::vector<MessageTextDef>& all_message_texts()
         { MessageId::DbareasChildMatchLineText, "en-US", "  -> {child}  (matches: {count})" },
         { MessageId::DbareasRelationTreeTitleText, "en-US", "Relation tree" },
         { MessageId::DbareasRelationTreeDividerText, "en-US", "-------------" },
-        { MessageId::FieldsUsageText,       "en-US", "Usage:\n  FIELDS\n  FIELDS USAGE\nNotes:\n  - Reports field number, name, type, length, and decimals for the current area.\n  - FIELDS is read-only.\n" },
+        { MessageId::FieldsUsageText,       "en-US", "Usage:\n  FIELDS\n  FIELDS CAPTIONS\n  FIELDS USAGE\nNotes:\n  - Reports field number, name, type, length, and decimals for the current area.\n  - CAPTIONS adds the caption the database stores for each field (DESCRIBE shows where it came from); \"-\" when none is stored.\n  - FIELDS is read-only.\n" },
         { MessageId::FieldsNoFieldsText,    "en-US", "(No fields)" },
         { MessageId::FieldsColumnHeaderText, "en-US", "# Name Type Len Dec" },
         { MessageId::FieldsDividerText,     "en-US", "- ---- ---- --- ---" },
@@ -11925,7 +12038,7 @@ const std::vector<MessageTextDef>& all_message_texts()
         { MessageId::BuildLmdbUsageText,    "en-US",
             "Usage: BUILDLMDB [HELP|?] [MAPSIZE <n[K|M|G]> | SIZE <n[K|M|G]> |\n"
             "                  TINY|SMALL|MEDIUM|LARGE|XL|HUGE]\n"
-            "                 [YES|AUTO|NOPROMPT] [CLEAN|FORCE] [QUIET]\n"
+            "                 [YES|AUTO|NOPROMPT] [CLEAN|FORCE] [QUIET] [ROWWISE]\n"
             "\n"
             "  BUILDLMDB\n"
             "      Rebuild LMDB backing store for the current CDX container.\n"
@@ -11945,6 +12058,11 @@ const std::vector<MessageTextDef>& all_message_texts()
             "\n"
             "  BUILDLMDB CLEAN MAPSIZE 512M YES\n"
             "      Archive existing LMDB env first, then rebuild at 512 MiB.\n"
+            "\n"
+            "  BUILDLMDB ROWWISE YES\n"
+            "      Use the row-by-row builder instead of the one-pass bulk builder\n"
+            "      (the reference the bulk builder is checked against).\n"
+            "      DOTTALK_BUILDLMDB_BULK=0 makes it the default.\n"
             "\n"
             "Presets:\n"
             "  TINY=32 MiB  SMALL=64 MiB  MEDIUM=128 MiB\n"

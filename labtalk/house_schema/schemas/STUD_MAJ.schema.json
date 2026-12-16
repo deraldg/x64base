@@ -1,0 +1,78 @@
+{
+  "version": "1.0",
+  "name": "STUD_MAJ",
+  "table": "STUD_MAJ",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_EMPTY",
+  "logical_policy": "TF",
+  "description": "Declared major per student, with the declaration date. All people in this schema are fictional.",
+  "fields": [
+    {
+      "name": "SID",
+      "type": "N",
+      "length": 8,
+      "decimals": 0,
+      "required": true
+    },
+    {
+      "name": "MAJOR",
+      "type": "C",
+      "length": 4
+    },
+    {
+      "name": "DECLARED",
+      "type": "D"
+    }
+  ],
+  "indexes": [
+    {
+      "name": "SID",
+      "engine": "CDX",
+      "order": [
+        "SID"
+      ]
+    },
+    {
+      "name": "MAJOR",
+      "engine": "CDX",
+      "order": [
+        "MAJOR"
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "name": "stud_maj_sid_students",
+      "parent_table": "STUDENTS",
+      "child_table": "STUD_MAJ",
+      "cardinality": "N:1",
+      "on": [
+        {
+          "parent": "SID",
+          "child": "SID"
+        }
+      ]
+    },
+    {
+      "name": "stud_maj_major_majors",
+      "parent_table": "MAJORS",
+      "child_table": "STUD_MAJ",
+      "cardinality": "N:1",
+      "on": [
+        {
+          "parent": "MAJOR",
+          "child": "MAJOR"
+        }
+      ]
+    }
+  ],
+  "x-house": {
+    "bundle": "house.mcc",
+    "primary_key": [
+      "SID"
+    ],
+    "source": "My Community College sample (MyCommunityCollege.zip, dBase III, invented by ChatGPT about July 2025); forked as the LabTalk house schema, AIF-200",
+    "oneroster": null
+  }
+}

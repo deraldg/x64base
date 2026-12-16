@@ -1,0 +1,78 @@
+{
+  "version": "1.0",
+  "name": "trade_history",
+  "table": "trade_history",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_NULL",
+  "logical_policy": "TF",
+  "fields": [
+    {
+      "name": "th_t_id",
+      "required": true,
+      "type": "N",
+      "length": 15,
+      "decimals": 0
+    },
+    {
+      "name": "th_dts",
+      "required": true,
+      "type": "T"
+    },
+    {
+      "name": "th_st_id",
+      "required": true,
+      "type": "C",
+      "length": 4
+    }
+  ],
+  "indexes": [
+    {
+      "name": "th_t_id",
+      "engine": "CDX",
+      "order": [
+        "th_t_id"
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "name": "trade_history_th_t_id_trade",
+      "parent_table": "trade",
+      "child_table": "trade_history",
+      "cardinality": "N:1",
+      "on": [
+        {
+          "parent": "t_id",
+          "child": "th_t_id"
+        }
+      ]
+    },
+    {
+      "name": "trade_history_th_st_id_status_type",
+      "parent_table": "status_type",
+      "child_table": "trade_history",
+      "cardinality": "N:1",
+      "on": [
+        {
+          "parent": "st_id",
+          "child": "th_st_id"
+        }
+      ]
+    }
+  ],
+  "x-tpce-derived": {
+    "source": "written from the public TPC-E specification, clause 2.2 (not TPC code)",
+    "group": "broker",
+    "primary_key": [
+      "th_t_id",
+      "th_st_id"
+    ],
+    "flat_columns": [
+      "th_t_id",
+      "th_dts",
+      "th_st_id"
+    ],
+    "not_loaded": []
+  }
+}

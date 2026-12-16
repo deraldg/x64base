@@ -1,4 +1,5 @@
-DTSHEMA 2
+DTSCHEMA 4
+KIND DEFINITION
 AREA 0 | dbf=CASCADE_AP_Invoices.dbf | index=CASCADE_AP_Invoices.cdx | indextype=CDX | tag=AP_INVOICE | alias=CASCADE_AP_INVOICES
 AREA 1 | dbf=CASCADE_AP_Payments.dbf | index=CASCADE_AP_Payments.cdx | indextype=CDX | tag=AP_INVOICE | alias=CASCADE_AP_PAYMENTS
 AREA 2 | dbf=CASCADE_AR_Invoices.dbf | index=CASCADE_AR_Invoices.cdx | indextype=CDX | tag=AR_INVOICE | alias=CASCADE_AR_INVOICES

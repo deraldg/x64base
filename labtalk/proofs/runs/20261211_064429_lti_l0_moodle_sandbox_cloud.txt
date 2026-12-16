@@ -1,0 +1,120 @@
+AIF-194 slice L0 proof -- cloud container (Linux, Docker 29.9.3), 2026-12-11T14:44:29Z, lane commit base d0b2755
+
+$ moodle_sandbox.sh up
+moodle-sandbox: cloning moodle-docker @ f0583ec8b
+moodle-sandbox: cloning Moodle MOODLE_503_STABLE (shallow)
+moodle-sandbox: starting db, webserver, mailpit (web on http://127.0.0.1:8000; no selenium/exttests)
+ Network x64base_moodle_default Creating 
+ Network x64base_moodle_default Created 
+ Container x64base_moodle-mailpit-1 Created 
+ Container x64base_moodle-db-1 Created 
+ Container x64base_moodle-webserver-1 Created 
+ Container x64base_moodle-mailpit-1 Started 
+ Container x64base_moodle-db-1 Started 
+ Container x64base_moodle-webserver-1 Started 
+moodle-sandbox: installing site (admin password in /root/.x64base/moodle-sandbox/admin.pass, never committed)
+moodle-sandbox: UP: 5.3.2+ (Build: 20261208)
+
+real	1m55.886s
+EXIT 0
+
+$ moodle_sandbox.sh seed
+seed: course LTI101 created (id 2)
+seed: user lti_teacher created (id 3)
+seed:   enrolled lti_teacher as editingteacher
+seed: user lti_student1 created (id 4)
+seed:   enrolled lti_student1 as student
+seed: user lti_student2 created (id 5)
+seed:   enrolled lti_student2 as student
+seed: mod_lti (External tool) enabled
+
+real	0m1.629s
+EXIT 0
+
+$ moodle_sandbox.sh seed
+seed: course LTI101 present (id 2)
+seed: user lti_teacher present (id 3)
+seed:   lti_teacher enrolled
+seed: user lti_student1 present (id 4)
+seed:   lti_student1 enrolled
+seed: user lti_student2 present (id 5)
+seed:   lti_student2 enrolled
+seed: mod_lti (External tool) enabled
+
+real	0m1.017s
+EXIT 0
+
+$ moodle_sandbox.sh status
+NAME                         IMAGE                            COMMAND                  SERVICE     CREATED              STATUS              PORTS
+x64base_moodle-db-1          postgres:17                      "docker-entrypoint.s..."   db          About a minute ago   Up About a minute   5432/tcp
+x64base_moodle-mailpit-1     axllent/mailpit:v1.10            "/mailpit"               mailpit     About a minute ago   Up About a minute   1025/tcp, 8025/tcp
+x64base_moodle-webserver-1   moodlehq/moodle-php-apache:8.3   "moodle-docker-php-e..."   webserver   About a minute ago   Up About a minute   127.0.0.1:8000->80/tcp
+moodle-sandbox: http login page: 200
+moodle-sandbox: release: 5.3.2+ (Build: 20261208)
+seed: course LTI101 present (id 2)
+seed: user lti_teacher present (id 3)
+seed:   lti_teacher enrolled
+seed: user lti_student1 present (id 4)
+seed:   lti_student1 enrolled
+seed: user lti_student2 present (id 5)
+seed:   lti_student2 enrolled
+seed: mod_lti (External tool) enabled
+
+real	0m2.235s
+EXIT 0
+
+$ moodle_sandbox.sh stop
+ Container x64base_moodle-webserver-1 Stopped 
+ Container x64base_moodle-mailpit-1 Stopped 
+ Container x64base_moodle-db-1 Stopped 
+
+real	0m1.691s
+EXIT 0
+
+$ moodle_sandbox.sh up
+moodle-sandbox: starting db, webserver, mailpit (web on http://127.0.0.1:8000; no selenium/exttests)
+ Container x64base_moodle-db-1 Started 
+ Container x64base_moodle-mailpit-1 Started 
+ Container x64base_moodle-webserver-1 Started 
+moodle-sandbox: site already installed
+moodle-sandbox: UP: 5.3.2+ (Build: 20261208)
+
+real	0m11.697s
+EXIT 0
+
+$ moodle_sandbox.sh status
+NAME                         IMAGE                            COMMAND                  SERVICE     CREATED              STATUS          PORTS
+x64base_moodle-db-1          postgres:17                      "docker-entrypoint.s..."   db          About a minute ago   Up 11 seconds   5432/tcp
+x64base_moodle-mailpit-1     axllent/mailpit:v1.10            "/mailpit"               mailpit     About a minute ago   Up 11 seconds   1025/tcp, 8025/tcp
+x64base_moodle-webserver-1   moodlehq/moodle-php-apache:8.3   "moodle-docker-php-e..."   webserver   About a minute ago   Up 11 seconds   127.0.0.1:8000->80/tcp
+moodle-sandbox: http login page: 200
+moodle-sandbox: release: 5.3.2+ (Build: 20261208)
+seed: course LTI101 present (id 2)
+seed: user lti_teacher present (id 3)
+seed:   lti_teacher enrolled
+seed: user lti_student1 present (id 4)
+seed:   lti_student1 enrolled
+seed: user lti_student2 present (id 5)
+seed:   lti_student2 enrolled
+seed: mod_lti (External tool) enabled
+
+real	0m2.155s
+EXIT 0
+
+$ moodle_sandbox.sh down
+ Container x64base_moodle-webserver-1 Stopped 
+ Container x64base_moodle-webserver-1 Removed 
+ Container x64base_moodle-mailpit-1 Stopped 
+ Container x64base_moodle-mailpit-1 Removed 
+ Container x64base_moodle-db-1 Stopped 
+ Container x64base_moodle-db-1 Removed 
+ Network x64base_moodle_default Removing 
+ Network x64base_moodle_default Removed 
+
+real	0m1.895s
+EXIT 0
+
+$ docker images (after down)
+moodlehq/moodle-php-apache:8.3 2.86GB
+postgres:17 671MB
+axllent/mailpit:v1.10 41.5MB

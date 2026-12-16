@@ -414,15 +414,17 @@ static const CommandDoc LIST_DOC = {
         "LIST ALL",
         "LIST DELETED",
         "LIST FIELDS <fieldlist>",
+        "LIST <field>, <field> ...",
         "LIST FOR <expr>",
-        "LIST WHILE <expr>",
         "LIST NEXT <n>",
-        "LIST REST"
+        "LIST REST",
+        "LIST STATUS"
     },
 
     {
         "LIST",
         "LIST FIELDS LNAME,FNAME",
+        "LIST ALL LNAME, FNAME FOR \"SM\" $ LNAME",
         "LIST FOR GPA >= 3.5",
         "LIST NEXT 10"
     },

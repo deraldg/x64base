@@ -23,9 +23,9 @@
 //
 // usage:
 //   COPY USAGE
-//   COPY TO <DBFNAME> [WITH SIDECARS] [OVERWRITE]
-//   COPY TO <DBFNAME> AS <MSDOS|DBASE|FOX26|FOXPRO|VFP|X64> [KEY DROP] [OVERWRITE]
-//   COPY TO <DBFNAME> AS X64 VECTOR [KEY DROP] [OVERWRITE]
+//   COPY TO <DBFNAME> [WITH SIDECARS] [WITHOUT RULES] [OVERWRITE]
+//   COPY TO <DBFNAME> AS <MSDOS|DBASE|FOX26|FOXPRO|VFP|X64> [KEY DROP] [WITHOUT RULES] [OVERWRITE]
+//   COPY TO <DBFNAME> AS X64 VECTOR [KEY DROP] [WITHOUT RULES] [OVERWRITE]
 //   COPY FILE <SRC> TO <DST> [OVERWRITE]
 //   COPY MEMO <FIELD> TO <FILE> [RAW] [OVERWRITE]   (FoxPro/VFP .fpt; G unwraps)
 //   COPY TABLE TO <WS> [WITH INDEXES] [OVERWRITE]
@@ -125,6 +125,13 @@
 //     so a source holding one REFUSES before anything is written, naming
 //     each field and its NULL count; a nullable source holding none copies,
 //     with a note that the declaration is dropped.
+//   FIELD RULES TRAVEL (AIF-184 P4, 2026-12-08). COPY TO and COPY TO ... AS
+//     carry the source table's rule bindings (UNIQUE flag included) into the
+//     destination database's catalog under the new table name, copying in any
+//     named rule the destination cannot see (ORIGIN names its source), and
+//     report it in one line. A copy that would land in no database is REFUSED
+//     before anything is written unless WITHOUT RULES is given. A database
+//     whose rules are still text files is never written implicitly.
 //   Binary COPY TO takes exactly one destination token; a stray token after
 //     it REFUSES (corrected 2026-09-23: COPY TO <name> VECTOR without AS X64
 //     used to fall through to a silent binary copy).
@@ -132,7 +139,8 @@
 // refuses:
 //   VECTOR without AS X64 (any position), stray tokens after the binary
 //   destination, unknown flavors, key-carrying source into a keyless target
-//   without KEY DROP, a NULL cell into an MSDOS/DBASE/FOX26 target.
+//   without KEY DROP, a NULL cell into an MSDOS/DBASE/FOX26 target, a copy
+//   into no database while the source has field rules, without WITHOUT RULES.
 //
 // risk:
 //   writes_filesystem: yes
@@ -145,6 +153,7 @@
 //   EXPORT
 //   PACK
 //
+#include "cli/bulk_rows.hpp"
 #include <filesystem>
 #include <sstream>
 #include <string>
@@ -159,6 +168,7 @@
 #include "xbase.hpp"
 #include "xbase_64.hpp"
 #include "xbase/dbf_create.hpp"
+#include "xbase/table_name_budget.hpp"
 #include "xbase/null_carry.hpp"
 #include "xbase/rewrite_specs.hpp"
 #include "xbase_cli.hpp"
@@ -633,50 +643,65 @@ static bool logical_copy_to_as(const DbArea& src,
 
     const int32_t total = src.recCount();
 
-    for (int32_t rn = 1; rn <= total; ++rn) {
-        DbArea& s = const_cast<DbArea&>(src); // source navigation/read APIs are non-const
-        if (!s.gotoRec(rn) || !s.readCurrent()) {
-            err = "COPY TO AS: failed reading source record " + std::to_string(rn);
+    // BULK-WRITE LANE PR 3 (owner rulings B-a..B-g, 2026-12-14 PT). The rows go
+    // through the one row writer (cli/bulk_rows.hpp): bulk 4 MiB chunks instead
+    // of appendBlank() + writeCurrent() (+ deleteCurrent()) per row, the same
+    // bytes either way. The target is brand new, so no index is attached, and
+    // memo SLOTS travel as field bytes exactly as before (the store is carried
+    // below for x64 -> x64; every other pairing with a memo value was refused
+    // above). DOTTALK_BULK=0 takes the per-row path.
+    {
+        ::cli::bulk::RowSink sink(dst, ::cli::bulk::Options{});
+        if (!sink.ok()) {
+            err = "COPY TO AS: could not start writing the target";
             return false;
         }
+        for (int32_t rn = 1; rn <= total; ++rn) {
+            DbArea& s = const_cast<DbArea&>(src); // source navigation/read APIs are non-const
+            if (!s.gotoRec(rn) || !s.readCurrent()) {
+                (void)sink.finish();
+                err = "COPY TO AS: failed reading source record " + std::to_string(rn);
+                return false;
+            }
 
-        if (!dst.appendBlank()) {
-            err = "COPY TO AS: appendBlank failed at target record " + std::to_string(rn);
-            return false;
-        }
+            if (!sink.stage()) {
+                (void)sink.finish();
+                err = "COPY TO AS: appendBlank failed at target record " + std::to_string(rn);
+                return false;
+            }
 
-        for (int i = 1; i <= s.fieldCount(); ++i) {
-            // AIF-169 P2: a NULL cell stays NULL. set(get()) alone wrote it
-            // as a blank. The x32 targets were refused above when any cell
-            // was NULL, so this branch only runs where the target can hold it.
-            if (xbase::null_carry::source_cell_is_null(s, i) &&
-                dst.fieldIsNullable(i)) {
-                if (!dst.setFieldNull(i, true)) {
+            for (int i = 1; i <= s.fieldCount(); ++i) {
+                // AIF-169 P2: a NULL cell stays NULL. set(get()) alone wrote it
+                // as a blank. The x32 targets were refused above when any cell
+                // was NULL, so this branch only runs where the target can hold it.
+                if (xbase::null_carry::source_cell_is_null(s, i) &&
+                    dst.fieldIsNullable(i)) {
+                    if (!sink.set_null(i)) {
+                        (void)sink.finish();
+                        err = "COPY TO AS: failed setting field " + std::to_string(i) +
+                              " NULL at source record " + std::to_string(rn);
+                        return false;
+                    }
+                    continue;
+                }
+                if (!sink.set(i, s.get(i))) {
+                    (void)sink.finish();
                     err = "COPY TO AS: failed setting field " + std::to_string(i) +
-                          " NULL at source record " + std::to_string(rn);
+                          " at source record " + std::to_string(rn);
                     return false;
                 }
-                continue;
             }
-            if (!dst.set(i, s.get(i))) {
-                err = "COPY TO AS: failed setting field " + std::to_string(i) +
-                      " at source record " + std::to_string(rn);
+
+            // The deleted state travels in the same commit.
+            if (!sink.commit(s.isDeleted())) {
+                (void)sink.finish();
+                err = "COPY TO AS: writeCurrent failed at target record " + std::to_string(rn);
                 return false;
             }
         }
-
-        if (!dst.writeCurrent()) {
-            err = "COPY TO AS: writeCurrent failed at target record " + std::to_string(rn);
+        if (!sink.finish()) {
+            err = "COPY TO AS: final write failed after " + std::to_string(sink.rows()) + " record(s)";
             return false;
-        }
-
-        if (s.isDeleted()) {
-            // Best-effort preserve deleted state.
-            if (!dst.deleteCurrent()) {
-                err = "COPY TO AS: failed preserving deleted state at record " +
-                      std::to_string(rn);
-                return false;
-            }
         }
     }
 
@@ -1562,6 +1587,13 @@ void cmd_COPY(DbArea& a, std::istringstream& iss) {
         if (refuse_rule_drop(dstp)) return;
 
         std::string err;
+        // A byte copy makes a new table without create_dbf(), so it checks
+        // the file-system name budget itself (2026-12-15 PT).
+        if (!xbase::name_budget::table_path_fits(dstp.string(), err)) {
+            ::cli::cmdout::print_message(
+                dottalk::helpdata::MessageId::CopyToFailedText, {{"detail", err}});
+            return;
+        }
         if (!copy_file_binary(srcp, dstp, overwrite, &err)) {
             ::cli::cmdout::print_message(
                 dottalk::helpdata::MessageId::CopyToFailedText, {{"detail", err}});

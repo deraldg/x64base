@@ -449,6 +449,35 @@ static void print_replace_usage()
 } // namespace
 
 
+// The first FOR or WHILE word in `text` that stands outside quotes and
+// parentheses, upper-cased, or "" when there is none. Quoted text and function
+// arguments are skipped, so `WITH "FOR SALE"` and `WITH LEFT(X, 3)` are values.
+static std::string unquoted_scope_keyword(const std::string& text) {
+    int depth = 0;
+    char quote = 0;
+    std::string word;
+    auto check = [&](const std::string& w) -> std::string {
+        const std::string u = to_upper_copy(w);
+        return (u == "FOR" || u == "WHILE") ? u : std::string{};
+    };
+    for (char c : text) {
+        if (quote) { if (c == quote) quote = 0; continue; }
+        if (c == '"' || c == '\'' || c == '[') {
+            if (depth == 0) { if (auto k = check(word); !k.empty()) return k; }
+            word.clear();
+            quote = (c == '[') ? ']' : c;
+            continue;
+        }
+        if (c == '(') { ++depth; word.clear(); continue; }
+        if (c == ')') { if (depth > 0) --depth; word.clear(); continue; }
+        if (std::isalnum(static_cast<unsigned char>(c)) || c == '_') { word.push_back(c); continue; }
+        if (depth == 0) { if (auto k = check(word); !k.empty()) return k; }
+        word.clear();
+    }
+    if (depth == 0) return check(word);
+    return {};
+}
+
 void cmd_REPLACE(xbase::DbArea& A, std::istringstream& in) {
     const std::string raw_args = in.str();
     if (is_replace_usage_request(raw_args)) {
@@ -471,6 +500,17 @@ void cmd_REPLACE(xbase::DbArea& A, std::istringstream& in) {
 
     std::getline(in, value_raw);
     value_raw = textio::trim(value_raw);
+
+    // 2026-12-15 PT: REPLACE has no FOR or WHILE clause yet. Before this check
+    // `REPLACE TOPICKEY WITH "X" FOR <pred>` took the whole tail as the value
+    // and STORED the text `"X" FOR <pred>` in the field (measured on cloud
+    // Linux). A FOR or WHILE word outside quotes and parentheses now refuses
+    // before anything is written.
+    if (const std::string kw = unquoted_scope_keyword(value_raw); !kw.empty()) {
+        cli::cmdout::print_line("REPLACE: " + kw +
+            " is not supported in REPLACE yet - refusing; nothing was written.");
+        return;
+    }
 
     const int fldIndex0 = xfg::resolve_field_index_std(A, field_name);
     if (fldIndex0 < 0) {

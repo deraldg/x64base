@@ -8,6 +8,7 @@
 // status: supported
 
 #include "cli/expr/lexer.hpp"
+#include "cli/expr/parser.hpp"   // ParseError: an unknown character refuses
 #include <cctype>
 #include <cstdlib>
 
@@ -150,8 +151,22 @@ Token Lexer::next() {
   if (c=='*') { ++m_i; return Token{TokKind::Star,  "*"}; }
   if (c=='/') { ++m_i; return Token{TokKind::Slash, "/"}; }
 
-  ++m_i;
-  return Token{TokKind::End, ""};
+  // `$` is the xBase substring operator (dBASE, FoxPro, Clipper): `a $ b` is
+  // true when a occurs inside b. A `$` that begins a name ($var, DotScript
+  // memvars) never reaches this lexer: eval_bool routes those to the DotScript
+  // bridge first.
+  if (c=='$') { ++m_i; return Token{TokKind::Dollar, "$"}; }
+
+  // `&&` is the house inline-comment marker: the rest of the line is a comment,
+  // which is exactly what End means here.
+  if (c=='&' && peekch()=='&') { m_i = m_src.size(); return Token{TokKind::End, ""}; }
+
+  // 2026-12-15 PT: a character this lexer does not know REFUSES. It used to be
+  // returned as End, which made compile_where's "nothing left over" check
+  // (api.cpp) pass on a truncated predicate: `"implemented" $ TEXT` compiled as
+  // the bare string "implemented", COUNT printed 0 and LIST printed every row.
+  // That is the ED-01b silent-prefix class again, one level down in the lexer.
+  throw ParseError{ std::string("unexpected character '") + c + "' in expression" };
 }
 
 

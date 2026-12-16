@@ -1,0 +1,83 @@
+{
+  "version": "1.0",
+  "name": "address",
+  "table": "address",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_NULL",
+  "logical_policy": "TF",
+  "fields": [
+    {
+      "name": "ad_id",
+      "required": true,
+      "type": "N",
+      "length": 15,
+      "decimals": 0
+    },
+    {
+      "name": "ad_line1",
+      "required": false,
+      "nullable": true,
+      "type": "C",
+      "length": 80
+    },
+    {
+      "name": "ad_line2",
+      "required": false,
+      "nullable": true,
+      "type": "C",
+      "length": 80
+    },
+    {
+      "name": "ad_zc_code",
+      "required": true,
+      "type": "C",
+      "length": 12
+    },
+    {
+      "name": "ad_ctry",
+      "required": false,
+      "nullable": true,
+      "type": "C",
+      "length": 80
+    }
+  ],
+  "indexes": [
+    {
+      "name": "ad_id",
+      "engine": "CDX",
+      "order": [
+        "ad_id"
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "name": "address_ad_zc_code_zip_code",
+      "parent_table": "zip_code",
+      "child_table": "address",
+      "cardinality": "N:1",
+      "on": [
+        {
+          "parent": "zc_code",
+          "child": "ad_zc_code"
+        }
+      ]
+    }
+  ],
+  "x-tpce-derived": {
+    "source": "written from the public TPC-E specification, clause 2.2 (not TPC code)",
+    "group": "dimension",
+    "primary_key": [
+      "ad_id"
+    ],
+    "flat_columns": [
+      "ad_id",
+      "ad_line1",
+      "ad_line2",
+      "ad_zc_code",
+      "ad_ctry"
+    ],
+    "not_loaded": []
+  }
+}

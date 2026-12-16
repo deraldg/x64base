@@ -1,0 +1,67 @@
+{
+  "version": "1.0",
+  "name": "watch_list",
+  "table": "watch_list",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_NULL",
+  "logical_policy": "TF",
+  "fields": [
+    {
+      "name": "wl_id",
+      "required": true,
+      "type": "N",
+      "length": 15,
+      "decimals": 0
+    },
+    {
+      "name": "wl_c_id",
+      "required": true,
+      "type": "N",
+      "length": 15,
+      "decimals": 0
+    }
+  ],
+  "indexes": [
+    {
+      "name": "wl_id",
+      "engine": "CDX",
+      "order": [
+        "wl_id"
+      ]
+    },
+    {
+      "name": "wl_c_id",
+      "engine": "CDX",
+      "order": [
+        "wl_c_id"
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "name": "watch_list_wl_c_id_customer",
+      "parent_table": "customer",
+      "child_table": "watch_list",
+      "cardinality": "N:1",
+      "on": [
+        {
+          "parent": "c_id",
+          "child": "wl_c_id"
+        }
+      ]
+    }
+  ],
+  "x-tpce-derived": {
+    "source": "written from the public TPC-E specification, clause 2.2 (not TPC code)",
+    "group": "customer",
+    "primary_key": [
+      "wl_id"
+    ],
+    "flat_columns": [
+      "wl_id",
+      "wl_c_id"
+    ],
+    "not_loaded": []
+  }
+}

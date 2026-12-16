@@ -1,0 +1,53 @@
+{
+  "spec": "cnx",
+  "version": 1,
+  "title": "House CNX container: file header and tag directory entry",
+  "header": "cnx/cnx.hpp",
+  "namespace": "cnxfile",
+  "byte_order": "little",
+  "ruling": "AIF-186 M-b: every on-disk integer is little-endian, on every host.",
+  "notes": [
+    "The house .cnx container (magic CNX1, the bytes 'C' 'N' 'X' '1') is written by src/cnx/cnx_file.cpp. Layout: CNXHeader at offset 0, zero fill to page_size, the tag directory (tag_count TagDirEntry records) at tagdir_offset (4096 in a fresh file), then RUN1 tag blocks appended after it. When the directory grows past a block it moves to the end of the file; only tagdir_offset changes.",
+    "RUN1 blocks are written (src/xindex/cnx_backend.cpp) and read (src/cnx/cnx_document.cpp, src/cli/cmd_cnx.cpp) with explicit little-endian byte handling and are not part of this spec.",
+    "CNX has a TableBind type, but read_table_bind and write_table_bind are stubs: no bind block is on disk, so it is not specified here.",
+    "TagDirEntry carries a 4-byte pad at offset 44, the natural-alignment hole before expr_hash64. Before AIF-186 it held whatever the stack did (the entry was not memset); the codec writes zero, and readers never looked at it."
+  ],
+  "records": [
+    {
+      "name": "CNXHeader",
+      "size": 56,
+      "doc": "File header at offset 0.",
+      "fields": [
+        {"name": "magic",         "offset": 0,  "kind": "u32", "doc": "0x31584E43, the bytes \"CNX1\"."},
+        {"name": "version",       "offset": 4,  "kind": "u32", "doc": "1."},
+        {"name": "page_size",     "offset": 8,  "kind": "u32", "doc": "4096."},
+        {"name": "flags",         "offset": 12, "kind": "u32", "doc": "Bit 0x0001: dirty."},
+        {"name": "tagdir_offset", "offset": 16, "kind": "u64", "doc": "Offset of the tag directory."},
+        {"name": "tag_count",     "offset": 24, "kind": "u32", "doc": "Entries in the tag directory."},
+        {"name": "reserved0",     "offset": 28, "kind": "u32"},
+        {"name": "reserved1",     "offset": 32, "kind": "u64"},
+        {"name": "reserved2",     "offset": 40, "kind": "u64"},
+        {"name": "reserved3",     "offset": 48, "kind": "u64"}
+      ]
+    },
+    {
+      "name": "TagDirEntry",
+      "size": 96,
+      "doc": "One per tag, tag_count of them at tagdir_offset.",
+      "fields": [
+        {"name": "name",          "offset": 0,  "kind": "char", "count": 32, "doc": "Upper-case tag name, NUL-padded."},
+        {"name": "tag_id",        "offset": 32, "kind": "u32"},
+        {"name": "flags",         "offset": 36, "kind": "u32"},
+        {"name": "collation_id",  "offset": 40, "kind": "u32"},
+        {"name": "pad0",          "offset": 44, "kind": "u8",   "count": 4, "doc": "Zero; the alignment hole before expr_hash64."},
+        {"name": "expr_hash64",   "offset": 48, "kind": "u64"},
+        {"name": "for_hash64",    "offset": 56, "kind": "u64"},
+        {"name": "root_page_off", "offset": 64, "kind": "u64", "doc": "RUN1 block offset."},
+        {"name": "key_type",      "offset": 72, "kind": "u32"},
+        {"name": "key_len",       "offset": 76, "kind": "u32"},
+        {"name": "stats_rec",     "offset": 80, "kind": "u64", "doc": "Records in the RUN1 block."},
+        {"name": "updated_ts",    "offset": 88, "kind": "u64", "doc": "Unix seconds of the last build."}
+      ]
+    }
+  ]
+}

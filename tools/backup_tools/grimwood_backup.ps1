@@ -91,6 +91,7 @@ $logDir = Join-Path $LocalRoot 'logs'
 New-Item -ItemType Directory -Force -Path $runDir, $logDir | Out-Null
 $logPath = Join-Path $logDir "run_$stamp.log"
 $errors = [System.Collections.Generic.List[string]]::new()
+$warnings = [System.Collections.Generic.List[string]]::new()
 $repoReport = [System.Collections.Generic.List[object]]::new()
 
 function Write-Log([string]$Message) {
@@ -118,6 +119,26 @@ function Invoke-Git([string]$Repo, [string[]]$GitArgs) {
 function Invoke-Robocopy([string]$Source, [string]$Dest, [string[]]$Extra) {
     $null = & robocopy $Source $Dest /E /R:1 /W:1 /NP /NFL /NDL /NJH /NJS @Extra
     if ($LASTEXITCODE -ge 8) { throw "robocopy $Source -> $Dest exited $LASTEXITCODE" }
+}
+
+# Removes a folder tree that Remove-Item alone cannot: paths past 260
+# characters, read-only files, exFAT on the card. Read-only bits are cleared
+# first, then robocopy /MIR from an empty folder empties the tree (robocopy is
+# long-path safe), then the empty shell goes. Fix 2026-12-14: the staging
+# trees of two failed runs (25-38k files, paths up to 504 characters) could not
+# be pruned from Dropbox or the card, and every later run failed its prune.
+function Remove-Tree([string]$Path) {
+    if (-not (Test-Path -LiteralPath $Path)) { return }
+    Get-ChildItem -LiteralPath $Path -Recurse -Force -File -ErrorAction SilentlyContinue |
+        Where-Object { $_.IsReadOnly } | ForEach-Object { $_.IsReadOnly = $false }
+    $empty = Join-Path ([System.IO.Path]::GetTempPath()) ("x64empty-" + [guid]::NewGuid().ToString('N'))
+    New-Item -ItemType Directory -Path $empty | Out-Null
+    try {
+        $null = & robocopy $empty $Path /MIR /R:1 /W:1 /NP /NFL /NDL /NJH /NJS
+        if ($LASTEXITCODE -ge 8) { throw "robocopy purge of $Path exited $LASTEXITCODE" }
+        Remove-Item -LiteralPath $Path -Recurse -Force
+    }
+    finally { Remove-Item -LiteralPath $empty -Force -ErrorAction SilentlyContinue }
 }
 
 function New-ZipFromDirectory([string]$Dir, [string]$ZipPath) {
@@ -230,13 +251,49 @@ if (-not $SkipEssential) {
         # The script runs WITHOUT its own -Zip: Compress-Archive buffers in
         # memory and threw OutOfMemoryException on the 1.2 GB tree (first test
         # run, 2026-12-08). ZipFile streams, so we zip its output folder here.
-        & $script -RepoRoot 'D:\code\ccode' -DropRoot $stage *>&1 |
-            Where-Object { "$_" -notmatch 'CRLF will be replaced|LF will be replaced' } |
-            ForEach-Object { Write-Log "  $_" }
-        $drop = Get-ChildItem -LiteralPath $stage -Directory | Select-Object -First 1
-        if (-not $drop) { throw 'essential drop produced no folder' }
-        New-ZipFromDirectory $drop.FullName (Join-Path $runDir 'essential.zip')
-        Remove-Item -LiteralPath $stage -Recurse -Force
+        # The staging tree goes in finally: a failed drop (2026-12-10, a file
+        # vanished mid-copy) used to leave it in the run folder, and from there
+        # it was copied to Dropbox and the card.
+        try {
+            & $script -RepoRoot 'D:\code\ccode' -DropRoot $stage *>&1 |
+                Where-Object { "$_" -notmatch 'CRLF will be replaced|LF will be replaced' } |
+                ForEach-Object { Write-Log "  $_" }
+            $drop = Get-ChildItem -LiteralPath $stage -Directory | Select-Object -First 1
+            if (-not $drop) { throw 'essential drop produced no folder' }
+            New-ZipFromDirectory $drop.FullName (Join-Path $runDir 'essential.zip')
+        }
+        finally { Remove-Tree $stage }
+    }
+}
+
+# --- 3b. GitHub-only material and the shipped index (AIF-190) -------------
+# A bundle keeps code history, not what lives only on GitHub: PR bodies with
+# their gate tables, comments, reviews, release pages and release files. The
+# export goes into github.zip; release files and PR detail are cached under
+# github_cache so a nightly run fetches only what is new. Runs BEFORE data.zip
+# so tonight's SHIPPED posts on the BBS are inside tonight's data.zip.
+if (-not $SkipGitHub) {
+    Invoke-Step 'github.zip (PRs, reviews, releases and their files)' {
+        $stage = Join-Path $runDir '_github'
+        $cache = Join-Path $LocalRoot 'github_cache'
+        $feed = 'D:\code\ccode\docs\reports\daily\shipped'
+        try {
+            & $Python (Join-Path $PSScriptRoot 'github_export.py') --out $stage --cache $cache --shipped-out $feed 2>&1 |
+                ForEach-Object { Write-Log "  $_" }
+            $rc = $LASTEXITCODE
+            if (Test-Path -LiteralPath (Join-Path $stage 'github')) {
+                New-ZipFromDirectory (Join-Path $stage 'github') (Join-Path $runDir 'github.zip')
+            }
+        }
+        finally { Remove-Tree $stage }
+        if ($rc -ne 0) { throw "github_export.py exited $rc" }
+    }
+    if (-not $SkipShippedBbs) {
+        Invoke-Step 'SHIPPED threads on the BBS' {
+            & $Python (Join-Path $PSScriptRoot 'shipped_bbs_index.py') --shipped 'D:\code\ccode\docs\reports\daily\shipped\shipped_latest.json' --member $BbsMember --post 2>&1 |
+                ForEach-Object { Write-Log "  $_" }
+            if ($LASTEXITCODE -ne 0) { throw "shipped_bbs_index.py exited $LASTEXITCODE" }
+        }
     }
 }
 
@@ -272,20 +329,24 @@ if (-not $SkipGitHub) {
 # --- 4. Runtime data and app state -----------------------------------------
 Invoke-Step 'data.zip (dottalkpp\data without rebuildable LMDB)' {
     $stage = Join-Path $runDir '_data'
-    Invoke-Robocopy 'D:\code\ccode\dottalkpp\data' $stage @('/XD', 'lmdb', 'tmp', '*.cdx.d', '*_backups', '*.bak-*', '/XF', '*.lock')
-    New-ZipFromDirectory $stage (Join-Path $runDir 'data.zip')
-    Remove-Item -LiteralPath $stage -Recurse -Force
+    try {
+        Invoke-Robocopy 'D:\code\ccode\dottalkpp\data' $stage @('/XD', 'lmdb', 'tmp', 'lms', '*.cdx.d', '*_backups', '*.bak-*', '/XF', '*.lock')
+        New-ZipFromDirectory $stage (Join-Path $runDir 'data.zip')
+    }
+    finally { Remove-Tree $stage }
 }
 
 Invoke-Step 'appstate.zip (ODBC catalog, BBS logs and state; no secrets)' {
     $stage = Join-Path $runDir '_appstate'
     New-Item -ItemType Directory -Force -Path $stage | Out-Null
-    if (Test-Path 'C:\ProgramData\x64base') { Invoke-Robocopy 'C:\ProgramData\x64base' (Join-Path $stage 'ProgramData-x64base') @() }
-    if (Test-Path 'D:\code\_bbsd_logs') { Invoke-Robocopy 'D:\code\_bbsd_logs' (Join-Path $stage 'bbsd_logs') @('/XF', 'smtp_cred.xml') }
-    $la = Join-Path $env:LOCALAPPDATA 'x64base'
-    if (Test-Path $la) { Invoke-Robocopy $la (Join-Path $stage 'LocalAppData-x64base') @('/XD', 'tokens', '/XF', 'secret.json', '*.token') }
-    New-ZipFromDirectory $stage (Join-Path $runDir 'appstate.zip')
-    Remove-Item -LiteralPath $stage -Recurse -Force
+    try {
+        if (Test-Path 'C:\ProgramData\x64base') { Invoke-Robocopy 'C:\ProgramData\x64base' (Join-Path $stage 'ProgramData-x64base') @() }
+        if (Test-Path 'D:\code\_bbsd_logs') { Invoke-Robocopy 'D:\code\_bbsd_logs' (Join-Path $stage 'bbsd_logs') @('/XF', 'smtp_cred.xml') }
+        $la = Join-Path $env:LOCALAPPDATA 'x64base'
+        if (Test-Path $la) { Invoke-Robocopy $la (Join-Path $stage 'LocalAppData-x64base') @('/XD', 'tokens', 'moodle', 'canvas', '/XF', 'secret.json', '*.token') }
+        New-ZipFromDirectory $stage (Join-Path $runDir 'appstate.zip')
+    }
+    finally { Remove-Tree $stage }
 }
 
 # --- 5. Manifest -----------------------------------------------------------
@@ -311,8 +372,17 @@ function Remove-OldRuns([string]$Root) {
         '{0}-{1:D2}' -f [System.Globalization.ISOWeek]::GetYear($d), [System.Globalization.ISOWeek]::GetWeekOfYear($d)
     } | Sort-Object Name -Descending | Select-Object -First $KeepWeekly
     foreach ($w in $weeks) { [void]$keep.Add(($w.Group | Sort-Object Name -Descending | Select-Object -First 1).Name) }
+    # One stuck folder (Dropbox holding a handle, a tree exFAT will not let
+    # go of) is a WARN for that folder, not a failed step: the rest are still
+    # pruned and the night's copy still counts. Fix 2026-12-14.
     foreach ($r in $runs) {
-        if (-not $keep.Contains($r.Name)) { Remove-Item -LiteralPath $r.FullName -Recurse -Force; Write-Log "  pruned $($r.FullName)" }
+        if ($keep.Contains($r.Name)) { continue }
+        try { Remove-Tree $r.FullName; Write-Log "  pruned $($r.FullName)" }
+        catch {
+            $w = "prune of $($r.FullName) left in place: $($_.Exception.Message)"
+            Write-Log "  WARN: $w"
+            $warnings.Add($w) | Out-Null
+        }
     }
 }
 
@@ -346,8 +416,13 @@ if (-not $SkipOffsite -and $OffsiteUrl) {
         # on origin, and Codex's internal refs (codex/turn-diffs/*) point at raw
         # trees holding >100 MB data files that GitHub refuses (measured on the
         # first off-site run, 2026-12-08: the whole push was declined).
-        $del = @(& git -C $mirror for-each-ref --format='delete %(refname)' refs/backup/)
-        if ($del.Count) { $del | & git -C $mirror update-ref --stdin; if ($LASTEXITCODE) { throw 'ref reset failed' } }
+        # One `update-ref -d` per ref, not `... | git update-ref --stdin`:
+        # PowerShell ends each line it pipes to a native program with CRLF, and
+        # git read "delete <ref>\r" and refused ("expected SP but got: ?").
+        # That failed every off-site push from 2026-12-08 21:00 to 2026-12-14.
+        foreach ($r in @(& git -C $mirror for-each-ref --format='%(refname)' refs/backup/)) {
+            Invoke-Git $mirror @('update-ref', '-d', $r) | Out-Null
+        }
         foreach ($b in $bundles) {
             $file = Join-Path $runDir "git-$($b.Name).bundle"
             if (-not (Test-Path -LiteralPath $file)) { continue }
@@ -365,7 +440,7 @@ if (-not $SkipOffsite -and $OffsiteUrl) {
                 $om = @(& git -C $mirror rev-list --objects $r --filter=blob:limit=$limit --filter-print-omitted | Where-Object { $_ -like '~*' })
                 if ($om.Count) { $skip.Add($r) | Out-Null; Write-Log "  skipped (blob over 100 MB, kept in bundles): $r" }
             }
-            if ($skip.Count) { $skip | ForEach-Object { "delete $_" } | & git -C $mirror update-ref --stdin }
+            foreach ($r in $skip) { Invoke-Git $mirror @('update-ref', '-d', $r) | Out-Null }
         }
         $out = & git -C $mirror push --prune $OffsiteUrl '+refs/backup/*:refs/backup/*' 2>&1
         if ($LASTEXITCODE -ne 0) {
@@ -393,6 +468,6 @@ if (-not $SkipCard) {
 Invoke-Step 'prune local runs' { Remove-OldRuns $LocalRoot }
 
 $final = if ($errors.Count) { 'PARTIAL' } else { 'OK' }
-Write-Log "DONE status=$final errors=$($errors.Count) (MANIFEST.json status covers steps before the copies)"
+Write-Log "DONE status=$final errors=$($errors.Count) warnings=$($warnings.Count) (MANIFEST.json status covers steps before the copies)"
 if ($errors.Count) { exit 1 }
 exit 0

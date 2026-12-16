@@ -41,7 +41,7 @@ enum class TupleSourceKind : uint8_t {
 
 struct TupleColumn {
     std::string name;       // column label (resolved to canonical field name when possible)
-    int         area_slot;  // work area slot (0..MAX_AREA-1) that owns it; -1 if unknown
+    int         area_slot = -1;  // work area slot (0..MAX_AREA-1) that owns it; -1 if unknown
     std::string field;      // resolved field name in that area, or original token if unresolved
     // AIF-074 P1.2 (R16a): engine-owned type surface, mode-invariant.
     // Blank-is-a-value; there is no null state. ' ' = type not resolved.
@@ -53,7 +53,24 @@ struct TupleColumn {
     // carries the stored bit as TupleCellKind::Null, so this is descriptive
     // metadata about the column, not a refusal trigger.
     bool        nullable = false;
+    // AIF-201 U5b: the table field this column is a plain copy of, as an id
+    // from intern_column_source (0 = none: an expression, an aggregate, a
+    // constant). An int, not two strings, because result rows copy their
+    // column descriptors per row. Read it back with column_source(). It says
+    // where the VALUES came from; the column's label may still be an AS alias.
+    int         source = 0;
 };
+
+// AIF-201 U5b: process-wide intern table of column origins. The path is the
+// table's DbArea::filename() (absolute); field is spelled as in its header.
+// Append-only and thread-safe; ids are stable for the life of the process.
+struct ColumnSource {
+    std::string path;
+    std::string field;
+};
+int intern_column_source(const std::string& path, const std::string& field);
+// nullptr for 0 or an id this process never issued.
+const ColumnSource* column_source(int id);
 
 struct TupleFragment {
     int             area_slot = -1;

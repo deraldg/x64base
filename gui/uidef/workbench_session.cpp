@@ -54,6 +54,26 @@ xbase::XBaseEngine* engine = nullptr;
 std::atomic_bool session_active{false};
 // OutputRouter retains its console streambuf. Give it a process-lifetime sink,
 // not a per-request ostringstream whose address would dangle after completion.
+// One native command, routed the way the interactive shell routes it
+// (src/cli/shell.cpp ShellCommandRouteGuard): raw std::cout flows through the
+// OutputRouter for the command's duration, so router taps -- DO ... OUT,
+// SET ALTERNATE, REGRESSION LOG -- see the same full transcript as in the CLI.
+// Without it the Workbench captured raw std::cout directly and a DO ... OUT
+// file held only the routed messages (found by uidef_paths_test, 2026-12-15).
+struct RoutedCommand {
+    RoutedCommand() {
+        auto& router = cli::OutputRouter::instance();
+        router.begin_shell_command(false);
+        router.push_cout_redirect();
+    }
+    ~RoutedCommand() {
+        auto& router = cli::OutputRouter::instance();
+        router.pop_cout_redirect();
+        router.end_shell_command();
+    }
+    RoutedCommand(const RoutedCommand&) = delete;
+    RoutedCommand& operator=(const RoutedCommand&) = delete;
+};
 class CapturedOutput : public std::ostream {
     struct Buffer : std::streambuf {
         static constexpr std::size_t limit = 4 * 1024 * 1024;
@@ -136,7 +156,13 @@ struct WorkbenchSession::Impl {
         auto* previous_output = std::cout.rdbuf(host_output.rdbuf());
         auto* previous_errors = std::cerr.rdbuf(host_output.rdbuf());
         auto* previous_input = std::cin.rdbuf(host_input.rdbuf());
-        cli::OutputRouter::instance().set_wrap(false);
+        // SET WRAP OFF means "truncate at the console width" (cmd_set.cpp), and a
+        // GUI process has no console, so the router assumes 80 columns. WRAP ON
+        // with no paging writes text through unchanged; the Engine response
+        // control does its own wrapping. Before 2026-12-15 this was OFF and every
+        // routed line was cut at 80 characters.
+        const bool previous_wrap = cli::OutputRouter::instance().wrap_on();
+        cli::OutputRouter::instance().set_wrap(true);
         try {
             home = fs::temp_directory_path() / ("arctictalk-session-" +
                 std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
@@ -250,6 +276,7 @@ struct WorkbenchSession::Impl {
         std::cout.rdbuf(previous_output);
         std::cerr.rdbuf(previous_errors);
         std::cin.rdbuf(previous_input); std::cin.clear();
+        cli::OutputRouter::instance().set_wrap(previous_wrap);
         // Private data stays at the reported path for review. This service does
         // not recursively delete a directory in a shared development machine.
     }
@@ -296,7 +323,7 @@ struct WorkbenchSession::Impl {
         throw std::runtime_error("Workspace birth identity missing");
     }
     fs::path stage_definition(const std::string& payload) {
-        if (!is_workspace_definition(payload)) throw std::runtime_error("Choose a saved DTSHEMA 2 or DTSHEMA 3 definition.");
+        if (!is_workspace_definition(payload)) throw std::runtime_error("Choose a saved workspace definition (DTSCHEMA 4, or DTSHEMA 2/3).");
         // Exact selected bytes, never a second lookup by a possibly reused name.
         const auto file = home / ("catalog-definition-" + std::to_string(++image_sequence) + ".dtschema");
         if (fs::exists(file)) throw std::runtime_error("Private definition filename already exists.");
@@ -429,8 +456,13 @@ struct WorkbenchSession::Impl {
                 else if (op == "order") command = "SET ORDER " + (request.payload.empty() ? "NATURAL" : request.payload);
                 else if (op == "seek") {
                     if (request.payload.empty()) throw std::runtime_error("Enter a key expression.");
-                    if (request.payload.find_first_of(" \t") != std::string::npos)
-                        throw std::runtime_error("Native SEEK does not preserve keys containing spaces. Use a filter for this value.");
+                    // SEEK keeps a quoted key with spaces as one value (2026-12-15);
+                    // an unquoted one would split into field + value.
+                    const auto& key = request.payload;
+                    const bool quoted = key.size() >= 2 && ((key.front() == '\'' && key.back() == '\'') ||
+                        (key.front() == '"' && key.back() == '"') || (key.front() == '[' && key.back() == ']'));
+                    if (!quoted && key.find_first_of(" \t") != std::string::npos)
+                        throw std::runtime_error("Put a key containing spaces in quotes, for example 'Ada Lovelace'.");
                     command = "SEEK " + request.payload;
                 } else if (op == "deleted") command = request.enabled ? "SET DELETED OFF" : "SET DELETED ON";
                 else if (op == "append") command = "APPEND BLANK";
@@ -443,7 +475,7 @@ struct WorkbenchSession::Impl {
                 if (op == "delete" || op == "recall") area.gotoRec64(request.record);
                 const auto count = area.recCount64();
                 output << "> " << command << '\n';
-                (void)shell_execute_line(area, command);
+                { RoutedCommand routed; (void)shell_execute_line(area, command); }
                 if (!command_refusal.empty()) throw std::runtime_error(command_refusal);
                 if (op == "append" && area.recCount64() != count + 1) throw std::runtime_error("Append did not add one record; read Engine response.");
                 if (op == "recall" && area.isDeleted()) throw std::runtime_error("Recall did not clear the deletion; read Engine response.");
@@ -486,7 +518,7 @@ struct WorkbenchSession::Impl {
             }
             case Action::Command: {
                 output << "> " << request.name << '\n';
-                (void)shell_execute_line(engine->area(engine->currentArea()), request.name);
+                { RoutedCommand routed; (void)shell_execute_line(engine->area(engine->currentArea()), request.name); }
                 if (!command_refusal.empty()) throw std::runtime_error(command_refusal);
                 break;
             }
@@ -502,7 +534,7 @@ struct WorkbenchSession::Impl {
                 // native runner as DO, without expanding macros in the path.
                 output << "> DO \"" << text << "\"\n";
                 std::istringstream input("\"" + text + "\"");
-                cmd_DOTSCRIPT(engine->area(engine->currentArea()), input);
+                { RoutedCommand routed; cmd_DOTSCRIPT(engine->area(engine->currentArea()), input); }
                 if (!command_refusal.empty()) throw std::runtime_error(command_refusal);
                 break;
             }

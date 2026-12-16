@@ -29,6 +29,9 @@ its own branch `<agent>/<lane>` in its own worktree, pushes that branch and
 opens a PR into `development`; the owner merges. Do not push `development`.
 How: `docs/maintenance/AI_LANE_BRANCH_PR_WORKFLOW_V1.md`
 (`tools/git/New-LanePR.ps1`, `tools/git/Sync-Development.ps1`).
+When your PR needs another open PR merged first, put a line `Depends-on: #N`
+in its body (`New-LanePR.ps1 -DependsOn N`); the owner merges in the order
+`.\PR-Queue.ps1` prints (same doc, "Merge order: the PR queue").
 
 The durable contract is
 `docs/contracts/REPOSITORY_ROLE_AND_PROMOTION_CONTRACT_V1.md`. If an older

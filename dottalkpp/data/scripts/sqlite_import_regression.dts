@@ -1,0 +1,123 @@
+; ============================================================
+; IMPORTSQL FILE ... FORMAT SQLITE and DDL CREATE ... SEED SQLITE
+; (AIF-206 data formats lane, M3 step S3, 2026-12-16 PT; owner-approved
+; plan, rulings S-a..S-f)
+;
+; WHAT IS NEW. A third row reader: one SQLite table, opened READ-ONLY, read
+; in rowid order into the same text cells the JSON reader makes, so pass one
+; (every cell typed for its field before any row is written), the gates and
+; the one row writer are unchanged. Columns map to fields by name (normalized
+; as a CSV header); a column that matches no field is refused; a BLOB is
+; refused (S-b). NULL is NULL in a field declared NULL; into any other field
+; it is stored blank and counted (S-c). DDL CREATE ... SEED SQLITE <db>
+; TABLE <t> loads through it, with load.json naming the table and the
+; database's SHA-256.
+;
+; WHAT IS ASSERTED (SqliteImportV1):
+;   SI-T1  block: DDL SCHEMA writes the schema, SEED SQLITE loads 3 rows,
+;          IMPORT: OK, 1 NULL stored blank
+;   SI_T2..T8  values: 3 rows; "Person ID" -> PERSON_ID; UTF-8 and a quote
+;          survive; 12.5 kept; ISO date and datetime typed; 1/0 -> .T./.F.;
+;          a line break in a memo; NULL in a nullable field is NULL
+;   SI-T9  block: IMPORTSQL FILE ... FORMAT SQLITE from a VIEW into an open
+;          table whose fields are NOT declared NULL: "NULL stored as blank: 2"
+;   SI_T10 the view's 3 rows arrived; SI_T10B row 2's NULLs are blanks
+;   SI-T11 block: five refusals (BLOB value, a column with no field, an
+;          unknown table, a missing database, NULL AS with FORMAT SQLITE);
+;          the missing database no longer leaves the empty new table behind
+;   SI_T12 no refused table is left and the missing database was not created
+;
+; Disposable files in dbf/sandbox/sqlimport, removed with ERASE DIR at both
+; ends. Mints no catalog row.
+; ============================================================
+
+SET ECHO OFF
+STOP_ON_ERROR OFF
+
+WORKSPACE CLOSE ALL
+CLOSE ALL
+SQLITE CLOSE
+ERASE DIR dbf/sandbox/sqlimport CONFIRM
+SET PATH DBF dbf/sandbox/sqlimport
+SET PATH INDEXES indexes/sandbox
+SET PATH LMDB lmdb/sandbox
+
+FORMULA "SQLITE-IMPORT-REGRESSION-BEGIN"
+
+* The folder for the fixture database: DDL CREATE makes it (the CLI has no
+* MKDIR), with a throwaway table removed again by ERASE DIR at the end.
+SET PATH TMP dbf/sandbox/sqlimport
+DDL CREATE DBF X64 DIRSEED.dbf FROM json_rows.schema.json OVERWRITE
+SET PATH TMP tmp
+
+SQLITE OPEN dbf/sandbox/sqlimport/fx.sqlite
+SQLITE EXEC CREATE TABLE people("Person ID" INTEGER NOT NULL PRIMARY KEY, name VARCHAR(30), amt NUMERIC(10,2), born DATE, seen DATETIME, ok BOOLEAN, notes TEXT)
+SQLITE EXEC INSERT INTO people VALUES (1, 'caf' || char(233) || ' "q"', 12.50, '2001-02-03', '2009-01-01 10:20:30', 1, 'line one' || char(10) || 'line two')
+SQLITE EXEC INSERT INTO people VALUES (2, NULL, NULL, NULL, NULL, 0, NULL)
+SQLITE EXEC INSERT INTO people VALUES (3, 'Smith, Jane', 7, '1999-12-31', NULL, NULL, '')
+SQLITE EXEC CREATE VIEW v_people AS SELECT "Person ID", name, amt FROM people
+SQLITE EXEC CREATE TABLE has_blob("Person ID" INTEGER, notes BLOB)
+SQLITE EXEC INSERT INTO has_blob VALUES (1, x'00ff')
+SQLITE EXEC CREATE TABLE strict_people("Person ID" INTEGER NOT NULL, name VARCHAR(30) NOT NULL, amt NUMERIC(10,2) NOT NULL)
+SQLITE EXEC CREATE TABLE extra("Person ID" INTEGER, name VARCHAR(30), shoe INTEGER)
+SQLITE CLOSE
+
+SET PATH SCHEMAS dbf/sandbox/sqlimport
+SET PATH TMP dbf/sandbox/sqlimport
+FORMULA "SI-T1-BEGIN"
+DDL SCHEMA FROM SQLITE dbf/sandbox/sqlimport/fx.sqlite TABLE people TO people.schema.json
+DDL SCHEMA FROM SQLITE dbf/sandbox/sqlimport/fx.sqlite TABLE strict_people TO strict.schema.json
+DDL CREATE DBF X64 PEOPLE.dbf FROM people.schema.json OVERWRITE SEED SQLITE dbf/sandbox/sqlimport/fx.sqlite TABLE people EMIT SIDECARS
+FORMULA "SI-T1-END"
+SET PATH TMP tmp
+
+USE PEOPLE
+? "SI_T2_three_rows:" + (RECCOUNT() = 3)
+GOTO 1
+? "SI_T3_name_and_key:" + (PERSON_ID = 1 .AND. TRIM(name) = "caf" + CHR(195) + CHR(169) + ' "q"')
+? "SI_T4_decimal_kept:" + (amt = 12.5)
+? "SI_T5_dates_typed:" + (DTOS(born) = "20010203" .AND. .NOT. EMPTY(seen))
+? "SI_T6_booleans:" + (ok .AND. notes = "line one" + CHR(10) + "line two")
+GOTO 2
+? "SI_T7_null_is_null:" + (ISNULL(amt) .AND. ISNULL(born) .AND. .NOT. ok)
+GOTO 3
+? "SI_T8_text_with_comma:" + (TRIM(name) = "Smith, Jane" .AND. amt = 7 .AND. EMPTY(seen))
+CLOSE ALL
+
+* An existing table loaded by IMPORTSQL FILE, from a VIEW, into fields NOT
+* declared NULL: row 2's NULL name and NULL amt are stored blank (S-c).
+SET PATH SCHEMAS dbf/sandbox/sqlimport
+SET PATH TMP dbf/sandbox/sqlimport
+DDL CREATE DBF X64 VIEWED.dbf FROM strict.schema.json OVERWRITE
+SET PATH TMP tmp
+USE VIEWED
+FORMULA "SI-T9-BEGIN"
+IMPORTSQL FILE dbf/sandbox/sqlimport/fx.sqlite TO VIEWED FORMAT SQLITE TABLE v_people
+FORMULA "SI-T9-END"
+? "SI_T10_view_rows:" + (RECCOUNT() = 3)
+GOTO 2
+? "SI_T10B_null_stored_blank:" + (EMPTY(name) .AND. .NOT. ISNULL(name) .AND. .NOT. ISNULL(amt) .AND. PERSON_ID = 2)
+CLOSE ALL
+
+SET PATH TMP dbf/sandbox/sqlimport
+FORMULA "SI-T11-BEGIN"
+DDL CREATE DBF X64 BAD1.dbf FROM people.schema.json SEED SQLITE dbf/sandbox/sqlimport/fx.sqlite TABLE has_blob
+DDL CREATE DBF X64 BAD2.dbf FROM people.schema.json SEED SQLITE dbf/sandbox/sqlimport/fx.sqlite TABLE extra
+DDL CREATE DBF X64 BAD3.dbf FROM people.schema.json SEED SQLITE dbf/sandbox/sqlimport/fx.sqlite TABLE nope
+DDL CREATE DBF X64 BAD4.dbf FROM people.schema.json SEED SQLITE dbf/sandbox/sqlimport/missing.sqlite TABLE people
+DDL CREATE DBF X64 BAD5.dbf FROM people.schema.json OVERWRITE
+USE BAD5
+IMPORTSQL FILE dbf/sandbox/sqlimport/fx.sqlite TO BAD5 FORMAT SQLITE TABLE people NULL AS \N
+? "SI_T11B_null_as_refused:" + (RECCOUNT() = 0)
+CLOSE ALL
+FORMULA "SI-T11-END"
+SET PATH TMP tmp
+SET PATH SCHEMAS schemas
+
+? "SI_T12_refused_left_nothing:" + (.NOT. FILE("dbf/sandbox/sqlimport/BAD1.dbf") .AND. .NOT. FILE("dbf/sandbox/sqlimport/BAD2.dbf") .AND. .NOT. FILE("dbf/sandbox/sqlimport/BAD3.dbf") .AND. .NOT. FILE("dbf/sandbox/sqlimport/BAD4.dbf") .AND. .NOT. FILE("dbf/sandbox/sqlimport/missing.sqlite"))
+
+FORMULA "SQLITE-IMPORT-REGRESSION-END"
+
+WORKSPACE CLOSE ALL
+CLOSE ALL
+ERASE DIR dbf/sandbox/sqlimport CONFIRM

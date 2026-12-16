@@ -112,4 +112,33 @@ private:
     const void* prior_;
 };
 
+// ODBC 0.3.8 (AIF-177 MW1). UNICODE TEXT VALUES BESIDE THE SQL TEXT. A
+// SQL_C_WCHAR parameter holding a character above U+007F has no single byte
+// form: a C field stores the ANSI code page, a memo stores UTF-8, and the
+// driver cannot see which column a marker feeds. So, where a value is STORED
+// (an INSERT, an UPDATE's SET list), the driver puts
+// wide_text_token(prefix, i) in the SQL as a text literal and holds a
+// WideTextScope with both renderings; the store step picks by the target:
+// memo -> utf8, any other field -> ansi, or 22018 when !ansi_ok (a character
+// the code page cannot hold). A token that is not a column's whole value
+// (concatenated, compared) is refused 0A000. Without a scope (the CLI) no
+// token is recognised. The prefix carries a per-statement nonce.
+struct WideTextValue {
+    std::string utf8;
+    std::string ansi;
+    bool ansi_ok = false;
+};
+std::string wide_text_token(const std::string& prefix, std::size_t index);
+
+class WideTextScope {
+public:
+    WideTextScope(std::string prefix, std::vector<WideTextValue> values);
+    ~WideTextScope();
+    WideTextScope(const WideTextScope&) = delete;
+    WideTextScope& operator=(const WideTextScope&) = delete;
+
+private:
+    const void* prior_;
+};
+
 } // namespace sqlsel

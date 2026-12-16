@@ -17,8 +17,15 @@
 //   -> AUTH <member.key> <token>
 //   <- OK <display> | ERR <reason>          (must AUTH first)
 //   -> CHAT <text...>                        (requires chat.invoke)
-//   -> BBS READ <board.key>                  (requires bbs.read)
-//   -> BBS POST <board.key> <subject> :: <body>   (requires bbs.post)
+//   -> BBS BOARDS                            (requires bbs.read; AIF-191)
+//   -> BBS READ <board.key> [THREAD <id>] [LAST <n>]   (requires bbs.read)
+//        each post: #<id> thr=<t> at=<epoch> by=<member|system|unattributed> [closed] <body>
+//   -> BBS POST <board.key> <subject> :: <body>   (requires the board POSTPERM)
+//   -> BBS REPLY <post.id> :: <body>              (requires bbs.post; refused on a closed thread
+//                                                 or past the AIF-176 exchange cap)
+//   -> BBS CLOSE <thread.id>                      (thread opener or owner)
+//   -> CONCH TAKE|RENEW|RELEASE|WAIT|LEAVE|STATUS|QUEUE|BREAK ...   (AIF-195; conch.take /
+//      bbs.read / conch.break; BREAK is owner only. See include/bbs/conch_lease.hpp)
 //   -> QUIT                                  (close connection)
 //   -> SHUTDOWN                              (owner only; stops the server)
 //
@@ -41,6 +48,7 @@
 
 #include "bbs/bbs_server.hpp"
 #include "bbs/bbs_store.hpp"
+#include "bbs/conch_lease.hpp"            // AIF-195: the conch lease lock
 #include "identity/identity_admin.hpp"
 #include "identity/identity_bootstrap.hpp"     // find_member_by_key, identity_store
 #include "selfdoc/event_record.hpp"            // M5: runtime->doc intake
@@ -241,22 +249,88 @@ std::uint64_t current_member_id(int& kind_out) {
     return id;
 }
 
+// Member key for a post's author id; the engine's own guard posts are "system".
+std::string author_label(const Post& p) {
+    if (p.kind == 4) return "system";
+    if (p.author_id == 0) return "unattributed";
+    for (const auto& m : dottalk::identity::identity_store().members)
+        if (m.id.value() == p.author_id) return m.key;
+    return "member#" + std::to_string(p.author_id);
+}
+
+std::uint64_t thread_opener(const std::string& dir, std::uint64_t tid) {
+    // read_board needs a board key; walk the boards rather than add a store API for one lookup.
+    std::vector<dottalk::bbs::Board> boards; std::string err;
+    if (!dottalk::bbs::list_boards(dir, boards, err)) return 0;
+    for (const auto& b : boards) {
+        std::vector<Thread> th; std::vector<Post> po;
+        if (!read_board(dir, b.bkey, tid, 0, th, po, err)) continue;
+        for (const auto& t : th) if (t.id == tid) return t.opened_by;
+    }
+    return 0;
+}
+
 void do_bbs(socket_t s, std::istringstream& iss) {
     std::string op; iss >> op;
     for (auto& c : op) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
     const std::string dir = dottalk::bbs::default_bbs_dir();
     std::string err;
-    if (op == "READ") {
+    if (op == "BOARDS") {
+        // AIF-191: a remote client has no store of its own to list, so the board list crosses
+        // the wire too.  <board.key> post=<perm> <name>
         if (!require(s, "bbs.read")) return;
-        std::string board; iss >> board;
-        std::vector<Thread> th; std::vector<Post> po;
-        if (!read_board(dir, board, std::nullopt, 0, th, po, err)) { send_line(s, "ERR " + err); send_line(s, "."); return; }
+        std::vector<Board> boards;
+        if (!list_boards(dir, boards, err)) { send_line(s, "ERR " + err); send_line(s, "."); return; }
         send_line(s, "OK");
-        // AIF-075: mark pre-fix author-zero posts as unattributed history over the wire too, so a
-        // client can never mistake them for authenticated authorship. Non-destructive.
-        for (const auto& p : po)
-            send_line(s, "#" + std::to_string(p.id) + (p.author_id == 0 ? " [unattributed history] " : " ") + p.body);
+        for (const auto& b : boards)
+            send_line(s, b.bkey + " post=" + (b.postperm.empty() ? std::string("bbs.post") : b.postperm) + " " + b.name);
         send_line(s, ".");
+    } else if (op == "READ") {
+        if (!require(s, "bbs.read")) return;
+        // AIF-176: READ <board> [THREAD <id>] [LAST <n>], and every line now says which
+        // thread, when and WHO -- a turn-based client cannot tell whose move it is otherwise,
+        // and a body that claims an author proves nothing.
+        //   #<id> thr=<thread> at=<epoch> by=<member.key|system|unattributed> [closed] <body>
+        std::string board; iss >> board;
+        std::optional<std::uint64_t> thread; std::uint64_t last = 0;
+        std::string kw;
+        while (iss >> kw) {
+            for (auto& c : kw) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+            if (kw == "THREAD") { std::uint64_t v = 0; iss >> v; thread = v; }
+            else if (kw == "LAST") { iss >> last; }
+        }
+        std::vector<Thread> th; std::vector<Post> po;
+        if (!read_board(dir, board, thread, last, th, po, err)) { send_line(s, "ERR " + err); send_line(s, "."); return; }
+        send_line(s, "OK");
+        for (const auto& p : po) {
+            bool closed = false;
+            for (const auto& t : th) if (t.id == p.thread_id) { closed = (t.state == 2); break; }
+            send_line(s, "#" + std::to_string(p.id) + " thr=" + std::to_string(p.thread_id) +
+                         " at=" + std::to_string(p.post_at) + " by=" + author_label(p) +
+                         (closed ? " [closed]" : "") + " " + p.body);
+        }
+        send_line(s, ".");
+    } else if (op == "REPLY") {
+        // AIF-176: REPLY <post.id> :: <body>. Same permission as the CLI (bbs.post); the
+        // store refuses a closed thread and enforces the exchange cap.
+        std::uint64_t parent = 0; iss >> parent;
+        std::string rest; std::getline(iss, rest);
+        auto sep = rest.find(":: ");
+        if (parent == 0 || sep == std::string::npos) { send_line(s, "ERR REPLY needs: <post.id> :: <body>"); send_line(s, "."); return; }
+        if (!require(s, "bbs.post")) return;
+        int kind = 0; std::uint64_t author = current_member_id(kind);
+        std::uint64_t pid = 0;
+        if (!reply_to(dir, parent, rest.substr(sep + 3), author, kind, pid, err)) { send_line(s, "ERR " + err); send_line(s, "."); return; }
+        send_line(s, "OK replied #" + std::to_string(pid)); send_line(s, ".");
+    } else if (op == "CLOSE") {
+        // AIF-176: CLOSE <thread.id> -- the thread's opener or the owner may end it.
+        std::uint64_t tid = 0; iss >> tid;
+        if (tid == 0) { send_line(s, "ERR CLOSE needs: <thread.id>"); send_line(s, "."); return; }
+        int kind = 0; const std::uint64_t me = current_member_id(kind);
+        if (!dottalk::identity::is_owner_member(dottalk::identity::acting_member_key()) &&
+            thread_opener(dir, tid) != me) { send_line(s, "ERR CLOSE is for the thread's opener or the owner"); send_line(s, "."); return; }
+        if (!close_thread(dir, tid, err)) { send_line(s, "ERR " + err); send_line(s, "."); return; }
+        send_line(s, "OK closed thread " + std::to_string(tid)); send_line(s, ".");
     } else if (op == "POST") {
         std::string board; iss >> board;
         std::string rest; std::getline(iss, rest);
@@ -277,20 +351,65 @@ void do_bbs(socket_t s, std::istringstream& iss) {
         if (!post_new(dir, board, subject, body, author, kind, pid, err)) { send_line(s, "ERR " + err); send_line(s, "."); return; }
         send_line(s, "OK posted #" + std::to_string(pid)); send_line(s, ".");
     } else {
-        send_line(s, "ERR BBS READ|POST"); send_line(s, ".");
+        send_line(s, "ERR BBS BOARDS|READ|POST|REPLY|CLOSE"); send_line(s, ".");
     }
+}
+
+// ---- CONCH: the lease lock (AIF-195, slice C1) ----
+// The permission is checked HERE, before the board sees the line (ruling C-i): the address is
+// never the gate, because tailscale serve forwards tailnet clients to 127.0.0.1. BREAK needs
+// conch.break AND the owner member (ruling C-l). The board itself never blocks (C-f).
+void do_conch(socket_t s, std::istringstream& iss) {
+    std::string rest; std::getline(iss, rest);
+    std::istringstream peek(rest); std::string op; peek >> op;
+    for (auto& c : op) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+    const std::string perm = dottalk::bbs::conch::required_perm(op);
+    if (!perm.empty() && !require(s, perm.c_str())) return;
+    const std::string member = dottalk::identity::acting_member_key();
+    if (op == "BREAK" && !dottalk::identity::is_owner_member(member)) {
+        send_line(s, "ERR CONCH BREAK is owner-only"); send_line(s, "."); return;
+    }
+    for (std::string ln : dottalk::bbs::conch::daemon_board().handle(member, rest)) {
+        if (ln == ".") ln = " .";
+        send_line(s, ln);
+    }
+    send_line(s, ".");
 }
 
 // ---- handle one authenticated connection; returns true if server should shut down ----
 bool handle_conn(socket_t s, const std::string& model, const std::string& operator_key) {
     bool shutdown = false;
-    // 1) AUTH gate -- must be first line.
+    // 0) See the catalog as it is on disk NOW (AIF-191). The CLI shares this store and writes
+    //    it directly (USER INVITE / PASSWD / ADD); without this the daemon answers from the copy
+    //    it booted with, and its own write (SETUP) would put that stale copy back on disk.
+    //    A failed reload keeps the store we have; the reason goes to the daemon log.
+    {
+        std::string rerr;
+        if (!dottalk::identity::reload_identity_store(rerr))
+            print_info("BBS", "identity reload skipped: " + rerr);
+    }
+    // 1) AUTH gate -- must be first line. The one other first line is SETUP (AIF-191).
     std::string line;
     if (!recv_line(s, line)) return false;
     {
         std::istringstream iss(line); std::string cmd, member, token;
         iss >> cmd >> member >> token;
         for (auto& c : cmd) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+        if (cmd == "SETUP") {
+            // SETUP <member> <setup-code> <new-password>: redeem a USER INVITE code from a remote
+            // client and store the member's own password in one step, then close. It never logs
+            // in; the client reconnects with AUTH. Neither secret is logged.
+            std::string pw, extra; iss >> pw;
+            if (member.empty() || token.empty() || pw.empty() || (iss >> extra)) {
+                send_line(s, "ERR SETUP <member> <setup-code> <new-password> (no spaces in the password)"); send_line(s, ".");
+                return false;
+            }
+            const dottalk::identity::AdminResult r = dottalk::identity::redeem_invite(member, token, pw);
+            send_line(s, (r.ok ? "OK " : "ERR ") + r.message); send_line(s, ".");
+            dottalk::selfdoc::record_event("runtime", "bbs_serve_setup", member,
+                r.ok ? "setup code redeemed over the socket" : "setup refused over the socket", {});
+            return false;
+        }
         if (cmd != "AUTH" || member.empty() || token.empty()) { send_line(s, "ERR AUTH <member> <token> required first"); send_line(s, "."); return false; }
         dottalk::identity::AdminResult r = dottalk::identity::login(member, token,
             dottalk::identity::LoginChannel::Socket);   // Argon2id verify (M3); never bootstrap (AIF-179)
@@ -304,6 +423,7 @@ bool handle_conn(socket_t s, const std::string& model, const std::string& operat
         if (U == "QUIT" || U.empty()) break;
         if (U == "CHAT")  { std::string text; std::getline(iss, text); if (!text.empty() && text[0]==' ') text.erase(0,1); do_chat(s, model, text); }
         else if (U == "BBS") { do_bbs(s, iss); }
+        else if (U == "CONCH") { do_conch(s, iss); }
         else if (U == "SHUTDOWN") {
             if (dottalk::identity::is_owner_member(dottalk::identity::acting_member_key())) { send_line(s, "OK shutting down"); send_line(s, "."); shutdown = true; break; }
             send_line(s, "ERR SHUTDOWN is owner-only"); send_line(s, ".");

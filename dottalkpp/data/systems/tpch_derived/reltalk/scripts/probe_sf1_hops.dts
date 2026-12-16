@@ -1,0 +1,86 @@
+* probe_sf1_hops.dts -- time single RelTalk hops on the SF1 tables (read-only; nothing is written).
+* Run from the data root with the tag engine: <engine> --script <this file>.
+* A relation hop scans its child from the top until the key matches (enum: to the end), so these
+* times are the per-hop cost that every RelTalk join at SF1 pays per parent row.
+SET TALK OFF
+SET PATH DBF systems/tpch_derived/sf1/dbf
+SET PATH INDEXES systems/tpch_derived/sf1/indexes
+SET PATH LMDB systems/tpch_derived/sf1/lmdb
+REL SCANLIMIT 7000000
+* P0 baseline: one plain sequential pass over lineitem (COUNT FOR, natural order).
+SELECT 1
+USE lineitem
+SET ORDER TO 0
+? "T@P0_seq_lineitem_count_a " + STR(SECONDS(),14,3)
+COUNT FOR l_quantity > 100
+? "T@P0_seq_lineitem_count_b " + STR(SECONDS(),14,3)
+CLOSE ALL
+* P1: REL ENUM one order -> its lineitems (enumeration reads the whole child: 6,001,215 rows).
+SELECT 1
+USE orders
+SELECT 2
+USE lineitem
+SELECT 1
+REL ADD orders lineitem ON o_orderkey TO l_orderkey
+GO TOP
+? "T@P1_enum_order_to_lineitem_run1_a " + STR(SECONDS(),14,3)
+REL ENUM lineitem TUPLE orders.o_orderkey, lineitem.l_linenumber
+? "T@P1_enum_order_to_lineitem_run1_b " + STR(SECONDS(),14,3)
+? "T@P1_enum_order_to_lineitem_run2_a " + STR(SECONDS(),14,3)
+REL ENUM lineitem TUPLE orders.o_orderkey, lineitem.l_linenumber
+? "T@P1_enum_order_to_lineitem_run2_b " + STR(SECONDS(),14,3)
+REL CLEAR ALL
+CLOSE ALL
+* P2: lineitem -> orders, first match (a lookup). Early, middle and late keys.
+SELECT 1
+USE lineitem
+SET ORDER TO 0
+SELECT 2
+USE orders
+SELECT 1
+REL ADD lineitem orders ON l_orderkey TO o_orderkey
+GO 1
+? "T@P2_lookup_lineitem_to_orders_early_a " + STR(SECONDS(),14,3)
+REL REFRESH
+? "T@P2_lookup_lineitem_to_orders_early_b " + STR(SECONDS(),14,3)
+GO 3000000
+? "T@P2_lookup_lineitem_to_orders_middle_a " + STR(SECONDS(),14,3)
+REL REFRESH
+? "T@P2_lookup_lineitem_to_orders_middle_b " + STR(SECONDS(),14,3)
+GO BOTTOM
+? "T@P2_lookup_lineitem_to_orders_late_a " + STR(SECONDS(),14,3)
+REL REFRESH
+? "T@P2_lookup_lineitem_to_orders_late_b " + STR(SECONDS(),14,3)
+? "T@P2_lookup_lineitem_to_orders_late_run2_a " + STR(SECONDS(),14,3)
+REL REFRESH
+? "T@P2_lookup_lineitem_to_orders_late_run2_b " + STR(SECONDS(),14,3)
+REL CLEAR ALL
+CLOSE ALL
+* P3: REL ENUM one customer -> its orders (whole child: 1,500,000 rows).
+SELECT 1
+USE customer
+SELECT 2
+USE orders
+SELECT 1
+REL ADD customer orders ON c_custkey TO o_custkey
+GO TOP
+? "T@P3_enum_customer_to_orders_a " + STR(SECONDS(),14,3)
+REL ENUM orders TUPLE customer.c_custkey, orders.o_orderkey
+? "T@P3_enum_customer_to_orders_b " + STR(SECONDS(),14,3)
+REL CLEAR ALL
+CLOSE ALL
+* P4: partsupp -> part, first match, late key (part has 200,000 rows).
+SELECT 1
+USE partsupp
+SET ORDER TO 0
+SELECT 2
+USE part
+SELECT 1
+REL ADD partsupp part ON ps_partkey TO p_partkey
+GO BOTTOM
+? "T@P4_lookup_partsupp_to_part_late_a " + STR(SECONDS(),14,3)
+REL REFRESH
+? "T@P4_lookup_partsupp_to_part_late_b " + STR(SECONDS(),14,3)
+REL CLEAR ALL
+CLOSE ALL
+? "T@END 0"

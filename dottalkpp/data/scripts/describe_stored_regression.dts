@@ -1,0 +1,126 @@
+; ============================================================
+; DESCRIBE_STORED -- SELF-DESCRIBING OBJECTS, PHASE D2 (2026-12-14)
+;
+; WHY THIS EXISTS. D2 lets a database store display properties (caption,
+; message key, format, align, width, hidden, help) and named display DOMAINS,
+; written from the DDL schema file and reported by DESCRIBE with provenance.
+; Storage is per DATABASE, like the AIF-184 rule catalog: schemas/SYSDISPFLD
+; (one row per table field) and schemas/SYSDISPDOM (domains), supersede chain
+; (ACTIVE=F on the old row, new row appended) under a table FLOCK.
+; Design: SELF_DESCRIBING_OBJECTS_DESCRIBE_SCOPING_V1 (rulings D-a..D-l).
+;
+; WHAT IS ASSERTED. DescribeStoredV1 grades:
+;   DSS-T1  DDL CREATE DBF stores the schema's display blocks and domain.
+;   DSS-T2  DESCRIBE shows them: stored caption, domain hints (format, align,
+;           width) tagged domain:MONEY, hidden, and the domain name.
+;   DSS-T3  the JSON carries the same with provenance and the msgid.
+;   DSS-T4  DDL DISPLAY re-run on the same schema changes nothing.
+;   DSS-T5  a child database's table resolves the parent's domain MONEY; its
+;           own stored width (12) beats the domain's (10).
+;   DSS-T6  a misspelled display key is refused by name and nothing is stored;
+;           DESCRIBE still shows the earlier caption.
+;   DSS-T7  AS TABLE writes one row per field and refuses to overwrite.
+;   DSS-T8  DDL VALIDATE catches the same misspelled key with the writer's own
+;           rules (the good schema validates OK).
+;   DSS-T9  FIELDS CAPTIONS adds the stored caption per field, "-" where none
+;           is stored (2026-12-14); plain FIELDS text is FIELD_REPORTS' job.
+;
+; Fixture database systems/describe_fixture (+ child/). Tables and catalogs are
+; erased at both ends; only README, schema files and .gitkeep are tracked.
+; ============================================================
+SET ECHO OFF
+STOP_ON_ERROR OFF
+
+WORKSPACE CLOSE ALL
+SET PATH DBF systems/describe_fixture/schemas
+ERASE SYSDISPDOM CONFIRM
+ERASE SYSDISPFLD CONFIRM
+SET PATH DBF systems/describe_fixture/child/schemas
+ERASE SYSDISPDOM CONFIRM
+ERASE SYSDISPFLD CONFIRM
+SET PATH DBF systems/describe_fixture/child/dbf
+SET PATH INDEXES systems/describe_fixture/child/dbf
+SET PATH LMDB systems/describe_fixture/child/dbf
+ERASE DSCKID CONFIRM
+SET PATH DBF systems/describe_fixture/dbf
+SET PATH INDEXES systems/describe_fixture/dbf
+SET PATH LMDB systems/describe_fixture/dbf
+ERASE DSCDOM CONFIRM
+ERASE DSCOUT CONFIRM
+
+FORMULA "DESCRIBE-STORED-BEGIN"
+
+FORMULA "DSS-T1-BEGIN"
+DDL CREATE DBF X64 ../systems/describe_fixture/dbf/DSCDOM.dbf FROM systems/describe_fixture/DSCDOM.schema.json
+FORMULA "DSS-T1-END"
+
+SELECT 1
+USE DSCDOM
+
+FORMULA "DSS-T2-BEGIN"
+DESCRIBE
+FORMULA "DSS-T2-END"
+
+FORMULA "DSS-T9-BEGIN"
+FIELDS CAPTIONS
+FORMULA "DSS-T9-END"
+
+FORMULA "DSS-T3-BEGIN"
+DESCRIBE DSCDOM AS JSON
+FORMULA "DSS-T3-END"
+
+FORMULA "DSS-T4-BEGIN"
+DDL DISPLAY FROM systems/describe_fixture/DSCDOM.schema.json TO ../systems/describe_fixture/dbf/DSCDOM.dbf
+FORMULA "DSS-T4-END"
+
+SET PATH DBF systems/describe_fixture/child/dbf
+SET PATH INDEXES systems/describe_fixture/child/dbf
+SET PATH LMDB systems/describe_fixture/child/dbf
+DDL CREATE DBF X64 ../systems/describe_fixture/child/dbf/DSCKID.dbf FROM systems/describe_fixture/DSCKID.schema.json
+SELECT 2
+USE DSCKID
+
+FORMULA "DSS-T5-BEGIN"
+DESCRIBE
+FORMULA "DSS-T5-END"
+
+SELECT 1
+FORMULA "DSS-T6-BEGIN"
+DDL DISPLAY FROM systems/describe_fixture/DSCBAD.schema.json TO ../systems/describe_fixture/dbf/DSCDOM.dbf
+DESCRIBE
+FORMULA "DSS-T6-END"
+
+SET PATH DBF systems/describe_fixture/dbf
+SET PATH INDEXES systems/describe_fixture/dbf
+SET PATH LMDB systems/describe_fixture/dbf
+FORMULA "DSS-T7-BEGIN"
+DESCRIBE DSCDOM AS TABLE ../systems/describe_fixture/dbf/DSCOUT
+DESCRIBE DSCDOM AS TABLE ../systems/describe_fixture/dbf/DSCOUT
+SELECT 3
+USE DSCOUT
+SMARTLIST FIELD_NAME,CAPTION,CAPT_PROV,FMT_PROV,DOM_NAME
+FORMULA "DSS-T7-END"
+
+FORMULA "DSS-T8-BEGIN"
+DDL VALIDATE systems/describe_fixture/DSCDOM.schema.json USING ../../src/cli/schema_json_v1.schema.json
+DDL VALIDATE systems/describe_fixture/DSCBAD.schema.json USING ../../src/cli/schema_json_v1.schema.json
+FORMULA "DSS-T8-END"
+
+FORMULA "DESCRIBE-STORED-END"
+
+WORKSPACE CLOSE ALL
+SET PATH DBF systems/describe_fixture/schemas
+ERASE SYSDISPDOM CONFIRM
+ERASE SYSDISPFLD CONFIRM
+SET PATH DBF systems/describe_fixture/child/schemas
+ERASE SYSDISPDOM CONFIRM
+ERASE SYSDISPFLD CONFIRM
+SET PATH DBF systems/describe_fixture/child/dbf
+SET PATH INDEXES systems/describe_fixture/child/dbf
+SET PATH LMDB systems/describe_fixture/child/dbf
+ERASE DSCKID CONFIRM
+SET PATH DBF systems/describe_fixture/dbf
+SET PATH INDEXES systems/describe_fixture/dbf
+SET PATH LMDB systems/describe_fixture/dbf
+ERASE DSCDOM CONFIRM
+ERASE DSCOUT CONFIRM

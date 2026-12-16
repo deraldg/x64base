@@ -1,0 +1,29 @@
+AIF-201 self-describing objects, phase U4 (GUI snapshot applies stored hints) -- cloud proof
+Date: 2026-12-14 PT. Platform: Linux cloud container, g++ Release, LMDB index
+mode, DOTTALK_WITH_GUI=ON (dottalk_gui_core; no wxWidgets in the container).
+Owner rulings U-a..U-h approved 2026-12-14.
+
+1. dottalk_gui_core and dottalkpp build. The core now compiles
+   src/cli/display_catalog_read.cpp and src/cli/rule_catalog.cpp (the U3
+   reader); nothing else from the CLI.
+2. Probe (scratch program linking libdottalk_gui_core.a + xbase/memo/xindex
+   + liblmdb, the dottalk_wb link set), on systems/describe_fixture DSCDOM
+   built by DDL CREATE from DSCDOM.schema.json with one row:
+     NAME   cap=Customer name  msgid=dsc.customer_name  prov ... stored
+     PRICE  cap=Price w=10 al=right fmt=999,999.99 help=An amount in dollars
+            prov=domain:MONEY domain:MONEY stored
+     SECRET hidden=1
+     ID     derived only (no stored row)
+     row: [1234.50] -> display [  1,234.50]   (format applied via
+          RecordView::formatted / cli::picture); other cells unchanged.
+   Fixture erased afterwards (REGRESSION RUN DESCRIBE_STORED erases at both
+   ends; dbf/ and schemas/ empty after).
+3. DESCRIBE_STORED, DESCRIBE, TRANSFORM_PICTURE: PASS.
+4. dottalk_gui_core_async_smoke: FAIL "identity and position are still the
+   same number wearing two names" -- identical on the base build
+   (build-gui-base, development without this change): pre-existing, not U4.
+
+NOT CLAIMED: no renderer reads the new TableColumn fields or
+TableRow::display_values yet (the wx frame still shows values); a GUI-side
+regression for the snapshot (no GUI in a script run). Windows (MSVC) is the
+authority.

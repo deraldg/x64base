@@ -104,16 +104,16 @@ bool open(const std::string& path, CDXHandle*& out)
         hdr.flags = 0;
 
         // Put tagdir at end for now. Start with header + TableBind block.
-        hdr.tagdir_offset = sizeof(CDXHeader) + sizeof(TableBind);
+        hdr.tagdir_offset = disk::kCDXHeaderSize + disk::kTableBindSize;
         hdr.tag_count = 0;
 
         // Write header
         h->io().seekp(0, std::ios::beg);
-        h->io().write(reinterpret_cast<const char*>(&hdr), sizeof(hdr));
+        disk::write(h->io(), hdr);
 
         // Write TableBind (page 1)
         TableBind bind{};
-        h->io().write(reinterpret_cast<const char*>(&bind), sizeof(bind));
+        disk::write(h->io(), bind);
 
         // Write empty tagdir (nothing)
         h->io().flush();
@@ -140,8 +140,7 @@ bool read_header(CDXHandle* h, CDXHeader& hdr)
     if (!h || !h->is_open()) return false;
     h->io().clear();
     h->io().seekg(0, std::ios::beg);
-    h->io().read(reinterpret_cast<char*>(&hdr), sizeof(hdr));
-    if (!h->io().good()) return false;
+    if (!disk::read(h->io(), hdr)) return false;
 
     if (hdr.magic != CDX_MAGIC) return false;
     if (hdr.version != CDX_VERSION) return false;
@@ -167,7 +166,7 @@ bool flush_header(CDXHandle* h, const CDXHeader& hdr)
     if (!h || !h->is_open()) return false;
     h->io().clear();
     h->io().seekp(0, std::ios::beg);
-    h->io().write(reinterpret_cast<const char*>(&hdr), sizeof(hdr));
+    disk::write(h->io(), hdr);
     h->io().flush();
     return h->io().good();
 }
@@ -183,17 +182,16 @@ bool read_table_bind(CDXHandle* h, TableBind& out)
 {
     if (!h || !h->is_open()) return false;
     h->io().clear();
-    h->io().seekg(sizeof(CDXHeader), std::ios::beg);
-    h->io().read(reinterpret_cast<char*>(&out), sizeof(out));
-    return h->io().good();
+    h->io().seekg(static_cast<std::streamoff>(disk::kCDXHeaderSize), std::ios::beg);
+    return disk::read(h->io(), out);
 }
 
 bool write_table_bind(CDXHandle* h, const TableBind& in)
 {
     if (!h || !h->is_open()) return false;
     h->io().clear();
-    h->io().seekp(sizeof(CDXHeader), std::ios::beg);
-    h->io().write(reinterpret_cast<const char*>(&in), sizeof(in));
+    h->io().seekp(static_cast<std::streamoff>(disk::kCDXHeaderSize), std::ios::beg);
+    disk::write(h->io(), in);
     h->io().flush();
     return h->io().good();
 }
@@ -249,8 +247,7 @@ bool read_tagdir(CDXHandle* h, std::vector<TagInfo>& out)
 
     for (std::uint32_t i = 0; i < hdr.tag_count; ++i) {
         TagDirEntry e{};
-        h->io().read(reinterpret_cast<char*>(&e), sizeof(e));
-        if (!h->io().good()) return false;
+        if (!disk::read(h->io(), e)) return false;
         out.emplace_back(to_taginfo(e));
     }
     return true;
@@ -270,8 +267,7 @@ bool write_tagdir(CDXHandle* h, const std::vector<TagInfo>& tags)
 
     for (const auto& t : tags) {
         TagDirEntry e = to_entry(t);
-        h->io().write(reinterpret_cast<const char*>(&e), sizeof(e));
-        if (!h->io().good()) return false;
+        if (!disk::write(h->io(), e)) return false;
     }
 
     hdr.tagdir_offset = off;

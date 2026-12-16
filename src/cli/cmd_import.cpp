@@ -38,7 +38,7 @@
 //   appends rows and writes nothing.
 //   The first CSV row is interpreted as headers.
 //   Headers are mapped to current table fields case-insensitively.
-//   Each data row appends a blank record, sets mapped fields, and writes the record.
+//   Each data row appends a record with the mapped fields set.
 //   Unmapped CSV columns are ignored.
 //   EVERY VALUE IS CHECKED BEFORE ANY ROW IS APPENDED (2026-12-08). Each
 //   mapped, non-empty cell goes through the same type gate REPLACE uses; one
@@ -52,6 +52,14 @@
 //   rows were missing from the order (COUNT under it stayed short and SEEK
 //   missed them). A row that cannot be placed marks the order stale and
 //   prints a WARNING naming the rebuild. Graded by REGRESSION IMPORT_INDEX.
+//   THE FILE IS READ TWICE, NOT HELD (2026-12-15, ruling B-g). Pass one
+//   checks every row; pass two reads the file again and writes. Memory no
+//   longer grows with the file. A row that fails the gate only in pass two
+//   (the file changed between passes) stops the import there and says so.
+//   ROWS GO THROUGH THE SHARED ROW WRITER (cli/bulk_rows.hpp, 2026-12-15).
+//   With no memo field and no attached index they are written in bulk;
+//   otherwise row by row, storing memo text and keeping the index current as
+//   before. DOTTALK_BULK=0 forces the row-by-row path. Same bytes either way.
 //   IMPORT mutates table data by appending records.
 //
 // risk:
@@ -77,6 +85,7 @@
 #include "xbase.hpp"
 #include "cli/rule_catalog.hpp"
 #include "cli/append_fence.hpp"
+#include "cli/bulk_rows.hpp"
 #include "cli/import_index.hpp"
 #include "cli/table_state.hpp"
 #include "workarea_util.hpp"
@@ -187,7 +196,7 @@ void cmd_IMPORT(DbArea& a, std::istringstream& iss) {
     //
     // Taken HERE rather than per row for two reasons. A refusal stops the FIRST
     // row instead of leaving a partial import behind, and the per-row
-    // append_fenced() calls below BORROW this fence rather than taking N locks:
+    // append_fenced() calls below (per-row path) BORROW this fence rather than taking N locks:
     // try_lock_table is re-entrant for its own process, and cli::fence::TableFence
     // releases only what it actually acquired.
     cli::fence::TableFence import_fence(a);
@@ -199,17 +208,11 @@ void cmd_IMPORT(DbArea& a, std::istringstream& iss) {
     // OI-077: one field-rule snapshot for the whole import (rule_catalog.hpp).
     dottalk::constraints::rules::SnapshotScope rule_snapshot;
 
-    // PASS ONE: read and check every row before the first append (2026-12-08).
-    // A refusal leaves the table exactly as it was -- stricter than VFP's
-    // APPEND FROM, which keeps the rows written before the bad one.
-    std::vector<std::vector<std::string>> rows;
-    while (csv::read_record(in, record)) {
-        auto cols = split_import_csv_record(record, false);
-        if (cols.empty()) continue;
-        rows.push_back(std::move(cols));
-    }
-    for (std::size_t r = 0; r < rows.size(); ++r) {
-        auto& cols = rows[r];
+    // ONE GATE FOR BOTH PASSES. Each mapped, non-empty cell goes through the
+    // same type gate REPLACE uses and is replaced by its normalized form; an
+    // empty cell stores a blank. Returns false with the refusal line printed.
+    auto gate_row = [&](std::vector<std::string>& cols, std::size_t data_row,
+                        const char* tail) -> bool {
         for (std::size_t c = 0; c < cols.size() && c < col2fld.size(); ++c) {
             const int fi = col2fld[c];
             if (fi <= 0) continue;
@@ -230,51 +233,108 @@ void cmd_IMPORT(DbArea& a, std::istringstream& iss) {
                       std::to_string(fd.length) + "," + std::to_string(fd.decimals) + ")";
             }
             cli::cmdout::print_line(
-                "IMPORT: refused -- data row " + std::to_string(r + 1) + ", column " +
+                "IMPORT: refused -- data row " + std::to_string(data_row) + ", column " +
                 std::to_string(c + 1) + " (" + textio::trim(fd.name) + "): " + why +
-                ": \"" + cols[c] + "\". Nothing was imported.");
-            return;
+                ": \"" + cols[c] + "\". " + tail);
+            return false;
         }
+        return true;
+    };
+
+    // PASS ONE: read and check every row before the first append (2026-12-08).
+    // A refusal leaves the table exactly as it was -- stricter than VFP's
+    // APPEND FROM, which keeps the rows written before the bad one.
+    //
+    // STREAMED, NOT HELD (ruling B-g, 2026-12-14). Pass one used to keep every
+    // parsed row in memory for pass two, so memory grew with the file. Now it
+    // only checks; pass two reads the file again from the start and gates each
+    // row a second time. The gate is deterministic, so the second answer is
+    // the first one. The table fence is held across both passes.
+    std::size_t data_rows = 0;
+    while (csv::read_record(in, record)) {
+        auto cols = split_import_csv_record(record, false);
+        if (cols.empty()) continue;
+        ++data_rows;
+        if (!gate_row(cols, data_rows, "Nothing was imported.")) return;
+    }
+    in.clear();
+    in.seekg(0, std::ios::beg);
+    if (!in || !csv::read_record(in, record)) {
+        cli::cmdout::print_line("IMPORT: could not re-read " + csvfile +
+                                " for the write pass. Nothing was imported.");
+        return;
     }
 
-    // PASS TWO: append. Every value already passed the gate.
-    int imported = 0;
-    int index_misses = 0;
-    for (const auto& cols : rows) {
-        if (!cli::fence::append_fenced(a)) {
+    // PASS TWO: append through the shared row writer (cli/bulk_rows.hpp).
+    // Bulk when the table has no memo field and no attached index; otherwise
+    // the per-row path, which stores memo text and keeps the index current
+    // exactly as before. DOTTALK_BULK=0 forces the per-row path.
+    const std::uint64_t before = a.recCount64();
+    cli::bulk::Options sink_opts;
+    sink_opts.writes_memo_payloads = true;
+    sink_opts.per_row_append = [](DbArea& area) { return cli::fence::append_fenced(area) != 0; };
+    // The raw append and writeCurrent() run no index hooks; put each row's
+    // keys into every attached tag (cli/import_index.hpp, 2026-12-08).
+    sink_opts.per_row_after_write = [](DbArea& area) { return cli::importidx::index_appended_row(area); };
+    cli::bulk::RowSink sink(a, std::move(sink_opts));
+    const bool bulk = sink.path() == cli::bulk::Path::Bulk;
+    if (!sink.ok()) {
+        cli::cmdout::print_message(dottalk::helpdata::MessageId::ImportAppendFailedText);
+        return;
+    }
+
+    std::uint64_t written = 0;
+    std::size_t row_no = 0;
+    bool stopped = false;
+    while (!stopped && csv::read_record(in, record)) {
+        auto cols = split_import_csv_record(record, false);
+        if (cols.empty()) continue;
+        ++row_no;
+        if (row_no > data_rows) break;   // the file grew between passes
+        // Only a file changed between the passes can refuse here.
+        if (!gate_row(cols, row_no, "The file changed during the import; rows before this one were imported.")) {
+            stopped = true;
+            break;
+        }
+        if (!sink.stage()) {
             cli::cmdout::print_message(dottalk::helpdata::MessageId::ImportAppendFailedText);
             break;
         }
-        bool store_failed = false;
+        const std::string recno_text = std::to_string(before + written + 1);
         for (size_t c = 0; c < cols.size() && c < col2fld.size(); ++c) {
             int fi = col2fld[c];
-            if (fi > 0) {
-                std::string import_err;
-                if (!dottalk::cli::memo_field_store::store_user_value(a, fi, cols[c], import_err)) {
-                    cli::cmdout::print_prefixed_message(
-                        "IMPORT", dottalk::helpdata::MessageId::ImportStoreErrorText,
-                        {{"detail", import_err},
-                         {"recno", std::to_string(a.recno())},
-                         {"column", std::to_string(c + 1)}});
-                    store_failed = true;
-                    break;
-                }
+            if (fi <= 0) continue;
+            std::string import_err;
+            if (!dottalk::cli::memo_field_store::store_user_value(a, fi, cols[c], import_err)) {
+                cli::cmdout::print_prefixed_message(
+                    "IMPORT", dottalk::helpdata::MessageId::ImportStoreErrorText,
+                    {{"detail", import_err},
+                     {"recno", recno_text},
+                     {"column", std::to_string(c + 1)}});
+                stopped = true;
+                break;
             }
         }
         // A store that failed after the gate (a memo backend error) stops the
         // import; before 2026-12-08 the half-filled row was written and counted.
-        if (store_failed) break;
-        if (!a.writeCurrent()) {
+        if (stopped) break;
+        if (!sink.commit()) {
             cli::cmdout::print_message(
                 dottalk::helpdata::MessageId::ImportWriteFailedText,
-                {{"recno", std::to_string(a.recno())}});
+                {{"recno", recno_text}});
             break;
         }
-        // The raw append and writeCurrent() run no index hooks; put this
-        // row's keys into every attached tag (cli/import_index.hpp, 2026-12-08).
-        if (!cli::importidx::index_appended_row(a)) ++index_misses;
-        ++imported;
+        ++written;
     }
+    const bool finished = sink.finish();
+    const std::uint64_t imported_rows = bulk ? (a.recCount64() - before) : written;
+    if (bulk && !finished) {
+        cli::cmdout::print_message(
+            dottalk::helpdata::MessageId::ImportWriteFailedText,
+            {{"recno", std::to_string(a.recCount64() + 1)}});
+    }
+    const int imported = static_cast<int>(imported_rows);
+    const int index_misses = static_cast<int>(sink.index_misses());
     if (index_misses > 0) {
         const int area0 = cli::slot_of_area(&a);
         if (area0 >= 0) dottalk::table::set_stale(area0, true);

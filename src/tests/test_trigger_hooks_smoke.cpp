@@ -192,7 +192,9 @@ int main()
         ev.fields = many;
         ev.field_count = 3;
 
+        if (th::has_after_callback(area)) return fail("has_after_callback true before any registration");
         th::set_after_callback(area, &on_after_write, &wp);
+        if (!th::has_after_callback(area)) return fail("has_after_callback false with a per-write callback");
         th::fire_record_write(area, ev);
         if (wp.fires != 1) return fail("per-write after did not fire exactly once");
         if (wp.last_count != 3) return fail("changed-field count not carried");
@@ -209,6 +211,7 @@ int main()
         // With only the per-field shape, a 3-field write fans out to 3 calls --
         // the documented degenerate path, asserted so a change to it is visible.
         th::clear_after_callback(area);
+        if (!th::has_after_callback(area)) return fail("has_after_callback false with only a per-field callback");
         probe.fires = 0;
         th::fire_record_write(area, ev);
         if (probe.fires != 3) return fail("per-field fan-out count");
@@ -218,6 +221,7 @@ int main()
         probe.fires = 0;
         th::fire_record_write(area, ev);
         if (wp.fires != 0 || probe.fires != 0) return fail("cleared after still fired");
+        if (th::has_after_callback(area)) return fail("has_after_callback true after both shapes cleared");
     }
     std::printf("PASS test_trigger_hooks_smoke\n");
     return 0;

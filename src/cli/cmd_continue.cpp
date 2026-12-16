@@ -38,6 +38,8 @@
 //   CONTINUE with no arguments reuses the active LOCATE/CONTINUE predicate.
 //   CONTINUE FOR <expr> searches forward from the current record using the supplied predicate.
 //   CONTINUE follows active order when one is present; otherwise it scans physical order.
+//   A miss parks at end of file (RECCOUNT()+1, EOF() .T., FOUND() .F.), as in
+//   dBASE/VFP (2026-12-08), so DO WHILE FOUND() and DO WHILE .NOT. EOF() loops end.
 //   CONTINUE requires an open table except for CONTINUE USAGE.
 //   CONTINUE mutates cursor/search state but does not mutate table data.
 //

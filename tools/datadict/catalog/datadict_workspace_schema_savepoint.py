@@ -278,7 +278,9 @@ def main() -> int:
         {"gate": "dd092c_review_ready", "expected": EXPECTED_DD092C_STATUS, "observed": dd092c.get("status", ""), "pass": int(dd092c.get("status") == EXPECTED_DD092C_STATUS)},
         {"gate": "dd093c_path_remap_green", "expected": EXPECTED_DD093C_STATUS, "observed": dd093c.get("status", ""), "pass": int(dd093c.get("status") == EXPECTED_DD093C_STATUS)},
         {"gate": "workspace_schema_exists", "expected": 1, "observed": int(schema_path.exists()), "pass": int(schema_path.exists())},
-        {"gate": "workspace_schema_header", "expected": "DTSHEMA 2", "observed": schema_text.splitlines()[0] if schema_text.splitlines() else "", "pass": int(bool(schema_text.splitlines()) and schema_text.splitlines()[0].strip().upper() == "DTSHEMA 2")},
+        # DTSCHEMA 4 (owner 2026-12-13): a definition reads "DTSCHEMA 4" then
+        # "KIND DEFINITION"; the old "DTSHEMA 2" spelling still passes.
+        {"gate": "workspace_schema_header", "expected": "DTSCHEMA 4 / KIND DEFINITION (or legacy DTSHEMA 2)", "observed": " / ".join(l.strip() for l in schema_text.splitlines()[:2]), "pass": int([l.strip().upper() for l in schema_text.splitlines()[:2]] == ["DTSCHEMA 4", "KIND DEFINITION"] or (bool(schema_text.splitlines()) and schema_text.splitlines()[0].strip().upper() == "DTSHEMA 2"))},
         {"gate": "area_rows_full_cdx", "expected": 11, "observed": area_pass_count, "pass": int(area_pass_count == 11)},
         {"gate": "relations_seen", "expected": 7, "observed": relation_pass_count, "pass": int(relation_pass_count == 7)},
         {"gate": "dbf_artifacts_present", "expected": 11, "observed": dbf_present, "pass": int(dbf_present == 11)},

@@ -107,7 +107,7 @@ lab.database_literacy.starter
 lab.selfdoc.comments_to_contracts
 lab.history.cobol_to_xbase
 case.eng_040.metadata_data_dictionary
-dataset.students
+dataset.house.students
 proof.cmdhelp.help_topic
 lesson.cs101.records_fields_tables
 concept.database.index

@@ -519,17 +519,41 @@
        CliSetup=@('USE t_mw_pack','GO 2','DELETE NEXT 1')
        StageSteps=@('ATTR:102=0',"UPDATE t_mw_pack SET NOTES = 'staged pack memo' WHERE ID = 1")
        InterleaveCli='PACK'; Steps=@('ENDTRAN:COMMIT'); CheckSql='SELECT ID, NOTES FROM t_mw_pack ORDER BY ID'
-       Want=@{ Rc='SQL_SUCCESS'; Cow='PASS'; First=@('1','staged pack memo'); CallsLike='*PACK: Failed to rename original DBF*' }
-       Why='MW-0 G2 Windows measurement: CLI PACK during a staged memo transaction; census, commit and fresh readback are retained.' }
+       Want=@{ Rc='SQL_SUCCESS'; Cow='PASS'; First=@('1','staged pack memo'); CallsLike='*PACK: refused -- the table is in use*' }
+       Why='MW3 (ruled 2026-12-15 PT): CLI PACK during an open ODBC write transaction is refused by the engine exclusive table lock on every OS (before MW3 Windows refused only by OS file sharing and Linux lost the staged update, AIF-203 L4); COMMIT then succeeds and the staged memo reads back.' }
     @{ Id='lock.zap-during-txn'; Group='mw0'; Kind='dml'; Tables='t_mw_zap'; CowCheck=$true
        StageSteps=@('ATTR:102=0',"UPDATE t_mw_zap SET NOTES = 'staged zap memo' WHERE ID = 1")
        InterleaveCli='ZAP'; Steps=@('ENDTRAN:COMMIT'); CheckSql='SELECT ID, NOTES FROM t_mw_zap'
-       Want=@{ Rc='SQL_SUCCESS'; Cow='PASS'; First=@('1','staged zap memo'); CallsLike='*ZAP: Failed to rename original*' }
-       Why='MW-0 G2 Windows measurement: CLI ZAP during staged memo transaction; record loss or refusal, never repair the engine.' }
-    @{ Id='write.memo-wchar-nonascii'; Group='mw0'; Kind='dml'; Tables='t_memo'; CowCheck=$true; ExpectedRed=$true
-       Params='wchar:café'; Steps=@('UPDATE t_memo SET NOTES = ? WHERE ID = 1')
-       Want=@{ Rc='SQL_ERROR'; State='22018'; Cow='PASS'; TableBytes='unchanged' }
-       Why='MW-0 G3 expected-red: explicit UTF-16 accented input is refused today; no Unicode write fix.' }
+       Want=@{ Rc='SQL_SUCCESS'; Cow='PASS'; First=@('1','staged zap memo'); CallsLike='*ZAP: refused -- the table is in use*' }
+       Why='MW3 (ruled 2026-12-15 PT): CLI ZAP during an open ODBC write transaction is refused by the engine exclusive table lock on every OS; COMMIT then succeeds and the staged memo reads back.' }
+    @{ Id='write.memo-wchar-nonascii'; Group='mw0'; Kind='dml'; Tables='t_memo'; CowCheck=$true
+       Params='wchar:café €'; Steps=@('UPDATE t_memo SET NOTES = ? WHERE ID = 1'); CheckSql='SELECT ID, NOTES FROM t_memo'
+       Want=@{ Rc='SQL_SUCCESS'; Cow='PASS'; First=@('1','café €') }
+       Why='ODBC 0.3.8 (MW1, was MW-0 G3 expected-red 22018): a SQL_C_WCHAR parameter with accented text stores into a memo as UTF-8 and reads back unchanged; the old object stays in the store (copy-on-write).' }
+    @{ Id='write.char-wchar-nonascii'; Group='mw0'; Kind='dml'; Tables='t_text'
+       Params='wchar:Ñandú €'; Steps=@('UPDATE t_text SET NAME = ? WHERE ID = 3'); CheckSql='SELECT ID, NAME FROM t_text WHERE ID = 3'
+       Want=@{ Rc='SQL_SUCCESS'; Rows=1; CheckRows=1; First=@('3','Ñandú €'); TableBytes='changed' }
+       Why='ODBC 0.3.8 (MW1 write side): a SQL_C_WCHAR parameter into a C field is stored in the ANSI code page (Windows) or Windows-1252 (Linux) and reads back as the same characters (0.3.7 read rule).' }
+    @{ Id='write.char-wchar-insert'; Group='mw0'; Kind='dml'; Tables='t_text'
+       Params=@('int:9','wchar:Zoë'); Steps=@('INSERT INTO t_text (ID, NAME) VALUES (?, ?)'); CheckSql='SELECT ID, NAME FROM t_text WHERE ID = 9'
+       Want=@{ Rc='SQL_SUCCESS'; Rows=1; CheckRows=1; First=@('9','Zoë') }
+       Why='ODBC 0.3.8: the same through INSERT VALUES.' }
+    @{ Id='write.char-wchar-unencodable'; Group='mw0'; Kind='dml'; Tables='t_text'
+       Params='wchar:中文'; Steps=@('UPDATE t_text SET NAME = ? WHERE ID = 3')
+       Want=@{ Rc='SQL_ERROR'; State='22018'; TableBytes='unchanged' }
+       Why='ODBC 0.3.8: a character the code page cannot hold is refused 22018 and nothing is written (never stored as a question mark or a best fit). A memo field takes any Unicode text.' }
+    @{ Id='write.wchar-in-expression'; Group='mw0'; Kind='dml'; Tables='t_text'
+       Params='wchar:café'; Steps=@('UPDATE t_text SET NAME = UPPER(?) WHERE ID = 3'); CheckSql='SELECT ID, NAME FROM t_text WHERE ID = 3'
+       Want=@{ Rc='SQL_SUCCESS'; Rows=1; CheckRows=1; First=@('3','CAFé') }
+       Why='ODBC 0.3.8: inside an expression an accented SQL_C_WCHAR value is ANSI-code-page text, as in a WHERE, so the expression sees the characters (UPPER changes ASCII letters only, as the engine does) and the C field stores the result.' }
+    @{ Id='params.wchar-nonascii-where'; Group='params'; Kind='params'; Params='wchar:Café €'; Tables='t_text'
+       Sql='SELECT ID, NAME FROM t_text WHERE NAME = ?'
+       Want=@{ Rc='OK'; Rows=1; First=@('4','Café €') }
+       Why='ODBC 0.3.8: a SQL_C_WCHAR parameter in a WHERE compares in the ANSI code page, so it matches the accented C field; the row reads back wide as the same characters (0.3.7).' }
+    @{ Id='params.wchar-unencodable-where'; Group='params'; Kind='params'; Params='wchar:中'; Tables='t_text'
+       Sql='SELECT ID FROM t_text WHERE NAME = ?'
+       Want=@{ Rc='SQL_ERROR'; State='22018' }
+       Why='ODBC 0.3.8: a WHERE value the code page cannot hold is refused 22018 rather than compared as a question mark.' }
     @{ Id='write.memo-empty-string'; Group='mw0'; Kind='dml'; Tables='t_memo'; CowCheck=$true
        Steps=@("UPDATE t_memo SET NOTES = '' WHERE ID = 1"); CheckSql='SELECT ID, NOTES FROM t_memo'
        Want=@{ Rc='SQL_SUCCESS'; Cow='PASS'; First=@('1','') }
@@ -549,7 +573,9 @@
     @{ Id='cli.memo-accented-ansi-then-odbc'; Group='mw0'; Kind='dml'; Tables='t_memo'; CowCheck=$true; CliEncoding='ansi'; ExpectedRed=$true
        CliSetup=@('USE t_memo','GO TOP','REPLACE NOTES WITH "café"'); Steps=@('SELECT NOTES FROM t_memo')
        Want=@{ Rc='SQL_SUCCESS'; State='22018'; Cow='PASS' }
-       Why='MW-0 G8 expected-red on non-UTF8 ACP: compare explicit ANSI script bytes with UTF-8 input. Record actual ACP; never infer encoding from rendered output.' }
+       Why='MW-0 G8 expected-red on non-UTF8 ACP: compare explicit ANSI script bytes with UTF-8 input. Record actual ACP; never infer encoding from rendered output.'
+       Linux=@{ ExpectedRed=$false; Want=@{ Rc='SQL_SUCCESS'; NoState='22018'; Cow='PASS'; First=@('café') }
+                Why='AIF-203 L4 platform row: the Linux ANSI code page is UTF-8, so the CLI script writes UTF-8 memo bytes and the driver reads them back as written; the Windows red (1252 bytes in a UTF-8 memo) cannot occur.' } }
     @{ Id='soak.memo-growth'; Group='mw0'; Kind='dml'; Tables='t_memo'; CowCheck=$true; GrowthSteps=10
        Want=@{ Rc='SQL_SUCCESS'; Cow='PASS'; CallsLike='*growth step=10 rc=SQL_SUCCESS bytes=*' }
        Why='MW-0 G4: ten autocommitted updates of one memo; each step records sidecar bytes and the original-object census. No reclamation.' }
@@ -1168,7 +1194,7 @@
     @{ Id='cascade.gl-journal-balances'; Group='cascade'; Kind='exec'; Root='cascade'; Tables='CASCADE_GL_Journal'
        Sql='SELECT SUM(DEBIT), SUM(CREDIT) FROM CASCADE_GL_Journal'
        Want=@{ Rc='OK'; Rows=1; First='14794.750000','14794.750000'; NoFetchError=$true }
-       Why='The general ledger balances: debits = credits = 14,794.75, the figure SQLite, SQL Server (OPENQUERY) and DBeaver all reported on 2026-12-07. SQLsel types SUM over these fields as DECIMAL(13,6), so the text carries six decimals (measured 2026-12-07; whether SUM should keep the field scale is a separate question, not this probe).' }
+       Why='The general ledger balances: debits = credits = 14,794.75, the figure SQLite, SQL Server (OPENQUERY) and DBeaver all reported on 2026-12-07. DEBIT and CREDIT are N(20,6), and SUM over a plain decimal field keeps the field scale (SQL standard; owner ruling 2026-12-15 PT), so the text carries six decimals.' }
     @{ Id='cascade.gl-journal-fetchscroll'; Group='cascade'; Kind='scroll'; Root='cascade'; Tables='CASCADE_GL_Journal'
        Sql='SELECT * FROM CASCADE_GL_Journal'
        Want=@{ Rc='OK'; Rows=20; NoFetchError=$true }

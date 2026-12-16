@@ -1,0 +1,89 @@
+MOODLERO regression spec (AIF-197) proof -- cloud container, Linux, g++ 13, libcurl
+date (PT): 2026-12-12; branch claude/aif-197-moodlero; sandbox: moodle-docker MOODLE_503_STABLE 5.3.2+ at http://localhost:8000 (seeded), user lti_student1
+build: DOTTALK_PRODUCT=DEVELOPMENT, INDEX_MODE=LMDB; data root: scratch copy (bin/ + data/schemas/moodle + data/scripts); token: sandbox ws-token plain file, never printed (0 occurrences in every transcript below)
+saved site.txt was set to https://moodle.example.edu before the runs and read the same after each run (X64BASE_MOODLE_SITE override writes nothing)
+
+== 1. not opted in / not measurable (script not run) ==
+-- env: (none)
+REGRESSION MOODLERO: UNMEASURED -- DOTTALK_MOODLE_TEST_SITE is not set (opt-in; point it at the seeded sandbox, e.g. http://localhost:8000).
+  THIS IS NOT A PASS AND NOT A FAILURE. The script was not run.
+-- env: DOTTALK_MOODLE_TEST_SITE=http://localhost:8000
+REGRESSION MOODLERO: UNMEASURED -- the network switches are off (DOTTALK_ALLOW_HOST_COMMANDS=1 and DOTTALK_ALLOW_NETWORK=1).
+  THIS IS NOT A PASS AND NOT A FAILURE. The script was not run.
+-- env: DOTTALK_MOODLE_TEST_SITE=http://example.com DOTTALK_ALLOW_HOST_COMMANDS=1 DOTTALK_ALLOW_NETWORK=1
+REGRESSION MOODLERO: UNMEASURED -- DOTTALK_MOODLE_TEST_SITE is not a site MOODLE accepts: only https sites are accepted (plain http only for localhost, 127.0.0.1 or ::1).
+  THIS IS NOT A PASS AND NOT A FAILURE. The script was not run.
+-- env: test site + network on, acting as an AI member (USER AS member.ai.claude.cowork)
+REGRESSION MOODLERO: UNMEASURED -- the acting member member.ai.claude.cowork may not use MOODLE's network verbs (not eligible: no in-scope role permission or ALLOW override); log in as the owner.
+  THIS IS NOT A PASS AND NOT A FAILURE. The script was not run.
+
+== 2. live run, owner, network on, sandbox up: PASS ==
+REGRESSION: running MOODLERO
+  Script: moodlero_regression.dts
+  Resolved: <scratch>/data/scripts/moodlero_regression.dts
+REGRESSION: MOODLERO pre-clear -- the old MDL tables are gone; site http://localhost:8000, tables in <scratch>/data/lms/moodle/localhost-8000
+DOTSCRIPT: running <scratch>/data/scripts/moodlero_regression.dts
+Talk is OFF
+STOP_ON_ERROR: threshold set to OFF
+MOODLERO-BEGIN
+MDLRO_G0_reached:.T.
+MOODLE CALL: refused 'core_course_view_course' -- only read functions (names with _get_ or _search_, not _view_) in this phase
+MOODLE SITE: only https sites are accepted (plain http only for localhost, 127.0.0.1 or ::1)
+MOODLE TOKEN SET: refused -- a token typed on the command line lands in scrollback and transcripts; run MOODLE TOKEN SET and paste it at the prompt
+MOODLE PROBE: x64base LTI sandbox (Moodle 5.3.2+ (Build: 20261208)) as lti_student1, user id 4, 7 function(s) allowed
+MOODLE PROBE: wrote MDLSITE in <scratch>/data/lms/moodle/localhost-8000
+MOODLE PROBE: x64base LTI sandbox (Moodle 5.3.2+ (Build: 20261208)) as lti_student1, user id 4, 7 function(s) allowed
+MOODLE PROBE: wrote MDLSITE in <scratch>/data/lms/moodle/localhost-8000
+MOODLE COURSES: 1 course(s) -> MDLCOURSE
+  2  LTI101  LTI 101 -- x64base tool sandbox
+MOODLE ASSIGNMENTS: 1 assignment(s) -> MDLASSIGN
+  1  due 2026-12-20 03:21 UTC  Lab 1 -- Database literacy (sandbox)
+MOODLE GRADES: 2 grade item(s) from 1 course(s) -> MDLGRADE
+  2  Lab 1 -- Database literacy (sandbox)  87.00
+MOODLE CALENDAR: 1 event(s) in the next 30 day(s) -> MDLEVENT
+  2026-12-20 03:21 UTC  Lab 1 -- Database literacy (sandbox) is due
+MOODLE PULL: 5 of 5 step(s) done; tables in <scratch>/data/lms/moodle/localhost-8000
+Opened MDLSITE (v64) : Record count 1
+Valid Index/Indices   : CDX, CNX
+MDLRO_T1_site_one_row:.T.
+MDLRO_T2_site_user:.T.
+MDLRO_T3_site_funcs:.T.
+Opened MDLCOURSE (v64) : Record count 1
+Valid Index/Indices   : CDX, CNX
+Located.
+MDLRO_T4_course_lti101:.T.
+Opened MDLASSIGN (v64) : Record count 1
+Valid Index/Indices   : CDX, CNX
+Located.
+MDLRO_T5_assign_lab1:.T.
+MDLRO_T6_assign_max100:.T.
+Opened MDLGRADE (v64) : Record count 2
+Valid Index/Indices   : CDX, CNX
+Located.
+MDLRO_T7_grade_row:.T.
+MDLRO_T8_grade_87:.T.
+MDLRO_T9_grade_site:.T.
+Closed.
+MDLRO_G1_finished:.T.
+MOODLERO-END
+  Routed-channel capture: <scratch>/data/tmp/regression_MOODLERO.alt
+MOODLERO: markers 11 of 11 green, 0 red, 0 missing; 0 required line(s) absent.
+MOODLERO: PASS -- refusals, PROBE, PULL and the table read-back all held.
+. MOODLE SITE: https://moodle.example.edu
+
+== 3. falsification: sandbox stopped, old tables on disk from run 2: FAIL (stale tables deleted first, not graded) ==
+REGRESSION: MOODLERO pre-clear -- the old MDL tables are gone; site http://localhost:8000, tables in <scratch>/data/lms/moodle/localhost-8000
+MOODLE PROBE: request failed: Couldn't connect to server
+MOODLE PROBE: request failed: Couldn't connect to server
+MOODLE PULL: stopped (PROBE failed)
+MOODLERO: FAIL -- no line for a PROBE answer from the site (wanted: function(s) allowed)
+MOODLERO: FAIL -- no line for PULL finishing all 5 steps (wanted: PULL: 5 of 5 step(s) done)
+MOODLERO: MISSING MDLRO_T1_site_one_row (an error printed nothing)
+MOODLERO: RED     MDLRO_T2_site_user
+MOODLERO: MISSING MDLRO_T4_course_lti101 (an error printed nothing)
+MOODLERO: MISSING MDLRO_T5_assign_lab1 (an error printed nothing)
+MOODLERO: RED     MDLRO_T6_assign_max100
+MOODLERO: MISSING MDLRO_T7_grade_row (an error printed nothing)
+MOODLERO: RED     MDLRO_T8_grade_87
+MOODLERO: markers 4 of 11 green, 3 red, 4 missing; 2 required line(s) absent.
+MOODLERO: FAIL

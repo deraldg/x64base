@@ -1,0 +1,79 @@
+{
+  "version": "1.0",
+  "name": "CNVSUBMIT",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_EMPTY",
+  "logical_policy": "TF",
+  "table": "CNVSUBMIT",
+  "description": "The user's own submission for one assignment (/api/v1/courses/:cid/assignments/:aid/submissions/self). Written by CANVAS (AIF-198); PULL replaces the table whole.",
+  "fields": [
+    {
+      "name": "SITE",
+      "type": "C",
+      "length": 40,
+      "description": "Site slug (host, plus -port when not the default)"
+    },
+    {
+      "name": "PULLED_AT",
+      "type": "T",
+      "description": "UTC time this row was read"
+    },
+    {
+      "name": "COURSEID",
+      "type": "N",
+      "length": 20,
+      "decimals": 0
+    },
+    {
+      "name": "ASSIGNID",
+      "type": "N",
+      "length": 20,
+      "decimals": 0
+    },
+    {
+      "name": "STATE",
+      "type": "C",
+      "length": 20,
+      "description": "workflow_state: unsubmitted, submitted, graded, ..."
+    },
+    {
+      "name": "SUBMITAT",
+      "type": "T"
+    },
+    {
+      "name": "ATTEMPT",
+      "type": "N",
+      "length": 6,
+      "decimals": 0
+    },
+    {
+      "name": "SCORE",
+      "type": "N",
+      "length": 10,
+      "decimals": 2,
+      "description": "Blank when hidden or not graded"
+    },
+    {
+      "name": "GRADE",
+      "type": "C",
+      "length": 40
+    },
+    {
+      "name": "LATE",
+      "type": "L"
+    },
+    {
+      "name": "MISSING",
+      "type": "L"
+    },
+    {
+      "name": "EXCUSED",
+      "type": "L"
+    },
+    {
+      "name": "GRADEDAT",
+      "type": "T"
+    }
+  ]
+}

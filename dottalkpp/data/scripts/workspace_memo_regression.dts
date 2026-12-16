@@ -71,7 +71,13 @@ REPLACE SO_ID WITH 6
 INDEX ON SO_ID TAG SO_ID
 
 REL ADD WMSO WMSOL ON SO_ID TO SO_ID
-? "WM_G1_fixture_child_has_order6_line11:" + (SO_ID = 6)
+* WM_G1 (fixed 2026-12-11): it used to read SO_ID of whatever row INDEX ON left
+* current -- the TOP of the new order, SO_ID 1 -- so it printed .F. on every run
+* and nothing graded it until WorkspacePersistenceV1 (PR 52). It now finds line 11
+* and checks its order, then returns to the top where INDEX ON left the cursor.
+LOCATE FOR SOLINE_ID = 11
+? "WM_G1_fixture_child_has_order6_line11:" + (FOUND() AND SO_ID = 6)
+GO TOP
 
 * --- stand the posture up from the FILE carrier, save to the MEMO carrier ---
 * The catalog self-creates on first touch (x64 flavor, planned descriptors,

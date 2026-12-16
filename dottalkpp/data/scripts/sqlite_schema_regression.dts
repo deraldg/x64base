@@ -1,0 +1,113 @@
+; ============================================================
+; DDL SCHEMA FROM SQLITE: one SQLite table or view -> schema_json_v1
+; (AIF-206 data formats lane, M3 step S2, 2026-12-16 PT; owner-approved
+; plan, rulings S-a..S-f)
+;
+; WHAT IS NEW. DDL SCHEMA FROM SQLITE <db> TABLE <t> TO <schema.json> reads
+; one table or view through a READ-ONLY connection and writes a schema from
+; the columns' DECLARED types (include/sqlite/sqlite_type_map.hpp; ruling
+; S-b: no guessing from values). NOT NULL or a primary-key column is
+; required, every other field nullable; indexes become CNX "indexes",
+; foreign keys SOFT "relations"; every field keeps the column name as
+; source_name. Refused by name: BLOB, no declared type, NUMERIC without
+; (p,s), two columns that become the same field, an unknown table, a
+; missing file (never created), an existing output without OVERWRITE.
+;
+; The fixture database is built here with SQLITE EXEC, so no binary file
+; is kept in the tree.
+;
+; WHAT IS ASSERTED (SqliteSchemaV1):
+;   SS-T1  block: PEOPLE maps every declared type (I, C(20), M, N(12,2),
+;          N(20,0), B, D, T, L, C(300)); 2 indexes, 1 relation, 1 skipped
+;          (expression index)
+;   SS-T2  block: DDL VALIDATE accepts the written schema
+;   SS-T3  block: DDL CREATE DBF X64 builds a table from it
+;   SS_T4  the schema and the table exist; SS_T5 a row written through
+;          the field names (PERSON_ID from "Person ID", wide C(300) holds 300)
+;   SS-T6  block: a view maps too
+;   SS-T7  block: seven refusals, each "Nothing was written."
+;   SS_T8  no refused output was written and the missing database was not
+;          created
+;
+; Disposable files in dbf/sandbox/sqlschema, removed with ERASE DIR at both
+; ends. Mints no catalog row.
+; ============================================================
+
+SET ECHO OFF
+STOP_ON_ERROR OFF
+
+WORKSPACE CLOSE ALL
+CLOSE ALL
+SQLITE CLOSE
+ERASE DIR dbf/sandbox/sqlschema CONFIRM
+SET PATH DBF dbf/sandbox/sqlschema
+SET PATH INDEXES indexes/sandbox
+SET PATH LMDB lmdb/sandbox
+
+FORMULA "SQLITE-SCHEMA-REGRESSION-BEGIN"
+
+* The folder for the fixture database: DDL CREATE makes it (the CLI has no
+* MKDIR), with a throwaway table removed again by ERASE DIR at the end.
+SET PATH TMP dbf/sandbox/sqlschema
+DDL CREATE DBF X64 DIRSEED.dbf FROM json_rows.schema.json OVERWRITE
+SET PATH TMP tmp
+
+SQLITE OPEN dbf/sandbox/sqlschema/fx.sqlite
+SQLITE EXEC CREATE TABLE city(id INTEGER PRIMARY KEY, name TEXT)
+SQLITE EXEC CREATE TABLE people("Person ID" INTEGER NOT NULL, "first name" VARCHAR(20) NOT NULL, notes TEXT, amt NUMERIC(10,2), big BIGINT, ratio REAL, born DATE, seen DATETIME, ok BOOLEAN, wide NVARCHAR(300), city_id INTEGER REFERENCES city(id) ON DELETE CASCADE, PRIMARY KEY("Person ID"))
+SQLITE EXEC CREATE INDEX people_city ON people(city_id)
+SQLITE EXEC CREATE UNIQUE INDEX people_name ON people("first name", born)
+SQLITE EXEC CREATE INDEX people_expr ON people(lower(notes))
+SQLITE EXEC CREATE VIEW v_people AS SELECT "Person ID", amt FROM people
+SQLITE EXEC CREATE TABLE has_blob(id INTEGER, pic BLOB)
+SQLITE EXEC CREATE TABLE untyped(id INTEGER, x)
+SQLITE EXEC CREATE TABLE bare_numeric(id INTEGER, n NUMERIC)
+SQLITE EXEC CREATE TABLE clash("a b" TEXT, "A_B" TEXT)
+SQLITE CLOSE
+
+SET PATH SCHEMAS dbf/sandbox/sqlschema
+FORMULA "SS-T1-BEGIN"
+DDL SCHEMA FROM SQLITE dbf/sandbox/sqlschema/fx.sqlite TABLE people TO people.schema.json
+FORMULA "SS-T1-END"
+FORMULA "SS-T2-BEGIN"
+DDL VALIDATE people.schema.json USING ../../src/cli/schema_json_v1.schema.json
+FORMULA "SS-T2-END"
+SET PATH TMP dbf/sandbox/sqlschema
+FORMULA "SS-T3-BEGIN"
+DDL CREATE DBF X64 PEOPLE.dbf FROM people.schema.json OVERWRITE
+FORMULA "SS-T3-END"
+SET PATH TMP tmp
+
+? "SS_T4_schema_and_table:" + (FILE("dbf/sandbox/sqlschema/people.schema.json") .AND. FILE("dbf/sandbox/sqlschema/PEOPLE.dbf"))
+USE PEOPLE
+APPEND BLANK
+REPLACE PERSON_ID WITH 7
+REPLACE FIRST_NAME WITH "Ann"
+REPLACE amt WITH 12.5
+REPLACE wide WITH REPLICATE("x", 300)
+REPLACE city_id WITH 3
+? "SS_T5_fields_by_name:" + (PERSON_ID = 7 .AND. TRIM(FIRST_NAME) = "Ann" .AND. amt = 12.5 .AND. LEN(TRIM(wide)) = 300 .AND. city_id = 3)
+CLOSE ALL
+
+FORMULA "SS-T6-BEGIN"
+DDL SCHEMA FROM SQLITE dbf/sandbox/sqlschema/fx.sqlite TABLE v_people TO v_people.schema.json
+FORMULA "SS-T6-END"
+
+FORMULA "SS-T7-BEGIN"
+DDL SCHEMA FROM SQLITE dbf/sandbox/sqlschema/fx.sqlite TABLE has_blob TO r1.schema.json
+DDL SCHEMA FROM SQLITE dbf/sandbox/sqlschema/fx.sqlite TABLE untyped TO r2.schema.json
+DDL SCHEMA FROM SQLITE dbf/sandbox/sqlschema/fx.sqlite TABLE bare_numeric TO r3.schema.json
+DDL SCHEMA FROM SQLITE dbf/sandbox/sqlschema/fx.sqlite TABLE clash TO r4.schema.json
+DDL SCHEMA FROM SQLITE dbf/sandbox/sqlschema/fx.sqlite TABLE nope TO r5.schema.json
+DDL SCHEMA FROM SQLITE dbf/sandbox/sqlschema/missing.sqlite TABLE people TO r6.schema.json
+DDL SCHEMA FROM SQLITE dbf/sandbox/sqlschema/fx.sqlite TABLE people TO people.schema.json
+FORMULA "SS-T7-END"
+SET PATH SCHEMAS schemas
+
+? "SS_T8_nothing_written:" + (.NOT. FILE("dbf/sandbox/sqlschema/r1.schema.json") .AND. .NOT. FILE("dbf/sandbox/sqlschema/r2.schema.json") .AND. .NOT. FILE("dbf/sandbox/sqlschema/r3.schema.json") .AND. .NOT. FILE("dbf/sandbox/sqlschema/r4.schema.json") .AND. .NOT. FILE("dbf/sandbox/sqlschema/r5.schema.json") .AND. .NOT. FILE("dbf/sandbox/sqlschema/r6.schema.json") .AND. .NOT. FILE("dbf/sandbox/sqlschema/missing.sqlite"))
+
+FORMULA "SQLITE-SCHEMA-REGRESSION-END"
+
+WORKSPACE CLOSE ALL
+CLOSE ALL
+ERASE DIR dbf/sandbox/sqlschema CONFIRM

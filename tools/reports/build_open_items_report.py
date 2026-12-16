@@ -215,7 +215,7 @@ def render(root: Path, today: dt.date, oi: dict, rb: dict, hist: list[dict],
                  f'({prev.get("due")} &rarr; {len(due)}).</div>')
 
     # ---- 1. open items
-    b.append('<h2>Open items past their NEXT LOOK date</h2>')
+    b.append('<h2 id="due">Open items past their NEXT LOOK date</h2>')
     if not oi['present']:
         b.append('<div class="note">No <code>coordination/OPEN_ITEMS.md</code> -- '
                  'nothing parked.</div>')

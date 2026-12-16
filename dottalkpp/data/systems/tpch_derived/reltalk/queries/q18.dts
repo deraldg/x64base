@@ -1,0 +1,65 @@
+* Q18 large volume customer.
+* Join (RelTalk): lineitem -> orders -> customer. Sum quantity per order (the IN ... HAVING subquery is
+* the same per-order sum), keep orders over 300, order by total price DESC, order date; top 100.
+* Variant v1 (graded only with --variants): SF 0.001 returns no rows for the standard parameters,
+* so the same parameter change is made on both sides to make the comparison bite.
+* VARIANT v1 PORT RQ > 300 => RQ > 200
+* VARIANT v1 SQL > 300 => > 200
+SELECT 1
+USE lineitem
+SELECT 2
+USE orders
+SELECT 3
+USE customer
+SELECT 1
+REL ADD lineitem orders ON l_orderkey TO o_orderkey
+REL ADD orders customer ON o_custkey TO c_custkey
+SET ORDER TO 0
+GO TOP
+TUPEXPORT CSV {SCRATCH}/q18_join.csv customer.c_name, customer.c_custkey, lineitem.l_orderkey, orders.o_orderdate, orders.o_totalprice, lineitem.l_quantity
+REL CLEAR ALL
+CLOSE ALL
+SELECT 1
+VAR ok = 0
+AUTODBF X64 rt_q18j FROM {SCRATCH}/q18_join.csv OVERWRITE
+VAR ok = RECCOUNT()
+IF $ok > 0
+FIELDMGR APPEND RQ N(24,4)
+FIELDMGR APPEND RCNT N(10,0)
+FIELDMGR APPEND GFIRST N(1,0)
+USE rt_q18j
+SORT OVERWRITE TO rt_q18s ON LINEITEM_L_ORDERKEY
+USE rt_q18s
+VAR k = -1
+VAR q = 0
+VAR n = 0
+SCAN
+IF LINEITEM_L_ORDERKEY <> $k
+VAR q = 0
+VAR n = 0
+ENDIF
+VAR k = LINEITEM_L_ORDERKEY
+VAR q = $q + LINEITEM_L_QUANTITY
+VAR n = $n + 1
+REPLACE RQ WITH $q
+REPLACE RCNT WITH $n
+ENDSCAN
+SORT OVERWRITE TO rt_q18t ON LINEITEM_L_ORDERKEY, RCNT DESC
+USE rt_q18t
+VAR k = -1
+SCAN
+IF LINEITEM_L_ORDERKEY <> $k .AND. RQ > 300
+REPLACE GFIRST WITH 1
+ENDIF
+VAR k = LINEITEM_L_ORDERKEY
+ENDSCAN
+SORT OVERWRITE TO rt_q18o ON ORDERS_O_TOTALPRICE DESC, ORDERS_O_ORDERDATE FOR GFIRST = 1
+USE rt_q18o
+VAR i = 0
+SCAN
+VAR i = $i + 1
+IF $i <= 100
+? "ROW|" + ALLTRIM(CUSTOMER_C_NAME) + "|" + STR(CUSTOMER_C_CUSTKEY,12,0) + "|" + STR(LINEITEM_L_ORDERKEY,12,0) + "|" + STR(ORDERS_O_ORDERDATE,8,0) + "|" + STR(ORDERS_O_TOTALPRICE,16,2) + "|" + STR(RQ,16,2)
+ENDIF
+ENDSCAN
+ENDIF

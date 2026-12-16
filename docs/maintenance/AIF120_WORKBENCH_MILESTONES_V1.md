@@ -28,6 +28,19 @@ record navigation, buffered memo editing and explicit native capability limits.
 Buffered append/recall and buffered NULL representation remain engine follow-ups;
 M3 refuses those operations while TABLE ON is active. M4 has not started.
 
+## Owner ruling 2026-12-15: house GUI
+
+"the generated one outgrew the internal copy. freeze app_gui as alpha/exp. I
+accept the recommendation to make arctictalk workbench our house gui." Card,
+same day: a new WORKBENCH command opens it; APPGUI / GUI stay frozen on
+dottalk_wb. This settles M7's "chosen launch path" early: WORKBENCH, plus the
+Portal launcher. The normal-build half of M7 is delivered with it (build.ps1 /
+pro-md build, stage and stamp the Workbench with the CLI). M7's remaining
+reliability, install-outside-the-tree and per-platform proof items stay open.
+The 09-02 owner description of the Workbench's purpose ("display and explain
+features and provide a threaded gui over the x64base engine") now belongs to
+this Workbench.
+
 ## Baseline
 
 The generated native Workbench is locally built and verified: shared command
@@ -44,7 +57,7 @@ Local verification does not imply committed, promoted or published work.
 | --- | --- | --- |
 | M1 | Native menus and modal workflow | Locally complete (Windows) |
 | M2 | Workspace navigator | Locally complete (Windows) |
-| M3 | Everyday table operations and editing | Planned |
+| M3 | Everyday table operations and editing | Locally complete (Windows) |
 | M4 | Relationships, indexes and storage views | Planned |
 | M5 | Nested database editing round trip | Planned |
 | M6 | Preferences and workspace-tree restoration | Planned |

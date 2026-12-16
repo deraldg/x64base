@@ -21,7 +21,7 @@ endif()
 # Project
 # ============================================================
 
-project(DotTalkpp VERSION 1.3 LANGUAGES CXX)
+project(DotTalkpp VERSION 1.4 LANGUAGES CXX)
 
 # DOTTALK_ROOT -- the repository root, as the SHARED libraries should refer to it.
 #
@@ -732,6 +732,25 @@ if (DOTTALK_BUILD_BBSD AND NOT TARGET dottalk_bbsd)
     if (BUILD_TESTING)
         add_test(NAME identity_catalog_gate_smoke COMMAND identity_catalog_gate_smoke)
     endif()
+
+    # AIF-195 slice C1: the conch lease lock (include/bbs/conch_lease.hpp). Fake clock, throwaway
+    # store under the temp directory; safe while the daemon serves. Build BY NAME, like the above.
+    add_executable(conch_lease_smoke
+        "${CMAKE_SOURCE_DIR}/src/tools/conch_lease_smoke.cpp"
+        ${_bbsd_identity} ${_bbsd_bbs} ${_bbsd_sec} ${_bbsd_self} ${_bbsd_cdx}
+        "${CMAKE_SOURCE_DIR}/src/common/path_state.cpp"
+        "${CMAKE_SOURCE_DIR}/src/common/path_resolver.cpp")
+    target_include_directories(conch_lease_smoke PRIVATE "${CMAKE_SOURCE_DIR}/include")
+    target_compile_features(conch_lease_smoke PRIVATE cxx_std_20)
+    target_link_libraries(conch_lease_smoke PRIVATE
+        xbase memo dottalk_inx_payload
+        nlohmann_json::nlohmann_json unofficial-sodium::sodium)
+    if (WIN32)
+        target_link_libraries(conch_lease_smoke PRIVATE ws2_32)
+    endif()
+    if (BUILD_TESTING)
+        add_test(NAME conch_lease_smoke COMMAND conch_lease_smoke)
+    endif()
 endif()
 
 if (BUILD_PYDOTTALK)
@@ -760,6 +779,26 @@ endif()
 
 if (BUILD_TESTING)
     add_subdirectory(src/tests)
+endif()
+
+# Data formats lane M3 S1 (AIF-206): the typed half of the SQLite adapter
+# (read-only open, storage classes, bound parameters, transactions). Declared
+# HERE, not in src/CMakeLists.txt: SQLite detection above runs after
+# add_subdirectory(src), so _sqlite_found is not set yet in that file
+# (measured 2026-12-16 on Grimwood: MSB1009, the target was never created).
+if (BUILD_TESTING AND _sqlite_found)
+    add_executable(dottalkpp_sqlite_adapter_test
+        ${CMAKE_SOURCE_DIR}/src/tests/test_sqlite_adapter.cpp
+        ${CMAKE_SOURCE_DIR}/src/sqlite/sqlite_adapter.cpp)
+    target_include_directories(dottalkpp_sqlite_adapter_test PRIVATE ${CMAKE_SOURCE_DIR}/include)
+    target_compile_features(dottalkpp_sqlite_adapter_test PRIVATE cxx_std_17)
+    if (SQLite3_FOUND)
+        target_link_libraries(dottalkpp_sqlite_adapter_test PRIVATE SQLite::SQLite3)
+    else()
+        target_link_libraries(dottalkpp_sqlite_adapter_test PRIVATE unofficial::sqlite3::sqlite3)
+    endif()
+    target_compile_definitions(dottalkpp_sqlite_adapter_test PRIVATE DOTTALK_SQLITE_AVAILABLE=1)
+    add_test(NAME dottalkpp_sqlite_adapter_test COMMAND dottalkpp_sqlite_adapter_test)
 endif()
 
 # ============================================================
@@ -860,6 +899,15 @@ foreach(_dottalk_package_rel IN LISTS DOTTALK_PACKAGE_FILES)
         get_filename_component(_dottalk_package_subdir
             "${CMAKE_MATCH_1}" DIRECTORY)
         set(_dottalk_package_dest "data")
+        if (NOT _dottalk_package_subdir STREQUAL "")
+            string(APPEND _dottalk_package_dest "/${_dottalk_package_subdir}")
+        endif()
+    elseif (_dottalk_package_rel MATCHES "^dottalkpp/tools/(.+)$")
+        # The TOOLS slot is <root>/tools (src/common/path_state.cpp), and the
+        # package root is the install prefix, so helpers land in tools/.
+        get_filename_component(_dottalk_package_subdir
+            "${CMAKE_MATCH_1}" DIRECTORY)
+        set(_dottalk_package_dest "tools")
         if (NOT _dottalk_package_subdir STREQUAL "")
             string(APPEND _dottalk_package_dest "/${_dottalk_package_subdir}")
         endif()

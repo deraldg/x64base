@@ -1,0 +1,14 @@
+{
+  "version": "1.0",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_EMPTY",
+  "logical_policy": "TF",
+  "name": "DSCDOM",
+  "table": "DSCDOM",
+  "description": "AIF-201 D2 fixture: a misspelled display key that must be refused by name.",
+  "fields": [
+    { "name": "NAME", "type": "C", "length": 20,
+      "display": { "captoin": "Typo" } }
+  ]
+}

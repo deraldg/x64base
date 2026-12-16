@@ -15,6 +15,7 @@
 #include <string>
 #include <utility>
 #include <string_view>
+#include <unordered_set>
 #include <vector>
 
 namespace dottalk { namespace expr {
@@ -175,6 +176,69 @@ struct Arith : Expr {
     DateArith date_kind(const RecordView& rv) const;
 };
 
+// ---------- SQL predicate words (TPC-H gaps round A, 2026-12-11) ----------
+// DATE 'YYYY-MM-DD' (SQL). Its value is the house date text YYYYMMDD, the
+// same text a D field yields, so it compares and does date arithmetic like a
+// D field (expr_is_date knows it).
+struct LitDate : LitString {
+    explicit LitDate(std::string yyyymmdd) : LitString(std::move(yyyymmdd)) {}
+};
+
+// TIMESTAMP 'YYYY-MM-DD hh:mm:ss[.fff][zone]' (SQL; OI-085, 2026-12-15). Its
+// value is the house T-field text YYYYMMDDhhmmss in UTC (owner T-field ruling
+// 2026-12-04: no zone = UTC, an offset converts), plus '.fff' when the
+// literal has a non-zero fraction. A T field holds whole seconds, so the
+// fraction only matters to a comparison: t >= '09:00:00.5' is t >= 09:00:01.
+// It compares like a T field (expr_is_datetime knows it).
+struct LitDateTime : LitString {
+    explicit LitDateTime(std::string stamp) : LitString(std::move(stamp)) {}
+};
+
+// <operand> [NOT] IN (a, b, ...). Each item compares as '=' does. SQL
+// three-valued: no match but a NULL item (or a NULL operand) is UNKNOWN.
+struct InList : Expr {
+    std::unique_ptr<Expr> operand;
+    std::vector<std::unique_ptr<Expr>> items;
+    bool negated = false;
+    // Re-profile round (2026-12-11): when every item is a constant with a
+    // number (a number, or a date literal's YYYYMMDD), the parser fills this
+    // set once and a field operand that reads as a number is looked up in it
+    // instead of compared item by item. The answer is the linear walk's:
+    // that walk compares two numbers with == as well. Filled before any
+    // evaluation (parallel scans share the node read-only).
+    bool numeric_set = false;
+    std::unordered_set<double> numbers;
+    bool eval(const RecordView& rv) const override;
+};
+
+// <operand> [NOT] BETWEEN low AND high: operand >= low AND operand <= high,
+// each comparison as the '>=' / '<=' operators do, three-valued.
+struct Between : Expr {
+    std::unique_ptr<Expr> operand, low, high;
+    bool negated = false;
+    bool eval(const RecordView& rv) const override;
+};
+
+// <operand> [NOT] LIKE <pattern>: SQL wildcards, % any run, _ one character.
+// The operand's trailing blanks are ignored (a C field is blank-padded);
+// letter case follows the same rule as '=' (SET CASE).
+struct Like : Expr {
+    std::unique_ptr<Expr> operand, pattern;
+    bool negated = false;
+    // SQL `LIKE p ESCAPE 'c'` (OI-069, 2026-12-15): c before %, _ or c makes it
+    // literal. 0 = no ESCAPE clause.
+    char escape = 0;
+    bool eval(const RecordView& rv) const override;
+};
+
+// INTERVAL n DAY|MONTH|YEAR. Only meaningful as the right operand of + or -
+// on a date; the parser folds it away there, so evaluating one is an error.
+struct IntervalLit : Expr {
+    double amount = 0.0;
+    char unit = 'D';   // D, M or Y
+    bool eval(const RecordView&) const override;
+};
+
 // ---------- SQL NULL surface (AIF-169 item 4) ----------
 // NULL / .NULL. as an expression. Its value is SQL NULL: evaluating it throws.
 struct LitNull : Expr {
@@ -203,5 +267,18 @@ struct CaseExpr : Expr {
     bool eval(const RecordView& rv) const override;
     std::string evalString(const RecordView& rv) const override;
 };
+
+// ---------- Name check (2026-12-12, owner card "A + B + C") ----------
+// True when the row answers to `name`: a field, or a name the row view
+// answers itself (RECNO, DELETED, EOF, ...). It uses the row view's own
+// lookup, so whatever an expression can read today still reads. Only an
+// unknown name throws inside, and it is caught here.
+bool row_knows_name(const RecordView& rv, const std::string& name);
+
+// The first field name in `e` that the row does not answer to, walking every
+// node kind (function arguments, CASE arms, IN items ...). Empty when every
+// name is known. Lets a caller refuse an unknown name ONCE, before any row is
+// read, the way VFP does ("Variable 'X' is not found", SQL error 1806).
+std::optional<std::string> first_unknown_name(const Expr* e, const RecordView& rv);
 
 }} // namespace dottalk::expr

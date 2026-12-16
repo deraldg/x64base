@@ -1,0 +1,53 @@
+{
+  "version": "1.0",
+  "name": "M365MAIL",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_EMPTY",
+  "logical_policy": "TF",
+  "table": "M365MAIL",
+  "description": "Newest Inbox message headers from Microsoft Graph /me/mailFolders/inbox/messages (no bodies). Written by M365 LIST MAIL ... INTO (AIF-199 S5); replaces the table whole. Personal data: lives under DATA/m365/, which git ignores.",
+  "fields": [
+    {
+      "name": "PULLED_AT",
+      "type": "T",
+      "description": "UTC time this row was read"
+    },
+    {
+      "name": "MSGID",
+      "type": "C",
+      "length": 254,
+      "description": "Graph message id"
+    },
+    {
+      "name": "RECEIVED",
+      "type": "T",
+      "description": "UTC"
+    },
+    {
+      "name": "FROMNAME",
+      "type": "C",
+      "length": 100,
+      "description": "from.emailAddress.name"
+    },
+    {
+      "name": "FROMADDR",
+      "type": "C",
+      "length": 254,
+      "description": "from.emailAddress.address"
+    },
+    {
+      "name": "SUBJECT",
+      "type": "C",
+      "length": 254
+    },
+    {
+      "name": "ISREAD",
+      "type": "L"
+    },
+    {
+      "name": "HASATTACH",
+      "type": "L"
+    }
+  ]
+}

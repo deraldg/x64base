@@ -22,10 +22,14 @@
 //
 // usage:
 //   FIELDS
+//   FIELDS CAPTIONS
 //   FIELDS USAGE
 //
 // notes:
 //   FIELDS with no arguments reports field metadata.
+//   FIELDS CAPTIONS adds a Caption column: the caption the table's database
+//   stores for the field (DDL schema "display" block or a display domain,
+//   AIF-201), or "-" when none is stored. Plain FIELDS output is unchanged.
 //   FIELDS is read-only and does not mutate table data or cursor position.
 //   If no fields are available, FIELDS prints a no-fields message.
 //
@@ -42,6 +46,8 @@
 
 #include "xbase.hpp"
 #include "cli/command_output.hpp"
+#include "cli/field_display.hpp"
+#include "cli/display_catalog_read.hpp"
 #include <cctype>
 #include <iomanip>
 #include <iostream>
@@ -75,6 +81,14 @@ static bool is_fields_usage_request(const std::string& raw) {
     return t == "USAGE" || t == "HELP" || t == "?";
 }
 
+static bool is_fields_captions_request(const std::string& raw) {
+    std::string t = fields_upper(fields_trim(raw));
+    if (t.rfind("FIELDS ", 0) == 0) {
+        t = fields_upper(fields_trim(t.substr(7)));
+    }
+    return t == "CAPTIONS" || t == "CAPTION";
+}
+
 static void print_fields_usage() {
     cli::cmdout::print_message(dottalk::helpdata::MessageId::FieldsUsageText);
 }
@@ -98,12 +112,23 @@ void cmd_FIELDS(DbArea& area, std::istringstream& args)
         return;
     }
 
-    const auto& defs = area.fields();
+    const bool captions = is_fields_captions_request(raw_args);
+
     const std::size_t n = static_cast<std::size_t>(area.fieldCount());
 
     if (n == 0) {
         cli::cmdout::print_message(dottalk::helpdata::MessageId::FieldsNoFieldsText);
         return;
+    }
+
+    // Phase U (AIF-201, ruling U-a): the facts come from the shared DESCRIBE
+    // layer; the text is unchanged (REGRESSION RUN FIELD_REPORTS, FR-T1).
+    auto defs = cli::fielddisp::describe_fields(area);
+    if (captions) {
+        // The stored layer DESCRIBE reads (U3 reader). Only CAPTIONS reads it,
+        // so plain FIELDS never touches the display catalog.
+        std::string source;
+        (void)dottalk::display::overlay_all(area, defs, source);
     }
 
     // Column widths
@@ -113,7 +138,7 @@ void cmd_FIELDS(DbArea& area, std::istringstream& args)
     int w_len  = 3;
     int w_dec  = 3;                                     // 'Len'
 
-    for (const FieldDef& f : defs) {
+    for (const auto& f : defs) {
         w_name = std::max<int>(w_name, static_cast<int>(f.name.size()));
         w_type = std::max<int>(w_type, 1);              // single letter
         w_len  = std::max<int>(w_len,  (f.length > 0 ? (f.length < 10 ? 1 : (f.length < 100 ? 2 : 3)) : 1));
@@ -121,7 +146,9 @@ void cmd_FIELDS(DbArea& area, std::istringstream& args)
 
     // Header
     std::cout
-        << cli::cmdout::message_text(dottalk::helpdata::MessageId::FieldsColumnHeaderText)
+        << cli::cmdout::message_text(captions
+               ? dottalk::helpdata::MessageId::FieldsCaptionHeaderText
+               : dottalk::helpdata::MessageId::FieldsColumnHeaderText)
         << "\n";
 
     std::cout
@@ -130,14 +157,18 @@ void cmd_FIELDS(DbArea& area, std::istringstream& args)
 
     // Rows
     for (std::size_t i = 0; i < n; ++i) {
-        const FieldDef& f = defs[i];
+        const auto& f = defs[i];
         std::cout
             << std::right << std::setw(w_idx)  << (i+1) << ' '
             << std::left  << std::setw(w_name) << f.name << ' '
             << std::left  << std::setw(w_type) << f.type << ' '
             << std::right << std::setw(w_len)  << static_cast<int>(f.length) << ' '
-            << std::right << std::setw(w_dec)  << static_cast<int>(f.decimals)
-            << "\n";
+            << std::right << std::setw(w_dec)  << static_cast<int>(f.decimals);
+        if (captions) {
+            const bool stored = f.caption_prov != "default:name" && !f.caption.empty();
+            std::cout << ' ' << (stored ? f.caption : std::string("-"));
+        }
+        std::cout << "\n";
     }
 }
 

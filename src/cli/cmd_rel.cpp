@@ -35,13 +35,23 @@
 //   REL ADD <parent> <child> ON <parent_field> TO <child_field>
 //   REL CLEAR <parent>|ALL
 //   REL SCANLIMIT [<n>]
+//   REL SEEK [ON|OFF|STATUS|MIN <n>]
 // notes:
 //   REL forwards each subcommand to the owning relation handler.
 //   REL ADD and REL CLEAR mutate relation definitions; REL REFRESH refreshes relation state.
+//   REL SAVE/LOAD [path] keep an explicit path's letter case, and AS <dataset>
+//   names a saved relation set (both fixed 2026-12-08: the token used to be
+//   uppercased whole, and AS was documented but not parsed; spec RELSAVE).
 //   REL SCANLIMIT reports or sets the relation engine's PER-HOP record budget.
 //   It caps what a traversal FINDS, not what is displayed: lowering it changes
 //   match counts and drops join rows. ERSATZ LIMIT is the display cap.
 //   Shipped since AIF-074 P1.3 and absent from this contract until 2026-08-28.
+//   REL SEEK (2026-12-15 PT) turns the keyed hop on or off (default ON): a hop on a
+//   numeric or character child key (character since the 2026-12-15 ruling) seeks the
+//   child's index tag for that field instead of reading
+//   the child from the top, with the scan's answer (same records, record order).
+//   OFF restores the scan everywhere. MIN <n> scans children under n rows. STATUS
+//   reports the setting and how many hops seeked, scanned and fell back.
 //   ONE is REL JOIN ONLY and REL ENUM DOES NOT ACCEPT IT -- the two lines are
 //   deliberately not identical. ONE emits a single row from the CURRENT relation
 //   pointers; given a child chain it REFUSES rather than discarding it (AIF-147),
@@ -102,7 +112,8 @@ static void rel_usage() {
         << "  REL ADD <parent> <child> ON <parent_field> TO <child_field>  # asymmetric relation\n"
         << "  REL CLEAR <parent>|ALL                   # alias of SET RELATIONS CLEAR\n"
         << "  REL SCANLIMIT [<n>]                      # records scanned PER HOP -- caps what is FOUND\n"
-        << "                                           # (for a shorter SCREEN, use ERSATZ LIMIT)\n";
+        << "                                           # (for a shorter SCREEN, use ERSATZ LIMIT)\n"
+        << "  REL SEEK [ON|OFF|STATUS|MIN <n>]         # keyed hop, numeric + character keys (default ON)\n";
 }
 
 static std::string up(std::string s) { return textio::up(std::move(s)); }
@@ -120,6 +131,9 @@ void cmd_REL(xbase::DbArea& area, std::istringstream& in) {
     // AIF-074 P1.3 (RDB-06): fresh truncation latch per REL command, so the
     // once-per-cycle warning fires again if this command hits the scan limit.
     relations_api::clear_scan_truncated();
+    // One command, one hop scope: a private index open made for a keyed hop
+    // lives until this REL command returns.
+    relations_api::HopScope hop_scope;
 
     if (sub == "LIST") {
         // REL LIST           -> existing one-hop display (via cmd_RELATIONS_LIST)
@@ -198,6 +212,45 @@ void cmd_REL(xbase::DbArea& area, std::istringstream& in) {
         std::cout
             << "REL: scan limit set to " << relations_api::scan_limit()
             << " record(s) per relation hop -- this changes ANSWERS, not just display.\n";
+        return;
+    }
+
+    if (sub == "SEEK") {
+        std::string tok;
+        if (!(in >> tok)) tok = "STATUS";
+        tok = up(tok);
+        if (tok == "ON" || tok == "OFF") {
+            relations_api::set_hop_seek(tok == "ON");
+            relations_api::reset_hop_stats();
+            std::cout << "REL: keyed hop " << tok
+                      << (tok == "ON" ? " -- numeric and character child keys seek their index tag; the rest scan.\n"
+                                      : " -- every relation hop scans the child from the top.\n");
+            return;
+        }
+        if (tok == "MIN") {
+            std::string nTok;
+            char* end = nullptr;
+            unsigned long long v = 0ULL;
+            if (in >> nTok) v = std::strtoull(nTok.c_str(), &end, 10);
+            if (nTok.empty() || !end || *end != '\0') {
+                std::cout << "REL: SEEK MIN expects a row count (0 or more).\n";
+                return;
+            }
+            relations_api::set_hop_seek_min(static_cast<std::size_t>(v));
+            std::cout << "REL: keyed hop minimum set to " << relations_api::hop_seek_min()
+                      << " child row(s); smaller children are scanned.\n";
+            return;
+        }
+        if (tok == "STATUS") {
+            const auto s = relations_api::hop_stats();
+            std::cout << "REL: keyed hop " << (relations_api::hop_seek() ? "ON" : "OFF")
+                      << ", minimum " << relations_api::hop_seek_min() << " child row(s).\n"
+                      << "REL: hops since REL SEEK ON|OFF: seeked " << s.seeked
+                      << ", scanned " << s.scanned
+                      << ", fell back to the scan after a seek " << s.fallbacks << ".\n";
+            return;
+        }
+        std::cout << "REL: SEEK expects ON, OFF, STATUS or MIN <n>.\n";
         return;
     }
 

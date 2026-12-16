@@ -1,0 +1,104 @@
+* dtschema_read_regression.dts -- DTSCHEMA_READ (owner ruling 2026-12-13,
+* DTSCHEMA 4 plan, rulings S-a/S-b/S-d; PR 1 of 3: the readers widen).
+*
+* The posture header was spelled DTSHEMA (missing C) from 2026-07 to 2026-12.
+* Version 4 fixes it: "DTSCHEMA 4" and a KIND DEFINITION|SESSION line two.
+* This spec proves the READ side only -- nothing here writes a v4 file:
+*   T1-T6  every header a file on disk can carry still LOADS: DTSHEMA 1/2/3,
+*          DTSCHEMA 2, DTSCHEMA 4 DEFINITION, DTSCHEMA 4 SESSION (that one also
+*          carries an AREA field this reader does not know, engine=, which
+*          must be ignored: ruling S-d).
+*   T7-T10 headers that must be REFUSED before anything opens: DTSHEMA 4
+*          (never existed), DTSCHEMA 5 (newer than this reader), DTSCHEMA 4
+*          with no KIND, DTSCHEMA 4 with an unknown KIND.
+* Graded BY VALUE: after a good LOAD, SELECT STUDENTS reaches an open table
+* with rows (RECCOUNT() > 0). After WORKSPACE CLOSE nothing is open, so a LOAD
+* that did nothing leaves no table, RECCOUNT() errors, and the marker prints
+* nothing -- counted as missing. NOT `SID >= 1`: measured 2026-12-13, with no
+* table open a bare SID evaluates as the text "SID" and "SID" >= 1 reads .T.,
+* so that check passed with the load refused (negative control). Before each bad LOAD a sentinel table, DEPT, is opened; after
+* the refusal its first row must still read DEPT_ID MATH -- the loader promises
+* that nothing is closed and nothing is loaded.
+* Fixtures: dottalkpp/data/workspaces/fixtures/dtschema (frozen; their old
+* spelling is the point -- see the README there). Reads dbf/x64 STUDENTS only;
+* writes nothing; mints no catalog row.
+
+SET ECHO OFF
+STOP_ON_ERROR OFF
+
+FORMULA "DTR-PROOF-BEGIN"
+SETPATH DBF dbf/x64
+SETPATH INDEXES indexes/x64
+
+WORKSPACE CLOSE
+SELECT 1
+WORKSPACE LOAD workspaces/fixtures/dtschema/dtr_legacy_v1
+SELECT STUDENTS
+TOP
+? "DTR_T1_legacy_v1_loads:" + (RECCOUNT() > 0)
+
+WORKSPACE CLOSE
+SELECT 1
+WORKSPACE LOAD workspaces/fixtures/dtschema/dtr_legacy_v2
+SELECT STUDENTS
+TOP
+? "DTR_T2_legacy_v2_loads:" + (RECCOUNT() > 0)
+
+WORKSPACE CLOSE
+SELECT 1
+WORKSPACE LOAD workspaces/fixtures/dtschema/dtr_legacy_v3
+SELECT STUDENTS
+TOP
+? "DTR_T3_legacy_v3_loads:" + (RECCOUNT() > 0)
+
+WORKSPACE CLOSE
+SELECT 1
+WORKSPACE LOAD workspaces/fixtures/dtschema/dtr_spelled_v2
+SELECT STUDENTS
+TOP
+? "DTR_T4_spelled_v2_loads:" + (RECCOUNT() > 0)
+
+WORKSPACE CLOSE
+SELECT 1
+WORKSPACE LOAD workspaces/fixtures/dtschema/dtr_v4_definition
+SELECT STUDENTS
+TOP
+? "DTR_T5_v4_definition_loads:" + (RECCOUNT() > 0)
+
+WORKSPACE CLOSE
+SELECT 1
+WORKSPACE LOAD workspaces/fixtures/dtschema/dtr_v4_session
+SELECT STUDENTS
+TOP
+? "DTR_T6_v4_session_loads_unknown_field_ignored:" + (RECCOUNT() > 0)
+
+WORKSPACE CLOSE
+SELECT 1
+USE DEPT
+WORKSPACE LOAD workspaces/fixtures/dtschema/dtr_bad_legacy_v4
+TOP
+? "DTR_T7_legacy_v4_refused:" + (TRIM(DEPT_ID) = "MATH")
+
+WORKSPACE CLOSE
+SELECT 1
+USE DEPT
+WORKSPACE LOAD workspaces/fixtures/dtschema/dtr_bad_v5
+TOP
+? "DTR_T8_v5_refused:" + (TRIM(DEPT_ID) = "MATH")
+
+WORKSPACE CLOSE
+SELECT 1
+USE DEPT
+WORKSPACE LOAD workspaces/fixtures/dtschema/dtr_bad_v4_nokind
+TOP
+? "DTR_T9_v4_without_kind_refused:" + (TRIM(DEPT_ID) = "MATH")
+
+WORKSPACE CLOSE
+SELECT 1
+USE DEPT
+WORKSPACE LOAD workspaces/fixtures/dtschema/dtr_bad_v4_kind
+TOP
+? "DTR_T10_v4_unknown_kind_refused:" + (TRIM(DEPT_ID) = "MATH")
+
+FORMULA "DTR-PROOF-END"
+WORKSPACE CLOSE

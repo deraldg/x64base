@@ -557,7 +557,11 @@ inline void x64_apply_name_metadata(DbArea& area,
 
     if (mh.table_name_length != 0) {
         std::string table = read_string(mh.table_name_offset, mh.table_name_length);
-        if (!table.empty() && x64_table_name_fits(table.size())) {
+        // READ accepts any stored name (table_name_length is uint16): the
+        // TABLE_NAME_MAX cap governs what a build CREATES, so a table written
+        // by a build with a larger cap still opens with its own name
+        // (2026-12-15 PT, file-system name budget; the cap moved 256 -> 192).
+        if (!table.empty()) {
             area.setLogicalName(std::move(table));
         }
     }

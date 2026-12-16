@@ -1,0 +1,62 @@
+* Q02 minimum cost supplier.
+* Join (RelTalk): partsupp -> part, partsupp -> supplier -> nation -> region.
+* The correlated MIN subquery is per part over the same EUROPE suppliers, so it is computed on the
+* joined rows: sort by part and cost, the first cost of each part is its minimum, keep rows equal to it.
+* Variant v1 (graded only with --variants): SF 0.001 returns no rows for the standard parameters,
+* so the same parameter change is made on both sides to make the comparison bite.
+* VARIANT v1 PORT part.p_size = 15 => part.p_size = 20
+* VARIANT v1 PORT %BRASS => %STEEL
+* VARIANT v1 PORT "EUROPE" => "AMERICA"
+* VARIANT v1 SQL p_size = 15 => p_size = 20
+* VARIANT v1 SQL '%BRASS' => '%STEEL'
+* VARIANT v1 SQL 'EUROPE' => 'AMERICA'
+SELECT 1
+USE partsupp
+SELECT 2
+USE part
+SELECT 3
+USE supplier
+SELECT 4
+USE nation
+SELECT 5
+USE region
+SELECT 1
+REL ADD partsupp part ON ps_partkey TO p_partkey
+REL ADD partsupp supplier ON ps_suppkey TO s_suppkey
+REL ADD supplier nation ON s_nationkey TO n_nationkey
+REL ADD nation region ON n_regionkey TO r_regionkey
+SET ORDER TO 0
+GO TOP
+TUPEXPORT CSV {SCRATCH}/q02_join.csv partsupp.ps_partkey, partsupp.ps_supplycost, part.p_mfgr, supplier.s_acctbal, supplier.s_name, nation.n_name, supplier.s_address, supplier.s_phone, supplier.s_comment, part.p_size, part.p_type, region.r_name FOR region.r_name = "EUROPE" AND part.p_size = 15 AND part.p_type LIKE "%BRASS"
+REL CLEAR ALL
+CLOSE ALL
+SELECT 1
+VAR ok = 0
+AUTODBF X64 rt_q02j FROM {SCRATCH}/q02_join.csv OVERWRITE
+VAR ok = RECCOUNT()
+IF $ok > 0
+FIELDMGR APPEND KEEP N(1,0)
+USE rt_q02j
+SORT OVERWRITE TO rt_q02s ON PARTSUPP_PS_PARTKEY, PARTSUPP_PS_SUPPLYCOST
+USE rt_q02s
+VAR k = -1
+VAR m = 0
+SCAN
+IF PARTSUPP_PS_PARTKEY <> $k
+VAR m = PARTSUPP_PS_SUPPLYCOST
+ENDIF
+VAR k = PARTSUPP_PS_PARTKEY
+IF PARTSUPP_PS_SUPPLYCOST = $m
+REPLACE KEEP WITH 1
+ENDIF
+ENDSCAN
+SORT OVERWRITE TO rt_q02o ON SUPPLIER_S_ACCTBAL DESC, NATION_N_NAME, SUPPLIER_S_NAME, PARTSUPP_PS_PARTKEY FOR KEEP = 1
+USE rt_q02o
+VAR i = 0
+SCAN
+VAR i = $i + 1
+IF $i <= 100
+? "ROW|" + STR(SUPPLIER_S_ACCTBAL,16,2) + "|" + ALLTRIM(SUPPLIER_S_NAME) + "|" + ALLTRIM(NATION_N_NAME) + "|" + STR(PARTSUPP_PS_PARTKEY,12,0) + "|" + ALLTRIM(PART_P_MFGR) + "|" + ALLTRIM(SUPPLIER_S_ADDRESS) + "|" + ALLTRIM(SUPPLIER_S_PHONE) + "|" + ALLTRIM(SUPPLIER_S_COMMENT)
+ENDIF
+ENDSCAN
+ENDIF

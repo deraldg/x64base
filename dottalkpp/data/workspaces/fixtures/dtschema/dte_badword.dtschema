@@ -1,0 +1,3 @@
+DTSCHEMA 4
+KIND DEFINITION
+AREA 0 | dbf=DTEA.dbf | index=DTEA.cnx | indextype=CNX | tag=LNAME | alias=DTEA | engine=QUICKSORT

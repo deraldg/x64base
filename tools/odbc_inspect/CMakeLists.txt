@@ -26,7 +26,7 @@ set(X64BASE_ODBC_FLAVOR nolmdb CACHE STRING "Driver flavor: nolmdb or lmdb")
 if(X64BASE_ODBC_FLAVOR STREQUAL "lmdb")
   set(VCPKG_MANIFEST_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../bindings/odbc" CACHE PATH "the driver's vcpkg manifest")
   set(VCPKG_MANIFEST_FEATURES "lmdb" CACHE STRING "vcpkg manifest features for the lmdb flavor")
-  if(NOT DEFINED VCPKG_TARGET_TRIPLET)
+  if(NOT DEFINED VCPKG_TARGET_TRIPLET AND CMAKE_HOST_WIN32)   # Linux: vcpkg's static x64-linux (AIF-203 LX-g)
     set(VCPKG_TARGET_TRIPLET "x64-windows-static-md" CACHE STRING "static libraries, dynamic CRT")
   endif()
 endif()
@@ -38,7 +38,7 @@ set(X64BASE_ODBC_TEST_HOOKS ON CACHE BOOL "Compile the commit's test-only crash 
 add_subdirectory("${ODBC_INSPECT_ROOT}/bindings/odbc" "${CMAKE_BINARY_DIR}/odbc")
 
 add_executable(odbc_inspect_fixture fixture_gen.cpp)
-target_link_libraries(odbc_inspect_fixture PRIVATE xbase memo xindex odbc_session_spike)
+target_link_libraries(odbc_inspect_fixture PRIVATE xbase memo xindex x64base_session)
 # Same ABI-relevant settings bindings/odbc applies directory-wide (DbArea layout
 # depends on them); repeated here because directory settings do not propagate up.
 target_compile_features(odbc_inspect_fixture PRIVATE cxx_std_20)

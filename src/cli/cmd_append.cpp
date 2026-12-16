@@ -48,6 +48,13 @@
 //   APPEND with no arguments appends one blank record through the shared smart append path.
 //   APPEND <count> is shorthand for APPEND MANY <count>.
 //   APPEND MANY <count> performs smart batch append under one lock.
+//   APPEND MANY <count> WRITES IN BULK WHEN NO INDEX IS ATTACHED (2026-12-15,
+//   bulk-write lane PR 4). The first row is appended and given its keys as
+//   before; every later row is staged through the shared row writer
+//   (cli/bulk_rows.hpp) with each minted key counted forward from the first
+//   row's value, instead of one table scan per key field per row. The file is
+//   byte-identical to the row-by-row path, which still runs with an index
+//   attached, with APPEND TRACE on, or with DOTTALK_BULK=0.
 //   APPEND RAW appends one record without inline index update.
 //   APPEND RAW MANY <count> performs raw batch append under one lock.
 //   Count values must be positive integers.

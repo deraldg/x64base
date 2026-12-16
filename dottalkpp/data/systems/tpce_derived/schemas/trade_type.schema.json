@@ -1,0 +1,57 @@
+{
+  "version": "1.0",
+  "name": "trade_type",
+  "table": "trade_type",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_NULL",
+  "logical_policy": "TF",
+  "fields": [
+    {
+      "name": "tt_id",
+      "required": true,
+      "type": "C",
+      "length": 3
+    },
+    {
+      "name": "tt_name",
+      "required": true,
+      "type": "C",
+      "length": 12
+    },
+    {
+      "name": "tt_is_sell",
+      "required": true,
+      "type": "L"
+    },
+    {
+      "name": "tt_is_mrkt",
+      "required": true,
+      "type": "L"
+    }
+  ],
+  "indexes": [
+    {
+      "name": "tt_id",
+      "engine": "CDX",
+      "order": [
+        "tt_id"
+      ]
+    }
+  ],
+  "relations": [],
+  "x-tpce-derived": {
+    "source": "written from the public TPC-E specification, clause 2.2 (not TPC code)",
+    "group": "broker",
+    "primary_key": [
+      "tt_id"
+    ],
+    "flat_columns": [
+      "tt_id",
+      "tt_name",
+      "tt_is_sell",
+      "tt_is_mrkt"
+    ],
+    "not_loaded": []
+  }
+}
