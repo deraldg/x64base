@@ -120,8 +120,40 @@ way found two SEED CSV defects (no memo attach; OK printed after a failed import
 | Phase 0 | gates G1-G3 (F-l); tools/xfmt skeleton (DONE) | G1-G3 measured on a live build |
 | M1 | CSV with memo text, both directions (BUILT PR 290; DDL refit 2026-12-16; TSV later) | fixture: long names (over 10, 128, 192/256 bytes), UTF-8, quotes, LF and CRLF, blank and unreadable memos, payloads around 64 KiB; publish-after-verify (F-i) |
 | M2 | JSON / NDJSON (BUILT 2026-12-16 in the engine: IMPORTSQL FORMAT, DDL SEED, EXPORT; xfmt json-in/out). Gap: a JSON array is parsed whole (SAX into text cells); NDJSON is per line | written equivalence rule (F-d) passes both ways |
-| M3..M6 | SQLite, GeoJSON, vCard, GEDCOM 5.5.1, one milestone each | each with its own written rule |
+| M3..M6 | SQLite (plan and state: section 4a), GeoJSON, vCard, GEDCOM 5.5.1, one milestone each | each with its own written rule |
 | later | the long list (XLSX, ODS, XML family, GPX/KML, GeoPackage, Parquet/Arrow, finance, library, health, logs, legacy) | not scheduled; Shapefile and GDAL excluded for now (F-c) |
+
+## 4a. M3 SQLite plan (owner approved 2026-12-16 PT, rulings S-a..S-f as recommended)
+
+Prior art in the tree, read before building:
+- SQLITE command (src/cli/cmd_sqlite.cpp) over src/sqlite/sqlite_adapter. Before S1 the adapter
+  always opened read-write with create, returned every value as text (NULL as ""), and had no binding.
+- Two SQLite -> x64 generators: tools/cascade_erp/generate_dual_schema_contract.py and
+  dottalkpp/data/systems/chinook/scripts/generate_chinook_mirror.py (declared type -> schema_json_v1,
+  never value inference; NOT NULL -> required, else nullable; indexes; foreign keys -> relations;
+  PSV feed with \N, then DDL CREATE + IMPORTSQL FILE ... NULL AS \N).
+- schema_json_v1 already lists "SQLite" as an index engine.
+Outside prior art (credit when adopted): SQLite type affinity rules and STRICT tables; the sqlite3
+shell's .import/.dump; DuckDB's sqlite scanner.
+
+Steps, one PR each, each with its own check:
+| Step | What | State |
+|---|---|---|
+| S1 | adapter: OpenMode (ReadOnly never creates), typed cells (NULL/INTEGER/REAL/TEXT/BLOB) with declared types, bound parameters, prepared statements, BEGIN IMMEDIATE/COMMIT/ROLLBACK, identifier quoting; CTest dottalkpp_sqlite_adapter_test | built 2026-12-16 |
+| S2 | DDL SCHEMA FROM SQLITE <db> TABLE <t> TO <schema.json> (one written declared-type rule, source_name, indexes, relations; unmapped type refused by name) | planned |
+| S3 | IMPORTSQL FILE <db> TO <T> FORMAT SQLITE TABLE <t> (third row reader, same passes); DDL CREATE ... SEED SQLITE <db> TABLE <t> (load.json: sha256, bytes, table) | planned |
+| S4 | EXPORT TO <db> TYPE SQLITE TABLE <t> (declared types from x64 fields; one prepared INSERT per row in one transaction; block reads; strict memo text) | planned |
+| S5 | xfmt sqlite-in / sqlite-out; spec SQLITE_ROWS builds its fixture with SQLITE EXEC (no binary in the tree) | planned |
+
+Rulings:
+- S-a One table per command; whole-database copy later, as an xfmt loop.
+- S-b No type guessing from values: the declared-type rule or a refusal. BLOB columns are refused.
+- S-c Blank N/D/L/T and x64 NULL export as SQLite NULL. On import, NULL into a nullable field is NULL;
+  into a non-nullable field it is stored blank (as an empty CSV cell), with a count line.
+- S-d Exported tables are plain, not STRICT (STRICT keeps only INTEGER/REAL/TEXT/BLOB/ANY and older
+  readers cannot open it).
+- S-e Export never overwrites an existing table unless REPLACE; side file, then rename.
+- S-f The Cascade and Chinook generators stay as they are; moving them onto S2 is a later, separate ask.
 
 ## 5. Name map (FMTMAP) and source store (FMTSRC) -- SUPERSEDED 2026-12-16
 
