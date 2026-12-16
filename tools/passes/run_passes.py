@@ -502,6 +502,14 @@ def check_schemas(root: Path) -> tuple[str, float, str, list[dict]]:
     return mod.check(root)
 
 
+def check_recipes(root: Path, tier: str) -> tuple[str, float, str, list[dict]]:
+    """PASS.RECIPES.<TIER> (AIF-207 R4): the benchmark recipe book cooks one tier."""
+    spec = importlib.util.spec_from_file_location("run_recipe", root / "tools" / "recipes" / "run_recipe.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod.pass_check(root, tier)
+
+
 def _upkeep():
     spec = importlib.util.spec_from_file_location("upkeep_audit", HERE / "upkeep_audit.py")
     mod = importlib.util.module_from_spec(spec)
@@ -516,6 +524,8 @@ CHECKS = {
     "PASS.SCHEMA.CHECK": lambda root, now: check_schemas(root),
     "PASS.GLOSSARY.CHECK": lambda root, now: check_glossary(root),
     "PASS.OPENITEMS": lambda root, now: check_open_items(root, now.astimezone().date()),
+    "PASS.RECIPES.DAILY": lambda root, now: check_recipes(root, "daily"),
+    "PASS.RECIPES.WEEKLY": lambda root, now: check_recipes(root, "weekly"),
 }
 
 

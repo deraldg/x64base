@@ -1,0 +1,50 @@
+user_recipes_readback_v1 -- Linux cloud build (development 88a4edf engine), run from dottalkpp/data over a cloud ledger, 2026-12-16 PT
+Command: dottalkpp --script docs/manuals/user/proofs/user_recipes_readback_v1.dts
+----
+[32mINIT: Paths
+  BIN        : /home/user/build/src
+  DATA       : /home/user/wt-r2/dottalkpp/data
+  DBF        : /home/user/wt-r2/dottalkpp/data/dbf
+  INDEXES    : /home/user/wt-r2/dottalkpp/data/indexes
+  LMDB       : /home/user/wt-r2/dottalkpp/data/lmdb
+  WORKSPACES : /home/user/wt-r2/dottalkpp/data/workspaces
+  SCHEMAS    : /home/user/wt-r2/dottalkpp/data/schemas
+  PROJECTS   : /home/user/wt-r2/dottalkpp/data/projects
+  SCRIPTS    : /home/user/wt-r2/dottalkpp/data/scripts
+  TESTS      : /home/user/wt-r2/dottalkpp/data/tests
+  HELP       : /home/user/wt-r2/dottalkpp/data/help
+  LOGS       : /home/user/wt-r2/dottalkpp/data/logs
+  SYS        : /home/user/wt-r2/dottalkpp/data/sys
+  TMP        : /home/user/wt-r2/dottalkpp/data/tmp
+INIT: no .ini file found in /home/user/build/src
+DotTalk++ type HELP. USE, SELECT <n>, AREA, COLOR <GREEN|AMBER|DEFAULT>, ABOUT, QUIT.
+
+Dev: CMDHELPCHK, GPS, WORKSPACE, ERSATZ.
+
+Hello World!
+. . . . SETPATH: DBF = /home/user/wt-r2/dottalkpp/data/bench
+. Opened SYSBENCHRUN (v64) : Record count 8
+Valid Index/Indices   : CDX, CNX
+. RECIPE_ID | VERDICT | N_PASS | N_FAIL | ENGINE_S | ORACLE_S
+RCP.CASCADE.SQLSEL | OK | 18 | 0 | 0.014 | 0.008
+RCP.CHINOOK.SQLSEL | OK | 14 | 0 | 0.052 | 0.012
+RCP.TPCC.W1_MINI.PIPE | OK | 18 | 0 | 1.990 | 0.077
+RCP.TPCC.W1_MINI.PIPE | REVIEW | 18 | 0 | 3.823 | 0.203
+RCP.TPCDS.SF0_01.SQLSEL | OK | 100 | 0 | 35.123 | 0.650
+5 row(s) selected.
+SQLSEL: LIMIT reached; 3 more row(s) available.
+SQLSEL: ORDER BY RECIPE_ID ASC -- materialized sort over 8 matching row(s).
+. Opened SYSBENCHITEM (v64) : Record count 905
+Valid Index/Indices   : CDX, CNX
+. ITEM | ENGINE_MS | ORACLE_MS
+T.NEW_ORDER | 2467.1 | 120.2
+Q23 | 1905.0 | 8.0
+Q04 | 1691.0 | 11.0
+Q14 | 1639.0 | 15.0
+Q78 | 1609.0 | 8.0
+5 row(s) selected.
+SQLSEL: LIMIT reached; 900 more row(s) available.
+SQLSEL: ORDER BY ENGINE_MS DESC -- materialized sort over 905 matching row(s).
+. REL: cleared all
+Closed.
+. SHUTDOWN: no shutdown.ini found in /home/user/build/src

@@ -23,7 +23,7 @@ Plan, prior art and the owner's rulings R-a..R-l (all approved 2026-12-16 PT):
 | File | What it is |
 | --- | --- |
 | `recipes.csv` | the catalog. Adding or changing a recipe is a row and a PR; bump VERSION when a change can move the numbers |
-| `run_recipe.py` | the runner: `list`, `show`, `run`, `compare`, `status`, `seed`, `import` |
+| `run_recipe.py` | the runner: `list`, `show`, `run`, `compare`, `status`, `seed`, `import`, `cards` |
 | `tests/test_run_recipe.py` | unit tests, plus a ledger round trip through the engine when `DOTTALKPP_EXE` is set |
 
 ## Families (R2)
@@ -109,5 +109,17 @@ SETPATH DBF bench
 USE SYSBENCHITEM
 SQLSEL SELECT ITEM, ENGINE_MS, ORACLE_MS FROM SYSBENCHITEM WHERE RUN_ID = '<run id>' ORDER BY ENGINE_MS DESC LIMIT 5
 ```
+
+## Manual and schedule (R3, R4)
+
+- The user manual page is `docs/manuals/user/benchmark-recipes.md`. Its recipe cards are
+  generated: after changing `recipes.csv`, run `run_recipe.py cards --write`. CI runs
+  `cards --check` and the unit tests.
+- Two maintenance passes cook on their own through the daily "x64base Pass Runner" task:
+  `PASS.RECIPES.DAILY` (`run --tier daily --keep-going`) and `PASS.RECIPES.WEEKLY` (Mondays).
+  A wrong answer or a recipe that cannot cook is a FAIL finding (BBS + email); a REVIEW is
+  recorded, never alerted.
+- A REVIEW needs the engine to be slower than the band after the oracle's own slowdown is
+  taken off, and a run of at least 1 s in total (see the manual page, section 4).
 
 Exit codes: 0 all OK, 3 a REVIEW, 4 a FAIL, 2 the runner refused or failed.

@@ -170,6 +170,35 @@ class Compare(unittest.TestCase):
         self.assertEqual(c["total_change"], 0.0)
 
 
+class ReviewCall(unittest.TestCase):
+    """R4: smoke-size runs and machine-wide slowdowns are not REVIEW (Grimwood 2026-12-16 3:09 PM PT)."""
+
+    def c(self, old, new):
+        return {"total_old": old, "total_new": new, "total_change": (new - old) / old * 100.0}
+
+    def test_engine_slower_oracle_steady_is_review(self):
+        self.assertTrue(rr.review_call(self.c(49844, 58980), self.c(1070, 1070), 10)[0])
+
+    def test_oracle_slowed_too_is_not_review(self):
+        # TPC-DS SF0.01, Grimwood run 3: engine +15.2%, DuckDB +17.6%
+        is_review, why = rr.review_call(self.c(54858, 63195), self.c(1190, 1400), 10)
+        self.assertFalse(is_review)
+        self.assertIn("machine was slower", why)
+
+    def test_partly_load(self):
+        # engine +30%, oracle +10%: 20% is the engine's
+        self.assertTrue(rr.review_call(self.c(10000, 13000), self.c(1000, 1100), 10)[0])
+
+    def test_smoke_size_never_review(self):
+        # Cascade, run 3: 135 -> 217 ms
+        is_review, why = rr.review_call(self.c(135, 217), self.c(20, 30), 10)
+        self.assertFalse(is_review)
+        self.assertIn("smoke size", why)
+
+    def test_inside_band_says_nothing(self):
+        self.assertEqual(rr.review_call(self.c(4673, 4775), self.c(230, 240), 10), (False, ""))
+
+
 SQLITE_REPORT = """PASS Q01 genres by track count: 25 row(s); in-session engine 12 ms, sqlite 3 ms
 PASS Q02 empty set: 0 row(s); in-session engine 4 ms, sqlite 1 ms
 FAIL Q03 wrong: engine 2 rows, sqlite 3
@@ -271,6 +300,59 @@ class R2Parsers(unittest.TestCase):
                                         "ORACLE_MS": None, "PEAK_MB": None, "WHY": ""}])
         self.assertEqual(len(rows[0]["ITEM"]), 40)
         self.assertEqual((rows[0]["ENGINE_MS"], rows[0]["ORACLE_MS"], rows[0]["REPEAT"]), ("1.2", "", 1))
+
+
+PASS_OUT = """engine: x
+VERDICT OK RCP.CHINOOK.SQLSEL: 14/0/0 pass/fail/gap; engine 0.21 s vs sqlite 0.01 s (answered, in-session, median); run r1
+VERDICT REVIEW RCP.TPCH.SF0_01.SQLSEL: 23/0/0 pass/fail/gap; engine 5.50 s vs duckdb 0.23 s (answered, in-session, median); slower
+VERDICT FAIL RCP.CASCADE.SQLSEL: 17/1/0 pass/fail/gap; engine 0.14 s vs sqlite 0.02 s (answered, in-session, median); 1 wrong answer(s)
+VERDICT ERROR RCP.TPCE.STANDIN.SQLSEL: RecipeError: DuckDB CLI not found
+"""
+
+
+class R3R4(unittest.TestCase):
+    """R3: the manual's recipe cards; R4: the scheduled pass reading a tier cook."""
+
+    def test_manual_cards_match_catalog(self):
+        page = rr.MANUAL_PAGE.read_text(encoding="utf-8")
+        self.assertEqual(rr.splice_cards(page, rr.cards_markdown(rr.load_catalog())), page,
+                         "run: python tools/recipes/run_recipe.py cards --write")
+
+    def test_every_recipe_has_a_card(self):
+        block = rr.cards_markdown(rr.load_catalog())
+        for r in rr.load_catalog():
+            self.assertIn(f"`{r['RECIPE_ID']}`", block)
+
+    def test_splice_needs_markers(self):
+        with self.assertRaises(rr.RecipeError):
+            rr.splice_cards("no markers here", "x")
+
+    def test_pass_findings(self):
+        verdict, ok, n, parts, finds = rr.pass_findings(PASS_OUT, 2, "daily")
+        self.assertEqual((verdict, ok, n), ("FAIL", 1, 4))
+        sev = {f["key"]: f["severity"] for f in finds}
+        self.assertEqual(sev, {"PASS.RECIPES:RCP.TPCH.SF0_01.SQLSEL": "REVIEW",
+                               "PASS.RECIPES:RCP.CASCADE.SQLSEL": "FAIL",
+                               "PASS.RECIPES:RCP.TPCE.STANDIN.SQLSEL": "FAIL"})
+        self.assertIn("RCP.CHINOOK.SQLSEL OK 0.21/0.01 s", parts)
+
+    def test_pass_all_ok_leaves_no_finding(self):
+        verdict, ok, n, _parts, finds = rr.pass_findings(PASS_OUT.splitlines()[1] + "\n", 0, "daily")
+        self.assertEqual((verdict, ok, n, finds), ("OK", 1, 1, []))
+
+    def test_pass_refused_and_busy(self):
+        v, _ok, _n, _p, f = rr.pass_findings("REFUSED: DuckDB CLI not found\n", 2, "daily")
+        self.assertEqual((v, f[0]["severity"]), ("FAIL", "FAIL"))
+        v, _ok, _n, _p, f = rr.pass_findings("REFUSED: another cook is running (pid 9)\n", 2, "daily")
+        self.assertEqual((v, f[0]["severity"]), ("REVIEW", "REVIEW"))
+
+    def test_passes_catalog_has_the_recipe_passes(self):
+        sys.path.insert(0, str(REPO / "tools" / "passes"))
+        import run_passes as rp
+        ids = {r["PASS_ID"]: r for r in rp.read_catalog()}
+        for pid in ("PASS.RECIPES.DAILY", "PASS.RECIPES.WEEKLY"):
+            self.assertEqual(ids[pid]["STATUS"], "active")
+            self.assertIn(pid, rp.CHECKS)
 
 
 @unittest.skipUnless(os.environ.get("DOTTALKPP_EXE"), "set DOTTALKPP_EXE to run the engine round trip")
