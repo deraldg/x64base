@@ -20,6 +20,7 @@ struct TableField {
     std::string name; char type{}; unsigned length{};
     std::string caption, help, format, align{"left"};
     int display_width{};
+    int fit_width{};   // grid column width in cells from DESCRIBE FIT (derived:fit_v1); 0 when hidden
     bool hidden{};
 };
 struct TableRow {
@@ -34,6 +35,7 @@ struct TablePage {
     int slot{-1};
     std::string name, order, error;
     std::string display_source;  // where stored display hints came from (DESCRIBE wording)
+    int form_label_width{};      // record view label width in cells, from DESCRIBE FIT
     bool open{}, filtered{}, expression_filter{}, deleted_hidden{}, buffered{}, more{}, limited{};
     std::vector<TableField> fields;
     std::vector<TableRow> rows;

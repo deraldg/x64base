@@ -285,10 +285,13 @@ In the live **Table** page:
   caption stored in the database's display catalog heads its column (the field
   name otherwise); a stored format (TRANSFORM picture) is applied to the grid
   cells; hidden fields are left out of the grid; numeric and right-aligned
-  fields align right; column widths come from the described width in
-  character cells. The record view still lists every field with its raw
-  value, so edits see what is stored. Selecting a field there shows its
-  caption and help as a tooltip. The header names where stored hints came
+  fields align right; column widths come from `DESCRIBE FIT`'s rule
+  (`derived:fit_v1`: the described width or the caption, whichever is wider,
+  in character cells), cut to the visible grid when wider. The record view
+  still lists every field with its raw value, so edits see what is stored; it
+  labels fields with their captions and sizes the label column from FIT's
+  form label width. Selecting a field there shows its name, caption and help
+  as a tooltip. The header names where stored hints came
   from ("Display hints: N field(s) from database ..."). Tables outside a
   database look as before.
 - Select a row to inspect its fields. **Select record**, or double-clicking the
