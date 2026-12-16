@@ -21,16 +21,16 @@ hand, sec 2a), and every `:line` cite below had moved. Sections 1-5, 7-9 and 12
 were re-derived from the COMMITTED file at `ecf15a700` (1205 lines). Line
 numbers are for that commit.
 
-**Pending, not in HEAD.** On 2026-12-06 the working tree of the development
-clone carried an uncommitted edit to `prepush_gate.py` by another session that
-adds two stages after the seed budget -- progress-authority age (ADVISORY,
-`tools/staging/check_progress_authority_age.py`) and the fullstack_docs test
-suite (HARD, `tools/fullstack_docs/run_fullstack_tests.py`, override
-`X64BASE_ALLOW_TESTFAIL=1`) -- both calling scripts that are not tracked. The
-same edit removes the file's `@dottalk.file` banner. Because the hook runs the
-working-tree file (sec 8), commits in that clone already run those stages; a
-fresh clone does not. They are not documented as gate behaviour here until they
-are committed.
+**Landed 2026-12-16 (was pending).** On 2026-12-06 the working tree of the
+development clone carried an uncommitted edit to `prepush_gate.py` by another
+session that adds two stages after the seed budget -- progress-authority age
+(ADVISORY, `tools/staging/check_progress_authority_age.py`) and the
+fullstack_docs test suite (HARD, `tools/fullstack_docs/run_fullstack_tests.py`,
+override `X64BASE_ALLOW_TESTFAIL=1`). Both stages, both scripts and the suite
+fixes they depended on were committed together on 2026-12-16 (lane
+`claude/aif-156-fullstack-gate-stages`), keeping the file's `@dottalk.file`
+banner, after the suite was measured green on a clean clone (267 tests, 0
+failures). Line numbers below are still those of `ecf15a700`.
 
 ---
 

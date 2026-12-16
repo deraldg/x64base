@@ -93,15 +93,43 @@ def _read_cstr(s: str, i: int) -> tuple[str, int]:
     raise ValueError("unterminated string literal")
 
 
+def _read_raw_cstr(s: str, i: int) -> tuple[str, int]:
+    """Read one C++ raw string literal starting at s[i:i+2] == 'R\"'."""
+    assert s.startswith('R"', i), "expected raw string prefix"
+    delimiter_end = s.find("(", i + 2)
+    if delimiter_end < 0:
+        raise ValueError("unterminated raw string delimiter")
+    delimiter = s[i + 2:delimiter_end]
+    closing = ")" + delimiter + '"'
+    body_start = delimiter_end + 1
+    body_end = s.find(closing, body_start)
+    if body_end < 0:
+        raise ValueError("unterminated raw string literal")
+    return s[body_start:body_end], body_end + len(closing)
+
+
+def _read_cpp_string(s: str, i: int) -> tuple[str, int]:
+    if s.startswith('R"', i):
+        return _read_raw_cstr(s, i)
+    return _read_cstr(s, i)
+
+
+def _next_cpp_string_start(s: str, i: int) -> int:
+    quote = s.find('"', i)
+    if quote < 0:
+        raise ValueError("missing string literal")
+    return quote - 1 if quote > i and s[quote - 1] == "R" else quote
+
+
 def _read_cstr_concat(s: str, i: int) -> tuple[str, int]:
-    """Read one or more adjacent C string literals (C concatenation) from s[i]."""
-    val, i = _read_cstr(s, i)
+    """Read adjacent ordinary or raw C++ string literals from s[i]."""
+    val, i = _read_cpp_string(s, i)
     while True:
         j = i
         while j < len(s) and s[j] in " \t\r\n":
             j += 1
-        if j < len(s) and s[j] == '"':
-            more, i = _read_cstr(s, j)
+        if j < len(s) and (s[j] == '"' or s.startswith('R"', j)):
+            more, i = _read_cpp_string(s, j)
             val += more
         else:
             return val, i
@@ -109,20 +137,14 @@ def _read_cstr_concat(s: str, i: int) -> tuple[str, int]:
 
 def _iter_entries(blob: str):
     """Yield the text inside each top-level {...} group, skipping string bodies."""
-    i, n, depth, start, in_str = 0, len(blob), 0, None, False
+    i, n, depth, start = 0, len(blob), 0, None
     while i < n:
         c = blob[i]
-        if in_str:
-            if c == "\\":
-                i += 2
-                continue
-            if c == '"':
-                in_str = False
-            i += 1
+        if blob.startswith('R"', i):
+            _value, i = _read_raw_cstr(blob, i)
             continue
         if c == '"':
-            in_str = True
-            i += 1
+            _value, i = _read_cstr(blob, i)
             continue
         if c == "{":
             if depth == 0:
@@ -150,12 +172,12 @@ class Item:
 
 
 def _parse_entry(entry: str) -> Item:
-    """Parse `"NAME", "SYNTAX", "SUMMARY", true` (3 strings + bool)."""
+    """Parse three ordinary/raw C++ strings plus a trailing support bool."""
     i = 0
     fields: list[str] = []
     for _ in range(3):
-        q = entry.index('"', i)
-        val, i = _read_cstr_concat(entry, q)
+        start = _next_cpp_string_start(entry, i)
+        val, i = _read_cstr_concat(entry, start)
         fields.append(val)
     rest_code = entry[i:].split("//")[0]
     supported = "true" in rest_code

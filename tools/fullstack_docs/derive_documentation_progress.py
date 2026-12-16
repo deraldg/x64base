@@ -34,8 +34,9 @@ WHAT IS MEASURED HERE, and from where:
       command_catalog_sync.py fn-check, by its printed verdict line.
 
   run id, manual candidate
-      the newest docs/maintenance/lanes/full_stack_documentation/runs/DOCFLUSH-*
-      directory and its gate4_apply_authorization.json.
+      the maintained labtalk/registries/current_fullstack_doc_push.yaml pointer,
+      or an explicit --run-id override, and the selected run's
+      gate4_apply_authorization.json.
 
   static pages built / pagefind pages indexed
       REQUIRED ARGUMENTS. They come from the site build and this tool cannot see
@@ -69,10 +70,13 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
+import yaml
+
 SCHEMA = "x64base.documentation.progress.v1"
 
 MANIFEST_REL = Path("docs/manuals/developer/manualgen/harvested/HELP_META_EXPORT_MANIFEST_v1.csv")
 RUNS_REL = Path("docs/maintenance/lanes/full_stack_documentation/runs")
+CURRENT_RUN_POINTER_REL = Path("labtalk/registries/current_fullstack_doc_push.yaml")
 ARTIFACT_REL = Path("public/artifacts/documentation-progress-v1.json")
 
 GATE8_EVIDENCE = "gate8_publication_evidence.json"
@@ -199,17 +203,49 @@ def read_catalogs(root: Path, site_root: Path) -> dict:
     }
 
 
-def read_run(root: Path) -> dict:
-    runs = root / RUNS_REL
+def resolve_run_dir(root: Path, run_id: str | None = None) -> Path:
+    """Resolve one governed DOCFLUSH run; never infer it from directory order."""
+    runs = (root / RUNS_REL).resolve()
     if not runs.is_dir():
         raise DeriveError(f"run directory not found: {runs}")
-    candidates = sorted(
-        (p for p in runs.iterdir() if p.is_dir() and p.name.startswith("DOCFLUSH-")),
-        key=lambda p: p.name,
-    )
-    if not candidates:
-        raise DeriveError(f"no DOCFLUSH-* run directory under {runs}")
-    run_dir = candidates[-1]
+
+    source = "--run-id"
+    if run_id is None:
+        pointer = root / CURRENT_RUN_POINTER_REL
+        source = str(pointer)
+        if not pointer.is_file():
+            raise DeriveError(f"current-run pointer not found: {pointer}")
+        try:
+            data = yaml.safe_load(pointer.read_text(encoding="utf-8")) or {}
+        except (OSError, yaml.YAMLError) as exc:
+            raise DeriveError(f"cannot read current-run pointer {pointer}: {exc}") from exc
+        if not isinstance(data, dict):
+            raise DeriveError(f"current-run pointer is not a mapping: {pointer}")
+        if data.get("schema") != "dottalk.fullstack.current.v1":
+            raise DeriveError(
+                f"unexpected current-run pointer schema in {pointer}: "
+                f"{data.get('schema')!r}"
+            )
+        current = data.get("current")
+        if not isinstance(current, dict):
+            raise DeriveError(f"current-run pointer has no current mapping: {pointer}")
+        run_id = current.get("run_id")
+
+    if not isinstance(run_id, str) or not re.fullmatch(r"DOCFLUSH-\d{8}-\d{3}", run_id):
+        raise DeriveError(f"invalid DOCFLUSH run id from {source}: {run_id!r}")
+
+    run_dir = (runs / run_id).resolve()
+    try:
+        run_dir.relative_to(runs)
+    except ValueError as exc:
+        raise DeriveError(f"selected run escapes the run root: {run_dir}") from exc
+    if not run_dir.is_dir():
+        raise DeriveError(f"selected DOCFLUSH run directory not found: {run_dir}")
+    return run_dir
+
+
+def read_run(root: Path, run_id: str | None = None) -> dict:
+    run_dir = resolve_run_dir(root, run_id)
 
     out = {"run_id": run_dir.name, "_run_dir": run_dir}
     auth = run_dir / "gate4_apply_authorization.json"
@@ -335,7 +371,13 @@ def gate8_vertical(gate8: dict | None) -> dict:
     return dict(gate8["vertical"])
 
 
-def render(root: Path, site_root: Path, static_pages: int, indexed_pages: int) -> str:
+def render(
+    root: Path,
+    site_root: Path,
+    static_pages: int,
+    indexed_pages: int,
+    run_id: str | None = None,
+) -> str:
     artifact_path = site_root / ARTIFACT_REL
     if not artifact_path.exists():
         raise DeriveError(f"existing artifact not found: {artifact_path}")
@@ -346,7 +388,7 @@ def render(root: Path, site_root: Path, static_pages: int, indexed_pages: int) -
     measured = {}
     measured.update(read_harvest(root))
     measured.update(read_catalogs(root, site_root))
-    run_info = read_run(root)
+    run_info = read_run(root, run_id)
     run_dir = run_info.pop("_run_dir")
     measured.update(run_info)
     # A --check run has no build to read, so the two build-derived counts may
@@ -477,6 +519,10 @@ def main() -> int:
     parser.add_argument("--root", type=Path, required=True, help="ccode authority root")
     parser.add_argument("--site-root", type=Path, required=True, help="website source root")
     parser.add_argument(
+        "--run-id",
+        help="explicit DOCFLUSH run override; default is the maintained current-run pointer",
+    )
+    parser.add_argument(
         "--static-pages",
         type=int,
         default=None,
@@ -504,7 +550,13 @@ def main() -> int:
     out_path = site_root / ARTIFACT_REL
 
     try:
-        rendered = render(root, site_root, args.static_pages, args.indexed_pages)
+        rendered = render(
+            root,
+            site_root,
+            args.static_pages,
+            args.indexed_pages,
+            args.run_id,
+        )
     except DeriveError as exc:
         print(f"documentation-progress: FAIL -- {exc}")
         return 2

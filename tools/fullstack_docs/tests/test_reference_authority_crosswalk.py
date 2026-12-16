@@ -24,6 +24,13 @@ class CrosswalkTests(unittest.TestCase):
         self.assertEqual({"ARGUMENT": 221, "COMMAND": 307, "FUNCTION": 65}, manifest["entity_counts"])
         self.assertEqual([], manifest["duplicate_logical_ids"])
         self.assertEqual("DOCFLUSH-20260716-001", manifest["run_id"])
+    # Same inputs as the test above (build() reads the run's inventory before it
+    # looks at run_id), so the same skip: measured 2026-12-16 on a clean clone,
+    # this test errored with FileNotFoundError on the gitignored run folder.
+    @unittest.skipUnless(
+        all(path.exists() for path in DEVELOPMENT_CROSSWALK_INPUTS),
+        "development authority and metacollect evidence are intentionally absent from the public projection",
+    )
     def test_explicit_run_id_is_recorded(self):
         _, _, manifest = MOD.build(ROOT, run_id="DOCFLUSH-20990101-001")
         self.assertEqual("DOCFLUSH-20990101-001", manifest["run_id"])

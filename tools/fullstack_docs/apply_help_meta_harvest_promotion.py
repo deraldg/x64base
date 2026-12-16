@@ -15,9 +15,23 @@ from typing import Callable
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from check_help_meta_harvest_freshness import audit_workspace  # noqa: E402
+from validate_authorization_envelope import validate as validate_envelope  # noqa: E402
 
 
 Writer = Callable[[Path, bytes, str], None]
+
+ENVELOPE_OPERATION = "canonical_help_meta_harvest_promotion"
+ENVELOPE_MODE = "APPLY"
+ENVELOPE_TARGET_SELECTOR = "BOUND_LEDGER_ROWS"
+ENVELOPE_REQUIRED_COMPLETION = {
+    "PRESTATE_RECHECK",
+    "COMPLETE_BACKUP",
+    "FAIL_CLOSED_APPLY",
+    "SEMANTIC_READBACK",
+    "FRESHNESS_CHECK",
+    "APPLY_RESULT",
+}
+ENVELOPE_REQUIRED_AUTOMATIC = {"ROLLBACK_ON_FAILURE"}
 
 
 def sha256(path: Path) -> str:
@@ -74,11 +88,65 @@ def authorization_findings(
     return [f"AUTHORIZATION_MISSING:{item}" for item in required if item not in text]
 
 
+def authorization_envelope_findings(
+    envelope: object,
+    plan: dict[str, object],
+    plan_hash: str,
+) -> list[str]:
+    findings = [f"AUTHORIZATION_ENVELOPE:{item}" for item in validate_envelope(envelope)]
+    if not isinstance(envelope, dict):
+        return findings
+
+    if envelope.get("mode") != ENVELOPE_MODE:
+        findings.append(f"AUTHORIZATION_ENVELOPE_MODE:{ENVELOPE_MODE}")
+    if envelope.get("operation") != ENVELOPE_OPERATION:
+        findings.append(f"AUTHORIZATION_ENVELOPE_OPERATION:{ENVELOPE_OPERATION}")
+    if envelope.get("run_id") != plan.get("run_id"):
+        findings.append("AUTHORIZATION_ENVELOPE_RUN_MISMATCH")
+
+    binding = envelope.get("binding")
+    if not isinstance(binding, dict):
+        binding = {}
+    if binding.get("plan_sha256") != plan_hash:
+        findings.append("AUTHORIZATION_ENVELOPE_PLAN_HASH_MISMATCH")
+    if binding.get("ledger_sha256") != plan.get("mutation_ledger_sha256"):
+        findings.append("AUTHORIZATION_ENVELOPE_LEDGER_HASH_MISMATCH")
+
+    targets = envelope.get("targets")
+    if not isinstance(targets, dict):
+        targets = {}
+    if targets.get("selector") != ENVELOPE_TARGET_SELECTOR:
+        findings.append("AUTHORIZATION_ENVELOPE_TARGET_SELECTOR_MISMATCH")
+    if targets.get("count") != plan.get("planned_mutation_rows"):
+        findings.append("AUTHORIZATION_ENVELOPE_TARGET_COUNT_MISMATCH")
+
+    completion = envelope.get("completion")
+    completion_set = (
+        {value for value in completion if isinstance(value, str)}
+        if isinstance(completion, list)
+        else set()
+    )
+    for token in sorted(ENVELOPE_REQUIRED_COMPLETION - completion_set):
+        findings.append(f"AUTHORIZATION_ENVELOPE_COMPLETION_MISSING:{token}")
+
+    continuation = envelope.get("continuation")
+    automatic = continuation.get("automatic", []) if isinstance(continuation, dict) else []
+    automatic_set = (
+        {value for value in automatic if isinstance(value, str)}
+        if isinstance(automatic, list)
+        else set()
+    )
+    for token in sorted(ENVELOPE_REQUIRED_AUTOMATIC - automatic_set):
+        findings.append(f"AUTHORIZATION_ENVELOPE_AUTOMATIC_MISSING:{token}")
+    return findings
+
+
 def validate_plan(
     root: Path,
     plan_path: Path,
-    authorization_path: Path,
+    authorization_path: Path | None,
     confirm: str,
+    authorization_envelope_path: Path | None = None,
 ) -> tuple[dict[str, object], list[dict[str, object]], list[str]]:
     plan = load_json(plan_path)
     findings: list[str] = []
@@ -109,33 +177,73 @@ def validate_plan(
         findings.append("LEDGER_ROW_COUNT_MISMATCH")
 
     plan_hash = sha256(plan_path)
-    authorization_text = authorization_path.read_text(
-        encoding="utf-8-sig"
-    ) if authorization_path.is_file() else ""
-    findings.extend(authorization_findings(authorization_text, plan, plan_hash))
+    authorization_sources = sum(
+        source is not None
+        for source in (authorization_path, authorization_envelope_path)
+    )
+    if authorization_sources != 1:
+        findings.append("AUTHORIZATION_SOURCE_COUNT")
+    elif authorization_envelope_path is not None:
+        if not authorization_envelope_path.is_file():
+            findings.append("AUTHORIZATION_ENVELOPE_MISSING")
+        else:
+            try:
+                envelope = load_json(authorization_envelope_path)
+            except (OSError, json.JSONDecodeError) as exc:
+                findings.append(f"AUTHORIZATION_ENVELOPE_INVALID:{exc}")
+            else:
+                findings.extend(
+                    authorization_envelope_findings(envelope, plan, plan_hash)
+                )
+    elif authorization_path is not None:
+        authorization_text = authorization_path.read_text(
+            encoding="utf-8-sig"
+        ) if authorization_path.is_file() else ""
+        findings.extend(authorization_findings(authorization_text, plan, plan_hash))
     return plan, rows, findings
 
 
 def apply_plan(
     repo_root: Path,
     plan_path: Path,
-    authorization_path: Path,
+    authorization_path: Path | None,
     execution_dir: Path,
     record_out: Path,
     confirm: str,
     observed_at_utc: str,
     writer: Writer = atomic_write,
+    *,
+    authorization_envelope_path: Path | None = None,
 ) -> dict[str, object]:
     root = repo_root.resolve()
     plan_path = repo_file(root, plan_path)
-    authorization_path = repo_file(root, authorization_path)
+    authorization_path = (
+        repo_file(root, authorization_path) if authorization_path is not None else None
+    )
+    authorization_envelope_path = (
+        repo_file(root, authorization_envelope_path)
+        if authorization_envelope_path is not None
+        else None
+    )
     execution_dir = repo_file(root, execution_dir)
     record_out = repo_file(root, record_out)
     plan, rows, findings = validate_plan(
-        root, plan_path, authorization_path, confirm
+        root,
+        plan_path,
+        authorization_path,
+        confirm,
+        authorization_envelope_path,
     )
     plan_hash = sha256(plan_path)
-    authorization_hash = sha256(authorization_path) if authorization_path.is_file() else ""
+    selected_authorization_path = authorization_envelope_path or authorization_path
+    authorization_hash = (
+        sha256(selected_authorization_path)
+        if selected_authorization_path is not None and selected_authorization_path.is_file()
+        else ""
+    )
+    authorization_format = (
+        "envelope_v1" if authorization_envelope_path is not None else "legacy_prose"
+    )
     candidate_root = repo_file(root, str(plan.get("candidate_workspace", "")))
     canonical_root = repo_file(root, str(plan.get("canonical_workspace", "")))
 
@@ -181,8 +289,13 @@ def apply_plan(
         "plan_manifest_sha256": plan_hash,
         "mutation_ledger": plan.get("mutation_ledger"),
         "mutation_ledger_sha256": plan.get("mutation_ledger_sha256"),
-        "authorization_record": repo_relative(root, authorization_path),
+        "authorization_record": (
+            repo_relative(root, selected_authorization_path)
+            if selected_authorization_path is not None
+            else ""
+        ),
         "authorization_sha256": authorization_hash,
+        "authorization_format": authorization_format,
         "status": "FAIL_PREFLIGHT" if findings else "READY",
         "findings": findings,
         "canonical_files_mutated": 0,
@@ -325,7 +438,17 @@ def main(argv: list[str] | None = None) -> int:
     apply_parser = sub.add_parser("apply")
     apply_parser.add_argument("--repo-root", type=Path, default=Path("."))
     apply_parser.add_argument("--plan", type=Path, required=True)
-    apply_parser.add_argument("--authorization", type=Path, required=True)
+    authorization_group = apply_parser.add_mutually_exclusive_group(required=True)
+    authorization_group.add_argument(
+        "--authorization",
+        type=Path,
+        help="Legacy prose authorization record retained for historical replay.",
+    )
+    authorization_group.add_argument(
+        "--authorization-envelope",
+        type=Path,
+        help="Normalized hash-bound authorization envelope (preferred).",
+    )
     apply_parser.add_argument("--execution-dir", type=Path, required=True)
     apply_parser.add_argument("--record-out", type=Path, required=True)
     apply_parser.add_argument("--confirm", required=True)
@@ -346,6 +469,7 @@ def main(argv: list[str] | None = None) -> int:
             args.record_out,
             args.confirm,
             args.observed_at_utc,
+            authorization_envelope_path=args.authorization_envelope,
         )
         print(
             "%s: canonical_files_mutated=%d rollback_performed=%d"

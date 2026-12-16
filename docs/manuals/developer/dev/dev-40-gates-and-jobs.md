@@ -231,7 +231,12 @@ exists and exits outside its declared codes fails the gate (fail-closed since
 exit as a finding, so a crashed checker is reported with the wrong cause
 (`PREPUSH_GATE_REFERENCE_V1.md` sec 11, defect 1).
 
-### Pending, not in HEAD (another session's uncommitted work)
+### Pending, not in HEAD (another session's uncommitted work) -- LANDED 2026-12-16
+
+Update 2026-12-16: the edit below was committed together with both scripts,
+the suite fixes it relied on and the banner kept (lane
+`claude/aif-156-fullstack-gate-stages`); a fresh clone now runs the same two
+stages. The text below is the 2026-12-06 record.
 
 On 2026-12-06 the working tree held an uncommitted edit to `prepush_gate.py` by
 another session. It is NOT described above as gate behaviour, and this chapter

@@ -13,6 +13,8 @@ MOD = importlib.util.module_from_spec(SPEC)
 assert SPEC.loader
 SPEC.loader.exec_module(MOD)
 
+TEST_PACKAGE_FILES = tuple(MOD.REQUIRED_FILES) + (MOD.MANIFEST_NAMES[0],)
+
 
 class HarvestPromotionPlanTests(unittest.TestCase):
     def make_workspaces(self, root: Path) -> tuple[Path, Path, Path]:
@@ -21,7 +23,7 @@ class HarvestPromotionPlanTests(unittest.TestCase):
         output = root / "output"
         candidate.mkdir()
         canonical.mkdir()
-        for index, name in enumerate(MOD.PACKAGE_FILES):
+        for index, name in enumerate(TEST_PACKAGE_FILES):
             before = f"before-{index}\n"
             after = before if index % 2 else f"after-{index}\n"
             (canonical / name).write_text(before, encoding="utf-8")
@@ -42,7 +44,7 @@ class HarvestPromotionPlanTests(unittest.TestCase):
                 "DOCFLUSH-TEST-001",
                 "2026-08-26T00:00:00Z",
             )
-            expected_changes = (len(MOD.PACKAGE_FILES) + 1) // 2
+            expected_changes = (len(TEST_PACKAGE_FILES) + 1) // 2
             self.assertEqual("PASS_PLAN_ONLY", plan["status"])
             self.assertEqual(expected_changes, plan["planned_mutation_rows"])
             self.assertEqual(0, plan["apply_available"])
@@ -101,6 +103,53 @@ class HarvestPromotionPlanTests(unittest.TestCase):
             outside.mkdir()
             with self.assertRaisesRegex(ValueError, "escapes repository root"):
                 MOD.repo_relative(root, outside)
+
+    def test_v1_manifest_is_preferred_when_both_workspaces_have_it(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            candidate = root / "candidate"
+            canonical = root / "canonical"
+            candidate.mkdir()
+            canonical.mkdir()
+            for workspace in (candidate, canonical):
+                for name in MOD.MANIFEST_NAMES:
+                    (workspace / name).write_text(name + "\n", encoding="utf-8")
+            self.assertEqual(
+                "HELP_META_EXPORT_MANIFEST_v1.csv",
+                MOD.resolve_manifest_name(candidate, canonical),
+            )
+
+    @mock.patch.object(MOD, "audit_workspace")
+    def test_mismatched_manifest_producers_fail_closed(self, audit) -> None:
+        audit.side_effect = [{"status": "PASS"}, {"status": "FAIL"}]
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            candidate = root / "candidate"
+            canonical = root / "canonical"
+            output = root / "output"
+            candidate.mkdir()
+            canonical.mkdir()
+            for name in MOD.REQUIRED_FILES:
+                (candidate / name).write_text("candidate\n", encoding="utf-8")
+                (canonical / name).write_text("canonical\n", encoding="utf-8")
+            (candidate / MOD.MANIFEST_NAMES[1]).write_text("v0\n", encoding="utf-8")
+            (canonical / MOD.MANIFEST_NAMES[0]).write_text("v1\n", encoding="utf-8")
+
+            plan = MOD.build_plan(
+                root,
+                candidate,
+                canonical,
+                output,
+                "DOCFLUSH-TEST-MANIFEST-MISMATCH",
+                "2026-10-13T00:00:00Z",
+            )
+
+            self.assertEqual("FAIL_PLAN_ONLY", plan["status"])
+            self.assertIn(
+                "CANONICAL_MISSING:HELP_META_EXPORT_MANIFEST_v0.csv",
+                plan["findings"],
+            )
+            self.assertIn("PACKAGE_INCOMPLETE:14/15", plan["findings"])
 
 
 if __name__ == "__main__":
