@@ -35,6 +35,9 @@
 //   LIST FOR <predicate>
 //   LIST TOP <limit>
 //   LIST BOTTOM <limit>
+//   LIST [<scope>] FIELDS <field>[,<field>...] [FOR <predicate>]
+//   LIST [<scope>] <field>[,<field>...] [FOR <predicate>]
+//   LIST STATUS
 //
 // notes:
 //   A NULL cell prints as `.NULL.` -- the token Visual FoxPro prints -- and a
@@ -60,7 +63,13 @@
 //   LIST REST lists from the current record to the end; no default limit.
 //   TOP and BOTTOM move to an endpoint before listing.
 //   DELETED selects deleted records using physical traversal.
-//   FOR applies an expression predicate after normalization.
+//   FOR applies an expression predicate after normalization. FOR takes the rest
+//     of the line, so it comes last.
+//   FIELDS <list> prints only those fields, in the order given; the FIELDS word
+//     may be left out (dBASE: LIST ALL NAME, AGE). An unknown field refuses.
+//   A word LIST does not recognise REFUSES (it used to be dropped together with
+//     the rest of the line, FOR included). WHILE is refused until it is built.
+//   LIST STATUS is the same as STATUS.
 //   Active order/index state is honored when possible; LIST falls back to physical order with a note.
 //   LIST is read-only for table data and restores cursor position best-effort.
 //
@@ -83,6 +92,7 @@
 #include "textio.hpp"
 #include "filters/filter_registry.hpp"
 #include "cli/expr/api.hpp"
+#include "cli/expr/value_eval.hpp"   // unknown_name_for_area
 #include "cli/expr/ast.hpp"
 #include "cli/expr/glue_xbase.hpp"
 #include "cli/expr/parse_utils.hpp"
@@ -118,6 +128,7 @@
 #include <memory>
 
 extern "C" xbase::XBaseEngine* shell_engine();
+void cmd_STATUS(xbase::DbArea&, std::istringstream&);
 
 namespace {
 
@@ -171,6 +182,19 @@ struct Options {
 
     bool haveCompiledFor{false};
     std::string forExpr;
+
+    // LIST FIELDS <f1>,<f2>,... (2026-12-15 PT): names as typed; resolved to
+    // 1-based field numbers in cmd_LIST, where the area is known.
+    bool fields_given{false};
+    bool fields_implicit{false};   // dBASE form: LIST NAME, AGE (no FIELDS word)
+    std::vector<std::string> fields;
+    std::vector<int> field_cols;
+
+    // The first word the parser did not recognise. LIST refuses on it: before
+    // 2026-12-15 it was dropped together with everything after it, FOR
+    // included, so `LIST FIELDS A FOR B = 1` listed every row.
+    std::string bad_token;
+    std::string bad_reason;
 };
 
 static inline std::string upper_copy(std::string s) {
@@ -192,7 +216,8 @@ static int resolve_area_index(xbase::DbArea& a) {
 static void print_list_row(xbase::DbArea& area,
                            dottalk::table::Table* table_view,
                            int32_t rn,
-                           int recw)
+                           int recw,
+                           const std::vector<int>* cols)
 {
     if (table_view) {
         try {
@@ -204,7 +229,7 @@ static void print_list_row(xbase::DbArea& area,
             // replace it -- reporting the opposite of what COMMIT will do.
             const dottalk::table::Overlay ov =
                 table_view->overlay_for(static_cast<int>(rn));
-            cli::smartlist::print_row(area, row, recw, physical_deleted, &ov);
+            cli::smartlist::print_row(area, row, recw, physical_deleted, &ov, cols);
             return;
         } catch (...) {
             // LIST is a developer tool; if the overlay path is unavailable,
@@ -212,7 +237,7 @@ static void print_list_row(xbase::DbArea& area,
         }
     }
 
-    cli::smartlist::print_row(area, recw);
+    cli::smartlist::print_row(area, recw, cols);
 }
 
 static void print_list_usage()
@@ -226,6 +251,9 @@ static void print_list_usage()
               << "  LIST <limit> [FOR <predicate>]\n"
               << "  LIST NEXT <n> [FOR <predicate>]\n"
               << "  LIST REST [FOR <predicate>]\n"
+              << "  LIST [<scope>] FIELDS <field>[,<field>...] [FOR <predicate>]\n"
+              << "  LIST [<scope>] <field>[,<field>...] [FOR <predicate>]\n"
+              << "  LIST STATUS              (same as STATUS)\n"
               << "  LIST DELETED\n"
               << "  LIST FOR <predicate>\n"
               << "\n"
@@ -235,25 +263,48 @@ static void print_list_usage()
               << "  LIST is read-only for table data and restores cursor position best-effort.\n";
 }
 
+// Reads the comma-separated list after FIELDS. A list may be written with or
+// without spaces around the commas (`A,B`, `A, B`, `A ,B`), so words are joined
+// while a comma links them; the first word not linked by a comma ends the list.
+static void parse_field_list(std::istringstream& iss, Options& o) {
+    std::string text;
+    std::string tok;
+    for (;;) {
+        const auto save = iss.tellg();
+        if (!(iss >> tok)) { iss.clear(); break; }
+        const bool linked = text.empty() || text.back() == ',' || tok.front() == ',';
+        if (!linked) { iss.clear(); iss.seekg(save); break; }
+        text += tok;
+    }
+    o.fields_given = true;
+    std::string cur;
+    for (char c : text + ",") {
+        if (c == ',') {
+            if (!cur.empty()) o.fields.push_back(cur);
+            cur.clear();
+        } else {
+            cur.push_back(c);
+        }
+    }
+}
+
+// Clauses may come in any order before FOR, which ends the line:
+//   [TOP|BOTTOM] [ALL | DELETED | <limit> | NEXT <n> | REST] [FIELDS <list>] [FOR <pred>]
+// Anything else is recorded in bad_token and REFUSED by cmd_LIST: a word that
+// is skipped takes the rest of the line with it, and "every row" is not a safe
+// answer to a question that was only half read.
 static Options parse_opts(std::istringstream& iss) {
     Options o{};
 
     std::string tok;
-    auto save = iss.tellg();
-    if (iss >> tok) {
+    for (;;) {
+        const auto tok_start = iss.tellg();
+        if (!(iss >> tok)) break;
         if (textio::ieq(tok, "TOP")) {
             o.start = StartPos::Top;
         } else if (textio::ieq(tok, "BOTTOM")) {
             o.start = StartPos::Bottom;
-        } else {
-            iss.clear();
-            iss.seekg(save);
-        }
-    }
-
-    save = iss.tellg();
-    if (iss >> tok) {
-        if (textio::ieq(tok, "ALL")) {
+        } else if (textio::ieq(tok, "ALL")) {
             o.all = true;
         } else if (textio::ieq(tok, "DELETED")) {
             o.del = DelFilter::OnlyDeleted;
@@ -268,21 +319,22 @@ static Options parse_opts(std::istringstream& iss) {
                 o.next_n = std::max(0, std::stoi(n));
             } else {
                 o.next_bad = true;   // refused in cmd_LIST, never "every row"
+                return o;
             }
         } else if (textio::ieq(tok, "REST")) {
             o.rest = true;
-        } else {
-            iss.clear();
-            iss.seekg(save);
-        }
-    }
-
-    save = iss.tellg();
-    std::string w;
-    if (iss >> w && textio::ieq(w, "FOR")) {
-        std::string a;
-        if (iss >> a) {
-            const std::string ua = upper_copy(a);
+        } else if (textio::ieq(tok, "FIELDS")) {
+            parse_field_list(iss, o);
+            if (o.fields.empty()) {
+                o.bad_token = tok;
+                o.bad_reason = "FIELDS needs a field list, as in LIST FIELDS LNAME,FNAME";
+                return o;
+            }
+        } else if (textio::ieq(tok, "FOR")) {
+            std::string rest_of_line;
+            std::getline(iss, rest_of_line);
+            const std::string expr = textio::trim(rest_of_line);
+            const std::string ua = upper_copy(expr);
 
             if (ua == "DELETED") {
                 o.del = DelFilter::OnlyDeleted;
@@ -293,27 +345,35 @@ static Options parse_opts(std::istringstream& iss) {
                 return o;
             }
 
-            std::string rest_of_line;
-            std::getline(iss, rest_of_line);
-            std::string expr = a;
-            const std::string tail = textio::trim(rest_of_line);
-            if (!tail.empty()) expr += " " + tail;
-
             const std::string cleaned = textio::trim(strip_line_comments(expr));
             if (!cleaned.empty()) {
                 o.haveCompiledFor = true;
                 o.forExpr = cleaned;
+            } else {
+                o.bad_token = tok;
+                o.bad_reason = "FOR needs a predicate";
             }
             return o;
-        } else {
+        } else if (tok.rfind("&&", 0) == 0) {
+            break;   // inline comment: the rest of the line is not LIST's
+        } else if (textio::ieq(tok, "WHILE")) {
+            o.bad_token = tok;
+            o.bad_reason = "WHILE is not supported yet; use FOR";
+            return o;
+        } else if (!o.fields_given) {
+            // dBASE III / FoxPro also take the field list without the FIELDS
+            // keyword: LIST ALL RID, AMT. cmd_LIST checks every name against
+            // the table and refuses the word if it is not a field.
             iss.clear();
-            iss.seekg(save);
+            iss.seekg(tok_start);
+            parse_field_list(iss, o);
+            o.fields_implicit = true;
+        } else {
+            o.bad_token = tok;
+            o.bad_reason = "unrecognized word";
+            return o;
         }
-    } else {
-        iss.clear();
-        iss.seekg(save);
     }
-
     return o;
 }
 
@@ -540,7 +600,8 @@ static bool list_from_recnos(xbase::DbArea& a,
             if (!a.gotoRec(static_cast<int32_t>(rn)) || !a.readCurrent()) continue;
             if (!scope.admit(a)) break;
             if (!cli::smartlist::pass_all_filters(a, qspec)) continue;
-            print_list_row(a, table_view, static_cast<int32_t>(rn), recw);
+            print_list_row(a, table_view, static_cast<int32_t>(rn), recw,
+                           opt.field_cols.empty() ? nullptr : &opt.field_cols);
             ++printed;
             if (!scope_lifts_limit(opt) && opt.limit > 0 && printed >= opt.limit) break;
         }
@@ -554,7 +615,8 @@ static bool list_from_recnos(xbase::DbArea& a,
             if (!a.gotoRec(static_cast<int32_t>(rn)) || !a.readCurrent()) continue;
             if (!scope.admit(a)) break;
             if (!cli::smartlist::pass_all_filters(a, qspec)) continue;
-            print_list_row(a, table_view, static_cast<int32_t>(rn), recw);
+            print_list_row(a, table_view, static_cast<int32_t>(rn), recw,
+                           opt.field_cols.empty() ? nullptr : &opt.field_cols);
             ++printed;
             if (!scope_lifts_limit(opt) && opt.limit > 0 && printed >= opt.limit) break;
         }
@@ -589,6 +651,20 @@ void cmd_LIST(xbase::DbArea& a, std::istringstream& iss) {
         }
     }
 
+    // LIST STATUS is the dBASE/FoxPro spelling of STATUS. Before 2026-12-15 the
+    // word was dropped and LIST printed records instead.
+    {
+        const auto probe = iss.tellg();
+        std::string w1, w2;
+        if (iss >> w1 && textio::ieq(w1, "STATUS") && !(iss >> w2)) {
+            std::istringstream none;
+            cmd_STATUS(a, none);
+            return;
+        }
+        iss.clear();
+        iss.seekg(probe);
+    }
+
     if (!a.isOpen()) {
         std::cout << "No table open.\n";
         return;
@@ -599,12 +675,41 @@ void cmd_LIST(xbase::DbArea& a, std::istringstream& iss) {
         std::cout << "LIST: NEXT needs a record count, as in LIST NEXT 5.\n";
         return;
     }
+    if (!opt.bad_token.empty()) {
+        std::cout << "LIST: " << opt.bad_reason << ": '" << opt.bad_token
+                  << "' - refusing. See LIST USAGE.\n";
+        return;
+    }
+    for (const std::string& name : opt.fields) {
+        int idx = 0;
+        const auto& defs = a.fields();
+        for (std::size_t i = 0; i < defs.size(); ++i) {
+            if (textio::ieq(defs[i].name, name)) { idx = static_cast<int>(i) + 1; break; }
+        }
+        if (idx <= 0) {
+            if (opt.fields_implicit) {
+                std::cout << "LIST: unrecognized word: '" << name
+                          << "' (not a LIST clause or a field of this table) - refusing. See LIST USAGE.\n";
+            } else {
+                std::cout << "LIST FIELDS: unknown field '" << name << "' - refusing.\n";
+            }
+            return;
+        }
+        opt.field_cols.push_back(idx);
+    }
+    const std::vector<int>* cols = opt.field_cols.empty() ? nullptr : &opt.field_cols;
 
     std::shared_ptr<dottalk::expr::Expr> _prog;
     if (opt.haveCompiledFor) {
         std::string norm = normalize_unquoted_rhs_literals(a, opt.forExpr);
         auto cr = dottalk::expr::compile_where(norm);
         if (cr) {
+            // Unknown-name fix C (2026-12-12): a name the table does not have
+            // refuses before any row, as an unparseable FOR does below.
+            if (const auto unknown = dottalk::expr::unknown_name_for_area(a, cr.program.get())) {
+                std::cout << "; LIST FOR error: unknown field '" << *unknown << "' - refusing.\n";
+                return;
+            }
             _prog = std::shared_ptr<dottalk::expr::Expr>(std::move(cr.program));
         } else {
             // R3: failure travels in the return value -- and until 2026-08-27
@@ -651,7 +756,7 @@ void cmd_LIST(xbase::DbArea& a, std::istringstream& iss) {
     if (!nav_ok) return;
 
     const int recw = cli::smartlist::recno_width(a);
-    cli::smartlist::print_header(a, recw);
+    cli::smartlist::print_header(a, recw, cols);
 
     xbase::XBaseEngine* eng = shell_engine();
     const int area0 = resolve_area_index(a);
@@ -718,7 +823,7 @@ void cmd_LIST(xbase::DbArea& a, std::istringstream& iss) {
             if (!a.gotoRec(rn) || !a.readCurrent()) continue;
             if (!scope.admit(a)) break;
             if (!cli::smartlist::pass_all_filters(a, qspec)) continue;
-            print_list_row(a, table_view.get(), rn, recw);
+            print_list_row(a, table_view.get(), rn, recw, cols);
             ++printed;
             if (!scope_lifts_limit(opt) && opt.limit > 0 && printed >= opt.limit) break;
         }

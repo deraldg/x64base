@@ -1,0 +1,39 @@
+# x64base CANVAS sandbox (AIF-198 C2b). Used by canvas_sandbox.sh; do not run directly.
+# Image: Instructure's instructure/canvas-lms:stable, pinned by digest (built 2019-06-05,
+# canvas-lms is AGPL-3.0). Old on purpose: the current build needs hosts the cloud
+# blocks (owner choice 2026-12-13: this image now, a current-build script later).
+# Listens on 127.0.0.1 only. FAKE data only. The ENCRYPTION_KEY below is a fixed
+# sandbox value, not a secret: nothing real is ever stored in this sandbox.
+name: x64base_canvas
+services:
+  postgres:
+    image: postgres:11
+    environment:
+      POSTGRES_HOST_AUTH_METHOD: trust
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+  redis:
+    image: redis:6-alpine
+  web:
+    image: instructure/canvas-lms@sha256:aab58635a8fab7e62f9fc796557599855d826c838368ac27ebf0ba8d77ec3c90
+    depends_on: [postgres, redis]
+    environment:
+      RAILS_ENV: production
+      ENCRYPTION_KEY: x64base-sandbox-only-not-a-secret-0123456789
+      CANVAS_LMS_ADMIN_EMAIL: admin@example.invalid
+      CANVAS_LMS_ADMIN_PASSWORD: ${X64BASE_CANVAS_ADMIN_PASS:-unset-run-canvas_sandbox.sh-up}
+      CANVAS_LMS_ACCOUNT_NAME: x64base Canvas sandbox
+      CANVAS_LMS_STATS_COLLECTION: opt_out
+      PASSENGER_STARTUP_TIMEOUT: "300"
+    entrypoint: ["/tini", "--", "bash", "-c", "cp /usr/src/app/docker-compose/config/*.yml /usr/src/app/config/ && exec /usr/src/entrypoint"]
+    ports:
+      - "${X64BASE_CANVAS_BIND:-127.0.0.1:8791}:80"
+  jobs:
+    image: instructure/canvas-lms@sha256:aab58635a8fab7e62f9fc796557599855d826c838368ac27ebf0ba8d77ec3c90
+    depends_on: [postgres, redis]
+    environment:
+      RAILS_ENV: production
+      ENCRYPTION_KEY: x64base-sandbox-only-not-a-secret-0123456789
+    entrypoint: ["/tini", "--", "bash", "-c", "cp /usr/src/app/docker-compose/config/*.yml /usr/src/app/config/ && cd /usr/src/app && exec bundle exec script/delayed_job run"]
+volumes:
+  pgdata:

@@ -1,4 +1,5 @@
-DTSHEMA 2
+DTSCHEMA 4
+KIND DEFINITION
 AREA 0 | dbf=SYSARGS.dbf | index=SYSARGS.cdx | indextype=CDX | tag=none | alias=SYSARGS
 AREA 1 | dbf=SYSCMD.dbf | index=SYSCMD.cdx | indextype=CDX | tag=CAN_NAME | alias=SYSCMD
 AREA 2 | dbf=SYSENTVAR.dbf | index=SYSENTVAR.cdx | indextype=CDX | tag=HELP_OWNR | alias=SYSENTVAR

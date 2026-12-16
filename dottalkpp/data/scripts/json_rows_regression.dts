@@ -1,0 +1,93 @@
+; ============================================================
+; JSON and NDJSON rows in and out through the engine's own commands
+; (AIF-206 data formats lane, M2, 2026-12-16 PT; owner card "Engine
+; EXPORT/IMPORT JSON")
+;
+; WHAT IS NEW. IMPORTSQL FILE ... FORMAT JSON|NDJSON reads flat JSON objects
+; through a second row reader into the same pass one (every cell decided
+; before any row is written) and the same row writer as a delimited file.
+; DDL CREATE ... SEED JSON|NDJSON loads through it, with the sidecars and
+; source identity SEED CSV has. EXPORT ... JSON|NDJSON writes one object per
+; row through the block reader; memos are always text. Rules (RFC 8259, JSON
+; Lines): a key matches the field named like the key normalized as a CSV
+; header; an unknown key, a nested value, a value of the wrong JSON type and
+; null into a field not declared NULL are refused. null is NULL; a missing
+; key is blank, and EXPORT leaves a blank number/date/logical out.
+;
+; WHAT IS ASSERTED (JsonRowsV1):
+;   JR-T1  block: SEED NDJSON of DATA/json_rows/json_rows.ndjson loads 3 rows
+;          (a blank line is skipped) with its source bytes and SHA-256
+;   JR_T2  3 rows; JR_T3 "Customer Name" -> CUSTOMER_NAME, comma kept;
+;   JR_T4  the \n escape is a line break in the memo; JR_T5 12.50 stored;
+;   JR_T6  null -> NULL in the nullable AMT; JR_T7 true/false -> .T./.F.;
+;   JR_T8  ISO date -> D; JR_T9 missing keys are blank; JR_T10 \u00e9 and
+;          \" decode
+;   JR-T11 block: EXPORT NDJSON, re-seeded as SEED NDJSON: same 3 rows, and
+;          the exported file's SHA-256 is pinned (byte-exact output)
+;   JR-T12 block: the same for EXPORT JSON / SEED JSON
+;   JR-T13 block: four refusals (unknown key, wrong type, nested value,
+;          null into a non-NULL field), each removing its new table
+;   JR_T14 none of the refused tables is left behind
+;
+; Disposable SANDBOX tables in dbf/sandbox/jsonrows, removed with ERASE DIR
+; at both ends. The fixture files are -text in .gitattributes. Mints no
+; catalog row.
+; ============================================================
+
+SET ECHO OFF
+STOP_ON_ERROR OFF
+
+WORKSPACE CLOSE ALL
+CLOSE ALL
+ERASE DIR dbf/sandbox/jsonrows CONFIRM
+SET PATH DBF dbf/sandbox/jsonrows
+SET PATH INDEXES indexes/sandbox
+SET PATH LMDB lmdb/sandbox
+
+FORMULA "JSON-ROWS-REGRESSION-BEGIN"
+
+SET PATH TMP dbf/sandbox/jsonrows
+FORMULA "JR-T1-BEGIN"
+DDL CREATE DBF X64 JRT.dbf FROM json_rows.schema.json OVERWRITE SEED NDJSON json_rows/json_rows.ndjson EMIT SIDECARS
+FORMULA "JR-T1-END"
+SET PATH TMP tmp
+
+USE JRT
+? "JR_T2_three_rows:" + (RECCOUNT() = 3)
+GOTO 1
+? "JR_T3_key_to_field:" + (TRIM(CUSTOMER_NAME) = "Smith, Jane")
+? "JR_T4_escaped_line_break:" + (NOTES = "line one" + CHR(10) + "line two")
+? "JR_T5_decimal_kept:" + (AMT = 12.5 .AND. CUSTOMER_ID = 1)
+? "JR_T8_iso_date:" + (DTOS(BORN) = "20010203")
+GOTO 2
+? "JR_T6_null_is_null:" + ISNULL(AMT)
+? "JR_T7_booleans:" + (.NOT. OK)
+? "JR_T10_unicode_and_quote:" + (TRIM(CUSTOMER_NAME) = "caf" + CHR(195) + CHR(169) + ' "q"')
+GOTO 3
+? "JR_T9_missing_keys_blank:" + (EMPTY(CUSTOMER_NAME) .AND. EMPTY(BORN) .AND. .NOT. ISNULL(AMT) .AND. CUSTOMER_ID = 3)
+EXPORT TO dbf/sandbox/jsonrows/jr_out.ndjson NDJSON
+EXPORT TO dbf/sandbox/jsonrows/jr_out.json JSON
+CLOSE ALL
+
+SET PATH TMP dbf/sandbox/jsonrows
+FORMULA "JR-T11-BEGIN"
+DDL CREATE DBF X64 JRN.dbf FROM json_rows.schema.json OVERWRITE SEED NDJSON dbf/sandbox/jsonrows/jr_out.ndjson
+FORMULA "JR-T11-END"
+FORMULA "JR-T12-BEGIN"
+DDL CREATE DBF X64 JRJ.dbf FROM json_rows.schema.json OVERWRITE SEED JSON dbf/sandbox/jsonrows/jr_out.json
+FORMULA "JR-T12-END"
+FORMULA "JR-T13-BEGIN"
+DDL CREATE DBF X64 JRB1.dbf FROM json_rows.schema.json SEED NDJSON json_rows/json_rows_badkey.ndjson
+DDL CREATE DBF X64 JRB2.dbf FROM json_rows.schema.json SEED NDJSON json_rows/json_rows_badtype.ndjson
+DDL CREATE DBF X64 JRB3.dbf FROM json_rows.schema.json SEED NDJSON json_rows/json_rows_nested.ndjson
+DDL CREATE DBF X64 JRB4.dbf FROM json_rows.schema.json SEED NDJSON json_rows/json_rows_badnull.ndjson
+FORMULA "JR-T13-END"
+SET PATH TMP tmp
+
+? "JR_T14_refused_left_nothing:" + (.NOT. FILE("dbf/sandbox/jsonrows/JRB1.dbf") .AND. .NOT. FILE("dbf/sandbox/jsonrows/JRB2.dbf") .AND. .NOT. FILE("dbf/sandbox/jsonrows/JRB3.dbf") .AND. .NOT. FILE("dbf/sandbox/jsonrows/JRB4.dbf"))
+
+FORMULA "JSON-ROWS-REGRESSION-END"
+
+WORKSPACE CLOSE ALL
+CLOSE ALL
+ERASE DIR dbf/sandbox/jsonrows CONFIRM

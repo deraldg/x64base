@@ -28,10 +28,13 @@ param(
   [string]$CascadeOracle = '' # 2026-12-07: JSON of oracle row counts for the Cascade probes (Root='cascade')
 )
 $ErrorActionPreference = 'Stop'
+# AIF-203: Windows test that also works in Windows PowerShell 5.1 (no $IsWindows there).
+$onWin = [Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT
 if (-not [Environment]::Is64BitProcess) { throw 'OdbcProbeRunner.ps1 must run in 64-bit PowerShell (the driver is x64).' }
 
 Add-Type -AssemblyName System.Data
 Add-Type -Path (Join-Path $PSScriptRoot 'OdbcProbe.cs')
+if ($onWin) {
 Add-Type -TypeDefinition @'
 using System; using System.Runtime.InteropServices;
 public static class OdbcRegView {
@@ -63,6 +66,35 @@ public static class OdbcRegView {
   }
 }
 '@
+} else {
+# AIF-203 L4: unixODBC reads driver registrations from $ODBCSYSINI/$ODBCINSTINI.
+# The same API as the Windows view: a fresh directory holding odbcinst.ini,
+# named through the process environment (libc setenv: .NET's own environment
+# copy is not what libodbc reads), removed on exit. Nothing in /etc or $HOME
+# is read or changed. "ANSI" on Linux is the locale's UTF-8 (code page 65001).
+Add-Type -TypeDefinition @'
+using System; using System.IO; using System.Runtime.InteropServices;
+public static class OdbcRegView {
+  [DllImport("libc", CharSet=CharSet.Ansi)] static extern int setenv(string name, string value, int overwrite);
+  [DllImport("libc", CharSet=CharSet.Ansi)] static extern int unsetenv(string name);
+  public static uint GetACP() { return 65001; }
+  static string path;
+  public static string Path { get { return path; } }
+  public static void Install(string driverName, string dll) {
+    path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "x64base-odbc-inspection-" + Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(path);
+    File.WriteAllText(System.IO.Path.Combine(path, "odbcinst.ini"), "[" + driverName + "]\nDriver=" + dll + "\n");
+    File.WriteAllText(System.IO.Path.Combine(path, "odbc.ini"), "");
+    if (setenv("ODBCSYSINI", path, 1) != 0 || setenv("ODBCINSTINI", "odbcinst.ini", 1) != 0 ||
+        setenv("ODBCINI", System.IO.Path.Combine(path, "odbc.ini"), 1) != 0) throw new Exception("scratch ini environment");
+  }
+  public static void Remove() {
+    unsetenv("ODBCSYSINI"); unsetenv("ODBCINSTINI"); unsetenv("ODBCINI");
+    if (path != null && Directory.Exists(path)) Directory.Delete(path, true);
+  }
+}
+'@
+}
 $null = [System.Data.Odbc.OdbcConnection]::new()   # load .NET ODBC types before the view moves
 
 $driverName = 'x64base-odbc-inspection'
@@ -79,6 +111,14 @@ function Get-FnvHex([string]$s) {
   $h.ToString('x').TrimStart('0')
 }
 function Get-ThisHostId {
+  if (-not $onWin) {
+    # xbase_locks.cpp on Linux: "nix-" + FNV-1a 64 of /etc/machine-id (or
+    # /var/lib/dbus/machine-id), else of "name:<uname nodename>".
+    foreach ($f in '/etc/machine-id', '/var/lib/dbus/machine-id') {
+      if (Test-Path $f) { $m = (Get-Content -Raw $f).Split("`n")[0]; if ($m) { return 'nix-' + (Get-FnvHex $m) } }
+    }
+    return 'nix-' + (Get-FnvHex ("name:" + [Environment]::MachineName))
+  }
   # GetVolumeInformationW directly: WMI does not work once HKLM is redirected.
   if (-not ('WmVol' -as [type])) {
     Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class WmVol { [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] public static extern bool GetVolumeInformationW(string root, IntPtr name, int nameLen, out uint serial, IntPtr maxComp, IntPtr flags, IntPtr fs, int fsLen); }'
@@ -88,6 +128,14 @@ function Get-ThisHostId {
   $vol = $serial.ToString('x')
   'win-' + (Get-FnvHex ("name:$($env:COMPUTERNAME)|vol:$vol"))
 }function ConnStr([string]$root) { "DRIVER={$driverName};DATABASE={$root};" }
+# The repo venv's python (Windows Scripts\python.exe, POSIX bin/python), else python3.
+function Get-RepoPython {
+  $venv = Join-Path (Split-Path (Split-Path $PSScriptRoot)) '.venv312'
+  $c = if ($onWin) { Join-Path $venv 'Scripts/python.exe' } else { Join-Path $venv 'bin/python' }
+  if (Test-Path $c) { return $c }
+  if (-not $onWin) { $p3 = Get-Command python3 -ErrorAction SilentlyContinue; if ($p3) { return $p3.Source } }
+  $c
+}
 # The constant matrix exceeds the default AST node limit; safe evaluation remains.
 $probes = (Import-PowerShellDataFile -Path $ProbeFile -SkipLimitCheck).Probes
 if ($Only) { $probes = $probes | Where-Object { $_.Id -like $Only } }
@@ -179,7 +227,7 @@ function Invoke-Cli([string]$scratch, [string[]]$lines, [string]$name, [string]$
   $dir = "$scratch-cli"
   New-Item -ItemType Directory -Force $dir | Out-Null
   $dts = Join-Path $dir "$name.dts"
-  $head = @('SET ECHO OFF', 'STOP_ON_ERROR OFF', "SET PATH DBF $scratch", "SET PATH INDEXES $scratch\indexes", "SET PATH LMDB $scratch\lmdb")
+  $head = @('SET ECHO OFF', 'STOP_ON_ERROR OFF', "SET PATH DBF $scratch", "SET PATH INDEXES $(Join-Path $scratch indexes)", "SET PATH LMDB $(Join-Path $scratch lmdb)")
   # 'SEEK? NAME <key>' asks whether the active order finds <key>: the CLI has no
   # FOUND() and leaves EOF() alone on a miss, but SEEK prints "Found at N." or
   # "Not found." Get-CliFlags reads that line after the NAME marker.
@@ -236,6 +284,7 @@ function Invoke-Dml($p) {
   }
   $root = $scratch
   if ($p.Unc) {
+    if (-not $onWin) { return @{ Skipped = 'UNC paths are a Windows feature (platform row, AIF-203 L4)' } }
     $root = '\\localhost\' + $scratch.Substring(0, 1) + '$' + $scratch.Substring(2)
     if (-not (Test-Path $root)) { return @{ Skipped = "UNC path $root not reachable (admin share off)" } }
   }
@@ -254,8 +303,10 @@ function Invoke-Dml($p) {
   $planted = $null; $plantBody = $null
   if ($p.PlantLock) {
     $planted = Join-Path $scratch "$(@($p.Tables)[0]).dbf.lock"
-    $deadPid = 4000000 + (Get-Random -Maximum 100000)   # above any live Windows pid
-    $hostName = switch -Wildcard ($p.PlantLock.Host) { '*remote' { 'OTHERHOST' } default { $env:COMPUTERNAME } }
+    # Above any live pid: Windows, and Linux's pid_max ceiling (4194304).
+    $deadPid = $(if ($onWin) { 4000000 } else { 4300000 }) + (Get-Random -Maximum 100000)
+    $thisHost = if ($onWin) { $env:COMPUTERNAME } else { [Environment]::MachineName }
+    $hostName = switch -Wildcard ($p.PlantLock.Host) { '*remote' { 'OTHERHOST' } default { $thisHost } }
     $lines = @('DotTalk++ lock', "owner=${hostName}:${deadPid}:1")
     if ($p.PlantLock.Host -notlike 'legacy-*') {
       $id = if ($p.PlantLock.Host -eq 'here') { Get-ThisHostId } else { 'nix-0123456789abcdef' }
@@ -276,7 +327,7 @@ function Invoke-Dml($p) {
     $check = ConnStr $scratch   # CheckSql, and PEEK: / OTHER: steps
     if ($p.GrowthSteps) {
       $growthCalls = [System.Collections.Generic.List[string]]::new()
-      $py = Join-Path $PSScriptRoot '..\..\.venv312\Scripts\python.exe'
+      $py = Get-RepoPython
       for ($step = 1; $step -le [int]$p.GrowthSteps; $step++) {
         Copy-Item -LiteralPath (Join-Path $scratch 't_memo.dtx') -Destination "$scratch.growth-before" -Force
         $x = [OdbcProbe]::Dml([string[]]@("UPDATE t_memo SET NOTES = 'growth-$step' WHERE ID = 1"), 1, [string[]]@(), $check, '')
@@ -299,7 +350,7 @@ function Invoke-Dml($p) {
       $staged = [OdbcProbe]::Dml([string[]]@($p.StageSteps), @($p.StageSteps).Count, [string[]]@(), $check, '')
       if ($staged.Rc -notin 'SQL_SUCCESS','SQL_SUCCESS_WITH_INFO') { $x = $staged }
       else {
-        $py = Join-Path $PSScriptRoot '..\..\.venv312\Scripts\python.exe'
+        $py = Get-RepoPython
         $stagedDtx = Join-Path $scratch "$table.dtx"
         $census = @(& $py (Join-Path $PSScriptRoot 'dtx_objects.py') list $stagedDtx 2>&1)
         Copy-Item -LiteralPath $stagedDtx -Destination "$scratch.dtx-staged" -Force
@@ -340,11 +391,11 @@ function Invoke-Dml($p) {
   }
   if ($p.CliEncoding) {
     $x.Calls.Add([IO.File]::ReadAllText("$scratch-cli/setup.encoding.txt"))
-    $py = Join-Path $PSScriptRoot '..\..\.venv312\Scripts\python.exe'
+    $py = Get-RepoPython
     foreach ($line in @(& $py (Join-Path $PSScriptRoot 'memo_payload_evidence.py') (Join-Path $scratch "$(@($p.Tables)[0]).dtx") 2>&1)) { $x.Calls.Add("payload evidence: $line") }
   }
   if ($dtxBefore) {
-    $py = Join-Path $PSScriptRoot '..\..\.venv312\Scripts\python.exe'
+    $py = Get-RepoPython
     if (-not (Test-Path $py)) { $py = 'python' }
     $census = & $py (Join-Path $PSScriptRoot 'dtx_objects.py') compare $dtxBefore (Join-Path $scratch "$(@($p.Tables)[0]).dtx") 2>&1
     $x.Cow = if ($growthCowOk -and "$census" -match 'COPY-ON-WRITE: PASS') { 'PASS' } else { 'FAIL' }
@@ -449,5 +500,5 @@ try {
 } finally {
   [OdbcRegView]::Remove()
 }
-$leftover = Test-Path ("HKCU:\" + [OdbcRegView]::Path)
+$leftover = if ($onWin) { Test-Path ("HKCU:\" + [OdbcRegView]::Path) } else { [OdbcRegView]::Path -and (Test-Path ([OdbcRegView]::Path)) }
 @{ ScratchKeyRemoved = (-not $leftover); Results = $results } | ConvertTo-Json -Depth 8 | Set-Content -Path $OutJson -Encoding utf8

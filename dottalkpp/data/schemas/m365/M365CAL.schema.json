@@ -1,0 +1,58 @@
+{
+  "version": "1.0",
+  "name": "M365CAL",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_EMPTY",
+  "logical_policy": "TF",
+  "table": "M365CAL",
+  "description": "Calendar events from Microsoft Graph /me/calendarView for the next DAYS days. Written by M365 LIST CAL ... INTO (AIF-199 S5); replaces the table whole. Personal data: lives under DATA/m365/, which git ignores.",
+  "fields": [
+    {
+      "name": "PULLED_AT",
+      "type": "T",
+      "description": "UTC time this row was read"
+    },
+    {
+      "name": "EVENTID",
+      "type": "C",
+      "length": 254,
+      "description": "Graph event id"
+    },
+    {
+      "name": "SUBJECT",
+      "type": "C",
+      "length": 254
+    },
+    {
+      "name": "STARTAT",
+      "type": "T",
+      "description": "UTC; for an all-day event, the date at 00:00 as Graph gives it"
+    },
+    {
+      "name": "ENDAT",
+      "type": "T",
+      "description": "UTC"
+    },
+    {
+      "name": "ALLDAY",
+      "type": "L"
+    },
+    {
+      "name": "LOCATION",
+      "type": "C",
+      "length": 254,
+      "description": "location.displayName"
+    },
+    {
+      "name": "SHOWAS",
+      "type": "C",
+      "length": 20,
+      "description": "free, tentative, busy, oof, workingElsewhere or unknown"
+    },
+    {
+      "name": "CANCELLED",
+      "type": "L"
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+AIF-198 -- canvas_current.sh (current canvas-lms build) cloud check (2026-12-13 PT)
+Platform: Linux cloud container, Docker 29, running as root. NOT Grimwood WSL.
+Branch: claude/aif-198-canvas-current-build (stacked on claude/aif-198-c3-canvasro).
+State dir: X64BASE_CANVAS_CURRENT=<scratch> (outside the repo).
+
+=== 1. fetch: shallow clone of the pinned tag, commit check ===
+canvas-current: canvas-lms release/2026-05-20.143 at 2e2b4a46d08e32667d4845f7b78e1214250345d3 in <scratch>/canvas-lms
+
+=== 2. write_config + merged compose config ===
+services: githook_installer jobs postgres redis web webpack 
+published ports (all services):
+   web 127.0.0.1 8792 -> 80
+web environment added by docker-compose.x64base.yml (password value not shown):
+   ADDITIONAL_ALLOWED_HOSTS = localhost,127.0.0.1
+   CANVAS_LMS_ADMIN_EMAIL = admin@example.invalid
+   CANVAS_LMS_ACCOUNT_NAME = x64base Canvas current (fake data)
+   CANVAS_LMS_STATS_COLLECTION = opt_out
+   RAILS_ENV = development
+   CANVAS_LMS_ADMIN_PASSWORD = <set>
+config/domain.yml:
+  development:
+    domain: "localhost:8792"
+  test:
+    domain: localhost
+
+=== 3. non-loopback bind refused ===
+canvas-current: STOP: the bind address must stay on 127.0.0.1 (got 0.0.0.0:8792)
+
+=== 4. build: UNMEASURED here ===
+first try (as root, USER_ID=0): Dockerfile step 'usermod -u 0 docker' exit code 4 -> finding; script now passes USER_ID only for uid != 0
+later tries: Docker Hub answered 429 Too Many Requests for instructure/ruby-passenger:3.4-jammy and postgres:14;
+C2b already measured that the build's apt hosts (deb.nodesource.com, apt.postgresql.org) are refused by this container's proxy.
+build / up / seed / token wait for the Grimwood WSL run (NET EGRESS OPEN).
+
+=== 5. 2019 sandbox after moving helpers into canvas_sandbox_lib.sh ===
+canvas-sandbox: token for the fake student written to ~/.local/share/x64base/canvas/localhost-8791.token (expires 2027-02-11)
+canvas-sandbox: web: HTTP 200 at http://localhost:8791/login/canvas
+canvas-sandbox: STOP: the bind address must stay on 127.0.0.1 (got 0.0.0.0:8791)
+
+=== 6. tests ===
+test_campus_services.py: Ran 11 tests in 0.224s OK 

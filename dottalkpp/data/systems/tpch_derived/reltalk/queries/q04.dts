@@ -1,0 +1,49 @@
+* Q04 order priority checking.
+* EXISTS by direction: RelTalk walks lineitem -> orders, so every exported row IS a lineitem that exists
+* for its order. Counting DISTINCT orders per priority gives count(*) over orders with such a lineitem.
+SELECT 1
+USE lineitem
+SELECT 2
+USE orders
+SELECT 1
+REL ADD lineitem orders ON l_orderkey TO o_orderkey
+SET ORDER TO 0
+GO TOP
+TUPEXPORT CSV {SCRATCH}/q04_join.csv lineitem.l_orderkey, orders.o_orderpriority, orders.o_orderdate, lineitem.l_commitdate, lineitem.l_receiptdate FOR lineitem.l_commitdate < lineitem.l_receiptdate AND orders.o_orderdate >= "19930701" AND orders.o_orderdate < "19931001"
+REL CLEAR ALL
+CLOSE ALL
+SELECT 1
+VAR ok = 0
+AUTODBF X64 rt_q04j FROM {SCRATCH}/q04_join.csv OVERWRITE
+VAR ok = RECCOUNT()
+IF $ok > 0
+FIELDMGR APPEND RCNT N(10,0)
+FIELDMGR APPEND GFIRST N(1,0)
+USE rt_q04j
+SORT OVERWRITE TO rt_q04s ON ORDERS_O_ORDERPRIORITY, LINEITEM_L_ORDERKEY
+USE rt_q04s
+VAR p = ""
+VAR k = -1
+VAR n = 0
+SCAN
+IF ORDERS_O_ORDERPRIORITY <> $p
+VAR n = 0
+VAR k = -1
+ENDIF
+IF LINEITEM_L_ORDERKEY <> $k
+VAR n = $n + 1
+ENDIF
+VAR p = ORDERS_O_ORDERPRIORITY
+VAR k = LINEITEM_L_ORDERKEY
+REPLACE RCNT WITH $n
+ENDSCAN
+SORT OVERWRITE TO rt_q04t ON ORDERS_O_ORDERPRIORITY, RCNT DESC
+USE rt_q04t
+VAR p = ""
+SCAN
+IF ORDERS_O_ORDERPRIORITY <> $p
+? "ROW|" + ALLTRIM(ORDERS_O_ORDERPRIORITY) + "|" + STR(RCNT,10,0)
+ENDIF
+VAR p = ORDERS_O_ORDERPRIORITY
+ENDSCAN
+ENDIF

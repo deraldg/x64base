@@ -1,0 +1,112 @@
+{
+  "version": "1.0",
+  "name": "holding",
+  "table": "holding",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_NULL",
+  "logical_policy": "TF",
+  "fields": [
+    {
+      "name": "h_t_id",
+      "required": true,
+      "type": "N",
+      "length": 15,
+      "decimals": 0
+    },
+    {
+      "name": "h_ca_id",
+      "required": true,
+      "type": "N",
+      "length": 15,
+      "decimals": 0
+    },
+    {
+      "name": "h_s_symb",
+      "required": true,
+      "type": "C",
+      "length": 15
+    },
+    {
+      "name": "h_dts",
+      "required": true,
+      "type": "T"
+    },
+    {
+      "name": "h_price",
+      "required": true,
+      "type": "N",
+      "length": 10,
+      "decimals": 2
+    },
+    {
+      "name": "h_qty",
+      "required": true,
+      "type": "N",
+      "length": 7,
+      "decimals": 0
+    }
+  ],
+  "indexes": [
+    {
+      "name": "h_t_id",
+      "engine": "CDX",
+      "order": [
+        "h_t_id"
+      ]
+    },
+    {
+      "name": "h_ca_id",
+      "engine": "CDX",
+      "order": [
+        "h_ca_id"
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "name": "holding_h_t_id_trade",
+      "parent_table": "trade",
+      "child_table": "holding",
+      "cardinality": "N:1",
+      "on": [
+        {
+          "parent": "t_id",
+          "child": "h_t_id"
+        }
+      ]
+    },
+    {
+      "name": "holding_h_ca_id_holding_summary",
+      "parent_table": "holding_summary",
+      "child_table": "holding",
+      "cardinality": "N:1",
+      "on": [
+        {
+          "parent": "hs_ca_id",
+          "child": "h_ca_id"
+        },
+        {
+          "parent": "hs_s_symb",
+          "child": "h_s_symb"
+        }
+      ]
+    }
+  ],
+  "x-tpce-derived": {
+    "source": "written from the public TPC-E specification, clause 2.2 (not TPC code)",
+    "group": "customer",
+    "primary_key": [
+      "h_t_id"
+    ],
+    "flat_columns": [
+      "h_t_id",
+      "h_ca_id",
+      "h_s_symb",
+      "h_dts",
+      "h_price",
+      "h_qty"
+    ],
+    "not_loaded": []
+  }
+}

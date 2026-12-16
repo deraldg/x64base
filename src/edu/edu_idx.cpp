@@ -27,6 +27,10 @@
 // notes:
 //   Keep command dispatch and usage text centralized in cmd_idx.cpp to avoid
 //   drift between the shell command and backend helper.
+//   Key modes (2026-12-08, owner ruling "typed keys for lessons"): TYPED, the
+//   default, derives each entry's key through xindex/sort_key.hpp, the same
+//   ordering rules CNX uses; TEXT keeps the raw stored text for the lesson.
+//   The KEYS TYPED|TEXT syntax itself is documented in cmd_idx.cpp.
 //
 // risk:
 //   mutates_table_data: no
@@ -35,6 +39,7 @@
 
 #include "cli/edu_idx.hpp"
 
+#include "xindex/bptree.hpp"
 #include "xindex/null_key.hpp"
 #include "xindex/sort_key.hpp"
 
@@ -183,6 +188,13 @@ void sort_std(std::vector<Entry>& entries, AlgoStats& stats) {
         });
 }
 
+void sort_stable(std::vector<Entry>& entries, AlgoStats& stats) {
+    std::stable_sort(entries.begin(), entries.end(),
+        [&stats](const Entry& a, const Entry& b) {
+            return less_entry(a, b, stats);
+        });
+}
+
 void sort_bubble(std::vector<Entry>& entries, AlgoStats& stats) {
     const std::size_t n = entries.size();
     if (n < 2) return;
@@ -197,6 +209,70 @@ void sort_bubble(std::vector<Entry>& entries, AlgoStats& stats) {
         }
         if (!swapped) break;
     }
+}
+
+// SORT BPTREE. The tree holds row POSITIONS (into entries) as keys and record
+// numbers as values, and orders positions through less_entry, so every
+// comparison the tree makes is counted and KEYS TYPED/TEXT apply unchanged.
+// Equal keys fall back to record number inside the tree, the same tie-break
+// CNX's stable_sort gives. Building is one insert per row in scan order; the
+// sorted order is the leaf chain read left to right, which is n moves.
+// g_tree_order is set by sort_entries for one build, like g_compare.
+int g_tree_order = kDefaultTreeOrder;
+std::vector<TreeLevel>* g_tree_out = nullptr;
+
+struct PositionLess {
+    const std::vector<Entry>* entries;
+    AlgoStats* stats;
+    bool operator()(std::uint32_t a, std::uint32_t b) const {
+        return less_entry((*entries)[a], (*entries)[b], *stats);
+    }
+};
+
+std::string trimmed_key(const std::string& k) {
+    std::string t = k;
+    while (!t.empty() && t.back() == ' ') t.pop_back();
+    while (!t.empty() && t.front() == ' ') t.erase(t.begin());
+    return t;
+}
+
+void sort_bptree(std::vector<Entry>& entries, AlgoStats& stats) {
+    using Tree = xindex::BasicBPlusTree<PositionLess, std::uint32_t>;
+    Tree tree(g_tree_order, PositionLess{&entries, &stats});
+    for (std::size_t i = 0; i < entries.size(); ++i) {
+        tree.insert(static_cast<std::uint32_t>(i), entries[i].recno);
+    }
+
+    stats.tree_order = tree.order();
+    stats.tree_height = tree.height();
+    stats.tree_nodes = tree.nodeCount();
+    stats.tree_splits = tree.stats().splits;
+
+    if (g_tree_out) {
+        g_tree_out->clear();
+        for (const auto& level : tree.levels()) {
+            TreeLevel out;
+            out.leaf = !level.empty() && level.front().leaf;
+            for (const auto& node : level) {
+                std::vector<std::string> keys;
+                for (std::size_t j = 0; j < node.keys.size(); ++j) {
+                    std::string text = trimmed_key(entries[*node.keys[j]].key);
+                    if (node.leaf) text += "#" + std::to_string(node.values[j]);
+                    keys.push_back(std::move(text));
+                }
+                out.nodes.push_back(std::move(keys));
+            }
+            g_tree_out->push_back(std::move(out));
+        }
+    }
+
+    std::vector<Entry> sorted;
+    sorted.reserve(entries.size());
+    for (auto c = tree.first(); c.valid(); c.next()) {
+        sorted.push_back(std::move(entries[c.key()]));
+        ++stats.moves;
+    }
+    entries = std::move(sorted);
 }
 
 // THE ALGORITHM TABLE. One row per algorithm; parsing, IDX ALGOS, the run log
@@ -217,6 +293,10 @@ const AlgoRow kAlgorithms[] = {
       sort_std,    "C++ std::sort baseline (counts vary by compiler)" },
     { SortAlgo::Bubble, "BUBBLE", { "BUBBLESORT", "BUBBLE_SORT", nullptr, nullptr },
       sort_bubble, "classroom bubble sort, stops early when a pass makes no swap" },
+    { SortAlgo::Stable, "STABLE", { "STABLESORT", "STABLE_SORT", nullptr, nullptr },
+      sort_stable, "C++ std::stable_sort, what INDEX ON, SORT and CNX use (counts vary by compiler)" },
+    { SortAlgo::Bptree, "BPTREE", { "BPLUSTREE", "B+TREE", nullptr, nullptr },
+      sort_bptree, "insert each key into a B+tree, read the leaves; ORDER <n> sets fan-out" },
 };
 
 const AlgoRow* find_algo(SortAlgo algo) {
@@ -227,8 +307,11 @@ const AlgoRow* find_algo(SortAlgo algo) {
 }
 
 void sort_entries(std::vector<Entry>& entries, SortAlgo algo, KeyMode mode,
-                  xindex::sortkey::Kind kind, BuildStats& build) {
+                  xindex::sortkey::Kind kind, int tree_order,
+                  std::vector<TreeLevel>* tree_out, BuildStats& build) {
     g_compare = CompareMode{mode, kind};
+    g_tree_order = tree_order > 0 ? tree_order : kDefaultTreeOrder;
+    g_tree_out = tree_out;
     build.sort = AlgoStats{};
     build.sort.name = to_string(algo);
 
@@ -239,6 +322,7 @@ void sort_entries(std::vector<Entry>& entries, SortAlgo algo, KeyMode mode,
     row->sort(entries, build.sort);
     const auto t1 = Clock::now();
     build.sort.elapsed_us = elapsed_us(t0, t1);
+    g_tree_out = nullptr;
 }
 
 std::string unknown_field_message(const xbase::DbArea& area, const std::string& tok) {
@@ -266,6 +350,10 @@ std::vector<AlgoInfo> algorithms() {
 std::string to_string(SortAlgo algo) {
     const AlgoRow* row = find_algo(algo);
     return row ? row->name : "STD";
+}
+
+bool is_tree_algo(SortAlgo algo) {
+    return algo == SortAlgo::Bptree;
 }
 
 std::string to_string(KeyMode mode) {
@@ -353,6 +441,12 @@ BuildResult build_and_store(xbase::DbArea& area, const BuildRequest& request) {
     idx.sort_algo = request.sort_algo;
     idx.direction = request.direction;
     idx.key_mode = request.key_mode;
+    if (is_tree_algo(request.sort_algo)) {
+        idx.tree_order = request.tree_order > 0 ? request.tree_order : kDefaultTreeOrder;
+    } else if (request.tree_order > 0) {
+        result.message = "ORDER applies to SORT BPTREE only.";
+        return result;
+    }
     const xindex::sortkey::Kind kind = xindex::sortkey::kind_for_field_type(fd.type);
 
     const auto build_t0 = Clock::now();
@@ -383,7 +477,8 @@ BuildResult build_and_store(xbase::DbArea& area, const BuildRequest& request) {
 
     idx.build.records_indexed = static_cast<int32_t>(idx.entries.size());
 
-    sort_entries(idx.entries, request.sort_algo, request.key_mode, kind, idx.build);
+    sort_entries(idx.entries, request.sort_algo, request.key_mode, kind, idx.tree_order,
+                 is_tree_algo(request.sort_algo) ? &idx.tree : nullptr, idx.build);
 
     if (request.direction == SortDirection::Desc) {
         std::reverse(idx.entries.begin(), idx.entries.end());

@@ -1,0 +1,56 @@
+AIF-201 self-describing objects, phase U6 (TUI + wx grid show stored hints) -- cloud proof
+Date: 2026-12-14 PT. Platform: Linux cloud container, g++ 13 Release, LMDB index
+mode, DOTTALK_WITH_TV=ON (magiblot/tvision built from source),
+DOTTALK_WITH_GUI=ON, DOTTALK_WITH_WX=ON (Ubuntu libwxgtk3.2-dev).
+Owner rulings U-a..U-h approved 2026-12-14 ("protect our code": no engine-core
+edits; plain tables must look exactly as before).
+
+What changed (renderers only; no engine, no FIELDMGR, no index code):
+  src/tv/cmd_recordview.cpp  BROWSETV grid, RECORDVIEW and RECORD (edit) windows
+    read describe_fields + the display catalog (U3 reader) once per window.
+    caption -> column header / field label; format -> cell text through
+    RecordView::formatted; hidden -> left out of the browse grid only (the
+    record windows keep every field: the edit window addresses fields by
+    place). The edit window shows captions but RAW values (it edits the
+    stored value). CLI fallback cli_record_dump unchanged (raw, like LIST).
+  src/gui/wx/main_frame.cpp  browse grid: stored caption as column label,
+    TableRow::display_values as cells, hidden columns HideCol (positions still
+    match field order), cursor on the first shown column; record view: label
+    "Caption (NAME T(w,d))", formatted value, help as tooltip.
+
+1. dottalkpp (with dottalk_tvui) and dottalk_wb build and link, TV + GUI + wx ON.
+2. Probe (scratch program that #includes cmd_recordview.cpp without Turbo
+   Vision and calls its text helpers; old = origin/development copy):
+   a. Plain tables, no stored hints: dbf/x64/STUDENTS.dbf (4601 lines) and
+      dbf/x64/COURSES.dbf (1101 lines) -- old vs new output IDENTICAL (cmp).
+   b. systems/describe_fixture DSCDOM (DDL CREATE from DSCDOM.schema.json,
+      2 rows), new:
+        HDR|ID     Customer name        Price      |
+        ROW|    1 1      Ada Lovelace           1,234.50 |
+        VIEW| Customer name : Ada Lovelace|
+        VIEW| Price         :   1,234.50|
+        VIEW| SECRET        : s3cret|
+        EDIT| Price         : 1234.50|
+      old: header "ID NAME PRICE SECRET", cell 1234.50, SECRET column shown.
+   Fixture erased afterwards (DESCRIBE_STORED erases at both ends).
+3. REGRESSION RUN DESCRIBE, DESCRIBE_STORED, FIELD_REPORTS, TRANSFORM_PICTURE:
+   PASS on this build.
+4. main_frame.cpp -fsyntax-only against wx 3.2 headers clean; a deliberate
+   misspelling in the same file is reported (the check compiles the file).
+
+5. Live Turbo Vision run: dottalkpp started in a tmux pane (120x30,
+   TERM=xterm-256color), SET PATH DBF systems/describe_fixture/dbf, USE DSCDOM,
+   ARCTICTALK, then in its Command window (screen text captured with
+   tmux capture-pane; box-drawing characters left out here):
+     BROWSETV            D RECNO ID     Customer name        Price
+                               1 1      Ada Lovelace           1,234.50
+                               2 2      Grace Hopper              12.25
+     RECORDVIEW 1        Record (read-only): ID : 1 / Customer name :
+                         Ada Lovelace / Price :   1,234.50 / SECRET : s3cret
+     RECORD              Record (edit): Customer name : Ada Lovelace /
+                         Price : 1234.50 (raw, the value it edits) / SECRET
+   SECRET (stored hidden) is absent from the browse grid only, as designed.
+
+NOT CLAIMED: the wx windows were not looked at (no display driven here); the
+wx change is compile + link only. Windows (MSVC, the vcpkg tvision/wx builds)
+is the authority.

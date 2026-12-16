@@ -50,6 +50,7 @@
 //
 
 #include "cmd_tupexport.hpp"
+#include "set_relations.hpp"   // relations_api::HopScope (keyed relation hops)
 
 #include <algorithm>
 #include <filesystem>
@@ -232,6 +233,11 @@ void cmd_TUPEXPORT(xbase::DbArea& A, std::istringstream& args) {
             return;
         }
     }
+
+    // The export follows the relation tree once per root row; one hop scope
+    // keeps any private index open for a keyed hop alive for the whole export
+    // and releases it when the export returns.
+    relations_api::HopScope hop_scope;
 
     try {
         if (!A.isOpen()) {

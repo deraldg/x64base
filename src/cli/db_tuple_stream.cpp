@@ -289,13 +289,15 @@ void DbTupleStream::refresh_bounds_and_order() {
 
         try {
             if (orderstate::isCnx(*A)) {
-                // Classic CNX stores recnos in four bytes (RECNO64 M4-4), so the
-                // loader's uint32_t vector is correct BY FORMAT here, not a
-                // compromise. It is copied into the capacity-checked vector.
-                const std::string tag = orderstate::activeTag(*A);
-                std::vector<uint32_t> tmp;
-                order_nav_detail::build_cnx_recnos_from_db(*A, tag, tmp);
-                order_recnos_.assign(tmp.begin(), tmp.end());
+                // The index's OWN order (2026-12-14 PT, scoping doc section
+                // 15), as LIST walks it, in display direction. This used to
+                // rescan the table and sort the keys as text, and ignored
+                // DESCENDING.
+                std::vector<std::uint64_t> tmp;
+                if (cli::order_collect_recnos_asc(*A, tmp, nullptr, nullptr)) {
+                    if (!orderstate::isAscending(*A)) std::reverse(tmp.begin(), tmp.end());
+                    order_recnos_.assign(tmp.begin(), tmp.end());
+                }
             } else if (orderstate::isCdx(*A)) {
                 const std::string ord_path = orderstate::orderName(*A);
                 const std::string tag = orderstate::activeTag(*A);

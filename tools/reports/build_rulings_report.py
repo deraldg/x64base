@@ -294,6 +294,8 @@ def main() -> int:
     by = {}
     for i in openi:
         by.setdefault(i['group'], []).append(i)
+    # Anchor for the index's "Open rulings" tile: the open list starts here.
+    b.append('<div id="open"></div>')
     for grp, rows in by.items():
         b.append(f'<h2>{e(grp)}</h2>')
         for i in rows:

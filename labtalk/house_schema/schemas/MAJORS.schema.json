@@ -1,0 +1,66 @@
+{
+  "version": "1.0",
+  "name": "MAJORS",
+  "table": "MAJORS",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_EMPTY",
+  "logical_policy": "TF",
+  "description": "Programs of study, each owned by a department. All people in this schema are fictional.",
+  "fields": [
+    {
+      "name": "MAJOR",
+      "type": "C",
+      "length": 4,
+      "required": true
+    },
+    {
+      "name": "NAME",
+      "type": "C",
+      "length": 40
+    },
+    {
+      "name": "DEPT_ID",
+      "type": "C",
+      "length": 4
+    }
+  ],
+  "indexes": [
+    {
+      "name": "MAJOR",
+      "engine": "CDX",
+      "order": [
+        "MAJOR"
+      ]
+    },
+    {
+      "name": "DEPT_ID",
+      "engine": "CDX",
+      "order": [
+        "DEPT_ID"
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "name": "majors_dept_id_dept",
+      "parent_table": "DEPT",
+      "child_table": "MAJORS",
+      "cardinality": "N:1",
+      "on": [
+        {
+          "parent": "DEPT_ID",
+          "child": "DEPT_ID"
+        }
+      ]
+    }
+  ],
+  "x-house": {
+    "bundle": "house.mcc",
+    "primary_key": [
+      "MAJOR"
+    ],
+    "source": "My Community College sample (MyCommunityCollege.zip, dBase III, invented by ChatGPT about July 2025); forked as the LabTalk house schema, AIF-200",
+    "oneroster": null
+  }
+}

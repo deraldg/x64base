@@ -143,5 +143,43 @@ class PortalCheckExecutionTests(unittest.TestCase):
         self.assertNotIn("prepush-gate: PASS", combined)
 
 
+# TPC KIT GUARD (TPC-E-derived ruling E4a, owner 2026-12-12). EGen, its input files and
+# anything generated from it never enter the repository; the predicate is pure so it is
+# tested here like the TIER0 guard above.
+LEGEND = " ".join(["THE", "TPC", "SOFTWARE", "IS", "AVAILABLE", "WITHOUT", "CHARGE", "FROM", "TPC"])
+B = gate.TPCE_BUNDLE_PREFIX
+
+
+class TpcKitGuardTests(unittest.TestCase):
+    def test_bundle_code_and_schemas_pass(self):
+        for p in (B + "README.md", B + "SCOPING_V1.md", B + "scripts/tpce_bundle.py",
+                  B + "scripts/run_tpce.ps1", B + "schemas/trade.schema.json"):
+            self.assertIsNone(gate.tpc_kit_reason(p, b"plain text"), p)
+
+    def test_data_under_the_bundle_is_refused(self):
+        for p in (B + "c1000_d10/feed/trade.psv", B + "run/x64/dbf/trade.dbf", B + "scripts/trade.txt",
+                  B + "schemas/trade.csv"):
+            self.assertIsNotNone(gate.tpc_kit_reason(p, None), p)
+
+    def test_kit_folders_and_files_are_refused_anywhere(self):
+        for p in ("tmp/egen/flat_in/LastName.txt", "x/flat_out/Trade.txt", "tools/EGenLoader.cpp",
+                  "bin/egenloader.exe"):
+            self.assertIsNotNone(gate.tpc_kit_reason(p, None), p)
+
+    def test_legend_in_any_text_is_refused(self):
+        self.assertIsNotNone(gate.tpc_kit_reason("docs/notes.md", ("x\n" + LEGEND.lower() + "\n").encode()))
+
+    def test_ordinary_mentions_pass(self):
+        text = b"TPC-E-derived; not comparable to TPC results. EGen under the TPC EULA stays outside the repo."
+        self.assertIsNone(gate.tpc_kit_reason("docs/notes.md", text))
+        self.assertIsNone(gate.tpc_kit_reason("docs/EGEN_NOTES.md", text))
+
+    def test_gate_source_does_not_carry_the_phrases(self):
+        src = open(gate.__file__, encoding="utf-8").read().upper()
+        for m in gate.TPC_KIT_MARKERS:
+            self.assertNotIn(m.upper(), src)
+
+
+
 if __name__ == "__main__":
     unittest.main()

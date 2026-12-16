@@ -1,4 +1,5 @@
-DTSHEMA 2
+DTSCHEMA 4
+KIND DEFINITION
 AREA 1 | dbf=CASCADE_Items.dbf | index=CASCADE_Items.cdx | indextype=CDX | tag=ITEM_ID | alias=CASCADE_Items
 AREA 2 | dbf=CASCADE_Vendors.dbf | index=CASCADE_Vendors.cdx | indextype=CDX | tag=VENDOR_ID | alias=CASCADE_Vendors
 AREA 3 | dbf=CASCADE_Customers.dbf | index=none | indextype=NONE | tag=none | alias=CASCADE_Customers

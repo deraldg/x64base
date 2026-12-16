@@ -312,6 +312,18 @@ public:
     bool readCurrent();
     bool writeCurrent();
     bool appendBlank();
+    // OI-088 bulk append (2026-12-12; dbf_file.cpp says why and what it skips).
+    // Begin, then per row: StageRow (a blank new row, as after appendBlank +
+    // readCurrent), set()/setFieldNull(), CommitRow; then End. Rows reach disk in
+    // chunks; RECCOUNT() counts only rows already on disk. Not for memo tables.
+    // CommitRow(true) lands the row deleted, the bytes deleteCurrent() would
+    // leave after the per-row append. Prefer xbase::BulkAppendScope
+    // (xbase/bulk_append_scope.hpp) to calling Begin/End by hand.
+    bool bulkAppendBegin(std::size_t chunk_bytes = 0);   // 0 = 4 MiB
+    bool bulkAppendStageRow();
+    bool bulkAppendCommitRow(bool deleted = false);
+    bool bulkAppendEnd();
+    bool bulkAppendActive() const noexcept { return _bulk_active; }
     bool deleteCurrent();
     // AIF-178 F-1. The inverse of deleteCurrent: clear the delete flag of the
     // CURRENT record and write it through writeCurrent(), the engine's record
@@ -975,6 +987,17 @@ private:
                                        std::string* err);
     void        storeFieldsToBuffer();
     static std::string rtrim(std::string s);
+    // Shared by appendBlank() and the OI-088 bulk append.
+    std::vector<char> makeBlankRecord_() const;
+    std::streamoff    findAppendPos_();
+    void              patchRecordCount_();
+    bool              bulkAppendFlushChunk_();
+    bool              _bulk_active{false};
+    std::streamoff    _bulk_pos{0};
+    std::uint64_t     _bulk_pending{0};
+    std::size_t       _bulk_chunk{0};
+    std::vector<char> _bulk_buf;
+    std::vector<char> _bulk_blank;
 
     // Byte offset of field idx1 (1-based) within _recbuf (record starts at 1,
     // after the deleted flag). Returns SIZE_MAX if idx1 is out of range.

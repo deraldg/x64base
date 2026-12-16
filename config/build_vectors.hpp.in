@@ -41,6 +41,11 @@ inline constexpr std::uint16_t field_name_default    = @DOTTALK_X64_FIELD_NAME_D
 inline constexpr std::uint16_t field_name_max        = @DOTTALK_X64_FIELD_NAME_MAX@;
 } // namespace x64
 
+// Bytes the engine adds to a table name to make the names of the table's own
+// files (".dbf" plus the longest lock-file tail). Measured, not chosen: proven
+// against the code by include/xbase/table_name_budget.hpp.
+inline constexpr std::size_t table_file_suffix_reserve = @DOTTALK_TABLE_FILE_SUFFIX_RESERVE@;
+
 namespace table_buffer {
 inline constexpr std::size_t max_changes = @DOTTALK_TABLE_BUFFER_MAX_CHANGES@;
 } // namespace table_buffer
@@ -65,5 +70,7 @@ static_assert(x64::field_name_default <= x64::field_name_max,
               "x64 field-name default must not exceed its maximum");
 static_assert(x64::table_name_default <= x64::table_name_max,
               "x64 table-name default must not exceed its maximum");
+static_assert(x64::table_name_max + table_file_suffix_reserve <= 255,
+              "x64 table-name maximum plus the engine's file suffixes must fit a 255-byte file name");
 
 } // namespace dottalk::build

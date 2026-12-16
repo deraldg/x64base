@@ -336,6 +336,64 @@ def _staged_blob(path: str, range_spec: str | None) -> bytes | None:
     return out.stdout if out.returncode == 0 else None
 
 
+# TPC KIT GUARD -- HARD (TPC-E-derived scoping, ruling E4a, owner 2026-12-12).
+#
+# EGen (TPC's TPC-E kit, C++) is licensed under the TPC EULA. The owner ruled
+# that the kit, its input files and everything generated from it stay outside
+# every repository and off the site; only our own code (DDL schema files,
+# loader, query texts, driver) lives in dottalkpp/data/systems/tpce_derived.
+# The bundle refuses a data folder inside a git work tree (E4b); this is the
+# second fence, at the commit chokepoint:
+#   1. a path whose folder is named like the kit's input/output folders, or a
+#      file named like a kit program/source (EGen*), anywhere in the tree;
+#   2. a path under the TPC-E-derived bundle outside its own code folders;
+#   3. a staged text blob that carries the EULA redistribution legend or the
+#      kit's source-header phrase. The phrases are assembled at run time so
+#      this file never carries them itself.
+TPCE_BUNDLE_PREFIX = "dottalkpp/data/systems/tpce_derived/"
+TPCE_BUNDLE_ALLOWED = ("schemas/", "scripts/")
+TPC_KIT_DIR_NAMES = ("flat_in", "flat_out")
+TPC_KIT_MARKERS = (
+    " ".join(["THE", "TPC", "SOFTWARE", "IS", "AVAILABLE", "WITHOUT", "CHARGE", "FROM", "TPC"]),
+    " ".join(["a", "benchmark", "specification", "maintained", "by", "the", "TPC"]),
+)
+TPC_KIT_SCAN_LIMIT = 8 * 1024 * 1024
+
+
+def tpc_kit_reason(path: str, blob: bytes | None) -> str | None:
+    """Why `path` (with its staged bytes) may not be committed, or None."""
+    rel = norm(path).lstrip("/")
+    segs = rel.lower().split("/")
+    if any(s in TPC_KIT_DIR_NAMES for s in segs[:-1]):
+        return "sits in a folder named like the TPC kit's input/output folders"
+    base = segs[-1]
+    if base.startswith("egen") and not base.endswith((".md", ".txt")):
+        return "is named like a TPC kit (EGen) program or source file"
+    if rel.startswith(TPCE_BUNDLE_PREFIX):
+        rest = rel[len(TPCE_BUNDLE_PREFIX):]
+        if "/" in rest and not rest.startswith(TPCE_BUNDLE_ALLOWED):
+            return "is under the TPC-E-derived bundle but outside schemas/ and scripts/ (data stays outside the repo)"
+        if rest.startswith("scripts/") and not rest.lower().endswith((".py", ".ps1")):
+            return "is not a .py or .ps1 file in the TPC-E-derived scripts folder"
+        if rest.startswith("schemas/") and not rest.lower().endswith(".schema.json"):
+            return "is not a DDL schema file in the TPC-E-derived schemas folder"
+    if blob is not None and len(blob) <= TPC_KIT_SCAN_LIMIT:
+        text = blob.decode("utf-8", "ignore").upper()
+        for m in TPC_KIT_MARKERS:
+            if m.upper() in text:
+                return "carries TPC kit / EULA text"
+    return None
+
+
+def tpc_kit_offenders(paths: list[str], range_spec: str | None) -> list[tuple[str, str]]:
+    bad = []
+    for p in paths:
+        reason = tpc_kit_reason(p, _staged_blob(p, range_spec))
+        if reason:
+            bad.append((p, reason))
+    return bad
+
+
 def embedded_bom_offenders(paths: list[str], range_spec: str | None) -> list[str]:
     """C/C++ source paths whose committed blob carries a BOM after byte 0."""
     bad = []
@@ -619,6 +677,16 @@ def main() -> int:
         if len(bom) > 40:
             print(f"    ... and {len(bom) - 40} more", file=sys.stderr)
         print("  Re-save as UTF-8 without BOM (strip the stray bytes) before committing.",
+              file=sys.stderr)
+        exit_code = 2  # hard block
+
+    tpc = tpc_kit_offenders(paths, args.range_spec)
+    if tpc:
+        print("\n  BLOCKED -- TPC kit material (EGen, its files or anything generated from it) "
+              "never enters the repository (TPC-E-derived ruling E4a):", file=sys.stderr)
+        for p, why in sorted(tpc)[:40]:
+            print(f"    x {p} -- {why}", file=sys.stderr)
+        print("  Keep the kit and the run folders outside every git work tree (D:\\tpc\\...).",
               file=sys.stderr)
         exit_code = 2  # hard block
 

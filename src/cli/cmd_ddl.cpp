@@ -29,15 +29,26 @@
 //   DDL CREATE DBF <MSDOS|DBASE|FOX26|FOXPRO|VFP|X64> <out.dbf> FROM <schema.json>
 //   DDL CREATE DBF <out.dbf> FROM <schema.json> OVERWRITE
 //   DDL CREATE DBF <out.dbf> FROM <schema.json> SEED CSV <path.csv>
+//   DDL CREATE DBF <out.dbf> FROM <schema.json> SEED JSON|NDJSON <path>
+//   DDL CREATE DBF <out.dbf> FROM <schema.json> SEED GEOJSON|GEOJSONSEQ <path>
+//   DDL CREATE DBF <out.dbf> FROM <schema.json> SEED SQLITE <db> TABLE <table>
 //   DDL CREATE DBF <out.dbf> FROM <schema.json> SEED BLANK <n>
-//   DDL CREATE DBF <out.dbf> FROM <schema.json> REJECTS <rejects.csv>
 //   DDL CREATE DBF <out.dbf> FROM <schema.json> EMIT SIDECARS
+//   DDL DISPLAY FROM <schema.json> TO <table.dbf>
+//   DDL SCHEMA FROM SQLITE <db> TABLE <table> TO <schema.json>
+//   DDL SCHEMA FROM SQLITE <db> TABLE <table> TO <schema.json> OVERWRITE
 //
 // notes:
 //   DDL with no arguments shows usage.
 //   FETCH writes a schema-side file and refuses overwrite unless OVERWRITE is supplied.
 //   VALIDATE parses both inputs and enforces the in-tree schema_json_v1 contract subset.
 //   CREATE DBF writes a DBF file from schema field definitions.
+//   A schema's "domains" list and per-field "display" objects (caption, msgid,
+//   format, align, width, hidden, help, domain) are stored in the table's own
+//   database (schemas/SYSDISPFLD + SYSDISPDOM) after CREATE DBF writes the
+//   table; DISPLAY stores them for an existing table. Unknown keys are refused
+//   by name and nothing is written until all of it validates. DESCRIBE reports
+//   the stored hints with provenance (AIF-201 D2).
 //   CREATE DBF defaults to the legacy MSDOS/DBASE flavor unless a flavor token is supplied.
 //   CREATE DBF refuses existing output unless OVERWRITE is supplied.
 //   CREATE DBF ... OVERWRITE retires the old table's indexes, LMDB envs, memo store
@@ -46,7 +57,15 @@
 //   Relative FETCH outputs resolve under SCHEMAS.
 //   Relative CREATE DBF outputs resolve under TMP.
 //   EMIT SIDECARS writes companion schema, load, and index metadata files.
-//   SEED CSV is recognized but not yet implemented in this drop-in.
+//   SEED CSV reports source_bytes and source_sha256 of the CSV on its OK
+//   lines, and <T>.load.json source{} carries them as "bytes" and "sha256"
+//   (AIF-206). SEED CSV attaches the memo store as USE does, and the CREATE
+//   fails, removing what it wrote, unless IMPORTSQL FILE reached IMPORT: OK. A schema field may carry an optional
+//   "source_name" (its column name in the source file); it is validated as a
+//   non-empty string and copied into <T>.ddl.json fields[] (AIF-206).
+//   SEED CSV loads the file through IMPORTSQL FILE ... DELIM COMMA (header row,
+//   typing, primary-key rules, all-or-nothing). A refused or empty seed removes
+//   the new table. REJECTS is refused before anything is written (OI-087).
 //
 // risk:
 //   reads_files: yes
@@ -65,6 +84,8 @@
 //   FIELDMGR
 //
 
+#include "cli/bulk_rows.hpp"
+#include "cmd_importsql.hpp"
 #include "cmd_ddl.hpp"
 
 #include <algorithm>
@@ -86,6 +107,10 @@
 #include "xbase/dbf_create.hpp"
 #include "xbase/field_name_policy.hpp"
 #include "cli/table_companions.hpp"
+#include "cli/display_catalog.hpp"
+#include "memo/memo_auto.hpp"   // cli_memo::memo_auto_on_use -- SEED CSV memo attach (AIF-206)
+#include "security/token_crypto.hpp"   // sha256_hex_file -- SEED source identity (AIF-206)
+#include "cli/ddl_schema_sqlite.hpp"    // DDL SCHEMA FROM SQLITE (AIF-206 M3 S2)
 
 #if __has_include("cli/path_resolver.hpp") && __has_include("cli/cmd_setpath.hpp")
   #include "cli/path_resolver.hpp"
@@ -497,6 +522,7 @@ struct FieldDef {
     uint8_t     decimals;
     std::string descriptor_name;
     bool        nullable {false};   // AIF-169 P2: schema field "nullable": true
+    std::string source_name;        // AIF-206: name the field had in the source file
 };
 
 static std::string ddl_flavor_name(DbfFlavor flavor) {
@@ -760,6 +786,17 @@ static bool validate_schema_v1_contract(const json& schema,
                                          "expected boolean, got " +
                                              json_type_name(fld["nullable"]));
                 }
+                // AIF-206: optional original column name from the source file.
+                if (fld.contains("source_name")) {
+                    if (!fld["source_name"].is_string()) {
+                        add_validation_error(errors, path + ".source_name",
+                                             "expected string, got " +
+                                                 json_type_name(fld["source_name"]));
+                    } else if (fld["source_name"].get<std::string>().empty()) {
+                        add_validation_error(errors, path + ".source_name",
+                                             "must not be empty when supplied");
+                    }
+                }
             }
         }
     }
@@ -946,6 +983,15 @@ static std::vector<FieldDef> parse_fields_from_schema(const fs::path& schema_pat
             d.nullable = true;
         }
 
+        // AIF-206 (data formats): "source_name" is the column name the field
+        // had in the file it was loaded from (a long or non-identifier header
+        // such as "Customer Name"). The engine stores it in the sidecars so an
+        // export can put the original header back; it does not change the
+        // DBF field name.
+        if (fld.contains("source_name") && fld["source_name"].is_string()) {
+            d.source_name = fld["source_name"].get<std::string>();
+        }
+
         out.push_back(d);
     }
 
@@ -1012,8 +1058,18 @@ static void append_blank_records(const fs::path& out_dbf,
 
     xbase::DbArea area;
     area.open(s8(out_dbf));
-    for (uint32_t i = 0; i < count; ++i) {
-        if (!area.appendBlank()) throw std::runtime_error("failed to append blank record");
+    // Bulk-write lane PR 3 (2026-12-14 PT): blank rows through the one row
+    // writer (cli/bulk_rows.hpp), the bytes appendBlank() writes, in chunks.
+    {
+        cli::bulk::RowSink sink(area, cli::bulk::Options{});
+        if (!sink.ok()) throw std::runtime_error("failed to append blank record");
+        for (uint32_t i = 0; i < count; ++i) {
+            if (!sink.stage() || !sink.commit()) {
+                (void)sink.finish();
+                throw std::runtime_error("failed to append blank record");
+            }
+        }
+        if (!sink.finish()) throw std::runtime_error("failed to append blank record");
     }
     area.close();
 }
@@ -1048,7 +1104,10 @@ static int ddl_validate_schema_v1(const fs::path& schema, const fs::path& valida
     }
 
     std::vector<std::string> errors;
-    const bool ok = validate_schema_v1_contract(schema_json, validator_json, errors);
+    bool ok = validate_schema_v1_contract(schema_json, validator_json, errors);
+    // Display hints (AIF-201 D2) are checked with the writer's own rules, so a
+    // misspelled key fails here before DDL CREATE / DISPLAY would refuse it.
+    if (!dottalk::display::check_schema_display(schema_json, errors)) ok = false;
     if (!ok) {
         std::cout << "DDL VALIDATE: FAILED\n";
         std::cout << "  schema    = " << s8(schema) << "\n";
@@ -1067,12 +1126,15 @@ static int ddl_validate_schema_v1(const fs::path& schema, const fs::path& valida
     return 0;
 }
 
+static int ddl_apply_display(const fs::path& dbf, const fs::path& schema, const char* who);
+
 static int ddl_create_dbf_real(
     const fs::path&    out_dbf,
     const fs::path&    schema,
     DbfFlavor          flavor,
     bool               overwrite,
     const fs::path&    seed_csv,
+    const std::string& seed_format,     // "CSV", "JSON", "NDJSON", "GEOJSON", "GEOJSONSEQ" or "SQLITE TABLE t"
     uint32_t           seed_blank,
     const fs::path&    rejects_csv,
     bool               emit_sidecars)
@@ -1136,6 +1198,14 @@ static int ddl_create_dbf_real(
         }
     }
 
+    // Companions present before this CREATE writes anything; a failed SEED
+    // removes only what it added (AIF-206).
+    std::vector<fs::path> companions_before;
+    for (const auto& c : dottalk::tablefiles::same_stem_companions(out_dbf)) {
+        std::error_code ec;
+        if (fs::exists(c, ec) && !ec) companions_before.push_back(c);
+    }
+
     try {
         write_empty_dbf(out_dbf, fields, flavor);
     } catch (const std::exception& ex) {
@@ -1152,16 +1222,99 @@ static int ddl_create_dbf_real(
             rows_written += seed_blank;
         } else if (!seed_csv.empty()) {
             if (!file_exists(seed_csv)) {
-                std::cout << "DDL CREATE DBF: SEED CSV failed: cannot open CSV: "
-                          << s8(seed_csv) << "\n";
+                // AIF-206 M3 (found by SQLITE_IMPORT, 2026-12-16): the empty
+                // table was already written above; a missing source left it
+                // behind. Remove it, as every other refused SEED does.
+                std::error_code ec;
+                fs::remove(out_dbf, ec);
+                std::cout << "DDL CREATE DBF: SEED " << seed_format << " source not found: "
+                          << s8(seed_csv) << "; the new table was removed.\n";
                 return 1;
             }
-            std::cout << "DDL CREATE DBF: SEED CSV not yet implemented in this drop-in\n";
-            return 1;
+            // OI-087 (2026-12-15, dogfood): SEED CSV is IMPORTSQL FILE ... DELIM
+            // COMMA over the table just written, with the same header, typing
+            // and primary-key rules. A refused import removes the new table,
+            // so a refused CREATE leaves nothing behind.
+            if (s8(seed_csv).find(' ') != std::string::npos) {
+                std::error_code ec;
+                fs::remove(out_dbf, ec);
+                std::cout << "DDL CREATE DBF: SEED " << seed_format << " path holds a space, which IMPORTSQL FILE "
+                             "cannot read; the new table was removed.\n";
+                return 1;
+            }
+            // AIF-206 (2026-12-16): the seed area gets the memo attach USE
+            // gives a table (cli_memo::memo_auto_on_use, as CREATE does), so a
+            // memo column is written to the memo store; and the CREATE fails
+            // unless IMPORTSQL FILE itself ended in IMPORT: OK. Before this a
+            // memo table failed on its first memo cell, kept one blank row,
+            // and DDL CREATE DBF still said OK with seeded_rows = 1.
+            const bool seed_has_memo = std::any_of(
+                fields.begin(), fields.end(),
+                [](const FieldDef& f) { return f.type == 'M'; });
+            bool import_ok = false;
+            {
+                xbase::DbArea seed_area;
+                seed_area.open(s8(out_dbf));
+                std::string memo_err;
+                if (seed_has_memo &&
+                    !cli_memo::memo_auto_on_use(seed_area, s8(out_dbf), true, memo_err)) {
+                    std::cout << "DDL CREATE DBF: SEED " << seed_format << " cannot attach the memo store ("
+                              << memo_err << ")\n";
+                } else {
+                    std::istringstream import_args("FILE " + s8(seed_csv) + " TO " +
+                                                   out_dbf.stem().string() +
+                                                   (seed_format == "CSV" ? std::string(" DELIM COMMA")
+                                                                         : " FORMAT " + seed_format));
+                    cmd_IMPORTSQL(seed_area, import_args);
+                    import_ok = importsql_last_file_ok();
+                }
+                if (seed_has_memo) cli_memo::memo_auto_on_close(seed_area);
+                seed_area.close();
+            }
+            if (import_ok) {
+                xbase::DbArea check;
+                check.open(s8(out_dbf));
+                rows_written = static_cast<uint32_t>(check.recCount64());
+                check.close();
+            }
+            if (!import_ok || rows_written == 0) {
+                // Remove what this CREATE wrote: the DBF and any companion
+                // (the memo store) that was not there before it ran.
+                std::error_code ec;
+                fs::remove(out_dbf, ec);
+                for (const auto& c : dottalk::tablefiles::same_stem_companions(out_dbf)) {
+                    std::error_code ec2;
+                    if (!fs::exists(c, ec2) || ec2) continue;
+                    if (std::find(companions_before.begin(), companions_before.end(), c) !=
+                        companions_before.end()) continue;
+                    fs::remove_all(c, ec2);
+                    if (ec2 && !ec) ec = ec2;
+                }
+                std::cout << "DDL CREATE DBF: SEED " << seed_format << " "
+                          << (import_ok ? "loaded no rows" : "import did not finish (IMPORT: OK not reached)")
+                          << "; the new table was removed"
+                          << (ec ? " (remove failed: " + ec.message() + ")" : std::string()) << ".\n";
+                return 1;
+            }
         }
     } catch (const std::exception& ex) {
         std::cout << "DDL CREATE DBF: seeding failed: " << ex.what() << "\n";
         return 1;
+    }
+
+    // AIF-206: the seed source's identity (SHA-256 and byte count), hashed in
+    // 1 MiB blocks after the load. Reported on the OK lines and, with EMIT
+    // SIDECARS, in <T>.load.json source{}. A hash failure does not undo a load
+    // that worked; it is recorded as sha256_error instead.
+    std::string source_sha256;
+    std::string source_hash_error;
+    unsigned long long source_bytes = 0;
+    if (!seed_csv.empty()) {
+        try {
+            source_sha256 = dottalk::security::sha256_hex_file(s8(seed_csv), &source_bytes);
+        } catch (const std::exception& ex) {
+            source_hash_error = ex.what();
+        }
     }
 
     const std::string table = out_dbf.stem().string();
@@ -1188,6 +1341,7 @@ static int ddl_create_dbf_real(
             jf["length"] = f.length;
             jf["decimals"] = f.decimals;
             if (!f.descriptor_name.empty()) jf["descriptor_name"] = f.descriptor_name;
+            if (!f.source_name.empty()) jf["source_name"] = f.source_name;
             ddl["fields"].push_back(jf);
         }
 
@@ -1199,8 +1353,23 @@ static int ddl_create_dbf_real(
 
         json source = json::object();
         if (!seed_csv.empty()) {
-            source["type"] = "CSV";
+            if (seed_format.rfind("SQLITE TABLE ", 0) == 0) {
+                source["type"] = "SQLITE";
+                source["table"] = seed_format.substr(13);
+            } else {
+                source["type"] = seed_format;
+            }
             source["path"] = s8(seed_csv);
+            // AIF-206: the source's identity, so a later reader can tell
+            // whether the file it has is the one that was loaded. Hashed in
+            // 1 MiB blocks. A hash failure does not undo a load that worked;
+            // it is recorded as an error string instead.
+            if (!source_sha256.empty()) {
+                source["sha256"] = source_sha256;
+                source["bytes"]  = source_bytes;
+            } else {
+                source["sha256_error"] = source_hash_error;
+            }
         } else if (seed_blank > 0) {
             source["type"]  = "BLANK";
             source["count"] = seed_blank;
@@ -1260,13 +1429,82 @@ static int ddl_create_dbf_real(
     ok << "\n  schema = " << s8(schema);
     ok << "\n  output = " << s8(out_dbf);
     ok << "\n  flavor = " << ddl_flavor_name(flavor);
-    if (rows_written > 0) ok << "\n  blank_rows = " << rows_written;
+    if (rows_written > 0) ok << "\n  " << (seed_csv.empty() ? "blank_rows" : "seeded_rows") << " = " << rows_written;
+    if (!seed_csv.empty() && !source_sha256.empty()) {
+        // AIF-206: the source identity load.json records, shown too, so a
+        // script can check it without reading JSON.
+        ok << "\n  source_bytes = " << source_bytes;
+        ok << "\n  source_sha256 = " << source_sha256;
+    }
     if (emit_sidecars) ok << "\n  sidecars = " << s8(sidecar_dir);
     ok << "\n";
     std::cout << ok.str();
-    return 0;
+    return ddl_apply_display(out_dbf, schema, "DDL CREATE DBF");
 }
 
+
+// Display properties (AIF-201 D2, describe contract). The schema file may carry
+// a top-level "domains" list and a "display" object per field; they are stored
+// in the table's own database (schemas/SYSDISPFLD + SYSDISPDOM) and DESCRIBE
+// reads them. Everything is validated before anything is written.
+// Returns 0 when stored or nothing to store, 1 on refusal.
+static int ddl_apply_display(const fs::path& dbf, const fs::path& schema, const char* who)
+{
+    // A schema with no display blocks and no domains leaves CREATE exactly as
+    // it was: the table is not reopened.
+    {
+        bool any = false;
+        try {
+            std::ifstream sf(schema);
+            const json j = json::parse(sf, nullptr, true, true);
+            any = j.contains("domains");
+            if (!any && j.contains("fields") && j["fields"].is_array()) {
+                for (const auto& f : j["fields"]) {
+                    if (f.is_object() && f.contains("display")) { any = true; break; }
+                }
+            }
+        } catch (...) {
+            any = true;   // let the writer report the parse failure
+        }
+        if (!any) {
+            if (std::string(who) == "DDL DISPLAY") {
+                std::cout << "  display: the schema has no \"domains\" and no field \"display\" blocks; nothing stored\n";
+            }
+            return 0;
+        }
+    }
+    xbase::DbArea a;
+    try { a.open(s8(dbf)); }
+    catch (const std::exception& ex) {
+        std::cout << who << ": display: cannot open " << s8(dbf) << ": " << ex.what() << "\n";
+        return 1;
+    }
+    catch (...) {
+        std::cout << who << ": display: cannot open " << s8(dbf) << "\n";
+        return 1;
+    }
+    if (!a.isOpen()) {
+        std::cout << who << ": display: cannot open " << s8(dbf) << "\n";
+        return 1;
+    }
+    dottalk::display::Report rep;
+    std::string err;
+    const bool ok = dottalk::display::apply_schema_json(s8(schema), a, rep, err);
+    a.close();
+    if (!ok) {
+        std::cout << who << ": display properties NOT stored: " << err << "\n";
+        return 1;
+    }
+    if (rep.domains_written + rep.domains_unchanged + rep.fields_written + rep.fields_unchanged == 0) {
+        return 0;   // the schema declares no display properties
+    }
+    std::cout << "  display = " << rep.fields_written << " field(s) written, "
+              << rep.fields_unchanged << " unchanged; "
+              << rep.domains_written << " domain(s) written, "
+              << rep.domains_unchanged << " unchanged\n";
+    for (const auto& n : rep.notes) std::cout << "  display: " << n << "\n";
+    return 0;
+}
 
 static void print_ddl_usage()
 {
@@ -1277,8 +1515,12 @@ static void print_ddl_usage()
         << "  DDL VALIDATE <schema.json> USING <validator.json>\n"
         << "  DDL CREATE DBF <out.dbf> FROM <schema.json> [OVERWRITE]\n"
         << "  DDL CREATE DBF <MSDOS|DBASE|FOX26|FOXPRO|VFP|X64> <out.dbf> FROM <schema.json> [OVERWRITE]\n"
-        << "      [SEED CSV <path.csv>] [SEED BLANK <n>]\n"
-        << "      [REJECTS <rejects.csv>] [EMIT SIDECARS]\n"
+        << "      [SEED CSV <path.csv>] [SEED JSON|NDJSON|GEOJSON|GEOJSONSEQ <path>]\n"
+        << "      [SEED SQLITE <db> TABLE <t>]\n"
+        << "      [SEED BLANK <n>]\n"
+        << "      [EMIT SIDECARS]\n"
+        << "  DDL DISPLAY FROM <schema.json> TO <table.dbf>\n"
+        << "  DDL SCHEMA FROM SQLITE <db> TABLE <table> TO <schema.json> [OVERWRITE]\n"
         << "Path rules:\n"
         << "  - Relative schema inputs resolve under SCHEMAS.\n"
         << "  - Relative FETCH outputs resolve under SCHEMAS.\n"
@@ -1287,7 +1529,23 @@ static void print_ddl_usage()
         << "  - CREATE DBF defaults to MSDOS/DBASE unless a flavor token is supplied.\n"
         << "  - CREATE DBF refuses existing output unless OVERWRITE is supplied.\n"
         << "  - CREATE DBF ... OVERWRITE retires the old table's indexes, LMDB envs, memo store and journal.\n"
-        << "  - EMIT SIDECARS writes companion schema/load/index metadata.\n";
+        << "  - EMIT SIDECARS writes companion schema/load/index metadata.\n"
+        << "  - SEED JSON|NDJSON loads flat objects by key (IMPORTSQL FILE ... FORMAT).\n"
+        << "  - SEED GEOJSON|GEOJSONSEQ loads features: properties by key, id, and the\n"
+        << "    geometry as GeoJSON text into memo GEOMETRY (WGS84 only).\n"
+        << "  - SEED SQLITE <db> TABLE <t> loads one SQLite table, columns by name\n"
+        << "    (IMPORTSQL FILE ... FORMAT SQLITE TABLE <t>); load.json records the table.\n"
+        << "  - SCHEMA FROM SQLITE writes schema_json_v1 for one SQLite table or view from its\n"
+        << "    DECLARED types (no guessing from values); an unmapped type or a BLOB column is\n"
+        << "    refused by name. Fields keep the column name as source_name. The database is\n"
+        << "    opened read-only; a relative <db> resolves like SEED (TMP, SCHEMAS, then the\n"
+        << "    current folder) and a relative output under SCHEMAS.\n"
+        << "  - SEED CSV reports source_bytes and source_sha256 of the CSV; a schema\n"
+        << "    field may carry \"source_name\" (its column name in the source file).\n"
+        << "  - A schema's \"domains\" list and per-field \"display\" objects are stored in the\n"
+        << "    table's database (schemas/SYSDISPFLD, SYSDISPDOM); DESCRIBE reports them.\n"
+        << "    CREATE DBF stores them after the table is written; DISPLAY stores them for an\n"
+        << "    existing table (relative <table.dbf> resolves under TMP, like CREATE).\n";
 }
 
 // ---------- command entry ---------------------------------------------------
@@ -1341,6 +1599,58 @@ void cmd_DDL(xbase::DbArea& /*area*/, std::istringstream& iss) {
         return;
     }
 
+    if (subcmd == "SCHEMA") {
+        const std::string usage =
+            "DDL SCHEMA: expected FROM SQLITE <db> TABLE <table> TO <schema.json> [OVERWRITE]\n";
+        if (up(read_word(iss)) != "FROM" || up(read_word(iss)) != "SQLITE") { std::cout << usage; return; }
+        const std::string db_raw = read_pathish(iss);
+        if (db_raw.empty() || up(read_word(iss)) != "TABLE") { std::cout << usage; return; }
+        const std::string table = read_pathish(iss);   // quotes allowed: "Order Details"
+        if (table.empty() || up(read_word(iss)) != "TO") { std::cout << usage; return; }
+        const std::string out_raw = read_pathish(iss);
+        if (out_raw.empty()) { std::cout << usage; return; }
+        bool overwrite = false;
+        for (std::string tok = up(read_word(iss)); !tok.empty(); tok = up(read_word(iss))) {
+            if (tok == "OVERWRITE") { overwrite = true; continue; }
+            std::cout << "DDL SCHEMA: unexpected '" << tok << "'\n" << usage;
+            return;
+        }
+        (void)cli_ddl::ddl_schema_from_sqlite(resolve_seed_csv_input(db_raw), table,
+                                              resolve_ddl_fetch_output(out_raw), overwrite);
+        return;
+    }
+
+    if (subcmd == "DISPLAY") {
+        if (up(read_word(iss)) != "FROM") {
+            std::cout << "DDL DISPLAY: expected FROM <schema.json> TO <table.dbf>\n";
+            return;
+        }
+        const std::string schema_raw = read_pathish(iss);
+        if (up(read_word(iss)) != "TO") {
+            std::cout << "DDL DISPLAY: expected TO <table.dbf>\n";
+            return;
+        }
+        const std::string dbf_raw = read_pathish(iss);
+        if (schema_raw.empty() || dbf_raw.empty()) {
+            std::cout << "DDL DISPLAY: expected FROM <schema.json> TO <table.dbf>\n";
+            return;
+        }
+        const fs::path schema = resolve_ddl_input(schema_raw);
+        fs::path dbf = resolve_ddl_dbf_output(dbf_raw);
+        if (dbf.extension().empty()) dbf += ".dbf";
+        if (!file_exists(schema)) {
+            std::cout << "DDL DISPLAY: schema file not found: " << s8(schema) << "\n";
+            return;
+        }
+        if (!file_exists(dbf)) {
+            std::cout << "DDL DISPLAY: table not found: " << s8(dbf) << "\n";
+            return;
+        }
+        std::cout << "DDL DISPLAY: " << dbf.filename().string() << " FROM " << schema.filename().string() << "\n";
+        if (ddl_apply_display(dbf, schema, "DDL DISPLAY") == 0) std::cout << "DDL DISPLAY: OK\n";
+        return;
+    }
+
     if (subcmd == "CREATE") {
         const std::string kind = up(read_word(iss));
         if (kind != "DBF") {
@@ -1386,6 +1696,7 @@ void cmd_DDL(xbase::DbArea& /*area*/, std::istringstream& iss) {
 
         bool overwrite = false;
         std::string seed_csv_raw;
+        std::string seed_format = "CSV";
         uint32_t    seed_blank = 0;
         std::string rejects_raw;
         bool emit_sidecars = false;
@@ -1402,8 +1713,33 @@ void cmd_DDL(xbase::DbArea& /*area*/, std::istringstream& iss) {
 
             if (tok == "SEED") {
                 const std::string mode_kw = up(read_word(iss));
-                if (mode_kw == "CSV") {
+                if (mode_kw == "CSV" || mode_kw == "JSON" || mode_kw == "NDJSON"
+                    || mode_kw == "GEOJSON" || mode_kw == "GEOJSONSEQ") {
+                    // AIF-206 M2: SEED JSON / NDJSON load through IMPORTSQL FILE
+                    // ... FORMAT JSON|NDJSON, with the same checks, removal on
+                    // failure and source identity as SEED CSV. M4 G1 adds
+                    // GEOJSON / GEOJSONSEQ the same way (rulings G-a..G-g).
+                    seed_format = mode_kw;
                     seed_csv_raw = read_pathish(iss);
+                    continue;
+                } else if (mode_kw == "SQLITE") {
+                    // AIF-206 M3 S3: SEED SQLITE <db> TABLE <t> loads through
+                    // IMPORTSQL FILE ... FORMAT SQLITE TABLE <t>. The format
+                    // string carries the table so every SEED message and the
+                    // IMPORTSQL arguments name it.
+                    seed_csv_raw = read_pathish(iss);
+                    const std::string table_kw = up(read_word(iss));
+                    const std::string sqlite_table = read_pathish(iss);
+                    if (seed_csv_raw.empty() || table_kw != "TABLE" || sqlite_table.empty()) {
+                        std::cout << "DDL CREATE DBF: expected SEED SQLITE <db> TABLE <table>\n";
+                        return;
+                    }
+                    if (sqlite_table.find(' ') != std::string::npos) {
+                        std::cout << "DDL CREATE DBF: SEED SQLITE table name holds a space, which "
+                                     "IMPORTSQL FILE cannot read; nothing was written.\n";
+                        return;
+                    }
+                    seed_format = "SQLITE TABLE " + sqlite_table;
                     continue;
                 } else if (mode_kw == "BLANK") {
                     const std::string n = read_word(iss);
@@ -1414,7 +1750,7 @@ void cmd_DDL(xbase::DbArea& /*area*/, std::istringstream& iss) {
                     seed_blank = (uint32_t)std::stoul(n);
                     continue;
                 } else {
-                    std::cout << "DDL CREATE DBF: expected CSV or BLANK after SEED\n";
+                    std::cout << "DDL CREATE DBF: expected CSV, JSON, NDJSON, GEOJSON, GEOJSONSEQ, SQLITE or BLANK after SEED\n";
                     return;
                 }
             }
@@ -1442,13 +1778,23 @@ void cmd_DDL(xbase::DbArea& /*area*/, std::istringstream& iss) {
         if (!seed_csv_raw.empty() && seed_blank > 0) {
             std::cout << "DDL CREATE DBF: both SEED CSV and SEED BLANK provided; CSV takes precedence.\n";
         }
+        // OI-087 (2026-12-15): refuse before anything is written. SEED CSV
+        // loads through IMPORTSQL FILE, which is all-or-nothing (every row is
+        // checked before the first append), so there is never a partial set
+        // of rejected rows to write.
+        if (!rejects_raw.empty()) {
+            std::cout << "DDL CREATE DBF: REFUSED -- REJECTS is not supported: SEED CSV loads through "
+                         "IMPORTSQL FILE, which refuses the whole file on a bad row and names it. "
+                         "Nothing was written.\n";
+            return;
+        }
 
         const fs::path out_dbf = resolve_ddl_dbf_output(out_dbf_raw);
         const fs::path schema = resolve_ddl_input(schema_raw);
         const fs::path seed_csv = seed_csv_raw.empty() ? fs::path{} : resolve_seed_csv_input(seed_csv_raw);
         const fs::path rejects_csv = rejects_raw.empty() ? fs::path{} : resolve_rejects_output(rejects_raw);
 
-        (void)ddl_create_dbf_real(out_dbf, schema, flavor, overwrite, seed_csv, seed_blank, rejects_csv, emit_sidecars);
+        (void)ddl_create_dbf_real(out_dbf, schema, flavor, overwrite, seed_csv, seed_format, seed_blank, rejects_csv, emit_sidecars);
         return;
     }
 

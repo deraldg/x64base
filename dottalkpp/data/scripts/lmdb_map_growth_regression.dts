@@ -1,0 +1,79 @@
+* ============================================================================
+* lmdb_map_growth_regression.dts -- LMDB_MAP_GROWTH (2026-12-15 PT)
+* ============================================================================
+*
+* OI-076 (owner design 2026-12-09; build card 2026-12-15 PT "Go, as planned").
+* An LMDB environment has a fixed map size. BUILDLMDB already sizes and grows
+* its own map, but a write that kept an attached tag current (APPEND, IMPORT,
+* REPLACE, COMMIT) died on a full map: on 2026-12-15 PT this script crashed the
+* unchanged engine (segmentation fault, Linux g++ 13.3) at the second APPEND,
+* because a failed commit was followed by an abort of the freed transaction.
+*
+* Now the index write path (src/xindex/cdx_backend.cpp, lmdb_backend.cpp,
+* include/xindex/lmdb_map_growth.hpp):
+*   * warns ONCE per environment when the map passes 80% used,
+*   * on a full map doubles it, says so in one line, and retries the write,
+*   * adopts a map another process grew (MDB_MAP_RESIZED); not graded here,
+*     a .dts runs one process.
+*
+* WHAT IS GRADED (LmdbMapGrowthV1):
+*   1. "LMDB: index map 80% used (" appears exactly once, and before the
+*      growth line (it warns ahead of the full map).
+*   2. "LMDB: index map full during index write (" ... "grown 8 MiB -> 16 MiB."
+*      appears exactly once.
+*   3. Five true markers: every row landed, the ordered walk reaches both
+*      ends, and after CLOSE / reopen (the grown size is persisted and
+*      adopted) a REPLACE keeps the tag current and SEEK finds it.
+*
+* FIXTURE  LMG: ID N(6,0), BIG C(240). BIG stays blank, so every entry is 240
+*   key bytes + 8 recno bytes; 40,200 rows need about 12 MB of index, more
+*   than the 8M map BUILDLMDB is told to make. Ties sort by record number.
+*
+* Safety: MUTATING (SANDBOX only; LMG is erased at both ends).
+* ============================================================================
+
+SET ECHO OFF
+STOP_ON_ERROR OFF
+SET PATH DBF dbf/sandbox
+SET PATH INDEXES indexes/sandbox
+SET PATH LMDB lmdb/sandbox
+
+WORKSPACE CLOSE
+CLOSE ALL
+ERASE LMG CONFIRM
+
+SELECT 0
+CREATE X64 LMG (ID N(6,0), BIG C(240))
+APPEND MANY 200
+CDX CREATE
+CDX ADDTAG BIG
+BUILDLMDB CLEAN MAPSIZE 8M YES
+SET INDEX TO LMG
+SET ORDER TO TAG BIG
+
+* 24,000 more rows pass 80% of the 8 MiB map: one warning.
+APPEND MANY 24000
+* 16,000 more fill it: the map doubles once and every write lands.
+APPEND MANY 16000
+
+? "LMG_T1_every_row_landed:" + (RECCOUNT() = 40200)
+TOP
+? "LMG_T2_ordered_walk_starts_at_1:" + (RECNO() = 1)
+BOTTOM
+? "LMG_T3_ordered_walk_ends_at_40200:" + (RECNO() = 40200)
+
+* Reopen: the grown size is persisted in the environment and adopted.
+CLOSE ALL
+SELECT 0
+USE LMG
+SET INDEX TO LMG
+SET ORDER TO TAG BIG
+GO 40200
+REPLACE BIG WITH "ZZZ"
+SEEK "ZZZ"
+? "LMG_T4_seek_after_reopen_finds_40200:" + (FOUND() .AND. RECNO() = 40200)
+BOTTOM
+? "LMG_T5_replaced_key_sorts_last:" + (RECNO() = 40200)
+
+CLOSE ALL
+ERASE LMG CONFIRM

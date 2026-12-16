@@ -53,6 +53,7 @@ struct TagDirEntry {
     uint32_t tag_id        = 0;
     uint32_t flags         = 0;
     uint32_t collation_id  = 0;
+    uint8_t  pad0[4]       = {0}; // the alignment hole at 44, named (AIF-186); always zero
     uint64_t expr_hash64   = 0;
     uint64_t for_hash64    = 0;
     uint64_t root_page_off = 0;
@@ -137,4 +138,10 @@ bool read_at(CDXHandle* h, std::uint64_t off, void* buf, std::size_t len);
 bool write_at(CDXHandle* h, std::uint64_t off, const void* buf, std::size_t len);
 
 } // namespace cdxfile
+
+// AIF-186 (ruling M-b): the generated little-endian codec for CDXHeader,
+// TableBind and TagDirEntry (spec src/formats/spec/cdx.json). Every read and
+// write of them goes through cdxfile::disk -- never a raw read into the
+// struct, which is host byte order and wrong on a big-endian machine.
+#include "xbase/formats/cdx.gen.hpp"
 

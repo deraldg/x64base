@@ -1,0 +1,74 @@
+* Q07 volume shipping.
+* Join (RelTalk): lineitem -> supplier -> n1 (nation), lineitem -> orders -> customer -> n2 (nation AGAIN).
+* Group by supplier nation, customer nation, ship year; the year is INT(shipdate / 10000).
+* Variant v1 (graded only with --variants): SF 0.001 returns no rows for the standard parameters,
+* so the same parameter change is made on both sides to make the comparison bite.
+* VARIANT v1 PORT "FRANCE" => "PERU"
+* VARIANT v1 PORT "GERMANY" => "UNITED KINGDOM"
+* VARIANT v1 SQL 'FRANCE' => 'PERU'
+* VARIANT v1 SQL 'GERMANY' => 'UNITED KINGDOM'
+SELECT 1
+USE lineitem
+SELECT 2
+USE supplier
+SELECT 3
+USE orders
+SELECT 4
+USE customer
+SELECT 5
+USE nation ALIAS n1
+SELECT 6
+USE nation ALIAS n2 AGAIN
+SELECT 1
+REL ADD lineitem supplier ON l_suppkey TO s_suppkey
+REL ADD supplier n1 ON s_nationkey TO n_nationkey
+REL ADD lineitem orders ON l_orderkey TO o_orderkey
+REL ADD orders customer ON o_custkey TO c_custkey
+REL ADD customer n2 ON c_nationkey TO n_nationkey
+SET ORDER TO 0
+GO TOP
+TUPEXPORT CSV {SCRATCH}/q07_join.csv n1.n_name, n2.n_name, lineitem.l_shipdate, lineitem.l_extendedprice, lineitem.l_discount FOR ((n1.n_name = "FRANCE" AND n2.n_name = "GERMANY") OR (n1.n_name = "GERMANY" AND n2.n_name = "FRANCE")) AND lineitem.l_shipdate >= "19950101" AND lineitem.l_shipdate <= "19961231"
+REL CLEAR ALL
+CLOSE ALL
+SELECT 1
+VAR ok = 0
+AUTODBF X64 rt_q07j FROM {SCRATCH}/q07_join.csv OVERWRITE
+VAR ok = RECCOUNT()
+IF $ok > 0
+FIELDMGR APPEND RSUM N(24,4)
+FIELDMGR APPEND RCNT N(10,0)
+FIELDMGR APPEND GFIRST N(1,0)
+FIELDMGR APPEND GKEY C(60)
+USE rt_q07j
+SORT OVERWRITE TO rt_q07s ON N1_N_NAME, N2_N_NAME, LINEITEM_L_SHIPDATE
+USE rt_q07s
+VAR k = ""
+VAR r = 0
+VAR n = 0
+SCAN
+IF N1_N_NAME + N2_N_NAME + STR(INT(LINEITEM_L_SHIPDATE / 10000),4,0) <> $k
+VAR r = 0
+VAR n = 0
+ENDIF
+VAR k = N1_N_NAME + N2_N_NAME + STR(INT(LINEITEM_L_SHIPDATE / 10000),4,0)
+VAR r = $r + LINEITEM_L_EXTENDEDPRICE * (1 - LINEITEM_L_DISCOUNT)
+VAR n = $n + 1
+REPLACE RSUM WITH $r
+REPLACE RCNT WITH $n
+REPLACE GKEY WITH $k
+ENDSCAN
+SORT OVERWRITE TO rt_q07t ON GKEY, RCNT DESC
+USE rt_q07t
+VAR k = ""
+SCAN
+IF GKEY <> $k
+REPLACE GFIRST WITH 1
+ENDIF
+VAR k = GKEY
+ENDSCAN
+SORT OVERWRITE TO rt_q07o ON N1_N_NAME, N2_N_NAME, LINEITEM_L_SHIPDATE FOR GFIRST = 1
+USE rt_q07o
+SCAN
+? "ROW|" + ALLTRIM(N1_N_NAME) + "|" + ALLTRIM(N2_N_NAME) + "|" + STR(INT(LINEITEM_L_SHIPDATE / 10000),4,0) + "|" + STR(RSUM,24,4)
+ENDSCAN
+ENDIF

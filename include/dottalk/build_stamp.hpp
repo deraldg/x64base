@@ -73,4 +73,17 @@ std::string executable_path();
 // holds at two large TUs plus this one.
 std::string version_identity();
 
+// The COMMIT IDENTITY this executable was configured from, as one line:
+// "<version label>|<git sha>|<dirty 0/1>". Same values as version.hpp, same
+// reason to live here (no new includer of the stamp header).
+//
+// Written for WORKBENCH (2026-12-15, owner: "standardize and keep synched";
+// the generated ArcticTalk Workbench is the house GUI). A GUI is a separate
+// executable with its own copy of the engine compiled in, and on 2026-12-15 the
+// GUI APPGUI launched was three months older than dottalkpp.exe. The build
+// writes the GUI's identity beside it as <name>.stamp in exactly this format
+// (gui/uidef/CMakeLists.txt), so the launcher (include/cli/gui_launch.hpp)
+// compares the two before starting it instead of trusting a filename.
+std::string build_identity();
+
 } // namespace dottalk

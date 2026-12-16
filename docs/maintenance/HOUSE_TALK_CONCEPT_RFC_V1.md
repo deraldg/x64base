@@ -84,11 +84,21 @@ Checked against the tree (`git grep`, `SYSCMD` sources `src/cli/command_catalog.
 | **.talk** | Echoes the dot prompt and DotTalk; zero hits in the tree; would make a good **file extension** for an exported talk transcript (`2026-12-10_talk-rfc.talk`) | Said aloud, "a .talk" and "DotTalk" are the same sound, so speech and teaching blur product and concept. `.talk` is a real top-level domain (IANA-delegated gTLD). A leading dot hides a file on Unix and is awkward as a command word |
 | **dtalk** | Short; zero tree hits | "d" is ambiguous (DotTalk? data?); DECtalk (Digital Equipment's speech synthesizer, often shortened in software) and an old "DTALK" product share the spelling |
 | **dbtalk** | Says "talk to the database"; zero tree hits | Busiest outside clash, and in our exact space: DBXTalk (Smalltalk relational database suite, ESUG), "dbtalk" (natural-language database chat over MCP), "DB_talk" (an MCP server). Also narrower than the umbrella: it fits **data talk** (natural language to a SQLSEL draft), not conversation in general |
+| **dotchat** | Pairs DotTalk with the everyday word "chat"; zero tree hits | Outside uses of the same spelling: DotChat (SourceForge project), K1vs/DotChat (GitHub chat library), "Dotchat" (an iOS app) and "dotchat" (an AI tool listed on toolmage.com). Fine as a reserved house word; a public product name would need a trademark check first |
 | keep **pseudo-chat** | Already in docs, skills, the site and the Agent Sync page | Kept in every option above, as a kind of talk |
 
 Author's lean: **talk** as the concept word; reserve **.talk** as the transcript file
 extension if transcripts ever become files; hold **dbtalk** for a possible "data talk"
 feature (see the companion RFC, capability C9); drop **dtalk**. No command name now.
+
+Owner rulings since this RFC was posted:
+
+- 2026-12-10 PT (AIF-192): SET TALK keeps its xBase meaning, untouched, and a separate
+  top-level **TALK** command opens the house AI talk mode at the dot prompt ("we live with
+  the old talk"). This overrides the advice in sec 6 against a bare TALK verb.
+- 2026-12-11 PT: **DOTCHAT is reserved** for future use. No command, file extension, table,
+  member key or product may take the name until the owner assigns it. Zero tree hits when
+  reserved; the outside clashes are in the table above.
 
 ## 6. Collisions and guard rails
 

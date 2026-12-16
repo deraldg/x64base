@@ -1,0 +1,121 @@
+* ============================================================================
+* FOR_DOLLAR_LIST -- the $ operator, unknown characters, and LIST's clauses
+*
+* Status: CANDIDATE / explicit-run. Owner rulings 2026-12-15 PT.
+* Safety: MUTATING (SANDBOX only; self-bootstrapping and self-erasing)
+*
+* WHY THIS SPEC EXISTS. The HELP store rebuild of 2026-12-15 found two wrong
+* answers that looked like answers:
+*   1. COUNT FOR "implemented" $ TEXT printed 0 over 494 matching lines, and
+*      LIST ALL FOR the same predicate printed EVERY row. The expression lexer
+*      had no $ operator and returned an unknown character as END OF INPUT, so
+*      compile_where's leftover-text check passed on the bare string
+*      "implemented". COUNT read that as false, LIST as true.
+*   2. LIST FIELDS TOPICKEY FOR TOPICKEY = "DOT|PACK" listed every row. LIST had
+*      no FIELDS clause and its option parser dropped the first word it did not
+*      know together with the rest of the line, FOR included.
+* Owner ruling: $ has the Visual FoxPro meaning, `a $ b` is true when a occurs
+* inside b, case-sensitive. It is AT(a, b) > 0, and AT("", x) is 0 as in VFP.
+*
+* FDL-C1 IS THE DISCRIMINATOR for (1): the pre-fix build prints 0. FDL-L1 is the
+* discriminator for (2): the pre-fix build prints both columns and four rows.
+* ============================================================================
+
+SET ECHO OFF
+STOP_ON_ERROR OFF
+SET PATH DBF dbf/sandbox
+SET PATH INDEXES indexes/sandbox
+SET PATH LMDB lmdb/sandbox
+
+FORMULA "FDL-BEGIN"
+
+ERASE TABLE FDLFIX CONFIRM
+
+CREATE X64 FDLFIX (TOPICKEY C(12), TXT C(30))
+APPEND
+REPLACE TOPICKEY WITH "DOT|PACK"
+REPLACE TXT WITH "PACK is implemented here"
+APPEND
+REPLACE TOPICKEY WITH "DOT|LIST"
+REPLACE TXT WITH "LIST is Implemented"
+APPEND
+REPLACE TOPICKEY WITH "DOT|PACK"
+REPLACE TXT WITH "second pack line"
+APPEND
+REPLACE TOPICKEY WITH "DOT|COUNT"
+REPLACE TXT WITH "not yet"
+CLOSE ALL
+
+USE FDLFIX
+
+* --- $ in COUNT ---------------------------------------------------------------
+* C1: case-sensitive; only row 1 has lower-case "implemented".
+FORMULA "FDL-C1-BEGIN"
+COUNT FOR "implemented" $ TXT
+FORMULA "FDL-C1-END"
+
+* C2: through a function on the right; rows 1 and 2.
+FORMULA "FDL-C2-BEGIN"
+COUNT FOR "IMPLEMENTED" $ UPPER(TXT)
+FORMULA "FDL-C2-END"
+
+* C3: the empty string occurs nowhere (VFP), so no row.
+FORMULA "FDL-C3-BEGIN"
+COUNT FOR "" $ TXT
+FORMULA "FDL-C3-END"
+
+* C4: field on the left, list on the right -- the "IN a set" idiom; rows 1-3.
+FORMULA "FDL-C4-BEGIN"
+COUNT FOR TRIM(TOPICKEY) $ "DOT|PACK,DOT|LIST"
+FORMULA "FDL-C4-END"
+
+* C5: $ binds tighter than .AND.; row 1 only.
+FORMULA "FDL-C5-BEGIN"
+COUNT FOR "PACK" $ TXT .AND. TOPICKEY = "DOT|PACK"
+FORMULA "FDL-C5-END"
+
+* C6: an unknown character REFUSES instead of truncating the predicate.
+FORMULA "FDL-C6-BEGIN"
+COUNT FOR "x" @ TXT
+FORMULA "FDL-C6-END"
+
+* --- $ in LIST, LOCATE and ? ---------------------------------------------------
+* L0: LIST FOR with $ lists the one match (the pre-fix build listed all four).
+FORMULA "FDL-L0-BEGIN"
+LIST ALL FOR "implemented" $ TXT
+FORMULA "FDL-L0-END"
+
+LOCATE FOR "Implemented" $ TXT
+? "FDL_M1_locate_dollar_is_case_sensitive:" + (RECNO() = 2)
+? "FDL_M2_dollar_in_print:" + ("abc" $ "xxabcxx")
+? "FDL_M3_dollar_absent:" + (AT("abd", "xxabcxx") = 0)
+? "FDL_M4_at_empty_is_zero:" + (AT("", "abc") = 0)
+
+* --- LIST clauses ---------------------------------------------------------------
+* L1: FIELDS projects AND the FOR still applies.
+FORMULA "FDL-L1-BEGIN"
+LIST ALL FIELDS TOPICKEY FOR TOPICKEY = "DOT|PACK"
+FORMULA "FDL-L1-END"
+
+* L2: the dBASE form without the FIELDS word, in the order given.
+FORMULA "FDL-L2-BEGIN"
+LIST ALL TXT, TOPICKEY FOR TOPICKEY = "DOT|COUNT"
+FORMULA "FDL-L2-END"
+
+* L3-L6: refusals. Each prints one line and no rows.
+FORMULA "FDL-L3-BEGIN"
+LIST ALL NOSUCH
+FORMULA "FDL-L3-END"
+FORMULA "FDL-L4-BEGIN"
+LIST FIELDS NOSUCH
+FORMULA "FDL-L4-END"
+FORMULA "FDL-L5-BEGIN"
+LIST ALL WHILE .T.
+FORMULA "FDL-L5-END"
+FORMULA "FDL-L6-BEGIN"
+LIST ALL FOR "x" @ TXT
+FORMULA "FDL-L6-END"
+
+CLOSE ALL
+ERASE TABLE FDLFIX CONFIRM
+FORMULA "FDL-END"

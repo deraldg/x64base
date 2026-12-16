@@ -1,3 +1,6 @@
+# FROZEN, ALPHA/EXPERIMENTAL (owner, 2026-12-15): dottalk_wb, launched by APPGUI / GUI,
+# is frozen. The house GUI is the generated ArcticTalk Workbench (gui/uidef, launched
+# by WORKBENCH). This target builds only with DOTTALK_WITH_WX (build.ps1 -WithWx).
 find_package(wxWidgets CONFIG QUIET COMPONENTS core base)
 
 if (NOT wxWidgets_FOUND)

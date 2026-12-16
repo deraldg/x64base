@@ -1,0 +1,81 @@
+{
+  "version": "1.0",
+  "name": "account_permission",
+  "table": "account_permission",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_NULL",
+  "logical_policy": "TF",
+  "fields": [
+    {
+      "name": "ap_ca_id",
+      "required": true,
+      "type": "N",
+      "length": 15,
+      "decimals": 0
+    },
+    {
+      "name": "ap_acl",
+      "required": true,
+      "type": "C",
+      "length": 4
+    },
+    {
+      "name": "ap_tax_id",
+      "required": true,
+      "type": "C",
+      "length": 20
+    },
+    {
+      "name": "ap_l_name",
+      "required": true,
+      "type": "C",
+      "length": 25
+    },
+    {
+      "name": "ap_f_name",
+      "required": true,
+      "type": "C",
+      "length": 20
+    }
+  ],
+  "indexes": [
+    {
+      "name": "ap_ca_id",
+      "engine": "CDX",
+      "order": [
+        "ap_ca_id"
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "name": "account_permission_ap_ca_id_customer_account",
+      "parent_table": "customer_account",
+      "child_table": "account_permission",
+      "cardinality": "N:1",
+      "on": [
+        {
+          "parent": "ca_id",
+          "child": "ap_ca_id"
+        }
+      ]
+    }
+  ],
+  "x-tpce-derived": {
+    "source": "written from the public TPC-E specification, clause 2.2 (not TPC code)",
+    "group": "customer",
+    "primary_key": [
+      "ap_ca_id",
+      "ap_tax_id"
+    ],
+    "flat_columns": [
+      "ap_ca_id",
+      "ap_acl",
+      "ap_tax_id",
+      "ap_l_name",
+      "ap_f_name"
+    ],
+    "not_loaded": []
+  }
+}

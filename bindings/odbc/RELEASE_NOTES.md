@@ -2,7 +2,238 @@
 
 Experimental. No installer; see `docs/manuals/user/odbc.md`, section 2.
 
-## Unreleased (after 0.3.4; version not bumped)
+## Unreleased (next after 0.3.8)
+
+**Fixed: SQL_DESC_BASE_COLUMN_NAME names the field under an AS alias.**
+`SELECT ID AS ITEM_ID ...` reported ITEM_ID as the base column; it now reports
+ID, the field the column copies (the origin the SQL core records since AIF-201
+U5b), also through joins. An expression keeps its old answer. BASE_TABLE_NAME
+is unchanged: still filled for one-table SELECTs only (WM-11), so clients do not
+write through joins. Owner 2026-12-15 ("if we don't fix it now it won't get
+done").
+
+## 0.3.8 -- Windows and Linux together
+
+Owner rulings 2026-12-15 PT: the Windows driver and the Linux (unixODBC)
+driver are released together, with one version number and the same features,
+after the engine comparison tests ("we want them but after testing and also
+sync odbc and unix_odbc"). 0.3.7 was built and installed for those tests but
+never tagged; 0.3.8 is 0.3.7 plus the items below, so its notes follow here.
+
+Built from development c50cc2c30 (PRs 256 and 259 merged). Downloads: one
+zip per Windows flavor (`x64base_odbc.dll`, `x64base_odbc_lmdb.dll`) and one
+tarball per Linux flavor (`libx64base_odbc.so`, `libx64base_odbc_lmdb.so`),
+each with this file and the user guide. Release evidence, 2026-12-15 PT:
+
+- Windows (Grimwood, MSVC Release): driver CTest 7/7; driver regression
+  nolmdb 247 PASS / lmdb 255 PASS, 0 FAIL, 0 known gaps; both DLLs report
+  version 0.3.8; curated CLI suite 39/39.
+- Linux (cloud Ubuntu 24.04, g++ 13.3, unixODBC 2.3.12, the shipped
+  stripped `.so` files): driver CTest 7/7; probe matrix nolmdb 246 PASS /
+  lmdb 253 PASS, 0 FAIL (UNC share probes skipped: Windows only).
+
+**Linux requirements.** unixODBC 2.3.x (its 2-byte SQLWCHAR; iODBC is not
+supported yet), x86-64, glibc 2.38 or newer and libstdc++ from GCC 13.2 or
+newer (measured from the symbol versions: GLIBC_2.38, GLIBCXX_3.4.32; for
+example Ubuntu 24.04, Debian 13, Fedora 39 or newer). The lmdb flavor also needs the LMDB
+shared library (`liblmdb.so.0`; on Ubuntu `sudo apt install liblmdb0`).
+Register the driver in `odbcinst.ini`, for example:
+
+    [x64base ODBC]
+    Driver = /opt/x64base/odbc/libx64base_odbc.so
+
+**Fixed: PACK, ZAP, TURBOPACK and FIELDMGR APPEND no longer run under an
+open ODBC transaction** (MW3, owner ruling 2026-12-15 PT, PR 256). Those CLI
+commands replace a table's files. They now take the table exclusively and are
+refused, with nothing changed, while any other session holds a lock, a reader
+lease or a pending commit on the table. Before, Windows refused them only by
+accident of OS file sharing, and on Linux a CLI PACK or ZAP during an ODBC
+write transaction lost the staged update. Probes `lock.pack-during-txn` and
+`lock.zap-during-txn` now pass on the refusal on both systems.
+
+**Added: a Linux driver** (AIF-203, phases L1-L4, PRs 223, 224, 250, 251).
+`libx64base_odbc.so` (nolmdb) and `libx64base_odbc_lmdb.so` (lmdb), built for
+unixODBC 2.3.12 (`cmake --preset odbc-linux` / `odbc-linux-lmdb` in
+`bindings/odbc`), exporting exactly the entry points of `driver.def`. Same
+source as the Windows DLL: the same SQL core, the same probes. Platform rows,
+measured: Linux has no ANSI code page, so engine text and C fields are
+Windows-1252 (the code page the tables are written in on Windows); unixODBC
+refuses a descriptor read of the row descriptor before the statement is
+prepared (`HY007`), which the Windows Driver Manager passes through; network
+share (UNC) probes do not apply. Evidence: driver CTest 7/7 in both flavors
+(cloud Ubuntu 24.04, g++ 13.3) and in Grimwood's WSL (nolmdb); the shared
+probe matrix on Linux (nolmdb and lmdb, 0 FAIL); pyodbc, isql and iusql against
+the Cascade ERP oracle 8/8.
+
+**Added: Unicode text parameters (SQL_C_WCHAR) with characters above
+U+007F** (AIF-177 MW1, the write side of the 0.3.7 read rule). Until 0.3.7
+such a parameter was refused with 22018. Now:
+
+- stored into a memo field, it is written as UTF-8 and reads back unchanged
+  (`write.memo-wchar-nonascii`, which was expected-red);
+- stored into a character (C) field, it is written in the ANSI code page
+  (Windows-1252 on Linux), the code page a C field is read in since 0.3.7
+  (`write.char-wchar-nonascii`, `write.char-wchar-insert`);
+- in a WHERE, or inside an expression, it is ANSI-code-page text, so it
+  matches an accented C field (`params.wchar-nonascii-where`,
+  `write.wchar-in-expression`);
+- a character the code page cannot hold (for example Chinese text into a C
+  field) is refused with 22018 and nothing is written -- never stored as a
+  question mark or a best-fit look-alike (`write.char-wchar-unencodable`,
+  `params.wchar-unencodable-where`). A memo field takes any Unicode text.
+
+How: the driver cannot see which column a parameter feeds (parameters are
+bound into the SQL text), so a value that is stored travels beside the SQL,
+the way binary parameters do since WM-10b, and the SQL core's store step
+picks UTF-8 or the code page once it knows the target column
+(`sqlsel::WideTextScope`). Guard: odbc_text_boundary checks the Windows-1252
+write table both ways for all 256 bytes, UTF-16 to UTF-8, and refusals of
+lone surrogates; on Windows it also checks the write table against
+WideCharToMultiByte(1252). SQL_C_CHAR parameters are unchanged: their bytes
+are taken as the client's code page, as before.
+
+## 0.3.7 (built and installed for the comparison tests, never tagged; folded into 0.3.8)
+
+Comparison-readiness release (owner card 2026-12-15 PT "Rounds 1-4, then
+freeze"): the build every engine comparison runs on. Built from development
+6f7c4f3df or later. The driver compiles the CLI's SQL core
+(`cmake/X64baseSqlselCore.cmake`), so the SQLSEL entries below reach ODBC by
+a rebuild. Grimwood results go here when the release is cut.
+
+**Fixed: a date-time (T) field compared with a date or date-time value
+compares as a date-time** (OI-085, PR 243). `ts >= '2005-01-03 00:00:00'`,
+`ts >= DATE '2005-01-03'` and `ts > d` returned every row; they now compare
+the instants, and `TIMESTAMP '...'` / `DATETIME '...'` literals and
+`CAST(x AS TIMESTAMP)` are accepted. A value that is not a date-time is
+refused in words. Also from PR 243: `EXISTS (SELECT 1 ...)` (OI-086) and
+`LIKE p ESCAPE 'c'`.
+
+**Changed: joins hold far less memory (same rows)** (PR 246). An INNER or
+CROSS joined row the WHERE rejects is dropped as it is built, the inner
+side's own WHERE terms also drop index-probe candidates, and a large inner
+side with its own filter is read once instead of probed per outer row.
+TPC-H-derived Q12 at SF 0.1 (cloud Linux): 2,061 MB -> 48 MB, 5.6 s -> 1.4 s;
+at SF1 it peaked at 21 GB on Grimwood.
+
+**Changed: many-row SQLSEL INSERT is no longer quadratic** (PR 242). Past
+10,000 buffered entries each new record recounted the buffer; 10,000 rows
+2.7 s -> 0.11 s (cloud Linux).
+
+**Fixed, lmdb flavor: a full LMDB index map grows instead of failing the
+write** (OI-076, PR 245). An index write that hits MDB_MAP_FULL now doubles
+the map and retries once (said in one line), a map another process grew is
+adopted, and one warning prints at 80% used. Before, the write failed, and on
+Linux the engine crashed (a failed commit was followed by an abort of the
+freed transaction).
+
+**Changed: a character field read as SQL_C_WCHAR decodes accented bytes as
+the Windows ANSI code page** (owner ruling 2026-12-15 PT, MW1). A C field
+holding a byte above 0x7F used to fail SQLGetData with 22018 ("Non-ASCII text
+encoding is not defined by this slice"); it now returns the same characters
+the narrow read shows, converted through the ANSI code page. Memo fields stay
+UTF-8. Binding a SQL_C_WCHAR *parameter* with such a character is still
+refused with 22018 (the ruling covers reads).
+
+**Confirmed: SUM over a plain decimal field keeps the field's scale** (owner
+ruling 2026-12-15 PT, SQL standard, CLI and ODBC alike). This was already the
+engine's behaviour, so nothing changed in code: SUM over N(10,2) returns two
+decimals. The Cascade general-ledger probe's six decimals come from DEBIT and
+CREDIT being N(20,6); its explanation said otherwise and is corrected. AVG
+keeps max(2, scale) and an expression keeps six.
+
+**Added: result-set column labels carry a field's stored caption (AIF-201 U5b).**
+SQLColAttribute(SQL_DESC_LABEL) for a result column that is a plain copy of a
+table field, under that field's own name, now returns the caption the field's
+database stores (DDL schema `"display": {"caption": ...}`, or its display
+domain). This holds through joins, derived tables and GROUP BY keys, and for a
+UNION only when both branches copy the same field. An AS alias, an expression,
+an aggregate or a field with no stored caption keeps today's label (the column
+name). SQL_DESC_NAME, SQLDescribeCol's column name, COLUMN_NAME and the rows do
+not change, so Access and other clients that title columns by name see nothing
+new. Inside the SQL core each result column now records the table field it
+copies (an interned id), which the session reads after the statement; catalogs
+are read once per table per statement.
+
+## 0.3.6 nolmdb and lmdb -- 2026-12-15 (tags `odbc-v0.3.6-nolmdb`, `odbc-v0.3.6-lmdb`)
+
+Owner ask 2026-12-15 PT ("we need a new odbc"), built from development
+6e51c5127 (the code-page fix merged; owner "fix it") without waiting for
+result-set labels (AIF-201 U5b, a later release). Grimwood, 6e51c5127:
+ODBC_DRIVER regression PASS both flavors (nolmdb 240, lmdb 248, 0 FAIL),
+driver CTest 6/6, odbc_text_test PASS (parity with MultiByteToWideChar for
+UTF-8 and 1252), 43/43 Cascade row counts match, GL journal balances.
+
+**Changed: SQLSEL INSERT and COMMIT through the driver are faster (same rows).**
+The driver compiles the CLI's SQL core, so it carries the bulk-write lane
+(OI-088) since 0.3.5: one field-rule snapshot per INSERT statement instead of
+one per row (PR 235); COMMIT counts minted primary keys forward instead of
+scanning the table per insert (PR 230); while COMMIT holds the table lock it
+takes no per-row record lock file, because no other owner can lock a record
+under that lock (PR 236; update-only commits keep their per-row locks); an
+insert under the held fence skips the per-row table-lock borrow (PR 238); the
+shared append path gains a deleted-flag/count guard (PR 226). Measured on
+cloud Linux, a 2,000-row SQLSEL INSERT: 1.12 s -> 0.27 s, fsync 2,008 -> 8
+(PR 236's own gate; not a Windows or driver measurement).
+
+**Internal, no behavior change on Windows:** the session core moved to a
+shared library `x64base_session` (src/session, AIF-203 L1, PR 223) and the
+driver's text conversions moved behind one header, `odbc_text.hpp` (AIF-203
+L2, PR 224).
+
+**Fixed: accented and other non-ASCII engine text arrives as the right
+characters** (AIF-203 finding LX-m, owner "fix it" 2026-12-15 PT, ruling MW1).
+Up to 0.3.5 the driver turned engine text into wide text by copying signed
+`char`s, so every byte 0x80-0xFF became U+FF80-U+FFFF: 0xE9 (e-acute) arrived
+as U+FFE9, 0x80 (euro) as U+FF80. Now that text is read as the process ANSI
+code page (MultiByteToWideChar(CP_ACP), Windows-1252 on Grimwood), as MW1
+ruled. Where it shows: column and table names (SQLColumns, SQLDescribeCol,
+SQLColAttribute) and the text of engine messages in SQLGetDiagRec. Not
+changed: a C column fetched as SQL_C_WCHAR with a byte above 0x7F is still
+refused with 22018 (a C field's own code page is not ruled yet), SQL_C_CHAR
+data is passed through as stored, and memo text stays UTF-8 as before.
+Linux has no ANSI code page and uses Windows-1252 (AIF-203 platform row).
+Guard: odbc_text_boundary checks the 1252 table, and on Windows checks all
+256 bytes against MultiByteToWideChar(1252).
+
+
+**Added: SQLColumns REMARKS carries a field's stored help text** (AIF-201
+phase U5a, owner rulings U-a..U-h, 2026-12-14). A table in a database whose
+DDL schema gives a field a `"display": {"help": ...}` (or binds it to a
+display domain with help) now reports that line in REMARKS; every other field
+still reports NULL, so a table with no display catalog -- the Cascade ERP,
+for one -- describes exactly as before. The session reads the catalog through
+its reader half (`src/cli/display_catalog_read.cpp`), the same one DESCRIBE
+and the GUI use. Not changed: COLUMN_NAME and the result-set labels stay the
+field names; DISPLAY_SIZE stays the ODBC data width.
+
+## 0.3.5 nolmdb and lmdb -- 2026-12-11 (tags `odbc-v0.3.5-nolmdb`, `odbc-v0.3.5-lmdb`)
+
+Owner go 2026-12-11 PT ("go", thread "Build an SAP-style ERP test schema"),
+after the TPC-C-derived run found the 0.3.4-era driver about 17,000 times
+slower than the CLI on a two-table join.
+
+**Changed: the SQL core catches up with the CLI's SQLSEL (speed only, same
+rows).** The driver compiles the CLI's SQLSEL (`cmake/X64baseSqlselCore.cmake`),
+so a rebuild carries every SQLSEL change since 0.3.4 (7d2566031). They change
+how fast a query runs, not what it returns:
+
+- joins: hash buckets for equality joins, join-source rows read once in blocks
+  decoding only named fields, single-table WHERE conditions applied before the
+  join (two-table and multi-table, ahead of LEFT stages too), OR-implied
+  filters, multi-join rows kept as row ids, only the columns the statement
+  names, composite hash keys, and the leading INNER stages joined smallest
+  filtered table first (be8b1b29, 2f5e7a0b, 979c6787, 23460963, ed890551);
+- single-table scans and aggregates faster, hash grouping, streaming SUM/COUNT/AVG
+  (3eede403, ed890551);
+- ORDER BY: several keys, typed comparison (a C column sorts as text, so '10'
+  sorts before '9'), ordinals and select-list aliases, Top-N under LIMIT
+  (018476af). That is a visible change for a query that sorted a numeric-looking
+  C column: 0.3.4 compared such text as numbers.
+
+Measured before the rebuild (Grimwood, TPC-C-derived Stock-Level, a join of
+order_line and stock, 30,080 x 1,000 rows): 0.3.4-era driver 1,364 s per
+transaction; the CLI's SQLSEL 0.08 s.
+
 
 **Changed (lmdb flavor): LMDB indexes move to key format 3 -- REBUILD ONCE.**
 Owner ruling 2026-12-09 (AIF-186). Records with equal keys now come back in
@@ -37,6 +268,20 @@ ruling 2026-12-09).
 **Fixed: `SQL_MULT_RESULT_SETS` answers `N`.** It answered `Y`, but stacked
 statements are refused and `SQLMoreResults` is not exported: one statement and
 one result set per call. Probe `info.mult-result-sets`.
+
+**Verified** on Windows x64 (Grimwood), MSVC Release, both flavors built from
+development 0fdddb6ac, 2026-12-11 PT: `REGRESSION RUN ODBC_DRIVER` verdict PASS,
+nolmdb 240 PASS, lmdb 248 PASS, 4 expected-red each, 0 FAIL
+(`ODBC_INSPECTION_20261211-043734.md`, `ODBC_INSPECTION_20261211-043933.md`);
+driver CTest 5/5; Cascade ERP 43 row counts equal to the SQLite carrier, GL
+debit = credit = 14,794.75.
+
+**Installed-driver check (TPC-C-derived, not a TPC result):** the mini
+warehouse (1 terminal, 200 transactions, no think times) through the installed
+0.3.5 lmdb driver: replay against SQLite 0 output differences, 0 tables differ,
+PASS. 64.6 new orders per minute (TPC-C-derived), against 1.2 with the
+0.3.4-era driver on the same run; Stock-Level 61 ms per transaction (was
+1,364 s), New-Order 471 ms, Payment 164 ms, Delivery 3.96 s.
 
 ## 0.3.4 nolmdb and lmdb -- 2026-12-07 (tags `odbc-v0.3.4-nolmdb`, `odbc-v0.3.4-lmdb`)
 

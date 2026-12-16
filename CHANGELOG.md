@@ -2,6 +2,117 @@
 
 This project follows a lightweight form of Keep a Changelog.
 
+## 1.4.0-beta (beta 1.e) -- 2026-12-13
+
+Highlights (detail in `RELEASE_NOTES.md`, "Changes since beta 1.d"): remote
+BBS for beta testers (`USER INVITE ... HOST`, `BBS REMOTE`, daemon `SETUP`,
+`BOARDS` and per-connection identity reload; AIF-191), `TALK`, `CONCH`
+(AIF-195), SQLSEL coverage and index-aware speed, TPC-derived benchmark
+bundles, `SET INDEXTXN` ON by default, and the entries below.
+
+### Breaking change
+
+- `WEB GET`, `WEB HEAD` and `WEB FETCH` now refuse to run unless both
+  `DOTTALK_ALLOW_HOST_COMMANDS=1` and `DOTTALK_ALLOW_NETWORK=1` are set, like
+  every other command that reaches the network. The refusal says
+  `network is off`. `WEB OPEN`, `LAUNCH`, `DEFAULT` and `RETRO` are unchanged.
+  (AIF-197 S0; M365 ruling M-k.)
+
+### Added
+
+- `M365` (experimental, DEVELOPMENT build): sign in to a Microsoft 365 or
+  personal Microsoft account with a device code and read your profile through
+  Microsoft Graph. Verbs `USAGE`, `STATUS`, `AUTH`, `LOGOUT`, `ME`. Sign-in is
+  done by `tools/m365/m365_token.py` with Microsoft's MSAL for Python
+  (`pip install msal msal-extensions`); the sign-in is kept encrypted under
+  `%LOCALAPPDATA%\x64base\m365` and the access token stays in memory. Needs
+  the network switches and the `host.shell` permission. (AIF-199 S1.)
+- `M365 LIST CAL [DAYS n]` (experimental): list your calendar for the next
+  1 to 31 days (default 7) in local time, read-only, through Graph
+  `calendarView`. It needs the Calendars.Read permission, which you grant once
+  with `M365 AUTH FOR CAL` (incremental consent; `M365 AUTH` still asks only
+  for User.Read). A school account may need its admin's approval for this
+  permission. If the connection drops while `M365 AUTH` waits for the sign-in
+  code, the helper keeps waiting with the same code (up to 3 retries).
+  (AIF-199 S2.)
+- `M365 LIST MAIL [TOP n]` and `M365 LIST FILES [PATH folder]`
+  (experimental, read-only): the newest Inbox messages (headers only, 10 by
+  default, up to 50; bodies are never fetched) and one OneDrive folder
+  (folders first, up to 500 items). Grant each permission once with
+  `M365 AUTH FOR MAIL` (Mail.Read) or `M365 AUTH FOR FILES` (Files.Read);
+  `FOR` takes several words, e.g. `M365 AUTH FOR CAL MAIL FILES`. A folder's
+  item count shows after its name as `(n items)`. (AIF-199 S3.)
+- `M365 SEND FROM <body-file> [TO <address>] SUBJECT <text>` (experimental):
+  send one plain-text mail from the signed-in Microsoft account through Graph
+  `sendMail`, saved to Sent Items. `TO` is one address and defaults to your own;
+  `SUBJECT` is last and reads to end of line; the body file is at most 128 KB
+  (UTF-8, or the Windows code page on Windows). Needs Mail.Send, granted once
+  with `M365 AUTH FOR SEND`, the only write permission M365 asks for. No
+  fallback to SMTP: a failed send says so and names `SMTP SEND`. (AIF-199 S4.)
+- `M365 LIST CAL|MAIL|FILES ... INTO [<table>]` (experimental): save the list
+  as an x64 table instead of printing it (M365CAL, M365MAIL, M365FILES, or a
+  name you give) under `DATA/m365/`, which git ignores because the rows are
+  your own data. The shapes are DDL schema_json_v1 files in
+  `SCHEMAS/m365/`; times are UTC. INTO replaces only a table M365 wrote, and
+  refuses one that is open, has an index beside it, or has other fields.
+  (AIF-199 S5.)
+- `CANVAS` (experimental, DEVELOPMENT build; slice C1): the local verbs of a
+  read-only Canvas LMS connector. `USAGE`, `STATUS`, `SITE`, `TOKEN SET/CLEAR`
+  (no-echo prompt, then the token's expiry date), `ENDPOINTS` (the GET calls
+  the read verbs will make) and `OUTBOX` work now. The read verbs (`PROBE`,
+  `COURSES`, `CONTENTS`, `ASSIGNMENTS`, `SUBMISSION`, `GRADES`, `CALENDAR`,
+  `PULL`, `CALL`) check the gates and their arguments, refuse an expired token,
+  and say they arrive in slice C2; nothing is sent. Shares `src/cli/lms/lms_core`
+  with `MOODLE`. (AIF-198 C1.)
+- `CANVAS` read verbs (slice C2): `PROBE`, `COURSES`, `CONTENTS`,
+  `ASSIGNMENTS`, `SUBMISSION`, `GRADES`, `CALENDAR`, `PULL` and `CALL` now read
+  your own Canvas data over the REST API (GET only, token in the Authorization
+  header) into the eight `CNV*` tables under `DATA/lms/canvas/<site>/`. Lists
+  follow the Link header (100 rows a page, at most 100 pages); a next-page
+  link or redirect to another host is refused, so the token only reaches the
+  configured site. When Canvas throttles (429, or 403 "Rate Limit Exceeded")
+  it waits (Retry-After, else 1-2-4-8 s) and retries up to 4 times. Over
+  several courses, one that refuses a part (401/403/404) is skipped with a
+  note. (AIF-198 C2a.)
+- Canvas test site for developers: `labtalk/canvas/sandbox/canvas_sandbox.sh`
+  runs Instructure's canvas-lms image (2019 build, pinned) on 127.0.0.1:8791
+  with fake courses and users, and writes a fake student's token outside the
+  repo. Registered on the campus spine as `canvas_sandbox`. (AIF-198 C2b.)
+- `REGRESSION RUN CANVASRO`: the graded CANVAS read-only check (opt-in with
+  `DOTTALK_CANVAS_TEST_SITE`; UNMEASURED otherwise). Runs against the offline
+  fixture server or the canvas-lms sandbox and reads the answers back from the
+  CNV* tables. `canvas_fixture_server.py --write-token` stores its fake token
+  where CANVAS reads it. New user-manual page
+  `docs/manuals/user/lms-connectors.md` for MOODLE and CANVAS. (AIF-198 C3.)
+- `labtalk/canvas/sandbox/canvas_current.sh`: a second Canvas test site built
+  from a pinned current canvas-lms release with canvas-lms's own Docker
+  development setup, on 127.0.0.1:8792 beside the 2019 site. For Grimwood WSL
+  (the build needs network hosts the cloud container cannot reach). (AIF-198.)
+
+### Removed
+
+- The unregistered `MS365` OneDrive-folder exchange code (`src/ms365/`, its
+  header and two unbuilt tests). It was compiled into DEVELOPMENT builds but no
+  command ever reached it. `M365` replaces the idea. (AIF-199, ruling M-a.)
+
+### Fixed
+
+- `CANVAS TOKEN SET` refused tokens without a `<digits>~` prefix, which
+  older Canvas sites (and the sandbox image) issue. The prefix is now
+  optional. (AIF-198 C2b.)
+- `MOODLE TOKEN SET` (and now `CANVAS TOKEN SET`) inside a `--script` run on a
+  real console read the NEXT SCRIPT LINE as the token, because `--script`
+  swaps `std::cin` for the script file while fd 0 stays a terminal. The shared
+  no-echo prompt now refuses there, as `USER LOGIN` already did (OI-050).
+  (Found by AIF-198 C1.)
+
+### Changed
+
+- `WEB` uses the shared HTTP client (`src/cli/net/http_client.*`). An HTTP
+  error now shows the server's error body, `WEB HEAD` prints the response
+  headers, `WEB FETCH` writes nothing on an HTTP error, query strings are kept,
+  and Linux builds with libcurl can run `WEB GET/HEAD/FETCH`.
+
 ## 1.3.0-beta (beta 1.d) -- 2026-12-06
 
 Fix release. `CONTINUE` after `LOCATE`, `LOCATE` under an order,

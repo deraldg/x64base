@@ -1,0 +1,4 @@
+DTSCHEMA 4
+KIND DEFINITION
+AREA 1 | dbf=STUDENTS.dbf | index=none | indextype=NONE | tag=none | alias=STUDENTS
+CURRENT 1

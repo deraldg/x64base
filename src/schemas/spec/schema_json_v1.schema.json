@@ -125,6 +125,11 @@
           "default": false,
           "description": "Declares the field NULL (AIF-169 P2). VFP and X64 tables only."
         },
+        "source_name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Column name in the source file the field was loaded from (AIF-206). Copied into <T>.ddl.json; does not change the field name."
+        },
         "trim": {
           "type": "string",
           "enum": [

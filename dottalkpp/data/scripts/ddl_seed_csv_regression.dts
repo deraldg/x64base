@@ -1,0 +1,83 @@
+; ============================================================
+; DDL CREATE ... SEED CSV: memo columns, honest failure, source identity
+; (AIF-206 data formats lane, 2026-12-16 PT)
+;
+; WHY THIS EXISTS. The data formats lane loads CSV through the engine's own
+; DDL (schema_json_v1 + SEED CSV + EMIT SIDECARS) instead of a side tool.
+; Dogfooding it found two defects and two gaps:
+;   1. SEED CSV opened the new table without the memo attach USE does, so a
+;      memo column failed on its first cell ("memo backend not attached")
+;      and left a blank row behind.
+;   2. DDL CREATE DBF still said OK (seeded_rows = 1) after that failed
+;      import: it judged only by a non-zero row count. It now fails unless
+;      IMPORTSQL FILE reached IMPORT: OK, and removes what it wrote.
+;   3. A schema field may carry "source_name", the column's name in the
+;      source file (e.g. "Customer Name"); VALIDATE checks it is a non-empty
+;      string and EMIT SIDECARS copies it into <T>.ddl.json.
+;   4. SEED CSV records the source's SHA-256 and byte count (hashed in
+;      1 MiB blocks) on its OK lines and in <T>.load.json.
+;
+; WHAT IS ASSERTED (DdlSeedCsvV1):
+;   DS-T1  block: SEED CSV of DATA/ddl_seed_csv.csv (CRLF, quoted comma,
+;          quoted line break in a memo) says IMPORT: OK, seeded_rows = 2,
+;          source_bytes = 84 and the file's SHA-256. The fixture is -text in
+;          .gitattributes, so its bytes and hash are the same on every OS.
+;   DS-T6  block: a refused row fails the CREATE and removes the table
+;   DS_T7  neither the DBF nor its memo store is left behind
+;   DS_T5  the sidecars exist; DS_T2 two rows;
+;   DS_T3  the quoted line break is in the memo (LF); DS_T4 the plain memo
+;   DS-T8  block: VALIDATE refuses a non-string and an empty source_name
+;   DS-T9  block: VALIDATE passes the good schema with source_name
+;
+; Disposable SANDBOX tables DSQ and DSB in dbf/sandbox/ddlseed, removed
+; with ERASE DIR at both ends. Mints no catalog row.
+; ============================================================
+
+SET ECHO OFF
+STOP_ON_ERROR OFF
+
+; Own directory, removed at both ends: ERASE TABLE leaves the JSON
+; sidecars, and DS_T5 must not pass on a previous run's files.
+WORKSPACE CLOSE ALL
+CLOSE ALL
+ERASE DIR dbf/sandbox/ddlseed CONFIRM
+SET PATH DBF dbf/sandbox/ddlseed
+SET PATH INDEXES indexes/sandbox
+SET PATH LMDB lmdb/sandbox
+
+FORMULA "DDL-SEED-CSV-REGRESSION-BEGIN"
+
+; A relative CREATE DBF output lands under the TMP slot, so TMP is pointed at
+; the sandbox for these commands and put back.
+SET PATH TMP dbf/sandbox/ddlseed
+FORMULA "DS-T1-BEGIN"
+DDL CREATE DBF X64 DSQ.dbf FROM ddl_seed_csv.schema.json OVERWRITE SEED CSV ddl_seed_csv.csv EMIT SIDECARS
+FORMULA "DS-T1-END"
+FORMULA "DS-T6-BEGIN"
+DDL CREATE DBF X64 DSB.dbf FROM ddl_seed_csv.schema.json SEED CSV ddl_seed_csv_bad.csv
+FORMULA "DS-T6-END"
+SET PATH TMP tmp
+
+? "DS_T7_failed_seed_left_nothing:" + (.NOT. FILE("dbf/sandbox/ddlseed/DSB.dbf") .AND. .NOT. FILE("dbf/sandbox/ddlseed/DSB.dtx"))
+? "DS_T5_sidecars_written:" + (FILE("dbf/sandbox/ddlseed/DSQ.load.json") .AND. FILE("dbf/sandbox/ddlseed/DSQ.ddl.json") .AND. FILE("dbf/sandbox/ddlseed/DSQ.schema.copy.json"))
+
+USE DSQ
+? "DS_T2_two_rows:" + (RECCOUNT() = 2)
+GOTO 1
+? "DS_T3_line_break_memo:" + (TRIM(CUSTOMER_NAME) = "Smith, Jane" .AND. NOTES = "line one" + CHR(10) + "line two")
+GOTO 2
+? "DS_T4_plain_memo_stored:" + (NOTES = "plain")
+CLOSE ALL
+
+FORMULA "DS-T8-BEGIN"
+DDL VALIDATE ddl_seed_csv_badname.schema.json USING ../../src/cli/schema_json_v1.schema.json
+FORMULA "DS-T8-END"
+FORMULA "DS-T9-BEGIN"
+DDL VALIDATE ddl_seed_csv.schema.json USING ../../src/cli/schema_json_v1.schema.json
+FORMULA "DS-T9-END"
+
+FORMULA "DDL-SEED-CSV-REGRESSION-END"
+
+WORKSPACE CLOSE ALL
+CLOSE ALL
+ERASE DIR dbf/sandbox/ddlseed CONFIRM

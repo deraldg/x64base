@@ -55,6 +55,12 @@
 //   SET WRAP OFF
 //   SET DELETED ON
 //   SET DELETED OFF
+//   SET INDEXTXN
+//   SET INDEXTXN ON
+//   SET INDEXTXN OFF
+//   SET INDEXENGINE
+//   SET INDEXENGINE TO SORTED
+//   SET INDEXENGINE TO BPTREE
 //   SET CASE ON
 //   SET CASE OFF
 //   SET NEAR ON
@@ -90,6 +96,15 @@
 //   SET CASE and SET NEAR mutate expression/search behavior settings.
 //   SET VERBOSE (default OFF) prints notes a command records but keeps quiet
 //   by default -- today SQLSEL's 01S07 rounding notes (Derald 2026-12-09).
+//   SET INDEXTXN (default ON since the 2026-12-11 owner ruling) has COMMIT keep
+//   CDX/LMDB tags current incrementally, which SQLSEL's index-driven WHERE
+//   relies on. OFF (or DOTTALK_INDEX_TXN=0/N/F at startup) restores the legacy
+//   batch rebuild (BUILDLMDB / REBUILD / REINDEX) and SQLSEL scans instead.
+//   SET INDEXENGINE (default SORTED) chooses the in-memory structure that keeps
+//   a CNX order current for the session: SORTED (permutation, binary search) or
+//   BPTREE (session B+tree, O(log n) per edit). Read when an order is attached;
+//   files are identical either way (ruling B-i, 2026-12-13).
+//   DOTTALK_INDEX_ENGINE=BPTREE at startup sets the initial value.
 //   SET may mutate table-buffer, order, path, relation, filter, and output state depending on the option.
 //   SET ERRORSTOP [TO] <severity> is the compatibility form of STOP_ON_ERROR; it sets the
 //   DotScript stop-on-error threshold (OFF|WARNING|ERROR), mutating errorstop policy only,
@@ -120,6 +135,10 @@
 #include "workarea_util.hpp"
 #include "xbase.hpp"
 #include "xbase/workspace_membership.hpp"   // SET RECURSION (AIF-078 stage 3)
+#include "xindex/index_engine.hpp"   // SET INDEXENGINE (B+tree reuse step 3)
+#if DOTTALK_HAS_XINDEX
+#include "xindex/attach.hpp"           // B-j: the current area's engine + pin
+#endif
 
 #include <algorithm>
 #include <cctype>
@@ -1597,9 +1616,9 @@ void cmd_SET(xbase::DbArea& A, std::istringstream& args) {
     }
 
     // SET INDEXTXN ON|OFF  (transactional in-COMMIT index maintenance)
-    // Default OFF: COMMIT keeps the legacy batch behavior (BUILDLMDB / REBUILD /
-    // REINDEX). ON enables incremental maintenance inside COMMIT for the active
-    // transactional (CDX/LMDB) backend. print_line keeps it message-catalog-free.
+    // Default ON (2026-12-11 owner ruling): incremental maintenance inside COMMIT for
+    // the active transactional (CDX/LMDB) backend. OFF keeps the legacy batch
+    // behavior (BUILDLMDB / REBUILD / REINDEX) and turns off SQLSEL's WHERE seek. print_line keeps it message-catalog-free.
     // @dottalk.subusage v1
     // parent: SET
     // sub: INDEXTXN
@@ -1610,10 +1629,10 @@ void cmd_SET(xbase::DbArea& A, std::istringstream& args) {
     // handler: cmd_SET
     // usage-access: SET USAGE
     // summary:
-    //   Transactional in-COMMIT index maintenance. Default OFF keeps the
-    //   legacy batch behaviour (BUILDLMDB / REBUILD / REINDEX); ON enables
-    //   incremental maintenance inside COMMIT for the active CDX/LMDB
-    //   backend. Deliberately message-catalog-free (print_line), so it is
+    //   Transactional in-COMMIT index maintenance. Default ON (2026-12-11):
+    //   COMMIT maintains the active CDX/LMDB backend incrementally, and
+    //   SQLSEL WHERE may seek its tags. OFF keeps the legacy batch
+    //   behaviour (BUILDLMDB / REBUILD / REINDEX) and the SQLSEL scan. Deliberately message-catalog-free (print_line), so it is
     //   NOT localized -- unlike its ladder siblings.
     //   AIF-067: absent from SetUsageText, so previously undiscoverable.
     // usage:
@@ -1635,7 +1654,7 @@ void cmd_SET(xbase::DbArea& A, std::istringstream& args) {
             return;
         }
         if (up == "USAGE" || up == "HELP" || up == "?") {
-            cli::cmdout::print_line("Usage: SET INDEXTXN ON|OFF   (default OFF = legacy batch rebuild)");
+            cli::cmdout::print_line("Usage: SET INDEXTXN ON|OFF   (default ON; OFF = legacy batch rebuild)");
             return;
         }
         bool on = S.index_txn_on.load();
@@ -1645,6 +1664,83 @@ void cmd_SET(xbase::DbArea& A, std::istringstream& args) {
         }
         S.index_txn_on.store(on);
         cli::cmdout::print_line(std::string("SET INDEXTXN: ") + (on ? "ON" : "OFF"));
+        return;
+    }
+
+    // SET INDEXENGINE [TO] SORTED|BPTREE  (B+tree reuse step 3, ruling B-i)
+    // Session setting. SORTED is the default and is what CNX has always done.
+    // BPTREE keeps each CNX tag's order in a session B+tree, so an edit costs
+    // O(log n) instead of an O(n) permutation copy. The CNX file is the same
+    // RUN1 permutation either way; nothing is recorded. Read when an order is
+    // attached (USE, SET ORDER), so one session can time a table both ways.
+    // @dottalk.subusage v1
+    // parent: SET
+    // sub: INDEXENGINE
+    // category: index
+    // tier: public
+    // status: candidate
+    // disp-style: inline
+    // handler: cmd_SET
+    // usage-access: SET USAGE
+    // summary:
+    //   Choose the in-memory structure that keeps a CNX order current for the
+    //   session: SORTED (default; sorted permutation, binary search) or BPTREE
+    //   (session B+tree). Takes effect at the next order attach. Files and
+    //   results are identical either way; only the cost of an edit differs.
+    //   WORKSPACE SAVE records each CNX area's engine (engine=) and WORKSPACE
+    //   LOAD pins that area to it; the bare form also shows the current area.
+    // usage:
+    //   SET INDEXENGINE
+    //   SET INDEXENGINE TO SORTED|BPTREE
+    //   SET INDEXENGINE USAGE|HELP|?
+    if (opt == "INDEXENGINE") {
+        auto status = [&A](xindex::engine::IndexEngine e) {
+            cli::cmdout::print_message(
+                dottalk::helpdata::MessageId::SetIndexEngineStatusText,
+                {{"state", xindex::engine::name(e)}});
+#if DOTTALK_HAS_XINDEX
+            // B-j: a WORKSPACE LOAD can pin one area to the engine its posture
+            // recorded, so the session setting alone no longer says what the
+            // current area runs. One line, only when the area has a CNX order.
+            try {
+                if (auto* im = xindex::manager_if_attached(A)) {
+                    const auto* be = im->backend();
+                    const std::string eng = be ? be->engineName() : std::string{};
+                    if (!eng.empty()) {
+                        cli::cmdout::print_line(
+                            "INDEXENGINE AREA: " + eng
+                            + (be->enginePinned() ? " (pinned by WORKSPACE LOAD)" : ""));
+                    }
+                }
+            } catch (...) {}
+#endif
+        };
+        std::string tok;
+        if (!(args >> tok)) {
+            status(xindex::engine::get());
+            return;
+        }
+        std::string up = up_copy(tok);
+        if (up == "USAGE" || up == "HELP" || up == "?") {
+            cli::cmdout::print_message(dottalk::helpdata::MessageId::SetIndexEngineUsageText);
+            return;
+        }
+        if (up == "TO") {
+            if (!(args >> tok)) {
+                cli::cmdout::print_message(dottalk::helpdata::MessageId::SetIndexEngineUsageText);
+                return;
+            }
+            up = up_copy(tok);
+        }
+        if (up == "SORTED") {
+            xindex::engine::set(xindex::engine::IndexEngine::Sorted);
+        } else if (up == "BPTREE") {
+            xindex::engine::set(xindex::engine::IndexEngine::Bptree);
+        } else {
+            cli::cmdout::print_message(dottalk::helpdata::MessageId::SetIndexEngineUsageText);
+            return;
+        }
+        status(xindex::engine::get());
         return;
     }
 
@@ -2042,6 +2138,9 @@ void cmd_SET(xbase::DbArea& A, std::istringstream& args) {
     //   stamped durably into the x64 header; refused where the header
     //   cannot carry it). This line was missing until 2026-09-23 although
     //   the spelling shipped 2026-09-06 -- PKP_G1's comment named the gap.
+    //   ON|OFF in a database that keeps SYSRULE/SYSRULEBIND is written to the
+    //   field binding's UNIQUE_FLG and survives a restart (AIF-184 P4,
+    //   2026-12-08); a text-ruled database is never converted implicitly.
     // usage:
     //   SET UNIQUE FIELD <name> ON|OFF
     //   SET UNIQUE FIELD <name> PRIMARY
@@ -2116,7 +2215,7 @@ void cmd_SET(xbase::DbArea& A, std::istringstream& args) {
     //   Routed to the SETORDER handler. Tag 0 clears the controlling
     //   order. Present only when the index subsystem is compiled in.
     // usage:
-    //   SET ORDER TO [TAG] <tag> [ASC|DESC]
+    //   SET ORDER TO [TAG] <tag> [ASC|DESC|ASCENDING|DESCENDING]
     //   SET ORDER TO 0
     if (opt == "ORDER") {
         std::istringstream r(rest(args));

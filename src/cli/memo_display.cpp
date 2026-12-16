@@ -15,6 +15,7 @@
 #include "xbase/fpt_reader.hpp"
 #include "memo/memo_auto.hpp"
 #include "memo/memostore.hpp"
+#include "memo/memo_text_strict.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -49,18 +50,25 @@ static dottalk::memo::MemoStore* memo_store_for_area(xbase::DbArea& area) noexce
 // come back as a short marker, never as raw OLE bytes on a terminal; anything
 // the reader cannot read comes back as a refusal that names the reason.
 // dBASE .dbt memos have a declared slot below that refuses until a reader exists.
-bool resolve_legacy_memo(xbase::DbArea& area,
-                         int field1,
-                         const std::string& raw_value,
-                         std::string& out)
+// ONE BODY, TWO READERS (EXPORT MEMO TEXT, 2026-12-15). The display path wants
+// a printable string (a refusal is shown in angle brackets); the strict path
+// wants to know WHETHER it was a refusal without parsing the text, because a
+// real memo may itself begin with "<memo refused:". So the body reports the
+// kind of answer, and resolve_legacy_memo formats it exactly as before.
+enum class LegacyAnswer { NotLegacy, Text, Refused, BinaryMarker };
+
+static LegacyAnswer legacy_memo_answer(xbase::DbArea& area,
+                                       int field1,
+                                       const std::string& raw_value,
+                                       std::string& out)
 {
     const auto& fields = area.fields();
-    if (field1 < 1 || field1 > static_cast<int>(fields.size())) return false;
-    if (area.versionByte() == xbase::DBF_VERSION_64) return false;
+    if (field1 < 1 || field1 > static_cast<int>(fields.size())) return LegacyAnswer::NotLegacy;
+    if (area.versionByte() == xbase::DBF_VERSION_64) return LegacyAnswer::NotLegacy;
 
     const auto& f = fields[static_cast<std::size_t>(field1 - 1)];
     const char t = static_cast<char>(std::toupper(static_cast<unsigned char>(f.type)));
-    if (t != 'M' && t != 'G' && t != 'P') return false;
+    if (t != 'M' && t != 'G' && t != 'P') return LegacyAnswer::NotLegacy;
 
     using Kind = xbase::DbArea::MemoKind;
     if (area.memoKind() == Kind::DBT) {
@@ -75,38 +83,56 @@ bool resolve_legacy_memo(xbase::DbArea& area,
         std::size_t i = 0;
         while (i < s.size() && (s[i] == ' ' || s[i] == '\0')) ++i;
         s.erase(0, i);
-        if (s.empty()) { out.clear(); return true; }
+        if (s.empty()) { out.clear(); return LegacyAnswer::Text; }
         if (std::all_of(s.begin(), s.end(),
                         [](char c) { return c >= '0' && c <= '9'; })) {
-            out = "<memo refused: dBASE .dbt memos are planned, not read yet (block " + s + ")>";
-            return true;
+            out = "dBASE .dbt memos are planned, not read yet (block " + s + ")";
+            return LegacyAnswer::Refused;
         }
-        return false;
+        return LegacyAnswer::NotLegacy;
     }
     if (area.memoKind() == Kind::NONE) {
-        if (t == 'M' && f.length == 10) return false;   // dBASE-shaped, no sidecar
-        out = "<memo refused: no .fpt memo file beside the table>";
-        return true;
+        if (t == 'M' && f.length == 10) return LegacyAnswer::NotLegacy;   // dBASE-shaped, no sidecar
+        out = "no .fpt memo file beside the table";
+        return LegacyAnswer::Refused;
     }
 
     const auto r = xbase::fpt::read_memo(area.memoPath(), t, f.length, raw_value);
     switch (r.status) {
         case xbase::fpt::ReadStatus::Null:
             out.clear();
-            return true;
+            return LegacyAnswer::Text;
         case xbase::fpt::ReadStatus::Error:
-            out = "<memo refused: " + r.error + ">";
-            return true;
+            out = r.error;
+            return LegacyAnswer::Refused;
         case xbase::fpt::ReadStatus::Ok:
             break;
     }
     if (t == 'M') {
         out = r.bytes;
-    } else {
-        out = std::string(t == 'G' ? "<General " : "<Picture ") +
-              std::to_string(r.bytes.size()) + " bytes>";
+        return LegacyAnswer::Text;
     }
-    return true;
+    out = std::string(t == 'G' ? "<General " : "<Picture ") +
+          std::to_string(r.bytes.size()) + " bytes>";
+    return LegacyAnswer::BinaryMarker;
+}
+
+bool resolve_legacy_memo(xbase::DbArea& area,
+                         int field1,
+                         const std::string& raw_value,
+                         std::string& out)
+{
+    switch (legacy_memo_answer(area, field1, raw_value, out)) {
+        case LegacyAnswer::NotLegacy:
+            return false;
+        case LegacyAnswer::Refused:
+            out = "<memo refused: " + out + ">";
+            return true;
+        case LegacyAnswer::Text:
+        case LegacyAnswer::BinaryMarker:
+            return true;
+    }
+    return false;
 }
 
 // LIST column marker for a FoxPro/VFP memo, General or Picture field, VFP's own
@@ -161,6 +187,52 @@ std::string resolve_display_value(xbase::DbArea& area,
         return raw_value;
 
     return text;
+}
+
+// STRICT MEMO TEXT (EXPORT ... MEMO TEXT, 2026-12-15). Unlike
+// resolve_display_value, which falls back to the raw object id when a memo
+// cannot be read, this never guesses: a blank slot is empty text, a readable
+// text memo is its bytes, and anything else is a refusal with a reason.
+MemoTextAnswer read_memo_text_strict(xbase::DbArea& area,
+                                     int field1,
+                                     const std::string& raw_value,
+                                     std::string& out,
+                                     std::string& reason)
+{
+    out.clear();
+    reason.clear();
+
+    {
+        std::string legacy;
+        switch (legacy_memo_answer(area, field1, raw_value, legacy)) {
+            case LegacyAnswer::NotLegacy:
+                break;
+            case LegacyAnswer::Text:
+                out = std::move(legacy);
+                return MemoTextAnswer::Text;
+            case LegacyAnswer::Refused:
+                reason = std::move(legacy);
+                return MemoTextAnswer::Refused;
+            case LegacyAnswer::BinaryMarker:
+                reason = "General/Picture field holds binary data (" + legacy + ")";
+                return MemoTextAnswer::Refused;
+        }
+    }
+
+    if (!is_x64_memo_field(area, field1))
+        return MemoTextAnswer::NotMemo;
+
+    // The x64 rule (blank and never-written slots, refusals) has one owner,
+    // memo/memo_text_strict.hpp, shared with the pydottalk binding (F-j).
+    switch (dottalk::memo::read_text_strict_by_id(memo_store_for_area(area),
+                                                  parse_u64_or_zero(raw_value),
+                                                  out, reason)) {
+        case dottalk::memo::StrictTextAnswer::Text:
+            return MemoTextAnswer::Text;
+        case dottalk::memo::StrictTextAnswer::Refused:
+            return MemoTextAnswer::Refused;
+    }
+    return MemoTextAnswer::Refused;
 }
 
 } // namespace cli_memo

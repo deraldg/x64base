@@ -1,0 +1,81 @@
+{
+  "version": "1.0",
+  "name": "last_trade",
+  "table": "last_trade",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_NULL",
+  "logical_policy": "TF",
+  "fields": [
+    {
+      "name": "lt_s_symb",
+      "required": true,
+      "type": "C",
+      "length": 15
+    },
+    {
+      "name": "lt_dts",
+      "required": true,
+      "type": "T"
+    },
+    {
+      "name": "lt_price",
+      "required": true,
+      "type": "N",
+      "length": 10,
+      "decimals": 2
+    },
+    {
+      "name": "lt_open_price",
+      "required": true,
+      "type": "N",
+      "length": 10,
+      "decimals": 2
+    },
+    {
+      "name": "lt_vol",
+      "required": true,
+      "type": "N",
+      "length": 13,
+      "decimals": 0
+    }
+  ],
+  "indexes": [
+    {
+      "name": "lt_s_symb",
+      "engine": "CDX",
+      "order": [
+        "lt_s_symb"
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "name": "last_trade_lt_s_symb_security",
+      "parent_table": "security",
+      "child_table": "last_trade",
+      "cardinality": "N:1",
+      "on": [
+        {
+          "parent": "s_symb",
+          "child": "lt_s_symb"
+        }
+      ]
+    }
+  ],
+  "x-tpce-derived": {
+    "source": "written from the public TPC-E specification, clause 2.2 (not TPC code)",
+    "group": "market",
+    "primary_key": [
+      "lt_s_symb"
+    ],
+    "flat_columns": [
+      "lt_s_symb",
+      "lt_dts",
+      "lt_price",
+      "lt_open_price",
+      "lt_vol"
+    ],
+    "not_loaded": []
+  }
+}

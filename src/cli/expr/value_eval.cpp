@@ -783,6 +783,19 @@ EvalValue eval_any(xbase::DbArea& A, const std::string& exprText, std::string* e
     return EvalValue{};
 }
 
+// Why a FOR/WHILE value is not a usable verdict. A K_None value carries an
+// evaluation error in `text`; a string or date value carries its own VALUE
+// there, which is not a message (2026-12-15 PT: COUNT FOR UPPER(TEXT) reported
+// the row's text as its error).
+static std::string predicate_kind_error(const EvalValue& ev) {
+    if (ev.kind == EvalValue::K_String)
+        return "FOR/WHILE must evaluate to logical/boolean (or numeric truthy); got a character value";
+    if (ev.kind == EvalValue::K_Date)
+        return "FOR/WHILE must evaluate to logical/boolean (or numeric truthy); got a date value";
+    return ev.text.empty()
+        ? "FOR/WHILE must evaluate to logical/boolean (or numeric truthy)" : ev.text;
+}
+
 bool eval_bool(xbase::DbArea& A, const std::string& exprText, bool& out, std::string* errOut) {
     const std::string expandedCalls = expand_value_builtins_in_text(A, exprText);
     const std::string foldedDates   = fold_constant_date_algebra_in_text(A, expandedCalls);
@@ -819,8 +832,7 @@ bool eval_bool(xbase::DbArea& A, const std::string& exprText, bool& out, std::st
     if (ev.kind == EvalValue::K_Bool) { out = ev.tf; return true; }
     if (ev.kind == EvalValue::K_Number) { out = (ev.number != 0.0); return true; }
 
-    if (errOut) *errOut = ev.text.empty()
-        ? "FOR/WHILE must evaluate to logical/boolean (or numeric truthy)" : ev.text;
+    if (errOut) *errOut = predicate_kind_error(ev);
     return false;
 }
 
@@ -830,6 +842,7 @@ bool eval_bool(xbase::DbArea& A, const std::string& exprText, bool& out, std::st
 // live RecordView -> eval_compiled_program -> bool/numeric-truthy. The only
 // difference is WHEN the compile happens (once, not per row).
 struct CompiledPredicate {
+    std::optional<std::string> unknown_name;   // part C: set when compiled and a name is unknown
     bool fallback = true;              // true => defer to per-row eval_bool(original)
     bool raw = false;                  // true => rv is the selective-decode view
     std::string original;              // predicate text as handed in (fallback path)
@@ -878,8 +891,34 @@ compile_bool_predicate(xbase::DbArea& A, const std::string& exprText, bool allow
             cp->rv  = dottalk::expr::glue::make_record_view(A);
             cp->raw = false;
         }
+        cp->unknown_name = first_unknown_name(cp->prog.get(), *cp->rv);
     }
     return cp;  // if compile failed, fallback stays true
+}
+
+std::optional<std::string> compiled_predicate_unknown_name(const CompiledPredicate& cp) {
+    return cp.unknown_name;
+}
+
+std::optional<std::string> unknown_name_for_area(xbase::DbArea& A, const Expr* program) {
+    if (!program) return std::nullopt;
+    const RecordView rv = dottalk::expr::glue::make_record_view(A);
+    return first_unknown_name(program, rv);
+}
+
+std::optional<std::string> unknown_name_in_predicate(xbase::DbArea& A, const std::string& exprText) {
+    // The same hoisting rule compile_bool_predicate uses: only a predicate
+    // whose text preprocessing is a no-op and that is not a bridge predicate
+    // is checked; anything else keeps its per-row path unchanged.
+    const std::string expandedCalls = expand_value_builtins_in_text(A, exprText);
+    const std::string foldedDates   = fold_constant_date_algebra_in_text(A, expandedCalls);
+    const std::string src           = trim(foldedDates);
+    if (src.empty() || src != trim(exprText)) return std::nullopt;
+    if (src.find('$') != std::string::npos || src.find('{') != std::string::npos) return std::nullopt;
+    std::unique_ptr<Expr> prog;
+    std::string err;
+    if (!compile_where_program(src, prog, &err)) return std::nullopt;
+    return unknown_name_for_area(A, prog.get());
 }
 
 bool eval_bool_compiled(CompiledPredicate& cp, xbase::DbArea& A, bool& out, std::string* errOut) {
@@ -891,8 +930,7 @@ bool eval_bool_compiled(CompiledPredicate& cp, xbase::DbArea& A, bool& out, std:
     if (ev.kind == EvalValue::K_Bool)   { out = ev.tf; return true; }
     if (ev.kind == EvalValue::K_Number) { out = (ev.number != 0.0); return true; }
 
-    if (errOut) *errOut = ev.text.empty()
-        ? "FOR/WHILE must evaluate to logical/boolean (or numeric truthy)" : ev.text;
+    if (errOut) *errOut = predicate_kind_error(ev);
     return false;
 }
 

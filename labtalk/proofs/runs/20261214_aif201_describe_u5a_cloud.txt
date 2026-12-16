@@ -1,0 +1,20 @@
+AIF-201 self-describing objects, phase U5a (ODBC: SQLColumns REMARKS = stored help) -- cloud notes
+Date: 2026-12-14 PT. Platform: Linux cloud container. The driver is Windows-only
+(bindings/odbc/CMakeLists.txt refuses a non-Windows configure), so this is NOT
+a proof; Grimwood is.
+
+Measured here:
+1. bindings/odbc/src/session.cpp: g++ -std=c++20 -fsyntax-only (with the
+   generated build-vectors header and DOTTALK_WITH_INDEX=1): no errors.
+2. bindings/odbc/src/driver.cpp cannot be syntax-checked here (windows.h). The
+   edit is one cell of the SQLColumns row: REMARKS = fi.help or NULL.
+3. Engine configure with the edited cmake/X64baseSqlselCore.cmake: OK (the
+   src/CMakeLists.txt existence check over the SQL core list passes).
+4. display_catalog_read.cpp links with xbase+memo+xindex+rule_catalog alone
+   (U3 proof), and rule_catalog.cpp was already in the SQL core list.
+
+To prove on Grimwood (after the TPC-H run): build both flavors, run
+REGRESSION RUN ODBC_DRIVER (Cascade unchanged: no display catalog), then
+SQLColumns on the describe_fixture DSCDOM table built by DDL CREATE: PRICE
+REMARKS = "An amount in dollars", every other column NULL. Then reopen
+Cascade in Access.

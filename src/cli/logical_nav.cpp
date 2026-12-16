@@ -105,14 +105,12 @@ std::uint64_t next_recno(xbase::DbArea& area, std::uint64_t from_recno)
 
     // Stream forward, skip until we pass from_recno, then return the next
     // visible record. Stops as soon as it is found.
-    bool seen = false;
+    // order_stream_after (scoping doc section 16): the backend walks from
+    // the record when it can (O(log n) for a BPTREE CNX order) instead of
+    // streaming the order from its start on every step.
     std::uint64_t found = 0;
-    cli::order_stream_display(area, /*reverse=*/false,
+    cli::order_stream_after(area, from_recno, /*reverse=*/false,
         [&](uint64_t rn) -> bool {
-            if (!seen) {
-                if (rn == from_recno) seen = true;
-                return true;
-            }
             if (is_visible(area, rn)) { found = rn; return false; }
             return true;
         });
@@ -126,14 +124,12 @@ std::uint64_t prev_recno(xbase::DbArea& area, std::uint64_t from_recno)
 
     // Stream in reverse display order, skip until we pass from_recno, then
     // return the next visible record (the previous record in display order).
-    bool seen = false;
+    // order_stream_after (scoping doc section 16): the backend walks from
+    // the record when it can (O(log n) for a BPTREE CNX order) instead of
+    // streaming the order from its start on every step.
     std::uint64_t found = 0;
-    cli::order_stream_display(area, /*reverse=*/true,
+    cli::order_stream_after(area, from_recno, /*reverse=*/true,
         [&](uint64_t rn) -> bool {
-            if (!seen) {
-                if (rn == from_recno) seen = true;
-                return true;
-            }
             if (is_visible(area, rn)) { found = rn; return false; }
             return true;
         });

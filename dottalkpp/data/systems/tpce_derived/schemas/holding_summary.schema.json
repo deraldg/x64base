@@ -1,0 +1,80 @@
+{
+  "version": "1.0",
+  "name": "holding_summary",
+  "table": "holding_summary",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_NULL",
+  "logical_policy": "TF",
+  "fields": [
+    {
+      "name": "hs_ca_id",
+      "required": true,
+      "type": "N",
+      "length": 15,
+      "decimals": 0
+    },
+    {
+      "name": "hs_s_symb",
+      "required": true,
+      "type": "C",
+      "length": 15
+    },
+    {
+      "name": "hs_qty",
+      "required": true,
+      "type": "N",
+      "length": 7,
+      "decimals": 0
+    }
+  ],
+  "indexes": [
+    {
+      "name": "hs_ca_id",
+      "engine": "CDX",
+      "order": [
+        "hs_ca_id"
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "name": "holding_summary_hs_ca_id_customer_account",
+      "parent_table": "customer_account",
+      "child_table": "holding_summary",
+      "cardinality": "N:1",
+      "on": [
+        {
+          "parent": "ca_id",
+          "child": "hs_ca_id"
+        }
+      ]
+    },
+    {
+      "name": "holding_summary_hs_s_symb_security",
+      "parent_table": "security",
+      "child_table": "holding_summary",
+      "cardinality": "N:1",
+      "on": [
+        {
+          "parent": "s_symb",
+          "child": "hs_s_symb"
+        }
+      ]
+    }
+  ],
+  "x-tpce-derived": {
+    "source": "written from the public TPC-E specification, clause 2.2 (not TPC code)",
+    "group": "customer",
+    "primary_key": [
+      "hs_ca_id",
+      "hs_s_symb"
+    ],
+    "flat_columns": [
+      "hs_ca_id",
+      "hs_s_symb",
+      "hs_qty"
+    ],
+    "not_loaded": []
+  }
+}

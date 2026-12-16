@@ -55,6 +55,10 @@
 #include "cli/order_state.hpp"
 #include "cli/order_iterator.hpp"
 #include "xindex/index_format_detect.hpp"
+#if DOTTALK_HAS_XINDEX
+#include "xindex/attach.hpp"          // order generation for the SKIP cache
+#include "xindex/index_manager.hpp"
+#endif
 
 namespace order_nav_detail {
 namespace fs = std::filesystem;
@@ -327,88 +331,6 @@ static inline bool load_inx_recnos(const std::string& inx_path, int32_t maxRecno
     return false;
 }
 
-static inline bool build_cnx_recnos_from_db(xbase::DbArea& A,
-                                           const std::string& tagTok,
-                                           std::vector<uint32_t>& out)
-{
-    out.clear();
-    if (!A.isOpen()) return false;
-    const int32_t saved_recno = A.recno();
-    const int32_t saved_total = A.recCount();
-    const bool saved_ok = (saved_recno >= 1 && saved_recno <= saved_total);
-    auto trim_copy = [](const std::string& s)->std::string {
-        size_t a = 0, b = s.size();
-        while (a < b && std::isspace(static_cast<unsigned char>(s[a]))) ++a;
-        while (b > a && std::isspace(static_cast<unsigned char>(s[b-1]))) --b;
-        return s.substr(a, b - a);
-    };
-    auto upper_copy = [](std::string s)->std::string {
-        for (char& c : s) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
-        return s;
-    };
-    auto ieq = [](const std::string& a, const std::string& b)->bool {
-        if (a.size() != b.size()) return false;
-        for (size_t i = 0; i < a.size(); ++i) {
-            if (std::toupper(static_cast<unsigned char>(a[i])) !=
-                std::toupper(static_cast<unsigned char>(b[i]))) return false;
-        }
-        return true;
-    };
-    const std::string tok = trim_copy(tagTok);
-    if (tok.empty()) {
-        if (saved_ok) { (void)A.gotoRec(saved_recno); (void)A.readCurrent(); }
-        return false;
-    }
-    const auto& Fs = A.fields();
-    int fldIdx = -1;
-    if (tok.size() >= 2 && tok[0] == '#') {
-        try {
-            fldIdx = std::stoi(tok.substr(1));
-        } catch (...) {
-            fldIdx = -1;
-        }
-    } else {
-        for (int i = 0; i < static_cast<int>(Fs.size()); ++i) {
-            if (ieq(trim_copy(Fs[static_cast<size_t>(i)].name), tok)) {
-                fldIdx = i + 1;
-                break;
-            }
-        }
-    }
-    if (fldIdx < 1 || fldIdx > static_cast<int>(Fs.size())) {
-        if (saved_ok) { (void)A.gotoRec(saved_recno); (void)A.readCurrent(); }
-        return false;
-    }
-    const auto& fdef = Fs[static_cast<size_t>(fldIdx - 1)];
-    const uint16_t keylen = static_cast<uint16_t>(fdef.length);
-    const char ftype = fdef.type;
-    struct Entry { std::string key; uint32_t recno; };
-    std::vector<Entry> ents;
-    ents.reserve(static_cast<size_t>(std::max(0, A.recCount())));
-    const int32_t total = A.recCount();
-    for (int32_t rn = 1; rn <= total; ++rn) {
-        if (!A.gotoRec(rn)) continue;
-        if (!A.readCurrent()) continue;
-        if (A.isDeleted()) continue;
-        std::string k = A.get(fldIdx);
-        if (ftype == 'C' || ftype == 'c') {
-            k = upper_copy(k);
-        }
-        if (k.size() > keylen) k.resize(keylen);
-        if (k.size() < keylen) k.append(static_cast<size_t>(keylen - k.size()), ' ');
-        ents.push_back(Entry{ std::move(k), static_cast<uint32_t>(rn) });
-    }
-    std::sort(ents.begin(), ents.end(),
-        [](const Entry& a, const Entry& b){
-            if (a.key == b.key) return a.recno < b.recno;
-            return a.key < b.key;
-        });
-    out.reserve(ents.size());
-    for (const auto& e : ents) out.push_back(e.recno);
-    if (saved_ok) { (void)A.gotoRec(saved_recno); (void)A.readCurrent(); }
-    return true;
-}
-
 #if ORDER_NAV_HAVE_LMDB
 static inline bool build_cdx_recnos_from_lmdb(const std::string& cdx_path,
                                              const std::string& tag_upper,
@@ -633,6 +555,8 @@ struct CnxCache {
     xbase::DbArea* area{nullptr};
     std::string tag;
     std::int64_t recCount{0};                              // RECNO64 O2
+    std::uint64_t generation{0};                           // IndexManager::orderGeneration()
+    const void* manager{nullptr};                          // whose generation it is
     std::vector<std::uint64_t> recnos;                     // RECNO64 O2: 64-bit ordered recnos
     std::unordered_map<std::uint64_t, std::int64_t> pos;   // recno -> ordinal position
 };
@@ -642,9 +566,25 @@ static inline CnxCache& cnx_cache_singleton() {
     return c;
 }
 
+// The order generation of an area's index (section 15): the cache is current
+// only while the same manager reports the same generation.
+static inline std::uint64_t order_generation(xbase::DbArea& area, const void*& mgr) {
+#if DOTTALK_HAS_XINDEX
+    const auto* im = xindex::manager_if_attached(area);
+    mgr = im;
+    return im ? im->orderGeneration() : 0;
+#else
+    (void)area;
+    mgr = nullptr;
+    return 0;
+#endif
+}
+
 static inline void cnx_cache_invalidate() {
     CnxCache& c = cnx_cache_singleton();
     c.area = nullptr;
+    c.manager = nullptr;
+    c.generation = 0;
     c.tag.clear();
     c.recCount = 0;
     c.recnos.clear();
@@ -655,9 +595,13 @@ static inline bool cnx_cache_build(CnxCache& cache, xbase::DbArea& area, const s
 {
     if (!area.isOpen()) return false;
     const std::int64_t N = static_cast<std::int64_t>(area.recCount64());
+    const void* mgr = nullptr;
+    const std::uint64_t gen = order_generation(area, mgr);
     if (cache.area == &area &&
         cache.tag == tagName &&
         cache.recCount == N &&
+        cache.manager == mgr &&
+        cache.generation == gen &&
         !cache.recnos.empty())
     {
         return true;
@@ -665,15 +609,25 @@ static inline bool cnx_cache_build(CnxCache& cache, xbase::DbArea& area, const s
     cache.area = &area;
     cache.tag = tagName;
     cache.recCount = N;
+    cache.manager = mgr;
+    cache.generation = gen;
     cache.recnos.clear();
     cache.pos.clear();
 
-    // build_cnx_recnos_from_db stays 32-bit (CNX is a V32 format, and the builder is
-    // shared with db_tuple_stream). Widen its recnos up into the 64-bit cache here.
-    std::vector<uint32_t> tmp32;
-    if (!build_cnx_recnos_from_db(area, tagName, tmp32))
+    // The index's OWN order (2026-12-14 PT, scoping doc section 15), the same
+    // order LIST walks: order_collect_recnos_asc reads the CNX permutation
+    // through the backend (brought up to date from the session tree under
+    // BPTREE). This used to rescan the table and sort the keys as text, so a
+    // numeric, negative or date tag stepped in an order the index did not
+    // have (SET DELETED OFF: SKIP went -100, 20, 5, ... on -100..20).
+    std::vector<std::uint64_t> tmp;
+    if (!cli::order_collect_recnos_asc(area, tmp, nullptr, nullptr) || tmp.empty())
         return false;
-    cache.recnos.assign(tmp32.begin(), tmp32.end());
+    cache.recnos.reserve(tmp.size());
+    for (std::uint64_t rn : tmp) {
+        if (rn >= 1 && rn <= static_cast<std::uint64_t>(N))
+            cache.recnos.push_back(rn);
+    }
 
     cache.pos.reserve(cache.recnos.size());
     for (std::int64_t i = 0; i < static_cast<std::int64_t>(cache.recnos.size()); ++i) {
@@ -684,7 +638,7 @@ static inline bool cnx_cache_build(CnxCache& cache, xbase::DbArea& area, const s
 
 // CDX ordered cache built directly from the LMDB index (already key-sorted), so
 // there is no DBF scan and no key sort. This is the correct source for CDX SKIP;
-// the CNX DB-scan builder (cnx_cache_build) is reserved for 32-bit CNX flavors.
+// cnx_cache_build reads the CNX order the same way (section 15).
 // Returns false if LMDB is unavailable so callers can fall back safely.
 static inline bool cdx_cache_build(CnxCache& cache,
                                    xbase::DbArea& area,
@@ -693,9 +647,13 @@ static inline bool cdx_cache_build(CnxCache& cache,
 {
     if (!area.isOpen()) return false;
     const std::int64_t N = static_cast<std::int64_t>(area.recCount64());
+    const void* mgr = nullptr;
+    const std::uint64_t gen = order_generation(area, mgr);
     if (cache.area == &area &&
         cache.tag == tagName &&
         cache.recCount == N &&
+        cache.manager == mgr &&
+        cache.generation == gen &&
         !cache.recnos.empty())
     {
         return true;
@@ -703,6 +661,8 @@ static inline bool cdx_cache_build(CnxCache& cache,
     cache.area = &area;
     cache.tag = tagName;
     cache.recCount = N;
+    cache.manager = mgr;
+    cache.generation = gen;
     cache.recnos.clear();
     cache.pos.clear();
     (void)cdxPath;
@@ -768,13 +728,17 @@ static inline bool order_first_recno(xbase::DbArea& area, std::int64_t& out_recn
     case xindex::fmt::IndexFormat::CNX: {
         const std::string tagName = orderstate::activeTag(area);
         if (tagName.empty()) return false;
-        auto& cache = order_nav_detail::cnx_cache_singleton();
-        if (!order_nav_detail::cnx_cache_build(cache, area, tagName)) return false;
-        if (cache.recnos.empty()) return false;
-        const bool asc = orderstate::isAscending(area);
-        out_recno = asc ? static_cast<std::int64_t>(cache.recnos.front())
-                        : static_cast<std::int64_t>(cache.recnos.back());
-        return (out_recno != 0);
+        // The index's own walk (section 16): one record, no O(n) cache
+        // rebuild after an edit.
+        std::int64_t rn = 0;
+        cli::order_stream_display(area, /*reverse=*/false,
+            [&](std::uint64_t recno) -> bool {
+                rn = static_cast<std::int64_t>(recno);
+                return false;
+            });
+        if (rn < 1 || rn > static_cast<std::int64_t>(area.recCount64())) return false;
+        out_recno = rn;
+        return true;
     }
     case xindex::fmt::IndexFormat::INX: {
         order_nav_detail::InxMeta meta{};
@@ -833,13 +797,17 @@ static inline bool order_last_recno(xbase::DbArea& area, std::int64_t& out_recno
     case xindex::fmt::IndexFormat::CNX: {
         const std::string tagName = orderstate::activeTag(area);
         if (tagName.empty()) return false;
-        auto& cache = order_nav_detail::cnx_cache_singleton();
-        if (!order_nav_detail::cnx_cache_build(cache, area, tagName)) return false;
-        if (cache.recnos.empty()) return false;
-        const bool asc = orderstate::isAscending(area);
-        out_recno = asc ? static_cast<std::int64_t>(cache.recnos.back())
-                        : static_cast<std::int64_t>(cache.recnos.front());
-        return (out_recno != 0);
+        // The index's own walk (section 16): one record, no O(n) cache
+        // rebuild after an edit.
+        std::int64_t rn = 0;
+        cli::order_stream_display(area, /*reverse=*/true,
+            [&](std::uint64_t recno) -> bool {
+                rn = static_cast<std::int64_t>(recno);
+                return false;
+            });
+        if (rn < 1 || rn > static_cast<std::int64_t>(area.recCount64())) return false;
+        out_recno = rn;
+        return true;
     }
     case xindex::fmt::IndexFormat::INX: {
         order_nav_detail::InxMeta meta{};
@@ -885,6 +853,52 @@ static inline bool order_bottom(xbase::DbArea& area) {
     return area.readCurrent();
 }
 
+namespace order_nav_detail {
+// One ordered step of `delta` (display order) from the current record through
+// IIndexBackend::walkAfter (scoping doc sections 16-17; index object rulings
+// I-a, I-c). Returns true when the backend answered: then `stepped` says
+// whether the record moved (false = already at the order boundary, xBase
+// partial-to-boundary like the caches). Returns false when the backend cannot
+// walk (Unsupported, no manager on this container/tag): the caller falls back.
+static inline bool walk_after_step(xbase::DbArea& area, const std::string& path,
+                                   const std::string& tag, int delta, bool& stepped)
+{
+    stepped = false;
+#if DOTTALK_HAS_XINDEX
+    const std::uint64_t cur = area.recno64();
+    if (cur < 1 || delta == 0) return false;
+    const auto* im = xindex::manager_if_attached(area);
+    if (!im) return false;
+    const xindex::IIndexBackend* be = im->backend();
+    auto up = [](std::string v) {
+        for (auto& ch : v) ch = static_cast<char>(std::toupper(static_cast<unsigned char>(ch)));
+        return v;
+    };
+    if (!be || im->containerPath() != path || up(im->activeTag()) != up(tag)) return false;
+    const int steps = delta < 0 ? -delta : delta;
+    std::uint64_t landed = 0;
+    int moved = 0;
+    // delta is in display order; walkAfter is in index order.
+    const bool backward = (delta < 0) == orderstate::isAscending(area);
+    const xindex::Key fromKey = im->buildActiveTagBaseKeyFromCurrentRecord();
+    const auto w = be->walkAfter(static_cast<xindex::RecNo>(cur), fromKey, backward,
+        [&](xindex::RecNo r) {
+            landed = static_cast<std::uint64_t>(r);
+            return ++moved < steps;
+        });
+    if (w != xindex::IIndexBackend::ValueWalk::Walked) return false;
+    if (moved == 0) return true;   // at the boundary: answered, no move
+    if (landed < 1 || landed > area.recCount64()) return true;
+    if (!area.gotoRec64(landed)) return true;
+    stepped = area.readCurrent();
+    return true;
+#else
+    (void)area; (void)path; (void)tag; (void)delta;
+    return false;
+#endif
+}
+} // namespace order_nav_detail
+
 static inline bool order_skip(xbase::DbArea& area, int delta) {
     if (!area.isOpen()) return false;
     if (delta == 0) return area.readCurrent();
@@ -909,24 +923,27 @@ static inline bool order_skip(xbase::DbArea& area, int delta) {
         const bool asc = orderstate::isAscending(area);
         const int delta_eff = asc ? delta : -delta;
 
-        // Fast path: a single ordered cursor step from the current record --
-        // seek the current (key,recno) and step in the LMDB index. No position
-        // map, no DBF scan; O(log n). This is what makes the FIRST ordered SKIP
-        // instant.
+        // Fast path (index object ruling I-c, 2026-12-14 PT): the backend walks
+        // from the current entry, seeking (key, recno) and stepping on one
+        // LMDB cursor, O(log n + |delta|), through IIndexBackend::walkAfter --
+        // the same neutral call CNX answers; no cast to CdxBackend. The CDX
+        // manager is opened on this container first, as the old cast path did.
         {
-            std::int64_t rn = 0;
-            const cli::OrderStep st = cli::order_step_cdx(area, delta_eff, rn);
-            if (st == cli::OrderStep::Moved) {
-                if (rn < 1 || rn > static_cast<std::int64_t>(area.recCount64())) return false;
-                if (!area.gotoRec64(static_cast<std::uint64_t>(rn))) return false;
-                return area.readCurrent();
+#if DOTTALK_HAS_XINDEX
+            auto& im = xindex::ensure_manager(area);
+            if (!im.hasBackend() || im.containerPath() != path) {
+                std::string err2;
+                (void)im.openCdx(path, tag, &err2);
+            } else {
+                std::string err2;
+                (void)im.setTag(tag, &err2);
             }
+#endif
+            bool stepped = false;
+            if (order_nav_detail::walk_after_step(area, path, tag, delta, stepped)) return stepped;
+            // Unsupported -> fall through to the position-map cache.
             // TODO(RECNO64 M5): the position-map fallback cache below is still 32-bit
             // (build_cdx_recnos_from_lmdb / CnxCache.recnos / uint32 rn); widen with O2.
-            if (st == cli::OrderStep::Boundary) {
-                return false; // at an order endpoint; no movement (do NOT fall back)
-            }
-            // Unavailable -> fall through to the position-map cache.
         }
 
         // Fallback: position-map cache built from the ascending index cursor
@@ -961,6 +978,14 @@ static inline bool order_skip(xbase::DbArea& area, int delta) {
     case xindex::fmt::IndexFormat::CNX: {
         const std::string tag = orderstate::activeTag(area);
         if (tag.empty()) return false;
+
+        // The backend walks from the current record when it can (section 16:
+        // a BPTREE CNX order, O(log n + |delta|)); a backend that cannot falls
+        // through to the cache.
+        {
+            bool stepped = false;
+            if (order_nav_detail::walk_after_step(area, path, tag, delta, stepped)) return stepped;
+        }
 
         auto& cache = order_nav_detail::cnx_cache_singleton();
         if (!order_nav_detail::cnx_cache_build(cache, area, tag) || cache.recnos.empty()) return false;

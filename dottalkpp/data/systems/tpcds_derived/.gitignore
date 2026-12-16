@@ -1,0 +1,11 @@
+# generated per scale factor by scripts/tpcds_bundle.py gen + the engine build; rebuild with scripts/run_tpcds.ps1
+# kept: sf*/tpcds_contract.json and sf*/proofs/ (build transcript, oracle report, engine transcript)
+sf*/duckdb/
+sf*/feed/
+sf*/schemas/
+sf*/dbf/
+sf*/indexes/
+sf*/lmdb/
+sf*/scripts/
+sf*/proofs/oracle_run.dts
+sf*/proofs/oracle_one.dts

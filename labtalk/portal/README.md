@@ -94,28 +94,36 @@ Registry path policy:
 - WSL launchers resolve through repo-relative shell scripts so the same entries
   work from `D:\code\ccode`, `C:\x64base`, or another checkout
 
-Launcher section:
+Launcher section (`portal.launchers`, in menu order; every script is tracked
+in git, and `tests/test_launcher_paths_tracked.py` fails if one is not):
 
-- `datarun.ps1`
-- `erprun.ps1`
-- `biblerun.ps1`
-- `wx.run.ps1`
-- `wx.next.run.ps1`
-- `tk.run.ps1`
-- `tk.run.sh`
-- `arctictalk.datarun.ps1`
-- `arctictalk.datarun.sh`
-- `artic.datarun.ps1`
-- `artic.datarun.sh`
-- `run-cli.ps1`
-- `run-erp.ps1`
-- `run-bible.ps1`
-- `run-wx.ps1`
-- `run-wx-next.ps1`
-- `run-pydottalk.ps1`
-- `wsl_build_dottalkpp.sh`
-- `datarun_wsl.sh`
-- `dottalkpp/wslrun.sh`
+| Label | Script | Kind |
+| --- | --- | --- |
+| DotTalk++ CLI | `datarun.ps1` | PowerShell |
+| ArcticTalk Workbench GUI (UIDEF) | `arctictalk_workbench.run.ps1` | PowerShell |
+| ArcticTalk Turbo Vision TUI (TVISION) | `tvision.run.ps1` | PowerShell |
+| DotTalk command window (FOXTUI) | `foxtui.run.ps1` | PowerShell |
+| ArcticTalk Tk GUI | `tk.run.ps1` | PowerShell |
+| ArcticTalk Tk GUI (WSL) | `tk.run.sh` | WSL |
+| ERP Runtime | `run-erp.ps1` | PowerShell |
+| BibleTalk Runtime | `run-bible.ps1` | PowerShell |
+| DotTalk++ Workbench GUI beta 1.b (reference until UIDEF M4) | `run-wb.ps1` | PowerShell |
+| ArcticTalk Runtime | `arctictalk.datarun.ps1` | PowerShell |
+| ArcticTalk Runtime (WSL) | `arctictalk.datarun.sh` | WSL |
+| Artic Runtime Alias (WSL) | `artic.datarun.sh` | WSL |
+| PyDotTalk | `run-pydottalk.ps1` | PowerShell |
+| pycrud GUI + API | `run-pycrud.ps1` | PowerShell |
+| WSL Build DotTalk++ | `wsl_build_dottalkpp.sh` | WSL |
+| WSL DotTalk++ CLI | `datarun_wsl.sh` | WSL |
+| WSL DotTalk++ Runtime | `wslrun.sh` | WSL |
+| AI views + maintenance console (:3000) | `start-ai.ps1` | PowerShell |
+| Campus services status | `campus.ps1` | PowerShell |
+| x64base.com dev site (localhost:3000; needs D:\dev\x64base-site) | `start-localhost.ps1` | PowerShell |
+
+All paths are relative to the repository root. Aliases that only forward to
+another launcher (`wb.run.ps1` -> `run-wb.ps1`, `run-cli.ps1` beside
+`datarun.ps1`) still exist for the command line but are not listed twice in
+the menu.
 
 Binding note:
 

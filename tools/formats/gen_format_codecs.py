@@ -77,6 +77,20 @@ def gen_header(spec: dict, spec_rel: str) -> str:
     ns = spec["namespace"]
     out: list[str] = []
     w = out.append
+    # The @dottalk.file contract header comes first, as on every C++ file in the
+    # tree (tools/selfdoc/audit_contracts.py; the weekly contract audit FAILs a
+    # file without it). It is emitted here so a regeneration keeps it.
+    hdr = spec.get("header", "")
+    subsystem = hdr.split("/", 1)[0] if "/" in hdr else "xbase"
+    w("// @dottalk.file v1")
+    w(f"// subsystem: {subsystem}")
+    w("// layer: header")
+    w(f"// owns: format codec '{spec['spec']}' (generated from {spec_rel})")
+    w("// project: project.x64base.runtime")
+    w("// lane: AIF-186")
+    w("// owner: member.derald")
+    w("// status: supported")
+    w("")
     w("// GENERATED FILE -- DO NOT EDIT.")
     w(f"// Source: {spec_rel} (spec '{spec['spec']}', version {spec['version']})")
     w("// Generator: tools/formats/gen_format_codecs.py; drift is a CTest failure.")

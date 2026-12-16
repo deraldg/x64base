@@ -1,0 +1,114 @@
+---
+title: LabTalk house schema and BBS tables (x64) -- solid = built, dashed = PLANNED
+---
+erDiagram
+  %% ---------- LabTalk house schema (AIF-200, labtalk/house_schema, built) ----------
+  DEPT ||--o{ TEACHERS : "DEPT_ID"
+  DEPT ||--o{ COURSES : "DEPT_ID"
+  DEPT ||--o{ MAJORS : "DEPT_ID"
+  BUILDING ||--o{ ROOMS : "BLDG"
+  MAJORS ||--o{ STUDENTS : "MAJOR"
+  MAJORS ||--o{ STUD_MAJ : "MAJOR"
+  STUDENTS ||--o{ STUD_MAJ : "SID"
+  STUDENTS ||--o{ ENROLL : "SID"
+  COURSES ||--o{ CLASSES : "CID"
+  TERMS ||--o{ CLASSES : "TERM"
+  ROOMS ||--o{ CLASSES : "ROOM"
+  TEACHERS ||--o{ CLASSES : "TID"
+  CLASSES ||--o{ ENROLL : "CLS_ID"
+  CLASSES ||--|| TASSIGN : "CLS_ID"
+  TEACHERS ||--o{ TASSIGN : "TID"
+
+  %% ---------- BBS identity (engine, src/identity, built) ----------
+  SYSUSER ||--o{ SYSMEMBER : "USERID"
+  SYSROLE ||--o{ SYSMEMBER : "DEFROLE"
+  SYSMEMBER ||--o{ SYSMEMROLE : "member"
+  SYSROLE ||--o{ SYSMEMROLE : "role"
+  SYSROLE ||--o{ SYSROLEPERM : "role"
+  SYSPERM ||--o{ SYSROLEPERM : "perm"
+  SYSMEMBER ||--o{ SYSOVERRIDE : "member"
+  SYSMEMBER ||--o{ SYSASSIGN : "member"
+  SYSORG ||--o{ SYSASSIGN : "org unit"
+  SYSORG ||--o{ SYSORG : "PARENT"
+  SYSMEMBER ||--o{ SYSGRANT : "granted to"
+
+  %% ---------- BBS boards + conch (src/bbs, built) ----------
+  SYSBOARD ||--o{ SYSTHREAD : "BOARDID"
+  SYSTHREAD ||--o{ SYSPOST : "THREADID"
+  SYSMEMBER ||--o{ SYSPOST : "AUTHORID"
+  SYSMEMBER ||--o{ SYSTHREAD : "OPENEDBY"
+  SYSGRANT ||--o{ SYSPOST : "REFGRANT"
+  SYSCONKEY ||--o| SYSCONCH : "CKEY lease"
+  SYSCONKEY ||--o{ SYSCONQ : "CKEY queue"
+  SYSCONKEY ||--o{ SYSCONLOG : "CKEY history"
+  SYSMEMBER ||--o{ SYSCONCH : "HOLDER"
+
+  %% ---------- MOODLE command tables (AIF-197, built) ----------
+  MDLSITE ||--o{ MDLCOURSE : "SITE"
+  MDLCOURSE ||--o{ MDLASSIGN : "COURSEID"
+  MDLCOURSE ||--o{ MDLGRADE : "COURSEID"
+
+  %% ---------- PLANNED links (AIF-200 slices S3-S5), not built ----------
+  DEPT }o..o| SYSORG : "PLANNED S3 mirror as Department"
+  CLASSES }o..o| SYSORG : "PLANNED S3 mirror as Class"
+  STUDENTS |o..o| SYSMEMBER : "PLANNED local untracked map, real members only"
+  TEACHERS |o..o| SYSMEMBER : "PLANNED local untracked map, real members only"
+  CLASSES |o..o| MDLCOURSE : "PLANNED S4 sandbox seed"
+
+  STUDENTS {
+    N SID PK
+    C LNAME
+    C FNAME
+    D DOB
+    C GENDER
+    C MAJOR FK
+    N GPA
+    C EMAIL "fictional, .example"
+  }
+  TEACHERS {
+    N TID PK
+    C LNAME
+    C FNAME
+    C DEPT_ID FK
+    C EMAIL
+    L TENURED
+  }
+  CLASSES {
+    C CLS_ID PK "TERM+CID-SEC"
+    C TERM FK
+    C CID FK
+    N SEC
+    C ROOM FK
+    N TID FK
+    N CAP
+  }
+  ENROLL {
+    N ENR_ID PK
+    N SID FK
+    C CLS_ID FK
+    C GRADE
+    C STATUS
+  }
+  SYSMEMBER {
+    N ID PK
+    N USERID FK
+    C MKEY "member.x"
+    N KIND "Human AI Service External"
+    N DEFROLE FK
+  }
+  SYSROLE {
+    N ID PK
+    C RKEY "role.teacher role.student ..."
+  }
+  SYSORG {
+    N ID PK
+    C OKEY
+    N PARENT FK
+    N OTYPE "Department Class Lab ..."
+  }
+  SYSPOST {
+    N ID PK
+    N THREADID FK
+    N AUTHORID FK
+    C BODY
+  }

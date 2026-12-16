@@ -1,0 +1,88 @@
+AIF-200 S1 -- LabTalk house schema bundle, proof run
+Platform: cloud Linux container (Ubuntu, g++), engine built from development aa6d682 (cmake Ninja, DOTTALK_INDEX_MODE=LMDB, DOTTALK_PRODUCT=DEVELOPMENT).
+Date: 2026-12-13 (Pacific). Not yet run on Grimwood (MSVC).
+
+== python3 labtalk/house_schema/tests/test_house_schema.py
+............
+----------------------------------------------------------------------
+Ran 12 tests in 0.038s
+
+OK
+
+== python3 labtalk/house_schema/scripts/house_bundle.py all --engine dottalkpp/bin/dottalkpp
+{"rows": {"DEPT": 10, "BUILDING": 8, "ROOMS": 30, "TERMS": 3, "MAJORS": 12, "TEACHERS": 20, "STUDENTS": 200, "COURSES": 100, "CLASSES": 200, "STUD_MAJ": 200, "TASSIGN": 200, "ENROLL": 686}, "repairs": {"rule1_emails_rewritten": 220, "rule2_rooms_renumbered": 30, "rule4_sections_renumbered": 8, "rule3_class_rooms_assigned": 200, "rule5_enrolments_assigned_a_section": 320, "rule6_assignments_matched": 200}}
+FEED VERIFY OK
+BUILD OK: 12 of 12 tables, 1669 rows
+PASS  ROWS.DEPT                                want 10   got 10
+PASS  PK.DEPT                                  want 0    got 0
+PASS  ROWS.BUILDING                            want 8    got 8
+PASS  PK.BUILDING                              want 0    got 0
+PASS  ROWS.ROOMS                               want 30   got 30
+PASS  PK.ROOMS                                 want 0    got 0
+PASS  FK.rooms_bldg_building                   want 0    got 0
+PASS  ROWS.TERMS                               want 3    got 3
+PASS  PK.TERMS                                 want 0    got 0
+PASS  ROWS.MAJORS                              want 12   got 12
+PASS  PK.MAJORS                                want 0    got 0
+PASS  FK.majors_dept_id_dept                   want 0    got 0
+PASS  ROWS.TEACHERS                            want 20   got 20
+PASS  PK.TEACHERS                              want 0    got 0
+PASS  FK.teachers_dept_id_dept                 want 0    got 0
+PASS  ROWS.STUDENTS                            want 200  got 200
+PASS  PK.STUDENTS                              want 0    got 0
+PASS  FK.students_major_majors                 want 0    got 0
+PASS  ROWS.COURSES                             want 100  got 100
+PASS  PK.COURSES                               want 0    got 0
+PASS  FK.courses_dept_id_dept                  want 0    got 0
+PASS  ROWS.CLASSES                             want 200  got 200
+PASS  PK.CLASSES                               want 0    got 0
+PASS  FK.classes_cid_courses                   want 0    got 0
+PASS  FK.classes_term_terms                    want 0    got 0
+PASS  FK.classes_room_rooms                    want 0    got 0
+PASS  FK.classes_tid_teachers                  want 0    got 0
+PASS  ROWS.STUD_MAJ                            want 200  got 200
+PASS  PK.STUD_MAJ                              want 0    got 0
+PASS  FK.stud_maj_sid_students                 want 0    got 0
+PASS  FK.stud_maj_major_majors                 want 0    got 0
+PASS  ROWS.TASSIGN                             want 200  got 200
+PASS  PK.TASSIGN                               want 0    got 0
+PASS  FK.tassign_cls_id_classes                want 0    got 0
+PASS  FK.tassign_tid_teachers                  want 0    got 0
+PASS  ROWS.ENROLL                              want 686  got 686
+PASS  PK.ENROLL                                want 0    got 0
+PASS  FK.enroll_sid_students                   want 0    got 0
+PASS  FK.enroll_cls_id_classes                 want 0    got 0
+PASS  CONTROL.orphans                          want 200  got 200
+PASS  CONTROL.duplicates                       want 3    got 3
+CHECK OK: 41 of 41 pass
+
+== demo: open.dts, then a three-table join and a SEEK
+. SQLSEL: multi-join read transaction -- table fence (CLASSES -> ENROLL -> TEACHERS).
+SQLSEL: WHERE pushdown -- c: 68 of 200 row(s) kept before the joins (1 condition(s)); the full WHERE still decides every joined row.
+SQLSEL: join order planned by filtered size -- c, t, e (FROM order e, c, t); rows are returned in FROM order.
+SQLSEL: INNER JOIN stage 1 access path -- nested-loop scan over hash buckets on c.TID = t.TID (outer=68 row(s), inner=20 row(s), candidates=68, output=68).
+SQLSEL: INNER JOIN stage 2 access path -- nested-loop scan over hash buckets on c.CLS_ID = e.CLS_ID (outer=68 row(s), inner=686 row(s), candidates=230, output=230).
+SQLSEL: aggregate ORDER BY 2 keys -- materialized sort over 67 group(s).
+SQLSEL: aggregation produced 5 group row(s) from 230 source row(s).
+t.LNAME | c.CLS_ID | STUDENTS
+Gonzalez | F25ENGL260-02 | 9
+Clark | F25BIOL170-02 | 6
+White | F25CHEM160-08 | 6
+Jackson | F25CHEM260-08 | 6
+Martin | F25HIST260-07 | 6
+5 row(s) selected.
+SQLSEL: LIMIT reached; 62 more row(s) available.
+. Selected area 7.
+Current area: 7
+  File: <repo>/dottalkpp/data/systems/labtalk_house/dbf/STUDENTS.dbf  Recs: 200  Recno: 1
+. Found at 1.
+. Record 1
+  SID = 50000000
+  LNAME = Taylor
+  FNAME = Quinn
+  DOB = 19921225
+  GENDER = X
+  MAJOR = CSCI
+  ENROLL_D = 20250220
+  GPA = 2.97
+  EMAIL = quinn.taylor0@student.mcc.example

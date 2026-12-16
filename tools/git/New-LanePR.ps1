@@ -36,16 +36,31 @@
        role) and opens the PR with gh, assigned to the owner. Without gh it
        prints the compare URL and the body file instead.
 
+  -DependsOn names open PRs that must merge before this one (for example
+  -DependsOn 291,292). Each becomes a "Depends-on: #N" line at the top of the
+  PR body, which tools/git/pr_queue.py (.\PR-Queue.ps1) reads to put this PR
+  after them in the merge queue. A lane cut from another lane's branch
+  (-Base claude/<other-lane>) is ordered after that PR without it; say it
+  anyway. Added 2026-12-16 (owner ask: merge PRs from several AIs in order).
+
   -PushOnly resumes after a red gate was fixed: the lane worktree already
   holds the commits, so it skips steps 3 to 6 and runs the gate, the push and
   the PR. -Files and -Delete are then not needed.
 
+  -AllowData names data fixtures (a .dbf, .dtx, ... the gate reports as
+  "data/runtime fixtures staged", exit 3) that the lane commits ON PURPOSE.
+  Every path must also be in -Files. The acknowledgement is scoped: it is set
+  (X64BASE_ALLOW_DATA=1, which prepush_gate.py reads) only around this
+  script's commit and gate-table run, only after Assert-StagedOnly has shown
+  that nothing but the named files is staged, and the PR body lists the paths.
+  Added 2026-12-10: the accomplishments-ledger lane tracks x64 tables, and
+  without a way to say so the hook stopped its commit with exit 3.
   -DryRun stops after step 4's checks and prints the plan: worktree, branch,
   each file with its size, the commit message, the PR title. It creates no
   worktree and writes nothing.
 
   Merging the PR is the owner's approval. After the merge run
-  tools/git/Sync-Development.ps1 to bring D:\code\ccode up to date.
+  Sync-Development.ps1 (clone root) to bring D:\code\ccode up to date.
 
 .EXAMPLE
   pwsh -NoProfile -File D:\code\ccode\tools\git\New-LanePR.ps1 `
@@ -63,6 +78,7 @@ param(
   [string]$Title,
   [string]$Aif = '',
   [string]$Notes = '',
+  [string[]]$DependsOn = @(),
   [string]$NotesFile,
   [string[]]$GateRow = @(),
   [string]$Source = 'D:\code\ccode',
@@ -71,6 +87,9 @@ param(
   [string]$Owner = 'deraldg',
   [string]$RepoSlug = 'deraldg/x64base',
   [switch]$PushOnly,
+  [string[]]$AllowData = @(),
+  [switch]$NoConch,
+  [switch]$RequireConch,
   [switch]$DryRun
 )
 
@@ -95,13 +114,28 @@ $Files = @($Files | ForEach-Object { $_ -split ',' } | Where-Object { $_.Trim() 
 $Delete = @($Delete | ForEach-Object { $_ -split ',' } | Where-Object { $_.Trim() } | ForEach-Object { & $norm $_ })
 if (-not $PushOnly -and $Files.Count -eq 0 -and $Delete.Count -eq 0) { throw 'STOP: name at least one -Files or -Delete path (or use -PushOnly).' }
 $all = @($Files + $Delete)
+# -DependsOn 291,292 also arrives as one string under pwsh -File; accept #291 too.
+$dependsNums = @($DependsOn | ForEach-Object { $_ -split '[,\s]+' } | ForEach-Object { $_.Trim().TrimStart('#') } | Where-Object { $_ })
+$badDep = @($dependsNums | Where-Object { $_ -notmatch '^\d+$' })
+if ($badDep.Count -gt 0) { throw "STOP: -DependsOn takes PR numbers, not: $($badDep -join ', ')" }
+$dependsLines = @($dependsNums | ForEach-Object { [int]$_ } | Sort-Object -Unique | ForEach-Object { "Depends-on: #$_" })
+$normPath = { param($x) ($x -replace '\\', '/').Trim() }
+$undeclared = if ($PushOnly) { @() } else { @($AllowData | Where-Object { @($Files | ForEach-Object { & $normPath $_ }) -notcontains (& $normPath $_) }) }
+if ($undeclared.Count -gt 0) {
+  throw ("STOP: -AllowData names paths that are not in -Files:" + [Environment]::NewLine +
+    (($undeclared | ForEach-Object { "  $_" }) -join [Environment]::NewLine))
+}
 
 $py = Join-Path $Source '.venv312/Scripts/python.exe'
 if (-not (Test-Path -LiteralPath $py)) { $py = 'python' }
 $gh = Get-Command gh -ErrorAction SilentlyContinue
 
-# 1. The shared tree: a worktree add writes to its .git, so take its conch.
-Assert-GitReady -Repo $Source -Branch $Base
+# 1. The shared tree: a worktree add writes to its .git, so take its conch:
+# the BBS lease for the repository (AIF-195; -NoConch skips it, -RequireConch
+# stops if the daemon cannot grant it), then the local lock checks.
+# Everything after this runs inside try/finally so the lease is given back.
+Assert-GitReady -Repo $Source -Branch $Base -Conch:(-not $NoConch) -RequireConch:$RequireConch -ConchReason "New-LanePR $Lane"
+try {
 git -C $Source fetch --quiet origin $Base
 $baseRef = "origin/$Base"
 $baseSha = (git -C $Source rev-parse --short $baseRef).Trim()
@@ -117,6 +151,7 @@ $PSNativeCommandUseErrorActionPreference = $true
 
 Write-Host ''
 Write-Host "lane      : $Lane"
+if ($AllowData.Count -gt 0) { Write-Host "data ack  : $($AllowData -join ', ')" }
 Write-Host "worktree  : $wt $(if (Test-Path -LiteralPath $wt) { '(exists, reused)' } elseif ($branchExists) { '(new, on existing local branch)' } else { "(new, cut from $baseRef @ $baseSha)" })"
 Write-Host "title     : $Title"
 Write-Host "AIF       : $(if ($Aif) { $Aif } else { '(none given)' })"
@@ -124,6 +159,7 @@ Write-Host "gh        : $(if ($gh) { $gh.Source } else { 'NOT FOUND -- the scrip
 Write-Host 'files     :'
 foreach ($f in $Files) { Write-Host ('  copy    {0}  ({1} bytes)' -f $f, (Get-Item -LiteralPath (Join-Path $Source $f)).Length) }
 foreach ($f in $Delete) { Write-Host "  delete  $f" }
+if ($dependsLines.Count -gt 0) { Write-Host "depends   : $($dependsLines -join ', ') (merge queue: .\PR-Queue.ps1)" }
 Write-Host '--- commit message ---'
 Write-Host $Message.TrimEnd()
 Write-Host '----------------------'
@@ -136,14 +172,14 @@ if ($DryRun) {
 # 3. The lane worktree.
 if ($PushOnly) {
   if (-not (Test-Path -LiteralPath $wt)) { throw "STOP: -PushOnly needs the lane worktree, and $wt does not exist." }
-  Assert-GitReady -Repo $wt -Branch $Lane -Lane
+  Assert-GitReady -Repo $wt -Branch $Lane -Lane -Conch:(-not $NoConch) -RequireConch:$RequireConch
 } else {
   if (-not (Test-Path -LiteralPath $wt)) {
     New-Item -ItemType Directory -Force -Path $WorktreeRoot | Out-Null
     if ($branchExists) { git -C $Source worktree add $wt $Lane }
     else { git -C $Source worktree add --no-track -b $Lane $wt $baseRef }
   }
-  Assert-GitReady -Repo $wt -Branch $Lane -Lane
+  Assert-GitReady -Repo $wt -Branch $Lane -Lane -Conch:(-not $NoConch) -RequireConch:$RequireConch
 
   # 4. Carry exactly the named files.
   [void](Assert-StagedOnly -Allowed $all -Label 'lane, before add')
@@ -164,13 +200,16 @@ if ($PushOnly) {
   if ($nothing) { throw "STOP: the named files are identical to $Lane already; nothing to commit." }
 
   # 5. Commit (pre-commit hook: role guard + prepush_gate).
+  if ($AllowData.Count -gt 0) { $env:X64BASE_ALLOW_DATA = '1' }
   $msgFile = Join-Path ([System.IO.Path]::GetTempPath()) ("lane_msg_{0}.txt" -f ([guid]::NewGuid().ToString('N')))
   Set-Content -LiteralPath $msgFile -Value $Message -Encoding utf8NoBOM
+  Assert-ConchHeld -Before 'git commit'
   git -C $wt commit -q -F $msgFile
   git -C $wt --no-pager log -1 --format='committed %h %s'
 }
 
 # 6. Gate table. A red gate stops before the push.
+if ($AllowData.Count -gt 0) { $env:X64BASE_ALLOW_DATA = '1' }   # same scoped ack (also on -PushOnly)
 $table = Join-Path ([System.IO.Path]::GetTempPath()) ("lane_gate_{0}.md" -f ([guid]::NewGuid().ToString('N')))
 $gateArgs = @((Join-Path $Source 'tools/git/pr_gate_table.py'), '--base', $baseRef)
 foreach ($r in $GateRow) { $gateArgs += @('--row', $r) }
@@ -181,6 +220,7 @@ try {
   $gateRc = $LASTEXITCODE
   $PSNativeCommandUseErrorActionPreference = $true
 } finally { Pop-Location }
+Remove-Item Env:\X64BASE_ALLOW_DATA -ErrorAction SilentlyContinue
 $tableText | Write-Host
 if ($gateRc -ne 0) {
   throw "STOP: the gate is red (exit $gateRc). The commit is in $wt on $Lane and was NOT pushed. Fix it there, commit again there, and re-run with -PushOnly."
@@ -194,9 +234,11 @@ $fileList = @(git -C $wt -c core.quotePath=false diff --name-status "$baseRef...
 $body = @(
   "Lane ``$Lane``$(if ($Aif) { ", $Aif" }). **Do not merge without owner review.**",
   '',
+  $(if ($dependsLines.Count -gt 0) { ($dependsLines -join "`n") + "`n" } else { '' }),
   '## What and why',
   $(if ($msgBody.Trim()) { $msgBody.Trim() } else { $Title }),
   '',
+  $(if ($AllowData.Count -gt 0) { "Data fixtures committed on purpose (-AllowData): " + (($AllowData | ForEach-Object { "``$_``" }) -join ', ') + [Environment]::NewLine } else { '' }),
   '## Gate results',
   ($tableText -join "`n"),
   '',
@@ -206,11 +248,12 @@ $body = @(
   '## Notes for the reviewer',
   $(if ($Notes.Trim()) { $Notes.Trim() } else { '- None.' }),
   '',
-  'Merge with a merge commit (the only method enabled), so the commit hashes cited in docs survive. After merging, run tools/git/Sync-Development.ps1 on Grimwood.'
+  'Merge with a merge commit (the only method enabled), so the commit hashes cited in docs survive. After merging, run .\Sync-Development.ps1 from D:\code\ccode on Grimwood.'
 ) -join "`n"
 Set-Content -LiteralPath $bodyFile -Value $body -Encoding utf8NoBOM
 
 # 8. Push the lane branch, open the PR.
+Assert-ConchHeld -Before 'git push'
 git -C $wt push -u origin $Lane
 if ($gh) {
   $PSNativeCommandUseErrorActionPreference = $false
@@ -229,3 +272,4 @@ if ($gh) {
   Write-Host "gh not found. Open the PR here: https://github.com/$RepoSlug/compare/$Base...$Lane`?expand=1"
   Write-Host "PR body: $bodyFile"
 }
+} finally { Release-Conch }

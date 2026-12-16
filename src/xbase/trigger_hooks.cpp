@@ -86,6 +86,12 @@ void clear_after_callback(DbArea& area) noexcept
 {
     set_after_callback(area, nullptr, nullptr);
 }
+bool has_after_callback(DbArea& area) noexcept
+{
+    std::lock_guard<std::mutex> lock(table_mu());
+    const auto it = table().find(&area);
+    return it != table().end() && (it->second.write_fn || it->second.field_fn);
+}
 void set_before_callback(DbArea& area, BeforeWriteFn fn, void* user) noexcept
 {
     std::lock_guard<std::mutex> lock(table_mu());

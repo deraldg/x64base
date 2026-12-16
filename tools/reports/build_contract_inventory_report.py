@@ -38,8 +38,12 @@ PRIVATE -- registered as report.contract_inventory in labtalk/registries/portal.
     python tools/reports/build_contract_inventory_report.py --since "14 days ago"
     python tools/reports/build_contract_inventory_report.py --daily
 
-Read-only. Runs read-only git (ls-files, log) through contract_inventory.py;
-takes no lock and writes to no store.
+--daily also appends each command whose contract, status or newest commit changed
+to the SYSCONTRACTCHG change log (tools/reports/contract_change_log.py).
+
+Read-only without --daily. Runs read-only git (ls-files, log) through
+contract_inventory.py. --daily also appends to the change log's CSVs and rebuilds
+its two tables under dottalkpp/data/metadata/reports (a lock file beside them).
 
 Owner: member.derald . steward: member.ai.claude.cowork . lane: AIF-060 . status: candidate
 """
@@ -669,6 +673,13 @@ def main(argv=None) -> int:
         art.write_text(render_artifact(d, t, today), encoding='utf-8')
     print(f"wrote {REPORT}  ({t['contracts']} contract(s) in window, {t['files']} file(s), "
           f"{t['no_examples']} no example{', recorded ' + today.isoformat() if a.daily else ''})")
+    if a.daily:
+        # Which commands changed, day to day: SYSCONTRACTCHG (contract_change_log.py).
+        # Best effort: a failure is printed (run_daily_reports.py logs it), never fatal.
+        if str(HERE) not in sys.path:
+            sys.path.insert(0, str(HERE))
+        import contract_change_log as ccl
+        print(ccl.log_daily(root, d, f'docs/reports/daily/CONTRACTS_{today.isoformat()}.html'))
     return 0
 
 

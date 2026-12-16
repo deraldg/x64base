@@ -986,9 +986,54 @@ parts:
     status: exists
     note: "DRAFT 2026-12-08, owner review pending. Child of dev-09; evidence in docs/manuals/developer/evidence/dev-43/. Spine command reference moved from order 100 to 101 to keep orders unique."
 
+  - id: dev-44
+    order: 102
+    kind: article
+    class: maintained
+    direction: authored
+    title: "DEV-44 LabTalk: the Campus Layer and its House Schema"
+    anchor: null
+    region_mode: authored
+    binding: {generator: null, exists: true}
+    source_of_record: docs/manuals/developer/dev/dev-44-labtalk-campus-house-schema.md
+    source_file: docs/manuals/developer/dev/dev-44-labtalk-campus-house-schema.md
+    proof_label: source-evidenced
+    status: exists
+    note: "DRAFT 2026-12-13, owner review pending. AIF-200. Written to lift out into a separate LabTalk manual later (owner 2026-12-13). Spine command reference moved from order 102 to 103 to keep orders unique."
+
+  - id: dev-45
+    order: 103
+    kind: article
+    class: maintained
+    direction: authored
+    title: "DEV-45 Index Engines: SORTED, the B+tree, and the Index Object"
+    anchor: null
+    region_mode: authored
+    binding: {generator: null, exists: true}
+    source_of_record: docs/manuals/developer/dev/dev-45-bptree-index-engines.md
+    source_file: docs/manuals/developer/dev/dev-45-bptree-index-engines.md
+    proof_label: source-evidenced
+    status: exists
+    note: "DRAFT 2026-12-13, owner review pending. Child of dev-09, sibling of dev-43; anchor ANCHOR-X64-INDEX-ENGINES. Spine command reference moved from order 103 to 104 to keep orders unique."
+
+  - id: dev-46
+    order: 104
+    kind: article
+    class: maintained
+    direction: authored
+    title: "DEV-46 UI Vocabulary: the Industry Names We Use"
+    anchor: null
+    region_mode: authored
+    binding: {generator: null, exists: true}
+    source_of_record: docs/manuals/developer/dev/dev-46-ui-vocabulary.md
+    source_file: docs/manuals/developer/dev/dev-46-ui-vocabulary.md
+    proof_label: source-evidenced
+    status: exists
+    note: "DRAFT 2026-12-14, owner review pending. Owner asked for the industry-standard UI vocabulary as a dev reference (AIF-201 thread). Crosswalk to UIDEF (dev-22) and sources registered in dev-23. Spine command reference moved from order 104 to 105 to keep orders unique."
+
   # ===================== SPINE (generated reference) =====================
   - id: spine-command-reference
-    order: 102
+    order: 105
     kind: spine
     class: generated
     direction: S-impl
@@ -1270,11 +1315,11 @@ parts:
     title: "Glossary"
     anchor: MAN-BM-GLOSSARY
     region_mode: candidate
-    binding: {generator: "assembler:glossary", exists: false}
-    source_of_record: "term harvest from HELP/meta + article headings (reviewed definitions)"
+    binding: {generator: "assembler:glossary", exists: true}
+    source_of_record: "labtalk/ai_portal/AI_GLOSSARY_V1.md; docs/glossary/glossary_master_v0.csv (read by tools/fullstack_docs/glossary_sync.py load)"
     proof_label: generated-reviewed
-    status: greenfield
-    note: "GREENFIELD. definitions reviewed -> candidate mode. Note: commands/glossary.md is the GLOSSARY *command*, not this."
+    status: candidate
+    note: "Built 2026-12-13 (owner card: build it, move the 7 terms in). gen_glossary reads the same two sources as the website Vocabulary Index through glossary_sync.load, so both list the same terms (tools/manualgen/tests/test_glossary_backmatter.py). Candidate until the owner reviews the definitions. commands/glossary.md is the GLOSSARY *command*, not this."
 
   - id: bm-index
     order: 420

@@ -83,6 +83,12 @@ std::string version_identity()
     return version::display_version();
 }
 
+std::string build_identity()
+{
+    return version::version_label() + "|" + version::git_sha() + "|" +
+           (version::git_dirty() ? "1" : "0");
+}
+
 std::string build_stamp()
 {
     namespace fs = std::filesystem;

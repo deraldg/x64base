@@ -105,6 +105,11 @@ void set_callback(DbArea& area, TriggerFn fn, void* user) noexcept;
 void clear_callback(DbArea& area) noexcept;
 void set_after_callback(DbArea& area, AfterWriteFn fn, void* user) noexcept;
 void clear_after_callback(DbArea& area) noexcept;
+// True when `area` has an AFTER callback of either shape (write or per-field).
+// Read-only: it asks the registry and changes nothing. Used by COMMIT's key
+// counter (table_commit_core.cpp), which must fall back to the full key scan
+// when a trigger could write the table between two of its rows.
+bool has_after_callback(DbArea& area) noexcept;
 
 // -- Before registration. Registration works; NOTHING FIRES IT YET (M2b).
 void set_before_callback(DbArea& area, BeforeWriteFn fn, void* user) noexcept;
