@@ -103,6 +103,7 @@ CSV export later.
 | H-j | Proof | DDL VALIDATE + CREATE, IMPORTSQL, CDX + BUILDLMDB, SQLSEL key checks, row counts against the feed, copy-fidelity check against the original zip, optional pydottalk check (SKIPPED when not built). Registered as an explicit-run regression spec. | Build script only |
 | H-l | Broken keys found in the original (ROOMS, CLASSES, TASSIGN; README "Repair rules") | Repair in the house copy by written, deterministic rules; original untouched. APPROVED 2026-12-13 PT (second decision card). | Copy as-is and document |
 | H-k | Lane | AIF-200, lane `house_schema` under `project.labtalk.campus`, PR-only into `development`. | -- |
+| H-n | Named test accounts (amends H-f) | Owner 2026-12-16 PT: "integrate 13 teachers and students from it into accounts with the bbs and ai portal for testing". Only the people listed in `accounts/<inst>.psv` become members, by an owner-run generated script (`house_bundle.py accounts`), keys `member.labtalk.<inst>.t<TID>` / `.s<SID>`, bound to their department org; no credentials, invites or e-mail; a generated remove script deletes them. The rest of H-f stands. | Members for the whole roster |
 | H-m | Where the mirrored orgs sit, and can they go away? | Campus root `org.labtalk` (apart from `org.house`), one instance `org.labtalk.<inst>` per college or copy, departments and classes under it; `USER ORG RETIRE <key> [TREE]` retires, never deletes. APPROVED 2026-12-13 PT (decision card). | Flat `org.mcc` beside `org.house`; no retire |
 
 ## 5. Slices (after rulings)

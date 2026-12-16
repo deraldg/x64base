@@ -41,7 +41,31 @@ class HouseSchema(unittest.TestCase):
     def test_feed_is_the_zip_plus_repair_rules(self):
         T, _ = hb.repair(hb.read_original())
         for t in hb.TABLES:
-            self.assertEqual((hb.FEED / f"{t}.psv").read_text(encoding="utf-8"), hb.feed_text(t, T[t]), t)
+            self.assertEqual((hb.FEED / f"{t}.psv").read_text(encoding="utf-8"), hb.expected_feed_text(t, T), t)
+
+    def test_additions_add_rows_and_never_replace_original_ones(self):
+        # Rule 7: an addition is a new row. Its key must not already be in the repaired original.
+        T, _ = hb.repair(hb.read_original())
+        added = 0
+        for t in hb.TABLES:
+            pk = self.ddl[t]["x-house"]["primary_key"]
+            orig = {tuple(str(r[k]) for k in pk) for r in hb.read_feed_text(hb.feed_text(t, T[t]))}
+            head = [f["name"] for f in self.ddl[t]["fields"]]
+            for ln in hb.additions_rows(t):
+                r = dict(zip(head, ln.split("|")))
+                self.assertNotIn(tuple(r[k] for k in pk), orig, f"{t}: {ln}")
+                added += 1
+        self.assertGreater(added, 0)
+
+    def test_additions_header_must_match_the_feed(self):
+        bad = hb.ADDITIONS / "TERMS.psv"
+        keep = bad.read_text(encoding="utf-8")
+        try:
+            bad.write_text("TERM|BEGIN|END\nX1|2027-01-01|2027-02-01\n", encoding="utf-8")
+            with self.assertRaises(SystemExit):
+                hb.additions_rows("TERMS")
+        finally:
+            bad.write_text(keep, encoding="utf-8", newline="\n")
 
     def test_people_are_fictional_and_emails_reserved(self):
         for t in ("STUDENTS", "TEACHERS"):
@@ -85,7 +109,10 @@ class HouseSchema(unittest.TestCase):
         by_term_cid = collections.defaultdict(set)
         for r in hb.read_original()["CLASSES"]:
             by_term_cid[(r["TERM"], r["CID"])].add(r["ROOM"].split("-")[0])
+        added = {ln.split("|")[0] for ln in hb.additions_rows("CLASSES")}   # rule 7 rows have no original
         for r in self.feed["CLASSES"]:
+            if r["CLS_ID"] in added:
+                continue
             self.assertIn(r["ROOM"].split("-")[0], by_term_cid[(r["TERM"], r["CID"])], r["CLS_ID"])
 
     def test_bundle_text_is_ascii(self):

@@ -62,8 +62,8 @@ python3 labtalk/house_schema/tests/test_house_schema.py
 python3 labtalk/house_schema/scripts/house_bundle.py all --engine dottalkpp/bin/dottalkpp
 ```
 
-`all` runs `feed --verify` (the committed feed must equal the zip plus the rules), `build` and
-`check`. It prints `FEED VERIFY OK`, `BUILD OK: 12 of 12 tables, 1669 rows` and
+`all` runs `feed --verify` (the committed feed must equal the zip plus the rules plus the
+additions), `build` and `check`. It prints `FEED VERIFY OK`, `BUILD OK: 12 of 12 tables, 1721 rows` and
 `CHECK OK: 41 of 41 pass`. Then, in the shell:
 
 ```text
@@ -83,8 +83,21 @@ choice, 2026-12-13 PT). The original is not changed.
 | 4 | `CLASSES.CLS_ID` is C(10), so TERM+CID filled it and the section was lost: 200 sections, 146 key values; 8 rows also repeat TERM+CID+SEC | `CLS_ID` widened to C(13) = TERM + CID + "-" + two-digit SEC (`F25PSYC120-05`). A repeated TERM+CID+SEC takes the next free section number of that course in that term |
 | 5 | 320 of 686 `ENROLL` rows name a CLS_ID shared by several sections | Each goes to the section with the fewest enrolments so far, in ENR_ID order (ties: lowest SEC) |
 | 6 | `TASSIGN` has one row per section but repeats CLS_ID | Matched to its section by old CLS_ID + TID; a teacher with several sections of a course takes them in SEC order |
+| 7 | The copy grows (owner 2026-12-16 PT: "add cs courses to the database") | Rows in `additions/<TABLE>.psv` (feed form, same header) are appended after the repaired rows. An addition is a new row: its key may not already be in the original. Same tests as every other row (widths, keys, relations, `.example` e-mails) |
 
 Not checked yet (later slices): room double-booking at the same time, and enrolment above `CAP`.
+
+### Additions so far (rule 7)
+
+The original had 7 thinly named CSCI courses and no CS faculty. Added 2026-12-16 PT:
+
+| Table | Rows | What |
+|---|---|---|
+| TERMS | 1 | `W27` (2027-01-04 to 2027-03-19), so the new sections are current for testing |
+| TEACHERS | 3 | CS faculty 100020 Priya Nair, 100021 Marcus Bell, 100022 Elena Ortiz (fictional) |
+| COURSES | 12 | A CS curriculum: CSCI101 Introduction to Programming through CSCI295 AI Tools for Software Development, including CSCI230 Database Design with xBase |
+| CLASSES, TASSIGN | 6 each | One W27 section each of CSCI101, 115, 210, 230, 240, 295 in BLDG03-103, two per new teacher |
+| ENROLL | 24 | Ten CSCI majors (SIDs 50000000, 01, 08, 41, 43, 54, 56, 59, 63, 69), two or three W27 sections each |
 
 ## What comes next
 
@@ -104,8 +117,8 @@ from `org.house` and the partners, with one **instance** per teaching college or
           org.labtalk.mcc.class.f25math160-01    CLASS         F25MATH160-01 Calculus I
 
 `python3 labtalk/house_schema/scripts/house_bundle.py sysorg [--instance mcc]` writes two scripts
-into the derived `scripts/` folder and runs neither: `sysorg_mirror_<inst>.dts` (212 rows for `mcc`:
-campus, instance, 10 departments, 200 classes, each class under its course's department) and
+into the derived `scripts/` folder and runs neither: `sysorg_mirror_<inst>.dts` (218 rows for `mcc`:
+campus, instance, 10 departments, 206 classes, each class under its course's department) and
 `sysorg_retire_<inst>.dts`. Read them first, then in the REPL as the owner:
 
     USER LOGIN member.derald
@@ -142,6 +155,34 @@ counts with `expect.json`. A second run creates nothing. Another instance (`--in
 gets its own categories, `DEMO2-` courses, `demo2_` users and plus-addressed `.example` e-mails
 under the same campus root. `status` also prints the house check. Proof:
 `labtalk/proofs/runs/20261213_aif200_house_schema_s4_moodle_cloud.txt`.
+
+## Test accounts (ruling H-n, owner-run)
+
+Owner 2026-12-16 PT: "integrate 13 teachers and students from it into accounts with the bbs and ai
+portal for testing". This is a named exception to H-f: only the people listed in
+`accounts/<inst>.psv` become members, never the whole roster. The 13 for `mcc` are the three new CS
+teachers and the ten CS students enrolled in the W27 sections. One identity catalog serves both the
+BBS and the engine (`USER ...`), so one member each is the account for both.
+
+    python3 labtalk/house_schema/scripts/house_bundle.py accounts [--instance mcc]
+
+writes, and runs neither:
+
+| Script | What it does |
+|---|---|
+| `accounts_admit_<inst>.dts` | `USER ADD member.labtalk.<inst>.t<TID> HUMAN role.teacher` / `.s<SID> HUMAN role.student`, then `USER ORG BIND` to the person's department org (a student's is the department of the major) |
+| `accounts_remove_<inst>.dts` | `USER DELETE` each of them (members, roles, overrides, grants) |
+
+No password, token, invite or e-mail is created or sent. A member cannot log in until the owner
+runs `USER PASSWD <member>` (or `USER TOKEN`) for it. The department orgs come from the S3 mirror, so
+run that first. In the REPL, as the owner:
+
+    USER LOGIN member.derald
+    DOTSCRIPT systems/labtalk_house/scripts/sysorg_mirror_mcc.dts
+    DOTSCRIPT systems/labtalk_house/scripts/accounts_admit_mcc.dts
+
+Tests: `tests/test_accounts.py` (13 people, roles match kind, keys fit SYSMEMBER.MKEY C(64), every
+org is in the mirror, everyone teaches or takes an added CS section, no credential commands).
 
 ## LTI launch-user map (S5)
 

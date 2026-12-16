@@ -35,7 +35,7 @@ datasets:
     built_root: dottalkpp/data/systems/labtalk_house
     tracked_build: false
     tables: 12
-    rows: 1669
+    rows: 1721
     integrity: python3 labtalk/house_schema/scripts/house_bundle.py feed --verify
     proof: python3 labtalk/house_schema/scripts/house_bundle.py --engine <dottalkpp> all
     derived_from: dataset.mcc.original
@@ -64,7 +64,7 @@ datasets:
     schema: labtalk/house_schema/schemas/CLASSES.schema.json
     feed: labtalk/house_schema/feed/CLASSES.psv
     primary_key: [CLS_ID]
-    rows: 200
+    rows: 206
     oneroster: classes
 
   - id: dataset.house.courses
@@ -77,7 +77,7 @@ datasets:
     schema: labtalk/house_schema/schemas/COURSES.schema.json
     feed: labtalk/house_schema/feed/COURSES.psv
     primary_key: [CID]
-    rows: 100
+    rows: 112
     oneroster: courses
 
   - id: dataset.house.dept
@@ -103,7 +103,7 @@ datasets:
     schema: labtalk/house_schema/schemas/ENROLL.schema.json
     feed: labtalk/house_schema/feed/ENROLL.psv
     primary_key: [ENR_ID]
-    rows: 686
+    rows: 710
     oneroster: enrollments (student)
 
   - id: dataset.house.majors
@@ -165,7 +165,7 @@ datasets:
     schema: labtalk/house_schema/schemas/TASSIGN.schema.json
     feed: labtalk/house_schema/feed/TASSIGN.psv
     primary_key: [CLS_ID]
-    rows: 200
+    rows: 206
     oneroster: enrollments (teacher)
 
   - id: dataset.house.teachers
@@ -178,7 +178,7 @@ datasets:
     schema: labtalk/house_schema/schemas/TEACHERS.schema.json
     feed: labtalk/house_schema/feed/TEACHERS.psv
     primary_key: [TID]
-    rows: 20
+    rows: 23
     oneroster: users (teacher)
 
   - id: dataset.house.terms
@@ -191,7 +191,7 @@ datasets:
     schema: labtalk/house_schema/schemas/TERMS.schema.json
     feed: labtalk/house_schema/feed/TERMS.psv
     primary_key: [TERM]
-    rows: 3
+    rows: 4
     oneroster: academicSessions
 
   - id: dataset.mcc.original

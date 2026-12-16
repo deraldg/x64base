@@ -1,0 +1,14 @@
+KIND|HOUSE_ID|ROLE
+TEACHER|100020|role.teacher
+TEACHER|100021|role.teacher
+TEACHER|100022|role.teacher
+STUDENT|50000000|role.student
+STUDENT|50000001|role.student
+STUDENT|50000008|role.student
+STUDENT|50000041|role.student
+STUDENT|50000043|role.student
+STUDENT|50000054|role.student
+STUDENT|50000056|role.student
+STUDENT|50000059|role.student
+STUDENT|50000063|role.student
+STUDENT|50000069|role.student
