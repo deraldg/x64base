@@ -1,0 +1,23 @@
+{
+  "version": "1.0",
+  "name": "VCARD_CARD",
+  "table": "CARD",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_EMPTY",
+  "logical_policy": "TF",
+  "fields": [
+    {"name": "CARD_ID", "type": "N", "length": 9, "decimals": 0},
+    {"name": "VERSION", "type": "C", "length": 3},
+    {"name": "UID", "type": "C", "length": 80},
+    {"name": "FN", "type": "C", "length": 80},
+    {"name": "N_FAMILY", "type": "C", "length": 40},
+    {"name": "N_GIVEN", "type": "C", "length": 40},
+    {"name": "N_ADDITIONAL", "type": "C", "length": 40},
+    {"name": "N_PREFIX", "type": "C", "length": 20},
+    {"name": "N_SUFFIX", "type": "C", "length": 20},
+    {"name": "ORG", "type": "C", "length": 80},
+    {"name": "TITLE", "type": "C", "length": 60},
+    {"name": "BDAY", "type": "C", "length": 30}
+  ]
+}

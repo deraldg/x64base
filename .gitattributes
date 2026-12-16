@@ -111,3 +111,4 @@ dottalkpp/data/ddl_seed_csv_bad.csv -text
 # count and SHA-256.
 dottalkpp/data/json_rows/** -text
 dottalkpp/data/geojson_rows/** -text
+dottalkpp/data/vcard_rows/** -text
