@@ -71,6 +71,7 @@
 #include "xbase.hpp"
 #include "textio.hpp"
 #include "cli/field_display.hpp"
+#include "cli/field_fit.hpp"
 #include "cli/display_catalog_read.hpp"
 #include "cli/record_view.hpp"
 
@@ -158,16 +159,24 @@ static std::string displayValue(DbArea& a, const FieldDescription& d){
 
 struct ColSpec { std::string name; int width; FieldDescription desc; };
 
+// Column widths come from DESCRIBE FIT (AIF-201 D3b, cli/field_fit.hpp): the
+// same rule DESCRIBE ... FIT reports, max(display width, header), hidden
+// fields left out. Before D3b this grid sized a column from the STORED length,
+// so a DateTime (8 bytes, 14 shown) or an Integer (4 bytes, 11 shown) was cut,
+// the shape AIF-197 fixed in LIST. The look is otherwise unchanged: same
+// characters, one blank between columns. The grid asks for the widest screen
+// FIT accepts, because GridView's horizontal scrollbar reaches wide records
+// instead of cutting or paging them.
 static std::vector<ColSpec> columnsFrom(const DbArea& a){
+    const auto ds = displayDescs(a);
+    const auto fitted = cli::fielddisp::fit(ds, cli::fielddisp::kFitMaxCols, cli::fielddisp::kFitMinRows);
     std::vector<ColSpec> cols;
-    for (auto& d : displayDescs(a)){
+    std::size_t next = 0;
+    for (const auto& d : ds){
         if (d.hidden) continue;
-        // Preserve the complete schema. GridView's horizontal scrollbar makes
-        // wide records navigable instead of silently dropping trailing fields.
-        const std::string label = displayLabel(d);
-        int w = std::max({1, (int)d.length, (int)label.size()});
-        if (!d.format.empty()) w = std::max(w, d.display_width);
-        cols.push_back({label, w, d});
+        const int w = (next < fitted.columns.size()) ? std::max(1, fitted.columns[next].width) : 1;
+        ++next;
+        cols.push_back({displayLabel(d), w, d});
     }
     return cols;
 }
