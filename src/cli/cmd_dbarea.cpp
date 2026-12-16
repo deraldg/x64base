@@ -8,6 +8,7 @@
 // status: supported
 
 // src/cli/cmd_dbarea.cpp
+#include "datatype_index.hpp"   // type display names (kTypeIndex)
 #include "workarea_util.hpp"
 #include "cli/cmd_dbarea.hpp"
 
@@ -88,15 +89,13 @@ static inline std::string ltrim_copy(std::string s){
 }
 static inline std::string trim_copy(std::string s){ return rtrim_copy(ltrim_copy(std::move(s))); }
 
-static inline const char* type_name(char t){
-    switch (t){
-        case 'C': case 'c': return "Character";
-        case 'N': case 'n': return "Numeric";
-        case 'D': case 'd': return "Date";
-        case 'L': case 'l': return "Logical";
-        case 'M': case 'm': return "Memo";
-        default:            return "Other";
-    }
+// A field type's name from the house type registry (include/datatype_index.hpp,
+// dottalk::types::kTypeIndex), the same names the type tables use. Until
+// 2026-12-15 this was a local switch that knew only C N D L M and printed every
+// other type (T I Y B F ...) as "Other" (FIELD_REPORTS FR-T3 recorded it).
+static inline std::string type_name(char t){
+    const auto* info = dottalk::types::find_by_code(t);
+    return info ? std::string(info->display_name) : std::string("Other");
 }
 static inline void kv(const std::string& k, const std::string& v, int w=20){
     std::cout << std::left << std::setw(w) << k << ": " << v << "\n";
