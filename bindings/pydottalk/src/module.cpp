@@ -57,6 +57,7 @@ namespace fs = std::filesystem;
   #include "xbase_field_getters.hpp"
   #include "memo/memo_auto.hpp"
   #include "memo/memostore.hpp"
+  #include "memo/memo_text_strict.hpp"
 #endif
 
 static std::string pydottalk_version()
@@ -314,6 +315,37 @@ PYBIND11_MODULE(pydottalk, m)
                 return py::none();
             }
             return py::str(text);
+        }, py::arg("name"))
+        // STRICT MEMO READ (AIF-206 ruling F-j, 2026-12-15). get_memo_text
+        // answers "" when the memo backend is missing or the object cannot be
+        // read, so a converter cannot tell a blank memo from a lost one. This
+        // one returns the text ("" for a blank or never-written memo) and
+        // RAISES RuntimeError, naming the reason, for anything it cannot read
+        // as text: no backend, an unreadable or binary object. x64 memo fields
+        // only; a FoxPro/dBASE memo field raises rather than guessing.
+        .def("get_memo_text_strict", [](xbase::DbArea& self, const std::string& name) -> std::string {
+            const int idx0 = xfg::resolve_field_index_std(self, name);
+            if (idx0 < 0) {
+                throw py::key_error("field not found: " + name);
+            }
+            const int field1 = idx0 + 1;
+            const auto& f = self.fields()[static_cast<std::size_t>(idx0)];
+            if (f.type != 'M' && f.type != 'm') {
+                throw std::runtime_error("field is not memo type: " + name);
+            }
+            if (!is_x64_memo_field(self, field1)) {
+                throw std::runtime_error("strict memo read covers x64 memo fields only: " + name);
+            }
+            std::string text;
+            std::string reason;
+            if (dottalk::memo::read_text_strict_by_id(memo_store_for_area(self),
+                                                      parse_u64_or_zero(self.get(field1)),
+                                                      text, reason)
+                != dottalk::memo::StrictTextAnswer::Text) {
+                throw std::runtime_error("memo refused at recno " + std::to_string(self.recno()) +
+                                         ", field " + name + ": " + reason);
+            }
+            return text;
         }, py::arg("name"))
         .def("read_record", &read_record_dict)
         .def("scan_records", &scan_records_list,

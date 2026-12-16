@@ -15,6 +15,7 @@
 #include "xbase/fpt_reader.hpp"
 #include "memo/memo_auto.hpp"
 #include "memo/memostore.hpp"
+#include "memo/memo_text_strict.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -221,38 +222,17 @@ MemoTextAnswer read_memo_text_strict(xbase::DbArea& area,
     if (!is_x64_memo_field(area, field1))
         return MemoTextAnswer::NotMemo;
 
-    // A NEVER-WRITTEN SLOT. APPEND BLANK space-fills the record, so an x64 memo
-    // slot nobody has written reads back as eight 0x20 bytes, i.e. object id
-    // 0x2020202020202020 (measured 2026-12-15, Linux cloud build at d489991:
-    // plain EXPORT writes 2314885530818453536 for such a row and LIST shows
-    // "23148855"). Every expression reader already answers "" for it because
-    // the object does not exist. Here it is named rather than swallowed: a
-    // space-filled slot is a blank memo; any other id that cannot be read is
-    // a refusal.
-    constexpr std::uint64_t kSpaceFilledSlot = 0x2020202020202020ULL;
-    const std::uint64_t object_id = parse_u64_or_zero(raw_value);
-    if (object_id == 0 || object_id == kSpaceFilledSlot)
-        return MemoTextAnswer::Text;
-
-    auto* store = memo_store_for_area(area);
-    if (!store) {
-        reason = "memo backend not attached";
-        return MemoTextAnswer::Refused;
+    // The x64 rule (blank and never-written slots, refusals) has one owner,
+    // memo/memo_text_strict.hpp, shared with the pydottalk binding (F-j).
+    switch (dottalk::memo::read_text_strict_by_id(memo_store_for_area(area),
+                                                  parse_u64_or_zero(raw_value),
+                                                  out, reason)) {
+        case dottalk::memo::StrictTextAnswer::Text:
+            return MemoTextAnswer::Text;
+        case dottalk::memo::StrictTextAnswer::Refused:
+            return MemoTextAnswer::Refused;
     }
-
-    dottalk::memo::MemoPayloadKind kind = dottalk::memo::MemoPayloadKind::Unknown;
-    std::string payload;
-    if (!store->get_payload_id(object_id, payload, &kind)) {
-        reason = "memo object " + std::to_string(object_id) + " could not be read";
-        return MemoTextAnswer::Refused;
-    }
-    if (kind == dottalk::memo::MemoPayloadKind::Binary) {
-        reason = "memo object " + std::to_string(object_id) + " is binary, not text";
-        return MemoTextAnswer::Refused;
-    }
-
-    out = std::move(payload);
-    return MemoTextAnswer::Text;
+    return MemoTextAnswer::Refused;
 }
 
 } // namespace cli_memo
