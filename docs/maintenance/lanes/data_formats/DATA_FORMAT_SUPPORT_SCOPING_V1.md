@@ -1,0 +1,112 @@
+# Data format import and export -- lane scoping (AIF-206, V1)
+
+Status: SCOPED; rulings F-a..F-m APPROVED 2026-12-15 PT by member.derald (decision card
+"Approve all, EXPORT fix first", 8:37 PM PT). M0 step F-f LANDED (PR 286). No converter code yet.
+Owner `member.derald`; steward `member.ai.claude.cowork`.
+
+This document keeps three things apart (ruling F-h): the SUPPORT POLICY (section 1), the
+IMPLEMENTATION STATUS (section 3, measured, per format) and the ROADMAP (section 4).
+
+## 1. Support policy (ruling F-m)
+
+x64base imports and exports common personal, business, geospatial, genealogy and structured-data
+formats through converters outside the engine; the engine stays format-agnostic, and only the shared
+paths (DDL, IMPORT, EXPORT, the memo store) change in core.
+
+Canonical equivalence (F-d) is a project-wide principle: a round trip is judged against a WRITTEN
+equivalence rule for the format, never against "it looks the same".
+
+## 2. Decisions already made (agnostic-planner contract)
+
+A reader with no session memory can execute this lane from this section. Every ruling below is
+APPROVED; do not re-derive them.
+
+F-a  Text fallback = plain UTF-8 text memo (DTX TextUtf8). Promise is canonical, not byte-exact:
+     line breaks inside values come back as LF, empty and absent memo are the same. Exact source
+     bytes, when needed, go to FMTSRC. FMTMAP is the only sub-format catalog by default; the
+     in-text "@x64fmt:<name>" first line is used only when a table must describe itself without
+     FMTMAP, and then a payload whose own text starts with "@x64fmt:" is escaped by a leading
+     "@x64fmt:raw" line, so the converter never misreads user content as a header.
+F-b  Python package tools/xfmt/ outside the engine. Reads through pydottalk, writes through
+     generated DDL schema_json_v1 + IMPORT. Python's json module for JSON.
+F-c  No GDAL, and no Shapefile in the early milestones at all.
+F-d  Each format declares its own written equivalence rule (CSV: the F-a rule). Round-trip tests
+     compare against that rule; byte checks only against FMTSRC. Every rule must list, in writing:
+     whitespace and line endings, key or column order, optional and default fields, and any type
+     narrowing (e.g. JSON number -> N(p,s)). Anything not on the list must round-trip exactly, and a
+     value that would be narrowed beyond the list is refused, not silently changed.
+F-e  Order: M0 the F-f EXPORT memo-text lane and the F-j strict read land FIRST, before any
+     converter. M1 CSV with memo text (Codex fixture list) proven both directions. M2 JSON/NDJSON on the
+     same fixture. Then SQLite, GeoJSON, vCard, GEDCOM 5.5.1 as separate milestones. Everything else
+     stays on the long list.
+F-f  EXPORT memo text = opt-in clause (working name EXPORT ... MEMO TEXT). Default output unchanged.
+     Unreadable or binary memo = the export refuses, naming row and field. Small engine lane, own PR
+     and spec. LANDED: PR 286.
+F-g  Lane number claimed at landing: AIF-206 (claimed 2026-12-15 PT with this doc).
+F-h  Doc lands at docs/maintenance/lanes/data_formats/ by lane branch + PR after the rulings. It keeps
+     three parts apart: support policy, implementation status (per format, measured), and roadmap.
+F-i  NEW. Publish after verify: converter builds into a fresh destination folder, checks row count
+     and reads back every memo, and only then moves the table and its sidecars into place. A partial
+     IMPORT is a failed run; the destination is left for inspection, never published.
+F-j  NEW. Strict memo read: add a pydottalk call that tells blank, text and unreadable/unsupported
+     apart (raises on failure) instead of returning empty. Binding change, not core; same PR as F-f.
+F-k  NEW. Names: 192 table / 256 field are the destination build limits. Original names always kept
+     in FMTMAP; collisions after case folding or truncation get a ~n suffix (the engine's own fallback
+     rule) and the mapping is recorded.
+F-m  NEW. Interchange policy sentence, at the top of the lane doc: "x64base imports and exports
+     common personal, business, geospatial, genealogy and structured-data formats through converters
+     outside the engine; the engine stays format-agnostic, and only the shared paths (DDL, IMPORT,
+     EXPORT, the memo store) change in core." Canonical equivalence (F-d) is a project-wide principle.
+F-l  NEW. Phase 0 gates (must pass on a live build before M1 starts):
+     G1 IMPORT of quoted CSV cells with line breaks and embedded quotes into memo fields;
+     G2 whether EXPORT headers on an x64 table are the long logical names or the 10-byte tokens;
+     G3 memo payloads above 64 KiB written by IMPORT and read back by pydottalk.
+
+## 3. Implementation status (measured at development 3ebf30d, 2026-12-15 PT)
+
+| Capability | Status | Evidence |
+| --- | --- | --- |
+| EXPORT CSV / PIPE / SDF | existing; memo fields write the stored value (x64: object id) | src/cli/cmd_export.cpp |
+| EXPORT ... MEMO TEXT (CSV, PIPE) | LANDED PR 286; spec EXPORTMEMO; Windows check PASS (curated 39/39) | src/cli/cmd_export.cpp, src/cli/memo_display.cpp (read_memo_text_strict) |
+| IMPORT (CSV, memo text, two-pass gate) | existing; CRLF inside a quoted cell comes back as LF | src/cli/csv.cpp read_record; src/cli/cmd_import.cpp |
+| IMPORTSQL (comma/pipe/tab), MAP | existing; MAP is a stub (OI-075) | src/cli/cmd_importsql.cpp |
+| EXPORTSQL | stub | src/cli/cmd_importsql.cpp |
+| DDL schema_json_v1 (types C N F D L M I B Y T) | existing; the converters' write path (F-b) | src/cli/cmd_ddl.cpp |
+| pydottalk memo read | get_memo_text returns "" on failure; strict read = F-j, not built | bindings/pydottalk/src/module.cpp |
+| pydottalk memo write | NOT possible (set() stages into the 8-byte id slot) | src/xbase/record_view.cpp DbArea::set |
+| GEDCOM, vCard, GeoJSON, XLSX, Parquet, shapefile | none in the tree | grep over .cpp/.hpp/.py |
+
+Findings recorded while building M0 (not fixed; candidates for their own small lane):
+- An x64 APPEND BLANK leaves eight spaces in an 8-byte memo slot. Plain EXPORT writes it as
+  2314885530818453536 and LIST shows 23148855; expression readers return "" because the object does
+  not exist. read_memo_text_strict names it as a blank memo.
+- USE datadict/DDBASE (an x64 header beside a .dbt) creates an empty DDBASE.dtx beside a tracked
+  fixture.
+
+## 4. Roadmap
+
+| Step | What | Exit gate |
+| --- | --- | --- |
+| M0 | F-f EXPORT ... MEMO TEXT (DONE, PR 286); F-j strict pydottalk memo read | spec green on Linux and Windows |
+| Phase 0 | gates G1-G3 (F-l); tools/xfmt skeleton; FMTMAP/FMTSRC as x64 tables via DDL | G1-G3 measured on a live build |
+| M1 | CSV/TSV with memo text, both directions | fixture: long names (over 10, 128, 192/256 bytes), UTF-8, quotes, LF and CRLF, blank and unreadable memos, payloads around 64 KiB; publish-after-verify (F-i) |
+| M2 | JSON / NDJSON on the M1 fixture | written equivalence rule (F-d) passes both ways |
+| M3..M6 | SQLite, GeoJSON, vCard, GEDCOM 5.5.1, one milestone each | each with its own written rule |
+| later | the long list (XLSX, ODS, XML family, GPX/KML, GeoPackage, Parquet/Arrow, finance, library, health, logs, legacy) | not scheduled; Shapefile and GDAL excluded for now (F-c) |
+
+## 5. Name map (FMTMAP) and source store (FMTSRC), proposed x64 tables
+
+    FMTMAP: TABLE C(192), FIELD C(256), SRC_NAME M, LOGICAL C(256), TOKEN C(10),
+            FORMAT C(32), SUBFMT C(32), MEMOMODE C(8), SRCHASH C(64)
+    FMTSRC: SRCHASH C(64), FORMAT C(32), SRCNAME M, BYTES M
+
+Defined by a DDL schema_json_v1 file when Phase 0 starts, not by hand.
+
+## 6. Reviews and credits
+
+The plan was reviewed against the source three times on 2026-12-15 PT: Codex (four points, all
+verified in source), and two outside AIs whose authors were not named. Their texts, ASCII-normalized,
+and the first-draft review are kept outside the tree in the project files
+(data-formats/DATA_FORMAT_PLAN_REVIEW_V1.md, sections 6, 8 and 9).
+Libraries named for later milestones (nlohmann-json, sqlite3, pugixml, OpenXLSX, Apache Arrow,
+DuckDB, GDAL) get a credit line when, and only when, one is adopted.
