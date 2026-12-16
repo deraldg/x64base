@@ -47,7 +47,8 @@
 //   match counts and drops join rows. ERSATZ LIMIT is the display cap.
 //   Shipped since AIF-074 P1.3 and absent from this contract until 2026-08-28.
 //   REL SEEK (2026-12-15 PT) turns the keyed hop on or off (default ON): a hop on a
-//   numeric child key seeks the child's index tag for that field instead of reading
+//   numeric or character child key (character since the 2026-12-15 ruling) seeks the
+//   child's index tag for that field instead of reading
 //   the child from the top, with the scan's answer (same records, record order).
 //   OFF restores the scan everywhere. MIN <n> scans children under n rows. STATUS
 //   reports the setting and how many hops seeked, scanned and fell back.
@@ -112,7 +113,7 @@ static void rel_usage() {
         << "  REL CLEAR <parent>|ALL                   # alias of SET RELATIONS CLEAR\n"
         << "  REL SCANLIMIT [<n>]                      # records scanned PER HOP -- caps what is FOUND\n"
         << "                                           # (for a shorter SCREEN, use ERSATZ LIMIT)\n"
-        << "  REL SEEK [ON|OFF|STATUS|MIN <n>]         # keyed hop on numeric keys (default ON)\n";
+        << "  REL SEEK [ON|OFF|STATUS|MIN <n>]         # keyed hop, numeric + character keys (default ON)\n";
 }
 
 static std::string up(std::string s) { return textio::up(std::move(s)); }
@@ -222,7 +223,7 @@ void cmd_REL(xbase::DbArea& area, std::istringstream& in) {
             relations_api::set_hop_seek(tok == "ON");
             relations_api::reset_hop_stats();
             std::cout << "REL: keyed hop " << tok
-                      << (tok == "ON" ? " -- numeric child keys seek their index tag; the rest scan.\n"
+                      << (tok == "ON" ? " -- numeric and character child keys seek their index tag; the rest scan.\n"
                                       : " -- every relation hop scans the child from the top.\n");
             return;
         }

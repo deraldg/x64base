@@ -40,7 +40,7 @@ bool scan_truncated() noexcept;
 std::size_t scan_limit() noexcept;
 
 // KEYED HOP (2026-12-15 PT; set_relations.cpp "THE KEYED HOP"). A relation
-// hop on a numeric child key seeks the child's index tag for that field and
+// hop on a numeric or character child key seeks the child's index tag for that field and
 // keeps the scan's answer (same records, record-number order); anything the
 // index cannot answer falls back to the scan. CLI: REL SEEK ON|OFF|MIN <n>|STATUS.
 void set_hop_seek(bool on) noexcept;

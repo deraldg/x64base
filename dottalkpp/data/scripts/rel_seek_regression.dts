@@ -15,18 +15,22 @@
 * answered differently from the scan goes red even if both are plausible.
 *
 * WHAT IS GRADED (RelSeekV1):
-*   1. Ten true markers (RSK_), below.
+*   1. Eleven true markers (RSK_), below.
 *   2. The REL ENUM block under SEEK ON equals the block under SEEK OFF, line for
 *      line, and holds exactly the rows the fixture says.
 *   3. REL SEEK STATUS lines, exactly: the ON arms seeked (not scanned), the OFF
-*      arms scanned, the character-key arm scanned, the MIN arm scanned.
+*      arms scanned, the leading-blank character arm scanned, the MIN arm scanned;
+*      the character-key arm seeked (owner ruling 2026-12-15 PT: seek C keys too).
 *
 * FIXTURE (SANDBOX, erased at both ends)
 *   RSKCHD  200 rows: K N(6,0) = INT((RECNO()+1)/2), so keys 1..100 each twice
 *           (records 2k-1 and 2k); K2 N(4,0) = MOD(RECNO(),2); CODE C(6) = "C"+K.
 *           Record 3 (key 2, first copy) and records 9, 10 (both copies of
-*           key 5) are DELETED. Tags K and CODE, LMDB built.
-*   RSKPAR  6 rows: PK N(6,0), PK2 N(4,0), PKC C(8), PCODE C(6).
+*           key 5) are DELETED. CODE2 C(6) = CODE except record 19 = "  C10"
+*           (a leading blank). Record 13 CODE = "C7" + CHR(9) (a TRAILING tab:
+*           the scan trims it, so the seek must find it too). Tags K, CODE and
+*           CODE2, LMDB built.
+*   RSKPAR  6 rows: PK N(6,0), PK2 N(4,0), PKC C(8), PCODE C(6), PCODE2 C(6).
 *           1: PK 2         -> record 4 (the live copy; 3 is deleted)
 *           2: PK 5         -> no live match: the child goes to the top (1)
 *           3: PK 150       -> absent: top (1)
@@ -50,13 +54,18 @@ ERASE RSKCHD CONFIRM
 ERASE RSKPAR CONFIRM
 
 SELECT 0
-CREATE X64 RSKCHD (K N(6,0), K2 N(4,0), CODE C(6))
+CREATE X64 RSKCHD (K N(6,0), K2 N(4,0), CODE C(6), CODE2 C(6))
 APPEND MANY 200
 SCAN
 REPLACE K WITH INT((RECNO()+1)/2)
 REPLACE K2 WITH MOD(RECNO(),2)
 REPLACE CODE WITH "C" + LTRIM(STR(INT((RECNO()+1)/2)))
+REPLACE CODE2 WITH "C" + LTRIM(STR(INT((RECNO()+1)/2)))
 ENDSCAN
+GO 19
+REPLACE CODE2 WITH "  C10"
+GO 13
+REPLACE CODE WITH "C7" + CHR(9)
 GO 3
 DELETE
 GO 9
@@ -66,11 +75,12 @@ DELETE
 CDX CREATE
 CDX ADDTAG K
 CDX ADDTAG CODE
+CDX ADDTAG CODE2
 BUILDLMDB CLEAN YES
 CLOSE ALL
 
 SELECT 0
-CREATE X64 RSKPAR (PK N(6,0), PK2 N(4,0), PKC C(8), PCODE C(6))
+CREATE X64 RSKPAR (PK N(6,0), PK2 N(4,0), PKC C(8), PCODE C(6), PCODE2 C(6))
 APPEND MANY 6
 GO 1
 REPLACE PK WITH 2
@@ -82,6 +92,7 @@ GO 4
 REPLACE PK WITH 7
 REPLACE PK2 WITH 0
 REPLACE PCODE WITH "C7"
+REPLACE PCODE2 WITH "C10"
 GO 5
 REPLACE PKC WITH "  7.00"
 CLOSE ALL
@@ -222,7 +233,9 @@ SELECT 1
 REL CLEAR ALL
 ? "RSK_T7_two_field_relation:" + ($onm = 14 .AND. $offm = 14)
 
-* ---- character child key: stays on the scan (no ruling yet) ------------------
+* ---- character child key: seeked (owner ruling 2026-12-15 PT), same answer ---
+* Record 13 holds "C7" + a trailing tab, record 14 "C7". The scan trims, so 13
+* is the first match, and the seek must land there too.
 REL ADD RSKPAR RSKCHD ON PCODE TO CODE
 REL SEEK ON
 GO 4
@@ -231,8 +244,35 @@ SELECT 2
 VAR onx = RECNO()
 SELECT 1
 REL SEEK STATUS
+REL SEEK OFF
+GO 4
+REL REFRESH
+SELECT 2
+VAR offx = RECNO()
+SELECT 1
 REL CLEAR ALL
-? "RSK_T8_char_key_scanned_same_answer:" + ($onx = 13)
+? "RSK_T8_char_key_seeked_same_answer:" + ($onx = 13 .AND. $offx = 13)
+
+* ---- a character tag holding a value with a LEADING BLANK is scanned ---------
+* Record 19 holds "  C10" in CODE2 and record 20 holds "C10". The scan trims, so
+* record 19 is the first match; a key lookup for "C10" would land on 20. The
+* keyed hop must see the leading-blank key in the tag and scan instead.
+REL ADD RSKPAR RSKCHD ON PCODE2 TO CODE2
+REL SEEK ON
+GO 4
+REL REFRESH
+SELECT 2
+VAR onb = RECNO()
+SELECT 1
+REL SEEK STATUS
+REL SEEK OFF
+GO 4
+REL REFRESH
+SELECT 2
+VAR offb = RECNO()
+SELECT 1
+REL CLEAR ALL
+? "RSK_T8B_leading_blank_tag_scanned_same_answer:" + ($onb = 19 .AND. $offb = 19)
 
 * ---- a child under REL SEEK MIN is scanned -----------------------------------
 REL ADD RSKPAR RSKCHD ON PK TO K
