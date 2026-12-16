@@ -1,0 +1,1636 @@
+{
+  "source": "sqlite/s4style_erp.sqlite",
+  "source_sha256": "b22d10f5c3c07b2609e1961196f1c78c185d3f404421d2fa2b403ea5ce362f55",
+  "generator": {
+    "generator": "generate_s4style.py",
+    "generator_version": "1.0",
+    "seed": "3250",
+    "sf": "0.01",
+    "sqlite_version": "3.50.4",
+    "year": "2025"
+  },
+  "tables": {
+    "T001": {
+      "rows": 1,
+      "module": "ORG",
+      "kind": "config",
+      "primary_key": [
+        "BUKRS"
+      ],
+      "foreign_keys": [],
+      "tags": [
+        "BUKRS"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "3330112347e199cc6dd147da7f2474a16722ae66ce55110f418e9bfa9099f276"
+    },
+    "T001W": {
+      "rows": 2,
+      "module": "ORG",
+      "kind": "config",
+      "primary_key": [
+        "WERKS"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "BUKRS"
+          ],
+          "parent": "T001",
+          "to": [
+            "BUKRS"
+          ]
+        }
+      ],
+      "tags": [
+        "WERKS",
+        "BUKRS"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "394c7c3e7bfbe06d2e2910284e00ea724ad8ff5b2c6c5b982b87b55c7ddad42b"
+    },
+    "T001L": {
+      "rows": 4,
+      "module": "ORG",
+      "kind": "config",
+      "primary_key": [
+        "WERKS",
+        "LGORT"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "WERKS"
+          ],
+          "parent": "T001W",
+          "to": [
+            "WERKS"
+          ]
+        }
+      ],
+      "tags": [
+        "WERKS"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "ba55bce2391f2fd90c449fa6f70cc767810771b7b4cb67522e05e9ea8f829fa0"
+    },
+    "TVKO": {
+      "rows": 1,
+      "module": "ORG",
+      "kind": "config",
+      "primary_key": [
+        "VKORG"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "BUKRS"
+          ],
+          "parent": "T001",
+          "to": [
+            "BUKRS"
+          ]
+        }
+      ],
+      "tags": [
+        "VKORG",
+        "BUKRS"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "e9cf4be62feaa4709a30e3ec5a52cb9af9b849f2a2d01612f352beaf585793d0"
+    },
+    "BUT000": {
+      "rows": 30,
+      "module": "BP",
+      "kind": "master",
+      "primary_key": [
+        "PARTNER"
+      ],
+      "foreign_keys": [],
+      "tags": [
+        "PARTNER"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "8f0ae0b2ac65534fcda73c225d1bb078bbad2ced7e5e80a0b305f23f6d5718ff"
+    },
+    "KNA1": {
+      "rows": 20,
+      "module": "SD",
+      "kind": "master",
+      "primary_key": [
+        "KUNNR"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "KUNNR"
+          ],
+          "parent": "BUT000",
+          "to": [
+            "PARTNER"
+          ]
+        }
+      ],
+      "tags": [
+        "KUNNR"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "95806f3a9f4158412cb8570298d676b5b81d0b134c0e7d1e262239b8e5460004"
+    },
+    "KNB1": {
+      "rows": 20,
+      "module": "FI",
+      "kind": "master",
+      "primary_key": [
+        "KUNNR",
+        "BUKRS"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "KUNNR"
+          ],
+          "parent": "KNA1",
+          "to": [
+            "KUNNR"
+          ]
+        },
+        {
+          "from": [
+            "BUKRS"
+          ],
+          "parent": "T001",
+          "to": [
+            "BUKRS"
+          ]
+        }
+      ],
+      "tags": [
+        "KUNNR",
+        "BUKRS"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "84df313cbf15cc70b707e8aed67b52787119ba141f4ff273a6cdb53bb7459ee1"
+    },
+    "KNVV": {
+      "rows": 20,
+      "module": "SD",
+      "kind": "master",
+      "primary_key": [
+        "KUNNR",
+        "VKORG",
+        "VTWEG",
+        "SPART"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "KUNNR"
+          ],
+          "parent": "KNA1",
+          "to": [
+            "KUNNR"
+          ]
+        },
+        {
+          "from": [
+            "VKORG"
+          ],
+          "parent": "TVKO",
+          "to": [
+            "VKORG"
+          ]
+        }
+      ],
+      "tags": [
+        "KUNNR",
+        "VKORG"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "8f44f34e818400558637b34fbc0eaedbda304618130d98a793cd79eaf427852f"
+    },
+    "LFA1": {
+      "rows": 10,
+      "module": "MM",
+      "kind": "master",
+      "primary_key": [
+        "LIFNR"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "LIFNR"
+          ],
+          "parent": "BUT000",
+          "to": [
+            "PARTNER"
+          ]
+        }
+      ],
+      "tags": [
+        "LIFNR"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "433e9c112f0960e9077c31f02e2ecaab42a9e697ce0d23bb5ffeae312c86d1c9"
+    },
+    "LFB1": {
+      "rows": 10,
+      "module": "FI",
+      "kind": "master",
+      "primary_key": [
+        "LIFNR",
+        "BUKRS"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "LIFNR"
+          ],
+          "parent": "LFA1",
+          "to": [
+            "LIFNR"
+          ]
+        },
+        {
+          "from": [
+            "BUKRS"
+          ],
+          "parent": "T001",
+          "to": [
+            "BUKRS"
+          ]
+        }
+      ],
+      "tags": [
+        "LIFNR",
+        "BUKRS"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "a18ccaac191e62233c5da8a44daacd445b73ccddfd3312438ca09024e7470c48"
+    },
+    "LFM1": {
+      "rows": 10,
+      "module": "MM",
+      "kind": "master",
+      "primary_key": [
+        "LIFNR",
+        "EKORG"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "LIFNR"
+          ],
+          "parent": "LFA1",
+          "to": [
+            "LIFNR"
+          ]
+        }
+      ],
+      "tags": [
+        "LIFNR"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "cb68b937125c1bd01612c8455396846264c0f74b7a6fd072f491ebeb3dd70a64"
+    },
+    "MARA": {
+      "rows": 50,
+      "module": "MM",
+      "kind": "master",
+      "primary_key": [
+        "MATNR"
+      ],
+      "foreign_keys": [],
+      "tags": [
+        "MATNR"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "1db6d4be9a3a4f14f3ac77e19823e56b3e152a71d57ef5f363d7a936c0d7755f"
+    },
+    "MAKT": {
+      "rows": 50,
+      "module": "MM",
+      "kind": "master",
+      "primary_key": [
+        "MATNR",
+        "SPRAS"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "MATNR"
+          ],
+          "parent": "MARA",
+          "to": [
+            "MATNR"
+          ]
+        }
+      ],
+      "tags": [
+        "MATNR"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "3113f200f167219f84c032d6576f7cdb6225b4fb787bebdcfd9fbfcb3a46d575"
+    },
+    "MARC": {
+      "rows": 100,
+      "module": "PP",
+      "kind": "master",
+      "primary_key": [
+        "MATNR",
+        "WERKS"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "MATNR"
+          ],
+          "parent": "MARA",
+          "to": [
+            "MATNR"
+          ]
+        },
+        {
+          "from": [
+            "WERKS"
+          ],
+          "parent": "T001W",
+          "to": [
+            "WERKS"
+          ]
+        }
+      ],
+      "tags": [
+        "MATNR",
+        "WERKS"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "ee64e8c2c4960475a2907ccad02d616e7de5913af788a3b1d08d22f870b8cdfa"
+    },
+    "MARD": {
+      "rows": 82,
+      "module": "MM",
+      "kind": "master",
+      "primary_key": [
+        "MATNR",
+        "WERKS",
+        "LGORT"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "MATNR",
+            "WERKS"
+          ],
+          "parent": "MARC",
+          "to": [
+            "MATNR",
+            "WERKS"
+          ]
+        },
+        {
+          "from": [
+            "WERKS",
+            "LGORT"
+          ],
+          "parent": "T001L",
+          "to": [
+            "WERKS",
+            "LGORT"
+          ]
+        }
+      ],
+      "tags": [
+        "MATNR",
+        "WERKS"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "1fa9252ee58252a3e03d11fc243964b631084357d1bb99745e898d395a0e444b"
+    },
+    "MBEW": {
+      "rows": 100,
+      "module": "FI",
+      "kind": "master",
+      "primary_key": [
+        "MATNR",
+        "BWKEY"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "MATNR"
+          ],
+          "parent": "MARA",
+          "to": [
+            "MATNR"
+          ]
+        }
+      ],
+      "tags": [
+        "MATNR"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "632bfe7d3d0fbd59ac0400324a5b02b3ab7da06ba803333d94a0a0002dbb1f3e"
+    },
+    "SKA1": {
+      "rows": 19,
+      "module": "FI",
+      "kind": "master",
+      "primary_key": [
+        "KTOPL",
+        "SAKNR"
+      ],
+      "foreign_keys": [],
+      "tags": [
+        "KTOPL"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "391becd2c027e6d1633817b8810035dd83230f53fba3d59df65c24cdf8544961"
+    },
+    "SKAT": {
+      "rows": 19,
+      "module": "FI",
+      "kind": "master",
+      "primary_key": [
+        "SPRAS",
+        "KTOPL",
+        "SAKNR"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "KTOPL",
+            "SAKNR"
+          ],
+          "parent": "SKA1",
+          "to": [
+            "KTOPL",
+            "SAKNR"
+          ]
+        }
+      ],
+      "tags": [
+        "SPRAS",
+        "KTOPL"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "ab37eb37f43c5319db7b3f2fb7d9b6cb0142dff3b29ca52b68f61f826454c4bb"
+    },
+    "SKB1": {
+      "rows": 19,
+      "module": "FI",
+      "kind": "master",
+      "primary_key": [
+        "BUKRS",
+        "SAKNR"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "BUKRS"
+          ],
+          "parent": "T001",
+          "to": [
+            "BUKRS"
+          ]
+        }
+      ],
+      "tags": [
+        "BUKRS"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "491fb9f554ae9060f21ca9bf8ec0b4aeec218b6685f10205c2adbcbcc7fa7715"
+    },
+    "CSKS": {
+      "rows": 12,
+      "module": "CO",
+      "kind": "master",
+      "primary_key": [
+        "KOKRS",
+        "KOSTL"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "BUKRS"
+          ],
+          "parent": "T001",
+          "to": [
+            "BUKRS"
+          ]
+        }
+      ],
+      "tags": [
+        "KOKRS",
+        "BUKRS"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "12cd10b1bb2146616e9cbfb54aa2f06d167f4af00a59fafa1c0e893a179cd7e1"
+    },
+    "CRHD": {
+      "rows": 8,
+      "module": "PP",
+      "kind": "master",
+      "primary_key": [
+        "ARBPL",
+        "WERKS"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "WERKS"
+          ],
+          "parent": "T001W",
+          "to": [
+            "WERKS"
+          ]
+        }
+      ],
+      "tags": [
+        "ARBPL",
+        "WERKS"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "9b11cb08cb2ff9d018bf097ddc930dfb688800fb665f73cdf09619de1182d53f"
+    },
+    "STKO": {
+      "rows": 30,
+      "module": "PP",
+      "kind": "master",
+      "primary_key": [
+        "STLNR"
+      ],
+      "foreign_keys": [],
+      "tags": [
+        "STLNR"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "16bb2f7ad83a11b766fa12e989282d9820c8ecce22984a84b2582d73a43fea0c"
+    },
+    "MAST": {
+      "rows": 30,
+      "module": "PP",
+      "kind": "master",
+      "primary_key": [
+        "MATNR",
+        "WERKS",
+        "STLAN",
+        "STLNR",
+        "STLAL"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "MATNR",
+            "WERKS"
+          ],
+          "parent": "MARC",
+          "to": [
+            "MATNR",
+            "WERKS"
+          ]
+        },
+        {
+          "from": [
+            "STLNR"
+          ],
+          "parent": "STKO",
+          "to": [
+            "STLNR"
+          ]
+        }
+      ],
+      "tags": [
+        "MATNR",
+        "STLNR"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "816c52b5830054de316b0693ff809a067511330812e3e3dd9c47a097ab306d3b"
+    },
+    "STPO": {
+      "rows": 116,
+      "module": "PP",
+      "kind": "master",
+      "primary_key": [
+        "STLNR",
+        "POSNR"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "STLNR"
+          ],
+          "parent": "STKO",
+          "to": [
+            "STLNR"
+          ]
+        },
+        {
+          "from": [
+            "IDNRK"
+          ],
+          "parent": "MARA",
+          "to": [
+            "MATNR"
+          ]
+        }
+      ],
+      "tags": [
+        "STLNR",
+        "IDNRK"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "5a49f20cc7918fc9980fdf3cd9dac4f8f1f48a9de91515bc5d084360171478d4"
+    },
+    "PLKO": {
+      "rows": 30,
+      "module": "PP",
+      "kind": "master",
+      "primary_key": [
+        "PLNNR"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "WERKS"
+          ],
+          "parent": "T001W",
+          "to": [
+            "WERKS"
+          ]
+        }
+      ],
+      "tags": [
+        "PLNNR",
+        "WERKS"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "903a88bc3c5c86cb93cfb61147e5c3ac51106ea6e0724cb6f7cf47e3e1c84e7f"
+    },
+    "MAPL": {
+      "rows": 30,
+      "module": "PP",
+      "kind": "master",
+      "primary_key": [
+        "MATNR",
+        "WERKS",
+        "PLNTY",
+        "PLNNR",
+        "PLNAL"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "MATNR",
+            "WERKS"
+          ],
+          "parent": "MARC",
+          "to": [
+            "MATNR",
+            "WERKS"
+          ]
+        },
+        {
+          "from": [
+            "PLNNR"
+          ],
+          "parent": "PLKO",
+          "to": [
+            "PLNNR"
+          ]
+        }
+      ],
+      "tags": [
+        "MATNR",
+        "PLNNR"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "c2f5ae85e168b4c67ffd65b58cc20ff9177a8478c82f9c8d1530aa2f548e9081"
+    },
+    "PLPO": {
+      "rows": 91,
+      "module": "PP",
+      "kind": "master",
+      "primary_key": [
+        "PLNNR",
+        "VORNR"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "PLNNR"
+          ],
+          "parent": "PLKO",
+          "to": [
+            "PLNNR"
+          ]
+        },
+        {
+          "from": [
+            "ARBPL",
+            "WERKS"
+          ],
+          "parent": "CRHD",
+          "to": [
+            "ARBPL",
+            "WERKS"
+          ]
+        }
+      ],
+      "tags": [
+        "PLNNR",
+        "ARBPL"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "1b5470365450bb9dfe811fba8eb985f45da01e71c5e997117408cb92756f213d"
+    },
+    "EINA": {
+      "rows": 40,
+      "module": "MM",
+      "kind": "master",
+      "primary_key": [
+        "INFNR"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "MATNR"
+          ],
+          "parent": "MARA",
+          "to": [
+            "MATNR"
+          ]
+        },
+        {
+          "from": [
+            "LIFNR"
+          ],
+          "parent": "LFA1",
+          "to": [
+            "LIFNR"
+          ]
+        }
+      ],
+      "tags": [
+        "INFNR",
+        "MATNR",
+        "LIFNR"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "287ee57dd755f2d9371d60ce330825563cdc09f27d5b713b2680914da1e198d6"
+    },
+    "EINE": {
+      "rows": 80,
+      "module": "MM",
+      "kind": "master",
+      "primary_key": [
+        "INFNR",
+        "EKORG",
+        "WERKS"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "INFNR"
+          ],
+          "parent": "EINA",
+          "to": [
+            "INFNR"
+          ]
+        }
+      ],
+      "tags": [
+        "INFNR"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "1909db6af2bcc03a25b43c23346bebb13f0b4ca624b2830e0af0eae616f63019"
+    },
+    "KONH": {
+      "rows": 23,
+      "module": "SD",
+      "kind": "master",
+      "primary_key": [
+        "KNUMH"
+      ],
+      "foreign_keys": [],
+      "tags": [
+        "KNUMH"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "212906cc4f5400731bc0278a87ee5d552114c0924638317b9ade0d8f99a003cb"
+    },
+    "KONP": {
+      "rows": 23,
+      "module": "SD",
+      "kind": "master",
+      "primary_key": [
+        "KNUMH",
+        "KOPOS"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "KNUMH"
+          ],
+          "parent": "KONH",
+          "to": [
+            "KNUMH"
+          ]
+        }
+      ],
+      "tags": [
+        "KNUMH"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "1db86793d4855f60eba7d93820e95c323180c8d5b1030db96088fb45aecddc98"
+    },
+    "VBAK": {
+      "rows": 500,
+      "module": "SD",
+      "kind": "transaction",
+      "primary_key": [
+        "VBELN"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "KUNNR"
+          ],
+          "parent": "KNA1",
+          "to": [
+            "KUNNR"
+          ]
+        },
+        {
+          "from": [
+            "VKORG"
+          ],
+          "parent": "TVKO",
+          "to": [
+            "VKORG"
+          ]
+        }
+      ],
+      "tags": [
+        "VBELN",
+        "KUNNR",
+        "VKORG"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "c31623e00dd19dd76bca4fc1e39ae83d008713bcefc5f3205f0f6f09dc8f1158"
+    },
+    "VBAP": {
+      "rows": 1659,
+      "module": "SD",
+      "kind": "transaction",
+      "primary_key": [
+        "VBELN",
+        "POSNR"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "VBELN"
+          ],
+          "parent": "VBAK",
+          "to": [
+            "VBELN"
+          ]
+        },
+        {
+          "from": [
+            "MATNR"
+          ],
+          "parent": "MARA",
+          "to": [
+            "MATNR"
+          ]
+        },
+        {
+          "from": [
+            "WERKS"
+          ],
+          "parent": "T001W",
+          "to": [
+            "WERKS"
+          ]
+        }
+      ],
+      "tags": [
+        "VBELN",
+        "MATNR",
+        "WERKS"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "ada1b651dc8bec4c6cdb30906fcb0bd8302a567da466c9f53709d2b6c8a87cc0"
+    },
+    "VBEP": {
+      "rows": 1659,
+      "module": "SD",
+      "kind": "transaction",
+      "primary_key": [
+        "VBELN",
+        "POSNR",
+        "ETENR"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "VBELN",
+            "POSNR"
+          ],
+          "parent": "VBAP",
+          "to": [
+            "VBELN",
+            "POSNR"
+          ]
+        }
+      ],
+      "tags": [
+        "VBELN"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "9b63a6f546ed1400969787a2f0d632384928583228c972d2e1fa4965c5eac30b"
+    },
+    "LIKP": {
+      "rows": 490,
+      "module": "LE",
+      "kind": "transaction",
+      "primary_key": [
+        "VBELN"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "KUNNR"
+          ],
+          "parent": "KNA1",
+          "to": [
+            "KUNNR"
+          ]
+        }
+      ],
+      "tags": [
+        "VBELN",
+        "KUNNR"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "217ce55e10c6f6fc4a71f9c1ed77dedee69ada1941b2ac2e0a93dd769576f7e7"
+    },
+    "LIPS": {
+      "rows": 1598,
+      "module": "LE",
+      "kind": "transaction",
+      "primary_key": [
+        "VBELN",
+        "POSNR"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "VBELN"
+          ],
+          "parent": "LIKP",
+          "to": [
+            "VBELN"
+          ]
+        },
+        {
+          "from": [
+            "VGBEL",
+            "VGPOS"
+          ],
+          "parent": "VBAP",
+          "to": [
+            "VBELN",
+            "POSNR"
+          ]
+        }
+      ],
+      "tags": [
+        "VBELN",
+        "VGBEL"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "93537239150a5bb0210cb774c5b2873ce72e5dadb4d5bd28274e758e02ad6938"
+    },
+    "VBRK": {
+      "rows": 489,
+      "module": "SD",
+      "kind": "transaction",
+      "primary_key": [
+        "VBELN"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "KUNRG"
+          ],
+          "parent": "KNA1",
+          "to": [
+            "KUNNR"
+          ]
+        }
+      ],
+      "tags": [
+        "VBELN",
+        "KUNRG"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "aafcd42811dee8808b9aff10fef00c3b086d7ce9afe06a56039e0e6c11f14c51"
+    },
+    "VBRP": {
+      "rows": 1595,
+      "module": "SD",
+      "kind": "transaction",
+      "primary_key": [
+        "VBELN",
+        "POSNR"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "VBELN"
+          ],
+          "parent": "VBRK",
+          "to": [
+            "VBELN"
+          ]
+        },
+        {
+          "from": [
+            "VGBEL",
+            "VGPOS"
+          ],
+          "parent": "LIPS",
+          "to": [
+            "VBELN",
+            "POSNR"
+          ]
+        },
+        {
+          "from": [
+            "AUBEL",
+            "AUPOS"
+          ],
+          "parent": "VBAP",
+          "to": [
+            "VBELN",
+            "POSNR"
+          ]
+        }
+      ],
+      "tags": [
+        "VBELN",
+        "VGBEL",
+        "AUBEL"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "f5bd9ad5ac9844dc926e8fa76c0a4e2be16a5a0b4c6c4d4841782fd6d5e4d33f"
+    },
+    "VBFA": {
+      "rows": 4791,
+      "module": "SD",
+      "kind": "transaction",
+      "primary_key": [
+        "VBELV",
+        "POSNV",
+        "VBELN",
+        "POSNN"
+      ],
+      "foreign_keys": [],
+      "tags": [
+        "VBELV"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "a55d867dbc8e5222444a88a8a0f5a5ef3bc483868e1fa2de1a922aa91b8b9c35"
+    },
+    "EBAN": {
+      "rows": 269,
+      "module": "MM",
+      "kind": "transaction",
+      "primary_key": [
+        "BANFN",
+        "BNFPO"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "MATNR"
+          ],
+          "parent": "MARA",
+          "to": [
+            "MATNR"
+          ]
+        }
+      ],
+      "tags": [
+        "BANFN",
+        "MATNR"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "ad2c4c9e1d4f5e6d0b2ad52ef0b0ea07ce43d39b47ce3c00eb7e94a18b662085"
+    },
+    "EKKO": {
+      "rows": 319,
+      "module": "MM",
+      "kind": "transaction",
+      "primary_key": [
+        "EBELN"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "LIFNR"
+          ],
+          "parent": "LFA1",
+          "to": [
+            "LIFNR"
+          ]
+        },
+        {
+          "from": [
+            "BUKRS"
+          ],
+          "parent": "T001",
+          "to": [
+            "BUKRS"
+          ]
+        }
+      ],
+      "tags": [
+        "EBELN",
+        "LIFNR",
+        "BUKRS"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "29d2a369da15059ac507d8391f210d45262ac6b9561722d1602598f59cad5d1b"
+    },
+    "EKPO": {
+      "rows": 351,
+      "module": "MM",
+      "kind": "transaction",
+      "primary_key": [
+        "EBELN",
+        "EBELP"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "EBELN"
+          ],
+          "parent": "EKKO",
+          "to": [
+            "EBELN"
+          ]
+        },
+        {
+          "from": [
+            "MATNR"
+          ],
+          "parent": "MARA",
+          "to": [
+            "MATNR"
+          ]
+        }
+      ],
+      "tags": [
+        "EBELN",
+        "MATNR"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "749c31f22e8d6905b3768fb794baddc6ac3b6e983b3136809115d268dc61f100"
+    },
+    "EKET": {
+      "rows": 351,
+      "module": "MM",
+      "kind": "transaction",
+      "primary_key": [
+        "EBELN",
+        "EBELP",
+        "ETENR"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "EBELN",
+            "EBELP"
+          ],
+          "parent": "EKPO",
+          "to": [
+            "EBELN",
+            "EBELP"
+          ]
+        }
+      ],
+      "tags": [
+        "EBELN"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "868bb178dd57d0f4ada53936f65e2906d6c5d11a56786503842c24dede8beff5"
+    },
+    "RBKP": {
+      "rows": 306,
+      "module": "MM",
+      "kind": "transaction",
+      "primary_key": [
+        "BELNR",
+        "GJAHR"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "LIFNR"
+          ],
+          "parent": "LFA1",
+          "to": [
+            "LIFNR"
+          ]
+        }
+      ],
+      "tags": [
+        "BELNR",
+        "LIFNR"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "5e428b6e00b05f63d69a875b24970b70caff1a4edf4b5b5ad0b532cd4cd2bfb4"
+    },
+    "RSEG": {
+      "rows": 337,
+      "module": "MM",
+      "kind": "transaction",
+      "primary_key": [
+        "BELNR",
+        "GJAHR",
+        "BUZEI"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "BELNR",
+            "GJAHR"
+          ],
+          "parent": "RBKP",
+          "to": [
+            "BELNR",
+            "GJAHR"
+          ]
+        },
+        {
+          "from": [
+            "EBELN",
+            "EBELP"
+          ],
+          "parent": "EKPO",
+          "to": [
+            "EBELN",
+            "EBELP"
+          ]
+        }
+      ],
+      "tags": [
+        "BELNR",
+        "EBELN"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "c1b2956b93b1bb4830fafd829a4860081c80342d8a3d5df21e38d55fe7e3a217"
+    },
+    "EKBE": {
+      "rows": 675,
+      "module": "MM",
+      "kind": "transaction",
+      "primary_key": [
+        "EBELN",
+        "EBELP",
+        "VGABE",
+        "GJAHR",
+        "BELNR",
+        "BUZEI"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "EBELN",
+            "EBELP"
+          ],
+          "parent": "EKPO",
+          "to": [
+            "EBELN",
+            "EBELP"
+          ]
+        }
+      ],
+      "tags": [
+        "EBELN"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "82930c2de4def9147c01852491c522a8bd27541e4b0c66849cd8c10cb69d3fd0"
+    },
+    "MATDOC": {
+      "rows": 4108,
+      "module": "MM",
+      "kind": "transaction",
+      "primary_key": [
+        "MBLNR",
+        "MJAHR",
+        "ZEILE"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "MATNR",
+            "WERKS",
+            "LGORT"
+          ],
+          "parent": "MARD",
+          "to": [
+            "MATNR",
+            "WERKS",
+            "LGORT"
+          ]
+        }
+      ],
+      "tags": [
+        "MBLNR",
+        "MATNR"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "7c7c5848d8684aa4cb26b4981aa095dec1de5155b6a17abd57538af9e8771c26"
+    },
+    "AUFK": {
+      "rows": 454,
+      "module": "PP",
+      "kind": "transaction",
+      "primary_key": [
+        "AUFNR"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "WERKS"
+          ],
+          "parent": "T001W",
+          "to": [
+            "WERKS"
+          ]
+        }
+      ],
+      "tags": [
+        "AUFNR",
+        "WERKS"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "e9c74880efa19e154b4445f5746d487ad3fff87b3f8536e0106c7442fb903a50"
+    },
+    "AFKO": {
+      "rows": 454,
+      "module": "PP",
+      "kind": "transaction",
+      "primary_key": [
+        "AUFNR"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "AUFNR"
+          ],
+          "parent": "AUFK",
+          "to": [
+            "AUFNR"
+          ]
+        },
+        {
+          "from": [
+            "PLNNR"
+          ],
+          "parent": "PLKO",
+          "to": [
+            "PLNNR"
+          ]
+        },
+        {
+          "from": [
+            "STLNR"
+          ],
+          "parent": "STKO",
+          "to": [
+            "STLNR"
+          ]
+        }
+      ],
+      "tags": [
+        "AUFNR",
+        "PLNNR",
+        "STLNR"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "e5a4d620746bfd40ae44695637f76028d4468ca9bd176acd104723b7f5bed53a"
+    },
+    "AFPO": {
+      "rows": 454,
+      "module": "PP",
+      "kind": "transaction",
+      "primary_key": [
+        "AUFNR",
+        "POSNR"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "AUFNR"
+          ],
+          "parent": "AFKO",
+          "to": [
+            "AUFNR"
+          ]
+        },
+        {
+          "from": [
+            "MATNR"
+          ],
+          "parent": "MARA",
+          "to": [
+            "MATNR"
+          ]
+        }
+      ],
+      "tags": [
+        "AUFNR",
+        "MATNR"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "ddab61881a5fd51bae0fc33a1d04443f44309b40876850cea22c4752f8053922"
+    },
+    "RESB": {
+      "rows": 1641,
+      "module": "PP",
+      "kind": "transaction",
+      "primary_key": [
+        "RSNUM",
+        "RSPOS",
+        "RSART"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "AUFNR"
+          ],
+          "parent": "AFKO",
+          "to": [
+            "AUFNR"
+          ]
+        },
+        {
+          "from": [
+            "MATNR"
+          ],
+          "parent": "MARA",
+          "to": [
+            "MATNR"
+          ]
+        }
+      ],
+      "tags": [
+        "RSNUM",
+        "AUFNR",
+        "MATNR"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "2df7b7dee443b7d275d55d8b4a07835939f222dc4647b9d31417dc6a5b93cf1d"
+    },
+    "AFVC": {
+      "rows": 1420,
+      "module": "PP",
+      "kind": "transaction",
+      "primary_key": [
+        "AUFPL",
+        "APLZL"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "AUFNR"
+          ],
+          "parent": "AFKO",
+          "to": [
+            "AUFNR"
+          ]
+        },
+        {
+          "from": [
+            "ARBPL",
+            "WERKS"
+          ],
+          "parent": "CRHD",
+          "to": [
+            "ARBPL",
+            "WERKS"
+          ]
+        }
+      ],
+      "tags": [
+        "AUFPL",
+        "AUFNR",
+        "ARBPL"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "116405a8ca58037c1bc2b63e422d126e33b18e07c7cf434240e055dd62c2fede"
+    },
+    "AFRU": {
+      "rows": 1404,
+      "module": "PP",
+      "kind": "transaction",
+      "primary_key": [
+        "RUECK",
+        "RMZHL"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "AUFNR"
+          ],
+          "parent": "AFKO",
+          "to": [
+            "AUFNR"
+          ]
+        }
+      ],
+      "tags": [
+        "RUECK",
+        "AUFNR"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "de6c86e2e8a78141ba9002105dd678aec56cfa985465e81761971aa0ab09c6ab"
+    },
+    "BKPF": {
+      "rows": 3234,
+      "module": "FI",
+      "kind": "transaction",
+      "primary_key": [
+        "BUKRS",
+        "BELNR",
+        "GJAHR"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "BUKRS"
+          ],
+          "parent": "T001",
+          "to": [
+            "BUKRS"
+          ]
+        }
+      ],
+      "tags": [
+        "BUKRS"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "e15748e9ec329937bc435f51b6aa251a0708fb0973e60a75085f825ef47d4be4"
+    },
+    "ACDOCA": {
+      "rows": 13746,
+      "module": "FI",
+      "kind": "transaction",
+      "primary_key": [
+        "RLDNR",
+        "RBUKRS",
+        "GJAHR",
+        "BELNR",
+        "DOCLN"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "RBUKRS",
+            "BELNR",
+            "GJAHR"
+          ],
+          "parent": "BKPF",
+          "to": [
+            "BUKRS",
+            "BELNR",
+            "GJAHR"
+          ]
+        },
+        {
+          "from": [
+            "RACCT"
+          ],
+          "parent": "SKA1",
+          "to": [
+            "SAKNR"
+          ]
+        }
+      ],
+      "tags": [
+        "RLDNR",
+        "RBUKRS",
+        "RACCT"
+      ],
+      "lmdb_mapsize_mib": 8,
+      "feed_sha256": "7faae79a886ca0d725e169cf1841d85fda015c50e4b839102d9d63ea8e72478d"
+    }
+  },
+  "feeds_sha256": "5f449e1e5da41690728a9b8540996aebfed14f548c2b49eae0690789c50eb6f8"
+}

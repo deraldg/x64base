@@ -1,0 +1,9 @@
+# generated per scale factor; rebuild with scripts/run_s4style.ps1
+sf*/sqlite/
+sf*/feed/
+sf*/schemas/
+sf*/dbf/
+sf*/indexes/
+sf*/lmdb/
+sf*/scripts/
+sf*/proofs/oracle_run.dts
