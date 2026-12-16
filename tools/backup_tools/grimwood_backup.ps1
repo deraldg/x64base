@@ -297,35 +297,6 @@ if (-not $SkipGitHub) {
     }
 }
 
-# --- 3b. GitHub-only material and the shipped index (AIF-190) -------------
-# A bundle keeps code history, not what lives only on GitHub: PR bodies with
-# their gate tables, comments, reviews, release pages and release files. The
-# export goes into github.zip; release files and PR detail are cached under
-# github_cache so a nightly run fetches only what is new. Runs BEFORE data.zip
-# so tonight's SHIPPED posts on the BBS are inside tonight's data.zip.
-if (-not $SkipGitHub) {
-    Invoke-Step 'github.zip (PRs, reviews, releases and their files)' {
-        $stage = Join-Path $runDir '_github'
-        $cache = Join-Path $LocalRoot 'github_cache'
-        $feed = 'D:\code\ccode\docs\reports\daily\shipped'
-        & $Python (Join-Path $PSScriptRoot 'github_export.py') --out $stage --cache $cache --shipped-out $feed 2>&1 |
-            ForEach-Object { Write-Log "  $_" }
-        $rc = $LASTEXITCODE
-        if (Test-Path -LiteralPath (Join-Path $stage 'github')) {
-            New-ZipFromDirectory (Join-Path $stage 'github') (Join-Path $runDir 'github.zip')
-        }
-        Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue
-        if ($rc -ne 0) { throw "github_export.py exited $rc" }
-    }
-    if (-not $SkipShippedBbs) {
-        Invoke-Step 'SHIPPED threads on the BBS' {
-            & $Python (Join-Path $PSScriptRoot 'shipped_bbs_index.py') --shipped 'D:\code\ccode\docs\reports\daily\shipped\shipped_latest.json' --member $BbsMember --post 2>&1 |
-                ForEach-Object { Write-Log "  $_" }
-            if ($LASTEXITCODE -ne 0) { throw "shipped_bbs_index.py exited $LASTEXITCODE" }
-        }
-    }
-}
-
 # --- 4. Runtime data and app state -----------------------------------------
 Invoke-Step 'data.zip (dottalkpp\data without rebuildable LMDB)' {
     $stage = Join-Path $runDir '_data'
