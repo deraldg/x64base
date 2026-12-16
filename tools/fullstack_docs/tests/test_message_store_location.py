@@ -9,6 +9,7 @@ Run: python -m unittest tools/fullstack_docs/tests/test_message_store_location.p
 """
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 import tempfile
@@ -18,11 +19,17 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO / "tools" / "fullstack_docs"))
 import message_inventory as mi  # noqa: E402
+import run_fullstack_tests as rft  # noqa: E402
 
 
 def git(cwd: Path, *args: str) -> None:
+    # A clean environment: under a pre-commit hook GIT_DIR/GIT_INDEX_FILE point at
+    # the real repository, and `git -C <tmp> init/commit` would act on THAT
+    # (2026-12-16: core.bare=true on Grimwood and a stray commit "x" on a lane).
+    env = dict(os.environ)
+    rft.scrub_hook_git_env(env)
     subprocess.run(["git", "-C", str(cwd), "-c", "user.email=t@t", "-c", "user.name=t", *args],
-                   check=True, capture_output=True)
+                   check=True, capture_output=True, env=env)
 
 
 def make_store(root: Path) -> Path:

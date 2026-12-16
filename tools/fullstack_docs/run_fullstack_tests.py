@@ -59,6 +59,46 @@ TESTS = HERE / "tests"
 LABEL = "fullstack-tests"
 
 
+# GIT VARIABLES A HOOK EXPORTS, AND WHY THE SUITE MUST NOT SEE THEM (2026-12-16).
+#
+# git runs pre-commit with GIT_DIR and GIT_INDEX_FILE exported so the hook's own
+# git calls find the repository. In a linked worktree GIT_DIR is the worktree's
+# gitdir (.git/worktrees/<name>). Every child process inherits them, so a test
+# that builds a scratch repository with `git -C <tmp> init/add/commit` does not
+# touch <tmp> at all: it re-initialises the REAL repository and commits into the
+# branch being committed. Measured on Grimwood 2026-12-16, a commit in worktree
+# labtalk-house-cs ran test_message_store_location.py from this suite, which
+#   - set core.bare=true in D:\code\ccode\.git\config (every script in the
+#     main checkout then stopped with "not a git work tree"), and
+#   - committed "x" (author t <t@t>, a README) onto that lane's branch, so the
+#     real commit failed with "cannot lock ref 'HEAD'" and had to be amended.
+# The suite runs in this process, so dropping the variables here covers every
+# test and every subprocess it starts. Tests are hermetic by contract: none
+# reads the hook's staged index.
+HOOK_GIT_ENV_VARS = (
+    "GIT_DIR",
+    "GIT_WORK_TREE",
+    "GIT_INDEX_FILE",
+    "GIT_COMMON_DIR",
+    "GIT_OBJECT_DIRECTORY",
+    "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+    "GIT_PREFIX",
+    "GIT_NAMESPACE",
+    "GIT_QUARANTINE_PATH",
+)
+
+
+def scrub_hook_git_env(env=None) -> list[str]:
+    """Remove the repository-locating git variables from env (default os.environ).
+
+    Returns the names removed, so the caller can say what it did."""
+    target = os.environ if env is None else env
+    removed = [k for k in HOOK_GIT_ENV_VARS if k in target]
+    for k in removed:
+        del target[k]
+    return removed
+
+
 def _venv312_python(repo: Path) -> Path | None:
     for rel in (".venv312/Scripts/python.exe", ".venv312/bin/python"):
         p = repo / rel
@@ -89,6 +129,7 @@ def _ensure_yaml_interpreter() -> int | None:
 
 
 def main() -> int:
+    scrub_hook_git_env()
     if not TESTS.is_dir():
         print(f"{LABEL}: skipped -- no {TESTS.relative_to(HERE.parent.parent)} directory")
         return 0
