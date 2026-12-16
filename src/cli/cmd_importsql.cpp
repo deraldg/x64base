@@ -27,6 +27,7 @@
 //   IMPORTSQL SCHEMA <file> [DELIM PIPE|TAB|COMMA]
 //   IMPORTSQL CREATE <file> TO <table> [DELIM PIPE|TAB|COMMA]
 //   IMPORTSQL FILE <file> TO <table> [DELIM PIPE|TAB|COMMA | FORMAT JSON|NDJSON] [NULL AS <token>]
+//   IMPORTSQL FILE <db> TO <table> FORMAT SQLITE TABLE <sqlite-table>
 //   IMPORTSQL MAP <subcommand> <mapfile>
 // notes:
 //   IMPORTSQL FILE TAKES THE TABLE FENCE ONCE, BEFORE THE FIRST ROW (OI-043,
@@ -132,6 +133,7 @@
 #include "cli/unique_registry.hpp"
 #include "textio.hpp"
 #include "workarea_util.hpp"
+#include "sqlite/sqlite_adapter.hpp"   // FORMAT SQLITE (AIF-206 M3 S3)
 #include <algorithm>
 #include <cctype>
 
@@ -150,6 +152,10 @@ namespace
     // worked; before this it judged only by a non-zero row count, so a load
     // that failed after one row reported DDL CREATE DBF: OK.
     bool g_importsql_last_file_ok = false;
+
+    // FORMAT SQLITE TABLE <name> (AIF-206 M3 S3): the SQLite table to read,
+    // set by parse_common_options for the command being parsed.
+    std::string g_sqlite_table;
 
     struct JsonTable;   // FORMAT JSON / NDJSON rows (defined with the reader below)
 
@@ -229,6 +235,7 @@ namespace
         case ',':  return "COMMA";
         case 'J':  return "JSON";
         case 'N':  return "NDJSON";
+        case 'Q':  return "SQLITE";
         default:   return std::string(1, delim);
         }
     }
@@ -556,7 +563,153 @@ namespace
         return true;
     }
 
-    bool is_json_format(char delim) { return delim == 'J' || delim == 'N'; }
+    // FORMAT SQLITE: A THIRD ROW READER (AIF-206 M3 S3, 2026-12-16 PT; owner-
+    // approved plan, rulings S-a..S-f). One SQLite table, read through a
+    // READ-ONLY connection (a path typo fails, it never creates a file), into
+    // the same text cells the JSON reader makes, so pass one, the gates and
+    // the one row writer are unchanged.
+    //   * Columns map to fields like JSON keys: the column name normalized as
+    //     a CSV header (Person ID -> PERSON_ID). A column that matches no
+    //     field is REFUSED; a field with no column is blank.
+    //   * INTEGER and REAL go in as their text (SQLite's own rendering of a
+    //     REAL), TEXT as its bytes; pass one then types each cell for its
+    //     field exactly as it types a CSV cell (an ISO date for D, 1/0 for L).
+    //   * A BLOB is refused (ruling S-b).
+    //   * NULL is NULL. Ruling S-c: into a field declared NULL it is stored
+    //     NULL; into any other field it is stored blank -- what an empty CSV
+    //     cell does -- and IMPORTSQL FILE prints the count.
+    //   * The rows are read in rowid order (SELECT * stepped one row at a
+    //     time; SQLite pages the file itself). The whole plan is held in
+    //     memory, as for JSON and CSV (pass one keeps every row).
+    bool load_sqlite_rows(const std::string& filePath, const std::string& table,
+                          const std::vector<xbase::FieldDef>* target,
+                          JsonTable& out, std::string& error)
+    {
+        namespace sq = dottalk::sqlite;
+        if (table.empty())
+        {
+            error = "FORMAT SQLITE needs TABLE <name>";
+            return false;
+        }
+        sq::SqliteDb db;
+        if (!sq::sqlite_open_mode(db, filePath, sq::OpenMode::ReadOnly, error))
+            return false;
+        struct Closer { sq::SqliteDb& d; ~Closer() { sq::sqlite_close(d); } } closer{db};
+
+        std::unordered_map<std::string, std::size_t> fieldOf;
+        if (target != nullptr)
+            for (std::size_t i = 0; i < target->size(); ++i)
+                fieldOf.emplace(normalize_field_name((*target)[i].name), i);
+
+        std::vector<std::size_t> colToCell;   // source column -> output cell
+        std::size_t width = 0;
+        bool headerDone = false;
+        std::size_t rowNo = 0;
+        out.header.clear();
+        out.rows.clear();
+        out.lines.clear();
+        std::string bad;
+        // Rowid order for a rowid table; a view or a WITHOUT ROWID table has
+        // no rowid, and is read in SQLite's own scan order.
+        std::string sql = "SELECT * FROM " + sq::sqlite_quote_ident(table);
+        {
+            std::string probe_err;
+            bool has_rowid = false;
+            sq::sqlite_query_typed(db, "SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = ?1 "
+                                       "AND sql NOT LIKE '%WITHOUT ROWID%'",
+                {sq::Cell::text_value(table)},
+                [&](const sq::TypedCols&, const sq::TypedRow&) { has_rowid = true; return false; },
+                probe_err);
+            if (has_rowid) sql += " ORDER BY rowid";
+        }
+        const bool ok = sq::sqlite_query_typed(db, sql, {},
+            [&](const sq::TypedCols& cols, const sq::TypedRow& row) -> bool {
+                if (!headerDone)
+                {
+                    headerDone = true;
+                    for (const auto& c : cols)
+                    {
+                        if (target == nullptr)
+                        {
+                            colToCell.push_back(out.header.size());
+                            out.header.push_back(c.name);
+                            continue;
+                        }
+                        auto it = fieldOf.find(normalize_field_name(c.name));
+                        if (it == fieldOf.end())
+                        {
+                            bad = "column '" + c.name + "' matches no field of the table";
+                            return false;
+                        }
+                        colToCell.push_back(it->second);
+                        width = std::max(width, it->second + 1);
+                    }
+                    if (target != nullptr)
+                        for (std::size_t i = 0; i < width; ++i)
+                            out.header.push_back((*target)[i].name);
+                }
+                ++rowNo;
+                std::vector<std::string> cells(out.header.size());
+                for (std::size_t c = 0; c < row.size(); ++c)
+                {
+                    const sq::Cell& v = row[c];
+                    if (v.kind == sq::CellKind::Blob)
+                    {
+                        bad = "row " + std::to_string(rowNo) + ", column '" + cols[c].name +
+                              "': BLOB values are refused (ruling S-b)";
+                        return false;
+                    }
+                    cells[colToCell[c]] = v.kind == sq::CellKind::Null ? kJsonNull : v.text;
+                }
+                out.rows.push_back(std::move(cells));
+                out.lines.push_back(rowNo);
+                return true;
+            }, error);
+        if (!bad.empty())
+        {
+            error = bad;
+            return false;
+        }
+        if (!ok)
+        {
+            if (error.find("no such table") != std::string::npos)
+                error = "no table named '" + table + "' in " + filePath;
+            return false;
+        }
+        if (!headerDone)
+        {
+            // An empty table still has columns: read them for the header.
+            std::vector<std::string> names;
+            sq::sqlite_query_typed(db, "SELECT name FROM pragma_table_info(?1) ORDER BY cid",
+                {sq::Cell::text_value(table)},
+                [&](const sq::TypedCols&, const sq::TypedRow& r) { names.push_back(r[0].text); return true; },
+                error);
+            if (names.empty())
+            {
+                error = "no table named '" + table + "' in " + filePath;
+                return false;
+            }
+            if (target == nullptr) out.header = names;
+            else
+                for (const auto& n : names)
+                {
+                    auto it = fieldOf.find(normalize_field_name(n));
+                    if (it == fieldOf.end())
+                    {
+                        error = "column '" + n + "' matches no field of the table";
+                        return false;
+                    }
+                    width = std::max(width, it->second + 1);
+                }
+            if (target != nullptr)
+                for (std::size_t i = 0; i < width; ++i)
+                    out.header.push_back((*target)[i].name);
+        }
+        error.clear();
+        return true;
+    }
+
+    bool is_json_format(char delim) { return delim == 'J' || delim == 'N' || delim == 'Q'; }
 
     // One feed over either reader: the header, then data rows as cells.
     struct RowFeed
@@ -818,7 +971,10 @@ namespace
             if (nullToken == nullptr)
                 nullToken = &kJsonNull;
             result.json = std::make_shared<JsonTable>();
-            if (!load_json_rows(filePath, delim == 'N', target, *result.json, result.jsonError))
+            const bool loaded = delim == 'Q'
+                ? load_sqlite_rows(filePath, g_sqlite_table, target, *result.json, result.jsonError)
+                : load_json_rows(filePath, delim == 'N', target, *result.json, result.jsonError);
+            if (!loaded)
             {
                 if (target == nullptr)   // IMPORTSQL FILE prints its own IMPORT: REFUSED
                     std::cout << delimiter_label(delim) << ": REFUSED -- " << result.jsonError << "\n";
@@ -934,6 +1090,7 @@ namespace
                               std::optional<std::string>* nullToken = nullptr)
     {
         char delim = '|';
+        g_sqlite_table.clear();
 
         std::string kw;
         while (iss >> kw)
@@ -958,6 +1115,21 @@ namespace
                 else if (f == "CSV") delim = ',';
                 else if (f == "PIPE") delim = '|';
                 else if (f == "TAB" || f == "TSV") delim = '\t';
+                else if (f == "SQLITE")
+                {
+                    // AIF-206 M3 S3: FORMAT SQLITE TABLE <name>.
+                    delim = 'Q';
+                    std::string tableKw;
+                    if (iss >> tableKw && normalize_field_name(tableKw) == "TABLE")
+                    {
+                        std::string name;
+                        iss >> name;
+                        if (name.size() >= 2 && (name.front() == '"' || name.front() == '\'') &&
+                            name.back() == name.front())
+                            name = name.substr(1, name.size() - 2);
+                        g_sqlite_table = name;
+                    }
+                }
             }
             else if (upperKw == "NULL" && nullToken != nullptr)
             {
@@ -1142,21 +1314,45 @@ namespace
             if (nullToken != nullptr)
             {
                 std::cout << "IMPORT: REFUSED\n";
-                std::cout << "  NULL AS is for delimited text; JSON writes null itself."
-                             " Nothing was imported.\n";
+                std::cout << "  NULL AS is for delimited text; " << delimiter_label(delim)
+                          << " writes null itself. Nothing was imported.\n";
                 return;
             }
             nullToken = &kJsonNull;
         }
 
-        const ValidateResult scan = run_profile_scan(filePath, delim, nullToken,
-                                                     is_json_format(delim) ? &area.fields() : nullptr);
+        ValidateResult scan = run_profile_scan(filePath, delim, nullToken,
+                                               is_json_format(delim) ? &area.fields() : nullptr);
 
         if (!scan.jsonError.empty())
         {
             std::cout << "IMPORT: REFUSED\n";
             std::cout << "  " << scan.jsonError << ". Nothing was imported.\n";
             return;
+        }
+
+        // FORMAT SQLITE, ruling S-c (AIF-206 M3): a SQLite NULL aimed at a
+        // field not declared NULL is stored blank, as an empty CSV cell is,
+        // and counted -- not refused as a JSON null is. SQLite has NULL in
+        // every column by default; refusing would make most real databases
+        // unloadable into a classic table.
+        if (delim == 'Q' && scan.json)
+        {
+            std::uint64_t blanked = 0;
+            const std::size_t nf = area.fields().size();
+            for (auto& row : scan.json->rows)
+                for (std::size_t c = 0; c < row.size() && c < nf; ++c)
+                    if (row[c] == kJsonNull && !area.fieldIsNullable(static_cast<int>(c + 1)))
+                    {
+                        row[c].clear();
+                        ++blanked;
+                    }
+            for (std::size_t c = 0; c < scan.nullTokenCells.size() && c < nf; ++c)
+                if (!area.fieldIsNullable(static_cast<int>(c + 1)))
+                    scan.nullTokenCells[c] = 0;
+            if (blanked > 0)
+                std::cout << "  NULL stored as blank: " << blanked
+                          << " (fields not declared NULL; ruling S-c)\n";
         }
 
         if (scan.headers.empty())
@@ -1621,6 +1817,7 @@ static void print_importsql_usage_contract()
         << "  IMPORTSQL SCHEMA <file> [DELIM PIPE|TAB|COMMA]\n"
         << "  IMPORTSQL CREATE <file> TO <table> [DELIM PIPE|TAB|COMMA]\n"
         << "  IMPORTSQL FILE <file> TO <table> [DELIM PIPE|TAB|COMMA | FORMAT JSON|NDJSON] [NULL AS <token>]\n"
+        << "  IMPORTSQL FILE <db> TO <table> FORMAT SQLITE TABLE <sqlite-table>\n"
         << "  IMPORTSQL MAP <subcommand> <mapfile>\n"
         << "Examples:\n"
         << "  IMPORTSQL PREVIEW data\\students.psv\n"
@@ -1631,6 +1828,9 @@ static void print_importsql_usage_contract()
         << "  - IMPORTSQL USAGE returns before file or table work.\n"
         << "  - PREVIEW/VALIDATE/SCHEMA read input files.\n"
         << "  - CREATE/FILE may create tables and import records.\n"
+        << "  - FORMAT SQLITE TABLE <t> reads one SQLite table read-only; columns map to\n"
+        << "    fields by name as JSON keys do; BLOB refused; NULL into a field not\n"
+        << "    declared NULL is stored blank and counted.\n"
         << "  - FORMAT JSON (one array of flat objects) or NDJSON (one object per line)\n"
         << "    maps keys to fields by name; an unknown key, a nested value, a value of\n"
         << "    the wrong JSON type and null into a non-NULL field are refused.\n"

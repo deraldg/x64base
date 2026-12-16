@@ -270,6 +270,7 @@ enum class RegressionValidator {
     DdlSeedCsvV1,         // 2026-12-16 DDL SEED CSV memo attach, honest failure, source_name, source sha256
     JsonRowsV1,           // 2026-12-16 IMPORTSQL/DDL SEED/EXPORT JSON and NDJSON rows (AIF-206 M2)
     SqliteSchemaV1,       // 2026-12-16 DDL SCHEMA FROM SQLITE (AIF-206 M3 S2)
+    SqliteImportV1,       // 2026-12-16 IMPORTSQL FORMAT SQLITE + DDL SEED SQLITE (AIF-206 M3 S3)
     CnxVdiskV1,          // 2026-12-08 DEV-43 F7: CNX on the vdisk
     CnxAddtagV1,         // 2026-12-08 DEV-43 F8: ADDTAG on a built container
     CnxSeekV1,           // 2026-12-08 DEV-43 s9: keyed SEEK/INDEXSEEK under CNX
@@ -421,7 +422,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 169> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 170> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -1730,6 +1731,15 @@ constexpr std::array<RegressionSpec, 169> kRegressionSpecs{{
         false,
         RegressionValidator::SqliteSchemaV1,
         false   // DDL reports on std::cout; markers are ? lines
+    },
+    {
+        "SQLITE_IMPORT",
+        "sqlite_import_regression.dts",
+        "IMPORTSQL FILE ... FORMAT SQLITE AND DDL CREATE ... SEED SQLITE (2026-12-16 PT, AIF-206 data formats lane M3 step S3; owner-approved plan with rulings S-a..S-f). A third row reader beside CSV and JSON: one SQLite table or view, opened READ-ONLY (a missing database is never created), read in rowid order (a view or WITHOUT ROWID table in SQLite's scan order) into the same text cells the JSON reader makes, so pass one (every cell typed for its field before any row is written), the field store and primary-key gates and the one row writer are unchanged. Columns map to fields by name, normalized as a CSV header (Person ID -> PERSON_ID); a column that matches no field is REFUSED (IMPORT skips an unknown CSV column; SQLite does not); a field with no column is blank. INTEGER and REAL go in as text (SQLite's own REAL rendering), TEXT as its bytes; a BLOB is refused (ruling S-b). NULL is NULL in a field declared NULL; ruling S-c: into any other field it is stored blank, as an empty CSV cell is, and counted ('NULL stored as blank: N'); NULL AS is refused with FORMAT SQLITE. DDL CREATE ... SEED SQLITE <db> TABLE <t> loads through it with removal on failure and load.json source{type SQLITE, table, sha256, bytes}. FOUND AND FIXED HERE: a SEED whose source file is missing left the empty new table behind (every SEED format); it is now removed. SqliteImportV1 grades three blocks by required lines and twelve true markers: SI-T1 DDL SCHEMA then SEED SQLITE loads 3 rows; SI_T2..T8 values (key from a quoted column name, UTF-8 and a quote, 12.50, ISO date and datetime, 1/0 booleans, a line break in a memo, NULL kept NULL in nullable fields, a comma kept); SI-T9 IMPORTSQL FILE from a VIEW into fields not declared NULL prints 'NULL stored as blank: 2'; SI_T10/T10B 3 rows and blanks, not NULLs; SI-T11 five refusals (BLOB value, a column with no field, an unknown table, a missing database, NULL AS) with SI_T11B; SI_T12 no refused table left and no database created. The fixture database is built in the script with SQLITE EXEC (no binary in the tree). Disposable files in dbf/sandbox/sqlimport removed with ERASE DIR at both ends; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::SqliteImportV1,
+        false   // IMPORTSQL and DDL report on std::cout; markers are ? lines
     },
     {
         "CNX_VDISK",
@@ -8411,6 +8421,69 @@ bool validate_sqlite_schema(const std::string& transcript)
     return true;
 }
 
+bool validate_sqlite_import(const std::string& transcript)
+{
+    static constexpr std::array<const char*, 5> kT1 = {{
+        "DDL SCHEMA: OK",
+        "Delimiter: SQLITE",
+        "IMPORT: OK",
+        "Rows imported: 3",
+        "seeded_rows = 3"
+    }};
+    static constexpr std::array<const char*, 3> kT9 = {{
+        "NULL stored as blank: 2 (fields not declared NULL; ruling S-c)",
+        "IMPORT: OK",
+        "Rows imported: 3"
+    }};
+    static constexpr std::array<const char*, 6> kT11 = {{
+        "row 1, column 'notes': BLOB values are refused (ruling S-b). Nothing was imported.",
+        "column 'shoe' matches no field of the table. Nothing was imported.",
+        "DDL CREATE DBF: SEED SQLITE TABLE has_blob import did not finish (IMPORT: OK not reached); the new table was removed.",
+        "DDL CREATE DBF: SEED SQLITE TABLE extra import did not finish (IMPORT: OK not reached); the new table was removed.",
+        "DDL CREATE DBF: SEED SQLITE TABLE nope import did not finish (IMPORT: OK not reached); the new table was removed.",
+        "NULL AS is for delimited text; SQLITE writes null itself. Nothing was imported."
+    }};
+    std::vector<std::string> t11;
+    std::string error;
+    if (!transcript_block(transcript, "SI-T11-BEGIN", "SI-T11-END", t11, error)) {
+        std::cout << "SQLITE_IMPORT: FAIL -- " << error << "\n";
+        return false;
+    }
+    const bool missing_ok = std::any_of(t11.begin(), t11.end(), [](const std::string& l) {
+        static const std::string tail = "; the new table was removed.";
+        return l.rfind("DDL CREATE DBF: SEED SQLITE TABLE people source not found: ", 0) == 0 &&
+               l.size() > tail.size() && l.compare(l.size() - tail.size(), tail.size(), tail) == 0;
+    });
+    if (!missing_ok) {
+        std::cout << "SQLITE_IMPORT: FAIL -- SI-T11 is missing the missing-database refusal "
+                     "('... source not found: <path>; the new table was removed.')\n";
+        return false;
+    }
+    static constexpr std::array<const char*, 11> kMarkers = {{
+        "SI_T2_three_rows",
+        "SI_T3_name_and_key",
+        "SI_T4_decimal_kept",
+        "SI_T5_dates_typed",
+        "SI_T6_booleans",
+        "SI_T7_null_is_null",
+        "SI_T8_text_with_comma",
+        "SI_T10_view_rows",
+        "SI_T10B_null_stored_blank",
+        "SI_T11B_null_as_refused",
+        "SI_T12_refused_left_nothing"
+    }};
+    if (!validate_true_marker_contract(transcript, "SQLITE_IMPORT", "SI_", kMarkers) ||
+        !require_lines_in_transcript_block(transcript, "SQLITE_IMPORT", "SI-T1", kT1) ||
+        !require_lines_in_transcript_block(transcript, "SQLITE_IMPORT", "SI-T9", kT9) ||
+        !require_lines_in_transcript_block(transcript, "SQLITE_IMPORT", "SI-T11", kT11)) {
+        return false;
+    }
+    std::cout << "SQLITE_IMPORT: PASS -- SEED SQLITE and IMPORTSQL FORMAT SQLITE load a table "
+                 "and a view through IMPORTSQL's gates, NULL into a non-NULL field is stored "
+                 "blank and counted, and five bad inputs are refused (3 blocks, 11 markers).\n";
+    return true;
+}
+
 bool validate_export_memo_text(const std::string& transcript)
 {
     static constexpr std::array<const char*, 1> kT5 = {{
@@ -10194,6 +10267,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_json_rows(transcript);
         case RegressionValidator::SqliteSchemaV1:
             return validate_sqlite_schema(transcript);
+        case RegressionValidator::SqliteImportV1:
+            return validate_sqlite_import(transcript);
         case RegressionValidator::CnxVdiskV1:
             return validate_cnx_vdisk(transcript);
         case RegressionValidator::CnxAddtagV1:

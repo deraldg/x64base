@@ -141,7 +141,7 @@ Steps, one PR each, each with its own check:
 |---|---|---|
 | S1 | adapter: OpenMode (ReadOnly never creates), typed cells (NULL/INTEGER/REAL/TEXT/BLOB) with declared types, bound parameters, prepared statements, BEGIN IMMEDIATE/COMMIT/ROLLBACK, identifier quoting; CTest dottalkpp_sqlite_adapter_test | built 2026-12-16 |
 | S2 | DDL SCHEMA FROM SQLITE <db> TABLE <t> TO <schema.json> (one written declared-type rule in include/sqlite/sqlite_type_map.hpp, source_name, indexes, relations; unmapped type refused by name); spec SQLITE_SCHEMA | built 2026-12-16 |
-| S3 | IMPORTSQL FILE <db> TO <T> FORMAT SQLITE TABLE <t> (third row reader, same passes); DDL CREATE ... SEED SQLITE <db> TABLE <t> (load.json: sha256, bytes, table) | planned |
+| S3 | IMPORTSQL FILE <db> TO <T> FORMAT SQLITE TABLE <t> (third row reader, same passes; columns by name; BLOB refused; S-c NULL-to-blank count); DDL CREATE ... SEED SQLITE <db> TABLE <t> (load.json: type SQLITE, table, sha256, bytes); spec SQLITE_IMPORT. Found + fixed: a SEED with a missing source left the empty table behind | built 2026-12-16 |
 | S4 | EXPORT TO <db> TYPE SQLITE TABLE <t> (declared types from x64 fields; one prepared INSERT per row in one transaction; block reads; strict memo text) | planned |
 | S5 | xfmt sqlite-in / sqlite-out; spec SQLITE_ROWS builds its fixture with SQLITE EXEC (no binary in the tree) | planned |
 
