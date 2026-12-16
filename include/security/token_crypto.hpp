@@ -71,4 +71,12 @@ bool is_argon2_credential(const std::string& stored);
 // was sized for this before anything wrote it.
 std::string sha256_hex(const std::string& bytes);
 
+// sha256_hex_file -- the same digest over a FILE, read in 1 MiB blocks
+// (data-formats lane, AIF-206, 2026-12-16). DDL CREATE ... SEED records the
+// source file's identity in <T>.load.json; a source can be large, so it is
+// hashed block by block instead of being loaded whole (owner rule: huge
+// transfers are block-read). Writes the byte count to *bytes_out when given.
+// Throws std::runtime_error when the file cannot be opened or read.
+std::string sha256_hex_file(const std::string& path, unsigned long long* bytes_out = nullptr);
+
 } // namespace dottalk::security

@@ -52,6 +52,12 @@
 //   Relative FETCH outputs resolve under SCHEMAS.
 //   Relative CREATE DBF outputs resolve under TMP.
 //   EMIT SIDECARS writes companion schema, load, and index metadata files.
+//   SEED CSV reports source_bytes and source_sha256 of the CSV on its OK
+//   lines, and <T>.load.json source{} carries them as "bytes" and "sha256"
+//   (AIF-206). SEED CSV attaches the memo store as USE does, and the CREATE
+//   fails, removing what it wrote, unless IMPORTSQL FILE reached IMPORT: OK. A schema field may carry an optional
+//   "source_name" (its column name in the source file); it is validated as a
+//   non-empty string and copied into <T>.ddl.json fields[] (AIF-206).
 //   SEED CSV loads the file through IMPORTSQL FILE ... DELIM COMMA (header row,
 //   typing, primary-key rules, all-or-nothing). A refused or empty seed removes
 //   the new table. REJECTS is refused before anything is written (OI-087).
@@ -97,6 +103,8 @@
 #include "xbase/field_name_policy.hpp"
 #include "cli/table_companions.hpp"
 #include "cli/display_catalog.hpp"
+#include "memo/memo_auto.hpp"   // cli_memo::memo_auto_on_use -- SEED CSV memo attach (AIF-206)
+#include "security/token_crypto.hpp"   // sha256_hex_file -- SEED source identity (AIF-206)
 
 #if __has_include("cli/path_resolver.hpp") && __has_include("cli/cmd_setpath.hpp")
   #include "cli/path_resolver.hpp"
@@ -508,6 +516,7 @@ struct FieldDef {
     uint8_t     decimals;
     std::string descriptor_name;
     bool        nullable {false};   // AIF-169 P2: schema field "nullable": true
+    std::string source_name;        // AIF-206: name the field had in the source file
 };
 
 static std::string ddl_flavor_name(DbfFlavor flavor) {
@@ -771,6 +780,17 @@ static bool validate_schema_v1_contract(const json& schema,
                                          "expected boolean, got " +
                                              json_type_name(fld["nullable"]));
                 }
+                // AIF-206: optional original column name from the source file.
+                if (fld.contains("source_name")) {
+                    if (!fld["source_name"].is_string()) {
+                        add_validation_error(errors, path + ".source_name",
+                                             "expected string, got " +
+                                                 json_type_name(fld["source_name"]));
+                    } else if (fld["source_name"].get<std::string>().empty()) {
+                        add_validation_error(errors, path + ".source_name",
+                                             "must not be empty when supplied");
+                    }
+                }
             }
         }
     }
@@ -955,6 +975,15 @@ static std::vector<FieldDef> parse_fields_from_schema(const fs::path& schema_pat
                     ddl_flavor_name(flavor) + " table cannot store NULL");
             }
             d.nullable = true;
+        }
+
+        // AIF-206 (data formats): "source_name" is the column name the field
+        // had in the file it was loaded from (a long or non-identifier header
+        // such as "Customer Name"). The engine stores it in the sidecars so an
+        // export can put the original header back; it does not change the
+        // DBF field name.
+        if (fld.contains("source_name") && fld["source_name"].is_string()) {
+            d.source_name = fld["source_name"].get<std::string>();
         }
 
         out.push_back(d);
@@ -1162,6 +1191,14 @@ static int ddl_create_dbf_real(
         }
     }
 
+    // Companions present before this CREATE writes anything; a failed SEED
+    // removes only what it added (AIF-206).
+    std::vector<fs::path> companions_before;
+    for (const auto& c : dottalk::tablefiles::same_stem_companions(out_dbf)) {
+        std::error_code ec;
+        if (fs::exists(c, ec) && !ec) companions_before.push_back(c);
+    }
+
     try {
         write_empty_dbf(out_dbf, fields, flavor);
     } catch (const std::exception& ex) {
@@ -1193,20 +1230,55 @@ static int ddl_create_dbf_real(
                              "cannot read; the new table was removed.\n";
                 return 1;
             }
-            xbase::DbArea seed_area;
-            seed_area.open(s8(out_dbf));
-            std::istringstream import_args("FILE " + s8(seed_csv) + " TO " +
-                                           out_dbf.stem().string() + " DELIM COMMA");
-            cmd_IMPORTSQL(seed_area, import_args);
-            seed_area.close();
-            xbase::DbArea check;
-            check.open(s8(out_dbf));
-            rows_written = static_cast<uint32_t>(check.recCount64());
-            check.close();
-            if (rows_written == 0) {
+            // AIF-206 (2026-12-16): the seed area gets the memo attach USE
+            // gives a table (cli_memo::memo_auto_on_use, as CREATE does), so a
+            // memo column is written to the memo store; and the CREATE fails
+            // unless IMPORTSQL FILE itself ended in IMPORT: OK. Before this a
+            // memo table failed on its first memo cell, kept one blank row,
+            // and DDL CREATE DBF still said OK with seeded_rows = 1.
+            const bool seed_has_memo = std::any_of(
+                fields.begin(), fields.end(),
+                [](const FieldDef& f) { return f.type == 'M'; });
+            bool import_ok = false;
+            {
+                xbase::DbArea seed_area;
+                seed_area.open(s8(out_dbf));
+                std::string memo_err;
+                if (seed_has_memo &&
+                    !cli_memo::memo_auto_on_use(seed_area, s8(out_dbf), true, memo_err)) {
+                    std::cout << "DDL CREATE DBF: SEED CSV cannot attach the memo store ("
+                              << memo_err << ")\n";
+                } else {
+                    std::istringstream import_args("FILE " + s8(seed_csv) + " TO " +
+                                                   out_dbf.stem().string() + " DELIM COMMA");
+                    cmd_IMPORTSQL(seed_area, import_args);
+                    import_ok = importsql_last_file_ok();
+                }
+                if (seed_has_memo) cli_memo::memo_auto_on_close(seed_area);
+                seed_area.close();
+            }
+            if (import_ok) {
+                xbase::DbArea check;
+                check.open(s8(out_dbf));
+                rows_written = static_cast<uint32_t>(check.recCount64());
+                check.close();
+            }
+            if (!import_ok || rows_written == 0) {
+                // Remove what this CREATE wrote: the DBF and any companion
+                // (the memo store) that was not there before it ran.
                 std::error_code ec;
                 fs::remove(out_dbf, ec);
-                std::cout << "DDL CREATE DBF: SEED CSV loaded no rows; the new table was removed"
+                for (const auto& c : dottalk::tablefiles::same_stem_companions(out_dbf)) {
+                    std::error_code ec2;
+                    if (!fs::exists(c, ec2) || ec2) continue;
+                    if (std::find(companions_before.begin(), companions_before.end(), c) !=
+                        companions_before.end()) continue;
+                    fs::remove_all(c, ec2);
+                    if (ec2 && !ec) ec = ec2;
+                }
+                std::cout << "DDL CREATE DBF: SEED CSV "
+                          << (import_ok ? "loaded no rows" : "import did not finish (IMPORT: OK not reached)")
+                          << "; the new table was removed"
                           << (ec ? " (remove failed: " + ec.message() + ")" : std::string()) << ".\n";
                 return 1;
             }
@@ -1214,6 +1286,21 @@ static int ddl_create_dbf_real(
     } catch (const std::exception& ex) {
         std::cout << "DDL CREATE DBF: seeding failed: " << ex.what() << "\n";
         return 1;
+    }
+
+    // AIF-206: the seed source's identity (SHA-256 and byte count), hashed in
+    // 1 MiB blocks after the load. Reported on the OK lines and, with EMIT
+    // SIDECARS, in <T>.load.json source{}. A hash failure does not undo a load
+    // that worked; it is recorded as sha256_error instead.
+    std::string source_sha256;
+    std::string source_hash_error;
+    unsigned long long source_bytes = 0;
+    if (!seed_csv.empty()) {
+        try {
+            source_sha256 = dottalk::security::sha256_hex_file(s8(seed_csv), &source_bytes);
+        } catch (const std::exception& ex) {
+            source_hash_error = ex.what();
+        }
     }
 
     const std::string table = out_dbf.stem().string();
@@ -1240,6 +1327,7 @@ static int ddl_create_dbf_real(
             jf["length"] = f.length;
             jf["decimals"] = f.decimals;
             if (!f.descriptor_name.empty()) jf["descriptor_name"] = f.descriptor_name;
+            if (!f.source_name.empty()) jf["source_name"] = f.source_name;
             ddl["fields"].push_back(jf);
         }
 
@@ -1253,6 +1341,16 @@ static int ddl_create_dbf_real(
         if (!seed_csv.empty()) {
             source["type"] = "CSV";
             source["path"] = s8(seed_csv);
+            // AIF-206: the source's identity, so a later reader can tell
+            // whether the file it has is the one that was loaded. Hashed in
+            // 1 MiB blocks. A hash failure does not undo a load that worked;
+            // it is recorded as an error string instead.
+            if (!source_sha256.empty()) {
+                source["sha256"] = source_sha256;
+                source["bytes"]  = source_bytes;
+            } else {
+                source["sha256_error"] = source_hash_error;
+            }
         } else if (seed_blank > 0) {
             source["type"]  = "BLANK";
             source["count"] = seed_blank;
@@ -1313,6 +1411,12 @@ static int ddl_create_dbf_real(
     ok << "\n  output = " << s8(out_dbf);
     ok << "\n  flavor = " << ddl_flavor_name(flavor);
     if (rows_written > 0) ok << "\n  " << (seed_csv.empty() ? "blank_rows" : "seeded_rows") << " = " << rows_written;
+    if (!seed_csv.empty() && !source_sha256.empty()) {
+        // AIF-206: the source identity load.json records, shown too, so a
+        // script can check it without reading JSON.
+        ok << "\n  source_bytes = " << source_bytes;
+        ok << "\n  source_sha256 = " << source_sha256;
+    }
     if (emit_sidecars) ok << "\n  sidecars = " << s8(sidecar_dir);
     ok << "\n";
     std::cout << ok.str();
@@ -1404,6 +1508,8 @@ static void print_ddl_usage()
         << "  - CREATE DBF refuses existing output unless OVERWRITE is supplied.\n"
         << "  - CREATE DBF ... OVERWRITE retires the old table's indexes, LMDB envs, memo store and journal.\n"
         << "  - EMIT SIDECARS writes companion schema/load/index metadata.\n"
+        << "  - SEED CSV reports source_bytes and source_sha256 of the CSV; a schema\n"
+        << "    field may carry \"source_name\" (its column name in the source file).\n"
         << "  - A schema's \"domains\" list and per-field \"display\" objects are stored in the\n"
         << "    table's database (schemas/SYSDISPFLD, SYSDISPDOM); DESCRIBE reports them.\n"
         << "    CREATE DBF stores them after the table is written; DISPLAY stores them for an\n"

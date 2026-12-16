@@ -97,6 +97,7 @@
           "decimals": { "type": "integer", "minimum": 0, "maximum": 15 },
           "required": { "type": "boolean" },
           "nullable": { "type": "boolean" },
+          "source_name": { "type": "string", "minLength": 1 },
           "trim":     { "type": "string", "enum": ["right","none"] },
           "zero_date":{ "type": "string", "enum": ["ALLOW","DISALLOW"] },
           "display":  { "$ref": "#/$defs/display_field" },
