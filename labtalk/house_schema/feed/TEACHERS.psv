@@ -19,3 +19,6 @@ TID|LNAME|FNAME|DEPT_ID|EMAIL|HIRE_DATE|TENURED
 100017|Harris|Mason|ARTS|mharris@mcc.example|2012-11-18|F
 100018|Sanchez|Alex|ENGL|asanchez@mcc.example|2021-02-14|F
 100019|Hernandez|Mason|PSYC|mhernandez@mcc.example|2015-10-08|T
+100020|Nair|Priya|CSCI|pnair@mcc.example|2019-08-19|T
+100021|Bell|Marcus|CSCI|mbell@mcc.example|2023-01-09|F
+100022|Ortiz|Elena|CSCI|eortiz@mcc.example|2026-08-17|F

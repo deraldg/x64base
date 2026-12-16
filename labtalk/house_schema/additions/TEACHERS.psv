@@ -1,0 +1,4 @@
+TID|LNAME|FNAME|DEPT_ID|EMAIL|HIRE_DATE|TENURED
+100020|Nair|Priya|CSCI|pnair@mcc.example|2019-08-19|T
+100021|Bell|Marcus|CSCI|mbell@mcc.example|2023-01-09|F
+100022|Ortiz|Elena|CSCI|eortiz@mcc.example|2026-08-17|F

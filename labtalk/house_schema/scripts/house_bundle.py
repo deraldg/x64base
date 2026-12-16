@@ -3,8 +3,10 @@
 
 Subcommands
   feed    Read the frozen original (dottalkpp/data/dbf/MyCommunityCollege.zip), apply the written
-          repair rules (README, "Repair rules"), and write labtalk/house_schema/feed/<TABLE>.psv.
-          The feed is committed: the house copy evolves from it, the zip stays the MCC fixture.
+          repair rules (README, "Repair rules"), append the hand-written house additions
+          (labtalk/house_schema/additions/<TABLE>.psv, rule 7), and write
+          labtalk/house_schema/feed/<TABLE>.psv. The feed is committed: the house copy evolves
+          from it, the zip stays the MCC fixture.
   build   Write build.dts / open.dts into the derived folder dottalkpp/data/systems/labtalk_house/
           and run the engine: DDL VALIDATE, DDL CREATE DBF X64, IMPORTSQL, CDX, BUILDLMDB.
   check   One engine run of SQLSEL load checks taken from the DDL files: row count per table,
@@ -24,6 +26,11 @@ Subcommands
           users.csv (students + teachers with their enrolments, for tool_uploaduser; no
           password column) and expect.json. labtalk/lti/sandbox/moodle_sandbox.sh house-seed
           loads them. Never touches LTI101 (ruling H-g).
+  accounts  (ruling H-n) Write, never run, two owner scripts into the derived scripts/ folder for
+          the named house people in labtalk/house_schema/accounts/<inst>.psv:
+          accounts_admit_<inst>.dts (USER ADD member.labtalk.<inst>.t<TID> / .s<SID> HUMAN <role>,
+          then USER ORG BIND to the person's department org from the S3 mirror) and
+          accounts_remove_<inst>.dts (USER DELETE each). No passwords, tokens, invites or e-mail.
 
 Pure Python (stdlib only). The engine is the dottalkpp binary given by --engine, run with
 --script from dottalkpp/data (default: dottalkpp/bin/dottalkpp[.exe]).
@@ -50,6 +57,8 @@ DATA = ROOT / "dottalkpp" / "data"
 ZIP = DATA / "dbf" / "MyCommunityCollege.zip"
 SCHEMAS = BUNDLE / "schemas"
 FEED = BUNDLE / "feed"
+ADDITIONS = BUNDLE / "additions"
+ACCOUNTS = BUNDLE / "accounts"
 OUT = DATA / "systems" / "labtalk_house"
 VALIDATOR = ROOT / "src" / "cli" / "schema_json_v1.schema.json"
 
@@ -203,28 +212,53 @@ def feed_text(t: str, rows: list) -> str:
     return buf.getvalue()
 
 
+# Rule 7: the house copy grows by hand-written additions, appended after the repaired rows. Each
+# additions/<TABLE>.psv is already in feed form (same header as the feed); its rows are checked by
+# the same tests as the rest (widths, keys, relations, .example e-mails).
+
+def additions_rows(t: str) -> list:
+    p = ADDITIONS / f"{t}.psv"
+    if not p.exists():
+        return []
+    lines = p.read_text(encoding="utf-8").splitlines()
+    head = [f["name"] for f in ddl(t)["fields"]]
+    if lines[0].split("|") != head:
+        raise SystemExit(f"additions/{t}.psv: header {lines[0]!r} is not the feed header {'|'.join(head)!r}")
+    return [ln for ln in lines[1:] if ln.strip()]
+
+
+def expected_feed_text(t: str, T: dict) -> str:
+    """The committed feed: the zip + repair rules 1-6, then the additions (rule 7)."""
+    return feed_text(t, T[t]) + "".join(ln + "\n" for ln in additions_rows(t))
+
+
 def cmd_feed(a) -> int:
     T, rep = repair(read_original())
+    rep["rule7_rows_added"] = {t: len(additions_rows(t)) for t in TABLES if additions_rows(t)}
     bad = []
     for t in TABLES:
-        text = feed_text(t, T[t])
+        text = expected_feed_text(t, T)
         p = FEED / f"{t}.psv"
         if a.verify:
             if not p.exists() or p.read_text(encoding="utf-8") != text:
-                bad.append(f"{t}: committed feed differs from the zip + repair rules")
+                bad.append(f"{t}: committed feed differs from the zip + repair rules + additions")
         else:
             p.write_text(text, encoding="utf-8", newline="\n")
-    print(json.dumps({"rows": {t: len(T[t]) for t in TABLES}, "repairs": rep}))
+    print(json.dumps({"rows": {t: len(T[t]) + len(additions_rows(t)) for t in TABLES}, "repairs": rep}))
     for b in bad:
         print("FEED DRIFT " + b)
     print(f"FEED {'VERIFY ' if a.verify else ''}{'OK' if not bad else 'FAIL'}")
     return 0 if not bad else 1
 
 
-def read_feed(t: str) -> list:
-    lines = (FEED / f"{t}.psv").read_text(encoding="utf-8").splitlines()
+def read_feed_text(text: str) -> list:
+    lines = text.splitlines()
     head = lines[0].split("|")
     return [dict(zip(head, ln.split("|"))) for ln in lines[1:]]
+
+
+def read_feed(t: str) -> list:
+    return read_feed_text((FEED / f"{t}.psv").read_text(encoding="utf-8"))
 
 
 # ---------------------------------------------------------------- engine
@@ -525,6 +559,102 @@ def cmd_moodle(a) -> int:
     return 0
 
 
+# ---------------------------------------------------------------- H-n: named test accounts
+
+ACCOUNT_ROLES = {"TEACHER": "role.teacher", "STUDENT": "role.student"}
+MEMBER_KEY_MAX = 64                       # SYSMEMBER.MKEY C(64)
+
+
+def account_rows(instance: str) -> list:
+    """(member_key, role, org_key, house_label) for each person named in accounts/<inst>.psv."""
+    p = ACCOUNTS / f"{instance}.psv"
+    if not p.exists():
+        raise SystemExit(f"no account list for instance {instance}: {p.relative_to(ROOT).as_posix()}")
+    lines = p.read_text(encoding="utf-8").splitlines()
+    if lines[0] != "KIND|HOUSE_ID|ROLE":
+        raise SystemExit(f"{p.name}: header must be KIND|HOUSE_ID|ROLE")
+    teachers = {r["TID"]: r for r in read_feed("TEACHERS")}
+    students = {r["SID"]: r for r in read_feed("STUDENTS")}
+    major_dept = {r["MAJOR"]: r["DEPT_ID"] for r in read_feed("MAJORS")}
+    inst = f"{CAMPUS_KEY}.{instance}"
+    out = []
+    for ln in lines[1:]:
+        if not ln.strip():
+            continue
+        kind, hid, role = ln.split("|")
+        if kind == "TEACHER":
+            r = teachers[hid]
+            key, dept = f"member.labtalk.{instance}.t{hid}", r["DEPT_ID"]
+        elif kind == "STUDENT":
+            r = students[hid]
+            key, dept = f"member.labtalk.{instance}.s{hid}", major_dept[r["MAJOR"]]
+        else:
+            raise SystemExit(f"{p.name}: KIND must be TEACHER or STUDENT, got {kind!r}")
+        out.append((key, role, f"{inst}.dept.{dept.lower()}", f"{kind.lower()} {hid} {r['FNAME']} {r['LNAME']}"))
+    return out
+
+
+def account_problems(rows: list, instance: str) -> list:
+    bad, seen = [], set()
+    orgs = {k for k, *_ in sysorg_rows(instance)}
+    for key, role, org, label in rows:
+        kind = label.split()[0].upper()
+        if role != ACCOUNT_ROLES[kind]:
+            bad.append(f"{key}: a {kind.lower()} takes {ACCOUNT_ROLES[kind]}, not {role}")
+        if len(key) > MEMBER_KEY_MAX:
+            bad.append(f"key longer than {MEMBER_KEY_MAX}: {key}")
+        if key in seen:
+            bad.append(f"duplicate member: {key}")
+        if org not in orgs:
+            bad.append(f"{key}: org {org} is not in the S3 mirror")
+        seen.add(key)
+    return bad
+
+
+def shown(p: Path) -> str:
+    try:
+        return p.relative_to(ROOT).as_posix()
+    except ValueError:
+        return p.as_posix()
+
+
+def cmd_accounts(a) -> int:
+    inst = a.instance
+    if not INSTANCE_OK.match(inst):
+        print(f"ACCOUNTS FAIL: --instance must match {INSTANCE_OK.pattern}")
+        return 2
+    rows = account_rows(inst)
+    bad = account_problems(rows, inst)
+    if bad:
+        for b in bad:
+            print("ACCOUNTS FAIL " + b)
+        return 1
+    (OUT / "scripts").mkdir(parents=True, exist_ok=True)
+    head = ["* generated by labtalk/house_schema/scripts/house_bundle.py accounts (ruling H-n). Do not edit.",
+            "* OWNER ONLY. In the REPL: USER LOGIN member.derald, then DOTSCRIPT <this file>.",
+            "* Test accounts for named fictional house people. No passwords, tokens, invites or e-mail:",
+            "* a member cannot log in until the owner runs USER PASSWD <member> for it."]
+    A = head + [f"* Needs the S3 mirror first (sysorg_mirror_{inst}.dts) for the department orgs.",
+                f"ECHO HOUSE ACCOUNTS ADMIT BEGIN {inst} EXPECT_MEMBERS {len(rows)}"]
+    for key, role, org, label in rows:
+        A += [f"* {label}", f"USER ADD {key} HUMAN {role}", f"USER ORG BIND {key} TO {org}"]
+    A += [f"ECHO HOUSE ACCOUNTS ADMIT END {inst}", "USER LIST"]
+    admit = OUT / "scripts" / f"accounts_admit_{inst}.dts"
+    admit.write_text("\n".join(A) + "\n", encoding="utf-8")
+    R = head[:2] + [f"* Removes the {len(rows)} test members (and their roles, overrides and grants).",
+                    f"ECHO HOUSE ACCOUNTS REMOVE BEGIN {inst}"]
+    R += [f"USER DELETE {key}" for key, *_ in rows]
+    R += [f"ECHO HOUSE ACCOUNTS REMOVE END {inst}", "USER LIST"]
+    remove = OUT / "scripts" / f"accounts_remove_{inst}.dts"
+    remove.write_text("\n".join(R) + "\n", encoding="utf-8")
+    n = collections.Counter(r[1] for r in rows)
+    print(f"ACCOUNTS OK: {len(rows)} members for instance {inst} "
+          f"({n['role.teacher']} teacher, {n['role.student']} student)")
+    print(f"  admit : {shown(admit)}")
+    print(f"  remove: {shown(remove)}")
+    return 0
+
+
 def cmd_all(a) -> int:
     a.verify = True
     return cmd_feed(a) or cmd_build(a) or cmd_check(a)
@@ -532,14 +662,14 @@ def cmd_all(a) -> int:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=["feed", "build", "check", "all", "sysorg", "moodle"])
+    ap.add_argument("cmd", choices=["feed", "build", "check", "all", "sysorg", "moodle", "accounts"])
     ap.add_argument("--engine", help="dottalkpp binary, run with --script from dottalkpp/data")
     ap.add_argument("--verify", action="store_true", help="feed: compare with the committed feed, write nothing")
     ap.add_argument("--instance", default="mcc",
-                    help="sysorg/moodle: instance name under org.labtalk (default mcc; lowercase, 1-16 chars)")
+                    help="sysorg/moodle/accounts: instance name under org.labtalk (default mcc; lowercase, 1-16 chars)")
     a = ap.parse_args()
     return {"feed": cmd_feed, "build": cmd_build, "check": cmd_check, "all": cmd_all,
-            "sysorg": cmd_sysorg, "moodle": cmd_moodle}[a.cmd](a)
+            "sysorg": cmd_sysorg, "moodle": cmd_moodle, "accounts": cmd_accounts}[a.cmd](a)
 
 
 if __name__ == "__main__":
