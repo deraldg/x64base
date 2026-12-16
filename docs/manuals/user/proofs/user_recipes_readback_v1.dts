@@ -1,0 +1,9 @@
+* user_recipes_readback_v1 -- the benchmark recipe book ledger read with SQLSEL (USER-BENCH-01, section 4).
+* Run from the data root after at least one cook: dottalkpp --script <this file>
+* Reads only; writes nothing.
+SETPATH DBF bench
+USE SYSBENCHRUN
+SQLSEL SELECT RECIPE_ID, VERDICT, N_PASS, N_FAIL, ENGINE_S, ORACLE_S FROM SYSBENCHRUN ORDER BY RECIPE_ID LIMIT 5
+USE SYSBENCHITEM
+SQLSEL SELECT ITEM, ENGINE_MS, ORACLE_MS FROM SYSBENCHITEM ORDER BY ENGINE_MS DESC LIMIT 5
+CLOSE ALL

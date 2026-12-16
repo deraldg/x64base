@@ -21,6 +21,7 @@ P1 build record: `docs/maintenance/AIF193_SCHEDULED_MAINTENANCE_PASSES_CONCEPT_V
 | `glossary_coverage.py` | G8 of the glossary pass: every identifier family, recall trigger, recurring coined phrase and curated abbreviation the house uses has a glossary entry; decisions in `labtalk/registries/glossary_coverage.csv`; `--candidates` lists the harvest |
 | `schema_audit.py` | PASS.SCHEMA.CHECK: every dogfood table registered, seeded and documented field by field; `--suggest`, `--write-catalog` |
 | `upkeep_audit.py` | PASS.PRQUEUE (PR queue: conflicts, red checks, stale or draft PRs, out-of-order merges; records the `SYSPRQ*` ledger daily) and PASS.WORKTREE (uncommitted edits in the checkout: safe to clear, stale, hook files). Thresholds are `name=N` words in `passes.csv` ENTRY |
+| (`tools/recipes/run_recipe.py`) | PASS.RECIPES.DAILY and PASS.RECIPES.WEEKLY: the benchmark recipe book cooks its daily or weekly tier (`pass_check`); a wrong answer is FAIL, slower than the band is REVIEW |
 | `register_pass_runner.ps1` | registers the daily `x64base Pass Runner` task (owner, once per machine) |
 | `tests/test_run_passes.py` | unit tests plus an engine round trip when a binary is present |
 

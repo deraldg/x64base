@@ -60,6 +60,13 @@ jobs:
           python-version: "3.12"
       - name: Validate public-source policy
         run: python tools/ci/source_policy.py
+      # Benchmark recipe book (AIF-207 R4): the runner's unit tests (no engine, no DuckDB) and the
+      # user manual's recipe cards still matching tools/recipes/recipes.csv. The cooks themselves run
+      # on Grimwood (PASS.RECIPES.DAILY): this CI build has no CDX/LMDB index flavor and no oracle CLIs.
+      - name: Recipe book tests and manual cards
+        run: |
+          python tools/recipes/tests/test_run_recipe.py
+          python tools/recipes/run_recipe.py cards --check
 
   windows-core:
     name: Windows / MSVC core

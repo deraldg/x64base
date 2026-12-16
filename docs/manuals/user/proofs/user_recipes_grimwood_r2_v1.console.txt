@@ -1,0 +1,339 @@
+user_recipes_grimwood_r2_v1 -- Grimwood (Windows x64), development f35639a79, engine beta 1.e built 2026-12-16 14:59 PT
+Source: D:\code\ccode\dottalkpp\data\tmp\recipes_r2_runs_20261216_145839.log, written by tmp\Check-RECIPES-R2-Windows.ps1 (the build output before 'list' is left out)
+----
+===== list (exit 0) =====
+RECIPE_ID                     v tier       min status   title
+RCP.TPCH.SF0_001.SQLSEL       1 daily        1 active   TPC-H-derived SF 0.001: SQLSEL vs DuckDB in one session
+RCP.TPCH.SF0_01.SQLSEL        1 daily        2 active   TPC-H-derived SF 0.01: SQLSEL vs DuckDB in one session
+RCP.TPCH.SF1.SQLSEL_PQ        1 milestone   40 active   TPC-H-derived SF 1: one engine process per query vs DuckDB
+RCP.TPCDS.SF0_01.SQLSEL       1 daily        5 active   TPC-DS-derived SF 0.01: 99 queries + load check; SQLSEL vs DuckDB in one session
+RCP.TPCDS.SF1.SQLSEL          1 milestone  240 draft    TPC-DS-derived SF 1: SQLSEL vs DuckDB in one session
+RCP.TPCC.W1_MINI.PIPE         1 daily        4 active   TPC-C-derived W=1 mini: 200 transactions; engine pipe vs SQLite replay
+RCP.TPCC.W1.PIPE              1 milestone   60 active   TPC-C-derived W=1: 100 transactions; engine pipe vs SQLite replay
+RCP.TPCC.W1_MINI.ODBC         1 weekly       4 active   TPC-C-derived W=1 mini: 200 transactions over ODBC vs SQLite replay
+RCP.TPCE.STANDIN.SQLSEL       1 daily        4 active   TPC-E-derived read-only on made-up stand-in data (never a result)
+RCP.TPCE.C1000_D10.SQLSEL     1 milestone   30 active   TPC-E-derived read-only: EGen 1000 customers x 10 days vs DuckDB
+RCP.CHINOOK.SQLSEL            1 daily        1 active   Chinook (MIT; Luis Rocha): 14 SQLSEL queries vs SQLite
+RCP.PSAP.SF0_01.SQLSEL        1 daily        2 active   Pseudo-SAP SF 0.01 (S/4-style; not affiliated with SAP): 19 queries vs SQLite
+RCP.CASCADE.SQLSEL            1 daily        1 active   Cascade ERP: SQLSEL_CASCADE battery (18 queries) vs the engine's SQLite twin
+===== import RCP.TPCH.SF0_01.SQLSEL (exit 0) =====
+NOTE: ledger upgraded to layout 2 (SYSBENCHITEM.ITEM C(40)); 92 item row(s) kept
+IMPORTED RCP.TPCH.SF0_01.SQLSEL as 20261215T191108Z.RCP.TPCH.SF0_01.SQLSEL: 23/0/0 pass/fail/gap; engine 5.15 s vs duckdb 0.27 s
+===== import RCP.TPCH.SF1.SQLSEL_PQ (exit 0) =====
+IMPORTED RCP.TPCH.SF1.SQLSEL_PQ as 20261215T190943Z.RCP.TPCH.SF1.SQLSEL_PQ: 23/0/0 pass/fail/gap; engine 692.00 s vs duckdb 1.73 s
+===== import RCP.TPCDS.SF0_01.SQLSEL (exit 0) =====
+IMPORTED RCP.TPCDS.SF0_01.SQLSEL as 20261215T192642Z.RCP.TPCDS.SF0_01.SQLSEL: 100/0/0 pass/fail/gap; engine 60.44 s vs duckdb 1.43 s
+===== import RCP.TPCE.C1000_D10.SQLSEL (exit 0) =====
+IMPORTED RCP.TPCE.C1000_D10.SQLSEL as 20261215T194022Z.RCP.TPCE.C1000_D10.SQLSEL: 337/0/0 pass/fail/gap; engine 225.47 s vs duckdb 1.89 s; READ-ONLY TRANSACTIONS PER MINUTE (TPC-E-derived, 100 of 100 complete): engine 218.2; duckdb 5286.3 (query time only, one session each)
+===== import RCP.TPCC.W1.PIPE (exit 0) =====
+IMPORTED RCP.TPCC.W1.PIPE as 20261215T193233Z.RCP.TPCC.W1.PIPE: 17/0/0 pass/fail/gap; engine 36.86 s vs sqlite 0.72 s; new orders per minute (TPC-C-derived): engine-pipe 79.7, sqlite 4042.9
+===== import RCP.TPCC.W1_MINI.PIPE (exit 0) =====
+IMPORTED RCP.TPCC.W1_MINI.PIPE as 20261215T192917Z.RCP.TPCC.W1_MINI.PIPE: 18/0/0 pass/fail/gap; engine 68.42 s vs sqlite 1.21 s; new orders per minute (TPC-C-derived): engine-pipe 77.1, sqlite 4272.1
+===== import RCP.TPCC.W1_MINI.ODBC (exit 0) =====
+IMPORTED RCP.TPCC.W1_MINI.ODBC as 20261215T192917Z.RCP.TPCC.W1_MINI.ODBC: 18/0/0 pass/fail/gap; engine 46.07 s vs sqlite 1.21 s; new orders per minute (TPC-C-derived): odbc 114.5, sqlite 4272.1
+===== daily cook (all 8 daily recipes) (exit 0) =====
+engine: D:\code\ccode\dottalkpp\bench_engine\dottalkpp.exe (sha256 7c2ac494e208359b...); dottalk++ beta 1.e, f35639a7  (Dec 16 2026 14:59:20)
+cook RCP.TPCH.SF0_001.SQLSEL v1 -> dottalkpp/data/bench/runs/20261216T225934Z.RCP.TPCH.SF0_001.SQLSEL
+build: tables present, not rebuilt (use --rebuild to rebuild)
+repeat 1: 23 pass, 0 fail, 0 gap, 0 error of 23; engine (answered) 0.58 s; 13 s wall
+compare 20261216T222233Z.RCP.TPCH.SF0_001.SQLSEL -> 20261216T225934Z.RCP.TPCH.SF0_001.SQLSEL (band 10%, items under 20 ms never flagged)
+item           old ms     new ms   change
+Q01                49         38     -22% FASTER
+Q02                21         22      +5% 
+Q03                41         33     -20% FASTER
+Q04                43         34     -21% FASTER
+Q05                30         28      -7% 
+Q06                15         14      -7% 
+Q07                32         30      -6% 
+Q08                28         27      -4% 
+Q09                37         40      +8% 
+Q10                23         23      +0% 
+Q11                20         21      +5% 
+Q12                25         22     -12% FASTER
+Q13                21         19     -10% 
+Q14                20         17     -15% FASTER
+Q15                16         17      +6% 
+Q16                12         12      +0% 
+Q17                13         13      +0% 
+Q18                45         44      -2% 
+Q19                35         31     -11% FASTER
+Q20                37         40      +8% 
+Q21                25         26      +4% 
+Q22                19         16     -16% 
+X1                 21         17     -19% FASTER
+TOTAL engine ms 628 -> 584 (-7.0%); slower 0, faster 7
+VERDICT OK RCP.TPCH.SF0_001.SQLSEL: 23/0/0 pass/fail/gap; engine 0.58 s vs duckdb 0.33 s (answered, in-session, median); run 20261216T225934Z.RCP.TPCH.SF0_001.SQLSEL
+cook RCP.TPCH.SF0_01.SQLSEL v1 -> dottalkpp/data/bench/runs/20261216T225948Z.RCP.TPCH.SF0_01.SQLSEL
+build: tables present, not rebuilt (use --rebuild to rebuild)
+repeat 1: 23 pass, 0 fail, 0 gap, 0 error of 23; engine (answered) 4.78 s; 17 s wall
+compare 20261216T222246Z.RCP.TPCH.SF0_01.SQLSEL -> 20261216T225948Z.RCP.TPCH.SF0_01.SQLSEL (band 10%, items under 20 ms never flagged)
+item           old ms     new ms   change
+Q01               381        418     +10% 
+Q02                54         57      +6% 
+Q03               171        189     +11% SLOWER
+Q04               356        372      +4% 
+Q05               192        181      -6% 
+Q06               137        132      -4% 
+Q07               207        212      +2% 
+Q08               209        190      -9% 
+Q09               295        285      -3% 
+Q10               179        183      +2% 
+Q11                49         52      +6% 
+Q12               218        195     -11% FASTER
+Q13               177        183      +3% 
+Q14               133        132      -1% 
+Q15               125        125      +0% 
+Q16                40         42      +5% 
+Q17                91         98      +8% 
+Q18               281        302      +7% 
+Q19               325        302      -7% 
+Q20               282        301      +7% 
+Q21               500        534      +7% 
+Q22                93         89      -4% 
+X1                178        201     +13% SLOWER
+TOTAL engine ms 4673 -> 4775 (+2.2%); slower 2, faster 1
+VERDICT OK RCP.TPCH.SF0_01.SQLSEL: 23/0/0 pass/fail/gap; engine 4.78 s vs duckdb 0.23 s (answered, in-session, median); run 20261216T225948Z.RCP.TPCH.SF0_01.SQLSEL
+cook RCP.TPCDS.SF0_01.SQLSEL v1 -> dottalkpp/data/bench/runs/20261216T230006Z.RCP.TPCDS.SF0_01.SQLSEL
+build: tables present, not rebuilt (use --rebuild to rebuild)
+repeat 1: 100 pass, 0 fail, 0 gap, 0 error of 100; engine (answered) 54.86 s; 105 s wall
+compare 20261215T192642Z.RCP.TPCDS.SF0_01.SQLSEL -> 20261216T230006Z.RCP.TPCDS.SF0_01.SQLSEL (band 10%, items under 20 ms never flagged)
+item           old ms     new ms   change
+Q01               199        197      -1% 
+Q02              2225       1890     -15% FASTER
+Q03               147        119     -19% FASTER
+Q04              2461       2274      -8% 
+Q05              1668       1273     -24% FASTER
+Q06               383        315     -18% FASTER
+Q07               236        177     -25% FASTER
+Q08               557        520      -7% 
+Q09              1084        874     -19% FASTER
+Q10               860        769     -11% FASTER
+Q11              1632       1606      -2% 
+Q12                50         30     -40% FASTER
+Q13               220        173     -21% FASTER
+Q14              3066       2601     -15% FASTER
+Q15               196        148     -24% FASTER
+Q16               485        393     -19% FASTER
+Q17               842        698     -17% FASTER
+Q18               290        227     -22% FASTER
+Q19               181        157     -13% FASTER
+Q20               185        144     -22% FASTER
+Q21                70         53     -24% FASTER
+Q22               222        193     -13% FASTER
+Q23              2551       2650      +4% 
+Q24                89         73     -18% FASTER
+Q25               467        419     -10% FASTER
+Q26               178        175      -2% 
+Q27               238        255      +7% 
+Q28               638        616      -3% 
+Q29               491        470      -4% 
+Q30                63         42     -33% FASTER
+Q31              1400       1138     -19% FASTER
+Q32               198        184      -7% 
+Q33               657        572     -13% FASTER
+Q34               393        275     -30% FASTER
+Q35               945        783     -17% FASTER
+Q36               419        360     -14% FASTER
+Q37                87         67     -23% FASTER
+Q38               407        381      -6% 
+Q39               180        162     -10% 
+Q40               219        181     -17% FASTER
+Q41                19          8     -58% 
+Q42               144        125     -13% FASTER
+Q43               359        307     -14% FASTER
+Q44               289        231     -20% FASTER
+Q45               129         87     -33% FASTER
+Q46               342        273     -20% FASTER
+Q47               801        705     -12% FASTER
+Q48               328        299      -9% 
+Q49               468        414     -12% FASTER
+Q50               298        266     -11% FASTER
+Q51               822        767      -7% 
+Q52               131        125      -5% 
+Q53                56         38     -32% FASTER
+Q54               740        585     -21% FASTER
+Q55               166        131     -21% FASTER
+Q56               666        543     -18% FASTER
+Q57               627        644      +3% 
+Q58              1045        965      -8% 
+Q59              2860       2480     -13% FASTER
+Q60               735        624     -15% FASTER
+Q61               539        446     -17% FASTER
+Q62               355        327      -8% 
+Q63                63         42     -33% FASTER
+Q64              2089       1909      -9% 
+Q65               575        501     -13% FASTER
+Q66               544        425     -22% FASTER
+Q67              1006        906     -10% 
+Q68               299        270     -10% 
+Q69               907        766     -16% FASTER
+Q70              1514       1244     -18% FASTER
+Q71               614        545     -11% FASTER
+Q72               629        583      -7% 
+Q73               303        285      -6% 
+Q74               617        667      +8% 
+Q75               865        792      -8% 
+Q76               815        802      -2% 
+Q77               704        666      -5% 
+Q78              2475       2524      +2% 
+Q79               270        290      +7% 
+Q80               588        575      -2% 
+Q81                57         55      -4% 
+Q82                86         83      -3% 
+Q83              1012       1037      +2% 
+Q84                60         48     -20% FASTER
+Q85                96         87      -9% 
+Q86                74         93     +26% SLOWER
+Q87               425        412      -3% 
+Q88              1944       1999      +3% 
+Q89                63         61      -3% 
+Q90                92         84      -9% 
+Q91                72         72      +0% 
+Q92                42         41      -2% 
+Q93                53         63     +19% SLOWER
+Q94               270        308     +14% SLOWER
+Q95               989       1080      +9% 
+Q96               142        146      +3% 
+Q97               558        620     +11% SLOWER
+Q98               175        181      +3% 
+Q99               475        504      +6% 
+X1                 80         68     -15% FASTER
+TOTAL engine ms 60440 -> 54858 (-9.2%); slower 4, faster 51
+VERDICT OK RCP.TPCDS.SF0_01.SQLSEL: 100/0/0 pass/fail/gap; engine 54.86 s vs duckdb 1.19 s (answered, in-session, median); run 20261216T230006Z.RCP.TPCDS.SF0_01.SQLSEL
+cook RCP.TPCC.W1_MINI.PIPE v1 -> dottalkpp/data/bench/runs/20261216T230151Z.RCP.TPCC.W1_MINI.PIPE
+build: tables present, not rebuilt (use --rebuild to rebuild)
+  new orders per minute (TPC-C-derived): engine-pipe 105.9, sqlite 4873.7
+repeat 1: 18 pass, 0 fail, 0 gap, 0 error of 18; engine (answered) 49.84 s; 56 s wall
+compare 20261215T192917Z.RCP.TPCC.W1_MINI.PIPE -> 20261216T230151Z.RCP.TPCC.W1_MINI.PIPE (band 10%, items under 20 ms never flagged)
+item           old ms     new ms   change
+T.DELIVERY       3217       2541     -21% FASTER
+T.NEW_ORDER      40425      28487     -30% FASTER
+T.ORDER_STATUS        243        135     -45% FASTER
+T.PAYMENT       24270      18516     -24% FASTER
+T.STOCK_LEVEL        261        166     -36% FASTER
+TOTAL engine ms 68416 -> 49844 (-27.1%); slower 0, faster 5
+VERDICT OK RCP.TPCC.W1_MINI.PIPE: 18/0/0 pass/fail/gap; engine 49.84 s vs sqlite 1.07 s (answered, in-session, median); run 20261216T230151Z.RCP.TPCC.W1_MINI.PIPE; new orders per minute (TPC-C-derived): engine-pipe 105.9, sqlite 4873.7
+cook RCP.TPCE.STANDIN.SQLSEL v1 -> dottalkpp/data/bench/runs/20261216T230248Z.RCP.TPCE.STANDIN.SQLSEL
+stand-in flat files (made up, never a result) -> D:\tpc\tpce_data\standin_c200_d2\flat
+tpce_bundle.py load
+tpce_bundle.py build
+tpce_bundle.py inputs
+  READ-ONLY TRANSACTIONS PER MINUTE (TPC-E-derived, 100 of 100 complete): engine 1732.0; duckdb 9803.9 (query time only, one session each)
+repeat 1: 357 pass, 0 fail, 0 gap, 0 error of 357; engine (answered) 10.03 s; 53 s wall
+VERDICT OK RCP.TPCE.STANDIN.SQLSEL: 357/0/0 pass/fail/gap; engine 10.03 s vs duckdb 0.76 s (answered, in-session, median); run 20261216T230248Z.RCP.TPCE.STANDIN.SQLSEL; first cook of this recipe version on this host: no comparison; READ-ONLY TRANSACTIONS PER MINUTE (TPC-E-derived, 100 of 100 complete): engine 1732.0; duckdb 9803.9 (query time only, one session each)
+cook RCP.CHINOOK.SQLSEL v1 -> dottalkpp/data/bench/runs/20261216T230356Z.RCP.CHINOOK.SQLSEL
+build: tables present, not rebuilt (use --rebuild to rebuild)
+repeat 1: 14 pass, 0 fail, 0 gap, 0 error of 14; engine (answered) 0.21 s; 1 s wall
+VERDICT OK RCP.CHINOOK.SQLSEL: 14/0/0 pass/fail/gap; engine 0.21 s vs sqlite 0.01 s (answered, in-session, median); run 20261216T230356Z.RCP.CHINOOK.SQLSEL; first cook of this recipe version on this host: no comparison
+cook RCP.PSAP.SF0_01.SQLSEL v1 -> dottalkpp/data/bench/runs/20261216T230358Z.RCP.PSAP.SF0_01.SQLSEL
+build: tables present, not rebuilt (use --rebuild to rebuild)
+repeat 1: 19 pass, 0 fail, 0 gap, 0 error of 19; engine (answered) 0.31 s; 2 s wall
+VERDICT OK RCP.PSAP.SF0_01.SQLSEL: 19/0/0 pass/fail/gap; engine 0.31 s vs sqlite 0.07 s (answered, in-session, median); run 20261216T230358Z.RCP.PSAP.SF0_01.SQLSEL; first cook of this recipe version on this host: no comparison
+cook RCP.CASCADE.SQLSEL v1 -> dottalkpp/data/bench/runs/20261216T230400Z.RCP.CASCADE.SQLSEL
+build: tables present, not rebuilt (use --rebuild to rebuild)
+repeat 1: 18 pass, 0 fail, 0 gap, 0 error of 18; engine (answered) 0.14 s; 0 s wall
+VERDICT OK RCP.CASCADE.SQLSEL: 18/0/0 pass/fail/gap; engine 0.14 s vs sqlite 0.02 s (answered, in-session, median); run 20261216T230400Z.RCP.CASCADE.SQLSEL; first cook of this recipe version on this host: no comparison
+===== weekly ODBC cook (exit 0) =====
+engine: D:\code\ccode\dottalkpp\bench_engine\dottalkpp.exe (sha256 7c2ac494e208359b...); dottalk++ beta 1.e, f35639a7  (Dec 16 2026 14:59:20)
+cook RCP.TPCC.W1_MINI.ODBC v1 -> dottalkpp/data/bench/runs/20261216T230401Z.RCP.TPCC.W1_MINI.ODBC
+build: tables present, not rebuilt (use --rebuild to rebuild)
+  new orders per minute (TPC-C-derived): odbc 127.8, sqlite 4863.6
+repeat 1: 18 pass, 0 fail, 0 gap, 0 error of 18; engine (answered) 41.29 s; 46 s wall
+compare 20261215T192917Z.RCP.TPCC.W1_MINI.ODBC -> 20261216T230401Z.RCP.TPCC.W1_MINI.ODBC (band 10%, items under 20 ms never flagged)
+item           old ms     new ms   change
+T.DELIVERY       2323       2038     -12% FASTER
+T.NEW_ORDER      28393      25838      -9% 
+T.ORDER_STATUS        722        675      -6% 
+T.PAYMENT       14389      12536     -13% FASTER
+T.STOCK_LEVEL        245        200     -18% FASTER
+TOTAL engine ms 46071 -> 41287 (-10.4%); slower 0, faster 3
+VERDICT OK RCP.TPCC.W1_MINI.ODBC: 18/0/0 pass/fail/gap; engine 41.29 s vs sqlite 1.07 s (answered, in-session, median); run 20261216T230401Z.RCP.TPCC.W1_MINI.ODBC; new orders per minute (TPC-C-derived): odbc 127.8, sqlite 4863.6
+===== compare baseline vs cook (TPC-H SF0.01) (exit 0) =====
+compare 20261216T222246Z.RCP.TPCH.SF0_01.SQLSEL -> 20261216T225948Z.RCP.TPCH.SF0_01.SQLSEL (band 10%, items under 20 ms never flagged)
+item           old ms     new ms   change
+Q01               381        418     +10% 
+Q02                54         57      +6% 
+Q03               171        189     +11% SLOWER
+Q04               356        372      +4% 
+Q05               192        181      -6% 
+Q06               137        132      -4% 
+Q07               207        212      +2% 
+Q08               209        190      -9% 
+Q09               295        285      -3% 
+Q10               179        183      +2% 
+Q11                49         52      +6% 
+Q12               218        195     -11% FASTER
+Q13               177        183      +3% 
+Q14               133        132      -1% 
+Q15               125        125      +0% 
+Q16                40         42      +5% 
+Q17                91         98      +8% 
+Q18               281        302      +7% 
+Q19               325        302      -7% 
+Q20               282        301      +7% 
+Q21               500        534      +7% 
+Q22                93         89      -4% 
+X1                178        201     +13% SLOWER
+TOTAL engine ms 4673 -> 4775 (+2.2%); slower 2, faster 1
+===== run_tpch.ps1 -SF 0.001 (exit 0) =====
+recipe: RCP.TPCH.SF0_001.SQLSEL
+engine: D:\code\ccode\dottalkpp\bench_engine\dottalkpp.exe (sha256 7c2ac494e208359b...); dottalk++ beta 1.e, f35639a7  (Dec 16 2026 14:59:20)
+cook RCP.TPCH.SF0_001.SQLSEL v1 -> dottalkpp/data/bench/runs/20261216T230452Z.RCP.TPCH.SF0_001.SQLSEL
+build: tables present, not rebuilt (use --rebuild to rebuild)
+repeat 1: 23 pass, 0 fail, 0 gap, 0 error of 23; engine (answered) 0.57 s; 12 s wall
+compare 20261216T225934Z.RCP.TPCH.SF0_001.SQLSEL -> 20261216T230452Z.RCP.TPCH.SF0_001.SQLSEL (band 10%, items under 20 ms never flagged)
+item           old ms     new ms   change
+Q01                38         34     -11% FASTER
+Q02                22         16     -27% FASTER
+Q03                33         36      +9% 
+Q04                34         33      -3% 
+Q05                28         27      -4% 
+Q06                14         13      -7% 
+Q07                30         32      +7% 
+Q08                27         25      -7% 
+Q09                40         34     -15% FASTER
+Q10                23         20     -13% FASTER
+Q11                21         21      +0% 
+Q12                22         24      +9% 
+Q13                19         20      +5% 
+Q14                17         18      +6% 
+Q15                17         16      -6% 
+Q16                12         13      +8% 
+Q17                13         13      +0% 
+Q18                44         41      -7% 
+Q19                31         30      -3% 
+Q20                40         37      -8% 
+Q21                26         32     +23% SLOWER
+Q22                16         17      +6% 
+X1                 17         17      +0% 
+TOTAL engine ms 584 -> 569 (-2.6%); slower 1, faster 4
+VERDICT OK RCP.TPCH.SF0_001.SQLSEL: 23/0/0 pass/fail/gap; engine 0.57 s vs duckdb 0.17 s (answered, in-session, median); run 20261216T230452Z.RCP.TPCH.SF0_001.SQLSEL
+===== status (exit 0) =====
+RECIPE_ID                    last run (UTC)   verdict  p/f/g      engine s  oracle s host
+RCP.TPCH.SF0_001.SQLSEL      2026-12-16 23:04 OK       23/0/0          0.57      0.17 grimwood
+RCP.TPCH.SF0_01.SQLSEL       2026-12-16 22:59 OK       23/0/0          4.78      0.23 grimwood
+RCP.TPCH.SF1.SQLSEL_PQ       2026-12-15 19:09 OK       23/0/0        692.00      1.73 grimwood
+RCP.TPCDS.SF0_01.SQLSEL      2026-12-16 23:00 OK       100/0/0         54.86      1.19 grimwood
+RCP.TPCDS.SF1.SQLSEL         never           
+RCP.TPCC.W1_MINI.PIPE        2026-12-16 23:01 OK       18/0/0         49.84      1.07 grimwood
+RCP.TPCC.W1.PIPE             2026-12-15 19:32 OK       17/0/0         36.86      0.72 grimwood
+RCP.TPCC.W1_MINI.ODBC        2026-12-16 23:04 OK       18/0/0         41.29      1.07 grimwood
+RCP.TPCE.STANDIN.SQLSEL      2026-12-16 23:02 OK       357/0/0         10.03      0.76 grimwood
+RCP.TPCE.C1000_D10.SQLSEL    2026-12-15 19:40 OK       337/0/0        225.47      1.89 grimwood
+RCP.CHINOOK.SQLSEL           2026-12-16 23:03 OK       14/0/0          0.21      0.01 grimwood
+RCP.PSAP.SF0_01.SQLSEL       2026-12-16 23:03 OK       19/0/0          0.31      0.07 grimwood
+RCP.CASCADE.SQLSEL           2026-12-16 23:04 OK       18/0/0          0.14      0.02 grimwood
+ M dottalkpp/data/systems/chinook/dbf/Album.load.json
+ M dottalkpp/data/systems/chinook/dbf/Artist.load.json
+ M dottalkpp/data/systems/chinook/dbf/Customer.load.json
+ M dottalkpp/data/systems/chinook/dbf/Employee.load.json
+ M dottalkpp/data/systems/chinook/dbf/Genre.load.json
+ M dottalkpp/data/systems/chinook/dbf/Invoice.load.json
+ M dottalkpp/data/systems/chinook/dbf/InvoiceLine.load.json
+ M dottalkpp/data/systems/chinook/dbf/MediaType.load.json
+ M dottalkpp/data/systems/chinook/dbf/Playlist.load.json
+ M dottalkpp/data/systems/chinook/dbf/PlaylistTrack.load.json
+ M dottalkpp/data/systems/chinook/dbf/Track.load.json
+ M dottalkpp/data/systems/chinook/proofs/oracle_engine_transcript.txt
+ M dottalkpp/data/systems/tpcc_derived/w1/tpcc_contract.json
+ M dottalkpp/data/systems/tpcc_derived/w1_mini/tpcc_contract.json

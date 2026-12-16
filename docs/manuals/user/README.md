@@ -31,6 +31,10 @@ Generated HELP/CMDHELP owns command existence and syntax. The User Manual explai
 - [Performance](performance.md) -- where the time goes, SET PARALLEL and the
   worker curve, the three walls that fell (2026-09), and the owed sections
   (memory, disk, topology).
+- [The benchmark recipe book](benchmark-recipes.md) -- named, versioned
+  benchmark runs (TPC-derived, Chinook, pseudo-SAP, Cascade ERP) checked
+  against DuckDB or SQLite, the results ledger read with SQLSEL, and the
+  scheduled daily run.
 - [Reading tables from Python (pydottalk)](pydottalk.md) -- build the module,
   open a table, read fields and records, close; read path only.
 - [The BBS (boards and posts)](bbs.md) -- log in, list boards, read, post and
