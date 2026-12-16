@@ -263,6 +263,7 @@ enum class RegressionValidator {
     FieldReportsV1,      // 2026-12-14 self-describing objects U1: field-list report goldens
     AgentMermaidV1,      // 2026-12-15 AIF-204 agent objects A1: AGENT, DESCRIBE AGENT, MERMAID
     BulkNumericV1,       // 2026-12-08 IMPORT/COPY/SORT numeric gate
+    TblNameLenV1,        // 2026-12-15 table names must fit the file system (cap 192)
     CnxVdiskV1,          // 2026-12-08 DEV-43 F7: CNX on the vdisk
     CnxAddtagV1,         // 2026-12-08 DEV-43 F8: ADDTAG on a built container
     CnxSeekV1,           // 2026-12-08 DEV-43 s9: keyed SEEK/INDEXSEEK under CNX
@@ -414,7 +415,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 162> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 163> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -1660,6 +1661,15 @@ constexpr std::array<RegressionSpec, 162> kRegressionSpecs{{
         false,
         RegressionValidator::BulkNumericV1,
         true    // FORMULA markers and IMPORT lines are routed
+    },
+    {
+        "TBLNAMELEN",
+        "tblnamelen_regression.dts",
+        "TABLE NAMES MUST FIT THE FILE SYSTEM (2026-12-15, owner ruling: cap 192). A table name becomes a file name, file names are limited to 255 bytes, and the engine puts files beside a table whose names are longer than the table's own: .dbf plus, at worst, the read-lock lease tail .lock.r<pid>_<clock>_<seq>, 63 bytes in all. The build used to accept 256-byte names; measured on Linux before the fix, a 235-byte name was CREATEd and then SQLSEL answered 'read refused -- cannot create lock'. Now CMake refuses a TABLE_NAME_MAX above 255 - 63 = 192, create_dbf() refuses a longer name by name before anything is written (so CREATE, COPY TO AS, SORT TO, DDL CREATE, IMPORTSQL and the catalogs all get it), and the byte-copy COPY TO checks it itself. TblNameLenV1 grades: a 192-byte name is created, takes a read lease (SQLSEL), PACKs, and takes a FIELDMGR rewrite whose temp file is longer than the name (TNL_T1 markers); a 193-byte name is refused, by name and length, with no file left, by CREATE (TNL-T2), COPY TO and COPY TO AS X64 (TNL-T3), SORT TO (TNL-T4) and DDL CREATE DBF (TNL-T5). NOT CLAIMED: the Windows full-path check (MAX_PATH 259 with the lock-file tail) depends on where the tree sits and is proven by hand; opening a table made by a build with a larger cap is not graded. Disposable SANDBOX TNLA... (192 bytes, plus its FIELDMGR backup) and TNLB... (193 bytes) erased at both ends; reads systems/tblnamelen_fixture/TNLDDL.schema.json; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::TblNameLenV1,
+        true    // CREATE/COPY/DDL refusals are cli::cmdout
     },
     {
         "CNX_VDISK",
@@ -8097,6 +8107,50 @@ bool validate_cnx_seek(const std::string& transcript)
     return true;
 }
 
+bool validate_tblnamelen(const std::string& transcript)
+{
+    // The refused name is shown as its first 40 bytes and "...", so a long
+    // name never floods the console.
+#define TNL_B40 "TNLBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB..."
+#define TNL_WHY " is 193 bytes; this build allows at most 192 (file names are limited to 255 bytes, " \
+                "and the engine adds up to 63 bytes for the extension and lock files)"
+    static constexpr std::array<const char*, 1> kT2 = {{
+        "CREATE failed: table name \"" TNL_B40 "\"" TNL_WHY
+    }};
+    static constexpr std::array<const char*, 2> kT3 = {{
+        "COPY TO failed: table name \"" TNL_B40 "\"" TNL_WHY,
+        "COPY TO AS failed: table name \"" TNL_B40 "\"" TNL_WHY
+    }};
+    static constexpr std::array<const char*, 1> kT4 = {{
+        "SORT: table name \"" TNL_B40 "\"" TNL_WHY
+    }};
+    static constexpr std::array<const char*, 1> kT5 = {{
+        "DDL CREATE DBF: table name \"" TNL_B40 "\"" TNL_WHY
+    }};
+#undef TNL_B40
+#undef TNL_WHY
+    static constexpr std::array<const char*, 7> kMarkers = {{
+        "TNL_T1_192_created",
+        "TNL_T1_pack_kept_one",
+        "TNL_T1_fieldmgr_added_note",
+        "TNL_T2_no_file",
+        "TNL_T3_no_file",
+        "TNL_T4_no_file",
+        "TNL_T5_no_file"
+    }};
+    if (!validate_true_marker_contract(transcript, "TBLNAMELEN", "TNL_", kMarkers) ||
+        !require_exact_transcript_block(transcript, "TBLNAMELEN", "TNL-T2", kT2) ||
+        !require_exact_transcript_block(transcript, "TBLNAMELEN", "TNL-T3", kT3) ||
+        !require_exact_transcript_block(transcript, "TBLNAMELEN", "TNL-T4", kT4) ||
+        !require_exact_transcript_block(transcript, "TBLNAMELEN", "TNL-T5", kT5)) {
+        return false;
+    }
+    std::cout << "TBLNAMELEN: PASS -- a 192-byte name works through CREATE, SQLSEL, PACK "
+                 "and FIELDMGR; a 193-byte name is refused by CREATE, COPY TO, COPY TO AS, "
+                 "SORT TO and DDL CREATE with no file left (4 exact blocks, 7 markers).\n";
+    return true;
+}
+
 bool validate_bulk_numeric(const std::string& transcript)
 {
     static constexpr std::array<const char*, 1> kT1 = {{
@@ -9609,6 +9663,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_index_contract(transcript);
         case RegressionValidator::BulkNumericV1:
             return validate_bulk_numeric(transcript);
+        case RegressionValidator::TblNameLenV1:
+            return validate_tblnamelen(transcript);
         case RegressionValidator::CnxVdiskV1:
             return validate_cnx_vdisk(transcript);
         case RegressionValidator::CnxAddtagV1:

@@ -115,7 +115,7 @@ Current values verified above; preserve them exactly in the first cut.
 | `DOTTALK_X64_MAX_RECORD_BYTES` | `16777216` | Hard x64 fixed-record ceiling (locate symbol) |
 | `DOTTALK_X64_RECORD_ADVISORY_BYTES` | `65536` | Advisory move-to-memo point (locate symbol) |
 | `DOTTALK_X64_TABLE_NAME_DEFAULT` | `128` | x64 metadata default |
-| `DOTTALK_X64_TABLE_NAME_MAX` | `256` | Greatest table name accepted |
+| `DOTTALK_X64_TABLE_NAME_MAX` | `192` | Greatest table name accepted (was 256 until 2026-12-15; must be `<= 255 - DOTTALK_TABLE_FILE_SUFFIX_RESERVE`, see section 6) |
 | `DOTTALK_X64_FIELD_NAME_DEFAULT` | `128` | x64 metadata default |
 | `DOTTALK_X64_FIELD_NAME_MAX` | `256` | Greatest field name accepted |
 | `DOTTALK_TABLE_BUFFER_MAX_CHANGES` | `10000` | Max buffered changes per area |
@@ -154,6 +154,19 @@ by `static_assert`.
 `FIELD_NAME_DEFAULT<=FIELD_NAME_MAX`, `TABLE_NAME_DEFAULT<=TABLE_NAME_MAX`, name maxima `<=` uint16
 metadata capacity, `RECORD_ADVISORY_BYTES<=MAX_RECORD_BYTES`, and `MAX_FIELDS`/`MAX_AREAS`/
 `MAX_INDEX_SLOTS` must fit their index/area/state representations.
+
+**File-system name budget (2026-12-15, owner ruling: cap 192).** A table name becomes a file
+name, and file names are limited to 255 bytes. The engine puts files beside a table whose names
+are longer than the table's own: `.dbf` plus, at worst, the read-lock lease tail
+`.lock.r<pid>_<clock>_<seq>`, 63 bytes in all (`DOTTALK_TABLE_FILE_SUFFIX_RESERVE`, a measured
+fact, not a cache choice). CMake refuses `TABLE_NAME_MAX > 255 - 63 = 192` and names the reason;
+an existing build tree that still caches the old default 256 is moved to 192 with a notice.
+`include/xbase/table_name_budget.hpp` derives the 63 from the code's own integer types, lists every
+suffix the engine adds, and `static_assert`s that they agree, so a longer suffix added later fails
+the build. At run time `xbase::dbf_create::create_dbf()` refuses a longer name by name before
+anything is written, and on Windows also a path that, with the lock-file tail, would pass
+MAX_PATH (259); the byte-copy `COPY TO` checks the same. Reading a table keeps any stored name.
+Spec: `REGRESSION RUN TBLNAMELEN`.
 
 **C++ (rejects an impossible generated contract):**
 

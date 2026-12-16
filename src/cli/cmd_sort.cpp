@@ -1044,7 +1044,7 @@ void cmd_SORT(xbase::DbArea& A, std::istringstream& in) {
             if (!xbase::dbf_create::create_dbf(out_path.string(), keep_specs, keep_flavor, err)) {
                 throw std::runtime_error(err.empty() ? "SORT: cannot create output file: " +
                                                            out_path.string()
-                                                     : err);
+                                                     : "SORT: " + err);
             }
         } else {
             create_empty_dbf_like(out_path, out_fields);
