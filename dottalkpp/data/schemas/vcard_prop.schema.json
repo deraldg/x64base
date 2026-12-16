@@ -1,0 +1,29 @@
+{
+  "version": "1.0",
+  "name": "VCARD_PROP",
+  "table": "CARDPROP",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_EMPTY",
+  "logical_policy": "TF",
+  "fields": [
+    {"name": "CARD_ID", "type": "N", "length": 9, "decimals": 0},
+    {"name": "SEQ", "type": "N", "length": 5, "decimals": 0},
+    {"name": "GRP", "type": "C", "length": 20},
+    {"name": "NAME", "type": "C", "length": 40},
+    {"name": "PARAMS", "type": "M"},
+    {"name": "VALUE", "type": "M"}
+  ],
+  "relations": [
+    {
+      "name": "CARDPROP_CARD",
+      "parent_table": "CARD",
+      "child_table": "CARDPROP",
+      "cardinality": "1:N",
+      "enforce": "SOFT",
+      "nullable_fk": "DISALLOW",
+      "cascade": { "delete": "RESTRICT", "update": "RESTRICT" },
+      "on": [{ "parent": "CARD_ID", "child": "CARD_ID" }]
+    }
+  ]
+}

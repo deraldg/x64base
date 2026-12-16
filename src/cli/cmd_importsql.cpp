@@ -29,6 +29,7 @@
 //   IMPORTSQL FILE <file> TO <table> [DELIM PIPE|TAB|COMMA | FORMAT JSON|NDJSON] [NULL AS <token>]
 //   IMPORTSQL FILE <db> TO <table> FORMAT SQLITE TABLE <sqlite-table>
 //   IMPORTSQL FILE <file> TO <table> FORMAT GEOJSON|GEOJSONSEQ
+//   IMPORTSQL FILE <file.vcf> TO <table> FORMAT VCARD|VCARDPROP
 //   IMPORTSQL MAP <subcommand> <mapfile>
 // notes:
 //   IMPORTSQL FILE TAKES THE TABLE FENCE ONCE, BEFORE THE FIRST ROW (OI-043,
@@ -115,6 +116,7 @@
 #include <sstream>
 #include <initializer_list>
 #include "cli/geojson_tree.hpp"
+#include "cli/vcard_parse.hpp"
 #include <optional>
 #include <string>
 #include <unordered_map>
@@ -241,6 +243,8 @@ namespace
         case 'Q':  return "SQLITE";
         case 'G':  return "GEOJSON";
         case 'S':  return "GEOJSONSEQ";
+        case 'V':  return "VCARD";
+        case 'W':  return "VCARDPROP";
         default:   return std::string(1, delim);
         }
     }
@@ -929,9 +933,107 @@ namespace
         return map_json_records(records, lines, "feature ", target, out, error);
     }
 
+    // FORMAT VCARD | VCARDPROP: A FIFTH ROW READER (AIF-206 M5 V1, 2026-12-16
+    // PT; owner-approved plan, rulings V-a..V-h). One parser
+    // (cli/vcard_parse.hpp) feeds two table shapes:
+    //   VCARD      one row per card: CARD_ID (the card's ordinal in the file,
+    //              V-e), VERSION, UID, FN, N_FAMILY, N_GIVEN, N_ADDITIONAL,
+    //              N_PREFIX, N_SUFFIX, ORG (components joined by "; "),
+    //              TITLE, BDAY. The first occurrence of a property wins.
+    //   VCARDPROP  one row per property, lossless, in file order: CARD_ID,
+    //              SEQ, GRP, NAME, PARAMS (canonical text), VALUE (V-c).
+    // Both go through map_json_records, so pass one, the field gates and the
+    // bulk row writer are the ones JSON uses. A refusal names the card and
+    // the line.
+    bool load_vcard_rows(const std::string& filePath, bool props,
+                         const std::vector<xbase::FieldDef>* target,
+                         JsonTable& out, std::string& error)
+    {
+        std::ifstream in(filePath, std::ios::in | std::ios::binary);
+        if (!in)
+        {
+            error = "unable to open " + filePath;
+            return false;
+        }
+        std::vector<cli_vcard::Card> cards;
+        if (!cli_vcard::parse_vcards(in, cards, error))
+            return false;
+
+        std::vector<std::vector<std::pair<std::string, JsonCell>>> records;
+        std::vector<std::size_t> lines;
+        for (std::size_t c = 0; c < cards.size(); ++c)
+        {
+            const cli_vcard::Card& card = cards[c];
+            const std::string id = std::to_string(c + 1);
+            if (props)
+            {
+                for (std::size_t k = 0; k < card.props.size(); ++k)
+                {
+                    const cli_vcard::Prop& p = card.props[k];
+                    records.emplace_back();
+                    auto& rec = records.back();
+                    rec.emplace_back("CARD_ID", JsonCell{'n', id});
+                    rec.emplace_back("SEQ", JsonCell{'n', std::to_string(k + 1)});
+                    rec.emplace_back("GRP", JsonCell{'s', p.group});
+                    rec.emplace_back("NAME", JsonCell{'s', p.name});
+                    rec.emplace_back("PARAMS", JsonCell{'s', cli_vcard::params_text(p.params)});
+                    rec.emplace_back("VALUE", JsonCell{'s', p.value});
+                    lines.push_back(p.line);
+                }
+                continue;
+            }
+            auto first = [&](const char* name) -> const cli_vcard::Prop* {
+                for (const auto& p : card.props)
+                    if (p.name == name)
+                        return &p;
+                return nullptr;
+            };
+            auto text = [&](const char* name) {
+                const cli_vcard::Prop* p = first(name);
+                return p ? p->value : std::string();
+            };
+            std::vector<std::string> n(5);
+            if (const cli_vcard::Prop* p = first("N"))
+            {
+                std::vector<std::string> parts = cli_vcard::split_struct(p->value);
+                for (std::size_t i = 0; i < parts.size() && i < 5; ++i)
+                    n[i] = parts[i];
+            }
+            std::string org;
+            if (const cli_vcard::Prop* p = first("ORG"))
+            {
+                for (const std::string& part : cli_vcard::split_struct(p->value))
+                {
+                    if (part.empty())
+                        continue;
+                    if (!org.empty())
+                        org += "; ";
+                    org += part;
+                }
+            }
+            records.emplace_back();
+            auto& rec = records.back();
+            rec.emplace_back("CARD_ID", JsonCell{'n', id});
+            rec.emplace_back("VERSION", JsonCell{'s', card.version});
+            rec.emplace_back("UID", JsonCell{'s', text("UID")});
+            rec.emplace_back("FN", JsonCell{'s', text("FN")});
+            rec.emplace_back("N_FAMILY", JsonCell{'s', n[0]});
+            rec.emplace_back("N_GIVEN", JsonCell{'s', n[1]});
+            rec.emplace_back("N_ADDITIONAL", JsonCell{'s', n[2]});
+            rec.emplace_back("N_PREFIX", JsonCell{'s', n[3]});
+            rec.emplace_back("N_SUFFIX", JsonCell{'s', n[4]});
+            rec.emplace_back("ORG", JsonCell{'s', org});
+            rec.emplace_back("TITLE", JsonCell{'s', text("TITLE")});
+            rec.emplace_back("BDAY", JsonCell{'s', text("BDAY")});
+            lines.push_back(card.line);
+        }
+        return map_json_records(records, lines, "line ", target, out, error);
+    }
+
     bool is_json_format(char delim)
     {
-        return delim == 'J' || delim == 'N' || delim == 'Q' || delim == 'G' || delim == 'S';
+        return delim == 'J' || delim == 'N' || delim == 'Q' || delim == 'G' || delim == 'S' ||
+               delim == 'V' || delim == 'W';
     }
 
     // One feed over either reader: the header, then data rows as cells.
@@ -1198,6 +1300,8 @@ namespace
                 ? load_sqlite_rows(filePath, g_sqlite_table, target, *result.json, result.jsonError)
                 : (delim == 'G' || delim == 'S')
                 ? load_geojson_rows(filePath, delim == 'S', target, *result.json, result.jsonError)
+                : (delim == 'V' || delim == 'W')
+                ? load_vcard_rows(filePath, delim == 'W', target, *result.json, result.jsonError)
                 : load_json_rows(filePath, delim == 'N', target, *result.json, result.jsonError);
             if (!loaded)
             {
@@ -1270,6 +1374,19 @@ namespace
         if ((delim == 'G' || delim == 'S') && target == nullptr)
             for (std::size_t i = 0; i < result.headers.size() && i < result.profiles.size(); ++i)
                 if (result.headers[i] == "GEOMETRY")
+                {
+                    result.profiles[i].sawLineBreak = true;
+                    result.profiles[i].seenText = true;
+                    result.profiles[i].sawAnyNonEmpty = true;
+                }
+
+        // vCard (ruling V-a): PARAMS and VALUE are memos (a PHOTO value is
+        // kilobytes of base64; an ADR value holds line breaks); VERSION is text.
+        if ((delim == 'V' || delim == 'W') && target == nullptr)
+            for (std::size_t i = 0; i < result.headers.size() && i < result.profiles.size(); ++i)
+                if (result.headers[i] == "VERSION")
+                    result.profiles[i].seenText = true;   // 4.0 is text, not N(3,1)
+                else if (result.headers[i] == "PARAMS" || result.headers[i] == "VALUE")
                 {
                     result.profiles[i].sawLineBreak = true;
                     result.profiles[i].seenText = true;
@@ -1350,6 +1467,8 @@ namespace
                 else if (f == "NDJSON" || f == "JSONL") delim = 'N';
                 else if (f == "GEOJSON") delim = 'G';                     // AIF-206 M4
                 else if (f == "GEOJSONSEQ" || f == "GEOJSONL") delim = 'S';
+                else if (f == "VCARD" || f == "VCF") delim = 'V';              // AIF-206 M5
+                else if (f == "VCARDPROP") delim = 'W';
                 else if (f == "CSV") delim = ',';
                 else if (f == "PIPE") delim = '|';
                 else if (f == "TAB" || f == "TSV") delim = '\t';
@@ -2057,7 +2176,8 @@ static void print_importsql_usage_contract()
         << "  IMPORTSQL FILE <file> TO <table> [DELIM PIPE|TAB|COMMA | FORMAT JSON|NDJSON] [NULL AS <token>]\n"
         << "  IMPORTSQL FILE <db> TO <table> FORMAT SQLITE TABLE <sqlite-table>\n"
         << "  IMPORTSQL FILE <file> TO <table> FORMAT GEOJSON|GEOJSONSEQ\n"
-        << "  IMPORTSQL SCHEMA <file> FORMAT JSON|NDJSON|GEOJSON|GEOJSONSEQ\n"
+        << "  IMPORTSQL FILE <file.vcf> TO <table> FORMAT VCARD|VCARDPROP\n"
+        << "  IMPORTSQL SCHEMA <file> FORMAT JSON|NDJSON|GEOJSON|GEOJSONSEQ|VCARD|VCARDPROP\n"
         << "  IMPORTSQL MAP <subcommand> <mapfile>\n"
         << "Examples:\n"
         << "  IMPORTSQL PREVIEW data\\students.psv\n"
@@ -2080,6 +2200,13 @@ static void print_importsql_usage_contract()
         << "    own GeoJSON text in memo GEOMETRY (null geometry is NULL). WGS84 only;\n"
         << "    nested properties, other crs, open rings, bad positions and extra\n"
         << "    members are refused; bbox is not stored.\n"
+        << "  - FORMAT VCARD (one row per card: CARD_ID, VERSION, UID, FN, N_FAMILY,\n"
+        << "    N_GIVEN, N_ADDITIONAL, N_PREFIX, N_SUFFIX, ORG, TITLE, BDAY) or VCARDPROP\n"
+        << "    (one row per property: CARD_ID, SEQ, GRP, NAME, PARAMS, VALUE) reads\n"
+        << "    vCard 2.1, 3.0 and 4.0: unfolded, unescaped, QUOTED-PRINTABLE and\n"
+        << "    CHARSET decoded, base64 kept as text, X- properties kept. A missing\n"
+        << "    BEGIN/END/VERSION, a line with no colon or a 3.0/4.0 card with no FN\n"
+        << "    is refused, naming the card and line.\n"
         << "  - FILE never imports into a declared PRIMARY key: an import whose\n"
         << "    columns would land on it is refused before the first row, and a\n"
         << "    key field beyond the imported columns is minted at append.\n"

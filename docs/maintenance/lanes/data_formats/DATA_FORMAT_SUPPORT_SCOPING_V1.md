@@ -190,6 +190,46 @@ Gaps, stated: a FeatureCollection is parsed whole (GeoJSONSeq streams line by li
 feature id needs an N field named ID (a C field refuses it, as for JSON); there are no spatial
 queries or indexes.
 
+## 4c. M5 vCard plan (owner approved 2026-12-16 PT, rulings V-a..V-h as recommended)
+
+Prior art in the tree: no vCard code (grep for vcard, vcf, jcard found only this roadmap). Reused:
+the IMPORTSQL row-reader seam (map_json_records, pass one, the gates, the bulk writer), DDL SEED
+... EMIT SIDECARS, schema_json_v1 relations, the EXPORT writer and xfmt.
+Outside prior art (credited): RFC 6350 (vCard 4.0), RFC 2426 (vCard 3.0), the versit vCard 2.1
+specification (QUOTED-PRINTABLE, CHARSET, bare parameters), RFC 6868 (parameter value encoding),
+RFC 7095 jCard and RFC 6351 xCard (not built). Python vobject (Apache-2.0) and Java ez-vcard (BSD)
+were read as references for exporter quirks; no code was copied. CardDAV (RFC 6352) is out of scope.
+
+Rulings:
+- V-a Two tables: CARD (one row per card: CARD_ID, VERSION, UID, FN, N_FAMILY, N_GIVEN,
+  N_ADDITIONAL, N_PREFIX, N_SUFFIX, ORG, TITLE, BDAY) and CARDPROP (one row per property, lossless:
+  CARD_ID, SEQ, GRP, NAME, PARAMS memo, VALUE memo). Templates schemas/vcard_card.schema.json and
+  vcard_prop.schema.json declare CARDPROP.CARD_ID -> CARD.CARD_ID.
+- V-b Read 2.1, 3.0 and 4.0. Write 4.0 by default, VERSION 3.0 on request, never 2.1.
+- V-c VALUE is stored unescaped. Structured and list values (N, ADR, ORG, GENDER, CLIENTPIDMAP,
+  CATEGORIES, NICKNAME, REQUEST-STATUS) keep their escapes except \n, so their separators stay
+  readable; N is also split into the CARD columns.
+- V-d Inline binary (PHOTO, LOGO, SOUND as base64 or data: URI) stays text, never decoded, until
+  the BLOB type (OI-094).
+- V-e CARD_ID is the card's ordinal in the file. UID is a column. Duplicates are not merged.
+- V-f X- and unknown properties are kept. Refused, naming the card and line: missing BEGIN, END or
+  VERSION; a line with no colon; a 3.0/4.0 card with no FN; bad QUOTED-PRINTABLE or base64.
+- V-g 3.0 and 4.0 are UTF-8. 2.1 CHARSET may be UTF-8, ISO-8859-1 or Windows-1252 (decoded to
+  UTF-8); any other charset is refused.
+- V-h Output is CRLF, folded at 75 octets without splitting a UTF-8 character, properties in stored
+  order. The equivalence rule ignores folding, line ends, parameter order and case, and escaping form.
+
+Steps, one PR each, each with its own check:
+| Step | What | State |
+|---|---|---|
+| V1 | IMPORTSQL FILE ... FORMAT VCARD|VCARDPROP (fifth row reader over the shared parser include/cli/vcard_parse.hpp), IMPORTSQL SCHEMA profile (PARAMS/VALUE M, VERSION text), DDL CREATE ... SEED VCARD|VCARDPROP, the two schema templates; spec VCARD_IMPORT (fixtures dottalkpp/data/vcard_rows/, -text) | built 2026-12-16 |
+| V2 | EXPORT [TO] <f.vcf> VCARD [VERSION 3.0|4.0] from a CARDPROP-shaped table; spec VCARD_EXPORT | planned |
+| V3 | xfmt vcard-in/out (both tables or neither), independent Python oracle, vCard equivalence rule v1, self-check XV_* | planned |
+
+Gaps, stated: no CardDAV sync, no merging of duplicate contacts, no decoding of PHOTO/LOGO/SOUND
+bytes; a nested card (2.1 AGENT with an embedded vCard) is refused; the CARD table must have every
+CARD column (an unknown key is refused, as for JSON).
+
 ## 5. Name map (FMTMAP) and source store (FMTSRC) -- SUPERSEDED 2026-12-16
 
 Not built. The DDL sidecars hold the same facts (section 2 amendment). The proposal is kept below

@@ -274,6 +274,7 @@ enum class RegressionValidator {
     SqliteExportV1,       // 2026-12-16 EXPORT ... SQLITE TABLE (AIF-206 M3 S4)
     GeojsonImportV1,      // 2026-12-16 IMPORTSQL/DDL SEED GEOJSON|GEOJSONSEQ (AIF-206 M4 G1)
     GeojsonExportV1,      // 2026-12-16 EXPORT ... GEOJSON|GEOJSONSEQ (AIF-206 M4 G2)
+    VcardImportV1,        // 2026-12-16 IMPORTSQL/DDL SEED VCARD|VCARDPROP (AIF-206 M5 V1)
     CnxVdiskV1,          // 2026-12-08 DEV-43 F7: CNX on the vdisk
     CnxAddtagV1,         // 2026-12-08 DEV-43 F8: ADDTAG on a built container
     CnxSeekV1,           // 2026-12-08 DEV-43 s9: keyed SEEK/INDEXSEEK under CNX
@@ -425,7 +426,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 173> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 174> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -1770,6 +1771,15 @@ constexpr std::array<RegressionSpec, 173> kRegressionSpecs{{
         false,
         RegressionValidator::GeojsonExportV1,
         true    // EXPORT's result lines go through cli::cmdout (the routed channel)
+    },
+    {
+        "VCARD_IMPORT",
+        "vcard_import_regression.dts",
+        "VCARD CONTACTS INTO TABLES (2026-12-16 PT, AIF-206 data formats lane M5 step V1; owner card 'Approve the vCard plan with its eight recommended rulings', V-a..V-h). IMPORTSQL FILE ... FORMAT VCARD|VCARDPROP reads vCard 2.1, 3.0 and 4.0 (RFC 6350, RFC 2426, versit 2.1, RFC 6868) through one parser (include/cli/vcard_parse.hpp) and hands the rows to the same mapping, pass one (all or nothing) and row writer as JSON rows. Two shapes (V-a): VCARD is one row per card (CARD_ID = the card's ordinal in the file, V-e; VERSION, UID, FN, N_FAMILY, N_GIVEN, N_ADDITIONAL, N_PREFIX, N_SUFFIX, ORG with components joined by '; ', TITLE, BDAY; the first occurrence wins); VCARDPROP is one row per property in file order, lossless (CARD_ID, SEQ, GRP, NAME, PARAMS as canonical RFC 6868 text, VALUE). Lines are unfolded (also inside a UTF-8 character); text values are unescaped, structured and list values (N, ADR, ORG, CATEGORIES, NICKNAME, ...) keep their escapes except \\n (V-c); base64 and data: URIs stay text (V-d); X- properties are kept (V-f); 2.1 QUOTED-PRINTABLE soft breaks, bare parameters (TEL;WORK;VOICE -> TYPE=WORK,VOICE) and CHARSET Windows-1252 / ISO-8859-1 are decoded to UTF-8 (V-g). Refused, card and line named: no END, a line with no colon, a 3.0/4.0 card with no FN, an unknown VERSION, no VERSION, a bad QUOTED-PRINTABLE sequence, an unsupported CHARSET, a nested BEGIN, text outside a card, bad base64, bytes that are not UTF-8. DDL CREATE ... SEED VCARD|VCARDPROP loads through it with source_bytes and source_sha256; schemas/vcard_card.schema.json and vcard_prop.schema.json are the templates (CARDPROP.CARD_ID -> CARD.CARD_ID). VcardImportV1 grades nineteen true markers and four blocks by required lines: VC-T1 SEED VCARD of a three-card file (4.0, 3.0, 2.1) with its bytes and SHA-256 (DATA/vcard_rows/* are -text); VC_T2..T4 the CARD columns per version; VC-T5 SEED VCARDPROP loads 30 properties; VC_T6..T13b groups, quoted and repeated parameters, RFC 6868, unfolding, unescape, kept escapes, base64 and data: kept, 2.1 bare parameters, Latin-1 and QUOTED-PRINTABLE, X- kept, VERSION rows; VC_T14 a BOM and LF line ends; VC-T15 eleven refusals; VC_T16 nothing left behind; VC-T17 the SCHEMA proposals (PARAMS and VALUE M, VERSION text). Disposable SANDBOX tables in dbf/sandbox/vcimport removed with ERASE DIR at both ends; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::VcardImportV1,
+        false   // IMPORTSQL and DDL report on std::cout; markers are ? lines
     },
     {
         "CNX_VDISK",
@@ -8429,6 +8439,80 @@ bool validate_geojson_import(const std::string& transcript)
     return true;
 }
 
+bool validate_vcard_import(const std::string& transcript)
+{
+    static constexpr std::array<const char*, 4> kT1 = {{
+        "IMPORT: OK",
+        "seeded_rows = 3",
+        "source_bytes = 1339",
+        "source_sha256 = e73b3058a18673034690e6f36042de1c570bd672096af7487b8af0a57533a213"
+    }};
+    static constexpr std::array<const char*, 4> kT5 = {{
+        "IMPORT: OK",
+        "seeded_rows = 30",
+        "source_bytes = 1339",
+        "source_sha256 = e73b3058a18673034690e6f36042de1c570bd672096af7487b8af0a57533a213"
+    }};
+    static constexpr std::array<const char*, 12> kT15 = {{
+        "card 1, line 1: the card has no END:VCARD. Nothing was imported.",
+        "card 1, line 4: a line with no colon. Nothing was imported.",
+        "card 1, line 1: a 3.0 card has no FN (RFC 2426 requires it). Nothing was imported.",
+        "card 1, line 2: VERSION 5.0 is not supported (2.1, 3.0, 4.0; ruling V-b). Nothing was imported.",
+        "card 1, line 1: the card has no VERSION. Nothing was imported.",
+        "card 1, line 3: NOTE: a bad QUOTED-PRINTABLE sequence '=ZZ'. Nothing was imported.",
+        "card 1, line 3: FN: CHARSET=SHIFT_JIS is not supported (UTF-8, ISO-8859-1, Windows-1252; ruling V-g). Nothing was imported.",
+        "card 1, line 5: a nested BEGIN:VCARD (the card that starts at line 1 has no END). Nothing was imported.",
+        "line 1: text outside a card (expected BEGIN:VCARD). Nothing was imported.",
+        "card 1, line 4: PHOTO: a bad base64 value (character '$' at offset 3). Nothing was imported.",
+        "card 1, line 3: FN: the value is not valid UTF-8. Nothing was imported.",
+        "DDL CREATE DBF: SEED VCARDPROP import did not finish (IMPORT: OK not reached); the new table was removed."
+    }};
+    static constexpr std::array<const char*, 9> kT17 = {{
+        "Delimiter: VCARD",
+        "VERSION  C(5)",
+        "N_ADDITIONAL  C(11)",
+        "BDAY  C(8)",
+        "Delimiter: VCARDPROP",
+        "GRP  C(7)",
+        "PARAMS  M",
+        "VALUE  M",
+        "SCHEMA: OK"
+    }};
+    static constexpr std::array<const char*, 19> kMarkers = {{
+        "VC_T2_card_40_columns",
+        "VC_T3_card_30_columns",
+        "VC_T4_card_21_qp_cp1252",
+        "VC_T6_group_and_params",
+        "VC_T7_quoted_param_value",
+        "VC_T8_rfc6868_and_unfold",
+        "VC_T9_text_unescape_utf8_fold",
+        "VC_T10_structured_escapes_kept",
+        "VC_T10b_list_escapes_kept",
+        "VC_T11_data_uri_kept",
+        "VC_T11b_base64_kept",
+        "VC_T11c_repeated_type_merged",
+        "VC_T12_21_bare_params",
+        "VC_T12b_21_latin1",
+        "VC_T12c_21_qp_crlf",
+        "VC_T13_x_property_kept",
+        "VC_T13b_version_rows",
+        "VC_T14_bom_and_lf",
+        "VC_T16_refused_left_nothing"
+    }};
+    if (!validate_true_marker_contract(transcript, "VCARD_IMPORT", "VC_", kMarkers) ||
+        !require_lines_in_transcript_block(transcript, "VCARD_IMPORT", "VC-T1", kT1) ||
+        !require_lines_in_transcript_block(transcript, "VCARD_IMPORT", "VC-T5", kT5) ||
+        !require_lines_in_transcript_block(transcript, "VCARD_IMPORT", "VC-T15", kT15) ||
+        !require_lines_in_transcript_block(transcript, "VCARD_IMPORT", "VC-T17", kT17)) {
+        return false;
+    }
+    std::cout << "VCARD_IMPORT: PASS -- SEED VCARD and VCARDPROP load vCard 2.1, 3.0 and 4.0 "
+                 "(unfolded, unescaped, QUOTED-PRINTABLE and charsets decoded, base64 and X- "
+                 "kept) through IMPORTSQL's gates, eleven kinds of bad input are refused, and "
+                 "SCHEMA proposes both shapes (4 blocks, 19 markers).\n";
+    return true;
+}
+
 bool validate_geojson_export(const std::string& transcript)
 {
     static constexpr std::array<const char*, 6> kT1 = {{
@@ -10463,6 +10547,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_geojson_import(transcript);
         case RegressionValidator::GeojsonExportV1:
             return validate_geojson_export(transcript);
+        case RegressionValidator::VcardImportV1:
+            return validate_vcard_import(transcript);
         case RegressionValidator::CnxVdiskV1:
             return validate_cnx_vdisk(transcript);
         case RegressionValidator::CnxAddtagV1:

@@ -1,0 +1,42 @@
+BEGIN:VCARD
+VERSION:4.0
+UID:urn:uuid:4fbe8971-0bc3-424c-9c26-36c3e1eff6b1
+FN:Ren√©e Okafor-Lindqvist
+N:Okafor-Lindqvist;Ren√©e;Ada,Marie;Dr.;PhD
+ORG:Grimwood Labs\, Inc.;Data Formats
+TITLE:Chief Engineer
+BDAY:--0412
+item1.EMAIL;TYPE=work;PREF=1:renee@example.com
+item1.X-ABLABEL:Office
+TEL;VALUE=uri;TYPE="voice,cell":tel:+1-555-0100
+ADR;TYPE=work;LABEL="12 Main St.^nSuite 4":;Suite 4;12 Main St.;Springfield;IL;62701;U
+ SA
+NOTE:Line one\nLine two\, with comma\; and semicolon. A long note that is fol
+ ded across two lines in the middle of a w√
+ ∂rd.
+X-SHOE-SIZE:42
+CATEGORIES:friends,work\,ish
+PHOTO:data:image/png;base64,iVBORw0KGgo=
+END:VCARD
+
+BEGIN:VCARD
+VERSION:3.0
+N:Appleseed;Johnny;;;
+FN:Johnny Appleseed
+ORG:Orchard Co.;
+item1.EMAIL;type=INTERNET;type=WORK;type=pref:johnny@example.com
+item1.X-ABLabel:_$!<Work>!$_
+TEL;type=CELL;type=VOICE;type=pref:(555) 010-0200
+PHOTO;ENCODING=b;TYPE=JPEG:/9j/4AAQSkZJ
+ RgABAQ==
+NICKNAME:Johnny,Appleseed
+END:VCARD
+BEGIN:VCARD
+VERSION:2.1
+N;CHARSET=Windows-1252;ENCODING=QUOTED-PRINTABLE:M=FCller;J=F6rg;;;
+FN;CHARSET=Windows-1252;ENCODING=QUOTED-PRINTABLE:J=F6rg M=FCller =80 =
+Euro
+TEL;WORK;VOICE:+49 30 555 0300
+ADR;HOME;CHARSET=ISO-8859-1:;;Hauptstraﬂe 5;Berlin;;10115;Germany
+NOTE;ENCODING=QUOTED-PRINTABLE:First line=0D=0ASecond line
+END:VCARD
