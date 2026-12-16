@@ -1,0 +1,203 @@
+; ============================================================
+; GEDCOM family trees into tables through the engine's own commands
+; (AIF-206 data formats lane, M6 step D1, 2026-12-16 PT; owner card
+; "Approve all as recommended" on the GEDCOM plan, rulings D-a..D-i)
+;
+; WHAT IS NEW. IMPORTSQL FILE ... FORMAT GEDLINE|GEDINDI|GEDFAM|GEDCHILD
+; reads GEDCOM 5.5, 5.5.1, 5.5.5 and 7.0 through one parser
+; (include/cli/gedcom_parse.hpp) and hands the rows to the same mapping,
+; pass one and row writer as JSON rows. Four table shapes (D-a):
+;   GEDLINE   one row per line, lossless: REC_ID, SEQ, LEVEL, XREF, TAG,
+;             PATH, VALUE (CONT/CONC joined, @@ decoded)
+;   GEDINDI   one row per person: XREF, NAME, GIVEN, SURNAME, SEX,
+;             BIRT_DATE, BIRT_PLAC, DEAT_DATE, DEAT_PLAC
+;   GEDFAM    one row per family: XREF, HUSB, WIFE, MARR_DATE, MARR_PLAC
+;   GEDCHILD  one row per child of a family: FAM_XREF, CHIL_XREF, ORD
+; Charsets UTF-8, ASCII, UTF-16 and ANSEL (decoded to NFC UTF-8, D-c);
+; dates kept as text (D-f); custom tags kept (D-g); a pointer to a record
+; not in the file is kept and counted (D-e); a shape with no rows loads
+; zero rows. DDL CREATE ... SEED <shape> loads through it; schemas/
+; gedcom_line, gedcom_indi, gedcom_fam and gedcom_child .schema.json are
+; the shipped templates. Fixtures are invented people only (D-i).
+;
+; WHAT IS ASSERTED (GedcomImportV1):
+;   GD-T1  block: SEED GEDLINE of a 5.5.1 ANSEL file, bytes and SHA-256
+;          (DATA/gedcom_rows/* are -text)
+;   GD_T2..T6 markers: HEAD rows, ANSEL decoded and composed, CONC/CONT
+;          joined, custom tags kept, pointers kept
+;   GD-T7  block: SEED GEDINDI
+;   GD_T8..T9 markers: person columns (GIVN/SURN win, slashes, dates)
+;   GD-T10 block: SEED GEDFAM with one dangling pointer counted
+;   GD_T11..T17 markers: families, child order, UTF-8 BOM + LF + @@,
+;          7.0 SNOTE / @@ / extension tag, @VOID@, UTF-16, zero rows
+;   GD-T18 block: eleven refusals, line named
+;   GD_T19 none of the refused tables is left behind
+;   GD-T20 block: IMPORTSQL SCHEMA proposal (VALUE M, ids text)
+;
+; Disposable SANDBOX tables in dbf/sandbox/gedimport, removed with ERASE
+; DIR at both ends. Mints no catalog row.
+; ============================================================
+
+SET ECHO OFF
+STOP_ON_ERROR OFF
+
+WORKSPACE CLOSE ALL
+CLOSE ALL
+ERASE DIR dbf/sandbox/gedimport CONFIRM
+SET PATH DBF dbf/sandbox/gedimport
+SET PATH INDEXES indexes/sandbox
+SET PATH LMDB lmdb/sandbox
+
+FORMULA "GEDCOM-IMPORT-REGRESSION-BEGIN"
+
+SET PATH TMP dbf/sandbox/gedimport
+FORMULA "GD-T1-BEGIN"
+DDL CREATE DBF X64 GDL.dbf FROM gedcom_line.schema.json OVERWRITE SEED GEDLINE gedcom_rows/family_551_ansel.ged EMIT SIDECARS
+FORMULA "GD-T1-END"
+SET PATH TMP tmp
+
+USE GDL
+GOTO 5
+? "GD_T2_line_head:" + (RECCOUNT() = 41 .AND. REC_ID = 1 .AND. SEQ = 5 .AND. LEVEL = 2 .AND. EMPTY(XREF) .AND. TRIM(TAG) = "VERS" .AND. TRIM(PATH) = "HEAD.GEDC.VERS" .AND. VALUE = "5.5.1")
+GOTO 10
+? "GD_T3_ansel_decoded_nfc:" + (REC_ID = 2 .AND. SEQ = 2 .AND. TRIM(PATH) = "INDI.NAME" .AND. VALUE = "René /Lefèvre/" .AND. LEN(VALUE) = 16)
+GOTO 22
+? "GD_T4_conc_cont_joined:" + (TRIM(TAG) = "NOTE" .AND. VALUE = "A long note that the writer split in the middle of a word" + CHR(10) + "and a second line.")
+GOTO 20
+? "GD_T5_custom_tags_kept:" + (TRIM(TAG) = "_UID" .AND. TRIM(PATH) = "INDI._UID" .AND. VALUE = "0A1B2C3D")
+GOTO 8
+? "GD_T5b_head_custom_tag:" + (TRIM(TAG) = "_FIXTURE" .AND. VALUE = "invented people only")
+GOTO 35
+? "GD_T6_record_id_and_pointer:" + (REC_ID = 5 .AND. SEQ = 1 .AND. LEVEL = 0 .AND. TRIM(XREF) = "F1" .AND. TRIM(TAG) = "FAM" .AND. EMPTY(VALUE))
+GOTO 36
+? "GD_T6b_pointer_kept:" + (TRIM(PATH) = "FAM.HUSB" .AND. VALUE = "@I1@")
+CLOSE ALL
+
+SET PATH TMP dbf/sandbox/gedimport
+FORMULA "GD-T7-BEGIN"
+DDL CREATE DBF X64 GDI.dbf FROM gedcom_indi.schema.json OVERWRITE SEED GEDINDI gedcom_rows/family_551_ansel.ged
+FORMULA "GD-T7-END"
+SET PATH TMP tmp
+
+USE GDI
+GOTO 1
+? "GD_T8_indi_columns:" + (RECCOUNT() = 3 .AND. TRIM(XREF) = "I1" .AND. TRIM(NAME) = "René /Lefèvre/" .AND. TRIM(GIVEN) = "René Marie" .AND. TRIM(SURNAME) = "Lefèvre" .AND. TRIM(SEX) = "M" .AND. TRIM(BIRT_DATE) = "ABT 1850" .AND. TRIM(BIRT_PLAC) = "Québec, Canada" .AND. TRIM(DEAT_DATE) = "3 MAR 1911" .AND. TRIM(DEAT_PLAC) = "Montréal, Canada")
+GOTO 2
+? "GD_T9_indi_slashes_and_date_text:" + (TRIM(GIVEN) = "Zoë" .AND. TRIM(SURNAME) = "Brontský" .AND. TRIM(BIRT_DATE) = "BET 1852 AND 1854" .AND. EMPTY(BIRT_PLAC) .AND. EMPTY(DEAT_DATE))
+GOTO 3
+? "GD_T9b_calendar_escape_and_cedilla:" + (TRIM(GIVEN) = "François" .AND. TRIM(BIRT_DATE) = "@#DJULIAN@ 1 JAN 1880")
+CLOSE ALL
+
+SET PATH TMP dbf/sandbox/gedimport
+FORMULA "GD-T10-BEGIN"
+DDL CREATE DBF X64 GDF.dbf FROM gedcom_fam.schema.json OVERWRITE SEED GEDFAM gedcom_rows/family_551_utf8.ged
+FORMULA "GD-T10-END"
+SET PATH TMP tmp
+
+USE GDF
+? "GD_T11_fam_columns:" + (RECCOUNT() = 1 .AND. TRIM(XREF) = "F1" .AND. TRIM(HUSB) = "I2" .AND. TRIM(WIFE) = "I1" .AND. EMPTY(MARR_DATE) .AND. EMPTY(MARR_PLAC))
+CLOSE ALL
+
+SET PATH TMP dbf/sandbox/gedimport
+DDL CREATE DBF X64 GDC.dbf FROM gedcom_child.schema.json OVERWRITE SEED GEDCHILD gedcom_rows/family_551_utf8.ged
+SET PATH TMP tmp
+
+USE GDC
+GOTO 1
+? "GD_T12_child_order:" + (RECCOUNT() = 2 .AND. TRIM(FAM_XREF) = "F1" .AND. TRIM(CHIL_XREF) = "I4" .AND. ORD = 1)
+GOTO 2
+? "GD_T12b_child_order_2:" + (TRIM(CHIL_XREF) = "I3" .AND. ORD = 2)
+CLOSE ALL
+
+SET PATH TMP dbf/sandbox/gedimport
+DDL CREATE DBF X64 GDL8.dbf FROM gedcom_line.schema.json OVERWRITE SEED GEDLINE gedcom_rows/family_551_utf8.ged
+SET PATH TMP tmp
+
+USE GDL8
+LOCATE FOR TRIM(TAG) == "EMAIL"
+? "GD_T13_utf8_bom_lf_at_decoded:" + (FOUND() .AND. VALUE = "anais@example.org" .AND. LEN(VALUE) = 17)
+LOCATE FOR TRIM(XREF) == "N1"
+? "GD_T13b_note_record_cont:" + (FOUND() .AND. TRIM(TAG) = "NOTE" .AND. LEVEL = 0 .AND. VALUE = "First line" + CHR(10) + "second line" + CHR(10) + CHR(10) + "fourth line after a blank one")
+LOCATE FOR TRIM(PATH) == "INDI.NAME" .AND. REC_ID = 2
+? "GD_T13c_utf8_name:" + (FOUND() .AND. VALUE = "Anaïs /Øvergård/")
+CLOSE ALL
+
+SET PATH TMP dbf/sandbox/gedimport
+DDL CREATE DBF X64 GDL7.dbf FROM gedcom_line.schema.json OVERWRITE SEED GEDLINE gedcom_rows/family_70.ged
+SET PATH TMP tmp
+
+USE GDL7
+LOCATE FOR TRIM(PATH) == "INDI.NOTE"
+? "GD_T14_v70_at_only_leading:" + (FOUND() .AND. VALUE = "@handle at the start, and a @@ inside")
+LOCATE FOR TRIM(TAG) == "SNOTE" .AND. LEVEL = 0
+? "GD_T14b_v70_snote_record:" + (FOUND() .AND. TRIM(XREF) = "N1" .AND. VALUE = "A shared note" + CHR(10) + "with two lines")
+LOCATE FOR TRIM(TAG) == "_SKYPE"
+? "GD_T14c_v70_extension_tag:" + (FOUND() .AND. TRIM(PATH) = "INDI._SKYPE" .AND. VALUE = "mira.kovac")
+LOCATE FOR TRIM(PATH) == "FAM.HUSB"
+? "GD_T14d_void_kept_in_lines:" + (FOUND() .AND. VALUE = "@VOID@")
+CLOSE ALL
+
+SET PATH TMP dbf/sandbox/gedimport
+DDL CREATE DBF X64 GDF7.dbf FROM gedcom_fam.schema.json OVERWRITE SEED GEDFAM gedcom_rows/family_70.ged
+SET PATH TMP tmp
+SET PATH TMP dbf/sandbox/gedimport
+DDL CREATE DBF X64 GDC7.dbf FROM gedcom_child.schema.json OVERWRITE SEED GEDCHILD gedcom_rows/family_70.ged
+SET PATH TMP tmp
+
+USE GDF7
+? "GD_T15_void_husb_blank:" + (RECCOUNT() = 1 .AND. EMPTY(HUSB) .AND. TRIM(WIFE) = "I1")
+CLOSE ALL
+USE GDC7
+GOTO 1
+? "GD_T15b_void_child_keeps_order:" + (RECCOUNT() = 2 .AND. EMPTY(CHIL_XREF) .AND. ORD = 1)
+GOTO 2
+? "GD_T15c_second_child:" + (TRIM(CHIL_XREF) = "I2" .AND. ORD = 2)
+CLOSE ALL
+
+SET PATH TMP dbf/sandbox/gedimport
+DDL CREATE DBF X64 GDI16.dbf FROM gedcom_indi.schema.json OVERWRITE SEED GEDINDI gedcom_rows/family_utf16.ged
+SET PATH TMP tmp
+
+USE GDI16
+? "GD_T16_utf16:" + (RECCOUNT() = 1 .AND. TRIM(NAME) = "Søren /Ågård/" .AND. TRIM(GIVEN) = "Søren" .AND. TRIM(SURNAME) = "Ågård")
+CLOSE ALL
+
+SET PATH TMP dbf/sandbox/gedimport
+DDL CREATE DBF X64 GDF0.dbf FROM gedcom_fam.schema.json OVERWRITE SEED GEDFAM gedcom_rows/nofam_551.ged
+SET PATH TMP tmp
+
+? "GD_T17_zero_rows_kept:" + FILE("dbf/sandbox/gedimport/GDF0.dbf")
+USE GDF0
+? "GD_T17b_zero_rows_count:" + (RECCOUNT() = 0)
+CLOSE ALL
+
+SET PATH TMP dbf/sandbox/gedimport
+FORMULA "GD-T18-BEGIN"
+DDL CREATE DBF X64 GDB1.dbf FROM gedcom_line.schema.json SEED GEDLINE gedcom_rows/bad_no_trlr.ged
+DDL CREATE DBF X64 GDB2.dbf FROM gedcom_line.schema.json SEED GEDLINE gedcom_rows/bad_level_jump.ged
+DDL CREATE DBF X64 GDB3.dbf FROM gedcom_line.schema.json SEED GEDLINE gedcom_rows/bad_dup_id.ged
+DDL CREATE DBF X64 GDB4.dbf FROM gedcom_line.schema.json SEED GEDLINE gedcom_rows/bad_conc_70.ged
+DDL CREATE DBF X64 GDB5.dbf FROM gedcom_line.schema.json SEED GEDLINE gedcom_rows/bad_version.ged
+DDL CREATE DBF X64 GDB6.dbf FROM gedcom_line.schema.json SEED GEDLINE gedcom_rows/bad_char.ged
+DDL CREATE DBF X64 GDB7.dbf FROM gedcom_line.schema.json SEED GEDLINE gedcom_rows/bad_after_trlr.ged
+DDL CREATE DBF X64 GDB8.dbf FROM gedcom_line.schema.json SEED GEDLINE gedcom_rows/bad_no_head.ged
+DDL CREATE DBF X64 GDB9.dbf FROM gedcom_line.schema.json SEED GEDLINE gedcom_rows/bad_cont_orphan.ged
+DDL CREATE DBF X64 GDB10.dbf FROM gedcom_line.schema.json SEED GEDLINE gedcom_rows/bad_ascii_high.ged
+DDL CREATE DBF X64 GDB11.dbf FROM gedcom_line.schema.json SEED GEDLINE gedcom_rows/bad_ansel_mark.ged
+FORMULA "GD-T18-END"
+SET PATH TMP tmp
+
+? "GD_T19_refused_left_nothing:" + (.NOT. FILE("dbf/sandbox/gedimport/GDB1.dbf") .AND. .NOT. FILE("dbf/sandbox/gedimport/GDB2.dbf") .AND. .NOT. FILE("dbf/sandbox/gedimport/GDB3.dbf") .AND. .NOT. FILE("dbf/sandbox/gedimport/GDB4.dbf") .AND. .NOT. FILE("dbf/sandbox/gedimport/GDB5.dbf") .AND. .NOT. FILE("dbf/sandbox/gedimport/GDB6.dbf") .AND. .NOT. FILE("dbf/sandbox/gedimport/GDB7.dbf") .AND. .NOT. FILE("dbf/sandbox/gedimport/GDB8.dbf") .AND. .NOT. FILE("dbf/sandbox/gedimport/GDB9.dbf") .AND. .NOT. FILE("dbf/sandbox/gedimport/GDB10.dbf") .AND. .NOT. FILE("dbf/sandbox/gedimport/GDB11.dbf"))
+
+FORMULA "GD-T20-BEGIN"
+IMPORTSQL SCHEMA gedcom_rows/family_70.ged FORMAT GEDLINE
+FORMULA "GD-T20-END"
+
+FORMULA "GEDCOM-IMPORT-REGRESSION-END"
+
+WORKSPACE CLOSE ALL
+CLOSE ALL
+ERASE DIR dbf/sandbox/gedimport CONFIRM
+SET PATH DBF dbf
+SET PATH INDEXES indexes
+SET PATH LMDB lmdb

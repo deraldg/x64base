@@ -30,6 +30,7 @@
 //   IMPORTSQL FILE <db> TO <table> FORMAT SQLITE TABLE <sqlite-table>
 //   IMPORTSQL FILE <file> TO <table> FORMAT GEOJSON|GEOJSONSEQ
 //   IMPORTSQL FILE <file.vcf> TO <table> FORMAT VCARD|VCARDPROP
+//   IMPORTSQL FILE <file.ged> TO <table> FORMAT GEDLINE|GEDINDI|GEDFAM|GEDCHILD
 //   IMPORTSQL MAP <subcommand> <mapfile>
 // notes:
 //   IMPORTSQL FILE TAKES THE TABLE FENCE ONCE, BEFORE THE FIRST ROW (OI-043,
@@ -117,6 +118,7 @@
 #include <initializer_list>
 #include "cli/geojson_tree.hpp"
 #include "cli/vcard_parse.hpp"
+#include "cli/gedcom_parse.hpp"
 #include <optional>
 #include <string>
 #include <unordered_map>
@@ -161,6 +163,7 @@ namespace
     // FORMAT SQLITE TABLE <name> (AIF-206 M3 S3): the SQLite table to read,
     // set by parse_common_options for the command being parsed.
     std::string g_sqlite_table;
+    std::size_t g_gedcom_dangling = 0;   // FORMAT GED*: pointers to ids not in the file
 
     struct JsonTable;   // FORMAT JSON / NDJSON rows (defined with the reader below)
 
@@ -245,6 +248,10 @@ namespace
         case 'S':  return "GEOJSONSEQ";
         case 'V':  return "VCARD";
         case 'W':  return "VCARDPROP";
+        case 'L':  return "GEDLINE";
+        case 'I':  return "GEDINDI";
+        case 'F':  return "GEDFAM";
+        case 'C':  return "GEDCHILD";
         default:   return std::string(1, delim);
         }
     }
@@ -1030,10 +1037,204 @@ namespace
         return map_json_records(records, lines, "line ", target, out, error);
     }
 
+    // FORMAT GEDLINE | GEDINDI | GEDFAM | GEDCHILD: A SIXTH ROW READER
+    // (AIF-206 M6 D1, 2026-12-16 PT; owner-approved plan, rulings D-a..D-i).
+    // One parser (cli/gedcom_parse.hpp) feeds four table shapes:
+    //   GEDLINE   lossless, one row per logical line in file order (TRLR is
+    //             not stored): REC_ID (the record's ordinal), SEQ (the line's
+    //             ordinal in its record), LEVEL, XREF (the line's own id
+    //             without @), TAG (as written), PATH (INDI.BIRT.DATE), VALUE
+    //             (CONT/CONC joined, @@ decoded; a pointer keeps its @I1@).
+    //   GEDINDI   one row per INDI record: XREF, NAME (the first NAME as
+    //             written), GIVEN and SURNAME (NAME.GIVN / NAME.SURN when
+    //             present, else the text before and between the slashes),
+    //             SEX, BIRT_DATE, BIRT_PLAC, DEAT_DATE, DEAT_PLAC (the first
+    //             BIRT / DEAT event; dates stay GEDCOM text, ruling D-f).
+    //   GEDFAM    one row per FAM record: XREF, HUSB, WIFE (ids without @;
+    //             @VOID@ is blank), MARR_DATE, MARR_PLAC.
+    //   GEDCHILD  one row per FAM.CHIL line: FAM_XREF, CHIL_XREF (blank for
+    //             @VOID@), ORD (the child's order in the family, from 1).
+    // All four go through map_json_records, so pass one, the field gates
+    // and the bulk row writer are the ones JSON uses. A pointer to an id
+    // not in the file is kept and counted (ruling D-e). A shape with no rows
+    // (a file with no FAM) loads zero rows; it is not "empty".
+    bool load_gedcom_rows(const std::string& filePath, char shape,
+                          const std::vector<xbase::FieldDef>* target,
+                          JsonTable& out, std::string& error)
+    {
+        g_gedcom_dangling = 0;
+        std::ifstream in(filePath, std::ios::in | std::ios::binary);
+        if (!in)
+        {
+            error = "unable to open " + filePath;
+            return false;
+        }
+        cli_gedcom::Document doc;
+        if (!cli_gedcom::parse_gedcom(in, doc, error))
+            return false;
+        g_gedcom_dangling = doc.dangling;
+
+        using Rec = std::vector<std::pair<std::string, JsonCell>>;
+        std::vector<Rec> records;
+        std::vector<std::size_t> lines;
+        auto s = [](const std::string& v) { return JsonCell{'s', v}; };
+        auto n = [](std::size_t v) { return JsonCell{'n', std::to_string(v)}; };
+        auto ptr = [](const std::string& v) {
+            return v == "@VOID@" ? std::string() : cli_gedcom::pointer_id(v).empty() ? v
+                                                  : cli_gedcom::pointer_id(v);
+        };
+        auto trim = [](std::string v) {
+            const auto b = v.find_first_not_of(" \t");
+            if (b == std::string::npos) return std::string();
+            const auto e = v.find_last_not_of(" \t");
+            return v.substr(b, e - b + 1);
+        };
+        // The value of the first line at `path` under the first `parent`
+        // line, both within one record ("" when there is none).
+        auto first_under = [](const cli_gedcom::Record& r, const std::string& parent,
+                              const std::string& child) {
+            for (std::size_t i = 1; i < r.lines.size(); ++i)
+            {
+                if (r.lines[i].level != 1 || r.lines[i].tag != parent)
+                    continue;
+                for (std::size_t k = i + 1; k < r.lines.size() && r.lines[k].level > 1; ++k)
+                    if (r.lines[k].level == 2 && r.lines[k].tag == child)
+                        return r.lines[k].value;
+                return std::string();
+            }
+            return std::string();
+        };
+        auto first_top = [](const cli_gedcom::Record& r, const std::string& tag) -> const cli_gedcom::Line* {
+            for (std::size_t i = 1; i < r.lines.size(); ++i)
+                if (r.lines[i].level == 1 && r.lines[i].tag == tag)
+                    return &r.lines[i];
+            return nullptr;
+        };
+
+        std::vector<std::string> shapeCols;
+        if (shape == 'L')
+            shapeCols = {"REC_ID", "SEQ", "LEVEL", "XREF", "TAG", "PATH", "VALUE"};
+        else if (shape == 'I')
+            shapeCols = {"XREF", "NAME", "GIVEN", "SURNAME", "SEX",
+                         "BIRT_DATE", "BIRT_PLAC", "DEAT_DATE", "DEAT_PLAC"};
+        else if (shape == 'F')
+            shapeCols = {"XREF", "HUSB", "WIFE", "MARR_DATE", "MARR_PLAC"};
+        else
+            shapeCols = {"FAM_XREF", "CHIL_XREF", "ORD"};
+
+        for (std::size_t ri = 0; ri < doc.records.size(); ++ri)
+        {
+            const cli_gedcom::Record& r = doc.records[ri];
+            const cli_gedcom::Line& top = r.lines.front();
+            if (shape == 'L')
+            {
+                for (std::size_t k = 0; k < r.lines.size(); ++k)
+                {
+                    const cli_gedcom::Line& l = r.lines[k];
+                    records.emplace_back();
+                    Rec& rec = records.back();
+                    rec.emplace_back("REC_ID", n(ri + 1));
+                    rec.emplace_back("SEQ", n(k + 1));
+                    rec.emplace_back("LEVEL", n(static_cast<std::size_t>(l.level)));
+                    rec.emplace_back("XREF", s(l.xref));
+                    rec.emplace_back("TAG", s(l.tag));
+                    rec.emplace_back("PATH", s(l.path));
+                    rec.emplace_back("VALUE", s(l.value));
+                    lines.push_back(l.line);
+                }
+            }
+            else if (shape == 'I' && top.tag == "INDI")
+            {
+                std::string name, given, surname;
+                if (const cli_gedcom::Line* nm = first_top(r, "NAME"))
+                {
+                    name = nm->value;
+                    const auto a = name.find('/');
+                    if (a == std::string::npos)
+                        given = trim(name);
+                    else
+                    {
+                        given = trim(name.substr(0, a));
+                        const auto b = name.find('/', a + 1);
+                        surname = trim(name.substr(a + 1, b == std::string::npos ? std::string::npos
+                                                                                 : b - a - 1));
+                    }
+                    const std::string givn = first_under(r, "NAME", "GIVN");
+                    const std::string surn = first_under(r, "NAME", "SURN");
+                    if (!givn.empty()) given = givn;
+                    if (!surn.empty()) surname = surn;
+                }
+                const cli_gedcom::Line* sex = first_top(r, "SEX");
+                records.emplace_back();
+                Rec& rec = records.back();
+                rec.emplace_back("XREF", s(top.xref));
+                rec.emplace_back("NAME", s(name));
+                rec.emplace_back("GIVEN", s(given));
+                rec.emplace_back("SURNAME", s(surname));
+                rec.emplace_back("SEX", s(sex ? sex->value : std::string()));
+                rec.emplace_back("BIRT_DATE", s(first_under(r, "BIRT", "DATE")));
+                rec.emplace_back("BIRT_PLAC", s(first_under(r, "BIRT", "PLAC")));
+                rec.emplace_back("DEAT_DATE", s(first_under(r, "DEAT", "DATE")));
+                rec.emplace_back("DEAT_PLAC", s(first_under(r, "DEAT", "PLAC")));
+                lines.push_back(top.line);
+            }
+            else if (shape == 'F' && top.tag == "FAM")
+            {
+                const cli_gedcom::Line* h = first_top(r, "HUSB");
+                const cli_gedcom::Line* w = first_top(r, "WIFE");
+                records.emplace_back();
+                Rec& rec = records.back();
+                rec.emplace_back("XREF", s(top.xref));
+                rec.emplace_back("HUSB", s(h ? ptr(h->value) : std::string()));
+                rec.emplace_back("WIFE", s(w ? ptr(w->value) : std::string()));
+                rec.emplace_back("MARR_DATE", s(first_under(r, "MARR", "DATE")));
+                rec.emplace_back("MARR_PLAC", s(first_under(r, "MARR", "PLAC")));
+                lines.push_back(top.line);
+            }
+            else if (shape == 'C' && top.tag == "FAM")
+            {
+                std::size_t ord = 0;
+                for (const cli_gedcom::Line& l : r.lines)
+                    if (l.level == 1 && l.tag == "CHIL")
+                    {
+                        records.emplace_back();
+                        Rec& rec = records.back();
+                        rec.emplace_back("FAM_XREF", s(top.xref));
+                        rec.emplace_back("CHIL_XREF", s(ptr(l.value)));
+                        rec.emplace_back("ORD", n(++ord));
+                        lines.push_back(l.line);
+                    }
+            }
+        }
+        if (!map_json_records(records, lines, "line ", target, out, error))
+            return false;
+        if (records.empty())
+        {
+            // No rows of this shape: the header is still the shape's columns
+            // (those the table has, in its order), so the load is zero rows.
+            out.header.clear();
+            if (target != nullptr)
+            {
+                for (const auto& fd : *target)
+                    for (const auto& c : shapeCols)
+                        if (normalize_field_name(fd.name) == c)
+                            out.header.push_back(fd.name);
+            }
+            else
+                out.header = shapeCols;
+        }
+        return true;
+    }
+
+    bool is_gedcom_format(char delim)
+    {
+        return delim == 'L' || delim == 'I' || delim == 'F' || delim == 'C';
+    }
+
     bool is_json_format(char delim)
     {
         return delim == 'J' || delim == 'N' || delim == 'Q' || delim == 'G' || delim == 'S' ||
-               delim == 'V' || delim == 'W';
+               delim == 'V' || delim == 'W' || is_gedcom_format(delim);
     }
 
     // One feed over either reader: the header, then data rows as cells.
@@ -1302,6 +1503,8 @@ namespace
                 ? load_geojson_rows(filePath, delim == 'S', target, *result.json, result.jsonError)
                 : (delim == 'V' || delim == 'W')
                 ? load_vcard_rows(filePath, delim == 'W', target, *result.json, result.jsonError)
+                : is_gedcom_format(delim)
+                ? load_gedcom_rows(filePath, delim, target, *result.json, result.jsonError)
                 : load_json_rows(filePath, delim == 'N', target, *result.json, result.jsonError);
             if (!loaded)
             {
@@ -1393,6 +1596,22 @@ namespace
                     result.profiles[i].sawAnyNonEmpty = true;
                 }
 
+        // GEDCOM (ruling D-a): VALUE is a memo (a NOTE runs to kilobytes, CONT
+        // makes line breaks); ids, tags, dates and places are text even when
+        // a file's values all look like numbers (@1@, DATE 1850).
+        if (is_gedcom_format(delim) && target == nullptr)
+            for (std::size_t i = 0; i < result.headers.size() && i < result.profiles.size(); ++i)
+            {
+                const std::string& h = result.headers[i];
+                if (h == "VALUE")
+                {
+                    result.profiles[i].sawLineBreak = true;
+                    result.profiles[i].sawAnyNonEmpty = true;
+                }
+                if (h != "REC_ID" && h != "SEQ" && h != "LEVEL" && h != "ORD")
+                    result.profiles[i].seenText = true;
+            }
+
         return result;
     }
 
@@ -1469,6 +1688,10 @@ namespace
                 else if (f == "GEOJSONSEQ" || f == "GEOJSONL") delim = 'S';
                 else if (f == "VCARD" || f == "VCF") delim = 'V';              // AIF-206 M5
                 else if (f == "VCARDPROP") delim = 'W';
+                else if (f == "GEDLINE") delim = 'L';                          // AIF-206 M6
+                else if (f == "GEDINDI") delim = 'I';
+                else if (f == "GEDFAM") delim = 'F';
+                else if (f == "GEDCHILD") delim = 'C';
                 else if (f == "CSV") delim = ',';
                 else if (f == "PIPE") delim = '|';
                 else if (f == "TAB" || f == "TSV") delim = '\t';
@@ -1711,6 +1934,12 @@ namespace
                 std::cout << "  NULL stored as blank: " << blanked
                           << " (fields not declared NULL; ruling S-c)\n";
         }
+
+        // GEDCOM, ruling D-e: a pointer to an id not in the file is kept, and
+        // the count is said every time.
+        if (is_gedcom_format(delim))
+            std::cout << "  GEDCOM pointers to records not in the file: " << g_gedcom_dangling
+                      << " (kept; ruling D-e)\n";
 
         if (scan.headers.empty())
             return;
@@ -2204,7 +2433,9 @@ static void print_importsql_usage_contract()
         << "  IMPORTSQL FILE <db> TO <table> FORMAT SQLITE TABLE <sqlite-table>\n"
         << "  IMPORTSQL FILE <file> TO <table> FORMAT GEOJSON|GEOJSONSEQ\n"
         << "  IMPORTSQL FILE <file.vcf> TO <table> FORMAT VCARD|VCARDPROP\n"
+        << "  IMPORTSQL FILE <file.ged> TO <table> FORMAT GEDLINE|GEDINDI|GEDFAM|GEDCHILD\n"
         << "  IMPORTSQL SCHEMA <file> FORMAT JSON|NDJSON|GEOJSON|GEOJSONSEQ|VCARD|VCARDPROP\n"
+        << "  IMPORTSQL SCHEMA <file.ged> FORMAT GEDLINE|GEDINDI|GEDFAM|GEDCHILD\n"
         << "  IMPORTSQL MAP <subcommand> <mapfile>\n"
         << "Examples:\n"
         << "  IMPORTSQL PREVIEW data\\students.psv\n"
@@ -2234,6 +2465,15 @@ static void print_importsql_usage_contract()
         << "    CHARSET decoded, base64 kept as text, X- properties kept. A missing\n"
         << "    BEGIN/END/VERSION, a line with no colon or a 3.0/4.0 card with no FN\n"
         << "    is refused, naming the card and line.\n"
+        << "  - FORMAT GEDLINE (one row per GEDCOM line: REC_ID, SEQ, LEVEL, XREF, TAG,\n"
+        << "    PATH, VALUE), GEDINDI (XREF, NAME, GIVEN, SURNAME, SEX, BIRT_DATE,\n"
+        << "    BIRT_PLAC, DEAT_DATE, DEAT_PLAC), GEDFAM (XREF, HUSB, WIFE, MARR_DATE,\n"
+        << "    MARR_PLAC) or GEDCHILD (FAM_XREF, CHIL_XREF, ORD) reads GEDCOM 5.5,\n"
+        << "    5.5.1, 5.5.5 and 7.0 in UTF-8, ASCII, UTF-16 or ANSEL (decoded to UTF-8):\n"
+        << "    CONT/CONC joined, @@ decoded, dates kept as text, custom tags kept. A\n"
+        << "    pointer to a record not in the file is kept and counted. No HEAD or\n"
+        << "    TRLR, a level jump, a duplicate id or an unknown version or CHAR is\n"
+        << "    refused, naming the line.\n"
         << "  - FILE never imports into a declared PRIMARY key: an import whose\n"
         << "    columns would land on it is refused before the first row, and a\n"
         << "    key field beyond the imported columns is minted at append.\n"

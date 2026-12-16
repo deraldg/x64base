@@ -241,6 +241,53 @@ IQ_T9/T10). Found by xfmt vcard-in: a 90-byte FN was stored in CARD.FN C(80) cut
 IMPORT: OK. The store gate (field_store_validation) still truncates for REPLACE, and the plain
 IMPORT command is unchanged.
 
+## 4d. M6 GEDCOM plan (owner approved 2026-12-16 PT, rulings D-a..D-i as recommended)
+
+Prior art in the tree: no GEDCOM code (grep for gedcom, ged, ansel, INDI found only unrelated
+text). Reused: the IMPORTSQL row-reader seam (map_json_records, pass one, the gates, the bulk
+writer, the refuse-on-long-text rule), DDL SEED ... EMIT SIDECARS, schema_json_v1 relations, and the
+vCard pattern (one header-only parser, one FORMAT per table shape, shipped templates).
+Outside prior art (credited): the FamilySearch GEDCOM 7.0 specification (7.0.18, Apache-2.0,
+Intellectual Reserve, Inc.; no spec text or test file copied into the tree), GEDCOM 5.5.1 (1999,
+re-released 2019) and GEDCOM 5.5.5 (gedcom.org, 2019); ANSEL is ANSI/NISO Z39.47 with the GEDCOM
+5.5.1 additions (BE, BF, CD, CE, CF, FC). The ANSEL table was cross-checked against the MIT Python
+package "ansel" 1.0.0 (David Haney); ged4py (MIT) and gedcom7 were read as references; python-gedcom
+(GPLv2) was not used as a model. No code was copied. The Latin composition table in the parser was
+generated from Unicode 15.1 data with Python's unicodedata.
+
+Rulings:
+- D-a Four tables: GEDLINE (lossless, one row per line: REC_ID, SEQ, LEVEL, XREF, TAG, PATH, VALUE
+  memo), INDI (XREF, NAME, GIVEN, SURNAME, SEX, BIRT_DATE, BIRT_PLAC, DEAT_DATE, DEAT_PLAC), FAM
+  (XREF, HUSB, WIFE, MARR_DATE, MARR_PLAC) and FAMCHILD (FAM_XREF, CHIL_XREF, ORD). Templates
+  schemas/gedcom_line, gedcom_indi, gedcom_fam, gedcom_child .schema.json declare FAM.HUSB and
+  FAM.WIFE -> INDI.XREF and FAMCHILD -> FAM and -> INDI.
+- D-b Read 5.5.1, 5.5.5 and 7.0 (5.5 is read as 5.5.1). Write back the version the file came in.
+- D-c UTF-8, ASCII, UTF-16 and ANSEL in (ANSEL decoded to UTF-8, accents composed: NFC for Latin
+  letters); UTF-8 out, HEAD.CHAR changed to UTF-8 on export.
+- D-d CONT and CONC joined into one VALUE (CONT is a line break); @@ decoded on read (5.5.x
+  everywhere, 7.0 only at the start of a value) and re-encoded on write.
+- D-e Refused, naming the line: no HEAD, no TRLR, text after TRLR, a level jump, a duplicate id, an
+  orphan CONT/CONC, CONC in 7.0, an unknown version or CHAR. A pointer to a record not in the file
+  is kept and counted; @VOID@ is kept in GEDLINE and stored blank in HUSB, WIFE and CHIL_XREF.
+- D-f Dates are stored as GEDCOM text, never as D fields.
+- D-g Custom tags (underscore, 7.0 extension tags) are kept as GEDLINE rows.
+- D-h No privacy filter (gap): files often hold living people; ours are invented.
+- D-i Our own fixtures (dottalkpp/data/gedcom_rows/, -text); the FamilySearch test files are used
+  only as outside input on Grimwood.
+
+Steps, one PR each, each with its own check:
+| Step | What | State |
+|---|---|---|
+| D1 | include/cli/gedcom_parse.hpp, IMPORTSQL FILE ... FORMAT GEDLINE|GEDINDI|GEDFAM|GEDCHILD (sixth row reader), IMPORTSQL SCHEMA profile (VALUE M, ids text), DDL CREATE ... SEED of the same names (a shape with no rows keeps its empty table), the four templates; spec GEDCOM_IMPORT | built 2026-12-16 |
+| D2 | EXPORT [TO] <f.ged> GEDCOM from a GEDLINE-shaped table: lines rebuilt in REC_ID/SEQ order, CONC at 255 for 5.5.x, CONT only for 7.0, @@ re-encoded, CRLF, UTF-8; spec GEDCOM_EXPORT | planned |
+| D3 | xfmt gedcom-in/out: four tables published or none, independent Python GEDCOM reader as the checker, GEDCOM equivalence rule v1, self-check XD_* | planned |
+
+Notes from D1: TAG is stored as written, not upper-cased as the plan first said, because 7.0 tags
+are case-sensitive and GEDLINE is the lossless shape. GIVEN and SURNAME come from NAME.GIVN and
+NAME.SURN when present, else from the text before and between the slashes of the first NAME; BIRT,
+DEAT and MARR columns read the first such event. Leading spaces before a level are skipped in 5.5.x
+and refused in 7.0.
+
 ## 5. Name map (FMTMAP) and source store (FMTSRC) -- SUPERSEDED 2026-12-16
 
 Not built. The DDL sidecars hold the same facts (section 2 amendment). The proposal is kept below

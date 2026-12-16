@@ -32,6 +32,7 @@
 //   DDL CREATE DBF <out.dbf> FROM <schema.json> SEED JSON|NDJSON <path>
 //   DDL CREATE DBF <out.dbf> FROM <schema.json> SEED GEOJSON|GEOJSONSEQ <path>
 //   DDL CREATE DBF <out.dbf> FROM <schema.json> SEED VCARD|VCARDPROP <path.vcf>
+//   DDL CREATE DBF <out.dbf> FROM <schema.json> SEED GEDLINE|GEDINDI|GEDFAM|GEDCHILD <path.ged>
 //   DDL CREATE DBF <out.dbf> FROM <schema.json> SEED SQLITE <db> TABLE <table>
 //   DDL CREATE DBF <out.dbf> FROM <schema.json> SEED BLANK <n>
 //   DDL CREATE DBF <out.dbf> FROM <schema.json> EMIT SIDECARS
@@ -1135,7 +1136,7 @@ static int ddl_create_dbf_real(
     DbfFlavor          flavor,
     bool               overwrite,
     const fs::path&    seed_csv,
-    const std::string& seed_format,     // "CSV", "JSON", "NDJSON", "GEOJSON", "GEOJSONSEQ", "VCARD", "VCARDPROP" or "SQLITE TABLE t"
+    const std::string& seed_format,     // "CSV", "JSON", "NDJSON", "GEOJSON", "GEOJSONSEQ", "VCARD", "VCARDPROP", "GED*" or "SQLITE TABLE t"
     uint32_t           seed_blank,
     const fs::path&    rejects_csv,
     bool               emit_sidecars)
@@ -1278,7 +1279,12 @@ static int ddl_create_dbf_real(
                 rows_written = static_cast<uint32_t>(check.recCount64());
                 check.close();
             }
-            if (!import_ok || rows_written == 0) {
+            // A GEDCOM shape may hold no rows (a file with no FAM records
+            // gives an empty FAM and FAMCHILD; AIF-206 M6, ruling D-a), and
+            // xfmt publishes all four tables or none, so zero rows there is
+            // a load, not a mistake. Every other SEED still needs a row.
+            const bool zero_rows_ok = seed_format.rfind("GED", 0) == 0;
+            if (!import_ok || (rows_written == 0 && !zero_rows_ok)) {
                 // Remove what this CREATE wrote: the DBF and any companion
                 // (the memo store) that was not there before it ran.
                 std::error_code ec;
@@ -1430,7 +1436,7 @@ static int ddl_create_dbf_real(
     ok << "\n  schema = " << s8(schema);
     ok << "\n  output = " << s8(out_dbf);
     ok << "\n  flavor = " << ddl_flavor_name(flavor);
-    if (rows_written > 0) ok << "\n  " << (seed_csv.empty() ? "blank_rows" : "seeded_rows") << " = " << rows_written;
+    if (rows_written > 0 || !seed_csv.empty()) ok << "\n  " << (seed_csv.empty() ? "blank_rows" : "seeded_rows") << " = " << rows_written;
     if (!seed_csv.empty() && !source_sha256.empty()) {
         // AIF-206: the source identity load.json records, shown too, so a
         // script can check it without reading JSON.
@@ -1518,6 +1524,7 @@ static void print_ddl_usage()
         << "  DDL CREATE DBF <MSDOS|DBASE|FOX26|FOXPRO|VFP|X64> <out.dbf> FROM <schema.json> [OVERWRITE]\n"
         << "      [SEED CSV <path.csv>] [SEED JSON|NDJSON|GEOJSON|GEOJSONSEQ <path>]\n"
         << "      [SEED VCARD|VCARDPROP <path.vcf>]\n"
+        << "      [SEED GEDLINE|GEDINDI|GEDFAM|GEDCHILD <path.ged>]\n"
         << "      [SEED SQLITE <db> TABLE <t>]\n"
         << "      [SEED BLANK <n>]\n"
         << "      [EMIT SIDECARS]\n"
@@ -1537,6 +1544,9 @@ static void print_ddl_usage()
         << "    geometry as GeoJSON text into memo GEOMETRY (WGS84 only).\n"
         << "  - SEED VCARD|VCARDPROP loads a .vcf: one row per card, or one row per\n"
         << "    property (schemas/vcard_card.schema.json, vcard_prop.schema.json).\n"
+        << "  - SEED GEDLINE|GEDINDI|GEDFAM|GEDCHILD loads a GEDCOM file: every line, or\n"
+        << "    people, families or family children (schemas/gedcom_line, gedcom_indi,\n"
+        << "    gedcom_fam, gedcom_child .schema.json).\n"
         << "  - SEED SQLITE <db> TABLE <t> loads one SQLite table, columns by name\n"
         << "    (IMPORTSQL FILE ... FORMAT SQLITE TABLE <t>); load.json records the table.\n"
         << "  - SCHEMA FROM SQLITE writes schema_json_v1 for one SQLite table or view from its\n"
@@ -1719,12 +1729,15 @@ void cmd_DDL(xbase::DbArea& /*area*/, std::istringstream& iss) {
                 const std::string mode_kw = up(read_word(iss));
                 if (mode_kw == "CSV" || mode_kw == "JSON" || mode_kw == "NDJSON"
                     || mode_kw == "GEOJSON" || mode_kw == "GEOJSONSEQ"
-                    || mode_kw == "VCARD" || mode_kw == "VCARDPROP") {
+                    || mode_kw == "VCARD" || mode_kw == "VCARDPROP"
+                    || mode_kw == "GEDLINE" || mode_kw == "GEDINDI"
+                    || mode_kw == "GEDFAM" || mode_kw == "GEDCHILD") {
                     // AIF-206 M2: SEED JSON / NDJSON load through IMPORTSQL FILE
                     // ... FORMAT JSON|NDJSON, with the same checks, removal on
                     // failure and source identity as SEED CSV. M4 G1 adds
                     // GEOJSON / GEOJSONSEQ the same way (rulings G-a..G-g),
-                    // and M5 V1 VCARD / VCARDPROP (rulings V-a..V-h).
+                    // and M5 V1 VCARD / VCARDPROP (rulings V-a..V-h), and
+                    // M6 D1 GEDLINE / GEDINDI / GEDFAM / GEDCHILD (D-a..D-i).
                     seed_format = mode_kw;
                     seed_csv_raw = read_pathish(iss);
                     continue;
@@ -1756,7 +1769,7 @@ void cmd_DDL(xbase::DbArea& /*area*/, std::istringstream& iss) {
                     seed_blank = (uint32_t)std::stoul(n);
                     continue;
                 } else {
-                    std::cout << "DDL CREATE DBF: expected CSV, JSON, NDJSON, GEOJSON, GEOJSONSEQ, VCARD, VCARDPROP, SQLITE or BLANK after SEED\n";
+                    std::cout << "DDL CREATE DBF: expected CSV, JSON, NDJSON, GEOJSON, GEOJSONSEQ, VCARD, VCARDPROP, GEDLINE, GEDINDI, GEDFAM, GEDCHILD, SQLITE or BLANK after SEED\n";
                     return;
                 }
             }

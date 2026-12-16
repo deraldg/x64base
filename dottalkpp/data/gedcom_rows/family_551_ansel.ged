@@ -1,0 +1,44 @@
+0 HEAD
+1 SOUR X64BASE_FIXTURE
+2 VERS 1.0
+1 GEDC
+2 VERS 5.5.1
+2 FORM LINEAGE-LINKED
+1 CHAR ANSEL
+1 _FIXTURE invented people only
+0 @I1@ INDI
+1 NAME Renâe /Lefáevre/
+2 GIVN Renâe Marie
+2 SURN Lefáevre
+1 SEX M
+1 BIRT
+2 DATE ABT 1850
+2 PLAC Quâebec, Canada
+1 DEAT
+2 DATE 3 MAR 1911
+2 PLAC Montrâeal, Canada
+1 _UID 0A1B2C3D
+1 FAMS @F1@
+1 NOTE A long note that the wri
+2 CONC ter split in the middle of a word
+2 CONT and a second line.
+0 @I2@ INDI
+1 NAME Zoèe /Brontskây/
+1 SEX F
+1 BIRT
+2 DATE BET 1852 AND 1854
+1 FAMS @F1@
+0 @I3@ INDI
+1 NAME Franðcois /Lefáevre/
+1 SEX M
+1 BIRT
+2 DATE @#DJULIAN@ 1 JAN 1880
+1 FAMC @F1@
+0 @F1@ FAM
+1 HUSB @I1@
+1 WIFE @I2@
+1 MARR
+2 DATE 1875
+2 PLAC Quâebec, Canada
+1 CHIL @I3@
+0 TRLR
