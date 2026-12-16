@@ -62,13 +62,21 @@ class PMC(ctypes.Structure):
                 ("PeakPagefileUsage", ctypes.c_size_t)]
 
 
-def peak_ws(handle) -> int:
-    """Peak working set in bytes, 0 where it cannot be read (not Windows, or the call failed)."""
+def peak_ws(proc) -> int:
+    """Peak working set in bytes, 0 where it cannot be read. Windows: GetProcessMemoryInfo on the
+    child's handle. Linux: VmHWM from /proc/<pid>/status while the child runs (2026-12-16, AIF-207:
+    the Linux path read Popen._handle, which only exists on Windows, and stopped the run)."""
     if os.name != "nt":
+        try:
+            for line in Path(f"/proc/{proc.pid}/status").read_text().splitlines():
+                if line.startswith("VmHWM:"):
+                    return int(line.split()[1]) * 1024
+        except (OSError, ValueError, IndexError):
+            pass
         return 0
     c = PMC()
     c.cb = ctypes.sizeof(PMC)
-    if ctypes.windll.psapi.GetProcessMemoryInfo(wt.HANDLE(int(handle)), ctypes.byref(c), c.cb):
+    if ctypes.windll.psapi.GetProcessMemoryInfo(wt.HANDLE(int(proc._handle)), ctypes.byref(c), c.cb):
         return int(c.PeakWorkingSetSize)
     return 0
 
@@ -86,14 +94,14 @@ def run_dts(engine: str, work: Path, lines: list, tag: str, timeout: float) -> d
         p = subprocess.Popen([engine, "--script", str(dts)], cwd=DATA, stdin=subprocess.DEVNULL,
                              stdout=fh, stderr=subprocess.STDOUT)
         while p.poll() is None:
-            peak = max(peak, peak_ws(p._handle))
+            peak = max(peak, peak_ws(p))
             if time.perf_counter() - t0 > timeout:
                 p.kill()
                 killed = True
                 p.wait()
                 break
             time.sleep(0.2)
-        peak = max(peak, peak_ws(p._handle))
+        peak = max(peak, peak_ws(p))
     wall = time.perf_counter() - t0
     text = out_path.read_text(encoding="utf-8", errors="replace").splitlines()
     return {"lines": text, "wall_s": wall, "peak_mb": peak / 2**20, "killed": killed, "rc": p.returncode}

@@ -655,6 +655,18 @@ scripts/build/
 /dottalkpp/data/passes/*
 !/dottalkpp/data/passes/README.md
 
+# ---------------------------------------------------------------------------
+# Benchmark recipe book (AIF-207): runtime tables and the staged engine copy
+#
+# SYSRECIPE (rebuilt from tools/recipes/recipes.csv), SYSBENCHRUN and
+# SYSBENCHITEM plus each cook's raw reports are machine state written by
+# tools/recipes/run_recipe.py; the engine it times is a staged copy in
+# dottalkpp/bench_engine/ (one level under dottalkpp/ so it finds data/).
+# ---------------------------------------------------------------------------
+/dottalkpp/data/bench/*
+!/dottalkpp/data/bench/README.md
+/dottalkpp/bench_engine/
+
 # A stray nested data root (dottalkpp/data/data/) was measured on Grimwood
 # 2026-12-10 holding a 2026-12-04 copy of the identity tables, untracked and NOT
 # ignored, so a broad `git add` would have committed credential hashes. Same rule
