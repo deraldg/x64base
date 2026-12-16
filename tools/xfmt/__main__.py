@@ -1,12 +1,12 @@
 # @dottalk.file v1
 # subsystem: tools
 # layer: tool
-# owns: the xfmt command line (csv-in/out, json-in/out, sqlite-in/out, geojson-in/out)
+# owns: the xfmt command line (csv-in/out, json-in/out, sqlite-in/out, geojson-in/out, vcard-in/out)
 # project: project.x64base.runtime
 # lane: data_formats
 # owner: member.derald
 # status: candidate
-# entry: python -m tools.xfmt csv-in | csv-out | json-in | json-out | sqlite-in | sqlite-out | geojson-in | geojson-out   (run from the clone root)
+# entry: python -m tools.xfmt csv-in | csv-out | json-in | json-out | sqlite-in | sqlite-out | geojson-in | geojson-out | vcard-in | vcard-out   (run from the clone root)
 # invoked_by: manual
 """Command line for tools.xfmt. Run from the clone root:
 
@@ -28,6 +28,10 @@
     python -m tools.xfmt geojson-out <table.dbf> <out.geojson|.geojsons> [--geometry <field>]
                                      [--id <field>] [--format GEOJSON|GEOJSONSEQ]
                                      [--original-names] [--keep-staging]
+    python -m tools.xfmt vcard-in  <source.vcf> --table <NAME> --dest <folder>
+                                   [--overwrite] [--keep-staging]
+    python -m tools.xfmt vcard-out <NAME>PROP.dbf <out.vcf> [--version 4.0|3.0]
+                                   [--keep-staging]
 """
 from __future__ import annotations
 
@@ -40,6 +44,7 @@ from .engine import EngineError
 from .jsonfmt import json_in, json_out
 from .geojsonfmt import geojson_in, geojson_out
 from .sqlitefmt import sqlite_in, sqlite_out
+from .vcardfmt import vcard_in, vcard_out
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -108,6 +113,18 @@ def main(argv: list[str] | None = None) -> int:
     k.add_argument("--original-names", action="store_true",
                    help="property keys from <T>.ddl.json source_name (the source's own keys)")
     k.add_argument("--keep-staging", action="store_true")
+    v = sub.add_parser("vcard-in", help="load a vCard file into <NAME> (cards) and <NAME>PROP "
+                                        "(properties), both or neither")
+    v.add_argument("source", type=Path)
+    v.add_argument("--table", required=True)
+    v.add_argument("--dest", required=True, type=Path)
+    v.add_argument("--overwrite", action="store_true")
+    v.add_argument("--keep-staging", action="store_true")
+    w = sub.add_parser("vcard-out", help="write a vCard property table (<NAME>PROP) as a .vcf file")
+    w.add_argument("table", type=Path)
+    w.add_argument("out", type=Path)
+    w.add_argument("--version", default="4.0", choices=["4.0", "3.0"])
+    w.add_argument("--keep-staging", action="store_true")
     args = ap.parse_args(argv)
     try:
         if args.cmd == "csv-in":
@@ -142,6 +159,14 @@ def main(argv: list[str] | None = None) -> int:
             n = geojson_out(args.table, args.out, args.geometry, args.id_field, args.format,
                             args.original_names, args.keep_staging)
             print(f"xfmt geojson-out: OK -- {n} feature(s) to {args.out.resolve()}, verified")
+        elif args.cmd == "vcard-in":
+            r = vcard_in(args.source, args.table, args.dest, args.overwrite, args.keep_staging)
+            print(f"xfmt vcard-in: OK -- {r.rows} card(s) into {r.dest_dbf}, "
+                  f"{r.notes[0]}, verified against the source")
+        elif args.cmd == "vcard-out":
+            n = vcard_out(args.table, args.out, args.version, args.keep_staging)
+            print(f"xfmt vcard-out: OK -- {n} card(s) to {args.out.resolve()} "
+                  f"(vCard {args.version}), verified")
         else:
             n = sqlite_out(args.table, args.out, args.sqlite_table, args.replace, args.keep_staging)
             print(f"xfmt sqlite-out: OK -- {n} row(s) to {args.out.resolve()} "

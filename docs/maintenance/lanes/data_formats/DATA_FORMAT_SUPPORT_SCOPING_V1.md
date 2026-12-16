@@ -224,7 +224,9 @@ Steps, one PR each, each with its own check:
 |---|---|---|
 | V1 | IMPORTSQL FILE ... FORMAT VCARD|VCARDPROP (fifth row reader over the shared parser include/cli/vcard_parse.hpp), IMPORTSQL SCHEMA profile (PARAMS/VALUE M, VERSION text), DDL CREATE ... SEED VCARD|VCARDPROP, the two schema templates; spec VCARD_IMPORT (fixtures dottalkpp/data/vcard_rows/, -text) | built 2026-12-16 |
 | V2 | EXPORT [TO] <f.vcf> VCARD [VERSION 3.0|4.0] from a CARDPROP-shaped table (src/cli/export_vcard.cpp): one card per CARD_ID in CARD_ID/SEQ order, stored VERSION rows replaced, text escaped, structured values with their stored escapes, URI values as stored, base64 -> data: URI in 4.0 (ENCODING=b kept in 3.0), PARAMS as stored, CRLF, folded at 75 octets without splitting UTF-8; no FN (3.0: no N) refuses; side file + rename; spec VCARD_EXPORT (exports re-seed through V1, bytes pinned) | built 2026-12-16 |
-| V3 | xfmt vcard-in/out (both tables or neither), independent Python oracle, vCard equivalence rule v1, self-check XV_* | planned |
+| V3 | xfmt vcard-in/out (tools/xfmt/vcardfmt.py): vcard-in = two DDL SEEDs (VCARD, VCARDPROP) from the shipped schema templates in staging, NDJSON read-back, source SHA-256 checked, both tables published or neither; vcard-out = EXPORT VCARD + NDJSON, file re-read, CRLF and 75-octet lines checked; independent Python vCard reader (RFC 6350/2426/6868 + 2.1, Python codecs) as the checker; vCard equivalence rule v1 in tools/xfmt/README.md; self-check test_xfmt_vcard XV_T1..T10 | built 2026-12-16 |
+
+Found by V3 (2026-12-16 PT, Linux): DDL SEED / IMPORTSQL FILE with a target stores a text value longer than its C field cut short with no message (a 90-character FN into CARD.FN C(80): IMPORT: OK, Rows imported: 1). xfmt catches it (the value does not match the source, nothing is published); the engine itself does not. Not fixed here; whether IMPORTSQL should refuse or count truncations is the owner's call.
 
 Gaps, stated: no CardDAV sync, no merging of duplicate contacts, no decoding of PHOTO/LOGO/SOUND
 bytes; a nested card (2.1 AGENT with an embedded vCard) is refused; the CARD table must have every
