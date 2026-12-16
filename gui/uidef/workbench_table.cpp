@@ -40,11 +40,18 @@ constexpr std::size_t page_size = 100, scan_limit = 100000, cell_limit = 256;
 struct RestoreCursor {
     xbase::DbArea& area;
     std::uint64_t record;
-    explicit RestoreCursor(xbase::DbArea& a) : area(a), record(a.recno64()) {
-        if (a.recCount64() && (!record || record > a.recCount64()))
+    // EOF (RECNO() = RECCOUNT()+1, where a SEEK or LOCATE miss and SKIP past
+    // the end park the cursor since 2026-12-08) is a normal position: browse
+    // from it and put the cursor back at EOF afterwards.
+    bool at_eof;
+    explicit RestoreCursor(xbase::DbArea& a) : area(a), record(a.recno64()),
+        at_eof(a.recCount64() && a.recno64() > a.recCount64()) {
+        if (a.recCount64() && !record)
             throw std::runtime_error("Position the table with GO TOP before browsing.");
     }
-    ~RestoreCursor() { try { if (record) area.gotoRec64(record); } catch (...) {} }
+    ~RestoreCursor() {
+        try { if (at_eof) area.gotoEof(); else if (record) area.gotoRec64(record); } catch (...) {}
+    }
 };
 std::string short_cell(std::string value) {
     while (!value.empty() && value.back() == ' ') value.pop_back();
