@@ -13,7 +13,7 @@ Plan, prior art and the owner's rulings R-a..R-l (all approved 2026-12-16 PT):
 | Recipe | one row of `recipes.csv` (the reviewable source of `SYSRECIPE`) |
 | Ingredients | FAMILY, SCALE, SEED |
 | Equipment | PATH, FLAVOR, PARALLEL, ORACLE, ORACLE_THREADS |
-| Method | the family's bundle scripts (TPC-H: `tpch_bundle.py`, `tpch_sf_per_query.py`) |
+| Method | the family's own bundle scripts, wrapped by an adapter (see the table below) |
 | Serving | REPEATS (median per item), BAND_PCT (compare band), the ledger rows |
 | Kitchen | `run_recipe.py` |
 | Recipe log | `SYSBENCHRUN` (one row per cook), `SYSBENCHITEM` (one row per query per repeat) |
@@ -23,8 +23,20 @@ Plan, prior art and the owner's rulings R-a..R-l (all approved 2026-12-16 PT):
 | File | What it is |
 | --- | --- |
 | `recipes.csv` | the catalog. Adding or changing a recipe is a row and a PR; bump VERSION when a change can move the numbers |
-| `run_recipe.py` | the runner: `list`, `show`, `run`, `compare`, `status`, `seed` |
+| `run_recipe.py` | the runner: `list`, `show`, `run`, `compare`, `status`, `seed`, `import` |
 | `tests/test_run_recipe.py` | unit tests, plus a ledger round trip through the engine when `DOTTALKPP_EXE` is set |
+
+## Families (R2)
+
+| Family | Bundle | Oracle | Needs |
+| --- | --- | --- | --- |
+| tpch | `dottalkpp/data/systems/tpch_derived` | DuckDB | DuckDB CLI |
+| tpcds | `dottalkpp/data/systems/tpcds_derived` | DuckDB | DuckDB CLI |
+| tpcc | `dottalkpp/data/systems/tpcc_derived` | SQLite replay | ODBC path: Windows and the installed driver |
+| tpce | `dottalkpp/data/systems/tpce_derived` | DuckDB | DuckDB CLI; data in `X64BASE_TPC_DATA` (default `~/x64base-tpc`); EGen kit in `X64BASE_EGEN_KIT` for the milestone |
+| chinook | `dottalkpp/data/systems/chinook` | SQLite | nothing extra |
+| psap | `dottalkpp/data/systems/s4style_erp` (S/4-style, not affiliated with SAP) | SQLite | nothing extra |
+| cascade | `dottalkpp/data/systems/cascade_erp` + `scripts/sqlsel_cascade_oracle_regression.dts` | the engine's SQLITE SELECT | nothing extra |
 
 Tables live in `dottalkpp/data/bench/` (gitignored). Each cook keeps its raw
 reports in `dottalkpp/data/bench/runs/<run id>/`. The staged engine copy lives
@@ -79,6 +91,16 @@ The engine defaults to the newest built `dottalkpp.exe` under `build*\`; pass
 `X64BASE_DUCKDB`, the PATH, or `%LOCALAPPDATA%\duckdb\cli\<version>\duckdb.exe`.
 
 Linux works the same with `python3 tools/recipes/run_recipe.py ...`.
+
+Put older evidence in the ledger (the folder holds what one repeat leaves: an
+`oracle_report.txt`, a `per_query_detail.json`, or TPC-C `summary_*.json` + replay):
+
+```powershell
+cd D:\code\ccode
+$py12 = Join-Path (git rev-parse --show-toplevel) '.venv312\Scripts\python.exe'
+$sha = 'C3A40C85AAF75C72004066CA90F2678FA00C6D6187EDDC4F83228FE2390F54E4'
+& $py12 .\tools\recipes\run_recipe.py import RCP.TPCH.SF0_01.SQLSEL --from .\tmp\comparison_2026-12-15\h_sf001\proofs_after_run --exe-sha $sha --label 'baseline 2026-12-15'
+```
 
 Read the ledger like any table:
 

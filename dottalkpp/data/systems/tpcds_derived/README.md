@@ -17,8 +17,10 @@ Tool pin: DuckDB CLI 2.0.1 (LTS). The first run downloads the `tpcds` extension 
 
     pwsh -NoProfile -File D:\code\ccode\dottalkpp\data\systems\tpcds_derived\scripts\run_tpcds.ps1 -SF 0.01
 
-The script generates the data, builds the 24 tables through datarun, stops if any imported row count
-differs from what DuckDB wrote, and runs the oracle. Report: `sf0_01/proofs/oracle_report.txt`.
+Since R2 of the recipe book the script is a thin wrapper around `tools/recipes/run_recipe.py run
+RCP.TPCDS.SF<X_Y>.*`: generate if needed, build the 24 tables with a STAGED engine copy (never
+datarun), stop if any imported row count differs from what DuckDB wrote, run the oracle, record the
+run in the ledger. `-Rebuild` rebuilds first. Report: `sf0_01/proofs/oracle_report.txt`.
 
 DuckDB's dsdgen scales customer_demographics with the scale factor (19,208 rows at SF 0.01, not
 the 1.9 million of the spec's fixed size), so SF 0.01 is 278,020 rows in all. The two largest

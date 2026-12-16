@@ -441,6 +441,32 @@ def rows_match(have, want):
 TIMER_LINE = re.compile(r"^(TIMER START|TIMER END|ELAPSED)\s*:")
 
 
+def strip_timer(lines, marker="; ==", begin_end=None):
+    """Drop SET TIMER ON lines from an engine transcript and keep, per block, the LAST 'ELAPSED'
+    (the statement's own, after the marker's). Shared by the SQLite-oracle bundles (Chinook,
+    pseudo-SAP) and the recipe book's Cascade adapter, so every family times SQLSEL the same way:
+    in the session, query only. Blocks start at '<marker><id>' (ECHO ==id) or, with begin_end,
+    at a line '<id>-BEGIN' and end at '<id>-END' (FORMULA markers). Returns (lines, {id: seconds})."""
+    clean, timings, cur = [], {}, None
+    for ln in lines:
+        body = (ln[2:] if ln.startswith(". ") else ln).strip()
+        if begin_end is None and marker in ln:
+            cur = ln.split(marker, 1)[1].strip().split()[0] if ln.split(marker, 1)[1].strip() else None
+        elif begin_end is not None:
+            m = begin_end.match(body)
+            if m:
+                cur = m.group(1) if m.group(2) == "BEGIN" else None
+        if TIMER_LINE.match(body):
+            if cur and body.startswith("ELAPSED"):
+                try:
+                    timings[cur] = float(body.split(":", 1)[1].split()[0])
+                except ValueError:
+                    pass
+            continue
+        clean.append(ln)
+    return clean, timings
+
+
 def parse(lines, timings=None):
     """Split the engine transcript at the '; ==<id>' markers. A block is a result only when it ends
     with 'N row(s) selected.'; anything else is a refusal, reported with the engine's own words.
