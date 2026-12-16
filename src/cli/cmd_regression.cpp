@@ -265,6 +265,7 @@ enum class RegressionValidator {
     AgentMermaidV1,      // 2026-12-15 AIF-204 agent objects A1: AGENT, DESCRIBE AGENT, MERMAID
     BulkNumericV1,       // 2026-12-08 IMPORT/COPY/SORT numeric gate
     TblNameLenV1,        // 2026-12-15 table names must fit the file system (cap 192)
+    ExportMemoTextV1,    // 2026-12-15 EXPORT ... MEMO TEXT (opt-in memo text, default unchanged)
     CnxVdiskV1,          // 2026-12-08 DEV-43 F7: CNX on the vdisk
     CnxAddtagV1,         // 2026-12-08 DEV-43 F8: ADDTAG on a built container
     CnxSeekV1,           // 2026-12-08 DEV-43 s9: keyed SEEK/INDEXSEEK under CNX
@@ -416,7 +417,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 164> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 165> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -1680,6 +1681,15 @@ constexpr std::array<RegressionSpec, 164> kRegressionSpecs{{
         false,
         RegressionValidator::TblNameLenV1,
         true    // CREATE/COPY/DDL refusals are cli::cmdout
+    },
+    {
+        "EXPORTMEMO",
+        "export_memo_text_regression.dts",
+        "EXPORT ... MEMO TEXT (2026-12-15, owner approval in thread 'Plan data format import and export', on the condition that nothing is lost for workspaces and minidb). Plain EXPORT writes a memo field's stored value, which on an x64 table is the memo object id, so a CSV of a NOTES column held numbers. The opt-in clause MEMO TEXT (CSV and PIPE) writes each memo's text through cli_memo::read_memo_text_strict, which never falls back to the id: a blank or never-written slot (APPEND BLANK space-fills it, id 0x2020202020202020) is empty text, and any memo it cannot read as text refuses the whole export by row and field, writing to a side file that is renamed into place only on success. ExportMemoTextV1 grades 16 true markers and three exact blocks: default EXPORT still writes the object id (T1); MEMO TEXT writes quotes, a comma, a line break and UTF-8, and IMPORT reads them back to the same text and length, a blank memo back empty (T2); PIPE and the named-area form run (T3); a table carried in a WORKSPACE SAVE ... MEMO MINIDB container and hydrated into RAM exports its memo text and that file re-imports on disk unchanged (T4); SDF is refused with no file (EXM-T5); an x64 table whose memo object cannot be read (EXBAD, its .dtx replaced by an empty store with COPY FILE) is refused, an existing file at the destination survives and no side file is left (EXM-T6); a FoxPro memo the reader refuses (dbf/memo/MEMO_VFP) is refused (EXM-T7). NOT CLAIMED: CRLF inside a memo comes back from IMPORT as LF (data-format ruling F-a); binary DTX objects and General/Picture values have no CLI fixture. Disposable SANDBOX EXMEMO, EXBACK, EXBACK2, EXDFLT, EXKEEP, EXBAD, EXNONE erased at both ends; tmp/exm_* files; dbf/memo/MEMO_VFP only read; workspace memo exm_regress under the L2 bracket. Explicit-run until soaked.",
+        false,
+        true,   // AIF-078 L2: WORKSPACE SAVE exm_regress MEMO MINIDB mints a catalog row
+        RegressionValidator::ExportMemoTextV1,
+        true    // EXPORT/IMPORT counts and refusals are cli::cmdout lines
     },
     {
         "CNX_VDISK",
@@ -8128,6 +8138,48 @@ bool validate_cnx_seek(const std::string& transcript)
     return true;
 }
 
+bool validate_export_memo_text(const std::string& transcript)
+{
+    static constexpr std::array<const char*, 1> kT5 = {{
+        "EXPORT: MEMO TEXT is for CSV and PIPE; SDF has fixed widths and cannot hold memo text. Nothing was exported."
+    }};
+    static constexpr std::array<const char*, 1> kT6 = {{
+        "EXPORT: MEMO TEXT refused at row 1, field NOTES: memo object 1 could not be read. Nothing was exported."
+    }};
+    static constexpr std::array<const char*, 1> kT7 = {{
+        "EXPORT: MEMO TEXT refused at row 1, field NOTES: non-numeric ASCII memo pointer 'f'. Nothing was exported."
+    }};
+    static constexpr std::array<const char*, 16> kMarkers = {{
+        "EXM_T1_default_writes_object_id",
+        "EXM_T1_default_row3_is_number",
+        "EXM_T2_three_rows",
+        "EXM_T2_row1_text_back",
+        "EXM_T2_row2_blank_back",
+        "EXM_T2_row3_text_back",
+        "EXM_T3_pipe_written",
+        "EXM_T3_named_written",
+        "EXM_T4_ram_memo_readable",
+        "EXM_T4_three_rows",
+        "EXM_T4_row1_text_back",
+        "EXM_T4_row3_text_back",
+        "EXM_T5_no_file",
+        "EXM_T6_no_side_file",
+        "EXM_T6_existing_file_untouched",
+        "EXM_T7_no_file"
+    }};
+    if (!validate_true_marker_contract(transcript, "EXPORTMEMO", "EXM_", kMarkers) ||
+        !require_exact_transcript_block(transcript, "EXPORTMEMO", "EXM-T5", kT5) ||
+        !require_exact_transcript_block(transcript, "EXPORTMEMO", "EXM-T6", kT6) ||
+        !require_exact_transcript_block(transcript, "EXPORTMEMO", "EXM-T7", kT7)) {
+        return false;
+    }
+    std::cout << "EXPORTMEMO: PASS -- default EXPORT still writes memo object ids; MEMO TEXT "
+                 "writes memo text that IMPORT reads back unchanged, on disk and through a "
+                 "MINIDB container hydrated in RAM; SDF, an unreadable x64 memo and a refused "
+                 "FoxPro memo refuse with no file left (3 exact blocks, 16 markers).\n";
+    return true;
+}
+
 bool validate_tblnamelen(const std::string& transcript)
 {
     // The refused name is shown as its first 40 bytes and "...", so a long
@@ -9859,6 +9911,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_bulk_numeric(transcript);
         case RegressionValidator::TblNameLenV1:
             return validate_tblnamelen(transcript);
+        case RegressionValidator::ExportMemoTextV1:
+            return validate_export_memo_text(transcript);
         case RegressionValidator::CnxVdiskV1:
             return validate_cnx_vdisk(transcript);
         case RegressionValidator::CnxAddtagV1:
