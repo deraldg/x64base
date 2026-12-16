@@ -1,0 +1,13 @@
+{
+  "version": "1.0",
+  "name": "DDL_SEED_CSV_BAD",
+  "table": "DSB",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_NULL",
+  "logical_policy": "TF",
+  "fields": [
+    {"name": "A", "type": "C", "length": 4, "source_name": 5},
+    {"name": "B", "type": "C", "length": 4, "source_name": ""}
+  ]
+}

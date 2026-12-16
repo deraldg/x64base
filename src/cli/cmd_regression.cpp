@@ -267,6 +267,7 @@ enum class RegressionValidator {
     TblNameLenV1,        // 2026-12-15 table names must fit the file system (cap 192)
     ExportMemoTextV1,    // 2026-12-15 EXPORT ... MEMO TEXT (opt-in memo text, default unchanged)
     ImportsqlCsvQuotedV1, // 2026-12-15 IMPORTSQL DELIM COMMA quoted CSV + memo text stored
+    DdlSeedCsvV1,         // 2026-12-16 DDL SEED CSV memo attach, honest failure, source_name, source sha256
     CnxVdiskV1,          // 2026-12-08 DEV-43 F7: CNX on the vdisk
     CnxAddtagV1,         // 2026-12-08 DEV-43 F8: ADDTAG on a built container
     CnxSeekV1,           // 2026-12-08 DEV-43 s9: keyed SEEK/INDEXSEEK under CNX
@@ -418,7 +419,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 166> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 167> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -1700,6 +1701,15 @@ constexpr std::array<RegressionSpec, 166> kRegressionSpecs{{
         false,
         RegressionValidator::ImportsqlCsvQuotedV1,
         false   // IMPORTSQL reports on std::cout; markers are ? lines
+    },
+    {
+        "DDL_SEED_CSV",
+        "ddl_seed_csv_regression.dts",
+        "DDL CREATE ... SEED CSV LOADS MEMO COLUMNS, FAILS HONESTLY, AND RECORDS ITS SOURCE (2026-12-16 PT, AIF-206 data formats lane, found moving the CSV loader onto DDL schema_json_v1 + SEED CSV + EMIT SIDECARS instead of a side tool). Two defects: SEED CSV opened the new table without the memo attach USE does, so a memo column failed on its first cell ('memo backend not attached') and left a blank row; and DDL CREATE DBF still said OK with seeded_rows = 1, because it judged the load only by a non-zero row count. SEED CSV now attaches the memo store (cli_memo::memo_auto_on_use, as CREATE does), fails unless IMPORTSQL FILE reached IMPORT: OK (importsql_last_file_ok), and then removes the DBF and any companion it added; IMPORTSQL FILE itself refuses a memo column with no memo store before the first append. Two additions: a schema field may carry source_name (its column name in the source file), which VALIDATE checks is a non-empty string and EMIT SIDECARS copies into <T>.ddl.json; and SEED CSV reports source_bytes and source_sha256 (security::sha256_hex_file, 1 MiB blocks) on its OK lines and in <T>.load.json source{}. DdlSeedCsvV1 grades five true markers and four blocks by required lines (paths in the blocks differ by machine): DS-T1 IMPORT: OK, seeded_rows = 2, source_bytes = 84 and the fixture's SHA-256 (DATA/ddl_seed_csv.csv is -text in .gitattributes, CRLF bytes on every OS); DS_T2 two rows; DS_T3 the quoted line break is in the memo; DS_T4 the plain memo is stored; DS_T5 the sidecars exist; DS-T6 a refused row fails the CREATE and says the table was removed; DS_T7 neither DSB.dbf nor DSB.dtx is left; DS-T8 VALIDATE refuses a non-string and an empty source_name; DS-T9 VALIDATE passes the good schema. Negative control, the development code before this change (eb3ae37, Linux): DS-T1 read 'IMPORT: FAILED ... memo backend not attached after 0 row(s) were written' and then 'DDL CREATE DBF: OK, seeded_rows = 1' with one blank row kept, and no source lines; on an older build DS_T3/T4 read .F. and DS-T6 had no removal line. Disposable SANDBOX tables DSQ and DSB erased at both ends (the JSON sidecars stay in the gitignored dbf/sandbox, as ERASE leaves them); mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::DdlSeedCsvV1,
+        false   // DDL and IMPORTSQL report on std::cout; markers are ? lines
     },
     {
         "CNX_VDISK",
@@ -8181,6 +8191,74 @@ bool validate_importsql_csv_quoted(const std::string& transcript)
     return true;
 }
 
+// Every expected line must appear in the block, in any order. Used where the
+// block also holds machine-specific paths that an exact block cannot pin.
+template <std::size_t N>
+bool require_lines_in_transcript_block(const std::string& transcript,
+                                       const char* label,
+                                       const char* marker,
+                                       const std::array<const char*, N>& required)
+{
+    std::vector<std::string> actual;
+    std::string error;
+    if (!transcript_block(transcript, std::string(marker) + "-BEGIN",
+                          std::string(marker) + "-END", actual, error)) {
+        std::cout << label << ": FAIL -- " << error << "\n";
+        return false;
+    }
+    for (const char* want : required) {
+        if (std::find(actual.begin(), actual.end(), std::string(want)) == actual.end()) {
+            std::cout << label << ": FAIL -- " << marker << " is missing the line\n"
+                      << "  expected: " << want << "\n";
+            return false;
+        }
+    }
+    return true;
+}
+
+bool validate_ddl_seed_csv(const std::string& transcript)
+{
+    static constexpr std::array<const char*, 5> kT1 = {{
+        "IMPORT: OK",
+        "DDL CREATE DBF: OK",
+        "seeded_rows = 2",
+        "source_bytes = 84",
+        "source_sha256 = a20e2bd12738f640568a5ec65f4b089021ec11e46fcf527a77837f53e9e43df8"
+    }};
+    static constexpr std::array<const char*, 2> kT6 = {{
+        "IMPORT: REFUSED",
+        "DDL CREATE DBF: SEED CSV import did not finish (IMPORT: OK not reached); the new table was removed."
+    }};
+    static constexpr std::array<const char*, 4> kT8 = {{
+        "DDL VALIDATE: FAILED",
+        "errors    = 2",
+        "- $.fields[0].source_name: expected string, got integer",
+        "- $.fields[1].source_name: must not be empty when supplied"
+    }};
+    static constexpr std::array<const char*, 2> kT9 = {{
+        "DDL VALIDATE: OK",
+        "contract  = schema_json_v1"
+    }};
+    static constexpr std::array<const char*, 5> kMarkers = {{
+        "DS_T7_failed_seed_left_nothing",
+        "DS_T5_sidecars_written",
+        "DS_T2_two_rows",
+        "DS_T3_line_break_memo",
+        "DS_T4_plain_memo_stored"
+    }};
+    if (!validate_true_marker_contract(transcript, "DDL_SEED_CSV", "DS_", kMarkers) ||
+        !require_lines_in_transcript_block(transcript, "DDL_SEED_CSV", "DS-T1", kT1) ||
+        !require_lines_in_transcript_block(transcript, "DDL_SEED_CSV", "DS-T6", kT6) ||
+        !require_lines_in_transcript_block(transcript, "DDL_SEED_CSV", "DS-T8", kT8) ||
+        !require_lines_in_transcript_block(transcript, "DDL_SEED_CSV", "DS-T9", kT9)) {
+        return false;
+    }
+    std::cout << "DDL_SEED_CSV: PASS -- SEED CSV loads memo columns, records source_bytes "
+                 "and source_sha256, fails and removes the table on a refused import; "
+                 "VALIDATE checks source_name (4 blocks, 5 markers).\n";
+    return true;
+}
+
 bool validate_export_memo_text(const std::string& transcript)
 {
     static constexpr std::array<const char*, 1> kT5 = {{
@@ -9958,6 +10036,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_export_memo_text(transcript);
         case RegressionValidator::ImportsqlCsvQuotedV1:
             return validate_importsql_csv_quoted(transcript);
+        case RegressionValidator::DdlSeedCsvV1:
+            return validate_ddl_seed_csv(transcript);
         case RegressionValidator::CnxVdiskV1:
             return validate_cnx_vdisk(transcript);
         case RegressionValidator::CnxAddtagV1:

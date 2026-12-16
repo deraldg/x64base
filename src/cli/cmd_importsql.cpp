@@ -143,6 +143,12 @@ using dottalkpp::import::update_profile;
 
 namespace
 {
+    // Whether the last IMPORTSQL FILE ended in "IMPORT: OK" (AIF-206). DDL
+    // CREATE ... SEED CSV runs IMPORTSQL FILE and needs to know whether it
+    // worked; before this it judged only by a non-zero row count, so a load
+    // that failed after one row reported DDL CREATE DBF: OK.
+    bool g_importsql_last_file_ok = false;
+
     struct HeaderIssue
     {
         bool hasEmptyHeaders = false;
@@ -1048,6 +1054,29 @@ namespace
             plan.push_back(std::move(row));
         }
 
+        // A MEMO COLUMN NEEDS AN ATTACHED MEMO STORE (AIF-206, 2026-12-16).
+        // Measured: DDL CREATE ... SEED CSV opened its new table without the
+        // memo attach USE does, so the first memo cell failed in pass two
+        // ("memo backend not attached after 0 row(s) were written") and left
+        // a blank row behind. Refuse here, before the first append.
+        {
+            bool memo_column = false;
+            for (std::size_t i = 0; i < scan.expectedColumns && i < area.fields().size(); ++i)
+            {
+                const char ft = static_cast<char>(std::toupper(
+                    static_cast<unsigned char>(area.fields()[i].type)));
+                if (ft == 'M') { memo_column = true; break; }
+            }
+            if (memo_column && !plan.empty() &&
+                dottalk::cli::memo_field_store::memo_store_for_area(area) == nullptr)
+            {
+                std::cout << "IMPORT: REFUSED\n";
+                std::cout << "  The table has a memo column but no memo store is attached"
+                             " (open it with USE). Nothing was imported.\n";
+                return;
+            }
+        }
+
         // PASS TWO: append. Every cell already passed every gate, so what can
         // still fail here is the disk or the index, and both are reported.
         std::size_t importedRows = 0;
@@ -1208,6 +1237,7 @@ namespace
         std::cout << "\n";
         std::cout << "IMPORT: OK\n";
         std::cout << "  Rows imported: " << importedRows << "\n";
+        g_importsql_last_file_ok = true;
     }
 }
 
@@ -1257,8 +1287,14 @@ static bool import_export_sql_usage_token_contract(std::string tok)
         [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
     return tok == "USAGE" || tok == "HELP" || tok == "?";
 }
+bool importsql_last_file_ok()
+{
+    return g_importsql_last_file_ok;
+}
+
 void cmd_IMPORTSQL(xbase::DbArea& area, std::istringstream& iss)
 {
+    g_importsql_last_file_ok = false;
     // IMPORTSQL_USAGE_CONTRACT_BRANCH
     {
         const std::streampos usage_pos = iss.tellg();

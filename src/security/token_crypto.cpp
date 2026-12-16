@@ -14,7 +14,9 @@
 
 #include <sodium.h>
 
+#include <fstream>
 #include <mutex>
+#include <vector>
 #include <stdexcept>
 
 namespace dottalk::security {
@@ -65,6 +67,32 @@ std::string sha256_hex(const std::string& bytes) {
     char hex[crypto_hash_sha256_BYTES * 2 + 1];                  // 64 + NUL
     sodium_bin2hex(hex, sizeof hex, digest, sizeof digest);
     return std::string(hex);                                     // lowercase
+}
+
+std::string sha256_hex_file(const std::string& path, unsigned long long* bytes_out) {
+    crypto_init();
+    std::ifstream in(path, std::ios::binary);
+    if (!in) throw std::runtime_error("token_crypto: cannot open for hashing: " + path);
+    crypto_hash_sha256_state st;
+    crypto_hash_sha256_init(&st);
+    std::vector<char> block(1u << 20);                          // 1 MiB blocks
+    unsigned long long total = 0;
+    while (in) {
+        in.read(block.data(), static_cast<std::streamsize>(block.size()));
+        const std::streamsize got = in.gcount();
+        if (got > 0) {
+            crypto_hash_sha256_update(&st, reinterpret_cast<const unsigned char*>(block.data()),
+                                      static_cast<unsigned long long>(got));
+            total += static_cast<unsigned long long>(got);
+        }
+    }
+    if (in.bad()) throw std::runtime_error("token_crypto: read failed while hashing: " + path);
+    unsigned char digest[crypto_hash_sha256_BYTES];
+    crypto_hash_sha256_final(&st, digest);
+    char hex[crypto_hash_sha256_BYTES * 2 + 1];
+    sodium_bin2hex(hex, sizeof hex, digest, sizeof digest);
+    if (bytes_out) *bytes_out = total;
+    return std::string(hex);
 }
 
 std::string make_credential(const std::string& secret) {
