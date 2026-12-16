@@ -47,8 +47,11 @@
 //   AS JSON prints the describe_v1 document, keys in contract order.
 //   AS TABLE <out.dbf> writes one X64 row per field (relative paths under TMP;
 //   never overwrites).
-//   Not yet, refused by name: FIT (D3) and the non-table kinds (FUNCTION,
-//   EXPR, ORDER, WORKSPACE, SQLSEL; D4).
+//   FIT <cols>x<rows> (D3a) adds how the fields lay out on a character screen
+//   of that size: grid pages of columns, rows visible, and the record form
+//   (cli/field_fit.hpp; provenance derived:fit_v1). TEXT and JSON only.
+//   Not yet, refused by name: the non-table kinds (FUNCTION, EXPR, ORDER,
+//   WORKSPACE, SQLSEL; D4).
 //   Same verb as DESCRIBE in Oracle, MySQL, DuckDB, Snowflake, Spark and Db2,
 //   and as the ISO SQL dynamic-SQL DESCRIBE: those report facts only; the
 //   display hints are this engine's addition.
@@ -76,6 +79,7 @@
 #include "cli/command_output.hpp"
 #include "cli/display_catalog.hpp"
 #include "cli/field_display.hpp"
+#include "cli/field_fit.hpp"
 #include "workareas.hpp"
 
 #if __has_include("cli/path_resolver.hpp") && __has_include("cli/cmd_setpath.hpp")
@@ -111,6 +115,8 @@ void print_describe_usage()
     cli::cmdout::print_line("  DESCRIBE <alias>             describe an open table by alias");
     cli::cmdout::print_line("  DESCRIBE [<alias>] AS JSON   the describe_v1 document");
     cli::cmdout::print_line("  DESCRIBE [<alias>] AS TEXT   the report (default)");
+    cli::cmdout::print_line("  DESCRIBE [<alias>] FIT <cols>x<rows> [AS JSON]   how the fields lay out on that screen");
+    cli::cmdout::print_line("                               (grid pages of columns, rows visible, record form)");
     cli::cmdout::print_line("  DESCRIBE [<alias>] AS TABLE <out.dbf>   one row per field, as an X64 table");
     cli::cmdout::print_line("                               (a relative path lands under TMP; never overwrites)");
     cli::cmdout::print_line("  DESCRIBE AGENT <name> [AS JSON]   an agent object's contract (AIF-204)");
@@ -121,7 +127,9 @@ void print_describe_usage()
     cli::cmdout::print_line("    derived, default, domain:<NAME> or stored. Widths are character cells, never pixels.");
     cli::cmdout::print_line("  - Stored hints live in the table's database (schemas/SYSDISPFLD, SYSDISPDOM) and are");
     cli::cmdout::print_line("    written from the DDL schema file: DDL CREATE DBF ... FROM, or DDL DISPLAY FROM ... TO.");
-    cli::cmdout::print_line("  - Not yet: FIT, and FUNCTION / EXPR / ORDER / WORKSPACE / SQLSEL objects.");
+    cli::cmdout::print_line("  - FIT is character-cell arithmetic (provenance derived:fit_v1): grid chrome 3 lines,");
+    cli::cmdout::print_line("    form chrome 2 lines, hidden fields skipped, captions as headers. It reads no rows.");
+    cli::cmdout::print_line("  - Not yet: FUNCTION / EXPR / ORDER / WORKSPACE / SQLSEL objects.");
 }
 
 void refuse(const std::string& why)
@@ -158,8 +166,78 @@ std::string type_text(char t)
     return std::string(1, t);
 }
 
+void print_fit_text(const cli::fielddisp::FitResult& r)
+{
+    using namespace cli::fielddisp;
+    cli::cmdout::print_line("  FIT " + std::to_string(r.cols) + "x" + std::to_string(r.rows) + "  (" +
+                            kFitRule + "; grid chrome " + std::to_string(kFitGridChrome) +
+                            " lines, form chrome " + std::to_string(kFitFormChrome) + " lines)");
+    cli::cmdout::print_line("    grid: " + std::to_string(r.grid_rows_visible) + " data rows, " +
+                            std::to_string(r.grid_pages) + " page(s) of columns");
+    for (int p = 1; p <= r.grid_pages; ++p) {
+        std::string line = "      page " + std::to_string(p) + ":";
+        int used = 0;
+        for (const auto& c : r.columns) {
+            if (c.page != p) continue;
+            used += (used == 0 ? 0 : kFitColGap) + c.width;
+            line += " " + c.name + "(" + std::to_string(c.width) + (c.truncated ? ", cut" : "") + ")";
+        }
+        line += "  = " + std::to_string(used) + " cells";
+        cli::cmdout::print_line(line);
+    }
+    if (!r.skipped_hidden.empty()) {
+        std::string line = "      hidden, not shown:";
+        for (const auto& n : r.skipped_hidden) line += " " + n;
+        cli::cmdout::print_line(line);
+    }
+    cli::cmdout::print_line("    form: label " + std::to_string(r.form_label_width) + ", value " +
+                            std::to_string(r.form_value_width) + ", " +
+                            std::to_string(r.form_fields_per_page) + " fields per page, " +
+                            std::to_string(r.form_pages) + " page(s), two-up " +
+                            (r.form_two_up ? "yes" : "no"));
+    if (!r.form_truncated.empty()) {
+        std::string line = "      cut in the form:";
+        for (const auto& t : r.form_truncated) line += " " + t.name + " (" + t.reason + ")";
+        cli::cmdout::print_line(line);
+    }
+}
+
+nlohmann::ordered_json fit_json(const cli::fielddisp::FitResult& r)
+{
+    using nlohmann::ordered_json;
+    using namespace cli::fielddisp;
+    ordered_json shown = ordered_json::array(), paged = ordered_json::array(),
+                 cols = ordered_json::array();
+    for (const auto& c : r.columns) {
+        (c.page == 1 ? shown : paged).push_back(c.name);
+        cols.push_back(ordered_json{{"name", c.name}, {"header", c.header}, {"width", c.width},
+                                    {"page", c.page}, {"truncated", c.truncated}});
+    }
+    ordered_json cut = ordered_json::array();
+    for (const auto& t : r.form_truncated) cut.push_back(ordered_json{{"name", t.name}, {"reason", t.reason}});
+    ordered_json f;
+    f["request"] = std::to_string(r.cols) + "x" + std::to_string(r.rows);
+    f["cols"] = r.cols;
+    f["rows"] = r.rows;
+    f["unit"] = "cell";
+    f["columns_shown"] = std::move(shown);
+    f["columns_paged"] = std::move(paged);
+    f["skipped_hidden"] = r.skipped_hidden;
+    f["grid"] = ordered_json{{"chrome_lines", kFitGridChrome}, {"column_gap", kFitColGap},
+                             {"rows_visible", r.grid_rows_visible}, {"row_height", 1},
+                             {"pages", r.grid_pages}, {"columns", std::move(cols)}};
+    f["record_layout"] = ordered_json{{"chrome_lines", kFitFormChrome}, {"label_sep", kFitLabelSep},
+                                      {"label_width", r.form_label_width},
+                                      {"value_width", r.form_value_width},
+                                      {"fields_per_page", r.form_fields_per_page},
+                                      {"pages", r.form_pages}, {"two_up", r.form_two_up},
+                                      {"truncated", std::move(cut)}};
+    f["prov"] = kFitRule;
+    return f;
+}
+
 void print_text(const xbase::DbArea& a, const std::vector<cli::fielddisp::FieldDescription>& fs,
-                const std::string& stored_source)
+                const std::string& stored_source, const cli::fielddisp::FitResult* fitr)
 {
     cli::cmdout::print_line(std::string("DESCRIBE ") + desc_upper(a.name()) + "  (" +
                             cli::fielddisp::kContract + ")");
@@ -213,10 +291,11 @@ void print_text(const xbase::DbArea& a, const std::vector<cli::fielddisp::FieldD
     for (const auto& r : rules) prov += " " + r;
     cli::cmdout::print_line(prov);
     cli::cmdout::print_line("  stored display properties: " + stored_source);
+    if (fitr) print_fit_text(*fitr);
 }
 
 void print_json(const xbase::DbArea& a, const std::vector<cli::fielddisp::FieldDescription>& fs,
-                const std::string& stored_source)
+                const std::string& stored_source, const cli::fielddisp::FitResult* fitr)
 {
     using nlohmann::ordered_json;
     ordered_json doc;
@@ -249,6 +328,7 @@ void print_json(const xbase::DbArea& a, const std::vector<cli::fielddisp::FieldD
         fields.push_back(std::move(f));
     }
     doc["fields"] = std::move(fields);
+    if (fitr) doc["fit"] = fit_json(*fitr);
 
     std::istringstream lines(doc.dump(2));
     std::string line;
@@ -298,15 +378,39 @@ void cmd_DESCRIBE(xbase::DbArea& area, std::istringstream& is)
         tok.resize(tok.size() - 2);
     }
 
-    for (const auto& t : tok) {
-        if (desc_upper(t) == "FIT") {
-            refuse("FIT is not available yet (phase D3 of the describe contract).");
+    // FIT <cols>x<rows> (D3a), anywhere before the AS clause.
+    bool want_fit = false;
+    int fit_cols = 0, fit_rows = 0;
+    for (std::size_t i = 0; i < tok.size(); ++i) {
+        if (desc_upper(tok[i]) != "FIT") continue;
+        if (want_fit) {
+            refuse("FIT given twice.");
             return;
         }
+        if (i + 1 >= tok.size()) {
+            refuse("FIT needs a screen size as <cols>x<rows>, for example FIT 80x25.");
+            return;
+        }
+        std::string why;
+        if (!cli::fielddisp::parse_fit_size(tok[i + 1], fit_cols, fit_rows, why)) {
+            refuse(why);
+            return;
+        }
+        want_fit = true;
+        tok.erase(tok.begin() + static_cast<std::ptrdiff_t>(i), tok.begin() + static_cast<std::ptrdiff_t>(i + 2));
+        --i;
+    }
+    if (want_fit && !table_out.empty()) {
+        refuse("FIT is not written to a table; use FIT ... AS TEXT or AS JSON.");
+        return;
     }
 
     // AIF-204: DESCRIBE AGENT <name> describes an agent object (agent_v1).
     if (tok.size() == 2 && desc_upper(tok[0]) == "AGENT") {
+        if (want_fit) {
+            refuse("FIT is for tables; an agent has no fields to lay out.");
+            return;
+        }
         if (!table_out.empty()) {
             refuse("AS TABLE is for tables; AGENT LIST AS TABLE writes the agent catalog.");
             return;
@@ -366,6 +470,8 @@ void cmd_DESCRIBE(xbase::DbArea& area, std::istringstream& is)
                                 p.filename().string());
         return;
     }
-    if (as_json) print_json(*target, fs, stored_source);
-    else         print_text(*target, fs, stored_source);
+    cli::fielddisp::FitResult fitr;
+    if (want_fit) fitr = cli::fielddisp::fit(fs, fit_cols, fit_rows);
+    if (as_json) print_json(*target, fs, stored_source, want_fit ? &fitr : nullptr);
+    else         print_text(*target, fs, stored_source, want_fit ? &fitr : nullptr);
 }

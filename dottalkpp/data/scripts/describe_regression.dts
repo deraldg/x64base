@@ -21,7 +21,8 @@
 ;          function DESCRIBE reports.
 ;
 ; NOT CLAIMED: stored captions, formats and domains (D2), AS TABLE (D2), FIT
-; (D3), non-table objects (D4). The GUI snapshot's new display hints are read
+; itself (D3a, graded by DESCRIBE_FIT; DS-T3 here only checks FIT without a
+; screen size is refused), non-table objects (D4). The GUI snapshot's new display hints are read
 ; from the same function but are not graded here (no GUI in a script run).
 ;
 ; Disposable SANDBOX fixture DSCFIX, erased at both ends. Mints no catalog row.

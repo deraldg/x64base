@@ -259,6 +259,7 @@ enum class RegressionValidator {
     RelSaveLoadV1,       // 2026-12-08 health check: REL SAVE/LOAD had no spec
     DescribeV1,          // 2026-12-14 self-describing objects D1: DESCRIBE
     DescribeStoredV1,    // 2026-12-14 self-describing objects D2: stored display properties
+    DescribeFitV1,       // 2026-12-15 self-describing objects D3a: DESCRIBE FIT
     TransformPictureV1,  // 2026-12-14 self-describing objects U2: TRANSFORM pictures
     FieldReportsV1,      // 2026-12-14 self-describing objects U1: field-list report goldens
     AgentMermaidV1,      // 2026-12-15 AIF-204 agent objects A1: AGENT, DESCRIBE AGENT, MERMAID
@@ -414,7 +415,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 162> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 163> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -1610,7 +1611,7 @@ constexpr std::array<RegressionSpec, 162> kRegressionSpecs{{
     {
         "DESCRIBE",
         "describe_regression.dts",
-        "DESCRIBE, SELF-DESCRIBING OBJECTS PHASE D1 (2026-12-14, owner rulings D-a..D-l). DESCRIBE reports what an open table says about itself for a user interface: FACTS (name, type, length, decimals, nullable, primary) that nothing may override, and HINTS (display width in character cells, alignment, caption) each tagged with the rule it came from. DescribeV1 grades the TEXT report exactly (DS-T1): a DateTime stored in 8 bytes displays 14 and an Integer stored in 4 displays 11, a nullable N(4,2) widens to the six-cell .NULL. marker, numbers align right, and PRIMARY is read from the x64 header; the describe_v1 JSON document (DS-T2) is PARSED and compared whole to the expected document, keys in contract order, so a reordered or renamed key goes red; five refusals each name the phase that brings the feature (DS-T3: AS TABLE D2, FIT D3, FUNCTION D4, an unknown alias, an unknown form); and LIST's projection path now shows a DateTime whole (DS-T4). Before D1 that path sized the column from the stored length and cut the value to 8 characters -- the AIF-197 fix had reached the full-row path only. Both LIST paths, DESCRIBE and the GUI snapshot now take the value width from one function, cli::fielddisp. NOT CLAIMED: stored captions, formats and domains (D2), AS TABLE, FIT, non-table objects, and the GUI snapshot's hints (no GUI in a script run). Disposable SANDBOX DSCFIX erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        "DESCRIBE, SELF-DESCRIBING OBJECTS PHASE D1 (2026-12-14, owner rulings D-a..D-l). DESCRIBE reports what an open table says about itself for a user interface: FACTS (name, type, length, decimals, nullable, primary) that nothing may override, and HINTS (display width in character cells, alignment, caption) each tagged with the rule it came from. DescribeV1 grades the TEXT report exactly (DS-T1): a DateTime stored in 8 bytes displays 14 and an Integer stored in 4 displays 11, a nullable N(4,2) widens to the six-cell .NULL. marker, numbers align right, and PRIMARY is read from the x64 header; the describe_v1 JSON document (DS-T2) is PARSED and compared whole to the expected document, keys in contract order, so a reordered or renamed key goes red; five refusals (DS-T3: AS TABLE without a path, FIT without a screen size (FIT itself is DESCRIBE_FIT's, D3a), FUNCTION D4, an unknown alias, an unknown form); and LIST's projection path now shows a DateTime whole (DS-T4). Before D1 that path sized the column from the stored length and cut the value to 8 characters -- the AIF-197 fix had reached the full-row path only. Both LIST paths, DESCRIBE and the GUI snapshot now take the value width from one function, cli::fielddisp. NOT CLAIMED: stored captions, formats and domains (D2), AS TABLE, FIT, non-table objects, and the GUI snapshot's hints (no GUI in a script run). Disposable SANDBOX DSCFIX erased at both ends; mints no catalog row. Explicit-run until soaked.",
         false,
         false,
         RegressionValidator::DescribeV1,
@@ -1624,6 +1625,15 @@ constexpr std::array<RegressionSpec, 162> kRegressionSpecs{{
         false,
         RegressionValidator::DescribeStoredV1,
         true    // DESCRIBE lines are cli::cmdout; DDL and SMARTLIST are std::cout
+    },
+    {
+        "DESCRIBE_FIT",
+        "describe_fit_regression.dts",
+        "DESCRIBE FIT, SELF-DESCRIBING OBJECTS PHASE D3a (2026-12-15, owner rulings D-a..D-l; owner go 2026-12-15). Every browser (LIST, the TUI browsers, the GUI grid) worked out on its own how many columns fit across a screen and how a record form splits into pages. DESCRIBE FIT <cols>x<rows> answers that once from the same field descriptions DESCRIBE reports (derived plus stored hints), in character cells only (ruling D-f), reading no rows, provenance derived:fit_v1; rules in include/cli/field_fit.hpp: grid chrome 3 lines (header, divider, status), hidden fields skipped, column width = max(display width, caption), capped at the screen and flagged cut, one-cell gap, packed in field order onto pages of columns; record form chrome 2 lines, label = widest caption, ' : ', value = rest of the line, two-up when the widest value fits in half the line, wider values and memos flagged. DescribeFitV1 grades: DDL CREATE stores the fixture's 6 display rows (DSF-T1); FIT 80x25 (DSF-T2) and FIT 132x43 (DSF-T3) TEXT reports exact, including stored captions widening ID to 12 for 'Order number', SHIPTO C(100) cut to 80 and whole at 132, INTERNAL (hidden) left out, the memo flagged; the FIT 80x25 JSON block parsed and compared whole, keys in order (DSF-T4); FIT 1000x8 gives one page of columns and a two-up form of 6 fields a page over 2 pages (DSF-T5); six refusals exact (DSF-T6: no size, a malformed size, out of range, with AS TABLE, on an agent, twice). NOT CLAIMED: no surface reads FIT yet (TUI and generated Workbench switch over in D3b); wide glyphs count one cell; dates display at their stored length as LIST does. Fixture database systems/describe_fit_fixture; its table and catalogs are erased at both ends. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::DescribeFitV1,
+        true    // DESCRIBE lines are cli::cmdout; DDL is std::cout
     },
     {
         "TRANSFORM_PICTURE",
@@ -8674,7 +8684,7 @@ bool validate_describe(const std::string& transcript)
     }};
     static constexpr std::array<const char*, 5> kT3 = {{
         "DESCRIBE: AS TABLE needs an output path: DESCRIBE [<alias>] AS TABLE <out.dbf>.",
-        "DESCRIBE: FIT is not available yet (phase D3 of the describe contract).",
+        "DESCRIBE: FIT needs a screen size as <cols>x<rows>, for example FIT 80x25.",
         "DESCRIBE: FUNCTION objects are not described yet (phase D4); DESCRIBE describes open tables for now.",
         "DESCRIBE: no open table with alias 'NOSUCH'.",
         "DESCRIBE: unknown output form 'XML'; use AS JSON, AS TEXT or AS TABLE <out.dbf>."
@@ -8912,6 +8922,177 @@ bool validate_describe_stored(const std::string& transcript)
     std::cout << "DESCRIBE_STORED: PASS -- DDL stores display blocks and a domain; DESCRIBE text, JSON and "
                  "AS TABLE report them with provenance; a child database resolves the parent's domain; "
                  "a re-run writes nothing; a misspelled key is refused with nothing stored and fails DDL VALIDATE.\n";
+    return true;
+}
+
+// 2026-12-15 self-describing objects phase D3a: DESCRIBE FIT <cols>x<rows>.
+bool validate_describe_fit(const std::string& transcript)
+{
+    static constexpr std::array<const char*, 17> kDescribe = {{
+        "DESCRIBE DSCFIT  (describe_v1)",
+        "kind: table  file: DSCFIT.dbf  records: 0  fields: 12",
+        "#  FIELD     TYPE   LEN DEC  NULL  KEY      WIDTH  ALIGN  CAPTION",
+        "1  ID        N        6   0  no    -            6  right  Order number",
+        "2  CUST      C       30   0  no    -           30  left   Customer",
+        "3  ORDERED   D        8   0  no    -            8  left   Ordered on",
+        "4  QTY       N        5   0  no    -            5  right  QTY",
+        "5  PRICE     N        9   2  no    -            9  right  Unit price",
+        "6  TOTAL     N       11   2  no    -           11  right  TOTAL",
+        "7  STATUS    C        1   0  no    -            1  left   STATUS",
+        "8  SHIPTO    C      100   0  no    -          100  left   Ship-to address",
+        "9  INTERNAL  C       10   0  no    -           10  left   INTERNAL  [hidden]",
+        "10  UPDATED   T        8   0  no    -           14  left   UPDATED",
+        "11  NOTES     M        8   0  no    -            8  left   NOTES",
+        "12  ACTIVE    L        1   0  no    -            1  left   ACTIVE",
+        "hints from: derived:length derived:type_numeric stored derived:type_text default:name derived:type_T_displays_14",
+        "stored display properties: 6 field(s) from database describe_fit_fixture"
+    }};
+    auto with_describe = [&](std::initializer_list<const char*> fit) {
+        std::vector<std::string> v(kDescribe.begin(), kDescribe.end());
+        for (const char* l : fit) v.emplace_back(l);
+        return v;
+    };
+    const std::vector<std::string> kT2 = with_describe({
+        "FIT 80x25  (derived:fit_v1; grid chrome 3 lines, form chrome 2 lines)",
+        "grid: 22 data rows, 4 page(s) of columns",
+        "page 1: ID(12) CUST(30) ORDERED(10) QTY(5) PRICE(10)  = 71 cells",
+        "page 2: TOTAL(11) STATUS(6)  = 18 cells",
+        "page 3: SHIPTO(80, cut)  = 80 cells",
+        "page 4: UPDATED(14) NOTES(8) ACTIVE(6)  = 30 cells",
+        "hidden, not shown: INTERNAL",
+        "form: label 15, value 62, 23 fields per page, 1 page(s), two-up no",
+        "cut in the form: SHIPTO (wider than value) NOTES (memo)"});
+    const std::vector<std::string> kT3 = with_describe({
+        "FIT 132x43  (derived:fit_v1; grid chrome 3 lines, form chrome 2 lines)",
+        "grid: 40 data rows, 2 page(s) of columns",
+        "page 1: ID(12) CUST(30) ORDERED(10) QTY(5) PRICE(10) TOTAL(11) STATUS(6)  = 90 cells",
+        "page 2: SHIPTO(100) UPDATED(14) NOTES(8) ACTIVE(6)  = 131 cells",
+        "hidden, not shown: INTERNAL",
+        "form: label 15, value 114, 41 fields per page, 1 page(s), two-up no",
+        "cut in the form: NOTES (memo)"});
+    static constexpr std::array<const char*, 6> kT6 = {{
+        "DESCRIBE: FIT needs a screen size as <cols>x<rows>, for example FIT 80x25.",
+        "DESCRIBE: FIT needs a screen size as <cols>x<rows>, for example FIT 80x25; got '80by25'.",
+        "DESCRIBE: FIT size 10x10 is out of range; columns 20..1000, rows 5..500.",
+        "DESCRIBE: FIT is not written to a table; use FIT ... AS TEXT or AS JSON.",
+        "DESCRIBE: FIT is for tables; an agent has no fields to lay out.",
+        "DESCRIBE: FIT given twice."
+    }};
+
+    auto exact = [&](const char* id, const std::vector<std::string>& want) {
+        std::vector<std::string> got;
+        std::string error;
+        if (!transcript_block(transcript, std::string(id) + "-BEGIN", std::string(id) + "-END", got, error)) {
+            std::cout << "DESCRIBE_FIT: FAIL -- " << error << "\n";
+            return false;
+        }
+        if (got.size() != want.size()) {
+            std::cout << "DESCRIBE_FIT: FAIL -- " << id << " expected " << want.size()
+                      << " line(s), got " << got.size() << "\n";
+            return false;
+        }
+        for (std::size_t i = 0; i < want.size(); ++i) {
+            if (got[i] != want[i]) {
+                std::cout << "DESCRIBE_FIT: FAIL -- " << id << " line " << (i + 1) << " mismatch\n"
+                          << "  expected: " << want[i] << "\n"
+                          << "  actual  : " << got[i] << "\n";
+                return false;
+            }
+        }
+        return true;
+    };
+    auto fit_block = [&](const char* id, nlohmann::ordered_json& out) {
+        std::vector<std::string> lines;
+        std::string error;
+        if (!transcript_block(transcript, std::string(id) + "-BEGIN", std::string(id) + "-END", lines, error)) {
+            std::cout << "DESCRIBE_FIT: FAIL -- " << error << "\n";
+            return false;
+        }
+        std::string text;
+        for (const auto& l : lines) text += l + "\n";
+        try {
+            out = nlohmann::ordered_json::parse(text).at("fit");
+        } catch (const std::exception& e) {
+            std::cout << "DESCRIBE_FIT: FAIL -- " << id << " has no parsable fit block: " << e.what() << "\n";
+            return false;
+        }
+        return true;
+    };
+
+    {
+        std::vector<std::string> t1;
+        std::string error;
+        if (!transcript_block(transcript, "DSF-T1-BEGIN", "DSF-T1-END", t1, error)) {
+            std::cout << "DESCRIBE_FIT: FAIL -- " << error << "\n";
+            return false;
+        }
+        for (const char* w : {"DDL CREATE DBF: OK",
+                              "display = 6 field(s) written, 0 unchanged; 0 domain(s) written, 0 unchanged"}) {
+            if (std::find(t1.begin(), t1.end(), std::string(w)) == t1.end()) {
+                std::cout << "DESCRIBE_FIT: FAIL -- DSF-T1 has no line '" << w << "'\n";
+                return false;
+            }
+        }
+    }
+    if (!exact("DSF-T2", kT2) || !exact("DSF-T3", kT3) ||
+        !require_exact_transcript_block(transcript, "DESCRIBE_FIT", "DSF-T6", kT6)) {
+        return false;
+    }
+
+    // DSF-T4: the whole fit block, keys in contract order (ordered_json
+    // compares order too).
+    static const char* kFit80 = R"({
+  "request": "80x25", "cols": 80, "rows": 25, "unit": "cell",
+  "columns_shown": ["ID", "CUST", "ORDERED", "QTY", "PRICE"],
+  "columns_paged": ["TOTAL", "STATUS", "SHIPTO", "UPDATED", "NOTES", "ACTIVE"],
+  "skipped_hidden": ["INTERNAL"],
+  "grid": {"chrome_lines": 3, "column_gap": 1, "rows_visible": 22, "row_height": 1, "pages": 4,
+    "columns": [
+      {"name": "ID", "header": "Order number", "width": 12, "page": 1, "truncated": false},
+      {"name": "CUST", "header": "Customer", "width": 30, "page": 1, "truncated": false},
+      {"name": "ORDERED", "header": "Ordered on", "width": 10, "page": 1, "truncated": false},
+      {"name": "QTY", "header": "QTY", "width": 5, "page": 1, "truncated": false},
+      {"name": "PRICE", "header": "Unit price", "width": 10, "page": 1, "truncated": false},
+      {"name": "TOTAL", "header": "TOTAL", "width": 11, "page": 2, "truncated": false},
+      {"name": "STATUS", "header": "STATUS", "width": 6, "page": 2, "truncated": false},
+      {"name": "SHIPTO", "header": "Ship-to address", "width": 80, "page": 3, "truncated": true},
+      {"name": "UPDATED", "header": "UPDATED", "width": 14, "page": 4, "truncated": false},
+      {"name": "NOTES", "header": "NOTES", "width": 8, "page": 4, "truncated": false},
+      {"name": "ACTIVE", "header": "ACTIVE", "width": 6, "page": 4, "truncated": false}]},
+  "record_layout": {"chrome_lines": 2, "label_sep": 3, "label_width": 15, "value_width": 62,
+    "fields_per_page": 23, "pages": 1, "two_up": false,
+    "truncated": [{"name": "SHIPTO", "reason": "wider than value"}, {"name": "NOTES", "reason": "memo"}]},
+  "prov": "derived:fit_v1"
+})";
+    nlohmann::ordered_json got;
+    if (!fit_block("DSF-T4", got)) return false;
+    const auto want = nlohmann::ordered_json::parse(kFit80);
+    if (got != want) {
+        std::cout << "DESCRIBE_FIT: FAIL -- DSF-T4 fit block differs\n  expected: " << want.dump()
+                  << "\n  actual  : " << got.dump() << "\n";
+        return false;
+    }
+
+    // DSF-T5: a very wide, very short screen.
+    if (!fit_block("DSF-T5", got)) return false;
+    try {
+        const auto& g = got.at("grid");
+        const auto& f = got.at("record_layout");
+        if (got.at("request") != "1000x8" || got.at("columns_shown").size() != 11 ||
+            !got.at("columns_paged").empty() || g.at("pages") != 1 || g.at("rows_visible") != 5 ||
+            f.at("two_up") != true || f.at("fields_per_page") != 6 || f.at("pages") != 2 ||
+            f.at("value_width") != 982) {
+            std::cout << "DESCRIBE_FIT: FAIL -- DSF-T5 1000x8 layout: " << got.dump() << "\n";
+            return false;
+        }
+    } catch (const std::exception& e) {
+        std::cout << "DESCRIBE_FIT: FAIL -- DSF-T5 missing key: " << e.what() << "\n";
+        return false;
+    }
+
+    std::cout << "DESCRIBE_FIT: PASS -- FIT 80x25 and 132x43 reports exact (stored captions as headers, "
+                 "hidden skipped, wide field cut, memo flagged); the 80x25 JSON fit block equal in order; "
+                 "1000x8 one page and two-up; six refusals exact.\n";
     return true;
 }
 
@@ -9585,6 +9766,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_describe(transcript);
         case RegressionValidator::DescribeStoredV1:
             return validate_describe_stored(transcript);
+        case RegressionValidator::DescribeFitV1:
+            return validate_describe_fit(transcript);
         case RegressionValidator::TransformPictureV1:
             return validate_transform_picture(transcript);
         case RegressionValidator::FieldReportsV1:
