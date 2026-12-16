@@ -779,22 +779,6 @@ if (BUILD_TESTING)
   target_compile_features(dottalkpp_http_client_test PRIVATE cxx_std_17)
   x64base_link_http_client(dottalkpp_http_client_test)
   add_test(NAME dottalkpp_http_client_test COMMAND dottalkpp_http_client_test)
-  # Data formats lane M3 S1: the typed half of the SQLite adapter (read-only
-  # open, storage classes, bound parameters, transactions). Needs sqlite3.
-  if (_sqlite_found)
-    add_executable(dottalkpp_sqlite_adapter_test
-      ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_sqlite_adapter.cpp
-      ${CMAKE_CURRENT_SOURCE_DIR}/sqlite/sqlite_adapter.cpp)
-    target_include_directories(dottalkpp_sqlite_adapter_test PRIVATE ${CMAKE_SOURCE_DIR}/include)
-    target_compile_features(dottalkpp_sqlite_adapter_test PRIVATE cxx_std_17)
-    if (SQLite3_FOUND)
-      target_link_libraries(dottalkpp_sqlite_adapter_test PRIVATE SQLite::SQLite3)
-    else()
-      target_link_libraries(dottalkpp_sqlite_adapter_test PRIVATE unofficial::sqlite3::sqlite3)
-    endif()
-    target_compile_definitions(dottalkpp_sqlite_adapter_test PRIVATE DOTTALK_SQLITE_AVAILABLE=1)
-    add_test(NAME dottalkpp_sqlite_adapter_test COMMAND dottalkpp_sqlite_adapter_test)
-  endif()
   # AIF-205 C0: the ODBC client adapter. Portable checks always; live checks
   # against a copy of the tracked Chinook.db when a driver manager is linked
   # and a "SQLite3" ODBC driver is installed (SKIPPED otherwise).

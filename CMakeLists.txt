@@ -781,6 +781,26 @@ if (BUILD_TESTING)
     add_subdirectory(src/tests)
 endif()
 
+# Data formats lane M3 S1 (AIF-206): the typed half of the SQLite adapter
+# (read-only open, storage classes, bound parameters, transactions). Declared
+# HERE, not in src/CMakeLists.txt: SQLite detection above runs after
+# add_subdirectory(src), so _sqlite_found is not set yet in that file
+# (measured 2026-12-16 on Grimwood: MSB1009, the target was never created).
+if (BUILD_TESTING AND _sqlite_found)
+    add_executable(dottalkpp_sqlite_adapter_test
+        ${CMAKE_SOURCE_DIR}/src/tests/test_sqlite_adapter.cpp
+        ${CMAKE_SOURCE_DIR}/src/sqlite/sqlite_adapter.cpp)
+    target_include_directories(dottalkpp_sqlite_adapter_test PRIVATE ${CMAKE_SOURCE_DIR}/include)
+    target_compile_features(dottalkpp_sqlite_adapter_test PRIVATE cxx_std_17)
+    if (SQLite3_FOUND)
+        target_link_libraries(dottalkpp_sqlite_adapter_test PRIVATE SQLite::SQLite3)
+    else()
+        target_link_libraries(dottalkpp_sqlite_adapter_test PRIVATE unofficial::sqlite3::sqlite3)
+    endif()
+    target_compile_definitions(dottalkpp_sqlite_adapter_test PRIVATE DOTTALK_SQLITE_AVAILABLE=1)
+    add_test(NAME dottalkpp_sqlite_adapter_test COMMAND dottalkpp_sqlite_adapter_test)
+endif()
+
 # ============================================================
 # Product Package Allow-list
 # ============================================================
