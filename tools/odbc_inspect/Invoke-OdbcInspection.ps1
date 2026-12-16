@@ -48,7 +48,9 @@ param(
   [string]$CascadeDir = ''
 )
 $ErrorActionPreference = 'Stop'
-$pwsh64 = 'C:\Program Files\PowerShell\7\pwsh.exe'
+# AIF-203: Windows test that also works in Windows PowerShell 5.1 (no $IsWindows there).
+$onWin = [Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT
+$pwsh64 = if ($onWin) { 'C:\Program Files\PowerShell\7\pwsh.exe' } else { (Get-Command pwsh).Source }   # AIF-203 L4: Linux runs the same harness
 
 # ---- 64-bit, clean host, or relaunch ----------------------------------------
 # Relaunch in 64-bit PowerShell 7 with no profile when this is 32-bit PowerShell,
@@ -75,10 +77,13 @@ if (-not [Environment]::Is64BitProcess -or $fromExplorer) {
 }
 
 $here = $PSScriptRoot
-$root = (& git -C $here rev-parse --show-toplevel).Trim() -replace '/', '\'
+$root = (& git -C $here rev-parse --show-toplevel).Trim()
+if ($onWin) { $root = $root -replace '/', '\' }
 if (-not $BuildDir)  { $BuildDir  = Join-Path $root $(if ($Flavor -eq 'lmdb') { 'build-odbc-inspect-lmdb' } else { 'build-odbc-inspect' }) }
-if (-not $CliExe)    { $CliExe    = Join-Path $root 'dottalkpp\bin\dottalkpp.exe' }
-if (-not $CascadeDir) { $CascadeDir = Join-Path $root 'dottalkpp\data\SYSTEMS\CASCADE_ERP' }
+if (-not $CliExe)    { $CliExe    = if ($onWin) { Join-Path $root 'dottalkpp\bin\dottalkpp.exe' } else { Join-Path $root 'dottalkpp/bin-linux/dottalkpp' } }
+# The tracked folder is lower case (git: dottalkpp/data/systems/cascade_erp);
+# Windows does not care, Linux does.
+if (-not $CascadeDir) { $CascadeDir = Join-Path $root 'dottalkpp/data/systems/cascade_erp' }
 if (-not $ReportDir) { $ReportDir = Join-Path $here 'reports' }
 if (-not $WorkDir)   { $WorkDir   = Join-Path $BuildDir 'inspection-work' }
 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
@@ -97,7 +102,8 @@ $build = @{ Ran = $false; Ok = $true; Seconds = 0 }
 if (-not $SkipBuild) {
   $t = Get-Date
   Say '  building (cmake configure + Release build) ...'
-  $cfg = @('-S', $here, '-B', $BuildDir, '-G', 'Visual Studio 17 2022', '-A', 'x64', "-DX64BASE_ODBC_FLAVOR=$Flavor")
+  $cfg = if ($onWin) { @('-S', $here, '-B', $BuildDir, '-G', 'Visual Studio 17 2022', '-A', 'x64', "-DX64BASE_ODBC_FLAVOR=$Flavor") }
+         else { @('-S', $here, '-B', $BuildDir, '-G', 'Ninja', '-DCMAKE_BUILD_TYPE=Release', "-DX64BASE_ODBC_FLAVOR=$Flavor") }
   if ($Flavor -eq 'lmdb') {
     $vcpkg = $env:VCPKG_ROOT
     if (-not $vcpkg) {
@@ -118,8 +124,13 @@ if (-not $SkipBuild) {
   }
   Say "  build ok ($($build.Seconds)s)"
 }
-if (-not $Dll)        { $Dll        = Join-Path $BuildDir $(if ($Flavor -eq 'lmdb') { 'odbc\Release\x64base_odbc_lmdb.dll' } else { 'odbc\Release\x64base_odbc.dll' }) }
-if (-not $FixtureExe) { $FixtureExe = Join-Path $BuildDir 'Release\odbc_inspect_fixture.exe' }
+if ($onWin) {
+  if (-not $Dll)        { $Dll        = Join-Path $BuildDir $(if ($Flavor -eq 'lmdb') { 'odbc\Release\x64base_odbc_lmdb.dll' } else { 'odbc\Release\x64base_odbc.dll' }) }
+  if (-not $FixtureExe) { $FixtureExe = Join-Path $BuildDir 'Release\odbc_inspect_fixture.exe' }
+} else {
+  if (-not $Dll)        { $Dll        = Join-Path $BuildDir $(if ($Flavor -eq 'lmdb') { 'odbc/libx64base_odbc_lmdb.so' } else { 'odbc/libx64base_odbc.so' }) }
+  if (-not $FixtureExe) { $FixtureExe = Join-Path $BuildDir 'odbc_inspect_fixture' }
+}
 foreach ($p in $Dll, $FixtureExe) { if (-not (Test-Path $p)) { Say "  missing $p (build first, or drop -SkipBuild)"; exit 2 } }
 $Dll = (Resolve-Path $Dll).Path
 
@@ -163,8 +174,9 @@ Say "  fixtures $(@($fixtures | Where-Object { $_ -like 'OK*' }).Count) created,
 # never opened by the driver; the byte guard below covers the copy as well.
 $cascadeOracle = ''
 $cascadeSrc = Join-Path $CascadeDir 'dbf'
-$cascadeDb  = Join-Path $CascadeDir 'sqlite\cascade_precision_mfg_erp.sqlite'
-$py = Join-Path $root '.venv312\Scripts\python.exe'
+$cascadeDb  = Join-Path (Join-Path $CascadeDir 'sqlite') 'cascade_precision_mfg_erp.sqlite'
+$py = if ($onWin) { Join-Path $root '.venv312\Scripts\python.exe' } else { Join-Path $root '.venv312/bin/python' }
+if (-not $onWin -and -not (Test-Path $py)) { $p3 = Get-Command python3 -ErrorAction SilentlyContinue; if ($p3) { $py = $p3.Source } }
 if ((Test-Path $cascadeSrc) -and (Test-Path $cascadeDb) -and (Test-Path $py)) {
   $cascadeData = Join-Path $data 'cascade'
   New-Item -ItemType Directory -Force $cascadeData | Out-Null
@@ -281,6 +293,14 @@ function Format-Observed($r) {
 $probes = (Import-PowerShellDataFile -Path $probeFile -SkipLimitCheck).Probes
 if ($Only) { $probes = @($probes | Where-Object { $_.Id -like $Only }) }
 $probes = @($probes | Where-Object { -not $_.Flavor -or $_.Flavor -eq $Flavor })   # WM-14
+# AIF-203 L4: a probe's Linux = @{ ... } replaces those keys (Want, ExpectedRed,
+# Known, GapNote, Why) when the matrix runs on Linux: a documented platform row,
+# never a silent pass. The Windows row is untouched.
+if (-not $onWin) {
+  $probes = @(foreach ($p in $probes) {
+    if ($p.Linux) { $q = $p.Clone(); foreach ($k in $p.Linux.Keys) { $q[$k] = $p.Linux[$k] }; $q.Remove('Linux'); $q } else { $p }
+  })
+}
 $byId = @{}; foreach ($r in $raw.Results) { $byId[$r.Id] = $r }
 $rows = [System.Collections.Generic.List[object]]::new()
 foreach ($p in $probes) {
@@ -302,7 +322,8 @@ $rows.Add([ordered]@{ Id = 'guard.fixture-bytes-unchanged'; Group = 'guard'; Ver
   Want = "all $($hashBefore.Count) fixture files byte-identical after the run"; Observed = $(if ($changedFiles.Count) { "changed: $($changedFiles -join ', ')" } else { "$($hashAfter.Count) files identical" })
   Reasons = @($changedFiles); Why = 'A read-only driver must not change a byte of the tables it read.'; Sql = $null; Raw = $null })
 $rows.Add([ordered]@{ Id = 'guard.registry-view-removed'; Group = 'guard'; Verdict = $(if ($raw.ScratchKeyRemoved) { 'PASS' } else { 'FAIL' }); Meets = [bool]$raw.ScratchKeyRemoved
-  Want = 'process-local scratch registry key removed'; Observed = $(if ($raw.ScratchKeyRemoved) { 'removed' } else { 'STILL PRESENT under HKCU\Software\x64base\ODBCInspection' })
+  Want = $(if ($onWin) { 'process-local scratch registry key removed' } else { 'scratch ODBCSYSINI directory removed' })
+  Observed = $(if ($raw.ScratchKeyRemoved) { 'removed' } elseif ($onWin) { 'STILL PRESENT under HKCU\Software\x64base\ODBCInspection' } else { 'STILL PRESENT under the temp folder (x64base-odbc-inspection-*)' })
   Reasons = @(); Why = 'The harness installs nothing.'; Sql = $null; Raw = $null })
 if ($ctest.Ran) {
   $rows.Add([ordered]@{ Id = 'ctest.bindings-odbc'; Group = 'ctest'; Verdict = $(if ($ctest.Ok) { 'PASS' } else { 'FAIL' }); Meets = $ctest.Ok
@@ -326,7 +347,8 @@ $gatePass = ($count['FAIL'] -eq 0)
 $gateText = if ($gatePass) { 'PASS' } else { 'FAIL' }
 
 # ---- report ---------------------------------------------------------------------
-$machine = "$env:COMPUTERNAME, Windows $([Environment]::OSVersion.Version), PowerShell $($PSVersionTable.PSVersion) 64-bit"
+$machine = if ($onWin) { "$env:COMPUTERNAME, Windows $([Environment]::OSVersion.Version), PowerShell $($PSVersionTable.PSVersion) 64-bit" }
+           else { "$([Environment]::MachineName), $([Runtime.InteropServices.RuntimeInformation]::OSDescription), unixODBC $((& odbcinst --version 2>$null) -replace '^unixODBC\s*',''), PowerShell $($PSVersionTable.PSVersion) 64-bit" }
 $summary = "gate $gateText -- PASS $($count['PASS']), EXPECTED-RED $($count['EXPECTED-RED']), KNOWN-GAP $($count['KNOWN-GAP']), GAP-CLOSED $($count['GAP-CLOSED']), FAIL $($count['FAIL']), SKIP $($count['SKIP'])"
 if (-not $NoReport) {
   New-Item -ItemType Directory -Force $ReportDir | Out-Null

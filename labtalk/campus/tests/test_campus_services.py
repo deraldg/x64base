@@ -32,6 +32,22 @@ class RegistryTests(unittest.TestCase):
         self.assertNotIn("{repo_wsl}", " ".join(argv))
         self.assertIn(cli.to_wsl_path(cli.REPO_ROOT), " ".join(argv))
 
+    def test_canvas_sandbox_is_registered_with_keepalive(self) -> None:
+        canvas = cli.find_service(cli.load_services(), "canvas_sandbox")
+        self.assertEqual(canvas.port, 8791)
+        self.assertTrue(canvas.data.get("keepalive"))
+        argv = cli.command_for(canvas, "start", "windows")
+        self.assertIn("canvas_sandbox.sh up", " ".join(argv))
+        self.assertIn(cli.to_wsl_path(cli.REPO_ROOT), " ".join(argv))
+
+    def test_canvas_current_sits_beside_the_2019_sandbox(self) -> None:
+        services = cli.load_services()
+        current = cli.find_service(services, "canvas_current")
+        sandbox = cli.find_service(services, "canvas_sandbox")
+        self.assertEqual(current.port, 8792)
+        self.assertNotEqual(current.port, sandbox.port)
+        self.assertIn("canvas_current.sh up", " ".join(cli.command_for(current, "start", "windows")))
+
     def test_registry_holds_no_credential_values(self) -> None:
         for line in cli.REGISTRY.read_text(encoding="utf-8").splitlines():
             self.assertIsNone(SECRET_KEYS.match(line), line)

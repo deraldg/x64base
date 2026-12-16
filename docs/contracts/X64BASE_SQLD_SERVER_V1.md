@@ -91,6 +91,12 @@ tables over TCP. The JDBC driver is its first client. It:
 
 ## 3. The shared session library (ruling J-d)
 
+**Done 2026-12-14 PT by AIF-203 L1** (`docs/maintenance/X64BASE_ODBC_LINUX_PDLC_V1.md`):
+`src/session/session.cpp`, `include/session/session.hpp`, target `x64base_session` made by
+`x64base_add_session()` in `cmake/X64baseSession.cmake` (plus `x64base_session_support`
+for the order/path helpers the SQL core and xindex also need). J1 calls that function;
+it does not copy the session.
+
 - New CMake library target (working name `x64base_session`) built from
   `bindings/odbc/src/session.cpp` and `bindings/odbc/include/session.hpp`, moved to
   `src/session/` and `include/session/`. Namespace stays `x64odbc` for one release, then

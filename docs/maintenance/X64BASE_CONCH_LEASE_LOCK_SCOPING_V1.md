@@ -439,6 +439,12 @@ Writes use the engine's own FLOCK per append, the same way the BBS store does.
 - The daemon's serialized accept loop, long described as a limit, is exactly
   what makes a lease grant atomic without any extra lock.
 
+- **Portal process doc** -- 2026-12-14 (owner: "document the conch process in the ai
+  portal"): the process as it runs is in `AI_PORTAL.md`, section "The Conch". Drift fixed with
+  it: the glossary and the Tier 1 seed still described the conch as `.git/index.lock` (its
+  pre-AIF-195 meaning), and `Assert-GitReady`'s local lock messages said "conch" for a git
+  lock file; they now say "git".
+
 ## References
 
 - Golding, W. (1954). *Lord of the Flies*. Faber and Faber. (the conch)

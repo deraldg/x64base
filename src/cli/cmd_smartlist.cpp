@@ -84,6 +84,7 @@
 //   DUMP
 //
 
+#include "cli/field_display.hpp"
 #include "cli/null_display.hpp"
 #include "workarea_util.hpp"
 #include "xbase.hpp"
@@ -330,7 +331,13 @@ static std::vector<int> parse_projection_fields(const xbase::DbArea& a, std::str
 
 static int projected_width_for(const xbase::DbArea& a, int field1) {
     const auto& f = a.fields().at(static_cast<std::size_t>(field1 - 1));
-    int w = std::max<int>(static_cast<int>(f.name.size()), static_cast<int>(f.length));
+    // The VALUE width comes from cli::fielddisp (self-describing objects D1,
+    // 2026-12-14). This path used the raw stored length, so it missed the
+    // AIF-197 fix the full-row path got: a DateTime (8 bytes, displays 14) was
+    // cut to 8 here. The [8,32] / [8,18] clamps below are this report's own
+    // presentation policy and stay.
+    int w = std::max<int>(static_cast<int>(f.name.size()),
+                          cli::fielddisp::display_data_width(f));
     if (f.type == 'C' || f.type == 'M') w = std::min(std::max(w, 8), 32);
     else w = std::min(std::max(w, 8), 18);
     // Floor of 8 already exceeds the six-character marker, so this changes

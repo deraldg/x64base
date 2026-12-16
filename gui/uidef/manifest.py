@@ -978,8 +978,9 @@ def source_resolution(path, ws=None):
                'workspace was supplied (contract s10)')
         if ws is not None:
             why = ('does not resolve beside the document, and the supplied '
-                   'workspace is DTSHEMA %d -- it declares which table, not '
-                   'where (R82.3); a v3 posture carries DBFROOT' % ws.version)
+                   'workspace is a DEFINITION (DTSCHEMA %d) -- it declares which '
+                   'table, not where (R82.3); a session posture carries DBFROOT'
+                   % ws.version)
         out.append(('REFUSE', 'Table %s' % t, why))
     return out, True
 

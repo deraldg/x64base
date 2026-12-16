@@ -1,0 +1,68 @@
+* Q11 important stock identification.
+* Join (RelTalk): partsupp -> supplier -> nation. Pass 1 totals every GERMANY row (the HAVING
+* threshold), pass 2 groups by part; rows above the threshold print in value order.
+* Variant v1 (graded only with --variants): SF 0.001 returns no rows for the standard parameters,
+* so the same parameter change is made on both sides to make the comparison bite.
+* VARIANT v1 PORT "GERMANY" => "PERU"
+* VARIANT v1 SQL 'GERMANY' => 'PERU'
+SELECT 1
+USE partsupp
+SELECT 2
+USE supplier
+SELECT 3
+USE nation
+SELECT 1
+REL ADD partsupp supplier ON ps_suppkey TO s_suppkey
+REL ADD supplier nation ON s_nationkey TO n_nationkey
+SET ORDER TO 0
+GO TOP
+TUPEXPORT CSV {SCRATCH}/q11_join.csv partsupp.ps_partkey, partsupp.ps_supplycost, partsupp.ps_availqty, nation.n_name FOR nation.n_name = "GERMANY"
+REL CLEAR ALL
+CLOSE ALL
+SELECT 1
+VAR ok = 0
+AUTODBF X64 rt_q11j FROM {SCRATCH}/q11_join.csv OVERWRITE
+VAR ok = RECCOUNT()
+IF $ok > 0
+FIELDMGR APPEND RSUM N(24,4)
+FIELDMGR APPEND RCNT N(10,0)
+FIELDMGR APPEND GFIRST N(1,0)
+USE rt_q11j
+VAR tot = 0
+SCAN
+VAR tot = $tot + PARTSUPP_PS_SUPPLYCOST * PARTSUPP_PS_AVAILQTY
+ENDSCAN
+VAR thr = $tot * 0.0001
+SORT OVERWRITE TO rt_q11s ON PARTSUPP_PS_PARTKEY
+USE rt_q11s
+VAR k = -1
+VAR r = 0
+VAR n = 0
+SCAN
+IF PARTSUPP_PS_PARTKEY <> $k
+VAR r = 0
+VAR n = 0
+ENDIF
+VAR k = PARTSUPP_PS_PARTKEY
+VAR r = $r + PARTSUPP_PS_SUPPLYCOST * PARTSUPP_PS_AVAILQTY
+VAR n = $n + 1
+REPLACE RSUM WITH $r
+REPLACE RCNT WITH $n
+ENDSCAN
+SORT OVERWRITE TO rt_q11t ON PARTSUPP_PS_PARTKEY, RCNT DESC
+USE rt_q11t
+VAR k = -1
+SCAN
+IF PARTSUPP_PS_PARTKEY <> $k
+REPLACE GFIRST WITH 1
+ENDIF
+VAR k = PARTSUPP_PS_PARTKEY
+ENDSCAN
+SORT OVERWRITE TO rt_q11o ON RSUM DESC FOR GFIRST = 1
+USE rt_q11o
+SCAN
+IF RSUM > $thr
+? "ROW|" + STR(PARTSUPP_PS_PARTKEY,12,0) + "|" + STR(RSUM,24,4)
+ENDIF
+ENDSCAN
+ENDIF

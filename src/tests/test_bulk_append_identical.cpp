@@ -1,3 +1,12 @@
+// @dottalk.file v1
+// subsystem: tests
+// layer: test
+// owns:
+// project: project.x64base.runtime
+// lane: OI-088
+// owner: member.derald
+// status: supported
+
 // OI-088 (2026-12-12): the bulk append must write the bytes the per-row path writes.
 //
 // For each fixture table (x64, dBase/x32, VFP with NULLs and Varchar) this makes
@@ -7,7 +16,17 @@
 // chunk so several chunks and a remainder are written -- and requires the two
 // files to be byte-identical, RECCOUNT() included. The fixtures are never opened
 // writable; the copies live in the temp directory and are removed.
+//
+// Bulk-write lane (owner rulings B-a/B-b, 2026-12-14 PT) widened it to what every
+// multi-row writer will need from the one bulk path:
+//   - deleted rows: CommitRow(true) against the per-row writeCurrent() +
+//     deleteCurrent() that COPY TO AS, SORT TO and the field rewrite used;
+//   - memo SLOTS copied as field bytes (x64 object ids, FoxPro 2.6, dBASE III
+//     and VFP block pointers), the way the rewrite paths copy them;
+//   - every x64 field type (X64_ALL_TYPES) and the VFP school tables;
+//   - BulkAppendScope: leaving the scope without end() writes the same bytes.
 #include "xbase.hpp"
+#include "xbase/bulk_append_scope.hpp"
 
 #include <cstdio>
 #include <filesystem>
@@ -51,12 +70,16 @@ bool stage_copy(const std::filesystem::path& src, const std::filesystem::path& d
 
 struct Row { std::vector<std::string> v; std::vector<bool> null; };
 
-void run_case(const std::string& rel, std::size_t rounds, std::size_t chunk_records)
+enum class Close { End, ScopeEnd, ScopeDtor };
+
+void run_case(const std::string& rel, std::size_t rounds, std::size_t chunk_records,
+              std::size_t delete_every = 0, Close close = Close::End)
 {
     namespace fs = std::filesystem;
     std::error_code ec;
     const fs::path src = fs::path(BULK_FIXTURE_ROOT) / rel;
-    std::printf("CASE %s\n", rel.c_str());
+    std::printf("CASE %s (delete every %zu, close %d)\n", rel.c_str(), delete_every,
+                static_cast<int>(close));
     if (!fs::exists(src)) { check(false, "fixture missing: " + src.string()); return; }
 
     const fs::path tmp = fs::temp_directory_path(ec);
@@ -103,6 +126,8 @@ void run_case(const std::string& rel, std::size_t rounds, std::size_t chunk_reco
                 apply(t, row);
                 check(t.writeCurrent(), "writeCurrent");
                 ++appended;
+                if (delete_every && appended % delete_every == 0)
+                    check(t.deleteCurrent(), "deleteCurrent");
             }
     } catch (const std::exception& e) { check(false, std::string("row-wise: ") + e.what()); }
 
@@ -111,19 +136,41 @@ void run_case(const std::string& rel, std::size_t rounds, std::size_t chunk_reco
     try {
         xbase::DbArea t;
         t.open(b.string());
-        check(t.bulkAppendBegin(reclen * chunk_records), "bulkAppendBegin");
-        check(t.bulkAppendActive(), "bulkAppendActive after Begin");
-        for (std::size_t k = 0; k < rounds; ++k)
-            for (const Row& row : rows) {
-                check(t.bulkAppendStageRow(), "bulkAppendStageRow");
-                apply(t, row);
-                check(t.bulkAppendCommitRow(), "bulkAppendCommitRow");
+        std::size_t committed = 0;
+        auto stage_all = [&]() {
+            for (std::size_t k = 0; k < rounds; ++k)
+                for (const Row& row : rows) {
+                    check(t.bulkAppendStageRow(), "bulkAppendStageRow");
+                    apply(t, row);
+                    ++committed;
+                    const bool del = delete_every && committed % delete_every == 0;
+                    check(t.bulkAppendCommitRow(del), "bulkAppendCommitRow");
+                }
+        };
+        if (close == Close::End) {
+            check(t.bulkAppendBegin(reclen * chunk_records), "bulkAppendBegin");
+            check(t.bulkAppendActive(), "bulkAppendActive after Begin");
+            stage_all();
+            check(t.bulkAppendEnd(), "bulkAppendEnd");
+        } else {
+            xbase::BulkAppendScope scope(t, reclen * chunk_records);
+            check(scope.ok(), "BulkAppendScope ok");
+            check(t.bulkAppendActive(), "bulkAppendActive inside the scope");
+            stage_all();
+            if (close == Close::ScopeEnd) {
+                check(scope.end(), "BulkAppendScope end");
+                check(scope.end(), "BulkAppendScope end, second call");
             }
-        check(t.bulkAppendEnd(), "bulkAppendEnd");
+        }
         check(!t.bulkAppendActive(), "bulkAppendActive after End");
         last_recno = t.recno64();
-        last_first_field = t.get(1);
-        check(last_recno == t.recCount64(), "End leaves the cursor on the last row");
+        if (close != Close::ScopeDtor) {
+            last_first_field = t.get(1);
+            check(last_recno == t.recCount64(), "End leaves the cursor on the last row");
+        } else {
+            check(t.gotoRec64(t.recCount64()) && t.readCurrent(), "read last row after scope");
+            last_first_field = t.get(1);
+        }
     } catch (const std::exception& e) { check(false, std::string("bulk: ") + e.what()); }
 
     const std::vector<char> ba = slurp(a), bb = slurp(b);
@@ -154,6 +201,21 @@ int main()
     run_case("dottalkpp/data/dbf/x32/ENROLL.dbf", 3, 7);
     run_case("tools/vfp/fixtures/nullfix.DBF", 9, 4);
     run_case("dottalkpp/data/dbf/x64/ENROLL.dbf", 1, 100000);   // one partial chunk
+    // Deleted rows, every flavor the rewrite paths write.
+    run_case("dottalkpp/data/dbf/x64/ENROLL.dbf", 2, 7, 3);
+    run_case("dottalkpp/data/dbf/x32/ENROLL.dbf", 2, 7, 3);
+    run_case("dottalkpp/data/dbf/vfp/STUDENTS.dbf", 2, 13, 5);
+    run_case("tools/vfp/fixtures/nullfix.DBF", 9, 4, 2);
+    run_case("dottalkpp/data/dbf/dev/X64_ALL_TYPES.dbf", 7, 3, 4);
+    // Memo slots copied as field bytes (the store travels separately).
+    run_case("dottalkpp/data/dbf/memo/MEMO_X64.dbf", 9, 2, 3);
+    run_case("dottalkpp/data/dbf/memo/MEMO_MAINT.dbf", 5, 2, 2);
+    run_case("dottalkpp/data/dbf/memo/MEMO_VFP.dbf", 9, 2, 3);
+    run_case("dottalkpp/data/dbf/memo/MEMO_FOX26.dbf", 9, 2, 3);
+    run_case("dottalkpp/data/dbf/memo/MEMO_MSDOS.dbf", 9, 2, 3);
+    // BulkAppendScope: explicit end(), and the destructor's end().
+    run_case("dottalkpp/data/dbf/x64/ENROLL.dbf", 2, 7, 4, Close::ScopeEnd);
+    run_case("dottalkpp/data/dbf/x32/ENROLL.dbf", 2, 7, 4, Close::ScopeDtor);
     std::printf(g_failures ? "RESULT: FAIL (%d)\n" : "RESULT: PASS\n", g_failures);
     return g_failures ? 1 : 0;
 }

@@ -265,15 +265,27 @@ SelectionResult collect_selected_recnos(xbase::DbArea& area,
         if (!row_visible(area, spec.deleted_mode)) continue;
 
         if (compiled) {
-            bool ok = false;
+            bool evaluated = false;
+            bool result = false;
+            std::string err;
             try {
-                bool result = false;
-                std::string err;
-                ok = dottalk::expr::eval_bool_compiled(*compiled, area, result, &err) && result;
+                evaluated = dottalk::expr::eval_bool_compiled(*compiled, area, result, &err);
+            } catch (const std::exception& e) {
+                evaluated = false;
+                err = e.what();
             } catch (...) {
-                ok = false;
+                evaluated = false;
             }
-            if (!ok) continue;
+            if (!evaluated) {
+                // Not a non-match: the predicate could not be evaluated on this
+                // row. Counted separately so COUNT can refuse instead of
+                // printing a confident 0 (see SelectionResult::eval_error_rows).
+                if (res.eval_error_rows++ == 0) {
+                    res.eval_error = err.empty() ? "the predicate could not be evaluated" : err;
+                }
+                continue;
+            }
+            if (!result) continue;
         }
 
         res.recnos.push_back(rn);

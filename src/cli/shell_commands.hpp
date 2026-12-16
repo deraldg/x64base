@@ -168,6 +168,7 @@ void cmd_SETINDEX(DbArea&, std::istringstream&);
 void cmd_ASCEND(DbArea&, std::istringstream&);
 void cmd_DESCEND(DbArea&, std::istringstream&);
 void cmd_CNX(DbArea&, std::istringstream&);
+void cmd_INDEXBENCH(DbArea&, std::istringstream&);
 void cmd_SIX(DbArea&, std::istringstream&);
 void cmd_SNX(DbArea&, std::istringstream&);
 void cmd_SETCNX(DbArea&, std::istringstream&);				// SETCMD
@@ -290,6 +291,7 @@ void cmd_SFTP(DbArea&, std::istringstream&);
 void cmd_SMTP(DbArea&, std::istringstream&);
 void cmd_MOODLE(DbArea&, std::istringstream&);   // AIF-197: Moodle Web Services, read-only
 void cmd_M365(DbArea&, std::istringstream&);     // AIF-199: Microsoft Graph (M365), sign-in + ME
+void cmd_ODBC(DbArea&, std::istringstream&);     // AIF-205 C0: read other databases over ODBC, read-only
 void cmd_CANVAS(DbArea&, std::istringstream&);   // AIF-198: Canvas LMS REST, read-only (C1: local verbs)
 
 // DEVELOPMENT
@@ -377,6 +379,9 @@ void cmd_SET_UNIQUE(DbArea&, std::istringstream&);
 void cmd_SETFILTER(DbArea&, std::istringstream&);
 void cmd_SETPATH(DbArea&, std::istringstream&);
 void cmd_PWD(DbArea&, std::istringstream&);
+void cmd_DESCRIBE(DbArea&, std::istringstream&);
+void cmd_WORKBENCH(DbArea&, std::istringstream&);
+void cmd_AGENT(DbArea&, std::istringstream&);     // AIF-204 agent objects
 void cmd_SETCASE(DbArea&, std::istringstream&);
 void cmd_SETNEAR(DbArea&, std::istringstream&);
 

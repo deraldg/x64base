@@ -30,6 +30,7 @@
 #include <locale>
 #include <optional>
 #include <sstream>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <type_traits>
@@ -498,6 +499,16 @@ static std::string scalar_to_string(const ScalarValue& v) {
     }
 }
 
+// AIF-201 U2 (2026-12-14). A builtin that REFUSES (TRANSFORM with an
+// unsupported picture, a date function given a blank date) throws one sentence
+// saying why. Before this the catches below dropped it and FORMULA said only
+// "function evaluation failed". The sentence is kept here and appended by
+// eval_rhs; a failure that throws nothing keeps the old wording exactly.
+static thread_local std::string g_fn_refusal;
+static void note_fn_error(const std::exception& e) {
+    if (g_fn_refusal.empty() && e.what() && *e.what()) g_fn_refusal = e.what();
+}
+
 static bool call_date_builtin(const std::string& name_upper, const std::vector<std::string>& argv, std::string& out) {
     const auto* specs = dottalk::expr::date_fn_specs();
     const std::size_t n = dottalk::expr::date_fn_specs_count();
@@ -506,7 +517,7 @@ static bool call_date_builtin(const std::string& name_upper, const std::vector<s
         if (name_upper == s.name) {
             const int argc = static_cast<int>(argv.size());
             if (argc < spec_min_args(s) || argc > spec_max_args(s)) return false;
-            try { out = s.fn(argv); return true; } catch (...) { return false; }
+            try { out = s.fn(argv); return true; } catch (const std::exception& e) { note_fn_error(e); return false; } catch (...) { return false; }
         }
     }
     return false;
@@ -520,7 +531,7 @@ static bool call_string_builtin(const std::string& name_upper, const std::vector
         if (name_upper == s.name) {
             const int argc = static_cast<int>(argv.size());
             if (argc < spec_min_args(s) || argc > spec_max_args(s)) return false;
-            try { out = s.fn(argv); return true; } catch (...) { return false; }
+            try { out = s.fn(argv); return true; } catch (const std::exception& e) { note_fn_error(e); return false; } catch (...) { return false; }
         }
     }
     return false;
@@ -530,7 +541,7 @@ static bool call_custom_builtin(const std::string& name_upper, const std::vector
     if (const auto* c = dottalk::expr::find_custom_fn(name_upper)) {
         const int argc = static_cast<int>(argv.size());
         if (argc < c->minArgs || argc > c->maxArgs) return false;
-        try { out = c->eval(argv); return true; } catch (...) { return false; }
+        try { out = c->eval(argv); return true; } catch (const std::exception& e) { note_fn_error(e); return false; } catch (...) { return false; }
     }
     return false;
 }
@@ -543,7 +554,7 @@ static bool call_numeric_builtin(const std::string& name_upper, const std::vecto
         if (name_upper == s.name) {
             const int argc = static_cast<int>(argv.size());
             if (argc < spec_min_args(s) || argc > spec_max_args(s)) return false;
-            try { out = s.fn(argv); return true; } catch (...) { return false; }
+            try { out = s.fn(argv); return true; } catch (const std::exception& e) { note_fn_error(e); return false; } catch (...) { return false; }
         }
     }
     return false;
@@ -997,6 +1008,7 @@ EvalValue eval_rhs(xbase::DbArea* areaOrNull,
                    std::string* errOut)
 {
     if (errOut) errOut->clear();
+    g_fn_refusal.clear();
     const std::string expr = trim(exprText);
     if (expr.empty()) {
         if (errOut) *errOut = "empty expression";
@@ -1025,6 +1037,7 @@ EvalValue eval_rhs(xbase::DbArea* areaOrNull,
                 *errOut = err;
             } else if (function_syntax) {
                 *errOut = "function evaluation failed";
+                if (!g_fn_refusal.empty()) *errOut += ": " + g_fn_refusal;
             } else if (!ev.text.empty()) {
                 // The predicate evaluator's own reason (for example an
                 // operator/operand type mismatch); before 2026-11-29 it was
@@ -1042,6 +1055,7 @@ EvalValue eval_rhs(xbase::DbArea* areaOrNull,
     if (eval_scalar_expr(nullptr, expr, ev)) return ev;
     if (errOut) {
         *errOut = function_syntax ? "function evaluation failed" : "scalar evaluation failed";
+        if (function_syntax && !g_fn_refusal.empty()) *errOut += ": " + g_fn_refusal;
     }
     return {};
 }

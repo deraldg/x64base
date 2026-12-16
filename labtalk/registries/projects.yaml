@@ -13,10 +13,12 @@ projects:
     upstream_authority: project.x64base.runtime
     owning_lifecycle: dottalkpp_sdlc
     sdlc_lane: design
-    related_aifs: [AIF-177]
-    lanes: [connection, read_only, insert, update, logical_delete, release]
+    related_aifs: [AIF-177, AIF-203, AIF-205]
+    lanes: [connection, read_only, insert, update, logical_delete, release, linux_unixodbc, odbc_client]
     docs:
       - docs/maintenance/X64BASE_ODBC_PDLC_V1.md
+      - docs/maintenance/X64BASE_ODBC_LINUX_PDLC_V1.md
+      - docs/maintenance/X64BASE_ODBC_CLIENT_SCOPING_V1.md
       - docs/maintenance/X64BASE_ODBC_SESSION_SPIKE_V1.md
       - bindings/odbc/README.md
       - docs/contracts/X64BASE_ODBC_SPIKE_CONTRACT_V1.md
@@ -31,6 +33,25 @@ projects:
       Peer-review connection corrections passed CTest 2/2 in ODBC-004.
       Next gate is SQL context/results and read-only SELECT. No DSN installed,
       engine mutation, staging promotion or public release in the opening slice.
+    related_aif_linux_unixodbc: >-
+      AIF-203 (claimed 2026-12-14, lane linux_unixodbc, parent AIF-177): the
+      same driver on Linux through unixODBC, iODBC/macOS and s390x later (L6).
+      Phases L1 shared session library x64base_session (J-d/S-b, which AIF-196
+      J1 then builds on), L2 portable driver.cpp, L3 Linux .so + CTest, L4
+      oracle (same 250 probes via PowerShell 7, pyodbc, isql/iusql, Cascade vs
+      SQLite), L5 release. Measured 2026-12-14 in the cloud: engine and SQL core
+      build clean on Linux; driver.cpp 17 errors, plus silent wchar_t (4 bytes)
+      vs SQLWCHAR (2 bytes) copies. Rulings LX-a..LX-o APPROVED 2026-12-14 PT,
+      all as recommended; L1 started. Doc: docs/maintenance/X64BASE_ODBC_LINUX_PDLC_V1.md.
+    related_aif_odbc_client: >-
+      AIF-205 (claimed 2026-12-15, lane odbc_client): the reverse of the
+      driver -- dottalkpp as an ODBC CLIENT (the ODBC command) that reads SQL
+      Server, Access, Excel, SQLite, any DSN, or the x64base driver itself, and
+      (C1) lands results as x64 tables through the IMPORTSQL gate path. Rulings
+      OC-a..OC-l APPROVED 2026-12-15 PT, all as recommended. C0 (browse:
+      DRIVERS, DSNS, CONNECT, TABLES, COLUMNS, QUERY, CRED) built in the cloud;
+      two-engines-in-one-process lock check passed (loopback through our own
+      Linux driver). Doc: docs/maintenance/X64BASE_ODBC_CLIENT_SCOPING_V1.md.
 
   - id: project.x64base.jdbc
     name: x64base JDBC driver (pure-Java Type 4) and SQL server process
@@ -44,7 +65,7 @@ projects:
     upstream_authority: project.x64base.runtime
     owning_lifecycle: dottalkpp_sdlc
     sdlc_lane: design
-    related_aifs: [AIF-196, AIF-177, AIF-186]
+    related_aifs: [AIF-196, AIF-177, AIF-186, AIF-203]
     lanes: [xwp_protocol_spec, sqld_server_readonly, jdbc_driver_readonly, jdbc_regression, remote_tls, jdbc_writes, jdbc_mainframe, pgwire_frontend]
     docs:
       - docs/maintenance/X64BASE_JDBC_DRIVER_SCOPING_V1.md
@@ -64,7 +85,9 @@ projects:
       sub-rulings N-a..N-e and S-a..S-g APPROVED 2026-12-12 as recommended
       (process per connection; Universal FOSS Exception on the jar). J0
       drafted 2026-12-12: XWP 1.0 spec + golden frames (tools/jdbc/xwp_vectors.py). Background; ODBC
-      keeps priority. No code.
+      keeps priority. No code. 2026-12-14: the ODBC-on-Linux lane (AIF-203) comes first;
+      its L1 creates x64base_session, which J1 builds on (JDBC branches off
+      after L1).
   - id: project.x64base.mainframe
     name: x64base on IBM mainframes (Linux on IBM Z first, z/OS later)
     kind: pdlc_project
@@ -139,7 +162,7 @@ projects:
     status: active_beta
     root: D:/code/ccode
     owner_repo: deraldg/x64base
-    lanes: [engine, cli, export_sdf, ddl_schema_pdlc, sql_family, x32_traditional_xbase_support, dotscript, help, selfdoc, contracts, gui, arctictalk_tui_workbench, retro_launchpad, maintenance, memo, legacy_memo_files_vfp_dbase, moodle_command, canvas_command, m365_command]
+    lanes: [engine, cli, export_sdf, ddl_schema_pdlc, sql_family, x32_traditional_xbase_support, dotscript, help, selfdoc, contracts, gui, arctictalk_tui_workbench, retro_launchpad, maintenance, memo, legacy_memo_files_vfp_dbase, moodle_command, canvas_command, m365_command, index_object, agent_objects, data_formats]
     docs:
       - README.md
       - AI_PORTAL.md
@@ -162,6 +185,11 @@ projects:
       - docs/maintenance/AI_MEMO_WAL_ATOMICITY_LANE_V1.md
       - docs/maintenance/WORKSPACE_MEMO_RESIDENCE_PLAN_V1.md
       - docs/maintenance/GENERAL_FIELD_FPT_READS_SCOPING_V1.md
+      - docs/maintenance/BPTREE_REUSE_IDX_MINIDB_SCOPING_V1.md
+      - docs/maintenance/INDEX_OBJECT_DESIGN_NOTE_V1.md
+      - docs/maintenance/lanes/agent_objects/AGENT_OBJECTS_SCOPING_V1.md
+      - docs/maintenance/lanes/data_formats/DATA_FORMAT_SUPPORT_SCOPING_V1.md
+      - docs/maintenance/INDEX_CONTRACT_SUITE_PLAN_V1.md
     related_aif_legacy_memo_files: >-
       AIF-180 (claimed 2026-12-04, lane legacy_memo_files_vfp_dbase): VFP and
       dBASE memo files -- .fpt reader, .dbt slot, writer, PACK/ZAP, code pages.
@@ -185,6 +213,15 @@ projects:
       objects or containers); display only, ODBC not affected. Not implemented; each phase
       waits for an owner go. Plan:
       docs/maintenance/X64BASE_SET_FORMATTING_SETTINGS_SCOPING_V1.md.
+    related_aif_index_object: >-
+      AIF-202 (claimed 2026-12-14, lane index_object): the index object
+      (IndexManager plus IIndexBackend, beside DbArea via index_hooks) with a
+      container axis (CNX, CDX disk/LMDB, CDX RAM/native) and an engine axis
+      (SORTED, BPTREE, later AUTO). B+tree reuse PRs 163-183 landed; graded by
+      INDEX_CONTRACT and IDXBENCH. Parent lane AIF-080
+      (docs/maintenance/INDEX_BACKEND_ORTHOGONALITY_LANE_V1.md). Rulings D1-D4
+      open. CNX/CDX builders and maintainers are curriculum: no change without
+      the owner's OK. Docs: docs/maintenance/INDEX_OBJECT_DESIGN_NOTE_V1.md.
     proofs:
       - >-
         AIF-180 W0 (b82238c60): every write into an M/G/P field of a non-x64
@@ -273,7 +310,7 @@ projects:
     status: active_seed
     root: D:/code/ccode/labtalk
     owner_repo: deraldg/labtalk
-    lanes: [portal, ai_portal, labs, cases, assignments, proofs, registries, lms, communications, historical_database_migration]
+    lanes: [portal, ai_portal, labs, cases, assignments, proofs, registries, lms, communications, historical_database_migration, house_schema]
     docs:
       - README.md
       - portal/README.md
@@ -283,6 +320,7 @@ projects:
       - ai_portal/EXTERNAL_AI_CHANGE_PACKAGE_V1.md
       - ai_portal/AI_PORTAL_HARDENING_LANE_V1.md
       - LABTALK_CAMPUS_ARCHITECTURE_v0.md
+      - house_schema/SCOPING_V1.md
     notes: Consumer and teaching layer over DotTalk++ runtime truth, including a reserved provider-neutral LMS communications lane. Its AI Portal sublane is machine-facing fast-start context for AI development partners, not a student AI-access portal.
 
   - id: project.labtalk.lms
@@ -682,9 +720,13 @@ projects:
     root: D:/code/ccode/gui
     languages: [python, c++, dbf]
     lanes: [uidef_contract, tk_backend, html_backend, character_cell_backend,
-            wx_backend, scx_import, lock_provider, tuple_stream_binding]
+            wx_backend, scx_import, lock_provider, tuple_stream_binding,
+            self_describing_objects]
     docs:
       - README.md
+      - ../docs/maintenance/lanes/self_describing_objects/SELF_DESCRIBING_OBJECTS_DESCRIBE_SCOPING_V1.md
+      - ../docs/maintenance/lanes/self_describing_objects/DESCRIBE_UNIFY_SCOPE_V1.md
+      - ../docs/manuals/developer/dev/dev-46-ui-vocabulary.md
       - ../docs/maintenance/AIF120_DESIGN_TABLE_CONTRACT_V1.md
       - ../docs/maintenance/AIF120_LANE_STATUS_AND_FIXTURES_V1.md
       - ../docs/maintenance/AIF120_PROJECT_PROMOTION_V1.md

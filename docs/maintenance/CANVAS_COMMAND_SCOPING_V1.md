@@ -524,8 +524,121 @@ the owner's check.
     Fixed by the same two checks `cmd_user.cpp` already had (DOTSCRIPT running;
     `std::cin` streambuf swapped). Measured in a pty before and after.
   - Proof: `labtalk/proofs/runs/20261212_canvas_c1_local_verbs_cloud.txt`.
-- **Next:** C2 (Pager + Throttle in the core, the read verbs against the
-  fixture server, then the canvas-lms Docker sandbox).
+- **C2a (2026-12-13 PT): the read verbs, proven against the fixture server.**
+  Owner "go" 2026-12-13 1:18 PM PT.
+  - **Core (`lms_core`):** `rest_get_all` = GET with `Authorization: Bearer`,
+    `per_page=100`, follows `rel="next"` up to `kMaxPages` (100) and only on
+    the same scheme/host/port (`same_origin`); throttle = 429 or 403 whose body
+    says "Rate Limit Exceeded", waits `Retry-After` (capped 60 s) else 1, 2, 4,
+    8 s, gives up after 4 waits; any other error prints the server's
+    `errors[].message` (redacted) plus a caller hint. `link_rel`,
+    `iso_to_stamp`/`jiso` (ISO 8601 with Z or offset -> UTC stamp), `jnum`.
+    `Provider::free_verbs` names the no-permission verbs in the identity
+    refusal (CANVAS adds ENDPOINTS; MOODLE wording unchanged).
+  - **http_client:** `HttpRequest::follow_redirects` (default true, so WEB,
+    MOODLE and M365 are unchanged). CANVAS sets it false: a 3xx is reported,
+    never followed with the token. libcurl `FOLLOWLOCATION 0`; WinHTTP
+    `WINHTTP_OPTION_DISABLE_FEATURE` / `WINHTTP_DISABLE_REDIRECTS`.
+  - **Verbs:** PROBE (users/self + profile -> CNVSITE, TOKEN_EXP from the
+    recorded expiry), COURSES (include term, total_scores), CONTENTS (modules
+    with items; items read separately when Canvas leaves them out), ASSIGNMENTS,
+    SUBMISSION (submissions/self), GRADES (enrollment totals + per-assignment
+    scores via students/submissions?student_ids[]=self), CALENDAR (events and
+    assignments, user + course context codes, 10 per request), PULL (all six
+    steps), CALL (any GET under /api/v1/, all pages, `access_token=` refused).
+    Over several courses a 401/403/404 on one course part is skipped with a
+    note; for one named course it is an error.
+  - **Fixture server:** adds `/api/v1/courses/302/assignments` -> 302 to
+    `http://other.invalid` (redirect trap) and its test.
+  - Proof: `labtalk/proofs/runs/20261213_canvas_c2a_reads_fixture_cloud.txt`.
+- **C2b (2026-12-13 PT): canvas-lms Docker sandbox and the live proof.**
+  - **Owner choice (card, 2026-12-13 ~1:39 PM PT), "Both":** the current
+    canvas-lms Dockerfile cannot build in the cloud container (its proxy
+    refuses nodesource, postgresql.org and a Launchpad PPA), so the live proof
+    uses Instructure's published `instructure/canvas-lms:stable` image (built
+    2019-06-05, Ruby 2.4, `RAILS_ENV=production`), pinned by sha256 digest. A
+    script for the current canvas-lms build on Grimwood WSL is a later slice.
+  - **Files:** `labtalk/canvas/sandbox/canvas_sandbox.sh`
+    (up|seed|token|status|stop|down, 127.0.0.1:8791 only, non-loopback bind
+    refused), `canvas_sandbox.compose.yml` (postgres:11, redis:6, web, jobs),
+    `seed_canvas_sandbox.rb` (fake CNV101 + CNV103, three fake users, idempotent;
+    mints a 60-day token for the fake student only when asked), `README.md`.
+    State stays outside the repo: Docker volume `x64base_canvas_pgdata`,
+    `~/.x64base/canvas-sandbox/admin.pass`, and the token in 0600 files under
+    `~/.local/share/x64base/canvas/` (and `%LOCALAPPDATA%\x64base\canvas\`
+    under WSL). The token is never printed.
+  - **Campus spine:** `campus.svc.canvas_sandbox` in
+    `labtalk/registries/campus_services.yaml` (probe `/login/canvas` 200,
+    keepalive), tested in `labtalk/campus/tests/test_campus_services.py`.
+  - **Findings (co-development):**
+    1. The 2019 Canvas issues 64-character tokens with no `<digits>~` prefix;
+       C1's `token_shape_ok` required the `~` and would have refused them at
+       TOKEN SET. The prefix is now optional (20..256 chars, at least 16
+       letters/digits after an optional prefix).
+    2. Without a delayed_job worker the student sees no assignments, because
+       submission rows are created by background jobs; the compose file runs a
+       `jobs` container.
+    3. `rake db:initial_setup` fails with "database canvas does not exist" on a
+       fresh volume; the script runs `createdb` first.
+  - **Live result (cloud, libcurl):** PROBE as "Casey Student (fake)" (user 3);
+    COURSES 2; CONTENTS 2 modules / 2 items; ASSIGNMENTS 2 and 12; SUBMISSION
+    graded 87.5 and unsubmitted; GRADES 2 totals + 14 scores; CALENDAR 2;
+    CALL with per_page=5 followed Canvas's own Link header to 12 items; PULL
+    6 of 6; CONTENTS 999 -> 404 hint; a wrong token -> 401 hint.
+  - Proof: `labtalk/proofs/runs/20261213_canvas_c2b_sandbox_live_cloud.txt`.
+- **C3 (2026-12-13 PT): spec CANVASRO, user manual page, credits.** Owner
+  "go" 2026-12-13 ~2:20 PM PT.
+  - **Spec `REGRESSION RUN CANVASRO`** (validator `CanvasReadOnlyV1`, script
+    `dottalkpp/data/scripts/canvasro_regression.dts`). Opt-in like MOODLERO:
+    UNMEASURED with `DOTTALK_CANVAS_TEST_SITE` unset, network switches off, no
+    CANVAS in the build, or an acting member without `host.shell`. When it runs
+    the runner sets `X64BASE_CANVAS_SITE` for the process, deletes the site's
+    CNV* tables and proves they are gone (sentinel), and points the DBF slot at
+    the table directory. Graded: three no-network refusals, PROBE, PULL 6 of 6,
+    then 11 CNVRO_ markers read back from the tables (one CNVSITE row as
+    "Casey Student (fake)", CNV101 at 87.50, Lab 1 out of 100, Lab 1 scored
+    87.5). **Only values the fixture server and the canvas-lms sandbox share are
+    graded**, so either may be the test site (ruling CV-l: fixture first).
+  - **One runner for both LMS specs:** MOODLERO's `moodlero_unmeasured_reason`
+    and `MoodleTestSiteBracket` became `lms_unmeasured_reason` and
+    `LmsTestSiteBracket` over an `LmsSpecSite` row per command, so the two
+    cannot drift. MOODLERO's wording is unchanged (its sentinel included).
+    `src/cli/canvas_site.hpp` exposes `cli::canvas::table_dir_for_site`.
+  - **Fixture server `--write-token [SITE]`:** writes its published fake token
+    (0600) and a 60-day `.expires` where CANVAS reads them
+    (`X64BASE_CANVAS_STATE`, else `%LOCALAPPDATA%`, else `~/.local/share`), slug
+    computed the engine's way; tested.
+  - **Measured (Linux cloud):** fixture PASS 11/11; sandbox PASS 11/11; MOODLERO
+    PASS 11/11 in the same run; wrong token -> FAIL (2 required lines absent, 4
+    red, 4 missing); network off and unset -> UNMEASURED.
+  - **User manual:** `docs/manuals/user/lms-connectors.md` (M4, MOODLE and
+    CANVAS together), proof `docs/manuals/user/proofs/user_lms_connectors_v1.*`
+    (+ network-off RED). Reads back with SQLSEL. Not yet in
+    `tools/manualgen/manual_assembly_manifest.yaml`: adding a part changes the
+    assembled manual, so it waits for the next full-stack doc push.
+  - **Credits:** `CREDITS.md` "Software we build on": Moodle + moodle-docker
+    (GPL-3.0) and canvas-lms (AGPL-3.0), with the trademark lines.
+  - **Not done in C3:** the website LMS page update (site changes wait for the
+    owner's review in dev; next site batch).
+  - Proof: `labtalk/proofs/runs/20261213_canvas_c3_canvasro_cloud.txt`.
+- **Current-build sandbox script (2026-12-13 PT, owner choice "Both").**
+  `labtalk/canvas/sandbox/canvas_current.sh` fetch|build|up|seed|token|status|
+  stop|down builds canvas-lms from a pinned current release tag
+  (`release/2026-05-20.143` = commit 2e2b4a46, newest tag on 2026-12-13) with
+  canvas-lms's own Docker development setup, on 127.0.0.1:8792 beside the 2019
+  site. Same seed and token folders; shared helpers moved to
+  `canvas_sandbox_lib.sh`. Campus spine row `campus.svc.canvas_current`.
+  - **Measured (cloud):** fetch + pin check PASS; the merged compose config
+    publishes exactly one port, 127.0.0.1:8792; the image build cannot run here
+    (Docker Hub 429 on the base images, and the proxy refuses the build's apt
+    hosts, as found in C2b). So build/up/token are **UNMEASURED until the
+    Grimwood WSL run**.
+  - **Finding:** canvas-lms's Dockerfile remaps the container user to
+    `USER_ID`; `usermod -u 0` fails (exit 4) when the caller is root, so the
+    script passes `USER_ID` only for an ordinary user.
+  - Proof: `labtalk/proofs/runs/20261213_canvas_current_build_cloud.txt`.
+- **Next:** the Grimwood WSL run of `canvas_current.sh`, then C4 (OAuth2,
+  ruling CV-e) on the owner's go.
 
 ## References
 

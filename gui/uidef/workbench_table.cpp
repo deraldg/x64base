@@ -13,6 +13,10 @@
 #include "cli/order_state.hpp"
 #include "cli/table_object.hpp"
 #include "cli/null_display.hpp"
+#include "cli/field_display.hpp"
+#include "cli/display_catalog_read.hpp"
+#include "cli/field_fit.hpp"
+#include "cli/picture.hpp"
 #include "cli/settings.hpp"
 #include "xbase_cli.hpp"
 #include "cli/field_store_validation.hpp"
@@ -36,11 +40,18 @@ constexpr std::size_t page_size = 100, scan_limit = 100000, cell_limit = 256;
 struct RestoreCursor {
     xbase::DbArea& area;
     std::uint64_t record;
-    explicit RestoreCursor(xbase::DbArea& a) : area(a), record(a.recno64()) {
-        if (a.recCount64() && (!record || record > a.recCount64()))
+    // EOF (RECNO() = RECCOUNT()+1, where a SEEK or LOCATE miss and SKIP past
+    // the end park the cursor since 2026-12-08) is a normal position: browse
+    // from it and put the cursor back at EOF afterwards.
+    bool at_eof;
+    explicit RestoreCursor(xbase::DbArea& a) : area(a), record(a.recno64()),
+        at_eof(a.recCount64() && a.recno64() > a.recCount64()) {
+        if (a.recCount64() && !record)
             throw std::runtime_error("Position the table with GO TOP before browsing.");
     }
-    ~RestoreCursor() { try { if (record) area.gotoRec64(record); } catch (...) {} }
+    ~RestoreCursor() {
+        try { if (at_eof) area.gotoEof(); else if (record) area.gotoRec64(record); } catch (...) {}
+    }
 };
 std::string short_cell(std::string value) {
     while (!value.empty() && value.back() == ' ') value.pop_back();
@@ -48,6 +59,16 @@ std::string short_cell(std::string value) {
     value.resize(std::min(value.size(), cell_limit));
     for (auto& c : value) if (static_cast<unsigned char>(c) < 32) c = ' ';
     return value + (shortened ? "..." : "");
+}
+// The grid cell for a raw value: the field's stored format through the engine's
+// one picture formatter (the same TRANSFORM(), DESCRIBE, LIST and the TUI use).
+// NULL, memo and empty cells stay as they are; a stored format the formatter
+// refuses (written before formats were checked) shows the raw value.
+std::string display_cell(const std::string& raw, const TableField& field) {
+    if (field.format.empty() || raw.empty() || raw == cli::nulldisp::kMarker) return raw;
+    if (field.type == 'M' || field.type == 'm') return raw;
+    try { return cli::picture::apply_for_type(raw, field.type, field.format); }
+    catch (const std::exception&) { return raw; }
 }
 std::string raw_value(xbase::DbArea& area, int field1, const table::Overlay& overlay) {
     const auto changed = overlay.new_values.find(field1);
@@ -202,7 +223,33 @@ TablePage read_table_page(xbase::XBaseEngine& engine, std::uint64_t offset, bool
     page.pending_records = changed_records.size();
     page.order = orderstate::isNaturalOrder(area) ? "NATURAL" : orderstate::orderName(area) + " / " + orderstate::activeTag(area);
     page.order += orderstate::isNaturalOrder(area) || orderstate::isAscending(area) ? " ASC" : " DESC";
-    for (const auto& field : area.fields()) page.fields.push_back({field.name, field.type, field.length});
+    // AIF-201: the table describes itself (DESCRIBE's derived hints with the
+    // database's stored properties and domains laid over them).
+    auto descs = cli::fielddisp::describe_fields(area);
+    try { (void)dottalk::display::overlay_all(area, descs, page.display_source); }
+    catch (const std::exception& e) { page.display_source = std::string("display hints unavailable: ") + e.what(); }
+    for (std::size_t i = 0; i < area.fields().size(); ++i) {
+        const auto& field = area.fields()[i];
+        TableField out; out.name = field.name; out.type = field.type; out.length = field.length;
+        if (i < descs.size()) {
+            const auto& d = descs[i];
+            if (d.caption_prov != "default:name") out.caption = d.caption;
+            if (d.help_prov != "none") out.help = d.help;
+            out.format = d.format; out.align = d.align.empty() ? "left" : d.align;
+            out.display_width = d.display_width; out.hidden = d.hidden;
+        }
+        page.fields.push_back(std::move(out));
+    }
+    // AIF-201 D3: the one fit rule (derived:fit_v1) DESCRIBE FIT reports. The
+    // Workbench has no fixed screen, so it asks for the widest allowed screen
+    // and caps a column to the visible grid itself when it renders.
+    {
+        const auto fitted = cli::fielddisp::fit(descs, cli::fielddisp::kFitMaxCols, cli::fielddisp::kFitMaxRows);
+        page.form_label_width = fitted.form_label_width;
+        for (const auto& column : fitted.columns)
+            for (auto& field : page.fields)
+                if (field.name == column.name) { field.fit_width = column.width; break; }
+    }
     try {
         RestoreCursor restore(area);
         if (follow_cursor && page.current_record) {
@@ -230,9 +277,11 @@ TablePage read_table_page(xbase::XBaseEngine& engine, std::uint64_t offset, bool
             row.delete_pending = (overlay.flags & table::CHANGE_DELETE) != 0;
             for (int field1 = 1; field1 <= area.fieldCount(); ++field1) {
                 auto value = raw_value(area, field1, overlay);
-                const char type = page.fields[field1 - 1].type;
+                const auto& described = page.fields[field1 - 1];
+                const char type = described.type;
                 if ((type == 'M' || type == 'm') && value != cli::nulldisp::kMarker)
                     value = value.empty() || value == "0" ? "[empty memo]" : "[memo: open value]";
+                row.display.push_back(short_cell(display_cell(value, described)));
                 row.values.push_back(short_cell(std::move(value)));
             }
             page.rows.push_back(std::move(row)); return true;

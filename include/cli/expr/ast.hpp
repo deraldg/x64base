@@ -184,6 +184,16 @@ struct LitDate : LitString {
     explicit LitDate(std::string yyyymmdd) : LitString(std::move(yyyymmdd)) {}
 };
 
+// TIMESTAMP 'YYYY-MM-DD hh:mm:ss[.fff][zone]' (SQL; OI-085, 2026-12-15). Its
+// value is the house T-field text YYYYMMDDhhmmss in UTC (owner T-field ruling
+// 2026-12-04: no zone = UTC, an offset converts), plus '.fff' when the
+// literal has a non-zero fraction. A T field holds whole seconds, so the
+// fraction only matters to a comparison: t >= '09:00:00.5' is t >= 09:00:01.
+// It compares like a T field (expr_is_datetime knows it).
+struct LitDateTime : LitString {
+    explicit LitDateTime(std::string stamp) : LitString(std::move(stamp)) {}
+};
+
 // <operand> [NOT] IN (a, b, ...). Each item compares as '=' does. SQL
 // three-valued: no match but a NULL item (or a NULL operand) is UNKNOWN.
 struct InList : Expr {
@@ -215,6 +225,9 @@ struct Between : Expr {
 struct Like : Expr {
     std::unique_ptr<Expr> operand, pattern;
     bool negated = false;
+    // SQL `LIKE p ESCAPE 'c'` (OI-069, 2026-12-15): c before %, _ or c makes it
+    // literal. 0 = no ESCAPE clause.
+    char escape = 0;
     bool eval(const RecordView& rv) const override;
 };
 

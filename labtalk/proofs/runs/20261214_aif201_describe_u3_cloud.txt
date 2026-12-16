@@ -1,0 +1,26 @@
+AIF-201 self-describing objects, phase U3 (display catalog reader split) -- cloud proof
+Date: 2026-12-14 PT. Platform: Linux cloud container, g++ Release, LMDB index mode.
+Owner rulings U-a..U-h approved 2026-12-14; U-f: split the reader rather than
+linking the CLI into the GUI and the ODBC driver.
+
+1. REGRESSION RUN DESCRIBE, DESCRIBE_STORED, TRANSFORM_PICTURE, FIELD_REPORTS,
+   RULES_CATALOG: all PASS on the split build.
+2. Undefined symbols of display_catalog_read.cpp.o (nm, std/libc filtered):
+   xbase::DbArea members and rules::schemas_chain_for_area /
+   table_name_for_area only. No identity, no table fence, no nlohmann, no
+   dbf_create. rule_catalog.cpp.o: xbase::DbArea members only.
+3. Stand-alone link: a 3-line program calling dottalk::display::load(), built
+   from display_catalog_read.cpp + rule_catalog.cpp + libxbase.a + libmemo.a +
+   libxindex.a and NOTHING from the CLI, links and runs
+   ("present=0 domains=0" on the empty fixture schemas folder). That is the
+   library set dottalk_gui_core already links, so U4 can use it.
+4. The code is moved, not rewritten. overlay, overlay_all, own_schemas_dir
+   and overlay_one (with the PR 209 MSVC fix) are the D2 bodies unchanged. The
+   only edits: the template scan() became detail::scan_active() taking a path
+   string and std::function (so it can be declared in the header and shared
+   with the writer), so load() calls scan_active(dom.string(), ...) and
+   file_exists() takes a string.
+
+Not touched: src/xbase and every engine-core file. No build list changed
+(the engine's src glob picks the new file up; GUI and ODBC lists change in
+U4/U5 when they gain a caller).

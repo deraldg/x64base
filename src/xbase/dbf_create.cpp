@@ -13,7 +13,9 @@
 #include "xbase_vfp.hpp"
 #include "xbase_64.hpp"
 #include "xbase/ramfs.hpp"
+#include "xbase/table_name_budget.hpp"
 #include "foxpro_header.hpp"
+#include "xbase/byte_order.hpp"
 
 #include <algorithm>
 #include <array>
@@ -64,8 +66,11 @@ static bool create_dbt_seed(const std::string& dbfPath, std::string& err)
         return false;
     }
 
-    std::uint32_t next = 1;
-    m.write(reinterpret_cast<const char*>(&next), sizeof(next));
+    // The next-free-block number is little-endian on every host (AIF-186 M-b);
+    // a raw host-order write here seeded 00 00 00 01 on s390x.
+    unsigned char next[4];
+    xbase::le::store_u32(next, 1u);
+    m.write(reinterpret_cast<const char*>(next), sizeof(next));
     if (!m) {
         err = "could not seed DBT header";
         return false;
@@ -776,16 +781,14 @@ bool supports_type_now(char code, Flavor flavor) noexcept
     return false;
 }
 
-bool create_dbf(const std::string& path,
-                const std::vector<FieldSpec>& fields,
-                Flavor flavor,
-                std::string& err)
-{
-    if (fields.empty()) {
-        err = "no fields specified";
-        return false;
-    }
+namespace {
 
+// The create itself, after the caller has checked the name budget.
+bool create_dbf_checked(const std::string& path,
+                        const std::vector<FieldSpec>& fields,
+                        Flavor flavor,
+                        std::string& err)
+{
     if (!validate_lengths_for_flavor(fields, flavor, err)) {
         return false;
     }
@@ -812,6 +815,30 @@ bool create_dbf(const std::string& path,
     }
 }
 
+} // namespace
+
+bool create_dbf(const std::string& path,
+                const std::vector<FieldSpec>& fields,
+                Flavor flavor,
+                std::string& err)
+{
+    if (fields.empty()) {
+        err = "no fields specified";
+        return false;
+    }
+
+    // Here the path IS the table's home, so its name must fit the file system
+    // WITH every file the engine later puts beside it (lock leases, journal,
+    // PACK/FIELDMGR temps). Checked before anything is written, so a refusal
+    // leaves nothing behind. Every command that makes a table (CREATE, COPY
+    // TO, DDL CREATE, SORT TO, IMPORT, the catalogs) comes through here.
+    // See include/xbase/table_name_budget.hpp (2026-12-15 PT).
+    if (!xbase::name_budget::table_path_fits(path, err)) {
+        return false;
+    }
+    return create_dbf_checked(path, fields, flavor, err);
+}
+
 // Identity-explicit overload (AIF-110): see header. Delegates everything to
 // the path-based create; only the X64M table identity differs.
 bool create_dbf(const std::string& path,
@@ -820,13 +847,25 @@ bool create_dbf(const std::string& path,
                 Flavor flavor,
                 std::string& err)
 {
-    if (tableName.empty() || flavor != Flavor::X64) {
-        return create_dbf(path, fields, flavor, err);
-    }
-
     if (fields.empty()) {
         err = "no fields specified";
         return false;
+    }
+
+    // This overload writes files that are NOT yet the table's home: the
+    // founding caller is FIELDMGR's temp rewrite (<stem>.__fldtmp.dbf),
+    // renamed into place afterwards, whose name is longer than the table's by
+    // design and already inside the reserve. So the path need only be
+    // creatable; the TABLE's name is checked against the cap.
+    if (!xbase::name_budget::file_path_fits(path, err)) {
+        return false;
+    }
+    if (!tableName.empty() && !xbase::name_budget::table_name_fits(tableName, err)) {
+        return false;
+    }
+
+    if (tableName.empty() || flavor != Flavor::X64) {
+        return create_dbf_checked(path, fields, flavor, err);
     }
     if (!validate_lengths_for_flavor(fields, flavor, err)) {
         return false;

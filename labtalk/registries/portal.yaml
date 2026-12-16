@@ -424,25 +424,10 @@ sections:
         kind: powershell_launcher
         path: ../datarun.ps1
         status: interactive
-      - id: launcher.erp
-        label: ERP Runtime
-        kind: powershell_launcher
-        path: ../erprun.ps1
-        status: interactive
-      - id: launcher.bible
-        label: BibleTalk Runtime
-        kind: powershell_launcher
-        path: ../biblerun.ps1
-        status: interactive
       - id: launcher.arctictalk_workbench
         label: ArcticTalk Workbench GUI (UIDEF)
         kind: powershell_launcher
         path: ../arctictalk_workbench.run.ps1
-        status: interactive
-      - id: launcher.wx
-        label: DotTalk++ Workbench GUI beta 1.b (reference until UIDEF M4)
-        kind: powershell_launcher
-        path: ../wb.run.ps1
         status: interactive
       - id: launcher.tvision
         label: ArcticTalk Turbo Vision TUI (TVISION)
@@ -465,23 +450,18 @@ sections:
         script: ../tk.run.sh
         workdir: ..
         status: interactive
-      - id: launcher.run_cli
-        label: run-cli.ps1
-        kind: powershell_launcher
-        path: ../run-cli.ps1
-        status: interactive
       - id: launcher.run_erp
-        label: run-erp.ps1
+        label: ERP Runtime
         kind: powershell_launcher
         path: ../run-erp.ps1
         status: interactive
       - id: launcher.run_bible
-        label: run-bible.ps1
+        label: BibleTalk Runtime
         kind: powershell_launcher
         path: ../run-bible.ps1
         status: interactive
       - id: launcher.run_wx
-        label: run-wb.ps1
+        label: DotTalk++ Workbench GUI beta 1.b (reference until UIDEF M4)
         kind: powershell_launcher
         path: ../run-wb.ps1
         status: interactive
@@ -495,11 +475,6 @@ sections:
         kind: wsl_launcher
         script: ../arctictalk.datarun.sh
         workdir: ..
-        status: interactive
-      - id: launcher.artic_runtime
-        label: Artic Runtime Alias
-        kind: powershell_launcher
-        path: ../artic.datarun.ps1
         status: interactive
       - id: launcher.artic_runtime_wsl
         label: Artic Runtime Alias (WSL)
@@ -534,4 +509,19 @@ sections:
         kind: wsl_launcher
         script: ../wslrun.sh
         workdir: ..
+        status: interactive
+      - id: launcher.start_ai
+        label: AI views + maintenance console (:3000)
+        kind: powershell_launcher
+        path: ../start-ai.ps1
+        status: interactive
+      - id: launcher.campus_status
+        label: Campus services status
+        kind: powershell_launcher
+        path: ../campus.ps1
+        status: interactive
+      - id: launcher.x64base_site_dev
+        label: 'x64base.com dev site (localhost:3000; needs D:\dev\x64base-site)'
+        kind: powershell_launcher
+        path: ../start-localhost.ps1
         status: interactive

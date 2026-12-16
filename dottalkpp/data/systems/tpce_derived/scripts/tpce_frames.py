@@ -4,12 +4,12 @@ Each transaction instance becomes several SELECT statements (one per frame step)
 is written once and rendered twice: for the engine (SQLSEL) and for DuckDB (the oracle). The two
 renderings differ only where the dialects do:
 
-  ts('2005-01-03 09:00:00')  engine '20050103090000'          DuckDB TIMESTAMP '2005-01-03 09:00:00'
+  ts('2005-01-03 09:00:00')  TIMESTAMP '2005-01-03 09:00:00' on both sides (OI-085 fixed 2026-12-15)
   tso(col)                   engine col (prints 14 digits)     DuckDB strftime(col, '%Y%m%d%H%M%S')
   bo(col)                    engine col (prints T/F)           DuckDB CASE WHEN col THEN 'T' ELSE 'F' END
 
-The engine compares a T field correctly only with a 14-digit literal today; an ISO date-time
-literal silently matches nothing (measured 2026-12-12, an E9 finding). Join predicates are
+Until 2026-12-15 the engine compared a T field correctly only with a 14-digit literal (OI-085,
+an E9 finding); both sides now get the standard TIMESTAMP literal. Join predicates are
 qualified so the engine turns comma joins into keyed joins. Every ORDER BY ending in LIMIT names
 a unique tie-break (usually the trade id) so both sides cut at the same row; the specification
 leaves those orders open, and a derived benchmark may close them.
@@ -27,9 +27,7 @@ class Dialect:
         self.duck = duck
 
     def ts(self, s):
-        if self.duck:
-            return f"TIMESTAMP '{s}'"
-        return "'" + s.replace("-", "").replace(" ", "").replace(":", "") + "'"
+        return f"TIMESTAMP '{s}'"
 
     def d(self, s):
         return f"DATE '{s}'"

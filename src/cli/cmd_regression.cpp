@@ -143,9 +143,12 @@
 
 #include "shell_commands.hpp"
 #include "cli/workspace_persistence_grader.hpp"
+#include "cli/agents.hpp"          // AIF-204: AGENT_MERMAID reads the agent home
 
 #include <algorithm>
 #include <array>
+#include <chrono>
+#include <map>
 #include <optional>
 #include <cstddef>
 #include <ctime>
@@ -163,7 +166,10 @@
 #include <utility>
 #include <vector>
 
+#include <nlohmann/json.hpp>
+
 #include "common/path_state.hpp"
+#include "dottalk/dtschema.hpp"      // DTSCHEMA 4: DTSCHEMA_WRITE reads saved headers
 #include "cli/path_resolver.hpp"
 #include "shell_api.hpp"
 #include "textio.hpp"
@@ -175,6 +181,7 @@
 #include "cli/external_process_policy.hpp" // AIF-197: MOODLERO network-switch pre-check
 #if DOTTALK_COMPONENT_EXTERNAL
 #include "cli/moodle_site.hpp"            // AIF-197: MOODLERO table directory
+#include "cli/canvas_site.hpp"            // AIF-198: CANVASRO table directory
 #endif
 
 using xbase::DbArea;
@@ -213,6 +220,8 @@ enum class RegressionValidator {
     SqlselSemiAntiV1,
     SqlselJoinKeyreadV1,
     SqlselPredicatesV1,
+    SqlselStandardSqlV1,
+    SqlselJoinStreamV1,   // 2026-12-15 round 3: joined rows filtered as built; plain COUNT by block
     SqlselJoinSubqueryV1,
     SqlselDerivedV1,
     SqlselCommaJoinV1,
@@ -236,6 +245,7 @@ enum class RegressionValidator {
     PkDurabilityV1,
     OdbcDriverV1,        // AIF-177 2026-12-07: REGRESSION RUN ODBC_DRIVER
     MoodleReadOnlyV1,    // AIF-197 2026-12-12: REGRESSION RUN MOODLERO
+    CanvasReadOnlyV1,    // AIF-198 2026-12-13: REGRESSION RUN CANVASRO
     VarcharAreaResetV1,
     WorkdeskV1,
     MetadataReportV1,
@@ -247,10 +257,31 @@ enum class RegressionValidator {
     DotscriptOutV1,      // 2026-12-06 DOTSCRIPT OUT full transcript
     TuptalkV1,           // 2026-12-08 health check: TUPTALK had no spec
     RelSaveLoadV1,       // 2026-12-08 health check: REL SAVE/LOAD had no spec
+    DescribeV1,          // 2026-12-14 self-describing objects D1: DESCRIBE
+    DescribeStoredV1,    // 2026-12-14 self-describing objects D2: stored display properties
+    DescribeFitV1,       // 2026-12-15 self-describing objects D3a: DESCRIBE FIT
+    TransformPictureV1,  // 2026-12-14 self-describing objects U2: TRANSFORM pictures
+    FieldReportsV1,      // 2026-12-14 self-describing objects U1: field-list report goldens
+    AgentMermaidV1,      // 2026-12-15 AIF-204 agent objects A1: AGENT, DESCRIBE AGENT, MERMAID
     BulkNumericV1,       // 2026-12-08 IMPORT/COPY/SORT numeric gate
+    TblNameLenV1,        // 2026-12-15 table names must fit the file system (cap 192)
+    ExportMemoTextV1,    // 2026-12-15 EXPORT ... MEMO TEXT (opt-in memo text, default unchanged)
+    ImportsqlCsvQuotedV1, // 2026-12-15 IMPORTSQL DELIM COMMA quoted CSV + memo text stored
+    DdlSeedCsvV1,         // 2026-12-16 DDL SEED CSV memo attach, honest failure, source_name, source sha256
+    JsonRowsV1,           // 2026-12-16 IMPORTSQL/DDL SEED/EXPORT JSON and NDJSON rows (AIF-206 M2)
+    SqliteSchemaV1,       // 2026-12-16 DDL SCHEMA FROM SQLITE (AIF-206 M3 S2)
+    SqliteImportV1,       // 2026-12-16 IMPORTSQL FORMAT SQLITE + DDL SEED SQLITE (AIF-206 M3 S3)
+    SqliteExportV1,       // 2026-12-16 EXPORT ... SQLITE TABLE (AIF-206 M3 S4)
+    GeojsonImportV1,      // 2026-12-16 IMPORTSQL/DDL SEED GEOJSON|GEOJSONSEQ (AIF-206 M4 G1)
+    GeojsonExportV1,      // 2026-12-16 EXPORT ... GEOJSON|GEOJSONSEQ (AIF-206 M4 G2)
     CnxVdiskV1,          // 2026-12-08 DEV-43 F7: CNX on the vdisk
     CnxAddtagV1,         // 2026-12-08 DEV-43 F8: ADDTAG on a built container
     CnxSeekV1,           // 2026-12-08 DEV-43 s9: keyed SEEK/INDEXSEEK under CNX
+    CnxEngineV1,         // 2026-12-13 SET INDEXENGINE: SORTED vs BPTREE give one order
+    IndexBenchV1,        // 2026-12-13 INDEXBENCH rows land in IDXBENCH (B-k)
+    BuildLmdbBulkV1,     // 2026-12-15 BUILDLMDB bulk builder writes the row-by-row bytes
+    LmdbMapGrowthV1,     // 2026-12-15 OI-076 a full index map grows on the write path
+    RelSeekV1,           // 2026-12-15 the keyed relation hop answers as the scan does
     IdxOracleV1,         // 2026-12-08 IDX sort lab: CNX as the ordering oracle
     IdxAlgoV1,           // 2026-12-08 IDX sort lab: one graded spec per algorithm
     IdxRunLogV1,         // 2026-12-08 IDX sort lab: the IDXRUNS run table
@@ -259,7 +290,18 @@ enum class RegressionValidator {
     ImportsqlIsoV1,      // 2026-12-08 Chinook: IMPORTSQL ISO D/T, all-or-nothing
     TableFileSetV1,      // 2026-12-08 ERASE family ownership; memo store travels
     SetVerboseSqlselV1,  // 2026-12-09 SET VERBOSE; SQLSEL 01S07 note quiet by default
-    ScriptLookupV1       // 2026-12-09 AIF-145: one script search order, SCRIPTS per workspace
+    ScriptLookupV1,      // 2026-12-09 AIF-145: one script search order, SCRIPTS per workspace
+    DtschemaWriteV1,     // 2026-12-13 DTSCHEMA 4 PR 2: the writer emits DTSCHEMA 4 + KIND
+    DtschemaEngineV1,    // 2026-12-14 B-j: engine= on CNX AREA lines, pinned on LOAD
+    CnxSeekTreeV1,       // 2026-12-14 tree-direct SEEK: SORTED and BPTREE answer alike
+    CnxRamLoadV1,        // 2026-12-14 a RAM posture LOAD reattaches its CNX
+    CdxSeekV1,           // 2026-12-14 SEEK/INDEXSEEK under CDX through IIndexBackend::walkValue
+    CnxSkipOrderV1,      // 2026-12-14 SKIP / ERSATZ under CNX follow the index's own order
+    CnxTreeWalkV1,       // 2026-12-14 SKIP / GO TOP under a BPTREE CNX order walk the tree
+    IndexContractV1,     // 2026-12-14 one answer table across every index container/engine pair
+    ForDollarListV1,     // 2026-12-15 $ operator, unknown characters refuse, LIST FIELDS/clauses
+    CountEvalRefuseV1,   // 2026-12-15 COUNT refuses a predicate it cannot evaluate
+    WriteForRefuseV1     // 2026-12-15 DELETE/RECALL/REPLACE refuse a FOR they cannot use
 };
 
 struct RegressionSpec {
@@ -383,7 +425,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 135> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 173> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -528,6 +570,85 @@ constexpr std::array<RegressionSpec, 135> kRegressionSpecs{{
         true,
         RegressionValidator::WorkspacePersistenceV1,
         true // Capture routed operation evidence as well as value markers.
+    },
+    {
+        "DTSCHEMA_WRITE",
+        "dtschema_write_regression.dts",
+        "DTSCHEMA 4 WRITE SIDE (owner ruling 2026-12-13, DTSCHEMA 4 plan rulings S-a/S-c/S-d; PR 2 of 3). Every WORKSPACE SAVE writes the right spelling and names its kind: line one DTSCHEMA 4, line two KIND DEFINITION (bare SAVE or V2) or KIND SESSION (V3); the catalog FMT of a posture row is DTSCHEMA 4 (older rows keep DTSHEMA 2/3: the catalog is append-only, S-f). Every path that inserts lines under the header must put them AFTER the KIND line, because a v4 reader refuses a file whose line two is not KIND: the WSID stamp (file and memo), the memo->RAM re-point and the MINIDB->RAM re-point (dottalk/dtschema.hpp header_block_end). GRADED: the validator reads DATA/tmp/dtw4_def, dtw4_v2 and dtw4_ses .dtschema from disk -- each must be written by THIS run (modified within the last 15 minutes, so a stale file cannot pass), start DTSCHEMA 4 / KIND DEFINITION|SESSION / WSID F..., and parse as v4 with the right kind through the shared reader. Then ten markers BY VALUE: the three files, a definition memo, a session memo, the session memo hydrated to RAM, and a MINIDB container hydrated to RAM each LOAD back with STUDENTS open and rows (RECCOUNT() > 0, not a field test -- with no table open a bare field name evaluates as its own text, measured 2026-12-13), and the catalog rows read FMT DTSCHEMA 4, DTSCHEMA 4 and MINIDB 1. Leaves DATA/tmp/dtw4_*.dtschema (overwritten each run); the four memo saves mint catalog rows, bracketed into the scratch catalog. Explicit-run until soaked.",
+        false,
+        true,   // mints: four memo saves -- bracket it
+        RegressionValidator::DtschemaWriteV1
+    },
+    {
+        "DTSCHEMA_ENGINE",
+        "dtschema_engine_regression.dts",
+        "A CNX AREA LINE RECORDS ITS ENGINE AND LOAD PINS IT (ruling B-j, owner 2026-12-13: 'yes but only where more than one engine is possible'; card 'CNX areas, always'). CNX is the one index type with a choice of in-memory engine (SET INDEXENGINE TO SORTED|BPTREE), so every CNX AREA line a WORKSPACE SAVE writes ends '| engine=SORTED' or '| engine=BPTREE' -- the engine THAT AREA runs, not the session setting; no other index type gets the field. WORKSPACE LOAD pins that area to it; the pin lives on the area's IndexManager, so SET ORDER, which reopens the CNX backend, keeps it, and it dies with the table. A CNX AREA line with no engine= (every file written before B-j) loads SORTED whatever the session says; an unknown word warns and leaves the area to the session setting. DtschemaEngineV1 reads DATA/tmp/dte_tree, dte_pinned and dte_sorted .dtschema from disk (written by THIS run: within 15 minutes) for engine=BPTREE, BPTREE and SORTED -- dte_pinned is saved from the pinned area while the SESSION is SORTED, so it proves the save asks the area; then after six fences the bare SET INDEXENGINE must print the session state and 'INDEXENGINE AREA: ...' exactly: P1 BPTREE pinned under a SORTED session, P1 again after SET ORDER TAG RID, P3 SORTED pinned under a BPTREE session, P4 unpinned BPTREE after the table is closed and reopened, P5 SORTED pinned from the fixture with no engine=, P6 unpinned BPTREE from the fixture with engine=QUICKSORT plus its warning line; and two value markers (DTE_T1/T2) show the pinned tree still maintains both tags across an APPEND. Fixtures workspaces/fixtures/dtschema/dte_absent and dte_badword. Disk table DTEA erased at both ends; leaves DATA/tmp/dte_*.dtschema (overwritten each run); mints no catalog row; leaves SET INDEXENGINE at SORTED. KNOWN AND NOT COVERED: a RAM posture (VDISK) does not re-attach its CNX on LOAD at all, because attach_workspace_index tests the path with std::filesystem; that predates B-j and is why this spec runs on disk. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::DtschemaEngineV1,
+        true    // INDEXENGINE lines are routed (print_message / print_line)
+    },
+    {
+        "CNXSEEKTREE",
+        "cnx_seek_tree_regression.dts",
+        "TREE-DIRECT SEEK (2026-12-14; the owner approved it 2026-12-13 as the first step before INDEXENGINE AUTO). Under SET INDEXENGINE TO BPTREE, SEEK, SET NEAR and INDEXSEEK used to refresh the flat permutation from the session tree after any edit (O(n)) and then binary-search it with about log2(n) record reads, because CNX stores no keys; that is why the tree lost SEEK (48.9 vs 9.3 us at 1M rows on Grimwood) and why its MIXED 90/10 cost about 3 ms per op. They now go through CnxBackend::walkFrom, which takes the bound from the session tree, whose keys are in memory: no refresh and no record reads to find it. Under SORTED, and under BPTREE before the first edit builds a tree, walkFrom is lowerBoundLive plus the permutation, exactly as before. One literal block runs twice in RAM, STS under SORTED and STT under BPTREE, editing before it seeks (a REPLACE, an APPEND, a DELETE, no REBUILD) and after every SET ORDER (which reopens the backend), so every BPTREE seek uses the tree. CnxSeekTreeV1 grades the SEEK or INDEXSEEK line after each of eleven fences on both tables, exactly: a duplicate lands on the lowest recno, a deleted duplicate is skipped, an edited and an appended value are found with no rebuild, the replaced value misses, SET NEAR ascending and descending, a numeric tag, INDEXSEEK exact, SOFT and miss; then both INDEXENGINE states. NOT CLAIMED: SKIP, SCAN and GO TOP still refresh the permutation once after edits; making those walk the tree is a later step. RAM only, VDISK UNMOUNT at both ends; mints no catalog row; leaves SET INDEXENGINE at SORTED. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::CnxSeekTreeV1,
+        true    // INDEXSEEK and INDEXENGINE lines are routed
+    },
+    {
+        "CNX_RAMLOAD",
+        "cnx_ramload_regression.dts",
+        "A RAM POSTURE COMES BACK WITH ITS CNX ORDER (2026-12-14, owner 'yes' to the fix found while building B-j). WORKSPACE LOAD tested each AREA line's index with std::filesystem, which cannot see the in-process ramfs, so a workspace saved from VDISK tables reopened them with NO order and said nothing: the order returned only at the next SET ORDER, edits in between were not indexed, and B-j's engine pin had no backend to land on. The index lookup, attach_workspace_index and open_into_area now ask ramfs for RAM paths (index_file_exists), and an AREA line whose index still does not attach prints '! AREA n (slot s): index not attached (...)'. CnxRamLoadV1 grades five exact true markers read straight after LOAD with no SET ORDER in between -- rows loaded (RL_G0), GO TOP and GO BOTTOM follow LNAME (RL_T1/T2), an APPEND is placed by the live index (RL_T3), and after CLOSE and reopen in RAM the appended row is still first (RL_T4) -- and, from the transcript, that the area loaded pinned BPTREE under a SORTED session and that no 'index not attached' warning appeared. MEASURED BEFORE THE FIX (2026-12-14, Linux): RL_T1, T2, T3 and T4 false and the pin missing; RL_G0 true. RAM only, VDISK UNMOUNT at both ends; leaves DATA/tmp/rl_ram.dtschema; mints no catalog row; leaves SET INDEXENGINE at SORTED. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::CnxRamLoadV1,
+        true    // INDEXENGINE lines are routed
+    },
+    {
+        "CDXSEEK",
+        "cdx_seek_regression.dts",
+        "SEEK UNDER A CDX ORDER, THROUGH THE BACKEND INTERFACE (2026-12-14 PT, owner: gold standard, option b). SEEK and INDEXSEEK used to cast to CdxBackend (seekRecnoUserKey) and CnxBackend (walkFrom); they now ask any index through IIndexBackend::walkValue -- walked from the value's place, known absent, or unsupported -- and fall back to the same linear walk of the order as before. There was no CDX SEEK spec, so this one was written first and its seventeen answers recorded on the binary before the change (Linux, 2026-12-14). CdxSeekV1 grades the SEEK or INDEXSEEK line after each fence, exactly: text duplicates land on the lowest recno, exact hits, a miss with SET NEAR OFF, SET NEAR ON ascending and descending, a numeric tag (30 and 30.00 alike, a negative value, a near numeric), a deleted exact hit falling through to the next live duplicate, INDEXSEEK exact, SOFT, miss and past a deleted duplicate. CNX SEEK keeps its own specs (CNX_SEEK, CNXSEEKTREE). Disk sandbox (dbf/sandbox, indexes/sandbox, lmdb/sandbox), table CDXSK erased at both ends (the harness restores the path slots); needs an LMDB build; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::CdxSeekV1,
+        true    // INDEXSEEK lines are routed
+    },
+    {
+        "CNX_SKIPORDER",
+        "cnx_skip_order_regression.dts",
+        "SKIP FOLLOWS THE INDEX'S OWN ORDER (2026-12-14 PT, owner: gold standard, option c). With SET DELETED OFF, SKIP / GO TOP / GO BOTTOM under a CNX order step through order_nav's record cache, and ERSATZ TOP / BOTTOM and relations through DbTupleStream. Both rebuilt the order themselves by rescanning the table and sorting the keys AS TEXT (so -100 < -10 < -1 < 20 < 5), DbTupleStream ignored DESC, and the cache was keyed only on RECCOUNT() so a REPLACE left it stale. Both now take the order LIST walks (order_collect_recnos_asc, through the backend; reversed for DESC in the stream), and the cache is also keyed on IndexManager::orderGeneration(), which every index insert/replace/delete and backend close moves. One literal block on disk, KSS under SORTED and KST under BPTREE, AMT 5, -10, -1, 5, -100, 20. CnxSkipOrderV1 grades the RID lines after six fences per table exactly: GO TOP + SKIP (5 2 3 1 4 6, then EOF), GO BOTTOM + SKIP -1, DESC GO TOP + SKIP, the walk after a REPLACE moves record 6 to the front, ERSATZ TOP/BOTTOM ascending and DESC, then SET ORDER ... DESCENDING and ASCENDING (accepted as DESC/ASC by the owner's card the same day; they were silently ignored). MEASURED BEFORE THE FIX (Linux, same day): every fence wrong on both engines (K1 5 6 1 4 then at end). Disk sandbox, tables erased at both ends; leaves SET INDEXENGINE at SORTED and SET DELETED ON; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::CnxSkipOrderV1,
+        true    // ERSATZ lines are routed
+    },
+    {
+        "CNX_TREEWALK",
+        "cnx_tree_walk_regression.dts",
+        "SKIP WALKS THE TREE (2026-12-14 PT, owner: \"go\" then \"do it\"). Under a BPTREE CNX order, SKIP steps through the session tree through IIndexBackend::walkAfter (one O(log n) position, then neighbours) instead of streaming the order from the top to find the current record (O(position) per step), and GO TOP / GO BOTTOM / LIST walk it through IIndexBackend::walkAll; SORTED keeps its payload walk; CDX, INX and LMDB walks unchanged; no CNX casts in order_iterator / order_nav. One literal block on disk, TWS under SORTED and TWT under BPTREE, AMT 5, -10, -1, 5, -100, 20. CnxTreeWalkV1 grades the RID lines after nine fences per table exactly: GO TOP + SKIP to EOF, GO BOTTOM + SKIP -1, SKIP 3 / SKIP -2, then after a REPLACE, an APPEND and a DELETE with no rebuild the same walks under SET DELETED ON and OFF, ascending and DESC. The expected answers were RECORDED ON THE BINARY BEFORE THE CHANGE (development 07b15809, Linux) and are identical on both engines: the walk must not change a step. Disk sandbox, tables erased at both ends; leaves SET INDEXENGINE at SORTED and SET DELETED ON; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::CnxTreeWalkV1,
+        false
+    },
+    {
+        "INDEX_CONTRACT",
+        "index_contract_regression.dts",
+        "ONE ANSWER TABLE FOR EVERY INDEX CONTAINER/ENGINE PAIR (2026-12-14 PT, owner card 'Suite first, own PR'; index object rulings I-a..I-h). The index object (IndexManager + IIndexBackend) allows CNX under SORTED and BPTREE, CDX on disk (LMDB) and CDX in RAM (native CDX-V64). One fixture and one literal command block run on each (ICS, ICB, ICD, ICR) and IndexContractV1 grades every row against one table: walks GO TOP / GO BOTTOM / SKIP n / SKIP -n ascending and DESC, SEEK hit / duplicate / miss with NEAR OFF and ON / past end on a character tag and a numeric tag with negatives, a date-tag walk, the walks and a SEEK after a REPLACE, an APPEND and a DELETE with no rebuild, under SET DELETED OFF, after CLOSE and reopen, after each pair's own builder (CNX REBUILD, BUILDLMDB, REINDEX CDX), and after an ADDTAG on the built index (the first tag must survive). The owner ruled the same day that the CNX and CDX builders and maintainers are curriculum: this spec is where their correctness on every pair is graded. A new backend or engine is one block and one column, not a new spec. Answers recorded on development 07b15809 before any index-object change. MARKED CELLS, graded as they are today and listed by the validator: RAM CDX ignores SET NEAR ON, and RAM CDX does not maintain itself on edits (its order is the pre-edit one). Measured: a deleted record is absent from the order on every pair under SET DELETED OFF. Not yet covered: the engine/pin report and NULL keys. Disk tables erased at both ends, VDISK unmounted; leaves SET INDEXENGINE SORTED, SET NEAR OFF, SET DELETED ON; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::IndexContractV1,
+        true    // SEEK near/not-found lines are routed
+    },
+    {
+        "DTSCHEMA_READ",
+        "dtschema_read_regression.dts",
+        "DTSCHEMA 4 READ SIDE (owner ruling 2026-12-13, DTSCHEMA 4 plan rulings S-a/S-b/S-d; PR 1 of 3). The posture header was spelled DTSHEMA (missing C) in every file and catalog row from 2026-07 to 2026-12; version 4 fixes it as DTSCHEMA 4 with a KIND DEFINITION|SESSION line two, read by one shared parser (include/dottalk/dtschema.hpp) that the CLI loader, the GUI workbench and the SQLSEL container sniff all call. This spec proves only the READ side -- nothing in PR 1 writes v4. T1-T6: every header a file on disk can carry still LOADS -- DTSHEMA 1, 2 and 3 (the old spelling, kept frozen on purpose in dottalkpp/data/workspaces/fixtures/dtschema), DTSCHEMA 2, DTSCHEMA 4 / KIND DEFINITION, and DTSCHEMA 4 / KIND SESSION carrying an AREA field this reader does not know (engine=), which is ignored (S-d). T7-T10: refused before anything opens -- DTSHEMA 4 (never existed), DTSCHEMA 5 (newer than the reader), DTSCHEMA 4 with no KIND, DTSCHEMA 4 with an unknown KIND. Graded BY VALUE: after a good LOAD the selected alias is STUDENTS (T6 also reads a SID); after a refused LOAD the selected area is still empty. The parser's edge cases are graded separately by the dottalkpp_dtschema_header_test ctest. Reads dbf/x64 STUDENTS only; writes nothing; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::WorkspaceMarkersV1
     },
     {
         "WORKSPACE_V3",
@@ -996,6 +1117,23 @@ constexpr std::array<RegressionSpec, 135> kRegressionSpecs{{
         RegressionValidator::SqlselPredicatesV1
     },
     {
+        "SQLSEL_STANDARD_SQL",
+        "sqlsel_standard_sql_regression.dts",
+        "Comparison readiness round 1 (2026-12-15; owner card \"Rounds 1-4, then freeze\"): the SQL the TPC-derived bundles had to work around. Eighteen SQLsel row sets are compared in order with an in-run SQLite oracle that keeps T as ISO text. OI-085: a T field against ISO date-time text, ISO date text, DATE '...', TIMESTAMP '...' (with a zone offset), CAST(... AS TIMESTAMP), the house YYYYMMDDhhmmss form, a D field, IN and BETWEEN compares as a point in time (a date is midnight, no zone is UTC, an offset converts, a fraction is kept); before, ISO text and DATE literals matched every row, silently. Text that is not a date-time refuses (two refusal lines). OI-086: EXISTS / NOT EXISTS (SELECT 1 ...) and (SELECT NULL ...) are accepted, since EXISTS ignores its select list. OI-069: LIKE ... ESCAPE 'c' makes % and _ literal. OI-087: the table is built by DDL CREATE DBF ... SEED CSV, which loads through IMPORTSQL FILE; REJECTS refuses before anything is written. Fixtures DATA/sqlsel_datetime_rows.csv and DATA/schemas/sqlsel_datetime_ddl.schema.json; self-erasing SANDBOX tables; mints no catalog rows. Explicit-run pending soak.",
+        false,
+        false,
+        RegressionValidator::SqlselStandardSqlV1
+    },
+    {
+        "SQLSEL_JOIN_STREAM",
+        "sqlsel_join_stream_regression.dts",
+        "Comparison readiness round 3 (2026-12-15 PT; owner card \"Rounds 1-4, then freeze\"): memory and speed on the SF1 comparison path. TPC-H Q12 at SF1 peaked at 21 GB on Grimwood because the two-table join built a joined row for every pair the index offered (about 6 million) and filtered afterwards; measured at SF 0.1 in the cloud: 2,061 MB, 5.6 s. Now an INNER or CROSS joined row the WHERE rejects is dropped as it is built, the inner side's pushed WHERE terms also drop index-probe candidates, and an inner side of at least 2,000 rows with pushed filters is read once (filtered, bucketed) when the outer side has no filter of its own and holds at least an eighth of its rows (Q12 at SF 0.1: 48 MB, 1.8 s; smaller tables keep the probe plan the join specs pin). Plain COUNT under SET DELETED ON in natural order reads delete flags through the shared block reader (SF 0.1 lineitem 1.66 s -> 0.03 s). SqlselJoinStreamV1: five SQLsel row sets over JSO (400 rows) and JSL (2,400 rows, CDX tag K) equal the in-run SQLite oracle in order (INNER with a GROUP BY, INNER via CDX seek with both filters, LEFT with WHERE after the extension, CROSS, no WHERE); JS-S01 reads JSL once and JS-S02 probes the K tag; COUNT prints 997 of 1,000 with three deleted and leaves the record pointer, 1000 with SET DELETED OFF, and 2400 through an active order. Self-erasing SANDBOX fixtures; mints no catalog rows. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::SqlselJoinStreamV1,
+        true    // COUNT prints through the routed channel (print_line)
+    },
+    {
         "SQLSEL_JOIN_SUBQUERY",
         "sqlsel_join_subquery_regression.dts",
         "TPC-H gaps round B (2026-12-11; owner card \"Fix the slowdown first\", then B): subquery predicates over a JOINED outer query. The WHERE is split at top-level AND; plain conditions run in the join as before, and the subquery conditions are decided per joined row by the single-table evaluator. An uncorrelated col [NOT] IN (SELECT ...) whose answer is numeric, NULL-free and at most 256 values runs once and becomes a literal list filtered before the join. A correlated scalar aggregate (AVG, MIN, SUM, COUNT, also inside an expression such as 10 * SUM(...)) correlated only by <inner column> = <outer column> runs once, grouped by the inner columns, and each outer row looks its value up (a missing group is NULL, or 0 for COUNT). Fourteen SQLsel row sets over three SANDBOX x64 tables are compared in order with an in-run SQLite oracle: IN and NOT IN (numeric, character, and an answer holding NULL, where NOT IN is UNKNOWN), correlated EXISTS and NOT EXISTS (Q21 shape), correlated AVG (Q17), MIN over a joined subquery (Q02), COUNT with an empty group, SUM with a factor (Q20 inner), an aggregate over a three-table join with IN ... GROUP BY ... HAVING (Q18), a nested IN with a correlated SUM inside (Q20), a top-level OR, and DISTINCT. The validator pins seven IN lists run once (four before the re-profile round of 2026-12-11, which runs character answers, answers holding NULL and nested single-table IN subqueries once too; see SQLSEL_SUBQUERY_FILTER) and five grouped plans. Self-erasing SANDBOX fixtures; mints no catalog rows. Explicit-run pending soak.",
@@ -1406,6 +1544,17 @@ constexpr std::array<RegressionSpec, 135> kRegressionSpecs{{
     }
     ,
     {
+        "CANVASRO",
+        "canvasro_regression.dts",
+        "THE CANVAS READ-ONLY REGRESSION (AIF-198, ruling CV-l: opt-in; the offline fixture server first, the canvas-lms sandbox as the live second check). OPT-IN: with DOTTALK_CANVAS_TEST_SITE unset it reports UNMEASURED and does not run, and the same when the build has no CANVAS (non-DEVELOPMENT products), when DOTTALK_ALLOW_HOST_COMMANDS/DOTTALK_ALLOW_NETWORK are off, or when the acting member may not use CANVAS's network verbs (AI members never may). Those refusals are correct behavior, so none of them is a FAIL. WHEN IT RUNS, the runner sets X64BASE_CANVAS_SITE to the test site for this process (the operator's saved site is not changed), deletes that site's old CNV* tables and checks they are gone, prints a sentinel the validator requires, and points the DBF slot at the table directory; both are put back afterwards. The script proves three refusals that send nothing (access_token= in CALL, plain http to a non-loopback host, a token typed on the command line), runs PROBE and PULL (6 of 6 steps), then reads the claims back FROM THE TABLES: CNVSITE one row as Casey Student (fake), CNVCOURSE has CNV101 at 87.50, CNVASSIGN has Lab 1 out of 100, CNVGRADE has Lab 1 scored 87.5. Only values the fixture server (labtalk/canvas/fixtures/canvas_fixture_server.py, token via --write-token) and the seeded sandbox (labtalk/canvas/sandbox/canvas_sandbox.sh up, token) share are graded, so either may be the test site. Every CNVRO_ marker must print and read .T.; a missing marker is counted apart from a red one. NOT CLAIMED: ids, CONTENTS, SUBMISSION and CALENDAR values, throttling and same-origin paths (the fixture's unit tests and the C2a proof hold those), DPAPI tokens (Windows), and writes to Canvas (there are none). EXPLICIT-RUN. Writes only the test site's CNV* tables under DATA/lms/canvas. Mints no catalog rows.",
+        false,
+        false,
+        RegressionValidator::CanvasReadOnlyV1,
+        true, // CANVAS prints with std::cout; markers through the routed channel
+        false // no shell-out; CANVAS refuses AI members, so no identity is assumed
+    }
+    ,
+    {
         "TAGFIELD",
         "index_field_name_resolution.dts",
         "A CDX TAG IS A FIELD NAME, AND THE INDEX LAYER NOW ASKS THE SAME RESOLVER EVERYONE ELSE ASKS (AIF-157 step 3, 2026-09-06). xfg::resolve_field_index_std is the house answer to 'which field is this name' -- it trims, lets logical names win, and for x64 tables accepts the generated 10-byte DBF descriptor token as an alias when it maps uniquely. Eleven files called it and NOTHING UNDER src/xindex/ DID: activeTagFieldIndex1() was upper-only with no trim and no alias, cdx_native_backend and cnx_backend each carried a field_index_for_tag_() (byte-for-byte copies of each other), dbarea_adapt carried a seventh-hand field_index_ci(), and BUILDLMDB had its own loop. All are routed onto the standard resolver and nothing in the corpus exercised what that changed. TWO CLAIMS, TWO MECHANISMS. (1) A tag name LONGER THAN TEN BYTES: the CDX tag directory stores names in char name[32] NUL-padded, trim_copy strips only isspace, and NUL is not isspace -- so field_name_core_ had to absorb the NUL handling that was the ONE capability the retired backend matchers had and the standard resolver lacked. Without it the consolidation was a quiet downgrade. (2) The X64 DESCRIPTOR TOKEN as an alias: COURSE_TITLE_LONG is 17 bytes and its token is COURSE_TIT, which the old upper-only compare could never have matched. THE DISCRIMINATOR IS THE ROW, NOT THE VALUE -- every marker reads TAILKEY, six bytes with nothing about its own resolution in question, and the three orders disagree at both ends, so a tag resolved to the WRONG FIELD reads T2 where T3 is demanded and an engine that walked physically reads T1. UNCOVERED AND NAMED: the mangled ~n token for two fields colliding at ten bytes, and logical-wins-over-a-colliding-token. Both want a second cut; '~' in a tag argument is an unmeasured question about the tokenizer and putting an untested parse inside the arm that proves the resolver would muddy both results. Sets all THREE path slots explicitly -- written the day MWXSHAKE was found red for re-setting two of three after a WORKSPACE SWITCH (R131). SECTION 2 ADDS THE CNX BRANCH (2026-09-06): SET ORDER TAG has TWO validation gates and they are different code -- cmd_setorder.cpp:804 asks cdx_has_tag() (which checks the CONTAINER's tag directory) and :811 asks cnx_has_tag() (which walks area.fields(), making it the SEVENTH field-name matcher in this lane and the one the first sweep missed, because that sweep went through src/xindex/ plus BUILDLMDB and stopped). It compared up_copy(trim(f.name)) with no NUL handling and no alias, so on an x64 table with an ATTACHED CNX -- legal, and by AIF-099 an attached container wins tag resolution -- it REFUSED a descriptor-token tag the resolver accepts, refusal first. Its `#n` ordinal form is NOT routed and must not be: the resolver returns -1 for `#3`, so folding it away would be the quiet downgrade field_name_core_ existed to prevent. SECTION 3 IS THE SECOND CUT (2026-09-06) AND IT IS WHERE THE POLICY ACTUALLY HAS TO CHOOSE: sections 1 and 2 never made the resolver decide anything, because every name there matched one field by one rule, so 'logical names win' had nothing to win against. plan_x64_unique_fallback walks fields IN ORDER and gives the plain token to whoever asks first, so the contest only exists when the field whose LOGICAL NAME is the contested spelling comes AFTER the field that took it as a TOKEN: STUDENT_LAST_NAME -> STUDENT_LA, STUDENT_LABEL -> STUDENT_~1, STUDENT_LA -> STUDENT_~2. Now `STUDENT_LA` is both field 3's authoritative name and field 1's descriptor token, and rule 1 says field 3 wins (T11). T10 is the MANGLED token, deferred in the first cut until '~' was measured: cmd_SETORDER reads arguments with `args >> t` (whitespace-delimited), '#' is the ordinal sigil and '~' is special to nothing. T9 is not a formality -- without it T11's negative ('not field 1') is unfalsifiable, since nothing else shows field 1 is reachable. FOUR ROWS because three cannot separate four worlds: physical T1, field 1 T2, field 2 T3, field 3 T4. STILL NOT COVERABLE FROM A FIXTURE: the resolver's ambiguity branch, which cannot fire -- the planner guarantees distinct tokens and for a generated token field_name_core_ and descriptor_key agree exactly, so at most one field can match. It is defence-in-depth, not dead weight; what is wrong is the resolver's comment implying the RESOLVER decides uniqueness when the PLANNER does. READ RULE: fourteen markers must print and all fourteen read .T.; grep -c '^? \"TAGF_'.",
@@ -1470,6 +1619,60 @@ constexpr std::array<RegressionSpec, 135> kRegressionSpecs{{
         true    // REL messages are cli::cmdout lines
     },
     {
+        "DESCRIBE",
+        "describe_regression.dts",
+        "DESCRIBE, SELF-DESCRIBING OBJECTS PHASE D1 (2026-12-14, owner rulings D-a..D-l). DESCRIBE reports what an open table says about itself for a user interface: FACTS (name, type, length, decimals, nullable, primary) that nothing may override, and HINTS (display width in character cells, alignment, caption) each tagged with the rule it came from. DescribeV1 grades the TEXT report exactly (DS-T1): a DateTime stored in 8 bytes displays 14 and an Integer stored in 4 displays 11, a nullable N(4,2) widens to the six-cell .NULL. marker, numbers align right, and PRIMARY is read from the x64 header; the describe_v1 JSON document (DS-T2) is PARSED and compared whole to the expected document, keys in contract order, so a reordered or renamed key goes red; five refusals (DS-T3: AS TABLE without a path, FIT without a screen size (FIT itself is DESCRIBE_FIT's, D3a), FUNCTION D4, an unknown alias, an unknown form); and LIST's projection path now shows a DateTime whole (DS-T4). Before D1 that path sized the column from the stored length and cut the value to 8 characters -- the AIF-197 fix had reached the full-row path only. Both LIST paths, DESCRIBE and the GUI snapshot now take the value width from one function, cli::fielddisp. NOT CLAIMED: stored captions, formats and domains (D2), AS TABLE, FIT, non-table objects, and the GUI snapshot's hints (no GUI in a script run). Disposable SANDBOX DSCFIX erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::DescribeV1,
+        true    // DESCRIBE lines are cli::cmdout; SMARTLIST is std::cout
+    },
+    {
+        "DESCRIBE_STORED",
+        "describe_stored_regression.dts",
+        "DESCRIBE STORED DISPLAY PROPERTIES, SELF-DESCRIBING OBJECTS PHASE D2 (2026-12-14, owner rulings D-a..D-l). A database stores display hints for its tables -- caption, message key, format, align, width, hidden, help -- and named display DOMAINS, written from the DDL schema file (a field's \"display\" object, a top-level \"domains\" list) and kept per DATABASE like the AIF-184 rule catalog: schemas/SYSDISPFLD and schemas/SYSDISPDOM, supersede chain under a table FLOCK. DescribeStoredV1 grades: DDL CREATE DBF stores 3 field rows and 1 domain (DSS-T1); DESCRIBE shows the stored caption, the domain's format/align/width tagged domain:MONEY, hidden, and the database the hints came from (DSS-T2, exact); the JSON carries each hint with provenance and the msgid (DSS-T3, parsed); DDL DISPLAY re-run on the same schema writes nothing (DSS-T4, exact); a child database's table resolves the parent's domain and its own stored width beats the domain's (DSS-T5, exact); a misspelled display key is refused by name with nothing stored and the earlier caption survives (DSS-T6, exact); and DESCRIBE AS TABLE writes one X64 row per field with provenance columns and refuses to overwrite (DSS-T7); DDL VALIDATE catches the misspelled key with the writer's own rules (DSS-T8). FIELDS CAPTIONS (2026-12-14) adds the stored caption per field, \"-\" where none is stored (DSS-T9, exact); plain FIELDS is unchanged and graded by FIELD_REPORTS. NOT CLAIMED: LIST and ODBC do not yet use stored hints (LIST keeps the derived value width; ODBC labels are a later step), FIT (D3), non-table objects (D4). Fixture database systems/describe_fixture (+ child/); its tables and catalogs are erased at both ends. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::DescribeStoredV1,
+        true    // DESCRIBE lines are cli::cmdout; DDL and SMARTLIST are std::cout
+    },
+    {
+        "DESCRIBE_FIT",
+        "describe_fit_regression.dts",
+        "DESCRIBE FIT, SELF-DESCRIBING OBJECTS PHASE D3a (2026-12-15, owner rulings D-a..D-l; owner go 2026-12-15). Every browser (LIST, the TUI browsers, the GUI grid) worked out on its own how many columns fit across a screen and how a record form splits into pages. DESCRIBE FIT <cols>x<rows> answers that once from the same field descriptions DESCRIBE reports (derived plus stored hints), in character cells only (ruling D-f), reading no rows, provenance derived:fit_v1; rules in include/cli/field_fit.hpp: grid chrome 3 lines (header, divider, status), hidden fields skipped, column width = max(display width, caption), capped at the screen and flagged cut, one-cell gap, packed in field order onto pages of columns; record form chrome 2 lines, label = widest caption, ' : ', value = rest of the line, two-up when the widest value fits in half the line, wider values and memos flagged. DescribeFitV1 grades: DDL CREATE stores the fixture's 6 display rows (DSF-T1); FIT 80x25 (DSF-T2) and FIT 132x43 (DSF-T3) TEXT reports exact, including stored captions widening ID to 12 for 'Order number', SHIPTO C(100) cut to 80 and whole at 132, INTERNAL (hidden) left out, the memo flagged; the FIT 80x25 JSON block parsed and compared whole, keys in order (DSF-T4); FIT 1000x8 gives one page of columns and a two-up form of 6 fields a page over 2 pages (DSF-T5); six refusals exact (DSF-T6: no size, a malformed size, out of range, with AS TABLE, on an agent, twice). NOT CLAIMED: no surface reads FIT yet (TUI and generated Workbench switch over in D3b); wide glyphs count one cell; dates display at their stored length as LIST does. Fixture database systems/describe_fit_fixture; its table and catalogs are erased at both ends. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::DescribeFitV1,
+        true    // DESCRIBE lines are cli::cmdout; DDL is std::cout
+    },
+    {
+        "TRANSFORM_PICTURE",
+        "transform_picture_regression.dts",
+        "TRANSFORM() PICTURES, SELF-DESCRIBING OBJECTS PHASE U2 (2026-12-14, owner rulings U-a..U-h). Before U2, TRANSFORM() returned its input unchanged, so a stored display FORMAT could not be applied anywhere. U2 adds one formatter, cli::picture (include/cli/picture.hpp, header-only because fn_string.cpp is in four link closures), used by TRANSFORM(), RecordView::formatted and the display catalog's writer. Ruling U-c: a stated VFP-style subset, the rest refused by name -- function codes @! @Z @B @J @I @R @$, template 9 # * . , X ! A N L and literals; refused: every other code (@K @T @S @D @E @L @X @C @^) and the template characters $ and Y. TransformPictureV1 grades, inside [ ] so padding counts: 13 number pictures -- group separators, rounding half away from zero (2.675 -> 2.68), a leading 0, a negative sign, asterisk fill, overflow as asterisks across the width, @Z @B @$ (TP-T1); 6 text pictures -- @! and !, @R inserting literals vs literals writing over data, @J, @I, no picture (TP-T2); and 5 refusals naming what is unsupported, the last from DDL VALIDATE on a stored format (fixture describe_fixture/DSCFMT.schema.json) (TP-T3). A builtin's refusal sentence now reaches FORMULA (rhs_eval.cpp; before, it said only 'function evaluation failed'). NOT CLAIMED: RecordView::formatted has no caller until U4/U6; dates; SET CURRENCY/POINT/SEPARATOR (not built). Read-only. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::TransformPictureV1,
+        true    // ? output and DDL lines
+    },
+    {
+        "FIELD_REPORTS",
+        "field_reports_regression.dts",
+        "FIELD-LIST REPORT GOLDENS, SELF-DESCRIBING OBJECTS PHASE U1 (2026-12-14, owner rulings U-a..U-h: \"yes on all, but protect our code\"). Phase U moves the old field-list reports onto the shared DESCRIBE fact layer (cli::fielddisp::describe_fields); ruling U-a says their printed text must not change. FieldReportsV1 records that text BEFORE the move and grades it RAW -- leading and trailing spaces and blank lines count, only a carriage return and the CLI prompt prefix are removed: FIELDS header, divider and rows (FR-T1), STRUCT title, header and rows (FR-T2), and DBAREA's Fields section from its title to the closing divider (FR-T3), over one X64 table holding C N D L M T I Y B F, a nullable field, a PRIMARY field and a 13-character name. STRUCT prints a name longer than its 12-cell column as the x64 descriptor token (CUSTOMER_NAME -> CUSTOMER_N, owner 2026-12-15; it used to overrun the column). DBAREA names every type from the house type registry (DateTime, Integer, Currency, Double, Float; owner 2026-12-15; it used to print T I Y B F as Other). RECORDED AS IS, NOT ENDORSED: FIELDS' header does not follow its name width. Fixing it is a separate owner decision and changes this spec with it. NOT CLAIMED: path, workspace and index lines (machine-specific), TUI RECORDVIEW (no TUI in a script run), FIELDMGR SHOW (engine core, U-g). Disposable SANDBOX FRFIX erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::FieldReportsV1,
+        true    // FIELDS rows and DBAREA are std::cout; titles are cli::cmdout
+    },
+    {
+        "AGENT_MERMAID",
+        "agent_mermaid_regression.dts",
+        "AGENT OBJECTS, PHASE A1 (AIF-204, 2026-12-15, owner rulings A-a..A-j). An agent object is a named, catalogued job that code, scripts, TALK and the GUI call by name; it acts with the caller's agency and has no member row of its own. A1 builds the registry (cli::agents), AGENT LIST, DESCRIBE AGENT, the derived catalog TMP/agents/SYSAGENT, the append-only run log TMP/agents/SYSAGENTRUN, and the first agent, MERMAID: a Mermaid erDiagram of open tables. AgentMermaidV1 grades: AGENT LIST (AGM-T1: MERMAID active, CLEANUP proposed for A3); DESCRIBE AGENT MERMAID (AGM-T2); AGENT MERMAID AGMPAR draws AGMPAR and the one table related to it but no other, PK from the x64 header, types as stated (N(8,2), D, L), one relation line labelled 'ID = PAR_ID' (AGM-T3, printed text exact AND the written file AGMPAR_er.mmd compared byte for byte, indentation included); AGENT MERMAID ALL draws five tables and three relations, sorted, with cardinality taken ONLY from declared PRIMARY keys: parent side primary gives AGMPAR ||--o{ AGMCHD with FK PAR_ID, child side primary is a lookup and gives AGMLKP ||--o{ AGMCHD with FK KID, neither is drawn dotted as '(no declared key)' because an xBase relation does not say which side is the many (AGM-T4, text and file); seven refusals each naming why or the phase that brings the feature (AGM-T5: interactive A2, unknown alias, charts A2, APPLY on a PRODUCE agent, TO without a file, CLEANUP proposed A3, unknown agent); AGENT LIST AS TABLE (AGM-T6) read back by SQLSEL (AGM-T7); and the run log's last nine rows are exactly the nine calls of T3-T5, refusals included, with class, APPLY flag, verdict and item count (AGM-T8). NOT CLAIMED: charts of data, interactive mode, SVG (A2), CLEANUP (A3), the AGENT() function and TALK (A4); Mermaid validity is checked by mermaid-cli outside this spec. Disposable SANDBOX AGMPAR/AGMCHD/AGMSOLO/AGMLKP/AGMNOTE erased at both ends; leaves TMP/agents/AGMPAR_er.mmd, ALL_er.mmd and SYSAGENT (overwritten each run) and appends to SYSAGENTRUN (gitignored). Mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::AgentMermaidV1,
+        true    // AGENT and DESCRIBE lines are cli::cmdout; SQLSEL and ? are std::cout
+    },
+    {
         "BULKNUM",
         "bulk_numeric_regression.dts",
         "BULK NUMERIC WRITES (2026-12-08). The numeric fix of that day made N and F store the dBASE way and refused an overflow at the write gate REPLACE, SQL and ODBC share; the bulk writers did not use that gate. IMPORT wrote every CSV cell unchecked -- text or a too-wide number went into an N field -- and a cell that failed to store still wrote and counted its row. Now IMPORT checks EVERY cell of EVERY row through the same gate before the first append, and one bad cell refuses the whole import, naming the data row, column and field, with nothing appended (stricter than VFP, which keeps the rows before the bad one). BulkNumericV1 grades four exact blocks: good values import (12.5, 3.333 rounding to 3.33, -7, and an empty cell that still stores a blank); a too-wide number in data row 2 refuses and row 1 of that file is NOT appended; text in the numeric column refuses the same way; and COPY TO AS MSDOS and SORT carry decimal N through right-justified, read as the stored row bytes. The CSV feeds are EXPORTed from character tables, so the text is exactly what was typed. NOT CLAIMED: COPY TO AS and SORT refuse a foreign file's bad N/F cell and copy an all-asterisk overflow marker as it is -- no DotScript can write such a cell, so that arm is graded by dottalkpp_field_codec_test (numeric_cell_copyable) and was measured by hand on crafted dBASE III files. Disposable SANDBOX BNSRC/BNWIDE/BNTEXT/BNDST/BNCOPY/BNSORT erased at both ends; writes DATA/tmp/bulknum_good.csv, bulknum_wide.csv and bulknum_text.csv; mints no catalog row. Explicit-run until soaked.",
@@ -1477,6 +1680,96 @@ constexpr std::array<RegressionSpec, 135> kRegressionSpecs{{
         false,
         RegressionValidator::BulkNumericV1,
         true    // FORMULA markers and IMPORT lines are routed
+    },
+    {
+        "TBLNAMELEN",
+        "tblnamelen_regression.dts",
+        "TABLE NAMES MUST FIT THE FILE SYSTEM (2026-12-15, owner ruling: cap 192). A table name becomes a file name, file names are limited to 255 bytes, and the engine puts files beside a table whose names are longer than the table's own: .dbf plus, at worst, the read-lock lease tail .lock.r<pid>_<clock>_<seq>, 63 bytes in all. The build used to accept 256-byte names; measured on Linux before the fix, a 235-byte name was CREATEd and then SQLSEL answered 'read refused -- cannot create lock'. Now CMake refuses a TABLE_NAME_MAX above 255 - 63 = 192, create_dbf() refuses a longer name by name before anything is written (so CREATE, COPY TO AS, SORT TO, DDL CREATE, IMPORTSQL and the catalogs all get it), and the byte-copy COPY TO checks it itself. TblNameLenV1 grades: a 120-byte name is created, takes a read lease (SQLSEL), PACKs, and takes a FIELDMGR rewrite whose temp file is longer than the name (TNL_T1 markers; 120, not the cap, because on Windows MAX_PATH also applies and a 192-byte name only fits a very short folder -- measured on Grimwood 2026-12-15, where the first cut's 192 in dbf\\sandbox was refused at 237 characters); a 193-byte name is refused, by name and length, with no file left, by CREATE (TNL-T2), COPY TO and COPY TO AS X64 (TNL-T3), SORT TO (TNL-T4) and DDL CREATE DBF (TNL-T5). NOT CLAIMED: the Windows full-path check (MAX_PATH 259 with the lock-file tail) depends on where the tree sits and is proven by hand, as is a name exactly at the cap; opening a table made by a build with a larger cap is not graded. Disposable SANDBOX TNLA... (120 bytes, plus its FIELDMGR backup) and TNLB... (193 bytes) erased at both ends; reads systems/tblnamelen_fixture/TNLDDL.schema.json; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::TblNameLenV1,
+        true    // CREATE/COPY/DDL refusals are cli::cmdout
+    },
+    {
+        "EXPORTMEMO",
+        "export_memo_text_regression.dts",
+        "EXPORT ... MEMO TEXT (2026-12-15, owner approval in thread 'Plan data format import and export', on the condition that nothing is lost for workspaces and minidb). Plain EXPORT writes a memo field's stored value, which on an x64 table is the memo object id, so a CSV of a NOTES column held numbers. The opt-in clause MEMO TEXT (CSV and PIPE) writes each memo's text through cli_memo::read_memo_text_strict, which never falls back to the id: a blank or never-written slot (APPEND BLANK space-fills it, id 0x2020202020202020) is empty text, and any memo it cannot read as text refuses the whole export by row and field, writing to a side file that is renamed into place only on success. ExportMemoTextV1 grades 16 true markers and three exact blocks: default EXPORT still writes the object id (T1); MEMO TEXT writes quotes, a comma, a line break and UTF-8, and IMPORT reads them back to the same text and length, a blank memo back empty (T2); PIPE and the named-area form run (T3); a table carried in a WORKSPACE SAVE ... MEMO MINIDB container and hydrated into RAM exports its memo text and that file re-imports on disk unchanged (T4); SDF is refused with no file (EXM-T5); an x64 table whose memo object cannot be read (EXBAD, its .dtx replaced by an empty store with COPY FILE) is refused, an existing file at the destination survives and no side file is left (EXM-T6); a FoxPro memo the reader refuses (dbf/memo/MEMO_VFP) is refused (EXM-T7). NOT CLAIMED: CRLF inside a memo comes back from IMPORT as LF (data-format ruling F-a); binary DTX objects and General/Picture values have no CLI fixture. Disposable SANDBOX EXMEMO, EXBACK, EXBACK2, EXDFLT, EXKEEP, EXBAD, EXNONE erased at both ends; tmp/exm_* files; dbf/memo/MEMO_VFP only read; workspace memo exm_regress under the L2 bracket. Explicit-run until soaked.",
+        false,
+        true,   // AIF-078 L2: WORKSPACE SAVE exm_regress MEMO MINIDB mints a catalog row
+        RegressionValidator::ExportMemoTextV1,
+        true    // EXPORT/IMPORT counts and refusals are cli::cmdout lines
+    },
+    {
+        "IMPORTSQL_CSV",
+        "importsql_csv_quoted_regression.dts",
+        "IMPORTSQL READS QUOTED CSV AND STORES MEMO TEXT (2026-12-15 PT, AIF-206 data formats lane, found planning the CSV round trip through the engine's own commands). Two defects. IMPORTSQL split every physical line on every delimiter and ignored quotes, so a quoted \"Smith, Jane\" or a quoted cell holding a line break failed with 'expected N column(s), found M' and no engine command could profile or load an ordinary quoted CSV; DELIM COMMA now reads through the reader IMPORT uses (src/cli/csv.cpp read_record and split_line: quotes, doubled quotes, embedded commas, line breaks joined with LF, a UTF-8 BOM before the header dropped), while PIPE and TAB keep the plain split because a quote there is data. And IMPORTSQL FILE put a memo cell's text into the x64 memo's 8-byte object-id slot, so every memo read back empty while it reported 'Rows imported' (measured on the build before this change with a plain pipe feed); it now stores the text through memo_field_store::store_user_value, the call IMPORT makes. IMPORTSQL SCHEMA also proposes M for a column whose values hold a line break. ImportsqlCsvQuotedV1 grades seven true markers and one exact block: three rows land (IQ_T1); an embedded comma stays in its cell (T2); the quoted line break lands in the memo, LEN 17 with LF inside (T3); a doubled quote decodes to one (T4); a plain memo cell is stored (T5, the id-slot defect); an empty quoted cell is blank (T6); PIPE keeps a quote as data (T7); IMPORTSQL SCHEMA on the quoted file proposes CUSTOMER_NAME C and NOTES M (IQ-T8). Negative control on the pre-change build: IQ_T1..T6 .F., T7 held, IQ-T8 'SCHEMA: FAILED'. Disposable SANDBOX IQT and IQP erased at both ends; reads DATA/importsql_csv_quoted.csv and DATA/importsql_pipe_quote.psv; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::ImportsqlCsvQuotedV1,
+        false   // IMPORTSQL reports on std::cout; markers are ? lines
+    },
+    {
+        "DDL_SEED_CSV",
+        "ddl_seed_csv_regression.dts",
+        "DDL CREATE ... SEED CSV LOADS MEMO COLUMNS, FAILS HONESTLY, AND RECORDS ITS SOURCE (2026-12-16 PT, AIF-206 data formats lane, found moving the CSV loader onto DDL schema_json_v1 + SEED CSV + EMIT SIDECARS instead of a side tool). Two defects: SEED CSV opened the new table without the memo attach USE does, so a memo column failed on its first cell ('memo backend not attached') and left a blank row; and DDL CREATE DBF still said OK with seeded_rows = 1, because it judged the load only by a non-zero row count. SEED CSV now attaches the memo store (cli_memo::memo_auto_on_use, as CREATE does), fails unless IMPORTSQL FILE reached IMPORT: OK (importsql_last_file_ok), and then removes the DBF and any companion it added; IMPORTSQL FILE itself refuses a memo column with no memo store before the first append. Two additions: a schema field may carry source_name (its column name in the source file), which VALIDATE checks is a non-empty string and EMIT SIDECARS copies into <T>.ddl.json; and SEED CSV reports source_bytes and source_sha256 (security::sha256_hex_file, 1 MiB blocks) on its OK lines and in <T>.load.json source{}. DdlSeedCsvV1 grades five true markers and four blocks by required lines (paths in the blocks differ by machine): DS-T1 IMPORT: OK, seeded_rows = 2, source_bytes = 84 and the fixture's SHA-256 (DATA/ddl_seed_csv.csv is -text in .gitattributes, CRLF bytes on every OS); DS_T2 two rows; DS_T3 the quoted line break is in the memo; DS_T4 the plain memo is stored; DS_T5 the sidecars exist; DS-T6 a refused row fails the CREATE and says the table was removed; DS_T7 neither DSB.dbf nor DSB.dtx is left; DS-T8 VALIDATE refuses a non-string and an empty source_name; DS-T9 VALIDATE passes the good schema. Negative control, the development code before this change (eb3ae37, Linux): DS-T1 read 'IMPORT: FAILED ... memo backend not attached after 0 row(s) were written' and then 'DDL CREATE DBF: OK, seeded_rows = 1' with one blank row kept, and no source lines; on an older build DS_T3/T4 read .F. and DS-T6 had no removal line. Disposable SANDBOX tables DSQ and DSB erased at both ends (the JSON sidecars stay in the gitignored dbf/sandbox, as ERASE leaves them); mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::DdlSeedCsvV1,
+        false   // DDL and IMPORTSQL report on std::cout; markers are ? lines
+    },
+    {
+        "JSON_ROWS",
+        "json_rows_regression.dts",
+        "JSON AND NDJSON ROWS IN AND OUT THROUGH THE ENGINE'S OWN COMMANDS (2026-12-16 PT, AIF-206 data formats lane M2; owner card 'Engine EXPORT/IMPORT JSON'). IMPORTSQL FILE ... FORMAT JSON|NDJSON reads flat JSON objects (RFC 8259; NDJSON per JSON Lines, one object per line, blank lines skipped) through a second row reader into the same pass one and the same row writer as a delimited file, so every gate (field store, constraints, primary-key policy, all or nothing) applies unchanged; nlohmann's SAX parser keeps each number's source text. A key matches the field named like the key normalized as a CSV header (Customer Name -> CUSTOMER_NAME). Refused, not converted: an unknown key (IMPORT skips an unknown CSV column silently; JSON does not), a nested object or array, a value of the wrong JSON type for its field (string for C M D T, number for N F I B Y, true/false for L), and null into a field not declared NULL. null is NULL; a missing key is blank. DDL CREATE ... SEED JSON|NDJSON loads through it with the sidecars, source_bytes and source_sha256 SEED CSV has. EXPORT ... JSON|NDJSON writes one object per row through the block reader (cli::bulk::RowSource), keys = field names, memos always as text (strict reader), NULL as null, and a blank number/date/logical left out so it round-trips as blank. JsonRowsV1 grades ten true markers and four blocks by required lines: JR-T1 SEED NDJSON loads 3 rows with the fixture's bytes and SHA-256 (DATA/json_rows/*.ndjson are -text); JR_T2..T10 field values (key mapping, escaped line break in a memo, 12.50, null -> NULL, true/false, ISO date, missing keys blank, the u00e9 and quote escapes decoded); JR-T11 and JR-T12 re-seed the table's own EXPORT NDJSON and EXPORT JSON and pin those files' SHA-256 (byte-exact output); JR-T13 four refusals, each removing its table; JR_T14 nothing left behind. Disposable SANDBOX tables in dbf/sandbox/jsonrows removed with ERASE DIR at both ends; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::JsonRowsV1,
+        false   // IMPORTSQL, DDL and EXPORT counts are std::cout / cmdout lines; markers are ? lines
+    },
+    {
+        "SQLITE_SCHEMA",
+        "sqlite_schema_regression.dts",
+        "DDL SCHEMA FROM SQLITE: ONE SQLITE TABLE OR VIEW -> schema_json_v1 (2026-12-16 PT, AIF-206 data formats lane M3 step S2; owner-approved plan with rulings S-a..S-f). DDL SCHEMA FROM SQLITE <db> TABLE <t> TO <schema.json> [OVERWRITE] opens the database READ-ONLY (sqlite_open_mode ReadOnly, PR 294: a path typo fails, it never creates an empty file) and writes a schema from the columns' DECLARED types through the one written rule in include/sqlite/sqlite_type_map.hpp (ruling S-b: no type guessing from values) -- the rule the Chinook mirror generator already used, widened with SQLite's own affinity names: INTEGER family -> I, BIGINT -> N(20,0), NUMERIC(p,s) -> N(p+2,s), REAL/DOUBLE/FLOAT -> B, CHAR family (n) -> C(n) with no 254 clamp, TEXT/CLOB -> M, DATE -> D, DATETIME/TIMESTAMP -> T, BOOLEAN -> L. NOT NULL or a primary-key column is required, every other field nullable; a column name that is not an identifier becomes the IMPORTSQL header name (Person ID -> PERSON_ID) and EVERY field keeps the column name as source_name; plain indexes become CNX indexes (expression and partial indexes are skipped and listed in x-sqlite.skipped); foreign keys become SOFT relations with their ON DELETE/UPDATE. The file is written to a side name and renamed into place. SqliteSchemaV1 grades five blocks by required lines and four true markers: SS-T1 every declared type of the PEOPLE fixture maps (2 indexes, 1 relation, 1 skipped); SS-T2 DDL VALIDATE accepts the output; SS-T3 DDL CREATE DBF X64 builds a table from it; SS_T4 both files exist; SS_T5 a row written through the field names (PERSON_ID, a 300-byte C field); SS-T6 a view maps; SS-T7 seven refusals each ending 'Nothing was written.' (BLOB, no declared type, NUMERIC without (p,s), two columns becoming one field, unknown table, missing file, existing output without OVERWRITE); SS_T8 no refused output exists and the missing database was not created. The fixture database is built in the script with SQLITE EXEC, so no binary file is kept in the tree; its hash differs by SQLite version and is not pinned. Disposable files in dbf/sandbox/sqlschema removed with ERASE DIR at both ends; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::SqliteSchemaV1,
+        false   // DDL reports on std::cout; markers are ? lines
+    },
+    {
+        "SQLITE_IMPORT",
+        "sqlite_import_regression.dts",
+        "IMPORTSQL FILE ... FORMAT SQLITE AND DDL CREATE ... SEED SQLITE (2026-12-16 PT, AIF-206 data formats lane M3 step S3; owner-approved plan with rulings S-a..S-f). A third row reader beside CSV and JSON: one SQLite table or view, opened READ-ONLY (a missing database is never created), read in rowid order (a view or WITHOUT ROWID table in SQLite's scan order) into the same text cells the JSON reader makes, so pass one (every cell typed for its field before any row is written), the field store and primary-key gates and the one row writer are unchanged. Columns map to fields by name, normalized as a CSV header (Person ID -> PERSON_ID); a column that matches no field is REFUSED (IMPORT skips an unknown CSV column; SQLite does not); a field with no column is blank. INTEGER and REAL go in as text (SQLite's own REAL rendering), TEXT as its bytes; a BLOB is refused (ruling S-b). NULL is NULL in a field declared NULL; ruling S-c: into any other field it is stored blank, as an empty CSV cell is, and counted ('NULL stored as blank: N'); NULL AS is refused with FORMAT SQLITE. DDL CREATE ... SEED SQLITE <db> TABLE <t> loads through it with removal on failure and load.json source{type SQLITE, table, sha256, bytes}. FOUND AND FIXED HERE: a SEED whose source file is missing left the empty new table behind (every SEED format); it is now removed. SqliteImportV1 grades three blocks by required lines and twelve true markers: SI-T1 DDL SCHEMA then SEED SQLITE loads 3 rows; SI_T2..T8 values (key from a quoted column name, UTF-8 and a quote, 12.50, ISO date and datetime, 1/0 booleans, a line break in a memo, NULL kept NULL in nullable fields, a comma kept); SI-T9 IMPORTSQL FILE from a VIEW into fields not declared NULL prints 'NULL stored as blank: 2'; SI_T10/T10B 3 rows and blanks, not NULLs; SI-T11 five refusals (BLOB value, a column with no field, an unknown table, a missing database, NULL AS) with SI_T11B; SI_T12 no refused table left and no database created. The fixture database is built in the script with SQLITE EXEC (no binary in the tree). Disposable files in dbf/sandbox/sqlimport removed with ERASE DIR at both ends; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::SqliteImportV1,
+        false   // IMPORTSQL and DDL report on std::cout; markers are ? lines
+    },
+    {
+        "SQLITE_EXPORT",
+        "sqlite_export_regression.dts",
+        "EXPORT ... SQLITE TABLE <t> [REPLACE] (2026-12-16 PT, AIF-206 data formats lane M3 step S4; owner-approved plan with rulings S-a..S-f). EXPORT writes ONE table of a SQLite database (S-a), creating the database if it is missing. Each x64 field gets one declared type chosen so DDL SCHEMA FROM SQLITE maps it back (S-b): C/V(n) VARCHAR(n), M TEXT, I INTEGER, B DOUBLE, N/F(l,d) DECIMAL(l-2,d), Y DECIMAL(17,4), L BOOLEAN, D DATE, T DATETIME; a field type with no rule is refused by name before anything is opened. The table is plain, not STRICT (S-d). Memo fields export their TEXT through the strict reader; a blank number, date, logical or datetime and an x64 NULL are SQL NULL (S-c); C text loses only its pad spaces; L is 1/0; D is 'YYYY-MM-DD' and T 'YYYY-MM-DD hh:mm:ss' (UTC, as stored). One prepared INSERT per row, all in one BEGIN IMMEDIATE transaction; rows come through the shared block reader, row by row when SET FILTER is active. S-e: an existing table is refused unless REPLACE, a view is never replaced, and every refusal leaves the database as it was (a new database is built under a side name <db>.exporting and renamed into place; an existing one is rolled back). SqliteExportV1 grades six blocks by required lines and five true markers: SE-T1 a 3-row export to a new database; SE-T2 the CREATE TABLE text and per-row storage classes (NULLs, integer booleans, ISO text, real 12.5, a 17-byte memo); SE-T7 DDL SCHEMA FROM SQLITE of the export gives the source's x64 types back; SE_T3..T6 SEED SQLITE of the export gives the same values back, NULLs as NULLs and an empty memo as an empty memo; SE-T8 F and Y fields into the EXISTING database as a second table (a binary Y written as 0 by the engine after a REPLACE on its row exports 0); SE-T9 refusals (table exists without REPLACE, a view, SQLITE without TABLE), REPLACE, and a SET FILTER export of one row; SE-T10 the filtered database holds row 3 only and the refused database still holds 3 rows and 3 objects; SE_T10 no file created by a refusal and no side file left. The source table is itself loaded from SQLite with S2 and S3; the fixture database is built in the script with SQLITE EXEC (no binary in the tree). Disposable files in dbf/sandbox/sqlexport removed with ERASE DIR at both ends; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::SqliteExportV1,
+        true    // EXPORT's result lines go through cli::cmdout (the routed channel)
+    },
+    {
+        "GEOJSON_IMPORT",
+        "geojson_import_regression.dts",
+        "GEOJSON FEATURES INTO TABLES (2026-12-16 PT, AIF-206 data formats lane M4 step G1; owner card 'Approve all, start G1', rulings G-a..G-g). IMPORTSQL FILE ... FORMAT GEOJSON|GEOJSONSEQ reads RFC 7946 features (a FeatureCollection or one Feature; GeoJSONSeq per RFC 8142, one Feature per line, a leading RS 0x1E allowed) as rows and hands them to the same mapping, pass one (all or nothing) and row writer as JSON rows. One feature is one row: flat properties by key (nested refused, G-c), the feature id into ID (G-f), and the geometry as its own compact GeoJSON text in memo GEOMETRY with every number kept as written (G-a); a null geometry is NULL. Checks (G-e): Feature/FeatureCollection shape, 2 or 3 numbers per position, closed polygon rings, winding kept as written. WGS84 only: a crs member other than CRS84/EPSG:4326 is refused, nothing is reprojected (G-d). bbox is accepted and not stored; any other extra member is refused (G-f). A FeatureCollection is parsed whole; GeoJSONSeq is read line by line. DDL CREATE ... SEED GEOJSON|GEOJSONSEQ loads through it with source_bytes and source_sha256; IMPORTSQL SCHEMA proposes M for GEOMETRY. GeojsonImportV1 grades ten true markers and four blocks by required lines: GJ-T1 SEED GEOJSON loads 4 features with the fixture's bytes and SHA-256 (DATA/geojson_rows/* are -text); GJ_T2..T9 row count, Point, 3D LineString and Polygon text, id and properties, null property NULL, missing property blank, null geometry NULL; GJ-T10 SEED GEOJSONSEQ (RS-prefixed) loads 2; GJ_T11 the lexeme 1e2 kept; GJ-T12 six refusals (nested property, EPSG:3857 crs, open ring, extra member, bare geometry, one-number position); GJ_T13 nothing left behind; GJ-T14 the SCHEMA proposal. Disposable SANDBOX tables in dbf/sandbox/gjimport removed with ERASE DIR at both ends; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::GeojsonImportV1,
+        false   // IMPORTSQL and DDL report on std::cout; markers are ? lines
+    },
+    {
+        "GEOJSON_EXPORT",
+        "geojson_export_regression.dts",
+        "TABLES OUT AS GEOJSON (2026-12-16 PT, AIF-206 data formats lane M4 step G2; owner card 'Approve all, start G1', rulings G-a..G-g). EXPORT [TO] <file> GEOJSON|GEOJSONSEQ GEOMETRY <field> [ID <field>] writes one Feature per row: one FeatureCollection (RFC 7946) or one RS-prefixed Feature per line (GeoJSONSeq, RFC 8142). The GEOMETRY field (memo or text) holds each row's geometry as GeoJSON text; it is written as stored with the whitespace outside strings removed and every number kept as written; blank or NULL is null; text that fails IMPORTSQL's own geometry checks (cli/geojson_tree.hpp: the seven RFC 7946 types, 2 or 3 numbers per position, closed rings, no extra members) refuses the whole export, row and field named, and no file is left. The ID field, if named (text or number), is the feature id, left out when blank. Every other field is a property by the JSON value rules (memo text, NULL as null, a blank number/date/logical left out). Same block reads, per-row loop under SET FILTER, and side file as EXPORT JSON. GeojsonExportV1 grades two blocks by required lines and seven true markers: GX-T1 the G1 fixture exported as GEOJSON and GEOJSONSEQ and both files re-seeded through G1, 4 rows each, with each exported file's bytes and SHA-256 pinned (byte-exact output); GX_T2..T5 the re-seeded rows match the source (geometry text, id, properties, NULL Pop, null geometry, blank id left out); GX-T6 seven refusals (no GEOMETRY, unknown field, number field as geometry, ID same as GEOMETRY, a Feature stored as the geometry, a Point with no coordinates, an open ring); GX_T7 no file left by a refusal; GX_T8 a pretty-printed geometry written on one line with 1.50 kept; GX_T9 a SET FILTER export of one feature. Disposable SANDBOX tables in dbf/sandbox/gjexport removed with ERASE DIR at both ends; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::GeojsonExportV1,
+        true    // EXPORT's result lines go through cli::cmdout (the routed channel)
     },
     {
         "CNX_VDISK",
@@ -1506,6 +1799,51 @@ constexpr std::array<RegressionSpec, 135> kRegressionSpecs{{
         false   // markers and INDEXSEEK lines are std::cout
     },
     {
+        "CNXENGINE",
+        "cnx_engine_regression.dts",
+        "SET INDEXENGINE: THE SORTED PERMUTATION AND THE SESSION B+TREE GIVE ONE ORDER (2026-12-13, B+tree reuse step 3, owner card 'Go as planned'). Under the default SORTED engine a CNX edit copies the whole permutation, O(n) per edit; SET INDEXENGINE TO BPTREE keeps each tag's order in a session B+tree (include/xindex/bptree.hpp) keyed by the same sortkey::Entry and ordered by the same sortkey::less a REBUILD sorts with, O(log n) per edit, and writes its leaves back as the same RUN1 permutation, so the file cannot tell which engine maintained it. One literal script (rows and edits generated once from seed 20261213) runs twice in RAM, on CEXS under SORTED and CEXB under BPTREE, walking LNAME (C) and AMT (N) after REBUILD (P0), 20 REPLACEs that move values (P1), 6 APPENDs (P2), CLOSE and reopen (P3), a REBUILD (P4), 4 DELETEs (P5) and, on CEXB, SET INDEXENGINE TO SORTED and a reattach (P6). CnxEngineV1 FAILS unless every phase walks every row, the two tables agree in every phase, P2 = P3 = P4 on both (maintained = saved = rebuilt), P1 differs from P0, CEXB P6 = P5, the four SEEK markers are true and both INDEXENGINE states were shown. MUTATION-CHECKED 2026-12-13 on Linux: reversing the tree comparator turns it red. NOT CLAIMED: speed (that is the IDXBENCH ruling, B-k); native CDX-V64 and LMDB are untouched; the engine is not recorded with a workspace (ruling B-j). RAM only, VDISK UNMOUNT at both ends; mints no catalog row; leaves SET INDEXENGINE at SORTED. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::CnxEngineV1,
+        true    // INDEXENGINE status lines are routed (print_message)
+    },
+    {
+        "INDEXBENCH",
+        "indexbench_regression.dts",
+        "INDEXBENCH LOGS ITS RUN INTO IDXBENCH (2026-12-13, ruling B-k 'yes'; processor count as a dimension per the owner the same day). INDEXBENCH times the CNX index layer under SET INDEXENGINE SORTED and BPTREE (BUILD, SEEK, RANGE, INSERT, UPDATE, DELETE, MIXED 90/10, SKIP one step in index order; SKIP added 2026-12-14 PT) and a SQLSEL range COUNT under SET PARALLEL workers (SCAN), and appends one row per engine x size x op to the x64 table IDXBENCH with WORKERS, HWTHREADS, STORAGE, PLATFORM and BUILD, plus a 'why, and can it improve' NOTE on every row where an engine lost. TIMINGS ARE NOT GRADED: they belong to the machine. IndexBenchV1 grades six exact true markers on a RAM run at 50 and 200 rows, 20 ops, workers 1 and 2 with LOGDIR edu: 36 rows landed (IB_T1), a BPTREE row carries its tree height and a SORTED row none (T2/T3), a losing row carries a NOTE (T4), a SCAN row was logged at 2 workers (T5), storage is RAM (T6); and the transcript shows INDEXENGINE: SORTED afterwards, so the run restored the setting. A SQLSEL scan that is refused stops the run instead of timing as a win (checked by pointing it at a missing table). RAM only, VDISK UNMOUNT at both ends; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::IndexBenchV1,
+        true    // INDEXBENCH and INDEXENGINE lines are routed (print_line)
+    },
+    {
+        "BUILDLMDB_BULK",
+        "buildlmdb_bulk_regression.dts",
+        "THE BULK BUILDLMDB WRITES THE SAME BYTES AS THE ROW-BY-ROW ONE (2026-12-15, owner card 'Go: full speed round'). BUILDLMDB now reads the table ONCE for all tags in 4 MiB blocks, sorts each tag's (key || recno) entries in memory (one thread per tag) and writes them with MDB_APPEND; BUILDLMDB ROWWISE keeps the old builder as the reference. Each fixture table is built both ways into two LMDB slots (lmdb/sandbox/blb_bulk and blb_row) and every DBI is dumped with LMDBDUMP; BuildLmdbBulkV1 FAILS unless every expected DBI was dumped both ways and every key/value line agrees. Fixtures: BLBA covers C, N, F, I, D, Y and B keys, two NULLable fields (AIF-169 class byte) with NULLs, and DELETED records; BLBM is 3,000 generated rows on two tags whose keys arrive out of order with heavy duplication, so the sort is exercised; BLBE is an EMPTY table. Two more arms read the honesty fixes: BLBG (40,000 rows, C(240)) built at MAPSIZE 8M must say 'map grown' and 'done OK=1 of 1'; built ROWWISE at 8M it must say INCOMPLETE, and SET ORDER must then refuse with the needs-rebuild message until a bulk rebuild clears it (BLB_G1). Timings are not graded. Mutates SANDBOX only; every table is erased at the end. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::BuildLmdbBulkV1,
+        true    // BUILDLMDB lines are routed (print_message); LMDBDUMP is std::cout, also in the capture
+    },
+    {
+        "LMDB_MAP_GROWTH",
+        "lmdb_map_growth_regression.dts",
+        "A FULL LMDB INDEX MAP GROWS ON THE WRITE PATH (2026-12-15 PT, OI-076; owner design 2026-12-09, build card 'Go, as planned'). BUILDLMDB sizes and grows its own map, but a write that kept an attached tag current (APPEND, IMPORT, REPLACE, COMMIT) died on MDB_MAP_FULL; measured 2026-12-15 PT on Linux g++ 13.3, this script crashed the unchanged engine (segmentation fault: a failed commit was followed by an abort of the freed transaction). Now the CDX and single-tag LMDB backends warn once per environment at 80% used, double a full map (said aloud) and retry the write once, and adopt a map another process grew (MDB_MAP_RESIZED, not graded: one process). Fixture LMG (ID N(6,0), BIG C(240), blank keys) built at MAPSIZE 8M with 200 rows, then APPEND MANY 24000 and 16000 with the tag attached. LmdbMapGrowthV1 FAILS unless the 80% line appears exactly once and before the growth line, the 'grown 8 MiB -> 16 MiB' line exactly once, and five true markers hold: 40,200 rows, the ordered walk reaches recno 1 and 40200, and after CLOSE/reopen a REPLACE keeps the tag current (SEEK finds it, it sorts last). Mutates SANDBOX only; LMG erased at both ends. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::LmdbMapGrowthV1,
+        false   // the LMDB: lines and the markers are std::cout
+    },
+    {
+        "RELSEEK",
+        "rel_seek_regression.dts",
+        "THE KEYED RELATION HOP (2026-12-15 PT, thread 'Run TPC-H SF1 through RelTalk'; owner: 'fix the reltalk hop problem'). A relation hop read the child from record 1 until the key matched (lookup) or to the end (REL ENUM): parent rows x child rows. On the TPC-H-derived bundle at SF0.001 that was 97% of a RelTalk run and SF1 projected to years. Now a hop on a NUMERIC child key seeks the child's index tag for that field (the child's own manager when its active tag is the field; otherwise a private read-only open for the length of one REL or TUPEXPORT command) and keeps the scan's answer: same record for a lookup, same rows in record order for ENUM. Character child keys seek too (owner ruling 2026-12-15 PT) unless the tag holds a value with a leading blank or the needle reads as a number. Every arm runs under REL SEEK ON and OFF on one fixture. RelSeekV1 FAILS unless eleven true markers hold (a deleted first copy is skipped, an all-deleted key and an absent key send the child to the top, the first copy by record wins, a blank key, a character parent against a numeric key compared as numbers, a two-field relation confirmed on both fields, a character child key seeked with the same answer (owner ruling 2026-12-15 PT), a character tag holding a value with a leading blank scanned instead (the scan trims, a key does not), a child under REL SEEK MIN scanned with the same answer, and the child can be ERASEd after the keyed hops); the REL ENUM block under ON equals the block under OFF line for line and is not empty; and the REL SEEK STATUS lines show the ON arms seeked with no fallback while the OFF, leading-blank and MIN arms seeked nothing. Fixture RSKCHD (200 rows, keys 1..100 twice, three deleted) and RSKPAR (6 rows); SANDBOX only, both erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::RelSeekV1,
+        true    // REL ENUM tuple rows are routed (cli::cmdout); markers and STATUS ride along
+    },
+    {
         "IDXORACLE",
         "idx_cnx_oracle_regression.dts",
         "CNX IS THE ORDERING ORACLE FOR THE EDU IDX SORT LAB (2026-12-08, owner go-ahead the same day). IDX is the memory-only student sort lab and had no way to show its order, so nothing could check it; IDX SHOW now prints position, record number and key. CNX orders through derive_sort_entry_/sort_entry_less_ and, like IDX, breaks ties by record number, so for every field both must give the same record sequence. A 6-row disk X64 fixture (RID = recno) with ties, mixed case, negatives, 9 vs 10, decimals and leading spaces; every algorithm IDX ALGOS lists is run on LNAME, LNAME DESC, AMT (N), QTY (I), HIRED (D) and NOTE (C) and walked against CNX. KEYS TYPED IS THE DEFAULT (owner ruling 2026-12-08, '1 typed keys for lessons'): IDX now orders through xindex/sort_key.hpp, the rules CNX itself uses, moved out of cnx_backend.cpp so there is no second copy to drift. IdxOracleV1 FAILS if an algorithm IDX ALGOS lists was not exercised (adding a sort without testing it goes red), if two algorithms disagree on a field, or if any KEYS TYPED tag differs from CNX. KEYS TEXT IS THE LESSON: AMT, QTY and NOTE are also built with raw text keys and must read the pinned text order (9 after 100.25/100, leading spaces first) AND differ from CNX -- before the ruling that was IDX's only behaviour, measured the same day. IDX LOG OFF for the run; disposable IDXORC erased at both ends; mints no catalog row. Explicit-run until soaked.",
@@ -1531,6 +1869,24 @@ constexpr std::array<RegressionSpec, 135> kRegressionSpecs{{
         false,
         RegressionValidator::IdxAlgoV1,
         true    // compares/swaps print through cli::cmdout: routed channel
+    },
+    {
+        "IDXALGO_STABLE",
+        "idx_algo_stable_regression.dts",
+        "IDX SORT LAB, ONE GRADED SPEC PER ALGORITHM: STABLE (2026-12-13, B+tree lane step 2; switch names owner-agreed the same day). STABLE is std::stable_sort, the sort INDEX ON, SORT, CNX and native CDX actually use, so the lab can reproduce production order exactly rather than only std::sort's. Same three 5-row textbook inputs as IDXALGO_STD; IdxAlgoV1 grades the exact IDX SHOW order of all four tags. Counts depend on the compiler's library (libstdc++ and MSVC differ), so, as for STD, they are not graded. IDX LOG OFF for the duration. Disk, default slots, self-erasing; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::IdxAlgoV1,
+        true    // compares/swaps print through cli::cmdout: routed channel
+    },
+    {
+        "IDXALGO_BPTREE",
+        "idx_algo_bptree_regression.dts",
+        "IDX SORT LAB, ONE GRADED SPEC PER ALGORITHM: BPTREE (2026-12-13, B+tree lane step 2). Every key is inserted into the in-memory B+tree of include/xindex/bptree.hpp (the owner's 2025 adaptation, fixed in place in step 1) and the order is read off the leaf chain. ORDER 4, the smallest the tree allows, so five rows split one leaf and IDX SHOW <tag> TREE has two levels to print. The tree compares row positions through the lab's one counted comparison, so its counts are this tree's own and the same on every compiler: IdxAlgoV1 grades the exact order, the exact compares/swaps (swaps are 0: a tree moves entries, it does not swap them) and the height and split count from the 'tree' line. Same three 5-row textbook inputs as IDXALGO_STD. IDX LOG OFF for the duration. Disk, default slots, self-erasing; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::IdxAlgoV1,
+        true    // compares/swaps and the tree line print through cli::cmdout: routed channel
     },
     {
         "IDXRUNLOG",
@@ -1630,8 +1986,46 @@ constexpr std::array<RegressionSpec, 135> kRegressionSpecs{{
         false,
         RegressionValidator::SetVerboseSqlselV1,
         true    // SET VERBOSE replies are cli::cmdout lines
+    },
+    {
+        "FOR_DOLLAR_LIST",
+        "for_dollar_list_regression.dts",
+        "THE $ OPERATOR, UNKNOWN CHARACTERS, AND LIST'S CLAUSES (2026-12-15 PT, found by the HELP store rebuild; owner ruling: $ has the Visual FoxPro meaning). COUNT FOR \"implemented\" $ TEXT printed 0 over 494 matching HELP_LINE rows and LIST ALL FOR the same predicate printed every row: the expression lexer had no $ and returned an unknown character as END OF INPUT, so compile_where's leftover-text check passed on the bare string. LIST FIELDS TOPICKEY FOR TOPICKEY = \"DOT|PACK\" printed every row: LIST had no FIELDS clause and dropped the first unknown word with the rest of the line, FOR included. Now `a $ b` is AT(a, b) > 0 (case-sensitive; AT(\"\", x) is 0 as in VFP), any other unknown character refuses, and LIST takes FIELDS <list>, the dBASE form LIST <f1>, <f2>, and refuses a word it does not know. ForDollarListV1 grades six COUNT blocks (C1 is the discriminator: 1, the pre-fix build printed 0; C6 refuses '@'), four true markers ($ in LOCATE and ?, AT with an empty search string), and seven LIST blocks with the Cursor: line set aside (L1 is the discriminator: one column, two rows; the pre-fix build printed both columns and four rows). Negative control, cloud Linux 2026-12-15 on the pre-change build c50cc2c: every C block 0, M1/M2/M4 not .T., L1-L3 printed all four rows. Disposable SANDBOX FDLFIX erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::ForDollarListV1,
+        true    // COUNT's number and refusals are cli::cmdout lines
+    },
+    {
+        "COUNT_EVAL_REFUSE",
+        "count_eval_refuse_regression.dts",
+        "COUNT REFUSES A PREDICATE IT CANNOT EVALUATE (2026-12-15 PT, owner 'yes'). COUNT compiles its FOR and refuses one that does not compile, but it exempts predicates with a function call, which run on a per-row path the compiler does not model. A broken function predicate -- an unknown function, a wrong argument count, a character value where a logical is needed -- then failed on every row, cli::scan::collect_selected_recnos read each failure as 'no match', and COUNT printed a confident 0. The selector now counts rows it could not evaluate (SelectionResult::eval_error_rows, first message in eval_error) and COUNT refuses with that message instead of a number; eval_bool also stops reporting a character value AS its error text. CountEvalRefuseV1 grades E1-E3 (the discriminators: the pre-change build prints 0 for each), E4 and E5 (the counterweight: a working function predicate still counts, alone and with LIST, so refusing every function predicate goes red), and E6 (COUNT LIST refuses and prints no rows). Disposable SANDBOX CERFIX erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::CountEvalRefuseV1,
+        true    // COUNT's number and refusals are cli::cmdout lines
+    },
+    {
+        "WRITE_FOR_REFUSE",
+        "write_for_refuse_regression.dts",
+        "DELETE, RECALL AND REPLACE REFUSE A FOR THEY CANNOT USE, BEFORE ANY ROW CHANGES (owner ruling 2026-12-15 PT: 'pros win -- we don't have a legacy to protect'). After COUNT_EVAL_REFUSE the writing commands still had the hole: DELETE FOR and RECALL FOR read every row whose predicate could not be evaluated as a non-match and printed '0 deleted' / '0 recalled'; and REPLACE, which has no FOR or WHILE clause, took the whole tail as the value, so REPLACE TOPICKEY WITH \"X\" FOR <pred> STORED the text of the clause in the field. DELETE FOR and RECALL FOR now read SelectionResult::eval_error_rows after selection and before any write, and refuse with the first message; REPLACE refuses a FOR or WHILE word that stands outside quotes and parentheses. WriteForRefuseV1 grades six exact blocks and three true markers: W1/W3/W5 are the discriminators (each refusal followed by a reading that proves nothing changed: COUNT DELETED stays 0, then 1; the field keeps DOT|PACK), W2/W4 the counterweight (a working function FOR still deletes and recalls), M2 the quoted word FOR is still a value, W7/M3 WHILE refuses. Negative control, cloud Linux 2026-12-15 on the pre-change build: W1 '0 deleted', W3 '0 recalled', M1 and M3 .F. (the clause text was written). COPY has no FOR clause and already refuses one. Disposable SANDBOX WFRFIX erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::WriteForRefuseV1,
+        true    // DELETE/RECALL counts and the refusals are cli::cmdout lines
     }
 }};
+
+// THE COUNT ABOVE IS HAND-MAINTAINED, and two PRs that each add one spec
+// against the same base merge cleanly and leave it one short (2026-12-15:
+// PR 276 DESCRIBE_FIT + PR 281 TBLNAMELEN -> MSVC C2078 "too many
+// initializers" on development). Too MANY entries is that compile error.
+// Too FEW is silent -- the trailing slots are value-initialised to a spec
+// with no name -- so this assert turns it into a compile error too. When
+// you add a spec, bump the count; when two lanes do, the second merge fails
+// here or at C2078 instead of shipping an empty spec.
+static_assert(kRegressionSpecs.back().name != nullptr,
+              "kRegressionSpecs: the declared count is larger than the number of entries");
 
 std::string trim_copy(std::string s)
 {
@@ -3760,6 +4154,88 @@ bool validate_sqlsel_join_keyread(const std::string& transcript)
     return true;
 }
 
+// Comparison readiness round 1 (2026-12-15): T-field comparisons (OI-085),
+// EXISTS (SELECT 1) (OI-086), LIKE ESCAPE (OI-069), DDL SEED CSV (OI-087).
+bool validate_sqlsel_standard_sql(const std::string& transcript)
+{
+    static constexpr std::array<SqlselOraclePair, 18> pairs{{
+        {"DT-S01", "DT-O01", false}, {"DT-S02", "DT-O02", false}, {"DT-S03", "DT-O03", false},
+        {"DT-S04", "DT-O04", false}, {"DT-S05", "DT-O05", false}, {"DT-S06", "DT-O06", false},
+        {"DT-S07", "DT-O07", false}, {"DT-S08", "DT-O08", false}, {"DT-S09", "DT-O09", false},
+        {"DT-S10", "DT-O10", false}, {"DT-S11", "DT-O11", false}, {"DT-S12", "DT-O12", false},
+        {"DT-S13", "DT-O13", false}, {"DT-S14", "DT-O14", false}, {"DT-S15", "DT-O15", false},
+        {"DT-S16", "DT-O16", false}, {"DT-S17", "DT-O17", false}, {"DT-S18", "DT-O18", false},
+    }};
+    struct Exact { const char* fragment; std::size_t count; };
+    static constexpr std::array<Exact, 6> lines{{
+        {"DTS_T1_rejects_wrote_no_table:.T.", 1},
+        {"DTS_T2_seeded_rows_6:.T.", 1},
+        {"DDL CREATE DBF: REFUSED -- REJECTS is not supported", 1},
+        {"  seeded_rows = 6", 1},
+        {"cannot compare a date-time with 'yesterday'", 1},
+        {"'2005-02-30 00:00:00' is not a valid date-time", 1},
+    }};
+    for (const Exact& line : lines) {
+        const std::size_t got = transcript_count(transcript, line.fragment);
+        if (got != line.count) {
+            std::cout << "SQLSEL_STANDARD_SQL: FAIL -- expected " << line.count << " line(s) '"
+                      << line.fragment << "'; got " << got << ".\n";
+            return false;
+        }
+    }
+    if (!validate_sqlsel_oracle_rows(transcript, "SQLSEL_STANDARD_SQL", pairs)) return false;
+    std::cout << "SQLSEL_STANDARD_SQL: PASS -- 18/18 ordered row sets equal SQLite; 2 refusals; "
+                 "SEED CSV loaded 6 rows; REJECTS refused with nothing written.\n";
+    return true;
+}
+
+// Comparison readiness round 3 (2026-12-15 PT): joined rows filtered as they
+// are built, filtered probes, the read-once choice, and plain COUNT by block.
+bool validate_sqlsel_join_stream(const std::string& transcript)
+{
+    static constexpr std::array<SqlselOraclePair, 5> pairs{{
+        {"JS-S01", "JS-O01", false}, {"JS-S02", "JS-O02", false}, {"JS-S03", "JS-O03", false},
+        {"JS-S04", "JS-O04", false}, {"JS-S05", "JS-O05", false},
+    }};
+    struct Exact { const char* fragment; std::size_t count; };
+    static constexpr std::array<Exact, 3> lines{{
+        {"SQLSEL: WHERE pushdown -- l: 1466 of 2400 row(s) kept when the inner side was read once", 1},
+        {"SQLSEL: INNER JOIN access path -- CDX seek (inner=JSL, tag=K, probes=4, candidates=24).", 1},
+        {"JSC_T1_count_leaves_the_record:.T.", 1},
+    }};
+    for (const Exact& line : lines) {
+        const std::size_t got = transcript_count(transcript, line.fragment);
+        if (got != line.count) {
+            std::cout << "SQLSEL_JOIN_STREAM: FAIL -- expected " << line.count << " line(s) '"
+                      << line.fragment << "'; got " << got << ".\n";
+            return false;
+        }
+    }
+    static constexpr std::array<std::pair<const char*, const char*>, 3> counts{{
+        {"JSC-1", "997"}, {"JSC-2", "1000"}, {"JSC-3", "2400"},
+    }};
+    for (const auto& c : counts) {
+        std::vector<std::string> block;
+        std::string error;
+        if (!transcript_block(transcript, std::string(c.first) + "-BEGIN", std::string(c.first) + "-END", block, error)) {
+            std::cout << "SQLSEL_JOIN_STREAM: FAIL -- " << c.first << ": " << error << "\n";
+            return false;
+        }
+        bool seen = false;
+        for (const std::string& raw : block) {
+            if (clean_transcript_line(raw) == c.second) seen = true;
+        }
+        if (!seen) {
+            std::cout << "SQLSEL_JOIN_STREAM: FAIL -- " << c.first << " did not print COUNT " << c.second << ".\n";
+            return false;
+        }
+    }
+    if (!validate_sqlsel_oracle_rows(transcript, "SQLSEL_JOIN_STREAM", pairs)) return false;
+    std::cout << "SQLSEL_JOIN_STREAM: PASS -- 5/5 ordered row sets equal SQLite; inner side read once, "
+                 "filtered probes, COUNT 997/1000/2400.\n";
+    return true;
+}
+
 // TPC-H gaps round A (2026-12-11): SQL predicate words and aggregate forms.
 bool validate_sqlsel_predicates(const std::string& transcript)
 {
@@ -4942,7 +5418,7 @@ bool validate_odbc_driver(const std::string& transcript)
 // ---------------------------------------------------------------------------
 // MOODLERO (AIF-197, 2026-12-12) -- the MOODLE read-only regression.
 //
-// The runner (moodlero_unmeasured_reason / MoodleTestSiteBracket below) decides
+// The runner (lms_unmeasured_reason / LmsTestSiteBracket below) decides
 // whether the spec can be measured at all and prepares the run; this grades the
 // transcript. Graded, in order: the pre-clear sentinel (the tables were deleted
 // before THIS run), the three no-network refusals, PROBE and PULL 5 of 5, then
@@ -5004,6 +5480,70 @@ bool validate_moodle_readonly(const std::string& transcript)
         return false;
     }
     std::cout << "MOODLERO: PASS -- refusals, PROBE, PULL and the table read-back all held.\n";
+    return true;
+}
+
+// CANVASRO (AIF-198, 2026-12-13) -- the CANVAS read-only regression. Same shape
+// as MOODLERO: pre-clear sentinel, three no-network refusals, PROBE and PULL 6
+// of 6, then every CNVRO_ marker, missing counted apart from red. Only values
+// the fixture server and the seeded canvas-lms sandbox share are graded.
+constexpr const char* kCanvasRoMarkers[] = {
+    "CNVRO_G0_reached",
+    "CNVRO_T1_site_one_row",
+    "CNVRO_T2_site_user",
+    "CNVRO_T3_course_cnv101",
+    "CNVRO_T4_course_score",
+    "CNVRO_T5_assign_lab1",
+    "CNVRO_T6_assign_points100",
+    "CNVRO_T7_grade_lab1",
+    "CNVRO_T8_grade_875",
+    "CNVRO_T9_grade_site",
+    "CNVRO_G1_finished",
+};
+
+bool validate_canvas_readonly(const std::string& transcript)
+{
+    if (transcript.find("CANVASRO pre-clear -- the old CNV tables are gone") == std::string::npos) {
+        std::cout << "CANVASRO: FAIL -- the pre-clear sentinel is absent, so tables on disk "
+                     "cannot be attributed to THIS run and are not graded.\n";
+        return false;
+    }
+    struct Want { const char* text; const char* what; };
+    const Want wants[] = {
+        {"CALL: refused 'access_token'", "the access_token CALL refusal"},
+        {"SITE: only https sites are accepted", "the plain-http non-loopback SITE refusal"},
+        {"TOKEN SET: refused -- a token typed on the command line", "the inline TOKEN SET refusal"},
+        {"PROBE: signed in as", "a PROBE answer from the site"},
+        {"PULL: 6 of 6 step(s) done", "PULL finishing all 6 steps"},
+    };
+    int failed = 0;
+    for (const auto& w : wants) {
+        if (transcript.find(w.text) == std::string::npos) {
+            std::cout << "CANVASRO: FAIL -- no line for " << w.what << " (wanted: " << w.text << ")\n";
+            ++failed;
+        }
+    }
+    int green = 0, red = 0, missing = 0;
+    for (const char* m : kCanvasRoMarkers) {
+        const std::string t = std::string(m) + ":.T.";
+        const std::string f = std::string(m) + ":.F.";
+        if (transcript.find(t) != std::string::npos) { ++green; continue; }
+        if (transcript.find(f) != std::string::npos) {
+            ++red;
+            std::cout << "CANVASRO: RED     " << m << "\n";
+        } else {
+            ++missing;
+            std::cout << "CANVASRO: MISSING " << m << " (an error printed nothing)\n";
+        }
+    }
+    const int total = static_cast<int>(sizeof(kCanvasRoMarkers) / sizeof(kCanvasRoMarkers[0]));
+    std::cout << "CANVASRO: markers " << green << " of " << total << " green, " << red
+              << " red, " << missing << " missing; " << failed << " required line(s) absent.\n";
+    if (failed || red || missing) {
+        std::cout << "CANVASRO: FAIL\n";
+        return false;
+    }
+    std::cout << "CANVASRO: PASS -- refusals, PROBE, PULL and the table read-back all held.\n";
     return true;
 }
 
@@ -5927,6 +6467,21 @@ bool validate_workspace_markers(const RegressionSpec& spec,
         }};
         return validate_true_marker_contract(transcript, spec.name, "WS_", kExpected);
     }
+    if (name == "DTSCHEMA_READ") {
+        static constexpr std::array<const char*, 10> kExpected = {{
+            "DTR_T1_legacy_v1_loads",
+            "DTR_T2_legacy_v2_loads",
+            "DTR_T3_legacy_v3_loads",
+            "DTR_T4_spelled_v2_loads",
+            "DTR_T5_v4_definition_loads",
+            "DTR_T6_v4_session_loads_unknown_field_ignored",
+            "DTR_T7_legacy_v4_refused",
+            "DTR_T8_v5_refused",
+            "DTR_T9_v4_without_kind_refused",
+            "DTR_T10_v4_unknown_kind_refused"
+        }};
+        return validate_true_marker_contract(transcript, spec.name, "DTR_", kExpected);
+    }
     if (name == "WSMULTI") {
         static constexpr std::array<const char*, 11> kExpected = {{
             "WSM_G0_default_sentinel",
@@ -6729,6 +7284,193 @@ bool validate_scope_nav(const RegressionSpec& spec, const std::string& transcrip
     return true;
 }
 
+// FOR_DOLLAR_LIST (2026-12-15 PT): the $ operator, unknown characters refuse,
+// LIST FIELDS and LIST's refusal of words it does not know.
+//
+// A LIST block ends with the `Cursor:` status line, which names the work area
+// and is not what this spec is about, so it is set aside before the exact
+// comparison; every other line, the header included, must match. The header
+// is what proves the projection: rows alone cannot tell one column from two.
+template <std::size_t N>
+bool require_list_block(const std::string& transcript,
+                        const char* marker,
+                        const std::array<const char*, N>& expected)
+{
+    std::vector<std::string> raw;
+    std::string error;
+    if (!transcript_block(transcript, std::string(marker) + "-BEGIN",
+                          std::string(marker) + "-END", raw, error)) {
+        std::cout << "FOR_DOLLAR_LIST: FAIL -- " << error << "\n";
+        return false;
+    }
+    std::vector<std::string> actual;
+    for (auto& l : raw) {
+        if (l.rfind("Cursor:", 0) != 0) actual.push_back(std::move(l));
+    }
+    if (actual.size() != expected.size()) {
+        std::cout << "FOR_DOLLAR_LIST: FAIL -- " << marker << " expected "
+                  << expected.size() << " line(s), got " << actual.size() << "\n";
+        for (const auto& l : actual) std::cout << "  got: " << l << "\n";
+        return false;
+    }
+    for (std::size_t i = 0; i < N; ++i) {
+        if (actual[i] != expected[i]) {
+            std::cout << "FOR_DOLLAR_LIST: FAIL -- " << marker << " line " << (i + 1)
+                      << " mismatch\n  expected: " << expected[i]
+                      << "\n  actual  : " << actual[i] << "\n";
+            return false;
+        }
+    }
+    return true;
+}
+
+bool validate_for_dollar_list(const RegressionSpec& spec, const std::string& transcript)
+{
+    const char* L = "FOR_DOLLAR_LIST";
+    static constexpr std::array<const char*, 1> c1{{"1"}};
+    static constexpr std::array<const char*, 1> c2{{"2"}};
+    static constexpr std::array<const char*, 1> c3{{"0"}};
+    static constexpr std::array<const char*, 1> c4{{"3"}};
+    static constexpr std::array<const char*, 1> c5{{"1"}};
+    static constexpr std::array<const char*, 1> c6{{
+        "COUNT FOR error: unexpected character '@' in expression - refusing."}};
+    if (!require_exact_transcript_block(transcript, L, "FDL-C1", c1) ||
+        !require_exact_transcript_block(transcript, L, "FDL-C2", c2) ||
+        !require_exact_transcript_block(transcript, L, "FDL-C3", c3) ||
+        !require_exact_transcript_block(transcript, L, "FDL-C4", c4) ||
+        !require_exact_transcript_block(transcript, L, "FDL-C5", c5) ||
+        !require_exact_transcript_block(transcript, L, "FDL-C6", c6)) {
+        return false;
+    }
+
+    static constexpr std::array<const char*, 4> kMarkers = {{
+        "FDL_M1_locate_dollar_is_case_sensitive",
+        "FDL_M2_dollar_in_print",
+        "FDL_M3_dollar_absent",
+        "FDL_M4_at_empty_is_zero"
+    }};
+    if (!validate_true_marker_contract(transcript, spec.name, "FDL_", kMarkers)) {
+        return false;
+    }
+
+    static constexpr std::array<const char*, 3> l0{{
+        "TOPICKEY     TXT",
+        "1 DOT|PACK     PACK is implemented here",
+        "1 record(s) listed."}};
+    static constexpr std::array<const char*, 4> l1{{
+        "TOPICKEY",
+        "1 DOT|PACK",
+        "3 DOT|PACK",
+        "2 record(s) listed."}};
+    static constexpr std::array<const char*, 3> l2{{
+        "TXT                            TOPICKEY",
+        "4 not yet                        DOT|COUNT",
+        "1 record(s) listed."}};
+    static constexpr std::array<const char*, 1> l3{{
+        "LIST: unrecognized word: 'NOSUCH' (not a LIST clause or a field of this table) - refusing. See LIST USAGE."}};
+    static constexpr std::array<const char*, 1> l4{{
+        "LIST FIELDS: unknown field 'NOSUCH' - refusing."}};
+    static constexpr std::array<const char*, 1> l5{{
+        "LIST: WHILE is not supported yet; use FOR: 'WHILE' - refusing. See LIST USAGE."}};
+    static constexpr std::array<const char*, 1> l6{{
+        "; LIST FOR error: unexpected character '@' in expression - refusing."}};
+    if (!require_list_block(transcript, "FDL-L0", l0) ||
+        !require_list_block(transcript, "FDL-L1", l1) ||
+        !require_list_block(transcript, "FDL-L2", l2) ||
+        !require_list_block(transcript, "FDL-L3", l3) ||
+        !require_list_block(transcript, "FDL-L4", l4) ||
+        !require_list_block(transcript, "FDL-L5", l5) ||
+        !require_list_block(transcript, "FDL-L6", l6)) {
+        return false;
+    }
+
+    std::cout << "FOR_DOLLAR_LIST: PASS -- $ counts and lists the VFP way (6/6 COUNT\n"
+                 "  blocks, 4/4 markers), an unknown character refuses, LIST FIELDS and\n"
+                 "  LIST <f1>, <f2> project with FOR applied, and LIST refuses unknown words.\n";
+    return true;
+}
+
+// COUNT_EVAL_REFUSE (2026-12-15 PT): a predicate COUNT cannot evaluate refuses.
+bool validate_count_eval_refuse(const std::string& transcript)
+{
+    const char* L = "COUNT_EVAL_REFUSE";
+    static constexpr std::array<const char*, 1> e1{{
+        "COUNT FOR error: unknown function 'NOSUCHFN' (3 row(s) could not be evaluated) - refusing."}};
+    static constexpr std::array<const char*, 1> e2{{
+        "COUNT FOR error: LEFT() received the wrong number of arguments (3 row(s) could not be evaluated) - refusing."}};
+    static constexpr std::array<const char*, 1> e3{{
+        "COUNT FOR error: FOR/WHILE must evaluate to logical/boolean (or numeric truthy); got a character value (3 row(s) could not be evaluated) - refusing."}};
+    static constexpr std::array<const char*, 1> e4{{"1"}};
+    if (!require_exact_transcript_block(transcript, L, "CER-E1", e1) ||
+        !require_exact_transcript_block(transcript, L, "CER-E2", e2) ||
+        !require_exact_transcript_block(transcript, L, "CER-E3", e3) ||
+        !require_exact_transcript_block(transcript, L, "CER-E4", e4) ||
+        !require_exact_transcript_block(transcript, L, "CER-E6", e1)) {
+        return false;
+    }
+
+    // E5: COUNT LIST over a working function predicate. The row lines name
+    // the fields the predicate mentions, and that rendering is not what this
+    // spec is about, so only the record numbers and the count are graded.
+    std::vector<std::string> e5;
+    std::string error;
+    if (!transcript_block(transcript, "CER-E5-BEGIN", "CER-E5-END", e5, error)) {
+        std::cout << L << ": FAIL -- " << error << "\n";
+        return false;
+    }
+    if (e5.size() != 3 || e5[0].rfind("[rec 1]", 0) != 0 ||
+        e5[1].rfind("[rec 3]", 0) != 0 || e5[2] != "2") {
+        std::cout << L << ": FAIL -- CER-E5 expected rows [rec 1], [rec 3] and the count 2, got "
+                  << e5.size() << " line(s)\n";
+        for (const auto& l : e5) std::cout << "  got: " << l << "\n";
+        return false;
+    }
+
+    std::cout << "COUNT_EVAL_REFUSE: PASS -- an unknown function, a wrong argument count and a\n"
+                 "  character-valued predicate each refuse with their own message; a working\n"
+                 "  function predicate still counts, alone and with LIST.\n";
+    return true;
+}
+
+// WRITE_FOR_REFUSE (2026-12-15 PT): DELETE/RECALL/REPLACE refuse a FOR they
+// cannot use, before any row changes.
+bool validate_write_for_refuse(const RegressionSpec& spec, const std::string& transcript)
+{
+    const char* L = "WRITE_FOR_REFUSE";
+    static constexpr std::array<const char*, 2> w1{{
+        "DELETE FOR error: unknown function 'NOSUCHFN' (3 row(s) could not be evaluated) - refusing; nothing was deleted.",
+        "0"}};
+    static constexpr std::array<const char*, 2> w2{{"1 deleted", "1"}};
+    static constexpr std::array<const char*, 2> w3{{
+        "RECALL FOR error: unknown function 'NOSUCHFN' (1 row(s) could not be evaluated) - refusing; nothing was recalled.",
+        "1"}};
+    static constexpr std::array<const char*, 2> w4{{"1 recalled", "0"}};
+    static constexpr std::array<const char*, 1> w5{{
+        "REPLACE: FOR is not supported in REPLACE yet - refusing; nothing was written."}};
+    static constexpr std::array<const char*, 1> w7{{
+        "REPLACE: WHILE is not supported in REPLACE yet - refusing; nothing was written."}};
+    if (!require_exact_transcript_block(transcript, L, "WFR-W1", w1) ||
+        !require_exact_transcript_block(transcript, L, "WFR-W2", w2) ||
+        !require_exact_transcript_block(transcript, L, "WFR-W3", w3) ||
+        !require_exact_transcript_block(transcript, L, "WFR-W4", w4) ||
+        !require_exact_transcript_block(transcript, L, "WFR-W5", w5) ||
+        !require_exact_transcript_block(transcript, L, "WFR-W7", w7)) {
+        return false;
+    }
+    static constexpr std::array<const char*, 3> kMarkers = {{
+        "WFR_M1_replace_for_wrote_nothing",
+        "WFR_M2_quoted_for_is_a_value",
+        "WFR_M3_replace_while_wrote_nothing"
+    }};
+    if (!validate_true_marker_contract(transcript, spec.name, "WFR_", kMarkers)) {
+        return false;
+    }
+    std::cout << "WRITE_FOR_REFUSE: PASS -- DELETE FOR and RECALL FOR refuse an unevaluable\n"
+                 "  predicate and change nothing, working FORs still write, REPLACE refuses FOR\n"
+                 "  and WHILE without writing, and a quoted FOR is still a value.\n";
+    return true;
+}
+
 // DOTSCRIPT_OUT (2026-12-06): OUT writes both channels, in order.
 std::string slurp_capture_file(const std::filesystem::path& path);
 
@@ -6932,6 +7674,290 @@ bool validate_cnx_addtag(const std::string& transcript)
         "CA_T7_third_tag_builds_top_is_AUSTIN"
     }};
     return validate_true_marker_contract(transcript, "CNX_ADDTAG", "CA_", kExpected);
+}
+
+// 2026-12-13, B+tree reuse step 3: SET INDEXENGINE SORTED and BPTREE must give
+// ONE order, edit for edit, and the tree must agree with a REBUILD. The walk
+// lines are CE|<table>|<phase>|<L|A>|<RID>; the oracle is the engine itself
+// (REBUILD, and the other engine), so nothing here restates the sort rules.
+bool validate_cnx_engine(const std::string& transcript)
+{
+    using Walk = std::vector<long>;
+    std::map<std::string, Walk> walks;   // "CEXS|P1|L" -> RIDs in order
+    bool saw_sorted = false;
+    bool saw_bptree = false;
+
+    std::istringstream in(transcript);
+    std::string line;
+    while (std::getline(in, line)) {
+        line = clean_transcript_line(std::move(line));
+        if (line.find("INDEXENGINE: SORTED") != std::string::npos) saw_sorted = true;
+        if (line.find("INDEXENGINE: BPTREE") != std::string::npos) saw_bptree = true;
+        if (line.rfind("CE|", 0) != 0) continue;
+        const std::size_t last = line.rfind('|');
+        if (last == std::string::npos || last < 3) continue;
+        const std::string key = line.substr(3, last - 3);
+        try {
+            walks[key].push_back(std::stol(line.substr(last + 1)));
+        } catch (...) {
+            std::cout << "CNXENGINE: unreadable walk line: " << line << "\n";
+            return false;
+        }
+    }
+
+    bool ok = true;
+    auto fail = [&](const std::string& why) {
+        std::cout << "CNXENGINE: " << why << "\n";
+        ok = false;
+    };
+    auto get = [&](const std::string& k) -> const Walk* {
+        auto it = walks.find(k);
+        return it == walks.end() ? nullptr : &it->second;
+    };
+
+    if (!saw_sorted) fail("no INDEXENGINE: SORTED line");
+    if (!saw_bptree) fail("no INDEXENGINE: BPTREE line");
+
+    // Rows walked per phase: 24 built, 6 appended, 4 deleted.
+    const std::array<std::pair<const char*, std::size_t>, 6> phases = {{
+        {"P0", 24}, {"P1", 24}, {"P2", 30}, {"P3", 30}, {"P4", 30}, {"P5", 26}
+    }};
+    for (const char* tag : {"L", "A"}) {
+        for (const auto& ph : phases) {
+            const std::string ks = std::string("CEXS|") + ph.first + "|" + tag;
+            const std::string kb = std::string("CEXB|") + ph.first + "|" + tag;
+            const Walk* ws = get(ks);
+            const Walk* wb = get(kb);
+            if (!ws || ws->size() != ph.second) { fail(ks + " did not walk " + std::to_string(ph.second) + " rows"); continue; }
+            if (!wb || wb->size() != ph.second) { fail(kb + " did not walk " + std::to_string(ph.second) + " rows"); continue; }
+            if (*ws != *wb) fail(std::string(ph.first) + " " + tag + ": SORTED and BPTREE disagree");
+        }
+        for (const char* t : {"CEXS", "CEXB"}) {
+            const std::string b = std::string(t) + "|";
+            const Walk* p0 = get(b + "P0|" + tag);
+            const Walk* p1 = get(b + "P1|" + tag);
+            const Walk* p2 = get(b + "P2|" + tag);
+            const Walk* p3 = get(b + "P3|" + tag);
+            const Walk* p4 = get(b + "P4|" + tag);
+            if (!p0 || !p1 || !p2 || !p3 || !p4) continue;   // reported above
+            if (*p0 == *p1) fail(b + tag + ": P1 equals P0, the edits moved nothing");
+            if (*p2 != *p3) fail(b + tag + ": the order did not survive CLOSE and reopen");
+            if (*p3 != *p4) fail(b + tag + ": a REBUILD disagrees with the maintained order");
+        }
+        const Walk* b5 = get(std::string("CEXB|P5|") + tag);
+        const Walk* b6 = get(std::string("CEXB|P6|") + tag);
+        if (!b6) fail(std::string("CEXB|P6|") + tag + " missing");
+        else if (b5 && *b5 != *b6) fail(std::string("CEXB ") + tag + ": leaving BPTREE changed the order");
+    }
+
+    static constexpr std::array<const char*, 4> kExpected = {{
+        "CE_SORTED_T1_seek_after_edits_finds_AAAAA",
+        "CE_SORTED_T2_seek_miss_not_found",
+        "CE_BPTREE_T1_seek_after_edits_finds_AAAAA",
+        "CE_BPTREE_T2_seek_miss_not_found"
+    }};
+    if (!validate_true_marker_contract(transcript, "CNXENGINE", "CE_", kExpected)) ok = false;
+    return ok;
+}
+
+// 2026-12-13, ruling B-k: INDEXBENCH logs its rows. Timings are not graded.
+// 2026-12-15, BUILDLMDB speed round: the bulk builder must write exactly the
+// bytes the row-by-row builder writes. The script dumps each DBI twice between
+// "BLB-DUMP <TABLE>.<TAG> BULK|ROWWISE" and "BLB-DUMP-END"; only the key/value
+// lines and the record count are compared (the env path differs on purpose).
+bool validate_buildlmdb_bulk(const std::string& transcript)
+{
+    static const std::array<const char*, 11> kExpected = {{
+        "BLBA.ID", "BLBA.NAME", "BLBA.AMT", "BLBA.QTY", "BLBA.BORN", "BLBA.PRICE",
+        "BLBA.RATE", "BLBA.CODE", "BLBM.K", "BLBM.S", "BLBE.ID"
+    }};
+    std::map<std::string, std::vector<std::string>> dumps;   // "BLBA.ID BULK" -> lines
+    bool saw_grown = false, saw_grown_done = false, saw_incomplete = false, saw_refusal = false;
+    std::istringstream in(transcript);
+    std::string line, open_key;
+    while (std::getline(in, line)) {
+        line = clean_transcript_line(std::move(line));
+        if (line.find("map grown to") != std::string::npos) saw_grown = true;
+        if (saw_grown && line.find("done OK=1 of 1 tags rebuilt.") != std::string::npos) saw_grown_done = true;
+        if (line.find("INCOMPLETE: OK=0 of 1 tags; not built: BIG") != std::string::npos) saw_incomplete = true;
+        if (saw_incomplete && line.find("needs a rebuild") != std::string::npos) saw_refusal = true;
+        if (line.rfind("BLB-DUMP-END", 0) == 0) { open_key.clear(); continue; }
+        if (line.rfind("BLB-DUMP ", 0) == 0) { open_key = line.substr(9); dumps[open_key]; continue; }
+        if (open_key.empty()) continue;
+        if (line.rfind("key.", 0) == 0 || line.rfind("val.", 0) == 0 || line.rfind("Scanned:", 0) == 0)
+            dumps[open_key].push_back(line);
+    }
+    bool ok = true;
+    auto fail = [&](const std::string& why) { std::cout << "BUILDLMDB_BULK: " << why << "\n"; ok = false; };
+    for (const char* k : kExpected) {
+        const std::string b = std::string(k) + " BULK", r = std::string(k) + " ROWWISE";
+        auto ib = dumps.find(b), ir = dumps.find(r);
+        if (ib == dumps.end() || ir == dumps.end()) { fail(std::string(k) + " was not dumped both ways"); continue; }
+        if (ib->second.empty() || ib->second.back().rfind("Scanned:", 0) != 0) { fail(b + " has no record count"); continue; }
+        if (ib->second != ir->second) {
+            std::size_t i = 0;
+            while (i < ib->second.size() && i < ir->second.size() && ib->second[i] == ir->second[i]) ++i;
+            fail(std::string(k) + ": bulk and row-by-row differ at line " + std::to_string(i + 1) + ": '" +
+                 (i < ib->second.size() ? ib->second[i] : "<end>") + "' vs '" +
+                 (i < ir->second.size() ? ir->second[i] : "<end>") + "'");
+        }
+    }
+    if (!saw_grown) fail("no 'map grown' line for BLBG at MAPSIZE 8M");
+    if (!saw_grown_done) fail("BLBG did not finish 'done OK=1 of 1 tags rebuilt.' after growing");
+    if (!saw_incomplete) fail("the row-by-row BLBG build at 8M did not report INCOMPLETE");
+    if (!saw_refusal) fail("after the INCOMPLETE build SET ORDER did not refuse with the needs-rebuild message");
+    static constexpr std::array<const char*, 3> kMarkers = {{
+        "BLB_A1_deleted_rows_not_indexed", "BLB_M1_bulk_order_top_is_lowest_k", "BLB_G1_rebuild_clears_the_mark"
+    }};
+    if (!validate_true_marker_contract(transcript, "BUILDLMDB_BULK", "BLB_", kMarkers)) ok = false;
+    if (ok) std::cout << "BUILDLMDB_BULK: " << kExpected.size() << " DBIs identical both ways; growth, INCOMPLETE and the mark read back\n";
+    return ok;
+}
+
+// 2026-12-15 PT, OI-076: a full index map grows on the write path. The 80%
+// warning must appear once and BEFORE the growth line (it warns ahead of the
+// full map, not after it); the growth line exactly once. The "Appended" lines
+// go to the routed channel, so this std::cout capture orders by the LMDB lines.
+bool validate_lmdb_map_growth(const std::string& transcript)
+{
+    int warn80 = 0, grown = 0;
+    bool warned_before_growth = false;
+    std::istringstream in(transcript);
+    std::string line;
+    while (std::getline(in, line)) {
+        line = clean_transcript_line(std::move(line));
+        if (line.find("LMDB: index map 80% used (") != std::string::npos) {
+            if (grown == 0) warned_before_growth = true;
+            ++warn80;
+        }
+        if (line.find("LMDB: index map full during index write (") != std::string::npos &&
+            line.find("grown 8 MiB -> 16 MiB.") != std::string::npos) ++grown;
+    }
+    bool ok = true;
+    auto fail = [&](const std::string& why) { std::cout << "LMDB_MAP_GROWTH: " << why << "\n"; ok = false; };
+    if (warn80 != 1) fail("expected one 80% warning, saw " + std::to_string(warn80));
+    else if (!warned_before_growth) fail("the 80% warning came after the map was already full");
+    if (grown != 1) fail("expected one 'grown 8 MiB -> 16 MiB' line, saw " + std::to_string(grown));
+    static constexpr std::array<const char*, 5> kMarkers = {{
+        "LMG_T1_every_row_landed",
+        "LMG_T2_ordered_walk_starts_at_1",
+        "LMG_T3_ordered_walk_ends_at_40200",
+        "LMG_T4_seek_after_reopen_finds_40200",
+        "LMG_T5_replaced_key_sorts_last"
+    }};
+    if (!validate_true_marker_contract(transcript, "LMDB_MAP_GROWTH", "LMG_", kMarkers)) ok = false;
+    if (ok) std::cout << "LMDB_MAP_GROWTH: 80% warned once, map grown 8 -> 16 MiB once, 40,200 rows indexed, tag current after reopen\n";
+    return ok;
+}
+
+// RELSEEK (2026-12-15 PT): the keyed relation hop gives the scan's answer.
+bool validate_rel_seek(const std::string& transcript)
+{
+    bool ok = true;
+    auto fail = [&](const std::string& why) { std::cout << "RELSEEK: FAIL -- " << why << "\n"; ok = false; };
+
+    std::vector<std::string> on_block, off_block, status;
+    int in_block = 0;   // 1 ON, 2 OFF
+    std::istringstream in(transcript);
+    std::string line;
+    while (std::getline(in, line)) {
+        line = clean_transcript_line(std::move(line));
+        if (line == "RSK-ENUM-ON-BEGIN") { in_block = 1; continue; }
+        if (line == "RSK-ENUM-OFF-BEGIN") { in_block = 2; continue; }
+        if (line == "RSK-ENUM-ON-END" || line == "RSK-ENUM-OFF-END") { in_block = 0; continue; }
+        if (in_block == 1) on_block.push_back(line);
+        else if (in_block == 2) off_block.push_back(line);
+        if (line.rfind("REL: hops since REL SEEK ON|OFF: seeked ", 0) == 0) status.push_back(line);
+    }
+    if (on_block.empty()) fail("the REL ENUM block under SEEK ON is empty");
+    if (on_block != off_block) {
+        fail("REL ENUM under SEEK ON differs from SEEK OFF (" + std::to_string(on_block.size())
+             + " vs " + std::to_string(off_block.size()) + " line(s))");
+        const std::size_t n = std::max(on_block.size(), off_block.size());
+        for (std::size_t i = 0; i < n; ++i) {
+            const std::string a = i < on_block.size() ? on_block[i] : "(none)";
+            const std::string b = i < off_block.size() ? off_block[i] : "(none)";
+            if (a != b) { std::cout << "  line " << (i + 1) << " ON : " << a << "\n            OFF: " << b << "\n"; break; }
+        }
+    }
+
+    // STATUS order in the script: lookups ON, lookups OFF, enum ON, two-field ON,
+    // character key ON (seeks since the 2026-12-15 ruling), a character tag with
+    // a leading-blank value ON (must scan), below-MIN ON.
+    auto parse = [](const std::string& s, unsigned long long& seeked, unsigned long long& fallbacks) {
+        seeked = fallbacks = 0;
+        const auto a = s.find("seeked ");
+        const auto b = s.find("after a seek ");
+        if (a == std::string::npos || b == std::string::npos) return false;
+        seeked = std::strtoull(s.c_str() + a + 7, nullptr, 10);
+        fallbacks = std::strtoull(s.c_str() + b + 13, nullptr, 10);
+        return true;
+    };
+    static constexpr std::array<int, 7> kWantSeek = {{1, 0, 1, 1, 1, 0, 0}};  // 1 = seeked > 0, 0 = none
+    static constexpr std::array<const char*, 7> kArm = {{"lookups ON", "lookups OFF", "REL ENUM ON",
+                                                         "two-field ON", "character key ON",
+                                                         "leading-blank character tag ON", "below MIN"}};
+    if (status.size() != kWantSeek.size()) {
+        fail("expected " + std::to_string(kWantSeek.size()) + " REL SEEK STATUS line(s), saw "
+             + std::to_string(status.size()));
+    } else {
+        for (std::size_t i = 0; i < status.size(); ++i) {
+            unsigned long long s = 0, f = 0;
+            if (!parse(status[i], s, f)) { fail(std::string("unreadable STATUS line for ") + kArm[i]); continue; }
+            if (f != 0) fail(std::string(kArm[i]) + ": " + std::to_string(f) + " seek(s) fell back to the scan");
+            if (kWantSeek[i] == 1 && s == 0) fail(std::string(kArm[i]) + ": no hop seeked");
+            if (kWantSeek[i] == 0 && s != 0) fail(std::string(kArm[i]) + ": " + std::to_string(s) + " hop(s) seeked, expected none");
+        }
+    }
+
+    static constexpr std::array<const char*, 11> kMarkers = {{
+        "RSK_T1_lookup_skips_deleted_copy",
+        "RSK_T2_lookup_all_deleted_goes_top",
+        "RSK_T3_lookup_absent_goes_top",
+        "RSK_T4_lookup_first_copy_by_record",
+        "RSK_T5_blank_key_same_answer",
+        "RSK_T6_char_parent_numeric_child",
+        "RSK_T7_two_field_relation",
+        "RSK_T8_char_key_seeked_same_answer",
+        "RSK_T8B_leading_blank_tag_scanned_same_answer",
+        "RSK_T9_below_min_scanned_same_answer",
+        "RSK_T10_child_erased_after_keyed_hops"
+    }};
+    if (!validate_true_marker_contract(transcript, "RELSEEK", "RSK_", kMarkers)) ok = false;
+    if (ok) {
+        std::cout << "RELSEEK: PASS -- eleven markers, REL ENUM identical under SEEK ON and OFF ("
+                  << on_block.size() << " line(s)), keyed arms seeked with no fallback, scan arms seeked nothing\n";
+    }
+    return ok;
+}
+
+bool validate_index_bench(const std::string& transcript)
+{
+    static constexpr std::array<const char*, 6> kExpected = {{
+        "IB_T1_36_rows_landed",
+        "IB_T2_bptree_row_has_height",
+        "IB_T3_sorted_row_has_no_tree",
+        "IB_T4_a_losing_row_has_a_note",
+        "IB_T5_scan_row_at_2_workers",
+        "IB_T6_storage_is_RAM"
+    }};
+    bool ok = validate_true_marker_contract(transcript, "INDEXBENCH", "IB_", kExpected);
+    if (transcript.find("INDEXBENCH: 36 row(s) written") == std::string::npos) {
+        std::cout << "INDEXBENCH: the run did not report 36 rows written\n";
+        ok = false;
+    }
+    if (transcript.find("INDEXBENCH: stopped") != std::string::npos) {
+        std::cout << "INDEXBENCH: the run stopped early\n";
+        ok = false;
+    }
+    const std::size_t end = transcript.find("INDEXBENCH-REGRESSION-END");
+    const std::size_t restored = transcript.rfind("INDEXENGINE: SORTED", end);
+    if (end == std::string::npos || restored == std::string::npos ||
+        restored < transcript.find("row(s) written")) {
+        std::cout << "INDEXBENCH: SET INDEXENGINE was not shown restored to SORTED\n";
+        ok = false;
+    }
+    return ok;
 }
 
 // AIF-184: field rules per database. One grader, one marker list per spec.
@@ -7192,6 +8218,546 @@ bool validate_cnx_seek(const std::string& transcript)
     return true;
 }
 
+bool validate_importsql_csv_quoted(const std::string& transcript)
+{
+    static constexpr std::array<const char*, 9> kT8 = {{
+        "IMPORTSQL command invoked",
+        "Mode: SCHEMA",
+        "File: importsql_csv_quoted.csv",
+        "Delimiter: COMMA",
+        "Proposed DBF Schema",
+        "ID  N(1,0)",
+        "CUSTOMER_NAME  C(13)",
+        "NOTES  M",
+        "SCHEMA: OK"
+    }};
+    static constexpr std::array<const char*, 7> kMarkers = {{
+        "IQ_T1_three_rows",
+        "IQ_T2_embedded_comma",
+        "IQ_T3_line_break_memo",
+        "IQ_T4_doubled_quote",
+        "IQ_T5_plain_memo_stored",
+        "IQ_T6_empty_quoted_blank",
+        "IQ_T7_pipe_quote_is_data"
+    }};
+    if (!validate_true_marker_contract(transcript, "IMPORTSQL_CSV", "IQ_", kMarkers) ||
+        !require_exact_transcript_block(transcript, "IMPORTSQL_CSV", "IQ-T8", kT8)) {
+        return false;
+    }
+    std::cout << "IMPORTSQL_CSV: PASS -- DELIM COMMA reads quoted cells, doubled quotes, "
+                 "embedded commas and line breaks; memo cells are stored as memo text; PIPE "
+                 "keeps a quote as data; SCHEMA proposes M for a line-break column "
+                 "(1 exact block, 7 markers).\n";
+    return true;
+}
+
+// Every expected line must appear in the block, in any order. Used where the
+// block also holds machine-specific paths that an exact block cannot pin.
+template <std::size_t N>
+bool require_lines_in_transcript_block(const std::string& transcript,
+                                       const char* label,
+                                       const char* marker,
+                                       const std::array<const char*, N>& required)
+{
+    std::vector<std::string> actual;
+    std::string error;
+    if (!transcript_block(transcript, std::string(marker) + "-BEGIN",
+                          std::string(marker) + "-END", actual, error)) {
+        std::cout << label << ": FAIL -- " << error << "\n";
+        return false;
+    }
+    for (const char* want : required) {
+        if (std::find(actual.begin(), actual.end(), std::string(want)) == actual.end()) {
+            std::cout << label << ": FAIL -- " << marker << " is missing the line\n"
+                      << "  expected: " << want << "\n";
+            return false;
+        }
+    }
+    return true;
+}
+
+bool validate_ddl_seed_csv(const std::string& transcript)
+{
+    static constexpr std::array<const char*, 5> kT1 = {{
+        "IMPORT: OK",
+        "DDL CREATE DBF: OK",
+        "seeded_rows = 2",
+        "source_bytes = 84",
+        "source_sha256 = a20e2bd12738f640568a5ec65f4b089021ec11e46fcf527a77837f53e9e43df8"
+    }};
+    static constexpr std::array<const char*, 2> kT6 = {{
+        "IMPORT: REFUSED",
+        "DDL CREATE DBF: SEED CSV import did not finish (IMPORT: OK not reached); the new table was removed."
+    }};
+    static constexpr std::array<const char*, 4> kT8 = {{
+        "DDL VALIDATE: FAILED",
+        "errors    = 2",
+        "- $.fields[0].source_name: expected string, got integer",
+        "- $.fields[1].source_name: must not be empty when supplied"
+    }};
+    static constexpr std::array<const char*, 2> kT9 = {{
+        "DDL VALIDATE: OK",
+        "contract  = schema_json_v1"
+    }};
+    static constexpr std::array<const char*, 5> kMarkers = {{
+        "DS_T7_failed_seed_left_nothing",
+        "DS_T5_sidecars_written",
+        "DS_T2_two_rows",
+        "DS_T3_line_break_memo",
+        "DS_T4_plain_memo_stored"
+    }};
+    if (!validate_true_marker_contract(transcript, "DDL_SEED_CSV", "DS_", kMarkers) ||
+        !require_lines_in_transcript_block(transcript, "DDL_SEED_CSV", "DS-T1", kT1) ||
+        !require_lines_in_transcript_block(transcript, "DDL_SEED_CSV", "DS-T6", kT6) ||
+        !require_lines_in_transcript_block(transcript, "DDL_SEED_CSV", "DS-T8", kT8) ||
+        !require_lines_in_transcript_block(transcript, "DDL_SEED_CSV", "DS-T9", kT9)) {
+        return false;
+    }
+    std::cout << "DDL_SEED_CSV: PASS -- SEED CSV loads memo columns, records source_bytes "
+                 "and source_sha256, fails and removes the table on a refused import; "
+                 "VALIDATE checks source_name (4 blocks, 5 markers).\n";
+    return true;
+}
+
+bool validate_json_rows(const std::string& transcript)
+{
+    static constexpr std::array<const char*, 4> kT1 = {{
+        "IMPORT: OK",
+        "seeded_rows = 3",
+        "source_bytes = 262",
+        "source_sha256 = 2a485130c92ed8715072a158348cbccd2637545af45d6c089d48e5cc674754ea"
+    }};
+    static constexpr std::array<const char*, 4> kT11 = {{
+        "IMPORT: OK",
+        "seeded_rows = 3",
+        "source_bytes = 253",
+        "source_sha256 = 40a96c5a43714fc91df1f8053738900d595cf9aa8195ca9e057f0d00b2ab61e7"
+    }};
+    static constexpr std::array<const char*, 4> kT12 = {{
+        "IMPORT: OK",
+        "seeded_rows = 3",
+        "source_bytes = 259",
+        "source_sha256 = 54a7efbb2ff93215a317ac46076468fa91ff3a6b4a951e009d2ce7325e23a639"
+    }};
+    static constexpr std::array<const char*, 5> kT13 = {{
+        "line 1: key 'Nope' matches no field of the table. Nothing was imported.",
+        "line 1: key 'Customer ID' holds a string, which a N field (CUSTOMER_ID) does not take. Nothing was imported.",
+        "line 1: a nested object is not supported (flat records only). Nothing was imported.",
+        "BORN (1 NULL cell): NULL cannot be stored in a field not declared NULL. Nothing was imported.",
+        "DDL CREATE DBF: SEED NDJSON import did not finish (IMPORT: OK not reached); the new table was removed."
+    }};
+    static constexpr std::array<const char*, 10> kMarkers = {{
+        "JR_T2_three_rows",
+        "JR_T3_key_to_field",
+        "JR_T4_escaped_line_break",
+        "JR_T5_decimal_kept",
+        "JR_T8_iso_date",
+        "JR_T6_null_is_null",
+        "JR_T7_booleans",
+        "JR_T10_unicode_and_quote",
+        "JR_T9_missing_keys_blank",
+        "JR_T14_refused_left_nothing"
+    }};
+    if (!validate_true_marker_contract(transcript, "JSON_ROWS", "JR_", kMarkers) ||
+        !require_lines_in_transcript_block(transcript, "JSON_ROWS", "JR-T1", kT1) ||
+        !require_lines_in_transcript_block(transcript, "JSON_ROWS", "JR-T11", kT11) ||
+        !require_lines_in_transcript_block(transcript, "JSON_ROWS", "JR-T12", kT12) ||
+        !require_lines_in_transcript_block(transcript, "JSON_ROWS", "JR-T13", kT13)) {
+        return false;
+    }
+    std::cout << "JSON_ROWS: PASS -- SEED NDJSON/JSON load flat objects through IMPORTSQL's "
+                 "gates, EXPORT NDJSON/JSON writes byte-exact output that re-seeds, and four "
+                 "kinds of bad input are refused (4 blocks, 10 markers).\n";
+    return true;
+}
+
+
+bool validate_geojson_import(const std::string& transcript)
+{
+    static constexpr std::array<const char*, 4> kT1 = {{
+        "IMPORT: OK",
+        "seeded_rows = 4",
+        "source_bytes = 709",
+        "source_sha256 = ccbbf46cc7c253311aa1318f0d2b373bb291d27c8097a407541ae2e0235f2176"
+    }};
+    static constexpr std::array<const char*, 4> kT10 = {{
+        "IMPORT: OK",
+        "seeded_rows = 2",
+        "source_bytes = 244",
+        "source_sha256 = 035be706ba02089415a4f0d883949781ce6b612e39d428c4c55d2bd3762d9b2e"
+    }};
+    static constexpr std::array<const char*, 7> kT12 = {{
+        "feature 1: property 'Tags' is a nested object, which is not supported (flat properties only, ruling G-c). Nothing was imported.",
+        "the crs names 'urn:ogc:def:crs:EPSG::3857'; only WGS84 longitude/latitude (CRS84, EPSG:4326) is taken, and nothing is reprojected (ruling G-d). Nothing was imported.",
+        "feature 1: a polygon ring is not closed (its first and last positions differ) (ruling G-e). Nothing was imported.",
+        "feature 1: a Feature member 'title' is not part of GeoJSON (RFC 7946); extra members are refused (ruling G-f). Nothing was imported.",
+        "the file is a bare Point; GeoJSON rows come from a Feature or a FeatureCollection. Nothing was imported.",
+        "feature 1: a position must be 2 or 3 numbers (longitude, latitude[, height]) (ruling G-e). Nothing was imported.",
+        "DDL CREATE DBF: SEED GEOJSON import did not finish (IMPORT: OK not reached); the new table was removed."
+    }};
+    static constexpr std::array<const char*, 7> kT14 = {{
+        "NAME  C(15)",
+        "POP  N(6,0)",
+        "NOTE  C(12)",
+        "ID  C(7)",
+        "GEOMETRY  M",
+        "Delimiter: GEOJSON",
+        "SCHEMA: OK"
+    }};
+    static constexpr std::array<const char*, 10> kMarkers = {{
+        "GJ_T2_four_rows",
+        "GJ_T3_point_text",
+        "GJ_T4_id_and_properties",
+        "GJ_T5_linestring_3d_text",
+        "GJ_T6_null_property_is_null",
+        "GJ_T7_polygon_text",
+        "GJ_T8_missing_property_blank",
+        "GJ_T9_null_geometry_and_properties",
+        "GJ_T11_number_lexeme_kept",
+        "GJ_T13_refused_left_nothing"
+    }};
+    if (!validate_true_marker_contract(transcript, "GEOJSON_IMPORT", "GJ_", kMarkers) ||
+        !require_lines_in_transcript_block(transcript, "GEOJSON_IMPORT", "GJ-T1", kT1) ||
+        !require_lines_in_transcript_block(transcript, "GEOJSON_IMPORT", "GJ-T10", kT10) ||
+        !require_lines_in_transcript_block(transcript, "GEOJSON_IMPORT", "GJ-T12", kT12) ||
+        !require_lines_in_transcript_block(transcript, "GEOJSON_IMPORT", "GJ-T14", kT14)) {
+        return false;
+    }
+    std::cout << "GEOJSON_IMPORT: PASS -- SEED GEOJSON and GEOJSONSEQ load features (properties, "
+                 "id, geometry text kept as written) through IMPORTSQL's gates, six kinds of bad "
+                 "input are refused, and SCHEMA proposes M for GEOMETRY (4 blocks, 10 markers).\n";
+    return true;
+}
+
+bool validate_geojson_export(const std::string& transcript)
+{
+    static constexpr std::array<const char*, 6> kT1 = {{
+        "IMPORT: OK",
+        "seeded_rows = 4",
+        "source_bytes = 620",
+        "source_sha256 = 1867ac0469b96f5811141f1dadcae2ec8986e5d9f30a4fc63556e25cdff9604d",
+        "source_bytes = 577",
+        "source_sha256 = c105988b416eaf493c9de217f083e3fc309b5b1eb180d963fe0181d2a1ef3f2c"
+    }};
+    static constexpr std::array<const char*, 7> kT6 = {{
+        "EXPORT: GeoJSON needs the geometry field: EXPORT [TO] <file> GEOJSON|GEOJSONSEQ GEOMETRY <field> [ID <field>]. Nothing was exported.",
+        "EXPORT: GEOMETRY field 'NOPE' is not a field of this table. Nothing was exported.",
+        "EXPORT: GEOMETRY field 'POP' must be a memo or text field holding GeoJSON text. Nothing was exported.",
+        "EXPORT: the ID field and the GEOMETRY field are the same field. Nothing was exported.",
+        "EXPORT: GEOJSON refused at row 1, field GEOMETRY: 'Feature' is not a GeoJSON geometry type (RFC 7946). Nothing was exported.",
+        "EXPORT: GEOJSON refused at row 1, field GEOMETRY: a Point has no \"coordinates\" array. Nothing was exported.",
+        "EXPORT: GEOJSON refused at row 1, field GEOMETRY: a polygon ring is not closed (its first and last positions differ) (ruling G-e). Nothing was exported."
+    }};
+    static constexpr std::array<const char*, 7> kMarkers = {{
+        "GX_T2_point_and_properties",
+        "GX_T3_null_pop_and_3d_line",
+        "GX_T4_null_geometry_blank_id",
+        "GX_T5_seq_polygon",
+        "GX_T7_refusals_left_no_file",
+        "GX_T8_pretty_geometry_one_line",
+        "GX_T9_filtered_export"
+    }};
+    if (!validate_true_marker_contract(transcript, "GEOJSON_EXPORT", "GX_", kMarkers) ||
+        !require_lines_in_transcript_block(transcript, "GEOJSON_EXPORT", "GX-T1", kT1) ||
+        !require_lines_in_transcript_block(transcript, "GEOJSON_EXPORT", "GX-T6", kT6)) {
+        return false;
+    }
+    std::cout << "GEOJSON_EXPORT: PASS -- EXPORT GEOJSON and GEOJSONSEQ write byte-exact features "
+                 "that re-seed through IMPORTSQL, geometry text kept as written, and seven kinds of "
+                 "bad request are refused with no file left (2 blocks, 7 markers).\n";
+    return true;
+}
+
+bool validate_sqlite_schema(const std::string& transcript)
+{
+    static constexpr std::array<const char*, 16> kT1 = {{
+        "DDL SCHEMA: OK",
+        "object        = table people -> people",
+        "fields        = 11",
+        "PERSON_ID I  <- Person ID INTEGER",
+        "FIRST_NAME C(20)  <- first name VARCHAR(20)",
+        "notes M  <- notes TEXT",
+        "amt N(12,2)  <- amt NUMERIC(10,2)",
+        "big N(20,0)  <- big BIGINT",
+        "ratio B  <- ratio REAL",
+        "born D  <- born DATE",
+        "seen T  <- seen DATETIME",
+        "ok L  <- ok BOOLEAN",
+        "wide C(300)  <- wide NVARCHAR(300)",
+        "indexes       = 2",
+        "relations     = 1",
+        "skipped       = 1 (listed in x-sqlite.skipped)"
+    }};
+    static constexpr std::array<const char*, 2> kT2 = {{
+        "DDL VALIDATE: OK",
+        "contract  = schema_json_v1"
+    }};
+    static constexpr std::array<const char*, 2> kT3 = {{
+        "DDL CREATE DBF: OK",
+        "flavor = X64"
+    }};
+    static constexpr std::array<const char*, 4> kT6 = {{
+        "DDL SCHEMA: OK",
+        "object        = view v_people -> v_people",
+        "PERSON_ID I  <- Person ID INTEGER",
+        "amt N(12,2)  <- amt NUMERIC(10,2)"
+    }};
+    static constexpr std::array<const char*, 6> kT7 = {{
+        "column pic: BLOB columns are refused (ruling S-b)",
+        "column x: no declared type (ruling S-b: no type guessing; declare one or pass a schema)",
+        "column n: declared type 'NUMERIC' has no (precision, scale); the rule needs them",
+        "columns 'a b' and 'A_B' both become field A_B",
+        "no table or view named 'nope' in fx.sqlite",
+        "Nothing was written."
+    }};
+    // The missing-file and existing-output refusals carry machine paths, so
+    // they are counted instead of matched whole.
+    std::vector<std::string> t7;
+    std::string error;
+    if (!transcript_block(transcript, "SS-T7-BEGIN", "SS-T7-END", t7, error)) {
+        std::cout << "SQLITE_SCHEMA: FAIL -- " << error << "\n";
+        return false;
+    }
+    const auto count_prefix = [&](const char* prefix) {
+        return std::count_if(t7.begin(), t7.end(), [&](const std::string& l) {
+            return l.rfind(prefix, 0) == 0;
+        });
+    };
+    if (count_prefix("DDL SCHEMA: REFUSED") != 7 || count_prefix("Nothing was written.") != 7 ||
+        count_prefix("SQLite file not found: ") != 1 || count_prefix("output exists (add OVERWRITE): ") != 1) {
+        std::cout << "SQLITE_SCHEMA: FAIL -- SS-T7 wants 7 refusals (one missing file, one existing output), "
+                     "each ending 'Nothing was written.'\n";
+        return false;
+    }
+    static constexpr std::array<const char*, 3> kMarkers = {{
+        "SS_T4_schema_and_table",
+        "SS_T5_fields_by_name",
+        "SS_T8_nothing_written"
+    }};
+    if (!validate_true_marker_contract(transcript, "SQLITE_SCHEMA", "SS_", kMarkers) ||
+        !require_lines_in_transcript_block(transcript, "SQLITE_SCHEMA", "SS-T1", kT1) ||
+        !require_lines_in_transcript_block(transcript, "SQLITE_SCHEMA", "SS-T2", kT2) ||
+        !require_lines_in_transcript_block(transcript, "SQLITE_SCHEMA", "SS-T3", kT3) ||
+        !require_lines_in_transcript_block(transcript, "SQLITE_SCHEMA", "SS-T6", kT6) ||
+        !require_lines_in_transcript_block(transcript, "SQLITE_SCHEMA", "SS-T7", kT7)) {
+        return false;
+    }
+    std::cout << "SQLITE_SCHEMA: PASS -- DDL SCHEMA FROM SQLITE maps every declared type, "
+                 "the schema validates and builds a table, a view maps, and seven bad inputs "
+                 "are refused with nothing written (5 blocks, 3 markers).\n";
+    return true;
+}
+
+bool validate_sqlite_import(const std::string& transcript)
+{
+    static constexpr std::array<const char*, 5> kT1 = {{
+        "DDL SCHEMA: OK",
+        "Delimiter: SQLITE",
+        "IMPORT: OK",
+        "Rows imported: 3",
+        "seeded_rows = 3"
+    }};
+    static constexpr std::array<const char*, 3> kT9 = {{
+        "NULL stored as blank: 2 (fields not declared NULL; ruling S-c)",
+        "IMPORT: OK",
+        "Rows imported: 3"
+    }};
+    static constexpr std::array<const char*, 6> kT11 = {{
+        "row 1, column 'notes': BLOB values are refused (ruling S-b). Nothing was imported.",
+        "column 'shoe' matches no field of the table. Nothing was imported.",
+        "DDL CREATE DBF: SEED SQLITE TABLE has_blob import did not finish (IMPORT: OK not reached); the new table was removed.",
+        "DDL CREATE DBF: SEED SQLITE TABLE extra import did not finish (IMPORT: OK not reached); the new table was removed.",
+        "DDL CREATE DBF: SEED SQLITE TABLE nope import did not finish (IMPORT: OK not reached); the new table was removed.",
+        "NULL AS is for delimited text; SQLITE writes null itself. Nothing was imported."
+    }};
+    std::vector<std::string> t11;
+    std::string error;
+    if (!transcript_block(transcript, "SI-T11-BEGIN", "SI-T11-END", t11, error)) {
+        std::cout << "SQLITE_IMPORT: FAIL -- " << error << "\n";
+        return false;
+    }
+    const bool missing_ok = std::any_of(t11.begin(), t11.end(), [](const std::string& l) {
+        static const std::string tail = "; the new table was removed.";
+        return l.rfind("DDL CREATE DBF: SEED SQLITE TABLE people source not found: ", 0) == 0 &&
+               l.size() > tail.size() && l.compare(l.size() - tail.size(), tail.size(), tail) == 0;
+    });
+    if (!missing_ok) {
+        std::cout << "SQLITE_IMPORT: FAIL -- SI-T11 is missing the missing-database refusal "
+                     "('... source not found: <path>; the new table was removed.')\n";
+        return false;
+    }
+    static constexpr std::array<const char*, 11> kMarkers = {{
+        "SI_T2_three_rows",
+        "SI_T3_name_and_key",
+        "SI_T4_decimal_kept",
+        "SI_T5_dates_typed",
+        "SI_T6_booleans",
+        "SI_T7_null_is_null",
+        "SI_T8_text_with_comma",
+        "SI_T10_view_rows",
+        "SI_T10B_null_stored_blank",
+        "SI_T11B_null_as_refused",
+        "SI_T12_refused_left_nothing"
+    }};
+    if (!validate_true_marker_contract(transcript, "SQLITE_IMPORT", "SI_", kMarkers) ||
+        !require_lines_in_transcript_block(transcript, "SQLITE_IMPORT", "SI-T1", kT1) ||
+        !require_lines_in_transcript_block(transcript, "SQLITE_IMPORT", "SI-T9", kT9) ||
+        !require_lines_in_transcript_block(transcript, "SQLITE_IMPORT", "SI-T11", kT11)) {
+        return false;
+    }
+    std::cout << "SQLITE_IMPORT: PASS -- SEED SQLITE and IMPORTSQL FORMAT SQLITE load a table "
+                 "and a view through IMPORTSQL's gates, NULL into a non-NULL field is stored "
+                 "blank and counted, and five bad inputs are refused (3 blocks, 11 markers).\n";
+    return true;
+}
+
+bool validate_sqlite_export(const std::string& transcript)
+{
+    static constexpr std::array<const char*, 1> kT1 = {{
+        "Exported 3 records to dbf/sandbox/sqlexport/out.sqlite (SQLite table people)"
+    }};
+    static constexpr std::array<const char*, 5> kT2 = {{
+        "CREATE TABLE \"people\" (\"PERSON_ID\" INTEGER, \"name\" VARCHAR(30), \"amt\" DECIMAL(10,2), \"born\" DATE, \"seen\" DATETIME, \"ok\" BOOLEAN, \"notes\" TEXT, \"score\" DOUBLE)",
+        "integer,text,real,text,text,integer,text,real",
+        "integer,null,null,null,null,integer,null,null",
+        "integer,text,integer,text,null,null,text,real",
+        "12.5|2001-02-03|2009-01-01 10:20:30|1|17"
+    }};
+    static constexpr std::array<const char*, 8> kT7 = {{
+        "PERSON_ID I  <- PERSON_ID INTEGER",
+        "name C(30)  <- name VARCHAR(30)",
+        "amt N(12,2)  <- amt DECIMAL(10,2)",
+        "born D  <- born DATE",
+        "seen T  <- seen DATETIME",
+        "ok L  <- ok BOOLEAN",
+        "notes M  <- notes TEXT",
+        "score B  <- score DOUBLE"
+    }};
+    static constexpr std::array<const char*, 4> kT8 = {{
+        "Exported 2 records to dbf/sandbox/sqlexport/out.sqlite (SQLite table fy)",
+        "CREATE TABLE \"fy\" (\"K\" INTEGER, \"F1\" DECIMAL(8,3), \"Y1\" DECIMAL(17,4))",
+        "1:1.5:3.25",
+        "2:NULL:0"
+    }};
+    static constexpr std::array<const char*, 5> kT9 = {{
+        "EXPORT: table 'people' already exists in dbf/sandbox/sqlexport/out.sqlite (add REPLACE). Nothing was exported.",
+        "EXPORT: 'v_people' is a view in dbf/sandbox/sqlexport/out.sqlite; REPLACE replaces tables only. Nothing was exported.",
+        "EXPORT: SQLITE needs a table: EXPORT [TO] <db> SQLITE TABLE <name> [REPLACE]. Nothing was exported.",
+        "Exported 3 records to dbf/sandbox/sqlexport/out.sqlite (SQLite table people)",
+        "Exported 1 records to dbf/sandbox/sqlexport/one.sqlite (SQLite table one)"
+    }};
+    static constexpr std::array<const char*, 2> kT10 = {{
+        "3/Smith, Jane",
+        "after 3 rows, 3 objects"
+    }};
+    static constexpr std::array<const char*, 5> kMarkers = {{
+        "SE_T3_same_rows",
+        "SE_T4_row1_same",
+        "SE_T5_nulls_back",
+        "SE_T6_row3_same",
+        "SE_T10_nothing_left"
+    }};
+    if (!validate_true_marker_contract(transcript, "SQLITE_EXPORT", "SE_", kMarkers) ||
+        !require_lines_in_transcript_block(transcript, "SQLITE_EXPORT", "SE-T1", kT1) ||
+        !require_lines_in_transcript_block(transcript, "SQLITE_EXPORT", "SE-T2", kT2) ||
+        !require_lines_in_transcript_block(transcript, "SQLITE_EXPORT", "SE-T7", kT7) ||
+        !require_lines_in_transcript_block(transcript, "SQLITE_EXPORT", "SE-T8", kT8) ||
+        !require_lines_in_transcript_block(transcript, "SQLITE_EXPORT", "SE-T9", kT9) ||
+        !require_lines_in_transcript_block(transcript, "SQLITE_EXPORT", "SE-T10", kT10)) {
+        return false;
+    }
+    std::cout << "SQLITE_EXPORT: PASS -- EXPORT ... SQLITE TABLE writes declared types that map "
+                 "back, NULL for blanks, memo text, a second table into an existing database, "
+                 "and refuses without changing the database (6 blocks, 5 markers).\n";
+    return true;
+}
+
+bool validate_export_memo_text(const std::string& transcript)
+{
+    static constexpr std::array<const char*, 1> kT5 = {{
+        "EXPORT: MEMO TEXT is for CSV and PIPE; SDF has fixed widths and cannot hold memo text. Nothing was exported."
+    }};
+    static constexpr std::array<const char*, 1> kT6 = {{
+        "EXPORT: MEMO TEXT refused at row 1, field NOTES: memo object 1 could not be read. Nothing was exported."
+    }};
+    static constexpr std::array<const char*, 1> kT7 = {{
+        "EXPORT: MEMO TEXT refused at row 1, field NOTES: non-numeric ASCII memo pointer 'f'. Nothing was exported."
+    }};
+    static constexpr std::array<const char*, 16> kMarkers = {{
+        "EXM_T1_default_writes_object_id",
+        "EXM_T1_default_row3_is_number",
+        "EXM_T2_three_rows",
+        "EXM_T2_row1_text_back",
+        "EXM_T2_row2_blank_back",
+        "EXM_T2_row3_text_back",
+        "EXM_T3_pipe_written",
+        "EXM_T3_named_written",
+        "EXM_T4_ram_memo_readable",
+        "EXM_T4_three_rows",
+        "EXM_T4_row1_text_back",
+        "EXM_T4_row3_text_back",
+        "EXM_T5_no_file",
+        "EXM_T6_no_side_file",
+        "EXM_T6_existing_file_untouched",
+        "EXM_T7_no_file"
+    }};
+    if (!validate_true_marker_contract(transcript, "EXPORTMEMO", "EXM_", kMarkers) ||
+        !require_exact_transcript_block(transcript, "EXPORTMEMO", "EXM-T5", kT5) ||
+        !require_exact_transcript_block(transcript, "EXPORTMEMO", "EXM-T6", kT6) ||
+        !require_exact_transcript_block(transcript, "EXPORTMEMO", "EXM-T7", kT7)) {
+        return false;
+    }
+    std::cout << "EXPORTMEMO: PASS -- default EXPORT still writes memo object ids; MEMO TEXT "
+                 "writes memo text that IMPORT reads back unchanged, on disk and through a "
+                 "MINIDB container hydrated in RAM; SDF, an unreadable x64 memo and a refused "
+                 "FoxPro memo refuse with no file left (3 exact blocks, 16 markers).\n";
+    return true;
+}
+
+bool validate_tblnamelen(const std::string& transcript)
+{
+    // The refused name is shown as its first 40 bytes and "...", so a long
+    // name never floods the console.
+#define TNL_B40 "TNLBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB..."
+#define TNL_WHY " is 193 bytes; this build allows at most 192 (file names are limited to 255 bytes, " \
+                "and the engine adds up to 63 bytes for the extension and lock files)"
+    static constexpr std::array<const char*, 1> kT2 = {{
+        "CREATE failed: table name \"" TNL_B40 "\"" TNL_WHY
+    }};
+    static constexpr std::array<const char*, 2> kT3 = {{
+        "COPY TO failed: table name \"" TNL_B40 "\"" TNL_WHY,
+        "COPY TO AS failed: table name \"" TNL_B40 "\"" TNL_WHY
+    }};
+    static constexpr std::array<const char*, 1> kT4 = {{
+        "SORT: table name \"" TNL_B40 "\"" TNL_WHY
+    }};
+    static constexpr std::array<const char*, 1> kT5 = {{
+        "DDL CREATE DBF: table name \"" TNL_B40 "\"" TNL_WHY
+    }};
+#undef TNL_B40
+#undef TNL_WHY
+    static constexpr std::array<const char*, 7> kMarkers = {{
+        "TNL_T1_192_created",
+        "TNL_T1_pack_kept_one",
+        "TNL_T1_fieldmgr_added_note",
+        "TNL_T2_no_file",
+        "TNL_T3_no_file",
+        "TNL_T4_no_file",
+        "TNL_T5_no_file"
+    }};
+    if (!validate_true_marker_contract(transcript, "TBLNAMELEN", "TNL_", kMarkers) ||
+        !require_exact_transcript_block(transcript, "TBLNAMELEN", "TNL-T2", kT2) ||
+        !require_exact_transcript_block(transcript, "TBLNAMELEN", "TNL-T3", kT3) ||
+        !require_exact_transcript_block(transcript, "TBLNAMELEN", "TNL-T4", kT4) ||
+        !require_exact_transcript_block(transcript, "TBLNAMELEN", "TNL-T5", kT5)) {
+        return false;
+    }
+    std::cout << "TBLNAMELEN: PASS -- a 120-byte name works through CREATE, SQLSEL, PACK "
+                 "and FIELDMGR; a 193-byte name is refused by CREATE, COPY TO, COPY TO AS, "
+                 "SORT TO and DDL CREATE with no file left (4 exact blocks, 7 markers).\n";
+    return true;
+}
+
 bool validate_bulk_numeric(const std::string& transcript)
 {
     static constexpr std::array<const char*, 1> kT1 = {{
@@ -7231,6 +8797,1324 @@ bool validate_bulk_numeric(const std::string& transcript)
                  "nothing appended on either refusal).\n";
     return true;
 }
+
+// ---------------------------------------------------------------------------
+// DTSCHEMA_WRITE (2026-12-13, DTSCHEMA 4 PR 2) -- the writer's headers, read
+// from disk, then the round-trip markers. A header check from the transcript
+// alone could not see the file; a marker alone could not see the header.
+bool validate_dtschema_write(const std::string& transcript)
+{
+    namespace fs = std::filesystem;
+    namespace d = dottalk::dtschema;
+    const fs::path tmp = dottalk::paths::get_slot(dottalk::paths::Slot::TMP);
+    struct Want { const char* file; const char* kind_line; d::Kind kind; };
+    const Want wants[] = {
+        {"dtw4_def.dtschema", "KIND DEFINITION", d::Kind::Definition},
+        {"dtw4_v2.dtschema",  "KIND DEFINITION", d::Kind::Definition},
+        {"dtw4_ses.dtschema", "KIND SESSION",    d::Kind::Session},
+    };
+    bool ok = true;
+    const auto now = fs::file_time_type::clock::now();
+    for (const auto& w : wants) {
+        const fs::path p = tmp / w.file;
+        std::error_code ec;
+        const auto when = fs::last_write_time(p, ec);
+        if (ec) {
+            std::cout << "DTSCHEMA_WRITE: FAIL -- " << p.string() << " was not written.\n";
+            ok = false; continue;
+        }
+        if (now - when > std::chrono::minutes(15)) {
+            std::cout << "DTSCHEMA_WRITE: FAIL -- " << p.string()
+                      << " is older than 15 minutes, so THIS run did not write it.\n";
+            ok = false; continue;
+        }
+        std::ifstream in(p, std::ios::binary);
+        std::ostringstream all; all << in.rdbuf();
+        const std::string text = all.str();
+        std::istringstream lines(text);
+        std::string l1, l2, l3;
+        std::getline(lines, l1); std::getline(lines, l2); std::getline(lines, l3);
+        auto chomp = [](std::string& v) { if (!v.empty() && v.back() == '\r') v.pop_back(); };
+        chomp(l1); chomp(l2); chomp(l3);
+        const auto h = d::read_header(text);
+        const bool good = l1 == "DTSCHEMA 4" && l2 == w.kind_line &&
+                          l3.rfind("WSID F", 0) == 0 &&
+                          h.version == 4 && h.kind == w.kind && !h.legacy_spelling;
+        std::cout << "DTSCHEMA_WRITE: " << (good ? "ok   " : "FAIL ") << w.file
+                  << " -- [" << l1 << "] [" << l2 << "] [" << l3.substr(0, 6) << "...]\n";
+        ok = ok && good;
+    }
+    static constexpr std::array<const char*, 10> kExpected = {{
+        "DTW_T1_definition_file_loads",
+        "DTW_T2_v2_keyword_file_loads",
+        "DTW_T3_session_file_loads",
+        "DTW_T4_definition_memo_loads",
+        "DTW_T5_session_memo_loads",
+        "DTW_T6_session_memo_hydrates_to_ram",
+        "DTW_T7_minidb_hydrates_to_ram",
+        "DTW_T8_definition_row_fmt",
+        "DTW_T9_session_row_fmt",
+        "DTW_T10_container_row_fmt"
+    }};
+    const bool markers = validate_true_marker_contract(transcript, "DTSCHEMA_WRITE", "DTW_", kExpected);
+    return ok && markers;
+}
+
+// 2026-12-14, ruling B-j: engine= on CNX AREA lines; WORKSPACE LOAD pins it.
+bool validate_dtschema_engine(const std::string& transcript)
+{
+    namespace fs = std::filesystem;
+    const fs::path tmp = dottalk::paths::get_slot(dottalk::paths::Slot::TMP);
+    bool ok = true;
+
+    struct FileWant { const char* file; const char* engine; };
+    const FileWant files[] = {
+        {"dte_tree.dtschema",   "BPTREE"},
+        {"dte_pinned.dtschema", "BPTREE"},
+        {"dte_sorted.dtschema", "SORTED"},
+    };
+    const auto now = fs::file_time_type::clock::now();
+    for (const auto& w : files) {
+        const fs::path p = tmp / w.file;
+        std::error_code ec;
+        const auto when = fs::last_write_time(p, ec);
+        if (ec || now - when > std::chrono::minutes(15)) {
+            std::cout << "DTSCHEMA_ENGINE: FAIL -- " << p.string()
+                      << (ec ? " was not written." : " is older than 15 minutes, so THIS run did not write it.")
+                      << "\n";
+            ok = false; continue;
+        }
+        std::ifstream in(p, std::ios::binary);
+        std::string line, area;
+        int cnx_lines = 0;
+        while (std::getline(in, line)) {
+            if (!line.empty() && line.back() == '\r') line.pop_back();
+            if (line.rfind("AREA ", 0) == 0 && line.find("indextype=CNX") != std::string::npos) {
+                ++cnx_lines; area = line;
+            }
+        }
+        const std::string want = std::string("| engine=") + w.engine;
+        const bool good = cnx_lines == 1 && area.size() >= want.size() &&
+                          area.compare(area.size() - want.size(), want.size(), want) == 0;
+        std::cout << "DTSCHEMA_ENGINE: " << (good ? "ok   " : "FAIL ") << w.file
+                  << " -- [" << area << "]\n";
+        ok = ok && good;
+    }
+
+    // After each fence, the next two INDEXENGINE lines.
+    struct Fence { const char* fence; const char* session; const char* area; };
+    const Fence fences[] = {
+        {"DTE-P1-LOADED",    "INDEXENGINE: SORTED", "INDEXENGINE AREA: BPTREE (pinned by WORKSPACE LOAD)"},
+        {"DTE-P1-REORDERED", "INDEXENGINE: SORTED", "INDEXENGINE AREA: BPTREE (pinned by WORKSPACE LOAD)"},
+        {"DTE-P3-LOADED",    "INDEXENGINE: BPTREE", "INDEXENGINE AREA: SORTED (pinned by WORKSPACE LOAD)"},
+        {"DTE-P4-REOPENED",  "INDEXENGINE: BPTREE", "INDEXENGINE AREA: BPTREE"},
+        {"DTE-P5-ABSENT",    "INDEXENGINE: BPTREE", "INDEXENGINE AREA: SORTED (pinned by WORKSPACE LOAD)"},
+        {"DTE-P6-BADWORD",   "INDEXENGINE: BPTREE", "INDEXENGINE AREA: BPTREE"},
+    };
+    auto trim = [](std::string v) {
+        while (!v.empty() && (v.back() == '\r' || v.back() == ' ')) v.pop_back();
+        std::size_t i = 0;
+        while (i < v.size() && (v[i] == '.' || v[i] == ' ')) ++i;   // prompt dots
+        return v.substr(i);
+    };
+    std::vector<std::string> lines;
+    {
+        std::istringstream in(transcript);
+        std::string l;
+        while (std::getline(in, l)) lines.push_back(trim(l));
+    }
+    std::size_t from = 0;
+    for (const auto& f : fences) {
+        std::size_t i = from;
+        while (i < lines.size() && lines[i] != f.fence) ++i;
+        if (i == lines.size()) {
+            std::cout << "DTSCHEMA_ENGINE: FAIL -- fence " << f.fence << " not found (in order).\n";
+            ok = false; continue;
+        }
+        std::string got_s, got_a;
+        for (std::size_t j = i + 1; j < lines.size(); ++j) {
+            if (got_s.empty() && lines[j].rfind("INDEXENGINE: ", 0) == 0) { got_s = lines[j]; continue; }
+            if (!got_s.empty() && lines[j].rfind("INDEXENGINE", 0) == 0) { got_a = lines[j]; break; }
+        }
+        const bool good = got_s == f.session && got_a == f.area;
+        std::cout << "DTSCHEMA_ENGINE: " << (good ? "ok   " : "FAIL ") << f.fence
+                  << " -- [" << got_s << "] [" << got_a << "]";
+        if (!good) std::cout << " expected [" << f.session << "] [" << f.area << "]";
+        std::cout << "\n";
+        ok = ok && good;
+        from = i + 1;
+    }
+
+    if (transcript.find("engine='QUICKSORT' is not SORTED or BPTREE; not pinned.") == std::string::npos) {
+        std::cout << "DTSCHEMA_ENGINE: FAIL -- the unknown engine word was not reported.\n";
+        ok = false;
+    }
+
+    static constexpr std::array<const char*, 2> kExpected = {{
+        "DTE_T1_pinned_tree_keeps_rid_order",
+        "DTE_T2_pinned_tree_keeps_lname_order"
+    }};
+    const bool markers = validate_true_marker_contract(transcript, "DTSCHEMA_ENGINE", "DTE_", kExpected);
+    return ok && markers;
+}
+
+// 2026-12-14: tree-direct SEEK. Both engines must give these exact answers.
+bool validate_cnx_seek_tree(const std::string& transcript)
+{
+    struct Want { const char* tag; const char* line; };
+    static const Want kWant[] = {
+        {"C1",  "Found at 1."},      {"C2",  "Found at 6."},
+        {"C3",  "Found at 5."},      {"C4",  "Not found."},
+        {"C5",  "Near match at 1."}, {"C6",  "Not found."},
+        {"C7",  "Near match at 5."}, {"C8",  "Found at 7."},   // C7: DESC (section 15)
+        {"C9",  "INDEXSEEK(): 7"},   {"C10", "INDEXSEEK(): 7"},
+        {"C11", "INDEXSEEK(): 0"},
+    };
+    auto trim = [](std::string v) {
+        while (!v.empty() && (v.back() == '\r' || v.back() == ' ')) v.pop_back();
+        std::size_t i = 0;
+        while (i < v.size() && (v[i] == '.' || v[i] == ' ')) ++i;   // prompt dots
+        return v.substr(i);
+    };
+    std::vector<std::string> lines;
+    {
+        std::istringstream in(transcript);
+        std::string l;
+        while (std::getline(in, l)) lines.push_back(trim(l));
+    }
+    auto is_answer = [](const std::string& l) {
+        return l.rfind("Found at ", 0) == 0 || l.rfind("Near match at ", 0) == 0 ||
+               l == "Not found." || l.rfind("INDEXSEEK(): ", 0) == 0;
+    };
+    bool ok = true;
+    std::size_t from = 0;
+    for (const char* tbl : {"STS", "STT"}) {
+        int good = 0;
+        for (const auto& w : kWant) {
+            const std::string fence = std::string("ST|") + tbl + "|" + w.tag;
+            std::size_t i = from;
+            while (i < lines.size() && lines[i] != fence) ++i;
+            if (i == lines.size()) {
+                std::cout << "CNXSEEKTREE: FAIL -- fence " << fence << " not found (in order).\n";
+                ok = false; continue;
+            }
+            from = i + 1;
+            std::string got;
+            for (std::size_t j = i + 1; j < lines.size() && lines[j].rfind("ST|", 0) != 0; ++j)
+                if (is_answer(lines[j])) { got = lines[j]; break; }
+            if (got == w.line) { ++good; continue; }
+            std::cout << "CNXSEEKTREE: FAIL -- " << fence << " answered [" << got
+                      << "], expected [" << w.line << "]\n";
+            ok = false;
+        }
+        std::cout << "CNXSEEKTREE: " << tbl << (std::string(tbl) == "STS" ? " (SORTED) " : " (BPTREE) ")
+                  << good << "/" << (sizeof(kWant) / sizeof(kWant[0])) << " answers exact\n";
+        const std::string end = std::string("ST|") + tbl + "|END";
+        std::size_t i = from;
+        while (i < lines.size() && lines[i] != end) ++i;
+        const std::string want_eng = std::string("INDEXENGINE: ") + (std::string(tbl) == "STS" ? "SORTED" : "BPTREE");
+        bool eng = false;
+        for (std::size_t j = i + 1; j < lines.size() && j < i + 4; ++j) if (lines[j] == want_eng) eng = true;
+        if (!eng) {
+            std::cout << "CNXSEEKTREE: FAIL -- " << tbl << " did not run under " << want_eng << "\n";
+            ok = false;
+        }
+        from = i;
+    }
+    std::cout << "CNXSEEKTREE: " << (ok ? "PASS" : "FAIL") << "\n";
+    return ok;
+}
+
+// 2026-12-14 PT: SEEK / INDEXSEEK under CDX through IIndexBackend::walkValue.
+// The answers were recorded on the binary before the change.
+bool validate_cdx_seek(const std::string& transcript)
+{
+    struct Want { const char* tag; const char* line; };
+    static const Want kWant[] = {
+        {"C1",  "Found at 1."},      {"C2",  "Found at 2."},
+        {"C3",  "Found at 4."},      {"C4",  "Not found."},
+        {"C5",  "Near match at 5."}, {"C6",  "Not found."},
+        {"C7",  "Near match at 5."}, {"C8",  "Found at 3."},
+        {"C9",  "Found at 3."},      {"C10", "Found at 5."},
+        {"C11", "Not found."},       {"C12", "Near match at 4."},
+        {"C13", "Found at 3."},      {"C14", "INDEXSEEK(): 4"},
+        {"C15", "INDEXSEEK(): 5"},   {"C16", "INDEXSEEK(): 0"},
+        {"C17", "INDEXSEEK(): 3"},
+    };
+    auto trim = [](std::string v) {
+        while (!v.empty() && (v.back() == '\r' || v.back() == ' ')) v.pop_back();
+        std::size_t i = 0;
+        while (i < v.size() && (v[i] == '.' || v[i] == ' ')) ++i;   // prompt dots
+        return v.substr(i);
+    };
+    std::vector<std::string> lines;
+    {
+        std::istringstream in(transcript);
+        std::string l;
+        while (std::getline(in, l)) lines.push_back(trim(l));
+    }
+    auto is_answer = [](const std::string& l) {
+        return l.rfind("Found at ", 0) == 0 || l.rfind("Near match at ", 0) == 0 ||
+               l == "Not found." || l.rfind("INDEXSEEK(): ", 0) == 0;
+    };
+    bool ok = true;
+    int good = 0;
+    std::size_t from = 0;
+    for (const auto& w : kWant) {
+        const std::string fence = std::string("CS|") + w.tag;
+        std::size_t i = from;
+        while (i < lines.size() && lines[i] != fence) ++i;
+        if (i == lines.size()) {
+            std::cout << "CDXSEEK: FAIL -- fence " << fence << " not found (in order).\n";
+            ok = false; continue;
+        }
+        from = i + 1;
+        std::string got;
+        for (std::size_t j = i + 1; j < lines.size() && lines[j].rfind("CS|", 0) != 0; ++j)
+            if (is_answer(lines[j])) { got = lines[j]; break; }
+        if (got == w.line) { ++good; continue; }
+        std::cout << "CDXSEEK: FAIL -- " << fence << " answered [" << got
+                  << "], expected [" << w.line << "]\n";
+        ok = false;
+    }
+    std::cout << "CDXSEEK: " << good << "/" << (sizeof(kWant) / sizeof(kWant[0]))
+              << " answers exact\n";
+    std::cout << "CDXSEEK: " << (ok ? "PASS" : "FAIL") << "\n";
+    return ok;
+}
+
+// 2026-12-14 PT: SKIP / ERSATZ under CNX walk the index's own order.
+bool validate_cnx_skip_order(const std::string& transcript)
+{
+    struct Want { const char* tag; const char* seq; };
+    static const Want kWant[] = {
+        {"K1", "5 2 3 1 4 6 T."}, {"K2", "6 4 1 3 2 5"}, {"K3", "6 4 1 3 2 5"},
+        {"K4", "6 5 2 3 1 4"},    {"K5", "6 4"},         {"K6", "4 6"},
+        {"K8", "4"},              {"K9", "6"},   // DESCENDING / ASCENDING words
+    };
+    auto trim = [](std::string v) {
+        while (!v.empty() && (v.back() == '\r' || v.back() == ' ')) v.pop_back();
+        std::size_t i = 0;
+        while (i < v.size() && (v[i] == '.' || v[i] == ' ')) ++i;   // prompt dots
+        return v.substr(i);
+    };
+    auto is_value = [](const std::string& l) {
+        if (l == "T." || l == "F.") return true;
+        if (l.empty()) return false;
+        std::size_t i = (l[0] == '-') ? 1 : 0;
+        if (i == l.size()) return false;
+        for (; i < l.size(); ++i) if (!std::isdigit(static_cast<unsigned char>(l[i]))) return false;
+        return true;
+    };
+    std::vector<std::string> lines;
+    {
+        std::istringstream in(transcript);
+        std::string l;
+        while (std::getline(in, l)) lines.push_back(trim(l));
+    }
+    bool ok = true;
+    std::size_t from = 0;
+    for (const char* tbl : {"KSS", "KST"}) {
+        int good = 0;
+        for (const auto& w : kWant) {
+            const std::string fence = std::string("KS|") + tbl + "|" + w.tag;
+            std::size_t i = from;
+            while (i < lines.size() && lines[i] != fence) ++i;
+            if (i == lines.size()) {
+                std::cout << "CNX_SKIPORDER: FAIL -- fence " << fence << " not found (in order).\n";
+                ok = false; continue;
+            }
+            from = i + 1;
+            std::string got;
+            for (std::size_t j = i + 1; j < lines.size() && lines[j].rfind("KS|", 0) != 0; ++j)
+                if (is_value(lines[j])) got += (got.empty() ? "" : " ") + lines[j];
+            if (got == w.seq) { ++good; continue; }
+            std::cout << "CNX_SKIPORDER: FAIL -- " << fence << " walked [" << got
+                      << "], expected [" << w.seq << "]\n";
+            ok = false;
+        }
+        std::cout << "CNX_SKIPORDER: " << tbl << (std::string(tbl) == "KSS" ? " (SORTED) " : " (BPTREE) ")
+                  << good << "/" << (sizeof(kWant) / sizeof(kWant[0])) << " walks exact\n";
+    }
+    std::cout << "CNX_SKIPORDER: " << (ok ? "PASS" : "FAIL") << "\n";
+    return ok;
+}
+
+// 2026-12-14 PT: SKIP / GO TOP under a BPTREE CNX order walk the session tree.
+bool validate_cnx_tree_walk(const std::string& transcript)
+{
+    struct Want { const char* tag; const char* seq; };
+    static const Want kWant[] = {
+        {"W1", "5 2 3 1 4 6 T."}, {"W2", "6 4 1 3 2 5"},     {"W3", "1 2"},
+        {"W4", "6 5 3 7 1 4 T."}, {"W5", "4 1 7 3 5 6"},     {"W6", "6 5 3 7 1 4"},
+        {"W7", "4 1 7 3 5 6 6"},  {"W8", "4 1 7 3 5 6"},     {"W9", "6 5 3 7 1 4 4"},
+    };
+    auto trim = [](std::string v) {
+        while (!v.empty() && (v.back() == '\r' || v.back() == ' ')) v.pop_back();
+        std::size_t i = 0;
+        while (i < v.size() && (v[i] == '.' || v[i] == ' ')) ++i;   // prompt dots
+        return v.substr(i);
+    };
+    auto is_value = [](const std::string& l) {
+        if (l == "T." || l == "F.") return true;
+        if (l.empty()) return false;
+        std::size_t i = (l[0] == '-') ? 1 : 0;
+        if (i == l.size()) return false;
+        for (; i < l.size(); ++i) if (!std::isdigit(static_cast<unsigned char>(l[i]))) return false;
+        return true;
+    };
+    std::vector<std::string> lines;
+    {
+        std::istringstream in(transcript);
+        std::string l;
+        while (std::getline(in, l)) lines.push_back(trim(l));
+    }
+    bool ok = true;
+    std::size_t from = 0;
+    for (const char* tbl : {"TWS", "TWT"}) {
+        int good = 0;
+        for (const auto& w : kWant) {
+            const std::string fence = std::string("TW|") + tbl + "|" + w.tag;
+            std::size_t i = from;
+            while (i < lines.size() && lines[i] != fence) ++i;
+            if (i == lines.size()) {
+                std::cout << "CNX_TREEWALK: FAIL -- fence " << fence << " not found (in order).\n";
+                ok = false; continue;
+            }
+            from = i + 1;
+            std::string got;
+            for (std::size_t j = i + 1; j < lines.size() && lines[j].rfind("TW|", 0) != 0; ++j)
+                if (is_value(lines[j])) got += (got.empty() ? "" : " ") + lines[j];
+            if (got == w.seq) { ++good; continue; }
+            std::cout << "CNX_TREEWALK: FAIL -- " << fence << " walked [" << got
+                      << "], expected [" << w.seq << "]\n";
+            ok = false;
+        }
+        std::cout << "CNX_TREEWALK: " << tbl << (std::string(tbl) == "TWS" ? " (SORTED) " : " (BPTREE) ")
+                  << good << "/" << (sizeof(kWant) / sizeof(kWant[0])) << " walks exact\n";
+    }
+    std::cout << "CNX_TREEWALK: " << (ok ? "PASS" : "FAIL") << "\n";
+    return ok;
+}
+
+// 2026-12-14 PT: one answer table across every index container/engine pair.
+bool validate_index_contract(const std::string& transcript)
+{
+    // The common answer: every pair gives it unless a marked cell says otherwise.
+    struct Row { const char* row; const char* seq; };
+    static const Row kCommon[] = {
+        {"R1.1", "5 2 3 1 4 6 T."}, {"R1.2", "6 4 1 3 2 5"},   {"R1.3", "1 2"},
+        {"R2.1", "6 4 1 3 2 5 T."}, {"R2.2", "5 2 3 1 4 6"},
+        {"R3.1", "1 T."},  {"R3.2", "2 6"},  {"R3.3", "F. T."}, {"R3.4", "F. 5"},
+        {"R3.5", "F. T."}, {"R3.6", "3 1 4"},
+        {"R8.1", "6 4 2 1 5 3 T."},
+        {"R4.1", "6 5 3 7 1 4 T."}, {"R4.2", "4 1 7 3 5 6"},   {"R4.3", "T. 7"},
+        {"R5.1", "6 5 3 7 1 4 T."}, {"R5.2", "4 1 7 3 5 6 6"},
+        {"R6.1", "6 5 3 7 1 4 T."},
+        {"R9.1", "6 5 3 7 1 4 T."}, {"R9.2", "T. 7"},
+        {"R10.1", "1 3 4 5 6 7 T."}, {"R10.2", "6 5 3 7 1 4 T."},
+    };
+    // Marked cells: where a pair differs today, recorded as it is, with why.
+    // Each is a known difference for the index object to close; a change
+    // that closes one must update its cell here.
+    struct Mark { const char* tbl; const char* row; const char* seq; const char* why; };
+    static const Mark kMarked[] = {
+        {"ICR", "R3.4", "F.",             "RAM CDX ignores SET NEAR ON (Not found, lands at EOF)"},
+        {"ICR", "R4.1", "5 3 1 4 6 T.",   "RAM CDX does not maintain on edits (pre-edit order)"},
+        {"ICR", "R4.2", "6 4 1 3 5 5",    "RAM CDX does not maintain on edits (pre-edit order)"},
+        {"ICR", "R5.1", "5 2 3 1 4 6 T.", "RAM CDX does not maintain on edits (pre-edit order)"},
+        {"ICR", "R5.2", "6 4 1 3 2 5 5",  "RAM CDX does not maintain on edits (pre-edit order)"},
+        {"ICR", "R6.1", "5 3 1 4 6 T.",   "RAM CDX does not maintain on edits (pre-edit order)"},
+    };
+    struct Pair { const char* tbl; const char* label; };
+    static const Pair kPairs[] = {
+        {"ICS", "CNX SORTED"}, {"ICB", "CNX BPTREE"}, {"ICD", "CDX disk"}, {"ICR", "CDX RAM"},
+    };
+    auto trim = [](std::string v) {
+        while (!v.empty() && (v.back() == '\r' || v.back() == ' ')) v.pop_back();
+        std::size_t i = 0;
+        while (i < v.size() && (v[i] == '.' || v[i] == ' ')) ++i;   // prompt dots
+        return v.substr(i);
+    };
+    auto is_value = [](const std::string& l) {
+        if (l == "T." || l == "F.") return true;
+        if (l.empty()) return false;
+        std::size_t i = (l[0] == '-') ? 1 : 0;
+        if (i == l.size()) return false;
+        for (; i < l.size(); ++i) if (!std::isdigit(static_cast<unsigned char>(l[i]))) return false;
+        return true;
+    };
+    std::vector<std::string> lines;
+    {
+        std::istringstream in(transcript);
+        std::string l;
+        while (std::getline(in, l)) lines.push_back(trim(l));
+    }
+    bool ok = true;
+    std::size_t from = 0;
+    int marked_seen = 0;
+    for (const auto& p : kPairs) {
+        int good = 0;
+        for (const auto& r : kCommon) {
+            const char* want = r.seq;
+            const char* why = nullptr;
+            for (const auto& m : kMarked)
+                if (std::string(m.tbl) == p.tbl && std::string(m.row) == r.row) { want = m.seq; why = m.why; }
+            const std::string fence = std::string("IC|") + p.tbl + "|" + r.row;
+            std::size_t i = from;
+            while (i < lines.size() && lines[i] != fence) ++i;
+            if (i == lines.size()) {
+                std::cout << "INDEX_CONTRACT: FAIL -- fence " << fence << " not found (in order).\n";
+                ok = false; continue;
+            }
+            from = i + 1;
+            std::string got;
+            for (std::size_t j = i + 1; j < lines.size() && lines[j].rfind("IC|", 0) != 0; ++j)
+                if (is_value(lines[j])) got += (got.empty() ? "" : " ") + lines[j];
+            if (got == want) {
+                ++good;
+                if (why) { ++marked_seen; std::cout << "INDEX_CONTRACT: marked " << p.label << " " << r.row << ": " << why << "\n"; }
+                continue;
+            }
+            std::cout << "INDEX_CONTRACT: FAIL -- " << p.label << " " << r.row << " answered [" << got
+                      << "], expected [" << want << "]" << (why ? " (marked cell)" : "") << "\n";
+            ok = false;
+        }
+        std::cout << "INDEX_CONTRACT: " << p.label << " " << good << "/"
+                  << (sizeof(kCommon) / sizeof(kCommon[0])) << " rows exact\n";
+    }
+    std::cout << "INDEX_CONTRACT: " << marked_seen << " marked cell(s) hold as recorded\n";
+    std::cout << "INDEX_CONTRACT: " << (ok ? "PASS" : "FAIL") << "\n";
+    return ok;
+}
+
+// 2026-12-14: a RAM (VDISK) posture LOAD reattaches its CNX order.
+bool validate_cnx_ramload(const std::string& transcript)
+{
+    bool ok = true;
+    const std::size_t at = transcript.find("RL-LOADED");
+    if (at == std::string::npos ||
+        transcript.find("INDEXENGINE AREA: BPTREE (pinned by WORKSPACE LOAD)", at) == std::string::npos) {
+        std::cout << "CNX_RAMLOAD: FAIL -- after LOAD the area was not pinned BPTREE "
+                     "(no CNX backend attached to pin).\n";
+        ok = false;
+    }
+    if (transcript.find("index not attached") != std::string::npos) {
+        std::cout << "CNX_RAMLOAD: FAIL -- LOAD reported an index that did not attach.\n";
+        ok = false;
+    }
+    static constexpr std::array<const char*, 5> kExpected = {{
+        "RL_G0_rows_loaded",
+        "RL_T1_top_is_A_without_set_order",
+        "RL_T2_bottom_is_C",
+        "RL_T3_append_placed_by_live_index",
+        "RL_T4_append_survived_reopen"
+    }};
+    const bool markers = validate_true_marker_contract(transcript, "CNX_RAMLOAD", "RL_", kExpected);
+    return ok && markers;
+}
+
+// 2026-12-14 self-describing objects D1. The TEXT report and the refusals are
+// graded line for line; the JSON document is PARSED and compared whole, so the
+// grade is about the contract (keys, order, values) and not about indentation.
+bool validate_describe(const std::string& transcript)
+{
+    static constexpr std::array<const char*, 12> kT1 = {{
+        "DESCRIBE DSCFIX  (describe_v1)",
+        "kind: table  file: DSCFIX.dbf  records: 1  fields: 7",
+        "#  FIELD  TYPE   LEN DEC  NULL  KEY      WIDTH  ALIGN  CAPTION",
+        "1  ID     N        6   0  no    PRIMARY      6  right  ID",
+        "2  NAME   C       20   0  no    -           20  left   NAME",
+        "3  GPA    N        4   2  yes   -            6  right  GPA",
+        "4  BORN   D        8   0  no    -            8  left   BORN",
+        "5  OK     L        1   0  no    -            1  left   OK",
+        "6  STAMP  T        8   0  no    -           14  left   STAMP",
+        "7  QTY    I        4   0  no    -           11  right  QTY",
+        "hints from: derived:length derived:type_numeric default:name derived:type_text derived:nullable_marker derived:type_T_displays_14 derived:type_I_displays_11",
+        "stored display properties: none (database data has no display catalog)"
+    }};
+    static constexpr std::array<const char*, 5> kT3 = {{
+        "DESCRIBE: AS TABLE needs an output path: DESCRIBE [<alias>] AS TABLE <out.dbf>.",
+        "DESCRIBE: FIT needs a screen size as <cols>x<rows>, for example FIT 80x25.",
+        "DESCRIBE: FUNCTION objects are not described yet (phase D4); DESCRIBE describes open tables for now.",
+        "DESCRIBE: no open table with alias 'NOSUCH'.",
+        "DESCRIBE: unknown output form 'XML'; use AS JSON, AS TEXT or AS TABLE <out.dbf>."
+    }};
+    // The DateTime column is 14 wide and the value is whole. Before D1 this
+    // path printed `20261214` under an 8-wide STAMP header.
+    static constexpr std::array<const char*, 3> kT4 = {{
+        "RECNO ID       STAMP",
+        "1        1 20261214183000",
+        "1 record(s) listed (limit 20). Use SMARTLIST ALL to show more."
+    }};
+
+    if (!require_exact_transcript_block(transcript, "DESCRIBE", "DS-T1", kT1) ||
+        !require_exact_transcript_block(transcript, "DESCRIBE", "DS-T3", kT3) ||
+        !require_exact_transcript_block(transcript, "DESCRIBE", "DS-T4", kT4)) {
+        return false;
+    }
+
+    std::vector<std::string> lines;
+    std::string error;
+    if (!transcript_block(transcript, "DS-T2-BEGIN", "DS-T2-END", lines, error)) {
+        std::cout << "DESCRIBE: FAIL -- " << error << "\n";
+        return false;
+    }
+    std::string text;
+    for (const auto& l : lines) text += l + "\n";
+
+    // One field per row: name, type, length, decimals, nullable, primary,
+    // width, width rule, align, align rule.
+    struct F { const char* n; const char* t; int len; int dec; bool nul; bool pk;
+               int w; const char* wp; const char* al; const char* ap; };
+    static constexpr F kFields[] = {
+        {"ID",    "N",  6, 0, false, true,   6, "derived:length",             "right", "derived:type_numeric"},
+        {"NAME",  "C", 20, 0, false, false, 20, "derived:length",             "left",  "derived:type_text"},
+        {"GPA",   "N",  4, 2, true,  false,  6, "derived:nullable_marker",    "right", "derived:type_numeric"},
+        {"BORN",  "D",  8, 0, false, false,  8, "derived:length",             "left",  "derived:type_text"},
+        {"OK",    "L",  1, 0, false, false,  1, "derived:length",             "left",  "derived:type_text"},
+        {"STAMP", "T",  8, 0, false, false, 14, "derived:type_T_displays_14", "left",  "derived:type_text"},
+        {"QTY",   "I",  4, 0, false, false, 11, "derived:type_I_displays_11", "right", "derived:type_numeric"}
+    };
+    using nlohmann::ordered_json;
+    ordered_json expected;
+    expected["describe"] = "describe_v1";
+    expected["object"] = ordered_json{{"kind", "table"}, {"alias", "DSCFIX"},
+                                      {"file", "DSCFIX.dbf"}, {"records", 1}};
+    expected["stored"] = "none (database data has no display catalog)";
+    expected["fields"] = ordered_json::array();
+    int ordinal = 0;
+    for (const F& f : kFields) {
+        ordered_json o;
+        o["ordinal"] = ++ordinal;
+        o["name"] = f.n;
+        o["type"] = f.t;
+        o["length"] = f.len;
+        o["decimals"] = f.dec;
+        o["nullable"] = f.nul;
+        o["primary"] = f.pk;
+        o["display_width"] = ordered_json{{"value", f.w}, {"prov", f.wp}};
+        o["align"] = ordered_json{{"value", f.al}, {"prov", f.ap}};
+        o["caption"] = ordered_json{{"value", f.n}, {"prov", "default:name"}};
+        o["format"] = ordered_json{{"value", ""}, {"prov", "none"}};
+        o["hidden"] = ordered_json{{"value", false}, {"prov", "default:shown"}};
+        o["help"] = ordered_json{{"value", ""}, {"prov", "none"}};
+        expected["fields"].push_back(std::move(o));
+    }
+
+    ordered_json actual;
+    try {
+        actual = ordered_json::parse(text);
+    } catch (const std::exception& e) {
+        std::cout << "DESCRIBE: FAIL -- DS-T2 is not valid JSON: " << e.what() << "\n";
+        return false;
+    }
+    // ordered_json compares objects as ordered sequences, so a key moved out of
+    // contract order fails here as surely as a wrong value.
+    if (actual != expected) {
+        std::cout << "DESCRIBE: FAIL -- DS-T2 JSON differs from the describe_v1 document\n"
+                  << "  expected: " << expected.dump() << "\n"
+                  << "  actual:   " << actual.dump() << "\n";
+        return false;
+    }
+
+    std::cout << "DESCRIBE: PASS -- text report, five refusals and the LIST projection exact; "
+                 "the describe_v1 JSON parsed and equal to the expected document in contract order.\n";
+    return true;
+}
+
+bool validate_describe_stored(const std::string& transcript)
+{
+    auto squeeze = [](const std::string& in) {
+        std::string out;
+        bool sp = false;
+        for (char c : in) {
+            if (c == ' ' || c == '\t') { sp = true; continue; }
+            if (sp && !out.empty()) out += ' ';
+            sp = false;
+            out += c;
+        }
+        return out;
+    };
+    auto block_has = [&](const char* id, const std::vector<std::string>& want) {
+        std::vector<std::string> lines;
+        std::string error;
+        if (!transcript_block(transcript, std::string(id) + "-BEGIN", std::string(id) + "-END", lines, error)) {
+            std::cout << "DESCRIBE_STORED: FAIL -- " << error << "\n";
+            return false;
+        }
+        for (auto& l : lines) l = squeeze(l);
+        for (const auto& w : want) {
+            if (std::find(lines.begin(), lines.end(), squeeze(w)) == lines.end()) {
+                std::cout << "DESCRIBE_STORED: FAIL -- " << id << " has no line '" << w << "'\n";
+                return false;
+            }
+        }
+        return true;
+    };
+
+    static constexpr std::array<const char*, 9> kT2 = {{
+        "DESCRIBE DSCDOM  (describe_v1)",
+        "kind: table  file: DSCDOM.dbf  records: 0  fields: 4",
+        "#  FIELD   TYPE   LEN DEC  NULL  KEY      WIDTH  ALIGN  CAPTION",
+        "1  ID      N        6   0  no    -            6  right  ID",
+        "2  NAME    C       20   0  no    -           20  left   Customer name",
+        "3  PRICE   N        8   2  no    -           10  right  Price  [domain=MONEY format=999,999.99 help]",
+        "4  SECRET  C       10   0  no    -           10  left   SECRET  [hidden]",
+        "hints from: derived:length derived:type_numeric default:name derived:type_text stored domain:MONEY",
+        "stored display properties: 3 field(s) from database describe_fixture"
+    }};
+    static constexpr std::array<const char*, 4> kT4 = {{
+        "DDL DISPLAY: DSCDOM.dbf FROM DSCDOM.schema.json",
+        "display = 0 field(s) written, 3 unchanged; 0 domain(s) written, 1 unchanged",
+        "display: stored in database describe_fixture",
+        "DDL DISPLAY: OK"
+    }};
+    static constexpr std::array<const char*, 7> kT5 = {{
+        "DESCRIBE DSCKID  (describe_v1)",
+        "kind: table  file: DSCKID.dbf  records: 0  fields: 2",
+        "#  FIELD  TYPE   LEN DEC  NULL  KEY      WIDTH  ALIGN  CAPTION",
+        "1  CODE   C        4   0  no    -            4  left   CODE",
+        "2  COST   N        9   2  no    -           12  right  COST  [domain=MONEY format=999,999.99 help]",
+        "hints from: derived:length derived:type_text default:name stored domain:MONEY",
+        "stored display properties: 1 field(s) from database child"
+    }};
+    static constexpr std::array<const char*, 11> kT6 = {{
+        "DDL DISPLAY: DSCDOM.dbf FROM DSCBAD.schema.json",
+        "DDL DISPLAY: display properties NOT stored: DISPLAY: DSCDOM.NAME has unknown key 'captoin' (known: caption, msgid, format, align, width, hidden, help, domain)",
+        "DESCRIBE DSCDOM  (describe_v1)",
+        "kind: table  file: DSCDOM.dbf  records: 0  fields: 4",
+        "#  FIELD   TYPE   LEN DEC  NULL  KEY      WIDTH  ALIGN  CAPTION",
+        "1  ID      N        6   0  no    -            6  right  ID",
+        "2  NAME    C       20   0  no    -           20  left   Customer name",
+        "3  PRICE   N        8   2  no    -           10  right  Price  [domain=MONEY format=999,999.99 help]",
+        "4  SECRET  C       10   0  no    -           10  left   SECRET  [hidden]",
+        "hints from: derived:length derived:type_numeric default:name derived:type_text stored domain:MONEY",
+        "stored display properties: 3 field(s) from database describe_fixture"
+    }};
+
+    static constexpr std::array<const char*, 6> kT9 = {{
+        "# Name Type Len Dec Caption",
+        "- ---- ---- --- ---",
+        "1 ID     N      6   0 -",
+        "2 NAME   C     20   0 Customer name",
+        "3 PRICE  N      8   2 Price",
+        "4 SECRET C     10   0 -"
+    }};
+
+    if (!block_has("DSS-T1", {
+            "DDL CREATE DBF: OK",
+            "display = 3 field(s) written, 0 unchanged; 1 domain(s) written, 0 unchanged",
+            "display: stored in database describe_fixture"}) ||
+        !require_exact_transcript_block(transcript, "DESCRIBE_STORED", "DSS-T2", kT2) ||
+        !require_exact_transcript_block(transcript, "DESCRIBE_STORED", "DSS-T9", kT9) ||
+        !require_exact_transcript_block(transcript, "DESCRIBE_STORED", "DSS-T4", kT4) ||
+        !require_exact_transcript_block(transcript, "DESCRIBE_STORED", "DSS-T5", kT5) ||
+        !require_exact_transcript_block(transcript, "DESCRIBE_STORED", "DSS-T6", kT6) ||
+        !block_has("DSS-T7", {
+            "DESCRIBE DSCDOM: 4 field row(s) written to DSCOUT.dbf",
+            "DESCRIBE: DSCOUT.dbf already exists; erase it or pick another name.",
+            "1 ID ID default:name none",
+            "2 NAME Customer name stored none",
+            "3 PRICE Price stored domain:MONEY MONEY",
+            "4 SECRET SECRET default:name none",
+            "4 record(s) listed (limit 20). Use SMARTLIST ALL to show more."}) ||
+        !block_has("DSS-T8", {
+            "DDL VALIDATE: OK",
+            "DDL VALIDATE: FAILED",
+            "errors = 1",
+            "- DISPLAY: field NAME display has unknown key 'captoin' (known: caption, msgid, format, align, width, hidden, help, domain)"})) {
+        return false;
+    }
+
+    std::vector<std::string> lines;
+    std::string error;
+    if (!transcript_block(transcript, "DSS-T3-BEGIN", "DSS-T3-END", lines, error)) {
+        std::cout << "DESCRIBE_STORED: FAIL -- " << error << "\n";
+        return false;
+    }
+    std::string text;
+    for (const auto& l : lines) text += l + "\n";
+    nlohmann::ordered_json j;
+    try {
+        j = nlohmann::ordered_json::parse(text);
+    } catch (const std::exception& e) {
+        std::cout << "DESCRIBE_STORED: FAIL -- DSS-T3 is not valid JSON: " << e.what() << "\n";
+        return false;
+    }
+    auto fail = [](const std::string& why) {
+        std::cout << "DESCRIBE_STORED: FAIL -- DSS-T3 " << why << "\n";
+        return false;
+    };
+    try {
+        if (j.at("stored") != "3 field(s) from database describe_fixture") return fail("stored source");
+        const auto& f = j.at("fields");
+        if (f.size() != 4) return fail("field count");
+        const auto& name = f.at(1);
+        if (name.at("caption") != nlohmann::ordered_json{{"value", "Customer name"}, {"prov", "stored"},
+                                                         {"msgid", "dsc.customer_name"}})
+            return fail("NAME caption: " + name.at("caption").dump());
+        const auto& price = f.at(2);
+        if (price.at("domain") != "MONEY") return fail("PRICE domain");
+        if (price.at("format") != nlohmann::ordered_json{{"value", "999,999.99"}, {"prov", "domain:MONEY"}})
+            return fail("PRICE format: " + price.at("format").dump());
+        if (price.at("display_width") != nlohmann::ordered_json{{"value", 10}, {"prov", "domain:MONEY"}})
+            return fail("PRICE width: " + price.at("display_width").dump());
+        if (price.at("help") != nlohmann::ordered_json{{"value", "An amount in dollars"}, {"prov", "domain:MONEY"}})
+            return fail("PRICE help: " + price.at("help").dump());
+        if (price.at("length") != 8 || price.at("decimals") != 2) return fail("PRICE facts changed");
+        const auto& secret = f.at(3);
+        if (secret.at("hidden") != nlohmann::ordered_json{{"value", true}, {"prov", "stored"}})
+            return fail("SECRET hidden: " + secret.at("hidden").dump());
+    } catch (const std::exception& e) {
+        return fail(std::string("missing key: ") + e.what());
+    }
+
+    std::cout << "DESCRIBE_STORED: PASS -- DDL stores display blocks and a domain; DESCRIBE text, JSON and "
+                 "AS TABLE report them with provenance; a child database resolves the parent's domain; "
+                 "a re-run writes nothing; a misspelled key is refused with nothing stored and fails DDL VALIDATE.\n";
+    return true;
+}
+
+// 2026-12-15 self-describing objects phase D3a: DESCRIBE FIT <cols>x<rows>.
+bool validate_describe_fit(const std::string& transcript)
+{
+    static constexpr std::array<const char*, 17> kDescribe = {{
+        "DESCRIBE DSCFIT  (describe_v1)",
+        "kind: table  file: DSCFIT.dbf  records: 0  fields: 12",
+        "#  FIELD     TYPE   LEN DEC  NULL  KEY      WIDTH  ALIGN  CAPTION",
+        "1  ID        N        6   0  no    -            6  right  Order number",
+        "2  CUST      C       30   0  no    -           30  left   Customer",
+        "3  ORDERED   D        8   0  no    -            8  left   Ordered on",
+        "4  QTY       N        5   0  no    -            5  right  QTY",
+        "5  PRICE     N        9   2  no    -            9  right  Unit price",
+        "6  TOTAL     N       11   2  no    -           11  right  TOTAL",
+        "7  STATUS    C        1   0  no    -            1  left   STATUS",
+        "8  SHIPTO    C      100   0  no    -          100  left   Ship-to address",
+        "9  INTERNAL  C       10   0  no    -           10  left   INTERNAL  [hidden]",
+        "10  UPDATED   T        8   0  no    -           14  left   UPDATED",
+        "11  NOTES     M        8   0  no    -            8  left   NOTES",
+        "12  ACTIVE    L        1   0  no    -            1  left   ACTIVE",
+        "hints from: derived:length derived:type_numeric stored derived:type_text default:name derived:type_T_displays_14",
+        "stored display properties: 6 field(s) from database describe_fit_fixture"
+    }};
+    auto with_describe = [&](std::initializer_list<const char*> fit) {
+        std::vector<std::string> v(kDescribe.begin(), kDescribe.end());
+        for (const char* l : fit) v.emplace_back(l);
+        return v;
+    };
+    const std::vector<std::string> kT2 = with_describe({
+        "FIT 80x25  (derived:fit_v1; grid chrome 3 lines, form chrome 2 lines)",
+        "grid: 22 data rows, 4 page(s) of columns",
+        "page 1: ID(12) CUST(30) ORDERED(10) QTY(5) PRICE(10)  = 71 cells",
+        "page 2: TOTAL(11) STATUS(6)  = 18 cells",
+        "page 3: SHIPTO(80, cut)  = 80 cells",
+        "page 4: UPDATED(14) NOTES(8) ACTIVE(6)  = 30 cells",
+        "hidden, not shown: INTERNAL",
+        "form: label 15, value 62, 23 fields per page, 1 page(s), two-up no",
+        "cut in the form: SHIPTO (wider than value) NOTES (memo)"});
+    const std::vector<std::string> kT3 = with_describe({
+        "FIT 132x43  (derived:fit_v1; grid chrome 3 lines, form chrome 2 lines)",
+        "grid: 40 data rows, 2 page(s) of columns",
+        "page 1: ID(12) CUST(30) ORDERED(10) QTY(5) PRICE(10) TOTAL(11) STATUS(6)  = 90 cells",
+        "page 2: SHIPTO(100) UPDATED(14) NOTES(8) ACTIVE(6)  = 131 cells",
+        "hidden, not shown: INTERNAL",
+        "form: label 15, value 114, 41 fields per page, 1 page(s), two-up no",
+        "cut in the form: NOTES (memo)"});
+    static constexpr std::array<const char*, 6> kT6 = {{
+        "DESCRIBE: FIT needs a screen size as <cols>x<rows>, for example FIT 80x25.",
+        "DESCRIBE: FIT needs a screen size as <cols>x<rows>, for example FIT 80x25; got '80by25'.",
+        "DESCRIBE: FIT size 10x10 is out of range; columns 20..1000, rows 5..500.",
+        "DESCRIBE: FIT is not written to a table; use FIT ... AS TEXT or AS JSON.",
+        "DESCRIBE: FIT is for tables; an agent has no fields to lay out.",
+        "DESCRIBE: FIT given twice."
+    }};
+
+    auto exact = [&](const char* id, const std::vector<std::string>& want) {
+        std::vector<std::string> got;
+        std::string error;
+        if (!transcript_block(transcript, std::string(id) + "-BEGIN", std::string(id) + "-END", got, error)) {
+            std::cout << "DESCRIBE_FIT: FAIL -- " << error << "\n";
+            return false;
+        }
+        if (got.size() != want.size()) {
+            std::cout << "DESCRIBE_FIT: FAIL -- " << id << " expected " << want.size()
+                      << " line(s), got " << got.size() << "\n";
+            return false;
+        }
+        for (std::size_t i = 0; i < want.size(); ++i) {
+            if (got[i] != want[i]) {
+                std::cout << "DESCRIBE_FIT: FAIL -- " << id << " line " << (i + 1) << " mismatch\n"
+                          << "  expected: " << want[i] << "\n"
+                          << "  actual  : " << got[i] << "\n";
+                return false;
+            }
+        }
+        return true;
+    };
+    auto fit_block = [&](const char* id, nlohmann::ordered_json& out) {
+        std::vector<std::string> lines;
+        std::string error;
+        if (!transcript_block(transcript, std::string(id) + "-BEGIN", std::string(id) + "-END", lines, error)) {
+            std::cout << "DESCRIBE_FIT: FAIL -- " << error << "\n";
+            return false;
+        }
+        std::string text;
+        for (const auto& l : lines) text += l + "\n";
+        try {
+            out = nlohmann::ordered_json::parse(text).at("fit");
+        } catch (const std::exception& e) {
+            std::cout << "DESCRIBE_FIT: FAIL -- " << id << " has no parsable fit block: " << e.what() << "\n";
+            return false;
+        }
+        return true;
+    };
+
+    {
+        std::vector<std::string> t1;
+        std::string error;
+        if (!transcript_block(transcript, "DSF-T1-BEGIN", "DSF-T1-END", t1, error)) {
+            std::cout << "DESCRIBE_FIT: FAIL -- " << error << "\n";
+            return false;
+        }
+        for (const char* w : {"DDL CREATE DBF: OK",
+                              "display = 6 field(s) written, 0 unchanged; 0 domain(s) written, 0 unchanged"}) {
+            if (std::find(t1.begin(), t1.end(), std::string(w)) == t1.end()) {
+                std::cout << "DESCRIBE_FIT: FAIL -- DSF-T1 has no line '" << w << "'\n";
+                return false;
+            }
+        }
+    }
+    if (!exact("DSF-T2", kT2) || !exact("DSF-T3", kT3) ||
+        !require_exact_transcript_block(transcript, "DESCRIBE_FIT", "DSF-T6", kT6)) {
+        return false;
+    }
+
+    // DSF-T4: the whole fit block, keys in contract order (ordered_json
+    // compares order too).
+    static const char* kFit80 = R"({
+  "request": "80x25", "cols": 80, "rows": 25, "unit": "cell",
+  "columns_shown": ["ID", "CUST", "ORDERED", "QTY", "PRICE"],
+  "columns_paged": ["TOTAL", "STATUS", "SHIPTO", "UPDATED", "NOTES", "ACTIVE"],
+  "skipped_hidden": ["INTERNAL"],
+  "grid": {"chrome_lines": 3, "column_gap": 1, "rows_visible": 22, "row_height": 1, "pages": 4,
+    "columns": [
+      {"name": "ID", "header": "Order number", "width": 12, "page": 1, "truncated": false},
+      {"name": "CUST", "header": "Customer", "width": 30, "page": 1, "truncated": false},
+      {"name": "ORDERED", "header": "Ordered on", "width": 10, "page": 1, "truncated": false},
+      {"name": "QTY", "header": "QTY", "width": 5, "page": 1, "truncated": false},
+      {"name": "PRICE", "header": "Unit price", "width": 10, "page": 1, "truncated": false},
+      {"name": "TOTAL", "header": "TOTAL", "width": 11, "page": 2, "truncated": false},
+      {"name": "STATUS", "header": "STATUS", "width": 6, "page": 2, "truncated": false},
+      {"name": "SHIPTO", "header": "Ship-to address", "width": 80, "page": 3, "truncated": true},
+      {"name": "UPDATED", "header": "UPDATED", "width": 14, "page": 4, "truncated": false},
+      {"name": "NOTES", "header": "NOTES", "width": 8, "page": 4, "truncated": false},
+      {"name": "ACTIVE", "header": "ACTIVE", "width": 6, "page": 4, "truncated": false}]},
+  "record_layout": {"chrome_lines": 2, "label_sep": 3, "label_width": 15, "value_width": 62,
+    "fields_per_page": 23, "pages": 1, "two_up": false,
+    "truncated": [{"name": "SHIPTO", "reason": "wider than value"}, {"name": "NOTES", "reason": "memo"}]},
+  "prov": "derived:fit_v1"
+})";
+    nlohmann::ordered_json got;
+    if (!fit_block("DSF-T4", got)) return false;
+    const auto want = nlohmann::ordered_json::parse(kFit80);
+    if (got != want) {
+        std::cout << "DESCRIBE_FIT: FAIL -- DSF-T4 fit block differs\n  expected: " << want.dump()
+                  << "\n  actual  : " << got.dump() << "\n";
+        return false;
+    }
+
+    // DSF-T5: a very wide, very short screen.
+    if (!fit_block("DSF-T5", got)) return false;
+    try {
+        const auto& g = got.at("grid");
+        const auto& f = got.at("record_layout");
+        if (got.at("request") != "1000x8" || got.at("columns_shown").size() != 11 ||
+            !got.at("columns_paged").empty() || g.at("pages") != 1 || g.at("rows_visible") != 5 ||
+            f.at("two_up") != true || f.at("fields_per_page") != 6 || f.at("pages") != 2 ||
+            f.at("value_width") != 982) {
+            std::cout << "DESCRIBE_FIT: FAIL -- DSF-T5 1000x8 layout: " << got.dump() << "\n";
+            return false;
+        }
+    } catch (const std::exception& e) {
+        std::cout << "DESCRIBE_FIT: FAIL -- DSF-T5 missing key: " << e.what() << "\n";
+        return false;
+    }
+
+    std::cout << "DESCRIBE_FIT: PASS -- FIT 80x25 and 132x43 reports exact (stored captions as headers, "
+                 "hidden skipped, wide field cut, memo flagged); the 80x25 JSON fit block equal in order; "
+                 "1000x8 one page and two-up; six refusals exact.\n";
+    return true;
+}
+
+// 2026-12-14 self-describing objects phase U2: TRANSFORM() pictures through
+// cli::picture. Results are printed inside [ ] so the padding is graded.
+bool validate_transform_picture(const std::string& transcript)
+{
+    static constexpr std::array<const char*, 13> kT1 = {{
+        "[  1,234.50]",
+        "[     12.50]",
+        "[  0.50]",
+        "[-12.50]",
+        "[******]",
+        "[**********]",
+        "[2.68]",
+        "[ -3]",
+        "[***42]",
+        "[      ]",
+        "[12.50 ]",
+        "[$12.50]",
+        "[$1234.50]"
+    }};
+    static constexpr std::array<const char*, 6> kT2 = {{
+        "[ABC]",
+        "[ABc-ef]",
+        "[ABc-de]",
+        "[  ab]",
+        "[ ab ]",
+        "[hello]"
+    }};
+    // TP-T3: the four refusals exactly; then the DDL VALIDATE lines that do not
+    // name a machine path (schema = / validator = are skipped).
+    static constexpr std::array<const char*, 7> kT3 = {{
+        "FORMULA error: function evaluation failed: TRANSFORM(): picture function @K is not supported; supported: function codes @! @Z @B @J @I @R @$; template 9 # * . , X ! A N L and literals -- in: TRANSFORM(1, \"@K 999\")",
+        "FORMULA error: function evaluation failed: TRANSFORM(): picture function @^ is not supported; supported: function codes @! @Z @B @J @I @R @$; template 9 # * . , X ! A N L and literals -- in: TRANSFORM(1, \"@^\")",
+        "FORMULA error: function evaluation failed: TRANSFORM(): picture template character '$' is not supported (use @$ for a currency sign); supported: function codes @! @Z @B @J @I @R @$; template 9 # * . , X ! A N L and literals -- in: TRANSFORM(1, \"$999.99\")",
+        "FORMULA error: function evaluation failed: TRANSFORM(): picture template character 'Y' (Y/N logical) is not supported; supported: function codes @! @Z @B @J @I @R @$; template 9 # * . , X ! A N L and literals -- in: TRANSFORM(\"T\", \"Y\")",
+        "DDL VALIDATE: FAILED",
+        "errors    = 1",
+        "- DISPLAY: field PRICE display format: picture template character '$' is not supported (use @$ for a currency sign); supported: function codes @! @Z @B @J @I @R @$; template 9 # * . , X ! A N L and literals"
+    }};
+
+    if (!require_exact_transcript_block(transcript, "TRANSFORM_PICTURE", "TP-T1", kT1) ||
+        !require_exact_transcript_block(transcript, "TRANSFORM_PICTURE", "TP-T2", kT2)) {
+        return false;
+    }
+    std::vector<std::string> lines;
+    std::string error;
+    if (!transcript_block(transcript, "TP-T3-BEGIN", "TP-T3-END", lines, error)) {
+        std::cout << "TRANSFORM_PICTURE: FAIL -- " << error << "\n";
+        return false;
+    }
+    std::vector<std::string> kept;
+    for (const auto& l : lines) {
+        if (l.rfind("schema ", 0) == 0 || l.rfind("validator ", 0) == 0) continue;
+        kept.push_back(l);
+    }
+    if (kept.size() != kT3.size()) {
+        std::cout << "TRANSFORM_PICTURE: FAIL -- TP-T3 expected " << kT3.size()
+                  << " line(s), got " << kept.size() << "\n";
+        return false;
+    }
+    for (std::size_t i = 0; i < kT3.size(); ++i) {
+        if (kept[i] != kT3[i]) {
+            std::cout << "TRANSFORM_PICTURE: FAIL -- TP-T3 line " << (i + 1) << " mismatch\n"
+                      << "  expected: " << kT3[i] << "\n"
+                      << "  actual  : " << kept[i] << "\n";
+            return false;
+        }
+    }
+    std::cout << "TRANSFORM_PICTURE: PASS -- 13 number pictures, 6 text pictures and 5 refusals exact.\n";
+    return true;
+}
+
+
+// 2026-12-14 self-describing objects phase U (rulings U-a..U-h). Golden text of
+// the field-list reports, recorded BEFORE they move onto describe_fields, so
+// the move is graded against it (U-a: text unchanged). Compared RAW: only a
+// carriage return and the CLI's ". " prompt prefix are removed, so a column
+// that shifts by one space, a lost trailing pad or a new blank line goes red.
+namespace {
+bool field_reports_raw_block(const std::string& transcript, const char* marker,
+                             std::vector<std::string>& out)
+{
+    const std::string b = std::string(marker) + "-BEGIN";
+    const std::string e = std::string(marker) + "-END";
+    const std::size_t at = transcript.find(b);
+    if (at == std::string::npos) return false;
+    const std::size_t body = transcript.find('\n', at);
+    if (body == std::string::npos) return false;
+    const std::size_t end = transcript.find(e, body + 1);
+    if (end == std::string::npos) return false;
+    std::istringstream in(transcript.substr(body + 1, end - body - 1));
+    std::string l;
+    while (std::getline(in, l)) {
+        if (!l.empty() && l.back() == '\r') l.pop_back();
+        while (l.size() >= 2 && l[0] == '.' && l[1] == ' ') l.erase(0, 2);
+        out.push_back(l);
+    }
+    // The last line is the prompt that echoed the END marker's FORMULA.
+    while (!out.empty() && (out.back().empty() || out.back() == ".")) out.pop_back();
+    return true;
+}
+
+template <std::size_t N>
+bool field_reports_compare(const std::string& transcript, const char* marker,
+                           const char* anchor, const std::array<const char*, N>& want)
+{
+    std::vector<std::string> got;
+    if (!field_reports_raw_block(transcript, marker, got)) {
+        std::cout << "FIELD_REPORTS: FAIL -- markers " << marker << "-BEGIN/END not found\n";
+        return false;
+    }
+    std::size_t from = 0;
+    if (anchor) {
+        while (from < got.size() && got[from] != anchor) ++from;
+        if (from == got.size()) {
+            std::cout << "FIELD_REPORTS: FAIL -- " << marker << " has no line '" << anchor << "'\n";
+            return false;
+        }
+    }
+    for (std::size_t i = 0; i < N; ++i) {
+        const std::size_t j = from + i;
+        const std::string have = j < got.size() ? got[j] : std::string("<missing>");
+        if (have != want[i]) {
+            std::cout << "FIELD_REPORTS: FAIL -- " << marker << " line " << (i + 1) << " differs\n"
+                      << "  expected: [" << want[i] << "]\n"
+                      << "  actual  : [" << have << "]\n";
+            return false;
+        }
+    }
+    return true;
+}
+} // namespace
+
+// 2026-12-15 AIF-204 agent objects A1. Printed blocks are graded line for
+// line; the two .mmd files MERMAID wrote are read back and compared byte for
+// byte, so the indentation Mermaid needs is graded too.
+bool validate_agent_mermaid(const std::string& transcript)
+{
+    static constexpr std::array<const char*, 5> kT1 = {{
+        "AGENT LIST  (agent_v1)",
+        "AGENT     CLASSES             EFFECT   ENGINE     STATUS    PHASE",
+        "MERMAID   INLINE              PRODUCE  CODE       active    A1",
+        "CLEANUP   -                   CHANGE   CODE       proposed  A3",
+        "2 agent(s). DESCRIBE AGENT <name> for one agent's contract."
+    }};
+    static constexpr std::array<const char*, 10> kT2 = {{
+        "DESCRIBE AGENT MERMAID  (agent_v1)",
+        "summary:    Draws a Mermaid ER diagram of open tables: fields, primary keys and the relations between them.",
+        "classes:    INLINE",
+        "effect:     PRODUCE",
+        "engine:     CODE",
+        "permission: none of its own: reads only tables the caller has open, writes only under TMP/agents",
+        "call:       AGENT MERMAID <alias> | ALL  [TO <file.mmd>]",
+        "output:     file (.mmd Mermaid text), also printed",
+        "scope:      TMP/agents (write)",
+        "status:     active  (phase A1 (ER diagram); A2 adds charts from data, interactive mode and SVG)"
+    }};
+    static const char* const kHead =
+        "%% AGENT MERMAID (agent objects A1): ER diagram of open tables; facts from the table headers and live relations\n"
+        "erDiagram\n";
+    static const char* const kPar =
+        "    AGMPAR {\n"
+        "        N(6) ID PK\n"
+        "        C(20) NAME\n"
+        "    }\n";
+    static const char* const kChd3 =
+        "    AGMCHD {\n"
+        "        N(6) LINE\n"
+        "        N(6) PAR_ID FK\n"
+        "        N(6) KID\n"
+        "        N(8,2) AMT\n"
+        "        D WHEN\n"
+        "        L PAID\n"
+        "    }\n";
+    // Under ALL the lookup AGMLKP is drawn too, so KID becomes a foreign key.
+    static const char* const kChd4 =
+        "    AGMCHD {\n"
+        "        N(6) LINE\n"
+        "        N(6) PAR_ID FK\n"
+        "        N(6) KID FK\n"
+        "        N(8,2) AMT\n"
+        "        D WHEN\n"
+        "        L PAID\n"
+        "    }\n";
+    static const char* const kRest4 =
+        "    AGMSOLO {\n"
+        "        C(4) CODE\n"
+        "    }\n"
+        "    AGMLKP {\n"
+        "        N(6) KID PK\n"
+        "        C(10) LABEL\n"
+        "    }\n"
+        "    AGMNOTE {\n"
+        "        N(6) LINE\n"
+        "        C(10) TXT\n"
+        "    }\n";
+    static const char* const kRel = "    AGMPAR ||--o{ AGMCHD : \"ID = PAR_ID\"\n";
+    // Sorted by parent then child: AGMCHD->AGMLKP, AGMCHD->AGMNOTE, AGMPAR->AGMCHD.
+    // The first is a lookup (the child side is AGMLKP's PRIMARY), so the one
+    // side is AGMLKP; the second has no declared key and is drawn dotted.
+    static const char* const kRels4 =
+        "    AGMLKP ||--o{ AGMCHD : \"KID\"\n"
+        "    AGMCHD }o..o{ AGMNOTE : \"LINE (no declared key)\"\n"
+        "    AGMPAR ||--o{ AGMCHD : \"ID = PAR_ID\"\n";
+    const std::string file3 = std::string(kHead) + kPar + kChd3 + kRel;
+    const std::string file4 = std::string(kHead) + kPar + kChd4 + kRest4 + kRels4;
+
+    // The printed form is the file's lines, trimmed by the transcript reader,
+    // plus the agent's summary line.
+    auto printed = [](const std::string& file, const char* tail) {
+        std::vector<std::string> out;
+        std::istringstream in(file);
+        std::string l;
+        while (std::getline(in, l)) {
+            const auto a = l.find_first_not_of(' ');
+            out.push_back(a == std::string::npos ? std::string() : l.substr(a));
+        }
+        out.push_back(tail);
+        return out;
+    };
+    static constexpr std::array<const char*, 7> kT5 = {{
+        "AGENT MERMAID: MERMAID has no interactive mode yet (phase A2); give its arguments: AGENT MERMAID <alias> | ALL  [TO <file.mmd>].",
+        "AGENT MERMAID: no open table with alias 'NOSUCH'.",
+        "AGENT MERMAID: charts of table data are phase A2; A1 draws the ER diagram.",
+        "AGENT MERMAID: APPLY is for agents that change things; MERMAID only produces output.",
+        "AGENT MERMAID: TO needs a file name: AGENT MERMAID <alias> | ALL TO <file.mmd>.",
+        "AGENT CLEANUP: CLEANUP is proposed, not built yet (phase A3).",
+        "AGENT NOSUCH: no agent named 'NOSUCH'; AGENT LIST shows them."
+    }};
+    static constexpr std::array<const char*, 1> kT6 = {{
+        "AGENT LIST: 2 agent row(s) written to SYSAGENT.dbf"
+    }};
+    static constexpr std::array<const char*, 5> kT7 = {{
+        "AGENT_ID | CLASSES | EFFECT | STATUS",
+        "CLEANUP | - | CHANGE | proposed",
+        "MERMAID | INLINE | PRODUCE | active",
+        "2 row(s) selected.",
+        "SQLSEL: ORDER BY AGENT_ID ASC -- materialized sort over 2 matching row(s)."
+    }};
+    static constexpr std::array<const char*, 9> kT8 = {{
+        "MERMAID INLINE F OK 2",
+        "MERMAID INLINE F OK 5",
+        "MERMAID INTERACTIVE F REFUSED 0",
+        "MERMAID INLINE F REFUSED 0",
+        "MERMAID INLINE F REFUSED 0",
+        "MERMAID INLINE T REFUSED 0",
+        "MERMAID INLINE F REFUSED 0",
+        "CLEANUP INLINE F REFUSED 0",
+        "NOSUCH INLINE F REFUSED 0"
+    }};
+
+    if (!require_exact_transcript_block(transcript, "AGENT_MERMAID", "AGM-T1", kT1) ||
+        !require_exact_transcript_block(transcript, "AGENT_MERMAID", "AGM-T2", kT2) ||
+        !require_exact_transcript_block(transcript, "AGENT_MERMAID", "AGM-T5", kT5) ||
+        !require_exact_transcript_block(transcript, "AGENT_MERMAID", "AGM-T6", kT6) ||
+        !require_exact_transcript_block(transcript, "AGENT_MERMAID", "AGM-T7", kT7) ||
+        !require_exact_transcript_block(transcript, "AGENT_MERMAID", "AGM-T8", kT8)) {
+        return false;
+    }
+
+    struct Diagram { const char* marker; const std::string* file; const char* name; const char* tail; };
+    const Diagram diagrams[] = {
+        {"AGM-T3", &file3, "AGMPAR_er.mmd", "AGENT MERMAID: 2 table(s), 1 relation(s) written to AGMPAR_er.mmd"},
+        {"AGM-T4", &file4, "ALL_er.mmd",    "AGENT MERMAID: 5 table(s), 3 relation(s) written to ALL_er.mmd"},
+    };
+    for (const auto& d : diagrams) {
+        std::vector<std::string> actual;
+        std::string error;
+        if (!transcript_block(transcript, std::string(d.marker) + "-BEGIN",
+                              std::string(d.marker) + "-END", actual, error)) {
+            std::cout << "AGENT_MERMAID: FAIL -- " << error << "\n";
+            return false;
+        }
+        const std::vector<std::string> want = printed(*d.file, d.tail);
+        if (actual != want) {
+            std::cout << "AGENT_MERMAID: FAIL -- " << d.marker << " printed diagram differs (expected "
+                      << want.size() << " line(s), got " << actual.size() << ")\n";
+            for (std::size_t i = 0; i < want.size() && i < actual.size(); ++i) {
+                if (want[i] != actual[i]) {
+                    std::cout << "  expected: " << want[i] << "\n  actual  : " << actual[i] << "\n";
+                    break;
+                }
+            }
+            return false;
+        }
+        const std::filesystem::path p = cli::agents::home() / d.name;
+        std::ifstream f(p, std::ios::binary);
+        std::ostringstream body;
+        body << f.rdbuf();
+        if (!f || body.str() != *d.file) {
+            std::cout << "AGENT_MERMAID: FAIL -- " << d.marker << " file " << p.filename().string()
+                      << (f ? " differs from the expected Mermaid text byte for byte" : " was not written") << "\n";
+            return false;
+        }
+    }
+    std::cout << "AGENT_MERMAID: PASS -- registry, DESCRIBE AGENT, 2 diagrams (text and file), 7 refusals, SYSAGENT, 9 run-log rows\n";
+    return true;
+}
+
+bool validate_field_reports(const std::string& transcript)
+{
+    // FIELDS: header, divider, one row per field.
+    static constexpr std::array<const char*, 13> kT1 = {{
+        "# Name Type Len Dec",
+        "- ---- ---- --- ---",
+        " 1 ID            N      6   0",
+        " 2 CUSTOMER_NAME C     20   0",
+        " 3 GPA           N      4   2",
+        " 4 BORN          D      8   0",
+        " 5 OK            L      1   0",
+        " 6 STAMP         T      8   0",
+        " 7 QTY           I      4   0",
+        " 8 NOTES         M      8   0",
+        " 9 PRICE         Y      8   4",
+        "10 RATE          B      8   0",
+        "11 F2            F     10   3"
+    }};
+    // STRUCT: title, column header, rows. CUSTOMER_NAME (13) is longer than
+    // the 12-cell name column, so it prints as its x64 descriptor token
+    // CUSTOMER_N and the row stays aligned (owner 2026-12-15; until then it
+    // overran the column).
+    static constexpr std::array<const char*, 13> kT2 = {{
+        "Fields (11)",
+        "  #  Name          Type   Len   Dec",
+        "   1  ID            N        6     0",
+        "   2  CUSTOMER_N    C       20     0",
+        "   3  GPA           N        4     2",
+        "   4  BORN          D        8     0",
+        "   5  OK            L        1     0",
+        "   6  STAMP         T        8     0",
+        "   7  QTY           I        4     0",
+        "   8  NOTES         M        8     0",
+        "   9  PRICE         Y        8     4",
+        "  10  RATE          B        8     0",
+        "  11  F2            F       10     3"
+    }};
+    // DBAREA, Fields section only (the rest names paths and workspace handles).
+    // Type names come from the house type registry (owner 2026-12-15; T I Y B
+    // F used to print as "Other"). Rows keep their trailing pad (recorded).
+    static constexpr std::array<const char*, 16> kT3 = {{
+        "Fields",
+        "-------------",
+        "#    Name              Type      Len     Dec",
+        "-------------------------------------------------",
+        "1    ID                Numeric   6       0       ",
+        "2    CUSTOMER_NAME     Character 20      0       ",
+        "3    GPA               Numeric   4       2       ",
+        "4    BORN              Date      8       0       ",
+        "5    OK                Logical   1       0       ",
+        "6    STAMP             DateTime  8       0       ",
+        "7    QTY               Integer   4       0       ",
+        "8    NOTES             Memo      8       0       ",
+        "9    PRICE             Currency  8       4       ",
+        "10   RATE              Double    8       0       ",
+        "11   F2                Float     10      3       ",
+        "============================================================"
+    }};
+
+    const bool t1 = field_reports_compare(transcript, "FR-T1", nullptr, kT1);
+    const bool t2 = field_reports_compare(transcript, "FR-T2", nullptr, kT2);
+    const bool t3 = field_reports_compare(transcript, "FR-T3", "Fields", kT3);
+    const bool ok = t1 && t2 && t3;
+    std::cout << "FIELD_REPORTS: FIELDS " << (t1 ? "exact" : "DIFFERS")
+              << ", STRUCT " << (t2 ? "exact" : "DIFFERS")
+              << ", DBAREA " << (t3 ? "exact" : "DIFFERS") << "\n";
+    std::cout << "FIELD_REPORTS: " << (ok ? "PASS" : "FAIL") << "\n";
+    return ok;
+}
+
 
 bool validate_rel_save_load(const std::string& transcript)
 {
@@ -7430,6 +10314,10 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_sqlsel_join_keyread(transcript);
         case RegressionValidator::SqlselPredicatesV1:
             return validate_sqlsel_predicates(transcript);
+        case RegressionValidator::SqlselStandardSqlV1:
+            return validate_sqlsel_standard_sql(transcript);
+        case RegressionValidator::SqlselJoinStreamV1:
+            return validate_sqlsel_join_stream(transcript);
         case RegressionValidator::SqlselJoinSubqueryV1:
             return validate_sqlsel_join_subquery(transcript);
         case RegressionValidator::SqlselDerivedV1:
@@ -7488,6 +10376,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_odbc_driver(transcript);
         case RegressionValidator::MoodleReadOnlyV1:
             return validate_moodle_readonly(transcript);
+        case RegressionValidator::CanvasReadOnlyV1:
+            return validate_canvas_readonly(transcript);
         case RegressionValidator::DefFamilyV1:
             return validate_def_family(transcript);
         case RegressionValidator::VarcharAreaResetV1:
@@ -7511,20 +10401,84 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_remaining_default(spec, transcript);
         case RegressionValidator::ScopeNavV1:
             return validate_scope_nav(spec, transcript);
+        case RegressionValidator::ForDollarListV1:
+            return validate_for_dollar_list(spec, transcript);
+        case RegressionValidator::CountEvalRefuseV1:
+            return validate_count_eval_refuse(transcript);
+        case RegressionValidator::WriteForRefuseV1:
+            return validate_write_for_refuse(spec, transcript);
         case RegressionValidator::DotscriptOutV1:
             return validate_dotscript_out(transcript);
         case RegressionValidator::TuptalkV1:
             return validate_tuptalk(transcript);
         case RegressionValidator::RelSaveLoadV1:
             return validate_rel_save_load(transcript);
+        case RegressionValidator::DescribeV1:
+            return validate_describe(transcript);
+        case RegressionValidator::DescribeStoredV1:
+            return validate_describe_stored(transcript);
+        case RegressionValidator::DescribeFitV1:
+            return validate_describe_fit(transcript);
+        case RegressionValidator::TransformPictureV1:
+            return validate_transform_picture(transcript);
+        case RegressionValidator::FieldReportsV1:
+            return validate_field_reports(transcript);
+        case RegressionValidator::AgentMermaidV1:
+            return validate_agent_mermaid(transcript);
+        case RegressionValidator::DtschemaWriteV1:
+            return validate_dtschema_write(transcript);
+        case RegressionValidator::DtschemaEngineV1:
+            return validate_dtschema_engine(transcript);
+        case RegressionValidator::CnxSeekTreeV1:
+            return validate_cnx_seek_tree(transcript);
+        case RegressionValidator::CnxRamLoadV1:
+            return validate_cnx_ramload(transcript);
+        case RegressionValidator::CdxSeekV1:
+            return validate_cdx_seek(transcript);
+        case RegressionValidator::CnxSkipOrderV1:
+            return validate_cnx_skip_order(transcript);
+        case RegressionValidator::CnxTreeWalkV1:
+            return validate_cnx_tree_walk(transcript);
+        case RegressionValidator::IndexContractV1:
+            return validate_index_contract(transcript);
         case RegressionValidator::BulkNumericV1:
             return validate_bulk_numeric(transcript);
+        case RegressionValidator::TblNameLenV1:
+            return validate_tblnamelen(transcript);
+        case RegressionValidator::ExportMemoTextV1:
+            return validate_export_memo_text(transcript);
+        case RegressionValidator::ImportsqlCsvQuotedV1:
+            return validate_importsql_csv_quoted(transcript);
+        case RegressionValidator::DdlSeedCsvV1:
+            return validate_ddl_seed_csv(transcript);
+        case RegressionValidator::JsonRowsV1:
+            return validate_json_rows(transcript);
+        case RegressionValidator::SqliteSchemaV1:
+            return validate_sqlite_schema(transcript);
+        case RegressionValidator::SqliteImportV1:
+            return validate_sqlite_import(transcript);
+        case RegressionValidator::SqliteExportV1:
+            return validate_sqlite_export(transcript);
+        case RegressionValidator::GeojsonImportV1:
+            return validate_geojson_import(transcript);
+        case RegressionValidator::GeojsonExportV1:
+            return validate_geojson_export(transcript);
         case RegressionValidator::CnxVdiskV1:
             return validate_cnx_vdisk(transcript);
         case RegressionValidator::CnxAddtagV1:
             return validate_cnx_addtag(transcript);
         case RegressionValidator::CnxSeekV1:
             return validate_cnx_seek(transcript);
+        case RegressionValidator::CnxEngineV1:
+            return validate_cnx_engine(transcript);
+        case RegressionValidator::IndexBenchV1:
+            return validate_index_bench(transcript);
+        case RegressionValidator::BuildLmdbBulkV1:
+            return validate_buildlmdb_bulk(transcript);
+        case RegressionValidator::LmdbMapGrowthV1:
+            return validate_lmdb_map_growth(transcript);
+        case RegressionValidator::RelSeekV1:
+            return validate_rel_seek(transcript);
         case RegressionValidator::IdxOracleV1:
             return cli::idx_regression::validate_oracle(transcript);
         case RegressionValidator::IdxAlgoV1:
@@ -7752,16 +10706,49 @@ bool clear_odbc_driver_summary()
     return true;
 }
 
-// MOODLERO runner support. UNMEASURED, not FAIL, when the spec cannot be
-// measured here: each of these is MOODLE refusing correctly.
-std::string moodlero_unmeasured_reason()
+// LMS read-only specs (MOODLERO AIF-197, CANVASRO AIF-198): the per-command
+// facts the runner needs. One runner serves both so the two cannot drift.
+using LmsDirFn = bool (*)(const std::string&, std::filesystem::path&, std::string&);
+struct LmsSpecSite {
+    const char* spec;      // MOODLERO
+    const char* command;   // MOODLE
+    const char* test_env;  // DOTTALK_MOODLE_TEST_SITE
+    const char* site_env;  // X64BASE_MOODLE_SITE
+    const char* prefix;    // MDL
+    const char* example;   // what to point test_env at
+    LmsDirFn dir_fn;       // table directory for a site URL (nullptr: no command)
+};
+
+const LmsSpecSite* lms_spec_site(RegressionValidator v)
 {
-    const char* site = std::getenv("DOTTALK_MOODLE_TEST_SITE");
+#if DOTTALK_COMPONENT_EXTERNAL
+    static const LmsSpecSite moodle{"MOODLERO", "MOODLE", "DOTTALK_MOODLE_TEST_SITE", "X64BASE_MOODLE_SITE",
+        "MDL", "the seeded sandbox, e.g. http://localhost:8000", &cli::moodle::table_dir_for_site};
+    static const LmsSpecSite canvas{"CANVASRO", "CANVAS", "DOTTALK_CANVAS_TEST_SITE", "X64BASE_CANVAS_SITE",
+        "CNV", "the fixture server, e.g. http://127.0.0.1:8790, or the seeded sandbox, http://localhost:8791",
+        &cli::canvas::table_dir_for_site};
+#else
+    static const LmsSpecSite moodle{"MOODLERO", "MOODLE", "DOTTALK_MOODLE_TEST_SITE", "X64BASE_MOODLE_SITE",
+        "MDL", "the seeded sandbox, e.g. http://localhost:8000", nullptr};
+    static const LmsSpecSite canvas{"CANVASRO", "CANVAS", "DOTTALK_CANVAS_TEST_SITE", "X64BASE_CANVAS_SITE",
+        "CNV", "the fixture server, e.g. http://127.0.0.1:8790, or the seeded sandbox, http://localhost:8791",
+        nullptr};
+#endif
+    if (v == RegressionValidator::MoodleReadOnlyV1) return &moodle;
+    if (v == RegressionValidator::CanvasReadOnlyV1) return &canvas;
+    return nullptr;
+}
+
+// UNMEASURED, not FAIL, when the spec cannot be measured here: each of these
+// is the command refusing correctly.
+std::string lms_unmeasured_reason(const LmsSpecSite& L)
+{
+    const std::string cmd = L.command;
+    const char* site = std::getenv(L.test_env);
     if (!site || !*site)
-        return "DOTTALK_MOODLE_TEST_SITE is not set (opt-in; point it at the seeded sandbox, "
-               "e.g. http://localhost:8000)";
+        return std::string(L.test_env) + " is not set (opt-in; point it at " + L.example + ")";
 #if !DOTTALK_COMPONENT_EXTERNAL
-    return "this build has no MOODLE command (DOTTALK_PRODUCT=DEVELOPMENT builds it)";
+    return "this build has no " + cmd + " command (DOTTALK_PRODUCT=DEVELOPMENT builds it)";
 #else
     if (!cli::security::env_truthy("DOTTALK_ALLOW_HOST_COMMANDS") ||
         !cli::security::env_truthy("DOTTALK_ALLOW_NETWORK"))
@@ -7769,11 +10756,11 @@ std::string moodlero_unmeasured_reason()
     const auto d = dottalk::identity::agent_permitted("host.shell");
     if (!d.allowed())
         return "the acting member " + dottalk::identity::acting_member_key() +
-               " may not use MOODLE's network verbs (" + d.reason + "); log in as the owner";
+               " may not use " + cmd + "'s network verbs (" + d.reason + "); log in as the owner";
     std::filesystem::path dir;
     std::string err;
-    if (!cli::moodle::table_dir_for_site(site, dir, err))
-        return "DOTTALK_MOODLE_TEST_SITE is not a site MOODLE accepts: " + err;
+    if (!L.dir_fn(site, dir, err))
+        return std::string(L.test_env) + " is not a site " + cmd + " accepts: " + err;
     return {};
 #endif
 }
@@ -7787,23 +10774,23 @@ void set_env_or_unset(const char* name, const std::optional<std::string>& value)
 #endif
 }
 
-// Sets X64BASE_MOODLE_SITE for the run and puts the old value back; deletes the
-// test site's MDL* files and proves they are gone; points the DBF slot at the
+// Sets <site_env> for the run and puts the old value back; deletes the test
+// site's <prefix>* files and proves they are gone; points the DBF slot at the
 // table directory, and puts the slot back itself, so PathSlotBracket (declared
 // before this, destroyed after it) sees no leak and stays the backstop.
-class MoodleTestSiteBracket {
+class LmsTestSiteBracket {
 public:
-    MoodleTestSiteBracket()
+    explicit LmsTestSiteBracket(const LmsSpecSite& L) : L_(L)
     {
-        if (const char* old = std::getenv("X64BASE_MOODLE_SITE"); old && *old) prev_ = old;
-        const char* site = std::getenv("DOTTALK_MOODLE_TEST_SITE");
+        if (const char* old = std::getenv(L_.site_env); old && *old) prev_ = old;
+        const char* site = std::getenv(L_.test_env);
         if (!site || !*site) return;
-        set_env_or_unset("X64BASE_MOODLE_SITE", std::string(site));
+        set_env_or_unset(L_.site_env, std::string(site));
 #if DOTTALK_COMPONENT_EXTERNAL
         std::filesystem::path dir;
         std::string err;
-        if (!cli::moodle::table_dir_for_site(site, dir, err)) {
-            std::cout << "REGRESSION: MOODLERO site refused: " << err << "\n";
+        if (!L_.dir_fn(site, dir, err)) {
+            std::cout << "REGRESSION: " << L_.spec << " site refused: " << err << "\n";
             return;
         }
         std::error_code ec;
@@ -7813,33 +10800,34 @@ public:
             left = 0;
             for (const auto& e : std::filesystem::directory_iterator(dir, ec)) {
                 const std::string n = e.path().filename().string();
-                if (!e.is_regular_file() || n.rfind("MDL", 0) != 0) continue;
+                if (!e.is_regular_file() || n.rfind(L_.prefix, 0) != 0) continue;
                 if (pass == 0) { std::error_code rc; std::filesystem::remove(e.path(), rc); }
                 else ++left;
             }
         }
         if (left) {
-            std::cout << "REGRESSION: MOODLERO pre-clear could NOT remove " << left
-                      << " old MDL file(s) in " << dir.string() << "\n";
+            std::cout << "REGRESSION: " << L_.spec << " pre-clear could NOT remove " << left
+                      << " old " << L_.prefix << " file(s) in " << dir.string() << "\n";
             return;
         }
         dbf_ = dottalk::paths::get_slot(dottalk::paths::Slot::DBF);
         dottalk::paths::set_slot(dottalk::paths::Slot::DBF, dir);
-        std::cout << "REGRESSION: MOODLERO pre-clear -- the old MDL tables are gone; site "
-                  << site << ", tables in " << dir.string() << "\n";
+        std::cout << "REGRESSION: " << L_.spec << " pre-clear -- the old " << L_.prefix
+                  << " tables are gone; site " << site << ", tables in " << dir.string() << "\n";
 #endif
     }
 
-    ~MoodleTestSiteBracket()
+    ~LmsTestSiteBracket()
     {
         if (dbf_) dottalk::paths::set_slot(dottalk::paths::Slot::DBF, *dbf_);
-        set_env_or_unset("X64BASE_MOODLE_SITE", prev_);
+        set_env_or_unset(L_.site_env, prev_);
     }
 
-    MoodleTestSiteBracket(const MoodleTestSiteBracket&) = delete;
-    MoodleTestSiteBracket& operator=(const MoodleTestSiteBracket&) = delete;
+    LmsTestSiteBracket(const LmsTestSiteBracket&) = delete;
+    LmsTestSiteBracket& operator=(const LmsTestSiteBracket&) = delete;
 
 private:
+    const LmsSpecSite& L_;
     std::optional<std::string> prev_;
     std::optional<std::filesystem::path> dbf_;
 };
@@ -8089,8 +11077,8 @@ RegressionOutcome run_regression_script(DbArea& area, const RegressionSpec& spec
         return RegressionOutcome::Unmeasured;
     }
 
-    if (spec.validator == RegressionValidator::MoodleReadOnlyV1) {
-        const std::string why = moodlero_unmeasured_reason();
+    if (const LmsSpecSite* lms = lms_spec_site(spec.validator)) {
+        const std::string why = lms_unmeasured_reason(*lms);
         if (!why.empty()) {
             std::cout << "REGRESSION " << spec.name << ": UNMEASURED -- " << why << ".\n"
                          "  THIS IS NOT A PASS AND NOT A FAILURE. The script was not run.\n";
@@ -8128,8 +11116,8 @@ RegressionOutcome run_regression_script(DbArea& area, const RegressionSpec& spec
         PathSlotBracket paths(spec.name);
 
         // After `paths`: it restores the DBF slot it moves; `paths` is the backstop.
-        std::optional<MoodleTestSiteBracket> moodle_site;
-        if (spec.validator == RegressionValidator::MoodleReadOnlyV1) moodle_site.emplace();
+        std::optional<LmsTestSiteBracket> lms_site;
+        if (const LmsSpecSite* lms = lms_spec_site(spec.validator)) lms_site.emplace(*lms);
 
         // Declared before the catalog bracket so it is destroyed after it: the
         // identity goes back last, once every path and catalog restore has run

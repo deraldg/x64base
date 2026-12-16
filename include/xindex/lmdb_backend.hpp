@@ -8,6 +8,11 @@
 // status: supported
 
 #pragma once
+
+// LAB / NOT ATTACHED BY IndexManager (index object ruling I-f, 2026-12-14 PT).
+// IndexManager opens only CdxBackend, CdxNativeBackend and CnxBackend; this
+// class is not reachable from the CLI. Kept for reference and tests; retiring
+// it is a later decision (docs/maintenance/INDEX_OBJECT_DESIGN_NOTE_V1.md).
 // include/xindex/lmdb_backend.hpp
 //
 // LMDB backend for DotTalk++ xindex abstraction.
@@ -70,6 +75,8 @@ private:
     static RecNo unpack_recno(const void* p, std::size_t n);
 
     static void throw_on_mdb_err(int rc, const char* what);
+    void upsert_once_(const Key& key, RecNo rec);
+    void erase_once_(const Key& key, RecNo rec);
 
     void ensure_opened_() const;
     void open_db_(MDB_txn* txn);

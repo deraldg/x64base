@@ -190,6 +190,17 @@ if(TARGET xbase)
   add_test(NAME dottalkpp_x64_null_format_test COMMAND dottalkpp_x64_null_format_test)
 endif()
 
+# AIF-186 endian/dbt-seed: the dBASE DBT seed written by CREATE is checked as
+# literal bytes, so a host-order write fails on a big-endian machine.
+if(TARGET xbase)
+  add_executable(dottalkpp_dbt_seed_bytes_test
+    ${CMAKE_CURRENT_SOURCE_DIR}/test_dbt_seed_bytes.cpp
+  )
+  target_link_libraries(dottalkpp_dbt_seed_bytes_test PRIVATE xbase memo)
+  target_include_directories(dottalkpp_dbt_seed_bytes_test PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  add_test(NAME dottalkpp_dbt_seed_bytes_test COMMAND dottalkpp_dbt_seed_bytes_test)
+endif()
+
 # ---- RECNO64 boundary test (M4-5: accessors past 2^31) ----------------------
 # Fabricates 64-bit cursor/count/length state via DbArea's public setters (no
 # giant table) and asserts recno64/recCount64/recLength64 resolve distinct values
@@ -231,6 +242,17 @@ if(TARGET xbase)
   target_include_directories(dottalkpp_field_codec_test PRIVATE ${CMAKE_SOURCE_DIR}/include)
   add_test(NAME dottalkpp_field_codec_test COMMAND dottalkpp_field_codec_test)
 endif()
+
+# ---- DTSCHEMA 4 posture header (2026-12-13, PR 1 of 3) -----------------------
+# The shared header parser in include/dottalk/dtschema.hpp: old DTSHEMA 1-3
+# spelling still read, DTSCHEMA 4 needs its KIND line, newer/malformed refused.
+# Header-only: no library, no I/O.
+add_executable(dottalkpp_dtschema_header_test
+  ${CMAKE_CURRENT_SOURCE_DIR}/test_dtschema_header.cpp
+)
+target_include_directories(dottalkpp_dtschema_header_test PRIVATE ${CMAKE_SOURCE_DIR}/include)
+target_compile_features(dottalkpp_dtschema_header_test PRIVATE cxx_std_17)
+add_test(NAME dottalkpp_dtschema_header_test COMMAND dottalkpp_dtschema_header_test)
 
 # ---- FoxPro/VFP .fpt memo reader (read-only, 2026-12-04) -------------------
 # Synthesised .fpt files: text/General/Picture blocks, NULL pointers, the

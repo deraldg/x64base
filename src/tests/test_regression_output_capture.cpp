@@ -1,3 +1,12 @@
+// @dottalk.file v1
+// subsystem: tests
+// layer: test
+// owns:
+// project: project.x64base.runtime
+// lane: AIF-174
+// owner: member.derald
+// status: supported
+
 // AIF-174: exercise the real router with a console sink and an independent log.
 #include "cli/output_router.hpp"
 #include "cli/captured_process.hpp"

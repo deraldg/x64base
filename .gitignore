@@ -71,6 +71,7 @@ DartConfiguration.tcl
 /dottalkpp/data/logs/
 /dottalkpp/data/tmp/
 /dottalkpp/data/lms/
+/dottalkpp/data/m365/
 /dottalkpp/data/logfile.txt
 /dottalkpp/data/tmp_stdin_quit.txt
 /dottalkpp/dottalkpp_runtime_*.csv
@@ -463,6 +464,10 @@ zz_*
 # Compiled runtime -- the repo ships the scaffold to BUILD the exe, not the exe
 /dottalkpp/bin/dottalkpp.exe
 **/*.exe
+# The house GUI staged by the build (cmake/StageWorkbench.cmake): its stamp, and
+# the Linux executable, which has no .exe for **/*.exe to catch.
+/dottalkpp/bin/*.stamp
+/dottalkpp/bin/arctictalk_workbench
 
 # ---------------------------------------------------------------------------
 # MCC extracted originals (2026-07-14)

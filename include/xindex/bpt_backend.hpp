@@ -8,6 +8,11 @@
 // status: supported
 
 #pragma once
+
+// LAB / NOT ATTACHED BY IndexManager (index object ruling I-f, 2026-12-14 PT).
+// IndexManager opens only CdxBackend, CdxNativeBackend and CnxBackend; this
+// class is not reachable from the CLI. Kept for reference and tests; retiring
+// it is a later decision (docs/maintenance/INDEX_OBJECT_DESIGN_NOTE_V1.md).
 #include "xindex/key_common.hpp"
 #include "xindex/index_backend.hpp"
 

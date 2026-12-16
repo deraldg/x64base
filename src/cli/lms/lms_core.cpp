@@ -25,6 +25,7 @@
 #include "xbase/fields.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <cctype>
 #include <cstdint>
 #include <cstdlib>
@@ -32,6 +33,7 @@
 #include <ctime>
 #include <fstream>
 #include <iostream>
+#include <thread>
 
 #ifdef _WIN32
 #  ifndef NOMINMAX
@@ -306,7 +308,7 @@ bool identity_ok(const Provider& p, const std::string& what)
     const auto d = dottalk::identity::agent_permitted(kPerm);
     if (!d.allowed()) {
         say(p, what + ": refused for " + dottalk::identity::acting_member_key() + " -- " + d.reason +
-            " (" + V(p) + " USAGE, STATUS and OUTBOX need no permission)");
+            " (" + V(p) + " " + p.free_verbs + " need no permission)");
         return false;
     }
     return true;
@@ -705,6 +707,244 @@ int parse_days(std::istringstream& S)
     int n = 0;
     if (!(S >> n) || n < 1 || n > 366) return -1;
     return n;
+}
+
+// --- ISO 8601 + numbers ---------------------------------------------------------
+
+std::string iso_to_stamp(const std::string& iso)
+{
+    // YYYY-MM-DDTHH:MM:SS[.fff][Z|+hh:mm|-hh:mm]
+    if (iso.size() < 19 || iso[4] != '-' || iso[7] != '-' || (iso[10] != 'T' && iso[10] != ' ') ||
+        iso[13] != ':' || iso[16] != ':')
+        return {};
+    for (int i : {0, 1, 2, 3, 5, 6, 8, 9, 11, 12, 14, 15, 17, 18})
+        if (!std::isdigit(static_cast<unsigned char>(iso[i]))) return {};
+    const int y = std::stoi(iso.substr(0, 4));
+    const int mo = std::stoi(iso.substr(5, 2)), d = std::stoi(iso.substr(8, 2));
+    const int h = std::stoi(iso.substr(11, 2)), mi = std::stoi(iso.substr(14, 2)), sec = std::stoi(iso.substr(17, 2));
+    if (mo < 1 || mo > 12 || d < 1 || d > 31 || h > 23 || mi > 59 || sec > 60) return {};
+    std::size_t i = 19;
+    if (i < iso.size() && iso[i] == '.') {
+        ++i;
+        while (i < iso.size() && std::isdigit(static_cast<unsigned char>(iso[i]))) ++i;
+    }
+    long long offset = 0;   // seconds east of UTC
+    if (i < iso.size()) {
+        const char z = iso[i];
+        const auto dig = [&](std::size_t k) { return k < iso.size() && std::isdigit(static_cast<unsigned char>(iso[k])); };
+        if (z == 'Z' || z == 'z') {
+            ++i;
+        } else if ((z == '+' || z == '-') && i + 6 <= iso.size() && iso[i + 3] == ':' &&
+                   dig(i + 1) && dig(i + 2) && dig(i + 4) && dig(i + 5)) {
+            offset = (std::stoi(iso.substr(i + 1, 2)) * 3600LL + std::stoi(iso.substr(i + 4, 2)) * 60LL) * (z == '-' ? -1 : 1);
+            i += 6;
+        } else {
+            return {};
+        }
+    }
+    if (i != iso.size()) return {};
+    const long long days = days_from_civil(y, static_cast<unsigned>(mo), static_cast<unsigned>(d));
+    return unix_to_stamp(days * 86400LL + h * 3600LL + mi * 60LL + sec - offset);
+}
+
+std::string jiso(const json& o, const char* key)
+{
+    if (!o.is_object() || !o.contains(key) || !o[key].is_string()) return {};
+    return iso_to_stamp(o[key].get<std::string>());
+}
+
+std::string jnum(const json& o, const char* key)
+{
+    if (!o.is_object() || !o.contains(key)) return {};
+    const json& v = o[key];
+    if (v.is_number_integer()) return std::to_string(v.get<long long>());
+    if (v.is_number()) {
+        std::ostringstream ss;
+        ss.precision(15);
+        ss << v.get<double>();
+        return ss.str();
+    }
+    if (v.is_string()) {
+        const std::string t = trim(v.get<std::string>());
+        char* end = nullptr;
+        if (!t.empty()) {
+            std::strtod(t.c_str(), &end);
+            if (end && *end == '\0') return t;
+        }
+    }
+    return {};
+}
+
+// --- REST reads ----------------------------------------------------------------------
+
+std::string link_rel(const std::string& link_header, const std::string& rel)
+{
+    // <url>; rel="next", <url>; rel="last"   (rel may be unquoted or hold several names)
+    const std::string want = lower(rel);
+    std::size_t pos = 0;
+    while (pos < link_header.size()) {
+        const std::size_t lt = link_header.find('<', pos);
+        if (lt == std::string::npos) break;
+        const std::size_t gt = link_header.find('>', lt);
+        if (gt == std::string::npos) break;
+        const std::string url = link_header.substr(lt + 1, gt - lt - 1);
+        const std::size_t end = link_header.find('<', gt);
+        const std::string params =
+            lower(link_header.substr(gt + 1, (end == std::string::npos ? link_header.size() : end) - gt - 1));
+        const std::size_t r = params.find("rel=");
+        if (r != std::string::npos) {
+            std::string v = params.substr(r + 4);
+            if (!v.empty() && v[0] == '"') {
+                v = v.substr(1);
+                v = v.substr(0, v.find('"'));
+            } else {
+                v = v.substr(0, v.find_first_of(";, "));
+            }
+            std::istringstream names(v);
+            std::string n;
+            while (names >> n)
+                if (n == want) return url;
+        }
+        pos = gt + 1;
+    }
+    return {};
+}
+
+bool same_origin(const Site& s, const std::string& url, std::string& err)
+{
+    cli::net::UrlParts a, b;
+    std::string e;
+    if (!cli::net::parse_url(s.url, a, e) || !cli::net::parse_url(url, b, e)) {
+        err = "could not be read as a URL; nothing was sent";
+        return false;
+    }
+    if (a.scheme != b.scheme || lower(a.host) != lower(b.host) || a.port != b.port) {
+        err = "points to " + b.scheme + "://" + b.host + ":" + std::to_string(b.port) +
+              ", not this site; nothing was sent there";
+        return false;
+    }
+    return true;
+}
+
+namespace {
+
+std::string server_message(const std::string& body)
+{
+    try {
+        const json j = json::parse(body);
+        if (j.is_object()) {
+            if (j.contains("errors") && j["errors"].is_array() && !j["errors"].empty() && j["errors"][0].is_object())
+                return plain(j["errors"][0].value("message", std::string()), 300);
+            if (j.contains("errors") && j["errors"].is_object()) return plain(j["errors"].dump(), 300);
+            if (j.contains("message") && j["message"].is_string()) return plain(j["message"].get<std::string>(), 300);
+        }
+    } catch (const std::exception&) {
+    }
+    return plain(body, 200);
+}
+
+bool is_throttle(const cli::net::HttpResponse& r)
+{
+    if (r.status == 429) return true;
+    return r.status == 403 && lower(r.body).find("rate limit exceeded") != std::string::npos;
+}
+
+int retry_after(const cli::net::HttpResponse& r, int attempt)
+{
+    const std::string v = trim(r.header("Retry-After"));
+    if (!v.empty() && v.size() < 4 && all_digits(v)) return std::min(60, std::max(1, std::stoi(v)));
+    return 1 << attempt;   // 1, 2, 4, 8
+}
+
+} // namespace
+
+bool rest_get_all(const Site& s, const std::string& token, const std::string& path_and_query,
+                  std::vector<json>& items, RestStats& st, std::string& err, const RestHint& hint)
+{
+    std::string url = s.url + path_and_query;
+    if (path_and_query.find("per_page=") == std::string::npos)
+        url += std::string(path_and_query.find('?') == std::string::npos ? "?" : "&") + "per_page=" +
+               std::to_string(kPerPage);
+
+    while (true) {
+        if (st.pages >= kMaxPages) {
+            st.capped = true;
+            return true;
+        }
+        cli::net::HttpRequest req;
+        req.method = "GET";
+        req.url = url;
+        req.follow_redirects = false;
+        req.headers.push_back({"Authorization", "Bearer " + token});
+        req.headers.push_back({"Accept", "application/json"});
+        cli::net::HttpResponse resp;
+        int attempt = 0;
+        while (true) {
+            std::string terr;
+            ++st.requests;
+            if (!cli::net::http_request(req, resp, terr)) {
+                st.status = 0;
+                err = cli::net::redact(terr);
+                return false;
+            }
+            st.status = resp.status;
+            st.cost = resp.header("X-Request-Cost");
+            st.remaining = resp.header("X-Rate-Limit-Remaining");
+            if (!is_throttle(resp)) break;
+            if (attempt >= kMaxThrottleTries) {
+                err = "the site is still throttling after " + std::to_string(kMaxThrottleTries) + " waits (HTTP " +
+                      std::to_string(resp.status) + ", rate limit); try again later";
+                return false;
+            }
+            const int wait = retry_after(resp, attempt);
+            std::cout << "  (the site asked us to slow down: waiting " << wait << " s, try " << (attempt + 1)
+                      << " of " << kMaxThrottleTries << ")\n"
+                      << std::flush;
+            std::this_thread::sleep_for(std::chrono::seconds(wait));
+            ++attempt;
+            ++st.retries;
+        }
+        if (resp.status >= 300 && resp.status < 400) {
+            cli::net::UrlParts lp;
+            std::string pe;
+            const std::string where = resp.header("Location");
+            const std::string host =
+                cli::net::parse_url(where, lp, pe) ? lp.scheme + "://" + lp.host : std::string("another address");
+            err = "HTTP " + std::to_string(resp.status) + ": the site redirected to " + host +
+                  "; redirects are not followed with the token (check SITE: use the address the browser ends up on)";
+            return false;
+        }
+        if (!resp.ok()) {
+            const std::string msg = server_message(resp.body);
+            err = cli::net::redact("HTTP " + std::to_string(resp.status) + (msg.empty() ? "" : ": " + msg));
+            if (hint) {
+                const std::string h = hint(resp.status, msg);
+                if (!h.empty()) err += " -- " + h;
+            }
+            return false;
+        }
+        json page;
+        try {
+            page = json::parse(resp.body);
+        } catch (const std::exception&) {
+            err = "the site did not answer with JSON (HTTP " + std::to_string(resp.status) + ")";
+            return false;
+        }
+        ++st.pages;
+        if (page.is_array()) {
+            for (auto& e : page) items.push_back(std::move(e));
+        } else {
+            items.push_back(std::move(page));
+        }
+        const std::string next = link_rel(resp.header("Link"), "next");
+        if (next.empty()) return true;
+        std::string oe;
+        if (!same_origin(s, next, oe)) {
+            err = "the next-page link " + oe + " (" + std::to_string(items.size()) + " row(s) read before it)";
+            return false;
+        }
+        url = next;
+    }
 }
 
 } // namespace cli::lms

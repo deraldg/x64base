@@ -39,10 +39,13 @@ param(
   [string]$Summary = '',
   [string]$ReportDir = '',
   [string[]]$Flavors = @('nolmdb', 'lmdb'),
-  [switch]$SkipBuild
+  [switch]$SkipBuild,
+  [string]$CliExe = ''   # AIF-203 L4: the CLI the CliSetup probes run (Linux has no staged dottalkpp\bin copy)
 )
 $ErrorActionPreference = 'Stop'
-$pwsh64 = 'C:\Program Files\PowerShell\7\pwsh.exe'
+# AIF-203: Windows test that also works in Windows PowerShell 5.1 (no $IsWindows there).
+$onWin = [Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT
+$pwsh64 = if ($onWin) { 'C:\Program Files\PowerShell\7\pwsh.exe' } else { (Get-Command pwsh).Source }
 
 # 64-bit PowerShell 7 or relaunch: REGRESSION's `!` starts Windows PowerShell,
 # and the Grimwood default pwsh is 32-bit; neither can load an x64 driver.
@@ -61,7 +64,8 @@ if (-not [Environment]::Is64BitProcess -or $PSVersionTable.PSVersion.Major -lt 7
 $Flavors = @($Flavors | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
 
 $here = $PSScriptRoot
-$root = (& git -C $here rev-parse --show-toplevel).Trim() -replace '/', '\'
+$root = (& git -C $here rev-parse --show-toplevel).Trim()
+if ($onWin) { $root = $root -replace '/', '\' }
 $work = Join-Path $root 'build-odbc-regression'
 # REGRESSION RUN ODBC_DRIVER names the file it will grade (the engine's TMP
 # slot) in X64BASE_ODBC_REGRESSION_SUMMARY before the shell-out.
@@ -75,7 +79,7 @@ if (Test-Path -LiteralPath $Summary) { Write-Host "ODBC regression: cannot remov
 
 $lines = [System.Collections.Generic.List[string]]::new()
 $lines.Add('ODBC_REGRESSION v1')
-$lines.Add("STARTED $(Get-Date -Format o) on $env:COMPUTERNAME")
+$lines.Add("STARTED $(Get-Date -Format o) on $(if ($onWin) { $env:COMPUTERNAME } else { [Environment]::MachineName })")
 $lines.Add("SOURCE $((& git -C $root rev-parse --abbrev-ref HEAD).Trim()) @ $((& git -C $root rev-parse --short HEAD).Trim())")
 $allPass = $true
 foreach ($f in $Flavors) {
@@ -86,6 +90,7 @@ foreach ($f in $Flavors) {
   $a = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $here 'Invoke-OdbcInspection.ps1'),
          '-Flavor', $f, '-Label', "ODBC regression $f", '-ReportDir', $dir)
   if ($SkipBuild) { $a += '-SkipBuild' }
+  if ($CliExe) { $a += @('-CliExe', $CliExe) }
   & $pwsh64 @a
   $rc = $LASTEXITCODE
   $report = Get-ChildItem $dir -Filter 'ODBC_INSPECTION_*.md' -ErrorAction SilentlyContinue |

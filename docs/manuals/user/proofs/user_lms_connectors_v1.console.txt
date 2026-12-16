@@ -1,0 +1,86 @@
+[32mINIT: Paths
+  BIN        : <scratch>/root/bin
+  DATA       : <data>
+  DBF        : <data>/dbf
+  INDEXES    : <data>/indexes
+  LMDB       : <data>/lmdb
+  WORKSPACES : <data>/workspaces
+  SCHEMAS    : <data>/schemas
+  PROJECTS   : <data>/projects
+  SCRIPTS    : <data>/scripts
+  TESTS      : <data>/tests
+  HELP       : <data>/help
+  LOGS       : <data>/logs
+  SYS        : <data>/sys
+  TMP        : <data>/tmp
+INIT: no .ini file found in <scratch>/root/bin
+DotTalk++ type HELP. USE, SELECT <n>, AREA, COLOR <GREEN|AMBER|DEFAULT>, ABOUT, QUIT.
+
+Dev: CMDHELPCHK, GPS, WORKSPACE, ERSATZ.
+
+Hello World!
+. USER LOGIN: logged in as member.derald (bootstrap: no password set -- run USER PASSWD to secure)
+. DOTSCRIPT: running <repo>/docs/manuals/user/proofs/user_lms_connectors_v1.dts
+Talk is OFF
+CANVAS SITE: http://127.0.0.1:8790 (127-0-0-1-8790)
+CANVAS STATUS
+  site        : http://127.0.0.1:8790  (127-0-0-1-8790)
+  token       : present (plain file; local sandbox)
+  token file  : <canvas state>/127-0-0-1-8790.token
+  expires     : 2027-02-11 (60 day(s) left)
+  tables      : <data>/lms/canvas/127-0-0-1-8790
+  network     : on
+  identity    : member.derald -- may use network verbs
+  http client : libcurl
+  outbox      : <scratch>/labtalk/lms/queue/outbox
+CANVAS PROBE: signed in as Casey Student (fake) (user id 4001) on http://127.0.0.1:8790
+CANVAS PROBE: wrote CNVSITE in <data>/lms/canvas/127-0-0-1-8790
+CANVAS COURSES: 2 course(s) -> CNVCOURSE
+  101  CNV101  CNV101 -- x64base Canvas sandbox (fake)
+  102  CNV102  CNV102 -- hidden totals (fake)
+CANVAS PROBE: signed in as Casey Student (fake) (user id 4001) on http://127.0.0.1:8790
+CANVAS PROBE: wrote CNVSITE in <data>/lms/canvas/127-0-0-1-8790
+CANVAS COURSES: 2 course(s) -> CNVCOURSE
+  101  CNV101  CNV101 -- x64base Canvas sandbox (fake)
+  102  CNV102  CNV102 -- hidden totals (fake)
+CANVAS PULL: course 102 skipped (HTTP 404: The specified resource does not exist. -- not found: check the id (CANVAS COURSES lists your course ids))
+CANVAS PULL: 2 module(s) -> CNVMODULE, 3 item(s) -> CNVITEM
+CANVAS PULL: 2 assignment(s) in 2 course(s) -> CNVASSIGN
+CANVAS PULL: 2 course total(s) and 2 assignment score(s) -> CNVGRADE
+CANVAS PULL: 2 event(s) in the next 30 day(s) -> CNVEVENT
+CANVAS PULL: 6 of 6 step(s) done; tables in <data>/lms/canvas/127-0-0-1-8790
+Opened CNVCOURSE (v64) : Record count 2
+Valid Index/Indices   : CDX, CNX
+CODE | CURSCORE
+CNV101 | 87.50
+CNV102 | 
+2 row(s) selected.
+Opened CNVGRADE (v64) : Record count 4
+Valid Index/Indices   : CDX, CNX
+NAME | SCORE
+Lab 1 -- Database literacy | 87.50
+1 row(s) selected.
+MOODLE SITE: http://localhost:8000 (localhost-8000)
+MOODLE PROBE: x64base LTI sandbox (Moodle 5.3.2+ (Build: 20261208)) as lti_student1, user id 4, 7 function(s) allowed
+MOODLE PROBE: wrote MDLSITE in <data>/lms/moodle/localhost-8000
+MOODLE PROBE: x64base LTI sandbox (Moodle 5.3.2+ (Build: 20261208)) as lti_student1, user id 4, 7 function(s) allowed
+MOODLE PROBE: wrote MDLSITE in <data>/lms/moodle/localhost-8000
+MOODLE COURSES: 1 course(s) -> MDLCOURSE
+  2  LTI101  LTI 101 -- x64base tool sandbox
+MOODLE ASSIGNMENTS: 1 assignment(s) -> MDLASSIGN
+  1  due 2026-12-20 04:04 UTC  Lab 1 -- Database literacy (sandbox)
+MOODLE GRADES: 2 grade item(s) from 1 course(s) -> MDLGRADE
+  2  Lab 1 -- Database literacy (sandbox)  87.00
+MOODLE CALENDAR: 1 event(s) in the next 30 day(s) -> MDLEVENT
+  2026-12-20 04:04 UTC  Lab 1 -- Database literacy (sandbox) is due
+MOODLE PULL: 5 of 5 step(s) done; tables in <data>/lms/moodle/localhost-8000
+Opened MDLGRADE (v64) : Record count 2
+Valid Index/Indices   : CDX, CNX
+ITEMNAME | GRADE | GRADEMAX
+Lab 1 -- Database literacy (sandbox) | 87.0000 | 100.0000
+1 row(s) selected.
+Closed.
+CANVAS SITE: only https sites are accepted (plain http only for localhost, 127.0.0.1 or ::1)
+CANVAS CALL: refused 'access_token' -- the token is sent only as an Authorization header
+CANVAS TOKEN SET: refused -- a token typed on the command line lands in scrollback and transcripts; run CANVAS TOKEN SET and paste it at the prompt
+. SHUTDOWN: no shutdown.ini found in <scratch>/root/bin

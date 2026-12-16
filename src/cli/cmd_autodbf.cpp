@@ -63,6 +63,7 @@
 //   STRUCT
 //
 
+#include "cli/bulk_rows.hpp"
 #include "xbase.hpp"
 #include "cli/append_fence.hpp"
 #include "xbase_64.hpp"
@@ -956,7 +957,20 @@ static bool import_rows(DbArea& area,
 {
     imported = 0;
 
-    return for_each_data_row(
+    // Bulk-write lane PR 3 (2026-12-14 PT): the rows go through the one row
+    // writer (cli/bulk_rows.hpp) under ONE table fence for the batch, where
+    // each row used to take append_fenced() + writeCurrent(). Same bytes.
+    cli::bulk::Options sink_opts;
+    sink_opts.take_fence = true;
+    cli::bulk::RowSink sink(area, std::move(sink_opts));
+    if (!sink.ok()) {
+        err = cli::cmdout::message_text(
+            dottalk::helpdata::MessageId::AutoDbfAppendBlankFailed,
+            {{"line", std::to_string(1)}});
+        return false;
+    }
+
+    const bool rows_ok = for_each_data_row(
         opt,
         scan.firstRowIsHeader,
         scan.expectedColumns,
@@ -975,7 +989,7 @@ static bool import_rows(DbArea& area,
                 }
             }
 
-            if (!cli::fence::append_fenced(area)) {
+            if (!sink.stage()) {
                 err = cli::cmdout::message_text(
                     dottalk::helpdata::MessageId::AutoDbfAppendBlankFailed,
                     {{"line", std::to_string(lineNumber)}});
@@ -983,7 +997,7 @@ static bool import_rows(DbArea& area,
             }
 
             for (std::size_t i = 0; i < converted.size(); ++i) {
-                if (!area.set(static_cast<int>(i + 1), converted[i])) {
+                if (!sink.set(static_cast<int>(i + 1), converted[i])) {
                     err = cli::cmdout::message_text(
                         dottalk::helpdata::MessageId::AutoDbfSetFailed,
                         {{"line", std::to_string(lineNumber)},
@@ -993,7 +1007,7 @@ static bool import_rows(DbArea& area,
                 }
             }
 
-            if (!area.writeCurrent()) {
+            if (!sink.commit()) {
                 err = cli::cmdout::message_text(
                     dottalk::helpdata::MessageId::AutoDbfWriteCurrentFailed,
                     {{"line", std::to_string(lineNumber)}});
@@ -1004,6 +1018,15 @@ static bool import_rows(DbArea& area,
             return true;
         },
         err);
+
+    const bool finished = sink.finish();
+    if (rows_ok && !finished) {
+        err = cli::cmdout::message_text(
+            dottalk::helpdata::MessageId::AutoDbfWriteCurrentFailed,
+            {{"line", std::to_string(imported)}});
+        return false;
+    }
+    return rows_ok;
 }
 
 static void print_plan(const AutoDbfOptions& opt,

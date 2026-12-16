@@ -25,6 +25,7 @@
 #include <thread>
 #include <cctype>
 #include <cstdint>
+#include <cstdlib>   // std::getenv (DOTTALK_LOCK_SYNC)
 #include <locale>   // AIF-116: imbue(classic) on the owner-string and sidecar writers
 
 #ifdef _WIN32
@@ -423,6 +424,24 @@ static std::string lock_temp_path(const std::string& path) {
     return (dir / (".x64lock-" + std::to_string(pid) + "-" + std::to_string(++serial) + ".tmp")).string();
 }
 
+// OWNER RULING 2026-12-15 (card "Yes, open the PR", after the prototype was
+// measured on Grimwood: 1-row SQLSEL INSERT median 25.0 -> 17.6 ms, 200
+// record locks ~740 -> ~466 ms): a lock
+// file is NOT synced to disk. A lock never outlives its process -- after a
+// crash or power cut every lock is stale and is reclaimed -- so durability
+// buys nothing for the lock itself, and it cost three FlushFileBuffers per
+// SQLSEL statement on Windows. What a power cut CAN leave is a lock whose
+// metadata landed and whose body did not: 0 bytes, or (NTFS) a body of zero
+// bytes. empty_lock_is_abandoned treats both as empty and reclaims them after
+// the grace. DOTTALK_LOCK_SYNC=1 restores the old sync, for A/B timing.
+static bool lock_sync_enabled() {
+    static const bool on = [] {
+        const char* v = std::getenv("DOTTALK_LOCK_SYNC");
+        return v && v[0] == '1';
+    }();
+    return on;
+}
+
 static bool write_lock_file(const std::string& path, const Owner& owner, std::string* err,
                             PathLockFailure* failure = nullptr, const char* kind = nullptr) {
     if (xbase::ramfs::is_virtual(path)) return true;
@@ -452,7 +471,7 @@ static bool write_lock_file(const std::string& path, const Owner& owner, std::st
         }
         off += wrote;
     }
-    if (ok) ok = ::FlushFileBuffers(h) != FALSE;
+    if (ok && lock_sync_enabled()) ok = ::FlushFileBuffers(h) != FALSE;
     ::CloseHandle(h);
     if (!ok) {
         ::DeleteFileW(temp_path.c_str());
@@ -460,7 +479,8 @@ static bool write_lock_file(const std::string& path, const Owner& owner, std::st
         if (err) *err = "write failed";
         return false;
     }
-    if (!::MoveFileExW(temp_path.c_str(), lock_path.c_str(), MOVEFILE_WRITE_THROUGH)) {
+    if (!::MoveFileExW(temp_path.c_str(), lock_path.c_str(),
+                       lock_sync_enabled() ? MOVEFILE_WRITE_THROUGH : 0)) {
         const DWORD e = ::GetLastError();
         ::DeleteFileW(temp_path.c_str());
         const bool exists = (e == ERROR_FILE_EXISTS || e == ERROR_ALREADY_EXISTS);
@@ -478,7 +498,7 @@ static bool write_lock_file(const std::string& path, const Owner& owner, std::st
             if (wrote <= 0) return false;
             off += static_cast<std::size_t>(wrote);
         }
-        return ::fsync(fd) == 0;
+        return !lock_sync_enabled() || ::fsync(fd) == 0;
     };
 
     const int tfd = ::open(temp.c_str(), O_WRONLY | O_CREAT | O_EXCL, 0666);
@@ -573,7 +593,23 @@ static constexpr auto kEmptyLockGrace = std::chrono::seconds(10);
 static bool empty_lock_is_abandoned(const std::string& path) {
     std::error_code ec;
     const auto size = fs::file_size(path, ec);
-    if (ec || size != 0) return false;
+    if (ec) return false;
+    // A body that is all zero bytes is the same "no owner" as 0 bytes: what
+    // NTFS can leave when a power cut lands after the size but before the
+    // data (lock files are not synced). Any non-zero byte is owner text and
+    // stays under AIF-116 (presumed alive).
+    if (size != 0) {
+        if (size > 4096) return false;
+        std::ifstream in(path, std::ios::binary);
+        if (!in) return false;
+        char c = 0;
+        std::uintmax_t n = 0;
+        while (in.get(c)) {
+            if (c != '\0') return false;
+            ++n;
+        }
+        if (n != size) return false;
+    }
     const auto written = fs::last_write_time(path, ec);
     if (ec) return false;
     const auto age = fs::file_time_type::clock::now() - written;
@@ -1294,6 +1330,51 @@ void release_held(DbArea& a) {
     // bookkeeping. Empty is not the same as absent: a lock taken on a reused
     // address must start from no entry, which is what erase gives it.
     book().erase(it);
+}
+
+// ---------------- Exclusive hold (MW3) ---------------------------------------
+
+bool ExclusiveTableHold::acquire(DbArea& a, std::string* err) {
+    std::lock_guard<std::recursive_mutex> guard(lock_mutex);
+    if (held_) return true;
+    if (xbase::ramfs::is_virtual(a.filename())) return true;   // no sidecars on RAM tables
+    const Owner& me = current_owner();
+    const std::string lp = table_lock_path(a);
+    bool prior_mine = false;
+    if (fs::exists(lp)) {
+        LockMeta prior;
+        prior_mine = read_lock_meta(lp, prior) && lock_is_mine(prior, me);
+    }
+    if (!try_lock_table(a, me, err)) return false;
+    // Detach from the area: close() must not release it mid-operation.
+    auto it = book().find(&a);
+    if (it != book().end()) it->second.table = false;
+    area_     = &a;
+    path_     = lp;
+    owner_    = me;
+    held_     = true;
+    was_held_ = prior_mine;
+    return true;
+}
+
+void ExclusiveTableHold::release() {
+    std::lock_guard<std::recursive_mutex> guard(lock_mutex);
+    if (!held_) return;
+    held_ = false;
+    if (was_held_) {
+        // The caller's own FLOCK: give it back to the (reopened) area so its
+        // UNLOCK and close() still find it.
+        if (area_ && area_->isOpen() && area_->filename() + ".lock" == path_)
+            book()[area_].table = true;
+        return;
+    }
+    std::string ignored;
+    (void)remove_if_owned(path_ + ".pending", owner_, &ignored);
+    (void)remove_if_owned(path_, owner_, &ignored);
+}
+
+ExclusiveTableHold::~ExclusiveTableHold() {
+    try { release(); } catch (...) {}
 }
 
 } // namespace xbase::locks

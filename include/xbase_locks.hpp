@@ -199,4 +199,48 @@ bool force_unlock_record(DbArea& a, std::uint64_t recno, std::string* err = null
 // Cleanup any locks created by this process for this area (best-effort)
 void release_held(DbArea& a);
 
+// -------- Exclusive hold for file-replacing commands (MW3, AIF-177) -----------
+// Ruled by the owner 2026-12-15 PT (X64BASE_ODBC_MEMO_WRITE_SCOPING_V1, MW3):
+// a command that REPLACES a table's files -- PACK, ZAP, TURBO PACK, MODIFY
+// STRUCTURE -- takes the table lock for the WHOLE operation, close, rewrite and
+// rename included, and is refused, without waiting, when it cannot. Checking
+// for lock files and then acting is not enough.
+//
+// The lock is try_lock_table's: it refuses another owner's table lock or
+// write-intent lock (an open ODBC transaction), any foreign record lock, any
+// foreign reader lease and a pending commit. That is VFP's EXCLUSIVE, readers
+// included.
+//
+// WHY A SEPARATE TYPE. DbArea::close() calls release_held(), which drops the
+// area's table lock. Every one of these commands closes the area BEFORE it
+// swaps the files, so a plain try_lock_table would be released at exactly the
+// moment it matters. The hold detaches the lock from the area's bookkeeping and
+// owns it by path until release() or destruction. A table lock the caller
+// already held (FLOCK before PACK) is handed back to the area afterwards, not
+// removed. RAM-disk tables have no sidecars: acquire() succeeds and holds
+// nothing.
+class ExclusiveTableHold {
+public:
+    ExclusiveTableHold() = default;
+    ~ExclusiveTableHold();
+    ExclusiveTableHold(const ExclusiveTableHold&) = delete;
+    ExclusiveTableHold& operator=(const ExclusiveTableHold&) = delete;
+
+    // False when another owner holds the table in any way; `err` names how
+    // ("table locked (held by ...)", "reader locked ...", "record locked ...").
+    bool acquire(DbArea& a, std::string* err = nullptr);
+    // Idempotent. Removes the lock file this hold created, or returns a lock
+    // the caller already held to the area's bookkeeping.
+    void release();
+    bool held() const noexcept { return held_; }
+    const std::string& lock_path() const noexcept { return path_; }
+
+private:
+    DbArea*     area_{nullptr};
+    std::string path_;
+    Owner       owner_;
+    bool        held_{false};
+    bool        was_held_{false};
+};
+
 } // namespace xbase::locks

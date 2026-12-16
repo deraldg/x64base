@@ -297,14 +297,34 @@ struct WorkspaceModel {
 struct TableColumn {
     std::string name;
     char type {'C'};
-    int width {0};
+    int width {0};          // STORED length: a fact (the "T(8,0)" label reads it)
     int decimals {0};
+    // Display hints from the engine's self-description (cli::fielddisp, DESCRIBE
+    // phase D1, 2026-12-14). Character cells, never pixels. A renderer should
+    // size and align from these rather than working them out again; `hint_prov`
+    // says they are derived/default until stored display properties exist (D2).
+    int display_width {0};
+    std::string caption;
+    std::string align {"left"};
+    std::string hint_prov;
+    // Stored display properties (DESCRIBE D2, applied here in phase U4,
+    // AIF-201): what the table's database says, when it says anything.
+    // `format` is a TRANSFORM() picture (cli/picture.hpp); `formatted` values
+    // already have it applied, see TableRow::display_values. Empty = none.
+    std::string caption_msgid;
+    std::string format;
+    bool hidden {false};
+    std::string help;
 };
 
 struct TableRow {
     std::uint64_t record_number {0};
     bool deleted {false};
     std::vector<std::string> values;
+    // The same cells as a user interface shows them (phase U4, AIF-201): a
+    // column with a stored format has it applied through RecordView::formatted
+    // (one formatter, cli/picture.hpp); any other column carries its raw value.
+    std::vector<std::string> display_values;
 };
 
 struct TableSnapshot {

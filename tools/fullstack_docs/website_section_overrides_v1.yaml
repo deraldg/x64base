@@ -96,7 +96,7 @@ pages:
   docs/engine/pinocchio-benchmarks:
     update_by: ai   # OI-079, 2026-12-09: was the class default "automatic", but no generator writes this page; AI threads append and Derald reviews
     source_of_record: "docs/maintenance/ENGINE_PERF_PDLC_LANE_V1.md; docs/maintenance/PINOCCHIO_SCALE_VERB_BENCHMARKS_V1.csv; docs/maintenance/PINOCCHIO_STRESS_TEST_PLAN_V1.md; docs/manuals/developer/dev/dev-35-performance-the-pinocchio-benchmarks.md; tools/odbc_inspect/capabilities/odbc_clients.csv; docs/maintenance/X64BASE_MAINFRAME_PORT_SCOPING_V1.md; docs/maintenance/lanes/full_stack_documentation/PINOCCHIO_MATURITY_MILESTONES_DRAFT_V1.md"   # OI-079
-    stale_trigger: "OI-079 rule. Append-only, never rewrite an old row. (1) MILESTONE LANDED (release tag, ODBC client reaches Verified, lane closes with proof, on-disk format version change, first run on a new platform or byte order): the AI that landed it appends a dated row (date, milestone, what it shows, evidence) to the maturity section. (2) BENCHMARK PUBLISHED (Pinocchio fixture or a system bundle): append the measurement with machine and date; a slower or larger result gets a FOOTNOTE on that result (not a section, not the title) answering why slower, can it be fixed (note its OI/AIF ticket), can it be improved, why other databases are better. Derald reviews in dev and says go before publish."
+    stale_trigger: "OI-079 rule (scorecard ruling 2026-12-11). EVERY FULL-STACK PUSH: re-read every scorecard row and section against its source run, then move the page line \"Current push: <date>\" (site freshness contract pinocchio-scorecard-review fails the build until it matches as_of_date). BETWEEN PUSHES: (1) a new comparison run against a mature system (TPC-derived vs DuckDB/SQLite, an oracle schema, an ODBC client, a new platform or byte order) or a closed gap updates its scorecard row and section the same day, dated; correctness is pass/fail; a slower or larger result gets a FOOTNOTE on that result (not a section, not the title) answering why slower, can it be fixed (note its OI/AIF ticket), can it be improved, why the other system is better. (2) A milestone goes into the accomplishments ledger (SYSACCOMP_IMPORT_v1.csv, view maturity or pinocchio), never a hand-typed row. History sections are append-only. Derald reviews in dev and says go before publish."
   docs/engine/proven-capabilities:
     source_of_record: "src/memo/memo_ref.cpp; src/memo/memo_smoke.cpp; src/memo/memo_zoo.cpp"   # paths the page cites (3)
   docs/engine/python-integration:
@@ -139,8 +139,10 @@ pages:
     stale_trigger: "a change to labtalk/lessons/student/records_fields_tables_v0.md; labtalk/registries/lessons.d/lesson.student.records_fields_tables.yaml"
   docs/labtalk/lessons:
     source_of_record: "labtalk/lessons"   # lane/source owning the subject
+  docs/labtalk/lms-connectors:
+    source_of_record: "docs/manuals/developer/dev/dev-44-labtalk-campus-house-schema.md; src/cli/cmd_moodle.cpp; src/cli/cmd_canvas.cpp; src/cli/cmd_m365.cpp; src/labtalk/lti"   # added 2026-12-13: written from DEV-44 sections 4.0 to 4.4 (ANCHOR-LABTALK-LMS-COMMANDS)
   docs/labtalk/lms-integration-lane:
-    source_of_record: "labtalk/lms/README.md; labtalk/lms/contracts/lms_message_v1.schema.json; labtalk/lms/queue/outbox; labtalk/portal/labtalk_portal.py; labtalk/proofs/runs/20260710_180641_lms_pipe_status.txt; labtalk/registries/lms.yaml; src/labtalk/lms/cli.py; src/labtalk/lms/pipe.py"   # paths the page cites (8)
+    source_of_record: "docs/manuals/developer/dev/dev-44-labtalk-campus-house-schema.md; labtalk/lms/README.md; labtalk/lms/contracts/lms_message_v1.schema.json; labtalk/lms/queue/outbox; labtalk/portal/labtalk_portal.py; labtalk/proofs/runs/20260710_180641_lms_pipe_status.txt; labtalk/registries/lms.yaml; src/labtalk/lms/cli.py; src/labtalk/lms/pipe.py"   # paths the page cites (8), plus DEV-44 for its 2026-12-13 connectors note
   docs/labtalk/non-profit-guide:
     source_of_record: "labtalk/LABTALK_X64BASE_PRESENTATION_PLAN_v0.md"   # owner accepted 2026-12-07, may revise
     stale_trigger: "a change to labtalk/LABTALK_X64BASE_PRESENTATION_PLAN_v0.md"
@@ -248,4 +250,45 @@ pages:
     source_of_record: "docs/gui/ARCTICTALK_BRANDING_AND_LINEAGE_V1.md"   # lane/source owning the subject
   products/x64base-engine:
     source_of_record: "docs/manuals/developer/dev/dev-04-architecture-overview.md; docs/manuals/developer/dev/dev-08-dbf-x32-x64-formats.md"   # lane/source owning the subject
-sections: {}
+# Ledger views (owner ruling 5, 2026-12-11): these sections render rows of the
+# accomplishments ledger (SYSACCOMP / SYSACCANCH) through a {{LEDGER:<view>}} marker.
+sections:
+  "about/ai-assisted-history#after-the-start-the-ai-members":
+    content_kind: dynamic
+    update_by: ai
+    source_of_record: "src/identity/identity_bootstrap.cpp; labtalk/ai_portal/AI_HOSTED_BOOTSTRAP_V1.md; docs/ai-friendly/AI_MEMBER_ASSETS_SURVEY_V1.md; docs/ai-friendly/AGENCY_MODEL_V1.md; labtalk/house_schema/README.md"   # added 2026-12-14: the AI members and their identities; the co-author and PR counts come from git history and age with every merge
+    stale_trigger: "a change to a source_of_record path, or a month of new commits (the counts)"
+  "products/labtalk#working-today":
+    source_of_record: "docs/manuals/developer/dev/dev-44-labtalk-campus-house-schema.md"   # added 2026-12-13: evidence cards, each written from DEV-44 and its proof run (ANCHOR-LABTALK-LMS-COMMANDS, ANCHOR-LABTALK-TWO-COLLEGES, ANCHOR-LABTALK-CAMPUS)
+  "products/labtalk#an-lti-13-tool-that-runs-inside-a-moodle-course":
+    source_of_record: "docs/manuals/developer/dev/dev-44-labtalk-campus-house-schema.md; src/labtalk/lti; labtalk/proofs/runs/20261213_103937_lti_l1_grimwood_launch.txt; labtalk/proofs/runs/20261213_132507_lti_l3_ags_grades_cloud.txt; labtalk/proofs/runs/20261213_142517_lti_l4_nrps_roster_cloud.txt; labtalk/proofs/runs/20261214_aif200_house_schema_s5_lti_cloud.txt"   # DEV-44 4.4 (ANCHOR-LABTALK-LMS-COMMANDS)
+  "products/labtalk#moodle-canvas-and-m365-read-only":
+    source_of_record: "docs/manuals/developer/dev/dev-44-labtalk-campus-house-schema.md; src/cli/cmd_moodle.cpp; src/cli/cmd_canvas.cpp; src/cli/cmd_m365.cpp; labtalk/proofs/runs/20261212_moodlero_regression_cloud.txt; labtalk/proofs/runs/20261213_canvas_c3_canvasro_cloud.txt; labtalk/proofs/runs/20261213_m365_s4_windows.txt"   # DEV-44 4.1 to 4.3 (ANCHOR-LABTALK-LMS-COMMANDS)
+  "products/labtalk#the-college-loaded-into-moodle":
+    source_of_record: "docs/manuals/developer/dev/dev-44-labtalk-campus-house-schema.md; labtalk/lti/sandbox; labtalk/proofs/runs/20261213_aif200_house_schema_s4_moodle_cloud.txt"   # DEV-44 5, slice S4 (ANCHOR-LABTALK-CAMPUS)
+  "products/labtalk#two-college-workspaces-distinct-but-linked":
+    source_of_record: "docs/manuals/developer/dev/dev-44-labtalk-campus-house-schema.md; labtalk/registries/datasets.yaml; labtalk/house_schema/README.md; labtalk/proofs/runs/20261213_aif200_house_schema_s1_cloud.txt"   # DEV-44 5.1 (ANCHOR-LABTALK-TWO-COLLEGES)
+  "products/labtalk#the-campus-in-the-identity-store":
+    source_of_record: "docs/manuals/developer/dev/dev-44-labtalk-campus-house-schema.md; labtalk/proofs/runs/20261213_aif200_house_schema_s3_sysorg_cloud.txt"   # DEV-44 5, slice S3; owner run pending (ANCHOR-LABTALK-CAMPUS)
+  "docs/labtalk/overview#two-college-workspaces-distinct-but-linked":
+    source_of_record: "docs/manuals/developer/dev/dev-44-labtalk-campus-house-schema.md; labtalk/registries/datasets.yaml; labtalk/house_schema/README.md"   # added 2026-12-13: DEV-44 section 5.1 (ANCHOR-LABTALK-TWO-COLLEGES, ANCHOR-LABTALK-CAMPUS)
+  "docs/dev/roadmap#current--proven-runtime-surfaces":
+    content_kind: dynamic
+    update_by: automatic
+    source_of_record: "dottalkpp/data/scripts/metadata/SYSACCOMP_IMPORT_v1.csv; dottalkpp/data/scripts/metadata/SYSACCANCH_IMPORT_v1.csv; labtalk/registries/accomplishments_v1.json"
+    stale_trigger: "an accomplishments-ledger entry with this view added or changed (accomplishments.py export, then the site's derive:accomplishments)"
+  "docs/dev/roadmap#active-beta--canary":
+    content_kind: dynamic
+    update_by: automatic
+    source_of_record: "dottalkpp/data/scripts/metadata/SYSACCOMP_IMPORT_v1.csv; dottalkpp/data/scripts/metadata/SYSACCANCH_IMPORT_v1.csv; labtalk/registries/accomplishments_v1.json"
+    stale_trigger: "an accomplishments-ledger entry with this view added or changed (accomplishments.py export, then the site's derive:accomplishments)"
+  "docs/engine/pinocchio-benchmarks#proof-record":
+    content_kind: dynamic
+    update_by: automatic
+    source_of_record: "dottalkpp/data/scripts/metadata/SYSACCOMP_IMPORT_v1.csv; dottalkpp/data/scripts/metadata/SYSACCANCH_IMPORT_v1.csv; labtalk/registries/accomplishments_v1.json"
+    stale_trigger: "an accomplishments-ledger entry with this view added or changed (accomplishments.py export, then the site's derive:accomplishments)"
+  "docs/engine/pinocchio-benchmarks#is-it-a-real-database-yet":
+    content_kind: dynamic
+    update_by: automatic
+    source_of_record: "dottalkpp/data/scripts/metadata/SYSACCOMP_IMPORT_v1.csv; dottalkpp/data/scripts/metadata/SYSACCANCH_IMPORT_v1.csv; labtalk/registries/accomplishments_v1.json"
+    stale_trigger: "an accomplishments-ledger entry with this view added or changed (accomplishments.py export, then the site's derive:accomplishments)"

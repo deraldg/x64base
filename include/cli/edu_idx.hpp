@@ -44,8 +44,15 @@ namespace dottalk::edu_idx {
 // until its script exercises the new algorithm; that is deliberate.
 enum class SortAlgo {
     Std,
-    Bubble
+    Bubble,
+    Stable,   // std::stable_sort: what INDEX ON, SORT, CNX and native CDX use
+    Bptree    // insert every key into a B+tree, read the leaf chain (step 2)
 };
+
+// The B+tree order (fan-out) used by SORT BPTREE when IDX ON gives no ORDER <n>.
+inline constexpr int kDefaultTreeOrder = 64;
+inline constexpr int kMinTreeOrder = 4;
+inline constexpr int kMaxTreeOrder = 4096;
 
 struct AlgoInfo {
     SortAlgo algo;
@@ -81,6 +88,19 @@ struct AlgoStats {
     uint64_t swaps = 0;
     uint64_t moves = 0;
     uint64_t elapsed_us = 0;
+    // Tree methods only (tree_order == 0 for every other method).
+    int tree_order = 0;
+    int tree_height = 0;
+    uint64_t tree_nodes = 0;
+    uint64_t tree_splits = 0;
+};
+
+// IDX SHOW <tag> TREE: the tree as it stood after the build, root level
+// first. Each node is the trimmed key text of its separators (internal) or of
+// its entries with record numbers (leaf). Kept only for tree methods.
+struct TreeLevel {
+    bool leaf = false;
+    std::vector<std::vector<std::string>> nodes;
 };
 
 struct BuildStats {
@@ -103,8 +123,10 @@ struct MemoryIndex {
     SortAlgo sort_algo = SortAlgo::Std;
     SortDirection direction = SortDirection::Asc;
     KeyMode key_mode = KeyMode::Typed;
+    int tree_order = 0;               // SORT BPTREE only
 
     BuildStats build;
+    std::vector<TreeLevel> tree;      // SORT BPTREE only
 };
 
 struct IndexSummary {
@@ -122,7 +144,11 @@ struct BuildRequest {
     SortAlgo sort_algo = SortAlgo::Std;
     SortDirection direction = SortDirection::Asc;
     KeyMode key_mode = KeyMode::Typed;
+    int tree_order = 0;               // ORDER <n>; 0 = default (tree methods only)
 };
+
+// True for the methods that take ORDER <n>.
+bool is_tree_algo(SortAlgo algo);
 
 struct BuildResult {
     bool ok = false;

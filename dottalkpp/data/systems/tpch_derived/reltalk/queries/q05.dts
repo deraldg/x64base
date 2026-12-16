@@ -1,0 +1,70 @@
+* Q05 local supplier volume.
+* Join (RelTalk): lineitem -> orders -> customer, lineitem -> supplier -> nation -> region.
+* The join cycle (customer and supplier in the same nation) is a column-to-column FOR test.
+* Variant v1 (graded only with --variants): SF 0.001 returns no rows for the standard parameters,
+* so the same parameter change is made on both sides to make the comparison bite.
+* VARIANT v1 PORT "ASIA" => "AFRICA"
+* VARIANT v1 SQL 'ASIA' => 'AFRICA'
+SELECT 1
+USE lineitem
+SELECT 2
+USE orders
+SELECT 3
+USE customer
+SELECT 4
+USE supplier
+SELECT 5
+USE nation
+SELECT 6
+USE region
+SELECT 1
+REL ADD lineitem orders ON l_orderkey TO o_orderkey
+REL ADD orders customer ON o_custkey TO c_custkey
+REL ADD lineitem supplier ON l_suppkey TO s_suppkey
+REL ADD supplier nation ON s_nationkey TO n_nationkey
+REL ADD nation region ON n_regionkey TO r_regionkey
+SET ORDER TO 0
+GO TOP
+TUPEXPORT CSV {SCRATCH}/q05_join.csv nation.n_name, lineitem.l_extendedprice, lineitem.l_discount, customer.c_nationkey, supplier.s_nationkey, region.r_name, orders.o_orderdate FOR region.r_name = "ASIA" AND orders.o_orderdate >= "19940101" AND orders.o_orderdate < "19950101" AND customer.c_nationkey = supplier.s_nationkey
+REL CLEAR ALL
+CLOSE ALL
+SELECT 1
+VAR ok = 0
+AUTODBF X64 rt_q05j FROM {SCRATCH}/q05_join.csv OVERWRITE
+VAR ok = RECCOUNT()
+IF $ok > 0
+FIELDMGR APPEND RSUM N(24,4)
+FIELDMGR APPEND RCNT N(10,0)
+FIELDMGR APPEND GFIRST N(1,0)
+USE rt_q05j
+SORT OVERWRITE TO rt_q05s ON NATION_N_NAME
+USE rt_q05s
+VAR k = ""
+VAR r = 0
+VAR n = 0
+SCAN
+IF NATION_N_NAME <> $k
+VAR r = 0
+VAR n = 0
+ENDIF
+VAR k = NATION_N_NAME
+VAR r = $r + LINEITEM_L_EXTENDEDPRICE * (1 - LINEITEM_L_DISCOUNT)
+VAR n = $n + 1
+REPLACE RSUM WITH $r
+REPLACE RCNT WITH $n
+ENDSCAN
+SORT OVERWRITE TO rt_q05t ON NATION_N_NAME, RCNT DESC
+USE rt_q05t
+VAR k = ""
+SCAN
+IF NATION_N_NAME <> $k
+REPLACE GFIRST WITH 1
+ENDIF
+VAR k = NATION_N_NAME
+ENDSCAN
+SORT OVERWRITE TO rt_q05o ON RSUM DESC FOR GFIRST = 1
+USE rt_q05o
+SCAN
+? "ROW|" + ALLTRIM(NATION_N_NAME) + "|" + STR(RSUM,24,4)
+ENDSCAN
+ENDIF

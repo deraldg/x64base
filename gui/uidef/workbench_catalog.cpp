@@ -9,6 +9,7 @@
 #include "workbench_catalog.hpp"
 #include "xbase.hpp"
 #include "memo/memostore.hpp"
+#include "dottalk/dtschema.hpp"
 #include <algorithm>
 #include <atomic>
 #include <chrono>
@@ -68,8 +69,9 @@ std::string SavedWorkspace::value(const std::string& field) const {
 }
 bool is_workspace_definition(const std::string& payload) {
     if (payload.find('\0') != std::string::npos) return false;
-    const auto header = trim(payload.substr(0, payload.find('\n')));
-    return header == "DTSHEMA 2" || header == "DTSHEMA 3";
+    // DTSCHEMA 4 (owner 2026-12-13): v2/v3 under either spelling, or v4 with
+    // its KIND line. v1 stays out, as before.
+    return dottalk::dtschema::read_header(payload).version >= 2;
 }
 CatalogAction SavedWorkspace::action() const {
     if (!error.empty() || value("FMT") == "BIRTH 1") return CatalogAction::None;

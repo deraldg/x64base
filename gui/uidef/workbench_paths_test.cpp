@@ -122,8 +122,13 @@ int main(int argc, char** argv) {
             require(slot(s, "DBF") == data / "dbf/button load", "Subscript uses caller's directory");
             fs::rename(data / "scripts/package/child.dts", data / "scripts/package/selected.dts");
             s = command("DO scripts/package/main");
-            require(slot(s, "DBF") == data / "dbf/button load" && s.transcript.find("script not found") != std::string::npos,
-                    "Missing sibling cannot fall back to SCRIPTS");
+            // AIF-145 owner rulings S-1..S-3 (2026-12-09): one search order for a
+            // bare name, inside a script too -- the calling script's folder, then
+            // SET PATH SCRIPTS, then DATA/scripts. So a missing sibling now finds
+            // scripts/child.dts. (This test predates S-1..S-3 and asserted the
+            // old "own folder only" rule.)
+            require(slot(s, "DBF") == data / "dbf/peer" && s.transcript.find("script not found") == std::string::npos,
+                    "Missing sibling falls back to SCRIPTS (AIF-145 S-1): " + slot(s, "DBF").string() + "\n" + s.transcript);
             const auto exact = data / "scripts/modal & script.dts";
             script(exact, "peer");
             Request run_script; run_script.action = Action::RunScript; run_script.path = exact;
@@ -150,7 +155,9 @@ int main(int argc, char** argv) {
         s = path("DBF", "dbf/system");
         require(slot(s, "DBF") == data / "dbf/system", "UI assignment resolves relative to DATA");
         command("SELECT 4");
-        s = command("WORKSPACE OPEN students NOINDEX");
+        // Same case as the file: Linux file names are case-sensitive across the
+        // engine (USE too), and this checks bare-name resolution, not case.
+        s = command("WORKSPACE OPEN STUDENTS NOINDEX");
         require(s.areas.size() == 2, "Bare table name opens through native DBF resolution: " + s.transcript);
         command("WORKSPACE NEW PathPeer"); command("SWITCH PathPeer"); path("DBF", "dbf/peer");
         s = command("SWITCH PathParent"); require(slot(s, "DBF") == data / "dbf/system", "SWITCH restores workspace roots");
@@ -183,7 +190,9 @@ int main(int argc, char** argv) {
         fs::create_directories(data / "dbf/x64"); fs::create_directories(data / "scripts");
         fs::create_directories(data / "ram");
         fs::copy_file(source, data / "dbf/x64/STUDENTS.dbf");
-        std::ofstream(data / "scripts/x64.dts") << "SET PATH DBF DBF/x64\nSET PATH INDEXES INDEXES/x64\nSET PATH LMDB LMDB/x64\n";
+        // Same case as the folders, so this also holds on case-sensitive Linux
+        // (the maintainer's Windows script spells DBF/x64; Windows folds case).
+        std::ofstream(data / "scripts/x64.dts") << "SET PATH DBF dbf/x64\nSET PATH INDEXES indexes/x64\nSET PATH LMDB lmdb/x64\n";
         command("SWITCH PathParent");
         command("DO x64"); s = command("WORKSPACE OPEN dbf");
         require(s.command_opened_tables == 1 && s.command_images.empty(), "Directory load reports new tables, not a MINIDB image");

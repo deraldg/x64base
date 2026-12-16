@@ -121,7 +121,7 @@ foreach ($p in $clearTracked) { Write-Host "  identical   $p  (tracked: restore)
 foreach ($p in $clearUntracked) { Write-Host "  identical   $p  (untracked: move to backup)" }
 if ($stop.Count -gt 0) {
   throw ((@("STOP: these arriving paths have local changes that are not what $target holds. Nothing was changed:") + $stop +
-    @('Find out whose they are. To keep them uncommitted and sync anyway, run tools/git/Sync-SetAside.ps1 -DryRun',
+    @('Find out whose they are. To keep them uncommitted and sync anyway, run .\Sync-SetAside.ps1 -DryRun from the clone root',
       '(it test-merges them first, stashes only them, syncs, and re-applies them on top).')) -join [Environment]::NewLine)
 }
 if ($DryRun) { Write-Host 'DRY RUN OK: nothing restored, moved or merged.'; return }

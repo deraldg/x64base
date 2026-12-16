@@ -316,9 +316,12 @@ public:
     // Begin, then per row: StageRow (a blank new row, as after appendBlank +
     // readCurrent), set()/setFieldNull(), CommitRow; then End. Rows reach disk in
     // chunks; RECCOUNT() counts only rows already on disk. Not for memo tables.
+    // CommitRow(true) lands the row deleted, the bytes deleteCurrent() would
+    // leave after the per-row append. Prefer xbase::BulkAppendScope
+    // (xbase/bulk_append_scope.hpp) to calling Begin/End by hand.
     bool bulkAppendBegin(std::size_t chunk_bytes = 0);   // 0 = 4 MiB
     bool bulkAppendStageRow();
-    bool bulkAppendCommitRow();
+    bool bulkAppendCommitRow(bool deleted = false);
     bool bulkAppendEnd();
     bool bulkAppendActive() const noexcept { return _bulk_active; }
     bool deleteCurrent();

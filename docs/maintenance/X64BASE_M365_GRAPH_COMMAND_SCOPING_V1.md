@@ -317,9 +317,25 @@ connectors, one row in the website matrix (tag: manual), CMDHELPCHK picks up the
   Retired: `src/ms365/`, `include/dot_talk_m365_integration.hpp`, two unbuilt tests.
 - App registration: "x64base Dottalkpp", client ID `1d547f4e-f063-4165-a0e2-4ddb06fa406b`,
   registered by Derald in his own Default Directory (personal Microsoft account). Supported
-  account types: work, school and personal. Still to do in the portal: Authentication >
-  Mobile and desktop applications, and "Allow public client flows" = Yes. Until then
-  Microsoft answers AADSTS70002, which the helper reports as exit 9 with that fix.
+  account types: work, school and personal. Portal settings it needs: Authentication >
+  Mobile and desktop applications (redirect URI
+  `https://login.microsoftonline.com/common/oauth2/nativeclient`), and "Allow public client
+  flows" = Yes. Both were set by the owner on 2026-12-12 PT (screenshots of the redirect
+  entry: `labtalk/proofs/runs/20261212_m365_app_registration/`). Without them Microsoft
+  answers AADSTS70002, which the helper reports as exit 9 with that fix.
+- How the app was registered (owner, Entra admin centre, 2026-12-12 PT), for anyone who
+  registers their own and sets DOTTALK_M365_CLIENT_ID:
+  1. App registrations > New registration; name it; supported account types = accounts in
+     any organizational directory and personal Microsoft accounts; the redirect URI can be
+     left blank here.
+  2. Copy the Application (client) ID into `m365_app.json` (or DOTTALK_M365_CLIENT_ID).
+  3. Authentication > Add a platform > Mobile and desktop applications > tick the
+     nativeclient URI above.
+  4. Authentication > Settings > "Allow public client flows" = Yes.
+  5. No client secret or certificate. The API permissions tab needs nothing beyond the
+     User.Read entry Entra adds by default: the command asks for each Graph permission at
+     sign-in (User.Read, then Calendars.Read, Mail.Read,
+     Files.Read, Mail.Send through AUTH FOR ...).
 - Publisher verification: an app registered by a personal Microsoft account can never be
   publisher-verified (it needs a work-account registration, a Microsoft AI Cloud Partner
   Program business account and a DNS-verified domain). It is free. Without it, users in other
@@ -338,6 +354,8 @@ connectors, one row in the website matrix (tag: manual), CMDHELPCHK picks up the
 - Windows proof (2026-12-12 PT, owner on Grimwood, PR 113 merged): `M365 AUTH` signed in
   with the device code and `M365 ME` returned the profile through Graph:
   `labtalk/proofs/runs/20261212_m365_s1_windows.txt`. Still open for M-l: a school account.
+- App registration evidence (owner screenshot, redacted crop: Mobile and desktop platform,
+  nativeclient redirect URI): `labtalk/proofs/runs/20261212_m365_app_registration/`.
 - Proof: `labtalk/proofs/runs/20261212_m365_s1_cloud.txt` (Linux). Gates, refusals, the
   plaintext refusal and a live call to Microsoft (AADSTS70002 before the toggle) are proven
   there. A completed sign-in and `M365 ME` wait for the toggle and a Windows run (M-l).
@@ -366,3 +384,81 @@ connectors, one row in the website matrix (tag: manual), CMDHELPCHK picks up the
 - Proof: `labtalk/proofs/runs/20261212_m365_s2_cloud.txt` (Linux, fake Graph). A live run on
   Grimwood (`M365 AUTH FOR CAL`, then `M365 LIST CAL`) is the next check; a school account
   still waits for M-l.
+- Windows proof (2026-12-13 PT, owner on Grimwood): AUTH FOR CAL added Calendars.Read and
+  LIST CAL listed 3 live events; `labtalk/proofs/runs/20261213_m365_s2_windows.txt` (redacted).
+  It found a dropped connection during the device-code poll; the helper now resumes polling
+  with the same code (up to 3 times, while the code is valid).
+
+## 12. Slice S3 as built (2026-12-13 PT)
+
+- Verbs: `M365 AUTH FOR <CAL|MAIL|FILES> ...` (one or more words, each adds its scope to
+  User.Read); `M365 LIST MAIL [TOP n]` (1 to 50, default 10); `M365 LIST FILES [PATH folder]`.
+- LIST MAIL: `GET /me/mailFolders/inbox/messages?$top=n&$select=receivedDateTime,from,subject,
+  isRead,hasAttachments&$orderby=receivedDateTime desc`. Change from section 5.1: the Inbox, not
+  `/me/messages`, which mixes Sent and Archive into "list mail". Headers only; no body or preview
+  is requested. Line: `* Sun 12-13 08:05  sender  subject  [attachment]` (`*` = unread; sender
+  name, else address).
+- LIST FILES: `GET /me/drive/root/children` or `/me/drive/root:/<path>:/children`, `$select=name,
+  size,lastModifiedDateTime,folder,file`, `$top=200`, next links followed up to 500 items, sorted
+  folders first then by name. PATH is the rest of the line (names may contain spaces; outer quotes
+  and slashes are dropped), each name percent-encoded. Refused: `.` or `..`, a name ending in a
+  space or dot, control characters, and `\ : * ? " < > |` (OneDrive's own forbidden set).
+- Consent hint is now table-driven: a silent acquire that needs interaction names the verb's
+  permission and the matching `M365 AUTH FOR <word>`.
+- Test server: `fake_graph.py` gained an Inbox, OneDrive folders (two-page root, a spaced path,
+  a 403 folder, a folder whose next link points off-host) and `FAKE_M365_DENY_SCOPES` for the
+  consent hint. This also covers the two S2 paths that were only code-reviewed (403 and the
+  off-base next link).
+- Proof: `labtalk/proofs/runs/20261213_m365_s3_cloud.txt` (Linux, fake Graph). Live check on
+  Grimwood next (done, below). School accounts: ON HOLD until the owner has the school's permission to try one;
+  Mail.Read and Files.Read are expected to need the school admin's approval (section 10).
+- Windows proof (2026-12-13 PT, owner on Grimwood, ddbcdf13 Debug): AUTH FOR MAIL FILES granted
+  both scopes in one sign-in; LIST MAIL listed 10 Inbox headers and LIST FILES 93 OneDrive items;
+  `labtalk/proofs/runs/20261213_m365_s3_windows.txt` (counts and line shapes only). Cosmetic fix
+  from it: the folder item count moved out of the size column to "(n items)" after the name.
+
+## 13. Slice S4 as built (2026-12-13 PT)
+
+- Verb: `M365 SEND FROM <body-file> [TO <address>] SUBJECT <text to end of line>`, the same
+  keyword order as `SMTP SEND` (SUBJECT last, no quoting). `M365 AUTH FOR SEND` grants Mail.Send,
+  the only write scope M365 asks for (ruling M-f: none before SEND).
+- Graph call: `POST /me/sendMail` with `{message:{subject, body:{contentType:"Text", content},
+  toRecipients:[one]}, saveToSentItems:true}`; success is 202 with an empty body, reported as
+  "accepted by Microsoft" (queued, not a delivery receipt). The 401 retry is kept: a 401 means the
+  request was not processed.
+- TO: one address (no lists, commas or semicolons). Default: the signed-in account's own address,
+  read from `/me` (`mail`, else `userPrincipalName`), so "send to myself" needs no typing.
+- Body: a plain-text file, at most 128 KB, no NUL bytes, a UTF-8 BOM dropped. Not UTF-8: on Windows
+  it is read as the ANSI code page (house rule MW1); elsewhere bad bytes become U+FFFD, and the
+  result line says which. SUBJECT: at most 255 characters, no control characters.
+- Ruling M-h: no SMTP fallback. Any failure prints the Graph error and "not sent. No fallback is
+  tried; SMTP SEND can send through a configured mail server instead."
+- Test server: `fake_graph.py` answers `POST /me/sendMail` (checks the JSON shape and one
+  recipient, 202, optional `FAKE_M365_SENT_LOG`), and 403 ErrorSendAsDenied for
+  blocked@example.com.
+- Proof: `labtalk/proofs/runs/20261213_m365_s4_cloud.txt` (Linux, fake Graph). Live check: a send
+  from the owner to his own address only (section 7), on Grimwood.
+
+## 14. Slice S5 as built (2026-12-13 PT)
+
+- Verbs: `M365 LIST CAL [DAYS n] INTO [<table>]`, `M365 LIST MAIL [TOP n] INTO [<table>]`,
+  `M365 LIST FILES INTO [<table>] [PATH folder]` (INTO before PATH, which reads to end of line).
+  INTO alone uses M365CAL, M365MAIL or M365FILES; a name is letters, digits and `_`, starting
+  with a letter, at most 30. With INTO the command prints one summary line, not the rows.
+- Where: `DATA/m365/<TABLE>.dbf`, x64 flavour. `/dottalkpp/data/m365/` is in `.gitignore`: the
+  rows are the user's own mail, calendar and file names, and `data/dbf` is tracked (same reason the
+  LMS pulls use `data/lms/`). Open with `USE <the path printed>`.
+- Shape: `SCHEMAS/m365/M365CAL|M365MAIL|M365FILES.schema.json` (schema_json_v1), the single source.
+  `DDL CREATE DBF X64 ... FROM` on each file yields the same field descriptors as the table M365
+  writes (checked 2026-12-13). Every table has PULLED_AT (UTC) and the Graph id. CAL: SUBJECT,
+  STARTAT, ENDAT, ALLDAY, LOCATION, SHOWAS, CANCELLED. MAIL: RECEIVED, FROMNAME, FROMADDR, SUBJECT,
+  ISREAD, HASATTACH (never a body). FILES: FOLDER, NAME, ISFOLDER, SIZE, CHILDREN, MODIFIED.
+- Replace rule (snapshot, like the Canvas pulls): an existing `<TABLE>.dbf` in `DATA/m365/` is
+  replaced only when its fields are exactly the schema's, it is not open in any work area, and no
+  other file shares its name (an index, say); otherwise it refuses and names ERASE or CLOSE.
+- Writer: the engine's own `dbf_create::create_dbf` + `DbArea` + `append_fenced` + `writeCurrent`,
+  the same calls as `cli::lms::write_table`. Kept in `cmd_m365.cpp` for now so the Canvas lane's
+  shared writer is not changed under it; folding both into one helper is a later tidy-up.
+  Character fields are cut at the field length on a UTF-8 character boundary.
+- Proof: `labtalk/proofs/runs/20261213_m365_s5_cloud.txt` (Linux, fake Graph). Live check on
+  Grimwood: counts only, the tables stay on the owner's disk.

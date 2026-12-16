@@ -10,7 +10,27 @@ The working foundation is the baseline; M1 covers native menus and modal workflo
 
 ## Launch
 
-From PowerShell, after building:
+**This is the house GUI** (owner ruling 2026-12-15). The older wx Workbench,
+`dottalk_wb`, launched by APPGUI / GUI, is frozen as alpha/experimental.
+
+From the DotTalk++ prompt:
+
+```text
+WORKBENCH
+```
+
+WORKBENCH starts the staged copy on the session's DATA root after checking its
+`arctictalk_workbench.stamp` matches the CLI's own commit; a different or missing
+stamp is refused by name (`WORKBENCH STALE` launches anyway). From PowerShell,
+`.\arctictalk_workbench.run.ps1` (the Portal launcher) starts the same staged
+copy, `dottalkpp\bin\arctictalk_workbench.exe`.
+
+`.\build.ps1` and the `pro-md` preset build it with the CLI by default
+(`DOTTALK_BUILD_UIDEF_WORKBENCH=ON`), compile the CLI sources once for both, and
+stage the exe, its DLLs and the stamp into `dottalkpp\bin`
+(`DOTTALK_STAGE_WORKBENCH=ON`). `.\build.ps1 -NoWorkbench` skips it.
+
+The preview build below is still available for side-by-side work:
 
 ```powershell
 & D:\code\ccode\build\uidef-native\Release\arctictalk_workbench_m3.exe
@@ -40,7 +60,8 @@ wxWidgets, libsodium, LMDB, nlohmann-json and SQLite there; `--deps-dir` selects
 an existing installation. The root CMake option is
 `DOTTALK_BUILD_UIDEF_WORKBENCH=ON`. It reuses the CLI's source inventory and
 libraries, including LMDB indexing. The smaller samples retain their standalone
-build. The Workbench does not use `DOTTALK_WITH_WX` or replace APPGUI.
+build. The Workbench does not use `DOTTALK_WITH_WX`; APPGUI keeps launching the
+frozen dottalk_wb, and WORKBENCH launches this one.
 
 Add `--output-name arctictalk_workbench_catalogflow` to the build and verification
 commands to build a separate executable while an earlier preview is running.
@@ -260,6 +281,19 @@ In the live **Table** page:
 - The header shows table identity, record count, order, filter state and current
   record. The record column retains 64-bit record numbers. Deleted rows follow
   `SET DELETED`; row membership follows the same filter/order path as LIST.
+- The grid uses what the table reports about itself (`DESCRIBE`, AIF-201). A
+  caption stored in the database's display catalog heads its column (the field
+  name otherwise); a stored format (TRANSFORM picture) is applied to the grid
+  cells; hidden fields are left out of the grid; numeric and right-aligned
+  fields align right; column widths come from `DESCRIBE FIT`'s rule
+  (`derived:fit_v1`: the described width or the caption, whichever is wider,
+  in character cells), cut to the visible grid when wider. The record view
+  still lists every field with its raw value, so edits see what is stored; it
+  labels fields with their captions and sizes the label column from FIT's
+  form label width. Selecting a field there shows its name, caption and help
+  as a tooltip. The header names where stored hints came
+  from ("Display hints: N field(s) from database ..."). Tables outside a
+  database look as before.
 - Select a row to inspect its fields. **Select record**, or double-clicking the
   row, runs GOTO on that record in the same live session.
 - Double-click a field, or choose **Open value**, for a read-only value/memo

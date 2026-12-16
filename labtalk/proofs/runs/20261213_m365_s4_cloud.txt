@@ -1,0 +1,73 @@
+M365 S4 (AUTH FOR SEND, SEND) -- Linux cloud container proof, 2026-12-13 PT
+Lane AIF-199. Build: Release, DOTTALK_PRODUCT=DEVELOPMENT, libcurl backend.
+Graph: dottalkpp/tools/m365/fake_graph.py on 127.0.0.1:18765 (also the helper), FAKE_M365_SENT_LOG set.
+No Microsoft account, no real mail. Test files in the data dir: note.txt (UTF-8, two lines),
+latin.txt (one 0xFF byte), big.txt (140000 bytes), bin.txt (contains a NUL).
+Env: TZ=America/Los_Angeles, DOTTALK_ALLOW_HOST_COMMANDS=1, DOTTALK_ALLOW_NETWORK=1,
+     DOTTALK_M365_HELPER=fake_graph.py, DOTTALK_M365_GRAPH_BASE=http://127.0.0.1:18765/v1.0
+
+== Run A: refusals, three sends, a refused recipient ==
+Script:
+  USER LOGIN member.derald
+  M365 SEND
+  M365 SEND FROM note.txt
+  M365 SEND SUBJECT only a subject
+  M365 SEND FROM nope.txt SUBJECT x
+  M365 SEND FROM big.txt SUBJECT x
+  M365 SEND FROM bin.txt SUBJECT x
+  M365 SEND FROM note.txt TO a@b.com,c@d.com SUBJECT two
+  M365 SEND FROM note.txt TO notanaddress SUBJECT x
+  M365 SEND FROM note.txt WITH x SUBJECT x
+  M365 SEND FROM note.txt SUBJECT Test from DotTalk++ (to self)
+  M365 SEND FROM note.txt TO friend@example.com SUBJECT Hello: spaces, "quotes" and 100% kept
+  M365 SEND FROM latin.txt TO friend@example.com SUBJECT code page file
+  M365 SEND FROM note.txt TO blocked@example.com SUBJECT should be refused
+  M365 AUTH FOR SEND
+  M365 STATUS
+Output (usage text after 'unexpected' omitted):
+. USER LOGIN: logged in as member.derald (bootstrap: no password set -- run USER PASSWD to secure)
+. M365 SEND: needs FROM <body-file>
+. M365 SEND: needs SUBJECT <text> (last, reads to end of line)
+. M365 SEND: needs FROM <body-file>
+. M365 SEND: body file not found: nope.txt
+. M365 SEND: body file is larger than 128 KB
+. M365 SEND: the body file is not plain text
+. M365 SEND: 'a@b.com,c@d.com' is not one plausible address
+. M365 SEND: 'notanaddress' is not one plausible address
+. M365 SEND: unexpected 'WITH'
+. M365 SEND: accepted by Microsoft (HTTP 202): 'Test from DotTalk++ (to self)' to student@example.edu, 44 bytes; a copy is in Sent Items
+. M365 SEND: accepted by Microsoft (HTTP 202): 'Hello: spaces, "quotes" and 100% kept' to friend@example.com, 44 bytes; a copy is in Sent Items
+. M365 SEND: accepted by Microsoft (HTTP 202): 'code page file' to friend@example.com, 11 bytes (bytes that are not UTF-8 were replaced); a copy is in Sent Items
+. M365 SEND: Graph 403 ErrorSendAsDenied -- fake: not allowed to send (no permission, no mailbox or licence, or an organization policy)
+M365 SEND: not sent. No fallback is tried; SMTP SEND can send through a configured mail server instead.
+. M365 AUTH: signed in. Try M365 ME.
+. M365 STATUS
+  helper      : /home/user/rt/tools/m365/fake_graph.py
+  python      : python3  (DOTTALK_M365_PYTHON)
+  client id   : 1d547f4e-f063-4165-a0e2-4ddb06fa406b  (public identifier)
+  config      : /home/user/rt/tools/m365/m365_app.json
+  tenant      : common
+  sign-in     : no cache at /tmp/m365state/msal_cache.bin
+  token       : none in memory
+  graph base  : http://127.0.0.1:18765/v1.0  (test override; loopback only)
+  network     : on
+  identity    : member.derald -- may use network verbs
+  http client : libcurl
+
+What the fake Graph received (FAKE_M365_SENT_LOG, one JSON line per accepted send):
+{"message": {"body": {"content": "Hello from the S4 test.\nSecond line, caf<e-acute>.\n", "contentType": "Text"}, "subject": "Test from DotTalk++ (to self)", "toRecipients": [{"emailAddress": {"address": "student@example.edu"}}]}, "saveToSentItems": true}
+{"message": {"body": {"content": "Hello from the S4 test.\nSecond line, caf<e-acute>.\n", "contentType": "Text"}, "subject": "Hello: spaces, \"quotes\" and 100% kept", "toRecipients": [{"emailAddress": {"address": "friend@example.com"}}]}, "saveToSentItems": true}
+{"message": {"body": {"content": "bad <U+FFFD> byte\n", "contentType": "Text"}, "subject": "code page file", "toRecipients": [{"emailAddress": {"address": "friend@example.com"}}]}, "saveToSentItems": true}
+
+== Run B: Mail.Send not granted (FAKE_M365_DENY_SCOPES=Mail.Send) ==
+. USER LOGIN: logged in as member.derald (bootstrap: no password set -- run USER PASSWD to secure)
+. m365_token: sign-in needed for this permission
+M365 SEND: this needs the permission Mail.Send -- run M365 AUTH FOR SEND
+M365 SEND: not sent. No fallback is tried; SMTP SEND can send through a configured mail server instead.
+
+== Run C: network switch off (DOTTALK_ALLOW_NETWORK unset) ==
+. USER LOGIN: logged in as member.derald (bootstrap: no password set -- run USER PASSWD to secure)
+. M365 SEND: network is off -- set DOTTALK_ALLOW_HOST_COMMANDS=1 and DOTTALK_ALLOW_NETWORK=1
+
+Not covered here: the Windows code-page path (ANSI -> UTF-8, MSVC only) and a live send
+(next: Grimwood, from the owner to his own address).

@@ -10,6 +10,11 @@
 #include "workbench_catalog.hpp"
 #include "workbench_session.hpp"
 #include "gui/core/localization.hpp"
+#include "dottalk/build_stamp.hpp"
+// The x64base mark (the smiling database, identity intake 2026-07-12 image 5):
+// the tracked icon set in src/gui/wx/res, linked in, never read from disk.
+#include "app_icon.hpp"
+#include <wx/aboutdlg.h>
 #include <wx/listctrl.h>
 #include <wx/filedlg.h>
 #include <wx/dcclient.h>
@@ -24,6 +29,7 @@
 #include <wx/dirdlg.h>
 #include <wx/weakref.h>
 #include <wx/treectrl.h>
+#include <algorithm>
 #include <set>
 #include <fstream>
 #include <future>
@@ -60,6 +66,25 @@ dottalk::workbench::SessionOptions startup_options() {
     return options;
 }
 wxString wstr(const std::string& s) { return wxString::FromUTF8(s.data(), s.size()); }
+// The version the app shows (owner, 2026-12-15: "clear version numbers on the
+// app"): the release label, the numeric version and the commit, from the
+// engine compiled into this executable, so it is the version of what the GUI
+// actually runs. Example: "beta 1.e (1.4), commit 3470c2c5". The dirty flag is
+// left out on purpose, as in the CLI banner (dottalk/version.hpp explains why);
+// About shows the full commit identity including it.
+std::string app_version() {
+    const std::string identity = dottalk::build_identity();          // "<numeric>|<sha>|<dirty>"
+    const auto bar = identity.find('|');
+    const std::string numeric = identity.substr(0, bar);
+    const std::string sha = bar == std::string::npos ? std::string{} :
+        identity.substr(bar + 1, identity.find('|', bar + 1) - bar - 1);
+    std::string label = dottalk::version_identity();                  // "<release label>, <sha>"
+    if (const auto comma = label.find(", "); comma != std::string::npos) label.resize(comma);
+    std::string text = label;
+    if (!numeric.empty() && label.find(numeric) == std::string::npos) text += " (" + numeric + ")";
+    if (!sha.empty() && sha != "nogit") text += ", commit " + sha;
+    return text;
+}
 const auto locale = dottalk::gui::locale_context_from_environment();
 wxString text(const char* key, const char* fallback) {
     return wstr(dottalk::gui::render_label(key, fallback, locale));
@@ -71,6 +96,7 @@ template<class T> T* control(wxWindow* root, const char* panel) {
         if (auto* value = dynamic_cast<T*>(child)) return value;
     throw std::runtime_error(std::string("Generated document has no control in ") + panel);
 }
+constexpr const char* kFieldKeysTip = "Select a field; F2 edits it. Ctrl+Left/Right changes record; Ctrl+Home/End goes first/last.";
 void columns(wxListCtrl* grid, const std::vector<wxString>& names) {
     grid->ClearAll();
     for (std::size_t i = 0; i < names.size(); ++i)
@@ -268,10 +294,11 @@ public:
         columns(table_fields_, {"Field", "Type", "Value preview"});
         table_fields_->SetColumnWidth(0, 100); table_fields_->SetColumnWidth(1, 60);
         table_fields_->SetColumnWidth(2, 220);
-        table_fields_->SetToolTip("Select a field; F2 edits it. Ctrl+Left/Right changes record; Ctrl+Home/End goes first/last.");
+        table_fields_->SetToolTip(kFieldKeysTip);
         table_rows_->Bind(wxEVT_LIST_ITEM_SELECTED, [this](wxListEvent&) { table_selection(); });
         table_rows_->Bind(wxEVT_LIST_ITEM_ACTIVATED, [this](wxListEvent&) { table_action("select"); });
         table_fields_->Bind(wxEVT_LIST_ITEM_ACTIVATED, [this](wxListEvent&) { table_action("value"); });
+        table_fields_->Bind(wxEVT_LIST_ITEM_SELECTED, [this](wxListEvent& event) { field_hint(event.GetIndex()); });
         for (auto* grid : {table_rows_, table_fields_}) grid->Bind(wxEVT_CHAR_HOOK, [this](wxKeyEvent& event) {
             const auto key = event.GetKeyCode();
             if (key == WXK_F2) table_action("edit");
@@ -495,15 +522,30 @@ public:
         if (closing_ || workflow_dialog_) return;
         auto* main = dynamic_cast<wxNotebook*>(wxWindow::FindWindowByName("MAIN", frame_));
         if (action == "exit") { frame_->Close(); return; }
-        if (action == "about" || action == "help") {
-            wxMessageBox(action == "about" ? "ArcticTalk Workbench\nGenerated UIDEF / native x64base session" :
-                "New creates and enters a workspace. Open loads a directory of tables.\n"
+        if (action == "about") {
+            wxAboutDialogInfo info;
+            info.SetName("ArcticTalk Workbench");
+            info.SetVersion(wstr(app_version()));
+            info.SetDescription(wstr("The x64base house GUI.\nGenerated UIDEF / native x64base session.\n\n"
+                "Built: " + dottalk::build_stamp() +
+                "\nCommit identity: " + dottalk::build_identity() +
+                "\n(WORKBENCH compares this with the CLI's before launching.)"));
+            const auto icons = dottalk::gui::wxui::app_icon_bundle();
+            // 128 px where the .ico carries it (Windows); the 48 px XPM elsewhere.
+            wxIcon logo = icons.GetIcon(wxSize(128, 128), wxIconBundle::FALLBACK_NONE);
+            if (!logo.IsOk()) logo = icons.GetIcon(wxSize(48, 48), wxIconBundle::FALLBACK_NEAREST_LARGER);
+            if (logo.IsOk()) info.SetIcon(logo);
+            wxAboutBox(info, frame_);
+            return;
+        }
+        if (action == "help") {
+            wxMessageBox("New creates and enters a workspace. Open loads a directory of tables.\n"
                 "Load restores a saved definition. Save writes a new database image.\n\n"
                 "SWITCH changes workspace; SELECT 0 or SELECT students selects a table.\n"
                 "Areas are numbered from zero across the session.\n\n"
                 "Use Paths and defaults for native directories. Commit or roll back\n"
                 "table edits before saving. Ctrl+K focuses the command input.",
-                action == "about" ? "About ArcticTalk" : "Workbench help", wxOK | wxICON_INFORMATION, frame_);
+                "Workbench help", wxOK | wxICON_INFORMATION, frame_);
             return;
         }
         main->SetSelection(action == "catalogs" ? 0 : action == "images" ? 2 : 1);
@@ -870,16 +912,35 @@ private:
     }
     void table_selection() {
         const auto prior_field = table_fields_->GetNextItem(-1, wxLIST_NEXT_ALL, wxLIST_STATE_SELECTED);
-        const auto prior_name = prior_field < 0 ? wxString{} : table_fields_->GetItemText(prior_field);
+        const auto prior_label = prior_field < 0 ? wxString{} : table_fields_->GetItemText(prior_field);
         table_fields_->DeleteAllItems();
         const auto selected = table_rows_->GetNextItem(-1, wxLIST_NEXT_ALL, wxLIST_STATE_SELECTED);
         if (selected < 0 || static_cast<std::size_t>(selected) >= live_.table.rows.size()) return;
         const auto& values = live_.table.rows[selected].values;
+        // The record view labels each field with its stored caption (the name
+        // otherwise; the tooltip names the field) and sizes the label column
+        // from DESCRIBE FIT's form label width.
+        const int cell = std::max(1, table_fields_->GetCharWidth());
+        table_fields_->SetColumnWidth(0, std::max(100, (live_.table.form_label_width + 2) * cell));
         for (std::size_t i = 0; i < live_.table.fields.size(); ++i) {
             const auto& field = live_.table.fields[i];
-            row(table_fields_, {field.name, std::string(1, field.type) + "(" + std::to_string(field.length) + ")", values[i]});
-            if (wstr(field.name) == prior_name) table_fields_->SetItemState(static_cast<long>(i), wxLIST_STATE_SELECTED, wxLIST_STATE_SELECTED);
+            const std::string label = field.caption.empty() ? field.name : field.caption;
+            row(table_fields_, {label, std::string(1, field.type) + "(" + std::to_string(field.length) + ")", values[i]});
+            if (wstr(label) == prior_label) table_fields_->SetItemState(static_cast<long>(i), wxLIST_STATE_SELECTED, wxLIST_STATE_SELECTED);
         }
+    }
+    // The selected field's stored caption and help (AIF-201 DESCRIBE), shown as
+    // the record form's tooltip ahead of the key help.
+    void field_hint(long index) {
+        std::string tip;
+        if (index >= 0 && static_cast<std::size_t>(index) < live_.table.fields.size()) {
+            const auto& field = live_.table.fields[static_cast<std::size_t>(index)];
+            if (!field.caption.empty()) tip += field.caption + " (" + field.name + ")\n";
+            if (!field.help.empty()) tip += field.help + "\n";
+            if (field.hidden) tip += "Hidden in the grid by the database's display rules.\n";
+            if (!tip.empty()) tip += "\n";
+        }
+        table_fields_->SetToolTip(wstr(tip + kFieldKeysTip));
     }
     bool table_workflow(const std::string& action, Request& r) {
         const bool immediate = action == "append" || action == "recall" || action == "null";
@@ -934,8 +995,19 @@ private:
                     if (!r.record || r.record > live_.table.records) throw std::runtime_error("Record is outside this table.");
                 }
                 if (action == "seek" && r.payload.empty()) throw std::runtime_error("Enter a key expression.");
-                if (action == "seek" && r.payload.find_first_of(" \t") != std::string::npos)
-                    throw std::runtime_error("Use Filter for a key containing spaces.");
+                if (action == "seek" && r.payload.find_first_of(" \t") != std::string::npos) {
+                    // A key with spaces goes to native SEEK quoted, so it stays one
+                    // value (SEEK keeps quoted keys whole since 2026-12-15).
+                    const auto& k = r.payload;
+                    const bool quoted = k.size() >= 2 && ((k.front() == '\'' && k.back() == '\'') ||
+                        (k.front() == '"' && k.back() == '"') || (k.front() == '[' && k.back() == ']'));
+                    if (!quoted) {
+                        if (k.find('\'') == std::string::npos) r.payload = "'" + k + "'";
+                        else if (k.find('"') == std::string::npos) r.payload = "\"" + k + "\"";
+                        else if (k.find(']') == std::string::npos) r.payload = "[" + k + "]";
+                        else throw std::runtime_error("Use Filter for a key containing ', \" and ].");
+                    }
+                }
                 if (action == "order" && !r.payload.empty()) {
                     const auto tag_text = tag->GetValue().ToStdString(wxConvUTF8);
                     if (r.payload.find('"') != std::string::npos || tag_text.find_first_of("\r\n\"") != std::string::npos)
@@ -1027,11 +1099,40 @@ private:
     void render_table() {
         const auto& table = live_.table;
         table_rows_->Freeze();
+        // AIF-201 DESCRIBE in the grid: the stored caption heads the column (the
+        // name otherwise), hidden fields are left out of the grid only (the record
+        // form below still lists them), numeric and right-aligned hints align
+        // right, and widths come from the described width in character cells.
+        std::vector<std::size_t> shown;
+        for (std::size_t i = 0; i < table.fields.size(); ++i) if (!table.fields[i].hidden) shown.push_back(i);
         std::vector<wxString> names{"Record", "State"};
-        for (const auto& field : table.fields) names.push_back(wstr(field.name));
+        for (const auto i : shown) {
+            const auto& field = table.fields[i];
+            names.push_back(wstr(field.caption.empty() ? field.name : field.caption));
+        }
         columns(table_rows_, names);
         table_rows_->SetColumnWidth(0, 100); table_rows_->SetColumnWidth(1, 155);
-        for (std::size_t i = 2; i < names.size(); ++i) table_rows_->SetColumnWidth(static_cast<int>(i), 180);
+        // One character cell = the font's average character width (what Win32
+        // dialog units and wx sizers use); the widest glyph ("W") made every
+        // column about half again too wide. Two cells of padding.
+        const int cell = std::max(1, table_rows_->GetCharWidth());
+        const int pad = cell * 2;
+        // Widths come from DESCRIBE FIT (derived:fit_v1): max(described width,
+        // caption cells). A column wider than the visible grid is cut to it, the
+        // same rule FIT applies to a fixed screen.
+        const int screen_cells = std::max(20, table_rows_->GetClientSize().GetWidth() / cell - 4);
+        for (std::size_t c = 0; c < shown.size(); ++c) {
+            const auto& field = table.fields[shown[c]];
+            const int fitted = field.fit_width > 0 ? field.fit_width : std::max(field.display_width, 4);
+            const int cells = std::min(fitted, screen_cells);
+            const int header = table_rows_->GetTextExtent(names[c + 2]).GetWidth();
+            const int column = static_cast<int>(c + 2);
+            table_rows_->SetColumnWidth(column, std::max(cells * cell, header) + pad);
+            if (field.align == "right") {
+                wxListItem item; item.SetMask(wxLIST_MASK_FORMAT); item.SetAlign(wxLIST_FORMAT_RIGHT);
+                table_rows_->SetColumn(column, item);
+            }
+        }
         long selected = 0;
         for (const auto& value : table.rows) {
             if (value.recno == table.current_record) selected = table_rows_->GetItemCount();
@@ -1040,7 +1141,9 @@ private:
             if (value.delete_pending) state += " Delete pending";
             if (value.pending) state += " Buffered";
             std::vector<std::string> values{std::to_string(value.recno), state};
-            values.insert(values.end(), value.values.begin(), value.values.end()); row(table_rows_, values);
+            const auto& cells_in = value.display.size() == value.values.size() ? value.display : value.values;
+            for (const auto i : shown) values.push_back(i < cells_in.size() ? cells_in[i] : std::string{});
+            row(table_rows_, values);
         }
         if (!table.rows.empty()) {
             table_rows_->SetItemState(selected, wxLIST_STATE_SELECTED, wxLIST_STATE_SELECTED);
@@ -1051,6 +1154,8 @@ private:
         if (table.open) note = table.name + " | " + std::to_string(table.records) + " records | " + table.order +
             (table.expression_filter ? " | Filter on" : "") + (table.deleted_hidden ? " | Deleted hidden" : " | Deleted shown") + " | " + std::to_string(table.rows.size()) +
             " rows from offset " + std::to_string(table.offset) + " | Current record " + std::to_string(table.current_record);
+        if (table.open && !table.display_source.empty() && table.display_source.rfind("none", 0) != 0)
+            note += " | Display hints: " + table.display_source;
         if (table.limited) note += " | Scan limit reached; narrow the filter or order scope.";
         if (table.open) note += (table.buffered ? " | TABLE ON | " : " | TABLE OFF | ") + std::to_string(table.pending_records) + " buffered records";
         if (!table.error.empty()) note = table.error;
@@ -2434,6 +2539,8 @@ void uidef_register(uidef::Runtime& runtime) {
 }
 void uidef_after_init(wxWindow* window) {
     auto* frame = dynamic_cast<wxFrame*>(window);
+    frame->SetIcons(dottalk::gui::wxui::app_icon_bundle());   // title bar, taskbar, Alt+Tab
+    frame->SetTitle(frame->GetTitle() + " -- " + wstr(app_version()));
     auto controller = std::make_shared<Workbench>(frame);
     active = controller;
     frame->Bind(wxEVT_DESTROY, [controller, frame](wxWindowDestroyEvent& e) {

@@ -7,6 +7,7 @@
 // owner: member.derald
 // status: supported
 
+#include "cli/field_display.hpp"
 #include "cli/null_display.hpp"
 #include "cli/memo_display.hpp"
 #include "smartlist_output.hpp"
@@ -34,16 +35,15 @@ constexpr int LIST_FIELD_NAME_DISPLAY_CAP = 24;
 // nullability is a property of the table rather than of the FieldDef. The header
 // and every row call THIS -- if only one of them widened, the columns after a
 // nullable field would shift and the table would be unreadable.
+//
+// The VALUE width (binary types that display wider than they store, AIF-197)
+// is no longer worked out here: it comes from cli::fielddisp, the one answer
+// every surface now shares (self-describing objects D1, 2026-12-14). What stays
+// here is LIST's own presentation policy -- a column is at least as wide as its
+// (capped) header.
 static int field_column_width(const xbase::DbArea& a, int field1) {
     const auto& f = a.fields().at(static_cast<std::size_t>(field1 - 1));
-    // Binary types store fewer bytes than they display. A DateTime (T) holds 8
-    // bytes and displays YYYYMMDDHHMMSS (14); an Integer (I) holds 4 and can
-    // display -2147483648 (11). Sizing those by storage bytes cut the value
-    // (found by the MOODLE lane, AIF-197: PULLED_AT listed as 9 characters).
-    int stored = static_cast<int>(f.length);
-    if (f.type == 'T') stored = std::max(stored, 14);
-    if (f.type == 'I') stored = std::max(stored, 11);
-    const int data_width = std::max(1, stored);
+    const int data_width = cli::fielddisp::display_data_width(f);
     const int name_width = std::min(
         static_cast<int>(f.name.size()),
         LIST_FIELD_NAME_DISPLAY_CAP
@@ -76,6 +76,18 @@ static std::string fit_display(std::string s, int width) {
     return s;
 }
 
+// The field numbers a row or header prints: the projection when one is given,
+// otherwise every field in table order.
+static std::vector<int> columns_to_print(const xbase::DbArea& a,
+                                         const std::vector<int>* cols) {
+    if (cols && !cols->empty()) return *cols;
+    std::vector<int> all;
+    const int n = static_cast<int>(a.fields().size());
+    all.reserve(static_cast<std::size_t>(n));
+    for (int i = 1; i <= n; ++i) all.push_back(i);
+    return all;
+}
+
 } // namespace
 
 int recno_width(const xbase::DbArea& a) {
@@ -88,13 +100,13 @@ int recno_width(const xbase::DbArea& a) {
     return std::max(3, w);
 }
 
-void print_header(const xbase::DbArea& a, int recw) {
+void print_header(const xbase::DbArea& a, int recw, const std::vector<int>* cols) {
     const auto& Fs = a.fields();
 
     bool truncated = false;
     std::cout << "  " << std::setw(recw) << "" << " ";
 
-    for (int i = 1; i <= static_cast<int>(Fs.size()); ++i) {
+    for (const int i : columns_to_print(a, cols)) {
         const auto& f = Fs[static_cast<std::size_t>(i - 1)];
         const int w = field_column_width(a, i);
         const std::string label = fit_display(f.name, w);
@@ -112,13 +124,11 @@ void print_header(const xbase::DbArea& a, int recw) {
     }
 }
 
-void print_row(const xbase::DbArea& a, int recw) {
-    const auto& Fs = a.fields();
-
+void print_row(const xbase::DbArea& a, int recw, const std::vector<int>* cols) {
     std::cout << ' ' << (a.isDeleted() ? '*' : ' ')
               << ' ' << std::setw(recw) << a.recno() << " ";
 
-    for (int i = 1; i <= (int)Fs.size(); ++i) {
+    for (const int i : columns_to_print(a, cols)) {
         std::string s = a.get(i);
         (void)cli_memo::legacy_memo_list_marker(a, i, s, s);
         // A NULL prints as VFP prints it. Applied AFTER get() and BEFORE the
@@ -137,8 +147,8 @@ void print_row(const xbase::DbArea& schema_area,
                const dottalk::table::Row& row,
                int recw,
                bool physical_deleted,
-               const dottalk::table::Overlay* overlay) {
-    const auto& Fs = schema_area.fields();
+               const dottalk::table::Overlay* overlay,
+               const std::vector<int>* cols) {
 
     // THE NULL MARKER IS ONLY SAFE HERE IF THIS AREA IS PARKED ON THE ROW BEING
     // PRINTED, because fieldIsNullFromBuffer() reads the record in `_recbuf` and
@@ -155,8 +165,8 @@ void print_row(const xbase::DbArea& schema_area,
     std::cout << ' ' << ((physical_deleted || buffered_delete) ? '*' : ' ')
               << ' ' << std::setw(recw) << row.recno << " ";
 
-    const int field_count = static_cast<int>(Fs.size());
-    for (int i = 0; i < field_count; ++i) {
+    for (const int field1 : columns_to_print(schema_area, cols)) {
+        const int i = field1 - 1;
         std::string s;
         if (i < static_cast<int>(row.values.size())) {
             s = row.values[static_cast<size_t>(i)];

@@ -52,6 +52,7 @@
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include "rule_catalog.hpp"   // OI-077 SnapshotScope, one per DML statement
 #include <string_view>
 #include <unordered_map>
 #include <unordered_set>
@@ -80,6 +81,7 @@
 #include "memo/memostore.hpp"          // WM-10: payload kind of the current object
 #include "xbase/x64_memo_slot.hpp"     // WM-10: which memo slots SQL may write
 #include "cli/iso_datetime.hpp"        // WM-3e ISO D/T literals, shared with IMPORTSQL
+#include "dottalk/dtschema.hpp"         // DTSCHEMA 4: session-posture header sniff
 
 extern "C" xbase::XBaseEngine* shell_engine();
 
@@ -1527,6 +1529,7 @@ std::vector<dottalk::TupleColumn> join_source_columns(const TableRef& table) {
         columns.push_back({table.alias + "." + field.name, -1, field.name,
                            field.type, static_cast<int>(field.length),
                            static_cast<int>(field.decimals)});
+        columns.back().source = dottalk::intern_column_source(table.area->filename(), field.name);   // U5b
     }
     return columns;
 }
@@ -1938,7 +1941,7 @@ bool plan_where_seek_terms(QueryExecution& execution, const TableRef& table,
     };
     const auto text_key = [](const Expr* e, std::string& out) -> bool {
         const auto* lit = dynamic_cast<const LitString*>(e);
-        if (!lit || dynamic_cast<const LitDate*>(e)) return false;
+        if (!lit || dynamic_cast<const LitDate*>(e) || dynamic_cast<const LitDateTime*>(e)) return false;
         std::string v = lit->v;
         const auto sp = [](unsigned char c) { return std::isspace(c) != 0; };
         while (!v.empty() && sp(static_cast<unsigned char>(v.back()))) v.pop_back();
@@ -3426,6 +3429,12 @@ bool execute_multi_join(QueryExecution& execution, const std::string& select_lis
 // The correctness-first nested loop remains the fallback. When the inner ON
 // field is the active tag of an attached CDX/LMDB index, P4.2 probes that tag
 // and still re-verifies every landed row against the ON comparison.
+// "CDX/LMDB" is ONE backend: the CDX container whose tags live in an LMDB
+// environment (xindex::CdxBackend), which is what isCdx() tests and what
+// BUILDLMDB builds (OI-064, read 2026-12-15 PT: the TPC-H-derived Q12 at
+// SF 0.1 probed lineitem's L_ORDERKEY tag this way). A CNX or another
+// single-order container probes by the field's text, not lmdb_key bytes, so
+// it takes the scan with hash buckets.
 // Bucket keys for the two-table scan (see the note in execute_join). A value
 // is filed under its trimmed text and, when value_equal() would read it as a
 // number, under that number too; value_equal() is true only when both sides
@@ -3793,12 +3802,14 @@ bool execute_join(QueryExecution& execution, const std::string& select_list,
             side_columns[0].push_back({left.alias + "." + fd.name, -1, fd.name, fd.type,
                                        static_cast<int>(fd.length), static_cast<int>(fd.decimals),
                                        left.area->fieldIsNullable(static_cast<int>(i) + 1)});
+            side_columns[0].back().source = dottalk::intern_column_source(left.area->filename(), fd.name);   // U5b
         }
         for (std::size_t i = 0; i < right.area->fields().size(); ++i) {
             const auto& fd = right.area->fields()[i];
             side_columns[1].push_back({right.alias + "." + fd.name, -1, fd.name, fd.type,
                                        static_cast<int>(fd.length), static_cast<int>(fd.decimals),
                                        right.area->fieldIsNullable(static_cast<int>(i) + 1)});
+            side_columns[1].back().source = dottalk::intern_column_source(right.area->filename(), fd.name);   // U5b
         }
         auto per_side = plan_where_pushdown(where_program.get(), side_columns);
         left_filters = std::move(per_side[0]);
@@ -3815,7 +3826,41 @@ bool execute_join(QueryExecution& execution, const std::string& select_list,
     // the outer side has more rows than the inner, one filtered read of the
     // inner side, bucketed on the ON key, beats a seek per outer row (TPC-H
     // Q17: 60,175 probes of part, whose WHERE keeps a handful of rows).
-    if (index_candidate && !right_filters.empty() && left_count > right_count) index_candidate = false;
+    // Comparison-readiness round 3 (2026-12-15 PT): also when the outer side
+    // has no pushed filter of its own and is at least an eighth of the inner
+    // side's size. Every outer row then probes, so the probes touch about the
+    // whole inner table anyway, one random read per row (TPC-H Q12: 150,000
+    // orders probed all 600,572 lineitem rows of SF 0.1 to keep 3,155); one
+    // filtered sequential read, bucketed on the ON key, reads it once.
+    // Below 2,000 inner rows (the WHERE-seek floor of the multi-join path)
+    // either plan is instant, and the join specs pin the probe plan there.
+    if (index_candidate && !right_filters.empty() &&
+        (left_count > right_count ||
+         (left_filters.empty() && right_count >= 2000 && left_count * 8 >= right_count)))
+        index_candidate = false;
+
+    const bool where_inline = where_program &&
+                              (join_kind == JoinKind::Inner || join_kind == JoinKind::Cross);
+    dottalk::exprglue::TupleViewContext where_inline_ctx;
+    std::string where_inline_error;
+    // Round 3: the inner side's pushed filters also drop index-probe
+    // candidates before a joined row is built (they dropped only scanned rows).
+    const auto right_side_keeps = [&](const std::vector<std::string>& rv,
+                                      const std::vector<bool>& rnull) {
+        if (right_filters.empty()) return true;
+        right_probe_row.values = rv;
+        right_probe_row.cell_kinds.assign(rv.size(), dottalk::TupleCellKind::Present);
+        for (std::size_t i = 0; i < rnull.size() && i < rv.size(); ++i) {
+            if (rnull[i]) {
+                right_probe_row.cell_kinds[i] = dottalk::TupleCellKind::Null;
+                right_probe_row.values[i].clear();
+            }
+        }
+        for (const auto& filter : right_filters) {
+            if (!push_filter_keeps(filter, right_probe_row, right_push_ctx)) return false;
+        }
+        return true;
+    };
 
     for (std::uint64_t li = 1; li <= left_count; ++li) {
         std::vector<std::string> lv;
@@ -3870,6 +3915,20 @@ bool execute_join(QueryExecution& execution, const std::string& select_list,
                     (join_kind == JoinKind::Right || join_kind == JoinKind::Full)) {
                     right_matched[static_cast<std::size_t>(ri)] = true;
                 }
+                if (where_inline) {
+                    // Round 3 (2026-12-15 PT): an INNER or CROSS joined row the
+                    // WHERE rejects is dropped here, not kept until every pair
+                    // is built (TPC-H Q12 at SF1 held ~6 million joined rows,
+                    // 21 GB, to keep about 30,000). Same rows, same order: the
+                    // WHERE below ran over exactly these rows in this order.
+                    const PredicateVerdict verdict =
+                        evaluate_tuple_predicate(where_program.get(), candidate, where_inline_ctx);
+                    if (verdict.state == PredicateState::Error) {
+                        where_inline_error = verdict.error;
+                        return;
+                    }
+                    if (verdict.state != PredicateState::True) return;
+                }
                 rows.push_back(std::move(candidate));
             }
         };
@@ -3913,7 +3972,8 @@ bool execute_join(QueryExecution& execution, const std::string& select_list,
         const auto focus = execution.cli ? execution.cli->focus_area(*right.area) : nullptr;
                                 if (!right_reader.read_at(ri, rv, &rnull)) {
                                     probe_usable = false;
-                                } else if (!right.area->isDeleted()) {
+                                } else if (!right.area->isDeleted() &&
+                                           right_side_keeps(rv, rnull)) {
                                     const std::size_t rows_before_candidate = rows.size();
                                     append_match(std::move(rv), std::move(rnull), ri, false);
                                     if (rows.size() != rows_before_candidate &&
@@ -4026,10 +4086,15 @@ bool execute_join(QueryExecution& execution, const std::string& select_list,
         for (const std::size_t ci : scan_rows) {
             const auto& cached = right_cache[ci];
             append_match(cached.rv, cached.rnull, cached.ri, true);
-            if (!join_evaluation_error.empty()) break;
+            if (!join_evaluation_error.empty() || !where_inline_error.empty()) break;
         }
-        if (!join_evaluation_error.empty()) break;
+        if (!join_evaluation_error.empty() || !where_inline_error.empty()) break;
         append_unmatched();
+    }
+
+    if (!where_inline_error.empty()) {
+        diagnostic(execution, DiagnosticCode::Evaluation) << "SQLSEL: predicate evaluation failed: " << where_inline_error << "\n";
+        return true;
     }
 
     if (!join_evaluation_error.empty()) {
@@ -4053,7 +4118,7 @@ bool execute_join(QueryExecution& execution, const std::string& select_list,
         }
     }
 
-    if (where_program) {
+    if (where_program && !where_inline) {
         dottalk::exprglue::TupleViewContext where_view_ctx;   // PERF-1a
         std::vector<dottalk::TupleRow> filtered;
         filtered.reserve(rows.size());
@@ -4170,6 +4235,8 @@ bool execute_join(QueryExecution& execution, const std::string& select_list,
                                       static_cast<int>(fd.length), static_cast<int>(fd.decimals),
                                       (col.side == 0 ? left.area : right.area)
                                           ->fieldIsNullable(static_cast<int>(col.field_index) + 1)});
+            result.columns.back().source = dottalk::intern_column_source(
+                (col.side == 0 ? left.area : right.area)->filename(), fd.name);   // U5b
         }
         const std::size_t shown = limit_n >= 0
             ? std::min<std::size_t>(rows.size(), static_cast<std::size_t>(limit_n))
@@ -5105,6 +5172,11 @@ bool materialize_subquery(QueryExecution& execution, const std::string& sql,
             return false;
         }
         const std::string select_text = trim(query.substr(6, from_pos - 6));
+        // OI-086 (2026-12-15): EXISTS ignores its select list (SQL), so a
+        // constant item such as `EXISTS (SELECT 1 ...)`, the most common
+        // spelling, is neither read nor projected. Only EXISTS / NOT EXISTS
+        // ask for the first match.
+        const bool exists_only = first_match_only;
         const std::size_t from_end = where_pos == std::string::npos ? query.size() : where_pos;
         const std::string table_text = trim(query.substr(from_pos + 4, from_end - from_pos - 4));
         if (where_pos != std::string::npos) plan->where_text = trim(query.substr(where_pos + 5));
@@ -5148,7 +5220,10 @@ bool materialize_subquery(QueryExecution& execution, const std::string& sql,
                 auto probe = dottalk::expr::compile_where(plan->where_text);
                 std::vector<std::string> names;
                 bool ok = probe && collect_predicate_fields(probe.program.get(), names);
-                for (const std::string& token : split_csv(select_text)) names.push_back(trim(token));
+                for (const std::string& token : split_csv(select_text)) {
+                    if (exists_only && !is_bare_column(trim(token))) continue;
+                    names.push_back(trim(token));
+                }
                 const std::string alias_up = up(table.alias);
                 std::vector<std::string> fields;
                 for (const std::string& name : names) {
@@ -5181,6 +5256,7 @@ bool materialize_subquery(QueryExecution& execution, const std::string& sql,
 
         if (select_text != "*") {
             for (const std::string& token : split_csv(select_text)) {
+                if (exists_only && !is_bare_column(token)) continue;
                 if (!is_bare_column(token)) {
                     error = "correlated subquery projects bare columns or '*' only";
                     return false;
@@ -5668,6 +5744,7 @@ char projected_expression_type(const dottalk::expr::Expr* expression,
         dynamic_cast<const Between*>(expression) ||
         dynamic_cast<const Like*>(expression)) return 'L';
     if (dynamic_cast<const LitDate*>(expression)) return 'D';
+    if (dynamic_cast<const LitDateTime*>(expression)) return 'T';
     if (const auto* field = dynamic_cast<const FieldRef*>(expression)) {
         if (view && view->get_field_type) {
             if (const auto type = view->get_field_type(field->name)) {
@@ -9777,6 +9854,7 @@ bool execute_select_term(QueryExecution& execution, const std::string& tail_in, 
             result.columns.push_back({fd.name, -1, fd.name, fd.type,
                                       static_cast<int>(fd.length), static_cast<int>(fd.decimals),
                                       area->fieldIsNullable(star_field1)});
+            result.columns.back().source = dottalk::intern_column_source(area->filename(), fd.name);   // U5b
         }
     } else {
         for (const auto& token : split_csv(select_list)) {
@@ -9792,6 +9870,7 @@ bool execute_select_term(QueryExecution& execution, const std::string& tail_in, 
             result.columns.push_back({fd.name, -1, fd.name, fd.type,
                                       static_cast<int>(fd.length), static_cast<int>(fd.decimals),
                                       area->fieldIsNullable(static_cast<int>(*index) + 1)});
+            result.columns.back().source = dottalk::intern_column_source(area->filename(), fd.name);   // U5b
         }
     }
 
@@ -10720,6 +10799,15 @@ QueryResult apply_set_operation(QueryResult left,
     QueryResult result;
     result.ok = true;
     result.columns = left.columns;
+    // AIF-201 U5b: a UNION column holds both branches' values, so it keeps a
+    // field origin only when both branches name the same one. INTERSECT and
+    // EXCEPT return left rows only and keep the left origin.
+    if (op == SetOperation::UnionAll || op == SetOperation::UnionDistinct) {
+        for (std::size_t i = 0; i < result.columns.size(); ++i) {
+            if (i >= right.columns.size() || right.columns[i].source != result.columns[i].source)
+                result.columns[i].source = 0;
+        }
+    }
     auto append = [&](dottalk::TupleRow row) {
         row.columns = result.columns;
         result.rows.push_back(std::move(row));
@@ -11032,6 +11120,27 @@ ByteValueScope::ByteValueScope(std::string prefix, std::vector<std::string> valu
 ByteValueScope::~ByteValueScope() {
     delete t_byte_values;
     t_byte_values = static_cast<const ByteValues*>(prior_);
+}
+
+// ODBC 0.3.8: the Unicode text values of the statement running on this thread
+// (dml_context.hpp, WideTextScope). Empty prefix: none.
+struct WideTextValues {
+    std::string prefix;
+    std::vector<WideTextValue> values;
+};
+thread_local const WideTextValues* t_wide_values = nullptr;
+std::string wide_text_token(const std::string& prefix, std::size_t index) {
+    return prefix + std::to_string(index) + "\x1F";
+}
+
+WideTextScope::WideTextScope(std::string prefix, std::vector<WideTextValue> values)
+    : prior_(t_wide_values) {
+    t_wide_values = new WideTextValues{std::move(prefix), std::move(values)};
+}
+
+WideTextScope::~WideTextScope() {
+    delete t_wide_values;
+    t_wide_values = static_cast<const WideTextValues*>(prior_);
 }
 
 DmlContextScope::DmlContextScope(DmlContext& context) noexcept
@@ -11361,12 +11470,12 @@ bool commit_sql_transaction(std::string& error,
     // write-ahead marker, apply -- and replaces the N commit markers with N
     // prepare markers and a single decision row.
     //
-    // N == 1 GOES DOWN THIS PATH TOO, deliberately. Every SQLSEL arm in the
-    // regression suite is a one-table transaction, so routing the single case
-    // through the group path is what makes those arms the net for this change
-    // instead of something that has to be written separately. The observable
-    // difference for N == 1 is that the journal carries `P <key> 1` and a
-    // decision row instead of `C <count>`.
+    // N == 1 GOES DOWN THIS PATH TOO, deliberately, so every one-table SQLSEL
+    // arm in the regression suite still runs commit_group's pass 1 and
+    // apply. Inside it a group of one commits ONE-PHASE (owner ruling
+    // 2026-12-15): the journal carries `C <count>`, as plain COMMIT writes,
+    // and no members or decision row is written. The P record and decision
+    // row are for two or more tables.
     std::vector<cli::commit::GroupMember> group;
     group.reserve(state.members.size());
     for (const auto& m : state.members) {
@@ -11589,6 +11698,23 @@ const std::string* resolve_byte_value(const std::string& value) {
     return nullptr;
 }
 
+// ODBC 0.3.8: as value_names_bytes / resolve_byte_value, for Unicode text.
+bool value_names_wide_text(const std::string& value) {
+    // Any piece of a token: the prefix starts with the unit separator 0x1F,
+    // which an expression (UPPER, SUBSTR) keeps; the driver passes a token only
+    // as a column's whole value, so this is the defence behind it.
+    return t_wide_values && !t_wide_values->prefix.empty() &&
+           value.find('\x1F') != std::string::npos;
+}
+
+const sqlsel::WideTextValue* resolve_wide_text(const std::string& value) {
+    if (!t_wide_values || t_wide_values->prefix.empty()) return nullptr;
+    const auto& w = *t_wide_values;
+    for (std::size_t i = 0; i < w.values.size(); ++i)
+        if (value == sqlsel::wide_text_token(w.prefix, i)) return &w.values[i];
+    return nullptr;
+}
+
 bool field_is_binary_memo(const xbase::DbArea& area, int field1) {
     const auto& extras = area.fieldExtras();
     return field_is_memo(area, field1) &&
@@ -11598,10 +11724,12 @@ bool field_is_binary_memo(const xbase::DbArea& area, int field1) {
 
 bool memo_text_is_container(const std::string& text) {
     // The headers the engine writes: dottalk/minidb.hpp is_container,
-    // workspace/schema_workspace.cpp DTWSSNAP and DTSHEMA.
+    // workspace/schema_workspace.cpp DTWSSNAP, and a SESSION posture -- the
+    // legacy "DTSHEMA 3" spelling, DTSCHEMA 3, or DTSCHEMA 4 / KIND SESSION
+    // (dottalk/dtschema.hpp, owner 2026-12-13).
     return text.rfind("MINIDB 1\n", 0) == 0 ||
            text.rfind("DTWSSNAP 1", 0) == 0 ||
-           text.rfind("DTSHEMA 3", 0) == 0;
+           dottalk::dtschema::is_session_posture(text);
 }
 
 bool memo_field_writable(const xbase::DbArea& area, int field1, std::string& error) {
@@ -11655,6 +11783,31 @@ bool evaluate_store_expression(const std::string& expression,
         out_code = DiagnosticCode::Evaluation;
         error = "value expression '" + expression + "' failed: " + ex.what();
         return false;
+    }
+    // ODBC 0.3.8 (MW1): a Unicode parameter becomes the target's bytes here,
+    // the first point that knows the target: UTF-8 for a text memo, the ANSI
+    // code page for any other field (22018 when the code page cannot hold a
+    // character). Only as a column's whole value; inside an expression the
+    // token would be compared or concatenated as text, so that is refused.
+    if (value_names_wide_text(value)) {
+        const sqlsel::WideTextValue* wide = resolve_wide_text(value);
+        const std::string& name = area.fields()[static_cast<std::size_t>(field1 - 1)].name;
+        if (!wide) {
+            out_code = DiagnosticCode::Unsupported;
+            error = name + ": a Unicode parameter is stored only as a column's whole value";
+            return false;
+        }
+        if (memo && !field_is_binary_memo(area, field1)) {
+            value = wide->utf8;
+        } else if (!memo) {
+            if (!wide->ansi_ok) {
+                out_code = DiagnosticCode::InvalidCharacterValue;
+                error = name + ": the value has a character the ANSI code page cannot hold; "
+                        "a character field stores that code page (use a memo field for any Unicode text)";
+                return false;
+            }
+            value = wide->ansi;
+        }
     }
     // WM-10b: a byte value goes into a binary memo column, whole, and nowhere
     // else; a binary memo takes nothing but a byte value.
@@ -11890,7 +12043,10 @@ bool stage_dml_rows_body(xbase::DbArea& area,
 
     for (const auto& row : rows) {
         if (row.fields.empty()) {
-            const auto priority = buffer.add_change(row.recno, row.flags);
+            // Capacity for the whole batch was checked above (record_count +
+            // new_records), so add_change skips its per-call re-count.
+            const auto priority = buffer.add_change(row.recno, row.flags, nullptr, 0, "",
+                                                    false, /*capacity_prechecked=*/true);
             if (priority == 0) { error = "table buffer refused a change"; return false; }
             dottalk::table::ChangeEntry journal;
             journal.recno = row.recno;
@@ -11909,7 +12065,8 @@ bool stage_dml_rows_body(xbase::DbArea& area,
             bits[index0 / 64] |= (std::uint64_t{1} << (index0 % 64));
             const bool make_null = row.nulls.count(field1) != 0;
             const auto priority = buffer.add_change(
-                row.recno, row.flags, bits, field1, value, make_null);
+                row.recno, row.flags, bits, field1, value, make_null,
+                /*capacity_prechecked=*/true);
             if (priority == 0) { error = "table buffer refused a change"; return false; }
             dottalk::table::ChangeEntry journal;
             journal.recno = row.recno;
@@ -12595,6 +12752,14 @@ bool transaction_active() noexcept {
 
 namespace {
 bool run_dml_statement(const std::string& statement, const std::string& verb) {
+    // ONE FIELD-RULE SNAPSHOT PER DML STATEMENT (OI-077 applied to SQLSEL,
+    // 2026-12-15). Without it every staged value re-walked the schemas folder
+    // chain and re-stamped every rule file: measured on cloud Linux, a
+    // 2,000-row INSERT made about 200,000 file-system calls for that alone.
+    // IMPORT and IMPORTSQL already hold one scope per command; a statement is
+    // the same unit here. A writer in this process (invalidate_cache) still
+    // drops the snapshot. See SnapshotScope in rule_catalog.hpp.
+    dottalk::constraints::rules::SnapshotScope rule_snapshot;
 
     if (verb == "INSERT") return execute_insert_statement(statement);
     if (verb == "UPDATE") return execute_update_statement(statement);

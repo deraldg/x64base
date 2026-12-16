@@ -1,3 +1,12 @@
+// @dottalk.file v1
+// subsystem: tests
+// layer: test
+// owns:
+// project: project.x64base.runtime
+// lane: AIF-186
+// owner: member.derald
+// status: supported
+
 // AIF-186 (rulings M-a2, M-b): the generated house CNX container codec
 // (src/formats/spec/cnx.json -> include/xbase/formats/cnx.gen.hpp).
 // Byte literals only, so this proves little-endian output on ANY host.

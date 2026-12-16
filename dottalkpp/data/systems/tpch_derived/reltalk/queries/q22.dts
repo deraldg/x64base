@@ -1,0 +1,79 @@
+* Q22 global sales opportunity.
+* Step 1 (no join): the average positive balance of customers in the seven country codes.
+* Step 2 (no join): the customers that have orders (distinct o_custkey).
+* Step 3, NOT EXISTS (RelTalk customer -> step-2 keys): no match leaves the child on its first row, so the
+* exported child key differs from the customer key. Group by country code: count and balance sum.
+SELECT 1
+USE customer
+SET ORDER TO 0
+VAR s = 0
+VAR n = 0
+SCAN
+VAR cc = LEFT(c_phone,2)
+IF ($cc = "13" .OR. $cc = "31" .OR. $cc = "23" .OR. $cc = "29" .OR. $cc = "30" .OR. $cc = "18" .OR. $cc = "17") .AND. c_acctbal > 0
+VAR s = $s + c_acctbal
+VAR n = $n + 1
+ENDIF
+ENDSCAN
+VAR avgbal = $s / $n
+CLOSE ALL
+SELECT 1
+USE orders
+SORT OVERWRITE TO rt_q22a ON o_custkey FIELDS o_custkey UNIQUE
+CLOSE ALL
+SELECT 1
+USE customer
+SELECT 2
+USE rt_q22a
+SELECT 1
+REL ADD customer rt_q22a ON c_custkey TO o_custkey
+SET ORDER TO 0
+GO TOP
+TUPEXPORT CSV {SCRATCH}/q22_join.csv customer.c_custkey, rt_q22a.o_custkey, customer.c_phone, customer.c_acctbal FOR SUBSTR(customer.c_phone, 1, 2) IN ("13", "31", "23", "29", "30", "18", "17")
+REL CLEAR ALL
+CLOSE ALL
+SELECT 1
+VAR ok = 0
+AUTODBF X64 rt_q22b FROM {SCRATCH}/q22_join.csv OVERWRITE
+VAR ok = RECCOUNT()
+IF $ok > 0
+FIELDMGR APPEND KEEP N(1,0)
+FIELDMGR APPEND CC C(2)
+FIELDMGR APPEND RSUM N(24,4)
+FIELDMGR APPEND RCNT N(10,0)
+FIELDMGR APPEND GFIRST N(1,0)
+USE rt_q22b
+SCAN
+REPLACE CC WITH LEFT(CUSTOMER_C_PHONE,2)
+VAR a = CUSTOMER_C_CUSTKEY
+VAR b = RT_Q22A_O_CUSTKEY
+IF $a <> $b .AND. CUSTOMER_C_ACCTBAL > $avgbal
+REPLACE KEEP WITH 1
+ENDIF
+ENDSCAN
+SORT OVERWRITE TO rt_q22c ON CC FOR KEEP = 1
+USE rt_q22c
+VAR k = ""
+VAR r = 0
+VAR n = 0
+SCAN
+IF CC <> $k
+VAR r = 0
+VAR n = 0
+ENDIF
+VAR k = CC
+VAR r = $r + CUSTOMER_C_ACCTBAL
+VAR n = $n + 1
+REPLACE RSUM WITH $r
+REPLACE RCNT WITH $n
+ENDSCAN
+SORT OVERWRITE TO rt_q22d ON CC, RCNT DESC
+USE rt_q22d
+VAR k = ""
+SCAN
+IF CC <> $k
+? "ROW|" + CC + "|" + STR(RCNT,10,0) + "|" + STR(RSUM,24,4)
+ENDIF
+VAR k = CC
+ENDSCAN
+ENDIF

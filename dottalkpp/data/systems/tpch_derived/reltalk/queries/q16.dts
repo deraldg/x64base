@@ -1,0 +1,59 @@
+* Q16 parts/supplier relationship.
+* Join (RelTalk): partsupp -> part, partsupp -> supplier. NOT IN (complaint suppliers) is a FOR test on
+* the supplier's own comment, which is the same set. COUNT(DISTINCT ps_suppkey) per brand/type/size.
+SELECT 1
+USE partsupp
+SELECT 2
+USE part
+SELECT 3
+USE supplier
+SELECT 1
+REL ADD partsupp part ON ps_partkey TO p_partkey
+REL ADD partsupp supplier ON ps_suppkey TO s_suppkey
+SET ORDER TO 0
+GO TOP
+TUPEXPORT CSV {SCRATCH}/q16_join.csv part.p_brand, part.p_type, part.p_size, partsupp.ps_suppkey, supplier.s_comment FOR part.p_brand <> "Brand#45" AND part.p_type NOT LIKE "MEDIUM POLISHED%" AND part.p_size IN (49, 14, 23, 45, 19, 3, 36, 9) AND supplier.s_comment NOT LIKE "%Customer%Complaints%"
+REL CLEAR ALL
+CLOSE ALL
+SELECT 1
+VAR ok = 0
+AUTODBF X64 rt_q16j FROM {SCRATCH}/q16_join.csv OVERWRITE
+VAR ok = RECCOUNT()
+IF $ok > 0
+FIELDMGR APPEND RCNT N(10,0)
+FIELDMGR APPEND GKEY C(60)
+FIELDMGR APPEND GFIRST N(1,0)
+USE rt_q16j
+SORT OVERWRITE TO rt_q16s ON PART_P_BRAND, PART_P_TYPE, PART_P_SIZE, PARTSUPP_PS_SUPPKEY
+USE rt_q16s
+VAR k = ""
+VAR sk = -1
+VAR n = 0
+SCAN
+IF PART_P_BRAND + PART_P_TYPE + STR(PART_P_SIZE,4,0) <> $k
+VAR n = 0
+VAR sk = -1
+ENDIF
+VAR k = PART_P_BRAND + PART_P_TYPE + STR(PART_P_SIZE,4,0)
+IF PARTSUPP_PS_SUPPKEY <> $sk
+VAR n = $n + 1
+ENDIF
+VAR sk = PARTSUPP_PS_SUPPKEY
+REPLACE RCNT WITH $n
+REPLACE GKEY WITH $k
+ENDSCAN
+SORT OVERWRITE TO rt_q16t ON GKEY, RCNT DESC
+USE rt_q16t
+VAR k = ""
+SCAN
+IF GKEY <> $k
+REPLACE GFIRST WITH 1
+ENDIF
+VAR k = GKEY
+ENDSCAN
+SORT OVERWRITE TO rt_q16o ON RCNT DESC, PART_P_BRAND, PART_P_TYPE, PART_P_SIZE FOR GFIRST = 1
+USE rt_q16o
+SCAN
+? "ROW|" + ALLTRIM(PART_P_BRAND) + "|" + ALLTRIM(PART_P_TYPE) + "|" + STR(PART_P_SIZE,4,0) + "|" + STR(RCNT,10,0)
+ENDSCAN
+ENDIF

@@ -109,6 +109,15 @@ public:
 
     bool seekRecnoUserKey(const std::string& user_key, std::uint64_t& out_recno, std::string& out_err) const;
 
+    // IIndexBackend's keyed value walk (scoping doc section 14), over the
+    // exact LMDB lookup above. Forward only: an exact hit is visited once and
+    // the walk is Walked if the caller stopped there; a confirmed miss is
+    // Absent; a backward walk, a caller wanting the entries past the hit, or
+    // any lookup error is Unsupported (the caller's linear walk answers, as
+    // SEEK and INDEXSEEK always did here).
+    ValueWalk walkValue(const std::string& value, bool backward,
+                        const std::function<bool(RecNo)>& visit) const override;
+
     // Ordered relative step. Locate the exact index entry (baseKey, fromRec) and
     // move `steps` positions (>=1) forward/backward in full index (cursor) order
     // on a single cursor, returning the landing record number. All-or-nothing.
@@ -117,6 +126,14 @@ public:
     // (not located -> caller may fall back). O(log n + steps).
     bool stepOrdered(const Key& baseKey, RecNo fromRec, bool forward, int steps,
                      RecNo& outRec, bool& out_located) const;
+
+    // IIndexBackend's order walk from a record (index object ruling I-c,
+    // 2026-12-14 PT): position exactly on (fromKey, from) like stepOrdered,
+    // then visit the neighbours on the same cursor until `visit` stops or the
+    // order ends. Read-only. Unsupported on an empty key, or when the entry is
+    // not in the index (an edited or stale key): the caller falls back.
+    ValueWalk walkAfter(RecNo from, const Key& fromKey, bool backward,
+                        const std::function<bool(RecNo)>& visit) const override;
 
     // Bulk write mode. While a bulk transaction is open, erase()/upsert() append
     // to it and do NOT commit per call; the caller commits once via commitBulk().
@@ -156,6 +173,11 @@ private:
     bool composite_mode_{true};
 
     static void throw_on_mdb_err_(int rc, const char* what);
+    // OI-076: the single-transaction bodies of rebuild/upsert/erase. The
+    // public methods retry one of these once after growing a full map.
+    void rebuild_once_();
+    void upsert_once_(const Key& key, RecNo rec);
+    void erase_once_(const Key& key, RecNo rec);
 
     static std::string trim_copy_(const std::string& s);
     static std::string upper_copy_(std::string s);

@@ -1,0 +1,69 @@
+* Q09 product type profit measure.
+* Join (RelTalk): lineitem -> part, lineitem -> supplier -> nation, lineitem -> orders,
+* lineitem -> partsupp on TWO fields (l_partkey, l_suppkey TO ps_partkey, ps_suppkey).
+* Group by nation and order year; amount = price * (1 - discount) - supplycost * quantity.
+SELECT 1
+USE lineitem
+SELECT 2
+USE part
+SELECT 3
+USE supplier
+SELECT 4
+USE nation
+SELECT 5
+USE orders
+SELECT 6
+USE partsupp
+SELECT 1
+REL ADD lineitem part ON l_partkey TO p_partkey
+REL ADD lineitem supplier ON l_suppkey TO s_suppkey
+REL ADD supplier nation ON s_nationkey TO n_nationkey
+REL ADD lineitem orders ON l_orderkey TO o_orderkey
+REL ADD lineitem partsupp ON l_partkey, l_suppkey TO ps_partkey, ps_suppkey
+SET ORDER TO 0
+GO TOP
+TUPEXPORT CSV {SCRATCH}/q09_join.csv nation.n_name, orders.o_orderdate, lineitem.l_extendedprice, lineitem.l_discount, lineitem.l_quantity, partsupp.ps_supplycost, part.p_name FOR part.p_name LIKE "%green%"
+REL CLEAR ALL
+CLOSE ALL
+SELECT 1
+VAR ok = 0
+AUTODBF X64 rt_q09j FROM {SCRATCH}/q09_join.csv OVERWRITE
+VAR ok = RECCOUNT()
+IF $ok > 0
+FIELDMGR APPEND RSUM N(24,4)
+FIELDMGR APPEND RCNT N(10,0)
+FIELDMGR APPEND GKEY C(40)
+FIELDMGR APPEND GFIRST N(1,0)
+USE rt_q09j
+SORT OVERWRITE TO rt_q09s ON NATION_N_NAME, ORDERS_O_ORDERDATE
+USE rt_q09s
+VAR k = ""
+VAR r = 0
+VAR n = 0
+SCAN
+IF NATION_N_NAME + STR(INT(ORDERS_O_ORDERDATE / 10000),4,0) <> $k
+VAR r = 0
+VAR n = 0
+ENDIF
+VAR k = NATION_N_NAME + STR(INT(ORDERS_O_ORDERDATE / 10000),4,0)
+VAR r = $r + LINEITEM_L_EXTENDEDPRICE * (1 - LINEITEM_L_DISCOUNT) - PARTSUPP_PS_SUPPLYCOST * LINEITEM_L_QUANTITY
+VAR n = $n + 1
+REPLACE RSUM WITH $r
+REPLACE RCNT WITH $n
+REPLACE GKEY WITH $k
+ENDSCAN
+SORT OVERWRITE TO rt_q09t ON GKEY, RCNT DESC
+USE rt_q09t
+VAR k = ""
+SCAN
+IF GKEY <> $k
+REPLACE GFIRST WITH 1
+ENDIF
+VAR k = GKEY
+ENDSCAN
+SORT OVERWRITE TO rt_q09o ON NATION_N_NAME, ORDERS_O_ORDERDATE DESC FOR GFIRST = 1
+USE rt_q09o
+SCAN
+? "ROW|" + ALLTRIM(NATION_N_NAME) + "|" + STR(INT(ORDERS_O_ORDERDATE / 10000),4,0) + "|" + STR(RSUM,24,4)
+ENDSCAN
+ENDIF

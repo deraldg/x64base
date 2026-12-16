@@ -1,0 +1,86 @@
+; ============================================================
+; DESCRIBE_FIT -- SELF-DESCRIBING OBJECTS, PHASE D3a (2026-12-15)
+;
+; WHY THIS EXISTS. Every browser (LIST, the TUI browsers, the GUI grid) works
+; out on its own how many columns fit across a screen and how a record form
+; splits into pages. DESCRIBE FIT <cols>x<rows> answers that once, from the
+; same field descriptions DESCRIBE reports (derived plus stored hints), so a
+; surface can ask instead of re-deriving. Character cells only (ruling D-f);
+; it reads no rows and draws nothing; provenance derived:fit_v1.
+; Rules: include/cli/field_fit.hpp. Design: SELF_DESCRIBING_OBJECTS_DESCRIBE_
+; SCOPING_V1, section 4.2.
+;
+; WHAT IS ASSERTED. DescribeFitV1 grades:
+;   DSF-T1  DDL CREATE DBF builds the fixture and stores its 6 display rows.
+;   DSF-T2  FIT 80x25, exact: grid 22 data rows; 4 pages of columns packed in
+;           field order with stored captions as headers (ID shows 12 wide for
+;           "Order number"); SHIPTO C(100) cut to 80; INTERNAL (hidden) left
+;           out; form label 15, value 62, 23 fields a page, two-up no; SHIPTO
+;           and the memo NOTES flagged.
+;   DSF-T3  FIT 132x43, exact: 2 pages of columns, SHIPTO whole.
+;   DSF-T4  FIT 80x25 AS JSON: the "fit" block parsed and compared whole.
+;   DSF-T5  FIT 1000x8 AS JSON: one page of columns, form two-up yes, form
+;           6 fields a page over 2 pages.
+;   DSF-T6  refusals: no size, a bad size, out of range, FIT with AS TABLE,
+;           FIT on an agent, FIT twice.
+;
+; Fixture database systems/describe_fit_fixture. Its table and display
+; catalogs are erased at both ends; only README, the schema file and .gitkeep
+; are tracked.
+; ============================================================
+SET ECHO OFF
+STOP_ON_ERROR OFF
+
+WORKSPACE CLOSE ALL
+SET PATH DBF systems/describe_fit_fixture/schemas
+ERASE SYSDISPDOM CONFIRM
+ERASE SYSDISPFLD CONFIRM
+SET PATH DBF systems/describe_fit_fixture/dbf
+SET PATH INDEXES systems/describe_fit_fixture/dbf
+SET PATH LMDB systems/describe_fit_fixture/dbf
+ERASE DSCFIT CONFIRM
+
+FORMULA "DESCRIBE-FIT-BEGIN"
+
+FORMULA "DSF-T1-BEGIN"
+DDL CREATE DBF X64 ../systems/describe_fit_fixture/dbf/DSCFIT.dbf FROM systems/describe_fit_fixture/DSCFIT.schema.json
+FORMULA "DSF-T1-END"
+
+SELECT 1
+USE DSCFIT
+
+FORMULA "DSF-T2-BEGIN"
+DESCRIBE FIT 80x25
+FORMULA "DSF-T2-END"
+
+FORMULA "DSF-T3-BEGIN"
+DESCRIBE DSCFIT FIT 132x43 AS TEXT
+FORMULA "DSF-T3-END"
+
+FORMULA "DSF-T4-BEGIN"
+DESCRIBE DSCFIT FIT 80x25 AS JSON
+FORMULA "DSF-T4-END"
+
+FORMULA "DSF-T5-BEGIN"
+DESCRIBE FIT 1000X8 AS JSON
+FORMULA "DSF-T5-END"
+
+FORMULA "DSF-T6-BEGIN"
+DESCRIBE FIT
+DESCRIBE FIT 80by25
+DESCRIBE FIT 10x10
+DESCRIBE FIT 80x25 AS TABLE ../systems/describe_fit_fixture/dbf/DSCOUT
+DESCRIBE AGENT NOSUCH FIT 80x25
+DESCRIBE FIT 80x25 FIT 132x43
+FORMULA "DSF-T6-END"
+
+FORMULA "DESCRIBE-FIT-END"
+
+WORKSPACE CLOSE ALL
+SET PATH DBF systems/describe_fit_fixture/schemas
+ERASE SYSDISPDOM CONFIRM
+ERASE SYSDISPFLD CONFIRM
+SET PATH DBF systems/describe_fit_fixture/dbf
+SET PATH INDEXES systems/describe_fit_fixture/dbf
+SET PATH LMDB systems/describe_fit_fixture/dbf
+ERASE DSCFIT CONFIRM

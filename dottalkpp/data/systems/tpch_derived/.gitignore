@@ -9,3 +9,8 @@ sf*/lmdb/
 sf*/scripts/
 sf*/proofs/oracle_run.dts
 sf*/proofs/oracle_one.dts
+# RelTalk ports (reltalk/): per-SF scratch tables and generated run scripts; reports/transcripts kept
+sf*/reltalk_scratch/
+sf*/reltalk_proofs/run_*.dts
+reltalk/probe/
+reltalk/probe_sf1_transcript.txt

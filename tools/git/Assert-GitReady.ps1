@@ -17,7 +17,7 @@
   House term: this is how a script TAKES THE CONCH (labtalk/ai_portal/AI_GLOSSARY_V1.md,
   after the conch in William Golding's Lord of the Flies, 1954: only the one
   holding the conch may speak). In git the physical conch is .git\index.lock.
-  A lock with no git running is a conch nobody holds: everyone waits on it.
+  A git lock with no git running is stale: everyone still waits on it.
 
 .DESCRIPTION
   Why this exists (2026-12-10): two handed-over commit scripts hit a zero-byte
@@ -538,7 +538,7 @@ function Assert-GitReady {
     if ($present.Count -eq 0) { break }
     if ((Get-Date) -ge $deadline) { break }
     if (-not $announced) {
-      Write-Host "conch: someone holds it (lock present); waiting up to $WaitSeconds s: $($present -join ', ')"
+      Write-Host "git: a lock file is present (git is writing?); waiting up to $WaitSeconds s: $($present -join ', ')"
       $announced = $true
     }
     Start-Sleep -Milliseconds 1000
@@ -546,7 +546,7 @@ function Assert-GitReady {
   if ($present.Count -gt 0) {
     $procs = Get-GitReadyProcesses
     $stamp = Get-Date -Format 'yyyyMMddTHHmmss'
-    $lines = @('', "STOP: cannot take the conch: a git lock file is still present after waiting $WaitSeconds s.")
+    $lines = @('', "STOP: not ready to write: a git lock file is still present after waiting $WaitSeconds s.")
     foreach ($p in $present) {
       $fi = Get-Item -LiteralPath $p -Force
       $age = [int]((Get-Date) - $fi.LastWriteTime).TotalSeconds
@@ -554,7 +554,7 @@ function Assert-GitReady {
     }
     if ($procs.Count -eq 0) {
       $lines += ''
-      $lines += 'It looks STALE (a conch nobody holds): no git process is running on this computer.'
+      $lines += 'It looks STALE (no git is holding it): no git process is running on this computer.'
       $lines += 'Usual cause: a cloud thread ran git over the mount and could not unlink its lock.'
       $lines += 'Move it aside (house rule: move, do not delete), then re-run this script:'
     } else {
@@ -584,7 +584,7 @@ function Assert-GitReady {
     if (Test-Path -LiteralPath (Get-GitReadyPath $k)) { $busy += "  $k -> $($ops[$k])" }
   }
   if ($busy.Count -gt 0) {
-    throw ((@('STOP: cannot take the conch: a git operation is half finished in this repo:') + $busy +
+    throw ((@('STOP: not ready to write: a git operation is half finished in this repo:') + $busy +
       @('Find out who started it before you continue or abort it; another session may own it.')) -join [Environment]::NewLine)
   }
 
@@ -613,7 +613,7 @@ function Assert-GitReady {
   }
 
   $top = (& git rev-parse --show-toplevel).Trim()
-  Write-Host "conch: TAKEN: $top on $Branch; no lock files; no rebase/merge/cherry-pick in progress."
+  Write-Host "git: ready: $top on $Branch; no lock files; no rebase/merge/cherry-pick in progress."
 }
 
 function Assert-StagedOnly {

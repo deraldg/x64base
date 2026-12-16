@@ -1,0 +1,13 @@
+MAJOR|NAME|DEPT_ID
+MATH|Mathematics|MATH
+ENGL|English|ENGL
+HIST|History|HIST
+CSCI|Computer Science|CSCI
+BIOL|Biology|BIOL
+CHEM|Chemistry|CHEM
+PHYS|Physics|PHYS
+BUSN|Business Admin|BUSN
+ARTS|Fine Arts|ARTS
+PSYC|Psychology|PSYC
+COMM|Communications|ENGL
+ACCT|Accounting|BUSN

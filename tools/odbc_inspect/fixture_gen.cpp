@@ -27,7 +27,7 @@
 #include "cnx/cnx.hpp"
 #include "xindex/attach.hpp"
 #include "xindex/index_manager.hpp"
-#include "session.hpp"
+#include "session/session.hpp"
 #include <sstream>
 #include <filesystem>
 #include <fstream>
@@ -307,7 +307,10 @@ int main(int argc, char** argv) {
     // Text that a parameter must match exactly: an apostrophe and a backslash
     // (ODBC-012). Bound values reach SQLsel as literals with neither character.
     make(dir, "t_text", {{"ID", 'N', 4, 0}, {"NAME", 'C', 16, 0}},
-         {{"1", "O'Brien"}, {"2", "back\\slash"}, {"3", "plain"}});
+         {{"1", "O'Brien"}, {"2", "back\\slash"}, {"3", "plain"},
+          // ODBC 0.3.8: Windows-1252 bytes for "Caf\u00E9 \u20AC" -- an accented
+          // C field for SQL_C_WCHAR reads (0.3.7) and wide WHERE parameters.
+          {"4", "Caf\xE9 \x80"}});
     make(dir, "t_primary", {{"CODE", 'C', 8, 0}, {"ID", 'N', 6, 0}}, {{"A", "1"}, {"B", "2"}}, 2);
     // WM-7 (OW10): tables in the other products' formats. Readable over ODBC;
     // DML on them is refused 0A000, and their bytes must not change.

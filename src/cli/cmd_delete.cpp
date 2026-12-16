@@ -229,9 +229,13 @@ static bool delete_current_with_lock(xbase::DbArea& area)
             } catch (...) {
                 snapshot_ok = false;
             }
-
+#endif
+            // The delete itself is not an index operation. It sat inside the
+            // DOTTALK_HAS_XINDEX block until 2026-12-13, so a build without xindex
+            // (the core presets) reported "0 deleted" and marked nothing; found by
+            // dottalkpp_format_golden_bytes_tables_test on the beta 1.e core CI.
             ok = area.deleteCurrent();
-
+#if DOTTALK_HAS_XINDEX
             if (ok && snapshot_ok && !delete_snap.empty()) {
                 try {
                     xindex::ensure_manager(area).apply_delete_snapshot(
@@ -416,6 +420,17 @@ void cmd_DELETE(xbase::DbArea& area, std::istringstream& iss)
         spec.expr = normalize_unquoted_rhs_literals(area, expr);
 
         const auto sel = cli::scan::collect_selected_recnos(area, spec);
+        // 2026-12-15 PT (owner ruling): a FOR that could not be evaluated on
+        // some row REFUSES, before any row is flagged. Selection is complete
+        // here and nothing has been written, so the refusal leaves the table
+        // exactly as it was. It used to read those rows as non-matches and
+        // print "0 deleted" for a predicate nobody could evaluate.
+        if (sel.eval_error_rows > 0) {
+            cli::cmdout::print_line("DELETE FOR error: " + sel.eval_error + " (" +
+                std::to_string(sel.eval_error_rows) +
+                " row(s) could not be evaluated) - refusing; nothing was deleted.");
+            return;
+        }
         const int32_t cnt = delete_targets_by_recno(area, sel.recnos);
         cli::cmdout::print_message(
             dottalk::helpdata::MessageId::DeleteCountText,

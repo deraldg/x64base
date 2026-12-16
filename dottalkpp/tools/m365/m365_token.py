@@ -224,6 +224,42 @@ def cmd_status(_args) -> int:
     return EXIT_OK
 
 
+POLL_RETRIES = 3
+POLL_BACKOFF_S = 2.0
+
+
+def is_transient(exc: BaseException) -> bool:
+    """A dropped or timed-out connection, not a refusal from Microsoft.
+
+    requests (which MSAL uses) raises its own ConnectionError/Timeout; both are
+    OSError subclasses through IOError, and so are the stdlib socket errors.
+    """
+    if isinstance(exc, (ConnectionError, TimeoutError)):
+        return True
+    names = {cls.__name__ for cls in type(exc).__mro__}
+    return bool(names & {"ConnectionError", "Timeout", "ReadTimeout", "ConnectTimeout", "ChunkedEncodingError"})
+
+
+def poll_device_flow(app, flow: dict, sleep=time.sleep, now=time.time) -> dict:
+    """Wait for the device-code sign-in, riding out a dropped connection.
+
+    Polling the token endpoint is safe to resume with the same flow until it
+    expires, so a transient disconnect does not throw away a code the user may
+    already have typed. Grimwood 2026-12-13 PT: one RemoteDisconnected mid-poll.
+    """
+    attempt = 0
+    while True:
+        try:
+            return app.acquire_token_by_device_flow(flow)
+        except Exception as exc:
+            expires_at = float(flow.get("expires_at", 0) or 0)
+            if not is_transient(exc) or attempt >= POLL_RETRIES or (expires_at and now() >= expires_at):
+                raise
+            attempt += 1
+            say(f"connection to Microsoft dropped; still waiting for the code (retry {attempt} of {POLL_RETRIES})")
+            sleep(POLL_BACKOFF_S * attempt)
+
+
 def cmd_login(args) -> int:
     cfg = load_config()
     if args.tenant and not valid_tenant(args.tenant):
@@ -236,7 +272,7 @@ def cmd_login(args) -> int:
         return report_failure(flow, "sign-in could not start", interactive=True)
     # The message names the web address and the code; it is meant for the user.
     print(flow["message"], file=sys.stderr, flush=True)
-    result = app.acquire_token_by_device_flow(flow)
+    result = poll_device_flow(app, flow)
     if "access_token" not in result:
         return report_failure(result, "sign-in", interactive=True)
     name = (result.get("id_token_claims") or {}).get("preferred_username", "")
@@ -296,6 +332,9 @@ def main(argv: list[str] | None = None) -> int:
     except SystemExit:
         raise
     except Exception as exc:  # never echo request internals; type and first line only
+        if is_transient(exc):
+            say("could not reach Microsoft (the connection dropped or timed out); try again")
+            return EXIT_ERROR
         say(f"unexpected error: {type(exc).__name__}: {first_line(str(exc))}")
         return EXIT_ERROR
 

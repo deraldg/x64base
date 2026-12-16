@@ -12,6 +12,9 @@
                 same day, after the flush ran to Gate 4 apply: 0d states the two
                 standing objectives, 0e is this run's improvement ledger, and
                 parts 8g, 8h and 11 moved.
+                2026-12-13 PT: 0f adds full-stack run 2 -- the driver
+                (run_fullstack_docs.py), its stage table, and the run's
+                improvements, lessons and open items.
     By        : member.ai.claude.cowork, for member.derald
     Lane      : full_stack_documentation (AIF-068)
     Written   : after running flush v6 (DOCFLUSH-20260825-001) end to end
@@ -235,6 +238,114 @@ files, 104 tests, invoked by no gate, 7 of them erroring since 2026-09-13 -- in
 the harvest promotion code THIS RUN used. See 8g-ter. That discovery is worth
 more than the field diff, and it came from the routine act of running the tests
 rather than from any check.
+
+## 0f. RUN 2 OF 2026-12-13 -- THE DRIVER, AND WHAT THIS RUN CHANGED [RAN 2026-12-13 PT]
+
+Full-stack run 2 (owner: *"we want steps to be repeatable"*, *"manual generation
+depends on accurate harvest"*) put the push behind ONE driver:
+`tools/fullstack_docs/run_fullstack_docs.py`. Each named stage wraps commands that
+were first run by hand and recorded, writes
+`tmp/fullstack_run/<run-id>/<stage>/{report.md,result.json}`, and the run STOPS
+at the first stage that is not PASS. NOT_RECORDED (a stage with no repeatable
+command yet, or missing its input) also stops it. This section is the stage
+reference; the parts below remain the background for each step.
+
+    cd D:\code\_fullstack_run2_contracts          # a lane worktree, never D:\code\ccode itself
+    $py12 = 'D:\code\ccode\.venv312\Scripts\python.exe'
+    $wt   = (Get-Location).Path
+    & $py12 tools\fullstack_docs\run_fullstack_docs.py --worktree $wt --base 09adad973 `
+        --branch claude/project-thread-8uzl6p --python $py12 --run-id <name> `
+        --stages audit,marks,harvest,verify,specs,mdo,glossary
+
+`--base` is the commit the run is measured FROM (the previous push). `--stages`
+picks a subset; the order is fixed.
+
+### The stages
+
+| # | Stage | Command (from the worktree root) | Inputs | Outputs (under the stage dir) | PASS when |
+|---|---|---|---|---|---|
+| 0 | audit | `tools/reports/build_contract_change_audit.py --root . --ref HEAD --days 3`; then `tools/selfdoc/audit_contracts.py` (and `--scripts`); `tools/fullstack_docs/docpush_preflight.py --root . --no-git` | source tree at HEAD | `contract_audit.{md,json}`, `audit_contracts*.txt`, `docpush_preflight.txt` | audit exit 0 or 3 and FAIL = 0 (REVIEW and LIKELY_STALE are carried, not failed) |
+| 1 | helpstore | `Assert-GitReady -Repo <wt>`; `cmake --build build --target dottalkpp --config Release`; `./datarun.ps1 -CommandLines 'CMDHELP BUILD LEGACY'`; then, as a SECOND run, `./datarun.ps1 -CommandLines 'CMDHELP BUILD . ..\..\src'`; `contract_inventory.py drift --source-root . --store dottalkpp/data/help`; `tools/coordination/help_store_check.py --against <HEAD copy>` | engine source, committed HELP store | `run1_legacy.txt`, `run2_source.txt`, `drift.txt`, `help_store_check.txt` | `CONTRACT DRIFT: CLEAN` and the store check exits 0. The store is then committed BY HAND with `X64BASE_ALLOW_DATA=1` |
+| 2 | marks | in-process: every `src/cli/cmd_*.cpp` added or changed since `--base` | `git diff --base..HEAD` | `marks.tsv` | every changed command file has `@dottalk.file` and a usage block (`@dottalk.usage v1` or `.voluntary`) |
+| 3 | harvest | `tools/reports/regression_index.py --root . --md`; `tools/fullstack_docs/export_help_meta_harvest.py --repo-root . --out <stage>/tables` | the HELP store | `regression_index.md`, `tables/*.csv` | export exit 0 and at least 14 tables |
+| 3b | verify | in-process: each usage contract changed since `--base` compared with the harvest, store rows in LINEID order, whitespace removed; plus `contract_inventory.py drift` (the authority) | harvest tables, source contracts | verify report, drift text | 0 mismatched sections and drift CLEAN |
+| 4 | specs | creates the fixture slots first (below), then one `./datarun.ps1 -CommandLines 'REGRESSION RUN <SPEC>'` per spec (`--specs`, default the index and DTSCHEMA set of 14) | staged Release exe, spec scripts | `<SPEC>.txt` per spec | every spec reports `PASS` |
+| 5 | mdo | `tools/manualgen/assemble_manual.py --out-dir <stage>/assembled` | manifest, chapters, harvest | assembled manual and its report | assembler exit 0 (a dry assembly; the build stage renders) |
+| 6 | build | twice, internal and `--public`: `assemble_manual.py --out-dir <out>`; `pwsh -File tools/manualgen/render_manual_formats.ps1 -AssembledDir <out>` (pandoc HTML, figure print check, Chromium PDF); then `tools/manualgen/check_manual_drift.py --manual <internal md>` | `--build-out` OUTSIDE any repo (refused inside the worktree); optional `--site-manifest` | `<build-out>/{internal,public}_<sha>/` with md, html, pdf, `assembly_report_v1.json`, `figure_check_v1.json`; result.json carries counts, PDF pages and sha256 per artifact, and the deltas against the site | both builds exit 0 and the drift gate passes |
+| 7 | glossary | `tools/passes/glossary_audit.py --root .` (and `--json`) -- report mode; `--push --site` is the Phase 7b form. With `--site-root`, also `glossary_sync.py check` of the site worktree's `content/docs/dev/coined-vocabulary-index.mdx` (added 2026-12-13: run 2's site index had drifted and nothing said so) | both glossaries; the site index | `glossary_audit.{txt,json}`, `glossary_site_check.txt` | exit 0 (OK) or 3 (REVIEW); exit 4 stops; a drifted site index stops (re-emit with `glossary_sync.py emit`) |
+| 8 | site | `tools/fullstack_docs/website_trace_check.py --site-root <site worktree>`; `tools/fullstack_docs/ecoschema_map.py --out <site worktree>/public/eco/index.html`; `node scripts/derive-eco-authority.mjs --engine <wt>`; `node scripts/derive-section-matrix-authority.mjs --engine <wt>`; `npm run build` | `--site-root`: a git WORKTREE of x64base-site, never the shared checkout | `website_trace.{txt,json}`, `ecoschema_map.txt`, `derive_eco.txt`, `derive_section_matrix.txt`, `site_build.txt` | all five exit 0; UNMATCHED entries are listed, not failed, this run. The /eco/ page has ONE copy, in the site (2026-12-14); its stamp contract `eco-page-inputs` fails check:freshness inside `npm run build` when the page is stale |
+| 9 | demo | copies the Cascade bundle (seven areas' LMDB envs only), help, BBS and identity to `--demo-out`, lays it out as `bin/` + `data/` (the engine takes its data root from the nearest `data/` above the EXE), runs the McCann card as one script, checks each expected line; ODBC part read only via `sqlcmd` | `--demo-source` (the data root the card ran on) | `demo_out.txt`, `odbc_out.txt` | every expected line found; growing counts (members, threads) checked as at least the card's |
+
+Staging the downloads (`tools/fullstack_docs/stage_assembled_manual_to_site.py
+--site-root <site worktree>`, which reads the gitignored
+`docs/manuals/developer/manualgen/generated/assembled/`) and /AI/
+(`tools/reports/stage_public.py`) stay manual steps before stage 8. Publishing is
+never a stage.
+
+### What this run improved
+
+- **The contract audit is stage 0.** It runs before anything is rebuilt, so a
+  stale or missing contract is found before it is harvested.
+- **The harvest is checked against source before MDO** (stage 3b). Manual
+  generation depends on an accurate harvest; the check compares every changed
+  contract with the stored rows, not a count.
+- **The specs stage creates its fixture folders first** (OI-089). Specs that
+  `SET PATH` into the gitignored slots `dbf|indexes|lmdb/sandbox|pinocchio` failed
+  on a fresh worktree (CNX_SKIPORDER and CNX_TREEWALK, measured on Grimwood) and
+  passed only after another spec had made the folder. The rule is narrow on
+  purpose: a first, broader version created 49 folders, some of which change what
+  LMDB-trap specs measure.
+- **Website cards and menus trace to the manual** (stage 8,
+  `website_trace_check.py`). Every `config/nav.ts` entry and every home-page href
+  is looked up in the section matrix or the anchor map. First run: 73 entries, 66
+  traced, 3 external, 2 static (/AI/, /eco/), 2 unmatched (RETRO and LAB, both
+  local-only nav).
+- **The /AI/ count tiles link to their detail pages** (`tools/reports/build_reports.py`):
+  boards, posts (`#posts`), lanes (`#lanes`); Members stays plain in a public build
+  because its page is private.
+- **`Assert-GitReady` is always called with `-Repo <worktree>`.** Its default is
+  `D:\code\ccode`; in a lane worktree a bare call checks the wrong tree. The driver
+  passes `-Repo` every time.
+
+### Lessons from this run
+
+- **The HELP store's two CMDHELP runs must be separate datarun calls.**
+  `CMDHELP BUILD LEGACY` first, then `CMDHELP BUILD . <src>` as its own
+  `./datarun.ps1` call -- never both in one `-CommandLines` array (the stdin trap
+  the driver's helpstore stage comments on).
+- **The contract audit tool has no `--since`.** `build_contract_change_audit.py`
+  takes `--ref` and `--days`; pick a day window that covers the run's base.
+- **IDXBENCH is a table, not a command.** INDEXBENCH is the command; it writes
+  its rows to the x64 log table IDXBENCH (`<DBF_X64>/edu/IDXBENCH.dbf`). Both are
+  in the product glossary.
+- **Two college workspaces, distinct but linked.** `dataset.mcc.original` (the
+  frozen fixture) and `dataset.house.mcc` (the LabTalk house copy) are separate
+  datasets joined one way by `house_bundle.py feed --verify`; "house" names the
+  copy only (owner 2026-12-13, "they remain linked"). DEV-44 section 5.1.
+- **A one-character MSVC break was caught in this run by the Windows host
+  build.** `src/cli/cmd_regression.cpp:401` declared the spec array
+  `std::array<RegressionSpec, 148>` but it held 149 entries after the 2026-12-13
+  merges, so origin/development at ece91b78f did not compile (MSVC C2078, too
+  many initializers). Fixed by 0f75a1e0c (148 -> 149, PR 185). A registry that
+  states its own size breaks on every addition; a sandbox or WSL green is not the
+  MSVC authority, so build on the host before calling a stage green.
+- **A count in prose ages.** The pseudo-SAP README said 43 tables; the generator
+  defines 55. Owner ruling 2026-12-13: *"count"* -- measure it, then cite where.
+
+### Open items left by this run
+
+- **/AI/ is blocked by the leak guard.** `stage_public.py` refuses the public
+  build because three Windows paths sit in report text: `D:\dev\vfp-corpus` in a
+  lane entry (AI_PORTAL_REPORT) and two `D:\code\ccode` paths in board.worklog
+  posts (BBS_BOARDS_REPORT). The guard is right; fix the text at its source.
+- **The pseudo-SAP README is untracked.** `dottalkpp/data/systems/s4style_erp/`
+  lives only on Grimwood; its README was corrected to 55 tables in place, so the
+  fix is in no commit and no other clone has it.
+- **The demo stage needs a data source.** Without `--demo-source` it reports
+  NOT_RECORDED; the owner skipped the demo for this run.
+- **The site's freshness contracts make three pages restate the build numbers**
+  (downloads page, developer-manual page, section-matrix page). The site build
+  fails until they match; a stage that stages the downloads should rewrite them.
 
 ## 0b. Refresh ledger -- 2026-09-24, HEAD 9c4179367
 

@@ -12,6 +12,8 @@
 #include <cctype>
 #include <string>
 #include "xbase.hpp"
+#include "cli/field_display.hpp"
+#include "cli/picture.hpp"
 
 // Lightweight, header-only view that formats field values the same way
 // LIST/DISPLAY would present them (string, numeric, date, logical).
@@ -54,6 +56,22 @@ public:
         unsigned char c = static_cast<unsigned char>(s[0]);
         c = static_cast<unsigned char>(std::toupper(c));
         return (c == 'T' || c == 'Y');
+    }
+
+    // AIF-201 U2: a field's value as a user interface shows it. With no stated
+    // format (desc.format empty) it is the value as LIST shows it, trimmed by
+    // type; with one, the value through the engine's one picture formatter
+    // (cli::picture), so TRANSFORM(), the GUI and the TUI agree. A stored
+    // format outside the picture subset was refused when it was written (the
+    // display catalog checks it), so this does not throw for stored hints.
+    std::string formatted(int fid0, const cli::fielddisp::FieldDescription& desc) const {
+        const bool num = cli::fielddisp::is_numeric_type(desc.type);
+        std::string raw = a.get(fid0 + 1);
+        if (desc.format.empty()) {
+            if (num) trim(raw); else rtrim(raw);
+            return raw;
+        }
+        return cli::picture::apply_for_type(raw, desc.type, desc.format);
     }
 
 private:

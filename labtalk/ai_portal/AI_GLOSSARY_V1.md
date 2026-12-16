@@ -287,6 +287,12 @@ are the ontology, the seed-rise plan, and the recall graph named below.
   `.erz` is an ERSATZ browser session. `.dtgraph` was chosen over `.dtschema` for generated
   output to avoid colliding with the engine format, and over `dtcatalog` to avoid colliding
   with metadata.
+- **DTSCHEMA (header) / DTSHEMA (old spelling)** -- line one of a `.dtschema` posture names its
+  format: "DotTalk schema". Versions 1-3 were written `DTSHEMA n`, a misspelling (missing C),
+  with the kind carried by the number (2 = DEFINITION, 3 = SESSION). Since 2026-12-13 (R154)
+  the writer emits `DTSCHEMA 4` with `KIND DEFINITION` or `KIND SESSION` on line two; readers
+  still accept `DTSHEMA 1-3`, and old catalog rows keep FMT `DTSHEMA 2/3`. Shared parser:
+  `include/dottalk/dtschema.hpp`.
 
 ## Derived / conceptual terms
 
@@ -294,15 +300,17 @@ are the ontology, the seed-rise plan, and the recall graph named below.
   identity acting); not atoms themselves. Home: coordination protocol. (In the glossary since 2026-08-08.)
 - **handoff** -- a session's consolidated close-out to the next session; must be placed where a
   clone can see it (versioned), not in an untracked dir. (In the glossary since 2026-08-08.) Home: `docs/ai-friendly/AI_SESSION_CLOSEOUT_CONTRACT_V1.md`; BBS handoffs in `CLAUDE.md`.
-- **conch** -- the right to write to the shared git tree, held by one session at a time. Named
-  after the conch in William Golding's *Lord of the Flies* (1954), where only the one holding
-  the conch may speak at the assembly. In git the physical conch is `.git/index.lock`: git
-  takes it for the length of each write and gives it back. A commit script **takes the conch**
-  first by checking that nobody holds it (`Assert-GitReady`: no lock, no half-done
-  rebase/merge, right branch). A lock with no git running is a **conch nobody holds**: everyone
-  still waits on it; it is moved aside, never deleted. Coined by the owner 2026-12-10; replaces
-  the informal "hot potato" (used in chat for the 2026-12-07 shared-index sweep, never in the
-  tree). Home: `tools/git/Assert-GitReady.ps1`; `AI_TIER1_SEED_V1.md` section 3.
+- **conch** -- the right to land on a shared git repository, held by one session at a time.
+  Named after the conch in William Golding's *Lord of the Flies* (1954), where only the one
+  holding the conch may speak at the assembly. Since AIF-195 (2026-12-11) the conch is a
+  **lease** kept by the BBS daemon, one per repository (`git:ccode` etc.): taken, renewed,
+  released, queued for, and broken only by the owner, like a library book with a due time.
+  `Assert-GitReady -Conch` takes it; `New-LanePR`, `Sync-Development` and `Sync-SetAside`
+  take it by default. Before AIF-195 the word meant `.git/index.lock`, which is still git's
+  own per-write lock and still checked by `Assert-GitReady`; a lock with no git running is
+  moved aside, never deleted. Coined by the owner 2026-12-10; replaces the informal "hot
+  potato". Home: `AI_PORTAL.md` section "The Conch"; design
+  `docs/maintenance/X64BASE_CONCH_LEASE_LOCK_SCOPING_V1.md`.
 - **aside** -- a side trip taken during a task in progress to correct or check out a side issue,
   then return to the main task. **Rule (standing, owner 2026-08-08): an aside does not need its
   own PDLC or AIF unless it is promoted** into standing work; a promoted aside graduates to a
@@ -323,6 +331,49 @@ are the ontology, the seed-rise plan, and the recall graph named below.
 - **Class A / Class B partner** -- capability tiers for an acting agent (file/shell/tools vs
   chat-only); capability is a property of the deployment, not the brand. Home:
   `labtalk/ai_portal/EXTERNAL_CALL_CONTRACT_V1.md`. (In the glossary since 2026-08-08.)
+
+## Index engines, the campus and the scorecard (full-stack run 2 -- 2026-12-13)
+
+Product terms for these (SORTED, BPTREE, INDEXENGINE, INDEXBENCH, IDXBENCH, BPTBULK,
+INDEX_CONTRACT, MOODLE, CANVAS, M365, the LTI tool, DTSCHEMA 4 / KIND and both MCC datasets)
+are rows in `docs/glossary/glossary_master_v0.csv`; the lines below are the house's own words
+around them.
+
+- **engine pin** -- the `engine=` field WORKSPACE SAVE writes on a CNX AREA line; LOAD pins that
+  area to the engine it was saved with, whatever the session setting says. Ruling B-j, owner
+  2026-12-13. Home: `docs/manuals/developer/dev/dev-45-bptree-index-engines.md` (section 5.1).
+- **index object** -- `IndexManager` plus the `IIndexBackend` contract, one per work area, beside
+  DbArea; container type and engine type are its two orthogonal axes. Named by the owner's
+  question "are we developing an index object with index types?" (2026-12-14 PT, rulings
+  I-a..I-h). Home: `docs/maintenance/INDEX_OBJECT_DESIGN_NOTE_V1.md`.
+- **Derald's AUTO theory** -- "scope vs session time vs worktype = index type selection": the
+  right index engine for an area is a function of its SCOPE (size, reach, residence), its
+  SESSION TIME (operations before it closes) and its WORK TYPE (edits, keyed reads, scans).
+  Credit: Derald (member.derald), 2026-12-13. The planned AUTO engine value builds on it.
+  Home: `docs/maintenance/BPTREE_REUSE_IDX_MINIDB_SCOPING_V1.md` (section 17).
+- **campus spine** -- the LabTalk service list plus one command, `campus.ps1 list | status | up
+  | stop`, that dispatches to each service's own start script; loopback only, no credentials.
+  Owner "go" 2026-12-11 (AIF-194, PR 69). Home: `labtalk/campus/README.md`.
+- **house (the copy only)** -- in LabTalk, "house" names the LabTalk house copy of My Community
+  College (`dataset.house.mcc`) and nothing else: the house schema, a house person, the house
+  feed. The frozen original is "the original MCC", never "house". The two are **distinct but
+  linked** (owner 2026-12-13: "they remain linked"): one-way, checked by
+  `house_bundle.py feed --verify`. Not to be confused with `org.house` (the BBS identity org).
+  Home: `labtalk/house_schema/README.md`; `docs/manuals/developer/dev/dev-44-labtalk-campus-house-schema.md` (section 5.1).
+- **pseudo-SAP** -- the house's synthetic S/4-style ERP test schema, used as a business-data
+  benchmark against SQLite (19 of 19 oracle queries match on the scorecard) and as the source of
+  query shapes such as Q06 in the SQLSEL specs. Not affiliated with SAP SE; every row is
+  synthetic. 55 tables, counted 2026-12-13 from `scripts/s4style_schema.py` (55 table()
+  definitions) and the built `sf0_01/dbf` (55 DBFs, 55 feeds); the bundle README's "Tables (43)"
+  heading predates 12 later tables. Started 2026-12-09 by member.ai.claude. The bundle lives untracked under
+  `dottalkpp/data/systems/s4style_erp` on Grimwood. Home: `dottalkpp/data/systems/tpch_derived/README.md`
+  (names it as the first target); `dottalkpp/data/scripts/sqlsel_subquery_bool_regression.dts`.
+- **Pinocchio (benchmarks, scorecard)** -- the public scorecard of x64base measured against
+  mature systems (DuckDB, SQLite, SQL Server, ODBC clients, big-endian hardware): "becoming a
+  real boy". Correctness is pass or fail; a slower result is a lesson with a footnote. Scorecard
+  form adopted by the owner 2026-12-11 ("this is beautiful - make it so"). The live page is the
+  website's docs/engine/pinocchio-benchmarks route (x64base-site, outside this tree). Home:
+  `docs/maintenance/lanes/full_stack_documentation/PINOCCHIO_MATURITY_MILESTONES_DRAFT_V1.md`.
 
 ## The team model (AI agencies as coworkers -- reinforced 2026-08-08)
 

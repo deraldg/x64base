@@ -1,0 +1,14 @@
+{
+  "version": "1.0",
+  "name": "SQLSEL_DATETIME fixture",
+  "table": "DTT",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_NULL",
+  "logical_policy": "TF",
+  "fields": [
+    {"name": "ID", "type": "N", "length": 4, "decimals": 0},
+    {"name": "TS", "type": "T"},
+    {"name": "DT", "type": "D"}
+  ]
+}

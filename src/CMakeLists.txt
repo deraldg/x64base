@@ -154,6 +154,7 @@ set(_EXCLUDE_DIRS
   "${CMAKE_CURRENT_SOURCE_DIR}/palette"   # palette handled explicitly
   "${CMAKE_CURRENT_SOURCE_DIR}/build"     # exclude src in src/build
   "${CMAKE_CURRENT_SOURCE_DIR}/common"
+  "${CMAKE_CURRENT_SOURCE_DIR}/session"     # x64base_session (AIF-203 L1): ODBC driver + x64base_sqld only, built by cmake/X64baseSession.cmake
   "${CMAKE_CURRENT_SOURCE_DIR}/AIPortal"  # AI session collection point (AI_README) — never compiled; candidate source drafts keep native filenames, no .txt renaming needed
 )
 
@@ -207,6 +208,7 @@ if (NOT DOTTALK_HAS_XINDEX)
     "${CMAKE_SOURCE_DIR}/src/cli/cmd_buildlmdb.cpp"
     "${CMAKE_SOURCE_DIR}/src/cli/cmd_cdx.cpp"
     "${CMAKE_SOURCE_DIR}/src/cli/cmd_cnx.cpp"
+    "${CMAKE_SOURCE_DIR}/src/cli/cmd_indexbench.cpp"
     "${CMAKE_SOURCE_DIR}/src/cli/cmd_descend.cpp"
     "${CMAKE_SOURCE_DIR}/src/cli/cmd_index.cpp"
     "${CMAKE_SOURCE_DIR}/src/cli/cmd_indexseek.cpp"
@@ -299,6 +301,9 @@ if (NOT DOTTALK_COMPONENT_EXTERNAL)
     "${CMAKE_SOURCE_DIR}/src/cli/lms/lms_core.cpp"
     "${CMAKE_SOURCE_DIR}/src/cli/cmd_m365.cpp"
     "${CMAKE_SOURCE_DIR}/src/cli/cmd_canvas.cpp"
+    "${CMAKE_SOURCE_DIR}/src/cli/cmd_odbc.cpp"
+    "${CMAKE_SOURCE_DIR}/src/odbc_client/odbc_client_live.cpp"
+    "${CMAKE_SOURCE_DIR}/src/odbc_client/odbc_client_text.cpp"
     "${CMAKE_SOURCE_DIR}/src/cli/cmd_zip.cpp"
     "${CMAKE_SOURCE_DIR}/src/cli/sys_ftp.cpp"
     "${CMAKE_SOURCE_DIR}/src/cli/sys_ssh.cpp"
@@ -477,6 +482,13 @@ target_link_libraries(dottalkpp PRIVATE unofficial::lmdb::lmdb)
 # -> DOTTALK_HAVE_CURL; not found -> the network verbs say "no HTTP support".
 include("${CMAKE_SOURCE_DIR}/cmake/X64baseHttpClient.cmake")
 x64base_link_http_client(dottalkpp)
+# AIF-205 C0 (rulings OC-a..OC-l): the ODBC command reads other
+# databases through the driver manager -- odbc32 on Windows, unixODBC
+# elsewhere when found (DOTTALK_HAVE_ODBC); without one, ODBC says so.
+include("${CMAKE_SOURCE_DIR}/cmake/X64baseOdbcClient.cmake")
+if (DOTTALK_COMPONENT_EXTERNAL)
+  x64base_link_odbc_client(dottalkpp)
+endif()
 if (WIN32)
   # AIF-197: MOODLE stores its token with DPAPI (CryptProtectData).
   target_link_libraries(dottalkpp PRIVATE crypt32)
@@ -767,6 +779,20 @@ if (BUILD_TESTING)
   target_compile_features(dottalkpp_http_client_test PRIVATE cxx_std_17)
   x64base_link_http_client(dottalkpp_http_client_test)
   add_test(NAME dottalkpp_http_client_test COMMAND dottalkpp_http_client_test)
+  # AIF-205 C0: the ODBC client adapter. Portable checks always; live checks
+  # against a copy of the tracked Chinook.db when a driver manager is linked
+  # and a "SQLite3" ODBC driver is installed (SKIPPED otherwise).
+  if (DOTTALK_COMPONENT_EXTERNAL)
+    add_executable(dottalkpp_odbc_client_test
+      ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_odbc_client.cpp
+      ${CMAKE_CURRENT_SOURCE_DIR}/odbc_client/odbc_client_text.cpp
+      ${CMAKE_CURRENT_SOURCE_DIR}/odbc_client/odbc_client_live.cpp)
+    target_include_directories(dottalkpp_odbc_client_test PRIVATE ${CMAKE_SOURCE_DIR}/include)
+    target_compile_features(dottalkpp_odbc_client_test PRIVATE cxx_std_17)
+    x64base_link_odbc_client(dottalkpp_odbc_client_test)
+    add_test(NAME dottalkpp_odbc_client_test
+             COMMAND dottalkpp_odbc_client_test ${CMAKE_SOURCE_DIR}/dottalkpp/data/systems/chinook/sqlite/Chinook.db)
+  endif()
   # AIF-199 S1: offline checks of the M365 sign-in helper (no network, msal mocked;
   # the cache tests skip when msal-extensions is not installed).
   if (DOTTALK_COMPONENT_EXTERNAL)
@@ -822,6 +848,37 @@ if (BUILD_TESTING)
   target_compile_features(dottalkpp_format_codec_cnx_test PRIVATE cxx_std_20)
   add_test(NAME dottalkpp_format_codec_cnx_test
            COMMAND dottalkpp_format_codec_cnx_test)
+
+  # The local index stub, SCX and SIX (endian/local-index).
+  add_executable(dottalkpp_format_codec_local_index_test
+    ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_format_codec_local_index.cpp)
+  target_include_directories(dottalkpp_format_codec_local_index_test PRIVATE
+    ${CMAKE_SOURCE_DIR}/include)
+  target_compile_features(dottalkpp_format_codec_local_index_test PRIVATE cxx_std_20)
+  add_test(NAME dottalkpp_format_codec_local_index_test
+           COMMAND dottalkpp_format_codec_local_index_test)
+
+  # The XIDX save file of the map-backed B+tree backend (endian/bptree-xidx).
+  # The backend source is compiled in: it has no library of its own.
+  add_executable(dottalkpp_bptree_xidx_bytes_test
+    ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_bptree_xidx_bytes.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/xindex/bptree_backend.cpp)
+  target_include_directories(dottalkpp_bptree_xidx_bytes_test PRIVATE
+    ${CMAKE_SOURCE_DIR}/include)
+  target_compile_features(dottalkpp_bptree_xidx_bytes_test PRIVATE cxx_std_20)
+  add_test(NAME dottalkpp_bptree_xidx_bytes_test
+           COMMAND dottalkpp_bptree_xidx_bytes_test)
+
+  # The in-memory B+tree (include/xindex/bptree.hpp) against a std::set oracle:
+  # random inserts/erases, separator-key erase, merge/borrow, BPT2 round trip,
+  # BPT1 read, damaged-stream refusal. Header-only, no library needed.
+  add_executable(dottalkpp_bptree_oracle_test
+    ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_bptree_oracle.cpp)
+  target_include_directories(dottalkpp_bptree_oracle_test PRIVATE
+    ${CMAKE_SOURCE_DIR}/include)
+  target_compile_features(dottalkpp_bptree_oracle_test PRIVATE cxx_std_20)
+  add_test(NAME dottalkpp_bptree_oracle_test
+           COMMAND dottalkpp_bptree_oracle_test)
 
   find_package(Python3 COMPONENTS Interpreter REQUIRED)
   add_test(NAME dottalkpp_format_spec_drift_test

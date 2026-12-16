@@ -1,0 +1,37 @@
+{
+  "version": 6,
+  "cmakeMinimumRequired": { "major": 3, "minor": 21, "patch": 0 },
+  "configurePresets": [
+    {
+      "name": "odbc-linux",
+      "displayName": "ODBC driver, Linux x86-64, nolmdb (AIF-203)",
+      "description": "libx64base_odbc.so for unixODBC. Needs unixodbc-dev, g++ 13+, Ninja. File-backed indexes only; nothing links LMDB.",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/../../build/odbc-linux",
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Linux" },
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "X64BASE_ODBC_FLAVOR": "nolmdb"
+      }
+    },
+    {
+      "name": "odbc-linux-lmdb",
+      "displayName": "ODBC driver, Linux x86-64, lmdb (AIF-203)",
+      "description": "libx64base_odbc_lmdb.so for unixODBC with a static LMDB from vcpkg (x64-linux triplet, LX-g). Needs VCPKG_ROOT.",
+      "inherits": "odbc-linux",
+      "binaryDir": "${sourceDir}/../../build/odbc-linux-lmdb",
+      "cacheVariables": {
+        "X64BASE_ODBC_FLAVOR": "lmdb",
+        "CMAKE_TOOLCHAIN_FILE": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake"
+      }
+    }
+  ],
+  "buildPresets": [
+    { "name": "odbc-linux", "configurePreset": "odbc-linux" },
+    { "name": "odbc-linux-lmdb", "configurePreset": "odbc-linux-lmdb" }
+  ],
+  "testPresets": [
+    { "name": "odbc-linux", "configurePreset": "odbc-linux", "output": { "outputOnFailure": true } },
+    { "name": "odbc-linux-lmdb", "configurePreset": "odbc-linux-lmdb", "output": { "outputOnFailure": true } }
+  ]
+}

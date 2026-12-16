@@ -29,6 +29,9 @@ fixture server makes them happen:
     two times, then 200 (throttle back-off);
   - /api/v1/courses/403/assignments answers 403 "Rate Limit Exceeded" once
     (older sites throttle with 403);
+  - /api/v1/courses/302/assignments answers 302 with Location on
+    http://other.invalid (the redirect trap: the client must not follow it
+    with the token);
   - a request whose token is not the fixture token gets 401 and
     WWW-Authenticate, as Canvas does;
   - a request that carries access_token in the URL is refused with 400, so a
@@ -42,7 +45,10 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import threading
+from datetime import date, timedelta
+from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlencode, urlsplit
 
@@ -235,6 +241,12 @@ def make_handler(state: State, token: str):
                     if cid == 666:
                         return self._page(path, query, ASSIGNMENTS[:1],
                                           next_override="http://other.invalid/api/v1/courses/666/assignments?page=2")
+                    if cid == 302:
+                        self.send_response(302)
+                        self.send_header("Location", "http://other.invalid/api/v1/courses/302/assignments")
+                        self.send_header("Content-Length", "0")
+                        self.end_headers()
+                        return
                     if cid == 429 and state.hit("429") <= 2:
                         return self._error(429, "Rate Limit Exceeded", {"Retry-After": "1"})
                     if cid == 403 and state.hit("403") <= 1:
@@ -282,14 +294,58 @@ def serve(port: int = 8790, token: str = FIXTURE_TOKEN) -> ThreadingHTTPServer:
     return httpd
 
 
+def state_dir() -> Path:
+    """Where CANVAS looks for its token files (same order as lms_core state_dir)."""
+    if os.environ.get("X64BASE_CANVAS_STATE"):
+        return Path(os.environ["X64BASE_CANVAS_STATE"])
+    if os.environ.get("LOCALAPPDATA"):
+        return Path(os.environ["LOCALAPPDATA"]) / "x64base" / "canvas"
+    return Path.home() / ".local" / "share" / "x64base" / "canvas"
+
+
+def site_slug(url: str) -> str:
+    """The engine's slug for a site URL (lms_core make_site): host, then -port if not default."""
+    u = urlsplit(url.rstrip("/"))
+    slug = "".join(c if c.isalnum() else "-" for c in (u.hostname or "").lower())
+    default = 443 if u.scheme == "https" else 80
+    port = u.port or default
+    return slug if port == default else f"{slug}-{port}"
+
+
+def write_token(site: str, days: int = 60) -> Path:
+    """Write the FAKE fixture token where CANVAS reads it, mode 0600, plus <slug>.expires.
+
+    The value is a published fake that only this server accepts, so this is
+    safe in a spec or CI; it is never a real Canvas token. CANVAS accepts a
+    plain token file only for a loopback site.
+    """
+    d = state_dir()
+    d.mkdir(parents=True, exist_ok=True)
+    slug = site_slug(site)
+    tok = d / f"{slug}.token"
+    fd = os.open(tok, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="ascii") as f:
+        f.write(FIXTURE_TOKEN + "\n")
+    (d / f"{slug}.expires").write_text((date.today() + timedelta(days=days)).isoformat() + "\n",
+                                      encoding="ascii")
+    return tok
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--port", type=int, default=8790)
     ap.add_argument("--print-token", action="store_true",
                     help="print the fixture token (fake; only this server accepts it) and exit")
+    ap.add_argument("--write-token", metavar="SITE", nargs="?", const="",
+                    help="write the fake token (and a 60-day .expires) where CANVAS reads it for SITE "
+                         "(default http://127.0.0.1:<port>), then exit; used by spec CANVASRO")
     args = ap.parse_args()
     if args.print_token:
         print(FIXTURE_TOKEN)
+        return 0
+    if args.write_token is not None:
+        site = args.write_token or f"http://127.0.0.1:{args.port}"
+        print(f"canvas fixture: fake token for {site} written to {write_token(site)}")
         return 0
     httpd = serve(args.port)
     print(f"canvas fixture server on http://127.0.0.1:{httpd.server_address[1]} (fake data; Ctrl+C stops)")

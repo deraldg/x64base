@@ -1,0 +1,108 @@
+{
+  "version": "1.0",
+  "name": "STUDENTS",
+  "table": "STUDENTS",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_EMPTY",
+  "logical_policy": "TF",
+  "description": "Fictional students of My Community College (one row per student). All people in this schema are fictional.",
+  "fields": [
+    {
+      "name": "SID",
+      "type": "N",
+      "length": 8,
+      "decimals": 0,
+      "required": true
+    },
+    {
+      "name": "LNAME",
+      "type": "C",
+      "length": 20
+    },
+    {
+      "name": "FNAME",
+      "type": "C",
+      "length": 15
+    },
+    {
+      "name": "DOB",
+      "type": "D"
+    },
+    {
+      "name": "GENDER",
+      "type": "C",
+      "length": 1
+    },
+    {
+      "name": "MAJOR",
+      "type": "C",
+      "length": 4
+    },
+    {
+      "name": "ENROLL_D",
+      "type": "D"
+    },
+    {
+      "name": "GPA",
+      "type": "N",
+      "length": 4,
+      "decimals": 2
+    },
+    {
+      "name": "EMAIL",
+      "type": "C",
+      "length": 40
+    }
+  ],
+  "indexes": [
+    {
+      "name": "SID",
+      "engine": "CDX",
+      "order": [
+        "SID"
+      ]
+    },
+    {
+      "name": "MAJOR",
+      "engine": "CDX",
+      "order": [
+        "MAJOR"
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "name": "students_major_majors",
+      "parent_table": "MAJORS",
+      "child_table": "STUDENTS",
+      "cardinality": "N:1",
+      "on": [
+        {
+          "parent": "MAJOR",
+          "child": "MAJOR"
+        }
+      ]
+    }
+  ],
+  "x-house": {
+    "bundle": "house.mcc",
+    "primary_key": [
+      "SID"
+    ],
+    "source": "My Community College sample (MyCommunityCollege.zip, dBase III, invented by ChatGPT about July 2025); forked as the LabTalk house schema, AIF-200",
+    "oneroster": {
+      "standard": "1EdTech OneRoster 1.2 (mapping note only; no export yet)",
+      "entity": "users",
+      "role": "student",
+      "fields": {
+        "SID": "sourcedId",
+        "FNAME": "givenName",
+        "LNAME": "familyName",
+        "EMAIL": "email",
+        "DOB": "demographics.birthDate",
+        "GENDER": "demographics.sex"
+      }
+    }
+  }
+}

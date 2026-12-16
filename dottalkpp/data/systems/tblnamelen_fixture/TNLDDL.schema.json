@@ -1,0 +1,13 @@
+{
+  "version": "1.0",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_EMPTY",
+  "logical_policy": "TF",
+  "name": "TNLDDL",
+  "table": "TNLDDL",
+  "description": "TBLNAMELEN fixture (2026-12-15): one small table for DDL CREATE DBF with a too-long target name.",
+  "fields": [
+    { "name": "CODE", "type": "C", "length": 4 }
+  ]
+}

@@ -79,7 +79,7 @@ std::vector<SubcommandInfo> collect_set_subcommands()
     add("INDEX", "SET INDEX", "routed", "cmd_SETINDEX", "index", true,
         {"SET INDEX TO <file>"});
     add("ORDER", "SET ORDER", "routed", "cmd_SETORDER", "index", true,
-        {"SET ORDER TO TAG <tag> [ASC|DESC]", "SET ORDER TO <tag>", "SET ORDER TO 0"});
+        {"SET ORDER TO TAG <tag> [ASC|DESC|ASCENDING|DESCENDING]", "SET ORDER TO <tag>", "SET ORDER TO 0"});
 
     // Public inline
     add("TALK",         "SET TALK",         "inline", "inline", "core",   true, {"SET TALK ON|OFF"});
