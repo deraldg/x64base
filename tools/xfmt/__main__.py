@@ -1,12 +1,12 @@
 # @dottalk.file v1
 # subsystem: tools
 # layer: tool
-# owns: the xfmt command line (csv-in, csv-out)
+# owns: the xfmt command line (csv-in/out, json-in/out, sqlite-in/out)
 # project: project.x64base.runtime
 # lane: data_formats
 # owner: member.derald
 # status: candidate
-# entry: python -m tools.xfmt csv-in | csv-out   (run from the clone root)
+# entry: python -m tools.xfmt csv-in | csv-out | json-in | json-out | sqlite-in | sqlite-out   (run from the clone root)
 # invoked_by: manual
 """Command line for tools.xfmt. Run from the clone root:
 
@@ -18,6 +18,10 @@
                                   [--overwrite] [--keep-staging]
     python -m tools.xfmt json-out <table.dbf> <out.json|.ndjson> [--format JSON|NDJSON]
                                   [--original-names] [--keep-staging]
+    python -m tools.xfmt sqlite-in  <db.sqlite> --source-table <t> --table <NAME> --dest <folder>
+                                    [--schema <schema.json>] [--overwrite] [--keep-staging]
+    python -m tools.xfmt sqlite-out <table.dbf> <db.sqlite> --table <t> [--replace]
+                                    [--keep-staging]
 """
 from __future__ import annotations
 
@@ -28,6 +32,7 @@ from pathlib import Path
 from .csvfmt import ConvertError, csv_in, csv_out
 from .engine import EngineError
 from .jsonfmt import json_in, json_out
+from .sqlitefmt import sqlite_in, sqlite_out
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -63,6 +68,20 @@ def main(argv: list[str] | None = None) -> int:
     d.add_argument("--original-names", action="store_true",
                    help="keys from <T>.ddl.json source_name (the source's own keys)")
     d.add_argument("--keep-staging", action="store_true")
+    e = sub.add_parser("sqlite-in", help="load one SQLite table into a new x64 table")
+    e.add_argument("source", type=Path)
+    e.add_argument("--source-table", required=True, help="the SQLite table or view to read")
+    e.add_argument("--table", required=True, help="the new x64 table's name")
+    e.add_argument("--dest", required=True, type=Path)
+    e.add_argument("--schema", type=Path, help="schema_json_v1 file instead of DDL SCHEMA FROM SQLITE")
+    e.add_argument("--overwrite", action="store_true")
+    e.add_argument("--keep-staging", action="store_true")
+    g = sub.add_parser("sqlite-out", help="write an x64 table as one table of a SQLite database")
+    g.add_argument("table", type=Path)
+    g.add_argument("out", type=Path)
+    g.add_argument("--table", dest="sqlite_table", required=True, help="the SQLite table to write")
+    g.add_argument("--replace", action="store_true", help="replace that table if it exists")
+    g.add_argument("--keep-staging", action="store_true")
     args = ap.parse_args(argv)
     try:
         if args.cmd == "csv-in":
@@ -80,9 +99,18 @@ def main(argv: list[str] | None = None) -> int:
                         args.overwrite, args.keep_staging)
             print(f"xfmt json-in: OK -- {r.rows} record(s) into {r.dest_dbf}, "
                   f"{len(r.fields)} field(s), verified against the source")
-        else:
+        elif args.cmd == "json-out":
             n = json_out(args.table, args.out, args.format, args.original_names, args.keep_staging)
             print(f"xfmt json-out: OK -- {n} record(s) to {args.out.resolve()}")
+        elif args.cmd == "sqlite-in":
+            r = sqlite_in(args.source, args.source_table, args.table, args.dest, args.schema,
+                          args.overwrite, args.keep_staging)
+            print(f"xfmt sqlite-in: OK -- {r.rows} row(s) into {r.dest_dbf}, "
+                  f"{len(r.fields)} field(s), verified against the source")
+        else:
+            n = sqlite_out(args.table, args.out, args.sqlite_table, args.replace, args.keep_staging)
+            print(f"xfmt sqlite-out: OK -- {n} row(s) to {args.out.resolve()} "
+                  f"table {args.sqlite_table}, verified")
         return 0
     except (ConvertError, EngineError) as exc:
         print(f"xfmt {args.cmd}: REFUSED -- {exc}", file=sys.stderr)
