@@ -89,7 +89,23 @@ struct CiIndex {
         }
         return std::nullopt;
     }
+    // Comma-join hardening (2026-12-16 PT, Codex review CJ10): a bare name two
+    // joined columns share is AMBIGUOUS, not unknown. find() answers nullopt for
+    // both; the accessors below use this to say which, as the projection path
+    // already does ("column 'X' is ambiguous; qualify it with a table alias").
+    bool ambiguous(std::string_view name) const {
+        const std::string upname = up(std::string(name));
+        if (by_up.count(upname)) return false;
+        auto jt = by_short.find(upname);
+        return jt != by_short.end() && jt->second == static_cast<size_t>(-1);
+    }
 };
+
+inline std::runtime_error unresolved_field_error(const CiIndex& idx, std::string_view name) {
+    if (idx.ambiguous(name))
+        return std::runtime_error("column '" + std::string(name) + "' is ambiguous; qualify it with a table alias");
+    return std::runtime_error("unknown field '" + std::string(name) + "'");
+}
 
 inline std::optional<double> tuple_recno_number(const TupleRow& row) {
     if (row.fragments.empty()) return std::nullopt;
@@ -174,7 +190,7 @@ inline dottalk::expr::RecordView make_record_view(const TupleRow& row) {
             return true;
         };
         (void)is_bare;
-        throw std::runtime_error("unknown field '" + std::string(name) + "'");
+        throw unresolved_field_error(idx, name);
     };
 
     rv.get_field_num = [row, idx](std::string_view name) -> std::optional<double> {
@@ -293,7 +309,7 @@ private:
                 require_present_cell(row, *pos, name);
                 return norm_by_collation(row.values[*pos]);
             }
-            throw std::runtime_error("unknown field '" + std::string(name) + "'");
+            throw unresolved_field_error(*idx_, name);
         };
 
         view_.get_field_num = [this](std::string_view name) -> std::optional<double> {

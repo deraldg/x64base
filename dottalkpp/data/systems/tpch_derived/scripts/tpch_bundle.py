@@ -543,6 +543,12 @@ def oracle(a, bundle: Path = BUNDLE, dbname: str = "tpch.duckdb", queries=None, 
     (proofs / "oracle_engine_transcript.txt").write_text("\n".join(raw) + "\n", encoding="utf-8")
     eng_q = {}
     got = parse(raw, eng_q)
+    if not any("; ==END" in l for l in raw):
+        # The engine stopped mid-run: the query it had started never finished, so its block is a
+        # harness ERROR too, not a refusal (Codex review 2026-12-16 PT).
+        started = [l.split("; ==", 1)[1].strip().split()[0] for l in raw if "; ==" in l]
+        if started:
+            got.pop(started[-1], None)
     status = []
     for l in raw:   # the SET echo and SET PARALLEL STATUS repeat lines; keep each once, drop the usage hint
         if "SET PARALLEL:" in l:
@@ -591,7 +597,7 @@ def oracle(a, bundle: Path = BUNDLE, dbname: str = "tpch.duckdb", queries=None, 
              for t in settings if qid in session[t][0]]
         return f"; in-session {', '.join(parts)}" if parts else ""
 
-    report, npass, nfail, ngap, nempty = [], 0, 0, 0, 0
+    report, npass, nfail, ngap, nempty, nerror = [], 0, 0, 0, 0, 0
     duck_s = {t: 0.0 for t in settings}
     report.append(f"CORES: this machine has {os.cpu_count()} logical CPU(s).")
     report.append(f"ENGINE: {'; '.join(status) or 'SET PARALLEL status not reported'} (asked: SET PARALLEL "
@@ -620,7 +626,15 @@ def oracle(a, bundle: Path = BUNDLE, dbname: str = "tpch.duckdb", queries=None, 
             ngap += 1
             report.append(f"GAP  {qid} {title} (held, not sent to the engine: {expect[5:].strip()})")
             continue
-        have = got.get(qid, "refused: missing from transcript")
+        have = got.get(qid)
+        if have is None:
+            # Harness error (Codex review 2026-12-16 PT): the engine stopped (crash, kill, timeout)
+            # before answering. That is not a refusal (GAP) and not a wrong answer (FAIL); it is
+            # its own category so a broken run never reads as a capability gap.
+            nerror += 1
+            report.append(f"ERROR {qid} {title}: missing from transcript (the engine stopped before "
+                          f"answering; a harness error, not a GAP)")
+            continue
         timing = "".join(f"; duckdb{'' if t == 'default' else f' threads={t}'} {dq[t] * 1000:.0f} ms" for t in settings) \
             + (f"; engine {per_query[qid] * 1000:.0f} ms" if qid in per_query else "")
         if isinstance(have, str):
@@ -655,7 +669,7 @@ def oracle(a, bundle: Path = BUNDLE, dbname: str = "tpch.duckdb", queries=None, 
         started = [l.split("; ==", 1)[1].strip().split()[0] for l in raw if "; ==" in l]
         report.append("NOTE: the engine run stopped before its last query"
                       + (f" (last query started: {started[-1]})" if started else "")
-                      + "; every later query reads 'missing from transcript'.")
+                      + "; every later query is a harness ERROR (missing from transcript).")
     if differ:
         report.append(f"NOTE: DuckDB returned different rows under different thread settings for {', '.join(differ)} "
                       f"(ties at a LIMIT cut); each was graded against the '{settings[0]}' run.")
@@ -696,14 +710,16 @@ def oracle(a, bundle: Path = BUNDLE, dbname: str = "tpch.duckdb", queries=None, 
                       + ", ".join(f"{q} {v:.2f} s" for q, v in slow)
                       + f"; all {len(per_query)} timed queries sum to {sum(per_query.values()):.1f} s")
     report.append(f"TOTAL {npass} pass, {nfail} fail, {ngap} gap of {len(qs)}"
-                  f"{f' ({nempty} of the passes empty on both sides)' if nempty else ''}; correctness "
+                  f"{f' ({nempty} of the passes empty on both sides)' if nempty else ''}"
+                  f"{f'; {nerror} harness error(s), run INCOMPLETE' if nerror else ''}; correctness "
                   f"{'PASS' if nfail == 0 else 'FAIL'}; engine run (open + {len(qs)} queries) {engine_s:.1f} s; "
                   + "; ".join(f"duckdb{'' if t == 'default' else f' threads={t}'} {duck_s[t]:.1f} s" for t in settings)
                   + f" (each includes {len(qs)} CLI starts)")
     text = "\n".join(report)
     (proofs / "oracle_report.txt").write_text(text + "\n", encoding="utf-8")
     print(text)
-    return 0 if nfail == 0 else 1
+    # Exit 1 on any FAIL (as before); 2 when nothing failed but the run is incomplete.
+    return 1 if nfail else (2 if nerror else 0)
 
 
 def main() -> int:

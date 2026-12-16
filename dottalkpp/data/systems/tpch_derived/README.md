@@ -43,6 +43,11 @@ compared as multisets, with dates as YYYYMMDD and numbers within a cent.
   with the engine's own refusal, measured (the last line it printed that is not progress). For
   rounds 1 and 2 the hand-written list followed it as `[expected (2026-12-10): ...]`; from round 2
   (2026-12-11) that tag is no longer printed, as ruled.
+- **ERROR** (2026-12-16 PT, after Codex's review): the engine stopped (crash, kill, timeout)
+  before it answered the query, so it is missing from the transcript. That is a harness error,
+  not a refusal and not a wrong answer, and it is counted apart: the TOTAL line adds
+  `N harness error(s), run INCOMPLETE` and the oracle exits 2 (1 still means a FAIL). Before,
+  the query the engine died in read as a GAP and later ones as FAIL or GAP.
 - The `REFUSED (in-session)` line (same round) adds up the in-session time spent in refused
   queries and gives the mean refusal latency and the slowest refusals. A refusal should cost
   milliseconds; one that costs seconds ran work it then threw away.

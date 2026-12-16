@@ -383,6 +383,20 @@ still apply and the full WHERE decides every row. Spec SQLSEL_COMMA_JOIN.
 Known cost: a refusal that needs a WITH result's columns (TPC-DS Q78,
 Q64, Q71) still runs the body first.
 
+**One text-equality rule** (2026-12-16 PT, owner card "Follow SET CASE
+everywhere", found while hardening comma joins after Codex's review). Every
+SQLSEL equality compares text trimmed and, unless SET CASE ON, case-folded,
+as `Cmp::eval` in WHERE always did (the ODBC core folds always). Before,
+`value_equal` (two-table JOIN ON, GROUP BY, DISTINCT, set operations, the
+correlated IN walk) and the hash keys built for it (`join_scan_keys`,
+`tuple_row_key`, `in_probe_key`) compared exactly, so the same `ON a.K =
+b.K` kept 'abc' = 'ABC' with three tables and dropped it with two. They now
+go through `sql_text_folds` / `sql_text_key`. Ordering (`value_less`) is
+unchanged. An unqualified name two joined columns share is refused as
+ambiguous (`CiIndex::ambiguous`) instead of "unknown field". Spec
+SQLSEL_COMMA_EDGES; SQLSEL_JOIN_EDGES runs its exact-case arms (JE4) under
+SET CASE ON.
+
 **Seek or hash** (re-profile round, 2026-12-11). In the two-table
 `execute_join`, the CDX seek per outer row (`index_candidate`) is dropped
 when the inner side has pushed-down filters (`right_filters`) and the outer
@@ -662,6 +676,12 @@ SQLite.
 **Joins over relations** (2026-12-11). `SQLSEL_DERIVED` (14 row sets) and
 `SQLSEL_COMMA_JOIN` (12 row sets, an intentional cross product, a WHERE
 refused before its WITH body runs) are explicit-run in the same style.
+`SQLSEL_COMMA_EDGES` (16 row sets, 2026-12-16) pins one text equality
+written four ways (comma, two-table INNER JOIN, a WHERE no join can use, a
+three-table chain) giving the same rows under SET CASE OFF and ON, GROUP BY
+and DISTINCT folding case, NULL and duplicate keys, an empty table, a
+self-join, a composite key, an OR kept as a filter, `*` and `alias.*`, and
+two refusals (ambiguous column, duplicate alias).
 `SQLSEL_SUBQUERY_FILTER` (16 row sets, 2026-12-11) pins the literal
 rewrite: IN and NOT IN with numbers, text, dates, empty answers and NULLs,
 scalar values in comparisons and arithmetic, the NULL scalar, a correlated

@@ -1,0 +1,219 @@
+; ============================================================================
+; sqlsel_comma_edges_regression.dts
+; Comma-join hardening (2026-12-16 PT) after Codex's review "TPC-DS-derived
+; gaps, round 1"; owner card 2026-12-16 PT "Follow SET CASE everywhere".
+;
+; Status: CANDIDATE / explicit-run. Owner: member.derald.
+;   authored_by: member.ai.claude (2026-12-16).
+;
+; WHAT IT PINS (each SQLSEL row set compared in order with an in-run SQLite
+; oracle over the same tables). The rule Codex stated: an optimization must
+; never change the rows. So one text equality, written four ways (comma join,
+; explicit INNER JOIN, a WHERE the join cannot use, and a third table), gives
+; the SAME rows: under the default SET CASE OFF 'abc' = 'ABC' = 'Abc'
+; (SQLite: COLLATE NOCASE); under SET CASE ON the comparison is exact (plain
+; SQLite). Before this spec a two-table JOIN ON compared exactly while WHERE
+; and three-table joins folded case. GROUP BY and DISTINCT follow the same
+; rule. Also: NULL keys never match, duplicate keys multiply, an empty table
+; gives no rows, a self-join, a composite key, an OR holding the equality
+; (kept as a filter, not a join key), SELECT * column order and alias.*.
+; Two refusals: an unqualified column two tables share (now named ambiguous,
+; it used to read "unknown field") and duplicate aliases; the session answers
+; the next statement after both. Disposable SANDBOX tables; mints no catalog
+; row. (SQLite text differs only to say COLLATE NOCASE.)
+; ============================================================================
+
+SET ECHO OFF
+STOP_ON_ERROR OFF
+
+SET PATH DBF dbf/sandbox
+SET PATH INDEXES indexes/sandbox
+SET PATH LMDB lmdb/sandbox
+
+WORKSPACE CLOSE
+CLOSE ALL
+SET CASE OFF
+ERASE TABLE CE_A CONFIRM
+ERASE TABLE CE_B CONFIRM
+ERASE TABLE CE_C CONFIRM
+ERASE TABLE CE_E CONFIRM
+
+CREATE X64 CE_A (K C(6), N N(4,0) NULL, V N(4,0))
+CLOSE
+CREATE X64 CE_B (K C(6), N N(4,0) NULL, W N(4,0))
+CLOSE
+CREATE X64 CE_C (Q N(4,0))
+CLOSE
+CREATE X64 CE_E (K C(6), N N(4,0) NULL, Z N(4,0))
+CLOSE
+SELECT 1
+USE CE_A
+SELECT 2
+USE CE_B
+SELECT 3
+USE CE_C
+SELECT 4
+USE CE_E
+SELECT 1
+SQLSEL INSERT INTO CE_A (K,N,V) VALUES ('abc',1,10),('ABC',2,20),('x',NULL,30),('ab',3,40),('dup',5,50)
+SQLSEL INSERT INTO CE_B (K,N,W) VALUES ('abc',1,100),('Abc',2,200),('y',NULL,300),('abcd',3,400),('dup',5,500),('DUP',5,501)
+SQLSEL INSERT INTO CE_C (Q) VALUES (7)
+
+* CE-S01: comma join on a text key (SET CASE OFF: case folds)
+FORMULA "CE-S01-BEGIN"
+SQLSEL SELECT a.V, b.W FROM CE_A a, CE_B b WHERE a.K = b.K ORDER BY a.V, b.W
+FORMULA "CE-S01-END"
+
+* CE-S02: the same equality as an explicit two-table INNER JOIN
+FORMULA "CE-S02-BEGIN"
+SQLSEL SELECT a.V, b.W FROM CE_A a INNER JOIN CE_B b ON a.K = b.K ORDER BY a.V, b.W
+FORMULA "CE-S02-END"
+
+* CE-S03: the same equality where no join can use it (inside an OR), so only the WHERE decides
+FORMULA "CE-S03-BEGIN"
+SQLSEL SELECT a.V, b.W FROM CE_A a, CE_B b WHERE (a.K = b.K OR 1 = 0) ORDER BY a.V, b.W
+FORMULA "CE-S03-END"
+
+* CE-S04: the same equality with a third table in the join chain
+FORMULA "CE-S04-BEGIN"
+SQLSEL SELECT a.V, b.W FROM CE_A a INNER JOIN CE_B b ON a.K = b.K CROSS JOIN CE_C c ORDER BY a.V, b.W
+FORMULA "CE-S04-END"
+
+* CE-S05: GROUP BY a text key folds case too (count and sum only; which spelling is shown is not pinned)
+FORMULA "CE-S05-BEGIN"
+SQLSEL SELECT COUNT(*) AS N, SUM(W) AS S FROM CE_B GROUP BY K ORDER BY S, N
+FORMULA "CE-S05-END"
+
+* CE-S06: DISTINCT folds case
+FORMULA "CE-S06-BEGIN"
+SQLSEL SELECT COUNT(*) AS N FROM (SELECT DISTINCT K FROM CE_B) AS d
+FORMULA "CE-S06-END"
+
+* CE-S07: NULL keys never match; duplicate keys multiply
+FORMULA "CE-S07-BEGIN"
+SQLSEL SELECT a.V, b.W FROM CE_A a, CE_B b WHERE a.N = b.N ORDER BY a.V, b.W
+FORMULA "CE-S07-END"
+
+* CE-S08: composite key (two equalities between the same two tables)
+FORMULA "CE-S08-BEGIN"
+SQLSEL SELECT a.V, b.W FROM CE_A a, CE_B b WHERE a.N = b.N AND a.K = b.K ORDER BY a.V, b.W
+FORMULA "CE-S08-END"
+
+* CE-S09: an OR that holds the equality stays a filter: rows with V = 30 pair with every b
+FORMULA "CE-S09-BEGIN"
+SQLSEL SELECT a.V, b.W FROM CE_A a, CE_B b WHERE a.N = b.N OR a.V = 30 ORDER BY a.V, b.W
+FORMULA "CE-S09-END"
+
+* CE-S10: an empty table joins to no rows
+FORMULA "CE-S10-BEGIN"
+SQLSEL SELECT COUNT(*) FROM CE_A a, CE_E e WHERE a.N = e.N
+FORMULA "CE-S10-END"
+
+* CE-S11: self-join with distinct aliases
+FORMULA "CE-S11-BEGIN"
+SQLSEL SELECT x.V, y.V FROM CE_A x, CE_A y WHERE x.N = y.N ORDER BY x.V, y.V
+FORMULA "CE-S11-END"
+
+* CE-S12: SELECT * keeps FROM order then field order
+FORMULA "CE-S12-BEGIN"
+SQLSEL SELECT * FROM CE_A a, CE_B b WHERE a.N = b.N AND a.N = 2
+FORMULA "CE-S12-END"
+
+* CE-S13: alias.* beside a column
+FORMULA "CE-S13-BEGIN"
+SQLSEL SELECT b.*, a.V FROM CE_A a, CE_B b WHERE a.N = b.N AND a.N = 1
+FORMULA "CE-S13-END"
+
+* CE-R01: an unqualified column two tables share is refused as ambiguous
+FORMULA "CE-R01-BEGIN"
+SQLSEL SELECT V, W FROM CE_A, CE_B WHERE N = 1
+FORMULA "CE-R01-END"
+
+* CE-R02: duplicate aliases are refused
+FORMULA "CE-R02-BEGIN"
+SQLSEL SELECT x.V FROM CE_A x, CE_B x WHERE x.N = 1
+FORMULA "CE-R02-END"
+
+* CE-S14: the session still answers after both refusals
+FORMULA "CE-S14-BEGIN"
+SQLSEL SELECT COUNT(*) FROM CE_A
+FORMULA "CE-S14-END"
+
+* CE-S15: SET CASE ON makes text equality exact, in the comma join and the two-table join alike
+SET CASE ON
+FORMULA "CE-S15-BEGIN"
+SQLSEL SELECT a.V, b.W FROM CE_A a, CE_B b WHERE a.K = b.K ORDER BY a.V, b.W
+FORMULA "CE-S15-END"
+FORMULA "CE-S16-BEGIN"
+SQLSEL SELECT a.V, b.W FROM CE_A a INNER JOIN CE_B b ON a.K = b.K ORDER BY a.V, b.W
+FORMULA "CE-S16-END"
+SET CASE OFF
+
+FORMULA "CE-ORACLE-BEGIN"
+SQLITE OPEN :memory:
+SQLITE EXEC CREATE TABLE CE_A (K TEXT, N INTEGER, V INTEGER);
+SQLITE EXEC CREATE TABLE CE_B (K TEXT, N INTEGER, W INTEGER);
+SQLITE EXEC CREATE TABLE CE_C (Q INTEGER);
+SQLITE EXEC CREATE TABLE CE_E (K TEXT, N INTEGER, Z INTEGER);
+SQLITE EXEC INSERT INTO CE_A VALUES ('abc',1,10),('ABC',2,20),('x',NULL,30),('ab',3,40),('dup',5,50);
+SQLITE EXEC INSERT INTO CE_B VALUES ('abc',1,100),('Abc',2,200),('y',NULL,300),('abcd',3,400),('dup',5,500),('DUP',5,501);
+SQLITE EXEC INSERT INTO CE_C VALUES (7);
+
+FORMULA "CE-O01-BEGIN"
+SQLITE SELECT SELECT a.V, b.W FROM CE_A a, CE_B b WHERE a.K = b.K COLLATE NOCASE ORDER BY a.V, b.W;
+FORMULA "CE-O01-END"
+
+FORMULA "CE-O05-BEGIN"
+SQLITE SELECT SELECT COUNT(*) AS N, SUM(W) AS S FROM CE_B GROUP BY K COLLATE NOCASE ORDER BY S, N;
+FORMULA "CE-O05-END"
+
+FORMULA "CE-O06-BEGIN"
+SQLITE SELECT SELECT COUNT(*) AS N FROM (SELECT DISTINCT K COLLATE NOCASE FROM CE_B) AS d;
+FORMULA "CE-O06-END"
+
+FORMULA "CE-O07-BEGIN"
+SQLITE SELECT SELECT a.V, b.W FROM CE_A a, CE_B b WHERE a.N = b.N ORDER BY a.V, b.W;
+FORMULA "CE-O07-END"
+
+FORMULA "CE-O08-BEGIN"
+SQLITE SELECT SELECT a.V, b.W FROM CE_A a, CE_B b WHERE a.N = b.N AND a.K = b.K COLLATE NOCASE ORDER BY a.V, b.W;
+FORMULA "CE-O08-END"
+
+FORMULA "CE-O09-BEGIN"
+SQLITE SELECT SELECT a.V, b.W FROM CE_A a, CE_B b WHERE a.N = b.N OR a.V = 30 ORDER BY a.V, b.W;
+FORMULA "CE-O09-END"
+
+FORMULA "CE-O10-BEGIN"
+SQLITE SELECT SELECT COUNT(*) FROM CE_A a, CE_E e WHERE a.N = e.N;
+FORMULA "CE-O10-END"
+
+FORMULA "CE-O11-BEGIN"
+SQLITE SELECT SELECT x.V, y.V FROM CE_A x, CE_A y WHERE x.N = y.N ORDER BY x.V, y.V;
+FORMULA "CE-O11-END"
+
+FORMULA "CE-O12-BEGIN"
+SQLITE SELECT SELECT * FROM CE_A a, CE_B b WHERE a.N = b.N AND a.N = 2;
+FORMULA "CE-O12-END"
+
+FORMULA "CE-O13-BEGIN"
+SQLITE SELECT SELECT b.*, a.V FROM CE_A a, CE_B b WHERE a.N = b.N AND a.N = 1;
+FORMULA "CE-O13-END"
+
+FORMULA "CE-O14-BEGIN"
+SQLITE SELECT SELECT COUNT(*) FROM CE_A;
+FORMULA "CE-O14-END"
+
+FORMULA "CE-O15-BEGIN"
+SQLITE SELECT SELECT a.V, b.W FROM CE_A a, CE_B b WHERE a.K = b.K ORDER BY a.V, b.W;
+FORMULA "CE-O15-END"
+
+SQLITE CLOSE
+FORMULA "CE-ORACLE-END"
+
+WORKSPACE CLOSE
+CLOSE ALL
+ERASE TABLE CE_A CONFIRM
+ERASE TABLE CE_B CONFIRM
+ERASE TABLE CE_C CONFIRM
+ERASE TABLE CE_E CONFIRM
+FORMULA "CE-END"
