@@ -1,0 +1,17 @@
+{
+  "version": "1.0",
+  "name": "JSON_ROWS",
+  "table": "JRT",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_NULL",
+  "logical_policy": "TF",
+  "fields": [
+    {"name": "CUSTOMER_ID", "type": "N", "length": 4, "decimals": 0, "source_name": "Customer ID"},
+    {"name": "CUSTOMER_NAME", "type": "C", "length": 20, "source_name": "Customer Name"},
+    {"name": "NOTES", "type": "M", "source_name": "Notes"},
+    {"name": "AMT", "type": "N", "length": 8, "decimals": 2, "nullable": true, "source_name": "Amt"},
+    {"name": "OK", "type": "L", "source_name": "Ok"},
+    {"name": "BORN", "type": "D", "source_name": "Born"}
+  ]
+}

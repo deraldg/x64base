@@ -82,6 +82,7 @@ F-l  NEW. Phase 0 gates (must pass on a live build before M1 starts):
 | pydottalk memo write | NOT possible (set() stages into the 8-byte id slot) | src/xbase/record_view.cpp DbArea::set |
 | DDL SEED CSV provenance | 2026-12-16 PT, PR 291: schema field source_name -> <T>.ddl.json; SEED CSV source_bytes/source_sha256 -> OK lines and <T>.load.json; fixed SEED CSV memo attach and its false OK; spec DDL_SEED_CSV | src/cli/cmd_ddl.cpp, src/security/token_crypto.cpp |
 | tools/xfmt csv-in / csv-out (M1) | built 2026-12-15 PT (PR 290) on engine commands; refit 2026-12-16 onto DDL CREATE ... SEED CSV ... EMIT SIDECARS, FMTMAP/FMTSRC retired; publish after verify; CSV equivalence rule v1 in tools/xfmt/README.md; self-check XF_T1..T9 9/9 on Linux | tools/xfmt/ |
+| JSON / NDJSON rows (M2) | 2026-12-16 PT: IMPORTSQL FILE ... FORMAT JSON|NDJSON (second row reader into the same pass one and writer; SAX keeps number text), DDL SEED JSON|NDJSON, EXPORT JSON|NDJSON (block reads, memo text, blank left out); spec JSON_ROWS; tools/xfmt json-in/json-out, JSON equivalence rule v1, XJ_T1..T7 | src/cli/cmd_importsql.cpp, cmd_ddl.cpp, cmd_export.cpp; tools/xfmt/jsonfmt.py |
 | GEDCOM, vCard, GeoJSON, XLSX, Parquet, shapefile | none in the tree | grep over .cpp/.hpp/.py |
 
 Findings recorded while building M0 (not fixed; candidates for their own small lane):
@@ -118,7 +119,7 @@ way found two SEED CSV defects (no memo attach; OK printed after a failed import
 | M0 | F-f EXPORT ... MEMO TEXT (DONE, PR 286); F-j strict pydottalk memo read | spec green on Linux and Windows |
 | Phase 0 | gates G1-G3 (F-l); tools/xfmt skeleton (DONE) | G1-G3 measured on a live build |
 | M1 | CSV with memo text, both directions (BUILT PR 290; DDL refit 2026-12-16; TSV later) | fixture: long names (over 10, 128, 192/256 bytes), UTF-8, quotes, LF and CRLF, blank and unreadable memos, payloads around 64 KiB; publish-after-verify (F-i) |
-| M2 | JSON / NDJSON on the M1 fixture | written equivalence rule (F-d) passes both ways |
+| M2 | JSON / NDJSON (BUILT 2026-12-16 in the engine: IMPORTSQL FORMAT, DDL SEED, EXPORT; xfmt json-in/out). Gap: a JSON array is parsed whole (SAX into text cells); NDJSON is per line | written equivalence rule (F-d) passes both ways |
 | M3..M6 | SQLite, GeoJSON, vCard, GEDCOM 5.5.1, one milestone each | each with its own written rule |
 | later | the long list (XLSX, ODS, XML family, GPX/KML, GeoPackage, Parquet/Arrow, finance, library, health, logs, legacy) | not scheduled; Shapefile and GDAL excluded for now (F-c) |
 

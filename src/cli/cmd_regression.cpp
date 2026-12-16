@@ -268,6 +268,7 @@ enum class RegressionValidator {
     ExportMemoTextV1,    // 2026-12-15 EXPORT ... MEMO TEXT (opt-in memo text, default unchanged)
     ImportsqlCsvQuotedV1, // 2026-12-15 IMPORTSQL DELIM COMMA quoted CSV + memo text stored
     DdlSeedCsvV1,         // 2026-12-16 DDL SEED CSV memo attach, honest failure, source_name, source sha256
+    JsonRowsV1,           // 2026-12-16 IMPORTSQL/DDL SEED/EXPORT JSON and NDJSON rows (AIF-206 M2)
     CnxVdiskV1,          // 2026-12-08 DEV-43 F7: CNX on the vdisk
     CnxAddtagV1,         // 2026-12-08 DEV-43 F8: ADDTAG on a built container
     CnxSeekV1,           // 2026-12-08 DEV-43 s9: keyed SEEK/INDEXSEEK under CNX
@@ -419,7 +420,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 167> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 168> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -1710,6 +1711,15 @@ constexpr std::array<RegressionSpec, 167> kRegressionSpecs{{
         false,
         RegressionValidator::DdlSeedCsvV1,
         false   // DDL and IMPORTSQL report on std::cout; markers are ? lines
+    },
+    {
+        "JSON_ROWS",
+        "json_rows_regression.dts",
+        "JSON AND NDJSON ROWS IN AND OUT THROUGH THE ENGINE'S OWN COMMANDS (2026-12-16 PT, AIF-206 data formats lane M2; owner card 'Engine EXPORT/IMPORT JSON'). IMPORTSQL FILE ... FORMAT JSON|NDJSON reads flat JSON objects (RFC 8259; NDJSON per JSON Lines, one object per line, blank lines skipped) through a second row reader into the same pass one and the same row writer as a delimited file, so every gate (field store, constraints, primary-key policy, all or nothing) applies unchanged; nlohmann's SAX parser keeps each number's source text. A key matches the field named like the key normalized as a CSV header (Customer Name -> CUSTOMER_NAME). Refused, not converted: an unknown key (IMPORT skips an unknown CSV column silently; JSON does not), a nested object or array, a value of the wrong JSON type for its field (string for C M D T, number for N F I B Y, true/false for L), and null into a field not declared NULL. null is NULL; a missing key is blank. DDL CREATE ... SEED JSON|NDJSON loads through it with the sidecars, source_bytes and source_sha256 SEED CSV has. EXPORT ... JSON|NDJSON writes one object per row through the block reader (cli::bulk::RowSource), keys = field names, memos always as text (strict reader), NULL as null, and a blank number/date/logical left out so it round-trips as blank. JsonRowsV1 grades ten true markers and four blocks by required lines: JR-T1 SEED NDJSON loads 3 rows with the fixture's bytes and SHA-256 (DATA/json_rows/*.ndjson are -text); JR_T2..T10 field values (key mapping, escaped line break in a memo, 12.50, null -> NULL, true/false, ISO date, missing keys blank, the u00e9 and quote escapes decoded); JR-T11 and JR-T12 re-seed the table's own EXPORT NDJSON and EXPORT JSON and pin those files' SHA-256 (byte-exact output); JR-T13 four refusals, each removing its table; JR_T14 nothing left behind. Disposable SANDBOX tables in dbf/sandbox/jsonrows removed with ERASE DIR at both ends; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::JsonRowsV1,
+        false   // IMPORTSQL, DDL and EXPORT counts are std::cout / cmdout lines; markers are ? lines
     },
     {
         "CNX_VDISK",
@@ -8259,6 +8269,58 @@ bool validate_ddl_seed_csv(const std::string& transcript)
     return true;
 }
 
+bool validate_json_rows(const std::string& transcript)
+{
+    static constexpr std::array<const char*, 4> kT1 = {{
+        "IMPORT: OK",
+        "seeded_rows = 3",
+        "source_bytes = 262",
+        "source_sha256 = 2a485130c92ed8715072a158348cbccd2637545af45d6c089d48e5cc674754ea"
+    }};
+    static constexpr std::array<const char*, 4> kT11 = {{
+        "IMPORT: OK",
+        "seeded_rows = 3",
+        "source_bytes = 253",
+        "source_sha256 = 40a96c5a43714fc91df1f8053738900d595cf9aa8195ca9e057f0d00b2ab61e7"
+    }};
+    static constexpr std::array<const char*, 4> kT12 = {{
+        "IMPORT: OK",
+        "seeded_rows = 3",
+        "source_bytes = 259",
+        "source_sha256 = 54a7efbb2ff93215a317ac46076468fa91ff3a6b4a951e009d2ce7325e23a639"
+    }};
+    static constexpr std::array<const char*, 5> kT13 = {{
+        "line 1: key 'Nope' matches no field of the table. Nothing was imported.",
+        "line 1: key 'Customer ID' holds a string, which a N field (CUSTOMER_ID) does not take. Nothing was imported.",
+        "line 1: a nested object is not supported (flat records only). Nothing was imported.",
+        "BORN (1 NULL cell): NULL cannot be stored in a field not declared NULL. Nothing was imported.",
+        "DDL CREATE DBF: SEED NDJSON import did not finish (IMPORT: OK not reached); the new table was removed."
+    }};
+    static constexpr std::array<const char*, 10> kMarkers = {{
+        "JR_T2_three_rows",
+        "JR_T3_key_to_field",
+        "JR_T4_escaped_line_break",
+        "JR_T5_decimal_kept",
+        "JR_T8_iso_date",
+        "JR_T6_null_is_null",
+        "JR_T7_booleans",
+        "JR_T10_unicode_and_quote",
+        "JR_T9_missing_keys_blank",
+        "JR_T14_refused_left_nothing"
+    }};
+    if (!validate_true_marker_contract(transcript, "JSON_ROWS", "JR_", kMarkers) ||
+        !require_lines_in_transcript_block(transcript, "JSON_ROWS", "JR-T1", kT1) ||
+        !require_lines_in_transcript_block(transcript, "JSON_ROWS", "JR-T11", kT11) ||
+        !require_lines_in_transcript_block(transcript, "JSON_ROWS", "JR-T12", kT12) ||
+        !require_lines_in_transcript_block(transcript, "JSON_ROWS", "JR-T13", kT13)) {
+        return false;
+    }
+    std::cout << "JSON_ROWS: PASS -- SEED NDJSON/JSON load flat objects through IMPORTSQL's "
+                 "gates, EXPORT NDJSON/JSON writes byte-exact output that re-seeds, and four "
+                 "kinds of bad input are refused (4 blocks, 10 markers).\n";
+    return true;
+}
+
 bool validate_export_memo_text(const std::string& transcript)
 {
     static constexpr std::array<const char*, 1> kT5 = {{
@@ -10038,6 +10100,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_importsql_csv_quoted(transcript);
         case RegressionValidator::DdlSeedCsvV1:
             return validate_ddl_seed_csv(transcript);
+        case RegressionValidator::JsonRowsV1:
+            return validate_json_rows(transcript);
         case RegressionValidator::CnxVdiskV1:
             return validate_cnx_vdisk(transcript);
         case RegressionValidator::CnxAddtagV1:
