@@ -1333,7 +1333,14 @@ X64_ODBC_API SQLColAttributeW(SQLHSTMT id, SQLUSMALLINT column, SQLUSMALLINT fie
         case SQL_DESC_LABEL:
             if (column<=h.labels.size() && !h.labels[column-1].empty()) return put_text(widen(h.labels[column-1]));
             return put_text(result_label(c));
-        case SQL_DESC_BASE_COLUMN_NAME: return put_text(widen(c.field.empty() ? c.name : c.field));
+        // The field the column copies, even under an AS alias (owner 2026-12-15:
+        // it used to return the alias). TupleColumn.source is the origin the SQL
+        // core records (AIF-201 U5b); a column with none (an expression) keeps
+        // the old answer. BASE_TABLE_NAME stays one-table only (WM-11).
+        case SQL_DESC_BASE_COLUMN_NAME: {
+            if (const auto* origin=dottalk::column_source(c.source)) return put_text(widen(origin->field));
+            return put_text(widen(c.field.empty() ? c.name : c.field));
+        }
         case SQL_DESC_TABLE_NAME: case SQL_DESC_BASE_TABLE_NAME: return put_text(widen(base_table(h,column)));
         case SQL_DESC_SCHEMA_NAME: case SQL_DESC_CATALOG_NAME: return put_text(u"");
         case SQL_DESC_TYPE_NAME: case SQL_DESC_LOCAL_TYPE_NAME: return put_text(f.type_name);
