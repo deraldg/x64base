@@ -301,6 +301,9 @@ if (NOT DOTTALK_COMPONENT_EXTERNAL)
     "${CMAKE_SOURCE_DIR}/src/cli/lms/lms_core.cpp"
     "${CMAKE_SOURCE_DIR}/src/cli/cmd_m365.cpp"
     "${CMAKE_SOURCE_DIR}/src/cli/cmd_canvas.cpp"
+    "${CMAKE_SOURCE_DIR}/src/cli/cmd_odbc.cpp"
+    "${CMAKE_SOURCE_DIR}/src/odbc_client/odbc_client_live.cpp"
+    "${CMAKE_SOURCE_DIR}/src/odbc_client/odbc_client_text.cpp"
     "${CMAKE_SOURCE_DIR}/src/cli/cmd_zip.cpp"
     "${CMAKE_SOURCE_DIR}/src/cli/sys_ftp.cpp"
     "${CMAKE_SOURCE_DIR}/src/cli/sys_ssh.cpp"
@@ -479,6 +482,13 @@ target_link_libraries(dottalkpp PRIVATE unofficial::lmdb::lmdb)
 # -> DOTTALK_HAVE_CURL; not found -> the network verbs say "no HTTP support".
 include("${CMAKE_SOURCE_DIR}/cmake/X64baseHttpClient.cmake")
 x64base_link_http_client(dottalkpp)
+# AIF-205 C0 (rulings OC-a..OC-l): the ODBC command reads other
+# databases through the driver manager -- odbc32 on Windows, unixODBC
+# elsewhere when found (DOTTALK_HAVE_ODBC); without one, ODBC says so.
+include("${CMAKE_SOURCE_DIR}/cmake/X64baseOdbcClient.cmake")
+if (DOTTALK_COMPONENT_EXTERNAL)
+  x64base_link_odbc_client(dottalkpp)
+endif()
 if (WIN32)
   # AIF-197: MOODLE stores its token with DPAPI (CryptProtectData).
   target_link_libraries(dottalkpp PRIVATE crypt32)
@@ -769,6 +779,20 @@ if (BUILD_TESTING)
   target_compile_features(dottalkpp_http_client_test PRIVATE cxx_std_17)
   x64base_link_http_client(dottalkpp_http_client_test)
   add_test(NAME dottalkpp_http_client_test COMMAND dottalkpp_http_client_test)
+  # AIF-205 C0: the ODBC client adapter. Portable checks always; live checks
+  # against a copy of the tracked Chinook.db when a driver manager is linked
+  # and a "SQLite3" ODBC driver is installed (SKIPPED otherwise).
+  if (DOTTALK_COMPONENT_EXTERNAL)
+    add_executable(dottalkpp_odbc_client_test
+      ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_odbc_client.cpp
+      ${CMAKE_CURRENT_SOURCE_DIR}/odbc_client/odbc_client_text.cpp
+      ${CMAKE_CURRENT_SOURCE_DIR}/odbc_client/odbc_client_live.cpp)
+    target_include_directories(dottalkpp_odbc_client_test PRIVATE ${CMAKE_SOURCE_DIR}/include)
+    target_compile_features(dottalkpp_odbc_client_test PRIVATE cxx_std_17)
+    x64base_link_odbc_client(dottalkpp_odbc_client_test)
+    add_test(NAME dottalkpp_odbc_client_test
+             COMMAND dottalkpp_odbc_client_test ${CMAKE_SOURCE_DIR}/dottalkpp/data/systems/chinook/sqlite/Chinook.db)
+  endif()
   # AIF-199 S1: offline checks of the M365 sign-in helper (no network, msal mocked;
   # the cache tests skip when msal-extensions is not installed).
   if (DOTTALK_COMPONENT_EXTERNAL)

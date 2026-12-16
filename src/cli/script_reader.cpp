@@ -46,7 +46,7 @@ static bool leading_command_is_sqlite(const std::string& s)
         ch = static_cast<char>(std::toupper(static_cast<unsigned char>(ch)));
     }
 
-    return first == "SQLITE";
+    return first == "SQLITE" || first == "ODBC";   // ODBC QUERY: SQL text, as SQLITE
 }
 
 static std::string strip_hash_comment(const std::string& s)
