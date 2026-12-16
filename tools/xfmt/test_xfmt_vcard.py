@@ -24,9 +24,10 @@ The source fixtures are read from dottalkpp/data/vcard_rows/.
   XV_T3  vcard-out 4.0, then vcard-in of that file: same cards (FN, N parts)
   XV_T4  vcard-out 3.0, then vcard-in of that file: same cards
   XV_T5  a 3.0 card with no FN is refused; neither table is published
-  XV_T6  an FN longer than CARD.FN (80) does not match the source; neither
-         table is published (the engine stores it cut short; the checker
-         is what refuses)
+  XV_T6  an FN longer than CARD.FN (80): neither table is published. With
+         PR 310 the engine refuses the load (line, column, field FN); on an
+         engine before it, the stored value is cut short and the checker
+         refuses. Either way the message names field FN.
   XV_T7  a second vcard-in onto the same names is refused without
          --overwrite and succeeds with it
   XV_T8  vcard-out of the CARD table (not a property table) is refused and

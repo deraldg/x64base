@@ -227,7 +227,8 @@ A stored property equals the source property when:
 5. **The CARD row** holds the first UID, FN, TITLE and BDAY values, the five N components
    (unescaped) and the non-empty ORG components joined with "; ". A C field compares without
    trailing spaces; a value longer than its field does not match, so the tables are not
-   published (the engine stores it cut short without a message: see the lane doc).
+   published. Since PR 310 the engine refuses such a load itself (owner ruling "refuse");
+   before it, the engine stored the value cut short and only this check caught it.
 
 ## CSV equivalence rule (F-d), version 1
 
