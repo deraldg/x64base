@@ -131,8 +131,15 @@ def main(argv=None) -> int:
         print(f"{LABEL}: NOT MEASURED -- authority unreadable: {exc}")
         return 0
 
+    if not isinstance(auth, dict):
+        print(f"{LABEL}: NOT MEASURED -- authority is not a JSON object")
+        return 0
     as_of = str(auth.get("as_of_date") or "")
-    run_id = str((auth.get("current_vertical") or {}).get("run_id") or "")
+    vertical = auth.get("current_vertical") or {}
+    if not isinstance(vertical, dict):
+        print(f"{LABEL}: NOT MEASURED -- authority current_vertical is not an object")
+        return 0
+    run_id = str(vertical.get("run_id") or "")
     m = RUN_RE.match(run_id)
     if not m:
         print(f"{LABEL}: NOT MEASURED -- authority run_id {run_id!r} is not a "

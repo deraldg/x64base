@@ -61,6 +61,13 @@ class TestRunSelection(unittest.TestCase):
         with self.assertRaisesRegex(DeriveError, "unexpected current-run pointer schema"):
             resolve_run_dir(self.root)
 
+    def test_non_mapping_pointer_fails_closed(self):
+        for text in ("- a\n- b\n", "just a string\n"):
+            with self.subTest(text=text):
+                self.pointer.write_text(text, encoding="utf-8")
+                with self.assertRaisesRegex(DeriveError, "not a mapping"):
+                    resolve_run_dir(self.root)
+
     def test_missing_selected_run_fails_closed(self):
         self.write_pointer(run_id="DOCFLUSH-20261013-999")
         with self.assertRaisesRegex(DeriveError, "directory not found"):

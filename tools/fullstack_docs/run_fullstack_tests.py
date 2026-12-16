@@ -49,6 +49,7 @@ from __future__ import annotations
 import contextlib
 import io
 import os
+import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -58,10 +59,42 @@ TESTS = HERE / "tests"
 LABEL = "fullstack-tests"
 
 
+def _venv312_python(repo: Path) -> Path | None:
+    for rel in (".venv312/Scripts/python.exe", ".venv312/bin/python"):
+        p = repo / rel
+        if p.is_file():
+            return p
+    return None
+
+
+def _ensure_yaml_interpreter() -> int | None:
+    """The suite needs PyYAML, which the house keeps in .venv312 (CLAUDE.md, Python
+    3.12 host tools). The managed git hook starts this with whatever `python3` or
+    `python` is on PATH, which may not have it, and every test module that imports
+    yaml would then fail to import and block the commit (Copilot review, PR 306).
+    So: if yaml is missing here and the repo's .venv312 exists, re-run under it.
+    Returns an exit code when it re-ran (or cannot run), None to carry on here."""
+    try:
+        import yaml  # noqa: F401
+        return None
+    except ImportError:
+        pass
+    repo = HERE.parent.parent
+    venv = _venv312_python(repo)
+    if venv is not None and Path(sys.executable).resolve() != venv.resolve():
+        return subprocess.run([str(venv), str(Path(__file__).resolve())] + sys.argv[1:]).returncode
+    print(f"{LABEL}: FAIL -- PyYAML is not importable by {sys.executable} and there is no "
+          f"usable .venv312; build it with make_venv.ps1 (or pip install pyyaml), then commit again")
+    return 2
+
+
 def main() -> int:
     if not TESTS.is_dir():
         print(f"{LABEL}: skipped -- no {TESTS.relative_to(HERE.parent.parent)} directory")
         return 0
+    rc = _ensure_yaml_interpreter()
+    if rc is not None:
+        return rc
 
     # BOTH PATHS, AND THE ORDER MATTERS. This suite imports its subjects two
     # different ways and a runner that provides only one of them manufactures
@@ -110,6 +143,12 @@ def main() -> int:
 
     total = result.testsRun
     bad = len(result.failures) + len(result.errors)
+    if total == 0:
+        # A tests directory that discovers nothing is a gate that was switched off
+        # by a rename or a deletion, not a green suite (Copilot review, PR 306).
+        print(f"{LABEL}: FAIL -- 0 tests discovered under {TESTS}; "
+              "a hard gate that runs nothing is not a pass")
+        return 2
     if bad == 0:
         print(f"{LABEL}: PASS -- {total} test(s), 0 failures")
         return 0

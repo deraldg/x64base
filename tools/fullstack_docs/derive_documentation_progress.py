@@ -219,6 +219,8 @@ def resolve_run_dir(root: Path, run_id: str | None = None) -> Path:
             data = yaml.safe_load(pointer.read_text(encoding="utf-8")) or {}
         except (OSError, yaml.YAMLError) as exc:
             raise DeriveError(f"cannot read current-run pointer {pointer}: {exc}") from exc
+        if not isinstance(data, dict):
+            raise DeriveError(f"current-run pointer is not a mapping: {pointer}")
         if data.get("schema") != "dottalk.fullstack.current.v1":
             raise DeriveError(
                 f"unexpected current-run pointer schema in {pointer}: "
