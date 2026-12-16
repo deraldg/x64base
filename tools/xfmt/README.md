@@ -75,9 +75,13 @@ Python adds only what the engine does not do:
     python -m tools.xfmt geojson-out <table.dbf> <out.geojson|.geojsons> [--geometry <field>]
                                      [--id <field>] [--format GEOJSON|GEOJSONSEQ] [--original-names]
 
+    python -m tools.xfmt vcard-in  <source.vcf> --table <NAME> --dest <folder> [--overwrite]
+    python -m tools.xfmt vcard-out <NAME>PROP.dbf <out.vcf> [--version 4.0|3.0]
+
 Self-checks (temp folders only): `python -m tools.xfmt.test_xfmt_csv` (XF_T1 .. XF_T9),
 `python -m tools.xfmt.test_xfmt_json` (XJ_T1 .. XJ_T7), `python -m tools.xfmt.test_xfmt_sqlite`
-(XS_T1 .. XS_T9) and `python -m tools.xfmt.test_xfmt_geojson` (XG_T1 .. XG_T9).
+(XS_T1 .. XS_T9), `python -m tools.xfmt.test_xfmt_geojson` (XG_T1 .. XG_T9) and
+`python -m tools.xfmt.test_xfmt_vcard` (XV_T1 .. XV_T10).
 
 ## JSON and NDJSON (M2)
 
@@ -177,6 +181,54 @@ A read-back feature equals the source feature when:
 4. **Not kept:** `bbox` (it can be recomputed from the geometry), an accepted WGS84 `crs`, member
    order, white space, and the FeatureCollection/GeoJSONSeq form.
 5. **Winding** of polygon rings is kept as written; nothing is re-oriented (G-e).
+
+## vCard (M5)
+
+The engine reads and writes vCard itself (AIF-206 section 4c, rulings V-a..V-h, 2026-12-16 PT):
+`IMPORTSQL FILE <src> TO <T> FORMAT VCARD|VCARDPROP`, `DDL CREATE ... SEED VCARD|VCARDPROP` and
+`EXPORT TO <file> VCARD [VERSION 4.0|3.0]`. A file becomes two tables (V-a): `<NAME>` holds one
+row per card (CARD_ID, VERSION, UID, FN, the five N parts, ORG, TITLE, BDAY) and `<NAME>PROP`
+holds every property of every card in order (CARD_ID, SEQ, GRP, NAME, PARAMS, VALUE). The
+schemas are the shipped templates `dottalkpp/data/schemas/vcard_card.schema.json` and
+`vcard_prop.schema.json`, with the table names set.
+
+vcard-in loads both tables in staging with one DDL SEED each, reads both back with
+`EXPORT ... NDJSON`, checks the engine's source SHA-256, and publishes **both tables or neither**.
+vcard-out runs `EXPORT ... VCARD` on a property table, reads the file back and checks it against
+the table's own `EXPORT ... NDJSON` before it moves the file into place; it also checks CRLF line
+ends and lines of 75 octets or less. VERSION 2.1 is read, never written (V-b).
+
+The checker is an independent vCard reader in `vcardfmt.py`, written from RFC 6350 (4.0),
+RFC 2426 (3.0), the versit vCard 2.1 specification (QUOTED-PRINTABLE, CHARSET, bare parameters)
+and RFC 6868 (^n ^^ ^' in parameter values), decoding with Python's own codecs (`cp1252`,
+`latin-1`, `base64`). It shares no code with the engine's reader.
+
+## vCard equivalence rule, version 1
+
+A stored property equals the source property when:
+
+1. **Order and identity.** Cards are numbered 1..n in file order (CARD_ID); properties are
+   numbered 1..n in card order (SEQ). GRP and NAME match (NAME upper case).
+2. **Parameters** compare as parsed structures: names case-insensitive, parameter order ignored,
+   a repeated parameter merged into one value list (value order kept), quotes and RFC 6868
+   carets decoded, ENCODING values case-insensitive. ENCODING=QUOTED-PRINTABLE/8BIT/7BIT and
+   CHARSET are consumed by decoding and not kept.
+3. **Values.** Folding (CRLF + one space or tab), 2.1 soft line breaks and line ends do not count.
+   QUOTED-PRINTABLE and CHARSET (UTF-8; ISO-8859-1 and Windows-1252 in 2.1) are decoded to UTF-8.
+   Text values compare unescaped; structured and list values (N, ADR, ORG, GENDER, CLIENTPIDMAP,
+   CATEGORIES, NICKNAME, REQUEST-STATUS) compare with their escapes, except that `\n` is a line
+   break (V-c). Base64 values compare as base64 text without white space (V-d). VERSION rows
+   hold the card's version.
+4. **Writing (vcard-out).** VERSION rows are replaced by the chosen version. In 4.0 a base64 value
+   becomes `data:<media type>;base64,<text>` (media type from TYPE: a TYPE with a slash as is,
+   else image/ or audio/ for SOUND, else application/octet-stream), ENCODING is dropped and, for
+   PHOTO, LOGO, SOUND and KEY, TYPE too. In 3.0 a base64 value keeps ENCODING=b, and a `data:`
+   value with no VALUE parameter gets VALUE=uri. A CR LF or CR inside a value reads back as LF.
+5. **The CARD row** holds the first UID, FN, TITLE and BDAY values, the five N components
+   (unescaped) and the non-empty ORG components joined with "; ". A C field compares without
+   trailing spaces; a value longer than its field does not match, so the tables are not
+   published. Since PR 310 the engine refuses such a load itself (owner ruling "refuse");
+   before it, the engine stored the value cut short and only this check caught it.
 
 ## CSV equivalence rule (F-d), version 1
 
