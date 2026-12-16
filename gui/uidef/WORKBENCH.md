@@ -281,6 +281,16 @@ In the live **Table** page:
 - The header shows table identity, record count, order, filter state and current
   record. The record column retains 64-bit record numbers. Deleted rows follow
   `SET DELETED`; row membership follows the same filter/order path as LIST.
+- The grid uses what the table reports about itself (`DESCRIBE`, AIF-201). A
+  caption stored in the database's display catalog heads its column (the field
+  name otherwise); a stored format (TRANSFORM picture) is applied to the grid
+  cells; hidden fields are left out of the grid; numeric and right-aligned
+  fields align right; column widths come from the described width in
+  character cells. The record view still lists every field with its raw
+  value, so edits see what is stored. Selecting a field there shows its
+  caption and help as a tooltip. The header names where stored hints came
+  from ("Display hints: N field(s) from database ..."). Tables outside a
+  database look as before.
 - Select a row to inspect its fields. **Select record**, or double-clicking the
   row, runs GOTO on that record in the same live session.
 - Double-click a field, or choose **Open value**, for a read-only value/memo

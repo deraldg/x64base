@@ -24,6 +24,7 @@
 #include <wx/dirdlg.h>
 #include <wx/weakref.h>
 #include <wx/treectrl.h>
+#include <algorithm>
 #include <set>
 #include <fstream>
 #include <future>
@@ -71,6 +72,7 @@ template<class T> T* control(wxWindow* root, const char* panel) {
         if (auto* value = dynamic_cast<T*>(child)) return value;
     throw std::runtime_error(std::string("Generated document has no control in ") + panel);
 }
+constexpr const char* kFieldKeysTip = "Select a field; F2 edits it. Ctrl+Left/Right changes record; Ctrl+Home/End goes first/last.";
 void columns(wxListCtrl* grid, const std::vector<wxString>& names) {
     grid->ClearAll();
     for (std::size_t i = 0; i < names.size(); ++i)
@@ -268,10 +270,11 @@ public:
         columns(table_fields_, {"Field", "Type", "Value preview"});
         table_fields_->SetColumnWidth(0, 100); table_fields_->SetColumnWidth(1, 60);
         table_fields_->SetColumnWidth(2, 220);
-        table_fields_->SetToolTip("Select a field; F2 edits it. Ctrl+Left/Right changes record; Ctrl+Home/End goes first/last.");
+        table_fields_->SetToolTip(kFieldKeysTip);
         table_rows_->Bind(wxEVT_LIST_ITEM_SELECTED, [this](wxListEvent&) { table_selection(); });
         table_rows_->Bind(wxEVT_LIST_ITEM_ACTIVATED, [this](wxListEvent&) { table_action("select"); });
         table_fields_->Bind(wxEVT_LIST_ITEM_ACTIVATED, [this](wxListEvent&) { table_action("value"); });
+        table_fields_->Bind(wxEVT_LIST_ITEM_SELECTED, [this](wxListEvent& event) { field_hint(event.GetIndex()); });
         for (auto* grid : {table_rows_, table_fields_}) grid->Bind(wxEVT_CHAR_HOOK, [this](wxKeyEvent& event) {
             const auto key = event.GetKeyCode();
             if (key == WXK_F2) table_action("edit");
@@ -881,6 +884,19 @@ private:
             if (wstr(field.name) == prior_name) table_fields_->SetItemState(static_cast<long>(i), wxLIST_STATE_SELECTED, wxLIST_STATE_SELECTED);
         }
     }
+    // The selected field's stored caption and help (AIF-201 DESCRIBE), shown as
+    // the record form's tooltip ahead of the key help.
+    void field_hint(long index) {
+        std::string tip;
+        if (index >= 0 && static_cast<std::size_t>(index) < live_.table.fields.size()) {
+            const auto& field = live_.table.fields[static_cast<std::size_t>(index)];
+            if (!field.caption.empty()) tip += field.caption + " (" + field.name + ")\n";
+            if (!field.help.empty()) tip += field.help + "\n";
+            if (field.hidden) tip += "Hidden in the grid by the database's display rules.\n";
+            if (!tip.empty()) tip += "\n";
+        }
+        table_fields_->SetToolTip(wstr(tip + kFieldKeysTip));
+    }
     bool table_workflow(const std::string& action, Request& r) {
         const bool immediate = action == "append" || action == "recall" || action == "null";
         if (immediate && (live_.table.buffered || live_.table.pending_records)) {
@@ -1027,11 +1043,35 @@ private:
     void render_table() {
         const auto& table = live_.table;
         table_rows_->Freeze();
+        // AIF-201 DESCRIBE in the grid: the stored caption heads the column (the
+        // name otherwise), hidden fields are left out of the grid only (the record
+        // form below still lists them), numeric and right-aligned hints align
+        // right, and widths come from the described width in character cells.
+        std::vector<std::size_t> shown;
+        for (std::size_t i = 0; i < table.fields.size(); ++i) if (!table.fields[i].hidden) shown.push_back(i);
         std::vector<wxString> names{"Record", "State"};
-        for (const auto& field : table.fields) names.push_back(wstr(field.name));
+        for (const auto i : shown) {
+            const auto& field = table.fields[i];
+            names.push_back(wstr(field.caption.empty() ? field.name : field.caption));
+        }
         columns(table_rows_, names);
         table_rows_->SetColumnWidth(0, 100); table_rows_->SetColumnWidth(1, 155);
-        for (std::size_t i = 2; i < names.size(); ++i) table_rows_->SetColumnWidth(static_cast<int>(i), 180);
+        // One character cell = the font's average character width (what Win32
+        // dialog units and wx sizers use); the widest glyph ("W") made every
+        // column about half again too wide. Two cells of padding.
+        const int cell = std::max(1, table_rows_->GetCharWidth());
+        const int pad = cell * 2;
+        for (std::size_t c = 0; c < shown.size(); ++c) {
+            const auto& field = table.fields[shown[c]];
+            const int cells = std::clamp(field.display_width, 4, 60);
+            const int header = table_rows_->GetTextExtent(names[c + 2]).GetWidth();
+            const int column = static_cast<int>(c + 2);
+            table_rows_->SetColumnWidth(column, std::max(cells * cell, header) + pad);
+            if (field.align == "right") {
+                wxListItem item; item.SetMask(wxLIST_MASK_FORMAT); item.SetAlign(wxLIST_FORMAT_RIGHT);
+                table_rows_->SetColumn(column, item);
+            }
+        }
         long selected = 0;
         for (const auto& value : table.rows) {
             if (value.recno == table.current_record) selected = table_rows_->GetItemCount();
@@ -1040,7 +1080,9 @@ private:
             if (value.delete_pending) state += " Delete pending";
             if (value.pending) state += " Buffered";
             std::vector<std::string> values{std::to_string(value.recno), state};
-            values.insert(values.end(), value.values.begin(), value.values.end()); row(table_rows_, values);
+            const auto& cells_in = value.display.size() == value.values.size() ? value.display : value.values;
+            for (const auto i : shown) values.push_back(i < cells_in.size() ? cells_in[i] : std::string{});
+            row(table_rows_, values);
         }
         if (!table.rows.empty()) {
             table_rows_->SetItemState(selected, wxLIST_STATE_SELECTED, wxLIST_STATE_SELECTED);
@@ -1051,6 +1093,8 @@ private:
         if (table.open) note = table.name + " | " + std::to_string(table.records) + " records | " + table.order +
             (table.expression_filter ? " | Filter on" : "") + (table.deleted_hidden ? " | Deleted hidden" : " | Deleted shown") + " | " + std::to_string(table.rows.size()) +
             " rows from offset " + std::to_string(table.offset) + " | Current record " + std::to_string(table.current_record);
+        if (table.open && !table.display_source.empty() && table.display_source.rfind("none", 0) != 0)
+            note += " | Display hints: " + table.display_source;
         if (table.limited) note += " | Scan limit reached; narrow the filter or order scope.";
         if (table.open) note += (table.buffered ? " | TABLE ON | " : " | TABLE OFF | ") + std::to_string(table.pending_records) + " buffered records";
         if (!table.error.empty()) note = table.error;
