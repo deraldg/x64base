@@ -13,11 +13,12 @@ projects:
     upstream_authority: project.x64base.runtime
     owning_lifecycle: dottalkpp_sdlc
     sdlc_lane: design
-    related_aifs: [AIF-177, AIF-203]
-    lanes: [connection, read_only, insert, update, logical_delete, release, linux_unixodbc]
+    related_aifs: [AIF-177, AIF-203, AIF-205]
+    lanes: [connection, read_only, insert, update, logical_delete, release, linux_unixodbc, odbc_client]
     docs:
       - docs/maintenance/X64BASE_ODBC_PDLC_V1.md
       - docs/maintenance/X64BASE_ODBC_LINUX_PDLC_V1.md
+      - docs/maintenance/X64BASE_ODBC_CLIENT_SCOPING_V1.md
       - docs/maintenance/X64BASE_ODBC_SESSION_SPIKE_V1.md
       - bindings/odbc/README.md
       - docs/contracts/X64BASE_ODBC_SPIKE_CONTRACT_V1.md
@@ -42,6 +43,15 @@ projects:
       build clean on Linux; driver.cpp 17 errors, plus silent wchar_t (4 bytes)
       vs SQLWCHAR (2 bytes) copies. Rulings LX-a..LX-o APPROVED 2026-12-14 PT,
       all as recommended; L1 started. Doc: docs/maintenance/X64BASE_ODBC_LINUX_PDLC_V1.md.
+    related_aif_odbc_client: >-
+      AIF-205 (claimed 2026-12-15, lane odbc_client): the reverse of the
+      driver -- dottalkpp as an ODBC CLIENT (the ODBC command) that reads SQL
+      Server, Access, Excel, SQLite, any DSN, or the x64base driver itself, and
+      (C1) lands results as x64 tables through the IMPORTSQL gate path. Rulings
+      OC-a..OC-l APPROVED 2026-12-15 PT, all as recommended. C0 (browse:
+      DRIVERS, DSNS, CONNECT, TABLES, COLUMNS, QUERY, CRED) built in the cloud;
+      two-engines-in-one-process lock check passed (loopback through our own
+      Linux driver). Doc: docs/maintenance/X64BASE_ODBC_CLIENT_SCOPING_V1.md.
 
   - id: project.x64base.jdbc
     name: x64base JDBC driver (pure-Java Type 4) and SQL server process

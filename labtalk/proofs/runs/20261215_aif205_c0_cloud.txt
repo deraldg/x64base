@@ -1,0 +1,182 @@
+AIF-205 C0 -- ODBC client (the ODBC command), cloud proof
+date: 2026-12-15 PT (UTC 2026-12-16T03:52:03Z)
+platform: cloud container, Ubuntu 24.04.5 LTS, g++ 13, unixODBC 2.3.12-1ubuntu0.24.04.1, SQLite ODBC driver 0.99991-1build1
+branch: claude/odbc-client-c0 (from development e5226c5)
+build: cmake -G Ninja -DDOTTALK_PRODUCT=DEVELOPMENT -DDOTTALK_INDEX_MODE=LMDB -DDOTTALK_WITH_INDEX=ON (Release); x64base driver: bindings/odbc preset odbc-linux (nolmdb)
+not proven here: Windows/MSVC (odbc32, Credential Manager), Access/Excel/SQL Server drivers, CRED SET (needs an interactive console) -- see the Grimwood check
+
+== 1. ctest dottalkpp_odbc_client_test ==
+PASS parse: braces keep ';' and '}}'
+PASS parse: brace values
+PASS parse: unterminated brace refused
+PASS mask: every secret becomes ***
+PASS secret keys
+PASS SAVEFILE is a persisting key
+PASS join -> parse round trip
+PASS local-file drivers (fail-safe)
+PASS ro: plain SELECT
+PASS ro: WITH + trailing ;
+PASS ro: words in quotes/comments ignored
+PASS ro: DELETE refused
+PASS ro: SELECT INTO refused
+PASS ro: second statement refused
+PASS ro: data-modifying CTE refused
+PASS ro: FOR UPDATE refused
+PASS ro: EXEC refused
+PASS ro: unterminated quote refused
+PASS ro: empty refused
+PASS map: VARCHAR(40) -> C(40)
+PASS map: NVARCHAR(300) -> M
+PASS map: NVARCHAR(MAX) -> M
+PASS map: BIT -> L
+PASS map: SMALLINT -> N(6,0)
+PASS map: INTEGER -> I
+PASS map: BIGINT -> N(20,0)
+PASS map: DECIMAL(10,2) -> N(12,2)
+PASS map: DECIMAL(20,6) -> N(20,6) capped (x64base driver width)
+PASS map: DECIMAL(38,2) refused
+PASS map: money -> Y
+PASS map: declared NUMERIC(10,2) wins over DOUBLE
+PASS map: DOUBLE -> B
+PASS map: DATE -> D
+PASS map: TIMESTAMP -> T
+PASS map: DATETIMEOFFSET -> T (UTC)
+PASS map: GUID -> C(36)
+PASS map: VARBINARY -> W
+PASS map: unknown type refused
+PASS cred target names
+PASS wipe clears
+PASS live: list drivers
+PASS live: connect 
+PASS live: Chinook has 11 tables
+PASS live: Invoice has 9 columns
+PASS live: 412 invoices totalling 2328.60
+PASS live: UTF-8 text survives
+PASS live: row cap reports truncation
+PASS live: NULL is NULL, not blank
+PASS live: DELETE refused before the driver
+PASS live: still 412 rows after the refused DELETE
+OK 0 failure(s)
+
+== 2. browse Chinook through the SQLite ODBC driver; read-only and secret refusals ==
+. USER LOGIN: logged in as member.derald (bootstrap: no password set -- run USER PASSWD to secure)
+. ODBC -- read other databases through ODBC (read-only; step C0)
+  ODBC USAGE
+  ODBC STATUS
+  ODBC DRIVERS
+  ODBC DSNS
+  ODBC CONNECT <alias> DSN <dsn> [<KEY>=<value> ...] [CRED <target>] [AUTH ENTRA]
+  ODBC CONNECT <alias> DRIVER <driver> [<KEY>=<value> ...] [CRED <target>] [AUTH ENTRA]
+  ODBC DISCONNECT <alias>|ALL
+  ODBC TABLES <alias> [[<schema>.]<pattern>]
+  ODBC COLUMNS <alias> [<schema>.]<table>
+  ODBC QUERY <alias> [LIMIT <n>] <select statement>
+  ODBC CRED SET <target> USER <user name>
+  ODBC CRED CLEAR <target>
+  ODBC CRED LIST
+Notes:
+  - Read-only: one SELECT / WITH ... SELECT / VALUES per QUERY; INTO, UPDATE, EXEC and the like are refused.
+  - Passwords are never typed on a command line: store one with ODBC CRED SET, use it with CRED <target>.
+  - Needs the host.shell permission and DOTTALK_ALLOW_HOST_COMMANDS=1; server drivers also
+    need DOTTALK_ALLOW_NETWORK=1. USAGE, STATUS and CRED LIST need nothing.
+  - Use double quotes around a driver or DSN name with spaces.
+. ODBC STATUS
+  driver manager : unixODBC
+  host commands  : on
+  network        : off (DOTTALK_ALLOW_NETWORK; needed for server drivers)
+  permission     : host.shell granted for member.derald
+  credentials    : file store /root/.local/share/x64base/odbc/creds (mode 0600; no OS keyring on this platform yet)
+  read-only      : always (C0 has no write verbs)
+  connections    : none
+. ODBC DRIVERS: 2 installed (unixODBC)
+  SQLite  [local files]
+  SQLite3  [local files]
+. ODBC CONNECT: chin connected -- SQLite 3.45.1 via sqlite3odbc.so 0.99991
+  read-only: requested; the driver does not report read-only -- ODBC QUERY sends only SELECT statements either way
+  DRIVER=SQLite3;DATABASE=/tmp/odbct/Chinook.db;
+. ODBC TABLES: 11 in chin
+ SCHEMA  NAME           TYPE
+ ------  -------------  -----
+         Album          TABLE
+         Artist         TABLE
+         Customer       TABLE
+         Employee       TABLE
+         Genre          TABLE
+         Invoice        TABLE
+         InvoiceLine    TABLE
+         MediaType      TABLE
+         Playlist       TABLE
+         PlaylistTrack  TABLE
+         Track          TABLE
+. ODBC COLUMNS: 9 in Invoice
+ COLUMN             SOURCE TYPE    SIZE  DEC  NULL  LANDS AS  NOTE
+ -----------------  -------------  ----  ---  ----  --------  ----------------------------------
+ InvoiceId          INTEGER        9     10   no    I
+ CustomerId         INTEGER        9     10   no    I
+ InvoiceDate        DATETIME       3     10   no    T         whole seconds, taken as UTC (OC-f)
+ BillingAddress     NVARCHAR(70)   70    10   yes   C(70)
+ BillingCity        NVARCHAR(40)   40    10   yes   C(40)
+ BillingState       NVARCHAR(40)   40    10   yes   C(40)
+ BillingCountry     NVARCHAR(40)   40    10   yes   C(40)
+ BillingPostalCode  NVARCHAR(10)   10    10   yes   C(10)
+ Total              NUMERIC(10,2)  2     10   no    N(12,2)
+. ODBC QUERY: 5 row(s) shown; more were waiting (LIMIT 5)
+ InvoiceId  CustomerId  InvoiceDate          BillingState  Total
+ ---------  ----------  -------------------  ------------  -----
+ 404        6           2013-11-13 00:00:00  .NULL.        25.86
+ 299        26          2012-08-05 00:00:00  TX            23.86
+ 96         45          2010-02-18 00:00:00  .NULL.        21.86
+ 194        46          2011-04-28 00:00:00  Dublin        21.86
+ 89         7           2010-01-18 00:00:00  .NULL.        18.86
+. ODBC QUERY: 1 row(s)
+ n    t
+ ---  ------
+ 412  2328.6
+. ODBC QUERY: no rows
+. ODBC QUERY: refused (read-only): only SELECT, WITH ... SELECT or VALUES is allowed; this starts with DELETE
+. ODBC QUERY: refused (read-only): the word INTO is not allowed in a read-only query
+. ODBC QUERY: refused (read-only): more than one statement (a ';' followed by more text)
+. ODBC QUERY: 1 row(s)
+ harmless
+ ------------
+ DROP TABLE x
+. ODBC CONNECT: refused -- PWD= carries a secret; store it with ODBC CRED SET <target> USER <name> and use CRED <target> (passwords are never typed on a command line)
+. ODBC CONNECT: refused -- SAVEFILE= makes the driver read or write a connection file that can hold a password
+. ODBC CONNECT: network is off -- this driver is not one known to read only local files; set DOTTALK_ALLOW_NETWORK=1
+. ODBC STATUS
+  driver manager : unixODBC
+  host commands  : on
+  network        : off (DOTTALK_ALLOW_NETWORK; needed for server drivers)
+  permission     : host.shell granted for member.derald
+  credentials    : file store /root/.local/share/x64base/odbc/creds (mode 0600; no OS keyring on this platform yet)
+  read-only      : always (C0 has no write verbs)
+  connections    : 1
+    chin  SQLite 3.45.1  via SQLite3  [local files]
+      DRIVER=SQLite3;DATABASE=/tmp/odbct/Chinook.db;
+. ODBC DISCONNECT: closed 1 connection(s)
+
+== 3. two engines in one process: loopback through the x64base Linux driver ==
+   (ODBCSYSINI registers libx64base_odbc.so; DSN x64cas -> a copy of systems/cascade_erp/dbf)
+   A CLI LOCK TABLE must refuse the in-process ODBC read exactly as it refuses a separate isql process.
+. USER LOGIN: logged in as member.derald (bootstrap: no password set -- run USER PASSWD to secure)
+. ODBC CONNECT: cas connected -- x64base experimental SQL 00.03.0008 nolmdb via libx64base_odbc.so 00.03.0008 nolmdb
+  read-only: requested; the driver reports read-only -- ODBC QUERY sends only SELECT statements either way
+  DSN=x64cas;
+. Opened CASCADE_GL_Journal (v64) : Record count 20
+Valid Index/Indices   : CDX, CNX
+. LOCK: table locked.
+. ODBC QUERY: [40001] SQLSEL: read refused -- CASCADE_GL_JOURNAL: table locked.
+
+. [ISQL]ERROR: Could not SQLExecute
+. UNLOCK: table unlocked.
+. | 20      |
++---------+
+SQLRowCount returns -1
+1 rows fetched
+. ODBC QUERY: 1 row(s)
+ after_unlock
+ ------------
+ 20
+
+lock files left in the data folder after exit: 0
+exported engine symbols: dottalkpp 0, driver 0 (driver linked -Bsymbolic): two private engine copies, no symbol interposition

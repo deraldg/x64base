@@ -63,6 +63,15 @@ copied into the tree. Hosted Canvas is Instructure's own service. Canvas is a tr
 Instructure, Inc.; Moodle is a trademark of Moodle Pty Ltd; x64base is not affiliated with either.
 Lane: AIF-198 (`docs/maintenance/CANVAS_COMMAND_SCOPING_V1.md`).
 
+**ODBC** -- the Open Database Connectivity API (Microsoft, after the SQL Access Group's Call Level
+Interface, later ISO/IEC 9075-3 SQL/CLI). The `ODBC` command reads other databases through a driver
+manager: the **Microsoft ODBC Driver Manager** (`odbc32`, part of Windows) on Windows and **unixODBC**
+(LGPL-2.1, Peter Harvey, Nick Gorham and contributors, `www.unixodbc.org`, linked dynamically, never
+copied) elsewhere. Drivers it is tested with are used, not shipped: the **SQLite ODBC driver** by
+Christian Werner (BSD-style license, `www.ch-werner.de/sqliteodbc`), the **Microsoft Access Database
+Engine** and **Microsoft ODBC Driver for SQL Server**. The test data is **Chinook** by Luis Rocha (MIT,
+`github.com/lerocha/chinook-database`). Lane: AIF-205 (`docs/maintenance/X64BASE_ODBC_CLIENT_SCOPING_V1.md`).
+
 **An open-source B+tree library, c. 1992 (author pending)** -- the origin of `include/xindex/bptree.hpp`.
 
 The in-memory B+tree in `include/xindex/bptree.hpp` (leaf and internal nodes, splits, merges, linked
