@@ -28,6 +28,8 @@
 //   EXPORT <open-area-token> TO <db> SQLITE TABLE <name> [REPLACE]
 //   EXPORT [TO] <file> GEOJSON|GEOJSONSEQ GEOMETRY <field> [ID <field>]
 //   EXPORT <open-area-token> TO <file> GEOJSON|GEOJSONSEQ GEOMETRY <field> [ID <field>]
+//   EXPORT [TO] <file.vcf> VCARD [VERSION 3.0|4.0]
+//   EXPORT <open-area-token> TO <file.vcf> VCARD [VERSION 3.0|4.0]
 //
 // notes:
 //   EXPORT [TO] <file> writes the current table to the named file.
@@ -65,6 +67,12 @@
 //   IMPORTSQL's geometry checks refuses the export); the ID field, if named, is the
 //   feature id (left out when blank); every other field is a property by the
 //   JSON value rules. Same block reads and side file as JSON.
+//   VCARD [VERSION 3.0|4.0] (AIF-206 M5 V2, src/cli/export_vcard.cpp): a
+//   CARDPROP-shaped table (CARD_ID, SEQ, NAME, VALUE; GRP, PARAMS) written as
+//   vCard 4.0 (default) or 3.0, one card per CARD_ID in CARD_ID/SEQ order:
+//   values escaped, CRLF, folded at 75 octets without splitting a UTF-8
+//   character; a card with no FN (3.0: no N) refuses the export; same block
+//   reads and side file as JSON.
 //
 // risk:
 //   reads_table_records: yes
@@ -101,6 +109,7 @@
 #include "cli/bulk_source.hpp"
 #include "cli/memo_display.hpp"
 #include "cli/export_sqlite.hpp"
+#include "cli/export_vcard.hpp"
 #include "cli/geojson_tree.hpp"
 #include <nlohmann/json.hpp>
 
@@ -894,6 +903,27 @@ void cmd_EXPORT(DbArea& a, std::istringstream& iss) {
         toks.resize(k);
         break;
     }
+    // VCARD [VERSION 3.0|4.0] (AIF-206 M5 V2): a CARDPROP-shaped table out as
+    // vCards (src/cli/export_vcard.cpp). VERSION defaults to 4.0 (ruling V-b).
+    bool vcard_out = false;
+    std::string vcard_version = "4.0";
+    for (std::size_t k = 0; k < toks.size(); ++k) {
+        const std::string u = export_upper(toks[k]);
+        if (u != "VCARD" && u != "VCF") continue;
+        vcard_out = true;
+        if (k + 1 < toks.size()) {
+            if (k + 3 == toks.size() && export_upper(toks[k + 1]) == "VERSION") {
+                vcard_version = toks[k + 2];
+            } else {
+                cli::cmdout::print_prefixed_message(
+                    "EXPORT", dottalk::helpdata::MessageId::ExportErrorDetailText,
+                    {{"detail", "expected EXPORT [TO] <file> VCARD [VERSION 3.0|4.0]. Nothing was exported."}});
+                return;
+            }
+        }
+        toks.resize(k);
+        break;
+    }
     auto resolve_geo = [&](xbase::DbArea& area, GeoExport& geo) -> bool {
         const auto& fields = area.fields();
         auto find = [&](const std::string& name) -> int {
@@ -934,6 +964,7 @@ void cmd_EXPORT(DbArea& a, std::istringstream& iss) {
     auto run_export = [&](xbase::DbArea& area, const std::string& dest, ExportFormat format,
                           bool restore, bool memo) {
         if (sqlite_out) (void)cli_export::export_area_to_sqlite(area, dest, sqlite_table, sqlite_replace, restore);
+        else if (vcard_out) (void)cli_export::export_area_to_vcard(area, dest, vcard_version, restore);
         else if (geo_out) {
             GeoExport geo;
             if (!resolve_geo(area, geo)) return;

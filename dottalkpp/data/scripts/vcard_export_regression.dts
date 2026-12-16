@@ -1,0 +1,134 @@
+; ============================================================
+; Property tables out as vCards through the engine's own commands
+; (AIF-206 data formats lane, M5 step V2, 2026-12-16 PT; owner card
+; "Approve the vCard plan with its eight recommended rulings", V-a..V-h)
+;
+; WHAT IS NEW. EXPORT [TO] <file.vcf> VCARD [VERSION 3.0|4.0] writes a
+; CARDPROP-shaped table (CARD_ID, SEQ, NAME, VALUE; GRP and PARAMS used when
+; present; the IMPORTSQL ... FORMAT VCARDPROP shape) as vCards: one card per
+; CARD_ID in CARD_ID/SEQ order, VERSION 4.0 by default or 3.0, never 2.1
+; (V-b); stored VERSION rows replaced by the chosen version; text values
+; escaped, structured values written with their stored escapes (V-c); a
+; base64 value becomes a data: URI in 4.0 and stays ENCODING=b in 3.0 (V-d);
+; CRLF, lines folded at 75 octets without splitting a UTF-8 character (V-h).
+; A card with no FN (3.0: no N) refuses the whole export; nothing is left.
+;
+; WHAT IS ASSERTED (VcardExportV1):
+;   VX-T1  block: the V1 fixture seeded, exported as 4.0 and 3.0, both files
+;          (and a fold-edge file) re-seeded; bytes and SHA-256 of each pinned
+;   VX_T2..T7 markers: re-seeded rows match the source (text, groups,
+;          parameters, escapes kept), 4.0 PHOTO as data: URI, VERSION rows,
+;          CRLF note, 3.0 base64, a long UTF-8 line folds and unfolds intact
+;   VX-T8  block: six refusals (VERSION 2.1, 3.0 card with no N, card with
+;          no FN, not a property table, bad property name, bad syntax)
+;   VX_T9  no file left by a refusal
+;   VX-T10 block + VX_T11: SET FILTER exports one card
+;
+; Disposable SANDBOX tables and files in dbf/sandbox/vcexport, removed with
+; ERASE DIR at both ends. Mints no catalog row.
+; ============================================================
+
+SET ECHO OFF
+STOP_ON_ERROR OFF
+
+WORKSPACE CLOSE ALL
+CLOSE ALL
+ERASE DIR dbf/sandbox/vcexport CONFIRM
+SET PATH DBF dbf/sandbox/vcexport
+SET PATH INDEXES indexes/sandbox
+SET PATH LMDB lmdb/sandbox
+
+FORMULA "VCARD-EXPORT-REGRESSION-BEGIN"
+
+SET PATH TMP dbf/sandbox/vcexport
+DDL CREATE DBF X64 VXS.dbf FROM vcard_prop.schema.json OVERWRITE SEED VCARDPROP vcard_rows/vcard_rows.vcf
+DDL CREATE DBF X64 VXE.dbf FROM vcard_prop.schema.json OVERWRITE SEED VCARDPROP vcard_rows/vcard_export_edge.vcf
+USE VXS
+EXPORT TO dbf/sandbox/vcexport/vx_out4.vcf VCARD
+EXPORT TO dbf/sandbox/vcexport/vx_out3.vcf VCARD VERSION 3.0
+USE VXE
+EXPORT TO dbf/sandbox/vcexport/vx_edge4.vcf VCARD
+CLOSE ALL
+FORMULA "VX-T1-BEGIN"
+DDL CREATE DBF X64 VX4.dbf FROM vcard_prop.schema.json OVERWRITE SEED VCARDPROP dbf/sandbox/vcexport/vx_out4.vcf
+DDL CREATE DBF X64 VX3.dbf FROM vcard_prop.schema.json OVERWRITE SEED VCARDPROP dbf/sandbox/vcexport/vx_out3.vcf
+DDL CREATE DBF X64 VXF.dbf FROM vcard_prop.schema.json OVERWRITE SEED VCARDPROP dbf/sandbox/vcexport/vx_edge4.vcf
+FORMULA "VX-T1-END"
+SET PATH TMP tmp
+
+USE VX4
+GOTO 12
+? "VX_T2_text_escapes_round_trip:" + (RECCOUNT() = 30 .AND. TRIM(NAME) = "NOTE" .AND. VALUE = "Line one" + CHR(10) + "Line two, with comma; and semicolon. A long note that is folded across two lines in the middle of a wörd.")
+GOTO 8
+? "VX_T3_groups_params_structured:" + (TRIM(GRP) = "item1" .AND. PARAMS = "TYPE=work;PREF=1" .AND. VALUE = "renee@example.com")
+GOTO 5
+? "VX_T3b_structured_escapes_kept:" + (TRIM(NAME) = "ORG" .AND. VALUE = "Grimwood Labs\, Inc.;Data Formats")
+GOTO 11
+? "VX_T3c_folded_adr_and_6868:" + (TRIM(NAME) = "ADR" .AND. PARAMS = "TYPE=work;LABEL=12 Main St.^nSuite 4" .AND. VALUE = ";Suite 4;12 Main St.;Springfield;IL;62701;USA")
+GOTO 23
+? "VX_T4_40_base64_to_data_uri:" + (CARD_ID = 2 .AND. TRIM(NAME) = "PHOTO" .AND. EMPTY(PARAMS) .AND. VALUE = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQ==")
+GOTO 25
+? "VX_T5_version_rows_rewritten:" + (CARD_ID = 3 .AND. TRIM(NAME) = "VERSION" .AND. VALUE = "4.0")
+GOTO 30
+? "VX_T5b_crlf_note_as_line_break:" + (TRIM(NAME) = "NOTE" .AND. VALUE = "First line" + CHR(10) + "Second line")
+USE VX3
+GOTO 23
+? "VX_T6_30_base64_kept:" + (TRIM(NAME) = "PHOTO" .AND. PARAMS = "ENCODING=b;TYPE=JPEG" .AND. VALUE = "/9j/4AAQSkZJRgABAQ==")
+GOTO 15
+? "VX_T6b_30_data_uri_value_uri:" + (TRIM(NAME) = "PHOTO" .AND. PARAMS = "VALUE=uri" .AND. VALUE = "data:image/png;base64,iVBORw0KGgo=")
+USE VXF
+GOTO 3
+? "VX_T7_long_utf8_line_folds_intact:" + (TRIM(NAME) = "NOTE" .AND. VALUE = REPLICATE("x", 68) + "ééé tail " + REPLICATE("€", 30) + " end")
+CLOSE ALL
+
+SET PATH TMP dbf/sandbox/vcexport
+DDL CREATE DBF X64 VXN.dbf FROM vcard_prop.schema.json OVERWRITE SEED VCARDPROP vcard_rows/vcard_no_fn_21.vcf
+DDL CREATE DBF X64 VXC.dbf FROM vcard_card.schema.json OVERWRITE SEED VCARD vcard_rows/vcard_rows.vcf
+DDL CREATE DBF X64 VXB.dbf FROM vcard_prop.schema.json OVERWRITE SEED VCARDPROP vcard_rows/vcard_rows.vcf
+SET PATH TMP tmp
+USE VXB
+GOTO 3
+REPLACE NAME WITH "BAD NAME"
+CLOSE ALL
+
+FORMULA "VX-T8-BEGIN"
+USE VXS
+EXPORT TO dbf/sandbox/vcexport/vx_bad1.vcf VCARD VERSION 2.1
+USE VXE
+EXPORT TO dbf/sandbox/vcexport/vx_bad2.vcf VCARD VERSION 3.0
+USE VXN
+EXPORT TO dbf/sandbox/vcexport/vx_bad3.vcf VCARD
+USE VXC
+EXPORT TO dbf/sandbox/vcexport/vx_bad4.vcf VCARD
+USE VXB
+EXPORT TO dbf/sandbox/vcexport/vx_bad5.vcf VCARD
+USE VXS
+EXPORT TO dbf/sandbox/vcexport/vx_bad6.vcf VCARD VERSION
+FORMULA "VX-T8-END"
+CLOSE ALL
+
+? "VX_T9_refusals_left_no_file:" + (.NOT. FILE("dbf/sandbox/vcexport/vx_bad1.vcf") .AND. .NOT. FILE("dbf/sandbox/vcexport/vx_bad2.vcf") .AND. .NOT. FILE("dbf/sandbox/vcexport/vx_bad3.vcf") .AND. .NOT. FILE("dbf/sandbox/vcexport/vx_bad4.vcf") .AND. .NOT. FILE("dbf/sandbox/vcexport/vx_bad5.vcf") .AND. .NOT. FILE("dbf/sandbox/vcexport/vx_bad6.vcf"))
+
+USE VXS
+SET FILTER TO CARD_ID = 2
+FORMULA "VX-T10-BEGIN"
+EXPORT TO dbf/sandbox/vcexport/vx_one.vcf VCARD
+FORMULA "VX-T10-END"
+SET FILTER TO
+CLOSE ALL
+SET PATH TMP dbf/sandbox/vcexport
+DDL CREATE DBF X64 VX1.dbf FROM vcard_prop.schema.json OVERWRITE SEED VCARDPROP dbf/sandbox/vcexport/vx_one.vcf
+SET PATH TMP tmp
+USE VX1
+GOTO 3
+? "VX_T11_filtered_export_one_card:" + (RECCOUNT() = 9 .AND. CARD_ID = 1 .AND. TRIM(NAME) = "FN" .AND. VALUE = "Johnny Appleseed")
+CLOSE ALL
+
+FORMULA "VCARD-EXPORT-REGRESSION-END"
+
+WORKSPACE CLOSE ALL
+CLOSE ALL
+ERASE DIR dbf/sandbox/vcexport CONFIRM
+SET PATH DBF dbf
+SET PATH INDEXES indexes
+SET PATH LMDB lmdb

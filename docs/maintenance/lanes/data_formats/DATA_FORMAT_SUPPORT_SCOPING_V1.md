@@ -223,12 +223,14 @@ Steps, one PR each, each with its own check:
 | Step | What | State |
 |---|---|---|
 | V1 | IMPORTSQL FILE ... FORMAT VCARD|VCARDPROP (fifth row reader over the shared parser include/cli/vcard_parse.hpp), IMPORTSQL SCHEMA profile (PARAMS/VALUE M, VERSION text), DDL CREATE ... SEED VCARD|VCARDPROP, the two schema templates; spec VCARD_IMPORT (fixtures dottalkpp/data/vcard_rows/, -text) | built 2026-12-16 |
-| V2 | EXPORT [TO] <f.vcf> VCARD [VERSION 3.0|4.0] from a CARDPROP-shaped table; spec VCARD_EXPORT | planned |
+| V2 | EXPORT [TO] <f.vcf> VCARD [VERSION 3.0|4.0] from a CARDPROP-shaped table (src/cli/export_vcard.cpp): one card per CARD_ID in CARD_ID/SEQ order, stored VERSION rows replaced, text escaped, structured values with their stored escapes, URI values as stored, base64 -> data: URI in 4.0 (ENCODING=b kept in 3.0), PARAMS as stored, CRLF, folded at 75 octets without splitting UTF-8; no FN (3.0: no N) refuses; side file + rename; spec VCARD_EXPORT (exports re-seed through V1, bytes pinned) | built 2026-12-16 |
 | V3 | xfmt vcard-in/out (both tables or neither), independent Python oracle, vCard equivalence rule v1, self-check XV_* | planned |
 
 Gaps, stated: no CardDAV sync, no merging of duplicate contacts, no decoding of PHOTO/LOGO/SOUND
 bytes; a nested card (2.1 AGENT with an embedded vCard) is refused; the CARD table must have every
-CARD column (an unknown key is refused, as for JSON).
+CARD column (an unknown key is refused, as for JSON). EXPORT writes PARAMS as stored, so 3.0-only
+parameter forms (TYPE=pref, TYPE=INTERNET) are not rewritten for 4.0; a CRLF inside a value comes
+back as one line break.
 
 ## 5. Name map (FMTMAP) and source store (FMTSRC) -- SUPERSEDED 2026-12-16
 
