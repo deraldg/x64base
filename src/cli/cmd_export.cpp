@@ -22,8 +22,8 @@
 //
 // usage:
 //   EXPORT USAGE
-//   EXPORT [TO] <file> [CSV|PIPE|SDF]
-//   EXPORT <open-area-token> TO <file> [CSV|PIPE|SDF]
+//   EXPORT [TO] <file> [CSV|PIPE|SDF] [MEMO TEXT]
+//   EXPORT <open-area-token> TO <file> [CSV|PIPE|SDF] [MEMO TEXT]
 //
 // notes:
 //   EXPORT [TO] <file> writes the current table to the named file.
@@ -38,6 +38,12 @@
 //   EXPORT honors the active SET FILTER for the exported area.
 //   EXPORT reads records in physical table order.
 //   EXPORT may report file/write errors and still emit a summary when appropriate.
+//   By default a memo field exports its stored value: on an x64 table that is the
+//   memo object id, unchanged from earlier releases.
+//   MEMO TEXT (opt-in, CSV and PIPE only) writes each memo's text instead. A memo
+//   that cannot be read as text (binary object, General/Picture, dBASE .dbt, no
+//   memo backend, unreadable object) refuses the whole export, naming the row and
+//   field, and no output file is left behind. MEMO TEXT with SDF is refused.
 //
 // risk:
 //   reads_table_records: yes
@@ -72,6 +78,7 @@
 #include "filters/filter_registry.hpp"
 #include "cli/workarea_cursor_restore.hpp"
 #include "cli/bulk_source.hpp"
+#include "cli/memo_display.hpp"
 
 using namespace xbase;
 
@@ -381,12 +388,46 @@ static void print_ambiguous_export_token(const std::string& token,
         {{"token", token}, {"matches", matches}});
 }
 
+// MEMO TEXT cell (opt-in, 2026-12-15). Non-memo fields pass through unchanged;
+// a memo becomes its text or a refusal. The default path never calls this.
+static bool memo_text_cell(xbase::DbArea& area,
+                           int field1,
+                           std::string& cell,
+                           std::string& reason)
+{
+    std::string text;
+    switch (cli_memo::read_memo_text_strict(area, field1, cell, text, reason)) {
+        case cli_memo::MemoTextAnswer::NotMemo:
+            return true;
+        case cli_memo::MemoTextAnswer::Text:
+            cell = std::move(text);
+            return true;
+        case cli_memo::MemoTextAnswer::Refused:
+            return false;
+    }
+    return false;
+}
+
 static bool export_area_to_file(xbase::DbArea& area,
                                 std::string dest,
                                 ExportFormat format,
-                                bool restore_cursors)
+                                bool restore_cursors,
+                                bool memo_text = false)
 {
     add_default_export_extension(dest, format);
+
+    if (memo_text && format == ExportFormat::Sdf) {
+        cli::cmdout::print_prefixed_message(
+            "EXPORT", dottalk::helpdata::MessageId::ExportErrorDetailText,
+            {{"detail", "MEMO TEXT is for CSV and PIPE; SDF has fixed widths and cannot hold memo text. Nothing was exported."}});
+        return false;
+    }
+
+    // MEMO TEXT writes to a side file and renames it into place only when every
+    // memo was read, so a refusal leaves no partial file (and leaves an existing
+    // file at dest untouched). The default path writes dest directly, as before.
+    const std::string final_dest = dest;
+    if (memo_text) dest = final_dest + ".exporting";
 
     std::unique_ptr<dottalk::tupleaugment::WorkAreaCursorRestore> restore_guard;
     if (restore_cursors) {
@@ -410,6 +451,9 @@ static bool export_area_to_file(xbase::DbArea& area,
     }
 
     std::size_t exported = 0;
+    std::string refusal;
+    std::uint64_t refusal_row = 0;
+    std::string refusal_field;
 
     // BLOCK READS for the common case (bulk-write lane PR 3b): CSV or PIPE
     // with no SET FILTER and SET DELETED OFF reads the table through the
@@ -425,7 +469,13 @@ static bool export_area_to_file(xbase::DbArea& area,
             row.reserve(fields.size());
             for (std::size_t i = 0; i < fields.size(); ++i) {
                 row.push_back(area.decodeFieldFromBuffer(static_cast<int>(i + 1)));
+                if (memo_text && !memo_text_cell(area, static_cast<int>(i + 1), row.back(), refusal)) {
+                    refusal_row = static_cast<std::uint64_t>(exported + 1);
+                    refusal_field = fields[i].name;
+                    break;
+                }
             }
+            if (!refusal.empty()) break;
             write_delimited_row(out, row, export_delimiter(format));
             ++exported;
         }
@@ -454,11 +504,52 @@ static bool export_area_to_file(xbase::DbArea& area,
             row.reserve(fields.size());
             for (std::size_t i = 0; i < fields.size(); ++i) {
                 row.push_back(area.get(static_cast<int>(i + 1)));
+                if (memo_text && !memo_text_cell(area, static_cast<int>(i + 1), row.back(), refusal)) {
+                    refusal_row = recno;
+                    refusal_field = fields[i].name;
+                    break;
+                }
             }
+            if (!refusal.empty()) break;
             write_delimited_row(out, row, export_delimiter(format));
         }
         ++exported;
     }
+    }
+
+    if (memo_text) {
+        out.close();
+        std::error_code ec;
+        if (!refusal.empty() || !out) {
+            fs::remove(dest, ec);
+            if (restore_guard) {
+                std::string restore_error;
+                (void)restore_guard->restore(restore_error);
+            }
+            const std::string detail = !refusal.empty()
+                ? "MEMO TEXT refused at row " + std::to_string(refusal_row) +
+                  ", field " + textio::trim(refusal_field) + ": " + refusal +
+                  ". Nothing was exported."
+                : "could not write " + dest + ". Nothing was exported.";
+            cli::cmdout::print_prefixed_message(
+                "EXPORT", dottalk::helpdata::MessageId::ExportErrorDetailText,
+                {{"detail", detail}});
+            return false;
+        }
+        fs::rename(dest, final_dest, ec);
+        if (ec) {
+            fs::remove(final_dest, ec);
+            ec.clear();
+            fs::rename(dest, final_dest, ec);
+        }
+        if (ec) {
+            fs::remove(dest, ec);
+            cli::cmdout::print_prefixed_message(
+                "EXPORT", dottalk::helpdata::MessageId::ExportErrorDetailText,
+                {{"detail", "could not move the export into place at " + final_dest + ". Nothing was exported."}});
+            return false;
+        }
+        dest = final_dest;
     }
 
     if (!out) {
@@ -500,6 +591,18 @@ void cmd_EXPORT(DbArea& a, std::istringstream& iss) {
     std::vector<std::string> toks;
     for (std::string t; iss >> t; ) toks.push_back(t);
 
+    // MEMO TEXT (opt-in) may come before or after the format keyword.
+    bool memo_text = false;
+    auto take_memo_text = [&]() {
+        if (toks.size() >= 2 && export_upper(toks[toks.size() - 2]) == "MEMO" &&
+            export_upper(toks.back()) == "TEXT") {
+            toks.pop_back();
+            toks.pop_back();
+            memo_text = true;
+        }
+    };
+    take_memo_text();
+
     ExportFormat format = ExportFormat::Csv;
     if (!toks.empty()) {
         const std::string last = export_upper(toks.back());
@@ -514,6 +617,8 @@ void cmd_EXPORT(DbArea& a, std::istringstream& iss) {
             toks.pop_back();
         }
     }
+
+    if (!memo_text) take_memo_text();
 
     std::string dest;
     if (toks.empty()) {
@@ -532,7 +637,7 @@ void cmd_EXPORT(DbArea& a, std::istringstream& iss) {
             return;
         }
         dest = toks[1];
-        (void)export_area_to_file(a, dest, format, false);
+        (void)export_area_to_file(a, dest, format, false, memo_text);
         return;
     }
 
@@ -561,7 +666,7 @@ void cmd_EXPORT(DbArea& a, std::istringstream& iss) {
             return;
         }
 
-        (void)export_area_to_file(*resolved.matches[0].area, dest, format, true);
+        (void)export_area_to_file(*resolved.matches[0].area, dest, format, true, memo_text);
         return;
     }
 
@@ -572,7 +677,7 @@ void cmd_EXPORT(DbArea& a, std::istringstream& iss) {
             return;
         }
         dest = toks[0];
-        (void)export_area_to_file(a, dest, format, false);
+        (void)export_area_to_file(a, dest, format, false, memo_text);
         return;
     }
 

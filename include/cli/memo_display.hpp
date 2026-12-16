@@ -32,4 +32,16 @@ namespace cli_memo
     std::string resolve_display_value(xbase::DbArea& area,
                                       int field1,
                                       const std::string& raw_value);
+
+    // Strict memo read (EXPORT ... MEMO TEXT). NotMemo: the field is not a
+    // memo, use the raw value. Text: out holds the memo text (empty for a blank
+    // slot). Refused: reason says why (no backend, unreadable, binary, G/P,
+    // dBASE .dbt). Never falls back to the object id.
+    enum class MemoTextAnswer { NotMemo, Text, Refused };
+
+    MemoTextAnswer read_memo_text_strict(xbase::DbArea& area,
+                                         int field1,
+                                         const std::string& raw_value,
+                                         std::string& out,
+                                         std::string& reason);
 }
