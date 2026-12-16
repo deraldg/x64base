@@ -71,6 +71,13 @@ int main() {
         require(f[2].caption == "Price" && f[2].format == "999,999.99" && f[2].help == "An amount in dollars" &&
             f[2].display_width == 10 && f[2].align == "right", "domain MONEY hints on PRICE");
         require(f[3].hidden, "SECRET hidden");
+        // DESCRIBE FIT (derived:fit_v1): width = max(described width, caption cells);
+        // hidden fields get no grid column; the form label is the widest caption.
+        require(f[0].fit_width == 6 && f[1].fit_width == 20 && f[2].fit_width == 10 && f[3].fit_width == 0,
+            "FIT widths 6/20/10/0, got " + std::to_string(f[0].fit_width) + "/" + std::to_string(f[1].fit_width) +
+            "/" + std::to_string(f[2].fit_width) + "/" + std::to_string(f[3].fit_width));
+        require(s.table.form_label_width == 13, "FIT form label width = 'Customer name' (13), got " +
+            std::to_string(s.table.form_label_width));
         require(s.table.display_source.find("field(s) from database") != std::string::npos,
             "display source names the database: " + s.table.display_source);
         require(s.table.rows.size() == 1, "one row");

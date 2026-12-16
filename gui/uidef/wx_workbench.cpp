@@ -912,15 +912,21 @@ private:
     }
     void table_selection() {
         const auto prior_field = table_fields_->GetNextItem(-1, wxLIST_NEXT_ALL, wxLIST_STATE_SELECTED);
-        const auto prior_name = prior_field < 0 ? wxString{} : table_fields_->GetItemText(prior_field);
+        const auto prior_label = prior_field < 0 ? wxString{} : table_fields_->GetItemText(prior_field);
         table_fields_->DeleteAllItems();
         const auto selected = table_rows_->GetNextItem(-1, wxLIST_NEXT_ALL, wxLIST_STATE_SELECTED);
         if (selected < 0 || static_cast<std::size_t>(selected) >= live_.table.rows.size()) return;
         const auto& values = live_.table.rows[selected].values;
+        // The record view labels each field with its stored caption (the name
+        // otherwise; the tooltip names the field) and sizes the label column
+        // from DESCRIBE FIT's form label width.
+        const int cell = std::max(1, table_fields_->GetCharWidth());
+        table_fields_->SetColumnWidth(0, std::max(100, (live_.table.form_label_width + 2) * cell));
         for (std::size_t i = 0; i < live_.table.fields.size(); ++i) {
             const auto& field = live_.table.fields[i];
-            row(table_fields_, {field.name, std::string(1, field.type) + "(" + std::to_string(field.length) + ")", values[i]});
-            if (wstr(field.name) == prior_name) table_fields_->SetItemState(static_cast<long>(i), wxLIST_STATE_SELECTED, wxLIST_STATE_SELECTED);
+            const std::string label = field.caption.empty() ? field.name : field.caption;
+            row(table_fields_, {label, std::string(1, field.type) + "(" + std::to_string(field.length) + ")", values[i]});
+            if (wstr(label) == prior_label) table_fields_->SetItemState(static_cast<long>(i), wxLIST_STATE_SELECTED, wxLIST_STATE_SELECTED);
         }
     }
     // The selected field's stored caption and help (AIF-201 DESCRIBE), shown as
@@ -1100,9 +1106,14 @@ private:
         // column about half again too wide. Two cells of padding.
         const int cell = std::max(1, table_rows_->GetCharWidth());
         const int pad = cell * 2;
+        // Widths come from DESCRIBE FIT (derived:fit_v1): max(described width,
+        // caption cells). A column wider than the visible grid is cut to it, the
+        // same rule FIT applies to a fixed screen.
+        const int screen_cells = std::max(20, table_rows_->GetClientSize().GetWidth() / cell - 4);
         for (std::size_t c = 0; c < shown.size(); ++c) {
             const auto& field = table.fields[shown[c]];
-            const int cells = std::clamp(field.display_width, 4, 60);
+            const int fitted = field.fit_width > 0 ? field.fit_width : std::max(field.display_width, 4);
+            const int cells = std::min(fitted, screen_cells);
             const int header = table_rows_->GetTextExtent(names[c + 2]).GetWidth();
             const int column = static_cast<int>(c + 2);
             table_rows_->SetColumnWidth(column, std::max(cells * cell, header) + pad);

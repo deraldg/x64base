@@ -15,6 +15,7 @@
 #include "cli/null_display.hpp"
 #include "cli/field_display.hpp"
 #include "cli/display_catalog_read.hpp"
+#include "cli/field_fit.hpp"
 #include "cli/picture.hpp"
 #include "cli/settings.hpp"
 #include "xbase_cli.hpp"
@@ -231,6 +232,16 @@ TablePage read_table_page(xbase::XBaseEngine& engine, std::uint64_t offset, bool
             out.display_width = d.display_width; out.hidden = d.hidden;
         }
         page.fields.push_back(std::move(out));
+    }
+    // AIF-201 D3: the one fit rule (derived:fit_v1) DESCRIBE FIT reports. The
+    // Workbench has no fixed screen, so it asks for the widest allowed screen
+    // and caps a column to the visible grid itself when it renders.
+    {
+        const auto fitted = cli::fielddisp::fit(descs, cli::fielddisp::kFitMaxCols, cli::fielddisp::kFitMaxRows);
+        page.form_label_width = fitted.form_label_width;
+        for (const auto& column : fitted.columns)
+            for (auto& field : page.fields)
+                if (field.name == column.name) { field.fit_width = column.width; break; }
     }
     try {
         RestoreCursor restore(area);
