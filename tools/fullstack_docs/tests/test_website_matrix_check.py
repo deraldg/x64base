@@ -25,7 +25,8 @@ class WebsiteMatrixCheckTests(unittest.TestCase):
         failed = MODULE.run_matrix_check(Path("C:/ccode"), Path("D:/site"), passing)
         self.assertEqual([], failed)
         joined = [" ".join(command) for command in seen]
-        self.assertEqual(7, len(joined))
+        self.assertEqual(8, len(joined))
+        self.assertTrue(any("stage_public.py" in command and "--check" in command for command in joined))
         self.assertTrue(any("draft_news_milestones.py" in command and "--check" in command for command in joined))
         self.assertTrue(any("docpush_preflight.py" in command for command in joined))
         self.assertTrue(any("validate_website_content_manifest.py" in command for command in joined))
@@ -54,6 +55,15 @@ class WebsiteMatrixCheckTests(unittest.TestCase):
             return subprocess.CompletedProcess(command, 0, "PASS\n", "")
 
         self.assertEqual([], MODULE.run_matrix_check(Path("C:/ccode"), Path("D:/site"), news_behind))
+
+
+    def test_staged_reports_freshness_is_advisory(self) -> None:
+        def ai_behind(command: list[str], **_kwargs: object) -> subprocess.CompletedProcess[str]:
+            if any("stage_public.py" in token for token in command):
+                return subprocess.CompletedProcess(command, 3, "staged-reports: BEHIND\n", "")
+            return subprocess.CompletedProcess(command, 0, "PASS\n", "")
+
+        self.assertEqual([], MODULE.run_matrix_check(Path("C:/ccode"), Path("D:/site"), ai_behind))
 
 
 if __name__ == "__main__":

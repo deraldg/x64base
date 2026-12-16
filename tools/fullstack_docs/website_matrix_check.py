@@ -97,8 +97,24 @@ def advisories(root: Path, site_root: Path) -> list[tuple[str, list[str]]]:
     news_freshness (owner 2026-12-10): /news is fed by a hand-approved working
     log, so a release with no entry is a reason to draft one, not to block a
     publication. Exit 3 means behind; it prints what is newer than the log.
+
+    staged_reports (owner 2026-12-10): the /AI/ portal report is a generated
+    page staged into site public/AI by stage_public.py; it is behind when an
+    intake-queue AIF row is missing from it or an AIF number on it is not a link.
     """
     return [
+        (
+            "staged_reports",
+            [
+                sys.executable,
+                str(root / "tools" / "reports" / "stage_public.py"),
+                "--root",
+                str(root),
+                "--site",
+                str(site_root / "public" / "AI"),
+                "--check",
+            ],
+        ),
         (
             "news_freshness",
             [
