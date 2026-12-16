@@ -277,6 +277,7 @@ enum class RegressionValidator {
     GeojsonExportV1,      // 2026-12-16 EXPORT ... GEOJSON|GEOJSONSEQ (AIF-206 M4 G2)
     VcardImportV1,        // 2026-12-16 IMPORTSQL/DDL SEED VCARD|VCARDPROP (AIF-206 M5 V1)
     VcardExportV1,        // 2026-12-16 EXPORT ... VCARD [VERSION 3.0|4.0] (AIF-206 M5 V2)
+    GedcomImportV1,       // 2026-12-16 IMPORTSQL/DDL SEED GEDLINE|GEDINDI|GEDFAM|GEDCHILD (AIF-206 M6 D1)
     CnxVdiskV1,          // 2026-12-08 DEV-43 F7: CNX on the vdisk
     CnxAddtagV1,         // 2026-12-08 DEV-43 F8: ADDTAG on a built container
     CnxSeekV1,           // 2026-12-08 DEV-43 s9: keyed SEEK/INDEXSEEK under CNX
@@ -428,7 +429,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 176> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 177> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -1799,6 +1800,15 @@ constexpr std::array<RegressionSpec, 176> kRegressionSpecs{{
         false,
         RegressionValidator::VcardExportV1,
         true    // EXPORT's result lines go through cli::cmdout (the routed channel)
+    },
+    {
+        "GEDCOM_IMPORT",
+        "gedcom_import_regression.dts",
+        "GEDCOM FAMILY TREES INTO TABLES (2026-12-16 PT, AIF-206 data formats lane M6 step D1; owner card 'Approve all as recommended' on the GEDCOM plan, rulings D-a..D-i). IMPORTSQL FILE ... FORMAT GEDLINE|GEDINDI|GEDFAM|GEDCHILD reads GEDCOM 5.5, 5.5.1, 5.5.5 and 7.0 (FamilySearch GEDCOM 7.0 specification, GEDCOM 5.5.1 and 5.5.5) through one parser (include/cli/gedcom_parse.hpp) and hands the rows to the same mapping, pass one (all or nothing) and row writer as JSON rows. Four shapes (D-a): GEDLINE is one row per line, lossless (REC_ID = the record's ordinal, SEQ = the line's ordinal in its record, LEVEL, XREF without @, TAG as written, PATH such as INDI.BIRT.DATE, VALUE memo with CONT/CONC joined and @@ decoded; TRLR not stored); GEDINDI one row per INDI (XREF, NAME, GIVEN and SURNAME from NAME.GIVN/SURN or the slashes, SEX, first BIRT and DEAT DATE/PLAC); GEDFAM one row per FAM (XREF, HUSB, WIFE as ids, MARR DATE/PLAC); GEDCHILD one row per FAM.CHIL (FAM_XREF, CHIL_XREF, ORD). Charsets (D-c): UTF-8 with or without a BOM, ASCII, UTF-16 with a BOM or seen from its first bytes, ANSEL decoded to UTF-8 with accents moved after the letter and composed (NFC for Latin letters). 5.5.x decodes @@ everywhere, 7.0 only at the start of a value (D-d); dates stay GEDCOM text (D-f); underscore and extension tags are kept (D-g); a pointer to an id not in the file is kept and counted on a line of its own, @VOID@ is kept in GEDLINE and blank in HUSB/WIFE/CHIL_XREF (D-e). A shape with no rows (a file with no FAM) loads zero rows and DDL SEED keeps the table, so xfmt can publish all four. Refused, line named where there is one: no TRLR, a level jump, a duplicate id, CONC in 7.0, an unknown GEDC VERS, an unknown CHAR, text after TRLR, no HEAD, an orphan CONT, a byte above 0x7F under CHAR ASCII, an ANSEL accent with no letter. DDL CREATE ... SEED GEDLINE|GEDINDI|GEDFAM|GEDCHILD loads through it with source_bytes and source_sha256; schemas/gedcom_line, gedcom_indi, gedcom_fam and gedcom_child .schema.json are the templates (FAM.HUSB/WIFE -> INDI.XREF, FAMCHILD -> FAM and INDI). GedcomImportV1 grades twenty-seven true markers and five blocks by required lines: GD-T1 SEED GEDLINE of a 5.5.1 ANSEL CRLF file with CONC (DATA/gedcom_rows/* are -text); GD_T2..T6b HEAD rows, ANSEL composed, CONC/CONT joined, custom tags, record ids and pointers; GD-T7 SEED GEDINDI; GD_T8..T9b person columns; GD-T10 SEED GEDFAM with one dangling pointer counted; GD_T11..T17b family columns, child order, UTF-8 BOM + LF + @@, a NOTE record with CONT, 7.0 @@ rule, SNOTE, extension tag, @VOID@, UTF-16, zero rows kept; GD-T18 eleven refusals; GD_T19 nothing left behind; GD-T20 the SCHEMA proposal (VALUE M, XREF and TAG text). Invented people only (D-i). Disposable SANDBOX tables in dbf/sandbox/gedimport removed with ERASE DIR at both ends; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::GedcomImportV1,
+        false   // IMPORTSQL and DDL report on std::cout; markers are ? lines
     },
     {
         "CNX_VDISK",
@@ -8506,6 +8516,93 @@ bool validate_geojson_import(const std::string& transcript)
     return true;
 }
 
+bool validate_gedcom_import(const std::string& transcript)
+{
+    static constexpr std::array<const char*, 5> kT1 = {{
+        "GEDCOM pointers to records not in the file: 0 (kept; ruling D-e)",
+        "IMPORT: OK",
+        "seeded_rows = 41",
+        "source_bytes = 754",
+        "source_sha256 = b16c5c8f04084581a3c3d01dc88a09ead5c9a44bb2d3a54dc73d74675290d116"
+    }};
+    static constexpr std::array<const char*, 2> kT7 = {{
+        "IMPORT: OK",
+        "seeded_rows = 3"
+    }};
+    static constexpr std::array<const char*, 5> kT10 = {{
+        "GEDCOM pointers to records not in the file: 1 (kept; ruling D-e)",
+        "IMPORT: OK",
+        "seeded_rows = 1",
+        "source_bytes = 505",
+        "source_sha256 = c57eca0a73c7febbbd1f76b61cf5b6af624db073b22c381d228161afc47dee80"
+    }};
+    static constexpr std::array<const char*, 12> kT18 = {{
+        "the file does not end with 0 TRLR. Nothing was imported.",
+        "line 6: level 3 after level 0 (a level may rise by one only). Nothing was imported.",
+        "line 6: the id @I1@ is used twice. Nothing was imported.",
+        "line 6: CONC in a 7.0 file (7.0 has CONT only). Nothing was imported.",
+        "GEDCOM version 4.0 is not read (5.5, 5.5.1, 5.5.5, 7.0; ruling D-b). Nothing was imported.",
+        "HEAD.CHAR IBMPC is not read (UTF-8, ASCII, ANSEL, UNICODE; ruling D-c). Nothing was imported.",
+        "line 6: text after 0 TRLR. Nothing was imported.",
+        "the file does not start with 0 HEAD. Nothing was imported.",
+        "line 7: CONT is not directly under the line it continues. Nothing was imported.",
+        "line 6: a byte above 0x7F in a file whose HEAD.CHAR says ASCII. Nothing was imported.",
+        "line 6: an ANSEL accent with no letter after it. Nothing was imported.",
+        "DDL CREATE DBF: SEED GEDLINE import did not finish (IMPORT: OK not reached); the new table was removed."
+    }};
+    static constexpr std::array<const char*, 6> kT20 = {{
+        "Delimiter: GEDLINE",
+        "REC_ID  N(1,0)",
+        "XREF  C(4)",
+        "TAG  C(8)",
+        "VALUE  M",
+        "SCHEMA: OK"
+    }};
+    static constexpr std::array<const char*, 27> kMarkers = {{
+        "GD_T2_line_head",
+        "GD_T3_ansel_decoded_nfc",
+        "GD_T4_conc_cont_joined",
+        "GD_T5_custom_tags_kept",
+        "GD_T5b_head_custom_tag",
+        "GD_T6_record_id_and_pointer",
+        "GD_T6b_pointer_kept",
+        "GD_T8_indi_columns",
+        "GD_T9_indi_slashes_and_date_text",
+        "GD_T9b_calendar_escape_and_cedilla",
+        "GD_T11_fam_columns",
+        "GD_T12_child_order",
+        "GD_T12b_child_order_2",
+        "GD_T13_utf8_bom_lf_at_decoded",
+        "GD_T13b_note_record_cont",
+        "GD_T13c_utf8_name",
+        "GD_T14_v70_at_only_leading",
+        "GD_T14b_v70_snote_record",
+        "GD_T14c_v70_extension_tag",
+        "GD_T14d_void_kept_in_lines",
+        "GD_T15_void_husb_blank",
+        "GD_T15b_void_child_keeps_order",
+        "GD_T15c_second_child",
+        "GD_T16_utf16",
+        "GD_T17_zero_rows_kept",
+        "GD_T17b_zero_rows_count",
+        "GD_T19_refused_left_nothing"
+    }};
+    if (!validate_true_marker_contract(transcript, "GEDCOM_IMPORT", "GD_", kMarkers) ||
+        !require_lines_in_transcript_block(transcript, "GEDCOM_IMPORT", "GD-T1", kT1) ||
+        !require_lines_in_transcript_block(transcript, "GEDCOM_IMPORT", "GD-T7", kT7) ||
+        !require_lines_in_transcript_block(transcript, "GEDCOM_IMPORT", "GD-T10", kT10) ||
+        !require_lines_in_transcript_block(transcript, "GEDCOM_IMPORT", "GD-T18", kT18) ||
+        !require_lines_in_transcript_block(transcript, "GEDCOM_IMPORT", "GD-T20", kT20)) {
+        return false;
+    }
+    std::cout << "GEDCOM_IMPORT: PASS -- SEED GEDLINE, GEDINDI, GEDFAM and GEDCHILD load "
+                 "GEDCOM 5.5.1 (ANSEL, UTF-8, UTF-16) and 7.0 through IMPORTSQL's gates "
+                 "(CONT/CONC joined, @@ decoded, custom tags and @VOID@ kept, dangling "
+                 "pointers counted, zero rows kept), eleven kinds of bad input are refused, "
+                 "and SCHEMA proposes the line shape (5 blocks, 27 markers).\n";
+    return true;
+}
+
 bool validate_vcard_import(const std::string& transcript)
 {
     static constexpr std::array<const char*, 4> kT1 = {{
@@ -10674,6 +10771,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_vcard_import(transcript);
         case RegressionValidator::VcardExportV1:
             return validate_vcard_export(transcript);
+        case RegressionValidator::GedcomImportV1:
+            return validate_gedcom_import(transcript);
         case RegressionValidator::CnxVdiskV1:
             return validate_cnx_vdisk(transcript);
         case RegressionValidator::CnxAddtagV1:

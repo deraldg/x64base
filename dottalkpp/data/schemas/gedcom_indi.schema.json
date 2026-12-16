@@ -1,0 +1,56 @@
+{
+  "version": "1.0",
+  "name": "GEDCOM_INDI",
+  "table": "INDI",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_EMPTY",
+  "logical_policy": "TF",
+  "fields": [
+    {
+      "name": "XREF",
+      "type": "C",
+      "length": 80
+    },
+    {
+      "name": "NAME",
+      "type": "C",
+      "length": 120
+    },
+    {
+      "name": "GIVEN",
+      "type": "C",
+      "length": 120
+    },
+    {
+      "name": "SURNAME",
+      "type": "C",
+      "length": 120
+    },
+    {
+      "name": "SEX",
+      "type": "C",
+      "length": 8
+    },
+    {
+      "name": "BIRT_DATE",
+      "type": "C",
+      "length": 90
+    },
+    {
+      "name": "BIRT_PLAC",
+      "type": "C",
+      "length": 254
+    },
+    {
+      "name": "DEAT_DATE",
+      "type": "C",
+      "length": 90
+    },
+    {
+      "name": "DEAT_PLAC",
+      "type": "C",
+      "length": 254
+    }
+  ]
+}

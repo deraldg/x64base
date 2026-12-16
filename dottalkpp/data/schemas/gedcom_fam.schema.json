@@ -1,0 +1,74 @@
+{
+  "version": "1.0",
+  "name": "GEDCOM_FAM",
+  "table": "FAM",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_EMPTY",
+  "logical_policy": "TF",
+  "fields": [
+    {
+      "name": "XREF",
+      "type": "C",
+      "length": 80
+    },
+    {
+      "name": "HUSB",
+      "type": "C",
+      "length": 80
+    },
+    {
+      "name": "WIFE",
+      "type": "C",
+      "length": 80
+    },
+    {
+      "name": "MARR_DATE",
+      "type": "C",
+      "length": 90
+    },
+    {
+      "name": "MARR_PLAC",
+      "type": "C",
+      "length": 254
+    }
+  ],
+  "relations": [
+    {
+      "name": "FAM_HUSB",
+      "parent_table": "INDI",
+      "child_table": "FAM",
+      "cardinality": "1:N",
+      "enforce": "SOFT",
+      "nullable_fk": "ALLOW",
+      "cascade": {
+        "delete": "RESTRICT",
+        "update": "RESTRICT"
+      },
+      "on": [
+        {
+          "parent": "XREF",
+          "child": "HUSB"
+        }
+      ]
+    },
+    {
+      "name": "FAM_WIFE",
+      "parent_table": "INDI",
+      "child_table": "FAM",
+      "cardinality": "1:N",
+      "enforce": "SOFT",
+      "nullable_fk": "ALLOW",
+      "cascade": {
+        "delete": "RESTRICT",
+        "update": "RESTRICT"
+      },
+      "on": [
+        {
+          "parent": "XREF",
+          "child": "WIFE"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,65 @@
+{
+  "version": "1.0",
+  "name": "GEDCOM_CHILD",
+  "table": "FAMCHILD",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_EMPTY",
+  "logical_policy": "TF",
+  "fields": [
+    {
+      "name": "FAM_XREF",
+      "type": "C",
+      "length": 80
+    },
+    {
+      "name": "CHIL_XREF",
+      "type": "C",
+      "length": 80
+    },
+    {
+      "name": "ORD",
+      "type": "N",
+      "length": 5,
+      "decimals": 0
+    }
+  ],
+  "relations": [
+    {
+      "name": "FAMCHILD_FAM",
+      "parent_table": "FAM",
+      "child_table": "FAMCHILD",
+      "cardinality": "1:N",
+      "enforce": "SOFT",
+      "nullable_fk": "DISALLOW",
+      "cascade": {
+        "delete": "RESTRICT",
+        "update": "RESTRICT"
+      },
+      "on": [
+        {
+          "parent": "XREF",
+          "child": "FAM_XREF"
+        }
+      ]
+    },
+    {
+      "name": "FAMCHILD_INDI",
+      "parent_table": "INDI",
+      "child_table": "FAMCHILD",
+      "cardinality": "1:N",
+      "enforce": "SOFT",
+      "nullable_fk": "ALLOW",
+      "cascade": {
+        "delete": "RESTRICT",
+        "update": "RESTRICT"
+      },
+      "on": [
+        {
+          "parent": "XREF",
+          "child": "CHIL_XREF"
+        }
+      ]
+    }
+  ]
+}
