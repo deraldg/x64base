@@ -120,13 +120,80 @@ SQLSEL (692 s) and DuckDB (1 s). The time now sits in the non-join passes: DotSc
 VAR and REPLACE per row (Q21 87 s, Q18 43 s, Q01 18 s at SF0.01). That is the next thing to measure,
 not to guess. The Grimwood SF1 single-hop probe will check the per-hop cost on the real SF1 tables.
 
-Character keys (none in these ports' joins) still scan: the scan compares trimmed text and a tag key
-keeps leading blanks, so seeking them needs an owner ruling first.
+Character keys still scanned in PR 268: the scan compares trimmed text and a tag key keeps leading
+blanks, so seeking them needed an owner ruling first. See "Character keys (PR 269)" below.
+
+## The lesson: an assumption, measured, and an easy fix
+
+Nobody decided that a relation hop should read the child from the top. It was simply never
+questioned: the hop worked, the answers were right, and the test tables were small enough that a
+scan per hop cost nothing anyone noticed. VFP's SET RELATION has always seeked the child's
+controlling index, and the x64base hop never did.
+
+The TPC-H ports were the first workload big enough to expose it. Once a port was timed walk by
+walk, 97% of the time sat in the walks, and the SF1 projection was about 9.5 years. The fix was
+small and stayed in src/cli: seek the child's tag when one exists, confirm every candidate with the
+scan's own compare, and fall back to the scan for anything the index cannot answer exactly. No
+src/xbase change, no new file format, and the same answers row for row. The house rule this fits:
+measure before guessing, and let a benchmark that "fails" teach (poor performance is a teaching
+opportunity, not a failure).
+
+## Grimwood run (Windows, MSVC Release, PR 268 build, 2026-12-15 PT)
+
+development at 58c118c27 (PRs 267 and 268 merged; numeric keys seek, character keys still scan).
+New exe SHA256 A7DFC8B5...71CFED9 (`dottalkpp\seek_engine\`) against the comparison-baseline tag exe
+C3A40C85...F54E4 (`dottalkpp\cmp_tag_engine\`). RELSEEK, RELSAVE and RELJOIN PASS. SF0.001 was
+generated and built on Grimwood; all 8 row counts match `tpch_contract.json`.
+
+| SF0.001, 29 runs with variants | Verdicts | All processes s | RelTalk walks s | Other passes s |
+|---|---|---:|---:|---:|
+| Keyed hop (PR 268) | 28 PASS, 1 FAIL (Q09) | 648.1 | 70.9 | 577.1 |
+| Tag exe (scan) | 28 PASS, 1 FAIL (Q09) | 4294.3 | 3660.3 | 634.0 |
+
+ROW lines identical in all 29 transcripts; Q09 fails the same way on both (the known KENYA rows).
+Walks are 52x faster; whole processes 6.6x, because Q21 (232 s) and Q18 (63 s) outside the walks
+are now about 85% of the keyed run. Biggest per-query walk gains: Q03 211 -> 2.8 s, Q04 190 -> 1.7 s,
+Q12 189 -> 1.7 s, Q05 226 -> 4.7 s, Q21 385 -> 4.6 s.
+
+Windows is slower than the cloud box on the non-walk passes (Q21 237 s here vs 10 s in the cloud,
+both with the scratch index). Not explained yet; it is DotScript SCAN/VAR/REPLACE work, the next
+thing to measure.
+
+**SF1 single-hop probe** (`reltalk/scripts/probe_sf1_hops.dts`, read-only, the real SF1 tables):
+
+| Probe | Keyed hop s | Tag exe s |
+|---|---:|---:|
+| P0 sequential COUNT over lineitem (no hop; baseline) | 92.8 | 89.4 |
+| P1 enum order -> lineitem (run 1 / run 2) | 0.002 / 0.002 | 274.2 / 272.4 |
+| P2 lookup lineitem -> orders, early / middle / late | 0.001 / 0.000 / 0.001 | 0.001 / 51.2 / 101.6 |
+| P3 enum customer -> orders | 4.65 | 77.6 |
+| P4 lookup partsupp -> part, late | 0.000 | 14.1 |
+| Whole probe process | 105 | 1142 |
+
+Transcripts identical apart from timing lines. A scanned hop cost grows with how far into the child
+the match sits (P2 early vs late); a seeked hop does not. P3 still scans on the keyed engine:
+orders has no tag on O_CUSTKEY, so there is nothing to seek. It is still 17x faster than the tag
+exe; why is not measured yet. Adding that tag is a data choice, not an engine change.
+
+## Character keys (PR 269, same day)
+
+Derald ruled "ok" (2026-12-15 3:16 PM PT) on seeking character join keys too, with the scan's
+answers. PR 269 does it, with three exits to the scan: a tag holding any value with a leading blank
+or control byte is scanned for the command; a value with trailing whitespace (a tab, say) is still
+found, because the walk accepts any key whose tail is only whitespace; and a needle that reads as a
+number still scans, because the scan compares two numbers as numbers. RELSEEK grew to eleven
+markers. Cloud SF0.001 rerun with the PR 269 build: the same 376 ROW lines, 28 PASS / 1 FAIL.
+
+Correction to the PR 269 description: its "88.6 s -> 47.6 s" compares against a PR 268 run made
+before Q21 got its scratch index. Q21 and its variant alone account for 58.7 -> 20.7 s of that. The
+character-key change itself is worth about 3 s (29.9 -> 26.9 s for the other 27 runs, mostly Q05, Q07,
+Q08 and Q10). The Grimwood numbers above predate PR 269.
 
 ## Still to do
 
-- Grimwood run with the Windows tag exe: `reltalk/scripts/run_reltalk_grimwood.ps1` (SF0.001 ports +
-  the SF1 single-hop probe, which measures the real per-row hop cost on the 6-million-row lineitem and
-  so checks the projection above). Waiting for a free Grimwood slot.
-- All data is kept: `sf0_001/` (tables, DuckDB db), `sf0_001/reltalk_scratch/`,
-  `sf0_001/reltalk_proofs/`.
+- Measure the non-walk passes (Q21, Q18: DotScript SCAN/VAR/REPLACE per row), and why Windows is
+  far slower than the cloud on them.
+- Optional: rerun the Grimwood SF0.001 ports with the PR 269 build.
+- All data is kept, cloud and Grimwood: `sf0_001/` (tables, DuckDB db), `sf0_001/reltalk_scratch/`,
+  `sf0_001/reltalk_proofs*` (Grimwood: `reltalk_proofs_win_seek`, `reltalk_proofs_win_tag`), and
+  `reltalk/probe_sf1_seek.txt`, `probe_sf1_tag.txt`, `grimwood_run_2026-12-15_summary.txt` (untracked).
