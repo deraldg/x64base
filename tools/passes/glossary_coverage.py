@@ -42,6 +42,7 @@ from __future__ import annotations
 import argparse
 import csv
 import re
+import subprocess
 from collections import defaultdict
 from pathlib import Path
 
@@ -58,7 +59,8 @@ KINDS = ("id", "trigger", "phrase", "abbrev")
 SCOPE_DIRS = ["docs/ai-friendly", "labtalk/ai_portal", "labtalk/registries", "coordination",
               "docs/maintenance", "docs/agents", ".claude/skills"]
 SCOPE_FILES = ["CLAUDE.md", "AGENTS.md", "AI_PORTAL.md", "AI_README.md"]
-SKIP = ("manualgen/published", "TIER0_STATE.md", "/tmp/", "AI_GLOSSARY_V1.md")
+SKIP = ("manualgen/published", "TIER0_STATE.md", "/tmp/", "AI_GLOSSARY_V1.md", "assembled")
+MAX_LIST = 12          # a REVIEW line names this many, then counts the rest (--candidates lists all)
 
 ID_NUM = re.compile(r"\b([A-Z][A-Z0-9]{0,7})-(?:\d{2,8}|[a-z])\b")
 ID_R = re.compile(r"\bR\d{2,3}\b")                     # ruling numbers are written R131, no dash
@@ -69,14 +71,31 @@ TRIGGER = re.compile(r"\btrigger\.([a-z_]+)")
 HEAD = re.compile(r"^- \*\*([^*]+)\*\*", re.M)
 
 
+def tracked(root: Path) -> list[str] | None:
+    """The census is `git ls-files`, never a filesystem walk (the message_inventory.py rule).
+    None when root is not a git work tree (the unit tests' temporary trees)."""
+    r = subprocess.run(["git", "--no-optional-locks", "-C", str(root), "ls-files", "-z", "--", *SCOPE_DIRS,
+                        *SCOPE_FILES], capture_output=True)
+    if r.returncode != 0:
+        return None
+    return [x for x in r.stdout.decode("utf-8", "replace").split("\0") if x]
+
+
 def scope_files(root: Path) -> list[Path]:
-    out = []
-    for d in SCOPE_DIRS:
-        base = root / d
-        if base.is_dir():
-            out += [p for p in base.rglob("*.md") if p.is_file()]
-    out += [root / f for f in SCOPE_FILES if (root / f).is_file()]
-    return sorted(p for p in set(out) if not any(s in p.as_posix() for s in SKIP))
+    """Tracked house documents only. Found 2026-12-17: walking the disk on Grimwood harvested
+    untracked generated copies of the assembled developer manual (old doc-flush runs and
+    review folders), and their command-page anchors ("cmd-loop", "cmd-tuple", ...) came out
+    as 150+ "recurring coined phrases"."""
+    rels = tracked(root)
+    if rels is None:
+        rels = []
+        for d in SCOPE_DIRS:
+            base = root / d
+            if base.is_dir():
+                rels += [p.relative_to(root).as_posix() for p in base.rglob("*.md") if p.is_file()]
+        rels += [f for f in SCOPE_FILES if (root / f).is_file()]
+    keep = {r for r in rels if r.endswith(".md") and not any(s in "/" + r for s in SKIP)}
+    return sorted(root / r for r in keep if (root / r).is_file())
 
 
 def harvest(root: Path) -> dict[str, dict[str, set[str]]]:
@@ -179,6 +198,12 @@ def coverage(root: Path, min_docs: int = MIN_DOCS) -> dict:
     return out
 
 
+def capped(items: list[str], n: int = MAX_LIST) -> str:
+    head = "; ".join(items[:n])
+    return head if len(items) <= n else \
+        f"{head}; ... and {len(items) - n} more (all: glossary_coverage.py --candidates)"
+
+
 def findings(cov: dict) -> list[dict]:
     label = {"id": "identifier families", "trigger": "recall triggers", "phrase": "coined phrases",
              "abbrev": "house abbreviations"}
@@ -188,11 +213,11 @@ def findings(cov: dict) -> list[dict]:
         if c["missing"]:
             out.append({"key": f"PASS.GLOSSARY:coverage:{kind}", "severity": "REVIEW",
                         "text": f"{len(c['missing'])} of {len(c['need'])} {label[kind]} used by the house have no "
-                                f"glossary entry: " + "; ".join(c["missing"])})
+                                f"glossary entry: " + capped(c["missing"])})
         if c["undecided"]:
             out.append({"key": f"PASS.GLOSSARY:coverage:{kind}:undecided", "severity": "REVIEW",
                         "text": f"{len(c['undecided'])} recurring {label[kind]} not yet decided in "
-                                f"{REGISTER.as_posix()} (term / alias:X / not-a-term): " + "; ".join(c["undecided"])})
+                                f"{REGISTER.as_posix()} (term / alias:X / not-a-term): " + capped(c["undecided"])})
     return out
 
 

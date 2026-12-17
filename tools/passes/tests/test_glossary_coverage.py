@@ -116,5 +116,28 @@ class Coverage(unittest.TestCase):
         self.assertGreater(len(cov["trigger"]["need"]), 0)
 
 
+class Noise(unittest.TestCase):
+    """2026-12-17: untracked generated manuals on Grimwood fed 'cmd-loop' etc. in as phrases."""
+
+    def test_untracked_files_are_not_harvested(self):
+        import subprocess
+        with Tree() as r:
+            g = lambda *a: subprocess.run(["git", "-C", str(r), *a], check=True, capture_output=True)
+            g("init", "-q")
+            g("add", "docs", "labtalk")
+            for n in range(3):         # untracked copies, like an old assembled-manual run folder
+                (r / f"docs/ai-friendly/copy{n}.md").write_text('"cmd-loop" and "cmd-tuple"', encoding="utf-8")
+            files = {p.name for p in gc.scope_files(r)}
+            self.assertIn("d0.md", files)
+            self.assertNotIn("copy0.md", files)
+            self.assertNotIn("cmd-loop", gc.harvest(r)["phrase"])
+
+    def test_long_lists_are_capped(self):
+        text = gc.capped([f"t{i}" for i in range(gc.MAX_LIST + 5)])
+        self.assertIn("... and 5 more", text)
+        self.assertNotIn(f"t{gc.MAX_LIST}", text.split("...")[0])
+        self.assertEqual(gc.capped(["a", "b"]), "a; b")
+
+
 if __name__ == "__main__":
     unittest.main()
