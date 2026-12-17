@@ -30,6 +30,11 @@
 ;          removes the new table; SEED ODBC with a bad LIMIT and with no
 ;          TABLE/QUERY is refused before anything is written
 ;   OCL_T5 no table is left by any refusal
+;   OCL-T6 block (catalog, 2026-12-16 PT): ODBC USAGE lists CONNECT ... SAVE,
+;          CONNECT <alias> and FORGET; a saved-connection reconnect and a
+;          FORGET are refused by the same gate as every driver verb when the
+;          spec identity has no host.shell grant
+;   OCL_T7 neither refusal made a SYSODBCSRC table in the sandbox SCHEMAS
 ;
 ; Disposable files in dbf/sandbox/odbcclient, removed with ERASE DIR at both
 ; ends. Mints no catalog row.
@@ -72,6 +77,15 @@ FORMULA "OCL-T4-END"
 SET PATH TMP tmp
 
 ? "OCL_T5_refused_left_nothing:" + (.NOT. FILE("dbf/sandbox/odbcclient/OCLBAD1.dbf") .AND. .NOT. FILE("dbf/sandbox/odbcclient/OCLBAD2.dbf") .AND. .NOT. FILE("dbf/sandbox/odbcclient/OCLBAD3.dbf") .AND. .NOT. FILE("dbf/sandbox/odbcclient/OCLBAD4.dbf"))
+
+SET PATH SCHEMAS dbf/sandbox/odbcclient
+FORMULA "OCL-T6-BEGIN"
+ODBC USAGE
+ODBC CONNECT savedconn
+ODBC FORGET savedconn
+FORMULA "OCL-T6-END"
+? "OCL_T7_no_catalog_made:" + (.NOT. FILE("dbf/sandbox/odbcclient/SYSODBCSRC.dbf"))
+SET PATH SCHEMAS schemas
 
 FORMULA "ODBC-CLIENT-REGRESSION-END"
 

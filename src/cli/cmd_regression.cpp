@@ -2058,7 +2058,7 @@ constexpr std::array<RegressionSpec, 179> kRegressionSpecs{{
     {
         "ODBC_CLIENT",
         "odbc_client_regression.dts",
-        "ODBC SCHEMA / ODBC IMPORT / IMPORTSQL FORMAT ODBC / DDL SEED ODBC wiring, graded with no ODBC driver (2026-12-16 PT, AIF-205 ODBC client lane step C1, dev-queue DQ-0009; rulings OC-a..OC-l approved 2026-12-15). ODBC IMPORT lands a table from another database without a second writer: ODBC SCHEMA writes schema_json_v1 (source_name per field, x-odbc notes), DDL CREATE ... SEED ODBC creates the table and the rows go through IMPORTSQL FILE <alias> ... FORMAT ODBC, a row source the ODBC command registers with IMPORTSQL (importsql_ext), so every IMPORTSQL gate applies. A spec cannot assume which drivers a machine has, and the spec identity has no host.shell grant, so OdbcClientV1 grades what is the same everywhere: OCL-T1 the usage surfaces name the new verbs; OCL-T2 FORMAT ODBC with no such connection is refused (or, in a build without the ODBC client, says it is not in this build); OCL_T3 nothing was written; OCL-T4 SEED ODBC with no connection removes the new table, a bad LIMIT and a missing TABLE/QUERY are refused before anything is written; OCL_T5 no table is left. Live imports are proved by the lane check scripts (labtalk/proofs/runs/20261216_aif205_c1_cloud.txt and the Grimwood check). Disposable files in dbf/sandbox/odbcclient removed with ERASE DIR at both ends; mints no catalog row. Explicit-run until soaked.",
+        "ODBC SCHEMA / ODBC IMPORT / IMPORTSQL FORMAT ODBC / DDL SEED ODBC wiring, graded with no ODBC driver (2026-12-16 PT, AIF-205 ODBC client lane step C1, dev-queue DQ-0009; rulings OC-a..OC-l approved 2026-12-15). ODBC IMPORT lands a table from another database without a second writer: ODBC SCHEMA writes schema_json_v1 (source_name per field, x-odbc notes), DDL CREATE ... SEED ODBC creates the table and the rows go through IMPORTSQL FILE <alias> ... FORMAT ODBC, a row source the ODBC command registers with IMPORTSQL (importsql_ext), so every IMPORTSQL gate applies. A spec cannot assume which drivers a machine has, and the spec identity has no host.shell grant, so OdbcClientV1 grades what is the same everywhere: OCL-T1 the usage surfaces name the new verbs; OCL-T2 FORMAT ODBC with no such connection is refused (or, in a build without the ODBC client, says it is not in this build); OCL_T3 nothing was written; OCL-T4 SEED ODBC with no connection removes the new table, a bad LIMIT and a missing TABLE/QUERY are refused before anything is written; OCL_T5 no table is left; OCL-T6 (catalog SYSODBCSRC/SYSODBCIMP, 2026-12-16 PT) ODBC USAGE names CONNECT ... SAVE, CONNECT <alias> and FORGET, and a saved reconnect and a FORGET are behind the same gate; OCL_T7 neither made a SYSODBCSRC table. Live imports are proved by the lane check scripts (labtalk/proofs/runs/20261216_aif205_c1_cloud.txt and the Grimwood check). Disposable files in dbf/sandbox/odbcclient removed with ERASE DIR at both ends; mints no catalog row. Explicit-run until soaked.",
         false,
         false,
         RegressionValidator::OdbcClientV1,
@@ -8463,13 +8463,22 @@ bool validate_odbc_client(const std::string& transcript)
         "DDL CREATE DBF: SEED ODBC LIMIT 5 QUERY SELECT * FROM customers import did not finish (IMPORT: OK not reached); the new table was removed.",
         "IMPORT: REFUSED"
     }};
-    static constexpr std::array<const char*, 2> kMarkers = {{
+    static constexpr std::array<const char*, 3> kMarkers = {{
         "OCL_T3_no_rows_written",
-        "OCL_T5_refused_left_nothing"
+        "OCL_T5_refused_left_nothing",
+        "OCL_T7_no_catalog_made"
+    }};
+    // OCL-T6 (catalog): the saved-connection forms are named, and both are
+    // behind the same gate as every driver verb (the spec identity has no grant).
+    static constexpr std::array<const char*, 3> kT6 = {{
+        "ODBC CONNECT <alias> DSN <dsn> [<KEY>=<value> ...] [CRED <target>] [AUTH ENTRA] [SAVE]",
+        "ODBC CONNECT <alias>            (reconnect from the saved row in SYSODBCSRC)",
+        "ODBC FORGET <alias>             (retire the saved row)"
     }};
     if (!validate_true_marker_contract(transcript, "ODBC_CLIENT", "OCL_", kMarkers) ||
         !require_lines_in_transcript_block(transcript, "ODBC_CLIENT", "OCL-T1", kT1) ||
-        !require_lines_in_transcript_block(transcript, "ODBC_CLIENT", "OCL-T4", kT4)) {
+        !require_lines_in_transcript_block(transcript, "ODBC_CLIENT", "OCL-T4", kT4) ||
+        !require_lines_in_transcript_block(transcript, "ODBC_CLIENT", "OCL-T6", kT6)) {
         return false;
     }
     // OCL-T2: refused either way -- no connection (ODBC client built in) or
@@ -8494,9 +8503,27 @@ bool validate_odbc_client(const std::string& transcript)
                   << "  expected: " << no_conn << "\n";
         return false;
     }
-    std::cout << "ODBC_CLIENT: PASS -- the ODBC and IMPORTSQL surfaces name SCHEMA, IMPORT and "
-                 "FORMAT ODBC, and a missing source is refused by IMPORTSQL and DDL SEED ODBC "
-                 "with nothing written and nothing left (4 blocks, 2 markers).\n";
+    std::vector<std::string> t6;
+    if (!transcript_block(transcript, "OCL-T6-BEGIN", "OCL-T6-END", t6, error)) {
+        std::cout << "ODBC_CLIENT: FAIL -- " << error << "\n";
+        return false;
+    }
+    bool connect_gated = false, forget_gated = false;
+    for (const auto& line : t6) {
+        // Gated either way: no grant ("refused for"), or host commands off.
+        const bool gated = line.find(": refused for ") != std::string::npos ||
+                           line.find(": host commands are off") != std::string::npos;
+        if (gated && line.rfind("ODBC CONNECT:", 0) == 0) connect_gated = true;
+        if (gated && line.rfind("ODBC FORGET:", 0) == 0) forget_gated = true;
+    }
+    if (!connect_gated || !forget_gated) {
+        std::cout << "ODBC_CLIENT: FAIL -- OCL-T6 a saved-connection CONNECT or FORGET was not behind the ODBC gate\n";
+        return false;
+    }
+    std::cout << "ODBC_CLIENT: PASS -- the ODBC and IMPORTSQL surfaces name SCHEMA, IMPORT, "
+                 "FORMAT ODBC, CONNECT ... SAVE and FORGET; a missing source is refused by IMPORTSQL and "
+                 "DDL SEED ODBC with nothing written and nothing left; the saved-connection verbs are "
+                 "gated and made no catalog (5 blocks, 3 markers).\n";
     return true;
 }
 

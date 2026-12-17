@@ -30,8 +30,10 @@
 //   ODBC STATUS
 //   ODBC DRIVERS
 //   ODBC DSNS
-//   ODBC CONNECT <alias> DSN <dsn> [<KEY>=<value> ...] [CRED <target>] [AUTH ENTRA]
-//   ODBC CONNECT <alias> DRIVER <driver> [<KEY>=<value> ...] [CRED <target>] [AUTH ENTRA]
+//   ODBC CONNECT <alias> DSN <dsn> [<KEY>=<value> ...] [CRED <target>] [AUTH ENTRA] [SAVE]
+//   ODBC CONNECT <alias> DRIVER <driver> [<KEY>=<value> ...] [CRED <target>] [AUTH ENTRA] [SAVE]
+//   ODBC CONNECT <alias>
+//   ODBC FORGET <alias>
 //   ODBC DISCONNECT <alias>
 //   ODBC DISCONNECT ALL
 //   ODBC TABLES <alias> [[<schema>.]<pattern>]
@@ -75,6 +77,7 @@
 //   COLUMNS shows the x64 field each column would land as (owner ruling OC-d: the x64base driver's type map run backwards); "refused" names a type with no x64 field, which a QUERY can CAST.
 //   SCHEMA (step C1) writes schema_json_v1: each column's x64 field from the type map (COLUMNS shows it), "source_name" = the column name, NOT NULL or a primary-key column required and every other field nullable, and an "x-odbc" block with the alias, DBMS, driver, the MASKED connection string, the source key and the source indexes as SUGGESTIONS (none is built; index the landed table yourself). A source key is an ordinary data field. A column with no x64 field, or a binary column (binary fields wait for OI-094), refuses the whole schema; leave it out with QUERY. A relative schema path goes under SCHEMAS. QUERY comes last: everything after the word QUERY is the statement, so SQL quotes and "identifiers" need no escaping.
 //   IMPORT (step C1) never writes a second way: without APPEND it writes <table>.schema.json beside the table (or uses SCHEMA <file>), then runs DDL CREATE DBF X64 <table> FROM it [OVERWRITE] EMIT SIDECARS SEED ODBC <alias> ..., so the rows go through IMPORTSQL FILE ... FORMAT ODBC: every value typed for its field, all-or-nothing, the primary-key policy, memo store. A bare table name lands in DBF. <table>.load.json records the source (ODBC, alias, table or query, DBMS, driver, masked connection string, rows). With APPEND the target is the table open in the current area (USE it first, so its indexes stay current). NULL into a field not declared NULL is stored blank and counted (ruling S-c). A timestamp with a fraction of a second is refused (the house T rule: whole seconds, UTC); CAST it in a QUERY. An empty source table lands as an empty table.
+//   CATALOG (scoping doc section 8): saved connections and the import history are x64 tables in the current database's SCHEMAS folder (like SYSRULE), made on first use by DDL CREATE from a schema_json_v1 file written beside them. SYSODBCSRC: CONNECT ... SAVE stores the alias, DSN or DRIVER and its name, the non-secret KEY=value keywords (memo), the CRED target NAME and AUTH ENTRA, only after the connection opened; a change is a supersede chain (old row ACTIVE F, new row ACTIVE T; an identical save writes nothing); ODBC CONNECT <alias> alone reconnects from the live row, through the same gates, and re-checks its keywords as typed ones; FORGET retires it. No password is ever stored. SYSODBCIMP: one appended row per ODBC IMPORT that reached a live connection, OK or REFUSED: when, member, alias, source table or query (memo), target, CREATE or APPEND, rows, columns, the refusal line, the load.json path. Read both with USE, LIST and SQLSEL.
 //   Aliases: a letter, then letters, digits or _, at most 30. Connections close on DISCONNECT and when dottalkpp exits.
 //
 // risk:
@@ -82,6 +85,7 @@
 //   network_access: CONNECT and later verbs, for server drivers
 //   reads_remote_data: TABLES COLUMNS QUERY
 //   writes_os_credential_store: CRED SET CRED CLEAR
+//   writes_catalog: CONNECT ... SAVE and FORGET write SYSODBCSRC; every IMPORT that reached a connection appends SYSODBCIMP (both in SCHEMAS)
 //   mutates_table_data: IMPORT creates (or with APPEND grows) an x64 table; the ODBC source is never written
 //   personal_data: whatever the queried database holds; printed, never stored
 //
@@ -100,6 +104,7 @@
 #include "cli/cmd_setpath.hpp"
 #include "cli/console_secret.hpp"
 #include "cli/external_process_policy.hpp"
+#include "cli/odbc_catalog.hpp"
 #include "cmd_ddl.hpp"
 #include "cmd_importsql.hpp"
 #include "import/import_normalize.hpp"
@@ -145,6 +150,11 @@ std::string trim(const std::string& s)
 }
 
 void say(const std::string& line) { std::cout << "ODBC " << line << "\n"; }
+
+namespace fs = std::filesystem;
+std::string s8(const fs::path& p);
+// SYSODBCSRC / SYSODBCIMP live in the current database's SCHEMAS folder, like SYSRULE.
+std::string catalog_dir();
 
 // Whitespace tokens; "double quotes" group words and are removed.
 std::vector<std::string> tokens(const std::string& text)
@@ -303,8 +313,10 @@ void print_usage()
         << "  ODBC STATUS\n"
         << "  ODBC DRIVERS\n"
         << "  ODBC DSNS\n"
-        << "  ODBC CONNECT <alias> DSN <dsn> [<KEY>=<value> ...] [CRED <target>] [AUTH ENTRA]\n"
-        << "  ODBC CONNECT <alias> DRIVER <driver> [<KEY>=<value> ...] [CRED <target>] [AUTH ENTRA]\n"
+        << "  ODBC CONNECT <alias> DSN <dsn> [<KEY>=<value> ...] [CRED <target>] [AUTH ENTRA] [SAVE]\n"
+        << "  ODBC CONNECT <alias> DRIVER <driver> [<KEY>=<value> ...] [CRED <target>] [AUTH ENTRA] [SAVE]\n"
+        << "  ODBC CONNECT <alias>            (reconnect from the saved row in SYSODBCSRC)\n"
+        << "  ODBC FORGET <alias>             (retire the saved row)\n"
         << "  ODBC DISCONNECT <alias>|ALL\n"
         << "  ODBC TABLES <alias> [[<schema>.]<pattern>]\n"
         << "  ODBC COLUMNS <alias> [<schema>.]<table>\n"
@@ -378,11 +390,41 @@ void do_dsns()
     if (!rows.empty()) print_grid({"DSN", "SCOPE", "DRIVER"}, rows);
 }
 
+void connect_parsed(const std::string& alias, const std::string& form, const std::string& name,
+                    const std::vector<odbc_client::ConnPair>& pairs, const std::string& cred_target,
+                    bool entra, bool save, bool from_saved);
+
 void do_connect(const std::vector<std::string>& t)
 {
-    // t[0]=CONNECT t[1]=alias t[2]=DSN|DRIVER t[3]=name ...
+    // t[0]=CONNECT t[1]=alias t[2]=DSN|DRIVER t[3]=name ...   or   CONNECT <alias> [SAVE] (saved row)
+    if (t.size() >= 2 && (t.size() == 2 || (t.size() == 3 && upper(t[2]) == "SAVE"))) {
+        const std::string alias = t[1];
+        if (!valid_alias(alias)) { say("CONNECT: bad alias " + alias + " (a letter, then letters, digits or _, at most 30)"); return; }
+        if (!gates_ok("CONNECT", false)) return;
+        dottalk::odbc_catalog::SavedSource s;
+        bool found = false;
+        std::string err;
+        if (!dottalk::odbc_catalog::load_source(catalog_dir(), alias, s, found, err)) { say("CONNECT: " + err); return; }
+        if (!found) {
+            say("CONNECT: no saved connection named " + alias + " in " + s8(fs::path(catalog_dir()) / "SYSODBCSRC.dbf") +
+                " -- ODBC CONNECT " + alias + " DSN <dsn> ... SAVE saves one");
+            return;
+        }
+        std::vector<odbc_client::ConnPair> pairs;
+        for (const auto& [k, v] : s.keywords) {
+            // A saved row is data: re-check it as CONNECT checks a typed keyword.
+            if (odbc_client::is_secret_key(k) || odbc_client::is_persisting_key(k) || upper(k) == "FILEDSN" ||
+                upper(k) == "DSN" || upper(k) == "DRIVER") {
+                say("CONNECT: refused -- the saved row for " + alias + " carries " + k + "=, which CONNECT never accepts; ODBC FORGET " + alias);
+                return;
+            }
+            pairs.push_back({k, v});
+        }
+        connect_parsed(alias, s.form, s.name, pairs, s.cred_target, s.entra, false, true);
+        return;
+    }
     if (t.size() < 4) {
-        say("CONNECT: usage ODBC CONNECT <alias> DSN <dsn> ... | ODBC CONNECT <alias> DRIVER <driver> ...");
+        say("CONNECT: usage ODBC CONNECT <alias> DSN <dsn> ... [SAVE] | ODBC CONNECT <alias> DRIVER <driver> ... [SAVE] | ODBC CONNECT <alias> (saved)");
         return;
     }
     const std::string alias = t[1];
@@ -394,8 +436,10 @@ void do_connect(const std::vector<std::string>& t)
     std::vector<odbc_client::ConnPair> pairs;
     std::string cred_target;
     bool entra = false;
+    bool save = false;
     for (std::size_t i = 4; i < t.size(); ++i) {
         const std::string u = upper(t[i]);
+        if (u == "SAVE") { save = true; continue; }
         if (u == "CRED") {
             if (i + 1 >= t.size()) { say("CONNECT: CRED needs a target name"); return; }
             cred_target = t[++i];
@@ -429,6 +473,13 @@ void do_connect(const std::vector<std::string>& t)
         }
         pairs.push_back(one[0]);
     }
+    connect_parsed(alias, form, name, pairs, cred_target, entra, save, false);
+}
+
+void connect_parsed(const std::string& alias, const std::string& form, const std::string& name,
+                    const std::vector<odbc_client::ConnPair>& pairs, const std::string& cred_target,
+                    bool entra, bool save, bool from_saved)
+{
     if (entra && !cred_target.empty()) { say("CONNECT: AUTH ENTRA signs in through Microsoft's own window; leave out CRED"); return; }
     if (connections().count(upper(alias))) { say("CONNECT: " + alias + " is already connected -- ODBC DISCONNECT " + alias + " first"); return; }
 
@@ -487,6 +538,37 @@ void do_connect(const std::vector<std::string>& t)
               << " -- ODBC QUERY sends only SELECT statements either way\n";
     std::cout << "  " << e.shown_conn << "\n";
     connections().emplace(upper(alias), std::move(e));
+    if (from_saved) std::cout << "  from the saved row in " << s8(fs::path(catalog_dir()) / "SYSODBCSRC.dbf") << "\n";
+    if (save) {
+        dottalk::odbc_catalog::SavedSource s;
+        s.alias = alias;
+        s.form = form;
+        s.name = name;
+        for (const auto& p : pairs) s.keywords.emplace_back(p.key, p.value);
+        s.cred_target = cred_target;
+        s.entra = entra;
+        bool changed = false;
+        std::string serr;
+        DbArea scratch;
+        if (!dottalk::odbc_catalog::save_source(scratch, catalog_dir(), s, changed, serr))
+            say("CONNECT: connected, but not saved -- " + serr);
+        else
+            say("CONNECT: " + alias + (changed ? " saved in " : " already saved, unchanged, in ") +
+                s8(fs::path(catalog_dir()) / "SYSODBCSRC.dbf") + " (no password is stored; ODBC CONNECT " + alias + " reconnects)");
+    }
+}
+
+void do_forget(const std::vector<std::string>& t)
+{
+    if (t.size() != 2) { say("FORGET: usage ODBC FORGET <alias>"); return; }
+    if (!valid_alias(t[1])) { say("FORGET: bad alias " + t[1]); return; }
+    if (!gates_ok("FORGET", false)) return;
+    bool found = false;
+    std::string err;
+    if (!dottalk::odbc_catalog::forget_source(catalog_dir(), t[1], found, err)) { say("FORGET: " + err); return; }
+    say(found ? "FORGET: " + t[1] + " retired in " + s8(fs::path(catalog_dir()) / "SYSODBCSRC.dbf") +
+                    " (the row is kept with ACTIVE F; an open connection stays open)"
+              : "FORGET: no saved connection named " + t[1]);
 }
 
 void do_disconnect(const std::vector<std::string>& t)
@@ -916,6 +998,7 @@ bool write_schema(Entry& e, const Source& src, const fs::path& out, bool overwri
 
 // Relative schema paths go under SCHEMAS (the DDL rule); a bare table under DBF.
 fs::path schemas_dir() { return dottalk::paths::get_slot(dottalk::paths::Slot::SCHEMAS); }
+std::string catalog_dir() { return schemas_dir().string(); }
 fs::path dbf_dir() { return dottalk::paths::get_slot(dottalk::paths::Slot::DBF); }
 
 std::string quoted_path(const fs::path& p)
@@ -983,6 +1066,46 @@ void do_schema(const std::string& after_verb)
     (void)write_schema(*e, src, out, overwrite, name);
 }
 
+// Copies what std::cout prints during one import, so the history row can keep
+// the line that explains a refusal. It still prints everything as before.
+struct CoutTee : std::streambuf {
+    std::streambuf* orig;
+    std::string text;
+    explicit CoutTee() : orig(std::cout.rdbuf()) { std::cout.rdbuf(this); }
+    ~CoutTee() override { std::cout.rdbuf(orig); }
+    int overflow(int c) override
+    {
+        if (c == EOF) return 0;
+        text.push_back(static_cast<char>(c));
+        return orig->sputc(static_cast<char>(c));
+    }
+    std::streamsize xsputn(const char* s, std::streamsize n) override
+    {
+        text.append(s, static_cast<std::size_t>(n));
+        return orig->sputn(s, n);
+    }
+    int sync() override { return orig->pubsync(); }
+    // The first line that names the trouble, else the last ODBC IMPORT line.
+    std::string reason() const
+    {
+        std::istringstream in(text);
+        std::string line, last;
+        static const char* keys[] = {"refused", "Refused", "REFUSED", "error", "ERROR", "failed", "not found", "exists --"};
+        while (std::getline(in, line)) {
+            const std::string t = trim(line);
+            if (t.empty()) continue;
+            for (const char* k : keys)
+                if (t.find(k) != std::string::npos && t.find("IMPORT: FAILED") == std::string::npos) return t;
+            last = t;
+        }
+        return last;
+    }
+};
+
+void do_import_on(DbArea& area, Entry* e, const std::string& alias_in, Source src,
+                  const std::string& target_raw, const std::string& schema_raw, bool append, bool overwrite,
+                  dottalk::odbc_catalog::ImportRecord& rec);
+
 void do_import(DbArea& area, const std::string& after_verb)
 {
     const char* usage =
@@ -1028,22 +1151,52 @@ void do_import(DbArea& area, const std::string& after_verb)
     if (!e) return;
     if (e->network && !gates_ok("IMPORT", true)) return;
 
+    // From here on the import reached a live connection: it is recorded in
+    // SYSODBCIMP whether it lands or is refused (scoping doc section 8).
+    dottalk::odbc_catalog::ImportRecord rec;
+    rec.alias = e->alias;
+    rec.source_table = src.is_query ? std::string() : src.table;
+    rec.query = src.is_query ? src.sql : std::string();
+    rec.mode = append ? "APPEND" : "CREATE";
+    {
+        CoutTee tee;
+        do_import_on(area, e, alias, src, target_raw, schema_raw, append, overwrite, rec);
+        if (!rec.ok) rec.message = tee.reason();
+    }
+    std::string cerr_text;
+    DbArea scratch;
+    if (!dottalk::odbc_catalog::record_import(scratch, catalog_dir(), rec, cerr_text))
+        say("IMPORT: not recorded in SYSODBCIMP -- " + cerr_text);
+}
+
+void do_import_on(DbArea& area, Entry* e, const std::string& /*alias_in*/, Source src,
+                  const std::string& target_raw, const std::string& schema_raw, bool append, bool overwrite,
+                  dottalk::odbc_catalog::ImportRecord& rec)
+{
+    std::error_code ec;
     const std::string spec = (src.limit ? "LIMIT " + std::to_string(src.limit) + " " : std::string()) +
                              (src.is_query ? "QUERY " + src.sql : "TABLE " + src.table);
 
     if (append) {
         // Into the table open in the current area, as IMPORTSQL FILE requires:
         // USE attached its indexes and memo store, so they are kept up to date.
+        const std::uint64_t before = area.isOpen() ? area.recCount64() : 0;
+        rec.target = area.isOpen() ? area.filename() : target_raw;
         std::istringstream args("FILE " + e->alias + " TO " + fs::path(target_raw).stem().string() + " FORMAT ODBC " + spec);
         cmd_IMPORTSQL(area, args);
-        say(std::string("IMPORT: ") + (importsql_last_file_ok() ? "OK (appended)" : "FAILED -- see the IMPORT lines above; nothing was appended"));
+        rec.ok = importsql_last_file_ok();
+        if (area.isOpen()) {
+            rec.columns = static_cast<int>(area.fields().size());
+            if (rec.ok) rec.rows = area.recCount64() - before;
+        }
+        say(std::string("IMPORT: ") + (rec.ok ? "OK (appended)" : "FAILED -- see the IMPORT lines above; nothing was appended"));
         return;
     }
 
     fs::path target(target_raw);
     if (target.extension().empty()) target += ".dbf";
     if (target.is_relative()) target = dbf_dir() / target;
-    std::error_code ec;
+    rec.target = s8(target);
     if (fs::exists(target, ec) && !overwrite) {
         say("IMPORT: " + s8(target) + " exists -- add OVERWRITE to replace it, or USE it and add APPEND");
         return;
@@ -1068,6 +1221,21 @@ void do_import(DbArea& area, const std::string& after_verb)
                             (overwrite ? " OVERWRITE" : "") + " EMIT SIDECARS SEED ODBC " + e->alias + " " + spec);
     cmd_DDL(area, args);
     const bool landed = importsql_last_file_ok() && fs::exists(target, ec);
+    rec.ok = landed;
+    if (landed) {
+        fs::path lj = target;
+        lj.replace_extension(".load.json");
+        if (fs::exists(lj, ec)) rec.load_json = s8(lj);
+        DbArea probe;
+        try {
+            probe.open(target.string());
+            if (probe.isOpen()) {
+                rec.columns = static_cast<int>(probe.fields().size());
+                rec.rows = probe.recCount64();
+                probe.close();
+            }
+        } catch (...) {}
+    }
     say(std::string("IMPORT: ") + (landed ? "OK -- " + s8(target) + " (schema " + s8(schema) + ")"
                                           : "FAILED -- see the DDL and IMPORT lines above; the new table was removed"));
 }
@@ -1148,6 +1316,7 @@ void cmd_ODBC(DbArea& area, std::istringstream& S)
     if (verb == "DSNS") { do_dsns(); return; }
     if (verb == "CONNECT") { do_connect(t); return; }
     if (verb == "DISCONNECT") { do_disconnect(t); return; }
+    if (verb == "FORGET") { do_forget(t); return; }
     if (verb == "TABLES") { do_tables(t); return; }
     if (verb == "COLUMNS") { do_columns(t); return; }
     if (verb == "QUERY") { do_query(after_verb); return; }

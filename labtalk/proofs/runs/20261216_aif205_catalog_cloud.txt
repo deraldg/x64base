@@ -1,0 +1,41 @@
+AIF-205 ODBC client catalog tables (SYSODBCSRC/SYSODBCIMP) -- cloud proof 2026-12-16 PT
+Platform: Ubuntu 24.04 cloud container, g++ 13, unixODBC 2.3.12, SQLite ODBC 0.99991 (Chinook.db). Script: ODBCSYSINI temp ini, DOTTALK_ALLOW_HOST_COMMANDS=1, USER LOGIN member.derald (bootstrap), SETPATH SCHEMAS /tmp/c2/schemas.
+Transcript lines (ODBC verbs, catalog listings, memo reads):
+
+. ODBC CONNECT: no saved connection named nope in /tmp/c2/schemas/SYSODBCSRC.dbf -- ODBC CONNECT nope DSN <dsn> ... SAVE saves one
+. ODBC FORGET: no saved connection named nope
+. ODBC CONNECT: chin connected -- SQLite 3.45.1 via sqlite3odbc.so 0.99991
+ODBC CONNECT: chin saved in /tmp/c2/schemas/SYSODBCSRC.dbf (no password is stored; ODBC CONNECT chin reconnects)
+. ODBC CONNECT: chin2 connected -- SQLite 3.45.1 via sqlite3odbc.so 0.99991
+ODBC CONNECT: chin2 saved in /tmp/c2/schemas/SYSODBCSRC.dbf (no password is stored; ODBC CONNECT chin2 reconnects)
+. ODBC DISCONNECT: chin closed
+. ODBC CONNECT: chin connected -- SQLite 3.45.1 via sqlite3odbc.so 0.99991
+ from the saved row in /tmp/c2/schemas/SYSODBCSRC.dbf
+. ODBC CONNECT: chin2 is already connected -- ODBC DISCONNECT chin2 first
+. ODBC SCHEMA: OK
+ODBC IMPORT: OK -- /tmp/c2/out/INVOICE.dbf (schema /tmp/c2/out/INVOICE.schema.json)
+. ODBC IMPORT: /tmp/c2/out/INVOICE.dbf exists -- add OVERWRITE to replace it, or USE it and add APPEND
+. ODBC SCHEMA: OK
+ODBC IMPORT: OK -- /tmp/c2/out/BIGINV.dbf (schema /tmp/c2/out/BIGINV.schema.json)
+ODBC IMPORT: OK (appended)
+. ODBC FORGET: chin2 retired in /tmp/c2/schemas/SYSODBCSRC.dbf (the row is kept with ACTIVE F; an open connection stays open)
+. ALIAS FORM SRC_NAME KEYWORDS ACTIVE 
+. IMP_ID ALIAS SRC_TABLE QUERY MODE ROWS COLS RESULT MESSAGE 
+ 1 1 CHIN Invoice CREATE 412 9 OK 
+ 2 2 CHIN Invoice CREATE 0 0 REFUSED ODBC IMPORT: /tmp/c2/out/INVOICE.dbf exists -- add OVERWRITE to replace it, or USE it and add APPEND 
+ 3 3 CHIN 1 CREATE 11 3 OK 
+ 4 4 CHIN 2 APPEND 4 3 OK 
+. SELECT InvoiceId, CustomerId, Total FROM Invoice WHERE Total > 15
+. Invoice
+. DATABASE=/tmp/odbct/Chinook.db
+. ODBC DISCONNECT: chin closed
+. ODBC CONNECT: chin connected -- SQLite 3.45.1 via sqlite3odbc.so 0.99991
+ODBC CONNECT: chin already saved, unchanged, in /tmp/c2/schemas/SYSODBCSRC.dbf (no password is stored; ODBC CONNECT chin reconnects)
+. ODBC DISCONNECT: chin closed
+. ODBC CONNECT: chin connected -- SQLite 3.45.1 via sqlite3odbc.so 0.99991
+ODBC CONNECT: chin saved in /tmp/c2/schemas/SYSODBCSRC.dbf (no password is stored; ODBC CONNECT chin reconnects)
+. ODBC DISCONNECT: chin closed
+. ODBC CONNECT: chin connected -- SQLite 3.45.1 via sqlite3odbc.so 0.99991
+ from the saved row in /tmp/c2/schemas/SYSODBCSRC.dbf
+. ODBC CONNECT: no saved connection named gone in /tmp/c2/schemas/SYSODBCSRC.dbf -- ODBC CONNECT gone DSN <dsn> ... SAVE saves one
+. ODBC CONNECT: no saved connection named chin2 in /tmp/c2/schemas/SYSODBCSRC.dbf -- ODBC CONNECT chin2 DSN <dsn> ... SAVE saves one
