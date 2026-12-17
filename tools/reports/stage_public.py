@@ -29,9 +29,16 @@ AI_PORTAL_REPORT.html is behind when an AIF row in the intake queue is missing
 from it, or when it shows an AIF number that is not a link to its GitHub home.
 Reads only; builds nothing; never writes the site.
 
+--check also reports OVERDUE (owner 2026-12-16 PT, DQ-0043): the staged pages are
+refreshed by hand from time to time, so when the "Generated YYYY-MM-DD" stamp on the
+staged index.html is older than `review_every_days` in the website content manifest's
+`staged_reports:` block, the snapshot is due for a refresh. A staged index with no
+stamp is OVERDUE too (owner rule 2026-12-16 PT: "snapshots should carry dates").
+
 Owner: member.derald . steward: member.ai.claude.cowork . lane: AIF-084 . status: candidate
 """
 import argparse
+import datetime
 import re
 import shutil
 import subprocess
@@ -158,8 +165,66 @@ AIF_RE = re.compile(r'\bAIF-\d{3,}\b')
 _SKIP = re.compile(r'(<a\b[^>]*>.*?</a>|<(script|style|title)\b.*?</\2>|<[^>]+>)', re.S | re.I)
 
 
-def check_staged(root, site):
-    """Exit 3 when the staged portal report is behind the intake queue; 0 when current."""
+GENERATED_RE = re.compile(r'Generated (\d{4})-(\d{2})-(\d{2})')
+REVIEW_RE = re.compile(r'review_every_days:\s*(\d+)')
+
+
+def review_every_days(root):
+    """The cadence from the manifest's staged_reports: block (stdlib only, so a
+    line scan rather than a YAML load); None when the block does not set one."""
+    manifest = root / 'tools' / 'fullstack_docs' / 'website_content_manifest.yaml'
+    if not manifest.is_file():
+        return None
+    inside = False
+    for line in manifest.read_text(encoding='utf-8', errors='replace').splitlines():
+        if line.startswith('staged_reports:'):
+            inside = True
+            continue
+        if inside and line and not line[0].isspace() and not line.startswith('#'):
+            break
+        m = REVIEW_RE.search(line) if inside else None
+        if m:
+            return int(m.group(1))
+    return None
+
+
+def snapshot_age(site, today=None):
+    """(generated date, age in days) from the staged index.html; (None, None) when
+    there is no stamp."""
+    index = site / 'index.html'
+    if not index.is_file():
+        return None, None
+    m = GENERATED_RE.search(index.read_text(encoding='utf-8', errors='replace'))
+    if not m:
+        return None, None
+    stamp = datetime.date(int(m.group(1)), int(m.group(2)), int(m.group(3)))
+    today = today or datetime.datetime.now(datetime.timezone.utc).date()
+    return stamp, (today - stamp).days
+
+
+def check_age(root, site, today=None):
+    """Lines to print and whether the snapshot is overdue."""
+    days = review_every_days(root)
+    if days is None:
+        return [], False
+    stamp, age = snapshot_age(site, today)
+    if stamp is None:
+        return ["staged-reports: OVERDUE -- the staged index.html carries no "
+                "'Generated YYYY-MM-DD' date (snapshots must carry dates)"], True
+    if age > days:
+        return ["staged-reports: OVERDUE -- snapshot generated %s, %d days ago; review "
+                "every %d days. Refresh: python tools/reports/stage_public.py --write"
+                % (stamp.isoformat(), age, days)], True
+    return ["staged-reports: snapshot generated %s, %d day(s) ago (review every %d days)"
+            % (stamp.isoformat(), age, days)], False
+
+
+def check_staged(root, site, today=None):
+    """Exit 3 when the staged portal report is behind the intake queue or overdue
+    for its periodic refresh; 0 when current."""
+    age_lines, overdue = check_age(root, site, today)
+    for line in age_lines:
+        print(line)
     queue = root / 'docs' / 'ai-friendly' / 'AI_INTERACTION_INTAKE_QUEUE_V1.md'
     staged = site / 'AI_PORTAL_REPORT.html'
     if not staged.is_file():
@@ -177,7 +242,7 @@ def check_staged(root, site):
     missing = sorted(rows - shown, key=lambda x: (len(x), x))
     if not missing and not bare:
         print("staged-reports: CURRENT -- %d intake AIF rows shown, all linked" % len(rows))
-        return 0
+        return 3 if overdue else 0
     print("staged-reports: BEHIND -- restage with: python tools/reports/stage_public.py --write")
     if missing:
         print("  %d intake AIF row(s) not in the staged report: %s%s"
