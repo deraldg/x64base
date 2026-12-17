@@ -160,8 +160,18 @@ class Tables(unittest.TestCase):
     def test_real_catalog_is_valid(self):
         cat = rp.read_catalog()
         self.assertTrue(any(p["STATUS"] == "active" for p in cat))
-        for pid in [p["PASS_ID"] for p in cat if p["STATUS"] == "active" and p["TIER"] == "CHECK"]:
-            self.assertIn(pid, rp.CHECKS, f"{pid} is active but has no check")
+        for p in [p for p in cat if p["STATUS"] == "active" and p["TIER"] == "CHECK"]:
+            if not rp.task_runner(p):
+                self.assertIn(p["PASS_ID"], rp.CHECKS, f"{p['PASS_ID']} is active but has no check")
+        watched = {w["PASS_ID"] for w in rp.read_watch() if w["PASS_ID"]}
+        for p in cat:
+            if p["STATUS"] == "active" and rp.task_runner(p):
+                self.assertIn(p["PASS_ID"], watched, f"{p['PASS_ID']} is recorded from a task nobody watches")
+        cal = rp.read_calendar()
+        for p in cat:
+            if p["STATUS"] == "active" and p["TIER"] == "SERVICE":
+                self.assertIn(p["PASS_ID"], cal, f"{p['PASS_ID']} has no calendar slot")
+        self.assertEqual(len(set(cal.values())), len(cal), "two service passes share a first slot")
 
     def test_width_overflow_is_refused_not_truncated(self):
         with self.assertRaises(ValueError):
@@ -238,6 +248,73 @@ class ReviewFixes(unittest.TestCase):
         out = rp.notify(REPO, "PASS.X", [row], A())
         self.assertFalse(any(o.startswith(rp.DELIVERED) for o in out))
         self.assertEqual(row["LINK"], "notify-pending")
+
+
+class Schedule(unittest.TestCase):
+    """2026-12-17: service passes on a calendar, jobs recorded from Task Scheduler."""
+    CAT = [{"PASS_ID": "PASS.A", "TIER": "SERVICE", "CADENCE": "quarterly", "STATUS": "active", "RUNNER": "x"},
+           {"PASS_ID": "PASS.B", "TIER": "SERVICE", "CADENCE": "monthly", "STATUS": "active", "RUNNER": "x"},
+           {"PASS_ID": "PASS.C", "TIER": "SERVICE", "CADENCE": "monthly", "STATUS": "proposed", "RUNNER": "x"}]
+    CAL = {"PASS.A": dt.date(2026, 12, 21), "PASS.B": dt.date(2027, 1, 4)}
+
+    def test_never_run_waits_for_its_slot(self):
+        rows = rp.service_due(self.CAT, {}, self.CAL, dt.date(2026, 12, 17))
+        self.assertEqual([r["PASS_ID"] for r in rows], ["PASS.A", "PASS.B"])     # proposed not listed
+        self.assertFalse(any(r["DUE"] for r in rows))
+        rows = rp.service_due(self.CAT, {}, self.CAL, dt.date(2026, 12, 21))
+        self.assertEqual(rp.pick_service(rows, set())["PASS_ID"], "PASS.A")
+
+    def test_landed_pass_moves_by_its_cadence_and_pick_skips_open_prs(self):
+        when = dt.datetime(2026, 12, 22, 18, 0, tzinfo=UTC)
+        ledger = {"PASS.A": [{"sha": "a" * 40, "when": when, "subject": "msg service"}]}
+        rows = rp.service_due(self.CAT, ledger, self.CAL, dt.date(2027, 1, 5))
+        by = {r["PASS_ID"]: r for r in rows}
+        self.assertEqual(by["PASS.A"]["NEXT_DUE"], rp.next_due("quarterly", when.astimezone().date()))
+        self.assertTrue(by["PASS.B"]["DUE"])
+        self.assertEqual(rp.pick_service(rows, set())["PASS_ID"], "PASS.B")
+        self.assertIsNone(rp.pick_service(rows, {"PASS.B"}))
+
+    def test_service_pass_without_a_slot_is_refused(self):
+        with self.assertRaises(ValueError):
+            rp.service_due(self.CAT, {}, {"PASS.A": dt.date(2026, 12, 21)}, dt.date(2026, 12, 17))
+
+    def test_ledger_rows_recorded_once(self):
+        when = dt.datetime(2026, 12, 22, 18, 0, tzinfo=UTC)
+        ledger = {"PASS.A": [{"sha": "a" * 40, "when": when, "subject": "s"}], "PASS.Z": []}
+        rows = rp.ledger_runs(ledger, [], self.CAT)
+        self.assertEqual([(r["RUN_ID"], r["RUN_BY"], r["COMMIT"]) for r in rows],
+                         [(f"PASS.A-{rp.tstamp(when)}", "pr", "a" * 9)])
+        self.assertEqual(rp.ledger_runs(ledger, rows, self.CAT), [])
+
+    def test_git_ledger_reads_pass_lines(self):
+        with tempfile.TemporaryDirectory() as d:
+            def g(*a):
+                import subprocess
+                subprocess.run(["git", "-C", d, *a], check=True, capture_output=True)
+            g("init", "-q")
+            g("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "plain")
+            g("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty",
+              "-m", "Add missing en-US texts\n\nPass: PASS.MSG.SERVICE")
+            led = rp.git_ledger(Path(d))
+            self.assertEqual(list(led), ["PASS.MSG.SERVICE"])
+            self.assertEqual(led["PASS.MSG.SERVICE"][0]["subject"], "Add missing en-US texts")
+
+    def test_task_runs_mirrored_once_with_verdicts(self):
+        cat = [{"PASS_ID": p, "TIER": "CHECK", "STATUS": "active", "RUNNER": "task:x"}
+               for p in ("PASS.R", "PASS.C", "PASS.B")]
+        w = [dict(watch("Reports"), PASS_ID="PASS.R"),
+             dict(watch("Audit", ok="0;3"), PASS_ID="PASS.C"),
+             dict(watch("Backup", log_glob="x", log_regex="DONE status=(\\w+)", log_ok="OK"), PASS_ID="PASS.B"),
+             dict(watch("Daemon", kind="service"), PASS_ID="")]
+        seen = {"watch": w, "tasks": [task("Reports"), task("Audit", result=3), task("Backup"),
+                                      task("Daemon", state="Running")],
+                "log_reader": lambda g, r: ("PARTIAL", "run_1.log", [])}
+        rows = rp.mirror_task_runs(seen, [], cat)
+        self.assertEqual({r["PASS_ID"]: r["VERDICT"] for r in rows},
+                         {"PASS.R": "OK", "PASS.C": "REVIEW", "PASS.B": "FAIL"})
+        self.assertEqual(rp.mirror_task_runs(seen, rows, cat), [])           # same task run: not again
+        seen["tasks"][0] = task("Reports", result=rp.SCHED_RUNNING)
+        self.assertNotIn("PASS.R", {r["PASS_ID"] for r in rp.mirror_task_runs(seen, [], cat)})
 
 
 def engine_exe() -> Path | None:
