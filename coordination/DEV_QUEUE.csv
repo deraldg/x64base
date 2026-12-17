@@ -1,17 +1,17 @@
 ITEM,TITLE,KIND,LANE,PRIORITY,SIZE,DEADLINE,STATUS,OWNER,DEPENDS,NEEDS_RULING,RAISED,SOURCE,NOTE
-DQ-0001,"Dev queue Q1: DEV_QUEUE.csv, dev_queue.py, SYSQ* tables, Dev-Queue.ps1",feature,AIF-208,P2,M,,doing,claude,,,2026-12-16,docs/maintenance/COORDINATION_DEV_QUEUE_V1.md section 3,this PR; seed draft awaits owner priorities
-DQ-0002,Dev queue Q2: 'Item: DQ-n' PR link and New-LanePR -Item,feature,AIF-208,P2,S,,open,,DQ-0001,,2026-12-16,docs/maintenance/COORDINATION_DEV_QUEUE_V1.md section 3 (DQ-g),
+DQ-0001,"Dev queue Q1: DEV_QUEUE.csv, dev_queue.py, SYSQ* tables, Dev-Queue.ps1",feature,AIF-208,P2,M,,done,claude,,,2026-12-16,docs/maintenance/COORDINATION_DEV_QUEUE_V1.md section 3,PR 324 merged 2026-12-16 PT; seed draft awaits owner priorities
+DQ-0002,Dev queue Q2: 'Item: DQ-n' PR link and New-LanePR -Item,feature,AIF-208,P2,S,,doing,claude,DQ-0001,,2026-12-16,docs/maintenance/COORDINATION_DEV_QUEUE_V1.md section 3 (DQ-g),
 DQ-0003,Dev queue Q3: PASS.DEVQUEUE upkeep pass,feature,AIF-208,P2,M,,open,,DQ-0001,,2026-12-16,docs/maintenance/COORDINATION_DEV_QUEUE_V1.md section 3 (DQ-h),
 DQ-0004,Dev queue Q4: move the PR queue onto SYSQ*,chore,AIF-208,P3,M,,open,,DQ-0002,separate owner go (DQ-e),2026-12-16,docs/maintenance/COORDINATION_DEV_QUEUE_V1.md section 3,
-DQ-0005,Data formats M6 D2: EXPORT GEDCOM,feature,AIF-206,P2,M,,open,,,,2026-12-16,docs/maintenance/lanes/data_formats/DATA_FORMAT_SUPPORT_SCOPING_V1.md section 4d,D1 (PR 315) merged and checked 2026-12-16; another thread may already have it
+DQ-0005,Data formats M6 D2: EXPORT GEDCOM,feature,AIF-206,P2,M,,open,,,,2026-12-16,docs/maintenance/lanes/data_formats/DATA_FORMAT_SUPPORT_SCOPING_V1.md section 4d,D1 GEDCOM import (PR 315) merged and checked 2026-12-16; no D2 PR yet
 DQ-0006,Data formats M6 D3: xfmt gedcom-in/out and equivalence rule,feature,AIF-206,P2,M,,open,,DQ-0005,,2026-12-16,docs/maintenance/lanes/data_formats/DATA_FORMAT_SUPPORT_SCOPING_V1.md section 4d,
-DQ-0007,"Agent objects A1: registry, AGENT LIST, DESCRIBE AGENT, SYSAGENT/SYSAGENTRUN, MERMAID ER",feature,AIF-204,P2,L,,open,,,engine freeze for comparison tests lifted?,2026-12-15,docs/maintenance/lanes/agent_objects/AGENT_OBJECTS_SCOPING_V1.md,intake row: merged after the comparison-test engine freeze lifts
-DQ-0008,ODBC client C0: Grimwood MSVC check (odbc32 + Credential Manager),check,AIF-205,P2,S,,open,,,,2026-12-15,docs/maintenance/X64BASE_ODBC_CLIENT_SCOPING_V1.md,intake row: next
+DQ-0007,"Agent objects A1: registry, AGENT LIST, DESCRIBE AGENT, SYSAGENT/SYSAGENTRUN, MERMAID ER",feature,AIF-204,P2,L,,done,,,,2026-12-15,docs/maintenance/lanes/agent_objects/AGENT_OBJECTS_SCOPING_V1.md,"A1 PR 255 merged, MSVC proven 2026-12-15 PT"
+DQ-0008,ODBC client C0: Grimwood MSVC check (odbc32 + Credential Manager),check,AIF-205,P2,S,,done,,,,2026-12-15,docs/maintenance/X64BASE_ODBC_CLIENT_SCOPING_V1.md,Grimwood C0 check PASSED 2026-12-16 2:55 PM PT
 DQ-0009,ODBC client C1: ODBC SCHEMA and IMPORT,feature,AIF-205,P2,M,,open,,DQ-0008,,2026-12-15,docs/maintenance/X64BASE_ODBC_CLIENT_SCOPING_V1.md,
-DQ-0010,ODBC on Linux L1: x64base_session library,feature,AIF-203,P2,L,,open,,,,2026-12-14,docs/maintenance/X64BASE_ODBC_LINUX_PDLC_V1.md,intake row: L1 started; owner not recorded
+DQ-0010,ODBC on Linux L1-L5: x64base_session library through release,feature,AIF-203,P2,L,,done,,,,2026-12-14,docs/maintenance/X64BASE_ODBC_LINUX_PDLC_V1.md,L1-L5 done; ODBC 0.3.8 published
 DQ-0011,"Index object: rule on D1-D4 (deleted rows, RAM CDX staleness, AUTO, spec retirement)",doc,AIF-202,P2,S,,open,,,rulings D1-D4,2026-12-14,docs/maintenance/INDEX_OBJECT_DESIGN_NOTE_V1.md,CNX/CDX builders are curriculum: no change without the owner's OK
-DQ-0012,Self-describing objects: LIST/ODBC/GUI apply stored display hints,feature,AIF-201,P3,M,,open,,,,2026-12-14,docs/maintenance/lanes/self_describing_objects/SELF_DESCRIBING_OBJECTS_DESCRIBE_SCOPING_V1.md,intake row: not yet; D3-D5 not started
-DQ-0013,"Conch C4 trailer, portal view and C-k fix",feature,AIF-195,P3,S,,open,,,,2026-12-12,docs/maintenance/X64BASE_CONCH_LEASE_LOCK_SCOPING_V1.md,intake row: not started
+DQ-0012,Self-describing objects: ODBC (and LIST on request) apply stored display hints,feature,AIF-201,P3,M,,open,,,D4/D5 owner go,2026-12-14,docs/maintenance/lanes/self_describing_objects/SELF_DESCRIBING_OBJECTS_DESCRIBE_SCOPING_V1.md,"GUI/TUI apply hints (PRs 275-279, D3 FIT done); LIST stays raw by design; D4/D5 need owner go"
+DQ-0013,"Conch C4 trailer, portal view and C-k fix",feature,AIF-195,P3,S,,parked,,,,2026-12-12,docs/maintenance/X64BASE_CONCH_LEASE_LOCK_SCOPING_V1.md,C4 rest only if the owner asks
 DQ-0014,MOODLE verbs on the S0 http_client,feature,AIF-197,P3,L,,open,,,,2026-12-12,intake row AIF-197,S0 built 2026-12-12; verbs not started
 DQ-0015,M365 school-account check (ruling M-l),check,AIF-199,P3,S,,open,,,school's permission,2026-12-13,intake row AIF-199,on hold until the owner has the school's permission
 DQ-0016,"Register SYSPRQ*, SYSQ* and SYSCON* tables in dogfood_tables.csv",chore,AIF-208,P2,S,,done,claude,,,2026-12-16,docs/maintenance/COORDINATION_WORKFLOW_V1.md section 4,done in the Q1 PR
@@ -34,3 +34,6 @@ DQ-0032,"Phase 1 Gate-1 source follow-ups (duplicate registrations, PSHELL contr
 DQ-0033,Source-comment ASCII sweep (non-ASCII in contracts shows as HELP mojibake),chore,,P3,M,,parked,,,,2026-08-05,labtalk/registries/ai_portal_tasks.yaml task.source_comment_ascii_sweep,folded from SYSTASK (status proposed as of 2026-08-05); revive or drop
 DQ-0034,PR queue: two runs in the same second share a RUN_ID (their SYSPRQ rows mix),fix,AIF-208,P3,S,,open,,,,2026-12-17,found building Q1 (dev_queue.py has the fix),pr_queue.build_rows stamps prq.YYYYMMDDTHHMMSS; reuse the dev-queue fix or move the PR queue onto SYSQ* (DQ-0004)
 DQ-0035,Conch doc names SYSCONCHKEY/SYSCONCHQ/SYSCONCHLOG; the code uses SYSCONKEY/SYSCONQ/SYSCONLOG,doc,AIF-195,P3,S,,open,,,,2026-12-17,found registering the tables in dogfood_tables.csv (Q1),docs/maintenance/X64BASE_CONCH_LEASE_LOCK_SCOPING_V1.md section with SYSCONCHKEY vs src/bbs/conch_lease.cpp
+DQ-0036,Agent objects A2,feature,AIF-204,P2,M,,open,,,owner word to start A2,2026-12-17,docs/maintenance/lanes/agent_objects/AGENT_OBJECTS_SCOPING_V1.md,follows A1 (DQ-0007)
+DQ-0037,ODBC on Linux L6: iODBC and macOS,feature,AIF-203,P3,M,,open,,DQ-0010,,2026-12-17,docs/maintenance/X64BASE_ODBC_LINUX_PDLC_V1.md,
+DQ-0038,JDBC J1 on x64base_session,feature,AIF-196,P3,L,,open,,DQ-0010,,2026-12-17,,builds on the L1 session library

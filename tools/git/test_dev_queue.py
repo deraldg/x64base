@@ -141,6 +141,29 @@ class Sources(unittest.TestCase):
         self.assertEqual(dq.lint(items, set()), [])
 
 
+class PrLinks(unittest.TestCase):
+    def test_declared_items(self):
+        body = "Depends-on: #3\nItem: DQ-0012, DQ-0013\n- items: DQ-0014 and DQ-0012\nnot an Item DQ-0099 line"
+        self.assertEqual(dq.declared_items(body), ["DQ-0012", "DQ-0013", "DQ-0014"])
+        self.assertEqual(dq.declared_items("Item: none"), [])
+
+    def test_apply_links(self):
+        items = [it(1), it(2), it(3, owner="codex"), it(4, status="parked"), it(5, status="done")]
+        links = {"DQ-0001": [(40, "merged", "claude/x")], "DQ-0002": [(41, "open", "grok/y")],
+                 "DQ-0003": [(42, "open", "claude/z"), (39, "merged", "claude/z")],
+                 "DQ-0004": [(43, "open", "claude/w")], "DQ-0005": [(44, "merged", "claude/v")]}
+        notes = dq.apply_links(items, links)
+        self.assertEqual(notes, ["DQ-0001: PR #40 merged; set STATUS done in coordination/DEV_QUEUE.csv"])
+        self.assertEqual([(i.status, i.owner, i.pr) for i in items],
+                         [("done", "", 0), ("doing", "grok", 41), ("doing", "codex", 42),
+                          ("parked", "", 0), ("done", "", 0)])
+        placed, gone = dq.order_queue(items, [], TODAY)
+        by = {i.item: i for i in placed}
+        self.assertEqual(by["DQ-0002"].state, "DOING")
+        self.assertEqual(by["DQ-0002"].why, ["grok has it (PR #41 open)"])
+        self.assertIn("DQ-0001", [g.item for g in gone])
+
+
 class LedgerRows(unittest.TestCase):
     def test_departures_and_in_order(self):
         placed, gone = dq.order_queue([it(1), it(2, status="done"), it(3, status="dropped")], [], TODAY)

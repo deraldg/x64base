@@ -45,8 +45,8 @@ Rulings DQ-a..DQ-h, approved 2026-12-16 ~4:56 PM PT, all as recommended
 | Step | What | State |
 | --- | --- | --- |
 | Q0 | Split the shared queue core out of `pr_queue.py` into `tools/git/queue_core.py`: `topo_order`, `Ledger` (clean, CSVs, lock, rebuild, SQLSEL check), `render_text` / `render_markdown`. No change in PR-queue behaviour; its tests and the upkeep tests stay green | DONE: PR 323 merged 2026-12-16 PT; Windows check 9/9 PASS on Grimwood |
-| Q1 | `coordination/DEV_QUEUE.csv`, `tools/git/dev_queue.py`, seed `SYSQ_SEED_v1.dts` (SYSQRUN / SYSQITEM / SYSQDONE), root `.\Dev-Queue.ps1 [-Next] [-Agent codex]`, the seed draft for owner review, `SYSPRQ*` + `SYSQ*` + `SYSCON*` rows in `labtalk/registries/dogfood_tables.csv` | built (PR open) |
-| Q2 | `Item: DQ-n` PR link, `New-LanePR.ps1 -Item` | not started |
+| Q1 | `coordination/DEV_QUEUE.csv`, `tools/git/dev_queue.py`, seed `SYSQ_SEED_v1.dts` (SYSQRUN / SYSQITEM / SYSQDONE), root `.\Dev-Queue.ps1 [-Next] [-Agent codex]`, the seed draft for owner review, `SYSPRQ*` + `SYSQ*` + `SYSCON*` rows in `labtalk/registries/dogfood_tables.csv` | DONE: PR 324 merged 2026-12-16 PT |
+| Q2 | `Item: DQ-n` PR link, `New-LanePR.ps1 -Item`: dev_queue.py reads the open PRs and the 100 most recently updated closed ones; an open PR makes the item DOING (owner from the branch prefix when blank), a merged one takes it out as done and prints a NOTE to set STATUS done in the CSV | built (PR open). First live proof: PR 324 carried `Item: DQ-0001`, and the next run reported it merged |
 | Q3 | `PASS.DEVQUEUE` | not started |
 | Q4 | Move the PR queue onto `SYSQ*` (separate owner go) | not started |
 
