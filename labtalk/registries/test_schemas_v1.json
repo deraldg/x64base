@@ -18,6 +18,7 @@
         "rows_note": "SQLite COUNT(*) over the tables"
       },
       "measured_from": {
+        "ddl_dir": "systems/cascade_erp/sqlite/x64base_mirror/schemas",
         "sqlite": "systems/cascade_erp/sqlite/cascade_precision_mfg_erp.sqlite"
       }
     },
@@ -35,6 +36,7 @@
         "rows_note": "SQLite COUNT(*) over the tables"
       },
       "measured_from": {
+        "ddl_dir": "systems/chinook/schemas",
         "sqlite": "systems/chinook/sqlite/Chinook.db"
       }
     },
@@ -141,7 +143,7 @@
       "lives": "labtalk/house_schema (12 DDL files and a committed feed)",
       "measured": {
         "tables": 12,
-        "rows": 1669,
+        "rows": 1721,
         "rows_note": "feed lines, one header per file excluded"
       },
       "measured_from": {
@@ -163,6 +165,144 @@
       },
       "measured_from": {
         "dbf_file": "dbf/x64/STUDENTS.dbf"
+      }
+    },
+    {
+      "id": "dataset.mcc.x64",
+      "name": "My Community College, x64 copy",
+      "purpose": "teaching and development -- the working MCC tables in the native x64 format",
+      "licence": "part of this repository (GPL-3.0); all people fictional",
+      "credit": "My Community College was invented by ChatGPT (OpenAI) for this project, about July 2025.",
+      "lives": "dottalkpp/data/dbf/x64 (workspace mcc_x64)",
+      "measured": {
+        "tables": 14,
+        "rows": 1674,
+        "rows_note": "DBF header counts, deleted records included"
+      },
+      "measured_from": {
+        "dbf_dir": "dbf/x64"
+      }
+    },
+    {
+      "id": "dataset.mcc.x32",
+      "name": "My Community College, x32 copy",
+      "purpose": "comparison -- the same tables in the classic 32-bit DBF format",
+      "licence": "part of this repository (GPL-3.0); all people fictional",
+      "credit": "My Community College was invented by ChatGPT (OpenAI) for this project, about July 2025.",
+      "lives": "dottalkpp/data/dbf/x32 (workspace mcc_x32)",
+      "measured": {
+        "tables": 13,
+        "rows": 1869,
+        "rows_note": "DBF header counts, deleted records included"
+      },
+      "measured_from": {
+        "dbf_dir": "dbf/x32"
+      }
+    },
+    {
+      "id": "dataset.mcc.vfp",
+      "name": "My Community College, Visual FoxPro copy",
+      "purpose": "interoperability -- the same tables as Visual FoxPro DBF files",
+      "licence": "part of this repository (GPL-3.0); all people fictional",
+      "credit": "My Community College was invented by ChatGPT (OpenAI) for this project, about July 2025. Visual FoxPro is a trademark of Microsoft.",
+      "lives": "dottalkpp/data/dbf/vfp (workspace mcc_vfp)",
+      "measured": {
+        "tables": 12,
+        "rows": 1669,
+        "rows_note": "DBF header counts, deleted records included"
+      },
+      "measured_from": {
+        "dbf_dir": "dbf/vfp"
+      }
+    },
+    {
+      "id": "fixture.memo_zoo",
+      "name": "Memo format zoo",
+      "purpose": "test fixture -- one table per memo format the engine reads (x64 DTX, VFP FPT, FoxPro 2.6, MS-DOS dBASE)",
+      "licence": "part of this repository (GPL-3.0)",
+      "credit": "",
+      "lives": "dottalkpp/data/dbf/memo",
+      "measured": {
+        "tables": 6,
+        "rows": 9,
+        "rows_note": "DBF header counts, deleted records included"
+      },
+      "measured_from": {
+        "dbf_dir": "dbf/memo"
+      }
+    },
+    {
+      "id": "fixture.dev_types",
+      "name": "Development type tables",
+      "purpose": "development -- every x64 field type in one table, plus hierarchy and sample tables",
+      "licence": "part of this repository (GPL-3.0)",
+      "credit": "",
+      "lives": "dottalkpp/data/dbf/dev",
+      "measured": {
+        "tables": 3,
+        "rows": 14,
+        "rows_note": "DBF header counts, deleted records included"
+      },
+      "measured_from": {
+        "dbf_dir": "dbf/dev"
+      }
+    },
+    {
+      "id": "fixture.describe",
+      "name": "DESCRIBE fixtures",
+      "purpose": "test fixture -- DDL schema files that exercise DESCRIBE, display domains and formats",
+      "licence": "part of this repository (GPL-3.0)",
+      "credit": "",
+      "lives": "dottalkpp/data/systems/describe_fixture (DDL schema JSON)",
+      "measured": {
+        "tables": 4
+      },
+      "measured_from": {
+        "repo_ddl_glob": "dottalkpp/data/systems/describe_fixture"
+      }
+    },
+    {
+      "id": "fixture.ddl_test_schemas",
+      "name": "DDL test schemas",
+      "purpose": "test fixture -- the DDL schema files the import, NULL, date-time and data-format specs run against",
+      "licence": "part of this repository (GPL-3.0)",
+      "credit": "",
+      "lives": "dottalkpp/data/schemas (*.schema.json)",
+      "measured": {
+        "tables": 19
+      },
+      "measured_from": {
+        "repo_ddl_glob": "dottalkpp/data/schemas"
+      }
+    },
+    {
+      "id": "fixture.tblnamelen",
+      "name": "Table-name length fixture",
+      "purpose": "test fixture -- a DDL file at the 192-byte table-name cap",
+      "licence": "part of this repository (GPL-3.0)",
+      "credit": "",
+      "lives": "dottalkpp/data/systems/tblnamelen_fixture",
+      "measured": {
+        "tables": 1
+      },
+      "measured_from": {
+        "repo_ddl_glob": "dottalkpp/data/systems/tblnamelen_fixture"
+      }
+    },
+    {
+      "id": "system.help_store",
+      "name": "HELP store",
+      "purpose": "system -- the command, argument, topic and section tables HELP reads",
+      "licence": "part of this repository (GPL-3.0)",
+      "credit": "",
+      "lives": "dottalkpp/data/dbf/help",
+      "measured": {
+        "tables": 6,
+        "rows": 21829,
+        "rows_note": "DBF header counts, deleted records included"
+      },
+      "measured_from": {
+        "dbf_dir": "dbf/help"
       }
     }
   ]
