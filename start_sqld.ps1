@@ -1,0 +1,300 @@
+# @dottalk.file v1
+# subsystem: sqld
+# layer: launcher
+# owns: start, stop, restart, status and scheduled-task registration of the SQL server x64base_sqld
+# project: project.x64base.odbc
+# lane: AIF-196
+# owner: member.derald
+# status: candidate
+# entry: .\start_sqld.ps1 start|stop|restart|status|register|unregister [-Config <sqld.json>] [-Exe <path>]
+# invoked_by: manual
+# start_sqld.ps1 -- run the x64base SQL server (x64base_sqld) in the background, stop it, and
+# report on it (docs/contracts/X64BASE_SQLD_SERVER_V1.md section 7, sub-ruling S-e).
+#
+#   .\start_sqld.ps1 start      start the listener DETACHED (it outlives this shell), wait for its port
+#   .\start_sqld.ps1 stop       ask the listener to stop (its quit event), then wait; kill only if it hangs
+#   .\start_sqld.ps1 restart    stop then start: puts a freshly built exe live
+#   .\start_sqld.ps1 status     listener pid, port, workers, exe staleness, last log lines
+#   .\start_sqld.ps1 register -Account <user>   scheduled task X64baseSQLD at boot (ELEVATED)
+#   .\start_sqld.ps1 unregister                 remove that task (ELEVATED)
+#
+# WHY DETACHED (2026-12-17). A server started as a child of a Remote Control or terminal
+# shell died when that shell ended. start creates the process through WMI
+# (Win32_Process.Create), so it has no parent shell and no console.
+#
+# WHY A QUIT EVENT. A detached listener has no console, so Ctrl-C cannot reach it. The
+# listener watches a named event Local\x64base_sqld_quit_<pid>; stop sets it, and the
+# listener stops accepting, tells its workers, waits for them (an open write transaction
+# rolls back), and exits. Stop-Process is the fallback after -GraceSeconds.
+#
+# WHY A DEDICATED ACCOUNT (S-e). The BBS daemon's task runs as SYSTEM, which is why
+# rebuilding it needs an elevated kill. register refuses SYSTEM and the built-in
+# administrator accounts; make a local standard user first, give it read (and, for a
+# read_write database, modify) rights on the data folders, then register.
+#
+# The server reads every secret it needs from the identity catalog; this script never
+# takes, prints or stores a member token. register asks for the ACCOUNT's Windows
+# password once (Get-Credential) and passes it straight to Register-ScheduledTask.
+
+param(
+    [Parameter(Mandatory = $true, Position = 0)]
+    [ValidateSet('start', 'stop', 'restart', 'status', 'register', 'unregister')]
+    [string]$Action,
+
+    # The server's configuration. Default: dottalkpp\data\sqld.json beside this script.
+    [string]$Config = '',
+
+    # The exe to run. Default: the newest Release x64base_sqld.exe under build*\ of this clone.
+    [string]$Exe = '',
+
+    # register only: the dedicated local account the task runs as (S-e).
+    [string]$Account = '',
+
+    # stop: how long to wait for a graceful stop before killing.
+    [int]$GraceSeconds = 20
+)
+
+$ErrorActionPreference = 'Stop'
+$env:GIT_PAGER = 'cat'
+$taskName = 'X64baseSQLD'
+$root = $PSScriptRoot
+if (-not $Config) { $Config = Join-Path $root 'dottalkpp\data\sqld.json' }
+
+function Test-Elevated {
+    $id = [Security.Principal.WindowsIdentity]::GetCurrent()
+    (New-Object Security.Principal.WindowsPrincipal $id).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+}
+
+# sqld.json allows // comments (S-f amended). Drop them outside strings, then parse.
+function Read-SqldConfig([string]$path) {
+    if (-not (Test-Path -LiteralPath $path)) {
+        throw "No server config at $path. Copy tools\sqld\sqld.example.json there and edit the paths."
+    }
+    $text = Get-Content -LiteralPath $path -Raw
+    $sb = New-Object System.Text.StringBuilder
+    $inString = $false; $escape = $false; $i = 0
+    while ($i -lt $text.Length) {
+        $c = $text[$i]
+        if ($inString) {
+            [void]$sb.Append($c)
+            if ($escape) { $escape = $false } elseif ($c -eq '\') { $escape = $true } elseif ($c -eq '"') { $inString = $false }
+            $i++; continue
+        }
+        if ($c -eq '"') { $inString = $true; [void]$sb.Append($c); $i++; continue }
+        if ($c -eq '/' -and $i + 1 -lt $text.Length -and $text[$i + 1] -eq '/') {
+            while ($i -lt $text.Length -and $text[$i] -ne "`n") { $i++ }
+            continue
+        }
+        [void]$sb.Append($c); $i++
+    }
+    $cfg = $sb.ToString() | ConvertFrom-Json
+    $port = 8766
+    if ($cfg.listen -and $cfg.listen.port) { $port = [int]$cfg.listen.port }
+    [pscustomobject]@{ Path = (Resolve-Path -LiteralPath $path).Path; Port = $port; Log = [string]$cfg.log }
+}
+
+function Get-SqldExe {
+    if ($Exe) {
+        if (-not (Test-Path -LiteralPath $Exe)) { throw "Exe not found: $Exe" }
+        return (Resolve-Path -LiteralPath $Exe).Path
+    }
+    $found = Get-ChildItem -Path $root -Directory -Filter 'build*' -ErrorAction SilentlyContinue |
+        ForEach-Object { Get-ChildItem -Path $_.FullName -Recurse -Filter 'x64base_sqld.exe' -ErrorAction SilentlyContinue } |
+        Where-Object { $_.FullName -match '\\Release\\' } |
+        Sort-Object LastWriteTime -Descending | Select-Object -First 1
+    if (-not $found) {
+        throw "No Release x64base_sqld.exe under $root\build*. Build it: cmake --build build --target x64base_sqld --config Release"
+    }
+    $found.FullName
+}
+
+# Listener = an x64base_sqld process whose command line names this config and is not a worker.
+function Get-Listener([string]$configPath) {
+    Get-CimInstance Win32_Process -Filter "Name = 'x64base_sqld.exe'" |
+        Where-Object { $_.CommandLine -and $_.CommandLine -notmatch '--worker' -and
+                       $_.CommandLine.IndexOf($configPath, [StringComparison]::OrdinalIgnoreCase) -ge 0 }
+}
+
+function Get-Workers([int]$listenerPid) {
+    @(Get-CimInstance Win32_Process -Filter "Name = 'x64base_sqld.exe' AND ParentProcessId = $listenerPid")
+}
+
+function Test-PortListening([int]$port) {
+    [bool](Get-NetTCPConnection -State Listen -LocalPort $port -ErrorAction SilentlyContinue)
+}
+
+# $true / $false: the process is / is not in a job object; $null when it cannot be asked.
+function Test-InJob([int]$procId) {
+    try {
+        if (-not ('X64Sqld.JobProbe' -as [type])) {
+            Add-Type -Namespace X64Sqld -Name JobProbe -MemberDefinition @'
+[DllImport("kernel32.dll", SetLastError = true)] public static extern IntPtr OpenProcess(uint access, bool inherit, int pid);
+[DllImport("kernel32.dll", SetLastError = true)] public static extern bool IsProcessInJob(IntPtr process, IntPtr job, out bool result);
+[DllImport("kernel32.dll")] public static extern bool CloseHandle(IntPtr h);
+'@
+        }
+        $h = [X64Sqld.JobProbe]::OpenProcess(0x1000, $false, $procId)   # PROCESS_QUERY_LIMITED_INFORMATION
+        if ($h -eq [IntPtr]::Zero) { return $null }
+        $in = $false
+        $ok = [X64Sqld.JobProbe]::IsProcessInJob($h, [IntPtr]::Zero, [ref]$in)
+        [void][X64Sqld.JobProbe]::CloseHandle($h)
+        if ($ok) { return $in } else { return $null }
+    } catch { return $null }
+}
+
+function Show-LogTail($cfg, [int]$n = 5) {
+    if ($cfg.Log -and (Test-Path -LiteralPath $cfg.Log)) {
+        Write-Host "Last $n log lines ($($cfg.Log)):"
+        Get-Content -LiteralPath $cfg.Log -Tail $n | ForEach-Object { Write-Host "  $_" }
+    }
+}
+
+function Start-Sqld {
+    $cfg = Read-SqldConfig $Config
+    $running = @(Get-Listener $cfg.Path)
+    if ($running.Count -gt 0) {
+        Write-Host "x64base_sqld is already running for $($cfg.Path): pid $($running[0].ProcessId)."
+        return
+    }
+    if (Test-PortListening $cfg.Port) {
+        throw "Port $($cfg.Port) is already in use by another process; change listen.port in $($cfg.Path)."
+    }
+    $exePath = Get-SqldExe
+    $cmd = '"' + $exePath + '" --config "' + $cfg.Path + '"'
+    $workDir = Split-Path -Parent $cfg.Path
+    # WMI starts the process inside the WMI provider host's job object. On Grimwood
+    # (2026-12-17) WMI accepted CREATE_BREAKAWAY_FROM_JOB and the server was STILL in a
+    # job; one server started this way ended silently within 20 minutes (cause unproven),
+    # two others lived over an hour. The flag is kept as a request; the job check below
+    # warns, and register (the scheduled task) is the route for a server that must stay up.
+    $breakaway = 0x01000000
+    $startup = New-CimInstance -ClassName Win32_ProcessStartup -ClientOnly -Property @{ CreateFlags = [uint32]$breakaway; ShowWindow = [uint16]0 }
+    $r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = $cmd; CurrentDirectory = $workDir; ProcessStartupInformation = $startup }
+    $brokeAway = ($r.ReturnValue -eq 0)
+    if (-not $brokeAway) {
+        Write-Host "Starting outside the WMI job was refused (Win32_Process.Create $($r.ReturnValue)); starting inside it." -ForegroundColor Yellow
+        $r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = $cmd; CurrentDirectory = $workDir }
+    }
+    if ($r.ReturnValue -ne 0) { throw "Win32_Process.Create returned $($r.ReturnValue) for: $cmd" }
+    $newPid = [int]$r.ProcessId
+    $deadline = (Get-Date).AddSeconds(15)
+    while ((Get-Date) -lt $deadline) {
+        if (Test-PortListening $cfg.Port) { break }
+        if (-not (Get-Process -Id $newPid -ErrorAction SilentlyContinue)) {
+            Show-LogTail $cfg 10
+            throw "x64base_sqld (pid $newPid) exited during start; see its log above."
+        }
+        Start-Sleep -Milliseconds 250
+    }
+    if (-not (Test-PortListening $cfg.Port)) { throw "x64base_sqld (pid $newPid) is running but port $($cfg.Port) is not listening after 15 s." }
+    Write-Host "x64base_sqld started: pid $newPid, 127.0.0.1:$($cfg.Port), config $($cfg.Path)"
+    Write-Host "  exe $exePath"
+    if ($cfg.Log) { Write-Host "  log $($cfg.Log)" }
+    $job = Test-InJob $newPid
+    if ($job -eq $true) {
+        Write-Host "  WARNING: the server is inside a job object and may end when that job's owner does. For a server that must stay up: .\start_sqld.ps1 register -Account <user>" -ForegroundColor Yellow
+    } elseif ($job -eq $false) {
+        Write-Host "  outside any job object (survives the WMI host and this shell)"
+    }
+}
+
+function Stop-Sqld {
+    $cfg = Read-SqldConfig $Config
+    $listeners = @(Get-Listener $cfg.Path)
+    if ($listeners.Count -eq 0) { Write-Host "x64base_sqld is not running for $($cfg.Path)."; return }
+    foreach ($l in $listeners) {
+        $lpid = [int]$l.ProcessId
+        $asked = $false
+        try {
+            $ev = [System.Threading.EventWaitHandle]::OpenExisting("Local\x64base_sqld_quit_$lpid")
+            [void]$ev.Set(); $ev.Dispose(); $asked = $true
+            Write-Host "Asked x64base_sqld pid $lpid to stop (quit event)."
+        } catch {
+            Write-Host "Could not open the quit event of pid $lpid ($($_.Exception.Message)); it runs in another session or predates the event."
+        }
+        $deadline = (Get-Date).AddSeconds($GraceSeconds)
+        while ($asked -and (Get-Date) -lt $deadline -and (Get-Process -Id $lpid -ErrorAction SilentlyContinue)) { Start-Sleep -Milliseconds 250 }
+        if (Get-Process -Id $lpid -ErrorAction SilentlyContinue) {
+            $workers = Get-Workers $lpid
+            Write-Host "Killing x64base_sqld pid $lpid and $($workers.Count) worker(s)."
+            foreach ($w in $workers) { Stop-Process -Id $w.ProcessId -Force -ErrorAction SilentlyContinue }
+            Stop-Process -Id $lpid -Force
+        } else {
+            Write-Host "x64base_sqld pid $lpid stopped."
+        }
+    }
+    Show-LogTail $cfg 3
+}
+
+function Show-Status {
+    $cfg = Read-SqldConfig $Config
+    Write-Host "Config : $($cfg.Path)"
+    Write-Host "Port   : 127.0.0.1:$($cfg.Port) listening=$(Test-PortListening $cfg.Port)"
+    $exePath = $null
+    try { $exePath = Get-SqldExe; Write-Host "Exe    : $exePath ($((Get-Item $exePath).LastWriteTime))" } catch { Write-Host "Exe    : $($_.Exception.Message)" }
+    $task = Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
+    if ($task) { Write-Host "Task   : $taskName ($($task.State), runs as $($task.Principal.UserId))" } else { Write-Host "Task   : $taskName not registered" }
+    $listeners = @(Get-Listener $cfg.Path)
+    if ($listeners.Count -eq 0) { Write-Host "Server : not running"; Show-LogTail $cfg 3; return }
+    foreach ($l in $listeners) {
+        $p = Get-Process -Id $l.ProcessId -ErrorAction SilentlyContinue
+        $workers = Get-Workers ([int]$l.ProcessId)
+        $up = if ($p) { (Get-Date) - $p.StartTime } else { $null }
+        Write-Host ("Server : pid {0}, started {1}, up {2:d\.hh\:mm\:ss}, workers {3}" -f $l.ProcessId, $p.StartTime, $up, $workers.Count)
+        Write-Host "  cmd  $($l.CommandLine)"
+        $parent = Get-CimInstance Win32_Process -Filter "ProcessId = $($l.ParentProcessId)" -ErrorAction SilentlyContinue
+        $job = Test-InJob ([int]$l.ProcessId)
+        Write-Host ("  parent {0} ({1}), in a job object: {2}" -f $l.ParentProcessId, $(if ($parent) { $parent.Name } else { 'gone' }), $(if ($null -eq $job) { 'unknown' } else { $job }))
+        if ($p -and $l.ExecutablePath -and (Test-Path -LiteralPath $l.ExecutablePath)) {
+            if ((Get-Item -LiteralPath $l.ExecutablePath).LastWriteTime -gt $p.StartTime) {
+                Write-Host "  STALE: the exe on disk is newer than the running server. .\start_sqld.ps1 restart" -ForegroundColor Yellow
+            }
+        }
+        if ($exePath -and $l.ExecutablePath -and ($l.ExecutablePath -ne $exePath)) {
+            Write-Host "  NOTE: running $($l.ExecutablePath), newest build is $exePath" -ForegroundColor Yellow
+        }
+    }
+    Show-LogTail $cfg 5
+}
+
+function Register-Sqld {
+    if (-not (Test-Elevated)) { throw 'register needs an elevated PowerShell (Run as administrator).' }
+    if (-not $Account) { throw 'register needs -Account <local user>: a dedicated standard account (sub-ruling S-e), not SYSTEM.' }
+    $bare = ($Account -split '\\')[-1]
+    if ($bare -match '^(SYSTEM|LocalSystem|Administrator|NetworkService|LocalService)$') {
+        throw "Refused: $Account. S-e: the server runs as a dedicated low-privilege local account, not a system or administrator account."
+    }
+    if (-not (Get-LocalUser -Name $bare -ErrorAction SilentlyContinue)) {
+        throw "No local user '$bare'. Create it first, for example: New-LocalUser -Name $bare -Description 'x64base SQL server' (then grant it rights on the data folders)."
+    }
+    $inAdmins = Get-LocalGroupMember -Group 'Administrators' -ErrorAction SilentlyContinue | Where-Object { ($_.Name -split '\\')[-1] -eq $bare }
+    if ($inAdmins) { throw "Refused: $bare is in Administrators. S-e asks for a low-privilege account." }
+    $cfg = Read-SqldConfig $Config
+    $exePath = Get-SqldExe
+    $cred = Get-Credential -UserName "$env:COMPUTERNAME\$bare" -Message "Windows password of $bare (used only to register the task)"
+    $action = New-ScheduledTaskAction -Execute $exePath -Argument ('--config "' + $cfg.Path + '"') -WorkingDirectory (Split-Path -Parent $cfg.Path)
+    $trigger = New-ScheduledTaskTrigger -AtStartup
+    $settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1) -StartWhenAvailable
+    Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger -Settings $settings `
+        -User $cred.UserName -Password $cred.GetNetworkCredential().Password -RunLevel Limited -Force | Out-Null
+    Write-Host "Registered scheduled task $taskName (at startup, as $($cred.UserName), limited)."
+    Write-Host "  $exePath --config $($cfg.Path)"
+    Write-Host "Start it now with: Start-ScheduledTask -TaskName $taskName"
+    Write-Host "Note: a server started by the task runs in another session, so stop from this script falls back to killing it; use Stop-ScheduledTask -TaskName $taskName first."
+}
+
+function Unregister-Sqld {
+    if (-not (Test-Elevated)) { throw 'unregister needs an elevated PowerShell (Run as administrator).' }
+    if (-not (Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue)) { Write-Host "Task $taskName is not registered."; return }
+    Unregister-ScheduledTask -TaskName $taskName -Confirm:$false
+    Write-Host "Removed scheduled task $taskName. A server it started is still running until stopped."
+}
+
+switch ($Action) {
+    'start'      { Start-Sqld }
+    'stop'       { Stop-Sqld }
+    'restart'    { Stop-Sqld; Start-Sqld }
+    'status'     { Show-Status }
+    'register'   { Register-Sqld }
+    'unregister' { Unregister-Sqld }
+}
