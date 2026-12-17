@@ -27,7 +27,7 @@ Lane AIF-050 (coordination). Written 2026-12-16 PT. ASCII (`--`, `->`).
 | Front door | this file |
 | File state shared by sessions | `coordination/` (claims tracked; locks, quips, active sessions gitignored) |
 | Tools | `tools/coordination/`, `tools/git/`, `tools/passes/` -- not moved. Root wrappers `.\PR-Queue.ps1`, `.\Dev-Queue.ps1`, `.\Sync-Development.ps1`, `.\Sync-SetAside.ps1` stay at the clone root |
-| Ledgers (dogfood x64 tables) | `SYSPRQRUN` / `SYSPRQ` / `SYSPRQDONE` (PR queue), `SYSQRUN` / `SYSQITEM` / `SYSQDONE` (generic queues; the dev queue first), `SYSCONKEY` / `SYSCONCH` / `SYSCONQ` / `SYSCONLOG` (conch, in the BBS store), `SYSWTOWN` / `SYSWTRULE` / `SYSWTSESS` (worktree owners), `SYSPASS` / `SYSPASSRUN` (passes). Register: `labtalk/registries/dogfood_tables.csv` (the `SYSPRQ*`, `SYSQ*` and `SYSCON*` rows added 2026-12-17, AIF-208 Q1) |
+| Ledgers (dogfood x64 tables) | `SYSQRUN` / `SYSQITEM` / `SYSQDONE` (the house queue ledger, keyed by QUEUE: `dev` and `pr`; the PR queue's own `SYSPRQ*` retired in AIF-208 Q4), `SYSCONKEY` / `SYSCONCH` / `SYSCONQ` / `SYSCONLOG` (conch, in the BBS store), `SYSWTOWN` / `SYSWTRULE` / `SYSWTSESS` (worktree owners), `SYSPASS` / `SYSPASSRUN` (passes). Register: `labtalk/registries/dogfood_tables.csv` (the `SYSQ*` and `SYSCON*` rows added 2026-12-17, AIF-208 Q1) |
 | Automation | `tools/passes/` -- the Pass Runner (scheduled task "x64base Pass Runner") runs the CHECK passes; new coordination automation is added there as a pass, not as a new scheduled task |
 
 ## 2. The flow, end to end

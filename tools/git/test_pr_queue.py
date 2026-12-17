@@ -127,19 +127,64 @@ class LedgerTests(unittest.TestCase):
                 {"number": 4, "merged_at": None, "closed_at": "2026-12-16T17:00:00Z", "head": "grok/z",
                  "title": "four"},
                 {"number": 3, "merged_at": "2026-12-16T17:00:00Z", "head": "claude/q", "title": "already"}]
-        last = {"5": {"POS": "1", "STATE": "READY"}, "6": {"POS": "2", "STATE": "WAIT"}}
-        run, prq, new_done = pq.build_rows(placed, done, "deraldg/x64base", self.STAMP, last, {"3"})
+        last = {"#5": {"POS": "1", "STATE": "READY"}, "#6": {"POS": "2", "STATE": "WAIT"}}
+        run, prq, new_done = pq.build_rows(placed, done, "deraldg/x64base", self.STAMP, last, {"#3"})
         self.assertEqual(run["RUN_ID"], "prq.20261216T111500")
-        self.assertEqual(run["RUN_DATE"], "20261216")
-        self.assertEqual((run["OPEN_N"], run["READY_N"], run["NEXT_PR"], run["DONE_N"]), ("1", "1", "7", "3"))
-        self.assertEqual(prq[0]["CREATED"], "20261215")
-        rows = {r["PR"]: r for r in new_done}
-        self.assertNotIn("3", rows)
-        self.assertEqual((rows["5"]["OUTCOME"], rows["5"]["IN_ORDER"], rows["5"]["MERGE_SHA"]),
+        self.assertEqual((run["QUEUE"], run["RUN_DATE"], run["REPO"]), ("pr", "20261216", "deraldg/x64base"))
+        self.assertEqual((run["OPEN_N"], run["READY_N"], run["NEXT_ITEM"], run["DONE_N"]), ("1", "1", "#7", "3"))
+        self.assertEqual((prq[0]["ITEM"], prq[0]["KIND"], prq[0]["RAISED"], prq[0]["REF"]),
+                         ("#7", "pr", "20261215", "claude/lane-7"))
+        rows = {r["ITEM"]: r for r in new_done}
+        self.assertNotIn("#3", rows)
+        self.assertEqual((rows["#5"]["OUTCOME"], rows["#5"]["IN_ORDER"], rows["#5"]["SHA"]),
                          ("merged", "yes", "abcdef123456"))
-        self.assertEqual(rows["6"]["IN_ORDER"], "no")
-        self.assertEqual((rows["4"]["OUTCOME"], rows["4"]["IN_ORDER"], rows["4"]["AGENT"]), ("closed", "", "Grok"))
-        self.assertEqual(rows["4"]["DONE_DATE"], "20261216")
+        self.assertEqual(rows["#6"]["IN_ORDER"], "no")
+        self.assertEqual((rows["#4"]["OUTCOME"], rows["#4"]["IN_ORDER"], rows["#4"]["OWNER"]), ("closed", "", "Grok"))
+        self.assertEqual(rows["#4"]["DONE_DATE"], "20261216")
+
+    def test_same_second_runs_get_their_own_run_id(self):
+        placed = pq.order_queue([pr(7, "2026-12-15T10:00:00Z")], {})
+        run, items, _ = pq.build_rows(placed, [], "r/x", self.STAMP, {}, set(), {"prq.20261216T111500"})
+        self.assertEqual(run["RUN_ID"], "prq.20261216T111501")
+        self.assertEqual(items[0]["RUN_ID"], run["RUN_ID"])
+
+    def test_lane_from_branch_or_title(self):
+        self.assertEqual(pq.lane_of("claude/aif-208-dev-queue-q4", "x"), "AIF-208")
+        self.assertEqual(pq.lane_of("codex/work", "AIF-193: passes"), "AIF-193")
+        self.assertEqual(pq.lane_of("codex/work", "fix"), "")
+
+    def test_legacy_logs_migrate_once(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            d = root / pq.LOG_REL
+            d.mkdir(parents=True)
+            # a dev-queue log written before Q4 added columns
+            (d / pq.RUN_CSV).write_text("RUN_ID,QUEUE,RUN_DATE,RUN_TS,OPEN_N,READY_N,NEXT_ITEM,DONE_N\n"
+                                        "dvq.20261216T171030,dev,20261216,2026-12-16T17:10:30-08:00,5,2,DQ-0010,0\n",
+                                        encoding="ascii")
+            (d / pq.LEGACY_RUN[0]).write_text(",".join(pq.LEGACY_RUN[1]) + "\n"
+                                              "prq.20261216T100000,20261216,2026-12-16T10:00:00-08:00,r/x,1,1,18,0\n",
+                                              encoding="ascii")
+            (d / pq.LEGACY_PRQ[0]).write_text(",".join(pq.LEGACY_PRQ[1]) + "\n"
+                                              "prq.20261216T100000,1,18,Claude,claude/aif-206-x,development,READY,"
+                                              "green,,,20261215,nothing ahead of it,eighteen\n", encoding="ascii")
+            (d / pq.LEGACY_DONE[0]).write_text(",".join(pq.LEGACY_DONE[1]) + "\n"
+                                               "17,merged,20261216,2026-12-16T09:00:00Z,abc,Claude,claude/q,1,READY,"
+                                               "yes,prq.20261216T100000,seventeen\n", encoding="ascii")
+            pq.ensure_csvs(root)
+            note = pq.migrate_legacy(root)
+            self.assertIn("1 run(s), 1 PR row(s), 1 departure(s)", note)
+            runs = pq.LEDGER.read(root, pq.RUN_CSV)
+            self.assertEqual([(r["QUEUE"], r["NEXT_ITEM"], r["REPO"]) for r in runs],
+                             [("dev", "DQ-0010", ""), ("pr", "#18", "r/x")])
+            item = pq.LEDGER.read(root, pq.ITEM_CSV)[0]
+            self.assertEqual((item["ITEM"], item["LANE"], item["OWNER"], item["REF"], item["RAISED"]),
+                             ("#18", "AIF-206", "Claude", "claude/aif-206-x", "20261215"))
+            done = pq.LEDGER.read(root, pq.DONE_CSV)[0]
+            self.assertEqual((done["ITEM"], done["SHA"], done["IN_ORDER"]), ("#17", "abc", "yes"))
+            self.assertFalse((d / pq.LEGACY_RUN[0]).exists())
+            self.assertEqual(len(list(d.glob("SYSPRQ*.migrated_*"))), 3)
+            self.assertEqual(pq.migrate_legacy(root), "")
 
     def test_record_appends_and_first_run_has_no_departures(self):
         calls = []
@@ -157,15 +202,14 @@ class LedgerTests(unittest.TestCase):
             p2 = pq.order_queue([pr(2, "b")], {})
             run2, done2 = pq.record(root, "r/x", p2, self.STAMP + dt.timedelta(hours=1), fetch_done=fake_done)
             self.assertEqual(calls, [run1["RUN_TS"]])
-            self.assertEqual([(d["PR"], d["IN_ORDER"], d["LAST_STATE"]) for d in done2], [("1", "yes", "READY")])
+            self.assertEqual([(d["ITEM"], d["IN_ORDER"], d["LAST_STATE"]) for d in done2], [("#1", "yes", "READY")])
             # a third run must not record #1 again
             pq.record(root, "r/x", p2, self.STAMP + dt.timedelta(hours=2), fetch_done=fake_done)
-            ccl = pq._ccl()
             d = root / pq.LOG_REL
-            self.assertEqual(len(ccl.read_csv(d / pq.RUN_CSV, pq.RUN_COLS)), 3)
-            self.assertEqual(len(ccl.read_csv(d / pq.PRQ_CSV, pq.PRQ_COLS)), 4)
-            self.assertEqual(len(ccl.read_csv(d / pq.DONE_CSV, pq.DONE_COLS)), 1)
-            self.assertFalse((d / pq.LOCK).exists())
+            self.assertEqual(len(pq.LEDGER.read(root, pq.RUN_CSV)), 3)
+            self.assertEqual(len(pq.LEDGER.read(root, pq.ITEM_CSV)), 4)
+            self.assertEqual(len(pq.LEDGER.read(root, pq.DONE_CSV)), 1)
+            self.assertFalse((d / pq.LEDGER.lock_name).exists())
 
 
 if __name__ == "__main__":

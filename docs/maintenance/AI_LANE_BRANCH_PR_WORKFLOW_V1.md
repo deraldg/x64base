@@ -145,15 +145,18 @@ not, unless the line is there.
 **The ledger (dogfooding, owner "yes" 2026-12-16).** Each run (unless
 `-NoRecord`) appends a dated snapshot to three append-only log CSVs in
 `dottalkpp\data\metadata\reports\` (gitignored, machine-local) and rebuilds
-the x64 tables with `scripts/metadata/SYSPRQ_SEED_v1.dts`:
+the x64 tables with `scripts/metadata/SYSQ_SEED_v1.dts`. Since AIF-208 step
+Q4 these are the house queue ledger shared with the dev queue, keyed by
+QUEUE = `pr`; a PR is the item `#326`, its head branch REF (the PR queue's own
+`SYSPRQ*` tables were retired, and their logs migrated on the first run):
 
 | Table | One row per | Use |
 | --- | --- | --- |
-| SYSPRQRUN | run | when, how many open, how many READY, the next PR |
-| SYSPRQ | open PR per run | position, state, depends, shared files, why |
-| SYSPRQDONE | PR that left the queue | merged or closed, when, the state it was last seen in, IN_ORDER yes/no |
+| SYSQRUN | run | when, how many open, how many READY, the next PR (NEXT_ITEM), REPO |
+| SYSQITEM | open PR per run | position, state, depends, shared files, checks, head/base branch, why |
+| SYSQDONE | PR that left the queue | merged or closed, when, merge SHA, the state it was last seen in, IN_ORDER yes/no |
 
-`.\PR-Queue.ps1 -Mode history` reads SYSPRQDONE through SQLSEL;
+`.\PR-Queue.ps1 -Mode history` reads SYSQDONE (`QUEUE = 'pr'`) through SQLSEL;
 `-Mode check` fails when a table disagrees with its CSV; `-Mode rebuild`
 rebuilds them. GitHub stays the source of truth: the tables are a history,
 never an input to the order. Same pattern as SYSCONTRACTCHG

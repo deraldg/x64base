@@ -37,7 +37,8 @@ def pr(n, created_days_ago=0.5, draft=False, dirty=False, checks="green", head=N
 
 def snap(days_ago, n, why="", checks="green"):
     t = NOW - dt.timedelta(days=days_ago)
-    return {"RUN_ID": "prq." + t.strftime("%Y%m%dT%H%M%S"), "PR": str(n), "WHY": why, "CHECKS": checks}
+    return {"RUN_ID": "prq." + t.strftime("%Y%m%dT%H%M%S"), "QUEUE": "pr", "ITEM": f"#{n}", "WHY": why,
+            "CHECKS": checks}
 
 
 def _rmtree(d):
@@ -88,13 +89,13 @@ class PrQueue(unittest.TestCase):
                          {"PASS.PRQUEUE:#21:open": "REVIEW", "PASS.PRQUEUE:#22:draft": "REVIEW"})
 
     def test_out_of_order_merge_within_window(self):
-        done = [{"PR": "19", "IN_ORDER": "no", "DONE_DATE": "20261215", "LAST_STATE": "WAIT",
+        done = [{"ITEM": "#19", "IN_ORDER": "no", "DONE_DATE": "20261215", "LAST_STATE": "WAIT",
                  "LAST_POS": "2", "TITLE": "x"},
-                {"PR": "9", "IN_ORDER": "no", "DONE_DATE": "20261201", "LAST_STATE": "WAIT",
+                {"ITEM": "#9", "IN_ORDER": "no", "DONE_DATE": "20261201", "LAST_STATE": "WAIT",
                  "LAST_POS": "2", "TITLE": "old"},
-                {"PR": "18", "IN_ORDER": "yes", "DONE_DATE": "20261215", "LAST_STATE": "READY",
+                {"ITEM": "#18", "IN_ORDER": "yes", "DONE_DATE": "20261215", "LAST_STATE": "READY",
                  "LAST_POS": "1", "TITLE": "y"},
-                {"PR": "21", "IN_ORDER": "no", "DONE_DATE": "20261215", "LAST_STATE": "BLOCKED",
+                {"ITEM": "#21", "IN_ORDER": "no", "DONE_DATE": "20261215", "LAST_STATE": "BLOCKED",
                  "LAST_POS": "4", "TITLE": "fixed then merged"}]
         self.assertEqual(keys(ua.prqueue_findings([], [], done, NOW, LIM_Q)),
                          {"PASS.PRQUEUE:#19:out-of-order": "REVIEW"})
