@@ -231,6 +231,18 @@ private:
     int         pin_engine_{-1};    // B-j: -1 none, 0 SORTED, 1 BPTREE
     std::uint64_t edits_{0};        // orderGeneration()
 
+    // DQ-0050 (2026-12-17 PT): the tags a CDX container DECLARES, read from its tag
+    // directory (cdxfile::read_tagdir, as CDX TAGS reads it), cached and re-read when
+    // the .cdx file changes. Index upkeep walks these, not the field names: a tag on a
+    // field longer than 10 bytes is named by the field's descriptor token
+    // (CUSTOMER_C for Customer_Code), which no field name equals. Empty when the
+    // directory cannot be read; callers then fall back to the field names.
+    std::vector<std::string> cdx_tag_names_() const;
+    mutable std::string tagdir_path_{};
+    mutable std::int64_t tagdir_stamp_{0};
+    mutable std::uintmax_t tagdir_size_{0};
+    mutable std::vector<std::string> tagdir_names_{};
+
     void apply_engine_pin_();
     static std::string to_upper_copy_ascii_(std::string s);
 };

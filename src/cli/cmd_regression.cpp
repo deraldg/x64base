@@ -293,6 +293,7 @@ enum class RegressionValidator {
     RulesDbV1,           // 2026-12-08 AIF-184: field rules per database
     ImportIndexV1,       // 2026-12-08 Chinook: bulk imports keep indexes; OVERWRITE retires them
     IndexUpkeepV1,       // 2026-12-17 AIF-120: the table's index is kept with no order set
+    IndexShortTagsV1,    // 2026-12-17 DQ-0050: tags named by a field's descriptor token are kept
     ImportsqlIsoV1,      // 2026-12-08 Chinook: IMPORTSQL ISO D/T, all-or-nothing
     TableFileSetV1,      // 2026-12-08 ERASE family ownership; memo store travels
     SetVerboseSqlselV1,  // 2026-12-09 SET VERBOSE; SQLSEL 01S07 note quiet by default
@@ -434,7 +435,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 181> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 182> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -2011,6 +2012,15 @@ constexpr std::array<RegressionSpec, 181> kRegressionSpecs{{
         false,
         false,
         RegressionValidator::IndexUpkeepV1,
+        false   // markers are ? lines on std::cout
+    },
+    {
+        "INDEX_SHORT_TAGS",
+        "index_short_tags_regression.dts",
+        "A TAG NAMED BY A FIELD'S DESCRIPTOR TOKEN IS KEPT CURRENT ON EVERY WRITE (2026-12-17 PT, AIF-120, DQ-0050; owner chose \"Fix it now\"; found proving x64base_sqld writes on the Cascade app copy, whose LMDB data file was byte-identical after an UPDATE). An x64 field longer than 10 bytes has a 10-byte descriptor token (CUSTOMER_CODE -> CUSTOMER_C), and a CDX tag may be named by it, as Cascade ERP's are. Index upkeep (IndexManager::capture_delete_snapshot_for_current_record, listTags) walked one tag per FIELD NAME, so it never found such a tag: a REPLACE under another order, a buffered COMMIT, and ODBC and x64base_sqld writes left its keys where they were, with no message. Upkeep now walks the tags the container declares (cdxfile::read_tagdir, cached by file size and time; the old field walk only when the directory cannot be read) and finds each tag's field through the one resolver (AIF-157); SEEK resolves a token the same way (a bare SEEK under such an order said unknown field: CUSTOMER_C). IndexShortTagsV1 grades eight exact true markers on an X64 table with tags CUSTOMER_C, CUSTOMER~1 (tokens) and RID: a bare SEEK under the token order (XT_T1); a REPLACE under the RID order moves the token key (XT_T2 found, XT_T3 new top); a buffered COMMIT moves it (XT_T4 new found, XT_T5 old gone); the second token tag moves (XT_T6); the plain tag still moves (XT_T7); the order holds exactly three rows (XT_T8). Negative control on the pre-change build (cloud Linux 2026-12-17): XT_T1..T4 and T6 .F.; T3 and T6 do not use SEEK, so they grade upkeep alone. Disposable SANDBOX XTAG erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::IndexShortTagsV1,
         false   // markers are ? lines on std::cout
     },
     {
@@ -8202,6 +8212,22 @@ bool validate_index_upkeep(const std::string& transcript)
     return validate_true_marker_contract(transcript, "INDEX_UPKEEP", "IU_", kExpected);
 }
 
+// 2026-12-17 DQ-0050: a tag named by a field's descriptor token is maintained.
+bool validate_index_short_tags(const std::string& transcript)
+{
+    static constexpr std::array<const char*, 8> kExpected = {{
+        "XT_T1_bare_seek_token_order_found",
+        "XT_T2_replace_other_order_new_key_found",
+        "XT_T3_token_order_top_is_new_key",
+        "XT_T4_commit_other_order_new_key_found",
+        "XT_T5_commit_other_order_old_key_gone",
+        "XT_T6_second_token_tag_moved",
+        "XT_T7_plain_tag_moved",
+        "XT_T8_token_order_holds_exactly_three_rows"
+    }};
+    return validate_true_marker_contract(transcript, "INDEX_SHORT_TAGS", "XT_", kExpected);
+}
+
 // Chinook 2026-12-08: IMPORTSQL ISO D/T values and all-or-nothing refusal.
 bool validate_importsql_iso(const std::string& transcript)
 {
@@ -11079,6 +11105,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_import_index(transcript);
         case RegressionValidator::IndexUpkeepV1:
             return validate_index_upkeep(transcript);
+        case RegressionValidator::IndexShortTagsV1:
+            return validate_index_short_tags(transcript);
         case RegressionValidator::ImportsqlIsoV1:
             return validate_importsql_iso(transcript);
         case RegressionValidator::TableFileSetV1:
