@@ -35,7 +35,44 @@
     }
   ],
   "indexes": [],
-  "relations": [],
+  "relations": [
+    {
+      "cardinality": "N:1",
+      "cascade": {
+        "delete": "NONE",
+        "update": "NONE"
+      },
+      "child_table": "Shipment_Lines",
+      "enforce": "SOFT",
+      "name": "fk_Shipment_Lines_0",
+      "nullable_fk": "DISALLOW",
+      "on": [
+        {
+          "child": "SOLine_ID",
+          "parent": "SOLine_ID"
+        }
+      ],
+      "parent_table": "SO_Lines"
+    },
+    {
+      "cardinality": "N:1",
+      "cascade": {
+        "delete": "NONE",
+        "update": "NONE"
+      },
+      "child_table": "Shipment_Lines",
+      "enforce": "SOFT",
+      "name": "fk_Shipment_Lines_1",
+      "nullable_fk": "DISALLOW",
+      "on": [
+        {
+          "child": "Shipment_ID",
+          "parent": "Shipment_ID"
+        }
+      ],
+      "parent_table": "Shipments"
+    }
+  ],
   "schema_version": "1.0",
   "table": "CASCADE_Shipment_Lines"
 }

@@ -77,7 +77,80 @@
     }
   ],
   "indexes": [],
-  "relations": [],
+  "relations": [
+    {
+      "cardinality": "N:1",
+      "cascade": {
+        "delete": "NONE",
+        "update": "NONE"
+      },
+      "child_table": "Receiving",
+      "enforce": "SOFT",
+      "name": "fk_Receiving_0",
+      "nullable_fk": "ALLOW",
+      "on": [
+        {
+          "child": "Warehouse_ID",
+          "parent": "Warehouse_ID"
+        }
+      ],
+      "parent_table": "Warehouses"
+    },
+    {
+      "cardinality": "N:1",
+      "cascade": {
+        "delete": "NONE",
+        "update": "NONE"
+      },
+      "child_table": "Receiving",
+      "enforce": "SOFT",
+      "name": "fk_Receiving_1",
+      "nullable_fk": "ALLOW",
+      "on": [
+        {
+          "child": "Inspector_ID",
+          "parent": "Employee_ID"
+        }
+      ],
+      "parent_table": "Employees"
+    },
+    {
+      "cardinality": "N:1",
+      "cascade": {
+        "delete": "NONE",
+        "update": "NONE"
+      },
+      "child_table": "Receiving",
+      "enforce": "SOFT",
+      "name": "fk_Receiving_2",
+      "nullable_fk": "DISALLOW",
+      "on": [
+        {
+          "child": "POLine_ID",
+          "parent": "POLine_ID"
+        }
+      ],
+      "parent_table": "PO_Lines"
+    },
+    {
+      "cardinality": "N:1",
+      "cascade": {
+        "delete": "NONE",
+        "update": "NONE"
+      },
+      "child_table": "Receiving",
+      "enforce": "SOFT",
+      "name": "fk_Receiving_3",
+      "nullable_fk": "DISALLOW",
+      "on": [
+        {
+          "child": "PO_ID",
+          "parent": "PO_ID"
+        }
+      ],
+      "parent_table": "Purchase_Orders"
+    }
+  ],
   "schema_version": "1.0",
   "table": "CASCADE_Receiving"
 }

@@ -77,7 +77,62 @@
     }
   ],
   "indexes": [],
-  "relations": [],
+  "relations": [
+    {
+      "cardinality": "N:1",
+      "cascade": {
+        "delete": "NONE",
+        "update": "NONE"
+      },
+      "child_table": "Inventory_Movements",
+      "enforce": "SOFT",
+      "name": "fk_Inventory_Movements_0",
+      "nullable_fk": "ALLOW",
+      "on": [
+        {
+          "child": "Created_By",
+          "parent": "Employee_ID"
+        }
+      ],
+      "parent_table": "Employees"
+    },
+    {
+      "cardinality": "N:1",
+      "cascade": {
+        "delete": "NONE",
+        "update": "NONE"
+      },
+      "child_table": "Inventory_Movements",
+      "enforce": "SOFT",
+      "name": "fk_Inventory_Movements_1",
+      "nullable_fk": "DISALLOW",
+      "on": [
+        {
+          "child": "Warehouse_ID",
+          "parent": "Warehouse_ID"
+        }
+      ],
+      "parent_table": "Warehouses"
+    },
+    {
+      "cardinality": "N:1",
+      "cascade": {
+        "delete": "NONE",
+        "update": "NONE"
+      },
+      "child_table": "Inventory_Movements",
+      "enforce": "SOFT",
+      "name": "fk_Inventory_Movements_2",
+      "nullable_fk": "DISALLOW",
+      "on": [
+        {
+          "child": "Item_ID",
+          "parent": "Item_ID"
+        }
+      ],
+      "parent_table": "Items"
+    }
+  ],
   "schema_version": "1.0",
   "table": "CASCADE_Inventory_Movements"
 }

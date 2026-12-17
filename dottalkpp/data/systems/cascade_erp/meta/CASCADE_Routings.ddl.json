@@ -75,7 +75,44 @@
       "unique": true
     }
   ],
-  "relations": [],
+  "relations": [
+    {
+      "cardinality": "N:1",
+      "cascade": {
+        "delete": "NONE",
+        "update": "NONE"
+      },
+      "child_table": "Routings",
+      "enforce": "SOFT",
+      "name": "fk_Routings_0",
+      "nullable_fk": "DISALLOW",
+      "on": [
+        {
+          "child": "Center_ID",
+          "parent": "Center_ID"
+        }
+      ],
+      "parent_table": "Work_Centers"
+    },
+    {
+      "cardinality": "N:1",
+      "cascade": {
+        "delete": "NONE",
+        "update": "NONE"
+      },
+      "child_table": "Routings",
+      "enforce": "SOFT",
+      "name": "fk_Routings_1",
+      "nullable_fk": "DISALLOW",
+      "on": [
+        {
+          "child": "Item_ID",
+          "parent": "Item_ID"
+        }
+      ],
+      "parent_table": "Items"
+    }
+  ],
   "schema_version": "1.0",
   "table": "CASCADE_Routings"
 }

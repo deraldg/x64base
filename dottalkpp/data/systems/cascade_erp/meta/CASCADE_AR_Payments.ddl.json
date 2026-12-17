@@ -49,7 +49,26 @@
     }
   ],
   "indexes": [],
-  "relations": [],
+  "relations": [
+    {
+      "cardinality": "N:1",
+      "cascade": {
+        "delete": "NONE",
+        "update": "NONE"
+      },
+      "child_table": "AR_Payments",
+      "enforce": "SOFT",
+      "name": "fk_AR_Payments_0",
+      "nullable_fk": "DISALLOW",
+      "on": [
+        {
+          "child": "AR_Invoice_ID",
+          "parent": "AR_Invoice_ID"
+        }
+      ],
+      "parent_table": "AR_Invoices"
+    }
+  ],
   "schema_version": "1.0",
   "table": "CASCADE_AR_Payments"
 }

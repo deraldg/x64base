@@ -116,7 +116,44 @@
       "unique": true
     }
   ],
-  "relations": [],
+  "relations": [
+    {
+      "cardinality": "N:1",
+      "cascade": {
+        "delete": "NONE",
+        "update": "NONE"
+      },
+      "child_table": "Employees",
+      "enforce": "SOFT",
+      "name": "fk_Employees_0",
+      "nullable_fk": "ALLOW",
+      "on": [
+        {
+          "child": "Reports_To",
+          "parent": "Employee_ID"
+        }
+      ],
+      "parent_table": "Employees"
+    },
+    {
+      "cardinality": "N:1",
+      "cascade": {
+        "delete": "NONE",
+        "update": "NONE"
+      },
+      "child_table": "Employees",
+      "enforce": "SOFT",
+      "name": "fk_Employees_1",
+      "nullable_fk": "ALLOW",
+      "on": [
+        {
+          "child": "Dept_ID",
+          "parent": "Dept_ID"
+        }
+      ],
+      "parent_table": "Departments"
+    }
+  ],
   "schema_version": "1.0",
   "table": "CASCADE_Employees"
 }

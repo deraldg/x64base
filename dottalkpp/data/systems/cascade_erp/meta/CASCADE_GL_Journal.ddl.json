@@ -77,7 +77,26 @@
     }
   ],
   "indexes": [],
-  "relations": [],
+  "relations": [
+    {
+      "cardinality": "N:1",
+      "cascade": {
+        "delete": "NONE",
+        "update": "NONE"
+      },
+      "child_table": "GL_Journal",
+      "enforce": "SOFT",
+      "name": "fk_GL_Journal_0",
+      "nullable_fk": "DISALLOW",
+      "on": [
+        {
+          "child": "Account_ID",
+          "parent": "Account_ID"
+        }
+      ],
+      "parent_table": "GL_Accounts"
+    }
+  ],
   "schema_version": "1.0",
   "table": "CASCADE_GL_Journal"
 }
