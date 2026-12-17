@@ -342,6 +342,7 @@ int main(int argc, char** argv) {
     fs::create_directories(root / "data", ec);
     fs::create_directories(root / "db", ec);
     fs::create_directories(root / "dbrw", ec);
+    fs::create_directories(root / "lmdbrw", ec);   // sqld.json "lmdb" for the writable database
 
     // Identity: the owner bootstraps on the console (first run), admits two AI members
     // as students (no data.sql.read), grants one of them data.sql.read.
@@ -412,7 +413,7 @@ int main(int argc, char** argv) {
                 << "  \"listen\": { \"host\": \"127.0.0.1\", \"port\": " << port << " },\n"
                 << "  \"limits\": { \"max_connections\": 4, \"idle_timeout_s\": 60 },\n"
                 << "  \"databases\": { \"smoke\": " << js(db) << ",\n"
-                << "                 \"rw\": { \"path\": " << js(dbrw) << ", \"access\": \"read_write\" } },\n"
+                << "                 \"rw\": { \"path\": " << js(dbrw) << ", \"access\": \"read_write\", \"lmdb\": " << js(root / "lmdbrw") << " } },\n"
                 << "  \"access\": \"read_only\",\n"
                 << "  \"data_root\": " << js(root / "data") << ",\n"
                 << "  \"log\": " << js(log) << "\n}\n";
@@ -720,6 +721,8 @@ int main(int argc, char** argv) {
                       text.find("not-the-token") == std::string::npos, "log carries no token");
             check(text.find("SELECT ID, NAME") == std::string::npos, "log carries no SQL text without --log-sql");
             check(text.find("event=write_denied") != std::string::npos, "log: write_denied line");
+            check(text.find("lmdb_from=config") != std::string::npos && text.find("lmdbrw") != std::string::npos,
+                  "log: a writable session uses the configured lmdb folder");
             check(text.find("event=txn op=rollback outcome=ok") != std::string::npos, "log: txn rollback line");
             check(text.find("class=UPDATE affected=1") != std::string::npos, "log: UPDATE affected=1");
             if (g_fail) std::cout << "---- server log ----\n" << text << "--------------------\n";

@@ -193,6 +193,16 @@ J5 (2026-12-17): a database value may also be an object,
 `"cascade": { "path": "D:/...", "access": "read_write" }`, which overrides the top-level
 `access` for that database. `access` is `read_only` (default) or `read_write`.
 
+The object form may also carry `"lmdb": "D:/..."`, the folder that holds that database's
+LMDB index environments (`<table>.cdx.d`). Without it the session derives the folder as
+the CLI does from its data root (`<data root>/lmdb`, the data root being the nearest
+folder at or above the database whose `sys` holds the engine catalog). That is right for
+a database inside the main data tree and WRONG for a copy of one: a copy has no `sys` of
+its own, so its writes would open the main tree's environments of the same name and
+leave the copy's own indexes stale. A copy that carries its own environments names them
+here. The folder must exist (startup error otherwise). The worker logs the folder it
+used on `auth_ok` (`lmdb="..." lmdb_from=config|derived`) for a read-write session.
+
 Database paths are resolved and canonicalized at start; a database whose folder does not
 exist is a startup error, not a runtime surprise. Client requests name a database key;
 unknown keys get `3D000` (invalid catalog name).
@@ -318,6 +328,30 @@ Windows not run.
 NOT CLAIMED in step 5: no optimistic check that the cell still holds the value it was
 read with (last write wins); no INSERT or DELETE from the app; READY `'F'` not sent;
 CANCEL and `statement_timeout_s` as in 9b; Windows not run.
+
+### 9d. Per-database LMDB folder (2026-12-17 PT)
+
+| Item | As built |
+| --- | --- |
+| Config | `"lmdb"` in a database's object form (6.1); allowed keys `path`, `access`, `lmdb`. |
+| Session | `x64odbc::Session::set_lmdb_root(folder)`: every `SysScope` the session opens sets the engine's `LMDB` path slot to that folder instead of `<sys parent>/lmdb`. Default unchanged, so the ODBC driver behaves as before. |
+| Worker | Calls it right after making the session when the database names a folder; logs `lmdb=` / `lmdb_from=` on `auth_ok` for a read-write session. |
+| Smoke | 134 checks: the writable test database names its own folder and the log says `lmdb_from=config`. |
+
+Measured in the cloud (Linux, strace): with `"lmdb"` set, the worker's UPDATE opened
+`<copy>/CASCADE_Customers.cdx.d`; without it, `<data root>/lmdb/CASCADE_Customers.cdx.d`
+(the main tree's environment of the same name).
+
+FINDING, not fixed here (engine core, owner's scope call): the same measurement showed
+the LMDB data file byte-identical after the UPDATE. The commit's index upkeep
+(`IndexManager::capture_delete_snapshot_for_current_record`, `listTags`) assumes a CDX
+tag is named exactly like its field; Cascade's long field names have shortened tags
+(`CUSTOMER_C` for `Customer_Code`), so no tag is found and none is maintained, with no
+message. This affects the ODBC driver and buffered COMMIT too. Until it is fixed, a
+Cascade database stays `read_only` in the server.
+
+The ODBC driver derives the folder the same way and has no setting for it: a DSN over a
+copy of a database writes the main tree's environments. Not changed here.
 
 ---
 

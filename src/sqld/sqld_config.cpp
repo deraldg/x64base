@@ -117,13 +117,23 @@ bool load_config(const fs::path& path, Config& out, std::string& error) {
         } else if (it.value().is_object() && it.value().contains("path") && it.value().at("path").is_string()) {
             folder = it.value().at("path").get<std::string>();
             for (auto k = it.value().begin(); k != it.value().end(); ++k)
-                if (k.key() != "path" && k.key() != "access") {
-                    error = "databases." + it.key() + ": unknown key '" + k.key() + "' (path, access)";
+                if (k.key() != "path" && k.key() != "access" && k.key() != "lmdb") {
+                    error = "databases." + it.key() + ": unknown key '" + k.key() + "' (path, access, lmdb)";
                     return false;
                 }
             if (it.value().contains("access")) {
                 if (!it.value().at("access").is_string()) { error = "databases." + it.key() + ".access must be text"; return false; }
                 access = it.value().at("access").get<std::string>();
+            }
+            if (it.value().contains("lmdb")) {
+                if (!it.value().at("lmdb").is_string()) { error = "databases." + it.key() + ".lmdb must be a folder path"; return false; }
+                std::error_code le;
+                const fs::path lp = it.value().at("lmdb").get<std::string>();
+                if (!fs::is_directory(lp, le)) {
+                    error = "databases." + it.key() + ".lmdb: folder " + lp.string() + " does not exist";
+                    return false;
+                }
+                out.db_lmdb[it.key()] = fs::canonical(lp, le);
             }
         } else {
             error = "databases." + it.key() + " must be a folder path or { \"path\": ..., \"access\": ... }";
