@@ -317,6 +317,34 @@ class Schedule(unittest.TestCase):
         self.assertNotIn("PASS.R", {r["PASS_ID"] for r in rp.mirror_task_runs(seen, [], cat)})
 
 
+class DryRunWritesNothing(unittest.TestCase):
+    """2026-12-17: the owner's first `run --due --dry-run` recorded prq./dvq. ledger rows."""
+
+    def test_checks_with_their_own_ledger_get_record_false(self):
+        seen = {}
+
+        class Fake:
+            def check_prqueue(self, root, now, record=True):
+                seen["pr"] = record
+                return "OK", 0.0, "", []
+
+            def check_devqueue(self, root, now, record=True):
+                seen["dev"] = record
+                return "OK", 0.0, "", []
+
+        old_up, old_rec, old_dry = rp._upkeep, rp.check_recipes, rp.DRY_RUN
+        rp._upkeep = lambda: Fake()
+        rp.check_recipes = lambda root, tier, dry_run=False: (seen.__setitem__(tier, dry_run), ("OK", 0.0, "", []))[1]
+        try:
+            for dry in (True, False):
+                rp.DRY_RUN = dry
+                for pid in ("PASS.PRQUEUE", "PASS.DEVQUEUE", "PASS.RECIPES.DAILY", "PASS.RECIPES.WEEKLY"):
+                    rp.CHECKS[pid](REPO, NOW)
+                self.assertEqual(seen, {"pr": not dry, "dev": not dry, "daily": dry, "weekly": dry})
+        finally:
+            rp._upkeep, rp.check_recipes, rp.DRY_RUN = old_up, old_rec, old_dry
+
+
 def engine_exe() -> Path | None:
     for c in (os.environ.get("DOTTALKPP_EXE"), REPO / "dottalkpp" / "bin" / "dottalkpp.exe"):
         if c and Path(c).is_file():

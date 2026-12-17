@@ -1245,12 +1245,22 @@ def splice_cards(page: str, block: str) -> str:
     return head + block + tail
 
 
-def pass_check(root: Path, tier: str, timeout_s: int = 3 * 3600) -> tuple[str, float, str, list[dict]]:
+def pass_check(root: Path, tier: str, timeout_s: int = 3 * 3600,
+               dry_run: bool = False) -> tuple[str, float, str, list[dict]]:
     """PASS.RECIPES.<TIER> (R4): cook one tier in a child process and turn each recipe's verdict
     into a pass finding. FAIL and ERROR are FAIL (alerted by the pass runner); REVIEW (slower than
     the band) is a REVIEW finding, never an alert. OK recipes leave no finding, so an earlier one
     closes. Returns the pass runner's check tuple: (verdict, metric, summary, findings)."""
     cmd = [sys.executable, str(root / "tools" / "recipes" / "run_recipe.py"), "run", "--tier", tier, "--keep-going"]
+    if dry_run:      # the pass runner's --dry-run: print the plan, cook nothing, write nothing
+        r = subprocess.run(cmd + ["--dry-run"], cwd=root, capture_output=True, timeout=300, stdin=subprocess.DEVNULL)
+        n = len(re.findall(r"^  would run:", (r.stdout + r.stderr).decode("utf-8", "replace"), re.M))
+        if r.returncode != 0:
+            text = one_line((r.stdout + r.stderr).decode("utf-8", "replace")[-300:])
+            return "REVIEW", 0.0, f"{tier} tier: dry run, plan refused (exit {r.returncode}): {text}", [
+                {"key": f"PASS.RECIPES.{tier.upper()}:refused", "severity": "REVIEW",
+                 "text": f"the {tier} plan was refused: {text}"}]
+        return "OK", 0.0, f"{tier} tier: dry run, {n} recipe(s) planned, nothing cooked", []
     t0 = time.perf_counter()
     try:
         r = subprocess.run(cmd, cwd=root, capture_output=True, timeout=timeout_s, stdin=subprocess.DEVNULL)

@@ -512,12 +512,13 @@ def check_schemas(root: Path) -> tuple[str, float, str, list[dict]]:
     return mod.check(root)
 
 
-def check_recipes(root: Path, tier: str) -> tuple[str, float, str, list[dict]]:
-    """PASS.RECIPES.<TIER> (AIF-207 R4): the benchmark recipe book cooks one tier."""
+def check_recipes(root: Path, tier: str, dry_run: bool = False) -> tuple[str, float, str, list[dict]]:
+    """PASS.RECIPES.<TIER> (AIF-207 R4): the benchmark recipe book cooks one tier.
+    dry_run: the book prints its plan and cooks nothing (no run folder, no ledger row)."""
     spec = importlib.util.spec_from_file_location("run_recipe", root / "tools" / "recipes" / "run_recipe.py")
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
-    return mod.pass_check(root, tier)
+    return mod.pass_check(root, tier, dry_run=dry_run)
 
 
 def check_messages(root: Path) -> tuple[str, float, str, list[dict]]:
@@ -557,16 +558,21 @@ def _upkeep():
     return mod
 
 
+# Set by cmd_run from --dry-run. A dry run must write nothing anywhere: not SYSPASSRUN,
+# and not the ledgers a check keeps for itself (the SYSQ* queue log, the recipe book's
+# runs). Found 2026-12-17: the owner's first dry run recorded prq./dvq. rows.
+DRY_RUN = False
+
 CHECKS = {
     "PASS.WATCH": lambda root, now: check_watch(now),
-    "PASS.PRQUEUE": lambda root, now: _upkeep().check_prqueue(root, now),
-    "PASS.DEVQUEUE": lambda root, now: _upkeep().check_devqueue(root, now),
+    "PASS.PRQUEUE": lambda root, now: _upkeep().check_prqueue(root, now, record=not DRY_RUN),
+    "PASS.DEVQUEUE": lambda root, now: _upkeep().check_devqueue(root, now, record=not DRY_RUN),
     "PASS.WORKTREE": lambda root, now: _upkeep().check_worktree(root, now),
     "PASS.SCHEMA.CHECK": lambda root, now: check_schemas(root),
     "PASS.GLOSSARY.CHECK": lambda root, now: check_glossary(root),
     "PASS.OPENITEMS": lambda root, now: check_open_items(root, now.astimezone().date()),
-    "PASS.RECIPES.DAILY": lambda root, now: check_recipes(root, "daily"),
-    "PASS.RECIPES.WEEKLY": lambda root, now: check_recipes(root, "weekly"),
+    "PASS.RECIPES.DAILY": lambda root, now: check_recipes(root, "daily", DRY_RUN),
+    "PASS.RECIPES.WEEKLY": lambda root, now: check_recipes(root, "weekly", DRY_RUN),
     "PASS.MSG.CHECK": lambda root, now: check_messages(root),
 }
 
@@ -898,6 +904,8 @@ def self_watch(store: Store, now: dt.datetime) -> list[dict]:
 
 
 def cmd_run(store: Store, catalog: list[dict], args) -> int:
+    global DRY_RUN
+    DRY_RUN = bool(args.dry_run)
     root = store.root
     now = utcnow()
     by_id = {p["PASS_ID"]: p for p in catalog}
