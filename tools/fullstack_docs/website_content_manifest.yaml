@@ -73,18 +73,26 @@ generated_routes:
 # its stager, never hand-edited. Freshness is an advisory in website_matrix_check
 # (`stage_public.py --check`, exit 3 = behind): behind when an intake-queue AIF
 # row is missing from the staged page or an AIF number on it is not a link.
+# Owner 2026-12-16 PT: the 2026-12-14 snapshot was still live on 2026-12-16
+# (site release 159) with 11 newer AIF rows missing. Nothing regenerates these
+# pages on a schedule, so they are `update_by: manual`: refreshed by hand from
+# time to time, at least every `review_every_days`. stage_public.py --check also
+# reports OVERDUE when the "Generated YYYY-MM-DD" stamp on AI/index.html is older
+# than that. Owner rule 2026-12-16 PT: "snapshots should carry dates" -- every
+# snapshot page shows its date (refresh work: DEV_QUEUE.csv DQ-0043).
 staged_reports:
   - path: AI/AI_PORTAL_REPORT.html
     class: generated
-    update_by: automatic
+    update_by: manual
+    review_every_days: 14
     generator: tools/reports/build_reports.py --public
     stager: tools/reports/stage_public.py --write
     source: "docs/ai-friendly/AI_INTERACTION_INTAKE_QUEUE_V1.md; labtalk/registries/{ai_runs,proofs}.yaml; dottalkpp/data/metadata/bbs"
-    stale_trigger: "new AIF row in the intake queue, or a lane PR landed on development"
+    stale_trigger: "new AIF row in the intake queue, or a lane PR landed on development; periodic: at least every 14 days"
     links: "every AIF-NNN links to its GitHub home (lane doc, else claim, else intake row) plus a PR search; tools/reports/tests/test_build_reports_aif_links.py"
-  - {path: AI/BBS_BOARDS_REPORT.html, class: generated, update_by: automatic, generator: tools/reports/build_reports.py --public, stager: tools/reports/stage_public.py --write, source: "dottalkpp/data/metadata/bbs", stale_trigger: "new board post"}
-  - {path: AI/PROCESS_DIAGRAMS.html, class: generated, update_by: automatic, generator: tools/reports/build_reports.py --public, stager: tools/reports/stage_public.py --write, source: "tools/reports/build_reports.py"}
-  - {path: AI/index.html, class: generated, update_by: automatic, generator: tools/reports/build_reports.py --public, stager: tools/reports/stage_public.py --write, source: "the reports above"}
+  - {path: AI/BBS_BOARDS_REPORT.html, class: generated, update_by: manual, review_every_days: 14, generator: tools/reports/build_reports.py --public, stager: tools/reports/stage_public.py --write, source: "dottalkpp/data/metadata/bbs", stale_trigger: "new board post"}
+  - {path: AI/PROCESS_DIAGRAMS.html, class: generated, update_by: manual, review_every_days: 14, generator: tools/reports/build_reports.py --public, stager: tools/reports/stage_public.py --write, source: "tools/reports/build_reports.py"}
+  - {path: AI/index.html, class: generated, update_by: manual, review_every_days: 14, generator: tools/reports/build_reports.py --public, stager: tools/reports/stage_public.py --write, source: "the reports above"}
 classes:
   generated:
     direction: S-impl

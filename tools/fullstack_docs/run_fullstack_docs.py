@@ -529,7 +529,10 @@ def st_site(ctx: Ctx, d: Path, log: list[str]) -> tuple[str, dict]:
     refreshes /eco/ -- the page is the site's only copy and check:freshness fails on a
     stale one), the section-matrix re-derive against this engine tree, and `npm run build`.
     Staging the downloads (stage_assembled_manual_to_site.py) and /AI/ (stage_public.py)
-    are run by hand before this stage; publishing is never part of it.
+    are run by hand before this stage; publishing is never part of it. The stage does
+    run `stage_public.py --check` as an ADVISORY (owner 2026-12-16 PT, DQ-0043): the
+    /AI/ snapshot is refreshed by hand from time to time, and the run's log and record
+    name it BEHIND or OVERDUE (older than review_every_days) without failing the stage.
     """
     if not ctx.site_root:
         log.append("  --site-root not given (a worktree of x64base-site)")
@@ -547,6 +550,12 @@ def st_site(ctx: Ctx, d: Path, log: list[str]) -> tuple[str, dict]:
                 site, log, d / "derive_eco.txt")
     rc_m = run(["node", "scripts/derive-section-matrix-authority.mjs", "--engine", str(ctx.wt)],
                site, log, d / "derive_section_matrix.txt")
+    rc_ai = run([ctx.py, "tools/reports/stage_public.py", "--root", str(ctx.wt),
+                 "--site", str(site / "public" / "AI"), "--check"],
+                ctx.wt, log, d / "staged_reports_check.txt")
+    if rc_ai != 0:
+        log.append("  ADVISORY /AI/ snapshot is behind or overdue: see staged_reports_check.txt; "
+                   "refresh by hand (stage_public.py --write), owner review in dev")
     npm = "npm.cmd" if os.name == "nt" else "npm"
     rc_b = run([npm, "run", "build"], site, log, d / "site_build.txt")
     for u in unmatched:
@@ -555,6 +564,7 @@ def st_site(ctx: Ctx, d: Path, log: list[str]) -> tuple[str, dict]:
     return ("PASS" if ok else "FAIL"), {"trace_exit": rc_t, "trace_counts": trace.get("counts"),
                                         "unmatched": unmatched, "eco_exit": rc_e,
                                         "eco_derive_exit": rc_ea, "derive_exit": rc_m,
+                                        "staged_reports_advisory_exit": rc_ai,
                                         "build_exit": rc_b}
 
 
