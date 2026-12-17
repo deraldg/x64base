@@ -27,6 +27,7 @@
 #include "sqlsel/select_context.hpp"
 #include "sqlsel/journal_diagnostic.hpp"
 #include "sqlsel/dml_context.hpp"
+#include "sqlsel/interrupt.hpp"   // DQ-0051: statement timeout / cancel check points
 #include "sqlsel_cli_hooks.hpp"   // WM-3c: CLI-only operations, by table
 
 #include <algorithm>
@@ -189,6 +190,12 @@ void execution_decode(QueryExecution& execution, const dottalk::TupleBuildPlan& 
         row.values[i]=execution.context.decode_field(area,plan.items[i].field1,row.values[i]);
 }
 dottalk::TupleBuildResult execution_build(QueryExecution& execution, const dottalk::TupleBuildPlan& plan, xbase::DbArea& area) {
+    if (sqlsel::interrupt::should_stop()) {   // DQ-0051 check point: execute_select reports the stop
+        dottalk::TupleBuildResult stopped;
+        stopped.ok = false;
+        stopped.error = "statement stopped";
+        return stopped;
+    }
     if (execution.cli) return execution.cli->build_tuple(plan);
     auto result=dottalk::build_tuple_for_area(plan, area);
     if(result.ok) execution_decode(execution,plan,area,result.row);
@@ -1063,6 +1070,7 @@ public:
     // A record of an ascending scan: served from the current block, or a new
     // block starting at it.
     bool sequential(std::uint64_t recno) {
+        if (sqlsel::interrupt::should_stop()) return false;   // DQ-0051 check point
         if (rec_len_ == 0) return at(recno);
         if (recno < block_first_ || recno >= block_first_ + block_count_) {
             block_first_ = recno;
@@ -1079,6 +1087,7 @@ public:
 
     // A record reached in any order (an index probe): one raw read.
     bool at(std::uint64_t recno) {
+        if (sqlsel::interrupt::should_stop()) return false;   // DQ-0051 check point
         used_ = true;
         try { return area_.gotoRec64Raw(recno); } catch (...) { return false; }
     }
@@ -1591,6 +1600,7 @@ bool materialize_join_source(QueryExecution& execution, const TableRef& table,
     const auto focus = execution.cli ? execution.cli->focus_area(*table.area) : nullptr;
     SourceRowReader reader(execution, *table.area);
     for (std::uint64_t recno = 1; recno <= count; ++recno) {
+        if (sqlsel::interrupt::should_stop()) break;   // DQ-0051 check point
         std::vector<std::string> values;
         std::vector<bool> nulls;
         if (!reader.read_sequential(recno, values, &nulls) || table.area->isDeleted()) continue;
@@ -2643,6 +2653,7 @@ LeanRun run_lean_stages(const std::vector<const JoinSource*>& sources, const std
         const bool keep_right = stage.kind == JoinKind::Right || stage.kind == JoinKind::Full;
         std::vector<bool> right_matched(keep_right ? right.rows.size() : 0, false);
         for (std::size_t li = 0; li < left_count; ++li) {
+            if (sqlsel::interrupt::should_stop()) break;   // DQ-0051 check point
             const std::uint32_t* left_ids = &tuples[li * stride];
             for (std::size_t k = 0; k <= s; ++k) lean_fill(scratch, offsets[k], *sources[k], left_ids[k]);
             lean_front_fragment(scratch, *sources[0], left_ids[0]);
@@ -3892,6 +3903,7 @@ bool execute_join(QueryExecution& execution, const std::string& select_list,
     };
 
     for (std::uint64_t li = 1; li <= left_count; ++li) {
+        if (sqlsel::interrupt::should_stop()) break;   // DQ-0051 check point
         std::vector<std::string> lv;
         std::vector<bool> lnull;
         {
@@ -4055,6 +4067,7 @@ bool execute_join(QueryExecution& execution, const std::string& select_list,
         if (!right_cache_ready) {
             right_cache_ready = true;
             for (std::uint64_t ri = 1; ri <= right_count; ++ri) {
+                if (sqlsel::interrupt::should_stop()) break;   // DQ-0051 check point
                 CachedRightRow cached;
                 cached.ri = ri;
                 {
@@ -4113,6 +4126,7 @@ bool execute_join(QueryExecution& execution, const std::string& select_list,
         }
         hashed_candidates += scan_rows.size();
         for (const std::size_t ci : scan_rows) {
+            if (sqlsel::interrupt::should_stop()) break;   // DQ-0051 check point
             const auto& cached = right_cache[ci];
             append_match(cached.rv, cached.rnull, cached.ri, true);
             if (!join_evaluation_error.empty() || !where_inline_error.empty()) break;
@@ -10274,6 +10288,7 @@ bool execute_select_term(QueryExecution& execution, const std::string& tail_in, 
                                     // PERF-1c: RAW navigation -- no eager
                                     // all-fields decode; the plan builder
                                     // decodes only what the row needs.
+                                    if (sqlsel::interrupt::should_stop()) break;   // DQ-0051 check point (sticky; main thread reports)
                                     if (!priv.gotoRec64Raw(static_cast<std::uint64_t>(r))) break;
                                     bool keep = true;
                                     try {
@@ -10427,6 +10442,7 @@ bool execute_select_term(QueryExecution& execution, const std::string& tail_in, 
             // below (2026-12-10 round, step 4). false = stop (scan_error set,
             // or the deleted flag could not be read).
             const auto visit_current = [&](int64_t cur) -> bool {
+                if (sqlsel::interrupt::should_stop()) return false;   // DQ-0051 check point
                 bool keep = true;
                 try {
                     // PERF-1c: the explicit readCurrent here was REDUNDANT --
@@ -12155,6 +12171,21 @@ bool stage_dml_rows(xbase::DbArea& area,
 // The refusal for a statement whose staging failed. In an explicit
 // transaction whose savepoint held, the transaction stays open and says so;
 // otherwise it is rolled back, which is the whole scope for an autocommit.
+// DQ-0051 (owner 2026-12-17: writes are checked only before COMMIT applies
+// anything). Asked once, after the statement has read its rows and before it
+// writes a memo object or stages a row: a stopped statement has no effect.
+// Its reads may have ended early (the flag is sticky), so it must not go on.
+// An explicit transaction stays open, as for any refused statement.
+bool refuse_if_stopped(const char* verb, bool implicit_scope) {
+    if (!sqlsel::interrupt::check_now() && sqlsel::interrupt::stopped() == sqlsel::interrupt::Reason::None)
+        return false;
+    const std::string why = sqlsel::interrupt::message(sqlsel::interrupt::stopped());
+    if (implicit_scope) rollback_sql_transaction(why.c_str());
+    dml_error(DiagnosticCode::Canceled) << "SQLSEL: " << verb << " refused -- " << why << ".\n";
+    if (!implicit_scope) dml_info() << "SQLSEL: the statement had no effect; the transaction is still open.\n";
+    return true;
+}
+
 void refuse_staged_statement(const char* verb, bool implicit_scope, bool undone,
                              DiagnosticCode code, const std::string& error) {
     if (implicit_scope || !undone) rollback_sql_transaction(error.c_str());
@@ -12444,6 +12475,7 @@ bool execute_insert_statement(const std::string& statement) {
         }
         changes.push_back(std::move(change));
     }
+    if (refuse_if_stopped("INSERT", implicit_scope)) return true;   // DQ-0051
     if (!error.empty()) {
         if (implicit_scope) rollback_sql_transaction(error.c_str());
         dml_error(error_code) << "SQLSEL: INSERT refused -- " << error << ".\n";
@@ -12581,6 +12613,7 @@ bool execute_update_statement(const std::string& statement) {
         if (!error.empty()) break;
         changes.push_back(std::move(change));
     }
+    if (refuse_if_stopped("UPDATE", implicit_scope)) return true;   // DQ-0051
     if (!error.empty()) {
         if (implicit_scope) rollback_sql_transaction(error.c_str());
         dml_error(error_code) << "SQLSEL: UPDATE refused -- " << error << ".\n";
@@ -12658,6 +12691,7 @@ bool execute_delete_statement(const std::string& statement) {
         changes.push_back({row.fragments.empty() ? 0 : row.fragments.front().recno,
                            dottalk::table::CHANGE_DELETE, {}});
     }
+    if (refuse_if_stopped("DELETE", implicit_scope)) return true;   // DQ-0051
     if (!error.empty()) {
         if (implicit_scope) rollback_sql_transaction(error.c_str());
         dml_error(error_code) << "SQLSEL: DELETE refused -- " << error << ".\n";
@@ -12757,6 +12791,13 @@ SelectResult execute_select(const SelectContext& context, const std::string& sta
         result.rows = {};
     } catch (...) {
         execution.diagnostics.emplace_back(DiagnosticCode::Internal, "Unknown SELECT failure");
+        result.rows = {};
+    }
+    // DQ-0051: a stopped statement is ONE error whatever its loops left behind
+    // (the flag is sticky, so a loop that ended early looks like no more rows).
+    if (const auto why = sqlsel::interrupt::stopped(); why != sqlsel::interrupt::Reason::None) {
+        execution.diagnostics.clear();
+        execution.diagnostics.emplace_back(DiagnosticCode::Canceled, sqlsel::interrupt::message(why));
         result.rows = {};
     }
     if (!result.rows.ok && execution.diagnostics.empty())

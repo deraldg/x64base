@@ -300,7 +300,7 @@ Measured in the cloud (Linux, g++ 13, Xvfb): `cascade_app` in client mode agains
 local mode (Customers -> Sales orders, AR invoices -> AR payments, Reports); closing the
 window sends BYE (worker exit 0). Windows not run.
 
-NOT CLAIMED in step 3: CANCEL closes without a reply but does not yet stop the target's
+NOT CLAIMED in step 3 (CANCEL and the timeout done in 9h): CANCEL closes without a reply but does not yet stop the target's
 statement (a SELECT runs to completion inside the session before rows stream);
 `statement_timeout_s` is read but not enforced; acceptance items 2 (timed parallel slow
 SELECT) and 3 (crash isolation) are not automated yet (the smoke proves two sessions in
@@ -369,7 +369,7 @@ stop -> log `stopping` / `stopped`, nothing left running. `start_sqld.ps1` parse
 comments; its Windows actions are NOT run (no Windows in the cloud). The listener's quit
 event compiles under MinGW; not run on Windows yet.
 
-NOT CLAIMED: `statement_timeout_s` is still read and not enforced, and CANCEL still does
+NOT CLAIMED (both done in 9h): `statement_timeout_s` is still read and not enforced, and CANCEL still does
 not stop the target's statement (9b); both change what a client sees, so they wait for a
 plan.
 
@@ -414,6 +414,52 @@ listener's first log line (`version=1.0.0 maturity=alpha`) and WELCOME
 `server_version` ("alpha 1.a (1.0.0)"; was a "0.1.0" placeholder); the app in its
 window title and console log. Smoke 153 checks both server places. Release
 notes: src/sqld/RELEASE_NOTES.md and the app folder's RELEASE_NOTES.md.
+
+### 9h. Statement timeout and CANCEL (2026-12-17 PT, DQ-0051)
+
+Owner ruling (card, 2026-12-17 PT): "Check points in the engine". Rejected: stop only
+while rows stream; end the worker process.
+
+- Stop flag: `include/sqlsel/interrupt.hpp` (`sqlsel::interrupt`). One per process,
+  which is one per session here (process per connection). Unarmed it costs one atomic
+  load per check. Armed it reads the clock every 64 checks and asks the cancel poll at
+  most every 100 ms. The reason is sticky: once a statement is stopped, every later
+  check point in that statement stops too.
+- Check points in `src/cli/sqlsel_statement.cpp` (marked `DQ-0051 check point`): the
+  raw block cursor (sequential and positioned), the execution build, the join source
+  materialize, the lean stages, the join outer and inner loops, the scan loop, the
+  parallel scan workers and the row visitor. A stopped SELECT answers ONE diagnostic,
+  `57014` (`DiagnosticCode::Canceled`), with no rows: a cut result is never returned
+  as a success.
+- Writes: INSERT, UPDATE and DELETE check once, after the rows to change are found and
+  before anything is staged or a memo is written (`refuse_if_stopped`). A stopped
+  autocommit statement rolls back its own scope; inside an explicit transaction the
+  statement has no effect and the transaction stays open. COMMIT is never stopped.
+- Server: each statement arms the flag with `limits.statement_timeout_s` (0 = no
+  timeout) and disarms it after. The first page of rows is checked between rows too; a later FETCH
+  sends rows that are already computed and is not stopped.
+  The client gets `ERROR 57014` ("canceling statement due to statement timeout" or
+  "... due to user request"), then READY; the connection and the session stay.
+- CANCEL route: XWP 7.9. The cancel connection is served by its own worker, so it
+  tells the target through a marker file: `<data root>/tmp/sqld_cancel/<port>/`
+  `<session>-<hash>.live` while the session lives, `.cancel` to ask. `<hash>` is
+  BLAKE2b-128 of the session's cancel key, so only a holder of that key can name the
+  file; a wrong key or a closed session changes nothing (log `cancel_request
+  delivered=no`). The cancel connection is still closed without a reply.
+- Log: `cancel_request delivered=yes|no`, `statement_stopped reason=timeout|cancel`.
+
+Measured in the cloud (Linux, g++ 13): `sqld_smoke` 168 checks, adding a 1,000-row
+fixture and a three-way join that would run for minutes: timeout (limit 2 s) answers
+57014 within the window and the next SELECT on the same connection works; CANCEL with
+the right key answers 57014 "user request" in under 2 s and the connection continues;
+a wrong key is ignored (the statement times out instead). SQLSEL regression specs run
+unarmed (DML, DML_NULL, JOIN_FAMILY, PARALLEL, SUBQUERIES, AGGREGATES, SET_OPS,
+SELECT_V1, ADVANCED_JOIN, LEFT_JOIN): same results as the base build. Windows not run.
+
+NOT CLAIMED: the CLI has no way to arm the flag yet (no ESCAPE / SET TIMEOUT wiring;
+`escape_on` in Settings is still unused); a statement stuck inside one long engine call
+with no check point (a single huge sort, an index build) stops only when that call
+returns.
 
 ---
 
