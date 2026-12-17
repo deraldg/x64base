@@ -102,6 +102,11 @@ endif()
 option(DOTTALK_WITH_INDEX "Enable LMDB-backed xindex support" OFF)
 set(UIDEF_DOCUMENT "FRAMEDEMO" CACHE STRING
     "UIDEF document stem to build a frontend from")
+# Which authoring script writes that document. author_frame.py (the ERSATZ
+# frame) by default; author_cascade.py writes CASCADEAPP, the Cascade ERP
+# sample app (2026-12-16).
+set(UIDEF_AUTHOR "author_frame.py" CACHE STRING
+    "Authoring script (in this directory) that writes UIDEF_DOCUMENT")
 
 find_package(wxWidgets REQUIRED COMPONENTS core base)
 include(${wxWidgets_USE_FILE})
@@ -162,6 +167,8 @@ set(UIDEF_CLI_SOURCES
   src/sqlsel/mode.cpp              src/cli/group_log.cpp
   src/cli/row_key_plan.cpp         src/cli/unique_registry.cpp
   src/cli/rule_catalog.cpp         # AIF-184 P4: unique_registry asks the database
+  src/cli/order_iterator.cpp       # db_tuple_stream walks orders through it (measured 2026-12-16)
+  src/cli/display_catalog_read.cpp # AIF-201 D5a: a stream grid reads DESCRIBE (captions, formats)
 )
 list(TRANSFORM UIDEF_CLI_SOURCES PREPEND "${DOTTALK_ROOT}/")
 foreach(_s IN LISTS UIDEF_CLI_SOURCES)
@@ -177,10 +184,10 @@ set(_gen "${CMAKE_CURRENT_BINARY_DIR}/${UIDEF_DOCUMENT}_ui.cpp")
 add_custom_command(
   OUTPUT "${_doc}"
   COMMAND ${CMAKE_COMMAND} -E env PYTHONDONTWRITEBYTECODE=1
-          ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/author_frame.py"
+          ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/${UIDEF_AUTHOR}"
           "${UIDEF_DOCUMENT}"
   WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
-  DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/author_frame.py"
+  DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/${UIDEF_AUTHOR}"
           "${CMAKE_CURRENT_SOURCE_DIR}/uidef.py"
   COMMENT "UIDEF: authoring document ${UIDEF_DOCUMENT}.DBF")
 
