@@ -58,7 +58,8 @@ labs:
     proof_state: validated
     proof:
       - proof.lab.selfdoc.comments_to_contracts.first_run
-    next_gate: Review first proof artifact, then add one additional documentation command to the crosswalk.
+    review: D:/code/ccode/labtalk/reports/selfdoc/LAB_SELFDOC_FIRST_PROOF_REVIEW_V1.md
+    next_gate: First proof artifact reviewed by AI 2026-12-17 (owner review pending). Next, a fresh host run on the current build (clear findings F1/F2), then add one additional documentation command to the crosswalk.
 
   - id: lab.history.data_systems_trail
     title: Historical Data Systems Trail

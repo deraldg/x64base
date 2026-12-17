@@ -1,0 +1,232 @@
+LabTalk proof transcript
+timestamp: 20261007_183236
+item_id: runtime.selfdoc.comments_to_contracts.first_lab
+label: Run SelfDoc Comments to Contracts Lab
+kind: lab_script
+command_line: powershell.exe -NoProfile -ExecutionPolicy Bypass -File D:\code\ccode\labtalk\labs\self_documenting_systems\run_selfdoc_first_lab.ps1
+return_code: 0
+
+STDOUT
+======
+LabTalk SelfDoc first lab
+repo_root=D:\code\ccode
+labtalk_root=D:\code\ccode\labtalk
+runtime_script=D:\code\ccode\labtalk\labs\self_documenting_systems\cmdhelp_cmdhelpchk_selfdoc_v0.dts
+command_set=CMDHELP, CMDHELPCHK
+boundary=report-only; no HELP DATA, DBF metadata, CMDHELPCHK, source, or manual publication mutation
+
+== Runtime HELP/CMDHELPCHK ==
+[32mINIT: Paths
+  BIN        : D:\code\ccode\dottalkpp\bin
+  DATA       : D:\code\ccode\dottalkpp\data
+  DBF        : D:\code\ccode\dottalkpp\data\dbf
+  INDEXES    : D:\code\ccode\dottalkpp\data\indexes
+  LMDB       : D:\code\ccode\dottalkpp\data\lmdb
+  WORKSPACES : D:\code\ccode\dottalkpp\data\workspaces
+  SCHEMAS    : D:\code\ccode\dottalkpp\data\schemas
+  PROJECTS   : D:\code\ccode\dottalkpp\data\projects
+  SCRIPTS    : D:\code\ccode\dottalkpp\data\scripts
+  TESTS      : D:\code\ccode\dottalkpp\data\tests
+  HELP       : D:\code\ccode\dottalkpp\data\help
+  LOGS       : D:\code\ccode\dottalkpp\data\logs
+  SYS        : D:\code\ccode\dottalkpp\data\sys
+  TMP        : D:\code\ccode\dottalkpp\data\tmp
+INIT: processing system .ini D:\code\ccode\dottalkpp\bin\dottalkpp.ini
+INIT: processing user .ini D:\code\ccode\dottalkpp\bin\init.ini
+Echo is OFF
+Paging is OFF
+Talk is OFF
+dottalk++ beta 1.b, e0a55877  (Sep 23 2026 20:01:37)
+DotTalk++ build Sep 23 2026 20:01:37
+SQLite available: 1, version: 3.50.4
+[0m         [33m*[0m
+[0m         [32m^[0m
+[0m        [32m^[31mo[32m^[0m
+[0m       [32m^^[36m#[32m^^[0m
+[0m      [32m^^^[33m*[32m^^^[0m
+[0m     [32m^^[33m+[32m^^^^^^[0m
+[0m    [32m^^^^^[31mo[32m^^^^^[0m
+[0m   [32m^^^[36m#[32m^^^^^[33m+[32m^^^[0m
+[0m  [32m^^[31mo[32m^^^^[33m*[32m^^^^^^^[0m
+[0m [32m^^^^^[33m+[32m^^^^^^[31mo[32m^^^^[0m
+[32m^^^^[36m#[32m^^^^[31mo[32m^^^^[33m+[32m^^^^[0m
+[0m         [37m|||[0m
+[0m         [37m|||[0m
+EDU_BIBLETALK QUOTE failed: BibleTalk SQLite seed not found. Tried:
+  biblebase\biblebase.sqlite
+  data\biblebase\biblebase.sqlite
+  biblebase\bible_kjv_x64.sqlite
+  data\biblebase\bible_kjv_x64.sqlite
+  bible_kjv_x64_rdbms\bible_kjv_x64.sqlite
+  data\bible_kjv_x64_rdbms\bible_kjv_x64.sqlite
+DotTalk++ type HELP. USE, SELECT <n>, AREA, COLOR <GREEN|AMBER|DEFAULT>, ABOUT, QUIT.
+
+Dev: CMDHELPCHK, GPS, WORKSPACE, ERSATZ.
+
+Hello World!
+. CMDHELP CMDHELP
+Matched topics: DOT|CMDHELP FOX|CMDHELP
+
+DOT|CMDHELP
+===========
+
+SUMMARY
+-------
+Build or report the current HELP DATA catalogs and their legacy compatibility views.
+Build / report the HELP command catalogs.
+        Examples:
+            CMDHELP BUILD
+            CH               (alias report, if enabled)
+        Notes:
+            Mines command registry + foxref + optional DBF help sources.
+
+USAGE
+-----
+CMDHELP
+CMDHELP <topic> LOCALE <locale>
+CMDHELP <topic> PREVIEW LOCALE <locale>
+CMDHELP BUILD LEGACY [<out-dir> [<source-root> ...]]
+CMDHELP BUILD V2 [<out-dir> [<source-root> ...]]
+CMDHELP BUILD [<out-dir> [<source-root> ...]]
+CMDHELP LEGACY
+
+SYNTAX
+------
+CMDHELP [BUILD]
+CMDHELP <topic> LOCALE <locale>
+CMDHELP <topic> PREVIEW LOCALE <locale>
+CMDHELP BUILD [LEGACY|V2] <out-dir> <source-root> [<source-root> ...]
+CMDHELP KIND
+CMDHELP REPORT ALL
+CMDHELP REPORT KIND
+CMDHELP REPORT SOURCE
+CMDHELP REPORT TOPICS
+CMDHELP SOURCE
+CMDHELP TOPICS
+
+NOTE
+----
+CMDHELP BUILD LEGACY drives the old commands.dbf/cmd_args.dbf builder path.
+CMDHELP BUILD V2 is a silent compatibility alias for CMDHELP BUILD.
+CMDHELP BUILD writes the current HELP DATA DBFs.
+CMDHELP LEGACY reports the old commands.dbf/cmd_args.dbf surface.
+CMDHELP with no arguments reports current HELP DATA from help_line.dbf.
+COMMANDSHELP is the registered compatibility alias of CMDHELP.
+It is no longer the default build/report surface.
+Locale preview is explicit-only and does not change normal CMDHELP behavior.
+One or more explicit source roots may follow the output directory; when omitted,
+Preview falls back to canonical/source HELP text when locale rows are missing or blocked.
+The legacy writer/reader remains in this file only as an explicit compatibility path.
+the source-root list defaults to ./src.
+
+RELATED
+-------
+CMDHELPCHK
+DOTHELP
+FOXHELP
+HELP
+
+FOX|CMDHELP
+===========
+
+SUMMARY
+-------
+Build / report the HELP command catalogs.
+        Examples:
+            CMDHELP BUILD
+            CH               (alias report, if enabled)
+        Notes:
+            Mines command registry + foxref + optional DBF help sources.
+
+SYNTAX
+------
+CMDHELP [BUILD]
+. CMDHELP CMDHELPCHK
+Matched topics: DOT|CMDHELPCHK FOX|CMDHELPCHK
+
+DOT|CMDHELPCHK
+==============
+
+SUMMARY
+-------
+Validate HELP/catalog artifacts and reflection metadata against command registry expectations, legacy HELP DBF rows, and HELP DATA v2 artifacts.
+Validate HELP catalogs vs the command registry.
+
+USAGE
+-----
+CMDHELPCHK
+CMDHELPCHK <dir> [limit]
+CMDHELPCHK ARTIFACTS
+CMDHELPCHK ARTIFACTS <dir>
+CMDHELPCHK ARTIFACTS <dir> <limit>
+CMDHELPCHK REF
+CMDHELPCHK REFLECT
+CMDHELPCHK V2 <dir> <limit>
+
+SYNTAX
+------
+CMDHELPCHK
+
+NOTE
+----
+A directory argument without a mode runs the legacy commands.dbf/.dbt check.
+ARTIFACTS and V2 validate HELP DATA v2 help_artifacts.dbf/.dbt.
+CMDHELPCHK reads HELP/catalog files but does not mutate table data.
+CMDHELPCHK v2 external scanner remains separate from this runtime command.
+CMDHELPCHK with no arguments runs reflection-system validation.
+REF and REFLECT are explicit names for the reflection validation mode.
+
+RELATED
+-------
+CMDHELP
+HELP
+HELP DATA
+
+FOX|CMDHELPCHK
+==============
+
+SUMMARY
+-------
+Validate HELP catalogs vs the command registry.
+
+SYNTAX
+------
+CMDHELPCHK
+. Usage:
+  CMDHELPCHK
+  CMDHELPCHK USAGE
+  CMDHELPCHK REF
+  CMDHELPCHK REFLECT
+  CMDHELPCHK ARTIFACTS [dir] [limit]
+  CMDHELPCHK V2 [dir] [limit]
+  CMDHELPCHK <dir> [limit]
+
+Modes:
+  REF/REFLECT  Validate reflected command/function metadata.
+  ARTIFACTS    Validate HELP DATA v2 help_artifacts.dbf/.dbt.
+  <dir>        Validate legacy commands.dbf/.dbt in a help directory.
+. SHUTDOWN: processing D:\code\ccode\dottalkpp\bin\shutdown.ini
+runtime_return_code=0
+
+== Contracts Scanner Summary ==
+root=D:\code\ccode
+contract_like_docs=209
+source_contract_annotation_files=51
+source_usage_marker_files=317
+registry_rows=35
+likely_unregistered_contract_docs=179
+registered_but_not_discovered=15
+contracts_scan_return_code=0
+
+== Source Usage Contract Crosswalk ==
+CMDHELP -> src\cli\cmdhelp.cpp
+  L7: // owner: member.derald; L10: // @dottalk.usage v1; L11: // owner: DOT|CMDHELP; L12: // command: CMDHELP; L19: // usage-access: CMDHELP USAGE; COMMANDSHELP USAGE; L1646: if (u == "COMMAND-OWNED @DOTTALK.USAGE V1 SUMMARY.") return true;
+CMDHELPCHK -> src\cli\command_helpchk.cpp
+  L7: // owner: member.derald; L12: // @dottalk.usage v1; L13: // owner: DOT|CMDHELPCHK; L14: // command: CMDHELPCHK; L20: // usage-access: CMDHELPCHK USAGE
+
+crosswalk_report=D:\code\ccode\labtalk\reports\selfdoc\lab_selfdoc_first_crosswalk_v0.md
+lab_result=PASS
+
+STDERR
+======
+(none)

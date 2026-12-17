@@ -677,6 +677,34 @@ lessons:
   - D:/code/ccode/labtalk/LABTALK_EDUCATION_MAP_v0.md
   proof_state: case_registered
   next_gate: Separate live runtime demonstrations from reviewed history and simulations.
+- id: lesson.student.lmdb_map_growth_80_20
+  title: The 80/20 Rule and a Full Index Map
+  kind: lesson
+  lane: student
+  status: draft
+  audience:
+  - student
+  - self-learner
+  - instructor
+  path: lessons/student/lmdb_map_growth_80_20_v0.md
+  website_path: /docs/labtalk/student-lessons
+  concepts:
+  - concept.database.index
+  - concept.storage.file
+  apps:
+  - app.dottalkpp.runtime
+  commands:
+  - REGRESSION RUN LMDB_MAP_GROWTH
+  - BUILDLMDB
+  proof_links:
+  - dottalkpp/data/scripts/lmdb_map_growth_regression.dts
+  - include/xindex/lmdb_map_growth.hpp
+  proof_state: source_defined
+  next_gate: Run REGRESSION RUN LMDB_MAP_GROWTH on Grimwood (MSVC), record the Windows numbers, register
+    proof.regression.lmdb_map_growth and dataset.synthetic.lmg (the lesson names both; neither is registered
+    yet), then a reviewed worksheet.
+  notes: Registered 2026-12-17 (campus review); the document existed with this Registry ID but had no
+    row.
 - id: lesson.student.properties_of_valid_data
   title: The Properties of Valid Data
   kind: lesson
@@ -742,66 +770,38 @@ lessons:
   - proof.lab.database_literacy_starter.first_run
   proof_state: runtime_observed
   next_gate: Add a reviewed student worksheet with expected observations and HELP/CMDHELP readback.
-- id: lesson.student.sorted_array_vs_btree
-  title: 'Sorted Array vs B+Tree: Measuring an Index'
+- id: lesson.student.schema_change_real_world_field_types
+  title: When the World Changes Your Schema
   kind: lesson
   lane: student
   status: draft
   audience:
   - student
-  - self-learner
-  - instructor
-  path: lessons/student/sorted_array_vs_btree_v0.md
+  - developer
+  - educator
+  path: lessons/student/schema_change_real_world_field_types_v0.md
   website_path: /docs/labtalk/student-lessons
   concepts:
-  - concept.index.sorted_array
-  - concept.index.btree
-  - concept.query.parallel_scan
+  - concept.database.schema
+  - concept.database.field
   apps:
   - app.dottalkpp.runtime
   commands:
-  - INDEXBENCH
-  - SET INDEXENGINE
-  - SET PARALLEL
-  - SQLSEL
-  proofs:
-  - proof.regression.indexbench
-  proof_state: runtime_observed
-  next_gate: Run the full matrix (1k-1M rows, workers 1-22) on Grimwood and the Surface, then add a
-    reviewed worksheet with the measured curves and answers written by someone other than the author.
-- id: lesson.student.lmdb_map_growth_80_20
-  title: 'The 80/20 Rule and a Full Index Map'
-  kind: lesson
-  lane: student
-  status: draft
-  audience:
-  - student
-  - self-learner
-  - instructor
-  path: lessons/student/lmdb_map_growth_80_20_v0.md
-  website_path: /docs/labtalk/student-lessons
-  concepts:
-  - concept.capacity.headroom
-  - concept.growth.doubling
-  - concept.resource.ownership
-  apps:
-  - app.dottalkpp.runtime
-  commands:
-  - BUILDLMDB
-  - CDX
-  - APPEND
-  - SEEK
-  - REGRESSION
-  proofs:
-  - proof.regression.lmdb_map_growth
-  proof_state: runtime_observed
-  next_gate: Run LMDB_MAP_GROWTH on Grimwood (MSVC), record the Windows numbers, then add a reviewed
-    worksheet with answers written by someone other than the author.
+  - REPLACE
+  proof_links:
+  - docs/manuals/developer/dev/dev-20-semantic-field-hooks-and-pronouns.md
+  - include/xbase.hpp
+  - src/cli/cmd_replace.cpp
+  proof_state: source_defined
+  next_gate: A reviewed transcript or canary of current field validation, a metadata example of a semantic
+    role, and a teacher worksheet with expected answers (the lesson's own promotion list).
+  notes: Registered 2026-12-17 (campus review); the document existed with this Registry ID but had no
+    row.
 - id: lesson.student.selfdoc_comments_to_help
   title: Comments to Contracts to HELP
   kind: lesson
   lane: student
-  status: proof_linked
+  status: student_ready_pending
   audience:
   - advanced student
   - developer
@@ -824,7 +824,37 @@ lessons:
   proofs:
   - proof.lab.selfdoc.comments_to_contracts.first_run
   proof_state: validated
-  next_gate: Convert the proof readback into step-by-step student questions and instructor notes.
+  next_gate: Owner review of the lesson and reports/selfdoc/LAB_SELFDOC_FIRST_PROOF_REVIEW_V1.md, then
+    a fresh host run that clears the review checklist in the lesson; then student_ready.
+- id: lesson.student.sorted_array_vs_btree
+  title: 'Sorted Array vs B+Tree: Measuring an Index'
+  kind: lesson
+  lane: student
+  status: draft
+  audience:
+  - student
+  - self-learner
+  - instructor
+  path: lessons/student/sorted_array_vs_btree_v0.md
+  website_path: /docs/labtalk/student-lessons
+  concepts:
+  - concept.database.index
+  apps:
+  - app.dottalkpp.runtime
+  commands:
+  - SET INDEXENGINE
+  - SET PARALLEL
+  - INDEXBENCH
+  - SQLSEL
+  proof_links:
+  - dottalkpp/data/scripts/indexbench_regression.dts
+  - docs/maintenance/BPTREE_REUSE_IDX_MINIDB_SCOPING_V1.md
+  proof_state: source_defined
+  next_gate: Run the full INDEXBENCH matrix on Grimwood and the Surface, register proof.regression.indexbench
+    and dataset.synthetic.indexbench (the lesson names both; neither is registered yet), then a reviewed
+    worksheet with measured curves.
+  notes: Registered 2026-12-17 (campus review); the document existed with this Registry ID but had no
+    row.
 - id: lesson.student.three_things_called_a_set
   title: Three Things Called a Set
   kind: lesson

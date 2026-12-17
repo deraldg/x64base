@@ -1,0 +1,25 @@
+id: lesson.student.lmdb_map_growth_80_20
+title: The 80/20 Rule and a Full Index Map
+kind: lesson
+lane: student
+status: draft
+audience:
+- student
+- self-learner
+- instructor
+path: lessons/student/lmdb_map_growth_80_20_v0.md
+website_path: /docs/labtalk/student-lessons
+concepts:
+- concept.database.index
+- concept.storage.file
+apps:
+- app.dottalkpp.runtime
+commands:
+- REGRESSION RUN LMDB_MAP_GROWTH
+- BUILDLMDB
+proof_links:
+- dottalkpp/data/scripts/lmdb_map_growth_regression.dts
+- include/xindex/lmdb_map_growth.hpp
+proof_state: source_defined
+next_gate: Run REGRESSION RUN LMDB_MAP_GROWTH on Grimwood (MSVC), record the Windows numbers, register proof.regression.lmdb_map_growth and dataset.synthetic.lmg (the lesson names both; neither is registered yet), then a reviewed worksheet.
+notes: Registered 2026-12-17 (campus review); the document existed with this Registry ID but had no row.

@@ -2,7 +2,7 @@ id: lesson.student.selfdoc_comments_to_help
 title: Comments to Contracts to HELP
 kind: lesson
 lane: student
-status: proof_linked
+status: student_ready_pending
 audience:
 - advanced student
 - developer
@@ -25,4 +25,4 @@ commands:
 proofs:
 - proof.lab.selfdoc.comments_to_contracts.first_run
 proof_state: validated
-next_gate: Convert the proof readback into step-by-step student questions and instructor notes.
+next_gate: Owner review of the lesson and reports/selfdoc/LAB_SELFDOC_FIRST_PROOF_REVIEW_V1.md, then a fresh host run that clears the review checklist in the lesson; then student_ready.

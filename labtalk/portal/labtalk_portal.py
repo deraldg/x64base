@@ -71,6 +71,11 @@ DEFAULT_DOTSCRIPT_REJECT_OUTPUT_PATTERNS = (
 CHECKED_PATH_FIELDS = ("path", "source", "root", "script")
 CHECKED_LIST_PATH_FIELDS = ("related", "evidence", "docs", "launchers")
 DERIVED_FROM_FIELD = "derived_from"
+# Sections whose registries write relative paths from the REPOSITORY root, not
+# the LabTalk root. proofs.yaml has always been repo-relative (it is what
+# tools/gates/validate_registries.py checks), so resolving it from labtalk/
+# reported real evidence as missing (2026-12-17 campus review).
+REPO_RELATIVE_SECTIONS = frozenset({"portal.proofs", "portal.campus_buildings"})
 RUN_REQUIRED_FIELD = {
     "dottalk_script": "script",
     "dottalk_command": "command",
@@ -161,22 +166,28 @@ def compact_scalar(value: Any) -> str:
     return "" if value is None else str(value)
 
 
+def section_base(item: PortalItem) -> Path:
+    """Root that an item's relative paths are written from."""
+    return REPO_ROOT if item.section_id in REPO_RELATIVE_SECTIONS else LABTALK_ROOT
+
+
 def item_relative_base(item: PortalItem, field: str) -> Path:
     if field in {"docs", "launchers"}:
         root_value = item.data.get("root")
         if isinstance(root_value, str) and root_value.strip():
-            return normalize_path(root_value)
-    return LABTALK_ROOT
+            return normalize_path(root_value, section_base(item))
+    return section_base(item)
 
 
 def item_paths(item: PortalItem) -> list[tuple[str, Path]]:
     paths: list[tuple[str, Path]] = []
+    base = section_base(item)
     for field in CHECKED_PATH_FIELDS:
         value = item.data.get(field)
         if isinstance(value, str) and value.strip():
-            paths.append((field, normalize_path(value)))
+            paths.append((field, normalize_path(value, base)))
     if item.kind == "wsl_launcher" and item.data.get("workdir"):
-        paths.append(("workdir", normalize_path(str(item.data["workdir"]))))
+        paths.append(("workdir", normalize_path(str(item.data["workdir"]), base)))
     for field in CHECKED_LIST_PATH_FIELDS:
         value = item.data.get(field)
         if isinstance(value, list):

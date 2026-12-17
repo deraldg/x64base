@@ -1,0 +1,25 @@
+id: lesson.student.schema_change_real_world_field_types
+title: When the World Changes Your Schema
+kind: lesson
+lane: student
+status: draft
+audience:
+- student
+- developer
+- educator
+path: lessons/student/schema_change_real_world_field_types_v0.md
+website_path: /docs/labtalk/student-lessons
+concepts:
+- concept.database.schema
+- concept.database.field
+apps:
+- app.dottalkpp.runtime
+commands:
+- REPLACE
+proof_links:
+- docs/manuals/developer/dev/dev-20-semantic-field-hooks-and-pronouns.md
+- include/xbase.hpp
+- src/cli/cmd_replace.cpp
+proof_state: source_defined
+next_gate: A reviewed transcript or canary of current field validation, a metadata example of a semantic role, and a teacher worksheet with expected answers (the lesson's own promotion list).
+notes: Registered 2026-12-17 (campus review); the document existed with this Registry ID but had no row.

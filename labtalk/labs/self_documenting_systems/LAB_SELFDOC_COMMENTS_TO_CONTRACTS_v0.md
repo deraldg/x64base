@@ -38,5 +38,8 @@ the generated crosswalk report.
 
 ## Next Gate
 
-Review the first proof artifact, then expand the crosswalk to one additional
-documentation command only after the evidence roles remain clear.
+Review the first proof artifact: done by AI on 2026-12-17, owner review pending
+(`labtalk/reports/selfdoc/LAB_SELFDOC_FIRST_PROOF_REVIEW_V1.md`). Next, a fresh
+host run on the current build that clears findings F1 (startup noise in the
+transcript) and F2 (NOTE line order), then expand the crosswalk to one
+additional documentation command only after the evidence roles remain clear.
