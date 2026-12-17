@@ -15,6 +15,7 @@
 
 #include "xwp/xwp_net.hpp"
 #include "sqld_values.hpp"
+#include "dottalk/version.hpp"   // the server's version label, same rule as the engine's
 
 #include "common/path_state.hpp"
 #include "identity/identity_admin.hpp"
@@ -446,6 +447,14 @@ int main(int argc, char** argv) {
                 auto cols = c.meta(2, "cust");
                 check(cols.ready && cols.cols.size() == 24 && cols.rows.size() == 5, "META columns: 24 JDBC columns, 5 fields");
                 check(c.welcome->minor == 3, "WELCOME negotiates 1.3 with a 1.3 client");
+#ifdef X64BASE_SQLD_VERSION
+                {   // owner 2026-12-17: "we version it starting alpha"
+                    const std::string want = dottalk::version::release_label_of(X64BASE_SQLD_VERSION, X64BASE_SQLD_MATURITY) +
+                                             " (" X64BASE_SQLD_VERSION ")";
+                    check(c.welcome->server_version == want,
+                          "WELCOME server_version is '" + want + "' (got '" + c.welcome->server_version + "')");
+                }
+#endif
                 auto disp = c.meta(xwp::Meta::Display, "cust");
                 check(disp.ready && !disp.error && disp.cols.size() == 22 && disp.rows.size() == 5,
                       "META display (kind 6): 22 columns, 5 fields" + (disp.error ? " (" + disp.error->state + " " + disp.error->message + ")" : std::string()));
@@ -777,6 +786,10 @@ int main(int argc, char** argv) {
             check(text.find("event=txn op=rollback outcome=ok") != std::string::npos, "log: txn rollback line");
             check(text.find("class=UPDATE affected=1") != std::string::npos, "log: UPDATE affected=1");
             check(text.find("affected=2 keys=2") != std::string::npos, "log: INSERT affected=2 keys=2");
+#ifdef X64BASE_SQLD_VERSION
+            check(text.find("event=listen version=" X64BASE_SQLD_VERSION " maturity=" X64BASE_SQLD_MATURITY " ") != std::string::npos,
+                  "log: the listener's first line names its version and maturity");
+#endif
             if (g_fail) std::cout << "---- server log ----\n" << text << "--------------------\n";
         } else {
             server.stop();

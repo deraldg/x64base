@@ -805,7 +805,17 @@ if (DOTTALK_BUILD_SQLD AND NOT TARGET x64base_sqld)
         "${CMAKE_SOURCE_DIR}/src/sqld/sqld_worker.cpp")
     add_executable(x64base_sqld "${CMAKE_SOURCE_DIR}/src/sqld/sqld_main.cpp"
         ${_sqld_server} ${_sqld_session} ${_sqld_identity})
-    target_include_directories(x64base_sqld PRIVATE "${CMAKE_SOURCE_DIR}/include" "${CMAKE_SOURCE_DIR}/src/sqld")
+    # The server's own version (owner 2026-12-17: "we version it starting alpha"). Set
+    # here and nowhere else, as the ODBC driver's is in bindings/odbc/CMakeLists.txt.
+    # Rendered by dottalk::version::release_label_of: 1.0 + alpha -> "alpha 1.a". Shown by
+    # --version, the listener's first log line and WELCOME server_version.
+    # Release notes: src/sqld/RELEASE_NOTES.md.
+    set(X64BASE_SQLD_VERSION 1.0.0)
+    set(X64BASE_SQLD_MATURITY alpha)
+    target_include_directories(x64base_sqld PRIVATE "${CMAKE_SOURCE_DIR}/include" "${CMAKE_SOURCE_DIR}/src/sqld"
+        "${CMAKE_BINARY_DIR}/generated")
+    target_compile_definitions(x64base_sqld PRIVATE
+        X64BASE_SQLD_VERSION="${X64BASE_SQLD_VERSION}" X64BASE_SQLD_MATURITY="${X64BASE_SQLD_MATURITY}")
     target_compile_features(x64base_sqld PRIVATE cxx_std_20)
     target_link_libraries(x64base_sqld PRIVATE sqld_sqlsel_core xbase memo xindex dottalk_inx_payload
         nlohmann_json::nlohmann_json unofficial-sodium::sodium)
@@ -820,6 +830,8 @@ if (DOTTALK_BUILD_SQLD AND NOT TARGET x64base_sqld)
         "${CMAKE_SOURCE_DIR}/src/common/path_state.cpp"
         "${CMAKE_SOURCE_DIR}/src/common/path_resolver.cpp")
     target_include_directories(sqld_smoke PRIVATE "${CMAKE_SOURCE_DIR}/include" "${CMAKE_SOURCE_DIR}/src/sqld")
+    target_compile_definitions(sqld_smoke PRIVATE
+        X64BASE_SQLD_VERSION="${X64BASE_SQLD_VERSION}" X64BASE_SQLD_MATURITY="${X64BASE_SQLD_MATURITY}")
     target_compile_features(sqld_smoke PRIVATE cxx_std_20)
     target_link_libraries(sqld_smoke PRIVATE xbase memo xindex dottalk_inx_payload
         nlohmann_json::nlohmann_json unofficial-sodium::sodium)

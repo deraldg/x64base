@@ -292,6 +292,14 @@ if(UIDEF_BUILD_WORKBENCH)
   # seam over XWP when the launcher sets UIDEF_SERVER (cascade_app.run.ps1 -Server).
   add_executable(cascade_app WIN32 "${_casc_cpp}" wx_host.cpp uidef_data_local.cpp uidef_data_server.cpp)
   target_compile_definitions(cascade_app PRIVATE UIDEF_HOST_IN_TREE=1 UIDEF_WITH_SERVER=1)
+  # The app's own version (owner 2026-12-17: "we version it starting alpha", and
+  # "yes" to the app having its own). Set here and nowhere else; rendered by
+  # dottalk::version::release_label_of (1.0 + alpha -> "alpha 1.a") in the
+  # window title and the console log, beside the engine it runs.
+  set(CASCADE_APP_VERSION 1.0.0)
+  set(CASCADE_APP_MATURITY alpha)
+  target_compile_definitions(cascade_app PRIVATE
+    CASCADE_APP_VERSION="${CASCADE_APP_VERSION}" CASCADE_APP_MATURITY="${CASCADE_APP_MATURITY}")
   if(WIN32)
     target_link_libraries(cascade_app PRIVATE ws2_32)
   endif()
