@@ -16,7 +16,7 @@ PASS.BACKUP.RESTORE,SERVICE,Restore last night's bundle to scratch and build fro
 PASS.DOCS.LINKS,CHECK,Dead anchors and paths in portal; search map; manuals,weekly,script,(new; extends the report audit gate),labtalk; docs,run-row+report,,AIF-193,proposed
 PASS.CLAIMS,CHECK,AIF claims with no queue row; branches with no PR; idle worktrees,weekly,script,(new),coordination/aif; git worktree list; GitHub,run-row+report,,AIF-050,proposed
 PASS.HANDOFFS,CHECK,Unacked HANDOFF threads on board.worklog,daily,script,(new),BBS store,run-row+bbs,,AIF-057,proposed
-PASS.TIER0,CHECK,Tier 0 and Tier 1 seed freshness and size budget,weekly,script,(new),labtalk/ai_portal,run-row+report,,AIF-082,proposed
+PASS.TIER0,CHECK,Tier 0 and Tier 1 seed freshness and size budget,weekly,script,portal_audit.py tier0 age_review=7,labtalk/ai_portal/TIER0_STATE.md; check_seed_budget.py targets,run-row+report,,AIF-082,active
 PASS.DEPS,CHECK,Outdated or vulnerable dependencies (vcpkg; .venv312; site),monthly,script,(new),manifests,run-row+report,,AIF-193,proposed
 PASS.SITE,CHECK,Public sites match their source at the published revision,monthly,script,(new),x64base.com; dottalkpp.com; their trees,run-row+report,,AIF-193,proposed
 PASS.MEMORY,SERVICE,AI memory; skills and portal pointers naming files or flags that no longer exist,quarterly,member.ai.claude.cowork,weekly Claude service run: run_passes.py service-due --pick; PR carries Pass: PASS.MEMORY,memory folders; .claude/skills; search map,pr,,AIF-193,active

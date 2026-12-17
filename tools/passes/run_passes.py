@@ -551,6 +551,13 @@ def check_messages(root: Path) -> tuple[str, float, str, list[dict]]:
     return ("REVIEW" if d["count"] else "OK"), float(d["count"]), summary, finds
 
 
+def _portal():
+    spec = importlib.util.spec_from_file_location("portal_audit", HERE / "portal_audit.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
 def _upkeep():
     spec = importlib.util.spec_from_file_location("upkeep_audit", HERE / "upkeep_audit.py")
     mod = importlib.util.module_from_spec(spec)
@@ -574,6 +581,7 @@ CHECKS = {
     "PASS.RECIPES.DAILY": lambda root, now: check_recipes(root, "daily", DRY_RUN),
     "PASS.RECIPES.WEEKLY": lambda root, now: check_recipes(root, "weekly", DRY_RUN),
     "PASS.MSG.CHECK": lambda root, now: check_messages(root),
+    "PASS.TIER0": lambda root, now: _portal().check_tier0(root, now),
 }
 
 
