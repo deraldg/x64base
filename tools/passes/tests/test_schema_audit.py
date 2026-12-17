@@ -164,7 +164,12 @@ class FieldCoverage(unittest.TestCase):
                 (data / sub).mkdir(parents=True, exist_ok=True)
                 script = data / "mk.dts"
                 cols = "ALPHA C(4), BETA N(6)" if sub == "metadata" else "ALPHA C(4), GAMMA N(6)"
-                script.write_text(f"SET TALK OFF\r\nSETPATH DBF {sub}\r\nSELECT 0\r\n"
+                # ABSOLUTE path: the engine takes its data root from dottalkpp/bin/../data
+                # before the working directory, so a relative SETPATH wrote SYSFC into the
+                # REAL data root on Grimwood and this assert failed (2026-12-16; the same
+                # trap PR 313 fixed in run_passes.py).
+                target = (data / sub).resolve().as_posix()
+                script.write_text(f"SET TALK OFF\r\nSETPATH DBF {target}\r\nSELECT 0\r\n"
                                   f"CREATE X64 SYSFC ( {cols} )\r\nUSE\r\nQUIT\r\n", encoding="ascii")
                 subprocess.run([str(engine_exe()), "--script", str(script)], cwd=data,
                                capture_output=True, timeout=120, check=False)
