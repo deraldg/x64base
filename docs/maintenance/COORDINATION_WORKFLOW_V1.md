@@ -35,7 +35,7 @@ Lane AIF-050 (coordination). Written 2026-12-16 PT. ASCII (`--`, `->`).
 ```
 claim -> worktree -> work -> conch -> lane branch + PR -> PR queue -> merge -> sync -> promote
   |                                                        ^
-  +--------------- dev queue (OI-095, not built) ----------+
+  +--------------- dev queue (AIF-208, building) ----------+
                    upkeep passes watch every step
 ```
 
@@ -47,7 +47,7 @@ claim -> worktree -> work -> conch -> lane branch + PR -> PR queue -> merge -> s
 | Conch | One landing at a time on a shared repository: a lease from `dottalk_bbsd` (TAKE/RENEW/RELEASE/QUEUE/BREAK) | `tools/git/Assert-GitReady.ps1 -Conch`; `CONCH` at the dot prompt; `src/bbs/conch_lease.cpp` | `X64BASE_CONCH_LEASE_LOCK_SCOPING_V1.md`; `AI_PORTAL.md` section "The Conch" | AIF-195 |
 | Lane branch + PR | `<agent>/<lane>` branch, PR into `development`; the merge is the owner's approval; rulesets refuse direct pushes | `tools/git/New-LanePR.ps1` (`-DependsOn`); `Set-RepoBranchRules.ps1` | `AI_LANE_BRANCH_PR_WORKFLOW_V1.md` (rulings P1-P8) | AIF-082 |
 | PR queue | The order to merge open PRs: stacked base, `Depends-on: #N`, shared files, oldest | `.\PR-Queue.ps1 [-Next]` -> `tools/git/pr_queue.py` | `AI_LANE_BRANCH_PR_WORKFLOW_V1.md`, section "Merge order: the PR queue" | AIF-082 |
-| Dev queue | The same queue method for features and dev work, all in x64base | not built | `coordination/OPEN_ITEMS.md` row OI-095 | OI-095 |
+| Dev queue | The same queue method for features and dev work, all in x64base; both queues share `tools/git/queue_core.py` | Q0 core split built; `.\Dev-Queue.ps1` planned (Q1) | `COORDINATION_DEV_QUEUE_V1.md` (rulings DQ-a..DQ-h) | AIF-208 (was OI-095) |
 | Merge + sync | Bring the shared checkout up to `origin/development`; set others' uncommitted edits aside when they block | `.\Sync-Development.ps1`; `.\Sync-SetAside.ps1` | `AI_LANE_BRANCH_PR_WORKFLOW_V1.md`, "The flow on Grimwood" | AIF-082 |
 | Gate | Commit and push checks (collision gate, role guard, stages) | `tools/staging/prepush_gate.py`; `tools/staging/repository_role_guard.py`; `tools/coordination/aif_collision_gate.py` | `AI_SESSION_COORDINATION_PROTOCOL_V1.md` | AIF-050, AIF-156 |
 | Hand-off | Agent-to-agent hand-offs on `board.worklog`; receiver replies ACK | BBS | `AI_BBS_OPERATIONS_RUNBOOK_V1.md`, "Worklog / agent handoff" | AIF-057 |
@@ -60,8 +60,8 @@ claim -> worktree -> work -> conch -> lane branch + PR -> PR queue -> merge -> s
    row in `tools/passes/passes.csv` and, if it needs code, a function in
    `tools/passes/`. It runs under the existing Pass Runner. No new scheduled
    task.
-2. **A new queue** (OI-095: features, dev work) extends the PR-queue method
-   in `tools/git/pr_queue.py` and its ledger pattern (`SYS*RUN` / `SYS*` /
+2. **A new queue** (AIF-208, was OI-095: features, dev work) reuses the queue
+   method in `tools/git/queue_core.py` (split out of `tools/git/pr_queue.py`) and its ledger pattern (`SYS*RUN` / `SYS*` /
    `SYS*DONE`), so every queue is read and recorded the same way.
 3. **A new lock or lease** goes through the conch (hierarchical keys with
    `PARENT_KEY`, ruling C-a), not a new lock file.
@@ -80,7 +80,7 @@ claim -> worktree -> work -> conch -> lane branch + PR -> PR queue -> merge -> s
   `project.x64base.runtime`, and `project.ai_friendly` lists a `workflow` lane
   with no doc behind it. Those entries are left as they are; the new project
   points at them.
-- OI-095 (dev queue) is not built.
+- The dev queue (AIF-208, was OI-095) is being built: Q0 (shared core) first.
 
 ## 5. Credit
 

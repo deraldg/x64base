@@ -2,7 +2,7 @@
 # @dottalk.file v1
 # subsystem: coordination
 # layer: helper
-# owns: the local PR merge-order queue: reads the open pull requests from GitHub and prints the order to merge them in
+# owns: the local PR merge-order queue: reads the open pull requests from GitHub and prints the order to merge them in (shared queue method in tools/git/queue_core.py, AIF-208)
 # project: project.x64base.runtime
 # lane: AIF-082
 # owner: member.derald
@@ -45,11 +45,9 @@ Needs gh (signed in), the same as New-LanePR.ps1.
 from __future__ import annotations
 
 import argparse
-import csv
 import datetime as dt
 import importlib.util
 import json
-import os
 import re
 import shutil
 import subprocess
@@ -57,6 +55,24 @@ import sys
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
+
+_HERE = Path(__file__).resolve().parent
+
+
+def _load_core():
+    """tools/git/queue_core.py: the shared queue method (AIF-208). Loaded by path,
+    because this script is itself loaded by path (tests, tools/passes)."""
+    name = "queue_core"
+    if name in sys.modules:
+        return sys.modules[name]
+    spec = importlib.util.spec_from_file_location(name, _HERE / "queue_core.py")
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[name] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+qc = _load_core()
 
 DEFAULT_REPO = "deraldg/x64base"
 
@@ -144,22 +160,15 @@ def order_queue(prs: list[Pr], closed_state: dict[int, str] | None = None) -> li
             if n in by_num:
                 p.why.append(f"declares Depends-on #{n}")
 
-    # Topological order, oldest first among the ones that are free.
-    remaining = {p.number for p in prs}
-    placed: list[Pr] = []
-    while remaining:
-        free = [by_num[n] for n in remaining
-                if not any(d in remaining for d in by_num[n].depends)]
-        if not free:
-            for n in sorted(remaining, key=lambda n: (by_num[n].created, n)):
-                q = by_num[n]
-                q.state = "BLOCKED"
-                q.why.append("dependency cycle: " + ", ".join(f"#{d}" for d in q.depends if d in remaining))
-                placed.append(q)
-            break
-        nxt = min(free, key=lambda q: (q.created, q.number))
-        placed.append(nxt)
-        remaining.discard(nxt.number)
+    # Topological order, oldest first among the ones that are free (queue_core).
+    sort_key = lambda n: (by_num[n].created, n)
+    ordered, cyclic = qc.topo_order(by_num, lambda n: by_num[n].depends, sort_key)
+    placed: list[Pr] = [by_num[n] for n in ordered]
+    for n in cyclic:
+        q = by_num[n]
+        q.state = "BLOCKED"
+        q.why.append("dependency cycle: " + ", ".join(f"#{d}" for d in q.depends if d in cyclic))
+        placed.append(q)
 
     # States, in queue order, so "WAIT" can see what is ahead.
     seen_files: dict[str, int] = {}
@@ -307,7 +316,7 @@ def load(repo: str) -> tuple[list[Pr], dict[int, str]]:
 # SYSPRQDONE from them with scripts/metadata/SYSPRQ_SEED_v1.dts. Same pattern
 # and helpers as tools/reports/contract_change_log.py (SYSCONTRACTCHG).
 
-HERE = Path(__file__).resolve().parent
+HERE = _HERE
 DEFAULT_ROOT = HERE.parents[1]
 DATA_REL = Path("dottalkpp") / "data"
 LOG_REL = DATA_REL / "metadata" / "reports"
@@ -334,57 +343,27 @@ NUMERIC = {"OPEN_N", "READY_N", "NEXT_PR", "DONE_N", "POS", "PR", "LAST_POS"}
 DATES = {"RUN_DATE", "CREATED", "DONE_DATE"}
 
 
+LEDGER = qc.Ledger(name="pr_queue", tables=TABLES, seed_rel=SEED_REL, import_tag="SYSPRQ",
+                   width=WIDTH, numeric=NUMERIC, dates=DATES, log_rel=LOG_REL, lock_name=LOCK)
+
+
 def _ccl():
-    """tools/reports/contract_change_log.py: read_csv, _append, ymd, resolve_exe."""
-    spec = importlib.util.spec_from_file_location(
-        "contract_change_log", HERE.parent / "reports" / "contract_change_log.py")
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
+    """The CSV helpers (read_csv, _append), as tools/passes/upkeep_audit.py reads them."""
+    from types import SimpleNamespace
+    return SimpleNamespace(read_csv=qc.read_csv, _append=qc.append_csv)
 
 
 def clean(col: str, value) -> str:
     """ASCII, one line, no '|' (the SQLSEL column separator), cut to the width."""
-    s = "" if value is None else str(value)
-    s = s.encode("ascii", "replace").decode("ascii")
-    s = re.sub(r"\s+", " ", s).replace("|", "/").strip()
-    w = WIDTH.get(col)
-    return s[:w].rstrip() if w else s
+    return LEDGER.clean(col, value)
 
 
-class _Lock:
-    def __init__(self, root: Path, wait: float = 120.0):
-        self.path = root / LOG_REL / LOCK
-        self.wait = wait
-
-    def __enter__(self):
-        deadline = time.monotonic() + self.wait
-        while True:
-            try:
-                fd = os.open(self.path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
-                os.write(fd, str(os.getpid()).encode("ascii"))
-                os.close(fd)
-                return self
-            except FileExistsError:
-                if time.monotonic() > deadline:
-                    raise TimeoutError(f"{self.path} held for {self.wait:.0f}s; remove it if no run is active")
-                time.sleep(0.5)
-
-    def __exit__(self, *exc):
-        try:
-            self.path.unlink()
-        except OSError:
-            pass
+def _Lock(root: Path, wait: float = 120.0):
+    return LEDGER.lock(root, wait)
 
 
 def ensure_csvs(root: Path) -> None:
-    d = root / LOG_REL
-    d.mkdir(parents=True, exist_ok=True)
-    for _, name, cols in TABLES:
-        p = d / name
-        if not p.exists():
-            with p.open("w", encoding="ascii", newline="") as fh:
-                csv.writer(fh, lineterminator="\n").writerow(cols)
+    LEDGER.ensure_csvs(root)
 
 
 def in_order(last_state: str) -> str:
@@ -478,94 +457,28 @@ def record(root: Path, repo: str, placed: list[Pr], stamp: dt.datetime,
 
 
 def run_engine(root: Path, exe: Path, script_text: str, name: str) -> str:
-    work = root / WORK_REL
-    work.mkdir(parents=True, exist_ok=True)
-    script = work / f"{name}.dts"
-    script.write_text(script_text, encoding="ascii", newline="\r\n")
-    r = subprocess.run([str(exe), "--script", str(script.resolve())], cwd=root / DATA_REL,
-                       capture_output=True, timeout=600)
-    text = (r.stdout + r.stderr).decode("utf-8", "replace")
-    (work / f"{name}.log").write_text(text, encoding="utf-8")
-    return text
+    return LEDGER.run_engine(root, exe, script_text, name)
 
 
 def resolve_exe(root: Path, exe: str | None) -> Path:
-    p = Path(exe or DEFAULT_EXE)
-    return p if p.is_absolute() else root / p
+    return qc.resolve_exe(root, exe)
 
 
 def rebuild(root: Path, exe: Path) -> tuple[int, str]:
-    if not exe.exists():
-        return 2, f"rebuild: no engine at {exe}; the CSVs are current, the tables are not"
-    ccl = _ccl()
-    ensure_csvs(root)
-    with _Lock(root):
-        text = run_engine(root, exe, f"DOTSCRIPT {(root / SEED_REL).resolve().as_posix()}\nQUIT\n", "rebuild")
-        want = [len(ccl.read_csv(root / LOG_REL / name, cols)) for _, name, cols in TABLES]
-    got = [int(n) for n in re.findall(r"Imported (\d+) records from metadata/reports/SYSPRQ", text)]
-    log = (WORK_REL / "rebuild.log").as_posix()
-    if len(got) != 3:
-        # an empty CSV may import nothing and say so differently
-        if want == [0, 0, 0] or (len(got) < 3 and 0 in want):
-            got_full = []
-            it = iter(got)
-            for w in want:
-                got_full.append(0 if w == 0 else next(it, -1))
-            if got_full == want:
-                return 0, "rebuild: " + ", ".join(f"{t} {n} rows" for (t, _, _), n in zip(TABLES, want))
-        return 2, f"rebuild: expected three IMPORT lines, saw {len(got)} (log: {log})"
-    if got != want:
-        return 2, f"rebuild: imported {got}, the CSVs hold {want} (log: {log})"
-    return 0, "rebuild: " + ", ".join(f"{t} {n} rows" for (t, _, _), n in zip(TABLES, got))
+    return LEDGER.rebuild(root, exe, run_engine=run_engine)
 
 
 def dts_read() -> str:
-    out = ["SET TALK OFF", "SETPATH DBF metadata/reports"]
-    for table, _, cols in TABLES:
-        out += ["WORKSPACE CLOSE", "SELECT 0", f"USE {table}",
-                f"SQLSEL SELECT {', '.join(cols)} FROM {table}"]
-    out += ["WORKSPACE CLOSE", "QUIT", ""]
-    return "\n".join(out)
+    return LEDGER.dts_read()
 
 
 def _norm(rows: list[dict], cols: list[str]) -> list[tuple]:
-    out = []
-    for r in rows:
-        n = []
-        for c in cols:
-            v = (r.get(c) or "").strip()
-            if c in DATES:
-                v = v.replace("-", "").replace("/", "")
-            if c in NUMERIC and v:
-                v = str(int(float(v)))
-            n.append(v)
-        out.append(tuple(n))
-    return sorted(out)
+    return LEDGER.norm(rows, cols)
 
 
 def check(root: Path, exe: Path, from_log: Path | None = None) -> tuple[int, list[str]]:
     """The tables, read back through SQLSEL, equal the CSVs."""
-    ccl = _ccl()
-    spec = importlib.util.spec_from_file_location(
-        "accomplishments", HERE.parent / "fullstack_docs" / "accomplishments.py")
-    acc = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(acc)
-    try:
-        text = from_log.read_text(encoding="utf-8") if from_log else run_engine(root, exe, dts_read(), "read")
-    except (OSError, subprocess.SubprocessError) as exc:
-        return 2, [f"tables unreadable: {exc}"]
-    errs = []
-    for table, name, cols in TABLES:
-        want = ccl.read_csv(root / LOG_REL / name, cols)
-        try:
-            got = acc.parse_select(text, cols)
-        except ValueError as exc:
-            if not want:
-                continue
-            return 2, [f"{table} unreadable: {exc}"]
-        if _norm(got, cols) != _norm(want, cols):
-            errs.append(f"{table} ({len(got)} rows) differs from {name} ({len(want)} rows); run rebuild")
-    return (1 if errs else 0), errs
+    return LEDGER.check(root, exe, from_log, run_engine=run_engine)
 
 
 # ------------------------------------------------------------------- output
@@ -579,22 +492,14 @@ HEAD = ["#", "PR", "Author", "State", "Why", "Title"]
 
 
 def render_text(placed: list[Pr], width: int = 60) -> str:
-    rows = [[c if len(c) <= width else c[: width - 3] + "..." for c in r] for r in as_rows(placed)]
-    widths = [max(len(HEAD[i]), *(len(r[i]) for r in rows)) if rows else len(HEAD[i])
-              for i in range(len(HEAD))]
-    line = lambda r: "  ".join(c.ljust(widths[i]) for i, c in enumerate(r)).rstrip()
-    out = [line(HEAD), line(["-" * w for w in widths])]
-    out += [line(r) for r in rows]
-    return "\n".join(out)
+    return qc.render_text(HEAD, as_rows(placed), width)
 
 
 def render_markdown(placed: list[Pr]) -> str:
-    esc = lambda s: s.replace("|", "\\|")
-    out = ["| " + " | ".join(HEAD) + " |", "|" + "---|" * len(HEAD)]
-    for p, r in zip(placed, as_rows(placed)):
+    rows = as_rows(placed)
+    for p, r in zip(placed, rows):
         r[1] = f"[#{p.number}]({p.url})" if p.url else r[1]
-        out.append("| " + " | ".join(esc(c) for c in r) + " |")
-    return "\n".join(out)
+    return qc.render_markdown(HEAD, rows)
 
 
 def main(argv: list[str] | None = None) -> int:

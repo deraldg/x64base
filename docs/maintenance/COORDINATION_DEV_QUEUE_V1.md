@@ -1,0 +1,63 @@
+# The dev queue V1 -- one queue method for every queue (AIF-208, was OI-095)
+
+Status: review-needed. Owner `member.derald`; steward `member.ai.claude.cowork`.
+Lane AIF-208 (`dev_queue`, project `project.coordination`). Written 2026-12-17
+(2026-12-16 PT). ASCII (`--`, `->`). Front door:
+`docs/maintenance/COORDINATION_WORKFLOW_V1.md`.
+
+> **Owner ask (2026-12-16 PT, while the PR merge-order queue landed):** "we
+> should also use the methodolgy for other queues too like a features queue,
+> dev queue etc" and "all in x64base". Parked as OI-095; picked as the next
+> build on 2026-12-16 PT ("dev queue"). Promoted to AIF-208 on approval of
+> the rulings below, per the OPEN_ITEMS promote rule.
+
+## 1. Decisions already made
+
+Rulings DQ-a..DQ-h, approved 2026-12-16 ~4:56 PM PT, all as recommended
+(card "Approve all, start Q0").
+
+| Ruling | Decision |
+| --- | --- |
+| DQ-a | The truth is a git file, `coordination/DEV_QUEUE.csv`, edited only by PR (reviewed, history in git, works offline). GitHub Issues dependencies (GA 2025-08) were the alternative; refused because they live outside x64base. |
+| DQ-b | An item is one deliverable step that ends in a PR (for example "AIF-204 A1 registry"), id `DQ-0001`. Lanes stay in the intake queue; each item names its lane. |
+| DQ-c | `coordination/OPEN_ITEMS.md` is read in place as a second source, not moved. A NEXT LOOK date that has not arrived means WAIT. |
+| DQ-d | `labtalk/registries/ai_portal_tasks.yaml` and the AIF-086 `SYSTASK` table (18 tasks, as of 2026-08-05) are folded into the seed and marked superseded. SYSLANE / SYSRUN / SYSPROOF are untouched. |
+| DQ-e | New generic tables `SYSQRUN` / `SYSQITEM` / `SYSQDONE` with a QUEUE column; the dev queue uses them first. The PR queue keeps `SYSPRQ*` until a later step (Q4), which needs its own go. |
+| DQ-f | States READY, DOING, WAIT, BLOCKED (including "needs an owner ruling"), PARKED. Order: dependencies, then owner priority P1-P3, then oldest. A no-deadline flag decides what Codex may take (owner rule 2026-12-07: never time-sensitive work to Codex). |
+| DQ-g | A PR body line `Item: DQ-n` links a PR to its item (`New-LanePR.ps1 -Item`): an open PR makes the item DOING, a merge writes its SYSQDONE row. `Depends-on:` may name `DQ-n`, `#PR`, `AIF-n` or `OI-n`. |
+| DQ-h | `PASS.DEVQUEUE` in `tools/passes/upkeep_audit.py`: DOING with no PR or commit REVIEW at 7 days, FAIL at 14; an owner ruling waiting REVIEW at 3 days; a missing or circular dependency FAIL. Thresholds are `name=N` in `passes.csv`. |
+
+## 2. Prior art (measured 2026-12-16 PT on development 7a7f9de6c)
+
+| What | Where | Used how |
+| --- | --- | --- |
+| PR merge-order queue (AIF-082) | `tools/git/pr_queue.py`, `.\PR-Queue.ps1`, `SYSPRQRUN` / `SYSPRQ` / `SYSPRQDONE`, seed `dottalkpp/data/scripts/metadata/SYSPRQ_SEED_v1.dts` | The method itself. Q0 splits its shared parts into `tools/git/queue_core.py` |
+| Ledger pattern | `tools/reports/contract_change_log.py` (SYSCONTRACTCHG) | Same append-only CSV -> x64 tables -> SQLSEL check shape |
+| Upkeep passes (AIF-193) | `tools/passes/upkeep_audit.py` (`PASS.PRQUEUE`), `tools/passes/passes.csv` | `PASS.DEVQUEUE` joins it (Q3) |
+| Open items | `coordination/OPEN_ITEMS.md`, `tools/coordination/check_open_items.py` | Read in place (DQ-c) |
+| AIF intake queue | `docs/ai-friendly/AI_INTERACTION_INTAKE_QUEUE_V1.md` | Lanes stay there; their "next step" is free text, so it cannot be ordered -- the gap this lane fills |
+| AIF-086 tracking tables | `include/portal/tracking_schema.hpp` (SYSLANE, SYSRUN, SYSRUNLANE, SYSPROOF, SYSTASK), `tools/tracking/`, `labtalk/registries/ai_portal_tasks.yaml` | SYSTASK and its YAML folded in and superseded (DQ-d) |
+| Conch lease queue (AIF-195) | `src/bbs/conch_lease.cpp` | A different thing: who may write now, not what to work on next |
+| Outside | GitHub issue dependencies (blocked by / blocking, GA 2025-08-21); merge queues (GitHub merge queue, Bors, Zuul) | Credited; not used (DQ-a) |
+
+## 3. Steps (one PR each, each with a Windows check script)
+
+| Step | What | State |
+| --- | --- | --- |
+| Q0 | Split the shared queue core out of `pr_queue.py` into `tools/git/queue_core.py`: `topo_order`, `Ledger` (clean, CSVs, lock, rebuild, SQLSEL check), `render_text` / `render_markdown`. No change in PR-queue behaviour; its tests and the upkeep tests stay green | this PR |
+| Q1 | `coordination/DEV_QUEUE.csv`, `tools/git/dev_queue.py`, seed `SYSQ_SEED_v1.dts` (SYSQRUN / SYSQITEM / SYSQDONE), root `.\Dev-Queue.ps1 [-Next] [-Agent codex]`, the seed draft for owner review, `SYSPRQ*` + `SYSQ*` rows in `labtalk/registries/dogfood_tables.csv` | not started |
+| Q2 | `Item: DQ-n` PR link, `New-LanePR.ps1 -Item` | not started |
+| Q3 | `PASS.DEVQUEUE` | not started |
+| Q4 | Move the PR queue onto `SYSQ*` (separate owner go) | not started |
+
+Q0 measurement (cloud Linux, Python 3.13): `tools/git/test_pr_queue.py` 15/15,
+`tools/passes/tests/test_upkeep_audit.py` 13/13, new
+`tools/git/test_queue_core.py` 14/14. Old and new `pr_queue.py` compared on
+3,000 random queues (order, states, reasons, shared files, text and Markdown
+output): 0 differences. The rebuild messages are the same except that a short
+IMPORT count now reads "expected 3 IMPORT lines" where it read "three".
+
+## 4. Credit
+
+Merge queues: GitHub merge queue, Bors (Rust project), Zuul (OpenStack).
+Issue dependencies: GitHub (2025). Topological ordering: Kahn (1962).
