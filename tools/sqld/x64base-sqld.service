@@ -1,0 +1,28 @@
+# x64base_sqld systemd unit (AIF-196; docs/contracts/X64BASE_SQLD_SERVER_V1.md section 7).
+# Example only: copy to /etc/systemd/system/x64base-sqld.service, edit the paths and the
+# user, then: systemctl daemon-reload && systemctl enable --now x64base-sqld
+# Runs as its own low-privilege user (the Linux side of sub-ruling S-e), never root.
+# Stop = SIGTERM: the listener tells its workers, waits, and exits; an open write
+# transaction rolls back. KillMode=mixed sends SIGTERM to the listener only, then SIGKILL
+# to anything left after TimeoutStopSec.
+[Unit]
+Description=x64base SQL server (x64base_sqld)
+After=network.target
+
+[Service]
+Type=simple
+User=x64sqld
+Group=x64sqld
+WorkingDirectory=/srv/x64base/data
+ExecStart=/opt/x64base/bin/x64base_sqld --config /srv/x64base/data/sqld.json
+KillMode=mixed
+KillSignal=SIGTERM
+TimeoutStopSec=20
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=full
+
+[Install]
+WantedBy=multi-user.target
