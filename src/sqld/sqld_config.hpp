@@ -23,7 +23,7 @@ struct Config {
     std::string host = "127.0.0.1";
     std::uint16_t port = 8766;
     int max_connections = 16;          // S-g
-    int statement_timeout_s = 300;     // recorded; J1 statements are not interruptible (NOT CLAIMED)
+    int statement_timeout_s = 300;     // per statement; 0 = none; 57014 at a check point (contract 9h)
     int idle_timeout_s = 1800;
     int max_batch_rows = 5000;
     std::map<std::string, std::filesystem::path> databases;   // key -> folder holding the tables

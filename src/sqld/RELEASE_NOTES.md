@@ -9,6 +9,13 @@ and `X64BASE_SQLD_MATURITY` on the `x64base_sqld` target), and shown by the same
 rule as the engine's: 1.0 with maturity alpha reads "alpha 1.a". The next bump
 is 1.1 ("alpha 1.b"); at beta only the word changes.
 
+## Unreleased (version not bumped yet)
+
+- Statement timeout and CANCEL (DQ-0051, contract 9h): `limits.statement_timeout_s`
+  is now enforced, and CANCEL stops the target's running statement. Either one
+  answers `ERROR 57014`, then READY; the connection stays. Writes are stopped only
+  before anything is staged; COMMIT is never stopped.
+
 ## alpha 1.a (1.0.0) -- 2026-12-17, first versioned build
 
 Owner 2026-12-17: "we version it starting alpha". What this build is:

@@ -15,6 +15,8 @@
 #include "sqld_worker.hpp"
 #include "sqld_values.hpp"
 #include "sqld_version.hpp"
+#include "sqlsel/interrupt.hpp"   // DQ-0051: the engine's stop flag
+#include <sodium.h>
 
 #include "common/path_state.hpp"
 #include "identity/identity_admin.hpp"
@@ -158,6 +160,69 @@ const char* session_sqlstate(x64odbc::Code c) {
     }
 }
 
+// DQ-0051 (owner 2026-12-17, "Check points in the engine"). CANCEL arrives on
+// a NEW connection, so a different worker process receives it (7.9). The two
+// meet in a folder only the server's own data root holds:
+//   <data_root>/tmp/sqld_cancel/<port>/<session>-<hash of the cancel key>.live
+// The target worker writes .live while it serves. A CANCEL worker that is
+// given the right session and key computes the same name; only if that .live
+// exists does it write .cancel beside it. The target's stop flag polls for
+// .cancel about every 100 ms while a statement runs. A wrong key names a file
+// that does not exist, so nothing happens and nothing is revealed (7.9: the
+// CANCEL connection is closed without a reply either way). The key itself is
+// never written: the name holds a BLAKE2b hash of it.
+namespace {
+fs::path cancel_dir(const Config& cfg) {
+    return cfg.data_root / "tmp" / "sqld_cancel" / std::to_string(cfg.port);
+}
+std::string cancel_stem(std::uint32_t session, std::uint64_t key) {
+    unsigned char in[8];
+    for (int i = 0; i < 8; ++i) in[i] = static_cast<unsigned char>(key >> (8 * i));
+    unsigned char out[16];
+    crypto_generichash(out, sizeof out, in, sizeof in, nullptr, 0);
+    static const char* hex = "0123456789abcdef";
+    std::string h;
+    for (unsigned char c : out) { h += hex[c >> 4]; h += hex[c & 15]; }
+    return std::to_string(session) + "-" + h;
+}
+struct CancelWatch {
+    fs::path live, cancel;
+    CancelWatch(const Config& cfg, const WorkerOptions& opt) {
+        std::error_code ec;
+        const fs::path dir = cancel_dir(cfg);
+        fs::create_directories(dir, ec);
+        const std::string stem = cancel_stem(opt.session_id, opt.cancel_key);
+        live = dir / (stem + ".live");
+        cancel = dir / (stem + ".cancel");
+        fs::remove(cancel, ec);
+        std::ofstream(live) << "pid session marker\n";
+        const fs::path c = cancel;
+        sqlsel::interrupt::set_poll([c] {
+            std::error_code e;
+            if (!fs::exists(c, e)) return false;
+            fs::remove(c, e);
+            return true;
+        });
+    }
+    ~CancelWatch() {
+        sqlsel::interrupt::set_poll(nullptr);
+        std::error_code ec;
+        fs::remove(live, ec);
+        fs::remove(cancel, ec);
+    }
+    // A cancel sent while no statement runs is dropped (as in PostgreSQL).
+    void before_statement() const { std::error_code ec; fs::remove(cancel, ec); }
+};
+// Arms the stop flag for one statement and disarms it on every return path.
+struct StatementArm {
+    StatementArm(const CancelWatch* w, int timeout_s) {
+        if (w) w->before_statement();
+        sqlsel::interrupt::arm(static_cast<std::int64_t>(timeout_s) * 1000);
+    }
+    ~StatementArm() { sqlsel::interrupt::disarm(); }
+};
+}  // namespace
+
 class Conversation {
 public:
     Conversation(Socket s, const Config& cfg, const WorkerOptions& opt) : s_(s), cfg_(cfg), opt_(opt) {}
@@ -235,6 +300,7 @@ private:
     bool db_writable_ = false;  // the database's access is read_write in sqld.json
     std::uint32_t fetch_size_ = 500;
     std::unique_ptr<x64odbc::Session> session_;
+    const CancelWatch* watch_ = nullptr;   // DQ-0051: this session's cancel marker
     Statement st_;
     std::uint64_t statements_ = 0;
 };
@@ -243,7 +309,10 @@ int Conversation::run() {
     const int h = handshake();
     if (h != kExitOk) return h;
     if (!session_) return kExitOk;   // a CANCEL connection ends in the handshake
+    CancelWatch watch(cfg_, opt_);
+    watch_ = &watch;
     const int r = serve();
+    watch_ = nullptr;
     log("disconnect", "statements=" + std::to_string(statements_));
     return r;
 }
@@ -261,9 +330,19 @@ int Conversation::handshake() {
     if (!f) return kExitProtocol;
 
     if (f->type == xwp::Cancel::type) {
-        // 7.9: closes without a reply whatever the key. J1 does not stop the target's
-        // statement yet (SELECT runs to completion inside the session; NOT CLAIMED).
-        log("cancel_request");
+        // 7.9: closes without a reply whatever the key. DQ-0051: a matching session
+        // and key leave a .cancel marker its worker's stop flag picks up.
+        bool delivered = false;
+        try {
+            const auto k = xwp::Cancel::decode(f->payload);
+            const fs::path base = cancel_dir(cfg_) / cancel_stem(k.session_id, k.cancel_key);
+            std::error_code ec;
+            if (fs::exists(fs::path(base.string() + ".live"), ec)) {
+                std::ofstream(base.string() + ".cancel") << "cancel\n";
+                delivered = true;
+            }
+        } catch (const xwp::ProtocolError&) {}
+        log("cancel_request", std::string("delivered=") + (delivered ? "yes" : "no"));
         return kExitOk;
     }
     if (f->type != xwp::Hello::type) return protocol_violation(std::string("expected HELLO, got '") + f->type + "'");
@@ -436,6 +515,9 @@ int Conversation::serve() {
 bool Conversation::on_query(const xwp::Query& q) {
     ++statements_;
     st_ = Statement{};
+    // DQ-0051: statement_timeout_s and CANCEL stop this statement at the engine's
+    // next check point (57014); the flag is disarmed on every return.
+    const StatementArm arm(watch_, cfg_.statement_timeout_s);
     const std::string verb = leading_verb(q.sql);
     const auto t0 = std::chrono::steady_clock::now();
     auto done_log = [&](const std::string& outcome) {
@@ -710,6 +792,14 @@ bool Conversation::stream(std::uint32_t count) {
     };
     std::uint32_t sent = 0;
     while (sent < batch && st_.next < st_.limit) {
+        if (sqlsel::interrupt::should_stop()) {   // DQ-0051: armed only inside on_query
+            if (!flush()) return false;
+            const auto why = sqlsel::interrupt::stopped();
+            const std::uint32_t id = st_.id;
+            st_ = Statement{};
+            log("statement_stopped", std::string("reason=") + (why == sqlsel::interrupt::Reason::Timeout ? "timeout" : "cancel"));
+            return send_error(id, "57014", sqlsel::interrupt::message(why)) && ready();
+        }
         const auto& row = st_.result.rows[st_.next];
         std::vector<xwp::Cell> cells(st_.cols.size());
         std::vector<std::uint16_t> longs;

@@ -26,7 +26,10 @@ enum class DiagnosticCode { Information, Syntax, UnknownTable, UnknownColumn,
     // Owner ruling 2026-12-09: a number written with more decimals than its
     // field holds is ROUNDED (as the CLI does) and the statement warns 01S07.
     // Severity Warning; appended.
-    FractionalTruncation };
+    FractionalTruncation,
+    // DQ-0051 (owner 2026-12-17): a statement stopped by its host's timeout or
+    // cancel (sqlsel/interrupt.hpp). Appended.
+    Canceled };
 struct Diagnostic {
     DiagnosticCode code;
     std::string text;
@@ -54,6 +57,7 @@ struct Diagnostic {
         case DiagnosticCode::InvalidCharacterValue: return "22018";
         case DiagnosticCode::InvalidDatetimeFormat: return "22007";
         case DiagnosticCode::FractionalTruncation: return "01S07";
+        case DiagnosticCode::Canceled: return "57014";
         default: return "HY000";
         }
     }

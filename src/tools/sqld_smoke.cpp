@@ -382,6 +382,13 @@ int main(int argc, char** argv) {
         for (std::size_t i = 0; i < big.size(); i += 1000) big[i] = static_cast<char>('A' + (i / 1000) % 26);
         memo_table(db, "notes", big);
         table(db / "blankd.dbf", {{"ID", 'N', 4, 0}, {"D", 'D', 8, 0}}, {{"1", "20260101"}, {"2", ""}});
+        // DQ-0051: BIG has 1,000 rows, so a three-way join over it is a billion
+        // combinations -- a statement that runs far past the 2-second limit below.
+        {
+            std::vector<std::vector<std::string>> big_rows;
+            for (int i = 1; i <= 1000; ++i) big_rows.push_back({std::to_string(i)});
+            table(db / "big.dbf", {{"ID", 'N', 6, 0}}, big_rows);
+        }
         // The database's display catalog (AIF-201 D2 layout, cli/display_catalog.cpp fld_fields):
         // stored hints for CUST.NAME and CUST.AMT, served by META kind 6 (XWP 1.1).
         fs::create_directories(db / "schemas");
@@ -412,7 +419,7 @@ int main(int argc, char** argv) {
             auto js = [](const fs::path& p) { std::string s = p.generic_string(); return "\"" + s + "\""; };
             out << "{\n  // scratch config written by sqld_smoke\n"
                 << "  \"listen\": { \"host\": \"127.0.0.1\", \"port\": " << port << " },\n"
-                << "  \"limits\": { \"max_connections\": 4, \"idle_timeout_s\": 60 },\n"
+                << "  \"limits\": { \"max_connections\": 4, \"idle_timeout_s\": 60, \"statement_timeout_s\": 2 },\n"
                 << "  \"databases\": { \"smoke\": " << js(db) << ",\n"
                 << "                 \"rw\": { \"path\": " << js(dbrw) << ", \"access\": \"read_write\", \"lmdb\": " << js(root / "lmdbrw") << " } },\n"
                 << "  \"access\": \"read_only\",\n"
@@ -768,6 +775,62 @@ int main(int argc, char** argv) {
                 check(name_of(3) == "Bo", "autocommit on committed the open UPDATE");
                 c.bye();
             }
+            {
+                // DQ-0051 (owner 2026-12-17, "Check points in the engine"): statement_timeout_s
+                // and CANCEL stop a statement at the engine's next check point with 57014,
+                // and the connection goes on.
+                const std::string slow = "SELECT COUNT(*) FROM big A, big B, big C WHERE A.ID + B.ID + C.ID < 0";
+                Client c;
+                check(c.hello(port, "smoke") && c.auth("member.ai.sqldsmoke", tok_ok), "slow-query client connects");
+                const auto t0 = std::chrono::steady_clock::now();
+                auto t = c.query(slow);
+                const auto secs = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count() / 1000.0;
+                check(has_state(t.error, "57014") && t.error->message.find("statement timeout") != std::string::npos,
+                      "statement_timeout_s 2 stops a billion-row join with 57014 (got " +
+                          (t.error ? t.error->state + " " + t.error->message : std::string("no error")) + ")");
+                check(secs >= 1.5 && secs < 15, "the timeout came after about 2 s (took " + std::to_string(secs) + " s)");
+                check(t.ready, "READY follows the timeout");
+                auto after = c.query("SELECT ID FROM cust");
+                check(!after.error && after.rows.size() == 3, "the same connection runs the next statement");
+
+                // CANCEL from a second connection with the session's key.
+                const std::uint32_t sid = c.welcome->session_id;
+                const std::uint64_t key = c.welcome->cancel_key;
+                auto cancel_with = [&](std::uint64_t k) {
+                    Socket x = xwp::net::connect_tcp("127.0.0.1", port);
+                    xwp::Preamble pre;
+                    xwp::Cancel m; m.session_id = sid; m.cancel_key = k;
+                    const bool sent = x != xwp::net::kInvalid && xwp::net::write_bytes(x, xwp::encode_preamble(pre)) &&
+                                      xwp::net::send_message(x, m);
+                    std::uint8_t b;
+                    const bool closed = sent && xwp::net::read_exact(x, &b, 1, 5000) == xwp::net::ReadStatus::Closed;
+                    xwp::net::close_socket(x);
+                    return closed;
+                };
+                xwp::Query q; q.stmt_id = c.next_stmt++; q.sql = slow;
+                const auto t1 = std::chrono::steady_clock::now();
+                check(xwp::net::send_message(c.s, q), "slow query sent");
+                std::this_thread::sleep_for(400ms);
+                check(cancel_with(key), "CANCEL connection is closed without a reply");
+                auto k = c.answer();
+                const auto csecs = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t1).count() / 1000.0;
+                check(has_state(k.error, "57014") && k.error->message.find("user request") != std::string::npos,
+                      "CANCEL stops the running statement with 57014 (got " +
+                          (k.error ? k.error->state + " " + k.error->message : std::string("no error")) + ")");
+                check(csecs < 1.9, "the cancel came before the 2 s limit (took " + std::to_string(csecs) + " s)");
+                auto after2 = c.query("SELECT ID FROM cust");
+                check(!after2.error && after2.rows.size() == 3, "the connection goes on after a cancel");
+
+                // A wrong key is ignored: the statement runs on until its time limit.
+                q.stmt_id = c.next_stmt++;
+                check(xwp::net::send_message(c.s, q), "slow query sent again");
+                std::this_thread::sleep_for(400ms);
+                check(cancel_with(key ^ 0x5a5a5a5a5a5a5a5aull), "a wrong-key CANCEL is also closed without a reply");
+                auto w = c.answer();
+                check(has_state(w.error, "57014") && w.error->message.find("statement timeout") != std::string::npos,
+                      "a wrong-key CANCEL does not stop the statement (it times out instead)");
+                c.bye();
+            }
             std::this_thread::sleep_for(300ms);   // let the last workers write their exit lines
             server.stop();
 
@@ -786,6 +849,10 @@ int main(int argc, char** argv) {
             check(text.find("event=txn op=rollback outcome=ok") != std::string::npos, "log: txn rollback line");
             check(text.find("class=UPDATE affected=1") != std::string::npos, "log: UPDATE affected=1");
             check(text.find("affected=2 keys=2") != std::string::npos, "log: INSERT affected=2 keys=2");
+            check(text.find("cancel_request delivered=yes") != std::string::npos &&
+                      text.find("cancel_request delivered=no") != std::string::npos,
+                  "log: one CANCEL delivered, the wrong-key one not");
+            check(text.find("sqlstate=57014") != std::string::npos, "log: a statement ended 57014");
 #ifdef X64BASE_SQLD_VERSION
             check(text.find("event=listen version=" X64BASE_SQLD_VERSION " maturity=" X64BASE_SQLD_MATURITY " ") != std::string::npos,
                   "log: the listener's first line names its version and maturity");
