@@ -90,7 +90,78 @@ class Budgets(unittest.TestCase):
         self.assertEqual(pa.budget_findings(SB, self.root), [])
 
 
-class Runner(unittest.TestCase):
+class FakeCited:
+    """Stands in for check_cited_paths: the classification is portal_audit's own."""
+    def __init__(self, docs, cites, tracked=(), ignored=(), history=(), files=()):
+        self.docs, self.cites = docs, cites
+        self.tracked, self.ignored, self.history, self.files = set(tracked), set(ignored), set(history), files
+
+    def all_docs(self):
+        return self.docs
+
+    def cited(self, doc, rev, rejected):
+        return set(self.cites.get(doc, ()))
+
+    def tracked_repo_paths(self, paths):
+        return {p for p in paths if p in self.tracked}
+
+    def ignored_repo_paths(self, paths):
+        return {p for p in paths if p in self.ignored}
+
+    def ever_existed(self):
+        return self.history
+
+    def git(self, args):
+        return "\n".join(self.files)
+
+
+class DocsLinks(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(tempfile.mkdtemp())
+        (self.root / "tools").mkdir()
+        (self.root / "tools" / "widow.py").write_text("x", encoding="utf-8")
+
+    def tearDown(self):
+        shutil.rmtree(self.root)
+
+    def test_classes_and_scope(self):
+        cp = FakeCited(
+            docs=["labtalk/a.md", "docs/manuals/b.md", "docs/maintenance/old.md"],
+            cites={"labtalk/a.md": ["src/ok.cpp", "src/moved.cpp", "src/gone.cpp", "src/plan.cpp",
+                                    "tools/widow.py", "docs/out.md"],
+                   "docs/manuals/b.md": ["src/plan.cpp"],
+                   "docs/maintenance/old.md": ["src/plan.cpp"]},
+            tracked=["src/ok.cpp"], ignored=["docs/out.md"],
+            history=["src/moved.cpp", "src/gone.cpp"], files=["src/cli/moved.cpp"])
+        with pa._cwd(self.root):
+            n, dead = pa.dead_citations(cp)
+        self.assertEqual(n, 2)                                  # docs/maintenance is out of scope
+        self.assertEqual(dict(dead["labtalk/a.md"]), {
+            "src/moved.cpp": "moved -> src/cli/moved.cpp", "src/gone.cpp": "deleted",
+            "src/plan.cpp": "never in history", "tools/widow.py": "widow: on disk, not tracked"})
+        self.assertEqual(dead["docs/manuals/b.md"], [("src/plan.cpp", "never in history")])
+        finds = pa.links_findings(dead, lambda k: k)
+        self.assertEqual([f["key"] for f in finds],
+                         ["PASS.DOCS.LINKS:docs/manuals/b.md", "PASS.DOCS.LINKS:labtalk/a.md"])
+        self.assertIn("cites 4 dead path(s)", finds[1]["text"])
+
+    def test_clean_scope_is_ok(self):
+        cp = FakeCited(docs=["labtalk/a.md"], cites={"labtalk/a.md": ["src/ok.cpp"]}, tracked=["src/ok.cpp"])
+        with pa._cwd(self.root):
+            self.assertEqual(pa.dead_citations(cp), (1, {}))
+
+
+class LinksRunner(unittest.TestCase):
+    def test_runner_knows_docs_links(self):
+        self.assertIn("PASS.DOCS.LINKS", rp.CHECKS)
+
+    def test_real_tree_links(self):
+        sev, metric, summary, finds = pa.check_links(REPO, NOW)
+        self.assertIn(sev, ("OK", "REVIEW"))
+        self.assertIn("document(s) in scope", summary)
+        for f in finds:
+            self.assertLessEqual(len(f["key"]), 100)
+
     def test_runner_knows_tier0(self):
         self.assertIn("PASS.TIER0", rp.CHECKS)
 

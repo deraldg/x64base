@@ -2,13 +2,13 @@
 # @dottalk.file v1
 # subsystem: passes
 # layer: tool
-# owns: the portal checks PASS.TIER0 (Tier 0 snapshot age and the seed byte budgets)
+# owns: the portal checks PASS.TIER0 (Tier 0 snapshot age and the seed byte budgets) and PASS.DOCS.LINKS (dead repo paths cited by the portal, the skills and the manuals)
 # project: project.x64base.runtime
 # lane: AIF-193
 # owner: member.derald
 # status: candidate
-# entry: python tools/passes/portal_audit.py tier0 [--root PATH]
-# invoked_by: tools/passes/run_passes.py (PASS.TIER0)
+# entry: python tools/passes/portal_audit.py tier0|links [--root PATH]
+# invoked_by: tools/passes/run_passes.py (PASS.TIER0, PASS.DOCS.LINKS)
 """portal_audit.py -- PASS.TIER0: the always-read portal surfaces stay fresh and bounded.
 
 WHY (AIF-193 catalog, phase P4)
@@ -35,11 +35,29 @@ PASS.TIER0 (weekly)
     A Tier 0 that differs from the tree but is younger than age_review is quiet:
     any commit elsewhere makes it differ, and the next local commit's hook fixes it.
     Metric: the Tier 0 snapshot's age in days. Report only; it writes nothing.
+
+PASS.DOCS.LINKS (weekly)
+    The repository paths that the always-read and teaching surfaces cite (DOCS_SCOPE:
+    labtalk/, docs/manuals/, .claude/skills/ and the root portal files), checked with
+    tools/staging/check_cited_paths.py -- the same collector, the same NOT-A-PATH
+    refusals and the same TRACKED / IGNORED / history split as its --audit, but only
+    over this scope (the whole tree's --audit is the historical backlog, mostly
+    docs/maintenance records that cite what was true when they were written).
+    One REVIEW finding per citing document, naming each dead path and its class:
+      moved   -> a same-named file now lives elsewhere: retarget the citation
+      deleted    existed once, no successor: drop or re-point the citation
+      never      never in history: a planned file or a typo
+      widow      on this disk but not tracked: stage it or stop citing it
+    IGNORED citations are deliberate (OI-011 rulings) and are not findings.
+    Not yet: #anchor fragments inside links (named gap).
+    Metric: dead citations in scope.
 """
 from __future__ import annotations
 
 import argparse
+import contextlib
 import csv
+import os
 import datetime as dt
 import importlib.util
 import re
@@ -149,12 +167,88 @@ def check_tier0(root: Path, now: dt.datetime | None = None) -> tuple[str, float,
     return sev, max(age, 0.0), summary, finds
 
 
+# ---------------------------------------------------------------- PASS.DOCS.LINKS
+DOCS_SCOPE = ("labtalk/", "docs/manuals/", ".claude/skills/",
+              "AI_PORTAL.md", "AI_README.md", "CLAUDE.md", "AGENTS.md")
+MAX_LIST = 12
+
+
+@contextlib.contextmanager
+def _cwd(path: Path):
+    old = os.getcwd()
+    os.chdir(path)
+    try:
+        yield
+    finally:
+        os.chdir(old)
+
+
+def dead_citations(cp, scope=DOCS_SCOPE) -> tuple[int, dict[str, list[tuple[str, str]]]]:
+    """cp: the check_cited_paths module, run with cwd = the repo root.
+    -> (documents in scope, {citing doc: [(path, class text)]})."""
+    docs = [d for d in cp.all_docs() if d.startswith(scope)]
+    every: dict[str, list[str]] = {}
+    for d in docs:
+        for pth in cp.cited(d, None, {}):
+            every.setdefault(pth, []).append(d)
+    paths = sorted(every)
+    tracked = cp.tracked_repo_paths(paths)
+    rest = [p for p in paths if p not in tracked]
+    ignored = cp.ignored_repo_paths(rest)
+    body = [p for p in rest if p not in ignored]
+    missing = [p for p in body if not os.path.exists(p)]
+    gone = cp.ever_existed() if missing else set()
+    by_base: dict[str, list[str]] = {}
+    if any(p in gone for p in missing):
+        for t in cp.git(["ls-files"]).splitlines():
+            by_base.setdefault(os.path.basename(t), []).append(t)
+    out: dict[str, list[tuple[str, str]]] = {}
+    for p in body:
+        if os.path.exists(p):
+            why = "widow: on disk, not tracked"
+        elif p in gone:
+            succ = by_base.get(os.path.basename(p), [])
+            why = ("moved -> " + ", ".join(succ[:2])) if succ else "deleted"
+        else:
+            why = "never in history"
+        for d in every[p]:
+            out.setdefault(d, []).append((p, why))
+    return len(docs), out
+
+
+def links_findings(dead: dict[str, list[tuple[str, str]]], fkey) -> list[dict]:
+    finds = []
+    for doc in sorted(dead):
+        items = sorted(dead[doc])
+        shown = "; ".join(f"{p} ({why})" for p, why in items[:MAX_LIST])
+        more = f"; ... and {len(items) - MAX_LIST} more" if len(items) > MAX_LIST else ""
+        finds.append({"key": fkey(f"PASS.DOCS.LINKS:{doc}"), "severity": "REVIEW",
+                      "text": f"{doc} cites {len(items)} dead path(s): {shown}{more}"})
+    return finds
+
+
+def check_links(root: Path, now: dt.datetime | None = None) -> tuple[str, float, str, list[dict]]:
+    """The PASS.DOCS.LINKS entry point for run_passes.py."""
+    staging = str(root / "tools" / "staging")
+    if staging not in sys.path:
+        sys.path.insert(0, staging)
+    cp = _load("check_cited_paths", root / "tools" / "staging" / "check_cited_paths.py")
+    ua = _load("upkeep_audit", root / "tools" / "passes" / "upkeep_audit.py")
+    with _cwd(root):
+        n_docs, dead = dead_citations(cp)
+    finds = links_findings(dead, ua.fkey)
+    n = sum(len(v) for v in dead.values())
+    summary = f"{n_docs} document(s) in scope; {n} dead citation(s) in {len(dead)} document(s)"
+    return ("REVIEW" if finds else "OK"), float(n), summary, finds
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("check", choices=["tier0"])
+    ap.add_argument("check", choices=["tier0", "links"])
     ap.add_argument("--root", type=Path, default=ROOT)
     a = ap.parse_args(argv)
-    sev, metric, summary, finds = check_tier0(a.root.resolve())
+    fn = check_tier0 if a.check == "tier0" else check_links
+    sev, metric, summary, finds = fn(a.root.resolve())
     print(f"{sev}  {summary}")
     for f in finds:
         print(f"  {f['severity']:6} {f['text']}")
