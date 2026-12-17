@@ -36,10 +36,17 @@ if [[ ! -d "$DBF" ]]; then
   cp "$SYS"/indexes/*.cdx "$DBF"/
   if [[ -f "$SYS/schemas/SYSDISPFLD.dbf" ]]; then cp -r "$SYS/schemas" "$DATA/schemas"
   else echo "WARNING: no display catalog in $SYS/schemas (not committed); run scripts/cascade_erp_display.dts, then --reset"; fi
+fi
+
+# Every run: copy in a missing CDX, then build an LMDB env from the copy's
+# current rows for each table that has none (same rule as Start-CascadeApp.ps1).
+for c in "$SYS"/indexes/*.cdx; do b="$(basename "$c")"
+  [[ -f "$DBF/${b%.cdx}.dbf" && ! -f "$DBF/$b" ]] && cp "$c" "$DBF/$b"; done
+todo=(); for c in "$DBF"/*.cdx; do b="$(basename "$c")"; [[ -d "$DATA/$b.d" ]] || todo+=("${b%.cdx}"); done
+if (( ${#todo[@]} )); then
   script="$DATA/index_build.dts"
   { echo "SET PATH DBF $DBF"; echo "SET PATH INDEXES $DBF"; echo "SET PATH LMDB $DATA"
-    for c in "$DBF"/*.cdx; do t="$(basename "$c" .cdx)"
-      echo "USE $t"; echo "BUILDLMDB YES QUIET"; echo "CLOSE ALL"; done; } > "$script"
+    for t in "${todo[@]}"; do echo "USE $t"; echo "BUILDLMDB YES QUIET"; echo "CLOSE ALL"; done; } > "$script"
   (cd "$DATA" && "$CLI" --script "$script" > "$DATA/index_build.log" 2>&1) || true
   echo "LMDB envs in the copy: $(ls -d "$DATA"/*.cdx.d 2>/dev/null | wc -l) of $(ls "$DBF"/*.cdx | wc -l)"
 fi
