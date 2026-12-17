@@ -589,6 +589,7 @@ CHECKS = {
     "PASS.RECIPES.WEEKLY": lambda root, now: check_recipes(root, "weekly", DRY_RUN),
     "PASS.MSG.CHECK": lambda root, now: check_messages(root),
     "PASS.TIER0": lambda root, now: _portal().check_tier0(root, now),
+    "PASS.DOCS.LINKS": lambda root, now: _portal().check_links(root, now),
     "PASS.CLAIMS": lambda root, now: _claims().check_claims(root, now),
 }
 
