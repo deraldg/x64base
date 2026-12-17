@@ -123,6 +123,25 @@ function Test-PortListening([int]$port) {
     [bool](Get-NetTCPConnection -State Listen -LocalPort $port -ErrorAction SilentlyContinue)
 }
 
+# $true / $false: the process is / is not in a job object; $null when it cannot be asked.
+function Test-InJob([int]$procId) {
+    try {
+        if (-not ('X64Sqld.JobProbe' -as [type])) {
+            Add-Type -Namespace X64Sqld -Name JobProbe -MemberDefinition @'
+[DllImport("kernel32.dll", SetLastError = true)] public static extern IntPtr OpenProcess(uint access, bool inherit, int pid);
+[DllImport("kernel32.dll", SetLastError = true)] public static extern bool IsProcessInJob(IntPtr process, IntPtr job, out bool result);
+[DllImport("kernel32.dll")] public static extern bool CloseHandle(IntPtr h);
+'@
+        }
+        $h = [X64Sqld.JobProbe]::OpenProcess(0x1000, $false, $procId)   # PROCESS_QUERY_LIMITED_INFORMATION
+        if ($h -eq [IntPtr]::Zero) { return $null }
+        $in = $false
+        $ok = [X64Sqld.JobProbe]::IsProcessInJob($h, [IntPtr]::Zero, [ref]$in)
+        [void][X64Sqld.JobProbe]::CloseHandle($h)
+        if ($ok) { return $in } else { return $null }
+    } catch { return $null }
+}
+
 function Show-LogTail($cfg, [int]$n = 5) {
     if ($cfg.Log -and (Test-Path -LiteralPath $cfg.Log)) {
         Write-Host "Last $n log lines ($($cfg.Log)):"
@@ -143,7 +162,19 @@ function Start-Sqld {
     $exePath = Get-SqldExe
     $cmd = '"' + $exePath + '" --config "' + $cfg.Path + '"'
     $workDir = Split-Path -Parent $cfg.Path
-    $r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = $cmd; CurrentDirectory = $workDir }
+    # WMI starts the process inside the WMI provider host's job object, and that host is
+    # shut down when it has been idle a while: a server left in its job died with it, with
+    # no log line (measured on Grimwood 2026-12-17: about 15 minutes of life). So ask for
+    # CREATE_BREAKAWAY_FROM_JOB; if the job does not allow breaking away, start without it
+    # and say so (register the scheduled task for a server that must stay up).
+    $breakaway = 0x01000000
+    $startup = New-CimInstance -ClassName Win32_ProcessStartup -ClientOnly -Property @{ CreateFlags = [uint32]$breakaway; ShowWindow = [uint16]0 }
+    $r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = $cmd; CurrentDirectory = $workDir; ProcessStartupInformation = $startup }
+    $brokeAway = ($r.ReturnValue -eq 0)
+    if (-not $brokeAway) {
+        Write-Host "Starting outside the WMI job was refused (Win32_Process.Create $($r.ReturnValue)); starting inside it." -ForegroundColor Yellow
+        $r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = $cmd; CurrentDirectory = $workDir }
+    }
     if ($r.ReturnValue -ne 0) { throw "Win32_Process.Create returned $($r.ReturnValue) for: $cmd" }
     $newPid = [int]$r.ProcessId
     $deadline = (Get-Date).AddSeconds(15)
@@ -159,6 +190,12 @@ function Start-Sqld {
     Write-Host "x64base_sqld started: pid $newPid, 127.0.0.1:$($cfg.Port), config $($cfg.Path)"
     Write-Host "  exe $exePath"
     if ($cfg.Log) { Write-Host "  log $($cfg.Log)" }
+    $job = Test-InJob $newPid
+    if ($job -eq $true) {
+        Write-Host "  WARNING: the server is inside a job object and may end when that job's owner does. For a server that must stay up: .\start_sqld.ps1 register -Account <user>" -ForegroundColor Yellow
+    } elseif ($job -eq $false) {
+        Write-Host "  outside any job object (survives the WMI host and this shell)"
+    }
 }
 
 function Stop-Sqld {
@@ -205,6 +242,9 @@ function Show-Status {
         $up = if ($p) { (Get-Date) - $p.StartTime } else { $null }
         Write-Host ("Server : pid {0}, started {1}, up {2:d\.hh\:mm\:ss}, workers {3}" -f $l.ProcessId, $p.StartTime, $up, $workers.Count)
         Write-Host "  cmd  $($l.CommandLine)"
+        $parent = Get-CimInstance Win32_Process -Filter "ProcessId = $($l.ParentProcessId)" -ErrorAction SilentlyContinue
+        $job = Test-InJob ([int]$l.ProcessId)
+        Write-Host ("  parent {0} ({1}), in a job object: {2}" -f $l.ParentProcessId, $(if ($parent) { $parent.Name } else { 'gone' }), $(if ($null -eq $job) { 'unknown' } else { $job }))
         if ($p -and $l.ExecutablePath -and (Test-Path -LiteralPath $l.ExecutablePath)) {
             if ((Get-Item -LiteralPath $l.ExecutablePath).LastWriteTime -gt $p.StartTime) {
                 Write-Host "  STALE: the exe on disk is newer than the running server. .\start_sqld.ps1 restart" -ForegroundColor Yellow
