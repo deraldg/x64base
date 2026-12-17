@@ -22,6 +22,9 @@ and why."
 So this tool JOINS, and asserts nothing of its own:
 
     site content     content/**/*.mdx headings (H2/H3 rows; every level for slugs)
+    generated routes app/<x>/[seg]/page.tsx pages listed by a site artifact, one
+                     page row each (the manifest's `generated_routes:` block,
+                     DQ-0040: /schemas/<family>/ from schema-catalog-v1.json)
     site app routes  app/**/page.tsx with no dynamic segment -- pages written as
                      code (home, /news, /products, /downloads ...). One page row
                      each, no section rows: their headings are JSX, not Markdown,
@@ -268,6 +271,45 @@ def load_manifest(path: Path) -> tuple[dict, set]:
     return pages, private
 
 
+def load_generated_routes(path: Path) -> list[dict]:
+    """The manifest's `generated_routes:` block (DQ-0040, 2026-12-16): app pages
+    under a [segment] whose pages are listed by a site artifact, e.g. one
+    /schemas/<family>/ page per family in public/artifacts/schema-catalog-v1.json.
+    The walker skips a [segment] page (it usually renders content rows), so
+    without this block such pages have no row at all."""
+    data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    out = []
+    for value in data.get("generated_routes") or []:
+        if isinstance(value, dict) and isinstance(value.get("template"), str):
+            out.append(value)
+    return out
+
+
+def expand_generated(site: Path, g: dict) -> tuple[list[str], list[str]]:
+    """(routes, findings) for one generated_routes entry."""
+    template = g["template"].strip("/")
+    names = re.findall(r"\[(\w+)\]", template)
+    params = g.get("params") or {}
+    if len(names) != 1 or not params.get("artifact") or not params.get("list") or not params.get("key"):
+        return [], [f"generated_routes entry needs one [segment] and params artifact/list/key: {template}"]
+    if not (site / "app" / template / "page.tsx").is_file():
+        return [], [f"generated_routes template has no app page.tsx: {template}"]
+    art = site / params["artifact"]
+    if not art.is_file():
+        return [], [f"generated_routes artifact is missing: {params['artifact']} (for {template})"]
+    items = (json.loads(art.read_text(encoding="utf-8")) or {}).get(params["list"]) or []
+    routes, findings = [], []
+    for it in items:
+        val = str((it or {}).get(params["key"]) or "")
+        if not re.fullmatch(r"[a-z0-9][a-z0-9-]*", val):
+            findings.append(f"generated route value {val!r} is not a lowercase slug ({template})")
+            continue
+        routes.append(template.replace(f"[{names[0]}]", val))
+    if not routes and not findings:
+        findings.append(f"generated_routes artifact lists no pages: {params['artifact']} (for {template})")
+    return routes, findings
+
+
 def load_overrides(path: Path) -> dict:
     if not path.exists():
         return {"pages": {}, "sections": {}}
@@ -510,11 +552,41 @@ def derive(site: Path, manifest: Path = MANIFEST, overrides: Path = OVERRIDES,
             "last_reconciled_commit": "", "last_reconciled_date": "",
         })
 
+    generated: set[str] = set()
+    for g in load_generated_routes(manifest):
+        routes, problems = expand_generated(site, g)
+        findings.extend(problems)
+        cls = str(g.get("class") or "")
+        if routes and cls not in LEGACY_CLASSES:
+            findings.append(f"generated route with unknown class {cls!r}: {g['template']}")
+            continue
+        entry = {"generator": str(g.get("generator") or ""), "source": str(g.get("source") or ""),
+                 "contract": []}
+        for route in routes:
+            if route in pages or route in app_pages or route in generated:
+                findings.append(f"generated route is also another page: {route}")
+                continue
+            generated.add(route)
+            pov = ov["pages"].get(route) or {}
+            kind, upd = default_kind_update(cls, bool(entry["generator"]))
+            kind = pov.get("content_kind", kind)
+            upd = pov.get("update_by", upd)
+            src = page_source(route, entry, pov, m1, [])
+            trig = str(pov.get("stale_trigger") or g.get("stale_trigger") or STALE_TRIGGER_DEFAULT[cls])
+            for problem in _validate_values(route, "", kind, upd, src):
+                findings.append(problem)
+            rows.append({
+                "route": route, "section_anchor": "", "url": route_url(route), "level": "0",
+                "heading": "(page)", "content_kind": kind, "update_by": upd, "legacy_class": cls,
+                "source_of_record": src, "stale_trigger": trig, "freshness_contract": "",
+                "last_reconciled_commit": "", "last_reconciled_date": "",
+            })
+
     for key in sorted(ov["sections"]):
         if key not in seen_sections:
             findings.append(f"override points at a section that no longer exists: {key}")
     for route in sorted(ov["pages"]):
-        if route not in pages and route not in app_pages:
+        if route not in pages and route not in app_pages and route not in generated:
             findings.append(f"override points at a page that is not published: {route}")
     return rows, findings
 
