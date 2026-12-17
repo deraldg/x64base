@@ -1,0 +1,119 @@
+* index_short_tags_regression.dts -- INDEX_SHORT_TAGS (2026-12-17 PT, AIF-120,
+* DQ-0050; owner chose "Fix it now" on the engine-core card).
+*
+* A TAG NAMED BY A FIELD'S DESCRIPTOR TOKEN IS KEPT CURRENT ON EVERY WRITE.
+* An x64 field longer than 10 bytes has a 10-byte descriptor token
+* (CUSTOMER_CODE -> CUSTOMER_C, CUSTOMER_CITY -> CUSTOMER~1), and a CDX tag
+* may be named by it (Cascade ERP's are: CUSTOMER_C on Customer_Code). Index
+* upkeep walked one tag per FIELD NAME, so it never found such a tag: a
+* REPLACE under another order, a buffered COMMIT, an ODBC or x64base_sqld
+* write left its LMDB keys where they were, with no message. Upkeep now walks
+* the tags the container declares (cdxfile::read_tagdir) and finds each tag's
+* field through the one resolver; SEEK resolves the token the same way (a
+* bare SEEK under such an order said "unknown field: CUSTOMER_C").
+*
+* Fixture: X64 table XTAG, three rows whose CUSTOMER_CODE order is the reverse
+* of the physical order (D1, C2, B3), tags CUSTOMER_C and CUSTOMER~1 (tokens)
+* and RID (a plain name).
+* IndexShortTagsV1 grades eight exact true markers:
+*   XT_T1  a bare SEEK under the token order resolves and finds a key
+*   XT_T2  REPLACE under the RID order moves the CUSTOMER_C key: new found
+*   XT_T3  ... and the token order's top is the new smallest key
+*   XT_T4  buffered COMMIT under the RID order moves it: new key found
+*   XT_T5  ... and the old key is gone
+*   XT_T6  the second token tag (CUSTOMER~1) moved with its REPLACE
+*   XT_T7  the plain-named tag RID still moves (REPLACE RID)
+*   XT_T8  the token order holds exactly three rows (the next SKIP is EOF)
+* Disk sandbox (dbf/sandbox, indexes/sandbox, lmdb/sandbox); ERASE XTAG at
+* both ends (the harness restores the three path slots); mints no catalog row.
+
+SET ECHO OFF
+STOP_ON_ERROR OFF
+SET PATH DBF dbf/sandbox
+SET PATH INDEXES indexes/sandbox
+SET PATH LMDB lmdb/sandbox
+FORMULA "INDEX-SHORT-TAGS-BEGIN"
+ERASE XTAG CONFIRM
+SELECT 0
+CREATE X64 XTAG (RID N(6), CUSTOMER_CODE C(10), CUSTOMER_CITY C(10))
+APPEND
+REPLACE RID WITH 1
+REPLACE CUSTOMER_CODE WITH "D1"
+REPLACE CUSTOMER_CITY WITH "PARIS"
+APPEND
+REPLACE RID WITH 2
+REPLACE CUSTOMER_CODE WITH "C2"
+REPLACE CUSTOMER_CITY WITH "OSLO"
+APPEND
+REPLACE RID WITH 3
+REPLACE CUSTOMER_CODE WITH "B3"
+REPLACE CUSTOMER_CITY WITH "LIMA"
+USE XTAG
+CDX CREATE
+CDX ADDTAG CUSTOMER_C
+CDX ADDTAG CUSTOMER~1
+CDX ADDTAG RID
+BUILDLMDB YES
+CLOSE ALL
+
+* 1. A bare SEEK under the token order.
+USE XTAG
+SET ORDER TAG CUSTOMER_C
+SEEK "C2"
+? "XT_T1_bare_seek_token_order_found:" + (FOUND() .AND. RECNO() = 2)
+CLOSE ALL
+
+* 2. REPLACE while another tag is the order.
+USE XTAG
+SET ORDER TAG RID
+GOTO 1
+REPLACE CUSTOMER_CODE WITH "A0"
+CLOSE ALL
+USE XTAG
+SET ORDER TAG CUSTOMER_C
+SEEK "A0"
+? "XT_T2_replace_other_order_new_key_found:" + (FOUND() .AND. RECNO() = 1)
+GO TOP
+? "XT_T3_token_order_top_is_new_key:" + (RECNO() = 1)
+CLOSE ALL
+
+* 3. Buffered REPLACE and COMMIT while another tag is the order.
+USE XTAG
+SET ORDER TAG RID
+TABLE ON
+GOTO 3
+REPLACE CUSTOMER_CODE WITH "Z3"
+COMMIT
+TABLE OFF
+CLOSE ALL
+USE XTAG
+SET ORDER TAG CUSTOMER_C
+SEEK "Z3"
+? "XT_T4_commit_other_order_new_key_found:" + (FOUND() .AND. RECNO() = 3)
+SEEK "B3"
+? "XT_T5_commit_other_order_old_key_gone:" + (.NOT. FOUND())
+CLOSE ALL
+
+* 4. The second token tag and the plain tag.
+USE XTAG
+SET ORDER TAG RID
+GOTO 2
+REPLACE CUSTOMER_CITY WITH "AARHUS"
+REPLACE RID WITH 9
+CLOSE ALL
+USE XTAG
+SET ORDER TAG CUSTOMER~1
+GO TOP
+? "XT_T6_second_token_tag_moved:" + (RECNO() = 2)
+SET ORDER TAG RID
+GO BOTTOM
+? "XT_T7_plain_tag_moved:" + (RECNO() = 2)
+SET ORDER TAG CUSTOMER_C
+GO TOP
+SKIP 2
+SKIP
+? "XT_T8_token_order_holds_exactly_three_rows:" + EOF()
+CLOSE ALL
+
+ERASE XTAG CONFIRM
+FORMULA "INDEX-SHORT-TAGS-END"

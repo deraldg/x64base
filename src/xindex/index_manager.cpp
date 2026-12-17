@@ -22,6 +22,7 @@
 #include "xbase_field_getters.hpp"   // AIF-157: the ONE field resolver
 #include "xbase/ramfs.hpp"
 #include "cdx/cdx_meta.hpp"
+#include "cdx/cdx.hpp"                 // DQ-0050: read_tagdir
 #include "cli/path_resolver.hpp"
 #include "xindex/index_manager.hpp"
 #include "cnx/cnx_backend.hpp"
@@ -716,12 +717,25 @@ IndexManager::capture_delete_snapshot_for_current_record() const
 
     try {
         // CDX/LMDB: one tag DB per field-backed tag. Capture all.
+        //
+        // DQ-0050 (2026-12-17 PT, owner "Fix it now"): walk the tags the container
+        // DECLARES, not the field names. This loop used to try one tag per field,
+        // named exactly like the field. A field longer than 10 bytes is tagged by its
+        // descriptor token (ADDTAG resolves it; Cascade: CUSTOMER_C for
+        // Customer_Code), so setTag refused every such name, the snapshot came back
+        // empty for that tag, and REPLACE, buffered COMMIT, ODBC and x64base_sqld
+        // writes left the LMDB keys where they were, with no message. Each tag
+        // still finds its field through activeTagFieldIndex1 (the ONE resolver,
+        // which accepts the token). When the tag directory cannot be read the old
+        // field-name walk is kept, so nothing that worked before stops working.
         if (dynamic_cast<const CdxBackend*>(backend_.get()) != nullptr) {
-            const auto defs = area_.fields();
             auto& self = const_cast<IndexManager&>(*this);
+            std::vector<std::string> tags = cdx_tag_names_();
+            if (tags.empty()) {
+                for (const auto& def : area_.fields()) tags.push_back(to_upper_copy_ascii_(def.name));
+            }
 
-            for (std::size_t i = 0; i < defs.size(); ++i) {
-                const std::string tag = to_upper_copy_ascii_(defs[i].name);
+            for (const std::string& tag : tags) {
                 if (tag.empty()) continue;
 
                 with_tag_switched_(self, tag, [&]() {
@@ -1117,12 +1131,46 @@ bool IndexManager::set_active(const std::string& tagName) {
     return setTag(tagName, &err);
 }
 
+std::vector<std::string> IndexManager::cdx_tag_names_() const {
+    if (container_path_.empty()) return {};
+    std::error_code ec;
+    const fs::path p(container_path_);
+    const auto size = fs::file_size(p, ec);
+    if (ec) return {};
+    const auto stamp = fs::last_write_time(p, ec);
+    if (ec) return {};
+    const std::int64_t stamp_n = static_cast<std::int64_t>(stamp.time_since_epoch().count());
+    if (tagdir_path_ == container_path_ && tagdir_stamp_ == stamp_n && tagdir_size_ == size) {
+        return tagdir_names_;
+    }
+    std::vector<std::string> names;
+    cdxfile::CDXHandle* h = nullptr;
+    if (cdxfile::open(container_path_, h) && h) {
+        std::vector<cdxfile::TagInfo> tags;
+        if (cdxfile::read_tagdir(h, tags)) {
+            for (const auto& t : tags) {
+                auto up = to_upper_copy_ascii_(t.name);
+                if (!up.empty() && std::find(names.begin(), names.end(), up) == names.end())
+                    names.push_back(std::move(up));
+            }
+        }
+        cdxfile::close(h);
+    }
+    tagdir_path_ = container_path_;
+    tagdir_stamp_ = stamp_n;
+    tagdir_size_ = size;
+    tagdir_names_ = names;
+    return names;
+}
+
 std::vector<std::string> IndexManager::listTags() const {
     if (!backend_) return {};
     if (auto* cnx = dynamic_cast<const CnxBackend*>(backend_.get())) {
         return cnx->listTags();
     }
     if (dynamic_cast<const CdxBackend*>(backend_.get()) != nullptr && !container_path_.empty()) {
+        // DQ-0050: the declared tags first (a tag may be a field's descriptor token).
+        if (auto declared = cdx_tag_names_(); !declared.empty()) return declared;
         std::vector<std::string> out;
         try {
             const auto defs = area_.fields();

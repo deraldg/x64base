@@ -87,6 +87,7 @@
 //
 
 #include "xbase.hpp"
+#include "xbase_field_getters.hpp"   // DQ-0050: the ONE field resolver
 #include "xindex/index_manager.hpp"
 #include "xindex/attach.hpp"
 #include "xindex/index_backend.hpp" // walkValue: the keyed lookup, any backend
@@ -221,7 +222,16 @@ static inline bool ieq(const std::string& a, const char* b) {
     return true;
 }
 
+// DQ-0050 (2026-12-17 PT): through the ONE resolver (AIF-157), which also accepts an
+// x64 field's 10-byte descriptor token. A tag on a long field is named by that token
+// (CUSTOMER_C for Customer_Code), so a bare SEEK under that order used to stop with
+// "unknown field: CUSTOMER_C". Exact names resolve as before.
 static int find_field_1based(const xbase::DbArea& a, const std::string& name_ci) {
+    try {
+        const int idx0 = xfg::resolve_field_index_std(a, name_ci);
+        if (idx0 >= 0) return idx0 + 1;
+    } catch (...) {
+    }
     const auto& fds = a.fields();
     for (size_t i = 0; i < fds.size(); ++i) {
         if (ieq(fds[i].name, name_ci.c_str())) {
