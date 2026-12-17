@@ -18,9 +18,14 @@ workspaces, table buffers, relation graphs, tuple output, and runtime evidence.
 
 Not all of these are the same kind of thing, and the difference matters:
 
-- **DotTalk++ Workbench GUI** -- the real one. A window over the same engine the
-  CLI drives, reaching the runtime through the command bridge. Alpha, and
-  screenshot-evidenced on the [product page](/products/parallel-gui-tui).
+- **ArcticTalk Workbench** -- the house GUI since 2026-12-15, generated from a
+  UIDEF document, built and stamped with the shell, and opened with the
+  `WORKBENCH` command.
+- **DotTalk++ Workbench GUI** -- the original GUI. A window over the same engine
+  the CLI drives, reaching the runtime through the command bridge. Frozen as
+  alpha since 2026-12-15, and screenshot-evidenced on the
+  [product page](/products/parallel-gui-tui). (Corrected 2026-12-17: this line
+  called it the real one after the house GUI had moved.) Checked against development commit `4b416fef0` (2026-12-17).
 - **Arctic TUI** -- a terminal-interface example (see below).
 - **DotTalk++ CLI** -- startup, relation tree, workspace load, tuple-grid output.
 - **Template and demonstration frontends** -- generated or hand-built examples in
@@ -29,8 +34,9 @@ Not all of these are the same kind of thing, and the difference matters:
 
 ## The Workbench, in the frames
 
-`APPGUI` (alias `GUI`) launches the Workbench. These are runtime captures, not
-mockups, and they are published including their warnings.
+`APPGUI` (alias `GUI`) launches DotTalk++ Workbench, the frozen alpha GUI. These
+are runtime captures of it, not mockups, and they are published including their
+warnings.
 
 [![DotTalk++ Workbench with thirteen work areas opened from a memo-resident mini-database, every table path resolving under the in-process RAM root](/images/evidence/dottalk-workbench-minidb-memo-hydrated-evidence-20260820.png)](/images/evidence/dottalk-workbench-minidb-memo-hydrated-evidence-20260820.png)
 

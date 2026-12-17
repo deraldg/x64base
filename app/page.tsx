@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "@/components/StaticLink";
+import { homeCards } from "@/lib/home-cards";
 import {
   ArrowRight,
   BarChart3,
@@ -326,6 +327,35 @@ export default function HomePage() {
         </div>
       </section>
 
+      {/* New in x64base: DERIVED from the engine tree (lib/home-cards.ts). Do not
+          add a card here by hand; add a row to docs/manuals/anchors/home_cards_v1.csv
+          in the engine tree, give it a manual chapter, and re-derive. */}
+      <section aria-labelledby="new-in-x64base" className="rounded-lg border border-border bg-card/40 p-5">
+        <p className="font-mono text-xs uppercase tracking-wide text-brand">New in x64base</p>
+        <h2 id="new-in-x64base" className="mt-2 text-2xl font-semibold tracking-tight">
+          Recently landed, each with its developer-manual chapter.
+        </h2>
+        <p className="mt-2 text-sm leading-6 text-muted">
+          Every card opens its chapter in the developer manual. The dated record, with the commits behind
+          each item, is in <Link href="/news" className="font-semibold text-brand hover:underline">News</Link>.
+        </p>
+        <div className="mt-5 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+          {homeCards.map((card) => (
+            <a
+              key={card.anchor_id}
+              href={card.href}
+              className="group rounded-lg border border-border bg-card/70 p-5 shadow-soft transition hover:border-brand/60 hover:bg-card/90"
+            >
+              <p className="font-mono text-xs text-muted">{card.kicker}</p>
+              <h3 className="mt-2 text-lg font-semibold tracking-tight">{card.title}</h3>
+              <p className="mt-2 text-sm leading-6 text-muted">{card.summary}</p>
+              <span className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-brand">
+                {card.chapter} in the developer manual <ArrowRight size={14} aria-hidden="true" />
+              </span>
+            </a>
+          ))}
+        </div>
+      </section>
       <section className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         {ecosystem.map((item) => {
           const Icon = item.icon;

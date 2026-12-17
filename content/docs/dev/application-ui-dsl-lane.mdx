@@ -129,15 +129,19 @@ and use the engine's typed locking services. The UIDEF document is also a CMake
 input: author the document, generate C++ from it, compile it, and link it
 against the engine, all from `cmake --build`.
 
-**That target is standalone on purpose and is not reached by the root build.**
-Configuring the root build to produce one window would also build the whole
-shell, so the lane follows the pydottalk precedent (AIF-119) instead. The
-consequence worth knowing: a normal build never compiles this lane, so it
-will not appear in a build log.
+**Since 2026-12-15 the house build compiles it.** The UIDEF-generated GUI,
+ArcticTalk Workbench, is now the house GUI: the shell's build depends on it,
+stamps it with the shell's version and commit, and stages it beside the shell,
+and the `WORKBENCH` command opens it, refusing a copy whose stamp does not match
+the shell. `build.ps1 -NoWorkbench` opts out. (Corrected 2026-12-17: this
+paragraph said the target was standalone and never reached by a normal build,
+which was true until 2026-12-15.) Checked against development commit `4b416fef0` (2026-12-17).
 
 `APPGUI` and its alias `GUI` launch DotTalk++ Workbench through the product's
 registered GUI path. That proves a shell-to-window launcher, but it is not a
 UI-DSL command and should not be confused with `CREATE WINDOW` being live.
+Since 2026-12-15 `APPGUI` is frozen as alpha: it still starts DotTalk++
+Workbench, says it is frozen, and names `WORKBENCH` as the way to the house GUI.
 
 [![The DotTalk++ CLI and the Workbench side by side: appgui typed at the prompt launches dottalk_wb.exe, and the CLI then reports zero open work areas while the Workbench beside it holds thirteen](/images/evidence/dottalk-appgui-launcher-process-boundary-20260826.png)](/images/evidence/dottalk-appgui-launcher-process-boundary-20260826.png)
 
@@ -151,7 +155,10 @@ Unrelated desktop windows are masked.*
 
 ## Relationship to Workbench
 
-DotTalk++ Workbench is the project's first-party database application. UIDEF is
+DotTalk++ Workbench is the project's first-party database application (frozen as
+alpha since 2026-12-15; the house GUI is now the UIDEF-generated ArcticTalk
+Workbench, and the [Cascade ERP sample app](/downloads/current/developer-manual-latest.html#dev-48-the-cascade-erp-sample-app)
+is a second whole application generated from one UIDEF document). UIDEF is
 the description and generation contract for application interfaces, including
 frontends the project does not own.
 

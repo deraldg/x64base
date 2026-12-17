@@ -1,3 +1,5 @@
+import { homeCards } from "@/lib/home-cards";
+
 export type NavItem = { label: string; href: string };
 
 /**
@@ -41,6 +43,9 @@ export const primaryNav: NavItem[] = [
 ];
 
 export const moreNav: NavItem[] = [
+  // New in x64base: one entry per home card, DERIVED from public/artifacts/home-cards-v1.json
+  // (lib/home-cards.ts), each opening its developer-manual chapter. Not typed here.
+  ...homeCards.map((c) => ({ label: c.menu_label, href: c.href })),
   { label: "Schemas", href: "/schemas" },
   // ECO: the ecoschema drill-down map. This artifact is GENERATED, not static
   // -- tools/fullstack_docs/ecoschema_map.py in the x64base tree emits it from

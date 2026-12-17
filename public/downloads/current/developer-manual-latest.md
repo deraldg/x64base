@@ -7,15 +7,15 @@
 | | |
 | --- | --- |
 | Manual id | `developer_manual_publication_v1` |
-| Repository HEAD (context only) | `1b945493f` |
+| Repository HEAD (context only) | `4b416fef0` |
 | Accepted reader baseline | `EA2E12A9D3E1` (accepted 2026-09-25T02:00:29Z) |
 | Command-reference pages (this build) | 191 |
 | Command-reference pages (accepted baseline) | 183 |
-| Build date (UTC) | 2026-12-17T21:52:34Z |
+| Build date (UTC) | 2026-12-17T23:04:09Z |
 | Machine (maintainer-attested) | unattested machine |
 <!-- MAN:END id=fm-title -->
 
-<!-- MAN:APPEND id=fm-provenance at=2026-12-17T21:52:34Z -->
+<!-- MAN:APPEND id=fm-provenance at=2026-12-17T23:04:09Z -->
 ## Provenance & attestation
 
 This manual is assembled from source, HELP/metadata, SelfDoc reports, and
@@ -542,6 +542,52 @@ _To be authored._
   - [6. Character-cell (TUI) words](#6-character-cell-tui-words)
   - [7. Sources (credited; nothing copied)](#7-sources-credited-nothing-copied)
   - [8. How to change this page](#8-how-to-change-this-page)
+- [DEV-47 x64base_sqld and the XWP Wire Protocol](#dev-47-x64base_sqld-and-the-xwp-wire-protocol)
+  - [1. What it is and why](#1-what-it-is-and-why)
+  - [2. How to run it](#2-how-to-run-it)
+  - [3. The protocol](#3-the-protocol)
+  - [4. Reads and writes](#4-reads-and-writes)
+  - [5. The client side](#5-the-client-side)
+  - [6. Proofs](#6-proofs)
+  - [7. What is NOT built yet](#7-what-is-not-built-yet)
+  - [8. References](#8-references)
+- [DEV-48 The Cascade ERP Sample App](#dev-48-the-cascade-erp-sample-app)
+  - [1. What it is and why it exists](#1-what-it-is-and-why-it-exists)
+  - [2. The database underneath](#2-the-database-underneath)
+  - [3. How to run it](#3-how-to-run-it)
+  - [4. What the screens do](#4-what-the-screens-do)
+  - [5. How it is built](#5-how-it-is-built)
+  - [6. Versioning and release notes](#6-versioning-and-release-notes)
+  - [7. Proofs and tests](#7-proofs-and-tests)
+  - [8. What is NOT built yet](#8-what-is-not-built-yet)
+  - [9. References](#9-references)
+- [DEV-49 The ODBC Command: Reading Other Databases](#dev-49-the-odbc-command-reading-other-databases)
+  - [1. What it is: client, not driver](#1-what-it-is-client-not-driver)
+  - [2. Commands and syntax](#2-commands-and-syntax)
+  - [3. Type mapping and what IMPORT writes](#3-type-mapping-and-what-import-writes)
+  - [4. Saved connections and import history](#4-saved-connections-and-import-history)
+  - [5. Safety](#5-safety)
+  - [6. Proofs and tests](#6-proofs-and-tests)
+  - [7. Open rulings and what is NOT built](#7-open-rulings-and-what-is-not-built)
+  - [8. References](#8-references-1)
+- [DEV-50 Coordination: Queues, Landing and Upkeep](#dev-50-coordination-queues-landing-and-upkeep)
+  - [1. Why: many sessions, one tree, one owner](#1-why-many-sessions-one-tree-one-owner)
+  - [2. The dev queue: what to work on next](#2-the-dev-queue-what-to-work-on-next)
+  - [3. Landing by pull request, and the PR queue](#3-landing-by-pull-request-and-the-pr-queue)
+  - [4. The conch: one landing at a time](#4-the-conch-one-landing-at-a-time)
+  - [5. Connected projects](#5-connected-projects)
+  - [6. Scheduled passes: upkeep on a calendar](#6-scheduled-passes-upkeep-on-a-calendar)
+  - [7. The commands to run](#7-the-commands-to-run)
+  - [8. References](#8-references-2)
+- [DEV-51 DESCRIBE and Self-Describing Objects](#dev-51-describe-and-self-describing-objects)
+  - [1. The problem: every surface decided display on its own](#1-the-problem-every-surface-decided-display-on-its-own)
+  - [2. The one answer: `cli::fielddisp`](#2-the-one-answer-clifielddisp)
+  - [3. Stored display properties, authored in the DDL](#3-stored-display-properties-authored-in-the-ddl)
+  - [4. The command: DESCRIBE](#4-the-command-describe)
+  - [5. Who reads it now](#5-who-reads-it-now)
+  - [6. Proofs](#6-proofs-1)
+  - [7. Open rulings and what is NOT done](#7-open-rulings-and-what-is-not-done)
+  - [8. References](#8-references-3)
 - [Command Reference](#command-reference)
   - [ALLTRIM](#alltrim)
   - [APPEND](#append)
@@ -918,7 +964,7 @@ Python line.
 
 ### Next
 
-[Getting started](https://github.com/deraldg/x64base/blob/1b945493f54de5fff4fd7c4eeb2811e2c4888848/docs/manuals/user/getting-started.md).
+[Getting started](https://github.com/deraldg/x64base/blob/4b416fef06be80bf6bb6e1e93ec60abc6c91ba16/docs/manuals/user/getting-started.md).
 <!-- MAN:END id=user-install -->
 
 <!-- MAN:BEGIN id=user-getting-started gen=authored src=docs/manuals/user/getting-started.md -->
@@ -934,7 +980,7 @@ The website's Quickstart is built from this page. Do not edit it separately.
 ### 1. Build, sample data and the shell
 
 Build the engine, build the sample databases, then start the shell with
-`datarun.ps1`. [Installing DotTalk++](https://github.com/deraldg/x64base/blob/1b945493f54de5fff4fd7c4eeb2811e2c4888848/docs/manuals/user/install.md) covers both routes: the
+`datarun.ps1`. [Installing DotTalk++](https://github.com/deraldg/x64base/blob/4b416fef06be80bf6bb6e1e93ec60abc6c91ba16/docs/manuals/user/install.md) covers both routes: the
 release zip, and building from source with the sample databases.
 
 ```powershell
@@ -1172,16 +1218,16 @@ USR_GS_V1.
 
 ### Next
 
-- [Core commands](https://github.com/deraldg/x64base/blob/1b945493f54de5fff4fd7c4eeb2811e2c4888848/docs/manuals/user/core-commands.md): change, delete, recall and pack.
-- [Indexes and orders](https://github.com/deraldg/x64base/blob/1b945493f54de5fff4fd7c4eeb2811e2c4888848/docs/manuals/user/indexes-and-orders.md): put your own table in order.
-- [Troubleshooting and known issues](https://github.com/deraldg/x64base/blob/1b945493f54de5fff4fd7c4eeb2811e2c4888848/docs/manuals/user/troubleshooting.md).
+- [Core commands](https://github.com/deraldg/x64base/blob/4b416fef06be80bf6bb6e1e93ec60abc6c91ba16/docs/manuals/user/core-commands.md): change, delete, recall and pack.
+- [Indexes and orders](https://github.com/deraldg/x64base/blob/4b416fef06be80bf6bb6e1e93ec60abc6c91ba16/docs/manuals/user/indexes-and-orders.md): put your own table in order.
+- [Troubleshooting and known issues](https://github.com/deraldg/x64base/blob/4b416fef06be80bf6bb6e1e93ec60abc6c91ba16/docs/manuals/user/troubleshooting.md).
 - `HELP <command>` gives the current syntax of any command.
 <!-- MAN:END id=user-getting-started -->
 
 <!-- MAN:BEGIN id=user-core-commands gen=authored src=docs/manuals/user/core-commands.md -->
 ## Core commands: change, delete, recall, pack
 
-This page uses the USR_GS_V1 table from [Getting started](https://github.com/deraldg/x64base/blob/1b945493f54de5fff4fd7c4eeb2811e2c4888848/docs/manuals/user/getting-started.md).
+This page uses the USR_GS_V1 table from [Getting started](https://github.com/deraldg/x64base/blob/4b416fef06be80bf6bb6e1e93ec60abc6c91ba16/docs/manuals/user/getting-started.md).
 For the syntax of any command, `HELP <command>` is the authority. This page
 shows the steps in order and what you should see.
 
@@ -1453,7 +1499,7 @@ rerun. The two rows still open are tracked as open items OI-053 and OI-054.
 - **KI-3:** LOCATE and CONTINUE both follow the active order.
 - **KI-4:** `INDEX ON <f> TAG <f>` on an x64 table adds the tag to the
   table's CDX, builds it and sets the order; a mismatched tag name is refused
-  with a hint ([Indexes and orders](https://github.com/deraldg/x64base/blob/1b945493f54de5fff4fd7c4eeb2811e2c4888848/docs/manuals/user/indexes-and-orders.md)).
+  with a hint ([Indexes and orders](https://github.com/deraldg/x64base/blob/4b416fef06be80bf6bb6e1e93ec60abc6c91ba16/docs/manuals/user/indexes-and-orders.md)).
 - **KI-5:** `DOTSCRIPT ... OUT <file>` captures the full output.
 - **KI-7:** HELP CONTINUE, HELP INDEX ON, HELP SET ORDER (`TO TAG`) and
   HELP DOTSCRIPT (`OUT`) are corrected, and INDEX STATUS reports the order.
@@ -2162,7 +2208,7 @@ and subquery predicates scan serial with the reason printed. DML, joins and
 transactions are untouched; this is a read-side feature only. Measured on the
 1M-row fixture: the reference function-WHERE fell from 46.6s serial to 2.08s
 at 12 workers. Full treatment -- worker-count curve, decline rules, and why
-it was slow -- in the [Performance chapter](https://github.com/deraldg/x64base/blob/1b945493f54de5fff4fd7c4eeb2811e2c4888848/docs/manuals/user/performance.md).
+it was slow -- in the [Performance chapter](https://github.com/deraldg/x64base/blob/4b416fef06be80bf6bb6e1e93ec60abc6c91ba16/docs/manuals/user/performance.md).
 
 ### 12. Current development capability boundary
 
@@ -2296,7 +2342,7 @@ x64base tables: Excel and Power Query, .NET `System.Data.Odbc`, Python
 `pyodbc`, or anything else that speaks ODBC. It is not a second database. A
 write goes through the same SQL engine (SQLsel), table buffer, write-ahead
 journal, group commit, locks and index maintenance as the same statement typed
-in the DotTalk++ CLI. See [SQLsel](https://github.com/deraldg/x64base/blob/1b945493f54de5fff4fd7c4eeb2811e2c4888848/docs/manuals/user/sqlsel.md) for the SQL itself.
+in the DotTalk++ CLI. See [SQLsel](https://github.com/deraldg/x64base/blob/4b416fef06be80bf6bb6e1e93ec60abc6c91ba16/docs/manuals/user/sqlsel.md) for the SQL itself.
 
 ### 2. Installing it (development only)
 
@@ -2409,7 +2455,7 @@ send them); a non-empty one is refused, never ignored.
 
 Scripts: `tools\odbc_inspect\clients\` (see the README there).
 
-Every ODBC function, info answer and client status, derived from evidence: [ODBC capability matrix](https://github.com/deraldg/x64base/blob/1b945493f54de5fff4fd7c4eeb2811e2c4888848/docs/manuals/user/odbc-capability-matrix.md).
+Every ODBC function, info answer and client status, derived from evidence: [ODBC capability matrix](https://github.com/deraldg/x64base/blob/4b416fef06be80bf6bb6e1e93ec60abc6c91ba16/docs/manuals/user/odbc-capability-matrix.md).
 
 #### SQL Server linked server (2026-12-07)
 
@@ -4603,15 +4649,15 @@ Publish to website as an attached view.
 
 ### Figures
 
-![Important documents evidence spine](../../_fullstack_run3/docs/manuals/assets/diagrams/rendered/important-documents-evidence-spine-v2.svg)
+![Important documents evidence spine](../../../ccode.worktrees/claude-project-thread-txs7qe/docs/manuals/assets/diagrams/rendered/important-documents-evidence-spine-v2.svg)
 
 *Figure DEV-00.1 -- Important documents evidence spine.* Source: `labtalk/diagrams/important_documents_evidence_spine_v2.mmd` (mermaid). Proof: governance-derived, reviewed. Matrix row `DIAG-EVIDSPINE-023`.
 
-![Manual / website artifact authority gates](../../_fullstack_run3/labtalk/diagrams/important-documents-authority-gates.svg)
+![Manual / website artifact authority gates](../../../ccode.worktrees/claude-project-thread-txs7qe/labtalk/diagrams/important-documents-authority-gates.svg)
 
 *Figure DEV-00.2 -- Manual / website artifact authority gates.* Source: `labtalk/diagrams/important-documents-authority-gates.svg` (hand-svg). Proof: generated-reviewed. Matrix row `DIAG-AUTHGATES-024`.
 
-![Runtime proof loop](../../_fullstack_run3/docs/manuals/assets/diagrams/readback_proof_loop_v1.svg)
+![Runtime proof loop](../../../ccode.worktrees/claude-project-thread-txs7qe/docs/manuals/assets/diagrams/readback_proof_loop_v1.svg)
 
 *Figure DEV-00.3 -- Runtime proof loop.* Source: `docs/manuals/assets/diagrams/readback_proof_loop_v1.svg` (hand-svg). Proof: generated-reviewed. Matrix row `DIAG-PROOFLOOP-038`.
 <!-- MAN:END id=dev-00 -->
@@ -4673,7 +4719,7 @@ These counts are identity evidence: HELP is broad and richly mined; META is sema
 
 ### Figures
 
-![x64base / DotTalk++ campus relationship map](../../_fullstack_run3/docs/manuals/assets/diagrams/rendered/x64base-dottalkpp-campus-relationship-map-v1.svg)
+![x64base / DotTalk++ campus relationship map](../../../ccode.worktrees/claude-project-thread-txs7qe/docs/manuals/assets/diagrams/rendered/x64base-dottalkpp-campus-relationship-map-v1.svg)
 
 *Figure DEV-01.1 -- x64base / DotTalk++ campus relationship map.* Source: `labtalk/diagrams/x64base_dottalkpp_campus_relationship_map_v1.mmd` (mermaid). Proof: source-derived, reviewed. Matrix row `DIAG-CAMPUSREL-013`.
 <!-- MAN:END id=dev-01 -->
@@ -4896,11 +4942,11 @@ DotTalk++ is a visible database runtime whose documentation and metadata systems
 
 ### Figures
 
-![DotTalk++ architecture layers](../../_fullstack_run3/docs/manuals/assets/diagrams/dottalkpp_architecture_layers_v1.svg)
+![DotTalk++ architecture layers](../../../ccode.worktrees/claude-project-thread-txs7qe/docs/manuals/assets/diagrams/dottalkpp_architecture_layers_v1.svg)
 
 *Figure DEV-04.1 -- DotTalk++ architecture layers.* Source: `docs/manuals/assets/diagrams/dottalkpp_architecture_layers_v1.svg` (hand-svg). Proof: source-evidenced. Matrix row `DIAG-ARCHLAYERS-009`.
 
-![x64base / DotTalk++ campus relationship map](../../_fullstack_run3/docs/manuals/assets/diagrams/rendered/x64base-dottalkpp-campus-relationship-map-v1.svg)
+![x64base / DotTalk++ campus relationship map](../../../ccode.worktrees/claude-project-thread-txs7qe/docs/manuals/assets/diagrams/rendered/x64base-dottalkpp-campus-relationship-map-v1.svg)
 
 *Figure DEV-04.2 -- x64base / DotTalk++ campus relationship map.* Source: `labtalk/diagrams/x64base_dottalkpp_campus_relationship_map_v1.mmd` (mermaid). Proof: source-derived, reviewed. Matrix row `DIAG-CAMPUSREL-013`.
 <!-- MAN:END id=dev-04 -->
@@ -5138,7 +5184,7 @@ project already owns that truth.
 
 ### Figures
 
-![Command reference harvest](../../_fullstack_run3/docs/manuals/assets/diagrams/command_reference_harvest_v1.svg)
+![Command reference harvest](../../../ccode.worktrees/claude-project-thread-txs7qe/docs/manuals/assets/diagrams/command_reference_harvest_v1.svg)
 
 *Figure DEV-05.1 -- Command reference harvest.* Source: `docs/manuals/assets/diagrams/command_reference_harvest_v1.svg` (svg-template). Proof: source-evidenced. Matrix row `DIAG-CMDAUTH-004`.
 <!-- MAN:END id=dev-05 -->
@@ -5223,7 +5269,7 @@ DbArea's authoritative cursor state is 64-bit (`_crn64`, `_rec_count64`, exposed
 
 ### Figures
 
-![Work areas and cursor control](../../_fullstack_run3/docs/manuals/assets/diagrams/workareas_cursor_control_v1.svg)
+![Work areas and cursor control](../../../ccode.worktrees/claude-project-thread-txs7qe/docs/manuals/assets/diagrams/workareas_cursor_control_v1.svg)
 
 *Figure DEV-07.1 -- Work areas and cursor control.* Source: `docs/manuals/assets/diagrams/workareas_cursor_control_v1.svg` (hand-svg). Proof: runtime-evidenced. Matrix row `DIAG-WORKAREA-008`.
 <!-- MAN:END id=dev-07 -->
@@ -5340,11 +5386,11 @@ So the current recommended proof strategy is:
 
 ### Figures
 
-![Trinity headers](../../_fullstack_run3/docs/manuals/assets/diagrams/trinity_headers_v1.svg)
+![Trinity headers](../../../ccode.worktrees/claude-project-thread-txs7qe/docs/manuals/assets/diagrams/trinity_headers_v1.svg)
 
 *Figure DEV-08.1 -- Trinity headers.* Source: `docs/manuals/assets/diagrams/trinity_headers_v1.svg` (hand-svg). Proof: runtime-evidenced. Matrix row `DIAG-X64GEOM-005`.
 
-![Self-describing x64 DBF](../../_fullstack_run3/docs/manuals/assets/diagrams/x64_self_describing_dbf_v1.svg)
+![Self-describing x64 DBF](../../../ccode.worktrees/claude-project-thread-txs7qe/docs/manuals/assets/diagrams/x64_self_describing_dbf_v1.svg)
 
 *Figure DEV-08.2 -- Self-describing x64 DBF.* Source: `docs/manuals/assets/diagrams/x64_self_describing_dbf_v1.svg` (hand-svg). Proof: source-evidenced. Matrix row `DIAG-X64SELFDESC-006`.
 <!-- MAN:END id=dev-08 -->
@@ -5449,7 +5495,7 @@ Reported active order must agree with actual traversal order before marking an o
 
 ### Figures
 
-![Index order: CDX and LMDB](../../_fullstack_run3/docs/manuals/assets/diagrams/index_order_cdx_lmdb_v1.svg)
+![Index order: CDX and LMDB](../../../ccode.worktrees/claude-project-thread-txs7qe/docs/manuals/assets/diagrams/index_order_cdx_lmdb_v1.svg)
 
 *Figure DEV-09.1 -- Index order: CDX and LMDB.* Source: `docs/manuals/assets/diagrams/index_order_cdx_lmdb_v1.svg` (hand-svg). Proof: runtime-evidenced. Matrix row `DIAG-INDEXARCH-007`.
 <!-- MAN:END id=dev-09 -->
@@ -5495,7 +5541,7 @@ metadata alignment should mature through SYSFLDDIC, SYSMSG, SYSCMD, SYSARGS, and
 
 ### Figures
 
-![x64 memo DTX sidecar](../../_fullstack_run3/docs/manuals/assets/diagrams/memo_dtx_sidecar_v1.svg)
+![x64 memo DTX sidecar](../../../ccode.worktrees/claude-project-thread-txs7qe/docs/manuals/assets/diagrams/memo_dtx_sidecar_v1.svg)
 
 *Figure DEV-10.1 -- x64 memo DTX sidecar.* Source: `docs/manuals/assets/diagrams/memo_dtx_sidecar_v1.svg` (hand-svg). Proof: generated-reviewed. Matrix row `DIAG-MEMODTX-037`.
 <!-- MAN:END id=dev-10 -->
@@ -5630,7 +5676,7 @@ manual, "Workspaces and MiniDBs", Part 3.
 
 ### Figures
 
-![Work areas and cursor control](../../_fullstack_run3/docs/manuals/assets/diagrams/workareas_cursor_control_v1.svg)
+![Work areas and cursor control](../../../ccode.worktrees/claude-project-thread-txs7qe/docs/manuals/assets/diagrams/workareas_cursor_control_v1.svg)
 
 *Figure DEV-12.1 -- Work areas and cursor control.* Source: `docs/manuals/assets/diagrams/workareas_cursor_control_v1.svg` (hand-svg). Proof: runtime-evidenced. Matrix row `DIAG-WORKAREA-008`.
 <!-- MAN:END id=dev-12 -->
@@ -5742,7 +5788,7 @@ must be repaired.
 
 ### Figures
 
-![Work areas and cursor control](../../_fullstack_run3/docs/manuals/assets/diagrams/workareas_cursor_control_v1.svg)
+![Work areas and cursor control](../../../ccode.worktrees/claude-project-thread-txs7qe/docs/manuals/assets/diagrams/workareas_cursor_control_v1.svg)
 
 *Figure DEV-13.1 -- Work areas and cursor control.* Source: `docs/manuals/assets/diagrams/workareas_cursor_control_v1.svg` (hand-svg). Proof: runtime-evidenced. Matrix row `DIAG-WORKAREA-008`.
 <!-- MAN:END id=dev-13 -->
@@ -5967,15 +6013,15 @@ CMDHELPCHK validates reflected structure. Source verifies. Runtime proves.
 
 ### Figures
 
-![Evidence to manual pipeline](../../_fullstack_run3/docs/manuals/assets/diagrams/evidence_to_manual_pipeline_v1.svg)
+![Evidence to manual pipeline](../../../ccode.worktrees/claude-project-thread-txs7qe/docs/manuals/assets/diagrams/evidence_to_manual_pipeline_v1.svg)
 
 *Figure DEV-14.1 -- Evidence to manual pipeline.* Source: `docs/manuals/assets/diagrams/evidence_to_manual_pipeline_v1.svg` (hand-svg). Proof: generated-reviewed. Matrix row `DIAG-SELFDOCCORE-001`.
 
-![HELP / SelfDoc context DFD](../../_fullstack_run3/docs/manuals/assets/diagrams/rendered/help-message-selfdoc-context-dfd-v1.svg)
+![HELP / SelfDoc context DFD](../../../ccode.worktrees/claude-project-thread-txs7qe/docs/manuals/assets/diagrams/rendered/help-message-selfdoc-context-dfd-v1.svg)
 
 *Figure DEV-14.2 -- HELP / SelfDoc context DFD.* Source: `labtalk/diagrams/help_message_selfdoc_context_dfd_v1.mmd` (mermaid). Proof: source-derived-draft, reviewed. Matrix row `DIAG-HELPCTX-017`.
 
-![HELP / SelfDoc level 1 DFD](../../_fullstack_run3/docs/manuals/assets/diagrams/rendered/help-message-selfdoc-level1-dfd-v1.svg)
+![HELP / SelfDoc level 1 DFD](../../../ccode.worktrees/claude-project-thread-txs7qe/docs/manuals/assets/diagrams/rendered/help-message-selfdoc-level1-dfd-v1.svg)
 
 *Figure DEV-14.3 -- HELP / SelfDoc level 1 DFD.* Source: `labtalk/diagrams/help_message_selfdoc_level1_dfd_v1.mmd` (mermaid). Proof: source-derived-draft, reviewed. Matrix row `DIAG-HELPL1-018`.
 <!-- MAN:END id=dev-14 -->
@@ -6212,23 +6258,23 @@ evidence, not invent a parallel prose-only truth.
 
 ### Figures
 
-![Evidence to manual pipeline](../../_fullstack_run3/docs/manuals/assets/diagrams/evidence_to_manual_pipeline_v1.svg)
+![Evidence to manual pipeline](../../../ccode.worktrees/claude-project-thread-txs7qe/docs/manuals/assets/diagrams/evidence_to_manual_pipeline_v1.svg)
 
 *Figure DEV-15.1 -- Evidence to manual pipeline.* Source: `docs/manuals/assets/diagrams/evidence_to_manual_pipeline_v1.svg` (hand-svg). Proof: generated-reviewed. Matrix row `DIAG-SELFDOCCORE-001`.
 
-![Procedural curation: six coordinated lanes](../../_fullstack_run3/labtalk/diagrams/parallel-lanes-procedural-curation-v2.svg)
+![Procedural curation: six coordinated lanes](../../../ccode.worktrees/claude-project-thread-txs7qe/labtalk/diagrams/parallel-lanes-procedural-curation-v2.svg)
 
 *Figure DEV-15.2 -- Procedural curation: six coordinated lanes.* Source: `labtalk/diagrams/parallel-lanes-procedural-curation-v2.svg` (hand-svg). Proof: generated-reviewed. Matrix row `DIAG-SDLCCURATION-003`.
 
-![MDO / manualgen publication dataflow](../../_fullstack_run3/docs/manuals/assets/diagrams/rendered/mdo_manualgen_publication_dataflow_v0.svg)
+![MDO / manualgen publication dataflow](../../../ccode.worktrees/claude-project-thread-txs7qe/docs/manuals/assets/diagrams/rendered/mdo_manualgen_publication_dataflow_v0.svg)
 
 *Figure DEV-15.3 -- MDO / manualgen publication dataflow.* Source: `labtalk/diagrams/mdo_manualgen_publication_dataflow_v0.mmd` (mermaid). Proof: generated-reviewed. Matrix row `DIAG-MDOFLOW-012`.
 
-![HELP / SelfDoc level 2: runtime](../../_fullstack_run3/docs/manuals/assets/diagrams/rendered/help-message-selfdoc-level2-runtime-dfd-v1.svg)
+![HELP / SelfDoc level 2: runtime](../../../ccode.worktrees/claude-project-thread-txs7qe/docs/manuals/assets/diagrams/rendered/help-message-selfdoc-level2-runtime-dfd-v1.svg)
 
 *Figure DEV-15.4 -- HELP / SelfDoc level 2: runtime.* Source: `labtalk/diagrams/help_message_selfdoc_level2_runtime_dfd_v1.mmd` (mermaid). Proof: source-derived-draft, reviewed. Matrix row `DIAG-HELPL2RT-019`.
 
-![SelfDoc full-stack doc push DFD](../../_fullstack_run3/docs/manuals/assets/diagrams/rendered/selfdoc-full-stack-docpush-dfd-v1.svg)
+![SelfDoc full-stack doc push DFD](../../../ccode.worktrees/claude-project-thread-txs7qe/docs/manuals/assets/diagrams/rendered/selfdoc-full-stack-docpush-dfd-v1.svg)
 
 *Figure DEV-15.5 -- SelfDoc full-stack doc push DFD.* Source: `labtalk/diagrams/selfdoc_full_stack_docpush_dfd_v1.mmd` (mermaid). Proof: source-derived-draft, review-needed. Matrix row `DIAG-DOCPUSH-022`.
 <!-- MAN:END id=dev-15 -->
@@ -6306,7 +6352,7 @@ Verified 2026-07-07 outcome:
 
 ### Figures
 
-![Runtime proof loop](../../_fullstack_run3/docs/manuals/assets/diagrams/readback_proof_loop_v1.svg)
+![Runtime proof loop](../../../ccode.worktrees/claude-project-thread-txs7qe/docs/manuals/assets/diagrams/readback_proof_loop_v1.svg)
 
 *Figure DEV-16.1 -- Runtime proof loop.* Source: `docs/manuals/assets/diagrams/readback_proof_loop_v1.svg` (hand-svg). Proof: generated-reviewed. Matrix row `DIAG-PROOFLOOP-038`.
 <!-- MAN:END id=dev-16 -->
@@ -6390,7 +6436,7 @@ than hidden behind polished publication copy.
 
 ### Figures
 
-![Command reference harvest](../../_fullstack_run3/docs/manuals/assets/diagrams/command_reference_harvest_v1.svg)
+![Command reference harvest](../../../ccode.worktrees/claude-project-thread-txs7qe/docs/manuals/assets/diagrams/command_reference_harvest_v1.svg)
 
 *Figure DEV-17.1 -- Command reference harvest.* Source: `docs/manuals/assets/diagrams/command_reference_harvest_v1.svg` (svg-template). Proof: source-evidenced. Matrix row `DIAG-CMDAUTH-004`.
 <!-- MAN:END id=dev-17 -->
@@ -6579,31 +6625,31 @@ docs/manuals/developer/manualgen/reports/help-topic-to-website-section-map-v1.cs
 
 ### Figures
 
-![Evidence to manual pipeline](../../_fullstack_run3/docs/manuals/assets/diagrams/evidence_to_manual_pipeline_v1.svg)
+![Evidence to manual pipeline](../../../ccode.worktrees/claude-project-thread-txs7qe/docs/manuals/assets/diagrams/evidence_to_manual_pipeline_v1.svg)
 
 *Figure DEV-19.1 -- Evidence to manual pipeline.* Source: `docs/manuals/assets/diagrams/evidence_to_manual_pipeline_v1.svg` (hand-svg). Proof: generated-reviewed. Matrix row `DIAG-SELFDOCCORE-001`.
 
-![Procedural curation: six coordinated lanes](../../_fullstack_run3/labtalk/diagrams/parallel-lanes-procedural-curation-v2.svg)
+![Procedural curation: six coordinated lanes](../../../ccode.worktrees/claude-project-thread-txs7qe/labtalk/diagrams/parallel-lanes-procedural-curation-v2.svg)
 
 *Figure DEV-19.2 -- Procedural curation: six coordinated lanes.* Source: `labtalk/diagrams/parallel-lanes-procedural-curation-v2.svg` (hand-svg). Proof: generated-reviewed. Matrix row `DIAG-SDLCCURATION-003`.
 
-![MDO / manualgen publication dataflow](../../_fullstack_run3/docs/manuals/assets/diagrams/rendered/mdo_manualgen_publication_dataflow_v0.svg)
+![MDO / manualgen publication dataflow](../../../ccode.worktrees/claude-project-thread-txs7qe/docs/manuals/assets/diagrams/rendered/mdo_manualgen_publication_dataflow_v0.svg)
 
 *Figure DEV-19.3 -- MDO / manualgen publication dataflow.* Source: `labtalk/diagrams/mdo_manualgen_publication_dataflow_v0.mmd` (mermaid). Proof: generated-reviewed. Matrix row `DIAG-MDOFLOW-012`.
 
-![HELP / SelfDoc level 2: promotion](../../_fullstack_run3/docs/manuals/assets/diagrams/rendered/help-message-selfdoc-level2-promotion-dfd-v1.svg)
+![HELP / SelfDoc level 2: promotion](../../../ccode.worktrees/claude-project-thread-txs7qe/docs/manuals/assets/diagrams/rendered/help-message-selfdoc-level2-promotion-dfd-v1.svg)
 
 *Figure DEV-19.4 -- HELP / SelfDoc level 2: promotion.* Source: `labtalk/diagrams/help_message_selfdoc_level2_promotion_dfd_v1.mmd` (mermaid). Proof: source-derived-draft, reviewed. Matrix row `DIAG-HELPL2PR-020`.
 
-![SelfDoc full-stack doc push DFD](../../_fullstack_run3/docs/manuals/assets/diagrams/rendered/selfdoc-full-stack-docpush-dfd-v1.svg)
+![SelfDoc full-stack doc push DFD](../../../ccode.worktrees/claude-project-thread-txs7qe/docs/manuals/assets/diagrams/rendered/selfdoc-full-stack-docpush-dfd-v1.svg)
 
 *Figure DEV-19.5 -- SelfDoc full-stack doc push DFD.* Source: `labtalk/diagrams/selfdoc_full_stack_docpush_dfd_v1.mmd` (mermaid). Proof: source-derived-draft, review-needed. Matrix row `DIAG-DOCPUSH-022`.
 
-![Manual family](../../_fullstack_run3/docs/manuals/assets/diagrams/manual_family_v1.svg)
+![Manual family](../../../ccode.worktrees/claude-project-thread-txs7qe/docs/manuals/assets/diagrams/manual_family_v1.svg)
 
 *Figure DEV-19.6 -- Manual family.* Source: `docs/manuals/assets/diagrams/manual_family_v1.svg` (hand-svg). Proof: generated-reviewed. Matrix row `DIAG-MANFAMILY-039`.
 
-![Manual maturity model (M0-M6)](../../_fullstack_run3/docs/manuals/assets/diagrams/maturity_model_v1.svg)
+![Manual maturity model (M0-M6)](../../../ccode.worktrees/claude-project-thread-txs7qe/docs/manuals/assets/diagrams/maturity_model_v1.svg)
 
 *Figure DEV-19.7 -- Manual maturity model (M0-M6).* Source: `docs/manuals/assets/diagrams/maturity_model_v1.svg` (hand-svg). Proof: generated-reviewed. Matrix row `DIAG-MATURITY-040`.
 <!-- MAN:END id=dev-19 -->
@@ -8040,11 +8086,11 @@ evidence, and this chapter asserts nothing that could be proved or disproved.
 
 ### Figures
 
-![Record and table locking lifecycle](../../_fullstack_run3/docs/manuals/assets/diagrams/locking_lifecycle_v1.svg)
+![Record and table locking lifecycle](../../../ccode.worktrees/claude-project-thread-txs7qe/docs/manuals/assets/diagrams/locking_lifecycle_v1.svg)
 
 *Figure DEV-25.1 -- Record and table locking lifecycle.* Source: `docs/manuals/assets/diagrams/locking_lifecycle_v1.svg` (hand-svg). Proof: generated-reviewed. Matrix row `DIAG-LOCKING-035`.
 
-![Table buffering, commit and rollback](../../_fullstack_run3/docs/manuals/assets/diagrams/table_buffer_commit_rollback_v1.svg)
+![Table buffering, commit and rollback](../../../ccode.worktrees/claude-project-thread-txs7qe/docs/manuals/assets/diagrams/table_buffer_commit_rollback_v1.svg)
 
 *Figure DEV-25.2 -- Table buffering, commit and rollback.* Source: `docs/manuals/assets/diagrams/table_buffer_commit_rollback_v1.svg` (hand-svg). Proof: generated-reviewed. Matrix row `DIAG-BUFFER-036`.
 <!-- MAN:END id=dev-25 -->
@@ -8337,19 +8383,19 @@ evidence, and this chapter asserts nothing that could be proved or disproved.
 
 ### Figures
 
-![AI Portal ERD](../../_fullstack_run3/docs/manuals/assets/diagrams/rendered/ai-portal-erd-v1.svg)
+![AI Portal ERD](../../../ccode.worktrees/claude-project-thread-txs7qe/docs/manuals/assets/diagrams/rendered/ai-portal-erd-v1.svg)
 
 *Figure DEV-31.1 -- AI Portal ERD.* Source: `labtalk/diagrams/ai_portal_erd_v1.mmd` (mermaid). Proof: source-derived, review-needed. Matrix row `DIAG-PORTALERD-025`.
 
-![AI Portal DFD](../../_fullstack_run3/docs/manuals/assets/diagrams/rendered/ai-portal-dfd-v1.svg)
+![AI Portal DFD](../../../ccode.worktrees/claude-project-thread-txs7qe/docs/manuals/assets/diagrams/rendered/ai-portal-dfd-v1.svg)
 
 *Figure DEV-31.2 -- AI Portal DFD.* Source: `labtalk/diagrams/ai_portal_dfd_v1.mmd` (mermaid). Proof: source-derived, review-needed. Matrix row `DIAG-PORTALDFD-026`.
 
-![AI Portal PFD](../../_fullstack_run3/docs/manuals/assets/diagrams/rendered/ai-portal-pfd-v1.svg)
+![AI Portal PFD](../../../ccode.worktrees/claude-project-thread-txs7qe/docs/manuals/assets/diagrams/rendered/ai-portal-pfd-v1.svg)
 
 *Figure DEV-31.3 -- AI Portal PFD.* Source: `labtalk/diagrams/ai_portal_pfd_v1.mmd` (mermaid). Proof: source-derived, review-needed. Matrix row `DIAG-PORTALPFD-027`.
 
-![Frontal memory architecture](../../_fullstack_run3/labtalk/diagrams/frontal-mem-architecture-v1.svg)
+![Frontal memory architecture](../../../ccode.worktrees/claude-project-thread-txs7qe/labtalk/diagrams/frontal-mem-architecture-v1.svg)
 
 *Figure DEV-31.4 -- Frontal memory architecture.* Source: `labtalk/diagrams/frontal-mem-architecture-v1.svg` (hand-svg). Proof: generated-reviewed. Matrix row `DIAG-FRONTALMEM-028`.
 <!-- MAN:END id=dev-31 -->
@@ -10102,19 +10148,19 @@ No count is stated above; each is one command away. Run from the clone root in
 
 ### Figures
 
-![x64base.com site architecture](../../_fullstack_run3/docs/manuals/assets/diagrams/rendered/x64base-com-site-architecture-v1.svg)
+![x64base.com site architecture](../../../ccode.worktrees/claude-project-thread-txs7qe/docs/manuals/assets/diagrams/rendered/x64base-com-site-architecture-v1.svg)
 
 *Figure DEV-39.1 -- x64base.com site architecture.* Source: `labtalk/diagrams/x64base_com_site_architecture_v1.mmd` (mermaid). Proof: source-derived, reviewed. Matrix row `DIAG-SITEX64-014`.
 
-![dottalkpp.com site architecture](../../_fullstack_run3/docs/manuals/assets/diagrams/rendered/dottalkpp-com-site-architecture-v1.svg)
+![dottalkpp.com site architecture](../../../ccode.worktrees/claude-project-thread-txs7qe/docs/manuals/assets/diagrams/rendered/dottalkpp-com-site-architecture-v1.svg)
 
 *Figure DEV-39.2 -- dottalkpp.com site architecture.* Source: `labtalk/diagrams/dottalkpp_com_site_architecture_v1.mmd` (mermaid). Proof: source-derived, reviewed. Matrix row `DIAG-SITEDTPP-015`.
 
-![Public sites connection](../../_fullstack_run3/docs/manuals/assets/diagrams/rendered/x64base-dottalkpp-public-sites-connection-v1.svg)
+![Public sites connection](../../../ccode.worktrees/claude-project-thread-txs7qe/docs/manuals/assets/diagrams/rendered/x64base-dottalkpp-public-sites-connection-v1.svg)
 
 *Figure DEV-39.3 -- Public sites connection.* Source: `labtalk/diagrams/x64base_dottalkpp_public_sites_connection_v1.mmd` (mermaid). Proof: source-derived, reviewed. Matrix row `DIAG-SITECONN-016`.
 
-![DotTalk++ runtime promotion path](../../_fullstack_run3/docs/manuals/assets/diagrams/rendered/dottalk-runtime-promotion-path-v2.svg)
+![DotTalk++ runtime promotion path](../../../ccode.worktrees/claude-project-thread-txs7qe/docs/manuals/assets/diagrams/rendered/dottalk-runtime-promotion-path-v2.svg)
 
 *Figure DEV-39.4 -- DotTalk++ runtime promotion path.* Source: `labtalk/diagrams/dottalk_runtime_promotion_path_v2.mmd` (mermaid). Proof: contract-derived, reviewed. Matrix row `DIAG-PROMOPATH-021`.
 <!-- MAN:END id=dev-39 -->
@@ -10567,7 +10613,7 @@ flag, so nothing is posted or mailed. Never run `--install-hook`,
 
 ### Figures
 
-![Manual / website artifact authority gates](../../_fullstack_run3/labtalk/diagrams/important-documents-authority-gates.svg)
+![Manual / website artifact authority gates](../../../ccode.worktrees/claude-project-thread-txs7qe/labtalk/diagrams/important-documents-authority-gates.svg)
 
 *Figure DEV-40.1 -- Manual / website artifact authority gates.* Source: `labtalk/diagrams/important-documents-authority-gates.svg` (hand-svg). Proof: generated-reviewed. Matrix row `DIAG-AUTHGATES-024`.
 <!-- MAN:END id=dev-40 -->
@@ -12865,7 +12911,7 @@ and `lab.history.data_systems_trail` [S, PR 138 description].
 
 ### Figures
 
-![LabTalk house schema and BBS tables (x64)](../../_fullstack_run3/docs/manuals/assets/diagrams/rendered/labtalk_house_bbs_schema_v1.svg)
+![LabTalk house schema and BBS tables (x64)](../../../ccode.worktrees/claude-project-thread-txs7qe/docs/manuals/assets/diagrams/rendered/labtalk_house_bbs_schema_v1.svg)
 
 *Figure DEV-44.1 -- LabTalk house schema and BBS tables (x64).* Source: `labtalk/diagrams/labtalk_house_bbs_schema_v1.mmd` (mermaid). Proof: source-derived, review-needed. Matrix row `DIAG-HOUSESCHEMA-057`.
 <!-- MAN:END id=dev-44 -->
@@ -13527,6 +13573,1601 @@ Add a row when a front end gains a part that has no row. Name the standard
 term first, then the house name. If the house name differs and is not already
 ruled, open the question with the owner before using it in code.
 <!-- MAN:END id=dev-46 -->
+
+<!-- MAN:BEGIN id=dev-47 gen=authored src=docs/manuals/developer/dev/dev-47-sqld-and-xwp.md -->
+## DEV-47 x64base_sqld and the XWP Wire Protocol
+
+```yaml
+page_id: DEV-47
+title: "x64base_sqld and the XWP Wire Protocol"
+status: DRAFT
+review: PENDING
+anchor: ANCHOR-SQLD-XWP
+last_verified: 2026-12-17
+evidence_classes: [SOURCE, CONTRACT]
+lane: sqld_server_readonly
+related_lanes: [AIF-196]
+related_chapters: [DEV-22, DEV-24, DEV-28, DEV-37, DEV-42]
+summary: "How the x64base SQL server runs, how its XWP wire protocol frames reads, writes by primary key and generated keys, and how the Cascade sample app talks to it as a client."
+```
+
+`x64base_sqld` is the SQL server built from this tree. Clients connect over TCP,
+log in as a member, and run SQLSEL statements against named databases. The wire
+protocol is XWP (the x64base Wire Protocol), 1.0 to 1.3. The two contracts are the
+authority: "contract S" below is `docs/contracts/X64BASE_SQLD_SERVER_V1.md`, "XWP" is
+`docs/contracts/X64BASE_XWP_V1.md`.
+
+### 1. What it is and why
+
+- A small C++ server that lets clients on the same machine run SQL against x64base
+  tables over TCP (contract S, section 0).
+- **Process per connection** (the PostgreSQL model, sub-ruling S-a): a listener
+  hands each socket to a fresh worker process that owns one session. The engine's
+  per-connection core sits behind one process-wide lock and keeps process-wide state
+  (stdout, transaction state, lock owner); one process per connection makes that
+  per-connection with no engine change, and a crash kills one worker, not the server
+  (contract S, 2.1-2.2). Hand-off: Linux fork+exec, socket on fd 3; Windows a
+  suspended worker and `WSADuplicateSocketW` over an anonymous pipe (9a).
+- The session is the ODBC driver's session core, moved into the shared library
+  `x64base_session` (`src/session/`, `include/session/`; ruling J-d), so answers and
+  SQLSTATEs match the ODBC driver (contract S, section 3; DEV-37).
+- Clients name a **database key** from the server config, never a path. Unknown keys
+  get `3D000` (contract S, section 6.1).
+- **XWP carries values, never storage.** No DBF byte, record number, memo pointer
+  or file name crosses the wire (XWP section 1).
+- Server first, in-process stays: a GUI may link the engine in-process; XWP is how
+  every out-of-process client reaches it (XWP section 1a).
+
+Sources: `src/sqld/` -- `sqld_main.cpp` (listener), `sqld_worker.cpp` (one
+connection), `sqld_values.cpp` (XWP 10 mapping), `sqld_config.cpp` (contract S, 9a).
+
+### 2. How to run it
+
+#### 2.1 Build
+
+Target `x64base_sqld` in the root `CMakeLists.txt` (option `DOTTALK_BUILD_SQLD`, ON),
+which also sets `X64BASE_SQLD_VERSION 1.0.0` / `X64BASE_SQLD_MATURITY alpha`, shown as
+"alpha 1.a" (`src/sqld/sqld_version.hpp`, `src/sqld/RELEASE_NOTES.md`).
+
+#### 2.2 Configuration
+
+`sqld.json`, untracked; the tracked example is `tools/sqld/sqld.example.json`.
+JSON with `//` and `/* */` comments allowed, read with nlohmann/json (contract S,
+section 6.1, sub-ruling S-f as amended). Keys:
+
+| Key | Meaning |
+| --- | --- |
+| `listen` | `host` and `port`; default `127.0.0.1` and `8766` |
+| `limits` | `max_connections` (16), `statement_timeout_s` (300), `idle_timeout_s` (1800), `max_batch_rows` (5000) |
+| `databases` | key -> folder that holds the tables; or an object with `path`, `access`, `lmdb` |
+| `access` | `read_only` (default) or `read_write`; a database object may override it |
+| `data_root` | required: the DATA folder whose `metadata/identity` catalog members log in against |
+| `log` | the server log file |
+
+Unknown keys, a non-loopback host and a missing folder are start-up errors
+(contract S, section 9a). The `lmdb` key names the folder of a database COPY's own
+index environments; without it writes use `<data root>/lmdb` (section 6.1, 9d).
+
+#### 2.3 Binding
+
+Default `127.0.0.1:8766`, exclusive bind. 1.x is plaintext and accepted only on
+loopback; a server configured to bind elsewhere refuses to start until the J4
+security review defines TLS (XWP section 2; contract S, section 6.2). The source
+address is never an authorization input (XWP section 1a).
+
+#### 2.4 Start, stop, status
+
+| Platform | Script | Actions |
+| --- | --- | --- |
+| Windows | `start_sqld.ps1` (clone root) | `start`, `stop`, `restart`, `status`, `register -Account <user>`, `unregister`; `-Config` (default `dottalkpp\data\sqld.json`), `-Exe` (default the newest Release `x64base_sqld.exe` under `build*`), `-GraceSeconds` (20) |
+| Linux | `start_sqld.sh` (clone root) | `start`, `stop`, `restart`, `status`; `--config`, `--exe`, `--grace` |
+| Linux service | `tools/sqld/x64base-sqld.service` | example systemd unit, own user |
+
+Behaviour (contract S, section 9e; header of `start_sqld.ps1`):
+
+- `start` creates the listener detached (`Win32_Process.Create`) and waits up to
+  15 s for the port. Measured on Windows: the server still starts inside the WMI
+  provider host's job object, so `register` (scheduled task `X64baseSQLD`) is the
+  route for a server that must stay up.
+- `stop` sets the named quit event `Local\x64base_sqld_quit_<pid>`, waits the grace
+  period, then kills; an open write transaction rolls back.
+- `status`: pid, uptime, workers, STALE if the exe is newer, task, last log lines.
+- `register` refuses SYSTEM, LocalService, NetworkService, Administrator and members
+  of Administrators: a dedicated low-privilege local account (sub-ruling S-e).
+`x64base_sqld --version` prints the version (`src/sqld/RELEASE_NOTES.md`).
+
+#### 2.5 Credentials and grants
+
+- AUTH is a member key plus that member's token, checked against the identity
+  catalog with `verify_member_credential`, then `login` (Socket channel), then the
+  `data.sql.read` grant after `identity_refresh_clock()` (contract S, section 9a).
+- Grants: `data.sql.read` (connect, catalog, SELECT) and `data.sql.write` (DML and
+  transaction control), granted with `USER GRANT` (sub-ruling S-d; section 5).
+- Every AUTH failure answers one `ERROR 28000` "authentication failed" and closes;
+  the cause goes to the log only, never the token (XWP 7.2). The listener refuses an
+  address after 5 failures a minute, for 60 s (contract S, 9a).
+- The owner's credential is never placed in the server config, a test or a service
+  account (contract S, 4.2). No XWP message administers identity (XWP 1a).
+
+### 3. The protocol
+
+#### 3.1 Framing (XWP sections 2-4)
+
+- The client opens with an 8-byte preamble: `'X' 'W' 'P' 0x00`, `u16 major`,
+  `u16 minor` (the highest version it speaks).
+- Then frames in both directions: `u8 type`, `u32 length`, payload. `length` counts
+  itself (4) plus the payload, not the type byte (PostgreSQL v3 convention). Maximum
+  frame 16 MiB.
+- Upper-case type = client to server, lower-case = server to client, no exceptions.
+- Integers big-endian; text UTF-8 without BOM or NUL; `str` and `bytes` carry a
+  `u32` length; `kv` is a `u16` count of key/value pairs; `sqlstate` is 5 ASCII bytes.
+
+#### 3.2 Messages (XWP section 5)
+
+| Client -> server | Server -> client |
+| --- | --- |
+| `H` HELLO, `A` AUTH, `Q` QUERY, `F` FETCH, `C` CLOSE, `M` META, `P` PING, `K` CANCEL (own connection), `X` BYE, `T` TXN (1.2) | `w` WELCOME, `a` AUTH_OK, `d` ROW_DESC, `r` ROWS, `l` LONG_CHUNK, `c` COMPLETE, `n` NOTICE, `e` ERROR, `p` PONG, `z` READY |
+
+Conversation: HELLO -> WELCOME; AUTH -> AUTH_OK, READY; QUERY -> ROW_DESC, ROWS...,
+COMPLETE, READY; FETCH -> ROWS..., COMPLETE, READY; BYE. Every answer ends with one
+READY (`'I'` idle; from 1.2 `'T'` transaction open; `'F'` reserved, not sent); no
+pipelining (XWP 6). WELCOME picks minor = min(client, server) and carries
+`session_id` and a random `cancel_key` (XWP 7.1).
+
+Values follow `jdbc_type` (XWP 7.6, 10.1): C -> right-trimmed `str`, N(n,0) n<=18 ->
+`i64`, other N/F/Y -> canonical decimal text, D -> `i32` days since 1970-01-01, T ->
+`i64` UTC ms, L -> `u8`, memo/general -> possibly LONG_CHUNK frames. Blank N/F is
+NULL; blank D/L is `22007`/`22018` unless `blank_as_null=1` (XWP 10.3).
+
+#### 3.3 Versions
+
+| Version | Added | Source |
+| --- | --- | --- |
+| 1.0 | connect, negotiation, AUTH, read-only SQL, batched fetch, long values in chunks, META kinds 1-3 (tables, columns, primary keys), notices and errors, PING, CANCEL, BYE | XWP section 1; contract S, 9a |
+| 1.1 | META kind 6, display hints: 22 columns per field (caption, format, display width, alignment, hidden, help, domain, each with its `*_SOURCE` provenance); a 1.0 client asking kind 6 gets `0A000` | XWP 7.7; contract S, 9b |
+| 1.2 | writes: option `read_only=0`, INSERT / UPDATE / DELETE answered by COMPLETE with the affected count, the TXN message, READY `'T'` | XWP 7.11; contract S, 9c |
+| 1.3 | generated keys: an INSERT that commits answers with the primary keys the engine minted | XWP 7.12; contract S, 9f |
+
+Codec: `kMajor = 1`, `kMinor = 3` (`include/xwp/xwp.hpp`). Minor versions only add
+(XWP 13). The server's own release, "alpha 1.a (1.0.0)", is WELCOME `server_version` (9g).
+
+#### 3.4 Golden vectors
+
+`docs/contracts/X64BASE_XWP_V1_VECTORS.txt`, generated by `tools/jdbc/xwp_vectors.py`,
+holds every example conversation as named frames with exact hex. It is **normative**:
+a disagreement with the spec text is a bug, and changing a vector is a protocol
+change (XWP section 12). Seven conversations, from connect/authenticate to 1.2
+writes by primary key; no kind-6 or 1.3 answer frame yet (XWP, NOT CLAIMED).
+
+    python3 tools/jdbc/xwp_vectors.py --write       regenerate the file
+    python3 tools/jdbc/xwp_vectors.py --check       exit 1 if the file differs
+    python3 tools/jdbc/xwp_vectors.py --self-test   decode every frame back and compare
+
+### 4. Reads and writes
+
+#### 4.1 Reads
+
+QUERY carries one SQLSEL statement, a `fetch_size` and `max_rows`. Rows come in ROWS
+batches; COMPLETE says whether more remain (`more` = 1: the client sends FETCH or
+CLOSE). At most one statement is open at a time (XWP sections 7.3-7.5).
+
+#### 4.2 Row identity by primary key
+
+A row is named on the wire only by its table's **declared primary key** (the x64
+field flag `X64_FIELD_FLAG_PRIMARY`, at most one field, never nullable; see DEV-24).
+META kind 3 answers it. Writes target rows with `UPDATE ... WHERE <pk> = <value>`
+and `DELETE ... WHERE <pk> = <value>`. A keyless table is read-only over XWP
+(`55000`); the server never falls back to a record number or row position
+(XWP section 7.7a).
+
+#### 4.3 Write gates (1.2)
+
+Checked in order; the first failure answers ERROR then READY (XWP section 7.11):
+
+1. connection opened with `read_only=0`, else `25006`;
+2. database served `read_write`, else `25006`;
+3. member holds `data.sql.write` now (checked per statement), else `42501`;
+4. one statement, else `0A000`;
+5. target table declares a primary key, else `55000`.
+
+DDL and transaction verbs as SQL text are `0A000`: TXN (`op` 1 autocommit on, 2 off,
+3 commit, 4 rollback) is the only transaction control; autocommit is the default.
+Writes run on the ODBC driver's path (`x64odbc::Session::execute_dml`): same locks,
+journals, index upkeep. Writing the engine-minted key is `23000`. A connection that
+ends inside a transaction is rolled back (contract S, 9c).
+
+#### 4.4 Generated keys (1.3)
+
+On 1.3 an INSERT that commits answers NOTICE..., ROW_DESC (one column per PRIMARY
+field), ROWS (one per inserted row, COMMIT order), COMPLETE, READY. Inside a
+transaction the key is minted only at COMMIT, so it answers NOTICE `01000` and
+COMPLETE; a 1.0-1.2 connection gets COMPLETE only. The keys come from a COMMIT
+observer, `dottalk::rowkeys::minted_rows_arm` / `minted_rows_take`
+(`include/cli/row_key_plan.hpp`) (XWP 7.12; contract S, 9f).
+
+#### 4.5 Statement timeout and CANCEL
+
+Owner ruling: check points in the engine (contract S, section 9h).
+
+- Each statement arms a stop flag (`include/sqlsel/interrupt.hpp`) with
+  `limits.statement_timeout_s` (0 = none); check points in
+  `src/cli/sqlsel_statement.cpp`. A stopped SELECT answers one `ERROR 57014` with no
+  rows (never a cut result as success), then READY; the connection stays.
+- INSERT, UPDATE and DELETE check once, after the rows are found and before anything
+  is staged. A stopped autocommit statement rolls back its own scope; COMMIT is
+  never stopped.
+- CANCEL is sent on a **new** connection: preamble, then `K` with `session_id` and
+  `cancel_key`. The server closes that connection without a reply; a wrong key
+  changes nothing (XWP section 7.9). Inside the server the cancel worker tells the
+  target through a marker file under `<data root>/tmp/sqld_cancel/<port>/`, named
+  with a BLAKE2b-128 hash of the cancel key.
+- Not covered: one long engine call with no check point (a huge sort, an index
+  build) stops only when it returns; the CLI cannot arm the flag (9h NOT CLAIMED).
+
+### 5. The client side
+
+#### 5.1 The C++ client library
+
+`include/xwp/xwp_client.hpp`: header-only blocking client (connect, HELLO, AUTH, QUERY
+with FETCH/CLOSE, META, BYE), over `xwp.hpp` (codec) and `xwp_net.hpp` (sockets).
+`sqld_smoke` keeps its own client on purpose, so it does not share this file's mistakes.
+
+#### 5.2 The Cascade app in client mode
+
+The Cascade sample app (`cascade_app`) has two providers behind the UIDEF data seam
+`gui/uidef/uidef_data.hpp` (DEV-22): `uidef_data_local.cpp` (in-process) and
+`uidef_data_server.cpp` (XWP, built with `UIDEF_WITH_SERVER`).
+
+Start it from the clone root (header of `cascade_app.run.ps1`):
+
+    .\cascade_app.run.ps1 -Server 127.0.0.1:8766/cascade [-Member <member.key>]
+
+Default member `member.ai.cascadeapp`; its token is read from
+`%LOCALAPPDATA%\x64base\bbs\tokens\<member>.token` (if missing, the launcher prints
+the `USER ADD` / `USER GRANT data.sql.read` / `USER TOKEN` / `USER SAVE` steps). It
+sets `UIDEF_SERVER`, `UIDEF_SERVER_MEMBER`, `UIDEF_SERVER_TOKEN_FILE`; the token is
+never on the command line or in the environment, and never logged
+(`dottalkpp/data/systems/cascade_erp/app/Start-CascadeApp.ps1`).
+
+What each seam call becomes on the wire (`gui/uidef/uidef_data_server.cpp`;
+contract S, 9b, 9c, 9f):
+
+| Seam call | On the wire |
+| --- | --- |
+| grid page | `SELECT` with `fetch_size` = the grid's row limit; the rest CLOSEd |
+| ordered view | `ORDER BY` the declared key (META kind 3) |
+| drill-down filter | a FOR of the shape `FIELD = value` becomes `WHERE`; any other FOR is refused on the status bar |
+| status | "row N / M" of the rows held; no record number |
+| describe | META kind 6: captions, formats, widths, hidden, help |
+| edit | TXN autocommit off, then `UPDATE t SET f = new WHERE key = k AND f = <shown>`; 0 rows means someone changed the row, and nothing is staged |
+| delete row | staged `DELETE FROM t WHERE key = k AND ...` |
+| add row | INSERT naming only filled fields, committed at once; the 1.3 reply's key selects the new row |
+| commit / roll back | TXN commit / rollback, then autocommit on |
+
+The app connects `read_only=0` (read-only against an older server) with
+`blank_as_null=1`; one connection is one transaction across all grids. SQL literal
+rules: `gui/uidef/uidef_sql_literal.hpp` (contract S, 9c, 9f).
+
+### 6. Proofs
+
+| Proof | What it checks | How to run (as documented) |
+| --- | --- | --- |
+| `xwp_vectors_test` (`src/tools/xwp_vectors_test.cpp`) | the codec decodes every golden frame and re-encodes the same bytes; spec refusals (bad tag, short frame, trailing bytes, LONG row not last, bad UTF-8, frame length out of range) | `xwp_vectors_test <path to X64BASE_XWP_V1_VECTORS.txt>`; CTest `xwp_vectors_test` when `BUILD_TESTING` |
+| `sqld_smoke` (`src/tools/sqld_smoke.cpp`) | builds a throwaway data root with test members and a fixture database, writes a scratch `sqld.json` on a free loopback port, starts the server and talks XWP to it: tables, keys, typed values, paging, memo chunks, refusals, grants, writes, transactions, generated keys, timeout and CANCEL, a log with no token | `sqld_smoke <path to x64base_sqld>`, exit 0 = PASS; CTest `sqld_smoke` when `BUILD_TESTING` |
+| `xwp_vectors.py --check` | the vectors file matches the generator | section 3.4 above |
+
+`sqld_smoke` checks: 70 (J1 step 3), 79 (1.1), 133 (1.2), 151 (1.3), 168 (timeout
+and CANCEL), each measured on Linux (g++ 13); the contract records Windows as not
+run (contract S, 9a-9h). SQLSEL regression specs re-run with the stop flag unarmed
+gave the same results (9h). No REGRESSION spec dedicated to the server was found.
+
+### 7. What is NOT built yet
+
+- **No JDBC driver.** The server's first planned client is a Java Type 4 driver
+  (`bindings/jdbc`, phase J2); that folder does not exist yet
+  (`docs/maintenance/X64BASE_JDBC_DRIVER_SCOPING_V1.md`; `bindings/` today holds
+  `odbc` and `pydottalk`).
+- **No remote access.** TLS and a non-loopback bind are phase J4, after a security
+  review (XWP section 2; contract S, section 6.2).
+- Not in 1.3: server-side prepared statements, parameter binding, savepoints,
+  isolation levels; READY `'F'` is not sent (XWP NOT CLAIMED).
+- META kinds 4 (indexes) and 5 (types) answer `0A000` (contract S, 9a).
+- Acceptance items 2 (timed parallel slow SELECTs) and 3 (crash isolation) are not
+  automated (contract S, 9b).
+- Index upkeep finding: on a Cascade database, COMMIT's index upkeep does not find
+  CDX tags whose names are shortened from long field names, so no tag is maintained,
+  with no message. Until that is fixed a Cascade database stays `read_only` in the
+  server (contract S, 9d).
+- The unreleased timeout/CANCEL work has not bumped the version yet
+  (`src/sqld/RELEASE_NOTES.md`).
+
+### 8. References
+
+- Contracts: `docs/contracts/X64BASE_SQLD_SERVER_V1.md` (server, as-built 9a-9h),
+  `docs/contracts/X64BASE_XWP_V1.md` (protocol 1.3, CC BY 4.0 text),
+  `docs/contracts/X64BASE_XWP_V1_VECTORS.txt` (golden frames),
+  `docs/maintenance/X64BASE_JDBC_DRIVER_SCOPING_V1.md` (rulings J-a..J-p).
+- Server and codec: `src/sqld/`, `include/xwp/`.
+- Tests: `src/tools/sqld_smoke.cpp`, `src/tools/xwp_vectors_test.cpp`,
+  `tools/jdbc/xwp_vectors.py`.
+- Operations: `start_sqld.ps1`, `start_sqld.sh`, `tools/sqld/`.
+- Client: `cascade_app.run.ps1`, `dottalkpp/data/systems/cascade_erp/app/Start-CascadeApp.ps1`,
+  `gui/uidef/uidef_data.hpp`, `gui/uidef/uidef_data_server.cpp`,
+  `gui/uidef/uidef_sql_literal.hpp`.
+- History: `git log --oneline -- src/sqld include/xwp`.
+<!-- MAN:END id=dev-47 -->
+
+<!-- MAN:BEGIN id=dev-48 gen=authored src=docs/manuals/developer/dev/dev-48-cascade-sample-app.md -->
+## DEV-48 The Cascade ERP Sample App
+
+```yaml
+page_id: DEV-48
+title: "The Cascade ERP Sample App"
+status: DRAFT
+review: PENDING
+anchor: ANCHOR-CASCADE-SAMPLE-APP
+last_verified: 2026-12-17
+evidence_classes: [SOURCE, RUNTIME]
+lane: AIF-120
+related_lanes: [AIF-105, AIF-196, AIF-201]
+related_chapters: [DEV-12, DEV-22, DEV-46, DEV-47]
+summary: "A desktop app generated from one UIDEF document: browse the Cascade ERP database, drill from a row to its children, stage edits, add and delete rows, locally or through a server."
+```
+
+`cascade_app` is a desktop application over the Cascade Precision Mfg ERP
+sample database. Nobody hand-wrote its screens: a Python author script writes a
+UIDEF document, the UIDEF generator turns that document into wxWidgets C++, and
+the grids take their headers, formats and widths from DESCRIBE over captions
+stored on Cascade itself. It runs in two modes: local (the app opens the tables
+in-process) and client (the app opens nothing and talks to `x64base_sqld` over
+XWP). This chapter says what is built, how to run it, and what is not built yet.
+Every claim names the file it comes from.
+
+### 1. What it is and why it exists
+
+1. **A proof that the engine carries a real application.** Owner, 2026-12-16:
+   "can we rough out a sample app over our db?" ... "rough it out over cascade
+   erp" (`gui/uidef/author_cascade.py`, module docstring). The app exercises,
+   in one window, pieces that were otherwise proven one at a time: relations,
+   DESCRIBE display hints, the Workbench staged-edit path, COMMIT / ROLLBACK,
+   index upkeep on write, and the SQL server.
+2. **Phase 1 "Reach".** The ruled spec ("Cascade sample app: full spec
+   outline", 2026-12-17) asked for every Cascade table and view on screen first,
+   read-only except the grids that were already editable
+   (`gui/uidef/author_cascade.py`, docstring).
+3. **A seam, not a locked-in GUI.** Owner 2026-12-17: "we went from a client gui
+   to a locked in gui?" ... "definitely go client mode, I want a server someday
+   anyway" (`gui/uidef/uidef_data.hpp`, header comment). The generated screens
+   reach data only through one interface, so the same screens run in-process or
+   as a client (section 5).
+4. **It always works on a copy**, because Cascade's own files are also the
+   ODBC, Access and SQLite comparison data (owner ruling 2026-12-17;
+   `Start-CascadeApp.ps1`, header).
+
+### 2. The database underneath
+
+The system bundle lives in `dottalkpp/data/systems/cascade_erp/`; its layout is
+in that folder's `README.md`.
+
+| Part | What is there | Source |
+| --- | --- | --- |
+| Tables | 34 `CASCADE_*.dbf` table mirrors of the sealed SQLite V1 package | `dottalkpp/data/systems/cascade_erp/README.md` (dbf row); 43 files in `dbf/`, 9 of them views |
+| Views | 9 `CASCADE_v_*` materialized view snapshots (Open sales orders, AR aging, AP aging, Available stock, Reorder alert, Three-way match, Trial balance, Work order status, BOM explosion) | `gui/uidef/author_cascade.py` (`REPORTS`) |
+| Metadata | 172 generated JSON sidecars (`*.ddl/indexes/load/schema.copy.json`) | `dottalkpp/data/systems/cascade_erp/meta/` |
+| Indexes | 34 `*.cdx` physical indexes, built by `scripts/cascade_erp_build_indexes.dts` | `dottalkpp/data/systems/cascade_erp/indexes/` |
+| Relations | 58 declared relations in the schema copies; 48 of them are single-column, same-name, between two different tables | measured over `meta/CASCADE_*.schema.copy.json` with the same test `declared_relations()` applies |
+| Keys | each of the 34 tables declares its SQLite key as `"primary_key"`; the DBFs carry it as the x64 PRIMARY field flag; the 9 views have no key and stay read-only | `dottalkpp/data/systems/cascade_erp/README.md`, "Primary keys" |
+| Captions | 43 `CASCADE_*.display.json`, one per table and view: a caption and a display domain per field | `dottalkpp/data/systems/cascade_erp/display/` |
+| Domains | `CASCADE_ERP.domains.json`: MONEY, QTY, PCT, MEASURE, KEY, COUNT, FLAG, each with a format, alignment, width and help text | `dottalkpp/data/systems/cascade_erp/display/CASCADE_ERP.domains.json` |
+
+- The display JSON is generated by `tools/cascade_erp/generate_display.py`;
+  edit the generator, not the files. The stored catalogs the app actually reads,
+  `SYSDISPFLD` / `SYSDISPDOM` in `schemas/`, are written by
+  `scripts/cascade_erp_display.dts` and are NOT committed. Without them the
+  grids show field names, and the launcher warns so
+  (`Start-CascadeApp.ps1`).
+- The relations the app draws come from Cascade's own DDL schema copies
+  (`meta/CASCADE_*.schema.copy.json`), not from SQLite and not from the
+  `.ddl.json` sidecars, which once carried `"relations": []` (a DDL EMIT
+  SIDECARS defect, fixed separately in commit 5e267c2ba;
+  `gui/uidef/author_cascade.py`, comment at `META_DIR`).
+- A key field cannot be edited: keys are minted at APPEND
+  (`dottalkpp/data/systems/cascade_erp/README.md`). A data copy made before
+  keys were declared has none; run `scripts/cascade_erp_keys.dts` against it or
+  let the launcher make a fresh copy.
+
+### 3. How to run it
+
+#### 3a. Build
+
+On Windows, `gui/uidef/build_workbench.py` configures `build/uidef-native`, then
+`cmake --build build\uidef-native --config Release --target cascade_app`
+(`dottalkpp/data/systems/cascade_erp/README.md`; the launcher prints the same
+two steps when it finds no exe). On Linux, a root build with the Workbench on
+and LMDB indexes:
+
+    cmake -S . -B build-wb -DDOTTALK_BUILD_UIDEF_WORKBENCH=ON -DDOTTALK_INDEX_MODE=LMDB
+    cmake --build build-wb --target dottalkpp cascade_app
+
+(`dottalkpp/data/systems/cascade_erp/app/start_cascade_app.sh`, header.)
+
+#### 3b. Launch
+
+| Platform | Entry point |
+| --- | --- |
+| Windows | `.\cascade_app.run.ps1` at the repo root, a thin wrapper that passes every parameter to `dottalkpp/data/systems/cascade_erp/app/Start-CascadeApp.ps1` |
+| Linux | `dottalkpp/data/systems/cascade_erp/app/start_cascade_app.sh [--reset]` |
+
+Windows parameters (`cascade_app.run.ps1`, `entry:` line):
+`[-Reset] [-NoIndexBuild] [-Exe <path>] [-Server host:port/db [-Member <member.key>]]`.
+Without `-Exe` the launcher picks the newest `cascade_app.exe` under any
+`build*` folder. The portal lists it as `launcher.cascade_app`
+(`labtalk/registries/portal.yaml`).
+
+#### 3c. Local mode (the default)
+
+From `Start-CascadeApp.ps1`:
+
+1. **First run (or `-Reset`)** copies `dbf/*`, `indexes/*.cdx` and `schemas/`
+   into `app/data/` (gitignored). `-Reset` MOVES the old copy aside to
+   `app/data.old-<stamp>`; nothing is deleted.
+2. **Every run** gives a table that has a CDX but no LMDB environment one, built
+   from the copy's current rows with `BUILDLMDB YES QUIET` through
+   `datarun.ps1`, so edits made in the app are kept. `-NoIndexBuild` skips this.
+   The log goes to `app/data/index_build.log`.
+3. The app starts with its working directory in the copy and these variables:
+   `UIDEF_DATA_ROOT` (the house data root, so INIT runs `dottalkpp.ini` and
+   `init.ini` the way the shell does), `UIDEF_DBF_ROOT` (the copy's `dbf/`) and
+   `UIDEF_LMDB_ROOT` (the copy). Console output goes to `app/data/logs/`.
+
+#### 3d. Client mode (`-Server`)
+
+    .\cascade_app.run.ps1 -Server 127.0.0.1:8766/cascade
+
+From `Start-CascadeApp.ps1` and `docs/contracts/X64BASE_SQLD_SERVER_V1.md`
+section 9b:
+
+- `-Server` must be `host:port/database`; the database is a key in the server's
+  config, never a client path.
+- `-Member` names who logs in (default `member.ai.cascadeapp`, which needs the
+  `data.sql.read` grant). The token is read from the file `USER TOKEN` writes,
+  `%LOCALAPPDATA%\x64base\bbs\tokens\<member>.token`; it never goes on a command
+  line. With no token file the launcher stops and prints the four CLI lines the
+  owner runs (`USER ADD`, `USER GRANT data.sql.read`, `USER TOKEN`, `USER SAVE`).
+- The app makes no engine, opens no table and touches no data copy; logs go
+  to `app/client/logs/`.
+- Editing over the server needs the database configured `read_write` and the
+  member to hold `data.sql.write`; otherwise the app connects read-only
+  (section 9c gates).
+
+### 4. What the screens do
+
+#### 4a. Layout: 43 objects on 8 pages
+
+The document (`gui/uidef/author_cascade.py`, `main()`) is one form ("Cascade
+Precision Mfg", origin 1280 x 760 px) holding a pageset of eight pages: seven
+modules (Sales and receivables, Purchasing and payables, Inventory, Production,
+Quality, People, Finance) plus Reports. Each module page holds a tab per master
+table; a master's children sit as tabs below it. Reports has one tab per view.
+Every one of the 34 tables appears on some tab, and the 9 views are on Reports
+(commit 373397740; `dottalkpp/data/systems/cascade_erp/README.md`).
+
+Children are tabs because side-by-side wxListCtrl grids overlapped (measured
+2026-12-17). Row limits: master 100, child 50, report 200 (`RowLimit`).
+
+#### 4b. Grids read DESCRIBE
+
+The document never says how wide a column is or what it is called. Each grid
+binds `alias.*`; captions, formats, widths, alignment and which columns are
+hidden are the database's, read through DESCRIBE (AIF-201). In client mode the
+same hints come from XWP META kind 6, 22 columns, read by the same reader
+DESCRIBE, the GUI and the ODBC driver use (contract section 9b). `alias.*`
+was chosen because BINDING is C(64) and a list of Cascade's long field names
+was cut silently (measured 2026-12-16, docstring).
+
+#### 4c. Drill-down from relations
+
+Click a master row and every child tab follows it (owner 2026-12-16: "when you
+click on an order it should show the line items of that order ... et al"). The
+36 master-to-child links in `MODULES` are all declared same-name relations,
+written into the document's SOURCE as `Relation = parent -> child ON field`.
+`check_reach()` refuses to write a document with a table on no tab, or a child
+its master does not declare. The remaining 10 of the 58 relations (different
+field names, self-relations) are phase 2 (`gui/uidef/author_cascade.py`,
+comment at `MODULES`). In client mode a drill-down `FOR FIELD = value` becomes a
+`WHERE`; any other FOR is refused on the status bar (contract section 9b).
+
+#### 4d. Status bar
+
+A status bar shows rows, limit, order, root, recno and status
+(`Shows` in `main()`). It follows the visible sub-tab (commit 40d3e0094).
+Over the server, "status" is row N / M of the result (contract section 9b).
+
+#### 4e. Staged edits
+
+Customers, Sales orders and Items are editable (`EDITABLE` in
+`author_cascade.py`); every other grid is read-only. Double-click a cell (or
+F2) to stage a value; **Commit edits** and **Roll back** are the engine's COMMIT
+and ROLLBACK (`dottalkpp/data/systems/cascade_erp/README.md`).
+
+- Local mode uses the Workbench's staged-edit path (commit 276d0ae40).
+- Client mode: the first edit turns autocommit off and sends
+  `UPDATE <table> SET <field> = <literal> WHERE <key> = <value>`; the status bar
+  shows `[N staged, not committed]`; one connection is one transaction across
+  all grids (contract section 9c).
+- Edits are optimistic in both modes: if someone changed the value first, the
+  app says what it was and what it is now, and stages nothing (contract
+  section 9f; `RELEASE_NOTES.md`).
+- The key field, keyless tables and a read-only database are refused with a
+  sentence (contract section 9c).
+
+#### 4f. Add row and Delete row
+
+From contract section 9f and `RELEASE_NOTES.md`, both modes:
+
+- **Add row...** opens a form with one box per field the grid shows (never the
+  key; B, T and G fields left out). It writes at once, because a row's key is
+  minted only when it is written; the minted key selects the new row. It is
+  refused while edits are staged, against a keyless table, a read-only
+  database, and a server older than XWP 1.3.
+- **Delete row** (button or the Delete key) names the row in a confirmation
+  and is staged like an edit: Commit edits removes it, Roll back keeps it.
+- In-process, Delete takes the Workbench's own delete route and Add row runs
+  the same `SQLSEL INSERT` the server runs (DQ-0057, commit d13874f9e). The
+  literal rules both modes use are in `gui/uidef/uidef_sql_literal.hpp`.
+- There is no Refresh button: grids re-read after every edit, refusal, commit,
+  roll back, add and delete, and whenever a tab change brings them on screen.
+
+#### 4g. Start time
+
+The app once read every grid on every tab before the window opened (322
+requests in 17 s on the owner's machine, over the server). It now reads only
+the grids on screen, a tab's grids when it is first shown, and display hints
+once per table. Cloud, over the server: 5 requests and 0.8 s, was 192 and
+9.9 s (`RELEASE_NOTES.md`, "Unreleased"; commit f692002cd).
+
+### 5. How it is built
+
+1. **Author.** `gui/uidef/author_cascade.py` writes the UIDEF document
+   `CASCADEAPP` (a DBF + FPT pair): a DOC record whose SOURCE names each alias,
+   table and relation, then OBJ records of KIND form, pageset, page, grid and
+   statusbar. It ends by printing `uidef.validate()` conformance findings.
+2. **Generate.** `gui/uidef/CMakeLists.txt` runs the author script, then
+   `uidef_wx.py ... --stream --edit` writes `CASCADEAPP_edit_ui.cpp` (stream
+   grids that read DESCRIBE since commit b29a0b386).
+3. **Link.** Target `cascade_app` (WIN32) = the generated file + `wx_host.cpp`
+   + `uidef_data_local.cpp` + `uidef_data_server.cpp`, compiled with
+   `UIDEF_HOST_IN_TREE=1` and `UIDEF_WITH_SERVER=1`, linked to the Workbench
+   session code and the CLI runtime, with the house x64base icon. The
+   standalone `uidef_wx_demo` build of the same document stays read-only and
+   says so (`dottalkpp/data/systems/cascade_erp/README.md`).
+
+**The data seam.** `gui/uidef/uidef_data.hpp` is "the ONLY way a generated wx
+frontend reaches data". A `Provider` hands out `Cursor`s (page of rows, filter,
+order, status, field value) and answers DESCRIBE, staged edits, row add and
+delete, relation counts and tree lines, then the exit messages `detach`,
+`close_all`, `shutdown`. Every call takes and returns plain values (TupleRow,
+FieldDescription, strings), so a socket can carry it. Two providers:
+
+| Provider | File | Chosen when |
+| --- | --- | --- |
+| In-process | `gui/uidef/uidef_data_local.cpp` | default; `wx_host.cpp` owns the engine |
+| Client over XWP | `gui/uidef/uidef_data_server.cpp` | `UIDEF_SERVER=host:port/db` is set |
+
+Measured after the seam landed: 0 engine calls in the generated CASCADEAPP,
+where 299 lines had named engine objects before
+(`docs/maintenance/AIF120_HOST_CONTRACT_V1.md`; commit ef1360834). Still
+compile-time coupled: `cli/field_display.hpp` includes `xbase.hpp` (same
+source).
+
+### 6. Versioning and release notes
+
+- The app has its own version, separate from the engine's. It is set once in
+  `gui/uidef/CMakeLists.txt` (`CASCADE_APP_VERSION`, `CASCADE_APP_MATURITY` on
+  the `cascade_app` target) and rendered by
+  `dottalk::version::release_label_of`, the rule behind the engine's
+  "beta 1.e". 1.0.0 with maturity alpha reads "alpha 1.a" (commit 59e9a37dd;
+  contract section 9g).
+- It shows in the window title ("Cascade Precision Mfg - alpha 1.a") and the
+  console log, with the engine version and commit (`gui/uidef/wx_host.cpp`).
+  In client mode the log also names the server's version from its greeting.
+- Release notes: `dottalkpp/data/systems/cascade_erp/app/RELEASE_NOTES.md`.
+  alpha 1.a (1.0.0), 2026-12-17, is the first versioned build; the faster start
+  is listed as Unreleased (version not bumped yet). The server keeps its own
+  notes in `src/sqld/RELEASE_NOTES.md`.
+
+### 7. Proofs and tests
+
+| Proof | What it shows | Source |
+| --- | --- | --- |
+| `check_reach()` | refuses a layout with a table on no tab or an undeclared child | `gui/uidef/author_cascade.py` |
+| `sqld_smoke` | the server side the app depends on: display hints (kind 6), writes by key, minted keys returned, the app's optimistic predicates and literals | `src/tools/sqld_smoke.cpp`; contract sections 9b, 9c, 9f, 9g |
+| Cloud runs (Linux, g++ 13, Xvfb) | client mode shows the same captions, formats and drill-downs as local; edit, commit, roll back; key cell refused; add, delete, refusal when changed | contract sections 9b, 9c, 9f |
+| In-process run (Linux, Xvfb) | Add row -> key, Delete + Commit flags the row deleted, a CLI `REPLACE` from another process appears on tab switch | contract section 9f |
+| Status-bar check (Xvfb, xdotool) | AR invoices -> Reports -> back names the right area | commit 40d3e0094 |
+| Index upkeep | the app keeps each table's CDX current on every write | `dottalkpp/data/systems/cascade_erp/README.md` (PR 352, spec INDEX_UPKEEP) |
+
+The cloud runs are Linux and the contract marks them "Windows not run"; the
+start figure of 322 requests in 17 s is from the owner's machine
+(`RELEASE_NOTES.md`).
+
+### 8. What is NOT built yet
+
+- The 10 relations that are not single-column same-name links (different field
+  names, self-relations) are not drawn; they are phase 2
+  (`gui/uidef/author_cascade.py`).
+- Only Customers, Sales orders and Items are editable; every other grid is
+  read-only, and the 9 views have no key and stay read-only.
+- Over the server, a drill-down filter other than `FIELD = value` is refused
+  (contract section 9b).
+- Optimistic checks skip B, M, T and G cells (contract section 9f).
+- CDX/LMDB upkeep of an app INSERT/DELETE on a real Cascade copy was not
+  measured in the cloud (contract section 9f, NOT CLAIMED).
+- The display catalogs (`schemas/SYSDISP*.dbf`) are not committed; a fresh
+  clone must run `scripts/cascade_erp_display.dts` before the grids show
+  captions.
+- `FieldDescription` still pulls in `xbase.hpp` (AIF120 host contract).
+
+### 9. References
+
+- Launch: `cascade_app.run.ps1`; `dottalkpp/data/systems/cascade_erp/app/`
+  (`Start-CascadeApp.ps1`, `start_cascade_app.sh`, `RELEASE_NOTES.md`).
+- Data: `dottalkpp/data/systems/cascade_erp/README.md`.
+- Build: `gui/uidef/author_cascade.py`, `uidef_data.hpp`, `uidef_data_local.cpp`,
+  `uidef_data_server.cpp`, `uidef_sql_literal.hpp`, `wx_host.cpp`, `CMakeLists.txt`.
+- Contracts: `docs/maintenance/AIF120_HOST_CONTRACT_V1.md` (the seam);
+  `docs/contracts/X64BASE_SQLD_SERVER_V1.md` 9b, 9c, 9f, 9g (client mode);
+  `docs/contracts/X64BASE_XWP_V1.md` (wire). Chapters: DEV-12, DEV-22, DEV-46, DEV-47.
+<!-- MAN:END id=dev-48 -->
+
+<!-- MAN:BEGIN id=dev-49 gen=authored src=docs/manuals/developer/dev/dev-49-odbc-client.md -->
+## DEV-49 The ODBC Command: Reading Other Databases
+
+```yaml
+page_id: DEV-49
+title: "The ODBC Command: Reading Other Databases"
+status: DRAFT
+review: PENDING
+anchor: ANCHOR-ODBC-CLIENT
+last_verified: 2026-12-17
+evidence_classes: [SOURCE, CONTRACT]
+lane: odbc_client
+related_lanes: [AIF-205, AIF-177]
+related_chapters: [DEV-37, DEV-42, DEV-28, DEV-24]
+summary: "The ODBC command reads other databases such as SQLite, Access or SQL Server, read-only, and lands their tables as ordinary x64 tables, with saved connections and an import history."
+```
+
+The ODBC command makes dottalkpp an ODBC *client*. Design and rulings:
+`docs/maintenance/X64BASE_ODBC_CLIENT_SCOPING_V1.md` (lane AIF-205); usage
+contract in `src/cli/cmd_odbc.cpp`, status `experimental`.
+
+### 1. What it is: client, not driver
+
+Two ODBC pieces point in opposite directions: "the driver is the door into
+x64base; the client is the door out" (scoping doc).
+
+- The **x64base ODBC driver** (AIF-177) lets other programs -- Access, Excel,
+  DBeaver, SQL Server -- read and write x64base tables. Its internals are
+  DEV-37; its user pages are `docs/manuals/user/odbc.md` and
+  `docs/manuals/user/odbc-capability-matrix.md`.
+- The **ODBC command** (this chapter) is the reverse: dottalkpp opens any ODBC
+  data source (SQL Server, Access, Excel, SQLite, a DSN, or the x64base driver
+  itself as a loopback test) and only ever reads it.
+
+Code layout (scoping doc section 14): the command and gates in
+`src/cli/cmd_odbc.cpp`; a portable adapter (`include/odbc_client/odbc_client.hpp`,
+`src/odbc_client/odbc_client_text.cpp`: connection strings, read-only scanner,
+type map); `src/odbc_client/odbc_client_live.cpp`, the only file that includes
+sql.h; the catalog in `src/cli/odbc_catalog.{hpp,cpp}`. The build switch
+`DOTTALK_WITH_ODBC_CLIENT` (default ON, `cmake/X64baseOdbcClient.cmake`) links
+odbc32 + advapi32 on Windows and unixODBC elsewhere; a build without a driver
+manager still builds and the command says which piece is missing. No change
+was made to `src/xbase`.
+
+### 2. Commands and syntax
+
+From the `@dottalk.usage` block in `src/cli/cmd_odbc.cpp`, verbatim:
+
+```
+ODBC USAGE
+ODBC STATUS
+ODBC DRIVERS
+ODBC DSNS
+ODBC CONNECT <alias> DSN <dsn> [<KEY>=<value> ...] [CRED <target>] [AUTH ENTRA] [SAVE]
+ODBC CONNECT <alias> DRIVER <driver> [<KEY>=<value> ...] [CRED <target>] [AUTH ENTRA] [SAVE]
+ODBC CONNECT <alias>
+ODBC FORGET <alias>
+ODBC DISCONNECT <alias>
+ODBC DISCONNECT ALL
+ODBC TABLES <alias> [[<schema>.]<pattern>]
+ODBC COLUMNS <alias> [<schema>.]<table>
+ODBC QUERY <alias> [LIMIT <n>] <select statement>
+ODBC SCHEMA <alias> <table> TO <schema.json> [OVERWRITE]
+ODBC SCHEMA <alias> TO <schema.json> [OVERWRITE] QUERY <select statement>
+ODBC IMPORT <alias> <table> TO <x64 table> [SCHEMA <schema.json>] [OVERWRITE] [LIMIT <n>]
+ODBC IMPORT <alias> TO <x64 table> [SCHEMA <schema.json>] [OVERWRITE] [LIMIT <n>] QUERY <select statement>
+ODBC IMPORT <alias> <table> TO <open table> APPEND [LIMIT <n>]
+ODBC IMPORT <alias> TO <open table> APPEND [LIMIT <n>] QUERY <select statement>
+ODBC CRED SET <target> USER <user name>
+ODBC CRED CLEAR <target>
+ODBC CRED LIST
+```
+
+Examples from the same block:
+
+```
+ODBC CONNECT chin DRIVER SQLite3 DATABASE=data/chinook.sqlite
+ODBC COLUMNS chin Invoice
+ODBC QUERY chin LIMIT 5 SELECT InvoiceId, Total FROM Invoice ORDER BY Total DESC
+ODBC IMPORT chin Invoice TO INVOICE
+ODBC IMPORT chin TO BIGINV QUERY SELECT InvoiceId, Total FROM Invoice WHERE Total > 15
+ODBC CRED SET pgdemo USER reporter
+ODBC CONNECT pg DSN PostgresDemo CRED pgdemo
+```
+
+Rules worth knowing (usage notes and scoping doc sections 14-15):
+
+- Aliases: a letter, then letters, digits or `_`, at most 30.
+- `LIMIT <n>` comes BEFORE the statement, because a trailing LIMIT belongs to
+  the SQL of SQLite, MySQL and PostgreSQL. QUERY prints 20 rows by default, at
+  most 1000, and says when more were waiting. NULL prints as `.NULL.`; binary
+  columns print as 0x hex.
+- `QUERY <select ...>` is always LAST on SCHEMA and IMPORT lines: the rest of
+  the line is the statement, so its quotes and words need no escaping.
+- COLUMNS shows, per column, the x64 field it would land as (or "refused").
+- 64-bit dottalkpp sees only 64-bit drivers (Access/Excel need 64-bit ACE).
+
+### 3. Type mapping and what IMPORT writes
+
+Ruling OC-d: the driver's map run backwards. As built in `land_type()`
+(`src/odbc_client/odbc_client_text.cpp`):
+
+| ODBC source type | x64 field | Note in source |
+| --- | --- | --- |
+| CHAR, VARCHAR, WCHAR, WVARCHAR, size 1..254 | C(n) | wide types: ANSI code page; unencodable text refused |
+| the same, wider or unbounded; LONGVARCHAR, WLONGVARCHAR | M | UTF-8 memo |
+| BIT | L | |
+| TINYINT, SMALLINT | N(6,0) | |
+| INTEGER | I | |
+| BIGINT | N(20,0) | |
+| DECIMAL/NUMERIC(p,s) | N(p+1, or p+2 with decimals; s) | capped at N(20,s), each value checked on import; more than 20 digits refused |
+| MONEY, SMALLMONEY, CURRENCY (type name) | Y | |
+| DATETIMEOFFSET | T | offset converted to UTC |
+| REAL, FLOAT, DOUBLE | B | |
+| DATE | D | |
+| TIMESTAMP | T | whole seconds, taken as UTC (OC-f) |
+| TIME | C(8) | time of day as HH:MM:SS |
+| GUID | C(36) | |
+| BINARY, VARBINARY, LONGVARBINARY | W | reported, but refused when a schema is written (below) |
+| anything else | refused | names the ODBC type; CAST it in a QUERY |
+
+A declared `DECIMAL(p,s)` / `NUMERIC(p,s)` in the type name wins over the
+reported code, because SQLite's ODBC driver reports NUMERIC(10,2) as
+SQL_DOUBLE (measured on Chinook).
+
+**ODBC SCHEMA** writes a schema_json_v1 file, the same format DDL SCHEMA FROM
+SQLITE writes: each column's x64 field, `source_name` = the column name, NOT
+NULL or primary-key columns required and every other field nullable, and an
+`x-odbc` block (alias, DBMS, driver, the MASKED connection string, the source
+key, the source indexes as suggestions only, the source columns as reported).
+A column with no x64 field, or a binary column (the bytes-safe BLOB field is
+OI-094, not built), refuses the whole schema. A relative schema path goes
+under SCHEMAS. A QUERY schema is described from a one-row read.
+
+**ODBC IMPORT** never writes a second way (ruling OC-b, "land like
+IMPORTSQL"). Without APPEND it writes `<table>.schema.json` beside the table
+(or uses `SCHEMA <file>`), then runs `DDL CREATE DBF X64 <table> FROM` that
+file `[OVERWRITE] EMIT SIDECARS SEED ODBC <alias> ...`. The rows enter
+IMPORTSQL through a registered `FORMAT ODBC` reader (`importsql_ext`,
+`src/cli/cmd_importsql.hpp`) and pass the same gates as CSV, JSON and SQLite:
+every value typed for its field, all-or-nothing, the primary-key policy, memo
+store. Per the sources:
+a bare table name lands in the DBF path slot; `<table>.load.json` records the
+source (type ODBC, alias, table or query, DBMS, driver, masked connection
+string, network flag, rows; no sha256); a failed import removes the new table;
+the source primary key lands as an ordinary column and no source index is
+built; NULL into a field not declared NULL is stored blank and counted (ruling
+S-c); a timestamp with a fraction of a second is refused (house T rule); an
+empty source table lands empty. With APPEND the target is the table open in
+the current area (USE it first, so its indexes stay current), through
+`IMPORTSQL FILE ... FORMAT ODBC` with no schema step.
+
+### 4. Saved connections and import history
+
+Both tables are x64 tables in the current database's SCHEMAS folder, like
+SYSRULE / SYSRULEBIND, made on first use by the engine's own DDL: the
+schema_json_v1 text in `src/cli/odbc_catalog.cpp` is written as
+`<TABLE>.schema.json` and `DDL CREATE DBF X64 ... FROM` runs. Every write
+holds the table's FLOCK. Saved connections belong to the database, as Visual
+FoxPro named connections live in the DBC (scoping section 16).
+
+**SYSODBCSRC** -- saved connections:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| SRC_ID | N(10,0) | minted id |
+| ALIAS | C(30) | connection alias |
+| FORM | C(6) | DSN or DRIVER |
+| SRC_NAME | C(128) | the DSN or driver name |
+| KEYWORDS | M | non-secret KEY=value, one per line |
+| CRED_TGT | C(64) | credential-store target NAME, never the secret |
+| AUTH | C(10) | ENTRA or blank |
+| READ_ONLY | C(1) | T |
+| ACTIVE | C(1) | T live, F retired |
+| VER_AT | C(20) | UTC stamp |
+| BY_MEMBER | C(48) | who saved it |
+
+- `ODBC CONNECT <alias> ... SAVE` saves only after the connection opened. A
+  change retires the live row (ACTIVE F) and appends a new one; an identical
+  save writes nothing ("already saved, unchanged").
+- `ODBC CONNECT <alias>` alone reconnects from the live row through the same
+  gates, and re-checks every saved keyword as a typed one, so a row edited by
+  hand to carry PWD= or SAVEFILE= is refused.
+- `ODBC FORGET <alias>` retires the live row (kept, ACTIVE F); an open
+  connection stays open.
+
+**SYSODBCIMP** -- import history, append-only:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| IMP_ID | N(10,0) | minted id |
+| AT | C(20) | when |
+| BY_MEMBER | C(48) | who |
+| ALIAS | C(30) | connection alias |
+| SRC_TABLE | C(128) | source table; empty for a QUERY import |
+| QUERY | M | the SELECT, for a QUERY import |
+| TARGET | C(254) | the x64 table path |
+| MODE | C(6) | CREATE or APPEND |
+| ROWS | N(12,0) | rows landed (APPEND: rows added) |
+| COLS | N(5,0) | columns |
+| RESULT | C(8) | OK or REFUSED |
+| MESSAGE | C(254) | the line that explained a refusal |
+| LOAD_JSON | C(254) | the `<T>.load.json` path when one was written |
+
+One row is appended for every ODBC IMPORT that reached a live connection, OK
+or refused. An import refused before a connection exists (unknown alias, a
+gate) is not recorded. Read both tables with USE, LIST and SQLSEL; there is no
+second viewer.
+
+### 5. Safety
+
+**Read-only, enforced twice (ruling OC-c).** CONNECT asks the driver for a
+read-only connection (`SQL_ATTR_ACCESS_MODE`, a hint many drivers ignore).
+Then the adapter's own scanner -- SQLsel exports no statement tokenizer --
+accepts only one SELECT, WITH ... SELECT or VALUES statement. It understands
+quoted strings, `"..."`, `[...]`, backquotes and both comment forms, and
+refuses a second statement and any data-changing word outside quotes (INSERT,
+UPDATE, DELETE, MERGE, INTO, CREATE, ALTER, DROP, TRUNCATE, EXEC, CALL, SET,
+LOCK, PRAGMA and the rest of the list in the source). So SELECT ... INTO and
+FOR UPDATE are refused too; a column literally named like one of those words
+must be quoted.
+
+**Credentials (ruling OC-e).** A password is never typed on the command
+line. A KEY=value whose key is PWD, or contains PASSWORD, SECRET or TOKEN, is
+refused, and so are SAVEFILE and FILEDSN (a File DSN can hold a password in
+plain text). `ODBC CRED SET <target> USER <name>` takes the user name on the
+line and reads the password with the no-echo prompt, so a script cannot run
+it. On Windows it is a Credential Manager generic credential named
+`x64base odbc <target>` (visible in Control Panel or `cmdkey /list`); elsewhere
+a mode-0600 file under `~/.local/share/x64base/odbc/creds` (or
+`$X64BASE_ODBC_STATE/creds`). CONNECT ... CRED reads it into memory and wipes
+it after use; connection strings are always shown with every secret as `***`.
+Prefer no password: `Trusted_Connection=Yes` for SQL Server, none for
+Access, Excel and SQLite files. `AUTH ENTRA` adds
+`Authentication=ActiveDirectoryInteractive` so Microsoft's SQL Server driver
+does the Entra sign-in itself; leave out CRED with it.
+
+**Gates.** Every verb except USAGE, STATUS and CRED LIST needs the
+`host.shell` permission (owner exempt, AI members refused unless granted) and
+`DOTTALK_ALLOW_HOST_COMMANDS=1`, because a driver is foreign code loaded into
+the process. CONNECT also needs `DOTTALK_ALLOW_NETWORK=1` unless the driver is
+one known to read local files (SQLite, Microsoft Access/Excel/Text/dBASE/
+Visual FoxPro/Paradox, x64base). A DSN does not say where its server is, so
+every other driver counts as network (fail-safe).
+
+**Risk block**, as `src/cli/cmd_odbc.cpp` states it:
+
+```
+loads_external_code: CONNECT (the ODBC driver named by DRIVER or the DSN)
+network_access: CONNECT and later verbs, for server drivers
+reads_remote_data: TABLES COLUMNS QUERY
+writes_os_credential_store: CRED SET CRED CLEAR
+writes_catalog: CONNECT ... SAVE and FORGET write SYSODBCSRC; every IMPORT that reached a connection appends SYSODBCIMP (both in SCHEMAS)
+mutates_table_data: IMPORT creates (or with APPEND grows) an x64 table; the ODBC source is never written
+personal_data: whatever the queried database holds; printed, never stored
+```
+
+Caution: `personal_data` says "never stored", yet IMPORT, by the line above
+it, stores source rows in a local x64 table. The contract has not been
+reconciled on this point.
+
+**Two engines in one process** (loopback through the x64base driver): measured
+on Linux, each engine copy treats the other's locks as foreign (scoping 14).
+
+### 6. Proofs and tests
+
+- **ctest `dottalkpp_odbc_client_test`** (`src/tests/test_odbc_client.cpp`):
+  portable checks always; live checks on a copy of the tracked Chinook.db when
+  a driver manager and a SQLite ODBC driver are present, else SKIPPED -- never
+  a fake pass. It accepts "SQLite3" (unixODBC) or "SQLite3 ODBC Driver" (the
+  Windows installer), commit c2b4e42b1. Cloud: 50 checks at C0, 57 at C1.
+- **`REGRESSION RUN ODBC_CLIENT`** (`dottalkpp/data/scripts/odbc_client_regression.dts`,
+  explicit-run): PASS at C1 and again after the catalog tables.
+- **Two roads agree** (C1): Chinook Invoice via SEED SQLITE and via ODBC
+  IMPORT gave byte-identical `EXPORT ... CSV` files.
+- Proof runs in `labtalk/proofs/runs/`: `20261215_aif205_c0_cloud.txt`,
+  `20261216_aif205_c1_cloud.txt`, `20261216_aif205_catalog_cloud.txt`. All on
+  cloud Ubuntu 24.04, unixODBC 2.3.12, SQLite ODBC 0.99991 -- not MSVC.
+
+### 7. Open rulings and what is NOT built
+
+All twelve rulings OC-a..OC-l were approved 2026-12-15 as recommended. What
+landed, by commit: C0 read-only command (f2d84372c), C1 SCHEMA / IMPORT
+(26f832e56), SYSODBCSRC / SYSODBCIMP (14afab42e). Not built or not proven:
+
+- **C2** SQL Server (Trusted_Connection) on Windows; **C3** Linux/WSL build
+  check, Excel sheets as tables; **C4** AUTH ENTRA against Azure SQL (no such
+  source exists today).
+- **Writes** (`ODBC EXEC`, `ODBC EXPORT`): a separate scoping doc (OC-c).
+- **`TZ LOCAL` on IMPORT** (OC-f) is ruled but absent from the usage contract.
+- **Binary columns**: refused until the BLOB field (OI-094).
+- Not proven in the cloud, left for the Windows host check: the MSVC build,
+  the Credential Manager round trip, Access (ACE) and Excel drivers, SQL
+  Server, and loopback through the installed Windows x64base driver.
+
+### 8. References
+
+- `docs/maintenance/X64BASE_ODBC_CLIENT_SCOPING_V1.md` -- design, rulings, as built (sections 14-16).
+- Source: `src/cli/cmd_odbc.cpp`, `src/cli/odbc_catalog.{hpp,cpp}`, `src/odbc_client/`,
+  `src/cli/cmd_importsql.hpp` (`importsql_ext`), `src/tests/test_odbc_client.cpp`.
+- The other direction: `docs/manuals/user/odbc.md` (user) and DEV-37 (internals).
+<!-- MAN:END id=dev-49 -->
+
+<!-- MAN:BEGIN id=dev-50 gen=authored src=docs/manuals/developer/dev/dev-50-coordination.md -->
+## DEV-50 Coordination: Queues, Landing and Upkeep
+
+```yaml
+page_id: DEV-50
+title: "Coordination: Queues, Landing and Upkeep"
+status: DRAFT
+review: PENDING
+anchor: ANCHOR-COORDINATION
+last_verified: 2026-12-17
+evidence_classes: [SOURCE, PROCESS]
+lane: AIF-050
+related_lanes: [AIF-082, AIF-096, AIF-193, AIF-195, AIF-208]
+related_chapters: [DEV-39, DEV-40]
+summary: "How several AI agents and one owner share one repository: a dev queue picks the next job, pull requests land it in order, a lease lock takes turns, and scheduled passes keep it tidy."
+```
+
+"Coordination" is the house name for the way several agents (Claude threads,
+Codex, Copilot, Grok) and the owner share one repository. This chapter
+condenses it for a developer. It does not replace the maintained documents;
+each section points at the one that owns the rules, and where this page and
+that document disagree, the document wins. The front door for the whole
+workflow is `docs/maintenance/COORDINATION_WORKFLOW_V1.md`.
+
+### 1. Why: many sessions, one tree, one owner
+
+A chat cannot remember itself; the project does. The two Coordination manuals
+build on that model (`COORDINATION_ONTOLOGY_TWO_ATOMS_V1.md`, AIF-096): the
+*chat* acts and forgets, the *project* records and does nothing on its own, so
+every identity and state fact lives as a file under `coordination/`, and a
+session's first move is to read those files.
+
+| Path under `coordination/` | Meaning | Lifetime |
+| --- | --- | --- |
+| `aif/AIF-NNN.claim` | lane number allocation | durable (tracked) |
+| `lineage/<run>.yaml` | birth record of a run | durable (tracked) |
+| `active_sessions/<run>.yaml` | presence and heartbeat | transient (gitignored) |
+| `quips/<run>/*.quip` | one ephemeral note per file | transient (gitignored) |
+| `locks/*` | advisory file locks | transient (gitignored) |
+
+The tool is `tools/coordination/session_coordinator.py` (stdlib only):
+`wake`, `claim-aif`, `checkin`, `checkout`, `status`, `lock` / `unlock`,
+`quip send` / `quip read`. Two invariants a developer must not regress
+(`COORDINATION_DEVELOPER_MANUAL_V1.md` section 5):
+
+- **Allocation is atomic and monotonic.** `claim-aif` creates the claim file
+  with `O_CREAT|O_EXCL` and takes max+1, never a gap. Grep is never an
+  allocator.
+- **Report effects, not intentions.** `quip read --ack` prints `acked N of M`;
+  `checkout` says so when it cannot remove a presence file.
+
+The flow the rest of this chapter walks, from `COORDINATION_WORKFLOW_V1.md`
+section 2:
+
+```
+claim -> worktree -> work -> conch -> lane branch + PR -> PR queue -> merge -> sync -> promote
+  |                                                        ^
+  +--------------------------- dev queue ------------------+
+                   upkeep passes watch every step
+```
+
+### 2. The dev queue: what to work on next
+
+Source: `docs/maintenance/COORDINATION_DEV_QUEUE_V1.md` (AIF-208, rulings
+DQ-a..DQ-h); code `tools/git/dev_queue.py`; wrapper `.\Dev-Queue.ps1`.
+
+- **The truth is a git file**, `coordination/DEV_QUEUE.csv`, edited only by
+  pull request (DQ-a). An item is one deliverable step that ends in a PR, id
+  `DQ-0001`, never reused (DQ-b). Lanes stay in the intake queue; each item
+  names its lane.
+- **A second source is read in place**: `coordination/OPEN_ITEMS.md` (DQ-c).
+  Every OI row is an item of kind `open_item`, priority P3; a NEXT LOOK date
+  that has not arrived means WAIT.
+
+The CSV columns: `ITEM, TITLE, KIND, LANE, PRIORITY, SIZE, DEADLINE, STATUS,
+OWNER, DEPENDS, NEEDS_RULING, RAISED, SOURCE, NOTE`.
+
+| Column | Values (from the dev-queue doc) |
+| --- | --- |
+| KIND | feature / fix / chore / doc / test / check |
+| PRIORITY | P1 / P2 / P3, set by the owner |
+| SIZE | S / M / L |
+| STATUS | open / doing / parked / done / dropped; done and dropped leave the queue; doing needs an OWNER |
+| DEPENDS | `DQ-nnnn`, `#N` (a PR), `AIF-nnn` (every live item of that lane), `OI-nnn` |
+| NEEDS_RULING | blank, or the ruling it waits for (makes it BLOCKED) |
+
+**Order** (DQ-f): dependencies first, then priority P1-P3, then the oldest
+RAISED date, then the id. **States** printed by the tool: READY (pick it up),
+DOING, WAIT, BLOCKED (needs a ruling, a dropped or unknown dependency, or a
+cycle), PARKED. `--agent codex` shows only SIZE S items with no DEADLINE,
+because time-sensitive work never goes to Codex.
+
+**Linking a PR to an item** (DQ-g): a PR body line `Item: DQ-n`, written by
+`tools/git/New-LanePR.ps1 -Item`. An open PR makes the item DOING; a merge
+takes it out as done and prints a NOTE to set STATUS done in the CSV.
+
+**The ledger.** Every run is recorded in the house queue ledger, three x64
+tables shared by both queues and keyed by a QUEUE column (`dev` or `pr`):
+`SYSQRUN` (one row per run), `SYSQITEM` (one row per open item per run) and
+`SYSQDONE` (one row per item that left the queue, with IN_ORDER yes/no). The
+seed is `dottalkpp/data/scripts/metadata/SYSQ_SEED_v1.dts`; the append-only
+log CSVs are machine-local and gitignored. The shared method lives in
+`tools/git/queue_core.py`, split out of `pr_queue.py` (step Q0), so every
+queue is ordered and recorded the same way.
+
+### 3. Landing by pull request, and the PR queue
+
+Source: `docs/maintenance/AI_LANE_BRANCH_PR_WORKFLOW_V1.md` (AIF-082, rulings
+P1-P8).
+
+**The rule.** Every AI lane works on its own branch, `<agent>/<lane>`, in its
+own linked worktree cut from `origin/development`, and opens a pull request
+into `development`. The owner reviews and merges on GitHub; the merge is the
+per-action approval. GitHub rulesets refuse every other way of moving
+`development` (no bypass, the owner included, P3). Merge commits only (P4);
+lane branches are deleted after merge (P7). Reserved names the guard refuses:
+`main`, `development`, `codex/work`, `promote/*`, `promotion/*`.
+
+On the house Windows host, `tools/git/New-LanePR.ps1` does the landing: it
+takes the conch, creates the lane worktree, copies only the named files,
+commits (the hooks run the role guard and `prepush_gate.py`), builds the gate
+table, pushes and opens the PR. Always dry-run first (`-DryRun`), then the
+same line without it. A cloud thread clones `development` itself and opens its
+PR with `gh`; it never runs mutating git over the shared mount.
+
+**The PR queue** orders the owner's merges of PRs that are already open
+(`.\PR-Queue.ps1` -> `tools/git/pr_queue.py`). It only reads GitHub (`gh api`
+GET) and never merges, edits or comments. Order, in priority:
+
+1. **Stacked PRs** -- a PR whose base is another open PR's head waits for it.
+2. **Declared dependencies** -- a line `Depends-on: #291` in the PR body,
+   written by `New-LanePR.ps1 -DependsOn`.
+3. **Shared files** -- two open PRs changing the same path are flagged.
+4. **Otherwise oldest first.**
+
+States: READY, WAIT, BLOCKED (draft, conflict, red checks, a dependency closed
+unmerged, or a cycle). **Every agent that opens a PR writes a `Depends-on: #N`
+line for each open PR its change needs merged first**: a stacked base is found
+anyway, a dependency on a sibling PR's file is not.
+
+Since step Q4 of the dev queue the PR queue records into the same `SYSQ*`
+tables with QUEUE = `pr` (its old `SYSPRQ*` tables are retired). GitHub stays
+the source of truth; the tables are a history, never an input to the order.
+(Not the conch's QUEUE: that orders who may write now; this orders merges.)
+
+### 4. The conch: one landing at a time
+
+Source: `docs/maintenance/X64BASE_CONCH_LEASE_LOCK_SCOPING_V1.md` (AIF-195,
+rulings C-a..C-o); `AI_PORTAL.md`, section "The Conch". The name is credited
+to William Golding, *Lord of the Flies* (1954).
+
+The conch is a lease, "checked out like a library book, from one librarian":
+the BBS daemon `dottalk_bbsd` is the only authority (C-d). It is a coarse,
+advisory, turn-taking lock **above** git's own `.git/index.lock`, which stays.
+It guards a whole landing (worktree add, commit, stash, merge, push), not
+editing; git's lock covers only one write, so another session could slip a
+`git add` between them.
+
+| Point | Ruling |
+| --- | --- |
+| Granularity | one conch per repository, registered keys (`git:ccode`, `git:x64base-staging`, `git:x64base-site`, `git:dottalkpp-lean`); hierarchical keys with `PARENT_KEY` reserved for later (C-a, C-b) |
+| Lease | TTL default 15 min, min 30 s, max 60 min; renew at one third of TTL (C-c) |
+| Queue | FIFO; waiters keep alive every 60 s; 60 s pickup window on release (C-f) |
+| Permission | `conch.take` for AI and service members that write git; `conch.break` owner only (C-i) |
+| Daemon down | scripts warn, log a fallback row, continue under the local rule; `-RequireConch` stops instead (C-j) |
+| Fencing | `Assert-GitReady` re-checks the lease right before commit and push (C-m) |
+
+State lives in x64 tables in the BBS store. The code
+(`src/bbs/conch_lease.cpp`) names them `SYSCONKEY`, `SYSCONCH`, `SYSCONQ`,
+`SYSCONLOG`, as does the workflow front door; the scoping doc's ruling C-h
+spells them `SYSCONCHKEY` ... `SYSCONCHLOG`.
+
+**In practice:** `New-LanePR.ps1`, `.\Sync-Development.ps1` and
+`.\Sync-SetAside.ps1` take and release it for you. Set your member first
+(`$env:X64BASE_CONCH_MEMBER`), or they default to the old shared member. By
+hand, at the dot prompt: `CONCH STATUS`, `CONCH TAKE git:ccode TTL 600 ::
+<reason>`, `CONCH RELEASE git:ccode`; `CONCH USAGE` lists the rest
+(`src/cli/cmd_conch.cpp`).
+
+### 5. Connected projects
+
+Source: `docs/maintenance/CONNECTED_PROJECTS_PLAYBOOK_V1.md`; skill `xconnect`.
+
+The playbook is the one page every project connected to the tree reads first.
+It answers four questions -- who am I on the BBS, how do I hold the conch, how
+do I post, how do I commit -- and indexes the rules rather than restating
+them. The common area has three layers: the rules (the playbook and the docs
+it links), the `xconnect` skill (a short copy that points back), and
+`board.worklog` on the BBS (live news: hand-offs, ACKs, landing notices).
+Project memory is private to one project, so it is never the common area.
+
+- **One BBS member per project**: `member.ai.claude.<project id>`. The old
+  shared `member.ai.claude.cowork` stays for legacy scripts, but a project
+  should not post as it, because the board cannot tell projects apart under
+  one name. Only the owner adds a member (`USER ADD`, `USER ORG BIND`,
+  `USER TOKEN`, `USER CAN bbs.post FOR ...`).
+- **Read the board** at session start, before stopping and about hourly:
+  `BBS READ board.worklog LAST 20`, and ACK anything addressed to you.
+- **Hand-offs** go on the board, not through the owner: subject
+  `HANDOFF <lane> -> <member>`, one short line, detail in the lane doc; the
+  receiver replies `ACK`.
+- **Commit** by pull request (section 3). Dev-queue items carry
+  `Item: DQ-nnnn`; dependent PRs carry `Depends-on: #N`.
+
+### 6. Scheduled passes: upkeep on a calendar
+
+Source: `docs/maintenance/AIF193_SCHEDULED_MAINTENANCE_PASSES_CONCEPT_V1.md`
+(AIF-193, rulings P-a..P-j); `tools/passes/README.md`; catalog
+`tools/passes/passes.csv`.
+
+"Like checking your oil every week and changing it every three months":
+
+| | CHECK (dipstick) | SERVICE (oil change) |
+| --- | --- | --- |
+| Cost | seconds to minutes | hours; an AI session or the owner |
+| Writes | run row, findings, report; never a tracked file | a branch and a PR; never `development` |
+| Verdict / output | OK, REVIEW, FAIL (also SKIPPED, MISSED) | a PR, OI rows, or a written "nothing to do" |
+
+Windows Task Scheduler stays the clock. CHECKs run in one daily task,
+`x64base Pass Runner`, each on its own cadence. Jobs that have their own task
+are not re-run: `PASS.WATCH` records their runs. SERVICE passes are started by
+a weekly Claude service run that picks one due pass; git is their ledger (the
+commit carries a `Pass: PASS.<ID>` line, and the pass counts as done once its
+PR is merged). `tools/passes/service_calendar.csv` gives each SERVICE pass a
+first-due Monday, two weeks apart, so they never come due together.
+
+The coordination passes, from `passes.csv` (all active):
+
+| Pass | Watches |
+| --- | --- |
+| `PASS.PRQUEUE` | PR queue: conflicts, red checks, stale or draft PRs, merges out of order |
+| `PASS.DEVQUEUE` | dev queue: lint, missing or circular dependencies, DOING with no PR (REVIEW 7 days, FAIL 14), rulings waiting (REVIEW 3 days) |
+| `PASS.WORKTREE` | uncommitted edits in the main checkout: stale, safe to clear, hook files |
+| `PASS.CLAIMS` | AIF claims with no queue row, branches with no PR, idle worktrees |
+| `PASS.OPENITEMS` | overdue NEXT LOOK rows in the open-items register |
+| `PASS.WATCH` | did every scheduled job run and succeed |
+
+Other active passes in the catalog include `PASS.TIER0`, `PASS.DOCS.LINKS`,
+`PASS.SCHEMA.CHECK`, `PASS.GLOSSARY.CHECK`, `PASS.MSG.CHECK`,
+`PASS.CONTRACT.CHECK`, `PASS.RECIPES.DAILY`, `PASS.RECIPES.WEEKLY`, and the
+SERVICE passes `PASS.MSG.SERVICE`, `PASS.GLOSSARY.SERVICE`,
+`PASS.CONTRACT.SERVICE`, `PASS.SCHEMA.SERVICE`, `PASS.MEMORY`,
+`PASS.CODE.SURVEY`. `PASS.HANDOFFS` (unacked hand-offs) is still `proposed`.
+Measure the catalog rather than trusting this list.
+
+Findings climb a ladder, lightest first: run row, daily report line, OI row
+(by PR), BBS post, owner email (FAIL only), PR. Never a direct push to
+`development`. **A dry run writes nothing anywhere** -- no run row, no queue
+ledger rows, no message (`run_passes.py`, `--dry-run`). Exit codes: 0 all OK,
+3 a REVIEW, 4 a FAIL, 2 the runner failed.
+
+**Adding automation** (`COORDINATION_WORKFLOW_V1.md` section 3): a new check
+is a row in `passes.csv` and code in `tools/passes/`, under the existing
+runner, never a new scheduled task; a new queue reuses `queue_core.py` and the
+`SYS*RUN` / `SYS*` / `SYS*DONE` ledger pattern; a new lock goes through the
+conch; a new step in the flow adds a row to the front door's table.
+
+### 7. The commands to run
+
+Every block stands alone (house rule). Run from the clone root, `<repo>`.
+
+What to work on next (dev queue):
+
+```powershell
+cd <repo>
+pwsh -NoProfile -File .\Dev-Queue.ps1 -Next
+pwsh -NoProfile -File .\Dev-Queue.ps1 -Agent codex
+pwsh -NoProfile -File .\Dev-Queue.ps1 -Mode lint
+```
+
+Modes are `show` (default), `lint`, `rebuild`, `check`, `history`; switches
+include `-All`, `-Markdown`, `-Json`, `-NoRecord`, `-Offline`.
+
+Land a lane (dry run first, then without `-DryRun`):
+
+```powershell
+cd <repo>
+pwsh -NoProfile -File .\tools\git\New-LanePR.ps1 -Lane claude/aif-nnn-topic -Aif AIF-nnn -Files docs/maintenance/X.md -MessageFile $env:TEMP\msg.txt -Item DQ-nnnn -DependsOn 291 -DryRun
+```
+
+Which PR to merge now, then sync (owner):
+
+```powershell
+cd <repo>
+pwsh -NoProfile -File .\PR-Queue.ps1 -Next
+.\Sync-Development.ps1
+```
+
+`-Mode history` reads SYSQDONE; `-Mode check` fails when a table disagrees
+with its CSV; `-Mode rebuild` rebuilds them. Passes:
+
+```powershell
+cd <repo>
+$py12 = Join-Path (git rev-parse --show-toplevel) '.venv312\Scripts\python.exe'
+& $py12 .\tools\passes\run_passes.py due
+& $py12 .\tools\passes\run_passes.py run --due --dry-run
+& $py12 .\tools\passes\run_passes.py status
+& $py12 .\tools\passes\run_passes.py service-due --ref origin/development
+```
+
+Session coordination: `python tools/coordination/session_coordinator.py status`
+(and `claim-aif --member --run --lane`, section 1). At the dot prompt:
+`BBS READ board.worklog LAST 20`, `CONCH STATUS`.
+
+### 8. References
+
+- `docs/maintenance/COORDINATION_WORKFLOW_V1.md` -- the front door; the flow table
+- `docs/maintenance/COORDINATION_OPERATOR_MANUAL_V1.md` -- how to use the session coordinator
+- `docs/maintenance/COORDINATION_DEVELOPER_MANUAL_V1.md` -- its internals, invariants, extension seams
+- `docs/maintenance/COORDINATION_DEV_QUEUE_V1.md` -- dev queue rulings DQ-a..DQ-h, steps Q0-Q4, tables
+- `docs/maintenance/AI_LANE_BRANCH_PR_WORKFLOW_V1.md` -- lane branches, rulings P1-P8, the PR queue
+- `docs/maintenance/X64BASE_CONCH_LEASE_LOCK_SCOPING_V1.md` -- the conch, rulings C-a..C-o
+- `docs/maintenance/CONNECTED_PROJECTS_PLAYBOOK_V1.md` -- one member per project; board, conch, post, commit
+- `docs/maintenance/AIF193_SCHEDULED_MAINTENANCE_PASSES_CONCEPT_V1.md` -- passes, rulings P-a..P-j
+- `docs/maintenance/AI_SESSION_COORDINATION_PROTOCOL_V1.md` -- the authoritative coordination doctrine
+- Code: `tools/coordination/`, `tools/git/` (`dev_queue.py`, `pr_queue.py`,
+  `queue_core.py`, `New-LanePR.ps1`), `tools/passes/`, `src/bbs/conch_lease.cpp`,
+  `src/cli/cmd_conch.cpp`. Data: `coordination/DEV_QUEUE.csv`,
+  `coordination/OPEN_ITEMS.md`, `labtalk/registries/dogfood_tables.csv`
+- Credit: merge queues (GitHub merge queue, Bors, Zuul); topological ordering
+  (Kahn, 1962); "conch" (William Golding, 1954).
+<!-- MAN:END id=dev-50 -->
+
+<!-- MAN:BEGIN id=dev-51 gen=authored src=docs/manuals/developer/dev/dev-51-describe.md -->
+## DEV-51 DESCRIBE and Self-Describing Objects
+
+```yaml
+page_id: DEV-51
+title: "DESCRIBE and Self-Describing Objects"
+status: DRAFT
+review: PENDING
+anchor: ANCHOR-DESCRIBE
+last_verified: 2026-12-17
+evidence_classes: [SOURCE, RUNTIME]
+lane: self_describing_objects
+related_lanes: [AIF-201, AIF-120]
+related_chapters: [DEV-46, DEV-22, DEV-24, DEV-29, DEV-37]
+summary: "DESCRIBE reports how each field of a table should be shown -- caption, format, width, hidden, help -- so the CLI, TUI, GUIs and ODBC clients all display it the same way."
+```
+
+How wide is this field, which way does it align, what is its caption, how is
+its value formatted, should it be shown at all? This page explains the one
+answer the engine now gives to those questions, where a database stores its
+own answers, the `DESCRIBE` command that reports them, and which surfaces read
+it. For the names of the screen parts themselves (grid, record view, status
+bar, tooltip) see DEV-46; this page does not repeat them.
+
+Design and rulings: `docs/maintenance/lanes/self_describing_objects/SELF_DESCRIBING_OBJECTS_DESCRIBE_SCOPING_V1.md`
+(rulings D-a..D-l) and `docs/maintenance/lanes/self_describing_objects/DESCRIBE_UNIFY_SCOPE_V1.md`
+(phase U, rulings U-a..U-h).
+
+### 1. The problem: every surface decided display on its own
+
+Before this lane, each surface that showed a field worked out its display on
+its own. The scoping doc (section 0) measured the copies:
+
+- LIST had its own width function (`src/cli/smartlist_output.cpp`), and its
+  projection path (`cmd_smartlist.cpp`) had a second copy that had already
+  drifted: the AIF-197 fix (a DateTime stored in 8 bytes displays 14; an
+  Integer stored in 4 displays 11) reached one path and not the other, so
+  `LIST <datetime field>` still cut the value to 8 characters
+  (`include/cli/field_display.hpp`, header comment).
+- The GUI snapshot (`gui_runtime_adapter.cpp`) sized columns from the stored
+  length; the TUI browsers in `src/tv` padded and clamped widths themselves.
+- The ODBC driver computed `SQL_DESC_DISPLAY_SIZE` itself; `SQL_DESC_LABEL`
+  was the column name and `SQLColumns` REMARKS was always empty.
+- `TRANSFORM()` returned its argument, so a display picture could not be
+  applied anywhere (`DESCRIBE_UNIFY_SCOPE_V1.md`, section 1).
+
+Nothing in the engine could answer "what is the caption, display width and
+format of this field?", so every renderer guessed or restated it. The answer:
+one description, reported by the engine, read by every surface -- N + M
+instead of N x M.
+
+### 2. The one answer: `cli::fielddisp`
+
+`include/cli/field_display.hpp` is header-only (so the GUI core can use it
+without linking the CLI) and holds the shared answer. Its two binding rules,
+from the contract:
+
+1. **Facts are not hints.** Name, type, length, decimals, nullable and primary
+   come from the table and nothing may override them (ruling D-d). Display
+   width, alignment, caption, format, hidden and help are hints that later
+   layers may replace.
+2. **Every hint says where it came from** (ruling D-e). The provenance string
+   is `derived:<rule>`, `default:<rule>`, `domain:<NAME>`, `stored`, or
+   `none` when nothing stated it. A renderer may trust `stored` and must treat
+   `derived` as a guess.
+
+Units are character cells, never pixels (ruling D-f); a renderer maps cells to
+pixels with its own font.
+
+The pieces:
+
+| piece | what it answers |
+| --- | --- |
+| `kContract` | the contract version, `describe_v1` |
+| `display_data_width(f)` | cells the value needs: T at least 14, I at least 11, otherwise the stored length |
+| `display_data_width_rule(f)` | the provenance for that width (`derived:length`, `derived:type_T_displays_14`, `derived:type_I_displays_11`) |
+| `display_width(a, field1)` | the value width widened for the six-cell `.NULL.` marker on a nullable field |
+| `is_numeric_type(t)` | N F I B Y align right, everything else left |
+| `FieldDescription` | one field: the facts, then each hint with its `_prov` |
+| `describe_field` / `describe_fields` | the derived description of one field, or of every field of an area |
+
+The header does NOT decide a surface's presentation policy: LIST's 24-character
+header cap and projection clamps stay with LIST, which calls
+`display_data_width()` for the part that is a fact.
+
+**Pictures:** `include/cli/picture.hpp` (`cli::picture`, phase U2) is the one
+formatter for `TRANSFORM()` pictures, used by `TRANSFORM()`,
+`RecordView::formatted()` and the catalog writer (which refuses a bad picture
+before storing it). It implements a stated subset of the VFP picture language
+and refuses the rest by name (ruling U-c): function codes `@! @Z @B @J @I @R @$`;
+template characters `9 # * . , X ! A N L` and literals. Refused: every other
+function code and the template characters `$` and `Y`.
+**Fit:** `include/cli/field_fit.hpp` (D3a) turns the descriptions into a
+character-screen layout, provenance `derived:fit_v1` (section 4).
+
+### 3. Stored display properties, authored in the DDL
+
+Phase D2 lets a database state its own hints (ruling D-c: per database, in
+x64 tables, authored in the DDL schema JSON; the x64 header is untouched).
+Contract: `include/cli/display_catalog.hpp`.
+
+Two tables in the database's `schemas/` folder, on the AIF-184 rule-catalog
+pattern (same database discovery, same supersede chain, same FLOCK):
+
+- `SYSDISPDOM` -- one row per display **domain**, a named set of hints defined
+  once and bound by many fields (ruling D-g).
+- `SYSDISPFLD` -- one row per `TABLE.FIELD`, optionally naming a domain, with
+  its own properties.
+
+The properties (`src/cli/schema_json_v1.schema.json`, `$defs/display_props`
+and `$defs/display_field`):
+
+| key | type and limit | meaning |
+| --- | --- | --- |
+| `caption` | string, max 64 | the label shown for the field |
+| `msgid` | string, max 64 | message-catalog key for a translated caption (ruling D-h; DEV-29) |
+| `format` | string, max 64 | a `TRANSFORM()` picture, checked against the `cli::picture` subset |
+| `align` | `left`, `right`, `center` | alignment |
+| `width` | integer 1..99999 | display width in cells |
+| `hidden` | boolean | leave the field out of grids |
+| `help` | string, max 254 | one line for a status bar or tooltip |
+| `domain` | string, max 32 (field only) | the domain this field binds |
+
+Any other key is refused by name. A field carries a `"display"` object; the
+schema carries a top-level `"domains"` array. From the regression fixture
+`dottalkpp/data/systems/describe_fixture/DSCDOM.schema.json`:
+
+```json
+"domains": [
+  { "name": "MONEY", "format": "999,999.99", "align": "right", "width": 10, "help": "An amount in dollars" }
+],
+"fields": [
+  { "name": "PRICE", "type": "N", "length": 8, "decimals": 2,
+    "display": { "domain": "MONEY", "caption": "Price" } },
+  { "name": "SECRET", "type": "C", "length": 10,
+    "display": { "hidden": true } }
+]
+```
+
+**Layering**, lowest to highest: derived (D1) < domain < the field's own row.
+A blank cell inherits. Each property a layer supplies is tagged `domain:<NAME>`
+or `stored`. Facts are never touched.
+
+**Databases and inheritance** follow AIF-184: a field's row comes from the
+table's own (nearest) database; a domain it names is looked up nearest first up
+the database chain, so a child database may use or shadow a parent's domain.
+
+**Writing** the catalog:
+
+```text
+DDL CREATE DBF X64 <table.dbf> FROM <schema.json>
+DDL DISPLAY FROM <schema.json> TO <table.dbf>
+DDL VALIDATE <schema.json> USING <contract.schema.json>
+```
+
+`DDL CREATE DBF` writes the display rows after creating the table; `DDL
+DISPLAY` writes them for a table that already exists; `DDL VALIDATE` checks the
+display blocks with the writer's own rules, no table needed. History is a
+supersede chain: a change retires the live row (`ACTIVE = F`) and appends a new
+one; writing what is already live writes nothing. A schema with one bad
+property is refused whole, with nothing stored.
+
+**Reading** the catalog: phase U3 split the reader
+(`include/cli/display_catalog_read.hpp`, `src/cli/display_catalog_read.cpp`)
+from the writer (`src/cli/display_catalog.cpp`), so the GUI core and the ODBC
+driver link only the reader plus `rule_catalog.cpp` -- no identity, no table
+fence, no JSON (ruling U-f). `load()` reads one database's catalog;
+`overlay()` lays the stored layers over a derived `FieldDescription`.
+
+### 4. The command: DESCRIBE
+
+Syntax, from `src/cli/cmd_describe.cpp` (usage block and `DESCRIBE USAGE`):
+
+```text
+DESCRIBE
+DESCRIBE <alias>
+DESCRIBE [<alias>] AS JSON
+DESCRIBE [<alias>] AS TEXT
+DESCRIBE [<alias>] AS TABLE <out.dbf>
+DESCRIBE [<alias>] FIT <cols>x<rows> [AS JSON]
+DESCRIBE AGENT <name> [AS JSON]
+DESCRIBE USAGE
+```
+
+With no alias it describes the current area. Status: experimental; it
+mutates no table data.
+
+- **AS TEXT** (the default) prints one row per field: the facts, then width,
+  alignment and caption, with bracketed notes for a domain, format, help or
+  hidden, a `hints from:` line listing every provenance used, and which
+  database the stored properties came from.
+- **AS JSON** prints the `describe_v1` document, keys in contract order.
+- **AS TABLE `<out.dbf>`** writes one X64 row per field, with provenance
+  columns. A relative path lands under TMP; it never overwrites.
+- **FIT `<cols>x<rows>`** (D3a) adds how the fields lay out on a character
+  screen of that size, in TEXT or JSON only (refused with AS TABLE). Grid:
+  chrome 3 lines (header, divider, status), hidden fields skipped, column width
+  = max(display width, caption), capped at the screen and flagged cut,
+  one-cell gap, packed in field order onto pages of columns. Record form:
+  chrome 2 lines, label = widest caption, `" : "`, value = rest of the line,
+  two-up when the widest value fits in half the line. It reads no rows. The
+  size must be 20..1000 columns by 5..500 rows.
+- **AGENT** describes an agent object's contract; it belongs to another lane
+  (AIF-204) and shares only the verb.
+- Refused by name, not yet built: `FUNCTION`, `EXPR`, `ORDER`, `WORKSPACE`,
+  `SQLSEL` objects (phase D4).
+
+Example, the DESCRIBE_STORED fixture after `DDL CREATE` (expected block DSS-T2,
+graded exactly in `src/cli/cmd_regression.cpp`):
+
+```text
+DESCRIBE DSCDOM  (describe_v1)
+kind: table  file: DSCDOM.dbf  records: 0  fields: 4
+#  FIELD   TYPE   LEN DEC  NULL  KEY      WIDTH  ALIGN  CAPTION
+1  ID      N        6   0  no    -            6  right  ID
+2  NAME    C       20   0  no    -           20  left   Customer name
+3  PRICE   N        8   2  no    -           10  right  Price  [domain=MONEY format=999,999.99 help]
+4  SECRET  C       10   0  no    -           10  left   SECRET  [hidden]
+hints from: derived:length derived:type_numeric default:name derived:type_text stored domain:MONEY
+stored display properties: 3 field(s) from database describe_fixture
+```
+
+PRICE is N(8,2), but its width is 10 because the MONEY domain says so; the
+fact (length 8) is unchanged. The same verb exists in Oracle, MySQL, DuckDB,
+Snowflake, Spark and Db2 and in ISO SQL dynamic SQL; those report facts only.
+The display hints are this engine's addition.
+
+### 5. Who reads it now
+
+Each step landed as its own PR (`git log --oneline --grep=AIF-201`).
+
+| surface | what it takes from the description | step |
+| --- | --- | --- |
+| LIST, both paths | the value width, from `cli::fielddisp` | D1 |
+| FIELDS, STRUCT, DBAREA | their facts from `describe_fields`; text byte-identical (ruling U-a) | U1 |
+| `FIELDS CAPTIONS` | an opt-in column with the stored caption, `-` where none | extra |
+| `TRANSFORM()` | real pictures through `cli::picture` | U2 |
+| GUI snapshot (`src/gui/core`) | stored caption, width, align, msgid, format, hidden, help; formatted display values | U4 |
+| ODBC `SQLColumns` | REMARKS = stored help (ODBC 0.3.6) | U5a |
+| ODBC result labels | `SQL_DESC_LABEL` = stored caption for a result column that copies a field under its own name; NAME unchanged (ODBC 0.3.8) | U5b |
+| TUI BROWSETV, RECORDVIEW, RECORD windows; wx browse grid and record view | caption as header or label, format, hidden left out of browse grids, help as a wx tooltip | U6 |
+| TUI browse grid | column widths from `fit()` | D3b |
+| house GUI (ArcticTalk Workbench, `gui/uidef`) | captions, formats, hidden, align, widths; grid and record view sized with FIT | D3 |
+| Cascade ERP sample app | captions and display domains on every table and view; its UIDEF stream grids read DESCRIBE | D5a |
+
+What does NOT change: **LIST, SMARTLIST and DISPLAY stay raw** (ruling U-b:
+field names as headers, stored data -- the VFP split); **FIELDMGR SHOW is
+engine core and untouched** (ruling U-g); the TV edit window keeps raw values
+because it edits the stored value. A table with no stored hints renders as
+before.
+
+### 6. Proofs
+
+Regression specs, all in the `kRegressionSpecs` list of
+`src/cli/cmd_regression.cpp`, scripts under `dottalkpp/data/scripts/`. All are
+explicit-run until soaked:
+
+| spec | script | what it grades |
+| --- | --- | --- |
+| `DESCRIBE` | `describe_regression.dts` | D1: TEXT exact (T displays 14, I 11, nullable widens to `.NULL.`, PRIMARY), the JSON document parsed and compared whole, five refusals, LIST shows a DateTime whole |
+| `DESCRIBE_STORED` | `describe_stored_regression.dts` | D2: DDL CREATE stores rows; stored caption and `domain:MONEY` hints; JSON provenance; DDL DISPLAY re-run writes nothing; a child database resolves the parent's domain; a misspelled key refused; AS TABLE; DDL VALIDATE; FIELDS CAPTIONS |
+| `DESCRIBE_FIT` | `describe_fit_regression.dts` | D3a: FIT 80x25 and 132x43 exact, the JSON fit block, FIT 1000x8, six refusals |
+| `FIELD_REPORTS` | `field_reports_regression.dts` | U1: FIELDS, STRUCT and DBAREA text graded raw, byte for byte |
+| `TRANSFORM_PICTURE` | `transform_picture_regression.dts` | U2: number and text pictures, refusals |
+
+Fixtures `dottalkpp/data/systems/describe_fixture` (with `child/`) and
+`describe_fit_fixture` are erased at both ends of a run. Run one from the clone
+root with `./datarun.ps1 -CommandLines 'REGRESSION RUN DESCRIBE_STORED'`.
+
+Outside the registry: the ctests `odbc_result_labels` (U5b) and
+`uidef_describe_test` (`gui/uidef/workbench_describe_test.cpp`). Cloud proof
+transcripts for D1, D2, U1-U4, U5a and U6 are in `labtalk/proofs/runs/`
+(`20261214_aif201_describe_*_cloud.txt`).
+
+### 7. Open rulings and what is NOT done
+
+Not built (each needs an owner go):
+
+- **D4** -- non-table objects (`EXPR`, `FUNCTION`, `ORDER`, `WORKSPACE`,
+  SQLSEL views; SYSFUNC argument and result types). Refused by name today.
+- **D5 in full** -- UIDEF inheriting from DESCRIBE, a default form for a table
+  with no UIDEF. Only the Cascade sample app (D5a) reads DESCRIBE so far.
+- **`LOCALE <id>`** is in the scoping doc's proposed syntax, not the command;
+  **lookups** (ruling D-i, hint only) are in the proposed answer shape, not the
+  stored properties.
+
+Recorded open items:
+
+- The FIELDS header is fixed text and does not follow its name-column width.
+  `FIELD_REPORTS` records it as is, not endorsed; fixing it is a separate owner
+  decision.
+- Two contract copies differ: `src/cli/schema_json_v1.schema.json` (the one
+  `DDL VALIDATE` accepts, with the display properties) and
+  `src/schemas/spec/schema_json_v1.schema.json` (older, none).
+- The catalog writer restates the supersede template of
+  `rule_catalog_write.cpp`; a shared helper is owed.
+- Cascade: an ODBC regression and an Access re-check of the new labels and
+  REMARKS were owed on the Windows host when the captions landed.
+- FIT: wide glyphs count one cell; dates display at their stored length, as
+  LIST does (`DESCRIBE_FIT`, NOT CLAIMED).
+- UIDEF findings from D5a, not fixed: `BINDING` is C(64) and cuts long column
+  lists in silence; SOURCE aliases must equal table basenames.
+
+Closed since the scoping doc was written: DBAREA now names T I Y B F from the
+house type registry (`FIELD_REPORTS`), and `SQL_DESC_BASE_COLUMN_NAME` names
+the field under an AS alias.
+
+### 8. References
+
+- Design and status: the two lane docs named at the top (section 0b of the
+  scoping doc is the build table).
+- Code: `src/cli/cmd_describe.cpp`, `include/cli/field_display.hpp`,
+  `include/cli/field_fit.hpp`, `include/cli/picture.hpp`,
+  `include/cli/display_catalog.hpp`, `src/cli/display_catalog.cpp`,
+  `include/cli/display_catalog_read.hpp`, `src/cli/display_catalog_read.cpp`,
+  `src/cli/cmd_ddl.cpp`, `src/cli/schema_json_v1.schema.json`.
+- Cascade: `tools/cascade_erp/generate_display.py`,
+  `dottalkpp/data/systems/cascade_erp/scripts/cascade_erp_display.dts`,
+  `gui/uidef/author_cascade.py`, `gui/uidef/uidef_wx.py`.
+- Chapters: DEV-46 (screen-part names), DEV-22 (UIDEF, the per-screen override
+  layer), DEV-24 (primary keys), DEV-29 (`msgid`), DEV-37 (ODBC driver).
+<!-- MAN:END id=dev-51 -->
 
 <!-- MAN:BEGIN id=spine-command-reference gen=manualgen build-command-reference-candidate src=HELP/META harvest -> command_reference_candidate.py -->
 ## Command Reference
@@ -23868,7 +25509,7 @@ if ($LASTEXITCODE -ne 0) { throw 'DDICT regression failed.' }
 Select-String -Path "$run\regression.log" -Pattern 'FIXTURES|PASS TOTAL|tests passed'
 ```
 
-The [native regression](https://github.com/deraldg/x64base/blob/1b945493f54de5fff4fd7c4eeb2811e2c4888848/src/tests/test_ddict_catalog_view.cpp) creates
+The [native regression](https://github.com/deraldg/x64base/blob/4b416fef06be80bf6bb6e1e93ec60abc6c91ba16/src/tests/test_ddict_catalog_view.cpp) creates
 disposable x64 DBFs with the engine's writer and native DTX memos. It checks a
 long physical filename, a different long logical table name, long field names
 sharing the first ten characters, wide values, both catalog families, qualified
@@ -23894,7 +25535,7 @@ Inspector exit 0 means its checks passed; 2 means review diagnostics; 1 means
 failure. This is a read-only inspection, not a repair. Presence and row counts
 do not establish freshness or valid references. The October 9 baseline found
 missing memo payloads, space-filled native memo links, and unresolved relation
-endpoints. See the [dated proof](https://github.com/deraldg/x64base/blob/1b945493f54de5fff4fd7c4eeb2811e2c4888848/docs/maintenance/reviews/DDICT_CATALOG_VIEW_IMPLEMENTATION_2026-10-09.md).
+endpoints. See the [dated proof](https://github.com/deraldg/x64base/blob/4b416fef06be80bf6bb6e1e93ec60abc6c91ba16/docs/maintenance/reviews/DDICT_CATALOG_VIEW_IMPLEMENTATION_2026-10-09.md).
 Re-measure these findings; do not bake those counts into a permanent test.
 
 ### 5. Report tables, fields and objects
@@ -24015,7 +25656,7 @@ uses its compiled registry. `--no-source` suppresses the ordinary fact harvest,
 not the seed export work. The source-root filter does not constrain SYSARGS or
 SYSFUNC. Validate SYSARGS with `validate_sysargs_candidate.py` and pass the
 SYSCMD candidate from the same invocation using `--syscmd-candidate`.
-Review the [metacollect runbook](https://github.com/deraldg/x64base/blob/1b945493f54de5fff4fd7c4eeb2811e2c4888848/docs/maintenance/lanes/full_stack_documentation/METACOLLECT_RUNBOOK_V1.md)
+Review the [metacollect runbook](https://github.com/deraldg/x64base/blob/4b416fef06be80bf6bb6e1e93ec60abc6c91ba16/docs/maintenance/lanes/full_stack_documentation/METACOLLECT_RUNBOOK_V1.md)
 before importing. SYSCMD/SYSFUNC/SYSARGS describe command/function/argument
 metadata; they do not populate DDICT object and evidence tables automatically.
 
@@ -24056,7 +25697,7 @@ manual does not rebuild MAN* tables or generated Word/PDF/publication bundles.
 
 There is no verified single end-to-end DDICT refresh command. The historical
 orchestrator can emit planned or blocked stages; those reports do not mean it
-rebuilt a catalog. Use the [tool guide](https://github.com/deraldg/x64base/blob/1b945493f54de5fff4fd7c4eeb2811e2c4888848/tools/datadict/README.md) to choose
+rebuilt a catalog. Use the [tool guide](https://github.com/deraldg/x64base/blob/4b416fef06be80bf6bb6e1e93ec60abc6c91ba16/tools/datadict/README.md) to choose
 the exact extractor, reconciliation or promotion stage needed for a specific
 source and destination.
 
@@ -24128,20 +25769,20 @@ validated dictionary candidate; it does not accept or publish either.
 The website candidate producer is
 `tools/fullstack_docs/build_ddict_website_candidate.py --out <new-directory>`.
 It reads the current dictionary pointer and produces internal candidates only.
-See the [feed contract](https://github.com/deraldg/x64base/blob/1b945493f54de5fff4fd7c4eeb2811e2c4888848/docs/datadict/contracts/DDICT_FEED_CONTRACT_V1.md) for identity, memo,
+See the [feed contract](https://github.com/deraldg/x64base/blob/4b416fef06be80bf6bb6e1e93ec60abc6c91ba16/docs/datadict/contracts/DDICT_FEED_CONTRACT_V1.md) for identity, memo,
 freshness and promotion rules. SYSARGS candidate v2 now uses
 `ARG:COMMAND:<owner>:<KEYWORD|PLACEHOLDER>:<name>`; existing live IDs are unchanged.
 
 ### Source and proof map
 
-- [DDICT command](https://github.com/deraldg/x64base/blob/1b945493f54de5fff4fd7c4eeb2811e2c4888848/src/cli/cmd_ddict.cpp), `cmd_DDICT` and report functions.
-- [Shared catalog view](https://github.com/deraldg/x64base/blob/1b945493f54de5fff4fd7c4eeb2811e2c4888848/src/datadict/ddict_catalog_view.cpp), schema and memo adapter.
-- [Collector entrypoint](https://github.com/deraldg/x64base/blob/1b945493f54de5fff4fd7c4eeb2811e2c4888848/src/tools/metacollect_main.cpp) and
-  [collector](https://github.com/deraldg/x64base/blob/1b945493f54de5fff4fd7c4eeb2811e2c4888848/src/meta/metacollect.cpp), flags and independent export scopes.
-- [CMDHELP](https://github.com/deraldg/x64base/blob/1b945493f54de5fff4fd7c4eeb2811e2c4888848/src/cli/cmdhelp.cpp) and
-  [CMDHELPCHK](https://github.com/deraldg/x64base/blob/1b945493f54de5fff4fd7c4eeb2811e2c4888848/src/cli/command_helpchk.cpp), candidate build and validation.
-- [MANUAL](https://github.com/deraldg/x64base/blob/1b945493f54de5fff4fd7c4eeb2811e2c4888848/src/cli/cmd_manual.cpp), runtime catalog reports.
-- [October 9 regression evidence](../../_fullstack_run3/docs/maintenance/reviews/DDICT_RECIPE_REGRESSION_2026-10-09.json).
+- [DDICT command](https://github.com/deraldg/x64base/blob/4b416fef06be80bf6bb6e1e93ec60abc6c91ba16/src/cli/cmd_ddict.cpp), `cmd_DDICT` and report functions.
+- [Shared catalog view](https://github.com/deraldg/x64base/blob/4b416fef06be80bf6bb6e1e93ec60abc6c91ba16/src/datadict/ddict_catalog_view.cpp), schema and memo adapter.
+- [Collector entrypoint](https://github.com/deraldg/x64base/blob/4b416fef06be80bf6bb6e1e93ec60abc6c91ba16/src/tools/metacollect_main.cpp) and
+  [collector](https://github.com/deraldg/x64base/blob/4b416fef06be80bf6bb6e1e93ec60abc6c91ba16/src/meta/metacollect.cpp), flags and independent export scopes.
+- [CMDHELP](https://github.com/deraldg/x64base/blob/4b416fef06be80bf6bb6e1e93ec60abc6c91ba16/src/cli/cmdhelp.cpp) and
+  [CMDHELPCHK](https://github.com/deraldg/x64base/blob/4b416fef06be80bf6bb6e1e93ec60abc6c91ba16/src/cli/command_helpchk.cpp), candidate build and validation.
+- [MANUAL](https://github.com/deraldg/x64base/blob/4b416fef06be80bf6bb6e1e93ec60abc6c91ba16/src/cli/cmd_manual.cpp), runtime catalog reports.
+- [October 9 regression evidence](../../../ccode.worktrees/claude-project-thread-txs7qe/docs/maintenance/reviews/DDICT_RECIPE_REGRESSION_2026-10-09.json).
 
 Commands are source-evidenced unless a linked proof records their execution.
 Candidate generation and live catalog promotion were not performed to write
@@ -24149,7 +25790,7 @@ this chapter. The regression runs native x64base against disposable fixtures.
 
 ### Figures
 
-![Database ecology schema catalog](../../_fullstack_run3/docs/manuals/assets/diagrams/rendered/database-ecology-schema-catalog-v1.svg)
+![Database ecology schema catalog](../../../ccode.worktrees/claude-project-thread-txs7qe/docs/manuals/assets/diagrams/rendered/database-ecology-schema-catalog-v1.svg)
 
 *Figure art-ddict-recipes.1 -- Database ecology schema catalog.* Source: `labtalk/diagrams/database_ecology_schema_catalog_v1.mmd` (mermaid). Proof: source-observed, review-needed. Matrix row `DIAG-DDECOLOGY-029`.
 <!-- MAN:END id=art-ddict-recipes -->
@@ -24544,6 +26185,7 @@ What a word means for a reader, with notes for students, users and developers.
 - [1. Establish a fresh evidence directory](#1-establish-a-fresh-evidence-directory)
 - [1. Log in](#1-log-in)
 - [1. Prerequisites](#1-prerequisites)
+- [1. The problem: every surface decided display on its own](#1-the-problem-every-surface-decided-display-on-its-own)
 - [1. The rule](#1-the-rule)
 - [1. The shape of the cost](#1-the-shape-of-the-cost)
 - [1. Two axes: container and engine](#1-two-axes-container-and-engine)
@@ -24551,8 +26193,12 @@ What a word means for a reader, with notes for students, users and developers.
 - [1. What a UIDEF document is](#1-what-a-uidef-document-is)
 - [1. What CNX is, in one paragraph](#1-what-cnx-is-in-one-paragraph)
 - [1. What it is](#1-what-it-is)
+- [1. What it is and why](#1-what-it-is-and-why)
+- [1. What it is and why it exists](#1-what-it-is-and-why-it-exists)
+- [1. What it is: client, not driver](#1-what-it-is-client-not-driver)
 - [1. What LabTalk is](#1-what-labtalk-is)
 - [1. Why this exists](#1-why-this-exists)
+- [1. Why: many sessions, one tree, one owner](#1-why-many-sessions-one-tree-one-owner)
 - [10. `SOURCE` -- relative to this document, always](#10-source----relative-to-this-document-always)
 - [10. Blanks, NULL, and memo fields](#10-blanks-null-and-memo-fields)
 - [10. Known gaps](#10-known-gaps)
@@ -24591,7 +26237,9 @@ What a word means for a reader, with notes for students, users and developers.
 - [2. Architecture](#2-architecture)
 - [2. Build the consumers and their regression](#2-build-the-consumers-and-their-regression)
 - [2. Build the module](#2-build-the-module)
+- [2. Commands and syntax](#2-commands-and-syntax)
 - [2. Hooks](#2-hooks)
+- [2. How to run it](#2-how-to-run-it)
 - [2. Installing it (development only)](#2-installing-it-development-only)
 - [2. List the boards](#2-list-the-boards)
 - [2. Read the sample database](#2-read-the-sample-database)
@@ -24600,7 +26248,10 @@ What a word means for a reader, with notes for students, users and developers.
 - [2. SET PARALLEL -- the knob you own](#2-set-parallel----the-knob-you-own)
 - [2. Tables, workspaces, and session state](#2-tables-workspaces-and-session-state)
 - [2. The boundary: LabTalk consumes, the engine is the authority](#2-the-boundary-labtalk-consumes-the-engine-is-the-authority)
+- [2. The database underneath](#2-the-database-underneath)
+- [2. The dev queue: what to work on next](#2-the-dev-queue-what-to-work-on-next)
 - [2. The index object](#2-the-index-object)
+- [2. The one answer: `cli::fielddisp`](#2-the-one-answer-clifielddisp)
 - [2. The screen, outside in](#2-the-screen-outside-in)
 - [2. The six supporting agent tools](#2-the-six-supporting-agent-tools)
 - [2. Where CNX sits among the index families](#2-where-cnx-sits-among-the-index-families)
@@ -24612,15 +26263,20 @@ What a word means for a reader, with notes for students, users and developers.
 - [3. Dogfood native x64base and check reporting does not write](#3-dogfood-native-x64base-and-check-reporting-does-not-write)
 - [3. Field reference](#3-field-reference)
 - [3. First session](#3-first-session)
+- [3. How to run it](#3-how-to-run-it)
 - [3. Inside the client area](#3-inside-the-client-area)
+- [3. Landing by pull request, and the PR queue](#3-landing-by-pull-request-and-the-pr-queue)
 - [3. Read a board](#3-read-a-board)
 - [3. Registries: the campus is described as data](#3-registries-the-campus-is-described-as-data)
 - [3. Security model](#3-security-model)
 - [3. SELECT grammar and typed expressions](#3-select-grammar-and-typed-expressions)
 - [3. Statement flow](#3-statement-flow)
+- [3. Stored display properties, authored in the DDL](#3-stored-display-properties-authored-in-the-ddl)
 - [3. The commit gate](#3-the-commit-gate)
 - [3. The container format](#3-the-container-format)
+- [3. The protocol](#3-the-protocol)
 - [3. The staging rebuild](#3-the-staging-rebuild)
+- [3. Type mapping and what IMPORT writes](#3-type-mapping-and-what-import-writes)
 - [3. What "registered" means: five surfaces](#3-what-registered-means-five-surfaces)
 - [3. Where the B+tree came from](#3-where-the-btree-came-from)
 - [4. A tag is a field, and how the order is derived](#4-a-tag-is-a-field-and-how-the-order-is-derived)
@@ -24628,15 +26284,20 @@ What a word means for a reader, with notes for students, users and developers.
 - [4. Joins](#4-joins)
 - [4. Post](#4-post)
 - [4. Reading every record](#4-reading-every-record)
+- [4. Reads and writes](#4-reads-and-writes)
 - [4. Requiredness has three values](#4-requiredness-has-three-values)
+- [4. Saved connections and import history](#4-saved-connections-and-import-history)
 - [4. Snapshot and inspect the maintained catalog](#4-snapshot-and-inspect-the-maintained-catalog)
 - [4. Supporting gate tools](#4-supporting-gate-tools)
 - [4. The B+tree in the IDX sort lab](#4-the-btree-in-the-idx-sort-lab)
 - [4. The CHAT bridge](#4-the-chat-bridge)
+- [4. The command: DESCRIBE](#4-the-command-describe)
+- [4. The conch: one landing at a time](#4-the-conch-one-landing-at-a-time)
 - [4. The exported surface](#4-the-exported-surface)
 - [4. The Python API](#4-the-python-api)
 - [4. The recall graph](#4-the-recall-graph)
 - [4. What runs on the campus today](#4-what-runs-on-the-campus-today)
+- [4. What the screens do](#4-what-the-screens-do)
 - [4. What you can write](#4-what-you-can-write)
 - [4. Why it was slow: three walls, told honestly](#4-why-it-was-slow-three-walls-told-honestly)
 - [4. Words that collide](#4-words-that-collide)
@@ -24644,9 +26305,11 @@ What a word means for a reader, with notes for students, users and developers.
 - [5. `KIND` -- the class vocabulary](#5-kind----the-class-vocabulary)
 - [5. Behaviour words](#5-behaviour-words)
 - [5. Closing](#5-closing)
+- [5. Connected projects](#5-connected-projects)
 - [5. Data and tables](#5-data-and-tables)
 - [5. DISTINCT and set operations](#5-distinct-and-set-operations)
 - [5. How free-text recall chooses a trigger](#5-how-free-text-recall-chooses-a-trigger)
+- [5. How it is built](#5-how-it-is-built)
 - [5. NET EGRESS](#5-net-egress)
 - [5. NULL and type rules](#5-null-and-type-rules)
 - [5. Practical habits](#5-practical-habits)
@@ -24655,10 +26318,13 @@ What a word means for a reader, with notes for students, users and developers.
 - [5. Realtime maintenance (XIDX-TXN-02 M1, 2026-07-31)](#5-realtime-maintenance-xidx-txn-02-m1-2026-07-31)
 - [5. Release packaging](#5-release-packaging)
 - [5. Report tables, fields and objects](#5-report-tables-fields-and-objects)
+- [5. Safety](#5-safety)
 - [5. Scheduled jobs](#5-scheduled-jobs)
 - [5. SET INDEXENGINE: the second CNX engine](#5-set-indexengine-the-second-cnx-engine)
+- [5. The client side](#5-the-client-side)
 - [5. The house schema (AIF-200)](#5-the-house-schema-aif-200)
 - [5. Values](#5-values)
+- [5. Who reads it now](#5-who-reads-it-now)
 - [6. `FLOW` -- geometry is INTENT](#6-flow----geometry-is-intent)
 - [6. Caveats](#6-caveats)
 - [6. Character-cell (TUI) words](#6-character-cell-tui-words)
@@ -24670,11 +26336,15 @@ What a word means for a reader, with notes for students, users and developers.
 - [6. Labs, lessons and cases](#6-labs-lessons-and-cases)
 - [6. Log out](#6-log-out)
 - [6. Persistence (XIDX-TXN-02 M2, 2026-08-01)](#6-persistence-xidx-txn-02-m2-2026-08-01)
+- [6. Proofs](#6-proofs)
+- [6. Proofs and tests](#6-proofs-and-tests)
 - [6. Python companions](#6-python-companions)
+- [6. Scheduled passes: upkeep on a calendar](#6-scheduled-passes-upkeep-on-a-calendar)
 - [6. Testing](#6-testing)
 - [6. The release procedure](#6-the-release-procedure)
 - [6. Transactions](#6-transactions)
 - [6. Verification](#6-verification)
+- [6. Versioning and release notes](#6-versioning-and-release-notes)
 - [6. Write mode](#6-write-mode)
 - [7. `PROPS` -- three closed vocabularies, one per `RECKIND`](#7-props----three-closed-vocabularies-one-per-reckind)
 - [7. Adding a skill](#7-adding-a-skill)
@@ -24682,8 +26352,11 @@ What a word means for a reader, with notes for students, users and developers.
 - [7. Known gaps and owed work](#7-known-gaps-and-owed-work)
 - [7. Making the tree win reads too](#7-making-the-tree-win-reads-too)
 - [7. ODBC releases](#7-odbc-releases)
+- [7. Open rulings and what is NOT built](#7-open-rulings-and-what-is-not-built)
+- [7. Open rulings and what is NOT done](#7-open-rulings-and-what-is-not-done)
 - [7. Other users at the same time](#7-other-users-at-the-same-time)
 - [7. Owed sections (recorded, not written)](#7-owed-sections-recorded-not-written)
+- [7. Proofs and tests](#7-proofs-and-tests)
 - [7. Runtime proof](#7-runtime-proof)
 - [7. Sources (credited; nothing copied)](#7-sources-credited-nothing-copied)
 - [7. Subqueries](#7-subqueries)
@@ -24691,7 +26364,9 @@ What a word means for a reader, with notes for students, users and developers.
 - [7. Testing and evidence](#7-testing-and-evidence)
 - [7. The CLI and SQL mode](#7-the-cli-and-sql-mode)
 - [7. The commands](#7-the-commands)
+- [7. The commands to run](#7-the-commands-to-run)
 - [7. Troubleshooting](#7-troubleshooting)
+- [7. What is NOT built yet](#7-what-is-not-built-yet)
 - [7. Where to read next](#7-where-to-read-next)
 - [8. `ORIGIN` -- quarantined, advisory, carrying its own unit](#8-origin----quarantined-advisory-carrying-its-own-unit)
 - [8. Gates touching promotion](#8-gates-touching-promotion)
@@ -24701,10 +26376,12 @@ What a word means for a reader, with notes for students, users and developers.
 - [8. INSERT, UPDATE, and DELETE](#8-insert-update-and-delete)
 - [8. Known gaps](#8-known-gaps)
 - [8. Known gaps and owed work](#8-known-gaps-and-owed-work)
+- [8. References](#8-references)
 - [8. SKIP and SET ORDER direction](#8-skip-and-set-order-direction)
 - [8. The 32-bit ceiling](#8-the-32-bit-ceiling)
 - [8. The ODBC seam](#8-the-odbc-seam)
 - [8. Verifying the registration](#8-verifying-the-registration)
+- [8. What is NOT built yet](#8-what-is-not-built-yet)
 - [8. Where to look](#8-where-to-look)
 - [9. `HANDLERS` -- references, never bodies](#9-handlers----references-never-bodies)
 - [9. Build a HELP candidate and validate it](#9-build-a-help-candidate-and-validate-it)
@@ -24713,6 +26390,7 @@ What a word means for a reader, with notes for students, users and developers.
 - [9. Known gaps](#9-known-gaps)
 - [9. Measuring](#9-measuring)
 - [9. One contract suite: INDEX_CONTRACT](#9-one-contract-suite-index_contract)
+- [9. References](#9-references)
 - [9. SEEK under a CNX order](#9-seek-under-a-cnx-order)
 - [9. Supported and refused surface](#9-supported-and-refused-surface)
 - [9. Testing and evidence](#9-testing-and-evidence)
@@ -24951,6 +26629,11 @@ What a word means for a reader, with notes for students, users and developers.
 - [DEV-44 LabTalk: the Campus Layer and the House Schema](#dev-44-labtalk-the-campus-layer-and-the-house-schema)
 - [DEV-45 Index Engines: SORTED, the B+tree, and the Index Object](#dev-45-index-engines-sorted-the-btree-and-the-index-object)
 - [DEV-46 UI Vocabulary: the Industry Names We Use](#dev-46-ui-vocabulary-the-industry-names-we-use)
+- [DEV-47 x64base_sqld and the XWP Wire Protocol](#dev-47-x64base_sqld-and-the-xwp-wire-protocol)
+- [DEV-48 The Cascade ERP Sample App](#dev-48-the-cascade-erp-sample-app)
+- [DEV-49 The ODBC Command: Reading Other Databases](#dev-49-the-odbc-command-reading-other-databases)
+- [DEV-50 Coordination: Queues, Landing and Upkeep](#dev-50-coordination-queues-landing-and-upkeep)
+- [DEV-51 DESCRIBE and Self-Describing Objects](#dev-51-describe-and-self-describing-objects)
 - [Diagrams](#diagrams)
 - [DIR](#dir)
 - [DIR (command)](#cmd-dir)
@@ -25537,7 +27220,7 @@ What a word means for a reader, with notes for students, users and developers.
 - [ZIP (command)](#cmd-zip)
 <!-- MAN:END id=bm-index -->
 
-<!-- MAN:APPEND id=bm-colophon at=2026-12-17T21:52:35Z -->
+<!-- MAN:APPEND id=bm-colophon at=2026-12-17T23:04:10Z -->
 ## Colophon — build provenance
 
 This manual assembled itself. The record below is emitted by the assembler
@@ -25547,11 +27230,11 @@ so the self-documentation claim is auditable end to end.
 | --- | --- |
 | Assembler | `manual-assembler/0.1.0 (MANUAL-ASSEMBLY M3)` |
 | Manifest | `tools/manualgen/manual_assembly_manifest.yaml` (dottalk.manual.assembly_manifest.v1) |
-| Parts assembled | 88 (of 88 declared) |
+| Parts assembled | 93 (of 93 declared) |
 | Greenfield parts generated | 7 |
-| Repository HEAD (context only) | `1b945493f` |
+| Repository HEAD (context only) | `4b416fef0` |
 | Python (build) | 3.12.10 (target 3.12) |
-| Build timestamp (UTC) | 2026-12-17T21:52:34Z |
+| Build timestamp (UTC) | 2026-12-17T23:04:09Z |
 | Machine | n/a — n/a |
 | Accepted reader baseline | `EA2E12A9D3E1` |
 <!-- MAN:END id=bm-colophon -->

@@ -29,6 +29,16 @@ This FAQ is organized by how the project is actually described on the site: prod
 > BPTREE) beyond the command catalog and the glossary, and the sys-table gap below
 > is still open.
 >
+> **Milestones of 2026-12-13 to 12-17, added 2026-12-17 (Pacific).** The
+> full-stack run 3 milestones gate listed the work merged since the last review and
+> checked each answer against it. **One answer was wrong:** "What interfaces exist
+> today?" called the ODBC driver Windows-only; it has built for Linux since
+> 2026-12-15. **Four were incomplete** (interfaces, GUI screens, CSV, DDL) and are
+> extended below. **Six questions are new:** the SQL server, the sample app, reading
+> other databases, DESCRIBE, table-name length and how the work is coordinated. Each
+> new answer links its developer-manual chapter; the dated record with the commits
+> behind it is [News](/news). Checked against development commit `4b416fef0` (2026-12-17).
+>
 > **Previous review, 2026-12-07 -- disposition `UPDATED`.** Every answer was re-read against the engine at
 > development commit `7139d8e1a` and the work since 2026-09-25. **One answer was
 > incomplete:** "What interfaces exist today?" left out the ODBC driver, which has
@@ -251,6 +261,25 @@ Yes, some command families call external apps, shell behavior, images, web URLs,
 
 See: [Command Catalog](/docs/dottalk/command-catalog), [Coding Standards](/docs/dev/coding-standards)
 
+### Can I read tables from other databases?
+
+Yes, since 2026-12-16. The `ODBC` command is the other direction from the ODBC
+driver: it reads another database such as SQLite, Access or SQL Server,
+read-only, lists its tables with `ODBC SCHEMA`, and `ODBC IMPORT` lands a table as
+an ordinary x64 table. Saved connections and the import history are kept in house
+tables.
+
+See: [DEV-49 The ODBC Command](/downloads/current/developer-manual-latest.html#dev-49-the-odbc-command-reading-other-databases), [ODBC driver](/products/odbc)
+
+### What is DESCRIBE?
+
+`DESCRIBE` answers once how each field is shown: caption, format, width, hidden and
+help text, stored in the table's DDL (2026-12-15). The CLI listings, the TUI and wx
+grids, the house GUI and ODBC clients all read it, so a field looks the same
+everywhere.
+
+See: [DEV-51 DESCRIBE and Self-Describing Objects](/downloads/current/developer-manual-latest.html#dev-51-describe-and-self-describing-objects)
+
 ### Are there education commands?
 
 Yes. The Laboratory Campus documentation tracks education-facing commands and lessons, including areas such as `ASCII`, `SHELLO`, `RETRO`, timed `IDX` labs, pre/post polling hooks, student code hooks, datasets, and proof transcripts.
@@ -338,11 +367,23 @@ See: [Indexing Rules](/docs/engine/indexing-rules), [CDX / LMDB Indexing](/docs/
 
 Yes, CSV import/export and DBF/CSV workflows are part of the documented command and DotScript surface. Those flows should be tied to command evidence and not described as a generic spreadsheet feature.
 
+Since 2026-12-16 the same paths also carry CSV with memo text, JSON and NDJSON rows,
+one SQLite table or view, GeoJSON, vCard 2.1 to 4.0 and GEDCOM records. An import
+refuses a text value longer than its field instead of cutting it short.
+
 See: [DotScript Language Guide](/docs/dottalk/dotscript-language-guide), [Command Catalog](/docs/dottalk/command-catalog)
 
 ### Does x64base support DDL?
 
 DDL is documented as a command family and should be tracked with command catalog evidence, data dictionary behavior, schema/proof artifacts, and any limits discovered by runtime tests.
+
+Since 2026-12-17 a schema declares its primary key and `CREATE` stamps it on the
+table; the [Schemas](/schemas) pages carry a measured catalog of every schema family.
+
+### How long can a table name be?
+
+At most 192 bytes. Since 2026-12-15 a longer name is refused with a message instead
+of failing later at the file system, and a regression spec grades the limit.
 
 See: [Command Catalog](/docs/dottalk/command-catalog), [Feature Crosswalk](/docs/engine/feature-crosswalk)
 
@@ -368,16 +409,41 @@ The documented interface surfaces include:
 
 - DotTalk++ CLI command shell.
 - Arctic TUI code-name surface.
-- DotTalk++ Workbench GUI and preview lanes.
+- DotTalk++ Workbench GUI and preview lanes; since 2026-12-15 the house GUI is
+  ArcticTalk Workbench, opened with the `WORKBENCH` command.
 - Python/Tk preview tools.
-- The ODBC driver, a Windows x64 pre-release that lets ordinary ODBC clients
-  read x64base tables, and write them when a data source is set to allow it
-  (read-only is the default).
+- The ODBC driver, a pre-release for Windows x64 and, since 2026-12-15, Linux
+  (unixODBC), that lets ordinary ODBC clients read x64base tables, and write them
+  when a data source is set to allow it (read-only is the default). (Corrected
+  2026-12-17: this answer called it Windows-only.)
+- `x64base_sqld`, a SQL server that answers over its own XWP wire protocol
+  (2026-12-17; see the next answer).
+- The Cascade ERP sample app, a desktop application generated from one UIDEF
+  document (2026-12-17).
 - Website documentation and product pages.
 
 Each surface should point back to runtime evidence when possible.
 
 See: [Parallel GUI/TUI](/docs/talk-family/parallel-gui-tui), [Runtime Evidence Gallery](/docs/labtalk/runtime-evidence), [ODBC driver](/products/odbc)
+
+### Is there a client/server mode?
+
+Yes, since 2026-12-17, as alpha 1.a. `x64base_sqld` serves SQL over XWP, a wire
+protocol of its own with golden test vectors: reads, writes by primary key, and
+server-minted keys for new rows. A statement timeout and `CANCEL` stop a running
+statement, and start, stop and status scripts register it as a service. The
+Cascade sample app is its first client.
+
+See: [DEV-47 x64base_sqld and the XWP Wire Protocol](/downloads/current/developer-manual-latest.html#dev-47-x64base_sqld-and-the-xwp-wire-protocol), [News](/news)
+
+### Is there a sample application built on the engine?
+
+Yes: the Cascade ERP sample app (2026-12-17). It is generated from one UIDEF
+document, browses the Cascade ERP database on eight pages, seven of them modules, drills from a
+row to its children, stages edits, and adds and deletes rows. It runs on the
+tables directly or as a client of `x64base_sqld`.
+
+See: [DEV-48 The Cascade ERP Sample App](/downloads/current/developer-manual-latest.html#dev-48-the-cascade-erp-sample-app), [News](/news)
 
 ### Can users build their own GUI screens in DotTalk++ today?
 
@@ -385,7 +451,9 @@ Not yet through a finished user-facing DotTalk++ language. The Alpha UIDEF lane 
 already describe an application in DBF/FPT design tables and feed early wxWidgets,
 Tk, HTML, and character-cell consumers. Existing Workbench surfaces can therefore
 exercise real implementation, but the proposed text verbs, cross-target parity, and
-remaining native proof are not complete.
+remaining native proof are not complete. The Cascade ERP sample app (2026-12-17)
+is the worked example: a whole desktop application generated from one UIDEF
+document, with its grids laid out from `DESCRIBE`.
 
 See: [Application UI DSL Lane](/docs/dev/application-ui-dsl-lane)
 
@@ -398,6 +466,16 @@ Practically, the website is currently a separate static site project. The intend
 See: [Website Documentation Matrix](/docs/dev/website-documentation-matrix), [SelfDoc Website Publication](/docs/dev/selfdoc-website-publication)
 
 ## Local Preview And Contributor Surfaces
+
+### How is the work coordinated between the owner and the AI agents?
+
+Through queues kept in the repository (2026-12-17). Work waits in one ordered dev
+queue; a pull request names its item with an `Item:` line; merges follow a PR queue
+that honours `Depends-on:` lines; and both queues record every run in a house x64
+table. Scheduled upkeep passes check the queues and the worktrees on a calendar.
+The owner merges every pull request.
+
+See: [DEV-50 Coordination: Queues, Landing and Upkeep](/downloads/current/developer-manual-latest.html#dev-50-coordination-queues-landing-and-upkeep), [News](/news)
 
 ### What is the difference between ports 3000 and 3002 locally?
 

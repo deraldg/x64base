@@ -25,6 +25,7 @@
     "derive:schema-catalog": "node scripts/derive-schema-catalog-authority.mjs",
     "check:schema-catalog": "node scripts/derive-schema-catalog-authority.mjs --check",
     "derive:eco": "node scripts/derive-eco-authority.mjs",
+    "derive:home-cards": "node scripts/derive-home-cards-authority.mjs",
     "check:eco": "node scripts/derive-eco-authority.mjs --check",
     "check:section-matrix-artifact": "node scripts/check-section-matrix-artifact.mjs",
     "build": "node scripts/check-diagrams.mjs && node scripts/check-image-sources.mjs && node scripts/check-public-content.mjs && node scripts/check-site-freshness.mjs && node scripts/check-section-matrix-artifact.mjs && node scripts/check-retirement-polarity.mjs && node scripts/check-opacity-scale.mjs && node scripts/clean-build-output.mjs && next build && pagefind --site out",
