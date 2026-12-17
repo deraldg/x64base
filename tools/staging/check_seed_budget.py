@@ -60,6 +60,7 @@ DEFAULT_TARGETS = [
     ".claude/skills/xai-base/SKILL.md",
     ".claude/skills/selfdoc/SKILL.md",
     ".claude/skills/mdo/SKILL.md",
+    ".claude/skills/xconnect/SKILL.md",
 ]
 
 # `budget` then a colon then an integer then an optional B. Tolerant of the
