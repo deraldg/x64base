@@ -302,6 +302,7 @@ if (NOT DOTTALK_COMPONENT_EXTERNAL)
     "${CMAKE_SOURCE_DIR}/src/cli/cmd_m365.cpp"
     "${CMAKE_SOURCE_DIR}/src/cli/cmd_canvas.cpp"
     "${CMAKE_SOURCE_DIR}/src/cli/cmd_odbc.cpp"
+    "${CMAKE_SOURCE_DIR}/src/cli/odbc_catalog.cpp"
     "${CMAKE_SOURCE_DIR}/src/odbc_client/odbc_client_live.cpp"
     "${CMAKE_SOURCE_DIR}/src/odbc_client/odbc_client_text.cpp"
     "${CMAKE_SOURCE_DIR}/src/cli/cmd_zip.cpp"

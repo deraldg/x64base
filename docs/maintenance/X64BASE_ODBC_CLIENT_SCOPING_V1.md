@@ -398,3 +398,62 @@ driver.
 
 Next: Grimwood C1 check after merge; then SYSODBCSRC / SYSODBCIMP; HELP
 store rebuild after merge.
+
+## 16. Catalog tables as built (SYSODBCSRC / SYSODBCIMP, 2026-12-16 PT)
+
+Owner's go 2026-12-16 PT ("go" on the catalog tables after C1). Plan posted in
+the lane thread before code. Prior art followed:
+
+- Outside: Visual FoxPro CREATE CONNECTION keeps named connections in the
+  database container (DBC); SQL Server keeps linked servers in sys.servers;
+  Access keeps linked-table connect strings in the database file. So saved
+  connections belong to the DATABASE, not to the machine or the user.
+- Tree: SYSRULE / SYSRULEBIND (AIF-184, `src/cli/rule_catalog_write.cpp`):
+  per-database tables in SCHEMAS, a supersede chain (minted id, ACTIVE T/F,
+  VER_AT UTC, BY_MEMBER), one FLOCK per write; `<T>.load.json` already
+  records each import's source.
+
+As built (`src/cli/odbc_catalog.{hpp,cpp}`, the ODBC command in
+`src/cli/cmd_odbc.cpp`):
+
+1. Both tables live in the current database's SCHEMAS folder. They are made on
+   first use by the engine's own DDL: the schema_json_v1 text is written as
+   `<TABLE>.schema.json` beside the table and `DDL CREATE DBF X64 ... FROM`
+   runs (one definition, dogfooded).
+2. SYSODBCSRC: SRC_ID, ALIAS, FORM (DSN/DRIVER), SRC_NAME, KEYWORDS (memo, one
+   non-secret KEY=value per line), CRED_TGT (the credential-store target NAME),
+   AUTH (ENTRA or blank), READ_ONLY (T), ACTIVE, VER_AT, BY_MEMBER.
+   - `ODBC CONNECT <alias> ... SAVE` saves only after the connection opened.
+     A change retires the live row (ACTIVE F) and appends a new one; an
+     identical save writes nothing ("already saved, unchanged").
+   - `ODBC CONNECT <alias>` alone reconnects from the live row through the same
+     gates (host.shell, host commands, network for a non-local driver) and
+     re-checks every saved keyword as CONNECT checks a typed one, so a row
+     edited by hand to carry PWD= or SAVEFILE= is refused.
+   - `ODBC FORGET <alias>` retires the live row; the row is kept (ACTIVE F) and
+     an open connection stays open.
+   - No password is ever stored: CONNECT refuses secret keys before SAVE is
+     reached, and the password stays in the OS credential store.
+3. SYSODBCIMP: IMP_ID, AT, BY_MEMBER, ALIAS, SRC_TABLE, QUERY (memo), TARGET,
+   MODE (CREATE/APPEND), ROWS, COLS, RESULT (OK/REFUSED), MESSAGE, LOAD_JSON.
+   One row is appended for every ODBC IMPORT that reached a live connection,
+   OK or refused. MESSAGE is the line that explained the refusal (the IMPORT
+   output is copied while it prints). An import refused before a connection
+   exists (unknown alias, gate) is not recorded.
+4. Read both with USE, LIST and SQLSEL; there is no second viewer.
+
+Measured (cloud, Ubuntu 24.04, unixODBC 2.3.12, SQLite ODBC 0.99991; proof
+`labtalk/proofs/runs/20261216_aif205_catalog_cloud.txt`):
+
+- SAVE x2, reconnect from the saved row, identical SAVE = unchanged, changed
+  keyword (READONLY=1) = new row, unknown and forgotten aliases refused.
+- 4 imports recorded: CREATE 412 rows / 9 cols OK; existing target REFUSED
+  with its message; QUERY CREATE 11 / 3 OK with the SELECT in the memo;
+  APPEND 4 / 3 OK.
+- `REGRESSION RUN ODBC_CLIENT` PASS (5 blocks, 3 markers: new OCL-T6 gated
+  saved-connection verbs, OCL_T7 no catalog made); IMPORTSQL_CSV, DDL_SEED_CSV,
+  SQLITE_IMPORT, JSON_ROWS, CMDHELP_ROOTS PASS.
+
+Not proven in the cloud, for the Grimwood check: MSVC build, a saved
+connection with CRED <target> (Credential Manager) and the Access / SQL Server
+drivers.
