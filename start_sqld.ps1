@@ -162,11 +162,11 @@ function Start-Sqld {
     $exePath = Get-SqldExe
     $cmd = '"' + $exePath + '" --config "' + $cfg.Path + '"'
     $workDir = Split-Path -Parent $cfg.Path
-    # WMI starts the process inside the WMI provider host's job object, and that host is
-    # shut down when it has been idle a while: a server left in its job died with it, with
-    # no log line (measured on Grimwood 2026-12-17: about 15 minutes of life). So ask for
-    # CREATE_BREAKAWAY_FROM_JOB; if the job does not allow breaking away, start without it
-    # and say so (register the scheduled task for a server that must stay up).
+    # WMI starts the process inside the WMI provider host's job object. On Grimwood
+    # (2026-12-17) WMI accepted CREATE_BREAKAWAY_FROM_JOB and the server was STILL in a
+    # job; one server started this way ended silently within 20 minutes (cause unproven),
+    # two others lived over an hour. The flag is kept as a request; the job check below
+    # warns, and register (the scheduled task) is the route for a server that must stay up.
     $breakaway = 0x01000000
     $startup = New-CimInstance -ClassName Win32_ProcessStartup -ClientOnly -Property @{ CreateFlags = [uint32]$breakaway; ShowWindow = [uint16]0 }
     $r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = $cmd; CurrentDirectory = $workDir; ProcessStartupInformation = $startup }
