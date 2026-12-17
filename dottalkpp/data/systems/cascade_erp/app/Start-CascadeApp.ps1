@@ -74,21 +74,37 @@ if (-not (Test-Path -LiteralPath $dbfDir)) {
                        "names. Run scripts\cascade_erp_display.dts, then .\cascade_app.run.ps1 -Reset.")
     }
 
-    if (-not $NoIndexBuild) {
-        $tables = Get-ChildItem -LiteralPath $dbfDir -Filter '*.cdx' | ForEach-Object { $_.BaseName }
+}
+
+# Every run: a table with a CDX in the copy but no LMDB env gets one, built from
+# the copy's CURRENT rows (BUILDLMDB reads the table, so edits are kept). This
+# also fills in a copy made before the launcher existed, which had no CDX files:
+# the system's CDX containers are copied in only where the copy has none.
+if (-not $NoIndexBuild) {
+    foreach ($c in Get-ChildItem -LiteralPath (Join-Path $sysDir 'indexes') -Filter '*.cdx') {
+        $dest = Join-Path $dbfDir $c.Name
+        if ((Test-Path -LiteralPath (Join-Path $dbfDir ($c.BaseName + '.dbf'))) -and -not (Test-Path -LiteralPath $dest)) {
+            Copy-Item -LiteralPath $c.FullName -Destination $dest
+        }
+    }
+    $tables = Get-ChildItem -LiteralPath $dbfDir -Filter '*.cdx' |
+        Where-Object { -not (Test-Path -LiteralPath (Join-Path $dataDir ($_.Name + '.d'))) } |
+        ForEach-Object { $_.BaseName }
+    if ($tables) {
         $lines = @(
             "SET PATH DBF $dbfDir",
             "SET PATH INDEXES $dbfDir",
             "SET PATH LMDB $dataDir"
         )
         foreach ($t in $tables) { $lines += @("USE $t", 'BUILDLMDB YES QUIET', 'CLOSE ALL') }
-        Write-Host ("Building LMDB indexes for {0} tables (once per copy)" -f $tables.Count)
+        Write-Host ("Building LMDB indexes for {0} table(s) that have none yet" -f @($tables).Count)
         $buildLog = Join-Path $dataDir 'index_build.log'
         & (Join-Path $repo 'datarun.ps1') -CommandLines $lines *> $buildLog
         Write-Host "Index build log: $buildLog"
+        $total = @(Get-ChildItem -LiteralPath $dbfDir -Filter '*.cdx').Count
         $built = @(Get-ChildItem -LiteralPath $dataDir -Directory -Filter '*.cdx.d').Count
-        Write-Host ("LMDB envs in the copy: {0} of {1}" -f $built, $tables.Count)
-        if ($built -lt $tables.Count) {
+        Write-Host ("LMDB envs in the copy: {0} of {1}" -f $built, $total)
+        if ($built -lt $total) {
             Write-Warning "Some indexes were not built; the app will name them when it opens those tables."
         }
     }
