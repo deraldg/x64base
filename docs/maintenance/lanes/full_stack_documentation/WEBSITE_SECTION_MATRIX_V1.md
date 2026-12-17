@@ -9,12 +9,12 @@ Owner ruling 2026-12-07: every page and every section is categorized as static
 or dynamic, and as updated manually, automatically, or by AI, so each full-stack
 run knows what to update and why (AIF-033 M2).
 
-Rows: 1166 (214 pages, 952 sections).
+Rows: 1176 (215 pages, 961 sections).
 
 | content_kind | manual | automatic | ai |
 | --- | ---: | ---: | ---: |
 | static | 102 | 0 | 0 |
-| dynamic | 628 | 131 | 305 |
+| dynamic | 638 | 131 | 305 |
 
 ## Pages
 
@@ -60,6 +60,7 @@ Rows: 1166 (214 pages, 952 sections).
 | [docs/dev/site-improvement-plan](https://x64base.com/docs/dev/site-improvement-plan/) | maintained | dynamic | manual | 9 | docs/maintenance/lanes/full_stack_documentation/WEBSITE_SECTION_MATRIX_V1.md |
 | [docs/dev/third-party-acknowledgements](https://x64base.com/docs/dev/third-party-acknowledgements/) | maintained | dynamic | manual | 11 | vcpkg.json; docs/ai-friendly/GNUCOBOL_ACKNOWLEDGEMENT_AND_TOOLCHAIN_V1.md |
 | [docs/dev/website-documentation-matrix](https://x64base.com/docs/dev/website-documentation-matrix/) | maintained_current | dynamic | manual | 21 | site:public/artifacts/documentation-progress-v1.json; site:public/artifacts/website-section-matrix-v1.json |
+| [docs/dev/x64de](https://x64base.com/docs/dev/x64de/) | maintained | dynamic | manual | 9 | docs/manuals/developer/dev/dev-52-x64base-development-environment.md; coordination/X64DE_PROCESSES.csv; x64de.ps1; tools/x64de/check_x64de.py |
 | [docs/dottalk/command-catalog](https://x64base.com/docs/dottalk/command-catalog/) | generated | dynamic | automatic | 2 | generator: tools/fullstack_docs/command_catalog_sync.py; shell_commands.cpp + @dottalk.usage |
 | [docs/dottalk/command-families](https://x64base.com/docs/dottalk/command-families/) | generated | dynamic | automatic | 8 | generator: tools/fullstack_docs/command_catalog_sync.py; command registry family grouping |
 | [docs/dottalk/command-reference](https://x64base.com/docs/dottalk/command-reference/) | generated | dynamic | automatic | 10 | generator: tools/manualgen; manualgen from source (fullstack doc suite); site:public/artifacts/documentation-progress-v1.json |
@@ -512,6 +513,15 @@ inherited value is not repeated here.
 | [docs/dev/website-documentation-matrix -- Proofed Site Checklist](https://x64base.com/docs/dev/website-documentation-matrix/#proofed-site-checklist) |  |  |  |  |
 | &nbsp;&nbsp;[docs/dev/website-documentation-matrix -- LMS proposal navigation review - 2026-11-27](https://x64base.com/docs/dev/website-documentation-matrix/#lms-proposal-navigation-review---2026-11-27) |  |  |  |  |
 | &nbsp;&nbsp;[docs/dev/website-documentation-matrix -- SQLsel reconciliation - 2026-12-06](https://x64base.com/docs/dev/website-documentation-matrix/#sqlsel-reconciliation---2026-12-06) |  |  |  |  |
+| [docs/dev/x64de -- Three parts](https://x64base.com/docs/dev/x64de/#three-parts) |  |  |  |  |
+| [docs/dev/x64de -- The front door](https://x64base.com/docs/dev/x64de/#the-front-door) |  |  |  |  |
+| [docs/dev/x64de -- The four processes](https://x64base.com/docs/dev/x64de/#the-four-processes) |  |  |  |  |
+| &nbsp;&nbsp;[docs/dev/x64de -- land: get a change into development](https://x64base.com/docs/dev/x64de/#land-get-a-change-into-development) |  |  |  |  |
+| &nbsp;&nbsp;[docs/dev/x64de -- sync: bring the shared tree up to date](https://x64base.com/docs/dev/x64de/#sync-bring-the-shared-tree-up-to-date) |  |  |  |  |
+| &nbsp;&nbsp;[docs/dev/x64de -- build: build and prove the engine](https://x64base.com/docs/dev/x64de/#build-build-and-prove-the-engine) |  |  |  |  |
+| &nbsp;&nbsp;[docs/dev/x64de -- docs: the full-stack documentation run](https://x64base.com/docs/dev/x64de/#docs-the-full-stack-documentation-run) |  |  |  |  |
+| [docs/dev/x64de -- The scripts, by status](https://x64base.com/docs/dev/x64de/#the-scripts-by-status) |  |  |  |  |
+| [docs/dev/x64de -- How it was scoped](https://x64base.com/docs/dev/x64de/#how-it-was-scoped) |  |  |  |  |
 | [docs/dottalk/command-catalog -- Canonical diagram](https://x64base.com/docs/dottalk/command-catalog/#canonical-diagram) |  |  |  |  |
 | [docs/dottalk/command-catalog -- Source-Derived Commands](https://x64base.com/docs/dottalk/command-catalog/#source-derived-commands) |  |  |  |  |
 | [docs/dottalk/command-families -- Canonical diagram](https://x64base.com/docs/dottalk/command-families/#canonical-diagram) |  |  |  |  |

@@ -244,3 +244,11 @@ Step 2 merged as PR 402 (2026-12-17 ~3:09 PM PT) and ran on Grimwood. Owner
 chapter `docs/manuals/developer/dev/dev-52-x64base-development-environment.md`
 (anchor ANCHOR-COORDINATION, assembly manifest order 105), then the website
 `/docs/dev/` x64de page derived from it, reviewed in dev before any publish.
+
+Step 3 status (2026-12-17 PT): the chapter landed as DEV-52 (PR 404; renumbered
+from DEV-47 because full-stack run 3 took DEV-47..51, and DEV-50 is the
+Coordination chapter it sits beside). The owner approved the website page
+`/docs/dev/x64de` in dev at 3:44 PM PT ("x64de approved"); it is on site
+branch `claude/site-x64de` and publishes with the next site release, on the
+owner's word. Matrix rows, content manifest and source of record were added
+in the follow-up PR. DQ-0066, DQ-0067, DQ-0068 and DQ-0039 are done.
