@@ -62,6 +62,7 @@
 #include "cli/shell_commands.hpp"  // INIT/CLOSE/SHUTDOWN: the shell's own start and exit path
 #include "cli/fn_autoreg.hpp"      // dottalk::ensure_builtin_commands_registered
 #include "app_icon.hpp"            // src/gui/wx/res: the house x64base icon set
+#include "dottalk/version.hpp"      // release_label_of: the app's own version label
 #include <sstream>
 #endif
 
@@ -219,6 +220,15 @@ void end() {
 extern "C" void uidef_host_frame(wxFrame* frame) {
 #ifdef UIDEF_HOST_IN_TREE
     if (frame) frame->SetIcons(dottalk::gui::wxui::app_icon_bundle());
+#ifdef CASCADE_APP_VERSION
+    // The app's own version (gui/uidef/CMakeLists.txt, cascade_app), in the
+    // title, and in the log with the engine compiled into it.
+    const std::string label =
+        dottalk::version::release_label_of(CASCADE_APP_VERSION, CASCADE_APP_MATURITY);
+    if (frame) frame->SetTitle(frame->GetTitle() + " - " + wxString::FromUTF8(label.c_str()));
+    std::cout << "uidef_host: cascade_app " << label << " (" << CASCADE_APP_VERSION
+              << "); engine " << dottalk::version::display_version() << std::endl;
+#endif
 #else
     (void)frame;
 #endif
