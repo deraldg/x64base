@@ -14,7 +14,7 @@
 // status: experimental
 // noargs: usage
 // effect: network
-// mutates: nothing-local
+// mutates: x64-tables-under-DATA/m365
 // usage-access: M365 USAGE
 // summary:
 //   Read your Microsoft 365 or personal Microsoft account through Microsoft
@@ -72,12 +72,12 @@
 // risk:
 //   network_access: AUTH ME LIST SEND
 //   launches_external_process: python + tools/m365/m365_token.py (AUTH LOGOUT ME LIST SEND)
-//   writes_filesystem: AUTH LOGOUT (the encrypted sign-in cache only)
+//   writes_filesystem: AUTH LOGOUT (the encrypted sign-in cache); LIST ... INTO (its tables under DATA/m365/)
 //   reads_local_filesystem: SEND reads the body file
 //   sends_outbound_mail: SEND
 //   mutates_table_data: LIST ... INTO (its own tables under DATA/m365/ only)
 //   mutates_remote: SEND (one mail, saved to Sent Items)
-//   personal_data: yes (own profile, calendar, mail headers and file names; printed, never stored)
+//   personal_data: yes (own profile, calendar, mail headers and file names). Plain LIST, ME and AUTH print and store nothing; LIST ... INTO saves the rows (event subjects and locations, mail senders' names and addresses and subjects, file names) to an x64 table under DATA/m365/, kept out of git. The rows stay on this machine; INTO sends nothing anywhere. The selfdoc event log records the verb and HTTP status only, never row contents or the token
 //
 // related:
 //   SMTP
