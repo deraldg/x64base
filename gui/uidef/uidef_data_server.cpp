@@ -50,6 +50,7 @@
 // text, integers as digits. Text arrives as UTF-8 (the server converts cp1252).
 
 #include "uidef_data.hpp"
+#include "uidef_sql_literal.hpp"
 
 #include "xwp/xwp_client.hpp"
 
@@ -66,6 +67,10 @@
 void uidef_host_release();   // wx_host.cpp: harmless when no engine was made
 
 namespace {
+
+using uidef::sqllit::quoted;
+using uidef::sqllit::to_literal;
+using uidef::sqllit::still_holds;
 
 std::string upper(std::string v) {
     for (char& ch : v) ch = static_cast<char>(std::toupper(static_cast<unsigned char>(ch)));
@@ -118,12 +123,6 @@ std::string native_text(const xwp::Column& c, const xwp::Cell& v) {
     }
 }
 
-// SQL text literal.
-std::string quoted(const std::string& v) {
-    std::string out = "'";
-    for (char ch : v) { if (ch == '\'') out += '\''; out += ch; }
-    return out + "'";
-}
 
 class ServerProvider;
 
@@ -399,51 +398,7 @@ bool ServerCursor::cell(std::uint64_t n, const std::string& field, std::string& 
     return false;
 }
 
-// A value typed in the edit box as a SQLSEL literal for a field of type `t`;
-// empty `lit` with an error sentence when it is not one.
-bool to_literal(char t, const std::string& typed, std::string& lit, std::string& error) {
-    const std::string v = trim(typed);
-    switch (static_cast<char>(std::toupper(static_cast<unsigned char>(t)))) {
-        case 'N': case 'F': case 'I': case 'B': case 'Y': {
-            if (v.empty()) { lit = "NULL"; return true; }   // blank N over the wire is NULL (2026-12-05)
-            static const std::regex num(R"(^-?[0-9]+(\.[0-9]+)?$)");
-            if (!std::regex_match(v, num)) { error = "'" + v + "' is not a number."; return false; }
-            lit = v; return true;
-        }
-        case 'D': {
-            if (v.empty()) { lit = "NULL"; return true; }
-            static const std::regex d8(R"(^([0-9]{4})-?([0-9]{2})-?([0-9]{2})$)");
-            std::smatch m;
-            if (!std::regex_match(v, m, d8)) { error = "'" + v + "' is not a date (YYYY-MM-DD or YYYYMMDD)."; return false; }
-            lit = "DATE '" + m[1].str() + "-" + m[2].str() + "-" + m[3].str() + "'";
-            return true;
-        }
-        case 'L': {
-            const std::string u = upper(v);
-            if (u == "T" || u == "Y" || u == ".T." || u == "TRUE") { lit = "TRUE"; return true; }
-            if (u == "F" || u == "N" || u == ".F." || u == "FALSE") { lit = "FALSE"; return true; }
-            error = "'" + v + "' is not T or F."; return false;
-        }
-        case 'C': case 'V': case 'M':
-            lit = quoted(typed); return true;
-        default:
-            error = std::string("Fields of type ") + t + " are not edited over the server."; return false;
-    }
-}
 
-// The optimistic test for a cell that read `value` (DQ-0047). Measured on the
-// server 2026-12-17 (sqld_smoke): a blank N or D reads NULL over the wire but is
-// not IS NULL in SQLSEL, so an empty read is (f IS NULL OR EMPTY(f)); a stored
-// C value matches its trimmed text. B (double text), M, T and G are not
-// compared: empty, and the edit goes through unchecked as before.
-std::string still_holds(const std::string& field, char type, const std::string& value) {
-    const char t = static_cast<char>(std::toupper(static_cast<unsigned char>(type)));
-    if (t == 'B' || t == 'M' || t == 'T' || t == 'G' || t == 'W') return {};
-    if (trim(value).empty()) return "(" + field + " IS NULL OR EMPTY(" + field + "))";
-    std::string lit, err;
-    if (!to_literal(t, (t == 'C' || t == 'V') ? value : trim(value), lit, err) || lit == "NULL") return {};
-    return field + " = " + lit;
-}
 
 uidef::data::EditField ServerProvider::edit_begin(int slot, std::uint64_t record, const std::string& field) {
     uidef::data::EditField f;

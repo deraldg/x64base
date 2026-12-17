@@ -1292,6 +1292,7 @@ def generate(path, title=None, dispatch=False, stream=False, edit=False):
             '']
     if edit and edit_grids:
         head += ['#include <wx/textdlg.h>', '#include <wx/msgdlg.h>', '#include <wx/choicdlg.h>',
+                 '#include <wx/bookctrl.h>',
                  '#include <wx/dialog.h>', '#include <wx/sizer.h>', '#include <wx/textctrl.h>', '#include <wx/stattext.h>',
                  '#include <sstream>']
         pre += [
@@ -1353,7 +1354,9 @@ def generate(path, title=None, dispatch=False, stream=False, edit=False):
             '                          wxString::FromUTF8(fv.title.c_str()), wxString::FromUTF8(fv.text.c_str()));',
             '    if (dlg.ShowModal() != wxID_OK) return;',
             '    const std::string err = data.edit_stage(e.slot, fv, std::string(dlg.GetValue().utf8_str()));',
-            '    if (!err.empty()) { uidef_edit_say(e.grid, err); return; }',
+            '    // A refused edit (someone changed the value first, a rule, the width)',
+            '    // re-reads the grid too, so the value now stored is what shows.',
+            '    if (!err.empty()) { uidef_edit_say(e.grid, err); uidef_edit_refill(e, row); return; }',
             '    uidef_edit_refill(e, row);',
             '}',
             '',
@@ -1379,7 +1382,7 @@ def generate(path, title=None, dispatch=False, stream=False, edit=False):
             '                         wxYES_NO | wxNO_DEFAULT | wxICON_QUESTION);',
             '    if (sure.ShowModal() != wxID_YES) return;',
             '    const std::string err = data.row_delete(e.slot, r);',
-            '    if (!err.empty()) { uidef_edit_say(e.grid, err); return; }',
+            '    if (!err.empty()) { uidef_edit_say(e.grid, err); uidef_edit_refill(e, row); return; }',
             '    uidef_edit_refill(e, row > 0 ? row - 1 : 0);',
             '}',
             '',
@@ -1467,7 +1470,22 @@ def generate(path, title=None, dispatch=False, stream=False, edit=False):
             '    rollback->Bind(wxEVT_BUTTON, [e](wxCommandEvent&) { uidef_edit_finish(*e, false); });',
             '    add->Bind(wxEVT_BUTTON, [e](wxCommandEvent&) { uidef_row_add(*e); });',
             '    del->Bind(wxEVT_BUTTON, [e](wxCommandEvent&) { uidef_row_delete(*e); });',
+            '    // Owner 2026-12-17: refreshing is automatic, not a button. Besides the',
+            '    // re-reads after an edit, Commit, Roll back, Add and Delete, the grid',
+            '    // re-reads whenever a tab change brings it on screen (what others',
+            '    // committed since). A tab change is a command event, so it reaches the',
+            '    // top-level window from any notebook depth; one bind there per grid.',
+            '    // Staged changes stay staged and still show.',
+            '    if (wxWindow* top = wxGetTopLevelParent(grid))',
+            '        top->Bind(wxEVT_NOTEBOOK_PAGE_CHANGED, [e](wxBookCtrlEvent& ev) {',
+            '            ev.Skip();',
+            '            e->grid->CallAfter([e] {',
+            '                if (e->grid->IsShownOnScreen())',
+            '                    uidef_edit_refill(*e, e->grid->GetNextItem(-1, wxLIST_NEXT_ALL, wxLIST_STATE_SELECTED));',
+            '            });',
+            '        });',
             '}',
+
             '']
     if dispatch:
         head += ['#include "uidef_rt.h"', '#include <cstdio>']
