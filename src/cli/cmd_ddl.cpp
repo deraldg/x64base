@@ -60,7 +60,8 @@
 //   Relative schema inputs resolve under SCHEMAS.
 //   Relative FETCH outputs resolve under SCHEMAS.
 //   Relative CREATE DBF outputs resolve under TMP.
-//   EMIT SIDECARS writes companion schema, load, and index metadata files.
+//   EMIT SIDECARS writes companion schema, load, and index metadata files;
+//   the .ddl.json carries the schema's "relations" as declared.
 //   SEED CSV reports source_bytes and source_sha256 of the CSV on its OK
 //   lines, and <T>.load.json source{} carries them as "bytes" and "sha256"
 //   (AIF-206). SEED CSV attaches the memo store as USE does, and the CREATE
@@ -1026,6 +1027,16 @@ static std::vector<xbase::dbf_create::FieldSpec> to_field_specs(const std::vecto
     return specs;
 }
 
+// The schema's "relations" array exactly as written (VALIDATE checks its
+// shape). Empty array when the schema declares none.
+static json load_schema_relation_declarations(const fs::path& schema_path) {
+    std::ifstream f(schema_path);
+    if (!f) throw std::runtime_error("cannot open schema: " + s8(schema_path));
+    json j = json::parse(f, nullptr, true, true);
+    if (j.contains("relations") && j["relations"].is_array()) return j["relations"];
+    return json::array();
+}
+
 static json load_schema_index_declarations(const fs::path& schema_path,
                                            DbfFlavor flavor) {
     std::ifstream f(schema_path);
@@ -1160,9 +1171,11 @@ static int ddl_create_dbf_real(
 
     std::vector<FieldDef> fields;
     json declared_indexes = json::array();
+    json declared_relations = json::array();
     try {
         fields = parse_fields_from_schema(schema, flavor);
         declared_indexes = load_schema_index_declarations(schema, flavor);
+        declared_relations = load_schema_relation_declarations(schema);
     } catch (const std::exception& ex) {
         std::cout << "DDL CREATE DBF: " << ex.what() << "\n";
         return 1;
@@ -1347,7 +1360,12 @@ static int ddl_create_dbf_real(
         ddl["schema_version"] = "1.0";
         ddl["fields"] = json::array();
         ddl["indexes"] = declared_indexes;
-        ddl["relations"] = json::array();
+        // The schema's declared relations, as VALIDATE accepted them. This was
+        // json::array() unconditionally, so every emitted .ddl.json said a
+        // table had no relations even when its schema declared them (found
+        // 2026-12-16 by the Cascade sample app: 30 Cascade schemas declare
+        // relations, all 43 .ddl.json sidecars said []).
+        ddl["relations"] = declared_relations;
 
         json notes = json::array();
         notes.push_back("DBF header written");
@@ -1474,6 +1492,10 @@ static int ddl_create_dbf_real(
         ok << "\n  source_sha256 = " << source_sha256;
     }
     if (emit_sidecars) ok << "\n  sidecars = " << s8(sidecar_dir);
+    // Shown only when the schema declares relations, so every existing
+    // CREATE line stays as it was (2026-12-16 PT, Cascade sample app).
+    if (emit_sidecars && !declared_relations.empty())
+        ok << "\n  relations = " << declared_relations.size() << " (copied into " << table << ".ddl.json)";
     ok << "\n";
     std::cout << ok.str();
     return ddl_apply_display(out_dbf, schema, "DDL CREATE DBF");
