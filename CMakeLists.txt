@@ -779,6 +779,16 @@ if (DOTTALK_BUILD_BBSD AND NOT TARGET dottalk_bbsd)
     endif()
 endif()
 
+# AIF-196 J1 step 2: the XWP v1 wire codec (include/xwp/xwp.hpp, header only) against the
+# golden frames in docs/contracts/X64BASE_XWP_V1_VECTORS.txt. No engine libraries.
+add_executable(xwp_vectors_test "${CMAKE_SOURCE_DIR}/src/tools/xwp_vectors_test.cpp")
+target_include_directories(xwp_vectors_test PRIVATE "${CMAKE_SOURCE_DIR}/include")
+target_compile_features(xwp_vectors_test PRIVATE cxx_std_20)
+if (BUILD_TESTING)
+    add_test(NAME xwp_vectors_test
+        COMMAND xwp_vectors_test "${CMAKE_SOURCE_DIR}/docs/contracts/X64BASE_XWP_V1_VECTORS.txt")
+endif()
+
 if (BUILD_PYDOTTALK)
     if (TARGET pydottalk)
         dottalk_apply_common_settings(pydottalk)
