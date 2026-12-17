@@ -599,44 +599,62 @@ bool bootstrap_login_permitted(bool store_degraded, LoginChannel channel) {
     return channel == LoginChannel::Console && !store_degraded;
 }
 
-AdminResult login(const std::string& member_key, const std::string& secret, LoginChannel channel) {
+CredentialCheck verify_member_credential(const std::string& member_key, const std::string& secret,
+                                         LoginChannel channel) {
+    CredentialCheck r;
+    r.member_key = member_key;
+    auto refuse = [&](std::string why) { r.ok = false; r.reason = std::move(why); return r; };
     const InMemoryIdentityStore& s = identity_store();
     const TeamMember* m = find_member_by_key(s, member_key);
-    if (!m) return AdminResult::fail("unknown member '" + member_key + "'");
-    if (!m->user_id) return AdminResult::fail("'" + member_key + "' has no login account (AI/service) — owner may USER AS it");
+    if (!m) return refuse("unknown member '" + member_key + "'");
+    if (!m->user_id) return refuse("'" + member_key + "' has no login account (AI/service) — owner may USER AS it");
     const User* u = find_user_by_id(s, *m->user_id);
-    if (!u) return AdminResult::fail("no user account for '" + member_key + "'");
+    if (!u) return refuse("no user account for '" + member_key + "'");
 
     if (is_invite_credential(u->credential_ref)) {
         const std::string& c = u->credential_ref;
         const std::size_t colon = c.find(':', std::char_traits<char>::length(kInvitePrefix));
-        if (colon == std::string::npos) return AdminResult::fail("'" + member_key + "' has a damaged setup code; ask the owner for a new USER INVITE");
+        if (colon == std::string::npos) return refuse("'" + member_key + "' has a damaged setup code; ask the owner for a new USER INVITE");
         const std::uint64_t expires = std::strtoull(c.substr(7, colon - 7).c_str(), nullptr, 10);
         if (channel == LoginChannel::Socket)
-            return AdminResult::fail("a setup code works only at the console, where the new password can be asked for");
+            return refuse("a setup code works only at the console, where the new password can be asked for");
         if (identity_now() > expires)
-            return AdminResult::fail("the setup code for '" + member_key + "' has expired; ask the owner for a new USER INVITE");
+            return refuse("the setup code for '" + member_key + "' has expired; ask the owner for a new USER INVITE");
         if (!verify_credential(c.substr(colon + 1), normalize_code(secret)))
-            return AdminResult::fail("authentication failed for '" + member_key + "'");
-        g_principal = member_key; assign_acting(member_key); g_authenticated = true; g_must_set_pw = true;
-        return AdminResult::good("setup code accepted for " + member_key + " -- choose your own password now");
+            return refuse("authentication failed for '" + member_key + "'");
+        r.ok = true; r.kind = CredentialKind::SetupCode; return r;
     }
     if (u->credential_ref.empty()) {
         // Bootstrap (credential-less) login is owner-only (first-run local trust). A
         // non-owner -- including an AI service account -- needs an owner-issued credential.
         if (!is_owner_member(member_key))
-            return AdminResult::fail("'" + member_key + "' has no credential set — the owner must set one "
-                                     "(USER PASSWD for humans, USER TOKEN for agents)");
+            return refuse("'" + member_key + "' has no credential set — the owner must set one "
+                          "(USER PASSWD for humans, USER TOKEN for agents)");
         // AIF-179 (OI-049): first-run trust is local and needs a store that booted readable.
         if (!bootstrap_login_permitted(identity_store_origin() == StoreOrigin::DegradedSeed, channel))
-            return AdminResult::fail("'" + member_key + "' has no credential set and bootstrap login is refused "
-                                     "here (socket, or degraded startup); set a credential from a healthy console");
-        g_principal = member_key; assign_acting(member_key); g_authenticated = true;
-        return AdminResult::good("logged in as " + member_key + " (bootstrap: no password set — run USER PASSWD to secure)");
+            return refuse("'" + member_key + "' has no credential set and bootstrap login is refused "
+                          "here (socket, or degraded startup); set a credential from a healthy console");
+        r.ok = true; r.kind = CredentialKind::Bootstrap; return r;
     }
     if (!verify_credential(u->credential_ref, secret))
-        return AdminResult::fail("authentication failed for '" + member_key + "'");
+        return refuse("authentication failed for '" + member_key + "'");
+    r.ok = true; r.kind = CredentialKind::Password; return r;
+}
+
+AdminResult login(const std::string& member_key, const std::string& secret, LoginChannel channel) {
+    // One check (ruling S-c): verify_member_credential decides; login only sets the session.
+    const CredentialCheck chk = verify_member_credential(member_key, secret, channel);
+    if (!chk.ok) return AdminResult::fail(chk.reason);
     g_principal = member_key; assign_acting(member_key); g_authenticated = true;
+    switch (chk.kind) {
+        case CredentialKind::SetupCode:
+            g_must_set_pw = true;
+            return AdminResult::good("setup code accepted for " + member_key + " -- choose your own password now");
+        case CredentialKind::Bootstrap:
+            return AdminResult::good("logged in as " + member_key + " (bootstrap: no password set — run USER PASSWD to secure)");
+        case CredentialKind::Password:
+            break;
+    }
     return AdminResult::good("logged in as " + member_key);
 }
 

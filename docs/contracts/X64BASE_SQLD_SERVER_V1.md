@@ -172,22 +172,22 @@ per DML statement (write). A per-database grant scope is possible later through 
 
 ### 6.1 Config file [REC]
 
-`sqld.yaml` (path given with `--config`; default beside the data root, untracked; an
-example `sqld.example.yaml` tracked):
+`sqld.json` (path given with `--config`; default beside the data root, untracked; an
+example `sqld.example.json` tracked). JSON per the owner, 2026-12-17 ("i like json too"),
+amending S-f: read with nlohmann/json, which the tree already uses, with `//` and
+`/* */` comments allowed (`ignore_comments`), so no YAML library is added:
 
-    listen:
-      host: 127.0.0.1          # J1-J3: loopback only, other values refused
-      port: 8766
-    limits:
-      max_connections: 16
-      statement_timeout_s: 300
-      idle_timeout_s: 1800
-      max_batch_rows: 5000
-    databases:                 # named, never client paths
-      cascade: D:/code/ccode/dottalkpp/data/systems/cascade_erp
-      tpch_sf001: D:/code/ccode/dottalkpp/data/systems/tpch_derived/sf0_01
-    access: read_only          # J5 adds read_write per database
-    log: D:/code/_sqld_logs/sqld.log
+    {
+      "listen":    { "host": "127.0.0.1", "port": 8766 },   // J1-J3: loopback only
+      "limits":    { "max_connections": 16, "statement_timeout_s": 300,
+                     "idle_timeout_s": 1800, "max_batch_rows": 5000 },
+      "databases": {                                       // named, never client paths
+        "cascade":    "D:/code/ccode/dottalkpp/data/systems/cascade_erp",
+        "tpch_sf001": "D:/code/ccode/dottalkpp/data/systems/tpch_derived/sf0_01"
+      },
+      "access": "read_only",                               // J5 adds read_write per database
+      "log": "D:/code/_sqld_logs/sqld.log"
+    }
 
 Database paths are resolved and canonicalized at start; a database whose folder does not
 exist is a startup error, not a runtime surprise. Client requests name a database key;
@@ -259,7 +259,7 @@ supported flavor.
 | S-c | Identity change | **Add the pure `verify_member_credential`; `login()` calls it.** |
 | S-d | Permission names | **`data.sql.read`, `data.sql.write`.** |
 | S-e | Windows service account | **Dedicated low-privilege local account, not SYSTEM.** |
-| S-f | Config format and home | **YAML `sqld.yaml`, untracked, with a tracked example.** |
+| S-f | Config format and home | **YAML `sqld.yaml`, untracked, with a tracked example.** AMENDED 2026-12-17 by the owner ("i like json too"): **JSON `sqld.json`**, comments allowed, read with nlohmann/json; untracked, tracked `sqld.example.json`. |
 | S-g | `max_connections` default | **16** (Grimwood); the Surface (4 GB RAM) runs with 4. |
 
 ## 11. Open questions

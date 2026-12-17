@@ -138,6 +138,21 @@ bool               session_authenticated();
 enum class LoginChannel { Console, Socket };
 AdminResult login(const std::string& member_key, const std::string& secret,
                   LoginChannel channel = LoginChannel::Console);
+
+// The credential check alone, with NO session side effects (ruling S-c, 2026-12-12,
+// docs/contracts/X64BASE_SQLD_SERVER_V1.md 4.2). login() calls it, so there is one
+// implementation of the check; x64base_sqld workers call it before they log in, and a
+// threaded server later can call it without touching process state. On failure,
+// `reason` is for a server log only: the wire answer is always one opaque refusal.
+enum class CredentialKind { Password, SetupCode, Bootstrap };
+struct CredentialCheck {
+    bool           ok = false;
+    CredentialKind kind = CredentialKind::Password;
+    std::string    member_key;
+    std::string    reason;      // log-only on failure; never shown to a remote client
+};
+CredentialCheck verify_member_credential(const std::string& member_key, const std::string& secret,
+                                         LoginChannel channel);
 AdminResult logout();
 
 // The bootstrap rule above as a pure predicate, so it can be tested without booting a store.

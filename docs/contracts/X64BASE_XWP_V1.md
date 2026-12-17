@@ -1,7 +1,8 @@
 # XWP v1 -- the x64base Wire Protocol, version 1.0
 
-Status: **DRAFT, review-needed** (phase J0 of AIF-196). Design only: no server and no
-driver implement it yet. Owner: member.derald. Author: Claude (project thread "Scope a
+Status: **APPROVED 2026-12-17** by the owner ("ok", 5:37 AM PT, thread "Rough out a
+Cascade ERP sample app"), as amended that day (sections 1a and 7.7a). Phase J0 of AIF-196
+is closed; J1 (the read-only server) implements it. Owner: member.derald. Author: Claude (project thread "Scope a
 JDBC driver for x64base"), requested by Derald on 2026-12-12 ("go").
 
 License of THIS TEXT: **Creative Commons Attribution 4.0 International (CC BY 4.0)**,
@@ -66,8 +67,8 @@ until the owner approves this draft as a whole.
   - `USER` (`src/cli/cmd_user.cpp`, `src/identity/`): members, roles, grants with
     `HOURS` expiry, `USER CAN` resolution (deny precedence first), tokens, and Argon2id
     credential hashes via libsodium. AUTH (7.2) checks against it through
-    `verify_member_credential` (ruling S-c, not built yet); the grants are
-    `data.sql.read` / `data.sql.write` (S-d, not seeded yet).
+    `verify_member_credential` (ruling S-c, built 2026-12-17); the grants are
+    `data.sql.read` / `data.sql.write` (S-d, seeded 2026-12-17).
   - BBS daemon AUTH (`src/bbs/bbs_server.cpp`): first line, one undifferentiated
     failure, no secret logged. XWP 7.2 follows the same pattern.
   - Finding carried over: `tailscale serve` hands remote tailnet clients to the server
