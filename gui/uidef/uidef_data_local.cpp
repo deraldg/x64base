@@ -24,6 +24,7 @@
 #include <cstdlib>
 #include <cctype>
 #include <iostream>
+#include <set>
 #include <sstream>
 
 #include "xbase.hpp"
@@ -31,11 +32,19 @@
 #include "set_relations.hpp"
 #include "cli/display_catalog_read.hpp"
 #include "common/path_state.hpp"
+#include "cli/settings.hpp"           // SET DELETED: the grids hide deleted rows like LIST
 
 #ifdef UIDEF_HOST_IN_TREE
 #include <filesystem>
 #include "cli/shell_commands.hpp"
 #include "workbench_table.hpp"
+#include "shell_api.hpp"              // shell_execute_line: the Workbench's DELETE route
+#include "cli/table_state.hpp"
+#include "cli/table_object.hpp"
+#include "cli/row_key_plan.hpp"       // the keys COMMIT minted (DQ-0057, as XWP 1.3)
+#include "sqlsel_statement.hpp"
+#include "uidef_sql_literal.hpp"
+#include <map>
 void cmd_SHUTDOWN_from(xbase::DbArea&, std::istringstream&, const std::filesystem::path&);
 #endif
 
@@ -86,10 +95,37 @@ public:
         if (!anchor_.empty()) relations_api::set_current_parent_name(anchor_);
     }
 
+    // SET DELETED ON (the session default) hides this table's deleted rows,
+    // as LIST and the server's SQL do. DbTupleStream walks every record, so
+    // the grid's own fragment is checked here; a staged delete stays shown
+    // until Commit writes the flag (DQ-0057, found when a committed delete
+    // stayed on screen in-process).
     std::vector<dottalk::TupleRow> page(std::size_t max_rows) override {
         focus();
         stream_.top();
-        return stream_.next_page(max_rows);
+        if (!cli::Settings::deletedOn()) return stream_.next_page(max_rows);
+        std::vector<dottalk::TupleRow> out;
+        std::set<std::uint64_t> seen;           // records read, this table (any order)
+        auto own = [this](const dottalk::TupleRow& row) -> const dottalk::TupleFragment* {
+            for (const auto& f : row.fragments)
+                if (f.area_slot == slot_) return &f;
+            return nullptr;
+        };
+        while (out.size() < max_rows) {
+            const std::size_t want = max_rows - out.size();
+            auto part = stream_.next_page(want);
+            bool again = false;                 // a record already read: the end
+            for (auto& row : part) {
+                const auto* f = own(row);
+                const std::uint64_t rn = f ? static_cast<std::uint64_t>(f->recno) : 0;
+                if (rn && !seen.insert(rn).second) { again = true; break; }
+                if (!(f && f->deleted)) out.push_back(std::move(row));
+            }
+            // A short page means the stream reached its end (or a FOR filter
+            // thinned it, which the plain stream shows short too).
+            if (again || part.size() < want) break;
+        }
+        return out;
     }
 
     std::string status(std::uint64_t recno) override {
@@ -229,25 +265,154 @@ public:
     }
 #endif
 
-    // Rows (DQ-0047) are client-mode only for now: in-process, add and delete
-    // would need the Workbench's staged APPEND/DELETE path, not built yet.
+#ifdef UIDEF_HOST_IN_TREE
+    // Rows in-process (DQ-0057). No second write path, the same routes as the
+    // server: a delete is the Workbench's (TABLE buffer on, DELETE, so Commit
+    // edits / Roll back decide it); an add is the SQLSEL INSERT the server runs,
+    // here inside the app, and the key COMMIT minted is read the same way
+    // (dottalk::rowkeys::minted_rows_arm/take, include/cli/row_key_plan.hpp).
+    uidef::data::EditField row_delete_begin(int slot, std::uint64_t record) override {
+        uidef::data::EditField f;
+        xbase::XBaseEngine* eng = shell_engine();
+        if (!eng || slot < 0) { f.error = "No engine."; return f; }
+        auto& area = eng->area(slot);
+        if (!area.isOpen() || !record || record > area.recCount64()) { f.error = "That row is not there any more; refresh the grid."; return f; }
+        if (sqlsel::transaction_active()) { f.reason = "End the active SQL transaction first."; return f; }
+        f.record = record;
+        f.handle = area.areaHandle();
+        eng->selectArea(slot);
+        area.gotoRec64(record);
+        (void)area.readCurrent();
+        std::string text;
+        const int key = area.primaryFieldIndex();
+        if (key > 0) text = area.fields()[static_cast<std::size_t>(key - 1)].name + " " + trim(area.get(key));
+        else text = "record " + std::to_string(record);
+        int named = 0;
+        for (int i = 1; i <= area.fieldCount() && named < 3; ++i) {
+            if (i == key) continue;
+            const char t = area.fields()[static_cast<std::size_t>(i - 1)].type;
+            if (t != 'C' && t != 'V') continue;
+            const std::string v = trim(area.get(i));
+            if (v.empty()) continue;
+            text += ", " + v; ++named;
+        }
+        f.title = "Delete row";
+        f.text = text;
+        f.editable = true;
+        return f;
+    }
+
+    std::string row_delete(int slot, const uidef::data::EditField& row) override {
+        xbase::XBaseEngine* eng = shell_engine();
+        if (!eng || slot < 0) return "No engine.";
+        auto& area = eng->area(slot);
+        if (!area.isOpen() || area.areaHandle() != row.handle) return "The table was reopened; refresh the grid.";
+        if (!row.record || row.record > area.recCount64()) return "That row is not there any more; refresh the grid.";
+        eng->selectArea(slot);
+        // workbench_session.cpp Action::TableCommand "delete", same steps.
+        if (!dottalk::table::is_enabled(slot)) { std::istringstream on("ON"); cmd_TABLE_BUFFER(area, on); }
+        if (!dottalk::table::is_enabled(slot)) return "Could not enable the table buffer.";
+        area.gotoRec64(row.record);
+        const std::string said = quietly([&] { (void)shell_execute_line(area, "DELETE"); });
+        if (!(dottalk::table::Table(*eng, slot).overlay_for(row.record).flags & dottalk::table::CHANGE_DELETE))
+            return said.empty() ? std::string("Delete was not buffered.") : said;
+        return {};
+    }
+
+    uidef::data::NewRow row_add_begin(int slot) override {
+        uidef::data::NewRow r;
+        xbase::XBaseEngine* eng = shell_engine();
+        if (!eng || slot < 0) { r.error = "No engine."; return r; }
+        auto& area = eng->area(slot);
+        if (!area.isOpen()) { r.error = "The table is not open."; return r; }
+        const int key = area.primaryFieldIndex();
+        if (key <= 0) {
+            r.reason = "Table " + area.logicalName() + " has no declared primary key; the app adds rows only "
+                       "where the engine mints the key.";
+            return r;
+        }
+        r.key = area.fields()[static_cast<std::size_t>(key - 1)].name;
+        if (sqlsel::transaction_active()) { r.reason = "End the active SQL transaction first."; return r; }
+        if (dottalk::table::is_dirty(slot) || !dottalk::table::get_tb_const(slot).empty()) {
+            r.reason = "Commit or roll back the staged change(s) first. A new row is written at once, "
+                       "because its key is minted only when it is written.";
+            return r;
+        }
+        for (const auto& d : describe(slot)) {
+            if (d.primary || d.hidden) continue;
+            const char t = static_cast<char>(std::toupper(static_cast<unsigned char>(d.type)));
+            if (t == 'B' || t == 'T' || t == 'G' || t == 'W' || t == 'M') continue;
+            r.fields.push_back(d.name);
+            r.captions.push_back(d.caption.empty() ? d.name : d.caption);
+            r.types.push_back(d.type);
+        }
+        if (r.fields.empty()) r.reason = "This table has no field a new row could be given here.";
+        return r;
+    }
+
+    std::string row_add(int slot, const std::vector<std::pair<std::string, std::string>>& values,
+                        std::string& key) override {
+        key.clear();
+        added_recno_ = 0; added_key_.clear();
+        const auto nr = row_add_begin(slot);
+        if (!nr.error.empty()) return nr.error;
+        if (!nr.reason.empty()) return nr.reason;
+        std::string names, lits;
+        for (const auto& [field, typed] : values) {
+            std::size_t i = 0;
+            while (i < nr.fields.size() && upper(nr.fields[i]) != upper(field)) ++i;
+            if (i == nr.fields.size()) return "Field " + field + " is not on this form.";
+            if (trim(typed).empty()) continue;
+            std::string lit, err;
+            if (!uidef::sqllit::to_literal(nr.types[i], typed, lit, err)) return nr.captions[i] + ": " + err;
+            names += (names.empty() ? "" : ", ") + nr.fields[i];
+            lits += (lits.empty() ? "" : ", ") + lit;
+        }
+        if (names.empty()) return "Fill in at least one field.";
+        xbase::XBaseEngine* eng = shell_engine();
+        auto& area = eng->area(slot);
+        eng->selectArea(slot);
+        // A clean TABLE buffer left on by earlier edits is switched off first:
+        // the Workbench refuses an append under TABLE ON (workbench_session.cpp).
+        if (dottalk::table::is_enabled(slot)) { std::istringstream off("OFF"); cmd_TABLE_BUFFER(area, off); }
+        dottalk::rowkeys::minted_rows_arm();
+        const std::string said = quietly([&] {
+            (void)shell_execute_line(area, "SQLSEL INSERT INTO " + area.logicalName() + " (" + names + ") VALUES (" + lits + ")");
+        });
+        const auto minted = dottalk::rowkeys::minted_rows_take();
+        for (const auto& m : minted) {
+            for (const auto& [name, value] : m.keys)
+                if (upper(name) == upper(nr.key)) { key = trim(value); break; }
+            added_recno_ = m.recno;
+            break;
+        }
+        if (!added_recno_) return said.empty() ? std::string("The row was not added.") : said;
+        added_key_ = key;
+        return {};
+    }
+
+    std::uint64_t row_of_key(int, const std::string& key) override {
+        return !key.empty() && key == added_key_ ? added_recno_ : 0;
+    }
+#else
     uidef::data::EditField row_delete_begin(int, std::uint64_t) override {
         uidef::data::EditField f;
-        f.reason = "Deleting rows works in client mode (cascade_app.run.ps1 -Server) for now.";
+        f.reason = "Deleting rows needs the root build (cascade_app).";
         return f;
     }
     std::string row_delete(int, const uidef::data::EditField&) override {
-        return "Deleting rows works in client mode (cascade_app.run.ps1 -Server) for now.";
+        return "Deleting rows needs the root build (cascade_app).";
     }
     uidef::data::NewRow row_add_begin(int) override {
         uidef::data::NewRow r;
-        r.reason = "Adding rows works in client mode (cascade_app.run.ps1 -Server) for now.";
+        r.reason = "Adding rows needs the root build (cascade_app).";
         return r;
     }
     std::string row_add(int, const std::vector<std::pair<std::string, std::string>>&, std::string&) override {
-        return "Adding rows works in client mode (cascade_app.run.ps1 -Server) for now.";
+        return "Adding rows needs the root build (cascade_app).";
     }
     std::uint64_t row_of_key(int, const std::string&) override { return 0; }
+#endif
 
     int match_count(const std::string& child) override {
         return relations_api::match_count_for_child(child);
@@ -303,6 +468,18 @@ public:
 
 private:
     std::string anchor_;
+    std::uint64_t added_recno_ = 0;   // the row the last row_add wrote
+    std::string added_key_;
+    // Runs an engine command with its console output captured, trimmed.
+    template <class F> static std::string quietly(F&& f) {
+        std::ostringstream out;
+        auto* old = std::cout.rdbuf(out.rdbuf());
+        try { f(); } catch (const std::exception& x) { out << x.what(); }
+        std::cout.rdbuf(old);
+        std::string said = out.str();
+        while (!said.empty() && (said.back() == '\n' || said.back() == '\r')) said.pop_back();
+        return said;
+    }
 };
 
 } // namespace

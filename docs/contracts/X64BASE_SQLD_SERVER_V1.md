@@ -386,7 +386,8 @@ returns the new key".
 | Optimistic edits | edit_begin keeps what the cell showed; edit_stage sends `UPDATE t SET f = new WHERE key = k AND f = <shown>` (an empty cell: `(f IS NULL OR EMPTY(f))`, because a blank N or D reads NULL over the wire but is not `IS NULL` in SQLSEL, measured). 0 rows: the app reads the row again and says "Someone changed this row since the grid read it: F was X, now Y. Nothing staged" (or that it was deleted). B, M, T and G cells are not compared. |
 | Delete row | Button and the Delete key. Confirmation names the row (key and the first shown values). Staged like an edit: `DELETE FROM t WHERE key = k AND <every shown comparable field still reads what the grid showed>`; Commit edits removes it, Roll back keeps it. |
 | Add row | Button "Add row...": a form with one box per field the grid shows (captions from META kind 6; never the key; B, T, G left out). Refused while edits are staged (the key is minted only when a row is written), against a keyless table, a read-only database and a pre-1.3 server. INSERT names only the filled fields, commits at once, the reply's key selects the new row in the grid ("Added the row with Customer_ID 7."). |
-| In-process mode | Add and delete say they need client mode (`-Server`) for now; the Workbench has no staged APPEND/DELETE path yet. |
+| In-process mode | DONE in DQ-0057 (same day): Delete row takes the Workbench's own delete route (TABLE BUFFER ON, `DELETE` on the row, checked on the buffer's delete flag), staged until Commit edits. Add row runs the same `SQLSEL INSERT` the server runs, inside the app; the key comes from the same COMMIT observer. Refused while an SQL transaction is open or edits are staged. The literal rules both providers use live in `gui/uidef/uidef_sql_literal.hpp`. The grids hide this table's deleted rows under `SET DELETED ON` (the session default), as LIST and the server's SQL do; before that a committed delete stayed on screen in-process. |
+| Re-reads | Owner 2026-12-17: "shouldn't it be automatic". No Refresh button. A grid re-reads after an edit, a refused edit or delete (so the current value shows), Commit edits, Roll back, Add row, Delete row, and whenever a tab change brings it on screen. Resetting the sample data stays the launcher's `-Reset` (owner: "you already have it in"). |
 | Smoke | `sqld_smoke` 151 checks, adding: WELCOME 1.3; one-row INSERT returns its key (BIGINT, the minted value); two-row INSERT both keys in order; a 1.2 client's INSERT gets COMPLETE only; INSERT inside a transaction gets the NOTICE and no rows, and its rollback leaves no row; the app's optimistic predicates for C, N(8,2), D, L, a changed value (0 rows) and an empty cell (N and D blank); log `affected=2 keys=2`. |
 
 Measured in the cloud (Linux, g++ 13, Xvfb) on a writable Cascade copy: Add row with
@@ -395,6 +396,8 @@ the new row's contact; editing that cell in the app was refused with "Contact_Na
 (blank), now Kim Ode. Nothing staged"; Delete row confirmed, staged (status bar
 `[1 staged, not committed]`), Add row refused while staged, Commit edits removed it (a
 second connection counts 6 rows). Windows not run.
+
+In-process, measured the same day (Linux, Xvfb, a copy of the Cascade tables): Add row -> key 8, selected; Delete row confirmed, Commit edits -> the row is gone from the grid and flagged deleted in the DBF; a CLI `REPLACE` from another process while the app showed another tab appeared on switching back. Screens in the project files, cascade-sample-app/local-rows-2026-12-17. Windows not run.
 
 NOT CLAIMED: the CDX/LMDB upkeep of an app INSERT/DELETE on a real Cascade copy is not
 measured in the cloud (that copy's indexes were set aside); the Grimwood check covers it.
