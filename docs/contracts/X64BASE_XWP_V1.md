@@ -38,6 +38,48 @@ number, memo pointer or file name crosses the wire. Byte order of tables on disk
 
 ---
 
+## 1a. Design goals and owner decisions added 2026-12-17
+
+Added in project thread "Rough out a Cascade ERP sample app", where the generated
+Cascade app (`cascade_app`) becomes the first XWP client. Status: **review-needed**
+until the owner approves this draft as a whole.
+
+- **Server first, in-process stays.** Owner, 2026-12-17: "If people want to bind their
+  gui to the engine that is fine, but we want a server, we can even put it on a
+  website." A GUI may still link the engine in-process (the UIDEF data seam,
+  `gui/uidef/uidef_data.hpp`, `docs/maintenance/AIF120_HOST_CONTRACT_V1.md` 8c); XWP is
+  the way every out-of-process client reaches the engine. The same seam gets a second
+  provider that speaks XWP.
+- **A web front end is a future XWP client, not a second protocol.** A website (an HTTP
+  gateway or a browser app behind one) talks XWP to `x64base_sqld` like any other client.
+  It is remote access, so it waits for the J4 security review (TLS, non-loopback bind),
+  as rulings J-h and S-a..S-g already require. Nothing in 1.0 is loosened for it.
+- **Rows are identified by the declared primary key** (owner's card answer,
+  2026-12-17: "Primary keys, declared in DDL"). See 7.7a. This keeps the design rule
+  above: no record number crosses the wire, now or in J5.
+- **Security reuses the identity catalog, it does not grow a second one.** Prior art
+  measured 2026-12-17 on `development` 591843ac3:
+  - `USER` (`src/cli/cmd_user.cpp`, `src/identity/`): members, roles, grants with
+    `HOURS` expiry, `USER CAN` resolution (deny precedence first), tokens, and Argon2id
+    credential hashes via libsodium. AUTH (7.2) checks against it through
+    `verify_member_credential` (ruling S-c, not built yet); the grants are
+    `data.sql.read` / `data.sql.write` (S-d, not seeded yet).
+  - BBS daemon AUTH (`src/bbs/bbs_server.cpp`): first line, one undifferentiated
+    failure, no secret logged. XWP 7.2 follows the same pattern.
+  - Finding carried over: `tailscale serve` hands remote tailnet clients to the server
+    as 127.0.0.1, so **the source address is never an authorization input**; the member
+    and its grants are.
+  - `NET EGRESS` (`src/cli/cmd_net.cpp`): an owner-only, audited switch on host network
+    policy. It is the model for the J4 switch that lets `x64base_sqld` bind off
+    loopback; it is not part of AUTH.
+  - `SECURITY LOGIN DEVELOPER|TEACHER|STUDENT` is a legacy diagnostic selector and grants
+    nothing. Classroom servers grant through `USER` roles (`role.teacher`,
+    `role.student`) and CLASS org units.
+  - Server administration (members, grants, tokens) stays a `USER` command run by the
+    owner under the AIF-179 owner gate. **No XWP message administers identity.**
+
+---
+
 ## 2. Transport
 
 - One TCP connection per session. Default port **8766** (ruling J-f).
@@ -293,6 +335,25 @@ driver passes them through. The catalog and schema columns are empty (`TABLE_CAT
 database name, `TABLE_SCHEM` = NULL). The exact column lists are fixed in the J1 server
 contract and the golden frames; 1.0 fixes only the message.
 
+### 7.7a Row identity (primary keys)
+
+A row is named on the wire only by the values of its table's **declared primary key**.
+
+- The declaration lives in the table: the x64 field flag `X64_FIELD_FLAG_PRIMARY`
+  (`include/xbase_64.hpp`, at most one field per table, never nullable), stamped by DDL
+  from the schema JSON (`primary_key`) or by `SET UNIQUE FIELD <name> PRIMARY`, and
+  inherited by COPY (ruling R142).
+- META kind 3 (primary keys) answers it in the JDBC `getPrimaryKeys` shape. A table
+  with no declared key answers an empty result.
+- 1.0 is read-only, so nothing here is sent yet. J5 writes target rows with
+  `UPDATE ... WHERE <pk> = <value>` and `DELETE ... WHERE <pk> = <value>`. A write to a
+  table with no declared primary key is refused (`55000`, object not in prerequisite
+  state, message names the missing key; PostgreSQL uses the same code to refuse an
+  UPDATE on a table with no replica identity): **a keyless table is read-only over XWP.** The server never falls back to a
+  record number, a row position or any other storage detail.
+- Clients that edit a grid (the Cascade app) read META kind 3 once per table and keep
+  the key column in each fetched row, even when the grid hides it.
+
 ### 7.8 PING and PONG
 
 PING `P`: `u32 nonce`. PONG `p`: the same `u32 nonce`, then READY. Used by
@@ -433,6 +494,7 @@ standard ones do not exist.
 | `3D000` | unknown database name |
 | `40001` | lock or journal contention (D2, D6) |
 | `42000` | SQL syntax or grammar refusal |
+| `55000` | reserved for J5: write to a table with no declared primary key (7.7a) |
 | `42S02` | unknown table |
 | `42S22` | unknown column |
 | `53300` | too many connections |
@@ -481,4 +543,6 @@ needs a minor version or an owner ruling.
 ## NOT CLAIMED
 
 No implementation exists. The META result columns, server limits and the J5 write
-messages are not fixed here. Nothing in this text has been run against a server.
+messages are not fixed here. Not yet decided (2026-12-17): a META kind for display hints
+(captions, formats, help from `DESCRIBE`, AIF-201), which the Cascade app needs to keep
+its captions over XWP; proposed for 1.1, to be put to the owner with this draft. Nothing in this text has been run against a server.
