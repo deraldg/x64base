@@ -135,6 +135,7 @@ struct Session::Impl {
     // same tables, or CLI recovery of a crashed driver commit finds no
     // decision and discards it as presumed abort (table_state.cpp).
     fs::path sys_root;
+    fs::path lmdb_root;   // empty = <data root>/lmdb (set_lmdb_root)
     // WM-7b: manual-commit mode (SQL_ATTR_AUTOCOMMIT off).
     bool manual{false};
     // Write tables reopened for the current statement or transaction. A table
@@ -262,7 +263,7 @@ Session::Session(const fs::path& root, bool read_write) : impl_(std::make_unique
     impl_->query_context.lock_owner = sqlsel::dml_context_owner(*impl_->dml);
 }
 Session::~Session() { disconnect(); }
-Session::SysScope::SysScope(const fs::path& sys)
+Session::SysScope::SysScope(const fs::path& sys, const fs::path& lmdb)
     : saved_(dottalk::paths::get_slot(dottalk::paths::Slot::SYS)) {
     dottalk::paths::set_slot(dottalk::paths::Slot::SYS, sys);
 #if DOTTALK_WITH_INDEX
@@ -271,7 +272,7 @@ Session::SysScope::SysScope(const fs::path& sys)
     saved_indexes_ = dottalk::paths::get_slot(dottalk::paths::Slot::INDEXES);
     saved_lmdb_ = dottalk::paths::get_slot(dottalk::paths::Slot::LMDB);
     dottalk::paths::set_slot(dottalk::paths::Slot::INDEXES, sys.parent_path() / "indexes");
-    dottalk::paths::set_slot(dottalk::paths::Slot::LMDB, sys.parent_path() / "lmdb");
+    dottalk::paths::set_slot(dottalk::paths::Slot::LMDB, lmdb.empty() ? sys.parent_path() / "lmdb" : lmdb);
 #endif
 }
 Session::SysScope::~SysScope() {
@@ -282,6 +283,10 @@ Session::SysScope::~SysScope() {
 #endif
 }
 bool Session::read_write() const noexcept { return impl_->read_write; }
+void Session::set_lmdb_root(const fs::path& lmdb) { impl_->lmdb_root = lmdb; }
+fs::path Session::lmdb_root() const {
+    return impl_->lmdb_root.empty() ? impl_->sys_root.parent_path() / "lmdb" : impl_->lmdb_root;
+}
 bool Session::remote_root() const noexcept { return impl_->remote; }
 xbase::DbArea* Session::writable_table(const std::string& name) {
     const std::string key = upper(name);
@@ -477,7 +482,7 @@ bool Session::attach_indexes(xbase::DbArea& area, const std::string& name) {
 // it refuses the table rather than return pre-commit rows as current.
 bool Session::settle_journal(const fs::path& path, const std::string& name) {
     using dottalk::table::JournalOnOpen;
-    const SysScope sys(impl_->sys_root);
+    const SysScope sys(impl_->sys_root, impl_->lmdb_root);
     if (dottalk::table::inspect_table_buffer_journal(path.string()) != JournalOnOpen::NeedsRecovery) return true;
     if (impl_->read_write) {   // WM-12: on a share too (the journal owner lock is host-aware)
         // Recovery reports on std::cout, for the CLI. In a driver that is the
@@ -538,7 +543,7 @@ sqlsel::StatementResult Session::end_transaction(bool commit) {
         return result;
     }
     {
-        const SysScope sys(impl_->sys_root);
+        const SysScope sys(impl_->sys_root, impl_->lmdb_root);
         const QuietStdout quiet;
         result = sqlsel::execute_dml_statement(*impl_->dml, commit ? "COMMIT" : "ROLLBACK");
     }
@@ -566,7 +571,7 @@ sqlsel::StatementResult Session::execute_dml(const std::string& sql) {
     {
         // The SYS slot is process-wide; the driver's global lock serializes
         // connections, so each statement points it at its own data tree.
-        const SysScope sys(impl_->sys_root);
+        const SysScope sys(impl_->sys_root, impl_->lmdb_root);
         const QuietStdout quiet;   // WM-8b: index maintenance reports on stdout
         // WM-7b (s4.2): in manual-commit mode the first DML statement begins
         // the transaction; it is open from here until SQLEndTran.
@@ -924,7 +929,7 @@ void Session::disconnect() noexcept {
     // locks and journals would otherwise outlive it in this process.
     if (impl_->connected && transaction_active()) {
         try {
-            const SysScope sys(impl_->sys_root);
+            const SysScope sys(impl_->sys_root, impl_->lmdb_root);
             (void)sqlsel::execute_dml_statement(*impl_->dml, "ROLLBACK");
         } catch (...) {}
     }

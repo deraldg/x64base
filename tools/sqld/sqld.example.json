@@ -9,6 +9,8 @@
   // Clients send the key, never a path.
   // A value may also be { "path": "...", "access": "read_write" } to allow writes (J5,
   // XWP 1.2) to that database only; clients also need read_only=0 and data.sql.write.
+  // Add "lmdb": "<folder>" when the database is a COPY with its own <table>.cdx.d
+  // folders; otherwise writes use <data root>/lmdb (contract 6.1).
   "databases": {
     "cascade": "D:/code/ccode/dottalkpp/data/systems/cascade_erp/dbf"
   },

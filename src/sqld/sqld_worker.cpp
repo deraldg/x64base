@@ -350,6 +350,10 @@ int Conversation::handshake() {
         // Writable only when both the client and the database ask for it; the
         // data.sql.write grant is checked per statement (contract S, section 5).
         session_ = std::make_unique<x64odbc::Session>(db_path_, want_write_ && db_writable_);
+        // sqld.json "lmdb": where this database's index envs are. Without it the
+        // session derives <data root>/lmdb, which for a copy below another data
+        // root is that root's envs (measured on Grimwood 2026-12-17).
+        if (const auto l = cfg_.db_lmdb.find(db_key_); l != cfg_.db_lmdb.end()) session_->set_lmdb_root(l->second);
     } catch (const std::exception& e) {
         log("open_fail", std::string("reason=\"") + e.what() + "\"");
         return refuse("08006", "database could not be opened", e.what(), kExitError);
@@ -361,7 +365,12 @@ int Conversation::handshake() {
     }
     if (display.empty()) display = member_;
     std::string ok_detail = app.empty() ? std::string() : "app=\"" + app + "\"";
-    if (want_write_) ok_detail += std::string(ok_detail.empty() ? "" : " ") + "read_only=0";
+    if (want_write_) {
+        ok_detail += std::string(ok_detail.empty() ? "" : " ") + "read_only=0";
+        if (session_->read_write())
+            ok_detail += " lmdb=\"" + session_->lmdb_root().string() + "\"" +
+                         (cfg_.db_lmdb.count(db_key_) ? " lmdb_from=config" : " lmdb_from=derived");
+    }
     log("auth_ok", ok_detail);
     xwp::AuthOk ok; ok.member = member_; ok.display = display;
     if (!net::send_message(s_, ok) || !ready()) return kExitError;
