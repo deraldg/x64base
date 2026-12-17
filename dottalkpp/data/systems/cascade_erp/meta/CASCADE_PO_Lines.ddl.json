@@ -114,5 +114,8 @@
     }
   ],
   "schema_version": "1.0",
-  "table": "CASCADE_PO_Lines"
+  "table": "CASCADE_PO_Lines",
+  "primary_key": [
+    "POLine_ID"
+  ]
 }

@@ -155,5 +155,8 @@
     }
   ],
   "schema_version": "1.0",
-  "table": "CASCADE_Employees"
+  "table": "CASCADE_Employees",
+  "primary_key": [
+    "Employee_ID"
+  ]
 }

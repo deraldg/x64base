@@ -46,6 +46,9 @@
   "logical_policy": "ZERO_ONE",
   "name": "CASCADE_AR_Payments",
   "null_policy": "EMPTY_AS_NULL",
+  "primary_key": [
+    "Payment_ID"
+  ],
   "relations": [
     {
       "cardinality": "N:1",

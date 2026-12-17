@@ -128,5 +128,8 @@
     }
   ],
   "schema_version": "1.0",
-  "table": "CASCADE_SO_Lines"
+  "table": "CASCADE_SO_Lines",
+  "primary_key": [
+    "SOLine_ID"
+  ]
 }

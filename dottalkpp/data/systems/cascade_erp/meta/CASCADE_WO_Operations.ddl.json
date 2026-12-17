@@ -127,5 +127,8 @@
     }
   ],
   "schema_version": "1.0",
-  "table": "CASCADE_WO_Operations"
+  "table": "CASCADE_WO_Operations",
+  "primary_key": [
+    "WO_Op_ID"
+  ]
 }

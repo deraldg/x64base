@@ -125,5 +125,8 @@
   ],
   "relations": [],
   "schema_version": "1.0",
-  "table": "CASCADE_Customers"
+  "table": "CASCADE_Customers",
+  "primary_key": [
+    "Customer_ID"
+  ]
 }

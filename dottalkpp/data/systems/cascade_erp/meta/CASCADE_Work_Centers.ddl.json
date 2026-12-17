@@ -69,5 +69,8 @@
   ],
   "relations": [],
   "schema_version": "1.0",
-  "table": "CASCADE_Work_Centers"
+  "table": "CASCADE_Work_Centers",
+  "primary_key": [
+    "Center_ID"
+  ]
 }

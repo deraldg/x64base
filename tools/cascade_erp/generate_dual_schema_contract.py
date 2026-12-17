@@ -195,7 +195,17 @@ def schema_document(obj: dict[str, Any]) -> dict[str, Any]:
             }
         )
 
-    return {
+    # The declared primary key travels into the x64 schema (owner card
+    # 2026-12-17, "Primary keys, declared in DDL"). x64 stores one key field,
+    # so a single-column SQLite key is declared; a composite key is left to
+    # the sidecar contract, as before, and named in the generator output.
+    pk_columns = sorted(
+        (p for p in obj["x64base"]["fields"] if p["sqlite_primary_key_ordinal"]),
+        key=lambda p: p["sqlite_primary_key_ordinal"],
+    )
+    primary_key = [pk_columns[0]["logical_name"]] if len(pk_columns) == 1 else None
+
+    doc = {
         "version": "1.0",
         "name": obj["x64base"]["physical_name"],
         "table": obj["x64base"]["physical_name"],
@@ -213,6 +223,9 @@ def schema_document(obj: dict[str, Any]) -> dict[str, Any]:
             "constraint_enforcement": "sidecar_only_on_x64base",
         },
     }
+    if primary_key:
+        doc["primary_key"] = primary_key
+    return doc
 
 
 def generate(sqlite_path: Path, output_dir: Path) -> dict[str, Any]:
@@ -269,7 +282,7 @@ def generate(sqlite_path: Path, output_dir: Path) -> dict[str, Any]:
             "views": "one labeled materialized X64 DBF teaching snapshot per SQLite view",
             "x64base_physical_root": "dottalkpp/data/systems/cascade_erp/dbf",
             "constraints_defaults_indexes_and_view_sql": "preserved exactly in this sidecar; not claimed as native DBF enforcement",
-            "data_build": "DDL CREATE DBF X64 from explicit schemas, then IMPORT sealed table CSVs and generated read-only view CSVs",
+            "data_build": "DDL CREATE DBF X64 from explicit schemas with SEED CSV (sealed table CSVs and generated read-only view CSVs); the schema primary_key is stamped after the load",
             "truth_rule": "complete logical mirror does not imply identical native database capabilities",
         },
         "objects": objects,
@@ -300,9 +313,11 @@ def generate(sqlite_path: Path, output_dir: Path) -> dict[str, Any]:
             [
                 f"ECHO CASCADE MIRROR BUILD {obj['sqlite_kind']} {obj['name']} AS {target} EXPECT_ROWS {obj['row_count']} EXPECT_FIELDS {len(obj['columns'])}",
                 f"DDL VALIDATE {schema} USING schemas/schema_json_v1.schema.json",
-                f"DDL CREATE DBF X64 {output_dbf} FROM {schema} OVERWRITE EMIT SIDECARS",
+                # SEED CSV (IMPORTSQL FILE under the hood) loads before DDL
+                # stamps the schema's primary_key; a CREATE followed by IMPORT
+                # would meet a PRIMARY field the import may not feed (AIF-156).
+                f"DDL CREATE DBF X64 {output_dbf} FROM {schema} OVERWRITE EMIT SIDECARS SEED CSV {source}",
                 f"USE {output_dbf}",
-                f"IMPORT {source}",
                 "COUNT",
                 "FIELDS",
             ]

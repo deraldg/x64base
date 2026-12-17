@@ -101,6 +101,9 @@
   "logical_policy": "ZERO_ONE",
   "name": "CASCADE_Payroll_Runs",
   "null_policy": "EMPTY_AS_NULL",
+  "primary_key": [
+    "Payroll_ID"
+  ],
   "relations": [
     {
       "cardinality": "N:1",

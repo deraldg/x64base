@@ -68,6 +68,9 @@
   "logical_policy": "ZERO_ONE",
   "name": "CASCADE_Time_Cards",
   "null_policy": "EMPTY_AS_NULL",
+  "primary_key": [
+    "TimeCard_ID"
+  ],
   "relations": [
     {
       "cardinality": "N:1",

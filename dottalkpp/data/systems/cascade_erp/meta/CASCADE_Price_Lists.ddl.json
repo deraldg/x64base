@@ -95,5 +95,8 @@
     }
   ],
   "schema_version": "1.0",
-  "table": "CASCADE_Price_Lists"
+  "table": "CASCADE_Price_Lists",
+  "primary_key": [
+    "Price_ID"
+  ]
 }

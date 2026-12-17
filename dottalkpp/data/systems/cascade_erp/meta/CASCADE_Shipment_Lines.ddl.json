@@ -74,5 +74,8 @@
     }
   ],
   "schema_version": "1.0",
-  "table": "CASCADE_Shipment_Lines"
+  "table": "CASCADE_Shipment_Lines",
+  "primary_key": [
+    "Ship_Line_ID"
+  ]
 }

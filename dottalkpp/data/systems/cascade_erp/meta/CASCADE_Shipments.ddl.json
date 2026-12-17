@@ -95,5 +95,8 @@
     }
   ],
   "schema_version": "1.0",
-  "table": "CASCADE_Shipments"
+  "table": "CASCADE_Shipments",
+  "primary_key": [
+    "Shipment_ID"
+  ]
 }

@@ -81,5 +81,8 @@
     }
   ],
   "schema_version": "1.0",
-  "table": "CASCADE_Departments"
+  "table": "CASCADE_Departments",
+  "primary_key": [
+    "Dept_ID"
+  ]
 }

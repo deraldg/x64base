@@ -106,5 +106,8 @@
     }
   ],
   "schema_version": "1.0",
-  "table": "CASCADE_WO_Materials"
+  "table": "CASCADE_WO_Materials",
+  "primary_key": [
+    "WO_Material_ID"
+  ]
 }

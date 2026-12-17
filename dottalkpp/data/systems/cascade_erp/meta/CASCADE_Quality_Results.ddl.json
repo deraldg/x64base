@@ -109,5 +109,8 @@
     }
   ],
   "schema_version": "1.0",
-  "table": "CASCADE_Quality_Results"
+  "table": "CASCADE_Quality_Results",
+  "primary_key": [
+    "Result_ID"
+  ]
 }

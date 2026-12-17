@@ -109,5 +109,8 @@
     }
   ],
   "schema_version": "1.0",
-  "table": "CASCADE_AR_Invoices"
+  "table": "CASCADE_AR_Invoices",
+  "primary_key": [
+    "AR_Invoice_ID"
+  ]
 }

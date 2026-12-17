@@ -152,5 +152,8 @@
     }
   ],
   "schema_version": "1.0",
-  "table": "CASCADE_Receiving"
+  "table": "CASCADE_Receiving",
+  "primary_key": [
+    "Receipt_ID"
+  ]
 }

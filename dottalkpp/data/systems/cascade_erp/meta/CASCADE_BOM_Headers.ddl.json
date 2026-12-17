@@ -82,5 +82,8 @@
     }
   ],
   "schema_version": "1.0",
-  "table": "CASCADE_BOM_Headers"
+  "table": "CASCADE_BOM_Headers",
+  "primary_key": [
+    "BOM_ID"
+  ]
 }

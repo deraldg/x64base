@@ -309,7 +309,8 @@ enum class RegressionValidator {
     CountEvalRefuseV1,   // 2026-12-15 COUNT refuses a predicate it cannot evaluate
     WriteForRefuseV1,    // 2026-12-15 DELETE/RECALL/REPLACE refuse a FOR they cannot use
     OdbcClientV1,        // 2026-12-16 ODBC SCHEMA / ODBC IMPORT / FORMAT ODBC wiring, no driver
-    CmdHelpRootsV1       // 2026-12-16 CMDHELP BUILD harvests every source folder, refuses a missing one
+    CmdHelpRootsV1,      // 2026-12-16 CMDHELP BUILD harvests every source folder, refuses a missing one
+    DdlPrimaryKeyV1      // 2026-12-17 schema "primary_key" stamped by DDL CREATE (XWP row identity)
 };
 
 struct RegressionSpec {
@@ -433,7 +434,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 180> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 181> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -1659,6 +1660,15 @@ constexpr std::array<RegressionSpec, 180> kRegressionSpecs{{
         false,
         false,
         RegressionValidator::DescribeFitV1,
+        true    // DESCRIBE lines are cli::cmdout; DDL is std::cout
+    },
+    {
+        "DDL_PRIMARY_KEY",
+        "ddl_primary_key_regression.dts",
+        "DDL PRIMARY KEY (2026-12-17, owner card 'Primary keys, declared in DDL'). Server clients (XWP 7.7a) and ODBC name a row only by its table's declared primary key, never by a record number. The x64 header already stores one key field (X64_FIELD_FLAG_PRIMARY, SET UNIQUE FIELD <name> PRIMARY, inherited by COPY per R142), but the DDL schema file could not say it, so every table built from a schema came out keyless. A schema now carries a top-level \"primary_key\": an array of ONE field name. DdlPrimaryKeyV1 grades: DDL VALIDATE accepts it and refuses a composite key, a nullable key field and a key naming no field, each by name (DPK-T1); DDL CREATE DBF X64 ... SEED CSV keeps the loaded key values (IMPORTSQL refuses to feed a PRIMARY field, so the stamp lands after the load) and reports primary_key = ID (DPK-T2); DESCRIBE shows ID as PRIMARY (DPK-T3); the next APPEND mints above the loaded maximum, 9 -> 10 (DPK-T4); a non-X64 flavor, a composite key, a nullable key field and an unknown key field are each refused with nothing written (DPK-T5). NOT CLAIMED: the EMIT SIDECARS .ddl.json copy of the key (Cascade's 34 sidecars carry it; this spec writes none); uniqueness of the loaded values is not checked at the stamp (the source's own key is trusted, as SET UNIQUE ... PRIMARY does). Fixture systems/ddlkey_fixture; its tables are erased at both ends. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::DdlPrimaryKeyV1,
         true    // DESCRIBE lines are cli::cmdout; DDL is std::cout
     },
     {
@@ -9920,6 +9930,73 @@ bool validate_describe(const std::string& transcript)
     return true;
 }
 
+bool validate_ddl_primary_key(const std::string& transcript)
+{
+    auto squeeze = [](const std::string& in) {
+        std::string out;
+        bool sp = false;
+        for (char c : in) {
+            if (c == ' ' || c == '\t') { sp = true; continue; }
+            if (sp && !out.empty()) out += ' ';
+            sp = false;
+            out += c;
+        }
+        return out;
+    };
+    auto block = [&](const char* id, std::vector<std::string>& lines) {
+        std::string error;
+        if (!transcript_block(transcript, std::string(id) + "-BEGIN", std::string(id) + "-END", lines, error)) {
+            std::cout << "DDL_PRIMARY_KEY: FAIL -- " << error << "\n";
+            return false;
+        }
+        for (auto& l : lines) l = squeeze(l);
+        return true;
+    };
+    auto has_all = [&](const char* id, const std::vector<std::string>& want) {
+        std::vector<std::string> lines;
+        if (!block(id, lines)) return false;
+        for (const auto& w : want) {
+            if (std::find(lines.begin(), lines.end(), squeeze(w)) == lines.end()) {
+                std::cout << "DDL_PRIMARY_KEY: FAIL -- " << id << " has no line '" << w << "'\n";
+                return false;
+            }
+        }
+        return true;
+    };
+    auto count_of = [&](const char* id, const std::string& line, std::size_t want) {
+        std::vector<std::string> lines;
+        if (!block(id, lines)) return false;
+        const auto n = static_cast<std::size_t>(std::count(lines.begin(), lines.end(), line));
+        if (n != want) {
+            std::cout << "DDL_PRIMARY_KEY: FAIL -- " << id << " has " << n << " line(s) '" << line
+                      << "', expected " << want << "\n";
+            return false;
+        }
+        return true;
+    };
+
+    if (!has_all("DPK-T1", {
+            "DDL VALIDATE: OK",
+            "- $.primary_key: x64 stores one primary key field; a key of 2 fields is refused",
+            "- $.primary_key[0]: a primary key field may not be nullable",
+            "- $.primary_key[0]: field reference is not declared in $.fields"}) ||
+        !count_of("DPK-T1", "DDL VALIDATE: FAILED", 3) ||
+        !has_all("DPK-T2", {"DDL CREATE DBF: OK", "seeded_rows = 3", "primary_key = ID"}) ||
+        !has_all("DPK-T3", {"1 ID N 6 0 no PRIMARY 6 right ID",
+                            "2 NAME C 20 0 no - 20 left NAME"}) ||
+        !has_all("DPK-T4", {"Appended blank record 4", "10"}) ||
+        !has_all("DPK-T5", {
+            "DDL CREATE DBF: REFUSED -- the schema declares primary_key ID, and only an X64 table can store a primary key; MSDOS/DBASE has nowhere to record it. Nothing was written.",
+            "DDL CREATE DBF: schema 'primary_key' must be an array of one field name (x64 stores one key field); run DDL VALIDATE for detail",
+            "DDL CREATE DBF: REFUSED -- primary_key NAME is declared nullable; a primary key field may not be. Nothing was written.",
+            "DDL CREATE DBF: REFUSED -- primary_key CODE is not a field of this schema. Nothing was written."}) ||
+        !count_of("DPK-T5", ".F.", 4)) {
+        return false;
+    }
+    std::cout << "DDL_PRIMARY_KEY: PASS -- 5 markers (validate, create+seed, DESCRIBE PRIMARY, mint above max, refusals)\n";
+    return true;
+}
+
 bool validate_describe_stored(const std::string& transcript)
 {
     auto squeeze = [](const std::string& in) {
@@ -10920,6 +10997,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_describe(transcript);
         case RegressionValidator::DescribeStoredV1:
             return validate_describe_stored(transcript);
+        case RegressionValidator::DdlPrimaryKeyV1:
+            return validate_ddl_primary_key(transcript);
         case RegressionValidator::DescribeFitV1:
             return validate_describe_fit(transcript);
         case RegressionValidator::TransformPictureV1:

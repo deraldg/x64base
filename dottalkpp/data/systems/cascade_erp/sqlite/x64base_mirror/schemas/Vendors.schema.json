@@ -96,6 +96,9 @@
   "logical_policy": "ZERO_ONE",
   "name": "CASCADE_Vendors",
   "null_policy": "EMPTY_AS_NULL",
+  "primary_key": [
+    "Vendor_ID"
+  ],
   "relations": [],
   "table": "CASCADE_Vendors",
   "version": "1.0",

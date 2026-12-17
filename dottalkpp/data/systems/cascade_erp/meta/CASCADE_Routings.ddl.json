@@ -114,5 +114,8 @@
     }
   ],
   "schema_version": "1.0",
-  "table": "CASCADE_Routings"
+  "table": "CASCADE_Routings",
+  "primary_key": [
+    "Routing_ID"
+  ]
 }
