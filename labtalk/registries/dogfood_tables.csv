@@ -1,65 +1,86 @@
-TABLE,GROUP,LANE,SEED,SCHEMA_DOC,NOTE
-SYSACCOMP,accomplishments,AIF-033,dottalkpp/data/scripts/metadata/SYSACCOMP_SEED_v1.dts,,accomplishments ledger; every news surface is a view of it
-SYSACCANCH,accomplishments,AIF-033,dottalkpp/data/scripts/metadata/SYSACCOMP_SEED_v1.dts,,checkable anchors (commit; tag; spec) for SYSACCOMP rows
-SYSBUILDOPT,build,DEV-39,dottalkpp/data/scripts/metadata/SYSBUILD_SEED_v1.dts,docs/maintenance/X64BASE_BUILD_MATRIX_V1.md,build options
-SYSBUILDMX,build,DEV-39,dottalkpp/data/scripts/metadata/SYSBUILD_SEED_v1.dts,docs/maintenance/X64BASE_BUILD_MATRIX_V1.md,build matrix
-SYSCONTRACTCHG,contracts,contracts,dottalkpp/data/scripts/metadata/SYSCONTRACTCHG_SEED_v1.dts,,contract change log; seed lands with PR 35
-SYSCONTRACTRUN,contracts,contracts,dottalkpp/data/scripts/metadata/SYSCONTRACTCHG_SEED_v1.dts,,one row per contract audit run; seed lands with PR 35
-SYSPASS,passes,AIF-193,tools/passes/run_passes.py,docs/maintenance/AIF193_SCHEDULED_MAINTENANCE_PASSES_CONCEPT_V1.md,pass catalog; rebuilt from tools/passes/passes.csv each run
-SYSPASSRUN,passes,AIF-193,tools/passes/run_passes.py,docs/maintenance/AIF193_SCHEDULED_MAINTENANCE_PASSES_CONCEPT_V1.md,append-only pass run log
-SYSPASSFIND,passes,AIF-193,tools/passes/run_passes.py,docs/maintenance/AIF193_SCHEDULED_MAINTENANCE_PASSES_CONCEPT_V1.md,open findings; one row per finding key
-SYSMODEL,local_ai,AIF-187,dottalkpp/data/scripts/metadata/SYSMODEL_SEED_v1.dts,docs/maintenance/X64BASE_OLLAMA_EXPANSION_SCOPING_V1.md,house model roster
-SYSRAGCHUNK,local_ai,AIF-187,dottalkpp/data/scripts/metadata/SYSRAGCHUNK_LOAD_v1.dts,docs/maintenance/X64BASE_OLLAMA_EXPANSION_SCOPING_V1.md,RAG chunk store
-SYSCHATLNK,ai_assignment,AI agent assignment link,dottalkpp/data/scripts/ddl/syschatlnk_x64_regression.dts,docs/contracts/AI_AGENT_ASSIGNMENT_LINK_CONTRACT_V1.md,chat to assignment link
-SYSUSER,identity,identity,include/identity/identity_schema.hpp,docs/maintenance/SYSTEM_SCHEMA_MAP_AND_NORMALIZATION_V1.md,credentials are Argon2id hashes in CRED; folder gitignored (owner 2026-11-30)
-SYSMEMBER,identity,identity,include/identity/identity_schema.hpp,docs/maintenance/SYSTEM_SCHEMA_MAP_AND_NORMALIZATION_V1.md,
-SYSORG,identity,identity,include/identity/identity_schema.hpp,docs/maintenance/PARTNER_AMICUS_STANDING_LANE_V1.md,
-SYSROLE,identity,identity,include/identity/identity_schema.hpp,docs/maintenance/SYSTEM_SCHEMA_MAP_AND_NORMALIZATION_V1.md,
-SYSPERM,identity,identity,include/identity/identity_schema.hpp,docs/maintenance/SYSTEM_SCHEMA_MAP_AND_NORMALIZATION_V1.md,
-SYSROLEPERM,identity,identity,include/identity/identity_schema.hpp,docs/maintenance/SYSTEM_SCHEMA_MAP_AND_NORMALIZATION_V1.md,
-SYSMEMROLE,identity,identity,include/identity/identity_schema.hpp,docs/maintenance/SYSTEM_SCHEMA_MAP_AND_NORMALIZATION_V1.md,
-SYSGRANT,identity,identity,include/identity/identity_schema.hpp,docs/maintenance/SYSTEM_SCHEMA_MAP_AND_NORMALIZATION_V1.md,
-SYSOVERRIDE,identity,identity,include/identity/identity_schema.hpp,docs/maintenance/SYSTEM_SCHEMA_MAP_AND_NORMALIZATION_V1.md,
-SYSASSIGN,identity,identity,include/identity/identity_schema.hpp,docs/maintenance/SYSTEM_SCHEMA_MAP_AND_NORMALIZATION_V1.md,
-SYSBOARD,bbs,AIF-057,include/bbs/bbs_schema.hpp,docs/maintenance/SYSTEM_SCHEMA_MAP_AND_NORMALIZATION_V1.md,
-SYSTHREAD,bbs,AIF-057,include/bbs/bbs_schema.hpp,docs/maintenance/SYSTEM_SCHEMA_MAP_AND_NORMALIZATION_V1.md,
-SYSPOST,bbs,AIF-057,include/bbs/bbs_schema.hpp,docs/maintenance/SYSTEM_SCHEMA_MAP_AND_NORMALIZATION_V1.md,
-SYSLANE,portal,AIF-086,include/portal/tracking_schema.hpp,docs/maintenance/AI_PORTAL_TRACKING_DIAGRAMS_V1.md,
-SYSTASK,portal,AIF-086,include/portal/tracking_schema.hpp,docs/maintenance/AI_PORTAL_TRACKING_DIAGRAMS_V1.md,
-SYSRUN,portal,AIF-086,include/portal/tracking_schema.hpp,docs/maintenance/AI_PORTAL_TRACKING_DIAGRAMS_V1.md,
-SYSRUNLANE,portal,AIF-086,include/portal/tracking_schema.hpp,docs/maintenance/AI_PORTAL_TRACKING_DIAGRAMS_V1.md,
-SYSPROOF,portal,AIF-086,include/portal/tracking_schema.hpp,docs/maintenance/AI_PORTAL_TRACKING_DIAGRAMS_V1.md,
-SYSCMD,metadata,metacollect,dottalkpp/data/scripts/SYSTEM_METADATA_SCHEMA_v4_safe10_FIXED.dts,docs/maintenance/lanes/full_stack_documentation/METACOLLECT_SYSCMD_CANDIDATE_CONTRACT_V1.md,engine command metadata
-SYSSUBCMD,metadata,metacollect,dottalkpp/data/scripts/SYSTEM_METADATA_SCHEMA_v4_safe10_FIXED.dts,docs/maintenance/SUBCOMMAND_IDENTITY_CONTRACT_LANE_V1.md,
-SYSARGS,metadata,metacollect,dottalkpp/data/scripts/SYSTEM_METADATA_SCHEMA_v4_safe10_FIXED.dts,docs/maintenance/lanes/full_stack_documentation/METACOLLECT_SYSARGS_CANDIDATE_CONTRACT_V1.md,
-SYSENTVAR,metadata,metacollect,dottalkpp/data/scripts/SYSTEM_METADATA_SCHEMA_v4_safe10_FIXED.dts,docs/maintenance/lanes/full_stack_documentation/FULL_STACK_DOC_PUSH_RECIPE_BOOK_V1.md,
-SYSFLDDIC,metadata,metacollect,dottalkpp/data/scripts/SYSTEM_METADATA_SCHEMA_v4_safe10_FIXED.dts,docs/maintenance/lanes/full_stack_documentation/FULL_STACK_DOC_PUSH_RECIPE_BOOK_V1.md,
-SYSFUNC,metadata,metacollect,dottalkpp/data/scripts/SYSTEM_METADATA_SCHEMA_v4_safe10_FIXED.dts,docs/maintenance/lanes/full_stack_documentation/FULL_STACK_DOC_PUSH_RECIPE_BOOK_V1.md,
-SYSHELP,metadata,metacollect,dottalkpp/data/scripts/SYSTEM_METADATA_SCHEMA_v4_safe10_FIXED.dts,docs/maintenance/lanes/full_stack_documentation/FULL_STACK_DOC_PUSH_RECIPE_BOOK_V1.md,
-SYSMSG,metadata,metacollect,dottalkpp/data/scripts/SYSTEM_METADATA_SCHEMA_v4_safe10_FIXED.dts,docs/maintenance/lanes/full_stack_documentation/FULL_STACK_DOC_PUSH_RECIPE_BOOK_V1.md,
-SYSTEM_COMMANDS,metadata_legacy,metacollect,dottalkpp/data/scripts/SYSTEM_METADATA_SCHEMA_v0.dts,,legacy long-name metadata family
-SYSTEM_SUBCOMMANDS,metadata_legacy,metacollect,dottalkpp/data/scripts/SYSTEM_METADATA_SCHEMA_v0.dts,,legacy long-name metadata family
-SYSTEM_ARGUMENTS,metadata_legacy,metacollect,dottalkpp/data/scripts/SYSTEM_METADATA_SCHEMA_v0.dts,,legacy long-name metadata family
-SYSTEM_ENTRY_VARIANTS,metadata_legacy,metacollect,dottalkpp/data/scripts/SYSTEM_METADATA_SCHEMA_v0.dts,,legacy long-name metadata family
-SYSTEM_FUNCTIONS,metadata_legacy,metacollect,dottalkpp/data/scripts/SYSTEM_METADATA_SCHEMA_v0.dts,,legacy long-name metadata family
-SYSTEM_HELP_TEXT,metadata_legacy,metacollect,dottalkpp/data/scripts/SYSTEM_METADATA_SCHEMA_v0.dts,,legacy long-name metadata family
-SYSTEM_FIELD_DICT,metadata_legacy,metacollect,dottalkpp/data/scripts/SYSTEM_METADATA_SCHEMA_v4_safe10.dts,,legacy long-name metadata family
-SYSTEM_MESSAGES,messaging,AIF-060,dottalkpp/data/scripts/messaging_priority_a_seed_apply_v1.dts,docs/HELP_METADATA_SELFDOC_WORKFLOW_v1.md,message catalog store; local and untracked
-SYSTEM_MESSAGE_TEXT,messaging,AIF-060,dottalkpp/data/scripts/messaging_priority_a_seed_apply_v1.dts,docs/HELP_METADATA_SELFDOC_WORKFLOW_v1.md,per-locale message text
-SYSTEM_LOCALES,locale,locale_spine,dottalkpp/data/schemas/locale/locale_spine.dtschema,docs/maintenance/LOCALE_SPINE_STATE_AND_HELP_PREVIEW_DRIFT_LANE_V1.md,
-SYSTEM_LOCALE_FALLBACK,locale,locale_spine,dottalkpp/data/schemas/locale/locale_spine.dtschema,docs/maintenance/LOCALE_SPINE_STATE_AND_HELP_PREVIEW_DRIFT_LANE_V1.md,
-SYSWTOWN,coordination,AIF-050,tools/coordination/worktree_owners.py,docs/maintenance/X64BASE_DOGFOOD_COORDINATION_CODEVELOPMENT_GAINS_V1.md,runtime import written to gitignored data/tmp/coordination
-SYSWTRULE,coordination,AIF-050,tools/coordination/worktree_owners.py,docs/maintenance/X64BASE_DOGFOOD_COORDINATION_CODEVELOPMENT_GAINS_V1.md,runtime import written to gitignored data/tmp/coordination
-SYSWTSESS,coordination,AIF-050,tools/coordination/worktree_owners.py,docs/maintenance/X64BASE_DOGFOOD_COORDINATION_CODEVELOPMENT_GAINS_V1.md,runtime import written to gitignored data/tmp/coordination
-SYSDISPDOM,display,AIF-201,src/cli/display_catalog.cpp,docs/maintenance/lanes/self_describing_objects/SELF_DESCRIBING_OBJECTS_DESCRIBE_SCOPING_V1.md,per-DATABASE display domains in <db>/schemas; created by DDL CREATE DBF / DDL DISPLAY from a schema JSON "domains" list; supersede chain (ACTIVE/VER_AT/BY_MEMBER)
-SYSDISPFLD,display,AIF-201,src/cli/display_catalog.cpp,docs/maintenance/lanes/self_describing_objects/SELF_DESCRIBING_OBJECTS_DESCRIBE_SCOPING_V1.md,per-DATABASE field display hints in <db>/schemas; created by DDL CREATE DBF / DDL DISPLAY from per-field "display" objects; DESCRIBE reads it
-SYSRECIPE,bench,AIF-207,tools/recipes/run_recipe.py,docs/manuals/user/benchmark-recipes.md,recipe catalog; rebuilt from tools/recipes/recipes.csv each run
-SYSBENCHRUN,bench,AIF-207,tools/recipes/run_recipe.py,docs/manuals/user/benchmark-recipes.md,append-only benchmark run log; one row per cook or import
-SYSBENCHITEM,bench,AIF-207,tools/recipes/run_recipe.py,docs/manuals/user/benchmark-recipes.md,one row per query or item per repeat of a cook
-SYSQRUN,coordination,AIF-208,dottalkpp/data/scripts/metadata/SYSQ_SEED_v1.dts,docs/maintenance/COORDINATION_DEV_QUEUE_V1.md,house queue ledger keyed by QUEUE (dev and pr; SYSPRQ* retired in AIF-208 Q4): one row per run (tools/git/dev_queue.py; tools/git/pr_queue.py)
-SYSQITEM,coordination,AIF-208,dottalkpp/data/scripts/metadata/SYSQ_SEED_v1.dts,docs/maintenance/COORDINATION_DEV_QUEUE_V1.md,generic queue ledger: one row per live item per run
-SYSQDONE,coordination,AIF-208,dottalkpp/data/scripts/metadata/SYSQ_SEED_v1.dts,docs/maintenance/COORDINATION_DEV_QUEUE_V1.md,generic queue ledger: one row per item that left the queue
-SYSCONKEY,coordination,AIF-195,src/bbs/conch_lease.cpp,docs/maintenance/X64BASE_CONCH_LEASE_LOCK_SCOPING_V1.md,conch: registered keys; in the BBS store; doc calls it SYSCONCHKEY (DQ-0035)
-SYSCONCH,coordination,AIF-195,src/bbs/conch_lease.cpp,docs/maintenance/X64BASE_CONCH_LEASE_LOCK_SCOPING_V1.md,conch: one row per key; current lease
-SYSCONQ,coordination,AIF-195,src/bbs/conch_lease.cpp,docs/maintenance/X64BASE_CONCH_LEASE_LOCK_SCOPING_V1.md,conch: waiters; doc calls it SYSCONCHQ (DQ-0035)
-SYSCONLOG,coordination,AIF-195,src/bbs/conch_lease.cpp,docs/maintenance/X64BASE_CONCH_LEASE_LOCK_SCOPING_V1.md,conch: append-only audit; doc calls it SYSCONCHLOG (DQ-0035)
+TABLE,GROUP,LANE,SEED,SCHEMA_DOC,NOTE,DATA_DIR
+SYSACCOMP,accomplishments,AIF-033,dottalkpp/data/scripts/metadata/SYSACCOMP_SEED_v1.dts,,accomplishments ledger; every news surface is a view of it,
+SYSACCANCH,accomplishments,AIF-033,dottalkpp/data/scripts/metadata/SYSACCOMP_SEED_v1.dts,,checkable anchors (commit; tag; spec) for SYSACCOMP rows,
+SYSBUILDOPT,build,DEV-39,dottalkpp/data/scripts/metadata/SYSBUILD_SEED_v1.dts,docs/maintenance/X64BASE_BUILD_MATRIX_V1.md,build options,
+SYSBUILDMX,build,DEV-39,dottalkpp/data/scripts/metadata/SYSBUILD_SEED_v1.dts,docs/maintenance/X64BASE_BUILD_MATRIX_V1.md,build matrix,
+SYSCONTRACTCHG,contracts,contracts,dottalkpp/data/scripts/metadata/SYSCONTRACTCHG_SEED_v1.dts,,contract change log; seed lands with PR 35,
+SYSCONTRACTRUN,contracts,contracts,dottalkpp/data/scripts/metadata/SYSCONTRACTCHG_SEED_v1.dts,,one row per contract audit run; seed lands with PR 35,
+SYSPASS,passes,AIF-193,tools/passes/run_passes.py,docs/maintenance/AIF193_SCHEDULED_MAINTENANCE_PASSES_CONCEPT_V1.md,pass catalog; rebuilt from tools/passes/passes.csv each run,
+SYSPASSRUN,passes,AIF-193,tools/passes/run_passes.py,docs/maintenance/AIF193_SCHEDULED_MAINTENANCE_PASSES_CONCEPT_V1.md,append-only pass run log,
+SYSPASSFIND,passes,AIF-193,tools/passes/run_passes.py,docs/maintenance/AIF193_SCHEDULED_MAINTENANCE_PASSES_CONCEPT_V1.md,open findings; one row per finding key,
+SYSMODEL,local_ai,AIF-187,dottalkpp/data/scripts/metadata/SYSMODEL_SEED_v1.dts,docs/maintenance/X64BASE_OLLAMA_EXPANSION_SCOPING_V1.md,house model roster,
+SYSRAGCHUNK,local_ai,AIF-187,dottalkpp/data/scripts/metadata/SYSRAGCHUNK_LOAD_v1.dts,docs/maintenance/X64BASE_OLLAMA_EXPANSION_SCOPING_V1.md,RAG chunk store,
+SYSCHATLNK,ai_assignment,AI agent assignment link,dottalkpp/data/scripts/ddl/syschatlnk_x64_regression.dts,docs/contracts/AI_AGENT_ASSIGNMENT_LINK_CONTRACT_V1.md,chat to assignment link,
+SYSUSER,identity,identity,include/identity/identity_schema.hpp,docs/maintenance/SYSTEM_SCHEMA_MAP_AND_NORMALIZATION_V1.md,credentials are Argon2id hashes in CRED; folder gitignored (owner 2026-11-30),
+SYSMEMBER,identity,identity,include/identity/identity_schema.hpp,docs/maintenance/SYSTEM_SCHEMA_MAP_AND_NORMALIZATION_V1.md,,
+SYSORG,identity,identity,include/identity/identity_schema.hpp,docs/maintenance/PARTNER_AMICUS_STANDING_LANE_V1.md,,
+SYSROLE,identity,identity,include/identity/identity_schema.hpp,docs/maintenance/SYSTEM_SCHEMA_MAP_AND_NORMALIZATION_V1.md,,
+SYSPERM,identity,identity,include/identity/identity_schema.hpp,docs/maintenance/SYSTEM_SCHEMA_MAP_AND_NORMALIZATION_V1.md,,
+SYSROLEPERM,identity,identity,include/identity/identity_schema.hpp,docs/maintenance/SYSTEM_SCHEMA_MAP_AND_NORMALIZATION_V1.md,,
+SYSMEMROLE,identity,identity,include/identity/identity_schema.hpp,docs/maintenance/SYSTEM_SCHEMA_MAP_AND_NORMALIZATION_V1.md,,
+SYSGRANT,identity,identity,include/identity/identity_schema.hpp,docs/maintenance/SYSTEM_SCHEMA_MAP_AND_NORMALIZATION_V1.md,,
+SYSOVERRIDE,identity,identity,include/identity/identity_schema.hpp,docs/maintenance/SYSTEM_SCHEMA_MAP_AND_NORMALIZATION_V1.md,,
+SYSASSIGN,identity,identity,include/identity/identity_schema.hpp,docs/maintenance/SYSTEM_SCHEMA_MAP_AND_NORMALIZATION_V1.md,,
+SYSBOARD,bbs,AIF-057,include/bbs/bbs_schema.hpp,docs/maintenance/SYSTEM_SCHEMA_MAP_AND_NORMALIZATION_V1.md,,
+SYSTHREAD,bbs,AIF-057,include/bbs/bbs_schema.hpp,docs/maintenance/SYSTEM_SCHEMA_MAP_AND_NORMALIZATION_V1.md,,
+SYSPOST,bbs,AIF-057,include/bbs/bbs_schema.hpp,docs/maintenance/SYSTEM_SCHEMA_MAP_AND_NORMALIZATION_V1.md,,
+SYSLANE,portal,AIF-086,include/portal/tracking_schema.hpp,docs/maintenance/AI_PORTAL_TRACKING_DIAGRAMS_V1.md,,
+SYSTASK,portal,AIF-086,include/portal/tracking_schema.hpp,docs/maintenance/AI_PORTAL_TRACKING_DIAGRAMS_V1.md,,
+SYSRUN,portal,AIF-086,include/portal/tracking_schema.hpp,docs/maintenance/AI_PORTAL_TRACKING_DIAGRAMS_V1.md,,
+SYSRUNLANE,portal,AIF-086,include/portal/tracking_schema.hpp,docs/maintenance/AI_PORTAL_TRACKING_DIAGRAMS_V1.md,,
+SYSPROOF,portal,AIF-086,include/portal/tracking_schema.hpp,docs/maintenance/AI_PORTAL_TRACKING_DIAGRAMS_V1.md,,
+SYSCMD,metadata,metacollect,dottalkpp/data/scripts/SYSTEM_METADATA_SCHEMA_v4_safe10_FIXED.dts,docs/maintenance/lanes/full_stack_documentation/METACOLLECT_SYSCMD_CANDIDATE_CONTRACT_V1.md,engine command metadata,
+SYSSUBCMD,metadata,metacollect,dottalkpp/data/scripts/SYSTEM_METADATA_SCHEMA_v4_safe10_FIXED.dts,docs/maintenance/SUBCOMMAND_IDENTITY_CONTRACT_LANE_V1.md,,
+SYSARGS,metadata,metacollect,dottalkpp/data/scripts/SYSTEM_METADATA_SCHEMA_v4_safe10_FIXED.dts,docs/maintenance/lanes/full_stack_documentation/METACOLLECT_SYSARGS_CANDIDATE_CONTRACT_V1.md,,
+SYSENTVAR,metadata,metacollect,dottalkpp/data/scripts/SYSTEM_METADATA_SCHEMA_v4_safe10_FIXED.dts,docs/maintenance/lanes/full_stack_documentation/FULL_STACK_DOC_PUSH_RECIPE_BOOK_V1.md,,
+SYSFLDDIC,metadata,metacollect,dottalkpp/data/scripts/SYSTEM_METADATA_SCHEMA_v4_safe10_FIXED.dts,docs/maintenance/lanes/full_stack_documentation/FULL_STACK_DOC_PUSH_RECIPE_BOOK_V1.md,,
+SYSFUNC,metadata,metacollect,dottalkpp/data/scripts/SYSTEM_METADATA_SCHEMA_v4_safe10_FIXED.dts,docs/maintenance/lanes/full_stack_documentation/FULL_STACK_DOC_PUSH_RECIPE_BOOK_V1.md,,
+SYSHELP,metadata,metacollect,dottalkpp/data/scripts/SYSTEM_METADATA_SCHEMA_v4_safe10_FIXED.dts,docs/maintenance/lanes/full_stack_documentation/FULL_STACK_DOC_PUSH_RECIPE_BOOK_V1.md,,
+SYSMSG,metadata,metacollect,dottalkpp/data/scripts/SYSTEM_METADATA_SCHEMA_v4_safe10_FIXED.dts,docs/maintenance/lanes/full_stack_documentation/FULL_STACK_DOC_PUSH_RECIPE_BOOK_V1.md,,
+SYSTEM_COMMANDS,metadata_legacy,metacollect,dottalkpp/data/scripts/SYSTEM_METADATA_SCHEMA_v0.dts,,legacy long-name metadata family,
+SYSTEM_SUBCOMMANDS,metadata_legacy,metacollect,dottalkpp/data/scripts/SYSTEM_METADATA_SCHEMA_v0.dts,,legacy long-name metadata family,
+SYSTEM_ARGUMENTS,metadata_legacy,metacollect,dottalkpp/data/scripts/SYSTEM_METADATA_SCHEMA_v0.dts,,legacy long-name metadata family,
+SYSTEM_ENTRY_VARIANTS,metadata_legacy,metacollect,dottalkpp/data/scripts/SYSTEM_METADATA_SCHEMA_v0.dts,,legacy long-name metadata family,
+SYSTEM_FUNCTIONS,metadata_legacy,metacollect,dottalkpp/data/scripts/SYSTEM_METADATA_SCHEMA_v0.dts,,legacy long-name metadata family,
+SYSTEM_HELP_TEXT,metadata_legacy,metacollect,dottalkpp/data/scripts/SYSTEM_METADATA_SCHEMA_v0.dts,,legacy long-name metadata family,
+SYSTEM_FIELD_DICT,metadata_legacy,metacollect,dottalkpp/data/scripts/SYSTEM_METADATA_SCHEMA_v4_safe10.dts,,legacy long-name metadata family,
+SYSTEM_MESSAGES,messaging,AIF-060,dottalkpp/data/scripts/messaging_priority_a_seed_apply_v1.dts,docs/HELP_METADATA_SELFDOC_WORKFLOW_v1.md,message catalog store; local and untracked,
+SYSTEM_MESSAGE_TEXT,messaging,AIF-060,dottalkpp/data/scripts/messaging_priority_a_seed_apply_v1.dts,docs/HELP_METADATA_SELFDOC_WORKFLOW_v1.md,per-locale message text,
+SYSTEM_LOCALES,locale,locale_spine,dottalkpp/data/schemas/locale/locale_spine.dtschema,docs/maintenance/LOCALE_SPINE_STATE_AND_HELP_PREVIEW_DRIFT_LANE_V1.md,,
+SYSTEM_LOCALE_FALLBACK,locale,locale_spine,dottalkpp/data/schemas/locale/locale_spine.dtschema,docs/maintenance/LOCALE_SPINE_STATE_AND_HELP_PREVIEW_DRIFT_LANE_V1.md,,
+SYSWTOWN,coordination,AIF-050,tools/coordination/worktree_owners.py,docs/maintenance/X64BASE_DOGFOOD_COORDINATION_CODEVELOPMENT_GAINS_V1.md,runtime import written to gitignored data/tmp/coordination,
+SYSWTRULE,coordination,AIF-050,tools/coordination/worktree_owners.py,docs/maintenance/X64BASE_DOGFOOD_COORDINATION_CODEVELOPMENT_GAINS_V1.md,runtime import written to gitignored data/tmp/coordination,
+SYSWTSESS,coordination,AIF-050,tools/coordination/worktree_owners.py,docs/maintenance/X64BASE_DOGFOOD_COORDINATION_CODEVELOPMENT_GAINS_V1.md,runtime import written to gitignored data/tmp/coordination,
+SYSDISPDOM,display,AIF-201,src/cli/display_catalog.cpp,docs/maintenance/lanes/self_describing_objects/SELF_DESCRIBING_OBJECTS_DESCRIBE_SCOPING_V1.md,per-DATABASE display domains in <db>/schemas; created by DDL CREATE DBF / DDL DISPLAY from a schema JSON "domains" list; supersede chain (ACTIVE/VER_AT/BY_MEMBER),
+SYSDISPFLD,display,AIF-201,src/cli/display_catalog.cpp,docs/maintenance/lanes/self_describing_objects/SELF_DESCRIBING_OBJECTS_DESCRIBE_SCOPING_V1.md,per-DATABASE field display hints in <db>/schemas; created by DDL CREATE DBF / DDL DISPLAY from per-field "display" objects; DESCRIBE reads it,
+SYSRECIPE,bench,AIF-207,tools/recipes/run_recipe.py,docs/manuals/user/benchmark-recipes.md,recipe catalog; rebuilt from tools/recipes/recipes.csv each run,
+SYSBENCHRUN,bench,AIF-207,tools/recipes/run_recipe.py,docs/manuals/user/benchmark-recipes.md,append-only benchmark run log; one row per cook or import,
+SYSBENCHITEM,bench,AIF-207,tools/recipes/run_recipe.py,docs/manuals/user/benchmark-recipes.md,one row per query or item per repeat of a cook,
+SYSQRUN,coordination,AIF-208,dottalkpp/data/scripts/metadata/SYSQ_SEED_v1.dts,docs/maintenance/COORDINATION_DEV_QUEUE_V1.md,house queue ledger keyed by QUEUE (dev and pr; SYSPRQ* retired in AIF-208 Q4): one row per run (tools/git/dev_queue.py; tools/git/pr_queue.py),
+SYSQITEM,coordination,AIF-208,dottalkpp/data/scripts/metadata/SYSQ_SEED_v1.dts,docs/maintenance/COORDINATION_DEV_QUEUE_V1.md,generic queue ledger: one row per live item per run,
+SYSQDONE,coordination,AIF-208,dottalkpp/data/scripts/metadata/SYSQ_SEED_v1.dts,docs/maintenance/COORDINATION_DEV_QUEUE_V1.md,generic queue ledger: one row per item that left the queue,
+SYSCONKEY,coordination,AIF-195,src/bbs/conch_lease.cpp,docs/maintenance/X64BASE_CONCH_LEASE_LOCK_SCOPING_V1.md,conch: registered keys; in the BBS store; doc calls it SYSCONCHKEY (DQ-0035),
+SYSCONCH,coordination,AIF-195,src/bbs/conch_lease.cpp,docs/maintenance/X64BASE_CONCH_LEASE_LOCK_SCOPING_V1.md,conch: one row per key; current lease,
+SYSCONQ,coordination,AIF-195,src/bbs/conch_lease.cpp,docs/maintenance/X64BASE_CONCH_LEASE_LOCK_SCOPING_V1.md,conch: waiters; doc calls it SYSCONCHQ (DQ-0035),
+SYSCONLOG,coordination,AIF-195,src/bbs/conch_lease.cpp,docs/maintenance/X64BASE_CONCH_LEASE_LOCK_SCOPING_V1.md,conch: append-only audit; doc calls it SYSCONCHLOG (DQ-0035),
+SYSRULE,rules,AIF-184,src/cli/rule_catalog_write.cpp,docs/datadict/HOUSE_CATALOG_TABLES_V1.md,per-DATABASE named field rules in <db>/schemas; superseded rows kept ACTIVE=F; carried by MEMO MINIDB,
+SYSRULEBIND,rules,AIF-184,src/cli/rule_catalog_write.cpp,docs/datadict/HOUSE_CATALOG_TABLES_V1.md,per-DATABASE table.field bindings with value overrides and UNIQUE_FLG; in <db>/schemas beside SYSRULE,
+WORKSPACES,workspace_catalog,AIF-078,src/cli/cmd_workspace.cpp,docs/datadict/HOUSE_CATALOG_TABLES_V1.md,the workspace catalog (a table of databases): one row per saved workspace version; SNAPSHOT memo holds posture or minidb,sys
+GROUPS,workspace_catalog,AIF-160,src/cli/group_log.cpp,docs/datadict/HOUSE_CATALOG_TABLES_V1.md,multi-table commit group log: one row per COMMITTED group (presumed abort); never sweep,sys
+GROUPMEM,workspace_catalog,AIF-160,src/cli/group_log.cpp,docs/datadict/HOUSE_CATALOG_TABLES_V1.md,members of each GROUPS row (table path as opened),sys
+DDBASE,datadict,datadict,dottalkpp/data/datadict,docs/maintenance/reviews/DDICT_HEAD_REBUILD_2026-12-07/feed/dictionary.md,DDICT legacy family (short names): base records; tracked tables with no creating script; read by DDICT and the Workbench; schema doc is the 2026-12-07 rebuild feed (REVIEW status),datadict
+DDOBJECT,datadict,datadict,dottalkpp/data/datadict,docs/maintenance/reviews/DDICT_HEAD_REBUILD_2026-12-07/feed/dictionary.md,DDICT legacy family (short names): objects; tracked tables with no creating script; read by DDICT and the Workbench; schema doc is the 2026-12-07 rebuild feed (REVIEW status),datadict
+DDATTR,datadict,datadict,dottalkpp/data/datadict,docs/maintenance/reviews/DDICT_HEAD_REBUILD_2026-12-07/feed/dictionary.md,DDICT legacy family (short names): attributes; tracked tables with no creating script; read by DDICT and the Workbench; schema doc is the 2026-12-07 rebuild feed (REVIEW status),datadict
+DDEDGE,datadict,datadict,dottalkpp/data/datadict,docs/maintenance/reviews/DDICT_HEAD_REBUILD_2026-12-07/feed/dictionary.md,DDICT legacy family (short names): relation edges; tracked tables with no creating script; read by DDICT and the Workbench; schema doc is the 2026-12-07 rebuild feed (REVIEW status),datadict
+DDEVID,datadict,datadict,dottalkpp/data/datadict,docs/maintenance/reviews/DDICT_HEAD_REBUILD_2026-12-07/feed/dictionary.md,DDICT legacy family (short names): evidence; tracked tables with no creating script; read by DDICT and the Workbench; schema doc is the 2026-12-07 rebuild feed (REVIEW status),datadict
+DDGATE,datadict,datadict,dottalkpp/data/datadict,docs/maintenance/reviews/DDICT_HEAD_REBUILD_2026-12-07/feed/dictionary.md,DDICT legacy family (short names): gates; tracked tables with no creating script; read by DDICT and the Workbench; schema doc is the 2026-12-07 rebuild feed (REVIEW status),datadict
+DDRUN,datadict,datadict,dottalkpp/data/datadict,docs/maintenance/reviews/DDICT_HEAD_REBUILD_2026-12-07/feed/dictionary.md,DDICT legacy family (short names): runs; tracked tables with no creating script; read by DDICT and the Workbench; schema doc is the 2026-12-07 rebuild feed (REVIEW status),datadict
+DDREVIEW,datadict,datadict,dottalkpp/data/datadict,docs/maintenance/reviews/DDICT_HEAD_REBUILD_2026-12-07/feed/dictionary.md,DDICT legacy family (short names): reviews; tracked tables with no creating script; read by DDICT and the Workbench; schema doc is the 2026-12-07 rebuild feed (REVIEW status),datadict
+DDPROFILE,datadict,datadict,dottalkpp/data/datadict,docs/maintenance/reviews/DDICT_HEAD_REBUILD_2026-12-07/feed/dictionary.md,DDICT legacy family (short names): profiles; tracked tables with no creating script; read by DDICT and the Workbench; schema doc is the 2026-12-07 rebuild feed (REVIEW status),datadict
+DDSOURCE,datadict,datadict,dottalkpp/data/datadict,docs/maintenance/reviews/DDICT_HEAD_REBUILD_2026-12-07/feed/dictionary.md,DDICT legacy family (short names): sources; tracked tables with no creating script; read by DDICT and the Workbench; schema doc is the 2026-12-07 rebuild feed (REVIEW status),datadict
+DDARTIF,datadict,datadict,dottalkpp/data/datadict,docs/maintenance/reviews/DDICT_HEAD_REBUILD_2026-12-07/feed/dictionary.md,DDICT legacy family (short names): artifacts; tracked tables with no creating script; read by DDICT and the Workbench; schema doc is the 2026-12-07 rebuild feed (REVIEW status),datadict
+DATA_DICTIONARY_OBJECTS,datadict_x64,datadict,dottalkpp/data/datadict,docs/maintenance/reviews/DDICT_HEAD_REBUILD_2026-12-07/feed/dictionary.md,DDICT x64 long-name family (not a copy of the DD* rows; different records and fields),datadict
+DATA_DICTIONARY_RUNS,datadict_x64,datadict,dottalkpp/data/datadict,docs/maintenance/reviews/DDICT_HEAD_REBUILD_2026-12-07/feed/dictionary.md,DDICT x64 long-name family (not a copy of the DD* rows; different records and fields),datadict
+DATA_DICTIONARY_EVIDENCE_RECORDS,datadict_x64,datadict,dottalkpp/data/datadict,docs/maintenance/reviews/DDICT_HEAD_REBUILD_2026-12-07/feed/dictionary.md,DDICT x64 long-name family (not a copy of the DD* rows; different records and fields),datadict
+DATA_DICTIONARY_GATE_RECORDS,datadict_x64,datadict,dottalkpp/data/datadict,docs/maintenance/reviews/DDICT_HEAD_REBUILD_2026-12-07/feed/dictionary.md,DDICT x64 long-name family (not a copy of the DD* rows; different records and fields),datadict
+DATA_DICTIONARY_RELATION_EDGES,datadict_x64,datadict,dottalkpp/data/datadict,docs/maintenance/reviews/DDICT_HEAD_REBUILD_2026-12-07/feed/dictionary.md,DDICT x64 long-name family (not a copy of the DD* rows; different records and fields),datadict

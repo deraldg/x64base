@@ -29,7 +29,9 @@ WHAT IS A DOGFOOD TABLE
          found from a clean clone.
 
 WHAT EACH ONE NEEDS (the register: labtalk/registries/dogfood_tables.csv)
-    registered  a row in the register (table, group, lane, seed, schema doc)
+    registered  a row in the register (table, group, lane, seed, schema doc, and
+                DATA_DIR: the folder under dottalkpp/data it lives in, required for a
+                house table whose name does not start SYS, optional otherwise)
     seed        the SEED path exists: the script or source that creates it
     doc         the SCHEMA_DOC path exists and names the table
     fields      every field the table has ON DISK is named in that doc
@@ -57,7 +59,7 @@ sys.path.insert(0, str(ROOT / "tools" / "fullstack_docs"))
 import dbfread  # noqa: E402  the one shared x64/DBF reader
 
 REGISTER_REL = Path("labtalk") / "registries" / "dogfood_tables.csv"
-REGISTER_COLS = ["TABLE", "GROUP", "LANE", "SEED", "SCHEMA_DOC", "NOTE"]
+REGISTER_COLS = ["TABLE", "GROUP", "LANE", "SEED", "SCHEMA_DOC", "NOTE", "DATA_DIR"]
 DATA_REL = Path("dottalkpp") / "data"
 NAME = re.compile(r"^SYS[A-Z0-9_]*$")
 CREATE = re.compile(r"\bCREATE(?:\s+DBF)?(?:\s+X64)?\s+(SYS[A-Z0-9_]+)\b")
@@ -80,10 +82,17 @@ def skipped(rel: Path) -> bool:
     return any(p in SKIP_PARTS or "backup" in p or p.startswith("_pre_") for p in low)
 
 
-def on_disk(roots: list[Path]) -> dict[str, Path]:
+def on_disk(roots: list[Path], pinned: dict[str, str] | None = None) -> dict[str, Path]:
     """TABLE -> one .dbf path. This tree before the main checkout; within a root the
     shallowest path wins, so a stray nested copy (dottalkpp/data/data/... was measured
-    on Grimwood 2026-12-10) never stands in for the real table."""
+    on Grimwood 2026-12-10) never stands in for the real table.
+
+    PINNED (TABLE -> DATA_DIR from the register, a folder under dottalkpp/data) narrows
+    a table to that one folder. It is how a house table whose name does not start SYS
+    (the DD* data dictionary, sys/WORKSPACES, GROUPS, GROUPMEM) is found at all: such a
+    name is generic, so it is looked for ONLY in its pinned folder, never anywhere a
+    sample table of the same name might sit (DQ-0041, 2026-12-16)."""
+    pinned = {k.upper(): v.strip().strip("/").lower() for k, v in (pinned or {}).items() if v and v.strip()}
     found: dict[str, Path] = {}
     for root in roots:
         data = root / DATA_REL
@@ -93,7 +102,13 @@ def on_disk(roots: list[Path]) -> dict[str, Path]:
             if p.suffix.lower() != ".dbf" or not p.is_file():
                 continue
             name = p.stem.upper()
-            if not NAME.match(name) or "__FLD" in name or skipped(p.relative_to(data)):
+            rel = p.relative_to(data)
+            if name in pinned:
+                if rel.parent.as_posix().lower() != pinned[name]:
+                    continue
+            elif not NAME.match(name):
+                continue
+            if "__FLD" in name or skipped(rel):
                 continue
             found.setdefault(name, p)
     return found
@@ -123,7 +138,7 @@ def read_register(root: Path) -> list[dict]:
         r = csv.DictReader(fh)
         if r.fieldnames != REGISTER_COLS:
             raise ValueError(f"{REGISTER_REL}: header {r.fieldnames} != {REGISTER_COLS}")
-        rows = [dict(x) for x in r]
+        rows = [{k: (v or "") for k, v in x.items()} for x in r]
     names = [x["TABLE"].upper() for x in rows]
     dup = sorted({n for n in names if names.count(n) > 1})
     if dup:
@@ -150,8 +165,9 @@ def word_in(name: str, text: str) -> bool:
 
 def audit(root: Path) -> dict:
     roots = [root] + [m for m in [main_checkout(root)] if m]
-    disk, decl = on_disk(roots), declared(root)
     reg = {r["TABLE"].upper(): r for r in read_register(root)}
+    disk = on_disk(roots, {t: r.get("DATA_DIR", "") for t, r in reg.items()})
+    decl = declared(root)
     names = sorted(set(disk) | set(decl) | set(reg))
     tables, finds = [], []
 
@@ -243,7 +259,8 @@ def render_catalog(res: dict, root: Path) -> str:
             gaps = ", ".join(v for v in x["gaps"] if v != "no-table") or "none"
             out += [f"### {x['table']}", "",
                     f"- Lane: {r.get('LANE') or '-'}; seed: `{r.get('SEED') or '-'}`",
-                    f"- Schema doc: {('`' + r['SCHEMA_DOC'] + '`') if r.get('SCHEMA_DOC') else '(none)'}",
+                    f"- Schema doc: {('`' + r['SCHEMA_DOC'] + '`') if r.get('SCHEMA_DOC') else '(none)'}"
+                    + (f"; data dir: `{r['DATA_DIR']}`" if r.get("DATA_DIR") else ""),
                     f"- Where: `{rel(x['on_disk']) or x['declared_in']}`; audit gaps: {gaps}"]
             if r.get("NOTE"):
                 out.append(f"- Note: {r['NOTE']}")
