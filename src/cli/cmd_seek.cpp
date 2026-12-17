@@ -58,6 +58,10 @@
 //   SEEK TRACE OFF
 //
 // notes:
+//   A quoted value ('...', "..." or [...]) is one value, spaces included:
+//   SEEK 'committed parent' seeks the two-word key, and '' is the empty key
+//   (2026-12-15 PT). The keyed lookup goes through the index backend's walkValue
+//   (one path for every backend) instead of CDX- and CNX-specific calls.
 //   SEEK USAGE works without an open table.
 //   Bare SEEK with no open table preserves existing behavior and prints (empty).
 //   SEEK <value> uses the active order/tag when one is set.

@@ -51,6 +51,9 @@
 //   REPLACE VNAME WITH NULL
 //
 // notes:
+//   REPLACE has no FOR or WHILE clause (2026-12-15 PT): an unquoted FOR or WHILE
+//   outside parentheses is refused and nothing is written (it used to be read as
+//   part of the WITH value). Spec WRITE_FOR_REFUSE.
 //   REPLACE requires an open table and a current record.
 //   REPLACE resolves fields by standard field index/name rules.
 //   RHS values pass through the expression/RHS evaluator and legacy string/date function handling.

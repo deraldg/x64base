@@ -53,6 +53,8 @@
 //   RECALL FOR LNAME = "SMITH"
 //
 // notes:
+//   RECALL FOR refuses, before any row changes, when the FOR could not be
+//   evaluated on some row (2026-12-15 PT; same check as COUNT). Spec WRITE_FOR_REFUSE.
 //   RECALL USAGE prints usage before open-table checks.
 //   RECALL with no arguments recalls the current record.
 //   RECALL target selection is deleted-only.

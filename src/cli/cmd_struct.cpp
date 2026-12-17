@@ -39,6 +39,10 @@
 //   STRUCT ALL VERBOSE
 //
 // notes:
+//   The name column is 12 cells: an x64 field name longer than that prints as its
+//   x64 descriptor token (10 bytes, ~n on a collision), the token CREATE X64 warns
+//   about and the field resolver accepts (2026-12-15 PT). DESCRIBE and FIELDS show
+//   the full name.
 //   STRUCT with no arguments reports field and index information for the current area.
 //   STRUCT INDEX is explicit index-info mode; index info is included by default.
 //   STRUCT FIELDS suppresses index info and reports fields only.

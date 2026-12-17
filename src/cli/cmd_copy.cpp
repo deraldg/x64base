@@ -46,6 +46,9 @@
 //   COPY TABLE STUDENTS FROM mcc_x64 TO mcc_v3 WITH INDEXES OVERWRITE
 //
 // notes:
+//   A target table name longer than the build's table-name cap (192 bytes by
+//   default, owner ruling 2026-12-15 PT) is refused before anything is written:
+//   sidecar names add up to 63 bytes and file names stop at 255.
 //   COPY USAGE prints usage and does not require an open table.
 //   COPY TO requires an open table.
 //   COPY TO carries the table's memo store (.dtx/.fpt/.dbt) every time, with or
