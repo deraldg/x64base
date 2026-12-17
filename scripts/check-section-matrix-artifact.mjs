@@ -114,6 +114,18 @@ for (const g of GENERATED) {
     published.add(g.template.replace(seg, String(item[g.key])));
   }
 }
+// Generated HTML staged into public/ (the /AI/ snapshot pages), one page row
+// each, route = the file path (engine side: the manifest's staged_reports,
+// DQ-0043 2026-12-16, owner "normalize"). Keep in step with
+// tools/fullstack_docs/website_content_manifest.yaml.
+const STAGED_DIRS = ["AI"];
+for (const dir of STAGED_DIRS) {
+  const abs = path.join(ROOT, "public", dir);
+  if (!fs.existsSync(abs)) continue;
+  for (const e of fs.readdirSync(abs, { withFileTypes: true })) {
+    if (e.isFile() && e.name.endsWith(".html")) published.add(`${dir}/${e.name}`);
+  }
+}
 const matrixRoutes = new Set(pages.map((r) => r[c.route]));
 const gone = [...matrixRoutes].filter((r) => !published.has(r));
 const missing = [...published].filter((r) => !matrixRoutes.has(r));
