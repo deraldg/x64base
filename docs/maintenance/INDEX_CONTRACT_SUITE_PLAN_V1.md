@@ -133,3 +133,49 @@ A C++ contract test that calls `IIndexBackend` directly for each backend is
 possible later (IDXORACLE shows how for the tree). It is not proposed now:
 CdxBackend needs a DbArea and an LMDB environment, and the CLI spec covers
 the user-visible contract.
+
+## 2026-12-17 PT: rulings D1-D4 and the first growth (AIF-202)
+
+Derald ruled D1-D4 as recommended (card, after an independent review by
+member.ai.grok.xai agreed with all four):
+
+- D1: deleted records stay in the order and SET DELETED filters them (the
+  dBASE / Clipper / VFP rule). Its own lane, with a scope check before code.
+- D2: option A now (RAM CDX staleness kept with the container, then SEEK
+  through the order when fresh); option B (RAM CDX maintains) later.
+- D3: AUTO waits until D1 and D2 land and the Grimwood bench is rerun.
+- D4: grow this suite first; retire a folded spec only after two Grimwood
+  greens cover its checks.
+
+Growth, test-only (no engine change), answers recorded on development
+4b416fef (Linux), the same under SORTED and BPTREE:
+
+| Row | What | Taken from |
+|---|---|---|
+| R7.1 | SET INDEXENGINE: CNX shows the area engine, CDX none | plan R7, ruling B-j |
+| R1.4, R2.3 | ERSATZ TOP / BOTTOM, ascending and DESC | CNX_SKIPORDER K5/K6 |
+| R2.4, R2.5 | SET ORDER ... DESCENDING / ASCENDING words | CNX_SKIPORDER K8/K9 |
+| R3.7 | INDEXSEEK hit, miss, SOFT | CNX_SEEK |
+| R8.2, R8.3 | NULL keys on a nullable tag, ascending and DESC | NULL_INDEX |
+| R11.1, R11.2 | walks under SET DELETED OFF after each builder | Grok review, CNX REBUILD finding |
+
+New marked cells (found by the growth itself):
+
+- **CDX ERSATZ** (ICD, ICR R1.4 and R2.3): ERSATZ TOP / BOTTOM land on
+  physical records 1 and 6 under a CDX order, ascending and DESC. CNX
+  follows the order (5 and 6, DESC 6 and 5). The CDX path of DbTupleStream,
+  which ERSATZ uses, is the place to look.
+- **RAM CDX INDEXSEEK** (ICR R3.7): INDEXSEEK returns 0 for every key,
+  hits included. Same family as the RAM CDX SEEK fallback (D2).
+- **BUILDLMDB vs the other builders** (ICD R11): after a DELETE, CNX REBUILD
+  and REINDEX CDX keep the deleted record in the rebuilt order; BUILDLMDB
+  leaves it out. Under ruling D1 the common answer (kept) is the target, and
+  the D1 lane also flips R5 on every pair.
+
+Also seen, not graded: after one pair has run ERSATZ, ERSATZ on the next
+table prints "Root alias not found: <previous table>" even after CLOSE ALL;
+the record ERSATZ lands on is unaffected.
+
+Still to do before retiring anything: CNXENGINE's P6 engine switch stays in
+its own spec (plan above). Next per the rulings: the Grimwood check, then
+the D1 scope check.

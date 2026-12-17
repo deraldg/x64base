@@ -1,3 +1,14 @@
+# @dottalk.file v1
+# subsystem: cli
+# layer: launcher
+# owns: opens the KJV Bible SQLite sample (bible_kjv_x64_rdbms) in the CLI runtime via
+#       launch-common.ps1
+# project: project.x64base.runtime
+# lane:
+# owner: member.derald
+# status: candidate
+# entry: .\run-bible.ps1
+# invoked_by: launcher
 param(
     [Parameter(ValueFromRemainingArguments = $true)]
     [string[]]$AppArgs

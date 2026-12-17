@@ -1,3 +1,15 @@
+# @dottalk.file v1
+# subsystem: test
+# layer: harness
+# owns: comprehensive smoke/regression shakedown; its usage line names
+#       tools\shakedown_ccode.ps1, which does not exist
+# project: project.x64base.runtime
+# lane:
+# owner: member.derald
+# status: review-needed
+# entry: .\shakedown_ccode.ps1 [-Config Release]
+# invoked_by: manual
+# x64de: review-needed by x64de step 1 (DQ-0064): owner decides keep, fix or retire.
 
 <#
   DotTalk++ Shakedown Script (comprehensive smoke/regression)

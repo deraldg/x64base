@@ -1,3 +1,14 @@
+# @dottalk.file v1
+# subsystem: website
+# layer: launcher
+# owns: starts the x64base.com dev site (D:\dev\x64base-site) on :3000; same port as
+#       start-ai.ps1, so run one or the other
+# project: project.x64base.website
+# lane:
+# owner: member.derald
+# status: candidate
+# entry: .\start-localhost.ps1
+# invoked_by: launcher
 # start-localhost.ps1 — launch the x64base.com dev site on http://localhost:3000
 # Lives in D:\code\ccode for convenience; the site itself is D:\dev\x64base-site.
 # Usage:  right-click > Run with PowerShell,  or from D:\code\ccode:  .\start-localhost.ps1

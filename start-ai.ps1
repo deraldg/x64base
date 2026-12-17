@@ -1,3 +1,14 @@
+# @dottalk.file v1
+# subsystem: reports
+# layer: launcher
+# owns: brings up the local AI views and maintenance console on :3000 (gateway; site dev
+#       server on :3002); the owner's site review view
+# project: project.x64base.website
+# lane:
+# owner: member.derald
+# status: candidate
+# entry: .\start-ai.ps1
+# invoked_by: manual, launcher
 # start-ai.ps1 -- bring up the local AI views + maintenance console on :3000.
 #
 # Companion to tools/reports/run_reports.py. The difference that matters:

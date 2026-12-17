@@ -1,3 +1,14 @@
+# @dottalk.file v1
+# subsystem: data
+# layer: tool
+# owns: checks the KJV Bible SQLite bundle (dottalkpp/data/bible_kjv_x64_rdbms) has its
+#       files and prints the SQLite size and SHA-256; read-only
+# project: project.x64base.runtime
+# lane:
+# owner: member.derald
+# status: candidate
+# entry: .\verify_bible_sql.ps1
+# invoked_by: manual
 $ErrorActionPreference = "Stop"
 
 # The clone is not on a known drive (an SD card changes letter between machines), so this

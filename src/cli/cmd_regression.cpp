@@ -646,7 +646,7 @@ constexpr std::array<RegressionSpec, 182> kRegressionSpecs{{
     {
         "INDEX_CONTRACT",
         "index_contract_regression.dts",
-        "ONE ANSWER TABLE FOR EVERY INDEX CONTAINER/ENGINE PAIR (2026-12-14 PT, owner card 'Suite first, own PR'; index object rulings I-a..I-h). The index object (IndexManager + IIndexBackend) allows CNX under SORTED and BPTREE, CDX on disk (LMDB) and CDX in RAM (native CDX-V64). One fixture and one literal command block run on each (ICS, ICB, ICD, ICR) and IndexContractV1 grades every row against one table: walks GO TOP / GO BOTTOM / SKIP n / SKIP -n ascending and DESC, SEEK hit / duplicate / miss with NEAR OFF and ON / past end on a character tag and a numeric tag with negatives, a date-tag walk, the walks and a SEEK after a REPLACE, an APPEND and a DELETE with no rebuild, under SET DELETED OFF, after CLOSE and reopen, after each pair's own builder (CNX REBUILD, BUILDLMDB, REINDEX CDX), and after an ADDTAG on the built index (the first tag must survive). The owner ruled the same day that the CNX and CDX builders and maintainers are curriculum: this spec is where their correctness on every pair is graded. A new backend or engine is one block and one column, not a new spec. Answers recorded on development 07b15809 before any index-object change. MARKED CELLS, graded as they are today and listed by the validator: RAM CDX ignores SET NEAR ON, and RAM CDX does not maintain itself on edits (its order is the pre-edit one). Measured: a deleted record is absent from the order on every pair under SET DELETED OFF. Not yet covered: the engine/pin report and NULL keys. Disk tables erased at both ends, VDISK unmounted; leaves SET INDEXENGINE SORTED, SET NEAR OFF, SET DELETED ON; mints no catalog row. Explicit-run until soaked.",
+        "ONE ANSWER TABLE FOR EVERY INDEX CONTAINER/ENGINE PAIR (2026-12-14 PT, owner card 'Suite first, own PR'; index object rulings I-a..I-h). The index object (IndexManager + IIndexBackend) allows CNX under SORTED and BPTREE, CDX on disk (LMDB) and CDX in RAM (native CDX-V64). One fixture and one literal command block run on each (ICS, ICB, ICD, ICR) and IndexContractV1 grades every row against one table: walks GO TOP / GO BOTTOM / SKIP n / SKIP -n ascending and DESC, SEEK hit / duplicate / miss with NEAR OFF and ON / past end on a character tag and a numeric tag with negatives, a date-tag walk, the walks and a SEEK after a REPLACE, an APPEND and a DELETE with no rebuild, under SET DELETED OFF, after CLOSE and reopen, after each pair's own builder (CNX REBUILD, BUILDLMDB, REINDEX CDX), and after an ADDTAG on the built index (the first tag must survive). The owner ruled the same day that the CNX and CDX builders and maintainers are curriculum: this spec is where their correctness on every pair is graded. A new backend or engine is one block and one column, not a new spec. Answers recorded on development 07b15809 before any index-object change. MARKED CELLS, graded as they are today and listed by the validator: RAM CDX ignores SET NEAR ON, and RAM CDX does not maintain itself on edits (its order is the pre-edit one). Measured: a deleted record is absent from the order on every pair under SET DELETED OFF. 2026-12-17 PT (rulings D1-D4 as recommended; D4 grows this suite before any folded spec retires): adds the engine report (R7, CNX shows the area engine, CDX none by B-j), ERSATZ TOP/BOTTOM ascending and DESC, the words DESCENDING and ASCENDING, INDEXSEEK hit/miss/SOFT, NULL keys ascending and DESC on a nullable tag, and R11: the walks under SET DELETED OFF after each builder (does a rebuilt index hold a deleted record). New marked cells: CDX ERSATZ reads the order as physical order; INDEXSEEK returns 0 for every key on a RAM CDX order; BUILDLMDB leaves deleted records out where CNX REBUILD and REINDEX CDX keep them. Disk tables erased at both ends, VDISK unmounted; leaves SET INDEXENGINE SORTED, SET NEAR OFF, SET DELETED ON; mints no catalog row. Explicit-run until soaked.",
         false,
         false,
         RegressionValidator::IndexContractV1,
@@ -9735,17 +9735,25 @@ bool validate_index_contract(const std::string& transcript)
 {
     // The common answer: every pair gives it unless a marked cell says otherwise.
     struct Row { const char* row; const char* seq; };
+    // In script order (the validator walks the fences forward).
     static const Row kCommon[] = {
+        {"R7.1", "INDEXENGINE: SORTED"},
         {"R1.1", "5 2 3 1 4 6 T."}, {"R1.2", "6 4 1 3 2 5"},   {"R1.3", "1 2"},
+        {"R1.4", "5 6"},
         {"R2.1", "6 4 1 3 2 5 T."}, {"R2.2", "5 2 3 1 4 6"},
-        {"R3.1", "1 T."},  {"R3.2", "2 6"},  {"R3.3", "F. T."}, {"R3.4", "F. 5"},
+        {"R2.3", "6 5"},  {"R2.4", "6"},  {"R2.5", "5"},
+        {"R3.1", "1 T."},  {"R3.2", "2 6"},  {"R3.3", "F. T."},
+        {"R3.7", "INDEXSEEK(): 4 INDEXSEEK(): 0 INDEXSEEK(): 4"},
+        {"R3.4", "F. 5"},
         {"R3.5", "F. T."}, {"R3.6", "3 1 4"},
         {"R8.1", "6 4 2 1 5 3 T."},
+        {"R8.2", "2 4 5 3 6 1 T."}, {"R8.3", "1 6 3 5 4 2 T."},
         {"R4.1", "6 5 3 7 1 4 T."}, {"R4.2", "4 1 7 3 5 6"},   {"R4.3", "T. 7"},
         {"R5.1", "6 5 3 7 1 4 T."}, {"R5.2", "4 1 7 3 5 6 6"},
         {"R6.1", "6 5 3 7 1 4 T."},
         {"R9.1", "6 5 3 7 1 4 T."}, {"R9.2", "T. 7"},
         {"R10.1", "1 3 4 5 6 7 T."}, {"R10.2", "6 5 3 7 1 4 T."},
+        {"R11.1", "6 5 2 3 7 1 4 T."}, {"R11.2", "4 1 7 3 2 5 6"},
     };
     // Marked cells: where a pair differs today, recorded as it is, with why.
     // Each is a known difference for the index object to close; a change
@@ -9758,6 +9766,16 @@ bool validate_index_contract(const std::string& transcript)
         {"ICR", "R5.1", "5 2 3 1 4 6 T.", "RAM CDX does not maintain on edits (pre-edit order)"},
         {"ICR", "R5.2", "6 4 1 3 2 5 5",  "RAM CDX does not maintain on edits (pre-edit order)"},
         {"ICR", "R6.1", "5 3 1 4 6 T.",   "RAM CDX does not maintain on edits (pre-edit order)"},
+        // 2026-12-17 PT rows (D4: grow the suite before retiring specs).
+        {"ICS", "R7.1", "INDEXENGINE: SORTED INDEXENGINE AREA: SORTED", "by design (B-j): only CNX has an engine to report"},
+        {"ICB", "R7.1", "INDEXENGINE: BPTREE INDEXENGINE AREA: BPTREE", "by design (B-j): only CNX has an engine to report"},
+        {"ICD", "R1.4", "1 6",            "ERSATZ TOP/BOTTOM read a CDX order as physical order"},
+        {"ICR", "R1.4", "1 6",            "ERSATZ TOP/BOTTOM read a CDX order as physical order"},
+        {"ICD", "R2.3", "1 6",            "ERSATZ TOP/BOTTOM read a CDX order as physical order"},
+        {"ICR", "R2.3", "1 6",            "ERSATZ TOP/BOTTOM read a CDX order as physical order"},
+        {"ICR", "R3.7", "INDEXSEEK(): 0 INDEXSEEK(): 0 INDEXSEEK(): 0", "INDEXSEEK finds nothing on a RAM CDX order (0 for a hit)"},
+        {"ICD", "R11.1", "6 5 3 7 1 4 T.", "BUILDLMDB leaves deleted records out; the other builders keep them (D1)"},
+        {"ICD", "R11.2", "4 1 7 3 5 6 6",  "BUILDLMDB leaves deleted records out; the other builders keep them (D1)"},
     };
     struct Pair { const char* tbl; const char* label; };
     static const Pair kPairs[] = {
@@ -9772,6 +9790,8 @@ bool validate_index_contract(const std::string& transcript)
     auto is_value = [](const std::string& l) {
         if (l == "T." || l == "F.") return true;
         if (l.empty()) return false;
+        // R7 engine report and R3.7 INDEXSEEK results are graded as whole lines.
+        if (l.rfind("INDEXENGINE", 0) == 0 || l.rfind("INDEXSEEK(): ", 0) == 0) return true;
         std::size_t i = (l[0] == '-') ? 1 : 0;
         if (i == l.size()) return false;
         for (; i < l.size(); ++i) if (!std::isdigit(static_cast<unsigned char>(l[i]))) return false;

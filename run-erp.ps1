@@ -1,3 +1,14 @@
+# @dottalk.file v1
+# subsystem: cli
+# layer: launcher
+# owns: opens the Cascade Precision ERP SQLite sample in the CLI runtime via
+#       launch-common.ps1
+# project: project.x64base.runtime
+# lane:
+# owner: member.derald
+# status: candidate
+# entry: .\run-erp.ps1
+# invoked_by: launcher
 param(
     [Parameter(ValueFromRemainingArguments = $true)]
     [string[]]$AppArgs

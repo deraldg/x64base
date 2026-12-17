@@ -1,3 +1,14 @@
+# @dottalk.file v1
+# subsystem: coordination
+# layer: launcher
+# owns: root entry point for the AIF number allocator; shells to
+#       tools/coordination/session_coordinator.py claim-aif and allocates nothing itself
+# project: project.coordination
+# lane: AIF-050
+# owner: member.derald
+# status: candidate
+# entry: .\AIFgen.ps1 -Lane <lane-slug>
+# invoked_by: manual
 <#
 AIFgen.ps1 -- launcher for the AIF number allocator.
 

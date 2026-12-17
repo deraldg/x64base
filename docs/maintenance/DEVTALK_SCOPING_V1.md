@@ -1,6 +1,6 @@
 # x64base development environment (x64de; first called DevTalk) -- scoping (DQ-0064)
 
-    Status   : Round 1 answered; owner renamed + reframed 2026-12-17 PT; round 2 with Grok. No code.
+    Status   : RULED 2026-12-17 PT (round 2 plan approved); building as DQ-0066..DQ-0068.
     Answer   : member.ai.grok.xai, 2026-12-17 PT, read at development 6743ad9b0
                (verbatim copy: docs/agents/outside/member.ai.grok.xai/2026-12-17_devtalk-scoping.md)
     Brief    : docs/maintenance/DEVTALK_SCOPING_BRIEF_V1.md
@@ -160,3 +160,81 @@ Questions:
   is a good short id (clashes, readability).
 - Q6. Gaps in build order with sizes, and a short list of rulings with
   recommendations. Under about 12 KB, plain ASCII, cite paths.
+
+## Round 2 answer (Grok, 2026-12-17 PT) and Claude's review
+
+Grok's answer is filed verbatim at
+`docs/agents/outside/member.ai.grok.xai/2026-12-17_x64de-round2.md`. Summary:
+x64de = three layers -- a front door `.\x64de.ps1 <verb>` (first verbs `land`,
+`docs`, `sync`, `build`) that only calls existing scripts, a registry of
+processes and scripts (status, purpose, inputs, proof, next step), and a
+developer-manual chapter; a pass or pre-push check fails on an unregistered
+root script; human-first, AI-optional. Rulings R-a..R-f recommended: project-
+wide umbrella (no campus building), /docs/dev/ index page, absorb DQ-0039, keep
+`x64de`, process framework not RAD IDE.
+
+Claude's review, measured at development 4b416fe (2026-12-17 PT):
+
+1. Paths: every script and file Grok names exists, with two fixes.
+   `New-LanePR.ps1` is `tools/git/New-LanePR.ps1` (not at the root); the
+   tracked-path test is `labtalk/portal/tests/test_launcher_paths_tracked.py`
+   (not `labtalk/campus/...`). `Assert-GitReady.ps1 -Conch` exists (AIF-195).
+2. The registry mostly exists already -- dogfood it, don't start a new CSV.
+   Scripts carry `@dottalk.file v1` banners with `status:`, `owns:`,
+   `entry:`, `invoked_by:` (for example `Sync-Development.ps1`), and
+   `tools/fullstack_docs/source_census.py --emit-sysscript` already writes
+   them into the x64 table SYSSCRIPT (`FILE_ID, PATH, ..., STATUS, ENTRY,
+   INVOKED_BY`; AIF-181); `tools/selfdoc/audit_contracts.py --scripts` audits coverage.
+   Measured: 18 of 57 root `*.ps1` have a banner. So gap 1 = banner the other
+   39 (status current / retired / experimental) and add a small PROCESS
+   table (ordered steps per process, each step -> a SYSSCRIPT row + proof);
+   gap 3 = fail when a root script has no banner, the same shape as the
+   launcher-path test.
+3. `land` is missing the dev-queue step. House rule (2026-12-17): all work
+   goes through `coordination/DEV_QUEUE.csv` (`.\Dev-Queue.ps1 -Next`) and
+   every PR carries an `Item: DQ-n` line (`New-LanePR.ps1 -Item`). The land
+   process is: pick item -> worktree + conch -> `New-LanePR.ps1 -Item` ->
+   `.\PR-Queue.ps1 -Next` -> owner merge -> `.\Sync-Development.ps1`.
+4. `docs` must pass the stage driver's required arguments
+   (`run_fullstack_docs.py --worktree --base [--stages ...]`); the stage list
+   is `STAGES` in that file. A verb that hides them needs defaults the owner
+   approves.
+5. `build` should follow the owner's rule: build only `--target dottalkpp`
+   plus the lane's targets in the existing build dir, and log; `build.ps1`
+   builds every test exe (minutes).
+6. Front door name: `x64de.ps1` at the root next to `datarun.ps1` fits the
+   owner's "scripts I run live at the root" rule.
+
+## Owner rulings on round 2 (2026-12-17 2:50 PM PT, member.derald)
+
+Card "Approve the x64de plan as Grok recommends, with my corrections?" --
+owner chose **"Approve plan, start step 1"**. So R-a..R-f stand as Grok
+recommended in round 2, with the corrections in Claude's round-2 review:
+
+| Ruling | Decision |
+|---|---|
+| R-a placement | project-wide umbrella, not a campus building |
+| R-b campus | no campus building (an outward link only if wanted later); `building.ai_assisted_development_lab` not reused |
+| R-c website | one `/docs/dev/` x64de index page under Developer Resources; no home-page product card; owner review in dev first |
+| R-d DQ-0039 | absorbed into the x64de index page (DQ-0068) |
+| R-e name | "x64base development environment", short id `x64de` |
+| R-f nature | stable process framework: front door + registry + manual chapter; not a RAD IDE |
+| registry (Claude correction) | scripts = their `@dottalk.file` banners (-> SYSSCRIPT); processes = `coordination/X64DE_PROCESSES.csv`; no separate script CSV |
+
+Build steps (dev queue): DQ-0066 step 1 (banners on every root script,
+process table, gate `tools/x64de/check_x64de.py` in `tools/gates/run_gates.py`),
+DQ-0067 step 2 (front door `.\x64de.ps1`), DQ-0068 step 3 (manual chapter +
+site page). Step 1 marks 11 root scripts `retired` and 9 `review-needed`; each
+banner says why, and the owner decides keep, fix or retire for the 9.
+
+Step 1 merged as PR 401 (2026-12-17 ~2:59 PM PT). Owner "go ... front door"
+2026-12-17 3:01 PM PT started step 2: `.\x64de.ps1` at the repo root. It is a
+reader over `coordination/X64DE_PROCESSES.csv` and the banners, with no process
+logic of its own: no verb lists the processes, `<process>` shows the ordered
+steps, `-Step N` one step in full, `-Step N -Run` runs that step's command from
+the repo root (refused while the command still has a `<placeholder>`, so
+`land 2` and `docs 1` stay copy-and-fill), `scripts [-Status S]` lists every
+root script with its banner status, and `check` runs
+`tools/x64de/check_x64de.py`. A new step is a new CSV row; the front door needs
+no change for it. Tests: `tools/x64de/tests/test_x64de_front_door.py` (need
+pwsh). Open: owner-approved defaults for `docs 1` (`--worktree`, `--base`).

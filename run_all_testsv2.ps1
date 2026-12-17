@@ -1,3 +1,14 @@
+# @dottalk.file v1
+# subsystem: test
+# layer: harness
+# owns: v2 of run_all_tests.ps1 (raw logs only); same stale paths
+# project: project.x64base.runtime
+# lane:
+# owner: member.derald
+# status: review-needed
+# entry: .\run_all_testsv2.ps1
+# invoked_by: manual
+# x64de: review-needed by x64de step 1 (DQ-0064): owner decides keep, fix or retire.
 # run_all_tests.ps1  (v2)
 # Plan A: just run scripts and capture raw logs.
 $ErrorActionPreference = "Stop"

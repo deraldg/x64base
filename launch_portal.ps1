@@ -1,3 +1,14 @@
+# @dottalk.file v1
+# subsystem: labtalk
+# layer: launcher
+# owns: starts the LabTalk Portal (labtalk/portal/labtalk_portal.py) under the house Python
+#       with Tk; --audit runs headless
+# project: project.labtalk.campus
+# lane:
+# owner: member.derald
+# status: candidate
+# entry: .\launch_portal.ps1 [--audit]
+# invoked_by: manual, campus.ps1
 param(
     [Parameter(ValueFromRemainingArguments = $true)]
     [string[]]$AppArgs

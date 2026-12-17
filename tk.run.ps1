@@ -1,3 +1,14 @@
+# @dottalk.file v1
+# subsystem: gui
+# layer: launcher
+# owns: starts the Tk GUI preview (tools/gui_preview/dottalk_gui_preview.py) with
+#       $env:PYTHON or bare python
+# project: project.x64base.gui
+# lane:
+# owner: member.derald
+# status: experimental
+# entry: .\tk.run.ps1
+# invoked_by: launcher
 param(
     [Parameter(ValueFromRemainingArguments = $true)]
     [string[]]$AppArgs
