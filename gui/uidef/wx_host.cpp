@@ -67,7 +67,8 @@
 
 // The document's contribution to setup, emitted by uidef_wx.py --stream.
 // Declared, not defined here: the host owns WHEN, the document owns WHAT.
-void uidef_attach_source(xbase::XBaseEngine& eng);
+// It sends the document's relations through the data seam (uidef_data.hpp).
+void uidef_attach_source();
 
 // R83. WHICH tables, from the document's own SOURCE. Never where.
 const std::vector<std::string>& uidef_source_tables();
@@ -100,7 +101,6 @@ void on_cursor_changed(xbase::DbArea& moved, const char* /*reason*/,
 void shell_bind_engine(xbase::XBaseEngine* engine) noexcept;
 // Not in a header; declared the same way gui/uidef/workbench_session.cpp does.
 void cmd_INIT_from(xbase::DbArea&, std::istringstream&, const std::filesystem::path&, const std::string&);
-void cmd_SHUTDOWN_from(xbase::DbArea&, std::istringstream&, const std::filesystem::path&);
 #else
 extern "C" xbase::XBaseEngine* shell_engine() { return g_engine; }
 #endif
@@ -113,7 +113,7 @@ namespace uidef_host {
 //
 // Owner 2026-12-17 ("by the same logic, the init.ini need to be at the
 // beginning"): the app starts the way the shell starts and stops the way the
-// shell stops (uidef_host_shutdown). Prior art for a GUI host doing this:
+// shell stops (uidef::data::Provider close_all + shutdown, then uidef_host_release). Prior art for a GUI host doing this:
 // gui/uidef/workbench_session.cpp (paths::initialize, register_shell_commands
 // with include_ui_cmds=false, INIT from the BIN slot with the "dottalkpp" stem).
 //
@@ -143,7 +143,7 @@ void boot() {
             : std::filesystem::current_path());
     }
 #endif
-    // Owned here and destroyed in uidef_host_shutdown() (wxApp::OnExit), not in
+    // Owned here and destroyed in uidef_host_release() (wxApp::OnExit), not in
     // static teardown: every DbArea's destructor calls close(), which releases
     // locks through xbase::locks' registry, and that registry is itself a
     // static that may already be gone at exit. The shell has the same shape
@@ -197,10 +197,9 @@ bool begin(const std::vector<std::string>& tables) {
     }
     eng.selectArea(0);
 
-    // The document's SOURCE graph. relations_api::attach_engine happens inside,
-    // because the generated function is what knows which engine the document
-    // was written against.
-    uidef_attach_source(eng);
+    // The document's SOURCE graph, sent through the data seam
+    // (uidef::data::Provider::attach, which attaches relations_api in-process).
+    uidef_attach_source();
     return true;
 }
 
@@ -213,17 +212,6 @@ void end() {
 
 } // namespace uidef_host
 
-// Called by the generated uidef_detach_source() from wxApp::OnExit, while the
-// program is still running. The engine is a function-local static, so without
-// this its tables closed during static teardown, after the registries their
-// close calls into (memo sidecars, index managers) could already be destroyed.
-// Measured 2026-12-17 PT on Windows MSVC: cascade_app.exe faulted
-// (0xC0000005) right at close, before and after PR 352, and Windows took
-// 7-9 s to report it. A bare DbArea::close() loop did not stop it; the
-// engine's own CLOSE ALL does more (memo sidecars, order state, slot state),
-// so the host runs what the shell runs at QUIT: CLOSE ALL, then SHUTDOWN
-// (shutdown.ini beside the exe, when there is one). Owner hint 2026-12-17:
-// "check close all and shutdown.ini".
 // Called by the generated code right after it creates its frame. The root
 // build gives the window the house x64base icon (title bar, taskbar, Alt+Tab),
 // the same bundle the Workbench and the wx GUI use (src/gui/wx/res/app_icon.hpp,
@@ -236,30 +224,20 @@ extern "C" void uidef_host_frame(wxFrame* frame) {
 #endif
 }
 
-extern "C" void uidef_host_shutdown() {
-    xbase::XBaseEngine* eng = g_engine;
-    if (!eng) return;
-#ifdef UIDEF_HOST_IN_TREE
-    try {
-        xbase::DbArea& cur = eng->area(eng->currentArea());
-        std::istringstream all("ALL");
-        cmd_CLOSE(cur, all);
-        std::istringstream none("");
-        const std::filesystem::path bin = dottalk::paths::get_slot(dottalk::paths::Slot::BIN);
-        if (!bin.empty()) cmd_SHUTDOWN_from(cur, none, bin);
-        else              cmd_SHUTDOWN(cur, none);
-    } catch (...) {}
-#else
-    // Standalone samples have no CLI runtime: close what the engine holds.
-    for (int i = 0; i < xbase::MAX_AREA; ++i) {
-        if (auto* a = eng->areaPtr(i); a && a->isOpen()) { try { a->close(); } catch (...) {} }
-    }
-#endif
-    // Then the engine itself, while the statics its areas call into are alive
-    // (measured 2026-12-17 PT, Windows MSVC, PDB stack: ~DbArea -> close ->
-    // xbase::locks::release_held reading a destroyed registry, run from the
-    // CRT's onexit table). A bare close loop or CLOSE ALL alone did not stop
-    // it, because every slot's destructor still ran close() at teardown.
+// The host's half of shutdown, called by the data seam's shutdown() after the
+// engine has closed its files (CLOSE ALL) and run SHUTDOWN (shutdown.ini), all
+// from wxApp::OnExit while the program is still running. Owner 2026-12-17:
+// "check close all and shutdown.ini" and "the gui can send a message to the
+// engine to close the files": those two are messages on uidef::data::Provider
+// (uidef_data_local.cpp in-process); destroying the engine is the host's.
+//
+// Destroyed here, not in static teardown (measured 2026-12-17 PT, Windows
+// MSVC, PDB stack: ~DbArea -> close -> xbase::locks::release_held reading a
+// destroyed registry, run from the CRT's onexit table). A bare close loop or
+// CLOSE ALL alone did not stop it, because every slot's destructor still ran
+// close() at teardown.
+void uidef_host_release() {
+    if (!g_engine) return;
     xbase::cursor_hook::set_callback(nullptr, nullptr);
     relations_api::attach_engine(nullptr);
 #ifdef UIDEF_HOST_IN_TREE

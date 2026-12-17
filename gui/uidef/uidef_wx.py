@@ -392,7 +392,7 @@ def generate(path, title=None, dispatch=False, stream=False, edit=False):
                 # calling it. The document still owns WHAT its relations are; the
                 # host lifecycle owns WHEN, and owns the matching teardown that
                 # run_shell has at 777-783 and R70 had not at all.
-                body.append('%suidef_attach_source(*shell_engine());' % ind)
+                body.append('%suidef_attach_source();' % ind)
             if dispatch:
                 body.append('%sg_rt = new uidef::Runtime(%s, DOMAINS, '
                             'wxTheApp->argc > 2);' % (ind, v))
@@ -419,7 +419,7 @@ def generate(path, title=None, dispatch=False, stream=False, edit=False):
             if stream and has_statusbar(oid):
                 if len(stream_vars) == 1:
                     body.append('%s%s->SetStatusText(wxString::FromUTF8('
-                                '%s.status_line().c_str()));'
+                                '%s.status(0).c_str()));'
                                 % (ind, v, stream_vars[0][1]))
                 elif len(stream_vars) > 1:
                     # Drill-down (owner 2026-12-16: "when you click on an order
@@ -447,9 +447,9 @@ def generate(path, title=None, dispatch=False, stream=False, edit=False):
                                         if e and a_.upper() == _pi[3] and c_.upper() == _ci[3]), '')
                             if not _on:
                                 continue
-                            body.append('%sg_drill.push_back({%s, %s, &%s, %d, %d, %s, %d, %s, %s});'
-                                        % (ind, _pi[0], _ci[0], _ci[1], _pi[2], _ci[2],
-                                           cstr(_on.upper()), _ci[4], cstr(_pi[3]), cstr(_ci[3])))
+                            body.append('%sg_drill.push_back({%s, %s, &%s, &%s, %s, %d});'
+                                        % (ind, _pi[0], _ci[0], _pi[1], _ci[1],
+                                           cstr(_on.upper()), _ci[4]))
                             break
                     # Was R70 OPEN ("contract 4b(c) names ONE status source and
                     # does not say which"). Ruled 2026-12-16: the grid the user
@@ -547,9 +547,30 @@ def generate(path, title=None, dispatch=False, stream=False, edit=False):
                     if spec.strip() == '*':
                         spec = '%s.*' % first
                     sv = '%s_stream' % v
-                    body.append('%sg_streams.push_back('
-                                'std::make_unique<dottalk::DbTupleStream>(%s));'
-                                % (ind, cstr(spec)))
+                    # R70.5 (AIF-201 D5a, 2026-12-16). A stream walks the
+                    # engine's CURRENT area, and the host leaves area 0 selected,
+                    # so every grid in a multi-table document walked the first
+                    # table (measured on the Cascade sample: AR aging showed
+                    # record 1 six times). The driving area is the grid's first
+                    # alias; its slot is its position in uidef_source_tables(),
+                    # which is the order the host opens them in. The cursor
+                    # (uidef_data.hpp) selects it and makes it the relation
+                    # anchor whenever it reads, so a grid driven by a CHILD area
+                    # is not put back on the anchor's match each row.
+                    lead = specs[0].split('.')[0].strip().lower() if specs else ''
+                    if not lead or lead == '*':
+                        lead = first.lower()
+                    opened = [a.lower() for a in src_aliases if src_tables.get(a)]
+                    drive = opened.index(lead) if lead in opened else -1
+                    if drive < 0:
+                        notes.append('DEGRADED grid %s -- alias %s is not an opened '
+                                     'SOURCE table; it walks the current area'
+                                     % (oid, lead))
+                    # The data seam (owner 2026-12-17, "go client mode"): the
+                    # generated file asks uidef::data::provider() for a cursor
+                    # and never touches the engine itself.
+                    body.append('%sg_streams.push_back(uidef::data::provider().cursor(%s, %d, %s));'
+                                % (ind, cstr(spec), drive, cstr(lead.upper())))
                     body.append('%sauto& %s = *g_streams.back();' % (ind, sv))
                     # R73. Two modes, not three. `inx` and `cnx` are accepted
                     # as deprecated spellings of `ordered` because the corpus
@@ -568,7 +589,7 @@ def generate(path, title=None, dispatch=False, stream=False, edit=False):
                                          '`ordered` (R73); the index format is '
                                          'chosen by DBF flavor, not by the '
                                          'document' % (o, oid))
-                        body.append('%s%s.set_order_cnx();   '
+                        body.append('%s%s.set_order_ordered();   '
                                     '// NavMode::OrderVector; see R73' % (ind, sv))
                         # R73.1, and the generator cannot fix it: set_order_* is
                         # void. WORKSPACE OPEN can say "found (not attached)";
@@ -588,44 +609,11 @@ def generate(path, title=None, dispatch=False, stream=False, edit=False):
                                      % (o, oid))
                     filt = str(pr.get('filter', '')).strip()
                     if filt:
-                        body.append('%s%s.set_filter_for(%s);' % (ind, sv, cstr(filt)))
-                    # R70.5 (AIF-201 D5a, 2026-12-16). DbTupleStream walks the
-                    # engine's CURRENT area (db_tuple_stream.cpp current_area()),
-                    # and the host leaves area 0 selected, so every grid in a
-                    # multi-table document walked the first table and read its
-                    # own alias at a cursor that never moved: measured on the
-                    # Cascade sample, AR aging showed record 1 six times (six =
-                    # the customer count). The driving area is the grid's first
-                    # alias; its slot is its position in uidef_source_tables(),
-                    # which is the order the host opens them in.
-                    lead = specs[0].split('.')[0].strip().lower() if specs else ''
-                    if not lead or lead == '*':
-                        lead = first.lower()
-                    opened = [a.lower() for a in src_aliases if src_tables.get(a)]
-                    drive = opened.index(lead) if lead in opened else -1
-                    if drive < 0:
-                        notes.append('DEGRADED grid %s -- alias %s is not an opened '
-                                     'SOURCE table; it walks the current area'
-                                     % (oid, lead))
-                    else:
-                        body.append('%sif (shell_engine()) shell_engine()->selectArea(%d);   '
-                                    '// drive this grid by %s (R70.5)'
-                                    % (ind, drive, lead))
-                    # The relation anchor is the document's first alias, and every
-                    # tuple refreshes from it: a grid driven by a CHILD area was
-                    # put back on the anchor's match each row (measured: SO-260006
-                    # six times). The anchor follows the driving area during the
-                    # fill and is restored after, as the selection is.
-                    if drive > 0:
-                        body.append('%srelations_api::set_current_parent_name(%s);'
-                                    % (ind, cstr(lead.upper())))
-                    body.append('%s%s.top();' % (ind, sv))
+                        body.append('%s%s.set_filter(%s);' % (ind, sv, cstr(filt)))
                     nrows = max(1, min(int(float(pr.get('rowlimit', 20) or 20)), 200))
                     body.append('%suidef_fill_grid(%s, %s, %d);' % (ind, v, sv, nrows))
                     if drive > 0:
-                        body.append('%srelations_api::set_current_parent_name(%s);'
-                                    % (ind, cstr(src_aliases[0].upper())))
-                        body.append('%sif (shell_engine()) shell_engine()->selectArea(0);' % ind)
+                        body.append('%suidef::data::provider().home();' % ind)
                     stream_vars.append((oid, sv))
                     if drive >= 0:
                         # Every page (and the form) above the grid, nearest
@@ -646,8 +634,8 @@ def generate(path, title=None, dispatch=False, stream=False, edit=False):
                                 notes.append('DEGRADED grid %s -- ReadOnly=.F. is honoured '
                                              'only with --edit (root build, Workbench '
                                              'staged-edit path); bound read-only' % oid)
-                        bound_lines.append('%sg_bound.push_back({%s, &%s, %d, %s});'
-                                           % (ind, v, sv, drive, cstr(lead.upper())))
+                        bound_lines.append('%sg_bound.push_back({%s, &%s, %d});'
+                                           % (ind, v, sv, drive))
                         body.append(bound_lines[-1])
             elif kind == 'tree':
                 root = b.lower() or first
@@ -756,8 +744,8 @@ def generate(path, title=None, dispatch=False, stream=False, edit=False):
                             % (ind, v, v))
                 body.append('%s%s_edit->Add(%s_commit, 0, wxALL, 3);' % (ind, v, v))
                 body.append('%s%s_edit->Add(%s_rollback, 0, wxALL, 3);' % (ind, v, v))
-                body.append('%suidef_edit_wire(%s, &%s, %d, %s, %d, %s_commit, %s_rollback);'
-                            % (ind, v, _e[1], _e[2], cstr(_e[3]), _e[4], v, v))
+                body.append('%suidef_edit_wire(%s, &%s, %d, %d, %s_commit, %s_rollback);'
+                            % (ind, v, _e[1], _e[2], _e[4], v, v))
                 if sizer_var:
                     add_to(sizer_var, '%s_edit' % v, ind, is_sizer=True)
             return
@@ -990,38 +978,35 @@ def generate(path, title=None, dispatch=False, stream=False, edit=False):
             notes.append('SKIPPED relation %s -> %s -- no ON field in SOURCE'
                          % (_pa, _ch))
             continue
-        REL_LINES.append('    relations_api::add_relation(%s, %s, {%s});'
+        REL_LINES.append('        {%s, %s, %s},'
                          % (cstr(_pa.upper()), cstr(_ch.upper()),
                             cstr(_ed.upper())))
-    if src_aliases:
-        REL_LINES.append('    relations_api::set_current_parent_name(%s);'
-                         % cstr(src_aliases[0].upper()))
+    REL_ANCHOR = cstr(src_aliases[0].upper()) if src_aliases else '""'
 
     pre = []
     # R70.3. Emitting the helper for a document with no bound grid gives
     # -Wunused-function, and `-fsyntax-only` cannot see it -- gcc only warns
     # once it generates code. A syntax check is not a build (R40 again).
     if will_bind:
-        head += ['#include "xbase.hpp"', '#include "db_tuple_stream.hpp"',
-                 '#include "set_relations.hpp"',
+        # The data seam (owner 2026-12-17: "definitely go client mode"). The
+        # generated file includes no engine header: it asks uidef_data.hpp, and
+        # the host decides whether the answer comes from an engine in this
+        # process or from one it talks to.
+        head += ['#include "uidef_data.hpp"',
                  # AIF-201 D5a: the grid asks the table how to show itself.
                  '#include "cli/field_display.hpp"', '#include "cli/field_fit.hpp"',
-                 '#include "cli/display_catalog_read.hpp"', '#include "cli/picture.hpp"',
+                 '#include "cli/picture.hpp"',
                  '#include <algorithm>', '#include <cctype>', '#include <map>',
                  '#include <memory>', '#include <string>', '#include <vector>']
         pre += [
-            '// R70: the frame\'s runtime contract (contract 4c) is TupleStream. The',
-            '// generated file OWNS the streams for the life of the window; a stream',
-            '// holds engine cursor state and must outlive the fill.',
-            '// The engine is the HOST\'s, not the generated file\'s: shell.cpp defines',
-            '// this seam and a wx host supplies its own. Declared, never defined here.',
-            'extern "C" xbase::XBaseEngine* shell_engine();',
-            '// The host\'s exit half (wx_host.cpp): CLOSE ALL + SHUTDOWN.',
-            'extern "C" void uidef_host_shutdown();',
+            '// R70: the frame\'s runtime contract (contract 4c) is TupleStream; the',
+            '// data seam (gui/uidef/uidef_data.hpp, owner 2026-12-17) widens it to',
+            '// every question a frame asks. The generated file OWNS its cursors for',
+            '// the life of the window; the provider behind them is the HOST\'s.',
             '// The host\'s window half (wx_host.cpp): house icon on the frame.',
             'extern "C" void uidef_host_frame(wxFrame* frame);',
             '',
-            'std::vector<std::unique_ptr<dottalk::DbTupleStream>> g_streams;',
+            'std::vector<std::unique_ptr<uidef::data::Cursor>> g_streams;',
             '// Which engine column each grid column shows (from the first row).',
             'std::map<wxListCtrl*, std::vector<dottalk::TupleColumn>> g_grid_cols;',
             '',
@@ -1032,24 +1017,19 @@ def generate(path, title=None, dispatch=False, stream=False, edit=False):
             '// click moves that table\'s record pointer to the row; nothing is written.',
             'struct UidefBound {',
             '    wxListCtrl* grid;',
-            '    dottalk::DbTupleStream* stream;',
+            '    uidef::data::Cursor* stream;',
             '    int slot;',
-            '    std::string anchor;',
             '};',
             'std::vector<UidefBound> g_bound;',
             '',
             '[[maybe_unused]] static void uidef_status_from(wxFrame* f, const UidefBound& b, bool go_selected) {',
-            '    if (!shell_engine() || b.slot < 0) return;',
-            '    shell_engine()->selectArea(b.slot);',
-            '    relations_api::set_current_parent_name(b.anchor);',
+            '    if (b.slot < 0) return;',
+            '    std::uint64_t rn = 0;',
             '    if (go_selected) {',
             '        const long sel = b.grid->GetNextItem(-1, wxLIST_NEXT_ALL, wxLIST_STATE_SELECTED);',
-            '        if (sel >= 0) {',
-            '            const auto rn = static_cast<std::uint64_t>(b.grid->GetItemData(sel));',
-            '            if (rn > 0) (void)b.stream->goto_record(rn);',
-            '        }',
+            '        if (sel >= 0) rn = static_cast<std::uint64_t>(b.grid->GetItemData(sel));',
             '    }',
-            '    f->SetStatusText(wxString::FromUTF8(b.stream->status_line().c_str()));',
+            '    f->SetStatusText(wxString::FromUTF8(b.stream->status(rn).c_str()));',
             '}',
             '',
             '// One SOURCE relation shown as master and detail on one page: the',
@@ -1058,49 +1038,27 @@ def generate(path, title=None, dispatch=False, stream=False, edit=False):
             'struct UidefDrill {',
             '    wxListCtrl* parent;',
             '    wxListCtrl* child;',
-            '    dottalk::DbTupleStream* child_stream;',
-            '    int parent_slot;',
-            '    int child_slot;',
+            '    uidef::data::Cursor* parent_stream;',
+            '    uidef::data::Cursor* child_stream;',
             '    std::string on;',
             '    int rows;',
-            '    std::string parent_anchor;',
-            '    std::string child_anchor;',
             '};',
             'std::vector<UidefDrill> g_drill;',
-            'static void uidef_fill_grid(wxListCtrl* grid, dottalk::TupleStream& s,',
+            'static void uidef_fill_grid(wxListCtrl* grid, uidef::data::Cursor& s,',
             '                            std::size_t max_rows);',
             '',
             '[[maybe_unused]] static void uidef_drill(const UidefDrill& d) {',
-            '    auto* eng = shell_engine();',
-            '    if (!eng) return;',
-            '    const xbase::DbArea* pa = eng->areaPtr(d.parent_slot);',
-            '    if (!pa || !pa->isOpen()) return;',
-            '    int idx = 0;',
+            '    std::string val;',
             '    char type = \'C\';',
-            '    for (std::size_t i = 0; i < pa->fields().size(); ++i) {',
-            '        std::string n = pa->fields()[i].name;',
-            '        for (char& ch : n) ch = static_cast<char>(std::toupper(static_cast<unsigned char>(ch)));',
-            '        if (n == d.on) { idx = static_cast<int>(i) + 1; type = pa->fields()[i].type; break; }',
-            '    }',
-            '    if (!idx) return;',
-            '    std::string val = pa->get(idx);',
-            '    const auto b = val.find_first_not_of(\' \');',
-            '    val.erase(0, b == std::string::npos ? val.size() : b);',
-            '    const auto e = val.find_last_not_of(\' \');',
-            '    val.erase(e == std::string::npos ? 0 : e + 1);',
+            '    if (!d.parent_stream->field_text(d.on, val, type)) return;',
             '    const bool num = type == \'N\' || type == \'F\' || type == \'I\' || type == \'B\' || type == \'Y\';',
             '    const std::string expr = d.on + " = " + (num ? (val.empty() ? std::string("0") : val)',
             '                                                 : "\\"" + val + "\\"");',
-            '    // Same rule as the first fill (R70.5): the child\'s own area drives',
-            '    // and is the relation anchor, or each row is put back on the',
-            '    // parent\'s match.',
-            '    eng->selectArea(d.child_slot);',
-            '    relations_api::set_current_parent_name(d.child_anchor);',
-            '    d.child_stream->set_filter_for(expr);',
-            '    d.child_stream->top();',
+            '    // The child\'s own cursor reads (R70.5: its area drives and is the',
+            '    // relation anchor), then the parent is the current table again.',
+            '    d.child_stream->set_filter(expr);',
             '    uidef_fill_grid(d.child, *d.child_stream, static_cast<std::size_t>(d.rows));',
-            '    eng->selectArea(d.parent_slot);',
-            '    relations_api::set_current_parent_name(d.parent_anchor);',
+            '    d.parent_stream->focus();',
             '    // A child that is itself a parent on this page passes the drill on.',
             '    for (const auto& n : g_drill)',
             '        if (n.parent == d.child && d.child->GetItemCount() > 0) {',
@@ -1153,10 +1111,10 @@ def generate(path, title=None, dispatch=False, stream=False, edit=False):
             '// owns when it happens and unwinds it. This is run_shell()\'s shape',
             '// (src/cli/shell.cpp: attach at 532-534, detach at 777-783), not a',
             '// new arrangement -- and the detach half is what R70 was missing.',
-            'void uidef_attach_source(xbase::XBaseEngine& eng) {',
-            '    relations_api::attach_engine(&eng);',
+            'void uidef_attach_source() {',
+            '    uidef::data::provider().attach({',
            ] + REL_LINES + [
-            '    relations_api::set_autorefresh(true);',
+            '    }, %s);' % REL_ANCHOR,
             '}',
             '',
            ] + ([
@@ -1168,19 +1126,19 @@ def generate(path, title=None, dispatch=False, stream=False, edit=False):
             '// beside it. Called after uidef_attach_source and a positioned',
             '// parent; before that there is nothing true to show.',
                         'static void uidef_fill_summary(wxStaticText* t, const std::string& child) {',
-            '    const int n = relations_api::match_count_for_child(child);',
+            '    const int n = uidef::data::provider().match_count(child);',
             '    t->SetLabel(wxString::FromUTF8(',
             '        (child + " : " + std::to_string(n)).c_str()));',
             '}',
             '',
             ''] if live_summaries else []) + ([
                         'static void uidef_fill_tree(wxTreeCtrl* tree) {',
-            '    const auto rows = relations_api::list_tree_for_current_parent(true, 8);',
+            '    const auto rows = uidef::data::provider().tree_lines(8);',
             '    if (rows.empty()) return;   // keep the SOURCE-drawn shape',
             '    tree->DeleteAllItems();',
             '    std::vector<wxTreeItemId> stack;',
             '    for (const auto& r : rows) {',
-            '        const std::string& ln = r.line;',
+            '        const std::string& ln = r;',
             '        std::size_t indent = 0;',
             '        while (indent < ln.size() && ln[indent] == \' \') ++indent;',
             '        const std::size_t depth = indent / 2;',
@@ -1196,15 +1154,17 @@ def generate(path, title=None, dispatch=False, stream=False, edit=False):
             '',
             ''] if live_trees else []) + [
             'void uidef_detach_source() {',
-            '    g_streams.clear();          // streams hold cursor state: die first',
-            '    relations_api::clear_all_relations();',
-            '    relations_api::attach_engine(nullptr);',
-            '    // The engine\'s own exit path, while the program is still running:',
-            '    // the host runs CLOSE ALL and SHUTDOWN (shutdown.ini), as the shell',
-            '    // does at QUIT. Left to static teardown, tables, memo sidecars and',
-            '    // index managers closed after registries they call into were gone:',
-            '    // access violation at close on Windows MSVC (measured 2026-12-17 PT).',
-            '    uidef_host_shutdown();',
+            '    g_streams.clear();          // cursors hold engine state: die first',
+            '    // The exit messages, while the program is still running: relations',
+            '    // off, close the files, shut down (CLOSE ALL, then SHUTDOWN and',
+            '    // shutdown.ini, as the shell does at QUIT; owner 2026-12-17: "the',
+            '    // gui can send a message to the engine to close the files"). Left to',
+            '    // static teardown, tables closed after registries they call into',
+            '    // were gone: access violation at close on Windows MSVC (2026-12-17).',
+            '    auto& data = uidef::data::provider();',
+            '    data.detach();',
+            '    data.close_all();',
+            '    data.shutdown();',
             '}',
             '',
             '// AIF-201 D5a (2026-12-16). A generated grid shows a table the way the',
@@ -1216,20 +1176,10 @@ def generate(path, title=None, dispatch=False, stream=False, edit=False):
             'static const cli::fielddisp::FieldDescription*',
             'uidef_describe(std::map<int, std::vector<cli::fielddisp::FieldDescription>>& cache,',
             '               const dottalk::TupleColumn& c) {',
-            '    if (c.area_slot < 0 || c.field.empty() || !shell_engine()) return nullptr;',
+            '    if (c.area_slot < 0 || c.field.empty()) return nullptr;',
             '    auto it = cache.find(c.area_slot);',
-            '    if (it == cache.end()) {',
-            '        std::vector<cli::fielddisp::FieldDescription> ds;',
-            '        try {',
-            '            const xbase::DbArea* a = shell_engine()->areaPtr(c.area_slot);',
-            '            if (a && a->isOpen()) {',
-            '                ds = cli::fielddisp::describe_fields(*a);',
-            '                std::string src;',
-            '                (void)dottalk::display::overlay_all(*a, ds, src);',
-            '            }',
-            '        } catch (...) { ds.clear(); }',
-            '        it = cache.emplace(c.area_slot, std::move(ds)).first;',
-            '    }',
+            '    if (it == cache.end())',
+            '        it = cache.emplace(c.area_slot, uidef::data::provider().describe(c.area_slot)).first;',
             '    auto up = [](std::string v) {',
             '        for (char& ch : v) ch = static_cast<char>(std::toupper(static_cast<unsigned char>(ch)));',
             '        return v;',
@@ -1249,7 +1199,7 @@ def generate(path, title=None, dispatch=False, stream=False, edit=False):
             '// does not have. So the columns are reconciled against the engine on the',
             '// first row: the arity comes from TupleRow::columns, the labels from',
             '// DESCRIBE (AIF-201 D5a), falling back to the engine\'s column name.',
-            'static void uidef_fill_grid(wxListCtrl* grid, dottalk::TupleStream& s,',
+            'static void uidef_fill_grid(wxListCtrl* grid, uidef::data::Cursor& s,',
             '                            std::size_t max_rows) {',
             '    grid->DeleteAllItems();',
             '    long row = 0;',
@@ -1270,7 +1220,7 @@ def generate(path, title=None, dispatch=False, stream=False, edit=False):
             '        if (v.empty() || d->format.empty()) return v;',
             '        return cli::picture::apply_for_type(raw, d->type, d->format);',
             '    };',
-            '    for (const auto& t : s.next_page(max_rows)) {',
+            '    for (const auto& t : s.page(max_rows)) {',
             '        if (t.values.empty()) continue;',
             '        if (!reconciled) {',
             '            const int have = grid->GetColumnCount();',
@@ -1317,20 +1267,19 @@ def generate(path, title=None, dispatch=False, stream=False, edit=False):
             '}',
             '']
     if edit and edit_grids:
-        head += ['#include "workbench_table.hpp"', '#include "cli/table_buffer.hpp"',
-                 '#include <wx/textdlg.h>', '#include <wx/msgdlg.h>', '#include <wx/choicdlg.h>',
+        head += ['#include <wx/textdlg.h>', '#include <wx/msgdlg.h>', '#include <wx/choicdlg.h>',
                  '#include <sstream>']
         pre += [
             '// Editing (owner go 2026-12-16). No second write path: a cell edit is',
-            '// the Workbench\'s stage_field_edit (field rules, width, gates, "changed',
-            '// while open", TABLE buffer), and Commit / Roll back are the engine\'s',
-            '// own COMMIT / ROLLBACK on that table. The grid shows staged values',
-            '// because the tuple builder overlays the TABLE buffer.',
+            '// staged through the data seam (in-process: the Workbench\'s',
+            '// stage_field_edit, field rules, width, gates, "changed while open",',
+            '// TABLE buffer), and Commit / Roll back are the engine\'s own COMMIT /',
+            '// ROLLBACK on that table. The grid shows staged values because the',
+            '// tuple builder overlays the TABLE buffer.',
             'struct UidefEdit {',
             '    wxListCtrl* grid;',
-            '    dottalk::DbTupleStream* stream;',
+            '    uidef::data::Cursor* stream;',
             '    int slot;',
-            '    std::string anchor;',
             '    int rows;',
             '    int col = -1;',
             '    int guess = -1;',
@@ -1338,11 +1287,6 @@ def generate(path, title=None, dispatch=False, stream=False, edit=False):
             'std::vector<std::unique_ptr<UidefEdit>> g_edits;',
             '',
             'static void uidef_edit_refill(UidefEdit& e, long keep_row) {',
-            '    auto* eng = shell_engine();',
-            '    if (!eng) return;',
-            '    eng->selectArea(e.slot);',
-            '    relations_api::set_current_parent_name(e.anchor);',
-            '    e.stream->top();',
             '    uidef_fill_grid(e.grid, *e.stream, static_cast<std::size_t>(e.rows));',
             '    if (keep_row >= 0 && keep_row < e.grid->GetItemCount()) {',
             '        e.grid->SetItemState(keep_row, wxLIST_STATE_SELECTED, wxLIST_STATE_SELECTED);',
@@ -1355,8 +1299,7 @@ def generate(path, title=None, dispatch=False, stream=False, edit=False):
             '}',
             '',
             'static void uidef_edit_cell(UidefEdit& e, long row) {',
-            '    auto* eng = shell_engine();',
-            '    if (!eng || row < 0) return;',
+            '    if (row < 0) return;',
             '    auto it = g_grid_cols.find(e.grid);',
             '    if (it == g_grid_cols.end() || it->second.empty()) return;',
             '    if (e.col < 0 || e.col >= static_cast<int>(it->second.size())) {',
@@ -1375,57 +1318,30 @@ def generate(path, title=None, dispatch=False, stream=False, edit=False):
             '    }',
             '    const auto& tc = it->second[static_cast<std::size_t>(e.col)];',
             '    if (tc.area_slot != e.slot) { uidef_edit_say(e.grid, "Only this table\'s own fields can be edited here."); return; }',
-            '    auto& area = eng->area(e.slot);',
-            '    int field1 = 0;',
-            '    for (std::size_t i = 0; i < area.fields().size(); ++i) {',
-            '        std::string a = area.fields()[i].name, b = tc.field;',
-            '        for (char& ch : a) ch = static_cast<char>(std::toupper(static_cast<unsigned char>(ch)));',
-            '        for (char& ch : b) ch = static_cast<char>(std::toupper(static_cast<unsigned char>(ch)));',
-            '        if (a == b) { field1 = static_cast<int>(i) + 1; break; }',
-            '    }',
             '    const auto rn = static_cast<std::uint64_t>(e.grid->GetItemData(row));',
-            '    if (!field1 || !rn) return;',
-            '    eng->selectArea(e.slot);',
-            '    const std::string fname = area.fields()[static_cast<std::size_t>(field1 - 1)].name;',
-            '    const auto fv = dottalk::workbench::read_field_value(*eng, e.slot, area.areaHandle(), rn, field1, fname);',
+            '    if (!rn) return;',
+            '    auto& data = uidef::data::provider();',
+            '    const auto fv = data.edit_begin(e.slot, rn, tc.field);',
             '    if (!fv.error.empty()) { uidef_edit_say(e.grid, fv.error); return; }',
-            '    if (!fv.editable) { uidef_edit_say(e.grid, fv.edit_reason.empty() ? "This field cannot be edited here." : fv.edit_reason); return; }',
+            '    if (!fv.editable) { uidef_edit_say(e.grid, fv.reason); return; }',
             '    wxTextEntryDialog dlg(e.grid, "New value. It is staged: Commit edits writes it, Roll back drops it.",',
             '                          wxString::FromUTF8(fv.title.c_str()), wxString::FromUTF8(fv.text.c_str()));',
             '    if (dlg.ShowModal() != wxID_OK) return;',
-            '    dottalk::workbench::FieldEdit ed;',
-            '    ed.slot = e.slot; ed.field1 = field1; ed.handle = area.areaHandle(); ed.record = rn;',
-            '    ed.field_name = fname; ed.expected_value = fv.text;',
-            '    ed.value = std::string(dlg.GetValue().utf8_str());',
-            '    eng->selectArea(e.slot);',
-            '    const std::string err = dottalk::workbench::stage_field_edit(*eng, ed);',
+            '    const std::string err = data.edit_stage(e.slot, fv, std::string(dlg.GetValue().utf8_str()));',
             '    if (!err.empty()) { uidef_edit_say(e.grid, err); return; }',
             '    uidef_edit_refill(e, row);',
             '}',
             '',
             'static void uidef_edit_finish(UidefEdit& e, bool commit) {',
-            '    auto* eng = shell_engine();',
-            '    if (!eng) return;',
-            '    eng->selectArea(e.slot);',
-            '    auto& area = eng->area(e.slot);',
-            '    std::ostringstream out;',
-            '    {',
-            '        std::istringstream args;',
-            '        auto* old = std::cout.rdbuf(out.rdbuf());',
-            '        try { if (commit) cmd_COMMIT(area, args); else cmd_ROLLBACK(area, args); }',
-            '        catch (const std::exception& x) { out << x.what(); }',
-            '        std::cout.rdbuf(old);',
-            '    }',
-            '    std::string said = out.str();',
-            '    while (!said.empty() && (said.back() == \'\\n\' || said.back() == \'\\r\')) said.pop_back();',
+            '    const std::string said = uidef::data::provider().edit_finish(e.slot, commit);',
             '    const long keep = e.grid->GetNextItem(-1, wxLIST_NEXT_ALL, wxLIST_STATE_SELECTED);',
             '    uidef_edit_refill(e, keep);',
-            '    uidef_edit_say(e.grid, said.empty() ? (commit ? "Committed." : "Rolled back.") : said);',
+            '    uidef_edit_say(e.grid, said);',
             '}',
             '',
-            'static void uidef_edit_wire(wxListCtrl* grid, dottalk::DbTupleStream* s, int slot,',
-            '                            const char* anchor, int rows, wxButton* commit, wxButton* rollback) {',
-            '    g_edits.push_back(std::make_unique<UidefEdit>(UidefEdit{grid, s, slot, anchor, rows}));',
+            'static void uidef_edit_wire(wxListCtrl* grid, uidef::data::Cursor* s, int slot,',
+            '                            int rows, wxButton* commit, wxButton* rollback) {',
+            '    g_edits.push_back(std::make_unique<UidefEdit>(UidefEdit{grid, s, slot, rows}));',
             '    UidefEdit* e = g_edits.back().get();',
             '    // The column is where the pointer is when the row is activated. A',
             '    // mouse handler on the control is not portable: the generic wxListCtrl',

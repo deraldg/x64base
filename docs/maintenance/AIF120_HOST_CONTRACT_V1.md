@@ -241,6 +241,41 @@ under-specified.** It supplied the engine and stopped, because I had never read 
 function that says what else a host owes. Nothing about it failed -- the window ran.
 That is the argument for reading `run_shell()` before writing a host, not after.
 
+## 8c. The data seam (2026-12-17 PT)
+
+Owner 2026-12-17: "we went from a client gui to a locked in gui?", then "the gui
+can send a message to the engine to close the files" and "definitely go client
+mode, I want a server someday anyway". Ruled on a card the same morning: seam
+now, in-process provider first.
+
+Measured before: since the D5a stream grids (PR 347) a generated `--stream`
+frontend called the engine directly -- `shell_engine()->selectArea`,
+`relations_api::*`, `DbTupleStream`, `areaPtr`, the Workbench staged edit and
+`cmd_COMMIT` / `cmd_ROLLBACK` -- 299 lines of the generated CASCADEAPP touched
+one of those names. PR 355 only moved who owns the engine.
+
+Now the generated file includes `gui/uidef/uidef_data.hpp` and nothing that
+names the engine's objects; it asks `uidef::data::provider()` for cursors
+(page, filter, status, field value), DESCRIBE, staged edits, relation counts
+and tree lines, and sends the exit messages `detach`, `close_all`, `shutdown`.
+Every call takes and returns plain values (TupleRow, FieldDescription,
+strings), so a client provider can carry each one over a socket.
+
+- `gui/uidef/uidef_data_local.cpp` is the in-process provider: the code that
+  used to be emitted inline, unchanged in what it does. Editing is wired only
+  in the root build (UIDEF_HOST_IN_TREE); standalone samples say so.
+- The host (`wx_host.cpp`) keeps engine ownership: `uidef_host_release()`
+  destroys the engine after the provider's `shutdown()`.
+- Measured after: 0 engine calls in the generated CASCADEAPP; FRAMEDEMO
+  (standalone) shows grid, tree with match counts and summary through the
+  seam; cascade_app drill-down, status bar, stage + commit, stage + roll back
+  and close (CLOSE ALL, then SHUTDOWN) all work (Linux, wx 3.2, 2026-12-17).
+- Still compile-time coupled: `cli/field_display.hpp` (FieldDescription)
+  includes `xbase.hpp`. A client build will want FieldDescription in a header
+  of its own.
+- Next, when the owner picks the direction: a client provider talking to a
+  local server process (x64base_sqld in the JDBC plan, XWP), then network.
+
 ## 9. Good Neighbor
 
 | | |
