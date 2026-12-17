@@ -268,7 +268,7 @@ generator stamps `as_of_date` in UTC, which had already rolled over to
 | `/docs/labtalk/current-work` | `maintained_current` envelope / generated body | `DEFERRED_REGENERATION_PENDING` -- still accurate. The task registry was re-measured and is still clean (last changed 2026-12-02, `ac02c2804`, on both the shared checkout and development). | `current-work-freshness-disclosure`. |
 | `/docs/engine/pinocchio-benchmarks` | `maintained` | `POINTER ADVANCED` -- the rows were re-read against development. The newest SQLSEL change, TPC-E round 4 (`a7657cef5`), is the "join tables read by key (102)" row already on the scorecard. Its newer throughput figure was measured only on cloud stand-in data, so it is not a Grimwood row. | `pinocchio-scorecard-review`. |
 | `/news` | `maintained` / generated feed | `REFRESHED` -- one ledger entry dated 2026-12-13, anchored to two commits on development. It carries the current catalog sentence. | `news-current-status`, `news-current-status-first`. |
-| `/downloads`, `/docs/dev/developer-manual`, `/docs/dev/manual-assembly` | `maintained` envelope / reported artifacts | `UPDATED` -- staged the assembled manual built at engine `daaffe8f9`: 852 PDF pages, up from 844. Its back-matter glossary is now built from the same two sources as the Vocabulary Index, 112 terms in both, held equal by a test. | Two manual-staging gates. |
+| `/downloads`, `/docs/dev/developer-manual`, `/docs/dev/manual-assembly` | `maintained` envelope / reported artifacts | `UPDATED` -- full-stack run 3 (2026-12-17) staged the assembled manual built at engine `1b945493f`: 88 parts, 865 PDF pages, up from 852, with the new DEV-46 (UI vocabulary). Its back-matter glossary is built from the same two sources as the Vocabulary Index, 126 terms in both, held equal by a test. | Two manual-staging gates. |
 | `/products/labtalk` | `derived` | `UPDATED` -- it opens with "Working today": five dated items, each tied to its proof run, two cropped evidence screenshots and a prominent link to the connectors page. | Section matrix (DEV-44 sources). |
 | `/docs/dev/coined-vocabulary-index` | `generated` | `RE-EMITTED, AND NOW GATED` -- it had been generated from an older glossary. The documentation run's glossary stage now fails when this page drifts. It is linked from the More menu, the footer and the sidebar. | `glossary_sync.py check`. |
 
@@ -453,7 +453,7 @@ them on a schedule, so they are refreshed by hand and reviewed at least every 14
 days, and the matrix check reports them as overdue after that. Snapshots carry
 their dates: every snapshot page shows when it was generated.
 
-**Derived from engine commit `4eaf2d416`: 1,156 rows -- 214 pages and 942 sections.**
+**Derived from engine commit `1b945493f`: 1,156 rows -- 214 pages and 942 sections.**
 
 How to read it:
 

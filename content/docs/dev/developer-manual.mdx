@@ -8,13 +8,13 @@ from source by the [manifest-driven assembler](/docs/dev/manual-assembly). The
 links are stable addresses, but stable does not mean automatically current: a
 new build replaces them only after its own acceptance gate.
 
-> **Staged snapshot:** generated 2026-12-14; 87 parts (chapters), 852 PDF pages, 191 command pages,
-> and 36,128 lines. Built from source commit `daaffe8f9`; it replaces the
-> earlier build the same day (source `1998c946f`, 844 pages), and its back-matter glossary is now
-> built from the same two sources as the website's [Vocabulary Index](/docs/dev/coined-vocabulary-index):
-> 112 terms in both. That earlier build replaced the 2026-12-10 build (source `09adad973`,
-> 85 parts) and added two chapters: DEV-44 (the LabTalk campus and house schema) and
-> DEV-45 (the index engines). Diagrams
+> **Staged snapshot:** generated 2026-12-17; 88 parts (chapters), 865 PDF pages, 191 command pages,
+> and 36,574 lines. Built from source commit `1b945493f` (full-stack run 3); it replaces the
+> 2026-12-14 build (source `daaffe8f9`, 87 parts, 852 pages) and adds one chapter, DEV-46 (UI
+> vocabulary: the industry names we use). Its back-matter glossary is built from the same two
+> sources as the website's [Vocabulary Index](/docs/dev/coined-vocabulary-index): 126 terms in both.
+> The 2026-12-14 build had added DEV-44 (the LabTalk campus and house schema) and DEV-45 (the
+> index engines). Diagrams
 > are placed as figures inside the chapters they explain, the same diagrams the
 > website pages show. See
 > [Documentation Progress](/docs/dev/documentation-progress).
@@ -42,8 +42,8 @@ diagrams:
 | Figures | 35 promoted diagrams placed as 44 figures in their chapters (co-anchored with the website, each captioned with its editable source) |
 | Back matter | AI Portal appendix, glossary, index, and a colophon that records how the manual assembled itself |
 
-The staged 2026-12-14 assembly contains 87 parts (chapters), 852 PDF pages, 191
-command pages, 36,128 lines, 2,937 headings and 44 figures. Its HTML, Markdown, and
+The staged 2026-12-17 assembly contains 88 parts (chapters), 865 PDF pages, 191
+command pages, 36,574 lines, 2,952 headings and 44 figures. Its HTML, Markdown, and
 PDF are bound together by the build manifest; the website staging gate rejects a
 missing or stale companion format. In the website copy, machine-specific paths in
 command examples are replaced with placeholders such as `<repo>`; the repository

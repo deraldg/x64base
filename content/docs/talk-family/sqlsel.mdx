@@ -65,7 +65,7 @@ Every SQLsel regression compares its result sets against an **in-process SQLite
 oracle over identical data in the same run** -- not against a recorded expectation,
 so a shared misunderstanding between our writer and our reader cannot pass.
 
-**The default suite runs 7 of the 34 `SQLSEL_*` specs on every `REGRESSION CURATED SUITE`:**
+**The default suite runs 7 of the 37 `SQLSEL_*` specs on every `REGRESSION CURATED SUITE`:**
 
 | spec | what it holds |
 |---|---|
@@ -77,8 +77,8 @@ so a shared misunderstanding between our writer and our reader cannot pass.
 | `SQLSEL_BUFFER_VIS` | committed-versus-buffered visibility, rollback and commit distinguished |
 | `SQLSEL_PARALLEL` | `SET PARALLEL` answers identical to serial, deleted rows across partition seams, worker clamping; its serial leg is its own oracle |
 
-**The other 27 are explicit-run rather than default**, and that
-distinction is worth stating rather than blurring: `SQLSEL_ADVANCED_JOIN`, `SQLSEL_AGGREGATES`, `SQLSEL_CASCADE`, `SQLSEL_COMMA_JOIN`, `SQLSEL_DATE_ARITH`, `SQLSEL_DERIVED`, `SQLSEL_DML`, `SQLSEL_DML_NULL`, `SQLSEL_DS_ROUND2`, `SQLSEL_JOIN_KEYREAD`, `SQLSEL_JOIN_SUBQUERY`, `SQLSEL_NULL_CASE`, `SQLSEL_ORDERBY`, `SQLSEL_PREDICATES`, `SQLSEL_QUALIFIER`, `SQLSEL_RANGE_SEEK`, `SQLSEL_SEMI_ANTI`, `SQLSEL_SET_HASH`, `SQLSEL_SET_OPS`, `SQLSEL_STORED_NULL`, `SQLSEL_SUBQUERIES`, `SQLSEL_SUBQUERY_BOOL`, `SQLSEL_SUBQUERY_FILTER`, `SQLSEL_TEXT_SEEK`, `SQLSEL_WHERE_SEEK`, `SQLSEL_WINDOW` and `SQLSEL_WORKSPACE`, plus `SQLMODE_SMOKE` for the
+**The other 30 are explicit-run rather than default**, and that
+distinction is worth stating rather than blurring: `SQLSEL_ADVANCED_JOIN`, `SQLSEL_AGGREGATES`, `SQLSEL_CASCADE`, `SQLSEL_COMMA_EDGES`, `SQLSEL_COMMA_JOIN`, `SQLSEL_DATE_ARITH`, `SQLSEL_DERIVED`, `SQLSEL_DML`, `SQLSEL_DML_NULL`, `SQLSEL_DS_ROUND2`, `SQLSEL_JOIN_KEYREAD`, `SQLSEL_JOIN_STREAM`, `SQLSEL_JOIN_SUBQUERY`, `SQLSEL_NULL_CASE`, `SQLSEL_ORDERBY`, `SQLSEL_PREDICATES`, `SQLSEL_QUALIFIER`, `SQLSEL_RANGE_SEEK`, `SQLSEL_SEMI_ANTI`, `SQLSEL_SET_HASH`, `SQLSEL_SET_OPS`, `SQLSEL_STANDARD_SQL`, `SQLSEL_STORED_NULL`, `SQLSEL_SUBQUERIES`, `SQLSEL_SUBQUERY_BOOL`, `SQLSEL_SUBQUERY_FILTER`, `SQLSEL_TEXT_SEEK`, `SQLSEL_WHERE_SEEK`, `SQLSEL_WINDOW` and `SQLSEL_WORKSPACE`, plus `SQLMODE_SMOKE` for the
 `SET MODE SQL` router. Those features ship and have oracle-compared specs; those
 specs are not yet in the suite that runs every time.
 

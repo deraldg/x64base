@@ -182,9 +182,9 @@ each.
 
 `SQLSEL` result sets are compared against an in-process SQLite oracle by
 executable validators, which also assert the reported access path **separately
-from the answer** -- **34 `SQLSEL_*` specifications, 7 of them in the default suite**
-and 27 explicit-run. Counting specs graded against the oracle rather than specs
-named `SQLSEL_*` gives **35 oracle-graded specs**, and they are not the same
+from the answer** -- **37 `SQLSEL_*` specifications, 7 of them in the default suite**
+and 30 explicit-run. Counting specs graded against the oracle rather than specs
+named `SQLSEL_*` gives **38 oracle-graded specs**, and they are not the same
 set: `SQLMODE_SMOKE` and `EXPR_UNKNOWN_NAME` are oracle-graded without the `SQLSEL_` name, and
 `SQLSEL_PARALLEL` carries the name without the oracle -- its serial leg is its
 own oracle. The specs are `SQLSEL_ADVANCED_JOIN`, `SQLSEL_AGGREGATES`, `SQLSEL_BUFFER_VIS`, `SQLSEL_CASCADE`, `SQLSEL_COMMA_JOIN`, `SQLSEL_DATE_ARITH`, `SQLSEL_DERIVED`, `SQLSEL_DML`, `SQLSEL_DML_NULL`, `SQLSEL_DS_ROUND2`, `SQLSEL_INNER_JOIN`, `SQLSEL_JOIN_EDGES`, `SQLSEL_JOIN_FAMILY`, `SQLSEL_JOIN_KEYREAD`, `SQLSEL_JOIN_SUBQUERY`, `SQLSEL_LEFT_JOIN`, `SQLSEL_NULL_CASE`, `SQLSEL_ORDERBY`, `SQLSEL_PARALLEL`, `SQLSEL_PREDICATES`, `SQLSEL_QUALIFIER`, `SQLSEL_RANGE_SEEK`, `SQLSEL_SELECT_V1`, `SQLSEL_SEMI_ANTI`, `SQLSEL_SET_HASH`, `SQLSEL_SET_OPS`, `SQLSEL_STORED_NULL`, `SQLSEL_SUBQUERIES`, `SQLSEL_SUBQUERY_BOOL`, `SQLSEL_SUBQUERY_FILTER`, `SQLSEL_TEXT_SEEK`, `SQLSEL_WHERE_SEEK`, `SQLSEL_WINDOW` and `SQLSEL_WORKSPACE` -- the
@@ -397,7 +397,7 @@ this page to that artifact -- change the spec count, the command list, the alias
 set or the map's coverage in the engine without changing this page, and the
 build fails naming the sentence.
 
-**Derived from engine commit `bddcebed3` (2026-12-13).**
+**Derived from engine commit `1b945493f` (2026-12-17).**
 
 A build runs on machines with no engine clone, so the generator does not make
 this page self-updating; it makes re-deriving one command against a checked-out
