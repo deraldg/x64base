@@ -14,7 +14,7 @@
 ; WHAT IS ASSERTED (CmdHelpRootsV1):
 ;   CHR-T1 a missing folder is refused, "Nothing was written."
 ;   CHR_T2 ... and no help_line.dbf was written
-;   CHR-T3 two folders (src, include; relative, found from the source tree
+;   CHR-T3 two folders (src/cli, src/edu; relative, found from the source tree
 ;          root) are both harvested and each gets its own count line
 ;   CHR_T4 ... and the store was written
 ;   CHR-T5 the same folder twice is harvested once
@@ -38,7 +38,7 @@ FORMULA "CHR-T1-END"
 ? "CHR_T2_nothing_written:" + (.NOT. FILE("tmp/cmdhelproots/help_line.dbf"))
 
 FORMULA "CHR-T3-BEGIN"
-CMDHELP BUILD ../tmp/cmdhelproots src include
+CMDHELP BUILD ../tmp/cmdhelproots src/cli src/edu
 FORMULA "CHR-T3-END"
 ? "CHR_T4_store_written:" + FILE("tmp/cmdhelproots/help_line.dbf")
 

@@ -2067,7 +2067,7 @@ constexpr std::array<RegressionSpec, 179> kRegressionSpecs{{
     {
         "CMDHELP_ROOTS",
         "cmdhelp_roots_regression.dts",
-        "CMDHELP BUILD HARVESTS EVERY SOURCE FOLDER AND REFUSES A MISSING ONE (2026-12-16 PT; owner: 'make sure that cmdhelp is doing a multi-dir harvest'). CMDHELP BUILD already took several source roots and walked each recursively, but a root that did not exist was skipped in silence: the build still wrote a HELP store from the compiled catalogs alone (cloud, measured: 6,567 HELP_LINE rows / 612 topics against 20,404 / 686 with src) and reported 'mined from <the missing path>'; the report named only the FIRST root, so a multi-folder harvest could not be read back; and a relative 'src' typed from the data folder pointed at nothing. Now every root must exist or the build is refused with nothing written; a relative root is tried from the current directory, then from the source tree root (nearest parent with CMakeLists.txt and src/); no root = the tree's src; a folder named twice is harvested once; and the report prints one line per folder with files seen, read and rows mined (SourceMineResult::roots). Measured: src alone 783 seen / 286 read / 2,757 rows; include adds 414 / 43 / 28 and three filename-only topics, so src stays the default. CmdHelpRootsV1 grades CHR-T1 (refusal line), CHR_T2 (no store written), CHR-T3 (two folders, two count lines, both with rows), CHR_T4 (store written), CHR-T5 (src twice = one folder). Needs the source tree above the data folder (a development clone). Output in tmp/cmdhelproots, erased at both ends; the real help/ store is not touched; mints no catalog row. Explicit-run.",
+        "CMDHELP BUILD HARVESTS EVERY SOURCE FOLDER AND REFUSES A MISSING ONE (2026-12-16 PT; owner: 'make sure that cmdhelp is doing a multi-dir harvest'). CMDHELP BUILD already took several source roots and walked each recursively, but a root that did not exist was skipped in silence: the build still wrote a HELP store from the compiled catalogs alone (cloud, measured: 6,567 HELP_LINE rows / 612 topics against 20,404 / 686 with src) and reported 'mined from <the missing path>'; the report named only the FIRST root, so a multi-folder harvest could not be read back; and a relative 'src' typed from the data folder pointed at nothing. Now every root must exist or the build is refused with nothing written; a relative root is tried from the current directory, then from the source tree root (nearest parent with CMakeLists.txt and src/); no root = the tree's src; a folder named twice is harvested once; and the report prints one line per folder with files seen, read and rows mined (SourceMineResult::roots). Measured: src alone 783 seen / 286 read / 2,735 rows. Harvesting include beside src first added three fake topics (SAMPLE, HELP RESOLVER, FOX PALETTE COMMAND) made from header FILE NAMES, and src/cli/cmd_palette.hpp made a fourth (PALETTE, not a registered command): the cmd_<name> file-name hint now comes from implementation files only, so src + include + bindings gives the same 685 topics as src. CmdHelpRootsV1 grades CHR-T1 (refusal line), CHR_T2 (no store written), CHR-T3 (src/cli and src/edu: two folders, two count lines, both with rows), CHR_T4 (store written), CHR-T5 (src twice = one folder). Needs the source tree above the data folder (a development clone). Output in tmp/cmdhelproots, erased at both ends; the real help/ store is not touched; mints no catalog row. Explicit-run.",
         false,
         false,
         RegressionValidator::CmdHelpRootsV1,
@@ -8429,10 +8429,10 @@ bool validate_cmdhelp_roots(const std::string& transcript)
         return false;
     }
     const bool t3_ok = std::find(t3.begin(), t3.end(), std::string("Source folders harvested: 2")) != t3.end() &&
-                       count_lines(t3, "src") == 1 && count_lines(t3, "include") == 1;
+                       count_lines(t3, "cli") == 1 && count_lines(t3, "edu") == 1;
     if (!t3_ok) {
         std::cout << "CMDHELP_ROOTS: FAIL -- CHR-T3 expected 'Source folders harvested: 2' and one count line "
-                     "with rows for src and for include\n";
+                     "with rows for src/cli and for src/edu\n";
         return false;
     }
     const bool t5_ok = std::find(t5.begin(), t5.end(), std::string("Source folders harvested: 1")) != t5.end() &&

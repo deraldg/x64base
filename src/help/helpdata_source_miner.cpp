@@ -345,7 +345,16 @@ static std::vector<std::string> command_contexts_from_source(const std::string& 
         }
     }
 
-    const std::string hint = command_hint_from_path(file);
+    // The file-name hint (cmd_<name>.cpp -> <NAME>) is taken from implementation
+    // files only. A header named cmd_<x>.hpp is not evidence that <X> is a
+    // command: harvesting include/ beside src/ (2026-12-16 PT) turned
+    // include/cli/cmd_sample.hpp, include/browser/cmd_help_resolver.hpp and
+    // include/cmd_fox_palette_command.h into the topics SAMPLE, HELP RESOLVER
+    // and FOX PALETTE COMMAND. A header still names commands through the
+    // explicit patterns above.
+    const std::string ext = upper(file.extension().string());
+    const bool header = (ext == ".H" || ext == ".HPP");
+    const std::string hint = header ? std::string() : command_hint_from_path(file);
     if (!hint.empty() && seen.insert(hint).second && commands.size() < kMaxCommandContextsPerFile) {
         commands.push_back(hint);
     }
