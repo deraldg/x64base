@@ -412,6 +412,8 @@ projects:
     lanes: [session_coordination, worktree_isolation, conch_lease, branch_pr, pr_queue, dev_queue, upkeep_passes, promotion]
     docs:
       - docs/maintenance/COORDINATION_WORKFLOW_V1.md
+      - docs/manuals/developer/dev/dev-47-x64base-development-environment.md
+      - docs/maintenance/DEVTALK_SCOPING_V1.md
       - docs/maintenance/CONNECTED_PROJECTS_PLAYBOOK_V1.md
       - docs/maintenance/COORDINATION_DEV_QUEUE_V1.md
       - docs/maintenance/AI_SESSION_COORDINATION_PROTOCOL_V1.md

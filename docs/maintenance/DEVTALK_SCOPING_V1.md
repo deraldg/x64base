@@ -238,3 +238,9 @@ root script with its banner status, and `check` runs
 `tools/x64de/check_x64de.py`. A new step is a new CSV row; the front door needs
 no change for it. Tests: `tools/x64de/tests/test_x64de_front_door.py` (need
 pwsh). Open: owner-approved defaults for `docs 1` (`--worktree`, `--base`).
+
+Step 2 merged as PR 402 (2026-12-17 ~3:09 PM PT) and ran on Grimwood. Owner
+"go" 2026-12-17 3:11 PM PT started step 3 (DQ-0068): the developer-manual
+chapter `docs/manuals/developer/dev/dev-47-x64base-development-environment.md`
+(anchor ANCHOR-COORDINATION, assembly manifest order 105), then the website
+`/docs/dev/` x64de page derived from it, reviewed in dev before any publish.
