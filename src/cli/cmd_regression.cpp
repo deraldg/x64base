@@ -306,7 +306,8 @@ enum class RegressionValidator {
     ForDollarListV1,     // 2026-12-15 $ operator, unknown characters refuse, LIST FIELDS/clauses
     CountEvalRefuseV1,   // 2026-12-15 COUNT refuses a predicate it cannot evaluate
     WriteForRefuseV1,    // 2026-12-15 DELETE/RECALL/REPLACE refuse a FOR they cannot use
-    OdbcClientV1         // 2026-12-16 ODBC SCHEMA / ODBC IMPORT / FORMAT ODBC wiring, no driver
+    OdbcClientV1,        // 2026-12-16 ODBC SCHEMA / ODBC IMPORT / FORMAT ODBC wiring, no driver
+    CmdHelpRootsV1       // 2026-12-16 CMDHELP BUILD harvests every source folder, refuses a missing one
 };
 
 struct RegressionSpec {
@@ -430,7 +431,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 178> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 179> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -2062,6 +2063,15 @@ constexpr std::array<RegressionSpec, 178> kRegressionSpecs{{
         false,
         RegressionValidator::OdbcClientV1,
         false   // IMPORTSQL and DDL report on std::cout; markers are ? lines
+    },
+    {
+        "CMDHELP_ROOTS",
+        "cmdhelp_roots_regression.dts",
+        "CMDHELP BUILD HARVESTS EVERY SOURCE FOLDER AND REFUSES A MISSING ONE (2026-12-16 PT; owner: 'make sure that cmdhelp is doing a multi-dir harvest'). CMDHELP BUILD already took several source roots and walked each recursively, but a root that did not exist was skipped in silence: the build still wrote a HELP store from the compiled catalogs alone (cloud, measured: 6,567 HELP_LINE rows / 612 topics against 20,404 / 686 with src) and reported 'mined from <the missing path>'; the report named only the FIRST root, so a multi-folder harvest could not be read back; and a relative 'src' typed from the data folder pointed at nothing. Now every root must exist or the build is refused with nothing written; a relative root is tried from the current directory, then from the source tree root (nearest parent with CMakeLists.txt and src/); no root = the tree's src; a folder named twice is harvested once; and the report prints one line per folder with files seen, read and rows mined (SourceMineResult::roots). Measured: src alone 783 seen / 286 read / 2,757 rows; include adds 414 / 43 / 28 and three filename-only topics, so src stays the default. CmdHelpRootsV1 grades CHR-T1 (refusal line), CHR_T2 (no store written), CHR-T3 (two folders, two count lines, both with rows), CHR_T4 (store written), CHR-T5 (src twice = one folder). Needs the source tree above the data folder (a development clone). Output in tmp/cmdhelproots, erased at both ends; the real help/ store is not touched; mints no catalog row. Explicit-run.",
+        false,
+        false,
+        RegressionValidator::CmdHelpRootsV1,
+        true    // CMDHELP prints through the output router (cli::cmdout)
     }
 }};
 
@@ -8373,6 +8383,70 @@ bool require_lines_in_transcript_block(const std::string& transcript,
     return true;
 }
 
+bool validate_cmdhelp_roots(const std::string& transcript)
+{
+    static constexpr std::array<const char*, 2> kMarkers = {{
+        "CHR_T2_nothing_written",
+        "CHR_T4_store_written"
+    }};
+    if (!validate_true_marker_contract(transcript, "CMDHELP_ROOTS", "CHR_", kMarkers)) return false;
+    auto block = [&](const char* m, std::vector<std::string>& lines) {
+        std::string error;
+        if (!transcript_block(transcript, std::string(m) + "-BEGIN", std::string(m) + "-END", lines, error)) {
+            std::cout << "CMDHELP_ROOTS: FAIL -- " << error << "\n";
+            return false;
+        }
+        return true;
+    };
+    auto starts = [](const std::string& s, const std::string& p) { return s.rfind(p, 0) == 0; };
+    auto ends = [](const std::string& s, const std::string& p) {
+        return s.size() >= p.size() && s.compare(s.size() - p.size(), p.size(), p) == 0;
+    };
+    // A count line: "<folder>  -- files seen N, read N, rows N" with rows > 0.
+    auto count_lines = [&](const std::vector<std::string>& lines, const std::string& tail) {
+        int n = 0;
+        for (const auto& l : lines) {
+            const auto at = l.find("  -- files seen ");
+            if (at == std::string::npos) continue;
+            const std::string folder = l.substr(0, at);
+            if (!tail.empty() && !ends(folder, tail)) continue;
+            const auto r = l.rfind(", rows ");
+            if (r == std::string::npos || l.substr(r + 7) == "0") continue;
+            ++n;
+        }
+        return n;
+    };
+    std::vector<std::string> t1, t3, t5;
+    if (!block("CHR-T1", t1) || !block("CHR-T3", t3) || !block("CHR-T5", t5)) return false;
+    bool refused = false, wrote = false;
+    for (const auto& l : t1) {
+        if (starts(l, "CMDHELP BUILD: source folder 'nosuchroot_zz' was not found") &&
+            ends(l, "Nothing was written.")) refused = true;
+        if (starts(l, "Source folders harvested")) wrote = true;
+    }
+    if (!refused || wrote) {
+        std::cout << "CMDHELP_ROOTS: FAIL -- CHR-T1 a missing folder was not refused\n";
+        return false;
+    }
+    const bool t3_ok = std::find(t3.begin(), t3.end(), std::string("Source folders harvested: 2")) != t3.end() &&
+                       count_lines(t3, "src") == 1 && count_lines(t3, "include") == 1;
+    if (!t3_ok) {
+        std::cout << "CMDHELP_ROOTS: FAIL -- CHR-T3 expected 'Source folders harvested: 2' and one count line "
+                     "with rows for src and for include\n";
+        return false;
+    }
+    const bool t5_ok = std::find(t5.begin(), t5.end(), std::string("Source folders harvested: 1")) != t5.end() &&
+                       count_lines(t5, "") == 1;
+    if (!t5_ok) {
+        std::cout << "CMDHELP_ROOTS: FAIL -- CHR-T5 the same folder twice should be harvested once\n";
+        return false;
+    }
+    std::cout << "CMDHELP_ROOTS: PASS -- a missing folder is refused with nothing written, two folders are "
+                 "both harvested with their own counts, and a repeated folder is harvested once "
+                 "(3 blocks, 2 markers).\n";
+    return true;
+}
+
 bool validate_odbc_client(const std::string& transcript)
 {
     static constexpr std::array<const char*, 5> kT1 = {{
@@ -10776,6 +10850,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_write_for_refuse(spec, transcript);
         case RegressionValidator::OdbcClientV1:
             return validate_odbc_client(transcript);
+        case RegressionValidator::CmdHelpRootsV1:
+            return validate_cmdhelp_roots(transcript);
         case RegressionValidator::DotscriptOutV1:
             return validate_dotscript_out(transcript);
         case RegressionValidator::TuptalkV1:

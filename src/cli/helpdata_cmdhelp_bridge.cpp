@@ -750,6 +750,7 @@ static void copy_mine_counts(const hd::SourceMineResult& mined,
     counts.source_syntax_candidates = mined.counts.syntax_candidates;
     counts.source_message_candidates = mined.counts.message_candidates;
     counts.source_message_symbol_candidates = mined.counts.message_symbol_candidates;
+    counts.source_roots = mined.roots;
     counts.source_artifact_cap_hit = (mined.counts.artifacts > 0 &&
                                       mined.counts.artifacts == counts.mined_source_rows &&
                                       counts.mined_source_rows >= 1000) ? 1 : 0;

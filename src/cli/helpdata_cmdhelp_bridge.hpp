@@ -18,6 +18,7 @@
 
 #include "cmdhelp.hpp"
 #include "../help/helpdata_model.hpp"
+#include "../help/helpdata_source_miner.hpp"
 
 namespace cmdhelp {
 
@@ -48,6 +49,9 @@ struct HelpDataV2Counts {
     // source miner skips small/report/help/navigation files or hits a safety cap.
     int usage_contract_files { 0 };
     int usage_contract_rows { 0 };
+
+    // Per source folder (2026-12-16 PT): what each root contributed.
+    std::vector<dottalk::helpdata::SourceRootCounts> source_roots;
 };
 
 // Collects normalized HELP DATA v2 artifacts from:

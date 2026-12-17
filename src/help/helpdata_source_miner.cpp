@@ -1807,9 +1807,24 @@ SourceMineResult mine_source_roots(const std::vector<std::string>& roots,
 
         fs::path root(root_text);
         std::error_code ec;
+        SourceRootCounts line;
+        line.root = root_text;
+        const int seen0 = result.counts.files_seen;
+        const int scanned0 = result.counts.files_scanned;
+        const std::size_t art0 = result.artifacts.size();
+        struct RootLineGuard {
+            SourceMineResult& r; SourceRootCounts& l; int s0, c0; std::size_t a0;
+            ~RootLineGuard() {
+                l.files_seen = r.counts.files_seen - s0;
+                l.files_scanned = r.counts.files_scanned - c0;
+                l.artifacts = static_cast<int>(r.artifacts.size() - a0);
+                r.roots.push_back(l);
+            }
+        } guard{result, line, seen0, scanned0, art0};
         if (!fs::exists(root, ec)) {
             continue;
         }
+        line.exists = true;
 
         if (fs::is_regular_file(root, ec)) {
             if (has_source_extension(root)) {
