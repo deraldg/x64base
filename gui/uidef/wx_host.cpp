@@ -78,7 +78,14 @@ void on_cursor_changed(xbase::DbArea& moved, const char* /*reason*/,
 
 } // namespace
 
+// In the root build (UIDEF_HOST_IN_TREE) the CLI runtime already defines
+// shell_engine() over shell_bind_engine() (src/cli/shell_engine.cpp), so the
+// host binds instead of defining a second one. Standalone samples keep theirs.
+#ifdef UIDEF_HOST_IN_TREE
+void shell_bind_engine(xbase::XBaseEngine* engine) noexcept;
+#else
 extern "C" xbase::XBaseEngine* shell_engine() { return g_engine; }
+#endif
 
 namespace uidef_host {
 
@@ -86,6 +93,9 @@ namespace uidef_host {
 bool begin(const std::vector<std::string>& tables) {
     static xbase::XBaseEngine eng;
     g_engine = &eng;
+#ifdef UIDEF_HOST_IN_TREE
+    shell_bind_engine(&eng);
+#endif
     eng.selectArea(0);
 
     xbase::cursor_hook::set_callback(&on_cursor_changed, &eng);

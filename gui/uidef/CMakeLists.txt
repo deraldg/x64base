@@ -269,6 +269,27 @@ if(UIDEF_BUILD_WORKBENCH)
   target_link_libraries(uidef_store_image_test PRIVATE uidef_session dottalk_cli_runtime)
   add_executable(uidef_describe_test workbench_describe_test.cpp)   # AIF-201 DESCRIBE in the grid
   target_link_libraries(uidef_describe_test PRIVATE uidef_session dottalk_cli_runtime)
+  # The Cascade ERP sample app with editing (owner go, 2026-12-16): the same
+  # CASCADEAPP document, generated with --edit, linked to the Workbench's
+  # staged-edit code and the CLI runtime. The standalone uidef_wx_demo build of
+  # it stays read-only.
+  set(_casc_doc "${CMAKE_CURRENT_BINARY_DIR}/CASCADEAPP.DBF")
+  set(_casc_cpp "${CMAKE_CURRENT_BINARY_DIR}/CASCADEAPP_edit_ui.cpp")
+  add_custom_command(OUTPUT "${_casc_doc}"
+    COMMAND ${Python3_EXECUTABLE} -B "${CMAKE_CURRENT_SOURCE_DIR}/author_cascade.py" CASCADEAPP
+    WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
+    DEPENDS author_cascade.py uidef.py
+    COMMENT "UIDEF: authoring the Cascade sample app")
+  add_custom_command(OUTPUT "${_casc_cpp}"
+    COMMAND ${Python3_EXECUTABLE} -B "${CMAKE_CURRENT_SOURCE_DIR}/uidef_wx.py"
+            "${_casc_doc}" "${_casc_cpp}" --stream --edit
+    DEPENDS "${_casc_doc}" uidef_wx.py uidef.py manifest.py
+    COMMENT "UIDEF: generating the Cascade sample app (editing)")
+  add_executable(cascade_app WIN32 "${_casc_cpp}" wx_host.cpp)
+  target_compile_definitions(cascade_app PRIVATE UIDEF_HOST_IN_TREE=1)
+  target_include_directories(cascade_app PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+  target_link_libraries(cascade_app PRIVATE uidef_session dottalk_cli_runtime ${wxWidgets_LIBRARIES})
+
   add_executable(arctictalk_workbench WIN32 "${_wb_cpp}" wx_workbench.cpp
     "${DOTTALK_ROOT}/src/gui/core/localization.cpp")
   target_link_libraries(arctictalk_workbench PRIVATE uidef_session dottalk_cli_runtime ${wxWidgets_LIBRARIES})

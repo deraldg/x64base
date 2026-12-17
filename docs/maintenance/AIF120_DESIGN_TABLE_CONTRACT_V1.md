@@ -186,6 +186,15 @@ over a relation closure would be a row-at-a-time write path across work areas th
 author never named -- which is the exact hazard R26's lock domain exists to cover, and
 it is not proven. `ReadOnly` becomes a real property when that is proven, not before.
 
+**Proven for one case (owner go, 2026-12-16).** A grid that shows ONE table whole (a
+single `alias.*` spec) may say `ReadOnly = .F.`: every edit is a field of that
+table's own record, and it goes through the Workbench's staged-edit path
+(`gui/uidef/workbench_table.cpp` `stage_field_edit`: field rules, width, write gates,
+"changed while open", TABLE buffer) and the engine's own `COMMIT` / `ROLLBACK`. No
+second write path. The generator honours it only with `--edit` (root build, which
+links that code); without it the grid binds read-only and says DEGRADED. A row path
+across several aliases is still R57.2's unproven case and stays refused.
+
 **(c) A `statusbar` reports; it does not compute, and it has ONE source.** `Shows` names which of the frame's
 state values appear, from a closed list: `rows`, `limit`, `order`, `root`, `recno`,
 `status`. A reader that cannot supply one of them omits it and says so; it does not

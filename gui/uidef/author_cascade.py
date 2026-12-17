@@ -10,7 +10,8 @@ five pages, each page a data frame (grid / detail / tree / statusbar) bound to
 Cascade tables and views through the DOC record's SOURCE. Nothing here says
 how wide a column is or what it is called: captions, formats and widths are the
 DATABASE's, stored by systems/cascade_erp/scripts/cascade_erp_display.dts and
-read through DESCRIBE (AIF-201). Read-only, as contract 4b(b) requires.
+read through DESCRIBE (AIF-201). Read-only, except the Customers grid
+(editable through the Workbench staged-edit path, root build only).
 
 Aliases are the table names: the sample host opens each area under its file's
 name, so a relation between short aliases ("customers -> orders") found no open
@@ -98,9 +99,13 @@ def main(stem):
     # Customers: the list. (A one-record `detail` is a placeholder in the stream
     # generator today, so the rough-out leaves it out.)
     obj('P1', 'PS', 'page', 1, flow='column', pairs=[('Caption', '"Customers"')])
+    # Editable (owner go 2026-12-16): one table shown whole, so the generator's
+    # --edit mode wires the Workbench staged-edit path. Without --edit it stays
+    # read-only and says so.
     obj('G11', 'P1', 'grid', 1,
         binding='cascade_customers.*',
-        pairs=[('Caption', '"Customers"'), ('RowLimit', '50'), ('Order', '"physical"'), ro,
+        pairs=[('Caption', '"Customers"'), ('RowLimit', '50'), ('Order', '"physical"'),
+               ('ReadOnly', '.F.'),
                ('Weight', '1'), ('Fill', '.T.')])
 
     # Sales orders: header grid, then the order's lines through the relation.

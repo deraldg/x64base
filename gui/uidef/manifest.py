@@ -217,6 +217,21 @@ def lock_domains(relations, aliases):
     return sorted(groups.values(), key=lambda g: (-len(g), sorted(g)))
 
 
+def edit_candidate(kind, binding, pr):
+    """Owner go 2026-12-16 (Cascade sample app editing). A grid may say
+    ReadOnly = .F. when it is ONE table shown whole -- a single `alias.*` spec --
+    because then every edit is a field of that table's current record and goes
+    through the Workbench's staged-edit path (gui/uidef/workbench_table.cpp
+    stage_field_edit + the engine's COMMIT/ROLLBACK). An editable row across
+    several aliases is still R57.2's unproven lock-domain write and stays refused."""
+    if kind != 'grid':
+        return False
+    if str(pr.get('readonly', '')).strip().lower() not in FALSEY:
+        return False
+    specs = [x.strip() for x in (binding or '').split(',') if x.strip()]
+    return len(specs) == 1 and specs[0].endswith('.*') and specs[0] != '*'
+
+
 def stream_refusals(m, doms=None):
     """R70. Which grids in this document may NOT be bound to a DbTupleStream.
 
@@ -242,7 +257,8 @@ def stream_refusals(m, doms=None):
     for oid, kind, b, pr in m['frames']:
         if kind != 'grid':
             continue
-        if str(pr.get('readonly', '')).strip().lower() in FALSEY:
+        if (str(pr.get('readonly', '')).strip().lower() in FALSEY
+                and not edit_candidate(kind, b, pr)):
             refuse(oid, 'ReadOnly is false -- contract 4b(b) refuses an editable '
                         'row path (R57.2)')
             continue
@@ -738,7 +754,12 @@ def check(m, p):
     for oid, kind, _b, pr in m['frames']:
         if kind in READONLY_KINDS:
             ro = str(pr.get('readonly', '')).strip().lower()
-            if ro in FALSEY:
+            if ro in FALSEY and edit_candidate(kind, _b, pr):
+                out.append(('NOTE', '%s %s ReadOnly=%s' % (kind, oid, ro),
+                            'one table shown whole: edits go through the '
+                            'Workbench staged-edit path (stage, then COMMIT or '
+                            'ROLLBACK); needs the root build (uidef_wx.py --edit)'))
+            elif ro in FALSEY:
                 out.append(('REFUSE', '%s %s ReadOnly=%s' % (kind, oid, ro),
                             'contract 4b(b) locks the shipped browse to read-only '
                             'and carries that into the kind; an editable '

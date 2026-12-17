@@ -38,6 +38,23 @@ Measured on Linux (g++, wx 3.2). Not yet run on Windows: with MSVC the exe shoul
 land in `build-casc\Release`, and the root is set with
 `$env:UIDEF_DBF_ROOT = 'systems\cascade_erp\dbf'`.
 
+Editing (owner go 2026-12-16): the Customers grid is editable in the ROOT build,
+target `cascade_app` (the same document generated with `uidef_wx.py --edit`, linked
+to the Workbench's staged-edit code). Double-click a cell (or F2) to stage a value;
+**Commit edits** and **Roll back** are the engine's COMMIT / ROLLBACK. The standalone
+`uidef_wx_demo` build stays read-only and says so. Run it against a COPY, because
+Cascade is also the ODBC and SQLite comparison data:
+
+    cmake -S . -B build-wb -DDOTTALK_BUILD_UIDEF_WORKBENCH=ON
+    cmake --build build-wb --target cascade_app
+    cd dottalkpp/data
+    mkdir tmp/cascade_app_data
+    cp -r systems/cascade_erp/dbf systems/cascade_erp/schemas tmp/cascade_app_data/
+    UIDEF_DBF_ROOT=tmp/cascade_app_data/dbf ../../build-wb/uidef/cascade_app
+
+On Windows, `gui/uidef/build_workbench.py` configures `build/uidef-native`; then
+`cmake --build build\uidef-native --config Release --target cascade_app`.
+
 Retired locations (all files were untracked; moves invisible to git):
 `data/cascade_precision_erp/` -> `sqlite/`; `data/dbf/cascade_erp/` -> `dbf/` +
 `meta/`. Legacy duplicates `data/dbf/cascade_dbf/` and `data/dbf/cascade_og/`
