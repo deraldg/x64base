@@ -674,3 +674,6 @@ scripts/build/
 # ignored, so a broad `git add` would have committed credential hashes. Same rule
 # as the real identity folder above. Cause and cleanup: OI-083.
 /dottalkpp/data/data/metadata/identity/
+
+# AIF-196: x64base_sqld config (example tracked as tools/sqld/sqld.example.json)
+dottalkpp/data/sqld.json

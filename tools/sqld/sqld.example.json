@@ -1,0 +1,17 @@
+// x64base_sqld example configuration (AIF-196; docs/contracts/X64BASE_SQLD_SERVER_V1.md 6.1).
+// Copy to sqld.json beside your data root (sqld.json is not tracked) and edit the paths.
+// Comments are allowed. Start: x64base_sqld --config sqld.json
+{
+  "listen":    { "host": "127.0.0.1", "port": 8766 },   // J1-J3: loopback only
+  "limits":    { "max_connections": 16, "statement_timeout_s": 300,
+                 "idle_timeout_s": 1800, "max_batch_rows": 5000 },
+  // Named databases: each value is the folder that holds the tables (as the ODBC DBQ).
+  // Clients send the key, never a path.
+  "databases": {
+    "cascade": "D:/code/ccode/dottalkpp/data/systems/cascade_erp/dbf"
+  },
+  "access": "read_only",                               // J5 adds read_write
+  // The CLI's data root: the identity catalog (metadata/identity) members log in against.
+  "data_root": "D:/code/ccode/dottalkpp/data",
+  "log": "D:/code/_sqld_logs/sqld.log"
+}
