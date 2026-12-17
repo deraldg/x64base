@@ -47,9 +47,21 @@ struct SourceMineCounts {
     int artifacts { 0 };
 };
 
+// One line per root given to mine_source_roots (2026-12-16 PT): which
+// folder, whether it existed, and what it contributed, so a multi-folder
+// harvest can be read back and a missing folder is never silent.
+struct SourceRootCounts {
+    std::string root;
+    bool exists { false };
+    int files_seen { 0 };
+    int files_scanned { 0 };
+    int artifacts { 0 };
+};
+
 struct SourceMineResult {
     std::vector<Artifact> artifacts;
     SourceMineCounts counts;
+    std::vector<SourceRootCounts> roots;
 };
 
 // Recursively mines C/C++ source files under roots and returns normalized

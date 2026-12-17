@@ -345,7 +345,16 @@ static std::vector<std::string> command_contexts_from_source(const std::string& 
         }
     }
 
-    const std::string hint = command_hint_from_path(file);
+    // The file-name hint (cmd_<name>.cpp -> <NAME>) is taken from implementation
+    // files only. A header named cmd_<x>.hpp is not evidence that <X> is a
+    // command: harvesting include/ beside src/ (2026-12-16 PT) turned
+    // include/cli/cmd_sample.hpp, include/browser/cmd_help_resolver.hpp and
+    // include/cmd_fox_palette_command.h into the topics SAMPLE, HELP RESOLVER
+    // and FOX PALETTE COMMAND. A header still names commands through the
+    // explicit patterns above.
+    const std::string ext = upper(file.extension().string());
+    const bool header = (ext == ".H" || ext == ".HPP");
+    const std::string hint = header ? std::string() : command_hint_from_path(file);
     if (!hint.empty() && seen.insert(hint).second && commands.size() < kMaxCommandContextsPerFile) {
         commands.push_back(hint);
     }
@@ -1807,9 +1816,24 @@ SourceMineResult mine_source_roots(const std::vector<std::string>& roots,
 
         fs::path root(root_text);
         std::error_code ec;
+        SourceRootCounts line;
+        line.root = root_text;
+        const int seen0 = result.counts.files_seen;
+        const int scanned0 = result.counts.files_scanned;
+        const std::size_t art0 = result.artifacts.size();
+        struct RootLineGuard {
+            SourceMineResult& r; SourceRootCounts& l; int s0, c0; std::size_t a0;
+            ~RootLineGuard() {
+                l.files_seen = r.counts.files_seen - s0;
+                l.files_scanned = r.counts.files_scanned - c0;
+                l.artifacts = static_cast<int>(r.artifacts.size() - a0);
+                r.roots.push_back(l);
+            }
+        } guard{result, line, seen0, scanned0, art0};
         if (!fs::exists(root, ec)) {
             continue;
         }
+        line.exists = true;
 
         if (fs::is_regular_file(root, ec)) {
             if (has_source_extension(root)) {

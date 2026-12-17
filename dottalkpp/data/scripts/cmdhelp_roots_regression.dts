@@ -1,0 +1,50 @@
+; ============================================================
+; CMDHELP BUILD SOURCE FOLDERS: every folder is harvested, a missing one is
+; refused (2026-12-16 PT; owner "make sure that cmdhelp is doing a multi-dir
+; harvest").
+;
+; WHAT WAS WRONG. CMDHELP BUILD already took several source roots, but a root
+; that did not exist was skipped in silence: the build still wrote a store from
+; the compiled catalogs alone (measured in the cloud: 6,567 HELP_LINE rows and
+; 612 topics against 20,404 and 686) and reported "mined from <the missing
+; path>". The report named only the FIRST root, so a multi-folder harvest could
+; not be read back. A relative "src" typed from the data folder pointed at
+; nothing.
+;
+; WHAT IS ASSERTED (CmdHelpRootsV1):
+;   CHR-T1 a missing folder is refused, "Nothing was written."
+;   CHR_T2 ... and no help_line.dbf was written
+;   CHR-T3 two folders (src/cli, src/edu; relative, found from the source tree
+;          root) are both harvested and each gets its own count line
+;   CHR_T4 ... and the store was written
+;   CHR-T5 the same folder twice is harvested once
+;
+; Needs the source tree (CMakeLists.txt + src above the data folder), so it
+; runs in a development clone, not an installed runtime. Output goes to
+; tmp/cmdhelproots (relative to the HELP folder: ../tmp/...), removed with
+; ERASE DIR at both ends. The real store in help/ is not touched. Mints no
+; catalog row. Explicit-run.
+; ============================================================
+
+SET ECHO OFF
+STOP_ON_ERROR OFF
+ERASE DIR tmp/cmdhelproots CONFIRM
+
+FORMULA "CMDHELP-ROOTS-REGRESSION-BEGIN"
+
+FORMULA "CHR-T1-BEGIN"
+CMDHELP BUILD ../tmp/cmdhelproots nosuchroot_zz
+FORMULA "CHR-T1-END"
+? "CHR_T2_nothing_written:" + (.NOT. FILE("tmp/cmdhelproots/help_line.dbf"))
+
+FORMULA "CHR-T3-BEGIN"
+CMDHELP BUILD ../tmp/cmdhelproots src/cli src/edu
+FORMULA "CHR-T3-END"
+? "CHR_T4_store_written:" + FILE("tmp/cmdhelproots/help_line.dbf")
+
+FORMULA "CHR-T5-BEGIN"
+CMDHELP BUILD ../tmp/cmdhelproots src src
+FORMULA "CHR-T5-END"
+
+FORMULA "CMDHELP-ROOTS-REGRESSION-END"
+ERASE DIR tmp/cmdhelproots CONFIRM

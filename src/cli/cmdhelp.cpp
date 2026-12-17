@@ -35,8 +35,11 @@
 //   CMDHELP BUILD writes the current HELP DATA DBFs.
 //   CMDHELP BUILD V2 is a silent compatibility alias for CMDHELP BUILD.
 //   CMDHELP BUILD LEGACY drives the old commands.dbf/cmd_args.dbf builder path.
-//   One or more explicit source roots may follow the output directory; when omitted,
-//   the source-root list defaults to ./src.
+//   One or more explicit source roots may follow the output directory; every one is
+//   harvested (recursively) and must exist, or the build is refused and nothing is written.
+//   A relative root is tried from the current directory, then from the source tree root
+//   (nearest parent with CMakeLists.txt and src/). When omitted, the root is the tree's src.
+//   The report lists every root with its files seen, files read and rows mined.
 //   CMDHELP with no arguments reports current HELP DATA from help_line.dbf.
 //   CMDHELP LEGACY reports the old commands.dbf/cmd_args.dbf surface.
 //   Locale preview is explicit-only and does not change normal CMDHELP behavior.
@@ -2343,11 +2346,88 @@ static void cmdhelp_usage() {
     out() << "  "
           << cli::cmdout::message_text(dottalk::helpdata::MessageId::CmdHelpUsageNoteLegacy)
           << "\n";
+    out() << "  Every <source-root> must exist (else nothing is written); each is harvested\n"
+             "  recursively and reported with its own counts. A relative root is also tried\n"
+             "  from the source tree root; with none given, the tree's src is used.\n";
     out() << "  REPORT TOPICS lists current HELP DATA topic keys.\n";
     out() << "  REPORT KIND groups current HELP DATA by KIND and shows topic membership.\n";
     out() << "  REPORT SOURCE groups current HELP DATA by SOURCE and shows topic membership.\n";
     out() << "  REPORT ALL renders every topic in full (no preview cap) -- SET PAGING ON.\n";
     out() << "  Locale preview is explicit-only; plain CMDHELP remains canonical/source HELP.\n";
+}
+
+// SOURCE FOLDERS FOR CMDHELP BUILD (2026-12-16 PT). Every folder named must
+// exist; a missing one used to be skipped in silence, and the build then wrote
+// a store from the compiled catalogs alone (measured: 6,567 lines / 612 topics
+// against 20,404 / 686) while the report said "mined from <the missing path>".
+// A relative folder is taken from the current directory first, then from the
+// source tree root (the nearest parent holding CMakeLists.txt and src/), so
+// "src" works from the data folder. No folder given = the tree's src.
+static fs::path find_source_tree_root()
+{
+    std::error_code ec;
+    fs::path p = fs::current_path(ec);
+    if (ec) return {};
+    for (int i = 0; i < 12 && !p.empty(); ++i) {
+        if (fs::exists(p / "CMakeLists.txt", ec) && fs::is_directory(p / "src", ec)) return p;
+        const fs::path parent = p.parent_path();
+        if (parent == p) break;
+        p = parent;
+    }
+    return {};
+}
+
+static bool resolve_build_source_roots(const std::vector<std::string>& given,
+                                       std::vector<std::string>& resolved)
+{
+    resolved.clear();
+    const fs::path tree = find_source_tree_root();
+    std::vector<std::string> want = given;
+    if (want.empty()) {
+        if (tree.empty()) {
+            out() << "CMDHELP BUILD: no source folder given and no source tree found above "
+                  << fs::current_path().string()
+                  << " (a folder with CMakeLists.txt and src). Name the folders: "
+                     "CMDHELP BUILD <out-dir> <source-root> [<source-root> ...]. Nothing was written.\n";
+            return false;
+        }
+        want.push_back((tree / "src").string());
+    }
+    std::set<std::string> seen;
+    for (const auto& raw : want) {
+        std::error_code ec;
+        fs::path p(raw);
+        std::vector<fs::path> tried;
+        fs::path hit;
+        if (p.is_absolute()) {
+            tried.push_back(p);
+        } else {
+            tried.push_back(fs::absolute(p, ec));
+            if (!tree.empty()) tried.push_back(tree / p);
+        }
+        for (const auto& t : tried) {
+            if (fs::is_directory(t, ec) || fs::is_regular_file(t, ec)) { hit = t; break; }
+        }
+        if (hit.empty()) {
+            out() << "CMDHELP BUILD: source folder '" << raw << "' was not found (looked at";
+            for (const auto& t : tried) out() << " " << t.string();
+            out() << "). Nothing was written.\n";
+            return false;
+        }
+        const std::string key = fs::weakly_canonical(hit, ec).string();
+        if (!seen.insert(key).second) continue;   // the same folder twice is harvested once
+        resolved.push_back(key);
+    }
+    return true;
+}
+
+static void print_source_root_lines(const std::vector<dottalk::helpdata::SourceRootCounts>& lines)
+{
+    out() << "Source folders harvested: " << lines.size() << "\n";
+    for (const auto& l : lines) {
+        out() << "  " << l.root << "  -- files seen " << l.files_seen
+              << ", read " << l.files_scanned << ", rows " << l.artifacts << "\n";
+    }
 }
 
 static void build_current_helpdata(const std::string& outdir,
@@ -2361,9 +2441,12 @@ static void build_current_helpdata(const std::string& outdir,
     cli::cmdout::print_message(
         dottalk::helpdata::MessageId::CmdHelpCurrentBuildWritten,
         {{"dir", outdir}});
-    cli::cmdout::print_message(
-        dottalk::helpdata::MessageId::CmdHelpArtifactsMinedFrom,
-        {{"root", (roots.empty() ? std::string("./src") : roots.front())}});
+    for (const auto& r : roots) {
+        cli::cmdout::print_message(
+            dottalk::helpdata::MessageId::CmdHelpArtifactsMinedFrom,
+            {{"root", r}});
+    }
+    print_source_root_lines(counts.source_roots);
 
     if (counts.usage_contract_files > 0 || counts.usage_contract_rows > 0) {
         cli::cmdout::print_message(
@@ -2389,9 +2472,11 @@ static void build_legacy_helpdata(const std::string& outdir,
             {"args", std::to_string(counts.args)},
             {"dir", outdir}
         });
-    cli::cmdout::print_message(
-        dottalk::helpdata::MessageId::CmdHelpSwitchesMinedFrom,
-        {{"root", (roots.empty() ? std::string("./src") : roots.front())}});
+    for (const auto& r : roots) {
+        cli::cmdout::print_message(
+            dottalk::helpdata::MessageId::CmdHelpSwitchesMinedFrom,
+            {{"root", r}});
+    }
     out() << "\n";
     print_commands_report(out(), list);
 }
@@ -2532,9 +2617,11 @@ void cmd_COMMANDSHELP(DbArea& /*area*/, std::istringstream& in) {
         }
 
         const std::string outdir = resolve_help_dir_arg(outdir_arg).string();
-        if (roots.empty()) {
-            roots.push_back("./src");
+        std::vector<std::string> resolved;
+        if (!resolve_build_source_roots(roots, resolved)) {
+            return;
         }
+        roots = resolved;
 
         if (legacy) {
             build_legacy_helpdata(outdir, roots);
