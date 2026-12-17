@@ -229,7 +229,7 @@ supported flavor.
 | Item | Design |
 | --- | --- |
 | Binary | `x64base_sqld` (`.exe` on Windows), CMake target beside `dottalk_bbsd`; Linux build from J1 (WSL), s390x under AIF-186 |
-| Start/stop | `start_sqld.ps1 start|stop|status` (pattern of `start_dtbbsd.ps1`); Linux `start_sqld.sh` |
+| Start/stop | `start_sqld.ps1 start|stop|restart|status|register|unregister` (pattern of `start_dtbbsd.ps1`); Linux `start_sqld.sh` (as built: 9e) |
 | Windows service | scheduled task `X64baseSQLD`, boot trigger, runs as a **dedicated low-privilege local account**, not SYSTEM (the BBS daemon's SYSTEM task is why rebuilding it needs an elevated kill) [REC, sub-ruling S-e] |
 | Linux service | systemd unit, own user |
 | Log | one line per event: time, worker pid, member, database, event (connect, auth ok/fail, statement class, rows, SQLSTATE, ms, disconnect). No row data, no tokens, no SQL text unless the server's own `--log-sql` switch is on |
@@ -352,6 +352,26 @@ Cascade database stays `read_only` in the server.
 
 The ODBC driver derives the folder the same way and has no setting for it: a DSN over a
 copy of a database writes the main tree's environments. Not changed here.
+
+### 9e. Operations as built (2026-12-17 PT): start, stop, status, service
+
+| Item | As built |
+| --- | --- |
+| Windows | `start_sqld.ps1 start|stop|restart|status|register|unregister` at the clone root (`-Config`, default `dottalkpp\data\sqld.json`; `-Exe`, default the newest Release `x64base_sqld.exe` under `build*`). start creates the listener through `Win32_Process.Create`, so it has no parent shell (a server started from a Remote Control shell died with it, 2026-12-17), then waits up to 15 s for the port. stop sets the listener's named event `Local\x64base_sqld_quit_<pid>` (new: a detached listener has no console for Ctrl-C; log `event=quit_requested`), waits `-GraceSeconds` (20), and only then kills the listener and its workers. status: pid, start time, uptime, workers, STALE when the exe on disk is newer than the running server, the task, the last log lines. |
+| Windows service (S-e) | `register -Account <user>` (elevated): scheduled task `X64baseSQLD`, at startup, run level Limited, restart 3 times a minute apart. Refuses SYSTEM, LocalService, NetworkService, Administrator, a missing local user, and a member of Administrators. Asks the account's Windows password once (Get-Credential) and hands it to `Register-ScheduledTask`. A task-started server runs in another session, where `Local\` events are not visible, so stop falls back to killing it: stop the task first. |
+| Linux | `start_sqld.sh start|stop|restart|status` (`--config`, `--exe`, `--grace`): `setsid nohup`, the listener found by its exact `--config` argument (setsid may fork), pid in `<config dir>/tmp/sqld/sqld.pid`, console output in `sqld.console.log` there; port checked in `/proc/net/tcp` (a test connection would start a worker); stop = SIGTERM, grace, then SIGKILL of the listener and its children. |
+| Linux service | `tools/sqld/x64base-sqld.service` (example systemd unit): own user, `KillMode=mixed`, `TimeoutStopSec=20`, `Restart=on-failure`, `NoNewPrivileges`, `ProtectSystem=full`. |
+
+Measured in the cloud (Linux): `start_sqld.sh` start (twice: the second says already
+running), a query served, status with the pid file removed (found by command line),
+stop -> log `stopping` / `stopped`, nothing left running. `start_sqld.ps1` parses with
+0 errors in PowerShell 7.4 on Linux and reads ports and logs from a config with `//`
+comments; its Windows actions are NOT run (no Windows in the cloud). The listener's quit
+event compiles under MinGW; not run on Windows yet.
+
+NOT CLAIMED: `statement_timeout_s` is still read and not enforced, and CANCEL still does
+not stop the target's statement (9b); both change what a client sees, so they wait for a
+plan.
 
 ---
 
