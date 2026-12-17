@@ -1,0 +1,108 @@
+# @dottalk.file v1
+# subsystem: gui
+# layer: launcher
+# owns: launch of cascade_app (the generated Cascade ERP sample app) over its own data copy
+# project: project.x64base.gui
+# lane: AIF-120
+# owner: member.derald
+# status: candidate
+# entry: .\cascade_app.run.ps1 [-Reset] [-NoIndexBuild] [-Exe <path>]
+# invoked_by: cascade_app.run.ps1 at the repo root (portal launcher.cascade_app)
+#
+# The app always writes to a COPY (owner ruling 2026-12-17): Cascade's own files
+# in ..\dbf, ..\indexes and ..\schemas are also the ODBC, Access and SQLite
+# comparison data. The copy lives in .\data (gitignored) and is kept between
+# runs, so edits made in the app stay.
+#
+# First run (or -Reset): copies ..\dbf\*, ..\indexes\*.cdx and ..\schemas into
+# .\data, then builds each table's LMDB index once with BUILDLMDB through the
+# house CLI (datarun.ps1). The app keeps those indexes current on every write
+# (PR 352). -Reset MOVES the old copy aside to data.old-<stamp>; nothing is
+# deleted.
+#
+# Layout the app expects (wx_host.cpp + the index attach step):
+#   data\dbf\CASCADE_*.dbf + CASCADE_*.cdx   tables and their CDX containers
+#   data\schemas\SYSDISP*.dbf                captions/formats (DESCRIBE), beside dbf
+#   data\CASCADE_*.cdx.d\                    LMDB envs; the app runs with cwd = data
+[CmdletBinding()]
+param(
+    [switch]$Reset,
+    [switch]$NoIndexBuild,
+    [string]$Exe = ''
+)
+$ErrorActionPreference = 'Stop'
+
+$appDir  = $PSScriptRoot
+$sysDir  = Split-Path -Parent $appDir                       # systems\cascade_erp
+$repo    = (Resolve-Path (Join-Path $appDir '..\..\..\..\..')).Path
+$dataDir = Join-Path $appDir 'data'
+$dbfDir  = Join-Path $dataDir 'dbf'
+
+function Find-AppExe {
+    if ($Exe) {
+        if (-not (Test-Path -LiteralPath $Exe)) { throw "No cascade_app at -Exe $Exe" }
+        return Get-Item -LiteralPath $Exe
+    }
+    $roots = Get-ChildItem -LiteralPath $repo -Directory -Filter 'build*' -ErrorAction SilentlyContinue
+    $found = foreach ($r in $roots) {
+        Get-ChildItem -LiteralPath $r.FullName -Recurse -File -Filter 'cascade_app.exe' -ErrorAction SilentlyContinue
+    }
+    $pick = $found | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+    if (-not $pick) {
+        throw ("cascade_app.exe is not built. Run: python gui\uidef\build_workbench.py, then " +
+               "cmake --build build\uidef-native --config Release --target cascade_app")
+    }
+    return $pick
+}
+
+if ($Reset -and (Test-Path -LiteralPath $dataDir)) {
+    $aside = Join-Path $appDir ('data.old-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
+    Move-Item -LiteralPath $dataDir -Destination $aside
+    Write-Host "Old copy moved aside (not deleted): $aside"
+}
+
+if (-not (Test-Path -LiteralPath $dbfDir)) {
+    Write-Host "Making the app's data copy in $dataDir"
+    New-Item -ItemType Directory -Path $dbfDir -Force | Out-Null
+    Copy-Item -Path (Join-Path $sysDir 'dbf\*') -Destination $dbfDir
+    Copy-Item -Path (Join-Path $sysDir 'indexes\*.cdx') -Destination $dbfDir
+    $schemas = Join-Path $sysDir 'schemas'
+    if (Test-Path -LiteralPath (Join-Path $schemas 'SYSDISPFLD.dbf')) {
+        Copy-Item -LiteralPath $schemas -Destination (Join-Path $dataDir 'schemas') -Recurse
+    } else {
+        Write-Warning ("No display catalog in $schemas (it is not committed): the grids will show field " +
+                       "names. Run scripts\cascade_erp_display.dts, then .\cascade_app.run.ps1 -Reset.")
+    }
+
+    if (-not $NoIndexBuild) {
+        $tables = Get-ChildItem -LiteralPath $dbfDir -Filter '*.cdx' | ForEach-Object { $_.BaseName }
+        $lines = @(
+            "SET PATH DBF $dbfDir",
+            "SET PATH INDEXES $dbfDir",
+            "SET PATH LMDB $dataDir"
+        )
+        foreach ($t in $tables) { $lines += @("USE $t", 'BUILDLMDB YES QUIET', 'CLOSE ALL') }
+        Write-Host ("Building LMDB indexes for {0} tables (once per copy)" -f $tables.Count)
+        $buildLog = Join-Path $dataDir 'index_build.log'
+        & (Join-Path $repo 'datarun.ps1') -CommandLines $lines *> $buildLog
+        Write-Host "Index build log: $buildLog"
+        $built = @(Get-ChildItem -LiteralPath $dataDir -Directory -Filter '*.cdx.d').Count
+        Write-Host ("LMDB envs in the copy: {0} of {1}" -f $built, $tables.Count)
+        if ($built -lt $tables.Count) {
+            Write-Warning "Some indexes were not built; the app will name them when it opens those tables."
+        }
+    }
+}
+
+$app = Find-AppExe
+Write-Host ("cascade_app: {0} (built {1})" -f $app.FullName, $app.LastWriteTime)
+Write-Host "Data copy:   $dataDir"
+$logDir = Join-Path $dataDir 'logs'
+New-Item -ItemType Directory -Path $logDir -Force | Out-Null
+$log = Join-Path $logDir ('cascade_app-' + (Get-Date -Format 'yyyyMMdd-HHmmss') + '.log')
+
+$env:UIDEF_DBF_ROOT = $dbfDir
+$env:PATH = $app.DirectoryName + [IO.Path]::PathSeparator + $env:PATH
+Start-Process -FilePath $app.FullName -WorkingDirectory $dataDir `
+    -RedirectStandardOutput $log -RedirectStandardError ($log + '.err')
+Write-Host "Console output: $log"
