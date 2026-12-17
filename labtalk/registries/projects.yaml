@@ -485,7 +485,7 @@ projects:
     sdlc_lane: design
     lanes: [cooperation_medium, session_exchange_guard, autonomous_match, member_connectors, conch_lease]
     related_aifs: [AIF-083, AIF-086, AIF-188, AIF-195]
-    pending_aif: session-exchange-guard (claim before any daemon source)
+    related_aif_exchange_guard: AIF-176 (claimed 2026-11-30, lane bbs-exchange-guard)
     docs:
       - docs/maintenance/BBS_SESSION_EXCHANGE_GUARD_LANE_V1.md
       - docs/maintenance/BBS_AGENCY_LEGS_LANE_V1.md

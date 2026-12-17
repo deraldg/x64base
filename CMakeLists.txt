@@ -718,6 +718,27 @@ if (DOTTALK_BUILD_BBSD AND NOT TARGET dottalk_bbsd)
     endif()
     message(STATUS "dottalk_bbsd (standalone BBS daemon) ENABLED.")
 
+    # AIF-176 Phase-0 G: the exchange-guard smoke. Same source set as the daemon (the guard
+    # lives in src/bbs/bbs_store.cpp, which both the daemon and the CLI use), its own main.
+    # Runs on a throwaway store in the temp directory, so it is safe while the daemon serves.
+    # Build BY NAME, like the daemon: build.ps1 does not build it.
+    add_executable(bbs_exchange_guard_smoke
+        "${CMAKE_SOURCE_DIR}/src/tools/bbs_exchange_guard_smoke.cpp"
+        ${_bbsd_identity} ${_bbsd_bbs} ${_bbsd_sec} ${_bbsd_self} ${_bbsd_cdx}
+        "${CMAKE_SOURCE_DIR}/src/common/path_state.cpp"
+        "${CMAKE_SOURCE_DIR}/src/common/path_resolver.cpp")
+    target_include_directories(bbs_exchange_guard_smoke PRIVATE "${CMAKE_SOURCE_DIR}/include")
+    target_compile_features(bbs_exchange_guard_smoke PRIVATE cxx_std_20)
+    target_link_libraries(bbs_exchange_guard_smoke PRIVATE
+        xbase memo dottalk_inx_payload
+        nlohmann_json::nlohmann_json unofficial-sodium::sodium)
+    if (WIN32)
+        target_link_libraries(bbs_exchange_guard_smoke PRIVATE ws2_32)
+    endif()
+    if (BUILD_TESTING)
+        add_test(NAME bbs_exchange_guard_smoke COMMAND bbs_exchange_guard_smoke)
+    endif()
+
     # AIF-179 (OI-049): the identity catalog write gate (USER SAVE owner-only, no bootstrap
     # login over the socket or in degraded startup) + the APH-5 round-trip. Throwaway DATA
     # root in the temp directory; safe while the daemon serves. Build BY NAME, like the above.
