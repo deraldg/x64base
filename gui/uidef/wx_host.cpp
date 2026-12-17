@@ -52,6 +52,8 @@
 #include "common/path_state.hpp"
 #ifdef UIDEF_HOST_IN_TREE
 #include "cli/index_upkeep.hpp"   // the table's own index kept current (2026-12-17)
+#include "cli/shell_commands.hpp"  // cmd_CLOSE, cmd_SHUTDOWN: the engine's own exit path
+#include <sstream>
 #endif
 
 // The document's contribution to setup, emitted by uidef_wx.py --stream.
@@ -140,6 +142,36 @@ void end() {
 }
 
 } // namespace uidef_host
+
+// Called by the generated uidef_detach_source() from wxApp::OnExit, while the
+// program is still running. The engine is a function-local static, so without
+// this its tables closed during static teardown, after the registries their
+// close calls into (memo sidecars, index managers) could already be destroyed.
+// Measured 2026-12-17 PT on Windows MSVC: cascade_app.exe faulted
+// (0xC0000005) right at close, before and after PR 352, and Windows took
+// 7-9 s to report it. A bare DbArea::close() loop did not stop it; the
+// engine's own CLOSE ALL does more (memo sidecars, order state, slot state),
+// so the host runs what the shell runs at QUIT: CLOSE ALL, then SHUTDOWN
+// (shutdown.ini beside the exe, when there is one). Owner hint 2026-12-17:
+// "check close all and shutdown.ini".
+extern "C" void uidef_host_shutdown() {
+    xbase::XBaseEngine* eng = g_engine;
+    if (!eng) return;
+#ifdef UIDEF_HOST_IN_TREE
+    try {
+        xbase::DbArea& cur = eng->area(eng->currentArea());
+        std::istringstream all("ALL");
+        cmd_CLOSE(cur, all);
+        std::istringstream none("");
+        cmd_SHUTDOWN(cur, none);
+    } catch (...) {}
+#else
+    // Standalone samples have no CLI runtime: close what the engine holds.
+    for (int i = 0; i < xbase::MAX_AREA; ++i) {
+        if (auto* a = eng->areaPtr(i); a && a->isOpen()) { try { a->close(); } catch (...) {} }
+    }
+#endif
+}
 
 namespace {
 namespace fs = std::filesystem;
