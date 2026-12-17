@@ -41,6 +41,7 @@
 
 #include <cstdlib>
 #include <iostream>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -66,6 +67,7 @@ const std::vector<std::string>& uidef_source_tables();
 namespace {
 
 xbase::XBaseEngine* g_engine = nullptr;
+std::unique_ptr<xbase::XBaseEngine> g_owned_engine;
 
 // shell.cpp:339. The engine tells the host the cursor moved; the host refreshes
 // the relation set. A GUI grid repaints its detail/summary/statusbar from the
@@ -96,7 +98,13 @@ namespace uidef_host {
 
 // run_shell() 506-550, in its order.
 bool begin(const std::vector<std::string>& tables) {
-    static xbase::XBaseEngine eng;
+    // Owned here and destroyed in uidef_host_shutdown() (wxApp::OnExit), not in
+    // static teardown: every DbArea's destructor calls close(), which releases
+    // locks through xbase::locks' registry, and that registry is itself a
+    // static that may already be gone at exit. The shell has the same shape
+    // and never hit it because its engine is a local in run_shell().
+    g_owned_engine = std::make_unique<xbase::XBaseEngine>();
+    xbase::XBaseEngine& eng = *g_owned_engine;
     g_engine = &eng;
 #ifdef UIDEF_HOST_IN_TREE
     shell_bind_engine(&eng);
@@ -171,6 +179,18 @@ extern "C" void uidef_host_shutdown() {
         if (auto* a = eng->areaPtr(i); a && a->isOpen()) { try { a->close(); } catch (...) {} }
     }
 #endif
+    // Then the engine itself, while the statics its areas call into are alive
+    // (measured 2026-12-17 PT, Windows MSVC, PDB stack: ~DbArea -> close ->
+    // xbase::locks::release_held reading a destroyed registry, run from the
+    // CRT's onexit table). A bare close loop or CLOSE ALL alone did not stop
+    // it, because every slot's destructor still ran close() at teardown.
+    xbase::cursor_hook::set_callback(nullptr, nullptr);
+    relations_api::attach_engine(nullptr);
+#ifdef UIDEF_HOST_IN_TREE
+    shell_bind_engine(nullptr);
+#endif
+    g_engine = nullptr;
+    g_owned_engine.reset();
 }
 
 namespace {
