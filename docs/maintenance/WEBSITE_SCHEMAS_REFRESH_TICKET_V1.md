@@ -65,8 +65,10 @@ DATABASES_AND_SCHEMAS_BY_CATEGORY, grouped testing / sample / development / syst
 ## Owner rulings (2026-12-16 PT, member.derald)
 
 1. Register: "fix". Fix the known gaps in labtalk/registries/dogfood_tables.csv
-   first (item DQ-0041: SYSPRQ*, SYSRULE/SYSRULEBIND, the DDICT DD* set, sys
-   WORKSPACES/GROUPS/GROUPMEM, duplicate SYSACCOMP row); DQ-0040 depends on it.
+   first (item DQ-0041: SYSRULE/SYSRULEBIND, the DDICT DD* and DATA_DICTIONARY_*
+   sets, sys WORKSPACES/GROUPS/GROUPMEM; SYSPRQ* and the duplicate SYSACCOMP row
+   were already closed by AIF-208 Q1/Q4); DQ-0040 depends on it. The register
+   gained a DATA_DIR column (where each table lives), which the cards can use.
 2. Public scope: "all catalogs but security". Every catalog gets a card and a
    detail page except the security catalogs (Identity/RBAC, metadata/identity).
 

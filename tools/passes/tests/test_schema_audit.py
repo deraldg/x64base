@@ -33,6 +33,19 @@ def engine_exe() -> Path | None:
     return None
 
 
+def tiny_dbf(path: Path, fields: list[str]) -> None:
+    """A minimal dBASE III table (C(8) fields, no rows): enough for the header reader."""
+    import struct
+    path.parent.mkdir(parents=True, exist_ok=True)
+    hdr_len = 32 + 32 * len(fields) + 1
+    rec_len = 1 + 8 * len(fields)
+    out = bytearray(struct.pack("<BBBBIHH20x", 0x03, 126, 12, 16, 0, hdr_len, rec_len))
+    for f in fields:
+        out += struct.pack("<11sc4xBB14x", f.encode("ascii"), b"C", 8, 0)
+    out += b"\r\x1a"
+    path.write_bytes(bytes(out))
+
+
 class Tree:
     def __init__(self, d: str):
         self.root = Path(d)
@@ -106,6 +119,29 @@ class Audit(unittest.TestCase):
             t.write(sa.REGISTER_REL.as_posix(), HEAD + "\nSYSX,g,,,,\nsysx,g,,,,\n")
             with self.assertRaises(ValueError):
                 sa.audit(t.root)
+
+    def test_pinned_name_is_found_only_in_its_data_dir(self):
+        """DQ-0041: a house table whose name does not start SYS (WORKSPACES, DD*) is
+        found on disk only in the DATA_DIR the register pins it to."""
+        with tempfile.TemporaryDirectory() as d:
+            t = Tree(d)
+            data = t.root / "dottalkpp" / "data"
+            tiny_dbf(data / "sys" / "WORKSPACES.dbf", ["WS_ID", "WS_NAME"])
+            tiny_dbf(data / "dbf" / "GROUPS.dbf", ["SAMPLE"])          # a sample table, same name
+            tiny_dbf(data / "metadata" / "OTHERS.dbf", ["X"])          # neither SYS nor registered
+            t.write("s.dts", "")
+            t.write("docs/ws.md", "WORKSPACES has WS_ID.\nGROUPS has GRP_KEY.\n")
+            t.write(sa.REGISTER_REL.as_posix(), HEAD + "\nWORKSPACES,g,AIF-1,s.dts,docs/ws.md,,sys\n"
+                    "GROUPS,g,AIF-1,s.dts,docs/ws.md,,sys\n")
+            t.commit()
+            res = sa.audit(t.root)
+            by = {x["table"]: x for x in res["tables"]}
+            self.assertEqual(sorted(by), ["GROUPS", "WORKSPACES"])
+            self.assertTrue(by["WORKSPACES"]["on_disk"].endswith("dottalkpp/data/sys/WORKSPACES.dbf"))
+            self.assertEqual(by["WORKSPACES"]["fields"], ["WS_ID", "WS_NAME"])
+            self.assertIn("fields", by["WORKSPACES"]["gaps"])          # WS_NAME is not in the doc
+            self.assertEqual(by["GROUPS"]["on_disk"], "")              # dbf/GROUPS.dbf is not it
+            self.assertEqual(by["GROUPS"]["gaps"], ["no-table"])
 
     def test_skipped_paths(self):
         for rel in ("tmp/SYSA.dbf", "metadata/identity_verify/SYSA.dbf", "_pre_x_backup_1/SYSA.dbf",

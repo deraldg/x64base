@@ -485,7 +485,9 @@ the shallowest copy wins), and a `CREATE [X64] SYS...` in a tracked script or
 source file (so a clean clone still finds a table that only exists on the
 machine that ran its seed). The register is
 `labtalk/registries/dogfood_tables.csv`: TABLE, GROUP, LANE, SEED, SCHEMA_DOC,
-NOTE. `--write-catalog` writes the collected list with every table's field
+NOTE, DATA_DIR. DATA_DIR (added DQ-0041, 2026-12-16) pins a table to one folder
+under dottalkpp/data; a house table whose name does not start SYS (DD*,
+WORKSPACES, GROUPS, GROUPMEM) is looked for on disk only there. `--write-catalog` writes the collected list with every table's field
 layout, read from its own header, to `docs/datadict/DOGFOOD_TABLES_V1.md`
 (generated; an index, never accepted as a table's schema doc).
 
