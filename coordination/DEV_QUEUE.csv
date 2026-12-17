@@ -1,7 +1,7 @@
 ITEM,TITLE,KIND,LANE,PRIORITY,SIZE,DEADLINE,STATUS,OWNER,DEPENDS,NEEDS_RULING,RAISED,SOURCE,NOTE
 DQ-0001,"Dev queue Q1: DEV_QUEUE.csv, dev_queue.py, SYSQ* tables, Dev-Queue.ps1",feature,AIF-208,P2,M,,done,claude,,,2026-12-16,docs/maintenance/COORDINATION_DEV_QUEUE_V1.md section 3,PR 324 merged 2026-12-16 PT; seed draft awaits owner priorities
-DQ-0002,Dev queue Q2: 'Item: DQ-n' PR link and New-LanePR -Item,feature,AIF-208,P2,S,,doing,claude,DQ-0001,,2026-12-16,docs/maintenance/COORDINATION_DEV_QUEUE_V1.md section 3 (DQ-g),
-DQ-0003,Dev queue Q3: PASS.DEVQUEUE upkeep pass,feature,AIF-208,P2,M,,open,,DQ-0001,,2026-12-16,docs/maintenance/COORDINATION_DEV_QUEUE_V1.md section 3 (DQ-h),
+DQ-0002,Dev queue Q2: 'Item: DQ-n' PR link and New-LanePR -Item,feature,AIF-208,P2,S,,done,claude,DQ-0001,,2026-12-16,docs/maintenance/COORDINATION_DEV_QUEUE_V1.md section 3 (DQ-g),PR 325 merged 2026-12-16 PT; Windows check 13/13
+DQ-0003,Dev queue Q3: PASS.DEVQUEUE upkeep pass,feature,AIF-208,P2,M,,doing,claude,DQ-0001,,2026-12-16,docs/maintenance/COORDINATION_DEV_QUEUE_V1.md section 3 (DQ-h),
 DQ-0004,Dev queue Q4: move the PR queue onto SYSQ*,chore,AIF-208,P3,M,,open,,DQ-0002,separate owner go (DQ-e),2026-12-16,docs/maintenance/COORDINATION_DEV_QUEUE_V1.md section 3,
 DQ-0005,Data formats M6 D2: EXPORT GEDCOM,feature,AIF-206,P2,M,,open,,,,2026-12-16,docs/maintenance/lanes/data_formats/DATA_FORMAT_SUPPORT_SCOPING_V1.md section 4d,D1 GEDCOM import (PR 315) merged and checked 2026-12-16; no D2 PR yet
 DQ-0006,Data formats M6 D3: xfmt gedcom-in/out and equivalence rule,feature,AIF-206,P2,M,,open,,DQ-0005,,2026-12-16,docs/maintenance/lanes/data_formats/DATA_FORMAT_SUPPORT_SCOPING_V1.md section 4d,
