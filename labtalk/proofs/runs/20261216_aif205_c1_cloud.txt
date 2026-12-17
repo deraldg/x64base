@@ -1,0 +1,530 @@
+AIF-205 C1 -- ODBC SCHEMA / ODBC IMPORT / IMPORTSQL FORMAT ODBC / DDL SEED ODBC, cloud proof
+date: 2026-12-16 PT (UTC 2026-12-17T01:45:15Z)
+platform: cloud container, Ubuntu 24.04.5 LTS, g++ 13, unixODBC 2.3.12-1ubuntu0.24.04.1, SQLite ODBC driver 0.99991-1build1
+branch: claude/odbc-client-c1 (from development 6e9c0241); dev-queue item DQ-0009
+fixtures: Chinook.db (MIT, Luis Rocha) copy; DSN x64cas = our own Linux x64base ODBC driver over the Cascade sample; blob.db built by hand (tables b: BLOB col, t: fractional timestamp, e: empty)
+not proven here: Windows/MSVC, Access, SQL Server -- see the Grimwood check
+note: non-ASCII letters in the captured rows (e.g. Theodor-Heuss-Strasse) are folded to ASCII in this file for the house style gate; the tables hold the UTF-8 originals.
+
+== 1. ctest dottalkpp_odbc_client_test ==
+PASS parse: braces keep ';' and '}}'
+PASS parse: brace values
+PASS parse: unterminated brace refused
+PASS mask: every secret becomes ***
+PASS secret keys
+PASS SAVEFILE is a persisting key
+PASS join -> parse round trip
+PASS local-file drivers (fail-safe)
+PASS ro: plain SELECT
+PASS ro: WITH + trailing ;
+PASS ro: words in quotes/comments ignored
+PASS ro: DELETE refused
+PASS ro: SELECT INTO refused
+PASS ro: second statement refused
+PASS ro: data-modifying CTE refused
+PASS ro: FOR UPDATE refused
+PASS ro: EXEC refused
+PASS ro: unterminated quote refused
+PASS ro: empty refused
+PASS map: VARCHAR(40) -> C(40)
+PASS map: NVARCHAR(300) -> M
+PASS map: NVARCHAR(MAX) -> M
+PASS map: BIT -> L
+PASS map: SMALLINT -> N(6,0)
+PASS map: INTEGER -> I
+PASS map: BIGINT -> N(20,0)
+PASS map: DECIMAL(10,2) -> N(12,2)
+PASS map: DECIMAL(20,6) -> N(20,6) capped (x64base driver width)
+PASS map: DECIMAL(38,2) refused
+PASS map: money -> Y
+PASS map: declared NUMERIC(10,2) wins over DOUBLE
+PASS map: DOUBLE -> B
+PASS map: DATE -> D
+PASS map: TIMESTAMP -> T
+PASS map: DATETIMEOFFSET -> T (UTC)
+PASS map: GUID -> C(36)
+PASS map: VARBINARY -> W
+PASS map: unknown type refused
+PASS cred target names
+PASS wipe clears
+PASS tidy: leading zero added
+PASS tidy: other text unchanged
+PASS numeric SQL types
+PASS live: list drivers
+SKIPPED live: cannot copy dottalkpp/data/systems/chinook/sqlite/Chinook.db: No such file or directory
+OK 0 failure(s)
+
+== 2. REGRESSION RUN ODBC_CLIENT ==
+REGRESSION: running ODBC_CLIENT
+TRUE MARKERS ODBC_CLIENT: PASS -- 2 exact marker(s), all true and in order.
+ODBC_CLIENT: PASS -- the ODBC and IMPORTSQL surfaces name SCHEMA, IMPORT and FORMAT ODBC, and a missing source is refused by IMPORTSQL and DDL SEED ODBC with nothing written and nothing left (4 blocks, 2 markers).
+  ODBC_CLIENT: PASS
+
+== 3. imports (t1.dts) ==
+USER LOGIN member.derald
+ODBC CONNECT chin DRIVER SQLite3 DATABASE=/tmp/odbct/Chinook.db
+ODBC SCHEMA chin Invoice TO /tmp/c1/invoice.schema.json OVERWRITE
+ODBC IMPORT chin Invoice TO /tmp/c1/out/INVOICE OVERWRITE
+USE /tmp/c1/out/INVOICE
+COUNT
+? RECCOUNT()
+LIST NEXT 3
+ODBC IMPORT chin TO /tmp/c1/out/BIGINV OVERWRITE QUERY SELECT InvoiceId, CustomerId, Total FROM Invoice WHERE Total > 15
+USE /tmp/c1/out/BIGINV
+? RECCOUNT()
+ODBC CONNECT cas DSN x64cas
+ODBC IMPORT cas CASCADE_GL_Journal TO /tmp/c1/out/GLJ OVERWRITE
+USE /tmp/c1/out/GLJ
+? RECCOUNT()
+SUM Debit
+LIST NEXT 2
+-- output --
+[32mINIT: Paths
+  BIN        : /tmp/bld/src
+  DATA       : /home/user/wt-odbcc/dottalkpp/data
+  DBF        : /home/user/wt-odbcc/dottalkpp/data/dbf
+  INDEXES    : /home/user/wt-odbcc/dottalkpp/data/indexes
+  LMDB       : /home/user/wt-odbcc/dottalkpp/data/lmdb
+  WORKSPACES : /home/user/wt-odbcc/dottalkpp/data/workspaces
+  SCHEMAS    : /home/user/wt-odbcc/dottalkpp/data/schemas
+  PROJECTS   : /home/user/wt-odbcc/dottalkpp/data/projects
+  SCRIPTS    : /home/user/wt-odbcc/dottalkpp/data/scripts
+  TESTS      : /home/user/wt-odbcc/dottalkpp/data/tests
+  HELP       : /home/user/wt-odbcc/dottalkpp/data/help
+  LOGS       : /home/user/wt-odbcc/dottalkpp/data/logs
+  SYS        : /home/user/wt-odbcc/dottalkpp/data/sys
+  TMP        : /home/user/wt-odbcc/dottalkpp/data/tmp
+INIT: no .ini file found in /tmp/bld/src
+DotTalk++ type HELP. USE, SELECT <n>, AREA, COLOR <GREEN|AMBER|DEFAULT>, ABOUT, QUIT.
+
+Dev: CMDHELPCHK, GPS, WORKSPACE, ERSATZ.
+
+Hello World!
+. USER LOGIN: logged in as member.derald (bootstrap: no password set -- run USER PASSWD to secure)
+. ODBC CONNECT: chin connected -- SQLite 3.45.1 via sqlite3odbc.so 0.99991
+  read-only: requested; the driver does not report read-only -- ODBC QUERY sends only SELECT statements either way
+  DRIVER=SQLite3;DATABASE=/tmp/odbct/Chinook.db;
+. ODBC SCHEMA: OK
+  source  = table Invoice in chin
+  fields  = 9
+    InvoiceId I  <- InvoiceId INTEGER
+    CustomerId I  <- CustomerId INTEGER
+    InvoiceDate T  <- InvoiceDate DATETIME  (whole seconds, taken as UTC (OC-f))
+    BillingAddress C(70)  <- BillingAddress NVARCHAR(70)
+    BillingCity C(40)  <- BillingCity NVARCHAR(40)
+    BillingState C(40)  <- BillingState NVARCHAR(40)
+    BillingCountry C(40)  <- BillingCountry NVARCHAR(40)
+    BillingPostalCode C(10)  <- BillingPostalCode NVARCHAR(10)
+    Total N(12,2)  <- Total NUMERIC(10,2)
+  key     = InvoiceId  (kept as ordinary data fields)
+  indexes = 2 suggested, none built
+  written = /tmp/c1/invoice.schema.json
+. ODBC SCHEMA: OK
+  source  = table Invoice in chin
+  fields  = 9
+    InvoiceId I  <- InvoiceId INTEGER
+    CustomerId I  <- CustomerId INTEGER
+    InvoiceDate T  <- InvoiceDate DATETIME  (whole seconds, taken as UTC (OC-f))
+    BillingAddress C(70)  <- BillingAddress NVARCHAR(70)
+    BillingCity C(40)  <- BillingCity NVARCHAR(40)
+    BillingState C(40)  <- BillingState NVARCHAR(40)
+    BillingCountry C(40)  <- BillingCountry NVARCHAR(40)
+    BillingPostalCode C(10)  <- BillingPostalCode NVARCHAR(10)
+    Total N(12,2)  <- Total NUMERIC(10,2)
+  key     = InvoiceId  (kept as ordinary data fields)
+  indexes = 2 suggested, none built
+  written = /tmp/c1/out/INVOICE.schema.json
+IMPORTSQL command invoked
+Mode: FILE
+File: chin
+Target: INVOICE
+Delimiter: ODBC
+  ODBC rows read: 412 from chin
+IMPORT: write path bulk
+
+IMPORT: OK
+  Rows imported: 412
+DDL CREATE DBF: OK
+  schema = /tmp/c1/out/INVOICE.schema.json
+  output = /tmp/c1/out/INVOICE.dbf
+  flavor = X64
+  seeded_rows = 412
+  sidecars = /tmp/c1/out
+ODBC IMPORT: OK -- /tmp/c1/out/INVOICE.dbf (schema /tmp/c1/out/INVOICE.schema.json)
+. Opened INVOICE (v64) : Record count 412
+Valid Index/Indices   : CDX, CNX
+. 412
+. 412
+.       InvoiceId   CustomerId  InvoiceDate    BillingAddress                                                         BillingCity                              BillingState                             BillingCountry                           BillingPostalCode Total        
+     1 1           2           20090101000000 Theodor-Heuss-Stra?e 34                                               Stuttgart                                .NULL.                                   Germany                                  70174             1.98         
+     2 2           4           20090102000000 Ullevalsveien 14                                                      Oslo                                     .NULL.                                   Norway                                   0171              3.96         
+     3 3           8           20090103000000 Gretrystraat 63                                                       Brussels                                 .NULL.                                   Belgium                                  1000              5.94         
+3 record(s) listed (NEXT 3).
+Cursor: Area 0 of 0 ... 511  Physical Recno 4, Logical Row 4
+. ODBC SCHEMA: OK
+  source  = query in chin
+  fields  = 3
+    InvoiceId I  <- InvoiceId INTEGER
+    CustomerId I  <- CustomerId INTEGER
+    Total B  <- Total NUMERIC
+  key     = a query has no key
+  indexes = a query has no indexes
+  written = /tmp/c1/out/BIGINV.schema.json
+IMPORTSQL command invoked
+Mode: FILE
+File: chin
+Target: BIGINV
+Delimiter: ODBC
+  ODBC rows read: 11 from chin
+IMPORT: write path bulk
+
+IMPORT: OK
+  Rows imported: 11
+DDL CREATE DBF: OK
+  schema = /tmp/c1/out/BIGINV.schema.json
+  output = /tmp/c1/out/BIGINV.dbf
+  flavor = X64
+  seeded_rows = 11
+  sidecars = /tmp/c1/out
+ODBC IMPORT: OK -- /tmp/c1/out/BIGINV.dbf (schema /tmp/c1/out/BIGINV.schema.json)
+. Opened BIGINV (v64) : Record count 11
+Valid Index/Indices   : CDX, CNX
+. 11
+. ODBC CONNECT: cas connected -- x64base experimental SQL 00.03.0008 nolmdb via libx64base_odbc.so 00.03.0008 nolmdb
+  read-only: requested; the driver reports read-only -- ODBC QUERY sends only SELECT statements either way
+  DSN=x64cas;
+. ODBC SCHEMA: OK
+  source  = table CASCADE_GL_Journal in cas
+  fields  = 10
+    Journal_ID N(20,0)  <- Journal_ID DECIMAL  (capped at N(20,0); each value is checked on import)
+    Entry_Date C(10)  <- Entry_Date CHAR
+    Account_ID N(20,0)  <- Account_ID DECIMAL  (capped at N(20,0); each value is checked on import)
+    Description C(28)  <- Description CHAR
+    Debit N(20,6)  <- Debit DECIMAL  (capped at N(20,6); each value is checked on import)
+    Credit N(20,6)  <- Credit DECIMAL  (capped at N(20,6); each value is checked on import)
+    Source_Module C(13)  <- Source_Module CHAR
+    Source_Ref C(12)  <- Source_Ref CHAR
+    Period C(7)  <- Period CHAR
+    Posted N(20,0)  <- Posted DECIMAL  (capped at N(20,0); each value is checked on import)
+  key     = none
+  indexes = 0 suggested, none built
+  written = /tmp/c1/out/GLJ.schema.json
+IMPORTSQL command invoked
+Mode: FILE
+File: cas
+Target: GLJ
+Delimiter: ODBC
+  ODBC rows read: 20 from cas
+IMPORT: write path bulk
+
+IMPORT: OK
+  Rows imported: 20
+DDL CREATE DBF: OK
+  schema = /tmp/c1/out/GLJ.schema.json
+  output = /tmp/c1/out/GLJ.dbf
+  flavor = X64
+  seeded_rows = 20
+  sidecars = /tmp/c1/out
+ODBC IMPORT: OK -- /tmp/c1/out/GLJ.dbf (schema /tmp/c1/out/GLJ.schema.json)
+. Opened GLJ (v64) : Record count 20
+Valid Index/Indices   : CDX, CNX
+. 20
+. 14794.8
+.       Journal_ID           Entry_Date Account_ID           Description                  Debit                Credit               Source_Module Source_Ref   Period  Posted               
+     1 1                    2026-03-13 3                    Receive PO-260001 inventory  2600.000000          0.000000             PROCUREMENT   PO-260001    2026-03 1                    
+     2 2                    2026-03-13 6                    Accrue PO-260001 liability   0.000000             2600.000000          PROCUREMENT   PO-260001    2026-03 1                    
+2 record(s) listed (NEXT 2).
+Cursor: Area 0 of 0 ... 511  Physical Recno 3, Logical Row 3
+. SHUTDOWN: no shutdown.ini found in /tmp/bld/src
+
+== 4. two roads + refusals (t2.dts) ==
+USER LOGIN member.derald
+DDL SCHEMA FROM SQLITE /tmp/odbct/Chinook.db TABLE Invoice TO /tmp/c1/sq_invoice.schema.json OVERWRITE
+DDL CREATE DBF X64 /tmp/c1/out/SQINV.dbf FROM /tmp/c1/sq_invoice.schema.json OVERWRITE SEED SQLITE /tmp/odbct/Chinook.db TABLE Invoice
+USE /tmp/c1/out/SQINV
+EXPORT TO /tmp/c1/sqinv.csv CSV
+USE /tmp/c1/out/INVOICE
+EXPORT TO /tmp/c1/odinv.csv CSV
+ODBC CONNECT b DRIVER SQLite3 DATABASE=/tmp/c1/blob.db
+ODBC IMPORT b b TO /tmp/c1/out/BLOBT OVERWRITE
+ODBC IMPORT b TO /tmp/c1/out/BLOBQ OVERWRITE QUERY SELECT id, name FROM b
+ODBC IMPORT b t TO /tmp/c1/out/FRAC OVERWRITE
+ODBC IMPORT b e TO /tmp/c1/out/EMPTYT OVERWRITE
+ODBC IMPORT b TO /tmp/c1/out/DEL OVERWRITE QUERY DELETE FROM b
+ODBC IMPORT b b TO /tmp/c1/out/BLOBQ
+ODBC IMPORT nosuch t TO /tmp/c1/out/X
+ODBC CONNECT chin DRIVER SQLite3 DATABASE=/tmp/odbct/Chinook.db
+ODBC IMPORT chin Invoice TO /tmp/c1/out/LIM OVERWRITE LIMIT 7
+USE /tmp/c1/out/LIM
+? RECCOUNT()
+ODBC IMPORT chin TO LIM APPEND LIMIT 5 QUERY SELECT * FROM Invoice WHERE InvoiceId > 400
+? RECCOUNT()
+IMPORTSQL FILE chin TO LIM FORMAT ODBC QUERY SELECT InvoiceId, Total FROM Invoice WHERE InvoiceId = 1
+? RECCOUNT()
+IMPORTSQL FILE chin TO LIM FORMAT ODBC QUERY SELECT 1 AS nosuchcol
+? RECCOUNT()
+ODBC DISCONNECT ALL
+IMPORTSQL FILE chin TO LIM FORMAT ODBC TABLE Invoice
+-- output --
+[32mINIT: Paths
+  BIN        : /tmp/bld/src
+  DATA       : /home/user/wt-odbcc/dottalkpp/data
+  DBF        : /home/user/wt-odbcc/dottalkpp/data/dbf
+  INDEXES    : /home/user/wt-odbcc/dottalkpp/data/indexes
+  LMDB       : /home/user/wt-odbcc/dottalkpp/data/lmdb
+  WORKSPACES : /home/user/wt-odbcc/dottalkpp/data/workspaces
+  SCHEMAS    : /home/user/wt-odbcc/dottalkpp/data/schemas
+  PROJECTS   : /home/user/wt-odbcc/dottalkpp/data/projects
+  SCRIPTS    : /home/user/wt-odbcc/dottalkpp/data/scripts
+  TESTS      : /home/user/wt-odbcc/dottalkpp/data/tests
+  HELP       : /home/user/wt-odbcc/dottalkpp/data/help
+  LOGS       : /home/user/wt-odbcc/dottalkpp/data/logs
+  SYS        : /home/user/wt-odbcc/dottalkpp/data/sys
+  TMP        : /home/user/wt-odbcc/dottalkpp/data/tmp
+INIT: no .ini file found in /tmp/bld/src
+DotTalk++ type HELP. USE, SELECT <n>, AREA, COLOR <GREEN|AMBER|DEFAULT>, ABOUT, QUIT.
+
+Dev: CMDHELPCHK, GPS, WORKSPACE, ERSATZ.
+
+Hello World!
+. USER LOGIN: logged in as member.derald (bootstrap: no password set -- run USER PASSWD to secure)
+. DDL SCHEMA: Invoice FROM /tmp/odbct/Chinook.db
+DDL SCHEMA: OK
+  object        = table Invoice -> Invoice
+  fields        = 9
+    InvoiceId I  <- InvoiceId INTEGER
+    CustomerId I  <- CustomerId INTEGER
+    InvoiceDate T  <- InvoiceDate DATETIME
+    BillingAddress C(70)  <- BillingAddress NVARCHAR(70)
+    BillingCity C(40)  <- BillingCity NVARCHAR(40)
+    BillingState C(40)  <- BillingState NVARCHAR(40)
+    BillingCountry C(40)  <- BillingCountry NVARCHAR(40)
+    BillingPostalCode C(10)  <- BillingPostalCode NVARCHAR(10)
+    Total N(12,2)  <- Total NUMERIC(10,2)
+  indexes       = 1
+  relations     = 1
+  source_bytes  = 1067008
+  source_sha256 = bdf635be69850bd3be09c9a2dbeef7ddfb80036bd3ef3381383cd03b61e4a61a
+  written       = /tmp/c1/sq_invoice.schema.json
+. IMPORTSQL command invoked
+Mode: FILE
+File: /tmp/odbct/Chinook.db
+Target: SQINV
+Delimiter: SQLITE
+IMPORT: write path bulk
+
+IMPORT: OK
+  Rows imported: 412
+DDL CREATE DBF: OK
+  schema = /tmp/c1/sq_invoice.schema.json
+  output = /tmp/c1/out/SQINV.dbf
+  flavor = X64
+  seeded_rows = 412
+  source_bytes = 1067008
+  source_sha256 = bdf635be69850bd3be09c9a2dbeef7ddfb80036bd3ef3381383cd03b61e4a61a
+. Opened SQINV (v64) : Record count 412
+Valid Index/Indices   : CDX, CNX
+. Exported 412 records to /tmp/c1/sqinv.csv
+. Opened INVOICE (v64) : Record count 412
+Valid Index/Indices   : CDX, CNX
+. Exported 412 records to /tmp/c1/odinv.csv
+. ODBC CONNECT: b connected -- SQLite 3.45.1 via sqlite3odbc.so 0.99991
+  read-only: requested; the driver does not report read-only -- ODBC QUERY sends only SELECT statements either way
+  DRIVER=SQLite3;DATABASE=/tmp/c1/blob.db;
+. ODBC SCHEMA: REFUSED
+  column pic (BLOB) is binary: binary fields are not built yet (OI-094) -- leave it out with ODBC IMPORT ... QUERY
+  Nothing was written.
+. ODBC SCHEMA: OK
+  source  = query in b
+  fields  = 2
+    id I  <- id INTEGER
+    name M  <- name TEXT  (UTF-8 memo)
+  key     = a query has no key
+  indexes = a query has no indexes
+  written = /tmp/c1/out/BLOBQ.schema.json
+DDL CREATE DBF: retired /tmp/c1/out/BLOBQ.dtx
+IMPORTSQL command invoked
+Mode: FILE
+File: b
+Target: BLOBQ
+Delimiter: ODBC
+  ODBC rows read: 1 from b
+IMPORT: write path per-row (the table has a memo field and this command writes memo text)
+
+IMPORT: OK
+  Rows imported: 1
+DDL CREATE DBF: OK
+  schema = /tmp/c1/out/BLOBQ.schema.json
+  output = /tmp/c1/out/BLOBQ.dbf
+  flavor = X64
+  seeded_rows = 1
+  sidecars = /tmp/c1/out
+ODBC IMPORT: OK -- /tmp/c1/out/BLOBQ.dbf (schema /tmp/c1/out/BLOBQ.schema.json)
+. ODBC SCHEMA: OK
+  source  = table t in b
+  fields  = 3
+    id I  <- id INTEGER
+    ts T  <- ts datetime  (whole seconds, taken as UTC (OC-f))
+    note M  <- note TEXT  (UTF-8 memo)
+  key     = none
+  indexes = 0 suggested, none built
+  written = /tmp/c1/out/FRAC.schema.json
+IMPORTSQL command invoked
+Mode: FILE
+File: b
+Target: FRAC
+Delimiter: ODBC
+  ODBC rows read: 1 from b
+IMPORT: REFUSED
+  Line 1, column 2 (TS -> field ts): invalid datetime for field (the field holds whole seconds; a non-zero fraction is not stored): "2026-01-02 03:04:05.250". Nothing was imported.
+DDL CREATE DBF: SEED ODBC TABLE t import did not finish (IMPORT: OK not reached); the new table was removed.
+ODBC IMPORT: FAILED -- see the DDL and IMPORT lines above; the new table was removed
+. ODBC SCHEMA: OK
+  source  = table e in b
+  fields  = 2
+    id I  <- id INTEGER
+    v M  <- v TEXT  (UTF-8 memo)
+  key     = none
+  indexes = 0 suggested, none built
+  written = /tmp/c1/out/EMPTYT.schema.json
+DDL CREATE DBF: retired /tmp/c1/out/EMPTYT.dtx
+IMPORTSQL command invoked
+Mode: FILE
+File: b
+Target: EMPTYT
+Delimiter: ODBC
+  ODBC rows read: 0 from b
+
+IMPORT: OK
+  Rows imported: 0
+DDL CREATE DBF: OK
+  schema = /tmp/c1/out/EMPTYT.schema.json
+  output = /tmp/c1/out/EMPTYT.dbf
+  flavor = X64
+  seeded_rows = 0
+  sidecars = /tmp/c1/out
+ODBC IMPORT: OK -- /tmp/c1/out/EMPTYT.dbf (schema /tmp/c1/out/EMPTYT.schema.json)
+. ODBC SCHEMA: REFUSED
+  refused (read-only): only SELECT, WITH ... SELECT or VALUES is allowed; this starts with DELETE
+  Nothing was written.
+. ODBC IMPORT: /tmp/c1/out/BLOBQ.dbf exists -- add OVERWRITE to replace it, or USE it and add APPEND
+. ODBC IMPORT: no connection named nosuch -- see ODBC STATUS, or ODBC CONNECT nosuch ...
+. ODBC CONNECT: chin connected -- SQLite 3.45.1 via sqlite3odbc.so 0.99991
+  read-only: requested; the driver does not report read-only -- ODBC QUERY sends only SELECT statements either way
+  DRIVER=SQLite3;DATABASE=/tmp/odbct/Chinook.db;
+. ODBC SCHEMA: OK
+  source  = table Invoice in chin
+  fields  = 9
+    InvoiceId I  <- InvoiceId INTEGER
+    CustomerId I  <- CustomerId INTEGER
+    InvoiceDate T  <- InvoiceDate DATETIME  (whole seconds, taken as UTC (OC-f))
+    BillingAddress C(70)  <- BillingAddress NVARCHAR(70)
+    BillingCity C(40)  <- BillingCity NVARCHAR(40)
+    BillingState C(40)  <- BillingState NVARCHAR(40)
+    BillingCountry C(40)  <- BillingCountry NVARCHAR(40)
+    BillingPostalCode C(10)  <- BillingPostalCode NVARCHAR(10)
+    Total N(12,2)  <- Total NUMERIC(10,2)
+  key     = InvoiceId  (kept as ordinary data fields)
+  indexes = 2 suggested, none built
+  written = /tmp/c1/out/LIM.schema.json
+IMPORTSQL command invoked
+Mode: FILE
+File: chin
+Target: LIM
+Delimiter: ODBC
+  ODBC rows read: 7 from chin (LIMIT 7; more were waiting)
+IMPORT: write path bulk
+
+IMPORT: OK
+  Rows imported: 7
+DDL CREATE DBF: OK
+  schema = /tmp/c1/out/LIM.schema.json
+  output = /tmp/c1/out/LIM.dbf
+  flavor = X64
+  seeded_rows = 7
+  sidecars = /tmp/c1/out
+ODBC IMPORT: OK -- /tmp/c1/out/LIM.dbf (schema /tmp/c1/out/LIM.schema.json)
+. Opened LIM (v64) : Record count 7
+Valid Index/Indices   : CDX, CNX
+. 7
+. IMPORTSQL command invoked
+Mode: FILE
+File: chin
+Target: LIM
+Delimiter: ODBC
+  ODBC rows read: 5 from chin (LIMIT 5; more were waiting)
+IMPORT: write path bulk
+
+IMPORT: OK
+  Rows imported: 5
+ODBC IMPORT: OK (appended)
+. 12
+. IMPORTSQL command invoked
+Mode: FILE
+File: chin
+Target: LIM
+Delimiter: ODBC
+  ODBC rows read: 1 from chin
+IMPORT: write path bulk
+
+IMPORT: OK
+  Rows imported: 1
+. 13
+. IMPORTSQL command invoked
+Mode: FILE
+File: chin
+Target: LIM
+Delimiter: ODBC
+  ODBC rows read: 1 from chin
+IMPORT: REFUSED
+  column 'nosuchcol' matches no field of the table. Nothing was imported.
+. 13
+. ODBC DISCONNECT: closed 2 connection(s)
+. IMPORTSQL command invoked
+Mode: FILE
+File: chin
+Target: LIM
+Delimiter: ODBC
+IMPORT: REFUSED
+  no ODBC connection named chin (ODBC CONNECT chin ... first). Nothing was imported.
+. SHUTDOWN: no shutdown.ini found in /tmp/bld/src
+
+== 5. two roads compared: SEED SQLITE vs ODBC IMPORT, EXPORT CSV ==
+SAME_CSV 413 lines
+
+== 6. load.json of the ODBC import ==
+{
+  "engine": {
+    "dbf_flavor": "X64",
+    "name": "dottalkpp",
+    "platform": "dbf-create-backend",
+    "version": "alpha"
+  },
+  "operation": "SEED",
+  "result": {
+    "rows_rejected": 0,
+    "rows_written": 412
+  },
+  "schema": {
+    "name": "INVOICE",
+    "path": "/tmp/c1/out/INVOICE.schema.json",
+    "version": "1.0"
+  },
+  "source": {
+    "alias": "chin",
+    "connection": "DRIVER=SQLite3;DATABASE=/tmp/odbct/Chinook.db;",
+    "dbms": "SQLite 3.45.1",
+    "driver": "SQLite3",
+    "driver_file": "sqlite3odbc.so 0.99991",
+    "network": "no",
+    "table": "Invoice",
+    "type": "ODBC"
+  },
+  "table": "INVOICE",
+  "timestamps": {
+    "finished": "2026-12-17T01:45:15Z"
+  }
+}
+
+== 7. REGRESSION CURATED SUITE (Linux) ==
+specs run 39, passed 24, FAILED 15 -- the same 24/39 every Linux run of development shows (INDEX_X32, RELJOIN, SQLSEL_JOIN_*, WORKSPACE_SCOPE, USE_ARGS, NAME_AMBIG, WSMULTI, WSLADDER, RELSCOPE2, MWXSHAKE, OPENJOIN, NULL_CONVERT, METAREPORT); Grimwood (MSVC) is the authority at 39/39.

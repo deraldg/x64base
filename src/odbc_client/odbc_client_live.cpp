@@ -15,6 +15,8 @@
 
 #include "odbc_client/odbc_client.hpp"
 
+#include <algorithm>
+#include <utility>
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
@@ -316,6 +318,7 @@ struct Connection::Impl {
     SQLHDBC dbc{SQL_NULL_HDBC};
     bool connected{false};
     std::string dbms, dbms_ver, drv, drv_ver;
+    std::string quote;   // SQL_IDENTIFIER_QUOTE_CHAR (" " = none)
     bool ro{false};
 };
 
@@ -358,6 +361,7 @@ bool Connection::open(const std::string& conn, std::string& err)
     impl_->dbms_ver = get_info(impl_->dbc, SQL_DBMS_VER);
     impl_->drv = get_info(impl_->dbc, SQL_DRIVER_NAME);
     impl_->drv_ver = get_info(impl_->dbc, SQL_DRIVER_VER);
+    impl_->quote = get_info(impl_->dbc, SQL_IDENTIFIER_QUOTE_CHAR);
     SQLUINTEGER mode = SQL_MODE_READ_WRITE;
     SQLINTEGER len = 0;
     if (ok(SQLGetConnectAttrW(impl_->dbc, SQL_ATTR_ACCESS_MODE, &mode, sizeof(mode), &len)))
@@ -454,6 +458,87 @@ bool Connection::columns(const std::string& schema, const std::string& table,
     return true;
 }
 
+bool Connection::primary_keys(const std::string& schema, const std::string& table,
+                              std::vector<std::string>& out, std::string& err)
+{
+    out.clear();
+    if (!impl_->connected) { err = "not connected"; return false; }
+    Stmt s;
+    if (!new_stmt(impl_->dbc, s, err)) return false;
+    WBuf ws(schema), wt(table);
+    const SQLRETURN r = SQLPrimaryKeysW(s.h, nullptr, 0, schema.empty() ? nullptr : ws.p(), schema.empty() ? 0 : SQL_NTS,
+                                        wt.p(), SQL_NTS);
+    if (!ok(r)) { err = diag(SQL_HANDLE_STMT, s.h); return false; }
+    std::vector<std::vector<Cell>> rows;
+    if (!fetch_text_rows(s.h, rows, 6, err)) return false;
+    std::vector<std::pair<long long, std::string>> keyed;
+    for (auto& row : rows) keyed.emplace_back(to_ll(row[4]), row[3].text);
+    std::sort(keyed.begin(), keyed.end());
+    for (auto& k : keyed) out.push_back(k.second);
+    return true;
+}
+
+bool Connection::indexes(const std::string& schema, const std::string& table,
+                         std::vector<IndexEntry>& out, std::string& err)
+{
+    out.clear();
+    if (!impl_->connected) { err = "not connected"; return false; }
+    Stmt s;
+    if (!new_stmt(impl_->dbc, s, err)) return false;
+    WBuf ws(schema), wt(table);
+    const SQLRETURN r = SQLStatisticsW(s.h, nullptr, 0, schema.empty() ? nullptr : ws.p(), schema.empty() ? 0 : SQL_NTS,
+                                       wt.p(), SQL_NTS, SQL_INDEX_ALL, SQL_QUICK);
+    if (!ok(r)) { err = diag(SQL_HANDLE_STMT, s.h); return false; }
+    std::vector<std::vector<Cell>> rows;
+    if (!fetch_text_rows(s.h, rows, 9, err)) return false;
+    // 4 NON_UNIQUE, 6 INDEX_NAME, 7 TYPE, 8 ORDINAL_POSITION, 9 COLUMN_NAME
+    std::vector<std::pair<std::string, std::vector<std::pair<long long, std::string>>>> grouped;
+    std::vector<bool> uniq;
+    for (auto& row : rows) {
+        if (to_ll(row[6]) == SQL_TABLE_STAT || row[5].null || row[8].null) continue;
+        std::size_t i = 0;
+        while (i < grouped.size() && grouped[i].first != row[5].text) ++i;
+        if (i == grouped.size()) {
+            grouped.push_back({row[5].text, {}});
+            uniq.push_back(!row[3].null && to_ll(row[3]) == 0);
+        }
+        grouped[i].second.emplace_back(to_ll(row[7]), row[8].text);
+    }
+    for (std::size_t i = 0; i < grouped.size(); ++i) {
+        auto cols = grouped[i].second;
+        std::sort(cols.begin(), cols.end());
+        IndexEntry e;
+        e.name = grouped[i].first;
+        e.unique = uniq[i];
+        for (auto& c : cols) e.columns.push_back(c.second);
+        out.push_back(std::move(e));
+    }
+    return true;
+}
+
+std::string Connection::quote_identifier(const std::string& name, std::string& err) const
+{
+    std::string q = impl_->quote;
+    if (q == " ") q.clear();
+    std::string close = q == "[" ? std::string("]") : q;
+    std::string out;
+    std::size_t start = 0;
+    for (;;) {
+        const std::size_t dot = name.find('.', start);
+        const std::string part = name.substr(start, dot == std::string::npos ? std::string::npos : dot - start);
+        if (part.empty()) { err = "empty name part in '" + name + "'"; return {}; }
+        if (!q.empty() && (part.find(q) != std::string::npos || part.find(close) != std::string::npos)) {
+            err = "the name '" + name + "' holds the driver's quote character " + q;
+            return {};
+        }
+        if (!out.empty()) out += ".";
+        out += q.empty() ? part : q + part + close;
+        if (dot == std::string::npos) break;
+        start = dot + 1;
+    }
+    return out;
+}
+
 bool Connection::query(const std::string& sql, std::size_t max_rows,
                        const std::function<void(const std::vector<Column>&)>& on_columns,
                        const std::function<void(const Row&)>& on_row,
@@ -502,9 +587,12 @@ bool Connection::query(const std::string& sql, std::size_t max_rows,
         if (!ok(r)) { err = diag(SQL_HANDLE_STMT, s.h); return false; }
         if (max_rows != 0 && count >= max_rows) { truncated = true; break; }
         Row row(cols.size());
-        for (std::size_t c = 0; c < cols.size(); ++c)
+        for (std::size_t c = 0; c < cols.size(); ++c) {
             if (!get_cell(s.h, static_cast<SQLUSMALLINT>(c + 1), is_binary_type(static_cast<SQLSMALLINT>(cols[c].sql_type)), row[c], err))
                 return false;
+            // ".000000" from some drivers (ours included) reads as 0.000000 (C1).
+            if (!row[c].null && is_numeric_sql_type(cols[c].sql_type)) row[c].text = tidy_number_text(row[c].text);
+        }
         if (on_row) on_row(row);
         ++count;
     }
@@ -542,6 +630,11 @@ bool Connection::tables(const std::string&, const std::string&, std::vector<Tabl
 { out.clear(); err = kNoDm; return false; }
 bool Connection::columns(const std::string&, const std::string&, std::vector<ColumnEntry>& out, std::string& err)
 { out.clear(); err = kNoDm; return false; }
+bool Connection::primary_keys(const std::string&, const std::string&, std::vector<std::string>& out, std::string& err)
+{ out.clear(); err = kNoDm; return false; }
+bool Connection::indexes(const std::string&, const std::string&, std::vector<IndexEntry>& out, std::string& err)
+{ out.clear(); err = kNoDm; return false; }
+std::string Connection::quote_identifier(const std::string&, std::string& err) const { err = kNoDm; return {}; }
 bool Connection::query(const std::string&, std::size_t, const std::function<void(const std::vector<Column>&)>&,
                        const std::function<void(const Row&)>&, bool& truncated, std::string& err)
 { truncated = false; err = kNoDm; return false; }

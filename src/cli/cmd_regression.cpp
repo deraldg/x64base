@@ -305,7 +305,8 @@ enum class RegressionValidator {
     IndexContractV1,     // 2026-12-14 one answer table across every index container/engine pair
     ForDollarListV1,     // 2026-12-15 $ operator, unknown characters refuse, LIST FIELDS/clauses
     CountEvalRefuseV1,   // 2026-12-15 COUNT refuses a predicate it cannot evaluate
-    WriteForRefuseV1     // 2026-12-15 DELETE/RECALL/REPLACE refuse a FOR they cannot use
+    WriteForRefuseV1,    // 2026-12-15 DELETE/RECALL/REPLACE refuse a FOR they cannot use
+    OdbcClientV1         // 2026-12-16 ODBC SCHEMA / ODBC IMPORT / FORMAT ODBC wiring, no driver
 };
 
 struct RegressionSpec {
@@ -429,7 +430,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 177> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 178> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -2052,6 +2053,15 @@ constexpr std::array<RegressionSpec, 177> kRegressionSpecs{{
         false,
         RegressionValidator::WriteForRefuseV1,
         true    // DELETE/RECALL counts and the refusals are cli::cmdout lines
+    },
+    {
+        "ODBC_CLIENT",
+        "odbc_client_regression.dts",
+        "ODBC SCHEMA / ODBC IMPORT / IMPORTSQL FORMAT ODBC / DDL SEED ODBC wiring, graded with no ODBC driver (2026-12-16 PT, AIF-205 ODBC client lane step C1, dev-queue DQ-0009; rulings OC-a..OC-l approved 2026-12-15). ODBC IMPORT lands a table from another database without a second writer: ODBC SCHEMA writes schema_json_v1 (source_name per field, x-odbc notes), DDL CREATE ... SEED ODBC creates the table and the rows go through IMPORTSQL FILE <alias> ... FORMAT ODBC, a row source the ODBC command registers with IMPORTSQL (importsql_ext), so every IMPORTSQL gate applies. A spec cannot assume which drivers a machine has, and the spec identity has no host.shell grant, so OdbcClientV1 grades what is the same everywhere: OCL-T1 the usage surfaces name the new verbs; OCL-T2 FORMAT ODBC with no such connection is refused (or, in a build without the ODBC client, says it is not in this build); OCL_T3 nothing was written; OCL-T4 SEED ODBC with no connection removes the new table, a bad LIMIT and a missing TABLE/QUERY are refused before anything is written; OCL_T5 no table is left. Live imports are proved by the lane check scripts (labtalk/proofs/runs/20261216_aif205_c1_cloud.txt and the Grimwood check). Disposable files in dbf/sandbox/odbcclient removed with ERASE DIR at both ends; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::OdbcClientV1,
+        false   // IMPORTSQL and DDL report on std::cout; markers are ? lines
     }
 }};
 
@@ -8363,6 +8373,59 @@ bool require_lines_in_transcript_block(const std::string& transcript,
     return true;
 }
 
+bool validate_odbc_client(const std::string& transcript)
+{
+    static constexpr std::array<const char*, 5> kT1 = {{
+        "ODBC SCHEMA <alias> <table> TO <schema.json> [OVERWRITE]",
+        "ODBC IMPORT <alias> <table> TO <x64 table> [SCHEMA <file>] [OVERWRITE] [LIMIT <n>]",
+        "ODBC IMPORT <alias> <table>|TO ... <open table> APPEND [LIMIT <n>] [QUERY <select>]",
+        "IMPORTSQL FILE <alias> TO <table> FORMAT ODBC TABLE <source-table>",
+        "IMPORTSQL FILE <alias> TO <table> FORMAT ODBC QUERY <select ...>"
+    }};
+    static constexpr std::array<const char*, 5> kT4 = {{
+        "DDL CREATE DBF: SEED ODBC TABLE customers import did not finish (IMPORT: OK not reached); the new table was removed.",
+        "DDL CREATE DBF: SEED ODBC LIMIT needs a number",
+        "DDL CREATE DBF: expected SEED ODBC <alias> TABLE <table> | QUERY <select ...>",
+        "DDL CREATE DBF: SEED ODBC LIMIT 5 QUERY SELECT * FROM customers import did not finish (IMPORT: OK not reached); the new table was removed.",
+        "IMPORT: REFUSED"
+    }};
+    static constexpr std::array<const char*, 2> kMarkers = {{
+        "OCL_T3_no_rows_written",
+        "OCL_T5_refused_left_nothing"
+    }};
+    if (!validate_true_marker_contract(transcript, "ODBC_CLIENT", "OCL_", kMarkers) ||
+        !require_lines_in_transcript_block(transcript, "ODBC_CLIENT", "OCL-T1", kT1) ||
+        !require_lines_in_transcript_block(transcript, "ODBC_CLIENT", "OCL-T4", kT4)) {
+        return false;
+    }
+    // OCL-T2: refused either way -- no connection (ODBC client built in) or
+    // the format is not in this build. Both end "Nothing was imported."
+    std::vector<std::string> t2;
+    std::string error;
+    if (!transcript_block(transcript, "OCL-T2-BEGIN", "OCL-T2-END", t2, error)) {
+        std::cout << "ODBC_CLIENT: FAIL -- " << error << "\n";
+        return false;
+    }
+    const std::string no_conn =
+        "no ODBC connection named nosuchconn (ODBC CONNECT nosuchconn ... first). Nothing was imported.";
+    const std::string not_built = "FORMAT ODBC is not in this build";
+    bool refused = false;
+    bool ok_seen = false;
+    for (const auto& line : t2) {
+        if (line == no_conn || line.find(not_built) != std::string::npos) refused = true;
+        if (line == "IMPORT: OK") ok_seen = true;
+    }
+    if (!refused || ok_seen) {
+        std::cout << "ODBC_CLIENT: FAIL -- OCL-T2 FORMAT ODBC with no connection was not refused\n"
+                  << "  expected: " << no_conn << "\n";
+        return false;
+    }
+    std::cout << "ODBC_CLIENT: PASS -- the ODBC and IMPORTSQL surfaces name SCHEMA, IMPORT and "
+                 "FORMAT ODBC, and a missing source is refused by IMPORTSQL and DDL SEED ODBC "
+                 "with nothing written and nothing left (4 blocks, 2 markers).\n";
+    return true;
+}
+
 bool validate_ddl_seed_csv(const std::string& transcript)
 {
     static constexpr std::array<const char*, 5> kT1 = {{
@@ -10711,6 +10774,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_count_eval_refuse(transcript);
         case RegressionValidator::WriteForRefuseV1:
             return validate_write_for_refuse(spec, transcript);
+        case RegressionValidator::OdbcClientV1:
+            return validate_odbc_client(transcript);
         case RegressionValidator::DotscriptOutV1:
             return validate_dotscript_out(transcript);
         case RegressionValidator::TuptalkV1:

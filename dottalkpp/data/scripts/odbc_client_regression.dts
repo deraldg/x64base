@@ -1,0 +1,83 @@
+; ============================================================
+; ODBC CLIENT C1: ODBC SCHEMA / ODBC IMPORT wiring, with no driver
+; (AIF-205 ODBC client lane, step C1, 2026-12-16 PT; rulings OC-a..OC-l
+; approved 2026-12-15)
+;
+; WHAT IS NEW. ODBC IMPORT lands a table from another database as an x64
+; table without a second writer: ODBC SCHEMA writes schema_json_v1, DDL
+; CREATE ... SEED ODBC <alias> creates the table from it, and the rows go
+; through IMPORTSQL FILE <alias> ... FORMAT ODBC, a row source the ODBC
+; command plugs into IMPORTSQL (importsql_ext). So every IMPORTSQL gate
+; applies: per-value typing, the primary-key policy, all-or-nothing.
+;
+; WHY THIS SPEC NEEDS NO DRIVER. A regression run cannot assume which ODBC
+; drivers a machine has (Grimwood has the x64base, Access and SQL Server
+; drivers and no SQLite one; the cloud has SQLite only), and the identity a
+; spec runs as has no host.shell grant. So this spec grades the parts that
+; are the same everywhere: the surfaces name the new verbs, and a source that
+; is not there is refused by every route with NOTHING written and nothing
+; left behind. Live imports are proved by the lane's check scripts
+; (labtalk/proofs/runs/20261216_aif205_c1_cloud.txt and the Grimwood check).
+;
+; WHAT IS ASSERTED (OdbcClientV1):
+;   OCL-T1 block: ODBC USAGE lists SCHEMA and IMPORT; IMPORTSQL USAGE lists
+;          FORMAT ODBC
+;   OCL-T2 block: IMPORTSQL FILE ... FORMAT ODBC with no such connection is
+;          refused ("Nothing was imported."), whatever the build (no ODBC
+;          client in it gives "is not in this build")
+;   OCL_T3 the open table still has 0 rows
+;   OCL-T4 block: DDL CREATE ... SEED ODBC with no such connection fails and
+;          removes the new table; SEED ODBC with a bad LIMIT and with no
+;          TABLE/QUERY is refused before anything is written
+;   OCL_T5 no table is left by any refusal
+;
+; Disposable files in dbf/sandbox/odbcclient, removed with ERASE DIR at both
+; ends. Mints no catalog row.
+; ============================================================
+
+SET ECHO OFF
+STOP_ON_ERROR OFF
+
+WORKSPACE CLOSE ALL
+CLOSE ALL
+ERASE DIR dbf/sandbox/odbcclient CONFIRM
+SET PATH DBF dbf/sandbox/odbcclient
+SET PATH INDEXES indexes/sandbox
+SET PATH LMDB lmdb/sandbox
+
+FORMULA "ODBC-CLIENT-REGRESSION-BEGIN"
+
+FORMULA "OCL-T1-BEGIN"
+ODBC USAGE
+IMPORTSQL USAGE
+FORMULA "OCL-T1-END"
+
+SET PATH TMP dbf/sandbox/odbcclient
+DDL CREATE DBF X64 OCLT.dbf FROM json_rows.schema.json OVERWRITE
+SET PATH TMP tmp
+USE OCLT
+FORMULA "OCL-T2-BEGIN"
+IMPORTSQL FILE nosuchconn TO OCLT FORMAT ODBC TABLE customers
+FORMULA "OCL-T2-END"
+? "OCL_T3_no_rows_written:" + (RECCOUNT() = 0)
+CLOSE ALL
+
+SET PATH TMP dbf/sandbox/odbcclient
+FORMULA "OCL-T4-BEGIN"
+DDL CREATE DBF X64 OCLBAD1.dbf FROM json_rows.schema.json SEED ODBC nosuchconn TABLE customers
+DDL CREATE DBF X64 OCLBAD2.dbf FROM json_rows.schema.json SEED ODBC nosuchconn LIMIT many TABLE customers
+DDL CREATE DBF X64 OCLBAD3.dbf FROM json_rows.schema.json SEED ODBC nosuchconn customers
+DDL CREATE DBF X64 OCLBAD4.dbf FROM json_rows.schema.json SEED ODBC nosuchconn LIMIT 5 QUERY SELECT * FROM customers
+FORMULA "OCL-T4-END"
+SET PATH TMP tmp
+
+? "OCL_T5_refused_left_nothing:" + (.NOT. FILE("dbf/sandbox/odbcclient/OCLBAD1.dbf") .AND. .NOT. FILE("dbf/sandbox/odbcclient/OCLBAD2.dbf") .AND. .NOT. FILE("dbf/sandbox/odbcclient/OCLBAD3.dbf") .AND. .NOT. FILE("dbf/sandbox/odbcclient/OCLBAD4.dbf"))
+
+FORMULA "ODBC-CLIENT-REGRESSION-END"
+
+WORKSPACE CLOSE ALL
+CLOSE ALL
+ERASE DIR dbf/sandbox/odbcclient CONFIRM
+SET PATH DBF workspaces
+SET PATH INDEXES indexes
+SET PATH LMDB lmdb

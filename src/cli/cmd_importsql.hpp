@@ -9,7 +9,11 @@
 
 #pragma once
 
+#include <optional>
 #include <sstream>
+#include <string>
+#include <utility>
+#include <vector>
 
 namespace xbase
 {
@@ -21,3 +25,34 @@ void cmd_IMPORTSQL(xbase::DbArea& area, std::istringstream& iss);
 // "IMPORT: OK" (AIF-206; read by DDL CREATE ... SEED CSV).
 bool importsql_last_file_ok();
 void cmd_EXPORTSQL(xbase::DbArea& area, std::istringstream& iss);
+
+// EXTERNAL ROW SOURCES (AIF-205 C1, ODBC client lane, 2026-12-16 PT). A
+// component that is not always built (the ODBC command lives in the EXTERNAL
+// component) plugs a row reader into IMPORTSQL FILE ... FORMAT <NAME> instead
+// of writing rows itself, so its rows go through the one writer: pass one,
+// per-value typing, the primary-key policy, all-or-nothing, memo and index
+// upkeep (ruling OC-b: "land like IMPORTSQL, never a second writer").
+//   IMPORTSQL FILE <source> TO <table> FORMAT <NAME> <spec ...>
+// <spec> is the rest of the line after the format name (FORMAT must be the
+// last option). Columns map to fields by name, exactly as FORMAT SQLITE does;
+// a column that matches no field is refused; NULL into a field not declared
+// NULL is stored blank and counted (ruling S-c).
+namespace importsql_ext
+{
+    struct Rows
+    {
+        std::vector<std::string> columns;
+        std::vector<std::vector<std::optional<std::string>>> rows;   // nullopt = NULL
+    };
+    // Returns false with `error` set to refuse the whole import.
+    using Reader = bool (*)(const std::string& source, const std::string& spec,
+                            Rows& out, std::string& error);
+    // What the source is, for provenance (<T>.load.json source{} under DDL
+    // CREATE ... SEED). Never a secret: the ODBC describer masks passwords.
+    using Describer = std::vector<std::pair<std::string, std::string>> (*)(const std::string& source);
+    void register_format(const std::string& name, Reader reader, Describer describer = nullptr);
+    bool format_registered(const std::string& name);
+    // Empty when the format has no describer or is not registered.
+    std::vector<std::pair<std::string, std::string>> describe_source(const std::string& name,
+                                                                     const std::string& source);
+}
