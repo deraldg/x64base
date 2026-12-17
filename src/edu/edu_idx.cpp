@@ -31,6 +31,9 @@
 //   default, derives each entry's key through xindex/sort_key.hpp, the same
 //   ordering rules CNX uses; TEXT keeps the raw stored text for the lesson.
 //   The KEYS TYPED|TEXT syntax itself is documented in cmd_idx.cpp.
+//   Sort algorithms (IDX ... SORT <algo>): STD, BUBBLE, STABLE (also STABLESORT,
+//   STABLE_SORT) and BPTREE (also BPLUSTREE, B+TREE; ORDER <n> applies to BPTREE
+//   only). The table lives here; the syntax is documented in cmd_idx.cpp.
 //
 // risk:
 //   mutates_table_data: no

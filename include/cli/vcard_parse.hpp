@@ -1,3 +1,12 @@
+// @dottalk.file v1
+// subsystem: cli
+// layer: helper
+// owns: vCard reader
+// project: project.x64base.runtime
+// lane: AIF-206
+// owner: member.derald
+// status: supported
+
 // cli/vcard_parse.hpp -- vCard reading shared by IMPORTSQL FILE ... FORMAT
 // VCARD|VCARDPROP and DDL SEED VCARD|VCARDPROP (AIF-206 M5, owner-approved
 // plan with rulings V-a..V-h, 2026-12-16 PT). EXPORT ... VCARD (step V2)
