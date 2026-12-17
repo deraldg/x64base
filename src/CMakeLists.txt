@@ -155,6 +155,7 @@ set(_EXCLUDE_DIRS
   "${CMAKE_CURRENT_SOURCE_DIR}/build"     # exclude src in src/build
   "${CMAKE_CURRENT_SOURCE_DIR}/common"
   "${CMAKE_CURRENT_SOURCE_DIR}/session"     # x64base_session (AIF-203 L1): ODBC driver + x64base_sqld only, built by cmake/X64baseSession.cmake
+  "${CMAKE_CURRENT_SOURCE_DIR}/sqld"        # x64base_sqld (AIF-196 J1): its own executable (root CMakeLists DOTTALK_BUILD_SQLD); has its own main()
   "${CMAKE_CURRENT_SOURCE_DIR}/AIPortal"  # AI session collection point (AI_README) — never compiled; candidate source drafts keep native filenames, no .txt renaming needed
 )
 
