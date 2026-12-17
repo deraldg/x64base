@@ -27,7 +27,9 @@
 ;          joined, custom tags kept, pointers kept
 ;   GD-T7  block: SEED GEDINDI
 ;   GD_T8..T9 markers: person columns (GIVN/SURN win, slashes, dates)
-;   GD-T10 block: SEED GEDFAM with one dangling pointer counted
+;   GD-T10 block: SEED GEDFAM with one dangling pointer counted; EMIT
+;          SIDECARS copies the schema's 2 relations into GDF.ddl.json
+;          (was always [], 2026-12-16 PT)
 ;   GD_T11..T17 markers: families, child order, UTF-8 BOM + LF + @@,
 ;          7.0 SNOTE / @@ / extension tag, @VOID@, UTF-16, zero rows
 ;   GD-T18 block: eleven refusals, line named
@@ -90,7 +92,7 @@ CLOSE ALL
 
 SET PATH TMP dbf/sandbox/gedimport
 FORMULA "GD-T10-BEGIN"
-DDL CREATE DBF X64 GDF.dbf FROM gedcom_fam.schema.json OVERWRITE SEED GEDFAM gedcom_rows/family_551_utf8.ged
+DDL CREATE DBF X64 GDF.dbf FROM gedcom_fam.schema.json OVERWRITE SEED GEDFAM gedcom_rows/family_551_utf8.ged EMIT SIDECARS
 FORMULA "GD-T10-END"
 SET PATH TMP tmp
 

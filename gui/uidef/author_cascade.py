@@ -32,38 +32,39 @@ it should show the line items of that order ... et al"):
   Open orders   view CASCADE_v_Open_Sales_Orders
   AR aging      view CASCADE_v_AR_Aging
 """
-import os, re, sys
+import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import uidef
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-# Cascade's declared foreign keys. The x64 DDL JSON carries "relations": []
-# for every table (measured 2026-12-16), so the declaration that exists is the
-# original SQLite schema the x64 tables were converted from.
-SCHEMA_SQL = os.path.join(HERE, '..', '..', 'dottalkpp', 'data', 'systems',
-                          'cascade_erp', 'sqlite', 'schema.sql')
+# Cascade's declared relations, from its own DDL schema (schema_json_v1
+# "relations": parent_table / child_table / on[{parent, child}]) -- the files
+# DDL CREATE built the tables from. Round 2 read the SQLite schema instead,
+# because the emitted .ddl.json sidecars carry "relations": [] (a DDL EMIT
+# SIDECARS defect, fixed separately); the schema copies always had them.
+META_DIR = os.path.join(HERE, '..', '..', 'dottalkpp', 'data', 'systems',
+                        'cascade_erp', 'meta')
 
 TABLES = ['Customers', 'Sales_Orders', 'SO_Lines', 'Items', 'AR_Invoices',
           'v_Open_Sales_Orders', 'v_AR_Aging']
 
 
-def declared_relations(tables, path=SCHEMA_SQL):
-    """(parent, child, field) for every `Col ... REFERENCES Parent(Col)` in the
-    schema where both tables are in this document and the column has the same
-    name on both sides (the only shape a SOURCE Relation line can say)."""
-    out, child = [], None
-    with open(path, encoding='utf-8') as fh:
-        for line in fh:
-            m = re.match(r'\s*CREATE TABLE\s+(\w+)', line, re.I)
-            if m:
-                child = m.group(1)
+def declared_relations(tables, meta_dir=META_DIR):
+    """(parent, child, field) for every declared single-column relation where
+    both tables are in this document and the column has the same name on
+    both sides (the only shape a SOURCE Relation line can say)."""
+    import glob, json
+    out = []
+    for f in sorted(glob.glob(os.path.join(meta_dir, 'CASCADE_*.schema.copy.json'))):
+        with open(f, encoding='utf-8') as fh:
+            rels = json.load(fh).get('relations') or []
+        for r in rels:
+            parent, child, on = r.get('parent_table'), r.get('child_table'), r.get('on') or []
+            if len(on) != 1 or parent not in tables or child not in tables or parent == child:
                 continue
-            m = re.match(r'\s*(\w+)\s+\w+.*REFERENCES\s+(\w+)\s*\(\s*(\w+)\s*\)', line, re.I)
-            if m and child:
-                col, parent, pcol = m.groups()
-                if (col.lower() == pcol.lower() and parent in tables and child in tables
-                        and parent != child):
-                    out.append((parent, child, col))
+            pc, cc = on[0].get('parent', ''), on[0].get('child', '')
+            if pc and pc.lower() == cc.lower():
+                out.append((parent, child, cc))
     return out
 
 
@@ -99,9 +100,10 @@ def main(stem):
     # Customers: the list. (A one-record `detail` is a placeholder in the stream
     # generator today, so the rough-out leaves it out.)
     obj('P1', 'PS', 'page', 1, flow='column', pairs=[('Caption', '"Customers"')])
-    # Editable (owner go 2026-12-16): one table shown whole, so the generator's
-    # --edit mode wires the Workbench staged-edit path. Without --edit it stays
-    # read-only and says so.
+    # Editable (owner go 2026-12-16; Orders and Items too, "keep going"
+    # 2026-12-16): one table shown whole, so the generator's --edit mode wires
+    # the Workbench staged-edit path. Without --edit it stays read-only and
+    # says so.
     obj('G11', 'P1', 'grid', 1,
         binding='cascade_customers.*',
         pairs=[('Caption', '"Customers"'), ('RowLimit', '50'), ('Order', '"physical"'),
@@ -119,22 +121,24 @@ def main(stem):
     obj('P2', 'PS', 'page', 2, flow='column', pairs=[('Caption', '"Sales orders"')])
     obj('G21', 'P2', 'grid', 1,
         binding='cascade_sales_orders.*',
-        pairs=[('Caption', '"Orders"'), ('RowLimit', '50'), ('Order', '"physical"'), ro,
+        pairs=[('Caption', '"Orders"'), ('RowLimit', '50'), ('Order', '"physical"'),
+               ('ReadOnly', '.F.'),
                ('Weight', '1'), ('Fill', '.T.')])
     obj('G22', 'P2', 'grid', 2,
         binding='cascade_so_lines.*',
         pairs=[('Caption', '"Order lines"'), ('RowLimit', '50'), ('Order', '"physical"'), ro,
                ('Weight', '1'), ('Fill', '.T.')])
 
-    # Items: the item master.
     obj('G23', 'P2', 'grid', 3, binding='cascade_ar_invoices.*',
         pairs=[('Caption', '"Invoices for the order"'), ('RowLimit', '50'), ('Order', '"physical"'), ro,
                ('Weight', '1'), ('Fill', '.T.')])
 
+    # Items: the item master.
     obj('P3', 'PS', 'page', 3, flow='column', pairs=[('Caption', '"Items"')])
     obj('G31', 'P3', 'grid', 1,
         binding='cascade_items.*',
-        pairs=[('Caption', '"Items"'), ('RowLimit', '100'), ('Order', '"physical"'), ro,
+        pairs=[('Caption', '"Items"'), ('RowLimit', '100'), ('Order', '"physical"'),
+               ('ReadOnly', '.F.'),
                ('Weight', '1'), ('Fill', '.T.')])
 
     # The two views.

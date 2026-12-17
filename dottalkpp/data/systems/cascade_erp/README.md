@@ -38,11 +38,16 @@ Measured on Linux (g++, wx 3.2). Not yet run on Windows: with MSVC the exe shoul
 land in `build-casc\Release`, and the root is set with
 `$env:UIDEF_DBF_ROOT = 'systems\cascade_erp\dbf'`.
 
-Editing (owner go 2026-12-16): the Customers grid is editable in the ROOT build,
+Editing (owner go 2026-12-16): the Customers, Orders (Sales orders tab) and Items
+grids are editable in the ROOT build,
 target `cascade_app` (the same document generated with `uidef_wx.py --edit`, linked
 to the Workbench's staged-edit code). Double-click a cell (or F2) to stage a value;
 **Commit edits** and **Roll back** are the engine's COMMIT / ROLLBACK. The standalone
-`uidef_wx_demo` build stays read-only and says so. Run it against a COPY, because
+`uidef_wx_demo` build stays read-only and says so. The drill-down links between
+grids come from the relations Cascade's own DDL schemas declare
+(`meta/CASCADE_*.schema.copy.json`). Editing a key field (an id that other
+tables point at) is not refused yet; the app does not attach indexes, and COMMIT
+does not update an index that is not attached. Run it against a COPY, because
 Cascade is also the ODBC and SQLite comparison data:
 
     cmake -S . -B build-wb -DDOTTALK_BUILD_UIDEF_WORKBENCH=ON

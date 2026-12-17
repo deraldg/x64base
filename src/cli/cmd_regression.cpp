@@ -8694,8 +8694,9 @@ bool validate_gedcom_import(const std::string& transcript)
         "IMPORT: OK",
         "seeded_rows = 3"
     }};
-    static constexpr std::array<const char*, 5> kT10 = {{
+    static constexpr std::array<const char*, 6> kT10 = {{
         "GEDCOM pointers to records not in the file: 1 (kept; ruling D-e)",
+        "relations = 2 (copied into GDF.ddl.json)",
         "IMPORT: OK",
         "seeded_rows = 1",
         "source_bytes = 505",
