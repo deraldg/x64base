@@ -1,5 +1,8 @@
 import { homeCards } from "@/lib/home-cards";
 
+/** One menu entry per home card (derived; see lib/home-cards.ts). */
+export const newInX64baseNav: NavItem[] = homeCards.map((c) => ({ label: c.menu_label, href: c.href }));
+
 export type NavItem = { label: string; href: string };
 
 /**
@@ -43,9 +46,6 @@ export const primaryNav: NavItem[] = [
 ];
 
 export const moreNav: NavItem[] = [
-  // New in x64base: one entry per home card, DERIVED from public/artifacts/home-cards-v1.json
-  // (lib/home-cards.ts), each opening its developer-manual chapter. Not typed here.
-  ...homeCards.map((c) => ({ label: c.menu_label, href: c.href })),
   { label: "Schemas", href: "/schemas" },
   // ECO: the ecoschema drill-down map. This artifact is GENERATED, not static
   // -- tools/fullstack_docs/ecoschema_map.py in the x64base tree emits it from
@@ -119,7 +119,12 @@ export const moreNav: NavItem[] = [
   // wants. APPENDED for the same reason as Workspaces; the More menu is a
   // dropdown, so this does not change the measured width of primaryNav. It
   // traces through the page's section-matrix rows (website_trace_check.py).
-  { label: "Glossary", href: "/docs/dev/coined-vocabulary-index" }
+  { label: "Glossary", href: "/docs/dev/coined-vocabulary-index" },
+  // New in x64base: one entry per home card, DERIVED from public/artifacts/home-cards-v1.json
+  // (lib/home-cards.ts), each opening its developer-manual chapter. Not typed here.
+  // They go LAST: topNav below picks moreNav items by index, so an entry put
+  // in front would shift every one of them (measured on the first draft, 2026-12-17).
+  ...newInX64baseNav
 ];
 
 /**
@@ -162,5 +167,6 @@ export const topNav: NavItem[] = [
   // pages rather than site sections, and a reader who wants one usually wants
   // the other. Everything after it keeps its previous relative order.
   moreNav[6], moreNav[7], moreNav[8],
-  moreNav[5], primaryNav[6]
+  moreNav[5], primaryNav[6],
+  ...newInX64baseNav
 ];
