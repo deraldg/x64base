@@ -1,3 +1,14 @@
+# @dottalk.file v1
+# subsystem: tools
+# layer: tool
+# owns: rebuilds files from a flatten_sources.ps1 dump (// --- File: <path> --- markers);
+#       WRITES the files it finds
+# project: project.x64base.runtime
+# lane:
+# owner: member.derald
+# status: experimental
+# entry: .\unflatten_sources.ps1 -FlatFile flattened_sources.txt
+# invoked_by: manual
 <#
 .SYNOPSIS
   Reconstructs original source files from a flattened source dump.

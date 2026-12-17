@@ -1,3 +1,15 @@
+# @dottalk.file v1
+# subsystem: build
+# layer: build
+# owns: configure and build EVERY target (cmake --build build, no --target), then validate
+#       HELP with CMDHELPCHK; produces the targets build.ps1 skips (metacollect, cost
+#       probes, memo_zoo)
+# project: project.x64base.runtime
+# lane:
+# owner: member.derald
+# status: candidate
+# entry: .\build_help.ps1
+# invoked_by: manual
 # build_help.ps1 -- configure, build EVERY target, then validate HELP against the registry.
 #
 # WHAT LINE 3 USED TO BE, and why it is gone. It read

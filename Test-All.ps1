@@ -1,3 +1,16 @@
+# @dottalk.file v1
+# subsystem: test
+# layer: harness
+# owns: golden-file CLI harness: runs tests scripts through dottalkpp, normalizes the output
+#       and diffs it against results\golden. Defaults are stale (build\Release\dottalkpp.exe
+#       and a root data\ folder do not exist); tools/gates/run_gates.py names it
+# project: project.x64base.runtime
+# lane:
+# owner: member.derald
+# status: review-needed
+# entry: .\Test-All.ps1 -Exe build\src\Release\dottalkpp.exe -DataDir dottalkpp\data
+# invoked_by: manual
+# x64de: review-needed by x64de step 1 (DQ-0064): owner decides keep, fix or retire.
 param(
   [string]$Exe        = "build\Release\dottalkpp.exe",
   [string]$TestsDir   = "tests",

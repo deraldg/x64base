@@ -1,3 +1,15 @@
+# @dottalk.file v1
+# subsystem: test
+# layer: harness
+# owns: runs .dt scripts and diffs results; its defaults (..\build, ..\data) assume it lives
+#       in a subfolder, so they are wrong from the root
+# project: project.x64base.runtime
+# lane:
+# owner: member.derald
+# status: review-needed
+# entry: .\run_tests.ps1 -Exe <dottalkpp.exe> -DataDir dottalkpp\data -TestsDir tests
+# invoked_by: manual
+# x64de: review-needed by x64de step 1 (DQ-0064): owner decides keep, fix or retire.
 param(
   # path to exe (default to build\Release)
   [string]$Exe = (Join-Path $PSScriptRoot '..\build\Release\dottalkpp.exe'),

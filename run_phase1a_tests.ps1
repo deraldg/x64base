@@ -1,3 +1,14 @@
+# @dottalk.file v1
+# subsystem: test
+# layer: harness
+# owns: 2025 Phase 1A test runner (configure, build, run)
+# project: project.x64base.runtime
+# lane:
+# owner: member.derald
+# status: review-needed
+# entry: .\run_phase1a_tests.ps1 [-Config Release]
+# invoked_by: manual
+# x64de: review-needed by x64de step 1 (DQ-0064): owner decides keep, fix or retire.
 \
 Param(
   [string]$Config = "Release",

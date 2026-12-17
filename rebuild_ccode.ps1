@@ -1,3 +1,15 @@
+# @dottalk.file v1
+# subsystem: build
+# layer: build
+# owns: older Release/Debug rebuild of dottalkpp (VS 2022 generator, optional -Clean);
+#       overlaps build.ps1 and tools/rebuild_ccode.ps1
+# project: project.x64base.runtime
+# lane:
+# owner: member.derald
+# status: review-needed
+# entry: .\rebuild_ccode.ps1 [-Config Release] [-Clean]
+# invoked_by: manual
+# x64de: review-needed by x64de step 1 (DQ-0064): owner decides keep, fix or retire.
 param(
   [ValidateSet('Debug','Release')]
   [string]$Config = 'Release',

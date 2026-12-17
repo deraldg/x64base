@@ -1,3 +1,14 @@
+# @dottalk.file v1
+# subsystem: pycrud
+# layer: launcher
+# owns: starts the pycrud GUI and its pydottalk_api from pycrud\.venv; -Setup builds the
+#       venv
+# project: project.pycrud
+# lane:
+# owner: member.derald
+# status: candidate
+# entry: .\run-pycrud.ps1 [-Setup] [-NoApi] [-Port 8000]
+# invoked_by: launcher
 param(
     [switch]$NoApi,
     [switch]$Setup,

@@ -1,6 +1,6 @@
 # x64base development environment (x64de; first called DevTalk) -- scoping (DQ-0064)
 
-    Status   : Rounds 1 + 2 answered by Grok; owner rulings R-a..R-f pending on round 2. No code.
+    Status   : RULED 2026-12-17 PT (round 2 plan approved); building as DQ-0066..DQ-0068.
     Answer   : member.ai.grok.xai, 2026-12-17 PT, read at development 6743ad9b0
                (verbatim copy: docs/agents/outside/member.ai.grok.xai/2026-12-17_devtalk-scoping.md)
     Brief    : docs/maintenance/DEVTALK_SCOPING_BRIEF_V1.md
@@ -204,3 +204,25 @@ Claude's review, measured at development 4b416fe (2026-12-17 PT):
    builds every test exe (minutes).
 6. Front door name: `x64de.ps1` at the root next to `datarun.ps1` fits the
    owner's "scripts I run live at the root" rule.
+
+## Owner rulings on round 2 (2026-12-17 2:50 PM PT, member.derald)
+
+Card "Approve the x64de plan as Grok recommends, with my corrections?" --
+owner chose **"Approve plan, start step 1"**. So R-a..R-f stand as Grok
+recommended in round 2, with the corrections in Claude's round-2 review:
+
+| Ruling | Decision |
+|---|---|
+| R-a placement | project-wide umbrella, not a campus building |
+| R-b campus | no campus building (an outward link only if wanted later); `building.ai_assisted_development_lab` not reused |
+| R-c website | one `/docs/dev/` x64de index page under Developer Resources; no home-page product card; owner review in dev first |
+| R-d DQ-0039 | absorbed into the x64de index page (DQ-0068) |
+| R-e name | "x64base development environment", short id `x64de` |
+| R-f nature | stable process framework: front door + registry + manual chapter; not a RAD IDE |
+| registry (Claude correction) | scripts = their `@dottalk.file` banners (-> SYSSCRIPT); processes = `coordination/X64DE_PROCESSES.csv`; no separate script CSV |
+
+Build steps (dev queue): DQ-0066 step 1 (banners on every root script,
+process table, gate `tools/x64de/check_x64de.py` in `tools/gates/run_gates.py`),
+DQ-0067 step 2 (front door `.\x64de.ps1`), DQ-0068 step 3 (manual chapter +
+site page). Step 1 marks 11 root scripts `retired` and 9 `review-needed`; each
+banner says why, and the owner decides keep, fix or retire for the 9.
