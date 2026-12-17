@@ -379,6 +379,10 @@ def generate(path, title=None, dispatch=False, stream=False, edit=False):
                         % (ind, v, cstr(cap or title or 'UIDEF'),
                            org.get('origin_width', '620'),
                            str(int(float(org.get('origin_height', 420))) + 40)))
+            if stream:
+                # The host dresses the window (owner 2026-12-17, "add our icon"):
+                # the root build sets the house x64base icon, as the Workbench does.
+                body.append('%suidef_host_frame(%s);' % (ind, v))
             if stream_relations and not made_rels:
                 made_rels.append(1)
                 # R72. This was four inline relations_api calls, emitted per
@@ -1006,6 +1010,8 @@ def generate(path, title=None, dispatch=False, stream=False, edit=False):
             'extern "C" xbase::XBaseEngine* shell_engine();',
             '// The host\'s exit half (wx_host.cpp): CLOSE ALL + SHUTDOWN.',
             'extern "C" void uidef_host_shutdown();',
+            '// The host\'s window half (wx_host.cpp): house icon on the frame.',
+            'extern "C" void uidef_host_frame(wxFrame* frame);',
             '',
             'std::vector<std::unique_ptr<dottalk::DbTupleStream>> g_streams;',
             '// Which engine column each grid column shows (from the first row).',
