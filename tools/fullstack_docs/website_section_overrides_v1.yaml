@@ -75,6 +75,9 @@ pages:
     stale_trigger: "a change to docs/maintenance/lanes/full_stack_documentation/WEBSITE_SECTION_MATRIX_V1.md"
   docs/dev/third-party-acknowledgements:
     source_of_record: "vcpkg.json; docs/ai-friendly/GNUCOBOL_ACKNOWLEDGEMENT_AND_TOOLCHAIN_V1.md"   # lane/source owning the subject
+  docs/dev/x64de:
+    source_of_record: "docs/manuals/developer/dev/dev-52-x64base-development-environment.md; coordination/X64DE_PROCESSES.csv; x64de.ps1; tools/x64de/check_x64de.py"   # derived from DEV-52 (owner approved the page 2026-12-17 PT)
+    stale_trigger: "a change to docs/manuals/developer/dev/dev-52-x64base-development-environment.md; coordination/X64DE_PROCESSES.csv; x64de.ps1; tools/x64de/check_x64de.py"
   docs/dottalk/curriculum:
     source_of_record: "labtalk/lessons/README.md; labtalk/registries/lessons.yaml"   # owner accepted 2026-12-07, may revise
     stale_trigger: "a change to labtalk/lessons/README.md; labtalk/registries/lessons.yaml"

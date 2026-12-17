@@ -222,6 +222,7 @@ classes:
       - docs/dev/selfdoc-website-publication
       - docs/dev/site-improvement-plan
       - docs/dev/third-party-acknowledgements
+      - docs/dev/x64de
       - docs/dev/coined-vocabulary
       - docs/dottalk/curriculum
       - docs/dottalk/examples
