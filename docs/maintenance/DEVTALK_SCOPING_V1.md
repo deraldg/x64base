@@ -1,6 +1,6 @@
-# DevTalk scoping (DQ-0064) -- Grok's answer + Claude's review
+# x64base development environment (x64de; first called DevTalk) -- scoping (DQ-0064)
 
-    Status   : SCOPING ANSWER, owner rulings R-a..R-f PENDING. No code.
+    Status   : Round 1 answered; owner renamed + reframed 2026-12-17 PT; round 2 with Grok. No code.
     Answer   : member.ai.grok.xai, 2026-12-17 PT, read at development 6743ad9b0
                (verbatim copy: docs/agents/outside/member.ai.grok.xai/2026-12-17_devtalk-scoping.md)
     Brief    : docs/maintenance/DEVTALK_SCOPING_BRIEF_V1.md
@@ -98,3 +98,65 @@ R-f (documentation hub, not an IDE). Checked against the tree:
 Suggested first step after the rulings: Q9 items 1 + 3 together (one
 `/docs/dev/devtalk` index page fed from `ANCHOR-COORDINATION`), owner review in
 dev before any publish.
+
+## Owner rulings (2026-12-17 PT, member.derald, in the Claude project)
+
+Owner's words (quoted): "i do see devtalk as the development environment,
+maybe devtalk is to cutesy. lets just call it the x64base development
+environment as a catchall, like the website." -- "x64de? it should understand
+fullsstack process, how to submit and queue pr , which scripts to run etc" --
+"You and I know all of this together, if either one of is missing the work
+suffers.. a good development environment diminishes those problems" -- "I do
+not mean IDE in the context of rapid development for applications, maybe we
+will evolve that someday but it is not on our radar at the moment" -- "i want
+a more stable framework".
+
+| Ruling | Outcome |
+|---|---|
+| R-e name | CHANGED. Name = **x64base development environment** (catch-all, like the website). Short id `x64de` proposed by the owner; working short name until he confirms. "DevTalk" retired. |
+| R-f tool vs docs | CHANGED. Not docs-only and not a RAD IDE. A **stable framework** that knows the process: the full-stack documentation process, how to submit and queue a PR, which scripts to run and when. Goal: the project's working knowledge must not live only in the owner's head or only in an AI session. RAD IDE = maybe someday, not on the radar. |
+| R-a placement | Not ruled separately. "Catch-all, like the website" reads as a project-wide umbrella, not a LabTalk building; round 2 confirms. |
+| R-b, R-c, R-d | Not ruled yet; carried into round 2. |
+
+## Round 2 brief for Grok (no deadline, scoping only, no code)
+
+Redo the scoping for **x64de, the x64base development environment**, under
+the rulings above. Read the brief (`DEVTALK_SCOPING_BRIEF_V1.md`) and this
+document first.
+
+Measured 2026-12-17 at development 6743ad9b0 (the problem in numbers):
+57 `*.ps1` scripts sit at the repo root (`ls *.ps1`), with no single list of
+which are current, which are retired, and which order they run in; the
+LabTalk Portal launcher (`labtalk/registries/portal.yaml`, section
+`portal.launchers`) lists some of them.
+
+Prior art the framework must build on, not replace:
+- Queues and landing: `Dev-Queue.ps1` / `tools/git/dev_queue.py`
+  (`coordination/DEV_QUEUE.csv`), `PR-Queue.ps1` / `tools/git/pr_queue.py`,
+  `tools/git/New-LanePR.ps1`, `Sync-Development.ps1`, `Sync-SetAside.ps1`,
+  the conch (`AI_PORTAL.md`, "The Conch").
+- Full-stack documentation: `tools/fullstack_docs/run_fullstack_docs.py`
+  (named, re-runnable stages), `docs/maintenance/lanes/full_stack_documentation/`.
+- Checks and schedules: `tools/staging/prepush_gate.py`, `tools/passes/`
+  (Pass Runner), `tools/recipes/run_recipe.py`.
+- Starting things: `datarun.ps1`, `build.ps1`, `start-ai.ps1`,
+  `launch_portal.ps1` + `portal.yaml`.
+- Knowledge: `docs/maintenance/COORDINATION_WORKFLOW_V1.md`, the dev chapters,
+  `labtalk/ai_portal/recall.py` (AI-side "which files for this task").
+
+Questions:
+- Q1. What does "understands the process" mean concretely: one front-door
+  command (for example `.\x64de.ps1 <verb>`) over the existing scripts, a
+  registry of processes and scripts (dogfooded as x64 tables or a CSV), the
+  developer-manual chapter, or all three? Show how each existing script maps in.
+- Q2. Which processes go in first (suggested: land a change by PR, full-stack
+  documentation run, sync after merge, build + check), and what each step's
+  command and proof of success is.
+- Q3. How it stays current (a gate or a scheduled pass that fails when a root
+  script is not registered, like `test_launcher_paths_tracked.py`).
+- Q4. Human-first and AI-optional: everything must work for a person alone;
+  AI reads the same registry, nothing AI-only.
+- Q5. Placement (R-a, R-b), website (R-c), DQ-0039 (R-d), and whether `x64de`
+  is a good short id (clashes, readability).
+- Q6. Gaps in build order with sizes, and a short list of rulings with
+  recommendations. Under about 12 KB, plain ASCII, cite paths.
