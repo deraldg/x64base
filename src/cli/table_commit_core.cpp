@@ -71,8 +71,11 @@ void cmd_REBUILD(xbase::DbArea& A, std::istringstream& args);
 // X64BASE_TEST_CRASH_HOOKS is defined -- the ODBC inspection harness's build
 // defines it; the CLI and the shipped driver do not, and there every call
 // below is an empty inline. X64BASE_ODBC_TEST_CRASH_AT names one point:
-//   prepare          after every member's P record, before the decision row
-//   decision         after the decision row, before any member applies
+//   prepare          before anything durable decides (a group: after every
+//                    member's P record, before the decision row; one member:
+//                    before its journal C marker)
+//   decision         after the decision is durable (a group: the decision row;
+//                    one member: the C marker), before any member applies
 //   apply-1          after the first record of the first member is applied
 //   fail-index-save  not a crash: the index save after the apply fails, so
 //                    a decided commit does not finish (s7.3 rule 3)
@@ -455,7 +458,8 @@ static bool apply_one_recno(xbase::DbArea& A, const Agg& agg, bool talk,
         if (rn > A.recCount64() || !A.gotoRec64(rn) || !A.readCurrent()) return false;
     }
 
-    // Lock at commit time (per-record). If you later add table locks, this is where it goes.
+    // Lock at commit time (per-record), unless this process holds the table lock
+    // (insert commit or an outer FLOCK), which already excludes every other owner.
     std::string lock_err;
     RecordLockGuard rec_lock(A, rn, &lock_err, table_lock_held);
     if (!rec_lock.ok()) {

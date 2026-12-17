@@ -63,8 +63,8 @@ after all it is our tool, our app."*
 ## Locking is INHERITED, and must not be re-added
 
 Measured 2026-08-17: `pydottalk` writes go through `xbase::DbArea`, and
-`src/xbase/dbarea.cpp:253` calls `xbase::locks::try_lock_record` before writing,
-releasing at line 275. The `.lock` sidecars are pid-stamped with stale-owner
+the `DbArea` write path in `src/xbase/dbarea.cpp` calls `xbase::locks::try_lock_record`
+before writing and `unlock_record` after (line numbers dropped 2026-12-17: they drift). The `.lock` sidecars are pid-stamped with stale-owner
 recovery (`xbase::locks`).
 
 So the binding is a well-behaved third participant in the same cooperative

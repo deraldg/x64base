@@ -1,9 +1,9 @@
 // @dottalk.file v1
 // subsystem: sqlite
 // layer: helper
-// owns: 
+// owns: SQLite adapter: text query calls (SQLITE, BIBLETALK, ERP), read-only and read-write opens, typed cells, bound statements, IMMEDIATE transactions, identifier quoting
 // project: project.x64base.runtime
-// lane: 
+// lane: AIF-206
 // owner: member.derald
 // status: supported
 

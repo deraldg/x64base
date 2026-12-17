@@ -1,35 +1,18 @@
 // @dottalk.file v1
 // subsystem: cli
-// layer: command
-// owns: 
+// layer: helper
+// owns: STRUCT helper translation unit (no command surface)
 // project: project.x64base.runtime
-// lane: 
+// lane: AIF-050
 // owner: member.derald
 // status: supported
 
-// @dottalk.usage v1
-// owner: DOT|STRUCT_BASIC_IMPL
-// command: STRUCT
-// category: structure-helper
-// status: implementation-shim
-// noargs: n/a
-// effect: none
-// mutates: none
-// usage-access: owned-by STRUCT
-// summary:
-//   Minimal translation unit reserved for future STRUCT helper code.
-//
-// usage:
-//   This file intentionally does not export cmd_STRUCT().
-//   STRUCT command behavior and usage are owned by the actual STRUCT command implementation.
-//
-// notes:
-//   Keeping this file minimal avoids duplicate cmd_STRUCT definitions.
-//   Future shared STRUCT helpers may live here without adding command dispatch.
-//
-// risk:
-//   mutates_table_data: no
-//
+// LAYER helper (full-stack run 3, 2026-12-17 PT): this file exports nothing and
+// is not a command surface, so it carries no @dottalk.usage block. It used to
+// declare one for STRUCT, and those lines ("Minimal translation unit reserved
+// for future STRUCT helper code") were published inside the real STRUCT HELP
+// topic beside src/cli/cmd_struct.cpp's own contract. Same ruling as the
+// PALETTE link stub (2026-12-16). STRUCT's contract lives in cmd_struct.cpp.
 
 // src/cli/cmd_struct_basic.cpp
 // Intentionally left minimal to avoid duplicate cmd_STRUCT() definition.
