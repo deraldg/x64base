@@ -106,6 +106,14 @@ public:
     // success (ODBC: SQLEndTran with nothing open is a no-op).
     sqlsel::StatementResult end_transaction(bool commit);
     bool read_write() const noexcept;
+    // Where this database's LMDB index envs live (<lmdb>/<table>.cdx.d). Empty =
+    // derived: <data root>/lmdb, the data root being the nearest folder at or above
+    // the database whose sys holds an engine SYS table. A database copied below
+    // another data root (the cascade_app copy) keeps its envs elsewhere, so the
+    // derived root would be someone else's envs; the caller names it (x64base_sqld
+    // sqld.json "lmdb"). Call before the first statement.
+    void set_lmdb_root(const std::filesystem::path& lmdb);
+    std::filesystem::path lmdb_root() const;
     // True when the data root is a UNC path or a remote drive (OW12; a fact,
     // no longer a refusal since WM-12).
     bool remote_root() const noexcept;
@@ -133,7 +141,7 @@ private:
     // not finish applying, mark every bound CNX for rebuild on its next open.
     void mark_indexes_after_partial_commit(const sqlsel::StatementResult& result);
     struct SysScope {
-        explicit SysScope(const std::filesystem::path& sys);
+        explicit SysScope(const std::filesystem::path& sys, const std::filesystem::path& lmdb = {});
         ~SysScope();
         SysScope(const SysScope&) = delete;
         SysScope& operator=(const SysScope&) = delete;
