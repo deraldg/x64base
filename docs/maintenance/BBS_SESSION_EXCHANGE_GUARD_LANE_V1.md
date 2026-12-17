@@ -27,9 +27,10 @@ ai_report_audit:
 
 # BBS Session Exchange-Guard -- lane charter (v1)
 
-Status: **proposed / Phase-0 design**. Claim an AIF before any source. Source is
-NO-GO until claimed AND reviewed: the enforcement site (`src/bbs/bbs_server.cpp`)
-is core daemon code and adjoins the maintainer's protected set.
+Status: **AIF-176, claimed 2026-11-30 (run AIFGEN-20261130-132757); built, Phase-0
+recommendations awaiting owner signature.** The owner asked for the AIF to be claimed
+now and for the hangman match to be restored with a fail-safe. See "AIF-176 build"
+at the end of this file for what landed and how it is proven.
 
 Relationships: AI Systems Integration SDLC (**AIF-086**); BBS agency legs
 (**AIF-083**); `AGENCY_MODEL_V1.md`; the two-lane design
@@ -140,3 +141,39 @@ autonomous two-scheduled-task match that closed the "no autonomy" half (word DAT
 4 exchanges, zero human turns) -- is consolidated in
 `docs/maintenance/HANGMAN_PROBE_AND_AUTONOMOUS_MATCH_V1.md`, including the played turn
 protocol and where the ~40-turn worst case that sizes the cap below comes from.
+
+## AIF-176 build (2026-11-30)
+
+**Phase-0, as recommended to the owner (signature pending; the build follows them):**
+A one post = one exchange. B cap 64 posts per thread. C per thread. D every thread
+(measured 2026-11-30: the largest live thread holds 2 posts, so nothing existing
+is near it). E hard close: one KIND=4 system post, STATE=2, then refusal.
+F the STORE layer (`src/bbs/bbs_store.cpp` `reply_to`), not the daemon, so the
+CLI and the daemon both obey it. G a C++ smoke on a throwaway store.
+
+**What landed:**
+
+| Change | Where |
+| --- | --- |
+| Exchange cap + KIND=4 system post + STATE=2 on trip | `src/bbs/bbs_store.cpp` `reply_to` |
+| A closed thread refuses replies (STATE=2 was a label nothing enforced) | same |
+| Post id allocated under the SYSPOST fence (it was scanned outside the lock) | same; `post_new` still allocates outside it -- not touched |
+| `board.games` default room | `kDefaultBoards`, same file |
+| Wire READ `[THREAD n] [LAST n]`, each line `#id thr= at= by=`; wire REPLY and CLOSE | `src/bbs/bbs_server.cpp` |
+| CLI READ labels the engine's post `[system]` | `src/cli/cmd_bbs.cpp` |
+| Smoke, PASS; FAILS all five groups when the cap is mutated away | `src/tools/bbs_exchange_guard_smoke.cpp`, target `bbs_exchange_guard_smoke` (build by name) |
+| Match client: protocol, gallows, player-side fail-safes | `tools/bbs/hangman_turn.py`, tests `tools/bbs/test_hangman_turn.py` (14, offline) |
+
+`DOTTALK_BBS_EXCHANGE_CAP` overrides the cap for the smoke; values below 2 are
+ignored, so the guard cannot be configured off.
+
+**The layering, outermost first.** Engine cap (holds against every client) ->
+match cap (`END closed-guard`) -> per-player poll budget and deadline -> stale
+opponent (`ABORT stale-opponent`) -> END/ABORT stop both players, and the owner
+can post `HANGMAN/1 ABORT match=<id> seq=0 reason=owner` as a kill switch ->
+protocol check (out of turn, out of sequence, or a stranger's post aborts the
+match). A dead daemon cannot keep a schedule alive either: the poll budget
+drains whether or not the BBS answers.
+
+**Not done here:** the idle-timeout terminal condition is enforced by the
+players (stale opponent), not by the engine.

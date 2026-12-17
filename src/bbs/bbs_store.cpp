@@ -40,6 +40,33 @@ std::string s_u64(std::uint64_t v) { return std::to_string(v); }
 std::string s_int(int v)           { return std::to_string(v); }
 std::uint64_t now_epoch()          { return static_cast<std::uint64_t>(std::time(nullptr)); }
 
+// AIF-176 exchange guard. One exchange = one post; the cap is per thread and applies to
+// every thread (owner Phase-0 A/C/D). DOTTALK_BBS_EXCHANGE_CAP overrides it for the smoke
+// test; values below 2 are ignored, so the guard cannot be configured off.
+constexpr std::uint64_t kDefaultExchangeCap = 64;
+constexpr int           kSystemPostKind     = 4;
+// AIF-176: SYSPOST.BODY is a fixed-width C field. A longer body used to be cut off
+// silently, which turned a hash in a game post into a different hash. Refuse instead.
+bool fits(const std::string& body, const std::string& subject, std::string& err) {
+    if (body.size() > schema::w::BODY) {
+        err = "bbs: body is " + std::to_string(body.size()) + " bytes; the limit is " + std::to_string(schema::w::BODY);
+        return false;
+    }
+    if (subject.size() > schema::w::SUBJ) {
+        err = "bbs: subject is " + std::to_string(subject.size()) + " bytes; the limit is " + std::to_string(schema::w::SUBJ);
+        return false;
+    }
+    return true;
+}
+
+std::uint64_t exchange_cap() {
+    if (const char* e = std::getenv("DOTTALK_BBS_EXCHANGE_CAP")) {
+        const unsigned long long v = std::strtoull(e, nullptr, 10);
+        if (v >= 2) return static_cast<std::uint64_t>(v);
+    }
+    return kDefaultExchangeCap;
+}
+
 // Row writer over a freshly appended record.
 struct RowW {
     xbase::DbArea& a; std::string& err; bool ok = true;
@@ -167,6 +194,7 @@ inline const DefaultBoard kDefaultBoards[] = {
     { "board.lounge",     "The Lounge",                  1, "bbs.post"  },  // Derald + AI partners
     { "board.guestbook",  "Guestbook (leave a message)", 2, "bbs.guest" },  // guests: leave-a-message only
     { "board.worklog",    "Agent worklog / handoffs",    2, "bbs.post"  },  // AIF-057: async pickup/dropoff
+    { "board.games",      "Agent matches (turn-based)",  1, "bbs.post"  },  // AIF-176: one thread per match
 };
 
 // True if a row with this BKEY already exists (idempotency guard for top-up).
@@ -285,6 +313,7 @@ bool read_board(const std::string& dir, const std::string& board_key,
 bool post_new(const std::string& dir, const std::string& board_key, const std::string& subject,
               const std::string& body, std::uint64_t author_id, int author_kind,
               std::uint64_t& new_post_id, std::string& err) {
+    if (!fits(body, subject, err)) return false;
     if (!ensure_bbs_tables(dir, err)) return false;
     if (board_key == "board.governance") { err = "bbs: board.governance is a read-only projection; use USER REQUEST"; return false; }
     const std::uint64_t bid = board_id_for(dir, board_key, err);
@@ -319,6 +348,7 @@ bool post_new(const std::string& dir, const std::string& board_key, const std::s
 
 bool reply_to(const std::string& dir, std::uint64_t post_id, const std::string& body,
               std::uint64_t author_id, int author_kind, std::uint64_t& new_post_id, std::string& err) {
+    if (!fits(body, std::string(), err)) return false;
     if (!ensure_bbs_tables(dir, err)) return false;
     // Resolve the parent post's board + thread.
     std::uint64_t bid = 0, tid = 0;
@@ -327,26 +357,63 @@ bool reply_to(const std::string& dir, std::uint64_t post_id, const std::string& 
       if (rec == 0) { a.close(); err = "bbs: no such post " + std::to_string(post_id); return false; }
       a.gotoRec64(rec); RowR r{a}; bid = r.u64("BOARDID"); tid = r.u64("THREADID"); a.close(); }
 
-    const std::uint64_t pid = next_id(dir, "SYSPOST", err); if (!err.empty()) return false;
+    // AIF-176 exchange guard, part 1: a closed thread takes no more posts. Before this,
+    // STATE=2 was a label that nothing enforced.
+    { xbase::DbArea a; if (!open_table(dir, "SYSTHREAD", a, err)) return false;
+      std::uint64_t rec = find_rec(a, "ID", tid);
+      const int state = rec ? (a.gotoRec64(rec), RowR{a}.i("STATE")) : 0;
+      a.close();
+      if (state == 2) { err = "bbs: thread " + std::to_string(tid) + " is closed"; return false; } }
+
+    // AIF-176 exchange guard, part 2: count, allocate and append under ONE table fence, so
+    // two writers can neither take the same post id (next_id used to scan outside the lock)
+    // nor both slip under the cap.
+    const std::uint64_t cap = exchange_cap();
     const std::uint64_t now = now_epoch();
+    std::uint64_t pid = 0;
+    bool trip = false, refused = false;
     { xbase::DbArea a; if (!open_table(dir, "SYSPOST", a, err)) return false;
       bool wrote = false;
       { TableLock lk(a, err);
-        if (lk) { (void)cli::fence::append_fenced(a); RowW w{a, err};
-          w.set("ID", s_u64(pid)); w.set("BOARDID", s_u64(bid)); w.set("THREADID", s_u64(tid));
-          w.set("AUTHORID", s_u64(author_id)); w.set("AUTHKIND", s_int(author_kind)); w.set("KIND", "1");
-          w.set("BODY", body); w.set("REFGRANT", "0"); w.set("RUNID", ""); w.set("POSTAT", s_u64(now)); w.set("STATUS", "0");
-          if (w.ok) { a.writeCurrent(); wrote = true; } } }
-      a.close(); if (!wrote) return false; }
+        if (lk) {
+          std::uint64_t mx = 0, in_thread = 0, n = a.recCount64();
+          for (std::uint64_t i = 1; i <= n; ++i) { if (!a.gotoRec64(i)) continue; RowR r{a};
+              mx = std::max(mx, r.u64("ID")); if (r.u64("THREADID") == tid) ++in_thread; }
+          if (in_thread >= cap) { refused = true; trip = true; }
+          else {
+            pid = mx + 1;
+            (void)cli::fence::append_fenced(a); RowW w{a, err};
+            w.set("ID", s_u64(pid)); w.set("BOARDID", s_u64(bid)); w.set("THREADID", s_u64(tid));
+            w.set("AUTHORID", s_u64(author_id)); w.set("AUTHKIND", s_int(author_kind)); w.set("KIND", "1");
+            w.set("BODY", body); w.set("REFGRANT", "0"); w.set("RUNID", ""); w.set("POSTAT", s_u64(now)); w.set("STATUS", "0");
+            if (w.ok) { a.writeCurrent(); wrote = true; }
+            if (wrote && in_thread + 1 >= cap) {
+              // The post that reaches the cap lands, then the engine says so on the thread
+              // itself: one attributed system post, KIND=4, author 0 (the engine).
+              trip = true;
+              (void)cli::fence::append_fenced(a); RowW g{a, err};
+              g.set("ID", s_u64(pid + 1)); g.set("BOARDID", s_u64(bid)); g.set("THREADID", s_u64(tid));
+              g.set("AUTHORID", "0"); g.set("AUTHKIND", "0"); g.set("KIND", s_int(kSystemPostKind));
+              g.set("BODY", "[exchange guard] thread " + s_u64(tid) + " reached its cap of " + s_u64(cap) +
+                            " posts and is closed by the engine (AIF-176)");
+              g.set("REFGRANT", "0"); g.set("RUNID", ""); g.set("POSTAT", s_u64(now)); g.set("STATUS", "0");
+              if (g.ok) a.writeCurrent();
+            }
+          } } }
+      a.close();
+      if (!refused && !wrote) return false; }
 
-    // Update thread LASTPOST (under the table lock as well).
+    // Thread bookkeeping: LASTPOST, and STATE=2 when the guard tripped.
     { xbase::DbArea a; if (!open_table(dir, "SYSTHREAD", a, err)) return false;
       { TableLock lk(a, err);
         if (lk) { std::uint64_t rec = find_rec(a, "ID", tid);
-          if (rec) { a.gotoRec64(rec); RowW w{a, err};
-                     int idx = fields::findFieldCI(a, "LASTPOST"); if (idx >= 0) a.set(idx + 1, s_u64(pid)); a.writeCurrent(); } } }
+          if (rec) { a.gotoRec64(rec);
+                     if (pid) { int idx = fields::findFieldCI(a, "LASTPOST"); if (idx >= 0) a.set(idx + 1, s_u64(trip ? pid + 1 : pid)); }
+                     if (trip) { int st = fields::findFieldCI(a, "STATE"); if (st >= 0) a.set(st + 1, "2"); }
+                     a.writeCurrent(); } } }
       a.close(); }
 
+    if (refused) { err = "bbs: thread " + s_u64(tid) + " reached its exchange cap (" + s_u64(cap) + "); closed"; return false; }
     new_post_id = pid;
     return true;
 }
