@@ -1,0 +1,4 @@
+# Display catalogs are generated from ../display/*.json by
+# scripts/cascade_erp_display.dts (tools/cascade_erp/generate_display.py).
+SYSDISPFLD.*
+SYSDISPDOM.*
