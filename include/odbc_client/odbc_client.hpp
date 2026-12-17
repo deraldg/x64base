@@ -107,6 +107,15 @@ struct LandType {
 LandType land_type(int sql_type, long long column_size, int decimal_digits,
                    const std::string& type_name);
 
+// A number as a driver sent it, made readable: ".5" -> "0.5", "-.25" -> "-0.25"
+// (our own x64base driver and some others leave out the leading zero). Any
+// other text is returned unchanged. Applied to numeric columns on fetch (C1).
+std::string tidy_number_text(const std::string& text);
+
+// True for the ODBC SQL type codes that hold numbers (DECIMAL, NUMERIC,
+// FLOAT, REAL, DOUBLE, the integers, BIT is NOT included).
+bool is_numeric_sql_type(int sql_type);
+
 // --- live: the driver manager ------------------------------------------------------
 
 // True when this build links an ODBC driver manager.
@@ -148,6 +157,12 @@ struct ColumnEntry {
     int nullable{2};
 };
 
+struct IndexEntry {
+    std::string name;
+    bool unique{false};
+    std::vector<std::string> columns;   // in key order
+};
+
 class Connection {
 public:
     Connection();
@@ -175,6 +190,20 @@ public:
     bool columns(const std::string& schema, const std::string& table,
                  std::vector<ColumnEntry>& out, std::string& err);
 
+    // SQLPrimaryKeys: the key columns in key order. A driver that does not
+    // support it gives an empty list and err set; callers treat that as
+    // "not reported", not as a failure (step C1).
+    bool primary_keys(const std::string& schema, const std::string& table,
+                      std::vector<std::string>& out, std::string& err);
+    // SQLStatistics (SQL_INDEX_ALL, SQL_QUICK): the table's indexes; the
+    // table-statistics row is skipped. Same "not reported" rule.
+    bool indexes(const std::string& schema, const std::string& table,
+                 std::vector<IndexEntry>& out, std::string& err);
+    // SQL_IDENTIFIER_QUOTE_CHAR applied to each dot-separated part
+    // ("dbo.Order Details" -> "dbo"."Order Details"); a driver that quotes
+    // nothing gets the name back as written. A part that already holds the
+    // quote character is refused (err set, returns "").
+    std::string quote_identifier(const std::string& name, std::string& err) const;
     // Runs a read-only statement (refused by read_only_statement() first).
     // Calls on_columns once, then on_row for up to max_rows rows; sets
     // truncated when more rows were waiting. max_rows 0 = no cap.

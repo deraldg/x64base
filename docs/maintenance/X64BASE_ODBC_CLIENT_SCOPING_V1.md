@@ -323,3 +323,78 @@ and loopback through the installed Windows x64base driver.
 
 Next: C1 = `ODBC SCHEMA` + `ODBC IMPORT ... TO` through the IMPORTSQL gate
 path, SYSODBCSRC/SYSODBCIMP, REGRESSION RUN ODBC_CLIENT.
+
+## 15. C1 as built (2026-12-16 PT, cloud; dev-queue item DQ-0009)
+
+Owner "go" 2026-12-16 PT. Proof: `labtalk/proofs/runs/20261216_aif205_c1_cloud.txt`;
+regression spec `ODBC_CLIENT` (`dottalkpp/data/scripts/odbc_client_regression.dts`,
+explicit-run).
+
+What was reused, not rebuilt (dogfooding, ruling OC-b "land like IMPORTSQL,
+never a second writer"):
+
+- **IMPORTSQL** takes rows from a plugged-in source: `importsql_ext`
+  (`src/cli/cmd_importsql.hpp`) lets a command register a format name with a
+  row reader and a describer. The ODBC command registers `FORMAT ODBC`. Rows
+  enter the same pass-one gates and the same bulk sink as CSV, JSON and
+  SQLite: per-value typing, the primary-key policy, all-or-nothing. A column
+  that matches no field is refused by name. NULL into a non-nullable field is
+  stored blank and counted (ruling S-c, as for SQLite).
+- **DDL CREATE ... SEED ODBC <alias> [LIMIT n] TABLE t | QUERY sql** hands the
+  rows to IMPORTSQL and writes `<T>.load.json` with `type ODBC`, the alias,
+  table or query, DBMS, driver, driver file, the MASKED connection string and
+  the network flag. No sha256 (there is no source file). A failed import
+  removes the new table (the SEED CSV rule).
+- **ODBC SCHEMA** writes schema_json_v1, the same file DDL SCHEMA FROM SQLITE
+  writes: `source_name` per field, required/nullable from the driver, and an
+  `x-odbc` block (alias, dbms, driver, masked connection, the source primary
+  key, the source indexes as suggestions only, the source columns as
+  reported). A QUERY schema is described from a one-row read.
+- **ODBC IMPORT** = ODBC SCHEMA (written beside the table as
+  `<T>.schema.json`, or `SCHEMA <file>` given) + `DDL CREATE DBF X64 ...
+  EMIT SIDECARS SEED ODBC ...`. `APPEND` adds to the open table through
+  `IMPORTSQL FILE ... FORMAT ODBC` with no schema step.
+
+Where C1 differs from the text above, and why:
+
+1. `QUERY <select ...>` is always LAST on the line: the statement is the
+   rest of the line, so its own words (LIMIT, TO, TABLE) never collide with
+   ours. `LIMIT <n>` comes before it, as in C0.
+2. A bare table name lands in the DBF path slot; a relative `SCHEMA` file is
+   under the SCHEMAS slot.
+3. Binary columns (W) are refused by name when the schema is written: the
+   bytes-safe BLOB field is OI-094, not built. Leave the column out with a
+   QUERY.
+4. A datetime with non-zero fractional seconds is refused by the house T
+   rule (IMPORTSQL's own message); the table is removed.
+5. The source primary key lands as an ordinary column (no x64 PRIMARY is
+   declared), and source indexes are only listed in `x-odbc`: an index is a
+   decision for the x64 table's owner.
+6. SYSODBCSRC / SYSODBCIMP (section 8) are NOT in this PR: `<T>.load.json`
+   records every import now; the catalog tables follow in a second PR.
+7. The C0 nit is fixed: numeric columns whose driver prints no leading zero
+   (".5") are read as "0.5" (`tidy_number_text`), so N values no longer show
+   ".000000".
+
+Measured (cloud, Ubuntu 24.04, unixODBC 2.3.12, SQLite ODBC 0.99991):
+
+- ctest `dottalkpp_odbc_client_test` 57 checks PASS, live half included (new:
+  tidy numbers, primary key InvoiceId, indexes reported, identifier quoting).
+- `REGRESSION RUN ODBC_CLIENT` PASS (4 blocks, 2 markers).
+- Chinook Invoice by ODBC IMPORT: 412 rows, I/T/C/N(12,2), NULL BillingState
+  kept NULL. **Two roads agree**: DDL SCHEMA FROM SQLITE + SEED SQLITE and
+  ODBC IMPORT give byte-identical `EXPORT ... CSV` files (413 lines).
+- Loopback through our own Linux x64base driver: CASCADE_GL_Journal 20 rows,
+  Debit 2600.000000 (leading zero fixed).
+- QUERY import (11 rows), LIMIT 7, APPEND LIMIT 5 (7 -> 12), IMPORTSQL FORMAT
+  ODBC QUERY append (13), empty source table lands empty.
+- Refused with nothing left: BLOB column, fractional timestamp, DELETE
+  statement, existing target without OVERWRITE, unknown alias, unmatched
+  column, a closed connection.
+
+Not proven in the cloud, for the Grimwood check: MSVC build, imports from
+Access (ACE), SQL Server (ODBC Driver 18) and the installed Windows x64base
+driver.
+
+Next: Grimwood C1 check after merge; then SYSODBCSRC / SYSODBCIMP; HELP
+store rebuild after merge.

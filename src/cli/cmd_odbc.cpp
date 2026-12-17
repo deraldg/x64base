@@ -13,15 +13,17 @@
 // category: sql
 // status: experimental
 // noargs: usage
-// effect: external-read
-// mutates: nothing-local
+// effect: external-read-import
+// mutates: SCHEMA writes a schema file; IMPORT creates or appends an x64 table
 // usage-access: ODBC USAGE
 // summary:
 //   Read other databases through ODBC: SQL Server, Access, Excel, SQLite, any
 //   DSN, or the x64base ODBC driver itself. The reverse of the x64base ODBC
-//   driver. Read-only. Step C0: list drivers and DSNs, connect, look at
-//   tables and columns, and run a SELECT. Landing rows as x64 tables
-//   (ODBC SCHEMA / ODBC IMPORT) is step C1 and not in this build.
+//   driver. The source is only ever read. Step C0: list drivers and DSNs,
+//   connect, look at tables and columns, and run a SELECT. Step C1: write a
+//   source table's shape as a schema_json_v1 file (ODBC SCHEMA) and land its
+//   rows as an x64 table (ODBC IMPORT) through DDL CREATE ... SEED ODBC and
+//   IMPORTSQL FILE ... FORMAT ODBC.
 //
 // usage:
 //   ODBC USAGE
@@ -35,6 +37,12 @@
 //   ODBC TABLES <alias> [[<schema>.]<pattern>]
 //   ODBC COLUMNS <alias> [<schema>.]<table>
 //   ODBC QUERY <alias> [LIMIT <n>] <select statement>
+//   ODBC SCHEMA <alias> <table> TO <schema.json> [OVERWRITE]
+//   ODBC SCHEMA <alias> TO <schema.json> [OVERWRITE] QUERY <select statement>
+//   ODBC IMPORT <alias> <table> TO <x64 table> [SCHEMA <schema.json>] [OVERWRITE] [LIMIT <n>]
+//   ODBC IMPORT <alias> TO <x64 table> [SCHEMA <schema.json>] [OVERWRITE] [LIMIT <n>] QUERY <select statement>
+//   ODBC IMPORT <alias> <table> TO <open table> APPEND [LIMIT <n>]
+//   ODBC IMPORT <alias> TO <open table> APPEND [LIMIT <n>] QUERY <select statement>
 //   ODBC CRED SET <target> USER <user name>
 //   ODBC CRED CLEAR <target>
 //   ODBC CRED LIST
@@ -45,6 +53,9 @@
 //   ODBC TABLES chin
 //   ODBC COLUMNS chin Invoice
 //   ODBC QUERY chin LIMIT 5 SELECT InvoiceId, Total FROM Invoice ORDER BY Total DESC
+//   ODBC SCHEMA chin Invoice TO chinook/invoice.schema.json
+//   ODBC IMPORT chin Invoice TO INVOICE
+//   ODBC IMPORT chin TO BIGINV QUERY SELECT InvoiceId, Total FROM Invoice WHERE Total > 15
 //   ODBC CONNECT cas DRIVER "x64base ODBC (experimental)" DATABASE=C:\ProgramData\x64base\odbc\sample
 //   ODBC CONNECT acc DRIVER "Microsoft Access Driver (*.mdb, *.accdb)" DBQ=C:\data\tpch.accdb
 //   ODBC CONNECT sql DRIVER "ODBC Driver 18 for SQL Server" SERVER=localhost DATABASE=master Trusted_Connection=Yes Encrypt=Optional
@@ -62,6 +73,8 @@
 //   dottalkpp is 64-bit, so it sees only 64-bit drivers. Access and Excel need the 64-bit Microsoft Access Database Engine.
 //   QUERY prints at most LIMIT rows (default 20, at most 1000) and says when more were waiting. NULL prints as .NULL.; binary columns print as 0x hex. LIMIT comes BEFORE the statement, because LIMIT at the end belongs to the SQL of SQLite, MySQL and PostgreSQL.
 //   COLUMNS shows the x64 field each column would land as (owner ruling OC-d: the x64base driver's type map run backwards); "refused" names a type with no x64 field, which a QUERY can CAST.
+//   SCHEMA (step C1) writes schema_json_v1: each column's x64 field from the type map (COLUMNS shows it), "source_name" = the column name, NOT NULL or a primary-key column required and every other field nullable, and an "x-odbc" block with the alias, DBMS, driver, the MASKED connection string, the source key and the source indexes as SUGGESTIONS (none is built; index the landed table yourself). A source key is an ordinary data field. A column with no x64 field, or a binary column (binary fields wait for OI-094), refuses the whole schema; leave it out with QUERY. A relative schema path goes under SCHEMAS. QUERY comes last: everything after the word QUERY is the statement, so SQL quotes and "identifiers" need no escaping.
+//   IMPORT (step C1) never writes a second way: without APPEND it writes <table>.schema.json beside the table (or uses SCHEMA <file>), then runs DDL CREATE DBF X64 <table> FROM it [OVERWRITE] EMIT SIDECARS SEED ODBC <alias> ..., so the rows go through IMPORTSQL FILE ... FORMAT ODBC: every value typed for its field, all-or-nothing, the primary-key policy, memo store. A bare table name lands in DBF. <table>.load.json records the source (ODBC, alias, table or query, DBMS, driver, masked connection string, rows). With APPEND the target is the table open in the current area (USE it first, so its indexes stay current). NULL into a field not declared NULL is stored blank and counted (ruling S-c). A timestamp with a fraction of a second is refused (the house T rule: whole seconds, UTC); CAST it in a QUERY. An empty source table lands as an empty table.
 //   Aliases: a letter, then letters, digits or _, at most 30. Connections close on DISCONNECT and when dottalkpp exits.
 //
 // risk:
@@ -69,7 +82,7 @@
 //   network_access: CONNECT and later verbs, for server drivers
 //   reads_remote_data: TABLES COLUMNS QUERY
 //   writes_os_credential_store: CRED SET CRED CLEAR
-//   mutates_table_data: none (step C0)
+//   mutates_table_data: IMPORT creates (or with APPEND grows) an x64 table; the ODBC source is never written
 //   personal_data: whatever the queried database holds; printed, never stored
 //
 // related:
@@ -84,14 +97,20 @@
 // The adapter (src/odbc_client, include/odbc_client) is the only code that
 // sees the ODBC headers; this file is the command surface and the gates.
 
+#include "cli/cmd_setpath.hpp"
 #include "cli/console_secret.hpp"
 #include "cli/external_process_policy.hpp"
+#include "cmd_ddl.hpp"
+#include "cmd_importsql.hpp"
+#include "import/import_normalize.hpp"
 #include "identity/identity_admin.hpp"
 #include "odbc_client/odbc_client.hpp"
 #include "xbase.hpp"
 
 #include <algorithm>
 #include <cctype>
+#include <filesystem>
+#include <fstream>
 #include <iomanip>
 #include <iostream>
 #include <map>
@@ -99,6 +118,8 @@
 #include <sstream>
 #include <string>
 #include <vector>
+#include <optional>
+#include <nlohmann/json.hpp>
 
 using xbase::DbArea;
 
@@ -277,7 +298,7 @@ void print_grid(const std::vector<std::string>& head, const std::vector<std::vec
 void print_usage()
 {
     std::cout
-        << "ODBC -- read other databases through ODBC (read-only; step C0)\n"
+        << "ODBC -- read other databases through ODBC; land tables as x64 tables (steps C0, C1)\n"
         << "  ODBC USAGE\n"
         << "  ODBC STATUS\n"
         << "  ODBC DRIVERS\n"
@@ -288,6 +309,11 @@ void print_usage()
         << "  ODBC TABLES <alias> [[<schema>.]<pattern>]\n"
         << "  ODBC COLUMNS <alias> [<schema>.]<table>\n"
         << "  ODBC QUERY <alias> [LIMIT <n>] <select statement>\n"
+        << "  ODBC SCHEMA <alias> <table> TO <schema.json> [OVERWRITE]\n"
+        << "  ODBC SCHEMA <alias> TO <schema.json> [OVERWRITE] QUERY <select statement>\n"
+        << "  ODBC IMPORT <alias> <table> TO <x64 table> [SCHEMA <file>] [OVERWRITE] [LIMIT <n>]\n"
+        << "  ODBC IMPORT <alias> TO <x64 table> [SCHEMA <file>] [OVERWRITE] [LIMIT <n>] QUERY <select statement>\n"
+        << "  ODBC IMPORT <alias> <table>|TO ... <open table> APPEND [LIMIT <n>] [QUERY <select>]\n"
         << "  ODBC CRED SET <target> USER <user name>\n"
         << "  ODBC CRED CLEAR <target>\n"
         << "  ODBC CRED LIST\n"
@@ -296,7 +322,10 @@ void print_usage()
         << "  - Passwords are never typed on a command line: store one with ODBC CRED SET, use it with CRED <target>.\n"
         << "  - Needs the host.shell permission and DOTTALK_ALLOW_HOST_COMMANDS=1; server drivers also\n"
         << "    need DOTTALK_ALLOW_NETWORK=1. USAGE, STATUS and CRED LIST need nothing.\n"
-        << "  - Use double quotes around a driver or DSN name with spaces.\n";
+        << "  - Use double quotes around a driver or DSN name with spaces.\n"
+        << "  - QUERY comes last on SCHEMA and IMPORT: the rest of the line is the statement.\n"
+        << "  - IMPORT goes through DDL CREATE ... SEED ODBC and IMPORTSQL FILE ... FORMAT ODBC;\n"
+        << "    the source is never written. Source indexes are suggestions in the schema file.\n";
 }
 
 void do_status()
@@ -311,7 +340,7 @@ void do_status()
     std::cout << "  permission     : " << kPerm << " " << (d.allowed() ? "granted" : "not granted") << " for "
               << dottalk::identity::acting_member_key() << "\n";
     std::cout << "  credentials    : " << odbc_client::cred_store_name() << "\n";
-    std::cout << "  read-only      : always (C0 has no write verbs)\n";
+    std::cout << "  read-only      : the source always; IMPORT writes only x64 tables here\n";
     auto& m = connections();
     if (m.empty()) {
         std::cout << "  connections    : none\n";
@@ -616,9 +645,496 @@ void do_cred(const std::vector<std::string>& t)
     say("CRED: unknown subcommand " + t[1] + " (SET, CLEAR, LIST)");
 }
 
+// --- C1: landing rows as x64 tables (ruling OC-b/OC-g) ------------------------------------
+//
+// ODBC SCHEMA writes a schema_json_v1 file; ODBC IMPORT is DDL CREATE DBF X64
+// ... FROM that file EMIT SIDECARS SEED ODBC, and the rows go through IMPORTSQL
+// FILE ... FORMAT ODBC, the one writer (pass one, per-value typing, the
+// primary-key policy, all-or-nothing, memo and index upkeep). This file only
+// reads; the reader below is what IMPORTSQL calls for FORMAT ODBC.
+
+namespace fs = std::filesystem;
+using ojson = nlohmann::ordered_json;
+
+// What to read: a table, or one read-only query; LIMIT n caps the rows.
+struct Source {
+    bool is_query{false};
+    std::string table;   // as written, may be schema.table
+    std::string sql;
+    std::size_t limit{0};
+};
+
+// One token: a "double quoted" run (quotes removed) or a bare word. `rest`
+// keeps the original text after it.
+std::string next_token(const std::string& text_in, std::string& rest)
+{
+    const std::string text = text_in;   // `rest` may be the same string as `text_in`
+    std::size_t i = 0;
+    while (i < text.size() && std::isspace(static_cast<unsigned char>(text[i]))) ++i;
+    if (i < text.size() && text[i] == '"') {
+        const std::size_t j = text.find('"', i + 1);
+        if (j == std::string::npos) { rest.clear(); return text.substr(i + 1); }
+        rest = text.substr(j + 1);
+        return text.substr(i + 1, j - i - 1);
+    }
+    std::size_t j = i;
+    while (j < text.size() && !std::isspace(static_cast<unsigned char>(text[j]))) ++j;
+    rest = text.substr(j);
+    return text.substr(i, j - i);
+}
+
+bool all_digits(const std::string& n)
+{
+    return !n.empty() && n.size() <= 9 &&
+           std::all_of(n.begin(), n.end(), [](char c) { return std::isdigit(static_cast<unsigned char>(c)); });
+}
+
+// The reader's spec, as IMPORTSQL passes it: [LIMIT <n>] TABLE <t> | [LIMIT <n>] QUERY <select>.
+bool parse_spec(const std::string& spec, Source& src, std::string& err)
+{
+    std::string rest;
+    std::string w = upper(next_token(spec, rest));
+    if (w == "LIMIT") {
+        std::string after;
+        const std::string n = next_token(rest, after);
+        if (!all_digits(n) || std::stoul(n) == 0) { err = "LIMIT needs a positive number"; return false; }
+        src.limit = std::stoul(n);
+        rest = after;
+        w = upper(next_token(rest, rest));
+    }
+    if (w == "TABLE") {
+        src.table = trim(rest);
+        if (src.table.size() >= 2 && src.table.front() == '"' && src.table.back() == '"')
+            src.table = src.table.substr(1, src.table.size() - 2);
+        if (src.table.empty()) { err = "TABLE needs a name"; return false; }
+        return true;
+    }
+    if (w == "QUERY") {
+        src.is_query = true;
+        src.sql = trim(rest);
+        while (!src.sql.empty() && src.sql.back() == ';') src.sql = trim(src.sql.substr(0, src.sql.size() - 1));
+        if (src.sql.empty()) { err = "QUERY needs a select statement"; return false; }
+        return true;
+    }
+    err = "expected TABLE <name> or QUERY <select ...>";
+    return false;
+}
+
+bool source_sql(Entry& e, const Source& src, std::string& sql, std::string& err)
+{
+    if (src.is_query) { sql = src.sql; return true; }
+    const std::string q = e.conn->quote_identifier(src.table, err);
+    if (q.empty()) return false;
+    sql = "SELECT * FROM " + q;
+    return true;
+}
+
+bool plain_identifier(const std::string& s)
+{
+    if (s.empty() || !(std::isalpha(static_cast<unsigned char>(s[0])) || s[0] == '_')) return false;
+    for (char c : s)
+        if (!(std::isalnum(static_cast<unsigned char>(c)) || c == '_')) return false;
+    return true;
+}
+
+// The x64 field name for a source column: kept as written when it is a plain
+// identifier, else normalized as a CSV header ("Order Date" -> ORDER_DATE),
+// the rule DDL SCHEMA FROM SQLITE uses, so IMPORTSQL maps it back by name.
+std::string x64_name(const std::string& source)
+{
+    return plain_identifier(source) ? source : dottalkpp::import::normalize_field_name(source);
+}
+
+std::string s8(const fs::path& p)
+{
+#if defined(_WIN32)
+    const auto u = p.u8string();
+    return std::string(u.begin(), u.end());
+#else
+    return p.string();
+#endif
+}
+
+struct SchemaCol {
+    std::string source;
+    std::string name;
+    std::string type_name;
+    int sql_type{0};
+    long long size{0};
+    int digits{0};
+    int nullable{2};
+    odbc_client::LandType lt;
+};
+
+// Writes the schema file. Prints DDL-style lines; returns false (nothing
+// written) on any refusal, naming every problem.
+bool write_schema(Entry& e, const Source& src, const fs::path& out, bool overwrite, const std::string& name)
+{
+    auto refuse = [&](const std::vector<std::string>& problems) {
+        say("SCHEMA: REFUSED");
+        for (const auto& p : problems) std::cout << "  " << p << "\n";
+        std::cout << "  Nothing was written.\n";
+        return false;
+    };
+    std::error_code ec;
+    if (fs::exists(out, ec) && !overwrite) return refuse({"output exists (add OVERWRITE): " + s8(out)});
+
+    std::vector<SchemaCol> cols;
+    std::vector<std::string> pk;
+    std::vector<odbc_client::IndexEntry> idx;
+    std::string pk_note, idx_note;
+    std::string err;
+    if (!src.is_query) {
+        std::string schema, table;
+        split_schema(src.table, schema, table);
+        std::vector<odbc_client::ColumnEntry> v;
+        if (!e.conn->columns(schema, table, v, err)) return refuse({err});
+        if (v.empty()) return refuse({"no columns found for " + src.table + " in " + e.alias + " (check the name with ODBC TABLES)"});
+        for (const auto& c : v)
+            cols.push_back({c.name, {}, c.type_name, c.sql_type, c.size, c.digits, c.nullable, {}});
+        if (!e.conn->primary_keys(schema, table, pk, err)) { pk.clear(); pk_note = "not reported by the driver"; }
+        if (!e.conn->indexes(schema, table, idx, err)) { idx.clear(); idx_note = "not reported by the driver"; }
+    } else {
+        bool truncated = false;
+        const bool ok = e.conn->query(src.sql, 1,
+            [&](const std::vector<odbc_client::Column>& cs) {
+                for (const auto& c : cs)
+                    cols.push_back({c.name, {}, c.type_name, c.sql_type, c.size, c.digits, c.nullable, {}});
+            },
+            nullptr, truncated, err);
+        if (!ok) return refuse({err});
+        pk_note = "a query has no key";
+        idx_note = "a query has no indexes";
+    }
+
+    std::vector<std::string> problems;
+    std::map<std::string, std::string> taken;
+    for (auto& c : cols) {
+        c.name = x64_name(c.source);
+        c.lt = odbc_client::land_type(c.sql_type, c.size, c.digits, c.type_name);
+        if (!c.lt.ok)
+            problems.push_back("column " + c.source + " (" + c.type_name + "): " + c.lt.note +
+                               " -- leave it out or CAST it in ODBC IMPORT ... QUERY");
+        else if (c.lt.type == 'W')
+            problems.push_back("column " + c.source + " (" + c.type_name + ") is binary: binary fields are not built yet "
+                               "(OI-094) -- leave it out with ODBC IMPORT ... QUERY");
+        if (c.name.empty()) problems.push_back("column '" + c.source + "' has no usable field name");
+        auto [it, fresh] = taken.emplace(upper(dottalkpp::import::normalize_field_name(c.name)), c.source);
+        if (!fresh) problems.push_back("columns '" + it->second + "' and '" + c.source + "' both become field " + c.name);
+    }
+    if (cols.empty()) problems.push_back("the source has no columns");
+    if (!problems.empty()) return refuse(problems);
+
+    ojson doc;
+    doc["version"] = "1.0";
+    doc["name"] = name;
+    doc["encoding"] = "UTF-8";
+    doc["date_policy"] = "ISO";
+    doc["null_policy"] = "EMPTY_AS_NULL";
+    doc["logical_policy"] = "TF";
+    ojson fields = ojson::array();
+    ojson xcols = ojson::array();
+    for (const auto& c : cols) {
+        const bool is_pk = std::find(pk.begin(), pk.end(), c.source) != pk.end();
+        ojson f;
+        f["name"] = c.name;
+        f["type"] = std::string(1, c.lt.type);
+        if (c.lt.type == 'C' || c.lt.type == 'N') f["length"] = c.lt.len;
+        if (c.lt.type == 'N') f["decimals"] = c.lt.dec;
+        const bool required = c.nullable == 0 || is_pk;
+        f["required"] = required;
+        if (!required) f["nullable"] = true;
+        f["source_name"] = c.source;
+        fields.push_back(std::move(f));
+        ojson xc;
+        xc["name"] = c.source;
+        xc["type_name"] = c.type_name;
+        xc["sql_type"] = c.sql_type;
+        xc["size"] = c.size;
+        xc["digits"] = c.digits;
+        xc["nullable"] = c.nullable == 1 ? "yes" : c.nullable == 0 ? "no" : "unknown";
+        if (!c.lt.note.empty()) xc["note"] = c.lt.note;
+        xcols.push_back(std::move(xc));
+    }
+    doc["fields"] = fields;
+    ojson xo;
+    xo["alias"] = e.alias;
+    xo["dbms"] = trim(e.conn->dbms_name() + " " + e.conn->dbms_version());
+    xo["driver"] = e.driver_label;
+    xo["driver_file"] = trim(e.conn->driver_name() + " " + e.conn->driver_version());
+    xo["connection"] = e.shown_conn;   // masked (ruling OC-e)
+    if (src.is_query) xo["query"] = src.sql; else xo["table"] = src.table;
+    if (pk_note.empty()) xo["primary_key"] = pk; else xo["primary_key_note"] = pk_note;
+    // Source indexes are suggestions, never built (scoping doc section 4):
+    // run INDEX/CDX on the landed table if they are wanted.
+    if (idx_note.empty()) {
+        ojson ix = ojson::array();
+        for (const auto& i : idx) {
+            ojson cn = ojson::array();
+            for (const auto& c : i.columns) cn.push_back(x64_name(c));
+            ix.push_back({{"name", i.name}, {"unique", i.unique}, {"columns", cn}});
+        }
+        xo["indexes_suggested"] = ix;
+    } else {
+        xo["indexes_note"] = idx_note;
+    }
+    xo["columns"] = xcols;
+    doc["x-odbc"] = xo;
+
+    if (!out.parent_path().empty()) fs::create_directories(out.parent_path(), ec);
+    fs::path side = out;
+    side += ".partial";
+    {
+        std::ofstream f(side, std::ios::binary | std::ios::trunc);
+        if (!f) return refuse({"cannot write " + s8(side)});
+        f << doc.dump(2) << "\n";
+        if (!f.good()) return refuse({"write failed: " + s8(side)});
+    }
+    fs::rename(side, out, ec);
+    if (ec) {
+        fs::remove(out, ec);
+        fs::rename(side, out, ec);
+        if (ec) return refuse({"cannot rename into place: " + s8(out) + " (" + ec.message() + ")"});
+    }
+
+    say("SCHEMA: OK");
+    std::cout << "  source  = " << (src.is_query ? "query" : "table " + src.table) << " in " << e.alias << "\n";
+    std::cout << "  fields  = " << fields.size() << "\n";
+    for (const auto& c : cols) {
+        std::cout << "    " << c.name << " " << c.lt.text() << "  <- " << c.source << " " << c.type_name;
+        if (!c.lt.note.empty()) std::cout << "  (" << c.lt.note << ")";
+        std::cout << "\n";
+    }
+    std::cout << "  key     = " << (pk_note.empty() ? (pk.empty() ? std::string("none") : [&] {
+                                       std::string k; for (const auto& x : pk) k += (k.empty() ? "" : ", ") + x; return k; }())
+                                                    : pk_note)
+              << (pk.empty() ? "" : "  (kept as ordinary data fields)") << "\n";
+    std::cout << "  indexes = " << (idx_note.empty() ? std::to_string(idx.size()) + " suggested, none built" : idx_note) << "\n";
+    std::cout << "  written = " << s8(out) << "\n";
+    return true;
+}
+
+// Relative schema paths go under SCHEMAS (the DDL rule); a bare table under DBF.
+fs::path schemas_dir() { return dottalk::paths::get_slot(dottalk::paths::Slot::SCHEMAS); }
+fs::path dbf_dir() { return dottalk::paths::get_slot(dottalk::paths::Slot::DBF); }
+
+std::string quoted_path(const fs::path& p)
+{
+    const std::string t = s8(p);
+    return t.find(' ') == std::string::npos ? t : "\"" + t + "\"";
+}
+
+// Splits "... QUERY <select>" off the end: the select is everything after the
+// first QUERY word outside double quotes.
+bool split_query_tail(const std::string& text, std::string& head, std::string& sql)
+{
+    bool in_q = false;
+    for (std::size_t i = 0; i + 5 <= text.size(); ++i) {
+        if (text[i] == '"') { in_q = !in_q; continue; }
+        if (in_q) continue;
+        if ((i == 0 || std::isspace(static_cast<unsigned char>(text[i - 1]))) && upper(text.substr(i, 5)) == "QUERY" &&
+            (i + 5 == text.size() || std::isspace(static_cast<unsigned char>(text[i + 5])))) {
+            head = text.substr(0, i);
+            sql = trim(text.substr(i + 5));
+            return true;
+        }
+    }
+    head = text;
+    sql.clear();
+    return false;
+}
+
+void do_schema(const std::string& after_verb)
+{
+    const char* usage = "SCHEMA: usage ODBC SCHEMA <alias> <table> TO <schema.json> [OVERWRITE]\n"
+                        "                 ODBC SCHEMA <alias> TO <schema.json> [OVERWRITE] QUERY <select ...>";
+    std::string head, sql;
+    const bool has_query = split_query_tail(after_verb, head, sql);
+    std::string rest;
+    const std::string alias = next_token(head, rest);
+    if (alias.empty()) { say(usage); return; }
+    Source src;
+    std::string w = next_token(rest, rest);
+    if (upper(w) != "TO") {
+        if (has_query) { say(usage); return; }
+        src.table = w;
+        w = next_token(rest, rest);
+    } else if (!has_query) { say(usage); return; }
+    if (has_query) { src.is_query = true; src.sql = sql; if (sql.empty()) { say(usage); return; } }
+    if (upper(w) != "TO" || (src.table.empty() && !src.is_query)) { say(usage); return; }
+    const std::string out_raw = next_token(rest, rest);
+    if (out_raw.empty()) { say(usage); return; }
+    bool overwrite = false;
+    for (std::string t = next_token(rest, rest); !t.empty(); t = next_token(rest, rest)) {
+        if (upper(t) == "OVERWRITE") { overwrite = true; continue; }
+        say("SCHEMA: unexpected '" + t + "'");
+        say(usage);
+        return;
+    }
+    while (!src.sql.empty() && src.sql.back() == ';') src.sql = trim(src.sql.substr(0, src.sql.size() - 1));
+    if (!gates_ok("SCHEMA", false)) return;
+    Entry* e = find_conn(alias, "SCHEMA");
+    if (!e) return;
+    if (e->network && !gates_ok("SCHEMA", true)) return;
+    fs::path out(out_raw);
+    if (out.is_relative()) out = schemas_dir() / out;
+    const std::string name = src.is_query ? x64_name(fs::path(out_raw).stem().stem().string())
+                                          : x64_name(src.table.substr(src.table.rfind('.') == std::string::npos ? 0 : src.table.rfind('.') + 1));
+    (void)write_schema(*e, src, out, overwrite, name);
+}
+
+void do_import(DbArea& area, const std::string& after_verb)
+{
+    const char* usage =
+        "IMPORT: usage ODBC IMPORT <alias> <table> TO <x64 table> [SCHEMA <file>] [APPEND] [OVERWRITE] [LIMIT <n>]\n"
+        "                 ODBC IMPORT <alias> TO <x64 table> [SCHEMA <file>] [APPEND] [OVERWRITE] [LIMIT <n>] QUERY <select ...>";
+    std::string head, sql;
+    const bool has_query = split_query_tail(after_verb, head, sql);
+    std::string rest;
+    const std::string alias = next_token(head, rest);
+    if (alias.empty()) { say(usage); return; }
+    Source src;
+    std::string w = next_token(rest, rest);
+    if (upper(w) != "TO") {
+        if (has_query) { say(usage); return; }
+        src.table = w;
+        w = next_token(rest, rest);
+    } else if (!has_query) { say(usage); return; }
+    if (has_query) { src.is_query = true; src.sql = sql; if (sql.empty()) { say(usage); return; } }
+    while (!src.sql.empty() && src.sql.back() == ';') src.sql = trim(src.sql.substr(0, src.sql.size() - 1));
+    if (upper(w) != "TO") { say(usage); return; }
+    const std::string target_raw = next_token(rest, rest);
+    if (target_raw.empty()) { say(usage); return; }
+    std::string schema_raw;
+    bool append = false, overwrite = false;
+    for (std::string t = next_token(rest, rest); !t.empty(); t = next_token(rest, rest)) {
+        const std::string u = upper(t);
+        if (u == "APPEND") { append = true; continue; }
+        if (u == "OVERWRITE") { overwrite = true; continue; }
+        if (u == "SCHEMA") { schema_raw = next_token(rest, rest); if (schema_raw.empty()) { say(usage); return; } continue; }
+        if (u == "LIMIT") {
+            const std::string n = next_token(rest, rest);
+            if (!all_digits(n) || std::stoul(n) == 0) { say("IMPORT: LIMIT needs a positive number"); return; }
+            src.limit = std::stoul(n);
+            continue;
+        }
+        say("IMPORT: unexpected '" + t + "'");
+        say(usage);
+        return;
+    }
+    if (append && (overwrite || !schema_raw.empty())) { say("IMPORT: APPEND loads into the open table as it is; leave out OVERWRITE and SCHEMA"); return; }
+    if (!gates_ok("IMPORT", false)) return;
+    Entry* e = find_conn(alias, "IMPORT");
+    if (!e) return;
+    if (e->network && !gates_ok("IMPORT", true)) return;
+
+    const std::string spec = (src.limit ? "LIMIT " + std::to_string(src.limit) + " " : std::string()) +
+                             (src.is_query ? "QUERY " + src.sql : "TABLE " + src.table);
+
+    if (append) {
+        // Into the table open in the current area, as IMPORTSQL FILE requires:
+        // USE attached its indexes and memo store, so they are kept up to date.
+        std::istringstream args("FILE " + e->alias + " TO " + fs::path(target_raw).stem().string() + " FORMAT ODBC " + spec);
+        cmd_IMPORTSQL(area, args);
+        say(std::string("IMPORT: ") + (importsql_last_file_ok() ? "OK (appended)" : "FAILED -- see the IMPORT lines above; nothing was appended"));
+        return;
+    }
+
+    fs::path target(target_raw);
+    if (target.extension().empty()) target += ".dbf";
+    if (target.is_relative()) target = dbf_dir() / target;
+    std::error_code ec;
+    if (fs::exists(target, ec) && !overwrite) {
+        say("IMPORT: " + s8(target) + " exists -- add OVERWRITE to replace it, or USE it and add APPEND");
+        return;
+    }
+    fs::path schema;
+    if (!schema_raw.empty()) {
+        schema = fs::path(schema_raw);
+        if (schema.is_relative()) {
+            const fs::path a = schemas_dir() / schema;
+            schema = fs::exists(a, ec) ? a : fs::current_path() / schema;
+        }
+        if (!fs::exists(schema, ec)) { say("IMPORT: schema file not found: " + s8(schema)); return; }
+    } else {
+        // The schema is written beside the table, so the landed shape always
+        // has a file that can be edited and re-run (ruling OC-g).
+        schema = target;
+        schema.replace_extension(".schema.json");
+        const std::string name = target.stem().string();
+        if (!write_schema(*e, src, schema, overwrite, name)) return;
+    }
+    std::istringstream args("CREATE DBF X64 " + quoted_path(target) + " FROM " + quoted_path(schema) +
+                            (overwrite ? " OVERWRITE" : "") + " EMIT SIDECARS SEED ODBC " + e->alias + " " + spec);
+    cmd_DDL(area, args);
+    const bool landed = importsql_last_file_ok() && fs::exists(target, ec);
+    say(std::string("IMPORT: ") + (landed ? "OK -- " + s8(target) + " (schema " + s8(schema) + ")"
+                                          : "FAILED -- see the DDL and IMPORT lines above; the new table was removed"));
+}
+
+// --- the FORMAT ODBC reader IMPORTSQL calls -------------------------------------------------
+
+bool import_reader(const std::string& alias, const std::string& spec, importsql_ext::Rows& out, std::string& err)
+{
+    Source src;
+    if (!parse_spec(spec, src, err)) { err = "FORMAT ODBC: " + err; return false; }
+    auto& m = connections();
+    auto it = m.find(upper(alias));
+    if (it == m.end()) { err = "no ODBC connection named " + alias + " (ODBC CONNECT " + alias + " ... first)"; return false; }
+    Entry& e = it->second;
+    if (!gates_ok("IMPORT", e.network)) { err = "refused by the ODBC gates (the line above says why)"; return false; }
+    std::string sql;
+    if (!source_sql(e, src, sql, err)) return false;
+    std::vector<odbc_client::Column> cols;
+    std::string bad;
+    bool truncated = false;
+    out.columns.clear();
+    out.rows.clear();
+    const bool ok = e.conn->query(sql, src.limit,
+        [&](const std::vector<odbc_client::Column>& cs) {
+            cols = cs;
+            for (const auto& c : cs) {
+                out.columns.push_back(c.name);
+                if (c.sql_type == -2 || c.sql_type == -3 || c.sql_type == -4)   // BINARY, VARBINARY, LONGVARBINARY
+                    if (bad.empty()) bad = "column " + c.name + " is binary: binary fields are not built yet (OI-094); leave it out with QUERY";
+            }
+        },
+        [&](const odbc_client::Row& r) {
+            if (!bad.empty()) return;
+            std::vector<std::optional<std::string>> cells;
+            cells.reserve(r.size());
+            for (const auto& c : r) cells.push_back(c.null ? std::optional<std::string>() : std::optional<std::string>(c.text));
+            out.rows.push_back(std::move(cells));
+        },
+        truncated, err);
+    if (!ok) return false;
+    if (!bad.empty()) { err = bad; return false; }
+    std::cout << "  ODBC rows read: " << out.rows.size() << " from " << e.alias
+              << (truncated ? " (LIMIT " + std::to_string(src.limit) + "; more were waiting)" : std::string()) << "\n";
+    return true;
+}
+
+std::vector<std::pair<std::string, std::string>> import_describer(const std::string& alias)
+{
+    auto& m = connections();
+    auto it = m.find(upper(alias));
+    if (it == m.end()) return {};
+    const Entry& e = it->second;
+    return {{"dbms", trim(e.conn->dbms_name() + " " + e.conn->dbms_version())},
+            {"driver", e.driver_label},
+            {"driver_file", trim(e.conn->driver_name() + " " + e.conn->driver_version())},
+            {"connection", e.shown_conn},
+            {"network", e.network ? "yes" : "no"}};
+}
+
+// Plugged in when this file is linked (the EXTERNAL component).
+struct RegisterFormat {
+    RegisterFormat() { importsql_ext::register_format("ODBC", &import_reader, &import_describer); }
+} g_register_format;
+
 } // namespace
 
-void cmd_ODBC(DbArea&, std::istringstream& S)
+void cmd_ODBC(DbArea& area, std::istringstream& S)
 {
     std::string line;
     std::getline(S, line, '\0');
@@ -636,9 +1152,7 @@ void cmd_ODBC(DbArea&, std::istringstream& S)
     if (verb == "COLUMNS") { do_columns(t); return; }
     if (verb == "QUERY") { do_query(after_verb); return; }
     if (verb == "CRED") { do_cred(t); return; }
-    if (verb == "SCHEMA" || verb == "IMPORT") {
-        say(verb + ": not in this build -- landing rows as x64 tables is step C1 (ODBC SCHEMA / ODBC IMPORT)");
-        return;
-    }
+    if (verb == "SCHEMA") { do_schema(after_verb); return; }
+    if (verb == "IMPORT") { do_import(area, after_verb); return; }
     say("unknown subcommand " + verb + " -- see ODBC USAGE");
 }

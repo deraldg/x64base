@@ -34,6 +34,8 @@
 //   DDL CREATE DBF <out.dbf> FROM <schema.json> SEED VCARD|VCARDPROP <path.vcf>
 //   DDL CREATE DBF <out.dbf> FROM <schema.json> SEED GEDLINE|GEDINDI|GEDFAM|GEDCHILD <path.ged>
 //   DDL CREATE DBF <out.dbf> FROM <schema.json> SEED SQLITE <db> TABLE <table>
+//   DDL CREATE DBF <out.dbf> FROM <schema.json> [EMIT SIDECARS] SEED ODBC <alias> [LIMIT <n>] TABLE <table>
+//   DDL CREATE DBF <out.dbf> FROM <schema.json> [EMIT SIDECARS] SEED ODBC <alias> [LIMIT <n>] QUERY <select ...>
 //   DDL CREATE DBF <out.dbf> FROM <schema.json> SEED BLANK <n>
 //   DDL CREATE DBF <out.dbf> FROM <schema.json> EMIT SIDECARS
 //   DDL DISPLAY FROM <schema.json> TO <table.dbf>
@@ -65,6 +67,12 @@
 //   fails, removing what it wrote, unless IMPORTSQL FILE reached IMPORT: OK. A schema field may carry an optional
 //   "source_name" (its column name in the source file); it is validated as a
 //   non-empty string and copied into <T>.ddl.json fields[] (AIF-206).
+//   SEED ODBC <alias> TABLE <t> | QUERY <select> (AIF-205 C1) loads from a
+//   connection the ODBC command opened, through IMPORTSQL FILE ... FORMAT
+//   ODBC; QUERY takes the rest of the line, so SEED ODBC comes last. There is
+//   no file, so no sha256; load.json source{} records ODBC, the alias, the
+//   table or query, and the driver/DBMS and masked connection string. A
+//   source with no rows lands as an empty table (an empty table is data).
 //   SEED CSV loads the file through IMPORTSQL FILE ... DELIM COMMA (header row,
 //   typing, primary-key rules, all-or-nothing). A refused or empty seed removes
 //   the new table. REJECTS is refused before anything is written (OI-087).
@@ -1223,7 +1231,8 @@ static int ddl_create_dbf_real(
             append_blank_records(out_dbf, seed_blank);
             rows_written += seed_blank;
         } else if (!seed_csv.empty()) {
-            if (!file_exists(seed_csv)) {
+            const bool seed_odbc = seed_format.rfind("ODBC ", 0) == 0;   // alias, not a file (AIF-205 C1)
+            if (!seed_odbc && !file_exists(seed_csv)) {
                 // AIF-206 M3 (found by SQLITE_IMPORT, 2026-12-16): the empty
                 // table was already written above; a missing source left it
                 // behind. Remove it, as every other refused SEED does.
@@ -1237,7 +1246,7 @@ static int ddl_create_dbf_real(
             // COMMA over the table just written, with the same header, typing
             // and primary-key rules. A refused import removes the new table,
             // so a refused CREATE leaves nothing behind.
-            if (s8(seed_csv).find(' ') != std::string::npos) {
+            if (!seed_odbc && s8(seed_csv).find(' ') != std::string::npos) {
                 std::error_code ec;
                 fs::remove(out_dbf, ec);
                 std::cout << "DDL CREATE DBF: SEED " << seed_format << " path holds a space, which IMPORTSQL FILE "
@@ -1283,7 +1292,9 @@ static int ddl_create_dbf_real(
             // gives an empty FAM and FAMCHILD; AIF-206 M6, ruling D-a), and
             // xfmt publishes all four tables or none, so zero rows there is
             // a load, not a mistake. Every other SEED still needs a row.
-            const bool zero_rows_ok = seed_format.rfind("GED", 0) == 0;
+            // An ODBC source table with no rows is an empty table, not a
+            // mistake (AIF-205 C1).
+            const bool zero_rows_ok = seed_format.rfind("GED", 0) == 0 || seed_odbc;
             if (!import_ok || (rows_written == 0 && !zero_rows_ok)) {
                 // Remove what this CREATE wrote: the DBF and any companion
                 // (the memo store) that was not there before it ran.
@@ -1316,7 +1327,8 @@ static int ddl_create_dbf_real(
     std::string source_sha256;
     std::string source_hash_error;
     unsigned long long source_bytes = 0;
-    if (!seed_csv.empty()) {
+    const bool seed_is_odbc = seed_format.rfind("ODBC ", 0) == 0;   // no file to hash (AIF-205 C1)
+    if (!seed_csv.empty() && !seed_is_odbc) {
         try {
             source_sha256 = dottalk::security::sha256_hex_file(s8(seed_csv), &source_bytes);
         } catch (const std::exception& ex) {
@@ -1360,18 +1372,36 @@ static int ddl_create_dbf_real(
 
         json source = json::object();
         if (!seed_csv.empty()) {
-            if (seed_format.rfind("SQLITE TABLE ", 0) == 0) {
+            if (seed_is_odbc) {
+                // AIF-205 C1: a connection, not a file. The describer the ODBC
+                // command registered gives driver, DBMS and the masked
+                // connection string; nothing here can carry a password.
+                source["type"] = "ODBC";
+                source["alias"] = s8(seed_csv);
+                std::string rest = seed_format.substr(5);
+                if (rest.rfind("LIMIT ", 0) == 0) {
+                    const auto sp = rest.find(' ', 6);
+                    source["limit"] = rest.substr(6, sp == std::string::npos ? std::string::npos : sp - 6);
+                    rest = sp == std::string::npos ? std::string() : rest.substr(sp + 1);
+                }
+                if (rest.rfind("TABLE ", 0) == 0) source["table"] = rest.substr(6);
+                else if (rest.rfind("QUERY ", 0) == 0) source["query"] = rest.substr(6);
+                for (const auto& kv : importsql_ext::describe_source("ODBC", s8(seed_csv)))
+                    source[kv.first] = kv.second;
+            } else if (seed_format.rfind("SQLITE TABLE ", 0) == 0) {
                 source["type"] = "SQLITE";
                 source["table"] = seed_format.substr(13);
             } else {
                 source["type"] = seed_format;
             }
-            source["path"] = s8(seed_csv);
+            if (!seed_is_odbc) source["path"] = s8(seed_csv);
             // AIF-206: the source's identity, so a later reader can tell
             // whether the file it has is the one that was loaded. Hashed in
             // 1 MiB blocks. A hash failure does not undo a load that worked;
             // it is recorded as an error string instead.
-            if (!source_sha256.empty()) {
+            if (seed_is_odbc) {
+                // no file: nothing to hash
+            } else if (!source_sha256.empty()) {
                 source["sha256"] = source_sha256;
                 source["bytes"]  = source_bytes;
             } else {
@@ -1526,6 +1556,7 @@ static void print_ddl_usage()
         << "      [SEED VCARD|VCARDPROP <path.vcf>]\n"
         << "      [SEED GEDLINE|GEDINDI|GEDFAM|GEDCHILD <path.ged>]\n"
         << "      [SEED SQLITE <db> TABLE <t>]\n"
+        << "      [SEED ODBC <alias> [LIMIT <n>] TABLE <t> | QUERY <select ...>]  (last)\n"
         << "      [SEED BLANK <n>]\n"
         << "      [EMIT SIDECARS]\n"
         << "  DDL DISPLAY FROM <schema.json> TO <table.dbf>\n"
@@ -1549,6 +1580,9 @@ static void print_ddl_usage()
         << "    gedcom_fam, gedcom_child .schema.json).\n"
         << "  - SEED SQLITE <db> TABLE <t> loads one SQLite table, columns by name\n"
         << "    (IMPORTSQL FILE ... FORMAT SQLITE TABLE <t>); load.json records the table.\n"
+        << "  - SEED ODBC <alias> TABLE <t> | QUERY <select> loads from an open ODBC\n"
+        << "    connection (IMPORTSQL FILE ... FORMAT ODBC); QUERY is the rest of the line,\n"
+        << "    so it comes last. load.json records ODBC, alias, table/query, masked conn.\n"
         << "  - SCHEMA FROM SQLITE writes schema_json_v1 for one SQLite table or view from its\n"
         << "    DECLARED types (no guessing from values); an unmapped type or a BLOB column is\n"
         << "    refused by name. Fields keep the column name as source_name. The database is\n"
@@ -1760,6 +1794,36 @@ void cmd_DDL(xbase::DbArea& /*area*/, std::istringstream& iss) {
                     }
                     seed_format = "SQLITE TABLE " + sqlite_table;
                     continue;
+                } else if (mode_kw == "ODBC") {
+                    // AIF-205 C1: SEED ODBC <alias> TABLE <t> | QUERY <select>.
+                    // QUERY is the rest of the line, so it must come last.
+                    seed_csv_raw = read_word(iss);
+                    std::string what = up(read_word(iss));
+                    std::string limit;
+                    if (what == "LIMIT") {
+                        limit = read_word(iss);
+                        if (!is_digits(limit)) {
+                            std::cout << "DDL CREATE DBF: SEED ODBC LIMIT needs a number\n";
+                            return;
+                        }
+                        what = up(read_word(iss));
+                    }
+                    std::string spec;
+                    if (what == "TABLE") {
+                        spec = read_pathish(iss);
+                    } else if (what == "QUERY") {
+                        std::getline(iss, spec);
+                        const auto a = spec.find_first_not_of(" \t");
+                        spec = a == std::string::npos ? std::string() : spec.substr(a);
+                        while (!spec.empty() && (spec.back() == ' ' || spec.back() == '\r' || spec.back() == '\t'))
+                            spec.pop_back();
+                    }
+                    if (seed_csv_raw.empty() || spec.empty() || (what != "TABLE" && what != "QUERY")) {
+                        std::cout << "DDL CREATE DBF: expected SEED ODBC <alias> TABLE <table> | QUERY <select ...>\n";
+                        return;
+                    }
+                    seed_format = "ODBC " + (limit.empty() ? std::string() : "LIMIT " + limit + " ") + what + " " + spec;
+                    continue;
                 } else if (mode_kw == "BLANK") {
                     const std::string n = read_word(iss);
                     if (!is_digits(n)) {
@@ -1769,7 +1833,7 @@ void cmd_DDL(xbase::DbArea& /*area*/, std::istringstream& iss) {
                     seed_blank = (uint32_t)std::stoul(n);
                     continue;
                 } else {
-                    std::cout << "DDL CREATE DBF: expected CSV, JSON, NDJSON, GEOJSON, GEOJSONSEQ, VCARD, VCARDPROP, GEDLINE, GEDINDI, GEDFAM, GEDCHILD, SQLITE or BLANK after SEED\n";
+                    std::cout << "DDL CREATE DBF: expected CSV, JSON, NDJSON, GEOJSON, GEOJSONSEQ, VCARD, VCARDPROP, GEDLINE, GEDINDI, GEDFAM, GEDCHILD, SQLITE, ODBC or BLANK after SEED\n";
                     return;
                 }
             }
@@ -1810,7 +1874,11 @@ void cmd_DDL(xbase::DbArea& /*area*/, std::istringstream& iss) {
 
         const fs::path out_dbf = resolve_ddl_dbf_output(out_dbf_raw);
         const fs::path schema = resolve_ddl_input(schema_raw);
-        const fs::path seed_csv = seed_csv_raw.empty() ? fs::path{} : resolve_seed_csv_input(seed_csv_raw);
+        // SEED ODBC names a connection alias, not a file (AIF-205 C1).
+        const bool seed_odbc = seed_format.rfind("ODBC ", 0) == 0;
+        const fs::path seed_csv = seed_csv_raw.empty() ? fs::path{}
+                                : seed_odbc ? fs::path(seed_csv_raw)
+                                            : resolve_seed_csv_input(seed_csv_raw);
         const fs::path rejects_csv = rejects_raw.empty() ? fs::path{} : resolve_rejects_output(rejects_raw);
 
         (void)ddl_create_dbf_real(out_dbf, schema, flavor, overwrite, seed_csv, seed_format, seed_blank, rejects_csv, emit_sidecars);

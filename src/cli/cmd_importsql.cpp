@@ -31,6 +31,8 @@
 //   IMPORTSQL FILE <file> TO <table> FORMAT GEOJSON|GEOJSONSEQ
 //   IMPORTSQL FILE <file.vcf> TO <table> FORMAT VCARD|VCARDPROP
 //   IMPORTSQL FILE <file.ged> TO <table> FORMAT GEDLINE|GEDINDI|GEDFAM|GEDCHILD
+//   IMPORTSQL FILE <alias> TO <table> FORMAT ODBC TABLE <source-table>
+//   IMPORTSQL FILE <alias> TO <table> FORMAT ODBC QUERY <select ...>
 //   IMPORTSQL MAP <subcommand> <mapfile>
 // notes:
 //   IMPORTSQL FILE TAKES THE TABLE FENCE ONCE, BEFORE THE FIRST ROW (OI-043,
@@ -64,6 +66,15 @@
 //   blank and a refused row left the rows before it in the table. Each
 //   appended row is also placed in the attached index. Graded by REGRESSION
 //   IMPORTSQL_ISO and IMPORT_INDEX.
+//
+//   FORMAT ODBC READS AN OPEN ODBC CONNECTION (AIF-205 C1, 2026-12-16 PT).
+//   <alias> names a connection the ODBC command opened; TABLE <t> or QUERY
+//   <select> is the rest of the line, so FORMAT is the last option. The rows
+//   come from a reader the ODBC command plugs in (importsql_ext, see
+//   cmd_importsql.hpp) and go through this same writer: columns map to fields
+//   by name as FORMAT SQLITE, NULL into a field not declared NULL is stored
+//   blank and counted, all-or-nothing. A build without the ODBC client
+//   refuses FORMAT ODBC by name. Graded by REGRESSION ODBC_CLIENT.
 //
 //   DELIM COMMA IS QUOTED CSV; MEMO CELLS ARE STORED AS MEMO TEXT
 //   (2026-12-15 PT, AIF-206). COMMA reads RFC 4180 records through the
@@ -121,6 +132,7 @@
 #include "cli/gedcom_parse.hpp"
 #include <optional>
 #include <string>
+#include <map>
 #include <unordered_map>
 #include <vector>
 
@@ -164,6 +176,21 @@ namespace
     // set by parse_common_options for the command being parsed.
     std::string g_sqlite_table;
     std::size_t g_gedcom_dangling = 0;   // FORMAT GED*: pointers to ids not in the file
+
+    // External row sources (AIF-205 C1): FORMAT <NAME> <spec> plugged in by a
+    // component (ODBC). g_ext_name/g_ext_spec are set by parse_common_options.
+    std::map<std::string, importsql_ext::Reader>& ext_registry()
+    {
+        static std::map<std::string, importsql_ext::Reader> r;
+        return r;
+    }
+    std::map<std::string, importsql_ext::Describer>& ext_describers()
+    {
+        static std::map<std::string, importsql_ext::Describer> d;
+        return d;
+    }
+    std::string g_ext_name;
+    std::string g_ext_spec;
 
     struct JsonTable;   // FORMAT JSON / NDJSON rows (defined with the reader below)
 
@@ -252,6 +279,7 @@ namespace
         case 'I':  return "GEDINDI";
         case 'F':  return "GEDFAM";
         case 'C':  return "GEDCHILD";
+        case 'X':  return g_ext_name.empty() ? std::string("EXTERNAL") : g_ext_name;
         default:   return std::string(1, delim);
         }
     }
@@ -1226,6 +1254,77 @@ namespace
         return true;
     }
 
+    // FORMAT <NAME> FROM A PLUGGED-IN SOURCE (AIF-205 C1, 2026-12-16 PT): the
+    // ODBC client's rows, read by the component that owns the connection, into
+    // the same text cells the SQLite reader makes. Column -> field by the
+    // normalized name, as FORMAT SQLITE; a column that matches no field is
+    // refused; a field with no column is blank; NULL is NULL (ruling S-c then
+    // decides blank-or-NULL by the field). The rows are held in memory, as
+    // for every other reader (pass one keeps them all).
+    bool load_external_rows(const std::string& source,
+                            const std::vector<xbase::FieldDef>* target,
+                            JsonTable& out, std::string& error)
+    {
+        auto it = ext_registry().find(g_ext_name);
+        if (it == ext_registry().end() || it->second == nullptr)
+        {
+            error = "FORMAT " + g_ext_name + " is not in this build" +
+                    (g_ext_name == "ODBC" ? std::string(" (built without the ODBC client; see ODBC STATUS)")
+                                          : std::string());
+            return false;
+        }
+        importsql_ext::Rows got;
+        if (!it->second(source, g_ext_spec, got, error))
+        {
+            if (error.empty()) error = g_ext_name + " source refused";
+            return false;
+        }
+        out.header.clear();
+        out.rows.clear();
+        out.lines.clear();
+        std::vector<std::size_t> colToCell;
+        if (target == nullptr)
+        {
+            for (std::size_t c = 0; c < got.columns.size(); ++c)
+            {
+                colToCell.push_back(c);
+                out.header.push_back(got.columns[c]);
+            }
+        }
+        else
+        {
+            std::unordered_map<std::string, std::size_t> fieldOf;
+            for (std::size_t i = 0; i < target->size(); ++i)
+                fieldOf.emplace(normalize_field_name((*target)[i].name), i);
+            std::size_t width = 0;
+            for (const auto& name : got.columns)
+            {
+                auto f = fieldOf.find(normalize_field_name(name));
+                if (f == fieldOf.end())
+                {
+                    error = "column '" + name + "' matches no field of the table";
+                    return false;
+                }
+                colToCell.push_back(f->second);
+                width = std::max(width, f->second + 1);
+            }
+            for (std::size_t i = 0; i < width; ++i)
+                out.header.push_back((*target)[i].name);
+        }
+        out.rows.reserve(got.rows.size());
+        std::size_t rowNo = 0;
+        for (auto& r : got.rows)
+        {
+            ++rowNo;
+            std::vector<std::string> cells(out.header.size());
+            for (std::size_t c = 0; c < r.size() && c < colToCell.size(); ++c)
+                cells[colToCell[c]] = r[c] ? std::move(*r[c]) : kJsonNull;
+            out.rows.push_back(std::move(cells));
+            out.lines.push_back(rowNo);
+        }
+        return true;
+    }
+
     bool is_gedcom_format(char delim)
     {
         return delim == 'L' || delim == 'I' || delim == 'F' || delim == 'C';
@@ -1234,7 +1333,7 @@ namespace
     bool is_json_format(char delim)
     {
         return delim == 'J' || delim == 'N' || delim == 'Q' || delim == 'G' || delim == 'S' ||
-               delim == 'V' || delim == 'W' || is_gedcom_format(delim);
+               delim == 'V' || delim == 'W' || delim == 'X' || is_gedcom_format(delim);
     }
 
     // One feed over either reader: the header, then data rows as cells.
@@ -1482,7 +1581,7 @@ namespace
         }
 
         std::ifstream in;
-        if (!open_text_file(filePath, in))
+        if (delim != 'X' && !open_text_file(filePath, in))   // X: not a file (AIF-205 C1)
         {
             std::cout << "Unable to open file: " << filePath << "\n";
             result.ok = false;
@@ -1497,7 +1596,9 @@ namespace
             if (nullToken == nullptr)
                 nullToken = &kJsonNull;
             result.json = std::make_shared<JsonTable>();
-            const bool loaded = delim == 'Q'
+            const bool loaded = delim == 'X'
+                ? load_external_rows(filePath, target, *result.json, result.jsonError)
+                : delim == 'Q'
                 ? load_sqlite_rows(filePath, g_sqlite_table, target, *result.json, result.jsonError)
                 : (delim == 'G' || delim == 'S')
                 ? load_geojson_rows(filePath, delim == 'S', target, *result.json, result.jsonError)
@@ -1663,6 +1764,8 @@ namespace
     {
         char delim = '|';
         g_sqlite_table.clear();
+        g_ext_name.clear();
+        g_ext_spec.clear();
 
         std::string kw;
         while (iss >> kw)
@@ -1695,6 +1798,22 @@ namespace
                 else if (f == "CSV") delim = ',';
                 else if (f == "PIPE") delim = '|';
                 else if (f == "TAB" || f == "TSV") delim = '\t';
+                else if (f == "ODBC" || ext_registry().count(f) != 0)
+                {
+                    // AIF-205 C1: a plugged-in source. Its spec is the rest of
+                    // the line (TABLE <t> or QUERY <select ...>), so FORMAT is
+                    // the last option. Unregistered ODBC still selects it, so
+                    // the refusal can say the build has no ODBC client.
+                    delim = 'X';
+                    g_ext_name = f;
+                    std::getline(iss, g_ext_spec);
+                    const auto a = g_ext_spec.find_first_not_of(" \t");
+                    g_ext_spec = a == std::string::npos ? std::string() : g_ext_spec.substr(a);
+                    while (!g_ext_spec.empty() && (g_ext_spec.back() == ' ' || g_ext_spec.back() == '\r' ||
+                                                   g_ext_spec.back() == '\t'))
+                        g_ext_spec.pop_back();
+                    break;
+                }
                 else if (f == "SQLITE")
                 {
                     // AIF-206 M3 S3: FORMAT SQLITE TABLE <name>.
@@ -1916,7 +2035,7 @@ namespace
         // and counted -- not refused as a JSON null is. SQLite has NULL in
         // every column by default; refusing would make most real databases
         // unloadable into a classic table.
-        if (delim == 'Q' && scan.json)
+        if ((delim == 'Q' || delim == 'X') && scan.json)
         {
             std::uint64_t blanked = 0;
             const std::size_t nf = area.fields().size();
@@ -1963,7 +2082,7 @@ namespace
         }
 
         std::ifstream in;
-        if (!open_text_file(filePath, in))
+        if (!scan.json && !open_text_file(filePath, in))   // a parsed source needs no file (FORMAT ODBC has none)
         {
             std::cout << "Unable to open file: " << filePath << "\n";
             return;
@@ -2434,6 +2553,8 @@ static void print_importsql_usage_contract()
         << "  IMPORTSQL FILE <file> TO <table> FORMAT GEOJSON|GEOJSONSEQ\n"
         << "  IMPORTSQL FILE <file.vcf> TO <table> FORMAT VCARD|VCARDPROP\n"
         << "  IMPORTSQL FILE <file.ged> TO <table> FORMAT GEDLINE|GEDINDI|GEDFAM|GEDCHILD\n"
+        << "  IMPORTSQL FILE <alias> TO <table> FORMAT ODBC TABLE <source-table>\n"
+        << "  IMPORTSQL FILE <alias> TO <table> FORMAT ODBC QUERY <select ...>\n"
         << "  IMPORTSQL SCHEMA <file> FORMAT JSON|NDJSON|GEOJSON|GEOJSONSEQ|VCARD|VCARDPROP\n"
         << "  IMPORTSQL SCHEMA <file.ged> FORMAT GEDLINE|GEDINDI|GEDFAM|GEDCHILD\n"
         << "  IMPORTSQL MAP <subcommand> <mapfile>\n"
@@ -2446,6 +2567,10 @@ static void print_importsql_usage_contract()
         << "  - IMPORTSQL USAGE returns before file or table work.\n"
         << "  - PREVIEW/VALIDATE/SCHEMA read input files.\n"
         << "  - CREATE/FILE may create tables and import records.\n"
+        << "  - FORMAT ODBC reads from a connection the ODBC command opened (ODBC CONNECT\n"
+        << "    <alias> ...): TABLE <t> or QUERY <select>, the rest of the line, so FORMAT\n"
+        << "    comes last. Columns map to fields by name as SQLITE; NULL into a field not\n"
+        << "    declared NULL is stored blank and counted. Needs the ODBC client in the build.\n"
         << "  - FORMAT SQLITE TABLE <t> reads one SQLite table read-only; columns map to\n"
         << "    fields by name as JSON keys do; BLOB refused; NULL into a field not\n"
         << "    declared NULL is stored blank and counted.\n"
@@ -2843,5 +2968,27 @@ void cmd_EXPORTSQL(xbase::DbArea& area, std::istringstream& iss)
     else
     {
         std::cout << "Unknown EXPORTSQL subcommand: " << subcmd << "\n";
+    }
+}
+
+
+// AIF-205 C1: the external row-source registry (see cmd_importsql.hpp).
+namespace importsql_ext
+{
+    void register_format(const std::string& name, Reader reader, Describer describer)
+    {
+        ext_registry()[normalize_field_name(name)] = reader;
+        ext_describers()[normalize_field_name(name)] = describer;
+    }
+    std::vector<std::pair<std::string, std::string>> describe_source(const std::string& name,
+                                                                     const std::string& source)
+    {
+        auto it = ext_describers().find(normalize_field_name(name));
+        if (it == ext_describers().end() || it->second == nullptr) return {};
+        return it->second(source);
+    }
+    bool format_registered(const std::string& name)
+    {
+        return ext_registry().count(normalize_field_name(name)) != 0;
     }
 }

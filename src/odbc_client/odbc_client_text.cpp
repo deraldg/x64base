@@ -359,4 +359,23 @@ bool valid_cred_target(const std::string& target)
     return true;
 }
 
+// --- numbers (step C1) -----------------------------------------------------------------
+
+std::string tidy_number_text(const std::string& text)
+{
+    if (!text.empty() && text[0] == '.' && text.size() > 1 && std::isdigit(static_cast<unsigned char>(text[1])))
+        return "0" + text;
+    if (text.size() > 2 && (text[0] == '-' || text[0] == '+') && text[1] == '.' &&
+        std::isdigit(static_cast<unsigned char>(text[2])))
+        return text.substr(0, 1) + "0" + text.substr(1);
+    return text;
+}
+
+bool is_numeric_sql_type(int t)
+{
+    // SQL_NUMERIC 2, SQL_DECIMAL 3, SQL_INTEGER 4, SQL_SMALLINT 5, SQL_FLOAT 6,
+    // SQL_REAL 7, SQL_DOUBLE 8, SQL_BIGINT -5, SQL_TINYINT -6.
+    return t == 2 || t == 3 || t == 4 || t == 5 || t == 6 || t == 7 || t == 8 || t == -5 || t == -6;
+}
+
 } // namespace odbc_client

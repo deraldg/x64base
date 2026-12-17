@@ -92,6 +92,13 @@ static void portable()
     std::string s = "secret";
     wipe(s);
     check(s.empty(), "wipe clears");
+
+    // C1: drivers that print a number without its leading zero (".5")
+    check(tidy_number_text(".5") == "0.5" && tidy_number_text("-.25") == "-0.25", "tidy: leading zero added");
+    check(tidy_number_text("12.5") == "12.5" && tidy_number_text("") == "" && tidy_number_text("0") == "0",
+          "tidy: other text unchanged");
+    check(is_numeric_sql_type(3) && is_numeric_sql_type(-5) && is_numeric_sql_type(8) &&
+          !is_numeric_sql_type(12) && !is_numeric_sql_type(93), "numeric SQL types");
 }
 
 static void live(const char* chinook)
@@ -137,6 +144,16 @@ static void live(const char* chinook)
     rows.clear();
     check(c.query("SELECT count(*) FROM Invoice", 0, nullptr, [&](const Row& r) { rows.push_back(r); }, trunc, err) &&
           rows.size() == 1 && rows[0][0].text == "412", "live: still 412 rows after the refused DELETE");
+    std::vector<std::string> pk;
+    check(c.primary_keys("", "Invoice", pk, err) && pk.size() == 1 && pk[0] == "InvoiceId",
+          "live: Invoice primary key is InvoiceId");
+    std::vector<IndexEntry> ix;
+    check(c.indexes("", "Invoice", ix, err) && !ix.empty(), "live: Invoice has indexes");
+    check(c.quote_identifier("Invoice", err).size() > 7, "live: identifier quoted");
+    rows.clear();
+    check(c.query("SELECT CAST(0.5 AS NUMERIC) FROM Invoice WHERE InvoiceId = 1", 0, nullptr,
+                  [&](const Row& r) { rows.push_back(r); }, trunc, err) && rows.size() == 1 &&
+          !rows[0][0].text.empty() && rows[0][0].text[0] != '.', "live: no bare leading dot");
     c.close();
     fs::remove(db, ec);
 }
