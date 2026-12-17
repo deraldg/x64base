@@ -1,7 +1,7 @@
 // @dottalk.file v1
 // subsystem: include
 // layer: header
-// owns: 
+// owns: cross-process cooperative locks (RLOCK/FLOCK/exclusive) via .lock sidecars
 // project: project.x64base.runtime
 // lane: 
 // owner: member.derald

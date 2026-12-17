@@ -1,7 +1,7 @@
 // @dottalk.file v1
 // subsystem: bbs
 // layer: engine-core
-// owns: 
+// owns: BBS store on DBF: boards, threads, posts; exchange guard (per-thread post cap, closed threads take no posts)
 // project: project.x64base.runtime
 // lane: AIF-052
 // owner: member.derald

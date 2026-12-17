@@ -1,7 +1,7 @@
 // @dottalk.file v1
 // subsystem: xbase
 // layer: helper
-// owns: 
+// owns: DBF creation; refuses table names too long for the file system (cap 192)
 // project: project.x64base.runtime
 // lane: 
 // owner: member.derald

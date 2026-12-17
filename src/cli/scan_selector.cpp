@@ -1,7 +1,7 @@
 // @dottalk.file v1
 // subsystem: cli
 // layer: helper
-// owns: 
+// owns: scope/FOR/WHILE scan selection; refuses a FOR predicate it cannot evaluate
 // project: project.x64base.runtime
 // lane: 
 // owner: member.derald

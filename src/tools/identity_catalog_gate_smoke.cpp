@@ -1,7 +1,7 @@
 // @dottalk.file v1
 // subsystem: tests
 // layer: smoke
-// owns:
+// owns: identity catalog gate smoke incl. credential verification and data.sql grants
 // project: project.x64base.runtime
 // lane: AIF-179
 // owner: member.derald

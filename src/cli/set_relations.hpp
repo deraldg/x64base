@@ -1,7 +1,7 @@
 // @dottalk.file v1
 // subsystem: cli
 // layer: header
-// owns: 
+// owns: SET RELATION / REL: relation chains and keyed hops that seek the child's index
 // project: project.x64base.runtime
 // lane: 
 // owner: member.derald

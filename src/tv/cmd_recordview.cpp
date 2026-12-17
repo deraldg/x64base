@@ -1,7 +1,7 @@
 // @dottalk.file v1
 // subsystem: tv
 // layer: command
-// owns: 
+// owns: RECORDVIEW / TUI browse grid with stored display hints and DESCRIBE FIT widths
 // project: project.x64base.runtime
 // lane: 
 // owner: member.derald

@@ -1,7 +1,7 @@
 // @dottalk.file v1
 // subsystem: dottalk
 // layer: header
-// owns: 
+// owns: workspace posture files: writes DTSCHEMA 4 + KIND, reads DTSCHEMA 4 and DTSHEMA 1-3, CNX index engine pin
 // project: project.x64base.runtime
 // lane: AIF-120
 // owner: member.derald

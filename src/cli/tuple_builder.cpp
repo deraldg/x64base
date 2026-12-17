@@ -1,7 +1,7 @@
 // @dottalk.file v1
 // subsystem: cli
 // layer: helper
-// owns: 
+// owns: tuple row building for SQLSEL and ODBC results, incl. stored captions as labels
 // project: project.x64base.runtime
 // lane: 
 // owner: member.derald

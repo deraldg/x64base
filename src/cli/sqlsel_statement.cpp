@@ -1,7 +1,7 @@
 // @dottalk.file v1
 // subsystem: cli
 // layer: helper
-// owns:
+// owns: SQLSEL statement execution: SELECT/joins/DML, one-phase one-table commits, statement timeout and CANCEL
 // project: project.x64base.runtime
 // lane: AIF-074
 // owner: member.derald

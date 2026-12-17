@@ -1,7 +1,7 @@
 // @dottalk.file v1
 // subsystem: cnx
 // layer: header
-// owns: the CNX index backend: ordering, realtime maintenance, save (DEV-43)
+// owns: the CNX index backend: ordering, realtime maintenance, save, SET INDEXENGINE SORTED|BPTREE, tree-direct SEEK (DEV-43)
 // project: project.x64base.runtime
 // lane: XIDX-TXN-02
 // owner: member.derald

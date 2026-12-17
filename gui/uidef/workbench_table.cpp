@@ -1,7 +1,7 @@
 // @dottalk.file v1
 // subsystem: gui
 // layer: service
-// owns: live table and memo readback without cursor movement
+// owns: live table and memo readback without cursor movement; grid display hints from DESCRIBE (captions, formats, hidden, align, FIT widths)
 // project: project.x64base.gui
 // lane: AIF-120
 // owner: member.derald

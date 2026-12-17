@@ -1,7 +1,7 @@
 // @dottalk.file v1
 // subsystem: xindex
 // layer: helper
-// owns: 
+// owns: local index stub (little-endian on every platform, AIF-186 M-b)
 // project: project.x64base.runtime
 // lane: 
 // owner: member.derald

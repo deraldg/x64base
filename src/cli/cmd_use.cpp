@@ -1,7 +1,7 @@
 // @dottalk.file v1
 // subsystem: cli
 // layer: command
-// owns: 
+// owns: USE command: open a table, keep its structural CDX/CNX current with no controlling order
 // project: project.x64base.runtime
 // lane: 
 // owner: member.derald

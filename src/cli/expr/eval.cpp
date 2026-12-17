@@ -1,7 +1,7 @@
 // @dottalk.file v1
 // subsystem: cli
 // layer: helper
-// owns: 
+// owns: expression evaluator: values, operators ($, LIKE ESCAPE), date/datetime compares, functions
 // project: project.x64base.runtime
 // lane: 
 // owner: member.derald

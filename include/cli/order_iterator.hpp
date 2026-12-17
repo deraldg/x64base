@@ -1,7 +1,7 @@
 // @dottalk.file v1
 // subsystem: cli
 // layer: header
-// owns: 
+// owns: OrderIterator: record walk in the controlling order (CDX, LMDB, CNX incl. the BPTREE engine)
 // project: project.x64base.runtime
 // lane: 
 // owner: member.derald

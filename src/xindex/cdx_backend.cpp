@@ -1,7 +1,7 @@
 // @dottalk.file v1
 // subsystem: xindex
 // layer: helper
-// owns: 
+// owns: the CDX index backend (LMDB-backed tags) behind IIndexBackend; map growth on the write path
 // project: project.x64base.runtime
 // lane: 
 // owner: member.derald

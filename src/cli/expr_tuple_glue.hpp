@@ -1,7 +1,7 @@
 // @dottalk.file v1
 // subsystem: cli
 // layer: header
-// owns: 
+// owns: binds the expression engine to TupleRow; one text-equality rule for every SQLSEL plan
 // project: project.x64base.runtime
 // lane: 
 // owner: member.derald

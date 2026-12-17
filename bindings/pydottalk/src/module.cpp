@@ -1,7 +1,7 @@
 // @dottalk.file v1
 // subsystem: bindings
 // layer: glue
-// owns: pydottalk python extension module (pydottalk.cp312-win_amd64.pyd)
+// owns: pydottalk python extension module (pydottalk.cp312-win_amd64.pyd): record-level DbArea API incl. get_memo_text_strict
 // project: project.x64base.runtime
 // lane: AIF-119
 // owner: member.derald

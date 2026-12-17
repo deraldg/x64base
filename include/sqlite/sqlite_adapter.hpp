@@ -1,9 +1,9 @@
 // @dottalk.file v1
 // subsystem: sqlite
 // layer: header
-// owns: 
+// owns: SQLite adapter: read-only open, typed cells, parameter binding, transactions (data formats M3)
 // project: project.x64base.runtime
-// lane: 
+// lane: AIF-206
 // owner: member.derald
 // status: supported
 

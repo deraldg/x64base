@@ -1,9 +1,9 @@
 // @dottalk.file v1
 // subsystem: gui
 // layer: helper
-// owns: 
+// owns: GUI runtime adapter: engine table snapshots for the GUI with stored display properties
 // project: project.x64base.runtime
-// lane: 
+// lane: AIF-201
 // owner: member.derald
 // status: supported
 

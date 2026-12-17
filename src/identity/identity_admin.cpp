@@ -1,7 +1,7 @@
 // @dottalk.file v1
 // subsystem: identity
 // layer: helper
-// owns: 
+// owns: identity admin: members, grants (incl. data.sql.read/write), verify_member_credential
 // project: project.x64base.runtime
 // lane: AIF-045
 // owner: member.derald

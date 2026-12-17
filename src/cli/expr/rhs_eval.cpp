@@ -1,7 +1,7 @@
 // @dottalk.file v1
 // subsystem: cli
 // layer: helper
-// owns: 
+// owns: right-hand-side value evaluation; TRANSFORM pictures through cli::picture
 // project: project.x64base.runtime
 // lane: 
 // owner: member.derald

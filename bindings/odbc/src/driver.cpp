@@ -1,7 +1,7 @@
 // @dottalk.file v1
 // subsystem: bindings
 // layer: driver
-// owns: experimental ODBC connection and diagnostic ABI
+// owns: experimental ODBC driver ABI: connection, catalog, statements, parameters (incl. SQL_C_WCHAR), result metadata (captions, base column); Windows and unixODBC builds
 // project: project.x64base.odbc
 // lane: AIF-177
 // owner: member.derald

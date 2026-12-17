@@ -1,7 +1,7 @@
 // @dottalk.file v1
 // subsystem: cli
 // layer: helper
-// owns: 
+// owns: memo text display and strict read (blank / text / unreadable), EXPORT MEMO TEXT
 // project: project.x64base.runtime
 // lane: 
 // owner: member.derald

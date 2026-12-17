@@ -1,7 +1,7 @@
 // @dottalk.file v1
 // subsystem: cli
 // layer: header
-// owns: 
+// owns: order navigation: GO/SKIP in the controlling order, incl. the CNX index's own order and B+tree walk
 // project: project.x64base.runtime
 // lane: 
 // owner: member.derald

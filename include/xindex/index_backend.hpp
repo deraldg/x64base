@@ -1,7 +1,7 @@
 // @dottalk.file v1
 // subsystem: xindex
 // layer: header
-// owns: 
+// owns: IIndexBackend: the one index interface commands use (SEEK, ordered walk); no command casts to a concrete backend
 // project: project.x64base.runtime
 // lane: 
 // owner: member.derald

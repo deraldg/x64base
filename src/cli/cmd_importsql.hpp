@@ -1,7 +1,7 @@
 // @dottalk.file v1
 // subsystem: cli
 // layer: header
-// owns: 
+// owns: IMPORTSQL entry points shared with DDL SEED and ODBC IMPORT
 // project: project.x64base.runtime
 // lane: 
 // owner: member.derald
