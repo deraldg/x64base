@@ -17,6 +17,7 @@
 // effect: execute
 // mutates: delegates regression scripts session data filesystem log transcript
 // usage-access: REGRESSION USAGE
+// audit: keyword-drift-exempt -- spec names and marker prefixes are data in the spec registry (REGRESSION LIST), not command options
 // summary:
 //   Launch curated DotTalk++ regression and smoke DotScript files through the
 //   normal DOTSCRIPT runner so regression entrypoints stay discoverable and
