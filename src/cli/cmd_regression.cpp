@@ -292,6 +292,7 @@ enum class RegressionValidator {
     IdxRunLogV1,         // 2026-12-08 IDX sort lab: the IDXRUNS run table
     RulesDbV1,           // 2026-12-08 AIF-184: field rules per database
     ImportIndexV1,       // 2026-12-08 Chinook: bulk imports keep indexes; OVERWRITE retires them
+    IndexUpkeepV1,       // 2026-12-17 AIF-120: the table's index is kept with no order set
     ImportsqlIsoV1,      // 2026-12-08 Chinook: IMPORTSQL ISO D/T, all-or-nothing
     TableFileSetV1,      // 2026-12-08 ERASE family ownership; memo store travels
     SetVerboseSqlselV1,  // 2026-12-09 SET VERBOSE; SQLSEL 01S07 note quiet by default
@@ -432,7 +433,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 179> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 180> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -1991,6 +1992,15 @@ constexpr std::array<RegressionSpec, 179> kRegressionSpecs{{
         false,
         false,
         RegressionValidator::ImportIndexV1,
+        false   // markers are ? lines on std::cout
+    },
+    {
+        "INDEX_UPKEEP",
+        "index_upkeep_regression.dts",
+        "A TABLE'S OWN INDEX IS KEPT CURRENT WHETHER OR NOT AN ORDER IS SET (2026-12-17 PT, AIF-120, owner: \"we have to fix them now\"; found by the Cascade sample app, whose frontend opened tables without USE). The engine maintained an index only while it was the controlling order: SET ORDER TO 0 (and PHYSICAL) closed it, USE ... NOINDEX never opened it, and a REPLACE, a buffered COMMIT or an APPEND then left SEEK finding the old key or nothing, with no message. VFP and dBASE keep the structural CDX (production MDX) open and maintained on every write, and the ODBC session already opened the bound index for maintenance with no tag (Session::attach_indexes, WM-8b). Now cli::index_upkeep::attach_for_upkeep (include/cli/index_upkeep.hpp, in cmd_use.cpp) opens the index USE would auto-attach, with no tag and no order, so the walk stays physical; SET ORDER TO 0/PHYSICAL reopens it that way, USE NOINDEX opens it and says so, and a USE whose index could not be opened (for example no LMDB env) says writes will not update it instead of staying silent. It never creates an env or a .meta sidecar. IndexUpkeepV1 grades eleven exact true markers on an X64 table whose CODE order is the reverse of its physical order: SET ORDER TO 0 walks physically (IU_T1) and a REPLACE after it moves the key (IU_T2 new found, IU_T3 old gone); USE NOINDEX walks physically (IU_T4/T5) and a buffered COMMIT moves the key (IU_T6/T7); an APPEND under NOINDEX is placed (IU_T8 top, IU_T9 SEEK); the order holds exactly the five rows (IU_T10/T11). Negative control on the pre-change build (cloud Linux 2026-12-17): IU_T2, T6, T8, T9, T10 .F.; T3 and T7 held because SEEK checks the record behind a stale key, so the new-key arms are the ones that grade. Disposable SANDBOX IUPK erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::IndexUpkeepV1,
         false   // markers are ? lines on std::cout
     },
     {
@@ -8163,6 +8173,25 @@ bool validate_import_index(const std::string& transcript)
     return validate_true_marker_contract(transcript, "IMPORT_INDEX", "II_", kExpected);
 }
 
+// 2026-12-17 AIF-120: the table's own index is kept current with no order set.
+bool validate_index_upkeep(const std::string& transcript)
+{
+    static constexpr std::array<const char*, 11> kExpected = {{
+        "IU_T1_order0_walks_physically",
+        "IU_T2_order0_replace_new_key_found",
+        "IU_T3_order0_replace_old_key_gone",
+        "IU_T4_noindex_top_is_physical",
+        "IU_T5_noindex_skip_is_physical",
+        "IU_T6_noindex_commit_new_key_found",
+        "IU_T7_noindex_commit_old_key_gone",
+        "IU_T8_noindex_append_is_top",
+        "IU_T9_noindex_append_seek_found",
+        "IU_T10_fifth_in_order_is_largest_key",
+        "IU_T11_order_holds_exactly_five_rows"
+    }};
+    return validate_true_marker_contract(transcript, "INDEX_UPKEEP", "IU_", kExpected);
+}
+
 // Chinook 2026-12-08: IMPORTSQL ISO D/T values and all-or-nothing refusal.
 bool validate_importsql_iso(const std::string& transcript)
 {
@@ -10969,6 +10998,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_rules_db(spec, transcript);
         case RegressionValidator::ImportIndexV1:
             return validate_import_index(transcript);
+        case RegressionValidator::IndexUpkeepV1:
+            return validate_index_upkeep(transcript);
         case RegressionValidator::ImportsqlIsoV1:
             return validate_importsql_iso(transcript);
         case RegressionValidator::TableFileSetV1:
