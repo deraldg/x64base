@@ -288,8 +288,13 @@ if(UIDEF_BUILD_WORKBENCH)
             "${_casc_doc}" "${_casc_cpp}" --stream --edit
     DEPENDS "${_casc_doc}" uidef_wx.py uidef.py manifest.py
     COMMENT "UIDEF: generating the Cascade sample app (editing)")
-  add_executable(cascade_app WIN32 "${_casc_cpp}" wx_host.cpp uidef_data_local.cpp)
-  target_compile_definitions(cascade_app PRIVATE UIDEF_HOST_IN_TREE=1)
+  # Client mode (AIF-196 J1 step 4): uidef_data_server.cpp answers the same
+  # seam over XWP when the launcher sets UIDEF_SERVER (cascade_app.run.ps1 -Server).
+  add_executable(cascade_app WIN32 "${_casc_cpp}" wx_host.cpp uidef_data_local.cpp uidef_data_server.cpp)
+  target_compile_definitions(cascade_app PRIVATE UIDEF_HOST_IN_TREE=1 UIDEF_WITH_SERVER=1)
+  if(WIN32)
+    target_link_libraries(cascade_app PRIVATE ws2_32)
+  endif()
   target_include_directories(cascade_app PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
   target_link_libraries(cascade_app PRIVATE uidef_session dottalk_cli_runtime ${wxWidgets_LIBRARIES})
   # The house icon (owner 2026-12-17, "add our icon"), wired exactly as the

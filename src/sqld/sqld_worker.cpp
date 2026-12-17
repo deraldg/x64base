@@ -173,6 +173,7 @@ private:
     std::string member_, db_key_;
     fs::path db_path_;
     bool blank_as_null_ = false;
+    std::uint16_t minor_ = 0;   // the negotiated minor version (WELCOME)
     std::uint32_t fetch_size_ = 500;
     std::unique_ptr<x64odbc::Session> session_;
     Statement st_;
@@ -247,6 +248,7 @@ int Conversation::handshake() {
 
     xwp::Welcome w;
     w.minor = std::min<std::uint16_t>(hello.minor, xwp::kMinor);
+    minor_ = w.minor;
     w.server_version = "0.1.0";
     w.session_id = opt_.session_id;
     w.cancel_key = opt_.cancel_key;
@@ -582,8 +584,27 @@ bool Conversation::on_meta(const xwp::Meta& m) {
             for (const auto& t : tables)
                 for (const auto& f : session_->describe_table(t))
                     if (f.primary) rows.push_back({s(db_key_), null, s(t), s(f.name), i(1), s("PK_" + upper(t))});
+        } else if (kind == 6 && minor_ >= 1) {   // display hints (XWP 1.1, AIF-201 DESCRIBE)
+            const std::pair<const char*, bool> spec[] = {
+                {"TABLE_CAT", false}, {"TABLE_SCHEM", false}, {"TABLE_NAME", false}, {"COLUMN_NAME", false},
+                {"ORDINAL_POSITION", true}, {"X64_TYPE", false}, {"FIELD_LENGTH", true}, {"FIELD_DECIMALS", true}, {"CAPTION", false}, {"CAPTION_SOURCE", false}, {"CAPTION_MSGID", false},
+                {"FORMAT", false}, {"FORMAT_SOURCE", false}, {"DISPLAY_WIDTH", true}, {"DISPLAY_WIDTH_SOURCE", false},
+                {"ALIGN", false}, {"ALIGN_SOURCE", false}, {"HIDDEN", false}, {"HIDDEN_SOURCE", false},
+                {"HELP", false}, {"HELP_SOURCE", false}, {"DOMAIN", false}};
+            for (const auto& [n, num] : spec) cols.push_back(num ? integer(n) : text(n));
+            auto opt = [&](const std::string& v) { return v.empty() ? null : s(v); };
+            for (const auto& t : tables)
+                for (const auto& d : session_->describe_display(t)) {
+                    if (!like(d.name, m.column_pattern)) continue;
+                    rows.push_back({s(db_key_), null, s(t), s(d.name), i(d.ordinal), s(std::string(1, d.type)),
+                                    i(d.length), i(d.decimals), s(d.caption), s(d.caption_prov),
+                                    opt(d.caption_msgid), opt(d.format), s(d.format_prov), i(d.display_width),
+                                    s(d.display_width_prov), s(d.align), s(d.align_prov), s(d.hidden ? "YES" : "NO"),
+                                    s(d.hidden_prov), opt(d.help), s(d.help_prov), opt(d.domain)});
+                }
         } else {
-            return send_error(m.stmt_id, "0A000", "META kind " + std::to_string(kind) + " is not served yet (J1 serves 1, 2, 3)") && ready();
+            return send_error(m.stmt_id, "0A000", "META kind " + std::to_string(kind) + " is not served"
+                              + (kind == 6 ? " to a 1.0 client (it needs XWP 1.1)" : " yet (this server serves 1, 2, 3 and, from 1.1, 6)")) && ready();
         }
     } catch (const x64odbc::Error& e) {
         return send_error(m.stmt_id, session_sqlstate(e.code), e.what()) && ready();

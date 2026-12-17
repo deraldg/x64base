@@ -1,4 +1,4 @@
-# XWP v1 -- the x64base Wire Protocol, version 1.0
+# XWP v1 -- the x64base Wire Protocol, version 1.1
 
 Status: **APPROVED 2026-12-17** by the owner ("ok", 5:37 AM PT, thread "Rough out a
 Cascade ERP sample app"), as amended that day (sections 1a and 7.7a). Phase J0 of AIF-196
@@ -23,6 +23,9 @@ the ODBC driver as built (`bindings/odbc/src/driver.cpp`).
 ---
 
 ## 1. Scope of version 1.0
+
+Version 1.1 (2026-12-17 PT, J1 step 4) adds one thing: META kind 6, display hints
+(section 7.7). Everything else below is 1.0 and unchanged.
 
 In: connect, version negotiation, authentication, read-only SQL (simple query), batched
 row fetch, long values in chunks, catalog requests, notices and errors, ping, cancel,
@@ -329,7 +332,8 @@ as `getString`, `getCharacterStream`, `getBytes` and `getBinaryStream`.
 META `M`:
 
     u32 stmt_id
-    u8  kind                      1 tables, 2 columns, 3 primary keys, 4 indexes, 5 types
+    u8  kind                      1 tables, 2 columns, 3 primary keys, 4 indexes, 5 types,
+                                  6 display hints (1.1)
     str table_pattern             SQL LIKE pattern ('%', '_'); empty = all
     str column_pattern            kind 2 only; empty = all
 
@@ -339,6 +343,15 @@ the JDBC `DatabaseMetaData` columns for that call (`getTables`, `getColumns`,
 driver passes them through. The catalog and schema columns are empty (`TABLE_CAT` = the
 database name, `TABLE_SCHEM` = NULL). The exact column lists are fixed in the J1 server
 contract and the golden frames; 1.0 fixes only the message.
+
+**Kind 6, display hints (added in 1.1, 2026-12-17).** One row per field: how the table
+describes itself for display (AIF-201 `DESCRIBE`): caption, message key, format picture,
+display width, alignment, hidden, help and domain, each hint with its provenance
+(`*_SOURCE`), plus the field's x64 type, length and decimals. Derived hints are sent too
+(a caption with source `default:name` is the field name), so a client needs no rules of its
+own. `column_pattern` filters fields as for kind 2. The column list is in the server
+contract (`X64BASE_SQLD_SERVER_V1.md` section 9b). A server answers kind 6 only on a
+connection that negotiated 1.1 or later; on 1.0 it is `0A000`.
 
 ### 7.7a Row identity (primary keys)
 
@@ -549,7 +562,6 @@ needs a minor version or an owner ruling.
 
 ## NOT CLAIMED
 
-No implementation exists. The META result columns, server limits and the J5 write
-messages are not fixed here. Not yet decided (2026-12-17): a META kind for display hints
-(captions, formats, help from `DESCRIBE`, AIF-201), which the Cascade app needs to keep
-its captions over XWP; proposed for 1.1, to be put to the owner with this draft. Nothing in this text has been run against a server.
+The META result columns, server limits and the J5 write messages are fixed in the server
+contract, not here. Implemented: x64base_sqld (J1, 1.1 with META kind 6, 2026-12-17) and
+the codec + golden-vector test; the vectors file has no kind-6 answer frame yet.

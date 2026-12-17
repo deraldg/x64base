@@ -10,13 +10,14 @@
 #pragma once
 
 #include "sqld_config.hpp"
-#include "sqld_net.hpp"
+#include "xwp/xwp_net.hpp"
 
 #include <cstdint>
 #include <functional>
 #include <string>
 
 namespace sqld {
+namespace net = xwp::net;
 
 struct WorkerOptions {
     std::uint32_t session_id = 0;

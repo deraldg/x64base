@@ -11,7 +11,7 @@
 //
 // Usage: sqld_smoke <path to x64base_sqld>     Exit 0 = PASS.
 
-#include "sqld_net.hpp"
+#include "xwp/xwp_net.hpp"
 #include "sqld_values.hpp"
 
 #include "common/path_state.hpp"
@@ -43,7 +43,7 @@
 
 namespace fs = std::filesystem;
 using namespace std::chrono_literals;
-using sqld::net::Socket;
+using xwp::net::Socket;
 
 namespace {
 
@@ -95,7 +95,7 @@ void memo_table(const fs::path& dir, const std::string& name, const std::string&
 }
 
 std::uint16_t free_port() {
-    sqld::net::Startup wsa;
+    xwp::net::Startup wsa;
     Socket s = ::socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
     sockaddr_in a{}; a.sin_family = AF_INET; a.sin_port = 0;
     ::inet_pton(AF_INET, "127.0.0.1", &a.sin_addr);
@@ -107,7 +107,7 @@ std::uint16_t free_port() {
 #endif
     ::getsockname(s, reinterpret_cast<sockaddr*>(&a), &len);
     const std::uint16_t port = ntohs(a.sin_port);
-    sqld::net::close_socket(s);
+    xwp::net::close_socket(s);
     return port;
 }
 
@@ -181,29 +181,31 @@ struct Result {
 };
 
 struct Client {
-    Socket s = sqld::net::kInvalid;
+    Socket s = xwp::net::kInvalid;
     std::uint32_t next_stmt = 1;
     std::vector<std::int32_t> types;
     std::optional<xwp::Welcome> welcome;
     std::optional<xwp::Error> error;   // handshake error
 
-    ~Client() { sqld::net::close_socket(s); }
+    ~Client() { xwp::net::close_socket(s); }
 
     std::optional<xwp::Frame> frame() {
-        sqld::net::ReadStatus st;
-        try { return sqld::net::read_frame(s, 20000, st); } catch (...) { return std::nullopt; }
+        xwp::net::ReadStatus st;
+        try { return xwp::net::read_frame(s, 20000, st); } catch (...) { return std::nullopt; }
     }
     bool closed_by_peer() {
         std::uint8_t b;
-        return sqld::net::read_exact(s, &b, 1, 5000) == sqld::net::ReadStatus::Closed;
+        return xwp::net::read_exact(s, &b, 1, 5000) == xwp::net::ReadStatus::Closed;
     }
 
     // Preamble + HELLO; true on WELCOME. On ERROR, `error` holds it.
-    bool hello(std::uint16_t port, const std::string& db, const xwp::KV& options = {}) {
-        s = sqld::net::connect_tcp("127.0.0.1", port);
-        if (s == sqld::net::kInvalid) return false;
+    bool hello(std::uint16_t port, const std::string& db, const xwp::KV& options = {}, std::uint16_t minor = xwp::kMinor) {
+        s = xwp::net::connect_tcp("127.0.0.1", port);
+        if (s == xwp::net::kInvalid) return false;
         xwp::Hello h; h.client_name = "sqld_smoke"; h.client_version = "1"; h.database = db; h.options = options;
-        if (!sqld::net::write_bytes(s, xwp::encode_preamble({})) || !sqld::net::send_message(s, h)) return false;
+        h.minor = minor;
+        xwp::Preamble pre; pre.minor = minor;
+        if (!xwp::net::write_bytes(s, xwp::encode_preamble(pre)) || !xwp::net::send_message(s, h)) return false;
         const auto f = frame();
         if (!f) return false;
         if (f->type == xwp::Error::type) { error = xwp::Error::decode(f->payload); return false; }
@@ -214,7 +216,7 @@ struct Client {
     // AUTH; true on AUTH_OK + READY.
     bool auth(const std::string& member, const std::string& token, std::string* display = nullptr) {
         xwp::Auth a; a.member = member; a.token = token;
-        if (!sqld::net::send_message(s, a)) return false;
+        if (!xwp::net::send_message(s, a)) return false;
         auto f = frame();
         if (!f) return false;
         if (f->type == xwp::Error::type) { error = xwp::Error::decode(f->payload); return false; }
@@ -268,15 +270,15 @@ struct Client {
     }
     Result query(const std::string& sql, std::uint32_t fetch_size = 0) {
         xwp::Query q; q.stmt_id = next_stmt++; q.sql = sql; q.fetch_size = fetch_size;
-        if (!sqld::net::send_message(s, q)) return {};
+        if (!xwp::net::send_message(s, q)) return {};
         return answer();
     }
     Result meta(std::uint8_t kind, const std::string& table = {}) {
         xwp::Meta m; m.stmt_id = next_stmt++; m.kind = kind; m.table_pattern = table;
-        if (!sqld::net::send_message(s, m)) return {};
+        if (!xwp::net::send_message(s, m)) return {};
         return answer();
     }
-    void bye() { sqld::net::send_message(s, xwp::Bye{}); }
+    void bye() { xwp::net::send_message(s, xwp::Bye{}); }
 };
 
 bool has_state(const std::optional<xwp::Error>& e, const char* state) { return e && e->state == state; }
@@ -358,6 +360,16 @@ int main(int argc, char** argv) {
         for (std::size_t i = 0; i < big.size(); i += 1000) big[i] = static_cast<char>('A' + (i / 1000) % 26);
         memo_table(db, "notes", big);
         table(db / "blankd.dbf", {{"ID", 'N', 4, 0}, {"D", 'D', 8, 0}}, {{"1", "20260101"}, {"2", ""}});
+        // The database's display catalog (AIF-201 D2 layout, cli/display_catalog.cpp fld_fields):
+        // stored hints for CUST.NAME and CUST.AMT, served by META kind 6 (XWP 1.1).
+        fs::create_directories(db / "schemas");
+        table(db / "schemas" / "SYSDISPFLD.dbf",
+              {{"DISP_ID", 'N', 10, 0}, {"TABLE_NAME", 'C', 64, 0}, {"FIELD_NAME", 'C', 32, 0}, {"DOM_NAME", 'C', 32, 0},
+               {"CAPTION", 'C', 64, 0}, {"MSGID", 'C', 64, 0}, {"FORMAT", 'C', 64, 0}, {"ALIGN", 'C', 8, 0},
+               {"WIDTH", 'N', 5, 0}, {"HIDDEN", 'C', 1, 0}, {"HELP", 'C', 254, 0}, {"ACTIVE", 'C', 1, 0},
+               {"VER_AT", 'C', 20, 0}, {"BY_MEMBER", 'C', 48, 0}},
+              {{"1", "CUST", "NAME", "", "Customer name", "", "@!", "", "20", "", "The customer's full name", "T"},
+               {"2", "CUST", "AMT", "", "Amount", "", "", "", "", "T", "", "T"}});
 
         const std::uint16_t port = free_port();
         const fs::path log = root / "sqld.log";
@@ -378,8 +390,8 @@ int main(int argc, char** argv) {
         bool up = false;
         for (int i = 0; i < 100 && !up; ++i) {
             std::this_thread::sleep_for(100ms);
-            const Socket s = sqld::net::connect_tcp("127.0.0.1", port);
-            if (s != sqld::net::kInvalid) { up = true; sqld::net::close_socket(s); }
+            const Socket s = xwp::net::connect_tcp("127.0.0.1", port);
+            if (s != xwp::net::kInvalid) { up = true; xwp::net::close_socket(s); }
         }
         check(up, "server listens on 127.0.0.1:" + std::to_string(port));
 
@@ -400,6 +412,24 @@ int main(int argc, char** argv) {
                 check(pk.ready && pk.rows.size() == 1 && pk.rows[0][3].text == "ID", "META primary keys: cust.ID (7.7a)");
                 auto cols = c.meta(2, "cust");
                 check(cols.ready && cols.cols.size() == 24 && cols.rows.size() == 5, "META columns: 24 JDBC columns, 5 fields");
+                check(c.welcome->minor == 1, "WELCOME negotiates 1.1 with a 1.1 client");
+                auto disp = c.meta(xwp::Meta::Display, "cust");
+                check(disp.ready && !disp.error && disp.cols.size() == 22 && disp.rows.size() == 5,
+                      "META display (kind 6): 22 columns, 5 fields" + (disp.error ? " (" + disp.error->state + " " + disp.error->message + ")" : std::string()));
+                for (const auto& row : disp.rows) {
+                    if (row.size() != 22) continue;
+                    if (row[3].text == "ID")
+                        check(row[8].text == "ID" && row[9].text == "default:name" && row[17].text == "NO",
+                              "display ID: caption defaults to the name, shown (" + row[8].text + " / " + row[9].text + ")");
+                    if (row[3].text == "AMT")
+                        check(row[5].text == "N" && row[6].i == 8 && row[7].i == 2, "display AMT facts: N(8,2)");
+                    if (row[3].text == "NAME")
+                        check(row[8].text == "Customer name" && row[9].text != "default:name" && row[11].text == "@!" &&
+                                  row[13].i == 20 && row[19].text == "The customer's full name",
+                              "display NAME: stored caption, format @!, width 20, help (" + row[9].text + ")");
+                    if (row[3].text == "AMT")
+                        check(row[8].text == "Amount" && row[17].text == "YES", "display AMT: stored caption, hidden");
+                }
 
                 auto n = c.query("SELECT COUNT(*) FROM cust");
                 check(n.ready && n.rows.size() == 1 && n.complete && !n.complete->more, "COUNT(*) answers one row");
@@ -423,7 +453,7 @@ int main(int argc, char** argv) {
                               r.rows[1][4].text == "-3.00", "row 2 values: Zoe (UTF-8), day 20804, false, -3.00");
                 }
                 xwp::Fetch f; f.stmt_id = c.next_stmt - 1; f.count = 0;
-                sqld::net::send_message(c.s, f);
+                xwp::net::send_message(c.s, f);
                 auto r2 = c.answer();
                 check(r2.ready && r2.rows.size() == 1 && r2.complete && r2.complete->more == 0 && r2.complete->rows_sent == 3,
                       "FETCH delivers the last row, more=0, rows_sent=3");
@@ -446,7 +476,7 @@ int main(int argc, char** argv) {
                 check(miss.ready && miss.error.has_value(), "unknown table -> ERROR then READY (" + (miss.error ? miss.error->state : std::string("none")) + ")");
 
                 xwp::Ping p; p.nonce = 0xBEEF;
-                sqld::net::send_message(c.s, p);
+                xwp::net::send_message(c.s, p);
                 auto pf = c.frame();
                 check(pf && pf->type == xwp::Pong::type && xwp::Pong::decode(pf->payload).nonce == 0xBEEF, "PING -> PONG same nonce");
                 auto pr = c.frame();
@@ -478,6 +508,15 @@ int main(int argc, char** argv) {
                 check(c.hello(port, "smoke"), "HELLO for the no-grant case");
                 check(!c.auth("member.ai.sqldnogrant", tok_no) && has_state(c.error, "28000"),
                       "a member without data.sql.read -> 28000 (not distinguished on the wire)");
+            }
+            {
+                // A 1.0 client is answered in 1.0: META kind 6 is not offered to it.
+                Client c;
+                check(c.hello(port, "smoke", {}, 0) && c.welcome->minor == 0, "a 1.0 client gets WELCOME 1.0");
+                check(c.auth("member.ai.sqldsmoke", tok_ok), "AUTH for the 1.0 client");
+                auto d = c.meta(xwp::Meta::Display, "cust");
+                check(d.ready && has_state(d.error, "0A000"), "META kind 6 from a 1.0 client -> 0A000, then READY");
+                c.bye();
             }
             {
                 Client c;

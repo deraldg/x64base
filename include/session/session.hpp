@@ -45,6 +45,25 @@ struct FieldInfo {
     std::string help;
 };
 
+// AIF-201 / AIF-196 (XWP 1.1 META kind 6): every display hint DESCRIBE reports
+// for one field, derived ones included, each with its provenance. The same
+// reader DESCRIBE and the GUI use (describe_fields + the display catalog).
+struct DisplayInfo {
+    int ordinal{};
+    std::string name;
+    char type{};                    // facts, as DESCRIBE reports them
+    unsigned length{}, decimals{};
+    std::string caption, caption_prov, caption_msgid;
+    std::string format, format_prov;
+    int display_width{};
+    std::string display_width_prov;
+    std::string align, align_prov;
+    bool hidden{};
+    std::string hidden_prov;
+    std::string help, help_prov;
+    std::string domain;
+};
+
 // Experimental native seam only, NOT an ODBC API or SQL executor. No mutations
 // are exposed. Owns cursors; callers cannot access the underlying DbArea.
 // Serialized calls only. Current fixtures use ASCII C and integral N fields.
@@ -98,6 +117,7 @@ public:
     std::vector<std::string> list_tables();
     // Header facts for one table; throws Error like open_table on a bad name.
     std::vector<FieldInfo> describe_table(const std::string& name);
+    std::vector<DisplayInfo> describe_display(const std::string& name);
     void disconnect() noexcept;
 private:
     Cursor open_table_impl(const std::string& name, bool sql_types);

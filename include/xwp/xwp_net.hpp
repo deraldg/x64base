@@ -1,7 +1,7 @@
 // @dottalk.file v1
 // subsystem: sqld
 // layer: header
-// owns: the socket primitives x64base_sqld and its smoke test share (Windows + POSIX)
+// owns: XWP socket primitives shared by x64base_sqld, its clients and tests (Windows + POSIX)
 // project: project.x64base.jdbc
 // lane: AIF-196
 // owner: member.derald
@@ -36,7 +36,7 @@
 #  include <unistd.h>
 #endif
 
-namespace sqld::net {
+namespace xwp::net {
 
 #ifdef _WIN32
 using Socket = SOCKET;
@@ -150,4 +150,4 @@ inline Socket connect_tcp(const std::string& host, std::uint16_t port) {
     return s;
 }
 
-}  // namespace sqld::net
+}  // namespace xwp::net

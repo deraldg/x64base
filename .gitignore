@@ -71,6 +71,7 @@ DartConfiguration.tcl
 /dottalkpp/data/logs/
 /dottalkpp/data/tmp/
 /dottalkpp/data/systems/cascade_erp/app/data/
+/dottalkpp/data/systems/cascade_erp/app/client/
 /dottalkpp/data/systems/cascade_erp/app/data.old-*/
 /dottalkpp/data/lms/
 /dottalkpp/data/m365/

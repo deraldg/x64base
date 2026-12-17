@@ -696,6 +696,25 @@ std::vector<FieldInfo> Session::describe_table(const std::string& name) {
     }
     return out;
 }
+std::vector<DisplayInfo> Session::describe_display(const std::string& name) {
+    const auto path = table_path(name);
+    xbase::DbArea area;
+    try { area.open(path.string(), xbase::DbArea::OpenMode::ReadOnly); }
+    catch (const std::exception&) { throw Error(Code::io, "Native table open failed"); }
+    auto descs = cli::fielddisp::describe_fields(area);
+    try {
+        std::string source;
+        (void)dottalk::display::overlay_all(area, descs, source);
+    } catch (...) {
+        descs = cli::fielddisp::describe_fields(area);   // unreadable catalog: derived hints only
+    }
+    std::vector<DisplayInfo> out;
+    for (const auto& d : descs)
+        out.push_back({d.ordinal, d.name, d.type, d.length, d.decimals, d.caption, d.caption_prov, d.caption_msgid, d.format, d.format_prov,
+                       d.display_width, d.display_width_prov, d.align, d.align_prov, d.hidden, d.hidden_prov,
+                       d.help, d.help_prov, d.domain});
+    return out;
+}
 Cursor Session::open_table_impl(const std::string& name, bool sql_types) {
     const auto path = table_path(name);
     if (!settle_journal(path, name)) throw Error(Code::io, impl_->journal_refusal);
