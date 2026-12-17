@@ -429,6 +429,11 @@ sections:
         kind: powershell_launcher
         path: ../arctictalk_workbench.run.ps1
         status: interactive
+      - id: launcher.cascade_app
+        label: Cascade ERP sample app (generated UIDEF, edits a copy)
+        kind: powershell_launcher
+        path: ../cascade_app.run.ps1
+        status: interactive
       - id: launcher.tvision
         label: ArcticTalk Turbo Vision TUI (TVISION)
         kind: powershell_launcher
