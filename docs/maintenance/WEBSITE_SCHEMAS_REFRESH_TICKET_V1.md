@@ -62,11 +62,13 @@ DATABASES_AND_SCHEMAS_BY_CATEGORY, grouped testing / sample / development / syst
    and links to the pages that use it (benchmarks, manuals, lessons).
 3. Section-matrix rows for the new pages; credits for every borrowed dataset.
 
-## Open questions for the owner (before build)
+## Owner rulings (2026-12-16 PT, member.derald)
 
-- One register for all four categories (extend test_schemas.yaml) or keep
-  system catalogs on dogfood_tables.csv and fix its known gaps first.
-- Which internal catalogs are public (identity is untracked by design: show
-  structure only, never rows).
-- Likely split into PR-sized items at pickup: register + measure, derive +
-  cards, detail pages, matrix rows.
+1. Register: "fix". Fix the known gaps in labtalk/registries/dogfood_tables.csv
+   first (item DQ-0041: SYSPRQ*, SYSRULE/SYSRULEBIND, the DDICT DD* set, sys
+   WORKSPACES/GROUPS/GROUPMEM, duplicate SYSACCOMP row); DQ-0040 depends on it.
+2. Public scope: "all catalogs but security". Every catalog gets a card and a
+   detail page except the security catalogs (Identity/RBAC, metadata/identity).
+
+Pickup note: likely split into PR-sized items: register + measure, derive +
+cards, detail pages, matrix rows. Both items stay tickets until the owner says go.
