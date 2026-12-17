@@ -237,7 +237,15 @@ void DbTupleStream::set_filter_for(std::string expr) {
     }
 }
 
-bool DbTupleStream::goto_recno(RecordNo r) { return goto_recno_internal(r); }
+// A goto is a positioning verb like top() and bottom(), so it clears the
+// last-painted marker the same way: status_line() reported the last row
+// next_page() emitted, not the record the caller just went to (found by the
+// Cascade sample app's status bar, 2026-12-16).
+bool DbTupleStream::goto_recno(RecordNo r) {
+    if (!goto_recno_internal(r)) return false;
+    last_emitted_recno_ = 0;
+    return true;
+}
 
 bool DbTupleStream::goto_pos(RecordNo pos) {
     if (pos < 1 || mode_ != NavMode::OrderVector) return false;

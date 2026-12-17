@@ -192,6 +192,19 @@ state values appear, from a closed list: `rows`, `limit`, `order`, `root`, `recn
 invent a value. (R7's rule again: a status line that reports a number it guessed is
 worse than a status line with a gap.)
 
+**Which one, with several bound grids (owner go, 2026-12-16).** The one source is the
+grid the user is on: the grid on the visible page, or the grid last clicked. A row
+click moves that table's record pointer to the row (nothing is written), so `recno`
+follows the click. Still one source at any moment; this closes the R70 OPEN note the
+generator used to emit ("names ONE status source and does not say which").
+
+**Drill-down (owner 2026-12-16: "when you click on an order it should show the line
+items of that order ... et al").** Driven by `SOURCE` relations, never wired per
+screen: a bound grid follows ONE parent, the nearest grid above it on the same page
+whose table is a declared parent of its table, and shows only the rows whose `ON`
+field equals the clicked parent row's (a FOR filter on its own stream). Chains pass
+on (customer -> orders -> invoices). Read-only, like the grids themselves.
+
 ## 4c. The frame's runtime contract is `TupleStream`, and it is already written
 
 **Added 2026-08-20 by R67.** Section 4b named the five regions from what `ERSATZ`

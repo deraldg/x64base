@@ -195,6 +195,8 @@ def generate(path, title=None, dispatch=False, stream=False):
     body, notes = [], []
     made = [0]
     stream_vars = []      # R70: [(objid, cvar)] -- one entry per BOUND grid
+    bound_lines = []      # 4b(c): grids the multi-grid statusbar can follow
+    grid_info = {}        # drill-down: oid -> (var, stream var, slot, ALIAS, rows, page)
     # R70.1. The first version of --stream bound EVERY grid, including the three
     # the contract already refuses (editable, ordinal spec, unjoined two-alias
     # spec). A generator that ships a binding its own gate refused is worse than
@@ -410,10 +412,37 @@ def generate(path, title=None, dispatch=False, stream=False):
                                 '%s.status_line().c_str()));'
                                 % (ind, v, stream_vars[0][1]))
                 elif len(stream_vars) > 1:
-                    body.append('%s// R70 OPEN: %d bound grid(s), one statusbar -- '
-                                'contract 4b(c) names ONE status source and does '
-                                'not say which. Left unset rather than guessed.'
-                                % (ind, len(stream_vars)))
+                    # Drill-down (owner 2026-12-16: "when you click on an order
+                    # it should show the line items of that order ... et al").
+                    # Driven by the document's SOURCE relations, never wired per
+                    # screen: every relation whose parent and child both have a
+                    # bound grid ON THE SAME PAGE makes the child grid follow the
+                    # parent row the user clicks.
+                    # A child grid follows ONE parent: the nearest grid ABOVE it
+                    # on the page whose table is a declared parent of the child's.
+                    # So customer -> orders -> invoices chains, and a grid never
+                    # answers two clicks with two different meanings.
+                    _order = list(grid_info.keys())   # emission order = page order
+                    for _co in _order:
+                        _ci = grid_info[_co]
+                        for _po in reversed(_order[:_order.index(_co)]):
+                            _pi = grid_info[_po]
+                            if _pi[5] != _ci[5]:
+                                continue
+                            _on = next((e for a_, c_, e in src_rels
+                                        if e and a_.upper() == _pi[3] and c_.upper() == _ci[3]), '')
+                            if not _on:
+                                continue
+                            body.append('%sg_drill.push_back({%s, %s, &%s, %d, %d, %s, %d, %s, %s});'
+                                        % (ind, _pi[0], _ci[0], _ci[1], _pi[2], _ci[2],
+                                           cstr(_on.upper()), _ci[4], cstr(_pi[3]), cstr(_ci[3])))
+                            break
+                    # Was R70 OPEN ("contract 4b(c) names ONE status source and
+                    # does not say which"). Ruled 2026-12-16: the grid the user
+                    # is on. Still one source at any moment.
+                    body.append('%suidef_status_follow(%s);   // %d bound grids, '
+                                'status follows the active one (4b(c))'
+                                % (ind, v, len(stream_vars)))
             if sub:
                 body.append('%s%s->Layout();' % (ind, v))
             body.append('%s%s->Show();' % (ind, v))
@@ -584,6 +613,17 @@ def generate(path, title=None, dispatch=False, stream=False):
                                     % (ind, cstr(src_aliases[0].upper())))
                         body.append('%sif (shell_engine()) shell_engine()->selectArea(0);' % ind)
                     stream_vars.append((oid, sv))
+                    if drive >= 0:
+                        _pg, _cur = '', (r['PARENT'] or '').strip()
+                        while _cur in rec:
+                            if (rec[_cur]['KIND'] or '').strip().lower() in ('page', 'form'):
+                                _pg = _cur
+                                break
+                            _cur = (rec[_cur]['PARENT'] or '').strip()
+                        grid_info[oid] = (v, sv, drive, lead.upper(), nrows, _pg)
+                        bound_lines.append('%sg_bound.push_back({%s, &%s, %d, %s});'
+                                           % (ind, v, sv, drive, cstr(lead.upper())))
+                        body.append(bound_lines[-1])
             elif kind == 'tree':
                 root = b.lower() or first
                 body.append('%sauto* %s = new wxTreeCtrl(%s, wxID_ANY, %s, %s, '
@@ -936,6 +976,115 @@ def generate(path, title=None, dispatch=False, stream=False):
             '',
             'std::vector<std::unique_ptr<dottalk::DbTupleStream>> g_streams;',
             '',
+            '// Contract 4b(c): the statusbar renders ONE stream\'s status_line(). With',
+            '// several bound grids the one source is the grid the user is on -- the',
+            '// visible page\'s grid, or the grid last clicked -- as an Access or VFP',
+            '// status bar follows the active control (owner go, 2026-12-16). A row',
+            '// click moves that table\'s record pointer to the row; nothing is written.',
+            'struct UidefBound {',
+            '    wxListCtrl* grid;',
+            '    dottalk::DbTupleStream* stream;',
+            '    int slot;',
+            '    std::string anchor;',
+            '};',
+            'std::vector<UidefBound> g_bound;',
+            '',
+            '[[maybe_unused]] static void uidef_status_from(wxFrame* f, const UidefBound& b, bool go_selected) {',
+            '    if (!shell_engine() || b.slot < 0) return;',
+            '    shell_engine()->selectArea(b.slot);',
+            '    relations_api::set_current_parent_name(b.anchor);',
+            '    if (go_selected) {',
+            '        const long sel = b.grid->GetNextItem(-1, wxLIST_NEXT_ALL, wxLIST_STATE_SELECTED);',
+            '        if (sel >= 0) {',
+            '            const auto rn = static_cast<std::uint64_t>(b.grid->GetItemData(sel));',
+            '            if (rn > 0) (void)b.stream->goto_record(rn);',
+            '        }',
+            '    }',
+            '    f->SetStatusText(wxString::FromUTF8(b.stream->status_line().c_str()));',
+            '}',
+            '',
+            '// One SOURCE relation shown as master and detail on one page: the',
+            '// child grid is refilled with the rows whose ON field equals the',
+            '// clicked parent row\'s (a FOR filter on the child\'s own stream).',
+            'struct UidefDrill {',
+            '    wxListCtrl* parent;',
+            '    wxListCtrl* child;',
+            '    dottalk::DbTupleStream* child_stream;',
+            '    int parent_slot;',
+            '    int child_slot;',
+            '    std::string on;',
+            '    int rows;',
+            '    std::string parent_anchor;',
+            '    std::string child_anchor;',
+            '};',
+            'std::vector<UidefDrill> g_drill;',
+            'static void uidef_fill_grid(wxListCtrl* grid, dottalk::TupleStream& s,',
+            '                            std::size_t max_rows);',
+            '',
+            '[[maybe_unused]] static void uidef_drill(const UidefDrill& d) {',
+            '    auto* eng = shell_engine();',
+            '    if (!eng) return;',
+            '    const xbase::DbArea* pa = eng->areaPtr(d.parent_slot);',
+            '    if (!pa || !pa->isOpen()) return;',
+            '    int idx = 0;',
+            '    char type = \'C\';',
+            '    for (std::size_t i = 0; i < pa->fields().size(); ++i) {',
+            '        std::string n = pa->fields()[i].name;',
+            '        for (char& ch : n) ch = static_cast<char>(std::toupper(static_cast<unsigned char>(ch)));',
+            '        if (n == d.on) { idx = static_cast<int>(i) + 1; type = pa->fields()[i].type; break; }',
+            '    }',
+            '    if (!idx) return;',
+            '    std::string val = pa->get(idx);',
+            '    const auto b = val.find_first_not_of(\' \');',
+            '    val.erase(0, b == std::string::npos ? val.size() : b);',
+            '    const auto e = val.find_last_not_of(\' \');',
+            '    val.erase(e == std::string::npos ? 0 : e + 1);',
+            '    const bool num = type == \'N\' || type == \'F\' || type == \'I\' || type == \'B\' || type == \'Y\';',
+            '    const std::string expr = d.on + " = " + (num ? (val.empty() ? std::string("0") : val)',
+            '                                                 : "\\"" + val + "\\"");',
+            '    // Same rule as the first fill (R70.5): the child\'s own area drives',
+            '    // and is the relation anchor, or each row is put back on the',
+            '    // parent\'s match.',
+            '    eng->selectArea(d.child_slot);',
+            '    relations_api::set_current_parent_name(d.child_anchor);',
+            '    d.child_stream->set_filter_for(expr);',
+            '    d.child_stream->top();',
+            '    uidef_fill_grid(d.child, *d.child_stream, static_cast<std::size_t>(d.rows));',
+            '    eng->selectArea(d.parent_slot);',
+            '    relations_api::set_current_parent_name(d.parent_anchor);',
+            '    // A child that is itself a parent on this page passes the drill on.',
+            '    for (const auto& n : g_drill)',
+            '        if (n.parent == d.child && d.child->GetItemCount() > 0) {',
+            '            d.child->SetItemState(0, wxLIST_STATE_SELECTED, wxLIST_STATE_SELECTED);',
+            '            break;',
+            '        }',
+            '}',
+            '',
+            '[[maybe_unused]] static void uidef_status_follow(wxFrame* f) {',
+            '    for (const auto& b : g_bound) {',
+            '        const UidefBound bb = b;',
+            '        b.grid->Bind(wxEVT_LIST_ITEM_SELECTED, [f, bb](wxListEvent& e) {',
+            '            uidef_status_from(f, bb, true);',
+            '            for (const auto& d : g_drill)',
+            '                if (d.parent == bb.grid) uidef_drill(d);',
+            '            uidef_status_from(f, bb, false);',
+            '            e.Skip();',
+            '        });',
+            '    }',
+            '    for (const auto& d : g_drill)',
+            '        if (d.parent->GetItemCount() > 0)',
+            '            d.parent->SetItemState(0, wxLIST_STATE_SELECTED, wxLIST_STATE_SELECTED);',
+            '    f->Bind(wxEVT_NOTEBOOK_PAGE_CHANGED, [f](wxBookCtrlEvent& e) {',
+            '        e.Skip();',
+            '        auto* nb = dynamic_cast<wxBookCtrlBase*>(e.GetEventObject());',
+            '        wxWindow* page = nb ? nb->GetCurrentPage() : nullptr;',
+            '        if (!page) return;',
+            '        for (const auto& b : g_bound)',
+            '            if (page->IsDescendant(b.grid)) { uidef_status_from(f, b, true); return; }',
+            '    });',
+            '    if (!g_bound.empty()) uidef_status_from(f, g_bound.front(), false);',
+            '}',
+            '',
             '// R83, contract 10. The DOCUMENT names its tables; it does not say',
             '// where they are -- that is a workspace fact (R82). Until this',
             '// existed the host read a CSV out of UIDEF_TABLES, so the tables a',
@@ -1097,6 +1246,13 @@ def generate(path, title=None, dispatch=False, stream=False):
             '        }',
             '        const long i = grid->InsertItem(',
             '            row, wxString::FromUTF8(shown(0, t.values[0]).c_str()));',
+            '        // The row\'s record number, from the tuple\'s own provenance, so a',
+            '        // click can position the table (status bar follows the grid).',
+            '        for (const auto& fr : t.fragments)',
+            '            if (fr.recno > 0 && !t.columns.empty() && fr.area_slot == t.columns[0].area_slot) {',
+            '                grid->SetItemData(i, static_cast<wxUIntPtr>(fr.recno));',
+            '                break;',
+            '            }',
             '        for (std::size_t c = 1; c < t.values.size(); ++c)',
             '            grid->SetItem(i, static_cast<int>(c),',
             '                          wxString::FromUTF8(shown(c, t.values[c]).c_str()));',
