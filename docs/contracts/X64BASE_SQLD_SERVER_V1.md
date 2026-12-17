@@ -325,7 +325,7 @@ contact edit staged (another connection still saw the old value), committed (the
 saw the new one); a phone edit rolled back; the Customer ID cell refused as the key.
 Windows not run.
 
-NOT CLAIMED in step 5: no optimistic check that the cell still holds the value it was
+NOT CLAIMED in step 5 (both done in 9f): no optimistic check that the cell still holds the value it was
 read with (last write wins); no INSERT or DELETE from the app; READY `'F'` not sent;
 CANCEL and `statement_timeout_s` as in 9b; Windows not run.
 
@@ -372,6 +372,32 @@ event compiles under MinGW; not run on Windows yet.
 NOT CLAIMED: `statement_timeout_s` is still read and not enforced, and CANCEL still does
 not stop the target's statement (9b); both change what a client sees, so they wait for a
 plan.
+
+### 9f. Rows from the app (2026-12-17 PT, DQ-0047, XWP 1.3)
+
+Owner choices that day: after "works" on server editing, the next dev-queue item; on the
+card "How should the app learn the key of a row it just added?" Derald chose "Server
+returns the new key".
+
+| Item | As built |
+| --- | --- |
+| XWP 1.3 | `kMinor` 3. An INSERT that commits answers ROW_DESC (the declared primary key fields) + ROWS (one per inserted row) + COMPLETE; inside a transaction NOTICE `01000` instead (the key is minted at COMMIT). Spec section 7.12. |
+| Engine seam | `dottalk::rowkeys::minted_rows_arm` / `minted_rows_take` (include/cli/row_key_plan.hpp): COMMIT's `apply_one_recno` (src/cli/table_commit_core.cpp) notes each appended row's minted keys when, and only when, the calling thread armed it. Observer only; it writes nothing and changes no decision. Worker log adds `keys=N` to an INSERT's `affected=`. |
+| Optimistic edits | edit_begin keeps what the cell showed; edit_stage sends `UPDATE t SET f = new WHERE key = k AND f = <shown>` (an empty cell: `(f IS NULL OR EMPTY(f))`, because a blank N or D reads NULL over the wire but is not `IS NULL` in SQLSEL, measured). 0 rows: the app reads the row again and says "Someone changed this row since the grid read it: F was X, now Y. Nothing staged" (or that it was deleted). B, M, T and G cells are not compared. |
+| Delete row | Button and the Delete key. Confirmation names the row (key and the first shown values). Staged like an edit: `DELETE FROM t WHERE key = k AND <every shown comparable field still reads what the grid showed>`; Commit edits removes it, Roll back keeps it. |
+| Add row | Button "Add row...": a form with one box per field the grid shows (captions from META kind 6; never the key; B, T, G left out). Refused while edits are staged (the key is minted only when a row is written), against a keyless table, a read-only database and a pre-1.3 server. INSERT names only the filled fields, commits at once, the reply's key selects the new row in the grid ("Added the row with Customer_ID 7."). |
+| In-process mode | Add and delete say they need client mode (`-Server`) for now; the Workbench has no staged APPEND/DELETE path yet. |
+| Smoke | `sqld_smoke` 151 checks, adding: WELCOME 1.3; one-row INSERT returns its key (BIGINT, the minted value); two-row INSERT both keys in order; a 1.2 client's INSERT gets COMPLETE only; INSERT inside a transaction gets the NOTICE and no rows, and its rollback leaves no row; the app's optimistic predicates for C, N(8,2), D, L, a changed value (0 rows) and an empty cell (N and D blank); log `affected=2 keys=2`. |
+
+Measured in the cloud (Linux, g++ 13, Xvfb) on a writable Cascade copy: Add row with
+code, name and credit limit -> key 7 returned, row selected; another connection then set
+the new row's contact; editing that cell in the app was refused with "Contact_Name was
+(blank), now Kim Ode. Nothing staged"; Delete row confirmed, staged (status bar
+`[1 staged, not committed]`), Add row refused while staged, Commit edits removed it (a
+second connection counts 6 rows). Windows not run.
+
+NOT CLAIMED: the CDX/LMDB upkeep of an app INSERT/DELETE on a real Cascade copy is not
+measured in the cloud (that copy's indexes were set aside); the Grimwood check covers it.
 
 ---
 

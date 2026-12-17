@@ -32,6 +32,7 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "tuple_stream.hpp"          // dottalk::TupleRow / TupleColumn (src/cli)
@@ -74,6 +75,16 @@ struct EditField {
     std::uint64_t handle = 0, record = 0;
 };
 
+// A new row's form (DQ-0047): the fields the user fills, in grid order, and the
+// key the server mints. error or reason says why rows cannot be added here.
+struct NewRow {
+    std::string error, reason;
+    std::string key;                       // the declared primary key field
+    std::vector<std::string> fields;       // fields the form asks for (never the key)
+    std::vector<std::string> captions;     // same order; the stored caption or the name
+    std::vector<char> types;               // same order; x64 type letters
+};
+
 class Provider {
 public:
     virtual ~Provider() = default;
@@ -93,6 +104,18 @@ public:
     virtual EditField edit_begin(int slot, std::uint64_t record, const std::string& field) = 0;
     virtual std::string edit_stage(int slot, const EditField& field, const std::string& value) = 0;
     virtual std::string edit_finish(int slot, bool commit) = 0;
+
+    // Rows (DQ-0047). A delete is staged like an edit (Commit edits writes it);
+    // row_delete_begin's text is what the confirmation names. An add writes at
+    // once, because a row's key is minted only when it is written (XWP 1.3);
+    // `key` gets the minted key. row_of_key is the grid row (the fragment recno
+    // the cursor gave it) holding that key after a refill; 0 when not shown.
+    virtual EditField row_delete_begin(int slot, std::uint64_t record) = 0;
+    virtual std::string row_delete(int slot, const EditField& row) = 0;
+    virtual NewRow row_add_begin(int slot) = 0;
+    virtual std::string row_add(int slot, const std::vector<std::pair<std::string, std::string>>& values,
+                                std::string& key) = 0;
+    virtual std::uint64_t row_of_key(int slot, const std::string& key) = 0;
 
     // Relation read-outs for summary and tree frames.
     virtual int match_count(const std::string& child) = 0;

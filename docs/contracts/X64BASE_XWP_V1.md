@@ -1,4 +1,4 @@
-# XWP v1 -- the x64base Wire Protocol, version 1.2
+# XWP v1 -- the x64base Wire Protocol, version 1.3
 
 Status: **APPROVED 2026-12-17** by the owner ("ok", 5:37 AM PT, thread "Rough out a
 Cascade ERP sample app"), as amended that day (sections 1a and 7.7a). Phase J0 of AIF-196
@@ -27,8 +27,10 @@ the ODBC driver as built (`bindings/odbc/src/driver.cpp`).
 Version 1.1 (2026-12-17 PT, J1 step 4) adds one thing: META kind 6, display hints
 (section 7.7). Version 1.2 (2026-12-17 PT, J1 step 5, phase J5) adds writes: the option
 `read_only=0`, INSERT / UPDATE / DELETE answered by COMPLETE with the affected row count,
-the TXN message (section 7.11) and READY state `'T'`. Everything else below is 1.0 and
-unchanged.
+the TXN message (section 7.11) and READY state `'T'`. Version 1.3 (2026-12-17 PT, AIF-196,
+dev queue DQ-0047; owner choice "Server returns the new key") adds generated keys: an
+INSERT that commits answers with the primary keys the engine minted (section 7.12). No
+new message type. Everything else below is 1.0 and unchanged.
 
 In: connect, version negotiation, authentication, read-only SQL (simple query), batched
 row fetch, long values in chunks, catalog requests, notices and errors, ping, cancel,
@@ -307,7 +309,8 @@ When `more` = 0 the statement is closed by the server; no CLOSE is needed.
 
 A statement that returns no rows (1.2: INSERT, UPDATE, DELETE) answers COMPLETE with
 `rows_sent` = affected rows, `more` = 0, `command_tag` = the verb (`INSERT`, `UPDATE`,
-`DELETE`) and no ROW_DESC. Warnings of the statement (e.g. `01S07`, a value rounded to
+`DELETE`) and no ROW_DESC (from 1.3 an INSERT that commits also sends ROW_DESC and ROWS
+with its generated keys, section 7.12). Warnings of the statement (e.g. `01S07`, a value rounded to
 its field's decimals) come first as NOTICE.
 
 ### 7.5 FETCH and CLOSE
@@ -431,6 +434,35 @@ statement opens a transaction (READY `'T'`) that lasts until commit or rollback 
 Commit or rollback with no transaction open is a no-op. TXN from a 1.0 or 1.1 client is
 a protocol violation (`08P01`, close). Mapping: JDBC `setAutoCommit` / `commit` /
 `rollback`; ODBC `SQL_ATTR_AUTOCOMMIT` / `SQLEndTran`.
+
+### 7.12 Generated keys (1.3)
+
+The engine mints a row's primary key when the row is written (7.11, `23000` if a
+statement gives it), so a client that adds a row needs the server to say which key the
+row got. JDBC `getGeneratedKeys`, ODBC `SQL_DESC_AUTO_UNIQUE_VALUE` readers and an app
+that opens the row it just added all ask this.
+
+On a 1.3 connection an `INSERT` that commits (autocommit on) answers:
+
+    NOTICE...                       warnings, as for every DML statement
+    ROW_DESC                        one column per declared PRIMARY field of the target
+                                    table, in field order; name = the field, table = the
+                                    target, types as for a SELECT of that field (10.1)
+    ROWS...                         one row per inserted row, in the order COMMIT wrote them
+    COMPLETE                        rows_sent = affected rows, command_tag = "INSERT"
+    READY
+
+So `rows_sent` equals the number of key rows, and the client reads them as an ordinary
+result. Inside a transaction (autocommit off) the rows are only staged and have no key
+until COMMIT: the INSERT answers NOTICE `01000` ("The new row's key is minted at COMMIT;
+it is not known inside the transaction"), then COMPLETE, with no ROW_DESC. A 1.0 to 1.2
+connection gets COMPLETE only, as before. UPDATE and DELETE are unchanged.
+
+How the server knows: COMMIT reports what it minted to a caller that asked
+(`dottalk::rowkeys::minted_rows_arm` / `_take`, include/cli/row_key_plan.hpp), per thread;
+an observer that writes nothing. Measured 2026-12-17 in sqld_smoke (cloud Linux): a
+one-row INSERT answers its key, a two-row INSERT both keys in order, a 1.2 client and an
+INSERT inside a transaction get none.
 
 ---
 
@@ -609,6 +641,7 @@ needs a minor version or an owner ruling.
 
 The META result columns, server limits and the J5 write messages are fixed in the server
 contract, not here. Implemented: x64base_sqld (J1, 1.1 with META kind 6, 1.2 with writes,
-2026-12-17) and the codec + golden-vector test (conversation 7 covers 1.2); the vectors
+1.3 with generated keys, 2026-12-17) and the codec + golden-vector test (conversation 7 covers 1.2); the vectors
 file has no kind-6 answer frame yet. READY `'F'` is not sent. Savepoints, isolation
-levels and parameter binding are not in 1.2.
+levels and parameter binding are not in 1.3. The vectors file has no 1.3 answer frame yet
+(a 1.3 INSERT answer is ROW_DESC + ROWS + COMPLETE, frames already covered).

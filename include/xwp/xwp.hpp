@@ -37,7 +37,7 @@
 namespace xwp {
 
 inline constexpr std::uint16_t kMajor = 1;
-inline constexpr std::uint16_t kMinor = 2;   // 1.1 META kind 6 (display hints); 1.2 writes (J5)
+inline constexpr std::uint16_t kMinor = 3;   // 1.1 META kind 6 (display hints); 1.2 writes (J5); 1.3 generated keys
 inline constexpr std::uint32_t kMaxFrame = 16u * 1024u * 1024u;   // 3.2: 16 MiB, length included
 
 struct ProtocolError : std::runtime_error {

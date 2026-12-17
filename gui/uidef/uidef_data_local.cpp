@@ -229,6 +229,26 @@ public:
     }
 #endif
 
+    // Rows (DQ-0047) are client-mode only for now: in-process, add and delete
+    // would need the Workbench's staged APPEND/DELETE path, not built yet.
+    uidef::data::EditField row_delete_begin(int, std::uint64_t) override {
+        uidef::data::EditField f;
+        f.reason = "Deleting rows works in client mode (cascade_app.run.ps1 -Server) for now.";
+        return f;
+    }
+    std::string row_delete(int, const uidef::data::EditField&) override {
+        return "Deleting rows works in client mode (cascade_app.run.ps1 -Server) for now.";
+    }
+    uidef::data::NewRow row_add_begin(int) override {
+        uidef::data::NewRow r;
+        r.reason = "Adding rows works in client mode (cascade_app.run.ps1 -Server) for now.";
+        return r;
+    }
+    std::string row_add(int, const std::vector<std::pair<std::string, std::string>>&, std::string&) override {
+        return "Adding rows works in client mode (cascade_app.run.ps1 -Server) for now.";
+    }
+    std::uint64_t row_of_key(int, const std::string&) override { return 0; }
+
     int match_count(const std::string& child) override {
         return relations_api::match_count_for_child(child);
     }
