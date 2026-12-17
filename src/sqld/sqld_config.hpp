@@ -29,6 +29,9 @@ struct Config {
     std::map<std::string, std::filesystem::path> databases;   // key -> folder holding the tables
     std::string access = "read_only";  // default for every database: read_only or read_write (J5)
     std::map<std::string, std::string> db_access;   // key -> read_only | read_write
+    // key -> the folder holding that database's LMDB index envs (<table>.cdx.d);
+    // absent = the session derives <data root>/lmdb (Session::set_lmdb_root)
+    std::map<std::string, std::filesystem::path> db_lmdb;
     std::filesystem::path log;         // empty = stderr
     std::filesystem::path data_root;   // identity catalog home (DATA slot); required
     std::filesystem::path source;      // the file this came from
