@@ -38,6 +38,11 @@
 //   the leading token before dispatch, an alias is a second registered name.
 //   Measured link cost of adding the command surface is in the ruling; it is not
 //   small, and a grid does not need it. See AIF120_HOST_CONTRACT_V1.md.
+//   UPDATE 2026-12-17 PT: the ROOT build (UIDEF_HOST_IN_TREE, cascade_app)
+//   already links the CLI runtime, so it now registers the command surface and
+//   runs INIT at start and CLOSE ALL + SHUTDOWN at exit, as the shell does
+//   (owner: "check close all and shutdown.ini", "the init.ini need to be at the
+//   beginning"). Standalone samples still do not.
 
 #include <cstdlib>
 #include <iostream>
@@ -53,7 +58,8 @@
 #include "common/path_state.hpp"
 #ifdef UIDEF_HOST_IN_TREE
 #include "cli/index_upkeep.hpp"   // the table's own index kept current (2026-12-17)
-#include "cli/shell_commands.hpp"  // cmd_CLOSE, cmd_SHUTDOWN: the engine's own exit path
+#include "cli/shell_commands.hpp"  // INIT/CLOSE/SHUTDOWN: the shell's own start and exit path
+#include "cli/fn_autoreg.hpp"      // dottalk::ensure_builtin_commands_registered
 #include <sstream>
 #endif
 
@@ -90,14 +96,51 @@ void on_cursor_changed(xbase::DbArea& moved, const char* /*reason*/,
 // host binds instead of defining a second one. Standalone samples keep theirs.
 #ifdef UIDEF_HOST_IN_TREE
 void shell_bind_engine(xbase::XBaseEngine* engine) noexcept;
+// Not in a header; declared the same way gui/uidef/workbench_session.cpp does.
+void cmd_INIT_from(xbase::DbArea&, std::istringstream&, const std::filesystem::path&, const std::string&);
+void cmd_SHUTDOWN_from(xbase::DbArea&, std::istringstream&, const std::filesystem::path&);
 #else
 extern "C" xbase::XBaseEngine* shell_engine() { return g_engine; }
 #endif
 
 namespace uidef_host {
 
-// run_shell() 506-550, in its order.
-bool begin(const std::vector<std::string>& tables) {
+// run_shell() 506-550, in its order: engine, command surface, INIT. Runs
+// BEFORE the table root is read, because INIT (and an init.ini line such as
+// SET PATH) is allowed to decide it, as it does for the shell.
+//
+// Owner 2026-12-17 ("by the same logic, the init.ini need to be at the
+// beginning"): the app starts the way the shell starts and stops the way the
+// shell stops (uidef_host_shutdown). Prior art for a GUI host doing this:
+// gui/uidef/workbench_session.cpp (paths::initialize, register_shell_commands
+// with include_ui_cmds=false, INIT from the BIN slot with the "dottalkpp" stem).
+//
+// The invocation's locations, all optional, applied BEFORE INIT so INIT keeps
+// them (it only fills empty slots) and its stale-lock sweep runs on the app's
+// own tables:
+//   UIDEF_DATA_ROOT  the installation's data root; its sibling bin\ is the BIN
+//                    slot, where dottalkpp.ini and init.ini are read
+//   UIDEF_DBF_ROOT   tables (DBF slot) and their CDX files (INDEXES slot)
+//   UIDEF_LMDB_ROOT  LMDB envs (LMDB slot); default: the working directory,
+//                    which is where the app's envs lived before this change
+void boot() {
+    if (g_engine) return;
+#ifdef UIDEF_HOST_IN_TREE
+    using dottalk::paths::Slot;
+    if (const char* d = std::getenv("UIDEF_DATA_ROOT"); d && *d) {
+        const std::filesystem::path data = std::filesystem::absolute(d).lexically_normal();
+        dottalk::paths::initialize(data.parent_path() / "bin", data);
+    }
+    if (const char* e = std::getenv("UIDEF_DBF_ROOT"); e && *e) {
+        const std::filesystem::path dbf = std::filesystem::absolute(e).lexically_normal();
+        dottalk::paths::set_slot(Slot::DBF, dbf);
+        dottalk::paths::set_slot(Slot::INDEXES, dbf);
+        const char* l = std::getenv("UIDEF_LMDB_ROOT");
+        dottalk::paths::set_slot(Slot::LMDB, (l && *l)
+            ? std::filesystem::absolute(l).lexically_normal()
+            : std::filesystem::current_path());
+    }
+#endif
     // Owned here and destroyed in uidef_host_shutdown() (wxApp::OnExit), not in
     // static teardown: every DbArea's destructor calls close(), which releases
     // locks through xbase::locks' registry, and that registry is itself a
@@ -106,9 +149,26 @@ bool begin(const std::vector<std::string>& tables) {
     g_owned_engine = std::make_unique<xbase::XBaseEngine>();
     xbase::XBaseEngine& eng = *g_owned_engine;
     g_engine = &eng;
+    eng.selectArea(0);
 #ifdef UIDEF_HOST_IN_TREE
     shell_bind_engine(&eng);
+    register_shell_commands(eng, /*include_ui_cmds=*/false);
+    dottalk::ensure_builtin_commands_registered();
+    try {
+        std::istringstream none("");
+        const std::filesystem::path bin = dottalk::paths::get_slot(dottalk::paths::Slot::BIN);
+        if (!bin.empty()) cmd_INIT_from(eng.area(0), none, bin, "dottalkpp");
+        else              cmd_INIT(eng.area(0), none);
+    } catch (...) {
+        std::cout << "uidef_host: INIT failed\n";
+    }
+    eng.selectArea(0);
 #endif
+}
+
+bool begin(const std::vector<std::string>& tables) {
+    boot();
+    xbase::XBaseEngine& eng = *g_engine;
     eng.selectArea(0);
 
     xbase::cursor_hook::set_callback(&on_cursor_changed, &eng);
@@ -171,7 +231,9 @@ extern "C" void uidef_host_shutdown() {
         std::istringstream all("ALL");
         cmd_CLOSE(cur, all);
         std::istringstream none("");
-        cmd_SHUTDOWN(cur, none);
+        const std::filesystem::path bin = dottalk::paths::get_slot(dottalk::paths::Slot::BIN);
+        if (!bin.empty()) cmd_SHUTDOWN_from(cur, none, bin);
+        else              cmd_SHUTDOWN(cur, none);
     } catch (...) {}
 #else
     // Standalone samples have no CLI runtime: close what the engine holds.
@@ -244,6 +306,7 @@ struct Boot {
     Boot() {
         const std::vector<std::string>& names = uidef_source_tables();
         if (names.empty()) return;          // the document declares no tables
+        uidef_host::boot();                 // engine + INIT first: they may set the root
         const fs::path root = table_root();
         if (root.empty()) {
             // Before R83 this returned in silence and the frontend came up with

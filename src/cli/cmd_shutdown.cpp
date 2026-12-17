@@ -195,7 +195,17 @@ static void run_shutdown_script(xbase::DbArea& current, const fs::path& ini_path
     }
 }
 
+// cmd_SHUTDOWN_from: the same command with the folder named by the caller, the
+// shape cmd_INIT_from (cmd_init.cpp) already has. A GUI host whose exe is not in
+// dottalkpp\bin (cascade_app, the Workbench) passes the BIN slot, so it reads
+// the same shutdown.ini the shell reads (2026-12-17 PT).
+void cmd_SHUTDOWN_from(xbase::DbArea& current, std::istringstream& in, const fs::path& bin);
+
 void cmd_SHUTDOWN(xbase::DbArea& current, std::istringstream& in) {
+    cmd_SHUTDOWN_from(current, in, get_executable_dir());
+}
+
+void cmd_SHUTDOWN_from(xbase::DbArea& current, std::istringstream& in, const fs::path& bin) {
     const std::string raw_args = in.str();
     if (is_shutdown_usage_request(raw_args)) {
         print_shutdown_usage();
@@ -203,13 +213,13 @@ void cmd_SHUTDOWN(xbase::DbArea& current, std::istringstream& in) {
     }
 
     try {
-        const fs::path ini_path = get_executable_dir() / "shutdown.ini";
+        const fs::path ini_path = bin / "shutdown.ini";
         if (fs::exists(ini_path) && fs::is_regular_file(ini_path)) {
             run_shutdown_script(current, ini_path);
         } else {
             cli::cmdout::print_message(
                 dottalk::helpdata::MessageId::ShutdownNoIniFoundText,
-                {{"path", get_executable_dir().string()}});
+                {{"path", bin.string()}});
         }
     } catch (const std::exception& ex) {
         cli::cmdout::print_message(

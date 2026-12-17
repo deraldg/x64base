@@ -117,7 +117,12 @@ $logDir = Join-Path $dataDir 'logs'
 New-Item -ItemType Directory -Path $logDir -Force | Out-Null
 $log = Join-Path $logDir ('cascade_app-' + (Get-Date -Format 'yyyyMMdd-HHmmss') + '.log')
 
-$env:UIDEF_DBF_ROOT = $dbfDir
+# The app starts the way the shell starts (wx_host.cpp boot()): the house data
+# root names the BIN slot, so INIT runs dottalkpp\bin\dottalkpp.ini and init.ini;
+# the copy's own folders are the DBF/INDEXES and LMDB slots.
+$env:UIDEF_DATA_ROOT = Join-Path $repo 'dottalkpp\data'
+$env:UIDEF_DBF_ROOT  = $dbfDir
+$env:UIDEF_LMDB_ROOT = $dataDir
 $env:PATH = $app.DirectoryName + [IO.Path]::PathSeparator + $env:PATH
 Start-Process -FilePath $app.FullName -WorkingDirectory $dataDir `
     -RedirectStandardOutput $log -RedirectStandardError ($log + '.err')
