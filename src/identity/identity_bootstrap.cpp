@@ -190,6 +190,15 @@ InMemoryIdentityStore build_seed() {
     // requires is_owner_member. An existing catalog gets both rows from USER PERMS BACKFILL.
     const PermissionId conch_take  = P(22, "conch.take",          "conch",    "take",    RiskClass::Low,      false);
     const PermissionId conch_break = P(23, "conch.break",         "conch",    "break",   RiskClass::High,     true);
+    // --- AIF-196: x64base_sqld, the SQL server (ruling S-d, docs/contracts/X64BASE_SQLD_SERVER_V1.md 5) ---
+    // data.sql.read: connect, catalog and SELECT on any database the server serves. Checked at
+    // AUTH; a member without it gets the same opaque refusal as a wrong token. Resource class
+    // "data", NOT "host", so the shell door is not consulted. Medium, no approval: it reads
+    // across a socket. data.sql.write: DML and transaction control over the server (phase J5).
+    // High, approval required. Both held by the owner's role only; other members get them by
+    // USER GRANT, one member at a time. An existing catalog gets both rows from USER PERMS BACKFILL.
+    const PermissionId sql_read    = P(24, "data.sql.read",       "data",     "sql.read",  RiskClass::Medium, false);
+    const PermissionId sql_write   = P(25, "data.sql.write",      "data",     "sql.write", RiskClass::High,   true);
 
     auto grant_role = [&](RoleId r, std::initializer_list<PermissionId> perms) {
         for (PermissionId p : perms) s.role_permissions.push_back({r, p});
@@ -197,7 +206,7 @@ InMemoryIdentityStore build_seed() {
     grant_role(MAINTAINER, {src_read, src_prop, src_mut, db_read, db_mut, promote, git_commit,
                             git_push, publish, branch, user_mgr, role_asn, auth_grant, host_shell,
                             host_egress, bbs_read, bbs_post, chat_invoke, app_gui, talk_local,
-                            conch_take, conch_break});
+                            conch_take, conch_break, sql_read, sql_write});
     grant_role(DEVELOPER, {src_read, src_prop, src_mut, db_read, db_mut, git_commit, bbs_read, app_gui, talk_local, conch_take});
     grant_role(REVIEWER,  {src_read, db_read, bbs_read, app_gui, talk_local});
     grant_role(TEACHER,   {src_read, db_read, db_mut, bbs_read, app_gui, talk_local});

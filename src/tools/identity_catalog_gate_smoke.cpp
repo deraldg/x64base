@@ -171,6 +171,29 @@ int main() {
         logout();
     }
 
+    // G10 (AIF-196 J1, ruling S-c): verify_member_credential is the check alone. It
+    // answers for a member without touching the session, and login() reaches the same
+    // verdicts through it. data.sql.read (S-d) is seeded: the owner holds it, a member
+    // admitted as a student does not until the owner grants it.
+    {
+        logout();
+        const CredentialCheck good = verify_member_credential("member.g7.human", "remote-pw-9", LoginChannel::Socket);
+        check(good.ok && good.kind == CredentialKind::Password, "G10 the right password was not verified: " + good.reason);
+        check(!session_authenticated(), "G10 verify_member_credential authenticated the session");
+        const CredentialCheck bad = verify_member_credential("member.g7.human", "wrong", LoginChannel::Socket);
+        check(!bad.ok && !bad.reason.empty(), "G10 a wrong password was verified, or refused with no log reason");
+        check(!verify_member_credential("member.nobody", "x", LoginChannel::Socket).ok, "G10 an unknown member was verified");
+        check(!session_authenticated(), "G10 a refused check left the session authenticated");
+
+        check(login("member.g7.human", "remote-pw-9", LoginChannel::Socket).ok, "G10 member login failed");
+        check(!agent_permitted("data.sql.read").allowed(), "G10 a student holds data.sql.read without a grant");
+        check(!agent_permitted("data.sql.write").allowed(), "G10 a student holds data.sql.write");
+        logout();
+        check(login(owner, "", LoginChannel::Console).ok, "G10 owner re-login failed");
+        check(agent_permitted("data.sql.read").allowed(), "G10 the owner does not hold data.sql.read");
+        logout();
+    }
+
     // G5: APH-5 round-trip through the library, no session involved.
     {
         const fs::path dir = root / "roundtrip";
