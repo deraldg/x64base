@@ -1,7 +1,7 @@
 // @dottalk.file v1
 // subsystem: cli
 // layer: helper
-// owns: 
+// owns: expression parser: operators incl. $, refuses unknown characters, EXISTS (SELECT 1)
 // project: project.x64base.runtime
 // lane: 
 // owner: member.derald

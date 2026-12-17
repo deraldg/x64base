@@ -1,7 +1,7 @@
 // @dottalk.file v1
 // subsystem: xbase
 // layer: helper
-// owns: 
+// owns: cross-process cooperative locks via .lock sidecars (not synced; all-zero lock = empty)
 // project: project.x64base.runtime
 // lane: 
 // owner: member.derald

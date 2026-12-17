@@ -1,7 +1,7 @@
 // @dottalk.file v1
 // subsystem: cli
 // layer: header
-// owns: the keys a new row is given (declared PRIMARY / registered unique, SID)
+// owns: the keys a new row is given (declared PRIMARY / registered unique, SID), reported back as generated keys (XWP 1.3)
 // project: project.x64base.runtime
 // lane: AIF-177
 // owner: member.derald

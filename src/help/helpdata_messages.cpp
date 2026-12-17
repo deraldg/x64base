@@ -1,7 +1,7 @@
 // @dottalk.file v1
 // subsystem: help
 // layer: helper
-// owns: 
+// owns: compiled message and usage text catalog
 // project: project.x64base.runtime
 // lane: 
 // owner: member.derald

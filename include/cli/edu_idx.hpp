@@ -1,7 +1,7 @@
 // @dottalk.file v1
 // subsystem: cli
 // layer: header
-// owns: 
+// owns: EDU IDX teaching index lab: SORT [BPTREE [ORDER n] | STABLE], IDX SHOW <tag> TREE
 // project: project.x64base.runtime
 // lane: 
 // owner: member.derald

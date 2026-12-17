@@ -1,3 +1,13 @@
+// @dottalk.file v1
+// subsystem: sqld
+// layer: test
+// owns: the x64base_sqld acceptance smoke (server over XWP, grants, writes, refusals)
+// project: project.x64base.jdbc
+// lane: AIF-196
+// owner: member.derald
+// status: experimental
+// @dottalk.contract X64BASE_SQLD_SERVER_V1
+//
 // AIF-196 J1 step 3: x64base_sqld acceptance 1 (docs/contracts/X64BASE_SQLD_SERVER_V1.md
 // section 9), plus the value mapping of XWP section 10 checked without a socket.
 //

@@ -1,7 +1,7 @@
 // @dottalk.file v1
 // subsystem: cli
 // layer: helper
-// owns: 
+// owns: DbTupleStream: tuple rows from a work area in its controlling order (incl. CNX own order)
 // project: project.x64base.runtime
 // lane: 
 // owner: member.derald

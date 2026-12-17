@@ -1,7 +1,7 @@
 // @dottalk.file v1
 // subsystem: xbase
 // layer: helper
-// owns: 
+// owns: field manager: structure rewrites (FIELDMGR) holding the table exclusively, bulk rewrite path
 // project: project.x64base.runtime
 // lane: 
 // owner: member.derald

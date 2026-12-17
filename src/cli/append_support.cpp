@@ -1,7 +1,7 @@
 // @dottalk.file v1
 // subsystem: cli
 // layer: helper
-// owns: 
+// owns: APPEND and IMPORT CSV on the shared bulk row writer (keys counted forward)
 // project: project.x64base.runtime
 // lane: 
 // owner: member.derald

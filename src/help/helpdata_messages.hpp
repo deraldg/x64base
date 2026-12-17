@@ -1,7 +1,7 @@
 // @dottalk.file v1
 // subsystem: help
 // layer: header
-// owns: 
+// owns: compiled message and usage text catalog keys
 // project: project.x64base.runtime
 // lane: 
 // owner: member.derald

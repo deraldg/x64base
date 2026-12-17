@@ -1,7 +1,7 @@
 // @dottalk.file v1
 // subsystem: xindex
 // layer: helper
-// owns: 
+// owns: LMDB index backend; the map grows on the write path (OI-076)
 // project: project.x64base.runtime
 // lane: 
 // owner: member.derald

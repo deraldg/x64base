@@ -1,7 +1,7 @@
 // @dottalk.file v1
 // subsystem: sqlsel
 // layer: header
-// owns: per-connection DML context (SQL transaction state and lock owner)
+// owns: per-connection DML context (SQL transaction state, lock owner, Unicode text parameters)
 // project: project.x64base.runtime
 // lane: AIF-177
 // owner: member.derald

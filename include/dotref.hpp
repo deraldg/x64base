@@ -1,7 +1,7 @@
 // @dottalk.file v1
 // subsystem: include
 // layer: header
-// owns: 
+// owns: DOTREF command registry: every command's name, summary and help key
 // project: project.x64base.runtime
 // lane: 
 // owner: member.derald

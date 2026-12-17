@@ -1,7 +1,7 @@
 // @dottalk.file v1
 // subsystem: security
 // layer: engine-core
-// owns: 
+// owns: identity crypto via libsodium (Argon2id, CSPRNG) and SHA-256 helpers
 // project: project.x64base.runtime
 // lane: AIF-053
 // owner: member.derald

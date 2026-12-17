@@ -1,7 +1,7 @@
 // @dottalk.file v1
 // subsystem: gui
 // layer: adapter
-// owns: generated Workbench host capabilities
+// owns: generated Workbench host capabilities: grid and record view sized by DESCRIBE FIT, x64base logo and version
 // project: project.x64base.gui
 // lane: AIF-120
 // owner: member.derald

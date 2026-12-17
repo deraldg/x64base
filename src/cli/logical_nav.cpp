@@ -1,7 +1,7 @@
 // @dottalk.file v1
 // subsystem: cli
 // layer: helper
-// owns: 
+// owns: logical navigation (GO/SKIP over filter, deleted and order, incl. the CNX B+tree)
 // project: project.x64base.runtime
 // lane: 
 // owner: member.derald

@@ -1,7 +1,7 @@
 // @dottalk.file v1
 // subsystem: cli
 // layer: helper
-// owns: 
+// owns: LIST presentation: column widths from the shared field-display answer (DESCRIBE), LIST FIELDS
 // project: project.x64base.runtime
 // lane: 
 // owner: member.derald

@@ -1,7 +1,7 @@
 // @dottalk.file v1
 // subsystem: xindex
 // layer: header
-// owns: 
+// owns: index manager: opens and maintains a table's indexes, structural CDX/CNX upkeep, CNX engine recorded in DTSCHEMA 4
 // project: project.x64base.runtime
 // lane: 
 // owner: member.derald

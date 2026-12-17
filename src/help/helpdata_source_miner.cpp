@@ -1,7 +1,7 @@
 // @dottalk.file v1
 // subsystem: help
 // layer: command
-// owns: 
+// owns: CMDHELP source miner: harvests @dottalk.usage contracts from every source folder
 // project: project.x64base.runtime
 // lane: 
 // owner: member.derald

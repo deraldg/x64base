@@ -1,9 +1,9 @@
 // @dottalk.file v1
 // subsystem: gui
 // layer: header
-// owns: 
+// owns: GUI core table model: columns and snapshots carrying stored display properties (DESCRIBE)
 // project: project.x64base.runtime
-// lane: 
+// lane: AIF-201
 // owner: member.derald
 // status: supported
 

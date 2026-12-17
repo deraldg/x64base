@@ -1,7 +1,7 @@
 // @dottalk.file v1
 // subsystem: cli
 // layer: helper
-// owns:
+// owns: SQL ISO date/datetime literal rules shared by SQLSEL, IMPORTSQL FILE and T-field expression compares
 // project: project.x64base.runtime
 // lane:
 // owner: member.derald
