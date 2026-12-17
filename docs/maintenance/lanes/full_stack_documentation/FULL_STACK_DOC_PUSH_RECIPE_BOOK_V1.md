@@ -460,6 +460,89 @@ Between `build` and `site`, by hand: copy the PUBLIC build
 - **The shared tree did not sync.** `Sync-SetAside.ps1` stopped on an
   uncommitted edit of `docs/manuals/anchors/manual_generation_anchor_map_v1.csv`
   that PR 393 already holds in substance; restoring it needed the owner.
+- (Closed the same day: the `cmd_m365.cpp` risk text was corrected to say what
+  `INTO` stores, PR 398, owner card "Fix the contract text".)
+
+## 0h. RUN 3 FINISH -- THE MILESTONES STAGE: DID THE WORK REACH THE SITE? [RAN 2026-12-17 PT]
+
+Every stage of run 3 passed, and the home page still showed none of the
+week's work. Owner, on localhost: *"no card about the client/server? and all
+of the rest of our improvements"*, then *"how does that kind of thing not get
+detected in an autobuild recipe book?"* Nothing in the run asked the question.
+The News drafter's `--check` existed, but only as an ADVISORY in
+`website_matrix_check.py`, the runner never read it, and it watched release
+tags and intake-queue status changes, not merged pull requests. The home cards
+were typed into `app/page.tsx`, the FAQ said what it said on 12-13, and the
+matrix had no way to say a hand-kept page was behind a merge.
+
+**The stage (`milestones`, between `site` and `demo`).** No new list to keep:
+it reads what the tree already records.
+
+    cd D:\code\ccode.worktrees\<lane>        # or the run worktree
+    $py12 = 'D:\code\ccode\.venv312\Scripts\python.exe'
+    & $py12 tools\fullstack_docs\milestones.py --root . --base daaffe8f9 `
+        --site-root D:\dev\_site_run3 --out tmp\milestones
+    # in the runner: --stages milestones (same arguments as site)
+
+1. **Input.** Git's first-parent merge log since `--base` (every PR), marked
+   against the PR queue ledger (`SYSQDONE_LOG_v1.csv` in the main clone; it
+   began 2026-12-16, so older PRs come from git only and the report says how
+   many of each). Each PR joins its dev-queue item through its `Item: DQ-n`
+   line, a title that names one item, or a queue NOTE that names the PR.
+2. **Titrate per item** (a PR with no item is its own unit). `SITE_IMPACT` in
+   `coordination/DEV_QUEUE.csv` overrides; otherwise a new `cmd_*.cpp`, a new
+   anchor-map row or a new lane claim makes a **milestone** (News + home card,
+   or News only for a PR with no item), a `feature` item is **notable** (News),
+   anything else **routine**. An item still open or doing is listed as
+   `later`, not required.
+3. **Coverage.** News: a ledger entry (SYSACCOMP/SYSACCANCH, read through the
+   engine) anchors a commit of the unit's PRs. Card: a row of
+   `docs/manuals/anchors/home_cards_v1.csv` whose anchor-map evidence paths
+   the PRs touched. With `--site-root`, the site's derived artifacts must hold
+   both (`accomplishments-v1.json`, `home-cards-v1.json`).
+4. **Pages to update** = matrix rows tagged `update_by=manual` (dynamic,
+   maintained, not a dated `news/` post) whose HEADINGS match a topic of a due
+   milestone or notable item (`tools/fullstack_docs/milestone_topics_v1.csv`:
+   one row per topic, terms for the item titles and for the page headings).
+   A page stays pending until its `last_reconciled_date` -- read from the
+   page's own stamp, *"Checked against development commit `<sha>` (<date>)"*
+   -- is on or after the item's last merge. A review that changes nothing
+   still adds the stamp: that is the record that someone looked.
+5. **Output.** `milestones.tsv` (every unit, class, why, coverage),
+   `drafts.json` (unapproved News drafts, merge commits pre-filled as anchors,
+   in the shape `draft_news_milestones.py --approve` takes),
+   `pending_matrix.tsv` (/ and news) and `pending_pages.tsv`. Exit 1 while
+   anything is uncovered or pending.
+
+**Clearing it.** Rewrite the drafts (no lane numbers, no paths: the approver
+refuses them), set `"approve": true`, then
+`draft_news_milestones.py --approve <json> --site-root <site> --exe <engine>`
+(appends the ledger CSVs, reseeds, checks every anchor, re-exports). A card is
+a row in `home_cards_v1.csv` plus a developer-manual chapter registered in
+the assembly manifest; `home_cards.py export` derives title, text and link
+from the chapter, and the site's `derive-home-cards-authority.mjs` (found by
+the site stage's glob) carries it to the home page and the menu. Re-run the
+matrix (`build_website_section_matrix.py --write`) after a page is stamped.
+
+**Engine trap, measured.** `accomplishments.py` runs the engine with its cwd
+at `<root>/dottalkpp/data`, but the exe it finds there is a gitignored stage
+copy: a worktree without its own `dottalkpp/bin` must not be pointed at the
+shared clone's exe, or the reseed writes the SHARED clone's SYSACCOMP (it did,
+once, on 2026-12-17; restored from HEAD). Stage the runtime into the
+worktree's own `dottalkpp/bin` first.
+
+**First run (2026-12-17).** 217 PRs since `daaffe8f9` (73 in the ledger, 144
+from git only), 207 units: 13 milestones, 21 notable, 173 routine; 27
+uncovered. Cleared by 19 News entries (137 anchors), 5 home cards (sqld/XWP,
+Cascade app, ODBC client, coordination, DESCRIBE; DEV-47..DEV-51 written for
+them), two `SITE_IMPACT` rulings (DQ-0063 routine: the sweep documents others'
+work; DQ-0007 notable: agent objects are not on the card list), and four
+pages: the FAQ (one wrong answer, four extended, six new questions), the
+application UI DSL lane and Parallel GUI/TUI (both still said the house GUI was
+DotTalk++ Workbench and the UIDEF target was outside the root build, untrue
+since 2026-12-15), and the third-party acknowledgements (unixODBC). The queue
+check also found DQ-0047's NOTE silently truncated by an unquoted comma;
+`dev_queue.py lint` now refuses fields past the last column.
 
 ## 0b. Refresh ledger -- 2026-09-24, HEAD 9c4179367
 

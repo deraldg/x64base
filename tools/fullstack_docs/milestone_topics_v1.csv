@@ -1,0 +1,14 @@
+topic,unit_terms,page_terms
+client-server,sqld;xwp;client/server,client/server;client-server;sqld;interfaces exist;what interfaces
+sample-app,cascade app;cascade erp app;cascade sample app;uidef,uidef;application ui;gui screens;sample app
+odbc,odbc,odbc
+describe,describe,describe;field display
+coordination,dev queue;pr queue;coordination;upkeep passes;scheduled passes;conch,coordination;agent sync;agent-sync;current work;current lanes;queue;conch
+data-formats,data format;import/export;geojson;vcard;gedcom;ndjson;importsql,csv;import and export;import/export;data formats
+primary-keys,primary key;schema catalog,primary key;schema catalog
+bulk-write,bulk;row writer;block reader,bulk;copy to
+benchmarks,benchmark;tpc,benchmark;tpc
+house-gui,workbench;arctictalk,workbench;arctic
+agents,agent object;agent registry;agent command,agent objects;agents
+labtalk,house accounts;house copy;courses,house accounts;test accounts;courses
+table-names,table name;tblnamelen,table name
