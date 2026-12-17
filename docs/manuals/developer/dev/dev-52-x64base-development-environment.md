@@ -1,7 +1,7 @@
-# DEV-47 The x64base Development Environment (x64de)
+# DEV-52 The x64base Development Environment (x64de)
 
 ```yaml
-page_id: DEV-47
+page_id: DEV-52
 title: The x64base Development Environment (x64de)
 status: DRAFT
 review: PENDING
@@ -10,6 +10,7 @@ last_verified: 2026-12-17
 evidence_classes: [SOURCE, MEASURED]
 lane: AIF-050
 related_lanes: [AIF-082, AIF-193, AIF-195, AIF-208]
+related_chapters: [DEV-40, DEV-50]
 queue_items: [DQ-0064, DQ-0066, DQ-0067, DQ-0068, DQ-0039]
 ```
 
@@ -41,7 +42,8 @@ review and the rulings, is `docs/maintenance/DEVTALK_SCOPING_V1.md`.
 x64de sits on top of **Coordination** (AIF-050), the name the tree already
 used for how several agents and the owner share one repository. Coordination
 owns the pieces (claims, worktrees, the conch, lane PRs, the queues, the
-passes); x64de puts them in the order a person runs them. The front door for
+passes), and DEV-50 is its chapter; x64de puts those pieces in the order a
+person runs them and says which root scripts are current. The front door for
 the pieces themselves is `docs/maintenance/COORDINATION_WORKFLOW_V1.md`.
 
 ## 2. The front door: `.\x64de.ps1`
@@ -78,27 +80,14 @@ The table is `coordination/X64DE_PROCESSES.csv`, columns
 | 3 | `.\PR-Queue.ps1 -Next` (owner) | the PR is READY or WAIT with its reason |
 | 4 | `.\Sync-Development.ps1 -DryRun`, then the real run (owner) | the tree ends at `origin/development` |
 
-What sits under each step:
-
-- **The dev queue** (AIF-208) is `coordination/DEV_QUEUE.csv`, edited only by
-  pull request. One item is one PR-sized step. Order: dependencies, then the
-  owner's priority P1-P3, then oldest. States READY, DOING, WAIT, BLOCKED,
-  PARKED; an item waiting on an owner ruling shows as BLOCKED. The rules
-  are rulings DQ-a..DQ-h in `docs/maintenance/COORDINATION_DEV_QUEUE_V1.md`.
-- **The lane PR.** `development` and `main` are PR-only for everyone, the
-  owner included (GitHub rulesets). Each lane works on its own branch
-  `<agent>/<lane>`, in its own worktree. `New-LanePR.ps1` takes the conch,
-  runs the gate, pushes, and opens the PR. The PR body carries `Item: DQ-n`,
-  which links the PR to its queue item: an open PR makes the item DOING, a
-  merge records it as done. A PR that needs another merged first says
-  `Depends-on: #N`. Rules P1-P8: `docs/maintenance/AI_LANE_BRANCH_PR_WORKFLOW_V1.md`.
-- **The conch** (AIF-195) is a lease from `dottalk_bbsd` that lets one
-  landing at a time touch a shared repository (`git:ccode` and its siblings).
-  It guards commit, stash, merge, push and worktree add, not editing. The
-  landing and sync scripts take and release it themselves. Set
-  `$env:X64BASE_CONCH_MEMBER` first, or they hold it as the default member.
-- **The PR queue** (AIF-082) orders the open PRs: stacked base, `Depends-on`,
-  shared files, oldest. The owner merges in that order.
+What sits under each step is the Coordination workflow, condensed for a
+developer in **DEV-50 "Coordination: Queues, Landing and Upkeep"**: the dev
+queue and its states (section 2), landing by pull request and the PR queue
+(section 3), and the conch, the lease that lets one landing at a time touch a
+shared repository (section 4). This chapter does not restate them. Two
+things to know at the keyboard: `development` and `main` are PR-only for
+everyone, the owner included, and the PR body line `Item: DQ-n` is what ties
+a pull request to its queue item.
 
 From a cloud container the same flow runs by hand: own clone, lane branch,
 push, open the PR through the GitHub API. Never run mutating git over the
