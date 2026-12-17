@@ -1,0 +1,116 @@
+#!/usr/bin/env python3
+"""Tests for measure_test_schemas.py's schema catalog (DQ-0040, 2026-12-16).
+
+No engine: DDL files, a tiny dBASE III table and a SQLite file are written into a
+temp folder. The catalog side is tested against an in-memory register.
+"""
+from __future__ import annotations
+
+import json
+import sqlite3
+import struct
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent))
+
+import measure_test_schemas as M  # noqa: E402
+
+
+def tiny_dbf(path: Path, fields: list[str], rows: int = 0) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    hdr_len = 32 + 32 * len(fields) + 1
+    rec_len = 1 + 8 * len(fields)
+    out = bytearray(struct.pack("<BBBBIHH20x", 0x03, 126, 12, 16, rows, hdr_len, rec_len))
+    for f in fields:
+        out += struct.pack("<11sc4xBB14x", f.encode("ascii"), b"C", 8, 0)
+    out += b"\r"
+    out += (b" " + b"x" * 8 * len(fields)) * rows
+    out += b"\x1a"
+    path.write_bytes(bytes(out))
+
+
+def reg_row(table: str, group: str, data_dir: str = "") -> dict:
+    return {"TABLE": table, "GROUP": group, "LANE": "AIF-1", "SEED": "s.dts",
+            "SCHEMA_DOC": "docs/x.md", "NOTE": "", "DATA_DIR": data_dir}
+
+
+class Detail(unittest.TestCase):
+    def test_ddl_tables_reads_fields_indexes_relations_and_keeps_a_bad_file(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d)
+            (p / "A.schema.json").write_text(json.dumps({
+                "table": "A", "fields": [{"name": "ID", "type": "N", "length": 6}],
+                "indexes": [{"name": "ID", "order": ["ID"], "unique": True}],
+                "relations": [{"parent_table": "B", "child_table": "A", "on": [{"parent": "ID", "child": "ID"}]}]}))
+            (p / "BAD.schema.json").write_text(json.dumps({"table": "BAD"}))
+            got = M.ddl_tables(p)
+            self.assertEqual(got["A"]["fields"], [["ID", "N", 6, 0]])
+            self.assertEqual(got["A"]["indexes"][0]["unique"], True)
+            self.assertEqual(got["A"]["relations"][0]["on"], [["ID", "ID"]])
+            self.assertEqual(got["BAD"]["fields"], [])
+            self.assertIn("no fields list", got["BAD"]["note"])
+
+    def test_dbf_detail_reads_the_header(self):
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "T.dbf"
+            tiny_dbf(f, ["ALPHA", "BETA"], rows=2)
+            got = M.dbf_detail(f)
+            self.assertEqual(got["rows"], 2)
+            self.assertEqual([x[0] for x in got["fields"]], ["ALPHA", "BETA"])
+
+    def test_sqlite_detail_has_tables_views_indexes_and_foreign_keys(self):
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "x.sqlite"
+            con = sqlite3.connect(f)
+            con.executescript("CREATE TABLE p(id INTEGER PRIMARY KEY, name TEXT UNIQUE);"
+                              "CREATE TABLE c(id INTEGER, pid INTEGER REFERENCES p(id));"
+                              "CREATE VIEW v AS SELECT * FROM c; INSERT INTO c VALUES (1, 1);")
+            con.close()
+            got = {t["name"]: t for t in M.sqlite_detail(f)}
+            self.assertEqual(got["v"]["kind"], "view")
+            self.assertEqual(got["c"]["rows"], 1)
+            self.assertEqual(got["c"]["relations"][0]["parent"], "p")
+            self.assertTrue(any(i["unique"] for i in got["p"]["indexes"]))
+
+
+class Catalogs(unittest.TestCase):
+    def test_security_group_is_refused(self):
+        with self.assertRaises(ValueError):
+            M.catalog_family({"id": "catalog.x", "register_groups": ["identity"]},
+                             [reg_row("SYSUSER", "identity")], Path("."))
+
+    def test_pinned_table_is_found_with_its_fields(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            tiny_dbf(root / "dottalkpp" / "data" / "sys" / "GROUPS.dbf", ["GRP_KEY"], rows=3)
+            fam = M.catalog_family({"id": "catalog.x", "register_groups": ["g"]},
+                                   [reg_row("GROUPS", "g", "sys"), reg_row("SYSNONE", "g")], root)
+            by = {t["name"]: t for t in fam["tables"]}
+            self.assertEqual(by["GROUPS"]["where"], "dottalkpp/data/sys/GROUPS.dbf")
+            self.assertEqual(by["GROUPS"]["rows"], 3)
+            self.assertEqual(by["SYSNONE"]["fields"], [])
+            self.assertEqual(fam["measured"]["tables"], 2)
+
+    def test_real_registry_claims_every_register_group_and_links_are_real_pages(self):
+        """The committed yaml: every non-security register group is in exactly one catalog,
+        and every link is a page the section matrix knows."""
+        import yaml
+        reg = yaml.safe_load(M.REGISTRY.read_text(encoding="utf-8"))
+        groups = [g for c in reg["catalogs"] for g in c["register_groups"]]
+        self.assertEqual(len(groups), len(set(groups)))
+        self.assertFalse(set(groups) & M.SECURITY_GROUPS)
+        register = {r["GROUP"] for r in M.schema_audit.read_register(M.ROOT)}
+        self.assertEqual(register - set(groups) - M.SECURITY_GROUPS, set())
+        routes = M.site_routes()
+        for s in reg["schemas"] + reg["catalogs"]:
+            self.assertIn(s["category"], M.CATEGORIES, s["id"])
+            for ln in s.get("links") or []:
+                self.assertIn(ln["href"].split("#")[0].strip("/"), routes, s["id"])
+
+
+if __name__ == "__main__":
+    unittest.main()
