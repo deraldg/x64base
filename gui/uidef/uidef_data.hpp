@@ -1,0 +1,109 @@
+// @dottalk.file v1
+// subsystem: gui
+// layer: header
+// owns: the data seam between a generated UIDEF frontend and its engine
+// project: project.x64base.gui
+// lane: AIF-120
+// owner: member.derald
+// status: experimental
+
+// gui/uidef/uidef_data.hpp -- the ONLY way a generated wx frontend reaches data.
+//
+// Owner 2026-12-17: "we went from a client gui to a locked in gui?" ... "the gui
+// can send a message to the engine to close the files" ... "definitely go client
+// mode, I want a server someday anyway". Ruled the same morning: seam now, the
+// in-process provider first; a client provider (engine in its own process,
+// reached over a socket; x64base_sqld in the JDBC plan) comes later without the
+// generated screens changing.
+//
+// Prior art: ADO.NET and JDBC providers (screens talk to an interface, the
+// transport plugs in behind it); Firebird and H2 (one engine, embedded or
+// server, same client API). In the tree: TupleStream (contract 4c) was already
+// the row contract; this header widens it to everything a frame asks for.
+//
+// Every call is a MESSAGE in the sense a client needs: plain values in, plain
+// values out (TupleRow, FieldDescription, strings). Nothing here hands out an
+// engine, an area or a pointer into one, so a socket can carry each call as is.
+//
+// Implementations: uidef_data_local.cpp (in-process, over the host's engine).
+#pragma once
+
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "tuple_stream.hpp"          // dottalk::TupleRow / TupleColumn (src/cli)
+#include "cli/field_display.hpp"     // cli::fielddisp::FieldDescription
+
+namespace uidef::data {
+
+// One SOURCE relation: parent.on == child.on (the only shape SOURCE says today).
+struct Relation {
+    std::string parent, child, on;
+};
+
+// One grid's view of one table (or alias.* spec) in one work area.
+class Cursor {
+public:
+    virtual ~Cursor() = default;
+    virtual int slot() const = 0;
+    virtual void set_order_physical() = 0;
+    virtual void set_order_ordered() = 0;
+    // A FOR expression; empty clears it.
+    virtual void set_filter(const std::string& for_expr) = 0;
+    // Make this cursor's table the current one (selection + relation anchor).
+    virtual void focus() = 0;
+    // From the top: at most max_rows rows (focuses first).
+    virtual std::vector<dottalk::TupleRow> page(std::size_t max_rows) = 0;
+    // Focus, move to recno (0 = stay), and return the status line.
+    virtual std::string status(std::uint64_t recno) = 0;
+    // A field of the current record, trimmed; type gets the field's type code.
+    // Returns false when the table has no such field.
+    virtual bool field_text(const std::string& field, std::string& value, char& type) = 0;
+};
+
+// One field of one record, read for editing. error or reason says why not.
+struct EditField {
+    std::string error;          // could not read it
+    std::string reason;         // read, but not editable here
+    bool editable = false;
+    std::string title, text, field_name;
+    int field1 = 0;
+    std::uint64_t handle = 0, record = 0;
+};
+
+class Provider {
+public:
+    virtual ~Provider() = default;
+
+    // The document's relation graph; anchor is the document's first alias.
+    virtual void attach(const std::vector<Relation>& relations, const std::string& anchor) = 0;
+    // spec is the grid's BINDING (alias.* or a field list), slot its driving area.
+    virtual std::unique_ptr<Cursor> cursor(const std::string& spec, int slot,
+                                           const std::string& anchor) = 0;
+    // Back to the document's home: area 0, the document's anchor.
+    virtual void home() = 0;
+    // DESCRIBE for the table in slot: captions, formats, widths, hidden.
+    virtual std::vector<cli::fielddisp::FieldDescription> describe(int slot) = 0;
+
+    // Staged editing (the Workbench path in-process). Strings are messages for
+    // the user; empty means it worked.
+    virtual EditField edit_begin(int slot, std::uint64_t record, const std::string& field) = 0;
+    virtual std::string edit_stage(int slot, const EditField& field, const std::string& value) = 0;
+    virtual std::string edit_finish(int slot, bool commit) = 0;
+
+    // Relation read-outs for summary and tree frames.
+    virtual int match_count(const std::string& child) = 0;
+    virtual std::vector<std::string> tree_lines(int max_depth) = 0;
+
+    // The exit messages, in order: relations off, close the files, shut down.
+    virtual void detach() = 0;
+    virtual void close_all() = 0;
+    virtual void shutdown() = 0;
+};
+
+// The host supplies the provider (gui/uidef/wx_host.cpp: in-process).
+Provider& provider();
+
+} // namespace uidef::data

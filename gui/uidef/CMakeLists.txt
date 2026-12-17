@@ -207,9 +207,12 @@ add_custom_command(
 # CMake project -- an unresolved entry point, with nothing about it that names wx.
 # Added unqualified because it costs the Linux build nothing (R87).
 if(UIDEF_STANDALONE)
-add_executable(uidef_wx_demo WIN32 "${_gen}" wx_host.cpp ${UIDEF_CLI_SOURCES})
+# uidef_data_local.cpp: the in-process data provider behind the generated
+# file's data seam (uidef_data.hpp, owner 2026-12-17 "go client mode").
+add_executable(uidef_wx_demo WIN32 "${_gen}" wx_host.cpp uidef_data_local.cpp ${UIDEF_CLI_SOURCES})
 
 target_include_directories(uidef_wx_demo PRIVATE
+  "${CMAKE_CURRENT_SOURCE_DIR}"
   "${DOTTALK_ROOT}/include"
   "${DOTTALK_ROOT}/src"
   "${DOTTALK_ROOT}/src/cli"
@@ -285,7 +288,7 @@ if(UIDEF_BUILD_WORKBENCH)
             "${_casc_doc}" "${_casc_cpp}" --stream --edit
     DEPENDS "${_casc_doc}" uidef_wx.py uidef.py manifest.py
     COMMENT "UIDEF: generating the Cascade sample app (editing)")
-  add_executable(cascade_app WIN32 "${_casc_cpp}" wx_host.cpp)
+  add_executable(cascade_app WIN32 "${_casc_cpp}" wx_host.cpp uidef_data_local.cpp)
   target_compile_definitions(cascade_app PRIVATE UIDEF_HOST_IN_TREE=1)
   target_include_directories(cascade_app PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
   target_link_libraries(cascade_app PRIVATE uidef_session dottalk_cli_runtime ${wxWidgets_LIBRARIES})

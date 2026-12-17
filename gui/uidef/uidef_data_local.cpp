@@ -1,0 +1,294 @@
+// @dottalk.file v1
+// subsystem: gui
+// layer: host
+// owns: the in-process uidef::data provider (engine in the app's own process)
+// project: project.x64base.gui
+// lane: AIF-120
+// owner: member.derald
+// status: experimental
+
+// gui/uidef/uidef_data_local.cpp -- uidef::data::Provider over the host's engine.
+//
+// Every engine call a generated frontend used to make inline (selectArea, the
+// relation anchor, DbTupleStream, DESCRIBE, the Workbench staged edit, COMMIT /
+// ROLLBACK, CLOSE ALL, SHUTDOWN) lives here now, unchanged in what it does. The
+// generated file asks; this file answers. A client provider answers the same
+// questions over a socket (owner 2026-12-17: "definitely go client mode").
+//
+// The engine is the host's (wx_host.cpp owns it, shell_engine() names it);
+// uidef_host_release() is the host's half of shutdown that destroys it.
+
+#include "uidef_data.hpp"
+
+#include <algorithm>
+#include <cctype>
+#include <iostream>
+#include <sstream>
+
+#include "xbase.hpp"
+#include "db_tuple_stream.hpp"
+#include "set_relations.hpp"
+#include "cli/display_catalog_read.hpp"
+#include "common/path_state.hpp"
+
+#ifdef UIDEF_HOST_IN_TREE
+#include <filesystem>
+#include "cli/shell_commands.hpp"
+#include "workbench_table.hpp"
+void cmd_SHUTDOWN_from(xbase::DbArea&, std::istringstream&, const std::filesystem::path&);
+#endif
+
+extern "C" xbase::XBaseEngine* shell_engine();
+void uidef_host_release();   // wx_host.cpp: hook off, engine destroyed
+
+namespace {
+
+std::string upper(std::string v) {
+    for (char& ch : v) ch = static_cast<char>(std::toupper(static_cast<unsigned char>(ch)));
+    return v;
+}
+
+std::string trim(std::string v) {
+    const auto b = v.find_first_not_of(' ');
+    v.erase(0, b == std::string::npos ? v.size() : b);
+    const auto e = v.find_last_not_of(' ');
+    v.erase(e == std::string::npos ? 0 : e + 1);
+    return v;
+}
+
+// 1-based field number, or 0.
+int field_number(const xbase::DbArea& a, const std::string& name) {
+    const std::string want = upper(name);
+    for (std::size_t i = 0; i < a.fields().size(); ++i)
+        if (upper(a.fields()[i].name) == want) return static_cast<int>(i) + 1;
+    return 0;
+}
+
+class LocalCursor final : public uidef::data::Cursor {
+public:
+    LocalCursor(const std::string& spec, int slot, std::string anchor)
+        : stream_(spec), slot_(slot), anchor_(std::move(anchor)) {}
+
+    int slot() const override { return slot_; }
+    void set_order_physical() override { stream_.set_order_physical(); }
+    // R73: set_order_inx() and set_order_cnx() are byte-identical in the engine.
+    void set_order_ordered() override { stream_.set_order_cnx(); }
+    void set_filter(const std::string& for_expr) override { stream_.set_filter_for(for_expr); }
+
+    // R70.5: DbTupleStream walks the engine's CURRENT area, and every tuple
+    // refreshes from the relation anchor, so a grid's own area drives and is
+    // the anchor while it reads.
+    void focus() override {
+        xbase::XBaseEngine* eng = shell_engine();
+        if (!eng || slot_ < 0) return;
+        eng->selectArea(slot_);
+        if (!anchor_.empty()) relations_api::set_current_parent_name(anchor_);
+    }
+
+    std::vector<dottalk::TupleRow> page(std::size_t max_rows) override {
+        focus();
+        stream_.top();
+        return stream_.next_page(max_rows);
+    }
+
+    std::string status(std::uint64_t recno) override {
+        focus();
+        if (recno > 0) (void)stream_.goto_record(recno);
+        return stream_.status_line();
+    }
+
+    bool field_text(const std::string& field, std::string& value, char& type) override {
+        xbase::XBaseEngine* eng = shell_engine();
+        if (!eng || slot_ < 0) return false;
+        const xbase::DbArea* a = eng->areaPtr(slot_);
+        if (!a || !a->isOpen()) return false;
+        const int n = field_number(*a, field);
+        if (!n) return false;
+        type = a->fields()[static_cast<std::size_t>(n - 1)].type;
+        value = trim(a->get(n));
+        return true;
+    }
+
+private:
+    dottalk::DbTupleStream stream_;
+    int slot_;
+    std::string anchor_;
+};
+
+class LocalProvider final : public uidef::data::Provider {
+public:
+    void attach(const std::vector<uidef::data::Relation>& relations,
+                const std::string& anchor) override {
+        xbase::XBaseEngine* eng = shell_engine();
+        if (!eng) return;
+        // R72: run_shell()'s setup shape (src/cli/shell.cpp attach at 532-534).
+        relations_api::attach_engine(eng);
+        for (const auto& r : relations)
+            relations_api::add_relation(upper(r.parent), upper(r.child), {upper(r.on)});
+        anchor_ = upper(anchor);
+        if (!anchor_.empty()) relations_api::set_current_parent_name(anchor_);
+        relations_api::set_autorefresh(true);
+    }
+
+    std::unique_ptr<uidef::data::Cursor> cursor(const std::string& spec, int slot,
+                                                const std::string& anchor) override {
+        return std::make_unique<LocalCursor>(spec, slot, upper(anchor));
+    }
+
+    void home() override {
+        xbase::XBaseEngine* eng = shell_engine();
+        if (!eng) return;
+        if (!anchor_.empty()) relations_api::set_current_parent_name(anchor_);
+        eng->selectArea(0);
+    }
+
+    std::vector<cli::fielddisp::FieldDescription> describe(int slot) override {
+        std::vector<cli::fielddisp::FieldDescription> ds;
+        xbase::XBaseEngine* eng = shell_engine();
+        if (!eng || slot < 0) return ds;
+        try {
+            const xbase::DbArea* a = eng->areaPtr(slot);
+            if (a && a->isOpen()) {
+                ds = cli::fielddisp::describe_fields(*a);
+                std::string src;
+                (void)dottalk::display::overlay_all(*a, ds, src);
+            }
+        } catch (...) { ds.clear(); }
+        return ds;
+    }
+
+#ifdef UIDEF_HOST_IN_TREE
+    // Editing (owner go 2026-12-16). No second write path: the Workbench's
+    // stage_field_edit (field rules, width, gates, "changed while open", TABLE
+    // buffer), and the engine's own COMMIT / ROLLBACK on that table.
+    uidef::data::EditField edit_begin(int slot, std::uint64_t record,
+                                      const std::string& field) override {
+        uidef::data::EditField f;
+        xbase::XBaseEngine* eng = shell_engine();
+        if (!eng || slot < 0) { f.error = "No engine."; return f; }
+        auto& area = eng->area(slot);
+        f.field1 = field_number(area, field);
+        if (!f.field1 || !record) { f.error = "No such field or record."; return f; }
+        eng->selectArea(slot);
+        f.field_name = area.fields()[static_cast<std::size_t>(f.field1 - 1)].name;
+        f.handle = area.areaHandle();
+        f.record = record;
+        const auto fv = dottalk::workbench::read_field_value(*eng, slot, f.handle, record,
+                                                             f.field1, f.field_name);
+        f.error = fv.error;
+        f.editable = fv.editable;
+        f.reason = fv.editable ? std::string()
+                 : (fv.edit_reason.empty() ? std::string("This field cannot be edited here.")
+                                           : fv.edit_reason);
+        f.title = fv.title;
+        f.text = fv.text;
+        return f;
+    }
+
+    std::string edit_stage(int slot, const uidef::data::EditField& field,
+                           const std::string& value) override {
+        xbase::XBaseEngine* eng = shell_engine();
+        if (!eng || slot < 0) return "No engine.";
+        dottalk::workbench::FieldEdit ed;
+        ed.slot = slot; ed.field1 = field.field1; ed.handle = field.handle;
+        ed.record = field.record; ed.field_name = field.field_name;
+        ed.expected_value = field.text; ed.value = value;
+        eng->selectArea(slot);
+        return dottalk::workbench::stage_field_edit(*eng, ed);
+    }
+
+    std::string edit_finish(int slot, bool commit) override {
+        xbase::XBaseEngine* eng = shell_engine();
+        if (!eng || slot < 0) return "No engine.";
+        eng->selectArea(slot);
+        auto& area = eng->area(slot);
+        std::ostringstream out;
+        {
+            std::istringstream args;
+            auto* old = std::cout.rdbuf(out.rdbuf());
+            try { if (commit) cmd_COMMIT(area, args); else cmd_ROLLBACK(area, args); }
+            catch (const std::exception& x) { out << x.what(); }
+            std::cout.rdbuf(old);
+        }
+        std::string said = out.str();
+        while (!said.empty() && (said.back() == '\n' || said.back() == '\r')) said.pop_back();
+        return said.empty() ? std::string(commit ? "Committed." : "Rolled back.") : said;
+    }
+#else
+    uidef::data::EditField edit_begin(int, std::uint64_t, const std::string&) override {
+        uidef::data::EditField f;
+        f.error = "Editing needs the root build (cascade_app).";
+        return f;
+    }
+    std::string edit_stage(int, const uidef::data::EditField&, const std::string&) override {
+        return "Editing needs the root build (cascade_app).";
+    }
+    std::string edit_finish(int, bool) override {
+        return "Editing needs the root build (cascade_app).";
+    }
+#endif
+
+    int match_count(const std::string& child) override {
+        return relations_api::match_count_for_child(child);
+    }
+
+    std::vector<std::string> tree_lines(int max_depth) override {
+        std::vector<std::string> out;
+        for (const auto& r : relations_api::list_tree_for_current_parent(true, max_depth))
+            out.push_back(r.line);
+        return out;
+    }
+
+    void detach() override {
+        relations_api::clear_all_relations();
+        relations_api::attach_engine(nullptr);
+    }
+
+    // "The gui can send a message to the engine to close the files" (owner
+    // 2026-12-17). In-process the message is the shell's own CLOSE ALL.
+    void close_all() override {
+        xbase::XBaseEngine* eng = shell_engine();
+        if (!eng) return;
+#ifdef UIDEF_HOST_IN_TREE
+        try {
+            std::istringstream all("ALL");
+            cmd_CLOSE(eng->area(eng->currentArea()), all);
+        } catch (...) {}
+#else
+        // Standalone samples have no CLI runtime: close what the engine holds.
+        for (int i = 0; i < xbase::MAX_AREA; ++i)
+            if (auto* a = eng->areaPtr(i); a && a->isOpen()) { try { a->close(); } catch (...) {} }
+#endif
+    }
+
+    // SHUTDOWN (shutdown.ini from the BIN slot), then the host destroys the
+    // engine while the statics its areas call into are alive (2026-12-17 PT,
+    // Windows MSVC close crash).
+    void shutdown() override {
+#ifdef UIDEF_HOST_IN_TREE
+        if (xbase::XBaseEngine* eng = shell_engine()) {
+            try {
+                xbase::DbArea& cur = eng->area(eng->currentArea());
+                std::istringstream none("");
+                const std::filesystem::path bin =
+                    dottalk::paths::get_slot(dottalk::paths::Slot::BIN);
+                if (!bin.empty()) cmd_SHUTDOWN_from(cur, none, bin);
+                else              cmd_SHUTDOWN(cur, none);
+            } catch (...) {}
+        }
+#endif
+        uidef_host_release();
+    }
+
+private:
+    std::string anchor_;
+};
+
+} // namespace
+
+namespace uidef::data {
+Provider& provider() {
+    static LocalProvider p;
+    return p;
+}
+} // namespace uidef::data
