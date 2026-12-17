@@ -14,7 +14,7 @@ that stage yet: it is a stop, not a skip, so a run never claims a stage it did
 not do.
 
 Stage order: audit, helpstore, marks, harvest, verify, specs, mdo, build,
-glossary, site, demo. "specs" creates the fixture folders the spec scripts
+glossary, site, milestones, demo. "specs" creates the fixture folders the spec scripts
 assume (OI-089), then runs each spec in its own datarun (--specs to choose).
 "site" also regenerates the /eco/ ecoschema page (ecoschema_map.py) into the site
 worktree, re-derives EVERY site authority against this engine tree, and fails on
@@ -38,7 +38,7 @@ from collections import defaultdict
 from pathlib import Path
 
 STAGES = ["audit", "helpstore", "marks", "harvest", "verify", "specs",
-          "mdo", "build", "glossary", "site", "demo"]
+          "mdo", "build", "glossary", "site", "milestones", "demo"]
 
 # Source folders CMDHELP BUILD harvests (relative roots resolve from the source
 # tree root). Keep in step with the committed HELP store's last rebuild.
@@ -590,6 +590,10 @@ def st_site(ctx: Ctx, d: Path, log: list[str]) -> tuple[str, dict]:
     # (149 -> 182), the SQLSEL conformance counts (34 -> 37) and the test-schema
     # catalog (10 -> 19 schemas) were all behind, and check:freshness was green
     # because each page agreed with its own stale artifact.
+    # The home cards are exported from this tree first, so derive-home-cards carries
+    # a current copy (run 3: the cards come from the manual, not from page.tsx).
+    rc_hc = run([ctx.py, "tools/fullstack_docs/home_cards.py", "export"], ctx.wt, log,
+                d / "home_cards_export.txt")
     derives = sorted(p.name for p in (site / "scripts").glob("derive-*-authority.mjs"))
     derive_exits: dict[str, int] = {}
     for name in derives:
@@ -628,7 +632,7 @@ def st_site(ctx: Ctx, d: Path, log: list[str]) -> tuple[str, dict]:
     for u in unmatched:
         log.append(f"  UNMATCHED {u}")
     ok = (rc_t == 0 and rc_e == 0 and rc_ea == 0 and rc_m == 0 and rc_b == 0
-          and drift_ok)
+          and drift_ok and rc_hc == 0)
     return ("PASS" if ok else "FAIL"), {"trace_exit": rc_t, "trace_counts": trace.get("counts"),
                                         "unmatched": unmatched, "eco_exit": rc_e,
                                         "eco_derive_exit": rc_ea, "derive_exit": rc_m,
@@ -637,7 +641,32 @@ def st_site(ctx: Ctx, d: Path, log: list[str]) -> tuple[str, dict]:
                                         "eco_authority_check_exit": rc_eac,
                                         "site_artifacts_check_exit": rc_sa,
                                         "staged_reports_advisory_exit": rc_ai,
+                                        "home_cards_export_exit": rc_hc,
                                         "build_exit": rc_b}
+
+
+def st_milestones(ctx: Ctx, d: Path, log: list[str]) -> tuple[str, dict]:
+    """Did every piece of merged work reach the site? (run 3 finish, DQ-0065)
+
+    Owner, 2026-12-17: the run passed every stage while the home page showed none
+    of the week's work -- "how does that kind of thing not get detected". The
+    News check existed but was advisory and watched release tags only. This stage
+    reads the merged PRs since --base (git's merge log, marked against the PR
+    queue ledger SYSQDONE), joins them to DEV_QUEUE items by their Item: line,
+    titrates each item and fails while an item is uncovered or a hand-kept page
+    its topic touched is unreviewed. drafts.json holds pre-anchored News drafts
+    for draft_news_milestones.py --approve.
+    """
+    if not ctx.site_root:
+        log.append("  --site-root not given (a worktree of x64base-site)")
+        return "NOT_RECORDED", {"todo": "pass --site-root <site worktree>"}
+    rc = run([ctx.py, "tools/fullstack_docs/milestones.py", "--root", str(ctx.wt),
+              "--base", ctx.base, "--site-root", str(ctx.site_root), "--out", str(d)],
+             ctx.wt, log, d / "milestones.txt")
+    return ("PASS" if rc == 0 else "FAIL"), {"milestones_exit": rc,
+                                             "report": str(d / "milestones.tsv"),
+                                             "pages": str(d / "pending_pages.tsv"),
+                                             "drafts": str(d / "drafts.json")}
 
 
 def st_mdo(ctx: Ctx, d: Path, log: list[str]) -> tuple[str, dict]:
@@ -665,6 +694,7 @@ HANDLERS = {
     "build": st_build,
     "glossary": st_glossary,
     "site": st_site,
+    "milestones": st_milestones,
     "demo": st_demo,
 }
 

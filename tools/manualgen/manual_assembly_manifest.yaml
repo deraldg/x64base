@@ -1031,8 +1031,83 @@ parts:
     status: exists
     note: "DRAFT 2026-12-14, owner review pending. Owner asked for the industry-standard UI vocabulary as a dev reference (AIF-201 thread). Crosswalk to UIDEF (dev-22) and sources registered in dev-23. Spine command reference moved from order 104 to 105 to keep orders unique."
 
-  - id: dev-52
+  - id: dev-47
     order: 105
+    kind: article
+    class: maintained
+    direction: authored
+    title: "DEV-47 x64base_sqld and the XWP Wire Protocol"
+    anchor: null
+    region_mode: authored
+    binding: {generator: null, exists: true}
+    source_of_record: docs/manuals/developer/dev/dev-47-sqld-and-xwp.md
+    source_file: docs/manuals/developer/dev/dev-47-sqld-and-xwp.md
+    proof_label: source-evidenced
+    status: exists
+    note: "DRAFT 2026-12-17, owner review pending. Full-stack run 3 (DQ-0065): the chapter its anchor row ANCHOR-SQLD-XWP asked for; home card source (docs/manuals/anchors/home_cards_v1.csv). Spine command reference moved from order 105 to 110 and function reference from 110 to 115 to keep orders unique."
+
+  - id: dev-48
+    order: 106
+    kind: article
+    class: maintained
+    direction: authored
+    title: "DEV-48 The Cascade ERP Sample App"
+    anchor: null
+    region_mode: authored
+    binding: {generator: null, exists: true}
+    source_of_record: docs/manuals/developer/dev/dev-48-cascade-sample-app.md
+    source_file: docs/manuals/developer/dev/dev-48-cascade-sample-app.md
+    proof_label: source-evidenced
+    status: exists
+    note: "DRAFT 2026-12-17, owner review pending. Full-stack run 3 (DQ-0065): the chapter its anchor row ANCHOR-CASCADE-SAMPLE-APP asked for; home card source (docs/manuals/anchors/home_cards_v1.csv). Spine command reference moved from order 105 to 110 and function reference from 110 to 115 to keep orders unique."
+
+  - id: dev-49
+    order: 107
+    kind: article
+    class: maintained
+    direction: authored
+    title: "DEV-49 The ODBC Command: Reading Other Databases"
+    anchor: null
+    region_mode: authored
+    binding: {generator: null, exists: true}
+    source_of_record: docs/manuals/developer/dev/dev-49-odbc-client.md
+    source_file: docs/manuals/developer/dev/dev-49-odbc-client.md
+    proof_label: source-evidenced
+    status: exists
+    note: "DRAFT 2026-12-17, owner review pending. Full-stack run 3 (DQ-0065): the chapter its anchor row ANCHOR-ODBC-CLIENT asked for; home card source (docs/manuals/anchors/home_cards_v1.csv). Spine command reference moved from order 105 to 110 and function reference from 110 to 115 to keep orders unique."
+
+  - id: dev-50
+    order: 108
+    kind: article
+    class: maintained
+    direction: authored
+    title: "DEV-50 Coordination: Queues, Landing and Upkeep"
+    anchor: null
+    region_mode: authored
+    binding: {generator: null, exists: true}
+    source_of_record: docs/manuals/developer/dev/dev-50-coordination.md
+    source_file: docs/manuals/developer/dev/dev-50-coordination.md
+    proof_label: source-evidenced
+    status: exists
+    note: "DRAFT 2026-12-17, owner review pending. Full-stack run 3 (DQ-0065): the chapter its anchor row ANCHOR-COORDINATION asked for; home card source (docs/manuals/anchors/home_cards_v1.csv). Spine command reference moved from order 105 to 110 and function reference from 110 to 115 to keep orders unique."
+
+  - id: dev-51
+    order: 109
+    kind: article
+    class: maintained
+    direction: authored
+    title: "DEV-51 DESCRIBE and Self-Describing Objects"
+    anchor: null
+    region_mode: authored
+    binding: {generator: null, exists: true}
+    source_of_record: docs/manuals/developer/dev/dev-51-describe.md
+    source_file: docs/manuals/developer/dev/dev-51-describe.md
+    proof_label: source-evidenced
+    status: exists
+    note: "DRAFT 2026-12-17, owner review pending. Full-stack run 3 (DQ-0065): the chapter its anchor row ANCHOR-DESCRIBE asked for; home card source (docs/manuals/anchors/home_cards_v1.csv). Spine command reference moved from order 105 to 110 and function reference from 110 to 115 to keep orders unique."
+
+  - id: dev-52
+    order: 110
     kind: article
     class: maintained
     direction: authored
@@ -1044,11 +1119,11 @@ parts:
     source_file: docs/manuals/developer/dev/dev-52-x64base-development-environment.md
     proof_label: source-evidenced
     status: exists
-    note: "DRAFT 2026-12-17, owner review pending. DQ-0068 (x64de step 3); anchor ANCHOR-COORDINATION; companion to dev-50 (Coordination, PR 405). Spine command reference moved from order 105 to 106 to keep orders unique; when PR 405 (dev-47..51 at 105..109) merges first, this entry takes order 110 and the spine 111."
+    note: "DRAFT 2026-12-17, owner review pending. DQ-0068 (x64de step 3); anchor ANCHOR-COORDINATION; companion to dev-50 (Coordination). Spine command reference moved from order 110 to 111 to keep orders unique."
 
   # ===================== SPINE (generated reference) =====================
   - id: spine-command-reference
-    order: 106
+    order: 111
     kind: spine
     class: generated
     direction: S-impl
@@ -1063,7 +1138,7 @@ parts:
     note: "164 reader-linked + 19 supplemental + 8 repair pages. M3 binds the complete physical set into the reader. The 8 post-baseline coverage-repair pages (BUILDVECTORS, DEFCMD, DEFFN, STOP_ON_ERROR, UNDEFCMD, UNDEFFN, USER, VDISK), accepted 2026-07-23 (POSTBASELINE_COMMAND_PAGE_ACCEPTANCE_V1.json), were restored 2026-12-07 with bytes matching the accepted SHA-256. Their provenance still names the July HELP run (DOCFLUSH-20260722-001)."
 
   - id: spine-function-reference
-    order: 110
+    order: 115
     kind: spine
     class: generated
     direction: S-impl

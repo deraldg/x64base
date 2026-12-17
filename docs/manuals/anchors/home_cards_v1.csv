@@ -1,0 +1,6 @@
+anchor_id,order,menu_label,chapter_file,chosen
+ANCHOR-SQLD-XWP,1,SQL server,docs/manuals/developer/dev/dev-47-sqld-and-xwp.md,owner 2026-12-17 PT (run 3 card list)
+ANCHOR-CASCADE-SAMPLE-APP,2,Cascade app,docs/manuals/developer/dev/dev-48-cascade-sample-app.md,owner 2026-12-17 PT (run 3 card list)
+ANCHOR-ODBC-CLIENT,3,ODBC client,docs/manuals/developer/dev/dev-49-odbc-client.md,owner 2026-12-17 PT (run 3 card list)
+ANCHOR-COORDINATION,4,Coordination,docs/manuals/developer/dev/dev-50-coordination.md,owner 2026-12-17 PT (run 3 card list)
+ANCHOR-DESCRIBE,5,DESCRIBE,docs/manuals/developer/dev/dev-51-describe.md,owner 2026-12-17 PT (run 3 card list)

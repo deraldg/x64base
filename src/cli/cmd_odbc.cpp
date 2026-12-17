@@ -14,7 +14,7 @@
 // status: experimental
 // noargs: usage
 // effect: external-read-import
-// mutates: SCHEMA writes a schema file; IMPORT creates or appends an x64 table
+// mutates: SCHEMA writes a schema file; IMPORT creates or appends an x64 table and appends SYSODBCIMP; CONNECT ... SAVE and FORGET write SYSODBCSRC; CRED SET and CLEAR write the OS credential store
 // usage-access: ODBC USAGE
 // summary:
 //   Read other databases through ODBC: SQL Server, Access, Excel, SQLite, any
@@ -87,7 +87,8 @@
 //   writes_os_credential_store: CRED SET CRED CLEAR
 //   writes_catalog: CONNECT ... SAVE and FORGET write SYSODBCSRC; every IMPORT that reached a connection appends SYSODBCIMP (both in SCHEMAS)
 //   mutates_table_data: IMPORT creates (or with APPEND grows) an x64 table; the ODBC source is never written
-//   personal_data: whatever the queried database holds; printed, never stored
+//   writes_filesystem: SCHEMA (its schema_json_v1 file); IMPORT (the x64 table and its sidecars, <table>.schema.json and <table>.load.json); CONNECT ... SAVE, FORGET and IMPORT (SYSODBCSRC, SYSODBCIMP and their schema files under SCHEMAS, made on first use)
+//   personal_data: whatever the source database holds. TABLES, COLUMNS and QUERY print and store nothing. IMPORT saves the rows it reads into the local x64 table named after TO (memo text in its sidecar); they stay on this machine and nothing is written back to the source. SYSODBCIMP keeps the source table or query text and row counts, not the rows; <table>.load.json and the schema file keep the masked connection string; SYSODBCSRC keeps the alias, driver or DSN, the non-secret keywords and the CRED target name, never a password. A password given with CRED SET is kept only in the OS credential store
 //
 // related:
 //   SQLITE
