@@ -109,7 +109,9 @@ static void live(const char* chinook)
     check(list_drivers(drivers, err), "live: list drivers");
     std::string sqlite;
     for (const auto& d : drivers)
-        if (d.name == "SQLite3") sqlite = d.name;
+        // unixODBC packages name it "SQLite3"; the Windows installer (sqliteodbc_w64.exe)
+        // registers "SQLite3 ODBC Driver". Either is the same driver.
+        if (d.name == "SQLite3" || d.name == "SQLite3 ODBC Driver") sqlite = d.name;
     if (sqlite.empty()) { std::cout << "SKIPPED live: no SQLite3 ODBC driver installed\n"; return; }
     std::error_code ec;
     const fs::path db = fs::temp_directory_path() / "odbc_client_test_chinook.db";
@@ -117,7 +119,7 @@ static void live(const char* chinook)
     if (ec) { std::cout << "SKIPPED live: cannot copy " << chinook << ": " << ec.message() << "\n"; return; }
 
     Connection c;
-    check(c.open("DRIVER=" + sqlite + ";DATABASE=" + db.string() + ";", err), "live: connect " + err);
+    check(c.open("DRIVER={" + sqlite + "};DATABASE=" + db.string() + ";", err), "live: connect " + err);
     std::vector<TableEntry> t;
     check(c.tables("", "%", t, err) && t.size() == 11, "live: Chinook has 11 tables");
     std::vector<ColumnEntry> cols;
