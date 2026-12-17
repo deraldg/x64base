@@ -1,6 +1,6 @@
 // @dottalk.file v1
 // subsystem: cli
-// layer: command
+// layer: helper
 // owns: PALETTE
 // project: project.x64base.runtime
 // lane: AIF-122
@@ -8,6 +8,12 @@
 // status: supported
 
 // src/cli/cmd_palette_stub.cpp -- PALETTE is not available in this build.
+//
+// LAYER helper (contract audit 2026-12-16 PT): this file only satisfies the
+// cmd_PALETTE link symbol for builds without the Turbo Vision palette; no
+// registry().add names PALETTE, so it is not a command surface and carries no
+// @dottalk.usage block (one would make a HELP topic for a command that does not
+// exist; PR 331 removed exactly that topic).
 //
 // AIF-122. This was GENERATED at configure time by file(WRITE) in
 // src/CMakeLists.txt, into ${CMAKE_CURRENT_BINARY_DIR}/generated. Two problems

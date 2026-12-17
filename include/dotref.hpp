@@ -224,6 +224,7 @@ inline const std::vector<Item>& catalog() {
         {"ABOUT", "ABOUT", "Print DotTalk++ project identity, lineage, build/runtime information, and current session summary.", true},
         {"BETA", "BETA [LIST|<id>|DONE <id>|DEFER <id>|OPEN <id>|CLEAR <id>|SAVE|LOAD]", "Track and manage beta stabilization notes and local beta-status overrides.", true},
         {"DOTHELP", "DOTHELP [<term>]", "Show project-native DotTalk++ reference entries from the DOTREF catalog.", true},
+        {"AGENT", "AGENT [USAGE|LIST [AS TABLE]|DESCRIBE <name> [AS JSON]|MERMAID <alias>|ALL [TO <file.mmd>]|<name> <args> [APPLY]]", "Call an agent object by name: a named, catalogued job that acts with your own permissions and reports what it did. AGENT LIST shows them; DESCRIBE AGENT <name> describes one (experimental).", true},
         {"GPS", "GPS", "Report current session/navigation position and work-area orientation diagnostics.", true},
         {"SHUTDOWN", "SHUTDOWN", "Run DotTalk++ shutdown processing, including shutdown.ini when present.", true},
         {"EXPFUNCS", "EXPFUNCS [MD [<path>]]", "Export the expression/function catalog to Markdown documentation.", true},

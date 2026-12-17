@@ -1,3 +1,12 @@
+// @dottalk.file v1
+// subsystem: cli
+// layer: helper
+// owns: GeoJSON reader
+// project: project.x64base.runtime
+// lane: AIF-206
+// owner: member.derald
+// status: supported
+
 // cli/geojson_tree.hpp -- GeoJSON reading helpers shared by IMPORTSQL FILE
 // ... FORMAT GEOJSON|GEOJSONSEQ and EXPORT ... GEOJSON|GEOJSONSEQ (AIF-206 M4,
 // rulings G-a..G-g, 2026-12-16 PT). One validator for both directions, so a

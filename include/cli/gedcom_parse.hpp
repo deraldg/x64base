@@ -1,3 +1,12 @@
+// @dottalk.file v1
+// subsystem: cli
+// layer: helper
+// owns: GEDCOM reader
+// project: project.x64base.runtime
+// lane: AIF-206
+// owner: member.derald
+// status: supported
+
 // cli/gedcom_parse.hpp -- GEDCOM reading shared by IMPORTSQL FILE ... FORMAT
 // GEDLINE|GEDINDI|GEDFAM|GEDCHILD and DDL SEED of the same names (AIF-206 M6,
 // owner-approved plan with rulings D-a..D-i, 2026-12-16 PT). EXPORT ... GEDCOM

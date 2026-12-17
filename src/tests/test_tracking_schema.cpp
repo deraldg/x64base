@@ -4,6 +4,7 @@
 // project: project.x64base.runtime
 // lane: AIF-086
 // status: experimental
+// owner: member.derald
 //
 // Schema-lint smoke for portal/tracking_schema.hpp (SYSLANE / SYSRUN / SYSRUNLANE
 // / SYSPROOF / SYSTASK). Asserts the DBF conventions hold BEFORE the tables are
