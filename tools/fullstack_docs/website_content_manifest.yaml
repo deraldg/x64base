@@ -91,8 +91,8 @@ staged_reports:
     stale_trigger: "new AIF row in the intake queue, or a lane PR landed on development; periodic: at least every 14 days"
     links: "every AIF-NNN links to its GitHub home (lane doc, else claim, else intake row) plus a PR search; tools/reports/tests/test_build_reports_aif_links.py"
   - {path: AI/BBS_BOARDS_REPORT.html, class: generated, update_by: manual, review_every_days: 14, generator: tools/reports/build_reports.py --public, stager: tools/reports/stage_public.py --write, source: "dottalkpp/data/metadata/bbs", stale_trigger: "new board post"}
-  - {path: AI/PROCESS_DIAGRAMS.html, class: generated, update_by: manual, review_every_days: 14, generator: tools/reports/build_reports.py --public, stager: tools/reports/stage_public.py --write, source: "tools/reports/build_reports.py"}
-  - {path: AI/index.html, class: generated, update_by: manual, review_every_days: 14, generator: tools/reports/build_reports.py --public, stager: tools/reports/stage_public.py --write, source: "the reports above"}
+  - {path: AI/PROCESS_DIAGRAMS.html, class: generated, update_by: manual, review_every_days: 14, generator: tools/reports/build_reports.py --public, stager: tools/reports/stage_public.py --write, source: "tools/reports/build_reports.py", stale_trigger: "a change to tools/reports/build_reports.py"}
+  - {path: AI/index.html, class: generated, update_by: manual, review_every_days: 14, generator: tools/reports/build_reports.py --public, stager: tools/reports/stage_public.py --write, source: "the reports above", stale_trigger: "any refresh of the reports above"}
 classes:
   generated:
     direction: S-impl
