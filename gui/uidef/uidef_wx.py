@@ -123,7 +123,7 @@ def parse_handlers(txt):
     return out
 
 
-def generate(path, title=None, dispatch=False, stream=False):
+def generate(path, title=None, dispatch=False, stream=False, edit=False):
     rows = list(Dbf(path).rows())
     src_aliases, src_rels = doc_source(rows)
     src_tables = doc_alias_tables(rows)
@@ -197,6 +197,7 @@ def generate(path, title=None, dispatch=False, stream=False):
     stream_vars = []      # R70: [(objid, cvar)] -- one entry per BOUND grid
     bound_lines = []      # 4b(c): grids the multi-grid statusbar can follow
     grid_info = {}        # drill-down: oid -> (var, stream var, slot, ALIAS, rows, page)
+    edit_grids = {}       # editable grids (--edit): oid -> (var, stream var, slot, ALIAS, rows)
     # R70.1. The first version of --stream bound EVERY grid, including the three
     # the contract already refuses (editable, ordinal spec, unjoined two-alias
     # spec). A generator that ships a binding its own gate refused is worse than
@@ -205,6 +206,11 @@ def generate(path, title=None, dispatch=False, stream=False):
     if stream:
         import manifest as _mf
         stream_refused = _mf.stream_refusals(_mf.manifest(path))
+    def _mf_edit(kind, b, pr):
+        if not stream:
+            return False
+        import manifest as _m
+        return _m.edit_candidate(kind, b, pr)
     # R70.5, found by RUNNING the generated window: the tree drew
     # "STUDENTS -> ENROLL ON SID" from SOURCE while the stream returned ENROLL
     # record 1 on every row, because nothing had told the ENGINE about the join.
@@ -621,6 +627,13 @@ def generate(path, title=None, dispatch=False, stream=False):
                                 break
                             _cur = (rec[_cur]['PARENT'] or '').strip()
                         grid_info[oid] = (v, sv, drive, lead.upper(), nrows, _pg)
+                        if _mf_edit(kind, b, pr):
+                            if edit:
+                                edit_grids[oid] = (v, sv, drive, lead.upper(), nrows)
+                            else:
+                                notes.append('DEGRADED grid %s -- ReadOnly=.F. is honoured '
+                                             'only with --edit (root build, Workbench '
+                                             'staged-edit path); bound read-only' % oid)
                         bound_lines.append('%sg_bound.push_back({%s, &%s, %d, %s});'
                                            % (ind, v, sv, drive, cstr(lead.upper())))
                         body.append(bound_lines[-1])
@@ -717,6 +730,24 @@ def generate(path, title=None, dispatch=False, stream=False):
                 add_to(sizer_var, v, ind,
                        span=int(float((r['SPAN'] or '0').strip() or 0)) or 1,
                        weight=weight_of(pr), fill=fill_of(pr))
+            if oid in edit_grids:
+                _e = edit_grids[oid]
+                body.append('%sauto* %s_edit = new wxBoxSizer(wxHORIZONTAL);' % (ind, v))
+                body.append('%sauto* %s_hint = new wxStaticText(%s, wxID_ANY, '
+                            '"Double-click a cell (or F2) to stage a new value.");'
+                            % (ind, v, parent_var))
+                body.append('%sauto* %s_commit = new wxButton(%s, wxID_ANY, "Commit edits");'
+                            % (ind, v, parent_var))
+                body.append('%sauto* %s_rollback = new wxButton(%s, wxID_ANY, "Roll back");'
+                            % (ind, v, parent_var))
+                body.append('%s%s_edit->Add(%s_hint, 1, wxALIGN_CENTER_VERTICAL | wxALL, 3);'
+                            % (ind, v, v))
+                body.append('%s%s_edit->Add(%s_commit, 0, wxALL, 3);' % (ind, v, v))
+                body.append('%s%s_edit->Add(%s_rollback, 0, wxALL, 3);' % (ind, v, v))
+                body.append('%suidef_edit_wire(%s, &%s, %d, %s, %d, %s_commit, %s_rollback);'
+                            % (ind, v, _e[1], _e[2], cstr(_e[3]), _e[4], v, v))
+                if sizer_var:
+                    add_to(sizer_var, '%s_edit' % v, ind, is_sizer=True)
             return
 
         if ctor is None:
@@ -975,6 +1006,8 @@ def generate(path, title=None, dispatch=False, stream=False):
             'extern "C" xbase::XBaseEngine* shell_engine();',
             '',
             'std::vector<std::unique_ptr<dottalk::DbTupleStream>> g_streams;',
+            '// Which engine column each grid column shows (from the first row).',
+            'std::map<wxListCtrl*, std::vector<dottalk::TupleColumn>> g_grid_cols;',
             '',
             '// Contract 4b(c): the statusbar renders ONE stream\'s status_line(). With',
             '// several bound grids the one source is the grid the user is on -- the',
@@ -1242,6 +1275,7 @@ def generate(path, title=None, dispatch=False, stream=False):
             '                    grid->SetColumnWidth(c, cells == 0 ? 0 : (cells * 6 / 5 + 2) * cell);',
             '                }',
             '            }',
+            '            g_grid_cols[grid] = t.columns;',
             '            reconciled = true;',
             '        }',
             '        const long i = grid->InsertItem(',
@@ -1258,6 +1292,143 @@ def generate(path, title=None, dispatch=False, stream=False):
             '                          wxString::FromUTF8(shown(c, t.values[c]).c_str()));',
             '        ++row;',
             '    }',
+            '}',
+            '']
+    if edit and edit_grids:
+        head += ['#include "workbench_table.hpp"', '#include "cli/table_buffer.hpp"',
+                 '#include <wx/textdlg.h>', '#include <wx/msgdlg.h>', '#include <wx/choicdlg.h>',
+                 '#include <sstream>']
+        pre += [
+            '// Editing (owner go 2026-12-16). No second write path: a cell edit is',
+            '// the Workbench\'s stage_field_edit (field rules, width, gates, "changed',
+            '// while open", TABLE buffer), and Commit / Roll back are the engine\'s',
+            '// own COMMIT / ROLLBACK on that table. The grid shows staged values',
+            '// because the tuple builder overlays the TABLE buffer.',
+            'struct UidefEdit {',
+            '    wxListCtrl* grid;',
+            '    dottalk::DbTupleStream* stream;',
+            '    int slot;',
+            '    std::string anchor;',
+            '    int rows;',
+            '    int col = -1;',
+            '    int guess = -1;',
+            '};',
+            'std::vector<std::unique_ptr<UidefEdit>> g_edits;',
+            '',
+            'static void uidef_edit_refill(UidefEdit& e, long keep_row) {',
+            '    auto* eng = shell_engine();',
+            '    if (!eng) return;',
+            '    eng->selectArea(e.slot);',
+            '    relations_api::set_current_parent_name(e.anchor);',
+            '    e.stream->top();',
+            '    uidef_fill_grid(e.grid, *e.stream, static_cast<std::size_t>(e.rows));',
+            '    if (keep_row >= 0 && keep_row < e.grid->GetItemCount()) {',
+            '        e.grid->SetItemState(keep_row, wxLIST_STATE_SELECTED, wxLIST_STATE_SELECTED);',
+            '        e.grid->EnsureVisible(keep_row);',
+            '    }',
+            '}',
+            '',
+            'static void uidef_edit_say(wxWindow* w, const std::string& text) {',
+            '    wxMessageBox(wxString::FromUTF8(text.c_str()), "Cascade", wxOK | wxICON_INFORMATION, w);',
+            '}',
+            '',
+            'static void uidef_edit_cell(UidefEdit& e, long row) {',
+            '    auto* eng = shell_engine();',
+            '    if (!eng || row < 0) return;',
+            '    auto it = g_grid_cols.find(e.grid);',
+            '    if (it == g_grid_cols.end() || it->second.empty()) return;',
+            '    if (e.col < 0 || e.col >= static_cast<int>(it->second.size())) {',
+            '        // No column from the pointer (keyboard, or a platform whose list',
+            '        // control cannot hit-test a column): ask which field.',
+            '        wxArrayString names;',
+            '        for (int c = 0; c < e.grid->GetColumnCount(); ++c) {',
+            '            wxListItem li; li.SetMask(wxLIST_MASK_TEXT);',
+            '            e.grid->GetColumn(c, li);',
+            '            names.Add(li.GetText());',
+            '        }',
+            '        wxSingleChoiceDialog pick(e.grid, "Which field?", "Edit value", names);',
+            '        if (e.guess >= 0 && e.guess < static_cast<int>(names.size())) pick.SetSelection(e.guess);',
+            '        if (pick.ShowModal() != wxID_OK) return;',
+            '        e.col = pick.GetSelection();',
+            '    }',
+            '    const auto& tc = it->second[static_cast<std::size_t>(e.col)];',
+            '    if (tc.area_slot != e.slot) { uidef_edit_say(e.grid, "Only this table\'s own fields can be edited here."); return; }',
+            '    auto& area = eng->area(e.slot);',
+            '    int field1 = 0;',
+            '    for (std::size_t i = 0; i < area.fields().size(); ++i) {',
+            '        std::string a = area.fields()[i].name, b = tc.field;',
+            '        for (char& ch : a) ch = static_cast<char>(std::toupper(static_cast<unsigned char>(ch)));',
+            '        for (char& ch : b) ch = static_cast<char>(std::toupper(static_cast<unsigned char>(ch)));',
+            '        if (a == b) { field1 = static_cast<int>(i) + 1; break; }',
+            '    }',
+            '    const auto rn = static_cast<std::uint64_t>(e.grid->GetItemData(row));',
+            '    if (!field1 || !rn) return;',
+            '    eng->selectArea(e.slot);',
+            '    const std::string fname = area.fields()[static_cast<std::size_t>(field1 - 1)].name;',
+            '    const auto fv = dottalk::workbench::read_field_value(*eng, e.slot, area.areaHandle(), rn, field1, fname);',
+            '    if (!fv.error.empty()) { uidef_edit_say(e.grid, fv.error); return; }',
+            '    if (!fv.editable) { uidef_edit_say(e.grid, fv.edit_reason.empty() ? "This field cannot be edited here." : fv.edit_reason); return; }',
+            '    wxTextEntryDialog dlg(e.grid, "New value. It is staged: Commit edits writes it, Roll back drops it.",',
+            '                          wxString::FromUTF8(fv.title.c_str()), wxString::FromUTF8(fv.text.c_str()));',
+            '    if (dlg.ShowModal() != wxID_OK) return;',
+            '    dottalk::workbench::FieldEdit ed;',
+            '    ed.slot = e.slot; ed.field1 = field1; ed.handle = area.areaHandle(); ed.record = rn;',
+            '    ed.field_name = fname; ed.expected_value = fv.text;',
+            '    ed.value = std::string(dlg.GetValue().utf8_str());',
+            '    eng->selectArea(e.slot);',
+            '    const std::string err = dottalk::workbench::stage_field_edit(*eng, ed);',
+            '    if (!err.empty()) { uidef_edit_say(e.grid, err); return; }',
+            '    uidef_edit_refill(e, row);',
+            '}',
+            '',
+            'static void uidef_edit_finish(UidefEdit& e, bool commit) {',
+            '    auto* eng = shell_engine();',
+            '    if (!eng) return;',
+            '    eng->selectArea(e.slot);',
+            '    auto& area = eng->area(e.slot);',
+            '    std::ostringstream out;',
+            '    {',
+            '        std::istringstream args;',
+            '        auto* old = std::cout.rdbuf(out.rdbuf());',
+            '        try { if (commit) cmd_COMMIT(area, args); else cmd_ROLLBACK(area, args); }',
+            '        catch (const std::exception& x) { out << x.what(); }',
+            '        std::cout.rdbuf(old);',
+            '    }',
+            '    std::string said = out.str();',
+            '    while (!said.empty() && (said.back() == \'\\n\' || said.back() == \'\\r\')) said.pop_back();',
+            '    const long keep = e.grid->GetNextItem(-1, wxLIST_NEXT_ALL, wxLIST_STATE_SELECTED);',
+            '    uidef_edit_refill(e, keep);',
+            '    uidef_edit_say(e.grid, said.empty() ? (commit ? "Committed." : "Rolled back.") : said);',
+            '}',
+            '',
+            'static void uidef_edit_wire(wxListCtrl* grid, dottalk::DbTupleStream* s, int slot,',
+            '                            const char* anchor, int rows, wxButton* commit, wxButton* rollback) {',
+            '    g_edits.push_back(std::make_unique<UidefEdit>(UidefEdit{grid, s, slot, anchor, rows}));',
+            '    UidefEdit* e = g_edits.back().get();',
+            '    // The column is where the pointer is when the row is activated. A',
+            '    // mouse handler on the control is not portable: the generic wxListCtrl',
+            '    // (GTK) delivers clicks to an inner window, not to the control.',
+            '    grid->Bind(wxEVT_LIST_ITEM_ACTIVATED, [e](wxListEvent& ev) {',
+            '        int flags = 0; long col = -1;',
+            '        const wxPoint at = e->grid->ScreenToClient(wxGetMousePosition());',
+            '        e->col = (e->grid->HitTest(at, flags, &col) >= 0 && col >= 0) ? static_cast<int>(col) : -1;',
+            '        e->guess = -1;',
+            '        for (int c = 0, x = 0; c < e->grid->GetColumnCount(); ++c) {',
+            '            x += e->grid->GetColumnWidth(c);',
+            '            if (at.x < x) { e->guess = c; break; }',
+            '        }',
+            '        uidef_edit_cell(*e, ev.GetIndex());',
+            '        e->col = -1;',
+            '    });',
+            '    grid->Bind(wxEVT_LIST_KEY_DOWN, [e](wxListEvent& ev) {',
+            '        if (ev.GetKeyCode() == WXK_F2) {',
+            '            e->col = -1;',
+            '            uidef_edit_cell(*e, e->grid->GetNextItem(-1, wxLIST_NEXT_ALL, wxLIST_STATE_SELECTED));',
+            '        }',
+            '        else ev.Skip();',
+            '    });',
+            '    commit->Bind(wxEVT_BUTTON, [e](wxCommandEvent&) { uidef_edit_finish(*e, true); });',
+            '    rollback->Bind(wxEVT_BUTTON, [e](wxCommandEvent&) { uidef_edit_finish(*e, false); });',
             '}',
             '']
     if dispatch:
@@ -1300,7 +1471,7 @@ def generate(path, title=None, dispatch=False, stream=False):
 
 if __name__ == '__main__':
     src, notes, n = generate(sys.argv[1], dispatch='--dispatch' in sys.argv,
-                             stream='--stream' in sys.argv)
+                             stream='--stream' in sys.argv, edit='--edit' in sys.argv)
     args = [a for a in sys.argv[2:] if not a.startswith('--')]
     out = args[0] if args else None
     if out:
