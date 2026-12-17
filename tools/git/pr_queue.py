@@ -77,7 +77,10 @@ qc = _load_core()
 
 DEFAULT_REPO = "deraldg/x64base"
 
-DEPENDS = re.compile(r"(?im)^\s*[-*]?\s*depends[\s-]*on\s*:?\s*((?:#\d+[\s,;and]*)+)")
+# Separators stay on one line: "[\s,;and]*" let a match run over the newline and eat
+# the "D" of the next "Depends-on:" line (the class holds a, n, d and the pattern is
+# case-blind), so a second Depends-on line was silently ignored (PR 375, 2026-12-17).
+DEPENDS = re.compile(r"(?im)^[ \t]*[-*]?[ \t]*depends[ \t-]*on[ \t]*:?[ \t]*((?:#\d+(?:[ \t]*[,;][ \t]*|[ \t]+and[ \t]+|[ \t]*)?)+)")
 PR_REF = re.compile(r"#(\d+)")
 # The house habit before Depends-on existed: "(merge PR 296 first)" in a title or body.
 MERGE_FIRST = re.compile(r"(?i)\bmerge\s+(?:PR\s*#?|#)(\d+)\s+first\b")

@@ -60,6 +60,9 @@ class OrderTests(unittest.TestCase):
     def test_depends_line_forms(self):
         self.assertEqual(pq.declared_depends("Depends on #4, #5 and #6"), [4, 5, 6])
         self.assertEqual(pq.declared_depends("- depends-on: #7\nDepends-On: #7"), [7])
+        # two lines: the second used to be eaten by the first (PR 375, 2026-12-17)
+        self.assertEqual(pq.declared_depends("Depends-on: #374\nDepends-on: #380\nItem: DQ-0053"), [374, 380])
+        self.assertEqual(pq.declared_depends("Depends-on: #1\n\nDepends on #2 and #3; #4"), [1, 2, 3, 4])
         self.assertEqual(pq.declared_depends("this depends on nothing"), [])
         self.assertEqual(pq.declared_depends("see #8"), [])
         self.assertEqual(pq.declared_depends("IMPORTSQL SQLITE (M3 S3; merge PR 296 first)"), [296])
