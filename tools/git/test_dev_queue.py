@@ -135,6 +135,29 @@ class Sources(unittest.TestCase):
             self.assertEqual([(g.item, g.title, g.next_look, g.where) for g in got],
                              [("OI-001", "Bold thing.", "2026-12-15", "dns")])
 
+    def test_site_impact_and_unquoted_comma(self):
+        # run 3 finish (DQ-0065): SITE_IMPACT overrides the milestones titration, and
+        # an unquoted comma in a free-text field pushes fields past the last column,
+        # which the reader drops without a word (DQ-0047's NOTE, found 2026-12-17).
+        with tempfile.TemporaryDirectory() as t:
+            p = Path(t) / "q.csv"
+            row = {c: "" for c in dq.COLS} | {"ITEM": "DQ-0001", "TITLE": "t", "KIND": "fix",
+                                              "PRIORITY": "P1", "SIZE": "S", "STATUS": "open",
+                                              "RAISED": "2026-12-16", "SITE_IMPACT": "milestone"}
+            with p.open("w", newline="", encoding="ascii") as fh:
+                w = csv.DictWriter(fh, fieldnames=dq.COLS, lineterminator="\n")
+                w.writeheader()
+                w.writerow(row)
+                w.writerow(row | {"ITEM": "DQ-0002", "SITE_IMPACT": "huge"})
+                fh.write(",".join(row[c] if c != "ITEM" else "DQ-0003" for c in dq.COLS)
+                         + ",spilled,over\n")
+            items = dq.read_items(p)
+            self.assertEqual(items[0].site_impact, "milestone")
+            self.assertEqual(items[2].extra_fields, 2)
+            text = "\n".join(dq.lint(items, set()))
+            self.assertIn("SITE_IMPACT 'huge'", text)
+            self.assertIn("2 field(s) past the last column", text)
+
     def test_repo_queue_lints_clean(self):
         root = HERE.parents[1]
         items = dq.read_items(root / dq.CSV_REL)

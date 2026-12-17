@@ -90,7 +90,13 @@ CSV_REL = Path("coordination") / "DEV_QUEUE.csv"
 OPEN_ITEMS_REL = Path("coordination") / "OPEN_ITEMS.md"
 
 COLS = ["ITEM", "TITLE", "KIND", "LANE", "PRIORITY", "SIZE", "DEADLINE", "STATUS", "OWNER",
-        "DEPENDS", "NEEDS_RULING", "RAISED", "SOURCE", "NOTE"]
+        "DEPENDS", "NEEDS_RULING", "RAISED", "SOURCE", "NOTE", "SITE_IMPACT"]
+# SITE_IMPACT (2026-12-17, full-stack run 3): what the work means for the website, set by
+# the owner or the item's author -- milestone (News + a home card), notable (News),
+# routine (nothing). Blank = unclassified: the milestones gate of a full-stack run
+# (tools/fullstack_docs/milestones.py) titrates it by rule. It is the last column so a
+# row written before it existed (no trailing field) still reads as blank.
+SITE_IMPACTS = {"", "milestone", "notable", "routine"}
 KINDS = {"feature", "fix", "chore", "doc", "test", "check"}
 PRIORITIES = {"P1": 1, "P2": 2, "P3": 3}
 SIZES = {"S", "M", "L"}
@@ -122,6 +128,8 @@ class Item:
     raised: str = ""
     source: str = ""
     note: str = ""
+    site_impact: str = ""       # milestone / notable / routine; blank = unclassified
+    extra_fields: int = 0       # fields past the last column: an unquoted comma (lint)
     next_look: str = ""         # open items only
     where: str = ""             # open items only
     pr: int = 0                 # an open PR that names it (Item: line)
@@ -146,7 +154,9 @@ def read_items(path: Path) -> list[Item]:
             lane=r["LANE"].strip(), priority=r["PRIORITY"].strip(), size=r["SIZE"].strip(),
             deadline=r["DEADLINE"].strip(), status=r["STATUS"].strip(), owner=r["OWNER"].strip(),
             depends=r["DEPENDS"].split(), needs_ruling=r["NEEDS_RULING"].strip(),
-            raised=r["RAISED"].strip(), source=r["SOURCE"].strip(), note=r["NOTE"].strip()))
+            raised=r["RAISED"].strip(), source=r["SOURCE"].strip(), note=r["NOTE"].strip(),
+            site_impact=(r.get("SITE_IMPACT") or "").strip(),
+            extra_fields=len(r.get(None) or [])))
     return out
 
 
@@ -188,6 +198,11 @@ def lint(items: list[Item], open_ids: set[str]) -> list[str]:
                              ("SIZE", i.size, SIZES), ("STATUS", i.status, STATUSES)):
             if val not in ok:
                 errs.append(f"{tag}: {col} '{val}' is not one of {'/'.join(sorted(ok))}")
+        if i.extra_fields:
+            errs.append(f"{tag}: {i.extra_fields} field(s) past the last column -- quote a TITLE, "
+                        "SOURCE or NOTE that holds a comma (the reader drops the rest)")
+        if i.site_impact not in SITE_IMPACTS:
+            errs.append(f"{tag}: SITE_IMPACT '{i.site_impact}' is not milestone/notable/routine or blank")
         if not DATE.match(i.raised):
             errs.append(f"{tag}: RAISED must be YYYY-MM-DD")
         if i.deadline and not DATE.match(i.deadline):
