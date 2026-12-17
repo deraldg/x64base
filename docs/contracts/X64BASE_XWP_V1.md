@@ -489,11 +489,13 @@ standard ones do not exist.
 | `01000` | general warning (e.g. blank D/L returned as NULL by policy) |
 | `01004` | reserved (truncation is not possible on the wire; chunks carry whole values) |
 | `01S07` | fractional truncation (ODBC parity, write path, J5) |
+| `08006` | the database could not be opened after AUTH (then close; added at J1 step 3) |
 | `08P01` | protocol violation, unsupported version |
 | `0A000` | feature refused by design (D4, joined-scope subquery, `read_only=0` in 1.0) |
 | `22007` | blank date fetched without the D1 opt-in; bad date value |
 | `22018` | blank logical fetched without the opt-in; conversion failure |
 | `22003` | numeric value out of range for its encoding |
+| `24000` | FETCH of a statement id that is not open (added at J1 step 3) |
 | `25006` | DML on a read-only session (OW2 parity) |
 | `28000` | authentication failed (any cause) |
 | `3D000` | unknown database name |

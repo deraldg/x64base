@@ -1,0 +1,609 @@
+// @dottalk.file v1
+// subsystem: sqld
+// layer: source
+// owns: one x64base_sqld connection: the XWP 1.0 conversation over one x64odbc::Session
+// project: project.x64base.jdbc
+// lane: AIF-196
+// owner: member.derald
+// status: experimental
+// @dottalk.contract X64BASE_SQLD_SERVER_V1
+//
+// Contract S (docs/contracts/X64BASE_SQLD_SERVER_V1.md) and XWP 1.0
+// (docs/contracts/X64BASE_XWP_V1.md). One worker process serves one connection for its
+// whole life (S-a, process per connection), so the session, the identity principal and
+// every engine global are this connection's alone.
+#include "sqld_worker.hpp"
+#include "sqld_values.hpp"
+
+#include "common/path_state.hpp"
+#include "identity/identity_admin.hpp"
+#include "identity/identity_bootstrap.hpp"
+#include "session/session.hpp"
+
+#include <algorithm>
+#include <cctype>
+#include <chrono>
+#include <cstdio>
+#include <ctime>
+#include <fstream>
+#include <memory>
+#include <optional>
+#include <sstream>
+
+#ifdef _WIN32
+#  include <process.h>
+#  define SQLD_GETPID _getpid
+#else
+#  include <unistd.h>
+#  define SQLD_GETPID getpid
+#endif
+
+namespace sqld {
+
+namespace fs = std::filesystem;
+using net::Socket;
+
+void log_line(const Config& cfg, const std::string& fields) {
+    const auto now = std::time(nullptr);
+    std::tm tmv{};
+#ifdef _WIN32
+    localtime_s(&tmv, &now);
+#else
+    localtime_r(&now, &tmv);
+#endif
+    char ts[40];
+    std::strftime(ts, sizeof ts, "%Y-%m-%dT%H:%M:%S%z", &tmv);
+    std::string line = std::string(ts) + " pid=" + std::to_string(SQLD_GETPID()) + " " + fields + "\n";
+    if (cfg.log.empty()) { std::fputs(line.c_str(), stderr); return; }
+    // One append per line; every worker writes the same file.
+    if (FILE* f = std::fopen(cfg.log.string().c_str(), "ab")) {
+        std::fwrite(line.data(), 1, line.size(), f);
+        std::fclose(f);
+    }
+}
+
+namespace {
+
+constexpr std::size_t kChunk = 64 * 1024;          // LONG_CHUNK payload size
+constexpr std::size_t kFlushBytes = 4 * 1024 * 1024;   // start a new ROWS frame past this
+
+std::string upper(std::string s) {
+    for (auto& c : s) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+    return s;
+}
+
+std::string leading_verb(const std::string& sql) {
+    std::size_t i = 0;
+    while (i < sql.size() && std::isspace(static_cast<unsigned char>(sql[i]))) ++i;
+    std::string w;
+    while (i < sql.size() && std::isalpha(static_cast<unsigned char>(sql[i])))
+        w += static_cast<char>(std::toupper(static_cast<unsigned char>(sql[i++])));
+    return w;
+}
+
+bool write_verb(const std::string& w) {
+    return w == "INSERT" || w == "UPDATE" || w == "DELETE" || w == "MERGE" || w == "REPLACE" ||
+           w == "CREATE" || w == "DROP" || w == "ALTER" || w == "TRUNCATE";
+}
+bool transaction_verb(const std::string& w) {
+    return w == "BEGIN" || w == "COMMIT" || w == "ROLLBACK" || w == "START" || w == "END" ||
+           w == "SAVEPOINT" || w == "RELEASE";
+}
+
+// SQL LIKE with % and _, case-insensitive (catalog names). Empty pattern = all.
+bool like(const std::string& text, const std::string& pat) {
+    if (pat.empty()) return true;
+    const std::string t = upper(text), p = upper(pat);
+    std::size_t ti = 0, pi = 0, star = std::string::npos, mark = 0;
+    while (ti < t.size()) {
+        if (pi < p.size() && (p[pi] == '_' || p[pi] == t[ti])) { ++ti; ++pi; }
+        else if (pi < p.size() && p[pi] == '%') { star = pi++; mark = ti; }
+        else if (star != std::string::npos) { pi = star + 1; ti = ++mark; }
+        else return false;
+    }
+    while (pi < p.size() && p[pi] == '%') ++pi;
+    return pi == p.size();
+}
+
+const char* session_sqlstate(x64odbc::Code c) {
+    switch (c) {
+        case x64odbc::Code::invalid_path: return "42S02";
+        case x64odbc::Code::unsupported: return "0A000";
+        case x64odbc::Code::conversion: return "22018";
+        default: return "HY000";
+    }
+}
+
+class Conversation {
+public:
+    Conversation(Socket s, const Config& cfg, const WorkerOptions& opt) : s_(s), cfg_(cfg), opt_(opt) {}
+    int run();
+
+private:
+    struct Statement {
+        bool open = false;
+        std::uint32_t id = 0;
+        std::vector<xwp::Column> cols;
+        std::vector<values::SourceType> src;
+        sqlsel::QueryResult result;
+        std::size_t next = 0;
+        std::size_t limit = 0;          // rows this statement may deliver in all
+        std::uint32_t fetch_size = 0;
+        bool notice_sent = false;
+    };
+
+    void log(const std::string& event, const std::string& detail = {}) {
+        std::string f = "session=" + std::to_string(opt_.session_id) + " peer=" + opt_.peer;
+        if (!member_.empty()) f += " member=" + member_;
+        if (!db_key_.empty()) f += " db=" + db_key_;
+        f += " event=" + event;
+        if (!detail.empty()) f += " " + detail;
+        log_line(cfg_, f);
+    }
+    bool send_error(std::uint32_t stmt, const std::string& state, const std::string& msg, const std::string& detail = {}) {
+        xwp::Error e; e.stmt_id = stmt; e.state = state; e.message = msg; e.detail = detail;
+        return net::send_message(s_, e);
+    }
+    bool ready() { xwp::Ready r; r.state = 'I'; return net::send_message(s_, r); }
+    // Handshake-phase failure: ERROR, then close (rule 3 and section 4).
+    int refuse(const std::string& state, const std::string& msg, const std::string& detail, int code) {
+        send_error(0, state, msg, detail);
+        return code;
+    }
+    int protocol_violation(const std::string& detail) {
+        log("protocol", "detail=\"" + detail + "\"");
+        send_error(0, "08P01", "protocol violation", detail);
+        return kExitProtocol;
+    }
+
+    int handshake();
+    int serve();
+    bool on_query(const xwp::Query& q);
+    bool on_fetch(const xwp::Fetch& f);
+    bool on_meta(const xwp::Meta& m);
+    // Sends up to `count` rows of the open statement, then COMPLETE (or ERROR) and READY.
+    bool stream(std::uint32_t count);
+    bool send_materialized(std::uint32_t stmt, const std::vector<xwp::Column>& cols,
+                           const std::vector<std::vector<xwp::Cell>>& rows);
+    bool send_long(std::uint32_t stmt, std::uint16_t column, const xwp::Cell& c);
+
+    Socket s_;
+    const Config& cfg_;
+    const WorkerOptions& opt_;
+    std::string member_, db_key_;
+    fs::path db_path_;
+    bool blank_as_null_ = false;
+    std::uint32_t fetch_size_ = 500;
+    std::unique_ptr<x64odbc::Session> session_;
+    Statement st_;
+    std::uint64_t statements_ = 0;
+};
+
+int Conversation::run() {
+    const int h = handshake();
+    if (h != kExitOk) return h;
+    if (!session_) return kExitOk;   // a CANCEL connection ends in the handshake
+    const int r = serve();
+    log("disconnect", "statements=" + std::to_string(statements_));
+    return r;
+}
+
+int Conversation::handshake() {
+    std::uint8_t pre[8];
+    if (net::read_exact(s_, pre, 8, 30000) != net::ReadStatus::Ok) return kExitProtocol;
+    const auto preamble = xwp::decode_preamble(pre, 8);
+    if (!preamble) { log("refused", "reason=not_xwp"); return kExitProtocol; }   // 3.1: close, no reply
+
+    net::ReadStatus st;
+    std::optional<xwp::Frame> f;
+    try { f = net::read_frame(s_, 30000, st); }
+    catch (const xwp::ProtocolError& e) { return protocol_violation(e.what()); }
+    if (!f) return kExitProtocol;
+
+    if (f->type == xwp::Cancel::type) {
+        // 7.9: closes without a reply whatever the key. J1 does not stop the target's
+        // statement yet (SELECT runs to completion inside the session; NOT CLAIMED).
+        log("cancel_request");
+        return kExitOk;
+    }
+    if (f->type != xwp::Hello::type) return protocol_violation(std::string("expected HELLO, got '") + f->type + "'");
+    xwp::Hello hello;
+    try { hello = xwp::Hello::decode(f->payload); }
+    catch (const xwp::ProtocolError& e) { return protocol_violation(std::string("HELLO: ") + e.what()); }
+    if (hello.major != preamble->major) return protocol_violation("HELLO version differs from the preamble");
+    if (hello.major != xwp::kMajor)
+        return refuse("08P01", "unsupported protocol version", "server speaks 1.0", kExitProtocol);
+    if (opt_.at_capacity) {
+        log("refused", "reason=capacity");
+        return refuse("53300", "too many connections", "", kExitOk);
+    }
+    const auto db = cfg_.databases.find(hello.database);
+    if (db == cfg_.databases.end()) {
+        log("refused", "reason=unknown_database");
+        return refuse("3D000", "unknown database '" + hello.database + "'", "", kExitOk);
+    }
+    db_key_ = db->first;
+    db_path_ = db->second;
+
+    std::vector<std::string> accepted;
+    std::string app;
+    for (const auto& [k, v] : hello.options) {
+        if (k == "blank_as_null") {
+            if (v != "0" && v != "1") return refuse("08P01", "protocol violation", "blank_as_null must be 0 or 1", kExitProtocol);
+            blank_as_null_ = v == "1"; accepted.push_back(k);
+        } else if (k == "read_only") {
+            if (v != "1") return refuse("0A000", "read_only=0 is not available in XWP 1.0", "writes are phase J5", kExitOk);
+            accepted.push_back(k);
+        } else if (k == "fetch_size") {
+            int n = 0;
+            try { n = std::stoi(v); } catch (...) { n = 0; }
+            if (n < 1 || n > 5000 || std::to_string(n) != v)
+                return refuse("08P01", "protocol violation", "fetch_size must be 1..5000", kExitProtocol);
+            fetch_size_ = static_cast<std::uint32_t>(n); accepted.push_back(k);
+        } else if (k == "application_name") {
+            app = v; accepted.push_back(k);
+        }
+    }
+
+    xwp::Welcome w;
+    w.minor = std::min<std::uint16_t>(hello.minor, xwp::kMinor);
+    w.server_version = "0.1.0";
+    w.session_id = opt_.session_id;
+    w.cancel_key = opt_.cancel_key;
+    w.capabilities = 1;
+    std::string acc;
+    for (std::size_t i = 0; i < accepted.size(); ++i) acc += (i ? "," : "") + accepted[i];
+    w.params = {{"database", db_key_}, {"access", "read_only"}, {"max_frame", std::to_string(xwp::kMaxFrame)},
+                {"max_batch_rows", std::to_string(cfg_.max_batch_rows)}, {"accepted", acc}};
+    if (!net::send_message(s_, w)) return kExitError;
+
+    try { f = net::read_frame(s_, 30000, st); }
+    catch (const xwp::ProtocolError& e) { return protocol_violation(e.what()); }
+    if (!f) return kExitProtocol;
+    if (f->type != xwp::Auth::type) return protocol_violation(std::string("expected AUTH, got '") + f->type + "'");
+    xwp::Auth auth;
+    try { auth = xwp::Auth::decode(f->payload); }
+    catch (const xwp::ProtocolError& e) { return protocol_violation(std::string("AUTH: ") + e.what()); }
+
+    using namespace dottalk::identity;
+    // 7.2: one answer for every cause; the cause goes to the log only. The token never
+    // reaches the log.
+    auto fail_auth = [&](const std::string& reason) {
+        log_line(cfg_, "session=" + std::to_string(opt_.session_id) + " peer=" + opt_.peer + " db=" + db_key_ +
+                           " event=auth_fail member_tried=" + auth.member + " reason=\"" + reason + "\"");
+        send_error(0, "28000", "authentication failed");
+        return kExitAuthFailed;
+    };
+    const CredentialCheck chk = verify_member_credential(auth.member, auth.token, LoginChannel::Socket);
+    if (!chk.ok) return fail_auth(chk.reason);
+    const AdminResult in = login(auth.member, auth.token, LoginChannel::Socket);
+    if (!in.ok) return fail_auth(in.message);
+    identity_refresh_clock();
+    const Decision d = agent_permitted("data.sql.read");
+    if (!d.allowed()) return fail_auth("no data.sql.read: " + d.reason);
+    member_ = auth.member;
+
+    try {
+        session_ = std::make_unique<x64odbc::Session>(db_path_, false);
+    } catch (const std::exception& e) {
+        log("open_fail", std::string("reason=\"") + e.what() + "\"");
+        return refuse("08006", "database could not be opened", e.what(), kExitError);
+    }
+    std::string display;
+    if (const auto* m = find_member_by_key(identity_store(), member_); m && m->user_id) {
+        for (const auto& u : identity_store().users)
+            if (u.id == *m->user_id) { display = u.display_name; break; }
+    }
+    if (display.empty()) display = member_;
+    log("auth_ok", app.empty() ? std::string() : "app=\"" + app + "\"");
+    xwp::AuthOk ok; ok.member = member_; ok.display = display;
+    if (!net::send_message(s_, ok) || !ready()) return kExitError;
+    return kExitOk;
+}
+
+int Conversation::serve() {
+    const auto idle = std::chrono::seconds(cfg_.idle_timeout_s);
+    for (;;) {
+        // Wait in one-second slices so a listener shutdown is seen while idle.
+        auto waited = std::chrono::seconds(0);
+        while (!net::wait_readable(s_, 1000)) {
+            if (opt_.stopping && opt_.stopping()) {
+                send_error(0, "57P01", "server shutting down");
+                log("shutdown");
+                return kExitOk;
+            }
+            waited += std::chrono::seconds(1);
+            if (waited >= idle) { log("idle_timeout"); return kExitOk; }
+        }
+        net::ReadStatus st;
+        std::optional<xwp::Frame> f;
+        try { f = net::read_frame(s_, 1000, st); }
+        catch (const xwp::ProtocolError& e) { return protocol_violation(e.what()); }
+        if (!f) return kExitOk;   // peer closed (BYE is not required, 7.10)
+        try {
+            bool ok = true;
+            switch (f->type) {
+                case xwp::Query::type: ok = on_query(xwp::Query::decode(f->payload)); break;
+                case xwp::Fetch::type: ok = on_fetch(xwp::Fetch::decode(f->payload)); break;
+                case xwp::Close::type: {
+                    const auto c = xwp::Close::decode(f->payload);
+                    if (st_.open && st_.id == c.stmt_id) st_ = Statement{};
+                    ok = ready();
+                    break;
+                }
+                case xwp::Meta::type: ok = on_meta(xwp::Meta::decode(f->payload)); break;
+                case xwp::Ping::type: {
+                    xwp::Pong p; p.nonce = xwp::Ping::decode(f->payload).nonce;
+                    ok = net::send_message(s_, p) && ready();
+                    break;
+                }
+                case xwp::Bye::type: (void)xwp::Bye::decode(f->payload); return kExitOk;
+                default:
+                    return protocol_violation(std::string("frame type '") + f->type + "' not allowed here");
+            }
+            if (!ok) return kExitError;
+        } catch (const xwp::ProtocolError& e) {
+            return protocol_violation(std::string("frame '") + f->type + "': " + e.what());
+        }
+    }
+}
+
+bool Conversation::on_query(const xwp::Query& q) {
+    ++statements_;
+    st_ = Statement{};
+    const std::string verb = leading_verb(q.sql);
+    const auto t0 = std::chrono::steady_clock::now();
+    auto done_log = [&](const std::string& outcome) {
+        const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count();
+        std::string d = "class=" + (verb.empty() ? std::string("?") : verb) + " " + outcome + " ms=" + std::to_string(ms);
+        if (opt_.log_sql) d += " sql=\"" + q.sql + "\"";
+        log("statement", d);
+    };
+    if (write_verb(verb)) {
+        done_log("sqlstate=25006");
+        return send_error(q.stmt_id, "25006", "The session is read-only; XWP 1.0 serves reads only") && ready();
+    }
+    if (transaction_verb(verb)) {
+        done_log("sqlstate=0A000");
+        return send_error(q.stmt_id, "0A000", "Transaction control is not accepted as SQL text") && ready();
+    }
+    sqlsel::SelectResult r;
+    try {
+        r = session_->execute_select(q.sql);
+    } catch (const x64odbc::Error& e) {
+        done_log(std::string("sqlstate=") + session_sqlstate(e.code));
+        return send_error(q.stmt_id, session_sqlstate(e.code), e.what()) && ready();
+    } catch (const std::exception& e) {
+        done_log("sqlstate=HY000");
+        return send_error(q.stmt_id, "HY000", e.what()) && ready();
+    }
+    for (const auto& d : r.diagnostics) {
+        if (d.severity != sqlsel::DiagnosticSeverity::Warning) continue;
+        xwp::Notice n; n.stmt_id = q.stmt_id; n.state = d.sqlstate(); n.message = d.text;
+        if (!net::send_message(s_, n)) return false;
+    }
+    if (!r.rows.ok) {
+        const sqlsel::Diagnostic* err = nullptr;
+        for (const auto& d : r.diagnostics) if (d.is_error()) { err = &d; break; }
+        const std::string state = err ? err->sqlstate() : "HY000";
+        done_log("sqlstate=" + state);
+        return send_error(q.stmt_id, state, err ? err->text : "Statement failed without diagnostics") && ready();
+    }
+    st_.open = true;
+    st_.id = q.stmt_id;
+    st_.fetch_size = q.fetch_size ? std::min<std::uint32_t>(q.fetch_size, 5000) : fetch_size_;
+    st_.result = std::move(r.rows);
+    st_.limit = st_.result.rows.size();
+    if (q.max_rows && q.max_rows < st_.limit) st_.limit = q.max_rows;
+    const auto& tables = session_->last_select_base_tables();
+    xwp::RowDesc desc; desc.stmt_id = q.stmt_id;
+    for (std::size_t i = 0; i < st_.result.columns.size(); ++i) {
+        const auto& c = st_.result.columns[i];
+        values::SourceType t{c.ftype, c.flen, c.fdec};
+        xwp::Column col = values::describe(t);
+        col.name = c.name;
+        col.table = i < tables.size() ? tables[i] : std::string();
+        st_.src.push_back(t);
+        st_.cols.push_back(col);
+    }
+    desc.columns = st_.cols;
+    done_log("rows=" + std::to_string(st_.limit));
+    if (!net::send_message(s_, desc)) return false;
+    return stream(st_.fetch_size);
+}
+
+bool Conversation::on_fetch(const xwp::Fetch& f) {
+    if (!st_.open || st_.id != f.stmt_id)
+        return send_error(f.stmt_id, "24000", "no open statement with this id") && ready();
+    return stream(f.count ? std::min<std::uint32_t>(f.count, 5000) : st_.fetch_size);
+}
+
+bool Conversation::send_long(std::uint32_t stmt, std::uint16_t column, const xwp::Cell& c) {
+    const bool binary = !c.bin.empty();
+    const std::size_t total = binary ? c.bin.size() : c.text.size();
+    const auto* data = binary ? c.bin.data() : reinterpret_cast<const std::uint8_t*>(c.text.data());
+    std::size_t off = 0;
+    do {
+        const std::size_t n = std::min(kChunk, total - off);
+        xwp::LongChunk ch;
+        ch.stmt_id = stmt; ch.column = column; ch.total_length = total;
+        ch.last = off + n == total ? 1 : 0;
+        ch.data.assign(data + off, data + off + n);
+        if (!net::send_message(s_, ch)) return false;
+        off += n;
+    } while (off < total);
+    return true;
+}
+
+bool Conversation::stream(std::uint32_t count) {
+    const std::uint32_t batch = std::min<std::uint32_t>(count, static_cast<std::uint32_t>(cfg_.max_batch_rows));
+    const auto types = [&] {
+        std::vector<std::int32_t> t;
+        for (const auto& c : st_.cols) t.push_back(c.jdbc_type);
+        return t;
+    }();
+    xwp::Rows pending; pending.stmt_id = st_.id;
+    std::size_t pending_bytes = 0;
+    auto flush = [&]() -> bool {
+        if (pending.rows.empty()) return true;
+        const bool ok = net::write_bytes(s_, xwp::encode_frame(xwp::Rows::type, pending.encode(types)));
+        pending.rows.clear(); pending_bytes = 0;
+        return ok;
+    };
+    std::uint32_t sent = 0;
+    while (sent < batch && st_.next < st_.limit) {
+        const auto& row = st_.result.rows[st_.next];
+        std::vector<xwp::Cell> cells(st_.cols.size());
+        std::vector<std::uint16_t> longs;
+        for (std::size_t i = 0; i < st_.cols.size(); ++i) {
+            const bool present = row.cell_kind(i) == dottalk::TupleCellKind::Present;
+            const std::string& native = i < row.values.size() ? row.values[i] : std::string();
+            const auto out = values::convert(st_.src[i], st_.cols[i], present, native, blank_as_null_, cells[i]);
+            using values::CellOutcome;
+            if (out == CellOutcome::BlankDate || out == CellOutcome::BlankLogical || out == CellOutcome::Bad) {
+                // 10.3: rows before this one are delivered; the statement ends here.
+                if (!flush()) return false;
+                const bool date = st_.cols[i].jdbc_type == xwp::jdbc::DATE;
+                const std::string state = date ? "22007" : "22018";
+                const std::string msg = out == CellOutcome::Bad
+                    ? "Stored value of column " + st_.cols[i].name + " is not a valid " + st_.cols[i].type_name
+                    : "Blank date/logical is not NULL; explicit blank policy required";
+                const std::uint32_t id = st_.id;
+                st_ = Statement{};
+                return send_error(id, state, msg) && ready();
+            }
+            if (out == CellOutcome::BlankAsNull && !st_.notice_sent) {
+                st_.notice_sent = true;
+                if (!flush()) return false;
+                xwp::Notice n; n.stmt_id = st_.id; n.state = "01000";
+                n.message = "Blank date/logical returned as NULL by connection policy";
+                if (!net::send_message(s_, n)) return false;
+            }
+            if (cells[i].tag == xwp::kTagLong) longs.push_back(static_cast<std::uint16_t>(i));
+            else pending_bytes += cells[i].text.size() + cells[i].bin.size() + 9;
+        }
+        ++st_.next; ++sent;
+        if (longs.empty()) {
+            pending.rows.push_back(std::move(cells));
+            if (pending_bytes > kFlushBytes || pending.rows.size() == 65535) { if (!flush()) return false; }
+            continue;
+        }
+        // 7.6: a ROWS frame with a tag-2 cell ends with that row; its chunks follow.
+        std::vector<xwp::Cell> long_cells;
+        for (auto i : longs) long_cells.push_back(cells[i]);
+        for (auto i : longs) { cells[i].text.clear(); cells[i].bin.clear(); }
+        pending.rows.push_back(std::move(cells));
+        if (!flush()) return false;
+        for (std::size_t k = 0; k < longs.size(); ++k)
+            if (!send_long(st_.id, longs[k], long_cells[k])) return false;
+    }
+    if (!flush()) return false;
+    xwp::Complete c;
+    c.stmt_id = st_.id;
+    c.rows_sent = st_.next;
+    c.more = st_.next < st_.limit ? 1 : 0;
+    c.command_tag = "SELECT";
+    if (!c.more) st_ = Statement{};
+    return net::send_message(s_, c) && ready();
+}
+
+bool Conversation::send_materialized(std::uint32_t stmt, const std::vector<xwp::Column>& cols,
+                                     const std::vector<std::vector<xwp::Cell>>& rows) {
+    xwp::RowDesc d; d.stmt_id = stmt; d.columns = cols;
+    if (!net::send_message(s_, d)) return false;
+    std::vector<std::int32_t> types;
+    for (const auto& c : cols) types.push_back(c.jdbc_type);
+    for (std::size_t at = 0; at < rows.size();) {
+        xwp::Rows r; r.stmt_id = stmt;
+        const std::size_t n = std::min<std::size_t>(rows.size() - at, static_cast<std::size_t>(cfg_.max_batch_rows));
+        r.rows.assign(rows.begin() + static_cast<std::ptrdiff_t>(at), rows.begin() + static_cast<std::ptrdiff_t>(at + n));
+        if (!net::write_bytes(s_, xwp::encode_frame(xwp::Rows::type, r.encode(types)))) return false;
+        at += n;
+    }
+    xwp::Complete c; c.stmt_id = stmt; c.rows_sent = rows.size(); c.more = 0; c.command_tag = "SELECT";
+    return net::send_message(s_, c) && ready();
+}
+
+bool Conversation::on_meta(const xwp::Meta& m) {
+    namespace J = xwp::jdbc;
+    st_ = Statement{};
+    auto text = [](const char* name) { xwp::Column c; c.name = name; c.x64_type = '?'; c.jdbc_type = J::VARCHAR; c.type_name = "VARCHAR"; return c; };
+    auto integer = [](const char* name) { xwp::Column c; c.name = name; c.x64_type = '?'; c.jdbc_type = J::INTEGER; c.type_name = "INTEGER"; return c; };
+    auto s = [](const std::string& v) { return xwp::Cell::of_text(v); };
+    auto i = [](std::int64_t v) { return xwp::Cell::of_int(v); };
+    const auto null = xwp::Cell::null();
+    const int kind = static_cast<int>(m.kind);
+    std::vector<std::string> tables;
+    try {
+        for (const auto& t : session_->list_tables()) if (like(t, m.table_pattern)) tables.push_back(t);
+    } catch (const x64odbc::Error& e) {
+        return send_error(m.stmt_id, session_sqlstate(e.code), e.what()) && ready();
+    }
+    std::vector<xwp::Column> cols;
+    std::vector<std::vector<xwp::Cell>> rows;
+    try {
+        if (kind == 1) {   // getTables
+            for (const char* n : {"TABLE_CAT", "TABLE_SCHEM", "TABLE_NAME", "TABLE_TYPE", "REMARKS", "TYPE_CAT",
+                                  "TYPE_SCHEM", "TYPE_NAME", "SELF_REFERENCING_COL_NAME", "REF_GENERATION"})
+                cols.push_back(text(n));
+            for (const auto& t : tables)
+                rows.push_back({s(db_key_), null, s(t), s("TABLE"), null, null, null, null, null, null});
+        } else if (kind == 2) {   // getColumns
+            const std::pair<const char*, bool> spec[] = {
+                {"TABLE_CAT", false}, {"TABLE_SCHEM", false}, {"TABLE_NAME", false}, {"COLUMN_NAME", false},
+                {"DATA_TYPE", true}, {"TYPE_NAME", false}, {"COLUMN_SIZE", true}, {"BUFFER_LENGTH", true},
+                {"DECIMAL_DIGITS", true}, {"NUM_PREC_RADIX", true}, {"NULLABLE", true}, {"REMARKS", false},
+                {"COLUMN_DEF", false}, {"SQL_DATA_TYPE", true}, {"SQL_DATETIME_SUB", true},
+                {"CHAR_OCTET_LENGTH", true}, {"ORDINAL_POSITION", true}, {"IS_NULLABLE", false},
+                {"SCOPE_CATALOG", false}, {"SCOPE_SCHEMA", false}, {"SCOPE_TABLE", false},
+                {"SOURCE_DATA_TYPE", true}, {"IS_AUTOINCREMENT", false}, {"IS_GENERATEDCOLUMN", false}};
+            for (const auto& [n, num] : spec) cols.push_back(num ? integer(n) : text(n));
+            for (const auto& t : tables) {
+                const auto fields = session_->describe_table(t);
+                for (std::size_t k = 0; k < fields.size(); ++k) {
+                    const auto& f = fields[k];
+                    if (!like(f.name, m.column_pattern)) continue;
+                    const auto c = values::describe({f.type, static_cast<int>(f.length), f.decimals});
+                    const bool numeric = c.jdbc_type == J::BIGINT || c.jdbc_type == J::DECIMAL || c.jdbc_type == J::INTEGER || c.jdbc_type == J::DOUBLE;
+                    const std::int64_t size = c.length ? c.length
+                        : c.jdbc_type == J::INTEGER ? 10 : c.jdbc_type == J::DOUBLE ? 15 : c.jdbc_type == J::DATE ? 10
+                        : c.jdbc_type == J::BOOLEAN ? 1 : 2147483647;
+                    rows.push_back({s(db_key_), null, s(t), s(f.name), i(c.jdbc_type), s(c.type_name), i(size), null,
+                                    numeric ? i(c.scale) : null, numeric ? i(10) : null, i(1),
+                                    f.help.empty() ? null : s(f.help), null, i(c.jdbc_type), null,
+                                    c.jdbc_type == J::CHAR ? i(c.length) : null, i(static_cast<std::int64_t>(k + 1)), s("YES"),
+                                    null, null, null, null, s("NO"), s("NO")});
+                }
+            }
+        } else if (kind == 3) {   // getPrimaryKeys (7.7a)
+            for (const char* n : {"TABLE_CAT", "TABLE_SCHEM", "TABLE_NAME", "COLUMN_NAME"}) cols.push_back(text(n));
+            cols.push_back(integer("KEY_SEQ"));
+            cols.push_back(text("PK_NAME"));
+            for (const auto& t : tables)
+                for (const auto& f : session_->describe_table(t))
+                    if (f.primary) rows.push_back({s(db_key_), null, s(t), s(f.name), i(1), s("PK_" + upper(t))});
+        } else {
+            return send_error(m.stmt_id, "0A000", "META kind " + std::to_string(kind) + " is not served yet (J1 serves 1, 2, 3)") && ready();
+        }
+    } catch (const x64odbc::Error& e) {
+        return send_error(m.stmt_id, session_sqlstate(e.code), e.what()) && ready();
+    }
+    log("meta", "kind=" + std::to_string(kind) + " rows=" + std::to_string(rows.size()));
+    return send_materialized(m.stmt_id, cols, rows);
+}
+
+}  // namespace
+
+int run_worker(Socket s, const Config& cfg, const WorkerOptions& opt) {
+    // The identity store caches its home on first touch: set DATA first (bbsd does the same).
+    dottalk::paths::set_slot(dottalk::paths::Slot::DATA, cfg.data_root);
+    Conversation c(s, cfg, opt);
+    try {
+        return c.run();
+    } catch (const std::exception& e) {
+        log_line(cfg, "session=" + std::to_string(opt.session_id) + " event=crash reason=\"" + std::string(e.what()) + "\"");
+        return kExitError;
+    }
+}
+
+}  // namespace sqld

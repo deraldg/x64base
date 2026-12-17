@@ -1,0 +1,515 @@
+// AIF-196 J1 step 3: x64base_sqld acceptance 1 (docs/contracts/X64BASE_SQLD_SERVER_V1.md
+// section 9), plus the value mapping of XWP section 10 checked without a socket.
+//
+// Builds a throwaway DATA root (identity catalog with two test members: one granted
+// data.sql.read, one not) and a fixture database, writes a scratch sqld.json on a free
+// loopback port, starts the server binary given on the command line, and talks XWP 1.0 to
+// it with the codec in include/xwp/xwp.hpp: tables, primary keys, COUNT, typed values,
+// FETCH paging, a memo larger than one chunk, 25006 on INSERT, 22007 on a blank date,
+// PING, two connections at once (process per connection), 28000 for a bad token and for
+// a member without the grant, 3D000 for an unknown database, and a log with no token.
+//
+// Usage: sqld_smoke <path to x64base_sqld>     Exit 0 = PASS.
+
+#include "sqld_net.hpp"
+#include "sqld_values.hpp"
+
+#include "common/path_state.hpp"
+#include "identity/identity_admin.hpp"
+#include "identity/identity_bootstrap.hpp"
+#include "memo/memostore.hpp"
+#include "xbase.hpp"
+#include "xbase/dbf_create.hpp"
+
+#include <chrono>
+#include <cstdio>
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <iterator>
+#include <optional>
+#include <random>
+#include <string>
+#include <thread>
+#include <vector>
+
+#ifdef _WIN32
+#  include <windows.h>
+#else
+#  include <csignal>
+#  include <sys/wait.h>
+#  include <unistd.h>
+#endif
+
+namespace fs = std::filesystem;
+using namespace std::chrono_literals;
+using sqld::net::Socket;
+
+namespace {
+
+int g_fail = 0, g_pass = 0;
+void check(bool ok, const std::string& what) {
+    if (ok) { ++g_pass; return; }
+    ++g_fail;
+    std::cout << "SQLD-SMOKE FAIL: " << what << "\n";
+}
+
+std::string slurp(const fs::path& p) {
+    std::ifstream in(p, std::ios::binary);
+    return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+}
+
+void table(const fs::path& path, const std::vector<xbase::dbf_create::FieldSpec>& fields,
+           const std::vector<std::vector<std::string>>& rows) {
+    std::string error;
+    if (!xbase::dbf_create::create_dbf(path.string(), fields, xbase::dbf_create::Flavor::X64, error))
+        throw std::runtime_error("create " + path.string() + ": " + error);
+    xbase::DbArea area;
+    area.open(path.string());
+    for (const auto& row : rows) {
+        if (!area.appendBlank()) throw std::runtime_error("append " + path.string());
+        for (std::size_t i = 0; i < row.size(); ++i)
+            if (!row[i].empty() && !area.set(static_cast<int>(i + 1), row[i])) throw std::runtime_error("set " + path.string());
+        if (!area.writeCurrent()) throw std::runtime_error("write " + path.string());
+    }
+}
+
+// A memo table whose row 1 holds `payload` (the ODBC fixture's recipe, fixture.hpp).
+void memo_table(const fs::path& dir, const std::string& name, const std::string& payload) {
+    std::string error;
+    if (!xbase::dbf_create::create_dbf((dir / (name + ".dbf")).string(), {{"ID", 'N', 4, 0}, {"NOTES", 'M', 8, 0}},
+                                       xbase::dbf_create::Flavor::X64, error))
+        throw std::runtime_error(error);
+    dottalk::memo::MemoStore store;
+    if (!store.open((dir / (name + ".dtx")).string(), dottalk::memo::OpenMode::TruncateAndCreate).ok)
+        throw std::runtime_error("memo open");
+    const auto id = store.put_text_id(payload, &error);
+    if (!id) throw std::runtime_error(error);
+    xbase::DbArea area;
+    area.open((dir / (name + ".dbf")).string());
+    for (int row = 1; row <= 2; ++row) {
+        if (!area.appendBlank() || !area.set(1, std::to_string(row))) throw std::runtime_error("memo append");
+        if (!area.set(2, row == 1 ? std::to_string(id) : std::string())) throw std::runtime_error("memo link");
+        if (!area.writeCurrent()) throw std::runtime_error("memo write");
+    }
+}
+
+std::uint16_t free_port() {
+    sqld::net::Startup wsa;
+    Socket s = ::socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+    sockaddr_in a{}; a.sin_family = AF_INET; a.sin_port = 0;
+    ::inet_pton(AF_INET, "127.0.0.1", &a.sin_addr);
+    ::bind(s, reinterpret_cast<sockaddr*>(&a), sizeof a);
+#ifdef _WIN32
+    int len = sizeof a;
+#else
+    socklen_t len = sizeof a;
+#endif
+    ::getsockname(s, reinterpret_cast<sockaddr*>(&a), &len);
+    const std::uint16_t port = ntohs(a.sin_port);
+    sqld::net::close_socket(s);
+    return port;
+}
+
+// ------------------------------------------------------------------ server process
+
+struct Server {
+#ifdef _WIN32
+    PROCESS_INFORMATION pi{};
+#else
+    pid_t pid = -1;
+#endif
+    bool start(const std::string& exe, const fs::path& config, const fs::path& out) {
+#ifdef _WIN32
+        std::string cmd = "\"" + exe + "\" --config \"" + config.string() + "\"";
+        SECURITY_ATTRIBUTES sa{sizeof sa, nullptr, TRUE};
+        HANDLE log = ::CreateFileA(out.string().c_str(), GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, &sa,
+                                   CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+        STARTUPINFOA si{}; si.cb = sizeof si; si.dwFlags = STARTF_USESTDHANDLES;
+        si.hStdOutput = log; si.hStdError = log; si.hStdInput = nullptr;
+        const BOOL ok = ::CreateProcessA(nullptr, cmd.data(), nullptr, nullptr, TRUE, CREATE_NEW_PROCESS_GROUP,
+                                         nullptr, nullptr, &si, &pi);
+        ::CloseHandle(log);
+        return ok != 0;
+#else
+        pid = ::fork();
+        if (pid == 0) {
+            FILE* f = std::freopen(out.string().c_str(), "w", stderr);
+            (void)f;
+            ::execl(exe.c_str(), "x64base_sqld", "--config", config.string().c_str(), static_cast<char*>(nullptr));
+            ::_exit(127);
+        }
+        return pid > 0;
+#endif
+    }
+    bool running() {
+#ifdef _WIN32
+        return ::WaitForSingleObject(pi.hProcess, 0) == WAIT_TIMEOUT;
+#else
+        int st = 0;
+        return ::waitpid(pid, &st, WNOHANG) == 0;
+#endif
+    }
+    void stop() {
+#ifdef _WIN32
+        // CTRL_BREAK to its own process group: the listener's console handler stops it.
+        ::GenerateConsoleCtrlEvent(CTRL_BREAK_EVENT, pi.dwProcessId);
+        if (::WaitForSingleObject(pi.hProcess, 15000) != WAIT_OBJECT_0) ::TerminateProcess(pi.hProcess, 1);
+        ::CloseHandle(pi.hThread); ::CloseHandle(pi.hProcess);
+#else
+        ::kill(pid, SIGTERM);
+        for (int i = 0; i < 150; ++i) {
+            int st = 0;
+            if (::waitpid(pid, &st, WNOHANG) == pid) return;
+            std::this_thread::sleep_for(100ms);
+        }
+        ::kill(pid, SIGKILL);
+        int st = 0; ::waitpid(pid, &st, 0);
+#endif
+    }
+};
+
+// ------------------------------------------------------------------ client
+
+struct Result {
+    std::optional<xwp::Error> error;
+    std::vector<xwp::Column> cols;
+    std::vector<std::vector<xwp::Cell>> rows;
+    std::vector<xwp::Notice> notices;
+    std::optional<xwp::Complete> complete;
+    bool ready = false;
+};
+
+struct Client {
+    Socket s = sqld::net::kInvalid;
+    std::uint32_t next_stmt = 1;
+    std::vector<std::int32_t> types;
+    std::optional<xwp::Welcome> welcome;
+    std::optional<xwp::Error> error;   // handshake error
+
+    ~Client() { sqld::net::close_socket(s); }
+
+    std::optional<xwp::Frame> frame() {
+        sqld::net::ReadStatus st;
+        try { return sqld::net::read_frame(s, 20000, st); } catch (...) { return std::nullopt; }
+    }
+    bool closed_by_peer() {
+        std::uint8_t b;
+        return sqld::net::read_exact(s, &b, 1, 5000) == sqld::net::ReadStatus::Closed;
+    }
+
+    // Preamble + HELLO; true on WELCOME. On ERROR, `error` holds it.
+    bool hello(std::uint16_t port, const std::string& db, const xwp::KV& options = {}) {
+        s = sqld::net::connect_tcp("127.0.0.1", port);
+        if (s == sqld::net::kInvalid) return false;
+        xwp::Hello h; h.client_name = "sqld_smoke"; h.client_version = "1"; h.database = db; h.options = options;
+        if (!sqld::net::write_bytes(s, xwp::encode_preamble({})) || !sqld::net::send_message(s, h)) return false;
+        const auto f = frame();
+        if (!f) return false;
+        if (f->type == xwp::Error::type) { error = xwp::Error::decode(f->payload); return false; }
+        if (f->type != xwp::Welcome::type) return false;
+        welcome = xwp::Welcome::decode(f->payload);
+        return true;
+    }
+    // AUTH; true on AUTH_OK + READY.
+    bool auth(const std::string& member, const std::string& token, std::string* display = nullptr) {
+        xwp::Auth a; a.member = member; a.token = token;
+        if (!sqld::net::send_message(s, a)) return false;
+        auto f = frame();
+        if (!f) return false;
+        if (f->type == xwp::Error::type) { error = xwp::Error::decode(f->payload); return false; }
+        if (f->type != xwp::AuthOk::type) return false;
+        if (display) *display = xwp::AuthOk::decode(f->payload).display;
+        f = frame();
+        return f && f->type == xwp::Ready::type;
+    }
+
+    // Reads frames until READY; collects one statement's answer.
+    Result answer() {
+        Result r;
+        for (;;) {
+            auto f = frame();
+            if (!f) return r;
+            switch (f->type) {
+                case xwp::RowDesc::type: {
+                    const auto d = xwp::RowDesc::decode(f->payload);
+                    r.cols = d.columns; types = d.jdbc_types();
+                    break;
+                }
+                case xwp::Rows::type: {
+                    auto rows = xwp::Rows::decode(f->payload, types);
+                    for (auto& row : rows.rows) r.rows.push_back(std::move(row));
+                    // LONG cells of the last row: their chunks come next, in column order.
+                    if (!r.rows.empty()) {
+                        auto& last = r.rows.back();
+                        for (std::size_t c = 0; c < last.size(); ++c) {
+                            if (last[c].tag != xwp::kTagLong) continue;
+                            std::string joined;
+                            for (;;) {
+                                auto ch = frame();
+                                if (!ch || ch->type != xwp::LongChunk::type) return r;
+                                const auto lc = xwp::LongChunk::decode(ch->payload);
+                                joined.append(lc.data.begin(), lc.data.end());
+                                if (lc.last) break;
+                            }
+                            last[c].text = joined;
+                        }
+                    }
+                    break;
+                }
+                case xwp::Notice::type: r.notices.push_back(xwp::Notice::decode(f->payload)); break;
+                case xwp::Complete::type: r.complete = xwp::Complete::decode(f->payload); break;
+                case xwp::Error::type: r.error = xwp::Error::decode(f->payload); break;
+                case xwp::Pong::type: break;
+                case xwp::Ready::type: r.ready = true; return r;
+                default: return r;
+            }
+        }
+    }
+    Result query(const std::string& sql, std::uint32_t fetch_size = 0) {
+        xwp::Query q; q.stmt_id = next_stmt++; q.sql = sql; q.fetch_size = fetch_size;
+        if (!sqld::net::send_message(s, q)) return {};
+        return answer();
+    }
+    Result meta(std::uint8_t kind, const std::string& table = {}) {
+        xwp::Meta m; m.stmt_id = next_stmt++; m.kind = kind; m.table_pattern = table;
+        if (!sqld::net::send_message(s, m)) return {};
+        return answer();
+    }
+    void bye() { sqld::net::send_message(s, xwp::Bye{}); }
+};
+
+bool has_state(const std::optional<xwp::Error>& e, const char* state) { return e && e->state == state; }
+
+// ------------------------------------------------------------------ value mapping
+
+void value_checks() {
+    using namespace sqld::values;
+    std::string d;
+    check(canonical_decimal("   12.50", 2, d) && d == "12.50", "decimal 12.50 (got " + d + ")");
+    check(canonical_decimal("-0.00", 2, d) && d == "0.00", "decimal -0.00 is written 0.00 (got " + d + ")");
+    check(canonical_decimal("  -3", 2, d) && d == "-3.00", "decimal -3 at scale 2 (got " + d + ")");
+    check(canonical_decimal("0007", 0, d) && d == "7", "decimal leading zeros (got " + d + ")");
+    check(!canonical_decimal("1.234", 2, d), "decimal with more stored digits than its scale is refused");
+    check(!canonical_decimal("abc", 2, d), "non-number refused");
+    std::int32_t days = 0;
+    check(days_from_civil(1970, 1, 1, days) && days == 0, "1970-01-01 is day 0");
+    check(days_from_civil(2026, 12, 17, days) && days == 20804, "2026-12-17 is day 20804");
+    check(!days_from_civil(2026, 2, 29, days), "2026-02-29 refused");
+    check(cp1252_to_utf8("Zo\xEB") == "Zo\xC3\xAB", "cp1252 0xEB -> UTF-8 e-diaeresis");
+    check(cp1252_to_utf8("\x80") == "\xE2\x82\xAC", "cp1252 0x80 -> euro sign");
+    const auto n9 = describe({'N', 9, 0});
+    check(n9.jdbc_type == xwp::jdbc::BIGINT, "N(9,0) is BIGINT (10.1)");
+    check(describe({'N', 19, 0}).jdbc_type == xwp::jdbc::DECIMAL, "N(19,0) is DECIMAL");
+    check(describe({'F', 10, 3}).jdbc_type == xwp::jdbc::DECIMAL, "F is DECIMAL (10.1)");
+    check(describe({'M', 8, 0}).jdbc_type == xwp::jdbc::LONGVARCHAR, "M is LONGVARCHAR");
+    xwp::Cell c;
+    check(convert({'N', 9, 0}, n9, true, "         ", false, c) == CellOutcome::Null, "blank N is NULL (ruling 2026-12-05)");
+    const auto dc = describe({'D', 8, 0});
+    check(convert({'D', 8, 0}, dc, true, "        ", false, c) == CellOutcome::BlankDate, "blank D refused without the opt-in");
+    check(convert({'D', 8, 0}, dc, true, "        ", true, c) == CellOutcome::BlankAsNull, "blank D NULL with the opt-in");
+    const auto lc = describe({'L', 1, 0});
+    check(convert({'L', 1, 0}, lc, true, "T", false, c) == CellOutcome::Value && c.i == 1, "L T is 1");
+    check(convert({'L', 1, 0}, lc, true, " ", false, c) == CellOutcome::BlankLogical, "blank L refused without the opt-in");
+}
+
+}  // namespace
+
+int main(int argc, char** argv) {
+    if (argc != 2) { std::cout << "usage: sqld_smoke <x64base_sqld>\n"; return 2; }
+    const std::string exe = argv[1];
+    value_checks();
+
+    std::random_device rd;
+    const fs::path root = fs::temp_directory_path() / ("sqld_smoke_" + std::to_string(rd()) + std::to_string(rd()));
+    std::error_code ec;
+    fs::create_directories(root / "data", ec);
+    fs::create_directories(root / "db", ec);
+
+    // Identity: the owner bootstraps on the console (first run), admits two AI members
+    // as students (no data.sql.read), grants one of them data.sql.read.
+    using namespace dottalk::identity;
+    dottalk::paths::set_slot(dottalk::paths::Slot::DATA, root / "data");
+    (void)identity_store();
+    std::string tok_ok, tok_no;
+    {
+        check(login("member.derald", "", LoginChannel::Console).ok, "owner first-run login");
+        check(admit_member("member.ai.sqldsmoke", MemberKind::AI, RoleId{5}).ok, "admit member.ai.sqldsmoke");
+        check(admit_member("member.ai.sqldnogrant", MemberKind::AI, RoleId{5}).ok, "admit member.ai.sqldnogrant");
+        check(issue_token("member.ai.sqldsmoke", tok_ok).ok && !tok_ok.empty(), "token for sqldsmoke");
+        check(issue_token("member.ai.sqldnogrant", tok_no).ok && !tok_no.empty(), "token for sqldnogrant");
+        const auto g = grant_permission_to("member.ai.sqldsmoke", "data.sql.read", 24);
+        check(g.ok, "grant data.sql.read: " + g.message);
+        logout();
+    }
+
+    // Fixture database. CUST: a declared primary key, cp1252 text, a date, a logical,
+    // a decimal. NOTES: a 200,000-byte memo (four LONG_CHUNKs). BLANKD: a blank date.
+    const fs::path db = root / "db";
+    try {
+        table(db / "cust.dbf", {{"ID", 'N', 6, 0}, {"NAME", 'C', 12, 0}, {"BORN", 'D', 8, 0}, {"ACTIVE", 'L', 1, 0}, {"AMT", 'N', 8, 2}},
+              {{"1", "Ann", "19700101", "T", "12.5"}, {"2", "Zo\xEB", "20261217", "F", "-3"}, {"3", "Bob", "20000229", "T", "0"}});
+        {
+            xbase::DbArea a; a.open((db / "cust.dbf").string());
+            std::string err;
+            check(a.setFieldPrimaryDurable(1, true, &err), "stamp CUST.ID primary: " + err);
+        }
+        std::string big(200000, 'x');
+        for (std::size_t i = 0; i < big.size(); i += 1000) big[i] = static_cast<char>('A' + (i / 1000) % 26);
+        memo_table(db, "notes", big);
+        table(db / "blankd.dbf", {{"ID", 'N', 4, 0}, {"D", 'D', 8, 0}}, {{"1", "20260101"}, {"2", ""}});
+
+        const std::uint16_t port = free_port();
+        const fs::path log = root / "sqld.log";
+        const fs::path cfg = root / "sqld.json";
+        {
+            std::ofstream out(cfg);
+            auto js = [](const fs::path& p) { std::string s = p.generic_string(); return "\"" + s + "\""; };
+            out << "{\n  // scratch config written by sqld_smoke\n"
+                << "  \"listen\": { \"host\": \"127.0.0.1\", \"port\": " << port << " },\n"
+                << "  \"limits\": { \"max_connections\": 4, \"idle_timeout_s\": 60 },\n"
+                << "  \"databases\": { \"smoke\": " << js(db) << " },\n"
+                << "  \"access\": \"read_only\",\n"
+                << "  \"data_root\": " << js(root / "data") << ",\n"
+                << "  \"log\": " << js(log) << "\n}\n";
+        }
+        Server server;
+        check(server.start(exe, cfg, root / "listener.out"), "server process started");
+        bool up = false;
+        for (int i = 0; i < 100 && !up; ++i) {
+            std::this_thread::sleep_for(100ms);
+            const Socket s = sqld::net::connect_tcp("127.0.0.1", port);
+            if (s != sqld::net::kInvalid) { up = true; sqld::net::close_socket(s); }
+        }
+        check(up, "server listens on 127.0.0.1:" + std::to_string(port));
+
+        if (up) {
+            {
+                Client c;
+                check(c.hello(port, "smoke", {{"fetch_size", "2"}, {"application_name", "sqld_smoke"}}), "HELLO -> WELCOME");
+                check(c.welcome && c.welcome->server_name == "x64base_sqld" && c.welcome->session_id != 0 &&
+                          c.welcome->cancel_key != 0, "WELCOME names the server, a session id and a cancel key");
+                std::string display;
+                check(c.auth("member.ai.sqldsmoke", tok_ok, &display), "AUTH with a granted member -> AUTH_OK, READY");
+
+                auto t = c.meta(1);
+                bool cust = false, notes = false;
+                for (const auto& r : t.rows) { cust |= r[2].text == "cust" || r[2].text == "CUST"; notes |= r[2].text == "notes" || r[2].text == "NOTES"; }
+                check(t.ready && t.cols.size() == 10 && cust && notes, "META tables lists cust and notes (" + std::to_string(t.rows.size()) + " rows)");
+                auto pk = c.meta(3, "cust");
+                check(pk.ready && pk.rows.size() == 1 && pk.rows[0][3].text == "ID", "META primary keys: cust.ID (7.7a)");
+                auto cols = c.meta(2, "cust");
+                check(cols.ready && cols.cols.size() == 24 && cols.rows.size() == 5, "META columns: 24 JDBC columns, 5 fields");
+
+                auto n = c.query("SELECT COUNT(*) FROM cust");
+                check(n.ready && n.rows.size() == 1 && n.complete && !n.complete->more, "COUNT(*) answers one row");
+                if (n.rows.size() == 1) {
+                    const auto& v = n.rows[0][0];
+                    check(v.text == "3" || v.i == 3, "COUNT(*) = 3 (text '" + v.text + "', int " + std::to_string(v.i) + ")");
+                }
+
+                // fetch_size 2 from HELLO: first answer stops at 2 rows with more=1.
+                auto r = c.query("SELECT ID, NAME, BORN, ACTIVE, AMT FROM cust ORDER BY ID");
+                check(r.ready && r.rows.size() == 2 && r.complete && r.complete->more == 1, "first batch is 2 rows, more=1");
+                check(r.cols.size() == 5 && r.cols[0].jdbc_type == xwp::jdbc::BIGINT && r.cols[1].jdbc_type == xwp::jdbc::CHAR &&
+                          r.cols[2].jdbc_type == xwp::jdbc::DATE && r.cols[3].jdbc_type == xwp::jdbc::BOOLEAN &&
+                          r.cols[4].jdbc_type == xwp::jdbc::DECIMAL && r.cols[4].scale == 2,
+                      "ROW_DESC types BIGINT CHAR DATE BOOLEAN DECIMAL(2)");
+                check(!r.cols.empty() && (r.cols[0].table == "cust" || r.cols[0].table == "CUST"), "ROW_DESC names the source table");
+                if (r.rows.size() == 2) {
+                    check(r.rows[0][0].i == 1 && r.rows[0][1].text == "Ann" && r.rows[0][2].i == 0 && r.rows[0][3].i == 1 &&
+                              r.rows[0][4].text == "12.50", "row 1 values: 1, Ann, day 0, true, 12.50");
+                    check(r.rows[1][1].text == "Zo\xC3\xAB" && r.rows[1][2].i == 20804 && r.rows[1][3].i == 0 &&
+                              r.rows[1][4].text == "-3.00", "row 2 values: Zoe (UTF-8), day 20804, false, -3.00");
+                }
+                xwp::Fetch f; f.stmt_id = c.next_stmt - 1; f.count = 0;
+                sqld::net::send_message(c.s, f);
+                auto r2 = c.answer();
+                check(r2.ready && r2.rows.size() == 1 && r2.complete && r2.complete->more == 0 && r2.complete->rows_sent == 3,
+                      "FETCH delivers the last row, more=0, rows_sent=3");
+                if (r2.rows.size() == 1) check(r2.rows[0][2].i == 11016, "2000-02-29 is day 11016");
+
+                auto m = c.query("SELECT ID, NOTES FROM notes ORDER BY ID", 10);
+                check(m.ready && m.rows.size() == 2, "memo query answers 2 rows" + (m.error ? " (" + m.error->state + " " + m.error->message + ")" : std::string()));
+                if (m.rows.size() == 2) {
+                    check(m.rows[0][1].tag == xwp::kTagLong && m.rows[0][1].text == big, "memo of 200,000 bytes arrives whole in LONG_CHUNKs");
+                    check(m.rows[1][1].tag != xwp::kTagLong, "an empty memo is not a LONG cell");
+                }
+
+                auto ins = c.query("INSERT INTO cust (ID, NAME) VALUES (9, 'X')");
+                check(ins.ready && has_state(ins.error, "25006"), "INSERT -> 25006, then READY");
+                auto bd = c.query("SELECT ID, D FROM blankd ORDER BY ID");
+                check(bd.ready && bd.rows.size() == 1 && has_state(bd.error, "22007"), "blank date -> row 1 delivered, then 22007");
+                auto bad = c.query("SELECT NOPE FROM cust");
+                check(bad.ready && bad.error && bad.error->state != "00000", "bad column -> ERROR then READY (" + (bad.error ? bad.error->state : std::string("none")) + ")");
+                auto miss = c.query("SELECT * FROM missing_table");
+                check(miss.ready && miss.error.has_value(), "unknown table -> ERROR then READY (" + (miss.error ? miss.error->state : std::string("none")) + ")");
+
+                xwp::Ping p; p.nonce = 0xBEEF;
+                sqld::net::send_message(c.s, p);
+                auto pf = c.frame();
+                check(pf && pf->type == xwp::Pong::type && xwp::Pong::decode(pf->payload).nonce == 0xBEEF, "PING -> PONG same nonce");
+                auto pr = c.frame();
+                check(pr && pr->type == xwp::Ready::type, "PONG then READY");
+                c.bye();
+            }
+            {
+                // Process per connection: two sessions authenticated at once, each answers.
+                Client a, b;
+                const bool both = a.hello(port, "smoke") && b.hello(port, "smoke") &&
+                                  a.auth("member.ai.sqldsmoke", tok_ok) && b.auth("member.ai.sqldsmoke", tok_ok);
+                check(both, "two connections authenticated at the same time");
+                if (both) {
+                    check(a.welcome->session_id != b.welcome->session_id, "two connections have two session ids");
+                    auto ra = a.query("SELECT COUNT(*) FROM cust");
+                    auto rb = b.query("SELECT COUNT(*) FROM notes");
+                    check(ra.ready && rb.ready && !ra.error && !rb.error, "both connections answer a query");
+                }
+                a.bye(); b.bye();
+            }
+            {
+                Client c;
+                check(c.hello(port, "smoke"), "HELLO for the bad-token case");
+                check(!c.auth("member.ai.sqldsmoke", "not-the-token") && has_state(c.error, "28000"), "bad token -> 28000");
+                check(c.closed_by_peer(), "28000 is followed by close, no READY");
+            }
+            {
+                Client c;
+                check(c.hello(port, "smoke"), "HELLO for the no-grant case");
+                check(!c.auth("member.ai.sqldnogrant", tok_no) && has_state(c.error, "28000"),
+                      "a member without data.sql.read -> 28000 (not distinguished on the wire)");
+            }
+            {
+                Client c;
+                check(!c.hello(port, "nosuch") && has_state(c.error, "3D000"), "unknown database -> 3D000");
+            }
+            {
+                Client c;
+                check(!c.hello(port, "smoke", {{"read_only", "0"}}) && has_state(c.error, "0A000"), "read_only=0 -> 0A000 in 1.0");
+            }
+            std::this_thread::sleep_for(300ms);   // let the last workers write their exit lines
+            server.stop();
+
+            const std::string text = slurp(log);
+            check(text.find("event=listen") != std::string::npos, "log: listen line");
+            check(text.find("event=auth_ok") != std::string::npos, "log: auth_ok line");
+            check(text.find("event=auth_fail") != std::string::npos, "log: auth_fail line");
+            check(text.find("event=statement class=SELECT") != std::string::npos, "log: statement lines");
+            check(text.find("event=stopped") != std::string::npos, "log: stopped line");
+            check(text.find(tok_ok) == std::string::npos && text.find(tok_no) == std::string::npos &&
+                      text.find("not-the-token") == std::string::npos, "log carries no token");
+            check(text.find("SELECT ID, NAME") == std::string::npos, "log carries no SQL text without --log-sql");
+            if (g_fail) std::cout << "---- server log ----\n" << text << "--------------------\n";
+        } else {
+            server.stop();
+            std::cout << slurp(root / "listener.out");
+        }
+    } catch (const std::exception& e) {
+        check(false, std::string("fixture: ") + e.what());
+    }
+
+    if (!g_fail) fs::remove_all(root, ec);
+    else std::cout << "scratch kept at " << root.string() << "\n";
+    std::cout << "SQLD-SMOKE: " << (g_fail ? "FAIL" : "PASS") << " (" << g_pass << " passed, " << g_fail << " failed)\n";
+    return g_fail ? 1 : 0;
+}

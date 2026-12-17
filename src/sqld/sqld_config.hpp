@@ -1,0 +1,42 @@
+// @dottalk.file v1
+// subsystem: sqld
+// layer: header
+// owns: x64base_sqld configuration (sqld.json) -- read, check, canonicalize
+// project: project.x64base.jdbc
+// lane: AIF-196
+// owner: member.derald
+// status: experimental
+// @dottalk.contract X64BASE_SQLD_SERVER_V1
+//
+// Contract section 6.1 (S-f amended 2026-12-17: JSON, comments allowed). Every problem is
+// a start-up error with a sentence naming the key, never a runtime surprise.
+#pragma once
+
+#include <cstdint>
+#include <filesystem>
+#include <map>
+#include <string>
+
+namespace sqld {
+
+struct Config {
+    std::string host = "127.0.0.1";
+    std::uint16_t port = 8766;
+    int max_connections = 16;          // S-g
+    int statement_timeout_s = 300;     // recorded; J1 statements are not interruptible (NOT CLAIMED)
+    int idle_timeout_s = 1800;
+    int max_batch_rows = 5000;
+    std::map<std::string, std::filesystem::path> databases;   // key -> folder holding the tables
+    std::string access = "read_only";  // J1 accepts only read_only
+    std::filesystem::path log;         // empty = stderr
+    std::filesystem::path data_root;   // identity catalog home (DATA slot); required
+    std::filesystem::path source;      // the file this came from
+};
+
+// Reads and checks `path`. On failure returns false and `error` is one sentence.
+bool load_config(const std::filesystem::path& path, Config& out, std::string& error);
+
+// True for 127.0.0.1, ::1 and localhost. J1-J3 bind loopback only (J-f, J-h).
+bool is_loopback_host(const std::string& host);
+
+}  // namespace sqld

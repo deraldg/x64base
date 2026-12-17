@@ -779,6 +779,59 @@ if (DOTTALK_BUILD_BBSD AND NOT TARGET dottalk_bbsd)
     endif()
 endif()
 
+# AIF-196 J1 step 3: x64base_sqld, the SQL server (docs/contracts/X64BASE_SQLD_SERVER_V1.md).
+# Process per connection (S-a): one worker process owns one x64odbc::Session. Built from
+# the same SQL core list as the ODBC driver (cmake/X64baseSqlselCore.cmake) and the same
+# session source (cmake/X64baseSession.cmake); the session and its support sources are
+# compiled into the exe, as dottalk_bbsd compiles path_state/path_resolver, so the root
+# xindex target is not changed. Build BY NAME: cmake --build build --target x64base_sqld
+option(DOTTALK_BUILD_SQLD "Build the x64base SQL server (x64base_sqld, AIF-196)" ON)
+if (DOTTALK_BUILD_SQLD AND NOT TARGET x64base_sqld)
+    include("${CMAKE_SOURCE_DIR}/cmake/X64baseSqlselCore.cmake")
+    include("${CMAKE_SOURCE_DIR}/cmake/X64baseSession.cmake")
+    x64base_add_sqlsel_core(sqld_sqlsel_core "${CMAKE_SOURCE_DIR}")
+    # include/ first: src/memo/memo_auto.hpp includes "memo/memo_auto.hpp", which must not
+    # resolve to itself through the core's src/ include path (the ODBC build orders it so too).
+    target_include_directories(sqld_sqlsel_core BEFORE PRIVATE "${CMAKE_SOURCE_DIR}/include")
+    target_link_libraries(sqld_sqlsel_core PUBLIC xbase memo xindex)
+    set(_sqld_session)
+    foreach(_rel IN LISTS X64BASE_SESSION_SOURCES X64BASE_SESSION_SUPPORT_SOURCES)
+        list(APPEND _sqld_session "${CMAKE_SOURCE_DIR}/${_rel}")
+    endforeach()
+    file(GLOB _sqld_identity CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/src/identity/*.cpp" "${CMAKE_SOURCE_DIR}/src/security/*.cpp")
+    set(_sqld_server
+        "${CMAKE_SOURCE_DIR}/src/sqld/sqld_config.cpp"
+        "${CMAKE_SOURCE_DIR}/src/sqld/sqld_values.cpp"
+        "${CMAKE_SOURCE_DIR}/src/sqld/sqld_worker.cpp")
+    add_executable(x64base_sqld "${CMAKE_SOURCE_DIR}/src/sqld/sqld_main.cpp"
+        ${_sqld_server} ${_sqld_session} ${_sqld_identity})
+    target_include_directories(x64base_sqld PRIVATE "${CMAKE_SOURCE_DIR}/include" "${CMAKE_SOURCE_DIR}/src/sqld")
+    target_compile_features(x64base_sqld PRIVATE cxx_std_20)
+    target_link_libraries(x64base_sqld PRIVATE sqld_sqlsel_core xbase memo xindex dottalk_inx_payload
+        nlohmann_json::nlohmann_json unofficial-sodium::sodium)
+    if (WIN32)
+        target_link_libraries(x64base_sqld PRIVATE ws2_32)
+    endif()
+
+    # J1 acceptance 1 (contract section 9): starts the server on a scratch config and
+    # talks XWP to it. Unit checks of the value mapping ride along.
+    add_executable(sqld_smoke "${CMAKE_SOURCE_DIR}/src/tools/sqld_smoke.cpp"
+        "${CMAKE_SOURCE_DIR}/src/sqld/sqld_values.cpp" ${_sqld_identity}
+        "${CMAKE_SOURCE_DIR}/src/common/path_state.cpp"
+        "${CMAKE_SOURCE_DIR}/src/common/path_resolver.cpp")
+    target_include_directories(sqld_smoke PRIVATE "${CMAKE_SOURCE_DIR}/include" "${CMAKE_SOURCE_DIR}/src/sqld")
+    target_compile_features(sqld_smoke PRIVATE cxx_std_20)
+    target_link_libraries(sqld_smoke PRIVATE xbase memo xindex dottalk_inx_payload
+        nlohmann_json::nlohmann_json unofficial-sodium::sodium)
+    if (WIN32)
+        target_link_libraries(sqld_smoke PRIVATE ws2_32)
+    endif()
+    add_dependencies(sqld_smoke x64base_sqld)
+    if (BUILD_TESTING)
+        add_test(NAME sqld_smoke COMMAND sqld_smoke "$<TARGET_FILE:x64base_sqld>")
+    endif()
+endif()
+
 # AIF-196 J1 step 2: the XWP v1 wire codec (include/xwp/xwp.hpp, header only) against the
 # golden frames in docs/contracts/X64BASE_XWP_V1_VECTORS.txt. No engine libraries.
 add_executable(xwp_vectors_test "${CMAKE_SOURCE_DIR}/src/tools/xwp_vectors_test.cpp")

@@ -248,6 +248,35 @@ supported flavor.
    running; no lock sidecar is left behind after stale-owner recovery.
 4. `REGRESSION RUN ODBC_DRIVER` pass counts unchanged after the session-library move.
 
+## 9a. J1 as built (step 3, 2026-12-17 PT)
+
+Measured in the cloud (Linux, g++ 13): `sqld_smoke` PASS, 70 checks; negative control
+(the `data.sql.read` check removed) fails the no-grant case. Windows (MSVC) is owed: the
+Windows branches compile under MinGW only, so the hand-off below is unproven until the
+smoke runs on Grimwood.
+
+| Item | As built |
+| --- | --- |
+| Target | `x64base_sqld` in the root `CMakeLists.txt` beside `dottalk_bbsd` (option `DOTTALK_BUILD_SQLD`, ON). The SQL core is built from `cmake/X64baseSqlselCore.cmake` as `sqld_sqlsel_core`; the session and its support sources (`cmake/X64baseSession.cmake` lists) are compiled into the exe, as `dottalk_bbsd` compiles `path_state`/`path_resolver`, so the root `xindex` target is unchanged. Identity and `src/security` sources as `dottalk_bbsd`. |
+| Sources | `src/sqld/`: `sqld_main.cpp` (listener, hand-off), `sqld_worker.cpp` (one connection), `sqld_values.cpp` (XWP 10 mapping), `sqld_config.cpp`, `sqld_net.hpp`. Codec `include/xwp/xwp.hpp`. |
+| Hand-off | Linux: fork+exec, socket on fd 3. Windows: worker created suspended, `WSADuplicateSocketW`, protocol info over an anonymous pipe whose read end is the only inherited handle (`PROC_THREAD_ATTRIBUTE_HANDLE_LIST`). The cancel key goes by environment, never the command line. |
+| Config | `sqld.json` as 6.1, plus `data_root` (required): the DATA folder whose `metadata/identity` catalog members log in against. Unknown keys, a non-loopback host, a missing folder and `access` other than `read_only` are start-up errors. Example: `tools/sqld/sqld.example.json`. A database value is the folder that holds the tables (as the ODBC driver's DBQ). |
+| Capacity | The listener counts live workers; at `max_connections` it still hands the socket to a worker started with `--at-capacity`, which answers `53300` after HELLO, so the listener never parses the protocol. |
+| Rate limit | A worker exits 28 after a failed AUTH; the listener counts those per address (5 a minute, then refuse for 60 s, by closing at accept). |
+| AUTH | `verify_member_credential`, then `login` (Socket channel), then `agent_permitted("data.sql.read")` after `identity_refresh_clock()`. Every failure answers `28000`; the log line names the cause and never the token. |
+| Text | C values are decoded as Windows-1252 on every OS (the Linux ODBC driver's table since 0.3.6), so a client sees the same text whichever OS serves it. Memo text arrives UTF-8 from the session (D7). |
+| META | Kinds 1 (`getTables`, 10 columns), 2 (`getColumns`, 24 columns) and 3 (`getPrimaryKeys`, 6 columns) in JDBC order. JDBC `short` columns (`KEY_SEQ`, `SOURCE_DATA_TYPE`) go as INTEGER: XWP 1.0 has no SMALLINT. `TABLE_CAT` is the database key, `TABLE_SCHEM` NULL, `PK_NAME` `PK_<TABLE>`. Kinds 4 and 5 answer `0A000` until a client needs them. |
+| Added SQLSTATEs | `24000` FETCH of an id that is not open; `08006` the database folder could not be opened after AUTH (then close). |
+| Log | One line per event (listen, connect, auth_ok, auth_fail, statement with class/rows or SQLSTATE/ms, meta, disconnect, worker_exit, stopping, stopped). Worker stdout (engine chatter) goes to `<log>.engine` on Linux. |
+| Shutdown | SIGTERM/Ctrl-C to the listener: it stops accepting, signals workers (SIGTERM on Linux; a named event `Local\x64base_sqld_stop_<pid>` on Windows), waits 10 s, then kills. An idle worker answers `57P01` and closes. |
+
+NOT CLAIMED in step 3: CANCEL closes without a reply but does not yet stop the target's
+statement (a SELECT runs to completion inside the session before rows stream);
+`statement_timeout_s` is read but not enforced; acceptance items 2 (timed parallel slow
+SELECT) and 3 (crash isolation) are not automated yet (the smoke proves two sessions in
+two workers at once, nothing about timing); `start_sqld.ps1` / `.sh` and the service
+registration (S-e) are not written; Windows not run.
+
 ---
 
 ## 10. Sub-rulings (APPROVED 2026-12-12 1:28 PM PT, all as recommended)
@@ -283,5 +312,7 @@ supported flavor.
 
 ## NOT CLAIMED
 
-No code, no CMake change, no identity change, no service registered. Process start cost
-on Windows is an estimate, to be measured in J1.
+As written 2026-12-12: no code, no CMake change, no identity change, no service registered.
+Since then J1 steps 1-3 built the identity change, the codec and the server (section 9a);
+still no service registered. Process start cost on Windows is an estimate, to be measured
+on Grimwood.
