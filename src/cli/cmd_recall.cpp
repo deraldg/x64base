@@ -178,6 +178,11 @@ static bool reindex_recalled_record_best_effort(xbase::DbArea& area, std::uint64
         auto snap = im.capture_delete_snapshot_for_current_record();
         if (snap.empty()) return false;
 
+        // Ruling D1 (2026-12-17 PT): a deleted record keeps its keys, so they
+        // are normally still there. Erase-then-insert makes the re-insert
+        // idempotent on every backend, and repairs an index built before D1
+        // (which left deleted records out).
+        (void)im.apply_delete_snapshot(snap, static_cast<xindex::RecNo>(rn));
         return im.apply_insert_snapshot(
             snap,
             static_cast<xindex::RecNo>(rn));

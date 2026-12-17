@@ -179,3 +179,39 @@ the record ERSATZ lands on is unaffected.
 Still to do before retiring anything: CNXENGINE's P6 engine switch stays in
 its own spec (plan above). Next per the rulings: the Grimwood check, then
 the D1 scope check.
+
+## 2026-12-17 PT: ruling D1 landed (deleted records stay in the order)
+
+Scope check approved by Derald (card "Go as scoped"). What changed:
+
+| Path | Before | After |
+|---|---|---|
+| DELETE (cmd_delete.cpp) | erased the record's keys | sets the flag only; keys stay |
+| buffered COMMIT of a DELETE (table_commit_core.cpp) | erased the keys | post-image snapshot, keys stay |
+| RECALL (cmd_recall.cpp) | inserted the keys | erase-then-insert (idempotent; repairs a pre-D1 index) |
+| BUILDLMDB, row and bulk paths | skipped deleted records | keys them |
+| CdxBackend::rebuild | skipped deleted records | keys them |
+| REINDEX INX (build_inx) | skipped deleted records | keys them (INDEX ON already did) |
+| SEEK, INDEXSEEK | skipped deleted records always | skip them only under SET DELETED ON |
+| CNX REBUILD, REINDEX CDX, BROWSE delete, SQL ERASE | already kept the keys | unchanged |
+
+The scope check said the buffered COMMIT already kept the keys; reading the
+code showed it erased them too, so it is in the change.
+
+Graded answers that flipped, all expected by the ruling:
+
+- INDEX_CONTRACT R5.1 / R5.2 (SET DELETED OFF walks) now show deleted record
+  2 on CNX SORTED, CNX BPTREE and CDX disk; CDX RAM stays its marked
+  pre-edit order. The ICD R11 marks are gone. New R5.3 / R5.4: SEEK
+  "ADAMS" lands on deleted record 2 under SET DELETED OFF and on record 6
+  under ON.
+- CNX_TREEWALK W6, W7, W9 (SET DELETED OFF) include record 2.
+- SQLSEL_WHERE_SEEK, SQLSEL_RANGE_SEEK, SQLSEL_JOIN_EDGES, SQLSEL_LEFT_JOIN,
+  SQLSEL_JOIN_FAMILY: the "candidates=" count on an access-path line rises
+  by the deleted rows (they are index candidates now; SQLSEL still drops
+  them when it reads the row). Every result row set is unchanged.
+
+Upgrade note: an index built before D1 has no keys for records deleted
+before it was built, so under SET DELETED OFF those records are missing
+from the order until REINDEX / BUILDLMDB / REBUILD runs once (or the record
+is recalled). Under SET DELETED ON, the default, nothing visible changes.

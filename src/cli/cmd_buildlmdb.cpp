@@ -597,7 +597,9 @@ static TagBuild build_tag_lmdb_from_field(xbase::DbArea& area,
 
     for (std::uint64_t rn = 1; rn <= total; ++rn) {
         if (!area.gotoRec64(rn) || !area.readCurrent()) continue;
-        if (area.isDeleted()) continue;
+        // Ruling D1 (2026-12-17 PT): deleted records are keyed like live ones;
+        // SET DELETED filters them at read time (CNX REBUILD and REINDEX CDX
+        // already kept them).
 
         // The key bytes come from xindex/lmdb_key.hpp, the one builder every
         // LMDB key producer shares: a numeric field keys in numeric order.
@@ -989,7 +991,7 @@ static void build_tags_bulk(xbase::DbArea& area, MDB_env* env, const std::vector
             cli::bulk::RowSource src(area, "DOTTALK_BUILDLMDB_BULK");
             src.skip_unreadable(true);
             while (src.next()) {
-                if (src.deleted()) continue;
+                // D1: deleted rows are keyed too (see the row-by-row builder).
                 add_row_keys(area, src.recno(), live);
             }
         }

@@ -26,7 +26,8 @@
 *   R8 walk on the date tag; NULL keys on NN ascending (R8.2) and DESC (R8.3)
 *   R4 after GO 6 REPLACE AMT -1000, APPEND RID 7 BAKER 0, GO 2 DELETE (no
 *      rebuild): walks and SEEK "BAKER"
-*   R5 the walks under SET DELETED OFF
+*   R5 the walks under SET DELETED OFF; SEEK "ADAMS" (record 2, deleted, and
+*      record 6) under SET DELETED OFF (R5.3) and ON (R5.4)
 *   R6 CLOSE ALL, USE, SET ORDER, walk again
 *   R9 the pair's own builder after the edits (CNX REBUILD, BUILDLMDB YES,
 *      REINDEX CDX), then the walk and SEEK "BAKER"
@@ -43,17 +44,20 @@
 * difference for the index object to close): ICR R3.4, RAM CDX ignores SET
 * NEAR ON (Not found, EOF); ICR R4.x/R5.x/R6.1, RAM CDX does not maintain
 * itself on edits (maintainsIncrementally false, see IDXSTALE), so its order
-* is the pre-edit one. Measured: a deleted record is absent from the order
-* on every pair under SET DELETED OFF (the index drops it on DELETE).
+* is the pre-edit one. Measured BEFORE ruling D1: a deleted record was
+* absent from the order on every pair under SET DELETED OFF.
 * 2026-12-17 PT (rulings D1-D4 as recommended; D4 = grow this suite before
 * retiring the folded specs): rows R7, R1.4, R2.3-R2.5, R3.7, R8.2-R8.3 and
 * R11 added, test-only, answers recorded on development 4b416fef (Linux).
+* 2026-12-17 PT, ruling D1 (deleted records stay in the order, SET DELETED
+* filters them): R5.1/R5.2 now show deleted record 2 on every pair, the
+* ICD R11 marks are gone (BUILDLMDB keys deleted records), and R5.3/R5.4
+* grade SEEK against SET DELETED (it used to skip deleted records always).
 * Further MARKED CELLS: R7 differs by design (B-j). ICD/ICR R1.4 and R2.3:
 * ERSATZ TOP / BOTTOM read a CDX order as physical record order (1 and 6),
 * where CNX follows the order. ICR R3.7: INDEXSEEK returns 0 for every
-* key on a RAM CDX order, hits included. ICD R11: BUILDLMDB leaves the deleted record
-* out, while CNX REBUILD and REINDEX CDX keep it (ruling D1 B: deleted
-* records stay in the order and SET DELETED filters them).
+* key on a RAM CDX order, hits included. (ICD R11 was marked: BUILDLMDB
+* left the deleted record out until ruling D1, below.)
 * Disk tables erased at both ends, VDISK unmounted at the end; leaves SET
 * INDEXENGINE SORTED, SET NEAR OFF, SET DELETED ON; mints no catalog row.
 * Explicit-run until soaked.
@@ -367,7 +371,15 @@ SKIP -1
 ? RID
 SKIP -1
 ? RID
+SET CNX
+SET ORDER TAG LNAME
+FORMULA "IC|ICS|R5.3"
+SEEK "ADAMS"
+? RID
 SET DELETED ON
+FORMULA "IC|ICS|R5.4"
+SEEK "ADAMS"
+? RID
 CLOSE ALL
 SELECT 0
 USE ICS
@@ -792,7 +804,15 @@ SKIP -1
 ? RID
 SKIP -1
 ? RID
+SET CNX
+SET ORDER TAG LNAME
+FORMULA "IC|ICB|R5.3"
+SEEK "ADAMS"
+? RID
 SET DELETED ON
+FORMULA "IC|ICB|R5.4"
+SEEK "ADAMS"
+? RID
 CLOSE ALL
 SELECT 0
 USE ICB
@@ -1208,7 +1228,14 @@ SKIP -1
 ? RID
 SKIP -1
 ? RID
+SET ORDER TAG LNAME
+FORMULA "IC|ICD|R5.3"
+SEEK "ADAMS"
+? RID
 SET DELETED ON
+FORMULA "IC|ICD|R5.4"
+SEEK "ADAMS"
+? RID
 CLOSE ALL
 SELECT 0
 USE ICD
@@ -1617,7 +1644,14 @@ SKIP -1
 ? RID
 SKIP -1
 ? RID
+SET ORDER TAG LNAME
+FORMULA "IC|ICR|R5.3"
+SEEK "ADAMS"
+? RID
 SET DELETED ON
+FORMULA "IC|ICR|R5.4"
+SEEK "ADAMS"
+? RID
 CLOSE ALL
 SELECT 0
 USE ICR

@@ -357,7 +357,8 @@ static bool build_inx(DbArea& A, const std::string& exprTok, const fs::path& out
     for (int32_t rn = 1; rn <= total; ++rn) {
         if (!A.gotoRec(rn)) continue;
         if (!A.readCurrent()) continue;
-        if (A.isDeleted()) continue;
+        // Ruling D1 (2026-12-17 PT): deleted records stay in the order, as
+        // INDEX ON already builds it; SET DELETED filters them when read.
 
         std::string k = A.get(fldIdx);
         if (ftype == 'C' || ftype == 'c') {

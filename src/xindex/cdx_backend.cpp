@@ -451,7 +451,8 @@ void CdxBackend::rebuild_once_() {
         const std::uint64_t total = area_.recCount64();
         for (std::uint64_t rn = 1; rn <= total; ++rn) {
             if (!area_.gotoRec64(rn) || !area_.readCurrent()) continue;
-            if (area_.isDeleted()) continue;
+            // Ruling D1 (2026-12-17 PT): deleted records are keyed; SET DELETED
+            // filters them at read time (same rule as BUILDLMDB).
 
             // lmdb_key.hpp: the one key builder (numeric fields key in
             // numeric order). A zero-length field keeps its text unpadded.

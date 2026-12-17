@@ -298,6 +298,14 @@ static bool field_value_matches(xbase::DbArea& a, int fld, const std::string& ne
     return compare_field_value(a, fld, needleU) == 0;
 }
 
+// Ruling D1 (owner 2026-12-17 PT, AIF-202): a deleted record stays in the
+// order, and SET DELETED decides whether SEEK may land on it -- stepped over
+// under SET DELETED ON, a match like any other under SET DELETED OFF.
+static bool seek_hides(xbase::DbArea& a)
+{
+    return cli::Settings::deletedOn() && a.isDeleted();
+}
+
 // SEEK under the active order, any index backend (2026-12-14 PT, scoping doc
 // section 14). One route for CDX and CNX, and it talks to the backend only
 // through IIndexBackend: no command casts to a concrete backend.
@@ -308,7 +316,8 @@ static bool field_value_matches(xbase::DbArea& a, int fld, const std::string& ne
 //      landing is confirmed against the live field by compare_field_value.
 //      Forward from the bound: equal values first (lowest recno first), then
 //      the first greater value -- the ascending SET NEAR candidate. A deleted
-//      record is stepped over. Descending SET NEAR walks backward from the
+//      record is stepped over under SET DELETED ON (seek_hides). Descending
+//      SET NEAR walks backward from the
 //      bound: the last value below the needle.
 //   2. Absent: the backend knows the value is not in the index. With SET NEAR
 //      OFF that is the answer, so no O(n) walk.
@@ -374,7 +383,7 @@ static bool seek_via_active_order(xbase::DbArea& a,
             if (rn <= 0 || rn > a.recCount()) { fwd = Fwd::Bail; return false; }
             try {
                 if (!a.gotoRec(rn) || !a.readCurrent()) { fwd = Fwd::Bail; return false; }
-                if (a.isDeleted()) return true;
+                if (seek_hides(a)) return true;
                 const int cmp = compare_field_value(a, fld, needleU);
                 if (cmp == 0) { found_recno = rn; fwd = Fwd::Hit; return false; }
                 if (cmp < 0) { fwd = Fwd::Bail; return false; }   // rules disagree: walk
@@ -398,7 +407,7 @@ static bool seek_via_active_order(xbase::DbArea& a,
                 if (rn <= 0 || rn > a.recCount()) return false;
                 try {
                     if (!a.gotoRec(rn) || !a.readCurrent()) return false;
-                    if (a.isDeleted()) return true;
+                    if (seek_hides(a)) return true;
                     below = rn;
                     return false;
                 } catch (...) {
@@ -436,7 +445,7 @@ static bool seek_via_active_order(xbase::DbArea& a,
         const int32_t rn = static_cast<int32_t>(r);
         if (rn > 0 && rn <= a.recCount()) {
             try {
-                if (a.gotoRec(rn) && a.readCurrent() && !a.isDeleted()) {
+                if (a.gotoRec(rn) && a.readCurrent() && !seek_hides(a)) {
                     const int cmp = compare_field_value(a, fld, needleU);
 
                     if (cmp == 0) {
@@ -480,7 +489,7 @@ static bool seek_via_sequential_scan(xbase::DbArea& a,
         for (int32_t rn = 1; rn <= total; ++rn) {
             try {
                 if (!a.gotoRec(rn) || !a.readCurrent()) continue;
-                if (a.isDeleted()) continue;
+                if (seek_hides(a)) continue;
             } catch (...) {
                 continue;
             }

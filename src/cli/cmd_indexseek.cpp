@@ -87,6 +87,7 @@
 #include "xindex/null_key.hpp"   // AIF-169 P4: a NULL row never matches
 #include "cli/inx_null.hpp"       // AIF-169: NULL class byte on nullable INX keys
 #include "cli/path_resolver.hpp"
+#include "cli/settings.hpp"
 #include "cli/order_state.hpp"
 #include "textio.hpp"
 
@@ -507,6 +508,13 @@ static CdxResolve resolve_cdx_target(xbase::DbArea& A, const fs::path& tagArg) {
     return out;
 }
 
+// Ruling D1 (owner 2026-12-17 PT, AIF-202): a deleted record stays in the
+// order; SET DELETED decides whether INDEXSEEK may land on it.
+static bool indexseek_hides(xbase::DbArea& A)
+{
+    return cli::Settings::deletedOn() && A.isDeleted();
+}
+
 static bool indexseek_via_cdx(xbase::DbArea& A,
                               const std::string& value,
                               bool soft,
@@ -554,7 +562,7 @@ static bool indexseek_via_cdx(xbase::DbArea& A,
             if (rn == 0 || rn > A.recCount64()) return false;
             try {
                 if (!A.gotoRec64(rn) || !A.readCurrent()) return false;
-                if (A.isDeleted()) return true;
+                if (indexseek_hides(A)) return true;
                 if (field_value_matches(A, fld, needleU)) hit = rn;
             } catch (...) {
             }
@@ -583,7 +591,7 @@ static bool indexseek_via_cdx(xbase::DbArea& A,
         if (rn > 0 && rn <= static_cast<std::int64_t>(A.recCount64())) {
             try {
                 if (A.gotoRec64(static_cast<std::uint64_t>(rn)) && A.readCurrent()) {
-                    if (!A.isDeleted()) {
+                    if (!indexseek_hides(A)) {
                         // Confirm the candidate recno against the live DBF field.
                         // This keeps INDEXSEEK from trusting a stale or mismatched
                         // index entry without verification.
@@ -657,7 +665,7 @@ static bool indexseek_via_cnx(xbase::DbArea& A,
         if (rn == 0 || rn > A.recCount64()) return false;
         try {
             if (!A.gotoRec64(rn) || !A.readCurrent()) return false;
-            if (A.isDeleted()) return true;
+            if (indexseek_hides(A)) return true;
             if (field_value_matches(A, fld, needleU) || soft) {
                 out_recno = rn;     // exact hit, or SOFT: first at/after the value
                 hit = true;
