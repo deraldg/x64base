@@ -53,4 +53,4 @@ fi
 
 mkdir -p "$DATA/logs"
 cd "$DATA"
-UIDEF_DBF_ROOT="$DBF" exec "$EXE" > "$DATA/logs/cascade_app-$(date +%Y%m%d-%H%M%S).log" 2>&1
+UIDEF_DATA_ROOT="$REPO/dottalkpp/data" UIDEF_DBF_ROOT="$DBF" UIDEF_LMDB_ROOT="$DATA" exec "$EXE" > "$DATA/logs/cascade_app-$(date +%Y%m%d-%H%M%S).log" 2>&1
