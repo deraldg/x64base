@@ -25,7 +25,8 @@
 // values out (TupleRow, FieldDescription, strings). Nothing here hands out an
 // engine, an area or a pointer into one, so a socket can carry each call as is.
 //
-// Implementations: uidef_data_local.cpp (in-process, over the host's engine).
+// Implementations: uidef_data_local.cpp (in-process, over the host's engine) and
+// uidef_data_server.cpp (client mode, over x64base_sqld; built into cascade_app).
 #pragma once
 
 #include <cstdint>
@@ -103,7 +104,10 @@ public:
     virtual void shutdown() = 0;
 };
 
-// The host supplies the provider (gui/uidef/wx_host.cpp: in-process).
+// The host supplies the provider (gui/uidef/wx_host.cpp: in-process). A build
+// with UIDEF_WITH_SERVER answers from server_provider() instead when the
+// environment names a server (UIDEF_SERVER=host:port/database).
 Provider& provider();
+Provider& server_provider();
 
 } // namespace uidef::data

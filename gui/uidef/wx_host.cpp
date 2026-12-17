@@ -298,6 +298,17 @@ struct Boot {
     Boot() {
         const std::vector<std::string>& names = uidef_source_tables();
         if (names.empty()) return;          // the document declares no tables
+#ifdef UIDEF_WITH_SERVER
+        // Client mode: the tables live in x64base_sqld, so this process makes
+        // no engine and opens nothing. The relation graph still goes to the
+        // data seam (uidef_data_server.cpp keeps it for match counts).
+        if (const char* s = std::getenv("UIDEF_SERVER"); s && *s) {
+            std::cout << "uidef_host: client mode, server " << s
+                      << " (no engine in this process)\n";
+            uidef_attach_source();
+            return;
+        }
+#endif
         uidef_host::boot();                 // engine + INIT first: they may set the root
         const fs::path root = table_root();
         if (root.empty()) {

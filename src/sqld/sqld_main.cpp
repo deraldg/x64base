@@ -16,7 +16,7 @@
 //   x64base_sqld --worker --config <...> --fd 3 ...        worker (Linux, started by the listener)
 //   x64base_sqld --worker --config <...> --pipe <h> ...    worker (Windows, started by the listener)
 #include "sqld_config.hpp"
-#include "sqld_net.hpp"
+#include "xwp/xwp_net.hpp"
 #include "sqld_worker.hpp"
 
 #include <atomic>

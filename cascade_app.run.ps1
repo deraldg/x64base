@@ -6,7 +6,7 @@
 # lane: AIF-120
 # owner: member.derald
 # status: candidate
-# entry: .\cascade_app.run.ps1 [-Reset] [-NoIndexBuild] [-Exe <path>]
+# entry: .\cascade_app.run.ps1 [-Reset] [-NoIndexBuild] [-Exe <path>] [-Server host:port/db [-Member <member.key>]]
 # invoked_by: labtalk/registries/portal.yaml (launcher.cascade_app)
 #
 # A thin wrapper: every parameter goes unchanged to
@@ -17,7 +17,9 @@
 param(
     [switch]$Reset,
     [switch]$NoIndexBuild,
-    [string]$Exe = ''
+    [string]$Exe = '',
+    [string]$Server = '',
+    [string]$Member = 'member.ai.cascadeapp'
 )
 $ErrorActionPreference = 'Stop'
 & (Join-Path $PSScriptRoot 'dottalkpp\data\systems\cascade_erp\app\Start-CascadeApp.ps1') @PSBoundParameters

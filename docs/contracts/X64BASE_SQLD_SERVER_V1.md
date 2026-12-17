@@ -258,7 +258,7 @@ smoke runs on Grimwood.
 | Item | As built |
 | --- | --- |
 | Target | `x64base_sqld` in the root `CMakeLists.txt` beside `dottalk_bbsd` (option `DOTTALK_BUILD_SQLD`, ON). The SQL core is built from `cmake/X64baseSqlselCore.cmake` as `sqld_sqlsel_core`; the session and its support sources (`cmake/X64baseSession.cmake` lists) are compiled into the exe, as `dottalk_bbsd` compiles `path_state`/`path_resolver`, so the root `xindex` target is unchanged. Identity and `src/security` sources as `dottalk_bbsd`. |
-| Sources | `src/sqld/`: `sqld_main.cpp` (listener, hand-off), `sqld_worker.cpp` (one connection), `sqld_values.cpp` (XWP 10 mapping), `sqld_config.cpp`, `sqld_net.hpp`. Codec `include/xwp/xwp.hpp`. |
+| Sources | `src/sqld/`: `sqld_main.cpp` (listener, hand-off), `sqld_worker.cpp` (one connection), `sqld_values.cpp` (XWP 10 mapping), `sqld_config.cpp`. Codec `include/xwp/xwp.hpp`; sockets `include/xwp/xwp_net.hpp` (moved from `src/sqld/sqld_net.hpp` in step 4 so clients share it). |
 | Hand-off | Linux: fork+exec, socket on fd 3. Windows: worker created suspended, `WSADuplicateSocketW`, protocol info over an anonymous pipe whose read end is the only inherited handle (`PROC_THREAD_ATTRIBUTE_HANDLE_LIST`). The cancel key goes by environment, never the command line. |
 | Config | `sqld.json` as 6.1, plus `data_root` (required): the DATA folder whose `metadata/identity` catalog members log in against. Unknown keys, a non-loopback host, a missing folder and `access` other than `read_only` are start-up errors. Example: `tools/sqld/sqld.example.json`. A database value is the folder that holds the tables (as the ODBC driver's DBQ). |
 | Capacity | The listener counts live workers; at `max_connections` it still hands the socket to a worker started with `--at-capacity`, which answers `53300` after HELLO, so the listener never parses the protocol. |
@@ -269,6 +269,21 @@ smoke runs on Grimwood.
 | Added SQLSTATEs | `24000` FETCH of an id that is not open; `08006` the database folder could not be opened after AUTH (then close). |
 | Log | One line per event (listen, connect, auth_ok, auth_fail, statement with class/rows or SQLSTATE/ms, meta, disconnect, worker_exit, stopping, stopped). Worker stdout (engine chatter) goes to `<log>.engine` on Linux. |
 | Shutdown | SIGTERM/Ctrl-C to the listener: it stops accepting, signals workers (SIGTERM on Linux; a named event `Local\x64base_sqld_stop_<pid>` on Windows), waits 10 s, then kills. An idle worker answers `57P01` and closes. |
+
+### 9b. Step 4 as built (2026-12-17 PT): display hints and the Cascade app as a client
+
+| Item | As built |
+| --- | --- |
+| XWP 1.1 | `kMinor` 1. WELCOME negotiates min(client, server); a 1.0 client is served 1.0 unchanged. |
+| META kind 6 | Display hints, 22 columns: `TABLE_CAT`, `TABLE_SCHEM`, `TABLE_NAME`, `COLUMN_NAME`, `ORDINAL_POSITION`, `X64_TYPE`, `FIELD_LENGTH`, `FIELD_DECIMALS`, `CAPTION`, `CAPTION_SOURCE`, `CAPTION_MSGID`, `FORMAT`, `FORMAT_SOURCE`, `DISPLAY_WIDTH`, `DISPLAY_WIDTH_SOURCE`, `ALIGN`, `ALIGN_SOURCE`, `HIDDEN` (`YES`/`NO`), `HIDDEN_SOURCE`, `HELP`, `HELP_SOURCE`, `DOMAIN`. Every hint is sent, derived ones included, with its provenance (AIF-201 `DESCRIBE`). Read on the server by `x64odbc::Session::describe_display` = `describe_fields` + `overlay_all`, the reader `DESCRIBE`, the GUI and the ODBC driver already use. A 1.0 client asking kind 6 gets `0A000`. |
+| Client library | `include/xwp/xwp_client.hpp`: blocking client (connect, AUTH, QUERY with FETCH/CLOSE, META, BYE). `sqld_smoke` keeps its own client on purpose. |
+| Cascade app | `gui/uidef/uidef_data_server.cpp`: the `uidef::data::Provider` over XWP, built into `cascade_app` (`UIDEF_WITH_SERVER`). Chosen when `UIDEF_SERVER=host:port/db` is set (`cascade_app.run.ps1 -Server`); the host then makes no engine and opens no table. Grid = `SELECT` with fetch_size = the grid's row limit (rest CLOSEd); ordered = `ORDER BY` the declared key (META 3); drill-down FOR `FIELD = value` = `WHERE`, any other FOR refused on the status bar; status = row N / M of the result; table spelling from META 1 (the server is case-sensitive on Linux); edits refused until J5; `blank_as_null=1` so blank dates do not stop a grid. |
+| Smoke | `sqld_smoke` 79 checks: kind 6 shape, stored caption/format/width/help, hidden, derived caption provenance `default:name`, type facts, and `0A000` for a 1.0 client. |
+
+Measured in the cloud (Linux, g++ 13, Xvfb): `cascade_app` in client mode against a local
+`x64base_sqld` over the Cascade copy shows the same captions, formats and drill-downs as
+local mode (Customers -> Sales orders, AR invoices -> AR payments, Reports); closing the
+window sends BYE (worker exit 0). Windows not run.
 
 NOT CLAIMED in step 3: CANCEL closes without a reply but does not yet stop the target's
 statement (a SELECT runs to completion inside the session before rows stream);
@@ -313,6 +328,7 @@ registration (S-e) are not written; Windows not run.
 ## NOT CLAIMED
 
 As written 2026-12-12: no code, no CMake change, no identity change, no service registered.
-Since then J1 steps 1-3 built the identity change, the codec and the server (section 9a);
+Since then J1 steps 1-4 built the identity change, the codec, the server (section 9a) and the
+display-hint META kind plus the Cascade app's client mode (section 9b);
 still no service registered. Process start cost on Windows is an estimate, to be measured
 on Grimwood.

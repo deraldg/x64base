@@ -6,7 +6,7 @@
 # lane: AIF-120
 # owner: member.derald
 # status: candidate
-# entry: .\cascade_app.run.ps1 [-Reset] [-NoIndexBuild] [-Exe <path>]
+# entry: .\cascade_app.run.ps1 [-Reset] [-NoIndexBuild] [-Exe <path>] [-Server host:port/db [-Member <member.key>]]
 # invoked_by: cascade_app.run.ps1 at the repo root (portal launcher.cascade_app)
 #
 # The app always writes to a COPY (owner ruling 2026-12-17): Cascade's own files
@@ -24,11 +24,22 @@
 #   data\dbf\CASCADE_*.dbf + CASCADE_*.cdx   tables and their CDX containers
 #   data\schemas\SYSDISP*.dbf                captions/formats (DESCRIBE), beside dbf
 #   data\CASCADE_*.cdx.d\                    LMDB envs; the app runs with cwd = data
+#
+# Client mode (-Server, AIF-196 J1 step 4; owner 2026-12-17 "definitely go client
+# mode"): the app opens no table itself and asks x64base_sqld over XWP instead.
+#   .\cascade_app.run.ps1 -Server 127.0.0.1:8766/cascade
+# -Member names who logs in (default member.ai.cascadeapp, which needs the
+# data.sql.read grant); its token is read from the file USER TOKEN writes,
+# %LOCALAPPDATA%\x64base\bbs\tokens\<member>.token. The token never goes on a
+# command line. No data copy is made or touched in this mode; grids are read-only
+# until writes by primary key (J5).
 [CmdletBinding()]
 param(
     [switch]$Reset,
     [switch]$NoIndexBuild,
-    [string]$Exe = ''
+    [string]$Exe = '',
+    [string]$Server = '',
+    [string]$Member = 'member.ai.cascadeapp'
 )
 $ErrorActionPreference = 'Stop'
 
@@ -53,6 +64,32 @@ function Find-AppExe {
                "cmake --build build\uidef-native --config Release --target cascade_app")
     }
     return $pick
+}
+
+if ($Server) {
+    if ($Server -notmatch '^[^:/]+:\d+/.+$') { throw "-Server must be host:port/database, e.g. 127.0.0.1:8766/cascade" }
+    $tokenFile = Join-Path $env:LOCALAPPDATA ('x64base\bbs\tokens\' + $Member + '.token')
+    if (-not (Test-Path -LiteralPath $tokenFile)) {
+        throw ("No token file for $Member at $tokenFile. As the owner, in the CLI: " +
+               "USER ADD $Member AI ; USER GRANT data.sql.read TO $Member ; USER TOKEN $Member ; USER SAVE")
+    }
+    $app = Find-AppExe
+    $runDir = Join-Path $appDir 'client'
+    $logDir = Join-Path $runDir 'logs'
+    New-Item -ItemType Directory -Path $logDir -Force | Out-Null
+    $log = Join-Path $logDir ('cascade_app-' + (Get-Date -Format 'yyyyMMdd-HHmmss') + '.log')
+    Remove-Item Env:UIDEF_DBF_ROOT, Env:UIDEF_LMDB_ROOT -ErrorAction SilentlyContinue
+    $env:UIDEF_DATA_ROOT         = Join-Path $repo 'dottalkpp\data'
+    $env:UIDEF_SERVER            = $Server
+    $env:UIDEF_SERVER_MEMBER     = $Member
+    $env:UIDEF_SERVER_TOKEN_FILE = $tokenFile
+    $env:PATH = $app.DirectoryName + [IO.Path]::PathSeparator + $env:PATH
+    Write-Host ("cascade_app: {0} (built {1})" -f $app.FullName, $app.LastWriteTime)
+    Write-Host "Client mode: server $Server as $Member (no local tables opened)"
+    Start-Process -FilePath $app.FullName -WorkingDirectory $runDir `
+        -RedirectStandardOutput $log -RedirectStandardError ($log + '.err')
+    Write-Host "Console output: $log"
+    return
 }
 
 if ($Reset -and (Test-Path -LiteralPath $dataDir)) {
@@ -120,6 +157,7 @@ $log = Join-Path $logDir ('cascade_app-' + (Get-Date -Format 'yyyyMMdd-HHmmss') 
 # The app starts the way the shell starts (wx_host.cpp boot()): the house data
 # root names the BIN slot, so INIT runs dottalkpp\bin\dottalkpp.ini and init.ini;
 # the copy's own folders are the DBF/INDEXES and LMDB slots.
+Remove-Item Env:UIDEF_SERVER, Env:UIDEF_SERVER_MEMBER, Env:UIDEF_SERVER_TOKEN_FILE -ErrorAction SilentlyContinue
 $env:UIDEF_DATA_ROOT = Join-Path $repo 'dottalkpp\data'
 $env:UIDEF_DBF_ROOT  = $dbfDir
 $env:UIDEF_LMDB_ROOT = $dataDir

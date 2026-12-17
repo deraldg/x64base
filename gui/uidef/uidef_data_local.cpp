@@ -21,6 +21,7 @@
 #include "uidef_data.hpp"
 
 #include <algorithm>
+#include <cstdlib>
 #include <cctype>
 #include <iostream>
 #include <sstream>
@@ -288,7 +289,18 @@ private:
 
 namespace uidef::data {
 Provider& provider() {
+#ifdef UIDEF_WITH_SERVER
+    // Client mode (owner 2026-12-17, "definitely go client mode"): chosen once,
+    // by the environment the launcher's -Server switch sets.
+    static Provider& chosen = []() -> Provider& {
+        if (const char* s = std::getenv("UIDEF_SERVER"); s && *s) return server_provider();
+        static LocalProvider p;
+        return p;
+    }();
+    return chosen;
+#else
     static LocalProvider p;
     return p;
+#endif
 }
 } // namespace uidef::data
