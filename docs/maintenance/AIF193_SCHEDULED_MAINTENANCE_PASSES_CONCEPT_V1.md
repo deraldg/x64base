@@ -657,7 +657,8 @@ Sync-Development stopped on forgotten local edits in `D:\code\ccode`, one of the
 CHECKs, both in `tools/passes/upkeep_audit.py`, both report only:
 
 * `PASS.PRQUEUE` runs the same code as `.\PR-Queue.ps1` (`tools/git/pr_queue.py`),
-  records the run to `SYSPRQRUN` / `SYSPRQ` / `SYSPRQDONE` (so the ledger gets a daily
+  records the run to `SYSQRUN` / `SYSQITEM` / `SYSQDONE`, QUEUE `pr` (was `SYSPRQ*` until
+  AIF-208 Q4; so the ledger gets a daily
   snapshot), then raises: conflict or red checks for 1 day REVIEW, 3 days FAIL; open
   3 days REVIEW; draft 7 days REVIEW; merged out of order (`IN_ORDER = no`) in the last
   7 days REVIEW. How long a PR has been in conflict is the unbroken run of ledger

@@ -413,27 +413,13 @@ def next_item(placed: list[Item], agent: str | None = None) -> Item | None:
 # Each recorded run appends to three log CSVs in dottalkpp/data/metadata/reports/
 # (gitignored, machine-local) and rebuilds SYSQRUN, SYSQITEM and SYSQDONE from them
 # with scripts/metadata/SYSQ_SEED_v1.dts. The QUEUE column keeps queues apart
-# (DQ-e): the dev queue is "dev"; the PR queue keeps SYSPRQ* until Q4.
+# (DQ-e): the dev queue is "dev", the PR queue "pr" (since Q4).
 
-RUN_CSV = "SYSQRUN_LOG_v1.csv"
-ITEM_CSV = "SYSQITEM_LOG_v1.csv"
-DONE_CSV = "SYSQDONE_LOG_v1.csv"
-RUN_COLS = ["RUN_ID", "QUEUE", "RUN_DATE", "RUN_TS", "OPEN_N", "READY_N", "NEXT_ITEM", "DONE_N"]
-ITEM_COLS = ["RUN_ID", "QUEUE", "POS", "ITEM", "KIND", "LANE", "PRIORITY", "SIZE", "STATE", "OWNER",
-             "DEPENDS", "RAISED", "WHY", "TITLE"]
-DONE_COLS = ["QUEUE", "ITEM", "OUTCOME", "DONE_DATE", "LAST_POS", "LAST_STATE", "IN_ORDER", "RUN_ID",
-             "TITLE"]
-TABLES = (("SYSQRUN", RUN_CSV, RUN_COLS), ("SYSQITEM", ITEM_CSV, ITEM_COLS),
-          ("SYSQDONE", DONE_CSV, DONE_COLS))
-# The widths in the seed script; IMPORT truncates a wider value without a warning.
-WIDTH = {"RUN_ID": 24, "QUEUE": 8, "RUN_TS": 25, "NEXT_ITEM": 10, "ITEM": 10, "KIND": 10,
-         "LANE": 10, "PRIORITY": 2, "SIZE": 1, "STATE": 8, "OWNER": 16, "DEPENDS": 60,
-         "WHY": 200, "TITLE": 120, "OUTCOME": 8, "LAST_STATE": 8, "IN_ORDER": 3}
-NUMERIC = {"OPEN_N", "READY_N", "DONE_N", "POS", "LAST_POS"}
-DATES = {"RUN_DATE", "RAISED", "DONE_DATE"}
-LEDGER = qc.Ledger(name="dev_queue", tables=TABLES,
-                   seed_rel=qc.DATA_REL / "scripts" / "metadata" / "SYSQ_SEED_v1.dts",
-                   import_tag="SYSQ", width=WIDTH, numeric=NUMERIC, dates=DATES)
+RUN_CSV, ITEM_CSV, DONE_CSV = qc.SYSQ_RUN_CSV, qc.SYSQ_ITEM_CSV, qc.SYSQ_DONE_CSV
+RUN_COLS, ITEM_COLS, DONE_COLS = qc.SYSQ_RUN_COLS, qc.SYSQ_ITEM_COLS, qc.SYSQ_DONE_COLS
+TABLES = qc.SYSQ.tables
+WIDTH = qc.SYSQ.width
+LEDGER = qc.SYSQ          # shared with the PR queue (QUEUE = "pr"), one lock
 
 
 def in_order(last_state: str) -> str:
@@ -456,7 +442,8 @@ def build_rows(placed: list[Item], gone: list[Item], stamp: dt.datetime, last_ru
             "RUN_ID": run_id, "QUEUE": QUEUE, "POS": i.position, "ITEM": i.item, "KIND": i.kind,
             "LANE": i.lane, "PRIORITY": i.priority, "SIZE": i.size, "STATE": i.state, "OWNER": i.owner,
             "DEPENDS": " ".join(i.depends), "RAISED": i.raised.replace("-", ""),
-            "WHY": "; ".join(i.why), "TITLE": i.title}.items()})
+            "WHY": "; ".join(i.why), "TITLE": i.title,
+            "REF": f"#{i.pr}" if i.pr else ""}.items()})
     live = {i.item for i in placed}
     gone_by_id = {i.item: i for i in gone}
     new_done = []
@@ -470,12 +457,14 @@ def build_rows(placed: list[Item], gone: list[Item], stamp: dt.datetime, last_ru
             "QUEUE": QUEUE, "ITEM": key, "OUTCOME": outcome, "DONE_DATE": ymd,
             "LAST_POS": r.get("POS", ""), "LAST_STATE": r.get("STATE", ""),
             "IN_ORDER": in_order(r.get("STATE", "")) if outcome in ("done", "closed") else "",
-            "RUN_ID": run_id, "TITLE": (g.title if g else r.get("TITLE", ""))}.items()})
+            "RUN_ID": run_id, "TITLE": (g.title if g else r.get("TITLE", "")),
+            "OWNER": (g.owner if g else r.get("OWNER", "")), "REF": r.get("REF", ""),
+            "DONE_TS": stamp.isoformat(timespec="seconds")}.items()})
     nxt = next_item(placed)
     run = {k: c(k, v) for k, v in {
         "RUN_ID": run_id, "QUEUE": QUEUE, "RUN_DATE": ymd, "RUN_TS": stamp.isoformat(timespec="seconds"),
         "OPEN_N": len(placed), "READY_N": sum(i.state == "READY" for i in placed),
-        "NEXT_ITEM": nxt.item if nxt else "", "DONE_N": len(new_done)}.items()}
+        "NEXT_ITEM": nxt.item if nxt else "", "DONE_N": len(new_done), "REPO": ""}.items()}
     return run, rows, new_done
 
 
@@ -493,9 +482,7 @@ def record(root: Path, placed: list[Item], gone: list[Item], stamp: dt.datetime)
             last_run = list({r["ITEM"]: r for r in items_old
                              if r["RUN_ID"] == last_id and r["QUEUE"] == QUEUE}.values())
         # Two runs in the same second would share a RUN_ID; move the stamp on.
-        taken = {r["RUN_ID"] for r in runs}
-        while LEDGER.clean("RUN_ID", "dvq." + stamp.strftime("%Y%m%dT%H%M%S")) in taken:
-            stamp += dt.timedelta(seconds=1)
+        _, stamp = qc.run_stamp("dvq", stamp, {r["RUN_ID"] for r in runs})
         run, rows, new_done = build_rows(placed, gone, stamp, last_run,
                                          {r["ITEM"] for r in done_old if r["QUEUE"] == QUEUE})
         LEDGER.append(root, ITEM_CSV, rows)

@@ -4,11 +4,11 @@
 # layer: helper
 # owns: the shared queue method (dependency order, append-only ledger CSVs rebuilt into x64 tables, text/Markdown output) used by every house queue
 # project: project.coordination
-# lane: OI-095
+# lane: AIF-208
 # owner: member.derald
 # status: candidate
-# entry: imported by tools/git/pr_queue.py (and the dev queue, OI-095 Q1)
-# invoked_by: tools/git/pr_queue.py, tools/passes/upkeep_audit.py (through pr_queue)
+# entry: imported by tools/git/pr_queue.py and tools/git/dev_queue.py
+# invoked_by: tools/git/pr_queue.py, tools/git/dev_queue.py, tools/passes/upkeep_audit.py
 """
 The one queue method for every queue, all in x64base (OI-095, owner ask
 2026-12-16 PT: "we should also use the methodolgy for other queues too like
@@ -29,6 +29,8 @@ What is shared
                 reads the tables back through SQLSEL and compares them with
                 the CSVs. Same shape as SYSCONTRACTCHG
                 (tools/reports/contract_change_log.py).
+  SYSQ          the one ledger every house queue records into: SYSQRUN,
+                SYSQITEM, SYSQDONE keyed by QUEUE (dev, pr), one lock.
   render_text / render_markdown
                 the queue as a fixed-width table or a Markdown table.
 
@@ -127,6 +129,38 @@ def read_csv(path: Path, cols: list[str]) -> list[dict]:
         return [dict(row) for row in r]
 
 
+def upgrade_csv(path: Path, cols: list[str]) -> bool:
+    """A log CSV whose header is an older column list (every old column still in
+    `cols`) is rewritten with the new header, new columns blank. True if rewritten.
+    Any other header is refused: the file is not this ledger's."""
+    with path.open(encoding="ascii", newline="") as fh:
+        r = csv.DictReader(fh)
+        old = r.fieldnames or []
+        if old == cols:
+            return False
+        if not set(old) <= set(cols):
+            raise ValueError(f"{path.name}: header {old} is not an older form of {cols}")
+        rows = [dict(row) for row in r]
+    tmp = path.with_suffix(path.suffix + ".upgrade")
+    with tmp.open("w", encoding="ascii", newline="") as fh:
+        w = csv.DictWriter(fh, fieldnames=cols, lineterminator="\n", restval="")
+        w.writeheader()
+        w.writerows(rows)
+    os.replace(tmp, path)
+    return True
+
+
+def run_stamp(prefix: str, stamp, taken: set[str], width: int = 24) -> tuple[str, object]:
+    """A RUN_ID '<prefix>.YYYYMMDDTHHMMSS' not in `taken`: two runs in the same
+    second move the later one on a second (DQ-0034). Returns (run_id, stamp)."""
+    import datetime as _dt
+    while True:
+        rid = f"{prefix}.{stamp.strftime('%Y%m%dT%H%M%S')}"[:width]
+        if rid not in taken:
+            return rid, stamp
+        stamp += _dt.timedelta(seconds=1)
+
+
 def append_csv(path: Path, cols: list[str], rows: list[dict]) -> None:
     with path.open("a", encoding="ascii", newline="") as fh:
         w = csv.DictWriter(fh, fieldnames=cols, lineterminator="\n")
@@ -147,7 +181,7 @@ class Ledger:
     tables      ((TABLE, CSV_NAME, [COLS]), ...) in seed order
     seed_rel    the DOTSCRIPT that creates the tables and IMPORTs the CSVs
     import_tag  the text every IMPORT line of the seed shares after
-                "metadata/reports/" (the PR queue: "SYSPRQ"), used to count
+                "metadata/reports/" ("SYSQ"), used to count
                 the imported rows
     width       C-field widths; IMPORT truncates a wider value WITHOUT a
                 warning (SYSACCOMP finding, 2026-12-10), so clean() cuts first
@@ -180,6 +214,7 @@ class Ledger:
         return s[:w].rstrip() if w else s
 
     def ensure_csvs(self, root: Path) -> None:
+        """Create missing log CSVs; upgrade one written before columns were added."""
         d = root / self.log_rel
         d.mkdir(parents=True, exist_ok=True)
         for _, name, cols in self.tables:
@@ -187,6 +222,8 @@ class Ledger:
             if not p.exists():
                 with p.open("w", encoding="ascii", newline="") as fh:
                     csv.writer(fh, lineterminator="\n").writerow(cols)
+            else:
+                upgrade_csv(p, cols)
 
     def read(self, root: Path, csv_name: str) -> list[dict]:
         cols = next(c for _, n, c in self.tables if n == csv_name)
@@ -283,6 +320,35 @@ class Ledger:
             if self.norm(got, cols) != self.norm(want, cols):
                 errs.append(f"{table} ({len(got)} rows) differs from {name} ({len(want)} rows); run rebuild")
         return (1 if errs else 0), errs
+
+
+# ------------------------------------------------- the house queue ledger
+# Every house queue records into ONE set of x64 tables keyed by QUEUE (ruling
+# DQ-e): the dev queue ("dev", tools/git/dev_queue.py) and the PR merge-order
+# queue ("pr", tools/git/pr_queue.py; moved off SYSPRQ* in step Q4). Columns that
+# only one queue fills stay blank for the other. Seed: SYSQ_SEED_v1.dts.
+
+SYSQ_RUN_CSV = "SYSQRUN_LOG_v1.csv"
+SYSQ_ITEM_CSV = "SYSQITEM_LOG_v1.csv"
+SYSQ_DONE_CSV = "SYSQDONE_LOG_v1.csv"
+SYSQ_RUN_COLS = ["RUN_ID", "QUEUE", "RUN_DATE", "RUN_TS", "OPEN_N", "READY_N", "NEXT_ITEM", "DONE_N",
+                 "REPO"]
+SYSQ_ITEM_COLS = ["RUN_ID", "QUEUE", "POS", "ITEM", "KIND", "LANE", "PRIORITY", "SIZE", "STATE",
+                  "OWNER", "DEPENDS", "RAISED", "WHY", "TITLE", "REF", "BASE", "CHECKS", "SHARED"]
+SYSQ_DONE_COLS = ["QUEUE", "ITEM", "OUTCOME", "DONE_DATE", "LAST_POS", "LAST_STATE", "IN_ORDER",
+                  "RUN_ID", "TITLE", "OWNER", "REF", "DONE_TS", "SHA"]
+# The widths in the seed script; IMPORT truncates a wider value without a warning.
+SYSQ_WIDTH = {"RUN_ID": 24, "QUEUE": 8, "RUN_TS": 25, "NEXT_ITEM": 10, "ITEM": 10, "KIND": 10,
+              "LANE": 10, "PRIORITY": 2, "SIZE": 1, "STATE": 8, "OWNER": 16, "DEPENDS": 60,
+              "WHY": 200, "TITLE": 120, "OUTCOME": 8, "LAST_STATE": 8, "IN_ORDER": 3,
+              "REPO": 40, "REF": 80, "BASE": 40, "CHECKS": 8, "SHARED": 40, "DONE_TS": 25, "SHA": 12}
+SYSQ = Ledger(name="sysq",
+              tables=(("SYSQRUN", SYSQ_RUN_CSV, SYSQ_RUN_COLS), ("SYSQITEM", SYSQ_ITEM_CSV, SYSQ_ITEM_COLS),
+                      ("SYSQDONE", SYSQ_DONE_CSV, SYSQ_DONE_COLS)),
+              seed_rel=DATA_REL / "scripts" / "metadata" / "SYSQ_SEED_v1.dts",
+              import_tag="SYSQ", width=SYSQ_WIDTH,
+              numeric={"OPEN_N", "READY_N", "DONE_N", "POS", "LAST_POS"},
+              dates={"RUN_DATE", "RAISED", "DONE_DATE"}, lock_name=".sysq.lock")
 
 
 # -------------------------------------------------------------------- output

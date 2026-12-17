@@ -48,6 +48,7 @@ import argparse
 import datetime as dt
 import importlib.util
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -311,46 +312,39 @@ def load(repo: str) -> tuple[list[Pr], dict[int, str]]:
 
 
 # ------------------------------------------------------------------ the ledger
-# Each recorded run appends to three log CSVs in dottalkpp/data/metadata/reports/
-# (gitignored, machine-local) and rebuilds the x64 tables SYSPRQRUN, SYSPRQ and
-# SYSPRQDONE from them with scripts/metadata/SYSPRQ_SEED_v1.dts. Same pattern
-# and helpers as tools/reports/contract_change_log.py (SYSCONTRACTCHG).
+# Each recorded run appends to the house queue ledger's log CSVs in
+# dottalkpp/data/metadata/reports/ (gitignored, machine-local) with QUEUE = "pr",
+# and rebuilds the x64 tables SYSQRUN, SYSQITEM and SYSQDONE from them with
+# scripts/metadata/SYSQ_SEED_v1.dts (tools/git/queue_core.py SYSQ, shared with
+# the dev queue; AIF-208 step Q4, owner go 2026-12-16 PT). A PR is the item
+# "#326"; its head branch is REF, its author the OWNER, its created date RAISED.
+# Until Q4 the PR queue had its own tables SYSPRQRUN / SYSPRQ / SYSPRQDONE; the
+# first run after Q4 copies their logs in (migrate_legacy) and renames them
+# *.migrated, so no history is lost.
 
 HERE = _HERE
 DEFAULT_ROOT = HERE.parents[1]
-DATA_REL = Path("dottalkpp") / "data"
-LOG_REL = DATA_REL / "metadata" / "reports"
-SEED_REL = DATA_REL / "scripts" / "metadata" / "SYSPRQ_SEED_v1.dts"
-WORK_REL = DATA_REL / "tmp" / "pr_queue"
-DEFAULT_EXE = "dottalkpp/bin/dottalkpp.exe"
-LOCK = ".pr_queue.lock"
+DATA_REL = qc.DATA_REL
+LOG_REL = qc.REPORTS_REL
+DEFAULT_EXE = qc.DEFAULT_EXE
+QUEUE = "pr"
+LEDGER = qc.SYSQ
+SEED_REL = LEDGER.seed_rel
+RUN_CSV, ITEM_CSV, DONE_CSV = qc.SYSQ_RUN_CSV, qc.SYSQ_ITEM_CSV, qc.SYSQ_DONE_CSV
+RUN_COLS, ITEM_COLS, DONE_COLS = qc.SYSQ_RUN_COLS, qc.SYSQ_ITEM_COLS, qc.SYSQ_DONE_COLS
+TABLES = LEDGER.tables
+WIDTH = LEDGER.width
 
-RUN_CSV = "SYSPRQRUN_LOG_v1.csv"
-PRQ_CSV = "SYSPRQ_LOG_v1.csv"
-DONE_CSV = "SYSPRQDONE_LOG_v1.csv"
-RUN_COLS = ["RUN_ID", "RUN_DATE", "RUN_TS", "REPO", "OPEN_N", "READY_N", "NEXT_PR", "DONE_N"]
-PRQ_COLS = ["RUN_ID", "POS", "PR", "AGENT", "HEAD", "BASE", "STATE", "CHECKS", "DEPENDS",
-            "SHARED", "CREATED", "WHY", "TITLE"]
-DONE_COLS = ["PR", "OUTCOME", "DONE_DATE", "DONE_TS", "MERGE_SHA", "AGENT", "HEAD", "LAST_POS",
-             "LAST_STATE", "IN_ORDER", "RUN_ID", "TITLE"]
-TABLES = (("SYSPRQRUN", RUN_CSV, RUN_COLS), ("SYSPRQ", PRQ_CSV, PRQ_COLS),
-          ("SYSPRQDONE", DONE_CSV, DONE_COLS))
-# The widths in the seed script; IMPORT truncates a wider value without a warning.
-WIDTH = {"RUN_ID": 24, "RUN_TS": 25, "REPO": 40, "AGENT": 10, "HEAD": 80, "BASE": 80,
-         "STATE": 8, "CHECKS": 8, "DEPENDS": 40, "SHARED": 40, "WHY": 200, "TITLE": 120,
-         "OUTCOME": 8, "DONE_TS": 25, "MERGE_SHA": 12, "LAST_STATE": 8, "IN_ORDER": 3}
-NUMERIC = {"OPEN_N", "READY_N", "NEXT_PR", "DONE_N", "POS", "PR", "LAST_POS"}
-DATES = {"RUN_DATE", "CREATED", "DONE_DATE"}
-
-
-LEDGER = qc.Ledger(name="pr_queue", tables=TABLES, seed_rel=SEED_REL, import_tag="SYSPRQ",
-                   width=WIDTH, numeric=NUMERIC, dates=DATES, log_rel=LOG_REL, lock_name=LOCK)
-
-
-def _ccl():
-    """The CSV helpers (read_csv, _append), as tools/passes/upkeep_audit.py reads them."""
-    from types import SimpleNamespace
-    return SimpleNamespace(read_csv=qc.read_csv, _append=qc.append_csv)
+# The retired SYSPRQ* logs (before Q4), read once by migrate_legacy.
+LEGACY_RUN = ("SYSPRQRUN_LOG_v1.csv",
+              ["RUN_ID", "RUN_DATE", "RUN_TS", "REPO", "OPEN_N", "READY_N", "NEXT_PR", "DONE_N"])
+LEGACY_PRQ = ("SYSPRQ_LOG_v1.csv",
+              ["RUN_ID", "POS", "PR", "AGENT", "HEAD", "BASE", "STATE", "CHECKS", "DEPENDS",
+               "SHARED", "CREATED", "WHY", "TITLE"])
+LEGACY_DONE = ("SYSPRQDONE_LOG_v1.csv",
+               ["PR", "OUTCOME", "DONE_DATE", "DONE_TS", "MERGE_SHA", "AGENT", "HEAD", "LAST_POS",
+                "LAST_STATE", "IN_ORDER", "RUN_ID", "TITLE"])
+AIF = re.compile(r"\bAIF-\d{3}\b", re.I)
 
 
 def clean(col: str, value) -> str:
@@ -358,8 +352,13 @@ def clean(col: str, value) -> str:
     return LEDGER.clean(col, value)
 
 
-def _Lock(root: Path, wait: float = 120.0):
-    return LEDGER.lock(root, wait)
+def lane_of(*texts: str) -> str:
+    """The AIF lane a PR names in its branch or title (claude/aif-208-..., "AIF-208 Q4: ..."), or ""."""
+    for t in texts:
+        m = AIF.search((t or "").replace("aif-", "AIF-"))
+        if m:
+            return m.group(0).upper()
+    return ""
 
 
 def ensure_csvs(root: Path) -> None:
@@ -371,25 +370,30 @@ def in_order(last_state: str) -> str:
     return {"READY": "yes", "WAIT": "no", "BLOCKED": "no"}.get(last_state, "?")
 
 
+def item_row(run_id: str, p: Pr, stamp: dt.datetime) -> dict:
+    return {c: clean(c, v) for c, v in {
+        "RUN_ID": run_id, "QUEUE": QUEUE, "POS": p.position, "ITEM": f"#{p.number}",
+        "KIND": "draft" if p.draft else "pr", "LANE": lane_of(p.head, p.title),
+        "STATE": p.state, "OWNER": p.agent,
+        "DEPENDS": " ".join(f"#{d}" for d in p.depends),
+        "RAISED": (p.created or stamp.isoformat())[:10].replace("-", ""),
+        "WHY": "; ".join(p.why), "TITLE": p.title, "REF": p.head, "BASE": p.base,
+        "CHECKS": p.checks, "SHARED": " ".join(f"#{d}" for d in p.shared)}.items()}
+
+
 def build_rows(placed: list[Pr], done: list[dict], repo: str, stamp: dt.datetime,
-               last_seen: dict[str, dict], known_done: set[str]) -> tuple[dict, list[dict], list[dict]]:
+               last_seen: dict[str, dict], known_done: set[str],
+               taken: set[str] | None = None) -> tuple[dict, list[dict], list[dict]]:
     """Rows for one run. done: closed PRs since the last run, each a dict with
     number, merged_at, closed_at, merge_commit_sha, head, title. last_seen: the
-    newest SYSPRQ row per PR number. known_done: PR numbers already in SYSPRQDONE."""
-    run_id = clean("RUN_ID", "prq." + stamp.strftime("%Y%m%dT%H%M%S"))
+    newest SYSQITEM row per item ("#N"). known_done: items already in SYSQDONE.
+    taken: RUN_IDs already used (two runs in one second move on a second, DQ-0034)."""
+    run_id, stamp = qc.run_stamp("prq", stamp, taken or set())
     ymd = stamp.strftime("%Y%m%d")
-    prq = []
-    for p in placed:
-        prq.append({c: clean(c, v) for c, v in {
-            "RUN_ID": run_id, "POS": p.position, "PR": p.number, "AGENT": p.agent,
-            "HEAD": p.head, "BASE": p.base, "STATE": p.state, "CHECKS": p.checks,
-            "DEPENDS": " ".join(f"#{d}" for d in p.depends),
-            "SHARED": " ".join(f"#{d}" for d in p.shared),
-            "CREATED": (p.created or stamp.isoformat())[:10].replace("-", ""),
-            "WHY": "; ".join(p.why), "TITLE": p.title}.items()})
+    items = [item_row(run_id, p, stamp) for p in placed]
     new_done = []
     for d in sorted(done, key=lambda x: x["number"]):
-        key = str(d["number"])
+        key = f"#{d['number']}"
         if key in known_done:
             continue
         seen = last_seen.get(key, {})
@@ -397,19 +401,19 @@ def build_rows(placed: list[Pr], done: list[dict], repo: str, stamp: dt.datetime
         when = d.get("merged_at") or d.get("closed_at") or stamp.isoformat()
         head = d.get("head", "")
         new_done.append({c: clean(c, v) for c, v in {
-            "PR": d["number"], "OUTCOME": "merged" if merged else "closed",
-            "DONE_DATE": when[:10].replace("-", ""), "DONE_TS": when,
-            "MERGE_SHA": (d.get("merge_commit_sha") or "")[:12] if merged else "",
-            "AGENT": Pr(0, "", head, "", "").agent, "HEAD": head,
+            "QUEUE": QUEUE, "ITEM": key, "OUTCOME": "merged" if merged else "closed",
+            "DONE_DATE": when[:10].replace("-", ""),
             "LAST_POS": seen.get("POS", ""), "LAST_STATE": seen.get("STATE", ""),
             "IN_ORDER": in_order(seen.get("STATE", "")) if merged else "",
-            "RUN_ID": run_id, "TITLE": d.get("title", "")}.items()})
+            "RUN_ID": run_id, "TITLE": d.get("title", ""),
+            "OWNER": Pr(0, "", head, "", "").agent, "REF": head, "DONE_TS": when,
+            "SHA": (d.get("merge_commit_sha") or "")[:12] if merged else ""}.items()})
     nxt = next_pr(placed)
     run = {c: clean(c, v) for c, v in {
-        "RUN_ID": run_id, "RUN_DATE": ymd, "RUN_TS": stamp.isoformat(timespec="seconds"),
-        "REPO": repo, "OPEN_N": len(placed), "READY_N": sum(p.state == "READY" for p in placed),
-        "NEXT_PR": nxt.number if nxt else 0, "DONE_N": len(new_done)}.items()}
-    return run, prq, new_done
+        "RUN_ID": run_id, "QUEUE": QUEUE, "RUN_DATE": ymd, "RUN_TS": stamp.isoformat(timespec="seconds"),
+        "OPEN_N": len(placed), "READY_N": sum(p.state == "READY" for p in placed),
+        "NEXT_ITEM": f"#{nxt.number}" if nxt else "", "DONE_N": len(new_done), "REPO": repo}.items()}
+    return run, items, new_done
 
 
 def load_done_since(repo: str, since: str) -> list[dict]:
@@ -430,29 +434,76 @@ def load_done_since(repo: str, since: str) -> list[dict]:
         page += 1
 
 
+def migrate_legacy(root: Path) -> str:
+    """Copy the retired SYSPRQ* logs into the SYSQ logs (QUEUE = "pr") once, then
+    rename them *.migrated. Call with the ledger lock held. Returns a note, or ""."""
+    d = root / LOG_REL
+    paths = [d / n for n, _ in (LEGACY_RUN, LEGACY_PRQ, LEGACY_DONE)]
+    if not any(p.is_file() for p in paths):
+        return ""
+    # Copy only what the SYSQ logs do not hold yet (runs by RUN_ID, departures by
+    # PR), so a run interrupted half-way, or run twice, adds nothing twice.
+    have_runs = {r["RUN_ID"] for r in LEDGER.read(root, RUN_CSV)}
+    have_done = {r["ITEM"] for r in LEDGER.read(root, DONE_CSV) if r["QUEUE"] == QUEUE}
+    read = lambda p, cols: qc.read_csv(p, cols) if p.is_file() else []
+    runs = [r for r in read(paths[0], LEGACY_RUN[1]) if r["RUN_ID"] not in have_runs]
+    new_ids = {r["RUN_ID"] for r in runs}
+    prq = [r for r in read(paths[1], LEGACY_PRQ[1]) if r["RUN_ID"] in new_ids]
+    done = [r for r in read(paths[2], LEGACY_DONE[1]) if f"#{r['PR']}" not in have_done]
+    if runs or prq or done:
+        LEDGER.append(root, RUN_CSV, [{c: clean(c, v) for c, v in {
+            "RUN_ID": r["RUN_ID"], "QUEUE": QUEUE, "RUN_DATE": r["RUN_DATE"], "RUN_TS": r["RUN_TS"],
+            "OPEN_N": r["OPEN_N"], "READY_N": r["READY_N"],
+            "NEXT_ITEM": f"#{r['NEXT_PR']}" if r["NEXT_PR"] not in ("", "0") else "",
+            "DONE_N": r["DONE_N"], "REPO": r["REPO"]}.items()} for r in runs])
+        LEDGER.append(root, ITEM_CSV, [{c: clean(c, v) for c, v in {
+            "RUN_ID": r["RUN_ID"], "QUEUE": QUEUE, "POS": r["POS"], "ITEM": f"#{r['PR']}", "KIND": "pr",
+            "LANE": lane_of(r["HEAD"], r["TITLE"]), "STATE": r["STATE"], "OWNER": r["AGENT"],
+            "DEPENDS": r["DEPENDS"], "RAISED": r["CREATED"], "WHY": r["WHY"], "TITLE": r["TITLE"],
+            "REF": r["HEAD"], "BASE": r["BASE"], "CHECKS": r["CHECKS"], "SHARED": r["SHARED"]}.items()}
+            for r in prq])
+        LEDGER.append(root, DONE_CSV, [{c: clean(c, v) for c, v in {
+            "QUEUE": QUEUE, "ITEM": f"#{r['PR']}", "OUTCOME": r["OUTCOME"], "DONE_DATE": r["DONE_DATE"],
+            "LAST_POS": r["LAST_POS"], "LAST_STATE": r["LAST_STATE"], "IN_ORDER": r["IN_ORDER"],
+            "RUN_ID": r["RUN_ID"], "TITLE": r["TITLE"], "OWNER": r["AGENT"], "REF": r["HEAD"],
+            "DONE_TS": r["DONE_TS"], "SHA": r["MERGE_SHA"]}.items()} for r in done])
+    stamp = dt.datetime.now().strftime("%Y%m%d_%H%M%S")
+    for p in paths:
+        if p.is_file():
+            os.replace(p, p.with_name(f"{p.name}.migrated_{stamp}"))
+    return f"migrated the SYSPRQ history: {len(runs)} run(s), {len(prq)} PR row(s), {len(done)} departure(s)"
+
+
+LAST_MIGRATION = ""     # what the last record() migrated from SYSPRQ*, for the caller to print
+
+
 def record(root: Path, repo: str, placed: list[Pr], stamp: dt.datetime,
            fetch_done=load_done_since) -> tuple[dict, list[dict]]:
     """Append one run to the log CSVs. The first run records no departures (no baseline)."""
-    ccl = _ccl()
     ensure_csvs(root)
-    d = root / LOG_REL
-    with _Lock(root):
-        runs = ccl.read_csv(d / RUN_CSV, RUN_COLS)
-        prq_old = ccl.read_csv(d / PRQ_CSV, PRQ_COLS)
-        done_old = ccl.read_csv(d / DONE_CSV, DONE_COLS)
+    global LAST_MIGRATION
+    with LEDGER.lock(root):
+        LAST_MIGRATION = migrate_legacy(root)
+        all_runs = LEDGER.read(root, RUN_CSV)
+        runs = [r for r in all_runs if r["QUEUE"] == QUEUE]
+        # newest first by RUN_ID (prq.YYYYMMDDTHHMMSS sorts by time): migrated
+        # rows may sit after newer ones in the file
+        runs.sort(key=lambda r: r["RUN_ID"])
         last_seen: dict[str, dict] = {}
-        for r in prq_old:
-            last_seen[r["PR"]] = r
-        open_now = {str(p.number) for p in placed}
+        for r in sorted((r for r in LEDGER.read(root, ITEM_CSV) if r["QUEUE"] == QUEUE),
+                        key=lambda r: r["RUN_ID"]):
+            last_seen[r["ITEM"]] = r
+        known = {r["ITEM"] for r in LEDGER.read(root, DONE_CSV) if r["QUEUE"] == QUEUE}
+        open_now = {p.number for p in placed}
         done = []
         if runs:
             since = runs[-1]["RUN_TS"]
-            done = [x for x in fetch_done(repo, since) if str(x["number"]) not in open_now]
-        run, prq, new_done = build_rows(placed, done, repo, stamp, last_seen,
-                                        {r["PR"] for r in done_old})
-        ccl._append(d / PRQ_CSV, PRQ_COLS, prq)
-        ccl._append(d / DONE_CSV, DONE_COLS, new_done)
-        ccl._append(d / RUN_CSV, RUN_COLS, [run])
+            done = [x for x in fetch_done(repo, since) if x["number"] not in open_now]
+        run, items, new_done = build_rows(placed, done, repo, stamp, last_seen, known,
+                                          {r["RUN_ID"] for r in all_runs})
+        LEDGER.append(root, ITEM_CSV, items)
+        LEDGER.append(root, DONE_CSV, new_done)
+        LEDGER.append(root, RUN_CSV, [run])
     return run, new_done
 
 
@@ -464,20 +515,11 @@ def resolve_exe(root: Path, exe: str | None) -> Path:
     return qc.resolve_exe(root, exe)
 
 
-def rebuild(root: Path, exe: Path) -> tuple[int, str]:
+def rebuild(root: Path, exe: Path, run_engine=None) -> tuple[int, str]:
     return LEDGER.rebuild(root, exe, run_engine=run_engine)
 
 
-def dts_read() -> str:
-    return LEDGER.dts_read()
-
-
-def _norm(rows: list[dict], cols: list[str]) -> list[tuple]:
-    return LEDGER.norm(rows, cols)
-
-
-def check(root: Path, exe: Path, from_log: Path | None = None) -> tuple[int, list[str]]:
-    """The tables, read back through SQLSEL, equal the CSVs."""
+def check(root: Path, exe: Path, from_log: Path | None = None, run_engine=None) -> tuple[int, list[str]]:
     return LEDGER.check(root, exe, from_log, run_engine=run_engine)
 
 
@@ -531,8 +573,9 @@ def main(argv: list[str] | None = None) -> int:
             print(f"STOP: no engine at {exe}", file=sys.stderr)
             return 2
         text = run_engine(root, exe, "\n".join([
-            "SET TALK OFF", "SETPATH DBF metadata/reports", "WORKSPACE CLOSE", "SELECT 0", "USE SYSPRQDONE",
-            "SQLSEL SELECT PR, OUTCOME, DONE_DATE, LAST_POS, LAST_STATE, IN_ORDER, TITLE FROM SYSPRQDONE",
+            "SET TALK OFF", "SETPATH DBF metadata/reports", "WORKSPACE CLOSE", "SELECT 0", "USE SYSQDONE",
+            "SQLSEL SELECT ITEM, OUTCOME, DONE_DATE, LAST_POS, LAST_STATE, IN_ORDER, TITLE FROM SYSQDONE"
+            f" WHERE QUEUE = '{QUEUE}'",
             "WORKSPACE CLOSE", "QUIT", ""]), "history")
         print(text.strip())
         return 0
@@ -554,6 +597,8 @@ def main(argv: list[str] | None = None) -> int:
             rc, msg = rebuild(root, exe)
             ledger = (f"Recorded {run['RUN_ID']} ({len(new_done)} PR(s) left the queue since the last run). "
                       + msg + ("" if rc == 0 else "  [tables NOT current]"))
+            if LAST_MIGRATION:
+                ledger = f"Ledger moved to SYSQ*: {LAST_MIGRATION}.\n" + ledger
         except (OSError, ValueError, RuntimeError, TimeoutError, subprocess.SubprocessError) as e:
             ledger = f"Ledger not written: {e}"
 

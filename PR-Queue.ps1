@@ -20,7 +20,8 @@
 #
 # A thin wrapper (owner ask 2026-12-16): the logic, the ordering rules and the
 # ledger notes live in tools/git/pr_queue.py. It only reads GitHub (gh api
-# GET); it never merges. The ledger (SYSPRQRUN, SYSPRQ, SYSPRQDONE) lives in
+# GET); it never merges. The ledger (SYSQRUN, SYSQITEM, SYSQDONE, QUEUE = 'pr';
+# shared with .\Dev-Queue.ps1 since AIF-208 Q4) lives in
 # dottalkpp\data\metadata\reports and is rebuilt with the staged engine
 # dottalkpp\bin\dottalkpp.exe (run .\datarun.ps1 once after a build to stage it).
 [CmdletBinding()]

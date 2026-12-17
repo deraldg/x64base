@@ -21,13 +21,13 @@ WHY (owner, 2026-12-16)
 
 PASS.PRQUEUE (daily)
     Reads the open PRs with tools/git/pr_queue.py (the same code as .\\PR-Queue.ps1),
-    records the run to the x64 ledger SYSPRQRUN / SYSPRQ / SYSPRQDONE (so the ledger
+    records the run to the x64 ledger SYSQRUN / SYSQITEM / SYSQDONE, QUEUE = "pr" (so the ledger
     gets a daily snapshot even on days nobody opens the queue), then raises:
       conflict or red checks for conflict_review days  -> REVIEW
       ... for conflict_fail days                       -> FAIL (e-mailed by the runner)
       open longer than open_review days                -> REVIEW
       a draft older than draft_review days             -> REVIEW
-      merged out of order (SYSPRQDONE IN_ORDER = no)
+      merged out of order (SYSQDONE IN_ORDER = no)
         in the last order_days days                    -> REVIEW
     How long a PR has been in conflict comes from the ledger: the run of
     consecutive snapshots that show it, so a conflict fixed and re-made restarts.
@@ -156,7 +156,17 @@ def run_time(run_id: str) -> dt.datetime | None:
     return dt.datetime.strptime(m.group(1), "%Y%m%dT%H%M%S") if m else None
 
 
-def streak_start(prq_rows: list[dict], pr: str, has_problem, col: str = "PR") -> dt.datetime | None:
+def queue_rows(root: Path, ledger, csv_name: str, queue: str) -> list[dict]:
+    """One queue's rows of a SYSQ log CSV, read leniently (an older header, before
+    columns were added, reads too; missing columns come back blank). Reads only."""
+    p = root / ledger.log_rel / csv_name
+    if not p.is_file():
+        return []
+    with p.open(encoding="ascii", newline="") as fh:
+        return [dict(r) for r in csv.DictReader(fh) if r.get("QUEUE") == queue]
+
+
+def streak_start(prq_rows: list[dict], pr: str, has_problem, col: str = "ITEM") -> dt.datetime | None:
     """Earliest snapshot of the unbroken run, ending at the newest snapshot, in which
     row `pr` (matched on column `col`) shows the problem. None when the newest
     snapshot does not show it."""
@@ -184,8 +194,9 @@ def _red(row: dict) -> bool:
 
 def prqueue_findings(placed, prq_rows: list[dict], done_rows: list[dict], now: dt.datetime,
                      lim: dict) -> list[dict]:
-    """placed: pr_queue.order_queue output. prq_rows: SYSPRQ log rows INCLUDING this run.
-    done_rows: SYSPRQDONE log rows. now: naive local time."""
+    """placed: pr_queue.order_queue output. prq_rows: SYSQITEM log rows of the PR queue
+    (QUEUE = "pr", ITEM "#N") INCLUDING this run.
+    done_rows: the PR queue's SYSQDONE log rows. now: naive local time."""
     finds = []
     for p in placed:
         key = f"PASS.PRQUEUE:#{p.number}"
@@ -194,7 +205,7 @@ def prqueue_findings(placed, prq_rows: list[dict], done_rows: list[dict], now: d
                                  ("red checks", _red, p.checks == "red")):
             if not live:
                 continue
-            since = streak_start(prq_rows, str(p.number), test) or now
+            since = streak_start(prq_rows, f"#{p.number}", test) or now
             age = _days(since, now)
             if age >= lim["conflict_fail"]:
                 sev = "FAIL"
@@ -225,8 +236,8 @@ def prqueue_findings(placed, prq_rows: list[dict], done_rows: list[dict], now: d
         # checks was fixed and then merged, which is the queue working (first Grimwood
         # run, 2026-12-16: PRs 18/19/21/134 were flagged for exactly that).
         if d.get("IN_ORDER") == "no" and d.get("LAST_STATE") == "WAIT" and d.get("DONE_DATE", "") >= cutoff:
-            finds.append({"key": f"PASS.PRQUEUE:#{d['PR']}:out-of-order", "severity": "REVIEW",
-                          "text": f"#{d['PR']} {d.get('TITLE', '')[:80]}: merged {d.get('DONE_DATE')} while "
+            finds.append({"key": f"PASS.PRQUEUE:{d['ITEM']}:out-of-order", "severity": "REVIEW",
+                          "text": f"{d['ITEM']} {d.get('TITLE', '')[:80]}: merged {d.get('DONE_DATE')} while "
                                   f"the queue had it {d.get('LAST_STATE')} at position {d.get('LAST_POS')}; "
                                   f"re-run checks on whatever it jumped"})
     return finds
@@ -248,10 +259,8 @@ def check_prqueue(root: Path, now: dt.datetime | None = None, record: bool = Tru
             notes.append(f"recorded {run['RUN_ID']}" + ("" if rc == 0 else " (x64 tables NOT rebuilt)"))
         except (OSError, ValueError, RuntimeError, TimeoutError, subprocess.SubprocessError) as e:
             notes.append(f"ledger not written: {e}")
-    d = root / pq.LOG_REL
-    ccl = pq._ccl()
-    prq_rows = ccl.read_csv(d / pq.PRQ_CSV, pq.PRQ_COLS) if (d / pq.PRQ_CSV).is_file() else []
-    done_rows = ccl.read_csv(d / pq.DONE_CSV, pq.DONE_COLS) if (d / pq.DONE_CSV).is_file() else []
+    prq_rows = queue_rows(root, pq.LEDGER, pq.ITEM_CSV, pq.QUEUE)
+    done_rows = queue_rows(root, pq.LEDGER, pq.DONE_CSV, pq.QUEUE)
     if not record:      # this run is not in the log; add it in memory for the streak arithmetic
         _, cur, _ = pq.build_rows(placed, [], pq.DEFAULT_REPO, stamp, {}, set())
         prq_rows = [r for r in prq_rows if r["RUN_ID"] != cur[0]["RUN_ID"]] + cur if cur else prq_rows
@@ -345,8 +354,7 @@ def check_devqueue(root: Path, now: dt.datetime | None = None, record: bool = Tr
             notes.append(f"recorded {run['RUN_ID']}" + ("" if rc == 0 else " (x64 tables NOT rebuilt)"))
         except (OSError, ValueError, RuntimeError, TimeoutError, subprocess.SubprocessError) as e:
             notes.append(f"ledger not written: {e}")
-    item_rows = [r for r in dq.LEDGER.read(root, dq.ITEM_CSV) if r.get("QUEUE") == dq.QUEUE] \
-        if (root / dq.LEDGER.log_rel / dq.ITEM_CSV).is_file() else []
+    item_rows = queue_rows(root, dq.LEDGER, dq.ITEM_CSV, dq.QUEUE)
     if not record:      # this run is not in the log; add it in memory for the streak arithmetic
         _, cur, _ = dq.build_rows(placed, gone, stamp, [], set())
         rid = cur[0]["RUN_ID"] if cur else None
