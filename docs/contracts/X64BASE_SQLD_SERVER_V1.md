@@ -402,6 +402,19 @@ In-process, measured the same day (Linux, Xvfb, a copy of the Cascade tables): A
 NOT CLAIMED: the CDX/LMDB upkeep of an app INSERT/DELETE on a real Cascade copy is not
 measured in the cloud (that copy's indexes were set aside); the Grimwood check covers it.
 
+### 9g. Versions (2026-12-17 PT)
+
+Owner: "we version it starting alpha"; "yes" to the Cascade app having its own.
+The server and the app each carry their own version, set once in CMake
+(`X64BASE_SQLD_VERSION` / `_MATURITY` in the root CMakeLists.txt;
+`CASCADE_APP_VERSION` / `_MATURITY` in gui/uidef/CMakeLists.txt), rendered by
+`dottalk::version::release_label_of`, the rule behind the engine's "beta 1.e".
+Both start at 1.0 alpha = "alpha 1.a". The server shows it in `--version`, the
+listener's first log line (`version=1.0.0 maturity=alpha`) and WELCOME
+`server_version` ("alpha 1.a (1.0.0)"; was a "0.1.0" placeholder); the app in its
+window title and console log. Smoke 153 checks both server places. Release
+notes: src/sqld/RELEASE_NOTES.md and the app folder's RELEASE_NOTES.md.
+
 ---
 
 ## 10. Sub-rulings (APPROVED 2026-12-12 1:28 PM PT, all as recommended)

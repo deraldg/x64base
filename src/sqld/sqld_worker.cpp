@@ -14,6 +14,7 @@
 // every engine global are this connection's alone.
 #include "sqld_worker.hpp"
 #include "sqld_values.hpp"
+#include "sqld_version.hpp"
 
 #include "common/path_state.hpp"
 #include "identity/identity_admin.hpp"
@@ -314,7 +315,7 @@ int Conversation::handshake() {
     xwp::Welcome w;
     w.minor = std::min<std::uint16_t>(hello.minor, xwp::kMinor);
     minor_ = w.minor;
-    w.server_version = "0.1.0";
+    w.server_version = version_text();   // "alpha 1.a (1.0.0)", sqld_version.hpp
     w.session_id = opt_.session_id;
     w.cancel_key = opt_.cancel_key;
     w.capabilities = 1;

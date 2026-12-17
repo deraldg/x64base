@@ -214,6 +214,9 @@ public:
             asked_write = false;
         }
         std::string access;
+        if (client_.welcome())
+            std::cout << "uidef_data_server: " << client_.welcome()->server_name << " "
+                      << client_.welcome()->server_version << ", XWP 1." << client_.minor() << std::endl;
         if (client_.welcome()) for (const auto& [k, v] : client_.welcome()->params) if (k == "access") access = v;
         writable_ = asked_write && client_.minor() >= 2 && access == "read_write";
         read_only_reason_ = !asked_write || client_.minor() < 2

@@ -13,11 +13,13 @@
 // parses the protocol: a worker started with --at-capacity answers 53300 itself.
 //
 //   x64base_sqld --config <sqld.json> [--log-sql]          listener
+//   x64base_sqld --version                                 prints the version and exits
 //   x64base_sqld --worker --config <...> --fd 3 ...        worker (Linux, started by the listener)
 //   x64base_sqld --worker --config <...> --pipe <h> ...    worker (Windows, started by the listener)
 #include "sqld_config.hpp"
 #include "xwp/xwp_net.hpp"
 #include "sqld_worker.hpp"
+#include "sqld_version.hpp"
 
 #include <atomic>
 #include <chrono>
@@ -240,7 +242,7 @@ int run_listener(const Config& cfg, const Args& a) {
     std::string error;
     const net::Socket l = open_listener(cfg, error);
     if (l == net::kInvalid) { std::cerr << "x64base_sqld: " << error << "\n"; return 1; }
-    log_line(cfg, "event=listen addr=" + cfg.host + ":" + std::to_string(cfg.port) +
+    log_line(cfg, "event=listen version=" X64BASE_SQLD_VERSION " maturity=" X64BASE_SQLD_MATURITY " addr=" + cfg.host + ":" + std::to_string(cfg.port) +
                       " max_connections=" + std::to_string(cfg.max_connections) + " config=" + cfg.source.string());
     std::vector<Child> children;
     RateLimit limit;
@@ -372,7 +374,7 @@ int run_listener(const Config& cfg, const Args& a) {
     std::string error;
     const net::Socket l = open_listener(cfg, error);
     if (l == net::kInvalid) { std::cerr << "x64base_sqld: " << error << "\n"; return 1; }
-    log_line(cfg, "event=listen addr=" + cfg.host + ":" + std::to_string(cfg.port) +
+    log_line(cfg, "event=listen version=" X64BASE_SQLD_VERSION " maturity=" X64BASE_SQLD_MATURITY " addr=" + cfg.host + ":" + std::to_string(cfg.port) +
                       " max_connections=" + std::to_string(cfg.max_connections) + " config=" + cfg.source.string());
     std::map<pid_t, Child> children;
     RateLimit limit;
@@ -453,11 +455,15 @@ int run_worker_main(const Config& cfg, const Args& a) {
 }  // namespace
 
 int main(int argc, char** argv) {
+    if (argc == 2 && (std::string(argv[1]) == "--version" || std::string(argv[1]) == "-V")) {
+        std::cout << sqld::version_banner() << "\n";
+        return 0;
+    }
     Args a;
     std::string error;
     if (!parse_args(argc, argv, a, error)) {
         std::cerr << "x64base_sqld: " << error << "\n"
-                  << "usage: x64base_sqld --config <sqld.json> [--log-sql]\n";
+                  << "usage: x64base_sqld --config <sqld.json> [--log-sql] | --version\n";
         return 2;
     }
     Config cfg;

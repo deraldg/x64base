@@ -129,10 +129,12 @@ inline std::string maturity()
 // unconfigured build, an unparseable version, a minor past 'z'. The alternative
 // is 'a' + 26 silently becoming '{', which is this tree's recurring failure
 // shape in a new field: an instrument that cannot report its own limit.
-inline std::string release_label()
+// The same rendering for any product that carries its own version and
+// maturity (x64base_sqld, owner 2026-12-17 "we version it starting alpha"):
+// one rule, so "alpha 1.a" for the server means what "beta 1.e" means for the
+// engine. release_label() below is this applied to the engine's own pair.
+inline std::string release_label_of(const std::string& numeric, const std::string& word)
 {
-    const std::string numeric = version_label();
-    const std::string word    = maturity();
 
     if (word == "unconfigured" || numeric == "0.0-unconfigured") {
         return "UNCONFIGURED BUILD (" + numeric + ")";
@@ -168,6 +170,11 @@ inline std::string release_label()
 
     const char letter = static_cast<char>('a' + minor_value);
     return word + " " + major + "." + std::string(1, letter);
+}
+
+inline std::string release_label()
+{
+    return release_label_of(version_label(), maturity());
 }
 
 // The banner shows the human label and the COMMIT the code came from. WHICH

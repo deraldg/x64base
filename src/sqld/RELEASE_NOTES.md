@@ -1,0 +1,27 @@
+# x64base_sqld (the x64base SQL server): release notes
+
+Experimental. The design and the as-built record are in
+`docs/contracts/X64BASE_SQLD_SERVER_V1.md`; the wire protocol is
+`docs/contracts/X64BASE_XWP_V1.md`.
+
+The version is set once, in the root `CMakeLists.txt` (`X64BASE_SQLD_VERSION`
+and `X64BASE_SQLD_MATURITY` on the `x64base_sqld` target), and shown by the same
+rule as the engine's: 1.0 with maturity alpha reads "alpha 1.a". The next bump
+is 1.1 ("alpha 1.b"); at beta only the word changes.
+
+## alpha 1.a (1.0.0) -- 2026-12-17, first versioned build
+
+Owner 2026-12-17: "we version it starting alpha". What this build is:
+
+- J1: process per connection, member + token login, `data.sql.read`; XWP 1.0
+  to 1.3 (section 9a onward of the server contract).
+- Writes by declared primary key (`data.sql.write`, per-database
+  `access: read_write`), transactions, and an INSERT that returns the key the
+  engine minted (XWP 1.3).
+- Operations: `start_sqld.ps1` / `start_sqld.sh`, the quit event, a scheduled
+  task or systemd unit.
+
+Where the version shows: `x64base_sqld --version` (with the engine version and
+commit), the listener's first log line (`event=listen version=1.0.0
+maturity=alpha`), and WELCOME `server_version` ("alpha 1.a (1.0.0)").
+Before this build WELCOME said "0.1.0", a placeholder.
