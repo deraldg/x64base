@@ -5,6 +5,16 @@ and `CASCADE_APP_MATURITY` on the `cascade_app` target), and shown by the
 engine's rule: 1.0 with maturity alpha reads "alpha 1.a". It is the app's own
 version; the engine inside it keeps its own ("beta 1.e").
 
+## Unreleased (version not bumped yet)
+
+- Faster start (DQ-0062; owner 2026-12-17: "about a 20 second start time on
+  the app"). The app used to read every grid on every tab before the window
+  opened: on Grimwood over the server, 322 requests in 17 seconds. Now it
+  reads only the grids on screen, and a tab's grids when that tab is first
+  opened. Over the server, each table's display hints are read once per
+  session. Cloud measure over the server: 5 requests and 0.8 s to the end of
+  the start, was 192 and 9.9 s.
+
 ## alpha 1.a (1.0.0) -- 2026-12-17, first versioned build
 
 Owner 2026-12-17: "we version it starting alpha", and "yes" to the app having
