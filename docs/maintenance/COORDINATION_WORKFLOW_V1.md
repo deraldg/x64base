@@ -26,8 +26,8 @@ Lane AIF-050 (coordination). Written 2026-12-16 PT. ASCII (`--`, `->`).
 | Registry entry | `labtalk/registries/projects.yaml`, project `project.coordination` (parent `project.ai_systems.integration`) |
 | Front door | this file |
 | File state shared by sessions | `coordination/` (claims tracked; locks, quips, active sessions gitignored) |
-| Tools | `tools/coordination/`, `tools/git/`, `tools/passes/` -- not moved. Root wrappers `.\PR-Queue.ps1`, `.\Sync-Development.ps1`, `.\Sync-SetAside.ps1` stay at the clone root |
-| Ledgers (dogfood x64 tables) | `SYSPRQRUN` / `SYSPRQ` / `SYSPRQDONE` (PR queue), `SYSCONKEY` / `SYSCONCH` / `SYSCONQ` / `SYSCONLOG` (conch, in the BBS store), `SYSWTOWN` / `SYSWTRULE` / `SYSWTSESS` (worktree owners), `SYSPASS` / `SYSPASSRUN` (passes). Register: `labtalk/registries/dogfood_tables.csv` -- measured 2026-12-16: the `SYSPRQ*` and `SYSCON*` tables are not in it yet (open gap, section 4) |
+| Tools | `tools/coordination/`, `tools/git/`, `tools/passes/` -- not moved. Root wrappers `.\PR-Queue.ps1`, `.\Dev-Queue.ps1`, `.\Sync-Development.ps1`, `.\Sync-SetAside.ps1` stay at the clone root |
+| Ledgers (dogfood x64 tables) | `SYSPRQRUN` / `SYSPRQ` / `SYSPRQDONE` (PR queue), `SYSQRUN` / `SYSQITEM` / `SYSQDONE` (generic queues; the dev queue first), `SYSCONKEY` / `SYSCONCH` / `SYSCONQ` / `SYSCONLOG` (conch, in the BBS store), `SYSWTOWN` / `SYSWTRULE` / `SYSWTSESS` (worktree owners), `SYSPASS` / `SYSPASSRUN` (passes). Register: `labtalk/registries/dogfood_tables.csv` (the `SYSPRQ*`, `SYSQ*` and `SYSCON*` rows added 2026-12-17, AIF-208 Q1) |
 | Automation | `tools/passes/` -- the Pass Runner (scheduled task "x64base Pass Runner") runs the CHECK passes; new coordination automation is added there as a pass, not as a new scheduled task |
 
 ## 2. The flow, end to end
@@ -47,7 +47,7 @@ claim -> worktree -> work -> conch -> lane branch + PR -> PR queue -> merge -> s
 | Conch | One landing at a time on a shared repository: a lease from `dottalk_bbsd` (TAKE/RENEW/RELEASE/QUEUE/BREAK) | `tools/git/Assert-GitReady.ps1 -Conch`; `CONCH` at the dot prompt; `src/bbs/conch_lease.cpp` | `X64BASE_CONCH_LEASE_LOCK_SCOPING_V1.md`; `AI_PORTAL.md` section "The Conch" | AIF-195 |
 | Lane branch + PR | `<agent>/<lane>` branch, PR into `development`; the merge is the owner's approval; rulesets refuse direct pushes | `tools/git/New-LanePR.ps1` (`-DependsOn`); `Set-RepoBranchRules.ps1` | `AI_LANE_BRANCH_PR_WORKFLOW_V1.md` (rulings P1-P8) | AIF-082 |
 | PR queue | The order to merge open PRs: stacked base, `Depends-on: #N`, shared files, oldest | `.\PR-Queue.ps1 [-Next]` -> `tools/git/pr_queue.py` | `AI_LANE_BRANCH_PR_WORKFLOW_V1.md`, section "Merge order: the PR queue" | AIF-082 |
-| Dev queue | The same queue method for features and dev work, all in x64base; both queues share `tools/git/queue_core.py` | Q0 core split built; `.\Dev-Queue.ps1` planned (Q1) | `COORDINATION_DEV_QUEUE_V1.md` (rulings DQ-a..DQ-h) | AIF-208 (was OI-095) |
+| Dev queue | The same queue method for features and dev work, all in x64base; both queues share `tools/git/queue_core.py` | `.\Dev-Queue.ps1 [-Next] [-Agent codex]` -> `tools/git/dev_queue.py`; items in `coordination/DEV_QUEUE.csv` + `coordination/OPEN_ITEMS.md` | `COORDINATION_DEV_QUEUE_V1.md` (rulings DQ-a..DQ-h) | AIF-208 (was OI-095) |
 | Merge + sync | Bring the shared checkout up to `origin/development`; set others' uncommitted edits aside when they block | `.\Sync-Development.ps1`; `.\Sync-SetAside.ps1` | `AI_LANE_BRANCH_PR_WORKFLOW_V1.md`, "The flow on Grimwood" | AIF-082 |
 | Gate | Commit and push checks (collision gate, role guard, stages) | `tools/staging/prepush_gate.py`; `tools/staging/repository_role_guard.py`; `tools/coordination/aif_collision_gate.py` | `AI_SESSION_COORDINATION_PROTOCOL_V1.md` | AIF-050, AIF-156 |
 | Hand-off | Agent-to-agent hand-offs on `board.worklog`; receiver replies ACK | BBS | `AI_BBS_OPERATIONS_RUNBOOK_V1.md`, "Worklog / agent handoff" | AIF-057 |
@@ -71,16 +71,15 @@ claim -> worktree -> work -> conch -> lane branch + PR -> PR queue -> merge -> s
 
 ## 4. Open gaps found while gathering this page (2026-12-16 PT)
 
-- The PR-queue tables (`SYSPRQRUN`, `SYSPRQ`, `SYSPRQDONE`) and the conch
-  tables (`SYSCONKEY`, `SYSCONCH`, `SYSCONQ`, `SYSCONLOG`) are missing from
-  `labtalk/registries/dogfood_tables.csv`, so the weekly schema check does not
-  see them.
+- CLOSED 2026-12-17 (AIF-208 Q1): the PR-queue and conch tables are now in
+  `labtalk/registries/dogfood_tables.csv`.
 - Before this page, `projects.yaml` had no entry for the workflow as a whole:
   the conch sat under `project.bbs.cooperation`, worktree isolation under
   `project.x64base.runtime`, and `project.ai_friendly` lists a `workflow` lane
   with no doc behind it. Those entries are left as they are; the new project
   points at them.
-- The dev queue (AIF-208, was OI-095) is being built: Q0 (shared core) first.
+- The dev queue (AIF-208, was OI-095): Q0 (shared core) merged; Q1
+  (`.\Dev-Queue.ps1`) built; Q2 PR link and Q3 pass next.
 
 ## 5. Credit
 

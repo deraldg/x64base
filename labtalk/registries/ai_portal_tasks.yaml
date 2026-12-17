@@ -1,4 +1,7 @@
 # AI Portal task registry v1.
+# SUPERSEDED 2026-12-16 PT (AIF-208, ruling DQ-d): the open tasks below are folded
+# into coordination/DEV_QUEUE.csv as PARKED items (DQ-0017..DQ-0033); new work goes
+# there (.\Dev-Queue.ps1). Kept as a record; tools/tracking still reads it for SYSTASK.
 # Human-readable public projection: /docs/labtalk/current-work
 schema: labtalk.ai_portal.tasks.v1
 as_of_date: "2026-08-05"

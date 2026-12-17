@@ -44,8 +44,8 @@ Rulings DQ-a..DQ-h, approved 2026-12-16 ~4:56 PM PT, all as recommended
 
 | Step | What | State |
 | --- | --- | --- |
-| Q0 | Split the shared queue core out of `pr_queue.py` into `tools/git/queue_core.py`: `topo_order`, `Ledger` (clean, CSVs, lock, rebuild, SQLSEL check), `render_text` / `render_markdown`. No change in PR-queue behaviour; its tests and the upkeep tests stay green | this PR |
-| Q1 | `coordination/DEV_QUEUE.csv`, `tools/git/dev_queue.py`, seed `SYSQ_SEED_v1.dts` (SYSQRUN / SYSQITEM / SYSQDONE), root `.\Dev-Queue.ps1 [-Next] [-Agent codex]`, the seed draft for owner review, `SYSPRQ*` + `SYSQ*` rows in `labtalk/registries/dogfood_tables.csv` | not started |
+| Q0 | Split the shared queue core out of `pr_queue.py` into `tools/git/queue_core.py`: `topo_order`, `Ledger` (clean, CSVs, lock, rebuild, SQLSEL check), `render_text` / `render_markdown`. No change in PR-queue behaviour; its tests and the upkeep tests stay green | DONE: PR 323 merged 2026-12-16 PT; Windows check 9/9 PASS on Grimwood |
+| Q1 | `coordination/DEV_QUEUE.csv`, `tools/git/dev_queue.py`, seed `SYSQ_SEED_v1.dts` (SYSQRUN / SYSQITEM / SYSQDONE), root `.\Dev-Queue.ps1 [-Next] [-Agent codex]`, the seed draft for owner review, `SYSPRQ*` + `SYSQ*` + `SYSCON*` rows in `labtalk/registries/dogfood_tables.csv` | built (PR open) |
 | Q2 | `Item: DQ-n` PR link, `New-LanePR.ps1 -Item` | not started |
 | Q3 | `PASS.DEVQUEUE` | not started |
 | Q4 | Move the PR queue onto `SYSQ*` (separate owner go) | not started |
@@ -57,7 +57,50 @@ Q0 measurement (cloud Linux, Python 3.13): `tools/git/test_pr_queue.py` 15/15,
 output): 0 differences. The rebuild messages are the same except that a short
 IMPORT count now reads "expected 3 IMPORT lines" where it read "three".
 
-## 4. Credit
+## 4. The item file and the tables (Q1)
+
+`coordination/DEV_QUEUE.csv` (ASCII, one row per item, edited only by pull
+request; `python tools/git/dev_queue.py lint` checks it):
+
+| Column | Meaning |
+| --- | --- |
+| ITEM | `DQ-0001`, never reused |
+| TITLE | one line, no pipe character |
+| KIND | feature / fix / chore / doc / test / check |
+| LANE | `AIF-nnn`, `OI-nnn` or blank |
+| PRIORITY | P1 / P2 / P3 (the owner sets it) |
+| SIZE | S / M / L |
+| DEADLINE | blank (no deadline) or YYYY-MM-DD. `--agent codex` takes only SIZE S with no DEADLINE |
+| STATUS | open / doing / parked / done / dropped. done and dropped leave the queue; doing needs an OWNER |
+| OWNER | who has it (claude, codex, copilot, grok, member) or blank |
+| DEPENDS | space-separated `DQ-nnnn`, `#N` (a PR), `AIF-nnn` (every live item of that lane), `OI-nnn` (that open item closed) |
+| NEEDS_RULING | blank, or the ruling it waits for (makes it BLOCKED) |
+| RAISED | YYYY-MM-DD |
+| SOURCE | where the item came from (a doc and section, an intake row, a YAML task id) |
+| NOTE | free text |
+
+The ledger (seed `dottalkpp/data/scripts/metadata/SYSQ_SEED_v1.dts`, log CSVs
+in `dottalkpp/data/metadata/reports/`, gitignored):
+
+| Table | Fields |
+| --- | --- |
+| SYSQRUN | RUN_ID C(24), QUEUE C(8), RUN_DATE D, RUN_TS C(25), OPEN_N N(4), READY_N N(4), NEXT_ITEM C(10), DONE_N N(4) |
+| SYSQITEM | RUN_ID C(24), QUEUE C(8), POS N(4), ITEM C(10), KIND C(10), LANE C(10), PRIORITY C(2), SIZE C(1), STATE C(8), OWNER C(16), DEPENDS C(60), RAISED D, WHY C(200), TITLE C(120) |
+| SYSQDONE | QUEUE C(8), ITEM C(10), OUTCOME C(8) (done / dropped / closed / removed), DONE_DATE D, LAST_POS N(4), LAST_STATE C(8), IN_ORDER C(3), RUN_ID C(24), TITLE C(120) |
+
+Read it: `USE metadata/reports/SYSQDONE` then
+`SQLSEL SELECT ITEM, OUTCOME, IN_ORDER, TITLE FROM SYSQDONE WHERE QUEUE = 'dev'`.
+
+Q1 measurement (cloud Linux, Ubuntu 24.04, g++ 13, preset `core`, Python
+3.13): `tools/git/test_dev_queue.py` 16/16; the engine rebuilt SYSQRUN /
+SYSQITEM / SYSQDONE from three recorded runs and `dev_queue.py check` read
+them back equal through SQLSEL; an item set to done showed up once in
+SYSQDONE with IN_ORDER yes. Finding while building it: two runs in the same
+second shared a RUN_ID and the second run's departures were counted twice;
+`dev_queue.py` moves the stamp on, and the PR queue's copy of that latent
+issue is item DQ-0034.
+
+## 5. Credit
 
 Merge queues: GitHub merge queue, Bors (Rust project), Zuul (OpenStack).
 Issue dependencies: GitHub (2025). Topological ordering: Kahn (1962).

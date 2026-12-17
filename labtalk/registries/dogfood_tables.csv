@@ -56,3 +56,13 @@ SYSDISPFLD,display,AIF-201,src/cli/display_catalog.cpp,docs/maintenance/lanes/se
 SYSRECIPE,bench,AIF-207,tools/recipes/run_recipe.py,docs/manuals/user/benchmark-recipes.md,recipe catalog; rebuilt from tools/recipes/recipes.csv each run
 SYSBENCHRUN,bench,AIF-207,tools/recipes/run_recipe.py,docs/manuals/user/benchmark-recipes.md,append-only benchmark run log; one row per cook or import
 SYSBENCHITEM,bench,AIF-207,tools/recipes/run_recipe.py,docs/manuals/user/benchmark-recipes.md,one row per query or item per repeat of a cook
+SYSPRQRUN,coordination,AIF-082,dottalkpp/data/scripts/metadata/SYSPRQ_SEED_v1.dts,dottalkpp/data/scripts/metadata/SYSPRQ_SEED_v1.dts,PR queue: one row per run; rebuilt from metadata/reports log CSVs (tools/git/pr_queue.py)
+SYSPRQ,coordination,AIF-082,dottalkpp/data/scripts/metadata/SYSPRQ_SEED_v1.dts,dottalkpp/data/scripts/metadata/SYSPRQ_SEED_v1.dts,PR queue: one row per open PR per run
+SYSPRQDONE,coordination,AIF-082,dottalkpp/data/scripts/metadata/SYSPRQ_SEED_v1.dts,dottalkpp/data/scripts/metadata/SYSPRQ_SEED_v1.dts,PR queue: one row per PR that left the queue (merged or closed)
+SYSQRUN,coordination,AIF-208,dottalkpp/data/scripts/metadata/SYSQ_SEED_v1.dts,docs/maintenance/COORDINATION_DEV_QUEUE_V1.md,generic queue ledger keyed by QUEUE (dev first): one row per run (tools/git/dev_queue.py)
+SYSQITEM,coordination,AIF-208,dottalkpp/data/scripts/metadata/SYSQ_SEED_v1.dts,docs/maintenance/COORDINATION_DEV_QUEUE_V1.md,generic queue ledger: one row per live item per run
+SYSQDONE,coordination,AIF-208,dottalkpp/data/scripts/metadata/SYSQ_SEED_v1.dts,docs/maintenance/COORDINATION_DEV_QUEUE_V1.md,generic queue ledger: one row per item that left the queue
+SYSCONKEY,coordination,AIF-195,src/bbs/conch_lease.cpp,docs/maintenance/X64BASE_CONCH_LEASE_LOCK_SCOPING_V1.md,conch: registered keys; in the BBS store; doc calls it SYSCONCHKEY (DQ-0035)
+SYSCONCH,coordination,AIF-195,src/bbs/conch_lease.cpp,docs/maintenance/X64BASE_CONCH_LEASE_LOCK_SCOPING_V1.md,conch: one row per key; current lease
+SYSCONQ,coordination,AIF-195,src/bbs/conch_lease.cpp,docs/maintenance/X64BASE_CONCH_LEASE_LOCK_SCOPING_V1.md,conch: waiters; doc calls it SYSCONCHQ (DQ-0035)
+SYSCONLOG,coordination,AIF-195,src/bbs/conch_lease.cpp,docs/maintenance/X64BASE_CONCH_LEASE_LOCK_SCOPING_V1.md,conch: append-only audit; doc calls it SYSCONCHLOG (DQ-0035)
