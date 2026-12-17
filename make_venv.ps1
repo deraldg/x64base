@@ -1,3 +1,13 @@
+# @dottalk.file v1
+# subsystem: build
+# layer: tool
+# owns: (re)builds the house venv .venv312 on python.org CPython 3.12
+# project: project.x64base.runtime
+# lane:
+# owner: member.derald
+# status: candidate
+# entry: .\make_venv.ps1
+# invoked_by: manual, build.ps1, build_pydottalk.ps1, launch-common.ps1, tools/passes/register_pass_runner.ps1
 # make_venv.ps1 -- (re)build the house venv .venv312 on a STANDARD Python 3.12.
 #
 # House rule (owner, 2026-12-13): "when possible we should standardize". One

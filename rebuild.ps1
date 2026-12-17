@@ -1,3 +1,15 @@
+# @dottalk.file v1
+# subsystem: build
+# layer: build
+# owns: older Release rebuild (stops a running dottalkpp, optional -Clean, builds); overlaps
+#       build.ps1; named in tools/staging/check_ai_orthogonality.py BUILD_ENTRY
+# project: project.x64base.runtime
+# lane:
+# owner: member.derald
+# status: review-needed
+# entry: .\rebuild.ps1 [-Clean]
+# invoked_by: manual
+# x64de: review-needed by x64de step 1 (DQ-0064): owner decides keep, fix or retire.
 param(
   [switch]$Clean
 )

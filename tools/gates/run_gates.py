@@ -25,6 +25,11 @@ Gates:
             every artifact proofs.yaml / ai_runs.yaml / lessons.yaml CITES exists and
             is tracked by git. AIF-062; a citation nobody can follow is not evidence.
 
+  x64de     tools/x64de/check_x64de.py
+            every tracked root *.ps1 carries an @dottalk.file banner with a status,
+            and every step of coordination/X64DE_PROCESSES.csv is complete and names
+            a tracked, non-retired script. x64de step 1 (DQ-0064, 2026-12-17 PT).
+
 STRICT BY DEFAULT since 2026-08-02. A failing gate fails the run (exit 1).
 
   python tools/gates/run_gates.py [--advisory] [--only census,registry] [--root <repo>]
@@ -64,6 +69,9 @@ GATES = [
     ("registry",
      "registry citations resolve and are tracked (AIF-062)",
      ["tools/gates/validate_registries.py", "--strict", "--quiet"]),
+    ("x64de",
+     "root scripts bannered + process table complete (x64de, DQ-0064)",
+     ["tools/x64de/check_x64de.py"]),
 ]
 
 

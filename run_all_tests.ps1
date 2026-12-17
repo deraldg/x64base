@@ -1,3 +1,16 @@
+# @dottalk.file v1
+# subsystem: test
+# layer: harness
+# owns: old Plan A runner: tests\*.txt|*.ps1 through build\Release\dottalkpp.exe with a root
+#       data\ folder (both paths are stale); named in check_ai_orthogonality.py
+#       HUMAN_WORKFLOWS
+# project: project.x64base.runtime
+# lane:
+# owner: member.derald
+# status: review-needed
+# entry: .\run_all_tests.ps1
+# invoked_by: manual
+# x64de: review-needed by x64de step 1 (DQ-0064): owner decides keep, fix or retire.
 # run_all_tests.ps1
 # Plan A test runner: execute all .txt or .ps1 scripts in /tests
 # Usage: ./run_all_tests.ps1

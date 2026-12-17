@@ -1,4 +1,15 @@
 #Requires -Version 5.1
+# @dottalk.file v1
+# subsystem: cli
+# layer: tool
+# owns: one-shot 2025 source patcher (SET ORDER TO alias, TAG wording); already applied
+# project: project.x64base.runtime
+# lane:
+# owner: member.derald
+# status: retired
+# entry: (retired; do not run -- it edits source files)
+# invoked_by: manual
+# x64de: retired by x64de step 1 (DQ-0064, 2026-12-17 PT); kept for the record.
 <#
   Purpose: Normalize TAG usage and add canonical "SET ORDER TO" support.
   What it does:

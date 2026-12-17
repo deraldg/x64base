@@ -1,3 +1,14 @@
+# @dottalk.file v1
+# subsystem: gui
+# layer: launcher
+# owns: starts dottalk_wb, the frozen alpha wx GUI (the house GUI is
+#       arctictalk_workbench.run.ps1)
+# project: project.x64base.gui
+# lane: AIF-120
+# owner: member.derald
+# status: experimental
+# entry: .\run-wb.ps1
+# invoked_by: launcher
 param(
     [Parameter(ValueFromRemainingArguments = $true)]
     [string[]]$AppArgs

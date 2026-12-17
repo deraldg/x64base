@@ -1,3 +1,13 @@
+# @dottalk.file v1
+# subsystem: tools
+# layer: tool
+# owns: dumps every *.cpp/*.c/*.hpp/*.h under the current folder into one flat text file
+# project: project.x64base.runtime
+# lane:
+# owner: member.derald
+# status: experimental
+# entry: .\flatten_sources.ps1 -OutputFile flattened_sources.txt
+# invoked_by: manual
 <#
 .SYNOPSIS
   Collects all source and header files into a single flat file.
