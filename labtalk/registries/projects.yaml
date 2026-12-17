@@ -399,6 +399,40 @@ projects:
       not implemented. GPTbase self-assigned as maintainer; corrected to steward,
       human ownership retained.
 
+  - id: project.coordination
+    name: x64base Coordination workflow
+    kind: governance_project
+    status: active
+    root: D:/code/ccode
+    owner: member.derald
+    steward: member.ai.claude.cowork
+    parent: project.ai_systems.integration
+    owning_lifecycle: ai_systems_integration_sdlc
+    related_aifs: [AIF-050, AIF-057, AIF-082, AIF-084, AIF-096, AIF-135, AIF-193, AIF-195]
+    lanes: [session_coordination, worktree_isolation, conch_lease, branch_pr, pr_queue, dev_queue, upkeep_passes, promotion]
+    docs:
+      - docs/maintenance/COORDINATION_WORKFLOW_V1.md
+      - docs/maintenance/AI_SESSION_COORDINATION_PROTOCOL_V1.md
+      - docs/maintenance/COORDINATION_OPERATOR_MANUAL_V1.md
+      - docs/maintenance/COORDINATION_DEVELOPER_MANUAL_V1.md
+      - docs/maintenance/COORDINATION_ONTOLOGY_TWO_ATOMS_V1.md
+      - docs/maintenance/AI_WORKTREE_LANE_ISOLATION_LANE_V1.md
+      - docs/maintenance/X64BASE_CONCH_LEASE_LOCK_SCOPING_V1.md
+      - docs/maintenance/AI_LANE_BRANCH_PR_WORKFLOW_V1.md
+      - docs/maintenance/AIF193_SCHEDULED_MAINTENANCE_PASSES_CONCEPT_V1.md
+      - PROMOTION_PROCESS.md
+      - WORKFLOW_X64BASE.md
+    notes: >-
+      One name and one front door for how agents and the owner share one
+      repository: claim, worktree, conch, lane branch + PR, PR queue, dev
+      queue (OI-095, not built), merge + sync, upkeep passes, promotion.
+      Named 2026-12-16 PT (owner "go"): the tree already called it
+      coordination (AIF-050, coordination/, tools/coordination/). The pieces
+      keep their own lanes, docs and rulings; this entry only gathers them.
+      Code stays in tools/coordination, tools/git and tools/passes; new
+      automation is added as a pass under tools/passes, and new queues extend
+      tools/git/pr_queue.py.
+
   - id: project.ai_systems.integration
     name: AI Systems Integration SDLC
     kind: sdlc_project
