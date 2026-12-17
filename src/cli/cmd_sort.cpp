@@ -37,6 +37,8 @@
 //   SORT TO <outdbf> ON <expr> WITHOUT RULES
 //
 // notes:
+//   A target table name longer than the build's table-name cap (192 bytes by
+//   default, owner ruling 2026-12-15 PT) is refused before anything is written.
 //   SORT requires an open table except for SORT USAGE.
 //   SORT creates a DBF output file and refuses existing output unless OVERWRITE is supplied.
 //   ALL includes deleted records; DELETED selects only deleted records.

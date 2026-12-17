@@ -51,6 +51,9 @@ extern "C" xbase::XBaseEngine* shell_engine();
 //   DBAREA USAGE
 //
 // notes:
+//   Type names come from the house type registry (DateTime, Integer, Currency,
+//   Double, VarChar, Blob, ...); only a code the registry does not know prints
+//   "Other" (2026-12-16 PT).
 //   DBAREA reports BOTH workspaces even when they are the same. They differ
 //   whenever SELECT has reached an area another workspace owns, and a report
 //   naming only the session would describe something other than the area

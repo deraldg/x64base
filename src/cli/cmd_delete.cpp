@@ -53,6 +53,8 @@
 //   DELETE FOR <field> <op> <value>
 //
 // notes:
+//   DELETE FOR refuses, before any row changes, when the FOR could not be
+//   evaluated on some row (2026-12-15 PT; same check as COUNT). Spec WRITE_FOR_REFUSE.
 //   DELETE with no arguments deletes the current record.
 //   DELETE requires an open table except for DELETE USAGE.
 //   DELETE honors active SET FILTER in ALL, REST, NEXT, and FOR scans.

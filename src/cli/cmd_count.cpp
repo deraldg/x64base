@@ -63,6 +63,9 @@
 //   COUNT VERBOSE [FOR <expr>]
 //
 // notes:
+//   A FOR that could not be evaluated on some row (unknown function, wrong
+//   argument count, a non-logical result) is refused with the first error
+//   instead of counting those rows as non-matches (2026-12-15 PT).
 //   COUNT with no arguments counts the current logical rowset.
 //   With no open table, COUNT preserves existing behavior and prints 0.
 //   Persistent SET FILTER is part of the logical rowset.
