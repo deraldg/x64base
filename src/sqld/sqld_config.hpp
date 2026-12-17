@@ -27,7 +27,8 @@ struct Config {
     int idle_timeout_s = 1800;
     int max_batch_rows = 5000;
     std::map<std::string, std::filesystem::path> databases;   // key -> folder holding the tables
-    std::string access = "read_only";  // J1 accepts only read_only
+    std::string access = "read_only";  // default for every database: read_only or read_write (J5)
+    std::map<std::string, std::string> db_access;   // key -> read_only | read_write
     std::filesystem::path log;         // empty = stderr
     std::filesystem::path data_root;   // identity catalog home (DATA slot); required
     std::filesystem::path source;      // the file this came from

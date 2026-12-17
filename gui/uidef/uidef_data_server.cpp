@@ -34,7 +34,15 @@
 //                     crosses the wire (7.7a: rows are named by key only)
 //   describe()        META kind 6 (XWP 1.1): DESCRIBE's captions, formats,
 //                     widths, hidden and help, read on the server
-//   edit_*()          refused until J5 (writes by primary key)
+//   edit_*()          XWP 1.2 (J5): edit_begin reads the cell and the row's
+//                     declared primary key; edit_stage sends
+//                     UPDATE <table> SET <field> = <value> WHERE <key> = <value>
+//                     inside a server transaction (TXN autocommit off), so the
+//                     grid shows the staged value; edit_finish is TXN commit or
+//                     rollback. One connection = one transaction: Commit edits
+//                     in any grid commits every staged change. A table with no
+//                     declared key, the key field itself, and a database the
+//                     server serves read-only are refused with the reason.
 //   close_all()       BYE; shutdown() closes the socket
 //
 // Values come back as xBase native text so the generated grid formats them the
@@ -121,8 +129,8 @@ class ServerProvider;
 
 class ServerCursor final : public uidef::data::Cursor {
 public:
-    ServerCursor(ServerProvider& p, std::string table, std::vector<std::string> fields, int slot)
-        : p_(p), table_(std::move(table)), fields_(std::move(fields)), slot_(slot) {}
+    ServerCursor(ServerProvider& p, std::string table, std::vector<std::string> fields, int slot);
+    ~ServerCursor() override;
 
     int slot() const override { return slot_; }
     void set_order_physical() override { ordered_ = false; }
@@ -134,6 +142,10 @@ public:
     bool field_text(const std::string& field, std::string& value, char& type) override;
 
     const std::string& table() const { return table_; }
+    // Row `n` (1-based, as page() numbers fragments): the field's native text and
+    // type, and the primary key's. False when the row or a column is not held.
+    bool cell(std::uint64_t n, const std::string& field, std::string& value, char& type, std::string& name) const;
+    std::size_t rows_held() const { return rows_.size(); }
 
 private:
     std::string where_sql() const { return where_.empty() ? std::string() : " WHERE " + where_; }
@@ -145,7 +157,8 @@ private:
     bool ordered_ = false;
     std::string where_;                 // translated FOR; empty = none
     std::string refused_;               // a FOR this client cannot send
-    std::vector<xwp::Column> cols_;
+    std::vector<xwp::Column> cols_;     // as selected; may end with the hidden key
+    std::size_t shown_ = 0;             // leading columns the grid shows
     std::vector<std::vector<std::string>> rows_;
     std::uint64_t total_ = 0;
     std::uint64_t cur_ = 0;             // 1-based row in rows_
@@ -187,16 +200,38 @@ public:
             if (token.empty()) return give_up("the token file " + token_file_ + " is empty");
         }
         std::string err, display;
-        if (!client_.connect(host_, port_, db_, {{"blank_as_null", "1"}, {"application_name", "cascade_app"}},
-                             "uidef-wx", err))
-            return give_up("server " + where() + ": " + err);
+        // Ask for writes (XWP 1.2). A server older than 1.2 refuses read_only=0
+        // with 0A000: connect again read-only and say why editing is off.
+        const xwp::KV base = {{"blank_as_null", "1"}, {"application_name", "cascade_app"}};
+        xwp::KV rw = base; rw.push_back({"read_only", "0"});
+        bool asked_write = true;
+        if (!client_.connect(host_, port_, db_, rw, "uidef-wx", err)) {
+            if (err.rfind("0A000", 0) != 0 || !client_.connect(host_, port_, db_, base, "uidef-wx", err))
+                return give_up("server " + where() + ": " + err);
+            asked_write = false;
+        }
+        std::string access;
+        if (client_.welcome()) for (const auto& [k, v] : client_.welcome()->params) if (k == "access") access = v;
+        writable_ = asked_write && client_.minor() >= 2 && access == "read_write";
+        read_only_reason_ = !asked_write || client_.minor() < 2
+            ? "The server speaks XWP 1." + std::to_string(client_.minor()) + ", which has no writes (they came in 1.2)."
+            : access != "read_write" ? "The server serves database " + db_ + " read-only (sqld.json access)."
+            : std::string();
         if (!client_.auth(member_, token, err, &display))
             return give_up("server " + where() + ": login as " + member_ + " refused (" + err + ")");
         if (client_.minor() < 1)
             say("server " + where() + " speaks XWP 1.0: no display hints (captions show field names)");
-        say("connected to " + where() + " as " + (display.empty() ? member_ : display));
+        say("connected to " + where() + " as " + (display.empty() ? member_ : display) +
+            (writable_ ? " (edits allowed)" : " (read-only: " + read_only_reason_ + ")"));
         return true;
     }
+
+    void enroll(int slot, ServerCursor* c) { cursors_[slot] = c; }
+    void forget(int slot, ServerCursor* c) {
+        if (auto it = cursors_.find(slot); it != cursors_.end() && it->second == c) cursors_.erase(it);
+        if (current_ == c) current_ = nullptr;
+    }
+    int staged() const { return staged_; }
 
     xwp::client::Client& client() { return client_; }
     const std::string& error() const { return error_; }
@@ -285,17 +320,9 @@ public:
         return out;
     }
 
-    uidef::data::EditField edit_begin(int, std::uint64_t, const std::string&) override {
-        uidef::data::EditField f;
-        f.error = "Editing over the server comes with writes by primary key (J5). This window is read-only.";
-        return f;
-    }
-    std::string edit_stage(int, const uidef::data::EditField&, const std::string&) override {
-        return "Editing over the server comes with writes by primary key (J5).";
-    }
-    std::string edit_finish(int, bool) override {
-        return "Nothing is staged: editing over the server comes with writes by primary key (J5).";
-    }
+    uidef::data::EditField edit_begin(int slot, std::uint64_t record, const std::string& field) override;
+    std::string edit_stage(int slot, const uidef::data::EditField& field, const std::string& value) override;
+    std::string edit_finish(int slot, bool commit) override;
 
     // Rows of `child` that match the current row of the focused table.
     int match_count(const std::string& child) override;
@@ -303,7 +330,12 @@ public:
     std::vector<std::string> tree_lines(int) override { return {}; }
 
     void detach() override { relations_.clear(); current_ = nullptr; }
-    void close_all() override { client_.bye(); }
+    // BYE with edits staged: the server rolls them back (XWP 7.10).
+    void close_all() override {
+        if (staged_) say(std::to_string(staged_) + " staged edit(s) not committed; the server rolls them back");
+        staged_ = 0;
+        client_.bye();
+    }
     void shutdown() override {
         client_.close();
         uidef_host_release();
@@ -321,7 +353,136 @@ private:
     std::map<std::string, std::string> names_;   // TABLE -> the server's spelling
     std::vector<uidef::data::Relation> relations_;
     ServerCursor* current_ = nullptr;
+    std::map<int, ServerCursor*> cursors_;       // slot -> its grid's cursor
+    bool writable_ = false;                      // read_only=0 accepted on a read_write database
+    std::string read_only_reason_;
+    int staged_ = 0;                             // UPDATEs in the open server transaction
+    struct Begun { int slot = -1; std::uint64_t record = 0; std::string field, table, where; char type = 'C'; };
+    Begun begun_;                                // the cell edit_begin read
 };
+
+ServerCursor::ServerCursor(ServerProvider& p, std::string table, std::vector<std::string> fields, int slot)
+    : p_(p), table_(std::move(table)), fields_(std::move(fields)), slot_(slot) {
+    p_.enroll(slot_, this);
+}
+
+ServerCursor::~ServerCursor() { p_.forget(slot_, this); }
+
+bool ServerCursor::cell(std::uint64_t n, const std::string& field, std::string& value, char& type,
+                        std::string& name) const {
+    if (n == 0 || n > rows_.size()) return false;
+    const std::string want = upper(field);
+    for (std::size_t i = 0; i < cols_.size(); ++i) {
+        if (upper(cols_[i].name) != want) continue;
+        value = rows_[n - 1][i];
+        type = cols_[i].x64_type;
+        name = cols_[i].name;
+        return true;
+    }
+    return false;
+}
+
+// A value typed in the edit box as a SQLSEL literal for a field of type `t`;
+// empty `lit` with an error sentence when it is not one.
+bool to_literal(char t, const std::string& typed, std::string& lit, std::string& error) {
+    const std::string v = trim(typed);
+    switch (static_cast<char>(std::toupper(static_cast<unsigned char>(t)))) {
+        case 'N': case 'F': case 'I': case 'B': case 'Y': {
+            if (v.empty()) { lit = "NULL"; return true; }   // blank N over the wire is NULL (2026-12-05)
+            static const std::regex num(R"(^-?[0-9]+(\.[0-9]+)?$)");
+            if (!std::regex_match(v, num)) { error = "'" + v + "' is not a number."; return false; }
+            lit = v; return true;
+        }
+        case 'D': {
+            if (v.empty()) { lit = "NULL"; return true; }
+            static const std::regex d8(R"(^([0-9]{4})-?([0-9]{2})-?([0-9]{2})$)");
+            std::smatch m;
+            if (!std::regex_match(v, m, d8)) { error = "'" + v + "' is not a date (YYYY-MM-DD or YYYYMMDD)."; return false; }
+            lit = "DATE '" + m[1].str() + "-" + m[2].str() + "-" + m[3].str() + "'";
+            return true;
+        }
+        case 'L': {
+            const std::string u = upper(v);
+            if (u == "T" || u == "Y" || u == ".T." || u == "TRUE") { lit = "TRUE"; return true; }
+            if (u == "F" || u == "N" || u == ".F." || u == "FALSE") { lit = "FALSE"; return true; }
+            error = "'" + v + "' is not T or F."; return false;
+        }
+        case 'C': case 'V': case 'M':
+            lit = quoted(typed); return true;
+        default:
+            error = std::string("Fields of type ") + t + " are not edited over the server."; return false;
+    }
+}
+
+uidef::data::EditField ServerProvider::edit_begin(int slot, std::uint64_t record, const std::string& field) {
+    uidef::data::EditField f;
+    begun_ = Begun{};
+    if (!ensure()) { f.error = error_; return f; }
+    const auto it = cursors_.find(slot);
+    if (it == cursors_.end()) { f.error = "No grid is open for this table."; return f; }
+    const ServerCursor& c = *it->second;
+    std::string value, name; char type = 'C';
+    if (!c.cell(record, field, value, type, name)) { f.error = "That row is not loaded; refresh the grid."; return f; }
+    f.field_name = name; f.record = record; f.text = trim(value); f.title = name;
+    if (!writable_) { f.reason = read_only_reason_; return f; }
+    const std::string table = actual_table(c.table());
+    const std::string key = primary_key(c.table());
+    if (key.empty()) {
+        f.reason = "Table " + table + " has no declared primary key, so over the server it is read-only "
+                   "(rows are named by their key, never by position).";
+        return f;
+    }
+    if (upper(key) == upper(name)) {
+        f.reason = "Field " + name + " is the table's primary key. The engine mints it when a row is "
+                   "created and never changes it.";
+        return f;
+    }
+    std::string kv, kname, lit, err; char kt = 'N';
+    if (!c.cell(record, key, kv, kt, kname) || !to_literal(kt, kv, lit, err) || lit == "NULL") {
+        f.error = "The row's key " + key + " is not loaded; refresh the grid.";
+        return f;
+    }
+    if (std::string probe, perr; !to_literal(type, f.text, probe, perr) && perr.find("not edited") != std::string::npos) {
+        f.reason = perr;
+        return f;
+    }
+    f.editable = true;
+    begun_ = Begun{slot, record, name, table, kname + " = " + lit, type};
+    return f;
+}
+
+std::string ServerProvider::edit_stage(int slot, const uidef::data::EditField& field, const std::string& value) {
+    if (begun_.slot != slot || begun_.record != field.record || upper(begun_.field) != upper(field.field_name))
+        return "Open the cell again before changing it.";
+    std::string lit, err;
+    if (!to_literal(begun_.type, value, lit, err)) return err;
+    if (!ensure()) return error_;
+    // The first staged edit opens the server transaction (XWP 7.11).
+    if (staged_ == 0) {
+        const auto off = client_.txn(xwp::Txn::AutocommitOff);
+        if (!off.ok()) return "Could not start a transaction: " + off.message();
+    }
+    const auto r = client_.query("UPDATE " + begun_.table + " SET " + begun_.field + " = " + lit +
+                                 " WHERE " + begun_.where);
+    if (!r.ok()) return r.message();
+    if (r.affected == 0) return "No row has " + begun_.where + " any more; it may have been deleted. Nothing staged.";
+    ++staged_;
+    for (const auto& n : r.notices) say(n.state + " " + n.message);
+    return {};
+}
+
+std::string ServerProvider::edit_finish(int, bool commit) {
+    if (!ensure()) return error_;
+    if (staged_ == 0) return "Nothing is staged.";
+    const int n = staged_;
+    const auto r = client_.txn(commit ? xwp::Txn::Commit : xwp::Txn::Rollback);
+    staged_ = 0;
+    const auto on = client_.txn(xwp::Txn::AutocommitOn);
+    if (!r.ok()) return std::string(commit ? "Commit" : "Rollback") + " failed: " + r.message();
+    if (!on.ok()) say("autocommit on: " + on.message());
+    return std::string(commit ? "Committed " : "Rolled back ") + std::to_string(n) + " change(s) on the server" +
+           (commit ? "." : "; nothing was written.");
+}
 
 void ServerCursor::set_filter(const std::string& for_expr) {
     refused_.clear();
@@ -350,6 +511,15 @@ std::vector<dottalk::TupleRow> ServerCursor::page(std::size_t max_rows) {
     if (!p_.ensure()) { error_ = p_.error(); return out; }
     std::string list;
     for (std::size_t i = 0; i < fields_.size(); ++i) list += (i ? ", " : "") + fields_[i];
+    // XWP 7.7a: keep the key in every row even when the grid does not show it,
+    // so an edit can name the row. It is selected last and not shown.
+    bool key_added = false;
+    if (!fields_.empty()) {
+        const std::string key = p_.primary_key(table_);
+        bool listed = key.empty();
+        for (const auto& f : fields_) listed |= upper(f) == upper(key);
+        if (!listed) { list += ", " + key; key_added = true; }
+    }
     if (list.empty()) list = "*";
     const std::string table = p_.actual_table(table_);
     std::string sql = "SELECT " + list + " FROM " + table + where_sql();
@@ -361,6 +531,7 @@ std::vector<dottalk::TupleRow> ServerCursor::page(std::size_t max_rows) {
     auto r = p_.client().query(sql, max);
     if (!r.ok()) { error_ = r.message(); p_.say(table_ + ": " + error_); return out; }
     cols_ = r.cols;
+    shown_ = cols_.size() - (key_added && !cols_.empty() ? 1 : 0);
     total_ = r.rows.size();
     if (r.more) {
         const auto n = p_.client().query("SELECT COUNT(*) FROM " + table + where_sql());
@@ -369,7 +540,8 @@ std::vector<dottalk::TupleRow> ServerCursor::page(std::size_t max_rows) {
                 ? (n.rows[0][0].text.empty() ? n.rows[0][0].i : std::stoll(n.rows[0][0].text)) : 0);
     }
     std::vector<dottalk::TupleColumn> tcols;
-    for (const auto& c : cols_) {
+    for (std::size_t ci = 0; ci < shown_; ++ci) {
+        const auto& c = cols_[ci];
         dottalk::TupleColumn t;
         t.name = c.name; t.area_slot = slot_; t.field = c.name;
         t.ftype = c.x64_type; t.flen = static_cast<int>(c.length); t.fdec = c.scale;
@@ -382,7 +554,7 @@ std::vector<dottalk::TupleRow> ServerCursor::page(std::size_t max_rows) {
         for (std::size_t i = 0; i < row.size() && i < cols_.size(); ++i) vals.push_back(native_text(cols_[i], row[i]));
         dottalk::TupleRow t;
         t.columns = tcols;
-        t.values = vals;
+        t.values.assign(vals.begin(), vals.begin() + static_cast<std::ptrdiff_t>(std::min(shown_, vals.size())));
         dottalk::TupleFragment f;
         f.area_slot = slot_;
         f.recno = n;   // the row's place in this result, not a record number
@@ -402,6 +574,7 @@ std::string ServerCursor::status(std::uint64_t recno) {
     std::ostringstream o;
     o << where << "  row " << cur_ << " / " << total_;
     if (total_ > rows_.size()) o << " (" << rows_.size() << " shown)";
+    if (p_.staged()) o << "  [" << p_.staged() << " staged, not committed]";
     return o.str();
 }
 

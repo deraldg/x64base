@@ -270,3 +270,70 @@ Example token 'tok-example' is not a credential.
     65 00 00 00 2b 00 00 00 01 35 37 30 31 34 00 00
     00 00 00 00 00 12 73 74 61 74 65 6d 65 6e 74 20
     63 61 6e 63 65 6c 65 64 00 00 00 00
+
+==============================================================================
+7. XWP 1.2 writes by primary key: autocommit UPDATE, a keyless table, a transaction
+==============================================================================
+-- HELLO  [C->S]  65 bytes
+   1.2 client, database cascade, read_only=0
+    48 00 00 00 40 00 01 00 02 00 00 00 0c 78 36 34
+    62 61 73 65 2d 6a 64 62 63 00 00 00 05 30 2e 31
+    2e 30 00 00 00 07 63 61 73 63 61 64 65 00 01 00
+    00 00 09 72 65 61 64 5f 6f 6e 6c 79 00 00 00 01
+    30
+-- QUERY  [C->S]  66 bytes
+   stmt 6, autocommit UPDATE naming the row by its declared key
+    51 00 00 00 41 00 00 00 06 00 00 00 2d 55 50 44
+    41 54 45 20 54 5f 44 45 4d 4f 20 53 45 54 20 4e
+    41 4d 45 20 3d 20 27 41 64 61 20 4c 27 20 57 48
+    45 52 45 20 49 44 20 3d 20 31 00 00 00 00 00 00
+    00 00
+-- COMPLETE  [S->C]  28 bytes
+   stmt 6, 1 row affected, no ROW_DESC, tag UPDATE
+    63 00 00 00 1b 00 00 00 06 00 00 00 00 00 00 00
+    01 00 00 00 00 06 55 50 44 41 54 45
+-- READY  [S->C]  6 bytes
+   idle (autocommit: already committed)
+    7a 00 00 00 05 49
+-- QUERY  [C->S]  50 bytes
+   stmt 7, UPDATE of a table with no declared primary key
+    51 00 00 00 31 00 00 00 07 00 00 00 1d 55 50 44
+    41 54 45 20 54 5f 4e 4f 4b 45 59 20 53 45 54 20
+    4e 41 4d 45 20 3d 20 27 78 27 00 00 00 00 00 00
+    00 00
+-- ERROR  [S->C]  93 bytes
+   stmt 7, 55000 (7.7a): a keyless table is read-only over XWP
+    65 00 00 00 5c 00 00 00 07 35 35 30 30 30 00 00
+    00 00 00 00 00 43 54 61 62 6c 65 20 54 5f 4e 4f
+    4b 45 59 20 68 61 73 20 6e 6f 20 64 65 63 6c 61
+    72 65 64 20 70 72 69 6d 61 72 79 20 6b 65 79 3b
+    20 69 74 20 69 73 20 72 65 61 64 2d 6f 6e 6c 79
+    20 6f 76 65 72 20 58 57 50 00 00 00 00
+-- READY  [S->C]  6 bytes
+   idle
+    7a 00 00 00 05 49
+-- TXN  [C->S]  6 bytes
+   op 2, autocommit off
+    54 00 00 00 05 02
+-- READY  [S->C]  6 bytes
+   idle (no transaction until the first DML statement)
+    7a 00 00 00 05 49
+-- QUERY  [C->S]  52 bytes
+   stmt 8, DELETE by key
+    51 00 00 00 33 00 00 00 08 00 00 00 1f 44 45 4c
+    45 54 45 20 46 52 4f 4d 20 54 5f 44 45 4d 4f 20
+    57 48 45 52 45 20 49 44 20 3d 20 32 00 00 00 00
+    00 00 00 00
+-- COMPLETE  [S->C]  28 bytes
+   stmt 8, 1 row, tag DELETE
+    63 00 00 00 1b 00 00 00 08 00 00 00 00 00 00 00
+    01 00 00 00 00 06 44 45 4c 45 54 45
+-- READY  [S->C]  6 bytes
+   'T': in a transaction
+    7a 00 00 00 05 54
+-- TXN  [C->S]  6 bytes
+   op 4, rollback
+    54 00 00 00 05 04
+-- READY  [S->C]  6 bytes
+   idle; the DELETE is undone
+    7a 00 00 00 05 49

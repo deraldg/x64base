@@ -91,6 +91,7 @@ xwp::Bytes roundtrip(const xwp::Frame& f, std::vector<std::int32_t>& types) {
         case Ping::type: return Ping::decode(f.payload).encode();
         case Pong::type: return Pong::decode(f.payload).encode();
         case Cancel::type: return Cancel::decode(f.payload).encode();
+        case Txn::type: return Txn::decode(f.payload).encode();
         case Bye::type: return Bye::decode(f.payload).encode();
         case Ready::type: return Ready::decode(f.payload).encode();
         case Notice::type: return Notice::decode(f.payload).encode();

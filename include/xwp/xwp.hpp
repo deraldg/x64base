@@ -37,7 +37,7 @@
 namespace xwp {
 
 inline constexpr std::uint16_t kMajor = 1;
-inline constexpr std::uint16_t kMinor = 1;   // 1.1 adds META kind 6 (display hints)
+inline constexpr std::uint16_t kMinor = 2;   // 1.1 META kind 6 (display hints); 1.2 writes (J5)
 inline constexpr std::uint32_t kMaxFrame = 16u * 1024u * 1024u;   // 3.2: 16 MiB, length included
 
 struct ProtocolError : std::runtime_error {
@@ -548,6 +548,20 @@ struct Cancel {
     }
 };
 
+// XWP 1.2 (J5): transaction control. JDBC setAutoCommit / commit / rollback, ODBC
+// SQL_ATTR_AUTOCOMMIT / SQLEndTran. Answer: NOTICE..., READY (or ERROR, READY).
+struct Txn {
+    static constexpr char type = 'T';
+    enum Op : std::uint8_t { AutocommitOn = 1, AutocommitOff = 2, Commit = 3, Rollback = 4 };
+    std::uint8_t op = Commit;
+    Bytes encode() const { Writer w; w.u8(op); return w.out; }
+    static Txn decode(const Bytes& b) {
+        Reader r(b); Txn m; m.op = r.u8(); r.expect_end("TXN");
+        if (m.op < AutocommitOn || m.op > Rollback) throw ProtocolError("TXN op must be 1..4");
+        return m;
+    }
+};
+
 struct Bye {
     static constexpr char type = 'X';
     Bytes encode() const { return {}; }
@@ -593,10 +607,10 @@ struct Error {
     }
 };
 
-// Reserved for later minor versions, refused in 1.0 (section 5).
+// Reserved for later minor versions (section 5). 'T' became TXN in 1.2.
 inline bool is_reserved_type(char t) {
     switch (t) {
-        case 'B': case 'O': case 'R': case 'S': case 'U': case 'V': case 'T': case 'b': case 'o': return true;
+        case 'B': case 'O': case 'R': case 'S': case 'U': case 'V': case 'b': case 'o': return true;
         default: return false;
     }
 }

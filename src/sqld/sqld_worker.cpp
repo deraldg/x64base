@@ -85,9 +85,51 @@ bool write_verb(const std::string& w) {
     return w == "INSERT" || w == "UPDATE" || w == "DELETE" || w == "MERGE" || w == "REPLACE" ||
            w == "CREATE" || w == "DROP" || w == "ALTER" || w == "TRUNCATE";
 }
+bool dml_verb(const std::string& w) { return w == "INSERT" || w == "UPDATE" || w == "DELETE"; }
 bool transaction_verb(const std::string& w) {
     return w == "BEGIN" || w == "COMMIT" || w == "ROLLBACK" || w == "START" || w == "END" ||
            w == "SAVEPOINT" || w == "RELEASE";
+}
+
+// More than one statement in the text (the ODBC driver's rule): a ';' outside quotes
+// followed by anything but blanks and ';'.
+bool stacked(const std::string& sql) {
+    bool in_s = false, in_d = false;
+    for (std::size_t i = 0; i < sql.size(); ++i) {
+        const char c = sql[i];
+        if (c == '\'' && !in_d) { in_s = !in_s; continue; }
+        if (c == '"' && !in_s) { in_d = !in_d; continue; }
+        if (c == ';' && !in_s && !in_d) return sql.find_first_not_of(" \t\r\n;", i) != std::string::npos;
+    }
+    return false;
+}
+
+// The table a single-table DML statement writes: INSERT INTO t, UPDATE t, DELETE FROM t.
+// A name may be quoted with "..." or [...]. Empty when the text does not have that shape;
+// the engine then refuses the statement with its own diagnostic.
+std::string dml_target(const std::string& sql, const std::string& verb) {
+    std::size_t i = 0;
+    auto skip_ws = [&] { while (i < sql.size() && std::isspace(static_cast<unsigned char>(sql[i]))) ++i; };
+    auto word = [&] {
+        skip_ws();
+        std::string w;
+        while (i < sql.size() && (std::isalnum(static_cast<unsigned char>(sql[i])) || sql[i] == '_')) w += sql[i++];
+        return upper(w);
+    };
+    if (word() != verb) return {};
+    if (verb == "INSERT" && word() != "INTO") return {};
+    if (verb == "DELETE" && word() != "FROM") return {};
+    skip_ws();
+    if (i >= sql.size()) return {};
+    if (sql[i] == '"' || sql[i] == '[') {
+        const char close = sql[i] == '"' ? '"' : ']';
+        const auto end = sql.find(close, i + 1);
+        if (end == std::string::npos) return {};
+        return sql.substr(i + 1, end - i - 1);
+    }
+    std::string name;
+    while (i < sql.size() && (std::isalnum(static_cast<unsigned char>(sql[i])) || sql[i] == '_' || sql[i] == '.')) name += sql[i++];
+    return name;
 }
 
 // SQL LIKE with % and _, case-insensitive (catalog names). Empty pattern = all.
@@ -144,7 +186,12 @@ private:
         xwp::Error e; e.stmt_id = stmt; e.state = state; e.message = msg; e.detail = detail;
         return net::send_message(s_, e);
     }
-    bool ready() { xwp::Ready r; r.state = 'I'; return net::send_message(s_, r); }
+    // 'T' while this connection has a transaction open (XWP 1.2, manual-commit mode).
+    bool ready() {
+        xwp::Ready r;
+        r.state = session_ && session_->transaction_active() ? 'T' : 'I';
+        return net::send_message(s_, r);
+    }
     // Handshake-phase failure: ERROR, then close (rule 3 and section 4).
     int refuse(const std::string& state, const std::string& msg, const std::string& detail, int code) {
         send_error(0, state, msg, detail);
@@ -161,6 +208,11 @@ private:
     bool on_query(const xwp::Query& q);
     bool on_fetch(const xwp::Fetch& f);
     bool on_meta(const xwp::Meta& m);
+    bool on_dml(const xwp::Query& q, const std::string& verb, const std::function<void(const std::string&)>& done_log);
+    bool on_txn(const xwp::Txn& t);
+    // Diagnostics of a DML statement or a transaction end: warnings as NOTICE, the first
+    // error as ERROR. Returns false when the socket failed; `failed` says an ERROR went.
+    bool send_diagnostics(std::uint32_t stmt, const sqlsel::StatementResult& r, bool& failed);
     // Sends up to `count` rows of the open statement, then COMPLETE (or ERROR) and READY.
     bool stream(std::uint32_t count);
     bool send_materialized(std::uint32_t stmt, const std::vector<xwp::Column>& cols,
@@ -174,6 +226,8 @@ private:
     fs::path db_path_;
     bool blank_as_null_ = false;
     std::uint16_t minor_ = 0;   // the negotiated minor version (WELCOME)
+    bool want_write_ = false;   // HELLO read_only=0 (XWP 1.2)
+    bool db_writable_ = false;  // the database's access is read_write in sqld.json
     std::uint32_t fetch_size_ = 500;
     std::unique_ptr<x64odbc::Session> session_;
     Statement st_;
@@ -225,6 +279,10 @@ int Conversation::handshake() {
     }
     db_key_ = db->first;
     db_path_ = db->second;
+    {
+        const auto a = cfg_.db_access.find(db_key_);
+        db_writable_ = (a != cfg_.db_access.end() ? a->second : cfg_.access) == "read_write";
+    }
 
     std::vector<std::string> accepted;
     std::string app;
@@ -233,7 +291,10 @@ int Conversation::handshake() {
             if (v != "0" && v != "1") return refuse("08P01", "protocol violation", "blank_as_null must be 0 or 1", kExitProtocol);
             blank_as_null_ = v == "1"; accepted.push_back(k);
         } else if (k == "read_only") {
-            if (v != "1") return refuse("0A000", "read_only=0 is not available in XWP 1.0", "writes are phase J5", kExitOk);
+            if (v != "0" && v != "1") return refuse("08P01", "protocol violation", "read_only must be 0 or 1", kExitProtocol);
+            if (v == "0" && hello.minor < 2)
+                return refuse("0A000", "read_only=0 needs XWP 1.2", "writes are XWP 1.2 (J5)", kExitOk);
+            want_write_ = v == "0";
             accepted.push_back(k);
         } else if (k == "fetch_size") {
             int n = 0;
@@ -255,7 +316,7 @@ int Conversation::handshake() {
     w.capabilities = 1;
     std::string acc;
     for (std::size_t i = 0; i < accepted.size(); ++i) acc += (i ? "," : "") + accepted[i];
-    w.params = {{"database", db_key_}, {"access", "read_only"}, {"max_frame", std::to_string(xwp::kMaxFrame)},
+    w.params = {{"database", db_key_}, {"access", db_writable_ ? "read_write" : "read_only"}, {"max_frame", std::to_string(xwp::kMaxFrame)},
                 {"max_batch_rows", std::to_string(cfg_.max_batch_rows)}, {"accepted", acc}};
     if (!net::send_message(s_, w)) return kExitError;
 
@@ -286,7 +347,9 @@ int Conversation::handshake() {
     member_ = auth.member;
 
     try {
-        session_ = std::make_unique<x64odbc::Session>(db_path_, false);
+        // Writable only when both the client and the database ask for it; the
+        // data.sql.write grant is checked per statement (contract S, section 5).
+        session_ = std::make_unique<x64odbc::Session>(db_path_, want_write_ && db_writable_);
     } catch (const std::exception& e) {
         log("open_fail", std::string("reason=\"") + e.what() + "\"");
         return refuse("08006", "database could not be opened", e.what(), kExitError);
@@ -297,7 +360,9 @@ int Conversation::handshake() {
             if (u.id == *m->user_id) { display = u.display_name; break; }
     }
     if (display.empty()) display = member_;
-    log("auth_ok", app.empty() ? std::string() : "app=\"" + app + "\"");
+    std::string ok_detail = app.empty() ? std::string() : "app=\"" + app + "\"";
+    if (want_write_) ok_detail += std::string(ok_detail.empty() ? "" : " ") + "read_only=0";
+    log("auth_ok", ok_detail);
     xwp::AuthOk ok; ok.member = member_; ok.display = display;
     if (!net::send_message(s_, ok) || !ready()) return kExitError;
     return kExitOk;
@@ -334,6 +399,10 @@ int Conversation::serve() {
                     break;
                 }
                 case xwp::Meta::type: ok = on_meta(xwp::Meta::decode(f->payload)); break;
+                case xwp::Txn::type:
+                    if (minor_ < 2) return protocol_violation("TXN needs XWP 1.2");
+                    ok = on_txn(xwp::Txn::decode(f->payload));
+                    break;
                 case xwp::Ping::type: {
                     xwp::Pong p; p.nonce = xwp::Ping::decode(f->payload).nonce;
                     ok = net::send_message(s_, p) && ready();
@@ -361,13 +430,17 @@ bool Conversation::on_query(const xwp::Query& q) {
         if (opt_.log_sql) d += " sql=\"" + q.sql + "\"";
         log("statement", d);
     };
+    if (dml_verb(verb) && minor_ >= 2) return on_dml(q, verb, done_log);
     if (write_verb(verb)) {
-        done_log("sqlstate=25006");
-        return send_error(q.stmt_id, "25006", "The session is read-only; XWP 1.0 serves reads only") && ready();
+        const bool ddl = !dml_verb(verb);
+        done_log(ddl && minor_ >= 2 ? "sqlstate=0A000" : "sqlstate=25006");
+        if (ddl && minor_ >= 2)
+            return send_error(q.stmt_id, "0A000", verb + " is not served over XWP; XWP writes are INSERT, UPDATE and DELETE") && ready();
+        return send_error(q.stmt_id, "25006", "The session is read-only; XWP 1.0 and 1.1 serve reads only") && ready();
     }
     if (transaction_verb(verb)) {
         done_log("sqlstate=0A000");
-        return send_error(q.stmt_id, "0A000", "Transaction control is not accepted as SQL text") && ready();
+        return send_error(q.stmt_id, "0A000", "Transaction control is not accepted as SQL text; use TXN (XWP 1.2)") && ready();
     }
     sqlsel::SelectResult r;
     try {
@@ -412,6 +485,99 @@ bool Conversation::on_query(const xwp::Query& q) {
     done_log("rows=" + std::to_string(st_.limit));
     if (!net::send_message(s_, desc)) return false;
     return stream(st_.fetch_size);
+}
+
+bool Conversation::send_diagnostics(std::uint32_t stmt, const sqlsel::StatementResult& r, bool& failed) {
+    failed = false;
+    for (const auto& d : r.diagnostics) {
+        if (d.severity != sqlsel::DiagnosticSeverity::Warning) continue;
+        xwp::Notice n; n.stmt_id = stmt; n.state = d.sqlstate(); n.message = d.text;
+        if (!net::send_message(s_, n)) return false;
+    }
+    for (const auto& d : r.diagnostics)
+        if (d.is_error()) { failed = true; return send_error(stmt, d.sqlstate(), d.text); }
+    if (r.has_error()) { failed = true; return send_error(stmt, "HY000", "Statement failed without diagnostics"); }
+    return true;
+}
+
+// XWP 1.2 (J5): INSERT, UPDATE, DELETE. Gates in order (contract S, section 8): the
+// connection asked for writes, the database is served read_write, the member holds
+// data.sql.write now (checked per statement, so an expired grant stops the next write),
+// one statement, and the target table declares a primary key (7.7a: a keyless table is
+// read-only over XWP). Then the ODBC driver's own write path (Session::execute_dml).
+bool Conversation::on_dml(const xwp::Query& q, const std::string& verb,
+                          const std::function<void(const std::string&)>& done_log) {
+    auto refuse_stmt = [&](const std::string& state, const std::string& msg) {
+        done_log("sqlstate=" + state);
+        return send_error(q.stmt_id, state, msg) && ready();
+    };
+    if (!want_write_)
+        return refuse_stmt("25006", "The connection is read-only; connect with read_only=0 to write");
+    if (!db_writable_)
+        return refuse_stmt("25006", "Database '" + db_key_ + "' is served read-only (sqld.json access)");
+    {
+        using namespace dottalk::identity;
+        identity_refresh_clock();
+        const Decision d = agent_permitted("data.sql.write");
+        if (!d.allowed()) {
+            log("write_denied", "reason=\"" + d.reason + "\"");
+            return refuse_stmt("42501", "Member " + member_ + " does not hold data.sql.write");
+        }
+    }
+    if (stacked(q.sql)) return refuse_stmt("0A000", "One statement per QUERY");
+    const std::string table = dml_target(q.sql, verb);
+    if (table.empty())
+        return refuse_stmt("42000", "Could not find the table this " + verb + " writes (" + verb +
+                                        (verb == "INSERT" ? " INTO" : verb == "DELETE" ? " FROM" : "") + " <table>)");
+    bool keyed = false;
+    try {
+        for (const auto& f : session_->describe_table(table)) if (f.primary) { keyed = true; break; }
+    } catch (const x64odbc::Error& e) {
+        return refuse_stmt(session_sqlstate(e.code), e.what());
+    }
+    if (!keyed)
+        return refuse_stmt("55000", "Table " + table + " has no declared primary key; it is read-only over XWP");
+    sqlsel::StatementResult r;
+    try {
+        r = session_->execute_dml(q.sql);
+    } catch (const x64odbc::Error& e) {
+        return refuse_stmt(session_sqlstate(e.code), e.what());
+    } catch (const std::exception& e) {
+        return refuse_stmt("HY000", e.what());
+    }
+    bool failed = false;
+    if (!send_diagnostics(q.stmt_id, r, failed)) return false;
+    if (failed) { done_log("sqlstate=error"); return ready(); }
+    done_log("affected=" + std::to_string(r.affected));
+    xwp::Complete c;
+    c.stmt_id = q.stmt_id; c.rows_sent = r.affected; c.more = 0; c.command_tag = verb;
+    return net::send_message(s_, c) && ready();
+}
+
+bool Conversation::on_txn(const xwp::Txn& t) {
+    using Op = xwp::Txn::Op;
+    const char* name = t.op == Op::AutocommitOn ? "autocommit_on" : t.op == Op::AutocommitOff ? "autocommit_off"
+                     : t.op == Op::Commit ? "commit" : "rollback";
+    sqlsel::StatementResult r;
+    try {
+        switch (t.op) {
+            case Op::AutocommitOff: session_->set_manual_commit(true); break;
+            case Op::AutocommitOn:
+                // JDBC setAutoCommit(true) commits an open transaction first.
+                if (session_->transaction_active()) r = session_->end_transaction(true);
+                if (!r.has_error()) session_->set_manual_commit(false);
+                break;
+            case Op::Commit: r = session_->end_transaction(true); break;
+            default: r = session_->end_transaction(false); break;
+        }
+    } catch (const x64odbc::Error& e) {
+        log("txn", std::string("op=") + name + " sqlstate=" + session_sqlstate(e.code));
+        return send_error(0, session_sqlstate(e.code), e.what()) && ready();
+    }
+    bool failed = false;
+    if (!send_diagnostics(0, r, failed)) return false;
+    log("txn", std::string("op=") + name + (failed ? " outcome=error" : " outcome=ok"));
+    return ready();
 }
 
 bool Conversation::on_fetch(const xwp::Fetch& f) {
