@@ -157,6 +157,13 @@ std::wstring stop_event_name(DWORD listener_pid) {
     return L"Local\\x64base_sqld_stop_" + std::to_wstring(listener_pid);
 }
 
+// Named event that asks the LISTENER to stop (contract 7, start_sqld.ps1 stop). A
+// detached listener has no console, so Ctrl-C cannot reach it; setting this event is
+// the graceful stop, and Stop-Process stays the fallback.
+std::wstring quit_event_name(DWORD listener_pid) {
+    return L"Local\\x64base_sqld_quit_" + std::to_wstring(listener_pid);
+}
+
 struct Child { HANDLE process; std::string peer; std::uint32_t session; };
 
 // Contract 2.3: create the worker suspended, duplicate the socket into it with
@@ -229,6 +236,7 @@ int run_listener(const Config& cfg, const Args& a) {
     net::Startup wsa;
     ::SetConsoleCtrlHandler(on_console, TRUE);
     HANDLE stop_event = ::CreateEventW(nullptr, TRUE, FALSE, stop_event_name(::GetCurrentProcessId()).c_str());
+    HANDLE quit_event = ::CreateEventW(nullptr, TRUE, FALSE, quit_event_name(::GetCurrentProcessId()).c_str());
     std::string error;
     const net::Socket l = open_listener(cfg, error);
     if (l == net::kInvalid) { std::cerr << "x64base_sqld: " << error << "\n"; return 1; }
@@ -251,6 +259,10 @@ int run_listener(const Config& cfg, const Args& a) {
     };
     while (!g_stop) {
         reap();
+        if (quit_event && ::WaitForSingleObject(quit_event, 0) == WAIT_OBJECT_0) {
+            log_line(cfg, "event=quit_requested");
+            break;
+        }
         if (!net::wait_readable(l, 500)) continue;
         sockaddr_in from{}; int len = sizeof from;
         const net::Socket c = ::accept(l, reinterpret_cast<sockaddr*>(&from), &len);
@@ -279,6 +291,7 @@ int run_listener(const Config& cfg, const Args& a) {
     while (!children.empty() && Clock::now() < deadline) { reap(); ::Sleep(100); }
     for (auto& ch : children) { ::TerminateProcess(ch.process, 1); ::CloseHandle(ch.process); }
     ::CloseHandle(stop_event);
+    if (quit_event) ::CloseHandle(quit_event);
     log_line(cfg, "event=stopped");
     return 0;
 }
