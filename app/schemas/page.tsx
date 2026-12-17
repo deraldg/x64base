@@ -2,37 +2,21 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "@/components/StaticLink";
 import { ArrowRight, Database, GitBranch, Layers3 } from "lucide-react";
-import fs from "node:fs";
-import path from "node:path";
+import {
+  CATEGORY_BLURB,
+  CATEGORY_TITLE,
+  type CatalogFamily,
+  fmt,
+  loadSchemaCatalog,
+  relationCount
+} from "@/lib/schema-catalog";
 
-/* Test and benchmark schemas (owner 2026-12-13: "update our schemas page to
- * include our test schemas including pseudo-sap"). Every value comes from
- * public/artifacts/test-schemas-v1.json, written by
- * scripts/derive-test-schemas-authority.mjs from the engine tree's
- * labtalk/registries/test_schemas_v1.json: facts from test_schemas.yaml, counts
- * measured from the data by tools/fullstack_docs/measure_test_schemas.py. No
- * count is typed here. */
-type TestSchema = {
-  id: string;
-  name: string;
-  purpose: string;
-  licence: string;
-  credit: string;
-  lives: string;
-  tables: number | null;
-  views?: number;
-  rows?: number;
-  rows_note?: string;
-};
-type TestSchemaArtifact = {
-  engine: { commit_short: string; commit_date: string };
-  schemas: TestSchema[];
-};
-function loadTestSchemas(): TestSchemaArtifact {
-  const file = path.join(process.cwd(), "public", "artifacts", "test-schemas-v1.json");
-  return JSON.parse(fs.readFileSync(file, "utf8")) as TestSchemaArtifact;
-}
-const fmt = (n: number) => n.toLocaleString("en-US");
+/* Every count on this page comes from public/artifacts/schema-catalog-v1.json
+ * (DQ-0040), written by scripts/derive-schema-catalog-authority.mjs from the
+ * engine tree's labtalk/registries/schema_catalog_v1.json: measured from the
+ * data by tools/fullstack_docs/measure_test_schemas.py. The only typed list is
+ * the Cascade module grouping below, and the build refuses it if it names a
+ * table the measurement does not have, or misses one it does. */
 
 export const metadata: Metadata = {
   title: "Database Schema Catalog",
@@ -68,62 +52,54 @@ const groups = [
   },
 ];
 
-const views = [
-  "v_AP_Aging",
-  "v_AR_Aging",
-  "v_Available_Stock",
-  "v_BOM_Explosion",
-  "v_Open_Sales_Orders",
-  "v_Reorder_Alert",
-  "v_Three_Way_Match",
-  "v_Trial_Balance",
-  "v_Work_Order_Status",
-];
+const CASCADE_ID = "schema.cascade_erp";
 
-const schemaFamilies = [
-  {
-    category: "Education and reference",
-    families: [
-      { name: "MCC x64", count: "13 tables", carrier: "X64 DBF", role: "Primary x64 education dataset" },
-      { name: "MCC x32", count: "13 tables", carrier: "classic DBF", role: "Traditional xBase comparison dataset" },
-      { name: "MCC VFP", count: "12 tables", carrier: "VFP DBF", role: "Visual FoxPro interoperability set" },
-      { name: "MCC original", count: "12 tables", carrier: "reference DBF", role: "Original/reference teaching copy" },
-      { name: "Bible x64", count: "13 tables", carrier: "SQLite 3", role: "Packaged scripture teaching database" },
-      { name: "Pinocchio", count: "2 tables", carrier: "X64 DBF", role: "Scale and navigation benchmark fixture" },
-    ],
-  },
-  {
-    category: "Runtime and governance",
-    families: [
-      { name: "HELP", count: "10 live + 6 V32", carrier: "DBF + memo", role: "Commands, topics, sections, and localization" },
-      { name: "Runtime metadata", count: "8 tables", carrier: "DBF", role: "Commands, functions, arguments, messages, and fields" },
-      { name: "Identity / RBAC", count: "9 tables", carrier: "DBF", role: "Members, roles, permissions, grants, and assignments" },
-      { name: "AI-BBS", count: "3 tables", carrier: "DBF", role: "Boards, threads, and posts" },
-      { name: "AI Portal tracking", count: "5 tables", carrier: "DBF", role: "Lanes, runs, proofs, tasks, and crosswalks" },
-      { name: "Data dictionary", count: "17 tables", carrier: "DBF", role: "Objects, evidence, relations, gates, and run records" },
-    ],
-  },
-  {
-    category: "Documentation and language",
-    families: [
-      { name: "Source comments", count: "8 tables", carrier: "DBF", role: "Files, lines, classes, usages, aliases, and memo lines" },
-      { name: "Manual assembly", count: "8 tables", carrier: "DBF", role: "Runs, sections, review, publication, media, and anchors" },
-      { name: "Messaging", count: "2 tables", carrier: "DBF", role: "Message identity and localized text" },
-      { name: "Locale", count: "2 tables", carrier: "DBF", role: "Locales and fallback rules" },
-    ],
-  },
-  {
-    category: "Applications and fixtures",
-    families: [
-      { name: "PyCRUD demo", count: "4 tables", carrier: "SQLite 3", role: "Small CRUD teaching application" },
-      { name: "Memo and dialect fixtures", count: "14 tables", carrier: "DBF / DBT / FPT", role: "Memo-format and dialect interoperability" },
-      { name: "Sandbox and probes", count: "50 tables", carrier: "generated DBF", role: "Disposable regression and parser surfaces" },
-    ],
-  },
-];
+function cascadeFacts(families: CatalogFamily[]) {
+  const cascade = families.find((f) => f.id === CASCADE_ID);
+  if (!cascade) throw new Error(`/schemas: ${CASCADE_ID} is missing from schema-catalog-v1.json`);
+  const tables = cascade.tables.filter((t) => t.kind !== "view").map((t) => t.name);
+  const views = cascade.tables.filter((t) => t.kind === "view").map((t) => t.name);
+  const grouped = groups.flatMap((g) => g.tables);
+  const missing = tables.filter((t) => !grouped.includes(t));
+  const extra = grouped.filter((t) => !tables.includes(t));
+  if (missing.length || extra.length) {
+    throw new Error(
+      `/schemas: the Cascade module grouping drifted from the measurement. ` +
+        `Not grouped: ${missing.join(", ") || "-"}; grouped but not measured: ${extra.join(", ") || "-"}.`
+    );
+  }
+  return { cascade, tables, views, relations: relationCount(cascade) };
+}
+
+function FamilyCard({ f }: { f: CatalogFamily }) {
+  const tables = f.measured.tables ?? f.tables.length;
+  return (
+    <Link
+      href={`/schemas/${f.slug}`}
+      className="group flex flex-col rounded-lg border border-border bg-card/50 p-4 transition-colors hover:border-brand"
+    >
+      <div className="flex items-start justify-between gap-3">
+        <h4 className="font-semibold text-fg">{f.name}</h4>
+        <span className="whitespace-nowrap rounded-full border border-border px-2 py-1 font-mono text-[10px] text-brand">
+          {tables} tables{f.measured.views ? ` + ${f.measured.views} views` : ""}
+          {typeof f.measured.rows === "number" ? `, ${fmt(f.measured.rows)} rows` : ""}
+        </span>
+      </div>
+      <p className="mt-3 text-sm leading-6 text-muted">{f.purpose}</p>
+      {f.engines.length ? (
+        <p className="mt-3 font-mono text-[11px] text-muted">{f.engines.join(" / ")}</p>
+      ) : null}
+      <span className="mt-auto inline-flex items-center gap-1 pt-3 text-xs font-semibold text-brand group-hover:underline">
+        Tables, fields, indexes and relations <ArrowRight size={12} aria-hidden="true" />
+      </span>
+    </Link>
+  );
+}
+
 
 export default function SchemasPage() {
-  const testSchemas = loadTestSchemas();
+  const catalog = loadSchemaCatalog();
+  const { cascade, tables: cascadeTables, views, relations } = cascadeFacts(catalog.families);
   return (
     <div className="space-y-12">
       <header className="max-w-4xl border-b border-border pb-8">
@@ -151,13 +127,16 @@ export default function SchemasPage() {
       <section>
         <p className="font-mono text-xs uppercase tracking-[0.22em] text-brand">featured relational system</p>
         <h2 className="mt-2 text-3xl font-semibold tracking-tight">Cascade ERP dual-carrier schema</h2>
+        <Link href={`/schemas/${cascade.slug}`} className="mt-3 inline-flex items-center gap-2 text-sm font-semibold text-brand hover:underline">
+          Every Cascade table with its fields, indexes and relations <ArrowRight size={14} aria-hidden="true" />
+        </Link>
       </section>
 
       <section className="grid gap-4 sm:grid-cols-3">
         {[
-          ["34", "relational tables", Database],
-          ["58", "foreign-key field edges", GitBranch],
-          ["9", "analytical views", Layers3],
+          [String(cascadeTables.length), "relational tables", Database],
+          [String(relations), "foreign-key field edges", GitBranch],
+          [String(views.length), "analytical views", Layers3],
         ].map(([value, label, Icon]) => {
           const MetricIcon = Icon as typeof Database;
           return (
@@ -177,7 +156,7 @@ export default function SchemasPage() {
           <p className="mt-3 max-w-4xl leading-7 text-muted">
             This readable system map names every table and shows the principal cross-module paths.
             Field-level foreign keys remain in the governed dual-schema contract; the public map
-            avoids turning a 58-edge schema into an unreadable wall of lines.
+            avoids turning a {relations}-edge schema into an unreadable wall of lines.
           </p>
         </div>
         <a href="/images/schemas/cascade-erp-module-schema-v1.svg" className="block overflow-auto rounded-lg border border-border bg-card/30 p-3">
@@ -213,7 +192,7 @@ export default function SchemasPage() {
       </section>
 
       <section>
-        <h2 className="text-3xl font-semibold tracking-tight">All 34 tables</h2>
+        <h2 className="text-3xl font-semibold tracking-tight">All {cascadeTables.length} tables</h2>
         <div className="mt-5 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {groups.map((group) => (
             <div key={group.name} className="rounded-lg border border-border bg-card/50 p-5">
@@ -227,7 +206,7 @@ export default function SchemasPage() {
       </section>
 
       <section className="rounded-lg border border-border bg-card/40 p-6">
-        <h2 className="text-2xl font-semibold tracking-tight">Nine analytical views</h2>
+        <h2 className="text-2xl font-semibold tracking-tight">{views.length} analytical views</h2>
         <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
           {views.map((view) => (
             <div key={view} className="rounded-md border border-border bg-bg/30 px-3 py-2 font-mono text-xs text-muted">
@@ -241,65 +220,21 @@ export default function SchemasPage() {
         </p>
       </section>
 
-      <section className="space-y-6 border-t border-border pt-10">
+      <section id="schema-catalog" className="space-y-6 border-t border-border pt-10">
         <div>
-          <p className="font-mono text-xs uppercase tracking-[0.22em] text-brand">other database schemas</p>
-          <h2 className="mt-2 text-3xl font-semibold tracking-tight">MCC, HELP, metadata, and the rest of the teaching system</h2>
+          <p className="font-mono text-xs uppercase tracking-[0.22em] text-brand">every schema, measured</p>
+          <h2 className="mt-2 text-3xl font-semibold tracking-tight">
+            {catalog.totals.families} schemas and catalogs, {fmt(catalog.totals.tables)} tables
+          </h2>
           <p className="mt-3 max-w-4xl leading-7 text-muted">
-            These are first-class schema families, not footnotes to Cascade. The map separates
-            educational datasets, operational catalogs, documentation systems, and disposable
-            fixtures so a learner can see both the data and its purpose.
-          </p>
-        </div>
-        <a href="/images/schemas/database-ecology-schema-catalog-v1.svg" className="block overflow-auto rounded-lg border border-border bg-card/30 p-3">
-          <Image
-            src="/images/schemas/database-ecology-schema-catalog-v1.svg"
-            alt="Database schema catalog showing MCC, HELP, metadata, identity, AI-BBS, AI Portal, DataDict, documentation, locale, application, and fixture families"
-            width={1800}
-            height={1150}
-            className="min-h-[520px] w-full min-w-[900px] object-contain"
-          />
-        </a>
-        <div className="space-y-8">
-          {schemaFamilies.map((group) => (
-            <div key={group.category}>
-              <h3 className="font-mono text-sm uppercase tracking-[0.16em] text-orange">{group.category}</h3>
-              <div className="mt-3 grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-                {group.families.map((family) => (
-                  <article key={family.name} className="rounded-lg border border-border bg-card/50 p-4">
-                    <div className="flex items-start justify-between gap-3">
-                      <h4 className="font-semibold text-fg">{family.name}</h4>
-                      <span className="whitespace-nowrap rounded-full border border-border px-2 py-1 font-mono text-[10px] text-brand">
-                        {family.count}
-                      </span>
-                    </div>
-                    <p className="mt-3 text-sm leading-6 text-muted">{family.role}</p>
-                    <p className="mt-3 font-mono text-[11px] text-muted">carrier: {family.carrier}</p>
-                  </article>
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
-        <div className="rounded-lg border border-border bg-bg/30 p-5 text-sm leading-6 text-muted">
-          <strong className="text-fg">Index boundary:</strong> LMDB environments, CDX, and CNX are
-          derived index carriers. They are inventoried and governed, but they are not promoted here
-          as independent table schemas. Backups, proof copies, and browser-profile SQLite files are
-          likewise excluded from the logical schema catalog.
-        </div>
-      </section>
-
-      <section id="test-and-benchmark-schemas" className="space-y-6 border-t border-border pt-10">
-        <div>
-          <p className="font-mono text-xs uppercase tracking-[0.22em] text-brand">test and benchmark schemas</p>
-          <h2 className="mt-2 text-3xl font-semibold tracking-tight">Test and benchmark schemas</h2>
-          <p className="mt-3 max-w-4xl leading-7 text-muted">
-            The schemas the engine is tested and measured against: oracles checked row for row
-            against SQLite, benchmark bundles derived from public specifications, and the teaching
-            datasets. The counts are measured from the data, not typed: table counts from the files,
-            rows from DBF headers or SQLite (a DBF header count includes deleted records). Measured
-            at engine commit <span className="font-mono">{testSchemas.engine.commit_short}</span>.
-            Benchmark results are on the{" "}
+            Cascade is one system among many. These are the test and benchmark schemas, the
+            teaching databases, the development fixtures, and the engine&apos;s own system catalogs.
+            Open a card to see every table with its fields, indexes and relations. Nothing here is
+            typed by hand: each count, field and relation is measured from the data (DBF headers,
+            SQLite catalogs, DDL files) at engine commit{" "}
+            <span className="font-mono">{catalog.engine.commit_short}</span>, and rows come from
+            DBF headers or SQLite (a DBF header count includes deleted records). Benchmark results
+            are on the{" "}
             <Link href="/docs/engine/pinocchio-benchmarks" className="text-brand hover:underline">
               Pinocchio benchmarks
             </Link>{" "}
@@ -309,24 +244,29 @@ export default function SchemasPage() {
             </Link>.
           </p>
         </div>
-        <div className="grid gap-3 md:grid-cols-2">
-          {testSchemas.schemas.map((t) => (
-            <article key={t.id} className="rounded-lg border border-border bg-card/50 p-4">
-              <div className="flex items-start justify-between gap-3">
-                <h3 className="font-semibold text-fg">{t.name}</h3>
-                <span className="whitespace-nowrap rounded-full border border-border px-2 py-1 font-mono text-[10px] text-brand">
-                  {t.tables ?? "-"} tables{t.views ? ` + ${t.views} views` : ""}
-                  {t.rows !== undefined ? `, ${fmt(t.rows)} rows` : ""}
-                </span>
+        <div className="space-y-8">
+          {catalog.categories.map((cat) => {
+            const fams = catalog.families.filter((f) => f.category === cat);
+            if (!fams.length) return null;
+            return (
+              <div key={cat} id={cat === "testing" ? "test-and-benchmark-schemas" : `schemas-${cat}`} className="scroll-mt-24">
+                <h3 className="font-mono text-sm uppercase tracking-[0.16em] text-orange">
+                  {CATEGORY_TITLE[cat] ?? cat}
+                </h3>
+                {CATEGORY_BLURB[cat] ? <p className="mt-1 text-sm text-muted">{CATEGORY_BLURB[cat]}</p> : null}
+                <div className="mt-3 grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+                  {fams.map((f) => <FamilyCard key={f.id} f={f} />)}
+                </div>
               </div>
-              <p className="mt-3 text-sm leading-6 text-muted">{t.purpose}</p>
-              <p className="mt-2 text-sm leading-6 text-muted">
-                <strong className="text-fg">Licence:</strong> {t.licence}
-              </p>
-              {t.credit ? <p className="mt-2 text-sm leading-6 text-muted">{t.credit}</p> : null}
-              <p className="mt-3 font-mono text-[11px] text-muted">lives: {t.lives}</p>
-            </article>
-          ))}
+            );
+          })}
+        </div>
+        <div className="rounded-lg border border-border bg-bg/30 p-5 text-sm leading-6 text-muted">
+          <strong className="text-fg">What is not here:</strong> the identity and access-control
+          tables (members, roles, grants, tokens) are never published. LMDB environments, CDX and
+          CNX are derived index carriers: they are inventoried and governed, but they are not
+          promoted here as independent table schemas. Backups, proof copies, and browser-profile
+          SQLite files are likewise excluded.
         </div>
       </section>
 

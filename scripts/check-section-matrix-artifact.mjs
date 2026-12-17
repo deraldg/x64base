@@ -15,8 +15,10 @@
  *      side's job: tools/staging/check_site_artifacts.py runs the generator by
  *      glob, and `npm run check:section-matrix -- --engine <tree>` does it here.
  *   2. THE TOTALS ARE THE ROWS. Every count the page prints is recounted.
- *   3. EVERY ROUTE IS A PAGE. Each page row names content/<route>.mdx or a static
- *      app/<route>/page.tsx on disk, and every published page of either kind has a row. Anchors are the engine
+ *   3. EVERY ROUTE IS A PAGE. Each page row names content/<route>.mdx, a static
+ *      app/<route>/page.tsx on disk, or a page a site artifact lists under an
+ *      app/<x>/[segment]/page.tsx (GENERATED below), and every published page of
+ *      any kind has a row. Anchors are the engine
  *      gate's job (section_inventory, with the site's own slugger rules).
  */
 
@@ -97,6 +99,21 @@ const walkApp = (dir) => {
   }
 };
 if (fs.existsSync(app)) walkApp(app);
+// Pages under a [segment] that a site artifact lists, one page row each (engine
+// side: the manifest's generated_routes, DQ-0040 2026-12-16). Keep in step with
+// tools/fullstack_docs/website_content_manifest.yaml.
+const GENERATED = [
+  { template: "schemas/[family]", artifact: "public/artifacts/schema-catalog-v1.json", list: "families", key: "slug" }
+];
+for (const g of GENERATED) {
+  if (!fs.existsSync(path.join(app, ...g.template.split("/"), "page.tsx"))) continue;
+  const file = path.join(ROOT, ...g.artifact.split("/"));
+  if (!fs.existsSync(file)) fail(`${g.artifact} is missing (it lists the ${g.template} pages)`);
+  const seg = g.template.match(/\[(\w+)\]/)[0];
+  for (const item of JSON.parse(fs.readFileSync(file, "utf8"))[g.list] ?? []) {
+    published.add(g.template.replace(seg, String(item[g.key])));
+  }
+}
 const matrixRoutes = new Set(pages.map((r) => r[c.route]));
 const gone = [...matrixRoutes].filter((r) => !published.has(r));
 const missing = [...published].filter((r) => !matrixRoutes.has(r));
