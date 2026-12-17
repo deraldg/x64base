@@ -1,0 +1,116 @@
+* index_upkeep_regression.dts -- INDEX_UPKEEP (2026-12-17 PT, AIF-120;
+* owner: "we have to fix them now").
+*
+* A TABLE'S OWN INDEX IS KEPT CURRENT WHETHER OR NOT AN ORDER IS SET.
+* The engine used to maintain an index only while it was the controlling
+* order: SET ORDER TO 0 closed it, USE ... NOINDEX never opened it, and a
+* REPLACE, a buffered COMMIT or an APPEND then left SEEK finding the old key
+* (or nothing) with no message. Found by the Cascade sample app, whose
+* frontend opened tables without USE. VFP and dBASE keep the structural CDX
+* (production MDX) open and maintained on every write; the ODBC session
+* already did (Session::attach_indexes, WM-8b). See
+* include/cli/index_upkeep.hpp.
+*
+* Fixture: X64 table IUPK, four rows whose CODE order is the reverse of the
+* physical order (D1, C2, B3, A4), one CDX tag on CODE.
+* IndexUpkeepV1 grades eleven exact true markers:
+*   IU_T1   SET ORDER TO 0 walks physically (GO TOP is record 1)
+*   IU_T2   after SET ORDER TO 0 + REPLACE, SEEK finds the new key
+*   IU_T3   ... and not the old one
+*   IU_T4/5 USE NOINDEX walks physically (top 1, then 2)
+*   IU_T6   after NOINDEX + TABLE ON + COMMIT, SEEK finds the new key
+*   IU_T7   ... and not the old one
+*   IU_T8   after NOINDEX + APPEND, the new smallest key is the top in order
+*   IU_T9   ... and SEEK finds it
+*   IU_T10  the fifth row in order is the largest key (Z3, record 3)
+*   IU_T11  and the order holds exactly five rows (the next SKIP is EOF)
+* Negative control on the pre-change build (cloud Linux 2026-12-17):
+* IU_T2, T6, T8, T9, T10 .F.; T3 and T7 held (SEEK checks the record behind
+* a stale key), so the new-key arms are the ones that grade.
+* Disk sandbox (dbf/sandbox, indexes/sandbox, lmdb/sandbox); ERASE IUPK at
+* both ends (the harness restores the three path slots); mints no catalog row.
+
+SET ECHO OFF
+STOP_ON_ERROR OFF
+SET PATH DBF dbf/sandbox
+SET PATH INDEXES indexes/sandbox
+SET PATH LMDB lmdb/sandbox
+FORMULA "INDEX-UPKEEP-BEGIN"
+ERASE IUPK CONFIRM
+SELECT 0
+CREATE X64 IUPK (RID N(6), CODE C(8))
+APPEND
+REPLACE RID WITH 1
+REPLACE CODE WITH "D1"
+APPEND
+REPLACE RID WITH 2
+REPLACE CODE WITH "C2"
+APPEND
+REPLACE RID WITH 3
+REPLACE CODE WITH "B3"
+APPEND
+REPLACE RID WITH 4
+REPLACE CODE WITH "A4"
+USE IUPK
+CDX CREATE
+CDX ADDTAG CODE
+BUILDLMDB YES
+CLOSE ALL
+
+* 1. SET ORDER TO 0, then a direct REPLACE.
+USE IUPK
+SET ORDER TO 0
+GO TOP
+? "IU_T1_order0_walks_physically:" + (RECNO() = 1)
+GOTO 2
+REPLACE CODE WITH "B25"
+CLOSE ALL
+USE IUPK
+SET ORDER TAG CODE
+SEEK "B25"
+? "IU_T2_order0_replace_new_key_found:" + (FOUND() .AND. RECNO() = 2)
+SEEK "C2"
+? "IU_T3_order0_replace_old_key_gone:" + (.NOT. FOUND())
+CLOSE ALL
+
+* 2. USE NOINDEX, then a buffered REPLACE and COMMIT.
+USE IUPK NOINDEX
+GO TOP
+? "IU_T4_noindex_top_is_physical:" + (RECNO() = 1)
+SKIP
+? "IU_T5_noindex_skip_is_physical:" + (RECNO() = 2)
+TABLE ON
+GOTO 3
+REPLACE CODE WITH "Z3"
+COMMIT
+TABLE OFF
+CLOSE ALL
+USE IUPK
+SET ORDER TAG CODE
+SEEK "Z3"
+? "IU_T6_noindex_commit_new_key_found:" + (FOUND() .AND. RECNO() = 3)
+SEEK "B3"
+? "IU_T7_noindex_commit_old_key_gone:" + (.NOT. FOUND())
+CLOSE ALL
+
+* 3. USE NOINDEX, then APPEND.
+USE IUPK NOINDEX
+APPEND
+REPLACE RID WITH 5
+REPLACE CODE WITH "A0"
+CLOSE ALL
+USE IUPK
+SET ORDER TAG CODE
+GO TOP
+? "IU_T8_noindex_append_is_top:" + (RECNO() = 5)
+SEEK "A0"
+? "IU_T9_noindex_append_seek_found:" + (FOUND() .AND. RECNO() = 5)
+GO TOP
+SKIP 4
+? "IU_T10_fifth_in_order_is_largest_key:" + (RECNO() = 3 .AND. TRIM(CODE) = "Z3")
+SKIP
+? "IU_T11_order_holds_exactly_five_rows:" + EOF()
+CLOSE ALL
+
+ERASE IUPK CONFIRM
+FORMULA "INDEX-UPKEEP-END"

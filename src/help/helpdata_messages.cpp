@@ -1928,6 +1928,22 @@ const std::vector<MessageDef>& all_messages()
             "refused -- the table is in use ({detail}). This command replaces the table's files and needs it exclusively; nothing was changed."
         },
         {
+            MessageId::IndexUpkeepOpenText,
+            "INDEX_UPKEEP_OPEN_TEXT",
+            "COMMAND:USE",
+            "STATUS",
+            "INFO",
+            "{file} stays open: writes keep it current (physical order)."
+        },
+        {
+            MessageId::IndexUpkeepFailedText,
+            "INDEX_UPKEEP_FAILED_TEXT",
+            "COMMAND:USE",
+            "WARNING",
+            "WARNING",
+            "{file} could not be opened ({detail}); writes here will not update it. Rebuild it with BUILDLMDB (CNX: REBUILD) before trusting its order or SEEK."
+        },
+        {
             MessageId::RelDiagParentFieldNotFoundText,
             "REL_DIAG_PARENT_FIELD_NOT_FOUND_TEXT",
             "SUBSYSTEM:REL",
@@ -10183,6 +10199,8 @@ const std::vector<MessageTextDef>& all_message_texts()
         { MessageId::BuildLmdbMarkSetFailedLine, "en-US", "could not set the needs-rebuild mark before writing: {detail}" },
         { MessageId::FieldsCaptionHeaderText, "en-US", "# Name Type Len Dec Caption" },
         { MessageId::TableExclusiveRefusedText, "en-US", "refused -- the table is in use ({detail}). This command replaces the table's files and needs it exclusively; nothing was changed." },
+        { MessageId::IndexUpkeepOpenText, "en-US", "{file} stays open: writes keep it current (physical order)." },
+        { MessageId::IndexUpkeepFailedText, "en-US", "{file} could not be opened ({detail}); writes here will not update it. Rebuild it with BUILDLMDB (CNX: REBUILD) before trusting its order or SEEK." },
         { MessageId::RelDiagParentFieldNotFoundText, "en-US", "parent field not found: {field}" },
         { MessageId::RelDiagChildFieldNotFoundText, "en-US", "child field not found: {field}" },
         { MessageId::RelDiagAddedText, "en-US", "{parent} -> {child} ON {fields}" },

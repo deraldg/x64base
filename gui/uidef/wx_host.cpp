@@ -50,6 +50,9 @@
 #include "xbase/cursor_hook.hpp"
 #include "set_relations.hpp"
 #include "common/path_state.hpp"
+#ifdef UIDEF_HOST_IN_TREE
+#include "cli/index_upkeep.hpp"   // the table's own index kept current (2026-12-17)
+#endif
 
 // The document's contribution to setup, emitted by uidef_wx.py --stream.
 // Declared, not defined here: the host owns WHEN, the document owns WHAT.
@@ -104,6 +107,16 @@ bool begin(const std::vector<std::string>& tables) {
         try {
             eng.selectArea(static_cast<int>(i));
             eng.area(static_cast<int>(i)).open(tables[i]);
+#ifdef UIDEF_HOST_IN_TREE
+            // The host opens tables directly, not through USE, so nothing kept
+            // their own index current and an edit left a CDX answering SEEK
+            // with the old key (2026-12-17 PT). Open it for upkeep, as USE
+            // NOINDEX now does: physical order, writes maintained, or one line
+            // saying it could not be opened. The read-only standalone build
+            // has no index support and does not write.
+            cli::index_upkeep::report(
+                cli::index_upkeep::attach_for_upkeep(eng.area(static_cast<int>(i))));
+#endif
         } catch (const std::exception& e) {
             std::cout << "uidef_host: open failed for " << tables[i]
                       << ": " << e.what() << "\n";

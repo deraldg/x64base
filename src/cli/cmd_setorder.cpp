@@ -109,6 +109,7 @@
 #include "cli/command_output.hpp"
 #include "xindex/index_manager.hpp"
 #include "xindex/attach.hpp"
+#include "cli/index_upkeep.hpp"
 #include "cdx/cdx.hpp"
 #include "textio.hpp"
 #include "cli/order_state.hpp"
@@ -305,9 +306,14 @@ static int resolve_area_index_by_name(xbase::XBaseEngine& eng, const std::string
 
 extern "C" xbase::XBaseEngine* shell_engine();
 
+// SET ORDER TO 0 / PHYSICAL: no controlling order, but the table's own index
+// stays open so writes keep it current (include/cli/index_upkeep.hpp; VFP
+// keeps the structural CDX open the same way). It used to be closed here, and
+// a REPLACE after SET ORDER TO 0 left SEEK finding the old key.
 static void clear_order_and_close_indexes(xbase::DbArea& area) {
     orderstate::clearOrder(area);
     xindex::ensure_manager(area).close();
+    cli::index_upkeep::report(cli::index_upkeep::attach_for_upkeep(area));
 }
 
 static void position_to_first_after_order_change(xbase::DbArea& area)

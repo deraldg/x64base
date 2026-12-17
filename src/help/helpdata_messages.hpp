@@ -1394,7 +1394,12 @@ enum class MessageId {
     FieldsCaptionHeaderText,
     // 2026-12-15, MW3 (AIF-177): PACK/ZAP/TURBO PACK/MODIFY STRUCTURE refuse
     // when another session holds the table. APPENDED, same rule as above.
-    TableExclusiveRefusedText
+    TableExclusiveRefusedText,
+    // 2026-12-17, AIF-120 (index upkeep with no order, owner "we have to fix
+    // them now"): USE NOINDEX keeps the table's index current; a table whose
+    // index could not be opened says writes will not update it. APPENDED.
+    IndexUpkeepOpenText,
+    IndexUpkeepFailedText
 };
 
 struct MessageDef {

@@ -127,6 +127,7 @@
 #include "cli/table_state.hpp"   // crash recovery of the table-buffer .tbj journal
 #include "cli/order_state.hpp"
 #include "cli/order_hooks.hpp"      // to run reconcile_after_mutation()
+#include "cli/index_upkeep.hpp"     // the table's index kept current with no order
 #include "cli/cmd_setpath.hpp"
 #include "cli/path_resolver.hpp"
 #include "help/helpdata_messages.hpp"
@@ -665,6 +666,53 @@ static std::vector<fs::path> auto_attach_candidates_for(const DbArea& a,
     }
 
     return out;
+}
+
+// See include/cli/index_upkeep.hpp. Same candidates as auto-attach; no tag,
+// no order. Never creates an env or a sidecar (openCdx writes a .meta before
+// it looks for the env, so the env is checked first, as the ODBC session does).
+static cli::index_upkeep::Result attach_for_upkeep_impl(DbArea& a)
+{
+    using cli::index_upkeep::Result;
+    using cli::index_upkeep::State;
+    Result r;
+    if (!a.isOpen()) return r;
+    try {
+        if (const auto* im = xindex::manager_if_attached(a); im && im->hasBackend()) {
+            r.state = State::Attached;
+            r.file = fs::path(im->containerPath()).filename().string();
+            return r;
+        }
+    } catch (...) {}
+
+    for (const auto& c : auto_attach_candidates_for(a, fs::path(a.filename()))) {
+        if (!file_exists_best_effort(c)) continue;
+        const std::string ext = up_copy(c.extension().string());
+        if (ext != ".CDX" && ext != ".CNX") continue;   // INX: rebuilt by REINDEX
+        r.file = c.filename().string();
+        bool ok = false;
+        std::string err;
+        try {
+            if (ext == ".CDX") {
+                std::error_code ec;
+                const fs::path env = dottalk::paths::resolve_lmdb_env_for_cdx(c);
+                if (!fs::is_directory(env, ec)) err = "no LMDB env at " + env.string();
+                else ok = xindex::ensure_manager(a).openCdx(c.string(), {}, &err);
+            } else {
+                ok = xindex::ensure_manager(a).openCnx(c.string(), {}, &err);
+            }
+        } catch (const std::exception& e) {
+            err = e.what();
+        } catch (...) {
+            err = "unknown error";
+        }
+        if (ok) { r.state = State::Attached; return r; }
+        try { xindex::ensure_manager(a).close(); } catch (...) {}
+        r.state = State::Failed;
+        r.err = err;
+        return r;
+    }
+    return r;
 }
 
 static bool activate_tag_container_for_use(DbArea& a,
@@ -1253,6 +1301,13 @@ void cmd_USE(DbArea& current_area, std::istringstream& iss)
     if (noindex) {
         clear_order_best_effort(a);
         cli::cmdout::print_message(dottalk::helpdata::MessageId::UseNoIndexSkippedText);
+        // Physical order, but the table's own index stays current on writes
+        // (include/cli/index_upkeep.hpp).
+        const auto up = cli::index_upkeep::attach_for_upkeep(a);
+        if (up.state == cli::index_upkeep::State::Attached)
+            cli::cmdout::print_message(dottalk::helpdata::MessageId::IndexUpkeepOpenText,
+                                       {{"file", up.file}});
+        cli::index_upkeep::report(up);
         return;
     }
 
@@ -1303,13 +1358,40 @@ void cmd_USE(DbArea& current_area, std::istringstream& iss)
         return false;
     };
 
+    bool attached = false;
     for (const auto& candidate : auto_attach_candidates_for(a, dbf_path)) {
         if (!file_exists_best_effort(candidate)) {
             continue;
         }
         if (try_set_order(candidate)) {
+            attached = true;
             break;
         }
     }
+    // No order could be set from the table's own index (no tag, or its LMDB
+    // env is missing): still keep it current on writes, or say why not.
+    if (!attached) cli::index_upkeep::report(cli::index_upkeep::attach_for_upkeep(a));
 #endif
 }
+
+namespace cli::index_upkeep {
+
+Result attach_for_upkeep(xbase::DbArea& area)
+{
+#if DOTTALK_HAS_XINDEX
+    return attach_for_upkeep_impl(area);
+#else
+    (void)area;
+    return {};
+#endif
+}
+
+void report(const Result& r)
+{
+    if (r.state != State::Failed) return;
+    cli::cmdout::print_message(
+        dottalk::helpdata::MessageId::IndexUpkeepFailedText,
+        {{"file", r.file}, {"detail", r.err.empty() ? std::string("not opened") : r.err}});
+}
+
+} // namespace cli::index_upkeep
