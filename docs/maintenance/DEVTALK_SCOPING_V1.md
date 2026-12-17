@@ -226,3 +226,15 @@ process table, gate `tools/x64de/check_x64de.py` in `tools/gates/run_gates.py`),
 DQ-0067 step 2 (front door `.\x64de.ps1`), DQ-0068 step 3 (manual chapter +
 site page). Step 1 marks 11 root scripts `retired` and 9 `review-needed`; each
 banner says why, and the owner decides keep, fix or retire for the 9.
+
+Step 1 merged as PR 401 (2026-12-17 ~2:59 PM PT). Owner "go ... front door"
+2026-12-17 3:01 PM PT started step 2: `.\x64de.ps1` at the repo root. It is a
+reader over `coordination/X64DE_PROCESSES.csv` and the banners, with no process
+logic of its own: no verb lists the processes, `<process>` shows the ordered
+steps, `-Step N` one step in full, `-Step N -Run` runs that step's command from
+the repo root (refused while the command still has a `<placeholder>`, so
+`land 2` and `docs 1` stay copy-and-fill), `scripts [-Status S]` lists every
+root script with its banner status, and `check` runs
+`tools/x64de/check_x64de.py`. A new step is a new CSV row; the front door needs
+no change for it. Tests: `tools/x64de/tests/test_x64de_front_door.py` (need
+pwsh). Open: owner-approved defaults for `docs 1` (`--worktree`, `--base`).
