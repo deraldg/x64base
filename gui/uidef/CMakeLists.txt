@@ -289,6 +289,13 @@ if(UIDEF_BUILD_WORKBENCH)
   target_compile_definitions(cascade_app PRIVATE UIDEF_HOST_IN_TREE=1)
   target_include_directories(cascade_app PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
   target_link_libraries(cascade_app PRIVATE uidef_session dottalk_cli_runtime ${wxWidgets_LIBRARIES})
+  # The house icon (owner 2026-12-17, "add our icon"), wired exactly as the
+  # Workbench below: the .rc gives the exe its Explorer icon and the named
+  # resource app_icon_bundle() loads; elsewhere the XPMs are compiled in.
+  target_include_directories(cascade_app PRIVATE "${DOTTALK_ROOT}/src/gui/wx/res")
+  if(WIN32)
+    target_sources(cascade_app PRIVATE "${DOTTALK_ROOT}/src/gui/wx/res/x64base.rc")
+  endif()
 
   add_executable(arctictalk_workbench WIN32 "${_wb_cpp}" wx_workbench.cpp
     "${DOTTALK_ROOT}/src/gui/core/localization.cpp")

@@ -52,6 +52,7 @@
 
 #include <filesystem>
 
+#include <wx/frame.h>
 #include "xbase.hpp"
 #include "xbase/cursor_hook.hpp"
 #include "set_relations.hpp"
@@ -60,6 +61,7 @@
 #include "cli/index_upkeep.hpp"   // the table's own index kept current (2026-12-17)
 #include "cli/shell_commands.hpp"  // INIT/CLOSE/SHUTDOWN: the shell's own start and exit path
 #include "cli/fn_autoreg.hpp"      // dottalk::ensure_builtin_commands_registered
+#include "app_icon.hpp"            // src/gui/wx/res: the house x64base icon set
 #include <sstream>
 #endif
 
@@ -222,6 +224,18 @@ void end() {
 // so the host runs what the shell runs at QUIT: CLOSE ALL, then SHUTDOWN
 // (shutdown.ini beside the exe, when there is one). Owner hint 2026-12-17:
 // "check close all and shutdown.ini".
+// Called by the generated code right after it creates its frame. The root
+// build gives the window the house x64base icon (title bar, taskbar, Alt+Tab),
+// the same bundle the Workbench and the wx GUI use (src/gui/wx/res/app_icon.hpp,
+// provenance in that folder's README). Owner 2026-12-17: "add our icon".
+extern "C" void uidef_host_frame(wxFrame* frame) {
+#ifdef UIDEF_HOST_IN_TREE
+    if (frame) frame->SetIcons(dottalk::gui::wxui::app_icon_bundle());
+#else
+    (void)frame;
+#endif
+}
+
 extern "C" void uidef_host_shutdown() {
     xbase::XBaseEngine* eng = g_engine;
     if (!eng) return;
