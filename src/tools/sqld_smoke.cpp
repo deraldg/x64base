@@ -319,6 +319,12 @@ void value_checks() {
 
 int main(int argc, char** argv) {
     if (argc != 2) { std::cout << "usage: sqld_smoke <x64base_sqld>\n"; return 2; }
+#ifdef _WIN32
+    // Winsock stays started for the whole run. A Startup scoped to one helper
+    // (free_port) ran WSACleanup on return, so every later connect failed on
+    // Windows (measured on Grimwood MSVC, 2026-12-17: "server listens" FAIL).
+    xwp::net::Startup wsa;
+#endif
     const std::string exe = argv[1];
     value_checks();
 
