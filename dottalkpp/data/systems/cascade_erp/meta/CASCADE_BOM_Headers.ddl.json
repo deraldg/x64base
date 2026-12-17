@@ -61,7 +61,26 @@
       "unique": true
     }
   ],
-  "relations": [],
+  "relations": [
+    {
+      "cardinality": "N:1",
+      "cascade": {
+        "delete": "NONE",
+        "update": "NONE"
+      },
+      "child_table": "BOM_Headers",
+      "enforce": "SOFT",
+      "name": "fk_BOM_Headers_0",
+      "nullable_fk": "DISALLOW",
+      "on": [
+        {
+          "child": "Item_ID",
+          "parent": "Item_ID"
+        }
+      ],
+      "parent_table": "Items"
+    }
+  ],
   "schema_version": "1.0",
   "table": "CASCADE_BOM_Headers"
 }

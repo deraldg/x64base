@@ -70,7 +70,62 @@
     }
   ],
   "indexes": [],
-  "relations": [],
+  "relations": [
+    {
+      "cardinality": "N:1",
+      "cascade": {
+        "delete": "NONE",
+        "update": "NONE"
+      },
+      "child_table": "Time_Cards",
+      "enforce": "SOFT",
+      "name": "fk_Time_Cards_0",
+      "nullable_fk": "ALLOW",
+      "on": [
+        {
+          "child": "Center_ID",
+          "parent": "Center_ID"
+        }
+      ],
+      "parent_table": "Work_Centers"
+    },
+    {
+      "cardinality": "N:1",
+      "cascade": {
+        "delete": "NONE",
+        "update": "NONE"
+      },
+      "child_table": "Time_Cards",
+      "enforce": "SOFT",
+      "name": "fk_Time_Cards_1",
+      "nullable_fk": "ALLOW",
+      "on": [
+        {
+          "child": "WO_ID",
+          "parent": "WO_ID"
+        }
+      ],
+      "parent_table": "Work_Orders"
+    },
+    {
+      "cardinality": "N:1",
+      "cascade": {
+        "delete": "NONE",
+        "update": "NONE"
+      },
+      "child_table": "Time_Cards",
+      "enforce": "SOFT",
+      "name": "fk_Time_Cards_2",
+      "nullable_fk": "DISALLOW",
+      "on": [
+        {
+          "child": "Employee_ID",
+          "parent": "Employee_ID"
+        }
+      ],
+      "parent_table": "Employees"
+    }
+  ],
   "schema_version": "1.0",
   "table": "CASCADE_Time_Cards"
 }

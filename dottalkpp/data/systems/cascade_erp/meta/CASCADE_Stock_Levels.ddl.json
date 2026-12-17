@@ -76,7 +76,44 @@
       "unique": true
     }
   ],
-  "relations": [],
+  "relations": [
+    {
+      "cardinality": "N:1",
+      "cascade": {
+        "delete": "NONE",
+        "update": "NONE"
+      },
+      "child_table": "Stock_Levels",
+      "enforce": "SOFT",
+      "name": "fk_Stock_Levels_0",
+      "nullable_fk": "DISALLOW",
+      "on": [
+        {
+          "child": "Warehouse_ID",
+          "parent": "Warehouse_ID"
+        }
+      ],
+      "parent_table": "Warehouses"
+    },
+    {
+      "cardinality": "N:1",
+      "cascade": {
+        "delete": "NONE",
+        "update": "NONE"
+      },
+      "child_table": "Stock_Levels",
+      "enforce": "SOFT",
+      "name": "fk_Stock_Levels_1",
+      "nullable_fk": "DISALLOW",
+      "on": [
+        {
+          "child": "Item_ID",
+          "parent": "Item_ID"
+        }
+      ],
+      "parent_table": "Items"
+    }
+  ],
   "schema_version": "1.0",
   "table": "CASCADE_Stock_Levels"
 }

@@ -109,7 +109,44 @@
       "unique": true
     }
   ],
-  "relations": [],
+  "relations": [
+    {
+      "cardinality": "N:1",
+      "cascade": {
+        "delete": "NONE",
+        "update": "NONE"
+      },
+      "child_table": "Sales_Orders",
+      "enforce": "SOFT",
+      "name": "fk_Sales_Orders_0",
+      "nullable_fk": "ALLOW",
+      "on": [
+        {
+          "child": "Sales_Rep_ID",
+          "parent": "Employee_ID"
+        }
+      ],
+      "parent_table": "Employees"
+    },
+    {
+      "cardinality": "N:1",
+      "cascade": {
+        "delete": "NONE",
+        "update": "NONE"
+      },
+      "child_table": "Sales_Orders",
+      "enforce": "SOFT",
+      "name": "fk_Sales_Orders_1",
+      "nullable_fk": "DISALLOW",
+      "on": [
+        {
+          "child": "Customer_ID",
+          "parent": "Customer_ID"
+        }
+      ],
+      "parent_table": "Customers"
+    }
+  ],
   "schema_version": "1.0",
   "table": "CASCADE_Sales_Orders"
 }

@@ -70,7 +70,44 @@
     }
   ],
   "indexes": [],
-  "relations": [],
+  "relations": [
+    {
+      "cardinality": "N:1",
+      "cascade": {
+        "delete": "NONE",
+        "update": "NONE"
+      },
+      "child_table": "Quality_Results",
+      "enforce": "SOFT",
+      "name": "fk_Quality_Results_0",
+      "nullable_fk": "ALLOW",
+      "on": [
+        {
+          "child": "Inspector_ID",
+          "parent": "Employee_ID"
+        }
+      ],
+      "parent_table": "Employees"
+    },
+    {
+      "cardinality": "N:1",
+      "cascade": {
+        "delete": "NONE",
+        "update": "NONE"
+      },
+      "child_table": "Quality_Results",
+      "enforce": "SOFT",
+      "name": "fk_Quality_Results_1",
+      "nullable_fk": "DISALLOW",
+      "on": [
+        {
+          "child": "Test_ID",
+          "parent": "Test_ID"
+        }
+      ],
+      "parent_table": "Quality_Tests"
+    }
+  ],
   "schema_version": "1.0",
   "table": "CASCADE_Quality_Results"
 }

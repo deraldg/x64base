@@ -60,7 +60,26 @@
       "unique": true
     }
   ],
-  "relations": [],
+  "relations": [
+    {
+      "cardinality": "N:1",
+      "cascade": {
+        "delete": "NONE",
+        "update": "NONE"
+      },
+      "child_table": "Departments",
+      "enforce": "SOFT",
+      "name": "fk_Departments_0",
+      "nullable_fk": "ALLOW",
+      "on": [
+        {
+          "child": "Manager_ID",
+          "parent": "Employee_ID"
+        }
+      ],
+      "parent_table": "Employees"
+    }
+  ],
   "schema_version": "1.0",
   "table": "CASCADE_Departments"
 }

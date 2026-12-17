@@ -105,7 +105,26 @@
     }
   ],
   "indexes": [],
-  "relations": [],
+  "relations": [
+    {
+      "cardinality": "N:1",
+      "cascade": {
+        "delete": "NONE",
+        "update": "NONE"
+      },
+      "child_table": "Payroll_Runs",
+      "enforce": "SOFT",
+      "name": "fk_Payroll_Runs_0",
+      "nullable_fk": "DISALLOW",
+      "on": [
+        {
+          "child": "Employee_ID",
+          "parent": "Employee_ID"
+        }
+      ],
+      "parent_table": "Employees"
+    }
+  ],
   "schema_version": "1.0",
   "table": "CASCADE_Payroll_Runs"
 }

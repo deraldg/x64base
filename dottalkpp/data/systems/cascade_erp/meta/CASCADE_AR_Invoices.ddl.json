@@ -70,7 +70,44 @@
     }
   ],
   "indexes": [],
-  "relations": [],
+  "relations": [
+    {
+      "cardinality": "N:1",
+      "cascade": {
+        "delete": "NONE",
+        "update": "NONE"
+      },
+      "child_table": "AR_Invoices",
+      "enforce": "SOFT",
+      "name": "fk_AR_Invoices_0",
+      "nullable_fk": "ALLOW",
+      "on": [
+        {
+          "child": "SO_ID",
+          "parent": "SO_ID"
+        }
+      ],
+      "parent_table": "Sales_Orders"
+    },
+    {
+      "cardinality": "N:1",
+      "cascade": {
+        "delete": "NONE",
+        "update": "NONE"
+      },
+      "child_table": "AR_Invoices",
+      "enforce": "SOFT",
+      "name": "fk_AR_Invoices_1",
+      "nullable_fk": "DISALLOW",
+      "on": [
+        {
+          "child": "Customer_ID",
+          "parent": "Customer_ID"
+        }
+      ],
+      "parent_table": "Customers"
+    }
+  ],
   "schema_version": "1.0",
   "table": "CASCADE_AR_Invoices"
 }

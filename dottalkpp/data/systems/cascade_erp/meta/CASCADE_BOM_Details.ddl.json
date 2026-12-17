@@ -63,7 +63,44 @@
     }
   ],
   "indexes": [],
-  "relations": [],
+  "relations": [
+    {
+      "cardinality": "N:1",
+      "cascade": {
+        "delete": "NONE",
+        "update": "NONE"
+      },
+      "child_table": "BOM_Details",
+      "enforce": "SOFT",
+      "name": "fk_BOM_Details_0",
+      "nullable_fk": "DISALLOW",
+      "on": [
+        {
+          "child": "Component_Item_ID",
+          "parent": "Item_ID"
+        }
+      ],
+      "parent_table": "Items"
+    },
+    {
+      "cardinality": "N:1",
+      "cascade": {
+        "delete": "NONE",
+        "update": "NONE"
+      },
+      "child_table": "BOM_Details",
+      "enforce": "SOFT",
+      "name": "fk_BOM_Details_1",
+      "nullable_fk": "DISALLOW",
+      "on": [
+        {
+          "child": "BOM_ID",
+          "parent": "BOM_ID"
+        }
+      ],
+      "parent_table": "BOM_Headers"
+    }
+  ],
   "schema_version": "1.0",
   "table": "CASCADE_BOM_Details"
 }

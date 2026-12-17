@@ -70,7 +70,44 @@
     }
   ],
   "indexes": [],
-  "relations": [],
+  "relations": [
+    {
+      "cardinality": "N:1",
+      "cascade": {
+        "delete": "NONE",
+        "update": "NONE"
+      },
+      "child_table": "AP_Invoices",
+      "enforce": "SOFT",
+      "name": "fk_AP_Invoices_0",
+      "nullable_fk": "ALLOW",
+      "on": [
+        {
+          "child": "PO_ID",
+          "parent": "PO_ID"
+        }
+      ],
+      "parent_table": "Purchase_Orders"
+    },
+    {
+      "cardinality": "N:1",
+      "cascade": {
+        "delete": "NONE",
+        "update": "NONE"
+      },
+      "child_table": "AP_Invoices",
+      "enforce": "SOFT",
+      "name": "fk_AP_Invoices_1",
+      "nullable_fk": "ALLOW",
+      "on": [
+        {
+          "child": "Vendor_ID",
+          "parent": "Vendor_ID"
+        }
+      ],
+      "parent_table": "Vendors"
+    }
+  ],
   "schema_version": "1.0",
   "table": "CASCADE_AP_Invoices"
 }

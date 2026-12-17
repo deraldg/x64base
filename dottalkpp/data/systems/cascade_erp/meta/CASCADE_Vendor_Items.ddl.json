@@ -75,7 +75,44 @@
       "unique": true
     }
   ],
-  "relations": [],
+  "relations": [
+    {
+      "cardinality": "N:1",
+      "cascade": {
+        "delete": "NONE",
+        "update": "NONE"
+      },
+      "child_table": "Vendor_Items",
+      "enforce": "SOFT",
+      "name": "fk_Vendor_Items_0",
+      "nullable_fk": "DISALLOW",
+      "on": [
+        {
+          "child": "Item_ID",
+          "parent": "Item_ID"
+        }
+      ],
+      "parent_table": "Items"
+    },
+    {
+      "cardinality": "N:1",
+      "cascade": {
+        "delete": "NONE",
+        "update": "NONE"
+      },
+      "child_table": "Vendor_Items",
+      "enforce": "SOFT",
+      "name": "fk_Vendor_Items_1",
+      "nullable_fk": "DISALLOW",
+      "on": [
+        {
+          "child": "Vendor_ID",
+          "parent": "Vendor_ID"
+        }
+      ],
+      "parent_table": "Vendors"
+    }
+  ],
   "schema_version": "1.0",
   "table": "CASCADE_Vendor_Items"
 }
