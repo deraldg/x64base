@@ -14,7 +14,7 @@ PASS.REGRESSION,CHECK,Curated regression suite on the current tree,weekly,script
 PASS.STORE.INTEGRITY,CHECK,DBF headers; index vs table counts; stale lock sidecars,weekly,script,(new),dottalkpp/data,run-row+report,,AIF-193,proposed
 PASS.BACKUP.RESTORE,SERVICE,Restore last night's bundle to scratch and build from it,monthly,script,(new),D:\backups\grimwood,run-row+email,,AIF-190,proposed
 PASS.DOCS.LINKS,CHECK,Dead anchors and paths in portal; search map; manuals,weekly,script,(new; extends the report audit gate),labtalk; docs,run-row+report,,AIF-193,proposed
-PASS.CLAIMS,CHECK,AIF claims with no queue row; branches with no PR; idle worktrees,weekly,script,(new),coordination/aif; git worktree list; GitHub,run-row+report,,AIF-050,proposed
+PASS.CLAIMS,CHECK,AIF claims with no queue row; branches with no PR; idle worktrees,weekly,script,claims_audit.py claim_review=3 branch_review=3 worktree_review=14,coordination/aif; intake queue; git worktree list; GitHub branches and PRs,run-row+report,,AIF-050,active
 PASS.HANDOFFS,CHECK,Unacked HANDOFF threads on board.worklog,daily,script,(new),BBS store,run-row+bbs,,AIF-057,proposed
 PASS.TIER0,CHECK,Tier 0 and Tier 1 seed freshness and size budget,weekly,script,portal_audit.py tier0 age_review=7,labtalk/ai_portal/TIER0_STATE.md; check_seed_budget.py targets,run-row+report,,AIF-082,active
 PASS.DEPS,CHECK,Outdated or vulnerable dependencies (vcpkg; .venv312; site),monthly,script,(new),manifests,run-row+report,,AIF-193,proposed
