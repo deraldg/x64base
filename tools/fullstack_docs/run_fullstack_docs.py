@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Full-stack documentation run driver (DRAFT, full-stack run 2, 2026-12-13).
+"""Full-stack documentation run driver (DRAFT; full-stack run 2, 2026-12-13; run 3, 2026-12-17).
 
 Every stage wraps the exact command lines recorded in a run's
 stage_commands.md. Nothing here commits, pushes or edits tracked files except
@@ -17,7 +17,8 @@ Stage order: audit, helpstore, marks, harvest, verify, specs, mdo, build,
 glossary, site, demo. "specs" creates the fixture folders the spec scripts
 assume (OI-089), then runs each spec in its own datarun (--specs to choose).
 "site" also regenerates the /eco/ ecoschema page (ecoschema_map.py) into the site
-worktree and re-derives its stamp authority, so no pass leaves it stale.
+worktree, re-derives EVERY site authority against this engine tree, and fails on
+drift from the engine (run 3), not only when check:freshness fails.
 
 Interpreter: run under the repo .venv312 (Python 3.12 with PyYAML). The
 worktree's own .venv312 is used when present, else --python.
@@ -39,6 +40,10 @@ from pathlib import Path
 STAGES = ["audit", "helpstore", "marks", "harvest", "verify", "specs",
           "mdo", "build", "glossary", "site", "demo"]
 
+# Source folders CMDHELP BUILD harvests (relative roots resolve from the source
+# tree root). Keep in step with the committed HELP store's last rebuild.
+HELP_ROOTS = ["src", "include", "bindings"]
+
 
 class Ctx:
     def __init__(self, a: argparse.Namespace) -> None:
@@ -58,6 +63,17 @@ class Ctx:
         self.site_root = a.site_root
         self.demo_out = a.demo_out
         self.specs = [s.strip() for s in (a.specs or ",".join(DEFAULT_SPECS)).split(",") if s.strip()]
+
+
+def _inside(path: Path, parent: Path) -> bool:
+    """True when path is parent or below it. A string prefix test is wrong: it
+    refused D:\\code\\_fullstack_run3_out as inside D:\\code\\_fullstack_run3 (run 3)."""
+    p, q = path.resolve(), parent.resolve()
+    try:
+        p.relative_to(q)
+        return True
+    except ValueError:
+        return os.path.normcase(str(p)) == os.path.normcase(str(q))
 
 
 def run(cmd: list[str], cwd: Path, log: list[str], stdout_to: Path | None = None,
@@ -128,17 +144,32 @@ def st_helpstore(ctx: Ctx, d: Path, log: list[str]) -> tuple[str, dict]:
     before.mkdir(parents=True, exist_ok=True)
     files = subprocess.run(["git", "-C", str(ctx.wt), "ls-files", "dottalkpp/data/help"],
                            capture_output=True, text=True).stdout.split()
+    # Keep each file's path under the store (run 3 fix). Flattening to the bare
+    # name let V32_help/help_topic.dbf overwrite HELP_TOPIC.dbf on a
+    # case-insensitive file system, so the baseline compared against a
+    # 482-topic legacy copy and reported 200+ topics LOST and GAINED.
     for f in files:
         blob = subprocess.run(["git", "-C", str(ctx.wt), "show", f"HEAD:{f}"],
                               capture_output=True).stdout
-        (before / Path(f).name).write_bytes(blob)
-    # TWO SEPARATE RUNS -- never one -CommandLines array (stdin trap)
-    if pwsh("./datarun.ps1 -CommandLines 'CMDHELP BUILD LEGACY'", ctx, log,
+        dest = before / Path(f).relative_to("dottalkpp/data/help")
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(blob)
+    # TWO SEPARATE RUNS -- never one -CommandLines array (stdin trap).
+    # Both runs harvest every source folder the committed store was built from
+    # (HELP_ROOTS; PR 331/333 rebuilt it from src include bindings). Run 2 passed
+    # src alone, which would silently drop rows from the other folders (run 3 fix).
+    roots = " ".join(HELP_ROOTS)
+    if pwsh(f"./datarun.ps1 -CommandLines 'CMDHELP BUILD LEGACY . {roots}'", ctx, log,
             d / "run1_legacy.txt") != 0:
         return "FAIL", {"why": "CMDHELP BUILD LEGACY"}
-    if pwsh("./datarun.ps1 -CommandLines 'CMDHELP BUILD . ..\\..\\src'", ctx, log,
+    if pwsh(f"./datarun.ps1 -CommandLines 'CMDHELP BUILD . {roots}'", ctx, log,
             d / "run2_source.txt") != 0:
         return "FAIL", {"why": "CMDHELP BUILD source"}
+    # Only the current build prints its folder lines (LEGACY reports row counts only).
+    txt = (d / "run2_source.txt").read_text(encoding="utf-8", errors="replace")
+    if f"Source folders harvested: {len(HELP_ROOTS)}" not in txt:
+        log.append(f"  run2_source.txt: expected {len(HELP_ROOTS)} source folders harvested")
+        return "FAIL", {"why": f"CMDHELP BUILD did not harvest all of {HELP_ROOTS}"}
     run([ctx.py, "tools/fullstack_docs/contract_inventory.py", "drift", "--source-root", ".",
          "--store", "dottalkpp/data/help", "--limit", "500"], ctx.wt, log, d / "drift.txt")
     rc_chk = run([ctx.py, "tools/coordination/help_store_check.py", "--store",
@@ -173,12 +204,17 @@ def st_marks(ctx: Ctx, d: Path, log: list[str]) -> tuple[str, dict]:
         has_usage = bool(ci.contracts_in_text(p, txt))
         voluntary = "@dottalk.usage.voluntary" in txt
         has_file = "@dottalk.file" in txt
-        rows.append((p, has_usage, voluntary, has_file))
-        if not has_file or not (has_usage or voluntary):
+        # `layer: helper` in the FILE block is exempt from the usage check, the
+        # same rule as tools/selfdoc/audit_contracts.py (run 3: the PALETTE link
+        # stub was ruled a helper on 12-16, and this stage still failed it).
+        head = txt.split("@dottalk.file", 1)[1][:800] if has_file else ""
+        helper = bool(re.search(r"^\s*//\s*layer:\s*helper\s*$", head, re.M | re.I))
+        rows.append((p, has_usage, voluntary, has_file, helper))
+        if not has_file or not (has_usage or voluntary or helper):
             missing.append(p)
     with open(d / "marks.tsv", "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f, delimiter="\t")
-        w.writerow(["path", "has_usage", "voluntary_only", "has_file_mark"])
+        w.writerow(["path", "has_usage", "voluntary_only", "has_file_mark", "helper"])
         w.writerows(rows)
     log.append(f"  {len(cmd_files)} changed cmd_*.cpp since {ctx.base}; {len(missing)} missing a mark")
     log.extend(f"  MISSING {p}" for p in missing)
@@ -353,7 +389,7 @@ def st_build(ctx: Ctx, d: Path, log: list[str]) -> tuple[str, dict]:
     """
     head = _git(ctx, "rev-parse", "--short", "HEAD").strip()
     root = Path(ctx.build_out) if ctx.build_out else ctx.wt.parent / "_fullstack_run_out"
-    if str(root.resolve()).lower().startswith(str(ctx.wt).lower()):
+    if _inside(root, ctx.wt):
         log.append(f"  refused: build output {root} is inside the worktree")
         return "FAIL", {"refused": "build-out inside worktree"}
     builds, ok = {}, True
@@ -437,7 +473,11 @@ DEMO_SCRIPT = [
 ]
 DEMO_EXPECT = [
     ("A1 cascade script", r"7 areas open", None),
-    ("A2 customers", r"^6 record\(s\) listed\.", None),
+    # LIST names the order it walked when one is attached; since the structural
+    # index stays current with no order set (Cascade, 2026-12-16) the table opens
+    # with CUSTOMER_I attached and LIST says "6 cdx(lmdb) indexed record(s) (tag=
+    # CUSTOMER_I) listed." The count is the fact; the wording is not (run 3).
+    ("A2 customers", r"^6 (?:\S+ indexed )?record\(s\)(?: \(tag=\w+\))? listed\.", None),
     ("A3 join access path", r"INNER JOIN access path -- (.*)$", None),
     ("A3 first row", r"^SO-260001 \| Alpha Robotics \| CONFIRMED \| 2040\.0$", None),
     ("A3 last row", r"^SO-260006 \| Field Service Internal \| CLOSED \| 256\.5$", None),
@@ -469,8 +509,7 @@ def st_demo(ctx: Ctx, d: Path, log: list[str]) -> tuple[str, dict]:
     import shutil
     src = Path(ctx.demo_source)
     root = Path(ctx.demo_out) if ctx.demo_out else ctx.wt.parent / "_fullstack_run_out" / "demo"
-    if str(root.resolve()).lower().startswith(str(ctx.wt).lower()) or \
-       str(root.resolve()).lower().startswith(str(src.resolve()).lower()):
+    if _inside(root, ctx.wt) or _inside(root, src):
         return "FAIL", {"refused": "demo-out inside the worktree or the source data"}
     if root.exists():
         shutil.rmtree(root)
@@ -546,24 +585,57 @@ def st_site(ctx: Ctx, d: Path, log: list[str]) -> tuple[str, dict]:
     rc_e = run([ctx.py, "tools/fullstack_docs/ecoschema_map.py",
                 "--out", str(site / "public" / "eco" / "index.html")],
                ctx.wt, log, d / "ecoschema_map.txt")
-    rc_ea = run(["node", "scripts/derive-eco-authority.mjs", "--engine", str(ctx.wt)],
-                site, log, d / "derive_eco.txt")
-    rc_m = run(["node", "scripts/derive-section-matrix-authority.mjs", "--engine", str(ctx.wt)],
-               site, log, d / "derive_section_matrix.txt")
+    # EVERY site authority is re-derived against this engine tree (run 3). Run 2
+    # re-derived eco and the section matrix only; on 2026-12-17 the spec registry
+    # (149 -> 182), the SQLSEL conformance counts (34 -> 37) and the test-schema
+    # catalog (10 -> 19 schemas) were all behind, and check:freshness was green
+    # because each page agreed with its own stale artifact.
+    derives = sorted(p.name for p in (site / "scripts").glob("derive-*-authority.mjs"))
+    derive_exits: dict[str, int] = {}
+    for name in derives:
+        stem = name[len("derive-"):-len("-authority.mjs")].replace("-", "_")
+        derive_exits[name] = run(["node", f"scripts/{name}", "--engine", str(ctx.wt)],
+                                 site, log, d / f"derive_{stem}.txt")
+    rc_ea = derive_exits.get("derive-eco-authority.mjs", 1)
+    rc_m = 0 if derives and all(v == 0 for v in derive_exits.values()) else 1
     rc_ai = run([ctx.py, "tools/reports/stage_public.py", "--root", str(ctx.wt),
                  "--site", str(site / "public" / "AI"), "--check"],
                 ctx.wt, log, d / "staged_reports_check.txt")
     if rc_ai != 0:
         log.append("  ADVISORY /AI/ snapshot is behind or overdue: see staged_reports_check.txt; "
                    "refresh by hand (stage_public.py --write), owner review in dev")
+    # DRIFT GATE (run 3, 2026-12-17). check:freshness inside `npm run build` only
+    # compares a page with the authority JSON BESIDE it in the site tree, so a page and
+    # an authority that are both behind the engine pass it together (measured 12-17:
+    # freshness green while /eco/ was 8 lanes behind). These three compare the site
+    # with THIS engine tree and fail the stage on a fact that differs.
+    rc_ec = run([ctx.py, "tools/fullstack_docs/ecoschema_map.py", "--check",
+                 str(site / "public" / "eco" / "index.html")],
+                ctx.wt, log, d / "eco_page_check.txt")
+    rc_eac = run(["node", "scripts/derive-eco-authority.mjs", "--engine", str(ctx.wt), "--check"],
+                 site, log, d / "derive_eco_check.txt")
+    rc_sa = run([ctx.py, "tools/staging/check_site_artifacts.py"], ctx.wt, log,
+                d / "site_artifacts_check.txt", env={"X64BASE_SITE_TREE": str(site)})
+    if rc_sa == 1:
+        log.append("  ADVISORY site artifacts: provenance stamp behind, facts hold "
+                   "(see site_artifacts_check.txt)")
+    drift_ok = rc_ec == 0 and rc_eac == 0 and rc_sa in (0, 1)
+    if not drift_ok:
+        log.append("  DRIFT: the site disagrees with this engine tree; re-derive the "
+                   "named artifact (node scripts/derive-<x>-authority.mjs --engine <wt>)")
     npm = "npm.cmd" if os.name == "nt" else "npm"
     rc_b = run([npm, "run", "build"], site, log, d / "site_build.txt")
     for u in unmatched:
         log.append(f"  UNMATCHED {u}")
-    ok = rc_t == 0 and rc_e == 0 and rc_ea == 0 and rc_m == 0 and rc_b == 0
+    ok = (rc_t == 0 and rc_e == 0 and rc_ea == 0 and rc_m == 0 and rc_b == 0
+          and drift_ok)
     return ("PASS" if ok else "FAIL"), {"trace_exit": rc_t, "trace_counts": trace.get("counts"),
                                         "unmatched": unmatched, "eco_exit": rc_e,
                                         "eco_derive_exit": rc_ea, "derive_exit": rc_m,
+                                        "derive_exits": derive_exits,
+                                        "eco_page_check_exit": rc_ec,
+                                        "eco_authority_check_exit": rc_eac,
+                                        "site_artifacts_check_exit": rc_sa,
                                         "staged_reports_advisory_exit": rc_ai,
                                         "build_exit": rc_b}
 

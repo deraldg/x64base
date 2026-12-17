@@ -112,7 +112,16 @@ def md_cell(s: str) -> str:
     placeholder such as <table> or <DBF_X64> in a gloss would be parsed as raw HTML
     and swallow the rest of the page. The site's public-content guard refuses such a
     line (found 2026-12-13 when run 2 re-emitted the index). Escape both."""
+    s = LOCAL_PATH.sub("a local folder on the build host", s)
     return s.replace("|", "\\|").replace("<", "&lt;").replace(">", "&gt;")
+
+
+# A DRIVE PATH IS NOT PUBLIC TEXT (run 3, 2026-12-17). The coined glossary may name
+# a host folder (the 'clean staging mirror' entry names the C: staging clone),
+# and the site's public-content guard refuses any Windows absolute path, so the
+# emitted index failed `npm run build`. Same rule as ecoschema_map.py's scrub:
+# the source keeps the real path, the public projection says what it is.
+LOCAL_PATH = re.compile(r"""`?(?<![A-Za-z])[A-Za-z]:[\\/][^\s`"'<>|)]*`?""")
 
 
 def cell(r, k):
