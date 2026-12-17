@@ -1,0 +1,117 @@
+---
+title: "The x64base Development Environment (x64de)"
+description: "How x64base is built day to day: the house processes (land, sync, build, docs), the one front-door script that lists and runs their steps, and the registry that says which of the project's scripts are current."
+---
+
+> **Derived from developer-manual chapter DEV-47** (anchor `ANCHOR-COORDINATION`),
+> measured 2026-12-17 PT. If this page and the chapter disagree, the chapter wins.
+
+x64base is built by one maintainer working with several AI agents in one
+repository. The way the work moves (which script to run, in what order, how a
+change gets reviewed and merged) used to live in two places only: the
+maintainer's head and whichever agent session happened to be open. As the
+maintainer put it: "if either one of us is missing the work suffers."
+
+The **x64base development environment**, short id **x64de**, writes that
+process down where both can read it, and checks that it stays true.
+
+It is a stable process framework, not an IDE and not a code generator. It
+does not replace any tool. It puts the tools the project already has in the
+order a person runs them.
+
+## Three parts
+
+| Part | What it is |
+| --- | --- |
+| The front door | One script at the repo root, `.\x64de.ps1`, that lists the processes, shows their steps, and runs a step on request |
+| The registry | Every root script says what it is in its own header banner (status, entry point, who calls it); the processes are one table, `coordination/X64DE_PROCESSES.csv` |
+| The chapter | DEV-47 in the [developer manual](/docs/dev/developer-manual) (from the next manual build), the long form of this page |
+
+A check, `tools/x64de/check_x64de.py`, runs with the project's other static
+gates. It fails when a root script has no banner or no status, when a
+process step is incomplete or out of order, or when a step names a script
+that is missing or retired.
+
+## The front door
+
+| Command | What it does |
+| --- | --- |
+| `.\x64de.ps1` | Lists the processes |
+| `.\x64de.ps1 land` | Shows one process's steps in order: who runs it, the command, and what proves it worked |
+| `.\x64de.ps1 land -Step 2` | Shows one step in full |
+| `.\x64de.ps1 build -Step 4 -Run` | Runs that step from the repo root |
+| `.\x64de.ps1 scripts` | Lists every root script with its status |
+| `.\x64de.ps1 check` | Runs the registry check |
+
+A step whose command still has a part to fill in, such as `<lane>`, is never
+run for you. You copy it, fill it in, and run it yourself. A landing step
+with a guessed name is worse than no step.
+
+## The four processes
+
+### land: get a change into `development`
+
+1. Pick the next item from the dev queue (`.\Dev-Queue.ps1 -Next`).
+2. Land the named files as a lane pull request (`tools/git/New-LanePR.ps1`,
+   dry run first).
+3. The maintainer checks the merge order (`.\PR-Queue.ps1 -Next`) and merges.
+4. The shared tree is brought up to the merge (`.\Sync-Development.ps1`).
+
+Both `development` and `main` accept changes only by pull request, for
+everyone, the maintainer included. Each piece of work runs on its own branch
+in its own working tree. A short-lived lease called the **conch** lets only
+one landing at a time touch a shared repository. The pull request names its
+queue item, so an open PR marks the item in progress and the merge marks it
+done.
+
+### sync: bring the shared tree up to date
+
+Preview, then sync to `origin/development`. When other lanes have uncommitted
+work in the shared tree, a second script sets it aside, syncs, and puts it
+back.
+
+### build: build and prove the engine
+
+1. The fast path: build only the CLI in the existing build directory.
+2. The full build, when configuration or many targets changed.
+3. The curated regression suite on the freshly staged build.
+4. The static drift gates, x64de's own check among them.
+
+### docs: the full-stack documentation run
+
+1. The documentation driver runs its stages in order: mark the source,
+   harvest and curate it, organize it, build the manual, the glossary pass,
+   then the website. Each stage writes a result file, and the run stops at
+   the first stage that does not pass.
+2. The maintainer reviews the website in a local dev server before anything
+   is published. **Nothing reaches x64base.com without that review.**
+
+## The scripts, by status
+
+Measured 2026-12-17 PT: 58 root scripts, every one with a banner.
+
+| Status | Count | Meaning |
+| --- | --- | --- |
+| candidate | 29 | current; run it |
+| supported | 1 | current and proven by its own soak test |
+| experimental | 8 | works, but not part of a house process |
+| review-needed | 9 | the maintainer decides: keep, fix or retire |
+| retired | 11 | kept for the record; do not run |
+
+Before x64de, 18 of 57 root scripts had a banner and there was no single
+list. That gap is why the lane was opened.
+
+## How it was scoped
+
+The scoping was handed to Grok (xAI), which answered in two rounds on
+2026-12-17. Claude (Anthropic) checked each answer against the repository and
+built the steps. The maintainer ruled on every choice: the name, that it is
+a process framework and not an IDE, that it is a project-wide umbrella and
+not a LabTalk campus building, and that it gets this one page rather than a
+product card. The record is `docs/maintenance/DEVTALK_SCOPING_V1.md` in the
+implementation tree.
+
+Merge queues are standard practice (GitHub merge queue, Bors, Zuul); the
+project's PR and dev queues are house-sized, read-only versions of that
+idea. "Conch" comes from William Golding's *Lord of the Flies* (1954): whoever
+holds the conch may speak.

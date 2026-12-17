@@ -108,6 +108,7 @@ export const docsSidebar: SidebarGroup[] = [
   {
     label: "Developer Resources",
     items: [
+      { label: "Development Environment (x64de)", href: "/docs/dev/x64de" },
       { label: "Current Project Truth", href: "/docs/dev/project-truth" },
       { label: "Recursive Co-development", href: "/docs/dev/recursive-co-development" },
       { label: "Current Work Lanes", href: "/docs/dev/current-lanes" },
