@@ -114,6 +114,18 @@ function Show-Staleness {
     if (-not $stale) { Write-Host "fresh: the running daemon matches the exe, and the exe is newer than its libraries." }
 }
 
+# The daemon's own listener: 127.0.0.1:$port owned by a dottalk_bbsd process.
+# Other processes may hold $port on other addresses -- `tailscale serve` (PR 25)
+# binds it on the Tailscale IPs as tailscaled -- and must not count as the daemon
+# being up (2026-12-17: they ended the start wait at once and restart reported
+# a false failure while the daemon was still launching).
+function Get-DaemonListener {
+    $ids = @(Get-Process dottalk_bbsd -ErrorAction SilentlyContinue | ForEach-Object { $_.Id })
+    if ($ids.Count -eq 0) { return @() }
+    return @(Get-NetTCPConnection -LocalAddress 127.0.0.1 -LocalPort $port -State Listen -ErrorAction SilentlyContinue |
+        Where-Object { $ids -contains $_.OwningProcess })
+}
+
 function Show-DaemonState {
     $procs = @(Get-Process dottalk_bbsd -ErrorAction SilentlyContinue)
     $listen = @(Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue)
@@ -123,8 +135,15 @@ function Show-DaemonState {
         $when = if ($started) { $started.ToString('yyyy-MM-dd HH:mm:ss') } else { 'start time unknown' }
         Write-Host ("dottalk_bbsd: running, pid {0}, started {1}" -f $p.Id, $when)
     }
+    $daemonIds = @($procs | ForEach-Object { $_.Id })
     if ($listen.Count -eq 0) { Write-Host "port ${port}: not listening" }
-    foreach ($l in $listen) { Write-Host ("port {0}: listening on {1}, pid {2}" -f $port, $l.LocalAddress, $l.OwningProcess) }
+    foreach ($l in $listen) {
+        $owner = if ($daemonIds -contains $l.OwningProcess) { 'dottalk_bbsd' } else {
+            $o = Get-Process -Id $l.OwningProcess -ErrorAction SilentlyContinue
+            if ($o) { "$($o.Name), not the daemon" } else { 'not the daemon' }
+        }
+        Write-Host ("port {0}: listening on {1}, pid {2} ({3})" -f $port, $l.LocalAddress, $l.OwningProcess, $owner)
+    }
     $task = Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
     if ($task) { Write-Host ("task {0}: {1}" -f $taskName, $task.State) } else { Write-Host "task ${taskName}: not registered" }
     return ($procs.Count -gt 0)
@@ -147,12 +166,16 @@ function Start-Daemon {
     Start-ScheduledTask -TaskName $taskName | Out-Null
     $deadline = (Get-Date).AddSeconds(20)
     while ((Get-Date) -lt $deadline) {
-        if (@(Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue).Count -gt 0) { break }
+        if ((Get-DaemonListener).Count -gt 0) { break }
         Start-Sleep -Milliseconds 500
     }
     $up = Show-DaemonState
     if (-not $up) {
         Write-Host "start_dtbbsd: the task started but no dottalk_bbsd process is running. See D:\code\_bbsd_logs\bbsd.log" -ForegroundColor Red
+        return 2
+    }
+    if ((Get-DaemonListener).Count -eq 0) {
+        Write-Host "start_dtbbsd: dottalk_bbsd is running but not listening on 127.0.0.1:${port} after 20s. See D:\code\_bbsd_logs\bbsd.log" -ForegroundColor Red
         return 2
     }
     return 0
