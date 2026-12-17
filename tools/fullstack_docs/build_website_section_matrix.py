@@ -285,6 +285,21 @@ def load_generated_routes(path: Path) -> list[dict]:
     return out
 
 
+def load_staged_reports(path: Path) -> list[dict]:
+    """The manifest's `staged_reports:` block: generated HTML staged into the
+    site's public/ tree (the /AI/ snapshot pages). Neither the MDX walk nor the
+    app walk sees them, so before 2026-12-16 they had no matrix row at all.
+    Owner 2026-12-16 PT ("normalize", DQ-0043): one page row each, route = the
+    file path under public/ (e.g. AI/index.html). Page rows only: their headings
+    are generated from live data and change on every refresh."""
+    data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    out = []
+    for value in data.get("staged_reports") or []:
+        if isinstance(value, dict) and isinstance(value.get("path"), str):
+            out.append(value)
+    return out
+
+
 def expand_generated(site: Path, g: dict) -> tuple[list[str], list[str]]:
     """(routes, findings) for one generated_routes entry."""
     template = g["template"].strip("/")
@@ -581,6 +596,40 @@ def derive(site: Path, manifest: Path = MANIFEST, overrides: Path = OVERRIDES,
                 "source_of_record": src, "stale_trigger": trig, "freshness_contract": "",
                 "last_reconciled_commit": "", "last_reconciled_date": "",
             })
+
+    for st in load_staged_reports(manifest):
+        route = str(st["path"]).strip("/")
+        cls = str(st.get("class") or "")
+        if cls not in LEGACY_CLASSES:
+            findings.append(f"staged report with unknown class {cls!r}: {route}")
+            continue
+        if not (site / "public" / route).is_file():
+            findings.append(f"staged report not in the site's public/ tree: {route}")
+            continue
+        if route in pages or route in app_pages or route in generated:
+            findings.append(f"staged report is also another page: {route}")
+            continue
+        generated.add(route)
+        pov = ov["pages"].get(route) or {}
+        kind, upd = default_kind_update(cls, bool(st.get("generator")))
+        upd = str(st.get("update_by") or upd)
+        kind = pov.get("content_kind", kind)
+        upd = pov.get("update_by", upd)
+        entry = {"generator": str(st.get("generator") or ""), "source": str(st.get("source") or ""),
+                 "contract": []}
+        src = page_source(route, entry, pov, m1, [])
+        trig = str(pov.get("stale_trigger") or st.get("stale_trigger") or STALE_TRIGGER_DEFAULT[cls])
+        every = st.get("review_every_days")
+        if every and "periodic" not in trig:
+            trig = f"{trig}; periodic: at least every {every} days"
+        for problem in _validate_values(route, "", kind, upd, src):
+            findings.append(problem)
+        rows.append({
+            "route": route, "section_anchor": "", "url": f"{SITE_URL}/{route}", "level": "0",
+            "heading": "(page)", "content_kind": kind, "update_by": upd, "legacy_class": cls,
+            "source_of_record": src, "stale_trigger": trig, "freshness_contract": "",
+            "last_reconciled_commit": "", "last_reconciled_date": "",
+        })
 
     for key in sorted(ov["sections"]):
         if key not in seen_sections:

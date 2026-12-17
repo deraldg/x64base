@@ -9,12 +9,12 @@ Owner ruling 2026-12-07: every page and every section is categorized as static
 or dynamic, and as updated manually, automatically, or by AI, so each full-stack
 run knows what to update and why (AIF-033 M2).
 
-Rows: 1152 (210 pages, 942 sections).
+Rows: 1156 (214 pages, 942 sections).
 
 | content_kind | manual | automatic | ai |
 | --- | ---: | ---: | ---: |
 | static | 102 | 0 | 0 |
-| dynamic | 618 | 127 | 305 |
+| dynamic | 622 | 127 | 305 |
 
 ## Pages
 
@@ -230,6 +230,10 @@ Rows: 1152 (210 pages, 942 sections).
 | [schemas/catalog-local-ai](https://x64base.com/schemas/catalog-local-ai/) | generated | dynamic | automatic | 0 | generator: site:scripts/derive-schema-catalog-authority.mjs; site:app/schemas/[family]/page.tsx; labtalk/registries/schema_catalog_v1.json (tools/fullstack_docs/measure_test_schemas.py over labtalk/registries/test_schemas.yaml + dogfood_tables.csv) |
 | [schemas/catalog-per-database](https://x64base.com/schemas/catalog-per-database/) | generated | dynamic | automatic | 0 | generator: site:scripts/derive-schema-catalog-authority.mjs; site:app/schemas/[family]/page.tsx; labtalk/registries/schema_catalog_v1.json (tools/fullstack_docs/measure_test_schemas.py over labtalk/registries/test_schemas.yaml + dogfood_tables.csv) |
 | [schemas/catalog-workspace-catalog](https://x64base.com/schemas/catalog-workspace-catalog/) | generated | dynamic | automatic | 0 | generator: site:scripts/derive-schema-catalog-authority.mjs; site:app/schemas/[family]/page.tsx; labtalk/registries/schema_catalog_v1.json (tools/fullstack_docs/measure_test_schemas.py over labtalk/registries/test_schemas.yaml + dogfood_tables.csv) |
+| [AI/AI_PORTAL_REPORT.html](https://x64base.com/AI/AI_PORTAL_REPORT.html) | generated | dynamic | manual | 0 | generator: tools/reports/build_reports.py --public; docs/ai-friendly/AI_INTERACTION_INTAKE_QUEUE_V1.md; labtalk/registries/{ai_runs,proofs}.yaml; dottalkpp/data/metadata/bbs |
+| [AI/BBS_BOARDS_REPORT.html](https://x64base.com/AI/BBS_BOARDS_REPORT.html) | generated | dynamic | manual | 0 | generator: tools/reports/build_reports.py --public; dottalkpp/data/metadata/bbs |
+| [AI/PROCESS_DIAGRAMS.html](https://x64base.com/AI/PROCESS_DIAGRAMS.html) | generated | dynamic | manual | 0 | generator: tools/reports/build_reports.py --public; tools/reports/build_reports.py |
+| [AI/index.html](https://x64base.com/AI/index.html) | generated | dynamic | manual | 0 | generator: tools/reports/build_reports.py --public; the reports above |
 
 ## Sections
 

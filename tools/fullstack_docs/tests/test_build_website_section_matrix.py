@@ -241,6 +241,33 @@ class DeriveTests(unittest.TestCase):
         _, findings = self.derive(site, man)
         self.assertTrue(any("artifact is missing" in f for f in findings), findings)
 
+    def test_staged_reports_get_one_page_row_each(self) -> None:
+        # DQ-0043 (owner 2026-12-16 PT "normalize"): the /AI/ pages are staged
+        # HTML under public/, seen by neither walk, so they had no row at all.
+        import yaml
+        site = _site(self.tmp, {"about/x": PAGE})
+        ai = site / "public" / "AI"
+        ai.mkdir(parents=True, exist_ok=True)
+        (ai / "index.html").write_text("<h2>x</h2>", encoding="utf-8")
+        man = self.tmp / "manifest.yaml"
+        man.write_text(yaml.safe_dump({
+            "classes": {"static": {"pages": ["about/x"]}},
+            "staged_reports": [
+                {"path": "AI/index.html", "class": "generated", "update_by": "manual",
+                 "review_every_days": 14, "generator": "g.py", "source": "s",
+                 "stale_trigger": "any refresh"}]}), encoding="utf-8")
+        rows, findings = self.derive(site, man)
+        self.assertEqual([], findings)
+        pages = {r["route"]: r for r in rows if r["level"] == "0"}
+        row = pages["AI/index.html"]
+        self.assertEqual(("dynamic", "manual"), (row["content_kind"], row["update_by"]))
+        self.assertEqual("https://x64base.com/AI/index.html", row["url"])
+        self.assertIn("at least every 14 days", row["stale_trigger"])
+        self.assertFalse(any(r["route"] == "AI/index.html" and r["level"] != "0" for r in rows))
+        (ai / "index.html").unlink()
+        _, findings = self.derive(site, man)
+        self.assertTrue(any("not in the site's public/ tree" in f for f in findings), findings)
+
     def test_app_routes_get_one_page_row_each(self) -> None:
         # 2026-12-10: the walker saw .mdx only, so /news had no row at all.
         site = _site(self.tmp, {"about/x": PAGE})
