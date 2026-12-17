@@ -165,6 +165,48 @@ def totals(d: dict) -> dict:
                 **message_totals(d['messages']))
 
 
+def tree_totals(d: dict, root: Path) -> dict:
+    """Whole-tree counts, beside the window's: these fall when gaps are closed.
+
+    The window counts above move with the calendar (a gap leaves the window
+    after 7 days whether or not anyone fixed it), so they cannot show a backlog
+    being paid off. Added 2026-12-16 PT after the owner asked whether the daily
+    command audits help: no-example 10 -> 36 and empty-lane 15 -> 48 in two
+    weeks, and no way to see from the page whether any of it was closed."""
+    cards = [r for r in d['payload']['contracts'] if r['command']]
+    files = sorted({r['file'] for r in cards})
+    hdr = {f: header_fields(root, f) for f in files}
+    present = [h for h in hdr.values() if h is not None]
+    return dict(tree_contracts=len(cards),
+                tree_no_examples=sum(1 for r in cards if not examples(r)),
+                tree_not_supported=sum(1 for r in cards
+                                       if (r['status'] or '').lower() != 'supported'),
+                tree_unregistered=sum(1 for r in cards if not r['registered']),
+                tree_empty_lane=sum(1 for h in present if not h.get('lane')),
+                tree_no_header=sum(1 for h in hdr.values() if h is None))
+
+
+def new_findings(root: Path, days: int = 1) -> dict:
+    """FAIL and LIKELY_STALE files from the contract co-change audit over the
+    last `days`: the short "act on this" list at the top of the page.
+
+    Same checks as the weekly audit (tools/reports/build_contract_change_audit.py:
+    file header, help row, usage contract, code changed but contract did not),
+    run over one day so a gap is seen the day after it lands. A failure is shown
+    on the page, never allowed to sink the report."""
+    try:
+        import build_contract_change_audit as cca
+        r = cca.audit(root, 'HEAD', days, 20, None, with_drift=False)
+    except Exception as exc:  # noqa: BLE001
+        return {'ok': False, 'reason': f'{type(exc).__name__}: {exc}'}
+    rows = [dict(path=f['path'], verdict=f['verdict'],
+                 findings=[m for v, m in f['findings'] if v in ('FAIL', 'LIKELY_STALE')],
+                 commits=f.get('commits', []))
+            for f in r['files'] if f['verdict'] in ('FAIL', 'LIKELY_STALE')]
+    return {'ok': True, 'days': days, 'rows': rows,
+            'review': r['counts'].get('REVIEW', 0), 'head': r['provenance']['head']}
+
+
 def message_totals(m: dict) -> dict:
     if not m.get('ok'):
         return {}
@@ -317,6 +359,46 @@ def render(root: Path, d: dict, t: dict, hist: list[dict], today: dt.date, now: 
     hd = p['provenance']['head']
     b = []
 
+    nf = d.get('new_findings') or {}
+    b.append('<h2>Act on this: new since yesterday</h2>')
+    if not nf.get('ok'):
+        b.append(f'<div class="note">The one-day contract audit did not run: '
+                 f'{e(nf.get("reason", "not run"))}</div>')
+    elif not nf['rows']:
+        b.append(f'<div class="note">Nothing to act on: no FAIL and no stale contract in '
+                 f'the last {nf["days"]} day(s) at {e(nf["head"])} '
+                 f'({nf["review"]} file(s) changed a lot with the contract untouched '
+                 f'-- worth a look, not a failure).</div>')
+    else:
+        b.append('<table><tr><th>verdict</th><th>file</th><th>finding</th><th>commits</th></tr>')
+        for r in nf['rows']:
+            b.append(f'<tr><td>{e(r["verdict"])}</td><td><code>{e(r["path"])}</code></td>'
+                     f'<td>{"<br>".join(e(m) for m in r["findings"])}</td>'
+                     f'<td>{e(", ".join(r["commits"][:3]))}</td></tr>')
+        b.append('</table>')
+        b.append(f'<div class="note small">Same checks as the weekly contract audit '
+                 f'(tools/reports/build_contract_change_audit.py), over {nf["days"]} day(s) at '
+                 f'{e(nf["head"])}. {nf["review"]} more file(s) changed a lot with the contract '
+                 f'untouched.</div>')
+
+    b.append('<h2>Whole tree (these fall when gaps are closed)</h2>')
+    tkpi = [(t.get('tree_contracts', '?'), 'command contracts'),
+            (t.get('tree_no_examples', '?'), 'with no worked example'),
+            (t.get('tree_not_supported', '?'), 'not supported'),
+            (t.get('tree_unregistered', '?'), 'not registered'),
+            (t.get('tree_empty_lane', '?'), 'empty lane: header'),
+            (t.get('tree_no_header', '?'), 'no @dottalk.file header')]
+    b.append('<div class="grid">' + ''.join(
+        f'<div class="kpi"><div class="n">{e(n)}</div><div class="l">{e(l)}</div></div>'
+        for n, l in tkpi) + '</div>')
+    prev_t = next((r for r in reversed(hist)
+                   if r.get('date') < today.isoformat() and 'tree_no_examples' in r), None)
+    if prev_t:
+        b.append(f'<div class="note small">Last recorded day ({e(prev_t["date"])}): '
+                 f'{prev_t.get("tree_no_examples")} with no example, '
+                 f'{prev_t.get("tree_empty_lane")} empty lane, tree-wide.</div>')
+
+    b.append('<h2>Changed in the window</h2>')
     kpi = [(t['files'], 'files changed'), (t['contracts'], 'commands under contract'),
            (t['voluntary'], 'voluntary -- not promised'),
            (t['no_contract'], 'cmd files with no contract'),
@@ -641,6 +723,8 @@ def main(argv=None) -> int:
     ap.add_argument('--root', default=None)
     ap.add_argument('--out', default=None, help='output dir (default <root>/docs/reports)')
     ap.add_argument('--since', default='7 days ago', help='git log --since window')
+    ap.add_argument('--new-days', type=int, default=1,
+                    help='window of the "act on this" list (contract co-change audit), days')
     ap.add_argument('--daily', action='store_true',
                     help='also write a dated snapshot and record today in the history')
     ap.add_argument('--daily-dir', default=None)
@@ -656,7 +740,13 @@ def main(argv=None) -> int:
     now = dt.datetime.now().astimezone().strftime('%Y-%m-%d %H:%M %Z')
 
     d = collect(root, a.since)
+    d['new_findings'] = new_findings(root, a.new_days)
     t = totals(d)
+    t.update(tree_totals(d, root))
+    if d['new_findings'].get('ok'):
+        rows = d['new_findings']['rows']
+        t['new_fail'] = sum(1 for r in rows if r['verdict'] == 'FAIL')
+        t['new_stale'] = sum(1 for r in rows if r['verdict'] == 'LIKELY_STALE')
     hist_path = daily / HISTORY
     hist = (record(hist_path, dict(date=today.isoformat(), since=a.since, **t)) if a.daily
             else read_history(hist_path))
@@ -671,6 +761,11 @@ def main(argv=None) -> int:
     if art:
         art.parent.mkdir(parents=True, exist_ok=True)
         art.write_text(render_artifact(d, t, today), encoding='utf-8')
+    nf = d['new_findings']
+    print('act-on-this: ' + (f"{t.get('new_fail', 0)} FAIL, {t.get('new_stale', 0)} stale in "
+                             f"{nf['days']} day(s)" if nf.get('ok') else 'not run -- ' + nf['reason']))
+    print(f"whole tree: {t['tree_contracts']} contract(s), {t['tree_no_examples']} no example, "
+          f"{t['tree_empty_lane']} empty lane")
     print(f"wrote {REPORT}  ({t['contracts']} contract(s) in window, {t['files']} file(s), "
           f"{t['no_examples']} no example{', recorded ' + today.isoformat() if a.daily else ''})")
     if a.daily:

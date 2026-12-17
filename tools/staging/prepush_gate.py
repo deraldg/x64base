@@ -406,6 +406,45 @@ def embedded_bom_offenders(paths: list[str], range_spec: str | None) -> list[str
     return bad
 
 
+# NEW COMMAND CONTRACT WITH NO WORKED EXAMPLE -- ADVISORY (owner "go" 2026-12-16 PT).
+# The daily Command Contract Inventory showed "no worked example" climbing from 10
+# to 36 in two weeks: a report a week later is too late to be acted on, so the
+# gap is named at the commit that creates it. Only a contract (command) that is
+# NEW in this change set counts -- an existing gap is the backlog the daily page
+# counts tree-wide, and a gate that repeats the backlog stops being read.
+# The parse is tools/fullstack_docs/contract_inventory.py, the same one the
+# inventory and the engine miner port use.
+def new_contracts_without_example(paths: list[str], range_spec: str | None) -> list[tuple[str, str]]:
+    src_exts = (".cpp", ".hpp", ".h", ".cc", ".cxx")
+    cands = [p for p in paths if norm(p).endswith(src_exts)]
+    if not cands:
+        return []
+    try:
+        root = run_git(["rev-parse", "--show-toplevel"]).strip()
+        sys.path.insert(0, os.path.join(root, "tools", "fullstack_docs"))
+        import contract_inventory as ci  # noqa: PLC0415
+    except Exception:  # noqa: BLE001 -- advisory; never sink the gate
+        return []
+    old_rev = range_spec.split("..")[0] if range_spec and ".." in range_spec else "HEAD"
+    out = []
+    for p in cands:
+        new = _staged_blob(p, range_spec)
+        if not new or b"@dottalk.usage v1" not in new:
+            continue
+        try:
+            old = subprocess.run(["git", "show", f"{old_rev}:{p}"], capture_output=True)
+            old_text = old.stdout.decode("utf-8", "replace") if old.returncode == 0 else ""
+            old_cmds = {c.command for c in ci.contracts_in_text(p, old_text) if c.command}
+            for c in ci.contracts_in_text(p, new.decode("utf-8", "replace")):
+                if not c.command or c.command in old_cmds:
+                    continue
+                if not (c.sections.get("EXAMPLES") or c.sections.get("EXAMPLE")):
+                    out.append((p, c.command))
+        except Exception:  # noqa: BLE001
+            continue
+    return out
+
+
 def run_aif_collision_gate(strict: bool) -> int:
     """Run the AIF-number collision gate at the repo root and return its exit code
     (0 clean, 1 duplicate / strict-unreconciled). A missing gate script is treated
@@ -873,6 +912,16 @@ def main() -> int:
             print("\n  ADVISORY -- a document in this change set cites a repo path "
                   "that is not tracked (see above). NOT blocking. Stage the file, "
                   "or stop citing it. An IGNORED path can never be staged at all.")
+
+        # 6-bis. NEW COMMAND CONTRACT WITH NO WORKED EXAMPLE -- ADVISORY.
+        no_ex = new_contracts_without_example(paths, args.range_spec)
+        if no_ex:
+            print("\n=== New command contracts with no worked example (advisory) ===")
+            for p, cmd in no_ex:
+                print(f"  {cmd}  ({p})")
+            print("\n  ADVISORY -- add an `examples:` section to each new @dottalk.usage "
+                  "block (a line a reader can type). NOT blocking. The daily Command "
+                  "Contract Inventory counts the backlog tree-wide.")
 
         # 5c-bis. HEADER REACHABILITY -- ADVISORY, and the inverse of every other
         # check in this block. The rest ask whether a POINTER has a TARGET:

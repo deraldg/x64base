@@ -205,6 +205,19 @@ def split_contract(text: str) -> tuple[str, list[str]]:
     return '\n'.join(contract + extra), body
 
 
+# A contract can opt out of the keyword-drift test ONLY with a stated reason, for a
+# file whose quoted literals are data, not command options (REGRESSION: every new
+# spec name is a literal, and spec names live in the spec registry, not in the
+# usage contract). Measured 2026-12-16 PT: cmd_regression.cpp was LIKELY_STALE on
+# every run, so the finding was noise and hid real ones. The REVIEW (body changed,
+# contract untouched) check still applies to such a file.
+DRIFT_EXEMPT = re.compile(r'^//\s*audit:\s*keyword-drift-exempt\s+\S', re.M)
+
+
+def drift_exempt(contract: str) -> bool:
+    return DRIFT_EXEMPT.search(contract) is not None
+
+
 def keyword_drift(old_body: list[str], new_body: list[str], contract: str):
     """-> (added keywords the contract never mentions, removed keywords it still
     mentions). A keyword is a whole quoted literal like "NOFOLLOW", the shape a
@@ -453,7 +466,7 @@ def audit(root: Path, ref: str, days: int, threshold: int, drift_json: Path | No
 
         # 2. co-change
         if f['change'] == 'MODIFIED' and body_delta and not contract_changed:
-            if has_usage and not helper:
+            if has_usage and not helper and not drift_exempt(new_c):
                 unmentioned, still = keyword_drift(old_body, new_body, new_c)
                 if unmentioned:
                     add('LIKELY_STALE', 'code added keyword(s) %s; usage contract '
