@@ -182,17 +182,22 @@ def main_clone(root: Path) -> Path:
 
 
 def merged_prs(root: Path, base: str, head: str = "HEAD") -> list[PR]:
-    out = git(root, "log", "--merges", "--first-parent", f"{base}..{head}",
+    # Every parent, not --first-parent: on a lane branch that merged development,
+    # development's own PR merges sit behind the second parent, and --first-parent
+    # missed them (measured 2026-12-17: 217 of 221 on the PR 405 branch). A PR
+    # number is kept once, at its first (newest) merge commit.
+    out = git(root, "log", "--merges", f"{base}..{head}",
               "--format=%H%x1f%cs%x1f%s%x1f%b%x1e")
-    prs = []
+    prs, seen = [], set()
     for rec in out.split("\x1e"):
         parts = rec.strip("\n").split("\x1f")
         if len(parts) < 4:
             continue
         sha, date, subj, body = parts
         m = MERGE_RE.match(subj)
-        if not m:
+        if not m or int(m.group(1)) in seen:
             continue
+        seen.add(int(m.group(1)))
         title = next((ln.strip() for ln in body.splitlines() if ln.strip()), subj)
         prs.append(PR(number=int(m.group(1)), sha=sha.strip(), date=date, title=title,
                       branch=m.group(2)))
