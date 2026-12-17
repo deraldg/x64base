@@ -7,7 +7,7 @@ with no layout was declared (a CREATE in a tracked file) but not found on disk.
 This page is an index. A table's schema document is the SCHEMA_DOC column, and the
 weekly schema audit (PASS.SCHEMA.CHECK, AIF-193) checks that it names every field.
 
-52 tables; 20 with documentation gaps.
+85 tables; 24 with documentation gaps.
 
 ## accomplishments
 
@@ -41,9 +41,10 @@ weekly schema audit (PASS.SCHEMA.CHECK, AIF-193) checks that it names every fiel
 | KIND | C | 16 | 0 |
 | STATE | C | 28 | 0 |
 | TITLE | C | 120 | 0 |
-| HREF | C | 80 | 0 |
+| HREF | C | 120 | 0 |
 | WRITEUP | C | 80 | 0 |
 | NOTE | C | 160 | 0 |
+| VIEWS | C | 60 | 0 |
 | SUMMARY | M | 8 | 0 |
 
 ## ai_assignment
@@ -111,6 +112,93 @@ weekly schema audit (PASS.SCHEMA.CHECK, AIF-193) checks that it names every fiel
 | STATE | N | 2 | 0 |
 | LASTPOST | N | 20 | 0 |
 
+## bench
+
+### SYSBENCHITEM
+
+- Lane: AIF-207; seed: `tools/recipes/run_recipe.py`
+- Schema doc: `docs/manuals/user/benchmark-recipes.md`
+- Where: `dottalkpp/data/bench/SYSBENCHITEM.dbf`; audit gaps: none
+- Note: one row per query or item per repeat of a cook
+
+| Field | Type | Width | Dec |
+| --- | --- | --- | --- |
+| RUN_ID | C | 60 | 0 |
+| ITEM | C | 40 | 0 |
+| REPEAT | N | 3 | 0 |
+| VERDICT | C | 10 | 0 |
+| ROWS | N | 9 | 0 |
+| ENGINE_MS | N | 12 | 0 |
+| ORACLE_MS | N | 12 | 0 |
+| PEAK_MB | N | 10 | 0 |
+| WHY | C | 120 | 0 |
+
+### SYSBENCHRUN
+
+- Lane: AIF-207; seed: `tools/recipes/run_recipe.py`
+- Schema doc: `docs/manuals/user/benchmark-recipes.md`
+- Where: `dottalkpp/data/bench/SYSBENCHRUN.dbf`; audit gaps: none
+- Note: append-only benchmark run log; one row per cook or import
+
+| Field | Type | Width | Dec |
+| --- | --- | --- | --- |
+| RUN_ID | C | 60 | 0 |
+| RECIPE_ID | C | 40 | 0 |
+| RECIPE_VER | N | 4 | 0 |
+| STARTED | T | 8 | 0 |
+| ENDED | T | 8 | 0 |
+| HOST | C | 20 | 0 |
+| OS | C | 20 | 0 |
+| CORES | N | 4 | 0 |
+| EXE_SHA | C | 64 | 0 |
+| COMMIT | C | 12 | 0 |
+| ENGINE_VER | C | 60 | 0 |
+| FLAVOR | C | 10 | 0 |
+| PARALLEL | C | 6 | 0 |
+| ORACLE | C | 10 | 0 |
+| ORACLE_VER | C | 30 | 0 |
+| REPEATS | N | 3 | 0 |
+| N_ITEMS | N | 5 | 0 |
+| N_PASS | N | 5 | 0 |
+| N_FAIL | N | 5 | 0 |
+| N_GAP | N | 5 | 0 |
+| N_ERROR | N | 5 | 0 |
+| ENGINE_S | N | 12 | 0 |
+| ORACLE_S | N | 12 | 0 |
+| VERDICT | C | 8 | 0 |
+| BASE_RUN | C | 60 | 0 |
+| RUN_DIR | C | 120 | 0 |
+| NOTE | M | 8 | 0 |
+
+### SYSRECIPE
+
+- Lane: AIF-207; seed: `tools/recipes/run_recipe.py`
+- Schema doc: `docs/manuals/user/benchmark-recipes.md`
+- Where: `dottalkpp/data/bench/SYSRECIPE.dbf`; audit gaps: none
+- Note: recipe catalog; rebuilt from tools/recipes/recipes.csv each run
+
+| Field | Type | Width | Dec |
+| --- | --- | --- | --- |
+| RECIPE_ID | C | 40 | 0 |
+| VERSION | N | 4 | 0 |
+| FAMILY | C | 12 | 0 |
+| TITLE | C | 80 | 0 |
+| SCALE | C | 60 | 0 |
+| SEED | C | 12 | 0 |
+| PATH | C | 20 | 0 |
+| FLAVOR | C | 10 | 0 |
+| PARALLEL | C | 6 | 0 |
+| ORACLE | C | 10 | 0 |
+| ORA_THRDS | C | 20 | 0 |
+| REPEATS | N | 3 | 0 |
+| TIMEOUT_S | N | 6 | 0 |
+| BAND_PCT | N | 5 | 0 |
+| TIER | C | 10 | 0 |
+| EST_MIN | N | 6 | 0 |
+| EXTERNAL | C | 120 | 0 |
+| STATUS | C | 10 | 0 |
+| NOTES | C | 160 | 0 |
+
 ## build
 
 ### SYSBUILDMX
@@ -168,7 +256,7 @@ weekly schema audit (PASS.SCHEMA.CHECK, AIF-193) checks that it names every fiel
 
 - Lane: contracts; seed: `dottalkpp/data/scripts/metadata/SYSCONTRACTCHG_SEED_v1.dts`
 - Schema doc: (none)
-- Where: `dottalkpp/data/metadata/reports/SYSCONTRACTCHG.dbf`; audit gaps: seed, doc
+- Where: `dottalkpp/data/metadata/reports/SYSCONTRACTCHG.dbf`; audit gaps: doc
 - Note: contract change log; seed lands with PR 35
 
 | Field | Type | Width | Dec |
@@ -192,7 +280,7 @@ weekly schema audit (PASS.SCHEMA.CHECK, AIF-193) checks that it names every fiel
 
 - Lane: contracts; seed: `dottalkpp/data/scripts/metadata/SYSCONTRACTCHG_SEED_v1.dts`
 - Schema doc: (none)
-- Where: `dottalkpp/data/metadata/reports/SYSCONTRACTRUN.dbf`; audit gaps: seed, doc
+- Where: `dottalkpp/data/metadata/reports/SYSCONTRACTRUN.dbf`; audit gaps: doc
 - Note: one row per contract audit run; seed lands with PR 35
 
 | Field | Type | Width | Dec |
@@ -207,6 +295,148 @@ weekly schema audit (PASS.SCHEMA.CHECK, AIF-193) checks that it names every fiel
 | REPORT | C | 120 | 0 |
 
 ## coordination
+
+### SYSCONCH
+
+- Lane: AIF-195; seed: `src/bbs/conch_lease.cpp`
+- Schema doc: `docs/maintenance/X64BASE_CONCH_LEASE_LOCK_SCOPING_V1.md`
+- Where: `dottalkpp/data/metadata/bbs/SYSCONCH.dbf`; audit gaps: fields
+- Note: conch: one row per key; current lease
+
+| Field | Type | Width | Dec |
+| --- | --- | --- | --- |
+| CKEY | C | 64 | 0 |
+| LEASENO | N | 20 | 0 |
+| HOLDER | C | 64 | 0 |
+| SESSION | C | 48 | 0 |
+| REASON | C | 160 | 0 |
+| GRANTED | N | 20 | 0 |
+| EXPIRES | N | 20 | 0 |
+| TTL | N | 10 | 0 |
+| NEXTLEASE | N | 20 | 0 |
+
+### SYSCONKEY
+
+- Lane: AIF-195; seed: `src/bbs/conch_lease.cpp`
+- Schema doc: `docs/maintenance/X64BASE_CONCH_LEASE_LOCK_SCOPING_V1.md`
+- Where: `dottalkpp/data/metadata/bbs/SYSCONKEY.dbf`; audit gaps: fields
+- Note: conch: registered keys; in the BBS store; doc calls it SYSCONCHKEY (DQ-0035)
+
+| Field | Type | Width | Dec |
+| --- | --- | --- | --- |
+| CKEY | C | 64 | 0 |
+| PARENTKEY | C | 64 | 0 |
+| REPOPATH | C | 160 | 0 |
+| DESCR | C | 160 | 0 |
+| ACTIVE | L | 1 | 0 |
+
+### SYSCONLOG
+
+- Lane: AIF-195; seed: `src/bbs/conch_lease.cpp`
+- Schema doc: `docs/maintenance/X64BASE_CONCH_LEASE_LOCK_SCOPING_V1.md`
+- Where: `dottalkpp/data/metadata/bbs/SYSCONLOG.dbf`; audit gaps: fields
+- Note: conch: append-only audit; doc calls it SYSCONCHLOG (DQ-0035)
+
+| Field | Type | Width | Dec |
+| --- | --- | --- | --- |
+| ID | N | 20 | 0 |
+| TS | N | 20 | 0 |
+| CKEY | C | 64 | 0 |
+| EVENT | C | 10 | 0 |
+| MEMBER | C | 64 | 0 |
+| SESSION | C | 48 | 0 |
+| LEASENO | N | 20 | 0 |
+| DETAIL | C | 160 | 0 |
+
+### SYSCONQ
+
+- Lane: AIF-195; seed: `src/bbs/conch_lease.cpp`
+- Schema doc: `docs/maintenance/X64BASE_CONCH_LEASE_LOCK_SCOPING_V1.md`
+- Where: `dottalkpp/data/metadata/bbs/SYSCONQ.dbf`; audit gaps: fields
+- Note: conch: waiters; doc calls it SYSCONCHQ (DQ-0035)
+
+| Field | Type | Width | Dec |
+| --- | --- | --- | --- |
+| CKEY | C | 64 | 0 |
+| TICKET | N | 20 | 0 |
+| MEMBER | C | 64 | 0 |
+| SESSION | C | 48 | 0 |
+| TTL | N | 10 | 0 |
+| REASON | C | 160 | 0 |
+| QUEUED | N | 20 | 0 |
+| LASTWAIT | N | 20 | 0 |
+| OFFERED | N | 20 | 0 |
+| STATE | N | 2 | 0 |
+
+### SYSQDONE
+
+- Lane: AIF-208; seed: `dottalkpp/data/scripts/metadata/SYSQ_SEED_v1.dts`
+- Schema doc: `docs/maintenance/COORDINATION_DEV_QUEUE_V1.md`
+- Where: `dottalkpp/data/metadata/reports/SYSQDONE.dbf`; audit gaps: none
+- Note: generic queue ledger: one row per item that left the queue
+
+| Field | Type | Width | Dec |
+| --- | --- | --- | --- |
+| QUEUE | C | 8 | 0 |
+| ITEM | C | 10 | 0 |
+| OUTCOME | C | 8 | 0 |
+| DONE_DATE | D | 8 | 0 |
+| LAST_POS | N | 4 | 0 |
+| LAST_STATE | C | 8 | 0 |
+| IN_ORDER | C | 3 | 0 |
+| RUN_ID | C | 24 | 0 |
+| TITLE | C | 120 | 0 |
+| OWNER | C | 16 | 0 |
+| REF | C | 80 | 0 |
+| DONE_TS | C | 25 | 0 |
+| SHA | C | 12 | 0 |
+
+### SYSQITEM
+
+- Lane: AIF-208; seed: `dottalkpp/data/scripts/metadata/SYSQ_SEED_v1.dts`
+- Schema doc: `docs/maintenance/COORDINATION_DEV_QUEUE_V1.md`
+- Where: `dottalkpp/data/metadata/reports/SYSQITEM.dbf`; audit gaps: none
+- Note: generic queue ledger: one row per live item per run
+
+| Field | Type | Width | Dec |
+| --- | --- | --- | --- |
+| RUN_ID | C | 24 | 0 |
+| QUEUE | C | 8 | 0 |
+| POS | N | 4 | 0 |
+| ITEM | C | 10 | 0 |
+| KIND | C | 10 | 0 |
+| LANE | C | 10 | 0 |
+| PRIORITY | C | 2 | 0 |
+| SIZE | C | 1 | 0 |
+| STATE | C | 8 | 0 |
+| OWNER | C | 16 | 0 |
+| DEPENDS | C | 60 | 0 |
+| RAISED | D | 8 | 0 |
+| WHY | C | 200 | 0 |
+| TITLE | C | 120 | 0 |
+| REF | C | 80 | 0 |
+| BASE | C | 40 | 0 |
+| CHECKS | C | 8 | 0 |
+| SHARED | C | 40 | 0 |
+
+### SYSQRUN
+
+- Lane: AIF-208; seed: `dottalkpp/data/scripts/metadata/SYSQ_SEED_v1.dts`
+- Schema doc: `docs/maintenance/COORDINATION_DEV_QUEUE_V1.md`
+- Where: `dottalkpp/data/metadata/reports/SYSQRUN.dbf`; audit gaps: none
+- Note: house queue ledger keyed by QUEUE (dev and pr; SYSPRQ* retired in AIF-208 Q4): one row per run (tools/git/dev_queue.py; tools/git/pr_queue.py)
+
+| Field | Type | Width | Dec |
+| --- | --- | --- | --- |
+| RUN_ID | C | 24 | 0 |
+| QUEUE | C | 8 | 0 |
+| RUN_DATE | D | 8 | 0 |
+| RUN_TS | C | 25 | 0 |
+| OPEN_N | N | 4 | 0 |
+| READY_N | N | 4 | 0 |
+| NEXT_ITEM | C | 10 | 0 |
+| DONE_N | N | 4 | 0 |
+| REPO | C | 40 | 0 |
 
 ### SYSWTOWN
 
@@ -228,6 +458,281 @@ weekly schema audit (PASS.SCHEMA.CHECK, AIF-193) checks that it names every fiel
 - Schema doc: `docs/maintenance/X64BASE_DOGFOOD_COORDINATION_CODEVELOPMENT_GAINS_V1.md`
 - Where: `tools/coordination/worktree_owners.py`; audit gaps: none
 - Note: runtime import written to gitignored data/tmp/coordination
+
+## datadict
+
+### DDARTIF
+
+- Lane: datadict; seed: `dottalkpp/data/datadict`
+- Schema doc: `docs/maintenance/reviews/DDICT_HEAD_REBUILD_2026-12-07/feed/dictionary.md`; data dir: `datadict`
+- Where: `dottalkpp/data/datadict/DDARTIF.dbf`; audit gaps: none
+- Note: DDICT legacy family (short names): artifacts; tracked tables with no creating script; read by DDICT and the Workbench; schema doc is the 2026-12-07 rebuild feed (REVIEW status)
+
+| Field | Type | Width | Dec |
+| --- | --- | --- | --- |
+| ARTID | C | 24 | 0 |
+| RUNID | C | 31 | 0 |
+| PATH | C | 131 | 0 |
+| KIND | C | 17 | 0 |
+| STATUS | C | 9 | 0 |
+| SHA256 | C | 64 | 0 |
+
+### DDATTR
+
+- Lane: datadict; seed: `dottalkpp/data/datadict`
+- Schema doc: `docs/maintenance/reviews/DDICT_HEAD_REBUILD_2026-12-07/feed/dictionary.md`; data dir: `datadict`
+- Where: `dottalkpp/data/datadict/DDATTR.dbf`; audit gaps: none
+- Note: DDICT legacy family (short names): attributes; tracked tables with no creating script; read by DDICT and the Workbench; schema doc is the 2026-12-07 rebuild feed (REVIEW status)
+
+| Field | Type | Width | Dec |
+| --- | --- | --- | --- |
+| ATTRID | C | 25 | 0 |
+| OBJID | C | 24 | 0 |
+| ATTRNAME | C | 11 | 0 |
+| ATTRVAL | C | 67 | 0 |
+| ATTRMEMO | M | 8 | 0 |
+| EVID | C | 8 | 0 |
+
+### DDBASE
+
+- Lane: datadict; seed: `dottalkpp/data/datadict`
+- Schema doc: `docs/maintenance/reviews/DDICT_HEAD_REBUILD_2026-12-07/feed/dictionary.md`; data dir: `datadict`
+- Where: `dottalkpp/data/datadict/DDBASE.dbf`; audit gaps: none
+- Note: DDICT legacy family (short names): base records; tracked tables with no creating script; read by DDICT and the Workbench; schema doc is the 2026-12-07 rebuild feed (REVIEW status)
+
+| Field | Type | Width | Dec |
+| --- | --- | --- | --- |
+| BASEID | C | 16 | 0 |
+| STATUS | C | 17 | 0 |
+| FINGER | C | 64 | 0 |
+| RUNID | C | 33 | 0 |
+| MANIFEST | C | 80 | 0 |
+| PROFILE | C | 19 | 0 |
+| NOTES | M | 8 | 0 |
+
+### DDEDGE
+
+- Lane: datadict; seed: `dottalkpp/data/datadict`
+- Schema doc: `docs/maintenance/reviews/DDICT_HEAD_REBUILD_2026-12-07/feed/dictionary.md`; data dir: `datadict`
+- Where: `dottalkpp/data/datadict/DDEDGE.dbf`; audit gaps: none
+- Note: DDICT legacy family (short names): relation edges; tracked tables with no creating script; read by DDICT and the Workbench; schema doc is the 2026-12-07 rebuild feed (REVIEW status)
+
+| Field | Type | Width | Dec |
+| --- | --- | --- | --- |
+| EDGEID | C | 25 | 0 |
+| FROMOBJ | C | 24 | 0 |
+| TOOBJ | C | 24 | 0 |
+| EDGETYPE | C | 9 | 0 |
+| EVID | C | 8 | 0 |
+
+### DDEVID
+
+- Lane: datadict; seed: `dottalkpp/data/datadict`
+- Schema doc: `docs/maintenance/reviews/DDICT_HEAD_REBUILD_2026-12-07/feed/dictionary.md`; data dir: `datadict`
+- Where: `dottalkpp/data/datadict/DDEVID.dbf`; audit gaps: none
+- Note: DDICT legacy family (short names): evidence; tracked tables with no creating script; read by DDICT and the Workbench; schema doc is the 2026-12-07 rebuild feed (REVIEW status)
+
+| Field | Type | Width | Dec |
+| --- | --- | --- | --- |
+| EVID | C | 25 | 0 |
+| OBJID | C | 24 | 0 |
+| SRCID | C | 24 | 0 |
+| KIND | C | 28 | 0 |
+| CONF | C | 8 | 0 |
+| DETAIL | M | 8 | 0 |
+
+### DDGATE
+
+- Lane: datadict; seed: `dottalkpp/data/datadict`
+- Schema doc: `docs/maintenance/reviews/DDICT_HEAD_REBUILD_2026-12-07/feed/dictionary.md`; data dir: `datadict`
+- Where: `dottalkpp/data/datadict/DDGATE.dbf`; audit gaps: none
+- Note: DDICT legacy family (short names): gates; tracked tables with no creating script; read by DDICT and the Workbench; schema doc is the 2026-12-07 rebuild feed (REVIEW status)
+
+| Field | Type | Width | Dec |
+| --- | --- | --- | --- |
+| GATEID | C | 25 | 0 |
+| RUNID | C | 31 | 0 |
+| GATENAME | C | 28 | 0 |
+| STATUS | C | 22 | 0 |
+| DETAIL | M | 8 | 0 |
+
+### DDOBJECT
+
+- Lane: datadict; seed: `dottalkpp/data/datadict`
+- Schema doc: `docs/maintenance/reviews/DDICT_HEAD_REBUILD_2026-12-07/feed/dictionary.md`; data dir: `datadict`
+- Where: `dottalkpp/data/datadict/DDOBJECT.dbf`; audit gaps: none
+- Note: DDICT legacy family (short names): objects; tracked tables with no creating script; read by DDICT and the Workbench; schema doc is the 2026-12-07 rebuild feed (REVIEW status)
+
+| Field | Type | Width | Dec |
+| --- | --- | --- | --- |
+| OBJID | C | 24 | 0 |
+| OBJTYPE | C | 13 | 0 |
+| NAME | C | 10 | 0 |
+| OWNER | C | 16 | 0 |
+| STATUS | C | 24 | 0 |
+| PROFILE | C | 8 | 0 |
+| SRCID | C | 8 | 0 |
+
+### DDPROFILE
+
+- Lane: datadict; seed: `dottalkpp/data/datadict`
+- Schema doc: `docs/maintenance/reviews/DDICT_HEAD_REBUILD_2026-12-07/feed/dictionary.md`; data dir: `datadict`
+- Where: `dottalkpp/data/datadict/DDPROFILE.dbf`; audit gaps: none
+- Note: DDICT legacy family (short names): profiles; tracked tables with no creating script; read by DDICT and the Workbench; schema doc is the 2026-12-07 rebuild feed (REVIEW status)
+
+| Field | Type | Width | Dec |
+| --- | --- | --- | --- |
+| PROFID | C | 16 | 0 |
+| NAME | C | 16 | 0 |
+| VISIBLE | C | 8 | 0 |
+| NOTES | M | 8 | 0 |
+
+### DDREVIEW
+
+- Lane: datadict; seed: `dottalkpp/data/datadict`
+- Schema doc: `docs/maintenance/reviews/DDICT_HEAD_REBUILD_2026-12-07/feed/dictionary.md`; data dir: `datadict`
+- Where: `dottalkpp/data/datadict/DDREVIEW.dbf`; audit gaps: none
+- Note: DDICT legacy family (short names): reviews; tracked tables with no creating script; read by DDICT and the Workbench; schema doc is the 2026-12-07 rebuild feed (REVIEW status)
+
+| Field | Type | Width | Dec |
+| --- | --- | --- | --- |
+| REVID | C | 8 | 0 |
+| RUNID | C | 8 | 0 |
+| SEVERITY | C | 8 | 0 |
+| LANE | C | 8 | 0 |
+| PATH | C | 8 | 0 |
+| ACTION | C | 8 | 0 |
+| DETAIL | M | 8 | 0 |
+
+### DDRUN
+
+- Lane: datadict; seed: `dottalkpp/data/datadict`
+- Schema doc: `docs/maintenance/reviews/DDICT_HEAD_REBUILD_2026-12-07/feed/dictionary.md`; data dir: `datadict`
+- Where: `dottalkpp/data/datadict/DDRUN.dbf`; audit gaps: none
+- Note: DDICT legacy family (short names): runs; tracked tables with no creating script; read by DDICT and the Workbench; schema doc is the 2026-12-07 rebuild feed (REVIEW status)
+
+| Field | Type | Width | Dec |
+| --- | --- | --- | --- |
+| RUNID | C | 31 | 0 |
+| KIND | C | 30 | 0 |
+| STATUS | C | 28 | 0 |
+| CREATEDUTC | C | 25 | 0 |
+| BASEID | C | 16 | 0 |
+| FINGER | C | 64 | 0 |
+| PROFILE | C | 19 | 0 |
+| NOTES | M | 8 | 0 |
+
+### DDSOURCE
+
+- Lane: datadict; seed: `dottalkpp/data/datadict`
+- Schema doc: `docs/maintenance/reviews/DDICT_HEAD_REBUILD_2026-12-07/feed/dictionary.md`; data dir: `datadict`
+- Where: `dottalkpp/data/datadict/DDSOURCE.dbf`; audit gaps: none
+- Note: DDICT legacy family (short names): sources; tracked tables with no creating script; read by DDICT and the Workbench; schema doc is the 2026-12-07 rebuild feed (REVIEW status)
+
+| Field | Type | Width | Dec |
+| --- | --- | --- | --- |
+| SRCID | C | 24 | 0 |
+| PATH | C | 131 | 0 |
+| KIND | C | 26 | 0 |
+| SHA256 | C | 64 | 0 |
+| BYTES | C | 8 | 0 |
+| PROFILE | C | 8 | 0 |
+
+## datadict_x64
+
+### DATA_DICTIONARY_EVIDENCE_RECORDS
+
+- Lane: datadict; seed: `dottalkpp/data/datadict`
+- Schema doc: `docs/maintenance/reviews/DDICT_HEAD_REBUILD_2026-12-07/feed/dictionary.md`; data dir: `datadict`
+- Where: `dottalkpp/data/datadict/DATA_DICTIONARY_EVIDENCE_RECORDS.dbf`; audit gaps: none
+- Note: DDICT x64 long-name family (not a copy of the DD* rows; different records and fields)
+
+| Field | Type | Width | Dec |
+| --- | --- | --- | --- |
+| EVIDENCE_RECORD_ID | C | 64 | 0 |
+| CATALOG_OBJECT_ID | C | 32 | 0 |
+| SOURCE_ARTIFACT_ID | C | 64 | 0 |
+| EVIDENCE_KIND_CODE | C | 64 | 0 |
+| EVIDENCE_CONFIDENCE_CODE | C | 32 | 0 |
+| EVIDENCE_DETAIL_TEXT | M | 8 | 0 |
+
+### DATA_DICTIONARY_GATE_RECORDS
+
+- Lane: datadict; seed: `dottalkpp/data/datadict`
+- Schema doc: `docs/maintenance/reviews/DDICT_HEAD_REBUILD_2026-12-07/feed/dictionary.md`; data dir: `datadict`
+- Where: `dottalkpp/data/datadict/DATA_DICTIONARY_GATE_RECORDS.dbf`; audit gaps: none
+- Note: DDICT x64 long-name family (not a copy of the DD* rows; different records and fields)
+
+| Field | Type | Width | Dec |
+| --- | --- | --- | --- |
+| GATE_RECORD_ID | C | 64 | 0 |
+| RUN_RECORD_ID | C | 64 | 0 |
+| GATE_NAME | C | 128 | 0 |
+| GATE_STATUS_CODE | C | 64 | 0 |
+| GATE_DETAIL_TEXT | M | 8 | 0 |
+
+### DATA_DICTIONARY_OBJECTS
+
+- Lane: datadict; seed: `dottalkpp/data/datadict`
+- Schema doc: `docs/maintenance/reviews/DDICT_HEAD_REBUILD_2026-12-07/feed/dictionary.md`; data dir: `datadict`
+- Where: `dottalkpp/data/datadict/DATA_DICTIONARY_OBJECTS.dbf`; audit gaps: none
+- Note: DDICT x64 long-name family (not a copy of the DD* rows; different records and fields)
+
+| Field | Type | Width | Dec |
+| --- | --- | --- | --- |
+| CATALOG_OBJECT_ID | C | 32 | 0 |
+| CATALOG_OBJECT_TYPE | C | 64 | 0 |
+| CATALOG_OBJECT_NAME | C | 128 | 0 |
+| CATALOG_OWNER_NAME | C | 128 | 0 |
+| CATALOG_STATUS_CODE | C | 64 | 0 |
+| CATALOG_PROFILE_CODE | C | 32 | 0 |
+| SOURCE_ARTIFACT_ID | C | 64 | 0 |
+
+### DATA_DICTIONARY_RELATION_EDGES
+
+- Lane: datadict; seed: `dottalkpp/data/datadict`
+- Schema doc: `docs/maintenance/reviews/DDICT_HEAD_REBUILD_2026-12-07/feed/dictionary.md`; data dir: `datadict`
+- Where: `dottalkpp/data/datadict/DATA_DICTIONARY_RELATION_EDGES.dbf`; audit gaps: none
+- Note: DDICT x64 long-name family (not a copy of the DD* rows; different records and fields)
+
+| Field | Type | Width | Dec |
+| --- | --- | --- | --- |
+| RELATION_EDGE_ID | C | 32 | 0 |
+| RELATION_FROM_OBJECT_ID | C | 32 | 0 |
+| RELATION_TO_OBJECT_ID | C | 32 | 0 |
+| RELATION_EDGE_TYPE | C | 64 | 0 |
+| EVIDENCE_RECORD_ID | C | 64 | 0 |
+
+### DATA_DICTIONARY_RUNS
+
+- Lane: datadict; seed: `dottalkpp/data/datadict`
+- Schema doc: `docs/maintenance/reviews/DDICT_HEAD_REBUILD_2026-12-07/feed/dictionary.md`; data dir: `datadict`
+- Where: `dottalkpp/data/datadict/DATA_DICTIONARY_RUNS.dbf`; audit gaps: none
+- Note: DDICT x64 long-name family (not a copy of the DD* rows; different records and fields)
+
+| Field | Type | Width | Dec |
+| --- | --- | --- | --- |
+| RUN_RECORD_ID | C | 64 | 0 |
+| RUN_KIND_CODE | C | 64 | 0 |
+| RUN_STATUS_CODE | C | 64 | 0 |
+| RUN_PROFILE_CODE | C | 32 | 0 |
+| RUN_DETAIL_TEXT | M | 8 | 0 |
+
+## display
+
+### SYSDISPDOM
+
+- Lane: AIF-201; seed: `src/cli/display_catalog.cpp`
+- Schema doc: `docs/maintenance/lanes/self_describing_objects/SELF_DESCRIBING_OBJECTS_DESCRIBE_SCOPING_V1.md`
+- Where: ``; audit gaps: none
+- Note: per-DATABASE display domains in <db>/schemas; created by DDL CREATE DBF / DDL DISPLAY from a schema JSON "domains" list; supersede chain (ACTIVE/VER_AT/BY_MEMBER)
+
+### SYSDISPFLD
+
+- Lane: AIF-201; seed: `src/cli/display_catalog.cpp`
+- Schema doc: `docs/maintenance/lanes/self_describing_objects/SELF_DESCRIBING_OBJECTS_DESCRIBE_SCOPING_V1.md`
+- Where: ``; audit gaps: none
+- Note: per-DATABASE field display hints in <db>/schemas; created by DDL CREATE DBF / DDL DISPLAY from per-field "display" objects; DESCRIBE reads it
 
 ## identity
 
@@ -913,4 +1418,81 @@ weekly schema audit (PASS.SCHEMA.CHECK, AIF-193) checks that it names every fiel
 | DUEAT | N | 20 | 0 |
 | DONEAT | N | 20 | 0 |
 | ROWVER | N | 20 | 0 |
+
+## rules
+
+### SYSRULE
+
+- Lane: AIF-184; seed: `src/cli/rule_catalog_write.cpp`
+- Schema doc: `docs/datadict/HOUSE_CATALOG_TABLES_V1.md`
+- Where: ``; audit gaps: none
+- Note: per-DATABASE named field rules in <db>/schemas; superseded rows kept ACTIVE=F; carried by MEMO MINIDB
+
+### SYSRULEBIND
+
+- Lane: AIF-184; seed: `src/cli/rule_catalog_write.cpp`
+- Schema doc: `docs/datadict/HOUSE_CATALOG_TABLES_V1.md`
+- Where: ``; audit gaps: none
+- Note: per-DATABASE table.field bindings with value overrides and UNIQUE_FLG; in <db>/schemas beside SYSRULE
+
+## workspace_catalog
+
+### GROUPMEM
+
+- Lane: AIF-160; seed: `src/cli/group_log.cpp`
+- Schema doc: `docs/datadict/HOUSE_CATALOG_TABLES_V1.md`; data dir: `sys`
+- Where: `dottalkpp/data/sys/GROUPMEM.dbf`; audit gaps: none
+- Note: members of each GROUPS row (table path as opened)
+
+| Field | Type | Width | Dec |
+| --- | --- | --- | --- |
+| GRP_KEY | C | 64 | 0 |
+| MEMBER | C | 180 | 0 |
+
+### GROUPS
+
+- Lane: AIF-160; seed: `src/cli/group_log.cpp`
+- Schema doc: `docs/datadict/HOUSE_CATALOG_TABLES_V1.md`; data dir: `sys`
+- Where: `dottalkpp/data/sys/GROUPS.dbf`; audit gaps: none
+- Note: multi-table commit group log: one row per COMMITTED group (presumed abort); never sweep
+
+| Field | Type | Width | Dec |
+| --- | --- | --- | --- |
+| GRP_KEY | C | 64 | 0 |
+| DECIDED_AT | C | 19 | 0 |
+| MEMBERS | N | 4 | 0 |
+| AUTHOR | C | 48 | 0 |
+| HOST | C | 48 | 0 |
+
+### WORKSPACES
+
+- Lane: AIF-078; seed: `src/cli/cmd_workspace.cpp`
+- Schema doc: `docs/datadict/HOUSE_CATALOG_TABLES_V1.md`; data dir: `sys`
+- Where: `dottalkpp/data/sys/WORKSPACES.dbf`; audit gaps: none
+- Note: the workspace catalog (a table of databases): one row per saved workspace version; SNAPSHOT memo holds posture or minidb
+
+| Field | Type | Width | Dec |
+| --- | --- | --- | --- |
+| WS_ID | N | 10 | 0 |
+| WS_NAME | C | 32 | 0 |
+| SCHEMA_NAME | C | 64 | 0 |
+| FLAVOR | C | 8 | 0 |
+| OS_COMPAT | C | 8 | 0 |
+| FMT | C | 12 | 0 |
+| PAYLOAD_SHA | C | 64 | 0 |
+| SIZE_B | N | 12 | 0 |
+| EST_HYD_B | N | 12 | 0 |
+| MAX_AREAS | N | 4 | 0 |
+| DEPTH | N | 2 | 0 |
+| SELF_REF | C | 1 | 0 |
+| PREV_ID | N | 10 | 0 |
+| SUPERSEDED | C | 1 | 0 |
+| SAVED_AT | C | 19 | 0 |
+| AUTHOR | C | 48 | 0 |
+| DBF_ROOT | C | 180 | 0 |
+| IDX_ROOT | C | 180 | 0 |
+| VERIFIED_AT | C | 19 | 0 |
+| SNAPSHOT | M | 16 | 0 |
+| PARENT_ID | N | 10 | 0 |
+| TREE_DEPTH | N | 2 | 0 |
 
