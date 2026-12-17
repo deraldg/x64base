@@ -22,33 +22,59 @@ was cut without a word (measured 2026-12-16: a six-column list showed four).
 Which columns show is the database's call (the stored `hidden` hint), not this
 document's.
 
-Pages:
-  Customers     the customer list
-  Sales orders  order headers; the order's lines underneath (relation)
-  Items         the item master
+Pages (a child grid follows the row clicked in the grid above it, for every
+declared relation on the page -- owner 2026-12-16 "when you click on an order
+it should show the line items of that order ... et al"):
+  Customers     the customer list; their orders; the clicked order's invoices
+  Sales orders  order headers; the order's lines; the order's invoices
+  Items         the item master; the order lines that use the item
   Open orders   view CASCADE_v_Open_Sales_Orders
   AR aging      view CASCADE_v_AR_Aging
 """
-import os, sys
+import os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import uidef
 
-SOURCE = "\n".join([
-    "Alias = cascade_customers",
-    "Table = CASCADE_Customers.dbf",
-    "Alias = cascade_sales_orders",
-    "Table = CASCADE_Sales_Orders.dbf",
-    "Alias = cascade_so_lines",
-    "Table = CASCADE_SO_Lines.dbf",
-    "Alias = cascade_items",
-    "Table = CASCADE_Items.dbf",
-    "Alias = cascade_v_open_sales_orders",
-    "Table = CASCADE_v_Open_Sales_Orders.dbf",
-    "Alias = cascade_v_ar_aging",
-    "Table = CASCADE_v_AR_Aging.dbf",
-    "Relation = cascade_customers -> cascade_sales_orders ON Customer_ID",
-    "Relation = cascade_sales_orders -> cascade_so_lines ON SO_ID",
-])
+HERE = os.path.dirname(os.path.abspath(__file__))
+# Cascade's declared foreign keys. The x64 DDL JSON carries "relations": []
+# for every table (measured 2026-12-16), so the declaration that exists is the
+# original SQLite schema the x64 tables were converted from.
+SCHEMA_SQL = os.path.join(HERE, '..', '..', 'dottalkpp', 'data', 'systems',
+                          'cascade_erp', 'sqlite', 'schema.sql')
+
+TABLES = ['Customers', 'Sales_Orders', 'SO_Lines', 'Items', 'AR_Invoices',
+          'v_Open_Sales_Orders', 'v_AR_Aging']
+
+
+def declared_relations(tables, path=SCHEMA_SQL):
+    """(parent, child, field) for every `Col ... REFERENCES Parent(Col)` in the
+    schema where both tables are in this document and the column has the same
+    name on both sides (the only shape a SOURCE Relation line can say)."""
+    out, child = [], None
+    with open(path, encoding='utf-8') as fh:
+        for line in fh:
+            m = re.match(r'\s*CREATE TABLE\s+(\w+)', line, re.I)
+            if m:
+                child = m.group(1)
+                continue
+            m = re.match(r'\s*(\w+)\s+\w+.*REFERENCES\s+(\w+)\s*\(\s*(\w+)\s*\)', line, re.I)
+            if m and child:
+                col, parent, pcol = m.groups()
+                if (col.lower() == pcol.lower() and parent in tables and child in tables
+                        and parent != child):
+                    out.append((parent, child, col))
+    return out
+
+
+def alias(t):
+    return 'cascade_' + t.lower()
+
+
+SOURCE = "\n".join(sum([["Alias = %s" % alias(t), "Table = CASCADE_%s.dbf" % t]
+                         for t in TABLES], []) +
+                    ["Relation = %s -> %s ON %s" % (alias(p), alias(c), f)
+                     for p, c, f in declared_relations(TABLES)])
+
 
 
 def main(stem):
@@ -78,6 +104,13 @@ def main(stem):
                ('Weight', '1'), ('Fill', '.T.')])
 
     # Sales orders: header grid, then the order's lines through the relation.
+    obj('G12', 'P1', 'grid', 2, binding='cascade_sales_orders.*',
+        pairs=[('Caption', '"Their orders"'), ('RowLimit', '50'), ('Order', '"physical"'), ro,
+               ('Weight', '1'), ('Fill', '.T.')])
+    obj('G13', 'P1', 'grid', 3, binding='cascade_ar_invoices.*',
+        pairs=[('Caption', '"Invoices for the order"'), ('RowLimit', '50'), ('Order', '"physical"'), ro,
+               ('Weight', '1'), ('Fill', '.T.')])
+
     obj('P2', 'PS', 'page', 2, flow='column', pairs=[('Caption', '"Sales orders"')])
     obj('G21', 'P2', 'grid', 1,
         binding='cascade_sales_orders.*',
@@ -89,6 +122,10 @@ def main(stem):
                ('Weight', '1'), ('Fill', '.T.')])
 
     # Items: the item master.
+    obj('G23', 'P2', 'grid', 3, binding='cascade_ar_invoices.*',
+        pairs=[('Caption', '"Invoices for the order"'), ('RowLimit', '50'), ('Order', '"physical"'), ro,
+               ('Weight', '1'), ('Fill', '.T.')])
+
     obj('P3', 'PS', 'page', 3, flow='column', pairs=[('Caption', '"Items"')])
     obj('G31', 'P3', 'grid', 1,
         binding='cascade_items.*',
@@ -96,6 +133,10 @@ def main(stem):
                ('Weight', '1'), ('Fill', '.T.')])
 
     # The two views.
+    obj('G32', 'P3', 'grid', 2, binding='cascade_so_lines.*',
+        pairs=[('Caption', '"Order lines for the item"'), ('RowLimit', '50'), ('Order', '"physical"'), ro,
+               ('Weight', '1'), ('Fill', '.T.')])
+
     obj('P4', 'PS', 'page', 4, flow='column', pairs=[('Caption', '"Open orders"')])
     obj('G41', 'P4', 'grid', 1, binding='cascade_v_open_sales_orders.*',
         pairs=[('Caption', '"Open sales orders"'), ('RowLimit', '100'), ('Order', '"physical"'),
