@@ -1,0 +1,7 @@
+PASS_ID,FIRST_DUE,NOTE
+PASS.MSG.SERVICE,2026-12-21,first: the largest backlog (326 en-US texts missing in the store; concept phase P3)
+PASS.GLOSSARY.SERVICE,2027-01-04,monthly after its first run
+PASS.CONTRACT.SERVICE,2027-01-18,quarterly after its first run
+PASS.SCHEMA.SERVICE,2027-02-01,quarterly after its first run
+PASS.MEMORY,2027-02-15,quarterly after its first run
+PASS.CODE.SURVEY,2027-03-01,quarterly; one subsystem per run in rotation

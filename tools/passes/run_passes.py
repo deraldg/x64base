@@ -24,6 +24,9 @@ docs/maintenance/AIF193_SCHEDULED_MAINTENANCE_PASSES_CONCEPT_V1.md
   record ID ...   append a run row for a job that ran elsewhere (an existing scheduled job,
                   or an agent that did a SERVICE pass)
   status          last verdict per pass and the open findings
+  service-due     the SERVICE calendar: which service pass is due, from the git ledger
+                  (a merged commit carrying a "Pass: <ID>" line) and service_calendar.csv.
+                  Needs no engine, so the weekly Claude service run can use it in the cloud.
 
 The three tables are x64 tables in dottalkpp/data/passes/ (ruling P-a), which
 is gitignored: a run must never dirty a tracked file. SYSPASS is rebuilt from
@@ -70,6 +73,9 @@ DATA_REL = Path("dottalkpp") / "data"
 PASSES_DIR = "passes"                      # under the data root; gitignored
 CATALOG_CSV = HERE / "passes.csv"
 WATCH_CSV = HERE / "watch.csv"
+CALENDAR_CSV = HERE / "service_calendar.csv"
+TRAILER_KEY = "Pass"                        # a service pass commit carries "Pass: PASS.<ID>"
+LEDGER_START = dt.date(2026, 12, 17)        # no service pass ran on a schedule before this date
 SEP = " | "
 
 VERDICTS = ("OK", "REVIEW", "FAIL", "SKIPPED", "MISSED")
@@ -387,10 +393,14 @@ def newest_log_status(pattern: str, regex: str) -> tuple[str | None, str | None,
     return (m.group(1) if m else None), logs[-1], errs
 
 
+WATCH_SEEN: dict = {}       # what the last PASS.WATCH queried; mirror_task_runs() records it
+
+
 def check_watch(now: dt.datetime, tasks: list[dict] | None = None, watch: list[dict] | None = None,
                 log_reader=newest_log_status) -> tuple[str, float, str, list[dict]]:
     watch = watch if watch is not None else read_watch()
     tasks = tasks if tasks is not None else query_tasks([w["TASK"] for w in watch])
+    WATCH_SEEN.update(watch=watch, tasks=tasks, log_reader=log_reader)
     by = {t["Name"]: t for t in tasks}
     finds: list[dict] = []
     ok = 0
@@ -510,6 +520,36 @@ def check_recipes(root: Path, tier: str) -> tuple[str, float, str, list[dict]]:
     return mod.pass_check(root, tier)
 
 
+def check_messages(root: Path) -> tuple[str, float, str, list[dict]]:
+    """PASS.MSG.CHECK: registry vs message store per locale (message_inventory.py drift).
+
+    One finding per drift category, keyed by category, so a backlog that stays the same
+    size is one row seen every week, not hundreds (ruling P-d). Drift is REVIEW, never
+    FAIL: it is a known backlog that PASS.MSG.SERVICE works down."""
+    path = root / "tools" / "fullstack_docs" / "message_inventory.py"
+    spec = importlib.util.spec_from_file_location("message_inventory", path)
+    mod = importlib.util.module_from_spec(spec)
+    sys.path.insert(0, str(path.parent))
+    spec.loader.exec_module(mod)
+    try:
+        d = mod.payload(root, None, True)["drift"]
+    except mod.StoreMissing as e:
+        return "REVIEW", 0.0, f"not measured: {e}", [
+            {"key": "PASS.MSG.CHECK:not-measured", "severity": "REVIEW", "text": f"message store not found: {e}"}]
+    cats = {"missing_in_store": len(d["missing_in_store"]), "store_only": len(d["store_only"]),
+            "stale_text_hash": len(d["stale_text_hash"]),
+            "placeholder_mismatch": len(d["placeholder_mismatch"])}
+    for loc, v in d["locales"].items():
+        cats[f"{loc}:missing_in_store"] = len(v["missing_in_store"])
+        cats[f"{loc}:store_only"] = len(v["store_only"])
+    finds = [{"key": f"PASS.MSG.CHECK:{k}", "severity": "REVIEW", "text": f"message drift {k}: {n}"}
+             for k, n in sorted(cats.items()) if n]
+    untr = ", ".join(f"{loc} {v['untranslated']}" for loc, v in d["locales"].items() if v["untranslated"])
+    summary = (f"registry {d['registry_messages']} messages, store {d['store_messages']}, "
+               f"drift items {d['count']}" + (f"; untranslated {untr}" if untr else ""))
+    return ("REVIEW" if d["count"] else "OK"), float(d["count"]), summary, finds
+
+
 def _upkeep():
     spec = importlib.util.spec_from_file_location("upkeep_audit", HERE / "upkeep_audit.py")
     mod = importlib.util.module_from_spec(spec)
@@ -527,7 +567,170 @@ CHECKS = {
     "PASS.OPENITEMS": lambda root, now: check_open_items(root, now.astimezone().date()),
     "PASS.RECIPES.DAILY": lambda root, now: check_recipes(root, "daily"),
     "PASS.RECIPES.WEEKLY": lambda root, now: check_recipes(root, "weekly"),
+    "PASS.MSG.CHECK": lambda root, now: check_messages(root),
 }
+
+
+# --------------------------------------------------------------------------
+# jobs that run elsewhere: recorded, not run (concept phase P2)
+# --------------------------------------------------------------------------
+def task_runner(p: dict) -> str | None:
+    """'task:<Task Scheduler name>' in RUNNER: the job has its own task (ruling P-c);
+    the runner records what it saw and never runs it a second time."""
+    r = p.get("RUNNER", "")
+    return r[5:] if r.startswith("task:") else None
+
+
+def mirror_task_runs(seen: dict, runs: list[dict], catalog: list[dict]) -> list[dict]:
+    """One SYSPASSRUN row per watched job run not yet recorded, from what PASS.WATCH queried.
+
+    RUN_ID is the pass id + the task's own last-run time, so the same run is never
+    recorded twice however often the runner looks."""
+    have = {r["RUN_ID"] for r in runs}
+    ids = {p["PASS_ID"] for p in catalog if p["STATUS"] == "active"}
+    by = {t["Name"]: t for t in seen.get("tasks") or []}
+    out = []
+    for w in seen.get("watch") or []:
+        pid = w.get("PASS_ID", "")
+        t = by.get(w["TASK"])
+        if pid not in ids or not t or not t.get("Found") or not t.get("LastRun"):
+            continue
+        res = int(t.get("LastResult") or 0)
+        last = dt.datetime.strptime(t["LastRun"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=dt.timezone.utc)
+        if res in (SCHED_RUNNING, SCHED_NEVER_RAN) or last.year < 2001:
+            continue
+        run_id = f"{pid}-{tstamp(last)}"
+        if run_id in have:
+            continue
+        codes = {int(c) for c in w.get("OK_CODES", "0").split(";") if c.strip()}
+        verdict = "OK" if res == 0 else ("REVIEW" if res in codes else "FAIL")
+        summary = f"recorded from Task Scheduler: {w['TASK']} exited {res}"
+        if w.get("LOG_GLOB") and verdict != "FAIL":
+            status, path, _ = (seen.get("log_reader") or newest_log_status)(w["LOG_GLOB"], w["LOG_REGEX"])
+            if status != w.get("LOG_OK"):
+                verdict = "FAIL"
+            summary += f"; newest log {Path(path).name if path else '(none)'} status={status}"
+        out.append({"RUN_ID": run_id, "PASS_ID": pid, "STARTED": tstamp(last), "ENDED": tstamp(last),
+                    "HOST": host_name(), "RUN_BY": f"task:{w['TASK']}"[:40], "VERDICT": verdict,
+                    "N_FIND": "0", "METRIC": f"{res:.2f}", "DETAIL": "", "COMMIT": "", "SUMMARY": summary})
+    return out
+
+
+# --------------------------------------------------------------------------
+# service calendar: git is the ledger for SERVICE passes
+# --------------------------------------------------------------------------
+class LedgerTooShallow(ValueError):
+    pass
+
+
+def read_calendar(path: Path = CALENDAR_CSV) -> dict[str, dt.date]:
+    with path.open(encoding="utf-8", newline="") as fh:
+        return {r["PASS_ID"]: dt.date.fromisoformat(r["FIRST_DUE"]) for r in csv.DictReader(fh)}
+
+
+def git_ledger(root: Path, ref: str = "HEAD") -> dict[str, list[dict]]:
+    """Every commit reachable from ref with a 'Pass: PASS.<ID>' line -> {pass id: [commits]}.
+
+    A service pass ends in a PR that the owner merges (merge commits, ruleset: merge
+    only), so the pass's own commit is on development once it lands. A shallow clone
+    that does not reach LEDGER_START would make every pass look never-run, so it is
+    refused with the fetch that fixes it."""
+    def git(*a):
+        r = subprocess.run(["git", "--no-optional-locks", "-C", str(root), *a], capture_output=True, text=True)
+        if r.returncode != 0:
+            raise ValueError(f"git {' '.join(a)} failed: {r.stderr.strip()[:200]}")
+        return r.stdout
+    if git("rev-parse", "--is-shallow-repository").strip() == "true":
+        oldest = git("log", "--format=%cs", "--max-parents=0", ref).split() or \
+            git("log", "--format=%cs", ref).split()[-1:]
+        if not oldest or dt.date.fromisoformat(min(oldest)) > LEDGER_START:
+            raise LedgerTooShallow(
+                f"shallow clone does not reach {LEDGER_START}; run "
+                f"git fetch --shallow-since={LEDGER_START - dt.timedelta(days=7)} origin development")
+    out: dict[str, list[dict]] = {}
+    fmt = "%H%x1f%cI%x1f%s%x1f%(trailers:key=" + TRAILER_KEY + ",valueonly,separator=%x2c)%x1e"
+    text = git("log", ref, "-E", f"--grep=^{TRAILER_KEY}: PASS\\.", f"--format={fmt}")
+    for rec in text.split("\x1e"):
+        parts = rec.strip("\n").split("\x1f")
+        if len(parts) != 4:
+            continue
+        sha, when, subj, ids = parts
+        for pid in {i.strip() for i in ids.split(",") if i.strip()}:
+            out.setdefault(pid, []).append({"sha": sha, "when": dt.datetime.fromisoformat(when), "subject": subj})
+    return out
+
+
+def service_due(catalog: list[dict], ledger: dict[str, list[dict]], cal: dict[str, dt.date],
+                today: dt.date) -> list[dict]:
+    """One row per active SERVICE pass, soonest due first. Never run: its calendar slot.
+    Run: last landed + its cadence. A pass with no calendar slot is refused, not 'due now':
+    the slot is what keeps six passes from all coming due on the same Monday."""
+    rows = []
+    order = list(cal)
+    for p in catalog:
+        if p["TIER"] != "SERVICE" or p["STATUS"] != "active":
+            continue
+        pid = p["PASS_ID"]
+        if pid not in cal:
+            raise ValueError(f"{pid} is an active SERVICE pass with no row in {CALENDAR_CSV.name}")
+        done = sorted(ledger.get(pid, []), key=lambda c: c["when"])
+        last = done[-1]["when"].astimezone().date() if done else None
+        nd = next_due(p["CADENCE"], last) if last else cal[pid]
+        rows.append({"PASS_ID": pid, "CADENCE": p["CADENCE"], "LAST": last,
+                     "LAST_SHA": done[-1]["sha"][:9] if done else "", "NEXT_DUE": nd,
+                     "DUE": nd is not None and nd <= today})
+    rows.sort(key=lambda r: (r["NEXT_DUE"] or dt.date.max, order.index(r["PASS_ID"])))
+    return rows
+
+
+def pick_service(rows: list[dict], skip: set[str]) -> dict | None:
+    """The weekly Claude service run does at most one pass: the most overdue one not
+    already in an open PR."""
+    return next((r for r in rows if r["DUE"] and r["PASS_ID"] not in skip), None)
+
+
+def ledger_runs(ledger: dict[str, list[dict]], runs: list[dict], catalog: list[dict]) -> list[dict]:
+    """SYSPASSRUN rows for landed service passes not yet recorded, so the run log on
+    Grimwood holds the service passes too, not only the checks."""
+    have = {r["RUN_ID"] for r in runs}
+    ids = {p["PASS_ID"] for p in catalog if p["TIER"] == "SERVICE"}
+    out = []
+    for pid, commits in sorted(ledger.items()):
+        if pid not in ids:
+            continue
+        for c in commits:
+            run_id = f"{pid}-{tstamp(c['when'])}"
+            if run_id in have:
+                continue
+            have.add(run_id)
+            out.append({"RUN_ID": run_id, "PASS_ID": pid, "STARTED": tstamp(c["when"]),
+                        "ENDED": tstamp(c["when"]), "HOST": host_name(), "RUN_BY": "pr",
+                        "VERDICT": "OK", "N_FIND": "0", "METRIC": "0.00", "DETAIL": "",
+                        "COMMIT": c["sha"][:9], "SUMMARY": c["subject"]})
+    return out
+
+
+def cmd_service_due(root: Path, catalog: list[dict], args, today: dt.date) -> int:
+    try:
+        ledger = git_ledger(root, args.ref)
+    except LedgerTooShallow as e:
+        print(f"passes: ERROR -- {e}")
+        return 2
+    rows = service_due(catalog, ledger, read_calendar(), today)
+    if args.pick:
+        r = pick_service(rows, set(args.skip or []))
+        print(r["PASS_ID"] if r else "none")
+        return 0
+    if args.json:
+        print(json.dumps([{**r, "LAST": str(r["LAST"] or ""), "NEXT_DUE": str(r["NEXT_DUE"] or "")}
+                          for r in rows], indent=1))
+        return 0
+    print(f"passes: {len(rows)} scheduled service pass(es) as of {today} (ledger: {args.ref})")
+    for r in rows:
+        lv = f"{r['LAST']} {r['LAST_SHA']}" if r["LAST"] else "never run"
+        print(f"  {'DUE ' if r['DUE'] else '    '}{r['PASS_ID']:<24} {r['CADENCE']:<10} "
+              f"last {lv:<22} next {r['NEXT_DUE']}")
+    return 0
 
 
 # --------------------------------------------------------------------------
@@ -648,8 +851,19 @@ def cmd_due(store: Store, catalog: list[dict], today: dt.date) -> int:
         last = r["LAST"]
         lv = f"{last['VERDICT']} {last['STARTED']}" if last else "never run"
         nd = "now" if r["NEXT_DUE"] == dt.date.min else (r["NEXT_DUE"] or "on trigger")
+        if r["TIER"] == "SERVICE":
+            continue                     # listed below, from the git ledger
         print(f"  {'DUE ' if r['DUE'] else '    '}{r['PASS_ID']:<24} {r['TIER']:<8} {r['CADENCE']:<12} "
               f"last {lv:<26} next {nd}")
+    try:
+        srows = service_due(catalog, git_ledger(store.root), read_calendar(), today)
+        print(f"passes: {len(srows)} scheduled service pass(es) (weekly Claude service run picks one)")
+        for r in srows:
+            lv = f"{r['LAST']} {r['LAST_SHA']}" if r["LAST"] else "never run"
+            print(f"  {'DUE ' if r['DUE'] else '    '}{r['PASS_ID']:<24} SERVICE  {r['CADENCE']:<12} "
+                  f"last {lv:<26} next {r['NEXT_DUE']}")
+    except ValueError as e:
+        print(f"passes: service calendar not read -- {e}")
     return 0
 
 
@@ -690,12 +904,16 @@ def cmd_run(store: Store, catalog: list[dict], args) -> int:
     if args.due:
         runs = store.read("SYSPASSRUN", SYSPASSRUN)
         ids = [r["PASS_ID"] for r in due_table(catalog, runs, now.astimezone().date())
-               if r["DUE"] and r["TIER"] == "CHECK"]
+               if r["DUE"] and r["TIER"] == "CHECK" and not task_runner(by_id[r["PASS_ID"]])]
     else:
         ids = args.ids
     if not ids:
         print("passes: nothing due")
         return 0
+    task_ids = [i for i in ids if i in by_id and task_runner(by_id[i])]
+    if task_ids:
+        print(f"passes: {task_ids} run as their own scheduled task; PASS.WATCH records them")
+        ids = [i for i in ids if i not in task_ids]
     unknown = [i for i in ids if i not in by_id]
     if unknown:
         print(f"passes: unknown pass(es) {unknown}")
@@ -738,6 +956,16 @@ def cmd_run(store: Store, catalog: list[dict], args) -> int:
             print(f"    [{f['severity']}] {f['text']}")
         for line in notify(root, pid, [r for r in fresh if r["SEVERITY"] == "FAIL"], args):
             print(f"    {line}")
+    if args.due or "PASS.WATCH" in ids:
+        known = runs if args.due else store.read("SYSPASSRUN", SYSPASSRUN)
+        extra = mirror_task_runs(WATCH_SEEN, known + run_rows, catalog) if "PASS.WATCH" in ids else []
+        try:
+            extra += ledger_runs(git_ledger(root), known + run_rows + extra, catalog)
+        except ValueError as e:          # the service ledger is a record, not a check
+            print(f"passes: service ledger not read -- {e}")
+        for r in extra:
+            print(f"passes: recorded {r['RUN_ID']} {r['VERDICT']} -- {r['SUMMARY'][:120]}")
+        run_rows += extra
     if args.dry_run:
         print("passes: DRY RUN -- nothing written")
         return EXIT[rank]
@@ -792,6 +1020,11 @@ def main(argv=None) -> int:
     r.add_argument("--bbs-member", default="member.svc.passes")
     r.add_argument("--bbs-board", default="board.notice")
     r.add_argument("--dry-run", action="store_true", help="run the checks; append no run row, keep findings as they were, send nothing")
+    sd = sub.add_parser("service-due", help="the SERVICE calendar from the git ledger (no engine needed)")
+    sd.add_argument("--ref", default="HEAD", help="where to read the ledger, e.g. origin/development")
+    sd.add_argument("--pick", action="store_true", help="print only the one pass to do now, or 'none'")
+    sd.add_argument("--skip", nargs="*", help="pass ids already in an open PR")
+    sd.add_argument("--json", action="store_true")
     rec = sub.add_parser("record")
     rec.add_argument("pass_id")
     rec.add_argument("--verdict", required=True, choices=VERDICTS)
@@ -803,6 +1036,12 @@ def main(argv=None) -> int:
     rec.add_argument("--seconds", type=int, default=0, help="how long the run took")
     a = ap.parse_args(argv)
     root = a.root.resolve()
+    if a.cmd == "service-due":          # read-only, no engine, no lock: runs in a cloud clone
+        try:
+            return cmd_service_due(root, read_catalog(), a, dt.date.today())
+        except (OSError, ValueError) as exc:
+            print(f"passes: ERROR -- {exc}")
+            return 2
     exe = Path(a.exe) if Path(a.exe).is_absolute() else root / a.exe
     store = Store(root, exe)
     if a.cmd in ("run", "record") and not getattr(a, "dry_run", False):

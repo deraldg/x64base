@@ -328,8 +328,9 @@ lands.
   living tree and the machine on a calendar. They can share scripts.
 - Not a replacement for the pre-push gate. The gate stops a bad commit; a pass
   notices slow drift no single commit causes.
-- Not an AI scheduler. A service pass being due is information. Nothing wakes an
-  agent; the agent sees the due list when it starts, as it reads `board.worklog`.
+- ~~Not an AI scheduler.~~ Changed by the owner 2026-12-17 (section 19): a weekly
+  Claude service run now starts the one most overdue service pass. Checks stay
+  AI-optional: nothing a CHECK does depends on an agent being awake.
 
 ## 11. Rollout
 
@@ -676,3 +677,38 @@ The thresholds are `name=N` words in each pass's `ENTRY` column of `passes.csv`,
 change is a one-line catalog PR. Tests: `tools/passes/tests/test_upkeep_audit.py`.
 First live run (Linux cloud clone, 2026-12-16): `PASS.WORKTREE` found 5 report files whose
 only change was line endings, all "safe to clear"; `PASS.PRQUEUE` 2 open PRs, no findings.
+
+## 19. The passes on a schedule (owner, 2026-12-17)
+
+Asked: "we need to put our passes on a schedule". Measured first, on Grimwood
+(dev 9bade30c1): the `x64base Pass Runner` task was registered 2026-12-16 (daily
+07:15 PT) and had not fired yet; all 7 `SYSPASSRUN` rows were hand runs; 10 passes
+were active, all CHECKs; no SERVICE pass had ever run, because nothing started one
+(section 10), and phase P2 (existing jobs record a run row) was never built.
+
+Owner ruling 2026-12-17 (decision card, option 1 of 3): **a weekly Claude run picks
+one due service pass.** The alternatives were "the runner announces, the owner says
+go" and "keep as today". The owner still merges every PR.
+
+What this phase does:
+
+| Piece | What |
+| --- | --- |
+| `service_calendar.csv` | one first-due Monday per SERVICE pass, two weeks apart, so six passes never come due together. After its first run a pass moves by its own cadence |
+| the service ledger | **git is the ledger.** A service pass's commit carries a `Pass: PASS.<ID>` line; once its PR is merged into `development` the pass counts as done. It works from a cloud clone, where the gitignored `SYSPASSRUN` does not exist |
+| `run_passes.py service-due [--pick] [--skip IDS] [--ref R]` | the calendar from the ledger; needs no engine. `--pick` prints the one most overdue pass not already in an open PR, or `none`. A shallow clone that does not reach 2026-12-17 is refused with the fetch that fixes it |
+| weekly Claude service run | a Claude scheduled task, Mondays (not in the 06:00-09:00 PT busy window). It runs `--pick`, does that one pass as its catalog row says, and opens a PR to `development` whose commit carries the `Pass:` line. Nothing due = it stops and says so |
+| `run --due` on Grimwood | records each landed service pass as a `SYSPASSRUN` row (`RUN_BY pr`, the commit), so the run log holds both tiers |
+| phase P2, recorded not re-run | `watch.csv` gained a `PASS_ID` column. When `PASS.WATCH` queries Task Scheduler it also records each new run of a watched job as that pass's run row (`RUN_BY task:<name>`; exit 0 OK, another good code REVIEW, else FAIL; the backup's log line too). New catalog rows `PASS.REPORTS.DAILY`, `PASS.BACKUP.NIGHTLY`, `PASS.BBS.BRIDGE`; `PASS.CONTRACT.CHECK` is now active as the weekly audit task's record. A `task:` RUNNER is never run by the runner (ruling P-c, one clock per job) |
+| `PASS.MSG.CHECK` | active, weekly Mondays: `message_inventory.py` drift as one finding per drift category (REVIEW, never FAIL: it is the backlog `PASS.MSG.SERVICE` works down) |
+
+Active service passes: `PASS.MSG.SERVICE` (first slot 2026-12-21), `PASS.GLOSSARY.SERVICE`
+(monthly), `PASS.CONTRACT.SERVICE`, `PASS.SCHEMA.SERVICE`, `PASS.MEMORY`, `PASS.CODE.SURVEY`
+(quarterly). Not yet: `PASS.BACKUP.RESTORE` needs a script on Grimwood and the owner, and
+`PASS.REGRESSION` runs the curated suite over the live work data, which needs its own
+scratch-data design first. Both stay `proposed`, with the eight CHECKs that have no script,
+for P4 (one pass per PR).
+
+Tests: `tools/passes/tests/test_run_passes.py` class `Schedule` (calendar slots, the git
+ledger, the pick, the task mirror) and the catalog test (every active SERVICE pass has a
+slot; every `task:` pass is watched).

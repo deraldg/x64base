@@ -16,12 +16,13 @@ P1 build record: `docs/maintenance/AIF193_SCHEDULED_MAINTENANCE_PASSES_CONCEPT_V
 | --- | --- |
 | `passes.csv` | the catalog, source of the x64 table `SYSPASS`. Adding a pass is a row here and a PR. Only `active` rows run |
 | `watch.csv` | what `PASS.WATCH` watches on Grimwood (scheduled tasks, the BBS daemon, the backup log) |
-| `run_passes.py` | the runner: `seed`, `due`, `run`, `record`, `status` |
+| `run_passes.py` | the runner: `seed`, `due`, `run`, `record`, `status`, `service-due` |
 | `glossary_audit.py` | PASS.GLOSSARY.CHECK: glossary terms parse, reach a home, carry a credit line; product glossary consistent; public index in sync; new coined terms. `--push` is the full-stack doc push step (after the manual, before the website) |
 | `glossary_coverage.py` | G8 of the glossary pass: every identifier family, recall trigger, recurring coined phrase and curated abbreviation the house uses has a glossary entry; decisions in `labtalk/registries/glossary_coverage.csv`; `--candidates` lists the harvest |
 | `schema_audit.py` | PASS.SCHEMA.CHECK: every dogfood table registered, seeded and documented field by field; `--suggest`, `--write-catalog` |
 | `upkeep_audit.py` | PASS.PRQUEUE (PR queue: conflicts, red checks, stale or draft PRs, out-of-order merges; records the `SYSQ*` ledger, QUEUE `pr`, daily), PASS.DEVQUEUE (dev queue, AIF-208: lint, broken dependencies, DOING with no PR, rulings waiting; records the `SYSQ*` ledger daily) and PASS.WORKTREE (uncommitted edits in the checkout: safe to clear, stale, hook files). Thresholds are `name=N` words in `passes.csv` ENTRY |
 | (`tools/recipes/run_recipe.py`) | PASS.RECIPES.DAILY and PASS.RECIPES.WEEKLY: the benchmark recipe book cooks its daily or weekly tier (`pass_check`); a wrong answer is FAIL, slower than the band is REVIEW |
+| `service_calendar.csv` | the first-due Monday of each SERVICE pass, two weeks apart; after its first run a pass moves by its cadence |
 | `register_pass_runner.ps1` | registers the daily `x64base Pass Runner` task (owner, once per machine) |
 | `tests/test_run_passes.py` | unit tests plus an engine round trip when a binary is present |
 
@@ -59,3 +60,35 @@ $py12 = Join-Path (git rev-parse --show-toplevel) '.venv312\Scripts\python.exe'
 ```
 
 Exit codes: 0 all OK, 3 a REVIEW, 4 a FAIL, 2 the runner failed.
+
+## The schedule (2026-12-17)
+
+- **Checks** run in the daily `x64base Pass Runner` task (07:15 PT), each on its own
+  cadence (`daily`, `weekly:mon`, ...).
+- **Jobs with their own task** (`RUNNER task:<name>`: daily reports, the weekly contract
+  audit, the backup, the Copilot bridge) are not run again. `PASS.WATCH` records each new
+  run of theirs as a run row.
+- **Service passes** are started by the weekly Claude service run (Mondays). Git is their
+  ledger: the pass's commit carries a `Pass: PASS.<ID>` line, and it counts as done once
+  merged into `development`.
+
+The weekly Claude service run, step by step (an agent with no context can follow this):
+
+```bash
+git fetch --shallow-since=2026-12-10 origin development
+python3 tools/passes/run_passes.py service-due --ref origin/development
+python3 tools/passes/run_passes.py service-due --ref origin/development --pick --skip <ids already in an open PR>
+```
+
+1. Open PRs whose body has a `Pass: PASS.<ID>` line are "already in an open PR": pass those
+   ids to `--skip`. `none` = stop and report that nothing is due.
+2. Otherwise do that ONE pass as its `passes.csv` row says (TITLE, READS, LANDS), on a branch
+   `claude/pass-<id>-<yyyymmdd>` from `development`, within the house rules (`CLAUDE.md`).
+3. Every commit message of the pass ends with the line `Pass: PASS.<ID>`; the PR body
+   repeats it. The owner merges; the next run of the calendar sees it.
+
+```powershell
+cd D:\code\ccode
+$py12 = Join-Path (git rev-parse --show-toplevel) '.venv312\Scripts\python.exe'
+& $py12 .\tools\passes\run_passes.py service-due --ref origin/development
+```
