@@ -25,8 +25,12 @@ Entry points, from the data root (`datarun.ps1` cwd):
     DOTSCRIPT systems/cascade_erp/scripts/cascade_erp_display.dts  && captions + formats (DESCRIBE, GUI, ODBC labels)
 
 Sample app (GUI rough-out, 2026-12-16): `gui/uidef/author_cascade.py` writes the
-UIDEF document CASCADEAPP (one form, five read-only tabs: Customers, Sales orders
-with their lines, Items, Open orders view, AR aging view). Headers, alignment,
+UIDEF document CASCADEAPP. Since phase 1 "Reach" (2026-12-17) it shows all 43
+Cascade objects: one page per module (Sales and receivables, Purchasing and
+payables, Inventory, Production, Quality, People, Finance) plus Reports (the 9
+views), each module with a tab per master table and the master's children as tabs
+below it; a child follows the master row you click (36 same-name relations).
+Headers, alignment,
 widths and number formats come from DESCRIBE over the stored captions above, so
 run the display script first. Build and run (any platform with wxWidgets):
 

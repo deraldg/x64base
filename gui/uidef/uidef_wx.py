@@ -426,8 +426,9 @@ def generate(path, title=None, dispatch=False, stream=False, edit=False):
                     # it should show the line items of that order ... et al").
                     # Driven by the document's SOURCE relations, never wired per
                     # screen: every relation whose parent and child both have a
-                    # bound grid ON THE SAME PAGE makes the child grid follow the
-                    # parent row the user clicks.
+                    # bound grid ON THE SAME PAGE (or on a page nested under the
+                    # parent grid's page) makes the child grid follow the parent
+                    # row the user clicks.
                     # A child grid follows ONE parent: the nearest grid ABOVE it
                     # on the page whose table is a declared parent of the child's.
                     # So customer -> orders -> invoices chains, and a grid never
@@ -437,7 +438,10 @@ def generate(path, title=None, dispatch=False, stream=False, edit=False):
                         _ci = grid_info[_co]
                         for _po in reversed(_order[:_order.index(_co)]):
                             _pi = grid_info[_po]
-                            if _pi[5] != _ci[5]:
+                            _ppg = _pi[5][0] if _pi[5] else ''
+                            _nest = (_ppg in _ci[5] and
+                                     (rec[_ppg]['KIND'] or '').strip().lower() == 'page')
+                            if not _ppg or not (_ci[5] and _ci[5][0] == _ppg or _nest):
                                 continue
                             _on = next((e for a_, c_, e in src_rels
                                         if e and a_.upper() == _pi[3] and c_.upper() == _ci[3]), '')
@@ -624,13 +628,17 @@ def generate(path, title=None, dispatch=False, stream=False, edit=False):
                         body.append('%sif (shell_engine()) shell_engine()->selectArea(0);' % ind)
                     stream_vars.append((oid, sv))
                     if drive >= 0:
-                        _pg, _cur = '', (r['PARENT'] or '').strip()
+                        # Every page (and the form) above the grid, nearest
+                        # first. Drill scope is ANCESTRY, not equality: a child
+                        # grid on a sub-tab under the master's page still
+                        # follows it (Cascade Reach, 2026-12-17: children as
+                        # tabs below the master), while sibling pages stay apart.
+                        _pg, _cur = [], (r['PARENT'] or '').strip()
                         while _cur in rec:
                             if (rec[_cur]['KIND'] or '').strip().lower() in ('page', 'form'):
-                                _pg = _cur
-                                break
+                                _pg.append(_cur)
                             _cur = (rec[_cur]['PARENT'] or '').strip()
-                        grid_info[oid] = (v, sv, drive, lead.upper(), nrows, _pg)
+                        grid_info[oid] = (v, sv, drive, lead.upper(), nrows, tuple(_pg))
                         if _mf_edit(kind, b, pr):
                             if edit:
                                 edit_grids[oid] = (v, sv, drive, lead.upper(), nrows)

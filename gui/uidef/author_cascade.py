@@ -1,17 +1,21 @@
 #!/usr/bin/env python3
-"""Author CASCADEAPP: a rough-out sales app over Cascade ERP. AIF-120 + AIF-201.
+"""Author CASCADEAPP: the Cascade ERP sample app. AIF-120 + AIF-201.
 
 Owner 2026-12-16: "can we rough out a sample app over our db?" ... "rough it out
 over cascade erp" ... captions "on Cascade itself" ... "and the views".
+Phase 1 "Reach" (spec "Cascade sample app: full spec outline", ruled 2026-12-17):
+every Cascade table and view on screen, read-only except the grids that were
+already editable.
 
 The document describes WHAT the app shows, in the UIDEF vocabulary the house
 already has (contract AIF120_DESIGN_TABLE_CONTRACT_V1.md): one form, a pageset of
-five pages, each page a data frame (grid / detail / tree / statusbar) bound to
-Cascade tables and views through the DOC record's SOURCE. Nothing here says
-how wide a column is or what it is called: captions, formats and widths are the
-DATABASE's, stored by systems/cascade_erp/scripts/cascade_erp_display.dts and
-read through DESCRIBE (AIF-201). Read-only, except the Customers grid
-(editable through the Workbench staged-edit path, root build only).
+eight pages (seven modules plus Reports), each holding a pageset of tabs; a tab
+is a master grid with its children as tabs below it, bound to Cascade tables and
+views through the DOC record's SOURCE. Nothing here says how wide a column is or
+what it is called: captions, formats and widths are the DATABASE's, stored by
+systems/cascade_erp/scripts/cascade_erp_display.dts and read through DESCRIBE
+(AIF-201). The Customers, Sales orders and Items masters are editable through
+the Workbench staged-edit path (root build, --edit).
 
 Aliases are the table names: the sample host opens each area under its file's
 name, so a relation between short aliases ("customers -> orders") found no open
@@ -21,16 +25,12 @@ Every grid binds `alias.*`: BINDING is C(64) in the design table (contract
 section 3), and a column list of Cascade's long field names passes 64 bytes and
 was cut without a word (measured 2026-12-16: a six-column list showed four).
 Which columns show is the database's call (the stored `hidden` hint), not this
-document's.
+document's. The longest `alias.*` here is 29 bytes (measured 2026-12-17).
 
-Pages (a child grid follows the row clicked in the grid above it, for every
-declared relation on the page -- owner 2026-12-16 "when you click on an order
-it should show the line items of that order ... et al"):
-  Customers     the customer list; their orders; the clicked order's invoices
-  Sales orders  order headers; the order's lines; the order's invoices
-  Items         the item master; the order lines that use the item
-  Open orders   view CASCADE_v_Open_Sales_Orders
-  AR aging      view CASCADE_v_AR_Aging
+Drill-down (owner 2026-12-16 "when you click on an order it should show the line
+items of that order ... et al"): every child follows the master's clicked row
+through a declared same-name relation; check_reach() refuses a layout with a
+table on no tab or a child its master does not declare.
 """
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -45,8 +45,65 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 META_DIR = os.path.join(HERE, '..', '..', 'dottalkpp', 'data', 'systems',
                         'cascade_erp', 'meta')
 
-TABLES = ['Customers', 'Sales_Orders', 'SO_Lines', 'Items', 'AR_Invoices',
-          'v_Open_Sales_Orders', 'v_AR_Aging']
+# Phase 1 "Reach" (spec "Cascade sample app: full spec outline", owner rulings
+# 2026-12-17: keep our 7 modules, Reach first). One top-level page per module,
+# one sub-tab per master; each tab is (master, [children]), the children
+# as tabs below the master, each following the master's clicked row. Every link below is
+# a declared same-name relation (48 of the 58 in Cascade's schemas); the other
+# 10 (different field names, self-relations) are phase 2.
+MODULES = [
+    ('Sales and receivables', [
+        ('Customers', ['Sales_Orders', 'Price_Lists', 'AR_Invoices']),
+        ('Sales_Orders', ['SO_Lines', 'Shipments', 'AR_Invoices', 'Work_Orders']),
+        ('Shipments', ['Shipment_Lines']),
+        ('AR_Invoices', ['AR_Payments']),
+    ]),
+    ('Purchasing and payables', [
+        ('Vendors', ['Vendor_Items', 'Purchase_Orders', 'AP_Invoices']),
+        ('Purchase_Orders', ['PO_Lines', 'Receiving', 'AP_Invoices']),
+        ('AP_Invoices', ['AP_Payments']),
+    ]),
+    ('Inventory', [
+        ('Items', ['Stock_Levels', 'Inventory_Movements', 'SO_Lines', 'PO_Lines',
+                   'Vendor_Items']),
+        ('Warehouses', ['Stock_Levels', 'Inventory_Movements']),
+    ]),
+    ('Production', [
+        ('BOM_Headers', ['BOM_Details', 'Work_Orders']),
+        ('Work_Centers', ['Routings', 'WO_Operations', 'Time_Cards']),
+        ('Work_Orders', ['WO_Materials', 'WO_Operations', 'Time_Cards']),
+    ]),
+    ('Quality', [
+        ('Quality_Tests', ['Quality_Results']),
+    ]),
+    ('People', [
+        ('Departments', ['Employees']),
+        ('Employees', ['Payroll_Runs', 'Time_Cards']),
+    ]),
+    ('Finance', [
+        ('GL_Accounts', ['GL_Journal']),
+    ]),
+]
+REPORTS = ['v_Open_Sales_Orders', 'v_AR_Aging', 'v_AP_Aging', 'v_Available_Stock',
+           'v_Reorder_Alert', 'v_Three_Way_Match', 'v_Trial_Balance',
+           'v_Work_Order_Status', 'v_BOM_Explosion']
+# The grids that were editable before phase 1 stay editable (module, master).
+EDITABLE = {('Sales and receivables', 'Customers'),
+            ('Sales and receivables', 'Sales_Orders'),
+            ('Inventory', 'Items')}
+
+
+def _all_tables():
+    seen = []
+    for _m, tabs in MODULES:
+        for master, children in tabs:
+            for t in [master] + list(children):
+                if t not in seen:
+                    seen.append(t)
+    return seen
+
+
+TABLES = _all_tables() + REPORTS
 
 
 def declared_relations(tables, meta_dir=META_DIR):
@@ -79,10 +136,40 @@ SOURCE = "\n".join(sum([["Alias = %s" % alias(t), "Table = CASCADE_%s.dbf" % t]
 
 
 
+def caption(t):
+    """Readable name for a tab or grid title: Sales_Orders -> Sales orders,
+    v_AR_Aging -> AR aging. Field captions stay the database's (DESCRIBE)."""
+    words = t[2:].split('_') if t.startswith('v_') else t.split('_')
+    out = [words[0]] + [w if w.isupper() else w.lower() for w in words[1:]]
+    return ' '.join(out)
+
+
+def check_reach(rels):
+    """Phase 1 promise: every Cascade table is on a tab, and every grid below a
+    master has a declared same-name parent above it on that tab. Refuse to
+    write a document that would show an unlinked (unfiltered) child grid."""
+    import glob
+    have = set(_all_tables())
+    want = {os.path.basename(f)[len('CASCADE_'):-len('.schema.copy.json')]
+            for f in glob.glob(os.path.join(META_DIR, 'CASCADE_*.schema.copy.json'))}
+    missing = sorted(t for t in want - have if not t.startswith('v_'))
+    if missing:
+        raise SystemExit('REFUSED: tables on no tab: %s' % ', '.join(missing))
+    parents = {(p, c) for p, c, _f in rels}
+    for mod, tabs in MODULES:
+        for master, children in tabs:
+            for c in children:
+                if (master, c) not in parents:
+                    raise SystemExit('REFUSED: %s / %s: %s is not a declared same-name '
+                                     'child of %s' % (mod, master, c, master))
+
+
 def main(stem):
+    rels = declared_relations(TABLES)
+    check_reach(rels)
     out = [{'RECKIND': 'DOC', 'OBJID': 'DOC', 'PROVENANCE': 'authored',
             'SOURCE': SOURCE,
-            'PROPS': uidef.props([('SourceFile', '"CASCADE SALES APP"')])}]
+            'PROPS': uidef.props([('SourceFile', '"CASCADE ERP APP"')])}]
 
     def obj(oid, parent, kind, ordinal, flow='', binding='', pairs=(), origin=()):
         out.append({'RECKIND': 'OBJ', 'OBJID': oid, 'PARENT': parent, 'KIND': kind,
@@ -91,69 +178,48 @@ def main(stem):
         if origin:
             out[-1]['ORIGIN'] = uidef.props(list(origin))
 
-    ro = ('ReadOnly', '.T.')
+    def grid(oid, parent, ordinal, table, title, rows, weight, editable=False):
+        obj(oid, parent, 'grid', ordinal, binding='%s.*' % alias(table),
+            pairs=[('Caption', '"%s"' % title), ('RowLimit', str(rows)),
+                   ('Order', '"physical"'),
+                   ('ReadOnly', '.F.' if editable else '.T.'),
+                   ('Weight', str(weight)), ('Fill', '.T.')])
+
     obj('F1', '', 'form', 1, flow='column',
-        pairs=[('Caption', '"Cascade Precision Mfg -- Sales"')],
-        origin=[('ORIGIN_WIDTH', '1180'), ('ORIGIN_HEIGHT', '680'), ('ORIGIN_SCALE', 'px')])
+        pairs=[('Caption', '"Cascade Precision Mfg"')],
+        origin=[('ORIGIN_WIDTH', '1280'), ('ORIGIN_HEIGHT', '760'), ('ORIGIN_SCALE', 'px')])
     obj('PS', 'F1', 'pageset', 1, pairs=[('Weight', '1'), ('Fill', '.T.')])
 
-    # Customers: the list. (A one-record `detail` is a placeholder in the stream
-    # generator today, so the rough-out leaves it out.)
-    obj('P1', 'PS', 'page', 1, flow='column', pairs=[('Caption', '"Customers"')])
-    # Editable (owner go 2026-12-16; Orders and Items too, "keep going"
-    # 2026-12-16): one table shown whole, so the generator's --edit mode wires
-    # the Workbench staged-edit path. Without --edit it stays read-only and
-    # says so.
-    obj('G11', 'P1', 'grid', 1,
-        binding='cascade_customers.*',
-        pairs=[('Caption', '"Customers"'), ('RowLimit', '50'), ('Order', '"physical"'),
-               ('ReadOnly', '.F.'),
-               ('Weight', '1'), ('Fill', '.T.')])
+    for m, (mod, tabs) in enumerate(MODULES, 1):
+        mp = 'M%d' % m
+        obj(mp, 'PS', 'page', m, flow='column', pairs=[('Caption', '"%s"' % mod)])
+        obj(mp + 'S', mp, 'pageset', 1, pairs=[('Weight', '1'), ('Fill', '.T.')])
+        for t, tab in enumerate(tabs, 1):
+            master, children = tab
+            title = caption(master)
+            tp = '%sT%d' % (mp, t)
+            obj(tp, mp + 'S', 'page', t, flow='column', pairs=[('Caption', '"%s"' % title)])
+            grid(tp + 'G0', tp, 1, master, caption(master), 100, 3,
+                 editable=(mod, master) in EDITABLE)
+            # Children as tabs below the master (a wxListCtrl sizes to its
+            # columns, so three side by side overlapped -- measured 2026-12-17).
+            # The generator's drill scope is page ancestry, so a child on a
+            # sub-tab still follows the master's clicked row.
+            if children:
+                obj(tp + 'C', tp, 'pageset', 2, pairs=[('Weight', '2'), ('Fill', '.T.')])
+                for k, c in enumerate(children, 1):
+                    cp = '%sC%d' % (tp, k)
+                    obj(cp, tp + 'C', 'page', k, flow='column',
+                        pairs=[('Caption', '"%s"' % caption(c))])
+                    grid('%sG%d' % (tp, k), cp, 1, c, caption(c), 50, 1)
 
-    # Sales orders: header grid, then the order's lines through the relation.
-    obj('G12', 'P1', 'grid', 2, binding='cascade_sales_orders.*',
-        pairs=[('Caption', '"Their orders"'), ('RowLimit', '50'), ('Order', '"physical"'), ro,
-               ('Weight', '1'), ('Fill', '.T.')])
-    obj('G13', 'P1', 'grid', 3, binding='cascade_ar_invoices.*',
-        pairs=[('Caption', '"Invoices for the order"'), ('RowLimit', '50'), ('Order', '"physical"'), ro,
-               ('Weight', '1'), ('Fill', '.T.')])
-
-    obj('P2', 'PS', 'page', 2, flow='column', pairs=[('Caption', '"Sales orders"')])
-    obj('G21', 'P2', 'grid', 1,
-        binding='cascade_sales_orders.*',
-        pairs=[('Caption', '"Orders"'), ('RowLimit', '50'), ('Order', '"physical"'),
-               ('ReadOnly', '.F.'),
-               ('Weight', '1'), ('Fill', '.T.')])
-    obj('G22', 'P2', 'grid', 2,
-        binding='cascade_so_lines.*',
-        pairs=[('Caption', '"Order lines"'), ('RowLimit', '50'), ('Order', '"physical"'), ro,
-               ('Weight', '1'), ('Fill', '.T.')])
-
-    obj('G23', 'P2', 'grid', 3, binding='cascade_ar_invoices.*',
-        pairs=[('Caption', '"Invoices for the order"'), ('RowLimit', '50'), ('Order', '"physical"'), ro,
-               ('Weight', '1'), ('Fill', '.T.')])
-
-    # Items: the item master.
-    obj('P3', 'PS', 'page', 3, flow='column', pairs=[('Caption', '"Items"')])
-    obj('G31', 'P3', 'grid', 1,
-        binding='cascade_items.*',
-        pairs=[('Caption', '"Items"'), ('RowLimit', '100'), ('Order', '"physical"'),
-               ('ReadOnly', '.F.'),
-               ('Weight', '1'), ('Fill', '.T.')])
-
-    # The two views.
-    obj('G32', 'P3', 'grid', 2, binding='cascade_so_lines.*',
-        pairs=[('Caption', '"Order lines for the item"'), ('RowLimit', '50'), ('Order', '"physical"'), ro,
-               ('Weight', '1'), ('Fill', '.T.')])
-
-    obj('P4', 'PS', 'page', 4, flow='column', pairs=[('Caption', '"Open orders"')])
-    obj('G41', 'P4', 'grid', 1, binding='cascade_v_open_sales_orders.*',
-        pairs=[('Caption', '"Open sales orders"'), ('RowLimit', '100'), ('Order', '"physical"'),
-               ro, ('Weight', '1'), ('Fill', '.T.')])
-    obj('P5', 'PS', 'page', 5, flow='column', pairs=[('Caption', '"AR aging"')])
-    obj('G51', 'P5', 'grid', 1, binding='cascade_v_ar_aging.*',
-        pairs=[('Caption', '"Receivables aging"'), ('RowLimit', '100'), ('Order', '"physical"'),
-               ro, ('Weight', '1'), ('Fill', '.T.')])
+    rp = 'M%d' % (len(MODULES) + 1)
+    obj(rp, 'PS', 'page', len(MODULES) + 1, flow='column', pairs=[('Caption', '"Reports"')])
+    obj(rp + 'S', rp, 'pageset', 1, pairs=[('Weight', '1'), ('Fill', '.T.')])
+    for t, v in enumerate(REPORTS, 1):
+        tp = '%sT%d' % (rp, t)
+        obj(tp, rp + 'S', 'page', t, flow='column', pairs=[('Caption', '"%s"' % caption(v))])
+        grid(tp + 'G0', tp, 1, v, caption(v), 200, 1)
 
     obj('B1', 'F1', 'statusbar', 2, pairs=[('Shows', '"rows limit order root recno status"')])
 
