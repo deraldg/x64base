@@ -1,0 +1,26 @@
+id: lesson.student.sorted_array_vs_btree
+title: "Sorted Array vs B+Tree: Measuring an Index"
+kind: lesson
+lane: student
+status: draft
+audience:
+- student
+- self-learner
+- instructor
+path: lessons/student/sorted_array_vs_btree_v0.md
+website_path: /docs/labtalk/student-lessons
+concepts:
+- concept.database.index
+apps:
+- app.dottalkpp.runtime
+commands:
+- SET INDEXENGINE
+- SET PARALLEL
+- INDEXBENCH
+- SQLSEL
+proof_links:
+- dottalkpp/data/scripts/indexbench_regression.dts
+- docs/maintenance/BPTREE_REUSE_IDX_MINIDB_SCOPING_V1.md
+proof_state: source_defined
+next_gate: Run the full INDEXBENCH matrix on Grimwood and the Surface, register proof.regression.indexbench and dataset.synthetic.indexbench (the lesson names both; neither is registered yet), then a reviewed worksheet with measured curves.
+notes: Registered 2026-12-17 (campus review); the document existed with this Registry ID but had no row.

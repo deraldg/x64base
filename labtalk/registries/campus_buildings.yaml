@@ -1,0 +1,175 @@
+# LabTalk campus buildings registry v1
+#
+# One row per campus building. This is the source behind the building names on
+# the x64base.com LabTalk page (the "Learning Around Live Systems" picture and
+# the Academic Start Here pathway). Website text never outranks this file: if a
+# name on the site has no row here, the site is ahead of the source.
+#
+# Plan: labtalk/LABTALK_CAMPUS_ARCHITECTURE_v0.md, section "Campus Buildings".
+# Added 2026-12-17 (Laboratory Campus review, owner "do it" to the review's
+# prioritized steps). Status: candidate, review needed.
+#
+# A building OWNS nothing. It groups ids that other registries define:
+#   labs      -> registries/labs.yaml
+#   apps      -> registries/apps.yaml
+#   datasets  -> registries/datasets.yaml
+#   services  -> registries/campus_services.yaml (their `building:` value is
+#                this file's `slug`)
+#   lessons   -> registries/lessons.yaml
+# labtalk/campus/tests/test_campus_buildings.py checks that every id named here
+# is defined there, and that every `building:` in campus_services.yaml is a slug
+# here.
+#
+# best_proof_state uses the proof-state vocabulary in proofs.d/_header.yaml and
+# names the strongest state any member has reached, not the building's average.
+
+schema_version: labtalk.campus.buildings.v1
+
+schema:
+  id: Stable building identifier (building.<slug>).
+  slug: Short key; campus_services.yaml rows name it in `building:`.
+  website_name: Display name on x64base.com, or null when the site does not show it.
+  plan_name: Name in LABTALK_CAMPUS_ARCHITECTURE_v0.md, Campus Buildings table.
+  role: hub | lab | library | pathway | service_building
+  status: idea | draft | candidate | active
+  best_proof_state: Strongest proof state reached by any member.
+  next_gate: The next step before this building can be shown as more than a plan.
+
+campus_buildings:
+  - id: building.campus_map
+    slug: campus_map
+    website_name: x64base Systems Hall
+    website_tagline: source -> runtime -> evidence -> lesson
+    plan_name: Campus Map (with Proof Dashboard)
+    role: hub
+    status: candidate
+    apps: []
+    services: [campus.svc.site_dev]
+    entrypoints:
+      - labtalk/portal/labtalk_portal.py
+      - campus.ps1
+    docs:
+      - labtalk/portal/README.md
+      - labtalk/campus/README.md
+    best_proof_state: runtime_observed
+    next_gate: Rerun the portal truth audit on the host and work its missing-path list down.
+
+  - id: building.runtime_systems_lab
+    slug: runtime_systems_lab
+    website_name: Runtime Lab
+    website_tagline: commands - state - proof
+    plan_name: Runtime Systems Lab
+    role: lab
+    status: draft
+    labs: [lab.database_literacy.starter, lab.database.acid_contract]
+    apps: [app.dottalkpp.runtime, app.dottalkpp.help, app.dottalkpp.sql_family]
+    datasets: [dataset.house.mcc]
+    services: [campus.svc.bbs_daemon]
+    best_proof_state: runtime_observed
+    next_gate: Run the literacy starter on the house dataset tables and add HELP/CMDHELP readback.
+
+  - id: building.history_lab
+    slug: history_lab
+    website_name: History Lab
+    website_tagline: lineage - cases - context
+    plan_name: Historical Data Systems Lab
+    role: lab
+    status: draft
+    labs: [lab.history.data_systems_trail]
+    apps: [app.labtalk.case_library, app.labtalk.dataset_library]
+    lessons: [lesson.student.database_history_trail, lesson.career.legacy_systems_as_labs]
+    best_proof_state: case_registered
+    next_gate: Fact and source review of the first-wave HIST cases before a lab document is written.
+
+  - id: building.selfdoc_lab
+    slug: selfdoc_lab
+    website_name: SelfDoc Lab
+    website_tagline: contracts - HELP - validation
+    plan_name: Self-Documenting Systems Lab
+    role: lab
+    status: candidate
+    labs: [lab.selfdoc.comments_to_contracts]
+    apps: [app.dottalkpp.selfdoc, app.dottalkpp.help, app.labtalk.selfdoc_skill]
+    lessons: [lesson.student.selfdoc_comments_to_help]
+    best_proof_state: validated
+    next_gate: Owner review of the first proof run, then the student_ready_pending checklist in the lab document.
+
+  - id: building.case_library
+    slug: case_library
+    website_name: Case Library
+    website_tagline: stories - decisions - review
+    plan_name: Case Library
+    role: library
+    status: draft
+    apps: [app.labtalk.case_library]
+    docs:
+      - docs/cases/REGISTRY_CASES_v0.csv
+      - docs/cases/CASE_FRAMEWORK.md
+    best_proof_state: case_registered
+    next_gate: "Review the first-wave cases; ENG-010..050 still need behavioral fixtures (their runtime proofs are catalog-read only)."
+
+  - id: building.dataset_library
+    slug: dataset_library
+    website_name: Dataset Library
+    plan_name: Dataset Library
+    role: library
+    status: candidate
+    apps: [app.labtalk.dataset_library]
+    datasets: [dataset.house.mcc]
+    docs:
+      - labtalk/registries/datasets.yaml
+      - labtalk/house_schema/README.md
+    best_proof_state: validated
+    next_gate: Register the historical and simulated specimens (fixed record, COBOL, CODASYL) the History Lab will need.
+
+  - id: building.interface_lab
+    slug: interface_lab
+    website_name: Interface Lab
+    plan_name: GUI Design Lab
+    role: lab
+    status: draft
+    apps: []
+    docs:
+      - gui/uidef/WORKBENCH.md
+      - docs/maintenance/AIF120_WORKBENCH_MILESTONES_V1.md
+    proofs_prefix: proof.gui.uidef_workbench_
+    best_proof_state: source_defined
+    next_gate: A lab row over the existing wx workbench (AIF-120) with one starter exercise.
+
+  - id: building.academic_start_here
+    slug: academic_start_here
+    website_name: Academic Start Here
+    plan_name: null
+    role: pathway
+    status: idea
+    services: []
+    docs:
+      - labtalk/LABTALK_EDUCATION_MAP_v0.md
+      - labtalk/lti/README.md
+    best_proof_state: idea
+    next_gate: An in-tree source page for the pathway (research agenda, guided route, LTI/Moodle entry) for owner approval.
+
+  # Buildings that run services but are not on the website picture.
+  - id: building.lms
+    slug: lms
+    website_name: null
+    plan_name: null
+    role: service_building
+    status: candidate
+    services: [campus.svc.moodle_sandbox, campus.svc.canvas_sandbox, campus.svc.canvas_current]
+    docs:
+      - labtalk/lms/README.md
+      - labtalk/lti/README.md
+    best_proof_state: runtime_observed
+    next_gate: Owned by the LMS lane (AIF-194); listed here so every service building has a row.
+
+  - id: building.ai_assisted_development_lab
+    slug: ai_assisted_development_lab
+    website_name: null
+    plan_name: AI-Assisted Development Lab
+    role: service_building
+    status: candidate
+    apps: [app.labtalk.ai_portal, app.labtalk.afb]
+    services: [campus.svc.house_ollama]
+    best_proof_state: runtime_observed
+    next_gate: Decide whether the website picture should show it.

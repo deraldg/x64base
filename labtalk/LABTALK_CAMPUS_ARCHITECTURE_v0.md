@@ -72,6 +72,31 @@ a folder of notes.
 | AI-Assisted Development Lab | Study coding contracts, AI branch flow, review, and proof. | Markdown contracts, source scans, transcript/proof reports. |
 | Proof Dashboard | Show what is source-defined, runtime-proven, HELP-documented, reviewed. | Static report first, later local web dashboard. |
 
+### Building ids and website names (2026-12-17)
+
+The building names on the x64base.com LabTalk page now have a source:
+`labtalk/registries/campus_buildings.yaml`. One row per building, with its
+website name, the plan name in the table above, the lab, app, dataset, lesson
+and service ids it groups, and its strongest proof state. Website text never
+outranks that file; a site rename starts there.
+
+| Website name | Building id | Plan name above |
+|---|---|---|
+| x64base Systems Hall | `building.campus_map` | Campus Map (+ Proof Dashboard) |
+| Runtime Lab | `building.runtime_systems_lab` | Runtime Systems Lab |
+| History Lab | `building.history_lab` | Historical Data Systems Lab |
+| SelfDoc Lab | `building.selfdoc_lab` | Self-Documenting Systems Lab |
+| Case Library | `building.case_library` | Case Library |
+| Dataset Library | `building.dataset_library` | Dataset Library |
+| Interface Lab | `building.interface_lab` | GUI Design Lab |
+| Academic Start Here | `building.academic_start_here` | (pathway; not in the plan) |
+| (not shown) | `building.lms` | (LMS lane, AIF-194) |
+| (not shown) | `building.ai_assisted_development_lab` | AI-Assisted Development Lab |
+
+The `slug` of each row is the value `campus_services.yaml` uses in
+`building:`. `labtalk/campus/tests/test_campus_buildings.py` refuses a row
+that names an undefined id and a service whose building has no row.
+
 ## Registry-First Model
 
 The campus should be driven by small registries. These can start as Markdown and

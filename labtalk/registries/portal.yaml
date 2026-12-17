@@ -201,6 +201,11 @@ sections:
     description: Registered project families, source roots, publication surfaces, and active prototypes.
     registry: registries/projects.yaml
 
+  - id: portal.campus_buildings
+    label: Campus Buildings
+    description: The buildings on the campus map (Systems Hall, labs, libraries, Academic Start Here) and the lab, app, dataset and service ids each one groups. Source for the names on the website.
+    registry: registries/campus_buildings.yaml
+
   - id: portal.campus
     label: Campus
     description: The campus spine -- every long-running campus service, where it listens, how to start, stop and check it.

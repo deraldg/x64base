@@ -256,14 +256,25 @@ apps:
   - id: app.labtalk.dataset_library
     name: LabTalk Dataset Library
     kind: dataset_library
-    status: draft
+    status: candidate
     languages: [dbf, csv, fixed-record, json, sql]
-    root: D:/code/ccode/dottalkpp/data
+    root: D:/code/ccode/labtalk/house_schema
+    registry: labtalk/registries/datasets.yaml
+    built_root: D:/code/ccode/dottalkpp/data/systems/labtalk_house
     concepts:
       - concept.database.table
       - concept.database.schema
       - concept.storage.file
-    notes: Catalogs student datasets and historical/simulated specimens.
+    notes: >-
+      The catalog is registries/datasets.yaml (AIF-200): one row per dataset a
+      lab, lesson or tool may name, checked by
+      labtalk/house_schema/tests/test_dataset_registry.py, which also refuses a
+      dataset id a lab or lesson names but nothing defines. First family:
+      dataset.house.mcc (My Community College house copy, 12 tables, fictional
+      people, rebuild_only, integrity by house_bundle.py feed --verify). Tables
+      are built, untracked, under built_root. Historical and simulated specimens
+      (fixed record, COBOL, CODASYL) are planned and not registered yet.
+      Status draft -> candidate 2026-12-17 (campus review).
 
   - id: app.labtalk.afb
     name: Arctic Fox Batch — Local Ollama AI Lab
