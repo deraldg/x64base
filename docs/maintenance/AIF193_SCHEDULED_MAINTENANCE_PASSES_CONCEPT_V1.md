@@ -311,7 +311,7 @@ tool already measures it and the pass only wraps it.
 | `PASS.DOCS.LINKS` -- dead anchors and paths in the portal, search map, manuals | CHECK | weekly | `labtalk/`, `docs/` | REVIEW | script | partial (report audit gate) |
 | `PASS.CLAIMS` -- AIF claims with no queue row, branches with no PR, idle worktrees | CHECK | weekly | `coordination/aif/`, `git worktree list`, GitHub | REVIEW | script | new |
 | `PASS.HANDOFFS` -- unacked `HANDOFF` threads on `board.worklog` | CHECK | daily | BBS store | REVIEW, re-post to the recipient | script | new (CLAUDE.md asks for it) |
-| `PASS.TIER0` -- Tier 0 / Tier 1 seed freshness and size budget | CHECK | weekly | `labtalk/ai_portal/` | REVIEW | script | partial |
+| `PASS.TIER0` -- Tier 0 / Tier 1 seed freshness and size budget | CHECK | weekly | `labtalk/ai_portal/` | REVIEW; FAIL when a seed is over its own ceiling | script | built 2026-12-17 (P4, `portal_audit.py tier0`, reuses `generate_tier0_state.py` and `check_seed_budget.py`) |
 | `PASS.DEPS` -- outdated or vulnerable dependencies (vcpkg, `.venv312`, site) | CHECK | monthly | manifests | REVIEW; upgrade is a service PR | script | new |
 | `PASS.SITE` -- public site matches its source at the published revision | CHECK | monthly | x64base.com, dottalkpp.com, their trees | REVIEW | script | new |
 | `PASS.SCHEMA.CHECK` -- every dogfood table (SYS*, SYSTEM_*) is registered, has its seed, and has a schema doc that names every field it has on disk | CHECK | weekly:mon | data roots, tracked `CREATE` statements, `labtalk/registries/dogfood_tables.csv` | REVIEW + metric (tables with gaps) | script | built 2026-12-10 (section 14) |
