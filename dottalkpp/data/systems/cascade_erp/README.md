@@ -23,6 +23,21 @@ Entry points, from the data root (`datarun.ps1` cwd):
     DOTSCRIPT systems/cascade_erp/scripts/cascade_sql.dts     && SQLite side
     DOTSCRIPT systems/cascade_erp/scripts/cascade_erp_display.dts  && captions + formats (DESCRIBE, GUI, ODBC labels)
 
+Sample app (GUI rough-out, 2026-12-16): `gui/uidef/author_cascade.py` writes the
+UIDEF document CASCADEAPP (one form, five read-only tabs: Customers, Sales orders
+with their lines, Items, Open orders view, AR aging view). Headers, alignment,
+widths and number formats come from DESCRIBE over the stored captions above, so
+run the display script first. Build and run (any platform with wxWidgets):
+
+    cmake -S gui/uidef -B build-casc -DUIDEF_DOCUMENT=CASCADEAPP -DUIDEF_AUTHOR=author_cascade.py
+    cmake --build build-casc --target uidef_wx_demo
+    cd dottalkpp/data
+    UIDEF_DBF_ROOT=systems/cascade_erp/dbf ../../build-casc/uidef_wx_demo
+
+Measured on Linux (g++, wx 3.2). Not yet run on Windows: with MSVC the exe should
+land in `build-casc\Release`, and the root is set with
+`$env:UIDEF_DBF_ROOT = 'systems\cascade_erp\dbf'`.
+
 Retired locations (all files were untracked; moves invisible to git):
 `data/cascade_precision_erp/` -> `sqlite/`; `data/dbf/cascade_erp/` -> `dbf/` +
 `meta/`. Legacy duplicates `data/dbf/cascade_dbf/` and `data/dbf/cascade_og/`

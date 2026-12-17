@@ -546,9 +546,43 @@ def generate(path, title=None, dispatch=False, stream=False):
                     filt = str(pr.get('filter', '')).strip()
                     if filt:
                         body.append('%s%s.set_filter_for(%s);' % (ind, sv, cstr(filt)))
+                    # R70.5 (AIF-201 D5a, 2026-12-16). DbTupleStream walks the
+                    # engine's CURRENT area (db_tuple_stream.cpp current_area()),
+                    # and the host leaves area 0 selected, so every grid in a
+                    # multi-table document walked the first table and read its
+                    # own alias at a cursor that never moved: measured on the
+                    # Cascade sample, AR aging showed record 1 six times (six =
+                    # the customer count). The driving area is the grid's first
+                    # alias; its slot is its position in uidef_source_tables(),
+                    # which is the order the host opens them in.
+                    lead = specs[0].split('.')[0].strip().lower() if specs else ''
+                    if not lead or lead == '*':
+                        lead = first.lower()
+                    opened = [a.lower() for a in src_aliases if src_tables.get(a)]
+                    drive = opened.index(lead) if lead in opened else -1
+                    if drive < 0:
+                        notes.append('DEGRADED grid %s -- alias %s is not an opened '
+                                     'SOURCE table; it walks the current area'
+                                     % (oid, lead))
+                    else:
+                        body.append('%sif (shell_engine()) shell_engine()->selectArea(%d);   '
+                                    '// drive this grid by %s (R70.5)'
+                                    % (ind, drive, lead))
+                    # The relation anchor is the document's first alias, and every
+                    # tuple refreshes from it: a grid driven by a CHILD area was
+                    # put back on the anchor's match each row (measured: SO-260006
+                    # six times). The anchor follows the driving area during the
+                    # fill and is restored after, as the selection is.
+                    if drive > 0:
+                        body.append('%srelations_api::set_current_parent_name(%s);'
+                                    % (ind, cstr(lead.upper())))
                     body.append('%s%s.top();' % (ind, sv))
                     nrows = max(1, min(int(float(pr.get('rowlimit', 20) or 20)), 200))
                     body.append('%suidef_fill_grid(%s, %s, %d);' % (ind, v, sv, nrows))
+                    if drive > 0:
+                        body.append('%srelations_api::set_current_parent_name(%s);'
+                                    % (ind, cstr(src_aliases[0].upper())))
+                        body.append('%sif (shell_engine()) shell_engine()->selectArea(0);' % ind)
                     stream_vars.append((oid, sv))
             elif kind == 'tree':
                 root = b.lower() or first
@@ -887,6 +921,10 @@ def generate(path, title=None, dispatch=False, stream=False):
     if will_bind:
         head += ['#include "xbase.hpp"', '#include "db_tuple_stream.hpp"',
                  '#include "set_relations.hpp"',
+                 # AIF-201 D5a: the grid asks the table how to show itself.
+                 '#include "cli/field_display.hpp"', '#include "cli/field_fit.hpp"',
+                 '#include "cli/display_catalog_read.hpp"', '#include "cli/picture.hpp"',
+                 '#include <algorithm>', '#include <cctype>', '#include <map>',
                  '#include <memory>', '#include <string>', '#include <vector>']
         pre += [
             '// R70: the frame\'s runtime contract (contract 4c) is TupleStream. The',
@@ -965,6 +1003,38 @@ def generate(path, title=None, dispatch=False, stream=False):
             '    relations_api::attach_engine(nullptr);',
             '}',
             '',
+            '// AIF-201 D5a (2026-12-16). A generated grid shows a table the way the',
+            '// table describes itself: DESCRIBE\'s caption heads the column, the stored',
+            '// format (a TRANSFORM picture) shapes the cell, the align hint aligns it,',
+            '// FIT\'s width sizes it, and a hidden field gets a zero-width column. A',
+            '// table with nothing stored shows its field names and raw values, as',
+            '// before. One description per work area, read once per fill.',
+            'static const cli::fielddisp::FieldDescription*',
+            'uidef_describe(std::map<int, std::vector<cli::fielddisp::FieldDescription>>& cache,',
+            '               const dottalk::TupleColumn& c) {',
+            '    if (c.area_slot < 0 || c.field.empty() || !shell_engine()) return nullptr;',
+            '    auto it = cache.find(c.area_slot);',
+            '    if (it == cache.end()) {',
+            '        std::vector<cli::fielddisp::FieldDescription> ds;',
+            '        try {',
+            '            const xbase::DbArea* a = shell_engine()->areaPtr(c.area_slot);',
+            '            if (a && a->isOpen()) {',
+            '                ds = cli::fielddisp::describe_fields(*a);',
+            '                std::string src;',
+            '                (void)dottalk::display::overlay_all(*a, ds, src);',
+            '            }',
+            '        } catch (...) { ds.clear(); }',
+            '        it = cache.emplace(c.area_slot, std::move(ds)).first;',
+            '    }',
+            '    auto up = [](std::string v) {',
+            '        for (char& ch : v) ch = static_cast<char>(std::toupper(static_cast<unsigned char>(ch)));',
+            '        return v;',
+            '    };',
+            '    const std::string want = up(c.field);',
+            '    for (const auto& d : it->second) if (up(d.name) == want) return &d;',
+            '    return nullptr;',
+            '}',
+            '',
             '// The only place rows enter a generated grid. next_page(max_rows) is the',
             '// paging verb (contract 4c); the house clamps max_rows to 1..200 and the',
             '// generator has already clamped RowLimit to the same range.',
@@ -972,17 +1042,30 @@ def generate(path, title=None, dispatch=False, stream=False):
             '// R70.4. The generator declares one column per comma-separated spec, which',
             '// is right for `alias.field` and WRONG for `*` and `alias.*`: those are one',
             '// spec and N values, and N is a property of the SCHEMA, which the generator',
-            '// does not have. The first version set items on columns that did not exist',
-            '// -- it compiled, it linked, and it dropped every field after the first.',
-            '// So the columns are reconciled against the engine on the first row: the',
-            '// arity and the LABELS both come from TupleRow::columns, which is the only',
-            '// place that knows them. The generated heads are the pre-fill placeholder,',
-            '// exactly as they are without --stream.',
+            '// does not have. So the columns are reconciled against the engine on the',
+            '// first row: the arity comes from TupleRow::columns, the labels from',
+            '// DESCRIBE (AIF-201 D5a), falling back to the engine\'s column name.',
             'static void uidef_fill_grid(wxListCtrl* grid, dottalk::TupleStream& s,',
             '                            std::size_t max_rows) {',
             '    grid->DeleteAllItems();',
             '    long row = 0;',
             '    bool reconciled = false;',
+            '    std::map<int, std::vector<cli::fielddisp::FieldDescription>> described;',
+            '    std::vector<const cli::fielddisp::FieldDescription*> descs;',
+            '    const int cell = std::max(1, grid->GetCharWidth());',
+            '    auto shown = [&](std::size_t c, const std::string& raw) {',
+            '        const auto* d = c < descs.size() ? descs[c] : nullptr;',
+            '        if (!d) return raw;',
+            '        std::string v = raw;',
+            '        const auto b = v.find_first_not_of(\' \');',
+            '        v.erase(0, b == std::string::npos ? v.size() : b);',
+            '        const auto e = v.find_last_not_of(\' \');',
+            '        v.erase(e == std::string::npos ? 0 : e + 1);',
+            '        // A blank value stays blank: a picture over "" prints its',
+            '        // punctuation (" ,  , .") and blank N/F is SQL NULL over ODBC.',
+            '        if (v.empty() || d->format.empty()) return v;',
+            '        return cli::picture::apply_for_type(raw, d->type, d->format);',
+            '    };',
             '    for (const auto& t : s.next_page(max_rows)) {',
             '        if (t.values.empty()) continue;',
             '        if (!reconciled) {',
@@ -990,24 +1073,33 @@ def generate(path, title=None, dispatch=False, stream=False):
             '            const int want = static_cast<int>(t.values.size());',
             '            for (int c = have; c < want; ++c)',
             '                grid->InsertColumn(c, wxEmptyString, wxLIST_FORMAT_LEFT, 90);',
+            '            descs.assign(static_cast<std::size_t>(want), nullptr);',
             '            for (int c = 0; c < want; ++c) {',
-            '                const std::string nm =',
-            '                    (static_cast<std::size_t>(c) < t.columns.size())',
-            '                        ? t.columns[static_cast<std::size_t>(c)].name',
-            '                        : std::string();',
+            '                const auto uc = static_cast<std::size_t>(c);',
+            '                if (uc >= t.columns.size()) continue;',
+            '                const auto* d = uidef_describe(described, t.columns[uc]);',
+            '                descs[uc] = d;',
+            '                std::string nm = t.columns[uc].name;',
+            '                if (d) nm = d->caption.empty() ? d->name : d->caption;',
             '                if (nm.empty()) continue;',
             '                wxListItem col;',
-            '                col.SetMask(wxLIST_MASK_TEXT);',
+            '                col.SetMask(wxLIST_MASK_TEXT | wxLIST_MASK_FORMAT);',
             '                col.SetText(wxString::FromUTF8(nm.c_str()));',
+            '                col.SetAlign(d && d->align == "right" ? wxLIST_FORMAT_RIGHT : wxLIST_FORMAT_LEFT);',
             '                grid->SetColumn(c, col);',
+            '                if (d) {',
+            '                    const int cells = d->hidden ? 0',
+            '                        : std::max(d->display_width, cli::fielddisp::text_cells(nm));',
+            '                    grid->SetColumnWidth(c, cells == 0 ? 0 : (cells * 6 / 5 + 2) * cell);',
+            '                }',
             '            }',
             '            reconciled = true;',
             '        }',
             '        const long i = grid->InsertItem(',
-            '            row, wxString::FromUTF8(t.values[0].c_str()));',
+            '            row, wxString::FromUTF8(shown(0, t.values[0]).c_str()));',
             '        for (std::size_t c = 1; c < t.values.size(); ++c)',
             '            grid->SetItem(i, static_cast<int>(c),',
-            '                          wxString::FromUTF8(t.values[c].c_str()));',
+            '                          wxString::FromUTF8(shown(c, t.values[c]).c_str()));',
             '        ++row;',
             '    }',
             '}',
