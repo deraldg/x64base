@@ -33,7 +33,7 @@ Rulings DQ-a..DQ-h, approved 2026-12-16 ~4:56 PM PT, all as recommended
 | --- | --- | --- |
 | PR merge-order queue (AIF-082) | `tools/git/pr_queue.py`, `.\PR-Queue.ps1`, `SYSPRQRUN` / `SYSPRQ` / `SYSPRQDONE`, seed `dottalkpp/data/scripts/metadata/SYSPRQ_SEED_v1.dts` | The method itself. Q0 splits its shared parts into `tools/git/queue_core.py` |
 | Ledger pattern | `tools/reports/contract_change_log.py` (SYSCONTRACTCHG) | Same append-only CSV -> x64 tables -> SQLSEL check shape |
-| Upkeep passes (AIF-193) | `tools/passes/upkeep_audit.py` (`PASS.PRQUEUE`), `tools/passes/passes.csv` | `PASS.DEVQUEUE` joins it (Q3) |
+| Upkeep passes (AIF-193) | `tools/passes/upkeep_audit.py` (`PASS.PRQUEUE`), `tools/passes/passes.csv` | `PASS.DEVQUEUE` joins it (Q3, built) |
 | Open items | `coordination/OPEN_ITEMS.md`, `tools/coordination/check_open_items.py` | Read in place (DQ-c) |
 | AIF intake queue | `docs/ai-friendly/AI_INTERACTION_INTAKE_QUEUE_V1.md` | Lanes stay there; their "next step" is free text, so it cannot be ordered -- the gap this lane fills |
 | AIF-086 tracking tables | `include/portal/tracking_schema.hpp` (SYSLANE, SYSRUN, SYSRUNLANE, SYSPROOF, SYSTASK), `tools/tracking/`, `labtalk/registries/ai_portal_tasks.yaml` | SYSTASK and its YAML folded in and superseded (DQ-d) |
@@ -46,8 +46,8 @@ Rulings DQ-a..DQ-h, approved 2026-12-16 ~4:56 PM PT, all as recommended
 | --- | --- | --- |
 | Q0 | Split the shared queue core out of `pr_queue.py` into `tools/git/queue_core.py`: `topo_order`, `Ledger` (clean, CSVs, lock, rebuild, SQLSEL check), `render_text` / `render_markdown`. No change in PR-queue behaviour; its tests and the upkeep tests stay green | DONE: PR 323 merged 2026-12-16 PT; Windows check 9/9 PASS on Grimwood |
 | Q1 | `coordination/DEV_QUEUE.csv`, `tools/git/dev_queue.py`, seed `SYSQ_SEED_v1.dts` (SYSQRUN / SYSQITEM / SYSQDONE), root `.\Dev-Queue.ps1 [-Next] [-Agent codex]`, the seed draft for owner review, `SYSPRQ*` + `SYSQ*` + `SYSCON*` rows in `labtalk/registries/dogfood_tables.csv` | DONE: PR 324 merged 2026-12-16 PT |
-| Q2 | `Item: DQ-n` PR link, `New-LanePR.ps1 -Item`: dev_queue.py reads the open PRs and the 100 most recently updated closed ones; an open PR makes the item DOING (owner from the branch prefix when blank), a merged one takes it out as done and prints a NOTE to set STATUS done in the CSV | built (PR open). First live proof: PR 324 carried `Item: DQ-0001`, and the next run reported it merged |
-| Q3 | `PASS.DEVQUEUE` | not started |
+| Q2 | `Item: DQ-n` PR link, `New-LanePR.ps1 -Item`: dev_queue.py reads the open PRs and the 100 most recently updated closed ones; an open PR makes the item DOING (owner from the branch prefix when blank), a merged one takes it out as done and prints a NOTE to set STATUS done in the CSV | DONE: PR 325 merged 2026-12-16 PT; Grimwood check 13/13. First live proof: PR 324 carried `Item: DQ-0001`, and the next run reported it merged |
+| Q3 | `PASS.DEVQUEUE` (`upkeep_audit.py devqueue`, catalog row `doing_review=7 doing_fail=14 ruling_review=3`): lint FAIL; cycle or missing dependency FAIL; dropped dependency or PR closed unmerged REVIEW; DOING with no open PR REVIEW 7 / FAIL 14 days; a DQ item waiting on an owner ruling REVIEW at 3 days. Ages are ledger streaks over `SYSQITEM`. Deviation from DQ-h: "no PR or commit" is read as "no open PR", because nothing ties a commit to an item; open items waiting on a ruling stay with `PASS.OPENITEMS` | built (PR open) |
 | Q4 | Move the PR queue onto `SYSQ*` (separate owner go) | not started |
 
 Q0 measurement (cloud Linux, Python 3.13): `tools/git/test_pr_queue.py` 15/15,

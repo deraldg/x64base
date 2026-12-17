@@ -2,13 +2,13 @@
 # @dottalk.file v1
 # subsystem: passes
 # layer: tool
-# owns: the two daily upkeep checks PASS.PRQUEUE (the merge queue) and PASS.WORKTREE (uncommitted edits in the main checkout)
+# owns: the daily upkeep checks PASS.PRQUEUE (the merge queue), PASS.DEVQUEUE (the dev queue, AIF-208) and PASS.WORKTREE (uncommitted edits in the main checkout)
 # project: project.x64base.runtime
 # lane: AIF-193
 # owner: member.derald
 # status: candidate
-# entry: python tools/passes/upkeep_audit.py prqueue|worktree [--root PATH] [--no-record]
-# invoked_by: tools/passes/run_passes.py (PASS.PRQUEUE, PASS.WORKTREE)
+# entry: python tools/passes/upkeep_audit.py prqueue|devqueue|worktree [--root PATH] [--no-record] [--offline]
+# invoked_by: tools/passes/run_passes.py (PASS.PRQUEUE, PASS.DEVQUEUE, PASS.WORKTREE)
 """upkeep_audit.py -- PASS.PRQUEUE and PASS.WORKTREE: keep the PR queue and the checkout tidy.
 
 WHY (owner, 2026-12-16)
@@ -32,6 +32,22 @@ PASS.PRQUEUE (daily)
     How long a PR has been in conflict comes from the ledger: the run of
     consecutive snapshots that show it, so a conflict fixed and re-made restarts.
 
+PASS.DEVQUEUE (daily; AIF-208, ruling DQ-h)
+    Reads coordination/DEV_QUEUE.csv and coordination/OPEN_ITEMS.md with
+    tools/git/dev_queue.py (the same code as .\\Dev-Queue.ps1), reads the PR links
+    ("Item: DQ-n"), records the run to SYSQRUN / SYSQITEM / SYSQDONE, then raises:
+      DEV_QUEUE.csv fails its lint                     -> FAIL
+      a dependency cycle, or a dependency that does
+        not exist (DQ-n not in the file, #N not found) -> FAIL
+      a dependency dropped, or a PR closed unmerged    -> REVIEW
+      DOING with no open PR for doing_review days      -> REVIEW
+      ... for doing_fail days                          -> FAIL
+      a DQ item waiting on an owner ruling for
+        ruling_review days                             -> REVIEW
+    Ages come from the ledger: the unbroken run of daily snapshots that show the
+    item in that condition (first run: from today). Open items (OI-n) waiting on a
+    ruling are left to PASS.OPENITEMS, which owns their NEXT LOOK dates.
+
 PASS.WORKTREE (daily, run in the main checkout, D:\\code\\ccode on Grimwood)
     Lists TRACKED files with uncommitted edits (untracked scratch is not its
     business), names each one's owner with tools/coordination/worktree_owners.py,
@@ -49,6 +65,7 @@ THRESHOLDS
     is a one-line PR to the catalog. DEFAULTS below apply when a word is missing.
 
     python tools/passes/upkeep_audit.py prqueue --no-record     the findings, no ledger write
+    python tools/passes/upkeep_audit.py devqueue --no-record --offline
     python tools/passes/upkeep_audit.py worktree --root D:\\code\\ccode
 """
 from __future__ import annotations
@@ -71,6 +88,7 @@ CATALOG_CSV = HERE / "passes.csv"
 DEFAULTS = {
     "PASS.PRQUEUE": {"conflict_review": 1, "conflict_fail": 3, "open_review": 3,
                      "draft_review": 7, "order_days": 7},
+    "PASS.DEVQUEUE": {"doing_review": 7, "doing_fail": 14, "ruling_review": 3},
     "PASS.WORKTREE": {"stale_review": 7, "stale_fail": 14},
 }
 
@@ -132,18 +150,20 @@ def _days(a: dt.datetime, b: dt.datetime) -> float:
 # PASS.PRQUEUE
 # --------------------------------------------------------------------------
 def run_time(run_id: str) -> dt.datetime | None:
-    """prq.YYYYMMDDTHHMMSS (local time, as pr_queue.build_rows writes it) -> naive datetime."""
-    m = re.match(r"prq\.(\d{8}T\d{6})$", run_id or "")
+    """prq./dvq.YYYYMMDDTHHMMSS (local time, as pr_queue / dev_queue build_rows write it)
+    -> naive datetime."""
+    m = re.match(r"(?:prq|dvq)\.(\d{8}T\d{6})$", run_id or "")
     return dt.datetime.strptime(m.group(1), "%Y%m%dT%H%M%S") if m else None
 
 
-def streak_start(prq_rows: list[dict], pr: str, has_problem) -> dt.datetime | None:
+def streak_start(prq_rows: list[dict], pr: str, has_problem, col: str = "PR") -> dt.datetime | None:
     """Earliest snapshot of the unbroken run, ending at the newest snapshot, in which
-    PR `pr` shows the problem. None when the newest snapshot does not show it."""
+    row `pr` (matched on column `col`) shows the problem. None when the newest
+    snapshot does not show it."""
     runs = sorted({r["RUN_ID"] for r in prq_rows})
     by_run = {}
     for r in prq_rows:
-        if r["PR"] == pr:
+        if r[col] == pr:
             by_run[r["RUN_ID"]] = r
     start = None
     for rid in reversed(runs):
@@ -241,6 +261,105 @@ def check_prqueue(root: Path, now: dt.datetime | None = None, record: bool = Tru
     if notes:
         summary += "; " + "; ".join(notes)
     return worst(f["severity"] for f in finds), float(len(finds)), summary, finds
+
+
+# --------------------------------------------------------------------------
+# PASS.DEVQUEUE (AIF-208, ruling DQ-h)
+# --------------------------------------------------------------------------
+DEP_FAIL = ("dependency cycle", "not in the queue", "not found")
+DEP_REVIEW = (", dropped", "closed without merging")
+
+
+def _doing_no_pr(row: dict) -> bool:
+    return row.get("STATE") == "DOING" and "PR #" not in row.get("WHY", "")
+
+
+def _ruling(row: dict) -> bool:
+    return row.get("STATE") == "BLOCKED" and "needs owner ruling" in row.get("WHY", "")
+
+
+def devqueue_findings(placed, lint_errs: list[str], item_rows: list[dict], now: dt.datetime,
+                      lim: dict) -> list[dict]:
+    """placed: dev_queue.order_queue output (after PR links). lint_errs: dev_queue.lint.
+    item_rows: SYSQITEM log rows INCLUDING this run. now: naive local time."""
+    finds = []
+    for n, e in enumerate(lint_errs, 1):
+        finds.append({"key": fkey(f"PASS.DEVQUEUE:lint:{e.split(':')[0]}:{n}"), "severity": "FAIL",
+                      "text": f"DEV_QUEUE.csv: {e}"})
+    for i in placed:
+        key = f"PASS.DEVQUEUE:{i.item}"
+        label = f"{i.item} {i.title[:80]}"
+        why = "; ".join(i.why)
+        if i.state == "BLOCKED":
+            if any(t in why for t in DEP_FAIL):
+                finds.append({"key": f"{key}:dep", "severity": "FAIL",
+                              "text": f"{label}: {why[:160]}; fix DEPENDS in DEV_QUEUE.csv"})
+            elif any(t in why for t in DEP_REVIEW):
+                finds.append({"key": f"{key}:dep", "severity": "REVIEW",
+                              "text": f"{label}: {why[:160]}; re-plan the item or drop the dependency"})
+        if i.is_open_item:
+            continue
+        if i.state == "DOING" and not i.pr:
+            since = streak_start(item_rows, i.item, _doing_no_pr, col="ITEM") or now
+            age = _days(since, now)
+            sev = "FAIL" if age >= lim["doing_fail"] else "REVIEW" if age >= lim["doing_review"] else ""
+            if sev:
+                finds.append({"key": f"{key}:doing", "severity": sev,
+                              "text": f"{label}: DOING for {age:.0f} day(s) with no open PR "
+                                      f"(owner {i.owner or '-'}); open the PR or set STATUS back to open"})
+        if i.state == "BLOCKED" and i.needs_ruling:
+            since = streak_start(item_rows, i.item, _ruling, col="ITEM") or now
+            age = _days(since, now)
+            if age >= lim["ruling_review"]:
+                finds.append({"key": f"{key}:ruling", "severity": "REVIEW",
+                              "text": f"{label}: waiting {age:.0f} day(s) on an owner ruling: "
+                                      f"{i.needs_ruling[:100]}"})
+    return finds
+
+
+def check_devqueue(root: Path, now: dt.datetime | None = None, record: bool = True,
+                   offline: bool = False, links=None) -> tuple[str, float, str, list[dict]]:
+    """The PASS.DEVQUEUE entry point for run_passes.py. links: a load_pr_links result
+    (tests); None reads GitHub unless offline."""
+    dq = _load("dev_queue", root / "tools" / "git" / "dev_queue.py")
+    lim = limits("PASS.DEVQUEUE", root / "tools" / "passes" / "passes.csv")
+    stamp = (now or dt.datetime.now(dt.timezone.utc)).astimezone()
+    items = dq.read_items(root / dq.CSV_REL)
+    open_items = dq.read_open_items(root / dq.OPEN_ITEMS_REL)
+    errs = dq.lint(items, {i.item for i in open_items})
+    notes = []
+    if links is None and not offline:
+        try:
+            links = dq.load_pr_links(dq.DEFAULT_REPO)
+        except (RuntimeError, ValueError, OSError) as e:
+            notes.append(f"PR links not read: {e}")
+    if links:
+        dq.apply_links(items, links)
+    cache: dict = {}
+    pr_state = (lambda n: "unchecked") if offline else (lambda n: dq._pr_state(dq.DEFAULT_REPO, n, cache))
+    placed, gone = dq.order_queue(items, open_items, stamp.date(), pr_state)
+    if record:
+        try:
+            run, _ = dq.record(root, placed, gone, stamp)
+            rc, msg = dq.LEDGER.rebuild(root, dq.qc.resolve_exe(root, None))
+            notes.append(f"recorded {run['RUN_ID']}" + ("" if rc == 0 else " (x64 tables NOT rebuilt)"))
+        except (OSError, ValueError, RuntimeError, TimeoutError, subprocess.SubprocessError) as e:
+            notes.append(f"ledger not written: {e}")
+    item_rows = [r for r in dq.LEDGER.read(root, dq.ITEM_CSV) if r.get("QUEUE") == dq.QUEUE] \
+        if (root / dq.LEDGER.log_rel / dq.ITEM_CSV).is_file() else []
+    if not record:      # this run is not in the log; add it in memory for the streak arithmetic
+        _, cur, _ = dq.build_rows(placed, gone, stamp, [], set())
+        rid = cur[0]["RUN_ID"] if cur else None
+        item_rows = [r for r in item_rows if r["RUN_ID"] != rid] + cur
+    finds = devqueue_findings(placed, errs, item_rows, stamp.replace(tzinfo=None), lim)
+    ready = sum(i.state == "READY" for i in placed)
+    nxt = dq.next_item(placed)
+    summary = (f"{len(placed)} live item(s), {ready} READY, next {nxt.item if nxt else 'none'}, "
+               f"{len(finds)} finding(s)")
+    if notes:
+        summary += "; " + "; ".join(notes)
+    return worst(f["severity"] for f in finds), float(len(finds)), summary, finds
+
 
 
 # --------------------------------------------------------------------------
@@ -349,14 +468,17 @@ def check_worktree(root: Path, now: dt.datetime | None = None) -> tuple[str, flo
 # --------------------------------------------------------------------------
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("which", choices=["prqueue", "worktree"])
+    ap.add_argument("which", choices=["prqueue", "devqueue", "worktree"])
     ap.add_argument("--root", type=Path, default=ROOT)
-    ap.add_argument("--no-record", action="store_true", help="prqueue: do not write the SYSPRQ ledger")
+    ap.add_argument("--no-record", action="store_true", help="prqueue/devqueue: do not write the ledger")
+    ap.add_argument("--offline", action="store_true", help="devqueue: do not read GitHub")
     a = ap.parse_args(argv)
     root = a.root.resolve()
     try:
         if a.which == "prqueue":
             verdict, _, summary, finds = check_prqueue(root, record=not a.no_record)
+        elif a.which == "devqueue":
+            verdict, _, summary, finds = check_devqueue(root, record=not a.no_record, offline=a.offline)
         else:
             verdict, _, summary, finds = check_worktree(root)
     except (OSError, RuntimeError, ValueError) as e:

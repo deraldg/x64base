@@ -520,6 +520,7 @@ def _upkeep():
 CHECKS = {
     "PASS.WATCH": lambda root, now: check_watch(now),
     "PASS.PRQUEUE": lambda root, now: _upkeep().check_prqueue(root, now),
+    "PASS.DEVQUEUE": lambda root, now: _upkeep().check_devqueue(root, now),
     "PASS.WORKTREE": lambda root, now: _upkeep().check_worktree(root, now),
     "PASS.SCHEMA.CHECK": lambda root, now: check_schemas(root),
     "PASS.GLOSSARY.CHECK": lambda root, now: check_glossary(root),

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests for tools/passes/upkeep_audit.py (PASS.PRQUEUE, PASS.WORKTREE; AIF-193).
+"""Tests for tools/passes/upkeep_audit.py (PASS.PRQUEUE, PASS.DEVQUEUE, PASS.WORKTREE; AIF-193, AIF-208).
 
 Offline: no GitHub, no engine. The worktree test builds a throwaway git repo.
 Run: python -m unittest tools/passes/tests/test_upkeep_audit.py
@@ -20,10 +20,12 @@ sys.path.insert(0, str(REPO / "tools" / "passes"))
 sys.path.insert(0, str(REPO / "tools" / "git"))
 import upkeep_audit as ua  # noqa: E402
 import pr_queue as pq  # noqa: E402
+import dev_queue as dq  # noqa: E402
 
 NOW = dt.datetime(2026, 12, 16, 12, 0, 0)          # naive local, as the checks use it
 LIM_Q = dict(ua.DEFAULTS["PASS.PRQUEUE"])
 LIM_W = dict(ua.DEFAULTS["PASS.WORKTREE"])
+LIM_D = dict(ua.DEFAULTS["PASS.DEVQUEUE"])
 
 
 def pr(n, created_days_ago=0.5, draft=False, dirty=False, checks="green", head=None):
@@ -113,6 +115,82 @@ class PrQueue(unittest.TestCase):
     def test_shipped_catalog_carries_the_defaults(self):
         self.assertEqual(ua.limits("PASS.PRQUEUE"), {k: float(v) for k, v in LIM_Q.items()})
         self.assertEqual(ua.limits("PASS.WORKTREE"), {k: float(v) for k, v in LIM_W.items()})
+        self.assertEqual(ua.limits("PASS.DEVQUEUE"), {k: float(v) for k, v in LIM_D.items()})
+
+
+def dqi(n, **kw):
+    kw.setdefault("raised", "2026-12-01")
+    return dq.Item(item=f"DQ-{n:04d}", title=f"item {n}", **kw)
+
+
+def dsnap(days_ago, n, state, why=""):
+    t = NOW - dt.timedelta(days=days_ago)
+    return {"RUN_ID": "dvq." + t.strftime("%Y%m%dT%H%M%S"), "ITEM": f"DQ-{n:04d}", "STATE": state, "WHY": why}
+
+
+def dorder(items, prs=None):
+    prs = prs or {}
+    placed, _ = dq.order_queue(items, [], NOW.date(), lambda n: prs.get(n, "missing"))
+    return placed
+
+
+class DevQueue(unittest.TestCase):
+    def test_doing_without_pr_ages_from_the_ledger(self):
+        placed = dorder([dqi(1, status="doing", owner="claude")])
+        for days, want in ((3, None), (8, "REVIEW"), (15, "FAIL")):
+            rows = [dsnap(d, 1, "DOING", "claude has it") for d in range(days, -1, -1)]
+            got = keys(ua.devqueue_findings(placed, [], rows, NOW, LIM_D)).get("PASS.DEVQUEUE:DQ-0001:doing")
+            self.assertEqual(got, want, days)
+
+    def test_doing_with_an_open_pr_is_quiet(self):
+        i = dqi(1, status="doing", owner="claude")
+        i.pr = 400
+        placed = dorder([i])
+        rows = [dsnap(d, 1, "DOING", "claude has it (PR #400 open)") for d in range(20, -1, -1)]
+        self.assertEqual(ua.devqueue_findings(placed, [], rows, NOW, LIM_D), [])
+
+    def test_doing_streak_restarts_when_a_pr_was_open(self):
+        placed = dorder([dqi(1, status="doing", owner="claude")])
+        rows = [dsnap(d, 1, "DOING", "claude has it") for d in (20, 19)] + \
+               [dsnap(10, 1, "DOING", "claude has it (PR #9 open)")] + \
+               [dsnap(d, 1, "DOING", "claude has it") for d in (2, 1, 0)]
+        self.assertEqual(ua.devqueue_findings(placed, [], rows, NOW, LIM_D), [])
+
+    def test_ruling_waits_three_days(self):
+        placed = dorder([dqi(1, needs_ruling="owner go")])
+        quiet = [dsnap(d, 1, "BLOCKED", "needs owner ruling: owner go") for d in (1, 0)]
+        loud = [dsnap(d, 1, "BLOCKED", "needs owner ruling: owner go") for d in (4, 3, 2, 1, 0)]
+        self.assertEqual(ua.devqueue_findings(placed, [], quiet, NOW, LIM_D), [])
+        self.assertEqual(keys(ua.devqueue_findings(placed, [], loud, NOW, LIM_D)),
+                         {"PASS.DEVQUEUE:DQ-0001:ruling": "REVIEW"})
+
+    def test_parked_ruling_is_quiet(self):
+        placed = dorder([dqi(1, status="parked", needs_ruling="someday")])
+        rows = [dsnap(d, 1, "PARKED", "parked") for d in range(10, -1, -1)]
+        self.assertEqual(ua.devqueue_findings(placed, [], rows, NOW, LIM_D), [])
+
+    def test_cycle_and_missing_fail_dropped_and_closed_review(self):
+        items = [dqi(1, depends=["DQ-0002"]), dqi(2, depends=["DQ-0001"]),
+                 dqi(3, depends=["DQ-0099"]), dqi(4, depends=["#77"]),
+                 dqi(5, status="dropped"), dqi(6, depends=["DQ-0005"]), dqi(7, depends=["#78"])]
+        placed = dorder(items, {78: "closed"})
+        got = keys(ua.devqueue_findings(placed, [], [], NOW, LIM_D))
+        self.assertEqual(got, {"PASS.DEVQUEUE:DQ-0001:dep": "FAIL", "PASS.DEVQUEUE:DQ-0002:dep": "FAIL",
+                               "PASS.DEVQUEUE:DQ-0003:dep": "FAIL", "PASS.DEVQUEUE:DQ-0004:dep": "FAIL",
+                               "PASS.DEVQUEUE:DQ-0006:dep": "REVIEW", "PASS.DEVQUEUE:DQ-0007:dep": "REVIEW"})
+
+    def test_lint_errors_fail(self):
+        finds = ua.devqueue_findings([], ["DQ-0003: TITLE is blank", "DQ-0004: duplicate ITEM"], [], NOW, LIM_D)
+        self.assertEqual([f["severity"] for f in finds], ["FAIL", "FAIL"])
+        self.assertEqual(len({f["key"] for f in finds}), 2)
+
+    def test_shipped_queue_runs_offline(self):
+        verdict, metric, summary, finds = ua.check_devqueue(REPO, NOW.astimezone(), record=False, offline=True)
+        self.assertIn(verdict, ("OK", "REVIEW", "FAIL"))
+        self.assertIn("live item(s)", summary)
+        self.assertFalse([f for f in finds if ":lint:" in f["key"]], finds)
+        for f in finds:
+            self.assertLessEqual(len(f["key"]), ua.KEY_MAX)
 
 
 class Worktree(unittest.TestCase):
@@ -178,12 +256,11 @@ class Worktree(unittest.TestCase):
 
 
 class Runner(unittest.TestCase):
-    def test_runner_knows_both_passes(self):
+    def test_runner_knows_the_upkeep_passes(self):
         import run_passes as rp
-        self.assertIn("PASS.PRQUEUE", rp.CHECKS)
-        self.assertIn("PASS.WORKTREE", rp.CHECKS)
         cat = {r["PASS_ID"]: r for r in rp.read_catalog()}
-        for pid in ("PASS.PRQUEUE", "PASS.WORKTREE"):
+        for pid in ("PASS.PRQUEUE", "PASS.DEVQUEUE", "PASS.WORKTREE"):
+            self.assertIn(pid, rp.CHECKS)
             self.assertEqual(cat[pid]["STATUS"], "active")
             self.assertEqual(cat[pid]["CADENCE"], "daily")
         rp.check_widths("SYSPASS", rp.SYSPASS, list(cat.values()))

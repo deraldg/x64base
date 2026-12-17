@@ -79,7 +79,7 @@ claim -> worktree -> work -> conch -> lane branch + PR -> PR queue -> merge -> s
   with no doc behind it. Those entries are left as they are; the new project
   points at them.
 - The dev queue (AIF-208, was OI-095): Q0 (shared core) merged; Q1
-  (`.\Dev-Queue.ps1`) built; Q2 PR link and Q3 pass next.
+  (`.\Dev-Queue.ps1`) and Q2 PR link built; Q3 daily pass `PASS.DEVQUEUE` built.
 
 ## 5. Credit
 
