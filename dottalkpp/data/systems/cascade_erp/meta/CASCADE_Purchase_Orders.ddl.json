@@ -120,5 +120,8 @@
     }
   ],
   "schema_version": "1.0",
-  "table": "CASCADE_Purchase_Orders"
+  "table": "CASCADE_Purchase_Orders",
+  "primary_key": [
+    "PO_ID"
+  ]
 }

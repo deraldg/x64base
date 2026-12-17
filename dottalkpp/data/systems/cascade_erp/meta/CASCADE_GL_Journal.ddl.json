@@ -98,5 +98,8 @@
     }
   ],
   "schema_version": "1.0",
-  "table": "CASCADE_GL_Journal"
+  "table": "CASCADE_GL_Journal",
+  "primary_key": [
+    "Journal_ID"
+  ]
 }

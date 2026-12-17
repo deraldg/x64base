@@ -127,5 +127,8 @@
     }
   ],
   "schema_version": "1.0",
-  "table": "CASCADE_Time_Cards"
+  "table": "CASCADE_Time_Cards",
+  "primary_key": [
+    "TimeCard_ID"
+  ]
 }

@@ -57,6 +57,10 @@ until the owner approves this draft as a whole.
 - **Rows are identified by the declared primary key** (owner's card answer,
   2026-12-17: "Primary keys, declared in DDL"). See 7.7a. This keeps the design rule
   above: no record number crosses the wire, now or in J5.
+- **Writes come right after J1** (owner's card answer, 2026-12-17: "Writes right after
+  J1"). The J5 write messages are the next minor version after the read-only J1 server,
+  ahead of TLS (J4) and the Java driver's later phases, because the Cascade app edits.
+  They still need `data.sql.write`, a write-enabled connection and a declared key (7.7a).
 - **Security reuses the identity catalog, it does not grow a second one.** Prior art
   measured 2026-12-17 on `development` 591843ac3:
   - `USER` (`src/cli/cmd_user.cpp`, `src/identity/`): members, roles, grants with

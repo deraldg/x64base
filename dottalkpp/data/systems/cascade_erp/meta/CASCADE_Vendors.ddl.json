@@ -111,5 +111,8 @@
   ],
   "relations": [],
   "schema_version": "1.0",
-  "table": "CASCADE_Vendors"
+  "table": "CASCADE_Vendors",
+  "primary_key": [
+    "Vendor_ID"
+  ]
 }

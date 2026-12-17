@@ -115,5 +115,8 @@
     }
   ],
   "schema_version": "1.0",
-  "table": "CASCADE_Stock_Levels"
+  "table": "CASCADE_Stock_Levels",
+  "primary_key": [
+    "Stock_ID"
+  ]
 }

@@ -61,6 +61,9 @@
   "logical_policy": "ZERO_ONE",
   "name": "CASCADE_Work_Centers",
   "null_policy": "EMPTY_AS_NULL",
+  "primary_key": [
+    "Center_ID"
+  ],
   "relations": [],
   "table": "CASCADE_Work_Centers",
   "version": "1.0",

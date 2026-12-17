@@ -102,5 +102,8 @@
     }
   ],
   "schema_version": "1.0",
-  "table": "CASCADE_BOM_Details"
+  "table": "CASCADE_BOM_Details",
+  "primary_key": [
+    "BOM_Detail_ID"
+  ]
 }

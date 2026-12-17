@@ -74,5 +74,8 @@
     }
   ],
   "schema_version": "1.0",
-  "table": "CASCADE_Warehouses"
+  "table": "CASCADE_Warehouses",
+  "primary_key": [
+    "Warehouse_ID"
+  ]
 }

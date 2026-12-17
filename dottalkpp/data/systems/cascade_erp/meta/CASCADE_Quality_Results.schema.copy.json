@@ -66,6 +66,9 @@
   "logical_policy": "ZERO_ONE",
   "name": "CASCADE_Quality_Results",
   "null_policy": "EMPTY_AS_NULL",
+  "primary_key": [
+    "Result_ID"
+  ],
   "relations": [
     {
       "cardinality": "N:1",

@@ -126,5 +126,8 @@
     }
   ],
   "schema_version": "1.0",
-  "table": "CASCADE_Payroll_Runs"
+  "table": "CASCADE_Payroll_Runs",
+  "primary_key": [
+    "Payroll_ID"
+  ]
 }

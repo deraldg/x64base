@@ -70,5 +70,8 @@
     }
   ],
   "schema_version": "1.0",
-  "table": "CASCADE_AP_Payments"
+  "table": "CASCADE_AP_Payments",
+  "primary_key": [
+    "Payment_ID"
+  ]
 }

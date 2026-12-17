@@ -134,5 +134,8 @@
     }
   ],
   "schema_version": "1.0",
-  "table": "CASCADE_Inventory_Movements"
+  "table": "CASCADE_Inventory_Movements",
+  "primary_key": [
+    "Movement_ID"
+  ]
 }

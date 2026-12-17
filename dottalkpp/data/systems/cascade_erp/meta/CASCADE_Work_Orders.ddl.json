@@ -173,5 +173,8 @@
     }
   ],
   "schema_version": "1.0",
-  "table": "CASCADE_Work_Orders"
+  "table": "CASCADE_Work_Orders",
+  "primary_key": [
+    "WO_ID"
+  ]
 }

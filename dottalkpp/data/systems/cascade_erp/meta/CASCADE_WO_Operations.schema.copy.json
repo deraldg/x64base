@@ -69,6 +69,9 @@
   "logical_policy": "ZERO_ONE",
   "name": "CASCADE_WO_Operations",
   "null_policy": "EMPTY_AS_NULL",
+  "primary_key": [
+    "WO_Op_ID"
+  ],
   "relations": [
     {
       "cardinality": "N:1",

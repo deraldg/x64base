@@ -1,0 +1,81 @@
+; ============================================================
+; DDL_PRIMARY_KEY -- a schema's declared primary key reaches the table
+; (2026-12-17, owner card "Primary keys, declared in DDL")
+;
+; WHY THIS EXISTS. Server clients (XWP, docs/contracts/X64BASE_XWP_V1.md 7.7a)
+; and ODBC name a row only by its table's declared primary key, never by a
+; record number. The x64 header already stores one (X64_FIELD_FLAG_PRIMARY,
+; SET UNIQUE FIELD <name> PRIMARY); the DDL schema file had no way to say it,
+; so every table built from a schema (Cascade's 34) came out keyless.
+;
+; WHAT IS ASSERTED. DdlPrimaryKeyV1 grades:
+;   DPK-T1  DDL VALIDATE accepts a one-field key and refuses a composite key,
+;           a nullable key field and a key naming no field, each by name.
+;   DPK-T2  DDL CREATE DBF X64 ... SEED CSV keeps the loaded key values and
+;           reports primary_key = ID.
+;   DPK-T3  DESCRIBE shows ID as the PRIMARY key.
+;   DPK-T4  the next APPEND mints above the loaded maximum (9 -> 10).
+;   DPK-T5  a non-X64 flavor, a composite key, a nullable key field and an
+;           unknown key field are each refused with nothing written.
+;   NOT GRADED here: the EMIT SIDECARS .ddl.json copy of the key (the 34
+;   Cascade sidecars in the tree carry it; this spec writes no sidecars, so
+;   it leaves nothing behind).
+;
+; Fixture systems/ddlkey_fixture: schemas + DKEY.csv tracked; tables under
+; dbf/ are erased at both ends.
+; ============================================================
+SET ECHO OFF
+STOP_ON_ERROR OFF
+
+WORKSPACE CLOSE ALL
+SET PATH DBF systems/ddlkey_fixture/dbf
+SET PATH INDEXES systems/ddlkey_fixture/dbf
+SET PATH LMDB systems/ddlkey_fixture/dbf
+ERASE DKEY CONFIRM
+ERASE DKEYM CONFIRM
+
+FORMULA "DDL-PRIMARY-KEY-BEGIN"
+
+FORMULA "DPK-T1-BEGIN"
+DDL VALIDATE systems/ddlkey_fixture/DKEY.schema.json USING ../../src/cli/schema_json_v1.schema.json
+DDL VALIDATE systems/ddlkey_fixture/DKEYC.schema.json USING ../../src/cli/schema_json_v1.schema.json
+DDL VALIDATE systems/ddlkey_fixture/DKEYN.schema.json USING ../../src/cli/schema_json_v1.schema.json
+DDL VALIDATE systems/ddlkey_fixture/DKEYX.schema.json USING ../../src/cli/schema_json_v1.schema.json
+FORMULA "DPK-T1-END"
+
+FORMULA "DPK-T2-BEGIN"
+DDL CREATE DBF X64 ../systems/ddlkey_fixture/dbf/DKEY.dbf FROM systems/ddlkey_fixture/DKEY.schema.json SEED CSV systems/ddlkey_fixture/DKEY.csv
+FORMULA "DPK-T2-END"
+
+SELECT 1
+USE DKEY
+
+FORMULA "DPK-T3-BEGIN"
+DESCRIBE
+FORMULA "DPK-T3-END"
+
+FORMULA "DPK-T4-BEGIN"
+APPEND BLANK
+? ID
+FORMULA "DPK-T4-END"
+USE
+
+FORMULA "DPK-T5-BEGIN"
+DDL CREATE DBF ../systems/ddlkey_fixture/dbf/DKEYM.dbf FROM systems/ddlkey_fixture/DKEY.schema.json
+DDL CREATE DBF X64 ../systems/ddlkey_fixture/dbf/DKEYC.dbf FROM systems/ddlkey_fixture/DKEYC.schema.json
+DDL CREATE DBF X64 ../systems/ddlkey_fixture/dbf/DKEYN.dbf FROM systems/ddlkey_fixture/DKEYN.schema.json
+DDL CREATE DBF X64 ../systems/ddlkey_fixture/dbf/DKEYX.dbf FROM systems/ddlkey_fixture/DKEYX.schema.json
+? FILE("systems/ddlkey_fixture/dbf/DKEYM.dbf")
+? FILE("systems/ddlkey_fixture/dbf/DKEYC.dbf")
+? FILE("systems/ddlkey_fixture/dbf/DKEYN.dbf")
+? FILE("systems/ddlkey_fixture/dbf/DKEYX.dbf")
+FORMULA "DPK-T5-END"
+
+FORMULA "DDL-PRIMARY-KEY-END"
+
+WORKSPACE CLOSE ALL
+SET PATH DBF systems/ddlkey_fixture/dbf
+SET PATH INDEXES systems/ddlkey_fixture/dbf
+SET PATH LMDB systems/ddlkey_fixture/dbf
+ERASE DKEY CONFIRM
+ERASE DKEYM CONFIRM

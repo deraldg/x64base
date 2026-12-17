@@ -35,6 +35,13 @@
         }
       }
     },
+    "primary_key": {
+      "type": "array",
+      "description": "The table's primary key (2026-12-17). An array of ONE field name: x64 stores one key field (X64_FIELD_FLAG_PRIMARY), never nullable. DDL CREATE stamps it on X64 tables after the load and refuses other flavors.",
+      "minItems": 1,
+      "maxItems": 1,
+      "items": { "type": "string", "minLength": 1 }
+    },
     "relations": {
       "type": "array",
       "items": {

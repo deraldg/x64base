@@ -62,6 +62,13 @@
 //   Relative CREATE DBF outputs resolve under TMP.
 //   EMIT SIDECARS writes companion schema, load, and index metadata files;
 //   the .ddl.json carries the schema's "relations" as declared.
+//   A schema's top-level "primary_key" (an array of ONE field name; x64 stores
+//   one key field, never nullable) is stamped into the X64 header after the
+//   rows are loaded, as SET UNIQUE FIELD <name> PRIMARY does; the next APPEND
+//   mints above the loaded maximum. Any other flavor, a field that is not in
+//   the schema, a nullable field or a composite key is refused before anything
+//   is written. VALIDATE checks the same. Keys identify rows for XWP clients
+//   (docs/contracts/X64BASE_XWP_V1.md 7.7a) and ODBC SQLPrimaryKeys.
 //   SEED CSV reports source_bytes and source_sha256 of the CSV on its OK
 //   lines, and <T>.load.json source{} carries them as "bytes" and "sha256"
 //   (AIF-206). SEED CSV attaches the memo store as USE does, and the CREATE
@@ -861,6 +868,40 @@ static bool validate_schema_v1_contract(const json& schema,
         }
     }
 
+    // "primary_key" (2026-12-17, owner card "Primary keys, declared in DDL"):
+    // the SQL shape, an array of field names, but x64 stores ONE key field
+    // (X64_FIELD_FLAG_PRIMARY, never nullable), so exactly one is accepted.
+    if (schema.contains("primary_key")) {
+        const json& pk = schema["primary_key"];
+        if (!pk.is_array()) {
+            add_validation_error(errors, "$.primary_key",
+                                 "expected array, got " + json_type_name(pk));
+        } else if (pk.size() != 1) {
+            add_validation_error(errors, "$.primary_key",
+                                 "x64 stores one primary key field; a key of " +
+                                     std::to_string(pk.size()) + " fields is refused");
+        } else if (!pk[0].is_string() || pk[0].get<std::string>().empty()) {
+            add_validation_error(errors, "$.primary_key[0]", "expected a field name");
+        } else {
+            const std::string ref = up(pk[0].get<std::string>());
+            if (!field_names.empty() && field_names.find(ref) == field_names.end()) {
+                add_validation_error(errors, "$.primary_key[0]",
+                                     "field reference is not declared in $.fields");
+            }
+            if (schema.contains("fields") && schema["fields"].is_array()) {
+                for (const auto& fld : schema["fields"]) {
+                    if (!fld.is_object() || !fld.contains("name") || !fld["name"].is_string()) continue;
+                    if (up(fld["name"].get<std::string>()) != ref) continue;
+                    if (fld.contains("nullable") && fld["nullable"].is_boolean() &&
+                        fld["nullable"].get<bool>()) {
+                        add_validation_error(errors, "$.primary_key[0]",
+                                             "a primary key field may not be nullable");
+                    }
+                }
+            }
+        }
+    }
+
     if (schema.contains("relations")) {
         const json& relations = schema["relations"];
         if (!relations.is_array()) {
@@ -1037,6 +1078,21 @@ static json load_schema_relation_declarations(const fs::path& schema_path) {
     return json::array();
 }
 
+// The schema's declared primary key field, or "" when it declares none.
+// Throws on a shape VALIDATE would refuse, so CREATE never writes a table
+// whose key it then cannot stamp.
+static std::string load_schema_primary_key(const fs::path& schema_path) {
+    std::ifstream f(schema_path);
+    if (!f) throw std::runtime_error("cannot open schema: " + s8(schema_path));
+    json j = json::parse(f, nullptr, true, true);
+    if (!j.contains("primary_key")) return {};
+    const json& pk = j["primary_key"];
+    if (!pk.is_array() || pk.size() != 1 || !pk[0].is_string() || pk[0].get<std::string>().empty())
+        throw std::runtime_error("schema 'primary_key' must be an array of one field name "
+                                 "(x64 stores one key field); run DDL VALIDATE for detail");
+    return pk[0].get<std::string>();
+}
+
 static json load_schema_index_declarations(const fs::path& schema_path,
                                            DbfFlavor flavor) {
     std::ifstream f(schema_path);
@@ -1172,13 +1228,42 @@ static int ddl_create_dbf_real(
     std::vector<FieldDef> fields;
     json declared_indexes = json::array();
     json declared_relations = json::array();
+    std::string declared_pk;
     try {
         fields = parse_fields_from_schema(schema, flavor);
         declared_indexes = load_schema_index_declarations(schema, flavor);
         declared_relations = load_schema_relation_declarations(schema);
+        declared_pk = load_schema_primary_key(schema);
     } catch (const std::exception& ex) {
         std::cout << "DDL CREATE DBF: " << ex.what() << "\n";
         return 1;
+    }
+
+    // The declared key travels with the table (R142): it is stamped in the x64
+    // header after the rows are in. A flavor with nowhere to put it would turn
+    // a constraint into a convention in silence, so that is refused, as is a
+    // key on a field that is not there or may be NULL. All before any write.
+    int pk_field1 = 0;
+    if (!declared_pk.empty()) {
+        if (flavor != DbfFlavor::X64) {
+            std::cout << "DDL CREATE DBF: REFUSED -- the schema declares primary_key "
+                      << declared_pk << ", and only an X64 table can store a primary key; "
+                      << ddl_flavor_name(flavor) << " has nowhere to record it. Nothing was written.\n";
+            return 1;
+        }
+        for (std::size_t i = 0; i < fields.size(); ++i) {
+            if (up(fields[i].name) == up(declared_pk)) { pk_field1 = static_cast<int>(i) + 1; break; }
+        }
+        if (pk_field1 == 0) {
+            std::cout << "DDL CREATE DBF: REFUSED -- primary_key " << declared_pk
+                      << " is not a field of this schema. Nothing was written.\n";
+            return 1;
+        }
+        if (fields[pk_field1 - 1].nullable) {
+            std::cout << "DDL CREATE DBF: REFUSED -- primary_key " << declared_pk
+                      << " is declared nullable; a primary key field may not be. Nothing was written.\n";
+            return 1;
+        }
     }
 
     // OVERWRITE REPLACES THE TABLE, SO IT RETIRES WHAT WAS BUILT FROM THE OLD
@@ -1333,6 +1418,38 @@ static int ddl_create_dbf_real(
         return 1;
     }
 
+    // Stamp the declared key AFTER the load: IMPORTSQL refuses to feed a
+    // PRIMARY field (keys are minted at append, AIF-156), and a schema that
+    // declares one is describing keys the source already holds (PRESERVE,
+    // R142). The next APPEND mints above the loaded maximum. A stamp that
+    // fails removes what this CREATE wrote, like a refused seed.
+    if (pk_field1 > 0) {
+        std::string stamp_err;
+        bool stamped = false;
+        try {
+            xbase::DbArea key_area;
+            key_area.open(s8(out_dbf));
+            stamped = key_area.setFieldPrimaryDurable(pk_field1, true, &stamp_err);
+            key_area.close();
+        } catch (const std::exception& ex) {
+            stamp_err = ex.what();
+        }
+        if (!stamped) {
+            std::error_code ec;
+            fs::remove(out_dbf, ec);
+            for (const auto& c : dottalk::tablefiles::same_stem_companions(out_dbf)) {
+                std::error_code ec2;
+                if (!fs::exists(c, ec2) || ec2) continue;
+                if (std::find(companions_before.begin(), companions_before.end(), c) !=
+                    companions_before.end()) continue;
+                fs::remove_all(c, ec2);
+            }
+            std::cout << "DDL CREATE DBF: primary_key " << declared_pk << " could not be stamped ("
+                      << stamp_err << "); the new table was removed.\n";
+            return 1;
+        }
+    }
+
     // AIF-206: the seed source's identity (SHA-256 and byte count), hashed in
     // 1 MiB blocks after the load. Reported on the OK lines and, with EMIT
     // SIDECARS, in <T>.load.json source{}. A hash failure does not undo a load
@@ -1366,6 +1483,7 @@ static int ddl_create_dbf_real(
         // 2026-12-16 by the Cascade sample app: 30 Cascade schemas declare
         // relations, all 43 .ddl.json sidecars said []).
         ddl["relations"] = declared_relations;
+        if (!declared_pk.empty()) ddl["primary_key"] = json::array({declared_pk});
 
         json notes = json::array();
         notes.push_back("DBF header written");
@@ -1494,6 +1612,8 @@ static int ddl_create_dbf_real(
     if (emit_sidecars) ok << "\n  sidecars = " << s8(sidecar_dir);
     // Shown only when the schema declares relations, so every existing
     // CREATE line stays as it was (2026-12-16 PT, Cascade sample app).
+    // Shown only when the schema declares a key (2026-12-17), same reason.
+    if (!declared_pk.empty()) ok << "\n  primary_key = " << declared_pk;
     if (emit_sidecars && !declared_relations.empty())
         ok << "\n  relations = " << declared_relations.size() << " (copied into " << table << ".ddl.json)";
     ok << "\n";

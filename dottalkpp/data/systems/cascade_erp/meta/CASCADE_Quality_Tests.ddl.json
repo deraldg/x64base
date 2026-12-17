@@ -84,5 +84,8 @@
     }
   ],
   "schema_version": "1.0",
-  "table": "CASCADE_Quality_Tests"
+  "table": "CASCADE_Quality_Tests",
+  "primary_key": [
+    "Test_ID"
+  ]
 }

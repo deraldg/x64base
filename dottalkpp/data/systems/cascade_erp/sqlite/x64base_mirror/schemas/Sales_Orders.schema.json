@@ -100,6 +100,9 @@
   "logical_policy": "ZERO_ONE",
   "name": "CASCADE_Sales_Orders",
   "null_policy": "EMPTY_AS_NULL",
+  "primary_key": [
+    "SO_ID"
+  ],
   "relations": [
     {
       "cardinality": "N:1",

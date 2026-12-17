@@ -105,6 +105,9 @@
   "logical_policy": "ZERO_ONE",
   "name": "CASCADE_Employees",
   "null_policy": "EMPTY_AS_NULL",
+  "primary_key": [
+    "Employee_ID"
+  ],
   "relations": [
     {
       "cardinality": "N:1",

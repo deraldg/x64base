@@ -35,6 +35,9 @@
   "logical_policy": "ZERO_ONE",
   "name": "CASCADE_Shipment_Lines",
   "null_policy": "EMPTY_AS_NULL",
+  "primary_key": [
+    "Ship_Line_ID"
+  ],
   "relations": [
     {
       "cardinality": "N:1",

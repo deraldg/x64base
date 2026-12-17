@@ -73,6 +73,9 @@
   "logical_policy": "ZERO_ONE",
   "name": "CASCADE_PO_Lines",
   "null_policy": "EMPTY_AS_NULL",
+  "primary_key": [
+    "POLine_ID"
+  ],
   "relations": [
     {
       "cardinality": "N:1",

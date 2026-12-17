@@ -111,5 +111,8 @@
   ],
   "relations": [],
   "schema_version": "1.0",
-  "table": "CASCADE_Items"
+  "table": "CASCADE_Items",
+  "primary_key": [
+    "Item_ID"
+  ]
 }

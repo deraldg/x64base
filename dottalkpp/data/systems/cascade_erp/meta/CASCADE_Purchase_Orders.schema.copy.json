@@ -74,6 +74,9 @@
   "logical_policy": "ZERO_ONE",
   "name": "CASCADE_Purchase_Orders",
   "null_policy": "EMPTY_AS_NULL",
+  "primary_key": [
+    "PO_ID"
+  ],
   "relations": [
     {
       "cardinality": "N:1",

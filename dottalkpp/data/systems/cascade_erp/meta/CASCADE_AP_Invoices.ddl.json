@@ -109,5 +109,8 @@
     }
   ],
   "schema_version": "1.0",
-  "table": "CASCADE_AP_Invoices"
+  "table": "CASCADE_AP_Invoices",
+  "primary_key": [
+    "AP_Invoice_ID"
+  ]
 }

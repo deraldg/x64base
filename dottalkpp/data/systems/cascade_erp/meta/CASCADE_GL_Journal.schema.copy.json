@@ -72,6 +72,9 @@
   "logical_policy": "ZERO_ONE",
   "name": "CASCADE_GL_Journal",
   "null_policy": "EMPTY_AS_NULL",
+  "primary_key": [
+    "Journal_ID"
+  ],
   "relations": [
     {
       "cardinality": "N:1",

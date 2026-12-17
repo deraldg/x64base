@@ -109,6 +109,9 @@
   "logical_policy": "ZERO_ONE",
   "name": "CASCADE_Customers",
   "null_policy": "EMPTY_AS_NULL",
+  "primary_key": [
+    "Customer_ID"
+  ],
   "relations": [],
   "table": "CASCADE_Customers",
   "version": "1.0",

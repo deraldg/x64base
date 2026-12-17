@@ -114,5 +114,8 @@
     }
   ],
   "schema_version": "1.0",
-  "table": "CASCADE_Vendor_Items"
+  "table": "CASCADE_Vendor_Items",
+  "primary_key": [
+    "Vendor_Item_ID"
+  ]
 }

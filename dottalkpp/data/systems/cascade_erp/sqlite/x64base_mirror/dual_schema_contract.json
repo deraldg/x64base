@@ -11871,7 +11871,7 @@
   ],
   "parity_policy": {
     "constraints_defaults_indexes_and_view_sql": "preserved exactly in this sidecar; not claimed as native DBF enforcement",
-    "data_build": "DDL CREATE DBF X64 from explicit schemas, then IMPORT sealed table CSVs and generated read-only view CSVs",
+    "data_build": "DDL CREATE DBF X64 from explicit schemas with SEED CSV (sealed table CSVs and generated read-only view CSVs); the schema primary_key is stamped after the load",
     "tables": "one namespaced X64 DBF projection per SQLite table",
     "truth_rule": "complete logical mirror does not imply identical native database capabilities",
     "views": "one labeled materialized X64 DBF teaching snapshot per SQLite view",

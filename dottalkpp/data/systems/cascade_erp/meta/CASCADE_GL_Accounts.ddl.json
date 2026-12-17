@@ -88,5 +88,8 @@
     }
   ],
   "schema_version": "1.0",
-  "table": "CASCADE_GL_Accounts"
+  "table": "CASCADE_GL_Accounts",
+  "primary_key": [
+    "Account_ID"
+  ]
 }
