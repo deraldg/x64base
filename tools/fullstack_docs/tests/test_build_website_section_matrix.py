@@ -214,6 +214,33 @@ class DeriveTests(unittest.TestCase):
                                      "app_routes": app_routes}), encoding="utf-8")
         return p
 
+    def test_generated_routes_get_one_page_row_per_artifact_item(self) -> None:
+        # DQ-0040: /schemas/<family>/ pages are listed by a site artifact.
+        import yaml
+        site = _site(self.tmp, {"about/x": PAGE})
+        self._app(site, "schemas", "schemas/[family]")
+        art = site / "public" / "artifacts" / "cat.json"
+        art.parent.mkdir(parents=True, exist_ok=True)
+        art.write_text(json.dumps({"families": [{"slug": "schema-a"}, {"slug": "catalog-b"}]}), encoding="utf-8")
+        man = self.tmp / "manifest.yaml"
+        man.write_text(yaml.safe_dump({
+            "classes": {"static": {"pages": ["about/x"]}},
+            "app_routes": [{"path": "schemas", "class": "maintained", "source": "x"}],
+            "generated_routes": [{"template": "schemas/[family]", "class": "generated",
+                                  "generator": "site:scripts/derive.mjs", "source": "cat",
+                                  "params": {"artifact": "public/artifacts/cat.json",
+                                             "list": "families", "key": "slug"}}]}), encoding="utf-8")
+        rows, findings = self.derive(site, man)
+        self.assertEqual([], findings)
+        pages = {r["route"]: r for r in rows if r["level"] == "0"}
+        self.assertEqual({"about/x", "schemas", "schemas/schema-a", "schemas/catalog-b"}, set(pages))
+        self.assertEqual(("dynamic", "automatic"), (pages["schemas/schema-a"]["content_kind"],
+                                                     pages["schemas/schema-a"]["update_by"]))
+        self.assertEqual("https://x64base.com/schemas/catalog-b/", pages["schemas/catalog-b"]["url"])
+        art.unlink()
+        _, findings = self.derive(site, man)
+        self.assertTrue(any("artifact is missing" in f for f in findings), findings)
+
     def test_app_routes_get_one_page_row_each(self) -> None:
         # 2026-12-10: the walker saw .mdx only, so /news had no row at all.
         site = _site(self.tmp, {"about/x": PAGE})

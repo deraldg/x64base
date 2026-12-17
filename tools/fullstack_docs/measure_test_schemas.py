@@ -237,7 +237,8 @@ def schema_tables(spec: dict, data: Path) -> list[dict]:
     return tables
 
 
-def catalog_family(c: dict, register: list[dict], root: Path) -> dict:
+def catalog_family(c: dict, register: list[dict], root: Path,
+                   disk: dict[str, Path] | None = None) -> dict:
     groups = [g for g in c.get("register_groups") or []]
     bad = sorted(set(groups) & SECURITY_GROUPS)
     if bad:
@@ -245,8 +246,8 @@ def catalog_family(c: dict, register: list[dict], root: Path) -> dict:
     rows = [r for r in register if r["GROUP"] in groups]
     if not rows:
         raise KeyError(f"catalog {c.get('id')}: no register rows in groups {groups}")
-    pinned = {r["TABLE"].upper(): r.get("DATA_DIR", "") for r in register}
-    disk = schema_audit.on_disk([root], pinned)
+    if disk is None:
+        disk = schema_audit.on_disk([root], {r["TABLE"].upper(): r.get("DATA_DIR", "") for r in register})
     tables, total = [], 0
     for r in rows:
         t = r["TABLE"].upper()
@@ -299,13 +300,17 @@ def build_catalog(data: Path) -> dict:
         f["tables"] = schema_tables(s.get("measure") or {}, data)
         fams.append(f)
     claimed: dict[str, str] = {}
+    # One walk of the data tree for every catalog: the walk is the slow part
+    # (15 walks over a network mount did not finish in 3 minutes, 2026-12-16).
+    pinned = {r["TABLE"].upper(): r.get("DATA_DIR", "") for r in register}
+    disk = schema_audit.on_disk([root], pinned)
     for c in reg.get("catalogs") or []:
         for g in c.get("register_groups") or []:
             if g in claimed:
                 raise KeyError(f"register group {g!r} is claimed by both {claimed[g]} and {c.get('id')}")
             claimed[g] = c.get("id", "")
         f = family_head(c, "catalog")
-        f.update(catalog_family(c, register, root))
+        f.update(catalog_family(c, register, root, disk))
         fams.append(f)
     unclaimed = sorted({r["GROUP"] for r in register} - set(claimed) - SECURITY_GROUPS)
     if unclaimed:
