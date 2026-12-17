@@ -44,6 +44,11 @@ States
                                                    only small items with no deadline (owner rule
                                                    2026-12-07/13: Codex gets only small, unhurried work)
   python tools/git/dev_queue.py lint               check DEV_QUEUE.csv (ids, values, dependencies)
+
+PR links (DQ-g): a PR body line "Item: DQ-0012" (New-LanePR.ps1 -Item DQ-0012)
+makes the item DOING while the PR is open, and takes it out of the queue as
+done once the PR merges (with a NOTE to set STATUS done in the CSV). Read from
+GitHub with gh; --offline skips it.
   python tools/git/dev_queue.py rebuild|check|history   the x64 ledger, as in pr_queue.py
 
 Exit code: 0 when the queue was read, 1 when lint finds a problem, 2 when the
@@ -119,6 +124,7 @@ class Item:
     note: str = ""
     next_look: str = ""         # open items only
     where: str = ""             # open items only
+    pr: int = 0                 # an open PR that names it (Item: line)
     # filled in by order_queue
     state: str = ""
     why: list[str] = field(default_factory=list)
@@ -203,6 +209,69 @@ def lint(items: list[Item], open_ids: set[str]) -> list[str]:
                 if "|" in v:
                     errs.append(f"{tag}: {f} contains '|' (the SQLSEL column separator)")
     return errs
+
+
+# --------------------------------------------------------- PR links (Q2, DQ-g)
+# A PR body line "Item: DQ-0012" (New-LanePR.ps1 -Item) ties the PR to the item:
+# an open PR makes the item DOING; a merged PR takes it out of the queue as done.
+# DEV_QUEUE.csv stays the truth: the run prints a reminder to set STATUS done.
+
+ITEM_LINE = re.compile(r"(?im)^\s*[-*]?\s*items?\s*:\s*((?:DQ-\d{4}[\s,;]*(?:and\s+)?)+)")
+DQ_REF = re.compile(r"DQ-\d{4}")
+
+
+def declared_items(body: str) -> list[str]:
+    """DQ ids named on "Item:" lines of a PR body, in order, no repeats."""
+    out: list[str] = []
+    for m in ITEM_LINE.finditer(body or ""):
+        for d in DQ_REF.findall(m.group(1)):
+            if d not in out:
+                out.append(d)
+    return out
+
+
+def _gh_list(path: str) -> list:
+    proc = subprocess.run(["gh", "api", "-X", "GET", path], capture_output=True, text=True,
+                          encoding="utf-8", errors="replace")
+    if proc.returncode != 0:
+        raise RuntimeError(f"gh api {path}: {proc.stderr.strip() or proc.stdout.strip()}")
+    return json.loads(proc.stdout or "[]") or []
+
+
+def load_pr_links(repo: str) -> dict[str, list[tuple[int, str, str]]]:
+    """item -> [(PR number, open / merged / closed, head branch)] from the open PRs
+    and the 100 most recently updated closed ones."""
+    links: dict[str, list[tuple[int, str, str]]] = {}
+    raws = _gh_list(f"repos/{repo}/pulls?state=open&per_page=100")
+    raws += _gh_list(f"repos/{repo}/pulls?state=closed&sort=updated&direction=desc&per_page=100")
+    for raw in raws:
+        st = "open" if raw.get("state") == "open" else ("merged" if raw.get("merged_at") else "closed")
+        for d in declared_items(raw.get("body") or ""):
+            links.setdefault(d, []).append((raw["number"], st, raw.get("head", {}).get("ref", "")))
+    return links
+
+
+def apply_links(items: list[Item], links: dict) -> list[str]:
+    """Fold the PR links into the items; returns reminder lines for the CSV."""
+    notes = []
+    for i in items:
+        if i.status in GONE:
+            continue
+        got = links.get(i.item, [])
+        merged = [n for n, st, _ in got if st == "merged"]
+        opened = [(n, h) for n, st, h in got if st == "open"]
+        if merged and not opened:
+            i.status = "done"
+            i.note = (i.note + "; " if i.note else "") + f"PR #{merged[0]} merged"
+            notes.append(f"{i.item}: PR #{merged[0]} merged; set STATUS done in {CSV_REL.as_posix()}")
+        elif opened:
+            n, head = opened[0]
+            if i.status != "parked":
+                i.status = "doing"
+                if not i.owner:
+                    i.owner = head.split("/", 1)[0] if "/" in head else "?"
+                i.pr = n
+    return notes
 
 
 # ---------------------------------------------------------------- the order
@@ -312,7 +381,7 @@ def order_queue(items: list[Item], open_items: list[Item], today: dt.date,
             i.why = ["waits for " + "; ".join(waiting)] + i.why
         elif i.status == "doing":
             i.state = "DOING"
-            i.why = [f"{i.owner} has it"] + i.why
+            i.why = [f"{i.owner} has it" + (f" (PR #{i.pr} open)" if i.pr else "")] + i.why
         else:
             i.state = "READY"
             if i.deadline:
@@ -502,6 +571,12 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     today = dt.date.fromisoformat(a.today) if a.today else dt.date.today()
+    reminders: list[str] = []
+    if not a.offline and shutil.which("gh"):
+        try:
+            reminders = apply_links(items, load_pr_links(a.repo))
+        except (RuntimeError, ValueError) as e:
+            reminders = [f"PR links not read ({e}); items keep their CSV status"]
     cache: dict = {}
     pr_state = (lambda n: "unchecked") if a.offline else (lambda n: _pr_state(a.repo, n, cache))
     placed, gone = order_queue(items, open_items, today, pr_state)
@@ -519,11 +594,13 @@ def main(argv: list[str] | None = None) -> int:
     if a.json:
         print(json.dumps([{"position": i.position, "item": i.item, "kind": i.kind, "lane": i.lane,
                            "priority": i.priority, "size": i.size, "deadline": i.deadline,
-                           "state": i.state, "owner": i.owner, "depends": i.depends, "why": i.why,
+                           "state": i.state, "owner": i.owner, "pr": i.pr or None, "depends": i.depends, "why": i.why,
                            "title": i.title} for i in placed], indent=2))
         return 0
     if errs:
         print(f"WARNING: {CSV_REL.as_posix()} has {len(errs)} problem(s); run: python tools/git/dev_queue.py lint")
+    for r in reminders:
+        print(f"NOTE: {r}")
     if a.next:
         i = next_item(placed, a.agent)
         who = f" for {a.agent}" if a.agent else ""

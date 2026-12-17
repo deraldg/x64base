@@ -43,6 +43,13 @@
   (-Base claude/<other-lane>) is ordered after that PR without it; say it
   anyway. Added 2026-12-16 (owner ask: merge PRs from several AIs in order).
 
+  -Item names the dev-queue items this PR delivers (for example -Item DQ-0012
+  or -Item DQ-0012,DQ-0013). Each becomes an "Item: DQ-nnnn" line beside the
+  Depends-on lines. tools/git/dev_queue.py (.\Dev-Queue.ps1) reads it: while
+  the PR is open the item shows DOING, and once it merges the item leaves the
+  queue as done (AIF-208, ruling DQ-g). Set STATUS done in
+  coordination\DEV_QUEUE.csv in the same PR when you can.
+
   -PushOnly resumes after a red gate was fixed: the lane worktree already
   holds the commits, so it skips steps 3 to 6 and runs the gate, the push and
   the PR. -Files and -Delete are then not needed.
@@ -79,6 +86,7 @@ param(
   [string]$Aif = '',
   [string]$Notes = '',
   [string[]]$DependsOn = @(),
+  [string[]]$Item = @(),
   [string]$NotesFile,
   [string[]]$GateRow = @(),
   [string]$Source = 'D:\code\ccode',
@@ -119,6 +127,11 @@ $dependsNums = @($DependsOn | ForEach-Object { $_ -split '[,\s]+' } | ForEach-Ob
 $badDep = @($dependsNums | Where-Object { $_ -notmatch '^\d+$' })
 if ($badDep.Count -gt 0) { throw "STOP: -DependsOn takes PR numbers, not: $($badDep -join ', ')" }
 $dependsLines = @($dependsNums | ForEach-Object { [int]$_ } | Sort-Object -Unique | ForEach-Object { "Depends-on: #$_" })
+# -Item DQ-0012,DQ-0013: the dev-queue items this PR delivers (AIF-208, DQ-g).
+$itemIds = @($Item | ForEach-Object { $_ -split '[,\s]+' } | ForEach-Object { $_.Trim().ToUpper() } | Where-Object { $_ })
+$badItem = @($itemIds | Where-Object { $_ -notmatch '^DQ-\d{4}$' })
+if ($badItem.Count -gt 0) { throw "STOP: -Item takes dev-queue ids like DQ-0012, not: $($badItem -join ', ')" }
+$dependsLines += @($itemIds | Sort-Object -Unique | ForEach-Object { "Item: $_" })
 $normPath = { param($x) ($x -replace '\\', '/').Trim() }
 $undeclared = if ($PushOnly) { @() } else { @($AllowData | Where-Object { @($Files | ForEach-Object { & $normPath $_ }) -notcontains (& $normPath $_) }) }
 if ($undeclared.Count -gt 0) {
@@ -159,7 +172,7 @@ Write-Host "gh        : $(if ($gh) { $gh.Source } else { 'NOT FOUND -- the scrip
 Write-Host 'files     :'
 foreach ($f in $Files) { Write-Host ('  copy    {0}  ({1} bytes)' -f $f, (Get-Item -LiteralPath (Join-Path $Source $f)).Length) }
 foreach ($f in $Delete) { Write-Host "  delete  $f" }
-if ($dependsLines.Count -gt 0) { Write-Host "depends   : $($dependsLines -join ', ') (merge queue: .\PR-Queue.ps1)" }
+if ($dependsLines.Count -gt 0) { Write-Host "depends   : $($dependsLines -join ', ') (merge queue: .\PR-Queue.ps1; items: .\Dev-Queue.ps1)" }
 Write-Host '--- commit message ---'
 Write-Host $Message.TrimEnd()
 Write-Host '----------------------'

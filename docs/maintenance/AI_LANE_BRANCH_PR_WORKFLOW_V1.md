@@ -131,6 +131,12 @@ States: READY (merge it), WAIT (an open PR it depends on comes first, or
 checks are still running), BLOCKED (draft, merge conflict, red checks, a
 dependency closed without merging, or a dependency cycle).
 
+A PR that delivers a dev-queue item says so with a line `Item: DQ-0012`
+(`New-LanePR.ps1 -Item DQ-0012`). The PR queue ignores it; the dev queue
+(`.\Dev-Queue.ps1`, AIF-208) shows the item DOING while the PR is open and
+takes it out as done when the PR merges. See
+`docs/maintenance/COORDINATION_DEV_QUEUE_V1.md`.
+
 **Every agent that opens a PR (Claude, Codex, Copilot, Grok) writes a
 `Depends-on: #N` line for each open PR its change needs merged first.** A
 stacked base is found anyway; a dependency on a sibling PR's file or row is
