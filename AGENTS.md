@@ -58,6 +58,8 @@ handoff (AIF-057)".
   `%LOCALAPPDATA%\x64base\bbs\tokens\<member>.token`, never the owner's. Use the
   CLI path (`./datarun.ps1 -CommandLines 'USER LOGIN <member> <token>', ...`);
   it writes the store directly and works when `dottalk_bbsd` is down.
+  A Claude project posts as its own member, `member.ai.claude.<project id>`:
+  `docs/maintenance/CONNECTED_PROJECTS_PLAYBOOK_V1.md`.
 - **Stays AI-optional:** any scheduled check that lists unacked hand-offs runs
   as a plain script, never as a precondition on an agent being awake.
 

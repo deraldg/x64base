@@ -1166,6 +1166,9 @@ The child does not take a second lease and does not release the parent's.
 
 - Member: `X64BASE_CONCH_MEMBER`, else `-ConchMember`, else
   `member.ai.claude.cowork` (most handed landing scripts are Claude's).
+  Each Claude project has its own member, `member.ai.claude.<project id>`, and
+  sets `X64BASE_CONCH_MEMBER` to it:
+  `docs/maintenance/CONNECTED_PROJECTS_PLAYBOOK_V1.md`, section 1.
 - Secret: `X64BASE_CONCH_TOKEN`, else the member's token file
   `%LOCALAPPDATA%\x64base\bbs\tokens\<member>.token` (`X64BASE_BBS_STATE`
   overrides the state folder). The owner writes a service member's token file

@@ -201,6 +201,21 @@ apps:
       Pointer skill for the Master Document Organizer (manualgen). Recall trigger
       manualgen. apply-* steps still need their authorization records.
 
+  - id: app.labtalk.xconnect_skill
+    name: xconnect Skill
+    kind: agent_skill
+    status: active_source
+    languages: [markdown]
+    root: ../.claude/skills/xconnect
+    docs: [SKILL.md]
+    concepts:
+      - concept.evidence.review
+    notes: >-
+      Short path for every project connected to dottalkpp: per-project BBS member,
+      board.worklog, the conch, posting, landing by PR. Copy of
+      docs/maintenance/CONNECTED_PROJECTS_PLAYBOOK_V1.md sections 1-5, also saved
+      as an account skill. Grants no execution authority.
+
   # Umbrella: every supporting agent tool for AI Portal work, in one place.
   # Members are the records above; this entry adds no authority of its own.
   - id: app.labtalk.agent_skills
@@ -215,6 +230,7 @@ apps:
       - app.labtalk.xbbs_skill
       - app.labtalk.selfdoc_skill
       - app.labtalk.mdo_skill
+      - app.labtalk.xconnect_skill
       - app.labtalk.gptbase
     concepts:
       - concept.ai_friendly.assimilation

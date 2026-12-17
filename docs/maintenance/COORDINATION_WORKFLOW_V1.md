@@ -51,6 +51,7 @@ claim -> worktree -> work -> conch -> lane branch + PR -> PR queue -> merge -> s
 | Merge + sync | Bring the shared checkout up to `origin/development`; set others' uncommitted edits aside when they block | `.\Sync-Development.ps1`; `.\Sync-SetAside.ps1` | `AI_LANE_BRANCH_PR_WORKFLOW_V1.md`, "The flow on Grimwood" | AIF-082 |
 | Gate | Commit and push checks (collision gate, role guard, stages) | `tools/staging/prepush_gate.py`; `tools/staging/repository_role_guard.py`; `tools/coordination/aif_collision_gate.py` | `AI_SESSION_COORDINATION_PROTOCOL_V1.md` | AIF-050, AIF-156 |
 | Hand-off | Agent-to-agent hand-offs on `board.worklog`; receiver replies ACK | BBS | `AI_BBS_OPERATIONS_RUNBOOK_V1.md`, "Worklog / agent handoff" | AIF-057 |
+| Connected projects | The common page for every project connected to dottalkpp (each Claude project, other agents): its own BBS member `member.ai.claude.<project id>`, read the board, conch, post, commit | skill `xconnect` | `CONNECTED_PROJECTS_PLAYBOOK_V1.md` | AIF-050 |
 | Upkeep passes | Daily checks over the queue and the worktree (`PASS.PRQUEUE`, `PASS.WORKTREE`); proposed `PASS.CLAIMS`, `PASS.HANDOFFS` | `tools/passes/run_passes.py`; `tools/passes/upkeep_audit.py`; catalog `tools/passes/passes.csv` | `AIF193_SCHEDULED_MAINTENANCE_PASSES_CONCEPT_V1.md` | AIF-193 |
 | Promote | development -> staging -> GitHub `main` (main is PR-only too) | `tools/staging/` | `PROMOTION_PROCESS.md`; `WORKFLOW_X64BASE.md`; `docs/contracts/REPOSITORY_ROLE_AND_PROMOTION_CONTRACT_V1.md` | AIF-082, AIF-120 |
 
