@@ -3,7 +3,7 @@ title: "The x64base Development Environment (x64de)"
 description: "How x64base is built day to day: the house processes (land, sync, build, docs), the one front-door script that lists and runs their steps, and the registry that says which of the project's scripts are current."
 ---
 
-> **Derived from developer-manual chapter DEV-47** (anchor `ANCHOR-COORDINATION`),
+> **Derived from developer-manual chapter DEV-52** (anchor `ANCHOR-COORDINATION`),
 > measured 2026-12-17 PT. If this page and the chapter disagree, the chapter wins.
 
 x64base is built by one maintainer working with several AI agents in one
@@ -25,7 +25,7 @@ order a person runs them.
 | --- | --- |
 | The front door | One script at the repo root, `.\x64de.ps1`, that lists the processes, shows their steps, and runs a step on request |
 | The registry | Every root script says what it is in its own header banner (status, entry point, who calls it); the processes are one table, `coordination/X64DE_PROCESSES.csv` |
-| The chapter | DEV-47 in the [developer manual](/docs/dev/developer-manual) (from the next manual build), the long form of this page |
+| The chapter | DEV-52 in the [developer manual](/docs/dev/developer-manual) (from the next manual build), the long form of this page |
 
 A check, `tools/x64de/check_x64de.py`, runs with the project's other static
 gates. It fails when a root script has no banner or no status, when a
