@@ -29,12 +29,21 @@ It reads SYSMEMBER ID and MKEY only, never credentials.
 
 RULES.
   hand-off  a thread on the worklog board whose SUBJECT starts with "HANDOFF "
-            and contains "->"; the text after "->" is the recipient.
+            or "Hand-off:" (any case). The recipient is the text after "->" in
+            the subject; when the subject names none, it is the first member key
+            (member.*) other than the opener's named in the root post body.
+  readdressed  a later post BY THE OPENER whose body names another member key
+            next to a cue ("->", addressee, readdress, correction, corrected,
+            "ACK as") moves the hand-off to the last member key in that post.
+            The subject keeps the old name; TO shows the new one, ORIG_TO the old.
   ACKed     some reply (KIND 1) in that thread was written by a member whose
             key matches the recipient by prefix (member.ai.codex matches
             member.ai.codex.local; member.ai.claude matches member.ai.claude.cowork).
             Any reply by the recipient counts; the house wording is "ACK".
-  closed    not ACKed, but the thread is closed (SYSTHREAD STATE 2, e.g. a duplicate
+  relayed   not ACKed, but a reply begins "Relayed for <name>" and <name> is one
+            dot-segment of the recipient's key (Grok -> member.ai.grok.xai). Hosted
+            AIs cannot post; the relayer's reply is their answer. Resolved.
+  closed    not ACKed nor relayed, but the thread is closed (SYSTHREAD STATE 2, e.g. a duplicate
             closed by its opener). Resolved; never overdue.
   open      not ACKed and not closed. Overdue when open longer than --hours (default 24).
   unknown-recipient  the addressed key matches no member (a typo or retired key).
@@ -47,6 +56,7 @@ from __future__ import annotations
 import argparse
 import csv
 import datetime as dt
+import re
 import subprocess
 import sys
 import time
@@ -65,7 +75,7 @@ SQLSEL SELECT ID, BOARDID, OPENEDBY, OPENAT, STATE, SUBJECT FROM SYSTHREAD
 WORKSPACE CLOSE
 SELECT 0
 USE SYSPOST
-SQLSEL SELECT ID, THREADID, AUTHORID, KIND, POSTAT FROM SYSPOST
+SQLSEL SELECT ID, THREADID, AUTHORID, KIND, POSTAT, BODY FROM SYSPOST
 WORKSPACE CLOSE
 SELECT 0
 SETPATH DBF metadata/identity
@@ -78,7 +88,7 @@ QUIT
 HEADERS = {
     "ID | BKEY": ("boards", 2),
     "ID | BOARDID | OPENEDBY | OPENAT | STATE | SUBJECT": ("threads", 6),
-    "ID | THREADID | AUTHORID | KIND | POSTAT": ("posts", 5),
+    "ID | THREADID | AUTHORID | KIND | POSTAT | BODY": ("posts", 6),
     "ID | MKEY": ("members", 2),
 }
 
@@ -120,43 +130,85 @@ def matches(member: str, addressed: str) -> bool:
     return member == addressed or member.startswith(addressed + ".") or addressed.startswith(member + ".")
 
 
+MEMBER_RE = re.compile(r"member\.[a-z0-9_]+(?:\.[a-z0-9_]+)*", re.I)
+READDRESS_CUE = re.compile(r"->|addressee|re-?address|correct(?:ion|ed)|ack as", re.I)
+RELAY_RE = re.compile(r"^\s*relayed\s+for\s+([A-Za-z0-9_-]+)", re.I)
+
+
+def keys_in(body: str) -> list[str]:
+    return [k.rstrip(".").lower() for k in MEMBER_RE.findall(body or "")]
+
+
+def is_handoff(subject: str) -> bool:
+    u = subject.upper()
+    return (u.startswith("HANDOFF ") or u.startswith("HAND-OFF:") or u.startswith("HAND-OFF ")
+            or u.startswith("HANDOFF:"))
+
+
+def split_subject(subject: str) -> tuple[str, str]:
+    """(lane, recipient-or-empty) from a hand-off subject."""
+    head = re.sub(r"^\s*hand-?off\s*:?\s*", "", subject, flags=re.I)
+    if "->" in head:
+        lane, rest = head.split("->", 1)
+        rest = rest.strip()
+        return lane.strip(), (rest.split()[0] if rest else "")
+    return head.strip()[:60], ""
+
+
+def relayed_for(body: str, to: str) -> bool:
+    m = RELAY_RE.match(body or "")
+    return bool(m and to and m.group(1).lower() in to.lower().split("."))
+
+
 def build(got, hours: float, board_key: str, now: float):
     members = {r[0]: r[1] for r in got["members"]}
     boards = {r[0]: r[1] for r in got["boards"]}
     posts_by_thread: dict[str, list] = {}
-    for pid, tid, aid, kind, at in got["posts"]:
-        posts_by_thread.setdefault(tid, []).append((pid, members.get(aid, f"id{aid}"), kind, at))
+    for pid, tid, aid, kind, at, body in got["posts"]:
+        posts_by_thread.setdefault(tid, []).append((pid, members.get(aid, f"id{aid}"), kind, at, body))
     rows = []
     for tid, bid, opener, opened_at, tstate, subject in got["threads"]:
         if boards.get(bid, "") != board_key:
             continue
-        if not subject.upper().startswith("HANDOFF ") or "->" not in subject:
+        if not is_handoff(subject):
             continue
-        lane = subject[8:subject.index("->")].strip()
-        to = subject.split("->", 1)[1].strip().split()[0] if subject.split("->", 1)[1].strip() else ""
-        known = any(matches(m, to) for m in members.values())
-        posts = sorted(posts_by_thread.get(tid, []), key=lambda p: int(p[3] or 0))
+        lane, to = split_subject(subject)
+        opener_key = members.get(opener, f"id{opener}")
+        posts = sorted(posts_by_thread.get(tid, []), key=lambda p: (int(p[3] or 0), int(p[0] or 0)))
         root = next((p for p in posts if p[2] == "0"), posts[0] if posts else None)
-        acks = [p for p in posts if p[2] == "1" and matches(p[1], to)]
+        if not to and root:
+            to = next((k for k in keys_in(root[4]) if not matches(k, opener_key)), "")
+        orig_to = to
+        for p in posts:
+            if p is root or p[1] != opener_key or not READDRESS_CUE.search(p[4] or ""):
+                continue
+            new = [k for k in keys_in(p[4]) if not matches(k, opener_key) and k != to]
+            if new:
+                to = new[-1]
+        known = bool(to) and any(matches(m, to) for m in members.values())
+        acks = [p for p in posts if p[2] == "1" and to and matches(p[1], to)]
+        relays = [p for p in posts if p[2] == "1" and relayed_for(p[4], to)]
         try:
             age_h = (now - int(opened_at)) / 3600.0
         except ValueError:
             age_h = -1
-        state = "ACKED" if acks else ("CLOSED" if tstate == "2" else
+        state = "ACKED" if acks else "RELAYED" if relays else ("CLOSED" if tstate == "2" else
                                       "UNKNOWN-RECIPIENT" if not known else
                                        ("OVERDUE" if age_h > hours else "OPEN"))
         rows.append({
             "THREAD": tid, "ROOTPOST": root[0] if root else "", "LANE": lane, "TO": to,
+            "ORIG_TO": orig_to if orig_to != to else "",
             "FROM": members.get(opener, f"id{opener}"),
             "OPENED_UTC": dt.datetime.fromtimestamp(int(opened_at), dt.timezone.utc).strftime("%Y-%m-%d %H:%M") if opened_at.isdigit() else "",
             "AGE_H": f"{age_h:.0f}", "STATE": state,
-            "ACKPOST": acks[0][0] if acks else "", "REPLIES": str(sum(1 for p in posts if p[2] == "1")),
+            "ACKPOST": acks[0][0] if acks else (relays[0][0] if relays else ""), "REPLIES": str(sum(1 for p in posts if p[2] == "1")),
             "SUBJECT": subject,
         })
     return rows
 
 
-COLS = ["THREAD", "ROOTPOST", "LANE", "TO", "FROM", "OPENED_UTC", "AGE_H", "STATE", "ACKPOST", "REPLIES", "SUBJECT"]
+RESOLVED = ("ACKED", "RELAYED", "CLOSED")
+COLS = ["THREAD", "ROOTPOST", "LANE", "TO", "ORIG_TO", "FROM", "OPENED_UTC", "AGE_H", "STATE", "ACKPOST", "REPLIES", "SUBJECT"]
 
 
 def main(argv=None):
@@ -185,12 +237,14 @@ def main(argv=None):
     out.mkdir(parents=True, exist_ok=True)
     with (out / "handoff_status_latest.csv").open("w", encoding="ascii", errors="replace", newline="") as fh:
         w = csv.DictWriter(fh, fieldnames=COLS, lineterminator="\r\n"); w.writeheader(); w.writerows(rows)
-    shown = rows if a.all else [r for r in rows if r["STATE"] not in ("ACKED", "CLOSED")]
+    shown = rows if a.all else [r for r in rows if r["STATE"] not in RESOLVED]
     print(f"handoff-status: {len(rows)} hand-off(s) on {a.board}"
-          + (f" to {a.member}" if a.member else "") + f"; {sum(r['STATE']=='ACKED' for r in rows)} ACKed, {sum(r['STATE']=='CLOSED' for r in rows)} closed")
+          + (f" to {a.member}" if a.member else "") + f"; {sum(r['STATE']=='ACKED' for r in rows)} ACKed, {sum(r['STATE']=='RELAYED' for r in rows)} relayed, "
+          f"{sum(r['STATE']=='CLOSED' for r in rows)} closed")
     for r in shown:
         print(f"  {r['STATE']:17} thread {r['THREAD']:>4} post {r['ROOTPOST']:>4}  {r['AGE_H']:>5}h  "
-              f"{r['FROM']} -> {r['TO']}  {r['SUBJECT'][:70]}")
+              f"{r['FROM']} -> {r['TO']}" + (f" (was {r['ORIG_TO']})" if r["ORIG_TO"] else "")
+              + f"  {r['SUBJECT'][:70]}")
     bad = [r for r in rows if r["STATE"] in ("OVERDUE", "UNKNOWN-RECIPIENT")]
     return 3 if bad else 0
 
