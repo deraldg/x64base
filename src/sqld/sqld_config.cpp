@@ -95,28 +95,53 @@ bool load_config(const fs::path& path, Config& out, std::string& error) {
         error = "databases must name at least one database: { \"key\": \"folder holding its tables\" }";
         return false;
     }
+    // Top-level default first: a database entry may override it (J5).
+    if (j.contains("access")) {
+        if (!j.at("access").is_string()) { error = "access must be text"; return false; }
+        out.access = j.at("access").get<std::string>();
+    }
+    auto valid_access = [](const std::string& a) { return a == "read_only" || a == "read_write"; };
+    if (!valid_access(out.access)) {
+        error = "access '" + out.access + "' must be read_only or read_write";
+        return false;
+    }
     for (auto it = j.at("databases").begin(); it != j.at("databases").end(); ++it) {
         if (!valid_db_key(it.key())) {
             error = "database key '" + it.key() + "' must be 1..64 letters, digits, '_' or '-'";
             return false;
         }
-        if (!it.value().is_string()) { error = "databases." + it.key() + " must be a folder path"; return false; }
+        // "key": "folder"  or  "key": { "path": "folder", "access": "read_write" }
+        std::string folder, access = out.access;
+        if (it.value().is_string()) {
+            folder = it.value().get<std::string>();
+        } else if (it.value().is_object() && it.value().contains("path") && it.value().at("path").is_string()) {
+            folder = it.value().at("path").get<std::string>();
+            for (auto k = it.value().begin(); k != it.value().end(); ++k)
+                if (k.key() != "path" && k.key() != "access") {
+                    error = "databases." + it.key() + ": unknown key '" + k.key() + "' (path, access)";
+                    return false;
+                }
+            if (it.value().contains("access")) {
+                if (!it.value().at("access").is_string()) { error = "databases." + it.key() + ".access must be text"; return false; }
+                access = it.value().at("access").get<std::string>();
+            }
+        } else {
+            error = "databases." + it.key() + " must be a folder path or { \"path\": ..., \"access\": ... }";
+            return false;
+        }
+        if (!valid_access(access)) {
+            error = "databases." + it.key() + ".access '" + access + "' must be read_only or read_write";
+            return false;
+        }
         std::error_code ec;
-        fs::path p = it.value().get<std::string>();
+        fs::path p = folder;
         if (!fs::is_directory(p, ec)) {
             error = "databases." + it.key() + ": folder " + p.string() + " does not exist";
             return false;
         }
         out.databases[it.key()] = fs::canonical(p, ec);
         if (ec) { error = "databases." + it.key() + ": cannot resolve " + p.string(); return false; }
-    }
-    if (j.contains("access")) {
-        if (!j.at("access").is_string()) { error = "access must be text"; return false; }
-        out.access = j.at("access").get<std::string>();
-    }
-    if (out.access != "read_only") {
-        error = "access '" + out.access + "' is refused: J1 serves read_only only (writes are phase J5)";
-        return false;
+        out.db_access[it.key()] = access;
     }
     if (j.contains("log")) {
         if (!j.at("log").is_string()) { error = "log must be a file path"; return false; }

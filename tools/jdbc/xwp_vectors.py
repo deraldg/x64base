@@ -190,8 +190,8 @@ def long_chunk(stmt_id: int, column: int, total: int, last: bool, data: bytes) -
     return frame("l", u32(stmt_id) + u16(column) + u64(total) + u8(1 if last else 0) + b(data))
 
 
-def complete(stmt_id: int, rows_sent: int, more: bool) -> bytes:
-    return frame("c", u32(stmt_id) + u64(rows_sent) + u8(1 if more else 0) + s("SELECT"))
+def complete(stmt_id: int, rows_sent: int, more: bool, tag: str = "SELECT") -> bytes:
+    return frame("c", u32(stmt_id) + u64(rows_sent) + u8(1 if more else 0) + s(tag))
 
 
 def fetch(stmt_id: int, count: int) -> bytes:
@@ -228,6 +228,11 @@ def cancel(session_id: int, cancel_key: int) -> bytes:
 
 def bye() -> bytes:
     return frame("X", b"")
+
+
+def txn(op: int) -> bytes:
+    """XWP 1.2: 1 autocommit on, 2 autocommit off, 3 commit, 4 rollback."""
+    return frame("T", u8(op))
 
 
 # ---- example conversations ----------------------------------------------------------
@@ -345,6 +350,26 @@ def conversations() -> list[tuple[str, list[tuple[str, str, str, bytes]]]]:
         ("canceled", "S->C", "on the target session: 57014, then READY",
          error(1, "57014", "statement canceled")),
     ]
+    c7 = [
+        ("HELLO", "C->S", "1.2 client, database cascade, read_only=0",
+         frame("H", u16(1) + u16(2) + s("x64base-jdbc") + s("0.1.0") + s("cascade") + kv([("read_only", "0")]))),
+        ("QUERY", "C->S", "stmt 6, autocommit UPDATE naming the row by its declared key",
+         query(6, "UPDATE T_DEMO SET NAME = 'Ada L' WHERE ID = 1")),
+        ("COMPLETE", "S->C", "stmt 6, 1 row affected, no ROW_DESC, tag UPDATE", complete(6, 1, False, "UPDATE")),
+        ("READY", "S->C", "idle (autocommit: already committed)", ready()),
+        ("QUERY", "C->S", "stmt 7, UPDATE of a table with no declared primary key",
+         query(7, "UPDATE T_NOKEY SET NAME = 'x'")),
+        ("ERROR", "S->C", "stmt 7, 55000 (7.7a): a keyless table is read-only over XWP",
+         error(7, "55000", "Table T_NOKEY has no declared primary key; it is read-only over XWP")),
+        ("READY", "S->C", "idle", ready()),
+        ("TXN", "C->S", "op 2, autocommit off", txn(2)),
+        ("READY", "S->C", "idle (no transaction until the first DML statement)", ready()),
+        ("QUERY", "C->S", "stmt 8, DELETE by key", query(8, "DELETE FROM T_DEMO WHERE ID = 2")),
+        ("COMPLETE", "S->C", "stmt 8, 1 row, tag DELETE", complete(8, 1, False, "DELETE")),
+        ("READY", "S->C", "'T': in a transaction", ready("T")),
+        ("TXN", "C->S", "op 4, rollback", txn(4)),
+        ("READY", "S->C", "idle; the DELETE is undone", ready()),
+    ]
     return [
         ("1. Connect, negotiate, authenticate", c1),
         ("2. Query with every 1.0 value type, a second batch and a chunked memo", c2),
@@ -352,6 +377,7 @@ def conversations() -> list[tuple[str, list[tuple[str, str, str, bytes]]]]:
         ("4. Blank date with blank_as_null=1: NULL plus NOTICE 01000", c4),
         ("5. Read-only refusal, META, PING, CLOSE, BYE", c5),
         ("6. Connection-level errors and CANCEL", c6),
+        ("7. XWP 1.2 writes by primary key: autocommit UPDATE, a keyless table, a transaction", c7),
     ]
 
 

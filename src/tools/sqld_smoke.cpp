@@ -6,6 +6,8 @@
 // loopback port, starts the server binary given on the command line, and talks XWP 1.0 to
 // it with the codec in include/xwp/xwp.hpp: tables, primary keys, COUNT, typed values,
 // FETCH paging, a memo larger than one chunk, 25006 on INSERT, 22007 on a blank date,
+// XWP 1.2 writes (J5: the three gates, 42501, 55000 for a keyless table, autocommit,
+// TXN commit and rollback, rollback on disconnect),
 // PING, two connections at once (process per connection), 28000 for a bad token and for
 // a member without the grant, 3D000 for an unknown database, and a log with no token.
 //
@@ -178,6 +180,7 @@ struct Result {
     std::vector<xwp::Notice> notices;
     std::optional<xwp::Complete> complete;
     bool ready = false;
+    std::uint8_t ready_state = 0;   // 'I' idle, 'T' in a transaction (XWP 1.2)
 };
 
 struct Client {
@@ -263,7 +266,7 @@ struct Client {
                 case xwp::Complete::type: r.complete = xwp::Complete::decode(f->payload); break;
                 case xwp::Error::type: r.error = xwp::Error::decode(f->payload); break;
                 case xwp::Pong::type: break;
-                case xwp::Ready::type: r.ready = true; return r;
+                case xwp::Ready::type: r.ready = true; r.ready_state = xwp::Ready::decode(f->payload).state; return r;
                 default: return r;
             }
         }
@@ -276,6 +279,11 @@ struct Client {
     Result meta(std::uint8_t kind, const std::string& table = {}) {
         xwp::Meta m; m.stmt_id = next_stmt++; m.kind = kind; m.table_pattern = table;
         if (!xwp::net::send_message(s, m)) return {};
+        return answer();
+    }
+    Result txn(std::uint8_t op) {
+        xwp::Txn t; t.op = op;
+        if (!xwp::net::send_message(s, t)) return {};
         return answer();
     }
     void bye() { xwp::net::send_message(s, xwp::Bye{}); }
@@ -333,21 +341,27 @@ int main(int argc, char** argv) {
     std::error_code ec;
     fs::create_directories(root / "data", ec);
     fs::create_directories(root / "db", ec);
+    fs::create_directories(root / "dbrw", ec);
 
     // Identity: the owner bootstraps on the console (first run), admits two AI members
     // as students (no data.sql.read), grants one of them data.sql.read.
     using namespace dottalk::identity;
     dottalk::paths::set_slot(dottalk::paths::Slot::DATA, root / "data");
     (void)identity_store();
-    std::string tok_ok, tok_no;
+    std::string tok_ok, tok_no, tok_rd;
     {
         check(login("member.derald", "", LoginChannel::Console).ok, "owner first-run login");
         check(admit_member("member.ai.sqldsmoke", MemberKind::AI, RoleId{5}).ok, "admit member.ai.sqldsmoke");
         check(admit_member("member.ai.sqldnogrant", MemberKind::AI, RoleId{5}).ok, "admit member.ai.sqldnogrant");
+        check(admit_member("member.ai.sqldreader", MemberKind::AI, RoleId{5}).ok, "admit member.ai.sqldreader");
         check(issue_token("member.ai.sqldsmoke", tok_ok).ok && !tok_ok.empty(), "token for sqldsmoke");
         check(issue_token("member.ai.sqldnogrant", tok_no).ok && !tok_no.empty(), "token for sqldnogrant");
         const auto g = grant_permission_to("member.ai.sqldsmoke", "data.sql.read", 24);
         check(g.ok, "grant data.sql.read: " + g.message);
+        const auto gw = grant_permission_to("member.ai.sqldsmoke", "data.sql.write", 24);
+        check(gw.ok, "grant data.sql.write: " + gw.message);
+        check(issue_token("member.ai.sqldreader", tok_rd).ok && !tok_rd.empty(), "token for sqldreader");
+        check(grant_permission_to("member.ai.sqldreader", "data.sql.read", 24).ok, "grant sqldreader data.sql.read only");
         logout();
     }
 
@@ -377,6 +391,17 @@ int main(int argc, char** argv) {
               {{"1", "CUST", "NAME", "", "Customer name", "", "@!", "", "20", "", "The customer's full name", "T"},
                {"2", "CUST", "AMT", "", "Amount", "", "", "", "", "T", "", "T"}});
 
+        // The writable database (XWP 1.2): CUST with a declared key, NOKEY without one.
+        const fs::path dbrw = root / "dbrw";
+        table(dbrw / "cust.dbf", {{"ID", 'N', 6, 0}, {"NAME", 'C', 12, 0}, {"BORN", 'D', 8, 0}, {"ACTIVE", 'L', 1, 0}, {"AMT", 'N', 8, 2}},
+              {{"1", "Ann", "19700101", "T", "1"}, {"2", "Zoe", "19800101", "T", "2"}, {"3", "Bob", "19900101", "T", "3"}});
+        {
+            xbase::DbArea a; a.open((dbrw / "cust.dbf").string());
+            std::string err;
+            check(a.setFieldPrimaryDurable(1, true, &err), "stamp writable CUST.ID primary: " + err);
+        }
+        table(dbrw / "nokey.dbf", {{"ID", 'N', 6, 0}, {"NAME", 'C', 12, 0}}, {{"1", "Kim"}});
+
         const std::uint16_t port = free_port();
         const fs::path log = root / "sqld.log";
         const fs::path cfg = root / "sqld.json";
@@ -386,7 +411,8 @@ int main(int argc, char** argv) {
             out << "{\n  // scratch config written by sqld_smoke\n"
                 << "  \"listen\": { \"host\": \"127.0.0.1\", \"port\": " << port << " },\n"
                 << "  \"limits\": { \"max_connections\": 4, \"idle_timeout_s\": 60 },\n"
-                << "  \"databases\": { \"smoke\": " << js(db) << " },\n"
+                << "  \"databases\": { \"smoke\": " << js(db) << ",\n"
+                << "                 \"rw\": { \"path\": " << js(dbrw) << ", \"access\": \"read_write\" } },\n"
                 << "  \"access\": \"read_only\",\n"
                 << "  \"data_root\": " << js(root / "data") << ",\n"
                 << "  \"log\": " << js(log) << "\n}\n";
@@ -418,7 +444,7 @@ int main(int argc, char** argv) {
                 check(pk.ready && pk.rows.size() == 1 && pk.rows[0][3].text == "ID", "META primary keys: cust.ID (7.7a)");
                 auto cols = c.meta(2, "cust");
                 check(cols.ready && cols.cols.size() == 24 && cols.rows.size() == 5, "META columns: 24 JDBC columns, 5 fields");
-                check(c.welcome->minor == 1, "WELCOME negotiates 1.1 with a 1.1 client");
+                check(c.welcome->minor == 2, "WELCOME negotiates 1.2 with a 1.2 client");
                 auto disp = c.meta(xwp::Meta::Display, "cust");
                 check(disp.ready && !disp.error && disp.cols.size() == 22 && disp.rows.size() == 5,
                       "META display (kind 6): 22 columns, 5 fields" + (disp.error ? " (" + disp.error->state + " " + disp.error->message + ")" : std::string()));
@@ -530,7 +556,156 @@ int main(int argc, char** argv) {
             }
             {
                 Client c;
-                check(!c.hello(port, "smoke", {{"read_only", "0"}}) && has_state(c.error, "0A000"), "read_only=0 -> 0A000 in 1.0");
+                check(!c.hello(port, "smoke", {{"read_only", "0"}}, 1) && has_state(c.error, "0A000"), "read_only=0 from a 1.1 client -> 0A000");
+            }
+            {
+                // A 1.1 client still gets META kind 6 and its writes stay refused 25006.
+                Client c;
+                check(c.hello(port, "rw", {}, 1) && c.welcome->minor == 1, "a 1.1 client gets WELCOME 1.1");
+                check(c.auth("member.ai.sqldsmoke", tok_ok), "AUTH for the 1.1 client");
+                auto d = c.meta(xwp::Meta::Display, "cust");
+                check(d.ready && !d.error && d.cols.size() == 22, "META kind 6 still served to a 1.1 client");
+                auto u = c.query("UPDATE cust SET NAME = 'X' WHERE ID = 1");
+                check(u.ready && has_state(u.error, "25006"), "UPDATE from a 1.1 client -> 25006");
+                xwp::Txn t; t.op = xwp::Txn::Commit;
+                xwp::net::send_message(c.s, t);
+                auto e = c.answer();
+                check(has_state(e.error, "08P01") && c.closed_by_peer(), "TXN from a 1.1 client -> 08P01, then close");
+            }
+            // ---------------------------------------------------------------- XWP 1.2 writes (J5)
+            auto count_rw = [&](const std::string& where) -> long long {
+                Client v;
+                if (!v.hello(port, "rw") || !v.auth("member.ai.sqldsmoke", tok_ok)) return -1;
+                auto r = v.query("SELECT COUNT(*) FROM cust" + (where.empty() ? std::string() : " WHERE " + where));
+                v.bye();
+                if (r.rows.size() != 1) return -1;
+                return r.rows[0][0].text.empty() ? r.rows[0][0].i : std::stoll(r.rows[0][0].text);
+            };
+            auto name_of = [&](int id) -> std::string {
+                Client v;
+                if (!v.hello(port, "rw") || !v.auth("member.ai.sqldsmoke", tok_ok)) return "?";
+                auto r = v.query("SELECT NAME FROM cust WHERE ID = " + std::to_string(id));
+                v.bye();
+                return r.rows.size() == 1 ? r.rows[0][0].text : std::string("?");
+            };
+            {
+                // Gate 1: the database is served read_only.
+                Client c;
+                check(c.hello(port, "smoke", {{"read_only", "0"}}), "HELLO read_only=0 on a read-only database");
+                check(c.welcome && c.welcome->params.size() > 1 && c.welcome->params[1].second == "read_only",
+                      "WELCOME access=read_only for a read_only database");
+                check(c.auth("member.ai.sqldsmoke", tok_ok), "AUTH (read-only database)");
+                auto u = c.query("UPDATE cust SET NAME = 'X' WHERE ID = 1");
+                check(u.ready && has_state(u.error, "25006"), "UPDATE on a read_only database -> 25006");
+                c.bye();
+            }
+            {
+                // Gate 2: the connection did not ask for writes.
+                Client c;
+                check(c.hello(port, "rw") && c.auth("member.ai.sqldsmoke", tok_ok), "connect rw with read_only=1 (default)");
+                check(c.welcome && c.welcome->params.size() > 1 && c.welcome->params[1].second == "read_write",
+                      "WELCOME access=read_write for a read_write database");
+                auto u = c.query("UPDATE cust SET NAME = 'X' WHERE ID = 1");
+                check(u.ready && has_state(u.error, "25006"), "UPDATE on a read_only=1 connection -> 25006");
+                c.bye();
+            }
+            {
+                // Gate 3: the member holds data.sql.read but not data.sql.write.
+                Client c;
+                check(c.hello(port, "rw", {{"read_only", "0"}}) && c.auth("member.ai.sqldreader", tok_rd),
+                      "a reader connects read_only=0");
+                auto u = c.query("UPDATE cust SET NAME = 'X' WHERE ID = 1");
+                check(u.ready && has_state(u.error, "42501"), "UPDATE without data.sql.write -> 42501");
+                c.bye();
+            }
+            {
+                Client c;
+                check(c.hello(port, "rw", {{"read_only", "0"}}) && c.auth("member.ai.sqldsmoke", tok_ok), "a writer connects read_only=0");
+                auto u = c.query("UPDATE cust SET NAME = 'Anna' WHERE ID = 1");
+                check(u.ready && !u.error && u.complete && u.complete->rows_sent == 1 && u.complete->command_tag == "UPDATE" &&
+                          u.cols.empty() && u.ready_state == 'I',
+                      "autocommit UPDATE by key -> COMPLETE 1 row, tag UPDATE, READY idle" +
+                          (u.error ? " (" + u.error->state + " " + u.error->message + ")" : std::string()));
+                check(name_of(1) == "Anna", "another connection sees the UPDATE (got " + name_of(1) + ")");
+                auto nk = c.query("UPDATE nokey SET NAME = 'Lee' WHERE ID = 1");
+                check(nk.ready && has_state(nk.error, "55000"), "UPDATE of a keyless table -> 55000 (7.7a)");
+                auto nki = c.query("INSERT INTO nokey (ID, NAME) VALUES (2, 'Lee')");
+                check(nki.ready && has_state(nki.error, "55000"), "INSERT into a keyless table -> 55000");
+                // The literals cascade_app sends (uidef_data_server.cpp to_literal).
+                auto lit = c.query("UPDATE cust SET NAME = 'O''Hara', BORN = DATE '2026-12-17', ACTIVE = FALSE, AMT = 12.5 WHERE ID = 1");
+                check(lit.ready && !lit.error && lit.complete && lit.complete->rows_sent == 1,
+                      "UPDATE with '' quote, DATE literal, FALSE and a decimal" + (lit.error ? " (" + lit.error->state + " " + lit.error->message + ")" : std::string()));
+                auto nul = c.query("UPDATE cust SET AMT = NULL WHERE ID = 1");
+                check(nul.ready && has_state(nul.error, "23000"), "NULL into a field not declared NULL -> 23000 (engine rule, x64 NULL R1-R5)");
+                {
+                    Client v;
+                    if (v.hello(port, "rw", {{"blank_as_null", "1"}}) && v.auth("member.ai.sqldsmoke", tok_ok)) {
+                        auto r = v.query("SELECT NAME, BORN, ACTIVE, AMT FROM cust WHERE ID = 1");
+                        check(r.rows.size() == 1 && r.rows[0][0].text == "O'Hara" && r.rows[0][1].i == 20804 &&
+                                  r.rows[0][2].i == 0 && r.rows[0][3].text == "12.50",
+                              "the literals read back: O'Hara, day 20804, false, 12.50");
+                        v.bye();
+                    }
+                }
+                c.query("UPDATE cust SET NAME = 'Anna' WHERE ID = 1");
+                auto pku = c.query("UPDATE cust SET ID = 7 WHERE ID = 1");
+                check(pku.ready && pku.error.has_value(), "UPDATE of the primary key itself is refused (" +
+                      (pku.error ? pku.error->state : std::string("none")) + ")");
+                auto ddl = c.query("DROP TABLE cust");
+                check(ddl.ready && has_state(ddl.error, "0A000"), "DROP TABLE -> 0A000 (XWP writes are DML only)");
+                auto beg = c.query("BEGIN");
+                check(beg.ready && has_state(beg.error, "0A000"), "BEGIN as SQL text -> 0A000 (use TXN)");
+                auto two = c.query("DELETE FROM cust WHERE ID = 1; DELETE FROM cust WHERE ID = 2");
+                check(two.ready && has_state(two.error, "0A000"), "two statements in one QUERY -> 0A000");
+                // The engine mints a primary key when the row is created and never lets
+                // it be written (SQLSEL 23000): INSERT names the other fields only.
+                auto pkw = c.query("INSERT INTO cust (ID, NAME) VALUES (9, 'Dee')");
+                check(pkw.ready && has_state(pkw.error, "23000"), "INSERT that writes the primary key -> 23000 (engine rule)");
+                auto ins = c.query("INSERT INTO cust (NAME) VALUES ('Dee')");
+                check(ins.ready && !ins.error && ins.complete && ins.complete->rows_sent == 1 && ins.complete->command_tag == "INSERT",
+                      "INSERT -> COMPLETE 1 row, tag INSERT" + (ins.error ? " (" + ins.error->state + " " + ins.error->message + ")" : std::string()));
+                check(count_rw("") == 4, "4 rows after the INSERT");
+                auto minted = c.query("SELECT ID FROM cust WHERE NAME = 'Dee'");
+                const std::int64_t new_id = minted.rows.size() == 1 ? minted.rows[0][0].i : -1;
+                check(new_id > 3, "the INSERT minted key " + std::to_string(new_id));
+                auto del = c.query("DELETE FROM cust WHERE ID = " + std::to_string(new_id));
+                check(del.ready && !del.error && del.complete && del.complete->rows_sent == 1 && del.complete->command_tag == "DELETE",
+                      "DELETE by key -> COMPLETE 1 row, tag DELETE");
+                check(count_rw("") == 3, "3 rows after the DELETE");
+
+                // Manual commit: the first DML opens a transaction; ROLLBACK undoes it.
+                auto off = c.txn(xwp::Txn::AutocommitOff);
+                check(off.ready && !off.error && off.ready_state == 'I', "TXN autocommit off -> READY idle");
+                auto d3 = c.query("DELETE FROM cust WHERE ID = 3");
+                check(d3.ready && !d3.error && d3.ready_state == 'T', "DELETE in manual mode -> READY 'T'" +
+                      (d3.error ? " (" + d3.error->state + " " + d3.error->message + ")" : std::string()));
+                auto rb = c.txn(xwp::Txn::Rollback);
+                check(rb.ready && !rb.error && rb.ready_state == 'I', "TXN rollback -> READY idle");
+                check(count_rw("ID = 3") == 1, "the rolled-back DELETE left row 3");
+                auto u2 = c.query("UPDATE cust SET NAME = 'Zed' WHERE ID = 2");
+                check(u2.ready && !u2.error && u2.ready_state == 'T', "UPDATE in manual mode -> READY 'T'");
+                auto cm = c.txn(xwp::Txn::Commit);
+                check(cm.ready && !cm.error && cm.ready_state == 'I', "TXN commit -> READY idle");
+                check(name_of(2) == "Zed", "another connection sees the committed UPDATE");
+                auto again = c.txn(xwp::Txn::Commit);
+                check(again.ready && !again.error, "TXN commit with nothing open is a no-op");
+                auto u3 = c.query("UPDATE cust SET NAME = 'Ghost' WHERE ID = 3");
+                check(u3.ready && u3.ready_state == 'T', "an open transaction before disconnect");
+                c.bye();
+            }
+            std::this_thread::sleep_for(300ms);
+            check(name_of(3) == "Bob", "a connection that leaves with a transaction open rolls it back (got " + name_of(3) + ")");
+            {
+                // Autocommit back on commits what is open (JDBC setAutoCommit(true)).
+                Client c;
+                check(c.hello(port, "rw", {{"read_only", "0"}}) && c.auth("member.ai.sqldsmoke", tok_ok), "writer reconnects");
+                c.txn(xwp::Txn::AutocommitOff);
+                auto u = c.query("UPDATE cust SET NAME = 'Bo' WHERE ID = 3");
+                check(u.ready && u.ready_state == 'T', "manual UPDATE before autocommit on");
+                auto on = c.txn(xwp::Txn::AutocommitOn);
+                check(on.ready && !on.error && on.ready_state == 'I', "TXN autocommit on -> READY idle");
+                check(name_of(3) == "Bo", "autocommit on committed the open UPDATE");
+                c.bye();
             }
             std::this_thread::sleep_for(300ms);   // let the last workers write their exit lines
             server.stop();
@@ -544,6 +719,9 @@ int main(int argc, char** argv) {
             check(text.find(tok_ok) == std::string::npos && text.find(tok_no) == std::string::npos &&
                       text.find("not-the-token") == std::string::npos, "log carries no token");
             check(text.find("SELECT ID, NAME") == std::string::npos, "log carries no SQL text without --log-sql");
+            check(text.find("event=write_denied") != std::string::npos, "log: write_denied line");
+            check(text.find("event=txn op=rollback outcome=ok") != std::string::npos, "log: txn rollback line");
+            check(text.find("class=UPDATE affected=1") != std::string::npos, "log: UPDATE affected=1");
             if (g_fail) std::cout << "---- server log ----\n" << text << "--------------------\n";
         } else {
             server.stop();

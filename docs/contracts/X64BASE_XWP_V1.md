@@ -1,4 +1,4 @@
-# XWP v1 -- the x64base Wire Protocol, version 1.1
+# XWP v1 -- the x64base Wire Protocol, version 1.2
 
 Status: **APPROVED 2026-12-17** by the owner ("ok", 5:37 AM PT, thread "Rough out a
 Cascade ERP sample app"), as amended that day (sections 1a and 7.7a). Phase J0 of AIF-196
@@ -25,7 +25,10 @@ the ODBC driver as built (`bindings/odbc/src/driver.cpp`).
 ## 1. Scope of version 1.0
 
 Version 1.1 (2026-12-17 PT, J1 step 4) adds one thing: META kind 6, display hints
-(section 7.7). Everything else below is 1.0 and unchanged.
+(section 7.7). Version 1.2 (2026-12-17 PT, J1 step 5, phase J5) adds writes: the option
+`read_only=0`, INSERT / UPDATE / DELETE answered by COMPLETE with the affected row count,
+the TXN message (section 7.11) and READY state `'T'`. Everything else below is 1.0 and
+unchanged.
 
 In: connect, version negotiation, authentication, read-only SQL (simple query), batched
 row fetch, long values in chunks, catalog requests, notices and errors, ping, cancel,
@@ -162,7 +165,10 @@ A cancel connection uses the same preamble (section 7.9).
 | `p` | PONG | S -> C | 7.8 |
 | `z` | READY | S -> C | 6 |
 
-Reserved for later minor versions, refused in 1.0: `B` `O` `R` `S` `U` `V` `T` `b` `o`.
+| `T` | TXN (1.2) | C -> S | 7.11 |
+
+Reserved for later minor versions, refused in 1.0: `B` `O` `R` `S` `U` `V` `b` `o`
+(`T` was on this list until 1.2 took it for TXN).
 
 ---
 
@@ -180,8 +186,11 @@ Reserved for later minor versions, refused in 1.0: `B` `O` `R` `S` `U` `V` `T` `
     BYE                    ->      (server closes)
 
 - The server ends every answer to a request with exactly one **READY** (`z`): `u8 state`,
-  where `'I'` = idle. (`'T'` in transaction and `'F'` failed transaction are reserved
-  for J5.) A client sends its next request only after READY. 1.0 has no pipelining.
+  where `'I'` = idle and, from 1.2, `'T'` = this connection has a transaction open
+  (manual-commit mode after its first DML statement). `'F'` (failed transaction) stays
+  reserved: the engine rolls a failed transaction back itself, so a 1.2 server answers
+  `'I'` after such an ERROR. A client sends its next request only after READY. 1.0 has no
+  pipelining.
 - Before AUTH_OK the only frames a client may send are HELLO (once) and AUTH (once).
   Anything else is `08P01` and close.
 
@@ -205,7 +214,7 @@ not-accepted, see WELCOME):
 | Key | Values | Default | Meaning |
 | --- | --- | --- | --- |
 | `blank_as_null` | `0`/`1` | `0` | ruling D1 opt-in (section 10.3) |
-| `read_only` | `1` | `1` | 1.0 accepts only `1`; `0` is reserved for J5 and refused `0A000` |
+| `read_only` | `0`/`1` | `1` | `0` asks for writes (1.2; from a 1.0 or 1.1 client it is refused `0A000`). Writes also need the database served `read_write` and the `data.sql.write` grant (7.11) |
 | `fetch_size` | decimal 1..5000 | `500` | default rows per ROWS batch |
 | `application_name` | text | empty | shown in the server log |
 
@@ -296,8 +305,10 @@ COMPLETE `c`:
 
 When `more` = 0 the statement is closed by the server; no CLOSE is needed.
 
-A statement that returns no rows (a refused DML in 1.0 never gets this far; this is for
-later versions) answers COMPLETE with `rows_sent` = affected rows and no ROW_DESC.
+A statement that returns no rows (1.2: INSERT, UPDATE, DELETE) answers COMPLETE with
+`rows_sent` = affected rows, `more` = 0, `command_tag` = the verb (`INSERT`, `UPDATE`,
+`DELETE`) and no ROW_DESC. Warnings of the statement (e.g. `01S07`, a value rounded to
+its field's decimals) come first as NOTICE.
 
 ### 7.5 FETCH and CLOSE
 
@@ -363,7 +374,7 @@ A row is named on the wire only by the values of its table's **declared primary 
   inherited by COPY (ruling R142).
 - META kind 3 (primary keys) answers it in the JDBC `getPrimaryKeys` shape. A table
   with no declared key answers an empty result.
-- 1.0 is read-only, so nothing here is sent yet. J5 writes target rows with
+- 1.0 and 1.1 are read-only. 1.2 (J5) writes target rows with
   `UPDATE ... WHERE <pk> = <value>` and `DELETE ... WHERE <pk> = <value>`. A write to a
   table with no declared primary key is refused (`55000`, object not in prerequisite
   state, message names the missing key; PostgreSQL uses the same code to refuse an
@@ -387,7 +398,39 @@ row boundary and that session answers `ERROR 57014` (query canceled), then READY
 ### 7.10 BYE
 
 BYE `X`, empty payload. The server closes the connection without a reply. Closing the
-socket without BYE is equivalent.
+socket without BYE is equivalent. A connection that ends with a transaction open has it
+rolled back (1.2).
+
+### 7.11 Writes and TXN (1.2, phase J5)
+
+A QUERY whose statement is `INSERT`, `UPDATE` or `DELETE` writes. The server checks, in
+this order, and answers the first that fails with ERROR then READY:
+
+1. the connection was opened with `read_only=0`, else `25006`;
+2. the database is served `read_write` in the server config, else `25006`;
+3. the member holds `data.sql.write` now (checked per statement, so a grant that expires
+   stops the next write), else `42501`;
+4. the text is one statement, else `0A000`;
+5. the target table (`INSERT INTO t`, `UPDATE t`, `DELETE FROM t`) declares a primary key
+   (7.7a), else `55000`.
+
+Other write verbs (`CREATE`, `DROP`, `ALTER`, ...) are `0A000` on a 1.2 connection, and
+transaction verbs as SQL text (`BEGIN`, `COMMIT`, ...) are `0A000` on every version: TXN
+is the only way to control a transaction. The statement then runs on the ODBC driver's
+write path (the same per-connection DML context, locks, journals and index upkeep).
+Engine rules keep their own SQLSTATE; for example the primary key is minted by the engine
+when a row is created and is never written by INSERT or UPDATE (`23000`).
+
+Autocommit is on by default: each DML statement commits on its own. TXN `T`:
+
+    u8 op                         1 autocommit on, 2 autocommit off, 3 commit, 4 rollback
+
+Answer: NOTICE..., READY (or ERROR, READY). With autocommit off, the first DML
+statement opens a transaction (READY `'T'`) that lasts until commit or rollback (READY
+`'I'`). Autocommit on commits an open transaction first (JDBC `setAutoCommit(true)`).
+Commit or rollback with no transaction open is a no-op. TXN from a 1.0 or 1.1 client is
+a protocol violation (`08P01`, close). Mapping: JDBC `setAutoCommit` / `commit` /
+`rollback`; ODBC `SQL_ATTR_AUTOCOMMIT` / `SQLEndTran`.
 
 ---
 
@@ -509,12 +552,14 @@ standard ones do not exist.
 | `22018` | blank logical fetched without the opt-in; conversion failure |
 | `22003` | numeric value out of range for its encoding |
 | `24000` | FETCH of a statement id that is not open (added at J1 step 3) |
-| `25006` | DML on a read-only session (OW2 parity) |
+| `25006` | DML on a read-only session (OW2 parity): `read_only=1`, or the database is served `read_only` |
+| `42501` | DML without the `data.sql.write` grant (1.2) |
+| `23000` | engine integrity rule, e.g. writing the primary key (1.2) |
 | `28000` | authentication failed (any cause) |
 | `3D000` | unknown database name |
 | `40001` | lock or journal contention (D2, D6) |
 | `42000` | SQL syntax or grammar refusal |
-| `55000` | reserved for J5: write to a table with no declared primary key (7.7a) |
+| `55000` | write to a table with no declared primary key (7.7a; 1.2) |
 | `42S02` | unknown table |
 | `42S22` | unknown column |
 | `53300` | too many connections |
@@ -563,5 +608,7 @@ needs a minor version or an owner ruling.
 ## NOT CLAIMED
 
 The META result columns, server limits and the J5 write messages are fixed in the server
-contract, not here. Implemented: x64base_sqld (J1, 1.1 with META kind 6, 2026-12-17) and
-the codec + golden-vector test; the vectors file has no kind-6 answer frame yet.
+contract, not here. Implemented: x64base_sqld (J1, 1.1 with META kind 6, 1.2 with writes,
+2026-12-17) and the codec + golden-vector test (conversation 7 covers 1.2); the vectors
+file has no kind-6 answer frame yet. READY `'F'` is not sent. Savepoints, isolation
+levels and parameter binding are not in 1.2.

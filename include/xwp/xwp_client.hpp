@@ -37,6 +37,9 @@ struct Result {
     std::optional<Error> error;      // the server's ERROR, if any
     std::string transport;           // set when the connection failed under us
     bool more = false;               // rows were left on the server (and closed)
+    std::uint64_t affected = 0;      // COMPLETE rows_sent: rows sent, or rows written (1.2 DML)
+    std::string tag;                 // COMPLETE command_tag: SELECT, INSERT, UPDATE, DELETE
+    bool in_transaction = false;     // READY 'T' (1.2): a transaction is open
     bool ok() const { return !error && transport.empty(); }
     std::string message() const {
         if (!transport.empty()) return transport;
@@ -85,6 +88,14 @@ public:
         f = frame();
         if (!f || f->type != Ready::type) return fail("no READY after AUTH_OK", err);
         return true;
+    }
+
+    // XWP 1.2 TXN (Txn::AutocommitOn/Off, Commit, Rollback). Needs minor() >= 2.
+    Result txn(std::uint8_t op) {
+        if (minor() < 2) { Result r; r.transport = "TXN needs XWP 1.2"; return r; }
+        Txn t; t.op = op;
+        if (!connected() || !net::send_message(s_, t)) return lost("TXN not sent");
+        return answer();
     }
 
     // At most max_rows rows (0 = all). Rows left on the server are CLOSEd.
@@ -169,13 +180,17 @@ private:
                     break;
                 }
                 case Notice::type: r.notices.push_back(Notice::decode(f->payload)); break;
-                case Complete::type: r.more = Complete::decode(f->payload).more != 0; break;
+                case Complete::type: {
+                    const auto c = Complete::decode(f->payload);
+                    r.more = c.more != 0; r.affected = c.rows_sent; r.tag = c.command_tag;
+                    break;
+                }
                 case Error::type: {
                     r.error = Error::decode(f->payload);
                     if (r.error->closes_connection()) { close(); return r; }
                     break;
                 }
-                case Ready::type: return r;
+                case Ready::type: r.in_transaction = Ready::decode(f->payload).state == 'T'; return r;
                 default: r.transport = std::string("unexpected frame '") + f->type + "'"; close(); return r;
             }
         }

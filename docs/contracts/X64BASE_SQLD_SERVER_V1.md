@@ -185,9 +185,13 @@ amending S-f: read with nlohmann/json, which the tree already uses, with `//` an
         "cascade":    "D:/code/ccode/dottalkpp/data/systems/cascade_erp",
         "tpch_sf001": "D:/code/ccode/dottalkpp/data/systems/tpch_derived/sf0_01"
       },
-      "access": "read_only",                               // J5 adds read_write per database
+      "access": "read_only",                               // default; J5: read_write allowed
       "log": "D:/code/_sqld_logs/sqld.log"
     }
+
+J5 (2026-12-17): a database value may also be an object,
+`"cascade": { "path": "D:/...", "access": "read_write" }`, which overrides the top-level
+`access` for that database. `access` is `read_only` (default) or `read_write`.
 
 Database paths are resolved and canonicalized at start; a database whose folder does not
 exist is a startup error, not a runtime surprise. Client requests name a database key;
@@ -232,7 +236,8 @@ supported flavor.
 - J5: `access: read_write` per database in the config **and** `readOnly=false` on the
   connection **and** `data.sql.write` granted. All three, or `25006`/`42501`.
 - J5 waits for ODBC WM-3 (the per-connection DML core) so the server's write path is
-  the ODBC driver's write path, not a second one.
+  the ODBC driver's write path, not a second one. (WM-3 landed; J5 built 2026-12-17,
+  section 9c.)
 
 ---
 
@@ -291,6 +296,28 @@ statement (a SELECT runs to completion inside the session before rows stream);
 SELECT) and 3 (crash isolation) are not automated yet (the smoke proves two sessions in
 two workers at once, nothing about timing); `start_sqld.ps1` / `.sh` and the service
 registration (S-e) are not written; Windows not run.
+
+### 9c. Step 5 as built (2026-12-17 PT): writes by primary key (phase J5, XWP 1.2)
+
+| Item | As built |
+| --- | --- |
+| XWP 1.2 | `kMinor` 2. `read_only=0` in HELLO (refused `0A000` from a 1.0/1.1 client); DML answered COMPLETE with the affected count and the verb as tag; TXN `T` (autocommit on/off, commit, rollback); READY `'T'` while a transaction is open. Spec section 7.11; golden conversation 7. |
+| Config | `access` per database (6.1). WELCOME's `access` param is the database's. |
+| Gates | In order: `read_only=0` asked, database `read_write`, `data.sql.write` held now (`identity_refresh_clock` + `agent_permitted` per statement; log `event=write_denied`), one statement, target table declares a primary key (`55000` otherwise, 7.7a). Other write verbs `0A000`; transaction verbs as text `0A000`. |
+| Write path | `x64odbc::Session::execute_dml` (opened `read_write` only when both the client and the database ask), `set_manual_commit`, `end_transaction`: the ODBC driver's own path, so locks, journals, index upkeep and refusals (an LMDB index that cannot be opened is refused, not skipped) are the same. A connection that ends with a transaction open is rolled back by the session. |
+| Engine rules seen | The primary key is minted by the engine and never written (`23000`), so INSERT names other fields and UPDATE cannot change the key; NULL into a field not declared NULL is `23000`. |
+| Cascade app | Connects `read_only=0` (falls back to read-only against an older server). edit_begin reads the cell and the row's key (the key is selected even when the grid hides it); the key field, keyless tables and a read-only database are refused with a sentence. edit_stage = TXN autocommit off (first edit) + `UPDATE <table> SET <field> = <literal> WHERE <key> = <value>`; the grid refills and shows the staged value; status bar `[N staged, not committed]`. Commit edits / Roll back = TXN commit / rollback, then autocommit on. One connection = one transaction across all grids. Literals: text `'...'` with `''`, numbers checked, dates `DATE 'YYYY-MM-DD'`, logicals `TRUE`/`FALSE`, blank number/date `NULL`. |
+| Smoke | `sqld_smoke` 133 checks, adding: each gate, `42501`, `55000` (UPDATE and INSERT), `0A000` for DDL, BEGIN text and two statements, autocommit UPDATE/INSERT/DELETE seen by a second connection, minted key, key write `23000`, manual commit with READY `'T'`, rollback, commit, no-op commit, rollback on disconnect, autocommit on commits, literal round trip, TXN from a 1.1 client `08P01`. Negative control (the key gate disabled) fails the two `55000` checks. |
+
+Measured in the cloud (Linux, g++ 13, Xvfb): `cascade_app` against `x64base_sqld` on a
+keyed Cascade copy with `access: read_write` and `data.sql.write` granted: a Customers
+contact edit staged (another connection still saw the old value), committed (then it
+saw the new one); a phone edit rolled back; the Customer ID cell refused as the key.
+Windows not run.
+
+NOT CLAIMED in step 5: no optimistic check that the cell still holds the value it was
+read with (last write wins); no INSERT or DELETE from the app; READY `'F'` not sent;
+CANCEL and `statement_timeout_s` as in 9b; Windows not run.
 
 ---
 
