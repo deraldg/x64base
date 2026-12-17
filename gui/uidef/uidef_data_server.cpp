@@ -303,7 +303,11 @@ public:
         std::vector<cli::fielddisp::FieldDescription> out;
         const auto it = tables_.find(slot);
         if (it == tables_.end() || !ensure() || client_.minor() < 1) return out;
-        const auto r = client_.meta(xwp::Meta::Display, actual_table(it->second));
+        // Display hints change only by DDL DISPLAY, so one read per table per
+        // session (start-up measured 156 META 6 calls, one before each grid).
+        const std::string table = actual_table(it->second);
+        if (const auto c = described_.find(table); c != described_.end()) return c->second;
+        const auto r = client_.meta(xwp::Meta::Display, table);
         if (!r.ok()) { say("display hints for " + it->second + ": " + r.message()); return out; }
         for (const auto& row : r.rows) {
             if (row.size() < 22) continue;
@@ -323,6 +327,7 @@ public:
             d.domain = row[21].text;
             out.push_back(std::move(d));
         }
+        described_[table] = out;
         return out;
     }
 
@@ -361,6 +366,7 @@ private:
     bool gave_up_ = false;
     xwp::client::Client client_;
     std::map<int, std::string> tables_;          // slot -> table
+    std::map<std::string, std::vector<cli::fielddisp::FieldDescription>> described_;   // table -> hints
     std::map<std::string, std::string> pk_;      // TABLE -> key field
     std::map<std::string, std::string> names_;   // TABLE -> the server's spelling
     std::vector<uidef::data::Relation> relations_;
