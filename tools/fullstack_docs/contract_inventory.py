@@ -221,8 +221,19 @@ def parse_contract(body: str) -> Contract:
     current = ""
     for raw in body.splitlines():
         line = raw.strip()
+        # AN INDENTED LINE IS NEVER A KEY (run 3, 2026-12-17). The bridge strips
+        # `//` and ONE space, then refuses a key with leading space
+        # (helpdata_cmdhelp_bridge.cpp colon_is_a_key, "no leading space").
+        # This port stripped all of it, so the ODBC note line
+        # `//   Aliases: a letter, ...` read as an ALIASES header here and as a
+        # NOTE line in the store: two TEXT DIFFERS that were this reader's bug.
+        indented = False
         if line.startswith("//"):
-            line = line[2:].strip()
+            rest = line[2:]
+            if rest.startswith(" "):
+                rest = rest[1:]
+            indented = rest[:1].isspace()
+            line = rest.strip()
         if not line:
             continue
         if line.startswith("@dottalk.usage"):
@@ -241,7 +252,7 @@ def parse_contract(body: str) -> Contract:
         if line.lower().startswith("@dottalk."):
             break
 
-        colon = line.find(":")
+        colon = -1 if indented else line.find(":")
         if colon >= 0:
             key = norm_token(line[:colon])
             value = line[colon + 1:].strip()

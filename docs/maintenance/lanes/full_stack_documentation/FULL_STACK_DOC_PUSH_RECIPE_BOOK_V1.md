@@ -15,6 +15,9 @@
                 2026-12-13 PT: 0f adds full-stack run 2 -- the driver
                 (run_fullstack_docs.py), its stage table, and the run's
                 improvements, lessons and open items.
+                2026-12-17 PT: 0g adds full-stack run 3 -- the site drift gate
+                (the site must agree with the ENGINE, not only with itself) and
+                six driver fixes; the stage table rows 1, 2 and 8 updated.
     By        : member.ai.claude.cowork, for member.derald
     Lane      : full_stack_documentation (AIF-068)
     Written   : after running flush v6 (DOCFLUSH-20260825-001) end to end
@@ -265,15 +268,15 @@ picks a subset; the order is fixed.
 | # | Stage | Command (from the worktree root) | Inputs | Outputs (under the stage dir) | PASS when |
 |---|---|---|---|---|---|
 | 0 | audit | `tools/reports/build_contract_change_audit.py --root . --ref HEAD --days 3`; then `tools/selfdoc/audit_contracts.py` (and `--scripts`); `tools/fullstack_docs/docpush_preflight.py --root . --no-git` | source tree at HEAD | `contract_audit.{md,json}`, `audit_contracts*.txt`, `docpush_preflight.txt` | audit exit 0 or 3 and FAIL = 0 (REVIEW and LIKELY_STALE are carried, not failed) |
-| 1 | helpstore | `Assert-GitReady -Repo <wt>`; `cmake --build build --target dottalkpp --config Release`; `./datarun.ps1 -CommandLines 'CMDHELP BUILD LEGACY'`; then, as a SECOND run, `./datarun.ps1 -CommandLines 'CMDHELP BUILD . ..\..\src'`; `contract_inventory.py drift --source-root . --store dottalkpp/data/help`; `tools/coordination/help_store_check.py --against <HEAD copy>` | engine source, committed HELP store | `run1_legacy.txt`, `run2_source.txt`, `drift.txt`, `help_store_check.txt` | `CONTRACT DRIFT: CLEAN` and the store check exits 0. The store is then committed BY HAND with `X64BASE_ALLOW_DATA=1` |
-| 2 | marks | in-process: every `src/cli/cmd_*.cpp` added or changed since `--base` | `git diff --base..HEAD` | `marks.tsv` | every changed command file has `@dottalk.file` and a usage block (`@dottalk.usage v1` or `.voluntary`) |
+| 1 | helpstore | `Assert-GitReady -Repo <wt>`; `cmake --build build --target dottalkpp --config Release`; `./datarun.ps1 -CommandLines 'CMDHELP BUILD LEGACY . src include bindings'`; then, as a SECOND run, `./datarun.ps1 -CommandLines 'CMDHELP BUILD . src include bindings'` (roots: `HELP_ROOTS` in the driver, run 3; run 2 passed `..\..\src` alone); `contract_inventory.py drift --source-root . --store dottalkpp/data/help`; `tools/coordination/help_store_check.py --against <HEAD copy, sub-folders kept>` | engine source, committed HELP store | `run1_legacy.txt`, `run2_source.txt`, `drift.txt`, `help_store_check.txt` | `Source folders harvested: 3` in run 2, `CONTRACT DRIFT: CLEAN` and the store check exits 0. The store is then committed BY HAND with `X64BASE_ALLOW_DATA=1` |
+| 2 | marks | in-process: every `src/cli/cmd_*.cpp` added or changed since `--base` | `git diff --base..HEAD` | `marks.tsv` | every changed command file has `@dottalk.file` and a usage block (`@dottalk.usage v1` or `.voluntary`), or carries `layer: helper` in its file block (the audit_contracts.py exemption; run 3) |
 | 3 | harvest | `tools/reports/regression_index.py --root . --md`; `tools/fullstack_docs/export_help_meta_harvest.py --repo-root . --out <stage>/tables` | the HELP store | `regression_index.md`, `tables/*.csv` | export exit 0 and at least 14 tables |
 | 3b | verify | in-process: each usage contract changed since `--base` compared with the harvest, store rows in LINEID order, whitespace removed; plus `contract_inventory.py drift` (the authority) | harvest tables, source contracts | verify report, drift text | 0 mismatched sections and drift CLEAN |
 | 4 | specs | creates the fixture slots first (below), then one `./datarun.ps1 -CommandLines 'REGRESSION RUN <SPEC>'` per spec (`--specs`, default the index and DTSCHEMA set of 14) | staged Release exe, spec scripts | `<SPEC>.txt` per spec | every spec reports `PASS` |
 | 5 | mdo | `tools/manualgen/assemble_manual.py --out-dir <stage>/assembled` | manifest, chapters, harvest | assembled manual and its report | assembler exit 0 (a dry assembly; the build stage renders) |
 | 6 | build | twice, internal and `--public`: `assemble_manual.py --out-dir <out>`; `pwsh -File tools/manualgen/render_manual_formats.ps1 -AssembledDir <out>` (pandoc HTML, figure print check, Chromium PDF); then `tools/manualgen/check_manual_drift.py --manual <internal md>` | `--build-out` OUTSIDE any repo (refused inside the worktree); optional `--site-manifest` | `<build-out>/{internal,public}_<sha>/` with md, html, pdf, `assembly_report_v1.json`, `figure_check_v1.json`; result.json carries counts, PDF pages and sha256 per artifact, and the deltas against the site | both builds exit 0 and the drift gate passes |
 | 7 | glossary | `tools/passes/glossary_audit.py --root .` (and `--json`) -- report mode; `--push --site` is the Phase 7b form. With `--site-root`, also `glossary_sync.py check` of the site worktree's `content/docs/dev/coined-vocabulary-index.mdx` (added 2026-12-13: run 2's site index had drifted and nothing said so) | both glossaries; the site index | `glossary_audit.{txt,json}`, `glossary_site_check.txt` | exit 0 (OK) or 3 (REVIEW); exit 4 stops; a drifted site index stops (re-emit with `glossary_sync.py emit`) |
-| 8 | site | `tools/fullstack_docs/website_trace_check.py --site-root <site worktree>`; `tools/fullstack_docs/ecoschema_map.py --out <site worktree>/public/eco/index.html`; `node scripts/derive-eco-authority.mjs --engine <wt>`; `node scripts/derive-section-matrix-authority.mjs --engine <wt>`; `npm run build` | `--site-root`: a git WORKTREE of x64base-site, never the shared checkout | `website_trace.{txt,json}`, `ecoschema_map.txt`, `derive_eco.txt`, `derive_section_matrix.txt`, `site_build.txt` | all five exit 0; UNMATCHED entries are listed, not failed, this run. The /eco/ page has ONE copy, in the site (2026-12-14); its stamp contract `eco-page-inputs` fails check:freshness inside `npm run build` when the page is stale |
+| 8 | site | `tools/fullstack_docs/website_trace_check.py --site-root <site worktree>`; `tools/fullstack_docs/ecoschema_map.py --out <site worktree>/public/eco/index.html`; EVERY `node scripts/derive-*-authority.mjs --engine <wt>` (run 3; run 2 ran eco and section-matrix only); the DRIFT GATE: `ecoschema_map.py --check`, `node scripts/derive-eco-authority.mjs --check`, `tools/staging/check_site_artifacts.py` with `X64BASE_SITE_TREE=<site worktree>`; `npm run build` | `--site-root`: a git WORKTREE of x64base-site, never the shared checkout | `website_trace.{txt,json}`, `ecoschema_map.txt`, `derive_<name>.txt` per authority, `eco_page_check.txt`, `derive_eco_check.txt`, `site_artifacts_check.txt`, `site_build.txt` | every derive exits 0, the drift gate finds no fact that differs from the engine (a stale provenance stamp alone is advisory), and the build exits 0; UNMATCHED entries are listed, not failed. check:freshness inside the build then names every sentence that must restate a re-derived number |
 | 9 | demo | copies the Cascade bundle (seven areas' LMDB envs only), help, BBS and identity to `--demo-out`, lays it out as `bin/` + `data/` (the engine takes its data root from the nearest `data/` above the EXE), runs the McCann card as one script, checks each expected line; ODBC part read only via `sqlcmd` | `--demo-source` (the data root the card ran on) | `demo_out.txt`, `odbc_out.txt` | every expected line found; growing counts (members, threads) checked as at least the card's |
 
 Staging the downloads (`tools/fullstack_docs/stage_assembled_manual_to_site.py
@@ -346,6 +349,117 @@ never a stage.
 - **The site's freshness contracts make three pages restate the build numbers**
   (downloads page, developer-manual page, section-matrix page). The site build
   fails until they match; a stage that stages the downloads should rewrite them.
+
+## 0g. RUN 3 OF 2026-12-17 -- THE DRIFT GATE, AND WHAT THIS RUN CHANGED [RAN 2026-12-17 PT]
+
+Full-stack run 3 (owner: *"when it is ready --- go"*), dev-queue item DQ-0065.
+It started after the source sweep (DQ-0063, PRs 392 and 393: file headers,
+usage contracts, anchor rows). Engine head `1b945493f`, measured from the run 2
+push `daaffe8f9`, 476 commits and 235 merges later. Grimwood, Windows host,
+MSVC Release, `.venv312`. Engine worktree `D:\code\_fullstack_run3` on
+`claude/fullstack-run-3`; site worktree `D:\dev\_site_run3` on
+`claude/site-run-3`, cut from the site branch the dev server serves.
+
+    cd D:\code\_fullstack_run3
+    $py12 = 'D:\code\ccode\.venv312\Scripts\python.exe'
+    & $py12 tools\fullstack_docs\run_fullstack_docs.py --worktree . --base daaffe8f9 `
+        --branch claude/fullstack-run-3 --python $py12 --run-id run3 `
+        --build-out D:\code\_fullstack_run3_out `
+        --site-manifest D:\dev\_site_run3\public\downloads\current\DEVELOPER_MANUAL_LATEST.json `
+        --site-root D:\dev\_site_run3
+    # demo, on a copy of the shared data (read only):
+    & $py12 tools\fullstack_docs\run_fullstack_docs.py --worktree . --base daaffe8f9 `
+        --branch claude/fullstack-run-3 --python $py12 --run-id run3demo --stages demo `
+        --demo-source D:\code\ccode\dottalkpp\data --demo-out D:\code\_fullstack_run3_out\demo
+
+Between `build` and `site`, by hand: copy the PUBLIC build
+(`<build-out>\public_<sha>\*`) into the gitignored
+`docs/manuals/developer/manualgen/generated/assembled/`, then
+`stage_assembled_manual_to_site.py --site-root <site worktree>`.
+
+### Results
+
+| Stage | Result | Key figures |
+| --- | --- | --- |
+| 0 audit | PASS | 0 FAIL, 20 REVIEW, 204 OK. 12 REVIEW were HELP store drift; of the other 8, 3 accurate, 5 stale and fixed (PR 397). `cmd_transaction.cpp` stays the accepted "unregistered" exception (TRANSACTION, an unrouted stub, deliberately not in dotref) |
+| 1 helpstore | PASS | 3 source folders harvested (src 795 seen / 286 read / 2,739 rows; include 0 rows; bindings 0 rows); drift CLEAN; 685 topics identical to the committed store; HELP_LINE 20,341 -> 20,394 |
+| 2 marks | PASS | 36 changed command files |
+| 3 harvest | PASS | 15 tables |
+| 3b verify | PASS | 27 changed contracts, every section matches the harvest |
+| 4 specs | PASS | 14 of 14 |
+| 5 mdo | PASS | dry assembly |
+| 6 build | PASS | internal and public: 88 parts (+DEV-46), 191 command pages, 80 functions, 35 diagrams as 44 figures, 2,952 headings, 36,574 lines; PDF 866 (internal) and 865 (public) pages, up from 852 |
+| 7 glossary | PASS (audit REVIEW) | 126 coined terms; site vocabulary index re-emitted |
+| 8 site | PASS | all 7 authorities re-derived and current against the engine; drift gate clean after the re-derive; check:freshness 20 contracts; 220 pages built; trace 68 TRACED, 2 STATIC, 3 EXTERNAL, 2 UNMATCHED (local-only `/retro`, `/lab`). `/eco/`: 27 projects, 188 lanes, 139 claims, 53 subsystems, 67 of 109 proof records mapped |
+| 9 demo | PASS | McCann card on a data copy: every expected line, ODBC trial balance 14,794.75 both sides over 12 accounts |
+
+### What this run improved
+
+- **The site stage fails when the site disagrees with the ENGINE, not only with
+  itself.** check:freshness resolves every authority against the SITE root, so
+  a page and an artifact that are both behind the engine pass it together. On
+  2026-12-17, before this run, check:freshness was green while `/eco/` was eight
+  lanes behind, the spec registry said 149 (engine: 182), SQLSEL conformance
+  said 34 specs (engine: 37) and the test-schema catalog listed 10 schemas
+  (engine: 19). The stage now (a) re-derives EVERY
+  `scripts/derive-*-authority.mjs` against the engine worktree, not only eco
+  and the section matrix, and (b) runs a drift gate before the build:
+  `ecoschema_map.py --check` on the page, `derive-eco-authority.mjs --check`,
+  and `tools/staging/check_site_artifacts.py` with `X64BASE_SITE_TREE` set to
+  the site worktree. A FACTS DIFFER result fails the stage; a stale provenance
+  stamp alone is advisory. On its first run the gate fired on exactly those
+  three artifacts; after the re-derive, check:freshness named the eleven
+  sentences on eight pages that had to restate the new numbers.
+- **CMDHELP harvests every source folder the store was built from.** The
+  helpstore stage passed `..\..\src` alone; the committed store was rebuilt by
+  PR 333 from `src include bindings`. `HELP_ROOTS` in the driver now names the
+  three, and the stage checks `Source folders harvested: 3` in the second run
+  (LEGACY does not print folder lines).
+- **The store baseline keeps its sub-folders.** The stage copied every tracked
+  store file to one flat folder; on a case-insensitive file system
+  `V32_help/help_topic.dbf` overwrote `HELP_TOPIC.dbf`, so every run compared
+  against a 482-topic legacy copy and printed about 200 bogus LOST and GAINED
+  topics. Run 2's "net +203" was this.
+- **contract_inventory.py follows the engine's key rule.** An indented
+  contract line is never a key (the bridge's `colon_is_a_key`, "no leading
+  space"). The ODBC note line `Aliases: a letter, ...` read as an ALIASES
+  header here and as a NOTE in the store: two false TEXT DIFFERS.
+- **marks exempts `layer: helper`**, the audit_contracts.py rule; the PALETTE
+  link stub, ruled a helper on 2026-12-16, failed it.
+- **verify found a real publication defect.** `src/cli/cmd_struct_basic.cpp`,
+  an empty shim, declared a usage block for STRUCT, and its lines ("Minimal
+  translation unit reserved for future STRUCT helper code") were published in
+  the real STRUCT HELP topic. Now `layer: helper`, no usage block. A scan of
+  every `command:` line found no other file declaring a command it does not own
+  in the same catalog.
+- **The glossary index scrubs drive paths.** The re-emitted vocabulary index
+  carried `C:\x64base` from the "clean staging mirror" entry, and the site's
+  public-content guard stopped `npm run build`. `glossary_sync.py` now replaces
+  a drive path with neutral text in the public projection, the rule
+  `ecoschema_map.py` already had; the glossary keeps the real path.
+- **A path prefix is not containment.** The build stage refused
+  `D:\code\_fullstack_run3_out` as "inside" `D:\code\_fullstack_run3` (a string
+  prefix test); build and demo now test path containment.
+- **The demo checks the count, not the wording.** With the structural index
+  attached on open, LIST says `6 cdx(lmdb) indexed record(s) (tag=CUSTOMER_I)
+  listed.`; A2 accepts either form and still requires 6.
+
+### Open items left by this run
+
+- **Ruling: `cmd_m365.cpp` risk block** says personal data is "printed, never
+  stored", but `LIST ... INTO` stores rows. Older than this run.
+- **Glossary REVIEW, carried:** 4 terms reach no home (the recurring defect
+  pattern; evidence tiers; aside; project frontal memory); 5 identifier
+  families have no entry (`DQ-`, `C-`, `ENG-`, `I-`, `LX-`); 3 recurring
+  phrases are undecided in `glossary_coverage.csv` (enroll, not built,
+  students).
+- **140 HELP_LINE rows are STATUS=pending and CONFID=AUTHORITATIVE at once**
+  (help_store_check WARN, unchanged by this run).
+- **The /AI/ snapshot is behind** (`stage_public.py --check` exit 3), refreshed
+  by hand on its own cadence (DQ-0043), not by this run.
+- **The shared tree did not sync.** `Sync-SetAside.ps1` stopped on an
+  uncommitted edit of `docs/manuals/anchors/manual_generation_anchor_map_v1.csv`
+  that PR 393 already holds in substance; restoring it needed the owner.
 
 ## 0b. Refresh ledger -- 2026-09-24, HEAD 9c4179367
 

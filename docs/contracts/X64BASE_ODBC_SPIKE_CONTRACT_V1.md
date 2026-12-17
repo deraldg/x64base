@@ -129,8 +129,9 @@ LEGACY/LMDB profiles and other platforms were not rebuilt or certified.
 
 ## Source mutation preflight
 
-Source target: bindings/odbc/CMakeLists.txt, bindings/odbc/include/session.hpp,
-bindings/odbc/src/session.cpp, bindings/odbc/tests/session_test.cpp.
+Source target: bindings/odbc/CMakeLists.txt, include/session/session.hpp,
+src/session/session.cpp (moved from bindings/odbc by AIF-203 L1, e2bc87400; built by
+cmake/X64baseSession.cmake as x64base_session), bindings/odbc/tests/session_test.cpp.
 Owning subsystem: ODBC binding, experimental native adapter.
 Contracts read: contract shelf/registry/lifecycle; Python binding trust contract;
 DATABASE_SAFETY_CONTRACT_V1; VALUE_LOCALE_COLLATION_CONTRACT_V1.
@@ -466,7 +467,11 @@ blank date is written in SQL only by omitting the column; native xBase
 commands (REPLACE, CALCWRITE) still write blank dates. Field rules apply only
 where the table's own database binds one (SYSRULE/SYSRULEBIND or its text
 rules); the hidden name-keyed rules (STATUS, GPA, AGE ...) were retired
-2026-12-08 (AIF-184 P5, 849ad9636).
+2026-12-08 (AIF-184 P5, 849ad9636). Since 0.3.8 (AIF-177 MW1) an `SQL_C_WCHAR`
+parameter may carry characters above U+007F: into a memo field it is stored as
+UTF-8, into a C field in the ANSI code page (the code page a C field is read in
+since 0.3.7), and in a WHERE or an expression it is ANSI-code-page text; a
+character the code page cannot hold is refused `22018` and nothing is written.
 
 **Extra decimals round, with a warning (owner ruling 2026-12-09, 0.3.5).** A
 number with more decimals than its N or F field holds is rounded half away from
@@ -491,7 +496,11 @@ applications get the 2.x date type codes and may fetch dates as `SQL_C_DATE`
 / `SQL_C_TIMESTAMP`. `SQLSpecialColumns` returns the PRIMARY key for
 `SQL_BEST_ROWID` and nothing for `SQL_ROWVER`; `SQLStatistics` returns it as a
 unique index named PRIMARY (index tags are not listed). For a one-table
-SELECT, `SQL_DESC_BASE_TABLE_NAME` names the table, `SQL_DESC_UPDATABLE` is
+SELECT, `SQL_DESC_BASE_TABLE_NAME` names the table, `SQL_DESC_BASE_COLUMN_NAME`
+names the source field even under an AS alias or through a join (an expression
+keeps its alias), `SQL_DESC_LABEL` is the field's stored caption for a plain
+field copy (AIF-201 U5b), SQLColumns REMARKS is the field's stored help text,
+else NULL (U5a), `SQL_DESC_UPDATABLE` is
 READWRITE_UNKNOWN for a non-key field on a writable connection, and
 `SQL_DESC_AUTO_UNIQUE_VALUE` is true for the PRIMARY key. A prepared SELECT
 is described before execution by running it once. Timestamp parameters
@@ -533,7 +542,10 @@ flavor) and a generated resource feeds the DLL's file version. Two flavors are
 permanent, built from the same source: `nolmdb` (this clause's OW7 build, no
 LMDB linked or imported) and `lmdb` (WM-14: LMDB linked in statically, DLL `x64base_odbc_lmdb.dll`, so the two install side by side under different driver names). A driver release is tagged
 `odbc-v<version>-<flavor>`, never `v*`, which would trigger the product
-release workflow. Notes: `bindings/odbc/RELEASE_NOTES.md`.
+release workflow. Notes: `bindings/odbc/RELEASE_NOTES.md`. Since 0.3.8 the same
+source also builds for unixODBC on 64-bit Linux as `libx64base_odbc.so` /
+`libx64base_odbc_lmdb.so` (presets `odbc-linux`, `odbc-linux-lmdb`; export list
+generated from driver.def); see `docs/maintenance/X64BASE_ODBC_LINUX_PDLC_V1.md`.
 
 **SQL core (0.3.5, 2026-12-11).** The driver compiles the CLI's SQLSEL core
 (`cmake/X64baseSqlselCore.cmake`), so each driver build carries the SQLSEL of
@@ -542,7 +554,10 @@ statement-language contract for both. 0.3.5 carried the join, scan and ORDER BY
 work through 018476afd: same rows, faster, except that ORDER BY now compares by
 declared type (a numeric-looking C column sorts as text).
 
-**Recovery (s10).** The commit decision is a row in `GROUPS.dbf` under the
+**Recovery (s10).** A commit of one table decides by its own journal's `C`
+marker, as plain COMMIT does: one-phase, with no GROUPS or GROUPMEM row (owner
+ruling 2026-12-15, 42b77f34a). A commit spanning two or more tables decides by
+a row in `GROUPS.dbf` under the
 nearest `sys` at or above DATABASE holding an engine SYS table, else
 `DATABASE/sys`. A read-write connection replays a decided, unapplied journal
 before its first use of the table; a read-only connection refuses that table
@@ -556,7 +571,9 @@ which only the inspection harness build (`X64BASE_ODBC_TEST_HOOKS=ON`)
 defines. The shipped driver, `build/odbc-check` and the CLI contain none.
 
 **Not provided.** Positioned updates, parameter arrays, DDL, `INSERT ...
-SELECT`, generated keys, binary memo writes from SQL text, non-ASCII text writes, writes to
+SELECT`, generated keys, binary memo writes from SQL text, non-ASCII characters in the SQL
+text itself (`HYC00`; send them as an `SQL_C_WCHAR` parameter, see Formats and
+values), writes to
 LMDB-indexed or foreign-format tables, a busy-wait timeout, an installer.
 
 **Open.** A CLI group commit on a table outside the CLI's data root records

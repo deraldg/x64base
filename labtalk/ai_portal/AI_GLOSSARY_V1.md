@@ -363,10 +363,10 @@ around them.
 - **pseudo-SAP** -- the house's synthetic S/4-style ERP test schema, used as a business-data
   benchmark against SQLite (19 of 19 oracle queries match on the scorecard) and as the source of
   query shapes such as Q06 in the SQLSEL specs. Not affiliated with SAP SE; every row is
-  synthetic. 55 tables, counted 2026-12-13 from `scripts/s4style_schema.py` (55 table()
+  synthetic. 55 tables, counted 2026-12-13 from `dottalkpp/data/systems/s4style_erp/scripts/s4style_schema.py` (55 table()
   definitions) and the built `sf0_01/dbf` (55 DBFs, 55 feeds); the bundle README's "Tables (43)"
-  heading predates 12 later tables. Started 2026-12-09 by member.ai.claude. The bundle lives untracked under
-  `dottalkpp/data/systems/s4style_erp` on Grimwood. Home: `dottalkpp/data/systems/tpch_derived/README.md`
+  heading predates 12 later tables. Started 2026-12-09 by member.ai.claude. The bundle is tracked under
+  `dottalkpp/data/systems/s4style_erp` since 2026-12-16 (24eb06140). Home: `dottalkpp/data/systems/tpch_derived/README.md`
   (names it as the first target); `dottalkpp/data/scripts/sqlsel_subquery_bool_regression.dts`.
 - **Pinocchio (benchmarks, scorecard)** -- the public scorecard of x64base measured against
   mature systems (DuckDB, SQLite, SQL Server, ODBC clients, big-endian hardware): "becoming a
