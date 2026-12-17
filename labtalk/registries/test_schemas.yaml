@@ -74,6 +74,11 @@ schemas:
       - {href: "/docs/engine/pinocchio-benchmarks", title: "Pinocchio benchmarks"}
     measure:
       dbf_dir: systems/s4style_erp/sf0_01/dbf
+    download:
+      root: systems/s4style_erp
+      include: [README.md, "scripts/**", "sf0_01/**"]
+      exclude: ["sf0_01/lmdb/**"]
+      regenerate: "pwsh -NoProfile -File dottalkpp\\data\\systems\\s4style_erp\\scripts\\run_s4style.ps1 (or BUILDLMDB in the unzipped bundle to rebuild only the LMDB indexes)"
 
   - id: schema.tpch_derived
     name: TPC-H-derived
@@ -87,6 +92,11 @@ schemas:
       - {href: "/docs/engine/pinocchio-benchmarks", title: "Pinocchio benchmarks"}
     measure:
       dbf_dir: systems/tpch_derived/sf0_01/dbf
+    download:
+      root: systems/tpch_derived
+      include: [README.md, "scripts/**", "sf0_01/**"]
+      exclude: ["sf0_01/lmdb/**"]
+      regenerate: "pwsh -NoProfile -File dottalkpp\\data\\systems\\tpch_derived\\scripts\\run_tpch.ps1 -SF 0.01 (or BUILDLMDB in the unzipped bundle to rebuild only the LMDB indexes)"
 
   - id: schema.tpcds_derived
     name: TPC-DS-derived
@@ -100,6 +110,11 @@ schemas:
       - {href: "/docs/engine/pinocchio-benchmarks", title: "Pinocchio benchmarks"}
     measure:
       dbf_dir: systems/tpcds_derived/sf0_01/dbf
+    download:
+      root: systems/tpcds_derived
+      include: [README.md, "scripts/**", "sf0_01/**"]
+      exclude: ["sf0_01/lmdb/**"]
+      regenerate: "pwsh -NoProfile -File dottalkpp\\data\\systems\\tpcds_derived\\scripts\\run_tpcds.ps1 -SF 0.01 (or BUILDLMDB in the unzipped bundle to rebuild only the LMDB indexes)"
 
   - id: schema.tpcc_derived
     name: TPC-C-derived
@@ -113,6 +128,11 @@ schemas:
       - {href: "/docs/engine/pinocchio-benchmarks", title: "Pinocchio benchmarks"}
     measure:
       dbf_dir: systems/tpcc_derived/w1/pristine/dbf
+    download:
+      root: systems/tpcc_derived
+      include: [README.md, "scripts/**", w1/tpcc_contract.json, "w1/schemas/**", "w1/feed/**", "w1/pristine/dbf/**", "w1/pristine/indexes/**", "w1/pristine/sys/**", "w1/proofs/**"]
+      exclude: []
+      regenerate: "pwsh -NoProfile -File dottalkpp\\data\\systems\\tpcc_derived\\scripts\\run_tpcc.ps1 (the pristine tables are the as-loaded population; a run works on a copy)"
 
   - id: schema.tpce_derived
     name: TPC-E-derived
