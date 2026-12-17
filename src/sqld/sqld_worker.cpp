@@ -19,6 +19,7 @@
 #include "identity/identity_admin.hpp"
 #include "identity/identity_bootstrap.hpp"
 #include "session/session.hpp"
+#include "cli/row_key_plan.hpp"   // XWP 1.3: the keys COMMIT minted (getGeneratedKeys)
 
 #include <algorithm>
 #include <cctype>
@@ -218,6 +219,9 @@ private:
     bool send_materialized(std::uint32_t stmt, const std::vector<xwp::Column>& cols,
                            const std::vector<std::vector<xwp::Cell>>& rows);
     bool send_long(std::uint32_t stmt, std::uint16_t column, const xwp::Cell& c);
+    // XWP 1.3: the keys COMMIT minted for an INSERT's rows (getGeneratedKeys).
+    bool send_generated_keys(std::uint32_t stmt, const std::string& table,
+                             const std::vector<dottalk::rowkeys::MintedRow>& minted, std::uint64_t affected);
 
     Socket s_;
     const Config& cfg_;
@@ -546,6 +550,12 @@ bool Conversation::on_dml(const xwp::Query& q, const std::string& verb,
     }
     if (!keyed)
         return refuse_stmt("55000", "Table " + table + " has no declared primary key; it is read-only over XWP");
+    // XWP 1.3 (owner choice 2026-12-17 PT): an INSERT that commits answers with the
+    // keys COMMIT minted, as a result set (JDBC getGeneratedKeys). Inside a
+    // transaction the rows are only staged and have no key until COMMIT.
+    const bool want_keys = verb == "INSERT" && minor_ >= 3;
+    struct Disarm { bool on; ~Disarm() { if (on) (void)dottalk::rowkeys::minted_rows_take(); } } disarm{want_keys};
+    if (want_keys) dottalk::rowkeys::minted_rows_arm();
     sqlsel::StatementResult r;
     try {
         r = session_->execute_dml(q.sql);
@@ -554,13 +564,83 @@ bool Conversation::on_dml(const xwp::Query& q, const std::string& verb,
     } catch (const std::exception& e) {
         return refuse_stmt("HY000", e.what());
     }
+    std::vector<dottalk::rowkeys::MintedRow> minted;
+    if (want_keys) { minted = dottalk::rowkeys::minted_rows_take(); disarm.on = false; }
     bool failed = false;
     if (!send_diagnostics(q.stmt_id, r, failed)) return false;
     if (failed) { done_log("sqlstate=error"); return ready(); }
-    done_log("affected=" + std::to_string(r.affected));
+    if (want_keys && r.affected > 0) {
+        if (session_->transaction_active()) {
+            xwp::Notice n; n.stmt_id = q.stmt_id; n.state = "01000";
+            n.message = "The new row's key is minted at COMMIT; it is not known inside the transaction";
+            if (!net::send_message(s_, n)) return false;
+        } else if (!send_generated_keys(q.stmt_id, table, minted, r.affected)) {
+            return false;
+        }
+    }
+    done_log("affected=" + std::to_string(r.affected) +
+             (want_keys ? " keys=" + std::to_string(minted.size()) : std::string()));
     xwp::Complete c;
     c.stmt_id = q.stmt_id; c.rows_sent = r.affected; c.more = 0; c.command_tag = verb;
     return net::send_message(s_, c) && ready();
+}
+
+// XWP 1.3 section 7.12: ROW_DESC (the table's declared primary key fields, in field
+// order) and ROWS, one row per inserted row in commit order. COMPLETE follows in
+// on_dml. A key COMMIT did not mint (the statement gave it, which the engine refuses
+// today) goes as NULL.
+bool Conversation::send_generated_keys(std::uint32_t stmt, const std::string& table,
+                                       const std::vector<dottalk::rowkeys::MintedRow>& minted,
+                                       std::uint64_t affected) {
+    std::vector<x64odbc::FieldInfo> keys;
+    try {
+        for (const auto& f : session_->describe_table(table)) if (f.primary) keys.push_back(f);
+    } catch (...) { keys.clear(); }
+    if (keys.empty()) return true;
+    std::vector<xwp::Column> cols;
+    std::vector<values::SourceType> src;
+    for (const auto& k : keys) {
+        values::SourceType t{k.type, static_cast<int>(k.length), static_cast<int>(k.decimals)};
+        xwp::Column c = values::describe(t);
+        c.name = k.name; c.table = table;
+        cols.push_back(c); src.push_back(t);
+    }
+    const auto same = [](const std::string& a, const std::string& b) {
+        if (a.size() != b.size()) return false;
+        for (std::size_t i = 0; i < a.size(); ++i)
+            if (std::toupper(static_cast<unsigned char>(a[i])) != std::toupper(static_cast<unsigned char>(b[i]))) return false;
+        return true;
+    };
+    std::vector<std::vector<xwp::Cell>> rows;
+    for (const auto& m : minted) {
+        if (!same(m.table, table)) continue;   // a trigger's row in another table
+        std::vector<xwp::Cell> row;
+        for (std::size_t i = 0; i < keys.size(); ++i) {
+            xwp::Cell cell = xwp::Cell::null();
+            for (const auto& [name, value] : m.keys) {
+                if (!same(name, keys[i].name)) continue;
+                if (values::convert(src[i], cols[i], true, value, false, cell) != values::CellOutcome::Value)
+                    cell = xwp::Cell::null();
+                break;
+            }
+            row.push_back(std::move(cell));
+        }
+        rows.push_back(std::move(row));
+    }
+    if (rows.size() != affected)
+        log("generated_keys", "rows=" + std::to_string(rows.size()) + " affected=" + std::to_string(affected));
+    xwp::RowDesc d; d.stmt_id = stmt; d.columns = cols;
+    if (!net::send_message(s_, d)) return false;
+    std::vector<std::int32_t> types;
+    for (const auto& c : cols) types.push_back(c.jdbc_type);
+    for (std::size_t at = 0; at < rows.size();) {
+        xwp::Rows rs; rs.stmt_id = stmt;
+        const std::size_t n = std::min<std::size_t>(rows.size() - at, static_cast<std::size_t>(cfg_.max_batch_rows));
+        rs.rows.assign(rows.begin() + static_cast<std::ptrdiff_t>(at), rows.begin() + static_cast<std::ptrdiff_t>(at + n));
+        if (!net::write_bytes(s_, xwp::encode_frame(xwp::Rows::type, rs.encode(types)))) return false;
+        at += n;
+    }
+    return true;
 }
 
 bool Conversation::on_txn(const xwp::Txn& t) {

@@ -271,4 +271,19 @@ std::vector<std::pair<int, std::string>> plan_new_row_keys(xbase::DbArea& A, boo
     return out;
 }
 
+namespace {
+thread_local bool g_minted_armed = false;
+thread_local std::vector<MintedRow> g_minted;
+} // namespace
+
+void minted_rows_arm() { g_minted.clear(); g_minted_armed = true; }
+std::vector<MintedRow> minted_rows_take() {
+    g_minted_armed = false;
+    std::vector<MintedRow> out;
+    out.swap(g_minted);
+    return out;
+}
+void minted_rows_note(MintedRow row) { if (g_minted_armed) g_minted.push_back(std::move(row)); }
+bool minted_rows_armed() noexcept { return g_minted_armed; }
+
 } // namespace dottalk::rowkeys

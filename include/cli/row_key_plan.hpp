@@ -9,6 +9,7 @@
 
 #pragma once
 
+#include <cstdint>
 #include <string>
 #include <utility>
 #include <vector>
@@ -23,5 +24,25 @@ namespace dottalk::rowkeys {
 // and not set; the buffer is re-read before return. `trace` prints the
 // [APPEND TRACE] lines APPEND has always printed.
 std::vector<std::pair<int, std::string>> plan_new_row_keys(xbase::DbArea& A, bool trace);
+
+// AIF-196 XWP 1.3 (owner choice 2026-12-17 PT, "Server returns the new key"):
+// what COMMIT minted, read back by a caller that asked. JDBC getGeneratedKeys
+// and ODBC's SQL_DESC_AUTO_UNIQUE_VALUE readers need the key a new row was
+// given, and only COMMIT knows it (a staged insert has none yet; table_commit_core
+// apply_one_recno mints it under the append fence). An OBSERVER: it writes
+// nothing and changes no decision. Per thread, and off unless armed, so the
+// CLI and the ODBC driver pay one flag test per appended row.
+struct MintedRow {
+    std::string table;                                      // the area's logical name
+    std::uint64_t recno = 0;                                // where the row landed
+    std::vector<std::pair<std::string, std::string>> keys;  // field name -> minted value
+};
+// Start recording on this thread (clears anything recorded before).
+void minted_rows_arm();
+// The rows appended since minted_rows_arm(), in commit order; stops recording.
+std::vector<MintedRow> minted_rows_take();
+// Called by COMMIT for each appended row; does nothing unless armed.
+void minted_rows_note(MintedRow row);
+bool minted_rows_armed() noexcept;
 
 } // namespace dottalk::rowkeys

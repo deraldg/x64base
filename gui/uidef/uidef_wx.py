@@ -734,7 +734,7 @@ def generate(path, title=None, dispatch=False, stream=False, edit=False):
                 _e = edit_grids[oid]
                 body.append('%sauto* %s_edit = new wxBoxSizer(wxHORIZONTAL);' % (ind, v))
                 body.append('%sauto* %s_hint = new wxStaticText(%s, wxID_ANY, '
-                            '"Double-click a cell (or F2) to stage a new value.");'
+                            '"Double-click a cell (or F2) to stage a new value; the Delete key stages removing the row.");'
                             % (ind, v, parent_var))
                 body.append('%sauto* %s_commit = new wxButton(%s, wxID_ANY, "Commit edits");'
                             % (ind, v, parent_var))
@@ -742,10 +742,18 @@ def generate(path, title=None, dispatch=False, stream=False, edit=False):
                             % (ind, v, parent_var))
                 body.append('%s%s_edit->Add(%s_hint, 1, wxALIGN_CENTER_VERTICAL | wxALL, 3);'
                             % (ind, v, v))
+                # DQ-0047: Add row writes at once (the key is minted when it is
+                # written); Delete row is staged like an edit.
+                body.append('%sauto* %s_add = new wxButton(%s, wxID_ANY, "Add row...");'
+                            % (ind, v, parent_var))
+                body.append('%sauto* %s_delete = new wxButton(%s, wxID_ANY, "Delete row");'
+                            % (ind, v, parent_var))
+                body.append('%s%s_edit->Add(%s_add, 0, wxALL, 3);' % (ind, v, v))
+                body.append('%s%s_edit->Add(%s_delete, 0, wxALL, 3);' % (ind, v, v))
                 body.append('%s%s_edit->Add(%s_commit, 0, wxALL, 3);' % (ind, v, v))
                 body.append('%s%s_edit->Add(%s_rollback, 0, wxALL, 3);' % (ind, v, v))
-                body.append('%suidef_edit_wire(%s, &%s, %d, %d, %s_commit, %s_rollback);'
-                            % (ind, v, _e[1], _e[2], _e[4], v, v))
+                body.append('%suidef_edit_wire(%s, &%s, %d, %d, %s_commit, %s_rollback, %s_add, %s_delete);'
+                            % (ind, v, _e[1], _e[2], _e[4], v, v, v, v))
                 if sizer_var:
                     add_to(sizer_var, '%s_edit' % v, ind, is_sizer=True)
             return
@@ -1284,6 +1292,7 @@ def generate(path, title=None, dispatch=False, stream=False, edit=False):
             '']
     if edit and edit_grids:
         head += ['#include <wx/textdlg.h>', '#include <wx/msgdlg.h>', '#include <wx/choicdlg.h>',
+                 '#include <wx/dialog.h>', '#include <wx/sizer.h>', '#include <wx/textctrl.h>', '#include <wx/stattext.h>',
                  '#include <sstream>']
         pre += [
             '// Editing (owner go 2026-12-16). No second write path: a cell edit is',
@@ -1355,8 +1364,80 @@ def generate(path, title=None, dispatch=False, stream=False, edit=False):
             '    uidef_edit_say(e.grid, said);',
             '}',
             '',
+            '// DQ-0047: delete the selected row (staged) after a confirmation.',
+            'static void uidef_row_delete(UidefEdit& e) {',
+            '    const long row = e.grid->GetNextItem(-1, wxLIST_NEXT_ALL, wxLIST_STATE_SELECTED);',
+            '    if (row < 0) { uidef_edit_say(e.grid, "Select the row to delete first."); return; }',
+            '    const auto rn = static_cast<std::uint64_t>(e.grid->GetItemData(row));',
+            '    if (!rn) return;',
+            '    auto& data = uidef::data::provider();',
+            '    const auto r = data.row_delete_begin(e.slot, rn);',
+            '    if (!r.error.empty()) { uidef_edit_say(e.grid, r.error); return; }',
+            '    if (!r.editable) { uidef_edit_say(e.grid, r.reason); return; }',
+            '    const std::string ask = "Delete " + r.text + "?\\n\\nIt is staged: Commit edits removes the row, Roll back keeps it.";',
+            '    wxMessageDialog sure(e.grid, wxString::FromUTF8(ask.c_str()), "Delete row",',
+            '                         wxYES_NO | wxNO_DEFAULT | wxICON_QUESTION);',
+            '    if (sure.ShowModal() != wxID_YES) return;',
+            '    const std::string err = data.row_delete(e.slot, r);',
+            '    if (!err.empty()) { uidef_edit_say(e.grid, err); return; }',
+            '    uidef_edit_refill(e, row > 0 ? row - 1 : 0);',
+            '}',
+            '',
+            '// DQ-0047: a form with one box per field the grid shows (never the key).',
+            '// The row is written at once; the server returns the key it minted, and',
+            '// the grid selects the new row when it is on the page shown.',
+            'static void uidef_row_add(UidefEdit& e) {',
+            '    auto& data = uidef::data::provider();',
+            '    const auto nr = data.row_add_begin(e.slot);',
+            '    if (!nr.error.empty()) { uidef_edit_say(e.grid, nr.error); return; }',
+            '    if (!nr.reason.empty()) { uidef_edit_say(e.grid, nr.reason); return; }',
+            '    wxDialog dlg(e.grid, wxID_ANY, "Add row", wxDefaultPosition, wxDefaultSize,',
+            '                 wxDEFAULT_DIALOG_STYLE | wxRESIZE_BORDER);',
+            '    auto* top = new wxBoxSizer(wxVERTICAL);',
+            '    top->Add(new wxStaticText(&dlg, wxID_ANY, wxString::FromUTF8(("The key (" + nr.key +',
+            '        ") is minted when the row is written. Blank fields are left out.").c_str())), 0, wxALL, 8);',
+            '    auto* form = new wxFlexGridSizer(2, 4, 8);',
+            '    form->AddGrowableCol(1, 1);',
+            '    std::vector<wxTextCtrl*> boxes;',
+            '    for (std::size_t i = 0; i < nr.fields.size(); ++i) {',
+            '        form->Add(new wxStaticText(&dlg, wxID_ANY, wxString::FromUTF8(nr.captions[i].c_str())),',
+            '                  0, wxALIGN_CENTER_VERTICAL);',
+            '        auto* box = new wxTextCtrl(&dlg, wxID_ANY, wxEmptyString, wxDefaultPosition, wxSize(260, -1));',
+            '        box->SetName(wxString::FromUTF8(nr.fields[i].c_str()));',
+            '        if (nr.types[i] == \'D\') box->SetHint("YYYY-MM-DD");',
+            '        else if (nr.types[i] == \'L\') box->SetHint("T or F");',
+            '        form->Add(box, 1, wxEXPAND);',
+            '        boxes.push_back(box);',
+            '    }',
+            '    top->Add(form, 1, wxEXPAND | wxLEFT | wxRIGHT, 8);',
+            '    top->Add(dlg.CreateStdDialogButtonSizer(wxOK | wxCANCEL), 0, wxEXPAND | wxALL, 8);',
+            '    dlg.SetSizerAndFit(top);',
+            '    for (;;) {',
+            '        if (dlg.ShowModal() != wxID_OK) return;',
+            '        std::vector<std::pair<std::string, std::string>> values;',
+            '        for (std::size_t i = 0; i < boxes.size(); ++i)',
+            '            values.emplace_back(nr.fields[i], std::string(boxes[i]->GetValue().utf8_str()));',
+            '        std::string key;',
+            '        const std::string err = data.row_add(e.slot, values, key);',
+            '        if (!err.empty()) { uidef_edit_say(&dlg, err); continue; }',
+            '        uidef_edit_refill(e, -1);',
+            '        const auto n = data.row_of_key(e.slot, key);',
+            '        for (long i = 0; n && i < e.grid->GetItemCount(); ++i)',
+            '            if (static_cast<std::uint64_t>(e.grid->GetItemData(i)) == n) {',
+            '                e.grid->SetItemState(i, wxLIST_STATE_SELECTED | wxLIST_STATE_FOCUSED,',
+            '                                     wxLIST_STATE_SELECTED | wxLIST_STATE_FOCUSED);',
+            '                e.grid->EnsureVisible(i);',
+            '                break;',
+            '            }',
+            '        uidef_edit_say(e.grid, "Added the row with " + nr.key + " " + (key.empty() ? std::string("(not returned)") : key) +',
+            '                       (n ? "." : "; it is not on the page shown."));',
+            '        return;',
+            '    }',
+            '}',
+            '',
             'static void uidef_edit_wire(wxListCtrl* grid, uidef::data::Cursor* s, int slot,',
-            '                            int rows, wxButton* commit, wxButton* rollback) {',
+            '                            int rows, wxButton* commit, wxButton* rollback,',
+            '                            wxButton* add, wxButton* del) {',
             '    g_edits.push_back(std::make_unique<UidefEdit>(UidefEdit{grid, s, slot, rows}));',
             '    UidefEdit* e = g_edits.back().get();',
             '    // The column is where the pointer is when the row is activated. A',
@@ -1379,10 +1460,13 @@ def generate(path, title=None, dispatch=False, stream=False, edit=False):
             '            e->col = -1;',
             '            uidef_edit_cell(*e, e->grid->GetNextItem(-1, wxLIST_NEXT_ALL, wxLIST_STATE_SELECTED));',
             '        }',
+            '        else if (ev.GetKeyCode() == WXK_DELETE) uidef_row_delete(*e);',
             '        else ev.Skip();',
             '    });',
             '    commit->Bind(wxEVT_BUTTON, [e](wxCommandEvent&) { uidef_edit_finish(*e, true); });',
             '    rollback->Bind(wxEVT_BUTTON, [e](wxCommandEvent&) { uidef_edit_finish(*e, false); });',
+            '    add->Bind(wxEVT_BUTTON, [e](wxCommandEvent&) { uidef_row_add(*e); });',
+            '    del->Bind(wxEVT_BUTTON, [e](wxCommandEvent&) { uidef_row_delete(*e); });',
             '}',
             '']
     if dispatch:

@@ -445,7 +445,7 @@ int main(int argc, char** argv) {
                 check(pk.ready && pk.rows.size() == 1 && pk.rows[0][3].text == "ID", "META primary keys: cust.ID (7.7a)");
                 auto cols = c.meta(2, "cust");
                 check(cols.ready && cols.cols.size() == 24 && cols.rows.size() == 5, "META columns: 24 JDBC columns, 5 fields");
-                check(c.welcome->minor == 2, "WELCOME negotiates 1.2 with a 1.2 client");
+                check(c.welcome->minor == 3, "WELCOME negotiates 1.3 with a 1.3 client");
                 auto disp = c.meta(xwp::Meta::Display, "cust");
                 check(disp.ready && !disp.error && disp.cols.size() == 22 && disp.rows.size() == 5,
                       "META display (kind 6): 22 columns, 5 fields" + (disp.error ? " (" + disp.error->state + " " + disp.error->message + ")" : std::string()));
@@ -669,6 +669,51 @@ int main(int argc, char** argv) {
                 auto minted = c.query("SELECT ID FROM cust WHERE NAME = 'Dee'");
                 const std::int64_t new_id = minted.rows.size() == 1 ? minted.rows[0][0].i : -1;
                 check(new_id > 3, "the INSERT minted key " + std::to_string(new_id));
+                // XWP 1.3 (7.12): the INSERT's answer carries the key COMMIT minted.
+                check(ins.cols.size() == 1 && ins.cols[0].name == "ID" && ins.cols[0].jdbc_type == xwp::jdbc::BIGINT &&
+                          ins.rows.size() == 1 && ins.rows[0].size() == 1 && ins.rows[0][0].i == new_id,
+                      "1.3 INSERT answers with the minted key ID " +
+                          (ins.rows.size() == 1 && !ins.rows[0].empty() ? std::to_string(ins.rows[0][0].i) : std::string("(none)")));
+                auto two_rows = c.query("INSERT INTO cust (NAME) VALUES ('Eve'), ('Flo')");
+                check(two_rows.ready && !two_rows.error && two_rows.complete && two_rows.complete->rows_sent == 2 &&
+                          two_rows.rows.size() == 2 && two_rows.rows[0][0].i == new_id + 1 && two_rows.rows[1][0].i == new_id + 2,
+                      "a two-row INSERT answers with both keys, in order");
+                auto drop2 = c.query("DELETE FROM cust WHERE NAME = 'Eve' OR NAME = 'Flo'");
+                check(drop2.ready && !drop2.error && drop2.complete && drop2.complete->rows_sent == 2, "DELETE the two rows again");
+                {
+                    // A 1.2 client gets the 1.2 answer: COMPLETE only, no result set.
+                    Client old12;
+                    if (old12.hello(port, "rw", {{"read_only", "0"}}, 2) && old12.auth("member.ai.sqldsmoke", tok_ok)) {
+                        auto i12 = old12.query("INSERT INTO cust (NAME) VALUES ('Old')");
+                        check(i12.ready && !i12.error && i12.complete && i12.complete->rows_sent == 1 && i12.cols.empty() && i12.rows.empty(),
+                              "a 1.2 client's INSERT gets COMPLETE only (no key rows)");
+                        auto d12 = old12.query("DELETE FROM cust WHERE NAME = 'Old'");
+                        check(d12.ready && !d12.error, "DELETE the 1.2 client's row");
+                        old12.bye();
+                    } else {
+                        check(false, "a 1.2 writer connects");
+                    }
+                }
+                // The app's optimistic edit (DQ-0047): WHERE key AND field = the value read.
+                // One predicate per type the app sends, and a blank row's empty cells.
+                {
+                    const std::string k = std::to_string(new_id);
+                    auto opt = [&](const std::string& where) {
+                        auto u = c.query("UPDATE cust SET NAME = NAME WHERE ID = " + where);
+                        return u.ready && !u.error && u.complete ? static_cast<long long>(u.complete->rows_sent) : -1LL;
+                    };
+                    check(opt("3 AND NAME = 'Bob'") == 1, "optimistic C: stored 'Bob' (padded) matches 'Bob'");
+                    check(opt("3 AND NAME = 'Bobx'") == 0, "optimistic C: a changed value matches nothing (0 rows)");
+                    check(opt("3 AND AMT = 3.00") == 1, "optimistic N(8,2): 3.00");
+                    check(opt("3 AND BORN = DATE '1990-01-01'") == 1, "optimistic D: DATE literal");
+                    check(opt("3 AND ACTIVE = TRUE") == 1, "optimistic L: TRUE");
+                    // Measured 2026-12-17: a blank N or D reads NULL over the wire but is not
+                    // IS NULL in SQLSEL; the app's predicate for an empty read is (f IS NULL OR EMPTY(f)).
+                    check(opt(k + " AND (AMT IS NULL OR EMPTY(AMT))") == 1, "optimistic: a blank N matches (IS NULL OR EMPTY)");
+                    check(opt(k + " AND (BORN IS NULL OR EMPTY(BORN))") == 1, "optimistic: a blank D matches (IS NULL OR EMPTY)");
+                    check(opt("3 AND (AMT IS NULL OR EMPTY(AMT))") == 0, "optimistic: a filled N does not match the empty predicate");
+                    check(opt(k + " AND (NAME IS NULL OR NAME = 'Dee')") == 1, "optimistic: C with IS NULL OR = value");
+                }
                 auto del = c.query("DELETE FROM cust WHERE ID = " + std::to_string(new_id));
                 check(del.ready && !del.error && del.complete && del.complete->rows_sent == 1 && del.complete->command_tag == "DELETE",
                       "DELETE by key -> COMPLETE 1 row, tag DELETE");
@@ -680,9 +725,15 @@ int main(int argc, char** argv) {
                 auto d3 = c.query("DELETE FROM cust WHERE ID = 3");
                 check(d3.ready && !d3.error && d3.ready_state == 'T', "DELETE in manual mode -> READY 'T'" +
                       (d3.error ? " (" + d3.error->state + " " + d3.error->message + ")" : std::string()));
+                auto ti = c.query("INSERT INTO cust (NAME) VALUES ('Staged')");
+                bool minted_notice = false;
+                for (const auto& n : ti.notices) minted_notice |= n.message.find("minted at COMMIT") != std::string::npos;
+                check(ti.ready && !ti.error && ti.rows.empty() && minted_notice,
+                      "INSERT inside a transaction: no key yet, NOTICE says it is minted at COMMIT");
                 auto rb = c.txn(xwp::Txn::Rollback);
                 check(rb.ready && !rb.error && rb.ready_state == 'I', "TXN rollback -> READY idle");
                 check(count_rw("ID = 3") == 1, "the rolled-back DELETE left row 3");
+                check(count_rw("NAME = 'Staged'") == 0, "the rolled-back INSERT left no row");
                 auto u2 = c.query("UPDATE cust SET NAME = 'Zed' WHERE ID = 2");
                 check(u2.ready && !u2.error && u2.ready_state == 'T', "UPDATE in manual mode -> READY 'T'");
                 auto cm = c.txn(xwp::Txn::Commit);
@@ -725,6 +776,7 @@ int main(int argc, char** argv) {
                   "log: a writable session uses the configured lmdb folder");
             check(text.find("event=txn op=rollback outcome=ok") != std::string::npos, "log: txn rollback line");
             check(text.find("class=UPDATE affected=1") != std::string::npos, "log: UPDATE affected=1");
+            check(text.find("affected=2 keys=2") != std::string::npos, "log: INSERT affected=2 keys=2");
             if (g_fail) std::cout << "---- server log ----\n" << text << "--------------------\n";
         } else {
             server.stop();

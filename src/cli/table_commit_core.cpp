@@ -486,6 +486,7 @@ static bool apply_one_recno(xbase::DbArea& A, const Agg& agg, bool talk,
     // stored it blank, CLI and ODBC alike, and the write funnel then refuses
     // every attempt to fill it.
     auto values = agg.field_values;
+    std::vector<std::pair<int, std::string>> minted_here;   // XWP 1.3: what this row was given
     if (appended_now) {
         std::vector<std::pair<int, std::string>> plan;
         if (counter_ready) {
@@ -505,8 +506,10 @@ static bool apply_one_recno(xbase::DbArea& A, const Agg& agg, bool talk,
         for (auto& [f1, minted] : plan) {
             const auto staged = values.find(f1);
             if (staged == values.end() ||
-                staged->second.find_first_not_of(' ') == std::string::npos)
+                staged->second.find_first_not_of(' ') == std::string::npos) {
                 values[f1] = minted;
+                minted_here.emplace_back(f1, minted);
+            }
         }
     }
 
@@ -611,6 +614,17 @@ static bool apply_one_recno(xbase::DbArea& A, const Agg& agg, bool talk,
         ev.fields      = fields.empty() ? nullptr : fields.data();
         ev.field_count = fields.size();
         xbase::trigger_hooks::fire_record_write(A, ev);
+    }
+
+    // XWP 1.3 (AIF-196): report what was minted to a caller that armed the
+    // observer (row_key_plan.hpp). Reads only; after the row is written.
+    if (ok && appended_now && dottalk::rowkeys::minted_rows_armed()) {
+        dottalk::rowkeys::MintedRow m;
+        m.table = A.logicalName();
+        m.recno = rn;
+        for (const auto& [f1, v] : minted_here)
+            m.keys.emplace_back(A.fields()[static_cast<std::size_t>(f1 - 1)].name, v);
+        dottalk::rowkeys::minted_rows_note(std::move(m));
     }
 
     // What this commit left the table at; a different count before the next
