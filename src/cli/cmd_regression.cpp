@@ -153,6 +153,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <map>
+#include <regex>
 #include <optional>
 #include <cstddef>
 #include <ctime>
@@ -266,6 +267,7 @@ enum class RegressionValidator {
     DescribeStoredV1,    // 2026-12-14 self-describing objects D2: stored display properties
     DescribeFitV1,       // 2026-12-15 self-describing objects D3a: DESCRIBE FIT
     DescribeDatabaseV1,  // 2026-12-17 metadata viewer M1: DESCRIBE DATABASE
+    MetadataReportsGoldenV1, // 2026-12-17 metadata refactor R1: report goldens
     TransformPictureV1,  // 2026-12-14 self-describing objects U2: TRANSFORM pictures
     FieldReportsV1,      // 2026-12-14 self-describing objects U1: field-list report goldens
     AgentMermaidV1,      // 2026-12-15 AIF-204 agent objects A1: AGENT, DESCRIBE AGENT, MERMAID
@@ -441,7 +443,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 185> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 186> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -1677,6 +1679,15 @@ constexpr std::array<RegressionSpec, 185> kRegressionSpecs{{
         false,
         RegressionValidator::DescribeDatabaseV1,
         true    // DESCRIBE lines are cli::cmdout
+    },
+    {
+        "METADATA_REPORTS_GOLDEN",
+        "metadata_reports_golden_regression.dts",
+        "METADATA REPORT GOLDENS, METADATA REFACTOR R1 (2026-12-17 PT, DQ-0099; owner: 'describe database is working so you win but we have redundent code we need to refactor'). DESCRIBE DATABASE (M1) carries its own folder walk, index finder and tag reader beside the ones WORKSPACE OPEN, STRUCT, STATUS and WSREPORT use. Before that code is shared (R2) this spec pins what the reports print today, so R2 proves it changed nothing and the tag-gap fix (R3) changes exactly the lines it means to. Fixture folder dbf/sandbox/mrgold: MRA (x64, CDX tags ID, CUSTOMER_C = descriptor token of CUSTOMER_CODE, NAME; LMDB env built; order CUSTOMER_C) and MRB (x64, no index). MetadataReportsGoldenV1 compares seven blocks line for line after masking the data root as <DATA> and reading '\\' as '/': WORKSPACE OPEN <dir> from its scan line (MRG-T1), STRUCT (T2), STRUCT ALL VERBOSE (T3), STATUS ALL VERBOSE (T4), WSREPORT ALL from 'Order / Index' (T5), DBAREA from 'Index / Order' (T6), DESCRIBE DATABASE <dir> (T7). RECORDED AS THEY ARE, NOT ENDORSED: STRUCT, STATUS and WSREPORT name only the active CDX tag; STATUS's tag row has a blank type and length 0 (the descriptor token is not resolved to its field); STATUS VERBOSE prints CUSTOMER_CODEC with no gap; DBAREA prints 'Index file' twice. Disk sandbox only; MRA and MRB erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::MetadataReportsGoldenV1,
+        true    // STRUCT/STATUS/DBAREA mix cmdout and std::cout
     },
     {
         "DDL_PRIMARY_KEY",
@@ -10387,6 +10398,181 @@ bool validate_describe_stored(const std::string& transcript)
 }
 
 // 2026-12-15 self-describing objects phase D3a: DESCRIBE FIT <cols>x<rows>.
+bool validate_metadata_reports_golden(const std::string& transcript)
+{
+    const char* label = "METADATA_REPORTS_GOLDEN";
+    struct Block { const char* id; std::vector<std::string> lines; };
+    static const std::vector<Block> kGold = {
+    {"MRG-T1", {
+        "WORKSPACE OPEN: scanning directory: dbf/sandbox/mrgold [AUTO INDEX]",
+        "Area 0: opened 'MRA.dbf'  [index: MRA.cdx, attached]",
+        "Area 1: opened 'MRB.dbf'",
+        "WORKSPACE: 2 table(s) opened into area(s) 0..1.",
+    }},
+    {"MRG-T2", {
+        "Fields (3)",
+        "#  Name          Type   Len   Dec",
+        "1  ID            N        6     0",
+        "2  CUSTOMER_C    C       10     0",
+        "3  NAME          C       20     0",
+        "Dbfile      : <DATA>/dbf/sandbox/mrgold/MRA.dbf  (MRA.dbf)",
+        "Index file  : <DATA>/indexes/sandbox/mrgold/MRA.cdx",
+        "Tags        : CUSTOMER_C",
+        "Active tag  : CUSTOMER_C",
+    }},
+    {"MRG-T3", {
+        "Area 0: <DATA>/dbf/sandbox/mrgold/MRA.dbf  (MRA.dbf)",
+        "Fields (3)",
+        "#  Name          Type   Len   Dec",
+        "1  ID            N        6     0",
+        "2  CUSTOMER_C    C       10     0",
+        "3  NAME          C       20     0",
+        "Dbfile      : <DATA>/dbf/sandbox/mrgold/MRA.dbf  (MRA.dbf)",
+        "Index file  : <DATA>/indexes/sandbox/mrgold/MRA.cdx",
+        "Tags        : CUSTOMER_C",
+        "Active tag  : CUSTOMER_C",
+        "Area 1: <DATA>/dbf/sandbox/mrgold/MRB.dbf  (MRB.dbf)",
+        "Fields (2)",
+        "#  Name          Type   Len   Dec",
+        "1  CODE          C        4     0",
+        "2  QTY           N        5     0",
+        "Dbfile      : <DATA>/dbf/sandbox/mrgold/MRB.dbf  (MRB.dbf)",
+        "Index file  : (none)",
+        "Tags        : (none)",
+        "Active tag  : (none)",
+    }},
+    {"MRG-T4", {
+        "Area 0: <DATA>/dbf/sandbox/mrgold/MRA.dbf  (MRA.dbf) [current]",
+        "Workspace : {0..1}",
+        "DBF Flavor   : v64",
+        "Order       : ASCEND",
+        "Index file  : <DATA>/indexes/sandbox/mrgold/MRA.cdx (CUSTOMER_C)",
+        "Active tag  : CUSTOMER_C",
+        "Sort        : CUSTOMER_C",
+        "Tags",
+        "Field Name    Type    Len   Dec   Dir",
+        "------------ ------- ------ ------ ----",
+        "CUSTOMER_C            0     0     ASC",
+        "Records     : 2",
+        "LMDB        : envdir=<DATA>/lmdb/sandbox/mrgold/MRA.cdx.d  tag=CUSTOMER_C",
+        "Fields (3)",
+        "#  Name        Type  Len   Dec",
+        "1  ID          N     6     0",
+        "2  CUSTOMER_CODEC     10    0",
+        "3  NAME        C     20    0",
+        "Area 1: <DATA>/dbf/sandbox/mrgold/MRB.dbf  (MRB.dbf)",
+        "Workspace : {0..1}",
+        "DBF Flavor   : v64",
+        "Order       : NATURAL",
+        "Index file  : (none)",
+        "Active tag  :",
+        "Sort        :",
+        "Tags        : (none)",
+        "Records     : 1",
+        "LMDB        : (closed)",
+        "Fields (2)",
+        "#  Name        Type  Len   Dec",
+        "1  CODE        C     4     0",
+        "2  QTY         N     5     0",
+    }},
+    {"MRG-T5", {
+        "Order / Index",
+        "----------------------------------------",
+        "Area 0 [current]",
+        "FILE              : <DATA>/dbf/sandbox/mrgold/MRA.dbf",
+        "TAG               : CUSTOMER_C",
+        "Table Buffer",
+        "----------------------------------------",
+        "enabled : 0",
+        "dirty   : 0",
+        "stale   : 0",
+        "(no active table buffer state)",
+        "Areas / Index Summary",
+        "----------------------------------------",
+        "Area 0 [current]",
+        "FILE              : <DATA>/dbf/sandbox/mrgold/MRA.dbf",
+        "Records           : 2",
+        "Recno             : 2",
+        "Area 1",
+        "FILE              : <DATA>/dbf/sandbox/mrgold/MRB.dbf",
+        "Records           : 1",
+        "Recno             : 1",
+    }},
+    {"MRG-T6", {
+        "Index / Order",
+        "-------------",
+        "Index file          : <DATA>/indexes/sandbox/mrgold/MRA.cdx",
+        "Order       : ASCEND",
+        "Index file  : <DATA>/indexes/sandbox/mrgold/MRA.cdx (CUSTOMER_C)",
+        "Active tag  : CUSTOMER_C",
+        "Sort        : CUSTOMER_C",
+        "Fields",
+        "-------------",
+        "#    Name              Type      Len     Dec",
+        "-------------------------------------------------",
+        "1    ID                Numeric   6       0",
+        "2    CUSTOMER_CODE     Character 10      0",
+        "3    NAME              Character 20      0",
+        "============================================================",
+    }},
+    {"MRG-T7", {
+        "DESCRIBE DATABASE dbf/sandbox/mrgold  (describe_v1, folder, tables in .)",
+        "tables: 2  fields: 5  with primary key: 0  with indexes: 1  with relations: 0  skipped: 0",
+        "MRA  x64  records 2  fields 3",
+        "index CDX INDEXES/MRA.cdx: ID CUSTOMER_C NAME  [lmdb env present]",
+        "MRB  x64  records 1  fields 2",
+    }},
+    };
+    // Blocks whose head names session state that varies with what ran before
+    // (workspace handles, path roots): graded from this line on.
+    static const std::map<std::string, std::string> kFrom = {
+        {"MRG-T1", "WORKSPACE OPEN: scanning"},
+        {"MRG-T5", "Order / Index"},
+        {"MRG-T6", "Index / Order"}};
+    static const std::regex kRoot(R"((?:[A-Za-z]:)?/\S*?dottalkpp/data)", std::regex::icase);
+
+    for (const auto& b : kGold) {
+        std::vector<std::string> got;
+        std::string error;
+        if (!transcript_block(transcript, std::string(b.id) + "-BEGIN", std::string(b.id) + "-END", got, error)) {
+            std::cout << label << ": FAIL -- " << error << "\n";
+            return false;
+        }
+        for (auto& l : got) {
+            std::replace(l.begin(), l.end(), '\\', '/');
+            l = std::regex_replace(l, kRoot, "<DATA>");
+        }
+        const auto from = kFrom.find(b.id);
+        if (from != kFrom.end()) {
+            const auto it = std::find_if(got.begin(), got.end(), [&](const std::string& l) {
+                return l.rfind(from->second, 0) == 0;
+            });
+            if (it == got.end()) {
+                std::cout << label << ": FAIL -- " << b.id << " has no line starting '" << from->second << "'\n";
+                return false;
+            }
+            got.erase(got.begin(), it);
+        }
+        if (got.size() != b.lines.size()) {
+            std::cout << label << ": FAIL -- " << b.id << " expected " << b.lines.size()
+                      << " line(s), got " << got.size() << "\n";
+            for (std::size_t i = 0; i < got.size(); ++i) std::cout << "  got " << (i + 1) << ": " << got[i] << "\n";
+            return false;
+        }
+        for (std::size_t i = 0; i < got.size(); ++i) {
+            if (got[i] != b.lines[i]) {
+                std::cout << label << ": FAIL -- " << b.id << " line " << (i + 1) << " mismatch\n"
+                          << "  expected: " << b.lines[i] << "\n"
+                          << "  actual  : " << got[i] << "\n";
+                return false;
+            }
+        }
+    }
+    std::cout << label << ": PASS -- 7 report blocks exact (WORKSPACE OPEN, STRUCT, STRUCT ALL VERBOSE, "
+                 "STATUS ALL VERBOSE, WSREPORT ALL, DBAREA, DESCRIBE DATABASE)\n";
+    return true;
+}
+
 bool validate_describe_database(const std::string& transcript)
 {
     const char* label = "DESCRIBE_DATABASE";
@@ -11354,6 +11540,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_describe_fit(transcript);
         case RegressionValidator::DescribeDatabaseV1:
             return validate_describe_database(transcript);
+        case RegressionValidator::MetadataReportsGoldenV1:
+            return validate_metadata_reports_golden(transcript);
         case RegressionValidator::TransformPictureV1:
             return validate_transform_picture(transcript);
         case RegressionValidator::FieldReportsV1:
