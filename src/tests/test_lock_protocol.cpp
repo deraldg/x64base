@@ -485,6 +485,73 @@ int main(int argc, char** argv) {
         ok &= require(!xbase::locks::try_lock_table(area, me, &error) && fs::exists(table_lock),
                       "G10 an aged lock with a non-zero byte was reclaimed (AIF-116 says presumed alive)");
         fs::remove(table_lock, ec);
+
+        // G11 (DQ-0075, owner 2026-12-17 PT): the lock one record write takes.
+        using WL = xbase::locks::RecordWriteLock;
+        {
+            WL w;
+            error.clear();
+            ok &= require(w.acquire(area, 1, &error) && w.mode() == WL::Mode::Acquired &&
+                          fs::exists(record_lock),
+                          "G11a a plain write did not lock its record: " + error);
+            w.release();
+            ok &= require(!fs::exists(record_lock), "G11a a plain write left its record lock");
+        }
+        {
+            error.clear();
+            ok &= require(xbase::locks::try_lock_record(area, 1, me, &error),
+                          "G11b explicit record lock refused: " + error);
+            WL w;
+            error.clear();
+            ok &= require(w.acquire(area, 1, &error) && w.mode() == WL::Mode::AlreadyHeld,
+                          "G11b a write did not reuse the caller's record lock: " + error);
+            w.release();
+            ok &= require(fs::exists(record_lock) && xbase::locks::is_record_locked(area, 1),
+                          "G11b a write released the caller's record lock");
+            error.clear();
+            ok &= require(xbase::locks::unlock_record(area, 1, me, &error),
+                          "G11b record unlock failed: " + error);
+        }
+        {
+            error.clear();
+            ok &= require(xbase::locks::try_lock_table(area, me, &error),
+                          "G11c table lock refused: " + error);
+            WL w;
+            error.clear();
+            ok &= require(w.acquire(area, 1, &error) && w.mode() == WL::Mode::UnderTableLock &&
+                          !fs::exists(record_lock),
+                          "G11c a write under the caller's table lock made a record lock file: " + error);
+            w.release();
+            ok &= require(fs::exists(table_lock), "G11c a write released the caller's table lock");
+            // An admin force-unlock takes the table lock away: the next write
+            // must not trust the bookkeeping and locks its record instead.
+            fs::remove(table_lock, ec);
+            WL w2;
+            error.clear();
+            ok &= require(w2.acquire(area, 1, &error) && w2.mode() == WL::Mode::Acquired &&
+                          fs::exists(record_lock),
+                          "G11c a write trusted a table lock that is gone: " + error);
+            w2.release();
+            ok &= require(!fs::exists(record_lock), "G11c fallback write left its record lock");
+            error.clear();
+            (void)xbase::locks::unlock_table(area, me, &error);
+        }
+        {
+            error.clear();
+            ok &= require(xbase::locks::try_lock_table_intent(area, me, &error),
+                          "G11d intent lock refused: " + error);
+            WL w;
+            error.clear();
+            ok &= require(w.acquire(area, 1, &error) && w.mode() == WL::Mode::Acquired &&
+                          fs::exists(record_lock),
+                          "G11d a write under a write-intent lock skipped its record lock: " + error);
+            w.release();
+            ok &= require(!fs::exists(record_lock), "G11d write left its record lock");
+            error.clear();
+            ok &= require(xbase::locks::unlock_table(area, me, &error),
+                          "G11d intent unlock failed: " + error);
+        }
+
         bool temp_left = false;
         for (const auto& e : fs::directory_iterator(dir, ec))
             if (e.path().filename().string().rfind(".x64lock-", 0) == 0) temp_left = true;

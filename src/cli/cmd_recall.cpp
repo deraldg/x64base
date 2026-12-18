@@ -217,8 +217,11 @@ static bool recall_current_with_lock(xbase::DbArea& area)
     const std::uint64_t rn = area.recno64();
     if (rn == 0) return false;
 
+    // DQ-0075 (owner 2026-12-17 PT): keeps a record lock the caller already
+    // holds, and makes no record lock file under the caller's table lock.
     std::string err;
-    if (!xbase::locks::try_lock_record(area, rn, &err)) return false;
+    xbase::locks::RecordWriteLock rec_lock;
+    if (!rec_lock.acquire(area, rn, &err)) return false;
 
     bool ok = false;
 
@@ -244,7 +247,7 @@ static bool recall_current_with_lock(xbase::DbArea& area)
         ok = false;
     }
 
-    xbase::locks::unlock_record(area, rn);
+    rec_lock.release();
 
     if (ok) {
         const int area0 = cli::slot_of_area(&area);

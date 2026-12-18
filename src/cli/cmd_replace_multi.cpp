@@ -647,8 +647,11 @@ bool cmd_REPLACE_MULTI(xbase::DbArea& A,
     }
     // ---------------------------------------------------------------------
 
+    // DQ-0075 (owner 2026-12-17 PT): keeps a record lock the caller already
+    // holds, and makes no record lock file under the caller's table lock.
     std::string lock_err;
-    if (!xbase::locks::try_lock_record(A, rn, &lock_err)) {
+    xbase::locks::RecordWriteLock rec_lock;
+    if (!rec_lock.acquire(A, rn, &lock_err)) {
         if (error) {
             *error = cli::cmdout::message_text(
                 dottalk::helpdata::MessageId::ReplaceMultiRecordLockedText,
@@ -715,7 +718,7 @@ bool cmd_REPLACE_MULTI(xbase::DbArea& A,
         }
     }
 
-    xbase::locks::unlock_record(A, rn);
+    rec_lock.release();
 
     if (!ok) {
         if (error) {
