@@ -1,0 +1,135 @@
+* ============================================================================
+* SCAN_BLOCK_READ -- FOR scans read the table in blocks and select the same rows
+*
+* Status: CANDIDATE / explicit-run. Owner go 2026-12-18 PT (columnar lane C0a,
+* ruling CS-b: "Accept all, start C0").
+* Safety: MUTATING (SANDBOX only; self-bootstrapping and self-erasing)
+*
+* WHY THIS SPEC EXISTS. cli::scan::collect_selected_recnos (COUNT/DELETE/
+* RECALL FOR and the SQL FOR paths) used to position on every row with
+* gotoRec() -- a seek, a read and a FULL decode -- and then read the row a
+* second time for the selective-decode predicate. C0a reads a whole-table
+* physical-order scan in blocks through cli::bulk::RowSource and keeps the
+* per-row walk (one read, not two) for index order, scopes other than ALL and
+* SET FILTER. This spec is the NON-REGRESSION GUARD over both walks: every
+* block is a number or message the selection decides.
+*
+* SBR-S1/S2 are block-walk counts, S3/S7 are writes driven by a block-walk
+* selection, S4 is SET DELETED on the block walk, S5 is SET FILTER (per-row
+* walk), S6 is index order (per-row walk), S8 is the cursor: COUNT puts it
+* back where it was. SET DELETED is the session default (ON) until S3
+* turns it OFF, so COUNT FOR DELETED() reads 0 before that -- not a bug. The same build cannot switch walks from a script; to compare
+* them run the spec twice, once with DOTTALK_BULK=0 in the environment.
+* ============================================================================
+
+SET ECHO OFF
+SET TALK OFF
+STOP_ON_ERROR OFF
+SET PATH DBF dbf/sandbox
+SET PATH INDEXES indexes/sandbox
+SET PATH LMDB lmdb/sandbox
+
+FORMULA "SBR-BEGIN"
+
+ERASE TABLE SBRFIX CONFIRM
+
+CREATE X64 SBRFIX (N N(4,0), G C(4), V N(6,2))
+APPEND
+REPLACE N WITH 1
+REPLACE G WITH "B"
+REPLACE V WITH 1.50
+APPEND
+REPLACE N WITH 2
+REPLACE G WITH "B"
+REPLACE V WITH 3.00
+APPEND
+REPLACE N WITH 3
+REPLACE G WITH "A"
+REPLACE V WITH 4.50
+APPEND
+REPLACE N WITH 4
+REPLACE G WITH "B"
+REPLACE V WITH 6.00
+APPEND
+REPLACE N WITH 5
+REPLACE G WITH "B"
+REPLACE V WITH 7.50
+APPEND
+REPLACE N WITH 6
+REPLACE G WITH "A"
+REPLACE V WITH 9.00
+APPEND
+REPLACE N WITH 7
+REPLACE G WITH "B"
+REPLACE V WITH 10.50
+APPEND
+REPLACE N WITH 8
+REPLACE G WITH "B"
+REPLACE V WITH 12.00
+APPEND
+REPLACE N WITH 9
+REPLACE G WITH "A"
+REPLACE V WITH 13.50
+APPEND
+REPLACE N WITH 10
+REPLACE G WITH "B"
+REPLACE V WITH 15.00
+APPEND
+REPLACE N WITH 11
+REPLACE G WITH "B"
+REPLACE V WITH 16.50
+APPEND
+REPLACE N WITH 12
+REPLACE G WITH "A"
+REPLACE V WITH 18.00
+CLOSE ALL
+
+USE SBRFIX
+
+FORMULA "SBR-S1-BEGIN"
+COUNT FOR V > 9
+FORMULA "SBR-S1-END"
+
+FORMULA "SBR-S2-BEGIN"
+COUNT FOR G = "A" .AND. N > 4
+FORMULA "SBR-S2-END"
+
+FORMULA "SBR-S3-BEGIN"
+DELETE FOR N > 10
+SET DELETED OFF
+COUNT FOR DELETED()
+FORMULA "SBR-S3-END"
+
+FORMULA "SBR-S4-BEGIN"
+SET DELETED ON
+COUNT FOR N > 0
+SET DELETED OFF
+FORMULA "SBR-S4-END"
+
+FORMULA "SBR-S5-BEGIN"
+SET FILTER TO G = "B"
+COUNT FOR N > 6
+SET FILTER TO
+FORMULA "SBR-S5-END"
+
+FORMULA "SBR-S7-BEGIN"
+RECALL FOR N = 12
+COUNT FOR DELETED()
+FORMULA "SBR-S7-END"
+
+FORMULA "SBR-S8-BEGIN"
+GO 3
+COUNT FOR N > 100
+? RECNO()
+FORMULA "SBR-S8-END"
+
+INDEX ON G TAG G
+SET ORDER TO G
+FORMULA "SBR-S6-BEGIN"
+COUNT FOR V > 9
+FORMULA "SBR-S6-END"
+
+CLOSE ALL
+ERASE TABLE SBRFIX CONFIRM
+
+FORMULA "SBR-END"
