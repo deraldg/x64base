@@ -117,7 +117,7 @@ bool open_rw(OpenTable& t, const fs::path& p, std::string& err)
     if (!t.a.isOpen()) { err = "ODBC catalog: cannot open " + p.string(); return false; }
     bool has_memo = false;
     for (const auto& f : t.a.fields())
-        if (f.type == 'M' || f.type == 'm') has_memo = true;
+        if (xbase::type_uses_object_store(f.type, t.a.versionByte() == xbase::DBF_VERSION_64)) has_memo = true;   // DQ-0084: BLOB (W) too
     if (has_memo) {
         if (!cli_memo::memo_auto_on_use(t.a, p.string(), true, err)) {
             err = "ODBC catalog: memo store for " + p.filename().string() + ": " + err;

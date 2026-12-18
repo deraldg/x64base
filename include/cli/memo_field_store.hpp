@@ -53,6 +53,18 @@ inline bool build_x64_memo_stored_value(DbArea& area,
     stored_value_out.clear();
     err_out.clear();
 
+    // DQ-0084 B0 (ruling B-d, B-j): a BLOB takes bytes, never text. Empty is
+    // allowed (it clears the field to "no object", which is not NULL). Text is
+    // refused here, by name, before anything reaches the store or the record.
+    if (xbase::is_x64_blob_field(area, field1)) {
+        if (user_value.empty()) return true;
+        const auto& f = area.fields()[static_cast<std::size_t>(field1 - 1)];
+        err_out = "field " + f.name + " is a BLOB: it holds bytes, not text, so a "
+                  "text value is refused (BLOB bytes are written over ODBC as a binary "
+                  "parameter, or by COPY MEMO / APPEND MEMO once they support BLOB)";
+        return false;
+    }
+
     if (!is_x64_memo_field(area, field1)) {
         stored_value_out = user_value;
         return true;

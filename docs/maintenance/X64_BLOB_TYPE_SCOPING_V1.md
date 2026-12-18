@@ -143,7 +143,7 @@ FILESTREAM) is an opt-in for very large objects with a streaming API. That is th
 
 | Phase | What | Touches the core? |
 |---|---|---|
-| B0 | Measure today's reader on an unknown type byte; catalog row; `supports_type_now` X64 + `W`; `DBF64_FLAG_HAS_BLOB`; create/open/read/write of the object id; `x64_memo_slot` learns `W`; store attach; PACK/GC see BLOB slots; NULL bitmap; unit test + a spec | **Yes: scope check first** |
+| B0 (**built 2026-12-18 PT, owner go; see section 8**) | Measure today's reader on an unknown type byte; catalog row; `supports_type_now` X64 + `W`; `DBF64_FLAG_HAS_BLOB`; create/open/read/write of the object id; `x64_memo_slot` learns `W`; store attach; PACK/GC see BLOB slots; NULL bitmap; unit test + a spec | **Yes: scope check first** |
 | B1 | LIST/DISPLAY/BROWSE `<blob N bytes>`; `COPY MEMO` for x64 W + new `APPEND MEMO`, byte-exact; file functions; `REPLACE` text refusal; size limit + `SET BLOBMAX` | no |
 | B2 | ODBC read/write for W; SQLSEL `X'..'`, `LENGTH`, hash, the B-h refusals; ODBC regression rows (both flavors) | no |
 | B3 | DDL type; SQLite map + IMPORTSQL + EXPORT SQLITE; ODBC client; base64 in CSV/JSON; length + SHA-256 checks. **Closes OI-094** | no |
@@ -158,3 +158,24 @@ FILESTREAM) is an opt-in for very large objects with a streaming API. That is th
 
 ---
 Credits: VFP Blob/Varbinary design (Microsoft); SQLite BLOB and limits (SQLite, public domain); PostgreSQL bytea/TOAST and large objects (PostgreSQL Global Development Group); SQL Server varbinary(max)/FILESTREAM (Microsoft).
+
+## 8. B0 as built (2026-12-18 PT)
+
+Owner "go" on B0 2026-12-18 PT. Branch `claude/dq-0084-blob-b0`.
+
+**Measured first (B-c).** On the build before B0 (Linux, development `8aed61b`), an x64 table whose memo descriptor was patched to `W` opened without complaint, read the eight id bytes as character text, `REPLACE` wrote text over them, and `PACK` reported "Sidecar(s): none", stranding the `.dtx`. So the table flag is needed, and is in.
+
+**What changed.**
+- `include/xbase/x64_memo_slot.hpp`: slot kind `BlobId8` for `W(8)`; `is_x64_blob_field()`, `is_x64_object_slot()` (M(8) or W(8): the storage question) and `type_uses_object_store()`. `is_x64_memo_field()` still means text memo only.
+- `include/xbase_64.hpp`: `DBF64_FLAG_HAS_BLOB = 0x20`, in the known flags; `x64_check_blob_fields()` refuses a table whose W fields and flag disagree, or a W that is not 8 wide.
+- `src/xbase/dbf_create.cpp`: x64 accepts `W`, always 8 wide; sets HAS_MEMO and HAS_BLOB.
+- `src/xbase/record_view.cpp`: the record codec reads and writes W(8) as the 8-byte id; `DbArea::set()` refuses anything but "" or a decimal id on a W field.
+- `include/cli/memo_field_store.hpp`: `REPLACE w WITH "text"` refuses by name.
+- `src/cli/cmd_create.cpp`, `cmd_ddl.cpp`, `cmd_use.cpp`, `odbc_catalog.cpp`, `src/session/session.cpp`, pydottalk: W tables attach the object store.
+- `src/cli/cmd_pack.cpp`, `memo_verify.cpp`: W slots are DTX objects. **Defect fixed on the way:** PACK copied every object with `get_text_id()`, which refuses a Binary object, so it reported "not found" and zeroed the slot. That already applied to binary-flagged memos (the ODBC D7 shape). PACK now carries each object with its kind.
+- `include/datatype_index.hpp`: W row x64 ReadWrite, no longer VFP-only.
+
+**Proof (Linux, cloud container).** `ctest -R dottalkpp_x64_blob_format_test` passes, covering create, flags, the slot owner, a 300-byte Binary round trip, the text refusal, NULL vs empty, and three tampered headers. CLI: `PACK` kept the object byte-exact (Binary kind, 300 bytes); `MEMO VERIFY` counts the BLOB ref with 0 orphans; the pre-B0 build refuses the table ("x64 table_flags contain unknown bits").
+
+**Still as before until B1.** LIST/DISPLAY show the object id for a W field (as they do for M). No CLI command writes BLOB bytes yet.
+

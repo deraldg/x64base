@@ -117,6 +117,7 @@
 #include <vector>
 
 #include "shell_commands.hpp"   // cmd_CLOSE -- a bare USE delegates to it
+#include "xbase/x64_memo_slot.hpp"   // DQ-0084: type_uses_object_store
 #include "workarea_util.hpp"
 #include "xbase.hpp"
 #include "xbase/workspace_membership.hpp"   // IN FREE is workspace-scoped (AIF-121)
@@ -994,8 +995,11 @@ void cmd_USE(DbArea& current_area, std::istringstream& iss)
         if (auto* eng = shell_engine(); eng && dup_slot >= 0) {
             bool dupHasMemo = false;
             try {
+                const bool dup_x64 =
+                    eng->area(dup_slot).versionByte() == xbase::DBF_VERSION_64;
                 for (const auto& f : eng->area(dup_slot).fields()) {
-                    if (f.type == 'M' || f.type == 'm') { dupHasMemo = true; break; }
+                    // DQ-0084 B0: a BLOB (W) lives in the same object store.
+                    if (xbase::type_uses_object_store(f.type, dup_x64)) { dupHasMemo = true; break; }
                 }
             } catch (...) { /* unreadable slot: fall through to the open path */ }
 
@@ -1221,8 +1225,10 @@ void cmd_USE(DbArea& current_area, std::istringstream& iss)
     // Memo auto-attach (best-effort, never fatal)
     {
         bool hasMemoFields = false;
+        const bool a_x64 = (a.versionByte() == xbase::DBF_VERSION_64);
         for (const auto& f : a.fields()) {
-            if (f.type == 'M' || f.type == 'm') {
+            // DQ-0084 B0: a BLOB (W) lives in the same object store.
+            if (xbase::type_uses_object_store(f.type, a_x64)) {
                 hasMemoFields = true;
                 break;
             }

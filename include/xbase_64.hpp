@@ -219,6 +219,16 @@ constexpr uint32_t DBF64_FLAG_HAS_META_BLOCK        = 0x00000008;
 // blank -- the silent shape. Refusing is the only honest answer it can give.
 constexpr uint32_t DBF64_FLAG_HAS_NULL_BITMAP       = 0x00000010;
 
+// DQ-0084 B0 -- x64 BLOB (docs/maintenance/X64_BLOB_TYPE_SCOPING_V1.md, B-c).
+// Set when at least one field is type W (BLOB, an 8-byte DTX object id whose
+// object is Binary). WHY A TABLE FLAG: measured 2026-12-18 on the build before
+// this one (Linux, development 8aed61b), a W(8) descriptor on an x64 table
+// OPENED WITHOUT COMPLAINT, read the eight id bytes as character text,
+// REPLACE wrote text over them, and PACK reported "Sidecar(s): none" -- the
+// .dtx was stranded. Every binary that predates this flag now refuses the
+// table ("unknown bits") instead of doing that.
+constexpr uint32_t DBF64_FLAG_HAS_BLOB              = 0x00000020;
+
 // -----------------------------------------------------------------------------
 // X64 MEMO STORAGE CONTRACT -- TWO CONVENTIONS ON ONE FORMAT
 // -----------------------------------------------------------------------------
@@ -314,7 +324,8 @@ constexpr uint32_t DBF64_KNOWN_TABLE_FLAGS =
     DBF64_FLAG_HAS_RECID_PK |
     DBF64_FLAG_STRICT_FALLBACK_NAMES |
     DBF64_FLAG_HAS_META_BLOCK |
-    DBF64_FLAG_HAS_NULL_BITMAP;
+    DBF64_FLAG_HAS_NULL_BITMAP |
+    DBF64_FLAG_HAS_BLOB;
 
 // -----------------------------------------------------------------------------
 // X64 NAMING / VECTOR CONTRACT
@@ -806,6 +817,38 @@ inline void x64_install_null_bitmap(DbArea& area, const LargeHeaderExtension& ex
                               nullable);
 }
 
+// DQ-0084 B0 (B-b, B-c). The BLOB flag and the W fields must agree, and a W
+// field is always the 8-byte object id. A table that has W fields with the flag
+// clear is a file this format never writes (hand-made, or patched); a table
+// with the flag set and no W field claims a capability nobody accounts for.
+// Both refuse at open, before any record is read, as the null bitmap does.
+inline void x64_check_blob_fields(const DbArea& area, const LargeHeaderExtension& ext)
+{
+    const auto& fields = area.fields();
+    std::size_t blob_count = 0;
+    for (std::size_t i = 0; i < fields.size(); ++i) {
+        const char t = fields[i].type;
+        if (t != 'W' && t != 'w') continue;
+        ++blob_count;
+        if (fields[i].length != X64_MEMO_FIELD_LEN) {
+            throw std::runtime_error(
+                "x64 header refused: field " + std::to_string(i + 1) + " (" +
+                fields[i].name + ") is a BLOB (W) of width " +
+                std::to_string(fields[i].length) + "; a BLOB slot is always " +
+                std::to_string(X64_MEMO_FIELD_LEN) + " bytes");
+        }
+    }
+    const bool flagged = (ext.table_flags & DBF64_FLAG_HAS_BLOB) != 0;
+    if (blob_count != 0 && !flagged) {
+        throw std::runtime_error(
+            "x64 header refused: the table has BLOB (W) fields but no BLOB table flag");
+    }
+    if (blob_count == 0 && flagged) {
+        throw std::runtime_error(
+            "x64 header refused: the BLOB table flag is set but no field is a BLOB (W)");
+    }
+}
+
 inline void readFields(DbArea& area,
                        std::istream& fp,
                        std::vector<VfpFieldExtras>& extras)
@@ -823,6 +866,7 @@ inline void readFields(DbArea& area,
     vfp_loader::readFields(area, fp, extras);
 
     area.setX64TableFlags(ext.table_flags);
+    x64_check_blob_fields(area, ext);
 
     if (!x64_has_name_vector_metadata(ext.table_flags)) {
         // No X64M block means no NULLABLE flags can exist, so this also refuses

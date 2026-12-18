@@ -370,15 +370,20 @@ constexpr inline std::array<TypeInfo, 27> kTypeIndex{{
     {
         'W', "W", "Blob",
         StorageFamily::Blob, SemanticType::Blob,
-        TF_IS_BINARY | TF_IS_MEMO | TF_SQL_FRIENDLY | TF_VFP_ONLY,
+        // DQ-0084 B0 (docs/maintenance/X64_BLOB_TYPE_SCOPING_V1.md, B-a):
+        // x64 BLOB is a native type now, so TF_VFP_ONLY is gone and the x64
+        // column says ReadWrite. Storage: an 8-byte DTX object id; the bytes are
+        // a Binary object in the table's .dtx. Not a memo (B-d): TF_IS_MEMO
+        // stays because it describes where the bytes live, not how they read.
+        TF_IS_BINARY | TF_IS_MEMO | TF_SQL_FRIENDLY,
         SupportLevel::None,
         SupportLevel::None,
         SupportLevel::Planned,
-        SupportLevel::Planned,
+        SupportLevel::ReadWrite,
         SupportLevel::ReadWrite,
         SupportLevel::Planned,
         "BLOB",
-        "Visual FoxPro blob/generalized binary memo-style storage."
+        "Binary large object: VFP 9 Blob; x64 native BLOB (bytes in the .dtx)."
     },
     {
         'G', "G", "General",
