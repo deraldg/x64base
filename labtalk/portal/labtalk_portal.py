@@ -690,6 +690,24 @@ def write_portal_audit(audit: dict[str, Any]) -> tuple[Path, Path]:
     return md_path, json_path
 
 
+def item_arguments(item: PortalItem) -> list[str]:
+    """The optional `arguments:` list of a runnable item, as strings.
+
+    python_tool items have always taken arguments. powershell_launcher and
+    lab_script items take them too since 2026-12-17 PT, so one script can sit in
+    the menu as several entries (start_dtbbsd.ps1 status / start / stop) instead
+    of needing a wrapper script per verb. Only scalars are accepted: each value
+    becomes one argv entry, never a shell string, so nothing is re-parsed.
+    """
+    arguments = item.data.get("arguments", [])
+    if not isinstance(arguments, list) or not all(
+        isinstance(argument, (str, int, float)) and not isinstance(argument, bool)
+        for argument in arguments
+    ):
+        raise ValueError(f"{item.item_id}: arguments must be a list of scalar values")
+    return [str(value) for value in arguments]
+
+
 def run_item(item: PortalItem, local_config: dict[str, Any]) -> tuple[int, Path]:
     if item.kind not in RUNNABLE_KINDS:
         raise ValueError(f"Item is not runnable: {item.item_id}")
@@ -730,15 +748,10 @@ def run_item(item: PortalItem, local_config: dict[str, Any]) -> tuple[int, Path]
         script = normalize_path(str(script_value))
         if not script.exists():
             raise FileNotFoundError(str(script))
-        arguments = item.data.get("arguments", [])
-        if not isinstance(arguments, list) or not all(
-            isinstance(argument, (str, int, float)) for argument in arguments
-        ):
-            raise ValueError("python_tool arguments must be a list of scalar values")
         command_line = [
             python_path(local_config),
             str(script),
-            *(str(value) for value in arguments),
+            *item_arguments(item),
         ]
         result = subprocess.run(
             command_line,
@@ -772,6 +785,7 @@ def run_item(item: PortalItem, local_config: dict[str, Any]) -> tuple[int, Path]
             "Bypass",
             "-File",
             str(script),
+            *item_arguments(item),
         ]
         if item.kind == "lab_script":
             result = subprocess.run(

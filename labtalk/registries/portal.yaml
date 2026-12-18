@@ -182,7 +182,7 @@ sections:
         proof_output_dir: proofs/runs
 
   - id: portal.ai_portal_work
-    label: AI Portal Work — Alpha/Experimental
+    label: AI Portal Work -- Alpha/Experimental
     description: Machine-facing fast-start and task-context work for AI development partners entering x64base. It is not a student AI-access portal, production autonomous memory, or an independent authority source.
     registry: registries/ai_portal.yaml
 
@@ -421,8 +421,14 @@ sections:
         timeout_seconds: 120
 
   - id: portal.launchers
-    label: Launchers
-    description: Repo-level local launchers for DotTalk++ apps and GUI/runtime entry points.
+    label: Launchers - apps
+    description: >-
+      Repo-level local launchers for DotTalk++ apps and the GUI, TUI and runtime
+      mini apps. The other launcher tabs (Sync and queues, Servers, Build) follow.
+      Every launcher script is tracked in git, and every tracked root script whose
+      @dottalk.file banner says "layer: launcher" is either listed in one of these
+      tabs or in launcher_exclusions at the end of this file
+      (portal/tests/test_root_launchers_registered.py).
     items:
       - id: launcher.cli
         label: DotTalk++ CLI
@@ -497,16 +503,15 @@ sections:
         kind: powershell_launcher
         path: ../run-pydottalk.ps1
         status: interactive
+      - id: launcher.pydottalk_check
+        label: PyDotTalk import check (is the module built?)
+        kind: powershell_launcher
+        path: ../pydottalk.ps1
+        status: interactive
       - id: launcher.pycrud
         label: pycrud GUI + API
         kind: powershell_launcher
         path: ../run-pycrud.ps1
-        status: interactive
-      - id: launcher.wsl_build
-        label: WSL Build DotTalk++
-        kind: wsl_launcher
-        script: ../wsl_build_dottalkpp.sh
-        workdir: ..
         status: interactive
       - id: launcher.wsl_cli
         label: WSL DotTalk++ CLI
@@ -520,18 +525,217 @@ sections:
         script: ../wslrun.sh
         workdir: ..
         status: interactive
+
+  - id: portal.launchers.sync
+    label: Launchers - sync and queues
+    description: >-
+      Bring the shared tree up to origin/development and decide what to merge or
+      work on next. Run the dry runs first. The queues only read GitHub; nothing
+      here merges a pull request.
+    items:
+      - id: launcher.sync_development_dry
+        label: Sync development - dry run (changes nothing)
+        kind: powershell_launcher
+        path: ../Sync-Development.ps1
+        arguments: [-DryRun]
+        status: interactive
+      - id: launcher.sync_development
+        label: Sync development (after merging a lane PR)
+        kind: powershell_launcher
+        path: ../Sync-Development.ps1
+        status: interactive
+      - id: launcher.sync_set_aside_dry
+        label: Sync set-aside - dry run (when Sync stops on "different" paths)
+        kind: powershell_launcher
+        path: ../Sync-SetAside.ps1
+        arguments: [-DryRun]
+        status: interactive
+      - id: launcher.sync_set_aside
+        label: Sync set-aside (back up, stash those files, sync, re-apply)
+        kind: powershell_launcher
+        path: ../Sync-SetAside.ps1
+        status: interactive
+      - id: launcher.pr_queue_next
+        label: PR queue - the one PR to merge next
+        kind: powershell_launcher
+        path: ../PR-Queue.ps1
+        arguments: [-Next]
+        status: interactive
+      - id: launcher.pr_queue
+        label: PR queue - whole queue
+        kind: powershell_launcher
+        path: ../PR-Queue.ps1
+        status: interactive
+      - id: launcher.dev_queue_next
+        label: Dev queue - the one item to pick up next
+        kind: powershell_launcher
+        path: ../Dev-Queue.ps1
+        arguments: [-Next]
+        status: interactive
+      - id: launcher.dev_queue
+        label: Dev queue - whole queue
+        kind: powershell_launcher
+        path: ../Dev-Queue.ps1
+        status: interactive
+      - id: launcher.x64de
+        label: x64de front door (house processes and their steps)
+        kind: powershell_launcher
+        path: ../x64de.ps1
+        status: interactive
+      - id: launcher.x64de_scripts
+        label: x64de - every root script with its banner status
+        kind: powershell_launcher
+        path: ../x64de.ps1
+        arguments: [scripts]
+        status: interactive
+      - id: launcher.x64de_check
+        label: x64de - registry check
+        kind: powershell_launcher
+        path: ../x64de.ps1
+        arguments: [check]
+        status: interactive
+
+  - id: portal.launchers.servers
+    label: Launchers - servers
+    description: >-
+      Start, stop and report the house servers. Status entries change nothing.
+      BBS start, stop and restart need an ELEVATED shell (the daemon runs from a
+      logon scheduled task), so they fail from a portal that was not started as
+      administrator; status works anywhere.
+    items:
+      - id: launcher.campus_status
+        label: Campus services status (all services, changes nothing)
+        kind: powershell_launcher
+        path: ../campus.ps1
+        arguments: [status]
+        status: interactive
+      - id: launcher.bbs_status
+        label: BBS daemon - status
+        kind: powershell_launcher
+        path: ../start_dtbbsd.ps1
+        arguments: [status]
+        status: interactive
+      - id: launcher.bbs_start
+        label: BBS daemon - start (elevated)
+        kind: powershell_launcher
+        path: ../start_dtbbsd.ps1
+        arguments: [start]
+        status: interactive
+      - id: launcher.bbs_stop
+        label: BBS daemon - stop (elevated)
+        kind: powershell_launcher
+        path: ../start_dtbbsd.ps1
+        arguments: [stop]
+        status: interactive
+      - id: launcher.bbs_restart
+        label: BBS daemon - restart (elevated; puts a new build live)
+        kind: powershell_launcher
+        path: ../start_dtbbsd.ps1
+        arguments: [restart]
+        status: interactive
+      - id: launcher.sqld_status
+        label: SQL server (x64base_sqld) - status
+        kind: powershell_launcher
+        path: ../start_sqld.ps1
+        arguments: [status]
+        status: interactive
+      - id: launcher.sqld_start
+        label: SQL server (x64base_sqld) - start
+        kind: powershell_launcher
+        path: ../start_sqld.ps1
+        arguments: [start]
+        status: interactive
+      - id: launcher.sqld_stop
+        label: SQL server (x64base_sqld) - stop
+        kind: powershell_launcher
+        path: ../start_sqld.ps1
+        arguments: [stop]
+        status: interactive
+      - id: launcher.sqld_restart
+        label: SQL server (x64base_sqld) - restart (puts a new build live)
+        kind: powershell_launcher
+        path: ../start_sqld.ps1
+        arguments: [restart]
+        status: interactive
+      - id: launcher.ollama_status
+        label: House Ollama - status
+        kind: powershell_launcher
+        path: ../tools/ollama/start_house_ollama.ps1
+        arguments: [-Action, Status]
+        status: interactive
+      - id: launcher.ollama_start
+        label: House Ollama - start (WSL, local only)
+        kind: powershell_launcher
+        path: ../tools/ollama/start_house_ollama.ps1
+        arguments: [-Action, Start, -Target, wsl]
+        status: interactive
+      - id: launcher.ollama_stop
+        label: House Ollama - stop
+        kind: powershell_launcher
+        path: ../tools/ollama/start_house_ollama.ps1
+        arguments: [-Action, Stop]
+        status: interactive
       - id: launcher.start_ai
         label: AI views + maintenance console (:3000)
         kind: powershell_launcher
         path: ../start-ai.ps1
-        status: interactive
-      - id: launcher.campus_status
-        label: Campus services status
-        kind: powershell_launcher
-        path: ../campus.ps1
         status: interactive
       - id: launcher.x64base_site_dev
         label: 'x64base.com dev site (localhost:3000; needs D:\dev\x64base-site)'
         kind: powershell_launcher
         path: ../start-localhost.ps1
         status: interactive
+
+  - id: portal.launchers.build
+    label: Launchers - build
+    description: >-
+      House builds. build.ps1 is the everyday Windows build; build_help builds
+      every target and then checks HELP, so it is slow.
+    items:
+      - id: launcher.build_release
+        label: Build DotTalk++ (Release)
+        kind: powershell_launcher
+        path: ../build.ps1
+        arguments: [-Config, Release]
+        status: interactive
+      - id: launcher.build_pydottalk
+        label: Build pydottalk
+        kind: powershell_launcher
+        path: ../build_pydottalk.ps1
+        status: interactive
+      - id: launcher.make_venv
+        label: Rebuild the house venv (.venv312)
+        kind: powershell_launcher
+        path: ../make_venv.ps1
+        status: interactive
+      - id: launcher.build_help
+        label: Build every target, then check HELP (slow)
+        kind: powershell_launcher
+        path: ../build_help.ps1
+        status: interactive
+      - id: launcher.wsl_build
+        label: WSL Build DotTalk++
+        kind: wsl_launcher
+        script: ../wsl_build_dottalkpp.sh
+        workdir: ..
+        status: interactive
+
+# Root scripts whose banner says "layer: launcher" but that are deliberately NOT
+# in a launcher tab, each with its reason. portal/tests/test_root_launchers_registered.py
+# fails when a tracked, non-retired launcher script is in neither place, so a new
+# root launcher cannot go unnoticed; it also fails when an entry here goes stale.
+launcher_exclusions:
+  - path: launch_portal.ps1
+    reason: starts this portal itself
+  - path: launch-common.ps1
+    reason: shared functions dot-sourced by the other launchers, not run on its own
+  - path: run-cli.ps1
+    reason: second CLI entry beside datarun.ps1 (launcher.cli)
+  - path: wb.run.ps1
+    reason: alias for run-wb.ps1 (launcher.run_wx)
+  - path: run-wb-next.ps1
+    reason: NEXT build of the frozen wx GUI; owner decides keep or retire
+  - path: wb.next.run.ps1
+    reason: alias for run-wb-next.ps1
+  - path: AIFgen.ps1
+    reason: allocates an AIF number and needs arguments typed at the prompt
