@@ -818,8 +818,8 @@
     @{ Id='index.delete'; Group='index'; Kind='dml'; Tables='t_ix'
        Steps=@("DELETE FROM t_ix WHERE NAME = 'alpha'")
        IndexCheck=@('NAME:NAME','ID:NAME')
-       Want=@{ Rc='SQL_SUCCESS'; Rows=1; IndexOrder='charlie,delta|delta,charlie' }
-       Why='A deleted row leaves every tag, as a direct DELETE in the CLI does.' }
+       Want=@{ Rc='SQL_SUCCESS'; Rows=1; IndexOrder='alpha,charlie,delta|delta,alpha,charlie' }
+       Why='Ruling D1 (2026-12-17 PT): a deleted row keeps its keys in every tag, as a direct DELETE in the CLI does; SET DELETED filters it when a reader walks the order. IndexOrder reads the CNX file itself (odbc_inspect_fixture --cnx-order), which has no SET DELETED, so the deleted row alpha stays listed. Before D1 it left every tag.' }
     @{ Id='index.manual-commit'; Group='index'; Kind='dml'; Tables='t_ix'
        Steps=@('ATTR:102=0', "INSERT INTO t_ix (ID, NAME) VALUES (5, 'echo')", "UPDATE t_ix SET ID = 0 WHERE NAME = 'charlie'", 'ENDTRAN:COMMIT')
        Judged=2
