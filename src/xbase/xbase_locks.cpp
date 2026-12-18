@@ -1280,6 +1280,34 @@ bool force_unlock_record(DbArea& a, std::uint64_t recno, std::string* err) {
 
 // ---------------- Cleanup -----------------------------------------------------
 
+UserLockRelease release_user_locks(DbArea& a) {
+    std::lock_guard<std::recursive_mutex> guard(lock_mutex);
+    const Owner& me = current_owner();
+    UserLockRelease out;
+    auto it = book().find(&a);
+    if (it == book().end()) return out;
+
+    // A snapshot: unlock_record() erases from the very set it would walk
+    // (the AIF-113 lesson recorded in release_held below).
+    const std::unordered_set<std::uint64_t> held = it->second.recs;
+    for (const auto r : held) {
+        std::string ignored;
+        if (unlock_record(a, r, me, &ignored)) ++out.records;
+    }
+
+    it = book().find(&a);
+    if (it != book().end() && it->second.table) {
+        LockHolder h;
+        if (table_lock_holder(a, &h) && h.intent) {
+            out.kept_intent = true;
+        } else {
+            std::string ignored;
+            if (unlock_table(a, me, &ignored)) out.table = true;
+        }
+    }
+    return out;
+}
+
 void release_held(DbArea& a) {
     std::lock_guard<std::recursive_mutex> guard(lock_mutex);
     const Owner& me = current_owner();

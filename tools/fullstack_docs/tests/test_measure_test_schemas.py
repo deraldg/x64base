@@ -174,6 +174,18 @@ class EngineDetail(unittest.TestCase):
             got = self.engine(data, []).detail(data / "dbf" / "N.dbf")
             self.assertEqual(got["detail_source"], "dbfread")
 
+    def test_an_engine_scratch_table_is_not_a_difference(self):
+        with tempfile.TemporaryDirectory() as d:
+            data = Path(d)
+            num_dbf(data / "dbf" / "FMGRTST.__fldbak.dbf")
+            e = self.engine(data, [])
+            got = e.detail(data / "dbf" / "FMGRTST.__fldbak.dbf")
+            self.assertEqual(got["detail_source"], "dbfread")
+            self.assertIn("scratch", got["note"])
+            self.assertEqual(e.differences, [])
+            self.assertTrue(M.is_engine_scratch_table(Path("X.__FLDTMP.DBF")))
+            self.assertFalse(M.is_engine_scratch_table(Path("FLDBAK.dbf")))
+
     def test_a_folder_the_engine_cannot_describe_falls_back_and_says_why(self):
         with tempfile.TemporaryDirectory() as d:
             data = Path(d)

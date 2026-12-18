@@ -109,6 +109,7 @@
 #include "cli/table_state.hpp"
 #include "cli/order_state.hpp"
 #include "cli/inx_null.hpp"     // AIF-169: NULL class byte on nullable INX keys
+#include "cli/inx_key.hpp"      // DQ-0083: one 2INX key builder
 
 #include "workarea_util.hpp"
 #include <algorithm>
@@ -343,11 +344,11 @@ static bool build_inx(DbArea& A, const std::string& exprTok, const fs::path& out
     }
 
     const auto& fdef = Fs[static_cast<size_t>(fldIdx - 1)];
-    const uint16_t baselen = static_cast<uint16_t>(fdef.length);
+    // DQ-0083: the one 2INX key builder (cli/inx_key.hpp), shared with INDEX ON.
+    const uint16_t baselen = static_cast<uint16_t>(dottalk::inxkey::base_length(fdef));
     // AIF-169: a key over a nullable field carries one class byte.
     const bool carries_class = xindex::nullkey::field_keys_carry_class(A, fldIdx);
     const uint16_t keylen = static_cast<uint16_t>(baselen + (carries_class ? 1 : 0));
-    const char ftype = fdef.type;
 
     struct Entry { std::string key; uint32_t recno; };
     std::vector<Entry> ents;
@@ -360,12 +361,7 @@ static bool build_inx(DbArea& A, const std::string& exprTok, const fs::path& out
         // Ruling D1 (2026-12-17 PT): deleted records stay in the order, as
         // INDEX ON already builds it; SET DELETED filters them when read.
 
-        std::string k = A.get(fldIdx);
-        if (ftype == 'C' || ftype == 'c') {
-            k = upper_copy(k);
-        }
-        if (k.size() > baselen) k.resize(baselen);
-        if (k.size() < baselen) k.append(static_cast<size_t>(baselen - k.size()), ' ');
+        std::string k = dottalk::inxkey::base_key(fdef, A.get(fldIdx));
         k = dottalk::inxnull::stored_key(A, fldIdx, std::move(k), true,
                                          static_cast<std::size_t>(baselen));
 
@@ -394,7 +390,7 @@ static bool build_inx(DbArea& A, const std::string& exprTok, const fs::path& out
     }
 
     outFile.write("2INX", 4);
-    wr_u16(outFile, 2);
+    wr_u16(outFile, dottalk::inxkey::kVersion);
     wr_u16(outFile, keylen);
     wr_u16(outFile, static_cast<uint16_t>(exprTok.size()));
     outFile.write(exprTok.data(), static_cast<std::streamsize>(exprTok.size()));

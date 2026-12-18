@@ -10,6 +10,7 @@
 #include "cli/index_utils.hpp"
 #include "textio.hpp"
 #include "cli/inx_null.hpp"     // AIF-169: NULL class byte on nullable INX keys
+#include "cli/inx_key.hpp"      // DQ-0083: one 2INX key builder (numeric keys order as numbers)
 
 #include <algorithm>
 #include <cctype>
@@ -117,16 +118,11 @@ std::string normalize_key_for_format(std::string key,
                                      const xbase::FieldDef& fd,
                                      InxFmt fmt)
 {
-    // 2INX rules: uppercase + fixed-length key for character fields.
+    // 2INX: the one fixed-size key builder (cli/inx_key.hpp, DQ-0083): C
+    // upper-cased and padded, numerics in the order-preserving numeric form.
     // 1INX stores variable-length keys and keeps the raw value.
-    if (fmt == InxFmt::V2_2INX && fd.type == 'C') {
-        key = upper_copy(std::move(key));
-
-        if (key.size() < static_cast<std::size_t>(fd.length)) {
-            key.append(static_cast<std::size_t>(fd.length) - key.size(), ' ');
-        } else if (key.size() > static_cast<std::size_t>(fd.length)) {
-            key.resize(static_cast<std::size_t>(fd.length));
-        }
+    if (fmt == InxFmt::V2_2INX) {
+        key = dottalk::inxkey::base_key(fd, key);
     }
 
     return key;
@@ -155,7 +151,7 @@ std::vector<Entry> collect_entries_unsorted(xbase::DbArea& A,
         // sorts below every value and never equals a blank.
         key = dottalk::inxnull::stored_key(A, fieldIndex, std::move(key),
                                            fmt == InxFmt::V2_2INX,
-                                           static_cast<std::size_t>(fd.length));
+                                           dottalk::inxkey::base_length(fd));
 
         ents.push_back(Entry{ std::move(key), static_cast<uint32_t>(recno) });
     }
@@ -188,10 +184,11 @@ std::vector<Entry> create_sorted_entries(
     const auto& fd = Fs[idx0];
 
     ftype  = fd.type;
-    keylen = static_cast<uint16_t>(fd.length);
+    keylen = static_cast<uint16_t>(fmt == InxFmt::V2_2INX ? dottalk::inxkey::base_length(fd)
+                                                          : static_cast<std::size_t>(fd.length));
     // AIF-169: a 2INX key over a nullable field is one class byte longer.
     if (fmt == InxFmt::V2_2INX && xindex::nullkey::field_keys_carry_class(A, fieldIndex)) {
-        keylen = static_cast<uint16_t>(fd.length + 1);
+        keylen = static_cast<uint16_t>(keylen + 1);
     }
 
     ents = collect_entries_unsorted(A, fieldIndex, fd, fmt);

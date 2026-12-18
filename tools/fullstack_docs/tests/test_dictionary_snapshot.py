@@ -114,5 +114,24 @@ class GraphRows(unittest.TestCase):
         self.assertEqual(self.g.rows["DATA_DICTIONARY_EVIDENCE_RECORDS"][0]["EVIDENCE_CONFIDENCE_CODE"], "ENGINE")
 
 
+class OutsideSnapshot(unittest.TestCase):
+    """2026-12-18 PT: OVERWRITE retired lmdb/DATA_DICTIONARY_*.cdx.d on Grimwood.
+    The engine's own report of what it retired or would attach is checked."""
+    snap = Path("/d/data/datadict/harvest/2026-12-18")
+
+    def test_retired_inside_the_snapshot_is_fine(self):
+        out = ". DDL CREATE DBF: retired /d/data/datadict/harvest/2026-12-18/lmdb/X.cdx.d\nDDL CREATE DBF: OK\n"
+        self.assertEqual(D.outside_snapshot(out, self.snap), [])
+
+    def test_retired_or_warned_outside_is_reported(self):
+        out = (". DDL CREATE DBF: retired /d/data/lmdb/DATA_DICTIONARY_RUNS.cdx.d\n"
+               "DDL CREATE DBF: WARNING -- files from an earlier table named X exist and USE will attach them:\n"
+               "  /d/data/indexes/X.cdx\n"
+               "  Remove them first (ERASE X CONFIRM), or CREATE ... OVERWRITE retires them.\n"
+               "DDL CREATE DBF: OK\n")
+        self.assertEqual(D.outside_snapshot(out, self.snap),
+                         ["/d/data/lmdb/DATA_DICTIONARY_RUNS.cdx.d", "/d/data/indexes/X.cdx"])
+
+
 if __name__ == "__main__":
     unittest.main()

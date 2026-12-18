@@ -32,6 +32,7 @@
 // instead of 0x00/0x01. check_inx_file() reads that, and SET INDEX and
 // INDEXSEEK refuse such a file with a rebuild instruction.
 
+#include "cli/inx_key.hpp"
 #include "xbase.hpp"
 #include "xindex/null_key.hpp"
 
@@ -140,7 +141,12 @@ inline Check check_inx_file(const xbase::DbArea& A, const std::string& path,
     if (!xindex::nullkey::field_keys_carry_class(A, fld)) return Check::NotNullable;
 
     if (v2) {
-        const std::size_t flen = static_cast<std::size_t>(A.fields()[static_cast<std::size_t>(fld - 1)].length);
+        // DQ-0083: the base length is the field length, or the numeric key
+        // length from version 3 on (cli/inx_key.hpp).
+        const auto& fd = A.fields()[static_cast<std::size_t>(fld - 1)];
+        const std::size_t flen = dottalk::inxkey::version_keys_comparable(fd, ver)
+            ? dottalk::inxkey::base_length(fd)
+            : static_cast<std::size_t>(fd.length);
         return (static_cast<std::size_t>(keylen) == flen + 1) ? Check::Ok : Check::OldFormat;
     }
 

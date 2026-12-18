@@ -1,0 +1,90 @@
+* ============================================================================
+* inx_numeric_key_regression.dts -- INXNUMKEY (DQ-0083, 2026-12-18 PT)
+* ============================================================================
+*
+* A 2INX OVER A NUMERIC FIELD ORDERS AS NUMBERS. Until DQ-0083 INDEX ON wrote
+* a numeric 2INX key as get()'s trimmed text ("1", "10"), so entries were not
+* fixed-size and every reader walked garbage, and REINDEX padded the text on
+* the right, so the order was text order (-10.25 < -5 < 0 < 10 < 100 < 2.5).
+* Both builders now use the one key builder, cli/inx_key.hpp, which reuses
+* xindex/lmdb_key.hpp numeric_key (the order-preserving form the LMDB tags
+* use since 2026-12-06), and write version 3.
+*
+* WHAT IS GRADED (InxNumericKeyV1):
+*   1. Three true markers (INK_), below: the INDEX ON order is numeric with
+*      negatives and decimals, REINDEX gives the same order, a C 2INX on the
+*      same table still orders as text.
+*   2. The INDEXSEEK lines, in order: 2.5 -> 3, -10.25 -> 5, 7 -> 0 (absent),
+*      100 -> 4, then the same four after REINDEX.
+*
+* FIXTURE: SANDBOX table INK, 6 rows V N(7,2): 10, -5, 2.5, 100, -10.25, 0;
+* C C(4) = "B","A","C","AB","D","AA". Erased at both ends. Mints no catalog row.
+* Safety: MUTATING (SANDBOX only). Explicit-run until soaked.
+* ============================================================================
+
+SET ECHO OFF
+STOP_ON_ERROR OFF
+SET PATH DBF dbf/sandbox
+SET PATH INDEXES indexes/sandbox
+
+WORKSPACE CLOSE
+CLOSE ALL
+ERASE INK CONFIRM
+
+SELECT 0
+CREATE INK (V N(7,2), C C(4))
+APPEND MANY 6
+GO 1
+REPLACE V WITH 10
+REPLACE C WITH "B"
+GO 2
+REPLACE V WITH -5
+REPLACE C WITH "A"
+GO 3
+REPLACE V WITH 2.5
+REPLACE C WITH "C"
+GO 4
+REPLACE V WITH 100
+REPLACE C WITH "AB"
+GO 5
+REPLACE V WITH -10.25
+REPLACE C WITH "D"
+GO 6
+REPLACE V WITH 0
+REPLACE C WITH "AA"
+INDEX ON V TAG INKV
+INDEX ON C TAG INKC
+CLOSE ALL
+
+USE INK
+SET INDEX TO INKV
+VAR ord1 = ""
+SCAN
+VAR ord1 = $ord1 + LTRIM(STR(RECNO())) + ","
+ENDSCAN
+INDEXSEEK 2.5 TAG INKV
+INDEXSEEK -10.25 TAG INKV
+INDEXSEEK 7 TAG INKV
+INDEXSEEK 100 TAG INKV
+? "INK_T1_index_on_orders_numbers:" + ($ord1 = "5,2,6,3,1,4,")
+
+REINDEX
+VAR ord2 = ""
+SCAN
+VAR ord2 = $ord2 + LTRIM(STR(RECNO())) + ","
+ENDSCAN
+INDEXSEEK 2.5 TAG INKV
+INDEXSEEK -10.25 TAG INKV
+INDEXSEEK 7 TAG INKV
+INDEXSEEK 100 TAG INKV
+? "INK_T2_reindex_same_order:" + ($ord2 = "5,2,6,3,1,4,")
+
+SET INDEX TO INKC
+VAR ord3 = ""
+SCAN
+VAR ord3 = $ord3 + LTRIM(STR(RECNO())) + ","
+ENDSCAN
+? "INK_T3_character_tag_text_order:" + ($ord3 = "2,6,4,1,3,5,")
+
+CLOSE ALL
+ERASE INK CONFIRM

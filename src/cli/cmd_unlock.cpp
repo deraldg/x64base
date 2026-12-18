@@ -17,7 +17,7 @@
 // mutates: lock-state
 // usage-access: UNLOCK USAGE
 // summary:
-//   Release the current record lock, a specified record lock, or the table lock.
+//   Release every lock this session holds in the work area (VFP UNLOCK), one record lock, or the table lock.
 //
 // usage:
 //   UNLOCK USAGE
@@ -34,8 +34,13 @@
 //
 // notes:
 //   UNLOCK USAGE returns before open-table checks.
-//   UNLOCK with no arguments unlocks the current record.
-//   UNLOCK ALL and UNLOCK TABLE release the table lock.
+//   UNLOCK with no arguments (and UNLOCK ALL) releases every lock this session
+//   holds in the current work area: each record lock and the LOCK TABLE lock,
+//   as Visual FoxPro's UNLOCK does (owner card 2026-12-18 PT). Before, it
+//   released only the current record and LOCK TABLE stayed held. Kept: a
+//   reader lease, and the table lock of an open SQLSEL/ODBC write transaction
+//   (its COMMIT or ROLLBACK releases it).
+//   UNLOCK <recno> releases one record lock; UNLOCK TABLE only the table lock.
 //
 // risk:
 //   requires_open_table: yes except usage
@@ -97,21 +102,20 @@ void cmd_UNLOCK(xbase::DbArea& a, std::istringstream& iss) {
     }
 
     std::string rest = up(read_rest(iss));
-    if (rest.empty()) {
-        // UNLOCK current record
-        const std::uint64_t rn = a.recno64();
-        if (rn == 0) {
-            cli::cmdout::print_message(dottalk::helpdata::MessageId::UnlockNoCurrentRecordText);
-            return;
+    if (rest.empty() || rest == "ALL") {
+        // VFP UNLOCK: every lock this session holds in this area.
+        const auto r = xbase::locks::release_user_locks(a);
+        std::string msg = "UNLOCK: released " + std::to_string(r.records) + " record lock(s)";
+        if (r.table) msg += " and the table lock";
+        msg += ".";
+        if (r.kept_intent) {
+            msg += " The table lock of the open SQL write transaction stays until COMMIT or ROLLBACK.";
         }
-        xbase::locks::unlock_record(a, rn);
-        cli::cmdout::print_message(
-            dottalk::helpdata::MessageId::UnlockRecordUnlockedText,
-            {{"recno", std::to_string(rn)}});
+        cli::cmdout::print_line(msg);
         return;
     }
 
-    if (rest == "ALL" || rest == "TABLE") {
+    if (rest == "TABLE") {
         xbase::locks::unlock_table(a);
         cli::cmdout::print_message(dottalk::helpdata::MessageId::UnlockTableUnlockedText);
         return;
