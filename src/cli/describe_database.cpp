@@ -173,10 +173,14 @@ ordered_json index_block(const xbase::DbArea& a, const fs::path& root, const fs:
             env["present"] = false;
             env["name"] = nullptr;
         }
+#if DOTTALK_HAS_XINDEX
         std::string merr;
         const auto meta = xindex::cdxmeta::read_meta(hit->string(), &merr);   // read-only
         if (meta) env["key_format"] = meta->key_format;
         else      env["key_format"] = nullptr;
+#else
+        env["key_format"] = nullptr;   // a build without the index library cannot read .meta
+#endif
         c["lmdb_env"] = std::move(env);
     }
     list.push_back(std::move(c));
