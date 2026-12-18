@@ -19,7 +19,12 @@
 //
 //   A DATABASE is a folder that owns a `schemas/` (or `SCHEMAS/`) folder. The
 //   chain for a table is every such folder found walking up from the table's
-//   folder, NEAREST FIRST. The nearest is the table's own database.
+//   folder, NEAREST FIRST. The nearest is the table's own database. For a
+//   table under the data root (SET PATH DATA) the walk stops AT the data root:
+//   no database lives above it, and a stray SCHEMAS folder in the user profile
+//   or a drive root must not add rules (2026-12-17 PT, DQ-0072: the unbounded
+//   walk cost 48 file calls per write on Windows). A table outside the data
+//   root walks to the filesystem root as before. Windows probes one spelling.
 //
 //   Each database has ONE rule source (R-c):
 //     CATALOG  <db>/schemas/SYSRULE.dbf + SYSRULEBIND.dbf, x64 tables, when
