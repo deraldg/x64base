@@ -7,8 +7,8 @@
 ; in rowid order into the same text cells the JSON reader makes, so pass one
 ; (every cell typed for its field before any row is written), the gates and
 ; the one row writer are unchanged. Columns map to fields by name (normalized
-; as a CSV header); a column that matches no field is refused; a BLOB is
-; refused (S-b). NULL is NULL in a field declared NULL; into any other field
+; as a CSV header); a column that matches no field is refused; a BLOB
+; goes only into a BLOB field W (DQ-0084 B3), so one into a memo is refused. NULL is NULL in a field declared NULL; into any other field
 ; it is stored blank and counted (S-c). DDL CREATE ... SEED SQLITE <db>
 ; TABLE <t> loads through it, with load.json naming the table and the
 ; database's SHA-256.

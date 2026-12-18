@@ -28,6 +28,7 @@ a second engine EXPORT, which is all or nothing on its own, ruling S-e).
 """
 from __future__ import annotations
 
+import base64
 import datetime as _dt
 import json
 import re
@@ -107,8 +108,13 @@ def _same(f: dict, src, out) -> bool:
         return out is _MISSING or out == ""           # S-c: stored blank
     if out is None:
         return False
-    if isinstance(src, bytes):                        # BLOB: the engine refuses
-        return False
+    if isinstance(src, bytes):                        # rule 8: BLOB (W) as {"base64": ...}
+        if t != "W" or not isinstance(out, dict) or set(out) != {"base64"}:
+            return False
+        try:
+            return base64.b64decode(out["base64"], validate=True) == src
+        except (ValueError, TypeError):
+            return False
     if t in ("C", "V", "M"):                          # rule 2: text
         s = str(src) if not isinstance(src, str) else src
         o = "" if out is _MISSING else out

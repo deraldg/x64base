@@ -67,6 +67,16 @@
 //   appended row is also placed in the attached index. Graded by REGRESSION
 //   IMPORTSQL_ISO and IMPORT_INDEX.
 //
+//   BLOB FIELDS (W, DQ-0084 B3, 2026-12-18 PT). The target field type
+//   decides. A W field takes a SQLite BLOB cell's bytes, or base64 text
+//   (RFC 4648, strict: a bad cell refuses the whole load, naming line,
+//   column and field) from CSV/PIPE/TAB, or {"base64": "..."} from JSON and
+//   NDJSON; SET BLOBMAX applies. A SQLite BLOB into any other field, and
+//   SQLite text into a W field, are refused by name. After the write path
+//   line one check line per BLOB field, the same line EXPORT prints:
+//   IMPORT: BLOB <f>: <n> value(s), <bytes> byte(s), <k> NULL, sha256 <hex>.
+//   FORMAT ODBC binary columns: phase B3b. Graded by REGRESSION BLOB_B3.
+//
 //   FORMAT ODBC READS AN OPEN ODBC CONNECTION (AIF-205 C1, 2026-12-16 PT).
 //   <alias> names a connection the ODBC command opened; TABLE <t> or QUERY
 //   <select> is the rest of the line, so FORMAT is the last option. The rows
@@ -146,6 +156,12 @@
 #include "cli/field_store_validation.hpp"
 #include "cli/bulk_rows.hpp"
 #include "cli/memo_field_store.hpp"
+#include "cli/base64.hpp"            // DQ-0084 B3: BLOB bytes as base64 in text cells
+#include "cli/blob_tally.hpp"
+#include "cli/cmd_copy_memo.hpp"      // DQ-0084 B3: cli::blob_object_for_bytes
+#include "security/sha256.hpp"
+#include "xbase/x64_memo_slot.hpp"
+#include "xbase/x64_blob_limits.hpp"
 #include "cli/import_index.hpp"
 #include "cli/iso_datetime.hpp"
 #include "cli/table_state.hpp"
@@ -417,18 +433,46 @@ namespace
                 records.emplace_back();
                 return true;
             }
+            // DQ-0084 B3 (ruling B-m): a BLOB value is the one nested object
+            // allowed, {"base64": "<RFC 4648 text>"}, as EXPORT JSON writes it.
+            if (depth_ == record_depth() + 1 && !in_b64_)
+            {
+                ++depth_;
+                in_b64_ = true;
+                b64_key_ = key_;
+                b64_has_ = false;
+                b64_text_.clear();
+                return true;
+            }
             return fail(depth_ < record_depth() ? "expected an array of objects"
                                                 : "a nested object is not supported (flat records only)");
         }
         bool key(std::string& k)
         {
+            if (in_b64_)
+            {
+                if (k != "base64" || b64_has_)
+                    return fail("a nested object is not supported (flat records only)");   // a BLOB is {"base64": "..."}
+                return true;
+            }
             for (const auto& kv : records.back())
                 if (kv.first == k)
                     return fail("key '" + k + "' appears twice in one record");
             key_ = k;
             return true;
         }
-        bool end_object() { --depth_; return true; }
+        bool end_object()
+        {
+            --depth_;
+            if (in_b64_)
+            {
+                in_b64_ = false;
+                if (!b64_has_)
+                    return fail("key '" + b64_key_ + "': a BLOB value is {\"base64\": \"...\"}; the object is empty");
+                records.back().emplace_back(b64_key_, JsonCell{'x', std::move(b64_text_)});
+            }
+            return true;
+        }
         bool start_array(std::size_t)
         {
             if (top_is_array && depth_ == 0) { ++depth_; return true; }
@@ -446,10 +490,21 @@ namespace
     private:
         int depth_ = 0;
         std::string key_;
+        bool in_b64_ = false;     // inside {"base64": ...} (DQ-0084 B3)
+        bool b64_has_ = false;
+        std::string b64_key_, b64_text_;
         int record_depth() const { return top_is_array ? 1 : 0; }
         bool fail(const std::string& why) { if (error.empty()) error = why; return false; }
         bool value(JsonCell c)
         {
+            if (in_b64_)
+            {
+                if (c.kind != 's')
+                    return fail("key '" + b64_key_ + "': \"base64\" must hold a string");
+                b64_has_ = true;
+                b64_text_ = std::move(c.text);
+                return true;
+            }
             if (depth_ != record_depth() + 1)
                 return fail(depth_ <= record_depth() ? "expected an object, found a bare value"
                                                      : "a nested value is not supported");
@@ -465,6 +520,7 @@ namespace
         {
         case 'z': return true;
         case 's': return t == 'C' || t == 'V' || t == 'M' || t == 'D' || t == 'T';
+        case 'x': return t == 'W';   // DQ-0084 B3: {"base64": "..."} is a BLOB value
         case 'n': return t == 'N' || t == 'F' || t == 'I' || t == 'B' || t == 'Y';
         case 'b': return t == 'L';
         default:  return false;
@@ -478,6 +534,7 @@ namespace
         case 's': return "a string";
         case 'n': return "a number";
         case 'b': return "true/false";
+        case 'x': return "a {\"base64\": ...} BLOB value";
         default:  return "null";
         }
     }
@@ -634,7 +691,11 @@ namespace
     //   * INTEGER and REAL go in as their text (SQLite's own rendering of a
     //     REAL), TEXT as its bytes; pass one then types each cell for its
     //     field exactly as it types a CSV cell (an ISO date for D, 1/0 for L).
-    //   * A BLOB is refused (ruling S-b).
+    //   * A BLOB goes into a BLOB field (x64 W, DQ-0084 B3, ruling B-m): the
+    //     reader hands the row writer its bytes as base64, the one way a W
+    //     cell travels in every format, and the writer stores them as a
+    //     Binary object. A BLOB into any other field, and a non-BLOB value
+    //     into a W field, are refused by name (text is not bytes).
     //   * NULL is NULL. Ruling S-c: into a field declared NULL it is stored
     //     NULL; into any other field it is stored blank -- what an empty CSV
     //     cell does -- and IMPORTSQL FILE prints the count.
@@ -713,13 +774,26 @@ namespace
                 for (std::size_t c = 0; c < row.size(); ++c)
                 {
                     const sq::Cell& v = row[c];
-                    if (v.kind == sq::CellKind::Blob)
+                    const bool to_blob = target != nullptr &&
+                        std::toupper(static_cast<unsigned char>((*target)[colToCell[c]].type)) == 'W';
+                    if (v.kind == sq::CellKind::Blob && !to_blob)
                     {
                         bad = "row " + std::to_string(rowNo) + ", column '" + cols[c].name +
-                              "': BLOB values are refused (ruling S-b)";
+                              "': a BLOB value goes only into a BLOB field (type W)" +
+                              (target != nullptr ? "; field " + (*target)[colToCell[c]].name + " is not one" : std::string());
                         return false;
                     }
-                    cells[colToCell[c]] = v.kind == sq::CellKind::Null ? kJsonNull : v.text;
+                    if (to_blob && v.kind != sq::CellKind::Blob && v.kind != sq::CellKind::Null)
+                    {
+                        bad = "row " + std::to_string(rowNo) + ", column '" + cols[c].name +
+                              "': field " + (*target)[colToCell[c]].name +
+                              " is a BLOB and the value is not a BLOB (text is not bytes)";
+                        return false;
+                    }
+                    if (v.kind == sq::CellKind::Blob)
+                        cells[colToCell[c]] = cli_base64::encode(v.text);
+                    else
+                        cells[colToCell[c]] = v.kind == sq::CellKind::Null ? kJsonNull : v.text;
                 }
                 out.rows.push_back(std::move(cells));
                 out.lines.push_back(rowNo);
@@ -2257,6 +2331,34 @@ namespace
 
                 std::string value;
                 std::string error;
+                if (t == 'W')
+                {
+                    // DQ-0084 B3 (ruling B-m): a BLOB cell is base64 in every
+                    // format (a SQLite BLOB is encoded by its reader); decode it
+                    // strictly here, check SET BLOBMAX, and keep the bytes. An
+                    // empty cell is the empty BLOB. The field gate is skipped:
+                    // the writer stores the bytes as a Binary object.
+                    auto refuse_blob = [&](const std::string& why) {
+                        std::cout << "IMPORT: REFUSED\n";
+                        std::cout << "  Line " << lineNumber << ", column " << (i + 1)
+                                  << " (" << scan.normalizedHeaders[i] << " -> field " << fd.name
+                                  << "): " << why << ". Nothing was imported.\n";
+                    };
+                    if (!cli_base64::decode(fields[i], value, error))
+                    {
+                        refuse_blob("field " + fd.name + " is a BLOB and its cell is " + error);
+                        return;
+                    }
+                    if (static_cast<std::uint64_t>(value.size()) > xbase::x64_blob_max_bytes())
+                    {
+                        refuse_blob("the BLOB value is " + std::to_string(value.size()) +
+                               " bytes, over the BLOB limit of " +
+                               std::to_string(xbase::x64_blob_max_bytes()) + " bytes (SET BLOBMAX)");
+                        return;
+                    }
+                    row.values[i] = std::move(value);
+                    continue;
+                }
                 if (t == 'C' || t == 'V' || t == 'M')
                 {
                     // A text field stores the feed's text as written (2026-12-11, found by the
@@ -2456,6 +2558,7 @@ namespace
             auto written = [&]() -> std::uint64_t {
                 return bulk ? area.recCount64() - before : sink.rows();
             };
+            cli_blob::BlobTally blobTally;   // DQ-0084 B3: length + SHA-256 per BLOB field
             for (const PlannedRow& row : plan)
             {
                 if (!sink.stage())
@@ -2481,9 +2584,24 @@ namespace
                     // forces the per-row path (bulk_rows.hpp), so the bulk
                     // chunk never sees it.
                     std::string store_err;
-                    const bool ok = row.is_null[i]
-                        ? sink.set_null(static_cast<int>(i + 1))
-                        : dottalk::cli::memo_field_store::store_user_value(
+                    bool ok = false;
+                    if (row.is_null[i])
+                    {
+                        ok = sink.set_null(static_cast<int>(i + 1));
+                        if (ok && xbase::is_x64_blob_field(area, static_cast<int>(i + 1))) blobTally.add_null(i);
+                    }
+                    else if (xbase::is_x64_blob_field(area, static_cast<int>(i + 1)))
+                    {
+                        // DQ-0084 B3: the bytes become a Binary object (the
+                        // APPEND MEMO path: SET BLOBMAX, copy-on-write).
+                        std::string stored;
+                        ok = ::cli::blob_object_for_bytes(area, static_cast<int>(i + 1),
+                                                          row.values[i], stored, store_err);
+                        if (ok) area.set(static_cast<int>(i + 1), stored);
+                        if (ok) blobTally.add(i, row.values[i]);
+                    }
+                    else
+                        ok = dottalk::cli::memo_field_store::store_user_value(
                               area, static_cast<int>(i + 1), row.values[i], store_err);
                     if (!ok)
                     {
@@ -2520,6 +2638,7 @@ namespace
             std::cout << "IMPORT: write path " << sink.path_name();
             if (!bulk) std::cout << " (" << sink.why_per_row() << ")";
             std::cout << "\n";
+            blobTally.print("IMPORT", [&](std::size_t k) { return area.fields()[k].name; }, std::cout);
         }
 
         if (indexMisses > 0)

@@ -769,8 +769,10 @@ static bool validate_schema_v1_contract(const json& schema,
                 char type = '\0';
                 if (has_type) {
                     const std::string ty = fld["type"].get<std::string>();
-                    if (ty.size() != 1 ||
-                        !string_in_set(ty, {"C", "N", "F", "D", "L", "M", "I", "B", "Y", "T"})) {
+                    if (ty == "BLOB") {
+                        type = 'W';   // DQ-0084 B3 (ruling B-m): "BLOB" is the alias of W
+                    } else if (ty.size() != 1 ||
+                        !string_in_set(ty, {"C", "N", "F", "D", "L", "M", "I", "B", "Y", "T", "W"})) {
                         add_validation_error(errors, path + ".type",
                                              "value is outside the allowed field type enum");
                     } else {
@@ -996,7 +998,10 @@ static std::vector<FieldDef> parse_fields_from_schema(const fs::path& schema_pat
 
         const std::string name = fld["name"].get<std::string>();
         const std::string ty   = fld["type"].get<std::string>();
-        const char t = ty.empty() ? 'C' : (char)std::toupper((unsigned char)ty[0]);
+        // DQ-0084 B3: "BLOB" is the alias of W (its first letter is not its type).
+        const char t = ty.empty() ? 'C'
+                     : (ty == "BLOB" || ty == "blob") ? 'W'
+                     : (char)std::toupper((unsigned char)ty[0]);
 
         const int len = fld.contains("length")   ? fld["length"].get<int>()   : 0;
         const int dec = fld.contains("decimals") ? fld["decimals"].get<int>() : 0;
@@ -1729,7 +1734,7 @@ static void print_ddl_usage()
         << "    connection (IMPORTSQL FILE ... FORMAT ODBC); QUERY is the rest of the line,\n"
         << "    so it comes last. load.json records ODBC, alias, table/query, masked conn.\n"
         << "  - SCHEMA FROM SQLITE writes schema_json_v1 for one SQLite table or view from its\n"
-        << "    DECLARED types (no guessing from values); an unmapped type or a BLOB column is\n"
+        << "    DECLARED types (no guessing from values; BLOB maps to W); an unmapped type is\n"
         << "    refused by name. Fields keep the column name as source_name. The database is\n"
         << "    opened read-only; a relative <db> resolves like SEED (TMP, SCHEMAS, then the\n"
         << "    current folder) and a relative output under SCHEMAS.\n"

@@ -278,6 +278,7 @@ enum class RegressionValidator {
     BlobB1V1,            // 2026-12-18 x64 BLOB phase B1: COPY MEMO / APPEND MEMO / SET BLOBMAX / display
     BlobB2V1,            // 2026-12-18 x64 BLOB phase B2a: SQLSEL hex literals, text refused, B-h refusals
     BlobB2bV1,           // 2026-12-18 x64 BLOB phase B2b: BLOB value in expressions, LEN/LENGTH/SHA256, file functions
+    BlobB3V1,            // 2026-12-18 x64 BLOB phase B3a: BLOBs through SQLite and text-format import/export
     ImportsqlCsvQuotedV1, // 2026-12-15 IMPORTSQL DELIM COMMA quoted CSV + memo text stored
     DdlSeedCsvV1,         // 2026-12-16 DDL SEED CSV memo attach, honest failure, source_name, source sha256
     JsonRowsV1,           // 2026-12-16 IMPORTSQL/DDL SEED/EXPORT JSON and NDJSON rows (AIF-206 M2)
@@ -448,7 +449,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 191> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 192> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -1794,6 +1795,15 @@ constexpr std::array<RegressionSpec, 191> kRegressionSpecs{{
         true    // SET BLOBMAX / REPLACE lines are cli::cmdout
     },
     {
+        "BLOB_B3",
+        "blob_b3_regression.dts",
+        "x64 BLOB PHASE B3a (2026-12-18 PT, DQ-0084, lane AIF-070; owner rulings B-l, B-m, B-n approved 2026-12-17 PT, go on B3 2026-12-18 PT). BLOBs move through import and export. SQLite: DDL SCHEMA FROM SQLITE maps a declared BLOB column to W (replacing ruling S-b's refusal), IMPORTSQL and DDL SEED SQLITE store a BLOB cell's bytes into W, and EXPORT ... SQLITE writes W as a BLOB column. Text formats: CSV, PIPE, JSON and NDJSON write a BLOB as RFC 4648 base64 (JSON and NDJSON as {\"base64\": \"...\"}) and IMPORTSQL / DDL SEED read it back through a strict decoder (include/cli/base64.hpp); SDF is refused. The target field type decides: a BLOB goes only into W and W takes only a BLOB or base64. Every import and export that moves a BLOB prints one check line per BLOB field (include/cli/blob_tally.hpp): values, bytes, NULLs and a SHA-256 over the values in row order, each prefixed by its 8-byte big-endian length, so both ends of a move compare by eye. BlobB3V1 grades 4 true markers, 3 exact blocks and 3 blocks by required lines (DDL prints machine paths): SCHEMA maps pic BLOB to W and SEED SQLITE prints the check line (T1); EXPORT SQLITE prints the same line and SQLite reads back typeof blob, lengths and bytes (T2); EXPORT NDJSON, JSON and CSV print it (T3); SEED NDJSON and JSON print it again (T4); SDF, bad base64, a BLOB into a memo and text into a BLOB are refused by name with nothing left (T5); SQLSEL LENGTH and SHA256 over both round-tripped tables equal the source (T6). NOT CLAIMED: the ODBC client (phase B3b); CSV has no NULL, so a NULL BLOB comes back from CSV as the empty BLOB. Disposable folder dbf/sandbox/blobb3 removed with ERASE DIR at both ends; reads blob_b3_bad_base64.csv; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::BlobB3V1,
+        true    // EXPORT / IMPORT check lines are cli::cmdout
+    },
+    {
         "IMPORTSQL_CSV",
         "importsql_csv_quoted_regression.dts",
         "IMPORTSQL READS QUOTED CSV AND STORES MEMO TEXT (2026-12-15 PT, AIF-206 data formats lane, found planning the CSV round trip through the engine's own commands). Two defects. IMPORTSQL split every physical line on every delimiter and ignored quotes, so a quoted \"Smith, Jane\" or a quoted cell holding a line break failed with 'expected N column(s), found M' and no engine command could profile or load an ordinary quoted CSV; DELIM COMMA now reads through the reader IMPORT uses (src/cli/csv.cpp read_record and split_line: quotes, doubled quotes, embedded commas, line breaks joined with LF, a UTF-8 BOM before the header dropped), while PIPE and TAB keep the plain split because a quote there is data. And IMPORTSQL FILE put a memo cell's text into the x64 memo's 8-byte object-id slot, so every memo read back empty while it reported 'Rows imported' (measured on the build before this change with a plain pipe feed); it now stores the text through memo_field_store::store_user_value, the call IMPORT makes. IMPORTSQL SCHEMA also proposes M for a column whose values hold a line break. ImportsqlCsvQuotedV1 grades seven true markers and one exact block: three rows land (IQ_T1); an embedded comma stays in its cell (T2); the quoted line break lands in the memo, LEN 17 with LF inside (T3); a doubled quote decodes to one (T4); a plain memo cell is stored (T5, the id-slot defect); an empty quoted cell is blank (T6); PIPE keeps a quote as data (T7); IMPORTSQL SCHEMA on the quoted file proposes CUSTOMER_NAME C and NOTES M (IQ-T8). Negative control on the pre-change build: IQ_T1..T6 .F., T7 held, IQ-T8 'SCHEMA: FAILED'. ADDED 2026-12-16 PT (owner ruling 'refuse', found by xfmt vcard-in, where DDL SEED stored a 90-byte FN in CARD.FN C(80) cut short and said OK): a text value longer than its C field refuses the whole load, naming line, column and field, because the store gate keeps REPLACE's truncate-to-width; width is bytes, trailing spaces do not count. IQ_T9 loads the quoted file into CUSTOMER_NAME C(10) ('Smith, Jane' is 11 bytes): no row lands and the validator requires the exact refusal line; IQ_T10/T10B load it into C(11): the value fits exactly. Negative control, development 48c7b884 (Linux): IQ_T9 .F. (the load was not refused). Disposable SANDBOX IQT, IQP, IQW and IQX erased at both ends; reads DATA/importsql_csv_quoted.csv and DATA/importsql_pipe_quote.psv; mints no catalog row. Explicit-run until soaked.",
@@ -1823,7 +1833,7 @@ constexpr std::array<RegressionSpec, 191> kRegressionSpecs{{
     {
         "SQLITE_SCHEMA",
         "sqlite_schema_regression.dts",
-        "DDL SCHEMA FROM SQLITE: ONE SQLITE TABLE OR VIEW -> schema_json_v1 (2026-12-16 PT, AIF-206 data formats lane M3 step S2; owner-approved plan with rulings S-a..S-f). DDL SCHEMA FROM SQLITE <db> TABLE <t> TO <schema.json> [OVERWRITE] opens the database READ-ONLY (sqlite_open_mode ReadOnly, PR 294: a path typo fails, it never creates an empty file) and writes a schema from the columns' DECLARED types through the one written rule in include/sqlite/sqlite_type_map.hpp (ruling S-b: no type guessing from values) -- the rule the Chinook mirror generator already used, widened with SQLite's own affinity names: INTEGER family -> I, BIGINT -> N(20,0), NUMERIC(p,s) -> N(p+2,s), REAL/DOUBLE/FLOAT -> B, CHAR family (n) -> C(n) with no 254 clamp, TEXT/CLOB -> M, DATE -> D, DATETIME/TIMESTAMP -> T, BOOLEAN -> L. NOT NULL or a primary-key column is required, every other field nullable; a column name that is not an identifier becomes the IMPORTSQL header name (Person ID -> PERSON_ID) and EVERY field keeps the column name as source_name; plain indexes become CNX indexes (expression and partial indexes are skipped and listed in x-sqlite.skipped); foreign keys become SOFT relations with their ON DELETE/UPDATE. The file is written to a side name and renamed into place. SqliteSchemaV1 grades five blocks by required lines and four true markers: SS-T1 every declared type of the PEOPLE fixture maps (2 indexes, 1 relation, 1 skipped); SS-T2 DDL VALIDATE accepts the output; SS-T3 DDL CREATE DBF X64 builds a table from it; SS_T4 both files exist; SS_T5 a row written through the field names (PERSON_ID, a 300-byte C field); SS-T6 a view maps; SS-T7 seven refusals each ending 'Nothing was written.' (BLOB, no declared type, NUMERIC without (p,s), two columns becoming one field, unknown table, missing file, existing output without OVERWRITE); SS_T8 no refused output exists and the missing database was not created. The fixture database is built in the script with SQLITE EXEC, so no binary file is kept in the tree; its hash differs by SQLite version and is not pinned. Disposable files in dbf/sandbox/sqlschema removed with ERASE DIR at both ends; mints no catalog row. Explicit-run until soaked.",
+        "DDL SCHEMA FROM SQLITE: ONE SQLITE TABLE OR VIEW -> schema_json_v1 (2026-12-16 PT, AIF-206 data formats lane M3 step S2; owner-approved plan with rulings S-a..S-f). DDL SCHEMA FROM SQLITE <db> TABLE <t> TO <schema.json> [OVERWRITE] opens the database READ-ONLY (sqlite_open_mode ReadOnly, PR 294: a path typo fails, it never creates an empty file) and writes a schema from the columns' DECLARED types through the one written rule in include/sqlite/sqlite_type_map.hpp (ruling S-b: no type guessing from values) -- the rule the Chinook mirror generator already used, widened with SQLite's own affinity names: INTEGER family -> I, BIGINT -> N(20,0), NUMERIC(p,s) -> N(p+2,s), REAL/DOUBLE/FLOAT -> B, CHAR family (n) -> C(n) with no 254 clamp, TEXT/CLOB -> M, DATE -> D, DATETIME/TIMESTAMP -> T, BOOLEAN -> L. NOT NULL or a primary-key column is required, every other field nullable; a column name that is not an identifier becomes the IMPORTSQL header name (Person ID -> PERSON_ID) and EVERY field keeps the column name as source_name; plain indexes become CNX indexes (expression and partial indexes are skipped and listed in x-sqlite.skipped); foreign keys become SOFT relations with their ON DELETE/UPDATE. The file is written to a side name and renamed into place. SqliteSchemaV1 grades five blocks by required lines and four true markers: SS-T1 every declared type of the PEOPLE fixture maps (2 indexes, 1 relation, 1 skipped); SS-T2 DDL VALIDATE accepts the output; SS-T3 DDL CREATE DBF X64 builds a table from it; SS_T4 both files exist; SS_T5 a row written through the field names (PERSON_ID, a 300-byte C field); SS-T6 a view maps; SS-T7 seven refusals each ending 'Nothing was written.' (a type outside the rule, POINT -- a BLOB column maps to W since DQ-0084 B3 -- no declared type, NUMERIC without (p,s), two columns becoming one field, unknown table, missing file, existing output without OVERWRITE); SS_T8 no refused output exists and the missing database was not created. The fixture database is built in the script with SQLITE EXEC, so no binary file is kept in the tree; its hash differs by SQLite version and is not pinned. Disposable files in dbf/sandbox/sqlschema removed with ERASE DIR at both ends; mints no catalog row. Explicit-run until soaked.",
         false,
         false,
         RegressionValidator::SqliteSchemaV1,
@@ -1832,7 +1842,7 @@ constexpr std::array<RegressionSpec, 191> kRegressionSpecs{{
     {
         "SQLITE_IMPORT",
         "sqlite_import_regression.dts",
-        "IMPORTSQL FILE ... FORMAT SQLITE AND DDL CREATE ... SEED SQLITE (2026-12-16 PT, AIF-206 data formats lane M3 step S3; owner-approved plan with rulings S-a..S-f). A third row reader beside CSV and JSON: one SQLite table or view, opened READ-ONLY (a missing database is never created), read in rowid order (a view or WITHOUT ROWID table in SQLite's scan order) into the same text cells the JSON reader makes, so pass one (every cell typed for its field before any row is written), the field store and primary-key gates and the one row writer are unchanged. Columns map to fields by name, normalized as a CSV header (Person ID -> PERSON_ID); a column that matches no field is REFUSED (IMPORT skips an unknown CSV column; SQLite does not); a field with no column is blank. INTEGER and REAL go in as text (SQLite's own REAL rendering), TEXT as its bytes; a BLOB is refused (ruling S-b). NULL is NULL in a field declared NULL; ruling S-c: into any other field it is stored blank, as an empty CSV cell is, and counted ('NULL stored as blank: N'); NULL AS is refused with FORMAT SQLITE. DDL CREATE ... SEED SQLITE <db> TABLE <t> loads through it with removal on failure and load.json source{type SQLITE, table, sha256, bytes}. FOUND AND FIXED HERE: a SEED whose source file is missing left the empty new table behind (every SEED format); it is now removed. SqliteImportV1 grades three blocks by required lines and twelve true markers: SI-T1 DDL SCHEMA then SEED SQLITE loads 3 rows; SI_T2..T8 values (key from a quoted column name, UTF-8 and a quote, 12.50, ISO date and datetime, 1/0 booleans, a line break in a memo, NULL kept NULL in nullable fields, a comma kept); SI-T9 IMPORTSQL FILE from a VIEW into fields not declared NULL prints 'NULL stored as blank: 2'; SI_T10/T10B 3 rows and blanks, not NULLs; SI-T11 five refusals (BLOB value, a column with no field, an unknown table, a missing database, NULL AS) with SI_T11B; SI_T12 no refused table left and no database created. The fixture database is built in the script with SQLITE EXEC (no binary in the tree). Disposable files in dbf/sandbox/sqlimport removed with ERASE DIR at both ends; mints no catalog row. Explicit-run until soaked.",
+        "IMPORTSQL FILE ... FORMAT SQLITE AND DDL CREATE ... SEED SQLITE (2026-12-16 PT, AIF-206 data formats lane M3 step S3; owner-approved plan with rulings S-a..S-f). A third row reader beside CSV and JSON: one SQLite table or view, opened READ-ONLY (a missing database is never created), read in rowid order (a view or WITHOUT ROWID table in SQLite's scan order) into the same text cells the JSON reader makes, so pass one (every cell typed for its field before any row is written), the field store and primary-key gates and the one row writer are unchanged. Columns map to fields by name, normalized as a CSV header (Person ID -> PERSON_ID); a column that matches no field is REFUSED (IMPORT skips an unknown CSV column; SQLite does not); a field with no column is blank. INTEGER and REAL go in as text (SQLite's own REAL rendering), TEXT as its bytes; a BLOB goes only into a BLOB field W (DQ-0084 B3; before that ruling S-b refused every BLOB), so a BLOB into the memo NOTES is refused. NULL is NULL in a field declared NULL; ruling S-c: into any other field it is stored blank, as an empty CSV cell is, and counted ('NULL stored as blank: N'); NULL AS is refused with FORMAT SQLITE. DDL CREATE ... SEED SQLITE <db> TABLE <t> loads through it with removal on failure and load.json source{type SQLITE, table, sha256, bytes}. FOUND AND FIXED HERE: a SEED whose source file is missing left the empty new table behind (every SEED format); it is now removed. SqliteImportV1 grades three blocks by required lines and twelve true markers: SI-T1 DDL SCHEMA then SEED SQLITE loads 3 rows; SI_T2..T8 values (key from a quoted column name, UTF-8 and a quote, 12.50, ISO date and datetime, 1/0 booleans, a line break in a memo, NULL kept NULL in nullable fields, a comma kept); SI-T9 IMPORTSQL FILE from a VIEW into fields not declared NULL prints 'NULL stored as blank: 2'; SI_T10/T10B 3 rows and blanks, not NULLs; SI-T11 five refusals (BLOB value, a column with no field, an unknown table, a missing database, NULL AS) with SI_T11B; SI_T12 no refused table left and no database created. The fixture database is built in the script with SQLITE EXEC (no binary in the tree). Disposable files in dbf/sandbox/sqlimport removed with ERASE DIR at both ends; mints no catalog row. Explicit-run until soaked.",
         false,
         false,
         RegressionValidator::SqliteImportV1,
@@ -9314,7 +9324,7 @@ bool validate_sqlite_schema(const std::string& transcript)
         "amt N(12,2)  <- amt NUMERIC(10,2)"
     }};
     static constexpr std::array<const char*, 6> kT7 = {{
-        "column pic: BLOB columns are refused (ruling S-b)",
+        "column g: declared type 'POINT' is not in the SQLite type rule",
         "column x: no declared type (ruling S-b: no type guessing; declare one or pass a schema)",
         "column n: declared type 'NUMERIC' has no (precision, scale); the rule needs them",
         "columns 'a b' and 'A_B' both become field A_B",
@@ -9374,7 +9384,7 @@ bool validate_sqlite_import(const std::string& transcript)
         "Rows imported: 3"
     }};
     static constexpr std::array<const char*, 6> kT11 = {{
-        "row 1, column 'notes': BLOB values are refused (ruling S-b). Nothing was imported.",
+        "row 1, column 'notes': a BLOB value goes only into a BLOB field (type W); field notes is not one. Nothing was imported.",
         "column 'shoe' matches no field of the table. Nothing was imported.",
         "DDL CREATE DBF: SEED SQLITE TABLE has_blob import did not finish (IMPORT: OK not reached); the new table was removed.",
         "DDL CREATE DBF: SEED SQLITE TABLE extra import did not finish (IMPORT: OK not reached); the new table was removed.",
@@ -9672,6 +9682,78 @@ bool validate_blob_b2(const std::string& transcript)
                  "work, text and malformed or misplaced literals and every B-h use are refused "
                  "by name with nothing applied, and SET BLOBMAX applies to SQL (5 exact blocks, "
                  "2 markers).\n";
+    return true;
+}
+
+bool validate_blob_b3(const std::string& transcript)
+{
+#define B3_TALLY(cmd) cmd ": BLOB pic: 3 value(s), 1005 byte(s), 1 NULL, sha256 " \
+    "8068dbfec3410b141dd5d0811cea1c675f11ac82dfcddd1ea9da3d53488a4464"
+    static constexpr std::array<const char*, 5> kT1 = {{
+        "pic W  <- pic BLOB",
+        "pic M  <- pic TEXT",
+        B3_TALLY("IMPORT"),
+        "Rows imported: 4",
+        "seeded_rows = 4"
+    }};
+    static constexpr std::array<const char*, 7> kT2 = {{
+        "Exported 4 records to dbf/sandbox/blobb3/out.sqlite (SQLite table pics)",
+        B3_TALLY("EXPORT"),
+        "SQLITE: opened dbf/sandbox/blobb3/out.sqlite",
+        "readback",
+        "--------------------------------------------------------------",
+        "1:blob:5:00FF0D0A1A 2:null:-: 3:blob:0: 4:blob:1000:0000000000",
+        "SQLITE: closed"
+    }};
+    static constexpr std::array<const char*, 6> kT3 = {{
+        "Exported 4 records to dbf/sandbox/blobb3/p.ndjson", B3_TALLY("EXPORT"),
+        "Exported 4 records to dbf/sandbox/blobb3/p.json", B3_TALLY("EXPORT"),
+        "Exported 4 records to dbf/sandbox/blobb3/p.csv", B3_TALLY("EXPORT")
+    }};
+    static constexpr std::array<const char*, 4> kT4 = {{
+        "Target: RNDJ",
+        "Target: RJSON",
+        B3_TALLY("IMPORT"),
+        "seeded_rows = 4"
+    }};
+    static constexpr std::array<const char*, 4> kT5 = {{
+        "EXPORT: field pic is a BLOB; SDF has fixed widths and cannot hold its bytes (CSV, PIPE, JSON and NDJSON write them as base64). Nothing was exported.",
+        "Line 2, column 3 (PIC -> field pic): field pic is a BLOB and its cell is not base64: the length 5 is not a multiple of 4. Nothing was imported.",
+        "row 1, column 'pic': a BLOB value goes only into a BLOB field (type W); field pic is not one. Nothing was imported.",
+        "row 1, column 'pic': field pic is a BLOB and the value is not a BLOB (text is not bytes). Nothing was imported."
+    }};
+#define B3_ROWS "id | LENGTH(PIC) | SHA256(PIC)", \
+        "1 | 5 | 4c36b5963c66ad06ed4cedebd1e4d93e1fd59a0339d6ef81357494c20bfd4704", \
+        "2 | .NULL. | .NULL.", \
+        "3 | 0 | e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", \
+        "4 | 1000 | 541b3e9daa09b20bf85fa273e5cbd3e80185aa4ec298e765db87742b70138a53", \
+        "4 row(s) selected."
+    static constexpr std::array<const char*, 14> kT6 = {{
+        "SQLSEL: expression projection evaluated 4 typed TupleRow source row(s).", B3_ROWS,
+        "SQLSEL: expression projection evaluated 4 typed TupleRow source row(s).", B3_ROWS
+    }};
+#undef B3_ROWS
+    static constexpr std::array<const char*, 4> kMarkers = {{
+        "B3_T1_four_rows",
+        "B3_T1_null_is_null",
+        "B3_T1_empty_not_null",
+        "B3_T5_nothing_left"
+    }};
+#undef B3_TALLY
+    if (!validate_true_marker_contract(transcript, "BLOB_B3", "B3_", kMarkers) ||
+        !require_lines_in_transcript_block(transcript, "BLOB_B3", "B3-T1", kT1) ||
+        !require_exact_transcript_block(transcript, "BLOB_B3", "B3-T2", kT2) ||
+        !require_exact_transcript_block(transcript, "BLOB_B3", "B3-T3", kT3) ||
+        !require_lines_in_transcript_block(transcript, "BLOB_B3", "B3-T4", kT4) ||
+        !require_lines_in_transcript_block(transcript, "BLOB_B3", "B3-T5", kT5) ||
+        !require_exact_transcript_block(transcript, "BLOB_B3", "B3-T6", kT6)) {
+        return false;
+    }
+    std::cout << "BLOB_B3: PASS -- a SQLite BLOB column maps to W and its bytes go in and "
+                 "out unchanged, CSV/JSON/NDJSON carry them as base64 and read them back, "
+                 "every move prints one matching check line (SHA-256 over the values), and "
+                 "SDF, bad base64, a BLOB into a memo and text into a BLOB are refused by "
+                 "name (3 exact blocks, 3 line blocks, 4 markers).\n";
     return true;
 }
 
@@ -11971,6 +12053,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_blob_b2(transcript);
         case RegressionValidator::BlobB2bV1:
             return validate_blob_b2b(transcript);
+        case RegressionValidator::BlobB3V1:
+            return validate_blob_b3(transcript);
         case RegressionValidator::ImportsqlCsvQuotedV1:
             return validate_importsql_csv_quoted(transcript);
         case RegressionValidator::DdlSeedCsvV1:

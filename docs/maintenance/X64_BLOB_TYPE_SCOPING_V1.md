@@ -242,3 +242,25 @@ Owner, after B2b merged (PR 458): "add them to the odbc". SHA256 is done here. T
 **What changed.** New header-only `include/security/sha256.hpp`: SHA-256 per NIST FIPS 180-4 (public standard; credit NIST), own code, no dependency. `SHA256()` in `src/cli/expr/fn_string.cpp` now calls it and is registered outside `SQLSEL_CORE_ONLY`, so the CLI and the ODBC driver share one function. libsodium is not added to the driver: its nolmdb flavor has no outside dependencies by design, and the security code (tokens, passwords) keeps libsodium through `security/token_crypto.hpp`.
 
 **Proof (Linux, cloud container).** New ctest `dottalkpp_sha256_crosscheck_test` (`src/tests/test_sha256_crosscheck.cpp`): the four FIPS 180-2 vectors (empty, abc, 448-bit, a million a) and 1229 byte-for-byte comparisons with libsodium (every length 0..1100, 64 random lengths up to 1 MiB, the same bytes in uneven chunks): PASS. `odbc_native_blob` checks SHA256 over the session (ABC, the hex insert, NULL, SHA256 in WHERE): PASS; odbc-linux ctest 8/8. ODBC driver regression, nolmdb flavor on Linux with the new probe `type.wblob-sha256`: 254 PASS, 0 FAIL. BLOB_B1, BLOB_B2, BLOB_B2B PASS.
+
+
+## 13. B3a as built (2026-12-18 PT): BLOBs through SQLite and the text formats
+
+Owner "go" on B3 2026-12-18 PT. The plan posted to the owner split B3 into SQLite (B3a), the text formats and the ODBC client. The text formats came along with SQLite in this PR, because the xfmt SQLite round trip verifies through an NDJSON export, so B3a covers SQLite and the text formats; B3b is the ODBC client (closes OI-094). Branch `claude/dq-0084-blob-b3`.
+
+**Prior art reused.** One row writer for every IMPORTSQL format (the plan loop types each cell by its target field, then the writer stores it); `sq::Cell::blob()` in the SQLite adapter; `cli::blob_object_for_bytes()` (the APPEND MEMO / REPLACE store: BLOBMAX, copy-on-write); `cli_memo::x64_blob_bytes()` (the B2b reader); EXPORT's all-or-nothing side file (MEMO TEXT); `security/sha256.hpp` (B2c); the xfmt equivalence rules and their sqlite3 oracle. New only: `include/cli/base64.hpp` (RFC 4648, strict decoder) and `include/cli/blob_tally.hpp` (the check line).
+
+**What changed.**
+- `DDL SCHEMA FROM SQLITE` maps a declared `BLOB` column to W (`include/sqlite/sqlite_type_map.hpp`), replacing ruling S-b's refusal. DDL schemas accept type `W` or `BLOB` (`cmd_ddl.cpp`, `schema_json_v1.schema.json`).
+- IMPORTSQL (and every DDL SEED through it): **the target field type decides.** A W field takes a SQLite BLOB cell's bytes, base64 text from CSV/PIPE/TAB, or `{"base64": "..."}` from JSON and NDJSON (the only nested object allowed; any other key keeps the old "flat records only" refusal). A SQLite BLOB into any other field, SQLite text into W, a JSON string into W, bad base64 and an over-BLOBMAX value refuse the whole load, naming line, column and field, without echoing the cell.
+- EXPORT: CSV and PIPE write base64, JSON and NDJSON `{"base64": "..."}` (NULL -> empty cell / null), SQLITE a BLOB column with the same bytes. SDF is refused (fixed widths). A table with a BLOB always writes through the side file.
+- **The check line.** Every import and export that moves a BLOB prints, per BLOB field, `IMPORT:` or `EXPORT: BLOB <f>: <n> value(s), <bytes> byte(s), <k> NULL, sha256 <hex>`: SHA-256 over the non-NULL values in row order, each prefixed by its 8-byte big-endian length (so a split between two values cannot hide). Equal lines at both ends of a move mean the same bytes in the same rows (ruling B-n's length + hash check).
+- `COPY TO ... AS VFP` from a table with a BLOB was already refused by name ("field type 'W' is not implemented for target flavor VFP"); unchanged.
+- xfmt: SQLite rule 8 (a BLOB reads back as `{"base64"}` and decodes to the same bytes); check XS_T5 now round-trips a BLOB instead of expecting the refusal.
+
+**Limits, said plainly.**
+- CSV and PIPE have no NULL, so a NULL BLOB exported to CSV reads back as the empty BLOB (the check line then shows one more value and no NULL). JSON, NDJSON and SQLite keep NULL apart.
+- A BLOB is base64 in text formats, about 4/3 of its size, held in memory per cell.
+- The ODBC client (`IMPORTSQL ... FORMAT ODBC`) still refuses binary columns: phase B3b.
+
+**Proof (Linux, cloud container).** New spec `BLOB_B3` (explicit-run; `scripts/blob_b3_regression.dts`, validator `BlobB3V1`, fixture `blob_b3_bad_base64.csv`): PASS. Mutation checks: BLOB mapped to M in the type map -> FAIL (markers); export base64 dropping the last byte -> FAIL (B3-T4 check line missing); restored PASS. Updated specs SQLITE_SCHEMA (T7 now uses an unknown declared type, POINT) and SQLITE_IMPORT (T11: a BLOB into a memo is refused): PASS. Unchanged verdicts: JSON_ROWS, IMPORTSQL_CSV, DDL_SEED_CSV, EXPORTMEMO, WORKSPACE_MEMO, BLOB_B1, BLOB_B2, BLOB_B2B PASS; SQLITE_EXPORT fails only SE-T9 in the cloud's LEAN build (SET FILTER is a DEV-build command), as before. xfmt tests: sqlite 9/9, json 7/7, csv 9/9, geojson 9/9, vcard 10/10.

@@ -9,7 +9,8 @@
 ; S-b: no guessing from values). NOT NULL or a primary-key column is
 ; required, every other field nullable; indexes become CNX "indexes",
 ; foreign keys SOFT "relations"; every field keeps the column name as
-; source_name. Refused by name: BLOB, no declared type, NUMERIC without
+; source_name. Refused by name: a type outside the rule (POINT; a BLOB
+; column maps to W since DQ-0084 B3, graded by BLOB_B3), no declared type, NUMERIC without
 ; (p,s), two columns that become the same field, an unknown table, a
 ; missing file (never created), an existing output without OVERWRITE.
 ;
@@ -59,7 +60,7 @@ SQLITE EXEC CREATE INDEX people_city ON people(city_id)
 SQLITE EXEC CREATE UNIQUE INDEX people_name ON people("first name", born)
 SQLITE EXEC CREATE INDEX people_expr ON people(lower(notes))
 SQLITE EXEC CREATE VIEW v_people AS SELECT "Person ID", amt FROM people
-SQLITE EXEC CREATE TABLE has_blob(id INTEGER, pic BLOB)
+SQLITE EXEC CREATE TABLE odd_type(id INTEGER, g POINT)
 SQLITE EXEC CREATE TABLE untyped(id INTEGER, x)
 SQLITE EXEC CREATE TABLE bare_numeric(id INTEGER, n NUMERIC)
 SQLITE EXEC CREATE TABLE clash("a b" TEXT, "A_B" TEXT)
@@ -94,7 +95,7 @@ DDL SCHEMA FROM SQLITE dbf/sandbox/sqlschema/fx.sqlite TABLE v_people TO v_peopl
 FORMULA "SS-T6-END"
 
 FORMULA "SS-T7-BEGIN"
-DDL SCHEMA FROM SQLITE dbf/sandbox/sqlschema/fx.sqlite TABLE has_blob TO r1.schema.json
+DDL SCHEMA FROM SQLITE dbf/sandbox/sqlschema/fx.sqlite TABLE odd_type TO r1.schema.json
 DDL SCHEMA FROM SQLITE dbf/sandbox/sqlschema/fx.sqlite TABLE untyped TO r2.schema.json
 DDL SCHEMA FROM SQLITE dbf/sandbox/sqlschema/fx.sqlite TABLE bare_numeric TO r3.schema.json
 DDL SCHEMA FROM SQLITE dbf/sandbox/sqlschema/fx.sqlite TABLE clash TO r4.schema.json
