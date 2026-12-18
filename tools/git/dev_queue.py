@@ -97,7 +97,7 @@ COLS = ["ITEM", "TITLE", "KIND", "LANE", "PRIORITY", "SIZE", "DEADLINE", "STATUS
 # (tools/fullstack_docs/milestones.py) titrates it by rule. It is the last column so a
 # row written before it existed (no trailing field) still reads as blank.
 SITE_IMPACTS = {"", "milestone", "notable", "routine"}
-KINDS = {"feature", "fix", "chore", "doc", "test", "check"}
+KINDS = {"feature", "fix", "perf", "chore", "doc", "test", "check"}
 PRIORITIES = {"P1": 1, "P2": 2, "P3": 3}
 SIZES = {"S", "M", "L"}
 STATUSES = {"open", "doing", "parked", "done", "dropped"}
