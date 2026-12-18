@@ -51,7 +51,7 @@
 //   FIT <cols>x<rows> (D3a) adds how the fields lay out on a character screen
 //   of that size: grid pages of columns, rows visible, and the record form
 //   (cli/field_fit.hpp; provenance derived:fit_v1). TEXT and JSON only.
-//   DATABASE <dir> (metadata viewer M1, DQ-0082) describes every DBF of a
+//   DATABASE <dir> (metadata viewer M1, DQ-0091) describes every DBF of a
 //   folder, or of a bundle root's dbf/ folder, without opening a work area:
 //   per table the same field objects, plus index containers and tags, the
 //   LMDB env behind a CDX (present or not), relations from the table's DDL
@@ -397,7 +397,7 @@ void cmd_DESCRIBE(xbase::DbArea& area, std::istringstream& is)
         return;
     }
 
-    // DQ-0082: DESCRIBE DATABASE <dir> describes a whole database, read-only.
+    // DQ-0091: DESCRIBE DATABASE <dir> describes a whole database, read-only.
     if (!tok.empty() && desc_upper(tok[0]) == "DATABASE") {
         if (tok.size() != 2) {
             refuse("DATABASE needs one folder: DESCRIBE DATABASE <dir> [AS JSON]."
