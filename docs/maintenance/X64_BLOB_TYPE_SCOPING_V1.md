@@ -227,9 +227,18 @@ Second half of B2, under the same owner "go" of 2026-12-18 PT, after B2a merged 
 - ODBC_DRIVER regression: fixture table `t_wblob` (ID, PIC W NULL) in `tools/odbc_inspect/fixture_gen.cpp`; probes `type.wblob-hex`, `-describe`, `-length`, `-compare` and `write.wblob-text`, `-param`, `-hex` in `probes.psd1`. They run on Windows only (Invoke-OdbcRegression, both driver flavors).
 
 **Limits, said plainly.**
-- SHA256, FILETOBLOB and BLOBTOFILE are CLI functions. The SQL core and the ODBC driver carry no hash library, so `SHA256()` is not available over ODBC. Adding libsodium (or a small SHA-256) to the driver is the owner's call.
+- FILETOBLOB and BLOBTOFILE are CLI functions. SHA256 was too in B2b; B2c (section 12) put it in the SQL core.
 - A CLI expression over a BLOB reads its bytes per row (up to BLOBMAX, default 1 GiB, in memory). A plain `SELECT PIC` reads them too, since the CLI cell now holds bytes; the display reads only the size.
 - `ORDER BY LENGTH(PIC)` is not supported, because SQLSEL ORDER BY takes a bare field name today (not BLOB-specific).
 - A throwing function in FORMULA reports through the shell as "Command error: BLOBTOFILE: ...".
 
 **Proof (Linux, cloud container).** New spec `BLOB_B2B` (explicit-run; `scripts/blob_b2b_regression.dts`, validator `BlobB2bV1`): PASS with TALK on and off; mutation check (the rhs_eval BLOB branch disabled) turns it FAIL ("B2B-T1 line 2 mismatch, expected 5, actual 1"), restored PASS. BLOB_B1 and BLOB_B2 still PASS. `odbc_native_blob` extended with LENGTH/OCTET_LENGTH over the session: PASS. The fixture generator builds on Linux and `t_wblob` reads back 4 bytes with the expected digest. 37 SQLSEL specs plus BLOB_B1, EXPORTMEMO and WORKSPACE_MEMO, and the curated suite, give the same verdicts as the B2a build. The ODBC_DRIVER rows need the Windows run.
+
+
+## 12. B2c as built (2026-12-18 PT): SHA256 over ODBC
+
+Owner, after B2b merged (PR 458): "add them to the odbc". SHA256 is done here. The two file functions stay CLI only (owner ruling 2026-12-18 PT, card: "Keep them CLI only"), because over ODBC they would run in the client's process (Excel, Access, a SQL Server linked server as its service account), so SQL text could read or overwrite any file it can reach. Prior art: SQLite keeps readfile()/writefile() in its shell, not the library; SQL Server's OPENROWSET(BULK) needs a separate permission. A client sends file bytes as a binary parameter, as today.
+
+**What changed.** New header-only `include/security/sha256.hpp`: SHA-256 per NIST FIPS 180-4 (public standard; credit NIST), own code, no dependency. `SHA256()` in `src/cli/expr/fn_string.cpp` now calls it and is registered outside `SQLSEL_CORE_ONLY`, so the CLI and the ODBC driver share one function. libsodium is not added to the driver: its nolmdb flavor has no outside dependencies by design, and the security code (tokens, passwords) keeps libsodium through `security/token_crypto.hpp`.
+
+**Proof (Linux, cloud container).** New ctest `dottalkpp_sha256_crosscheck_test` (`src/tests/test_sha256_crosscheck.cpp`): the four FIPS 180-2 vectors (empty, abc, 448-bit, a million a) and 1229 byte-for-byte comparisons with libsodium (every length 0..1100, 64 random lengths up to 1 MiB, the same bytes in uneven chunks): PASS. `odbc_native_blob` checks SHA256 over the session (ABC, the hex insert, NULL, SHA256 in WHERE): PASS; odbc-linux ctest 8/8. ODBC driver regression, nolmdb flavor on Linux with the new probe `type.wblob-sha256`: 254 PASS, 0 FAIL. BLOB_B1, BLOB_B2, BLOB_B2B PASS.

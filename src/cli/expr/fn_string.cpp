@@ -23,8 +23,8 @@
 #include "common/path_state.hpp"
 
 #include "xbase/x64_blob_limits.hpp"   // DQ-0084 B2b: FILETOBLOB honours SET BLOBMAX
+#include "security/sha256.hpp"         // DQ-0084 B2c: SHA256() in the CLI and the ODBC driver
 #ifndef SQLSEL_CORE_ONLY
-#include "security/token_crypto.hpp"   // DQ-0084 B2b: SHA256() (libsodium; not in the SQL core)
 #endif
 
 #include <algorithm>
@@ -289,13 +289,16 @@ static std::string dt_blobtofile(const std::vector<std::string>& args) {
     return std::to_string(args[0].size());
 }
 
-// SHA256(<value>) -- the SHA-256 of a value's bytes, 64 lowercase hex digits
-// (ruling B-h: compare or deduplicate BLOBs by hash). libsodium, as DDL SEED,
-// COPY MEMO and APPEND MEMO use; not in the SQL core the ODBC driver links.
-static std::string dt_sha256(const std::vector<std::string>& args) {
-    return dottalk::security::sha256_hex(args.empty() ? std::string() : args[0]);
-}
 #endif
+
+// SHA256(<value>) -- the SHA-256 of a value's bytes, 64 lowercase hex digits
+// (ruling B-h: compare or deduplicate BLOBs by hash). DQ-0084 B2c: the
+// dependency-free FIPS 180-4 implementation in security/sha256.hpp, so the
+// SQL core the ODBC driver links has it too; pinned to libsodium (which COPY
+// MEMO and APPEND MEMO print) by dottalkpp_sha256_crosscheck_test.
+static std::string dt_sha256(const std::vector<std::string>& args) {
+    return dottalk::security::sha256_hex_core(args.empty() ? std::string_view() : std::string_view(args[0]));
+}
 
 
 // --------------------------------------------------
@@ -547,8 +550,8 @@ static const BuiltinFnSpec kStringFns[] = {
     { "FILE",1,1,&dt_file },
     { "FILETOBLOB",1,1,&dt_filetoblob },      // DQ-0084 B2b
     { "BLOBTOFILE",2,3,&dt_blobtofile },      // DQ-0084 B2b
-    { "SHA256",1,1,&dt_sha256 },              // DQ-0084 B2b
 #endif
+    { "SHA256",1,1,&dt_sha256 },              // DQ-0084 B2b; in the SQL core since B2c
     { "SOUNDEX",1,1,&dt_soundex },
     { "AT",2,2,&dt_at },
     { "RAT",2,2,&dt_rat },
