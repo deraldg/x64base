@@ -14,6 +14,8 @@ export type MdxFrontmatter = {
   title?: string;
   description?: string;
   date?: string;
+  /** Optional page hero rendered above the content, e.g. "campus-map" (products/labtalk). */
+  hero?: string;
 };
 
 export async function compileMdxFromFile(filePath: string) {
