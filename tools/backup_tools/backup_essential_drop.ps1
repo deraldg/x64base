@@ -74,7 +74,7 @@ function Test-ExcludedRelativePath {
     $p = $RelativePath.Replace('\', '/')
     return $p -match '(^|/)(\.git|\.vs|\.vscode|node_modules|\.next|out|dist|build[^/]*|vcpkg_installed|_drops|logs|tmp|__pycache__|\.gh-pages-deploy|\.sites-artifact)(/|$)' -or
            $p -match '(^|/)docs/manuals/developer/manualgen/generated(/|$)' -or
-           $p -match '(^|/)dottalkpp/data/(dbf|indexes|lmdb|tmp|logs|lms)(/|$)'
+           $p -match '(^|/)dottalkpp/data/(dbf|indexes|lmdb|tmp|logs|lms|m365)(/|$)'
 }
 
 function Convert-ToSafeRelativePath {
