@@ -1758,10 +1758,12 @@ std::uint64_t TableBuffer::add_change(std::uint64_t recno, std::uint64_t flags,
     // header); re-counting records here per call made a large batch O(n^2).
     const bool known_record = changes.find(recno) != changes.end();
     if (!capacity_prechecked && !known_record && changes.size() >= kMaxChanges) {
-        if (record_count() >= kMaxChanges) {
-            std::cout << "Warning: TableBuffer max changes reached (" << kMaxChanges << ").";
-            return 0;
-        }
+        // Refused: the caller reports it (see full_message()). This used to
+        // print a warning here and return 0, and three callers ignored the 0,
+        // so REPLACE printed success for a change it had dropped: a
+        // 100,000-row REPLACE loop under TABLE ON committed 10,000 rows
+        // (measured on Grimwood 2026-12-17 PT).
+        if (record_count() >= kMaxChanges) return 0;
     }
 
     // THE WRITE SEQUENCE DOES NOT WRAP (WM-4a, AIF-177). It used to run 1..255

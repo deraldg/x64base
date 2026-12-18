@@ -238,6 +238,10 @@ static bool buffer_delete_recno(int area0, std::uint64_t recno) {
     if (recno == 0) return false;
     auto& tb = dottalk::table::get_tb(area0);
     const auto prio = tb.add_change(recno, dottalk::table::CHANGE_DELETE);
+    if (prio == 0) {
+        cli::cmdout::print_line("DELETE: " + dottalk::table::TableBuffer::full_message());
+        return false;
+    }
     if (dottalk::table::is_persistent_enabled(area0)) {
         dottalk::table::ChangeEntry je;
         je.recno = recno;
@@ -269,7 +273,9 @@ static int32_t delete_targets_by_recno(xbase::DbArea& area,
         if (area0 >= 0 && dottalk::table::is_enabled(area0)) {
             for (uint64_t rn : targets) {
                 if (!area.gotoRec64(rn)) continue;
-                if (buffer_delete_recno(area0, rn)) ++cnt;
+                if (buffer_delete_recno(area0, rn)) { ++cnt; continue; }
+                if (dottalk::table::get_tb(area0).record_count() >=
+                    dottalk::table::TableBuffer::kMaxChanges) break;   // full: said once
             }
             return cnt;
         }

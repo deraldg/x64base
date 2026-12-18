@@ -142,6 +142,10 @@ bool replaceFieldStored(DbArea& area, int field1, const std::string& stored_valu
 
         const auto je_priority = tb.add_change(
             recno, dottalk::table::CHANGE_UPDATE, field_mask, field1, stored_value);
+        if (je_priority == 0) {
+            if (err) *err = dottalk::table::TableBuffer::full_message();
+            return false;
+        }
 
         // Write-ahead redo log, only under TABLE BUFFER PERSISTENT. Journal the
         // exact buffered edit -- recno, the priority add_change assigned, and
@@ -243,7 +247,7 @@ bool replaceFieldNull(DbArea& area, int field1, bool make_null, std::string* err
             recno, dottalk::table::CHANGE_UPDATE, field_mask, field1, std::string{},
             make_null);
         if (je_priority == 0) {
-            if (err) *err = "table buffer refused the change (capacity)";
+            if (err) *err = dottalk::table::TableBuffer::full_message();
             return false;
         }
         if (dottalk::table::is_persistent_enabled(area0)) {

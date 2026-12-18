@@ -626,6 +626,12 @@ bool cmd_REPLACE_MULTI(xbase::DbArea& A,
 
             const auto je_priority = tb.add_change(
                 rn, dottalk::table::CHANGE_UPDATE, field_mask, r.field1, r.storeValue);
+            if (je_priority == 0) {
+                // Capacity counts records, so only the first field of a new
+                // record can be refused: nothing of this record is staged.
+                if (error) *error = dottalk::table::TableBuffer::full_message();
+                return false;
+            }
 
             // Write-ahead redo, only under RamJournal. Journal the exact buffered
             // edit with the priority add_change assigned, so history mode keeps
