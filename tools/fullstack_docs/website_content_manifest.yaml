@@ -15,7 +15,7 @@ candidate_feeds:
 generated_at: "2026-12-07"
 spine: simplex_duplex_direction_gates   # S-impl | S-rep | D-man | WO
 site_root: x64base-site/content
-totals: {generated: 8, derived: 41, maintained: 80, maintained_current: 9, reported: 4, static: 20, total: 162, app_routes: 17}
+totals: {generated: 8, derived: 41, maintained: 82, maintained_current: 9, reported: 4, static: 20, total: 164, app_routes: 17}
 publication_check:
   runner: tools/fullstack_docs/website_matrix_check.py
   required_gates:
@@ -241,6 +241,14 @@ classes:
         source: "public sources cited inline; x64 section from include/memo/dtx_format.hpp"
         contract:
           - include/memo/dtx_format.hpp
+      # Added 2026-12-18: public-source history; engine facts from the files the page names.
+      - path: docs/engine/foxpro-sql-history
+        source: "public sources cited inline; x64 section from src/cli/cmd_set_relation.cpp, src/cli/sqlsel_statement.cpp, docs/manuals/user/sqlsel.md, docs/manuals/developer/dev/dev-42-sqlsel-internals.md"
+        contract:
+          - src/cli/cmd_set_relation.cpp
+          - src/cli/sqlsel_statement.cpp
+          - docs/manuals/user/sqlsel.md
+          - docs/manuals/developer/dev/dev-42-sqlsel-internals.md
       - docs/getting-started/installation
       - docs/getting-started/overview
       - docs/getting-started/quickstart
