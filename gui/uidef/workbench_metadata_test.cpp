@@ -1,0 +1,155 @@
+// @dottalk.file v1
+// subsystem: gui
+// layer: test
+// owns: Workbench Metadata page model proof (metadata viewer M3, DQ-0093)
+// project: project.x64base.gui
+// lane: AIF-201
+// owner: member.derald
+// status: candidate
+#include "workbench_metadata.hpp"
+#include "xbase.hpp"
+#include "xbase/dbf_create.hpp"
+#include <fstream>
+#include <iostream>
+#include <stdexcept>
+#include <ctime>
+namespace fs = std::filesystem;
+using namespace dottalk::workbench;
+using xbase::dbf_create::FieldSpec;
+
+namespace {
+void require(bool ok, const std::string& reason) { if (!ok) throw std::runtime_error(reason); }
+
+std::string bytes(const fs::path& p) {
+    std::ifstream in(p, std::ios::binary); return {std::istreambuf_iterator<char>(in), {}};
+}
+
+// One x64 long-name dictionary table, as the harvest snapshot writes it.
+void table(const fs::path& dir, const std::string& name, const std::vector<std::pair<std::string, int>>& cols,
+           const std::vector<std::vector<std::string>>& rows) {
+    std::vector<FieldSpec> fields;
+    for (std::size_t i = 0; i < cols.size(); ++i)
+        fields.push_back({cols[i].first, 'C', static_cast<std::uint32_t>(cols[i].second), 0,
+                          "F" + std::to_string(i + 1)});
+    std::string err;
+    const auto path = (dir / (name + ".dbf")).string();
+    require(xbase::dbf_create::create_dbf(path, fields, xbase::dbf_create::Flavor::X64, err), name + ": " + err);
+    xbase::DbArea a; a.open(path);
+    for (const auto& r : rows) {
+        require(a.appendBlank(), name + " append");
+        for (std::size_t i = 0; i < r.size(); ++i) require(a.set(static_cast<int>(i + 1), r[i]), name + " set");
+        require(a.writeCurrent(), name + " write");
+    }
+}
+
+void build_snapshot(const fs::path& dir) {
+    fs::create_directories(dir);
+    table(dir, "DATA_DICTIONARY_OBJECTS",
+          {{"CATALOG_OBJECT_ID", 24}, {"CATALOG_OBJECT_TYPE", 20}, {"CATALOG_OBJECT_NAME", 40},
+           {"CATALOG_OWNER_NAME", 40}, {"CATALOG_STATUS_CODE", 12}, {"CATALOG_PROFILE_CODE", 12},
+           {"SOURCE_ARTIFACT_ID", 24}},
+          {{"FAM_A", "SCHEMA_FAMILY", "schema.alpha", "schema", "HARVESTED", "HARVEST", "RUN1"},
+           {"FAM_B", "SCHEMA_FAMILY", "schema.beta", "schema", "HARVESTED", "HARVEST", "RUN1"},
+           {"TAB_A1", "CATALOG_TABLE", "STUDENTS", "schema.alpha", "HARVESTED", "ENGINE", "RUN1"},
+           {"TAB_A2", "CATALOG_TABLE", "ENROLL", "schema.alpha", "HARVESTED", "ENGINE", "RUN1"},
+           {"TAB_B1", "CATALOG_TABLE", "STUDENTS", "schema.beta", "HARVESTED", "HEADER", "RUN1"},
+           {"FLD_A1_2", "CATALOG_FIELD", "NAME", "STUDENTS", "HARVESTED", "ENGINE", "RUN1"},
+           {"FLD_A1_1", "CATALOG_FIELD", "SID", "STUDENTS", "HARVESTED", "ENGINE", "RUN1"},
+           {"FLD_B1_1", "CATALOG_FIELD", "ID", "STUDENTS", "HARVESTED", "HEADER", "RUN1"},
+           {"TAG_A1", "CATALOG_TAG", "SID", "STUDENTS", "HARVESTED", "ENGINE", "RUN1"}});
+    table(dir, "DATA_DICTIONARY_OBJECT_ATTRIBUTES",
+          {{"CATALOG_ATTRIBUTE_ID", 24}, {"CATALOG_OBJECT_ID", 24}, {"CATALOG_ATTRIBUTE_NAME", 30},
+           {"CATALOG_ATTRIBUTE_VALUE", 60}, {"EVIDENCE_RECORD_ID", 24}, {"CATALOG_ATTRIBUTE_DETAIL", 40}},
+          {{"AT1", "FAM_A", "category", "testing", "EV1"},
+           {"AT2", "TAB_A1", "rows", "12", "EV1"},
+           {"AT3", "FLD_A1_1", "ordinal", "1", "EV1"}, {"AT4", "FLD_A1_1", "type", "N", "EV1"},
+           {"AT5", "FLD_A1_1", "width", "6", "EV1"}, {"AT6", "FLD_A1_1", "decimals", "0", "EV1"},
+           {"AT7", "FLD_A1_2", "ordinal", "2", "EV1"}, {"AT8", "FLD_A1_2", "type", "C", "EV1"},
+           {"AT9", "FLD_A1_2", "width", "30", "EV1"},
+           {"AT10", "TAG_A1", "on", "SID", "EV1"}, {"AT11", "TAG_A1", "unique", "T", "EV1"},
+           {"AT12", "TAG_A1", "container", "STUDENTS.cdx", "EV1"}, {"AT13", "TAG_A1", "format", "CDX", "EV1"}});
+    table(dir, "DATA_DICTIONARY_RELATION_EDGES",
+          {{"RELATION_EDGE_ID", 24}, {"RELATION_FROM_OBJECT_ID", 24}, {"RELATION_TO_OBJECT_ID", 24},
+           {"RELATION_EDGE_TYPE", 20}, {"EVIDENCE_RECORD_ID", 24}},
+          {{"E1", "FAM_A", "TAB_A1", "HAS_TABLE", "EV1"}, {"E2", "FAM_A", "TAB_A2", "HAS_TABLE", "EV1"},
+           {"E3", "FAM_B", "TAB_B1", "HAS_TABLE", "EV1"},
+           {"E4", "TAB_A1", "FLD_A1_2", "HAS_FIELD", "EV1"}, {"E5", "TAB_A1", "FLD_A1_1", "HAS_FIELD", "EV1"},
+           {"E6", "TAB_B1", "FLD_B1_1", "HAS_FIELD", "EV1"}, {"E7", "TAB_A1", "TAG_A1", "HAS_INDEX_TAG", "EV1"},
+           {"E8", "TAB_A2", "TAB_A1", "REFERENCES", "EV1"}});
+    table(dir, "DATA_DICTIONARY_EVIDENCE_RECORDS",
+          {{"EVIDENCE_RECORD_ID", 24}, {"CATALOG_OBJECT_ID", 24}, {"SOURCE_ARTIFACT_ID", 24},
+           {"EVIDENCE_KIND_CODE", 20}, {"EVIDENCE_CONFIDENCE_CODE", 20}, {"EVIDENCE_DETAIL_TEXT", 60}},
+          {{"EV1", "FAM_A", "RUN1", "SCHEMA_HARVEST", "ENGINE", ""}});
+}
+
+const MetaTable& by(const MetadataModel& m, const std::string& family, const std::string& name) {
+    for (const auto& t : m.tables) if (t.family == family && t.name == name) return t;
+    throw std::runtime_error("no table " + family + "/" + name);
+}
+} // namespace
+
+int main(int argc, char** argv) {
+    // --keep leaves the fixture DATA root for the Workbench GUI smoke
+    // (verify_workbench.py runs --metadata-smoke over it) and prints it.
+    const bool keep = argc > 1 && std::string(argv[1]) == "--keep";
+    try {
+        const auto root = fs::temp_directory_path() / ("wb_metadata_" + std::to_string(::time(nullptr)));
+        const auto data = root / "data";
+        build_snapshot(data / "datadict" / "harvest" / "2026-12-18");
+        build_snapshot(data / "datadict" / "harvest" / "2026-12-17");
+        fs::create_directories(data / "datadict" / "harvest" / "2026-12-19-empty");
+        fs::create_directories(data / "dbf");          // a DATA root the Workbench recognises
+        fs::create_directories(data / "workspaces");
+
+        const auto sources = metadata_sources(data);
+        require(sources.size() == 2, "two snapshots listed, the empty folder and the missing live dictionary are not");
+        require(sources[0].folder.filename() == "2026-12-18" && sources[0].snapshot, "newest snapshot first");
+
+        std::vector<std::pair<fs::path, std::string>> before;
+        for (const auto& e : fs::recursive_directory_iterator(data))
+            if (e.is_regular_file()) before.emplace_back(e.path(), bytes(e.path()));
+
+        const auto m = inspect_metadata(sources[0].folder);
+        require(m.ok(), m.error);
+        require(m.families.size() == 2, "two families");
+        require(m.families[0].name == "schema.alpha" && m.families[0].category == "testing", "family name and category: got " + m.families[0].name + " / " + m.families[0].category + " attrs=" + std::to_string(m.attributes));
+        require(m.families[0].tables.size() == 2 && m.families[1].tables.size() == 1, "tables follow HAS_TABLE edges");
+
+        const auto& a1 = by(m, "schema.alpha", "STUDENTS");
+        const auto& b1 = by(m, "schema.beta", "STUDENTS");
+        require(a1.fields.size() == 2 && b1.fields.size() == 1, "same-named tables in two families stay apart");
+        require(a1.fields[0].name == "SID" && a1.fields[0].type == "N" && a1.fields[0].width == "6",
+                "fields in ordinal order with type and width");
+        require(a1.rows == "12" && a1.profile == "ENGINE", "table attributes and profile");
+        require(a1.tags.size() == 1 && a1.tags[0].on == "SID" && a1.tags[0].unique == "T" && a1.tags[0].format == "CDX",
+                "index tag");
+        require(a1.relations.size() == 1 && a1.relations[0].table == "ENROLL" &&
+                a1.relations[0].direction.find("referenced by") == 0, "parent side of REFERENCES");
+        const auto& a2 = by(m, "schema.alpha", "ENROLL");
+        require(a2.relations.size() == 1 && a2.relations[0].table == "STUDENTS", "child side of REFERENCES");
+        require(m.families[0].evidence.size() == 1 && m.families[0].evidence[0].source == "RUN1" && a1.run == "RUN1",
+                "family evidence and the table's harvest run");
+
+        require(metadata_family_matches(m, "").size() == 2, "empty search keeps every family");
+        require(metadata_family_matches(m, "enr").size() == 1, "search by table name keeps its family");
+        require(metadata_table_matches(m, 0, "enr").size() == 1, "and only the matching table");
+        require(metadata_table_matches(m, 0, "ALPHA").size() == 2, "a family-name match keeps all its tables");
+
+        const auto none = inspect_metadata(data / "datadict" / "harvest" / "2026-12-19-empty");
+        require(!none.ok() && none.error.find("No Data Dictionary tables") == 0, "refuses a folder with no dictionary");
+
+        for (const auto& [p, b] : before) require(bytes(p) == b, "read-only: " + p.string() + " changed");
+        std::size_t files = 0;
+        for (const auto& e : fs::recursive_directory_iterator(data)) files += e.is_regular_file();
+        require(files == before.size(), "read-only: no file created");
+
+        if (keep) std::cout << "metadata_root=" << data.string() << "\n"; else fs::remove_all(root);
+        std::cout << "PASS workbench metadata model: 2 snapshots listed newest first; families, tables, fields, "
+                     "tags and relations follow the graph edges; same-named tables stay apart; search; "
+                     "refusal; read-only (" << before.size() << " files unchanged)\n";
+        return 0;
+    } catch (const std::exception& e) {
+        std::cerr << "FAIL workbench metadata model: " << e.what() << "\n";
+        return 1;
+    }
+}

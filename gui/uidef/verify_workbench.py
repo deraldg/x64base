@@ -78,6 +78,34 @@ def main():
                         if line.startswith('catalog_flow='))
     if 'PASS catalog flow:' not in paths_proof.stdout:
         raise RuntimeError('Exact saved-version native proof missing')
+    # Metadata page (metadata viewer M3, DQ-0093): the model proof, then the
+    # page itself over the same two-family fixture snapshot.
+    meta_proof = subprocess.run([str(binary_dir / ('uidef_metadata_test' + suffix)), '--keep'], check=True, timeout=60,
+                                capture_output=True, text=True)
+    print(meta_proof.stdout, end='', flush=True)
+    if 'PASS workbench metadata model:' not in meta_proof.stdout:
+        raise RuntimeError('Metadata model proof missing')
+    meta_root = next(line.removeprefix('metadata_root=') for line in meta_proof.stdout.splitlines()
+                     if line.startswith('metadata_root='))
+    with tempfile.TemporaryDirectory(prefix='workbench-metadata-') as temp:
+        report_path = Path(temp) / 'metadata.txt'
+        startup = None
+        if os.name == 'nt' and not args.capture:
+            startup = subprocess.STARTUPINFO()
+            startup.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+            startup.wShowWindow = 0
+        subprocess.run([str(workbench), '--data-root', meta_root, '--metadata-smoke', str(report_path)],
+                       check=True, timeout=35, startupinfo=startup)
+        report = report_path.read_text()
+        print(report, end='', flush=True)
+        for want in ('metadata_ok=1\n', 'families=2\n', 'tables=2\n', 'fields=2\n', 'tags=1\n', 'relations=1\n'):
+            if want not in report:
+                raise RuntimeError('Metadata page smoke: expected ' + want.strip())
+        if args.capture:
+            for tab in ('fields', 'indexes', 'relations', 'provenance'):
+                shutil.copyfile(report_path.with_name('metadata-' + tab + '.png'),
+                                args.capture.with_stem(args.capture.stem + '-metadata-' + tab))
+    shutil.rmtree(Path(meta_root).parent, ignore_errors=True)
     with tempfile.TemporaryDirectory(prefix='workbench-proof-') as temp:
         for mode in ('inspect', 'live-session', 'browse', 'edit', 'save', 'image', 'nested-image', 'memo-image', 'export-image', 'store-image', 'navigation', 'paths', 'loadview', 'openload', 'm1', 'catalog-flow', 'm3', 'close-during-read'):
             result = Path(temp) / (mode + '.txt')

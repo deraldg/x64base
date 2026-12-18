@@ -171,6 +171,27 @@ the actual open-table count. Native loading retains its usual path, VDISK and
 error behavior. Materialized bytes alone do not prove every table opened;
 the image notification reports the actual newly opened table handles.
 
+## Metadata
+
+**Metadata** (also View / Metadata) shows the harvested Data Dictionary, read-only
+(metadata viewer M3, DQ-0093). The chooser lists the dated harvest snapshots in
+DATA/datadict/harvest/<date>, newest first, and the live dictionary in
+DATA/datadict; **Choose folder...** reads any other dictionary folder. The page
+reads through the same catalog reader as `DDICT FROM <folder>`, so the two agree.
+
+- **Schema families** and **Tables** follow the dictionary's own edges
+  (HAS_TABLE, HAS_FIELD, HAS_INDEX_TAG, REFERENCES), so a table name used by
+  two families stays two tables.
+- The search box keeps families whose name matches, or that hold a matching
+  table, and lists only the matching tables.
+- **Fields**, **Indexes**, **Relations** (both directions) and **Provenance**
+  (measured rows, detail source, the harvest run and its evidence) describe
+  the selected table. No master-data rows are read.
+- A snapshot is written by `measure_test_schemas.py --engine ... --dictionary-snapshot`.
+
+Proof: `uidef_metadata_test` (model, read-only) and `--metadata-smoke <report>`
+(the page over the test's fixture snapshot), both run by verify_workbench.py.
+
 ## Paths and defaults
 
 **Paths and defaults** displays native slots and directory availability. Select
