@@ -14,6 +14,7 @@
 #include "cli/order_state.hpp"
 #include "cli/order_iterator.hpp"
 #include "cli/expr/value_eval.hpp"
+#include "cli/bulk_source.hpp"   // cli::bulk::RowSource: block reads (columnar lane C0a)
 
 #include <algorithm>
 #include <cctype>
@@ -255,40 +256,70 @@ SelectionResult collect_selected_recnos(xbase::DbArea& area,
     const bool use_raw =
         compiled && dottalk::expr::compiled_predicate_uses_raw(*compiled);
 
+    // One row's test, shared by both walks below: visibility, then the
+    // compiled predicate. False = not selected (an evaluation failure is
+    // counted, not treated as a non-match).
+    auto row_selected = [&](void) -> bool {
+        if (!row_visible(area, spec.deleted_mode)) return false;
+        if (!compiled) return true;
+        bool evaluated = false;
+        bool result = false;
+        std::string err;
+        try {
+            evaluated = dottalk::expr::eval_bool_compiled(*compiled, area, result, &err);
+        } catch (const std::exception& e) {
+            evaluated = false;
+            err = e.what();
+        } catch (...) {
+            evaluated = false;
+        }
+        if (!evaluated) {
+            // Not a non-match: the predicate could not be evaluated on this
+            // row. Counted separately so COUNT can refuse instead of
+            // printing a confident 0 (see SelectionResult::eval_error_rows).
+            if (res.eval_error_rows++ == 0) {
+                res.eval_error = err.empty() ? "the predicate could not be evaluated" : err;
+            }
+            return false;
+        }
+        return result;
+    };
+
+    // Columnar lane C0a (CS-b, 2026-12-18 PT): a whole-table FOR scan in
+    // physical order reads the table in blocks through the bulk layer's one
+    // reader (cli::bulk::RowSource, 4 MiB), the way a plain COUNT already
+    // does, instead of one seek and one read per row. Only when the predicate
+    // runs on the selective-decode view (use_raw: no SET FILTER) -- RowSource
+    // leaves the record buffer fresh and _fd stale, which is exactly the raw
+    // contract. Index order, scopes other than ALL, and full-decode
+    // predicates keep the per-row walk. DOTTALK_BULK=0 forces the per-row
+    // walk, so one build can measure both.
+    const bool physical_order =
+        !use_ordered_snapshot || !orderstate::hasOrder(area);
+    const bool block_walk =
+        use_raw && physical_order && spec.scan_mode == ScanMode::All;
+
+    if (block_walk) {
+        cli::bulk::RowSource rows(area);
+        rows.skip_unreadable(true);   // the per-row walk skipped unreadable rows too
+        while (rows.next()) {
+            if (row_selected()) res.recnos.push_back(rows.recno());
+        }
+        // RowSource::finish() (run by the destructor) leaves the area fully
+        // decoded on the last row visited, as the per-row walk does below.
+        return res;
+    }
+
     for (uint64_t rn : scoped) {
-        if (!area.gotoRec((int32_t)rn)) continue;
+        // C0a: position and read ONCE. gotoRec() already does a full read +
+        // decode, so the old loop read every row twice (and fully decoded it
+        // even on the selective-decode path).
         if (use_raw) {
-            if (!area.readCurrentRaw()) continue;
+            if (!area.gotoRec64Raw(rn)) continue;
         } else {
-            if (!area.readCurrent()) continue;
+            if (!area.gotoRec64(rn)) continue;
         }
-        if (!row_visible(area, spec.deleted_mode)) continue;
-
-        if (compiled) {
-            bool evaluated = false;
-            bool result = false;
-            std::string err;
-            try {
-                evaluated = dottalk::expr::eval_bool_compiled(*compiled, area, result, &err);
-            } catch (const std::exception& e) {
-                evaluated = false;
-                err = e.what();
-            } catch (...) {
-                evaluated = false;
-            }
-            if (!evaluated) {
-                // Not a non-match: the predicate could not be evaluated on this
-                // row. Counted separately so COUNT can refuse instead of
-                // printing a confident 0 (see SelectionResult::eval_error_rows).
-                if (res.eval_error_rows++ == 0) {
-                    res.eval_error = err.empty() ? "the predicate could not be evaluated" : err;
-                }
-                continue;
-            }
-            if (!result) continue;
-        }
-
-        res.recnos.push_back(rn);
+        if (row_selected()) res.recnos.push_back(rn);
     }
 
     // The raw fast path leaves the area's decoded-field cache (_fd) stale at the

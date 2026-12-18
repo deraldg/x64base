@@ -325,7 +325,8 @@ enum class RegressionValidator {
     WriteForRefuseV1,    // 2026-12-15 DELETE/RECALL/REPLACE refuse a FOR they cannot use
     OdbcClientV1,        // 2026-12-16 ODBC SCHEMA / ODBC IMPORT / FORMAT ODBC wiring, no driver
     CmdHelpRootsV1,      // 2026-12-16 CMDHELP BUILD harvests every source folder, refuses a missing one
-    DdlPrimaryKeyV1      // 2026-12-17 schema "primary_key" stamped by DDL CREATE (XWP row identity)
+    DdlPrimaryKeyV1,     // 2026-12-17 schema "primary_key" stamped by DDL CREATE (XWP row identity)
+    ScanBlockReadV1      // 2026-12-18 FOR scans read in blocks (columnar lane C0a), same rowset
 };
 
 struct RegressionSpec {
@@ -449,7 +450,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 192> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 193> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -2180,6 +2181,15 @@ constexpr std::array<RegressionSpec, 192> kRegressionSpecs{{
         false,
         RegressionValidator::CountEvalRefuseV1,
         true    // COUNT's number and refusals are cli::cmdout lines
+    },
+    {
+        "SCAN_BLOCK_READ",
+        "scan_block_read_regression.dts",
+        "FOR SCANS READ THE TABLE IN BLOCKS AND SELECT THE SAME ROWS (columnar lane C0a, 2026-12-18 PT, owner go on ruling CS-b). cli::scan::collect_selected_recnos -- the selector behind COUNT FOR, DELETE FOR, RECALL FOR and the SQL FOR paths -- positioned on every row with gotoRec(), which is a seek, a read and a FULL decode, then read the row a second time for the selective-decode predicate. A whole-table physical-order scan now reads in 4 MiB blocks through cli::bulk::RowSource, the reader a plain COUNT already uses; index order, scopes other than ALL and SET FILTER keep the per-row walk, which now reads each row once. Linux cloud, 1M rows, COUNT FOR C > 50: 1.49 s -> 0.45 s (DOTTALK_BULK=0 per-row walk 0.98 s). This spec is the NON-REGRESSION GUARD: ScanBlockReadV1 grades eight exact blocks, S1/S2 block-walk counts, S3/S7 DELETE FOR and RECALL FOR driven by a block-walk selection, S4 SET DELETED ON on the block walk, S5 SET FILTER and S6 index order (both per-row), S8 the cursor COUNT restores. The old build, this build and this build under DOTTALK_BULK=0 print the same transcript (measured, Linux). Disposable SANDBOX SBRFIX erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::ScanBlockReadV1,
+        true    // COUNT/DELETE/RECALL lines are cli::cmdout lines
     },
     {
         "WRITE_FOR_REFUSE",
@@ -7719,6 +7729,37 @@ bool validate_count_eval_refuse(const std::string& transcript)
     return true;
 }
 
+// SCAN_BLOCK_READ (2026-12-18 PT, columnar lane C0a): FOR scans read in
+// blocks and still select exactly the rows the per-row walk selected.
+bool validate_scan_block_read(const std::string& transcript)
+{
+    const char* L = "SCAN_BLOCK_READ";
+    static constexpr std::array<const char*, 1> s1{{"6"}};
+    static constexpr std::array<const char*, 1> s2{{"3"}};
+    static constexpr std::array<const char*, 3> s3{{
+        "2 deleted", "Deleted visibility: SHOW (OFF)", "2"}};
+    static constexpr std::array<const char*, 3> s4{{
+        "Deleted visibility: HIDE (ON)", "10", "Deleted visibility: SHOW (OFF)"}};
+    static constexpr std::array<const char*, 3> s5{{
+        "SET FILTER: TO G = \"B\"", "4", "SET FILTER: cleared."}};
+    static constexpr std::array<const char*, 1> s6{{"6"}};
+    static constexpr std::array<const char*, 2> s7{{"1 recalled", "1"}};
+    static constexpr std::array<const char*, 2> s8{{"0", "3"}};
+    if (!require_exact_transcript_block(transcript, L, "SBR-S1", s1) ||
+        !require_exact_transcript_block(transcript, L, "SBR-S2", s2) ||
+        !require_exact_transcript_block(transcript, L, "SBR-S3", s3) ||
+        !require_exact_transcript_block(transcript, L, "SBR-S4", s4) ||
+        !require_exact_transcript_block(transcript, L, "SBR-S5", s5) ||
+        !require_exact_transcript_block(transcript, L, "SBR-S6", s6) ||
+        !require_exact_transcript_block(transcript, L, "SBR-S7", s7) ||
+        !require_exact_transcript_block(transcript, L, "SBR-S8", s8)) {
+        return false;
+    }
+    std::cout << "SCAN_BLOCK_READ: PASS -- 8/8 blocks: block-walk counts, DELETE/RECALL FOR,\n"
+                 "  SET DELETED, SET FILTER and index order select the same rows.\n";
+    return true;
+}
+
 // WRITE_FOR_REFUSE (2026-12-15 PT): DELETE/RECALL/REPLACE refuse a FOR they
 // cannot use, before any row changes.
 bool validate_write_for_refuse(const RegressionSpec& spec, const std::string& transcript)
@@ -11993,6 +12034,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_for_dollar_list(spec, transcript);
         case RegressionValidator::CountEvalRefuseV1:
             return validate_count_eval_refuse(transcript);
+        case RegressionValidator::ScanBlockReadV1:
+            return validate_scan_block_read(transcript);
         case RegressionValidator::WriteForRefuseV1:
             return validate_write_for_refuse(spec, transcript);
         case RegressionValidator::OdbcClientV1:
