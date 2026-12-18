@@ -1589,10 +1589,41 @@ using sqlsel::table_has_staged_changes;
 using sqlsel::staged_recnos;
 using sqlsel::overlay_staged_rows;
 
+// MEMORY BUDGET B1 (DQ-0089, owner ruling M-f 2026-12-17 PT): UPDATE and
+// DELETE used to materialize EVERY row of the table and only then apply
+// WHERE -- measured on Linux, a 1,000,000-row table took 1.56 GB to change
+// nothing. A DmlRowFilter decides WHERE while the rows are read, so only the
+// rows the statement can touch are kept. The caller's verdict is unchanged:
+// - a row whose record has staged changes is kept UNDECIDED, because the
+//   overlay (overlay_staged_rows) rewrites its values after the read, and
+//   the caller evaluates it after the overlay exactly as before;
+// - a row whose WHERE errors is kept UNDECIDED and reading STOPS there: the
+//   caller re-evaluates it, reports the same error, and never looks at a
+//   later row (it breaks at the first error), so nothing it used is lost;
+// - a TRUE row is recorded in `decided`, so WHERE runs once per row, as it
+//   did before.
+struct DmlRowFilter {
+    const dottalk::expr::Expr* where = nullptr;
+    std::vector<std::uint64_t> staged;             // sorted recnos the overlay may rewrite
+    std::unordered_set<std::uint64_t> decided;     // recnos whose WHERE was already TRUE
+    dottalk::exprglue::TupleViewContext ctx;
+    bool stopped = false;
+
+    bool keep(const dottalk::TupleRow& row, std::uint64_t recno) {
+        if (std::binary_search(staged.begin(), staged.end(), recno)) return true;
+        const PredicateVerdict verdict = evaluate_tuple_predicate(where, row, ctx);
+        if (verdict.state == PredicateState::Error) { stopped = true; return true; }
+        if (verdict.state != PredicateState::True) return false;
+        decided.insert(recno);
+        return true;
+    }
+};
+
 bool materialize_join_source(QueryExecution& execution, const TableRef& table,
                              const std::vector<dottalk::TupleColumn>& columns,
                              std::vector<dottalk::TupleRow>& rows,
-                             std::string& error) {
+                             std::string& error,
+                             DmlRowFilter* filter = nullptr) {
     (void)error;
     const std::uint64_t count = static_cast<std::uint64_t>(table.area->recCount());
     // READ-PATH: one focus for the whole scan (nothing else runs inside it),
@@ -1610,7 +1641,9 @@ bool materialize_join_source(QueryExecution& execution, const TableRef& table,
         row.cell_kinds = kinds_from_nulls(nulls, row.values.size());   // AIF-169 P3a
         row.fragments.push_back({-1, recno, dottalk::TupleSourceKind::DBF,
                                  false, "SQLSEL:" + table.alias});
+        if (filter && !filter->keep(row, recno)) continue;
         rows.push_back(std::move(row));
+        if (filter && filter->stopped) break;
     }
     // WM-5 (D3): every reader that materializes a table -- DML sources,
     // multi-join chains, and a SELECT over a table this transaction has
@@ -2307,11 +2340,12 @@ bool materialize_where_source(QueryExecution& execution, const TableRef& table,
                               const std::vector<dottalk::TupleColumn>& columns,
                               const dottalk::expr::Expr* where,
                               std::vector<dottalk::TupleRow>& rows,
-                              std::string& error, WhereSeek& seek) {
+                              std::string& error, WhereSeek& seek,
+                              DmlRowFilter* filter = nullptr) {
     seek = WhereSeek{};
     if (!plan_where_seek(execution, table, where, seek)) {
         seek = WhereSeek{};
-        return materialize_join_source(execution, table, columns, rows, error);
+        return materialize_join_source(execution, table, columns, rows, error, filter);
     }
     std::vector<std::uint64_t> recnos = seek.recnos;
     const std::vector<std::uint64_t> staged = staged_recnos(table.area);
@@ -2332,7 +2366,9 @@ bool materialize_where_source(QueryExecution& execution, const TableRef& table,
         row.cell_kinds = kinds_from_nulls(nulls, row.values.size());
         row.fragments.push_back({-1, recno, dottalk::TupleSourceKind::DBF,
                                  false, "SQLSEL:" + table.alias});
+        if (filter && !filter->keep(row, recno)) continue;
         rows.push_back(std::move(row));
+        if (filter && filter->stopped) break;
     }
     overlay_staged_rows(execution, table, columns, rows);
     return true;
@@ -12198,7 +12234,8 @@ void refuse_staged_statement(const char* verb, bool implicit_scope, bool undone,
 bool materialize_dml_source(const TableRef& table,
                             const dottalk::expr::Expr* where,
                             std::vector<dottalk::TupleRow>& rows,
-                            std::string& error) {
+                            std::string& error,
+                            DmlRowFilter& filter) {
     const auto columns = join_source_columns(table);
     auto execution = dml_execution();
     // WM-5: materialize_join_source now folds this transaction's staged rows
@@ -12206,8 +12243,13 @@ bool materialize_dml_source(const TableRef& table,
     // INDEX-DRIVEN WHERE (2026-12-11): a seekable WHERE reads only the tag's
     // candidates and this transaction's staged records; the caller's full
     // WHERE still decides every row.
+    // B1: WHERE is decided while reading (DmlRowFilter, above).
+    filter.where = where;
+    filter.staged = staged_recnos(table.area);
+    std::sort(filter.staged.begin(), filter.staged.end());
     WhereSeek seek;
-    const bool ok = materialize_where_source(execution, table, columns, where, rows, error, seek);
+    const bool ok = materialize_where_source(execution, table, columns, where, rows, error, seek,
+                                             &filter);
     report_where_seek(execution, seek);
     return ok;
 }
@@ -12583,7 +12625,8 @@ bool execute_update_statement(const std::string& statement) {
     }
     const auto restore = dml_restore_cursors();
     std::vector<dottalk::TupleRow> rows;
-    if (!materialize_dml_source(table, predicate.program.get(), rows, error)) {
+    DmlRowFilter filter;   // B1: rows the WHERE cannot match are never kept
+    if (!materialize_dml_source(table, predicate.program.get(), rows, error, filter)) {
         if (implicit_scope) rollback_sql_transaction(error.c_str());
         dml_error(error_code) << "SQLSEL: UPDATE refused -- " << error << ".\n";
         return true;
@@ -12591,7 +12634,10 @@ bool execute_update_statement(const std::string& statement) {
     dottalk::exprglue::TupleViewContext dml_view_ctx;   // PERF-1a
     std::vector<PendingDmlRow> changes;
     for (const auto& row : rows) {
-        const auto verdict = evaluate_tuple_predicate(predicate.program.get(), row, dml_view_ctx);
+        const std::uint64_t row_recno = row.fragments.empty() ? 0 : row.fragments.front().recno;
+        const auto verdict = filter.decided.count(row_recno) != 0
+            ? PredicateVerdict{PredicateState::True, {}}
+            : evaluate_tuple_predicate(predicate.program.get(), row, dml_view_ctx);
         if (verdict.state == PredicateState::Error) {
             error = verdict.error;
             error_code = DiagnosticCode::Evaluation;
@@ -12673,7 +12719,8 @@ bool execute_delete_statement(const std::string& statement) {
     }
     const auto restore = dml_restore_cursors();
     std::vector<dottalk::TupleRow> rows;
-    if (!materialize_dml_source(table, predicate.program.get(), rows, error)) {
+    DmlRowFilter filter;   // B1: rows the WHERE cannot match are never kept
+    if (!materialize_dml_source(table, predicate.program.get(), rows, error, filter)) {
         if (implicit_scope) rollback_sql_transaction(error.c_str());
         dml_error(error_code) << "SQLSEL: DELETE refused -- " << error << ".\n";
         return true;
@@ -12681,7 +12728,10 @@ bool execute_delete_statement(const std::string& statement) {
     dottalk::exprglue::TupleViewContext dml_view_ctx;   // PERF-1a
     std::vector<PendingDmlRow> changes;
     for (const auto& row : rows) {
-        const auto verdict = evaluate_tuple_predicate(predicate.program.get(), row, dml_view_ctx);
+        const std::uint64_t row_recno = row.fragments.empty() ? 0 : row.fragments.front().recno;
+        const auto verdict = filter.decided.count(row_recno) != 0
+            ? PredicateVerdict{PredicateState::True, {}}
+            : evaluate_tuple_predicate(predicate.program.get(), row, dml_view_ctx);
         if (verdict.state == PredicateState::Error) {
             error = verdict.error;
             error_code = DiagnosticCode::Evaluation;
