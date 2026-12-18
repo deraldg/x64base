@@ -1,0 +1,236 @@
+#!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: fullstack_docs
+# layer: generator
+# owns: the dated x64 data-dictionary snapshot of the schema harvest
+#       (dottalkpp/data/datadict/harvest/<date>/DATA_DICTIONARY_*.dbf), metadata viewer M2b
+# project: project.x64base.runtime
+# lane: self_describing_objects
+# owner: member.derald
+# status: experimental
+# entry: python tools/fullstack_docs/measure_test_schemas.py --data-root <data> --write --engine <dottalkpp> --dictionary-snapshot
+# invoked_by: tools/fullstack_docs/measure_test_schemas.py
+"""Write the schema harvest as a dated snapshot of the x64 long-name data dictionary.
+
+Metadata viewer M2b (DQ-0103). Owner rulings 2026-12-17/18 PT: the harvest lands in
+the x64 long-name DATA_DICTIONARY_* layout ("x64 long-name"), and each run builds its
+own dated folder ("New dated snapshot folder"); the live dictionary in
+dottalkpp/data/datadict, its DD096 rows and its git-tracked files are never touched.
+
+DOGFOOD, NOT A SIDE WRITER. Nothing here writes a DBF. The six table LAYOUTS are read
+from the live DATA_DICTIONARY_* tables through the engine (DESCRIBE DATABASE datadict
+AS JSON) and turned into schema_json_v1 files; the ROWS are written as CSV; the engine
+loads them with its own writer:
+
+    DDL CREATE DBF X64 <snapshot>/<T>.dbf FROM <T>.schema.json EMIT SIDECARS SEED CSV <T>.csv
+
+THE GRAPH. The x64 dictionary is a general object graph, so metadata needs no new tables:
+    objects     SCHEMA_FAMILY, TABLE, FIELD, INDEX_TAG
+    attributes  per object: category, kind, rows, where, flavor, primary key, ordinal,
+                type, width, decimals, tag field, unique, container, LMDB present
+    edges       HAS_TABLE, HAS_FIELD, HAS_INDEX_TAG, TAG_ON_FIELD, REFERENCES
+    evidence    one row per family: where its detail came from
+    runs        one row per harvest
+    gates       one row: the engine-vs-dbfread.py cross-check
+IDs follow the house form (OBJ_/ATTR_/EDGE_/EVID_ + 20 hex), hashed from the family,
+table and name, so the same object has the same ID in every snapshot (M4 diffs on it).
+A value longer than its column is cut and counted, never silently.
+"""
+from __future__ import annotations
+
+import csv
+import datetime as _dt
+import hashlib
+import json
+import subprocess
+import tempfile
+from pathlib import Path
+
+TABLES = ("DATA_DICTIONARY_RUNS", "DATA_DICTIONARY_OBJECTS", "DATA_DICTIONARY_OBJECT_ATTRIBUTES",
+          "DATA_DICTIONARY_RELATION_EDGES", "DATA_DICTIONARY_EVIDENCE_RECORDS",
+          "DATA_DICTIONARY_GATE_RECORDS")
+LIVE_DIR = "datadict"
+SNAPSHOT_ROOT = "datadict/harvest"
+
+
+def hid(prefix: str, *parts: str) -> str:
+    return prefix + hashlib.sha1("|".join(parts).encode("utf-8")).hexdigest()[:20].upper()
+
+
+def layouts_from(tables: dict[str, dict]) -> dict[str, list[dict]]:
+    """TABLE -> schema_json_v1 fields, from DESCRIBE DATABASE of the live dictionary."""
+    out, missing = {}, []
+    for t in TABLES:
+        d = tables.get(t)
+        if not d or not d.get("fields"):
+            missing.append(t)
+            continue
+        fields = []
+        for f in d["fields"]:
+            ty = str(f.get("type", "C"))
+            fd = {"name": str(f["name"]), "type": ty}
+            if ty not in ("M", "D", "L", "T"):
+                fd["length"] = int(f.get("length") or 1)
+            if ty in ("N", "F"):
+                fd["decimals"] = int(f.get("decimals") or 0)
+            fields.append(fd)
+        out[t] = fields
+    if missing:
+        raise ValueError(f"dictionary snapshot: the live {LIVE_DIR} folder has no layout for {', '.join(missing)} "
+                         "(DESCRIBE DATABASE did not list it)")
+    return out
+
+
+class Graph:
+    def __init__(self, run_id: str, layouts: dict[str, list[dict]]):
+        self.run_id, self.layouts = run_id, layouts
+        self.rows: dict[str, list[dict]] = {t: [] for t in TABLES}
+        self.cut = 0
+        self._seen: set[str] = set()
+
+    def add(self, table: str, **vals) -> None:
+        widths = {f["name"]: f.get("length") for f in self.layouts[table]}
+        row = {}
+        for name in widths:
+            v = vals.get(name, "")
+            v = "" if v is None else str(v)
+            w = widths[name]
+            if w and len(v) > w:
+                v, self.cut = v[:w], self.cut + 1
+            row[name] = v
+        self.rows[table].append(row)
+
+    def obj(self, oid: str, kind: str, name: str, owner: str, profile: str) -> None:
+        if oid in self._seen:
+            return
+        self._seen.add(oid)
+        self.add("DATA_DICTIONARY_OBJECTS", CATALOG_OBJECT_ID=oid, CATALOG_OBJECT_TYPE=kind,
+                 CATALOG_OBJECT_NAME=name, CATALOG_OWNER_NAME=owner, CATALOG_STATUS_CODE="HARVESTED",
+                 CATALOG_PROFILE_CODE=profile, SOURCE_ARTIFACT_ID=self.run_id)
+
+    def attr(self, oid: str, name: str, value, evid: str) -> None:
+        if value is None or value == "" or value == []:
+            return
+        if isinstance(value, bool):
+            value = "T" if value else "F"
+        elif isinstance(value, (list, tuple)):
+            value = ",".join(str(x) for x in value)
+        self.add("DATA_DICTIONARY_OBJECT_ATTRIBUTES", CATALOG_ATTRIBUTE_ID=hid("ATTR_", oid, name),
+                 CATALOG_OBJECT_ID=oid, CATALOG_ATTRIBUTE_NAME=name, CATALOG_ATTRIBUTE_VALUE=value,
+                 EVIDENCE_RECORD_ID=evid)
+
+    def edge(self, a: str, b: str, kind: str, evid: str) -> None:
+        self.add("DATA_DICTIONARY_RELATION_EDGES", RELATION_EDGE_ID=hid("EDGE_", a, kind, b),
+                 RELATION_FROM_OBJECT_ID=a, RELATION_TO_OBJECT_ID=b, RELATION_EDGE_TYPE=kind,
+                 EVIDENCE_RECORD_ID=evid)
+
+
+def build_graph(catalog: dict, layouts: dict[str, list[dict]], run_id: str,
+                cross_check_differences: int | None) -> Graph:
+    g = Graph(run_id, layouts)
+    g.add("DATA_DICTIONARY_RUNS", RUN_RECORD_ID=run_id, RUN_KIND_CODE="METADATA_HARVEST",
+          RUN_STATUS_CODE="HARVESTED", RUN_PROFILE_CODE="ENGINE")
+    gate = ("NOT_RUN" if cross_check_differences is None
+            else "PASS" if cross_check_differences == 0 else f"REVIEW_{cross_check_differences}_DIFFERENCES")
+    g.add("DATA_DICTIONARY_GATE_RECORDS", GATE_RECORD_ID=hid("GATE_", run_id, "cross_check"),
+          RUN_RECORD_ID=run_id, GATE_NAME="engine_vs_dbfread_cross_check", GATE_STATUS_CODE=gate)
+    for fam in catalog.get("families") or []:
+        fid = str(fam["id"])
+        fo = hid("OBJ_", fid)
+        mf0 = fam.get("measured_from") or {}
+        fb0 = ("sqlite" if "sqlite" in mf0 else "zip_header" if "zip_dbf" in mf0
+               else "ddl_json" if "repo_ddl_glob" in mf0 else "header")
+        sources = sorted({str(t.get("detail_source") or fb0) for t in fam.get("tables") or []}) or ["none"]
+        evid = hid("EVID_", run_id, fid)
+        g.add("DATA_DICTIONARY_EVIDENCE_RECORDS", EVIDENCE_RECORD_ID=evid, CATALOG_OBJECT_ID=fo,
+              SOURCE_ARTIFACT_ID=run_id, EVIDENCE_KIND_CODE="SCHEMA_HARVEST",
+              EVIDENCE_CONFIDENCE_CODE="+".join(s.upper() for s in sources))
+        g.obj(fo, "SCHEMA_FAMILY", fid, str(fam.get("kind", "")), "HARVEST")
+        g.attr(fo, "category", fam.get("category"), evid)
+        g.attr(fo, "family_name", fam.get("name"), evid)
+        g.attr(fo, "lives", fam.get("lives"), evid)
+        g.attr(fo, "licence", fam.get("licence"), evid)
+        g.attr(fo, "measured_from", json.dumps(fam.get("measured_from") or {}, sort_keys=True), evid)
+        mf = fam.get("measured_from") or {}
+        fallback = ("SQLITE" if "sqlite" in mf else "ZIP_HEADER" if "zip_dbf" in mf
+                    else "DDL_JSON" if "repo_ddl_glob" in mf else "HEADER")
+        names = {str(t.get("name", "")).upper(): hid("OBJ_", fid, str(t.get("name", "")).upper())
+                 for t in fam.get("tables") or []}
+        for t in fam.get("tables") or []:
+            tname = str(t.get("name", ""))
+            to = names[tname.upper()]
+            prof = str(t.get("detail_source") or fallback).upper()
+            g.obj(to, "TABLE", tname, fid, prof)
+            g.edge(fo, to, "HAS_TABLE", evid)
+            for k in ("kind", "rows", "where", "flavor", "primary_key", "note"):
+                g.attr(to, k, t.get(k), evid)
+            fobj = {}
+            for i, f in enumerate(t.get("fields") or [], 1):
+                fname = str(f[0])
+                xo = hid("OBJ_", fid, tname.upper(), "FIELD", fname.upper())
+                fobj[fname.upper()] = xo
+                g.obj(xo, "FIELD", fname, tname, prof)
+                g.edge(to, xo, "HAS_FIELD", evid)
+                g.attr(xo, "ordinal", i, evid)
+                g.attr(xo, "type", f[1], evid)
+                g.attr(xo, "width", f[2], evid)
+                g.attr(xo, "decimals", f[3] if len(f) > 3 else 0, evid)
+            for ix in t.get("indexes") or []:
+                iname = str(ix.get("name", ""))
+                io = hid("OBJ_", fid, tname.upper(), "TAG", iname.upper(), str(ix.get("container", "")))
+                g.obj(io, "INDEX_TAG", iname, tname, prof)
+                g.edge(to, io, "HAS_INDEX_TAG", evid)
+                on = ix.get("on")
+                g.attr(io, "on", on, evid)
+                g.attr(io, "unique", bool(ix.get("unique")), evid)
+                for k in ("container", "format"):
+                    g.attr(io, k, ix.get(k), evid)
+                if "lmdb" in ix:
+                    g.attr(io, "lmdb", bool(ix["lmdb"]), evid)
+                for col in ([on] if isinstance(on, str) else list(on or [])):
+                    if str(col).upper() in fobj:
+                        g.edge(io, fobj[str(col).upper()], "TAG_ON_FIELD", evid)
+            for r in t.get("relations") or []:
+                parent = str(r.get("parent", "")).upper()
+                child = str(r.get("child", "") or tname).upper()
+                if parent in names and child in names:
+                    g.edge(names[child], names[parent], "REFERENCES", evid)
+    return g
+
+
+def write(catalog: dict, engine, data: Path, cross_check_differences: int | None,
+          when: _dt.datetime | None = None, replace: bool = False) -> dict:
+    """Build the dated snapshot through the engine. Returns a summary dict."""
+    when = when or _dt.datetime.now()
+    run_id = "HARVEST_" + when.strftime("%Y%m%d_%H%M%S")
+    # Absolute on purpose: DDL CREATE DBF puts a RELATIVE output under TMP.
+    snap = (data / SNAPSHOT_ROOT / when.strftime("%Y-%m-%d")).resolve()
+    if snap.exists() and any(snap.iterdir()) and not replace:
+        raise ValueError(f"dictionary snapshot: {snap} already exists (pass --replace-snapshot to rebuild it)")
+    layouts = layouts_from(engine.database(LIVE_DIR))
+    g = build_graph(catalog, layouts, run_id, cross_check_differences)
+    snap.mkdir(parents=True, exist_ok=True)
+    lines = []
+    with tempfile.TemporaryDirectory() as tmp:
+        tmpd = Path(tmp)
+        for t in TABLES:
+            schema = {"version": "1.0", "name": t, "table": t, "encoding": "UTF-8", "date_policy": "ISO",
+                      "null_policy": "EMPTY_AS_EMPTY", "logical_policy": "TF", "fields": layouts[t]}
+            (tmpd / f"{t}.schema.json").write_text(json.dumps(schema, indent=1), encoding="utf-8")
+            with (tmpd / f"{t}.csv").open("w", encoding="utf-8", newline="") as fh:
+                w = csv.DictWriter(fh, fieldnames=[f["name"] for f in layouts[t]], lineterminator="\n")
+                w.writeheader()
+                w.writerows(g.rows[t])
+            over = " OVERWRITE" if replace else ""
+            lines.append(f"DDL CREATE DBF X64 {(snap / (t + '.dbf')).as_posix()} FROM "
+                         f"{(tmpd / (t + '.schema.json')).as_posix()}{over} EMIT SIDECARS SEED CSV "
+                         f"{(tmpd / (t + '.csv')).as_posix()}")
+        script = tmpd / "dictionary_snapshot.dts"
+        script.write_text("\n".join(lines) + "\n", encoding="ascii")
+        r = subprocess.run([str(engine.exe), "--script", str(script)], cwd=str(data), capture_output=True,
+                           text=True, encoding="utf-8", errors="replace", timeout=1800)
+    ok = r.stdout.count("DDL CREATE DBF: OK")
+    if ok != len(TABLES):
+        tail = "\n".join(ln for ln in r.stdout.splitlines() if "DDL" in ln or "ERROR" in ln.upper())[-1500:]
+        raise ValueError(f"dictionary snapshot: {ok} of {len(TABLES)} tables created in {snap}:\n{tail}")
+    return {"folder": snap, "run_id": run_id, "rows": {t: len(g.rows[t]) for t in TABLES}, "cut": g.cut}

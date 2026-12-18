@@ -1,0 +1,118 @@
+#!/usr/bin/env python3
+"""Tests for dictionary_snapshot.py (metadata viewer M2b, DQ-0103, 2026-12-18 PT).
+
+No engine: the layouts are what DESCRIBE DATABASE datadict AS JSON reports for the
+six live DATA_DICTIONARY_* tables (measured on Grimwood 2026-12-17 PT).
+"""
+from __future__ import annotations
+
+import sys
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent))
+
+import dictionary_snapshot as D  # noqa: E402
+
+
+def f(name, ty, n=0, dec=0):
+    return {"name": name, "type": ty, "length": n, "decimals": dec}
+
+
+LIVE = {
+    "DATA_DICTIONARY_RUNS": {"fields": [f("RUN_RECORD_ID", "C", 64), f("RUN_KIND_CODE", "C", 64),
+                                        f("RUN_STATUS_CODE", "C", 64), f("RUN_PROFILE_CODE", "C", 32),
+                                        f("RUN_DETAIL_TEXT", "M", 8)]},
+    "DATA_DICTIONARY_OBJECTS": {"fields": [f("CATALOG_OBJECT_ID", "C", 32), f("CATALOG_OBJECT_TYPE", "C", 64),
+                                           f("CATALOG_OBJECT_NAME", "C", 128), f("CATALOG_OWNER_NAME", "C", 128),
+                                           f("CATALOG_STATUS_CODE", "C", 64), f("CATALOG_PROFILE_CODE", "C", 32),
+                                           f("SOURCE_ARTIFACT_ID", "C", 64)]},
+    "DATA_DICTIONARY_OBJECT_ATTRIBUTES": {"fields": [f("CATALOG_ATTRIBUTE_ID", "C", 32), f("CATALOG_OBJECT_ID", "C", 32),
+                                                     f("CATALOG_ATTRIBUTE_NAME", "C", 128),
+                                                     f("CATALOG_ATTRIBUTE_VALUE", "C", 254),
+                                                     f("CATALOG_ATTRIBUTE_DETAIL", "M", 8),
+                                                     f("EVIDENCE_RECORD_ID", "C", 64)]},
+    "DATA_DICTIONARY_RELATION_EDGES": {"fields": [f("RELATION_EDGE_ID", "C", 32), f("RELATION_FROM_OBJECT_ID", "C", 32),
+                                                  f("RELATION_TO_OBJECT_ID", "C", 32), f("RELATION_EDGE_TYPE", "C", 64),
+                                                  f("EVIDENCE_RECORD_ID", "C", 64)]},
+    "DATA_DICTIONARY_EVIDENCE_RECORDS": {"fields": [f("EVIDENCE_RECORD_ID", "C", 64), f("CATALOG_OBJECT_ID", "C", 32),
+                                                    f("SOURCE_ARTIFACT_ID", "C", 64), f("EVIDENCE_KIND_CODE", "C", 64),
+                                                    f("EVIDENCE_CONFIDENCE_CODE", "C", 32),
+                                                    f("EVIDENCE_DETAIL_TEXT", "M", 8)]},
+    "DATA_DICTIONARY_GATE_RECORDS": {"fields": [f("GATE_RECORD_ID", "C", 64), f("RUN_RECORD_ID", "C", 64),
+                                                f("GATE_NAME", "C", 128), f("GATE_STATUS_CODE", "C", 64),
+                                                f("GATE_DETAIL_TEXT", "M", 8)]},
+}
+
+CATALOG = {"families": [{
+    "id": "schema.demo", "kind": "schema", "category": "sample", "name": "Demo", "measured_from": {"dbf_dir": "d"},
+    "tables": [
+        {"name": "PARENT", "rows": 2, "detail_source": "engine",
+         "fields": [["ID", "N", 6, 0], ["AMT", "N", 8, 2]],
+         "indexes": [{"name": "ID", "on": "ID", "unique": True, "container": "PARENT.cdx", "format": "CDX",
+                      "lmdb": False}],
+         "relations": []},
+        {"name": "CHILD", "rows": 1, "detail_source": "engine",
+         "fields": [["PID", "N", 6, 0], ["NOTE", "C", 300, 0]], "indexes": [],
+         "relations": [{"parent": "PARENT", "child": "CHILD", "on": [["ID", "PID"]]}]},
+    ]}]}
+
+
+class Layouts(unittest.TestCase):
+    def test_layouts_come_from_the_live_tables(self):
+        lay = D.layouts_from(LIVE)
+        self.assertEqual(lay["DATA_DICTIONARY_OBJECTS"][0], {"name": "CATALOG_OBJECT_ID", "type": "C", "length": 32})
+        self.assertEqual(lay["DATA_DICTIONARY_RUNS"][-1], {"name": "RUN_DETAIL_TEXT", "type": "M"})
+
+    def test_a_missing_live_table_is_refused_by_name(self):
+        live = dict(LIVE)
+        del live["DATA_DICTIONARY_OBJECT_ATTRIBUTES"]
+        with self.assertRaisesRegex(ValueError, "DATA_DICTIONARY_OBJECT_ATTRIBUTES"):
+            D.layouts_from(live)
+
+
+class GraphRows(unittest.TestCase):
+    def setUp(self):
+        self.g = D.build_graph(CATALOG, D.layouts_from(LIVE), "HARVEST_20261218_093000", 0)
+
+    def kinds(self, table, col):
+        return sorted(r[col] for r in self.g.rows[table])
+
+    def test_objects_per_family_table_field_and_tag(self):
+        self.assertEqual(self.kinds("DATA_DICTIONARY_OBJECTS", "CATALOG_OBJECT_TYPE"),
+                         ["FIELD"] * 4 + ["INDEX_TAG", "SCHEMA_FAMILY"] + ["TABLE"] * 2)
+
+    def test_edges_include_tag_on_field_and_references(self):
+        self.assertEqual(self.kinds("DATA_DICTIONARY_RELATION_EDGES", "RELATION_EDGE_TYPE"),
+                         ["HAS_FIELD"] * 4 + ["HAS_INDEX_TAG"] + ["HAS_TABLE"] * 2 + ["REFERENCES", "TAG_ON_FIELD"])
+
+    def test_decimals_and_unique_are_attributes(self):
+        at = {(r["CATALOG_OBJECT_ID"], r["CATALOG_ATTRIBUTE_NAME"]): r["CATALOG_ATTRIBUTE_VALUE"]
+              for r in self.g.rows["DATA_DICTIONARY_OBJECT_ATTRIBUTES"]}
+        amt = D.hid("OBJ_", "schema.demo", "PARENT", "FIELD", "AMT")
+        self.assertEqual(at[(amt, "decimals")], "2")
+        tag = D.hid("OBJ_", "schema.demo", "PARENT", "TAG", "ID", "PARENT.cdx")
+        self.assertEqual(at[(tag, "unique")], "T")
+
+    def test_ids_are_stable_and_fit_their_columns(self):
+        again = D.build_graph(CATALOG, D.layouts_from(LIVE), "HARVEST_20261219_080000", 0)
+        self.assertEqual([r["CATALOG_OBJECT_ID"] for r in self.g.rows["DATA_DICTIONARY_OBJECTS"]],
+                         [r["CATALOG_OBJECT_ID"] for r in again.rows["DATA_DICTIONARY_OBJECTS"]])
+        self.assertTrue(all(len(r["CATALOG_OBJECT_ID"]) <= 32 for r in self.g.rows["DATA_DICTIONARY_OBJECTS"]))
+        self.assertEqual(self.g.cut, 0)
+
+    def test_a_long_value_is_cut_and_counted(self):
+        cat = {"families": [dict(CATALOG["families"][0], name="x" * 300)]}
+        g = D.build_graph(cat, D.layouts_from(LIVE), "HARVEST_X", None)
+        self.assertEqual(g.cut, 1)
+        self.assertEqual(g.rows["DATA_DICTIONARY_GATE_RECORDS"][0]["GATE_STATUS_CODE"], "NOT_RUN")
+
+    def test_one_run_one_gate_one_evidence_per_family(self):
+        self.assertEqual(len(self.g.rows["DATA_DICTIONARY_RUNS"]), 1)
+        self.assertEqual(self.g.rows["DATA_DICTIONARY_GATE_RECORDS"][0]["GATE_STATUS_CODE"], "PASS")
+        self.assertEqual(self.g.rows["DATA_DICTIONARY_EVIDENCE_RECORDS"][0]["EVIDENCE_CONFIDENCE_CODE"], "ENGINE")
+
+
+if __name__ == "__main__":
+    unittest.main()
