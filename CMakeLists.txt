@@ -1248,7 +1248,7 @@ endif()
 # only the three .ini files under dottalkpp/bin -- executables are gitignored
 # (.gitignore:247, **/*.exe) and reach the package through install(TARGETS),
 # which is exactly how dottalkpp itself gets there.
-foreach(_dottalk_gui_install IN ITEMS dottalk_wb dottalk_wb_next)
+foreach(_dottalk_gui_install IN ITEMS dottalk_wb)
     if (TARGET ${_dottalk_gui_install})
         install(TARGETS ${_dottalk_gui_install} RUNTIME DESTINATION bin)
         if (WIN32)

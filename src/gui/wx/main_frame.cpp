@@ -241,6 +241,9 @@ std::string gui_version_label() {
 
 // AIF-078 stage 5, 2026-08-22. THE BUILD VARIANT, in one place.
 //
+// RETIRED 2026-12-18 PT: the dottalk_wb_next target is gone, so nothing defines
+// DOTTALK_WB_NEXT any more and the tag below is always empty. Kept as a record.
+//
 // DOTTALK_WB_NEXT is defined for the dottalk_wb_next target only
 // (src/gui/wx/CMakeLists.txt). Until today the two GUI targets compiled the
 // same sources with no define between them, so the second executable provided

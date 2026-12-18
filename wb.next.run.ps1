@@ -9,7 +9,7 @@
 # entry: (retired; do not run)
 # invoked_by: manual
 # x64de: retired by the owner 2026-12-18 PT ("retire"; the NEXT build was for AIs taking turns
-#        on two versions); kept for the record. The dottalk_wb_next CMake target is unchanged.
+#        on two versions); kept for the record. The dottalk_wb_next target was retired too.
 param(
     [Parameter(ValueFromRemainingArguments = $true)]
     [string[]]$AppArgs

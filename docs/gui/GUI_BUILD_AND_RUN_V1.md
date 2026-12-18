@@ -104,8 +104,8 @@ ctest --test-dir build -C Release -R dottalk_gui_core_async_smoke --output-on-fa
 Workbench locale smoke:
 
 ```powershell
-build\src\gui\wx\Release\dottalk_wb_next.exe --locale es
-build\src\gui\wx\Release\dottalk_wb_next.exe --locale it
+build\src\gui\wx\Release\dottalk_wb.exe --locale es
+build\src\gui\wx\Release\dottalk_wb.exe --locale it
 ```
 
 After launch, use the `Language` menu to switch among the seeded GUI locales
@@ -113,10 +113,12 @@ without restarting.
 
 ## C++ wxWidgets Frontend
 
-`dottalk_wb_next` is the active native Workbench target:
+`dottalk_wb` is the native wx Workbench target. It is frozen as alpha/experimental;
+the house GUI is the ArcticTalk Workbench (`gui/uidef`, `.\arctictalk_workbench.run.ps1`).
+Its twin `dottalk_wb_next` (same sources, only a " NEXT" title) was retired 2026-12-18 PT.
 
 ```powershell
-cmake --build build --config Release --target dottalk_wb_next
+cmake --build build --config Release --target dottalk_wb
 ```
 
 This currently requires wxWidgets to be installed for the selected toolchain.
@@ -124,20 +126,20 @@ This currently requires wxWidgets to be installed for the selected toolchain.
 can provide it.
 
 After building, launch directly from the wx target directory. The wx target
-copies the wxWidgets runtime DLLs beside `dottalk_wb_next.exe` on Windows:
+copies the wxWidgets runtime DLLs beside `dottalk_wb.exe` on Windows:
 
 ```powershell
-build\src\gui\wx\Release\dottalk_wb_next.exe
+build\src\gui\wx\Release\dottalk_wb.exe
 ```
 
 Launch with an initial table:
 
 ```powershell
-build\src\gui\wx\Release\dottalk_wb_next.exe dottalkpp\data\dbf\x64\ENROLL.DBF
+build\src\gui\wx\Release\dottalk_wb.exe dottalkpp\data\dbf\x64\ENROLL.DBF
 ```
 
 If a local build tree was produced before this copy step existed, rebuild the
-`dottalk_wb_next` target once. As a temporary fallback, put the vcpkg triplet `bin`
+`dottalk_wb` target once. As a temporary fallback, put the vcpkg triplet `bin`
 directory on `PATH` before launching.
 
 The Workbench skeleton currently keeps multiple opened DBFs as GUI work areas. Use the

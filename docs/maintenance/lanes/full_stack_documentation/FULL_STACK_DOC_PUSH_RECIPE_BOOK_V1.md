@@ -861,7 +861,6 @@ CMakeLists.txt:771 before adding a stub.
     dottalk_bbsd        BBS daemon
     dottalk_tui         ArcticTalk Turbo Vision front-end
     dottalk_wb          the windowed Workbench GUI (wxWidgets); APPGUI launches it
-    dottalk_wb_next     next-generation GUI
     schema_inventory    website schema inventory (web phase)
     g0_slot_cost_probe  AIF-078 per-slot cost measurement
     fox_palette         opt-in TV palette editor (src/CMakeLists.txt:494)
