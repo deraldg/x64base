@@ -22,8 +22,14 @@
 #include "cli/text_match.hpp"
 #include "common/path_state.hpp"
 
+#include "xbase/x64_blob_limits.hpp"   // DQ-0084 B2b: FILETOBLOB honours SET BLOBMAX
+#ifndef SQLSEL_CORE_ONLY
+#include "security/token_crypto.hpp"   // DQ-0084 B2b: SHA256() (libsodium; not in the SQL core)
+#endif
+
 #include <algorithm>
 #include <cctype>
+#include <fstream>
 #include <cmath>
 #include <filesystem>
 #include <iomanip>
@@ -106,6 +112,12 @@ static std::string dt_substr(const std::vector<std::string>& args) {
 
 static std::string dt_len(const std::vector<std::string>& args) {
     return args.empty() ? "0" : std::to_string(args[0].size());
+}
+
+// DQ-0084 B2b (ruling B-h/B-l): the SQL names for a value's length in bytes.
+// A BLOB field's value is its bytes, so these (and LEN) count BLOB bytes.
+static std::string dt_octet_length(const std::vector<std::string>& args) {
+    return dt_len(args);
 }
 
 static std::string dt_concat(const std::vector<std::string>& args) {
@@ -205,6 +217,83 @@ static std::string dt_file(const std::vector<std::string>& args) {
         dottalk::paths::get_slot(dottalk::paths::Slot::DBF), s);
     const bool present = std::filesystem::exists(probe, ec) && !ec;
     return present ? ".T." : ".F.";
+}
+
+// DQ-0084 B2b: the path rule FILE() uses (quotes stripped, '\' as '/', a bare
+// name in the DBF slot, a relative path under DATA), for the two file functions.
+static std::filesystem::path function_file_path(std::string s, const char* fn) {
+    if (s.size() >= 2 && ((s.front() == '"' && s.back() == '"') ||
+                          (s.front() == '\'' && s.back() == '\'')))
+        s = s.substr(1, s.size() - 2);
+    const auto b = s.find_first_not_of(" \t\r\n");
+    if (b == std::string::npos) throw std::runtime_error(std::string(fn) + ": a file path is required");
+    s = s.substr(b, s.find_last_not_of(" \t\r\n") - b + 1);
+    std::replace(s.begin(), s.end(), '\\', '/');
+    return dottalk::paths::resolve_in_slot(dottalk::paths::get_slot(dottalk::paths::Slot::DBF), s);
+}
+
+// FILETOBLOB(<path>) -- a file's bytes, exactly, as a BLOB value (VFP's
+// FILETOSTR idea, under a name that says what comes back). Refuses a missing
+// file and one over SET BLOBMAX by name; reads nothing then.
+static std::string dt_filetoblob(const std::vector<std::string>& args) {
+    if (args.empty()) throw std::runtime_error("FILETOBLOB: a file path is required");
+    const auto path = function_file_path(args[0], "FILETOBLOB");
+    std::error_code ec;
+    if (!std::filesystem::is_regular_file(path, ec))
+        throw std::runtime_error("FILETOBLOB: file not found: " + args[0]);
+    const auto size = std::filesystem::file_size(path, ec);
+    if (ec) throw std::runtime_error("FILETOBLOB: cannot size " + args[0]);
+    if (size > xbase::x64_blob_max_bytes())
+        throw std::runtime_error("FILETOBLOB: " + args[0] + " is " + std::to_string(size) +
+                                 " bytes, over the BLOB limit of " +
+                                 std::to_string(xbase::x64_blob_max_bytes()) + " bytes (SET BLOBMAX)");
+    std::ifstream in(path, std::ios::binary);
+    if (!in) throw std::runtime_error("FILETOBLOB: cannot open " + args[0]);
+    std::string out(static_cast<std::size_t>(size), '\0');
+    if (size && !in.read(out.data(), static_cast<std::streamsize>(size)))
+        throw std::runtime_error("FILETOBLOB: cannot read " + args[0]);
+    return out;
+}
+
+// BLOBTOFILE(<value>, <path> [, <overwrite>]) -- writes the value's bytes to a
+// file, exactly, and returns the byte count. An existing file is refused
+// unless the third argument is true (.T.); the bytes go to a side file that is
+// renamed into place, so a failed write leaves no half file.
+static std::string dt_blobtofile(const std::vector<std::string>& args) {
+    if (args.size() < 2) throw std::runtime_error("BLOBTOFILE: a value and a file path are required");
+    const auto path = function_file_path(args[1], "BLOBTOFILE");
+    bool overwrite = false;
+    if (args.size() >= 3) {
+        std::string f = args[2];
+        for (char& c : f) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+        overwrite = f == ".T." || f == "T" || f == "TRUE" || f == "1";
+    }
+    std::error_code ec;
+    if (std::filesystem::exists(path, ec) && !overwrite)
+        throw std::runtime_error("BLOBTOFILE: " + args[1] + " exists; pass .T. as the third argument to overwrite it");
+    const auto side = std::filesystem::path(path.string() + ".blobtofile.part");
+    {
+        std::ofstream out(side, std::ios::binary | std::ios::trunc);
+        if (!out) throw std::runtime_error("BLOBTOFILE: cannot write " + args[1]);
+        out.write(args[0].data(), static_cast<std::streamsize>(args[0].size()));
+        if (!out) { out.close(); std::filesystem::remove(side, ec);
+                    throw std::runtime_error("BLOBTOFILE: cannot write " + args[1]); }
+    }
+    std::filesystem::rename(side, path, ec);
+    if (ec) {
+        std::filesystem::remove(path, ec);
+        std::filesystem::rename(side, path, ec);
+        if (ec) { std::filesystem::remove(side, ec);
+                  throw std::runtime_error("BLOBTOFILE: cannot replace " + args[1]); }
+    }
+    return std::to_string(args[0].size());
+}
+
+// SHA256(<value>) -- the SHA-256 of a value's bytes, 64 lowercase hex digits
+// (ruling B-h: compare or deduplicate BLOBs by hash). libsodium, as DDL SEED,
+// COPY MEMO and APPEND MEMO use; not in the SQL core the ODBC driver links.
+static std::string dt_sha256(const std::vector<std::string>& args) {
+    return dottalk::security::sha256_hex(args.empty() ? std::string() : args[0]);
 }
 #endif
 
@@ -449,11 +538,16 @@ static const BuiltinFnSpec kStringFns[] = {
     { "RIGHT",2,2,&dt_right },
     { "SUBSTR",2,3,&dt_substr },
     { "LEN",1,1,&dt_len },
+    { "LENGTH",1,1,&dt_octet_length },        // DQ-0084 B2b
+    { "OCTET_LENGTH",1,1,&dt_octet_length },  // DQ-0084 B2b
     { "CONCAT",1,32,&dt_concat },
     { "STRCAT",1,32,&dt_concat },
     { "EMPTY",1,1,&dt_empty },
 #ifndef SQLSEL_CORE_ONLY
     { "FILE",1,1,&dt_file },
+    { "FILETOBLOB",1,1,&dt_filetoblob },      // DQ-0084 B2b
+    { "BLOBTOFILE",2,3,&dt_blobtofile },      // DQ-0084 B2b
+    { "SHA256",1,1,&dt_sha256 },              // DQ-0084 B2b
 #endif
     { "SOUNDEX",1,1,&dt_soundex },
     { "AT",2,2,&dt_at },

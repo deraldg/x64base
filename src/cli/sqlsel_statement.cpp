@@ -89,6 +89,7 @@
 #include "dottalk/dtschema.hpp"         // DTSCHEMA 4: session-posture header sniff
 #ifndef SQLSEL_CORE_ONLY
 #include "predicate_eval.hpp"           // SET CASE: one text-equality rule (2026-12-16 PT)
+#include "cli/memo_display.hpp"         // DQ-0084 B2b: a BLOB cell is its bytes on the CLI too
 #endif
 
 extern "C" xbase::XBaseEngine* shell_engine();
@@ -186,6 +187,23 @@ QueryExecution cli_execution() {
     return result;
 }
 #endif
+
+// DQ-0084 B2b: on the CLI a BLOB (x64 W) cell holds the BLOB's bytes, as it
+// does over ODBC (the driver's decode_field); display alone turns it into
+// "<blob N bytes>" (emit_query_result). An unreadable object leaves an empty
+// value, as an unreadable memo does.
+std::string cli_cell_value(const QueryExecution& execution, xbase::DbArea& area, int field1,
+                           std::string value) {
+#ifndef SQLSEL_CORE_ONLY
+    if (execution.cli) {
+        std::string bytes;
+        if (cli_memo::x64_blob_bytes(area, field1, value, bytes)) return bytes;
+    }
+#else
+    (void)execution; (void)area; (void)field1;
+#endif
+    return value;
+}
 
 void execution_decode(QueryExecution& execution, const dottalk::TupleBuildPlan& plan,
                       xbase::DbArea& area, dottalk::TupleRow& row) {
@@ -1018,6 +1036,8 @@ bool read_area_row(QueryExecution& execution, xbase::DbArea& area, std::vector<s
             const bool is_null = area.fieldIsNullable(field1) && area.fieldIsNullFromBuffer(field1);
             if (nulls) (*nulls)[static_cast<std::size_t>(field1 - 1)] = is_null;
             values.push_back(is_null ? std::string() : xfg::getFieldAsString(area, fd.name));
+            if (!is_null && execution.cli && fd.type == 'W')
+                values.back() = cli_cell_value(execution, area, field1, values.back());
             // An unreferenced field keeps its native text: no consumer reads it.
             if(!is_null && !execution.cli && execution.context.decode_field &&
                (execution.all_fields || execution.referenced_fields.count(up(fd.name))))
@@ -1153,6 +1173,8 @@ private:
                 if (nulls) (*nulls)[i] = is_null;
                 if (is_null || !needed_[i] || slot_[i] == 0) continue;
                 values[i] = xfg::rtrim_copy(area_.decodeFieldFromBuffer(slot_[i]));
+                if (execution_.cli && area_.fields()[i].type == 'W')
+                    values[i] = cli_cell_value(execution_, area_, field1, values[i]);
                 if (decode_hook_)
                     values[i] = execution_.context.decode_field(area_, field1, values[i]);
             }
@@ -1199,7 +1221,13 @@ void emit_query_result(const QueryResult& result) {
     for (const auto& row : result.rows) {
         for (std::size_t i = 0; i < row.values.size(); ++i) {
             if (i) std::cout << " | ";
-            std::cout << trim(dottalk::render_tuple_cell(row.values[i], row.cell_kind(i)));
+            // DQ-0084 B2b: a BLOB cell is bytes; it is shown, never printed (B-i).
+            if (i < result.columns.size() && result.columns[i].ftype == 'W' &&
+                row.cell_kind(i) == dottalk::TupleCellKind::Present)
+                std::cout << "<blob " << row.values[i].size()
+                          << (row.values[i].size() == 1 ? " byte>" : " bytes>");
+            else
+                std::cout << trim(dottalk::render_tuple_cell(row.values[i], row.cell_kind(i)));
         }
         std::cout << "\n";
     }
@@ -5854,7 +5882,7 @@ char projected_expression_type(const dottalk::expr::Expr* expression,
         if (name == "EMPTY" || name == "DELETED" || name == "ISNULL") return 'L';
         if ((name == "COALESCE" || name == "NVL" || name == "IFNULL") && !call->args.empty())
             return projected_expression_type(call->args.front().get(), view);
-        static const char* const numeric[] = {"ROUND", "ABS", "INT", "VAL", "LEN", "AT",
+        static const char* const numeric[] = {"ROUND", "ABS", "INT", "VAL", "LEN", "LENGTH", "OCTET_LENGTH", "AT",
                                               "RAT", "MOD", "CEILING", "FLOOR", "SQRT",
                                               "ASC", "RECNO", "RECCOUNT"};
         for (const char* n : numeric) if (name == n) return 'N';
@@ -7066,7 +7094,12 @@ bool execute_aggregate_term(QueryExecution& execution, const std::string& tail,
                     continue;
                 }
                 const std::string& raw = row->values[item.source_pos];
-                if (std::all_of(raw.begin(), raw.end(), [](char c) { return std::isspace(static_cast<unsigned char>(c)) != 0; })) {
+                // DQ-0084 B2b (ruling B-g): a BLOB's bytes are never "blank";
+                // the empty BLOB is a value, only NULL is not.
+                const bool blob_source = item.source_pos < source.columns.size() &&
+                                         source.columns[item.source_pos].ftype == 'W';
+                if (!blob_source &&
+                    std::all_of(raw.begin(), raw.end(), [](char c) { return std::isspace(static_cast<unsigned char>(c)) != 0; })) {
                     ++blanks[item_index];
                     continue;
                 }
@@ -10003,6 +10036,7 @@ bool execute_select_term(QueryExecution& execution, const std::string& tail_in, 
     opts.strict_fields     = true;    // missing field reports; never a silent blank
     opts.want_header       = false;
     opts.overlay_table_buffer = false; // SELECT projects the same committed truth WHERE scans
+    opts.blob_bytes        = execution.cli != nullptr;   // DQ-0084 B2b: BLOB cells are bytes
 
     // Two passes. PASS 1 collects every matching recno (plus its sort key when
     // ORDER BY is present); PASS 2 projects. Collecting first is what makes
@@ -12312,7 +12346,8 @@ void overlay_staged_rows(QueryExecution& execution, const TableRef& table,
     // (the driver) decodes it the same way, so a staged cell and a read cell
     // in one result look alike.
     const auto decoded = [&](int field1, const std::string& value) {
-        if (execution.cli || !execution.context.decode_field) return value;
+        if (execution.cli) return cli_cell_value(execution, *table.area, field1, value);
+        if (!execution.context.decode_field) return value;
         return execution.context.decode_field(*table.area, field1, value);
     };
 

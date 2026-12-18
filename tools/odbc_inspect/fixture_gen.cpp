@@ -67,6 +67,18 @@ static bool make(const fs::path& dir, const std::string& name, const std::vector
                     if(!id || !memo.get_text_id(id,check) || check!=row[i] || !a.set(i+1,std::to_string(id)))
                         throw std::runtime_error("memo payload readback/reference");
                 }
+                else if (fields[i].type=='W' && !row[i].empty()) {
+                    // DQ-0084: a native BLOB value is a Binary DTX object.
+                    if(!memo.is_open() && !memo.open((dir/(name+".dtx")).string(),dottalk::memo::OpenMode::TruncateAndCreate).ok)
+                        throw std::runtime_error("memo sidecar create");
+                    std::uint64_t id=0;
+                    std::string check;
+                    dottalk::memo::MemoPayloadKind kind=dottalk::memo::MemoPayloadKind::Unknown;
+                    if(!memo.update_binary_id(0,row[i],id,nullptr) || !id ||
+                       !memo.get_payload_id(id,check,&kind) || check!=row[i] ||
+                       kind!=dottalk::memo::MemoPayloadKind::Binary || !a.set(i+1,std::to_string(id)))
+                        throw std::runtime_error("blob payload readback/reference");
+                }
                 else if (!row[i].empty() && !a.set(i + 1, row[i])) throw std::runtime_error("set " + fields[i].name);
             }
             if (!a.writeCurrent()) throw std::runtime_error("writeCurrent");
@@ -284,6 +296,10 @@ int main(int argc, char** argv) {
         if (make(dir, "t_blob_small", {{"ID", 'N', 4, 0}, {"NOTES", 'M', 8, 0}}, {{"1", std::string("\x00\x01\xAB\xFF", 4)}}))
             mark_binary_memo(dir, "t_blob_small");
     }
+    // DQ-0084 B2: a native BLOB column (x64 W): bytes with NULs and 0xFF in
+    // row 1, a NULL in row 2.
+    make(dir, "t_wblob", {{"ID", 'N', 4, 0}, {"PIC", 'W', 8, 0, "", true}},
+         {{"1", std::string("\x00\x01\xAB\xFF", 4)}, {"2", kNull}});
     // D7 General (ODBC-018): no flavour creates G and x64 has no G storage, so
     // a C(8) descriptor is retyped in place. It describes as LONGVARBINARY and
     // is refused only when selected.

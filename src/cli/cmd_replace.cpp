@@ -119,6 +119,7 @@
 #include "xbase/field_codec.hpp"
 #include "xbase/x64_memo_slot.hpp"
 #include "cli/memo_field_store.hpp"
+#include "cli/cmd_copy_memo.hpp"   // DQ-0084 B2b: blob_object_for_bytes
 #include "xbase_64.hpp"
 #include "xbase_field_getters.hpp"
 #include "xbase_locks.hpp"
@@ -594,8 +595,24 @@ void cmd_REPLACE(xbase::DbArea& A, std::istringstream& in) {
         }
     }
 
+    // DQ-0084 B2b: is this REPLACE <blob> WITH <BLOB value>? A BLOB value is
+    // FILETOBLOB(<path>) or another BLOB field; it is evaluated once, below.
+    bool blob_valued = false;
+    if (xbase::is_x64_blob_field(A, field1)) {
+        std::string up = value_raw;
+        const auto b = up.find_first_not_of(" \t");
+        up = b == std::string::npos ? std::string() : up.substr(b, up.find_last_not_of(" \t") - b + 1);
+        for (char& c : up) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+        blob_valued = up.rfind("FILETOBLOB(", 0) == 0 && up.back() == ')';
+        for (std::size_t i = 0; !blob_valued && i < A.fields().size(); ++i) {
+            std::string n = A.fields()[i].name;
+            for (char& c : n) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+            if (n == up) { blob_valued = xbase::is_x64_blob_field(A, static_cast<int>(i) + 1); break; }
+        }
+    }
+
     std::string user_value = value_raw;
-    {
+    if (!blob_valued) {
         std::string err;
         const dottalk::expr::EvalValue ev =
             dottalk::expr::eval_rhs(&A, value_raw, &err);
@@ -659,6 +676,36 @@ void cmd_REPLACE(xbase::DbArea& A, std::istringstream& in) {
     std::string stored_value = user_value;
     std::string memo_err;
 
+    // DQ-0084 B2b: REPLACE <blob> WITH <BLOB value> -- FILETOBLOB(<path>) or
+    // another BLOB field -- stores the value's bytes as a new Binary object.
+    // Any other expression into a BLOB is text, and build_x64_memo_stored_value
+    // below refuses it by name, as since B0.
+    bool blob_stored = false;
+    if (blob_valued) {
+        {
+            std::string err;
+            dottalk::expr::EvalValue ev;
+            try {
+                ev = dottalk::expr::eval_rhs(&A, value_raw, &err);
+            } catch (const std::exception& e) {
+                err = e.what();
+            }
+            if (ev.kind != dottalk::expr::EvalValue::K_String) {
+                cli::cmdout::print_prefixed_message(
+                    "REPLACE", dottalk::helpdata::MessageId::ReplaceDetailText,
+                    {{"detail", (err.empty() ? std::string("the BLOB value could not be evaluated") : err) + "; nothing written."}});
+                return;
+            }
+            if (!::cli::blob_object_for_bytes(A, field1, ev.text, stored_value, err)) {
+                cli::cmdout::print_prefixed_message(
+                    "REPLACE", dottalk::helpdata::MessageId::ReplaceDetailText,
+                    {{"detail", "refused: " + err + "; nothing written."}});
+                return;
+            }
+            blob_stored = true;
+        }
+    }
+
     std::string currency_norm;
     std::string currency_err;
     if (!cli_currency::validate_and_normalize_currency_pair_field(A, field1, user_value, currency_norm, currency_err)) {
@@ -668,9 +715,10 @@ void cmd_REPLACE(xbase::DbArea& A, std::istringstream& in) {
             {{"detail", currency_err + "."}});
         return;
     }
-    user_value = currency_norm;
+    if (!blob_stored) user_value = currency_norm;
 
-    if (!dottalk::cli::memo_field_store::build_x64_memo_stored_value(A, field1, user_value, stored_value, memo_err)) {
+    if (!blob_stored &&
+        !dottalk::cli::memo_field_store::build_x64_memo_stored_value(A, field1, user_value, stored_value, memo_err)) {
         cli::cmdout::print_prefixed_message(
             "REPLACE",
             dottalk::helpdata::MessageId::ReplaceDetailText,

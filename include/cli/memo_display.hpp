@@ -9,6 +9,7 @@
 
 #pragma once
 
+#include <cstdint>
 #include <string>
 
 namespace xbase { class DbArea; }
@@ -36,6 +37,21 @@ namespace cli_memo
                          int field1,
                          const std::string& raw_value,
                          std::string& out);
+
+    // DQ-0084 B2b: an x64 BLOB (W) field's VALUE -- its bytes, exactly (a
+    // blank slot is the empty BLOB). Expressions and SQLSEL rows carry this;
+    // only display turns it into the marker. Returns false when the field is
+    // not an x64 BLOB; true with `ok` false (and `out` empty) when the store
+    // refuses, so a caller can report rather than treat the id as bytes.
+    bool x64_blob_bytes(xbase::DbArea& area,
+                        int field1,
+                        const std::string& raw_value,
+                        std::string& out,
+                        bool* ok = nullptr,
+                        std::string* reason = nullptr);
+
+    // The marker for a BLOB value already in hand (a SQLSEL cell).
+    std::string blob_marker_for_size(std::uint64_t bytes);
 
     std::string resolve_display_value(xbase::DbArea& area,
                                       int field1,

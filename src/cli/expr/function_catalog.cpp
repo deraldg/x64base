@@ -434,6 +434,85 @@ FunctionDoc{
 },
 
 FunctionDoc{
+    "LENGTH",
+    {},
+    FunctionCategory::Numeric,
+    1, 1,
+    "Return the length of a value in bytes (the SQL name; same as LEN).",
+    { "LENGTH(<expr>)" },
+    { "LENGTH(NAME)", "LENGTH(PIC)" },
+    {
+        "DQ-0084 B2b (ruling B-h): a BLOB field's value is its bytes, so LENGTH(<blob>) is its byte count; NULL gives NULL in SQLSEL.",
+        "Registered in kStringFns (fn_string.cpp) and here in the same commit."
+    },
+    {}
+},
+
+FunctionDoc{
+    "OCTET_LENGTH",
+    {},
+    FunctionCategory::Numeric,
+    1, 1,
+    "Return the length of a value in bytes (SQL OCTET_LENGTH; same as LEN).",
+    { "OCTET_LENGTH(<expr>)" },
+    { "OCTET_LENGTH(PIC)" },
+    {
+        "DQ-0084 B2b (ruling B-h): counts a BLOB's bytes; allowed on a BLOB in any SQLSEL clause.",
+        "Registered in kStringFns (fn_string.cpp) and here in the same commit."
+    },
+    {}
+},
+
+FunctionDoc{
+    "SHA256",
+    {},
+    FunctionCategory::Conversion,
+    1, 1,
+    "Return the SHA-256 of a value's bytes as 64 lowercase hex digits.",
+    { "SHA256(<expr>)" },
+    { "SHA256(PIC)", "SHA256(\"abc\")" },
+    {
+        "DQ-0084 B2b (ruling B-h): compare or deduplicate BLOBs by hash, since a BLOB is never compared directly.",
+        "libsodium, as DDL SEED, COPY MEMO and APPEND MEMO use. CLI and CLI SQLSEL only: the SQL core the ODBC driver links has no libsodium.",
+        "Registered in kStringFns (fn_string.cpp) and here in the same commit."
+    },
+    {}
+},
+
+FunctionDoc{
+    "FILETOBLOB",
+    {},
+    FunctionCategory::Construction,
+    1, 1,
+    "Return a file's bytes, exactly, as a BLOB value.",
+    { "FILETOBLOB(<path>)" },
+    { "REPLACE PIC WITH FILETOBLOB(\"tmp/logo.png\")" },
+    {
+        "DQ-0084 B2b (ruling B-j): the VFP FILETOSTR idea under a name that says what comes back. REPLACE <blob> WITH FILETOBLOB(...) stores the bytes as a new Binary object.",
+        "Paths resolve as FILE() does: a bare name in the DBF slot, a path with a separator under DATA.",
+        "Refuses a missing file and a file over SET BLOBMAX by name; reads nothing then.",
+        "Registered in kStringFns (fn_string.cpp) and here in the same commit."
+    },
+    {}
+},
+
+FunctionDoc{
+    "BLOBTOFILE",
+    {},
+    FunctionCategory::Construction,
+    2, 3,
+    "Write a value's bytes to a file, exactly, and return the byte count.",
+    { "BLOBTOFILE(<value>, <path> [, <overwrite>])" },
+    { "BLOBTOFILE(PIC, \"tmp/logo.png\", .T.)" },
+    {
+        "DQ-0084 B2b (ruling B-j): the VFP STRTOFILE idea for BLOBs. An existing file is refused unless <overwrite> is .T.",
+        "The bytes go to a side file renamed into place, so a failed write leaves no half file.",
+        "Registered in kStringFns (fn_string.cpp) and here in the same commit."
+    },
+    {}
+},
+
+FunctionDoc{
     "FILE",
     {},
     FunctionCategory::Logical,

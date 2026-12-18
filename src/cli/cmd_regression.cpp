@@ -277,6 +277,7 @@ enum class RegressionValidator {
     ExportMemoTextV1,    // 2026-12-15 EXPORT ... MEMO TEXT (opt-in memo text, default unchanged)
     BlobB1V1,            // 2026-12-18 x64 BLOB phase B1: COPY MEMO / APPEND MEMO / SET BLOBMAX / display
     BlobB2V1,            // 2026-12-18 x64 BLOB phase B2a: SQLSEL hex literals, text refused, B-h refusals
+    BlobB2bV1,           // 2026-12-18 x64 BLOB phase B2b: BLOB value in expressions, LEN/LENGTH/SHA256, file functions
     ImportsqlCsvQuotedV1, // 2026-12-15 IMPORTSQL DELIM COMMA quoted CSV + memo text stored
     DdlSeedCsvV1,         // 2026-12-16 DDL SEED CSV memo attach, honest failure, source_name, source sha256
     JsonRowsV1,           // 2026-12-16 IMPORTSQL/DDL SEED/EXPORT JSON and NDJSON rows (AIF-206 M2)
@@ -447,7 +448,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 190> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 191> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -1782,6 +1783,15 @@ constexpr std::array<RegressionSpec, 190> kRegressionSpecs{{
         false,
         RegressionValidator::BlobB2V1,
         true    // COPY MEMO / SET BLOBMAX lines are cli::cmdout
+    },
+    {
+        "BLOB_B2B",
+        "blob_b2b_regression.dts",
+        "x64 BLOB PHASE B2b (2026-12-18 PT, DQ-0084, lane AIF-070; owner rulings B-h, B-j, B-k approved 2026-12-17 PT, go on B2 2026-12-18 PT). The expression layer gets a BLOB value: in an expression a W field's value is its bytes (one shared reader, cli_memo::x64_blob_bytes, used by FORMULA, REPLACE, the record view and SQLSEL), while ? PIC and every list still show <blob N bytes>; LEN, LENGTH and OCTET_LENGTH count bytes; SHA256(x) gives the lowercase hex digest (CLI only: the SQL core and the ODBC driver carry no hash library); FILETOBLOB(path) reads a file's bytes for REPLACE (SET BLOBMAX applies, a missing file is refused, nothing written); BLOBTOFILE(value, path [, overwrite]) writes the bytes through a side file and a rename and refuses an existing file unless overwrite is .T.; SQLSEL accepts LENGTH, OCTET_LENGTH and SHA256 of a BLOB in any clause when the BLOB is the whole argument (B-h otherwise unchanged), and COUNT(PIC) counts the empty BLOB as a value. BlobB2bV1 grades 2 true markers and 5 exact blocks: marker, sizes and digests incl. the FIPS 180-2 'abc' vector (T1); BLOBTOFILE writes, refuses without .T., overwrites with it (T2); FILETOBLOB round-trips the same digest into another row, a missing file and an over-BLOBMAX file are refused and text still is (T3); NULL shows .NULL. and the empty BLOB has LEN 0 (T4); SQLSEL LENGTH/OCTET_LENGTH/SHA256 in the select list and WHERE, COUNT, compare still refused (T5). NOT CLAIMED: SHA256 over ODBC; ORDER BY LENGTH(PIC) (ORDER BY takes a bare field name); ODBC_DRIVER rows (Windows harness, tools/odbc_inspect probes type.wblob-* and write.wblob-*). Disposable SANDBOX BLOBB2B erased at both ends; files tmp/b2b_*; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::BlobB2bV1,
+        true    // SET BLOBMAX / REPLACE lines are cli::cmdout
     },
     {
         "IMPORTSQL_CSV",
@@ -9593,7 +9603,7 @@ bool validate_blob_b1(const std::string& transcript)
 bool validate_blob_b2(const std::string& transcript)
 {
 #define BL2_SHA5 "4c36b5963c66ad06ed4cedebd1e4d93e1fd59a0339d6ef81357494c20bfd4704"
-#define BL2_TAIL " (a BLOB is selected, stored, tested with IS [NOT] NULL or counted, nothing else)."
+#define BL2_TAIL " (a BLOB is selected, stored, tested with IS [NOT] NULL, counted, measured with LENGTH or hashed with SHA256, nothing else)."
 #define BL2_TEXT "PIC is a BLOB: it is written from a hex literal X'..' or a binary parameter (SQL_C_BINARY) only; text is not bytes."
 #define BL2_HEXUSE "the hex literal X'..' is a BLOB value; it is accepted only as a whole value an INSERT ... VALUES or an UPDATE ... SET stores (BLOBs are not compared)."
     static constexpr std::array<const char*, 2> kT1 = {{
@@ -9661,6 +9671,68 @@ bool validate_blob_b2(const std::string& transcript)
                  "through COPY MEMO), X'' is empty and NULL is NULL, IS [NOT] NULL and COUNT "
                  "work, text and malformed or misplaced literals and every B-h use are refused "
                  "by name with nothing applied, and SET BLOBMAX applies to SQL (5 exact blocks, "
+                 "2 markers).\n";
+    return true;
+}
+
+bool validate_blob_b2b(const std::string& transcript)
+{
+#define B2B_SHA5 "4c36b5963c66ad06ed4cedebd1e4d93e1fd59a0339d6ef81357494c20bfd4704"
+#define B2B_SHA0 "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    static constexpr std::array<const char*, 5> kT1 = {{
+        "<blob 5 bytes>", "5", "5", B2B_SHA5,
+        "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+    }};
+    static constexpr std::array<const char*, 3> kT2 = {{
+        "5",
+        "Command error: BLOBTOFILE: tmp/b2b_one.bin exists; pass .T. as the third argument to overwrite it",
+        "5"
+    }};
+    static constexpr std::array<const char*, 8> kT3 = {{
+        "<blob 5 bytes>",
+        B2B_SHA5,
+        "REPLACE: FILETOBLOB: file not found: tmp/b2b_missing.bin; nothing written.",
+        "SET BLOBMAX: 2 bytes",
+        "REPLACE: FILETOBLOB: tmp/b2b_one.bin is 5 bytes, over the BLOB limit of 2 bytes (SET BLOBMAX); nothing written.",
+        "SET BLOBMAX: 1073741824 bytes",
+        "REPLACE: field PIC is a BLOB: it holds bytes, not text, so a text value is refused (write BLOB bytes with APPEND MEMO PIC FROM <file> [OVERWRITE]; COPY MEMO PIC TO <file> reads them).",
+        "<blob 5 bytes>"
+    }};
+    static constexpr std::array<const char*, 3> kT4 = {{
+        ".NULL.", "<blob 0 bytes>", "0"
+    }};
+    static constexpr std::array<const char*, 17> kT5 = {{
+        "SQLSEL: expression projection evaluated 4 typed TupleRow source row(s).",
+        "ID | PIC | LENGTH(PIC) | OCTET_LENGTH(PIC) | SHA256(PIC)",
+        "1 | <blob 5 bytes> | 5 | 5 | " B2B_SHA5,
+        "2 | .NULL. | .NULL. | .NULL. | .NULL.",
+        "3 | <blob 5 bytes> | 5 | 5 | " B2B_SHA5,
+        "4 | <blob 0 bytes> | 0 | 0 | " B2B_SHA0,
+        "4 row(s) selected.",
+        "ID", "1", "3", "2 row(s) selected.",
+        "SQLSEL: COUNT(PIC) aggregate -- 3 of 4 row(s) carried a value; 1 NULL.",
+        "SQLSEL: aggregation produced 1 group row(s) from 4 source row(s).",
+        "COUNT(PIC)", "3", "1 row(s) selected.",
+        "SQLSEL: PIC is a BLOB: it cannot be compared or tested in WHERE, ON or HAVING except by IS [NOT] NULL (a BLOB is selected, stored, tested with IS [NOT] NULL, counted, measured with LENGTH or hashed with SHA256, nothing else)."
+    }};
+    static constexpr std::array<const char*, 2> kMarkers = {{
+        "BLB2B_T2_file_written",
+        "BLB2B_T4_empty_not_null"
+    }};
+#undef B2B_SHA5
+#undef B2B_SHA0
+    if (!validate_true_marker_contract(transcript, "BLOB_B2B", "BLB2B_", kMarkers) ||
+        !require_exact_transcript_block(transcript, "BLOB_B2B", "B2B-T1", kT1) ||
+        !require_exact_transcript_block(transcript, "BLOB_B2B", "B2B-T2", kT2) ||
+        !require_exact_transcript_block(transcript, "BLOB_B2B", "B2B-T3", kT3) ||
+        !require_exact_transcript_block(transcript, "BLOB_B2B", "B2B-T4", kT4) ||
+        !require_exact_transcript_block(transcript, "BLOB_B2B", "B2B-T5", kT5)) {
+        return false;
+    }
+    std::cout << "BLOB_B2B: PASS -- a BLOB's expression value is its bytes while the display "
+                 "stays the marker, LEN/LENGTH/OCTET_LENGTH count bytes, SHA256 matches the "
+                 "known digests, BLOBTOFILE and FILETOBLOB round-trip one digest with the "
+                 "refusals by name, and SQLSEL measures and hashes a BLOB (5 exact blocks, "
                  "2 markers).\n";
     return true;
 }
@@ -11897,6 +11969,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_blob_b1(transcript);
         case RegressionValidator::BlobB2V1:
             return validate_blob_b2(transcript);
+        case RegressionValidator::BlobB2bV1:
+            return validate_blob_b2b(transcript);
         case RegressionValidator::ImportsqlCsvQuotedV1:
             return validate_importsql_csv_quoted(transcript);
         case RegressionValidator::DdlSeedCsvV1:

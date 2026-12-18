@@ -240,6 +240,12 @@ static dottalk::memo::MemoStore* memo_store_for_area(xbase::DbArea& A) noexcept 
 static std::string get_logical_field_text(xbase::DbArea& area, int field1) {
     if (field1 <= 0) return {};
     try {
+        // DQ-0084 B2b: a BLOB field's value is its bytes (display marks it).
+        if (xbase::is_x64_blob_field(area, field1)) {
+            std::string bytes;
+            cli_memo::x64_blob_bytes(area, field1, area.get(field1), bytes);
+            return bytes;
+        }
         if (!is_x64_memo_field(area, field1)) {
             std::string raw = area.get(field1);
             std::string legacy;

@@ -262,6 +262,22 @@
        Sql='SELECT NOTES FROM t_blob_small'
        Want=@{ Rc='OK'; Columns=@('NOTES LONGVARBINARY(2147483647) NULL') }
        Why='D7: SQLDescribeCol reports a binary memo as SQL_LONGVARBINARY (-4).' }
+    @{ Id='type.wblob-hex'; Group='types'; Kind='exec'; Tables='t_wblob'
+       Sql='SELECT ID, PIC FROM t_wblob WHERE ID = 1'
+       Want=@{ Rc='OK'; Rows=1; First=@('1','0001ABFF'); NoFetchError=$true }
+       Why='DQ-0084 B2: a native BLOB (x64 W, a Binary DTX object) reads as its bytes; as character data, hex.' }
+    @{ Id='type.wblob-describe'; Group='types'; Kind='exec'; Tables='t_wblob'
+       Sql='SELECT PIC FROM t_wblob'
+       Want=@{ Rc='OK'; Columns=@('PIC LONGVARBINARY(2147483647) NULL') }
+       Why='DQ-0084 B2: SQLDescribeCol reports a native BLOB as SQL_LONGVARBINARY (-4), nullable as declared.' }
+    @{ Id='type.wblob-length'; Group='types'; Kind='exec'; Tables='t_wblob'
+       Sql='SELECT ID, OCTET_LENGTH(PIC) FROM t_wblob WHERE ID = 1'
+       Want=@{ Rc='OK'; Rows=1; First=@('1','4'); NoFetchError=$true }
+       Why='DQ-0084 B2b (ruling B-h): OCTET_LENGTH counts a BLOB''s bytes.' }
+    @{ Id='type.wblob-compare'; Group='types'; Kind='exec'; Tables='t_wblob'
+       Sql="SELECT ID FROM t_wblob WHERE PIC = 'x'"
+       Want=@{ Rc='SQL_ERROR'; State='0A000' }
+       Why='DQ-0084 B2 (ruling B-h): a BLOB is never compared; the refusal names the column.' }
     @{ Id='type.general-not-selected'; Group='types'; Kind='exec'; Tables='t_general'
        Sql='SELECT ID FROM t_general'
        Want=@{ Rc='OK'; Rows=1; First=@('1'); NoFetchError=$true }
@@ -622,6 +638,20 @@
        CheckSql='SELECT ID, NOTES FROM t_blob_small'
        Want=@{ Rc='SQL_SUCCESS'; Rows=1; CheckRows=1; First=@('1','00FF00AB10'); Cow='PASS' }
        Why='WM-10b: SQL_C_BINARY into a binary memo appends a new Binary object holding exactly those bytes, NULs included (read back as hex); the old object is kept.' }
+    @{ Id='write.wblob-text'; Group='write'; Kind='dml'; Tables='t_wblob'
+       Steps=@("UPDATE t_wblob SET PIC = 'text' WHERE ID = 1")
+       Want=@{ Rc='SQL_ERROR'; State='0A000'; TableBytes='unchanged' }
+       Why='DQ-0084 B2: text into a native BLOB is refused 0A000 and nothing is written.' }
+    @{ Id='write.wblob-param'; Group='write'; Kind='dml'; Tables='t_wblob'; Params='binary:00FF00AB10'
+       Steps=@("UPDATE t_wblob SET PIC = ? WHERE ID = 1")
+       CheckSql='SELECT ID, PIC FROM t_wblob WHERE ID = 1'
+       Want=@{ Rc='SQL_SUCCESS'; Rows=1; CheckRows=1; First=@('1','00FF00AB10') }
+       Why='DQ-0084 B2: SQL_C_BINARY into a native BLOB stores exactly those bytes, NULs included.' }
+    @{ Id='write.wblob-hex'; Group='write'; Kind='dml'; Tables='t_wblob'
+       Steps=@("UPDATE t_wblob SET PIC = X'414243' WHERE ID = 2")
+       CheckSql='SELECT ID, PIC FROM t_wblob WHERE ID = 2'
+       Want=@{ Rc='SQL_SUCCESS'; Rows=1; CheckRows=1; First=@('2','414243') }
+       Why='DQ-0084 B2: an X''..'' hex literal stores its bytes, over ODBC as from the CLI; the NULL row becomes a value.' }
     @{ Id='write.memo-binary-insert-long'; Group='write'; Kind='dml'; Tables='t_blob'; CowCheck=$true; Params='binlong:100000'
        Steps=@("INSERT INTO t_blob (ID, NOTES) VALUES (2, ?)")
        CheckSql='SELECT ID FROM t_blob WHERE ID = 2'

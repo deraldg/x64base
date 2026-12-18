@@ -194,7 +194,33 @@ bool x64_blob_marker(xbase::DbArea& area,
         out = "<blob refused: object " + std::to_string(id) + " could not be read>";
         return true;
     }
-    out = "<blob " + std::to_string(bytes) + (bytes == 1 ? " byte>" : " bytes>");
+    out = blob_marker_for_size(bytes);
+    return true;
+}
+
+std::string blob_marker_for_size(std::uint64_t bytes)
+{
+    return "<blob " + std::to_string(bytes) + (bytes == 1 ? " byte>" : " bytes>");
+}
+
+bool x64_blob_bytes(xbase::DbArea& area,
+                    int field1,
+                    const std::string& raw_value,
+                    std::string& out,
+                    bool* ok,
+                    std::string* reason)
+{
+    out.clear();
+    if (ok) *ok = true;
+    if (!is_x64_blob_field(area, field1)) return false;
+    std::string why;
+    const auto answer = dottalk::memo::read_blob_strict_by_id(
+        memo_store_for_area(area), parse_u64_or_zero(raw_value), out, why);
+    if (answer != dottalk::memo::StrictBlobAnswer::Bytes) {
+        out.clear();
+        if (ok) *ok = false;
+        if (reason) *reason = why;
+    }
     return true;
 }
 
