@@ -7,7 +7,8 @@
 ;   in an expression a BLOB field's value is its bytes; `? PIC` and
 ;     every list still show the marker <blob N bytes>;
 ;   LEN, LENGTH and OCTET_LENGTH count the bytes; SHA256(x) gives the
-;     lowercase hex digest (CLI only: the ODBC driver has no libsodium);
+;     lowercase hex digest (since B2c the SQL core's own FIPS 180-4 code,
+;     so the ODBC driver has it too);
 ;   FILETOBLOB(path) reads a file's bytes for REPLACE (SET BLOBMAX
 ;     applies); BLOBTOFILE(value, path [, overwrite]) writes them out
 ;     and refuses an existing file unless overwrite is .T.;
@@ -27,8 +28,8 @@
 ;   T5  SQLSEL LENGTH/OCTET_LENGTH/SHA256 in the select list and in
 ;       WHERE; COUNT(PIC) counts the empty BLOB; compare still refused.
 ;
-; NOT CLAIMED: SHA256 over ODBC (driver has no hash library; owner's
-; call); ORDER BY LENGTH(PIC) (ORDER BY takes a bare field name today).
+; NOT CLAIMED: SHA256 over ODBC (graded by odbc_native_blob and the
+; ODBC_DRIVER probe type.wblob-sha256); ORDER BY LENGTH(PIC) (ORDER BY takes a bare field name today).
 ;
 ; Disposable SANDBOX table BLOBB2B, erased at both ends; files
 ; tmp/b2b_*. Mints no catalog row. Explicit-run until soaked.

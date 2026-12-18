@@ -11,6 +11,7 @@
 // from a binary parameter (the driver's WM-10b byte-value route) or a hex
 // literal X'..', refuses text, and refuses every use but select, store,
 // IS [NOT] NULL and COUNT (ruling B-h).
+#include "security/sha256.hpp"
 #include "session/session.hpp"
 #include "sqlsel/dml_context.hpp"
 #include "sqlsel/blob_sql.hpp"
@@ -116,6 +117,16 @@ int main() {
             require(dottalk::is_null_cell(len.rows.rows[3].cell_kind(1)), "OCTET_LENGTH of NULL is not NULL");
             auto where = s.execute_select("SELECT ID FROM blq WHERE LENGTH(PIC) > 3 ORDER BY ID");
             require(where.rows.ok && where.rows.rows.size() == 2, "LENGTH in WHERE");
+            // DQ-0084 B2c: SHA256 over ODBC, the same digest the CLI gives.
+            auto sha = s.execute_select("SELECT ID, SHA256(PIC) FROM blq ORDER BY ID");
+            require(sha.rows.ok && sha.rows.rows.size() == 4, "SHA256 select: " + std::string(sha.rows.ok ? "" : "refused"));
+            require(sha.rows.rows[1].values[1] == "b5d4045c3f466fa91fe2cc6abe79232a1a57cdf104f7a26e716e0a1e2789df78",
+                    "SHA256 of ABC: " + sha.rows.rows[1].values[1]);
+            require(sha.rows.rows[2].values[1] == dottalk::security::sha256_hex_core(std::string("\x00\xff\r\n", 4)),
+                    "SHA256 of the hex insert");
+            require(dottalk::is_null_cell(sha.rows.rows[3].cell_kind(1)), "SHA256 of NULL is not NULL");
+            auto shaw = s.execute_select("SELECT ID FROM blq WHERE SHA256(PIC) = 'b5d4045c3f466fa91fe2cc6abe79232a1a57cdf104f7a26e716e0a1e2789df78'");
+            require(shaw.rows.ok && shaw.rows.rows.size() == 1 && shaw.rows.rows[0].values[0] == "2", "SHA256 in WHERE");
             auto all = s.execute_select("SELECT ID FROM blq ORDER BY ID");
             require(all.rows.ok && all.rows.rows.size() == 4, "refused statements left rows behind");
         }

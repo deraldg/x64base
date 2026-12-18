@@ -274,6 +274,10 @@
        Sql='SELECT ID, OCTET_LENGTH(PIC) FROM t_wblob WHERE ID = 1'
        Want=@{ Rc='OK'; Rows=1; First=@('1','4'); NoFetchError=$true }
        Why='DQ-0084 B2b (ruling B-h): OCTET_LENGTH counts a BLOB''s bytes.' }
+    @{ Id='type.wblob-sha256'; Group='types'; Kind='exec'; Tables='t_wblob'
+       Sql='SELECT ID, SHA256(PIC) FROM t_wblob WHERE ID = 1'
+       Want=@{ Rc='OK'; Rows=1; First=@('1','1cde933895cd9b83f478c84fcbcd5ebc1c8409bdc219e82b437cd5a8532ff41d'); NoFetchError=$true }
+       Why='DQ-0084 B2c: SHA256 of a BLOB over ODBC is the same 64-hex digest the CLI gives (security/sha256.hpp, FIPS 180-4).' }
     @{ Id='type.wblob-compare'; Group='types'; Kind='exec'; Tables='t_wblob'
        Sql="SELECT ID FROM t_wblob WHERE PIC = 'x'"
        Want=@{ Rc='SQL_ERROR'; State='0A000' }

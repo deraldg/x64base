@@ -203,6 +203,18 @@ if(TARGET xbase)
   add_test(NAME dottalkpp_x64_blob_format_test COMMAND dottalkpp_x64_blob_format_test)
 endif()
 
+# DQ-0084 B2c -- the dependency-free SHA-256 behind SHA256() (CLI and ODBC
+# driver) against the FIPS 180-2 vectors and libsodium, byte for byte.
+if(TARGET unofficial-sodium::sodium)
+  add_executable(dottalkpp_sha256_crosscheck_test
+    ${CMAKE_CURRENT_SOURCE_DIR}/test_sha256_crosscheck.cpp
+  )
+  target_include_directories(dottalkpp_sha256_crosscheck_test PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_compile_features(dottalkpp_sha256_crosscheck_test PRIVATE cxx_std_20)
+  target_link_libraries(dottalkpp_sha256_crosscheck_test PRIVATE unofficial-sodium::sodium)
+  add_test(NAME dottalkpp_sha256_crosscheck_test COMMAND dottalkpp_sha256_crosscheck_test)
+endif()
+
 # AIF-186 endian/dbt-seed: the dBASE DBT seed written by CREATE is checked as
 # literal bytes, so a host-order write fails on a big-endian machine.
 if(TARGET xbase)
