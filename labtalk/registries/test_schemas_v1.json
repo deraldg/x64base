@@ -269,7 +269,7 @@
       "credit": "",
       "lives": "dottalkpp/data/schemas (*.schema.json)",
       "measured": {
-        "tables": 19
+        "tables": 15
       },
       "measured_from": {
         "repo_ddl_glob": "dottalkpp/data/schemas"
@@ -287,6 +287,71 @@
       },
       "measured_from": {
         "repo_ddl_glob": "dottalkpp/data/systems/tblnamelen_fixture"
+      }
+    },
+    {
+      "id": "dataset.mcc.og",
+      "name": "My Community College, dBASE III original",
+      "purpose": "interoperability -- the original MCC tables as dBASE III files (version 0x03, no memo) that FoxPro 2.6a opens",
+      "licence": "part of this repository (GPL-3.0); all people fictional",
+      "credit": "My Community College was invented by ChatGPT (OpenAI) for this project, about July 2025. dBASE is a trademark of dBase LLC; FoxPro is a trademark of Microsoft.",
+      "lives": "dottalkpp/data/dbf/og",
+      "measured": {
+        "tables": 12,
+        "rows": 1669,
+        "rows_note": "DBF header counts, deleted records included"
+      },
+      "measured_from": {
+        "dbf_dir": "dbf/og"
+      }
+    },
+    {
+      "id": "dataset.mcc.pinocchio",
+      "name": "My Community College, Pinocchio copy",
+      "purpose": "scale and performance fixture -- the MCC tables in x64 form for the Pinocchio stress-test lane",
+      "licence": "part of this repository (GPL-3.0); all people fictional",
+      "credit": "My Community College was invented by ChatGPT (OpenAI) for this project, about July 2025.",
+      "lives": "dottalkpp/data/dbf/pinocchio",
+      "measured": {
+        "tables": 12,
+        "rows": 6511840,
+        "rows_note": "DBF header counts, deleted records included"
+      },
+      "measured_from": {
+        "dbf_dir": "dbf/pinocchio"
+      }
+    },
+    {
+      "id": "fixture.format_ladder",
+      "name": "Format ladder",
+      "purpose": "test fixture -- one STUDENTS table in each format the engine reads and writes, side by side",
+      "licence": "part of this repository (GPL-3.0); all people fictional",
+      "credit": "From My Community College (ChatGPT, OpenAI, about July 2025). FoxPro and Visual FoxPro are trademarks of Microsoft.",
+      "lives": "dottalkpp/data/dbf/ladder",
+      "measured": {
+        "tables": 4,
+        "rows": 800,
+        "rows_note": "DBF header counts, deleted records included"
+      },
+      "measured_from": {
+        "dbf_dir": "dbf/ladder"
+      }
+    },
+    {
+      "id": "dataset.biblebase",
+      "name": "BibleTalk (King James Version)",
+      "purpose": "sample -- a relational KJV text (books, chapters, verses, lexemes, word tokens) with 64-bit position ids; the table count includes SQLite's FTS5 full-text index and its internal tables",
+      "licence": "KJV text: public domain in the United States (Crown rights apply in the United Kingdom). The database build was made for this project.",
+      "credit": "Text from The King James Version of the Bible, Project Gutenberg eBook #10 (gutenberg.org). Project Gutenberg is a trademark of the Project Gutenberg Literary Archive Foundation.",
+      "lives": "dottalkpp/data/biblebase (on the measuring machine; not in git)",
+      "measured": {
+        "tables": 13,
+        "views": 0,
+        "rows": 1515463,
+        "rows_note": "SQLite COUNT(*) over the tables"
+      },
+      "measured_from": {
+        "sqlite": "biblebase/bible_kjv_x64.sqlite"
       }
     },
     {
