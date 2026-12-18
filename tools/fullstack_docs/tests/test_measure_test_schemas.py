@@ -112,5 +112,75 @@ class Catalogs(unittest.TestCase):
                 self.assertIn(ln["href"].split("#")[0].strip("/"), routes, s["id"])
 
 
+def num_dbf(path: Path) -> None:
+    """ID C(8) and AMT N(8,2): a header whose decimals byte is not zero."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    out = bytearray(struct.pack("<BBBBIHH20x", 0x03, 126, 12, 17, 1, 32 + 64 + 1, 17))
+    out += struct.pack("<11sc4xBB14x", b"ID", b"C", 8, 0)
+    out += struct.pack("<11sc4xBB14x", b"AMT", b"N", 8, 2)
+    out += b"\r" + b" " + b"A1      " + b"   12.50" + b"\x1a"
+    path.write_bytes(bytes(out))
+
+
+class EngineDetail(unittest.TestCase):
+    """M2a (DQ-0092): engine detail, cross-checked by dbfread.py. No engine is run:
+    Engine.database is replaced by the JSON DESCRIBE DATABASE would print."""
+
+    def engine(self, data: Path, tables: list[dict]) -> M.Engine:
+        e = M.Engine(Path("dottalkpp"), data)
+        e.database = lambda rel: {t["name"].upper(): t for t in tables}
+        return e
+
+    def test_dbfread_reads_decimals(self):
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "N.dbf"
+            num_dbf(f)
+            self.assertEqual(M.dbf_detail(f)["fields"], [["ID", "C", 8, 0], ["AMT", "N", 8, 2]])
+
+    def test_engine_detail_carries_tags_and_agrees_with_the_header(self):
+        with tempfile.TemporaryDirectory() as d:
+            data = Path(d)
+            num_dbf(data / "dbf" / "N.dbf")
+            e = self.engine(data, [{"name": "N", "records": 1, "flavor": "dbase",
+                                    "fields": [{"name": "ID", "type": "C", "length": 8, "decimals": 0},
+                                               {"name": "AMT", "type": "N", "length": 8, "decimals": 2}],
+                                    "indexes": [{"container": "N.cdx", "format": "CDX",
+                                                 "tags": [{"name": "ID", "field": "ID", "unique": True}],
+                                                 "lmdb_env": {"present": True}}],
+                                    "relations": {"items": []}, "primary_key": ["ID"]}])
+            got = e.detail(data / "dbf" / "N.dbf")
+            self.assertEqual(got["detail_source"], "engine")
+            self.assertEqual(got["indexes"], [{"name": "ID", "on": "ID", "unique": True, "container": "N.cdx",
+                                               "format": "CDX", "lmdb": True}])
+            self.assertEqual(got["primary_key"], ["ID"])
+            self.assertNotIn("cross_check", got)
+            self.assertEqual(e.differences, [])
+
+    def test_a_disagreement_is_recorded_not_hidden(self):
+        with tempfile.TemporaryDirectory() as d:
+            data = Path(d)
+            num_dbf(data / "dbf" / "N.dbf")
+            e = self.engine(data, [{"name": "N", "records": 3,
+                                    "fields": [{"name": "ID", "type": "C", "length": 8, "decimals": 0},
+                                               {"name": "AMT", "type": "N", "length": 8, "decimals": 0}]}])
+            got = e.detail(data / "dbf" / "N.dbf")
+            self.assertEqual(len(got["cross_check"]), 2)          # fields and rows
+            self.assertEqual(len(e.differences), 2)
+
+    def test_a_table_the_engine_does_not_list_falls_back_and_is_counted(self):
+        with tempfile.TemporaryDirectory() as d:
+            data = Path(d)
+            num_dbf(data / "dbf" / "N.dbf")
+            got = self.engine(data, []).detail(data / "dbf" / "N.dbf")
+            self.assertEqual(got["detail_source"], "dbfread")
+
+    def test_without_engine_the_detail_has_no_new_keys(self):
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "N.dbf"
+            num_dbf(f)
+            M.ENGINE = None
+            self.assertNotIn("detail_source", M.table_detail(f))
+
+
 if __name__ == "__main__":
     unittest.main()
