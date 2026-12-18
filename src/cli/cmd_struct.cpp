@@ -204,7 +204,7 @@ static void print_struct_for_area(DbArea& A, int area_no, bool wantIndex, bool v
     }
     int i = 1;
     for (const auto& f : fields) {
-        cout << "  " << std::setw(2) << i << "  "
+        cout << "  " << std::right << std::setw(2) << i << "  "
              << std::left  << std::setw(12) << shown[static_cast<std::size_t>(i - 1)] << "  "
              << std::left  << std::setw(4)  << f.type << "  "
              << std::right << std::setw(4)  << (int)f.length << "  "
