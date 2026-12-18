@@ -15,6 +15,9 @@
 #include "xbase/field_name_policy.hpp"
 #include "xbase_64.hpp"
 #include "xbase_locks.hpp"
+#include "xbase/byte_order.hpp"
+#include "xbase/x64_memo_slot.hpp"
+#include <cstddef>
 #include <cstdlib>
 #include "xindex/attach.hpp"
 #include "xindex/index_manager.hpp"
@@ -958,6 +961,128 @@ Result modifyTo(xbase::DbArea& db,
     (void)oldName;
     (void)newDef;
     return not_implemented("FIELDMGR MODIFY TO: not implemented yet");
+}
+
+Result retypeMemoToBlob(xbase::DbArea& db,
+                        const std::string& fieldName,
+                        const BlobRowCheck& check_rows)
+{
+    Result r;
+    const std::string who = "FIELDMGR MODIFY TYPE: ";
+    auto refuse = [&](Status st, const std::string& why) {
+        r.status = st;
+        r.message = who + why + "; nothing was changed.";
+        return r;
+    };
+
+    if (!db.isOpen()) return refuse(Status::InvalidState, "no table open");
+    if (db.versionByte() != xbase::DBF_VERSION_64)
+        return refuse(Status::InvalidArgument,
+                      "a BLOB (W) field exists only in an x64 table; this table is not x64");
+    const int idx0 = findFieldCI(db, fieldName);
+    if (idx0 < 0) return refuse(Status::InvalidArgument, "field not found: " + fieldName);
+    const int field1 = idx0 + 1;
+    const auto& f = db.fields()[static_cast<std::size_t>(idx0)];
+    if (f.type == 'W' || f.type == 'w')
+        return refuse(Status::InvalidArgument, f.name + " is already a BLOB (W)");
+    if ((f.type != 'M' && f.type != 'm') || f.length != xbase::X64_MEMO_FIELD_LEN)
+        return refuse(Status::NotImplemented,
+                      std::string("only an x64 memo field M(8) that carries the binary flag can become a BLOB (W); ") +
+                      f.name + " is " + std::string(1, f.type) + "(" + std::to_string(f.length) +
+                      "), and other type changes are not implemented yet");
+    const auto& ex = db.fieldExtras();
+    if (static_cast<std::size_t>(idx0) >= ex.size() || !ex[static_cast<std::size_t>(idx0)].binary)
+        return refuse(Status::InvalidArgument,
+                      f.name + " is a text memo (no binary flag); a memo holds text and a BLOB holds bytes"
+                      " (ruling B-d), so a text memo is not converted");
+
+    // Same rule as FIELDMGR APPEND (MW3): the header is rewritten, so nobody
+    // else may hold the table, and a refusal comes before any byte moves.
+    xbase::locks::ExclusiveTableHold exclusive;
+    {
+        std::string lock_err;
+        if (!exclusive.acquire(db, &lock_err))
+            return refuse(Status::InvalidState,
+                          "the table is in use (" + lock_err + "); this command rewrites the table's"
+                          " header and needs it exclusively");
+    }
+
+    // Every row must read as bytes before the type changes (all or nothing).
+    {
+        std::string why;
+        if (!check_rows || !check_rows(db, field1, why))
+            return refuse(Status::Failed, why.empty() ? std::string("a row could not be read as bytes") : why);
+    }
+
+    // Locate the descriptor. x64 descriptors are 32 bytes from LARGE_HEADER_SIZE
+    // to the 0x0D terminator; a system descriptor (flags 0x01) is not a user
+    // field, so the ordinal skips it.
+    std::iostream& io = db.io();
+    constexpr std::size_t kDesc = 32;
+    const std::size_t flags_at = sizeof(xbase::VfpHeader) + offsetof(xbase::LargeHeaderExtension, table_flags);
+    std::size_t desc_at = 0;
+    std::size_t end = 0;
+    {
+        int ordinal = 0;
+        for (std::size_t at = xbase::LARGE_HEADER_SIZE;; at += kDesc) {
+            unsigned char d[kDesc];
+            io.clear();
+            io.seekg(static_cast<std::streamoff>(at), std::ios::beg);
+            io.read(reinterpret_cast<char*>(d), 1);
+            if (!io) { io.clear(); return refuse(Status::Failed, "could not read the field descriptors"); }
+            if (d[0] == 0x0D) break;
+            io.read(reinterpret_cast<char*>(d) + 1, kDesc - 1);
+            if (!io) { io.clear(); return refuse(Status::Failed, "a field descriptor is truncated"); }
+            if (d[18] & 0x01) continue;
+            if (++ordinal == field1) {
+                if ((d[11] != 'M' && d[11] != 'm') || d[16] != xbase::X64_MEMO_FIELD_LEN || !(d[18] & 0x04))
+                    return refuse(Status::Failed, "the descriptor on disk does not match " + f.name +
+                                                  " as M(8) with the binary flag");
+                desc_at = at;
+                end = at + kDesc;
+                break;
+            }
+        }
+        if (desc_at == 0) return refuse(Status::Failed, "no descriptor on disk for " + f.name);
+    }
+
+    // ONE write from the start of the file to the end of the descriptor: the
+    // type byte, the cleared binary bit and the table flag land together (a
+    // table with a W field and no BLOB flag, or the reverse, refuses to open).
+    std::vector<unsigned char> head(end);
+    io.clear();
+    io.seekg(0, std::ios::beg);
+    io.read(reinterpret_cast<char*>(head.data()), static_cast<std::streamsize>(end));
+    if (!io) { io.clear(); return refuse(Status::Failed, "could not read the table header"); }
+    head[desc_at + 11] = 'W';
+    head[desc_at + 18] = static_cast<unsigned char>(head[desc_at + 18] & ~0x04);
+    const std::uint32_t old_flags = xbase::le::load_u32(head.data() + flags_at);
+    xbase::le::store_u32(head.data() + flags_at, old_flags | xbase::DBF64_FLAG_HAS_BLOB);
+    io.clear();
+    io.seekp(0, std::ios::beg);
+    io.write(reinterpret_cast<const char*>(head.data()), static_cast<std::streamsize>(end));
+    io.flush();
+    if (!io) {
+        io.clear();
+        r.status = Status::Failed;
+        r.message = who + "the header write failed; the table may need restoring from a backup";
+        return r;
+    }
+
+    r.status = Status::Ok;
+    r.changed = true;
+    r.message = who + f.name + " is now a BLOB (W); the rows and the .dtx objects are unchanged";
+#if DOTTALK_HAS_XINDEX
+    if (xindex::manager_if_attached(db)) {
+        // The CDX/LMDB fingerprint hashes NAME|TYPE|LENGTH|DECIMALS per field,
+        // so a same-width type change makes an attached container refuse.
+        r.indexImpact = IndexImpact::RebuildRequired;
+        r.rebuildSuggested = true;
+        r.message += " [WARNING: attached index is now STALE and will refuse to open until rebuilt"
+                     " -- the field layout hash changed]";
+    }
+#endif
+    return r;
 }
 
 Result copyTo(xbase::DbArea& db, const std::string& targetPath)

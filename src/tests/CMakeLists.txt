@@ -203,6 +203,20 @@ if(TARGET xbase)
   add_test(NAME dottalkpp_x64_blob_format_test COMMAND dottalkpp_x64_blob_format_test)
 endif()
 
+# DQ-0084 B5 -- FIELDMGR MODIFY <field> TYPE W: a binary-flagged x64 memo
+# becomes a BLOB in place (bytes, rows and .dtx unchanged), and the refusals.
+if(TARGET xbase)
+  add_executable(dottalkpp_x64_blob_convert_test
+    ${CMAKE_CURRENT_SOURCE_DIR}/test_x64_blob_convert.cpp
+  )
+  target_link_libraries(dottalkpp_x64_blob_convert_test PRIVATE xbase memo)
+  if(TARGET xindex)
+    target_link_libraries(dottalkpp_x64_blob_convert_test PRIVATE xindex)
+  endif()
+  target_include_directories(dottalkpp_x64_blob_convert_test PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  add_test(NAME dottalkpp_x64_blob_convert_test COMMAND dottalkpp_x64_blob_convert_test)
+endif()
+
 # DQ-0084 B2c -- the dependency-free SHA-256 behind SHA256() (CLI and ODBC
 # driver) against the FIPS 180-2 vectors and libsodium, byte for byte.
 if(TARGET unofficial-sodium::sodium)
