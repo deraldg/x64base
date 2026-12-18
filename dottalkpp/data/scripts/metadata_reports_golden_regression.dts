@@ -1,0 +1,87 @@
+; ============================================================
+; METADATA_REPORTS_GOLDEN -- refactor R1 (2026-12-17 PT, DQ-0099)
+;
+; WHY THIS EXISTS. Owner 2026-12-17 PT: "describe database is working so you
+; win but we have redundent code we need to refactor". DESCRIBE DATABASE (M1)
+; carries its own folder walk, index finder and tag reader beside the ones
+; WORKSPACE OPEN, STRUCT, STATUS and WSREPORT use. Before any of that code is
+; shared, this spec pins what those reports print TODAY, so the refactor (R2)
+; can prove it changed nothing, and the tag-gap fix (R3) changes exactly the
+; lines it means to.
+;
+; FIXTURE. Folder dbf/sandbox/mrgold: MRA (x64, CDX tags ID, CUSTOMER_C --
+; the descriptor token of CUSTOMER_CODE -- and NAME, LMDB env built) and MRB
+; (x64, no index). Active order CUSTOMER_C.
+;
+; WHAT IS ASSERTED (MetadataReportsGoldenV1), every line exact after the data
+; root is masked as <DATA> and '\' read as '/':
+;   MRG-T1  WORKSPACE OPEN <dir>: the scan line and which index each table took
+;   MRG-T2  STRUCT                  MRG-T3  STRUCT ALL VERBOSE
+;   MRG-T4  STATUS ALL VERBOSE      MRG-T5  WSREPORT ALL, from "Order / Index"
+;   MRG-T6  DBAREA, from "Index / Order"
+;   MRG-T7  DESCRIBE DATABASE <dir>
+; RECORDED AS THEY ARE, NOT ENDORSED: STRUCT and STATUS list only the active
+; CDX tag (R3 fixes it); STATUS VERBOSE prints CUSTOMER_CODEC with no gap;
+; DBAREA prints "Index file" twice.
+; Disk sandbox only; MRA and MRB erased at both ends; mints no catalog row.
+; ============================================================
+SET ECHO OFF
+STOP_ON_ERROR OFF
+SET PATH DBF dbf/sandbox/mrgold
+SET PATH INDEXES indexes/sandbox/mrgold
+SET PATH LMDB lmdb/sandbox/mrgold
+WORKSPACE CLOSE ALL
+ERASE MRA CONFIRM
+ERASE MRB CONFIRM
+SELECT 1
+CREATE X64 MRA (ID N(6), CUSTOMER_CODE C(10), NAME C(20))
+APPEND
+REPLACE ID WITH 1
+REPLACE CUSTOMER_CODE WITH "B2"
+REPLACE NAME WITH "Ann"
+APPEND
+REPLACE ID WITH 2
+REPLACE CUSTOMER_CODE WITH "A1"
+REPLACE NAME WITH "Bob"
+USE MRA
+CDX CREATE
+CDX ADDTAG ID
+CDX ADDTAG CUSTOMER_C
+CDX ADDTAG NAME
+BUILDLMDB YES
+SELECT 2
+CREATE X64 MRB (CODE C(4), QTY N(5))
+APPEND
+REPLACE CODE WITH "X"
+CLOSE ALL
+WORKSPACE CLOSE ALL
+
+FORMULA "METADATA-REPORTS-GOLDEN-BEGIN"
+FORMULA "MRG-T1-BEGIN"
+WORKSPACE OPEN dbf/sandbox/mrgold
+FORMULA "MRG-T1-END"
+SELECT MRA
+SET ORDER TAG CUSTOMER_C
+FORMULA "MRG-T2-BEGIN"
+STRUCT
+FORMULA "MRG-T2-END"
+FORMULA "MRG-T3-BEGIN"
+STRUCT ALL VERBOSE
+FORMULA "MRG-T3-END"
+FORMULA "MRG-T4-BEGIN"
+STATUS ALL VERBOSE
+FORMULA "MRG-T4-END"
+FORMULA "MRG-T5-BEGIN"
+WSREPORT ALL
+FORMULA "MRG-T5-END"
+FORMULA "MRG-T6-BEGIN"
+DBAREA
+FORMULA "MRG-T6-END"
+FORMULA "MRG-T7-BEGIN"
+DESCRIBE DATABASE dbf/sandbox/mrgold
+FORMULA "MRG-T7-END"
+FORMULA "METADATA-REPORTS-GOLDEN-END"
+
+WORKSPACE CLOSE ALL
+ERASE MRA CONFIRM
+ERASE MRB CONFIRM
