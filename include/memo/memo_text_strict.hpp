@@ -93,4 +93,37 @@ inline StrictBlobAnswer read_blob_strict_by_id(MemoStore* store,
     return StrictBlobAnswer::Bytes;
 }
 
+// THE BLOB WRITE (DQ-0084 B4, 2026-12-18 PT; hoisted out of the CLI's
+// blob_object_for_bytes so the CLI and pydottalk share one writer). Turns
+// `bytes` into the value a W slot stores: "" for the empty BLOB (no object),
+// else the decimal id of a Binary object, copy-on-write from `old_id`
+// (MemoStore::update_binary_id). `old_id` is the slot's current id; pass 0
+// when the cell is NULL, blank or names a missing object. The caller writes
+// the stored value into the record. Refuses with a reason, writing nothing.
+enum class BlobStoreAnswer { Stored, OverLimit, NoStore, WriteFailed };
+
+inline BlobStoreAnswer store_blob_bytes(MemoStore* store,
+                                        std::uint64_t old_id,
+                                        const std::string& bytes,
+                                        std::uint64_t limit,
+                                        std::string& stored_out,
+                                        std::string& reason)
+{
+    stored_out.clear();
+    reason.clear();
+    if (static_cast<std::uint64_t>(bytes.size()) > limit) return BlobStoreAnswer::OverLimit;
+    if (!store) { reason = "memo backend not attached"; return BlobStoreAnswer::NoStore; }
+    if (old_id == kSpaceFilledMemoSlot) old_id = 0;
+    if (old_id != 0 && !store->exists_id(old_id)) old_id = 0;
+    if (bytes.empty()) return BlobStoreAnswer::Stored;
+    std::uint64_t new_id = 0;
+    std::string err;
+    if (!store->update_binary_id(old_id, bytes, new_id, &err) || new_id == 0) {
+        reason = "the BLOB store write failed" + (err.empty() ? std::string() : ": " + err);
+        return BlobStoreAnswer::WriteFailed;
+    }
+    stored_out = std::to_string(new_id);
+    return BlobStoreAnswer::Stored;
+}
+
 } // namespace dottalk::memo

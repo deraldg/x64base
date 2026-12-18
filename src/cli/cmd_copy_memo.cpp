@@ -221,21 +221,17 @@ bool blob_object_for_bytes(xbase::DbArea& a, int field1, const std::string& byte
                   bytes_word(limit) + " (SET BLOBMAX)";
         return false;
     }
-    auto* store = blob_store(a);
-    if (!store) { err_out = "memo backend not attached"; return false; }
     std::uint64_t old_id = xbase::parse_u64_or_zero(a.get(field1));
-    if (old_id == dottalk::memo::kSpaceFilledMemoSlot || ::cli::nulldisp::is_null_cell(a, field1))
-        old_id = 0;
-    if (old_id != 0 && !store->exists_id(old_id)) old_id = 0;
-    if (bytes.empty()) return true;
-    std::uint64_t new_id = 0;
-    std::string err;
-    if (!store->update_binary_id(old_id, bytes, new_id, &err) || new_id == 0) {
-        err_out = "the BLOB store write failed" + (err.empty() ? std::string() : ": " + err);
-        return false;
+    if (::cli::nulldisp::is_null_cell(a, field1)) old_id = 0;
+    std::string why;
+    switch (dottalk::memo::store_blob_bytes(blob_store(a), old_id, bytes, limit, stored_out, why)) {
+        case dottalk::memo::BlobStoreAnswer::Stored: return true;
+        case dottalk::memo::BlobStoreAnswer::OverLimit: break;   // checked above
+        case dottalk::memo::BlobStoreAnswer::NoStore:
+        case dottalk::memo::BlobStoreAnswer::WriteFailed: err_out = why; return false;
     }
-    stored_out = std::to_string(new_id);
-    return true;
+    err_out = "the BLOB store write failed";
+    return false;
 }
 
 void append_memo(xbase::DbArea& a, const std::vector<std::string>& tok)
