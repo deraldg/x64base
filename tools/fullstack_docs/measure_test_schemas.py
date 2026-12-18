@@ -61,6 +61,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sqlite3
 import struct
 import subprocess
@@ -165,6 +166,7 @@ class Engine:
         self.exe, self.data = exe, data
         self.cache: dict[str, dict] = {}
         self.differences: list[str] = []
+        self.failures: list[str] = []
 
     def database(self, rel_dir: str) -> dict:
         key = rel_dir.replace("\\", "/").strip("/")
@@ -176,12 +178,29 @@ class Engine:
                                    capture_output=True, text=True, encoding="utf-8", errors="replace",
                                    timeout=600)
             out = r.stdout
-            at = out.find('{"describe"')
-            if at < 0:
-                at = out.find("{\n")
-            if at < 0:
-                raise ValueError(f"engine: DESCRIBE DATABASE {key} printed no JSON (exit {r.returncode})")
-            doc, _ = json.JSONDecoder().raw_decode(out[at:])
+            m_data = re.search(r"^\s*DATA\s*[:=]\s*(.+?)\s*$", out, re.M)
+            if m_data and Path(m_data.group(1)).resolve() != self.data.resolve():
+                # The engine takes its DATA root from where its exe lives (<bin>/../data),
+                # not from the working folder: a build-tree exe looks in the wrong place.
+                raise ValueError(f"engine: {self.exe} uses DATA {m_data.group(1)}, not {self.data.resolve()}; "
+                                 "pass the staged runtime exe (dottalkpp/bin/dottalkpp[.exe]) as --engine")
+            doc = None
+            for at in [i for i in range(len(out)) if out.startswith("{", i)][:50]:
+                try:
+                    cand, _ = json.JSONDecoder().raw_decode(out[at:])
+                except ValueError:
+                    continue
+                if isinstance(cand, dict) and "tables" in cand:
+                    doc = cand
+                    break
+            if doc is None:
+                # One folder the engine cannot describe must not stop the harvest: its tables
+                # fall back to header detail, each is counted as a cross-check difference, and
+                # the engine's own last lines are printed so the cause is visible.
+                tail = [ln.strip() for ln in (out + "\n" + (r.stderr or "")).splitlines() if ln.strip()][-12:]
+                self.failures.append(f"DESCRIBE DATABASE {key} printed no JSON (exit {r.returncode}); "
+                                     f"engine said: " + " | ".join(t[:160] for t in tail))
+                doc = {"tables": []}
             self.cache[key] = {str(t.get("name", "")).upper(): t for t in doc.get("tables") or []}
         return self.cache[key]
 
@@ -494,6 +513,8 @@ def main(argv=None) -> int:
               f"cross-check differences: {len(ENGINE.differences)}")
         for d in ENGINE.differences:
             print(f"  CROSS-CHECK {d}")
+        for fl in ENGINE.failures:
+            print(f"  ENGINE-FAILED {fl}")
     if a.write:
         out, cat_out = OUT, CATALOG_OUT
         if a.out_dir:

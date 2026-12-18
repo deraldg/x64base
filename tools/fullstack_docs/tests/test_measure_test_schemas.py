@@ -174,6 +174,23 @@ class EngineDetail(unittest.TestCase):
             got = self.engine(data, []).detail(data / "dbf" / "N.dbf")
             self.assertEqual(got["detail_source"], "dbfread")
 
+    def test_a_folder_the_engine_cannot_describe_falls_back_and_says_why(self):
+        with tempfile.TemporaryDirectory() as d:
+            data = Path(d)
+            num_dbf(data / "dbf" / "N.dbf")
+            fake = data / "fake_engine.py"
+            fake.write_text("print('DESCRIBE DATABASE: refused, something went wrong')\n")
+            e = M.Engine(Path(sys.executable), data)
+            real_run = M.subprocess.run
+            M.subprocess.run = lambda args, **kw: real_run([sys.executable, str(fake)], **kw)
+            try:
+                got = e.detail(data / "dbf" / "N.dbf")
+            finally:
+                M.subprocess.run = real_run
+            self.assertEqual(got["detail_source"], "dbfread")
+            self.assertEqual(len(e.failures), 1)
+            self.assertIn("refused, something went wrong", e.failures[0])
+
     def test_without_engine_the_detail_has_no_new_keys(self):
         with tempfile.TemporaryDirectory() as d:
             f = Path(d) / "N.dbf"
