@@ -254,3 +254,27 @@ pre-existing). Not yet run: MSVC on Grimwood.
 
 Still open from D2: option B (keep the RAM CDX maintained) waits, per the
 ruling.
+
+## 2026-12-17 PT: ERSATZ order fixes
+
+Owner "go" 2026-12-17 PT on the three ERSATZ findings from the D4 growth.
+All in src/cli; no core, no curriculum builder.
+
+| Finding | Cause | Fix |
+|---|---|---|
+| ERSATZ walks a CDX order as physical order (ICD/ICR R1.4, R2.3) | DbTupleStream opened the LMDB env itself at `<cdx>.d`, not where SET PATH LMDB puts it, found nothing and fell back to physical | the stream reads CNX and CDX alike through the index object (`order_collect_recnos_asc`, as LIST does); the private LMDB reader is deleted |
+| ERSATZ TOP / BOTTOM / SKIP land on deleted records under SET DELETED ON | the stream moved over every record in the order | its moves skip what `filter::visible` hides (SET DELETED, SET FILTER), the gate SKIP / GO / LIST / LOCATE use; no change under SET DELETED OFF with no filter |
+| "Root alias not found: <table>" after CLOSE ALL | the ERSATZ session kept the old root alias | ERSATZ drops a root alias that is no longer open and picks a root as if none were set |
+
+INDEX_CONTRACT: the four ERSATZ marks are gone; new R4.4 (ERSATZ TOP, SKIP 2,
+BOTTOM, SKIP -4 across deleted record 2 under SET DELETED ON, "6 3 4 5") and
+R5.5 (the same under OFF, "6 2 4 2"); RAM CDX marks both (pre-edit order).
+The validator fails on "Root alias not found". 37 rows, 9 marked cells.
+
+The visibility change reaches every DbTupleStream user (ERSATZ, TUPLE, the
+smart browser, ERSATZ DELTA). Checks, cloud Linux g++ 13, SORTED and BPTREE:
+INDEX_CONTRACT 37/37 on all four pairs; the index + DELETE + curated list
+plus BULKNUM, SQLSEL_BUFFER_VIS and TUPTALK gives the same PASS/FAIL lines
+as before the change (TUPTALK TT-T6 fails identically on development in the
+cloud: an extra "Recno: 2" line); curated 24/39 unchanged; ctest 72/73
+(dottalkpp_demo_erp_tour, pre-existing). Not yet run: MSVC on Grimwood.
