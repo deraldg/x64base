@@ -552,6 +552,74 @@ int main(int argc, char** argv) {
                           "G11d intent unlock failed: " + error);
         }
 
+        // G12 (ruling C-k, owner 2026-12-17 PT "default wait 1"): a write that
+        // meets ANOTHER session's table lock waits for it, up to the write
+        // wait, then refuses as before. OFF refuses at once.
+        {
+            using clock = std::chrono::steady_clock;
+            const auto ms_since = [](clock::time_point t) {
+                return std::chrono::duration_cast<std::chrono::milliseconds>(clock::now() - t).count();
+            };
+            const std::uint32_t saved = xbase::locks::write_wait_ms();
+            ok &= require(saved == 1000 || std::getenv("DOTTALK_REPROCESS_MS") != nullptr,
+                          "G12 the default write wait is not 1000 ms");
+
+            // G12a: the foreign lock goes away after ~150 ms; the write gets in.
+            ok &= require(write_live_foreign_lock(table_lock), "G12a could not plant a foreign table lock");
+            xbase::locks::set_write_wait_ms(1000);
+            std::thread drop([&] {
+                std::this_thread::sleep_for(std::chrono::milliseconds(150));
+                std::error_code e2;
+                fs::remove(table_lock, e2);
+            });
+            {
+                WL w;
+                error.clear();
+                const auto t0 = clock::now();
+                const bool got = w.acquire(area, 1, &error);
+                const auto took = ms_since(t0);
+                ok &= require(got && w.mode() == WL::Mode::Acquired,
+                              "G12a a write did not wait out a released foreign table lock: " + error);
+                ok &= require(took >= 100, "G12a the write got in before the foreign lock went away ("
+                                           + std::to_string(took) + " ms)");
+                w.release();
+            }
+            drop.join();
+            ok &= require(!fs::exists(record_lock), "G12a the write left its record lock");
+
+            // G12b: the foreign lock stays; the write refuses after the wait.
+            ok &= require(write_live_foreign_lock(table_lock), "G12b could not plant a foreign table lock");
+            xbase::locks::set_write_wait_ms(200);
+            {
+                WL w;
+                error.clear();
+                const auto t0 = clock::now();
+                const bool got = w.acquire(area, 1, &error);
+                const auto took = ms_since(t0);
+                ok &= require(!got && error.find("table locked") != std::string::npos,
+                              "G12b a write under a held foreign table lock was not refused: " + error);
+                ok &= require(took >= 180 && took < 1000,
+                              "G12b the refusal did not come after the 200 ms wait ("
+                              + std::to_string(took) + " ms)");
+            }
+            ok &= require(!fs::exists(record_lock), "G12b the refused write left its record lock");
+
+            // G12c: OFF refuses at once, as before the ruling.
+            xbase::locks::set_write_wait_ms(0);
+            {
+                WL w;
+                error.clear();
+                const auto t0 = clock::now();
+                const bool got = w.acquire(area, 1, &error);
+                const auto took = ms_since(t0);
+                ok &= require(!got && took < 100,
+                              "G12c with the wait OFF a write did not refuse at once ("
+                              + std::to_string(took) + " ms): " + error);
+            }
+            fs::remove(table_lock, ec);
+            xbase::locks::set_write_wait_ms(saved);
+        }
+
         bool temp_left = false;
         for (const auto& e : fs::directory_iterator(dir, ec))
             if (e.path().filename().string().rfind(".x64lock-", 0) == 0) temp_left = true;

@@ -212,7 +212,10 @@ struct Settings {
 
     // ---- Misc ----
     std::uint32_t     typeahead{128};         // SET TYPEAHEAD TO n
-    std::uint32_t     reprocess_ms{0};        // SET REPROCESS TO n (ms) or 0=AUTOMATIC
+    // NOT the live value: SET REPROCESS (ruling C-k, 2026-12-17 PT) sets
+    // xbase::locks::write_wait_ms(), process-wide, default 1000 ms. Kept for
+    // layout only; nothing reads it.
+    std::uint32_t     reprocess_ms{0};
 
     // Singleton
     static Settings& instance() {
