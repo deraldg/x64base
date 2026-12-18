@@ -1,5 +1,5 @@
 TASK,KIND,MAX_AGE_H,OK_CODES,REQUIRED,LOG_GLOB,LOG_REGEX,LOG_OK,PASS_ID,NOTE
-DotTalkDailyReports,schedule,26,0,yes,,,,PASS.REPORTS.DAILY,daily 06:30 reports (open items; contract inventory; Codex tracker check)
+DotTalkDailyReports,schedule,26,0,yes,,,,PASS.REPORTS.DAILY,daily 06:30 reports (open items; Codex tracker check; contract inventory Mondays only)
 DotTalkWeeklyContractAudit,schedule,170,0;3,yes,,,,PASS.CONTRACT.CHECK,Mondays 07:00; exit 3 means findings were reported and is a good run
 x64base Grimwood Backup,schedule,26,0,yes,D:/backups/grimwood/logs/run_*.log,DONE status=(\w+),OK,PASS.BACKUP.NIGHTLY,nightly 21:00 backup; the log's DONE line is read as well as the exit code
 x64base Copilot BBS Bridge,schedule,26,0,yes,,,,PASS.BBS.BRIDGE,nightly 21:30 BBS inbox bridge for Copilot (AIF-191)
