@@ -73,6 +73,49 @@ inline int default_parallel_on_workers() {
     return (n >= 2) ? n : 8;
 }
 
+// SET COMMIT CHUNK (chunked COMMIT phase 1, owner rulings C-a/C-b
+// 2026-12-17 PT). Rows per chunk for a buffered update/delete COMMIT; 0 = OFF
+// (one chunk, the pre-chunking behaviour). The compiled default 10,000 is the
+// Grimwood measurement (a118fafb1: ~22 us per applied row, so a chunk holds
+// the table lock ~0.2 s) and equals the table buffer cap, so a session that
+// never sets it commits exactly as before. Env DOTTALK_COMMIT_CHUNK seeds it
+// (0 or 1,000..10,000,000); a malformed or out-of-range value is ignored.
+constexpr long kCommitChunkMinRows = 1000;
+constexpr long kCommitChunkMaxRows = 10000000;
+constexpr long kCommitChunkDefaultRows = 10000;
+constexpr long kCommitChunkMaxMb = 4096;
+
+inline long parse_commit_chunk_env(const char* name, long lo, long hi, long fallback) {
+    const char* v = std::getenv(name);
+    if (!v || !*v) return fallback;
+    long n = 0;
+    for (const char* p = v; *p; ++p) {
+        if (*p < '0' || *p > '9') return fallback;
+        n = n * 10 + (*p - '0');
+        if (n > hi) return fallback;
+    }
+    if (n != 0 && n < lo) return fallback;
+    return n;
+}
+// THE ONE PLACE THE DEFAULT IS DERIVED. The engine memory budget (thread
+// "Scope one memory budget for the engine") will replace this body with
+// clamp(commit share / bytes per staged row, floor, ceiling) and report source
+// BUDGET; an explicit SET COMMIT CHUNK always wins over it.
+inline long default_commit_chunk_rows() {
+    return parse_commit_chunk_env("DOTTALK_COMMIT_CHUNK", kCommitChunkMinRows,
+                                  kCommitChunkMaxRows, kCommitChunkDefaultRows);
+}
+// Which source the startup value came from, for SET COMMIT CHUNK STATUS.
+inline const char* default_commit_chunk_source() {
+    return parse_commit_chunk_env("DOTTALK_COMMIT_CHUNK", kCommitChunkMinRows,
+                                  kCommitChunkMaxRows, -1) >= 0 ? "ENV" : "DEFAULT";
+}
+// SET COMMIT CHUNK MB: a second cap, on the bytes of row images a chunk
+// writes; 0 = no byte cap (the default). Env DOTTALK_COMMIT_CHUNK_MB (1..4096).
+inline long default_commit_chunk_mb() {
+    return parse_commit_chunk_env("DOTTALK_COMMIT_CHUNK_MB", 1, kCommitChunkMaxMb, 0);
+}
+
 } // namespace detail
 
 enum class EditorMode {
@@ -130,6 +173,14 @@ struct Settings {
     // DOTTALK_PARALLEL_ON. Never read by the scan itself -- only by the ON
     // spelling in cmd_set.cpp, so an explicit `SET PARALLEL <n>` is untouched.
     std::atomic<int> parallel_on_workers{detail::default_parallel_on_workers()}; // SET PARALLEL DEFAULT
+
+    // SET COMMIT CHUNK (chunked COMMIT, rulings C-a/C-b). rows 0 = OFF. The
+    // *_default pair is what SET COMMIT CHUNK DEFAULT restores, and what
+    // SET COMMIT CHUNK DEFAULT <rows> moves (session only).
+    std::atomic<long> commit_chunk_rows{detail::default_commit_chunk_rows()};
+    std::atomic<long> commit_chunk_rows_default{detail::default_commit_chunk_rows()};
+    std::atomic<long> commit_chunk_mb{detail::default_commit_chunk_mb()};
+    std::atomic<const char*> commit_chunk_source{detail::default_commit_chunk_source()};
 
     // ---- Formatting ----
     std::atomic<bool> century_on{false};      // SET CENTURY
@@ -215,6 +266,19 @@ struct Settings {
         if (n > 64) n = 64;
         instance().parallel_on_workers.store(n);
     }
+
+    // SET COMMIT CHUNK. Callers validate the range and REFUSE outside it
+    // (ruling C-b: refused with the limit named, never clamped silently).
+    static long commitChunkRows() { return instance().commit_chunk_rows.load(); }
+    static void setCommitChunkRows(long n, const char* source = "SET") {
+        instance().commit_chunk_rows.store(n);
+        instance().commit_chunk_source.store(source);
+    }
+    static const char* commitChunkSource() { return instance().commit_chunk_source.load(); }
+    static long commitChunkRowsDefault() { return instance().commit_chunk_rows_default.load(); }
+    static void setCommitChunkRowsDefault(long n) { instance().commit_chunk_rows_default.store(n); }
+    static long commitChunkMb() { return instance().commit_chunk_mb.load(); }
+    static void setCommitChunkMb(long n) { instance().commit_chunk_mb.store(n); }
 };
 
 } // namespace cli

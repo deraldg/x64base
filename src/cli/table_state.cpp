@@ -364,6 +364,7 @@ void clear_journal_state(int area0) {
     j.prepared = false;
     j.decided = false;
     j.commit_marked = false;
+    j.chunks_done = 0;
 
     // Deliberately do not force mode back to RamOnly. Mode is a user/session
     // setting; COMMIT/ROLLBACK should close or clear journal state without
@@ -519,7 +520,16 @@ constexpr int kJournalVersionGrouped = 2;   // promoted to, per log, by a P reco
 // matters: TBJ2 readers decode pairs with wal_hex_decode and would skip a `~`
 // pair silently, replaying the row with the NULL missing.
 constexpr int kJournalVersionNull    = 3;   // promoted to, per log, by a NULL token
-constexpr int kJournalVersionMaxRead = 3;
+// 2026-12-17 PT, CHUNKED COMMIT phase 1: TBJ4 adds ONE RECORD, written only
+// after the C marker: `K <chunk> <last-recno>` -- the chunk is applied and
+// durable, so every U/D record for a recno <= last-recno is already in the
+// table. A log is promoted to 4 in place by its first K record, so a commit
+// that never chunks stays TBJ1 (or 3) and older builds keep replaying it. An
+// older build refuses a TBJ4 log by its header and KEEPS it, which is right:
+// a full replay would also be correct (redo is idempotent), but this build is
+// the one that knows the K record is harmless.
+constexpr int kJournalVersionChunked = 4;   // promoted to, per log, by a K record
+constexpr int kJournalVersionMaxRead = 4;
 
 // The NULL token. Kept as one definition: writer and reader must agree.
 constexpr char kWalNullToken = '~';
@@ -588,6 +598,7 @@ static std::string journal_record_tag(const std::string& line) {
 static bool journal_record_is_known(const std::string& tag, int version) {
     if (tag == "I" || tag == "U" || tag == "D" || tag == "C" || tag == "R") return true;
     if (version >= 2 && tag == "P") return true;
+    if (version >= kJournalVersionChunked && tag == "K") return true;
     return false;
 }
 
@@ -615,6 +626,8 @@ static bool journal_line_has_null_token(const std::string& line) {
 // record that required it.
 static bool journal_promote_header(BufferJournalInfo& j, int wanted) {
     static_assert(kJournalVersionNull >= 1 && kJournalVersionNull <= 9,
+                  "in-place header promotion assumes a single-digit version");
+    static_assert(kJournalVersionChunked >= 1 && kJournalVersionChunked <= 9,
                   "in-place header promotion assumes a single-digit version");
     if (j.header_version >= wanted) return true;
     if (std::fseek(j.fp, 3, SEEK_SET) != 0) return false;
@@ -847,6 +860,7 @@ bool journal_note_buffer_on(int area0, const std::string& table_name, JournalOpe
     j.prepared = false;
     j.decided  = false;
     j.commit_marked = false;
+    j.chunks_done = 0;
     j.open = true;
     return true;
 }
@@ -1086,6 +1100,30 @@ bool journal_note_decided(int area0) {
     if (!j.prepared && !j.commit_marked) return false;   // nothing to own
     j.decided = true;
     return true;
+}
+
+// CHUNKED COMMIT phase 1 (see the header). THE ORDER IS THE GUARANTEE: the
+// caller has already synced the rows, the memo store and the index for this
+// chunk, so a durable K never claims a row the platter does not hold. A crash
+// before this fsync leaves the chunk unclaimed and recovery redoes it, which
+// is harmless because update/delete redo is idempotent.
+bool journal_note_chunk_done(int area0, std::uint64_t last_recno) {
+    if (!in_range(area0) || !is_persistent_enabled(area0)) return false;
+    auto& j = state_store()[area0].journal;
+    if (!j.fp || j.open_refused || j.prepared || !j.commit_marked) return false;
+    if (last_recno == 0) return false;
+    if (!journal_promote_header(j, kJournalVersionChunked)) return false;
+    const std::string rec = "K " + std::to_string(j.chunks_done + 1) + " "
+                          + std::to_string(last_recno) + "\n";
+    if (std::fwrite(rec.data(), 1, rec.size(), j.fp) != rec.size()) return false;
+    if (!wal_durable_sync(j.fp)) return false;
+    ++j.chunks_done;   // after the fsync, as `prepared` and `commit_marked`
+    return true;
+}
+
+std::uint64_t journal_chunks_done(int area0) {
+    if (!in_range(area0)) return 0;
+    return state_store()[area0].journal.chunks_done;
 }
 
 // Finalize a successful commit: the redo is now applied to the DBF, so close and
@@ -1493,6 +1531,49 @@ bool recover_table_buffer_journal(xbase::DbArea& area, RecoverStats* out) {
     // first `I` for a key appends; every later record for that key -- `I`, `U`
     // or `D` -- addresses the row it appended, because the key is not an
     // address (OI-043) and the row it names exists only here.
+    // CHUNKED COMMIT phase 1 (TBJ4): RESUME AFTER THE LAST GOOD CHUNK. Each
+    // `K <chunk> <last-recno>` was written only after its chunk was applied
+    // and made durable, so the U/D records it covers are already in the table.
+    // Skipping them is what "resume" means; replaying them would also be
+    // correct (redo is idempotent), only slower. The SHAPES THAT ARE NOT
+    // CHUNKED COMMITS refuse rather than guess: a K outside a C-marked log, a
+    // K in a log that also carries inserts (phase 1 never chunks inserts, and
+    // an insert redo appends, so it is not idempotent), or a malformed K.
+    std::uint64_t chunk_done_recno = 0;
+    {
+        std::size_t k_count = 0;
+        bool        has_insert_rec = false;
+        for (std::size_t i = 1; i < lines.size(); ++i) {
+            const std::string tag = journal_record_tag(lines[i]);
+            if (tag == "I") has_insert_rec = true;
+            if (tag != "K") continue;
+            std::istringstream is(lines[i]);
+            std::string t;
+            std::uint64_t chunk = 0, last = 0;
+            is >> t >> chunk >> last;
+            if (!is || chunk == 0 || last == 0) {
+                journal_refuse(path, "  its K chunk-done record is malformed. The record is"
+                                     " 'K <chunk> <last-recno>'.\n");
+                return false;
+            }
+            ++k_count;
+            if (last > chunk_done_recno) chunk_done_recno = last;
+        }
+        if (k_count > 0 && (!has_commit || prepare_count > 0 || has_insert_rec)) {
+            journal_refuse(path, "  it carries K chunk-done records outside a single-table"
+                                 " update/delete commit\n"
+                                 "  (no C marker, a P marker, or insert records). No protocol"
+                                 " in this tree writes that.\n");
+            return false;
+        }
+        if (k_count > 0) {
+            std::cout << "RECOVER: resuming a chunked COMMIT after chunk " << k_count
+                      << " (rows up to recno " << chunk_done_recno
+                      << " were already applied) -- " << path << "\n";
+        }
+    }
+    stats.chunk_done_recno = chunk_done_recno;
+
     std::map<std::uint64_t, std::uint64_t> inserted_row;   // buffer key -> recno
     std::vector<std::pair<int, std::string>> minted_keys;   // WM-11, per "I" record
     for (const auto& ln : lines) {
@@ -1504,6 +1585,7 @@ bool recover_table_buffer_journal(xbase::DbArea& area, RecoverStats* out) {
             std::uint64_t recno = 0;
             is >> tag >> recno >> prio >> mode;  // "I|U" <recno> <priority> <H|S>
             if (recno == 0) { ++stats.skipped; continue; }
+            if (tag == "U" && recno <= chunk_done_recno) { ++stats.chunk_skipped; continue; }
             const auto mapped = inserted_row.find(recno);
             const bool first_insert = (tag == "I" && mapped == inserted_row.end());
             // AN INSERT ALWAYS APPENDS (owner ruling 2026-09-19, OI-043 option
@@ -1598,6 +1680,7 @@ bool recover_table_buffer_journal(xbase::DbArea& area, RecoverStats* out) {
             std::string tag;
             std::uint64_t recno = 0;
             is >> tag >> recno;                  // "D" <recno>
+            if (recno != 0 && recno <= chunk_done_recno) { ++stats.chunk_skipped; continue; }
             const auto mapped = inserted_row.find(recno);
             if (mapped != inserted_row.end()) recno = mapped->second;
             if (recno == 0 || recno > area.recCount64()) { ++stats.skipped; continue; }
