@@ -985,7 +985,9 @@ Result retypeMemoToBlob(xbase::DbArea& db,
     const auto& f = db.fields()[static_cast<std::size_t>(idx0)];
     if (f.type == 'W' || f.type == 'w')
         return refuse(Status::InvalidArgument, f.name + " is already a BLOB (W)");
-    if ((f.type != 'M' && f.type != 'm') || f.length != xbase::X64_MEMO_FIELD_LEN)
+    // R149: ask the one owner. The table is x64 (checked above), so this is
+    // the M(8) object-id slot test, the same answer as before.
+    if (!xbase::is_x64_memo_field(f, true))
         return refuse(Status::NotImplemented,
                       std::string("only an x64 memo field M(8) that carries the binary flag can become a BLOB (W); ") +
                       f.name + " is " + std::string(1, f.type) + "(" + std::to_string(f.length) +
