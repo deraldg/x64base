@@ -198,6 +198,28 @@ def build_graph(catalog: dict, layouts: dict[str, list[dict]], run_id: str,
     return g
 
 
+def outside_snapshot(stdout: str, snap: Path) -> list[str]:
+    """Paths DDL CREATE said it retired, or warned it would attach, that are not
+    inside the snapshot folder. Expected: none, since both roots are scoped."""
+    root = str(snap.resolve()).replace("\\", "/").rstrip("/").lower() + "/"
+    found, warned = [], False
+    for ln in stdout.splitlines():
+        text = ln.strip().lstrip(". ").strip()
+        path = None
+        if text.startswith("DDL CREATE DBF: retired "):
+            path, warned = text[len("DDL CREATE DBF: retired "):], False
+        elif "files from an earlier table named" in text:
+            warned = True
+            continue
+        elif warned and ln.startswith("  ") and not text.startswith("Remove them"):
+            path = text
+        else:
+            warned = False
+        if path and not path.replace("\\", "/").lower().startswith(root):
+            found.append(path)
+    return found
+
+
 def write(catalog: dict, engine, data: Path, cross_check_differences: int | None,
           when: _dt.datetime | None = None, replace: bool = False) -> dict:
     """Build the dated snapshot through the engine. Returns a summary dict."""
@@ -221,14 +243,27 @@ def write(catalog: dict, engine, data: Path, cross_check_differences: int | None
                 w = csv.DictWriter(fh, fieldnames=[f["name"] for f in layouts[t]], lineterminator="\n")
                 w.writeheader()
                 w.writerows(g.rows[t])
-            over = " OVERWRITE" if replace else ""
+            # OVERWRITE only for a table this snapshot folder already holds.
+            over = " OVERWRITE" if replace and (snap / (t + ".dbf")).exists() else ""
             lines.append(f"DDL CREATE DBF X64 {(snap / (t + '.dbf')).as_posix()} FROM "
                          f"{(tmpd / (t + '.schema.json')).as_posix()}{over} EMIT SIDECARS SEED CSV "
                          f"{(tmpd / (t + '.csv')).as_posix()}")
+        # DDL CREATE finds a table's indexes and LMDB env BY NAME in the active
+        # INDEXES and LMDB roots, and OVERWRITE retires what it finds there. The
+        # snapshot tables share the live dictionary's names, so with the house
+        # roots an OVERWRITE retired lmdb/DATA_DICTIONARY_*.cdx.d (Grimwood,
+        # 2026-12-18 PT). Point both roots inside the snapshot folder first: the
+        # engine can then only see, warn about or retire the snapshot's own files.
+        scope = [f"SETPATH INDEXES {(snap / 'indexes').as_posix()}",
+                 f"SETPATH LMDB {(snap / 'lmdb').as_posix()}"]
         script = tmpd / "dictionary_snapshot.dts"
-        script.write_text("\n".join(lines) + "\n", encoding="ascii")
+        script.write_text("\n".join(scope + lines) + "\n", encoding="ascii")
         r = subprocess.run([str(engine.exe), "--script", str(script)], cwd=str(data), capture_output=True,
                            text=True, encoding="utf-8", errors="replace", timeout=1800)
+    outside = outside_snapshot(r.stdout, snap)
+    if outside:
+        raise ValueError("dictionary snapshot: the engine reported files outside " + str(snap) + ":\n  "
+                         + "\n  ".join(outside))
     ok = r.stdout.count("DDL CREATE DBF: OK")
     if ok != len(TABLES):
         tail = "\n".join(ln for ln in r.stdout.splitlines() if "DDL" in ln or "ERROR" in ln.upper())[-1500:]
