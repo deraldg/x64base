@@ -287,6 +287,7 @@ enum class RegressionValidator {
     BuildLmdbBulkV1,     // 2026-12-15 BUILDLMDB bulk builder writes the row-by-row bytes
     LmdbMapGrowthV1,     // 2026-12-15 OI-076 a full index map grows on the write path
     RelSeekV1,           // 2026-12-15 the keyed relation hop answers as the scan does
+    RelSeekInxV1,        // 2026-12-17 the keyed hop over an attached 2INX answers as the scan does
     IdxOracleV1,         // 2026-12-08 IDX sort lab: CNX as the ordering oracle
     IdxAlgoV1,           // 2026-12-08 IDX sort lab: one graded spec per algorithm
     IdxRunLogV1,         // 2026-12-08 IDX sort lab: the IDXRUNS run table
@@ -435,7 +436,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 182> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 183> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -1896,6 +1897,15 @@ constexpr std::array<RegressionSpec, 182> kRegressionSpecs{{
         false,
         RegressionValidator::RelSeekV1,
         true    // REL ENUM tuple rows are routed (cli::cmdout); markers and STATUS ride along
+    },
+    {
+        "RELSEEKINX",
+        "rel_seek_inx_regression.dts",
+        "THE KEYED RELATION HOP OVER AN ATTACHED 2INX (2026-12-17 PT, thread 'Measure per-command polling and logging overhead'; owner: 'agreed to all'). RELSEEK covers x64 children through their CDX tags. A classic DBF indexes into a .inx file, and a child with an attached 2INX was read from record 1 on every parent move: on Grimwood GO k went from 0.07 ms to 11.7 ms with SET RELATION into a 1,000-row INX child. Now the hop answers from the attached 2INX when the file is provably current (its stored record count equals the table's, and it is strictly newer than the .dbf) and keeps the scan's answer: candidates come from the trimmed upper-cased key or the numeric value, each confirmed with the scan's own comparison, in record order. A 2INX is not maintained by writes, so after a write to the child the scan answers. RelSeekInxV1 FAILS unless five true markers hold (a deleted first copy skipped, an all-deleted key and an absent key send the child to the top, a trailing tab, a lower-case child value and a leading blank give the scan's record, a numeric-looking parent text against a character child compared as text, a write to the child makes the file stale and the scan's new first match wins, and a numeric key gives the scan's answer); and the three REL SEEK STATUS lines show the character arm seeked under ON with no fallback, nothing seeked under OFF, and nothing seeked once the file is stale. The numeric-key arm is graded on its answer only: a 2INX over a numeric field is written unpadded today, so the hop refuses that file. Fixture RSIC (classic DBF, 200 rows, keys 1..100 twice, three deleted) and RSIP (8 rows); SANDBOX only, both erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::RelSeekInxV1,
+        true    // markers and STATUS lines are routed and std::cout; both in the capture
     },
     {
         "IDXORACLE",
@@ -8056,6 +8066,60 @@ bool validate_rel_seek(const std::string& transcript)
     return ok;
 }
 
+// RELSEEKINX (2026-12-17 PT): the keyed hop over an attached 2INX gives the
+// scan's answer, and a 2INX made stale by a write is not used.
+bool validate_rel_seek_inx(const std::string& transcript)
+{
+    bool ok = true;
+    auto fail = [&](const std::string& why) { std::cout << "RELSEEKINX: FAIL -- " << why << "\n"; ok = false; };
+
+    std::vector<std::string> status;
+    std::istringstream in(transcript);
+    std::string line;
+    while (std::getline(in, line)) {
+        line = clean_transcript_line(std::move(line));
+        if (line.rfind("REL: hops since REL SEEK ON|OFF: seeked ", 0) == 0) status.push_back(line);
+    }
+    auto parse = [](const std::string& s, unsigned long long& seeked, unsigned long long& fallbacks) {
+        seeked = fallbacks = 0;
+        const auto a = s.find("seeked ");
+        const auto b = s.find("after a seek ");
+        if (a == std::string::npos || b == std::string::npos) return false;
+        seeked = std::strtoull(s.c_str() + a + 7, nullptr, 10);
+        fallbacks = std::strtoull(s.c_str() + b + 13, nullptr, 10);
+        return true;
+    };
+    static constexpr std::array<int, 3> kWantSeek = {{1, 0, 0}};
+    static constexpr std::array<const char*, 3> kArm = {{"character key ON", "character key OFF",
+                                                         "stale 2INX ON"}};
+    if (status.size() != kWantSeek.size()) {
+        fail("expected " + std::to_string(kWantSeek.size()) + " REL SEEK STATUS line(s), saw "
+             + std::to_string(status.size()));
+    } else {
+        for (std::size_t i = 0; i < status.size(); ++i) {
+            unsigned long long sk = 0, f = 0;
+            if (!parse(status[i], sk, f)) { fail(std::string("unreadable STATUS line for ") + kArm[i]); continue; }
+            if (f != 0) fail(std::string(kArm[i]) + ": " + std::to_string(f) + " seek(s) fell back to the scan");
+            if (kWantSeek[i] == 1 && sk == 0) fail(std::string(kArm[i]) + ": no hop seeked");
+            if (kWantSeek[i] == 0 && sk != 0) fail(std::string(kArm[i]) + ": " + std::to_string(sk) + " hop(s) seeked, expected none");
+        }
+    }
+
+    static constexpr std::array<const char*, 5> kMarkers = {{
+        "RSI_T1_deleted_absent_top_same_answer",
+        "RSI_T2_trimmed_and_case_same_answer",
+        "RSI_T3_numeric_needle_char_child_same_answer",
+        "RSI_T4_stale_inx_scanned_same_answer",
+        "RSI_T5_numeric_key_same_answer"
+    }};
+    if (!validate_true_marker_contract(transcript, "RELSEEKINX", "RSI_", kMarkers)) ok = false;
+    if (ok) {
+        std::cout << "RELSEEKINX: PASS -- five markers, the 2INX hop seeked under ON with no fallback, "
+                     "nothing under OFF, nothing once the file was stale\n";
+    }
+    return ok;
+}
+
 bool validate_index_bench(const std::string& transcript)
 {
     static constexpr std::array<const char*, 6> kExpected = {{
@@ -11123,6 +11187,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_lmdb_map_growth(transcript);
         case RegressionValidator::RelSeekV1:
             return validate_rel_seek(transcript);
+        case RegressionValidator::RelSeekInxV1:
+            return validate_rel_seek_inx(transcript);
         case RegressionValidator::IdxOracleV1:
             return cli::idx_regression::validate_oracle(transcript);
         case RegressionValidator::IdxAlgoV1:
