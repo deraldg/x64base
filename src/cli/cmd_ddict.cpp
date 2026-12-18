@@ -886,6 +886,13 @@ bool scope_from_folder(std::istringstream& args, fs::path& folder) {
 
 void cmd_DDICT(xbase::DbArea& area, std::istringstream& args) {
     (void)area;
+    // The reports below set std::left on std::cout; put the stream back as
+    // it was, so the next command's columns are not shifted (STRUCT printed
+    // its first row number left-justified after DDICT, 2026-12-18 PT).
+    struct CoutFlagsGuard {
+        std::ios_base::fmtflags flags = std::cout.flags();
+        ~CoutFlagsGuard() { std::cout.flags(flags); }
+    } const cout_flags_guard;
 
     std::string sub;
     args >> sub;
