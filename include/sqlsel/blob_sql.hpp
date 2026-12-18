@@ -315,7 +315,7 @@ inline std::string blob_use_refusal(const std::string& sql,
     };
     const auto refuse = [](const std::string& col, const char* why) {
         return col + " is a BLOB: it cannot be " + why +
-               " (a BLOB is selected, stored, tested with IS [NOT] NULL or counted, nothing else)";
+               " (a BLOB is selected, stored, tested with IS [NOT] NULL, counted, measured with LENGTH or hashed with SHA256, nothing else)";
     };
     for (std::size_t k = 0; k < toks.size(); ++k) {
         const Tok& t = toks[k];
@@ -347,6 +347,14 @@ inline std::string blob_use_refusal(const std::string& sql,
             next && is_kw(*next, "IS") &&
             ((k + 2 < toks.size() && is_kw(toks[k + 2], "NULL")) ||
              (k + 3 < toks.size() && is_kw(toks[k + 2], "NOT") && is_kw(toks[k + 3], "NULL")));
+        // DQ-0084 B2b: a BLOB measured or hashed whole -- LEN/LENGTH/
+        // OCTET_LENGTH(col), SHA256(col) -- is a number or a text, allowed in
+        // any clause.
+        if (!stack.empty() && prev && prev->kind == Tok::Punct && prev->text == "(" &&
+            next && next->kind == Tok::Punct && next->text == ")" &&
+            (cur.func == "LEN" || cur.func == "LENGTH" || cur.func == "OCTET_LENGTH" ||
+             cur.func == "SHA256"))
+            continue;
         switch (cur.clause) {
         case Clause::Where:
         case Clause::Having:

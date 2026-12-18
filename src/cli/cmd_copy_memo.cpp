@@ -205,6 +205,39 @@ void copy_memo(xbase::DbArea& a, const std::vector<std::string>& tok, bool overw
     say("wrote " + std::to_string(out.size()) + " bytes, " + what + ", to " + dst.string());
 }
 
+// DQ-0084 B2b: the one place BLOB bytes become a stored object for a W slot
+// (APPEND MEMO and REPLACE <blob> WITH <blob value>). The slot's live object,
+// if any, is the copy-on-write parent; a blank, NULL or never-written slot
+// starts fresh. `stored_out` is the slot text: "" for the empty BLOB (object
+// id 0), else the new id. SET BLOBMAX is checked here.
+bool blob_object_for_bytes(xbase::DbArea& a, int field1, const std::string& bytes,
+                           std::string& stored_out, std::string& err_out)
+{
+    stored_out.clear();
+    err_out.clear();
+    const std::uint64_t limit = xbase::x64_blob_max_bytes();
+    if (static_cast<std::uint64_t>(bytes.size()) > limit) {
+        err_out = "the value would be " + bytes_word(bytes.size()) + ", over the BLOB limit of " +
+                  bytes_word(limit) + " (SET BLOBMAX)";
+        return false;
+    }
+    auto* store = blob_store(a);
+    if (!store) { err_out = "memo backend not attached"; return false; }
+    std::uint64_t old_id = xbase::parse_u64_or_zero(a.get(field1));
+    if (old_id == dottalk::memo::kSpaceFilledMemoSlot || ::cli::nulldisp::is_null_cell(a, field1))
+        old_id = 0;
+    if (old_id != 0 && !store->exists_id(old_id)) old_id = 0;
+    if (bytes.empty()) return true;
+    std::uint64_t new_id = 0;
+    std::string err;
+    if (!store->update_binary_id(old_id, bytes, new_id, &err) || new_id == 0) {
+        err_out = "the BLOB store write failed" + (err.empty() ? std::string() : ": " + err);
+        return false;
+    }
+    stored_out = std::to_string(new_id);
+    return true;
+}
+
 void append_memo(xbase::DbArea& a, const std::vector<std::string>& tok)
 {
     // tok = MEMO <field> FROM <file> [OVERWRITE]
@@ -279,23 +312,13 @@ void append_memo(xbase::DbArea& a, const std::vector<std::string>& tok)
         }
     }
 
-    // The old version, if the slot holds a live object, is the copy-on-write
-    // parent; a blank or never-written slot starts fresh.
-    std::uint64_t old_id = xbase::parse_u64_or_zero(a.get(field1));
-    if (old_id == dottalk::memo::kSpaceFilledMemoSlot || ::cli::nulldisp::is_null_cell(a, field1))
-        old_id = 0;
-    if (old_id != 0 && !store->exists_id(old_id)) old_id = 0;
-
     std::string stored;   // "" = the empty BLOB (object id 0)
-    if (!bytes.empty()) {
-        std::uint64_t new_id = 0;
+    {
         std::string err;
-        if (!store->update_binary_id(old_id, bytes, new_id, &err) || new_id == 0) {
-            say_append("refused: the BLOB store write failed" +
-                       (err.empty() ? std::string() : ": " + err) + "; nothing written");
+        if (!blob_object_for_bytes(a, field1, bytes, stored, err)) {
+            say_append("refused: " + err + "; nothing written");
             return;
         }
-        stored = std::to_string(new_id);
     }
 
     std::string werr;

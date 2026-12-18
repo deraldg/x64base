@@ -237,6 +237,7 @@ struct TupleBuildOptions {
     bool        strict_fields           = false; // error on missing explicit field
     bool        refresh_relations       = true;  // refresh SET RELATION before build
     bool        overlay_table_buffer    = true;  // preview uncommitted TABLE BUFFER edits
+    bool        blob_bytes              = false; // DQ-0084 B2b: an x64 BLOB cell holds its bytes, not "<blob N bytes>"
     std::string null_token              = "";    // pretty placeholder
 };
 

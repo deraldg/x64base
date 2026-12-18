@@ -211,3 +211,25 @@ Owner "go" on B2 2026-12-18 PT, after B1 merged (PR 450) and its Windows check p
 - B-h refusals (`blob_use_refusal`): a BLOB may be selected as a plain item, stored, tested with IS [NOT] NULL and counted. Compare (WHERE/ON/HAVING), ORDER BY, GROUP BY, DISTINCT, any function but COUNT, and expressions are refused by name, for SELECT (CLI and ODBC) and for INSERT/UPDATE/DELETE. Known limit: the check is by column name before binding, so a same-named non-BLOB column of another table in the same statement is refused too.
 
 **Proof (Linux, cloud container).** New ctest `odbc_native_blob` (`bindings/odbc/tests/blob_test.cpp`, odbc-linux preset): a 259-byte binary parameter, zero bytes, `X'..'` insert and update, NULL, the refusals, SET BLOBMAX, and a fresh read-only session reading the bytes back exactly. odbc-linux ctest 8/8. New spec `BLOB_B2` (explicit-run; `scripts/blob_b2_regression.dts`, validator `BlobB2V1`): PASS; mutation check (one changed literal) turns it FAIL. 37 SQLSEL specs plus BLOB_B1, EXPORTMEMO and WORKSPACE_MEMO give the same verdicts spec by spec as the build without B2a (the FAILs there are this container's, no index library). Core ctest: the same two environmental failures as on development.
+
+
+## 11. B2b as built (2026-12-18 PT)
+
+Second half of B2, under the same owner "go" of 2026-12-18 PT, after B2a merged (PR 454, build fix PR 456) and its Windows check passed (curated 39/39). Branch `claude/dq-0084-blob-b2b`.
+
+**What changed.**
+- A BLOB has a value in expressions: its bytes. One reader, `cli_memo::x64_blob_bytes()` in `src/cli/memo_display.cpp` (strict Binary read of the slot's object), is used by FORMULA and REPLACE (`src/cli/expr/rhs_eval.cpp`), the record view (`glue_xbase.cpp`), the TupleRow builder (option `blob_bytes`) and the CLI SQLSEL cells (`cli_cell_value` in `sqlsel_statement.cpp`). The display does not change: `? PIC`, LIST and SQLSEL result rows still show `<blob N bytes>` (B-i).
+- `LEN()`, `LENGTH()` and `OCTET_LENGTH()` count the bytes (the last two are new names for LEN in the shared function table, so every evaluator has them).
+- `SHA256(x)` returns the lowercase hex digest of any value's bytes, through the libsodium helper DDL SEED and COPY MEMO already use.
+- `FILETOBLOB(path)` reads a file's bytes (missing file and over-BLOBMAX refused by name); `REPLACE <blob> WITH FILETOBLOB(..)` or `WITH <other blob field>` stores them as a new Binary object through `cli::blob_object_for_bytes()`, the APPEND MEMO path (copy-on-write, BLOBMAX). Text into a BLOB is still refused.
+- `BLOBTOFILE(value, path [, overwrite])` writes the bytes through a side file and a rename, refuses an existing file unless `overwrite` is .T., and returns the byte count. Path rules are FILE()'s: a bare name resolves in the DBF slot, `./name` or `tmp/name` in the data root.
+- SQLSEL: a BLOB may be the whole argument of LENGTH, OCTET_LENGTH or SHA256 in any clause (`WHERE LENGTH(PIC) > 3` works); every other B-h refusal stands. `COUNT(PIC)` counts the empty BLOB as a value (only NULL is skipped).
+- ODBC_DRIVER regression: fixture table `t_wblob` (ID, PIC W NULL) in `tools/odbc_inspect/fixture_gen.cpp`; probes `type.wblob-hex`, `-describe`, `-length`, `-compare` and `write.wblob-text`, `-param`, `-hex` in `probes.psd1`. They run on Windows only (Invoke-OdbcRegression, both driver flavors).
+
+**Limits, said plainly.**
+- SHA256, FILETOBLOB and BLOBTOFILE are CLI functions. The SQL core and the ODBC driver carry no hash library, so `SHA256()` is not available over ODBC. Adding libsodium (or a small SHA-256) to the driver is the owner's call.
+- A CLI expression over a BLOB reads its bytes per row (up to BLOBMAX, default 1 GiB, in memory). A plain `SELECT PIC` reads them too, since the CLI cell now holds bytes; the display reads only the size.
+- `ORDER BY LENGTH(PIC)` is not supported, because SQLSEL ORDER BY takes a bare field name today (not BLOB-specific).
+- A throwing function in FORMULA reports through the shell as "Command error: BLOBTOFILE: ...".
+
+**Proof (Linux, cloud container).** New spec `BLOB_B2B` (explicit-run; `scripts/blob_b2b_regression.dts`, validator `BlobB2bV1`): PASS with TALK on and off; mutation check (the rhs_eval BLOB branch disabled) turns it FAIL ("B2B-T1 line 2 mismatch, expected 5, actual 1"), restored PASS. BLOB_B1 and BLOB_B2 still PASS. `odbc_native_blob` extended with LENGTH/OCTET_LENGTH over the session: PASS. The fixture generator builds on Linux and `t_wblob` reads back 4 bytes with the expected digest. 37 SQLSEL specs plus BLOB_B1, EXPORTMEMO and WORKSPACE_MEMO, and the curated suite, give the same verdicts as the B2a build. The ODBC_DRIVER rows need the Windows run.

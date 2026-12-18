@@ -107,6 +107,15 @@ int main() {
             require(pic_of(s, 1) == bytes, "binary parameter bytes changed");
             require(pic_of(s, 2) == "ABC", "hex update bytes");
             require(pic_of(s, 3) == std::string("\x00\xff\r\n", 4), "hex insert bytes");
+            // DQ-0084 B2b: LENGTH / OCTET_LENGTH count a BLOB's bytes over ODBC.
+            auto len = s.execute_select("SELECT ID, OCTET_LENGTH(PIC), LENGTH(PIC) FROM blq ORDER BY ID");
+            require(len.rows.ok && len.rows.rows.size() == 4, "OCTET_LENGTH select");
+            require(len.rows.rows[0].values[1] == std::to_string(bytes.size()) && len.rows.rows[0].values[2] == std::to_string(bytes.size()),
+                    "OCTET_LENGTH of the binary parameter: " + len.rows.rows[0].values[1]);
+            require(len.rows.rows[1].values[1] == "3" && len.rows.rows[2].values[1] == "4", "OCTET_LENGTH of the hex values");
+            require(dottalk::is_null_cell(len.rows.rows[3].cell_kind(1)), "OCTET_LENGTH of NULL is not NULL");
+            auto where = s.execute_select("SELECT ID FROM blq WHERE LENGTH(PIC) > 3 ORDER BY ID");
+            require(where.rows.ok && where.rows.rows.size() == 2, "LENGTH in WHERE");
             auto all = s.execute_select("SELECT ID FROM blq ORDER BY ID");
             require(all.rows.ok && all.rows.rows.size() == 4, "refused statements left rows behind");
         }

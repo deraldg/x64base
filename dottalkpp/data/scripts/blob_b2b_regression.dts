@@ -1,0 +1,115 @@
+; ============================================================
+; x64 BLOB phase B2b v1 (2026-12-18 PT, DQ-0084, lane AIF-070)
+;
+; WHY THIS EXISTS. B2a gave SQL its BLOB (hex literals, binary
+; parameters, B-h refusals). B2b gives a BLOB value to the expression
+; layer (owner go on B2 2026-12-18 PT; rulings B-h, B-j, B-k):
+;   in an expression a BLOB field's value is its bytes; `? PIC` and
+;     every list still show the marker <blob N bytes>;
+;   LEN, LENGTH and OCTET_LENGTH count the bytes; SHA256(x) gives the
+;     lowercase hex digest (CLI only: the ODBC driver has no libsodium);
+;   FILETOBLOB(path) reads a file's bytes for REPLACE (SET BLOBMAX
+;     applies); BLOBTOFILE(value, path [, overwrite]) writes them out
+;     and refuses an existing file unless overwrite is .T.;
+;   SQLSEL takes LENGTH/OCTET_LENGTH/SHA256 of a BLOB in any clause
+;     where the BLOB is the whole argument (B-h otherwise unchanged).
+;
+; WHAT IS ASSERTED. BlobB2bV1 grades the BLB2B_ markers and the exact
+; blocks B2B-T1 .. B2B-T5.
+;   T1  ? PIC shows the marker; LEN/OCTET_LENGTH = 5; SHA256 of the
+;       bytes and of "abc" (FIPS 180-2 test vector).
+;   T2  BLOBTOFILE writes 5 bytes; again without .T. is refused; with
+;       .T. it overwrites.
+;   T3  REPLACE PIC WITH FILETOBLOB(..) round-trips the same bytes into
+;       another row (same SHA256); a missing file and an over-BLOBMAX
+;       file are refused with nothing written; text is still refused.
+;   T4  NULL: ? PIC is .NULL.; the empty BLOB has LEN 0.
+;   T5  SQLSEL LENGTH/OCTET_LENGTH/SHA256 in the select list and in
+;       WHERE; COUNT(PIC) counts the empty BLOB; compare still refused.
+;
+; NOT CLAIMED: SHA256 over ODBC (driver has no hash library; owner's
+; call); ORDER BY LENGTH(PIC) (ORDER BY takes a bare field name today).
+;
+; Disposable SANDBOX table BLOBB2B, erased at both ends; files
+; tmp/b2b_*. Mints no catalog row. Explicit-run until soaked.
+; ============================================================
+
+SET ECHO OFF
+SET TALK OFF
+STOP_ON_ERROR OFF
+
+SET PATH DBF dbf/sandbox
+SET PATH INDEXES indexes/sandbox
+SET PATH LMDB lmdb/sandbox
+WORKSPACE CLOSE ALL
+ERASE BLOBB2B CONFIRM
+SET BLOBMAX DEFAULT
+
+FORMULA "BLOBB2B-REGRESSION-BEGIN"
+
+SELECT 1
+CREATE X64 BLOBB2B (ID N(4,0), PIC W NULL)
+SQLSEL INSERT INTO BLOBB2B (ID, PIC) VALUES (1, X'00FF0D0A1A')
+SQLSEL INSERT INTO BLOBB2B (ID, PIC) VALUES (2, NULL)
+SQLSEL INSERT INTO BLOBB2B (ID, PIC) VALUES (3, X'')
+USE
+USE BLOBB2B
+
+; T1 -- the value is the bytes; the display is the marker.
+GOTO 1
+FORMULA "B2B-T1-BEGIN"
+? PIC
+? LEN(PIC)
+? OCTET_LENGTH(PIC)
+? SHA256(PIC)
+? SHA256("abc")
+FORMULA "B2B-T1-END"
+
+; T2 -- BLOBTOFILE.
+FORMULA "B2B-T2-BEGIN"
+? BLOBTOFILE(PIC, "tmp/b2b_one.bin", .T.)
+? BLOBTOFILE(PIC, "tmp/b2b_one.bin")
+? BLOBTOFILE(PIC, "tmp/b2b_one.bin", .T.)
+FORMULA "B2B-T2-END"
+? "BLB2B_T2_file_written:" + FILE("tmp/b2b_one.bin")
+
+; T3 -- FILETOBLOB through REPLACE.
+GOTO 3
+FORMULA "B2B-T3-BEGIN"
+REPLACE PIC WITH FILETOBLOB("tmp/b2b_one.bin")
+? PIC
+? SHA256(PIC)
+REPLACE PIC WITH FILETOBLOB("tmp/b2b_missing.bin")
+SET BLOBMAX TO 2
+REPLACE PIC WITH FILETOBLOB("tmp/b2b_one.bin")
+SET BLOBMAX DEFAULT
+REPLACE PIC WITH "text"
+? PIC
+FORMULA "B2B-T3-END"
+REPLACE PIC WITH FILETOBLOB("tmp/b2b_one.bin")
+
+; T4 -- NULL and the empty BLOB.
+SQLSEL INSERT INTO BLOBB2B (ID, PIC) VALUES (4, X'')
+FORMULA "B2B-T4-BEGIN"
+GOTO 2
+? PIC
+GOTO 4
+? PIC
+? LEN(PIC)
+FORMULA "B2B-T4-END"
+? "BLB2B_T4_empty_not_null:" + (.NOT. ISNULL(PIC))
+
+; T5 -- SQLSEL measures and hashes.
+FORMULA "B2B-T5-BEGIN"
+SQLSEL SELECT ID, PIC, LENGTH(PIC), OCTET_LENGTH(PIC), SHA256(PIC) FROM BLOBB2B
+SQLSEL SELECT ID FROM BLOBB2B WHERE LENGTH(PIC) > 3
+SQLSEL SELECT COUNT(PIC) FROM BLOBB2B
+SQLSEL SELECT ID FROM BLOBB2B WHERE PIC = 'x'
+FORMULA "B2B-T5-END"
+USE
+
+SET PATH DBF dbf/sandbox
+WORKSPACE CLOSE ALL
+ERASE BLOBB2B CONFIRM
+
+FORMULA "BLOBB2B-REGRESSION-END"

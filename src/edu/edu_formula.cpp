@@ -59,6 +59,8 @@
 #include "xbase.hpp"
 #include "cli/cli_comment.hpp"
 #include "xexpr.hpp"
+#include "cli/memo_display.hpp"      // DQ-0084 B2b: ? <blob field> shows the marker
+#include "xbase/x64_memo_slot.hpp"
 
 #include <cctype>
 #include <cmath>
@@ -253,6 +255,26 @@ void edu_FORMULA(DbArea& area, std::istringstream& in) {
     if (expr.empty()) {
         print_formula_usage_contract();
         return;
+    }
+
+    // DQ-0084 B2b (ruling B-i): `? <blob field>` shows "<blob N bytes>", never
+    // the bytes, although the field's VALUE in an expression is its bytes.
+    if (area.isOpen()) {
+        const std::string want = edu_formula_upper_contract(expr);
+        const auto& fields = area.fields();
+        for (std::size_t i = 0; i < fields.size(); ++i) {
+            if (edu_formula_upper_contract(fields[i].name) != want) continue;
+            const int field1 = static_cast<int>(i) + 1;
+            if (!xbase::is_x64_blob_field(area, field1)) break;
+            if (area.fieldIsNullable(field1) && area.fieldIsNull(field1)) {
+                std::cout << ".NULL.\n";
+                return;
+            }
+            std::string marker;
+            cli_memo::x64_blob_marker(area, field1, area.get(field1), marker);
+            std::cout << marker << "\n";
+            return;
+        }
     }
 
     xexpr::EvalContext ctx;

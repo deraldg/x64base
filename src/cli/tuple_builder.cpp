@@ -478,7 +478,12 @@ TupleBuildResult build_tuple_from_spec(const std::string& spec_in, const TupleBu
         // Resolve x64 memo object-id strings to display text.
         if (have_area && field1 > 0) {
             try {
-                val = cli_memo::resolve_display_value(*const_cast<xbase::DbArea*>(ar), field1, val);
+                std::string bytes;
+                if (opt.blob_bytes &&
+                    cli_memo::x64_blob_bytes(*const_cast<xbase::DbArea*>(ar), field1, val, bytes))
+                    val = std::move(bytes);   // DQ-0084 B2b: the value; display marks it later
+                else
+                    val = cli_memo::resolve_display_value(*const_cast<xbase::DbArea*>(ar), field1, val);
             } catch (...) {
                 // Leave raw value unchanged on lookup failure.
             }
@@ -747,8 +752,13 @@ TupleBuildResult build_tuple_from_plan(const TupleBuildPlan& plan) {
 
         if (have_area && field1 > 0) {
             try {
-                val = cli_memo::resolve_display_value(
-                    *const_cast<xbase::DbArea*>(ar), field1, val);
+                std::string bytes;
+                if (plan.opt.blob_bytes &&
+                    cli_memo::x64_blob_bytes(*const_cast<xbase::DbArea*>(ar), field1, val, bytes))
+                    val = std::move(bytes);   // DQ-0084 B2b
+                else
+                    val = cli_memo::resolve_display_value(
+                        *const_cast<xbase::DbArea*>(ar), field1, val);
             } catch (...) {
                 // Leave raw value unchanged on lookup failure.
             }
@@ -884,8 +894,13 @@ void refill_tuple_from_plan(const TupleBuildPlan& plan, TupleRow& row) {
 
         if (have_area && field1 > 0) {
             try {
-                val = cli_memo::resolve_display_value(
-                    *const_cast<xbase::DbArea*>(ar), field1, val);
+                std::string bytes;
+                if (plan.opt.blob_bytes &&
+                    cli_memo::x64_blob_bytes(*const_cast<xbase::DbArea*>(ar), field1, val, bytes))
+                    val = std::move(bytes);   // DQ-0084 B2b
+                else
+                    val = cli_memo::resolve_display_value(
+                        *const_cast<xbase::DbArea*>(ar), field1, val);
             } catch (...) {
                 // Leave raw value unchanged on lookup failure.
             }
