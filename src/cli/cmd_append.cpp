@@ -15,6 +15,7 @@
 //   APPEND MANY <count>
 //   APPEND RAW MANY <count>
 //   APPEND <count>
+//   APPEND MEMO <field> FROM <file> [OVERWRITE]   (x64 BLOB fields, DQ-0084 B1)
 //
 // Behavior:
 //   APPEND              -> smart append (keys + inline active index update)
@@ -43,6 +44,7 @@
 //   APPEND MANY <count>
 //   APPEND RAW
 //   APPEND RAW MANY <count>
+//   APPEND MEMO <field> FROM <file> [OVERWRITE]
 //
 // notes:
 //   APPEND with no arguments appends one blank record through the shared smart append path.
@@ -58,12 +60,21 @@
 //   APPEND RAW appends one record without inline index update.
 //   APPEND RAW MANY <count> performs raw batch append under one lock.
 //   Count values must be positive integers.
+//   APPEND MEMO <field> FROM <file> [OVERWRITE] (DQ-0084 phase B1, 2026-12-18 PT)
+//   reads a file's bytes into an x64 BLOB (W) field of the current record: on
+//   the end of the current value, or in place of it with OVERWRITE (as VFP's
+//   APPEND MEMO). The bytes become a new Binary object in the table's .dtx and
+//   the slot is written through the REPLACE funnel. Refused above SET BLOBMAX
+//   (default 1 GiB), for an x64 text memo (use REPLACE) and on FoxPro/VFP
+//   tables (lane AIF-180). COPY MEMO <field> TO <file> is the pair. Body:
+//   cli::append_memo in cmd_copy_memo.cpp.
 //   APPEND is a table-data mutation command; do not classify it as read-only.
 //
 // risk:
 //   writes_dbf_records: yes
 //   appends_records: yes
 //   updates_indexes: smart append paths
+//   writes_memo_sidecar: APPEND MEMO (a new Binary object in the .dtx)
 //   raw_path_skips_inline_index_update: yes
 //   one_lock_batch: MANY forms
 //   requires_open_table: yes
@@ -76,7 +87,10 @@
 //   COMMIT
 //
 
+#include "cli/cmd_copy_memo.hpp"   // cli::append_memo (APPEND MEMO)
+
 #include <cctype>
+#include <vector>
 #include <cstdint>
 #include <limits>
 #include <sstream>
@@ -164,6 +178,20 @@ void cmd_APPEND(xbase::DbArea& A, std::istringstream& iss)
     }
 
     const std::string u1 = upcase_copy(tok1);
+
+    if (u1 == "MEMO")
+    {
+        std::vector<std::string> tok{tok1};
+        std::string w;
+        while (iss >> w)
+        {
+            if (w.size() >= 2 && (w.front() == '"' || w.front() == '\'') && w.back() == w.front())
+                w = w.substr(1, w.size() - 2);
+            tok.push_back(w);
+        }
+        ::cli::append_memo(A, tok);
+        return;
+    }
 
     if (u1 == "RAW")
     {

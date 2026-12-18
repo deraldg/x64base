@@ -58,4 +58,39 @@ inline StrictTextAnswer read_text_strict_by_id(MemoStore* store,
     return StrictTextAnswer::Text;
 }
 
+// THE BLOB READ (DQ-0084 phase B1, 2026-12-18 PT). The pair of the text read
+// above for an x64 W field: a blank or never-written slot is the EMPTY BLOB
+// (zero bytes; NULL is the null bitmap's business and is decided before this
+// is asked), a live Binary object is its bytes exactly, and anything else --
+// no store, an unreadable id, a TEXT object behind a BLOB slot -- refuses with
+// a reason rather than handing back the id or text as if it were bytes.
+enum class StrictBlobAnswer { Bytes, Refused };
+
+inline StrictBlobAnswer read_blob_strict_by_id(MemoStore* store,
+                                               std::uint64_t object_id,
+                                               std::string& out,
+                                               std::string& reason)
+{
+    out.clear();
+    reason.clear();
+    if (object_id == 0 || object_id == kSpaceFilledMemoSlot)
+        return StrictBlobAnswer::Bytes;
+    if (!store) {
+        reason = "memo backend not attached";
+        return StrictBlobAnswer::Refused;
+    }
+    MemoPayloadKind kind = MemoPayloadKind::Unknown;
+    std::string payload;
+    if (!store->get_payload_id(object_id, payload, &kind)) {
+        reason = "BLOB object " + std::to_string(object_id) + " could not be read";
+        return StrictBlobAnswer::Refused;
+    }
+    if (kind != MemoPayloadKind::Binary) {
+        reason = "object " + std::to_string(object_id) + " behind a BLOB field is text, not bytes";
+        return StrictBlobAnswer::Refused;
+    }
+    out = std::move(payload);
+    return StrictBlobAnswer::Bytes;
+}
+
 } // namespace dottalk::memo

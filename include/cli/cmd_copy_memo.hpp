@@ -17,4 +17,7 @@ namespace xbase { class DbArea; }
 namespace cli {
 // COPY MEMO <field> TO <file> [RAW]; tok starts at MEMO. See cmd_copy_memo.cpp.
 void copy_memo(xbase::DbArea& a, const std::vector<std::string>& tok, bool overwrite);
+// APPEND MEMO <field> FROM <file> [OVERWRITE]; tok starts at MEMO. x64 BLOB
+// (W) fields only (DQ-0084 B1). See cmd_copy_memo.cpp.
+void append_memo(xbase::DbArea& a, const std::vector<std::string>& tok);
 }

@@ -60,8 +60,8 @@ inline bool build_x64_memo_stored_value(DbArea& area,
         if (user_value.empty()) return true;
         const auto& f = area.fields()[static_cast<std::size_t>(field1 - 1)];
         err_out = "field " + f.name + " is a BLOB: it holds bytes, not text, so a "
-                  "text value is refused (BLOB bytes are written over ODBC as a binary "
-                  "parameter, or by COPY MEMO / APPEND MEMO once they support BLOB)";
+                  "text value is refused (write BLOB bytes with APPEND MEMO " + f.name +
+                  " FROM <file> [OVERWRITE]; COPY MEMO " + f.name + " TO <file> reads them)";
         return false;
     }
 

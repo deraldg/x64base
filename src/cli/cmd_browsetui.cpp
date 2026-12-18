@@ -67,6 +67,8 @@
 #include "cli/console.hpp"
 #include "dli/browsetui.hpp"
 #include "memo/memo_display.hpp"
+#include "cli/memo_display.hpp"   // x64_blob_marker (DQ-0084 B-i)
+#include "xbase/x64_memo_slot.hpp"
 #include "cli/replace_multi.hpp"
 
 // External commands
@@ -348,6 +350,18 @@ static bool prompt_value_for_field(Console& con, int footer_y, int term_cols,
     char typeCh = static_cast<char>(std::toupper(static_cast<unsigned char>(fieldType)));
     std::string base = "Set " + fieldName + " (" + std::string(1, typeCh) + "): ";
 
+    // An x64 BLOB is bytes; a typed line is text (DQ-0084 B-d). Say so and
+    // stage nothing: APPEND MEMO <field> FROM <file> writes BLOB bytes.
+    if (xbase::is_x64_blob_field(area, fieldIndex + 1)) {
+        std::string s = base + "a BLOB is not edited here; use APPEND MEMO " + fieldName +
+                        " FROM <file>. <any key>";
+        if (static_cast<int>(s.size()) < term_cols) s.append(static_cast<size_t>(term_cols - static_cast<int>(s.size())), ' ');
+        con.draw_text(0, footer_y, std::string(SGR_FOOTER_BAR) + s + SGR_RESET);
+        std::cout.flush();
+        (void)con.get_key();
+        return false;
+    }
+
     if (typeCh == 'L') {
         std::string curTF = (!current.empty() && (current[0]=='T' || current[0]=='t')) ? "T" : "F";
         std::string msg = base + "[ " + curTF + " ] <Space toggle, Enter accept, Esc cancel>";
@@ -453,6 +467,7 @@ static void render_editor(Console& con, const Size& term, int frame_l, int frame
         const std::string& name = F[static_cast<size_t>(i)].name;
         std::string val = area.get(i + 1);
         rtrim_inplace(val);
+        (void)cli_memo::x64_blob_marker(area, i + 1, val, val);   // DQ-0084 B-i
         auto it = staged.by_name.find(name);
         if (it != staged.by_name.end()) val = it->second;
 
@@ -576,6 +591,7 @@ void cmd_BROWSETUI(xbase::DbArea& area, std::istringstream& iss) {
         for (size_t i = 0; i < F.size(); ++i) {
             std::string value = area.get(static_cast<int>(i) + 1);
             rtrim_inplace(value);
+            (void)cli_memo::x64_blob_marker(area, static_cast<int>(i) + 1, value, value);   // DQ-0084 B-i
             auto it = staged.by_name.find(F[i].name);
             if (it != staged.by_name.end()) value = it->second;
             out.push_back(FieldView{F[i].name, value});

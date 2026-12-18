@@ -27,7 +27,7 @@
 //   COPY TO <DBFNAME> AS <MSDOS|DBASE|FOX26|FOXPRO|VFP|X64> [KEY DROP] [WITHOUT RULES] [OVERWRITE]
 //   COPY TO <DBFNAME> AS X64 VECTOR [KEY DROP] [WITHOUT RULES] [OVERWRITE]
 //   COPY FILE <SRC> TO <DST> [OVERWRITE]
-//   COPY MEMO <FIELD> TO <FILE> [RAW] [OVERWRITE]   (FoxPro/VFP .fpt; G unwraps)
+//   COPY MEMO <FIELD> TO <FILE> [RAW] [OVERWRITE]   (FoxPro/VFP .fpt, G unwraps; x64 BLOB W bytes)
 //   COPY TABLE TO <WS> [WITH INDEXES] [OVERWRITE]
 //   COPY TABLE FROM <WS> [WITH INDEXES] [OVERWRITE]
 //   COPY TABLE <STEM> TO <WS> [WITH INDEXES] [OVERWRITE]
@@ -1438,7 +1438,8 @@ void cmd_COPY(DbArea& a, std::istringstream& iss) {
     }
 
     // COPY FILE <src> TO <dst>
-    // COPY MEMO <field> TO <file> [RAW] -- FoxPro/VFP .fpt memos (AIF-070, G-d).
+    // COPY MEMO <field> TO <file> [RAW] -- FoxPro/VFP .fpt memos (AIF-070, G-d)
+    // and x64 BLOB (W) bytes (DQ-0084 B1).
     if (token_is(tok[0], "MEMO")) {
         ::cli::copy_memo(a, tok, overwrite);
         return;
