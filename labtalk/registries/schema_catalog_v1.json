@@ -4368,7 +4368,7 @@
        "HSL",
        "N",
        19,
-       0
+       2
       ],
       [
        "RHCUR",
@@ -4380,7 +4380,7 @@
        "MSL",
        "N",
        19,
-       0
+       3
       ],
       [
        "BUDAT",
@@ -4467,8 +4467,35 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "RLDNR",
+       "on": "RLDNR",
+       "unique": false,
+       "container": "INDEXES/ACDOCA.cdx",
+       "format": "CDX",
+       "lmdb": false
+      },
+      {
+       "name": "RBUKRS",
+       "on": "RBUKRS",
+       "unique": false,
+       "container": "INDEXES/ACDOCA.cdx",
+       "format": "CDX",
+       "lmdb": false
+      },
+      {
+       "name": "RACCT",
+       "on": "RACCT",
+       "unique": false,
+       "container": "INDEXES/ACDOCA.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "AFKO",
@@ -4496,7 +4523,7 @@
        "GAMNG",
        "N",
        17,
-       0
+       3
       ],
       [
        "PLNNR",
@@ -4523,8 +4550,35 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "AUFNR",
+       "on": "AUFNR",
+       "unique": false,
+       "container": "INDEXES/AFKO.cdx",
+       "format": "CDX",
+       "lmdb": false
+      },
+      {
+       "name": "PLNNR",
+       "on": "PLNNR",
+       "unique": false,
+       "container": "INDEXES/AFKO.cdx",
+       "format": "CDX",
+       "lmdb": false
+      },
+      {
+       "name": "STLNR",
+       "on": "STLNR",
+       "unique": false,
+       "container": "INDEXES/AFKO.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "AFPO",
@@ -4552,13 +4606,13 @@
        "PSMNG",
        "N",
        17,
-       0
+       3
       ],
       [
        "WEMNG",
        "N",
        17,
-       0
+       3
       ],
       [
        "LGORT",
@@ -4567,8 +4621,27 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "AUFNR",
+       "on": "AUFNR",
+       "unique": false,
+       "container": "INDEXES/AFPO.cdx",
+       "format": "CDX",
+       "lmdb": false
+      },
+      {
+       "name": "MATNR",
+       "on": "MATNR",
+       "unique": false,
+       "container": "INDEXES/AFPO.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "AFRU",
@@ -4620,29 +4693,48 @@
        "LMNGA",
        "N",
        17,
-       0
+       3
       ],
       [
        "XMNGA",
        "N",
        17,
-       0
+       3
       ],
       [
        "ISM01",
        "N",
        15,
-       0
+       3
       ],
       [
        "ISM02",
        "N",
        15,
-       0
+       3
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "RUECK",
+       "on": "RUECK",
+       "unique": false,
+       "container": "INDEXES/AFRU.cdx",
+       "format": "CDX",
+       "lmdb": false
+      },
+      {
+       "name": "AUFNR",
+       "on": "AUFNR",
+       "unique": false,
+       "container": "INDEXES/AFRU.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "AFVC",
@@ -4691,8 +4783,35 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "AUFPL",
+       "on": "AUFPL",
+       "unique": false,
+       "container": "INDEXES/AFVC.cdx",
+       "format": "CDX",
+       "lmdb": false
+      },
+      {
+       "name": "AUFNR",
+       "on": "AUFNR",
+       "unique": false,
+       "container": "INDEXES/AFVC.cdx",
+       "format": "CDX",
+       "lmdb": false
+      },
+      {
+       "name": "ARBPL",
+       "on": "ARBPL",
+       "unique": false,
+       "container": "INDEXES/AFVC.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "AUFK",
@@ -4741,8 +4860,27 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "AUFNR",
+       "on": "AUFNR",
+       "unique": false,
+       "container": "INDEXES/AUFK.cdx",
+       "format": "CDX",
+       "lmdb": false
+      },
+      {
+       "name": "WERKS",
+       "on": "WERKS",
+       "unique": false,
+       "container": "INDEXES/AUFK.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "BKPF",
@@ -4815,8 +4953,19 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "BUKRS",
+       "on": "BUKRS",
+       "unique": false,
+       "container": "INDEXES/BKPF.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "BUT000",
@@ -4871,8 +5020,19 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "PARTNER",
+       "on": "PARTNER",
+       "unique": false,
+       "container": "INDEXES/BUT000.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "CRHD",
@@ -4909,8 +5069,27 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "ARBPL",
+       "on": "ARBPL",
+       "unique": false,
+       "container": "INDEXES/CRHD.cdx",
+       "format": "CDX",
+       "lmdb": false
+      },
+      {
+       "name": "WERKS",
+       "on": "WERKS",
+       "unique": false,
+       "container": "INDEXES/CRHD.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "CSKS",
@@ -4959,8 +5138,27 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "KOKRS",
+       "on": "KOKRS",
+       "unique": false,
+       "container": "INDEXES/CSKS.cdx",
+       "format": "CDX",
+       "lmdb": false
+      },
+      {
+       "name": "BUKRS",
+       "on": "BUKRS",
+       "unique": false,
+       "container": "INDEXES/CSKS.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "EBAN",
@@ -4994,7 +5192,7 @@
        "MENGE",
        "N",
        17,
-       0
+       3
       ],
       [
        "BADAT",
@@ -5021,8 +5219,27 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "BANFN",
+       "on": "BANFN",
+       "unique": false,
+       "container": "INDEXES/EBAN.cdx",
+       "format": "CDX",
+       "lmdb": false
+      },
+      {
+       "name": "MATNR",
+       "on": "MATNR",
+       "unique": false,
+       "container": "INDEXES/EBAN.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "EINA",
@@ -5047,8 +5264,35 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "INFNR",
+       "on": "INFNR",
+       "unique": false,
+       "container": "INDEXES/EINA.cdx",
+       "format": "CDX",
+       "lmdb": false
+      },
+      {
+       "name": "MATNR",
+       "on": "MATNR",
+       "unique": false,
+       "container": "INDEXES/EINA.cdx",
+       "format": "CDX",
+       "lmdb": false
+      },
+      {
+       "name": "LIFNR",
+       "on": "LIFNR",
+       "unique": false,
+       "container": "INDEXES/EINA.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "EINE",
@@ -5076,7 +5320,7 @@
        "NETPR",
        "N",
        13,
-       0
+       2
       ],
       [
        "PEINH",
@@ -5091,8 +5335,19 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "INFNR",
+       "on": "INFNR",
+       "unique": false,
+       "container": "INDEXES/EINE.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "EKBE",
@@ -5156,13 +5411,13 @@
        "MENGE",
        "N",
        17,
-       0
+       3
       ],
       [
        "DMBTR",
        "N",
        17,
-       0
+       2
       ],
       [
        "SHKZG",
@@ -5171,8 +5426,19 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "EBELN",
+       "on": "EBELN",
+       "unique": false,
+       "container": "INDEXES/EKBE.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "EKET",
@@ -5206,17 +5472,28 @@
        "MENGE",
        "N",
        17,
-       0
+       3
       ],
       [
        "WEMNG",
        "N",
        17,
-       0
+       3
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "EBELN",
+       "on": "EBELN",
+       "unique": false,
+       "container": "INDEXES/EKET.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "EKKO",
@@ -5277,8 +5554,35 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "EBELN",
+       "on": "EBELN",
+       "unique": false,
+       "container": "INDEXES/EKKO.cdx",
+       "format": "CDX",
+       "lmdb": false
+      },
+      {
+       "name": "LIFNR",
+       "on": "LIFNR",
+       "unique": false,
+       "container": "INDEXES/EKKO.cdx",
+       "format": "CDX",
+       "lmdb": false
+      },
+      {
+       "name": "BUKRS",
+       "on": "BUKRS",
+       "unique": false,
+       "container": "INDEXES/EKKO.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "EKPO",
@@ -5318,7 +5622,7 @@
        "MENGE",
        "N",
        17,
-       0
+       3
       ],
       [
        "MEINS",
@@ -5330,13 +5634,13 @@
        "NETPR",
        "N",
        13,
-       0
+       2
       ],
       [
        "NETWR",
        "N",
        17,
-       0
+       2
       ],
       [
        "BANFN",
@@ -5351,8 +5655,27 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "EBELN",
+       "on": "EBELN",
+       "unique": false,
+       "container": "INDEXES/EKPO.cdx",
+       "format": "CDX",
+       "lmdb": false
+      },
+      {
+       "name": "MATNR",
+       "on": "MATNR",
+       "unique": false,
+       "container": "INDEXES/EKPO.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "KNA1",
@@ -5413,8 +5736,19 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "KUNNR",
+       "on": "KUNNR",
+       "unique": false,
+       "container": "INDEXES/KNA1.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "KNB1",
@@ -5445,8 +5779,27 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "KUNNR",
+       "on": "KUNNR",
+       "unique": false,
+       "container": "INDEXES/KNB1.cdx",
+       "format": "CDX",
+       "lmdb": false
+      },
+      {
+       "name": "BUKRS",
+       "on": "BUKRS",
+       "unique": false,
+       "container": "INDEXES/KNB1.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "KNVV",
@@ -5501,8 +5854,27 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "KUNNR",
+       "on": "KUNNR",
+       "unique": false,
+       "container": "INDEXES/KNVV.cdx",
+       "format": "CDX",
+       "lmdb": false
+      },
+      {
+       "name": "VKORG",
+       "on": "VKORG",
+       "unique": false,
+       "container": "INDEXES/KNVV.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "KONH",
@@ -5545,8 +5917,19 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "KNUMH",
+       "on": "KNUMH",
+       "unique": false,
+       "container": "INDEXES/KONH.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "KONP",
@@ -5574,7 +5957,7 @@
        "KBETR",
        "N",
        13,
-       0
+       2
       ],
       [
        "KONWA",
@@ -5589,8 +5972,19 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "KNUMH",
+       "on": "KNUMH",
+       "unique": false,
+       "container": "INDEXES/KONP.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "LFA1",
@@ -5651,8 +6045,19 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "LIFNR",
+       "on": "LIFNR",
+       "unique": false,
+       "container": "INDEXES/LFA1.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "LFB1",
@@ -5683,8 +6088,27 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "LIFNR",
+       "on": "LIFNR",
+       "unique": false,
+       "container": "INDEXES/LFB1.cdx",
+       "format": "CDX",
+       "lmdb": false
+      },
+      {
+       "name": "BUKRS",
+       "on": "BUKRS",
+       "unique": false,
+       "container": "INDEXES/LFB1.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "LFM1",
@@ -5721,8 +6145,19 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "LIFNR",
+       "on": "LIFNR",
+       "unique": false,
+       "container": "INDEXES/LFM1.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "LIKP",
@@ -5765,8 +6200,27 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "VBELN",
+       "on": "VBELN",
+       "unique": false,
+       "container": "INDEXES/LIKP.cdx",
+       "format": "CDX",
+       "lmdb": false
+      },
+      {
+       "name": "KUNNR",
+       "on": "KUNNR",
+       "unique": false,
+       "container": "INDEXES/LIKP.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "LIPS",
@@ -5806,7 +6260,7 @@
        "LFIMG",
        "N",
        17,
-       0
+       3
       ],
       [
        "VGBEL",
@@ -5821,8 +6275,27 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "VBELN",
+       "on": "VBELN",
+       "unique": false,
+       "container": "INDEXES/LIPS.cdx",
+       "format": "CDX",
+       "lmdb": false
+      },
+      {
+       "name": "VGBEL",
+       "on": "VGBEL",
+       "unique": false,
+       "container": "INDEXES/LIPS.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "MAKT",
@@ -5847,8 +6320,19 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "MATNR",
+       "on": "MATNR",
+       "unique": false,
+       "container": "INDEXES/MAKT.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "MAPL",
@@ -5885,8 +6369,27 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "MATNR",
+       "on": "MATNR",
+       "unique": false,
+       "container": "INDEXES/MAPL.cdx",
+       "format": "CDX",
+       "lmdb": false
+      },
+      {
+       "name": "PLNNR",
+       "on": "PLNNR",
+       "unique": false,
+       "container": "INDEXES/MAPL.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "MARA",
@@ -5920,13 +6423,13 @@
        "BRGEW",
        "N",
        15,
-       0
+       3
       ],
       [
        "NTGEW",
        "N",
        15,
-       0
+       3
       ],
       [
        "GEWEI",
@@ -5947,8 +6450,19 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "MATNR",
+       "on": "MATNR",
+       "unique": false,
+       "container": "INDEXES/MARA.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "MARC",
@@ -5982,7 +6496,7 @@
        "EISBE",
        "N",
        15,
-       0
+       3
       ],
       [
        "PLIFZ",
@@ -6003,8 +6517,27 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "MATNR",
+       "on": "MATNR",
+       "unique": false,
+       "container": "INDEXES/MARC.cdx",
+       "format": "CDX",
+       "lmdb": false
+      },
+      {
+       "name": "WERKS",
+       "on": "WERKS",
+       "unique": false,
+       "container": "INDEXES/MARC.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "MARD",
@@ -6032,11 +6565,30 @@
        "LABST",
        "N",
        17,
-       0
+       3
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "MATNR",
+       "on": "MATNR",
+       "unique": false,
+       "container": "INDEXES/MARD.cdx",
+       "format": "CDX",
+       "lmdb": false
+      },
+      {
+       "name": "WERKS",
+       "on": "WERKS",
+       "unique": false,
+       "container": "INDEXES/MARD.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "MAST",
@@ -6073,8 +6625,27 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "MATNR",
+       "on": "MATNR",
+       "unique": false,
+       "container": "INDEXES/MAST.cdx",
+       "format": "CDX",
+       "lmdb": false
+      },
+      {
+       "name": "STLNR",
+       "on": "STLNR",
+       "unique": false,
+       "container": "INDEXES/MAST.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "MATDOC",
@@ -6132,7 +6703,7 @@
        "MENGE",
        "N",
        17,
-       0
+       3
       ],
       [
        "MEINS",
@@ -6144,7 +6715,7 @@
        "DMBTR",
        "N",
        17,
-       0
+       2
       ],
       [
        "BUDAT",
@@ -6195,8 +6766,27 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "MBLNR",
+       "on": "MBLNR",
+       "unique": false,
+       "container": "INDEXES/MATDOC.cdx",
+       "format": "CDX",
+       "lmdb": false
+      },
+      {
+       "name": "MATNR",
+       "on": "MATNR",
+       "unique": false,
+       "container": "INDEXES/MATDOC.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "MBEW",
@@ -6230,7 +6820,7 @@
        "STPRS",
        "N",
        13,
-       0
+       2
       ],
       [
        "PEINH",
@@ -6242,11 +6832,22 @@
        "VERPR",
        "N",
        13,
-       0
+       2
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "MATNR",
+       "on": "MATNR",
+       "unique": false,
+       "container": "INDEXES/MBEW.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "PLKO",
@@ -6283,8 +6884,27 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "PLNNR",
+       "on": "PLNNR",
+       "unique": false,
+       "container": "INDEXES/PLKO.cdx",
+       "format": "CDX",
+       "lmdb": false
+      },
+      {
+       "name": "WERKS",
+       "on": "WERKS",
+       "unique": false,
+       "container": "INDEXES/PLKO.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "PLPO",
@@ -6324,23 +6944,42 @@
        "VGW01",
        "N",
        11,
-       0
+       3
       ],
       [
        "VGW02",
        "N",
        11,
-       0
+       3
       ],
       [
        "BMSCH",
        "N",
        15,
-       0
+       3
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "PLNNR",
+       "on": "PLNNR",
+       "unique": false,
+       "container": "INDEXES/PLPO.cdx",
+       "format": "CDX",
+       "lmdb": false
+      },
+      {
+       "name": "ARBPL",
+       "on": "ARBPL",
+       "unique": false,
+       "container": "INDEXES/PLPO.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "RBKP",
@@ -6386,13 +7025,13 @@
        "RMWWR",
        "N",
        17,
-       0
+       2
       ],
       [
        "WMWST1",
        "N",
        17,
-       0
+       2
       ],
       [
        "WAERS",
@@ -6401,8 +7040,27 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "BELNR",
+       "on": "BELNR",
+       "unique": false,
+       "container": "INDEXES/RBKP.cdx",
+       "format": "CDX",
+       "lmdb": false
+      },
+      {
+       "name": "LIFNR",
+       "on": "LIFNR",
+       "unique": false,
+       "container": "INDEXES/RBKP.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "RESB",
@@ -6454,13 +7112,13 @@
        "BDMNG",
        "N",
        17,
-       0
+       3
       ],
       [
        "ENMNG",
        "N",
        17,
-       0
+       3
       ],
       [
        "AUFNR",
@@ -6469,8 +7127,35 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "RSNUM",
+       "on": "RSNUM",
+       "unique": false,
+       "container": "INDEXES/RESB.cdx",
+       "format": "CDX",
+       "lmdb": false
+      },
+      {
+       "name": "AUFNR",
+       "on": "AUFNR",
+       "unique": false,
+       "container": "INDEXES/RESB.cdx",
+       "format": "CDX",
+       "lmdb": false
+      },
+      {
+       "name": "MATNR",
+       "on": "MATNR",
+       "unique": false,
+       "container": "INDEXES/RESB.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "RSEG",
@@ -6516,17 +7201,36 @@
        "MENGE",
        "N",
        17,
-       0
+       3
       ],
       [
        "WRBTR",
        "N",
        17,
-       0
+       2
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "BELNR",
+       "on": "BELNR",
+       "unique": false,
+       "container": "INDEXES/RSEG.cdx",
+       "format": "CDX",
+       "lmdb": false
+      },
+      {
+       "name": "EBELN",
+       "on": "EBELN",
+       "unique": false,
+       "container": "INDEXES/RSEG.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "SKA1",
@@ -6563,8 +7267,19 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "KTOPL",
+       "on": "KTOPL",
+       "unique": false,
+       "container": "INDEXES/SKA1.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "SKAT",
@@ -6595,8 +7310,27 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "SPRAS",
+       "on": "SPRAS",
+       "unique": false,
+       "container": "INDEXES/SKAT.cdx",
+       "format": "CDX",
+       "lmdb": false
+      },
+      {
+       "name": "KTOPL",
+       "on": "KTOPL",
+       "unique": false,
+       "container": "INDEXES/SKAT.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "SKB1",
@@ -6639,8 +7373,19 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "BUKRS",
+       "on": "BUKRS",
+       "unique": false,
+       "container": "INDEXES/SKB1.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "STKO",
@@ -6668,7 +7413,7 @@
        "BMENG",
        "N",
        15,
-       0
+       3
       ],
       [
        "STLST",
@@ -6683,8 +7428,19 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "STLNR",
+       "on": "STLNR",
+       "unique": false,
+       "container": "INDEXES/STKO.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "STPO",
@@ -6712,7 +7468,7 @@
        "MENGE",
        "N",
        15,
-       0
+       3
       ],
       [
        "MEINS",
@@ -6721,8 +7477,27 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "STLNR",
+       "on": "STLNR",
+       "unique": false,
+       "container": "INDEXES/STPO.cdx",
+       "format": "CDX",
+       "lmdb": false
+      },
+      {
+       "name": "IDNRK",
+       "on": "IDNRK",
+       "unique": false,
+       "container": "INDEXES/STPO.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "T001",
@@ -6765,8 +7540,19 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "BUKRS",
+       "on": "BUKRS",
+       "unique": false,
+       "container": "INDEXES/T001.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "T001L",
@@ -6791,8 +7577,19 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "WERKS",
+       "on": "WERKS",
+       "unique": false,
+       "container": "INDEXES/T001L.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "T001W",
@@ -6841,8 +7638,27 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "WERKS",
+       "on": "WERKS",
+       "unique": false,
+       "container": "INDEXES/T001W.cdx",
+       "format": "CDX",
+       "lmdb": false
+      },
+      {
+       "name": "BUKRS",
+       "on": "BUKRS",
+       "unique": false,
+       "container": "INDEXES/T001W.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "TVKO",
@@ -6873,8 +7689,27 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "VKORG",
+       "on": "VKORG",
+       "unique": false,
+       "container": "INDEXES/TVKO.cdx",
+       "format": "CDX",
+       "lmdb": false
+      },
+      {
+       "name": "BUKRS",
+       "on": "BUKRS",
+       "unique": false,
+       "container": "INDEXES/TVKO.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "VBAK",
@@ -6938,7 +7773,7 @@
        "NETWR",
        "N",
        17,
-       0
+       2
       ],
       [
        "WAERK",
@@ -6947,8 +7782,35 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "VBELN",
+       "on": "VBELN",
+       "unique": false,
+       "container": "INDEXES/VBAK.cdx",
+       "format": "CDX",
+       "lmdb": false
+      },
+      {
+       "name": "KUNNR",
+       "on": "KUNNR",
+       "unique": false,
+       "container": "INDEXES/VBAK.cdx",
+       "format": "CDX",
+       "lmdb": false
+      },
+      {
+       "name": "VKORG",
+       "on": "VKORG",
+       "unique": false,
+       "container": "INDEXES/VBAK.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "VBAP",
@@ -6982,7 +7844,7 @@
        "KWMENG",
        "N",
        17,
-       0
+       3
       ],
       [
        "VRKME",
@@ -6994,13 +7856,13 @@
        "NETPR",
        "N",
        13,
-       0
+       2
       ],
       [
        "NETWR",
        "N",
        17,
-       0
+       2
       ],
       [
        "ABGRU",
@@ -7009,8 +7871,35 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "VBELN",
+       "on": "VBELN",
+       "unique": false,
+       "container": "INDEXES/VBAP.cdx",
+       "format": "CDX",
+       "lmdb": false
+      },
+      {
+       "name": "MATNR",
+       "on": "MATNR",
+       "unique": false,
+       "container": "INDEXES/VBAP.cdx",
+       "format": "CDX",
+       "lmdb": false
+      },
+      {
+       "name": "WERKS",
+       "on": "WERKS",
+       "unique": false,
+       "container": "INDEXES/VBAP.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "VBEP",
@@ -7044,17 +7933,28 @@
        "WMENG",
        "N",
        17,
-       0
+       3
       ],
       [
        "BMENG",
        "N",
        17,
-       0
+       3
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "VBELN",
+       "on": "VBELN",
+       "unique": false,
+       "container": "INDEXES/VBEP.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "VBFA",
@@ -7100,7 +8000,7 @@
        "RFMNG",
        "N",
        17,
-       0
+       3
       ],
       [
        "ERDAT",
@@ -7109,8 +8009,19 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "VBELV",
+       "on": "VBELV",
+       "unique": false,
+       "container": "INDEXES/VBFA.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "VBRK",
@@ -7144,13 +8055,13 @@
        "NETWR",
        "N",
        17,
-       0
+       2
       ],
       [
        "MWSBK",
        "N",
        17,
-       0
+       2
       ],
       [
        "WAERK",
@@ -7171,8 +8082,27 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "VBELN",
+       "on": "VBELN",
+       "unique": false,
+       "container": "INDEXES/VBRK.cdx",
+       "format": "CDX",
+       "lmdb": false
+      },
+      {
+       "name": "KUNRG",
+       "on": "KUNRG",
+       "unique": false,
+       "container": "INDEXES/VBRK.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "VBRP",
@@ -7200,13 +8130,13 @@
        "FKIMG",
        "N",
        17,
-       0
+       3
       ],
       [
        "NETWR",
        "N",
        17,
-       0
+       2
       ],
       [
        "VGBEL",
@@ -7233,8 +8163,35 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "VBELN",
+       "on": "VBELN",
+       "unique": false,
+       "container": "INDEXES/VBRP.cdx",
+       "format": "CDX",
+       "lmdb": false
+      },
+      {
+       "name": "VGBEL",
+       "on": "VGBEL",
+       "unique": false,
+       "container": "INDEXES/VBRP.cdx",
+       "format": "CDX",
+       "lmdb": false
+      },
+      {
+       "name": "AUBEL",
+       "on": "AUBEL",
+       "unique": false,
+       "container": "INDEXES/VBRP.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     }
    ]
   },
@@ -7306,7 +8263,7 @@
        "c_acctbal",
        "N",
        17,
-       0
+       2
       ],
       [
        "c_mktsegment",
@@ -7321,8 +8278,27 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "C_CUSTKEY",
+       "on": "c_custkey",
+       "unique": false,
+       "container": "INDEXES/CUSTOMER.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "C_NATIONKEY",
+       "on": "c_nationkey",
+       "unique": false,
+       "container": "INDEXES/CUSTOMER.cdx",
+       "format": "CDX",
+       "lmdb": true
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "lineitem",
@@ -7356,25 +8332,25 @@
        "l_quantity",
        "N",
        17,
-       0
+       2
       ],
       [
        "l_extendedprice",
        "N",
        17,
-       0
+       2
       ],
       [
        "l_discount",
        "N",
        17,
-       0
+       2
       ],
       [
        "l_tax",
        "N",
        17,
-       0
+       2
       ],
       [
        "l_returnflag",
@@ -7425,8 +8401,35 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "L_ORDERKEY",
+       "on": "l_orderkey",
+       "unique": false,
+       "container": "INDEXES/LINEITEM.cdx",
+       "format": "CDX",
+       "lmdb": false
+      },
+      {
+       "name": "L_PARTKEY",
+       "on": "l_partkey",
+       "unique": false,
+       "container": "INDEXES/LINEITEM.cdx",
+       "format": "CDX",
+       "lmdb": false
+      },
+      {
+       "name": "L_SUPPKEY",
+       "on": "l_suppkey",
+       "unique": false,
+       "container": "INDEXES/LINEITEM.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "nation",
@@ -7457,8 +8460,27 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "N_NATIONKEY",
+       "on": "n_nationkey",
+       "unique": false,
+       "container": "INDEXES/NATION.cdx",
+       "format": "CDX",
+       "lmdb": false
+      },
+      {
+       "name": "N_REGIONKEY",
+       "on": "n_regionkey",
+       "unique": false,
+       "container": "INDEXES/NATION.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "orders",
@@ -7486,7 +8508,7 @@
        "o_totalprice",
        "N",
        17,
-       0
+       2
       ],
       [
        "o_orderdate",
@@ -7519,8 +8541,27 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "O_ORDERKEY",
+       "on": "o_orderkey",
+       "unique": false,
+       "container": "INDEXES/ORDERS.cdx",
+       "format": "CDX",
+       "lmdb": false
+      },
+      {
+       "name": "O_CUSTKEY",
+       "on": "o_custkey",
+       "unique": false,
+       "container": "INDEXES/ORDERS.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "part",
@@ -7572,7 +8613,7 @@
        "p_retailprice",
        "N",
        17,
-       0
+       2
       ],
       [
        "p_comment",
@@ -7581,8 +8622,19 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "P_PARTKEY",
+       "on": "p_partkey",
+       "unique": false,
+       "container": "INDEXES/PART.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "partsupp",
@@ -7610,7 +8662,7 @@
        "ps_supplycost",
        "N",
        17,
-       0
+       2
       ],
       [
        "ps_comment",
@@ -7619,8 +8671,27 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "PS_PARTKEY",
+       "on": "ps_partkey",
+       "unique": false,
+       "container": "INDEXES/PARTSUPP.cdx",
+       "format": "CDX",
+       "lmdb": false
+      },
+      {
+       "name": "PS_SUPPKEY",
+       "on": "ps_suppkey",
+       "unique": false,
+       "container": "INDEXES/PARTSUPP.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "region",
@@ -7645,8 +8716,19 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "R_REGIONKEY",
+       "on": "r_regionkey",
+       "unique": false,
+       "container": "INDEXES/REGION.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "supplier",
@@ -7686,7 +8768,7 @@
        "s_acctbal",
        "N",
        17,
-       0
+       2
       ],
       [
        "s_comment",
@@ -7695,8 +8777,27 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "S_SUPPKEY",
+       "on": "s_suppkey",
+       "unique": false,
+       "container": "INDEXES/SUPPLIER.cdx",
+       "format": "CDX",
+       "lmdb": false
+      },
+      {
+       "name": "S_NATIONKEY",
+       "on": "s_nationkey",
+       "unique": false,
+       "container": "INDEXES/SUPPLIER.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     }
    ]
   },
@@ -7910,17 +9011,28 @@
        "cc_gmt_offset",
        "N",
        7,
-       0
+       2
       ],
       [
        "cc_tax_percentage",
        "N",
        7,
-       0
+       2
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "CC_CALL_CENTER_SK",
+       "on": "cc_call_center_sk",
+       "unique": false,
+       "container": "INDEXES/CALL_CENTER.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "catalog_page",
@@ -7981,8 +9093,19 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "CP_CATALOG_PAGE_SK",
+       "on": "cp_catalog_page_sk",
+       "unique": false,
+       "container": "INDEXES/CATALOG_PAGE.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "catalog_returns",
@@ -8100,59 +9223,86 @@
        "cr_return_amount",
        "N",
        9,
-       0
+       2
       ],
       [
        "cr_return_tax",
        "N",
        9,
-       0
+       2
       ],
       [
        "cr_return_amt_inc_tax",
        "N",
        9,
-       0
+       2
       ],
       [
        "cr_fee",
        "N",
        9,
-       0
+       2
       ],
       [
        "cr_return_ship_cost",
        "N",
        9,
-       0
+       2
       ],
       [
        "cr_refunded_cash",
        "N",
        9,
-       0
+       2
       ],
       [
        "cr_reversed_charge",
        "N",
        9,
-       0
+       2
       ],
       [
        "cr_store_credit",
        "N",
        9,
-       0
+       2
       ],
       [
        "cr_net_loss",
        "N",
        9,
-       0
+       2
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "CR_ITEM_SK",
+       "on": "cr_item_sk",
+       "unique": false,
+       "container": "INDEXES/CATALOG_RETURNS.cdx",
+       "format": "CDX",
+       "lmdb": false
+      },
+      {
+       "name": "CR_RETURNED_DATE_SK",
+       "on": "cr_returned_date_sk",
+       "unique": false,
+       "container": "INDEXES/CATALOG_RETURNS.cdx",
+       "format": "CDX",
+       "lmdb": false
+      },
+      {
+       "name": "CR_ORDER_NUMBER",
+       "on": "cr_order_number",
+       "unique": false,
+       "container": "INDEXES/CATALOG_RETURNS.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "catalog_sales",
@@ -8276,95 +9426,122 @@
        "cs_wholesale_cost",
        "N",
        9,
-       0
+       2
       ],
       [
        "cs_list_price",
        "N",
        9,
-       0
+       2
       ],
       [
        "cs_sales_price",
        "N",
        9,
-       0
+       2
       ],
       [
        "cs_ext_discount_amt",
        "N",
        9,
-       0
+       2
       ],
       [
        "cs_ext_sales_price",
        "N",
        9,
-       0
+       2
       ],
       [
        "cs_ext_wholesale_cost",
        "N",
        9,
-       0
+       2
       ],
       [
        "cs_ext_list_price",
        "N",
        9,
-       0
+       2
       ],
       [
        "cs_ext_tax",
        "N",
        9,
-       0
+       2
       ],
       [
        "cs_coupon_amt",
        "N",
        9,
-       0
+       2
       ],
       [
        "cs_ext_ship_cost",
        "N",
        9,
-       0
+       2
       ],
       [
        "cs_net_paid",
        "N",
        9,
-       0
+       2
       ],
       [
        "cs_net_paid_inc_tax",
        "N",
        9,
-       0
+       2
       ],
       [
        "cs_net_paid_inc_ship",
        "N",
        9,
-       0
+       2
       ],
       [
        "cs_net_paid_inc_ship_tax",
        "N",
        9,
-       0
+       2
       ],
       [
        "cs_net_profit",
        "N",
        9,
-       0
+       2
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "CS_ITEM_SK",
+       "on": "cs_item_sk",
+       "unique": false,
+       "container": "INDEXES/CATALOG_SALES.cdx",
+       "format": "CDX",
+       "lmdb": false
+      },
+      {
+       "name": "CS_SOLD_DATE_SK",
+       "on": "cs_sold_date_sk",
+       "unique": false,
+       "container": "INDEXES/CATALOG_SALES.cdx",
+       "format": "CDX",
+       "lmdb": false
+      },
+      {
+       "name": "CS_ORDER_NUMBER",
+       "on": "cs_order_number",
+       "unique": false,
+       "container": "INDEXES/CATALOG_SALES.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "customer",
@@ -8479,8 +9656,19 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "C_CUSTOMER_SK",
+       "on": "c_customer_sk",
+       "unique": false,
+       "container": "INDEXES/CUSTOMER.cdx",
+       "format": "CDX",
+       "lmdb": true
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "customer_address",
@@ -8556,7 +9744,7 @@
        "ca_gmt_offset",
        "N",
        7,
-       0
+       2
       ],
       [
        "ca_location_type",
@@ -8565,8 +9753,19 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "CA_ADDRESS_SK",
+       "on": "ca_address_sk",
+       "unique": false,
+       "container": "INDEXES/CUSTOMER_ADDRESS.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "customer_demographics",
@@ -8627,8 +9826,19 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "CD_DEMO_SK",
+       "on": "cd_demo_sk",
+       "unique": false,
+       "container": "INDEXES/CUSTOMER_DEMOGRAPHICS.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "date_dim",
@@ -8803,8 +10013,19 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "D_DATE_SK",
+       "on": "d_date_sk",
+       "unique": false,
+       "container": "INDEXES/DATE_DIM.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "household_demographics",
@@ -8841,8 +10062,19 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "HD_DEMO_SK",
+       "on": "hd_demo_sk",
+       "unique": false,
+       "container": "INDEXES/HOUSEHOLD_DEMOGRAPHICS.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "income_band",
@@ -8867,8 +10099,19 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "IB_INCOME_BAND_SK",
+       "on": "ib_income_band_sk",
+       "unique": false,
+       "container": "INDEXES/INCOME_BAND.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "inventory",
@@ -8899,8 +10142,27 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "INV_ITEM_SK",
+       "on": "inv_item_sk",
+       "unique": false,
+       "container": "INDEXES/INVENTORY.cdx",
+       "format": "CDX",
+       "lmdb": false
+      },
+      {
+       "name": "INV_DATE_SK",
+       "on": "inv_date_sk",
+       "unique": false,
+       "container": "INDEXES/INVENTORY.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "item",
@@ -8940,13 +10202,13 @@
        "i_current_price",
        "N",
        9,
-       0
+       2
       ],
       [
        "i_wholesale_cost",
        "N",
        9,
-       0
+       2
       ],
       [
        "i_brand_id",
@@ -9039,8 +10301,19 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "I_ITEM_SK",
+       "on": "i_item_sk",
+       "unique": false,
+       "container": "INDEXES/ITEM.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "promotion",
@@ -9080,7 +10353,7 @@
        "p_cost",
        "N",
        17,
-       0
+       2
       ],
       [
        "p_response_target",
@@ -9161,8 +10434,19 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "P_PROMO_SK",
+       "on": "p_promo_sk",
+       "unique": false,
+       "container": "INDEXES/PROMOTION.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "reason",
@@ -9187,8 +10471,19 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "R_REASON_SK",
+       "on": "r_reason_sk",
+       "unique": false,
+       "container": "INDEXES/REASON.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "ship_mode",
@@ -9231,8 +10526,19 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "SM_SHIP_MODE_SK",
+       "on": "sm_ship_mode_sk",
+       "unique": false,
+       "container": "INDEXES/SHIP_MODE.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "store",
@@ -9404,17 +10710,28 @@
        "s_gmt_offset",
        "N",
        7,
-       0
+       2
       ],
       [
        "s_tax_percentage",
        "N",
        7,
-       0
+       2
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "S_STORE_SK",
+       "on": "s_store_sk",
+       "unique": false,
+       "container": "INDEXES/STORE.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "store_returns",
@@ -9490,59 +10807,86 @@
        "sr_return_amt",
        "N",
        9,
-       0
+       2
       ],
       [
        "sr_return_tax",
        "N",
        9,
-       0
+       2
       ],
       [
        "sr_return_amt_inc_tax",
        "N",
        9,
-       0
+       2
       ],
       [
        "sr_fee",
        "N",
        9,
-       0
+       2
       ],
       [
        "sr_return_ship_cost",
        "N",
        9,
-       0
+       2
       ],
       [
        "sr_refunded_cash",
        "N",
        9,
-       0
+       2
       ],
       [
        "sr_reversed_charge",
        "N",
        9,
-       0
+       2
       ],
       [
        "sr_store_credit",
        "N",
        9,
-       0
+       2
       ],
       [
        "sr_net_loss",
        "N",
        9,
-       0
+       2
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "SR_ITEM_SK",
+       "on": "sr_item_sk",
+       "unique": false,
+       "container": "INDEXES/STORE_RETURNS.cdx",
+       "format": "CDX",
+       "lmdb": false
+      },
+      {
+       "name": "SR_RETURNED_DATE_SK",
+       "on": "sr_returned_date_sk",
+       "unique": false,
+       "container": "INDEXES/STORE_RETURNS.cdx",
+       "format": "CDX",
+       "lmdb": false
+      },
+      {
+       "name": "SR_TICKET_NUMBER",
+       "on": "sr_ticket_number",
+       "unique": false,
+       "container": "INDEXES/STORE_RETURNS.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "store_sales",
@@ -9618,77 +10962,104 @@
        "ss_wholesale_cost",
        "N",
        9,
-       0
+       2
       ],
       [
        "ss_list_price",
        "N",
        9,
-       0
+       2
       ],
       [
        "ss_sales_price",
        "N",
        9,
-       0
+       2
       ],
       [
        "ss_ext_discount_amt",
        "N",
        9,
-       0
+       2
       ],
       [
        "ss_ext_sales_price",
        "N",
        9,
-       0
+       2
       ],
       [
        "ss_ext_wholesale_cost",
        "N",
        9,
-       0
+       2
       ],
       [
        "ss_ext_list_price",
        "N",
        9,
-       0
+       2
       ],
       [
        "ss_ext_tax",
        "N",
        9,
-       0
+       2
       ],
       [
        "ss_coupon_amt",
        "N",
        9,
-       0
+       2
       ],
       [
        "ss_net_paid",
        "N",
        9,
-       0
+       2
       ],
       [
        "ss_net_paid_inc_tax",
        "N",
        9,
-       0
+       2
       ],
       [
        "ss_net_profit",
        "N",
        9,
-       0
+       2
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "SS_ITEM_SK",
+       "on": "ss_item_sk",
+       "unique": false,
+       "container": "INDEXES/STORE_SALES.cdx",
+       "format": "CDX",
+       "lmdb": false
+      },
+      {
+       "name": "SS_SOLD_DATE_SK",
+       "on": "ss_sold_date_sk",
+       "unique": false,
+       "container": "INDEXES/STORE_SALES.cdx",
+       "format": "CDX",
+       "lmdb": false
+      },
+      {
+       "name": "SS_TICKET_NUMBER",
+       "on": "ss_ticket_number",
+       "unique": false,
+       "container": "INDEXES/STORE_SALES.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "time_dim",
@@ -9755,8 +11126,19 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "T_TIME_SK",
+       "on": "t_time_sk",
+       "unique": false,
+       "container": "INDEXES/TIME_DIM.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "warehouse",
@@ -9844,11 +11226,22 @@
        "w_gmt_offset",
        "N",
        7,
-       0
+       2
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "W_WAREHOUSE_SK",
+       "on": "w_warehouse_sk",
+       "unique": false,
+       "container": "INDEXES/WAREHOUSE.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "web_page",
@@ -9939,8 +11332,19 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "WP_WEB_PAGE_SK",
+       "on": "wp_web_page_sk",
+       "unique": false,
+       "container": "INDEXES/WEB_PAGE.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "web_returns",
@@ -10040,59 +11444,86 @@
        "wr_return_amt",
        "N",
        9,
-       0
+       2
       ],
       [
        "wr_return_tax",
        "N",
        9,
-       0
+       2
       ],
       [
        "wr_return_amt_inc_tax",
        "N",
        9,
-       0
+       2
       ],
       [
        "wr_fee",
        "N",
        9,
-       0
+       2
       ],
       [
        "wr_return_ship_cost",
        "N",
        9,
-       0
+       2
       ],
       [
        "wr_refunded_cash",
        "N",
        9,
-       0
+       2
       ],
       [
        "wr_reversed_charge",
        "N",
        9,
-       0
+       2
       ],
       [
        "wr_account_credit",
        "N",
        9,
-       0
+       2
       ],
       [
        "wr_net_loss",
        "N",
        9,
-       0
+       2
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "WR_ITEM_SK",
+       "on": "wr_item_sk",
+       "unique": false,
+       "container": "INDEXES/WEB_RETURNS.cdx",
+       "format": "CDX",
+       "lmdb": false
+      },
+      {
+       "name": "WR_RETURNED_DATE_SK",
+       "on": "wr_returned_date_sk",
+       "unique": false,
+       "container": "INDEXES/WEB_RETURNS.cdx",
+       "format": "CDX",
+       "lmdb": false
+      },
+      {
+       "name": "WR_ORDER_NUMBER",
+       "on": "wr_order_number",
+       "unique": false,
+       "container": "INDEXES/WEB_RETURNS.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "web_sales",
@@ -10216,95 +11647,122 @@
        "ws_wholesale_cost",
        "N",
        9,
-       0
+       2
       ],
       [
        "ws_list_price",
        "N",
        9,
-       0
+       2
       ],
       [
        "ws_sales_price",
        "N",
        9,
-       0
+       2
       ],
       [
        "ws_ext_discount_amt",
        "N",
        9,
-       0
+       2
       ],
       [
        "ws_ext_sales_price",
        "N",
        9,
-       0
+       2
       ],
       [
        "ws_ext_wholesale_cost",
        "N",
        9,
-       0
+       2
       ],
       [
        "ws_ext_list_price",
        "N",
        9,
-       0
+       2
       ],
       [
        "ws_ext_tax",
        "N",
        9,
-       0
+       2
       ],
       [
        "ws_coupon_amt",
        "N",
        9,
-       0
+       2
       ],
       [
        "ws_ext_ship_cost",
        "N",
        9,
-       0
+       2
       ],
       [
        "ws_net_paid",
        "N",
        9,
-       0
+       2
       ],
       [
        "ws_net_paid_inc_tax",
        "N",
        9,
-       0
+       2
       ],
       [
        "ws_net_paid_inc_ship",
        "N",
        9,
-       0
+       2
       ],
       [
        "ws_net_paid_inc_ship_tax",
        "N",
        9,
-       0
+       2
       ],
       [
        "ws_net_profit",
        "N",
        9,
-       0
+       2
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "WS_ITEM_SK",
+       "on": "ws_item_sk",
+       "unique": false,
+       "container": "INDEXES/WEB_SALES.cdx",
+       "format": "CDX",
+       "lmdb": false
+      },
+      {
+       "name": "WS_SOLD_DATE_SK",
+       "on": "ws_sold_date_sk",
+       "unique": false,
+       "container": "INDEXES/WEB_SALES.cdx",
+       "format": "CDX",
+       "lmdb": false
+      },
+      {
+       "name": "WS_ORDER_NUMBER",
+       "on": "ws_order_number",
+       "unique": false,
+       "container": "INDEXES/WEB_SALES.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "web_site",
@@ -10458,17 +11916,28 @@
        "web_gmt_offset",
        "N",
        7,
-       0
+       2
       ],
       [
        "web_tax_percentage",
        "N",
        7,
-       0
+       2
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "WEB_SITE_SK",
+       "on": "web_site_sk",
+       "unique": false,
+       "container": "INDEXES/WEB_SITE.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     }
    ]
   },
@@ -10593,25 +12062,25 @@
        "c_credit_lim",
        "N",
        14,
-       0
+       2
       ],
       [
        "c_discount",
        "N",
        6,
-       0
+       4
       ],
       [
        "c_balance",
        "N",
        14,
-       0
+       2
       ],
       [
        "c_ytd_payment",
        "N",
        14,
-       0
+       2
       ],
       [
        "c_payment_cnt",
@@ -10632,8 +12101,27 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "C_ID",
+       "on": "c_id",
+       "unique": false,
+       "container": "INDEXES/CUSTOMER.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "C_LAST",
+       "on": "c_last",
+       "unique": false,
+       "container": "INDEXES/CUSTOMER.cdx",
+       "format": "CDX",
+       "lmdb": true
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "district",
@@ -10691,13 +12179,13 @@
        "d_tax",
        "N",
        6,
-       0
+       4
       ],
       [
        "d_ytd",
        "N",
        14,
-       0
+       2
       ],
       [
        "d_next_o_id",
@@ -10706,8 +12194,19 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "D_ID",
+       "on": "d_id",
+       "unique": false,
+       "container": "INDEXES/DISTRICT.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "history",
@@ -10753,7 +12252,7 @@
        "h_amount",
        "N",
        8,
-       0
+       2
       ],
       [
        "h_data",
@@ -10762,8 +12261,19 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "H_C_ID",
+       "on": "h_c_id",
+       "unique": false,
+       "container": "INDEXES/HISTORY.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "item",
@@ -10791,7 +12301,7 @@
        "i_price",
        "N",
        7,
-       0
+       2
       ],
       [
        "i_data",
@@ -10800,8 +12310,19 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "I_ID",
+       "on": "i_id",
+       "unique": false,
+       "container": "INDEXES/ITEM.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "new_order",
@@ -10826,8 +12347,19 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "NO_O_ID",
+       "on": "no_o_id",
+       "unique": false,
+       "container": "INDEXES/NEW_ORDER.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "order_line",
@@ -10885,7 +12417,7 @@
        "ol_amount",
        "N",
        8,
-       0
+       2
       ],
       [
        "ol_dist_info",
@@ -10894,8 +12426,19 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "OL_O_ID",
+       "on": "ol_o_id",
+       "unique": false,
+       "container": "INDEXES/ORDER_LINE.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "orders",
@@ -10950,8 +12493,27 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "O_ID",
+       "on": "o_id",
+       "unique": false,
+       "container": "INDEXES/ORDERS.cdx",
+       "format": "CDX",
+       "lmdb": false
+      },
+      {
+       "name": "O_C_ID",
+       "on": "o_c_id",
+       "unique": false,
+       "container": "INDEXES/ORDERS.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "stock",
@@ -11060,8 +12622,19 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "S_I_ID",
+       "on": "s_i_id",
+       "unique": false,
+       "container": "INDEXES/STOCK.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "warehouse",
@@ -11113,17 +12686,28 @@
        "w_tax",
        "N",
        6,
-       0
+       4
       ],
       [
        "w_ytd",
        "N",
        14,
-       0
+       2
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "W_ID",
+       "on": "w_id",
+       "unique": false,
+       "container": "INDEXES/WAREHOUSE.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     }
    ]
   },
@@ -13445,7 +15029,8 @@
       ]
      ],
      "indexes": [],
-     "relations": []
+     "relations": [],
+     "detail_source": "dbfread"
     },
     {
      "name": "CLASSES",
@@ -13507,7 +15092,8 @@
       ]
      ],
      "indexes": [],
-     "relations": []
+     "relations": [],
+     "detail_source": "dbfread"
     },
     {
      "name": "COURSES",
@@ -13539,7 +15125,8 @@
       ]
      ],
      "indexes": [],
-     "relations": []
+     "relations": [],
+     "detail_source": "dbfread"
     },
     {
      "name": "DEPT",
@@ -13559,7 +15146,8 @@
       ]
      ],
      "indexes": [],
-     "relations": []
+     "relations": [],
+     "detail_source": "dbfread"
     },
     {
      "name": "ENROLL",
@@ -13603,7 +15191,8 @@
       ]
      ],
      "indexes": [],
-     "relations": []
+     "relations": [],
+     "detail_source": "dbfread"
     },
     {
      "name": "MAJORS",
@@ -13629,7 +15218,8 @@
       ]
      ],
      "indexes": [],
-     "relations": []
+     "relations": [],
+     "detail_source": "dbfread"
     },
     {
      "name": "ROOMS",
@@ -13655,7 +15245,8 @@
       ]
      ],
      "indexes": [],
-     "relations": []
+     "relations": [],
+     "detail_source": "dbfread"
     },
     {
      "name": "STUDENTS",
@@ -13707,7 +15298,7 @@
        "GPA",
        "N",
        4,
-       0
+       2
       ],
       [
        "EMAIL",
@@ -13717,7 +15308,8 @@
       ]
      ],
      "indexes": [],
-     "relations": []
+     "relations": [],
+     "detail_source": "dbfread"
     },
     {
      "name": "STUD_MAJ",
@@ -13743,7 +15335,8 @@
       ]
      ],
      "indexes": [],
-     "relations": []
+     "relations": [],
+     "detail_source": "dbfread"
     },
     {
      "name": "TASSIGN",
@@ -13769,7 +15362,8 @@
       ]
      ],
      "indexes": [],
-     "relations": []
+     "relations": [],
+     "detail_source": "dbfread"
     },
     {
      "name": "TEACHERS",
@@ -13819,7 +15413,8 @@
       ]
      ],
      "indexes": [],
-     "relations": []
+     "relations": [],
+     "detail_source": "dbfread"
     },
     {
      "name": "TERMS",
@@ -13845,7 +15440,8 @@
       ]
      ],
      "indexes": [],
-     "relations": []
+     "relations": [],
+     "detail_source": "dbfread"
     }
    ]
   },
@@ -14728,7 +16324,7 @@
        "GPA",
        "N",
        4,
-       0
+       2
       ],
       [
        "EMAIL",
@@ -14743,8 +16339,59 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "SID",
+       "on": "SID",
+       "unique": false,
+       "container": "INDEXES_X64/STUDENTS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "MAJOR",
+       "on": "MAJOR",
+       "unique": false,
+       "container": "INDEXES_X64/STUDENTS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "LNAME",
+       "on": "LNAME",
+       "unique": false,
+       "container": "INDEXES_X64/STUDENTS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "FNAME",
+       "on": "FNAME",
+       "unique": false,
+       "container": "INDEXES_X64/STUDENTS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "DOB",
+       "on": "DOB",
+       "unique": false,
+       "container": "INDEXES_X64/STUDENTS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "GPA",
+       "on": "GPA",
+       "unique": false,
+       "container": "INDEXES_X64/STUDENTS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     }
    ]
   },
@@ -14794,8 +16441,19 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "BLDG",
+       "on": "BLDG",
+       "unique": false,
+       "container": "INDEXES_X64/BUILDING.cdx",
+       "format": "CDX",
+       "lmdb": true
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "CLASSES",
@@ -14856,8 +16514,51 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "CLS_ID",
+       "on": "CLS_ID",
+       "unique": false,
+       "container": "INDEXES_X64/CLASSES.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "TERM",
+       "on": "TERM",
+       "unique": false,
+       "container": "INDEXES_X64/CLASSES.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "CID",
+       "on": "CID",
+       "unique": false,
+       "container": "INDEXES_X64/CLASSES.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "ROOM",
+       "on": "ROOM",
+       "unique": false,
+       "container": "INDEXES_X64/CLASSES.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "TID",
+       "on": "TID",
+       "unique": false,
+       "container": "INDEXES_X64/CLASSES.cdx",
+       "format": "CDX",
+       "lmdb": true
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "COURSES",
@@ -14888,8 +16589,27 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "CID",
+       "on": "CID",
+       "unique": false,
+       "container": "INDEXES_X64/COURSES.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "DEPT_ID",
+       "on": "DEPT_ID",
+       "unique": false,
+       "container": "INDEXES_X64/COURSES.cdx",
+       "format": "CDX",
+       "lmdb": true
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "DEPT",
@@ -14908,8 +16628,19 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "DEPT_ID",
+       "on": "DEPT_ID",
+       "unique": false,
+       "container": "INDEXES_X64/DEPT.cdx",
+       "format": "CDX",
+       "lmdb": true
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "ENROLL",
@@ -14952,8 +16683,27 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "SID",
+       "on": "SID",
+       "unique": false,
+       "container": "INDEXES_X64/ENROLL.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "CLS_ID",
+       "on": "CLS_ID",
+       "unique": false,
+       "container": "INDEXES_X64/ENROLL.cdx",
+       "format": "CDX",
+       "lmdb": true
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "FMGRTST.__fldbak",
@@ -14987,7 +16737,7 @@
        "PRICE",
        "Y",
        8,
-       0
+       4
       ],
       [
        "WHEN",
@@ -15003,7 +16753,9 @@
       ]
      ],
      "indexes": [],
-     "relations": []
+     "relations": [],
+     "detail_source": "dbfread",
+     "note": "engine scratch table (FIELDMGR backup or temp); DESCRIBE DATABASE skips it"
     },
     {
      "name": "MAJORS",
@@ -15028,8 +16780,27 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "MAJOR",
+       "on": "MAJOR",
+       "unique": false,
+       "container": "INDEXES_X64/MAJORS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "DEPT_ID",
+       "on": "DEPT_ID",
+       "unique": false,
+       "container": "INDEXES_X64/MAJORS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "ROOMS",
@@ -15054,8 +16825,27 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "ROOM",
+       "on": "ROOM",
+       "unique": false,
+       "container": "INDEXES_X64/ROOMS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "BLDG",
+       "on": "BLDG",
+       "unique": false,
+       "container": "INDEXES_X64/ROOMS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "STUD_MAJ",
@@ -15080,8 +16870,27 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "SID",
+       "on": "SID",
+       "unique": false,
+       "container": "INDEXES_X64/STUD_MAJ.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "MAJOR",
+       "on": "MAJOR",
+       "unique": false,
+       "container": "INDEXES_X64/STUD_MAJ.cdx",
+       "format": "CDX",
+       "lmdb": true
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "STUDENTS",
@@ -15133,7 +16942,7 @@
        "GPA",
        "N",
        4,
-       0
+       2
       ],
       [
        "EMAIL",
@@ -15148,8 +16957,59 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "SID",
+       "on": "SID",
+       "unique": false,
+       "container": "INDEXES_X64/STUDENTS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "MAJOR",
+       "on": "MAJOR",
+       "unique": false,
+       "container": "INDEXES_X64/STUDENTS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "LNAME",
+       "on": "LNAME",
+       "unique": false,
+       "container": "INDEXES_X64/STUDENTS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "FNAME",
+       "on": "FNAME",
+       "unique": false,
+       "container": "INDEXES_X64/STUDENTS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "DOB",
+       "on": "DOB",
+       "unique": false,
+       "container": "INDEXES_X64/STUDENTS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "GPA",
+       "on": "GPA",
+       "unique": false,
+       "container": "INDEXES_X64/STUDENTS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "TASSIGN",
@@ -15174,8 +17034,27 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "CLS_ID",
+       "on": "CLS_ID",
+       "unique": false,
+       "container": "INDEXES_X64/TASSIGN.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "TID",
+       "on": "TID",
+       "unique": false,
+       "container": "INDEXES_X64/TASSIGN.cdx",
+       "format": "CDX",
+       "lmdb": true
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "TEACHERS",
@@ -15230,8 +17109,43 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "TID",
+       "on": "TID",
+       "unique": false,
+       "container": "INDEXES_X64/TEACHERS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "DEPT_ID",
+       "on": "DEPT_ID",
+       "unique": false,
+       "container": "INDEXES_X64/TEACHERS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "LNAME",
+       "on": "LNAME",
+       "unique": false,
+       "container": "INDEXES_X64/TEACHERS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "FNAME",
+       "on": "FNAME",
+       "unique": false,
+       "container": "INDEXES_X64/TEACHERS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "TERMS",
@@ -15256,8 +17170,19 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "TERM",
+       "on": "TERM",
+       "unique": false,
+       "container": "INDEXES_X64/TERMS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "TEST64",
@@ -15277,7 +17202,9 @@
       ]
      ],
      "indexes": [],
-     "relations": []
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     }
    ]
   },
@@ -15325,8 +17252,19 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "BLDG",
+       "on": "BLDG",
+       "unique": false,
+       "container": "INDEXES_X32/BUILDING.cnx",
+       "format": "CNX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x32"
     },
     {
      "name": "CLASSES",
@@ -15387,8 +17325,51 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "CLS_ID",
+       "on": "CLS_ID",
+       "unique": false,
+       "container": "INDEXES_X32/CLASSES.cnx",
+       "format": "CNX",
+       "lmdb": false
+      },
+      {
+       "name": "TERM",
+       "on": "TERM",
+       "unique": false,
+       "container": "INDEXES_X32/CLASSES.cnx",
+       "format": "CNX",
+       "lmdb": false
+      },
+      {
+       "name": "CID",
+       "on": "CID",
+       "unique": false,
+       "container": "INDEXES_X32/CLASSES.cnx",
+       "format": "CNX",
+       "lmdb": false
+      },
+      {
+       "name": "ROOM",
+       "on": "ROOM",
+       "unique": false,
+       "container": "INDEXES_X32/CLASSES.cnx",
+       "format": "CNX",
+       "lmdb": false
+      },
+      {
+       "name": "TID",
+       "on": "TID",
+       "unique": false,
+       "container": "INDEXES_X32/CLASSES.cnx",
+       "format": "CNX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x32"
     },
     {
      "name": "COURSES",
@@ -15419,8 +17400,27 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "CID",
+       "on": "CID",
+       "unique": false,
+       "container": "INDEXES_X32/COURSES.cnx",
+       "format": "CNX",
+       "lmdb": false
+      },
+      {
+       "name": "DEPT_ID",
+       "on": "DEPT_ID",
+       "unique": false,
+       "container": "INDEXES_X32/COURSES.cnx",
+       "format": "CNX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x32"
     },
     {
      "name": "DEPT",
@@ -15439,8 +17439,19 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "DEPT_ID",
+       "on": "DEPT_ID",
+       "unique": false,
+       "container": "INDEXES_X32/DEPT.cnx",
+       "format": "CNX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x32"
     },
     {
      "name": "ENROLL",
@@ -15483,8 +17494,27 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "SID",
+       "on": "SID",
+       "unique": false,
+       "container": "INDEXES_X32/ENROLL.cnx",
+       "format": "CNX",
+       "lmdb": false
+      },
+      {
+       "name": "CLS_ID",
+       "on": "CLS_ID",
+       "unique": false,
+       "container": "INDEXES_X32/ENROLL.cnx",
+       "format": "CNX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x32"
     },
     {
      "name": "MAJORS",
@@ -15509,8 +17539,27 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "MAJOR",
+       "on": "MAJOR",
+       "unique": false,
+       "container": "INDEXES_X32/MAJORS.cnx",
+       "format": "CNX",
+       "lmdb": false
+      },
+      {
+       "name": "DEPT_ID",
+       "on": "DEPT_ID",
+       "unique": false,
+       "container": "INDEXES_X32/MAJORS.cnx",
+       "format": "CNX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x32"
     },
     {
      "name": "ROOMS",
@@ -15535,8 +17584,27 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "ROOM",
+       "on": "ROOM",
+       "unique": false,
+       "container": "INDEXES_X32/ROOMS.cnx",
+       "format": "CNX",
+       "lmdb": false
+      },
+      {
+       "name": "BLDG",
+       "on": "BLDG",
+       "unique": false,
+       "container": "INDEXES_X32/ROOMS.cnx",
+       "format": "CNX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x32"
     },
     {
      "name": "STUD_MAJ",
@@ -15561,8 +17629,27 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "SID",
+       "on": "SID",
+       "unique": false,
+       "container": "INDEXES_X32/STUD_MAJ.cnx",
+       "format": "CNX",
+       "lmdb": false
+      },
+      {
+       "name": "MAJOR",
+       "on": "MAJOR",
+       "unique": false,
+       "container": "INDEXES_X32/STUD_MAJ.cnx",
+       "format": "CNX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x32"
     },
     {
      "name": "STUDENTS",
@@ -15614,7 +17701,7 @@
        "GPA",
        "N",
        4,
-       0
+       2
       ],
       [
        "EMAIL",
@@ -15623,8 +17710,59 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "SID",
+       "on": "SID",
+       "unique": false,
+       "container": "INDEXES_X32/STUDENTS.cnx",
+       "format": "CNX",
+       "lmdb": false
+      },
+      {
+       "name": "MAJOR",
+       "on": "MAJOR",
+       "unique": false,
+       "container": "INDEXES_X32/STUDENTS.cnx",
+       "format": "CNX",
+       "lmdb": false
+      },
+      {
+       "name": "LNAME",
+       "on": "LNAME",
+       "unique": false,
+       "container": "INDEXES_X32/STUDENTS.cnx",
+       "format": "CNX",
+       "lmdb": false
+      },
+      {
+       "name": "FNAME",
+       "on": "FNAME",
+       "unique": false,
+       "container": "INDEXES_X32/STUDENTS.cnx",
+       "format": "CNX",
+       "lmdb": false
+      },
+      {
+       "name": "DOB",
+       "on": "DOB",
+       "unique": false,
+       "container": "INDEXES_X32/STUDENTS.cnx",
+       "format": "CNX",
+       "lmdb": false
+      },
+      {
+       "name": "GPA",
+       "on": "GPA",
+       "unique": false,
+       "container": "INDEXES_X32/STUDENTS.cnx",
+       "format": "CNX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x32"
     },
     {
      "name": "STUDENTS64",
@@ -15676,7 +17814,7 @@
        "GPA",
        "N",
        4,
-       0
+       2
       ],
       [
        "EMAIL",
@@ -15686,7 +17824,9 @@
       ]
      ],
      "indexes": [],
-     "relations": []
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "TASSIGN",
@@ -15711,8 +17851,27 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "CLS_ID",
+       "on": "CLS_ID",
+       "unique": false,
+       "container": "INDEXES_X32/TASSIGN.cnx",
+       "format": "CNX",
+       "lmdb": false
+      },
+      {
+       "name": "TID",
+       "on": "TID",
+       "unique": false,
+       "container": "INDEXES_X32/TASSIGN.cnx",
+       "format": "CNX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x32"
     },
     {
      "name": "TEACHERS",
@@ -15761,8 +17920,43 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "TID",
+       "on": "TID",
+       "unique": false,
+       "container": "INDEXES_X32/TEACHERS.cnx",
+       "format": "CNX",
+       "lmdb": false
+      },
+      {
+       "name": "DEPT_ID",
+       "on": "DEPT_ID",
+       "unique": false,
+       "container": "INDEXES_X32/TEACHERS.cnx",
+       "format": "CNX",
+       "lmdb": false
+      },
+      {
+       "name": "LNAME",
+       "on": "LNAME",
+       "unique": false,
+       "container": "INDEXES_X32/TEACHERS.cnx",
+       "format": "CNX",
+       "lmdb": false
+      },
+      {
+       "name": "FNAME",
+       "on": "FNAME",
+       "unique": false,
+       "container": "INDEXES_X32/TEACHERS.cnx",
+       "format": "CNX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x32"
     },
     {
      "name": "TERMS",
@@ -15787,8 +17981,19 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "TERM",
+       "on": "TERM",
+       "unique": false,
+       "container": "INDEXES_X32/TERMS.cnx",
+       "format": "CNX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x32"
     }
    ]
   },
@@ -15836,8 +18041,19 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "BLDG",
+       "on": "BLDG",
+       "unique": false,
+       "container": "INDEXES_X32/BUILDING.cnx",
+       "format": "CNX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "CLASSES",
@@ -15898,8 +18114,51 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "CLS_ID",
+       "on": "CLS_ID",
+       "unique": false,
+       "container": "INDEXES_X32/CLASSES.cnx",
+       "format": "CNX",
+       "lmdb": false
+      },
+      {
+       "name": "TERM",
+       "on": "TERM",
+       "unique": false,
+       "container": "INDEXES_X32/CLASSES.cnx",
+       "format": "CNX",
+       "lmdb": false
+      },
+      {
+       "name": "CID",
+       "on": "CID",
+       "unique": false,
+       "container": "INDEXES_X32/CLASSES.cnx",
+       "format": "CNX",
+       "lmdb": false
+      },
+      {
+       "name": "ROOM",
+       "on": "ROOM",
+       "unique": false,
+       "container": "INDEXES_X32/CLASSES.cnx",
+       "format": "CNX",
+       "lmdb": false
+      },
+      {
+       "name": "TID",
+       "on": "TID",
+       "unique": false,
+       "container": "INDEXES_X32/CLASSES.cnx",
+       "format": "CNX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "COURSES",
@@ -15930,8 +18189,27 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "CID",
+       "on": "CID",
+       "unique": false,
+       "container": "INDEXES_X32/COURSES.cnx",
+       "format": "CNX",
+       "lmdb": false
+      },
+      {
+       "name": "DEPT_ID",
+       "on": "DEPT_ID",
+       "unique": false,
+       "container": "INDEXES_X32/COURSES.cnx",
+       "format": "CNX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "DEPT",
@@ -15950,8 +18228,19 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "DEPT_ID",
+       "on": "DEPT_ID",
+       "unique": false,
+       "container": "INDEXES_X32/DEPT.cnx",
+       "format": "CNX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "ENROLL",
@@ -15994,8 +18283,27 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "SID",
+       "on": "SID",
+       "unique": false,
+       "container": "INDEXES_X32/ENROLL.cnx",
+       "format": "CNX",
+       "lmdb": false
+      },
+      {
+       "name": "CLS_ID",
+       "on": "CLS_ID",
+       "unique": false,
+       "container": "INDEXES_X32/ENROLL.cnx",
+       "format": "CNX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "MAJORS",
@@ -16020,8 +18328,27 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "MAJOR",
+       "on": "MAJOR",
+       "unique": false,
+       "container": "INDEXES_X32/MAJORS.cnx",
+       "format": "CNX",
+       "lmdb": false
+      },
+      {
+       "name": "DEPT_ID",
+       "on": "DEPT_ID",
+       "unique": false,
+       "container": "INDEXES_X32/MAJORS.cnx",
+       "format": "CNX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "ROOMS",
@@ -16046,8 +18373,27 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "ROOM",
+       "on": "ROOM",
+       "unique": false,
+       "container": "INDEXES_X32/ROOMS.cnx",
+       "format": "CNX",
+       "lmdb": false
+      },
+      {
+       "name": "BLDG",
+       "on": "BLDG",
+       "unique": false,
+       "container": "INDEXES_X32/ROOMS.cnx",
+       "format": "CNX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "STUD_MAJ",
@@ -16072,8 +18418,27 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "SID",
+       "on": "SID",
+       "unique": false,
+       "container": "INDEXES_X32/STUD_MAJ.cnx",
+       "format": "CNX",
+       "lmdb": false
+      },
+      {
+       "name": "MAJOR",
+       "on": "MAJOR",
+       "unique": false,
+       "container": "INDEXES_X32/STUD_MAJ.cnx",
+       "format": "CNX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "STUDENTS",
@@ -16125,7 +18490,7 @@
        "GPA",
        "N",
        4,
-       0
+       2
       ],
       [
        "EMAIL",
@@ -16134,8 +18499,59 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "SID",
+       "on": "SID",
+       "unique": false,
+       "container": "INDEXES_X32/STUDENTS.cnx",
+       "format": "CNX",
+       "lmdb": false
+      },
+      {
+       "name": "MAJOR",
+       "on": "MAJOR",
+       "unique": false,
+       "container": "INDEXES_X32/STUDENTS.cnx",
+       "format": "CNX",
+       "lmdb": false
+      },
+      {
+       "name": "LNAME",
+       "on": "LNAME",
+       "unique": false,
+       "container": "INDEXES_X32/STUDENTS.cnx",
+       "format": "CNX",
+       "lmdb": false
+      },
+      {
+       "name": "FNAME",
+       "on": "FNAME",
+       "unique": false,
+       "container": "INDEXES_X32/STUDENTS.cnx",
+       "format": "CNX",
+       "lmdb": false
+      },
+      {
+       "name": "DOB",
+       "on": "DOB",
+       "unique": false,
+       "container": "INDEXES_X32/STUDENTS.cnx",
+       "format": "CNX",
+       "lmdb": false
+      },
+      {
+       "name": "GPA",
+       "on": "GPA",
+       "unique": false,
+       "container": "INDEXES_X32/STUDENTS.cnx",
+       "format": "CNX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "TASSIGN",
@@ -16160,8 +18576,27 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "CLS_ID",
+       "on": "CLS_ID",
+       "unique": false,
+       "container": "INDEXES_X32/TASSIGN.cnx",
+       "format": "CNX",
+       "lmdb": false
+      },
+      {
+       "name": "TID",
+       "on": "TID",
+       "unique": false,
+       "container": "INDEXES_X32/TASSIGN.cnx",
+       "format": "CNX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "TEACHERS",
@@ -16210,8 +18645,43 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "TID",
+       "on": "TID",
+       "unique": false,
+       "container": "INDEXES_X32/TEACHERS.cnx",
+       "format": "CNX",
+       "lmdb": false
+      },
+      {
+       "name": "DEPT_ID",
+       "on": "DEPT_ID",
+       "unique": false,
+       "container": "INDEXES_X32/TEACHERS.cnx",
+       "format": "CNX",
+       "lmdb": false
+      },
+      {
+       "name": "LNAME",
+       "on": "LNAME",
+       "unique": false,
+       "container": "INDEXES_X32/TEACHERS.cnx",
+       "format": "CNX",
+       "lmdb": false
+      },
+      {
+       "name": "FNAME",
+       "on": "FNAME",
+       "unique": false,
+       "container": "INDEXES_X32/TEACHERS.cnx",
+       "format": "CNX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "TERMS",
@@ -16236,8 +18706,19 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "TERM",
+       "on": "TERM",
+       "unique": false,
+       "container": "INDEXES_X32/TERMS.cnx",
+       "format": "CNX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     }
    ]
   },
@@ -16295,7 +18776,9 @@
       ]
      ],
      "indexes": [],
-     "relations": []
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x32"
     },
     {
      "name": "MEMO_MAINT",
@@ -16321,7 +18804,9 @@
       ]
      ],
      "indexes": [],
-     "relations": []
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "MEMO_MSDOS",
@@ -16347,7 +18832,9 @@
       ]
      ],
      "indexes": [],
-     "relations": []
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x32"
     },
     {
      "name": "MEMO_SIZE_X64",
@@ -16373,7 +18860,9 @@
       ]
      ],
      "indexes": [],
-     "relations": []
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "MEMO_VFP",
@@ -16399,7 +18888,9 @@
       ]
      ],
      "indexes": [],
-     "relations": []
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "MEMO_X64",
@@ -16425,7 +18916,9 @@
       ]
      ],
      "indexes": [],
-     "relations": []
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     }
    ]
   },
@@ -16504,7 +18997,9 @@
       ]
      ],
      "indexes": [],
-     "relations": []
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "X64_ALL_TYPES",
@@ -16526,7 +19021,7 @@
        "NVAL",
        "N",
        10,
-       0
+       2
       ],
       [
        "DVAL",
@@ -16548,7 +19043,9 @@
       ]
      ],
      "indexes": [],
-     "relations": []
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "X64SAMPLE",
@@ -16588,13 +19085,13 @@
        "AMOUNT_N",
        "N",
        12,
-       0
+       2
       ],
       [
        "RATIO_F",
        "F",
        18,
-       0
+       6
       ],
       [
        "EVENT_DT",
@@ -16630,7 +19127,7 @@
        "AMOUNT",
        "Y",
        8,
-       0
+       4
       ],
       [
        "AMOUNT_CU",
@@ -16651,8 +19148,131 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "REC_ID",
+       "on": "REC_ID",
+       "unique": false,
+       "container": "INDEXES/X64SAMPLE.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "NAME",
+       "on": "NAME",
+       "unique": false,
+       "container": "INDEXES/X64SAMPLE.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "NOTE_S",
+       "on": "NOTE_S",
+       "unique": false,
+       "container": "INDEXES/X64SAMPLE.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "STATUS",
+       "on": "STATUS",
+       "unique": false,
+       "container": "INDEXES/X64SAMPLE.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "COUNT_N",
+       "on": "COUNT_N",
+       "unique": false,
+       "container": "INDEXES/X64SAMPLE.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "AMOUNT_N",
+       "on": "AMOUNT_N",
+       "unique": false,
+       "container": "INDEXES/X64SAMPLE.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "RATIO_F",
+       "on": "RATIO_F",
+       "unique": false,
+       "container": "INDEXES/X64SAMPLE.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "EVENT_DT",
+       "on": "EVENT_DT",
+       "unique": false,
+       "container": "INDEXES/X64SAMPLE.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "IS_ACTIVE",
+       "on": "IS_ACTIVE",
+       "unique": false,
+       "container": "INDEXES/X64SAMPLE.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "INT32_I",
+       "on": "INT32_I",
+       "unique": false,
+       "container": "INDEXES/X64SAMPLE.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "DOUBLE_B",
+       "on": "DOUBLE_B",
+       "unique": false,
+       "container": "INDEXES/X64SAMPLE.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "AMOUNT",
+       "on": "AMOUNT",
+       "unique": false,
+       "container": "INDEXES/X64SAMPLE.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "AMOUNT_CU",
+       "on": "AMOUNT_CU",
+       "unique": false,
+       "container": "INDEXES/X64SAMPLE.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "PAD1",
+       "on": "PAD1",
+       "unique": false,
+       "container": "INDEXES/X64SAMPLE.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "PAD2",
+       "on": "PAD2",
+       "unique": false,
+       "container": "INDEXES/X64SAMPLE.cdx",
+       "format": "CDX",
+       "lmdb": true
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     }
    ]
   },
@@ -16783,12 +19403,104 @@
     }
    ],
    "measured": {
-    "tables": 15
+    "tables": 19
    },
    "measured_from": {
     "repo_ddl_glob": "dottalkpp/data/schemas"
    },
    "tables": [
+    {
+     "name": "DDL_REGR_CLASSIC",
+     "fields": [
+      [
+       "ID",
+       "N",
+       8,
+       0
+      ],
+      [
+       "LABEL",
+       "C",
+       24,
+       0
+      ],
+      [
+       "ACTIVE",
+       "L",
+       0,
+       0
+      ],
+      [
+       "STAMP",
+       "D",
+       0,
+       0
+      ]
+     ],
+     "indexes": [
+      {
+       "name": "ddl_regr_classic_id",
+       "on": [
+        "ID"
+       ],
+       "unique": false
+      }
+     ],
+     "relations": [],
+     "from": "ddl"
+    },
+    {
+     "name": "DDL_REGR_X64",
+     "fields": [
+      [
+       "student_identifier",
+       "I",
+       4,
+       0
+      ],
+      [
+       "full_name",
+       "C",
+       80,
+       0
+      ],
+      [
+       "long_summary_text",
+       "M",
+       0,
+       0
+      ],
+      [
+       "score_ratio",
+       "B",
+       0,
+       0
+      ],
+      [
+       "tuition_balance",
+       "Y",
+       0,
+       0
+      ],
+      [
+       "updated_at",
+       "T",
+       0,
+       0
+      ]
+     ],
+     "indexes": [
+      {
+       "name": "ddl_regr_x64_student_identifier",
+       "on": [
+        "student_identifier"
+       ],
+       "unique": false
+      }
+     ],
+     "relations": [],
+     "from": "ddl"
+    },
     {
      "name": "DSQ",
      "fields": [
@@ -17196,6 +19908,14 @@
      "from": "ddl"
     },
     {
+     "name": "schema_json_v1",
+     "fields": [],
+     "indexes": [],
+     "relations": [],
+     "note": "schema_json_v1.schema.json has no fields list",
+     "from": "ddl"
+    },
+    {
      "name": "DTT",
      "fields": [
       [
@@ -17218,6 +19938,84 @@
       ]
      ],
      "indexes": [],
+     "relations": [],
+     "from": "ddl"
+    },
+    {
+     "name": "students",
+     "fields": [
+      [
+       "SID",
+       "N",
+       9,
+       0
+      ],
+      [
+       "LNAME",
+       "C",
+       20,
+       0
+      ],
+      [
+       "FNAME",
+       "C",
+       15,
+       0
+      ],
+      [
+       "DOB",
+       "D",
+       8,
+       0
+      ],
+      [
+       "GENDER",
+       "C",
+       1,
+       0
+      ],
+      [
+       "MAJOR",
+       "C",
+       4,
+       0
+      ],
+      [
+       "ENROLL_D",
+       "D",
+       8,
+       0
+      ],
+      [
+       "GPA",
+       "N",
+       4,
+       2
+      ],
+      [
+       "EMAIL",
+       "C",
+       32,
+       0
+      ]
+     ],
+     "indexes": [
+      {
+       "name": "SID_PK",
+       "on": [
+        "SID ASC"
+       ],
+       "unique": true
+      },
+      {
+       "name": "NAME1",
+       "on": [
+        "LNAME ASC",
+        "FNAME ASC"
+       ],
+       "unique": false
+      }
+     ],
      "relations": [],
      "from": "ddl"
     },
@@ -17734,8 +20532,19 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "BLDG",
+       "on": "BLDG",
+       "unique": false,
+       "container": "INDEXES_X32/BUILDING.cnx",
+       "format": "CNX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x32"
     },
     {
      "name": "CLASSES",
@@ -17796,8 +20605,51 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "CLS_ID",
+       "on": "CLS_ID",
+       "unique": false,
+       "container": "INDEXES_X32/CLASSES.cnx",
+       "format": "CNX",
+       "lmdb": false
+      },
+      {
+       "name": "TERM",
+       "on": "TERM",
+       "unique": false,
+       "container": "INDEXES_X32/CLASSES.cnx",
+       "format": "CNX",
+       "lmdb": false
+      },
+      {
+       "name": "CID",
+       "on": "CID",
+       "unique": false,
+       "container": "INDEXES_X32/CLASSES.cnx",
+       "format": "CNX",
+       "lmdb": false
+      },
+      {
+       "name": "ROOM",
+       "on": "ROOM",
+       "unique": false,
+       "container": "INDEXES_X32/CLASSES.cnx",
+       "format": "CNX",
+       "lmdb": false
+      },
+      {
+       "name": "TID",
+       "on": "TID",
+       "unique": false,
+       "container": "INDEXES_X32/CLASSES.cnx",
+       "format": "CNX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x32"
     },
     {
      "name": "COURSES",
@@ -17828,8 +20680,27 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "CID",
+       "on": "CID",
+       "unique": false,
+       "container": "INDEXES_X32/COURSES.cnx",
+       "format": "CNX",
+       "lmdb": false
+      },
+      {
+       "name": "DEPT_ID",
+       "on": "DEPT_ID",
+       "unique": false,
+       "container": "INDEXES_X32/COURSES.cnx",
+       "format": "CNX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x32"
     },
     {
      "name": "DEPT",
@@ -17848,8 +20719,19 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "DEPT_ID",
+       "on": "DEPT_ID",
+       "unique": false,
+       "container": "INDEXES_X32/DEPT.cnx",
+       "format": "CNX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x32"
     },
     {
      "name": "ENROLL",
@@ -17892,8 +20774,27 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "SID",
+       "on": "SID",
+       "unique": false,
+       "container": "INDEXES_X32/ENROLL.cnx",
+       "format": "CNX",
+       "lmdb": false
+      },
+      {
+       "name": "CLS_ID",
+       "on": "CLS_ID",
+       "unique": false,
+       "container": "INDEXES_X32/ENROLL.cnx",
+       "format": "CNX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x32"
     },
     {
      "name": "MAJORS",
@@ -17918,8 +20819,27 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "MAJOR",
+       "on": "MAJOR",
+       "unique": false,
+       "container": "INDEXES_X32/MAJORS.cnx",
+       "format": "CNX",
+       "lmdb": false
+      },
+      {
+       "name": "DEPT_ID",
+       "on": "DEPT_ID",
+       "unique": false,
+       "container": "INDEXES_X32/MAJORS.cnx",
+       "format": "CNX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x32"
     },
     {
      "name": "ROOMS",
@@ -17944,8 +20864,27 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "ROOM",
+       "on": "ROOM",
+       "unique": false,
+       "container": "INDEXES_X32/ROOMS.cnx",
+       "format": "CNX",
+       "lmdb": false
+      },
+      {
+       "name": "BLDG",
+       "on": "BLDG",
+       "unique": false,
+       "container": "INDEXES_X32/ROOMS.cnx",
+       "format": "CNX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x32"
     },
     {
      "name": "STUD_MAJ",
@@ -17970,8 +20909,27 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "SID",
+       "on": "SID",
+       "unique": false,
+       "container": "INDEXES_X32/STUD_MAJ.cnx",
+       "format": "CNX",
+       "lmdb": false
+      },
+      {
+       "name": "MAJOR",
+       "on": "MAJOR",
+       "unique": false,
+       "container": "INDEXES_X32/STUD_MAJ.cnx",
+       "format": "CNX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x32"
     },
     {
      "name": "STUDENTS",
@@ -18023,7 +20981,7 @@
        "GPA",
        "N",
        4,
-       0
+       2
       ],
       [
        "EMAIL",
@@ -18032,8 +20990,59 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "SID",
+       "on": "SID",
+       "unique": false,
+       "container": "INDEXES_X32/STUDENTS.cnx",
+       "format": "CNX",
+       "lmdb": false
+      },
+      {
+       "name": "MAJOR",
+       "on": "MAJOR",
+       "unique": false,
+       "container": "INDEXES_X32/STUDENTS.cnx",
+       "format": "CNX",
+       "lmdb": false
+      },
+      {
+       "name": "LNAME",
+       "on": "LNAME",
+       "unique": false,
+       "container": "INDEXES_X32/STUDENTS.cnx",
+       "format": "CNX",
+       "lmdb": false
+      },
+      {
+       "name": "FNAME",
+       "on": "FNAME",
+       "unique": false,
+       "container": "INDEXES_X32/STUDENTS.cnx",
+       "format": "CNX",
+       "lmdb": false
+      },
+      {
+       "name": "DOB",
+       "on": "DOB",
+       "unique": false,
+       "container": "INDEXES_X32/STUDENTS.cnx",
+       "format": "CNX",
+       "lmdb": false
+      },
+      {
+       "name": "GPA",
+       "on": "GPA",
+       "unique": false,
+       "container": "INDEXES_X32/STUDENTS.cnx",
+       "format": "CNX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x32"
     },
     {
      "name": "TASSIGN",
@@ -18058,8 +21067,27 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "CLS_ID",
+       "on": "CLS_ID",
+       "unique": false,
+       "container": "INDEXES_X32/TASSIGN.cnx",
+       "format": "CNX",
+       "lmdb": false
+      },
+      {
+       "name": "TID",
+       "on": "TID",
+       "unique": false,
+       "container": "INDEXES_X32/TASSIGN.cnx",
+       "format": "CNX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x32"
     },
     {
      "name": "TEACHERS",
@@ -18108,8 +21136,43 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "TID",
+       "on": "TID",
+       "unique": false,
+       "container": "INDEXES_X32/TEACHERS.cnx",
+       "format": "CNX",
+       "lmdb": false
+      },
+      {
+       "name": "DEPT_ID",
+       "on": "DEPT_ID",
+       "unique": false,
+       "container": "INDEXES_X32/TEACHERS.cnx",
+       "format": "CNX",
+       "lmdb": false
+      },
+      {
+       "name": "LNAME",
+       "on": "LNAME",
+       "unique": false,
+       "container": "INDEXES_X32/TEACHERS.cnx",
+       "format": "CNX",
+       "lmdb": false
+      },
+      {
+       "name": "FNAME",
+       "on": "FNAME",
+       "unique": false,
+       "container": "INDEXES_X32/TEACHERS.cnx",
+       "format": "CNX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x32"
     },
     {
      "name": "TERMS",
@@ -18134,8 +21197,19 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "TERM",
+       "on": "TERM",
+       "unique": false,
+       "container": "INDEXES_X32/TERMS.cnx",
+       "format": "CNX",
+       "lmdb": false
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x32"
     }
    ]
   },
@@ -18183,8 +21257,19 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "BLDG",
+       "on": "BLDG",
+       "unique": false,
+       "container": "INDEXES_X64/BUILDING.cdx",
+       "format": "CDX",
+       "lmdb": true
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "CLASSES",
@@ -18215,8 +21300,51 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "CLS_ID",
+       "on": "CLS_ID",
+       "unique": false,
+       "container": "INDEXES_X64/CLASSES.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "TERM",
+       "on": "TERM",
+       "unique": false,
+       "container": "INDEXES_X64/CLASSES.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "CID",
+       "on": "",
+       "unique": false,
+       "container": "INDEXES_X64/CLASSES.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "ROOM",
+       "on": "",
+       "unique": false,
+       "container": "INDEXES_X64/CLASSES.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "TID",
+       "on": "",
+       "unique": false,
+       "container": "INDEXES_X64/CLASSES.cdx",
+       "format": "CDX",
+       "lmdb": true
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "COURSES",
@@ -18247,8 +21375,27 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "CID",
+       "on": "CID",
+       "unique": false,
+       "container": "INDEXES_X64/COURSES.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "DEPT_ID",
+       "on": "DEPT_ID",
+       "unique": false,
+       "container": "INDEXES_X64/COURSES.cdx",
+       "format": "CDX",
+       "lmdb": true
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "DEPT",
@@ -18267,8 +21414,19 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "DEPT_ID",
+       "on": "DEPT_ID",
+       "unique": false,
+       "container": "INDEXES_X64/DEPT.cdx",
+       "format": "CDX",
+       "lmdb": true
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "ENROLL",
@@ -18287,8 +21445,27 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "SID",
+       "on": "SID",
+       "unique": false,
+       "container": "INDEXES_X64/ENROLL.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "CLS_ID",
+       "on": "CLS_ID",
+       "unique": false,
+       "container": "INDEXES_X64/ENROLL.cdx",
+       "format": "CDX",
+       "lmdb": true
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "MAJORS",
@@ -18307,8 +21484,27 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "MAJOR",
+       "on": "MAJOR",
+       "unique": false,
+       "container": "INDEXES_X64/MAJORS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "DEPT_ID",
+       "on": "",
+       "unique": false,
+       "container": "INDEXES_X64/MAJORS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "ROOMS",
@@ -18333,8 +21529,27 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "ROOM",
+       "on": "ROOM",
+       "unique": false,
+       "container": "INDEXES_X64/ROOMS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "BLDG",
+       "on": "BLDG",
+       "unique": false,
+       "container": "INDEXES_X64/ROOMS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "STUD_MAJ",
@@ -18359,8 +21574,27 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "SID",
+       "on": "SID",
+       "unique": false,
+       "container": "INDEXES_X64/STUD_MAJ.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "MAJOR",
+       "on": "MAJOR",
+       "unique": false,
+       "container": "INDEXES_X64/STUD_MAJ.cdx",
+       "format": "CDX",
+       "lmdb": true
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "STUDENTS",
@@ -18412,7 +21646,7 @@
        "GPA",
        "N",
        4,
-       0
+       2
       ],
       [
        "EMAIL",
@@ -18421,8 +21655,59 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "SID",
+       "on": "SID",
+       "unique": false,
+       "container": "INDEXES_X64/STUDENTS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "MAJOR",
+       "on": "MAJOR",
+       "unique": false,
+       "container": "INDEXES_X64/STUDENTS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "LNAME",
+       "on": "LNAME",
+       "unique": false,
+       "container": "INDEXES_X64/STUDENTS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "FNAME",
+       "on": "FNAME",
+       "unique": false,
+       "container": "INDEXES_X64/STUDENTS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "DOB",
+       "on": "DOB",
+       "unique": false,
+       "container": "INDEXES_X64/STUDENTS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "GPA",
+       "on": "GPA",
+       "unique": false,
+       "container": "INDEXES_X64/STUDENTS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "TASSIGN",
@@ -18447,8 +21732,27 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "CLS_ID",
+       "on": "CLS_ID",
+       "unique": false,
+       "container": "INDEXES_X64/TASSIGN.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "TID",
+       "on": "TID",
+       "unique": false,
+       "container": "INDEXES_X64/TASSIGN.cdx",
+       "format": "CDX",
+       "lmdb": true
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "TEACHERS",
@@ -18503,8 +21807,43 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "TID",
+       "on": "TID",
+       "unique": false,
+       "container": "INDEXES_X64/TEACHERS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "DEPT_ID",
+       "on": "DEPT_ID",
+       "unique": false,
+       "container": "INDEXES_X64/TEACHERS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "LNAME",
+       "on": "LNAME",
+       "unique": false,
+       "container": "INDEXES_X64/TEACHERS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "FNAME",
+       "on": "FNAME",
+       "unique": false,
+       "container": "INDEXES_X64/TEACHERS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "TERMS",
@@ -18529,8 +21868,19 @@
        0
       ]
      ],
-     "indexes": [],
-     "relations": []
+     "indexes": [
+      {
+       "name": "TERM",
+       "on": "TERM",
+       "unique": false,
+       "container": "INDEXES_X64/TERMS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     }
    ]
   },
@@ -18614,7 +21964,7 @@
        "GPA",
        "N",
        4,
-       0
+       2
       ],
       [
        "EMAIL",
@@ -18624,7 +21974,9 @@
       ]
      ],
      "indexes": [],
-     "relations": []
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x32"
     },
     {
      "name": "students_vfp",
@@ -18676,7 +22028,7 @@
        "GPA",
        "N",
        4,
-       0
+       2
       ],
       [
        "EMAIL",
@@ -18686,7 +22038,9 @@
       ]
      ],
      "indexes": [],
-     "relations": []
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "students_x64",
@@ -18738,7 +22092,7 @@
        "GPA",
        "N",
        4,
-       0
+       2
       ],
       [
        "EMAIL",
@@ -18748,7 +22102,9 @@
       ]
      ],
      "indexes": [],
-     "relations": []
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     },
     {
      "name": "students_x64vec",
@@ -18800,7 +22156,7 @@
        "GPA",
        "N",
        4,
-       0
+       2
       ],
       [
        "EMAIL",
@@ -18810,7 +22166,9 @@
       ]
      ],
      "indexes": [],
-     "relations": []
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     }
    ]
   },
@@ -19818,7 +23176,9 @@
       ]
      ],
      "indexes": [],
-     "relations": []
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x32"
     },
     {
      "name": "commands",
@@ -19874,7 +23234,9 @@
       ]
      ],
      "indexes": [],
-     "relations": []
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x32"
     },
     {
      "name": "help_artifacts",
@@ -19966,7 +23328,9 @@
       ]
      ],
      "indexes": [],
-     "relations": []
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x32"
     },
     {
      "name": "help_line",
@@ -20058,7 +23422,9 @@
       ]
      ],
      "indexes": [],
-     "relations": []
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x32"
     },
     {
      "name": "help_section",
@@ -20132,7 +23498,9 @@
       ]
      ],
      "indexes": [],
-     "relations": []
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x32"
     },
     {
      "name": "help_topic",
@@ -20224,7 +23592,9 @@
       ]
      ],
      "indexes": [],
-     "relations": []
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x32"
     }
    ]
   },
@@ -20300,6 +23670,8 @@
      ],
      "indexes": [],
      "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64",
      "where": "dottalkpp/data/metadata/SYSCMD.dbf",
      "lane": "metacollect",
      "schema_doc": "docs/maintenance/lanes/full_stack_documentation/METACOLLECT_SYSCMD_CANDIDATE_CONTRACT_V1.md",
@@ -20433,6 +23805,8 @@
      ],
      "indexes": [],
      "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64",
      "where": "dottalkpp/data/metadata/SYSSUBCMD.dbf",
      "lane": "metacollect",
      "schema_doc": "docs/maintenance/SUBCOMMAND_IDENTITY_CONTRACT_LANE_V1.md",
@@ -20535,6 +23909,8 @@
      ],
      "indexes": [],
      "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64",
      "where": "dottalkpp/data/metadata/SYSARGS.dbf",
      "lane": "metacollect",
      "schema_doc": "docs/maintenance/lanes/full_stack_documentation/METACOLLECT_SYSARGS_CANDIDATE_CONTRACT_V1.md",
@@ -20625,6 +24001,8 @@
      ],
      "indexes": [],
      "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64",
      "where": "dottalkpp/data/metadata/SYSENTVAR.dbf",
      "lane": "metacollect",
      "schema_doc": "docs/maintenance/lanes/full_stack_documentation/FULL_STACK_DOC_PUSH_RECIPE_BOOK_V1.md",
@@ -20691,6 +24069,8 @@
      ],
      "indexes": [],
      "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64",
      "where": "dottalkpp/data/metadata/SYSFLDDIC.dbf",
      "lane": "metacollect",
      "schema_doc": "docs/maintenance/lanes/full_stack_documentation/FULL_STACK_DOC_PUSH_RECIPE_BOOK_V1.md",
@@ -20829,6 +24209,8 @@
      ],
      "indexes": [],
      "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64",
      "where": "dottalkpp/data/metadata/SYSFUNC.dbf",
      "lane": "metacollect",
      "schema_doc": "docs/maintenance/lanes/full_stack_documentation/FULL_STACK_DOC_PUSH_RECIPE_BOOK_V1.md",
@@ -20919,6 +24301,8 @@
      ],
      "indexes": [],
      "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64",
      "where": "dottalkpp/data/metadata/SYSHELP.dbf",
      "lane": "metacollect",
      "schema_doc": "docs/maintenance/lanes/full_stack_documentation/FULL_STACK_DOC_PUSH_RECIPE_BOOK_V1.md",
@@ -21033,6 +24417,8 @@
      ],
      "indexes": [],
      "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64",
      "where": "dottalkpp/data/metadata/SYSMSG.dbf",
      "lane": "metacollect",
      "schema_doc": "docs/maintenance/lanes/full_stack_documentation/FULL_STACK_DOC_PUSH_RECIPE_BOOK_V1.md",
@@ -21239,8 +24625,35 @@
        0
       ]
      ],
-     "indexes": [],
+     "indexes": [
+      {
+       "name": "SYMBOL",
+       "on": "SYMBOL",
+       "unique": false,
+       "container": "INDEXES/SYSTEM_MESSAGES.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "STATUS",
+       "on": "STATUS",
+       "unique": false,
+       "container": "INDEXES/SYSTEM_MESSAGES.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "SRC",
+       "on": "SRC",
+       "unique": false,
+       "container": "INDEXES/SYSTEM_MESSAGES.cdx",
+       "format": "CDX",
+       "lmdb": true
+      }
+     ],
      "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64",
      "where": "dottalkpp/data/messaging/SYSTEM_MESSAGES.dbf",
      "lane": "AIF-060",
      "schema_doc": "docs/HELP_METADATA_SELFDOC_WORKFLOW_v1.md",
@@ -21312,8 +24725,59 @@
        0
       ]
      ],
-     "indexes": [],
+     "indexes": [
+      {
+       "name": "MSGID",
+       "on": "MSGID",
+       "unique": false,
+       "container": "INDEXES/SYSTEM_MESSAGE_TEXT.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "SYMBOL",
+       "on": "SYMBOL",
+       "unique": false,
+       "container": "INDEXES/SYSTEM_MESSAGE_TEXT.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "ENUMNAME",
+       "on": "ENUMNAME",
+       "unique": false,
+       "container": "INDEXES/SYSTEM_MESSAGE_TEXT.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "LOCALE",
+       "on": "LOCALE",
+       "unique": false,
+       "container": "INDEXES/SYSTEM_MESSAGE_TEXT.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "MSGLOCALE",
+       "on": "MSGLOCALE",
+       "unique": false,
+       "container": "INDEXES/SYSTEM_MESSAGE_TEXT.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "STATUS",
+       "on": "STATUS",
+       "unique": false,
+       "container": "INDEXES/SYSTEM_MESSAGE_TEXT.cdx",
+       "format": "CDX",
+       "lmdb": true
+      }
+     ],
      "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64",
      "where": "dottalkpp/data/messaging/SYSTEM_MESSAGE_TEXT.dbf",
      "lane": "AIF-060",
      "schema_doc": "docs/HELP_METADATA_SELFDOC_WORKFLOW_v1.md",
@@ -21375,6 +24839,8 @@
      ],
      "indexes": [],
      "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64",
      "where": "dottalkpp/data/locale/SYSTEM_LOCALES.dbf",
      "lane": "locale_spine",
      "schema_doc": "docs/maintenance/LOCALE_SPINE_STATE_AND_HELP_PREVIEW_DRIFT_LANE_V1.md",
@@ -21435,6 +24901,8 @@
      ],
      "indexes": [],
      "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64",
      "where": "dottalkpp/data/locale/SYSTEM_LOCALE_FALLBACK.dbf",
      "lane": "locale_spine",
      "schema_doc": "docs/maintenance/LOCALE_SPINE_STATE_AND_HELP_PREVIEW_DRIFT_LANE_V1.md",
@@ -21517,6 +24985,8 @@
      ],
      "indexes": [],
      "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64",
      "where": "dottalkpp/data/datadict/DDBASE.dbf",
      "lane": "datadict",
      "schema_doc": "docs/maintenance/reviews/DDICT_HEAD_REBUILD_2026-12-07/feed/dictionary.md",
@@ -21572,6 +25042,8 @@
      ],
      "indexes": [],
      "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64",
      "where": "dottalkpp/data/datadict/DDOBJECT.dbf",
      "lane": "datadict",
      "schema_doc": "docs/maintenance/reviews/DDICT_HEAD_REBUILD_2026-12-07/feed/dictionary.md",
@@ -21621,6 +25093,8 @@
      ],
      "indexes": [],
      "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64",
      "where": "dottalkpp/data/datadict/DDATTR.dbf",
      "lane": "datadict",
      "schema_doc": "docs/maintenance/reviews/DDICT_HEAD_REBUILD_2026-12-07/feed/dictionary.md",
@@ -21664,6 +25138,8 @@
      ],
      "indexes": [],
      "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64",
      "where": "dottalkpp/data/datadict/DDEDGE.dbf",
      "lane": "datadict",
      "schema_doc": "docs/maintenance/reviews/DDICT_HEAD_REBUILD_2026-12-07/feed/dictionary.md",
@@ -21713,6 +25189,8 @@
      ],
      "indexes": [],
      "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64",
      "where": "dottalkpp/data/datadict/DDEVID.dbf",
      "lane": "datadict",
      "schema_doc": "docs/maintenance/reviews/DDICT_HEAD_REBUILD_2026-12-07/feed/dictionary.md",
@@ -21756,6 +25234,8 @@
      ],
      "indexes": [],
      "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64",
      "where": "dottalkpp/data/datadict/DDGATE.dbf",
      "lane": "datadict",
      "schema_doc": "docs/maintenance/reviews/DDICT_HEAD_REBUILD_2026-12-07/feed/dictionary.md",
@@ -21817,6 +25297,8 @@
      ],
      "indexes": [],
      "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64",
      "where": "dottalkpp/data/datadict/DDRUN.dbf",
      "lane": "datadict",
      "schema_doc": "docs/maintenance/reviews/DDICT_HEAD_REBUILD_2026-12-07/feed/dictionary.md",
@@ -21872,6 +25354,8 @@
      ],
      "indexes": [],
      "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64",
      "where": "dottalkpp/data/datadict/DDREVIEW.dbf",
      "lane": "datadict",
      "schema_doc": "docs/maintenance/reviews/DDICT_HEAD_REBUILD_2026-12-07/feed/dictionary.md",
@@ -21909,6 +25393,8 @@
      ],
      "indexes": [],
      "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64",
      "where": "dottalkpp/data/datadict/DDPROFILE.dbf",
      "lane": "datadict",
      "schema_doc": "docs/maintenance/reviews/DDICT_HEAD_REBUILD_2026-12-07/feed/dictionary.md",
@@ -21958,6 +25444,8 @@
      ],
      "indexes": [],
      "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64",
      "where": "dottalkpp/data/datadict/DDSOURCE.dbf",
      "lane": "datadict",
      "schema_doc": "docs/maintenance/reviews/DDICT_HEAD_REBUILD_2026-12-07/feed/dictionary.md",
@@ -22007,6 +25495,8 @@
      ],
      "indexes": [],
      "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64",
      "where": "dottalkpp/data/datadict/DDARTIF.dbf",
      "lane": "datadict",
      "schema_doc": "docs/maintenance/reviews/DDICT_HEAD_REBUILD_2026-12-07/feed/dictionary.md",
@@ -22062,6 +25552,8 @@
      ],
      "indexes": [],
      "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64",
      "where": "dottalkpp/data/datadict/DATA_DICTIONARY_OBJECTS.dbf",
      "lane": "datadict",
      "schema_doc": "docs/maintenance/reviews/DDICT_HEAD_REBUILD_2026-12-07/feed/dictionary.md",
@@ -22105,6 +25597,8 @@
      ],
      "indexes": [],
      "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64",
      "where": "dottalkpp/data/datadict/DATA_DICTIONARY_RUNS.dbf",
      "lane": "datadict",
      "schema_doc": "docs/maintenance/reviews/DDICT_HEAD_REBUILD_2026-12-07/feed/dictionary.md",
@@ -22154,6 +25648,8 @@
      ],
      "indexes": [],
      "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64",
      "where": "dottalkpp/data/datadict/DATA_DICTIONARY_EVIDENCE_RECORDS.dbf",
      "lane": "datadict",
      "schema_doc": "docs/maintenance/reviews/DDICT_HEAD_REBUILD_2026-12-07/feed/dictionary.md",
@@ -22197,6 +25693,8 @@
      ],
      "indexes": [],
      "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64",
      "where": "dottalkpp/data/datadict/DATA_DICTIONARY_GATE_RECORDS.dbf",
      "lane": "datadict",
      "schema_doc": "docs/maintenance/reviews/DDICT_HEAD_REBUILD_2026-12-07/feed/dictionary.md",
@@ -22240,6 +25738,8 @@
      ],
      "indexes": [],
      "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64",
      "where": "dottalkpp/data/datadict/DATA_DICTIONARY_RELATION_EDGES.dbf",
      "lane": "datadict",
      "schema_doc": "docs/maintenance/reviews/DDICT_HEAD_REBUILD_2026-12-07/feed/dictionary.md",
@@ -22268,7 +25768,7 @@
    ],
    "measured": {
     "tables": 3,
-    "rows": 927,
+    "rows": 1055,
     "rows_note": "DBF header counts of the tables found on the measuring machine"
    },
    "measured_from": {
@@ -22338,6 +25838,8 @@
      ],
      "indexes": [],
      "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64",
      "where": "dottalkpp/data/metadata/bbs/SYSBOARD.dbf",
      "lane": "AIF-057",
      "schema_doc": "docs/maintenance/SYSTEM_SCHEMA_MAP_AND_NORMALIZATION_V1.md",
@@ -22345,7 +25847,7 @@
     },
     {
      "name": "SYSTHREAD",
-     "rows": 414,
+     "rows": 478,
      "fields": [
       [
        "ID",
@@ -22392,6 +25894,8 @@
      ],
      "indexes": [],
      "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64",
      "where": "dottalkpp/data/metadata/bbs/SYSTHREAD.dbf",
      "lane": "AIF-057",
      "schema_doc": "docs/maintenance/SYSTEM_SCHEMA_MAP_AND_NORMALIZATION_V1.md",
@@ -22399,7 +25903,7 @@
     },
     {
      "name": "SYSPOST",
-     "rows": 506,
+     "rows": 570,
      "fields": [
       [
        "ID",
@@ -22470,6 +25974,8 @@
      ],
      "indexes": [],
      "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64",
      "where": "dottalkpp/data/metadata/bbs/SYSPOST.dbf",
      "lane": "AIF-057",
      "schema_doc": "docs/maintenance/SYSTEM_SCHEMA_MAP_AND_NORMALIZATION_V1.md",
@@ -22492,7 +25998,7 @@
    "links": [],
    "measured": {
     "tables": 10,
-    "rows": 1679,
+    "rows": 1773,
     "rows_note": "DBF header counts of the tables found on the measuring machine"
    },
    "measured_from": {
@@ -22598,6 +26104,8 @@
      ],
      "indexes": [],
      "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64",
      "where": "dottalkpp/data/metadata/reports/SYSQRUN.dbf",
      "lane": "AIF-208",
      "schema_doc": "docs/maintenance/COORDINATION_DEV_QUEUE_V1.md",
@@ -22719,6 +26227,8 @@
      ],
      "indexes": [],
      "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64",
      "where": "dottalkpp/data/metadata/reports/SYSQITEM.dbf",
      "lane": "AIF-208",
      "schema_doc": "docs/maintenance/COORDINATION_DEV_QUEUE_V1.md",
@@ -22810,6 +26320,8 @@
      ],
      "indexes": [],
      "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64",
      "where": "dottalkpp/data/metadata/reports/SYSQDONE.dbf",
      "lane": "AIF-208",
      "schema_doc": "docs/maintenance/COORDINATION_DEV_QUEUE_V1.md",
@@ -22853,6 +26365,8 @@
      ],
      "indexes": [],
      "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64",
      "where": "dottalkpp/data/metadata/bbs/SYSCONKEY.dbf",
      "lane": "AIF-195",
      "schema_doc": "docs/maintenance/X64BASE_CONCH_LEASE_LOCK_SCOPING_V1.md",
@@ -22920,6 +26434,8 @@
      ],
      "indexes": [],
      "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64",
      "where": "dottalkpp/data/metadata/bbs/SYSCONCH.dbf",
      "lane": "AIF-195",
      "schema_doc": "docs/maintenance/X64BASE_CONCH_LEASE_LOCK_SCOPING_V1.md",
@@ -22993,6 +26509,8 @@
      ],
      "indexes": [],
      "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64",
      "where": "dottalkpp/data/metadata/bbs/SYSCONQ.dbf",
      "lane": "AIF-195",
      "schema_doc": "docs/maintenance/X64BASE_CONCH_LEASE_LOCK_SCOPING_V1.md",
@@ -23001,7 +26519,7 @@
     },
     {
      "name": "SYSCONLOG",
-     "rows": 966,
+     "rows": 1060,
      "fields": [
       [
        "ID",
@@ -23054,6 +26572,8 @@
      ],
      "indexes": [],
      "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64",
      "where": "dottalkpp/data/metadata/bbs/SYSCONLOG.dbf",
      "lane": "AIF-195",
      "schema_doc": "docs/maintenance/X64BASE_CONCH_LEASE_LOCK_SCOPING_V1.md",
@@ -23077,7 +26597,7 @@
    "links": [],
    "measured": {
     "tables": 3,
-    "rows": 141,
+    "rows": 164,
     "rows_note": "DBF header counts of the tables found on the measuring machine"
    },
    "measured_from": {
@@ -23159,6 +26679,8 @@
      ],
      "indexes": [],
      "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64",
      "where": "dottalkpp/data/passes/SYSPASS.dbf",
      "lane": "AIF-193",
      "schema_doc": "docs/maintenance/AIF193_SCHEDULED_MAINTENANCE_PASSES_CONCEPT_V1.md",
@@ -23167,7 +26689,7 @@
     },
     {
      "name": "SYSPASSRUN",
-     "rows": 24,
+     "rows": 33,
      "fields": [
       [
        "RUN_ID",
@@ -23221,7 +26743,7 @@
        "METRIC",
        "N",
        12,
-       0
+       2
       ],
       [
        "DETAIL",
@@ -23244,6 +26766,8 @@
      ],
      "indexes": [],
      "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64",
      "where": "dottalkpp/data/passes/SYSPASSRUN.dbf",
      "lane": "AIF-193",
      "schema_doc": "docs/maintenance/AIF193_SCHEDULED_MAINTENANCE_PASSES_CONCEPT_V1.md",
@@ -23252,7 +26776,7 @@
     },
     {
      "name": "SYSPASSFIND",
-     "rows": 87,
+     "rows": 101,
      "fields": [
       [
        "FIND_KEY",
@@ -23311,6 +26835,8 @@
      ],
      "indexes": [],
      "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64",
      "where": "dottalkpp/data/passes/SYSPASSFIND.dbf",
      "lane": "AIF-193",
      "schema_doc": "docs/maintenance/AIF193_SCHEDULED_MAINTENANCE_PASSES_CONCEPT_V1.md",
@@ -23334,7 +26860,7 @@
    "links": [],
    "measured": {
     "tables": 2,
-    "rows": 1041,
+    "rows": 1064,
     "rows_note": "DBF header counts of the tables found on the measuring machine"
    },
    "measured_from": {
@@ -23345,7 +26871,7 @@
    "tables": [
     {
      "name": "SYSCONTRACTCHG",
-     "rows": 1030,
+     "rows": 1052,
      "fields": [
       [
        "CHG_NO",
@@ -23434,6 +26960,8 @@
      ],
      "indexes": [],
      "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64",
      "where": "dottalkpp/data/metadata/reports/SYSCONTRACTCHG.dbf",
      "lane": "contracts",
      "schema_doc": "",
@@ -23442,7 +26970,7 @@
     },
     {
      "name": "SYSCONTRACTRUN",
-     "rows": 11,
+     "rows": 12,
      "fields": [
       [
        "RUN_ID",
@@ -23495,6 +27023,8 @@
      ],
      "indexes": [],
      "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64",
      "where": "dottalkpp/data/metadata/reports/SYSCONTRACTRUN.dbf",
      "lane": "contracts",
      "schema_doc": "",
@@ -23617,6 +27147,8 @@
      ],
      "indexes": [],
      "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64",
      "where": "dottalkpp/data/metadata/portal/SYSLANE.dbf",
      "lane": "AIF-086",
      "schema_doc": "docs/maintenance/AI_PORTAL_TRACKING_DIAGRAMS_V1.md",
@@ -23687,8 +27219,19 @@
        0
       ]
      ],
-     "indexes": [],
+     "indexes": [
+      {
+       "name": "LANEKEY",
+       "on": "LANEKEY",
+       "unique": false,
+       "container": "SYSTASK.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
      "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64",
      "where": "dottalkpp/data/metadata/portal/SYSTASK.dbf",
      "lane": "AIF-086",
      "schema_doc": "docs/maintenance/AI_PORTAL_TRACKING_DIAGRAMS_V1.md",
@@ -23789,8 +27332,19 @@
        0
       ]
      ],
-     "indexes": [],
+     "indexes": [
+      {
+       "name": "RKEY",
+       "on": "RKEY",
+       "unique": false,
+       "container": "SYSRUN.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
      "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64",
      "where": "dottalkpp/data/metadata/portal/SYSRUN.dbf",
      "lane": "AIF-086",
      "schema_doc": "docs/maintenance/AI_PORTAL_TRACKING_DIAGRAMS_V1.md",
@@ -23813,8 +27367,19 @@
        0
       ]
      ],
-     "indexes": [],
+     "indexes": [
+      {
+       "name": "LANEKEY",
+       "on": "LANEKEY",
+       "unique": false,
+       "container": "SYSRUNLANE.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
      "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64",
      "where": "dottalkpp/data/metadata/portal/SYSRUNLANE.dbf",
      "lane": "AIF-086",
      "schema_doc": "docs/maintenance/AI_PORTAL_TRACKING_DIAGRAMS_V1.md",
@@ -23873,8 +27438,19 @@
        0
       ]
      ],
-     "indexes": [],
+     "indexes": [
+      {
+       "name": "LANEKEY",
+       "on": "LANEKEY",
+       "unique": false,
+       "container": "SYSPROOF.cdx",
+       "format": "CDX",
+       "lmdb": false
+      }
+     ],
      "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64",
      "where": "dottalkpp/data/metadata/portal/SYSPROOF.dbf",
      "lane": "AIF-086",
      "schema_doc": "docs/maintenance/AI_PORTAL_TRACKING_DIAGRAMS_V1.md",
@@ -23902,7 +27478,7 @@
    ],
    "measured": {
     "tables": 2,
-    "rows": 192,
+    "rows": 349,
     "rows_note": "DBF header counts of the tables found on the measuring machine"
    },
    "measured_from": {
@@ -23913,7 +27489,7 @@
    "tables": [
     {
      "name": "SYSACCOMP",
-     "rows": 70,
+     "rows": 89,
      "fields": [
       [
        "ACC_ID",
@@ -23978,6 +27554,8 @@
      ],
      "indexes": [],
      "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64",
      "where": "dottalkpp/data/metadata/SYSACCOMP.dbf",
      "lane": "AIF-033",
      "schema_doc": "",
@@ -23986,7 +27564,7 @@
     },
     {
      "name": "SYSACCANCH",
-     "rows": 122,
+     "rows": 260,
      "fields": [
       [
        "ACC_ID",
@@ -24027,6 +27605,8 @@
      ],
      "indexes": [],
      "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64",
      "where": "dottalkpp/data/metadata/SYSACCANCH.dbf",
      "lane": "AIF-033",
      "schema_doc": "",
@@ -24132,6 +27712,8 @@
      ],
      "indexes": [],
      "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64",
      "where": "dottalkpp/data/metadata/SYSBUILDOPT.dbf",
      "lane": "DEV-39",
      "schema_doc": "docs/maintenance/X64BASE_BUILD_MATRIX_V1.md",
@@ -24253,6 +27835,8 @@
      ],
      "indexes": [],
      "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64",
      "where": "dottalkpp/data/metadata/SYSBUILDMX.dbf",
      "lane": "DEV-39",
      "schema_doc": "docs/maintenance/X64BASE_BUILD_MATRIX_V1.md",
@@ -24281,7 +27865,7 @@
    ],
    "measured": {
     "tables": 3,
-    "rows": 3255,
+    "rows": 3835,
     "rows_note": "DBF header counts of the tables found on the measuring machine"
    },
    "measured_from": {
@@ -24376,7 +27960,7 @@
        "BAND_PCT",
        "N",
        5,
-       0
+       1
       ],
       [
        "TIER",
@@ -24411,6 +27995,8 @@
      ],
      "indexes": [],
      "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64",
      "where": "dottalkpp/data/bench/SYSRECIPE.dbf",
      "lane": "AIF-207",
      "schema_doc": "docs/manuals/user/benchmark-recipes.md",
@@ -24419,7 +28005,7 @@
     },
     {
      "name": "SYSBENCHRUN",
-     "rows": 53,
+     "rows": 61,
      "fields": [
       [
        "RUN_ID",
@@ -24551,13 +28137,13 @@
        "ENGINE_S",
        "N",
        12,
-       0
+       3
       ],
       [
        "ORACLE_S",
        "N",
        12,
-       0
+       3
       ],
       [
        "VERDICT",
@@ -24586,6 +28172,8 @@
      ],
      "indexes": [],
      "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64",
      "where": "dottalkpp/data/bench/SYSBENCHRUN.dbf",
      "lane": "AIF-207",
      "schema_doc": "docs/manuals/user/benchmark-recipes.md",
@@ -24594,7 +28182,7 @@
     },
     {
      "name": "SYSBENCHITEM",
-     "rows": 3189,
+     "rows": 3761,
      "fields": [
       [
        "RUN_ID",
@@ -24630,19 +28218,19 @@
        "ENGINE_MS",
        "N",
        12,
-       0
+       1
       ],
       [
        "ORACLE_MS",
        "N",
        12,
-       0
+       1
       ],
       [
        "PEAK_MB",
        "N",
        10,
-       0
+       1
       ],
       [
        "WHY",
@@ -24653,6 +28241,8 @@
      ],
      "indexes": [],
      "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64",
      "where": "dottalkpp/data/bench/SYSBENCHITEM.dbf",
      "lane": "AIF-207",
      "schema_doc": "docs/manuals/user/benchmark-recipes.md",
@@ -24795,6 +28385,8 @@
      ],
      "indexes": [],
      "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64",
      "where": "dottalkpp/data/metadata/SYSMODEL.dbf",
      "lane": "AIF-187",
      "schema_doc": "docs/maintenance/X64BASE_OLLAMA_EXPANSION_SCOPING_V1.md",
@@ -24942,6 +28534,8 @@
      ],
      "indexes": [],
      "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64",
      "where": "dottalkpp/data/systems/cascade_erp/schemas/SYSDISPDOM.dbf",
      "lane": "AIF-201",
      "schema_doc": "docs/maintenance/lanes/self_describing_objects/SELF_DESCRIBING_OBJECTS_DESCRIBE_SCOPING_V1.md",
@@ -25039,6 +28633,8 @@
      ],
      "indexes": [],
      "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64",
      "where": "dottalkpp/data/systems/cascade_erp/schemas/SYSDISPFLD.dbf",
      "lane": "AIF-201",
      "schema_doc": "docs/maintenance/lanes/self_describing_objects/SELF_DESCRIBING_OBJECTS_DESCRIBE_SCOPING_V1.md",
@@ -25095,7 +28691,7 @@
    ],
    "measured": {
     "tables": 3,
-    "rows": 7830,
+    "rows": 7833,
     "rows_note": "DBF header counts of the tables found on the measuring machine"
    },
    "measured_from": {
@@ -25243,6 +28839,8 @@
      ],
      "indexes": [],
      "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64",
      "where": "dottalkpp/data/sys/WORKSPACES.dbf",
      "lane": "AIF-078",
      "schema_doc": "docs/datadict/HOUSE_CATALOG_TABLES_V1.md",
@@ -25251,7 +28849,7 @@
     },
     {
      "name": "GROUPS",
-     "rows": 3712,
+     "rows": 3713,
      "fields": [
       [
        "GRP_KEY",
@@ -25286,6 +28884,8 @@
      ],
      "indexes": [],
      "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64",
      "where": "dottalkpp/data/sys/GROUPS.dbf",
      "lane": "AIF-160",
      "schema_doc": "docs/datadict/HOUSE_CATALOG_TABLES_V1.md",
@@ -25294,7 +28894,7 @@
     },
     {
      "name": "GROUPMEM",
-     "rows": 3836,
+     "rows": 3838,
      "fields": [
       [
        "GRP_KEY",
@@ -25311,6 +28911,8 @@
      ],
      "indexes": [],
      "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64",
      "where": "dottalkpp/data/sys/GROUPMEM.dbf",
      "lane": "AIF-160",
      "schema_doc": "docs/datadict/HOUSE_CATALOG_TABLES_V1.md",

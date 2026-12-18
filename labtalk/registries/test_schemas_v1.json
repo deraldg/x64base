@@ -269,7 +269,7 @@
       "credit": "",
       "lives": "dottalkpp/data/schemas (*.schema.json)",
       "measured": {
-        "tables": 15
+        "tables": 19
       },
       "measured_from": {
         "repo_ddl_glob": "dottalkpp/data/schemas"
