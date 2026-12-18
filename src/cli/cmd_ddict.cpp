@@ -31,8 +31,12 @@
 //   DDICT REL <object> [IN|OUT|BOTH]
 //   DDICT EVIDENCE <object>
 //   DDICT OBJECTS [TYPE <type>] [PROFILE <profile>] [FAMILY LEGACY|X64]
+//   DDICT FROM <folder> <any of the above>
 //
 // notes:
+//   FROM <folder> reads that folder instead of the active catalog (a dated
+//     harvest snapshot, datadict/harvest/<date>); relative to the DATA root; its
+//     CDX/LMDB lookups stay inside the folder (M2c, DQ-0104).
 //   Bare DDICT reports STATUS, so the command behaves like a status-first inspector.
 //   Alias bridge -- legacy DD* spellings preserved as compatibility names, resolved
 //     for owner lookup. The shared view preserves BOTH physical catalog families:
@@ -72,6 +76,8 @@ role: command-implementation
 
 #include "cli/cmd_ddict.hpp"
 #include "cli/command_output.hpp"
+#include "common/path_resolver.hpp"
+#include "common/path_state.hpp"
 
 #include <algorithm>
 #include <array>
@@ -841,6 +847,41 @@ void print_objects(std::istringstream& args) {
     }
 }
 
+// DDICT FROM <folder> <subcommand ...> (M2c, DQ-0104): every subcommand reads
+// <folder> instead of the active catalog, e.g. a dated harvest snapshot
+// written by measure_test_schemas.py --dictionary-snapshot. A relative folder
+// is under the DATA root, as DESCRIBE DATABASE takes it. Read-only, like the
+// rest of DDICT: the folder must already hold at least one catalog table.
+bool scope_from_folder(std::istringstream& args, fs::path& folder) {
+    std::string token;
+    args >> token;
+    token = trim_copy(token);
+    if (token.empty()) {
+        cli::cmdout::print_info("DDICT", "FROM needs a folder, e.g. DDICT FROM datadict/harvest/2026-12-18 OBJECTS");
+        return false;
+    }
+    fs::path dir(token);
+    if (dir.is_relative()) {
+        try { dir = dottalk::paths::get_slot(dottalk::paths::Slot::DATA) / dir; } catch (...) {}
+    }
+    std::error_code ec;
+    if (!fs::is_directory(dir, ec)) {
+        cli::cmdout::print_info("DDICT", "FROM: no folder '" + token + "'. Nothing was read.");
+        return false;
+    }
+    const auto catalog = load_catalog(dir);
+    bool any = false;
+    for (const auto& t : catalog.physical_tables)
+        if (t.state == TableReadState::Ready) { any = true; break; }
+    if (!any) {
+        cli::cmdout::print_info("DDICT", "FROM: '" + token + "' holds no Data Dictionary tables "
+                                "(DD* or DATA_DICTIONARY_*). Nothing was read.");
+        return false;
+    }
+    folder = normalize_quiet(dir);
+    return true;
+}
+
 } // anonymous namespace
 
 void cmd_DDICT(xbase::DbArea& area, std::istringstream& args) {
@@ -849,6 +890,18 @@ void cmd_DDICT(xbase::DbArea& area, std::istringstream& args) {
     std::string sub;
     args >> sub;
     sub = upper_copy(trim_copy(sub));
+
+    fs::path folder;
+    if (sub == "FROM") {
+        if (!scope_from_folder(args, folder)) return;
+        args >> sub;
+        sub = upper_copy(trim_copy(sub));
+        if (sub == "FROM") {
+            cli::cmdout::print_info("DDICT", "FROM may be given once. Nothing was read.");
+            return;
+        }
+    }
+    const ScopedCatalogDir scope(folder);
 
     if (sub.empty()) {
         print_status();

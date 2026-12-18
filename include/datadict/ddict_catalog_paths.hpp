@@ -23,4 +23,21 @@ std::filesystem::path find_catalog_dir();
 std::filesystem::path find_cdx_file(const std::string& table_name);
 std::filesystem::path find_lmdb_dir(const std::string& table_name);
 CatalogStats collect_stats();
+
+// DDICT FROM <folder> (M2c, DQ-0104): while one of these is alive,
+// find_catalog_dir() answers with that folder, and find_cdx_file() and
+// find_lmdb_dir() look ONLY inside it (beside the DBFs, or in its own
+// indexes/ and lmdb/ subfolders), so a harvested snapshot is never reported
+// with the live dictionary's CDX or LMDB artifacts. Nothing is opened or
+// written by setting it.
+std::filesystem::path catalog_dir_override();
+class ScopedCatalogDir {
+public:
+    explicit ScopedCatalogDir(std::filesystem::path dir);
+    ~ScopedCatalogDir();
+    ScopedCatalogDir(const ScopedCatalogDir&) = delete;
+    ScopedCatalogDir& operator=(const ScopedCatalogDir&) = delete;
+private:
+    std::filesystem::path previous_;
+};
 } // namespace dottalk::datadict

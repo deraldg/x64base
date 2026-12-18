@@ -25,10 +25,13 @@ loads them with its own writer:
     DDL CREATE DBF X64 <snapshot>/<T>.dbf FROM <T>.schema.json EMIT SIDECARS SEED CSV <T>.csv
 
 THE GRAPH. The x64 dictionary is a general object graph, so metadata needs no new tables:
-    objects     SCHEMA_FAMILY, TABLE, FIELD, INDEX_TAG
+    objects     SCHEMA_FAMILY, CATALOG_TABLE, CATALOG_FIELD, CATALOG_TAG (the live
+                dictionary's own type names, so DDICT FIELDS/TAGS <table> work on a
+                snapshot: a field's or tag's owner is its table name)
     attributes  per object: category, kind, rows, where, flavor, primary key, ordinal,
                 type, width, decimals, tag field, unique, container, LMDB present
-    edges       HAS_TABLE, HAS_FIELD, HAS_INDEX_TAG, TAG_ON_FIELD, REFERENCES
+    edges       HAS_TABLE, HAS_FIELD, HAS_INDEX_TAG, TAG_ON_FIELD, REFERENCES (one per
+                foreign key: its columns are part of the edge ID)
     evidence    one row per family: where its detail came from
     runs        one row per harvest
     gates       one row: the engine-vs-dbfread.py cross-check
@@ -119,8 +122,15 @@ class Graph:
                  CATALOG_OBJECT_ID=oid, CATALOG_ATTRIBUTE_NAME=name, CATALOG_ATTRIBUTE_VALUE=value,
                  EVIDENCE_RECORD_ID=evid)
 
-    def edge(self, a: str, b: str, kind: str, evid: str) -> None:
-        self.add("DATA_DICTIONARY_RELATION_EDGES", RELATION_EDGE_ID=hid("EDGE_", a, kind, b),
+    def edge(self, a: str, b: str, kind: str, evid: str, *key: str) -> None:
+        # key tells apart two edges of one kind between the same two objects:
+        # two foreign keys from a child to one parent (DDICT flagged these as
+        # duplicate identities, 2026-12-18 PT).
+        eid = hid("EDGE_", a, kind, b, *key)
+        if eid in self._seen:
+            return
+        self._seen.add(eid)
+        self.add("DATA_DICTIONARY_RELATION_EDGES", RELATION_EDGE_ID=eid,
                  RELATION_FROM_OBJECT_ID=a, RELATION_TO_OBJECT_ID=b, RELATION_EDGE_TYPE=kind,
                  EVIDENCE_RECORD_ID=evid)
 
@@ -160,7 +170,7 @@ def build_graph(catalog: dict, layouts: dict[str, list[dict]], run_id: str,
             tname = str(t.get("name", ""))
             to = names[tname.upper()]
             prof = str(t.get("detail_source") or fallback).upper()
-            g.obj(to, "TABLE", tname, fid, prof)
+            g.obj(to, "CATALOG_TABLE", tname, fid, prof)
             g.edge(fo, to, "HAS_TABLE", evid)
             for k in ("kind", "rows", "where", "flavor", "primary_key", "note"):
                 g.attr(to, k, t.get(k), evid)
@@ -169,7 +179,7 @@ def build_graph(catalog: dict, layouts: dict[str, list[dict]], run_id: str,
                 fname = str(f[0])
                 xo = hid("OBJ_", fid, tname.upper(), "FIELD", fname.upper())
                 fobj[fname.upper()] = xo
-                g.obj(xo, "FIELD", fname, tname, prof)
+                g.obj(xo, "CATALOG_FIELD", fname, tname, prof)
                 g.edge(to, xo, "HAS_FIELD", evid)
                 g.attr(xo, "ordinal", i, evid)
                 g.attr(xo, "type", f[1], evid)
@@ -178,7 +188,7 @@ def build_graph(catalog: dict, layouts: dict[str, list[dict]], run_id: str,
             for ix in t.get("indexes") or []:
                 iname = str(ix.get("name", ""))
                 io = hid("OBJ_", fid, tname.upper(), "TAG", iname.upper(), str(ix.get("container", "")))
-                g.obj(io, "INDEX_TAG", iname, tname, prof)
+                g.obj(io, "CATALOG_TAG", iname, tname, prof)
                 g.edge(to, io, "HAS_INDEX_TAG", evid)
                 on = ix.get("on")
                 g.attr(io, "on", on, evid)
@@ -194,7 +204,9 @@ def build_graph(catalog: dict, layouts: dict[str, list[dict]], run_id: str,
                 parent = str(r.get("parent", "")).upper()
                 child = str(r.get("child", "") or tname).upper()
                 if parent in names and child in names:
-                    g.edge(names[child], names[parent], "REFERENCES", evid)
+                    on = r.get("on") or []
+                    g.edge(names[child], names[parent], "REFERENCES", evid,
+                           *(json.dumps(on, sort_keys=True),) if on else ())
     return g
 
 

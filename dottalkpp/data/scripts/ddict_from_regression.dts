@@ -1,0 +1,85 @@
+; ============================================================
+; DDICT FROM <folder> -- METADATA VIEWER M2c (2026-12-18 PT, DQ-0104)
+;
+; WHY THIS EXISTS. M2b writes each metadata harvest as a dated x64 data
+; dictionary snapshot (datadict/harvest/<date>, the live dictionary's six
+; DATA_DICTIONARY_* layouts). DDICT could read only the live dictionary.
+; DDICT FROM <folder> <subcommand> runs any DDICT subcommand over another
+; folder; its CDX and LMDB lookups stay inside that folder.
+; Design: docs/maintenance/lanes/self_describing_objects/METADATA_VIEWER_SCOPING_V1.md
+;
+; FIXTURE. systems/ddict_from_fixture/source holds the six schemas and seed
+; CSVs written by tools/fullstack_docs/dictionary_snapshot.py build_graph for a
+; two-table family (DDFPARENT with a tag on ID; DDFCHILD referencing it). The
+; spec loads them with DDL CREATE ... SEED CSV into systems/ddict_from_fixture/dbf
+; (INDEXES and LMDB slots pointed there too) and erases them at both ends.
+;
+; WHAT IS ASSERTED (DdictFromV1):
+;   DDF-T1  the six tables load (6 x DDL CREATE DBF: OK).
+;   DDF-T2  FROM ... STATUS / OBJECTS: active catalog is the fixture folder,
+;           8 object rows, both tables listed as CATALOG_TABLE.
+;   DDF-T3  FROM ... FIELDS DDFPARENT: 2 field rows, ID and AMT.
+;   DDF-T4  FROM ... TAGS DDFPARENT: 1 catalog tag ID; CDX artifact NO (the
+;           lookup stays in the folder).
+;   DDF-T5  FROM ... REL DDFCHILD BOTH: REFERENCES to DDFPARENT, HAS_FIELD x2.
+;   DDF-T6  four refusals exact; plain DDICT STATUS afterwards names the live
+;           catalog again, not the fixture.
+; ============================================================
+SET ECHO OFF
+STOP_ON_ERROR OFF
+
+FORMULA "DDICT-FROM-REGRESSION-BEGIN"
+SET PATH DBF systems/ddict_from_fixture/dbf
+SET PATH INDEXES systems/ddict_from_fixture/dbf
+SET PATH LMDB systems/ddict_from_fixture/dbf
+ERASE DATA_DICTIONARY_RUNS CONFIRM
+ERASE DATA_DICTIONARY_OBJECTS CONFIRM
+ERASE DATA_DICTIONARY_OBJECT_ATTRIBUTES CONFIRM
+ERASE DATA_DICTIONARY_RELATION_EDGES CONFIRM
+ERASE DATA_DICTIONARY_EVIDENCE_RECORDS CONFIRM
+ERASE DATA_DICTIONARY_GATE_RECORDS CONFIRM
+
+FORMULA "DDF-T1-BEGIN"
+DDL CREATE DBF X64 ../systems/ddict_from_fixture/dbf/DATA_DICTIONARY_RUNS.dbf FROM systems/ddict_from_fixture/source/DATA_DICTIONARY_RUNS.schema.json SEED CSV systems/ddict_from_fixture/source/DATA_DICTIONARY_RUNS.csv
+DDL CREATE DBF X64 ../systems/ddict_from_fixture/dbf/DATA_DICTIONARY_OBJECTS.dbf FROM systems/ddict_from_fixture/source/DATA_DICTIONARY_OBJECTS.schema.json SEED CSV systems/ddict_from_fixture/source/DATA_DICTIONARY_OBJECTS.csv
+DDL CREATE DBF X64 ../systems/ddict_from_fixture/dbf/DATA_DICTIONARY_OBJECT_ATTRIBUTES.dbf FROM systems/ddict_from_fixture/source/DATA_DICTIONARY_OBJECT_ATTRIBUTES.schema.json SEED CSV systems/ddict_from_fixture/source/DATA_DICTIONARY_OBJECT_ATTRIBUTES.csv
+DDL CREATE DBF X64 ../systems/ddict_from_fixture/dbf/DATA_DICTIONARY_RELATION_EDGES.dbf FROM systems/ddict_from_fixture/source/DATA_DICTIONARY_RELATION_EDGES.schema.json SEED CSV systems/ddict_from_fixture/source/DATA_DICTIONARY_RELATION_EDGES.csv
+DDL CREATE DBF X64 ../systems/ddict_from_fixture/dbf/DATA_DICTIONARY_EVIDENCE_RECORDS.dbf FROM systems/ddict_from_fixture/source/DATA_DICTIONARY_EVIDENCE_RECORDS.schema.json SEED CSV systems/ddict_from_fixture/source/DATA_DICTIONARY_EVIDENCE_RECORDS.csv
+DDL CREATE DBF X64 ../systems/ddict_from_fixture/dbf/DATA_DICTIONARY_GATE_RECORDS.dbf FROM systems/ddict_from_fixture/source/DATA_DICTIONARY_GATE_RECORDS.schema.json SEED CSV systems/ddict_from_fixture/source/DATA_DICTIONARY_GATE_RECORDS.csv
+FORMULA "DDF-T1-END"
+
+FORMULA "DDF-T2-BEGIN"
+DDICT FROM systems/ddict_from_fixture/dbf STATUS
+DDICT FROM systems/ddict_from_fixture/dbf OBJECTS TYPE CATALOG_TABLE
+FORMULA "DDF-T2-END"
+
+FORMULA "DDF-T3-BEGIN"
+DDICT FROM systems/ddict_from_fixture/dbf FIELDS DDFPARENT
+FORMULA "DDF-T3-END"
+
+FORMULA "DDF-T4-BEGIN"
+DDICT FROM systems/ddict_from_fixture/dbf TAGS DDFPARENT
+FORMULA "DDF-T4-END"
+
+FORMULA "DDF-T5-BEGIN"
+DDICT FROM systems/ddict_from_fixture/dbf REL DDFCHILD BOTH
+FORMULA "DDF-T5-END"
+
+FORMULA "DDF-T6-BEGIN"
+DDICT FROM
+DDICT FROM no_such_folder STATUS
+DDICT FROM scripts STATUS
+DDICT FROM systems/ddict_from_fixture/dbf FROM systems/ddict_from_fixture/dbf STATUS
+DDICT STATUS
+FORMULA "DDF-T6-END"
+
+ERASE DATA_DICTIONARY_RUNS CONFIRM
+ERASE DATA_DICTIONARY_OBJECTS CONFIRM
+ERASE DATA_DICTIONARY_OBJECT_ATTRIBUTES CONFIRM
+ERASE DATA_DICTIONARY_RELATION_EDGES CONFIRM
+ERASE DATA_DICTIONARY_EVIDENCE_RECORDS CONFIRM
+ERASE DATA_DICTIONARY_GATE_RECORDS CONFIRM
+SET PATH DBF dbf
+SET PATH INDEXES indexes
+SET PATH LMDB lmdb
+FORMULA "DDICT-FROM-REGRESSION-END"
