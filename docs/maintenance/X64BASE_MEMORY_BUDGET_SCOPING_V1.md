@@ -5,6 +5,10 @@ for member.derald. Written 2026-12-17 PT, thread "Scope one memory budget for
 the engine". Dev queue item DQ-0082. Scoping only: no engine code changes until
 the owner rules.
 
+**Owner ruling 2026-12-17 ~8:42 PM PT: all rulings M-a..M-l approved as
+recommended, and "start fixes" (B1 = DQ-0089, then B2 = DQ-0090, each its
+own PR).**
+
 Owner, 2026-12-17 PT: "we have not optimized our app to take advantage of lots
 of ram, we have such a tiny 12mb footprint, and we are building tiny little
 baby buffers" and "we should of done it first".
