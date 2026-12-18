@@ -33,7 +33,8 @@
 //   DATE                                             D
 //   DATETIME TIMESTAMP                               T
 //   BOOLEAN BOOL                                     L
-//   BLOB, no declared type, NUMERIC/DECIMAL without
+//   BLOB                                             W (DQ-0084 B3)
+//   no declared type, NUMERIC/DECIMAL without
 //   (p), and anything else                           refused, by name
 //
 // Header-only and free of sqlite3.h so the rule can be tested on its own.
@@ -154,10 +155,10 @@ inline TypeMapResult map_sqlite_declared_type(const std::string& declared) {
     if (base == "DATE" && args.empty()) return ok('D');
     if (one_of(base, {"DATETIME", "TIMESTAMP"}) && args.empty()) return ok('T');
     if (one_of(base, {"BOOLEAN", "BOOL"}) && args.empty()) return ok('L');
-    if (base == "BLOB") {
-        r.reason = "BLOB columns are refused (ruling S-b)";
-        return r;
-    }
+    // DQ-0084 B3 (ruling B-m): a BLOB column maps to the x64 BLOB field W
+    // (an 8-byte object id; the bytes are a Binary object in the .dtx). This
+    // lifts S-b for typed BLOB columns; an untyped column stays refused.
+    if (base == "BLOB" && args.empty()) return ok('W', 8, 0);
     r.reason = "declared type '" + declared + "' is not in the SQLite type rule";
     return r;
 }

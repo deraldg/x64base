@@ -36,6 +36,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <memory>
+#include <sstream>
 #include <string>
 #include <system_error>
 #include <vector>
@@ -45,6 +46,7 @@
 #include "cli/bulk_source.hpp"
 #include "cli/command_output.hpp"
 #include "cli/memo_display.hpp"
+#include "cli/blob_tally.hpp"   // DQ-0084 B3: length + SHA-256 per BLOB field
 #include "cli/workarea_cursor_restore.hpp"
 #include "filters/filter_registry.hpp"
 #include "sqlite/sqlite_adapter.hpp"
@@ -71,6 +73,7 @@ char up(char c) { return static_cast<char>(std::toupper(static_cast<unsigned cha
 //   N/F(l,d)  -> DECIMAL(l-2,d) -> N(l,d)  Y   -> DECIMAL(17,4) -> N(19,4)
 //   L         -> BOOLEAN    -> L           D   -> DATE     -> D
 //   T         -> DATETIME   -> T
+//   W         -> BLOB       -> W            (DQ-0084 B3, ruling B-m)
 std::string declared_type(const xbase::FieldDef& f, std::string& why)
 {
     switch (up(f.type)) {
@@ -98,6 +101,8 @@ std::string declared_type(const xbase::FieldDef& f, std::string& why)
         return "DATE";
     case 'T':
         return "DATETIME";
+    case 'W':
+        return "BLOB";
     default:
         why = std::string("field type ") + f.type + " has no SQLite rule (ruling S-b)";
         return {};
@@ -145,6 +150,9 @@ bool to_cell(const xbase::FieldDef& f, const std::string& raw, bool is_null,
     }
     case 'M':
         out = sq::Cell::text_value(raw);
+        return true;
+    case 'W':   // raw is the BLOB's bytes here (one_row reads them)
+        out = sq::Cell::blob(raw);
         return true;
     case 'I': {
         if (t.empty()) { out = sq::Cell::null(); return true; }
@@ -317,6 +325,7 @@ bool export_area_to_sqlite(xbase::DbArea& area,
     std::string why;
     std::string bad_field;
     std::uint64_t bad_row = 0;
+    cli_blob::BlobTally blobTally;
 
     auto one_row = [&](bool from_buffer, std::uint64_t rowno) -> bool {
         for (std::size_t i = 0; i < fields.size(); ++i) {
@@ -330,6 +339,21 @@ bool export_area_to_sqlite(xbase::DbArea& area,
                 case cli_memo::MemoTextAnswer::Text: raw = std::move(text); break;
                 case cli_memo::MemoTextAnswer::Refused:
                     bad_row = rowno; bad_field = fields[i].name; return false;
+                }
+            }
+            if (up(fields[i].type) == 'W') {
+                if (is_null) blobTally.add_null(i);
+                else {
+                    std::string bytes;
+                    bool rd = true;
+                    std::string rwhy;
+                    cli_memo::x64_blob_bytes(area, f1, raw, bytes, &rd, &rwhy);
+                    if (!rd) {
+                        why = "the BLOB could not be read" + (rwhy.empty() ? std::string() : ": " + rwhy);
+                        bad_row = rowno; bad_field = fields[i].name; return false;
+                    }
+                    raw = std::move(bytes);
+                    blobTally.add(i, raw);
                 }
             }
             if (!to_cell(fields[i], raw, is_null, cells[i], why)) {
@@ -391,6 +415,12 @@ bool export_area_to_sqlite(xbase::DbArea& area,
         dottalk::helpdata::MessageId::ExportedCountText,
         {{"count", std::to_string(exported)},
          {"dest", db_path + " (SQLite table " + table + ")"}});
+    {
+        std::ostringstream lines;
+        blobTally.print("EXPORT", [&](std::size_t k) { return textio::trim(fields[k].name); }, lines);
+        std::istringstream in(lines.str());
+        for (std::string ln; std::getline(in, ln);) cli::cmdout::print_line(ln);
+    }
     return true;
 }
 

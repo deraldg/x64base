@@ -1,0 +1,146 @@
+; ============================================================
+; x64 BLOB phase B3a v1 (2026-12-18 PT, DQ-0084, lane AIF-070)
+;
+; WHY THIS EXISTS. B0..B2 gave x64 a BLOB field (W) and the CLI, SQL and
+; ODBC paths to it. B3a carries BLOBs through import and export (owner
+; go on B3 2026-12-18 PT; rulings B-l, B-m, B-n):
+;   SQLite: DDL SCHEMA FROM SQLITE maps a declared BLOB column to W
+;     (this replaces ruling S-b's refusal); IMPORTSQL / DDL SEED SQLITE
+;     store a SQLite BLOB cell's bytes into W; EXPORT ... SQLITE writes W
+;     as a BLOB column with the same bytes;
+;   text formats: CSV, PIPE, JSON and NDJSON write a BLOB as base64
+;     (RFC 4648; JSON and NDJSON as {"base64": "..."}) and read it back
+;     with a strict decoder; SDF is refused (fixed widths);
+;   every import and export that moves a BLOB prints one check line per
+;     BLOB field: values, bytes, NULLs and a SHA-256 over the values in
+;     row order (each prefixed by its 8-byte big-endian length), so the
+;     two ends of a move can be compared by eye or by script.
+;   The target field type decides: a BLOB goes only into W, and a W field
+;     takes only a BLOB (SQLite) or base64 (text formats).
+;
+; WHAT IS ASSERTED. BlobB3V1 grades the B3_ markers and the blocks
+; B3-T1 .. B3-T6 (T1, T4 and T5 by required lines, because DDL prints
+; machine paths; T2, T3 and T6 exactly).
+;   T1  DDL SCHEMA maps pic BLOB to W; SEED SQLITE loads 4 rows and the
+;       check line counts 3 values, 1005 bytes, 1 NULL; row 2 is NULL,
+;       row 3 the empty BLOB.
+;   T2  EXPORT ... SQLITE prints the same check line; SQLite reads back
+;       typeof blob, the lengths and the leading bytes.
+;   T3  EXPORT NDJSON, JSON and CSV each print the same check line.
+;   T4  DDL SEED from the NDJSON and the JSON files prints it again.
+;   T5  refusals by name, nothing written: SDF; bad base64 in a CSV;
+;       a SQLite BLOB into a memo; SQLite text into a BLOB.
+;   T6  SQLSEL over both round-tripped tables gives the source's lengths
+;       and digests (1000 zero bytes: 541b3e9d...).
+;
+; NOT CLAIMED: the ODBC client (IMPORT from an ODBC source, phase B3b).
+; CSV has no NULL: a NULL BLOB exports as an empty cell and reads back as
+; the empty BLOB, so CSV is not in T4.
+;
+; Disposable folder dbf/sandbox/blobb3, removed with ERASE DIR at both
+; ends; reads blob_b3_bad_base64.csv. Mints no catalog row.
+; Explicit-run until soaked.
+; ============================================================
+
+SET ECHO OFF
+SET TALK OFF
+STOP_ON_ERROR OFF
+
+WORKSPACE CLOSE ALL
+CLOSE ALL
+SQLITE CLOSE
+ERASE DIR dbf/sandbox/blobb3 CONFIRM
+SET PATH DBF dbf/sandbox/blobb3
+SET PATH INDEXES indexes/sandbox
+SET PATH LMDB lmdb/sandbox
+SET BLOBMAX DEFAULT
+
+FORMULA "BLOBB3-REGRESSION-BEGIN"
+
+* The folder for the fixture database: DDL CREATE makes it (the CLI has no
+* MKDIR), with a throwaway table removed again by ERASE DIR at the end.
+SET PATH TMP dbf/sandbox/blobb3
+DDL CREATE DBF X64 DIRSEED.dbf FROM json_rows.schema.json OVERWRITE
+SET PATH TMP tmp
+
+SQLITE OPEN dbf/sandbox/blobb3/src.sqlite
+SQLITE EXEC CREATE TABLE pics(id INTEGER, name TEXT, pic BLOB)
+SQLITE EXEC INSERT INTO pics VALUES (1, 'one', x'00ff0d0a1a')
+SQLITE EXEC INSERT INTO pics VALUES (2, 'null', NULL)
+SQLITE EXEC INSERT INTO pics VALUES (3, 'empty', x'')
+SQLITE EXEC INSERT INTO pics VALUES (4, 'zeros', zeroblob(1000))
+SQLITE EXEC CREATE TABLE wrong(id INTEGER, name TEXT, pic BLOB)
+SQLITE EXEC INSERT INTO wrong VALUES (1, 'one', 'some text')
+SQLITE EXEC CREATE TABLE memoed(id INTEGER, name TEXT, pic TEXT)
+SQLITE EXEC CREATE TABLE intomemo(id INTEGER, name TEXT, pic BLOB)
+SQLITE EXEC INSERT INTO intomemo VALUES (1, 'one', x'00ff')
+SQLITE CLOSE
+
+SET PATH SCHEMAS dbf/sandbox/blobb3
+SET PATH TMP dbf/sandbox/blobb3
+
+* T1 -- SQLite in.
+FORMULA "B3-T1-BEGIN"
+DDL SCHEMA FROM SQLITE dbf/sandbox/blobb3/src.sqlite TABLE pics TO pics.schema.json
+DDL SCHEMA FROM SQLITE dbf/sandbox/blobb3/src.sqlite TABLE memoed TO memoed.schema.json
+DDL CREATE DBF X64 PICS.dbf FROM pics.schema.json OVERWRITE SEED SQLITE dbf/sandbox/blobb3/src.sqlite TABLE pics
+FORMULA "B3-T1-END"
+USE PICS
+? "B3_T1_four_rows:" + (RECCOUNT() = 4)
+GOTO 2
+? "B3_T1_null_is_null:" + ISNULL(PIC)
+GOTO 3
+? "B3_T1_empty_not_null:" + (.NOT. ISNULL(PIC) .AND. LEN(PIC) = 0)
+
+* T2 -- SQLite out.
+FORMULA "B3-T2-BEGIN"
+EXPORT TO dbf/sandbox/blobb3/out.sqlite SQLITE TABLE pics
+SQLITE OPEN dbf/sandbox/blobb3/out.sqlite
+SQLITE SELECT SELECT group_concat(id || ':' || typeof(pic) || ':' || ifnull(length(pic), '-') || ':' || hex(substr(pic, 1, 5)), ' ') AS readback FROM pics
+SQLITE CLOSE
+FORMULA "B3-T2-END"
+
+* T3 -- text formats out.
+FORMULA "B3-T3-BEGIN"
+EXPORT TO dbf/sandbox/blobb3/p.ndjson NDJSON
+EXPORT TO dbf/sandbox/blobb3/p.json JSON
+EXPORT TO dbf/sandbox/blobb3/p.csv CSV
+FORMULA "B3-T3-END"
+CLOSE ALL
+
+* T4 -- and back in.
+FORMULA "B3-T4-BEGIN"
+DDL CREATE DBF X64 RNDJ.dbf FROM pics.schema.json OVERWRITE SEED NDJSON dbf/sandbox/blobb3/p.ndjson
+DDL CREATE DBF X64 RJSON.dbf FROM pics.schema.json OVERWRITE SEED JSON dbf/sandbox/blobb3/p.json
+FORMULA "B3-T4-END"
+
+* T5 -- refusals by name, nothing written.
+USE PICS
+FORMULA "B3-T5-BEGIN"
+EXPORT TO dbf/sandbox/blobb3/p.sdf SDF
+CLOSE ALL
+DDL CREATE DBF X64 BADB64.dbf FROM pics.schema.json SEED CSV blob_b3_bad_base64.csv
+DDL CREATE DBF X64 BADMEMO.dbf FROM memoed.schema.json SEED SQLITE dbf/sandbox/blobb3/src.sqlite TABLE intomemo
+DDL CREATE DBF X64 BADTEXT.dbf FROM pics.schema.json SEED SQLITE dbf/sandbox/blobb3/src.sqlite TABLE wrong
+FORMULA "B3-T5-END"
+? "B3_T5_nothing_left:" + (.NOT. FILE("dbf/sandbox/blobb3/p.sdf") .AND. .NOT. FILE("dbf/sandbox/blobb3/BADB64.dbf") .AND. .NOT. FILE("dbf/sandbox/blobb3/BADMEMO.dbf") .AND. .NOT. FILE("dbf/sandbox/blobb3/BADTEXT.dbf"))
+
+* T6 -- the round-tripped tables hold the source's bytes.
+SELECT 1
+USE RNDJ
+SELECT 2
+USE RJSON
+FORMULA "B3-T6-BEGIN"
+SQLSEL SELECT ID, LENGTH(PIC), SHA256(PIC) FROM RNDJ
+SQLSEL SELECT ID, LENGTH(PIC), SHA256(PIC) FROM RJSON
+FORMULA "B3-T6-END"
+CLOSE ALL
+
+SET PATH TMP tmp
+SET PATH SCHEMAS schemas
+
+FORMULA "BLOBB3-REGRESSION-END"
+
+WORKSPACE CLOSE ALL
+CLOSE ALL
+ERASE DIR dbf/sandbox/blobb3 CONFIRM

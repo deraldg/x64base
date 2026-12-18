@@ -142,7 +142,8 @@ to fields through `source_name`, normalized like a CSV header):
 6. **D.** ISO `YYYY-MM-DD`, read back the same.
 7. **T.** An ISO datetime; a zone offset is converted to UTC, as the engine stores it
    (`2009-01-01 10:20:30+02:00` reads back `20090101082030`).
-8. **BLOB** is refused by the engine (ruling S-b).
+8. **BLOB** goes into a BLOB field (type W, DQ-0084 B3; this replaces ruling S-b's refusal). It reads
+   back from NDJSON as `{"base64": "..."}` and must decode (strict RFC 4648) to the same bytes.
 Out direction (sqlite-out): the same rules, with the x64 table as the source; a blank number,
 date, logical or datetime is SQL NULL there (ruling S-c).
 

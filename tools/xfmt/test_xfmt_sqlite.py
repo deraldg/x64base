@@ -23,7 +23,7 @@ the tree); the engine reads and writes them with its own commands.
   XS_T3  the DDL sidecars: source_name "Person ID", load.json type SQLITE,
          the table and the source SHA-256
   XS_T4  a 70,000-byte memo round-trips
-  XS_T5  a BLOB column is refused, nothing published
+  XS_T5  a BLOB column (W since DQ-0084 B3) round-trips byte for byte, in and out
   XS_T6  sqlite-out onto an existing table is refused without --replace and
          leaves the database byte for byte; with --replace it is replaced
   XS_T7  sqlite-out adds a second table to an existing database, the first
@@ -159,14 +159,15 @@ def main() -> int:
     except Exception as exc:  # noqa: BLE001
         run.check("XS_T4_big_memo", False, str(exc)[:300])
 
-    # T5 a BLOB column is refused
+    # T5 a BLOB column maps to W and round-trips (DQ-0084 B3, ruling B-m)
     try:
         sqlite_in(src, "has_blob", "XSX", dest)
-        run.check("XS_T5_blob_refused", False, "accepted a BLOB column")
-    except ConvertError as exc:
-        run.check("XS_T5_blob_refused", not (dest / "XSX.dbf").exists(),
-                  str(exc).splitlines()[0][:160] + " / " + (str(exc).splitlines()[1][:120]
-                                                            if len(str(exc).splitlines()) > 1 else ""))
+        o5 = out_dir / "blob.sqlite"
+        sqlite_out(dest / "XSX.dbf", o5, "has_blob")
+        got = rows(o5, "SELECT id, data FROM has_blob")
+        run.check("XS_T5_blob_round_trip", got == [(1, b"\x00\xff")], repr(got)[:160])
+    except Exception as exc:  # noqa: BLE001
+        run.check("XS_T5_blob_round_trip", False, str(exc)[:300])
 
     # T6 no silent replace; --replace replaces
     try:

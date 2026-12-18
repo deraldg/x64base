@@ -67,6 +67,16 @@
 //   IMPORTSQL's geometry checks refuses the export); the ID field, if named, is the
 //   feature id (left out when blank); every other field is a property by the
 //   JSON value rules. Same block reads and side file as JSON.
+//   BLOB FIELDS (W, DQ-0084 B3, 2026-12-18 PT): CSV and PIPE write a BLOB as
+//   RFC 4648 base64 text, JSON and NDJSON as {"base64": "..."} (NULL -> an empty
+//   cell / null), SQLITE TABLE as a BLOB column with the same bytes; SDF is
+//   refused (fixed widths). A table with a BLOB always writes through the side
+//   file. After the count line one check line per BLOB field:
+//   EXPORT: BLOB <f>: <n> value(s), <bytes> byte(s), <k> NULL, sha256 <hex>
+//   (SHA-256 over the values in row order, each prefixed by its 8-byte
+//   big-endian length); IMPORTSQL prints the same line, so the two ends of a
+//   move compare. CSV and PIPE have no NULL: a NULL BLOB reads back empty.
+//   Graded by REGRESSION BLOB_B3.
 //   VCARD [VERSION 3.0|4.0] (AIF-206 M5 V2, src/cli/export_vcard.cpp): a
 //   CARDPROP-shaped table (CARD_ID, SEQ, NAME, VALUE; GRP, PARAMS) written as
 //   vCard 4.0 (default) or 3.0, one card per CARD_ID in CARD_ID/SEQ order:
@@ -108,6 +118,8 @@
 #include "cli/workarea_cursor_restore.hpp"
 #include "cli/bulk_source.hpp"
 #include "cli/memo_display.hpp"
+#include "cli/base64.hpp"       // DQ-0084 B3: a BLOB is base64 in a text format
+#include "cli/blob_tally.hpp"   // DQ-0084 B3: length + SHA-256 per BLOB field
 #include "cli/export_sqlite.hpp"
 #include "cli/export_vcard.hpp"
 #include "cli/geojson_tree.hpp"
@@ -601,6 +613,33 @@ static void write_json_row(std::ostream& out, const std::vector<xbase::FieldDef>
     if (format == ExportFormat::Ndjson) out << '\n';
 }
 
+// BLOB cell (DQ-0084 B3, ruling B-m). A BLOB's bytes leave a text format as
+// base64 (RFC 4648), never raw: a plain cell in CSV, PIPE and TAB, and
+// {"base64": "..."} in JSON and NDJSON (null for NULL). A NULL BLOB is an empty
+// cell in a delimited file (as a blank value is). The tally records length and
+// SHA-256 for the check line.
+static bool blob_cell(xbase::DbArea& area, int field1, bool is_null, bool json,
+                      std::string& cell, cli_blob::BlobTally& tally, std::string& reason)
+{
+    if (is_null) {
+        tally.add_null(static_cast<std::size_t>(field1 - 1));
+        cell = json ? "null" : std::string();
+        return true;
+    }
+    std::string bytes;
+    bool ok = true;
+    std::string why;
+    cli_memo::x64_blob_bytes(area, field1, cell, bytes, &ok, &why);
+    if (!ok) {
+        reason = "the BLOB could not be read" + (why.empty() ? std::string() : ": " + why);
+        return false;
+    }
+    tally.add(static_cast<std::size_t>(field1 - 1), bytes);
+    const std::string b64 = cli_base64::encode(bytes);
+    cell = json ? "{\"base64\":\"" + b64 + "\"}" : b64;
+    return true;
+}
+
 // MEMO TEXT cell (opt-in, 2026-12-15). Non-memo fields pass through unchanged;
 // a memo becomes its text or a refusal. The default path never calls this.
 static bool memo_text_cell(xbase::DbArea& area,
@@ -637,12 +676,28 @@ static bool export_area_to_file(xbase::DbArea& area,
             {{"detail", "MEMO TEXT is for CSV and PIPE; SDF has fixed widths and cannot hold memo text. Nothing was exported."}});
         return false;
     }
+    // DQ-0084 B3: a table with a BLOB field writes its bytes as base64, and
+    // like MEMO TEXT through a side file, so a refusal leaves no partial file.
+    // SDF has fixed widths and cannot hold them.
+    bool has_blob = false;
+    std::string blob_name;
+    for (const auto& f : area.fields())
+        if (std::toupper(static_cast<unsigned char>(f.type)) == 'W') { has_blob = true; blob_name = textio::trim(f.name); break; }
+    if (has_blob && format == ExportFormat::Sdf) {
+        cli::cmdout::print_prefixed_message(
+            "EXPORT", dottalk::helpdata::MessageId::ExportErrorDetailText,
+            {{"detail", "field " + blob_name + " is a BLOB; SDF has fixed widths and cannot hold its bytes "
+                        "(CSV, PIPE, JSON and NDJSON write them as base64). Nothing was exported."}});
+        return false;
+    }
+    cli_blob::BlobTally blobTally;
+    const bool side_file = memo_text || has_blob;
 
     // MEMO TEXT writes to a side file and renames it into place only when every
     // memo was read, so a refusal leaves no partial file (and leaves an existing
     // file at dest untouched). The default path writes dest directly, as before.
     const std::string final_dest = dest;
-    if (memo_text) dest = final_dest + ".exporting";
+    if (side_file) dest = final_dest + ".exporting";
 
     std::unique_ptr<dottalk::tupleaugment::WorkAreaCursorRestore> restore_guard;
     if (restore_cursors) {
@@ -686,6 +741,16 @@ static bool export_area_to_file(xbase::DbArea& area,
             row.reserve(fields.size());
             for (std::size_t i = 0; i < fields.size(); ++i) {
                 row.push_back(area.decodeFieldFromBuffer(static_cast<int>(i + 1)));
+                if (std::toupper(static_cast<unsigned char>(fields[i].type)) == 'W') {
+                    if (!blob_cell(area, static_cast<int>(i + 1),
+                                   area.fieldIsNullFromBuffer(static_cast<int>(i + 1)),
+                                   is_json_format(format), row.back(), blobTally, refusal)) {
+                        refusal_row = static_cast<std::uint64_t>(exported + 1);
+                        refusal_field = fields[i].name;
+                        break;
+                    }
+                    continue;
+                }
                 if (memo_text && !memo_text_cell(area, static_cast<int>(i + 1), row.back(), refusal)) {
                     refusal_row = static_cast<std::uint64_t>(exported + 1);
                     refusal_field = fields[i].name;
@@ -735,6 +800,16 @@ static bool export_area_to_file(xbase::DbArea& area,
             row.reserve(fields.size());
             for (std::size_t i = 0; i < fields.size(); ++i) {
                 row.push_back(area.get(static_cast<int>(i + 1)));
+                if (std::toupper(static_cast<unsigned char>(fields[i].type)) == 'W') {
+                    if (!blob_cell(area, static_cast<int>(i + 1),
+                                   area.fieldIsNull(static_cast<int>(i + 1)),
+                                   is_json_format(format), row.back(), blobTally, refusal)) {
+                        refusal_row = recno;
+                        refusal_field = fields[i].name;
+                        break;
+                    }
+                    continue;
+                }
                 if (memo_text && !memo_text_cell(area, static_cast<int>(i + 1), row.back(), refusal)) {
                     refusal_row = recno;
                     refusal_field = fields[i].name;
@@ -766,7 +841,7 @@ static bool export_area_to_file(xbase::DbArea& area,
     if (format == ExportFormat::Geojson && refusal.empty())
         out << (exported ? "\n]}\n" : "]}\n");
 
-    if (memo_text) {
+    if (side_file) {
         out.close();
         std::error_code ec;
         if (!refusal.empty() || !out) {
@@ -776,7 +851,7 @@ static bool export_area_to_file(xbase::DbArea& area,
                 (void)restore_guard->restore(restore_error);
             }
             const std::string detail = !refusal.empty()
-                ? std::string(json_format_label(format)) +
+                ? std::string(memo_text ? json_format_label(format) : "BLOB") +
                   " refused at row " + std::to_string(refusal_row) +
                   ", field " + textio::trim(refusal_field) + ": " + refusal +
                   ". Nothing was exported."
@@ -819,6 +894,12 @@ static bool export_area_to_file(xbase::DbArea& area,
     cli::cmdout::print_message(
         dottalk::helpdata::MessageId::ExportedCountText,
         {{"count", std::to_string(exported)}, {"dest", dest}});
+    {
+        std::ostringstream lines;
+        blobTally.print("EXPORT", [&](std::size_t k) { return textio::trim(fields[k].name); }, lines);
+        std::istringstream in(lines.str());
+        for (std::string ln; std::getline(in, ln);) cli::cmdout::print_line(ln);
+    }
     return true;
 }
 
