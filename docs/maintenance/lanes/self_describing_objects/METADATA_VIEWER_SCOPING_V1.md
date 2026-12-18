@@ -7,7 +7,7 @@ date: 2026-12-17 (PT)
 requested_by: member.derald
 author: member.ai.claude
 lane: AIF-201 (project.x64base.gui, lane self_describing_objects)
-items: DQ-0082..DQ-0088
+items: DQ-0091..DQ-0097
 evidence_classes: [SOURCE, MEASURED, PRIOR-ART]
 ```
 
