@@ -1,7 +1,7 @@
 // @dottalk.file v1
 // subsystem: bindings
 // layer: glue
-// owns: pydottalk python extension module (pydottalk.cp312-win_amd64.pyd): record-level DbArea API incl. get_memo_text_strict
+// owns: pydottalk python extension module (pydottalk.cp312-win_amd64.pyd): record-level DbArea API incl. get_memo_text_strict, get_blob/set_blob
 // project: project.x64base.runtime
 // lane: AIF-119
 // owner: member.derald
@@ -59,11 +59,12 @@ namespace fs = std::filesystem;
   #include "memo/memo_auto.hpp"
   #include "memo/memostore.hpp"
   #include "memo/memo_text_strict.hpp"
+  #include "xbase/x64_blob_limits.hpp"   // DQ-0084 B4: SET BLOBMAX
 #endif
 
 static std::string pydottalk_version()
 {
-    return "pydottalk 0.4.0";
+    return "pydottalk 0.5.0";
 }
 
 static std::string ping(const std::string& name)
@@ -137,15 +138,11 @@ static void pydottalk_close_with_memo(xbase::DbArea& area)
     area.close();
 }
 
-static bool is_x64_memo_field(const xbase::DbArea& area, int field1)
-{
-    if (field1 < 1 || field1 > area.fieldCount()) return false;
-    if (area.versionByte() != xbase::DBF_VERSION_64) return false;
-
-    const auto& f = area.fields()[static_cast<std::size_t>(field1 - 1)];
-    return (f.type == 'M' || f.type == 'm') &&
-           f.length == xbase::X64_MEMO_FIELD_LEN;
-}
+// DQ-0084 B4: the binding used to keep its own copy of is_x64_memo_field here.
+// Since B0 the shared one in xbase/x64_memo_slot.hpp (same meaning: an x64 M(8)
+// object-id slot) is found by argument lookup too, and the two were ambiguous,
+// so the binding stopped compiling. It now uses the shared one only.
+using xbase::is_x64_memo_field;
 
 static std::uint64_t parse_u64_or_zero(const std::string& s)
 {
@@ -186,6 +183,82 @@ static std::string get_logical_field_text(xbase::DbArea& area, int field1)
     return txt;
 }
 
+// DQ-0084 B4 (ruling B-n): a BLOB (W) field's value is Python bytes, b"" for
+// the empty BLOB, None for NULL -- never str. One reader (read_blob_strict_by_id,
+// the one the CLI uses); an unreadable object raises, naming record and field.
+static py::object blob_value(xbase::DbArea& area, int field1)
+{
+    if (area.fieldIsNullFromBuffer(field1)) return py::none();
+    std::string bytes;
+    std::string why;
+    if (dottalk::memo::read_blob_strict_by_id(memo_store_for_area(area),
+                                              parse_u64_or_zero(area.get(field1)), bytes, why)
+        != dottalk::memo::StrictBlobAnswer::Bytes) {
+        const auto& f = area.fields()[static_cast<std::size_t>(field1 - 1)];
+        throw std::runtime_error("BLOB refused at recno " + std::to_string(area.recno()) +
+                                 ", field " + f.name + ": " + why);
+    }
+    return py::bytes(bytes);
+}
+
+static int blob_field_or_throw(xbase::DbArea& area, const std::string& name)
+{
+    const int idx0 = xfg::resolve_field_index_std(area, name);
+    if (idx0 < 0) throw py::key_error("field not found: " + name);
+    if (!xbase::is_x64_blob_field(area, idx0 + 1))
+        throw std::runtime_error("field is not a BLOB (x64 type W): " + name);
+    return idx0 + 1;
+}
+
+// Stores `data` (bytes or bytearray; None = NULL) in the current record's BLOB
+// field through the writer APPEND MEMO and REPLACE use (store_blob_bytes:
+// copy-on-write, SET BLOBMAX), then writes the record. Text is refused.
+static void set_blob_value(xbase::DbArea& area, const std::string& name, const py::object& data)
+{
+    const int field1 = blob_field_or_throw(area, name);
+    if (area.recno() < 1 || area.recno() > area.recCount())
+        throw std::runtime_error("set_blob: no current record");
+    std::string err;
+    if (data.is_none()) {
+        if (!area.replaceFieldNull(field1, true, &err))
+            throw std::runtime_error("set_blob: field " + name + " cannot be NULL" +
+                                     (err.empty() ? std::string() : ": " + err));
+        return;
+    }
+    std::string bytes;
+    if (py::isinstance<py::bytes>(data)) bytes = data.cast<std::string>();
+    else if (py::isinstance<py::bytearray>(data))
+        bytes.assign(PyByteArray_AsString(data.ptr()),
+                     static_cast<std::size_t>(PyByteArray_Size(data.ptr())));
+    else throw py::type_error("set_blob: field " + name + " takes bytes or bytearray (text is not bytes)");
+    std::uint64_t old_id = parse_u64_or_zero(area.get(field1));
+    if (area.fieldIsNullFromBuffer(field1)) old_id = 0;
+    const std::uint64_t limit = xbase::x64_blob_max_bytes();
+    std::string stored;
+    std::string why;
+    switch (dottalk::memo::store_blob_bytes(memo_store_for_area(area), old_id, bytes, limit, stored, why)) {
+        case dottalk::memo::BlobStoreAnswer::Stored: break;
+        case dottalk::memo::BlobStoreAnswer::OverLimit:
+            throw std::runtime_error("set_blob: the value is " + std::to_string(bytes.size()) +
+                                     " bytes, over the BLOB limit of " + std::to_string(limit) + " bytes");
+        default:
+            throw std::runtime_error("set_blob: " + why);
+    }
+    if (!area.replaceFieldStored(field1, stored, &err))
+        throw std::runtime_error("set_blob: record write failed" + (err.empty() ? std::string() : ": " + err));
+}
+
+// The raw setters write a field's stored slot. For a BLOB that slot is an
+// object id, so text there would point at nothing (or at another object):
+// refused, the way REPLACE refuses text into a BLOB.
+static void refuse_text_into_blob(xbase::DbArea& area, int field1, const char* who)
+{
+    if (!xbase::is_x64_blob_field(area, field1)) return;
+    const auto& f = area.fields()[static_cast<std::size_t>(field1 - 1)];
+    throw py::type_error(std::string(who) + ": " + f.name +
+                         " is a BLOB (x64 type W); text is not bytes, use set_blob");
+}
+
 static py::dict read_record_dict(xbase::DbArea& area)
 {
     if (!area.readCurrent()) {
@@ -196,7 +269,10 @@ static py::dict read_record_dict(xbase::DbArea& area)
     const auto& defs = area.fields();
     for (std::size_t i = 0; i < defs.size(); ++i) {
         const int field1 = static_cast<int>(i) + 1;
-        out[py::str(defs[i].name)] = get_logical_field_text(area, field1);
+        if (xbase::is_x64_blob_field(area, field1))
+            out[py::str(defs[i].name)] = blob_value(area, field1);
+        else
+            out[py::str(defs[i].name)] = get_logical_field_text(area, field1);
     }
     return out;
 }
@@ -232,6 +308,17 @@ PYBIND11_MODULE(pydottalk, m)
     m.def("version", &pydottalk_version);
     m.def("ping", &ping, py::arg("name") = "world");
     m.def("list_dbf", &list_dbf, py::arg("directory"));
+#if defined(HAVE_XBASE)
+    // DQ-0084 B4: SET BLOBMAX for this process. set_blob_max(None) = SET BLOBMAX DEFAULT.
+    m.def("blob_max", []() { return xbase::x64_blob_max_bytes(); });
+    m.def("set_blob_max", [](const py::object& n) {
+        if (n.is_none()) { xbase::reset_x64_blob_max_bytes(); return; }
+        const auto v = n.cast<std::uint64_t>();
+        if (!xbase::set_x64_blob_max_bytes(v))
+            throw py::value_error("set_blob_max: " + std::to_string(v) + " is outside 1.." +
+                                  std::to_string(xbase::X64_BLOB_HARD_MAX_BYTES) + " bytes");
+    }, py::arg("n"));
+#endif
 
 #if !defined(HAVE_XBASE)
     m.attr("HAVE_XBASE") = py::bool_(false);
@@ -286,19 +373,24 @@ PYBIND11_MODULE(pydottalk, m)
         .def("fieldCount", &xbase::DbArea::fieldCount)
         .def("field_count", &xbase::DbArea::fieldCount)
         .def("get", &xbase::DbArea::get, py::arg("idx1"))
-        .def("set", &xbase::DbArea::set, py::arg("idx1"), py::arg("value"))
-        .def("get_field", [](xbase::DbArea& self, const std::string& name) {
+        .def("set", [](xbase::DbArea& self, int idx1, const std::string& value) {
+            refuse_text_into_blob(self, idx1, "set");
+            return self.set(idx1, value);
+        }, py::arg("idx1"), py::arg("value"))
+        .def("get_field", [](xbase::DbArea& self, const std::string& name) -> py::object {
             const int idx0 = xfg::resolve_field_index_std(self, name);
             if (idx0 < 0) {
                 throw py::key_error("field not found: " + name);
             }
-            return get_logical_field_text(self, idx0 + 1);
+            if (xbase::is_x64_blob_field(self, idx0 + 1)) return blob_value(self, idx0 + 1);
+            return py::str(get_logical_field_text(self, idx0 + 1));
         }, py::arg("name"))
         .def("set_field", [](xbase::DbArea& self, const std::string& name, const std::string& value) {
             const int idx0 = xfg::resolve_field_index_std(self, name);
             if (idx0 < 0) {
                 throw py::key_error("field not found: " + name);
             }
+            refuse_text_into_blob(self, idx0 + 1, "set_field");
             if (!self.set(idx0 + 1, value)) {
                 throw std::runtime_error("set_field failed for: " + name);
             }
@@ -350,6 +442,12 @@ PYBIND11_MODULE(pydottalk, m)
             }
             return text;
         }, py::arg("name"))
+        // BLOB (DQ-0084 B4, ruling B-n): bytes in, bytes out; None is NULL.
+        .def("get_blob", [](xbase::DbArea& self, const std::string& name) -> py::object {
+            const int field1 = blob_field_or_throw(self, name);
+            return blob_value(self, field1);
+        }, py::arg("name"))
+        .def("set_blob", &set_blob_value, py::arg("name"), py::arg("data"))
         .def("read_record", &read_record_dict)
         .def("scan_records", &scan_records_list,
              py::arg("skip_deleted") = true)

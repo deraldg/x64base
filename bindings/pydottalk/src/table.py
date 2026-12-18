@@ -97,6 +97,14 @@ class Table:
             return self._a.get_memo_text(field_name)
         return self.get(field_name)
 
+    # DQ-0084 B4: a BLOB (x64 type W) is bytes; b"" is the empty BLOB, None is NULL.
+    def blob(self, field_name: str) -> Optional[bytes]:
+        return self._a.get_blob(field_name)
+
+    def set_blob(self, field_name: str, data: Optional[bytes]) -> None:
+        # Stores the bytes and writes the record (no separate write() needed).
+        self._a.set_blob(field_name, data)
+
     def write(self) -> None:
         self._a.writeCurrent()
 
