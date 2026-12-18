@@ -201,7 +201,9 @@ def build_graph(catalog: dict, layouts: dict[str, list[dict]], run_id: str,
 def outside_snapshot(stdout: str, snap: Path) -> list[str]:
     """Paths DDL CREATE said it retired, or warned it would attach, that are not
     inside the snapshot folder. Expected: none, since both roots are scoped."""
-    root = str(snap.resolve()).replace("\\", "/").rstrip("/").lower() + "/"
+    # write() passes an already resolved folder; resolving again here would
+    # turn a POSIX test path into D:/... on Windows (Grimwood 2026-12-18 PT).
+    root = str(snap).replace("\\", "/").rstrip("/").lower() + "/"
     found, warned = [], False
     for ln in stdout.splitlines():
         text = ln.strip().lstrip(". ").strip()
