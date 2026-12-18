@@ -1332,6 +1332,54 @@ void release_held(DbArea& a) {
     book().erase(it);
 }
 
+// ---------------- One record write (DQ-0075) ---------------------------------
+
+static bool path_lock_is_mine(const std::string& path, const Owner& me,
+                              bool refuse_intent = false) {
+    LockMeta meta;
+    if (!read_lock_meta(path, meta) || !lock_is_mine(meta, me)) return false;
+    // A write-intent lock admits readers (WM-6), so it does not fence a
+    // direct write from them the way a plain table lock does: such a write
+    // takes its own record lock, which checks the reader leases.
+    return !(refuse_intent && meta.kind == "intent");
+}
+
+bool RecordWriteLock::acquire(DbArea& a, std::uint64_t recno, std::string* err) {
+    std::lock_guard<std::recursive_mutex> guard(lock_mutex);
+    release();
+    const Owner& me = current_owner();
+    if (!xbase::ramfs::is_virtual(a.filename()) && !a.isReadOnly() && recno != 0) {
+        auto it = book().find(&a);
+        if (it != book().end()) {
+            if (it->second.table && path_lock_is_mine(table_lock_path(a), me, true)) {
+                area_ = &a; recno_ = recno; mode_ = Mode::UnderTableLock;
+                return true;
+            }
+            if (it->second.recs.count(recno) &&
+                path_lock_is_mine(record_lock_path(a, recno), me)) {
+                area_ = &a; recno_ = recno; mode_ = Mode::AlreadyHeld;
+                return true;
+            }
+        }
+    }
+    if (!try_lock_record(a, recno, me, err)) return false;
+    area_ = &a; recno_ = recno; mode_ = Mode::Acquired;
+    return true;
+}
+
+void RecordWriteLock::release() {
+    std::lock_guard<std::recursive_mutex> guard(lock_mutex);
+    if (mode_ == Mode::Acquired && area_) {
+        std::string ignored;
+        (void)unlock_record(*area_, recno_, current_owner(), &ignored);
+    }
+    area_ = nullptr; recno_ = 0; mode_ = Mode::None;
+}
+
+RecordWriteLock::~RecordWriteLock() {
+    try { release(); } catch (...) {}
+}
+
 // ---------------- Exclusive hold (MW3) ---------------------------------------
 
 bool ExclusiveTableHold::acquire(DbArea& a, std::string* err) {

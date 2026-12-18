@@ -199,6 +199,51 @@ bool force_unlock_record(DbArea& a, std::uint64_t recno, std::string* err = null
 // Cleanup any locks created by this process for this area (best-effort)
 void release_held(DbArea& a);
 
+// -------- One record write (DQ-0075, owner ruling 2026-12-17 PT) --------------
+// The lock a single-record write (REPLACE, DELETE, RECALL) takes around its
+// write. Ruled by the owner 2026-12-17 PT ("Fix the bug and skip under LOCK
+// TABLE"):
+//
+//   * A record lock this process ALREADY holds (LOCK / RLOCK) is used as is
+//     and NOT released afterwards. Before this, the write's own unlock
+//     removed the caller's lock: LOCK, REPLACE, LOCK STATUS read "unlocked".
+//   * Under a plain table lock this process holds (LOCK TABLE / FLOCK), no
+//     record lock file is made: the table lock already refuses every other
+//     writer and reader (try_lock_record and try_lock_read refuse a foreign
+//     table lock). This is the rule COMMIT follows since 2026-12-15 PT. A
+//     write-intent lock (an open ODBC/SQLSEL write transaction) admits
+//     readers, so it does not count: such a write takes its own record lock,
+//     which checks the reader leases. The table
+//     lock file is read once to confirm it is still ours (an admin
+//     force-unlock takes it away); if it is not, the write falls back to a
+//     record lock of its own.
+//   * Otherwise the write locks the record and releases it afterwards, as
+//     before.
+//
+// Measured 2026-12-17 PT (Process Monitor, Grimwood): the record lock cycle
+// was 20 of the 104 file calls of a REPLACE, plus two folder listings of
+// another ~21, and it ran under LOCK TABLE too.
+class RecordWriteLock {
+public:
+    enum class Mode { None, Acquired, AlreadyHeld, UnderTableLock };
+
+    RecordWriteLock() = default;
+    ~RecordWriteLock();
+    RecordWriteLock(const RecordWriteLock&) = delete;
+    RecordWriteLock& operator=(const RecordWriteLock&) = delete;
+
+    // False when another owner holds the record or the table; `err` says why.
+    bool acquire(DbArea& a, std::uint64_t recno, std::string* err = nullptr);
+    // Idempotent. Releases only a lock acquire() made itself.
+    void release();
+    Mode mode() const noexcept { return mode_; }
+
+private:
+    DbArea*       area_{nullptr};
+    std::uint64_t recno_{0};
+    Mode          mode_{Mode::None};
+};
+
 // -------- Exclusive hold for file-replacing commands (MW3, AIF-177) -----------
 // Ruled by the owner 2026-12-15 PT (X64BASE_ODBC_MEMO_WRITE_SCOPING_V1, MW3):
 // a command that REPLACES a table's files -- PACK, ZAP, TURBO PACK, MODIFY

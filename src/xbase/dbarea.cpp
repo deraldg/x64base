@@ -337,8 +337,11 @@ bool DbArea::replaceFieldEnveloped_(int field1,
         return false;
     }
 
+    // DQ-0075 (owner 2026-12-17 PT): keeps a record lock the caller already
+    // holds, and makes no record lock file under the caller's table lock.
     std::string lock_err;
-    if (!xbase::locks::try_lock_record(*this, rn, &lock_err)) {
+    xbase::locks::RecordWriteLock rec_lock;
+    if (!rec_lock.acquire(*this, rn, &lock_err)) {
         if (err) {
             *err = lock_err.empty()
                 ? std::string("record is locked")
@@ -359,7 +362,7 @@ bool DbArea::replaceFieldEnveloped_(int field1,
         ok = false;
     }
 
-    xbase::locks::unlock_record(*this, rn);
+    rec_lock.release();
 
     if (!ok) {
         if (err) *err = "write failed";
