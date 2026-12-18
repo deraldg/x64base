@@ -796,6 +796,34 @@ static CommitResult commit_prepare_area(AreaCommitContext& ctx)
     // held across the decision. emplace builds in place, so neither guard needs
     // to be movable.
     ctx.insert_lock.emplace(A, has_insert);
+
+    // UPDATE-ONLY COMMITS TRY THE SAME FENCE (owner choice 2026-12-17 PT,
+    // "Table lock, else per-row", DQ-0073). Without a table lock every row of
+    // an update-only commit published, checked and removed its own record lock
+    // file -- measured 2026-12-17 on Linux, 200 buffered REPLACEs committed in
+    // ~10 ms against ~1.5 ms inside LOCK TABLE (12,982 vs 7,220 file calls);
+    // the ~3 ms/row COMMIT on Grimwood. With the table lock held, RecordLockGuard
+    // is covered (the 2026-12-15 ruling) and no per-row file is made.
+    //
+    // OPPORTUNISTIC, SO NOTHING CHANGES UNDER CONTENTION. If any other process
+    // holds the table, a record or a reader lease, try_lock_table refuses and
+    // the commit runs exactly as before: per-row record locks, a row locked
+    // elsewhere failing alone. One-row commits keep the record lock: a table
+    // lock costs the same and would fence readers for nothing.
+    if (!has_insert && ctx.insert_lock->ready) {
+        std::size_t rows = 0;
+        for (auto it = tb.changes.begin(); it != tb.changes.end() && rows < 2;
+             it = tb.changes.upper_bound(it->first)) ++rows;
+        if (rows >= 2) {
+            ctx.insert_lock.reset();
+            ctx.insert_lock.emplace(A, true);
+            if (!ctx.insert_lock->ready) {
+                ctx.insert_lock.reset();
+                ctx.insert_lock.emplace(A, false);   // fall back: per-row locks
+            }
+        }
+    }
+
     if (!ctx.insert_lock->ready) {
         commit_out() << "COMMIT: insert table lock refused";
         if (!ctx.insert_lock->error.empty())
@@ -976,7 +1004,8 @@ static CommitResult commit_apply_area(AreaCommitContext& ctx)
     // Asked ONCE, of the lock store, not inferred from has_insert: an insert
     // commit takes the fence in phase 1 (insert_lock), and a commit inside an
     // outer FLOCK borrows it; both answer here as "held by me". An update-only
-    // commit holds no table lock and keeps its per-row record locks.
+    // commit of two or more rows tries the same fence in phase 1 (DQ-0073) and
+    // keeps its per-row record locks only when that was refused.
     bool table_lock_held = false;
     {
         xbase::locks::LockHolder holder;
