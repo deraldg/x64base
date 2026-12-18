@@ -1,0 +1,109 @@
+* ============================================================================
+* commit_chunk_regression.dts -- COMMITCHUNK (2026-12-17 PT)
+* ============================================================================
+*
+* CHUNKED COMMIT, PHASE 1 (owner rulings C-a..C-k, 2026-12-17 PT). A buffered
+* update/delete COMMIT with more rows than SET COMMIT CHUNK applies in chunks:
+* table lock, apply, make durable, write a durable K chunk-done record to the
+* redo journal, release the lock. A chunked commit always journals (C-j), and a
+* crash resumes after the last done chunk. Code: src/cli/table_commit_core.cpp
+* ("CHUNKED COMMIT phase 1"), src/cli/table_state.cpp (TBJ4, K record, the
+* resume in recover_table_buffer_journal), SET COMMIT CHUNK in cmd_set.cpp.
+*
+* WHAT IS GRADED (CommitChunkV1):
+*   1. Four true markers (CCK_), below: no row of the chunked commit misses
+*      its update (LOCATE finds none), its delete landed, the unchunked (OFF)
+*      commit of the same edits gives the same answer, and no journal is left.
+*   2. The out-of-range refusal lines for rows (500) and MB (5000).
+*   3. No "COMMIT: stopped" or "COMMIT: paused" line, and two "COMMIT:
+*      complete" lines.
+* NOT COVERED HERE: the crash points (chunk-before-checkpoint and
+* chunk-after-checkpoint need a build with X64BASE_TEST_CRASH_HOOKS); proven
+* by hand on Linux 2026-12-17 PT, recorded in the PR.
+*
+* FIXTURE (SANDBOX, erased at both ends): CCK and CCO, 2,500 rows each,
+* K N(8,0) = RECNO(), V N(8,0) blank.
+*
+* Safety: MUTATING (SANDBOX only; CCK and CCO erased at both ends).
+* ============================================================================
+
+SET ECHO OFF
+STOP_ON_ERROR OFF
+SET PATH DBF dbf/sandbox
+SET PATH INDEXES indexes/sandbox
+SET PATH LMDB lmdb/sandbox
+
+WORKSPACE CLOSE
+CLOSE ALL
+ERASE CCK CONFIRM
+ERASE CCO CONFIRM
+SET DELETED OFF
+
+SET COMMIT CHUNK 500
+SET COMMIT CHUNK MB 5000
+
+SELECT 0
+CREATE CCK (K N(8,0), V N(8,0))
+APPEND MANY 2500
+SCAN
+REPLACE K WITH RECNO()
+ENDSCAN
+CLOSE ALL
+SELECT 0
+CREATE CCO (K N(8,0), V N(8,0))
+APPEND MANY 2500
+SCAN
+REPLACE K WITH RECNO()
+ENDSCAN
+CLOSE ALL
+
+SET COMMIT CHUNK 1000
+SELECT 1
+USE CCK
+TABLE ON
+SCAN
+REPLACE V WITH K * 3
+ENDSCAN
+GO 2400
+DELETE
+SET TALK ON
+COMMIT
+SET TALK OFF
+TABLE OFF
+LOCATE FOR V <> K * 3
+VAR mck = FOUND()
+GO 2400
+VAR dck = DELETED()
+CLOSE ALL
+
+SET COMMIT CHUNK OFF
+SELECT 1
+USE CCO
+TABLE ON
+SCAN
+REPLACE V WITH K * 3
+ENDSCAN
+GO 2400
+DELETE
+SET TALK ON
+COMMIT
+SET TALK OFF
+TABLE OFF
+LOCATE FOR V <> K * 3
+VAR mco = FOUND()
+GO 2400
+VAR dco = DELETED()
+CLOSE ALL
+
+SET COMMIT CHUNK DEFAULT
+SET COMMIT CHUNK STATUS
+
+? "CCK_T1_chunked_updates_all_landed:" + (.NOT. $mck)
+? "CCK_T2_chunked_delete_landed:" + ($dck)
+? "CCK_T3_off_same_answer:" + (.NOT. $mco .AND. $dco)
+? "CCK_T4_no_journal_left:" + (.NOT. FILE("dbf/sandbox/CCK.dbf.tbj"))
+
+CLOSE ALL
+ERASE CCK CONFIRM
+ERASE CCO CONFIRM
+SET DELETED ON

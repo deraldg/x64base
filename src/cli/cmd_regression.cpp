@@ -291,6 +291,7 @@ enum class RegressionValidator {
     LmdbMapGrowthV1,     // 2026-12-15 OI-076 a full index map grows on the write path
     RelSeekV1,           // 2026-12-15 the keyed relation hop answers as the scan does
     RelSeekInxV1,        // 2026-12-17 the keyed hop over an attached 2INX answers as the scan does
+    CommitChunkV1,       // 2026-12-17 chunked COMMIT phase 1 lands every row, same as OFF
     IdxOracleV1,         // 2026-12-08 IDX sort lab: CNX as the ordering oracle
     IdxAlgoV1,           // 2026-12-08 IDX sort lab: one graded spec per algorithm
     IdxRunLogV1,         // 2026-12-08 IDX sort lab: the IDXRUNS run table
@@ -439,7 +440,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 183> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 184> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -1909,6 +1910,15 @@ constexpr std::array<RegressionSpec, 183> kRegressionSpecs{{
         false,
         RegressionValidator::RelSeekInxV1,
         true    // markers and STATUS lines are routed and std::cout; both in the capture
+    },
+    {
+        "COMMITCHUNK",
+        "commit_chunk_regression.dts",
+        "CHUNKED COMMIT, PHASE 1 (2026-12-17 PT, thread 'Cut per-command and COMMIT overhead'; owner rulings C-a..C-k, 'Approve, all as recommended'). A buffered update/delete COMMIT of one table with more rows than SET COMMIT CHUNK applies in chunks: take the table lock, apply the chunk, sync the memo store, the table and the index, write a durable 'K <chunk> <last-recno>' record to the redo journal (TBJ4), give the lock back, take it again. A chunked commit always journals, even under plain TABLE ON, and a crash resumes after the last done chunk: recovery skips the update/delete records a K covers. CommitChunkV1 FAILS unless four true markers hold (no row of a 2,500-row chunked commit at 1,000 rows a chunk misses its update, its delete landed, the same edits under SET COMMIT CHUNK OFF give the same answer, and no journal is left behind), both out-of-range refusals print (500 rows, 5000 MB), two COMMIT: complete lines print, and no COMMIT: stopped or paused line does. NOT COVERED: the two crash points (chunk-before-checkpoint, chunk-after-checkpoint) need a build with X64BASE_TEST_CRASH_HOOKS; proven by hand on Linux the same day (resume message, every row landed, journal removed; an older build refuses the TBJ4 log and keeps it). Fixture CCK and CCO (2,500 rows each), SANDBOX only, erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::CommitChunkV1,
+        true    // markers, SET COMMIT CHUNK lines and COMMIT lines are routed or std::cout
     },
     {
         "IDXORACLE",
@@ -8129,6 +8139,41 @@ bool validate_rel_seek(const std::string& transcript)
 
 // RELSEEKINX (2026-12-17 PT): the keyed hop over an attached 2INX gives the
 // scan's answer, and a 2INX made stale by a write is not used.
+bool validate_commit_chunk(const std::string& transcript)
+{
+    bool ok = true;
+    auto fail = [&](const std::string& why) { std::cout << "COMMITCHUNK: FAIL -- " << why << "\n"; ok = false; };
+
+    int complete = 0, stopped = 0, rows_refused = 0, mb_refused = 0;
+    std::istringstream in(transcript);
+    std::string line;
+    while (std::getline(in, line)) {
+        line = clean_transcript_line(std::move(line));
+        if (line.find("COMMIT: complete") != std::string::npos) ++complete;
+        if (line.find("COMMIT: stopped") != std::string::npos ||
+            line.find("COMMIT: paused") != std::string::npos) ++stopped;
+        if (line.find("SET COMMIT CHUNK: refused -- rows must be") != std::string::npos) ++rows_refused;
+        if (line.find("SET COMMIT CHUNK: refused -- MB must be") != std::string::npos) ++mb_refused;
+    }
+    if (complete != 2) fail("expected 2 'COMMIT: complete' lines, saw " + std::to_string(complete));
+    if (stopped != 0) fail(std::to_string(stopped) + " COMMIT stopped/paused line(s)");
+    if (rows_refused != 1) fail("expected 1 rows refusal, saw " + std::to_string(rows_refused));
+    if (mb_refused != 1) fail("expected 1 MB refusal, saw " + std::to_string(mb_refused));
+
+    static constexpr std::array<const char*, 4> kMarkers = {{
+        "CCK_T1_chunked_updates_all_landed",
+        "CCK_T2_chunked_delete_landed",
+        "CCK_T3_off_same_answer",
+        "CCK_T4_no_journal_left"
+    }};
+    if (!validate_true_marker_contract(transcript, "COMMITCHUNK", "CCK_", kMarkers)) ok = false;
+    if (ok) {
+        std::cout << "COMMITCHUNK: PASS -- four markers, a 2,500-row commit in 1,000-row chunks "
+                     "landed every row as OFF does, both refusals printed\n";
+    }
+    return ok;
+}
+
 bool validate_rel_seek_inx(const std::string& transcript)
 {
     bool ok = true;
@@ -11250,6 +11295,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_rel_seek(transcript);
         case RegressionValidator::RelSeekInxV1:
             return validate_rel_seek_inx(transcript);
+        case RegressionValidator::CommitChunkV1:
+            return validate_commit_chunk(transcript);
         case RegressionValidator::IdxOracleV1:
             return cli::idx_regression::validate_oracle(transcript);
         case RegressionValidator::IdxAlgoV1:

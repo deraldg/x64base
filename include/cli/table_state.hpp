@@ -180,6 +180,11 @@ struct BufferJournalInfo {
     // group committed one-phase (owner ruling 2026-12-15) can hand its log to
     // recovery exactly as a decided P does. Plain COMMIT never reads it.
     bool                  commit_marked {false};
+    // CHUNKED COMMIT (phase 1, owner rulings 2026-12-17 PT). How many
+    // `K <chunk> <last-recno>` chunk-done records this log carries. Each one is
+    // durable before the table lock is released for the next chunk, and
+    // recovery skips the update/delete records it covers ("last good chunk").
+    std::uint64_t         chunks_done {0};
 
     // ---- WHOSE LOG IS IT, ACROSS PROCESSES? (AIF-178 M1) -------------------
     //
@@ -351,6 +356,15 @@ bool journal_note_decided(int area0);
 // worse words.
 bool journal_is_prepared(int area0);
 
+// CHUNKED COMMIT (phase 1). After a chunk of a C-marked solo commit has been
+// applied AND made durable (DBF, memo store, index), append
+// `K <chunk> <last-recno>` and fsync: every update/delete record for a recno
+// <= last-recno is applied, and recovery skips it. Promotes the header to TBJ4
+// (an older build refuses and KEEPS the log). Refused (false) without a C
+// marker, on a prepared (group) log, or with no journal open.
+bool journal_note_chunk_done(int area0, std::uint64_t last_recno);
+std::uint64_t journal_chunks_done(int area0);
+
 bool journal_note_commit(int area0);
 
 // DISCARD AN UNCOMMITTED TRANSACTION. REFUSES, AND CHANGES NOTHING, once the
@@ -411,6 +425,8 @@ bool is_engine_state_file(const std::string& file_path);
 struct RecoverStats {
     int  applied = 0;   // redo records written to the table
     int  skipped = 0;   // redo records the replay could not place
+    int  chunk_skipped = 0;   // redo records a K chunk-done record covered
+    std::uint64_t chunk_done_recno = 0;   // highest last-recno of a K record
     bool log_kept = false;
 };
 

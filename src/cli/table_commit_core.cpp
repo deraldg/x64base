@@ -32,6 +32,7 @@
 #include "xbase.hpp"
 #include "xbase_locks.hpp"
 #include "cli/append_fence.hpp"
+#include "cli/settings.hpp"        // SET COMMIT CHUNK (chunked COMMIT phase 1)
 #include "xbase/trigger_hooks.hpp"   // AIF-087 M2b: BEFORE phase at commit entry
 #include "xbase/durable.hpp"        // AIF-161: durable_sync before the log dies
 #include "cli/group_log.hpp"        // AIF-160: one decision that spans N journals
@@ -77,6 +78,10 @@ void cmd_REBUILD(xbase::DbArea& A, std::istringstream& args);
 //   decision         after the decision is durable (a group: the decision row;
 //                    one member: the C marker), before any member applies
 //   apply-1          after the first record of the first member is applied
+//   chunk-before-checkpoint  chunked COMMIT: the first chunk is applied, nothing
+//                    of it synced or claimed (recovery redoes it)
+//   chunk-after-checkpoint   chunked COMMIT: the first K record is durable
+//                    (recovery skips the chunk it covers)
 //   fail-index-save  not a crash: the index save after the apply fails, so
 //                    a decided commit does not finish (s7.3 rule 3)
 // A crash is std::_Exit(86): no destructors, no stream flush, no lock release,
@@ -769,7 +774,26 @@ struct AreaCommitContext {
     // True only when phase 3 must run. False means the caller returns the
     // status it was given and writes NO write-ahead marker of any kind.
     bool prepared = false;
+
+    // CHUNKED COMMIT phase 1 (owner rulings C-a..C-k, 2026-12-17 PT). Set by
+    // commit_one_area ONLY, so group members and SQLSEL's one-phase path keep
+    // applying as one chunk. 0 = not chunked.
+    std::uint64_t chunk_rows  = 0;
+    std::uint64_t chunk_bytes = 0;   // 0 = no byte cap (SET COMMIT CHUNK MB)
 };
+
+// The phase-1 fence choice, shared by prepare and by each chunk boundary:
+// an update-only commit of 2+ rows tries the table lock and falls back to
+// per-row record locks when another session holds anything (DQ-0073).
+static void take_update_fence(AreaCommitContext& ctx)
+{
+    ctx.insert_lock.reset();
+    ctx.insert_lock.emplace(*ctx.A, true);
+    if (!ctx.insert_lock->ready) {
+        ctx.insert_lock.reset();
+        ctx.insert_lock.emplace(*ctx.A, false);   // fall back: per-row locks
+    }
+}
 
 // PHASE 1. Locks, snapshot, BEFORE triggers. Stops immediately before the
 // write-ahead marker -- which marker to write is the CALLER's decision, and is
@@ -814,14 +838,7 @@ static CommitResult commit_prepare_area(AreaCommitContext& ctx)
         std::size_t rows = 0;
         for (auto it = tb.changes.begin(); it != tb.changes.end() && rows < 2;
              it = tb.changes.upper_bound(it->first)) ++rows;
-        if (rows >= 2) {
-            ctx.insert_lock.reset();
-            ctx.insert_lock.emplace(A, true);
-            if (!ctx.insert_lock->ready) {
-                ctx.insert_lock.reset();
-                ctx.insert_lock.emplace(A, false);   // fall back: per-row locks
-            }
-        }
+        if (rows >= 2) take_update_fence(ctx);
     }
 
     if (!ctx.insert_lock->ready) {
@@ -954,6 +971,44 @@ static CommitResult commit_prepare_area(AreaCommitContext& ctx)
 // row for a member. From here the two are identical, which is the property the
 // whole lane rests on -- a group member applies exactly as a solo commit does,
 // and recovery tells them apart by which marker it finds.
+// CHUNKED COMMIT phase 1: MAKE ONE CHUNK DURABLE, THEN CLAIM IT. The order is
+// the whole guarantee: memo store, then table, then index, then the K record.
+// A durable K must never claim a row the platter does not hold; a crash before
+// the K costs one repeated chunk, which update/delete redo makes harmless.
+static bool commit_chunk_checkpoint(AreaCommitContext& ctx, bool maintain_index,
+                                    std::uint64_t last_recno, std::string& why)
+{
+    xbase::DbArea& A = *ctx.A;
+    if (auto* be = cli_memo::memo_backend_for(A)) {
+        if (be->is_open()) {
+            const auto fr = be->flush();
+            if (!fr.ok) { why = "memo flush: " + fr.error; return false; }
+            std::string e;
+            if (!xbase::durable_sync(be->path(), &e)) { why = "memo sync: " + e; return false; }
+        }
+    }
+    {
+        std::string e;
+        if (!xbase::durable_sync(A.filename(), &e)) { why = "table sync: " + e; return false; }
+    }
+#if DOTTALK_HAS_XINDEX
+    if (maintain_index) {
+        auto& im = xindex::ensure_manager(A);
+        std::string e;
+        if (!im.commitBulkWrite(&e)) { why = "index commit: " + e; return false; }
+        if (!im.saveIndex(&e))       { why = "index save: " + e; return false; }
+        if (!im.beginBulkWrite(&e))  { why = "index reopen: " + e; return false; }
+    }
+#else
+    (void)maintain_index;
+#endif
+    if (!dottalk::table::journal_note_chunk_done(ctx.area0, last_recno)) {
+        why = "journal chunk record";
+        return false;
+    }
+    return true;
+}
+
 static CommitResult commit_apply_area(AreaCommitContext& ctx)
 {
     xbase::DbArea& A     = *ctx.A;
@@ -1013,6 +1068,14 @@ static CommitResult commit_apply_area(AreaCommitContext& ctx)
                           holder.owner_id == xbase::locks::current_owner().id;
     }
 
+    // CHUNKED COMMIT phase 1. Rows and bytes in the current chunk; a boundary
+    // is only taken while every row so far applied, because a K record claims
+    // EVERY recno up to its last one and a failed row is not applied.
+    std::uint64_t chunk_n = 0;
+    std::uint64_t chunk_b = 0;
+    const std::uint64_t row_bytes =
+        static_cast<std::uint64_t>(A.recLength() > 0 ? A.recLength() : 1);
+
     for (auto it = tb.changes.begin(); it != tb.changes.end(); ) {
         const std::uint64_t recno = it->first;
         const auto range = tb.changes.equal_range(recno);
@@ -1029,6 +1092,52 @@ static CommitResult commit_apply_area(AreaCommitContext& ctx)
             ++applied_fail;
             // Keep the entries so the user can retry COMMIT.
             it = range.second;
+        }
+
+        if (ctx.chunk_rows == 0 || applied_fail != 0) continue;
+        ++chunk_n;
+        chunk_b += row_bytes;
+        const bool boundary = chunk_n >= ctx.chunk_rows ||
+                              (ctx.chunk_bytes != 0 && chunk_b >= ctx.chunk_bytes);
+        if (!boundary || it == tb.changes.end()) continue;
+
+        std::string why;
+        test_crash_point("chunk-before-checkpoint");
+        if (!commit_chunk_checkpoint(ctx, maintain_index, recno, why)) {
+            // DECIDED, PARTLY APPLIED, AND RESUMABLE. The C marker and every
+            // earlier K are durable; the rows not yet applied stay buffered,
+            // and the log is kept, so COMMIT again or the next USE finishes.
+            dottalk::table::set_dirty(area0, true);
+            dottalk::table::set_stale(area0, true);
+            commit_out() << "COMMIT: stopped after " << applied_ok
+                         << " row(s) -- chunk checkpoint failed (" << why << "). "
+                         << tb.record_count() << " row(s) stay buffered and the journal"
+                            " is kept: COMMIT again to finish, or USE replays it.\n";
+            return {CommitStatus::FinalizeFailure, applied_ok, 1};
+        }
+        test_crash_point("chunk-after-checkpoint");
+        chunk_n = 0;
+        chunk_b = 0;
+
+        // THE GAP (ruling C-d). Give the table lock back so other sessions get
+        // a turn, then take it again exactly as phase 1 did: table lock, else
+        // per-row record locks.
+        take_update_fence(ctx);
+        if (!ctx.insert_lock->ready) {
+            dottalk::table::set_dirty(area0, true);
+            commit_out() << "COMMIT: paused after chunk "
+                         << dottalk::table::journal_chunks_done(area0)
+                         << " -- the table could not be locked again";
+            if (!ctx.insert_lock->error.empty())
+                commit_out() << " (" << ctx.insert_lock->error << ")";
+            commit_out() << ". " << tb.record_count() << " row(s) stay buffered and the"
+                            " journal is kept: COMMIT again to finish.\n";
+            return {CommitStatus::PartialRecordFailure, applied_ok, 1};
+        }
+        {
+            xbase::locks::LockHolder holder;
+            table_lock_held = xbase::locks::table_lock_holder(A, &holder) &&
+                              holder.owner_id == xbase::locks::current_owner().id;
         }
     }
 
@@ -1252,6 +1361,58 @@ static CommitResult commit_apply_area(AreaCommitContext& ctx)
 // steps a group takes with N=1: prepare, write the marker, apply. Every
 // existing COMMIT arm runs through here, which is what makes those arms the
 // regression net for the split rather than a separate test having to be it.
+// C-j: a chunked COMMIT on a TABLE ON (RAM-only) area turns the redo journal
+// on for the length of this commit, journals every buffered change, and lets
+// the ordinary write-ahead path (C marker, syncs, delete-after-apply) do the
+// rest. The mode goes back to RAM-only ONLY when the log is gone: a kept log
+// is a decided transaction, and leaving the area journaled is what makes the
+// next COMMIT finish it instead of committing past it.
+struct CommitJournalBorrow {
+    int  area0 = -1;
+    bool borrowed = false;
+    bool decided  = false;   // the C marker is durable (set by commit_one_area)
+
+    bool begin(xbase::DbArea& A, int a0) {
+        using dottalk::table::BufferPersistenceMode;
+        if (dottalk::table::is_persistent_enabled(a0)) return true;   // already journaled
+        dottalk::table::set_persistence_mode(a0, BufferPersistenceMode::RamJournal);
+        area0 = a0;
+        borrowed = true;
+        bool ok = dottalk::table::journal_note_buffer_on(a0, A.filename());
+        if (ok) {
+            const auto& tb = dottalk::table::get_tb_const(a0);
+            for (const auto& kv : tb.changes) {
+                if (!dottalk::table::journal_note_change(a0, kv.second)) { ok = false; break; }
+            }
+        }
+        if (!ok) {
+            (void)dottalk::table::journal_note_rollback(a0);
+            dottalk::table::set_persistence_mode(a0, BufferPersistenceMode::RamOnly);
+            borrowed = false;
+        }
+        return ok;
+    }
+    ~CommitJournalBorrow() {
+        if (!borrowed) return;
+        if (!decided) {
+            // Never reached the decision: the borrowed log holds nothing a
+            // recovery should replay, so discard it as ROLLBACK would.
+            (void)dottalk::table::journal_note_rollback(area0);
+            dottalk::table::set_persistence_mode(area0,
+                dottalk::table::BufferPersistenceMode::RamOnly);
+            return;
+        }
+        if (dottalk::table::journal_path(area0).empty()) {
+            dottalk::table::set_persistence_mode(area0,
+                dottalk::table::BufferPersistenceMode::RamOnly);
+        } else {
+            commit_out() << "COMMIT: the journal of this chunked commit is kept, so this"
+                            " area stays journaled until the commit finishes"
+                            " (COMMIT again, or USE the table to replay it).\n";
+        }
+    }
+};
+
 static CommitResult commit_one_area(xbase::DbArea& A,
                                     int area0,
                                     bool talk,
@@ -1265,6 +1426,32 @@ static CommitResult commit_one_area(xbase::DbArea& A,
     ctx.interactive_rebuild = interactive_rebuild;
     ctx.index_txn           = index_txn;   // WM-3e-2b: SET INDEXTXN, read by the caller
 
+    // CHUNKED COMMIT phase 1 (rulings C-a..C-k, 2026-12-17 PT). Only an
+    // update/delete commit of ONE table with more rows than one chunk is
+    // chunked; everything else applies exactly as before.
+    CommitJournalBorrow borrow;
+    {
+        auto& tb = dottalk::table::get_tb(area0);
+        const long rows_setting = cli::Settings::commitChunkRows();
+        const bool has_insert = std::any_of(tb.changes.begin(), tb.changes.end(),
+            [](const auto& e) {
+                return (e.second.dirty_flags & dottalk::table::CHANGE_INSERT) != 0;
+            });
+        if (rows_setting > 0 && !has_insert && !dottalk::table::journal_is_prepared(area0) &&
+            tb.record_count() > static_cast<std::size_t>(rows_setting)) {
+            // C-j: A CHUNKED COMMIT ALWAYS JOURNALS. A checkpoint with no
+            // journal recovers nothing, and plain TABLE ON writes none.
+            if (borrow.begin(A, area0)) {
+                ctx.chunk_rows  = static_cast<std::uint64_t>(rows_setting);
+                ctx.chunk_bytes = static_cast<std::uint64_t>(cli::Settings::commitChunkMb())
+                                * 1024u * 1024u;
+            } else if (talk) {
+                commit_out() << "COMMIT: note -- the journal for a chunked commit could not"
+                                " be opened; applying as one chunk.\n";
+            }
+        }
+    }
+
     const CommitResult prep = commit_prepare_area(ctx);
     if (!ctx.prepared) return prep;
 
@@ -1277,6 +1464,7 @@ static CommitResult commit_one_area(xbase::DbArea& A,
             "COMMIT", dottalk::helpdata::MessageId::CommitJournalFinalizeFailedText);
         return {CommitStatus::FinalizeFailure, 0, 1};
     }
+    borrow.decided = true;
 
     return commit_apply_area(ctx);
 }

@@ -1744,6 +1744,123 @@ void cmd_SET(xbase::DbArea& A, std::istringstream& args) {
         return;
     }
 
+    // SET COMMIT CHUNK  (chunked COMMIT phase 1, owner rulings C-a..C-k
+    // 2026-12-17 PT; design doc "Chunked COMMIT with recovery points").
+    // A buffered update/delete COMMIT bigger than one chunk applies in chunks:
+    // take the table lock, apply the chunk, make it durable, write a durable
+    // chunk-done line to the redo journal, release the lock. A crash resumes
+    // after the last done chunk (ruling "last good chunk"). Shape copies SET
+    // PARALLEL. Out-of-range values are REFUSED with the limit named, never
+    // clamped (C-b). Deliberately message-catalog-free (print_line).
+    // @dottalk.subusage v1
+    // parent: SET
+    // sub: COMMIT
+    // category: table
+    // tier: public
+    // status: experimental
+    // disp-style: inline
+    // handler: cmd_SET
+    // usage-access: SET USAGE
+    // brief: Chunk size for buffered COMMIT. <rows> (1000..10000000) caps a
+    //   chunk by rows; MB <n> (1..4096, 0 = none) also caps it by the bytes of
+    //   row images it writes, and whichever is reached first ends the chunk.
+    //   OFF applies the whole COMMIT as one chunk (the pre-chunking
+    //   behaviour). DEFAULT restores the session default; DEFAULT <rows>
+    //   moves it. Compiled default 10000 rows (Grimwood 2026-12-17 PT), env
+    //   DOTTALK_COMMIT_CHUNK / DOTTALK_COMMIT_CHUNK_MB. A chunked COMMIT
+    //   always writes the redo journal (C-j), so it can resume after a crash.
+    //   Phase 1 chunks update/delete commits of one table; inserts and group
+    //   commits apply as one chunk.
+    // usage:
+    //   SET COMMIT CHUNK
+    //   SET COMMIT CHUNK <rows>|OFF
+    //   SET COMMIT CHUNK DEFAULT [<rows>]
+    //   SET COMMIT CHUNK MB <n>
+    //   SET COMMIT CHUNK STATUS
+    //   SET COMMIT CHUNK USAGE|HELP|?
+    if (opt == "COMMIT") {
+        using cli::detail::kCommitChunkMinRows;
+        using cli::detail::kCommitChunkMaxRows;
+        using cli::detail::kCommitChunkMaxMb;
+        const auto usage = [&]() {
+            cli::cmdout::print_line("Usage: SET COMMIT CHUNK <rows>|OFF|DEFAULT [<rows>]|MB <n>|STATUS"
+                                    "   (rows " + std::to_string(kCommitChunkMinRows) + ".."
+                                    + std::to_string(kCommitChunkMaxRows) + ", MB 0.."
+                                    + std::to_string(kCommitChunkMaxMb) + ")");
+        };
+        const auto report = [&]() {
+            const long r = cli::Settings::commitChunkRows();
+            const long mb = cli::Settings::commitChunkMb();
+            std::string line = "SET COMMIT CHUNK: ";
+            line += (r == 0) ? std::string("OFF (one chunk per COMMIT)")
+                             : std::to_string(r) + " rows";
+            if (r != 0 && mb != 0) line += ", " + std::to_string(mb) + " MB";
+            line += " (source " + std::string(cli::Settings::commitChunkSource()) + "; default "
+                  + std::to_string(cli::Settings::commitChunkRowsDefault()) + " rows)";
+            cli::cmdout::print_line(line);
+        };
+        const auto parse_long = [](const std::string& u, long& out) -> bool {
+            if (u.empty() || u.size() > 12) return false;
+            long n = 0;
+            for (char c : u) { if (c < '0' || c > '9') return false; n = n * 10 + (c - '0'); }
+            out = n;
+            return true;
+        };
+        const auto rows_ok = [&](const std::string& tok, long& n) -> bool {
+            if (!parse_long(tok, n)) { usage(); return false; }
+            if (n < kCommitChunkMinRows || n > kCommitChunkMaxRows) {
+                cli::cmdout::print_line("SET COMMIT CHUNK: refused -- rows must be "
+                                        + std::to_string(kCommitChunkMinRows) + ".."
+                                        + std::to_string(kCommitChunkMaxRows)
+                                        + " (or OFF); the setting is unchanged");
+                return false;
+            }
+            return true;
+        };
+        std::string sub;
+        if (!(args >> sub) || up_copy(sub) != "CHUNK") { usage(); return; }
+        std::string tok;
+        if (!(args >> tok)) { report(); return; }
+        const std::string up = up_copy(tok);
+        if (up == "STATUS" || up == "CHECK") { report(); return; }
+        if (up == "USAGE" || up == "HELP" || up == "?") { usage(); return; }
+        if (up == "OFF") { cli::Settings::setCommitChunkRows(0); report(); return; }
+        if (up == "DEFAULT") {
+            std::string dtok;
+            if (!(args >> dtok)) {
+                cli::Settings::setCommitChunkRows(cli::Settings::commitChunkRowsDefault(),
+                                                  cli::detail::default_commit_chunk_source());
+                report();
+                return;
+            }
+            long n = 0;
+            if (!rows_ok(dtok, n)) return;
+            cli::Settings::setCommitChunkRowsDefault(n);
+            cli::Settings::setCommitChunkRows(n);
+            report();
+            return;
+        }
+        if (up == "MB") {
+            std::string mtok;
+            long n = 0;
+            if (!(args >> mtok) || !parse_long(mtok, n)) { usage(); return; }
+            if (n > kCommitChunkMaxMb) {
+                cli::cmdout::print_line("SET COMMIT CHUNK: refused -- MB must be 0.."
+                                        + std::to_string(kCommitChunkMaxMb)
+                                        + " (0 = no byte cap); the setting is unchanged");
+                return;
+            }
+            cli::Settings::setCommitChunkMb(n);
+            report();
+            return;
+        }
+        long n = 0;
+        if (!rows_ok(up, n)) return;
+        cli::Settings::setCommitChunkRows(n);
+        report();
+        return;
+    }
+
     // SET PARALLEL <n>|ON|OFF|DEFAULT <n>  (AIF-168: parallel read-only SQLSEL scans)
     // Default OFF (0): every statement runs exactly as before. <n> partitions
     // eligible single-table scans across n worker threads, each holding a
