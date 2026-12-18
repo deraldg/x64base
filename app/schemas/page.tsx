@@ -52,6 +52,18 @@ const groups = [
   },
 ];
 
+/* The engine and flavor key for the "at a glance" table: what the short names in
+ * each family's `engines` list (test_schemas.yaml) mean. Definitions only; no
+ * counts. From the 2026-12-16 databases-and-schemas inventory. */
+const ENGINE_KEY: [string, string][] = [
+  ["x64", "x64base native DBF, with DTX memo files"],
+  ["x32 / VFP / dBASE III / FoxPro 2.6", "older DBF formats the engine reads"],
+  ["CDX / CNX / INX", "index containers"],
+  ["LMDB", "LMDB index environments (*.cdx.d)"],
+  ["ODBC", "both x64base ODBC drivers (nolmdb and lmdb) serve any x64 folder"],
+  ["SQLite / DuckDB / MS Access / SQL Server", "outside engines used as the answer key (oracles and twins)"]
+];
+
 const CASCADE_ID = "schema.cascade_erp";
 
 function cascadeFacts(families: CatalogFamily[]) {
@@ -244,6 +256,69 @@ export default function SchemasPage() {
             </Link>.
           </p>
         </div>
+
+        <div id="by-category" className="scroll-mt-24 space-y-4">
+          <h3 className="text-xl font-semibold tracking-tight text-fg">
+            At a glance: every database by category
+          </h3>
+          <p className="max-w-4xl text-sm leading-6 text-muted">
+            The same {catalog.totals.families} families as the cards below, one line each: where
+            the data lives in the engine tree and the engines and flavors it runs on or is checked
+            against. Measured at engine commit{" "}
+            <span className="font-mono">{catalog.engine.commit_short}</span> on{" "}
+            {catalog.engine.commit_date}.
+          </p>
+          <dl className="grid gap-x-6 gap-y-2 rounded-lg border border-border bg-bg/30 p-4 text-xs leading-5 text-muted sm:grid-cols-2">
+            {ENGINE_KEY.map(([term, meaning]) => (
+              <div key={term}>
+                <dt className="inline font-mono font-semibold text-fg">{term}</dt>{" "}
+                <dd className="inline">{meaning}</dd>
+              </div>
+            ))}
+          </dl>
+          <div className="overflow-x-auto rounded-lg border border-border">
+            <table className="w-full min-w-[760px] text-left text-sm">
+              <thead className="bg-card/60 font-mono text-[11px] uppercase tracking-[0.12em] text-muted">
+                <tr>
+                  <th className="px-3 py-2">Database or catalog</th>
+                  <th className="px-3 py-2">Tables</th>
+                  <th className="px-3 py-2">Where</th>
+                  <th className="px-3 py-2">Engines / flavors</th>
+                </tr>
+              </thead>
+              {catalog.categories.map((cat) => {
+                const fams = catalog.families.filter((f) => f.category === cat);
+                if (!fams.length) return null;
+                return (
+                  <tbody key={cat} className="border-t border-border">
+                    <tr>
+                      <th colSpan={4} className="bg-card/30 px-3 py-2 font-mono text-xs uppercase tracking-[0.16em] text-orange">
+                        {CATEGORY_TITLE[cat] ?? cat}
+                      </th>
+                    </tr>
+                    {fams.map((f) => (
+                      <tr key={f.id} className="border-t border-border/60 align-top">
+                        <td className="px-3 py-2">
+                          <Link href={`/schemas/${f.slug}`} className="font-semibold text-fg hover:text-brand hover:underline">
+                            {f.name}
+                          </Link>
+                        </td>
+                        <td className="whitespace-nowrap px-3 py-2 font-mono text-xs text-muted">
+                          {f.measured.tables ?? f.tables.length}
+                          {f.measured.views ? ` + ${f.measured.views} views` : ""}
+                        </td>
+                        <td className="px-3 py-2 font-mono text-xs text-muted">
+                          {f.lives || f.tables.map((t) => t.where).filter(Boolean).map((w) => w!.replace(/\/[^/]*$/, "")).filter((w, i, a) => a.indexOf(w) === i).join(", ") || "-"}
+                        </td>
+                        <td className="px-3 py-2 font-mono text-xs text-muted">{f.engines.join(" / ") || "-"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                );
+              })}
+            </table>
+          </div>
+        </div>
         <div className="space-y-8">
           {catalog.categories.map((cat) => {
             const fams = catalog.families.filter((f) => f.category === cat);
@@ -267,6 +342,24 @@ export default function SchemasPage() {
           CNX are derived index carriers: they are inventoried and governed, but they are not
           promoted here as independent table schemas. Backups, proof copies, and browser-profile
           SQLite files are likewise excluded.
+          <p className="mt-3">
+            <strong className="text-fg">Also in the tree, not cataloged as schemas</strong> (as of
+            2026-12-17): scratch tables that regression specs create and erase (<span className="font-mono">dbf/sandbox</span>, the loose test tables at the top of{" "}
+            <span className="font-mono">dbf/</span>, <span className="font-mono">import/</span>,{" "}
+            <span className="font-mono">tmp/</span>); the field-rules fixture, whose tables exist
+            only while its specs run (its rules are on the{" "}
+            <Link href="/schemas/catalog-per-database" className="text-brand hover:underline">per-database catalog</Link>{" "}
+            card); saved workspaces and minidbs, which are rows of the{" "}
+            <Link href="/schemas/catalog-workspace-catalog" className="text-brand hover:underline">workspace catalog</Link>;
+            and two demos with no tables of their own: the COBOL demo reads a fixed-record export of
+            STUDENTS, and the Hangman match runs over the BBS.
+          </p>
+          <p className="mt-3">
+            <strong className="text-fg">Known untidiness</strong> (as of 2026-12-17): the data
+            dictionary still has two table sets side by side (the short DD* names and the
+            DATA_DICTIONARY_* long names), and Cascade is kept twice (<span className="font-mono">systems/cascade_erp</span> and{" "}
+            <span className="font-mono">dbf/cascade_dbf</span>).
+          </p>
         </div>
       </section>
 
