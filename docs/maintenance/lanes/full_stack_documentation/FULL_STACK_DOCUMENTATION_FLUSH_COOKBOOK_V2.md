@@ -157,6 +157,27 @@ $struct = $rx.Matches(($o4 -join "`n")) | Select-Object -Last 1 | % { $_.Groups[
 > interface that could have been read: `--manual-id` (it is `--manual`), a
 > placeholder, and `--command-run` on a parser that takes none.
 
+### A NEW USER-MANUAL PAGE IS NOT IN THE MANUAL UNTIL IT HAS A MANIFEST PART
+
+Writing `docs/manuals/user/<page>.md` and linking it from
+`docs/manuals/user/README.md` does NOT put it in the assembled manual. The
+assembler reads only `tools/manualgen/manual_assembly_manifest.yaml`. Found
+2026-12-18 (AIF-198): `lms-connectors.md` reached M4 on 2026-12-13 and stayed
+out of the build for five days. Recipe:
+
+1. Add a part after the last `user-*` part: `id: user-<page>`, `kind: article`,
+   `class: maintained`, `direction: authored`, `region_mode: authored`,
+   `binding: {generator: null, exists: true}`, `source_of_record` and
+   `source_file` = the page, `proof_label: runtime-evidenced` (only with a
+   proof under `docs/manuals/user/proofs/`), `status: exists`.
+2. Give it the next `order:` and add 1 to every later part's `order:` (the
+   assembler sorts by `order`; check no value repeats).
+3. Assemble once into a scratch folder and grep for the page title:
+   `& $py12 .\tools\manualgen\assemble_manual.py --out-dir <scratch>` (Python
+   3.12 only; the assembler refuses 3.13). A maintained part that drifts is
+   REVIEW in `check_manual_drift.py`, never FAIL, so this cannot block the push.
+4. Drop "manifest entry owed" from the page's row in the README maturity table.
+
 ### THE REVIEW THAT ACTUALLY CATCHES THINGS (do not skip; 10 minutes)
 
 Build the Gate 4 plan, then **partition every planned mutation before applying**:
