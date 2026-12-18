@@ -429,6 +429,19 @@ static bool indexseek_via_inx(xbase::DbArea& A,
     if (m.kind == InxMeta::Kind::Inx2) {
         const std::size_t textlen = carries_class && m.keylen > 0 ? m.keylen - 1u : m.keylen;
         std::string needle = upper_copy(trim_copy(value));
+        // DQ-0083: build the probe with the writers' key builder, so a numeric
+        // field probes in its order-preserving numeric form.
+        const int fld = dottalk::inxnull::detail::field_of_token(A, m.exprTok);
+        if (fld >= 1) {
+            const auto& fd = A.fields()[static_cast<std::size_t>(fld - 1)];
+            if (!dottalk::inxkey::version_keys_comparable(fd, m.version)) {
+                std::cout << "INDEXSEEK: refused -- " << tagPath.filename().string()
+                          << " indexes numeric field " << fd.name
+                          << " with text keys written before version 3; rebuild it with REINDEX or INDEX ON.\n";
+                return false;
+            }
+            if (dottalk::inxkey::base_length(fd) == textlen) needle = dottalk::inxkey::base_key(fd, needle);
+        }
         if (needle.size() > textlen) needle.resize(textlen);
         if (needle.size() < textlen) {
             needle.append(textlen - needle.size(), ' ');

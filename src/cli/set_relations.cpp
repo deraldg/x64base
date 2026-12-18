@@ -32,6 +32,7 @@
 #if DOTTALK_HAS_XINDEX
 #include "cdx/cdx_meta.hpp"
 #include "cli/order_state.hpp"
+#include "cli/inx_key.hpp"
 #include "xindex/attach.hpp"
 #include "xindex/index_backend.hpp"
 #include "xindex/index_manager.hpp"
@@ -953,7 +954,7 @@ static bool inx_rd_u32(std::istream& in, std::uint32_t& v) {
     return true;
 }
 
-static void inx_load(InxHopCache& c, std::size_t field_len) {
+static void inx_load(InxHopCache& c, const xbase::FieldDef& fd) {
     c.usable = false;
     std::ifstream in(c.path, std::ios::binary);
     if (!in) return;
@@ -965,13 +966,12 @@ static void inx_load(InxHopCache& c, std::size_t field_len) {
     c.expr.assign(expr_len, '\0');
     if (expr_len > 0 && !in.read(c.expr.data(), expr_len)) return;
     if (!inx_rd_u32(in, count) || !inx_rd_u32(in, c.rec_count)) return;
-    if (keylen != field_len) return;           // NULL class byte, or not this field
-    // Every entry must be exactly keylen + 4 bytes. MEASURED 2026-12-17 PT: a
-    // 2INX over a NUMERIC field is written with the trimmed text ("1", "10")
-    // and not padded to keylen, so its entries are not fixed-size and its order
-    // is text order ("1" < "10" < "100" < "2"). Such a file is refused here and
-    // the scan answers; the writer is a separate finding (cmd_index.cpp
-    // write_2inx / index_utils.cpp normalize_key_for_format pad only 'C').
+    // DQ-0083: a numeric field's keys are comparable only from version 3
+    // (cli/inx_key.hpp); an older numeric 2INX held text keys, not fixed-size
+    // from INDEX ON and in text order from REINDEX, so the scan answers.
+    if (!dottalk::inxkey::version_keys_comparable(fd, ver)) return;
+    if (keylen != dottalk::inxkey::base_length(fd)) return;   // NULL class byte, or not this field
+    // Every entry must be exactly keylen + 4 bytes.
     const std::uintmax_t expected =
         4u + 2u + 2u + 2u + expr_len + 4u + 4u +
         static_cast<std::uintmax_t>(count) * (static_cast<std::uintmax_t>(keylen) + 4u) +
@@ -982,7 +982,9 @@ static void inx_load(InxHopCache& c, std::size_t field_len) {
         std::uint32_t rn = 0;
         if (keylen > 0 && !in.read(key.data(), keylen)) return;
         if (!inx_rd_u32(in, rn)) return;
-        const std::string t = textio::trim(key);
+        std::string t;
+        if (!dottalk::inxkey::key_text(fd, key, t)) return;   // not a key of this field
+        t = textio::trim(t);
         c.by_text[up_copy(t)].push_back(rn);
         if (is_numeric_literal(t)) {
             try { c.by_number[std::stod(t)].push_back(rn); } catch (...) {}
@@ -1003,7 +1005,7 @@ static const InxHopCache* inx_hop_cache_for(xbase::DbArea& child, int field1) {
     if (ec) return nullptr;
     const auto& fds = child.fields();
     if (field1 <= 0 || static_cast<std::size_t>(field1) > fds.size()) return nullptr;
-    const std::size_t field_len = static_cast<std::size_t>(fds[static_cast<std::size_t>(field1 - 1)].length);
+    const xbase::FieldDef& fd1 = fds[static_cast<std::size_t>(field1 - 1)];
 
     auto& caches = inx_hop_caches();
     InxHopCache* hit = nullptr;
@@ -1020,7 +1022,7 @@ static const InxHopCache* inx_hop_cache_for(xbase::DbArea& child, int field1) {
         hit->path = path;
         hit->size = size;
         hit->mtime = mtime;
-        inx_load(*hit, field_len);
+        inx_load(*hit, fd1);
     }
     if (!hit->usable) return nullptr;
 
