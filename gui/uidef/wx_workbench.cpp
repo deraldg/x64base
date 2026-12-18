@@ -9,6 +9,7 @@
 #include "uidef_rt.h"
 #include "workbench_catalog.hpp"
 #include "workbench_session.hpp"
+#include "workbench_metadata.hpp"
 #include "gui/core/localization.hpp"
 #include "dottalk/build_stamp.hpp"
 // The x64base mark (the smiling database, identity intake 2026-07-12 image 5):
@@ -16,6 +17,7 @@
 #include "app_icon.hpp"
 #include <wx/aboutdlg.h>
 #include <wx/listctrl.h>
+#include <wx/combobox.h>
 #include <wx/filedlg.h>
 #include <wx/dcclient.h>
 #include <wx/dcmemory.h>
@@ -116,6 +118,22 @@ class Workbench : public wxEvtHandler {
     wxListCtrl *identity_, *members_, *posture_;
     wxStaticText* status_;
     wxListCtrl* paths_grid_{};
+    // Metadata page (metadata viewer M3, DQ-0093): read-only, off the engine
+    // worker -- the catalog reader only opens the dictionary DBFs for reading.
+    wxComboBox* meta_source_{};
+    wxTextCtrl* meta_find_{};
+    wxStaticText* meta_stat_{};
+    wxListCtrl *meta_fam_{}, *meta_tab_{}, *meta_fld_{}, *meta_tag_{}, *meta_rel_{}, *meta_prv_{};
+    std::vector<dottalk::workbench::MetadataSource> meta_sources_;
+    dottalk::workbench::MetadataModel meta_;
+    std::future<dottalk::workbench::MetadataModel> meta_pending_;
+    std::vector<std::size_t> meta_fam_rows_, meta_tab_rows_;
+    bool meta_started_{};
+    fs::path meta_smoke_;          // --metadata-smoke <report>: read, select, capture, close
+    unsigned meta_smoke_ticks_{};
+    int meta_smoke_page_{-1};
+    bool meta_smoke_picked_{};
+    std::vector<std::string> meta_captures_;
     wxStaticText* paths_note_{};
     bool follow_catalog_{true}, catalog_refresh_queued_{}, paths_smoke_{}, paths_ok_{true};
     unsigned paths_step_{};
@@ -230,6 +248,36 @@ public:
                 e.Enable(enabled);
             }, native_id);
         }
+        meta_source_ = control<wxComboBox>(frame, "META_SRCBOX");
+        meta_source_->SetWindowStyleFlag(meta_source_->GetWindowStyleFlag() | wxCB_READONLY);
+        meta_find_ = control<wxTextCtrl>(frame, "META_FNDBOX");
+        meta_find_->SetHint("Search families and tables");
+        meta_stat_ = control<wxStaticText>(frame, "META_NOTE");
+        meta_stat_->SetWindowStyleFlag(meta_stat_->GetWindowStyleFlag() | wxST_ELLIPSIZE_END | wxST_NO_AUTORESIZE);
+        meta_stat_->SetMinSize(wxSize(1, -1));
+        meta_fam_ = control<wxListCtrl>(frame, "META_FAMILY");
+        meta_tab_ = control<wxListCtrl>(frame, "META_TABLE");
+        meta_fld_ = control<wxListCtrl>(frame, "META_FLD");
+        meta_tag_ = control<wxListCtrl>(frame, "META_TAG");
+        meta_rel_ = control<wxListCtrl>(frame, "META_REL");
+        meta_prv_ = control<wxListCtrl>(frame, "META_PRV");
+        for (auto* g : {meta_fam_, meta_tab_}) g->SetSingleStyle(wxLC_SINGLE_SEL);
+        columns(meta_fam_, {"Family", "Tables", "Category"});
+        meta_fam_->SetColumnWidth(0, 260); meta_fam_->SetColumnWidth(1, 55); meta_fam_->SetColumnWidth(2, 90);
+        columns(meta_tab_, {"Table", "Fields", "Rows", "Source"});
+        meta_tab_->SetColumnWidth(0, 190); meta_tab_->SetColumnWidth(1, 55); meta_tab_->SetColumnWidth(2, 70); meta_tab_->SetColumnWidth(3, 80);
+        columns(meta_fld_, {"#", "Field", "Type", "Width", "Dec"});
+        meta_fld_->SetColumnWidth(0, 40); meta_fld_->SetColumnWidth(2, 50); meta_fld_->SetColumnWidth(3, 60); meta_fld_->SetColumnWidth(4, 50);
+        columns(meta_tag_, {"Tag", "On", "Unique", "Container", "Format"});
+        meta_tag_->SetColumnWidth(0, 170); meta_tag_->SetColumnWidth(1, 140); meta_tag_->SetColumnWidth(2, 60);
+        meta_tag_->SetColumnWidth(3, 150); meta_tag_->SetColumnWidth(4, 60);
+        columns(meta_rel_, {"Direction", "Table", "Family"});
+        meta_rel_->SetColumnWidth(0, 160); meta_rel_->SetColumnWidth(1, 170);
+        columns(meta_prv_, {"Property", "Value"});
+        meta_source_->Bind(wxEVT_COMBOBOX, [this](wxCommandEvent&) { metadata_read(); });
+        meta_find_->Bind(wxEVT_TEXT, [this](wxCommandEvent&) { metadata_families(); });
+        meta_fam_->Bind(wxEVT_LIST_ITEM_SELECTED, [this](wxListEvent&) { metadata_tables(); });
+        meta_tab_->Bind(wxEVT_LIST_ITEM_SELECTED, [this](wxListEvent&) { metadata_detail(); });
         paths_grid_ = control<wxListCtrl>(frame, "PATHS_GRID");
         paths_note_ = control<wxStaticText>(frame, "PATHS_NOTE");
         paths_note_->SetWindowStyleFlag(paths_note_->GetWindowStyleFlag() | wxST_ELLIPSIZE_END | wxST_NO_AUTORESIZE);
@@ -380,7 +428,9 @@ public:
         if (main_pages) main_pages->Bind(wxEVT_NOTEBOOK_PAGE_CHANGED, [this, main_pages](wxBookCtrlEvent& e) {
             if (e.GetEventObject() == main_pages) {
                 if (main_pages->GetSelection() == 0) selection();
-                else if (main_pages->GetSelection() == 2) image_selection(); else live_status();
+                else if (main_pages->GetSelection() == 2) image_selection();
+                else if (main_pages->GetSelection() == 4) { if (!meta_started_) metadata_action("refresh"); }
+                else live_status();
             }
             e.Skip();
         });
@@ -411,6 +461,7 @@ public:
             else if (arg == "--export-image-smoke") export_smoke_ = true;
             else if (arg == "--store-image-smoke") store_smoke_ = true;
             else if (arg == "--paths-smoke") paths_smoke_ = true;
+            else if (arg == "--metadata-smoke" && i + 1 < wxTheApp->argc) meta_smoke_ = wxString(wxTheApp->argv[++i]).ToStdWstring();
             else if (arg == "--loadview-smoke") loadview_smoke_ = true;
             else if (arg == "--openload-smoke") openload_smoke_ = true;
             else if (arg == "--m1-smoke") m1_smoke_ = true;
@@ -497,6 +548,188 @@ public:
         }
         submit_live(std::move(r));
     }
+    // ---- Metadata page (metadata viewer M3, DQ-0093) -------------------------
+    fs::path keep_selected_metadata() const {
+        const int i = meta_source_->GetSelection();
+        return i >= 0 && i < static_cast<int>(meta_sources_.size()) ? meta_sources_[static_cast<std::size_t>(i)].folder : fs::path{};
+    }
+    void metadata_action(const std::string& action) {
+        if (closing_ || meta_pending_.valid()) return;
+        const fs::path data = live_path("DATA");
+        fs::path keep = keep_selected_metadata();
+        if (action == "choose") {
+            wxDirDialog picker(frame_, "Choose a Data Dictionary folder", wstr((data / "datadict" / "harvest").string()),
+                               wxDD_DEFAULT_STYLE | wxDD_DIR_MUST_EXIST);
+            if (picker.ShowModal() != wxID_OK) return;
+            const fs::path chosen(picker.GetPath().ToStdWstring());
+            meta_sources_.insert(meta_sources_.begin(), {"Folder " + chosen.string(), chosen, true});
+            keep = chosen;
+        } else {
+            meta_sources_ = dottalk::workbench::metadata_sources(data);
+            if (!keep.empty() && std::none_of(meta_sources_.begin(), meta_sources_.end(), [&](const auto& m) { return m.folder == keep; }))
+                meta_sources_.insert(meta_sources_.begin(), {"Folder " + keep.string(), keep, true});
+        }
+        meta_started_ = true;
+        meta_source_->Clear();
+        for (const auto& m : meta_sources_) meta_source_->Append(wstr(m.label));
+        if (meta_sources_.empty()) {
+            meta_stat_->SetLabel(wstr("No Data Dictionary found under " + (data / "datadict").string() +
+                ". Run the harvest (measure_test_schemas.py --dictionary-snapshot) or Choose folder."));
+            return;
+        }
+        int pick = 0;
+        for (std::size_t i = 0; i < meta_sources_.size(); ++i)
+            if (!keep.empty() && meta_sources_[i].folder == keep) pick = static_cast<int>(i);
+        meta_source_->SetSelection(pick);
+        metadata_read();
+    }
+    void metadata_read() {
+        if (closing_ || meta_pending_.valid()) return;
+        const int i = meta_source_->GetSelection();
+        if (i < 0 || i >= static_cast<int>(meta_sources_.size())) return;
+        const auto folder = meta_sources_[static_cast<std::size_t>(i)].folder;
+        meta_stat_->SetLabel(wstr("Reading " + folder.string() + " ..."));
+        meta_pending_ = std::async(std::launch::async, [folder] { return dottalk::workbench::inspect_metadata(folder); });
+    }
+    void metadata_loaded() {
+        meta_ = meta_pending_.get();
+        if (!meta_.ok()) {
+            meta_stat_->SetLabel(wstr(meta_.error));
+            meta_fam_->DeleteAllItems(); meta_tab_->DeleteAllItems(); metadata_clear_detail();
+            return;
+        }
+        std::size_t fields = 0, tags = 0, rels = 0;
+        for (const auto& t : meta_.tables) { fields += t.fields.size(); tags += t.tags.size(); rels += t.relations.size(); }
+        meta_stat_->SetLabel(wstr(meta_.folder.string() + " | " + std::to_string(meta_.families.size()) + " families, " +
+            std::to_string(meta_.tables.size()) + " tables, " + std::to_string(fields) + " fields, " +
+            std::to_string(tags) + " index tags, " + std::to_string(rels / 2) + " relations" +
+            (meta_.diagnostics.empty() ? std::string{} : " | " + std::to_string(meta_.diagnostics.size()) + " catalog notes")));
+        metadata_families();
+    }
+    // --metadata-smoke: open the page once the live session has reported its
+    // paths, wait for the read, let the grids paint, then write what is shown
+    // and a capture (<report stem>.png) and close.
+    void metadata_smoke_step() {
+        if (!meta_started_) {
+            if (live_path("DATA").empty()) return;
+            if (auto* main = dynamic_cast<wxNotebook*>(wxWindow::FindWindowByName("MAIN", frame_))) main->SetSelection(4);
+            if (!meta_started_) metadata_action("refresh");
+            if (meta_sources_.empty()) meta_smoke_ticks_ = 1;
+            return;
+        }
+        if (!meta_smoke_ticks_ || --meta_smoke_ticks_) return;
+        if (!meta_smoke_picked_ && meta_tab_->GetItemCount() > 0) {
+            meta_smoke_picked_ = true;
+            // Pick the first table with relations so every tab has rows.
+            for (std::size_t r = 0; r < meta_fam_rows_.size(); ++r) {
+                bool found = false;
+                for (const auto ti : meta_.families[meta_fam_rows_[r]].tables)
+                    if (!meta_.tables[ti].relations.empty() && !meta_.tables[ti].tags.empty()) found = true;
+                if (!found) continue;
+                const auto only = [](wxListCtrl* g, long n) {
+                    for (long j = 0; j < g->GetItemCount(); ++j) g->SetItemState(j, j == n ? wxLIST_STATE_SELECTED : 0, wxLIST_STATE_SELECTED);
+                };
+                only(meta_fam_, static_cast<long>(r));
+                metadata_tables();
+                for (std::size_t k = 0; k < meta_tab_rows_.size(); ++k)
+                    if (!meta_.tables[meta_tab_rows_[k]].relations.empty() && !meta_.tables[meta_tab_rows_[k]].tags.empty()) {
+                        only(meta_tab_, static_cast<long>(k));
+                        meta_tab_->EnsureVisible(static_cast<long>(k));
+                        meta_fam_->EnsureVisible(static_cast<long>(r));
+                        break;
+                    }
+                break;
+            }
+            metadata_detail();
+            meta_smoke_ticks_ = 10;
+            return;
+        }
+        auto* detail = dynamic_cast<wxNotebook*>(wxWindow::FindWindowByName("META_DETAIL", frame_));
+        const auto capture = [&](const std::string& suffix) {
+            const auto size = frame_->GetClientSize();
+            wxBitmap bitmap(size.x, size.y);
+            wxMemoryDC target(bitmap);
+            wxClientDC source(frame_);
+            target.Blit(0, 0, size.x, size.y, &source, 0, 0);
+            target.SelectObject(wxNullBitmap);
+            const auto png = meta_smoke_.parent_path() / (meta_smoke_.stem().string() + suffix + ".png");
+            return bitmap.SaveFile(wstr(png.string()), wxBITMAP_TYPE_PNG) ? png.string() : std::string("FAILED");
+        };
+        if (meta_.ok() && detail && meta_smoke_page_ < static_cast<int>(detail->GetPageCount())) {
+            if (meta_smoke_page_ >= 0) meta_captures_.push_back(capture("-" + detail->GetPageText(static_cast<std::size_t>(meta_smoke_page_)).Lower().ToStdString()));
+            if (++meta_smoke_page_ < static_cast<int>(detail->GetPageCount())) {
+                detail->SetSelection(static_cast<std::size_t>(meta_smoke_page_));
+                meta_smoke_ticks_ = 6;
+                return;
+            }
+        }
+        std::ofstream out(meta_smoke_);
+        out << "metadata_ok=" << (meta_.ok() ? 1 : 0) << "\nsources=" << meta_sources_.size()
+            << "\nfolder=" << meta_.folder.string() << "\nfamilies=" << meta_fam_->GetItemCount()
+            << "\ntables=" << meta_tab_->GetItemCount() << "\nfields=" << meta_fld_->GetItemCount()
+            << "\ntags=" << meta_tag_->GetItemCount() << "\nrelations=" << meta_rel_->GetItemCount()
+            << "\nprovenance=" << meta_prv_->GetItemCount() << "\nstatus=" << meta_stat_->GetLabel().ToStdString() << "\n";
+        for (const auto& c : meta_captures_) out << "capture=" << c << "\n";
+        out.close();
+        meta_smoke_.clear();
+        frame_->Close();
+    }
+    void metadata_clear_detail() {
+        for (auto* g : {meta_fld_, meta_tag_, meta_rel_, meta_prv_}) g->DeleteAllItems();
+    }
+    void metadata_families() {
+        meta_fam_->Freeze(); meta_fam_->DeleteAllItems();
+        meta_fam_rows_ = dottalk::workbench::metadata_family_matches(meta_, meta_find_->GetValue().ToStdString());
+        for (const auto i : meta_fam_rows_) {
+            const auto& f = meta_.families[i];
+            row(meta_fam_, {f.name, std::to_string(dottalk::workbench::metadata_table_matches(meta_, i,
+                meta_find_->GetValue().ToStdString()).size()), f.category});
+        }
+        meta_fam_->Thaw();
+        meta_tab_->DeleteAllItems(); metadata_clear_detail();
+        if (!meta_fam_rows_.empty()) meta_fam_->SetItemState(0, wxLIST_STATE_SELECTED | wxLIST_STATE_FOCUSED,
+                                                             wxLIST_STATE_SELECTED | wxLIST_STATE_FOCUSED);
+    }
+    void metadata_tables() {
+        const auto sel = meta_fam_->GetNextItem(-1, wxLIST_NEXT_ALL, wxLIST_STATE_SELECTED);
+        meta_tab_->Freeze(); meta_tab_->DeleteAllItems(); meta_tab_rows_.clear();
+        if (sel >= 0 && static_cast<std::size_t>(sel) < meta_fam_rows_.size()) {
+            meta_tab_rows_ = dottalk::workbench::metadata_table_matches(meta_, meta_fam_rows_[static_cast<std::size_t>(sel)],
+                                                                        meta_find_->GetValue().ToStdString());
+            for (const auto i : meta_tab_rows_) {
+                const auto& t = meta_.tables[i];
+                row(meta_tab_, {t.name, std::to_string(t.fields.size()), t.rows, t.profile});
+            }
+        }
+        meta_tab_->Thaw();
+        metadata_clear_detail();
+        if (!meta_tab_rows_.empty()) meta_tab_->SetItemState(0, wxLIST_STATE_SELECTED | wxLIST_STATE_FOCUSED,
+                                                             wxLIST_STATE_SELECTED | wxLIST_STATE_FOCUSED);
+    }
+    void metadata_detail() {
+        metadata_clear_detail();
+        const auto sel = meta_tab_->GetNextItem(-1, wxLIST_NEXT_ALL, wxLIST_STATE_SELECTED);
+        if (sel < 0 || static_cast<std::size_t>(sel) >= meta_tab_rows_.size()) return;
+        const auto& t = meta_.tables[meta_tab_rows_[static_cast<std::size_t>(sel)]];
+        for (const auto& f : t.fields) row(meta_fld_, {f.ordinal, f.name, f.type, f.width, f.decimals});
+        for (const auto& g : t.tags) row(meta_tag_, {g.name, g.on, g.unique, g.container, g.format});
+        if (t.tags.empty()) row(meta_tag_, {"(none recorded)"});
+        for (const auto& r : t.relations) row(meta_rel_, {r.direction, r.table, r.family});
+        if (t.relations.empty()) row(meta_rel_, {"(none declared)"});
+        for (const auto& [k, v] : std::vector<std::pair<std::string, std::string>>{
+                 {"Table", t.name}, {"Family", t.family}, {"Kind", t.kind}, {"Rows (measured)", t.rows},
+                 {"Flavor", t.flavor}, {"Primary key", t.primary_key}, {"Where", t.where},
+                 {"Detail source", t.profile}, {"Object id", t.id}, {"Dictionary folder", meta_.folder.string()}})
+            if (!v.empty()) row(meta_prv_, {k, v});
+        if (!t.run.empty()) row(meta_prv_, {"Harvest run", t.run});
+        const auto evidence_row = [&](const char* who, const dottalk::workbench::MetaEvidence& e) {
+            row(meta_prv_, {who, e.kind + " / " + e.confidence + (e.source.empty() || e.source == t.run ? "" : " / run " + e.source) +
+                                 (e.detail.empty() ? "" : " / " + e.detail)});
+        };
+        for (const auto& e : t.evidence) evidence_row("Evidence (table)", e);
+        if (t.family_index < meta_.families.size())
+            for (const auto& e : meta_.families[t.family_index].evidence) evidence_row("Evidence (family)", e);
+    }
     void choose() {
         wxFileDialog dialog(frame_, text("gui.catalog.choose", "Choose workspace catalog"),
             wstr(live_path("WORKSPACES").string()), "WORKSPACES.dbf", "DBF catalogs (*.dbf)|*.dbf", wxFD_OPEN | wxFD_FILE_MUST_EXIST);
@@ -548,7 +781,7 @@ public:
                 "Workbench help", wxOK | wxICON_INFORMATION, frame_);
             return;
         }
-        main->SetSelection(action == "catalogs" ? 0 : action == "images" ? 2 : 1);
+        main->SetSelection(action == "catalogs" ? 0 : action == "images" ? 2 : action == "metadata" ? 4 : 1);
         if (action == "command") control<wxTextCtrl>(frame_, "COMMAND_BOX")->SetFocus();
     }
     void workflow_browse(const std::string& kind = {}) {
@@ -2111,6 +2344,11 @@ private:
         submit_live(std::move(r));
     }
     void poll() {
+        if (meta_pending_.valid() && meta_pending_.wait_for(std::chrono::milliseconds(0)) == std::future_status::ready) {
+            metadata_loaded();
+            if (!meta_smoke_.empty()) meta_smoke_ticks_ = 10;
+        }
+        if (!meta_smoke_.empty()) metadata_smoke_step();
         if (workflow_dialog_) return;
         ++ticks_;
         if (live_pending_.valid() && live_pending_.wait_for(std::chrono::milliseconds(0)) == std::future_status::ready) {
@@ -2521,12 +2759,14 @@ void uidef_register(uidef::Runtime& runtime) {
     runtime.host("workflow.browse", [] { if (auto p = active.lock()) p->workflow_browse(); });
     for (const std::string kind : {"tables", "indexes"})
         runtime.host("workflow." + kind, [kind] { if (auto p = active.lock()) p->workflow_browse(kind); });
-    for (const std::string action : {"catalogs", "live", "images", "command", "exit", "help", "about"})
+    for (const std::string action : {"catalogs", "live", "images", "metadata", "command", "exit", "help", "about"})
         runtime.host("view." + action, [action] { if (auto p = active.lock()) p->view_action(action); });
     runtime.host("catalog.choose", [] { if (auto p = active.lock()) p->choose(); });
     runtime.host("catalog.refresh", [] { if (auto p = active.lock()) p->refresh(); });
     for (const std::string action : {"hydrate", "load"})
         runtime.host("catalog." + action, [action] { if (auto p = active.lock()) p->catalog_action(action); });
+    for (const std::string action : {"choose", "refresh"})
+        runtime.host("metadata." + action, [action] { if (auto p = active.lock()) p->metadata_action(action); });
     for (const std::string action : {"show", "edit", "reset", "init", "refresh", "catalog"})
         runtime.host("paths." + action, [action] { if (auto p = active.lock()) p->paths_action(action); });
     for (const std::string action : {"inspect", "hydrate", "child", "open", "export", "saved", "tables"})

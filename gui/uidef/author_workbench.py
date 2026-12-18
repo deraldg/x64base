@@ -46,6 +46,7 @@ def main(stem='WORKBENCH'):
                   ('Live session', 'view.live', ''),
                   ('Database images', 'view.images', ''),
                   ('Paths and defaults', 'paths.show', ''),
+                  ('Metadata', 'view.metadata', ''),
                   ('Command input', 'view.command', 'Ctrl+K')]),
         ('Tools', [('Show native paths', 'paths.refresh', ''),
                    ('Run initialization', 'paths.init', ''),
@@ -253,6 +254,41 @@ def main(stem='WORKBENCH'):
     obj('PATH_CAT', 'PATHS_NOTE', 'label', 1, 'Default catalog: WORKSPACES/WORKSPACES.dbf')
     obj('PATHS_GRID', 'PATHS_PAGE', 'panel', 4, flow='column', weight=1)
     obj('PATHS_ROWS', 'PATHS_GRID', 'grid', 1, weight=1, pairs=[('ReadOnly', '.T.')])
+    # Metadata viewer M3 (DQ-0093, AIF-201): the harvested Data Dictionary,
+    # read-only. Snapshot folders are DATA/datadict/harvest/<date>; the host
+    # reads them through the same catalog reader as DDICT FROM. Never shows
+    # master-data rows (ruling V-a).
+    obj('META_PAGE', 'MAIN', 'page', 5, 'Metadata', 'column')
+    obj('META_INTRO', 'META_PAGE', 'label', 1,
+        'Data Dictionary harvest | Families, tables, fields, indexes and relations | Read-only')
+    obj('META_TOOLS', 'META_PAGE', 'panel', 2, flow='row')
+    obj('META_SRCBOX', 'META_TOOLS', 'panel', 1, flow='column', weight=1)
+    obj('META_SOURCE', 'META_SRCBOX', 'combo', 1, weight=1)
+    for ordinal, (oid, caption, action) in enumerate((
+            ('META_CHOOSE', 'Choose folder...', 'choose'),
+            ('META_REFRESH', 'Refresh', 'refresh')), 2):
+        obj(oid, 'META_TOOLS', 'button', ordinal, caption)
+        rows[-1]['HANDLERS'] = 'Click = metadata.' + action + ' / host'
+    obj('META_FNDBOX', 'META_TOOLS', 'panel', 4, flow='column', weight=1)
+    obj('META_FIND', 'META_FNDBOX', 'text', 1, weight=1)
+    obj('META_NOTE', 'META_PAGE', 'panel', 3, flow='column')
+    obj('META_STAT', 'META_NOTE', 'label', 1, 'Select this page to read the newest harvest snapshot.')
+    obj('META_BODY', 'META_PAGE', 'panel', 4, flow='row', weight=1)
+    obj('META_FAMS', 'META_BODY', 'panel', 1, flow='column', weight=4)
+    obj('META_FAMS_L', 'META_FAMS', 'label', 1, 'Schema families')
+    obj('META_FAMILY', 'META_FAMS', 'panel', 2, flow='column', weight=1)
+    obj('META_FAM_V', 'META_FAMILY', 'grid', 1, weight=1, pairs=[('ReadOnly', '.T.')])
+    obj('META_TABS', 'META_BODY', 'panel', 2, flow='column', weight=4)
+    obj('META_TABS_L', 'META_TABS', 'label', 1, 'Tables')
+    obj('META_TABLE', 'META_TABS', 'panel', 2, flow='column', weight=1)
+    obj('META_TAB_V', 'META_TABLE', 'grid', 1, weight=1, pairs=[('ReadOnly', '.T.')])
+    obj('META_DETAIL', 'META_BODY', 'pageset', 3, flow='free', weight=5)
+    for ordinal, (oid, caption) in enumerate((('META_FLD', 'Fields'),
+                                            ('META_TAG', 'Indexes'),
+                                            ('META_REL', 'Relations'),
+                                            ('META_PRV', 'Provenance')), 1):
+        obj(oid, 'META_DETAIL', 'page', ordinal, caption, 'column')
+        obj(oid + '_V', oid, 'grid', 1, weight=1, pairs=[('ReadOnly', '.T.')])
     # Modal is a form property (R144). Layout and accept/cancel identities are
     # authored here; host code supplies values, validation and system pickers.
     for prefix, title, field, note in (
