@@ -159,6 +159,15 @@ def dbf_detail(path: Path, name: str | None = None) -> dict:
     return row
 
 
+# Mirror of dottalk::is_engine_scratch_table (include/dottalk/scratch_sidecar.hpp):
+# a stem ending in one of these markers, compared case-insensitively.
+ENGINE_SCRATCH_MARKERS = (".__fldbak", ".__fldtmp")
+
+
+def is_engine_scratch_table(path: Path) -> bool:
+    return path.stem.lower().endswith(ENGINE_SCRATCH_MARKERS)
+
+
 class Engine:
     """DESCRIBE DATABASE through the engine, one run per folder, cached."""
 
@@ -209,6 +218,12 @@ class Engine:
         rel = path.parent.resolve().relative_to(self.data.resolve()).as_posix()
         t = self.database(rel).get(path.stem.upper())
         head = dbf_detail(path, name)
+        if t is None and is_engine_scratch_table(path):
+            # The engine leaves its own FIELDMGR backups out of every listing
+            # (include/dottalk/scratch_sidecar.hpp), so this is agreement.
+            head["detail_source"] = "dbfread"
+            head["note"] = "engine scratch table (FIELDMGR backup or temp); DESCRIBE DATABASE skips it"
+            return head
         if t is None:
             head["detail_source"] = "dbfread"
             head["note"] = "DESCRIBE DATABASE did not list this table; header detail shown"
