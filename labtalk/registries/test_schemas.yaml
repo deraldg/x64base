@@ -295,6 +295,66 @@ schemas:
     measure:
       repo_ddl_glob: dottalkpp/data/systems/tblnamelen_fixture
 
+  # ---- added 2026-12-17 PT (owner: the 2026-12-16 databases-by-category listing
+  # "goes on the dev web site"): the listing's bundles that the catalog did not
+  # carry yet and whose data sits in a stable folder of the measuring machine.
+  # Left out on purpose, and named on the /schemas page instead: scratch folders
+  # specs create and erase (dbf/sandbox, the loose tables in dbf/, import/, tmp/),
+  # the rules fixture (its tables exist only while RULES_* specs run), and
+  # bundles with no tables of their own (COBOL demo, Hangman match).
+
+  - id: dataset.mcc.og
+    name: My Community College, dBASE III original
+    purpose: interoperability -- the original MCC tables as dBASE III files (version 0x03, no memo) that FoxPro 2.6a opens
+    licence: part of this repository (GPL-3.0); all people fictional
+    credit: "My Community College was invented by ChatGPT (OpenAI) for this project, about July 2025. dBASE is a trademark of dBase LLC; FoxPro is a trademark of Microsoft."
+    lives: dottalkpp/data/dbf/og
+    category: sample
+    engines: ["dBASE III DBF (FoxPro 2.6a compatible)"]
+    links:
+      - {href: "/docs/engine/dbf-flavors-and-indexes", title: "DBF flavors and indexes"}
+    measure:
+      dbf_dir: dbf/og
+
+  - id: dataset.mcc.pinocchio
+    name: My Community College, Pinocchio copy
+    purpose: scale and performance fixture -- the MCC tables in x64 form for the Pinocchio stress-test lane
+    licence: part of this repository (GPL-3.0); all people fictional
+    credit: "My Community College was invented by ChatGPT (OpenAI) for this project, about July 2025."
+    lives: dottalkpp/data/dbf/pinocchio
+    category: testing
+    engines: ["x64 DBF + DTX memo"]
+    links:
+      - {href: "/docs/engine/pinocchio-benchmarks", title: "Pinocchio benchmarks"}
+    measure:
+      dbf_dir: dbf/pinocchio
+
+  - id: fixture.format_ladder
+    name: Format ladder
+    purpose: test fixture -- one STUDENTS table in each format the engine reads and writes, side by side
+    licence: part of this repository (GPL-3.0); all people fictional
+    credit: "From My Community College (ChatGPT, OpenAI, about July 2025). FoxPro and Visual FoxPro are trademarks of Microsoft."
+    lives: dottalkpp/data/dbf/ladder
+    category: testing
+    engines: ["FoxPro 2.6 (dBASE III) DBF", "VFP DBF", "x64 DBF", "x64 vector DBF"]
+    links:
+      - {href: "/docs/engine/dbf-flavors-and-indexes", title: "DBF flavors and indexes"}
+    measure:
+      dbf_dir: dbf/ladder
+
+  - id: dataset.biblebase
+    name: BibleTalk (King James Version)
+    purpose: sample -- a relational KJV text (books, chapters, verses, lexemes, word tokens) with 64-bit position ids; the table count includes SQLite's FTS5 full-text index and its internal tables
+    licence: "KJV text: public domain in the United States (Crown rights apply in the United Kingdom). The database build was made for this project."
+    credit: "Text from The King James Version of the Bible, Project Gutenberg eBook #10 (gutenberg.org). Project Gutenberg is a trademark of the Project Gutenberg Literary Archive Foundation."
+    lives: dottalkpp/data/biblebase (on the measuring machine; not in git)
+    category: sample
+    engines: ["SQLite (FTS5)", "CSV import files for x64"]
+    links:
+      - {href: "/docs/labtalk/runtime-evidence#dottalk-cli-startup-and-bibletalk-evidence", title: "BibleTalk runtime evidence"}
+    measure:
+      sqlite: biblebase/bible_kjv_x64.sqlite
+
   - id: system.help_store
     name: HELP store
     purpose: system -- the command, argument, topic and section tables HELP reads
