@@ -94,36 +94,97 @@ Registry path policy:
 - WSL launchers resolve through repo-relative shell scripts so the same entries
   work from `D:\code\ccode`, `C:\x64base`, or another checkout
 
-Launcher section (`portal.launchers`, in menu order; every script is tracked
-in git, and `tests/test_launcher_paths_tracked.py` fails if one is not):
+Launcher tabs (`portal.launchers` and `portal.launchers.*`, in menu order).
+Every script is tracked in git (`tests/test_launcher_paths_tracked.py`), and
+every tracked root script whose `@dottalk.file` banner says `layer: launcher`
+is in a tab or in `launcher_exclusions` with a reason
+(`tests/test_root_launchers_registered.py`), so a new root launcher fails the
+portal tests until it is added. An item's optional `arguments:` list is passed
+to the script, one argv entry per value (`tests/test_launcher_arguments.py`).
 
-| Label | Script | Kind |
-| --- | --- | --- |
-| DotTalk++ CLI | `datarun.ps1` | PowerShell |
-| ArcticTalk Workbench GUI (UIDEF) | `arctictalk_workbench.run.ps1` | PowerShell |
-| ArcticTalk Turbo Vision TUI (TVISION) | `tvision.run.ps1` | PowerShell |
-| DotTalk command window (FOXTUI) | `foxtui.run.ps1` | PowerShell |
-| ArcticTalk Tk GUI | `tk.run.ps1` | PowerShell |
-| ArcticTalk Tk GUI (WSL) | `tk.run.sh` | WSL |
-| ERP Runtime | `run-erp.ps1` | PowerShell |
-| BibleTalk Runtime | `run-bible.ps1` | PowerShell |
-| DotTalk++ Workbench GUI beta 1.b (reference until UIDEF M4) | `run-wb.ps1` | PowerShell |
-| ArcticTalk Runtime | `arctictalk.datarun.ps1` | PowerShell |
-| ArcticTalk Runtime (WSL) | `arctictalk.datarun.sh` | WSL |
-| Artic Runtime Alias (WSL) | `artic.datarun.sh` | WSL |
-| PyDotTalk | `run-pydottalk.ps1` | PowerShell |
-| pycrud GUI + API | `run-pycrud.ps1` | PowerShell |
-| WSL Build DotTalk++ | `wsl_build_dottalkpp.sh` | WSL |
-| WSL DotTalk++ CLI | `datarun_wsl.sh` | WSL |
-| WSL DotTalk++ Runtime | `wslrun.sh` | WSL |
-| AI views + maintenance console (:3000) | `start-ai.ps1` | PowerShell |
-| Campus services status | `campus.ps1` | PowerShell |
-| x64base.com dev site (localhost:3000; needs D:\dev\x64base-site) | `start-localhost.ps1` | PowerShell |
+**Launchers - apps** (`portal.launchers`)
+
+| Label | Script | Arguments | Kind |
+| --- | --- | --- | --- |
+| DotTalk++ CLI | `datarun.ps1` | - | PowerShell |
+| ArcticTalk Workbench GUI (UIDEF) | `arctictalk_workbench.run.ps1` | - | PowerShell |
+| Cascade ERP sample app (generated UIDEF, edits a copy) | `cascade_app.run.ps1` | - | PowerShell |
+| ArcticTalk Turbo Vision TUI (TVISION) | `tvision.run.ps1` | - | PowerShell |
+| DotTalk command window (FOXTUI) | `foxtui.run.ps1` | - | PowerShell |
+| ArcticTalk Tk GUI | `tk.run.ps1` | - | PowerShell |
+| ArcticTalk Tk GUI (WSL) | `tk.run.sh` | - | WSL |
+| ERP Runtime | `run-erp.ps1` | - | PowerShell |
+| BibleTalk Runtime | `run-bible.ps1` | - | PowerShell |
+| DotTalk++ Workbench GUI beta 1.b (reference until UIDEF M4) | `run-wb.ps1` | - | PowerShell |
+| ArcticTalk Runtime | `arctictalk.datarun.ps1` | - | PowerShell |
+| ArcticTalk Runtime (WSL) | `arctictalk.datarun.sh` | - | WSL |
+| Artic Runtime Alias (WSL) | `artic.datarun.sh` | - | WSL |
+| PyDotTalk | `run-pydottalk.ps1` | - | PowerShell |
+| PyDotTalk import check (is the module built?) | `pydottalk.ps1` | - | PowerShell |
+| pycrud GUI + API | `run-pycrud.ps1` | - | PowerShell |
+| WSL DotTalk++ CLI | `datarun_wsl.sh` | - | WSL |
+| WSL DotTalk++ Runtime | `wslrun.sh` | - | WSL |
+
+**Launchers - sync and queues** (`portal.launchers.sync`)
+
+| Label | Script | Arguments | Kind |
+| --- | --- | --- | --- |
+| Sync development - dry run (changes nothing) | `Sync-Development.ps1` | `-DryRun` | PowerShell |
+| Sync development (after merging a lane PR) | `Sync-Development.ps1` | - | PowerShell |
+| Sync set-aside - dry run (when Sync stops on "different" paths) | `Sync-SetAside.ps1` | `-DryRun` | PowerShell |
+| Sync set-aside (back up, stash those files, sync, re-apply) | `Sync-SetAside.ps1` | - | PowerShell |
+| PR queue - the one PR to merge next | `PR-Queue.ps1` | `-Next` | PowerShell |
+| PR queue - whole queue | `PR-Queue.ps1` | - | PowerShell |
+| Dev queue - the one item to pick up next | `Dev-Queue.ps1` | `-Next` | PowerShell |
+| Dev queue - whole queue | `Dev-Queue.ps1` | - | PowerShell |
+| x64de front door (house processes and their steps) | `x64de.ps1` | - | PowerShell |
+| x64de - every root script with its banner status | `x64de.ps1` | `scripts` | PowerShell |
+| x64de - registry check | `x64de.ps1` | `check` | PowerShell |
+
+**Launchers - servers** (`portal.launchers.servers`)
+
+| Label | Script | Arguments | Kind |
+| --- | --- | --- | --- |
+| Campus services status (all services, changes nothing) | `campus.ps1` | `status` | PowerShell |
+| BBS daemon - status | `start_dtbbsd.ps1` | `status` | PowerShell |
+| BBS daemon - start (elevated) | `start_dtbbsd.ps1` | `start` | PowerShell |
+| BBS daemon - stop (elevated) | `start_dtbbsd.ps1` | `stop` | PowerShell |
+| BBS daemon - restart (elevated; puts a new build live) | `start_dtbbsd.ps1` | `restart` | PowerShell |
+| SQL server (x64base_sqld) - status | `start_sqld.ps1` | `status` | PowerShell |
+| SQL server (x64base_sqld) - start | `start_sqld.ps1` | `start` | PowerShell |
+| SQL server (x64base_sqld) - stop | `start_sqld.ps1` | `stop` | PowerShell |
+| SQL server (x64base_sqld) - restart (puts a new build live) | `start_sqld.ps1` | `restart` | PowerShell |
+| House Ollama - status | `tools/ollama/start_house_ollama.ps1` | `-Action Status` | PowerShell |
+| House Ollama - start (WSL, local only) | `tools/ollama/start_house_ollama.ps1` | `-Action Start -Target wsl` | PowerShell |
+| House Ollama - stop | `tools/ollama/start_house_ollama.ps1` | `-Action Stop` | PowerShell |
+| AI views + maintenance console (:3000) | `start-ai.ps1` | - | PowerShell |
+| x64base.com dev site (localhost:3000; needs D:\dev\x64base-site) | `start-localhost.ps1` | - | PowerShell |
+
+**Launchers - build** (`portal.launchers.build`)
+
+| Label | Script | Arguments | Kind |
+| --- | --- | --- | --- |
+| Build DotTalk++ (Release) | `build.ps1` | `-Config Release` | PowerShell |
+| Build pydottalk | `build_pydottalk.ps1` | - | PowerShell |
+| Rebuild the house venv (.venv312) | `make_venv.ps1` | - | PowerShell |
+| Build every target, then check HELP (slow) | `build_help.ps1` | - | PowerShell |
+| WSL Build DotTalk++ | `wsl_build_dottalkpp.sh` | - | WSL |
+
+Left out on purpose (`launcher_exclusions` in `portal.yaml`):
+
+| Script | Reason |
+| --- | --- |
+| `launch_portal.ps1` | starts this portal itself |
+| `launch-common.ps1` | shared functions dot-sourced by the other launchers, not run on its own |
+| `run-cli.ps1` | second CLI entry beside datarun.ps1 (launcher.cli) |
+| `wb.run.ps1` | alias for run-wb.ps1 (launcher.run_wx) |
+| `run-wb-next.ps1` | NEXT build of the frozen wx GUI; owner decides keep or retire |
+| `wb.next.run.ps1` | alias for run-wb-next.ps1 |
+| `AIFgen.ps1` | allocates an AIF number and needs arguments typed at the prompt |
 
 All paths are relative to the repository root. Aliases that only forward to
-another launcher (`wb.run.ps1` -> `run-wb.ps1`, `run-cli.ps1` beside
-`datarun.ps1`) still exist for the command line but are not listed twice in
-the menu.
+another launcher still exist for the command line but are not listed twice in
+the menu; they are in the exclusions table above.
 
 Binding note:
 
@@ -132,4 +193,8 @@ Binding note:
 - Canonical launcher/build entrypoint: `D:\code\ccode\labtalk\aops\build-labtalk.ps1`
 
 These are interactive launchers. The portal starts them as external PowerShell
-or WSL processes instead of trying to capture them as short proof runs.
+(`-NoExit`, so the window stays open with the script's output) or WSL processes
+instead of trying to capture them as short proof runs. BBS daemon start, stop
+and restart need an elevated shell: start the portal as administrator for
+those, or run `.\start_dtbbsd.ps1 <verb>` from an elevated prompt. Status
+entries work from any shell.

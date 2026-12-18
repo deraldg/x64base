@@ -1,4 +1,4 @@
-"""Every portal.launchers entry must point at a file git tracks.
+"""Every launcher entry (portal.launchers and portal.launchers.*) must point at a file git tracks.
 
 Added 2026-12-14. Four Launchers-tab entries pointed at scripts that existed
 only in one working tree (erprun.ps1, biblerun.ps1, arctictalk.datarun.ps1,
@@ -34,7 +34,12 @@ def tracked_files() -> set[str]:
 class LauncherPathsTrackedTests(unittest.TestCase):
     def test_every_launcher_path_is_tracked_in_git(self) -> None:
         _sections, items = load_portal_items()
-        launchers = [item for item in items if item.section_id == "portal.launchers"]
+        launchers = [
+            item
+            for item in items
+            if item.section_id == "portal.launchers"
+            or item.section_id.startswith("portal.launchers.")
+        ]
         self.assertTrue(launchers, "portal.launchers has no items")
 
         tracked = tracked_files()
