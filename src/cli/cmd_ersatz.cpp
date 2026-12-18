@@ -1146,7 +1146,19 @@ echo ============================================================
     static bool smarten_ersatz_session(xbase::DbArea& area, bool verbose)
     {
         const std::string selected = current_area_name(area);
-        const std::string existing = browser::root_alias();
+        std::string existing = browser::root_alias();
+
+        // A remembered root that is no longer open (CLOSE ALL, or USE of
+        // another table in its area) is dropped, as if none had been set.
+        // It used to survive, and every later ERSATZ printed "Root alias not
+        // found: <old table>" over the table actually in use (2026-12-17 PT,
+        // found by INDEX_CONTRACT growth).
+        if (!existing.empty() && !alias_is_open(existing))
+        {
+            browser::set_root_alias("");
+            browser::clear_path();
+            existing.clear();
+        }
 
         if (!existing.empty() && relation_root_has_children(existing))
             return true;

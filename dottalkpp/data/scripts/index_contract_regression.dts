@@ -25,8 +25,8 @@
 *      and on AMT (negative value, tie + SKIP); INDEXSEEK hit, miss, SOFT (R3.7)
 *   R8 walk on the date tag; NULL keys on NN ascending (R8.2) and DESC (R8.3)
 *   R4 after GO 6 REPLACE AMT -1000, APPEND RID 7 BAKER 0, GO 2 DELETE (no
-*      rebuild): walks and SEEK "BAKER"
-*   R5 the walks under SET DELETED OFF; SEEK "ADAMS" (record 2, deleted, and
+*      rebuild): walks, ERSATZ across the deleted record (R4.4), SEEK "BAKER"
+*   R5 the walks and ERSATZ (R5.5) under SET DELETED OFF; SEEK "ADAMS" (record 2, deleted, and
 *      record 6) under SET DELETED OFF (R5.3) and ON (R5.4)
 *   R6 CLOSE ALL, USE, SET ORDER, walk again; SEEK and INDEXSEEK "BAKER"
 *      after the reopen (R6.2: a stale order must not answer)
@@ -58,11 +58,15 @@
 * container (survives a reopen); SEEK and INDEXSEEK use a fresh RAM CDX order
 * and scan the table when it is stale. The ICR R3.4 (SET NEAR) and R3.7
 * (INDEXSEEK) marks are gone; R6.2 is the reopen case that sank I-d.
-* Further MARKED CELLS: R7 differs by design (B-j). ICD/ICR R1.4 and R2.3:
-* ERSATZ TOP / BOTTOM read a CDX order as physical record order (1 and 6),
-* where CNX follows the order. ICR R3.7: INDEXSEEK returns 0 for every
-* key on a RAM CDX order, hits included. (ICD R11 was marked: BUILDLMDB
-* left the deleted record out until ruling D1, below.)
+* 2026-12-17 PT, ERSATZ fixes: ERSATZ reads a CDX order through the index
+* object (the ICD/ICR R1.4 and R2.3 marks are gone: it read CDX as physical
+* order), root navigation obeys SET DELETED and SET FILTER as SKIP does
+* (R4.4 under ON, R5.5 under OFF: TOP, SKIP 2, BOTTOM, SKIP -4 across the
+* deleted record), and a root alias that is no longer open is dropped (the
+* validator fails on "Root alias not found", which used to print for the
+* previous pair's table after CLOSE ALL).
+* Further MARKED CELLS: R7 differs by design (B-j). (ICD R11 was marked:
+* BUILDLMDB left the deleted record out until ruling D1, above.)
 * Disk tables erased at both ends, VDISK unmounted at the end; leaves SET
 * INDEXENGINE SORTED, SET NEAR OFF, SET DELETED ON; mints no catalog row.
 * Explicit-run until soaked.
@@ -335,6 +339,15 @@ SKIP -1
 ? RID
 SKIP -1
 ? RID
+FORMULA "IC|ICS|R4.4"
+ERSATZ TOP
+? RID
+ERSATZ SKIP 2
+? RID
+ERSATZ BOTTOM
+? RID
+ERSATZ SKIP -4
+? RID
 SET CNX
 SET ORDER TAG LNAME
 FORMULA "IC|ICS|R4.3"
@@ -375,6 +388,15 @@ SKIP -1
 SKIP -1
 ? RID
 SKIP -1
+? RID
+FORMULA "IC|ICS|R5.5"
+ERSATZ TOP
+? RID
+ERSATZ SKIP 2
+? RID
+ERSATZ BOTTOM
+? RID
+ERSATZ SKIP -4
 ? RID
 SET CNX
 SET ORDER TAG LNAME
@@ -775,6 +797,15 @@ SKIP -1
 ? RID
 SKIP -1
 ? RID
+FORMULA "IC|ICB|R4.4"
+ERSATZ TOP
+? RID
+ERSATZ SKIP 2
+? RID
+ERSATZ BOTTOM
+? RID
+ERSATZ SKIP -4
+? RID
 SET CNX
 SET ORDER TAG LNAME
 FORMULA "IC|ICB|R4.3"
@@ -815,6 +846,15 @@ SKIP -1
 SKIP -1
 ? RID
 SKIP -1
+? RID
+FORMULA "IC|ICB|R5.5"
+ERSATZ TOP
+? RID
+ERSATZ SKIP 2
+? RID
+ERSATZ BOTTOM
+? RID
+ERSATZ SKIP -4
 ? RID
 SET CNX
 SET ORDER TAG LNAME
@@ -1208,6 +1248,15 @@ SKIP -1
 ? RID
 SKIP -1
 ? RID
+FORMULA "IC|ICD|R4.4"
+ERSATZ TOP
+? RID
+ERSATZ SKIP 2
+? RID
+ERSATZ BOTTOM
+? RID
+ERSATZ SKIP -4
+? RID
 SET ORDER TAG LNAME
 FORMULA "IC|ICD|R4.3"
 SEEK "BAKER"
@@ -1246,6 +1295,15 @@ SKIP -1
 SKIP -1
 ? RID
 SKIP -1
+? RID
+FORMULA "IC|ICD|R5.5"
+ERSATZ TOP
+? RID
+ERSATZ SKIP 2
+? RID
+ERSATZ BOTTOM
+? RID
+ERSATZ SKIP -4
 ? RID
 SET ORDER TAG LNAME
 FORMULA "IC|ICD|R5.3"
@@ -1630,6 +1688,15 @@ SKIP -1
 ? RID
 SKIP -1
 ? RID
+FORMULA "IC|ICR|R4.4"
+ERSATZ TOP
+? RID
+ERSATZ SKIP 2
+? RID
+ERSATZ BOTTOM
+? RID
+ERSATZ SKIP -4
+? RID
 SET ORDER TAG LNAME
 FORMULA "IC|ICR|R4.3"
 SEEK "BAKER"
@@ -1668,6 +1735,15 @@ SKIP -1
 SKIP -1
 ? RID
 SKIP -1
+? RID
+FORMULA "IC|ICR|R5.5"
+ERSATZ TOP
+? RID
+ERSATZ SKIP 2
+? RID
+ERSATZ BOTTOM
+? RID
+ERSATZ SKIP -4
 ? RID
 SET ORDER TAG LNAME
 FORMULA "IC|ICR|R5.3"

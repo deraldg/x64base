@@ -83,7 +83,14 @@ private:
     bool goto_physical_recno(RecordNo r);
     bool goto_order_pos(RecordNo p);        // 1-based
     bool goto_recno_internal(RecordNo r);
+    // step() moves by `delta` VISIBLE records: it skips what filter::visible
+    // hides (SET DELETED ON, SET FILTER), as SKIP does, and refuses without
+    // moving when there are not enough. step_raw() is the plain move.
     bool step(RecordDelta delta);
+    bool step_raw(RecordDelta delta);
+    bool hidden_now() const;
+    bool settle(RecordDelta dir);   // off a hidden record, toward dir
+    void restore_position(RecordNo pos, RecordNo recno);
     TupleRow build_current_tuple();
     bool passes_filter_on_tuple(const TupleRow& row) const;
     std::string current_order_hint() const;

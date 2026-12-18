@@ -646,7 +646,7 @@ constexpr std::array<RegressionSpec, 182> kRegressionSpecs{{
     {
         "INDEX_CONTRACT",
         "index_contract_regression.dts",
-        "ONE ANSWER TABLE FOR EVERY INDEX CONTAINER/ENGINE PAIR (2026-12-14 PT, owner card 'Suite first, own PR'; index object rulings I-a..I-h). The index object (IndexManager + IIndexBackend) allows CNX under SORTED and BPTREE, CDX on disk (LMDB) and CDX in RAM (native CDX-V64). One fixture and one literal command block run on each (ICS, ICB, ICD, ICR) and IndexContractV1 grades every row against one table: walks GO TOP / GO BOTTOM / SKIP n / SKIP -n ascending and DESC, SEEK hit / duplicate / miss with NEAR OFF and ON / past end on a character tag and a numeric tag with negatives, a date-tag walk, the walks and a SEEK after a REPLACE, an APPEND and a DELETE with no rebuild, under SET DELETED OFF, after CLOSE and reopen, after each pair's own builder (CNX REBUILD, BUILDLMDB, REINDEX CDX), and after an ADDTAG on the built index (the first tag must survive). The owner ruled the same day that the CNX and CDX builders and maintainers are curriculum: this spec is where their correctness on every pair is graded. A new backend or engine is one block and one column, not a new spec. Answers recorded on development 07b15809 before any index-object change. MARKED CELLS, graded as they are today and listed by the validator: RAM CDX ignores SET NEAR ON, and RAM CDX does not maintain itself on edits (its order is the pre-edit one). Measured before ruling D1: a deleted record was absent from the order on every pair under SET DELETED OFF. 2026-12-17 PT (rulings D1-D4 as recommended; D4 grows this suite before any folded spec retires): adds the engine report (R7, CNX shows the area engine, CDX none by B-j), ERSATZ TOP/BOTTOM ascending and DESC, the words DESCENDING and ASCENDING, INDEXSEEK hit/miss/SOFT, NULL keys ascending and DESC on a nullable tag, and R11: the walks under SET DELETED OFF after each builder (does a rebuilt index hold a deleted record). New marked cells: CDX ERSATZ reads the order as physical order; INDEXSEEK returns 0 for every key on a RAM CDX order. RULING D1 (2026-12-17 PT, same day): deleted records stay in the order on every pair and SET DELETED filters them -- DELETE and a buffered COMMIT no longer erase index keys, BUILDLMDB, CdxBackend::rebuild and REINDEX INX key deleted records like CNX REBUILD and REINDEX CDX always did, and SEEK/INDEXSEEK skip a deleted record only under SET DELETED ON; R5.1/R5.2 now show the deleted record, R5.3/R5.4 grade SEEK under OFF and ON, and the BUILDLMDB marked cells are gone. Disk tables erased at both ends, VDISK unmounted; leaves SET INDEXENGINE SORTED, SET NEAR OFF, SET DELETED ON; mints no catalog row. Explicit-run until soaked. RULING D2 OPTION A (2026-12-17 PT): a RAM CDX writes a stale mark beside its container on the first edit after a build (read on open, removed by REINDEX CDX), so a reopen still knows; SEEK and INDEXSEEK use a fresh RAM CDX order (SET NEAR works, INDEXSEEK finds its keys) and scan the table when it is stale. The RAM CDX SET NEAR and INDEXSEEK marked cells are gone; R6.2 grades SEEK and INDEXSEEK after a reopen of the edited table on every pair.",
+        "ONE ANSWER TABLE FOR EVERY INDEX CONTAINER/ENGINE PAIR (2026-12-14 PT, owner card 'Suite first, own PR'; index object rulings I-a..I-h). The index object (IndexManager + IIndexBackend) allows CNX under SORTED and BPTREE, CDX on disk (LMDB) and CDX in RAM (native CDX-V64). One fixture and one literal command block run on each (ICS, ICB, ICD, ICR) and IndexContractV1 grades every row against one table: walks GO TOP / GO BOTTOM / SKIP n / SKIP -n ascending and DESC, SEEK hit / duplicate / miss with NEAR OFF and ON / past end on a character tag and a numeric tag with negatives, a date-tag walk, the walks and a SEEK after a REPLACE, an APPEND and a DELETE with no rebuild, under SET DELETED OFF, after CLOSE and reopen, after each pair's own builder (CNX REBUILD, BUILDLMDB, REINDEX CDX), and after an ADDTAG on the built index (the first tag must survive). The owner ruled the same day that the CNX and CDX builders and maintainers are curriculum: this spec is where their correctness on every pair is graded. A new backend or engine is one block and one column, not a new spec. Answers recorded on development 07b15809 before any index-object change. MARKED CELLS, graded as they are today and listed by the validator: RAM CDX ignores SET NEAR ON, and RAM CDX does not maintain itself on edits (its order is the pre-edit one). Measured before ruling D1: a deleted record was absent from the order on every pair under SET DELETED OFF. 2026-12-17 PT (rulings D1-D4 as recommended; D4 grows this suite before any folded spec retires): adds the engine report (R7, CNX shows the area engine, CDX none by B-j), ERSATZ TOP/BOTTOM ascending and DESC, the words DESCENDING and ASCENDING, INDEXSEEK hit/miss/SOFT, NULL keys ascending and DESC on a nullable tag, and R11: the walks under SET DELETED OFF after each builder (does a rebuilt index hold a deleted record). New marked cells: CDX ERSATZ reads the order as physical order; INDEXSEEK returns 0 for every key on a RAM CDX order. RULING D1 (2026-12-17 PT, same day): deleted records stay in the order on every pair and SET DELETED filters them -- DELETE and a buffered COMMIT no longer erase index keys, BUILDLMDB, CdxBackend::rebuild and REINDEX INX key deleted records like CNX REBUILD and REINDEX CDX always did, and SEEK/INDEXSEEK skip a deleted record only under SET DELETED ON; R5.1/R5.2 now show the deleted record, R5.3/R5.4 grade SEEK under OFF and ON, and the BUILDLMDB marked cells are gone. Disk tables erased at both ends, VDISK unmounted; leaves SET INDEXENGINE SORTED, SET NEAR OFF, SET DELETED ON; mints no catalog row. Explicit-run until soaked. RULING D2 OPTION A (2026-12-17 PT): a RAM CDX writes a stale mark beside its container on the first edit after a build (read on open, removed by REINDEX CDX), so a reopen still knows; SEEK and INDEXSEEK use a fresh RAM CDX order (SET NEAR works, INDEXSEEK finds its keys) and scan the table when it is stale. The RAM CDX SET NEAR and INDEXSEEK marked cells are gone; R6.2 grades SEEK and INDEXSEEK after a reopen of the edited table on every pair. ERSATZ FIXES (2026-12-17 PT): ERSATZ reads a CDX order through the index object (it read CDX as physical order; the ICD/ICR R1.4 and R2.3 marks are gone), root navigation obeys SET DELETED and SET FILTER as SKIP does (R4.4 under ON, R5.5 under OFF, across deleted record 2), and a root alias that is no longer open is dropped (the validator fails on \"Root alias not found\").",
         false,
         false,
         RegressionValidator::IndexContractV1,
@@ -9750,10 +9750,13 @@ bool validate_index_contract(const std::string& transcript)
         {"R3.5", "F. T."}, {"R3.6", "3 1 4"},
         {"R8.1", "6 4 2 1 5 3 T."},
         {"R8.2", "2 4 5 3 6 1 T."}, {"R8.3", "1 6 3 5 4 2 T."},
-        {"R4.1", "6 5 3 7 1 4 T."}, {"R4.2", "4 1 7 3 5 6"},   {"R4.3", "T. 7"},
+        {"R4.1", "6 5 3 7 1 4 T."}, {"R4.2", "4 1 7 3 5 6"},
+        {"R4.4", "6 3 4 5"},   // ERSATZ skips deleted record 2 (SET DELETED ON)
+        {"R4.3", "T. 7"},
         // Ruling D1 (2026-12-17 PT): deleted record 2 stays in the order and
         // shows under SET DELETED OFF; SEEK obeys SET DELETED (R5.3, R5.4).
         {"R5.1", "6 5 2 3 7 1 4 T."}, {"R5.2", "4 1 7 3 2 5 6"},
+        {"R5.5", "6 2 4 2"},   // ERSATZ under SET DELETED OFF lands on it
         {"R5.3", "2"}, {"R5.4", "6"},
         {"R6.1", "6 5 3 7 1 4 T."},
         {"R6.2", "T. 7 INDEXSEEK(): 7"},   // D2 A: after a reopen
@@ -9774,10 +9777,8 @@ bool validate_index_contract(const std::string& transcript)
         // 2026-12-17 PT rows (D4: grow the suite before retiring specs).
         {"ICS", "R7.1", "INDEXENGINE: SORTED INDEXENGINE AREA: SORTED", "by design (B-j): only CNX has an engine to report"},
         {"ICB", "R7.1", "INDEXENGINE: BPTREE INDEXENGINE AREA: BPTREE", "by design (B-j): only CNX has an engine to report"},
-        {"ICD", "R1.4", "1 6",            "ERSATZ TOP/BOTTOM read a CDX order as physical order"},
-        {"ICR", "R1.4", "1 6",            "ERSATZ TOP/BOTTOM read a CDX order as physical order"},
-        {"ICD", "R2.3", "1 6",            "ERSATZ TOP/BOTTOM read a CDX order as physical order"},
-        {"ICR", "R2.3", "1 6",            "ERSATZ TOP/BOTTOM read a CDX order as physical order"},
+        {"ICR", "R4.4", "5 1 6 5",        "RAM CDX does not maintain on edits (pre-edit order)"},
+        {"ICR", "R5.5", "5 3 6 2",        "RAM CDX does not maintain on edits (pre-edit order)"},
     };
     struct Pair { const char* tbl; const char* label; };
     static const Pair kPairs[] = {
@@ -9837,6 +9838,13 @@ bool validate_index_contract(const std::string& transcript)
         }
         std::cout << "INDEX_CONTRACT: " << p.label << " " << good << "/"
                   << (sizeof(kCommon) / sizeof(kCommon[0])) << " rows exact\n";
+    }
+    // ERSATZ drops a root alias that is no longer open (2026-12-17 PT): each
+    // pair's ERSATZ used to warn about the previous pair's closed table.
+    if (transcript.find("Root alias not found") != std::string::npos) {
+        std::cout << "INDEX_CONTRACT: FAIL -- ERSATZ reported \"Root alias not found\" "
+                     "(a closed table's alias survived CLOSE ALL).\n";
+        ok = false;
     }
     std::cout << "INDEX_CONTRACT: " << marked_seen << " marked cell(s) hold as recorded\n";
     std::cout << "INDEX_CONTRACT: " << (ok ? "PASS" : "FAIL") << "\n";
