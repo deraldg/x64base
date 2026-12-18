@@ -67,6 +67,14 @@ class TableBuffer {
 public:
     static constexpr size_t kMaxChanges = dottalk::build::table_buffer::max_changes; // AIF-044
 
+    // The one refusal text when add_change returns 0 because the buffer holds
+    // kMaxChanges distinct records. Callers must report it and fail the
+    // command: a refused change that reports success is lost data.
+    static std::string full_message() {
+        return "table buffer is full (" + std::to_string(kMaxChanges) +
+               " records); COMMIT, then continue";
+    }
+
     bool                            history_enabled = false;  // true = keep full history, false = keep only latest
     std::multimap<std::uint64_t, ChangeEntry> changes;
     std::uint64_t                   next_priority = 0;   // next write sequence; never wraps (WM-4a)
