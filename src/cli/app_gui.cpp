@@ -124,10 +124,10 @@ constexpr const char* kExeSuffix = ".exe";
 constexpr const char* kExeSuffix = "";
 #endif
 
-// Both are built from the same source list by src/gui/wx/CMakeLists.txt:54-55.
-// `dottalk_wb` first: `_next` is the forward target and a tree that has both
-// should launch the one the rest of the product means by "the GUI".
-const char* const kGuiExecutables[] = {"dottalk_wb", "dottalk_wb_next"};
+// Built by src/gui/wx/CMakeLists.txt. Its twin dottalk_wb_next (same sources,
+// only a " NEXT" title tag) was retired 2026-12-18 PT, so a stale
+// dottalk_wb_next.exe left in a bin folder is no longer launched.
+const char* const kGuiExecutables[] = {"dottalk_wb"};
 
 std::string upper_token(std::istringstream& iss)
 {

@@ -110,7 +110,6 @@ EXCLUDED = {
                           "ruling is revisited.",
     "memo_zoo": "memo subsystem demo.",
     "dottalk_wb": "the windowed Workbench GUI.",
-    "dottalk_wb_next": "the next-generation Workbench GUI.",
     "fox_palette": "opt-in standalone Turbo Vision palette editor "
                    "(src/CMakeLists.txt:494, DOTTALK_WITH_TV + "
                    "DOTTALK_BUILD_PALETTE_EXE); not in the documentation push.",

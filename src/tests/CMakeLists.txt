@@ -898,7 +898,8 @@ endif()
 # for a decision. This is the decision.
 #
 # WHY NOT THE TWO OPTIONS THAT COMMENT REJECTED. It was right to reject both.
-# ALL_BUILD would build dottalk_wb_next, which is deliberately excluded.
+# ALL_BUILD would build dottalk_wb_next, which was deliberately excluded (that
+# target was retired 2026-12-18 PT; the other objections below still stand).
 # A hand-maintained list is the thing that failed, twice, and it fails
 # SILENTLY -- the omitted target does not error, it reports the last answer it
 # knew. That is the same shape as a file:line baseline going stale, and the

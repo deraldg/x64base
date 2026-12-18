@@ -17,7 +17,7 @@ DOTTALK_WITH_TV,option,root+src,OFF,ON;OFF,presets; build.ps1 (default ON; -NoTV
 DOTTALK_TV_AVAILABLE,derived,root,0/1,0;1,tvision found,Turbo Vision UI code,38,derived,as WITH_TV,Always defined (0 or 1) so the defined() tests in include/test.h palette_test.h src/tv/* are always true. Latent: only safe while those files build only with TV
 DOTTALK_TV_TESTS,option,root,ON,ON;OFF,default,Builds the tv_probe test,0,live,local build,No CI build has TV
 DOTTALK_WITH_GUI,option,root+src,OFF,ON;OFF,build.ps1 (default ON; -NoGui); wsl-gui-core,GUI-neutral services (dottalk_gui_core),0,live,local build (ON). wsl-gui-core preset has no known runner,Not in CI
-DOTTALK_WITH_WX,option,root+src,OFF,ON;OFF,build.ps1 -WithWx,wxWidgets GUI frontend (dottalk_wb; wb_next),0,live,none automated; manual -WithWx only,Windows MSVC only. Not in any preset or CI
+DOTTALK_WITH_WX,option,root+src,OFF,ON;OFF,build.ps1 -WithWx,wxWidgets GUI frontend (dottalk_wb),0,live,none automated; manual -WithWx only,Windows MSVC only. Not in any preset or CI
 BUILD_PYDOTTALK,option,root,OFF,ON;OFF,build.ps1 -WithPyDotTalk; pro-md-labtalk; windows-lean-table,Python bindings,0,live,none automated,build.ps1 wipes the build dir when this flips
 DOTTALK_WITH_RELATIONS,option,root,ON,ON;OFF,default,One block in shell_commands.cpp,1,live,ON everywhere,Relations are really gated by __has_include probe HAVE_RELATIONS. OFF never built
 DOTTALK_BUILD_METACOLLECT,option,root,OFF,ON;OFF,manual,Builds metacollect tool,0,live,manual,Tool target
@@ -65,7 +65,6 @@ HAVE_TABLE,probe,src,1,0;1,__has_include,workspace table,6,probe,1 everywhere,0 
 HAVE_ORDER_ITERATOR,probe,src,1,0;1,__has_include,workspace order iteration,1,probe,1 everywhere,0 branch dead
 DOTTALK_ENABLE_VT_OUTPUT,local,include,0,0;1,header default,VT escape output in utf8_init,2,local,0 everywhere,Never set by any build
 DOTTALK_FOXPRO_PALETTE,local,src/tv,1,0;1,header default,FoxPro palette in TV,5,local,1 with TV,
-DOTTALK_WB_NEXT,macro,src/gui/wx,1 on dottalk_wb_next,0;1,target,Next-gen Workbench,2,live,manual -WithWx,
 __APPLE__,platform,src,n/a,n/a,compiler,macOS branches,16,live,never built,No macOS build anywhere: 16 untested branches
 __linux__,platform,src,n/a,n/a,compiler,Linux branches,13,live,ci ubuntu core; wsl-lean,
 _WIN32,platform,src,n/a,n/a,compiler,Windows branches,237,live,all Windows builds,

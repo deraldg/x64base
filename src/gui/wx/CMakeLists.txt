@@ -55,30 +55,14 @@ if (WIN32)
 endif()
 
 add_executable(dottalk_wb WIN32 ${DOTTALK_WX_SOURCES})
-add_executable(dottalk_wb_next WIN32 ${DOTTALK_WX_SOURCES})
-
-# AIF-078 stage 5, 2026-08-22. dottalk_wb_next exists so v2 work can be built
-# WITHOUT disturbing the shipping Workbench (steward, in-session: "a copy of
-# dottalk_wb to use for building without screwing up version 1"). The copy was
-# made one level too high: both targets take the SAME ${DOTTALK_WX_SOURCES},
-# the same includes, libraries and flags, and neither carried a define -- so
-# nothing could tell them apart and every edit to main_frame.cpp reached BOTH.
-# The isolation the second target was created to provide did not exist; the
-# build simply produced one program twice under two names, which is also why
-# AIF-122's rebuild probe counted main_frame.cpp twice.
-#
-# One define restores the intent. v2 goes behind `#if DOTTALK_WB_NEXT`, so v1
-# is unchanged BY CONSTRUCTION rather than by care -- the guarded code is not
-# in its translation unit at all.
-#
-# WHAT THIS DOES NOT PROTECT, and it is the load-bearing half: both targets
-# link dottalk_gui_core, where the workspace model lives. A define guards the
-# wx SURFACE, never the core. Core changes must therefore stay ADDITIVE AND
-# INERT until _next proves them -- new fields nothing assigns, new functions
-# v1's paths never call. WorkspaceRelationInfo::workspace is the accidental
-# precedent: declared, plumbed to a grid column and a filter, never assigned,
-# and v1 renders correctly regardless.
-target_compile_definitions(dottalk_wb_next PRIVATE DOTTALK_WB_NEXT=1)
+# dottalk_wb_next RETIRED 2026-12-18 PT (owner: "retire ... it was just an
+# alternate copy of run-wb"). Measured before removal: it compiled the SAME
+# ${DOTTALK_WX_SOURCES} with the same includes, libraries and flags as
+# dottalk_wb; the only difference was DOTTALK_WB_NEXT=1, whose only effect was
+# the " NEXT" in the window titles (main_frame.cpp wb_variant_tag()). It was
+# added 2026-08-22 (AIF-078 stage 5) so v2 work could be built beside v1; no v2
+# work ever went behind the define. dottalk_wb itself is frozen alpha/
+# experimental; the house GUI is the ArcticTalk Workbench (gui/uidef).
 
 if (wxWidgets_USE_FILE AND NOT TARGET wx::core)
   include("${wxWidgets_USE_FILE}")
@@ -89,21 +73,10 @@ target_include_directories(dottalk_wb
     "${CMAKE_SOURCE_DIR}/include"
     ${wxWidgets_INCLUDE_DIRS}
 )
-target_include_directories(dottalk_wb_next
-  PRIVATE
-    "${CMAKE_SOURCE_DIR}/include"
-    ${wxWidgets_INCLUDE_DIRS}
-)
 
 target_compile_features(dottalk_wb PRIVATE cxx_std_20)
-target_compile_features(dottalk_wb_next PRIVATE cxx_std_20)
 
 target_link_libraries(dottalk_wb
-  PRIVATE
-    dottalk_gui_core
-    ${wxWidgets_LIBRARIES}
-)
-target_link_libraries(dottalk_wb_next
   PRIVATE
     dottalk_gui_core
     ${wxWidgets_LIBRARIES}
@@ -173,13 +146,6 @@ if (WIN32)
       COMMAND_EXPAND_LISTS
       COMMENT "Copying wxWidgets runtime DLLs for dottalk_wb"
     )
-    add_custom_command(TARGET dottalk_wb_next POST_BUILD
-      COMMAND ${CMAKE_COMMAND} -E copy_if_different
-        ${_dottalk_wx_runtime_dlls}
-        $<TARGET_FILE_DIR:dottalk_wb_next>
-      COMMAND_EXPAND_LISTS
-      COMMENT "Copying wxWidgets runtime DLLs for dottalk_wb_next"
-    )
   endif()
 
   unset(_dottalk_prefix_runtime_dlls)
@@ -204,10 +170,8 @@ endif()
 
 if (MSVC)
   target_compile_options(dottalk_wb PRIVATE /W4 /permissive-)
-  target_compile_options(dottalk_wb_next PRIVATE /W4 /permissive-)
 else()
   target_compile_options(dottalk_wb PRIVATE -Wall -Wextra -Wpedantic)
-  target_compile_options(dottalk_wb_next PRIVATE -Wall -Wextra -Wpedantic)
 endif()
 
 # -----------------------------------------------------------------------------
@@ -223,7 +187,7 @@ endif()
 # nothing should not touch the staged file.
 set(DOTTALK_GUI_STAGE_DIR "${CMAKE_SOURCE_DIR}/dottalkpp/bin")
 
-foreach(_dottalk_gui_target dottalk_wb dottalk_wb_next)
+foreach(_dottalk_gui_target dottalk_wb)
   add_custom_command(TARGET ${_dottalk_gui_target} POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E make_directory "${DOTTALK_GUI_STAGE_DIR}"
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
