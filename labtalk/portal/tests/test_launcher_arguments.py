@@ -56,6 +56,23 @@ class LauncherArgumentsTests(unittest.TestCase):
                 with self.subTest(item=item.item_id):
                     item_arguments(item)
 
+class PowershellChoiceTests(unittest.TestCase):
+    """Launchers run under pwsh when it is on PATH (2026-12-18 PT: the house
+    Ollama script failed to parse under Windows PowerShell 5.1)."""
+
+    def test_configured_value_wins(self) -> None:
+        cfg = {"tools": {"powershell": r"C:\\x\\pwsh.exe"}}
+        with mock.patch.object(labtalk_portal.shutil, "which", return_value="/usr/bin/pwsh"):
+            self.assertEqual(labtalk_portal.powershell_path(cfg), r"C:\\x\\pwsh.exe")
+
+    def test_pwsh_preferred_when_on_path(self) -> None:
+        with mock.patch.object(labtalk_portal.shutil, "which", return_value="/usr/bin/pwsh"):
+            self.assertEqual(labtalk_portal.powershell_path({}), "/usr/bin/pwsh")
+
+    def test_falls_back_to_windows_powershell(self) -> None:
+        with mock.patch.object(labtalk_portal.shutil, "which", return_value=None):
+            self.assertEqual(labtalk_portal.powershell_path({}), "powershell.exe")
+
 
 if __name__ == "__main__":
     unittest.main()

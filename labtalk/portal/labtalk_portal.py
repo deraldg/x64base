@@ -8,6 +8,7 @@ from __future__ import annotations
 import os
 import json
 import shlex
+import shutil
 import subprocess
 import sys
 from dataclasses import dataclass
@@ -327,8 +328,20 @@ def dottalk_paths(local_config: dict[str, Any]) -> tuple[Path, Path]:
 
 
 def powershell_path(local_config: dict[str, Any]) -> str:
+    """The PowerShell that runs launcher scripts.
+
+    labtalk.local.yaml tools.powershell wins when set. Otherwise PowerShell 7
+    (pwsh) when it is on PATH, and Windows PowerShell 5.1 only as the fallback.
+    The house scripts are written for pwsh (their banners say `pwsh -NoProfile
+    -File ...`) and several use 7-only syntax: measured 2026-12-18 PT on Grimwood,
+    tools/ollama/start_house_ollama.ps1 `-Action Status` failed to PARSE under
+    powershell.exe (`??` operator) while it runs fine under pwsh.
+    """
     tools = local_config.get("tools", {}) if isinstance(local_config, dict) else {}
-    return str(tools.get("powershell", "powershell.exe"))
+    configured = tools.get("powershell")
+    if configured:
+        return str(configured)
+    return shutil.which("pwsh") or "powershell.exe"
 
 
 def python_path(local_config: dict[str, Any]) -> str:

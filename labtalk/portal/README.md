@@ -193,6 +193,8 @@ Binding note:
 - Canonical launcher/build entrypoint: `D:\code\ccode\labtalk\aops\build-labtalk.ps1`
 
 These are interactive launchers. The portal starts them as external PowerShell
+(pwsh, PowerShell 7, when it is on PATH; Windows PowerShell 5.1 only as the
+fallback or when `tools.powershell` in `labtalk.local.yaml` names it)
 (`-NoExit`, so the window stays open with the script's output) or WSL processes
 instead of trying to capture them as short proof runs. BBS daemon start, stop
 and restart need an elevated shell: start the portal as administrator for
