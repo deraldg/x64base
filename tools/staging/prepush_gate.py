@@ -1188,6 +1188,20 @@ def main() -> int:
                   "deliverable and belongs in the repository.", file=sys.stderr)
             exit_code = 2
 
+        # DEV QUEUE LINT -- HARD, only when coordination/DEV_QUEUE.csv is in the
+        # change set. Measured 2026-12-18: PASS.DEVQUEUE failed the 07:15 run on
+        # 14 lint errors that eight PRs had landed (KIND bug/perf, SITE_IMPACT
+        # 'none', a NOTE whose commas spilled past the last column) because
+        # nothing ran `dev_queue.py lint` before a commit. The pass found them a
+        # day later; this finds them at the commit that makes them.
+        if any(p.replace("\\", "/") == "coordination/DEV_QUEUE.csv" for p in paths):
+            rc = _run_portal_check("tools/git/dev_queue.py", ["lint"], (0, 1))
+            if rc == 1:
+                print("\n  BLOCKED -- coordination/DEV_QUEUE.csv fails its lint (lines "
+                      "above). Fix the rows; the queue, PASS.DEVQUEUE and the site "
+                      "all read this file.", file=sys.stderr)
+                exit_code = 2
+
         rc = _run_portal_check(
             "tools/staging/check_seed_budget.py", [], (0, 2))
         if rc == 2:
