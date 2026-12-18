@@ -103,7 +103,7 @@ if (-not $Verb) {
   ''
   foreach ($p in $processes) {
     $mine = @($steps | Where-Object PROCESS -eq $p)
-    '  {0,-8} {1} steps, starting: {2}' -f $p, $mine.Count, $mine[0].TITLE
+    '  {0,-13} {1} steps, starting: {2}' -f $p, $mine.Count, $mine[0].TITLE
   }
   ''
   '  .\x64de.ps1 <process>              the steps of one process'
