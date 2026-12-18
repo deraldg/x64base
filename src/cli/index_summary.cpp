@@ -9,6 +9,7 @@
 
 // src/cli/index_summary.cpp
 #include "index_summary.hpp"
+#include "cli/table_index_locate.hpp"
 
 #include "xbase.hpp"
 #include "xindex/index_manager.hpp"
@@ -122,6 +123,13 @@ static bool try_parse_hash_field_index(const std::string& tok, int& outField1) {
 }
 
 static int resolve_field_index_by_name_ci(xbase::DbArea& A, const std::string& name) {
+    // A tag may be named by an x64 descriptor token (CUSTOMER_C for
+    // CUSTOMER_CODE); the shared matcher knows both (R3, DQ-0101).
+    try {
+        const int f0 = cli::tableidx::field_for_tag(A, name);
+        if (f0 >= 0) return f0 + 1;
+    } catch (...) {
+    }
     try {
         const std::string want = up_copy(name);
         const auto defs = A.fields();
@@ -244,6 +252,24 @@ IndexSummary dottalk::summarize_index(xbase::DbArea& A) {
                 }
             }
         } else if (S.container_type == "CDX") {
+            // Every tag the container declares, read-only, each matched to
+            // its field by name or descriptor token (metadata refactor R3,
+            // DQ-0101). Until then only the active tag was listed. A
+            // container that cannot be read from disk (a RAM-disk CDX)
+            // keeps the active-tag answer below.
+            {
+                std::vector<cli::tableidx::TagEntry> dir;
+                std::string derr;
+                if (cli::tableidx::read_tag_dir(S.index_path, dir, derr)) {
+                    for (const auto& e : dir) {
+                        IndexSummary::Tag row;
+                        row.tagName = e.name;
+                        row.asc = (S.kind != IndexSummary::OrderKind::Descending);
+                        fill_tag_field_meta_if_possible(A, cli::tableidx::field_for_tag(A, e.name) + 1, row);
+                        S.tags.push_back(std::move(row));
+                    }
+                }
+            }
             const auto* im = xindex::manager_if_attached(A);
             if (im && im->hasBackend() && im->isCdx()) {
                 const std::string active = !im->activeTag().empty() ? im->activeTag() : S.active_tag;
