@@ -196,6 +196,63 @@ row (`sqlsel_statement.cpp:1608-1613`). For a 4-column table that metadata is
 most of the 1.5 KB; the values themselves are about 50 bytes. This is the
 cheapest large win in the whole plan, and it does not need the budget.
 
+### 4.5 Measured after B1 and B2 (correction to 4.4)
+
+Same 1M-row table, Linux cloud, peak resident memory, one process per run,
+two runs each (B1 = development `11f5a6dfe`, B2 = this change):
+
+| Operation | B1 | B2 |
+|---|---|---|
+| SQLSEL UPDATE matching 0 rows (B1 itself; before B1: 1,561 MB / 2.19 s) | 15 MB / 0.52 s | same |
+| GROUP BY G, COUNT(*) | 393 MB / 0.86 s | 282 MB / 0.67-0.80 s |
+| ORDER BY B DESC LIMIT 5 | 172 MB / 0.41 s | 174 MB / 0.39-0.46 s |
+| SELECT ... WHERE C > 50 ORDER BY A LIMIT 3 | 77 MB / 0.54 s | 80 MB / 0.54-0.57 s |
+| JOIN 1M x 1M, COUNT(*) | 1,736 MB / 6.4-6.5 s | 1,777 MB / 6.3-7.0 s |
+
+**4.4 overstated the win.** B1 is the order-of-magnitude fix it promised
+(about 100 times less for an UPDATE or DELETE that matches few rows). B2 is
+not: the column header was the cost only where rows are materialized with a
+full header, which is GROUP BY (28% less). The join path had already been
+made "lean" (2026-12-13, TPC-E rounds: join sources keep only the needed
+fields and no header), ORDER BY ... LIMIT and the single-table SELECT already
+shared one prototype header through `tuple_builder.cpp`. The join's 1.7 GB
+is therefore NOT the header; at about 870 bytes per source row it is more
+than the row structs, the one-value list, the fragment and the hash table
+add up to (about 300 bytes). That is the next measurement target, and it
+belongs to B4/B7, not B2.
+
+What B2 does: `dottalk::TupleColumns` is one copy-on-write list shared by
+every row of a result (ruling M-g, the tuple lane's one `shared_ptr`
+exception). Reads never copy. There is no non-const element access, so a
+read through a non-const row cannot copy by accident; a write says
+`columns.mut()` and gets a private copy first, so a row still behaves as a
+snapshot by value. `sqlsel::QueryResult::columns` is the same type, so
+`row.columns = result.columns` shares.
+
+### 4.6 Windows check of B1 (Grimwood, 2026-12-17 PT)
+
+MSVC Release at development `11f5a6dfe` (the PR 429 merge) against the exe
+built just before it, 1M rows, peak working set, one run each:
+
+| Operation | before B1 | after B1 |
+|---|---|---|
+| SQLSEL UPDATE matching 0 rows (timed alone, 2 runs) | 1,526 MB / 2.4-2.6 s | 29 MB / 1.25-1.33 s |
+| SQLSEL DELETE matching 0 rows (+ COUNT) | 1,526 MB / 2.46 s | 16 MB / 1.44 s |
+| COUNT FOR C > 50 | 35 MB / 19.6 s | 34 MB / 17.2 s |
+| SQLSEL COUNT(*) WHERE C > 50 | 12.5 MB / 0.80 s | 12.5 MB / 0.97 s |
+| ORDER BY B DESC LIMIT 5 | 143 MB / 0.77 s | 143 MB / 0.92 s |
+| GROUP BY G LIMIT 3 | 380 MB / 1.15 s | 380 MB / 1.71 s |
+
+Curated suite 39/39, SQLSEL_DML / CASCADE / WORKSPACE / JOIN_EDGES /
+LEFT_JOIN and NULL_CONVERT pass on Windows (they fail on the Linux cloud
+build on the base too, so those are Linux-side issues), ODBC regression
+nolmdb 247 / lmdb 255 PASS. The read-only rows differ by single-run noise
+only (memory identical).
+
+**Finding (DQ-0098):** COUNT FOR takes 17-20 s on 1M rows on Windows, the
+same before and after B1, while SQLSEL COUNT(*) with the same filter takes
+about 1 s and Linux COUNT FOR takes 1.5 s. Measure first.
+
 ## 5. Gaps
 
 - **G1** No engine-wide memory setting. Sizes are scattered literals, one
@@ -329,9 +386,10 @@ index builders in `src/xindex`, and the bulk chunk constant is in
 
 ## 7. Recommendation
 
-Do B1 and B2 first: they are small, need no new setting, and measured
-together they should cut SQLSEL's per-row memory by an order of magnitude,
-which by itself makes the Surface safe for million-row statements. Then B3
+Do B1 and B2 first: they are small and need no new setting. (Measured
+afterwards, 4.5: B1 cut UPDATE/DELETE by about 100 times; B2 cut GROUP BY by
+28% and left joins unchanged, because joins were already lean. The join's
+1.7 GB per million-row pair is still open.) Then B3
 (the knob and STATUS, reporting only), then B4 (refuse instead of crash), then
 B5 (big table buffers on big machines). Spill (B6) after that, sorts first.
 Take the ruling recommendations in 6.4 as a set.

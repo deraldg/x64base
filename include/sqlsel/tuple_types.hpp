@@ -10,6 +10,9 @@
 #pragma once
 
 #include <cstdint>
+#include <initializer_list>
+#include <memory>
+#include <utility>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -124,8 +127,95 @@ inline std::string render_tuple_cell(std::string_view value, TupleCellKind kind)
     return {};
 }
 
+// MEMORY BUDGET B2 (DQ-0090, owner ruling M-g 2026-12-17 PT): ONE column
+// list shared by every row of a result, instead of a copy in each row.
+//
+// Measured on Linux before this change: a SQLSEL result held about 1.5 KB
+// per row for a 49-byte, 4-field record, most of it the per-row copy of the
+// column descriptors. TupleColumns keeps the vector's interface, so every
+// reader is unchanged, and shares the list copy-on-write: copying a
+// TupleColumns copies a pointer; the first NON-CONST access to a shared list
+// takes a private copy first, so a row that edits its own columns never
+// changes another row's. The owner allowed this one exception to the tuple
+// lane's "no shared_ptr" rule because the shared object is immutable while
+// shared -- a row still behaves as a snapshot by value.
+//
+// Producers that build many rows over one layout make ONE TupleColumns and
+// assign it to each row (row.columns = shared). Assigning a plain
+// std::vector<TupleColumn> still works and allocates a fresh list.
+class TupleColumns {
+public:
+    using vector_type     = std::vector<TupleColumn>;
+    using value_type      = TupleColumn;
+    using size_type       = vector_type::size_type;
+    using difference_type = vector_type::difference_type;
+    using reference       = TupleColumn&;
+    using const_reference = const TupleColumn&;
+    using iterator        = vector_type::iterator;
+    using const_iterator  = vector_type::const_iterator;
+
+    TupleColumns() = default;
+    TupleColumns(const vector_type& v) : p_(v.empty() ? nullptr : std::make_shared<vector_type>(v)) {}
+    TupleColumns(vector_type&& v) : p_(v.empty() ? nullptr : std::make_shared<vector_type>(std::move(v))) {}
+    TupleColumns(std::initializer_list<TupleColumn> il) : TupleColumns(vector_type(il)) {}
+    TupleColumns(size_type n, const TupleColumn& c = TupleColumn{}) : TupleColumns(vector_type(n, c)) {}
+
+    // Read side: never copies.
+    const vector_type& get() const { return p_ ? *p_ : empty_(); }
+    operator const vector_type&() const { return get(); }
+    size_type size() const { return get().size(); }
+    bool empty() const { return get().empty(); }
+    const_reference operator[](size_type i) const { return get()[i]; }
+    const_reference at(size_type i) const { return get().at(i); }
+    const_reference front() const { return get().front(); }
+    const_reference back() const { return get().back(); }
+    const TupleColumn* data() const { return get().data(); }
+    const_iterator begin() const { return get().begin(); }
+    const_iterator end() const { return get().end(); }
+    const_iterator cbegin() const { return get().cbegin(); }
+    const_iterator cend() const { return get().cend(); }
+
+    // Write side: takes a private copy first when the list is shared.
+    vector_type& mut() {
+        if (!p_) p_ = std::make_shared<vector_type>();
+        else if (p_.use_count() > 1) p_ = std::make_shared<vector_type>(*p_);
+        return *p_;
+    }
+    // No non-const element access or iteration: a read through a non-const
+    // row must not detach (copy) the shared list. Edit an element with mut().
+    void push_back(const TupleColumn& c) { mut().push_back(c); }
+    void push_back(TupleColumn&& c) { mut().push_back(std::move(c)); }
+    template <class... A> reference emplace_back(A&&... a) { return mut().emplace_back(std::forward<A>(a)...); }
+    void reserve(size_type n) { mut().reserve(n); }
+    void resize(size_type n) { mut().resize(n); }
+    void clear() { p_.reset(); }
+    template <class... A> void assign(A&&... a) { mut().assign(std::forward<A>(a)...); }
+    template <class... A> iterator insert(const_iterator pos, A&&... a) {
+        const auto off = pos - get().begin();
+        auto& v = mut();
+        return v.insert(v.begin() + off, std::forward<A>(a)...);
+    }
+    iterator erase(const_iterator pos) {
+        const auto off = pos - get().begin();
+        auto& v = mut();
+        return v.erase(v.begin() + off);
+    }
+    iterator erase(const_iterator first, const_iterator last) {
+        const auto a = first - get().begin(), b = last - get().begin();
+        auto& v = mut();
+        return v.erase(v.begin() + a, v.begin() + b);
+    }
+
+    // True when both name the same shared list (a cheap layout check).
+    bool same_list(const TupleColumns& o) const { return p_ && p_ == o.p_; }
+
+private:
+    static const vector_type& empty_() { static const vector_type e; return e; }
+    std::shared_ptr<vector_type> p_;
+};
+
 struct TupleRow {
-    std::vector<TupleColumn>   columns;    // stable ordering
+    TupleColumns               columns;    // stable ordering; shared by the rows of one result (B2)
     std::vector<std::string>   values;     // aligned with columns
     std::vector<TupleCellKind> cell_kinds; // empty means all Present (legacy producers)
     std::vector<TupleFragment> fragments;  // provenance

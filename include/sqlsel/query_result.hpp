@@ -17,7 +17,7 @@ namespace sqlsel {
 // This carrier alone provides neither diagnostics nor a session-safe executor.
 struct QueryResult {
     bool ok = false;
-    std::vector<dottalk::TupleColumn> columns;
+    dottalk::TupleColumns columns;   // M-g: one shared immutable header; rows share it (copy-on-write)
     std::vector<dottalk::TupleRow> rows;
 };
 } // namespace sqlsel
