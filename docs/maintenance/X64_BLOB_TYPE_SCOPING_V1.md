@@ -1,0 +1,160 @@
+# A native BLOB field type for x64 -- scoping V1
+
+Status: **scoping only, no source changed. RULINGS B-0..B-o APPROVED AS RECOMMENDED by the owner 2026-12-17 PT (decision card "Approve all as recommended"). Phase B0 (engine core) starts only on the owner's separate go.**
+Owner: `member.derald`. Author: `member.ai.claude` (project thread "Scope a native BLOB type for x64").
+Date: 2026-12-17 (PT). Baseline measured: `development` at `2ccc2589c` in `D:\code\ccode` (read only).
+Dev queue: **DQ-0084** (feature, rulings approved, no deadline). Lane: AIF-070 (memo lane, per ruling G-g). Parent ticket: OI-094.
+
+Evidence tiers: *source* = read in source, cited `file:line`; *outside* = vendor documentation; *proposed* = this design.
+
+---
+
+## 0. The question in plain words
+
+Derald asked: "did we add blob as a type in x64base for odbc (where blob is not our object memo)".
+
+Short answer: **no.** ODBC shows a BLOB column today, but only for a memo (`M`) field that carries the VFP
+"binary" flag. x64 has no BLOB field of its own, and no command can create one: the only x64 tables with a
+binary memo are the ODBC test fixtures, which make one by patching a header byte by hand.
+
+This document scopes a real one: a declared `BLOB` field type, separate from the memo, so that a plain memo
+(text, or one of the engine's own objects such as a MINIDB) never holds user bytes, and a BLOB never holds
+anything else.
+
+## 1. Two earlier rulings point different ways -- please confirm the later one
+
+| When | Ruling | What it said |
+|---|---|---|
+| 2026-12-04 | **G-e** (`docs/maintenance/GENERAL_FIELD_FPT_READS_SCOPING_V1.md:283`) | "NO declared type. Binary is a property of the x64 object memo (DTX): an M field with the binary flag." The missing piece was a stored content type. |
+| 2026-12-16 | **OI-094 direction** (`coordination/OPEN_ITEMS.md:97`, "gold standard") | "A distinct declared BLOB field type, its bytes stored in the existing memo object store as Binary objects ... a plain M memo never holds bytes." The letter and header rulings come to the owner before any build. |
+
+Today's question ("where blob is not our object memo") matches the 12-16 direction. This scope follows it and
+asks ruling **B-0** to record that it replaces G-e. Both agree on the important part: **the bytes live in the
+DTX object store.** They differ only on whether the schema declares the type.
+
+## 2. Prior art in the tree (measured)
+
+**Storage already speaks binary.**
+- The DTX sidecar has a payload kind for it: `dtx::PayloadKind::Binary = 0x0002` (`include/memo/dtx_format.hpp:46`), alongside `TextUtf8`. Each object header records kind, byte count, an optional CRC32 and `previous_version_of` (copy-on-write versions).
+- `MemoStore::update_binary_id` appends a Binary object, copy-on-write, never rewrites (`src/memo/memostore.cpp:522`; WM-10b, AIF-177).
+- `MemoStore::get_payload_id` reads either kind (`include/memo/memostore.hpp:83`); `get_text_id` and the strict reader refuse a Binary object by name (`include/memo/memo_text_strict.hpp:53`).
+- `memo_object.hpp:53` already classifies a content type (`application/octet-stream` default), but nothing persists it (the G-e gap).
+
+**The record slot is ready.** An x64 `M(8)` holds a raw little-endian uint64 object id (`include/xbase_64.hpp:230`). `xbase/x64_memo_slot.hpp` owns the one predicate that says how to read a memo slot (rule R149). A BLOB slot can be the same 8 bytes.
+
+**Binary today = a flag on M.**
+- `decode_field_flags` reads descriptor byte 18 bit `0x04` as "binary" (autoincrement `0x0C` excluded first) (`include/xbase_vfp.hpp:209`), and x64 (version `0x64`) carries that byte (`include/xbase_vfp.hpp:192`).
+- SQLSEL's `field_is_binary_memo` = memo + that flag (`src/cli/sqlsel_statement.cpp:11763`); UPDATE/INSERT write Binary objects for it (`:12034`) and refuse to overwrite a binary object in a text memo (`:12014`), and refuse to overwrite an engine container (MINIDB, workspace snapshot, SESSION posture: `memo_text_is_container`, `:11770`).
+- **No writer sets the flag.** The ODBC fixture says so: "The engine has no writer for a binary memo, so the fixture ... sets the VFP binary flag (0x04) on the NOTES descriptor" (`bindings/odbc/tests/fixture.hpp:50`).
+
+**The type catalog.** `include/datatype_index.hpp:371`: `W "Blob"`, `StorageFamily::Blob`, SQL name `BLOB`, flagged `TF_VFP_ONLY`; support MSDOS None, FOX26 None, VFP Planned, **x64 Planned**, SQL ReadWrite, TupTalk Planned. `Q "VarBinary"` (`:358`) is the same, all Planned. The catalog row is documentation only: `support_for()` has no callers outside the header (`:346` comment).
+**The create gate.** `supports_type_now` for `Flavor::X64` accepts C N F D L M I B Y T and nothing else (`src/xbase/dbf_create.cpp:762`). `CREATE` (`src/cli/cmd_create.cpp:337`), DDL (`src/cli/cmd_ddl.cpp:1004`) and the rewrite specs (`include/xbase/rewrite_specs.hpp:184`) all go through it, so one switch decides what DDL may declare.
+
+**ODBC.**
+- Read: `W` and `G` map to `SQL_LONGVARBINARY` (`bindings/odbc/src/driver.cpp:936`), type name `BLOB` (or `GENERAL`) (`:1165`), not searchable (`:1370`), both listed by SQLGetTypeInfo at 2,147,483,647 bytes (`:1673`); bytes move as `SQL_C_BINARY` (ODBC-018, ruling D7).
+- Write: a binary parameter binds only to a binary SQL type, otherwise `07006` (`:1914`), and reaches `update_binary_id` through SQLSEL (WM-10b).
+
+**Import and export refuse bytes on purpose.**
+- SQLite type map: `BLOB` -> "BLOB columns are refused (ruling S-b)" (`include/sqlite/sqlite_type_map.hpp:157`); IMPORTSQL refuses a BLOB value (`src/cli/cmd_importsql.cpp:716`).
+- ODBC client: a binary column "waits for OI-094" and refuses the schema (`src/cli/cmd_odbc.cpp:78, 902, 1267`); `ODBC QUERY` already prints binary as `0x` hex (`:76`).
+- `EXPORT ... MEMO TEXT` / JSON refuse a memo that is not text, naming row and field, and leave no file (`src/cli/cmd_export.cpp:50`).
+
+**Display precedent.** The legacy FPT path shows General/Picture as `<General N bytes>` / `<Picture N bytes>`, never the bytes (`src/cli/memo_display.cpp:115`). The Workbench "Inspect image" reads memo payloads with a 1 MiB preview cap and a 128 MiB image cap (`docs/maintenance/AIF120_WORKBENCH_MEMO_IMAGE_V1.md`).
+
+**Other rulings this must obey.**
+- NULL R1-R5 (`docs/maintenance/DESIGN_X64_NATIVE_NULL_V1.md`): per-row bitmap in the x64 header; blank is not NULL; NULL lowest; SQLSEL uses SQL NULL logic; a COPY of a NULL into a target that can't hold it refuses.
+- AIF-180 W-f: VFP `G` and `P` writes stay refused; the FPT writer covers `M` only.
+- G-d: VFP `G` -> x64 conversion waits; G-g: General content becomes a DTX object type in AIF-070.
+- `x64_memo_slot` / R149 and the memo storage contract warnings (`include/xbase_64.hpp:222-266`): `cmd_use.cpp` attaches a store when it sees type `M` only, and PACK/MEMO GC must know every slot that names an object or they strand payloads.
+- pydottalk exposes `get_memo_text_strict` only (`bindings/pydottalk/src/module.cpp:4`): no bytes path.
+- File BOM (`TABLE_FILE_SET_BOM_SCOPING_V1.md`): the `.dtx` sidecar kind is already registered; nothing in it mentions binary.
+
+## 3. Prior art outside
+
+| System | Binary type | Where the bytes live | Limit | Notes |
+|---|---|---|---|---|
+| VFP 9 | `W` Blob; `Q` Varbinary; `M NOCPTRANS` | W: in the `.fpt` memo file, 4-byte pointer in the row. Q: inline, fixed width. | W: memo file 2 GB; Q: 254 bytes | VFP 9 added W **beside** M rather than relying on the NOCPTRANS flag ([Blob](https://learn.microsoft.com/en-us/previous-versions/visualstudio/foxpro/0t1k839z(v=vs.80)), [Varbinary](https://learn.microsoft.com/en-us/previous-versions/visualstudio/foxpro/swbw1ewb(v=vs.80)), [field types](https://learn.microsoft.com/en-us/previous-versions/ww305zh2(v=vs.90))) |
+| SQLite | `BLOB` storage class | in the row/overflow pages | default 1,000,000,000 bytes, hard max 2^31-1 ([limits](https://Sqlite.org/limits.html)) | `X'..'` hex literal; incremental I/O via `sqlite3_blob_open` ([blob_open](https://www2.sqlite.org/c3ref/blob_open.html)) |
+| PostgreSQL | `bytea`; separate Large Objects | bytea: TOAST, same as `text`. LO: `pg_largeobject`, referenced by OID | bytea 1 GB; LO up to 4 TB | hex output by default; LO = streaming API, but orphans unless cleaned ([TOAST and BLOBs](https://www.enterprisedb.com/postgres-tutorials/postgresql-toast-and-working-blobsclobs-explained), [large objects](https://www.postgresql.org/docs/7.4/largeobjects.html)) |
+| SQL Server | `varbinary(max)` (old `image`); FILESTREAM | LOB pages, shared machinery with `varchar(max)`; FILESTREAM = files on NTFS | 2^31-1 | Microsoft advises FILESTREAM only when objects average over ~1 MB ([FILESTREAM](https://learn.microsoft.com/en-us/previous-versions/sql/2014/relational-databases/blob/filestream-sql-server?view=sql-server-2014), [best practices](https://learn.microsoft.com/en-us/archive/blogs/blogdoezequiel/best-practices-on-filestream-implementations)) |
+| SQL standard | `BINARY LARGE OBJECT` (BLOB) beside `CHARACTER LARGE OBJECT` (CLOB) | implementation-defined | implementation-defined | |
+
+**The pattern every one of them follows:** the *schema* declares binary and text as different types, but the
+*storage* is shared (TOAST for text and bytea, LOB pages for varchar(max) and varbinary(max), the .fpt for M and
+W). Nobody ships a separate file just for binary in the normal path; the separate store (PG large objects,
+FILESTREAM) is an opt-in for very large objects with a streaming API. That is the gold standard this proposes.
+
+## 4. Options
+
+| | Option | What it means | Cost | Verdict |
+|---|---|---|---|---|
+| **A** | Keep G-e: binary-flagged `M` | Add only a way to declare it (`M BINARY` in CREATE/DDL). | Smallest | Memo still means two things; every memo consumer must check a flag; the very confusion Derald asked about stays |
+| **B** | **Own type letter `W` (BLOB), bytes in the existing `.dtx` as Binary objects** | New declared type; 8-byte object-id slot like `M(8)`; same sidecar, same PACK/GC, same copy-on-write | Medium; one core header change | **Recommended (gold)**: matches VFP 9 W, SQL BLOB, PG/SQL Server shared storage |
+| C | Own letter, **separate sidecar** (`.dtb` or similar) | Bytes in a new file | New BOM kind, new GC, new backup and COPY rules, two stores to keep in step | Platinum for no gain at our sizes |
+| D | Own letter, **inline** bytes in the record | Fixed-width bytes in the row | Row width; that is VFP `Q` Varbinary, a different, small-value type | Not a BLOB. Park `Q` as its own later item |
+
+## 5. Proposed rulings (plain words, recommendation first)
+
+**B-0. Which ruling stands.** Recommend: the 12-16 OI-094 direction (a declared BLOB type) replaces G-e's "no declared type". G-e's other point stays: bytes live in the DTX object store, and a stored content type is still wanted (B-e).
+
+**B-a. Type letter and name.** Recommend **`W`, shown as `BLOB`.** It is the letter VFP 9 uses, the type catalog row exists, and ODBC already reports `W` as BLOB. Change the catalog x64 support from Planned to ReadWrite and drop `TF_VFP_ONLY` from that row. *Alternative:* a new x64-only letter. That costs a letter VFP readers would not know, for nothing.
+
+**B-b. Storage.** Recommend **8-byte object id in the row, bytes as `PayloadKind::Binary` objects in the table's existing `.dtx`.** Width is always 8. Zero-length value = object id 0. No new sidecar, no new BOM kind. `x64_memo_slot_kind()` learns that `W(8)` is `ObjectId8`, so PACK, MEMO GC, COPY and the store attach (`cmd_use.cpp`) all see BLOB slots through the one predicate (R149).
+
+**B-c. Header and old binaries.** Recommend **a new x64 table flag `DBF64_FLAG_HAS_BLOB`** added to `DBF64_KNOWN_TABLE_FLAGS`, same pattern as the NULL bitmap flag: an older dottalkpp refuses the table ("unknown bits") instead of guessing at a type byte it does not know. Descriptor type byte `W`, width 8. B0 must first *measure* what today's reader does with an unknown type byte, as proof the flag is needed.
+
+**B-d. Keep the two kinds apart.** Recommend:
+- A `W` field holds **only opaque bytes**. The engine never reads them as text, never treats them as a MINIDB or workspace container, never translates a code page.
+- An `M` field holds **only text or engine objects** (the object memo). Writers never set the 0x04 binary flag on an x64 M again.
+- **Existing binary-flagged M** (only test fixtures today) stays readable, so old files open; a FIELDMGR/ALTER step converts `M`+binary to `W` (phase B5). New tables cannot be created with it.
+
+**B-e. Content type.** Recommend **not in the first cut.** SQL engines don't store one; the application does. Display may *guess* one with `memo_object` classify (e.g. `<blob 20,481 bytes image/png>`), clearly marked as a guess. A stored content type is a DTX object-header change and goes to its own later ruling with G-d (VFP General conversion), which needs it.
+
+**B-f. Size limit.** Recommend **hard cap 2,147,483,647 bytes** (2^31-1: SQLite's hard max, SQL Server's, and what our ODBC driver already advertises), and a **default limit of 1 GiB** settable lower (`SET BLOBMAX`), like SQLite's default. First cut reads and writes the whole value in memory. Streaming (chunked `SQLPutData`/`SQLGetData` to and from the store, PG large-object style) is a later item.
+
+**B-g. NULL.** Recommend: a BLOB can be declared `NULL` like any x64 field (R1 bitmap). **NULL is not the empty BLOB** (R3): NULL = bitmap bit set; empty = zero bytes, object id 0, not NULL. COPY of a NULL BLOB into a target that cannot hold NULL refuses (P2 card).
+
+**B-h. Indexing and comparison.** Recommend: **no index, no ORDER BY, no GROUP BY, no DISTINCT, no join key, no `=`/`<` on a BLOB** in the first cut; each refuses by name. Allowed: `IS [NOT] NULL`, `LEN()`/`OCTET_LENGTH()`, and a new hash function (SHA-256, hex) so people can compare or deduplicate by hash. INDEX ON a BLOB expression refuses.
+
+**B-i. How LIST, DISPLAY, BROWSE show it.** Recommend **`<blob N bytes>`** (with a guessed content type when B-e's guess succeeds), `.NULL.` for NULL, `<blob 0 bytes>` for empty. Never the bytes. Same rule in TupTalk and the Workbench preview, which can add a hex peek of the first bytes.
+
+**B-j. Getting bytes in and out from the CLI.** Recommend extending the existing **`COPY MEMO field TO file [OVERWRITE]`** (`src/cli/cmd_copy_memo.cpp`; today FoxPro/VFP `.fpt` tables only, with a byte-exact `RAW` mode) to x64 `W` fields, and building **`APPEND MEMO field FROM file [OVERWRITE]`**, the VFP command that is only named in `src/cli/fox_standard_catalog.cpp:201` today, as its pair. No new command word. Plus two functions for scripts: one reads a file into a BLOB value, one writes a BLOB value to a file (the VFP `FILETOSTR`/`STRTOFILE` idea). `REPLACE w WITH "text"` refuses: text is not bytes.
+
+**B-k. ODBC.** Recommend:
+- Read: `W` already maps to `SQL_LONGVARBINARY` "BLOB": keep. Column size = the B-f limit.
+- Write: switch the WM-10b binary path to fire for `W` (and for legacy binary-flagged M). A text parameter to a `W` column keeps refusing with `07006`; a binary parameter to a plain `M` refuses too.
+- `SQL_DESC_SEARCHABLE` stays `SQL_PRED_NONE`. A WHERE compare on a BLOB refuses (`HY000` with the name), per B-h.
+
+**B-l. SQLSEL.** Recommend: a `W` column is selectable; the CLI shows it per B-i, ODBC returns bytes. Support the SQL standard **`X'0A1B..'` hex literal** for INSERT/UPDATE from the CLI. `LENGTH`/`OCTET_LENGTH` and the hash function work; everything in B-h refuses by name.
+
+**B-m. IMPORT, EXPORT, IMPORTSQL, DDL (closes OI-094).** Recommend:
+- `DDL` schema_json_v1: type `"W"` (alias `"BLOB"`); `DDL SCHEMA FROM SQLITE` maps BLOB -> W; the SQLite type map stops refusing BLOB (lifts S-b for typed BLOB columns).
+- `IMPORTSQL FORMAT SQLITE` writes a BLOB value as a Binary object; `EXPORT ... SQLITE` writes it back as a BLOB.
+- `ODBC` client (AIF-205): BINARY/VARBINARY/LONGVARBINARY columns land as `W` instead of refusing.
+- Text formats (CSV, PIPE, JSON, NDJSON): bytes go as **base64**, and the export says so (a header note or a JSON `{"base64": "..."}` value); never raw bytes. SDF refuses a BLOB.
+- Every byte transfer checks **length and SHA-256** on both sides (as SEED already records in load.json), per OI-094.
+- `COPY TO ... AS VFP`: refuse a source with BLOB values until the AIF-180 FPT writer covers W (W-f pattern); dBASE/FOX26 targets refuse.
+
+**B-n. pydottalk.** Recommend a `get_blob(field)` that returns Python `bytes` (and `None` for NULL), never `str`.
+
+**B-o. Tracking.** Recommend: **DQ-0084** in the dev queue now (feature, needs rulings, no deadline), lane **AIF-070** (memo lane, per G-g), OI-094 kept as the data-format side and closed by phase B3. Claim a separate AIF only if you want the BLOB work out of AIF-070.
+
+## 6. Phases (after the owner's go; each is one PR)
+
+| Phase | What | Touches the core? |
+|---|---|---|
+| B0 | Measure today's reader on an unknown type byte; catalog row; `supports_type_now` X64 + `W`; `DBF64_FLAG_HAS_BLOB`; create/open/read/write of the object id; `x64_memo_slot` learns `W`; store attach; PACK/GC see BLOB slots; NULL bitmap; unit test + a spec | **Yes: scope check first** |
+| B1 | LIST/DISPLAY/BROWSE `<blob N bytes>`; `COPY MEMO` for x64 W + new `APPEND MEMO`, byte-exact; file functions; `REPLACE` text refusal; size limit + `SET BLOBMAX` | no |
+| B2 | ODBC read/write for W; SQLSEL `X'..'`, `LENGTH`, hash, the B-h refusals; ODBC regression rows (both flavors) | no |
+| B3 | DDL type; SQLite map + IMPORTSQL + EXPORT SQLITE; ODBC client; base64 in CSV/JSON; length + SHA-256 checks. **Closes OI-094** | no |
+| B4 | pydottalk `get_blob` | no |
+| B5 | FIELDMGR/ALTER: binary-flagged `M` -> `W` converter | small |
+| later | stored content type (with G-d); streaming I/O; `Q` Varbinary; COPY AS VFP for W (AIF-180) | DTX format for content type |
+
+## 7. What is not decided here
+- Whether a BLOB can live in a RAM/MINIDB-resident table on day one (the memo store attach there is different; B0 will measure).
+- Whether TupTalk tuples carry BLOB values or only references.
+- Encryption or compression of BLOB objects.
+
+---
+Credits: VFP Blob/Varbinary design (Microsoft); SQLite BLOB and limits (SQLite, public domain); PostgreSQL bytea/TOAST and large objects (PostgreSQL Global Development Group); SQL Server varbinary(max)/FILESTREAM (Microsoft).
