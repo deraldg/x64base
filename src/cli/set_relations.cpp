@@ -921,6 +921,7 @@ static bool cdx_hop_seek_matches(xbase::DbArea&, const std::vector<std::pair<int
 //     failure. A ruled-out file is remembered for its (size, mtime) so the
 //     check is not repeated on every hop.
 // ---------------------------------------------------------------------------
+#if DOTTALK_HAS_XINDEX   // orderstate (the attached order) exists only in index builds
 struct InxHopCache {
     std::string path;
     std::uintmax_t size{0};
@@ -1076,6 +1077,13 @@ static bool inx_hop_seek_matches(xbase::DbArea& child,
         return false;
     }
 }
+
+#else
+// A build with no index layer (preset core, DOTTALK_INDEX_MODE=NONE) attaches
+// no order, so there is no 2INX to hop through and the scan answers.
+static bool inx_hop_seek_matches(xbase::DbArea&, const std::vector<std::pair<int, std::string>>&,
+                                 bool, std::vector<int>&) { return false; }
+#endif
 
 // The child's attached 2INX first, then its CDX/CNX tag; false means scan.
 static bool hop_seek_matches(xbase::DbArea& child,
