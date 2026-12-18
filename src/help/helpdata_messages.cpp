@@ -7077,8 +7077,11 @@ const std::vector<MessageDef>& all_messages()
             "  DDICT TAGS <table>\n"
             "  DDICT REL <object-id-or-name> [IN|OUT|BOTH]\n"
             "  DDICT EVIDENCE <object-id-or-name>\n"
+            "  DDICT FROM <folder> <any of the above>\n"
             "Notes:\n"
-            "  DDICT is read-only over the active Data Dictionary catalog."
+            "  DDICT is read-only over the active Data Dictionary catalog.\n"
+            "  FROM reads another folder instead, e.g. a harvest snapshot\n"
+            "  (datadict/harvest/<date>); a relative folder is under the DATA root."
         },
         {
             MessageId::DDictStatusTitle,
@@ -12290,8 +12293,11 @@ const std::vector<MessageTextDef>& all_message_texts()
             "  DDICT TAGS <table>\n"
             "  DDICT REL <object-id-or-name> [IN|OUT|BOTH]\n"
             "  DDICT EVIDENCE <object-id-or-name>\n"
+            "  DDICT FROM <folder> <any of the above>\n"
             "Notes:\n"
-            "  DDICT is read-only over the active Data Dictionary catalog." },
+            "  DDICT is read-only over the active Data Dictionary catalog.\n"
+            "  FROM reads another folder instead, e.g. a harvest snapshot\n"
+            "  (datadict/harvest/<date>); a relative folder is under the DATA root." },
         { MessageId::DDictStatusTitle, "en-US", "DDICT STATUS" },
         { MessageId::DDictActiveCatalogLine, "en-US", "  Active catalog: {path}" },
         { MessageId::DDictReadModeLine, "en-US", "  Read mode     : READ-ONLY" },

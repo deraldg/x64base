@@ -53,6 +53,21 @@ constexpr TableInfo kTables[] = {
 };
 } // namespace
 
+namespace {
+fs::path& override_slot() {
+    static fs::path dir;
+    return dir;
+}
+} // namespace
+
+fs::path catalog_dir_override() { return override_slot(); }
+
+ScopedCatalogDir::ScopedCatalogDir(fs::path dir) : previous_(override_slot()) {
+    override_slot() = std::move(dir);
+}
+
+ScopedCatalogDir::~ScopedCatalogDir() { override_slot() = previous_; }
+
 bool exists_quiet(const fs::path& p) {
     std::error_code ec;
     return fs::exists(p, ec);
@@ -121,6 +136,9 @@ std::vector<fs::path> catalog_candidates() {
 }
 
 fs::path find_catalog_dir() {
+    if (!override_slot().empty()) {
+        return normalize_quiet(override_slot());
+    }
     for (const auto& c : catalog_candidates()) {
         if (exists_quiet(c)) {
             return normalize_quiet(c);
@@ -137,6 +155,14 @@ fs::path find_catalog_dir() {
 fs::path find_cdx_file(const std::string& table_name) {
     std::string lower = lower_copy(table_name);
     std::string upper = upper_copy(table_name);
+    if (!override_slot().empty()) {
+        const fs::path& d = override_slot();
+        for (const auto& p : {d / (upper + ".cdx"), d / (lower + ".cdx"),
+                              d / "indexes" / (upper + ".cdx"), d / "indexes" / (lower + ".cdx")}) {
+            if (exists_quiet(p)) return normalize_quiet(p);
+        }
+        return {};
+    }
     for (const auto& root : base_roots()) {
         std::vector<fs::path> candidates{
                         root / "data" / "indexes" / "datadict" / (lower + ".cdx"),
@@ -162,6 +188,13 @@ root / "data" / "indexes" / (lower + ".cdx"),
 fs::path find_lmdb_dir(const std::string& table_name) {
     std::string lower = lower_copy(table_name);
     std::string upper = upper_copy(table_name);
+    if (!override_slot().empty()) {
+        const fs::path& d = override_slot();
+        for (const auto& p : {d / "lmdb" / (upper + ".cdx.d"), d / "lmdb" / (lower + ".cdx.d")}) {
+            if (exists_quiet(p)) return normalize_quiet(p);
+        }
+        return {};
+    }
     for (const auto& root : base_roots()) {
         std::vector<fs::path> candidates{
                         root / "data" / "lmdb" / "datadict" / (lower + ".cdx.d"),

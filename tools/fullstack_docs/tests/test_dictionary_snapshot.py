@@ -6,6 +6,7 @@ six live DATA_DICTIONARY_* tables (measured on Grimwood 2026-12-17 PT).
 """
 from __future__ import annotations
 
+import json
 import sys
 import unittest
 from pathlib import Path
@@ -81,11 +82,22 @@ class GraphRows(unittest.TestCase):
 
     def test_objects_per_family_table_field_and_tag(self):
         self.assertEqual(self.kinds("DATA_DICTIONARY_OBJECTS", "CATALOG_OBJECT_TYPE"),
-                         ["FIELD"] * 4 + ["INDEX_TAG", "SCHEMA_FAMILY"] + ["TABLE"] * 2)
+                         ["CATALOG_FIELD"] * 4 + ["CATALOG_TABLE"] * 2 + ["CATALOG_TAG", "SCHEMA_FAMILY"])
 
     def test_edges_include_tag_on_field_and_references(self):
         self.assertEqual(self.kinds("DATA_DICTIONARY_RELATION_EDGES", "RELATION_EDGE_TYPE"),
                          ["HAS_FIELD"] * 4 + ["HAS_INDEX_TAG"] + ["HAS_TABLE"] * 2 + ["REFERENCES", "TAG_ON_FIELD"])
+
+    def test_two_foreign_keys_to_one_parent_are_two_edges(self):
+        cat = json.loads(json.dumps(CATALOG))
+        cat["families"][0]["tables"][1]["relations"].append(
+            {"parent": "PARENT", "child": "CHILD", "on": [["ID", "NOTE"]]})
+        cat["families"][0]["tables"][1]["relations"].append(dict(cat["families"][0]["tables"][1]["relations"][0]))
+        g = D.build_graph(cat, D.layouts_from(LIVE), "HARVEST_X", 0)
+        refs = [r["RELATION_EDGE_ID"] for r in g.rows["DATA_DICTIONARY_RELATION_EDGES"]
+                if r["RELATION_EDGE_TYPE"] == "REFERENCES"]
+        self.assertEqual(len(refs), 2)                     # the exact repeat is dropped
+        self.assertEqual(len(set(refs)), 2)
 
     def test_decimals_and_unique_are_attributes(self):
         at = {(r["CATALOG_OBJECT_ID"], r["CATALOG_ATTRIBUTE_NAME"]): r["CATALOG_ATTRIBUTE_VALUE"]

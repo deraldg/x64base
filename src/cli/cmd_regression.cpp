@@ -268,6 +268,7 @@ enum class RegressionValidator {
     DescribeFitV1,       // 2026-12-15 self-describing objects D3a: DESCRIBE FIT
     DescribeDatabaseV1,  // 2026-12-17 metadata viewer M1: DESCRIBE DATABASE
     MetadataReportsGoldenV1, // 2026-12-17 metadata refactor R1: report goldens
+    DdictFromV1,         // 2026-12-18 metadata viewer M2c: DDICT FROM <folder>
     TransformPictureV1,  // 2026-12-14 self-describing objects U2: TRANSFORM pictures
     FieldReportsV1,      // 2026-12-14 self-describing objects U1: field-list report goldens
     AgentMermaidV1,      // 2026-12-15 AIF-204 agent objects A1: AGENT, DESCRIBE AGENT, MERMAID
@@ -445,7 +446,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 188> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 189> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -1690,6 +1691,15 @@ constexpr std::array<RegressionSpec, 188> kRegressionSpecs{{
         false,
         RegressionValidator::MetadataReportsGoldenV1,
         true    // STRUCT/STATUS/DBAREA mix cmdout and std::cout
+    },
+    {
+        "DDICT_FROM",
+        "ddict_from_regression.dts",
+        "DDICT FROM <folder>, METADATA VIEWER PHASE M2c (2026-12-18 PT, DQ-0104; owner go 2026-12-18). M2b writes each metadata harvest as a dated x64 data-dictionary snapshot (datadict/harvest/<date>, the live dictionary's six DATA_DICTIONARY_* layouts, loaded by DDL CREATE ... SEED CSV); DDICT could read only the live dictionary. DDICT FROM <folder> <subcommand> runs any DDICT subcommand over another folder (relative to the DATA root, as DESCRIBE DATABASE takes it); while it runs, the catalog folder and the CDX/LMDB lookups are scoped to that folder (dottalk::datadict::ScopedCatalogDir), so a snapshot is never reported with the live dictionary's index artifacts. Read-only. Fixture systems/ddict_from_fixture/source: six schemas + seed CSVs written by tools/fullstack_docs/dictionary_snapshot.py build_graph for a two-table family. DdictFromV1 grades: the six tables load (DDF-T1); FROM STATUS and OBJECTS TYPE CATALOG_TABLE name the fixture folder as active catalog and list 2 tables (DDF-T2); FROM FIELDS DDFPARENT lists ID and AMT (DDF-T3); FROM TAGS DDFPARENT lists catalog tag ID with CDX artifact NO (DDF-T4); FROM REL DDFCHILD BOTH shows REFERENCES DDFPARENT and 2 HAS_FIELD edges (DDF-T5); four refusals exact and a plain DDICT STATUS afterwards names the live datadict folder again (DDF-T6). Tables erased at both ends; INDEXES and LMDB slots point at the fixture folder while it runs. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::DdictFromV1,
+        true    // DDICT mixes cmdout and std::cout
     },
     {
         "DDL_PRIMARY_KEY",
@@ -10707,6 +10717,98 @@ bool validate_metadata_reports_golden(const std::string& transcript)
     return true;
 }
 
+bool validate_ddict_from(const std::string& transcript)
+{
+    const char* label = "DDICT_FROM";
+    auto fail = [&](const std::string& why) {
+        std::cout << label << ": FAIL -- " << why << "\n";
+        return false;
+    };
+    auto block = [&](const char* id, std::vector<std::string>& out) {
+        std::string error;
+        if (!transcript_block(transcript, std::string(id) + "-BEGIN", std::string(id) + "-END", out, error))
+            return fail(error);
+        for (auto& l : out) std::replace(l.begin(), l.end(), '\\', '/');
+        return true;
+    };
+    auto count = [](const std::vector<std::string>& v, const std::string& w) {
+        std::size_t n = 0;
+        for (const auto& l : v) if (l.find(w) != std::string::npos) ++n;
+        return n;
+    };
+    auto has = [&](const std::vector<std::string>& v, const std::string& w) { return count(v, w) > 0; };
+    const std::string fixture_line = "Active catalog: ";
+    const std::string fixture_dir = "/systems/ddict_from_fixture/dbf";
+    auto names_fixture = [&](const std::vector<std::string>& v) {
+        for (const auto& l : v)
+            if (l.find(fixture_line) != std::string::npos) {
+                const std::string tail = l.substr(l.size() >= fixture_dir.size() ? l.size() - fixture_dir.size() : 0);
+                if (tail != fixture_dir) return false;
+            }
+        return has(v, fixture_line);
+    };
+
+    std::vector<std::string> b;
+    if (!block("DDF-T1", b)) return false;
+    if (count(b, "DDL CREATE DBF: OK") != 6)
+        return fail("DDF-T1 expected 6 x 'DDL CREATE DBF: OK', got " + std::to_string(count(b, "DDL CREATE DBF: OK")));
+
+    b.clear();
+    if (!block("DDF-T2", b)) return false;
+    if (!names_fixture(b)) return fail("DDF-T2 active catalog is not the fixture folder");
+    if (!has(b, "Object rows   : 2")) return fail("DDF-T2 expected 'Object rows   : 2'");
+    if (!has(b, "CATALOG_TABLE       DDFPARENT") || !has(b, "CATALOG_TABLE       DDFCHILD"))
+        return fail("DDF-T2 DDFPARENT and DDFCHILD not both listed as CATALOG_TABLE");
+
+    b.clear();
+    if (!block("DDF-T3", b)) return false;
+    if (!names_fixture(b)) return fail("DDF-T3 active catalog is not the fixture folder");
+    if (!has(b, "Field rows    : 2")) return fail("DDF-T3 expected 'Field rows    : 2'");
+    bool id = false, amt = false;
+    for (const auto& l : b) {
+        if (l.rfind("ID ", 0) == 0) id = true;
+        if (l.rfind("AMT ", 0) == 0) amt = true;
+    }
+    if (!id || !amt) return fail("DDF-T3 fields ID and AMT not both listed");
+
+    b.clear();
+    if (!block("DDF-T4", b)) return false;
+    if (!names_fixture(b)) return fail("DDF-T4 active catalog is not the fixture folder");
+    if (!has(b, "Catalog tags  : 1")) return fail("DDF-T4 expected 'Catalog tags  : 1'");
+    if (!has(b, "CDX artifact  : NO")) return fail("DDF-T4 expected 'CDX artifact  : NO' (lookup scoped to the folder)");
+
+    b.clear();
+    if (!block("DDF-T5", b)) return false;
+    if (!has(b, "Object name   : DDFCHILD")) return fail("DDF-T5 object is not DDFCHILD");
+    bool ref = false;
+    for (const auto& l : b)
+        if (l.find("OUT  REFERENCES") != std::string::npos && l.find("DDFPARENT") != std::string::npos) ref = true;
+    if (!ref) return fail("DDF-T5 has no OUT REFERENCES edge to DDFPARENT");
+    if (count(b, "OUT  HAS_FIELD") != 2) return fail("DDF-T5 expected 2 OUT HAS_FIELD edges");
+
+    b.clear();
+    if (!block("DDF-T6", b)) return false;
+    for (const char* want : {
+             "DDICT: FROM needs a folder, e.g. DDICT FROM datadict/harvest/2026-12-18 OBJECTS",
+             "DDICT: FROM: no folder 'no_such_folder'. Nothing was read.",
+             "DDICT: FROM: 'scripts' holds no Data Dictionary tables (DD* or DATA_DICTIONARY_*). Nothing was read.",
+             "DDICT: FROM may be given once. Nothing was read."})
+        if (!has(b, want)) return fail(std::string("DDF-T6 missing refusal: ") + want);
+    bool live = false;
+    for (const auto& l : b)
+        if (l.find(fixture_line) != std::string::npos) {
+            if (l.find("ddict_from_fixture") != std::string::npos)
+                return fail("DDF-T6 plain DDICT STATUS still reads the fixture folder");
+            const std::string w = "/datadict";
+            live = l.size() >= w.size() && l.compare(l.size() - w.size(), w.size(), w) == 0;
+        }
+    if (!live) return fail("DDF-T6 plain DDICT STATUS does not name the live datadict folder");
+
+    std::cout << label << ": PASS -- 6 tables loaded; FROM STATUS/OBJECTS/FIELDS/TAGS/REL read the fixture "
+                 "folder (CDX lookup scoped); 4 refusals; plain DDICT back on the live catalog\n";
+    return true;
+}
+
 bool validate_describe_database(const std::string& transcript)
 {
     const char* label = "DESCRIBE_DATABASE";
@@ -11676,6 +11778,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_describe_database(transcript);
         case RegressionValidator::MetadataReportsGoldenV1:
             return validate_metadata_reports_golden(transcript);
+        case RegressionValidator::DdictFromV1:
+            return validate_ddict_from(transcript);
         case RegressionValidator::TransformPictureV1:
             return validate_transform_picture(transcript);
         case RegressionValidator::FieldReportsV1:
