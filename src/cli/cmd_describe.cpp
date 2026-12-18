@@ -29,6 +29,7 @@
 //   DESCRIBE [<alias>] AS JSON
 //   DESCRIBE [<alias>] AS TEXT
 //   DESCRIBE [<alias>] AS TABLE <out.dbf>
+//   DESCRIBE DATABASE <dir> [AS JSON]
 //   DESCRIBE AGENT <name> [AS JSON]
 //   DESCRIBE USAGE
 //
@@ -50,6 +51,12 @@
 //   FIT <cols>x<rows> (D3a) adds how the fields lay out on a character screen
 //   of that size: grid pages of columns, rows visible, and the record form
 //   (cli/field_fit.hpp; provenance derived:fit_v1). TEXT and JSON only.
+//   DATABASE <dir> (metadata viewer M1, DQ-0082) describes every DBF of a
+//   folder, or of a bundle root's dbf/ folder, without opening a work area:
+//   per table the same field objects, plus index containers and tags, the
+//   LMDB env behind a CDX (present or not), relations from the table's DDL
+//   sidecar, the primary key and the field-rule bindings. Read-only: nothing
+//   is built, repaired or written (include/cli/describe_database.hpp).
 //   Not yet, refused by name: the non-table kinds (FUNCTION, EXPR, ORDER,
 //   WORKSPACE, SQLSEL; D4).
 //   Same verb as DESCRIBE in Oracle, MySQL, DuckDB, Snowflake, Spark and Db2,
@@ -76,6 +83,7 @@
 #include <nlohmann/json.hpp>
 
 #include "cli/agents.hpp"
+#include "cli/describe_database.hpp"
 #include "cli/command_output.hpp"
 #include "cli/display_catalog.hpp"
 #include "cli/field_display.hpp"
@@ -119,6 +127,8 @@ void print_describe_usage()
     cli::cmdout::print_line("                               (grid pages of columns, rows visible, record form)");
     cli::cmdout::print_line("  DESCRIBE [<alias>] AS TABLE <out.dbf>   one row per field, as an X64 table");
     cli::cmdout::print_line("                               (a relative path lands under TMP; never overwrites)");
+    cli::cmdout::print_line("  DESCRIBE DATABASE <dir> [AS JSON]   every table of a database: fields, index tags,");
+    cli::cmdout::print_line("                               LMDB envs, relations, primary key, rule bindings (read-only)");
     cli::cmdout::print_line("  DESCRIBE AGENT <name> [AS JSON]   an agent object's contract (AIF-204)");
     cli::cmdout::print_line("  DESCRIBE USAGE               this text");
     cli::cmdout::print_line("Notes:");
@@ -308,25 +318,7 @@ void print_json(const xbase::DbArea& a, const std::vector<cli::fielddisp::FieldD
     };
     doc["stored"] = stored_source;
     ordered_json fields = ordered_json::array();
-    for (const auto& d : fs) {
-        ordered_json f;
-        f["ordinal"]  = d.ordinal;
-        f["name"]     = d.name;
-        f["type"]     = type_text(d.type);
-        f["length"]   = d.length;
-        f["decimals"] = d.decimals;
-        f["nullable"] = d.nullable;
-        f["primary"]  = d.primary;
-        f["display_width"] = ordered_json{{"value", d.display_width}, {"prov", d.display_width_prov}};
-        f["align"]         = ordered_json{{"value", d.align},         {"prov", d.align_prov}};
-        f["caption"]       = ordered_json{{"value", d.caption},       {"prov", d.caption_prov}};
-        if (!d.caption_msgid.empty()) f["caption"]["msgid"] = d.caption_msgid;
-        f["format"]        = ordered_json{{"value", d.format},        {"prov", d.format_prov}};
-        f["hidden"]        = ordered_json{{"value", d.hidden},        {"prov", d.hidden_prov}};
-        f["help"]          = ordered_json{{"value", d.help},          {"prov", d.help_prov}};
-        if (!d.domain.empty()) f["domain"] = d.domain;
-        fields.push_back(std::move(f));
-    }
+    for (const auto& d : fs) fields.push_back(cli::describedb::field_json(d));
     doc["fields"] = std::move(fields);
     if (fitr) doc["fit"] = fit_json(*fitr);
 
@@ -402,6 +394,37 @@ void cmd_DESCRIBE(xbase::DbArea& area, std::istringstream& is)
     }
     if (want_fit && !table_out.empty()) {
         refuse("FIT is not written to a table; use FIT ... AS TEXT or AS JSON.");
+        return;
+    }
+
+    // DQ-0082: DESCRIBE DATABASE <dir> describes a whole database, read-only.
+    if (!tok.empty() && desc_upper(tok[0]) == "DATABASE") {
+        if (tok.size() != 2) {
+            refuse("DATABASE needs one folder: DESCRIBE DATABASE <dir> [AS JSON]."
+                   " A folder name with spaces is not supported yet.");
+            return;
+        }
+        if (want_fit) {
+            refuse("FIT is for one table; DESCRIBE DATABASE lists every table.");
+            return;
+        }
+        if (!table_out.empty()) {
+            refuse("AS TABLE is for one table's fields; use DESCRIBE DATABASE <dir> AS JSON.");
+            return;
+        }
+        nlohmann::ordered_json doc;
+        std::string err;
+        if (!cli::describedb::describe_database(tok[1], doc, err)) {
+            refuse(err);
+            return;
+        }
+        if (as_json) {
+            std::istringstream lines(doc.dump(2));
+            std::string line;
+            while (std::getline(lines, line)) cli::cmdout::print_line(line);
+        } else {
+            cli::describedb::print_database_text(doc);
+        }
         return;
     }
 
