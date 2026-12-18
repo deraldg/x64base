@@ -1,0 +1,272 @@
+---
+title: "FoxPro SQL and SET RELATION: a History"
+description: "How FoxPro 2.x put a SQL SELECT beside the xBase SET RELATION model in 1991-1993, what that first SQL could and could not do, how Rushmore used indexes, and how x64base keeps both models today. Every historical fact is linked to a public source."
+---
+
+In the early 1990s a FoxPro programmer had two ways to bring related tables
+together. The old way was **navigational**: open each table in its own work
+area, set an index order on the child, and tie the parent to it with
+`SET RELATION`, so the child follows as the parent record pointer moves. The
+new way, from FoxPro 2.0 on, was **declarative**: write one SQL `SELECT`, name
+the tables and the matching columns, and get a result set back.
+
+x64base grew out of that moment, and it still ships both models. This page
+traces the history. **Every historical fact below carries a public source;
+anything we could not source has been left out** rather than stated from
+memory. The x64base facts are checked against the engine tree, with the
+commit named.
+
+## Where x64base comes in
+
+Derald began writing his own xBase code around 1993, in the FoxPro 2.x years,
+when joins in his own work were done the navigational way, with
+`SET RELATION`. The preserved archive of that code carries 1993 and 1995
+timestamps; see [Historical Source Lineage](/docs/dev/historical-source-lineage).
+The code was recovered and rebuilt starting in 2025, with AI assistance that
+is recorded on [AI-Assisted History](/about/ai-assisted-history) and the
+[Timeline](/about/timeline).
+
+The modern engine supports both models side by side: `SET RELATION` for
+navigation, and [SQLsel](/docs/engine/sqlsel-and-sql-conformance) for
+declarative queries. So the engine contains the same two answers that FoxPro
+programmers were weighing in 1993.
+
+## Timeline
+
+| When | What happened | Source |
+|---|---|---|
+| December 1984 | Fox Software releases FoxBASE, a dBASE II work-alike | [FoxPro timeline (landley.net mirror)](https://landley.net/history/mirror/collate/foxpro/foxprotimeline.htm) |
+| 1989 | FoxPro 1.0 for MS-DOS | [FoxPro timeline](https://landley.net/history/mirror/collate/foxpro/foxprotimeline.htm) |
+| May 20, 1991 | Fox Software announces FoxPro 2.0 with SQL `SELECT`, Relational Query by Example (RQBE), Rushmore and compound (CDX) indexes. The same timeline lists the 2.0 release as July 1991 | [Fox Software press releases, FoxPro 2.0](https://landley.net/history/mirror/collate/foxpro/pres_rel_foxpro20.htm); [FoxPro timeline](https://landley.net/history/mirror/collate/foxpro/foxprotimeline.htm) |
+| June 1992 | Microsoft and Fox Software merge | [FoxPro timeline](https://landley.net/history/mirror/collate/foxpro/foxprotimeline.htm) |
+| September 1992 | Jerry Ela's FoxTalk article "Stalking the Outer Join" explains how to simulate an outer join in FoxPro 2.0 (cited by Sawyer, 1996). Microsoft's Knowledge Base article Q89181 on the same technique is created on 9/13/1992 | [Sawyer, FoxTalk, October 1996](https://techshelps.github.io/MSDN/PERIOD96/D1/FT1096.htm); [Q89181 (Microsoft KB mirror)](https://ftp.zx.net.nz/pub/archive/ftp.microsoft.com/MISC/KB/en-us/89/181.HTM) |
+| January 1993 | First Windows version, FoxPro 2.5 | [FoxPro timeline](https://landley.net/history/mirror/collate/foxpro/foxprotimeline.htm) |
+| February 4, 1993 | Knowledge Base article Q95294 on read-only SQL cursors is created | [Q95294 (Microsoft KB mirror)](https://ftp.zx.net.nz/pub/archive/ftp.microsoft.com/MISC/KB/en-us/95/294.HTM) |
+| March 1994 | FoxPro 2.6 | [FoxPro timeline](https://landley.net/history/mirror/collate/foxpro/foxprotimeline.htm) |
+| June 1995 | Visual FoxPro 3.0, the move to an object-oriented language | [FoxPro timeline](https://landley.net/history/mirror/collate/foxpro/foxprotimeline.htm) |
+| 1996 | Visual FoxPro 5.0 adds `JOIN ... ON` syntax and real outer joins | [Sawyer, FoxTalk, October 1996](https://techshelps.github.io/MSDN/PERIOD96/D1/FT1096.htm) |
+| Visual FoxPro 7 | `SELECT ... INTO CURSOR` gains the `READWRITE` keyword | [Hennig, New Language Features in VFP 7](https://www.doughennig.com/Papers/Pub/NewLanguageVFP7.pdf); [Granor, dFPUG](https://www.dfpug.com/loseblattsammlung/loseblatt/auflage/lose4/02_grunllagen/11_sprachelemente/neue_sprachelemente.htm) |
+
+Secondary sources disagree on some of these dates. Where Fox Software's own
+press release gives a date, this page uses it.
+
+## Two commands called SELECT
+
+FoxPro already had a `SELECT` command before it had SQL: it makes a work area
+current, as in `SELECT 2`
+([Microsoft, SELECT Command](https://learn.microsoft.com/en-us/previous-versions/visualstudio/foxpro/8z4hw341(v=vs.71))).
+The SQL query is documented separately as `SELECT - SQL`
+([Microsoft, SELECT - SQL Command](https://msdn.microsoft.com/en-US/library/h09t6a82(v=vs.71))).
+"SELECT - SQL" is the name in the manuals. You type `SELECT` in both cases.
+
+Fox announced the SQL form as part of the main language, with no special mode
+or switch needed
+([Fox Software, FoxPro 2.0](https://landley.net/history/mirror/collate/foxpro/pres_rel_foxpro20.htm)).
+x64base made the opposite choice. Its query surface has its own name,
+`SQLSEL`, so it cannot be mistaken for the work-area verb. A bare `SELECT`
+reaches SQLsel only after `SET MODE SQL`
+([SQLsel and SQL Conformance](/docs/engine/sqlsel-and-sql-conformance#the-hard-switch-set-mode-sql)).
+
+## Navigate or declare
+
+The navigational way. The child table needs an index on the key, and the
+relation then repositions the child each time the parent moves:
+
+```text
+SELECT 1
+USE CUSTOMER
+SELECT 2
+USE ORDERS
+SET ORDER TO CUSTID
+SELECT 1
+SET RELATION TO CUSTID INTO ORDERS
+```
+
+The declarative way. The match is stated in the query, the result arrives as
+a new set of rows, and nothing about the open work areas has to be arranged
+first:
+
+```text
+SELECT CUSTOMER.NAME, ORDERS.ORDERNO ;
+  FROM CUSTOMER, ORDERS ;
+  WHERE CUSTOMER.CUSTID = ORDERS.CUSTID ;
+  INTO CURSOR RESULTS
+```
+
+Fox's own pitch for 2.0 was that SQL `SELECT` statements removed the need to
+write and track `SET RELATION` statements
+([Fox Software, FoxPro 2.0](https://landley.net/history/mirror/collate/foxpro/pres_rel_foxpro20.htm)).
+x64base does not treat one as a replacement for the other. The two answer
+different questions: "where do I go from here?" against "which rows satisfy
+this?" The comparison is on
+[SQLsel and SQL Conformance](/docs/engine/sqlsel-and-sql-conformance#reltalk-and-sqlsel-two-ways-to-reach-connected-data),
+and the navigational side is on
+[SET: Filters and Relations](/docs/dottalk/set-filters-and-relations).
+
+## What the first FoxPro SQL could and could not do
+
+### Joins lived in WHERE, and were inner only
+
+Through Visual FoxPro 3.0b a join was written as tables listed in `FROM` with
+the matching condition in `WHERE`, and that gave an inner join only. The
+`JOIN ... ON` syntax and true outer joins came with Visual FoxPro 5.0
+([Sawyer, FoxTalk, October 1996](https://techshelps.github.io/MSDN/PERIOD96/D1/FT1096.htm)).
+
+### Outer joins were built by hand
+
+Microsoft's Knowledge Base showed how to get an outer join anyway, for FoxPro
+2.0 and later. The method takes the inner join, adds a `UNION` with a second
+`SELECT`, and that second `SELECT` uses a `NOT IN` subquery to find the parents
+that have no child. A constant stands in for the missing child column, and the
+two halves must have the same structure. The article also notes that the RQBE
+query tool could not build an outer join, so it had to be written as program
+code
+([Q89181, Outer Join Syntax Example for SELECT-SQL](https://infania.net/misc/kbarchive/kb/089/Q89181/index.html)).
+The shape, in our own table names:
+
+```text
+SELECT CUSTOMER.NAME, ORDERS.ORDERNO ;
+  FROM CUSTOMER, ORDERS ;
+  WHERE CUSTOMER.CUSTID = ORDERS.CUSTID ;
+UNION ;
+SELECT CUSTOMER.NAME, 0 ;
+  FROM CUSTOMER ;
+  WHERE CUSTOMER.CUSTID NOT IN ;
+    (SELECT CUSTID FROM ORDERS) ;
+  INTO CURSOR RESULTS
+```
+
+Sawyer's 1996 article calls this kind of workaround "yuck!" and credits Jerry
+Ela's 1992 FoxTalk article for working it out
+([Sawyer](https://techshelps.github.io/MSDN/PERIOD96/D1/FT1096.htm)).
+
+### UNION had rules
+
+For FoxPro 2.x, Microsoft listed these rules for `UNION`
+([Q119901, How to Use the UNION Clause in a FoxPro SELECT Statement](https://jeffpar.github.io/kbarchive/kb/119/Q119901)):
+
+- the `SELECT` statements joined by `UNION` must have identical structures;
+- an `ORDER BY` or `INTO` clause goes in the last `SELECT`;
+- `UNION ALL` keeps duplicate rows that `UNION` would remove;
+- there is no limit on the number of `UNION`s, but the whole statement is
+  limited to 2,048 characters.
+
+### INTO CURSOR was read-only
+
+A `SELECT ... INTO CURSOR` produced a cursor that could not be changed. The
+Knowledge Base gave two ways around it: write the result to a real table with
+`INTO TABLE` / `INTO DBF` and delete it later, or build a cursor from the
+table's structure and copy the rows into it
+([Q95294, Creating Modifiable Cursor in FoxPro with SQL SELECT](https://jeffpar.github.io/kbarchive/kb/095/Q95294)).
+That article applies to FoxPro 2.0 through 2.5a and to Visual FoxPro 3.0
+through 6.0. Visual FoxPro 7 added the `READWRITE` keyword, which makes the
+cursor modifiable in one statement
+([Hennig](https://www.doughennig.com/Papers/Pub/NewLanguageVFP7.pdf);
+[Microsoft, SELECT - SQL Command](https://msdn.microsoft.com/en-US/library/h09t6a82(v=vs.71))).
+
+## Rushmore
+
+Fox Software introduced Rushmore with FoxPro 2.0 and called it a
+"patent-pending" access and filtering optimization. It applied automatically
+to FoxPro commands with a filter condition wherever indexes existed, and it
+was also used with the new SQL `SELECT`. Fox's own example: a `COUNT` over a
+140 MB, 1.6-million-record file took 186.5 seconds without Rushmore and 0.126
+seconds with it. That is the vendor's figure, not an independent measurement
+([Fox Software, FoxPro 2.0](https://landley.net/history/mirror/collate/foxpro/pres_rel_foxpro20.htm)).
+
+Microsoft's later Visual FoxPro 9 documentation describes the rules in more
+detail. Those are VFP 9 rules, so they should not be read as a specification
+of the 1991 version
+([Microsoft, Using Rushmore Query Optimization](https://learn.microsoft.com/en-us/previous-versions/1f5d2sa3(v=vs.90))):
+
+- a basic optimizable expression compares an indexed expression with a value,
+  using operators such as `=`, `<`, `>=` and `<>`, or `BETWEEN()`, `INLIST()`
+  and `ISNULL()`, where the indexed expression must match the index key
+  exactly;
+- optimizable terms combine through `AND`, `OR` and `NOT` into fully or
+  partly optimizable conditions;
+- filtered and `UNIQUE` indexes are not used;
+- for queries across several tables, the SQL engine makes its own
+  optimization decisions and may even build temporary indexes.
+
+## x64base today, side by side
+
+The x64base column was checked against the engine's `development` branch on
+2026-12-18 (commit `c669522cf`). The index-use details come from the
+engine's own SQLsel internals chapter (DEV-42) and from a source reading of
+SQLsel's access paths done on 2026-12-16.
+
+| | FoxPro 2.x | x64base |
+|---|---|---|
+| How you type a query | `SELECT`, part of the main language | `SQLSEL ...`, or a bare `SELECT` after `SET MODE SQL` |
+| Navigational joins | `SET RELATION` | `SET RELATION` (supported), plus RelTalk `REL JOIN` / `REL ENUM` |
+| SQL joins | tables in `FROM`, condition in `WHERE`; inner only | comma joins, plus `INNER`, `LEFT`, `RIGHT`, `FULL` and `CROSS JOIN ... ON` ([details](/docs/engine/sqlsel-and-sql-conformance#what-it-does-and-does-not-do)) |
+| Outer joins | built by hand from `UNION` and `NOT IN` | `LEFT`, `RIGHT` and `FULL JOIN`; the missing side is shown as `<UNMATCHED>`, which satisfies `IS NULL` |
+| Where results go | `INTO CURSOR` (read-only), `INTO TABLE` / `DBF`, an array, a Browse window and other outputs | printed as text in the CLI, or returned row by row to an ODBC client. There is no `INTO` clause today |
+| Effect on open tables | not covered by the sources above | none: a SQLsel `SELECT` leaves the record pointer, `SET FILTER` and relation state as it found them |
+| Index use | Rushmore on filtered commands and on SQL `SELECT` | SQLsel picks a tag on the field itself for `AND` terms in `WHERE` and for reading join sources by key. A two-table join probe and `ORDER BY ... LIMIT` use an index only when the active tag already fits. `OR` and `NOT` still scan. The xBase `FOR` commands and `SET FILTER` do not use an index yet |
+| Planning | not publicly documented for 2.x | rule-based: fixed thresholds, no statistics, no cost model, and every statement reports the access path it took |
+
+A Rushmore-style index-assisted selection for the xBase `FOR` commands has been
+scoped for x64base, crediting the Fox Software technique, but it is not built
+yet. Until it is, a `FOR` clause in x64base reads every row.
+
+## Three questions for any query engine
+
+Comparing keyword lists only goes so far. Three questions get closer to how an
+engine actually works:
+
+1. **Parsing.** How does it recognize the statement? SQLsel has no separate
+   SQL lexer or parser. It finds clauses by keyword position and hands the
+   predicates and expressions to the same expression engine the xBase
+   commands use.
+2. **Planning.** How does it choose indexes and join order? SQLsel follows
+   fixed rules. It uses hash joins, and for chains of three or more tables it
+   orders the joins greedily, using the real row counts once the sources are
+   read.
+3. **Execution.** Does it stream rows, materialize them, or drive the open
+   work areas? SQLsel reads records by number in blocks and never uses the
+   navigational verbs (`SEEK`, `SKIP`, `GOTO`). Its joins, grouping, sorting
+   and set operations are its own code, holding rows in memory.
+
+For FoxPro 2.x, the public sources above answer only the first part of the
+second question, so this page does not guess at the rest. A measured
+comparison of Rushmore-style index use against SQLsel's current paths is a
+natural next page.
+
+## How this page was made
+
+The page started from an outline that an outside AI assistant wrote at
+Derald's request. Claude checked each claim against the sources linked here
+and against the x64base engine tree, dropped what could not be sourced, and
+rewrote the rest. Thanks to the people whose work made the checking possible:
+Stephen A. Sawyer, Jerry Ela, Doug Hennig and Tamar E. Granor for their
+FoxPro writing; the keepers of the Microsoft Knowledge Base mirrors
+(jeffpar.github.io kbarchive, infania.net and the ftp.zx.net.nz archive); and
+the landley.net computing-history mirror, which preserves Fox Software's
+press releases and the FoxPro timeline.
+
+## Sources
+
+- [Fox Software press releases, FoxPro 2.0 (May 20, 1991), landley.net mirror](https://landley.net/history/mirror/collate/foxpro/pres_rel_foxpro20.htm)
+- [FoxPro timeline, landley.net mirror](https://landley.net/history/mirror/collate/foxpro/foxprotimeline.htm)
+- [Microsoft KB Q89181, Outer Join Syntax Example for SELECT-SQL Statement](https://infania.net/misc/kbarchive/kb/089/Q89181/index.html) ([dated copy](https://ftp.zx.net.nz/pub/archive/ftp.microsoft.com/MISC/KB/en-us/89/181.HTM))
+- [Microsoft KB Q95294, Creating Modifiable Cursor in FoxPro with SQL SELECT](https://jeffpar.github.io/kbarchive/kb/095/Q95294) ([dated copy](https://ftp.zx.net.nz/pub/archive/ftp.microsoft.com/MISC/KB/en-us/95/294.HTM))
+- [Microsoft KB Q119901, How to Use the UNION Clause in a FoxPro SELECT Statement](https://jeffpar.github.io/kbarchive/kb/119/Q119901)
+- [Stephen A. Sawyer, "OUTER JOINs in Visual FoxPro 5.0", FoxTalk, October 1996](https://techshelps.github.io/MSDN/PERIOD96/D1/FT1096.htm)
+- [Doug Hennig, New Language Features in Visual FoxPro 7.0](https://www.doughennig.com/Papers/Pub/NewLanguageVFP7.pdf)
+- [Tamar E. Granor, Neue Sprachelemente in Visual FoxPro 7, dFPUG](https://www.dfpug.com/loseblattsammlung/loseblatt/auflage/lose4/02_grunllagen/11_sprachelemente/neue_sprachelemente.htm)
+- [Microsoft, SELECT Command (Visual FoxPro)](https://learn.microsoft.com/en-us/previous-versions/visualstudio/foxpro/8z4hw341(v=vs.71))
+- [Microsoft, SELECT - SQL Command (Visual FoxPro)](https://msdn.microsoft.com/en-US/library/h09t6a82(v=vs.71))
+- [Microsoft, Using Rushmore Query Optimization to Speed Data Access (Visual FoxPro 9)](https://learn.microsoft.com/en-us/previous-versions/1f5d2sa3(v=vs.90))
+
+x64base facts: the engine tree at `development` commit `c669522cf`
+(`src/cli/cmd_set_relation.cpp`, `src/cli/sqlsel_statement.cpp`,
+`docs/manuals/user/sqlsel.md`, `docs/manuals/developer/dev/dev-42-sqlsel-internals.md`).
+
+## Names
+
+FoxPro, Visual FoxPro, FoxBASE, Rushmore, dBASE and Microsoft are trademarks
+of their respective owners. x64base is not affiliated with, sponsored by or
+endorsed by any of them. The names are used here only to describe history and
+compatibility; see [Legal, Warranty and Trademarks](/about/legal).
