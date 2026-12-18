@@ -1,0 +1,59 @@
+; ============================================================
+; DESCRIBE DATABASE -- METADATA VIEWER M1 (2026-12-17 PT, DQ-0091)
+;
+; WHY THIS EXISTS. The metadata the viewer shows was harvested by a website
+; build step (labtalk/registries/schema_catalog_v1.json) that reads DBF headers
+; in Python; the engine itself could answer only for one open table. DESCRIBE
+; DATABASE <dir> is the engine's answer for a whole database: per table the
+; describe_v1 field objects, plus index containers and tags (each matched to
+; its field, x64 descriptor tokens included), the LMDB env behind a CDX,
+; relations from the table's DDL sidecar, the primary key and rule bindings.
+; Design + owner rulings V-a..V-m:
+;   docs/maintenance/lanes/self_describing_objects/METADATA_VIEWER_SCOPING_V1.md
+;
+; WHAT IS ASSERTED (DescribeDatabaseV1):
+;   DDB-T1  Cascade bundle, TEXT: header + summary exact; the Warehouses CDX
+;           tags WAREHOUSE_ / WAREHOUS~1 / MANAGER_ID listed; the Employees ->
+;           Warehouses relation; no tag left without its field.
+;   DDB-T2  Cascade bundle, JSON, parsed: object + summary, Warehouses tags
+;           resolve to Warehouse_ID / Warehouse_Code / Manager_ID, the env is
+;           reported as present-or-not (never opened), relation source is the
+;           meta/ DDL sidecar, primary key Warehouse_ID, 399 field objects.
+;   DDB-T3  MCC x64 folder with the INDEXES slot at indexes/x64: STUDENTS'
+;           container found through the slot, its six tags, its five rules.
+;   DDB-T4  five refusals, exact.
+;
+; NOT CLAIMED: read-only-ness (nothing in the tree changes; proven by the
+; Grimwood check's before/after hash, not by this spec); stored captions
+; (Grimwood's Cascade has a display catalog the clean tree does not); LMDB env
+; presence (machine-dependent); x32/CNX (measured by hand, not graded).
+; Read-only over shipped fixtures; creates nothing; mints no catalog row.
+; ============================================================
+SET ECHO OFF
+STOP_ON_ERROR OFF
+
+FORMULA "DESCRIBE-DATABASE-REGRESSION-BEGIN"
+
+FORMULA "DDB-T1-BEGIN"
+DESCRIBE DATABASE systems/cascade_erp
+FORMULA "DDB-T1-END"
+
+FORMULA "DDB-T2-BEGIN"
+DESCRIBE DATABASE systems/cascade_erp AS JSON
+FORMULA "DDB-T2-END"
+
+SET PATH INDEXES indexes/x64
+FORMULA "DDB-T3-BEGIN"
+DESCRIBE DATABASE dbf/x64
+FORMULA "DDB-T3-END"
+SET PATH INDEXES indexes
+
+FORMULA "DDB-T4-BEGIN"
+DESCRIBE DATABASE
+DESCRIBE DATABASE no_such_folder
+DESCRIBE DATABASE scripts
+DESCRIBE DATABASE systems/cascade_erp FIT 80x25
+DESCRIBE DATABASE systems/cascade_erp AS TABLE x.dbf
+FORMULA "DDB-T4-END"
+
+FORMULA "DESCRIBE-DATABASE-REGRESSION-END"

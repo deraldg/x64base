@@ -265,6 +265,7 @@ enum class RegressionValidator {
     DescribeV1,          // 2026-12-14 self-describing objects D1: DESCRIBE
     DescribeStoredV1,    // 2026-12-14 self-describing objects D2: stored display properties
     DescribeFitV1,       // 2026-12-15 self-describing objects D3a: DESCRIBE FIT
+    DescribeDatabaseV1,  // 2026-12-17 metadata viewer M1: DESCRIBE DATABASE
     TransformPictureV1,  // 2026-12-14 self-describing objects U2: TRANSFORM pictures
     FieldReportsV1,      // 2026-12-14 self-describing objects U1: field-list report goldens
     AgentMermaidV1,      // 2026-12-15 AIF-204 agent objects A1: AGENT, DESCRIBE AGENT, MERMAID
@@ -440,7 +441,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 184> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 185> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -1667,6 +1668,15 @@ constexpr std::array<RegressionSpec, 184> kRegressionSpecs{{
         false,
         RegressionValidator::DescribeFitV1,
         true    // DESCRIBE lines are cli::cmdout; DDL is std::cout
+    },
+    {
+        "DESCRIBE_DATABASE",
+        "describe_database_regression.dts",
+        "DESCRIBE DATABASE, METADATA VIEWER PHASE M1 (2026-12-17 PT, DQ-0091; owner rulings V-a..V-m approved 2026-12-17, owner go on M1 the same evening). The metadata a viewer shows was harvested by a website build step that reads DBF headers in Python (labtalk/registries/schema_catalog_v1.json); the engine could answer only for one open table. DESCRIBE DATABASE <dir> [AS JSON] answers for a whole database folder or bundle: per table the describe_v1 field objects, index containers and tags each matched to its field (x64 descriptor tokens via plan_x64_unique_fallback), the LMDB env behind a CDX reported present-or-not (never opened), relations from the table's DDL sidecar, the primary key and rule bindings; read-only (tag directories read through the generated cdx/cnx disk readers on an ifstream, never cdxfile::open or IndexManager). DescribeDatabaseV1 grades: Cascade bundle TEXT header and summary exact, the Warehouses tags and the Employees -> Warehouses relation, no tag without a field (DDB-T1); the Cascade JSON parsed: object, summary, Warehouses tag fields, env flag boolean, relation source meta/CASCADE_Warehouses.ddl.json, primary key, 399 field objects (DDB-T2); MCC x64 with INDEXES at indexes/x64: STUDENTS container found through the slot, its six tags and five rules (DDB-T3); five refusals exact (DDB-T4). NOT CLAIMED: read-only-ness (Grimwood check hashes the bundle before and after); stored captions; LMDB env presence; x32/CNX. Read-only over shipped fixtures. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::DescribeDatabaseV1,
+        true    // DESCRIBE lines are cli::cmdout
     },
     {
         "DDL_PRIMARY_KEY",
@@ -10377,6 +10387,121 @@ bool validate_describe_stored(const std::string& transcript)
 }
 
 // 2026-12-15 self-describing objects phase D3a: DESCRIBE FIT <cols>x<rows>.
+bool validate_describe_database(const std::string& transcript)
+{
+    const char* label = "DESCRIBE_DATABASE";
+    auto block = [&](const char* id, std::vector<std::string>& out) {
+        std::string error;
+        if (!transcript_block(transcript, std::string(id) + "-BEGIN", std::string(id) + "-END", out, error)) {
+            std::cout << label << ": FAIL -- " << error << "\n";
+            return false;
+        }
+        return true;
+    };
+    auto fail = [&](const std::string& why) {
+        std::cout << label << ": FAIL -- " << why << "\n";
+        return false;
+    };
+    auto has_line = [](const std::vector<std::string>& v, const std::string& w) {
+        return std::find(v.begin(), v.end(), w) != v.end();
+    };
+    auto has_prefix = [](const std::vector<std::string>& v, const std::string& w) {
+        for (const auto& l : v) if (l.rfind(w, 0) == 0) return true;
+        return false;
+    };
+
+    // DDB-T1: Cascade, TEXT.
+    {
+        std::vector<std::string> t1;
+        if (!block("DDB-T1", t1)) return false;
+        if (t1.size() < 2) return fail("DDB-T1 has fewer than 2 lines");
+        const std::string h = "DESCRIBE DATABASE systems/cascade_erp  (describe_v1, bundle, tables in dbf)";
+        const std::string sm = "tables: 43  fields: 399  with primary key: 34  with indexes: 34  with relations: 30  skipped: 0";
+        if (t1[0] != h) return fail("DDB-T1 line 1 mismatch\n  expected: " + h + "\n  actual  : " + t1[0]);
+        if (t1[1] != sm) return fail("DDB-T1 line 2 mismatch\n  expected: " + sm + "\n  actual  : " + t1[1]);
+        if (!has_prefix(t1, "index CDX indexes/CASCADE_Warehouses.cdx: WAREHOUSE_ WAREHOUS~1 MANAGER_ID"))
+            return fail("DDB-T1 has no Warehouses index line with tags WAREHOUSE_ WAREHOUS~1 MANAGER_ID");
+        if (!has_line(t1, "relation Employees -> Warehouses on Manager_ID=Employee_ID"))
+            return fail("DDB-T1 has no relation Employees -> Warehouses");
+        for (const auto& l : t1)
+            if (l.find("(no field)") != std::string::npos) return fail("DDB-T1 tag without its field: " + l);
+    }
+
+    // DDB-T2: Cascade, JSON.
+    {
+        std::vector<std::string> t2;
+        if (!block("DDB-T2", t2)) return false;
+        std::string text;
+        for (const auto& l : t2) text += l + "\n";
+        nlohmann::ordered_json doc;
+        try {
+            doc = nlohmann::ordered_json::parse(text);
+        } catch (const std::exception& e) {
+            return fail(std::string("DDB-T2 is not JSON: ") + e.what());
+        }
+        try {
+            const auto want_obj = nlohmann::ordered_json::parse(
+                R"({"kind":"database","path":"systems/cascade_erp","layout":"bundle","dbf_dir":"dbf"})");
+            const auto want_sum = nlohmann::ordered_json::parse(
+                R"({"tables":43,"fields":399,"with_primary_key":34,"with_indexes":34,"with_relations":30,"skipped":0})");
+            if (doc.at("describe") != "describe_v1") return fail("DDB-T2 describe is not describe_v1");
+            if (doc.at("object") != want_obj) return fail("DDB-T2 object mismatch: " + doc.at("object").dump());
+            if (doc.at("summary") != want_sum) return fail("DDB-T2 summary mismatch: " + doc.at("summary").dump());
+            std::size_t nfields = 0;
+            bool saw = false;
+            for (const auto& t : doc.at("tables")) {
+                nfields += t.at("fields").size();
+                if (t.at("name") != "CASCADE_Warehouses") continue;
+                saw = true;
+                if (t.at("primary_key") != nlohmann::ordered_json::array({"Warehouse_ID"}))
+                    return fail("DDB-T2 Warehouses primary_key: " + t.at("primary_key").dump());
+                const auto& ix = t.at("indexes");
+                if (ix.size() != 1) return fail("DDB-T2 Warehouses expected 1 index container");
+                std::vector<std::string> tagf;
+                for (const auto& tg : ix[0].at("tags")) tagf.push_back(tg.at("field").get<std::string>());
+                if (tagf != std::vector<std::string>{"Warehouse_ID", "Warehouse_Code", "Manager_ID"})
+                    return fail("DDB-T2 Warehouses tag fields: " + ix[0].at("tags").dump());
+                if (!ix[0].at("lmdb_env").at("present").is_boolean())
+                    return fail("DDB-T2 lmdb_env.present is not a boolean");
+                const auto& rel = t.at("relations");
+                if (rel.at("source") != "meta/CASCADE_Warehouses.ddl.json" || rel.at("items").size() != 1)
+                    return fail("DDB-T2 Warehouses relations: " + rel.dump());
+            }
+            if (!saw) return fail("DDB-T2 has no CASCADE_Warehouses table");
+            if (nfields != 399) return fail("DDB-T2 field objects " + std::to_string(nfields) + ", expected 399");
+        } catch (const std::exception& e) {
+            return fail(std::string("DDB-T2 shape: ") + e.what());
+        }
+    }
+
+    // DDB-T3: MCC x64 through the INDEXES slot. Totals not graded (a
+    // working tree may hold extra tables).
+    {
+        std::vector<std::string> t3;
+        if (!block("DDB-T3", t3)) return false;
+        if (!has_line(t3, "STUDENTS  x64  records 200  fields 10"))
+            return fail("DDB-T3 has no line 'STUDENTS  x64  records 200  fields 10'");
+        if (!has_prefix(t3, "index CDX INDEXES/STUDENTS.cdx: SID MAJOR LNAME FNAME DOB GPA"))
+            return fail("DDB-T3 has no STUDENTS index line through the INDEXES slot");
+        for (const char* r : {"rule EMAIL -> EMAIL_ADDR", "rule GENDER -> GENDER_CODE", "rule GPA -> GPA_4_0",
+                              "rule MAJOR -> MAJOR_CODE", "rule SID -> POSITIVE_ID"}) {
+            if (!has_line(t3, r)) return fail(std::string("DDB-T3 has no line '") + r + "'");
+        }
+    }
+
+    static constexpr std::array<const char*, 5> kT4 = {{
+        "DESCRIBE: DATABASE needs one folder: DESCRIBE DATABASE <dir> [AS JSON]. A folder name with spaces is not supported yet.",
+        "DESCRIBE: no folder 'no_such_folder'.",
+        "DESCRIBE: no .dbf tables in 'scripts'.",
+        "DESCRIBE: FIT is for one table; DESCRIBE DATABASE lists every table.",
+        "DESCRIBE: AS TABLE is for one table's fields; use DESCRIBE DATABASE <dir> AS JSON."
+    }};
+    if (!require_exact_transcript_block(transcript, label, "DDB-T4", kT4)) return false;
+
+    std::cout << label << ": PASS -- Cascade TEXT + JSON, MCC x64 through INDEXES, 5 refusals\n";
+    return true;
+}
+
 bool validate_describe_fit(const std::string& transcript)
 {
     static constexpr std::array<const char*, 17> kDescribe = {{
@@ -11227,6 +11352,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_ddl_primary_key(transcript);
         case RegressionValidator::DescribeFitV1:
             return validate_describe_fit(transcript);
+        case RegressionValidator::DescribeDatabaseV1:
+            return validate_describe_database(transcript);
         case RegressionValidator::TransformPictureV1:
             return validate_transform_picture(transcript);
         case RegressionValidator::FieldReportsV1:
