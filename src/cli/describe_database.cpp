@@ -108,7 +108,7 @@ std::string where(const fs::path& root, const fs::path& p, const char* slot_labe
     const fs::path r = fs::weakly_canonical(root, ec);
     const fs::path q = fs::weakly_canonical(p, ec);
     const fs::path rel = q.lexically_relative(r);
-    if (!rel.empty() && rel.native().rfind("..", 0) != 0) return rel.generic_string();
+    if (!rel.empty() && rel.generic_string().rfind("..", 0) != 0) return rel.generic_string();
     return std::string(slot_label) + "/" + p.filename().string();
 }
 
