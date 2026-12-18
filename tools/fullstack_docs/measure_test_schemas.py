@@ -43,6 +43,19 @@ every card can drill down to a detail page. Two kinds of family:
              is which table. Owner ruling 2026-12-16: "all catalogs but security" --
              the identity group is REFUSED here, whatever the yaml says.
 Nothing about a table is typed: names, fields and counts come from the files.
+
+THE ENGINE AS THE SOURCE (metadata viewer M2a, DQ-0092, 2026-12-17 PT). With
+--engine <dottalkpp exe>, per-table detail for x64/DBF tables comes from the
+engine itself: one `DESCRIBE DATABASE <dir> AS JSON` per folder, run as a
+dottalkpp script with the data root as the working folder (read-only). The
+engine adds what a header cannot say: CDX tags and the field each one is on,
+the LMDB environment, the primary key and DDL relations. The house reader
+tools/fullstack_docs/dbfread.py stays as the independent CROSS-CHECK (owner
+2026-12-17 PT: "keep it"): every engine table is compared with its header
+(field names, types, widths, decimals, row count) and any difference is
+printed and stored on the table as `cross_check`; --check fails on one.
+Without --engine the old header-only detail is written, byte for byte as
+before. Zip and SQLite families never use the engine.
 """
 from __future__ import annotations
 
@@ -50,6 +63,7 @@ import argparse
 import json
 import sqlite3
 import struct
+import subprocess
 import sys
 import zipfile
 from pathlib import Path
@@ -144,6 +158,86 @@ def dbf_detail(path: Path, name: str | None = None) -> dict:
     return row
 
 
+class Engine:
+    """DESCRIBE DATABASE through the engine, one run per folder, cached."""
+
+    def __init__(self, exe: Path, data: Path):
+        self.exe, self.data = exe, data
+        self.cache: dict[str, dict] = {}
+        self.differences: list[str] = []
+
+    def database(self, rel_dir: str) -> dict:
+        key = rel_dir.replace("\\", "/").strip("/")
+        if key not in self.cache:
+            with tempfile.TemporaryDirectory() as tmp:
+                script = Path(tmp) / "describe_database.dts"
+                script.write_text(f"DESCRIBE DATABASE {key} AS JSON\n", encoding="ascii")
+                r = subprocess.run([str(self.exe), "--script", str(script)], cwd=str(self.data),
+                                   capture_output=True, text=True, encoding="utf-8", errors="replace",
+                                   timeout=600)
+            out = r.stdout
+            at = out.find('{"describe"')
+            if at < 0:
+                at = out.find("{\n")
+            if at < 0:
+                raise ValueError(f"engine: DESCRIBE DATABASE {key} printed no JSON (exit {r.returncode})")
+            doc, _ = json.JSONDecoder().raw_decode(out[at:])
+            self.cache[key] = {str(t.get("name", "")).upper(): t for t in doc.get("tables") or []}
+        return self.cache[key]
+
+    def detail(self, path: Path, name: str | None = None) -> dict:
+        """One table's detail from the engine, cross-checked against its header."""
+        rel = path.parent.resolve().relative_to(self.data.resolve()).as_posix()
+        t = self.database(rel).get(path.stem.upper())
+        head = dbf_detail(path, name)
+        if t is None:
+            head["detail_source"] = "dbfread"
+            head["note"] = "DESCRIBE DATABASE did not list this table; header detail shown"
+            self.differences.append(f"{rel}/{path.name}: not listed by DESCRIBE DATABASE")
+            return head
+        idx = []
+        for ix in t.get("indexes") or []:
+            env = ix.get("lmdb_env") or {}
+            for tag in ix.get("tags") or []:
+                idx.append({"name": str(tag.get("name", "")), "on": str(tag.get("field") or ""),
+                            "unique": bool(tag.get("unique")), "container": str(ix.get("container", "")),
+                            "format": str(ix.get("format", "")), "lmdb": bool(env.get("present"))})
+        rel_items = (t.get("relations") or {}).get("items") or []
+        row = {"name": name or path.stem, "rows": int(t.get("records") or 0),
+               "fields": [[str(f.get("name", "")), str(f.get("type", "")), int(f.get("length") or 0),
+                           int(f.get("decimals") or 0)] for f in t.get("fields") or []],
+               "indexes": idx,
+               "relations": [{"parent": str(r.get("parent", r.get("parent_table", ""))),
+                              "child": str(r.get("child", r.get("child_table", ""))),
+                              "on": r.get("on") or []} for r in rel_items if isinstance(r, dict)],
+               "detail_source": "engine"}
+        if t.get("flavor"):
+            row["flavor"] = str(t["flavor"])
+        if t.get("primary_key"):
+            row["primary_key"] = list(t["primary_key"])
+        diffs = []
+        if head.get("fields_error"):
+            diffs.append(f"header unreadable by dbfread.py: {head['fields_error']}")
+        elif [[f[0].upper()] + f[1:] for f in head["fields"]] != [[f[0].upper()] + f[1:] for f in row["fields"]]:
+            diffs.append(f"fields differ: header {head['fields']} engine {row['fields']}")
+        if head["rows"] != row["rows"]:
+            diffs.append(f"rows differ: header {head['rows']} engine {row['rows']}")
+        if diffs:
+            row["cross_check"] = diffs
+            self.differences += [f"{rel}/{path.name}: {d[:200]}" for d in diffs]
+        return row
+
+
+ENGINE: Engine | None = None
+
+
+def table_detail(path: Path, name: str | None = None) -> dict:
+    """Engine detail when --engine was given, else the header alone."""
+    if ENGINE is not None:
+        return ENGINE.detail(path, name)
+    return dbf_detail(path, name)          # byte-identical to the header-only catalog before M2a
+
+
 def ddl_tables(d: Path) -> dict[str, dict]:
     """TABLE (upper) -> {fields, indexes, relations} from DDL schema_json_v1 files."""
     out: dict[str, dict] = {}
@@ -209,9 +303,9 @@ def schema_tables(spec: dict, data: Path) -> list[dict]:
     tables: list[dict] = []
     if "dbf_dir" in spec:
         d = data / spec["dbf_dir"]
-        tables = [dbf_detail(f) for f in sorted(d.iterdir()) if f.suffix.lower() == ".dbf"]
+        tables = [table_detail(f) for f in sorted(d.iterdir()) if f.suffix.lower() == ".dbf"]
     if "dbf_file" in spec:
-        tables = [dbf_detail(data / spec["dbf_file"])]
+        tables = [table_detail(data / spec["dbf_file"])]
     if "sqlite" in spec:
         tables = sqlite_detail(data / spec["sqlite"])
     if "zip_dbf" in spec:
@@ -219,7 +313,10 @@ def schema_tables(spec: dict, data: Path) -> list[dict]:
             for n in sorted(x for x in z.namelist() if x.lower().endswith(".dbf")):
                 p = Path(tmp) / Path(n).name
                 p.write_bytes(z.read(n))
-                tables.append(dbf_detail(p))
+                row = dbf_detail(p)
+                if ENGINE is not None:
+                    row["detail_source"] = "dbfread"      # the engine cannot read inside a zip
+                tables.append(row)
     ddl_dir = spec.get("ddl_dir") or spec.get("repo_ddl_glob")
     if ddl_dir:
         base = ROOT if (spec.get("repo_ddl_glob") and not spec.get("ddl_dir")) or str(ddl_dir).startswith(
@@ -252,7 +349,7 @@ def catalog_family(c: dict, register: list[dict], root: Path,
     for r in rows:
         t = r["TABLE"].upper()
         if t in disk:
-            row = dbf_detail(disk[t], r["TABLE"])
+            row = table_detail(disk[t], r["TABLE"])
             row["where"] = disk[t].relative_to(root).as_posix()
             total += row["rows"]
         else:
@@ -357,12 +454,24 @@ def main(argv=None) -> int:
     mode = ap.add_mutually_exclusive_group(required=True)
     mode.add_argument("--write", action="store_true")
     mode.add_argument("--check", action="store_true")
+    ap.add_argument("--out-dir", help="with --write: write the two JSON files here instead of "
+                    "labtalk/registries (a dry run that leaves the tree clean)")
+    ap.add_argument("--engine", help="dottalkpp executable: per-table detail from DESCRIBE DATABASE, "
+                    "cross-checked by dbfread.py (without it, header detail only)")
     a = ap.parse_args(argv)
     data = Path(a.data_root)
+    global ENGINE
+    if a.engine:
+        exe = Path(a.engine)
+        if not exe.is_file():
+            print(f"test-schemas: --engine {exe} is not a file", file=sys.stderr)
+            return 2
+        ENGINE = Engine(exe.resolve(), data)
     try:
         doc = build(data)
         cat = build_catalog(data)
-    except (OSError, KeyError, ValueError, yaml.YAMLError, sqlite3.Error, zipfile.BadZipFile) as e:
+    except (OSError, KeyError, ValueError, yaml.YAMLError, sqlite3.Error, zipfile.BadZipFile,
+            subprocess.SubprocessError) as e:
         print(f"test-schemas: cannot measure: {e}", file=sys.stderr)
         return 2
     text = json.dumps(doc, indent=2) + "\n"
@@ -371,11 +480,21 @@ def main(argv=None) -> int:
         m = s["measured"]
         print(f"  {s['id']:24s} tables={m.get('tables', '-')}"
               f"{' views=' + str(m['views']) if 'views' in m else ''} rows={m.get('rows', '-')}")
+    if ENGINE is not None:
+        n_eng = sum(1 for f in cat["families"] for t in f["tables"] if t.get("detail_source") == "engine")
+        print(f"test-schemas: engine detail for {n_eng} tables from {len(ENGINE.cache)} DESCRIBE DATABASE runs; "
+              f"cross-check differences: {len(ENGINE.differences)}")
+        for d in ENGINE.differences:
+            print(f"  CROSS-CHECK {d}")
     if a.write:
-        OUT.write_text(text, encoding="utf-8", newline="\n")
-        CATALOG_OUT.write_text(cat_text, encoding="utf-8", newline="\n")
-        print(f"test-schemas: wrote {OUT.relative_to(ROOT).as_posix()} ({len(doc['schemas'])} schemas)")
-        print(f"test-schemas: wrote {CATALOG_OUT.relative_to(ROOT).as_posix()} ({len(cat['families'])} families, "
+        out, cat_out = OUT, CATALOG_OUT
+        if a.out_dir:
+            Path(a.out_dir).mkdir(parents=True, exist_ok=True)
+            out, cat_out = Path(a.out_dir) / OUT.name, Path(a.out_dir) / CATALOG_OUT.name
+        out.write_text(text, encoding="utf-8", newline="\n")
+        cat_out.write_text(cat_text, encoding="utf-8", newline="\n")
+        print(f"test-schemas: wrote {out.as_posix()} ({len(doc['schemas'])} schemas)")
+        print(f"test-schemas: wrote {cat_out.as_posix()} ({len(cat['families'])} families, "
               f"{sum(len(f['tables']) for f in cat['families'])} tables)")
         return 0
     old = OUT.read_text(encoding="utf-8") if OUT.is_file() else ""
@@ -383,6 +502,9 @@ def main(argv=None) -> int:
     if old != text or old_cat != cat_text:
         which = [n for n, a, b in ((OUT.name, old, text), (CATALOG_OUT.name, old_cat, cat_text)) if a != b]
         print(f"test-schemas: DRIFT -- {', '.join(which)} differ(s) from a fresh measurement")
+        return 1
+    if ENGINE is not None and ENGINE.differences:
+        print("test-schemas: CROSS-CHECK -- the engine and dbfread.py disagree (listed above)")
         return 1
     print("test-schemas: IN SYNC")
     return 0

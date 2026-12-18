@@ -80,6 +80,8 @@ class Field:
     displacement: int = 0      # bytes 12-15 of the descriptor, as DECLARED
     offset: int = 0            # what this reader computed by accumulation
     nullable: bool = False     # declared NULL (AIF-169): a NULL cell reads as None
+    decimals: int = 0          # byte 17 of the descriptor (N, F, Y, B); added 2026-12-17 PT,
+                               # found by the M2a engine cross-check: every decimals read 0 before
 
 
 @dataclass(frozen=True)
@@ -206,6 +208,7 @@ def read(path: str | Path, *, include_deleted: bool = False) -> Table:
             chr(b[off + 11]),
             b[off + 16],
             struct.unpack_from("<I", b, off + 12)[0],
+            b[off + 17],
         ))
         desc_flags.append(b[off + 18])   # VFP field flags: 0x01 system, 0x02 nullable
         off += 32
@@ -302,23 +305,24 @@ def read(path: str | Path, *, include_deleted: bool = False) -> Table:
         for i, (name, width, fflags) in enumerate(x64m):
             ftype = classic[i][1] if i < len(classic) else "C"
             w = width if width is not None else (classic[i][2] if i < len(classic) else 0)
-            real.append(Field(name, ftype, w, run, run, nullable=bool(fflags & 0x0002)))
+            dec = classic[i][4] if i < len(classic) else 0
+            real.append(Field(name, ftype, w, run, run, nullable=bool(fflags & 0x0002), decimals=dec))
             run += w
         phantoms = len(raw_desc) - len(x64m)
     elif any(d[3] for d in raw_desc):
         run = 1
-        for (name, ftype, width, disp), dflags in zip(raw_desc, desc_flags):
+        for (name, ftype, width, disp, dec), dflags in zip(raw_desc, desc_flags):
             if disp == run:
                 real.append(Field(name, ftype, width, disp, run,
-                                  nullable=bool(dflags & 0x02) and not dflags & 0x01))
+                                  nullable=bool(dflags & 0x02) and not dflags & 0x01, decimals=dec))
                 run += width
             else:
                 phantoms += 1
     else:
         run = 1
-        for name, ftype, width, disp in raw_desc:
+        for name, ftype, width, disp, dec in raw_desc:
             if name[:1].isascii() and name[:1].isalpha():
-                real.append(Field(name, ftype, width, disp, run))
+                real.append(Field(name, ftype, width, disp, run, decimals=dec))
                 run += width
             else:
                 phantoms += 1
