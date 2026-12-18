@@ -398,7 +398,7 @@ Use the repo-local source map before searching broadly:
 | C++ runtime and command shell | `src/cli`, `src/xbase`, `src/xindex`, `src/memo`, `src/cnx`, `include` |
 | Build and dependency metadata | `CMakeLists.txt`, `CMakePresets.json`, `vcpkg.json`, `vcpkg-wsl.json`, `cmake` |
 | Python bindings and bridge work | `bindings/pydottalk`, `src/bindings`, `python_misc`, `py`, `run-pydottalk.ps1` |
-| GUI/TUI/workbench lanes | `src/gui`, `src/tv`, `docs/gui`, `run-wb.ps1`, `run-wb-next.ps1`, `tk.run.ps1` |
+| GUI/TUI/workbench lanes | `src/gui`, `src/tv`, `docs/gui`, `run-wb.ps1`, `tk.run.ps1` |
 | Runtime scripts and data | `dottalkpp/data`, `dottalkpp/data/scripts`, `dottalkpp/data/dbf` |
 | Documentation, contracts, governance | `docs`, `docs/contracts`, `docs/governance`, `docs/maintenance` |
 | AI Friendly and agent bootstrap | `docs/ai-friendly`, `docs/agents`, `AI_README.md` |

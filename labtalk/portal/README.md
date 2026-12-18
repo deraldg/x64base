@@ -178,8 +178,6 @@ Left out on purpose (`launcher_exclusions` in `portal.yaml`):
 | `launch-common.ps1` | shared functions dot-sourced by the other launchers, not run on its own |
 | `run-cli.ps1` | second CLI entry beside datarun.ps1 (launcher.cli) |
 | `wb.run.ps1` | alias for run-wb.ps1 (launcher.run_wx) |
-| `run-wb-next.ps1` | NEXT build of the frozen wx GUI; owner decides keep or retire |
-| `wb.next.run.ps1` | alias for run-wb-next.ps1 |
 | `AIFgen.ps1` | allocates an AIF number and needs arguments typed at the prompt |
 
 All paths are relative to the repository root. Aliases that only forward to

@@ -155,9 +155,7 @@ config/package/development.manifest
 run-pydottalk.ps1
 run-cli.ps1
 run-wb.ps1
-run-wb-next.ps1
 wb.run.ps1
-wb.next.run.ps1
 launch-common.ps1
 tk.run.ps1
 tk.run.sh
