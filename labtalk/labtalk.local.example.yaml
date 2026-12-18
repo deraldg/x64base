@@ -10,7 +10,9 @@ paths:
 
 tools:
   python: python
-  powershell: powershell.exe
+  # powershell: leave unset to use pwsh (PowerShell 7) when it is on PATH,
+  # falling back to powershell.exe. Set it only to force one, for example
+  # powershell: C:\Program Files\PowerShell\7\pwsh.exe
 
 lms:
   provider: moodle
