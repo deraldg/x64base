@@ -11,6 +11,7 @@
 // DotTalk++ RULE catalog resolver. Contract: rule_catalog.hpp.
 
 #include "cli/rule_catalog.hpp"
+#include "common/path_state.hpp"
 #include "xbase/ramfs.hpp"
 
 #include <algorithm>
@@ -505,6 +506,61 @@ std::vector<std::string> schemas_chain_for_dir(const std::string& dir)
     return schemas_chain_for_dir_uncached(dir);
 }
 
+// The data root, canonical, as the walk compares it. Measured 2026-12-17 PT
+// (Process Monitor on Grimwood): every write resolved its rules by probing
+// SCHEMAS and schemas in EVERY folder up to the drive root -- 48 file calls per
+// REPLACE and per SQLSEL UPDATE, through the user profile and into C:\. No
+// enclosing database lives above the data root (R-m nests databases INSIDE
+// it), and a stray C:\SCHEMAS should not be able to add rules to every table,
+// so the walk stops at the data root for a table under it. A table opened
+// from outside the data root walks as before. Cached per data-root string,
+// because weakly_canonical probes every component on each call.
+static fs::path data_root_bound()
+{
+    static std::mutex m;
+    static std::string raw_seen;
+    static fs::path canon;
+    const fs::path raw = dottalk::paths::get_slot(dottalk::paths::Slot::DATA);
+    std::lock_guard<std::mutex> lk(m);
+    if (raw.string() != raw_seen) {
+        raw_seen = raw.string();
+        canon.clear();
+        if (!raw.empty()) {
+            std::error_code ec;
+            canon = fs::weakly_canonical(raw, ec);
+            if (ec) canon = fs::absolute(raw, ec);
+            if (ec) canon = raw;
+        }
+    }
+    return canon;
+}
+
+// Is `p` the folder `root` or inside it? Both already canonical.
+static bool path_within(const fs::path& p, const fs::path& root)
+{
+    if (root.empty()) return false;
+    auto pi = p.begin();
+    for (auto ri = root.begin(); ri != root.end(); ++ri, ++pi) {
+        if (ri->empty()) continue;   // trailing separator
+        if (pi == p.end()) return false;
+#if defined(_WIN32)
+        if (up_copy(pi->string()) != up_copy(ri->string())) return false;
+#else
+        if (*pi != *ri) return false;
+#endif
+    }
+    return true;
+}
+
+static bool same_dir(const fs::path& a, const fs::path& b)
+{
+#if defined(_WIN32)
+    return up_copy(a.lexically_normal().string()) == up_copy(b.lexically_normal().string());
+#else
+    return a.lexically_normal() == b.lexically_normal();
+#endif
+}
+
 std::vector<std::string> schemas_chain_for_dir_uncached(const std::string& dir)
 {
     std::vector<std::string> chain;
@@ -519,9 +575,21 @@ std::vector<std::string> schemas_chain_for_dir_uncached(const std::string& dir)
     if (ec) p = fs::absolute(fs::path(dir), ec);
     if (ec) p = fs::path(dir);
 
+    // Bounded at the data root for a table under it (see data_root_bound).
+    const fs::path bound = sealed ? fs::path() : data_root_bound();
+    const bool bounded = !bound.empty() && path_within(p, bound);
+
+#if defined(_WIN32)
+    // One probe per level: Windows folder names are case-insensitive, so the
+    // two spellings name the same folder (the break below already assumed it).
+    static const char* const kSpellings[] = {"SCHEMAS"};
+#else
+    static const char* const kSpellings[] = {"SCHEMAS", "schemas"};
+#endif
+
     for (fs::path cur = p; !cur.empty(); cur = cur.parent_path()) {
         if (sealed && !virtual_path(cur / "x")) break;
-        for (const char* name : {"SCHEMAS", "schemas"}) {
+        for (const char* name : kSpellings) {
             const fs::path cand = cur / name;
             if (!dir_exists(cand)) continue;
             const std::string key = canonical_key(cand);
@@ -530,6 +598,7 @@ std::vector<std::string> schemas_chain_for_dir_uncached(const std::string& dir)
             chain.push_back(cand.string());
             break;   // one schemas folder per level; the two spellings are one on Windows
         }
+        if (bounded && same_dir(cur, bound)) break;
         if (cur == cur.parent_path()) break;
     }
     return chain;
