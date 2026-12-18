@@ -41,7 +41,9 @@
 #include <algorithm>
 #include <cctype>
 #include <cstdlib>
+#include <cstdint>
 #include <filesystem>
+#include <fstream>
 #include <functional>
 #include <iostream>
 #include <memory>
@@ -744,6 +746,11 @@ static xindex::IndexManager* hop_seek_manager(xbase::DbArea& child, int field1) 
     // 1. The child's own index, when its active tag is the join field.
     if (xindex::IndexManager* im = xindex::manager_if_attached(child)) {
         if (im->hasBackend() && im->isCdx() && im->activeTagMatchesField(field1)) return im;
+        // A CNX answers the same way through the same manager (2026-12-17 PT,
+        // thread "Measure per-command polling and logging overhead"), unless an
+        // edit left it stale -- the guard SEEK uses (cmd_seek.cpp, D2 A).
+        if (im->hasBackend() && im->isCnx() && im->activeTagMatchesField(field1) &&
+            im->backend() && !im->backend()->wasStale()) return im;
     }
     // 2. A private, read-only open -- only inside a hop scope.
     if (g_hop_scope <= 0) return nullptr;
@@ -788,10 +795,10 @@ static xindex::IndexManager* hop_seek_manager(xbase::DbArea& child, int field1) 
 
 // Collect the child's matching records (confirmed, not deleted) in record
 // order. Returns false when the index cannot answer: the caller scans.
-static bool hop_seek_matches(xbase::DbArea& child,
-                             const std::vector<std::pair<int, std::string>>& kv,
-                             bool first_only,
-                             std::vector<int>& out) {
+static bool cdx_hop_seek_matches(xbase::DbArea& child,
+                                 const std::vector<std::pair<int, std::string>>& kv,
+                                 bool first_only,
+                                 std::vector<int>& out) {
     out.clear();
     if (kv.empty()) return false;
     const std::string needle = textio::trim(kv.front().second);
@@ -877,9 +884,210 @@ static bool hop_seek_matches(xbase::DbArea& child,
 }
 #else
 static void release_hop_seekers() noexcept {}
-static bool hop_seek_matches(xbase::DbArea&, const std::vector<std::pair<int, std::string>>&,
-                             bool, std::vector<int>&) { return false; }
+static bool cdx_hop_seek_matches(xbase::DbArea&, const std::vector<std::pair<int, std::string>>&,
+                                 bool, std::vector<int>&) { return false; }
 #endif
+
+// ---------------------------------------------------------------------------
+// THE KEYED HOP OVER AN ATTACHED 2INX (2026-12-17 PT, owner "agreed to all",
+// thread "Measure per-command polling and logging overhead").
+//
+// The CDX hop above covers x64 tables. A classic DBF indexes into a .inx file
+// (INDEX ON <field> TAG <t>), and a child with an attached 2INX was still read
+// from record 1 on every parent move. Measured on Grimwood 2026-12-17: GO k on
+// a 1,000-row parent took 0.07 ms with no relation and 11.7 ms with SET
+// RELATION into a 1,000-row INX child; Linux cloud build, 5,000 GOs: 50 ms vs
+// 5.5 s. A 2INX is a sorted file of fixed-size (key, recno) entries written once
+// by INDEX ON and NOT maintained by later writes, so this answers only when the
+// file is provably current, and otherwise the scan answers exactly as before.
+//
+//   * which file: the child's ATTACHED order, when it is a 2INX whose stored
+//     expression token names the child's FIRST join field (name or #n).
+//   * current, or scan: the 2INX records the table's record count when it was
+//     built; it must equal the table's count now, and the .inx must be strictly
+//     newer than the .dbf. Any write to the table after INDEX ON (REPLACE, APPEND,
+//     DELETE, PACK) makes the .dbf newer and the scan answers.
+//   * which keys: the file is read once per (path, size, mtime) into two
+//     buckets -- the trimmed key upper-cased (a 2INX character key IS the value
+//     upper-cased and padded), and, for keys that read as numbers, the numeric
+//     value. values_match() compares two numeric literals as numbers and
+//     anything else as exact trimmed text, so a numeric needle looks in the
+//     number bucket and any other needle in the text bucket: every record the
+//     scan could land on is a candidate. Each candidate is then confirmed
+//     against ALL join fields with values_match() and skipped if deleted, in
+//     RECORD-NUMBER order, so the hop lands where the scan lands.
+//   * refused, scan answers: 1INX (variable keys), a key one byte longer than
+//     the field (a nullable field's NULL class byte), a blank needle, any read
+//     failure. A ruled-out file is remembered for its (size, mtime) so the
+//     check is not repeated on every hop.
+// ---------------------------------------------------------------------------
+struct InxHopCache {
+    std::string path;
+    std::uintmax_t size{0};
+    std::filesystem::file_time_type mtime{};
+    bool usable{false};
+    std::string expr;                  // stored expression token
+    std::uint32_t rec_count{0};        // the table's record count at build time
+    std::unordered_map<std::string, std::vector<std::uint32_t>> by_text;
+    std::unordered_map<double, std::vector<std::uint32_t>> by_number;
+};
+
+static std::vector<InxHopCache>& inx_hop_caches() {
+    static std::vector<InxHopCache> v;
+    return v;
+}
+
+static bool inx_rd_u16(std::istream& in, std::uint16_t& v) {
+    unsigned char b[2];
+    if (!in.read(reinterpret_cast<char*>(b), 2)) return false;
+    v = static_cast<std::uint16_t>(b[0] | (b[1] << 8));
+    return true;
+}
+
+static bool inx_rd_u32(std::istream& in, std::uint32_t& v) {
+    unsigned char b[4];
+    if (!in.read(reinterpret_cast<char*>(b), 4)) return false;
+    v = static_cast<std::uint32_t>(b[0]) | (static_cast<std::uint32_t>(b[1]) << 8) |
+        (static_cast<std::uint32_t>(b[2]) << 16) | (static_cast<std::uint32_t>(b[3]) << 24);
+    return true;
+}
+
+static void inx_load(InxHopCache& c, std::size_t field_len) {
+    c.usable = false;
+    std::ifstream in(c.path, std::ios::binary);
+    if (!in) return;
+    char magic[4]{};
+    if (!in.read(magic, 4) || std::string(magic, 4) != "2INX") return;
+    std::uint16_t ver = 0, keylen = 0, expr_len = 0;
+    std::uint32_t count = 0;
+    if (!inx_rd_u16(in, ver) || !inx_rd_u16(in, keylen) || !inx_rd_u16(in, expr_len)) return;
+    c.expr.assign(expr_len, '\0');
+    if (expr_len > 0 && !in.read(c.expr.data(), expr_len)) return;
+    if (!inx_rd_u32(in, count) || !inx_rd_u32(in, c.rec_count)) return;
+    if (keylen != field_len) return;           // NULL class byte, or not this field
+    // Every entry must be exactly keylen + 4 bytes. MEASURED 2026-12-17 PT: a
+    // 2INX over a NUMERIC field is written with the trimmed text ("1", "10")
+    // and not padded to keylen, so its entries are not fixed-size and its order
+    // is text order ("1" < "10" < "100" < "2"). Such a file is refused here and
+    // the scan answers; the writer is a separate finding (cmd_index.cpp
+    // write_2inx / index_utils.cpp normalize_key_for_format pad only 'C').
+    const std::uintmax_t expected =
+        4u + 2u + 2u + 2u + expr_len + 4u + 4u +
+        static_cast<std::uintmax_t>(count) * (static_cast<std::uintmax_t>(keylen) + 4u) +
+        (static_cast<std::uintmax_t>(c.rec_count) + 1u) * 4u;
+    if (expected != c.size) return;
+    std::string key(keylen, '\0');
+    for (std::uint32_t i = 0; i < count; ++i) {
+        std::uint32_t rn = 0;
+        if (keylen > 0 && !in.read(key.data(), keylen)) return;
+        if (!inx_rd_u32(in, rn)) return;
+        const std::string t = textio::trim(key);
+        c.by_text[up_copy(t)].push_back(rn);
+        if (is_numeric_literal(t)) {
+            try { c.by_number[std::stod(t)].push_back(rn); } catch (...) {}
+        }
+    }
+    c.usable = true;
+}
+
+static const InxHopCache* inx_hop_cache_for(xbase::DbArea& child, int field1) {
+    if (!orderstate::isInx(child)) return nullptr;
+    const std::string path = orderstate::orderName(child);
+    if (path.empty()) return nullptr;
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    const auto size = fs::file_size(path, ec);
+    if (ec) return nullptr;
+    const auto mtime = fs::last_write_time(path, ec);
+    if (ec) return nullptr;
+    const auto& fds = child.fields();
+    if (field1 <= 0 || static_cast<std::size_t>(field1) > fds.size()) return nullptr;
+    const std::size_t field_len = static_cast<std::size_t>(fds[static_cast<std::size_t>(field1 - 1)].length);
+
+    auto& caches = inx_hop_caches();
+    InxHopCache* hit = nullptr;
+    for (auto& c : caches) {
+        if (c.path == path) { hit = &c; break; }
+    }
+    if (!hit || hit->size != size || hit->mtime != mtime) {
+        if (!hit) {
+            if (caches.size() >= 16) caches.erase(caches.begin());
+            caches.emplace_back();
+            hit = &caches.back();
+        }
+        *hit = InxHopCache{};
+        hit->path = path;
+        hit->size = size;
+        hit->mtime = mtime;
+        inx_load(*hit, field_len);
+    }
+    if (!hit->usable) return nullptr;
+
+    // The stored token must name the join field (by name, or as #n).
+    const std::string expr = up_copy(textio::trim(hit->expr));
+    const std::string fname = up_copy(textio::trim(fds[static_cast<std::size_t>(field1 - 1)].name));
+    if (expr != fname && expr != "#" + std::to_string(field1)) return nullptr;
+
+    // Current, or the scan answers.
+    if (static_cast<std::int64_t>(hit->rec_count) != static_cast<std::int64_t>(child.recCount())) return nullptr;
+    const auto dbf_mtime = fs::last_write_time(child.filename(), ec);
+    // STRICTLY older: INDEX ON reads the table and then writes the file, so a
+    // current 2INX is always newer. An equal stamp (a coarse file system, or a
+    // write in the same tick) is treated as stale.
+    if (ec || dbf_mtime >= mtime) return nullptr;
+    return hit;
+}
+
+static bool inx_hop_seek_matches(xbase::DbArea& child,
+                                 const std::vector<std::pair<int, std::string>>& kv,
+                                 bool first_only,
+                                 std::vector<int>& out) {
+    out.clear();
+    if (kv.empty()) return false;
+    const std::string needle = textio::trim(kv.front().second);
+    if (needle.empty()) return false;
+    try {
+        const InxHopCache* c = inx_hop_cache_for(child, kv.front().first);
+        if (!c) return false;
+        const std::vector<std::uint32_t>* bucket = nullptr;
+        if (is_numeric_literal(needle)) {
+            const auto it = c->by_number.find(std::stod(needle));
+            if (it != c->by_number.end()) bucket = &it->second;
+        } else {
+            const auto it = c->by_text.find(up_copy(needle));
+            if (it != c->by_text.end()) bucket = &it->second;
+        }
+        if (!bucket) return true;              // the index answers: no match
+        std::vector<std::uint32_t> cands = *bucket;
+        std::sort(cands.begin(), cands.end());
+        const std::int64_t rc = child.recCount();
+        ScopedEngineSelect focus(&child);
+        for (std::uint32_t rn : cands) {
+            if (rn == 0 || static_cast<std::int64_t>(rn) > rc) return false;   // file disagrees
+            if (!child.gotoRec(static_cast<int>(rn)) || !child.readCurrent()) return false;
+            if (child.isDeleted()) continue;
+            if (!values_match(child, kv)) continue;
+            out.push_back(static_cast<int>(rn));
+            if (first_only) break;
+        }
+        return true;
+    } catch (...) {
+        out.clear();
+        return false;
+    }
+}
+
+// The child's attached 2INX first, then its CDX/CNX tag; false means scan.
+static bool hop_seek_matches(xbase::DbArea& child,
+                             const std::vector<std::pair<int, std::string>>& kv,
+                             bool first_only,
+                             std::vector<int>& out) {
+    if (!g_hop_seek) return false;
+    if (static_cast<std::size_t>(child.recCount()) < g_hop_seek_min) return false;
+    if (inx_hop_seek_matches(child, kv, first_only, out)) return true;
+    return cdx_hop_seek_matches(child, kv, first_only, out);
+}
+
 
 // Lookup: seek when the index can answer, else the scan. Same landing either way.
 static bool hop_first_match(xbase::DbArea& child,

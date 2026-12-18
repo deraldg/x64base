@@ -1,0 +1,240 @@
+* ============================================================================
+* rel_seek_inx_regression.dts -- RELSEEKINX (2026-12-17 PT)
+* ============================================================================
+*
+* THE KEYED RELATION HOP OVER AN ATTACHED 2INX. RELSEEK covers x64 children
+* (CDX tags). A classic DBF indexes into a .inx file, and until 2026-12-17 a
+* child with an attached 2INX was read from record 1 on every parent move
+* (Grimwood: GO k went 0.07 ms -> 11.7 ms with SET RELATION on 1,000 rows).
+* Now the hop answers from the attached 2INX when the file is provably current
+* (src/cli/set_relations.cpp, "THE KEYED HOP OVER AN ATTACHED 2INX") and must
+* give the SCAN'S ANSWER. A 2INX is NOT maintained by writes, so after a write
+* to the child the scan must answer again.
+*
+* EVERY ARM RUNS UNDER REL SEEK ON AND OFF on the same fixture; the marker
+* compares both answers .AND. the expected record.
+*
+* WHAT IS GRADED (RelSeekInxV1):
+*   1. Five true markers (RSI_), below.
+*   2. REL SEEK STATUS lines, in order: the character-key arm under ON seeked
+*      with no fallback; the same arm under OFF seeked nothing; the arm after a
+*      write to the child (stale file) seeked nothing.
+*   The numeric-key arm is graded on its ANSWER only: a 2INX over a numeric
+*   field is written unpadded today (finding 2026-12-17 PT), so the hop refuses
+*   that file and scans. When the writer is fixed the answer must not change.
+*
+* FIXTURE (SANDBOX, tables erased at both ends; the two .inx files are rebuilt
+* by INDEX ON every run)
+*   RSIC  200 rows, classic DBF: K N(6,0) = INT((RECNO()+1)/2), keys 1..100 twice;
+*         CODE C(6) = "C"+K. Records 3, 9, 10 DELETED. Record 13 CODE = "C7" +
+*         CHR(9) (a trailing tab the scan trims). Record 15 CODE = "c8" (lower
+*         case: a 2INX key is upper-cased, the scan compares exactly). Record 19
+*         CODE = "  C10" (a leading blank the scan trims). Tags RSICODE (CODE)
+*         and RSIK (K), both 2INX.
+*   RSIP  8 rows: PCODE C(6), PK N(6,0), PKC C(8).
+*         1 "C2"   -> 4 (3 is deleted)       5 "C10"  -> 19 (leading blank)
+*         2 "C5"   -> top 1 (9, 10 deleted)  6 "C8"   -> 16 (15 is "c8")
+*         3 "C150" -> top 1 (absent)         7 PKC "  7.00" vs CODE -> top 1
+*         4 "C7"   -> 13 (trailing tab)      8 "C9"   -> 17, then 1 after the write
+*
+* Safety: MUTATING (SANDBOX only; RSIC and RSIP erased at both ends).
+* ============================================================================
+
+SET ECHO OFF
+STOP_ON_ERROR OFF
+SET PATH DBF dbf/sandbox
+SET PATH INDEXES indexes/sandbox
+SET PATH LMDB lmdb/sandbox
+
+WORKSPACE CLOSE
+CLOSE ALL
+REL CLEAR ALL
+ERASE RSIC CONFIRM
+ERASE RSIP CONFIRM
+
+SELECT 0
+CREATE RSIC (K N(6,0), CODE C(6))
+APPEND MANY 200
+SCAN
+REPLACE K WITH INT((RECNO()+1)/2)
+REPLACE CODE WITH "C" + LTRIM(STR(INT((RECNO()+1)/2)))
+ENDSCAN
+GO 13
+REPLACE CODE WITH "C7" + CHR(9)
+GO 15
+REPLACE CODE WITH "c8"
+GO 19
+REPLACE CODE WITH "  C10"
+GO 3
+DELETE
+GO 9
+DELETE
+GO 10
+DELETE
+INDEX ON K TAG RSIK
+INDEX ON CODE TAG RSICODE
+CLOSE ALL
+
+SELECT 0
+CREATE RSIP (PCODE C(6), PK N(6,0), PKC C(8))
+APPEND MANY 8
+GO 1
+REPLACE PCODE WITH "C2"
+REPLACE PK WITH 2
+GO 2
+REPLACE PCODE WITH "C5"
+REPLACE PK WITH 5
+GO 3
+REPLACE PCODE WITH "C150"
+REPLACE PK WITH 150
+GO 4
+REPLACE PCODE WITH "C7"
+REPLACE PK WITH 7
+GO 5
+REPLACE PCODE WITH "C10"
+GO 6
+REPLACE PCODE WITH "C8"
+GO 7
+REPLACE PKC WITH "  7.00"
+GO 8
+REPLACE PCODE WITH "C9"
+CLOSE ALL
+
+SELECT 1
+USE RSIP
+SELECT 2
+USE RSIC
+SET INDEX TO RSICODE
+SELECT 1
+
+* ---- character key through the attached 2INX: ON and OFF --------------------
+REL ADD RSIP RSIC ON PCODE TO CODE
+
+REL SEEK ON
+GO 1
+SELECT 2
+VAR on1 = RECNO()
+SELECT 1
+GO 2
+SELECT 2
+VAR on2 = RECNO()
+SELECT 1
+GO 3
+SELECT 2
+VAR on3 = RECNO()
+SELECT 1
+GO 4
+SELECT 2
+VAR on4 = RECNO()
+SELECT 1
+GO 5
+SELECT 2
+VAR on5 = RECNO()
+SELECT 1
+GO 6
+SELECT 2
+VAR on6 = RECNO()
+SELECT 1
+GO 8
+SELECT 2
+VAR on8 = RECNO()
+SELECT 1
+REL SEEK STATUS
+
+REL SEEK OFF
+GO 1
+SELECT 2
+VAR off1 = RECNO()
+SELECT 1
+GO 2
+SELECT 2
+VAR off2 = RECNO()
+SELECT 1
+GO 3
+SELECT 2
+VAR off3 = RECNO()
+SELECT 1
+GO 4
+SELECT 2
+VAR off4 = RECNO()
+SELECT 1
+GO 5
+SELECT 2
+VAR off5 = RECNO()
+SELECT 1
+GO 6
+SELECT 2
+VAR off6 = RECNO()
+SELECT 1
+GO 8
+SELECT 2
+VAR off8 = RECNO()
+SELECT 1
+REL SEEK STATUS
+REL CLEAR ALL
+
+? "RSI_T1_deleted_absent_top_same_answer:" + ($on1 = 4 .AND. $off1 = 4 .AND. $on2 = 1 .AND. $off2 = 1 .AND. $on3 = 1 .AND. $off3 = 1)
+? "RSI_T2_trimmed_and_case_same_answer:" + ($on4 = 13 .AND. $off4 = 13 .AND. $on5 = 19 .AND. $off5 = 19 .AND. $on6 = 16 .AND. $off6 = 16 .AND. $on8 = 17 .AND. $off8 = 17)
+
+* ---- numeric-looking parent text against a character child: as text --------
+REL ADD RSIP RSIC ON PKC TO CODE
+REL SEEK ON
+GO 7
+SELECT 2
+VAR onn = RECNO()
+SELECT 1
+REL SEEK OFF
+GO 7
+SELECT 2
+VAR offn = RECNO()
+SELECT 1
+REL CLEAR ALL
+? "RSI_T3_numeric_needle_char_child_same_answer:" + ($onn = 1 .AND. $offn = 1)
+
+* ---- a write to the child makes the 2INX stale: the scan answers ------------
+* Record 1 becomes "C9", so the scan's first match for "C9" moves from 17 to 1.
+* The 2INX still says 17; it must not be used.
+SELECT 2
+GO 1
+REPLACE CODE WITH "C9"
+SELECT 1
+REL ADD RSIP RSIC ON PCODE TO CODE
+REL SEEK ON
+GO 8
+SELECT 2
+VAR ons = RECNO()
+SELECT 1
+REL SEEK STATUS
+REL CLEAR ALL
+? "RSI_T4_stale_inx_scanned_same_answer:" + ($ons = 1)
+
+* ---- numeric key: the answer, whatever the hop does -------------------------
+SELECT 2
+SET INDEX TO RSIK
+SELECT 1
+REL ADD RSIP RSIC ON PK TO K
+REL SEEK ON
+GO 1
+SELECT 2
+VAR onk1 = RECNO()
+SELECT 1
+GO 4
+SELECT 2
+VAR onk4 = RECNO()
+SELECT 1
+REL SEEK OFF
+GO 1
+SELECT 2
+VAR offk1 = RECNO()
+SELECT 1
+GO 4
+SELECT 2
+VAR offk4 = RECNO()
+SELECT 1
+REL CLEAR ALL
+? "RSI_T5_numeric_key_same_answer:" + ($onk1 = 4 .AND. $offk1 = 4 .AND. $onk4 = 13 .AND. $offk4 = 13)
+
+CLOSE ALL
+ERASE RSIC CONFIRM
+ERASE RSIP CONFIRM
+REL SEEK ON

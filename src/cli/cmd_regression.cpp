@@ -148,7 +148,10 @@
 
 #include <algorithm>
 #include <array>
+#include <cctype>
 #include <chrono>
+#include <cstdint>
+#include <cstdlib>
 #include <map>
 #include <optional>
 #include <cstddef>
@@ -287,6 +290,7 @@ enum class RegressionValidator {
     BuildLmdbBulkV1,     // 2026-12-15 BUILDLMDB bulk builder writes the row-by-row bytes
     LmdbMapGrowthV1,     // 2026-12-15 OI-076 a full index map grows on the write path
     RelSeekV1,           // 2026-12-15 the keyed relation hop answers as the scan does
+    RelSeekInxV1,        // 2026-12-17 the keyed hop over an attached 2INX answers as the scan does
     IdxOracleV1,         // 2026-12-08 IDX sort lab: CNX as the ordering oracle
     IdxAlgoV1,           // 2026-12-08 IDX sort lab: one graded spec per algorithm
     IdxRunLogV1,         // 2026-12-08 IDX sort lab: the IDXRUNS run table
@@ -435,7 +439,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 182> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 183> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -1898,6 +1902,15 @@ constexpr std::array<RegressionSpec, 182> kRegressionSpecs{{
         true    // REL ENUM tuple rows are routed (cli::cmdout); markers and STATUS ride along
     },
     {
+        "RELSEEKINX",
+        "rel_seek_inx_regression.dts",
+        "THE KEYED RELATION HOP OVER AN ATTACHED 2INX (2026-12-17 PT, thread 'Measure per-command polling and logging overhead'; owner: 'agreed to all'). RELSEEK covers x64 children through their CDX tags. A classic DBF indexes into a .inx file, and a child with an attached 2INX was read from record 1 on every parent move: on Grimwood GO k went from 0.07 ms to 11.7 ms with SET RELATION into a 1,000-row INX child. Now the hop answers from the attached 2INX when the file is provably current (its stored record count equals the table's, and it is strictly newer than the .dbf) and keeps the scan's answer: candidates come from the trimmed upper-cased key or the numeric value, each confirmed with the scan's own comparison, in record order. A 2INX is not maintained by writes, so after a write to the child the scan answers. RelSeekInxV1 FAILS unless five true markers hold (a deleted first copy skipped, an all-deleted key and an absent key send the child to the top, a trailing tab, a lower-case child value and a leading blank give the scan's record, a numeric-looking parent text against a character child compared as text, a write to the child makes the file stale and the scan's new first match wins, and a numeric key gives the scan's answer); and the three REL SEEK STATUS lines show the character arm seeked under ON with no fallback, nothing seeked under OFF, and nothing seeked once the file is stale. The numeric-key arm is graded on its answer only: a 2INX over a numeric field is written unpadded today, so the hop refuses that file. Fixture RSIC (classic DBF, 200 rows, keys 1..100 twice, three deleted) and RSIP (8 rows); SANDBOX only, both erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::RelSeekInxV1,
+        true    // markers and STATUS lines are routed and std::cout; both in the capture
+    },
+    {
         "IDXORACLE",
         "idx_cnx_oracle_regression.dts",
         "CNX IS THE ORDERING ORACLE FOR THE EDU IDX SORT LAB (2026-12-08, owner go-ahead the same day). IDX is the memory-only student sort lab and had no way to show its order, so nothing could check it; IDX SHOW now prints position, record number and key. CNX orders through derive_sort_entry_/sort_entry_less_ and, like IDX, breaks ties by record number, so for every field both must give the same record sequence. A 6-row disk X64 fixture (RID = recno) with ties, mixed case, negatives, 9 vs 10, decimals and leading spaces; every algorithm IDX ALGOS lists is run on LNAME, LNAME DESC, AMT (N), QTY (I), HIRED (D) and NOTE (C) and walked against CNX. KEYS TYPED IS THE DEFAULT (owner ruling 2026-12-08, '1 typed keys for lessons'): IDX now orders through xindex/sort_key.hpp, the rules CNX itself uses, moved out of cnx_backend.cpp so there is no second copy to drift. IdxOracleV1 FAILS if an algorithm IDX ALGOS lists was not exercised (adding a sort without testing it goes red), if two algorithms disagree on a field, or if any KEYS TYPED tag differs from CNX. KEYS TEXT IS THE LESSON: AMT, QTY and NOTE are also built with raw text keys and must read the pinned text order (9 after 100.25/100, leading spaces first) AND differ from CNX -- before the ruling that was IDX's only behaviour, measured the same day. IDX LOG OFF for the run; disposable IDXORC erased at both ends; mints no catalog row. Explicit-run until soaked.",
@@ -2499,6 +2512,63 @@ void print_regression_find(const std::string& terms_raw)
 // bracketed spec minted, they live under the TMP slot which is gitignored
 // scratch, and deleting them would throw away the only record of a run that
 // went wrong. Sweeping old ones is a follow-up, not this change.
+//
+// THE FOLLOW-UP, OI-072 (2026-12-17 PT, owner "agreed to all", thread "Measure
+// per-command polling and logging overhead"). Grimwood held 1,438 roots (14 MB)
+// on 2026-12-17. A root is still evidence for a run someone is looking into,
+// and nobody reopens a run that is two weeks old: proof transcripts that cite a
+// root by number were archived with the 2026-12-08 sweep (OI-072). So the
+// first claim of a process sweeps roots whose last write is older than
+// kScratchRootKeepDays, once, and only directories named wscat_run_<digits>
+// directly under the TMP slot. DOTTALK_REGRESSION_KEEP_SCRATCH=1 turns the
+// sweep off for a session that wants every root kept.
+static constexpr int kScratchRootKeepDays = 14;
+
+static bool is_wscat_run_root_name(const std::string& name)
+{
+    static const std::string prefix = "wscat_run_";
+    if (name.size() <= prefix.size() || name.compare(0, prefix.size(), prefix) != 0)
+        return false;
+    for (std::size_t i = prefix.size(); i < name.size(); ++i) {
+        if (!std::isdigit(static_cast<unsigned char>(name[i]))) return false;
+    }
+    return true;
+}
+
+static void sweep_old_scratch_roots(const std::filesystem::path& base)
+{
+    static bool swept = false;
+    if (swept) return;
+    swept = true;
+
+    if (const char* keep = std::getenv("DOTTALK_REGRESSION_KEEP_SCRATCH")) {
+        const std::string v = keep;
+        if (!v.empty() && v != "0") return;
+    }
+
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    if (!fs::is_directory(base, ec)) return;
+    const auto cutoff = fs::file_time_type::clock::now() -
+                        std::chrono::hours(24 * kScratchRootKeepDays);
+
+    std::size_t removed = 0;
+    for (fs::directory_iterator it(base, ec), end; !ec && it != end; it.increment(ec)) {
+        std::error_code ec2;
+        if (!it->is_directory(ec2) || ec2) continue;
+        if (it->is_symlink(ec2)) continue;   // never follow a link out of TMP
+        if (!is_wscat_run_root_name(it->path().filename().string())) continue;
+        const auto when = fs::last_write_time(it->path(), ec2);
+        if (ec2 || when >= cutoff) continue;
+        if (fs::remove_all(it->path(), ec2) != static_cast<std::uintmax_t>(-1) && !ec2)
+            ++removed;
+    }
+    if (removed > 0) {
+        std::cout << "REGRESSION: removed " << removed << " scratch catalog root(s) older than "
+                  << kScratchRootKeepDays << " days under " << base.string() << "\n";
+    }
+}
+
 static std::filesystem::path claim_scratch_root()
 {
     const std::filesystem::path base =
@@ -2506,6 +2576,7 @@ static std::filesystem::path claim_scratch_root()
 
     std::error_code ec;
     std::filesystem::create_directories(base, ec);
+    sweep_old_scratch_roots(base);
 
     for (unsigned n = 1; n < 100000; ++n) {
         const std::filesystem::path cand =
@@ -8056,6 +8127,60 @@ bool validate_rel_seek(const std::string& transcript)
     return ok;
 }
 
+// RELSEEKINX (2026-12-17 PT): the keyed hop over an attached 2INX gives the
+// scan's answer, and a 2INX made stale by a write is not used.
+bool validate_rel_seek_inx(const std::string& transcript)
+{
+    bool ok = true;
+    auto fail = [&](const std::string& why) { std::cout << "RELSEEKINX: FAIL -- " << why << "\n"; ok = false; };
+
+    std::vector<std::string> status;
+    std::istringstream in(transcript);
+    std::string line;
+    while (std::getline(in, line)) {
+        line = clean_transcript_line(std::move(line));
+        if (line.rfind("REL: hops since REL SEEK ON|OFF: seeked ", 0) == 0) status.push_back(line);
+    }
+    auto parse = [](const std::string& s, unsigned long long& seeked, unsigned long long& fallbacks) {
+        seeked = fallbacks = 0;
+        const auto a = s.find("seeked ");
+        const auto b = s.find("after a seek ");
+        if (a == std::string::npos || b == std::string::npos) return false;
+        seeked = std::strtoull(s.c_str() + a + 7, nullptr, 10);
+        fallbacks = std::strtoull(s.c_str() + b + 13, nullptr, 10);
+        return true;
+    };
+    static constexpr std::array<int, 3> kWantSeek = {{1, 0, 0}};
+    static constexpr std::array<const char*, 3> kArm = {{"character key ON", "character key OFF",
+                                                         "stale 2INX ON"}};
+    if (status.size() != kWantSeek.size()) {
+        fail("expected " + std::to_string(kWantSeek.size()) + " REL SEEK STATUS line(s), saw "
+             + std::to_string(status.size()));
+    } else {
+        for (std::size_t i = 0; i < status.size(); ++i) {
+            unsigned long long sk = 0, f = 0;
+            if (!parse(status[i], sk, f)) { fail(std::string("unreadable STATUS line for ") + kArm[i]); continue; }
+            if (f != 0) fail(std::string(kArm[i]) + ": " + std::to_string(f) + " seek(s) fell back to the scan");
+            if (kWantSeek[i] == 1 && sk == 0) fail(std::string(kArm[i]) + ": no hop seeked");
+            if (kWantSeek[i] == 0 && sk != 0) fail(std::string(kArm[i]) + ": " + std::to_string(sk) + " hop(s) seeked, expected none");
+        }
+    }
+
+    static constexpr std::array<const char*, 5> kMarkers = {{
+        "RSI_T1_deleted_absent_top_same_answer",
+        "RSI_T2_trimmed_and_case_same_answer",
+        "RSI_T3_numeric_needle_char_child_same_answer",
+        "RSI_T4_stale_inx_scanned_same_answer",
+        "RSI_T5_numeric_key_same_answer"
+    }};
+    if (!validate_true_marker_contract(transcript, "RELSEEKINX", "RSI_", kMarkers)) ok = false;
+    if (ok) {
+        std::cout << "RELSEEKINX: PASS -- five markers, the 2INX hop seeked under ON with no fallback, "
+                     "nothing under OFF, nothing once the file was stale\n";
+    }
+    return ok;
+}
+
 bool validate_index_bench(const std::string& transcript)
 {
     static constexpr std::array<const char*, 6> kExpected = {{
@@ -11123,6 +11248,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_lmdb_map_growth(transcript);
         case RegressionValidator::RelSeekV1:
             return validate_rel_seek(transcript);
+        case RegressionValidator::RelSeekInxV1:
+            return validate_rel_seek_inx(transcript);
         case RegressionValidator::IdxOracleV1:
             return cli::idx_regression::validate_oracle(transcript);
         case RegressionValidator::IdxAlgoV1:
