@@ -809,7 +809,7 @@ sqlsel::SelectResult Session::execute_select(const std::string& sql) {
     // D7 (ODBC-018): SQLSEL reports a memo column as 'M'. Report a binary-flagged
     // source as 'W' by its field name; refuse rather than guess when same-named
     // memo fields in this statement disagree on the flag.
-    if (result.rows.ok) for (auto& column : result.rows.columns) {
+    if (result.rows.ok) for (auto& column : result.rows.columns.mut()) {
         if (column.ftype!='M') continue;
         bool text=false, binary=false;
         for (auto* area : touched) {

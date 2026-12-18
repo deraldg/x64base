@@ -709,13 +709,14 @@ std::vector<dottalk::TupleRow> ServerCursor::page(std::size_t max_rows) {
         t.ftype = c.x64_type; t.flen = static_cast<int>(c.length); t.fdec = c.scale;
         tcols.push_back(std::move(t));
     }
+    const dottalk::TupleColumns shared_cols(std::move(tcols));   // B2: one header for the page
     std::uint64_t n = 0;
     for (const auto& row : r.rows) {
         ++n;
         std::vector<std::string> vals;
         for (std::size_t i = 0; i < row.size() && i < cols_.size(); ++i) vals.push_back(native_text(cols_[i], row[i]));
         dottalk::TupleRow t;
-        t.columns = tcols;
+        t.columns = shared_cols;
         t.values.assign(vals.begin(), vals.begin() + static_cast<std::ptrdiff_t>(std::min(shown_, vals.size())));
         dottalk::TupleFragment f;
         f.area_slot = slot_;

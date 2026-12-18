@@ -1581,7 +1581,7 @@ namespace sqlsel {
 bool table_has_staged_changes(const xbase::DbArea* area);
 std::vector<std::uint64_t> staged_recnos(const xbase::DbArea* area);
 void overlay_staged_rows(QueryExecution& execution, const TableRef& table,
-                         const std::vector<dottalk::TupleColumn>& columns,
+                         const dottalk::TupleColumns& columns,
                          std::vector<dottalk::TupleRow>& rows);
 } // namespace sqlsel
 namespace {
@@ -1620,7 +1620,7 @@ struct DmlRowFilter {
 };
 
 bool materialize_join_source(QueryExecution& execution, const TableRef& table,
-                             const std::vector<dottalk::TupleColumn>& columns,
+                             const dottalk::TupleColumns& columns,
                              std::vector<dottalk::TupleRow>& rows,
                              std::string& error,
                              DmlRowFilter* filter = nullptr) {
@@ -2337,7 +2337,7 @@ bool plan_where_seek(QueryExecution& execution, const TableRef& table, const dot
 // in exactly as materialize_join_source folds them. Otherwise the whole table
 // is read. `seek` reports what was used (empty tag: the scan ran).
 bool materialize_where_source(QueryExecution& execution, const TableRef& table,
-                              const std::vector<dottalk::TupleColumn>& columns,
+                              const dottalk::TupleColumns& columns,
                               const dottalk::expr::Expr* where,
                               std::vector<dottalk::TupleRow>& rows,
                               std::string& error, WhereSeek& seek,
@@ -4314,7 +4314,7 @@ bool execute_join(QueryExecution& execution, const std::string& select_list,
                                       static_cast<int>(fd.length), static_cast<int>(fd.decimals),
                                       (col.side == 0 ? left.area : right.area)
                                           ->fieldIsNullable(static_cast<int>(col.field_index) + 1)});
-            result.columns.back().source = dottalk::intern_column_source(
+            result.columns.mut().back().source = dottalk::intern_column_source(
                 (col.side == 0 ? left.area : right.area)->filename(), fd.name);   // U5b
         }
         const std::size_t shown = limit_n >= 0
@@ -5329,7 +5329,7 @@ bool materialize_subquery(QueryExecution& execution, const std::string& sql,
                 error = "could not materialize correlated subquery table '" + table.name + "'";
                 return false;
             }
-            for (auto& column : local.columns) column.name = table.alias + "." + column.field;
+            for (auto& column : local.columns.mut()) column.name = table.alias + "." + column.field;
         }
         for (auto& row : local.rows) row.columns = local.columns;
 
@@ -5979,7 +5979,7 @@ bool project_query_expressions(const std::string& select_list,
     dottalk::TupleRow qualified_row;
     if (requalify) {
         qualified_row.columns = source.columns;
-        for (auto& column : qualified_row.columns) {
+        for (auto& column : qualified_row.columns.mut()) {
             if (column.field.empty()) column.field = column.name;
             column.name = single_table->alias + "." + column.field;
         }
@@ -5996,7 +5996,7 @@ bool project_query_expressions(const std::string& select_list,
     for (const Plan& plan : plans) {
         if (!plan.expression) continue;
         const auto unknown = unknown_name_in_layout(plan.expression.get(),
-                                                    requalify ? qualified_row.columns : source.columns);
+                                                    requalify ? qualified_row.columns.get() : source.columns.get());
         if (!unknown) continue;
         std::size_t probe = 0;
         if (single_table || resolve_result_column(source, *unknown, probe, error, single_table))
@@ -6609,7 +6609,7 @@ bool execute_aggregate_term(QueryExecution& execution, const std::string& tail,
             return false;
         }
         if (!row_columns_dropped) {
-            for (auto& row : source.rows) std::vector<dottalk::TupleColumn>().swap(row.columns);
+            for (auto& row : source.rows) row.columns.clear();
             row_columns_dropped = true;
         }
         dottalk::TupleRow scratch;
@@ -6710,7 +6710,7 @@ bool execute_aggregate_term(QueryExecution& execution, const std::string& tail,
                     return true;
                 }
                 // A whole-number key (a year, a month) prints as one.
-                auto& key_column = source.columns[position];
+                auto& key_column = source.columns.mut()[position];
                 if (key_column.ftype == 'N') {
                     bool whole = true;
                     for (const auto& row : source.rows) {
@@ -7153,7 +7153,7 @@ bool execute_aggregate_term(QueryExecution& execution, const std::string& tail,
             }
             const dottalk::expr::RecordView& view = post_view_ctx.view_for(evaluation);
             if (g == 0) {
-                result.columns[index].ftype = projected_expression_type(compiled.program.get(), &view);
+                result.columns.mut()[index].ftype = projected_expression_type(compiled.program.get(), &view);
             }
             dottalk::TupleRow& out = result.rows[g];
             try {
@@ -7172,7 +7172,7 @@ bool execute_aggregate_term(QueryExecution& execution, const std::string& tail,
                 return true;
             }
         }
-        for (auto& row : result.rows) row.columns[index].ftype = result.columns[index].ftype;
+        for (auto& row : result.rows) row.columns.mut()[index].ftype = result.columns[index].ftype;
     }
 
     if (!having_text.empty()) {
@@ -7200,8 +7200,8 @@ bool execute_aggregate_term(QueryExecution& execution, const std::string& tail,
             dottalk::TupleRow evaluation = row;
             for (std::size_t i = 0; i < items.size(); ++i) {
                 if (items[i].kind != AggregateKind::None) {
-                    evaluation.columns[i].name = "__AGG_" + std::to_string(i);
-                    evaluation.columns[i].field = evaluation.columns[i].name;
+                    evaluation.columns.mut()[i].name = "__AGG_" + std::to_string(i);
+                    evaluation.columns.mut()[i].field = evaluation.columns[i].name;
                 }
             }
             const PredicateVerdict verdict = evaluate_tuple_predicate(compiled.program.get(), evaluation, having_view_ctx);
@@ -7538,11 +7538,11 @@ bool register_relation(QueryExecution& execution, const std::string& name, Query
             return false;
         }
         for (std::size_t i = 0; i < column_names.size(); ++i) {
-            relation.columns[i].name = column_names[i];
-            relation.columns[i].field = column_names[i];
+            relation.columns.mut()[i].name = column_names[i];
+            relation.columns.mut()[i].field = column_names[i];
         }
     }
-    for (auto& column : relation.columns) {
+    for (auto& column : relation.columns.mut()) {
         // A relation's columns answer to their label alone (no qualifier).
         const std::string field = relation_column_field(column);
         column.name = field;
@@ -7552,7 +7552,7 @@ bool register_relation(QueryExecution& execution, const std::string& name, Query
     // A computed numeric column (no declared width) carries the decimals its
     // values show, so SUM over it keeps them (TPC-H Q07/Q09 volume, amount).
     for (std::size_t i = 0; i < relation.columns.size(); ++i) {
-        auto& column = relation.columns[i];
+        auto& column = relation.columns.mut()[i];
         const char t = static_cast<char>(std::toupper(static_cast<unsigned char>(column.ftype)));
         if ((t != 'N' && t != 'F') || column.flen != 0) continue;
         int digits = column.fdec;
@@ -9933,7 +9933,7 @@ bool execute_select_term(QueryExecution& execution, const std::string& tail_in, 
             result.columns.push_back({fd.name, -1, fd.name, fd.type,
                                       static_cast<int>(fd.length), static_cast<int>(fd.decimals),
                                       area->fieldIsNullable(star_field1)});
-            result.columns.back().source = dottalk::intern_column_source(area->filename(), fd.name);   // U5b
+            result.columns.mut().back().source = dottalk::intern_column_source(area->filename(), fd.name);   // U5b
         }
     } else {
         for (const auto& token : split_csv(select_list)) {
@@ -9949,7 +9949,7 @@ bool execute_select_term(QueryExecution& execution, const std::string& tail_in, 
             result.columns.push_back({fd.name, -1, fd.name, fd.type,
                                       static_cast<int>(fd.length), static_cast<int>(fd.decimals),
                                       area->fieldIsNullable(static_cast<int>(*index) + 1)});
-            result.columns.back().source = dottalk::intern_column_source(area->filename(), fd.name);   // U5b
+            result.columns.mut().back().source = dottalk::intern_column_source(area->filename(), fd.name);   // U5b
         }
     }
 
@@ -10148,7 +10148,7 @@ bool execute_select_term(QueryExecution& execution, const std::string& tail_in, 
         if (pred || subquery_where) {
             predicate_plan = dottalk::compile_tuple_plan(area_label + ".*", opts, execution.cli ? nullptr : area);
             if (predicate_plan.ok) {
-                for (auto& column : predicate_plan.prototype.columns) {
+                for (auto& column : predicate_plan.prototype.columns.mut()) {
                     column.name = single_table.alias + "." + column.field;
                 }
             } else {
@@ -10886,7 +10886,7 @@ QueryResult apply_set_operation(QueryResult left,
     if (op == SetOperation::UnionAll || op == SetOperation::UnionDistinct) {
         for (std::size_t i = 0; i < result.columns.size(); ++i) {
             if (i >= right.columns.size() || right.columns[i].source != result.columns[i].source)
-                result.columns[i].source = 0;
+                result.columns.mut()[i].source = 0;
         }
     }
     auto append = [&](dottalk::TupleRow row) {
@@ -12271,7 +12271,7 @@ bool table_has_staged_changes(const xbase::DbArea* area) {
 }
 
 void overlay_staged_rows(QueryExecution& execution, const TableRef& table,
-                         const std::vector<dottalk::TupleColumn>& columns,
+                         const dottalk::TupleColumns& columns,
                          std::vector<dottalk::TupleRow>& rows) {
     // READ-YOUR-OWN-WRITES, PER TABLE. This used to ask whether the ONE
     // enlisted area was this one. With N enlisted it has to ask which -- and a

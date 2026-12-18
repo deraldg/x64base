@@ -2136,7 +2136,7 @@ namespace {
 // integers is left exactly as declared.
 void fit_numeric_columns(sqlsel::QueryResult& r) {
     for (size_t i=0;i<r.columns.size();++i) {
-        auto& c=r.columns[i];
+        auto& c=r.columns.mut()[i];   // B2: an explicit write detaches the shared header
         if (c.ftype!='N') continue;
         int digits=0, fraction=0;
         for (const auto& row:r.rows) {
