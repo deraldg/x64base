@@ -28,6 +28,7 @@
 #include "sqlsel/journal_diagnostic.hpp"
 #include "sqlsel/dml_context.hpp"
 #include "sqlsel/interrupt.hpp"   // DQ-0051: statement timeout / cancel check points
+#include "sqlsel/blob_sql.hpp"    // DQ-0084 B2: X'..' literals and the B-h BLOB-use refusals
 #include "sqlsel_cli_hooks.hpp"   // WM-3c: CLI-only operations, by table
 
 #include <algorithm>
@@ -49,6 +50,8 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <atomic>
+#include <chrono>
 #include <set>
 #include <sstream>
 #include <stdexcept>
@@ -81,6 +84,7 @@
 #include "memo/memo_auto.hpp"          // WM-10: the area's bound memo store
 #include "memo/memostore.hpp"          // WM-10: payload kind of the current object
 #include "xbase/x64_memo_slot.hpp"     // WM-10: which memo slots SQL may write
+#include "xbase/x64_blob_limits.hpp"   // DQ-0084 B2: SET BLOBMAX
 #include "cli/iso_datetime.hpp"        // WM-3e ISO D/T literals, shared with IMPORTSQL
 #include "dottalk/dtschema.hpp"         // DTSCHEMA 4: session-posture header sniff
 #ifndef SQLSEL_CORE_ONLY
@@ -158,7 +162,7 @@ struct QueryExecution {
         if (area && !cli) {
             cursors.emplace(area, area->recno64());
             for (const auto& f : area->fields()) {
-                if (!context.decode_field && (f.type == 'M' || f.type == 'G' || f.type == 'P'))
+                if (!context.decode_field && (f.type == 'M' || f.type == 'G' || f.type == 'P' || f.type == 'W'))
                     throw UnsupportedSelect("External SELECT memo decoding is not supported");
             }
         }
@@ -11713,8 +11717,12 @@ bool begin_dml_scope(bool explicit_scope, std::string& error) {
     return true;
 }
 
+// DQ-0084 B2: a native x64 BLOB W(8) is a memo OBJECT for these paths (its
+// value is a DTX object, written copy-on-write like a text memo) and always a
+// BINARY one (field_is_binary_memo): bytes only, never text.
 bool field_is_memo(const xbase::DbArea& area, int field1) {
     if (field1 < 1 || field1 > area.fieldCount()) return false;
+    if (xbase::is_x64_blob_field(area, field1)) return true;
     return std::toupper(static_cast<unsigned char>(
                area.fields()[static_cast<std::size_t>(field1 - 1)].type)) == 'M';
 }
@@ -11797,6 +11805,7 @@ const sqlsel::WideTextValue* resolve_wide_text(const std::string& value) {
 }
 
 bool field_is_binary_memo(const xbase::DbArea& area, int field1) {
+    if (xbase::is_x64_blob_field(area, field1)) return true;   // DQ-0084 B2
     const auto& extras = area.fieldExtras();
     return field_is_memo(area, field1) &&
            field1 <= static_cast<int>(extras.size()) &&
@@ -11816,6 +11825,7 @@ bool memo_text_is_container(const std::string& text) {
 bool memo_field_writable(const xbase::DbArea& area, int field1, std::string& error) {
     const auto& field = area.fields()[static_cast<std::size_t>(field1 - 1)];
     const auto slot = xbase::x64_memo_slot_kind(area, field1);
+    if (slot == xbase::X64MemoSlotKind::BlobId8) return true;   // DQ-0084 B2: bytes, by value token
     if (slot != xbase::X64MemoSlotKind::ObjectId8) {
         error = field.name + (slot == xbase::X64MemoSlotKind::RefToken16
             ? ": a token memo (M(16), the workspace catalog's kind) is not written by SQL"
@@ -11897,8 +11907,11 @@ bool evaluate_store_expression(const std::string& expression,
         if (!names_bytes || !resolve_byte_value(value)) {
             out_code = DiagnosticCode::Unsupported;
             error = area.fields()[static_cast<std::size_t>(field1 - 1)].name +
-                    ": a binary memo is written from a binary parameter (SQL_C_BINARY) "
-                    "only; SQL text cannot carry its bytes";
+                    (xbase::is_x64_blob_field(area, field1)
+                         ? std::string(" is a BLOB: it is written from a hex literal X'..' or a "
+                                       "binary parameter (SQL_C_BINARY) only; text is not bytes")
+                         : std::string(": a binary memo is written from a binary parameter (SQL_C_BINARY) "
+                                       "only; SQL text cannot carry its bytes"));
             return false;
         }
         return true;   // the token stays; append_memo_objects stores the bytes
@@ -12070,6 +12083,22 @@ bool append_memo_objects(xbase::DbArea& area,
             if (field_is_binary_memo(area, field1)) {
                 // WM-10b: the token became bytes only here; a Binary object.
                 const std::string* bytes = resolve_byte_value(value);
+                if (bytes && xbase::is_x64_blob_field(area, field1)) {
+                    // DQ-0084 B2: the BLOB size limit (SET BLOBMAX, B-f), and
+                    // zero bytes is the EMPTY BLOB (id 0), not an object.
+                    const std::uint64_t limit = xbase::x64_blob_max_bytes();
+                    if (bytes->size() > limit) {
+                        code = DiagnosticCode::ConstraintViolation;
+                        error = name + ": the BLOB value is " + std::to_string(bytes->size()) +
+                                " bytes, over the BLOB limit of " + std::to_string(limit) +
+                                " bytes (SET BLOBMAX)";
+                        return false;
+                    }
+                    if (bytes->empty()) {
+                        value.clear();
+                        continue;
+                    }
+                }
                 stored = bytes && store->update_binary_id(old_id, *bytes, new_id, &store_error);
                 if (!bytes) store_error = "the binary parameter is not available";
             } else {
@@ -12757,7 +12786,41 @@ bool execute_delete_statement(const std::string& statement) {
 
 // (end of the shared DML block)
 
+// DQ-0084 B2 (ruling B-h): the upper-cased names of the BLOB (x64 W) fields
+// of every table the statement names, then the refusal for a use SQL does not
+// give a BLOB (compare, sort, group, DISTINCT, expression). "" = allowed.
+// Known limit: a same-named non-BLOB column of another table in the same
+// statement is refused too (the check is by name, before binding).
+template <typename Resolve>
+std::string blob_guard(const std::string& statement, Resolve resolve) {
+    std::unordered_set<std::string> blob_names;
+    for (const std::string& name : blobsql::statement_tables(statement)) {
+        xbase::DbArea* area = nullptr;
+        try { area = resolve(name); } catch (...) { area = nullptr; }
+        if (!area) continue;
+        const auto& fields = area->fields();
+        for (std::size_t i = 0; i < fields.size(); ++i)
+            if (xbase::is_x64_blob_field(*area, static_cast<int>(i) + 1))
+                blob_names.insert(up(fields[i].name));
+    }
+    return blobsql::blob_use_refusal(statement, blob_names);
+}
+
 bool try_execute_select(QueryExecution& execution, const std::string& tail_in, QueryResult* result_out) {
+    // DQ-0084 B2: a hex literal is a stored value only, and a BLOB is never
+    // compared, sorted, grouped or computed with (ruling B-h).
+    if (blobsql::has_hex_literal(tail_in)) {
+        diagnostic(execution, DiagnosticCode::Unsupported)
+            << "SQLSEL: the hex literal X'..' is a BLOB value; it is accepted only as a whole value an INSERT ... VALUES or an UPDATE ... SET stores (BLOBs are not compared).\n";
+        return true;
+    }
+    if (execution.context.resolve_table) {
+        const std::string why = blob_guard(tail_in, execution.context.resolve_table);
+        if (!why.empty()) {
+            diagnostic(execution, DiagnosticCode::Unsupported) << "SQLSEL: " << why << ".\n";
+            return true;
+        }
+    }
     if (find_kw(trim(tail_in), "WITH") == 0) {
         RelationScope scope(execution);
         std::string rest;
@@ -12972,7 +13035,44 @@ StatementResult execute_dml_statement(const std::string& statement_in) {
         explicit Scope(StatementResult& r) : prior(current_dml_result()) { current_dml_result() = &r; }
         ~Scope() { current_dml_result() = prior; }
     } scope(result);
-    (void)run_dml_statement(statement, verb);
+
+    // DQ-0084 B2: X'..' hex literals become byte values (the WM-10b route the
+    // ODBC driver's SQL_C_BINARY parameters take), and a BLOB is refused in
+    // any use but a stored value, an assignment target or IS [NOT] NULL.
+    std::string run_sql = statement;
+    std::optional<ByteValueScope> hex_scope;
+    if (dml && blobsql::has_hex_literal(statement)) {
+        std::string prefix;
+        std::vector<std::string> values;
+        if (t_byte_values && !t_byte_values->prefix.empty()) {
+            prefix = t_byte_values->prefix;
+            values = t_byte_values->values;
+        } else {
+            static std::atomic<unsigned long long> counter{0};
+            const auto stamp = static_cast<unsigned long long>(
+                std::chrono::steady_clock::now().time_since_epoch().count());
+            prefix = "\x1Fx64bytes:hex" + std::to_string(stamp) + "." +
+                     std::to_string(counter.fetch_add(1)) + ":";
+        }
+        std::string rewritten, error;
+        std::vector<std::string> bytes;
+        const std::size_t first = values.size();
+        if (!blobsql::rewrite_hex_literals(statement, first,
+                [&](std::size_t i) { return byte_value_token(prefix, i); },
+                rewritten, bytes, error)) {
+            dml_error(DiagnosticCode::Syntax) << "SQLSEL: " << verb << " refused -- " << error << ".\n";
+        } else {
+            for (auto& b : bytes) values.push_back(std::move(b));
+            hex_scope.emplace(prefix, std::move(values));
+            run_sql = std::move(rewritten);
+        }
+    }
+    if (dml && !result.has_error()) {
+        const std::string why = blob_guard(statement, [](const std::string& name) { return dml_resolve_table(name); });
+        if (!why.empty())
+            dml_error(DiagnosticCode::Unsupported) << "SQLSEL: " << verb << " refused -- " << why << ".\n";
+    }
+    if (!result.has_error()) (void)run_dml_statement(run_sql, verb);
 
     if (result.has_error()) {
         result.kind = StatementKind::Refused;

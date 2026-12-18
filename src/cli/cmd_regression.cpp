@@ -275,6 +275,7 @@ enum class RegressionValidator {
     TblNameLenV1,        // 2026-12-15 table names must fit the file system (cap 192)
     ExportMemoTextV1,    // 2026-12-15 EXPORT ... MEMO TEXT (opt-in memo text, default unchanged)
     BlobB1V1,            // 2026-12-18 x64 BLOB phase B1: COPY MEMO / APPEND MEMO / SET BLOBMAX / display
+    BlobB2V1,            // 2026-12-18 x64 BLOB phase B2a: SQLSEL hex literals, text refused, B-h refusals
     ImportsqlCsvQuotedV1, // 2026-12-15 IMPORTSQL DELIM COMMA quoted CSV + memo text stored
     DdlSeedCsvV1,         // 2026-12-16 DDL SEED CSV memo attach, honest failure, source_name, source sha256
     JsonRowsV1,           // 2026-12-16 IMPORTSQL/DDL SEED/EXPORT JSON and NDJSON rows (AIF-206 M2)
@@ -445,7 +446,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 188> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 189> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -1762,6 +1763,15 @@ constexpr std::array<RegressionSpec, 188> kRegressionSpecs{{
         false,
         RegressionValidator::BlobB1V1,
         true    // APPEND MEMO / SET BLOBMAX lines are cli::cmdout
+    },
+    {
+        "BLOB_B2",
+        "blob_b2_regression.dts",
+        "x64 BLOB PHASE B2a (2026-12-18 PT, DQ-0084, lane AIF-070; owner rulings B-d, B-g, B-h, B-k, B-m approved 2026-12-17 PT, go on B2 2026-12-18 PT). SQL gets its BLOB: INSERT ... VALUES and UPDATE ... SET take a hex literal X'..' as the stored bytes of a W field (X'' is the empty BLOB, NULL stays NULL), through the same byte-value route the ODBC driver uses for SQL_C_BINARY parameters; text into a BLOB is refused by name with nothing applied (measured on the build before B2a: INSERT of 'abc' gave COMMIT: partial OK=0 FAIL=1 and left a journal that replayed at the next USE); a BLOB is selected, stored, tested with IS [NOT] NULL or counted and nothing else, so compare, ORDER BY, GROUP BY, DISTINCT, MAX and expressions are refused by name (ruling B-h), as is a hex literal anywhere but a stored value; SET BLOBMAX applies to SQL writes. BlobB2V1 grades 2 true markers and 5 exact blocks: X'00FF0D0A1A' stores 5 bytes and COPY MEMO gives their digest back (T1); UPDATE, X'', NULL, IS NULL, IS NOT NULL and COUNT(PIC) (T2); 13 refusals by name (T3); reopened, the table holds exactly the stored rows (T4); SET BLOBMAX 2 refuses a 3-byte UPDATE and the bytes are unchanged (T5). The ODBC half (binary parameters in, bytes out over the session) is the odbc_native_blob ctest (bindings/odbc/tests/blob_test.cpp). NOT CLAIMED: LENGTH/OCTET_LENGTH, a hash function, file functions and LEN() on a BLOB (phase B2b); ODBC_DRIVER rows (B2b). Known limit: the B-h check is by column name, so a same-named non-BLOB column of another table in the same statement is refused too. Disposable SANDBOX BLOBB2 erased at both ends; files tmp/bl2_*; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::BlobB2V1,
+        true    // COPY MEMO / SET BLOBMAX lines are cli::cmdout
     },
     {
         "IMPORTSQL_CSV",
@@ -9570,6 +9580,81 @@ bool validate_blob_b1(const std::string& transcript)
     return true;
 }
 
+bool validate_blob_b2(const std::string& transcript)
+{
+#define BL2_SHA5 "4c36b5963c66ad06ed4cedebd1e4d93e1fd59a0339d6ef81357494c20bfd4704"
+#define BL2_TAIL " (a BLOB is selected, stored, tested with IS [NOT] NULL or counted, nothing else)."
+#define BL2_TEXT "PIC is a BLOB: it is written from a hex literal X'..' or a binary parameter (SQL_C_BINARY) only; text is not bytes."
+#define BL2_HEXUSE "the hex literal X'..' is a BLOB value; it is accepted only as a whole value an INSERT ... VALUES or an UPDATE ... SET stores (BLOBs are not compared)."
+    static constexpr std::array<const char*, 2> kT1 = {{
+        "SQLSEL: INSERT affected 1 row(s); committed through table buffer + WAL.",
+        "COPY MEMO: wrote 5 bytes, BLOB PIC (sha256 " BL2_SHA5 "), to tmp/bl2_one.bin"
+    }};
+    static constexpr std::array<const char*, 20> kT2 = {{
+        "SQLSEL: UPDATE affected 1 row(s); committed through table buffer + WAL.",
+        "ID | PIC", "1 | <blob 5 bytes>", "2 | <blob 0 bytes>", "3 | .NULL.", "4 | <blob 3 bytes>",
+        "4 row(s) selected.",
+        "ID", "3", "1 row(s) selected.",
+        "ID", "1", "2", "4", "3 row(s) selected.",
+        "SQLSEL: COUNT(PIC) aggregate -- 3 of 4 row(s) carried a value; 1 NULL.",
+        "SQLSEL: aggregation produced 1 group row(s) from 4 source row(s).",
+        "COUNT(PIC)", "3", "1 row(s) selected."
+    }};
+    static constexpr std::array<const char*, 17> kT3 = {{
+        "ROLLBACK: discarded 0 change(s).",
+        "SQLSEL: transaction rolled back -- " BL2_TEXT,
+        "SQLSEL: INSERT refused -- " BL2_TEXT,
+        "ROLLBACK: discarded 0 change(s).",
+        "SQLSEL: transaction rolled back -- " BL2_TEXT,
+        "SQLSEL: UPDATE refused -- " BL2_TEXT,
+        "SQLSEL: INSERT refused -- the hex literal X'123' has an odd number of digits; two digits make a byte.",
+        "SQLSEL: INSERT refused -- the hex literal X'0G' holds a character that is not a hex digit.",
+        "SQLSEL: UPDATE refused -- the hex literal X'00' is a BLOB value; it is accepted only as a whole value an INSERT ... VALUES or an UPDATE ... SET stores (BLOBs are not compared).",
+        "SQLSEL: " BL2_HEXUSE,
+        "SQLSEL: PIC is a BLOB: it cannot be compared or tested in WHERE, ON or HAVING except by IS [NOT] NULL" BL2_TAIL,
+        "SQLSEL: DELETE refused -- PIC is a BLOB: it cannot be compared or tested in WHERE, ON or HAVING except by IS [NOT] NULL" BL2_TAIL,
+        "SQLSEL: PIC is a BLOB: it cannot be sorted (ORDER BY)" BL2_TAIL,
+        "SQLSEL: PIC is a BLOB: it cannot be grouped (GROUP BY)" BL2_TAIL,
+        "SQLSEL: PIC is a BLOB: it cannot be made DISTINCT" BL2_TAIL,
+        "SQLSEL: PIC is a BLOB: it cannot be passed to MAX()" BL2_TAIL,
+        "SQLSEL: PIC is a BLOB: it cannot be used in an expression" BL2_TAIL
+    }};
+    static constexpr std::array<const char*, 6> kT4 = {{
+        "ID | PIC", "1 | <blob 5 bytes>", "2 | <blob 0 bytes>", "3 | .NULL.", "4 | <blob 3 bytes>",
+        "4 row(s) selected."
+    }};
+    static constexpr std::array<const char*, 6> kT5 = {{
+        "SET BLOBMAX: 2 bytes",
+        "ROLLBACK: discarded 0 change(s).",
+        "SQLSEL: transaction rolled back -- PIC: the BLOB value is 3 bytes, over the BLOB limit of 2 bytes (SET BLOBMAX).",
+        "SQLSEL: UPDATE refused -- PIC: the BLOB value is 3 bytes, over the BLOB limit of 2 bytes (SET BLOBMAX).",
+        "SET BLOBMAX: 1073741824 bytes",
+        "COPY MEMO: wrote 5 bytes, BLOB PIC (sha256 " BL2_SHA5 "), to tmp/bl2_after.bin"
+    }};
+    static constexpr std::array<const char*, 2> kMarkers = {{
+        "BL2_T1_file_written",
+        "BL2_T4_four_rows"
+    }};
+#undef BL2_SHA5
+#undef BL2_TAIL
+#undef BL2_TEXT
+#undef BL2_HEXUSE
+    if (!validate_true_marker_contract(transcript, "BLOB_B2", "BL2_", kMarkers) ||
+        !require_exact_transcript_block(transcript, "BLOB_B2", "BL2-T1", kT1) ||
+        !require_exact_transcript_block(transcript, "BLOB_B2", "BL2-T2", kT2) ||
+        !require_exact_transcript_block(transcript, "BLOB_B2", "BL2-T3", kT3) ||
+        !require_exact_transcript_block(transcript, "BLOB_B2", "BL2-T4", kT4) ||
+        !require_exact_transcript_block(transcript, "BLOB_B2", "BL2-T5", kT5)) {
+        return false;
+    }
+    std::cout << "BLOB_B2: PASS -- SQLSEL stores a hex literal's bytes in a BLOB (digest back "
+                 "through COPY MEMO), X'' is empty and NULL is NULL, IS [NOT] NULL and COUNT "
+                 "work, text and malformed or misplaced literals and every B-h use are refused "
+                 "by name with nothing applied, and SET BLOBMAX applies to SQL (5 exact blocks, "
+                 "2 markers).\n";
+    return true;
+}
+
 bool validate_tblnamelen(const std::string& transcript)
 {
     // The refused name is shown as its first 40 bytes and "...", so a long
@@ -11706,6 +11791,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_export_memo_text(transcript);
         case RegressionValidator::BlobB1V1:
             return validate_blob_b1(transcript);
+        case RegressionValidator::BlobB2V1:
+            return validate_blob_b2(transcript);
         case RegressionValidator::ImportsqlCsvQuotedV1:
             return validate_importsql_csv_quoted(transcript);
         case RegressionValidator::DdlSeedCsvV1:

@@ -1,0 +1,115 @@
+; ============================================================
+; x64 BLOB phase B2a v1 (2026-12-18 PT, DQ-0084, lane AIF-070)
+;
+; WHY THIS EXISTS. B0 put the native BLOB field type W into the engine core
+; and B1 gave the CLI its byte commands. B2a gives SQL its BLOB (owner
+; rulings B-d, B-g, B-h, B-k, B-m, approved 2026-12-17 PT; go on B2
+; 2026-12-18 PT):
+;   INSERT ... VALUES (.., X'00FF..') and UPDATE ... SET PIC = X'..'
+;     store the literal's bytes (X'' = the empty BLOB, NULL = NULL);
+;   text into a BLOB is refused BEFORE anything is staged (measured on the
+;     build before B2a: INSERT of 'abc' gave "COMMIT: partial OK=0 FAIL=1"
+;     and left a journal that replayed at the next USE);
+;   a BLOB is selected, stored, tested with IS [NOT] NULL or counted, and
+;     nothing else: compare, ORDER BY, GROUP BY, DISTINCT, MAX and the like
+;     are refused by name (B-h), and so is a hex literal anywhere but a
+;     stored value;
+;   SET BLOBMAX applies to SQL writes too.
+; The ODBC half (binary parameters in, bytes out) is graded by the
+; odbc_native_blob ctest in bindings/odbc (tests/blob_test.cpp).
+;
+; WHAT IS ASSERTED. BlobB2V1 grades the BL2_ markers and the exact blocks
+; BL2-T1 .. BL2-T5.
+;   T1  INSERT with X'00FF0D0A1A' stores 5 bytes; COPY MEMO writes them
+;       back with their digest
+;       (sha256 4c36b5963c66ad06ed4cedebd1e4d93e1fd59a0339d6ef81357494c20bfd4704).
+;   T2  UPDATE SET X'414243', X'' and NULL; SELECT shows the sizes and
+;       .NULL.; IS NULL, IS NOT NULL and COUNT(PIC) are allowed.
+;   T3  refusals by name: text INSERT and UPDATE, malformed hex (odd, non
+;       hex), hex in WHERE, and the B-h uses.
+;   T4  nothing was half-applied: after the refusals the table, reopened,
+;       holds exactly the rows T1/T2 stored.
+;   T5  SET BLOBMAX 2 refuses a 3-byte SQL UPDATE; DEFAULT restores it.
+;
+; NOT CLAIMED: LENGTH/OCTET_LENGTH, a hash function, file functions and
+; LEN() on a BLOB (phase B2b); ODBC_DRIVER regression rows (B2b, Grimwood).
+;
+; Disposable SANDBOX table BLOBB2, erased at both ends; files tmp/bl2_*.
+; Mints no catalog row. Explicit-run until soaked.
+; ============================================================
+
+SET ECHO OFF
+STOP_ON_ERROR OFF
+
+SET PATH DBF dbf/sandbox
+SET PATH INDEXES indexes/sandbox
+SET PATH LMDB lmdb/sandbox
+WORKSPACE CLOSE ALL
+ERASE BLOBB2 CONFIRM
+SET BLOBMAX DEFAULT
+
+FORMULA "BLOBB2-REGRESSION-BEGIN"
+
+SELECT 1
+CREATE X64 BLOBB2 (ID N(4,0), PIC W NULL)
+
+; T1 -- a hex literal stores its bytes.
+FORMULA "BL2-T1-BEGIN"
+SQLSEL INSERT INTO BLOBB2 (ID, PIC) VALUES (1, X'00FF0D0A1A')
+GOTO 1
+COPY MEMO PIC TO tmp/bl2_one.bin OVERWRITE
+FORMULA "BL2-T1-END"
+? "BL2_T1_file_written:" + FILE("tmp/bl2_one.bin")
+
+; T2 -- UPDATE, the empty BLOB, NULL; the allowed uses.
+SQLSEL INSERT INTO BLOBB2 (ID, PIC) VALUES (2, X'')
+SQLSEL INSERT INTO BLOBB2 (ID, PIC) VALUES (3, NULL)
+SQLSEL INSERT INTO BLOBB2 (ID, PIC) VALUES (4, x'ff')
+FORMULA "BL2-T2-BEGIN"
+SQLSEL UPDATE BLOBB2 SET PIC = X'414243' WHERE ID = 4
+SQLSEL SELECT ID, PIC FROM BLOBB2
+SQLSEL SELECT ID FROM BLOBB2 WHERE PIC IS NULL
+SQLSEL SELECT ID FROM BLOBB2 WHERE PIC IS NOT NULL
+SQLSEL SELECT COUNT(PIC) FROM BLOBB2
+FORMULA "BL2-T2-END"
+
+; T3 -- refusals by name.
+FORMULA "BL2-T3-BEGIN"
+SQLSEL INSERT INTO BLOBB2 (ID, PIC) VALUES (9, 'abc')
+SQLSEL UPDATE BLOBB2 SET PIC = 'abc' WHERE ID = 1
+SQLSEL INSERT INTO BLOBB2 (ID, PIC) VALUES (9, X'123')
+SQLSEL INSERT INTO BLOBB2 (ID, PIC) VALUES (9, X'0G')
+SQLSEL UPDATE BLOBB2 SET ID = 9 WHERE PIC = X'00'
+SQLSEL SELECT ID FROM BLOBB2 WHERE ID = X'01'
+SQLSEL SELECT ID FROM BLOBB2 WHERE PIC = 'x'
+SQLSEL DELETE FROM BLOBB2 WHERE PIC <> 'x'
+SQLSEL SELECT ID, PIC FROM BLOBB2 ORDER BY PIC
+SQLSEL SELECT PIC, COUNT(*) FROM BLOBB2 GROUP BY PIC
+SQLSEL SELECT DISTINCT PIC FROM BLOBB2
+SQLSEL SELECT MAX(PIC) FROM BLOBB2
+SQLSEL SELECT PIC || 'x' FROM BLOBB2
+FORMULA "BL2-T3-END"
+
+; T4 -- nothing half-applied: reopen and look.
+USE
+USE BLOBB2
+? "BL2_T4_four_rows:" + (RECCOUNT() = 4)
+FORMULA "BL2-T4-BEGIN"
+SQLSEL SELECT ID, PIC FROM BLOBB2
+FORMULA "BL2-T4-END"
+
+; T5 -- SET BLOBMAX applies to SQL.
+FORMULA "BL2-T5-BEGIN"
+SET BLOBMAX TO 2
+SQLSEL UPDATE BLOBB2 SET PIC = X'010203' WHERE ID = 1
+SET BLOBMAX DEFAULT
+GOTO 1
+COPY MEMO PIC TO tmp/bl2_after.bin OVERWRITE
+FORMULA "BL2-T5-END"
+USE
+
+SET PATH DBF dbf/sandbox
+WORKSPACE CLOSE ALL
+ERASE BLOBB2 CONFIRM
+
+FORMULA "BLOBB2-REGRESSION-END"

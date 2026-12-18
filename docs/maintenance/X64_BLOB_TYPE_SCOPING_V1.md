@@ -196,3 +196,18 @@ Owner "go" on B1 2026-12-18 PT, after B0 merged (PR 443) and its Windows check p
 **Scope kept.** COPY MEMO and APPEND MEMO work on x64 W only: an x64 text memo M still takes REPLACE (COPY MEMO refuses it), and FoxPro/VFP memo writes stay with lane AIF-180.
 
 **Proof (Linux, cloud container, core preset).** `BLOB_B1: PASS`; ctest 64/66 (the two environmental failures as on development); X64NULLASSERT, EXPORTMEMO, WORKSPACE_MEMO, SQLSEL_DML_NULL pass; curated suite verdicts identical spec by spec to B0.
+
+
+## 10. B2a as built (2026-12-18 PT)
+
+Owner "go" on B2 2026-12-18 PT, after B1 merged (PR 450) and its Windows check passed (curated 39/39). B2 is split into two PRs: B2a (this section) and B2b (`LENGTH`/`OCTET_LENGTH`, a hash function, the two file functions and `LEN()`, ODBC_DRIVER rows on Grimwood). Branch `claude/dq-0084-blob-b2`.
+
+**Measured first.** On the build before B2a (Linux, development `d04cb844`), SQLSEL treated a W column as its display text: `ORDER BY`, `GROUP BY`, `DISTINCT` and `MAX` ran on `<blob N bytes>`, and `INSERT ... VALUES (3,'abc')` gave "COMMIT: partial OK=0 FAIL=1" and left a journal that replayed at the next USE, after which later statements were refused for "buffered changes outside this SQL transaction".
+
+**What changed.**
+- ODBC read (B-d): `src/session/session.cpp` decodes a native W as its bytes (`memo_payload`, slot kind `BlobId8`; the space-filled slot is the empty BLOB) and reports the column as binary; the driver already maps `W` to `SQL_LONGVARBINARY`.
+- ODBC write: binary parameters already reach SQLSEL as byte values (WM-10b, `ByteValueScope`); `src/cli/sqlsel_statement.cpp` now lets them into a W slot (`memo_field_writable`, `append_memo_objects` with `update_binary_id`). Zero bytes store the empty BLOB; SET BLOBMAX applies (ConstraintViolation, names the limit). Text into a W is refused by name with nothing applied, which ends the half-applied COMMIT above.
+- Hex literal (B-k): `include/sqlsel/blob_sql.hpp` (header-only) rewrites each `X'..'` of an INSERT VALUES or UPDATE SET value into a byte value, the same route a binary parameter takes, so CLI and ODBC store identically. `X''` is the empty BLOB. Odd digit counts and non-hex characters are refused; a hex literal anywhere else (WHERE, a SELECT) is refused by name.
+- B-h refusals (`blob_use_refusal`): a BLOB may be selected as a plain item, stored, tested with IS [NOT] NULL and counted. Compare (WHERE/ON/HAVING), ORDER BY, GROUP BY, DISTINCT, any function but COUNT, and expressions are refused by name, for SELECT (CLI and ODBC) and for INSERT/UPDATE/DELETE. Known limit: the check is by column name before binding, so a same-named non-BLOB column of another table in the same statement is refused too.
+
+**Proof (Linux, cloud container).** New ctest `odbc_native_blob` (`bindings/odbc/tests/blob_test.cpp`, odbc-linux preset): a 259-byte binary parameter, zero bytes, `X'..'` insert and update, NULL, the refusals, SET BLOBMAX, and a fresh read-only session reading the bytes back exactly. odbc-linux ctest 8/8. New spec `BLOB_B2` (explicit-run; `scripts/blob_b2_regression.dts`, validator `BlobB2V1`): PASS; mutation check (one changed literal) turns it FAIL. 37 SQLSEL specs plus BLOB_B1, EXPORTMEMO and WORKSPACE_MEMO give the same verdicts spec by spec as the build without B2a (the FAILs there are this container's, no index library). Core ctest: the same two environmental failures as on development.

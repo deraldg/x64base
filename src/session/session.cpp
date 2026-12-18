@@ -58,7 +58,9 @@ std::string trim_spaces(std::string s) {
     return s.substr(start, s.find_last_not_of(' ') - start + 1);
 }
 // The VFP binary flag (0x04 at descriptor byte 18), which x64 inherits.
+// DQ-0084 B2: a native x64 BLOB (W(8)) is binary by its type, not by a flag.
 bool binary_field(const xbase::DbArea& area, int field) {
+    if (xbase::is_x64_blob_field(area, field)) return true;
     const auto& extras=area.fieldExtras();
     return field>0 && size_t(field)<=extras.size() && extras[field-1].binary;
 }
@@ -148,15 +150,21 @@ struct Session::Impl {
     // D7 (ODBC-018): a binary-flagged memo returns its payload bytes whatever
     // the DTX payload kind; a text memo still requires a TextUtf8 object.
     std::string memo_payload(xbase::DbArea& area, int field, const std::string& native) {
-        const auto kind=xbase::x64_memo_slot_kind(area,field);
+        auto kind=xbase::x64_memo_slot_kind(area,field);
+        // DQ-0084 B2: a native BLOB W(8) holds the same 8-byte object id as
+        // M(8); its payload is always the bytes. A never-written slot (APPEND
+        // BLANK space-fills it) is the empty BLOB, as the CLI reads it.
+        const bool blob=kind==xbase::X64MemoSlotKind::BlobId8;
+        if(blob) kind=xbase::X64MemoSlotKind::ObjectId8;
         if(kind!=xbase::X64MemoSlotKind::ObjectId8 && kind!=xbase::X64MemoSlotKind::RefToken16)
             throw Error(Code::unsupported,"Unsupported memo slot format");
-        const bool binary=binary_field(area,field);
+        const bool binary=blob || binary_field(area,field);
         std::uint64_t id=0;
         if(kind==xbase::X64MemoSlotKind::ObjectId8) {
             bool valid=false; id=xbase::parse_u64_or_zero(native,valid);
             if(!valid) throw Error(Code::conversion,"Invalid memo object id");
             if(!id) return {};
+            if(blob && id==0x2020202020202020ULL) return {};
         } else if(trim_spaces(native).empty()) return {};
         auto sidecar=fs::path(area.filename()); sidecar.replace_extension(".dtx");
         std::error_code ec;
@@ -751,6 +759,7 @@ sqlsel::SelectResult Session::execute_select(const std::string& sql) {
         if(area.versionByte()!=xbase::DBF_VERSION_64 && (type=='M' || type=='G' || type=='P'))
             return impl_->fpt_payload(area,field,native,type);
         if(type=='M') return impl_->memo_payload(area,field,native);
+        if(type=='W' && xbase::is_x64_blob_field(area,field)) return impl_->memo_payload(area,field,native);   // DQ-0084 B2
         if(type=='G') throw Error(Code::unsupported,"General field storage has no x64 decoder");
         if(std::string("CNFDLIYB").find(type)==std::string::npos)
             throw Error(Code::unsupported,"Field needs a lossless session-owned ODBC decoder");
