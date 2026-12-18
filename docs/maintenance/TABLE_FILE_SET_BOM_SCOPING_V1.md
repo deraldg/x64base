@@ -109,6 +109,7 @@ runtime probe. "Root" is the path slot it resolves under.
 | 24 | Workspace references | `AREA` lines in saved postures; MINIDB payloads | workspace catalog | row-member / copy | A saved posture names the table by path. |
 | 25 | DDICT rows | rows keyed `DDICT:<family>:<table>:<id>` | DDICT catalog | row-member | Documentary. |
 | 26 | Relations | `.relations/relations.json` entries naming the table | cwd | row-member | `relations_boot.cpp` |
+| 27 | RAM CDX stale mark | `<stem>.cdx.stale` | INDEXES (RAM disk only) | index state | Added 2026-12-17 PT, ruling D2 A (AIF-202). One byte, written by the first edit after a build of a native CDX on the RAM disk, read on open, removed by REINDEX CDX; `src/xindex/cdx_native_backend.cpp`. Listed in `table_companions.hpp`. |
 
 Not members (checked and excluded): `.erz` ersatz profiles, `.dtschema(s)`
 postures (they reference tables, row 24), `X64MemoStore`'s `.lob`/`.meta`

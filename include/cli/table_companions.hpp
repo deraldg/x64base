@@ -137,10 +137,15 @@ inline std::vector<std::filesystem::path> same_stem_companions(const std::filesy
     const fs::path idx = dottalk::paths::resolve_index(stem + ".idx");
     fs::path cdx_meta = cdx;
     cdx_meta += ".meta";
+    // D2 A (2026-12-17 PT): the RAM CDX stale mark, "<container>.stale". It is
+    // written only on the RAM disk, so on a real root it is normally absent.
+    fs::path cdx_stale = cdx;
+    cdx_stale += ".stale";
     files.push_back(inx);
     files.push_back(cnx);
     files.push_back(cdx);
     files.push_back(cdx_meta);
+    files.push_back(cdx_stale);
     files.push_back(idx);
 
     // LMDB backend env for the public CDX container (optional, active LMDB root)

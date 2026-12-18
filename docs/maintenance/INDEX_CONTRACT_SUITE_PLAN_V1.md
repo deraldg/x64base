@@ -215,3 +215,42 @@ Upgrade note: an index built before D1 has no keys for records deleted
 before it was built, so under SET DELETED OFF those records are missing
 from the order until REINDEX / BUILDLMDB / REBUILD runs once (or the record
 is recalled). Under SET DELETED ON, the default, nothing visible changes.
+
+## 2026-12-17 PT: ruling D2 option A landed (truthful RAM CDX staleness)
+
+Owner "go" 2026-12-17 PT on the scope check. The RAM CDX (native CDX-V64 on
+the RAM disk, CdxNativeBackend) never maintains itself: an edit only marked
+it stale in memory, and the mark was lost when the table was closed and
+reopened, so a reopened stale RAM CDX looked fresh. SEEK and INDEXSEEK never
+used it at all (they required the disk form, CdxBackend), which is why ICR
+R3.4 and R3.7 were marked.
+
+| Where | Before | After |
+|---|---|---|
+| CdxNativeBackend::upsert / erase | stale_ = true in memory | also writes `<cdx>.stale` beside the container on the RAM disk |
+| CdxNativeBackend::open | always fresh | stale when `<cdx>.stale` is present |
+| CdxNativeBackend::rebuild | fresh in memory | also erases `<cdx>.stale` |
+| SEEK through the order (cmd_seek.cpp) | disk CDX only | any backend on the container; a stale RAM CDX falls to the table scan |
+| INDEXSEEK (cmd_indexseek.cpp) | disk CDX only, else 0 | any backend; a stale RAM CDX uses a table scan (exact = lowest live record, SOFT = smallest value >= key) |
+| ERASE / OVERWRITE companions (table_companions.hpp) | - | `<cdx>.stale` listed |
+| File-set inventory (TABLE_FILE_SET_BOM_SCOPING_V1.md) | - | row 27, RAM CDX stale mark |
+
+The mark lives only on the RAM disk (ramfs), so it lasts as long as the
+container it describes and never reaches a real disk. The stale gate applies
+only to CDX backends other than CdxBackend: on CNX wasStale() can also mean
+a failed load, and that path is unchanged.
+
+INDEX_CONTRACT: the ICR R3.4 and R3.7 marks are gone (RAM CDX now gives the
+common answers), and new R6.2 (SEEK "BAKER" and INDEXSEEK "BAKER" after the
+edits and reopen of R6.1) answers "T. 7 INDEXSEEK(): 7" on every pair. 35
+rows, 11 marked cells.
+
+Checks, cloud Linux g++ 13, both SORTED and BPTREE: INDEX_CONTRACT 35/35 on
+all four pairs; the 36-line index + DELETE + curated list gives the same
+PASS/FAIL lines as the D1 build (29 PASS; SQLSEL_JOIN_EDGES, LEFT_JOIN,
+JOIN_FAMILY fail the same way on base in the cloud); curated suite 24/39
+with identical failure lines; ctest 72/73 (dottalkpp_demo_erp_tour,
+pre-existing). Not yet run: MSVC on Grimwood.
+
+Still open from D2: option B (keep the RAM CDX maintained) waits, per the
+ruling.
