@@ -1,4 +1,24 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: fullstack_docs
+# layer: tool
+# owns: the one shared Python reader for x64 (0x64) and classic DBF headers and
+#       records, report-only (never writes); the house's own parser, NOT the PyPI
+#       dbfread package, which cannot read x64 headers
+# project: project.x64base.runtime
+# lane: full_stack_documentation
+# owner: member.derald
+# status: supported
+# entry: import dbfread; dbfread.read(path)  (sibling module; callers put tools/fullstack_docs on sys.path)
+# invoked_by: tools/fullstack_docs/measure_test_schemas.py,
+#       tools/fullstack_docs/build_documentation_progress.py,
+#       tools/fullstack_docs/check_help_meta_harvest_freshness.py,
+#       tools/fullstack_docs/contract_inventory.py, tools/fullstack_docs/entity_stages.py,
+#       tools/fullstack_docs/export_help_meta_harvest.py, tools/fullstack_docs/generate_syscmd.py,
+#       tools/fullstack_docs/message_inventory.py, tools/fullstack_docs/normcheck_v1.py,
+#       tools/fullstack_docs/refcheck_v1.py, tools/fullstack_docs/stack_audit_v1.py,
+#       tools/passes/schema_audit.py, tools/staging/generate_public_manifest.py,
+#       tools/datadict/review/curation_inventory.py
 """
 Shared X64/DBF reader for the full-stack documentation tooling.
 
