@@ -10,6 +10,7 @@
 #pragma once
 #include <string>
 #include <cstdint>
+#include <cstddef>
 #include <vector>
 
 namespace xbase { class DbArea; }
@@ -198,6 +199,22 @@ bool force_unlock_record(DbArea& a, std::uint64_t recno, std::string* err = null
 
 // Cleanup any locks created by this process for this area (best-effort)
 void release_held(DbArea& a);
+
+// -------- UNLOCK with no argument (owner card 2026-12-18 PT, "Approve the core
+// change") -------------------------------------------------------------------
+// Visual FoxPro's UNLOCK: release every lock THIS SESSION holds in this work
+// area -- each of its record locks and its plain table lock (LOCK TABLE /
+// FLOCK). Two things are kept on purpose: reader leases (a scan in progress)
+// and a write-intent table lock, which belongs to an open SQLSEL/ODBC write
+// transaction and is released by its COMMIT or ROLLBACK, not by UNLOCK.
+// release_held() is the close-time sweep and drops all of these; this is the
+// user-facing release and drops only what the user took.
+struct UserLockRelease {
+    std::size_t records{0};     // record locks released
+    bool        table{false};   // the plain table lock was released
+    bool        kept_intent{false}; // a write-intent table lock was left in place
+};
+UserLockRelease release_user_locks(DbArea& a);
 
 // -------- One record write (DQ-0075, owner ruling 2026-12-17 PT) --------------
 // The lock a single-record write (REPLACE, DELETE, RECALL) takes around its

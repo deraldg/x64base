@@ -620,6 +620,40 @@ int main(int argc, char** argv) {
             xbase::locks::set_write_wait_ms(saved);
         }
 
+        // G13 (owner card 2026-12-18 PT, VFP UNLOCK): release_user_locks drops
+        // every record lock and the plain table lock this session holds in the
+        // area, and keeps a write-intent table lock.
+        {
+            const fs::path record_lock2 = fs::path(dbf.string() + ".lock.2");
+            error.clear();
+            ok &= require(xbase::locks::try_lock_record(area, 1, me, &error) &&
+                          xbase::locks::try_lock_record(area, 2, me, &error),
+                          "G13a record locks refused: " + error);
+            error.clear();
+            ok &= require(xbase::locks::try_lock_table(area, me, &error),
+                          "G13a table lock refused: " + error);
+            const auto r = xbase::locks::release_user_locks(area);
+            ok &= require(r.records == 2 && r.table && !r.kept_intent,
+                          "G13a UNLOCK did not report two records and the table (records "
+                          + std::to_string(r.records) + ")");
+            ok &= require(!fs::exists(record_lock) && !fs::exists(record_lock2) && !fs::exists(table_lock),
+                          "G13a UNLOCK left a lock file behind");
+
+            error.clear();
+            ok &= require(xbase::locks::try_lock_table_intent(area, me, &error),
+                          "G13b intent lock refused: " + error);
+            const auto r2 = xbase::locks::release_user_locks(area);
+            ok &= require(r2.kept_intent && !r2.table && fs::exists(table_lock),
+                          "G13b UNLOCK released a write transaction's intent lock");
+            error.clear();
+            ok &= require(xbase::locks::unlock_table(area, me, &error),
+                          "G13b intent unlock failed: " + error);
+
+            const auto r3 = xbase::locks::release_user_locks(area);
+            ok &= require(r3.records == 0 && !r3.table && !r3.kept_intent,
+                          "G13c UNLOCK with nothing held reported a release");
+        }
+
         bool temp_left = false;
         for (const auto& e : fs::directory_iterator(dir, ec))
             if (e.path().filename().string().rfind(".x64lock-", 0) == 0) temp_left = true;
