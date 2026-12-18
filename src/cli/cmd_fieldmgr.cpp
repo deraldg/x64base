@@ -30,6 +30,7 @@
 //   FIELDMGR DELETE <name>
 //   FIELDMGR MODIFY <name> NAME <newname>
 //   FIELDMGR MODIFY <name> TYPE <type>
+//   FIELDMGR MODIFY <name> TYPE W
 //   FIELDMGR MODIFY <name> TO <newname> <type>
 //   FIELDMGR COPY TO <target>
 //   FIELDMGR VALIDATE
@@ -42,6 +43,7 @@
 //   FIELDMGR APPEND NOTES M
 //   FIELDMGR DELETE ZIP
 //   FIELDMGR MODIFY ZIP NAME POSTAL
+//   FIELDMGR MODIFY PIC TYPE W
 //   FIELDMGR VALIDATE
 //
 // notes:
@@ -62,6 +64,13 @@
 //     AIF-177, owner ruling 2026-12-15 PT): refused, nothing changed, while
 //     another session holds a table, record or write-intent lock, a reader
 //     lease or a pending commit on the table.
+//   MODIFY <name> TYPE W (DQ-0084 B5, 2026-12-18 PT, ruling B-d) turns an x64
+//     memo field that carries the old binary flag into a BLOB field, in place:
+//     every row is first read as bytes (all or nothing), then one header write
+//     changes the type, clears the flag and sets the table's BLOB flag; rows
+//     and .dtx objects are unchanged. Prints the BLOB check line, then reopens
+//     the table. Refused: a text memo, any other type, a non-x64 table, a
+//     table another session holds. Other MODIFY forms are not implemented yet.
 //   COPY exports or copies field metadata through the fields manager layer.
 //   VALIDATE and CHECK report field/schema consistency.
 //   REBUILD INDEXES delegates index rebuild through the fields manager layer.
@@ -83,6 +92,9 @@
 //
 
 #include "xbase/fields.hpp"
+#include "cli/blob_retype.hpp"
+#include "memo/memo_auto.hpp"
+#include "memo/memostore.hpp"
 
 #include <cctype>
 #include <iostream>
@@ -134,6 +146,44 @@ void print_result(const fields::Result& r)
     if (!r.message.empty()) {
         std::cout << r.message << "\n";
     }
+}
+
+// DQ-0084 B5: FIELDMGR MODIFY <field> TYPE W. The engine retypes the header;
+// this side reads every row as bytes first (the engine does not link the memo
+// store), prints the B3 check line for the field, and reopens the table with
+// its memo store so the new type is what the session sees.
+void modify_type_to_blob(xbase::DbArea& db, const std::string& fieldName)
+{
+    auto* store = dynamic_cast<dottalk::memo::MemoStore*>(cli_memo::memo_backend_for(db));
+    cli_blob::BlobTally tally;
+    const fields::Result r = fields::retypeMemoToBlob(
+        db, fieldName,
+        [&](xbase::DbArea& area, int field1, std::string& why) {
+            return cli_blob::verify_rows_as_blob(area, field1, store, tally, why);
+        });
+    if (r.status != fields::Status::Ok) {
+        print_result(r);
+        return;
+    }
+    const int idx0 = fields::findFieldCI(db, fieldName);
+    const std::string name = idx0 >= 0 ? db.fields()[static_cast<std::size_t>(idx0)].name : fieldName;
+    tally.print("FIELDMGR MODIFY", [&](std::size_t) { return name; }, std::cout);
+
+    const std::string path = db.filename();
+    cli_memo::memo_auto_on_close(db);
+    db.close();
+    try {
+        db.open(path);
+    } catch (const std::exception& ex) {
+        print_result(r);
+        std::cout << "FIELDMGR MODIFY TYPE: the header was rewritten, but the reopen failed: "
+                  << ex.what() << "\n";
+        return;
+    }
+    std::string memo_err;
+    if (!cli_memo::memo_auto_on_use(db, path, true, memo_err))
+        std::cout << "FIELDMGR MODIFY TYPE: reopened, but the memo store did not attach: " << memo_err << "\n";
+    print_result(r);
 }
 
 bool parse_append_spec(const std::string& rest,
@@ -240,6 +290,12 @@ void cmd_FIELDMGR(xbase::DbArea& db, std::istringstream& iss)
             std::string spec = trim_copy(rest.substr(prefix.size()));
             if (spec.empty()) {
                 std::cout << "FIELDMGR MODIFY TYPE: missing type specification\n";
+                return;
+            }
+
+            const std::string uspec = upper_copy(spec);
+            if (uspec == "W" || uspec == "W(8)" || uspec == "BLOB") {
+                modify_type_to_blob(db, fieldName);
                 return;
             }
 

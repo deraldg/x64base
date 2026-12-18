@@ -12,6 +12,7 @@
 #include "xbase.hpp"
 
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -124,6 +125,22 @@ Result modifyType(xbase::DbArea& db,
 Result modifyTo(xbase::DbArea& db,
                 const std::string& oldName,
                 const xbase::FieldDef& newDef);
+
+// DQ-0084 B5 (ruling B-d): FIELDMGR MODIFY <field> TYPE W. Retypes an x64
+// memo field that carries the old binary flag (M(8), descriptor byte 18 bit
+// 0x04) into a BLOB field (W(8)) IN PLACE: the 8-byte object ids in the rows
+// and the .dtx objects are untouched; the descriptor's type byte becomes 'W',
+// the 0x04 bit is cleared, and the table's DBF64_FLAG_HAS_BLOB is set, all in
+// ONE header write. The table is held exclusively throughout. Before any byte
+// is written, `check_rows` must accept every row (the caller reads each
+// object as bytes; the engine does not link the memo store). A plain text
+// memo, another type, a non-x64 table or a table in use is refused with
+// nothing changed. The area is left OPEN BUT STALE on success: the caller
+// must close and reopen it so the new field type is read.
+using BlobRowCheck = std::function<bool(xbase::DbArea& db, int field1, std::string& why)>;
+Result retypeMemoToBlob(xbase::DbArea& db,
+                        const std::string& fieldName,
+                        const BlobRowCheck& check_rows);
 
 Result copyTo(xbase::DbArea& db, const std::string& targetPath);
 Result copyToMap(xbase::DbArea& db,
