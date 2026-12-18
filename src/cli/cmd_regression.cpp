@@ -274,6 +274,7 @@ enum class RegressionValidator {
     BulkNumericV1,       // 2026-12-08 IMPORT/COPY/SORT numeric gate
     TblNameLenV1,        // 2026-12-15 table names must fit the file system (cap 192)
     ExportMemoTextV1,    // 2026-12-15 EXPORT ... MEMO TEXT (opt-in memo text, default unchanged)
+    BlobB1V1,            // 2026-12-18 x64 BLOB phase B1: COPY MEMO / APPEND MEMO / SET BLOBMAX / display
     ImportsqlCsvQuotedV1, // 2026-12-15 IMPORTSQL DELIM COMMA quoted CSV + memo text stored
     DdlSeedCsvV1,         // 2026-12-16 DDL SEED CSV memo attach, honest failure, source_name, source sha256
     JsonRowsV1,           // 2026-12-16 IMPORTSQL/DDL SEED/EXPORT JSON and NDJSON rows (AIF-206 M2)
@@ -444,7 +445,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 187> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 188> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -1752,6 +1753,15 @@ constexpr std::array<RegressionSpec, 187> kRegressionSpecs{{
         true,   // AIF-078 L2: WORKSPACE SAVE exm_regress MEMO MINIDB mints a catalog row
         RegressionValidator::ExportMemoTextV1,
         true    // EXPORT/IMPORT counts and refusals are cli::cmdout lines
+    },
+    {
+        "BLOB_B1",
+        "blob_b1_regression.dts",
+        "x64 BLOB PHASE B1 (2026-12-18 PT, DQ-0084, lane AIF-070; owner rulings B-f, B-g, B-i, B-j approved 2026-12-17 PT, go on B1 2026-12-18 PT). Phase B0 put the native BLOB field type W (an 8-byte DTX object id; bytes as Binary objects in the table's .dtx) into the engine core; B1 gives the CLI its byte commands and display: COPY MEMO <blob> TO <file> [OVERWRITE] writes the bytes exactly, APPEND MEMO <blob> FROM <file> [OVERWRITE] adds a file's bytes on the end (or in place with OVERWRITE) through the REPLACE funnel, SET BLOBMAX TO <bytes>|DEFAULT is the size limit (default 1 GiB, hard cap 2147483647, refused not clamped), and LIST/DISPLAY/BROWSE show <blob N bytes>, never the bytes or the id. Both byte commands print the byte count and the SHA-256, so the round trip is graded by digest. Fixture blob_bytes_v1.bin (515 bytes: 0x00..0xFF, CR LF 0x1A, 0xFF..0x00; -text). BlobB1V1 grades 4 true markers, 7 exact blocks and 6 required fragments: a new BLOB is empty (T1); fixture in, out to a file and that file in again, one digest throughout (T2); append on the end gives the doubled digest and OVERWRITE restores 515 (T3); NULL is not the empty BLOB: a NULL writes no file, the empty BLOB writes a 0-byte file, and that file with OVERWRITE leaves the empty BLOB, not NULL (T4); SET BLOBMAX 600 refuses a 1030-byte value, 3000000000 is refused, DEFAULT is 1 GiB (T5); REPLACE of text, APPEND MEMO into a non-BLOB field and from a missing file refuse by name (T6); PACK keeps the Binary objects, LIST shows the sizes and MEMO VERIFY finds no orphan (T7). NOT CLAIMED: TABLE buffering; BROWSE/BROWSETUI (interactive, same helper); values near the 1 GiB default; ODBC and SQLSEL (phase B2). Disposable SANDBOX BLOBB1 erased at both ends; files tmp/blb_*; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::BlobB1V1,
+        true    // APPEND MEMO / SET BLOBMAX lines are cli::cmdout
     },
     {
         "IMPORTSQL_CSV",
@@ -9485,6 +9495,81 @@ bool validate_export_memo_text(const std::string& transcript)
     return true;
 }
 
+bool validate_blob_b1(const std::string& transcript)
+{
+#define BLB_SHA1 "82e720da5c3cd14ed55666fc8ba94a3f8015766d9d0e205ddcb991e505ad0e0d"
+#define BLB_SHA2 "f0a71fff276925d57527cdedd6e2ff912edbb3b5d836d25d97db97106f89834b"
+#define BLB_SHA0 "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    static constexpr std::array<const char*, 3> kT1 = {{
+        "Record 1", "ID = 1", "PIC = <blob 0 bytes>"
+    }};
+    static constexpr std::array<const char*, 3> kT2 = {{
+        "APPEND MEMO: stored 515 bytes in BLOB PIC, record 1 (sha256 " BLB_SHA1 ")",
+        "COPY MEMO: wrote 515 bytes, BLOB PIC (sha256 " BLB_SHA1 "), to tmp/blb_a.bin",
+        "APPEND MEMO: stored 515 bytes in BLOB PIC, record 2 (sha256 " BLB_SHA1 ")"
+    }};
+    static constexpr std::array<const char*, 6> kT3 = {{
+        "APPEND MEMO: stored 1030 bytes in BLOB PIC, record 1 (sha256 " BLB_SHA2 ")",
+        "COPY MEMO: wrote 1030 bytes, BLOB PIC (sha256 " BLB_SHA2 "), to tmp/blb_b.bin",
+        "APPEND MEMO: stored 515 bytes in BLOB PIC, record 1 (sha256 " BLB_SHA1 ")",
+        "Record 1", "ID = 1", "PIC = <blob 515 bytes>"
+    }};
+    static constexpr std::array<const char*, 9> kT4 = {{
+        "Record 3", "ID = 3", "PIC = .NULL.",
+        "COPY MEMO: field 'PIC' is NULL in this record; nothing written",
+        "COPY MEMO: wrote 0 bytes, BLOB PIC (sha256 " BLB_SHA0 "), to tmp/blb_empty.bin",
+        "APPEND MEMO: stored 0 bytes in BLOB PIC, record 3 (sha256 " BLB_SHA0 ")",
+        "Record 3", "ID = 3", "PIC = <blob 0 bytes>"
+    }};
+    static constexpr std::array<const char*, 4> kT5 = {{
+        "SET BLOBMAX: 600 bytes",
+        "APPEND MEMO: refused: the value would be 1030 bytes, over the BLOB limit of 600 bytes (SET BLOBMAX); nothing written",
+        "SET BLOBMAX: refused -- the limit must be 1..2147483647 bytes; the setting is unchanged",
+        "SET BLOBMAX: 1073741824 bytes"
+    }};
+    static constexpr std::array<const char*, 3> kT6 = {{
+        "REPLACE: field PIC is a BLOB: it holds bytes, not text, so a text value is refused (write BLOB bytes with APPEND MEMO PIC FROM <file> [OVERWRITE]; COPY MEMO PIC TO <file> reads them).",
+        "APPEND MEMO: field 'ID' is not a BLOB; APPEND MEMO writes x64 BLOB (W) fields (an x64 text memo takes REPLACE)",
+        "APPEND MEMO: source file not found: tmp/blb_no_such_file.bin"
+    }};
+    static constexpr std::array<const char*, 1> kT7 = {{
+        "COPY MEMO: wrote 515 bytes, BLOB PIC (sha256 " BLB_SHA1 "), to tmp/blb_after_pack.bin"
+    }};
+    static constexpr std::array<const char*, 6> kFragments = {{
+        "     1 1    <blob 515 bytes>",
+        "     2 2    <blob 515 bytes>",
+        "     3 3    <blob 0 bytes>",
+        "     4 4    <blob 0 bytes>",
+        "orphan objects : 0",
+        "VERIFY: OK"
+    }};
+    static constexpr std::array<const char*, 4> kMarkers = {{
+        "BLB_T2_file_written",
+        "BLB_T4_null_wrote_no_file",
+        "BLB_T4_empty_wrote_a_file",
+        "BLB_T4_empty_is_not_null"
+    }};
+#undef BLB_SHA1
+#undef BLB_SHA2
+#undef BLB_SHA0
+    if (!validate_true_marker_contract(transcript, "BLOB_B1", "BLB_", kMarkers) ||
+        !require_exact_transcript_block(transcript, "BLOB_B1", "BLB-T1", kT1) ||
+        !require_exact_transcript_block(transcript, "BLOB_B1", "BLB-T2", kT2) ||
+        !require_exact_transcript_block(transcript, "BLOB_B1", "BLB-T3", kT3) ||
+        !require_exact_transcript_block(transcript, "BLOB_B1", "BLB-T4", kT4) ||
+        !require_exact_transcript_block(transcript, "BLOB_B1", "BLB-T5", kT5) ||
+        !require_exact_transcript_block(transcript, "BLOB_B1", "BLB-T6", kT6) ||
+        !require_exact_transcript_block(transcript, "BLOB_B1", "BLB-T7", kT7) ||
+        !require_transcript_fragments(transcript, "BLOB_B1", kFragments)) {
+        return false;
+    }
+    std::cout << "BLOB_B1: PASS -- BLOB bytes go in with APPEND MEMO and out with COPY MEMO "
+                 "unchanged (one SHA-256 throughout), append and OVERWRITE work, NULL is not "
+                 "the empty BLOB, SET BLOBMAX refuses over the limit, text is refused by name, "
+                 "and PACK keeps the bytes (7 exact blocks, 4 markers, 6 fragments).\n";
+    return true;
+}
+
 bool validate_tblnamelen(const std::string& transcript)
 {
     // The refused name is shown as its first 40 bytes and "...", so a long
@@ -11619,6 +11704,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_tblnamelen(transcript);
         case RegressionValidator::ExportMemoTextV1:
             return validate_export_memo_text(transcript);
+        case RegressionValidator::BlobB1V1:
+            return validate_blob_b1(transcript);
         case RegressionValidator::ImportsqlCsvQuotedV1:
             return validate_importsql_csv_quoted(transcript);
         case RegressionValidator::DdlSeedCsvV1:

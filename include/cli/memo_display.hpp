@@ -29,6 +29,14 @@ namespace cli_memo
                                  const std::string& raw_value,
                                  std::string& out);
 
+    // x64 BLOB (W) marker: "<blob N bytes>", "<blob 0 bytes>" or
+    // "<blob refused: ...>". Returns false when the field is not an x64 BLOB.
+    // The caller decides NULL first.
+    bool x64_blob_marker(xbase::DbArea& area,
+                         int field1,
+                         const std::string& raw_value,
+                         std::string& out);
+
     std::string resolve_display_value(xbase::DbArea& area,
                                       int field1,
                                       const std::string& raw_value);

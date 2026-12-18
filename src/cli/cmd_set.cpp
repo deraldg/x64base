@@ -149,6 +149,7 @@
 #include <vector>
 
 #include "cli/command_output.hpp"
+#include "xbase/x64_blob_limits.hpp"   // SET BLOBMAX (DQ-0084 B1)
 #include "cli/output_router.hpp"
 #include "cli/settings.hpp"
 #include "xbase_locks.hpp"   // SET REPROCESS (ruling C-k)
@@ -1803,6 +1804,61 @@ void cmd_SET(xbase::DbArea& A, std::istringstream& args) {
             return;
         }
         xbase::locks::set_write_wait_ms(static_cast<std::uint32_t>(n));
+        report();
+        return;
+    }
+
+    // SET BLOBMAX TO <bytes>|DEFAULT  (DQ-0084 phase B1, ruling B-f, owner
+    // approved 2026-12-17 PT). The largest value one x64 BLOB (W) may hold.
+    // Default 1 GiB, hard cap 2147483647 (2^31-1); a value outside 1..cap is
+    // REFUSED with the limit named, never clamped. Process-wide, owned by
+    // xbase/x64_blob_limits.hpp so every BLOB writer (APPEND MEMO now, ODBC
+    // and SQLSEL later) reads one value. Shape copies SET REPROCESS.
+    // @dottalk.subusage v1
+    // parent: SET
+    // sub: BLOBMAX
+    // category: table
+    // tier: public
+    // status: experimental
+    // disp-style: inline
+    // handler: cmd_SET
+    // usage-access: SET USAGE
+    // brief: The largest x64 BLOB value in bytes (1..2147483647). Default
+    //   1073741824 (1 GiB). APPEND MEMO refuses a value that would pass it.
+    //   DEFAULT restores 1 GiB.
+    // usage:
+    //   SET BLOBMAX
+    //   SET BLOBMAX TO <bytes>|DEFAULT
+    //   SET BLOBMAX STATUS
+    if (opt == "BLOBMAX") {
+        const auto report = [&]() {
+            cli::cmdout::print_line("SET BLOBMAX: " + std::to_string(xbase::x64_blob_max_bytes()) + " bytes");
+        };
+        const auto usage = [&]() {
+            cli::cmdout::print_line("Usage: SET BLOBMAX TO <bytes>|DEFAULT   (1..2147483647; default 1073741824 = 1 GiB)");
+        };
+        std::string tok;
+        if (!(args >> tok)) { report(); return; }
+        std::string up = up_copy(tok);
+        if (up == "STATUS" || up == "CHECK") { report(); return; }
+        if (up == "USAGE" || up == "HELP" || up == "?") { usage(); return; }
+        if (up == "TO") {
+            if (!(args >> tok)) { usage(); return; }
+            up = up_copy(tok);
+        }
+        if (up == "DEFAULT") {
+            xbase::reset_x64_blob_max_bytes();
+            report();
+            return;
+        }
+        std::uint64_t n = 0;
+        bool digits = !up.empty() && up.size() <= 12;
+        for (char c : up) { if (c < '0' || c > '9') { digits = false; break; } n = n * 10 + static_cast<std::uint64_t>(c - '0'); }
+        if (!digits) { usage(); return; }
+        if (!xbase::set_x64_blob_max_bytes(n)) {
+            cli::cmdout::print_line("SET BLOBMAX: refused -- the limit must be 1..2147483647 bytes; the setting is unchanged");
+            return;
+        }
         report();
         return;
     }

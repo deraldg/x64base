@@ -1,0 +1,149 @@
+; ============================================================
+; x64 BLOB phase B1 v1 (2026-12-18 PT, DQ-0084, lane AIF-070)
+;
+; WHY THIS EXISTS. Phase B0 put the native BLOB field type (W, an 8-byte
+; DTX object id, bytes stored as Binary objects in the table's .dtx) into
+; the engine core. B1 gives the CLI its two byte commands and its display
+; (owner rulings B-f, B-g, B-i, B-j, approved 2026-12-17 PT):
+;   COPY MEMO <blob> TO <file> [OVERWRITE]      bytes out, exactly
+;   APPEND MEMO <blob> FROM <file> [OVERWRITE]  bytes in: on the end, or
+;                                               in place with OVERWRITE
+;   SET BLOBMAX TO <bytes>|DEFAULT              the size limit (1 GiB)
+;   LIST / DISPLAY show "<blob N bytes>", never the bytes or the id.
+; Both byte commands print the byte count and the SHA-256, so a byte-exact
+; round trip is graded by digest, without a compare tool.
+;
+; THE FIXTURE. blob_bytes_v1.bin (tracked, -text in .gitattributes): the 256
+; byte values 0x00..0xFF, then CR LF 0x1A, then 0xFF..0x00 -- 515 bytes,
+; sha256 82e720da5c3cd14ed55666fc8ba94a3f8015766d9d0e205ddcb991e505ad0e0d.
+; Every byte value, the line-end pair and the old DOS end-of-file mark, so a
+; text-mode read or a NUL-terminated copy anywhere on the path shows up.
+; The same bytes twice (1030) hash to
+; f0a71fff276925d57527cdedd6e2ff912edbb3b5d836d25d97db97106f89834b.
+;
+; WHAT IS ASSERTED. BlobB1V1 grades the BLB_ markers and the exact blocks
+; BLB-T1 .. BLB-T7.
+;   T1  a new BLOB is empty: DISPLAY shows <blob 0 bytes>.
+;   T2  APPEND MEMO stores the fixture (515 bytes, its digest); COPY MEMO
+;       writes it back (same digest); that file, appended into a second
+;       record, stores the same digest again -- the bytes went out and came
+;       back unchanged.
+;   T3  APPEND MEMO without OVERWRITE adds on the end (1030, the doubled
+;       digest), COPY MEMO reads the 1030; OVERWRITE puts 515 back.
+;   T4  NULL is not the empty BLOB (B-g): a NULL BLOB shows .NULL. and COPY
+;       MEMO writes no file; the empty BLOB writes a 0-byte file (the empty
+;       digest e3b0...); that 0-byte file, appended with OVERWRITE into the
+;       NULL record, leaves the EMPTY BLOB, not NULL.
+;   T5  SET BLOBMAX: 600 refuses a value that would be 1030 and writes
+;       nothing; 3000000000 is refused (hard cap 2147483647); DEFAULT is 1 GiB.
+;   T6  refusals by name: REPLACE of text into a BLOB, APPEND MEMO into a
+;       field that is not a BLOB, APPEND MEMO from a missing file.
+;   T7  PACK keeps the Binary objects (B0 fixed the PACK path that zeroed
+;       them): after PACK and USE, COPY MEMO gives the fixture digest back
+;       (exact block); LIST rows show the sizes and MEMO VERIFY finds no
+;       orphan (required fragments; LIST's footer line is not graded).
+;
+; NOT CLAIMED: TABLE buffering (APPEND MEMO goes through the REPLACE funnel,
+; which owns it, but no arm buffers); BROWSE and BROWSETUI show the same
+; marker through the same helper but are interactive and not driven here;
+; values near the 1 GiB default are not written (memory); ODBC and SQLSEL
+; are phase B2.
+;
+; Disposable SANDBOX table BLOBB1, erased at both ends; files tmp/blb_*.
+; blob_bytes_v1.bin is only read. Mints no catalog row. Explicit-run until
+; soaked.
+; ============================================================
+
+SET ECHO OFF
+STOP_ON_ERROR OFF
+
+SET PATH DBF dbf/sandbox
+SET PATH INDEXES indexes/sandbox
+SET PATH LMDB lmdb/sandbox
+WORKSPACE CLOSE ALL
+ERASE BLOBB1 CONFIRM
+SET BLOBMAX DEFAULT
+
+FORMULA "BLOBB1-REGRESSION-BEGIN"
+
+SELECT 1
+CREATE X64 BLOBB1 (ID N(4,0), PIC W NULL)
+APPEND BLANK
+REPLACE ID WITH 1
+
+; T1 -- a new BLOB is empty.
+FORMULA "BLB-T1-BEGIN"
+DISPLAY
+FORMULA "BLB-T1-END"
+
+; T2 -- bytes in, bytes out, bytes in again.
+FORMULA "BLB-T2-BEGIN"
+APPEND MEMO PIC FROM blob_bytes_v1.bin
+COPY MEMO PIC TO tmp/blb_a.bin OVERWRITE
+APPEND BLANK
+REPLACE ID WITH 2
+APPEND MEMO PIC FROM tmp/blb_a.bin
+FORMULA "BLB-T2-END"
+? "BLB_T2_file_written:" + FILE("tmp/blb_a.bin")
+
+; T3 -- append on the end, then OVERWRITE.
+GOTO 1
+FORMULA "BLB-T3-BEGIN"
+APPEND MEMO PIC FROM blob_bytes_v1.bin
+COPY MEMO PIC TO tmp/blb_b.bin OVERWRITE
+APPEND MEMO PIC FROM blob_bytes_v1.bin OVERWRITE
+DISPLAY
+FORMULA "BLB-T3-END"
+
+; T4 -- NULL is not the empty BLOB.
+APPEND BLANK
+REPLACE ID WITH 3
+REPLACE PIC WITH NULL
+APPEND BLANK
+REPLACE ID WITH 4
+FORMULA "BLB-T4-BEGIN"
+GOTO 3
+DISPLAY
+COPY MEMO PIC TO tmp/blb_null.bin OVERWRITE
+GOTO 4
+COPY MEMO PIC TO tmp/blb_empty.bin OVERWRITE
+GOTO 3
+APPEND MEMO PIC FROM tmp/blb_empty.bin OVERWRITE
+DISPLAY
+FORMULA "BLB-T4-END"
+? "BLB_T4_null_wrote_no_file:" + NOT FILE("tmp/blb_null.bin")
+? "BLB_T4_empty_wrote_a_file:" + FILE("tmp/blb_empty.bin")
+? "BLB_T4_empty_is_not_null:" + NOT ISNULL(PIC)
+
+; T5 -- the size limit.
+GOTO 1
+FORMULA "BLB-T5-BEGIN"
+SET BLOBMAX TO 600
+APPEND MEMO PIC FROM blob_bytes_v1.bin
+SET BLOBMAX TO 3000000000
+SET BLOBMAX DEFAULT
+FORMULA "BLB-T5-END"
+
+; T6 -- refusals by name.
+FORMULA "BLB-T6-BEGIN"
+REPLACE PIC WITH "text"
+APPEND MEMO ID FROM blob_bytes_v1.bin
+APPEND MEMO PIC FROM tmp/blb_no_such_file.bin
+FORMULA "BLB-T6-END"
+
+; T7 -- PACK keeps the bytes.
+PACK
+USE BLOBB1
+LIST
+FORMULA "BLB-T7-BEGIN"
+GOTO 2
+COPY MEMO PIC TO tmp/blb_after_pack.bin OVERWRITE
+FORMULA "BLB-T7-END"
+MEMO VERIFY
+USE
+
+SET PATH DBF dbf/sandbox
+WORKSPACE CLOSE ALL
+ERASE BLOBB1 CONFIRM
+
+FORMULA "BLOBB1-REGRESSION-END"

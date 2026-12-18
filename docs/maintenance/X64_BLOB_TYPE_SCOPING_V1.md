@@ -144,8 +144,8 @@ FILESTREAM) is an opt-in for very large objects with a streaming API. That is th
 | Phase | What | Touches the core? |
 |---|---|---|
 | B0 (**built 2026-12-18 PT, owner go; see section 8**) | Measure today's reader on an unknown type byte; catalog row; `supports_type_now` X64 + `W`; `DBF64_FLAG_HAS_BLOB`; create/open/read/write of the object id; `x64_memo_slot` learns `W`; store attach; PACK/GC see BLOB slots; NULL bitmap; unit test + a spec | **Yes: scope check first** |
-| B1 | LIST/DISPLAY/BROWSE `<blob N bytes>`; `COPY MEMO` for x64 W + new `APPEND MEMO`, byte-exact; file functions; `REPLACE` text refusal; size limit + `SET BLOBMAX` | no |
-| B2 | ODBC read/write for W; SQLSEL `X'..'`, `LENGTH`, hash, the B-h refusals; ODBC regression rows (both flavors) | no |
+| B1 | LIST/DISPLAY/BROWSE `<blob N bytes>`; `COPY MEMO` for x64 W + new `APPEND MEMO`, byte-exact; `REPLACE` text refusal; size limit + `SET BLOBMAX` (built 2026-12-18, section 9; file functions moved to B2) | no |
+| B2 | ODBC read/write for W; SQLSEL `X'..'`, `LENGTH`, hash, the B-h refusals; the two script file functions and `LEN()` (from B1); ODBC regression rows (both flavors) | no |
 | B3 | DDL type; SQLite map + IMPORTSQL + EXPORT SQLITE; ODBC client; base64 in CSV/JSON; length + SHA-256 checks. **Closes OI-094** | no |
 | B4 | pydottalk `get_blob` | no |
 | B5 | FIELDMGR/ALTER: binary-flagged `M` -> `W` converter | small |
@@ -179,3 +179,20 @@ Owner "go" on B0 2026-12-18 PT. Branch `claude/dq-0084-blob-b0`.
 
 **Still as before until B1.** LIST/DISPLAY show the object id for a W field (as they do for M). No CLI command writes BLOB bytes yet.
 
+
+## 9. B1 as built (2026-12-18 PT)
+
+Owner "go" on B1 2026-12-18 PT, after B0 merged (PR 443) and its Windows check passed (curated 39/39). Branch `claude/dq-0084-blob-b1`.
+
+**What changed.**
+- Display (B-i): `cli_memo::x64_blob_marker()` in `src/cli/memo_display.cpp` is the one place a BLOB becomes text: `<blob N bytes>`, `<blob 0 bytes>` for the empty BLOB, `<blob refused: ...>` when the store cannot answer. It reads only the object size. DISPLAY, `?` and TupTalk (through `resolve_display_value`), LIST (both row printers), BROWSE (`browse_format.cpp`) and BROWSETUI use it; NULL still shows `.NULL.`, decided first. LIST sizes a W column at 23 cells (`field_display.hpp`, rule `derived:type_W_displays_blob_marker_23`). BROWSETUI does not edit a BLOB; it points at APPEND MEMO.
+- `EXPORT ... MEMO TEXT` (and the vCard and SQLite exporters, which use the same strict read) refuse a BLOB by name until B3 carries it as base64.
+- `COPY MEMO <blob> TO <file> [OVERWRITE]` writes the bytes exactly; NULL writes nothing; the empty BLOB writes a 0-byte file. `APPEND MEMO <blob> FROM <file> [OVERWRITE]` (new; VFP's command) adds the file's bytes on the end, or replaces them with OVERWRITE, as a new Binary object, written through `xbase::cli::replaceFieldStored` (the REPLACE funnel). Both print the byte count and the SHA-256 (`security/token_crypto.hpp`, as DDL SEED does). Bodies in `src/cli/cmd_copy_memo.cpp`; strict byte read `read_blob_strict_by_id()` beside the text read in `include/memo/memo_text_strict.hpp`.
+- `SET BLOBMAX TO <bytes>|DEFAULT` (B-f): `include/xbase/x64_blob_limits.hpp` owns the limit (default 1 GiB, hard cap 2147483647, refused not clamped), process-wide, for every later writer.
+- Spec `BLOB_B1` (explicit-run; `scripts/blob_b1_regression.dts`, validator `BlobB1V1`) with fixture `dottalkpp/data/blob_bytes_v1.bin` (515 bytes, every byte value plus CR LF 0x1A; `-text`). Mutation check: dropping one OVERWRITE turns it FAIL, restoring it PASS.
+
+**Moved to B2, on purpose.** The two script file functions (read a file into a BLOB value, write one out) and `LEN()` on a BLOB need a byte value inside expressions, which arrives with the `X'..'` literal. B2 now carries them.
+
+**Scope kept.** COPY MEMO and APPEND MEMO work on x64 W only: an x64 text memo M still takes REPLACE (COPY MEMO refuses it), and FoxPro/VFP memo writes stay with lane AIF-180.
+
+**Proof (Linux, cloud container, core preset).** `BLOB_B1: PASS`; ctest 64/66 (the two environmental failures as on development); X64NULLASSERT, EXPORTMEMO, WORKSPACE_MEMO, SQLSEL_DML_NULL pass; curated suite verdicts identical spec by spec to B0.

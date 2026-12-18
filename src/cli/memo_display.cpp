@@ -33,6 +33,7 @@ namespace
 // may be treated as an object id, and whether a WRITE lays down raw bytes --
 // three layers that must not be able to disagree.
 using xbase::is_x64_memo_field;
+using xbase::is_x64_blob_field;
 using xbase::parse_u64_or_zero;
 
 static dottalk::memo::MemoStore* memo_store_for_area(xbase::DbArea& area) noexcept
@@ -145,7 +146,11 @@ bool legacy_memo_list_marker(const xbase::DbArea& area,
 {
     const auto& fields = area.fields();
     if (field1 < 1 || field1 > static_cast<int>(fields.size())) return false;
-    if (area.versionByte() == xbase::DBF_VERSION_64) return false;
+    if (area.versionByte() == xbase::DBF_VERSION_64) {
+        // x64 BLOB: the same marker LIST, DISPLAY and BROWSE show (B-i). The
+        // size lookup needs the store, which hangs off a non-const area.
+        return x64_blob_marker(const_cast<xbase::DbArea&>(area), field1, raw_value, out);
+    }
     if (area.memoKind() == xbase::DbArea::MemoKind::DBT) return false;
     const auto& f = fields[static_cast<std::size_t>(field1 - 1)];
     const char t = static_cast<char>(std::toupper(static_cast<unsigned char>(f.type)));
@@ -161,6 +166,38 @@ bool legacy_memo_list_marker(const xbase::DbArea& area,
     return true;
 }
 
+// x64 BLOB (W) DISPLAY MARKER (DQ-0084 phase B1, ruling B-i, 2026-12-18 PT).
+// A BLOB is never shown as its bytes -- not on a terminal, not in a column --
+// and no longer as its object id: it shows "<blob N bytes>", "<blob 0 bytes>"
+// for the empty BLOB (id 0, or a never-written space-filled slot), and
+// "<blob refused: ...>" when the store cannot answer. NULL is decided by the
+// caller BEFORE this (the null bitmap, R1), exactly as for a memo. Reads only
+// the object's size, never its payload.
+bool x64_blob_marker(xbase::DbArea& area,
+                     int field1,
+                     const std::string& raw_value,
+                     std::string& out)
+{
+    if (!is_x64_blob_field(area, field1)) return false;
+    const std::uint64_t id = parse_u64_or_zero(raw_value);
+    if (id == 0 || id == dottalk::memo::kSpaceFilledMemoSlot) {
+        out = "<blob 0 bytes>";
+        return true;
+    }
+    auto* store = memo_store_for_area(area);
+    if (!store) {
+        out = "<blob refused: memo backend not attached>";
+        return true;
+    }
+    std::uint64_t bytes = 0;
+    if (!store->get_object_size_id(id, bytes, nullptr)) {
+        out = "<blob refused: object " + std::to_string(id) + " could not be read>";
+        return true;
+    }
+    out = "<blob " + std::to_string(bytes) + (bytes == 1 ? " byte>" : " bytes>");
+    return true;
+}
+
 std::string resolve_display_value(xbase::DbArea& area,
                                   int field1,
                                   const std::string& raw_value)
@@ -169,6 +206,12 @@ std::string resolve_display_value(xbase::DbArea& area,
         std::string legacy;
         if (resolve_legacy_memo(area, field1, raw_value, legacy))
             return legacy;
+    }
+
+    {
+        std::string blob;
+        if (x64_blob_marker(area, field1, raw_value, blob))
+            return blob;
     }
 
     if (!is_x64_memo_field(area, field1))
@@ -217,6 +260,13 @@ MemoTextAnswer read_memo_text_strict(xbase::DbArea& area,
                 reason = "General/Picture field holds binary data (" + legacy + ")";
                 return MemoTextAnswer::Refused;
         }
+    }
+
+    if (is_x64_blob_field(area, field1)) {
+        // A BLOB holds bytes, never text (B-d). Text formats carry BLOBs as
+        // base64 from phase B3; until then the strict text read refuses.
+        reason = "the field is a BLOB (bytes, not text); text exports carry BLOBs from phase B3";
+        return MemoTextAnswer::Refused;
     }
 
     if (!is_x64_memo_field(area, field1))
