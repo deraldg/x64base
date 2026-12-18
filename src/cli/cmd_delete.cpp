@@ -177,20 +177,6 @@ static bool parse_for_clause(std::istringstream& iss,
     return !fld.empty() && !op.empty();
 }
 
-static void warn_index_may_require_rebuild(const xbase::DbArea& area,
-                                           const char* stage)
-{
-    try {
-        if (orderstate::hasOrder(area)) {
-            cli::cmdout::print_prefixed_message(
-                "DELETE",
-                dottalk::helpdata::MessageId::DeleteIndexStaleWarningText,
-                {{"stage", stage}});
-        }
-    } catch (...) {
-    }
-}
-
 static void refresh_after_delete_best_effort(xbase::DbArea& area)
 {
     try {
@@ -210,11 +196,6 @@ static bool delete_current_with_lock(xbase::DbArea& area)
     if (!xbase::locks::try_lock_record(area, rn, &err)) return false;
 
     bool ok = false;
-    bool snapshot_ok = true;
-    bool index_apply_ok = true;
-#if DOTTALK_HAS_XINDEX
-    xindex::IndexManager::DeleteSnapshot delete_snap;
-#endif
 
     try {
         if (!area.readCurrent()) {
@@ -222,33 +203,14 @@ static bool delete_current_with_lock(xbase::DbArea& area)
         } else if (area.isDeleted()) {
             ok = true;
         } else {
-#if DOTTALK_HAS_XINDEX
-            // Capture all relevant index keys BEFORE delete, while the row is live.
-            try {
-                auto& im = xindex::ensure_manager(area);
-                delete_snap = im.capture_delete_snapshot_for_current_record();
-                snapshot_ok = true;
-            } catch (...) {
-                snapshot_ok = false;
-            }
-#endif
-            // The delete itself is not an index operation. It sat inside the
-            // DOTTALK_HAS_XINDEX block until 2026-12-13, so a build without xindex
-            // (the core presets) reported "0 deleted" and marked nothing; found by
-            // dottalkpp_format_golden_bytes_tables_test on the beta 1.e core CI.
+            // Ruling D1 (owner 2026-12-17 PT, AIF-202): a deleted record STAYS
+            // in every index order, as in dBASE / Clipper / VFP; SET DELETED
+            // decides whether a reader sees it. So DELETE only sets the flag and
+            // leaves the index keys alone. Before D1 this path and the buffered
+            // COMMIT erased the keys, while BROWSE, SQL ERASE, CNX REBUILD and
+            // REINDEX CDX kept them, so an order depended on how a row was
+            // deleted.
             ok = area.deleteCurrent();
-#if DOTTALK_HAS_XINDEX
-            if (ok && snapshot_ok && !delete_snap.empty()) {
-                try {
-                    xindex::ensure_manager(area).apply_delete_snapshot(
-                        delete_snap,
-                        static_cast<xindex::RecNo>(rn));
-                    index_apply_ok = true;
-                } catch (...) {
-                    index_apply_ok = false;
-                }
-            }
-#endif
         }
     } catch (...) {
         ok = false;
@@ -260,15 +222,6 @@ static bool delete_current_with_lock(xbase::DbArea& area)
         const int area0 = cli::slot_of_area(&area);
         mark_all_fields_stale_best_effort(area, area0);
         refresh_after_delete_best_effort(area);
-
-        // Data delete succeeded, but index lifecycle may not have completed cleanly.
-#if DOTTALK_HAS_XINDEX
-        if (!snapshot_ok) {
-            warn_index_may_require_rebuild(area, "snapshot");
-        } else if (!index_apply_ok) {
-            warn_index_may_require_rebuild(area, "index update");
-        }
-#endif
     }
 
     return ok;
@@ -319,62 +272,13 @@ static int32_t delete_targets_by_recno(xbase::DbArea& area,
         }
     }
 
-#if DOTTALK_HAS_XINDEX
-    // Batch the per-row index-key erasures into one LMDB transaction (chunked)
-    // instead of one commit+fsync per deleted row -- the dominant cost of a bulk
-    // DELETE under an active CDX order. DBF marks stay per-row under lock; only
-    // the index writes batch. On any error we abort the batch and warn the index
-    // needs a rebuild (the DBF deletes still stand). Chunk keeps the txn well
-    // under LMDB's dirty-page limit so very large deletes don't overflow it.
-    constexpr std::size_t kBulkChunk = 10000;
-    xindex::IndexManager* im = nullptr;
-    bool bulk = false;
-    try {
-        im = &xindex::ensure_manager(area);
-        std::string berr;
-        bulk = im->beginBulkWrite(&berr);
-    } catch (...) { im = nullptr; bulk = false; }
-    std::size_t since_commit = 0;
-
-    try {
-        for (uint64_t rn : targets) {
-            if (!area.gotoRec64(rn)) continue;
-            if (!area.readCurrent()) continue;
-            if (delete_current_with_lock(area)) {
-                ++cnt;
-                if (bulk && ++since_commit >= kBulkChunk) {
-                    std::string ce;
-                    if (!im->commitBulkWrite(&ce) || !im->beginBulkWrite(&ce)) {
-                        bulk = false; // degrade to per-row writes (still correct)
-                        warn_index_may_require_rebuild(area, "bulk chunk commit");
-                    }
-                    since_commit = 0;
-                }
-            }
-        }
-    } catch (...) {
-        if (bulk && im) {
-            im->abortBulkWrite();
-            warn_index_may_require_rebuild(area, "bulk delete aborted");
-        }
-        throw;
-    }
-
-    if (bulk && im) {
-        std::string ce;
-        if (!im->commitBulkWrite(&ce)) {
-            warn_index_may_require_rebuild(area, "bulk index commit");
-        }
-    }
-    return cnt;
-#else
+    // D1: DELETE writes no index keys, so there is no index batch to open.
     for (uint64_t rn : targets) {
         if (!area.gotoRec((int32_t)rn)) continue;
         if (!area.readCurrent()) continue;
         if (delete_current_with_lock(area)) ++cnt;
     }
     return cnt;
-#endif
 }
 
 } // namespace

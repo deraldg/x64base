@@ -637,7 +637,7 @@ constexpr std::array<RegressionSpec, 182> kRegressionSpecs{{
     {
         "CNX_TREEWALK",
         "cnx_tree_walk_regression.dts",
-        "SKIP WALKS THE TREE (2026-12-14 PT, owner: \"go\" then \"do it\"). Under a BPTREE CNX order, SKIP steps through the session tree through IIndexBackend::walkAfter (one O(log n) position, then neighbours) instead of streaming the order from the top to find the current record (O(position) per step), and GO TOP / GO BOTTOM / LIST walk it through IIndexBackend::walkAll; SORTED keeps its payload walk; CDX, INX and LMDB walks unchanged; no CNX casts in order_iterator / order_nav. One literal block on disk, TWS under SORTED and TWT under BPTREE, AMT 5, -10, -1, 5, -100, 20. CnxTreeWalkV1 grades the RID lines after nine fences per table exactly: GO TOP + SKIP to EOF, GO BOTTOM + SKIP -1, SKIP 3 / SKIP -2, then after a REPLACE, an APPEND and a DELETE with no rebuild the same walks under SET DELETED ON and OFF, ascending and DESC. The expected answers were RECORDED ON THE BINARY BEFORE THE CHANGE (development 07b15809, Linux) and are identical on both engines: the walk must not change a step. Disk sandbox, tables erased at both ends; leaves SET INDEXENGINE at SORTED and SET DELETED ON; mints no catalog row. Explicit-run until soaked.",
+        "SKIP WALKS THE TREE (2026-12-14 PT, owner: \"go\" then \"do it\"). Under a BPTREE CNX order, SKIP steps through the session tree through IIndexBackend::walkAfter (one O(log n) position, then neighbours) instead of streaming the order from the top to find the current record (O(position) per step), and GO TOP / GO BOTTOM / LIST walk it through IIndexBackend::walkAll; SORTED keeps its payload walk; CDX, INX and LMDB walks unchanged; no CNX casts in order_iterator / order_nav. One literal block on disk, TWS under SORTED and TWT under BPTREE, AMT 5, -10, -1, 5, -100, 20. CnxTreeWalkV1 grades the RID lines after nine fences per table exactly: GO TOP + SKIP to EOF, GO BOTTOM + SKIP -1, SKIP 3 / SKIP -2, then after a REPLACE, an APPEND and a DELETE with no rebuild the same walks under SET DELETED ON and OFF, ascending and DESC. The expected answers were RECORDED ON THE BINARY BEFORE THE CHANGE (development 07b15809, Linux) and are identical on both engines: the walk must not change a step. Disk sandbox, tables erased at both ends; leaves SET INDEXENGINE at SORTED and SET DELETED ON; mints no catalog row. Explicit-run until soaked. RULING D1 (2026-12-17 PT): a deleted record stays in the order, so the three SET DELETED OFF walks (W6, W7, W9) now include deleted record 2 on both engines; the answers before D1 left it out.",
         false,
         false,
         RegressionValidator::CnxTreeWalkV1,
@@ -646,7 +646,7 @@ constexpr std::array<RegressionSpec, 182> kRegressionSpecs{{
     {
         "INDEX_CONTRACT",
         "index_contract_regression.dts",
-        "ONE ANSWER TABLE FOR EVERY INDEX CONTAINER/ENGINE PAIR (2026-12-14 PT, owner card 'Suite first, own PR'; index object rulings I-a..I-h). The index object (IndexManager + IIndexBackend) allows CNX under SORTED and BPTREE, CDX on disk (LMDB) and CDX in RAM (native CDX-V64). One fixture and one literal command block run on each (ICS, ICB, ICD, ICR) and IndexContractV1 grades every row against one table: walks GO TOP / GO BOTTOM / SKIP n / SKIP -n ascending and DESC, SEEK hit / duplicate / miss with NEAR OFF and ON / past end on a character tag and a numeric tag with negatives, a date-tag walk, the walks and a SEEK after a REPLACE, an APPEND and a DELETE with no rebuild, under SET DELETED OFF, after CLOSE and reopen, after each pair's own builder (CNX REBUILD, BUILDLMDB, REINDEX CDX), and after an ADDTAG on the built index (the first tag must survive). The owner ruled the same day that the CNX and CDX builders and maintainers are curriculum: this spec is where their correctness on every pair is graded. A new backend or engine is one block and one column, not a new spec. Answers recorded on development 07b15809 before any index-object change. MARKED CELLS, graded as they are today and listed by the validator: RAM CDX ignores SET NEAR ON, and RAM CDX does not maintain itself on edits (its order is the pre-edit one). Measured: a deleted record is absent from the order on every pair under SET DELETED OFF. 2026-12-17 PT (rulings D1-D4 as recommended; D4 grows this suite before any folded spec retires): adds the engine report (R7, CNX shows the area engine, CDX none by B-j), ERSATZ TOP/BOTTOM ascending and DESC, the words DESCENDING and ASCENDING, INDEXSEEK hit/miss/SOFT, NULL keys ascending and DESC on a nullable tag, and R11: the walks under SET DELETED OFF after each builder (does a rebuilt index hold a deleted record). New marked cells: CDX ERSATZ reads the order as physical order; INDEXSEEK returns 0 for every key on a RAM CDX order; BUILDLMDB leaves deleted records out where CNX REBUILD and REINDEX CDX keep them. Disk tables erased at both ends, VDISK unmounted; leaves SET INDEXENGINE SORTED, SET NEAR OFF, SET DELETED ON; mints no catalog row. Explicit-run until soaked.",
+        "ONE ANSWER TABLE FOR EVERY INDEX CONTAINER/ENGINE PAIR (2026-12-14 PT, owner card 'Suite first, own PR'; index object rulings I-a..I-h). The index object (IndexManager + IIndexBackend) allows CNX under SORTED and BPTREE, CDX on disk (LMDB) and CDX in RAM (native CDX-V64). One fixture and one literal command block run on each (ICS, ICB, ICD, ICR) and IndexContractV1 grades every row against one table: walks GO TOP / GO BOTTOM / SKIP n / SKIP -n ascending and DESC, SEEK hit / duplicate / miss with NEAR OFF and ON / past end on a character tag and a numeric tag with negatives, a date-tag walk, the walks and a SEEK after a REPLACE, an APPEND and a DELETE with no rebuild, under SET DELETED OFF, after CLOSE and reopen, after each pair's own builder (CNX REBUILD, BUILDLMDB, REINDEX CDX), and after an ADDTAG on the built index (the first tag must survive). The owner ruled the same day that the CNX and CDX builders and maintainers are curriculum: this spec is where their correctness on every pair is graded. A new backend or engine is one block and one column, not a new spec. Answers recorded on development 07b15809 before any index-object change. MARKED CELLS, graded as they are today and listed by the validator: RAM CDX ignores SET NEAR ON, and RAM CDX does not maintain itself on edits (its order is the pre-edit one). Measured before ruling D1: a deleted record was absent from the order on every pair under SET DELETED OFF. 2026-12-17 PT (rulings D1-D4 as recommended; D4 grows this suite before any folded spec retires): adds the engine report (R7, CNX shows the area engine, CDX none by B-j), ERSATZ TOP/BOTTOM ascending and DESC, the words DESCENDING and ASCENDING, INDEXSEEK hit/miss/SOFT, NULL keys ascending and DESC on a nullable tag, and R11: the walks under SET DELETED OFF after each builder (does a rebuilt index hold a deleted record). New marked cells: CDX ERSATZ reads the order as physical order; INDEXSEEK returns 0 for every key on a RAM CDX order. RULING D1 (2026-12-17 PT, same day): deleted records stay in the order on every pair and SET DELETED filters them -- DELETE and a buffered COMMIT no longer erase index keys, BUILDLMDB, CdxBackend::rebuild and REINDEX INX key deleted records like CNX REBUILD and REINDEX CDX always did, and SEEK/INDEXSEEK skip a deleted record only under SET DELETED ON; R5.1/R5.2 now show the deleted record, R5.3/R5.4 grade SEEK under OFF and ON, and the BUILDLMDB marked cells are gone. Disk tables erased at both ends, VDISK unmounted; leaves SET INDEXENGINE SORTED, SET NEAR OFF, SET DELETED ON; mints no catalog row. Explicit-run until soaked.",
         false,
         false,
         RegressionValidator::IndexContractV1,
@@ -3547,7 +3547,7 @@ bool validate_sqlsel_join_edges(const std::string& transcript)
         "JE_C3_char_left_cursor_restored:.T.",
         "JE_C4_char_right_cursor_restored:.T.",
         "JE_T1_caller_table_lock_preserved:.T.",
-        "SQLSEL: INNER JOIN access path -- CDX seek (inner=SQLJNR, tag=ID, probes=3, candidates=3).",
+        "SQLSEL: INNER JOIN access path -- CDX seek (inner=SQLJNR, tag=ID, probes=3, candidates=4).",  // D1: a deleted row stays indexed (the join drops it)
         "SQLSEL: INNER JOIN access path -- nested-loop scan (outer=5 row(s), inner=4 row(s)).",
         "SQLSEL: INNER JOIN access path -- CDX seek (inner=SQLJCR, tag=CKEY, probes=3, candidates=8).",
         "SQLSEL: INNER JOIN access path -- nested-loop scan (outer=4 row(s), inner=6 row(s))."
@@ -3628,7 +3628,7 @@ bool validate_sqlsel_left_join(const std::string& transcript)
         "LJ_C1_left_cursor_restored:.T.",
         "LJ_C2_right_cursor_restored:.T.",
         "LJ_T1_caller_table_lock_preserved:.T.",
-        "SQLSEL: LEFT JOIN access path -- CDX seek (inner=SQLLJR, tag=ID, probes=5, candidates=4).",
+        "SQLSEL: LEFT JOIN access path -- CDX seek (inner=SQLLJR, tag=ID, probes=5, candidates=5).",  // D1
         "SQLSEL: LEFT JOIN access path -- nested-loop scan (outer=6 row(s), inner=6 row(s)).",
         "SQLSEL: LEFT JOIN left-extended 2 row(s) with <UNMATCHED> right-side cells.",
         "L2 | ",
@@ -3694,9 +3694,9 @@ bool validate_sqlsel_join_family(const std::string& transcript)
         "JF_C1_left_cursor_restored:.T.",
         "JF_C2_right_cursor_restored:.T.",
         "JF_T1_caller_table_lock_preserved:.T.",
-        "SQLSEL: RIGHT JOIN access path -- CDX seek (inner=SQLJFR, tag=ID, probes=5, candidates=5).",
+        "SQLSEL: RIGHT JOIN access path -- CDX seek (inner=SQLJFR, tag=ID, probes=5, candidates=6).",  // D1
         "SQLSEL: RIGHT JOIN access path -- nested-loop scan (outer=6 row(s), inner=7 row(s)).",
-        "SQLSEL: FULL JOIN access path -- CDX seek (inner=SQLJFR, tag=ID, probes=5, candidates=5).",
+        "SQLSEL: FULL JOIN access path -- CDX seek (inner=SQLJFR, tag=ID, probes=5, candidates=6).",  // D1
         "SQLSEL: FULL JOIN access path -- nested-loop scan (outer=6 row(s), inner=7 row(s)).",
         "SQLSEL: CROSS JOIN access path -- nested-loop scan (outer=6 row(s), inner=7 row(s)).",
         "2 |  | 2 | R2",
@@ -4024,7 +4024,7 @@ bool validate_sqlsel_where_seek(const std::string& transcript)
         {"SQLSEL: WHERE access path -- CDX seek (tag=GRP, key=9, candidates=0).", 1},
         {"SQLSEL: WHERE access path -- CDX seek (tag=GRP, key=1, candidates=2).", 2},
         {"SQLSEL: WHERE access path -- CDX seek (tag=AMT, key=13.5, candidates=1).", 1},
-        {"SQLSEL: WHERE access path -- CDX seek (tag=GRP, key=2, candidates=5).", 1},
+        {"SQLSEL: WHERE access path -- CDX seek (tag=GRP, key=2, candidates=6).", 1},  // D1: the deleted row is a candidate; WHERE drops it
         {"SQLSEL: WHERE access path -- CDX seek (tag=ID, key=", 5},
     }};
     for (const Exact& line : lines) {
@@ -4080,7 +4080,7 @@ bool validate_sqlsel_range_seek(const std::string& transcript)
         {"SQLSEL: WHERE access path -- CDX seek (tag=QTY, range=>=6 <=7, candidates=2).", 1},
         {"SQLSEL: WHERE access path -- CDX seek (tag=GRP, key=3; tag=QTY, range=>5, candidates=3).", 1},
         {"SQLSEL: WHERE access path -- CDX seek (tag=AMT, range=>20, candidates=4).", 1},
-        {"SQLSEL: WHERE access path -- CDX seek (tag=GRP, key=3, candidates=1).", 1},
+        {"SQLSEL: WHERE access path -- CDX seek (tag=GRP, key=3, candidates=3).", 1},  // D1: deleted rows are candidates; WHERE drops them
         {"SQLSEL: WHERE access path -- CDX seek (tag=ID, key=1, candidates=1).", 1},
         {"SQLSEL: WHERE access path -- CDX seek (tag=QTY, range=>40, candidates=0).", 2},
     }};
@@ -9679,8 +9679,10 @@ bool validate_cnx_tree_walk(const std::string& transcript)
     struct Want { const char* tag; const char* seq; };
     static const Want kWant[] = {
         {"W1", "5 2 3 1 4 6 T."}, {"W2", "6 4 1 3 2 5"},     {"W3", "1 2"},
-        {"W4", "6 5 3 7 1 4 T."}, {"W5", "4 1 7 3 5 6"},     {"W6", "6 5 3 7 1 4"},
-        {"W7", "4 1 7 3 5 6 6"},  {"W8", "4 1 7 3 5 6"},     {"W9", "6 5 3 7 1 4 4"},
+        // W6/W7/W9 (SET DELETED OFF) show deleted record 2 since ruling D1
+        // (2026-12-17 PT: deleted records stay in the order).
+        {"W4", "6 5 3 7 1 4 T."}, {"W5", "4 1 7 3 5 6"},     {"W6", "6 5 2 3 7 1 4"},
+        {"W7", "4 1 7 3 2 5 6"},  {"W8", "4 1 7 3 5 6"},     {"W9", "6 5 2 3 7 1 4"},
     };
     auto trim = [](std::string v) {
         while (!v.empty() && (v.back() == '\r' || v.back() == ' ')) v.pop_back();
@@ -9749,7 +9751,10 @@ bool validate_index_contract(const std::string& transcript)
         {"R8.1", "6 4 2 1 5 3 T."},
         {"R8.2", "2 4 5 3 6 1 T."}, {"R8.3", "1 6 3 5 4 2 T."},
         {"R4.1", "6 5 3 7 1 4 T."}, {"R4.2", "4 1 7 3 5 6"},   {"R4.3", "T. 7"},
-        {"R5.1", "6 5 3 7 1 4 T."}, {"R5.2", "4 1 7 3 5 6 6"},
+        // Ruling D1 (2026-12-17 PT): deleted record 2 stays in the order and
+        // shows under SET DELETED OFF; SEEK obeys SET DELETED (R5.3, R5.4).
+        {"R5.1", "6 5 2 3 7 1 4 T."}, {"R5.2", "4 1 7 3 2 5 6"},
+        {"R5.3", "2"}, {"R5.4", "6"},
         {"R6.1", "6 5 3 7 1 4 T."},
         {"R9.1", "6 5 3 7 1 4 T."}, {"R9.2", "T. 7"},
         {"R10.1", "1 3 4 5 6 7 T."}, {"R10.2", "6 5 3 7 1 4 T."},
@@ -9774,8 +9779,6 @@ bool validate_index_contract(const std::string& transcript)
         {"ICD", "R2.3", "1 6",            "ERSATZ TOP/BOTTOM read a CDX order as physical order"},
         {"ICR", "R2.3", "1 6",            "ERSATZ TOP/BOTTOM read a CDX order as physical order"},
         {"ICR", "R3.7", "INDEXSEEK(): 0 INDEXSEEK(): 0 INDEXSEEK(): 0", "INDEXSEEK finds nothing on a RAM CDX order (0 for a hit)"},
-        {"ICD", "R11.1", "6 5 3 7 1 4 T.", "BUILDLMDB leaves deleted records out; the other builders keep them (D1)"},
-        {"ICD", "R11.2", "4 1 7 3 5 6 6",  "BUILDLMDB leaves deleted records out; the other builders keep them (D1)"},
     };
     struct Pair { const char* tbl; const char* label; };
     static const Pair kPairs[] = {

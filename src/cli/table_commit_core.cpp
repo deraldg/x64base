@@ -556,13 +556,13 @@ static bool apply_one_recno(xbase::DbArea& A, const Agg& agg, bool talk,
 
 #if DOTTALK_HAS_XINDEX
     if (maintain_index && ok) {
-        // DELETE => empty after-snapshot (erase keys; CDX excludes deleted rows).
-        // UPDATE => post-image after-snapshot (delete old / insert new per tag).
+        // Post-image after-snapshot (delete old / insert new per tag). Ruling
+        // D1 (2026-12-17 PT): a DELETE keeps its keys like any other row, so a
+        // staged DELETE uses the post-image too (its keys change only if the
+        // same change also edited a keyed field).
         xbase::index_hooks::Snapshot after_snap;
-        if (!(agg.flags & dottalk::table::CHANGE_DELETE)) {
-            (void)A.readCurrent();
-            after_snap = xbase::index_hooks::capture(A);
-        }
+        (void)A.readCurrent();
+        after_snap = xbase::index_hooks::capture(A);
         if (!xbase::index_hooks::apply_replace(A, before_snap, after_snap, rn)) {
             index_failed = true;
             if (talk) commit_msg(

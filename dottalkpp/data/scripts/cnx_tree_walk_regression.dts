@@ -18,13 +18,15 @@
 *   GO 2 DELETE
 *   W4 DELETED ON, GO TOP + SKIP x5, EOF  6 5 3 7 1 4 .T.
 *   W5 DELETED ON, GO BOTTOM + SKIP -1   4 1 7 3 5 6
-*   W6 DELETED OFF, GO TOP + SKIP x6     6 5 3 7 1 4 (then the EOF blank)
-*   W7 DELETED OFF, GO BOTTOM + SKIP -1 x6   4 1 7 3 5 6 6 (BOF holds)
+*   W6 DELETED OFF, GO TOP + SKIP x6     6 5 2 3 7 1 4
+*   W7 DELETED OFF, GO BOTTOM + SKIP -1 x6   4 1 7 3 2 5 6
 *   W8 DESC, DELETED ON, GO TOP + SKIP   4 1 7 3 5 6
-*   W9 DESC, DELETED OFF, GO BOTTOM + SKIP -1 x6   6 5 3 7 1 4 4
+*   W9 DESC, DELETED OFF, GO BOTTOM + SKIP -1 x6   6 5 2 3 7 1 4
 *   W10 LIST ALL (reference only, not graded)
-* Note: the CNX index holds no deleted record, so record 2 is absent from the
-* order under SET DELETED OFF too, on both engines, before and after.
+* Note: until ruling D1 (2026-12-17 PT) DELETE erased the record's CNX keys,
+* so record 2 was absent under SET DELETED OFF too (W6 6 5 3 7 1 4, W7
+* 4 1 7 3 5 6 6, W9 6 5 3 7 1 4 4). Since D1 a deleted record stays in the
+* order and SET DELETED decides whether a walk shows it, on both engines.
 * Disk sandbox, tables erased at both ends; leaves SET INDEXENGINE at SORTED
 * and SET DELETED ON; mints no catalog row. Explicit-run until soaked.
 SET ECHO OFF
