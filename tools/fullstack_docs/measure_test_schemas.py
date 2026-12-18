@@ -456,11 +456,19 @@ def main(argv=None) -> int:
     mode.add_argument("--check", action="store_true")
     ap.add_argument("--out-dir", help="with --write: write the two JSON files here instead of "
                     "labtalk/registries (a dry run that leaves the tree clean)")
+    ap.add_argument("--dictionary-snapshot", action="store_true",
+                    help="with --write and --engine: also write the harvest as a dated x64 data-dictionary "
+                    "snapshot, dottalkpp/data/datadict/harvest/<date> (M2b, DQ-0103)")
+    ap.add_argument("--replace-snapshot", action="store_true",
+                    help="with --dictionary-snapshot: rebuild today's snapshot if it already exists")
     ap.add_argument("--engine", help="dottalkpp executable: per-table detail from DESCRIBE DATABASE, "
                     "cross-checked by dbfread.py (without it, header detail only)")
     a = ap.parse_args(argv)
     data = Path(a.data_root)
     global ENGINE
+    if a.dictionary_snapshot and not (a.write and a.engine):
+        print("test-schemas: --dictionary-snapshot needs --write and --engine", file=sys.stderr)
+        return 2
     if a.engine:
         exe = Path(a.engine)
         if not exe.is_file():
@@ -496,6 +504,17 @@ def main(argv=None) -> int:
         print(f"test-schemas: wrote {out.as_posix()} ({len(doc['schemas'])} schemas)")
         print(f"test-schemas: wrote {cat_out.as_posix()} ({len(cat['families'])} families, "
               f"{sum(len(f['tables']) for f in cat['families'])} tables)")
+        if a.dictionary_snapshot:
+            import dictionary_snapshot
+            try:
+                snap = dictionary_snapshot.write(cat, ENGINE, data, len(ENGINE.differences),
+                                                 replace=a.replace_snapshot)
+            except (OSError, ValueError, subprocess.SubprocessError) as e:
+                print(f"test-schemas: dictionary snapshot FAILED: {e}", file=sys.stderr)
+                return 1
+            rows = ", ".join(f"{k.replace('DATA_DICTIONARY_', '')}={v}" for k, v in snap["rows"].items())
+            print(f"test-schemas: dictionary snapshot {snap['run_id']} in {snap['folder'].as_posix()}: {rows}; "
+                  f"values cut to column width: {snap['cut']}")
         return 0
     old = OUT.read_text(encoding="utf-8") if OUT.is_file() else ""
     old_cat = CATALOG_OUT.read_text(encoding="utf-8") if CATALOG_OUT.is_file() else ""
