@@ -20,9 +20,12 @@
 ;   MRG-T4  STATUS ALL VERBOSE      MRG-T5  WSREPORT ALL, from "Order / Index"
 ;   MRG-T6  DBAREA, from "Index / Order"
 ;   MRG-T7  DESCRIBE DATABASE <dir>
-; RECORDED AS THEY ARE, NOT ENDORSED: STRUCT and STATUS list only the active
-; CDX tag (R3 fixes it); STATUS VERBOSE prints CUSTOMER_CODEC with no gap;
-; DBAREA prints "Index file" twice.
+; R3 (DQ-0101) changed three golden lines on purpose: STRUCT and STRUCT ALL
+; list every CDX tag, and STATUS lists one tag row per tag resolved to its
+; field (before: the active tag only, type blank).
+; RECORDED AS THEY ARE, NOT ENDORSED: STATUS tag rows show length 0 and
+; CUSTOMER_CODE overruns its column; STATUS VERBOSE prints CUSTOMER_CODEC
+; with no gap; DBAREA prints "Index file" twice.
 ; Disk sandbox only; MRA and MRB erased at both ends; mints no catalog row.
 ; ============================================================
 SET ECHO OFF
