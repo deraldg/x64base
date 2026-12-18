@@ -337,7 +337,7 @@ LandType land_type(int sql_type, long long column_size, int decimal_digits, cons
     case kGuid:
         t.type = 'C'; t.len = 36; return t;
     case kBinary: case kVarbinary: case kLongvarbinary:
-        t.type = 'W'; t.note = "binary memo"; return t;
+        t.type = 'W'; t.note = "BLOB (bytes unchanged)"; return t;
     default:
         return refuse("ODBC type " + std::to_string(sql_type) +
                       (tn.empty() ? std::string() : " (" + tn + ")") + " has no x64 field; CAST it in a QUERY");

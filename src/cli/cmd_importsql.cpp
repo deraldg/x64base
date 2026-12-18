@@ -1392,7 +1392,29 @@ namespace
             ++rowNo;
             std::vector<std::string> cells(out.header.size());
             for (std::size_t c = 0; c < r.size() && c < colToCell.size(); ++c)
-                cells[colToCell[c]] = r[c] ? std::move(*r[c]) : kJsonNull;
+            {
+                // DQ-0084 B3b: the target field type decides, as for FORMAT SQLITE.
+                const bool binary = c < got.binary.size() && got.binary[c];
+                const bool to_blob = target != nullptr &&
+                    std::toupper(static_cast<unsigned char>((*target)[colToCell[c]].type)) == 'W';
+                if (binary && !to_blob)
+                {
+                    error = "row " + std::to_string(rowNo) + ", column '" + got.columns[c] +
+                            "': a binary value goes only into a BLOB field (type W)" +
+                            (target != nullptr ? "; field " + (*target)[colToCell[c]].name + " is not one" : std::string());
+                    return false;
+                }
+                if (to_blob && !binary && r[c])
+                {
+                    error = "row " + std::to_string(rowNo) + ", column '" + got.columns[c] +
+                            "': field " + (*target)[colToCell[c]].name +
+                            " is a BLOB and the value is not binary (text is not bytes)";
+                    return false;
+                }
+                if (!r[c]) cells[colToCell[c]] = kJsonNull;
+                else if (binary) cells[colToCell[c]] = cli_base64::encode(*r[c]);
+                else cells[colToCell[c]] = std::move(*r[c]);
+            }
             out.rows.push_back(std::move(cells));
             out.lines.push_back(rowNo);
         }

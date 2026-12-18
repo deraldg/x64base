@@ -43,6 +43,11 @@ namespace importsql_ext
     {
         std::vector<std::string> columns;
         std::vector<std::vector<std::optional<std::string>>> rows;   // nullopt = NULL
+        // DQ-0084 B3b: one flag per column; true = the column is binary and its
+        // cells hold the raw bytes. A binary column goes only into a BLOB field
+        // (W), and a W field takes only a binary column (text is not bytes).
+        // Empty = no column is binary.
+        std::vector<bool> binary;
     };
     // Returns false with `error` set to refuse the whole import.
     using Reader = bool (*)(const std::string& source, const std::string& spec,

@@ -127,8 +127,10 @@ SQLITE writes: each column's x64 field, `source_name` = the column name, NOT
 NULL or primary-key columns required and every other field nullable, and an
 `x-odbc` block (alias, DBMS, driver, the MASKED connection string, the source
 key, the source indexes as suggestions only, the source columns as reported).
-A column with no x64 field, or a binary column (the bytes-safe BLOB field is
-OI-094, not built), refuses the whole schema. A relative schema path goes
+A column with no x64 field refuses the whole schema. A binary column (BINARY,
+VARBINARY, LONGVARBINARY) lands as a BLOB field W (DQ-0084 B3b, 2026-12-18 PT):
+IMPORT stores its bytes unchanged and prints the BLOB check line (values,
+bytes, NULLs, SHA-256). A relative schema path goes
 under SCHEMAS. A QUERY schema is described from a one-row read.
 
 **ODBC IMPORT** never writes a second way (ruling OC-b, "land like
@@ -287,7 +289,8 @@ landed, by commit: C0 read-only command (f2d84372c), C1 SCHEMA / IMPORT
   source exists today).
 - **Writes** (`ODBC EXEC`, `ODBC EXPORT`): a separate scoping doc (OC-c).
 - **`TZ LOCAL` on IMPORT** (OC-f) is ruled but absent from the usage contract.
-- **Binary columns**: refused until the BLOB field (OI-094).
+- **Binary columns**: land as BLOB (W) since DQ-0084 B3b; a binary column into a
+  non-BLOB field, or a text column into a BLOB field, is refused by name.
 - Not proven in the cloud, left for the Windows host check: the MSVC build,
   the Credential Manager round trip, Access (ACE) and Excel drivers, SQL
   Server, and loopback through the installed Windows x64base driver.
