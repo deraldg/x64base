@@ -357,14 +357,21 @@ static bool seek_via_active_order(xbase::DbArea& a,
     if (is_cdx) {
         if (path.empty()) return false;
         std::string err;
-        if (!im.hasBackend() || !im.isCdx() || im.containerPath() != path) {
+        // Any CDX backend on this container: the disk (LMDB) CdxBackend or
+        // the native CDX-V64 one openCdx serves from the RAM disk. Until
+        // ruling D2 A (2026-12-17 PT) only the disk form passed, so a RAM CDX
+        // order fell to the table scan, which has no SET NEAR.
+        if (!im.hasBackend() || im.containerPath() != path) {
             if (!im.openCdx(path, tagU, &err)) return false;
         } else if (!im.setTag(tagU, &err)) {
             return false;
         }
-        if (!im.hasBackend() || !im.isCdx() || im.containerPath() != path || im.activeTag().empty()) {
+        if (!im.hasBackend() || im.containerPath() != path || im.activeTag().empty()) {
             return false;
         }
+        // D2 A: a RAM CDX that an edit made stale (its stale mark survives a
+        // reopen) must not answer: the caller scans the table instead.
+        if (!im.isCdx() && im.backend()->wasStale()) return false;
     }
     const xindex::IIndexBackend* be = im.backend();
     if (!be || upper_copy(im.activeTag()) != tagU) return false;

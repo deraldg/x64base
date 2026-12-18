@@ -13,6 +13,7 @@
 #include "xbase_field_getters.hpp"   // AIF-157: the ONE field resolver
 #include "cdx/cdx.hpp"
 #include "xindex/null_key.hpp"   // AIF-169 P4: NULL sorts first
+#include "xbase/ramfs.hpp"       // D2 A: the stale mark lives beside the container
 
 #include <algorithm>
 #include <cctype>
@@ -28,6 +29,45 @@
 namespace xindex {
 
 namespace {
+
+// Ruling D2 option A (owner 2026-12-17 PT, AIF-202): a RAM CDX does not
+// maintain itself on edits, so it must KNOW it is stale -- and keep knowing
+// across a close and reopen, which an in-memory flag cannot. The mark is a
+// one-byte file "<container>.stale" beside the container on the same RAM disk:
+// written by the first edit after a build, read by open(), removed by
+// rebuild(). It lives exactly as long as the container. No container format
+// change. A container that is not on the RAM disk keeps the in-memory flag only
+// (openCdx serves native CDX from the RAM disk alone).
+std::string stale_mark_path_(const std::filesystem::path& cdx)
+{
+    return cdx.string() + ".stale";
+}
+
+bool stale_mark_present_(const std::filesystem::path& cdx)
+{
+    if (cdx.empty()) return false;
+    const std::string m = stale_mark_path_(cdx);
+    return xbase::ramfs::is_virtual(m) && xbase::ramfs::exists(m);
+}
+
+void write_stale_mark_(const std::filesystem::path& cdx)
+{
+    if (cdx.empty()) return;
+    const std::string m = stale_mark_path_(cdx);
+    if (!xbase::ramfs::is_virtual(m) || xbase::ramfs::exists(m)) return;
+    if (auto st = xbase::ramfs::open(m, true)) {
+        st->put('1');
+        st->flush();
+    }
+}
+
+void clear_stale_mark_(const std::filesystem::path& cdx)
+{
+    if (cdx.empty()) return;
+    const std::string m = stale_mark_path_(cdx);
+    if (xbase::ramfs::is_virtual(m)) (void)xbase::ramfs::erase(m);
+}
+
 
 static void append_u32_le_(std::vector<std::uint8_t>& out, std::uint32_t v)
 {
@@ -403,7 +443,8 @@ bool CdxNativeBackend::open(const std::string& path)
         }
     }
 
-    stale_ = false;
+    // D2 A: an edit since the last build may have happened before this open.
+    stale_ = stale_mark_present_(cdx_path_);
     return true;
 }
 
@@ -511,6 +552,7 @@ void CdxNativeBackend::rebuild()
         }
 
         stale_ = false;
+        clear_stale_mark_(cdx_path_);   // D2 A: rebuilt, so fresh again
     } catch (...) {
         cdxfile::close(h);
         if (saved_recno > 0) {
@@ -527,6 +569,7 @@ void CdxNativeBackend::upsert(const Key& key, RecNo rec)
     (void)key;
     (void)rec;
     stale_ = true;
+    write_stale_mark_(cdx_path_);   // D2 A: survives a reopen
 }
 
 void CdxNativeBackend::erase(const Key& key, RecNo rec)
@@ -534,6 +577,7 @@ void CdxNativeBackend::erase(const Key& key, RecNo rec)
     (void)key;
     (void)rec;
     stale_ = true;
+    write_stale_mark_(cdx_path_);   // D2 A: survives a reopen
 }
 
 std::unique_ptr<Cursor> CdxNativeBackend::seek(const Key& key) const

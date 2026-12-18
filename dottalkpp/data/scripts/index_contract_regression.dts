@@ -28,7 +28,8 @@
 *      rebuild): walks and SEEK "BAKER"
 *   R5 the walks under SET DELETED OFF; SEEK "ADAMS" (record 2, deleted, and
 *      record 6) under SET DELETED OFF (R5.3) and ON (R5.4)
-*   R6 CLOSE ALL, USE, SET ORDER, walk again
+*   R6 CLOSE ALL, USE, SET ORDER, walk again; SEEK and INDEXSEEK "BAKER"
+*      after the reopen (R6.2: a stale order must not answer)
 *   R9 the pair's own builder after the edits (CNX REBUILD, BUILDLMDB YES,
 *      REINDEX CDX), then the walk and SEEK "BAKER"
 *   R10 ADDTAG RID on the built index plus the builder, walk RID, then walk
@@ -53,6 +54,10 @@
 * filters them): R5.1/R5.2 now show deleted record 2 on every pair, the
 * ICD R11 marks are gone (BUILDLMDB keys deleted records), and R5.3/R5.4
 * grade SEEK against SET DELETED (it used to skip deleted records always).
+* 2026-12-17 PT, ruling D2 option A: a RAM CDX keeps a stale mark beside the
+* container (survives a reopen); SEEK and INDEXSEEK use a fresh RAM CDX order
+* and scan the table when it is stale. The ICR R3.4 (SET NEAR) and R3.7
+* (INDEXSEEK) marks are gone; R6.2 is the reopen case that sank I-d.
 * Further MARKED CELLS: R7 differs by design (B-j). ICD/ICR R1.4 and R2.3:
 * ERSATZ TOP / BOTTOM read a CDX order as physical record order (1 and 6),
 * where CNX follows the order. ICR R3.7: INDEXSEEK returns 0 for every
@@ -400,6 +405,13 @@ SKIP
 ? RID
 SKIP
 ? EOF()
+SET CNX
+SET ORDER TAG LNAME
+FORMULA "IC|ICS|R6.2"
+SEEK "BAKER"
+? FOUND()
+? RID
+INDEXSEEK "BAKER"
 REBUILD
 SET CNX
 SET ORDER TAG AMT
@@ -833,6 +845,13 @@ SKIP
 ? RID
 SKIP
 ? EOF()
+SET CNX
+SET ORDER TAG LNAME
+FORMULA "IC|ICB|R6.2"
+SEEK "BAKER"
+? FOUND()
+? RID
+INDEXSEEK "BAKER"
 REBUILD
 SET CNX
 SET ORDER TAG AMT
@@ -1255,6 +1274,12 @@ SKIP
 ? RID
 SKIP
 ? EOF()
+SET ORDER TAG LNAME
+FORMULA "IC|ICD|R6.2"
+SEEK "BAKER"
+? FOUND()
+? RID
+INDEXSEEK "BAKER"
 BUILDLMDB YES
 USE ICD
 SET ORDER TAG AMT
@@ -1671,6 +1696,12 @@ SKIP
 ? RID
 SKIP
 ? EOF()
+SET ORDER TAG LNAME
+FORMULA "IC|ICR|R6.2"
+SEEK "BAKER"
+? FOUND()
+? RID
+INDEXSEEK "BAKER"
 REINDEX CDX
 SET ORDER TAG AMT
 FORMULA "IC|ICR|R9.1"

@@ -515,6 +515,36 @@ static bool indexseek_hides(xbase::DbArea& A)
     return cli::Settings::deletedOn() && A.isDeleted();
 }
 
+// D2 A: INDEXSEEK's answer without an order, for a stale RAM CDX. Exact: the
+// lowest live record whose field matches. SOFT with no exact match: the record
+// with the smallest value at or above the needle (lowest recno on a tie), the
+// one a fresh ascending order would land on.
+static bool indexseek_scan_table(xbase::DbArea& A, int fld, const std::string& needleU,
+                                 bool soft, std::uint64_t& out_recno)
+{
+    out_recno = 0;
+    std::uint64_t soft_rec = 0;
+    std::string soft_val;
+    const std::uint64_t total = A.recCount64();
+    for (std::uint64_t rn = 1; rn <= total; ++rn) {
+        try {
+            if (!A.gotoRec64(rn) || !A.readCurrent()) continue;
+            if (indexseek_hides(A)) continue;
+            if (field_value_matches(A, fld, needleU)) { out_recno = rn; return true; }
+            if (soft && !xindex::nullkey::cell_is_null(A, fld)) {
+                const std::string curU = norm_seek_text(A.get(fld));
+                if (curU >= needleU && (soft_rec == 0 || curU < soft_val)) {
+                    soft_rec = rn;
+                    soft_val = curU;
+                }
+            }
+        } catch (...) {
+        }
+    }
+    if (soft && soft_rec != 0) { out_recno = soft_rec; return true; }
+    return true;   // answered: no match
+}
+
 static bool indexseek_via_cdx(xbase::DbArea& A,
                               const std::string& value,
                               bool soft,
@@ -534,7 +564,11 @@ static bool indexseek_via_cdx(xbase::DbArea& A,
     auto& im = xindex::ensure_manager(A);
     std::string err;
 
-    if (!im.hasBackend() || !im.isCdx() || im.containerPath() != target.containerPath) {
+    // Any CDX backend on this container: the disk (LMDB) CdxBackend or the
+    // native CDX-V64 one that openCdx serves from the RAM disk. Until ruling
+    // D2 A (2026-12-17 PT) only the disk form passed here, so INDEXSEEK under a
+    // RAM CDX order printed 0 for keys that were there.
+    if (!im.hasBackend() || im.containerPath() != target.containerPath) {
         if (!im.openCdx(target.containerPath, target.tagName, &err)) {
             return false;
         }
@@ -544,8 +578,15 @@ static bool indexseek_via_cdx(xbase::DbArea& A,
         }
     }
 
-    if (!im.hasBackend() || !im.isCdx() || im.activeTag().empty()) {
+    if (!im.hasBackend() || im.containerPath() != target.containerPath || im.activeTag().empty()) {
         return false;
+    }
+
+    // D2 A: a RAM CDX does not maintain itself; once an edit has made it stale
+    // (its stale mark survives a reopen) its order may miss or misplace rows,
+    // and "a stale index that answers is wrong" (R136). Answer from the table.
+    if (!im.isCdx() && im.backend()->wasStale()) {
+        return indexseek_scan_table(A, fld, needleU, soft, out_recno);
     }
 
     // Keyed first (2026-12-14 PT, section 14): the backend's exact lookup,
