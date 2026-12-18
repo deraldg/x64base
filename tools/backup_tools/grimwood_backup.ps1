@@ -184,7 +184,7 @@ foreach ($wt in $worktrees) {
         $env:GIT_INDEX_FILE = $tmpIndex
         try {
             if (-not $seeded) { Invoke-Git $wt.Path @('read-tree', 'HEAD') | Out-Null }
-            $pathspec = @('.') + ($snapshotExclude | ForEach-Object { ":(exclude,glob)**/$_" })
+            $pathspec = @('.') + ($snapshotExclude | ForEach-Object { ":(exclude,glob)**/$_" }) + @(':(exclude,top)dottalkpp/data/m365')
             # --ignore-errors: an untracked nested repository with no commit
             # (labtalk/labtalk/ in ccode) cannot be indexed; skip it and keep
             # everything else. safecrlf=false silences per-file CRLF warnings.
@@ -243,7 +243,7 @@ foreach ($b in $bundles) {
     }
 }
 
-# --- 3. Essential drop (Derald's script, unchanged) ------------------------
+# --- 3. Essential drop (working tree and non-regenerable artifacts) ------------------------
 if (-not $SkipEssential) {
     Invoke-Step 'essential drop of ccode' {
         $script = Join-Path $PSScriptRoot 'backup_essential_drop.ps1'
@@ -301,7 +301,7 @@ if (-not $SkipGitHub) {
 Invoke-Step 'data.zip (dottalkpp\data without rebuildable LMDB)' {
     $stage = Join-Path $runDir '_data'
     try {
-        Invoke-Robocopy 'D:\code\ccode\dottalkpp\data' $stage @('/XD', 'lmdb', 'tmp', 'lms', '*.cdx.d', '*_backups', '*.bak-*', '/XF', '*.lock')
+        Invoke-Robocopy 'D:\code\ccode\dottalkpp\data' $stage @('/XD', 'lmdb', 'tmp', 'lms', 'D:\code\ccode\dottalkpp\data\m365', '*.cdx.d', '*_backups', '*.bak-*', '/XF', '*.lock')
         New-ZipFromDirectory $stage (Join-Path $runDir 'data.zip')
     }
     finally { Remove-Tree $stage }
@@ -314,7 +314,7 @@ Invoke-Step 'appstate.zip (ODBC catalog, BBS logs and state; no secrets)' {
         if (Test-Path 'C:\ProgramData\x64base') { Invoke-Robocopy 'C:\ProgramData\x64base' (Join-Path $stage 'ProgramData-x64base') @() }
         if (Test-Path 'D:\code\_bbsd_logs') { Invoke-Robocopy 'D:\code\_bbsd_logs' (Join-Path $stage 'bbsd_logs') @('/XF', 'smtp_cred.xml') }
         $la = Join-Path $env:LOCALAPPDATA 'x64base'
-        if (Test-Path $la) { Invoke-Robocopy $la (Join-Path $stage 'LocalAppData-x64base') @('/XD', 'tokens', 'moodle', 'canvas', '/XF', 'secret.json', '*.token') }
+        if (Test-Path $la) { Invoke-Robocopy $la (Join-Path $stage 'LocalAppData-x64base') @('/XD', 'tokens', 'moodle', 'canvas', (Join-Path $la 'm365'), '/XF', 'secret.json', '*.token') }
         New-ZipFromDirectory $stage (Join-Path $runDir 'appstate.zip')
     }
     finally { Remove-Tree $stage }
