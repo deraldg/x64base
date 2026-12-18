@@ -1344,27 +1344,81 @@ static bool path_lock_is_mine(const std::string& path, const Owner& me,
     return !(refuse_intent && meta.kind == "intent");
 }
 
+// ---------------- The write wait (ruling C-k) -----------------------------------
+
+static std::uint32_t initial_write_wait_ms() {
+    const char* v = std::getenv("DOTTALK_REPROCESS_MS");
+    if (!v || !*v) return 1000;
+    std::uint64_t n = 0;
+    for (const char* p = v; *p; ++p) {
+        if (*p < '0' || *p > '9') return 1000;
+        n = n * 10 + static_cast<std::uint64_t>(*p - '0');
+        if (n > 600000) return 1000;
+    }
+    return static_cast<std::uint32_t>(n);
+}
+static std::atomic<std::uint32_t>& write_wait_store() {
+    static std::atomic<std::uint32_t> ms{initial_write_wait_ms()};
+    return ms;
+}
+void set_write_wait_ms(std::uint32_t ms) { write_wait_store().store(ms); }
+std::uint32_t write_wait_ms() { return write_wait_store().load(); }
+
+// BUSY, NOT BROKEN. Only a refusal that names another owner's lock is worth
+// waiting out; an inspection or I/O failure, a read-only table or a bad recno
+// will say the same thing in a second, so they refuse at once.
+static bool refusal_is_busy(const std::string& why) {
+    if (why.find("cannot") != std::string::npos ||
+        why.find("stale") != std::string::npos ||
+        why.find("read-only") != std::string::npos ||
+        why.find("bad recno") != std::string::npos) return false;
+    return why.find("locked") != std::string::npos ||
+           why.find("lock exists") != std::string::npos;
+}
+
 bool RecordWriteLock::acquire(DbArea& a, std::uint64_t recno, std::string* err) {
-    std::lock_guard<std::recursive_mutex> guard(lock_mutex);
-    release();
-    const Owner& me = current_owner();
-    if (!xbase::ramfs::is_virtual(a.filename()) && !a.isReadOnly() && recno != 0) {
-        auto it = book().find(&a);
-        if (it != book().end()) {
-            if (it->second.table && path_lock_is_mine(table_lock_path(a), me, true)) {
-                area_ = &a; recno_ = recno; mode_ = Mode::UnderTableLock;
-                return true;
+    const auto start = std::chrono::steady_clock::now();
+    int attempt = 0;
+    for (;;) {
+        std::string why;
+        {
+            std::lock_guard<std::recursive_mutex> guard(lock_mutex);
+            release();
+            const Owner& me = current_owner();
+            if (!xbase::ramfs::is_virtual(a.filename()) && !a.isReadOnly() && recno != 0) {
+                auto it = book().find(&a);
+                if (it != book().end()) {
+                    if (it->second.table && path_lock_is_mine(table_lock_path(a), me, true)) {
+                        area_ = &a; recno_ = recno; mode_ = Mode::UnderTableLock;
+                        return true;
+                    }
+                    if (it->second.recs.count(recno) &&
+                        path_lock_is_mine(record_lock_path(a, recno), me)) {
+                        area_ = &a; recno_ = recno; mode_ = Mode::AlreadyHeld;
+                        return true;
+                    }
+                }
             }
-            if (it->second.recs.count(recno) &&
-                path_lock_is_mine(record_lock_path(a, recno), me)) {
-                area_ = &a; recno_ = recno; mode_ = Mode::AlreadyHeld;
+            if (try_lock_record(a, recno, me, &why)) {
+                area_ = &a; recno_ = recno; mode_ = Mode::Acquired;
                 return true;
             }
         }
+        // THE WAIT (C-k), OUTSIDE lock_mutex so this process's other threads
+        // keep locking while this one sleeps. 5 ms, doubling to 50 ms.
+        const std::uint32_t limit = write_wait_ms();
+        const auto waited = std::chrono::duration_cast<std::chrono::milliseconds>(
+            std::chrono::steady_clock::now() - start).count();
+        if (limit == 0 || !refusal_is_busy(why) ||
+            waited >= static_cast<long long>(limit)) {
+            if (err) *err = why;
+            return false;
+        }
+        const long long step = std::min<long long>(5LL << std::min(attempt, 4), 50);
+        const long long left = static_cast<long long>(limit) - waited;
+        std::this_thread::sleep_for(std::chrono::milliseconds(std::min(step, left)));
+        ++attempt;
     }
-    if (!try_lock_record(a, recno, me, err)) return false;
-    area_ = &a; recno_ = recno; mode_ = Mode::Acquired;
-    return true;
 }
 
 void RecordWriteLock::release() {

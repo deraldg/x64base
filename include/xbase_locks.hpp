@@ -223,6 +223,17 @@ void release_held(DbArea& a);
 // Measured 2026-12-17 PT (Process Monitor, Grimwood): the record lock cycle
 // was 20 of the 104 file calls of a REPLACE, plus two folder listings of
 // another ~21, and it ran under LOCK TABLE too.
+// -------- The write wait (ruling C-k, owner 2026-12-17 PT: "default wait 1") ---
+// A writer whose record lock is refused because ANOTHER session holds the
+// record or the table (a chunked COMMIT holds it ~0.2 s per 10,000 rows on
+// Grimwood) retries with short sleeps for up to this long, then refuses as
+// before. I/O and read-only refusals are not retried. 0 = refuse at once (the
+// behaviour before this ruling). Default 1000 ms; env DOTTALK_REPROCESS_MS
+// (0..600000) seeds it; the CLI's SET REPROCESS TO <ms>|OFF sets it. Prior
+// art: VFP SET REPROCESS. Process-wide, like the owner identity.
+void          set_write_wait_ms(std::uint32_t ms);
+std::uint32_t write_wait_ms();
+
 class RecordWriteLock {
 public:
     enum class Mode { None, Acquired, AlreadyHeld, UnderTableLock };

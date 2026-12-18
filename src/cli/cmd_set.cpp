@@ -151,6 +151,7 @@
 #include "cli/command_output.hpp"
 #include "cli/output_router.hpp"
 #include "cli/settings.hpp"
+#include "xbase_locks.hpp"   // SET REPROCESS (ruling C-k)
 #include "sqlsel/mode.hpp"
 #include "sqlsel_statement.hpp"
 #include "xbase_error_context.hpp"   // SET ERRORSTOP -> stop_on_error[severity]
@@ -1741,6 +1742,68 @@ void cmd_SET(xbase::DbArea& A, std::istringstream& args) {
             return;
         }
         status(xindex::engine::get());
+        return;
+    }
+
+    // SET REPROCESS TO <ms>|OFF  (ruling C-k, owner 2026-12-17 PT "default
+    // wait 1"). How long a write waits when another session holds the record
+    // or the table -- a chunked COMMIT holds it for about 0.2 s per 10,000
+    // rows -- before it is refused. Prior art: VFP SET REPROCESS. Differences,
+    // on purpose: the unit is milliseconds, and there is no AUTOMATIC (wait
+    // forever), because a writer that can never be refused hangs a script on
+    // a crashed session's lock. The wait itself is xbase::locks::
+    // RecordWriteLock::acquire; this only sets it (process-wide).
+    // @dottalk.subusage v1
+    // parent: SET
+    // sub: REPROCESS
+    // category: table
+    // tier: public
+    // status: experimental
+    // disp-style: inline
+    // handler: cmd_SET
+    // usage-access: SET USAGE
+    // brief: How long a write waits for another session's record or table
+    //   lock before it is refused, in milliseconds (0..600000). Default 1000;
+    //   env DOTTALK_REPROCESS_MS. OFF (or 0) refuses at once, as before
+    //   2026-12-17. I/O and read-only refusals never wait.
+    // usage:
+    //   SET REPROCESS
+    //   SET REPROCESS TO <ms>|OFF
+    //   SET REPROCESS STATUS
+    //   SET REPROCESS USAGE|HELP|?
+    if (opt == "REPROCESS") {
+        const auto report = [&]() {
+            const std::uint32_t ms = xbase::locks::write_wait_ms();
+            cli::cmdout::print_line(ms == 0 ? std::string("SET REPROCESS: OFF (a locked write is refused at once)")
+                                            : "SET REPROCESS: " + std::to_string(ms) + " ms");
+        };
+        const auto usage = [&]() {
+            cli::cmdout::print_line("Usage: SET REPROCESS TO <ms>|OFF   (0..600000 ms; default 1000)");
+        };
+        std::string tok;
+        if (!(args >> tok)) { report(); return; }
+        std::string up = up_copy(tok);
+        if (up == "STATUS" || up == "CHECK") { report(); return; }
+        if (up == "USAGE" || up == "HELP" || up == "?") { usage(); return; }
+        if (up == "TO") {
+            if (!(args >> tok)) { usage(); return; }
+            up = up_copy(tok);
+        }
+        if (up == "OFF") {
+            xbase::locks::set_write_wait_ms(0);
+            report();
+            return;
+        }
+        std::uint64_t n = 0;
+        bool digits = !up.empty() && up.size() <= 7;
+        for (char c : up) { if (c < '0' || c > '9') { digits = false; break; } n = n * 10 + static_cast<std::uint64_t>(c - '0'); }
+        if (!digits) { usage(); return; }
+        if (n > 600000) {
+            cli::cmdout::print_line("SET REPROCESS: refused -- the wait must be 0..600000 ms (or OFF); the setting is unchanged");
+            return;
+        }
+        xbase::locks::set_write_wait_ms(static_cast<std::uint32_t>(n));
+        report();
         return;
     }
 
