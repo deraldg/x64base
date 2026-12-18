@@ -148,7 +148,10 @@
 
 #include <algorithm>
 #include <array>
+#include <cctype>
 #include <chrono>
+#include <cstdint>
+#include <cstdlib>
 #include <map>
 #include <optional>
 #include <cstddef>
@@ -2509,6 +2512,63 @@ void print_regression_find(const std::string& terms_raw)
 // bracketed spec minted, they live under the TMP slot which is gitignored
 // scratch, and deleting them would throw away the only record of a run that
 // went wrong. Sweeping old ones is a follow-up, not this change.
+//
+// THE FOLLOW-UP, OI-072 (2026-12-17 PT, owner "agreed to all", thread "Measure
+// per-command polling and logging overhead"). Grimwood held 1,438 roots (14 MB)
+// on 2026-12-17. A root is still evidence for a run someone is looking into,
+// and nobody reopens a run that is two weeks old: proof transcripts that cite a
+// root by number were archived with the 2026-12-08 sweep (OI-072). So the
+// first claim of a process sweeps roots whose last write is older than
+// kScratchRootKeepDays, once, and only directories named wscat_run_<digits>
+// directly under the TMP slot. DOTTALK_REGRESSION_KEEP_SCRATCH=1 turns the
+// sweep off for a session that wants every root kept.
+static constexpr int kScratchRootKeepDays = 14;
+
+static bool is_wscat_run_root_name(const std::string& name)
+{
+    static const std::string prefix = "wscat_run_";
+    if (name.size() <= prefix.size() || name.compare(0, prefix.size(), prefix) != 0)
+        return false;
+    for (std::size_t i = prefix.size(); i < name.size(); ++i) {
+        if (!std::isdigit(static_cast<unsigned char>(name[i]))) return false;
+    }
+    return true;
+}
+
+static void sweep_old_scratch_roots(const std::filesystem::path& base)
+{
+    static bool swept = false;
+    if (swept) return;
+    swept = true;
+
+    if (const char* keep = std::getenv("DOTTALK_REGRESSION_KEEP_SCRATCH")) {
+        const std::string v = keep;
+        if (!v.empty() && v != "0") return;
+    }
+
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    if (!fs::is_directory(base, ec)) return;
+    const auto cutoff = fs::file_time_type::clock::now() -
+                        std::chrono::hours(24 * kScratchRootKeepDays);
+
+    std::size_t removed = 0;
+    for (fs::directory_iterator it(base, ec), end; !ec && it != end; it.increment(ec)) {
+        std::error_code ec2;
+        if (!it->is_directory(ec2) || ec2) continue;
+        if (it->is_symlink(ec2)) continue;   // never follow a link out of TMP
+        if (!is_wscat_run_root_name(it->path().filename().string())) continue;
+        const auto when = fs::last_write_time(it->path(), ec2);
+        if (ec2 || when >= cutoff) continue;
+        if (fs::remove_all(it->path(), ec2) != static_cast<std::uintmax_t>(-1) && !ec2)
+            ++removed;
+    }
+    if (removed > 0) {
+        std::cout << "REGRESSION: removed " << removed << " scratch catalog root(s) older than "
+                  << kScratchRootKeepDays << " days under " << base.string() << "\n";
+    }
+}
+
 static std::filesystem::path claim_scratch_root()
 {
     const std::filesystem::path base =
@@ -2516,6 +2576,7 @@ static std::filesystem::path claim_scratch_root()
 
     std::error_code ec;
     std::filesystem::create_directories(base, ec);
+    sweep_old_scratch_roots(base);
 
     for (unsigned n = 1; n < 100000; ++n) {
         const std::filesystem::path cand =

@@ -31,6 +31,9 @@
 //   INIT with no arguments initializes default paths when needed and reports path slots.
 //   INIT cleans stale DBF locks best-effort.
 //   INIT runs dottalkpp.ini and init.ini from the executable directory when present.
+//   INIT then runs init_interactive.ini from the same directory, when present, only
+//   when stdin and stdout are a console (not under --script or a pipe); a GUI host
+//   always runs it.
 //   INIT USAGE prints usage and does not initialize paths, cleanup locks, or run scripts.
 //   Script commands run through the shell command executor and may have their own side effects.
 //
@@ -59,8 +62,11 @@
 
 #if defined(_WIN32)
 #  include <windows.h>
+#  include <io.h>      // _isatty, _fileno: init_interactive.ini gate
+#  include <cstdio>
 #elif defined(__APPLE__)
 #  include <mach-o/dyld.h>
+#  include <unistd.h>  // isatty: init_interactive.ini gate
 #elif defined(__linux__)
 #  include <unistd.h>
 #endif
@@ -264,10 +270,45 @@ static void run_init_script(xbase::DbArea& current, const fs::path& ini_path, co
     }
 }
 
+// init_interactive.ini (2026-12-17 PT, owner "agreed to all", thread "Measure
+// per-command polling and logging overhead"). The banner lines Derald keeps in
+// init.ini (VERSION, SQLVER, CHRISTMAS, BIBLETALK QUOTE) cost about 450 ms on
+// Grimwood and ran before EVERY --script and datarun call: startup measured
+// 540 ms with them and 90 ms without. A shell's own answer is the
+// .bash_profile / .bashrc split -- one file for every start, one for an
+// interactive session -- so init.ini keeps the settings every run needs and
+// init_interactive.ini, when present beside it, runs after it ONLY when stdin
+// and stdout are both a console. A GUI host calls cmd_INIT_from and keeps
+// running both, exactly as before.
+static fs::path find_interactive_ini_in_bin(const fs::path& bin) {
+    const fs::path p = bin / "init_interactive.ini";
+    std::error_code ec;
+    if (fs::exists(p, ec) && fs::is_regular_file(p, ec)) return p;
+    return {};
+}
+
+static bool console_is_interactive() {
+#ifdef _WIN32
+    return _isatty(_fileno(stdin)) != 0 && _isatty(_fileno(stdout)) != 0;
+#else
+    return ::isatty(STDIN_FILENO) != 0 && ::isatty(STDOUT_FILENO) != 0;
+#endif
+}
+
+static void cmd_INIT_impl(xbase::DbArea& current, std::istringstream& in,
+                          const fs::path& bin, const std::string& system_stem,
+                          bool run_interactive_ini);
+
 // Shared initializer for a native host with a configured installation BIN.
 // The CLI wrapper below retains its executable-relative behavior.
 void cmd_INIT_from(xbase::DbArea& current, std::istringstream& in,
                    const fs::path& bin, const std::string& system_stem) {
+    cmd_INIT_impl(current, in, bin, system_stem, /*run_interactive_ini=*/true);
+}
+
+static void cmd_INIT_impl(xbase::DbArea& current, std::istringstream& in,
+                          const fs::path& bin, const std::string& system_stem,
+                          bool run_interactive_ini) {
     if (is_init_usage_request(in.str())) {
         print_init_usage();
         return;
@@ -330,6 +371,14 @@ void cmd_INIT_from(xbase::DbArea& current, std::istringstream& in,
             }
         }
 
+        if (run_interactive_ini) {
+            const fs::path interactive_ini = find_interactive_ini_in_bin(bin);
+            if (!interactive_ini.empty()) {
+                run_init_script(current, interactive_ini, "interactive .ini");
+                ran_any = true;
+            }
+        }
+
         if (!ran_any) {
             std::cout << "INIT: no .ini file found in " << bin.string() << "\n";
         }
@@ -340,5 +389,6 @@ void cmd_INIT_from(xbase::DbArea& current, std::istringstream& in,
     }
 }
 void cmd_INIT(xbase::DbArea& current, std::istringstream& in) {
-    cmd_INIT_from(current, in, get_executable_dir(), exe_stem_lower());
+    cmd_INIT_impl(current, in, get_executable_dir(), exe_stem_lower(),
+                  console_is_interactive());
 }
