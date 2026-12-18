@@ -19,9 +19,11 @@
 *   2. REL SEEK STATUS lines, in order: the character-key arm under ON seeked
 *      with no fallback; the same arm under OFF seeked nothing; the arm after a
 *      write to the child (stale file) seeked nothing.
-*   The numeric-key arm is graded on its ANSWER only: a 2INX over a numeric
-*   field is written unpadded today (finding 2026-12-17 PT), so the hop refuses
-*   that file and scans. When the writer is fixed the answer must not change.
+*   4. (DQ-0083, 2026-12-18 PT) the numeric-key arm under ON seeked with no
+*      fallback: a numeric 2INX is now written in the order-preserving
+*      numeric key form (cli/inx_key.hpp, version 3), so the hop reads it.
+*      Before that fix the writer left numeric keys unpadded and the hop
+*      refused the file; the answer was the same either way.
 *
 * FIXTURE (SANDBOX, tables erased at both ends; the two .inx files are rebuilt
 * by INDEX ON every run)
@@ -208,8 +210,10 @@ REL SEEK STATUS
 REL CLEAR ALL
 ? "RSI_T4_stale_inx_scanned_same_answer:" + ($ons = 1)
 
-* ---- numeric key: the answer, whatever the hop does -------------------------
+* ---- numeric key: the hop seeks a version-3 numeric 2INX (DQ-0083) -----------
+* The stale arm above wrote to RSIC, so RSIK is rebuilt first to be current.
 SELECT 2
+INDEX ON K TAG RSIK
 SET INDEX TO RSIK
 SELECT 1
 REL ADD RSIP RSIC ON PK TO K
@@ -222,6 +226,7 @@ GO 4
 SELECT 2
 VAR onk4 = RECNO()
 SELECT 1
+REL SEEK STATUS
 REL SEEK OFF
 GO 1
 SELECT 2

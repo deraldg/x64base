@@ -94,6 +94,7 @@
 #include "cli/path_resolver.hpp"
 #include "cli/cmd_setpath.hpp"
 #include "cli/index_utils.hpp"          // shared index utilities & abstractions
+#include "cli/inx_key.hpp"
 #include "help/helpdata_messages.hpp"
 #include "cli/order_state.hpp"
 #include "cdx/cdx.hpp"
@@ -290,7 +291,7 @@ bool write_2inx(const fs::path& outPath,
     }
 
     out.write("2INX", 4);
-    wr_u16(out, 2);
+    wr_u16(out, dottalk::inxkey::kVersion);   // DQ-0083: version 3 = numeric keys encoded
     wr_u16(out, keylen);
     wr_u16(out, static_cast<uint16_t>(exprTok.size()));
     out.write(exprTok.data(), static_cast<std::streamsize>(exprTok.size()));
