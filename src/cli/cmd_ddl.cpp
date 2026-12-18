@@ -103,6 +103,7 @@
 //
 
 #include "cli/bulk_rows.hpp"
+#include "xbase/x64_memo_slot.hpp"   // DQ-0084: type_uses_object_store
 #include "cmd_importsql.hpp"
 #include "cmd_ddl.hpp"
 
@@ -579,6 +580,7 @@ static uint32_t safe_len_for_type(char t, int declared_len, DbfFlavor flavor) {
         case 'D': return 8;
         case 'L': return 1;
         case 'M': return (flavor == DbfFlavor::X64) ? 8u : 10u;
+        case 'W': return 8u;   // DQ-0084 B0: x64 BLOB, the DTX object id
         case 'I': return 4;
         case 'B': return 8;
         case 'Y': return 8;
@@ -1013,6 +1015,7 @@ static std::vector<FieldDef> parse_fields_from_schema(const fs::path& schema_pat
         if (d.type == 'D') { d.length = 8;  d.decimals = 0; }
         if (d.type == 'L') { d.length = 1;  d.decimals = 0; }
         if (d.type == 'M') { d.length = (flavor == DbfFlavor::X64) ? 8u : 10u; d.decimals = 0; }
+        if (d.type == 'W') { d.length = 8;  d.decimals = 0; }   // DQ-0084 B0
         if (d.type == 'I') { d.length = 4;  d.decimals = 0; }
         if (d.type == 'B') { d.length = 8;  d.decimals = 0; }
         if (d.type == 'Y') { d.length = 8;  d.decimals = 4; }
@@ -1359,7 +1362,7 @@ static int ddl_create_dbf_real(
             // and DDL CREATE DBF still said OK with seeded_rows = 1.
             const bool seed_has_memo = std::any_of(
                 fields.begin(), fields.end(),
-                [](const FieldDef& f) { return f.type == 'M'; });
+                [](const FieldDef& f) { return xbase::type_uses_object_store(f.type, true); });
             bool import_ok = false;
             {
                 xbase::DbArea seed_area;

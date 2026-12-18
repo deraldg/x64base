@@ -64,6 +64,7 @@
 //
 
 #include "xbase.hpp"
+#include "xbase/x64_memo_slot.hpp"   // DQ-0084: type_uses_object_store
 #include "xbase_64.hpp"
 #include "xbase/dbf_create.hpp"
 #include "xbase/field_codec.hpp"
@@ -443,6 +444,12 @@ static bool parse_one(const std::string& part,
             }
             fs.dec = 0;
         }
+        else if (T == 'W') {
+            // DQ-0084 B0: an x64 BLOB slot is always the 8-byte DTX object id.
+            // supports_type_now() admits W on x64 only.
+            fs.len = 8;
+            fs.dec = 0;
+        }
         else if (T == 'I') {
             fs.len = 4;
             fs.dec = 0;
@@ -718,7 +725,9 @@ void cmd_CREATE(xbase::DbArea& area, std::istringstream& args)
 
     const bool hasMemo = std::any_of(
         fields.begin(), fields.end(),
-        [](const FieldSpec& f) { return f.type == 'M' || f.type == 'm'; });
+        [flavor](const FieldSpec& f) {
+            return xbase::type_uses_object_store(f.type, flavor == Flavor::X64);
+        });
 
     if (hasMemo) {
         const std::string openedPath = area.filename().empty() ? path : area.filename();

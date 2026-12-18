@@ -220,7 +220,7 @@ namespace {
 bool bind_memo_store(xbase::DbArea& area) {
     bool has_memo = false;
     for (const auto& f : area.fields())
-        if (f.type == 'M' || f.type == 'm') has_memo = true;
+        if (xbase::type_uses_object_store(f.type, area.versionByte() == xbase::DBF_VERSION_64)) has_memo = true;   // DQ-0084: BLOB (W) too
     std::string err;
     return cli_memo::memo_auto_on_use(area, area.filename(), has_memo, err);
 }

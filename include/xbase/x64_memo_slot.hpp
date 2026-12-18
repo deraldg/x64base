@@ -56,14 +56,31 @@ enum class X64MemoSlotKind {
     None,          // not an x64 memo field at all (legacy flavour, or not type M)
     ObjectId8,     // M(8)  -- raw little-endian uint64 object id
     RefToken16,    // M(16) -- 16-hex MemoRef token, character-like
-    UnknownWidth,  // type M on an x64 table at a width NO convention claims
+    UnknownWidth,  // type M (or W) on an x64 table at a width NO convention claims
+    BlobId8,       // W(8)  -- BLOB (DQ-0084, ruling B-b): raw little-endian
+                   //          uint64 id of a Binary DTX object. NOT a memo.
 };
+
+// DQ-0084 B0 (docs/maintenance/X64_BLOB_TYPE_SCOPING_V1.md, rulings B-a..B-d).
+// x64 BLOB is its own declared type, letter W, always 8 wide, and its bytes are
+// Binary objects in the table's ordinary .dtx. TWO QUESTIONS, TWO PREDICATES:
+//
+//   is_x64_memo_field()   "is this a TEXT memo?"  M(8) only. Every text reader
+//                         asks this one, so a BLOB never reaches a text path.
+//   is_x64_object_slot()  "does this slot NAME A DTX OBJECT?"  M(8) or W(8).
+//                         Storage code asks this one -- the record codec, PACK,
+//                         MEMO GC, verify, the store attach -- because a BLOB
+//                         object stranded by PACK is lost exactly like a memo.
 
 // THE PREDICATE. `is_x64` is the caller's already-computed flavour test, so the
 // decoder's hot loops pay for it once per record rather than once per field.
 inline X64MemoSlotKind x64_memo_slot_kind(const FieldDef& f, bool is_x64) noexcept
 {
     if (!is_x64) return X64MemoSlotKind::None;
+    if (f.type == 'W' || f.type == 'w') {
+        return f.length == X64_MEMO_FIELD_LEN ? X64MemoSlotKind::BlobId8
+                                              : X64MemoSlotKind::UnknownWidth;
+    }
     if (f.type != 'M' && f.type != 'm') return X64MemoSlotKind::None;
 
     if (f.length == X64_MEMO_FIELD_LEN)     return X64MemoSlotKind::ObjectId8;
@@ -95,6 +112,40 @@ inline bool is_x64_memo_field(const DbArea& area, int field1)
 inline bool is_x64_memo_field(const FieldDef& f, bool is_x64) noexcept
 {
     return x64_memo_slot_kind(f, is_x64) == X64MemoSlotKind::ObjectId8;
+}
+
+// DQ-0084: an x64 BLOB field (W(8)).
+inline bool is_x64_blob_field(const DbArea& area, int field1)
+{
+    return x64_memo_slot_kind(area, field1) == X64MemoSlotKind::BlobId8;
+}
+
+inline bool is_x64_blob_field(const FieldDef& f, bool is_x64) noexcept
+{
+    return x64_memo_slot_kind(f, is_x64) == X64MemoSlotKind::BlobId8;
+}
+
+// DQ-0084: the slot holds an 8-byte DTX object id -- a text memo M(8) or a
+// BLOB W(8). The storage question; see the block above the enum.
+inline bool is_x64_object_slot(const FieldDef& f, bool is_x64) noexcept
+{
+    const X64MemoSlotKind k = x64_memo_slot_kind(f, is_x64);
+    return k == X64MemoSlotKind::ObjectId8 || k == X64MemoSlotKind::BlobId8;
+}
+
+inline bool is_x64_object_slot(const DbArea& area, int field1)
+{
+    const X64MemoSlotKind k = x64_memo_slot_kind(area, field1);
+    return k == X64MemoSlotKind::ObjectId8 || k == X64MemoSlotKind::BlobId8;
+}
+
+// Does a field of this type keep its values in the table's DTX object store?
+// M on every flavor (its own memo file there), W on x64 only. The one place
+// CREATE, DDL, the rewrite specs and USE ask "does this table need a store".
+inline bool type_uses_object_store(char t, bool is_x64) noexcept
+{
+    if (t == 'M' || t == 'm') return true;
+    return is_x64 && (t == 'W' || t == 'w');
 }
 
 // A memo field on an x64 table that the OBJECT-ID scanner cannot decode: the

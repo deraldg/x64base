@@ -54,6 +54,7 @@ namespace fs = std::filesystem;
 #if defined(HAVE_XBASE)
   #include "xbase.hpp"
   #include "xbase_64.hpp"
+  #include "xbase/x64_memo_slot.hpp"   // DQ-0084: type_uses_object_store
   #include "xbase_field_getters.hpp"
   #include "memo/memo_auto.hpp"
   #include "memo/memostore.hpp"
@@ -109,8 +110,10 @@ static py::list fields_as_dict_list(const xbase::DbArea& A)
 
 static bool area_has_memo_fields(const xbase::DbArea& area)
 {
+    // DQ-0084 B0: a BLOB (W) table needs the object store too.
+    const bool is_x64 = (area.versionByte() == xbase::DBF_VERSION_64);
     for (const auto& f : area.fields()) {
-        if (f.type == 'M' || f.type == 'm') {
+        if (xbase::type_uses_object_store(f.type, is_x64)) {
             return true;
         }
     }

@@ -35,9 +35,12 @@ namespace {
 // or text through the field codec -- is what every consumer downstream then
 // believes about the value it receives, and the write-back path below has to
 // make the same call in reverse. See xbase/x64_memo_slot.hpp and R149.
-static inline bool is_x64_memo_field_fast(bool is_x64, const FieldDef& f) noexcept
+//
+// DQ-0084: the codec's question is "eight raw bytes or text?", so it asks the
+// STORAGE predicate: a BLOB W(8) slot is an object id exactly like M(8).
+static inline bool is_x64_object_slot_fast(bool is_x64, const FieldDef& f) noexcept
 {
-    return x64_memo_slot_kind(f, is_x64) == X64MemoSlotKind::ObjectId8;
+    return is_x64_object_slot(f, is_x64);
 }
 
 // AIF-186 M-b: these said little-endian and were a host-order memcpy, true on
@@ -216,7 +219,7 @@ std::string DbArea::decodeFieldFromBuffer(int idx1) const
 
     const bool is_x64 = (versionByte() == DBF_VERSION_64);
 
-    if (is_x64_memo_field_fast(is_x64, f)) {
+    if (is_x64_object_slot_fast(is_x64, f)) {
         const std::uint64_t object_id = read_u64_le(_recbuf.data() + off);
         if (object_id == 0) return {};
         return std::to_string(object_id);
@@ -314,6 +317,20 @@ std::string DbArea::get(int idx) const
 bool DbArea::set(int idx, const std::string& val)
 {
     if (idx < 1 || idx > static_cast<int>(_fields.size())) return false;
+
+    // DQ-0084 B0 (ruling B-d). A BLOB slot holds ONLY a DTX object id: "" (no
+    // object) or the decimal id that the Binary object store handed back. The
+    // write-back below turns anything that is not a decimal into id 0 without a
+    // word, so text arriving here (REPLACE w WITH "abc") would silently empty the
+    // field. Refuse it instead; the bytes go in through the object store.
+    if (versionByte() == DBF_VERSION_64 &&
+        is_x64_blob_field(_fields[static_cast<std::size_t>(idx - 1)], true) &&
+        !val.empty()) {
+        bool ok = false;
+        (void)parse_u64_or_zero(val, ok);
+        if (!ok) return false;
+    }
+
     _fd[idx] = val;
     return true;
 }
@@ -335,7 +352,7 @@ bool DbArea::loadFieldsFromBuffer()
         if (off + f.length > _recbuf.size())
             return false;
 
-        if (is_x64_memo_field_fast(is_x64, f)) {
+        if (is_x64_object_slot_fast(is_x64, f)) {
             const std::uint64_t object_id = read_u64_le(_recbuf.data() + off);
 
             if (object_id == 0)
@@ -484,7 +501,7 @@ void DbArea::storeFieldsToBuffer()
         const auto& f = _fields[i];
         const std::string& src = _fd[i + 1];
 
-        if (is_x64_memo_field_fast(is_x64, f)) {
+        if (is_x64_object_slot_fast(is_x64, f)) {
             std::uint64_t object_id = 0;
 
             if (!src.empty()) {

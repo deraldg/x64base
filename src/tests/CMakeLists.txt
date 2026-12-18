@@ -190,6 +190,19 @@ if(TARGET xbase)
   add_test(NAME dottalkpp_x64_null_format_test COMMAND dottalkpp_x64_null_format_test)
 endif()
 
+# DQ-0084 B0 -- x64 native BLOB (type W): CREATE gate and width, the BLOB table
+# flag, the slot-kind owner, a Binary object round trip through the record, the
+# text refusal, NULL vs empty, and the reader refusals on tampered headers.
+# Design: docs/maintenance/X64_BLOB_TYPE_SCOPING_V1.md.
+if(TARGET xbase)
+  add_executable(dottalkpp_x64_blob_format_test
+    ${CMAKE_CURRENT_SOURCE_DIR}/test_x64_blob_format.cpp
+  )
+  target_link_libraries(dottalkpp_x64_blob_format_test PRIVATE xbase memo)
+  target_include_directories(dottalkpp_x64_blob_format_test PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  add_test(NAME dottalkpp_x64_blob_format_test COMMAND dottalkpp_x64_blob_format_test)
+endif()
+
 # AIF-186 endian/dbt-seed: the dBASE DBT seed written by CREATE is checked as
 # literal bytes, so a host-order write fails on a big-endian machine.
 if(TARGET xbase)

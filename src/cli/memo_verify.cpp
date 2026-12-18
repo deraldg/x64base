@@ -61,8 +61,10 @@ static std::vector<int> collect_x64_memo_fields(const xbase::DbArea& area)
     std::vector<int> out;
     if (area.versionByte() != xbase::DBF_VERSION_64) return out;
 
+    // DQ-0084 B0: BLOB W(8) slots name DTX objects too; GC that skipped them
+    // would collect a live BLOB as garbage.
     for (int i = 1; i <= area.fieldCount(); ++i) {
-        if (is_x64_memo_field(area, i))
+        if (xbase::is_x64_object_slot(area, i))
             out.push_back(i);
     }
     return out;

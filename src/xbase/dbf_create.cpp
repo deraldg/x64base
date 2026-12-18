@@ -462,6 +462,7 @@ bool serialize_x64_dbf(std::ostream& out,
                        std::string& err)
 {
     bool hasMemo = false;
+    bool hasBlob = false;   // DQ-0084 B0
     std::vector<std::string> fieldNames;
     std::vector<std::uint32_t> fieldLengths;
     std::vector<std::uint16_t> fieldFlags;
@@ -483,6 +484,17 @@ bool serialize_x64_dbf(std::ostream& out,
         }
         recLenWide += f.len;
         if (f.type == 'M') hasMemo = true;
+        // DQ-0084 B0: a BLOB is an 8-byte DTX object id and its bytes live in
+        // the same .dtx as the memos, so it needs the store exactly like M.
+        if (f.type == 'W') {
+            if (f.len != xbase::X64_MEMO_FIELD_LEN) {
+                err = "X64 BLOB field '" + f.name + "' must be " +
+                      std::to_string(xbase::X64_MEMO_FIELD_LEN) + " bytes wide (the DTX object id)";
+                return false;
+            }
+            hasMemo = true;
+            hasBlob = true;
+        }
         fieldNames.push_back(f.name);
         fieldLengths.push_back(f.len);
 
@@ -565,6 +577,9 @@ bool serialize_x64_dbf(std::ostream& out,
     // as long as there are no readers.
     ext.autoq_next     = 1;
     ext.table_flags    = hasMemo ? xbase::DBF64_FLAG_HAS_MEMO : 0;
+    if (hasBlob) {
+        ext.table_flags |= xbase::DBF64_FLAG_HAS_BLOB;
+    }
     if (!metaBlock.empty()) {
         ext.table_flags |= xbase::DBF64_FLAG_HAS_META_BLOCK;
     }
@@ -772,6 +787,7 @@ bool supports_type_now(char code, Flavor flavor) noexcept
         case 'B':
         case 'Y':
         case 'T':
+        case 'W':          // DQ-0084 B0: BLOB, 8-byte DTX object id (x64 only)
             return true;
         default:
             return false;

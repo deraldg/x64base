@@ -422,8 +422,10 @@ static bool has_x64_memo_fields(const xbase::DbArea& a)
 {
     if (a.versionByte() != xbase::DBF_VERSION_64) return false;
 
+    // DQ-0084 B0: a BLOB W(8) slot names a DTX object too. PACK must carry
+    // those objects, or it strands them exactly as it once stranded M(16).
     for (const auto& f : a.fields()) {
-        if (xbase::is_x64_memo_field(f, /*is_x64=*/true)) {
+        if (xbase::is_x64_object_slot(f, /*is_x64=*/true)) {
             return true;
         }
     }
@@ -549,7 +551,7 @@ static std::vector<MemoFieldInfo> collect_x64_memo_fields(const xbase::DbArea& a
     const auto& fsf = a.fields();
     for (std::size_t i = 0; i < fsf.size(); ++i) {
         const auto& f = fsf[i];
-        if (xbase::is_x64_memo_field(f, /*is_x64=*/true)) {
+        if (xbase::is_x64_object_slot(f, /*is_x64=*/true)) {   // M(8) or BLOB W(8)
             out.push_back(MemoFieldInfo{
                 static_cast<int>(i) + 1,
                 off
@@ -764,9 +766,15 @@ static bool pack_x64_memo_table(const fs::path& origPath,
 
             const std::uint64_t old_id = read_u64_le(recbuf.data() + mf.row_offset);
 
+            // DQ-0084 B0: carry the object AS IT IS -- text stays a TextUtf8
+            // object, bytes stay a Binary object. This used get_text_id(), which
+            // REFUSES a Binary object, so PACK reported "not found" and zeroed
+            // the slot of every BLOB (and of every binary-flagged memo, the
+            // ODBC D7 shape) -- silent loss of the bytes.
             std::string text;
             std::string memo_err;
-            if (!oldStore.get_text_id(old_id, text, &memo_err)) {
+            auto kind = dottalk::memo::MemoPayloadKind::Unknown;
+            if (!oldStore.get_payload_id(old_id, text, &kind)) {
                 cli::cmdout::print_prefixed_message(
                     "PACK", dottalk::helpdata::MessageId::PackMemoNotFoundText,
                     {{"id", std::to_string(old_id)}});
@@ -774,7 +782,12 @@ static bool pack_x64_memo_table(const fs::path& origPath,
                 continue;
             }
 
-            const std::uint64_t new_id = newStore.put_text_id(text, &memo_err);
+            std::uint64_t new_id = 0;
+            if (kind == dottalk::memo::MemoPayloadKind::Binary) {
+                if (!newStore.update_binary_id(0, text, new_id, &memo_err)) new_id = 0;
+            } else {
+                new_id = newStore.put_text_id(text, &memo_err);
+            }
             if (new_id == 0) {
                 err = memo_err.empty()
                     ? ("failed to create new memo object for old id " + std::to_string(old_id))
