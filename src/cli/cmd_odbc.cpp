@@ -75,7 +75,7 @@
 //   dottalkpp is 64-bit, so it sees only 64-bit drivers. Access and Excel need the 64-bit Microsoft Access Database Engine.
 //   QUERY prints at most LIMIT rows (default 20, at most 1000) and says when more were waiting. NULL prints as .NULL.; binary columns print as 0x hex. LIMIT comes BEFORE the statement, because LIMIT at the end belongs to the SQL of SQLite, MySQL and PostgreSQL.
 //   COLUMNS shows the x64 field each column would land as (owner ruling OC-d: the x64base driver's type map run backwards); "refused" names a type with no x64 field, which a QUERY can CAST.
-//   SCHEMA (step C1) writes schema_json_v1: each column's x64 field from the type map (COLUMNS shows it), "source_name" = the column name, NOT NULL or a primary-key column required and every other field nullable, and an "x-odbc" block with the alias, DBMS, driver, the MASKED connection string, the source key and the source indexes as SUGGESTIONS (none is built; index the landed table yourself). A source key is an ordinary data field. A column with no x64 field, or a binary column (binary fields wait for OI-094), refuses the whole schema; leave it out with QUERY. A relative schema path goes under SCHEMAS. QUERY comes last: everything after the word QUERY is the statement, so SQL quotes and "identifiers" need no escaping.
+//   SCHEMA (step C1) writes schema_json_v1: each column's x64 field from the type map (COLUMNS shows it), "source_name" = the column name, NOT NULL or a primary-key column required and every other field nullable, and an "x-odbc" block with the alias, DBMS, driver, the MASKED connection string, the source key and the source indexes as SUGGESTIONS (none is built; index the landed table yourself). A source key is an ordinary data field. A column with no x64 field refuses the whole schema; leave it out with QUERY. A binary column (BINARY, VARBINARY, LONGVARBINARY) lands as a BLOB field W (DQ-0084 B3b): IMPORT reads its bytes and stores them unchanged, prints the BLOB check line (values, bytes, NULLs, SHA-256), and refuses a binary column into a non-BLOB field or a text column into a BLOB field. A relative schema path goes under SCHEMAS. QUERY comes last: everything after the word QUERY is the statement, so SQL quotes and "identifiers" need no escaping.
 //   IMPORT (step C1) never writes a second way: without APPEND it writes <table>.schema.json beside the table (or uses SCHEMA <file>), then runs DDL CREATE DBF X64 <table> FROM it [OVERWRITE] EMIT SIDECARS SEED ODBC <alias> ..., so the rows go through IMPORTSQL FILE ... FORMAT ODBC: every value typed for its field, all-or-nothing, the primary-key policy, memo store. A bare table name lands in DBF. <table>.load.json records the source (ODBC, alias, table or query, DBMS, driver, masked connection string, rows). With APPEND the target is the table open in the current area (USE it first, so its indexes stay current). NULL into a field not declared NULL is stored blank and counted (ruling S-c). A timestamp with a fraction of a second is refused (the house T rule: whole seconds, UTC); CAST it in a QUERY. An empty source table lands as an empty table.
 //   CATALOG (scoping doc section 8): saved connections and the import history are x64 tables in the current database's SCHEMAS folder (like SYSRULE), made on first use by DDL CREATE from a schema_json_v1 file written beside them. SYSODBCSRC: CONNECT ... SAVE stores the alias, DSN or DRIVER and its name, the non-secret KEY=value keywords (memo), the CRED target NAME and AUTH ENTRA, only after the connection opened; a change is a supersede chain (old row ACTIVE F, new row ACTIVE T; an identical save writes nothing); ODBC CONNECT <alias> alone reconnects from the live row, through the same gates, and re-checks its keywords as typed ones; FORGET retires it. No password is ever stored. SYSODBCIMP: one appended row per ODBC IMPORT that reached a live connection, OK or REFUSED: when, member, alias, source table or query (memo), target, CREATE or APPEND, rows, columns, the refusal line, the load.json path. Read both with USE, LIST and SQLSEL.
 //   Aliases: a letter, then letters, digits or _, at most 30. Connections close on DISCONNECT and when dottalkpp exits.
@@ -898,9 +898,6 @@ bool write_schema(Entry& e, const Source& src, const fs::path& out, bool overwri
         if (!c.lt.ok)
             problems.push_back("column " + c.source + " (" + c.type_name + "): " + c.lt.note +
                                " -- leave it out or CAST it in ODBC IMPORT ... QUERY");
-        else if (c.lt.type == 'W')
-            problems.push_back("column " + c.source + " (" + c.type_name + ") is binary: binary fields are not built yet "
-                               "(OI-094) -- leave it out with ODBC IMPORT ... QUERY");
         if (c.name.empty()) problems.push_back("column '" + c.source + "' has no usable field name");
         auto [it, fresh] = taken.emplace(upper(dottalkpp::import::normalize_field_name(c.name)), c.source);
         if (!fresh) problems.push_back("columns '" + it->second + "' and '" + c.source + "' both become field " + c.name);
@@ -1243,6 +1240,26 @@ void do_import_on(DbArea& area, Entry* e, const std::string& /*alias_in*/, Sourc
 
 // --- the FORMAT ODBC reader IMPORTSQL calls -------------------------------------------------
 
+// "0x00FF..." (odbc_client get_cell's binary form) -> raw bytes.
+bool hex_to_bytes(const std::string& t, std::string& out)
+{
+    out.clear();
+    if (t.size() < 2 || t[0] != '0' || (t[1] != 'x' && t[1] != 'X') || (t.size() % 2) != 0) return false;
+    auto nib = [](char ch) -> int {
+        if (ch >= '0' && ch <= '9') return ch - '0';
+        if (ch >= 'a' && ch <= 'f') return ch - 'a' + 10;
+        if (ch >= 'A' && ch <= 'F') return ch - 'A' + 10;
+        return -1;
+    };
+    out.reserve((t.size() - 2) / 2);
+    for (std::size_t i = 2; i + 1 < t.size(); i += 2) {
+        const int hi = nib(t[i]), lo = nib(t[i + 1]);
+        if (hi < 0 || lo < 0) return false;
+        out.push_back(static_cast<char>((hi << 4) | lo));
+    }
+    return true;
+}
+
 bool import_reader(const std::string& alias, const std::string& spec, importsql_ext::Rows& out, std::string& err)
 {
     Source src;
@@ -1259,20 +1276,36 @@ bool import_reader(const std::string& alias, const std::string& spec, importsql_
     bool truncated = false;
     out.columns.clear();
     out.rows.clear();
+    out.binary.clear();
     const bool ok = e.conn->query(sql, src.limit,
         [&](const std::vector<odbc_client::Column>& cs) {
             cols = cs;
             for (const auto& c : cs) {
                 out.columns.push_back(c.name);
-                if (c.sql_type == -2 || c.sql_type == -3 || c.sql_type == -4)   // BINARY, VARBINARY, LONGVARBINARY
-                    if (bad.empty()) bad = "column " + c.name + " is binary: binary fields are not built yet (OI-094); leave it out with QUERY";
+                // BINARY, VARBINARY, LONGVARBINARY: the bytes go to a BLOB field (DQ-0084 B3b).
+                out.binary.push_back(c.sql_type == -2 || c.sql_type == -3 || c.sql_type == -4);
             }
         },
         [&](const odbc_client::Row& r) {
             if (!bad.empty()) return;
             std::vector<std::optional<std::string>> cells;
             cells.reserve(r.size());
-            for (const auto& c : r) cells.push_back(c.null ? std::optional<std::string>() : std::optional<std::string>(c.text));
+            for (std::size_t i = 0; i < r.size(); ++i) {
+                const auto& c = r[i];
+                if (c.null) { cells.emplace_back(); continue; }
+                if (i < out.binary.size() && out.binary[i]) {
+                    // The client reads binary as 0x-hex text (QUERY prints it so); back to bytes.
+                    std::string bytes;
+                    if (!hex_to_bytes(c.text, bytes)) {
+                        bad = "row " + std::to_string(out.rows.size() + 1) + ", column " + cols[i].name +
+                              ": the driver's binary value could not be read";
+                        return;
+                    }
+                    cells.emplace_back(std::move(bytes));
+                } else {
+                    cells.emplace_back(c.text);
+                }
+            }
             out.rows.push_back(std::move(cells));
         },
         truncated, err);

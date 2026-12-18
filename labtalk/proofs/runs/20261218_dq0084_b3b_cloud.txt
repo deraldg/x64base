@@ -1,0 +1,235 @@
+DQ-0084 B3b -- binary columns through the ODBC client (ODBC IMPORT / IMPORTSQL FORMAT ODBC), cloud proof
+date: 2026-12-18 PT (UTC 2026-12-18T22:43:04Z)
+platform: cloud container, Ubuntu 24.04.5 LTS, g++ 13, unixODBC 2.3.12-1ubuntu0.24.04.1, SQLite ODBC driver 0.99991-1build1
+build: build/dev = preset core with DOTTALK_PRODUCT=DEVELOPMENT, DOTTALK_INDEX_MODE=LMDB (the ODBC command is in the EXTERNAL component)
+branch: claude/dq-0084-blob-b3b (from development 34e40f45)
+not proven here: Windows/MSVC, the Windows SQLite3 ODBC Driver, Access, SQL Server -- see Check-BLOBB3B-Windows.ps1
+
+== 0. source digests (Python sqlite3 + hashlib over /tmp/b3b/blob.db) ==
+1 5 4c36b5963c66ad06ed4cedebd1e4d93e1fd59a0339d6ef81357494c20bfd4704
+2 NULL
+3 0 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+4 1000 541b3e9daa09b20bf85fa273e5cbd3e80185aa4ec298e765db87742b70138a53
+5 76800 f8b0585eb91f58c007a5634362c9f90d8543822c113f702523bc7b73408a9392
+
+== 1. SQLite3 driver: COLUMNS, SCHEMA, IMPORT, SQLSEL, EXPORT back (t.dts) ==
+SET TALK OFF
+SET PATH SCHEMAS /tmp/b3b/out
+USER LOGIN member.derald
+ODBC CONNECT b DRIVER SQLite3 DATABASE=/tmp/b3b/blob.db
+ODBC COLUMNS b pics
+ODBC SCHEMA b pics TO /tmp/b3b/out/pics.schema.json OVERWRITE
+ODBC IMPORT b pics TO /tmp/b3b/out/BPICS OVERWRITE
+USE /tmp/b3b/out/BPICS
+SQLSEL SELECT ID, LENGTH(PIC), SHA256(PIC) FROM BPICS
+EXPORT TO /tmp/b3b/out/back.sqlite SQLITE TABLE pics
+CLOSE ALL
+ODBC IMPORT b TO /tmp/b3b/out/BBAD OVERWRITE QUERY SELECT id, name, pic AS pic FROM wrong
+SQLITE OPEN /tmp/b3b/out/back.sqlite
+SQLITE SELECT SELECT id, length(pic), hex(substr(pic,1,6)) FROM pics
+SQLITE CLOSE
+-- output --
+. ODBC CONNECT: b connected -- SQLite 3.45.1 via sqlite3odbc.so 0.99991
+  read-only: requested; the driver does not report read-only -- ODBC QUERY sends only SELECT statements either way
+  DRIVER=SQLite3;DATABASE=/tmp/b3b/blob.db;
+. ODBC COLUMNS: 3 in pics
+ COLUMN  SOURCE TYPE  SIZE  DEC  NULL  LANDS AS  NOTE
+ ------  -----------  ----  ---  ----  --------  ----------------------
+ id      INTEGER      9     10   yes   I
+ name    TEXT         0     10   yes   M         UTF-8 memo
+ pic     BLOB         0     10   yes   W         BLOB (bytes unchanged)
+. ODBC SCHEMA: OK
+  source  = table pics in b
+  fields  = 3
+    id I  <- id INTEGER
+    name M  <- name TEXT  (UTF-8 memo)
+    pic W  <- pic BLOB  (BLOB (bytes unchanged))
+  key     = none
+  indexes = 0 suggested, none built
+  written = /tmp/b3b/out/pics.schema.json
+. ODBC SCHEMA: OK
+  source  = table pics in b
+  fields  = 3
+    id I  <- id INTEGER
+    name M  <- name TEXT  (UTF-8 memo)
+    pic W  <- pic BLOB  (BLOB (bytes unchanged))
+  key     = none
+  indexes = 0 suggested, none built
+  written = /tmp/b3b/out/BPICS.schema.json
+IMPORTSQL command invoked
+Mode: FILE
+File: b
+Target: BPICS
+Delimiter: ODBC
+  ODBC rows read: 5 from b
+IMPORT: write path per-row (the table has a memo field and this command writes memo text)
+IMPORT: BLOB pic: 4 value(s), 77805 byte(s), 1 NULL, sha256 0822cdab8a02b94e59041287685cb740c69ba8561b19ede14b37850dc71dd89b
+IMPORT: OK
+  Rows imported: 5
+DDL CREATE DBF: OK
+  schema = /tmp/b3b/out/BPICS.schema.json
+  output = /tmp/b3b/out/BPICS.dbf
+  flavor = X64
+  seeded_rows = 5
+  sidecars = /tmp/b3b/out
+ODBC IMPORT: OK -- /tmp/b3b/out/BPICS.dbf (schema /tmp/b3b/out/BPICS.schema.json)
+DDL CREATE DBF: OK
+  schema = /tmp/b3b/out/SYSODBCIMP.schema.json
+  output = /tmp/b3b/out/SYSODBCIMP.dbf
+  flavor = X64
+. Opened BPICS (v64) : Record count 5
+Valid Index/Indices   : CDX, CNX
+. SQLSEL: expression projection evaluated 5 typed TupleRow source row(s).
+id | LENGTH(PIC) | SHA256(PIC)
+1 | 5 | 4c36b5963c66ad06ed4cedebd1e4d93e1fd59a0339d6ef81357494c20bfd4704
+2 | .NULL. | .NULL.
+3 | 0 | e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+4 | 1000 | 541b3e9daa09b20bf85fa273e5cbd3e80185aa4ec298e765db87742b70138a53
+5 | 76800 | f8b0585eb91f58c007a5634362c9f90d8543822c113f702523bc7b73408a9392
+5 row(s) selected.
+. Exported 5 records to /tmp/b3b/out/back.sqlite (SQLite table pics)
+EXPORT: BLOB pic: 4 value(s), 77805 byte(s), 1 NULL, sha256 0822cdab8a02b94e59041287685cb740c69ba8561b19ede14b37850dc71dd89b
+. Closed.
+. ODBC SCHEMA: OK
+  source  = query in b
+  fields  = 3
+    id I  <- id INTEGER
+    name M  <- name TEXT  (UTF-8 memo)
+    pic M  <- pic TEXT  (UTF-8 memo)
+  key     = a query has no key
+  indexes = a query has no indexes
+  written = /tmp/b3b/out/BBAD.schema.json
+IMPORTSQL command invoked
+Mode: FILE
+File: b
+Target: BBAD
+Delimiter: ODBC
+  ODBC rows read: 1 from b
+IMPORT: write path per-row (the table has a memo field and this command writes memo text)
+IMPORT: OK
+  Rows imported: 1
+DDL CREATE DBF: OK
+  schema = /tmp/b3b/out/BBAD.schema.json
+  output = /tmp/b3b/out/BBAD.dbf
+  flavor = X64
+  seeded_rows = 1
+  sidecars = /tmp/b3b/out
+ODBC IMPORT: OK -- /tmp/b3b/out/BBAD.dbf (schema /tmp/b3b/out/BBAD.schema.json)
+. SQLITE: opened /tmp/b3b/out/back.sqlite
+. id | length(pic) | hex(substr(pic,1,6))
+---+-------------+---------------------
+1  | 5           | 00FF0D0A1A          
+2  |             |                     
+3  | 0           |                     
+4  | 1000        | 000000000000        
+5  | 76800       | 000102030405        
+. SQLITE: closed
+
+== 2. refusals by APPEND (t2.dts) ==
+SET TALK OFF
+SET PATH SCHEMAS /tmp/b3b/out
+USER LOGIN member.derald
+ODBC CONNECT b DRIVER SQLite3 DATABASE=/tmp/b3b/blob.db
+USE /tmp/b3b/out/BPICS
+ODBC IMPORT b TO /tmp/b3b/out/BPICS APPEND QUERY SELECT id, name, pic FROM wrong
+? RECCOUNT()
+USE /tmp/b3b/out/BBAD
+ODBC IMPORT b TO /tmp/b3b/out/BBAD APPEND QUERY SELECT id, name, pic FROM pics
+? RECCOUNT()
+CLOSE ALL
+-- output --
+. Opened BPICS (v64) : Record count 5
+Valid Index/Indices   : CDX, CNX
+. IMPORTSQL command invoked
+Mode: FILE
+File: b
+Target: BPICS
+Delimiter: ODBC
+  ODBC rows read: 1 from b
+IMPORT: REFUSED
+  row 1, column 'pic': field pic is a BLOB and the value is not binary (text is not bytes). Nothing was imported.
+ODBC IMPORT: FAILED -- see the IMPORT lines above; nothing was appended
+. 5
+. Opened BBAD (v64) : Record count 1
+Valid Index/Indices   : CDX, CNX
+. IMPORTSQL command invoked
+Mode: FILE
+File: b
+Target: BBAD
+Delimiter: ODBC
+  ODBC rows read: 5 from b
+IMPORT: REFUSED
+  row 1, column 'pic': a binary value goes only into a BLOB field (type W); field pic is not one. Nothing was imported.
+ODBC IMPORT: FAILED -- see the IMPORT lines above; nothing was appended
+. 1
+. Closed.
+
+== 3. dogfood: x64 W table -> our own x64base ODBC driver -> ODBC IMPORT (t3.dts) ==
+SET TALK OFF
+SET PATH SCHEMAS /tmp/b3b/out
+SET PATH DBF /tmp/b3b/x64db
+CREATE X64 WBLOB (ID N(4,0), PIC W NULL)
+SQLSEL INSERT INTO WBLOB (ID, PIC) VALUES (1, X'00FF0D0A1A')
+SQLSEL INSERT INTO WBLOB (ID, PIC) VALUES (2, NULL)
+SQLSEL INSERT INTO WBLOB (ID, PIC) VALUES (3, X'')
+CLOSE ALL
+USER LOGIN member.derald
+ODBC CONNECT x DRIVER /home/user/x64base/build-odbc-inspect/odbc/libx64base_odbc.so DATABASE=/tmp/b3b/x64db
+ODBC COLUMNS x WBLOB
+ODBC IMPORT x WBLOB TO /tmp/b3b/out/XBACK OVERWRITE
+USE /tmp/b3b/out/XBACK
+SQLSEL SELECT ID, LENGTH(PIC), SHA256(PIC) FROM XBACK
+CLOSE ALL
+-- output --
+. ODBC CONNECT: x connected -- x64base experimental SQL 00.03.0008 nolmdb via libx64base_odbc.so 00.03.0008 nolmdb
+  read-only: requested; the driver reports read-only -- ODBC QUERY sends only SELECT statements either way
+  DRIVER=/home/user/x64base/build-odbc-inspect/odbc/libx64base_odbc.so;DATABASE=/tmp/b3b/x64db;
+. ODBC COLUMNS: 2 in WBLOB
+ COLUMN  SOURCE TYPE  SIZE        DEC  NULL  LANDS AS  NOTE
+ ------  -----------  ----------  ---  ----  --------  ----------------------
+ ID      SMALLINT     5           0    yes   N(6,0)
+ PIC     BLOB         2147483647  0    yes   W         BLOB (bytes unchanged)
+. ODBC SCHEMA: OK
+  source  = table WBLOB in x
+  fields  = 2
+    ID N(6,0)  <- ID SMALLINT
+    PIC W  <- PIC BLOB  (BLOB (bytes unchanged))
+  key     = none
+  indexes = 0 suggested, none built
+  written = /tmp/b3b/out/XBACK.schema.json
+IMPORTSQL command invoked
+Mode: FILE
+File: x
+Target: XBACK
+Delimiter: ODBC
+  ODBC rows read: 3 from x
+IMPORT: write path per-row (the table has a memo field and this command writes memo text)
+IMPORT: BLOB PIC: 2 value(s), 5 byte(s), 1 NULL, sha256 b21a8663533790a8ea30609136ac05c972524a5f73a8ac93c09c77143eb3c333
+IMPORT: OK
+  Rows imported: 3
+DDL CREATE DBF: OK
+  schema = /tmp/b3b/out/XBACK.schema.json
+  output = /tmp/b3b/out/XBACK.dbf
+  flavor = X64
+  seeded_rows = 3
+  sidecars = /tmp/b3b/out
+ODBC IMPORT: OK -- /tmp/b3b/out/XBACK.dbf (schema /tmp/b3b/out/XBACK.schema.json)
+. Opened XBACK (v64) : Record count 3
+Valid Index/Indices   : CDX, CNX
+. SQLSEL: expression projection evaluated 3 typed TupleRow source row(s).
+ID | LENGTH(PIC) | SHA256(PIC)
+1 | 5 | 4c36b5963c66ad06ed4cedebd1e4d93e1fd59a0339d6ef81357494c20bfd4704
+2 | .NULL. | .NULL.
+3 | 0 | e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+3 row(s) selected.
+. Closed.
+
+== 4. unit test + specs ==
+PASS map: VARBINARY -> W
+OK 0 failure(s)
+  ODBC_CLIENT: PASS
+  BLOB_B3: PASS
+  SQLITE_IMPORT: PASS
+  SQLITE_EXPORT: PASS
+  IMPORTSQL_CSV: PASS
+  JSON_ROWS: PASS

@@ -264,3 +264,19 @@ Owner "go" on B3 2026-12-18 PT. The plan posted to the owner split B3 into SQLit
 - The ODBC client (`IMPORTSQL ... FORMAT ODBC`) still refuses binary columns: phase B3b.
 
 **Proof (Linux, cloud container).** New spec `BLOB_B3` (explicit-run; `scripts/blob_b3_regression.dts`, validator `BlobB3V1`, fixture `blob_b3_bad_base64.csv`): PASS. Mutation checks: BLOB mapped to M in the type map -> FAIL (markers); export base64 dropping the last byte -> FAIL (B3-T4 check line missing); restored PASS. Updated specs SQLITE_SCHEMA (T7 now uses an unknown declared type, POINT) and SQLITE_IMPORT (T11: a BLOB into a memo is refused): PASS. Unchanged verdicts: JSON_ROWS, IMPORTSQL_CSV, DDL_SEED_CSV, EXPORTMEMO, WORKSPACE_MEMO, BLOB_B1, BLOB_B2, BLOB_B2B PASS; SQLITE_EXPORT fails only SE-T9 in the cloud's LEAN build (SET FILTER is a DEV-build command), as before. xfmt tests: sqlite 9/9, json 7/7, csv 9/9, geojson 9/9, vcard 10/10.
+
+
+## 14. B3b as built (2026-12-18 PT): binary columns through the ODBC client
+
+Under the same owner go on B3, after B3a merged (PR 461) and its Windows check passed (16/16, curated 39/39). Branch `claude/dq-0084-blob-b3b`. This closes OI-094 (its row is removed from `coordination/OPEN_ITEMS.md`; the register keeps no closed rows).
+
+**Prior art reused.** The ODBC client already read binary cells as `0x` hex (`get_cell` in `src/odbc_client/odbc_client_live.cpp`, for QUERY) and already mapped BINARY, VARBINARY and LONGVARBINARY to W (`land_type`); IMPORTSQL's `importsql_ext` row source and B3a's W branch (strict base64, BLOBMAX, the check line) do the rest. Nothing new is written for storing.
+
+**What changed.**
+- `ODBC SCHEMA` / `ODBC IMPORT` no longer refuse a binary column: it lands as W (note "BLOB (bytes unchanged)" in COLUMNS and SCHEMA).
+- `importsql_ext::Rows` carries one `binary` flag per column. The ODBC reader turns the client's hex back into raw bytes (`hex_to_bytes` in `cmd_odbc.cpp`); IMPORTSQL then applies the SQLite rules: a binary column goes only into W, a W field takes only a binary column (or NULL), refused by name with nothing written.
+- Every ODBC import of a BLOB prints the B3a check line, so it can be compared with the source (or with an EXPORT of the landed table).
+
+**Limits, said plainly.** A binary value passes through memory three times (hex text from the driver, raw bytes, base64 for the plan loop), so one cell costs about 4.3 times its size while it is read; BLOBMAX (default 1 GiB) bounds what is stored, not what the driver hands over. ODBC QUERY still prints binary as `0x` hex.
+
+**Proof (Linux, cloud container; `labtalk/proofs/runs/20261218_dq0084_b3b_cloud.txt`).** Development-product build (the ODBC command lives in the EXTERNAL component) with unixODBC and the SQLite ODBC driver 0.99991. Through the SQLite3 driver: 5 rows incl. NULL, the empty BLOB, 1000 zero bytes and 76,800 bytes, every length and SHA-256 equal to Python's `hashlib` over the source; the landed table exported back to SQLite gives the same check line. Dogfood loop: an x64 table with a W field, read through our own x64base ODBC driver (nolmdb, Linux build) by the ODBC client, lands with the same digests. Refusals: text into a BLOB field and binary into a memo field (APPEND), nothing appended. Unit test `dottalkpp_odbc_client_test` PASS; specs ODBC_CLIENT, BLOB_B3, SQLITE_IMPORT, SQLITE_EXPORT (all of it, including SE-T9, in the development build), IMPORTSQL_CSV, JSON_ROWS PASS.
