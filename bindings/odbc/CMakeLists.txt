@@ -120,6 +120,10 @@ add_test(NAME odbc_native_session_isolation COMMAND odbc_session_test)
 add_executable(odbc_sqlsel_test tests/sqlsel_test.cpp)
 target_link_libraries(odbc_sqlsel_test PRIVATE x64base_session)
 add_test(NAME odbc_standalone_sqlsel COMMAND odbc_sqlsel_test)
+# DQ-0084 B2a: native x64 BLOB (W) read, write and refusals over the session.
+add_executable(odbc_blob_test tests/blob_test.cpp)
+target_link_libraries(odbc_blob_test PRIVATE x64base_session)
+add_test(NAME odbc_native_blob COMMAND odbc_blob_test)
 # WM-3e-2b: the commit and rollback bodies, linked and run with no shell.
 add_executable(odbc_commit_core_test tests/commit_core_test.cpp)
 target_link_libraries(odbc_commit_core_test PRIVATE x64base_session)
