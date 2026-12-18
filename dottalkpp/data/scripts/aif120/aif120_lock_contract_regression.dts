@@ -20,7 +20,8 @@
 *
 * EXPECTED OUTPUT (the assertion; * marks the line that carries a claim):
 *   A3 -- Table: LOCKED  AND  Record 5: unlocked        (R54: independent by design)
-*   A4 -- UNLOCK prints a RECORD message and the table stays LOCKED  (correction 34)
+*   A4 -- UNLOCK releases the record AND the table lock: Table: unlocked  (VFP UNLOCK,
+*         owner card 2026-12-18 PT; before, the table stayed LOCKED -- correction 34)
 *   B1 -- owner token is host:pid:ms, with no user and no session   (R54 open item)
 *   C1 -- UNLOCK reports "unlocked" for a record that was never locked
 *   C2 -- ...while LOCK WHO on the same record says "no lock recorded"
@@ -49,7 +50,7 @@ LOCK STATUS
 ECHO A3 LOCK TABLE
 LOCK TABLE
 LOCK STATUS
-ECHO A4 UNLOCK -- claims the record, leaves the table
+ECHO A4 UNLOCK -- releases the record and the table (VFP UNLOCK)
 UNLOCK
 LOCK STATUS
 ECHO A5 UNLOCK TABLE
