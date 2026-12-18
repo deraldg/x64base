@@ -206,9 +206,16 @@ endif()
 # DQ-0084 B5 -- FIELDMGR MODIFY <field> TYPE W: a binary-flagged x64 memo
 # becomes a BLOB in place (bytes, rows and .dtx unchanged), and the refusals.
 if(TARGET xbase)
+  # fields_mgr.cpp reaches xindex (stale-index warning), and xindex's
+  # index_manager calls dottalk::paths::resolve_lmdb_env_for_cdx, which lives
+  # in src/common, not in a library. MSVC refused the link without these two
+  # (LNK2019, 2026-12-18 PT); GCC happened to drop the unused object.
   add_executable(dottalkpp_x64_blob_convert_test
     ${CMAKE_CURRENT_SOURCE_DIR}/test_x64_blob_convert.cpp
+    ${CMAKE_SOURCE_DIR}/src/common/path_state.cpp
+    ${CMAKE_SOURCE_DIR}/src/common/path_resolver.cpp
   )
+  target_compile_features(dottalkpp_x64_blob_convert_test PRIVATE cxx_std_20)
   target_link_libraries(dottalkpp_x64_blob_convert_test PRIVATE xbase memo)
   if(TARGET xindex)
     target_link_libraries(dottalkpp_x64_blob_convert_test PRIVATE xindex)
