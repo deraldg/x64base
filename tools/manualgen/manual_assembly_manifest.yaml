@@ -96,7 +96,7 @@ baseline:
 # ---------------------------------------------------------------------------
 parts:
   - id: art-ddict-recipes
-    order: 295
+    order: 296
     kind: article
     class: maintained
     direction: authored
@@ -110,7 +110,7 @@ parts:
     status: exists
 
   - id: appendix-ddict-snapshot
-    order: 895
+    order: 896
     kind: appendix
     class: reported
     direction: S-rep
@@ -366,11 +366,25 @@ parts:
     proof_label: runtime-evidenced
     status: exists
 
+  - id: user-lms-connectors
+    order: 58
+    kind: article
+    class: maintained
+    direction: authored
+    title: "Reading your courses from Moodle and Canvas (MOODLE, CANVAS)"
+    anchor: null
+    region_mode: authored
+    binding: {generator: null, exists: true}
+    source_of_record: docs/manuals/user/lms-connectors.md
+    source_file: docs/manuals/user/lms-connectors.md
+    proof_label: runtime-evidenced
+    status: exists
+
   # ===================== DEVELOPER CHAPTERS (docs/manuals/developer/dev) =====================
   # DEV-00..DEV-42 in chapter order; maintained, bound by source_file.
 
   - id: dev-00
-    order: 58
+    order: 59
     kind: article
     class: maintained
     direction: authored
@@ -384,7 +398,7 @@ parts:
     status: exists
 
   - id: dev-01
-    order: 59
+    order: 60
     kind: article
     class: maintained
     direction: authored
@@ -398,7 +412,7 @@ parts:
     status: exists
 
   - id: dev-02
-    order: 60
+    order: 61
     kind: article
     class: maintained
     direction: authored
@@ -412,7 +426,7 @@ parts:
     status: exists
 
   - id: dev-03
-    order: 61
+    order: 62
     kind: article
     class: maintained
     direction: authored
@@ -426,7 +440,7 @@ parts:
     status: exists
 
   - id: dev-04
-    order: 62
+    order: 63
     kind: article
     class: maintained
     direction: authored
@@ -440,7 +454,7 @@ parts:
     status: exists
 
   - id: dev-05
-    order: 63
+    order: 64
     kind: article
     class: maintained
     direction: authored
@@ -454,7 +468,7 @@ parts:
     status: exists
 
   - id: dev-06
-    order: 64
+    order: 65
     kind: article
     class: maintained
     direction: authored
@@ -468,7 +482,7 @@ parts:
     status: exists
 
   - id: dev-07
-    order: 65
+    order: 66
     kind: article
     class: maintained
     direction: authored
@@ -482,7 +496,7 @@ parts:
     status: exists
 
   - id: dev-08
-    order: 66
+    order: 67
     kind: article
     class: maintained
     direction: authored
@@ -496,7 +510,7 @@ parts:
     status: exists
 
   - id: dev-09
-    order: 67
+    order: 68
     kind: article
     class: maintained
     direction: authored
@@ -510,7 +524,7 @@ parts:
     status: exists
 
   - id: dev-10
-    order: 68
+    order: 69
     kind: article
     class: maintained
     direction: authored
@@ -524,7 +538,7 @@ parts:
     status: exists
 
   - id: dev-11
-    order: 69
+    order: 70
     kind: article
     class: maintained
     direction: authored
@@ -538,7 +552,7 @@ parts:
     status: exists
 
   - id: dev-12
-    order: 70
+    order: 71
     kind: article
     class: maintained
     direction: authored
@@ -552,7 +566,7 @@ parts:
     status: exists
 
   - id: dev-13
-    order: 71
+    order: 72
     kind: article
     class: maintained
     direction: authored
@@ -566,7 +580,7 @@ parts:
     status: exists
 
   - id: dev-14
-    order: 72
+    order: 73
     kind: article
     class: maintained
     direction: authored
@@ -580,7 +594,7 @@ parts:
     status: exists
 
   - id: dev-15
-    order: 73
+    order: 74
     kind: article
     class: maintained
     direction: authored
@@ -594,7 +608,7 @@ parts:
     status: exists
 
   - id: dev-16
-    order: 74
+    order: 75
     kind: article
     class: maintained
     direction: authored
@@ -608,7 +622,7 @@ parts:
     status: exists
 
   - id: dev-17
-    order: 75
+    order: 76
     kind: article
     class: maintained
     direction: authored
@@ -622,7 +636,7 @@ parts:
     status: exists
 
   - id: dev-18
-    order: 76
+    order: 77
     kind: article
     class: maintained
     direction: authored
@@ -636,7 +650,7 @@ parts:
     status: exists
 
   - id: dev-19
-    order: 77
+    order: 78
     kind: article
     class: maintained
     direction: authored
@@ -650,7 +664,7 @@ parts:
     status: exists
 
   - id: dev-20
-    order: 78
+    order: 79
     kind: article
     class: maintained
     direction: authored
@@ -664,7 +678,7 @@ parts:
     status: exists
 
   - id: dev-21
-    order: 79
+    order: 80
     kind: article
     class: maintained
     direction: authored
@@ -678,7 +692,7 @@ parts:
     status: exists
 
   - id: dev-22
-    order: 80
+    order: 81
     kind: article
     class: maintained
     direction: authored
@@ -692,7 +706,7 @@ parts:
     status: exists
 
   - id: dev-23
-    order: 81
+    order: 82
     kind: article
     class: maintained
     direction: authored
@@ -706,7 +720,7 @@ parts:
     status: exists
 
   - id: dev-24
-    order: 82
+    order: 83
     kind: article
     class: maintained
     direction: authored
@@ -720,7 +734,7 @@ parts:
     status: exists
 
   - id: dev-25
-    order: 83
+    order: 84
     kind: article
     class: maintained
     direction: authored
@@ -734,7 +748,7 @@ parts:
     status: exists
 
   - id: dev-26
-    order: 84
+    order: 85
     kind: article
     class: maintained
     direction: authored
@@ -748,7 +762,7 @@ parts:
     status: exists
 
   - id: dev-27
-    order: 85
+    order: 86
     kind: article
     class: maintained
     direction: authored
@@ -762,7 +776,7 @@ parts:
     status: exists
 
   - id: dev-28
-    order: 86
+    order: 87
     kind: article
     class: maintained
     direction: authored
@@ -776,7 +790,7 @@ parts:
     status: exists
 
   - id: dev-29
-    order: 87
+    order: 88
     kind: article
     class: maintained
     direction: authored
@@ -790,7 +804,7 @@ parts:
     status: exists
 
   - id: dev-30
-    order: 88
+    order: 89
     kind: article
     class: maintained
     direction: authored
@@ -804,7 +818,7 @@ parts:
     status: exists
 
   - id: dev-31
-    order: 89
+    order: 90
     kind: article
     class: maintained
     direction: authored
@@ -818,7 +832,7 @@ parts:
     status: exists
 
   - id: dev-32
-    order: 90
+    order: 91
     kind: article
     class: maintained
     direction: authored
@@ -832,7 +846,7 @@ parts:
     status: exists
 
   - id: dev-33
-    order: 91
+    order: 92
     kind: article
     class: maintained
     direction: authored
@@ -846,7 +860,7 @@ parts:
     status: exists
 
   - id: dev-34
-    order: 92
+    order: 93
     kind: article
     class: maintained
     direction: authored
@@ -860,7 +874,7 @@ parts:
     status: exists
 
   - id: dev-35
-    order: 93
+    order: 94
     kind: article
     class: maintained
     direction: authored
@@ -874,7 +888,7 @@ parts:
     status: exists
 
   - id: dev-36
-    order: 94
+    order: 95
     kind: article
     class: maintained
     direction: authored
@@ -888,7 +902,7 @@ parts:
     status: exists
 
   - id: dev-37
-    order: 95
+    order: 96
     kind: article
     class: maintained
     direction: authored
@@ -902,7 +916,7 @@ parts:
     status: exists
 
   - id: dev-38
-    order: 96
+    order: 97
     kind: article
     class: maintained
     direction: authored
@@ -916,7 +930,7 @@ parts:
     status: exists
 
   - id: dev-39
-    order: 97
+    order: 98
     kind: article
     class: maintained
     direction: authored
@@ -930,7 +944,7 @@ parts:
     status: exists
 
   - id: dev-40
-    order: 98
+    order: 99
     kind: article
     class: maintained
     direction: authored
@@ -944,7 +958,7 @@ parts:
     status: exists
 
   - id: dev-41
-    order: 99
+    order: 100
     kind: article
     class: maintained
     direction: authored
@@ -958,7 +972,7 @@ parts:
     status: exists
 
   - id: dev-42
-    order: 100
+    order: 101
     kind: article
     class: maintained
     direction: authored
@@ -972,7 +986,7 @@ parts:
     status: exists
 
   - id: dev-43
-    order: 101
+    order: 102
     kind: article
     class: maintained
     direction: authored
@@ -987,7 +1001,7 @@ parts:
     note: "DRAFT 2026-12-08, owner review pending. Child of dev-09; evidence in docs/manuals/developer/evidence/dev-43/. Spine command reference moved from order 100 to 101 to keep orders unique."
 
   - id: dev-44
-    order: 102
+    order: 103
     kind: article
     class: maintained
     direction: authored
@@ -1002,7 +1016,7 @@ parts:
     note: "DRAFT 2026-12-13, owner review pending. AIF-200. Written to lift out into a separate LabTalk manual later (owner 2026-12-13). Spine command reference moved from order 102 to 103 to keep orders unique."
 
   - id: dev-45
-    order: 103
+    order: 104
     kind: article
     class: maintained
     direction: authored
@@ -1017,7 +1031,7 @@ parts:
     note: "DRAFT 2026-12-13, owner review pending. Child of dev-09, sibling of dev-43; anchor ANCHOR-X64-INDEX-ENGINES. Spine command reference moved from order 103 to 104 to keep orders unique."
 
   - id: dev-46
-    order: 104
+    order: 105
     kind: article
     class: maintained
     direction: authored
@@ -1032,7 +1046,7 @@ parts:
     note: "DRAFT 2026-12-14, owner review pending. Owner asked for the industry-standard UI vocabulary as a dev reference (AIF-201 thread). Crosswalk to UIDEF (dev-22) and sources registered in dev-23. Spine command reference moved from order 104 to 105 to keep orders unique."
 
   - id: dev-47
-    order: 105
+    order: 106
     kind: article
     class: maintained
     direction: authored
@@ -1047,7 +1061,7 @@ parts:
     note: "DRAFT 2026-12-17, owner review pending. Full-stack run 3 (DQ-0065): the chapter its anchor row ANCHOR-SQLD-XWP asked for; home card source (docs/manuals/anchors/home_cards_v1.csv). Spine command reference moved from order 105 to 110 and function reference from 110 to 115 to keep orders unique."
 
   - id: dev-48
-    order: 106
+    order: 107
     kind: article
     class: maintained
     direction: authored
@@ -1062,7 +1076,7 @@ parts:
     note: "DRAFT 2026-12-17, owner review pending. Full-stack run 3 (DQ-0065): the chapter its anchor row ANCHOR-CASCADE-SAMPLE-APP asked for; home card source (docs/manuals/anchors/home_cards_v1.csv). Spine command reference moved from order 105 to 110 and function reference from 110 to 115 to keep orders unique."
 
   - id: dev-49
-    order: 107
+    order: 108
     kind: article
     class: maintained
     direction: authored
@@ -1077,7 +1091,7 @@ parts:
     note: "DRAFT 2026-12-17, owner review pending. Full-stack run 3 (DQ-0065): the chapter its anchor row ANCHOR-ODBC-CLIENT asked for; home card source (docs/manuals/anchors/home_cards_v1.csv). Spine command reference moved from order 105 to 110 and function reference from 110 to 115 to keep orders unique."
 
   - id: dev-50
-    order: 108
+    order: 109
     kind: article
     class: maintained
     direction: authored
@@ -1092,7 +1106,7 @@ parts:
     note: "DRAFT 2026-12-17, owner review pending. Full-stack run 3 (DQ-0065): the chapter its anchor row ANCHOR-COORDINATION asked for; home card source (docs/manuals/anchors/home_cards_v1.csv). Spine command reference moved from order 105 to 110 and function reference from 110 to 115 to keep orders unique."
 
   - id: dev-51
-    order: 109
+    order: 110
     kind: article
     class: maintained
     direction: authored
@@ -1107,7 +1121,7 @@ parts:
     note: "DRAFT 2026-12-17, owner review pending. Full-stack run 3 (DQ-0065): the chapter its anchor row ANCHOR-DESCRIBE asked for; home card source (docs/manuals/anchors/home_cards_v1.csv). Spine command reference moved from order 105 to 110 and function reference from 110 to 115 to keep orders unique."
 
   - id: dev-52
-    order: 110
+    order: 111
     kind: article
     class: maintained
     direction: authored
@@ -1123,7 +1137,7 @@ parts:
 
   # ===================== SPINE (generated reference) =====================
   - id: spine-command-reference
-    order: 111
+    order: 112
     kind: spine
     class: generated
     direction: S-impl
@@ -1138,7 +1152,7 @@ parts:
     note: "164 reader-linked + 19 supplemental + 8 repair pages. M3 binds the complete physical set into the reader. The 8 post-baseline coverage-repair pages (BUILDVECTORS, DEFCMD, DEFFN, STOP_ON_ERROR, UNDEFCMD, UNDEFFN, USER, VDISK), accepted 2026-07-23 (POSTBASELINE_COMMAND_PAGE_ACCEPTANCE_V1.json), were restored 2026-12-07 with bytes matching the accepted SHA-256. Their provenance still names the July HELP run (DOCFLUSH-20260722-001)."
 
   - id: spine-function-reference
-    order: 115
+    order: 116
     kind: spine
     class: generated
     direction: S-impl
@@ -1152,7 +1166,7 @@ parts:
     note: "function surface exists for the website catalog; not yet a bound manual reference part"
 
   - id: spine-set-family
-    order: 120
+    order: 121
     kind: spine
     class: derived
     direction: S-impl
@@ -1167,7 +1181,7 @@ parts:
     note: "currently an appendix/deferred-review; promote to a first-class reference part"
 
   - id: spine-error-catalog
-    order: 130
+    order: 131
     kind: spine
     class: generated
     direction: S-impl
@@ -1182,7 +1196,7 @@ parts:
 
   # ===================== ARTICLES (the authored branch) =====================
   - id: art-tables-records
-    order: 200
+    order: 201
     kind: article
     class: derived
     direction: S-impl
@@ -1196,7 +1210,7 @@ parts:
     output: sections/sections/tables_records_and_data_model.md
 
   - id: art-command-surface
-    order: 210
+    order: 211
     kind: article
     class: derived
     direction: S-impl
@@ -1210,7 +1224,7 @@ parts:
     output: sections/sections/command_surface_dispatch_and_entry_variants.md
 
   - id: art-expressions
-    order: 220
+    order: 221
     kind: article
     class: derived
     direction: S-impl
@@ -1224,7 +1238,7 @@ parts:
     output: sections/sections/expressions_querying_and_aggregates.md
 
   - id: art-indexing
-    order: 230
+    order: 231
     kind: article
     class: derived
     direction: S-impl
@@ -1238,7 +1252,7 @@ parts:
     output: sections/sections/indexing_tags_relations_and_views.md
 
   - id: art-messages-errors
-    order: 240
+    order: 241
     kind: article
     class: derived
     direction: S-impl
@@ -1253,7 +1267,7 @@ parts:
     note: "embeds the generated error catalog (spine-error-catalog) via a nested MAN:BEGIN region"
 
   - id: art-help-meta-alignment
-    order: 250
+    order: 251
     kind: article
     class: maintained
     direction: authored
@@ -1267,7 +1281,7 @@ parts:
     output: sections/sections/help_metadata_cmdhelpchk_and_manualgen_alignment.md
 
   - id: art-cmdref-assembly-hygiene
-    order: 260
+    order: 261
     kind: article
     class: maintained
     direction: authored
@@ -1281,7 +1295,7 @@ parts:
     output: sections/sections/command_reference_assembly_aliases_and_generated_page_hygiene.md
 
   - id: art-promoted-draft-review
-    order: 270
+    order: 271
     kind: article
     class: maintained
     direction: authored
@@ -1295,7 +1309,7 @@ parts:
     output: sections/sections/promoted_draft_review_header_normalization_and_publication_readiness.md
 
   - id: art-runtime-evidence
-    order: 280
+    order: 281
     kind: article
     class: reported
     direction: S-rep
@@ -1309,7 +1323,7 @@ parts:
     output: sections/sections/runtime_evidence_source_verification_and_canary_closure.md
 
   - id: art-vdisk-ram-dbf
-    order: 290
+    order: 291
     kind: article
     class: maintained
     direction: authored
@@ -1323,7 +1337,7 @@ parts:
     output: sections/sections/vdisk_ram_dbf_and_transient_storage.md
 
   - id: art-identity-security
-    order: 292
+    order: 293
     kind: article
     class: maintained
     direction: authored
@@ -1337,7 +1351,7 @@ parts:
     output: sections/sections/identity_authentication_rbac_and_security.md
 
   - id: art-runtime-controls
-    order: 294
+    order: 295
     kind: article
     class: maintained
     direction: authored
@@ -1352,7 +1366,7 @@ parts:
 
   # ===================== DIAGRAMS =====================
   - id: diagrams-from-matrix
-    order: 300
+    order: 301
     kind: diagram
     class: generated
     direction: S-impl
@@ -1368,7 +1382,7 @@ parts:
 
   # ===================== BACK MATTER =====================
   - id: bm-appendices
-    order: 400
+    order: 401
     kind: backmatter
     class: derived
     direction: S-impl
@@ -1383,7 +1397,7 @@ parts:
     note: "partial_help_reference, command_reference_general_review, alias/variant review, set-family review"
 
   - id: bm-ai-portal
-    order: 405
+    order: 406
     kind: backmatter
     class: maintained
     direction: authored
@@ -1398,7 +1412,7 @@ parts:
     note: "STANDALONE = orthogonal, not lesser. The conceptual home for the AI portal + the Pseudo-Chat return lane; cuts across the whole project's collaboration but belongs to no single chapter, so it lives as its own appendix. authored region_mode = the assembler brackets it by id (id=bm-ai-portal, the linkable anchor in the assembled output, per the fm-preface precedent) but never rewrites its content. Cross-links the live agent-sync page (/docs/labtalk/agent-sync) and the in-repo spec (docs/maintenance/PSEUDO_CHAT_RETURN_LANE_V1.md). Part count 22 -> 23."
 
   - id: bm-glossary
-    order: 410
+    order: 411
     kind: backmatter
     class: derived
     direction: S-impl
@@ -1412,7 +1426,7 @@ parts:
     note: "Built 2026-12-13 (owner card: build it, move the 7 terms in). gen_glossary reads the same two sources as the website Vocabulary Index through glossary_sync.load, so both list the same terms (tools/manualgen/tests/test_glossary_backmatter.py). Candidate until the owner reviews the definitions. commands/glossary.md is the GLOSSARY *command*, not this."
 
   - id: bm-index
-    order: 420
+    order: 421
     kind: backmatter
     class: generated
     direction: S-impl
@@ -1426,7 +1440,7 @@ parts:
     note: "GREENFIELD — no index is generated today; mechanical, regenerated every push"
 
   - id: bm-colophon
-    order: 430
+    order: 431
     kind: backmatter
     class: reported
     direction: S-rep
