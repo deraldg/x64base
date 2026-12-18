@@ -8,12 +8,11 @@
 // status: experimental
 //
 // See include/cli/describe_database.hpp for the contract and why every read
-// here is read-only. Metadata viewer M1 (DQ-0082).
+// here is read-only. Metadata viewer M1 (DQ-0091).
 
 #include "cli/describe_database.hpp"
 
 #include <algorithm>
-#include <cstring>
 #include <cctype>
 #include <filesystem>
 #include <fstream>
@@ -22,18 +21,14 @@
 #include <string>
 #include <vector>
 
-#include "cdx/cdx.hpp"
 #include "cdx/cdx_meta.hpp"
-#include "cnx/cnx.hpp"
-#include "xbase/formats/cdx.gen.hpp"
-#include "xbase/formats/cnx.gen.hpp"
 #include "cli/command_output.hpp"
 #include "cli/display_catalog_read.hpp"
 #include "cli/rule_catalog.hpp"
+#include "cli/table_index_locate.hpp"
 #include "common/path_resolver.hpp"
 #include "common/path_state.hpp"
 #include "xbase.hpp"
-#include "xbase/field_name_policy.hpp"
 
 namespace fs = std::filesystem;
 using nlohmann::ordered_json;
@@ -62,9 +57,6 @@ ordered_json field_json(const cli::fielddisp::FieldDescription& d)
 }
 
 namespace {
-
-// Same bit order_hooks.cpp and cmd_use.cpp read for UNIQUE (CDX and CNX).
-constexpr std::uint32_t kTagUnique = 0x0001;
 
 std::string up(std::string s)
 {
@@ -123,116 +115,71 @@ std::string flavor_of(const xbase::DbArea& a)
     }
 }
 
-template <class Header, class Entry, std::uint32_t Magic>
-bool read_tags(const fs::path& p, std::vector<Entry>& out, std::string& err)
-{
-    std::ifstream in(p, std::ios::binary);   // read-only, never creates
-    if (!in) { err = "cannot be read"; return false; }
-    Header h{};
-    bool ok = false;
-    if constexpr (Magic == cdxfile::CDX_MAGIC) ok = cdxfile::disk::read(in, h);
-    else                                       ok = cnxfile::disk::read(in, h);
-    if (!ok || h.magic != Magic) { err = "not a container of this kind (bad magic)"; return false; }
-    if (h.tagdir_offset == 0 || h.tag_count == 0) return true;
-    if (h.tag_count > 4096) { err = "tag count " + std::to_string(h.tag_count) + " out of range"; return false; }
-    in.clear();
-    in.seekg(static_cast<std::streamoff>(h.tagdir_offset), std::ios::beg);
-    for (std::uint32_t i = 0; i < h.tag_count; ++i) {
-        Entry e{};
-        bool rd = false;
-        if constexpr (Magic == cdxfile::CDX_MAGIC) rd = cdxfile::disk::read(in, e);
-        else                                       rd = cnxfile::disk::read(in, e);
-        if (!rd) { err = "tag directory cut short"; return false; }
-        out.push_back(e);
-    }
-    return true;
-}
-
-std::string entry_name(const char* raw, std::size_t n)
-{
-    std::string s(raw, strnlen(raw, n));
-    return up(s);
-}
-
+// Index containers through the shared finder (cli::tableidx, metadata
+// refactor R2): the container WORKSPACE OPEN would attach, by the same
+// search, plus a bundle's own indexes/ folders right after the DBF's.
 ordered_json index_block(const xbase::DbArea& a, const fs::path& root, const fs::path& dbf_dir,
-                         const std::string& stem)
+                         const fs::path& dbf_path)
 {
+    namespace ti = cli::tableidx;
     ordered_json list = ordered_json::array();
-    // Search order: beside the DBF, the bundle's indexes/ folder, the INDEXES slot.
-    std::vector<std::pair<fs::path, const char*>> dirs = {
-        {dbf_dir, "DBF"}, {dbf_dir.parent_path() / "indexes", "INDEXES"}, {root / "indexes", "INDEXES"}};
-    try { dirs.push_back({dottalk::paths::get_slot(dottalk::paths::Slot::INDEXES), "INDEXES"}); } catch (...) {}
-
-    // A tag is named for its field: the logical name, or, for an x64 name
-    // longer than 10 bytes, the descriptor token the writer used
-    // (xbase::field_name_policy::plan_x64_unique_fallback: CASCADE's
-    // Shipment_ID -> SHIPMENT_I, a colliding Warehouse_Name -> WAREHOUS~1).
-    std::map<std::string, int> fieldno;   // upper name or token -> 1-based
-    std::vector<std::string> logical;
-    for (const auto& f : a.fields()) logical.push_back(f.name);
-    const auto plans = xbase::field_name_policy::plan_x64_unique_fallback(logical);
-    for (std::size_t i = 0; i < logical.size(); ++i) {
-        fieldno.emplace(up(logical[i]), static_cast<int>(i + 1));
-        if (i < plans.size()) fieldno.emplace(up(plans[i].descriptor_name), static_cast<int>(i + 1));
+    const std::vector<fs::path> extra = {dbf_dir.parent_path() / "indexes", root / "indexes"};
+    const auto hit = ti::find_index_for_open_area(a, dbf_path, ti::IndexMode::Auto, false, extra);
+    if (!hit) return list;
+    const bool cdx = up(hit->extension().string()) == ".CDX";
+    ordered_json c;
+    // Name the slot the finder took it from: a flavor slot is WORKSPACE
+    // OPEN's last resort (AIF-099), and saying INDEXES there would hide it.
+    const char* slot = "INDEXES";
+    auto same_dir = [&](dottalk::paths::Slot s) {
+        try {
+            std::error_code e1, e2;
+            return fs::weakly_canonical(hit->parent_path(), e1) ==
+                   fs::weakly_canonical(dottalk::paths::get_slot(s), e2);
+        } catch (...) { return false; }
+    };
+    if (!same_dir(dottalk::paths::Slot::INDEXES)) {
+        if (same_dir(dottalk::paths::Slot::INDEXES_X32))      slot = "INDEXES_X32";
+        else if (same_dir(dottalk::paths::Slot::INDEXES_X64)) slot = "INDEXES_X64";
     }
-
-    for (const char* ext : {".cdx", ".cnx"}) {
-        fs::path hit;
-        const char* label = "INDEXES";
-        for (const auto& [d, l] : dirs) {
-            hit = find_ci(d, stem + ext);
-            if (!hit.empty()) { label = l; break; }
-        }
-        if (hit.empty()) continue;
-        const bool cdx = std::string(ext) == ".cdx";
-        ordered_json c;
-        c["container"] = where(root, hit, label);
-        c["format"] = cdx ? "CDX" : "CNX";
-        std::string err;
-        ordered_json tags = ordered_json::array();
-        auto add_tag = [&](const std::string& name, std::uint32_t flags, std::uint32_t key_len) {
-            ordered_json t;
-            t["name"] = name;
-            const auto f = fieldno.find(name);
-            if (f != fieldno.end()) t["field"] = a.fields()[static_cast<std::size_t>(f->second - 1)].name;
-            else                    t["field"] = nullptr;   // expression tag or renamed field
-            t["unique"] = (flags & kTagUnique) != 0;
-            // BUILDLMDB fills keys into the env and never writes the tag
-            // directory back, so a CDX tag reads key_len 0 there (METAREPORT
-            // note, 2026-09-22): only a real length is reported.
-            if (key_len > 0) t["key_len"] = key_len;
-            tags.push_back(std::move(t));
-        };
-        bool ok = false;
-        if (cdx) {
-            std::vector<cdxfile::TagDirEntry> es;
-            ok = read_tags<cdxfile::CDXHeader, cdxfile::TagDirEntry, cdxfile::CDX_MAGIC>(hit, es, err);
-            for (const auto& e : es) add_tag(entry_name(e.name, sizeof e.name), e.flags, e.key_len);
-        } else {
-            std::vector<cnxfile::TagDirEntry> es;
-            ok = read_tags<cnxfile::CNXHeader, cnxfile::TagDirEntry, cnxfile::CNX_MAGIC>(hit, es, err);
-            for (const auto& e : es) add_tag(entry_name(e.name, sizeof e.name), e.flags, e.key_len);
-        }
-        c["tags"] = std::move(tags);
-        if (!ok) c["error"] = err;
-        if (cdx) {
-            ordered_json env;
-            try {
-                const fs::path ep = dottalk::paths::resolve_lmdb_env_for_cdx(hit);
-                env["present"] = is_dir(ep);
-                env["name"] = ep.filename().string();
-            } catch (...) {
-                env["present"] = false;
-                env["name"] = nullptr;
-            }
-            std::string merr;
-            const auto meta = xindex::cdxmeta::read_meta(hit.string(), &merr);   // read-only
-            if (meta) env["key_format"] = meta->key_format;
-            else      env["key_format"] = nullptr;
-            c["lmdb_env"] = std::move(env);
-        }
-        list.push_back(std::move(c));
+    c["container"] = where(root, *hit, slot);
+    c["format"] = cdx ? "CDX" : (up(hit->extension().string()) == ".CNX" ? "CNX" : "INX");
+    std::string err;
+    std::vector<ti::TagEntry> es;
+    const bool ok = (c["format"] == "INX") ? true : ti::read_tag_dir(*hit, es, err);
+    ordered_json tags = ordered_json::array();
+    for (const auto& e : es) {
+        ordered_json t;
+        t["name"] = e.name;
+        const int f = ti::field_for_tag(a, e.name);
+        if (f >= 0) t["field"] = a.fields()[static_cast<std::size_t>(f)].name;
+        else        t["field"] = nullptr;   // expression tag or renamed field
+        t["unique"] = e.unique();
+        // BUILDLMDB fills keys into the env and never writes the tag
+        // directory back, so a CDX tag reads key_len 0 there (METAREPORT
+        // note, 2026-09-22): only a real length is reported.
+        if (e.key_len > 0) t["key_len"] = e.key_len;
+        tags.push_back(std::move(t));
     }
+    c["tags"] = std::move(tags);
+    if (!ok) c["error"] = err;
+    if (cdx) {
+        ordered_json env;
+        try {
+            const fs::path ep = dottalk::paths::resolve_lmdb_env_for_cdx(*hit);
+            env["present"] = is_dir(ep);
+            env["name"] = ep.filename().string();
+        } catch (...) {
+            env["present"] = false;
+            env["name"] = nullptr;
+        }
+        std::string merr;
+        const auto meta = xindex::cdxmeta::read_meta(hit->string(), &merr);   // read-only
+        if (meta) env["key_format"] = meta->key_format;
+        else      env["key_format"] = nullptr;
+        c["lmdb_env"] = std::move(env);
+    }
+    list.push_back(std::move(c));
     return list;
 }
 
@@ -317,18 +264,8 @@ bool describe_database(const std::string& dir_in, ordered_json& out, std::string
     if (!is_dir(root)) { err = "no folder '" + dir_in + "'."; return false; }
 
     // A plain folder of DBFs, or a bundle root that keeps them in dbf/.
-    auto list_dbfs = [](const fs::path& d) {
-        std::vector<fs::path> v;
-        std::error_code ec;
-        for (fs::directory_iterator it(d, ec), end; !ec && it != end; it.increment(ec)) {
-            if (!it->is_regular_file(ec)) continue;
-            if (up(it->path().extension().string()) == ".DBF") v.push_back(it->path());
-        }
-        std::sort(v.begin(), v.end(), [](const fs::path& x, const fs::path& y) {
-            return up(x.filename().string()) < up(y.filename().string());
-        });
-        return v;
-    };
+    // The same walk WORKSPACE OPEN uses (cli::tableidx::list_dbfs).
+    const auto list_dbfs = [](const fs::path& d) { return cli::tableidx::list_dbfs(d); };
     std::string layout = "folder";
     fs::path dbf_dir = root;
     auto dbfs = list_dbfs(root);
@@ -379,7 +316,7 @@ bool describe_database(const std::string& dir_in, ordered_json& out, std::string
         if (!pk.empty()) ++with_pk;
         t["primary_key"] = std::move(pk);
         t["fields"] = std::move(fields);
-        t["indexes"] = index_block(a, root, dbf_dir, stem);
+        t["indexes"] = index_block(a, root, dbf_dir, p);
         if (!t["indexes"].empty()) ++with_idx;
         t["relations"] = relation_block(root, dbf_dir, stem);
         if (!t["relations"]["items"].empty()) ++with_rel;

@@ -7,7 +7,7 @@
 // owner: member.derald
 // status: experimental
 //
-// DESCRIBE DATABASE <dir> (metadata viewer M1, DQ-0082, owner rulings
+// DESCRIBE DATABASE <dir> (metadata viewer M1, DQ-0091, owner rulings
 // V-a..V-m 2026-12-17 PT). One answer for "what tables does this database
 // hold, and what does each say about itself": the same per-field describe_v1
 // facts and hints DESCRIBE gives an open table, plus what a single open table

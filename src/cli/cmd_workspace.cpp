@@ -621,6 +621,7 @@
 #include "cli/dirty_prompt.hpp"
 #include "cli/order_state.hpp"
 #include "cli/path_resolver.hpp"
+#include "cli/table_index_locate.hpp"
 #include "cli/workspace_definition.hpp"
 #include "dottalk/dtschema.hpp"          // posture header: DTSCHEMA 4 + legacy DTSHEMA 1-3
 #include "cli/cmd_setpath.hpp"
@@ -678,8 +679,6 @@ static std::string& last_loaded_workspace_file() {
 }
 
 // CNX (compound) extensions
-static constexpr const char* kCnxPrimaryExt = ".cnx";
-static constexpr const char* kCnxCompatExt  = ".cdx";
 
 // --------- Utilities --------------------------------------------------------
 
@@ -730,13 +729,6 @@ static inline bool ieq_ext(const fs::path& p, const char* extDotLower) {
     return true;
 }
 
-static inline bool is_dbf(const fs::directory_entry& de) {
-    if (!de.is_regular_file() || !ieq_ext(de.path(), ".dbf")) return false;
-    // Engine scratch is not a user table. See dottalk/scratch_sidecar.hpp --
-    // measured 2026-08-26, a FIELDMGR backup sorted BEFORE the real table and
-    // took area 0.
-    return !dottalk::is_engine_scratch_table(de.path());
-}
 
 static inline bool try_parse_int(const string& s, int& out) {
     if (s.empty()) return false;
@@ -1195,7 +1187,11 @@ static fs::path resolve_open_target(const fs::path& raw) {
 
 // --------- Index selection --------------------------------------------------
 
-enum class IndexMode { None = 0, Auto, ForceCnx, ForceInx, ForceCdx };
+// IndexMode, the mode rules and the index search live in
+// cli/table_index_locate.hpp (metadata refactor R2, DQ-0100), shared with
+// DESCRIBE DATABASE.
+using cli::tableidx::IndexMode;
+using cli::tableidx::find_index_for_open_area;
 
 static inline std::optional<IndexMode> parse_index_mode_ci(const std::string& token) {
     if (ci_equal(token, "auto")) return IndexMode::Auto;
@@ -1211,162 +1207,6 @@ static inline bool parse_noindex_ci(const std::string& token) {
            ci_equal(token, "none") || ci_equal(token, "physical");
 }
 
-static bool area_prefers_cdx_auto_index(const xbase::DbArea& A) {
-    return A.versionByte() == xbase::DBF_VERSION_64 || A.kind() == xbase::AreaKind::V128;
-}
-
-static IndexMode default_index_mode_for_area(const xbase::DbArea& A) {
-    if (area_prefers_cdx_auto_index(A)) return IndexMode::ForceCdx;
-
-    switch (A.kind()) {
-    case xbase::AreaKind::V32:
-    case xbase::AreaKind::V64:   // classic VFP stays in the CNX/INX lane
-        return IndexMode::ForceCnx;
-    case xbase::AreaKind::V128:
-        return IndexMode::ForceCdx;
-    case xbase::AreaKind::Tup:
-    case xbase::AreaKind::Unknown:
-    default:
-        return IndexMode::None;
-    }
-}
-
-static IndexMode effective_index_mode_for_area(const xbase::DbArea& A, IndexMode requested) {
-    if (requested == IndexMode::Auto) return default_index_mode_for_area(A);
-    return requested;
-}
-
-static std::optional<fs::path> find_index_for_dbf(const fs::path& dbfPath,
-                                                  IndexMode mode,
-                                                  bool fallback,
-                                                  bool allow_cnx_cdx_compat = true) {
-    auto file_ok = [](const fs::path& p) {
-        std::error_code ec;
-        return fs::exists(p, ec) && !ec && fs::is_regular_file(p, ec) && !ec;
-    };
-
-    const fs::path stem = fs::path(dbfPath).stem();
-    std::string stem_upper = s8(stem);
-    for (auto& ch : stem_upper) ch = static_cast<char>(std::toupper(static_cast<unsigned char>(ch)));
-
-    auto inx_candidates = [&](const fs::path& baseDir) -> std::vector<fs::path> {
-        return { (baseDir / stem).concat(".inx") };
-    };
-
-    auto cnx_candidates = [&](const fs::path& baseDir) -> std::vector<fs::path> {
-        std::vector<fs::path> out{(baseDir / stem).concat(kCnxPrimaryExt)};
-        if (allow_cnx_cdx_compat) {
-            out.push_back((baseDir / stem).concat(kCnxCompatExt));
-        }
-        return out;
-    };
-
-    const fs::path sibDir = dbfPath.parent_path().empty() ? fs::current_path() : dbfPath.parent_path();
-    const fs::path idxDir = idx_root();
-    const fs::path idxX32Dir = paths::get_slot(paths::Slot::INDEXES_X32);
-    const fs::path idxX64Dir = paths::get_slot(paths::Slot::INDEXES_X64);
-
-    auto append_unique_dir = [](std::vector<fs::path>& dirs, fs::path dir) {
-        if (dir.empty()) return;
-        const auto found = std::find_if(dirs.begin(), dirs.end(), [&](const fs::path& existing) {
-            std::error_code ec1;
-            std::error_code ec2;
-            const fs::path a = fs::weakly_canonical(existing, ec1);
-            const fs::path b = fs::weakly_canonical(dir, ec2);
-            if (!ec1 && !ec2) return a == b;
-            return existing == dir;
-        });
-        if (found == dirs.end()) dirs.push_back(std::move(dir));
-    };
-
-    auto dirs_for_mode = [&](IndexMode wanted) {
-        std::vector<fs::path> dirs;
-        append_unique_dir(dirs, sibDir);
-        // AIF-099 cross-slot fix (owner-caught live, 2026-08-09): the CONFIGURED
-        // INDEXES slot outranks the hard-coded flavor slots. The old order
-        // searched INDEXES_X32 before the configured slot whenever CNX was
-        // wanted -- a leftover of the "CNX is an x32 thing" policy -- so an x64
-        // table in an x64 workspace could attach the x32 twin's same-stem .cnx
-        // (a FOREIGN container built over a different table). Observed:
-        // dbf/x64/STUDENTS.dbf wearing indexes/x32/STUDENTS.cnx. Flavor slots
-        // remain as LAST-RESORT fallbacks only. Proof: INDEX_X64_CNX Scope E
-        // (decoy in the x32 slot must lose to the configured slot).
-        append_unique_dir(dirs, idxDir);
-        if (wanted == IndexMode::ForceCdx) append_unique_dir(dirs, idxX64Dir);
-        if (wanted == IndexMode::ForceCnx || wanted == IndexMode::ForceInx) append_unique_dir(dirs, idxX32Dir);
-        return dirs;
-    };
-
-    auto pick_first_existing = [&](const std::vector<fs::path>& cands) -> std::optional<fs::path> {
-        for (const auto& p : cands) {
-            if (file_ok(p)) return p;
-        }
-        return std::nullopt;
-    };
-
-    auto pick_inx = [&]() -> std::optional<fs::path> {
-        for (const auto& dir : dirs_for_mode(IndexMode::ForceInx)) {
-            if (auto p = pick_first_existing(inx_candidates(dir))) return p;
-        }
-        return std::nullopt;
-    };
-
-    auto pick_cnx = [&]() -> std::optional<fs::path> {
-        for (const auto& dir : dirs_for_mode(IndexMode::ForceCnx)) {
-            if (auto p = pick_first_existing(cnx_candidates(dir))) return p;
-        }
-        return std::nullopt;
-    };
-
-    auto pick_cdx = [&](const std::string& stemUpper) -> std::optional<fs::path> {
-        for (const auto& dir : dirs_for_mode(IndexMode::ForceCdx)) {
-            fs::path stem_cdx = dir / stem;
-            stem_cdx.replace_extension(".cdx");
-
-            const std::vector<fs::path> cdx_candidates = {
-                dir / (stemUpper + ".cdx"),
-                stem_cdx
-            };
-            for (const auto& p : cdx_candidates) {
-                if (file_ok(p)) return p;
-            }
-        }
-        return std::nullopt;
-    };
-
-    if (mode == IndexMode::ForceCdx) {
-        if (auto p = pick_cdx(stem_upper)) return p;
-        if (fallback) {
-            if (auto q = pick_cnx()) return q;
-            return pick_inx();
-        }
-        return std::nullopt;
-    }
-
-    if (mode == IndexMode::ForceInx) {
-        if (auto p = pick_inx()) return p;
-        if (fallback) return pick_cnx();
-        return std::nullopt;
-    }
-
-    if (mode == IndexMode::ForceCnx) {
-        if (auto p = pick_cnx()) return p;
-        if (fallback) return pick_inx();
-        return std::nullopt;
-    }
-
-    return std::nullopt;
-}
-
-static std::optional<fs::path> find_index_for_open_area(const xbase::DbArea& A,
-                                                        const fs::path& dbfPath,
-                                                        IndexMode requested,
-                                                        bool fallback) {
-    const IndexMode effective = effective_index_mode_for_area(A, requested);
-    if (effective == IndexMode::None || effective == IndexMode::Auto) return std::nullopt;
-    const bool allow_cnx_cdx_compat = (requested != IndexMode::Auto);
-    return find_index_for_dbf(dbfPath, effective, fallback, allow_cnx_cdx_compat);
-}
 
 static bool attach_workspace_index(xbase::DbArea& A,
                                    const fs::path& indexPath,
@@ -1550,18 +1390,9 @@ static std::vector<OpenResult> workspace_open_directory(const fs::path& dir, Ind
         return results;
     }
 
-    std::vector<fs::directory_entry> dbfs;
-    for (const auto& de : fs::directory_iterator(dir)) {
-        if (is_dbf(de)) dbfs.push_back(de);
-    }
-
-    std::sort(dbfs.begin(), dbfs.end(), [](const fs::directory_entry& a, const fs::directory_entry& b){
-        auto sa = s8(a.path().filename());
-        auto sb = s8(b.path().filename());
-        std::transform(sa.begin(), sa.end(), sa.begin(), [](unsigned char c){ return std::tolower(c); });
-        std::transform(sb.begin(), sb.end(), sb.begin(), [](unsigned char c){ return std::tolower(c); });
-        return sa < sb;
-    });
+    // The walk is shared with DESCRIBE DATABASE (cli::tableidx::list_dbfs):
+    // .dbf files only, engine scratch tables left out, lower-case name order.
+    const std::vector<fs::path> dbfs = cli::tableidx::list_dbfs(dir);
 
     // R128 (owner, 2026-08-26: "open should be additive"). THIS LOOP USED TO
     // ASSUME IT OWNED THE AREA SPACE. It walked area0 = 0,1,2..N-1 and CLOSED
@@ -1581,14 +1412,14 @@ static std::vector<OpenResult> workspace_open_directory(const fs::path& dir, Ind
     bool broke_contiguity_any = false;
 
     for (size_t idx = 0; idx < dbfs.size(); ++idx) {
-        const auto& de = dbfs[idx];
+        const fs::path& dbf_path = dbfs[idx];
 
         // RE-ENTRY (R128, owner: "add only what is new"). A second OPEN of a
         // directory already open must not reopen what is already there --
         // reopening would close and reopen an area the user may be sitting in,
         // which is the destructive act this ruling exists to stop.
-        if (area_holding_dbf(de.path()) >= 0) {
-            already_open.push_back(de.path());
+        if (area_holding_dbf(dbf_path) >= 0) {
+            already_open.push_back(dbf_path);
             continue;
         }
 
@@ -1599,7 +1430,7 @@ static std::vector<OpenResult> workspace_open_directory(const fs::path& dir, Ind
 
         OpenResult r;
         r.area = area0;
-        r.dbf = de.path();
+        r.dbf = dbf_path;
 
         try {
             xbase::DbArea& A = get_area_0based(area0);
