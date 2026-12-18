@@ -60,8 +60,8 @@ def run(root: Path, *args: str) -> tuple[int, str]:
 def test_no_verb_lists_processes(tmp_path):
     rc, out = run(make(tmp_path))
     assert rc == 0, out
-    assert "land     3 steps, starting: Say hello" in out
-    assert "sync     1 steps" in out
+    assert "land          3 steps, starting: Say hello" in out
+    assert "sync          1 steps" in out
 
 
 def test_process_shows_steps_in_order(tmp_path):

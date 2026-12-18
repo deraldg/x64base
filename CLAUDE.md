@@ -226,6 +226,39 @@ a worked example: `docs/ai-friendly/AI_SESSION_CLOSEOUT_CONTRACT_V1.md`.
 `Deleted: 1, Failed: 0` while leaving the TBJ1 journal beside the table it had
 just removed -- nobody was looking for it.
 
+## Clean up after yourself (owner ruling 2026-12-17 PT; adds to the housekeeping rules)
+
+Owner: "housekeeping would imply cleaning up after yourself", and "it doesn't
+replace the current housekeeping rule it supplements it". The existing rules
+stand unchanged:
+
+- deletes of anything an agent did not create need the owner's per-action OK,
+  written in the thread (owner 2026-12-06; no allow-listing);
+- test databases and data made for a project stay until the owner decides
+  whether regression or demos need them (owner 2026-12-15);
+- regression runs clear their own `wscat_run_*` folders after 14 days, and the
+  tmp archive moves files older than 30 days to E: (owner OK 2026-12-08).
+
+**The added clause:** a thread or agent removes the scratch it created in its
+own task, without asking:
+
+- **What may go:** throwaway copies, harness files, and build or worktree
+  scratch it made itself, under `%TEMP%` or `D:\code\ccode\tmp`.
+- **Check first:** no junctions, symlinks or other reparse points inside it,
+  and the path is outside the tracked tree and outside `dottalkpp\data`.
+- **Report:** list every path removed and its size in the close-out report.
+- **Logs** a later reader might need stay; the 14-day sweep and the 30-day
+  archive handle them.
+- **Test tables and databases** it built are never self-deleted: list them
+  with their size for the owner's keep/delete call. The owner titrates them
+  ("we titrate"): one at a time, keep or delete, never cleared in bulk. A
+  keeper moves out of `%TEMP%` to a permanent home (`dottalkpp\data\bench`
+  or a `dottalkpp\data\systems` bundle) and is registered in
+  `labtalk/registries/test_schemas.yaml`.
+
+The steps are the x64de `housekeeping` process
+(`.\x64de.ps1 housekeeping`; `coordination/X64DE_PROCESSES.csv`).
+
 ## Sandbox agents: NO mutating git -- but you CAN build and run (AIF-082 2026-07-31, corrected AIF-130 2026-08-26)
 
 If you are running in a mounted Linux sandbox rather than on the Windows host:

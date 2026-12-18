@@ -68,8 +68,8 @@ with a guessed lane name is worse than no step.
 ## 3. The processes
 
 The table is `coordination/X64DE_PROCESSES.csv`, columns
-`PROCESS,STEP,TITLE,WHO,COMMAND,SCRIPT,PROOF,NOTE`. Measured: 4 processes,
-13 steps.
+`PROCESS,STEP,TITLE,WHO,COMMAND,SCRIPT,PROOF,NOTE`. Measured: 5 processes,
+17 steps (housekeeping added 2026-12-17 PT).
 
 ### land -- get a change into `development`
 
@@ -132,6 +132,28 @@ with SelfDoc, organize with the MDO, build the manual, the glossary pass, then
 the website. Their order and meaning are in the driver's docstring and
 `docs/maintenance/lanes/full_stack_documentation/`. **Site changes are
 always reviewed in dev before anything is published.**
+
+### housekeeping -- clean up after yourself
+
+| Step | Command | Proof |
+| --- | --- | --- |
+| 1 | `Get-ChildItem -Force -LiteralPath <scratch-path>` | every path was made in this task, under `%TEMP%` or `D:\code\ccode\tmp`, and none is in the tracked tree or `dottalkpp\data` |
+| 2 | `Get-ChildItem -Recurse -Force -Attributes ReparsePoint -LiteralPath <scratch-path>` | prints nothing |
+| 3 | size with `Measure-Object -Sum Length`, then `Remove-Item -Recurse -Force -LiteralPath <scratch-path>` | the path is gone; the close-out report lists it with its size |
+| 4 | size each test table or database built for the project | the report lists them; nothing is deleted |
+
+Owner ruling 2026-12-17 PT: "housekeeping would imply cleaning up after
+yourself", and it supplements the existing housekeeping rules rather than
+replacing them. A thread or agent deletes only the throwaway copies, harness
+files and build or worktree scratch it made in its own task. Anything it did
+not create still needs the owner's per-action OK (2026-12-06), test databases
+and data stay until the owner decides (2026-12-15) and are titrated one at a
+time, keep or delete, never cleared in bulk (a keeper moves to
+`dottalkpp\data\bench` or a `dottalkpp\data\systems` bundle and is registered in
+`labtalk/registries/test_schemas.yaml`), and logs are left to the
+14-day `wscat_run_*` sweep and the 30-day tmp archive. Every step has a path
+to fill in, so `-Run` never runs them. The rule itself is in `AGENTS.md` and
+`CLAUDE.md`, section "Clean up after yourself".
 
 ## 4. The scripts and their status
 
