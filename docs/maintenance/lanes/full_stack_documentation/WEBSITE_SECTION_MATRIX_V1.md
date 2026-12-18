@@ -9,12 +9,12 @@ Owner ruling 2026-12-07: every page and every section is categorized as static
 or dynamic, and as updated manually, automatically, or by AI, so each full-stack
 run knows what to update and why (AIF-033 M2).
 
-Rows: 1176 (215 pages, 961 sections).
+Rows: 1180 (219 pages, 961 sections).
 
 | content_kind | manual | automatic | ai |
 | --- | ---: | ---: | ---: |
 | static | 102 | 0 | 0 |
-| dynamic | 638 | 131 | 305 |
+| dynamic | 638 | 135 | 305 |
 
 ## Pages
 
@@ -215,6 +215,10 @@ Rows: 1176 (215 pages, 961 sections).
 | [schemas/fixture-describe](https://x64base.com/schemas/fixture-describe/) | generated | dynamic | automatic | 0 | generator: site:scripts/derive-schema-catalog-authority.mjs; site:app/schemas/[family]/page.tsx; labtalk/registries/schema_catalog_v1.json (tools/fullstack_docs/measure_test_schemas.py over labtalk/registries/test_schemas.yaml + dogfood_tables.csv) |
 | [schemas/fixture-ddl-test-schemas](https://x64base.com/schemas/fixture-ddl-test-schemas/) | generated | dynamic | automatic | 0 | generator: site:scripts/derive-schema-catalog-authority.mjs; site:app/schemas/[family]/page.tsx; labtalk/registries/schema_catalog_v1.json (tools/fullstack_docs/measure_test_schemas.py over labtalk/registries/test_schemas.yaml + dogfood_tables.csv) |
 | [schemas/fixture-tblnamelen](https://x64base.com/schemas/fixture-tblnamelen/) | generated | dynamic | automatic | 0 | generator: site:scripts/derive-schema-catalog-authority.mjs; site:app/schemas/[family]/page.tsx; labtalk/registries/schema_catalog_v1.json (tools/fullstack_docs/measure_test_schemas.py over labtalk/registries/test_schemas.yaml + dogfood_tables.csv) |
+| [schemas/dataset-mcc-og](https://x64base.com/schemas/dataset-mcc-og/) | generated | dynamic | automatic | 0 | generator: site:scripts/derive-schema-catalog-authority.mjs; site:app/schemas/[family]/page.tsx; labtalk/registries/schema_catalog_v1.json (tools/fullstack_docs/measure_test_schemas.py over labtalk/registries/test_schemas.yaml + dogfood_tables.csv) |
+| [schemas/dataset-mcc-pinocchio](https://x64base.com/schemas/dataset-mcc-pinocchio/) | generated | dynamic | automatic | 0 | generator: site:scripts/derive-schema-catalog-authority.mjs; site:app/schemas/[family]/page.tsx; labtalk/registries/schema_catalog_v1.json (tools/fullstack_docs/measure_test_schemas.py over labtalk/registries/test_schemas.yaml + dogfood_tables.csv) |
+| [schemas/fixture-format-ladder](https://x64base.com/schemas/fixture-format-ladder/) | generated | dynamic | automatic | 0 | generator: site:scripts/derive-schema-catalog-authority.mjs; site:app/schemas/[family]/page.tsx; labtalk/registries/schema_catalog_v1.json (tools/fullstack_docs/measure_test_schemas.py over labtalk/registries/test_schemas.yaml + dogfood_tables.csv) |
+| [schemas/dataset-biblebase](https://x64base.com/schemas/dataset-biblebase/) | generated | dynamic | automatic | 0 | generator: site:scripts/derive-schema-catalog-authority.mjs; site:app/schemas/[family]/page.tsx; labtalk/registries/schema_catalog_v1.json (tools/fullstack_docs/measure_test_schemas.py over labtalk/registries/test_schemas.yaml + dogfood_tables.csv) |
 | [schemas/system-help-store](https://x64base.com/schemas/system-help-store/) | generated | dynamic | automatic | 0 | generator: site:scripts/derive-schema-catalog-authority.mjs; site:app/schemas/[family]/page.tsx; labtalk/registries/schema_catalog_v1.json (tools/fullstack_docs/measure_test_schemas.py over labtalk/registries/test_schemas.yaml + dogfood_tables.csv) |
 | [schemas/catalog-metadata](https://x64base.com/schemas/catalog-metadata/) | generated | dynamic | automatic | 0 | generator: site:scripts/derive-schema-catalog-authority.mjs; site:app/schemas/[family]/page.tsx; labtalk/registries/schema_catalog_v1.json (tools/fullstack_docs/measure_test_schemas.py over labtalk/registries/test_schemas.yaml + dogfood_tables.csv) |
 | [schemas/catalog-metadata-legacy](https://x64base.com/schemas/catalog-metadata-legacy/) | generated | dynamic | automatic | 0 | generator: site:scripts/derive-schema-catalog-authority.mjs; site:app/schemas/[family]/page.tsx; labtalk/registries/schema_catalog_v1.json (tools/fullstack_docs/measure_test_schemas.py over labtalk/registries/test_schemas.yaml + dogfood_tables.csv) |
