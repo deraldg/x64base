@@ -105,6 +105,10 @@ def main():
     ap.add_argument("--module-dir", required=True, help="directory holding the pydottalk module")
     args = ap.parse_args()
     sys.path.insert(0, args.module_dir)
+    if hasattr(os, "add_dll_directory"):  # Windows: the module's DLLs (lmdb, sodium)
+        for d in (args.module_dir, str(Path(args.cli).resolve().parent)):
+            if os.path.isdir(d):
+                os.add_dll_directory(d)
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import pydottalk  # noqa: E402
     from table import Table  # noqa: E402
