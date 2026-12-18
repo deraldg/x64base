@@ -2,14 +2,14 @@
 # @dottalk.file v1
 # subsystem: reports
 # layer: generator
-# owns: the daily Command Contract Inventory page
+# owns: the weekly Command Contract Inventory page (the "commands changed" report)
 # project: project.x64base.runtime
 # lane: AIF-060
 # owner: member.derald
 # status: candidate
 # entry: python tools/reports/build_contract_inventory_report.py
 # invoked_by: tools/reports/run_daily_reports.py
-"""build_contract_inventory_report.py -- the daily Command Contract Inventory.
+"""build_contract_inventory_report.py -- the weekly Command Contract Inventory.
 
 WHAT IT RENDERS
   Every command contract whose source file was COMMITTED in the window (default
@@ -40,6 +40,11 @@ PRIVATE -- registered as report.contract_inventory in labtalk/registries/portal.
 
 --daily also appends each command whose contract, status or newest commit changed
 to the SYSCONTRACTCHG change log (tools/reports/contract_change_log.py).
+
+--daily is the scheduled-run flag (its name predates the weekly cadence; the
+change log's RUN_ID prefix and SOURCE value stay `daily` so its 1,000+ rows keep
+one subject key). run_daily_reports.py runs it once a week, Mondays, with
+--new-days 7 (owner, 2026-12-18 PT).
 
 Read-only without --daily. Runs read-only git (ls-files, log) through
 contract_inventory.py. --daily also appends to the change log's CSVs and rebuilds
@@ -489,7 +494,7 @@ def render(root: Path, d: dict, t: dict, hist: list[dict], today: dt.date, now: 
                      for r in reversed(hist[-TREND_ROWS:])) + '</table>')
     else:
         b.append('<div class="note">No recorded days yet; the scheduled <code>--daily</code> '
-                 f'run adds one row per day to <code>docs/reports/daily/{HISTORY}</code>.</div>')
+                 f'run adds one row per run (weekly) to <code>docs/reports/daily/{HISTORY}</code>.</div>')
 
     b.append('<div class="note"><b>How this list was built</b><br><span class="small">'
              f'Census from <code>git ls-files</code>; window from '
@@ -710,7 +715,7 @@ def render_artifact(d: dict, t: dict, today: dt.date) -> str:
   <code>git log --since="{e(d['since'])}"</code>, cut at commit <code>{e(hd['sha'][:12])}</code>
   ({e(hd['date'][:10])}). Neither uses file modification time, which the September cut did.
   A command whose behaviour changed through an edit to a file it depends on is still missed:
-  the window is per file. Regenerated daily on the maintainer's machine.</p>
+  the window is per file. Regenerated weekly (Mondays) on the maintainer's machine.</p>
   <p><b>The gaps worth deciding first.</b> {' '.join(gaps)}</p>
 </footer>
 </div>
