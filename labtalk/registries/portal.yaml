@@ -733,9 +733,5 @@ launcher_exclusions:
     reason: second CLI entry beside datarun.ps1 (launcher.cli)
   - path: wb.run.ps1
     reason: alias for run-wb.ps1 (launcher.run_wx)
-  - path: run-wb-next.ps1
-    reason: NEXT build of the frozen wx GUI; owner decides keep or retire
-  - path: wb.next.run.ps1
-    reason: alias for run-wb-next.ps1
   - path: AIFgen.ps1
     reason: allocates an AIF number and needs arguments typed at the prompt
