@@ -1,6 +1,6 @@
 # Columnar C1: column sidecar plan (V1)
 
-Status: C1a in review (DQ-0125). C1b and C1c not started.
+Status: C1a done (DQ-0125, PR 502, Grimwood check passed 2026-12-19 PT). C1b and C1c not started.
 Date: 2026-12-18 PT. Lane: columnar_storage (AIF-209).
 Full plan with prior art and options: Claude Doc "Columnar C1: column sidecar
 plan" (https://claude.ai/artifact/6UT19xLgbWPzyKhCpSmSUo). This file is the
