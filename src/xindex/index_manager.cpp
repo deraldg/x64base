@@ -471,6 +471,11 @@ bool IndexManager::setTag(const std::string& tag_upper, std::string* err) {
     return true;
 }
 
+void IndexManager::clearTag() noexcept {
+    if (auto* c = dynamic_cast<CdxBackend*>(backend_.get())) c->clearTag();
+    tag_upper_.clear();
+}
+
 std::unique_ptr<Cursor> IndexManager::seek(const Key& key) const {
     if (!backend_) return {};
     return backend_->seek(key);
@@ -701,6 +706,10 @@ static bool with_tag_switched_(IndexManager& im,
                       << " fail=" << restore_err
                       << " container=" << im.containerPath() << "\n";
         }
+    } else if (saved_tag.empty()) {
+        // Natural order (no tag) before the switch: put "no tag" back, or the
+        // area is left on the last tag this write touched (STATUS tag=N).
+        im.clearTag();
     }
 
     return ok;

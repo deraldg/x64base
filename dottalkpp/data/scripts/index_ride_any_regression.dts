@@ -20,6 +20,8 @@
 * R3 the row path: no tag (R), NULLS LAST, SET INDEXTXN OFF. R4 deleted
 * extremes, REPLACE and APPEND BLANK after the tags were built. R5 a WHERE
 * seek under natural order leaves no tag behind, alone and before a ride.
+* R6 a REPLACE under natural order leaves no tag behind (xindex fix); under
+* TAG F it keeps F.
 * ============================================================================
 
 SET ECHO OFF
@@ -101,6 +103,20 @@ SQLSEL SELECT N, R FROM IXRFIX WHERE N = 9.5 ORDER BY R LIMIT 2
 SQLSEL SELECT N, R FROM IXRFIX WHERE B < 1 ORDER BY N DESC LIMIT 2
 STATUS
 FORMULA "IXR-R5-END"
+
+FORMULA "IXR-R6-BEGIN"
+SET ORDER TO 0
+GO 3
+REPLACE N WITH 1.5
+REPLACE B WITH 2
+STATUS
+SQLSEL SELECT N, R FROM IXRFIX ORDER BY N DESC LIMIT 1
+SET ORDER TO TAG F
+GO 4
+REPLACE N WITH 2.5
+STATUS
+SET ORDER TO 0
+FORMULA "IXR-R6-END"
 
 USE
 ERASE TABLE IXRFIX CONFIRM

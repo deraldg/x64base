@@ -45,6 +45,11 @@ any copy that is shipped.
 Type mapping (declared type, never inference): INTEGER -> I, NUMERIC(10,2) -> N(12,2),
 DATETIME -> T, NVARCHAR(n) -> C(n). Columns without NOT NULL are `nullable` and keep real
 NULLs (Composer 978, Company 49, ... all preserved). Tags: every PK and FK column.
+Primary keys (2026-12-19 PT): the build stamps each table's SQLite primary key into the
+x64 header after the load (`SET UNIQUE FIELD <f> PRIMARY`, then `VALIDATE UNIQUE`), since
+IMPORTSQL refuses to feed a stamped key. PlaylistTrack's key is two fields (PlaylistId,
+TrackId); x64 has no multi-field key yet, so it stays unstamped. The `.ddl.json` sidecars
+carry the 11 declared relations (EMIT SIDECARS copies them; the Dec 9 build predates that).
 
 Rebuild from the data root: `DOTSCRIPT systems/chinook/scripts/chinook_build.dts`. On a fresh
 clone run it once before opening: it recreates `lmdb/` (the script uses only data-root-relative

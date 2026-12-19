@@ -277,10 +277,25 @@ Plan: Claude Doc "Index-only answers" (2026-12-19 PT). Owner chose
   A >= 123457 AND A < 876543 in one run: 0.04 s, vs 1.56 s with the old
   rule and 2.00 s with SET COLUMNAR OFF.
 
+## Fix: REPLACE under natural order left a tag behind (DQ-0150)
+
+- Seen during step 3 (2026-12-19 PT): after REPLACE N WITH ... under SET
+  ORDER TO 0, STATUS showed "tag=N", and a later ORDER BY N LIMIT ride took
+  N as the active order. Cause: xindex with_tag_switched_ (index upkeep for
+  REPLACE, APPEND, DELETE/RECALL) put back only a NAMED saved tag, and
+  natural order has none.
+- Engine-core fix, approved by the owner on a card 2026-12-19 PT:
+  CdxBackend::clearTag() (the four resets open() does),
+  IndexManager::clearTag(), and in with_tag_switched_
+  `else if (saved_tag.empty()) im.clearTag();`. No reopen, so a write
+  costs the same. The RAM-disk and CNX backends always report a tag and are
+  unchanged.
+- Proof: INDEX_RIDE_ANY R6 (the build before reads tag=N and its ride line
+  lacks "(not the active order)"); all specs same verdicts; ODBC driver
+  8/8.
+
 ## Next
 
 - Candidate: a NULL WHERE cell decided by SQL three-valued logic instead
   of falling back (needs a go).
-- REPLACE under natural order leaves a tag (xindex with_tag_switched_):
-  core fix approved 2026-12-19 PT, own PR.
 - C3: delta + MERGECOL (CS-h write hook needs its own scope check).
