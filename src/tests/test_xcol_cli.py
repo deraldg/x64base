@@ -1,7 +1,7 @@
 # @dottalk.file v1
 # subsystem: tests
 # layer: test
-# owns: the CLI end-to-end of BUILDCOL on torn, damaged and multi-block column copies (columnar C1b)
+# owns: the CLI end-to-end of BUILDCOL on torn, damaged and multi-block column copies, and writes from other processes (columnar C1b, C1c)
 # project: project.x64base.runtime
 # lane: columnar_storage
 # owner: member.derald
@@ -22,6 +22,10 @@ or a bad disk can:
                                            VERIFY ONLY must catch it
   JUNK      not an .xcol file at all    -> unusable
   REBUILD   BUILDCOL over a damaged copy -> fresh again, VERIFY PASS
+  CROSS-W   another CLI process opens the table and writes one value
+            -> STATUS in a third process: stale (write generation N -> N+1)
+  CROSS-R   another process only reads (LIST, COUNT FOR, SQLSEL SELECT)
+            -> still fresh
 
 and checks the engine never calls a damaged copy fresh. XCT20K is erased at
 both ends.
@@ -123,6 +127,20 @@ def main():
         st = grab(o, "XCOL ")
         check("REBUILD", vf and vf[0].startswith("BUILDCOL VERIFY: PASS") and st and ": fresh," in st[0],
               (vf[0] if vf else "") + " | " + (st[0] if st else ""))
+        # A write and a read from OTHER processes (columnar C1c).
+        run(cli, ["USE XCT20K", "BUILDCOL", "USE"])
+        run(cli, ["USE XCT20K", "GO 5", "REPLACE C WITH 1.25", "USE"])
+        o = run(cli, ["USE XCT20K", "BUILDCOL STATUS", "USE"])
+        st = grab(o, "XCOL ")
+        m = re.search(r"stale \(write generation (\d+) -> (\d+)\)", st[0] if st else "")
+        check("CROSS-W", m and int(m.group(2)) == int(m.group(1)) + 1, st[0] if st else "no XCOL line")
+        run(cli, ["USE XCT20K", "BUILDCOL", "USE"])
+        run(cli, ["USE XCT20K", "LIST NEXT 3", "COUNT FOR C > 50", "SQLSEL SELECT COUNT(*) AS N FROM XCT20K", "USE"])
+        o = run(cli, ["USE XCT20K", "BUILDCOL STATUS", "BUILDCOL VERIFY ONLY", "USE"])
+        st = grab(o, "XCOL ")
+        vf = grab(o, "BUILDCOL VERIFY")
+        check("CROSS-R", st and ": fresh," in st[0] and vf and vf[0].startswith("BUILDCOL VERIFY: PASS"),
+              (st[0] if st else "") + " | " + (vf[0] if vf else ""))
         check("NOTMP", not (SANDBOX / "XCT20K.xcol.tmp").exists(), "no .tmp file left")
     finally:
         run(cli, ["ERASE TABLE XCT20K CONFIRM"])
