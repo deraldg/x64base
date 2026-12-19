@@ -471,3 +471,23 @@ Proof (Linux, core-lmdb build):
 Note: SQLite's `+1 month` overflows (Jan 31 -> Mar 3) where x64base clamps
 (Jan 31 -> Feb 28/29, as GOMONTH and most SQL engines do), so the oracle rows
 avoid month-end starts.
+
+### C0 follow-up: number fields read with std::from_chars (DQ-0121, 2026-12-18 PT)
+
+Profile of `COUNT FOR C > 50` over 1M rows (Linux): strtod and its helpers
+(str_to_mpn, round_and_return) took about 38% of the scan, because every
+N/F field value is text in the row and is parsed per row.
+`DbArea::fieldNumFromBuffer` (src/xbase/record_view.cpp, engine core; owner
+approved the change 2026-12-18 PT) now trims blanks and tries
+`std::from_chars` first. It takes the value only when the whole trimmed text
+parses; anything else (signs or forms from_chars refuses, junk, overflow)
+goes to the old strtod path unchanged. `DOTTALK_FAST_NUM=0` turns the fast
+path off (fallback).
+
+| Measure (Linux, 1M rows) | strtod | from_chars first |
+|---|---:|---:|
+| 5 x `COUNT FOR C > 50`, incl. start-up | 0.45 s | 0.27 s |
+
+Proof: a test program compared both parsers on 5,300,030 strings (edge
+cases, every N width and scale, random doubles): 0 differ. All registered
+specs give the same verdicts with and without the change.

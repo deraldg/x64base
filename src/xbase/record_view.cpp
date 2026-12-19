@@ -272,8 +272,13 @@ bool DbArea::fieldNumFromBuffer(int idx1, double& out) const
     // same double strtod returns, without strtod's locale and multi-precision
     // set-up, which profiled at about a third of a one-term numeric FOR scan.
     // Anything it does not read whole (a '+' sign, hex, junk) takes the strtod
-    // path below, unchanged.
-    {
+    // path below, unchanged. DOTTALK_FAST_NUM=0 turns it off (fallback),
+    // read once per process.
+    static const bool fast_num = [] {
+        const char* v = std::getenv("DOTTALK_FAST_NUM");
+        return !(v && v[0] == '0' && v[1] == '\0');
+    }();
+    if (fast_num) {
         const char* first = buf;
         const char* last = buf + n;
         while (first < last && (*first == ' ' || *first == '\t')) ++first;
