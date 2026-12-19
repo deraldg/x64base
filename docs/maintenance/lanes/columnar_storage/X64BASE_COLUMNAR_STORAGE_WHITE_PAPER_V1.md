@@ -429,3 +429,45 @@ Found on the way (DQ-0116, not fixed here): a date-time minus
 `INTERVAL n DAY` subtracts n from the YYYYMMDDhhmmss number, so
 `NOW() - INTERVAL 1 DAY` is one second earlier. Only D values do day
 arithmetic today.
+
+### C0e follow-up (2026-12-18 PT): INTERVAL on date-times (DQ-0116)
+
+Found while testing `CURRENT_TIMESTAMP - INTERVAL`: the parser turned
+`x - INTERVAL n DAY` into plain `x - n`. That is right for a D value (date
+arithmetic) and wrong for a date-time, whose value is the number
+YYYYMMDDhhmmss: `NOW() - INTERVAL 1 DAY` came out one second earlier, and
+`T + INTERVAL 1 MONTH` lost its time (GOMONTH returns a date). A FOR
+condition had a second form of the same bug: its constant calls reach the
+parser as bare numbers, so `CTOD("2024-03-01") - INTERVAL 1 DAY` was
+20240300.
+
+Fix (SQL standard: a timestamp plus an interval is a timestamp). The parser
+still builds the same nodes (an Arith for DAY, GOMONTH for MONTH/YEAR), so
+every walker that collects columns or checks names is unchanged, but it
+marks them as INTERVAL nodes. When the row is evaluated, a date-time base
+(a T field, TIMESTAMP '..', NOW(), UNOW(), DATETIME(), UDATETIME(), or a
+whole 14-digit number that reads as a valid stamp) moves as a date-time:
+DAY, MONTH and YEAR move the date part and keep the clock time (MONTH clamps
+the day, as GOMONTH does), and the new HOUR, MINUTE and SECOND units carry
+across midnight. A D value, or an 8-digit number that reads as a date, does
+date arithmetic as before; HOUR/MINUTE/SECOND on a date, a blank date-time
+and a fractional count refuse. SQLSEL projects the result as a T column.
+
+Proof (Linux, core-lmdb build):
+
+- SQLSEL_STANDARD_SQL: seven more row sets (DT-S23..S29) equal SQLite's
+  `datetime(TS, '-1 day' | '+1 month' | '+90 minutes' | ...)` and
+  `date(DT, ...)`, plus a projected line and two refusals: 29/29 (UTC,
+  Los Angeles and Tokyo).
+- SCAN_BOUND_EVAL B20: the same rules in a FOR, where NOW() and CTOD() reach
+  the parser as bare numbers; 20/20, also with each of DOTTALK_BOUND_EVAL,
+  DOTTALK_CONST_FOLD and DOTTALK_CLOCK_SNAPSHOT set to 0.
+- Differential against Python `datetime`: 750 random predicates
+  (`T +/- INTERVAL k unit op T2`, `D +/- INTERVAL k unit op D2`, month ends,
+  23:59:59 rows), each run as COUNT FOR and as SQLSEL COUNT(*): 0 differ.
+  The previous build differs on 44 of the first 150.
+- Every regression spec: the same verdicts before and after.
+
+Note: SQLite's `+1 month` overflows (Jan 31 -> Mar 3) where x64base clamps
+(Jan 31 -> Feb 28/29, as GOMONTH and most SQL engines do), so the oracle rows
+avoid month-end starts.

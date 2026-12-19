@@ -43,6 +43,9 @@ bool is_plain_number(const Expr* e) {
 bool is_date_literal(const Expr* e) {
   return e && typeid(*e) == typeid(LitDate);
 }
+bool is_datetime_literal(const Expr* e) {
+  return e && typeid(*e) == typeid(LitDateTime);
+}
 std::unique_ptr<Expr> fold_constant(std::unique_ptr<Expr> e) {
   const RecordView none{};
   try {
@@ -54,11 +57,21 @@ std::unique_ptr<Expr> fold_constant(std::unique_ptr<Expr> e) {
         const std::string d = a->evalString(none);
         if (d.size() == 8) return std::make_unique<LitDate>(d);
       }
+      // DQ-0116: TIMESTAMP '..' +/- INTERVAL folds to a TIMESTAMP literal.
+      if (a->interval_unit && is_datetime_literal(a->lhs.get()) && is_plain_number(a->rhs.get())) {
+        const std::string t = a->evalString(none);
+        if (t.size() >= 14) return std::make_unique<LitDateTime>(t);
+      }
     } else if (auto* f = dynamic_cast<FunctionCall*>(e.get())) {
       if (f->name == "GOMONTH" && f->args.size() == 2 && is_date_literal(f->args[0].get()) &&
           is_plain_number(f->args[1].get())) {
         const std::string d = f->evalString(none);
         if (d.size() == 8) return std::make_unique<LitDate>(d);
+      }
+      if (f->from_interval && f->args.size() == 2 && is_datetime_literal(f->args[0].get()) &&
+          is_plain_number(f->args[1].get())) {
+        const std::string t = f->evalString(none);
+        if (t.size() >= 14) return std::make_unique<LitDateTime>(t);
       }
     }
   } catch (...) {
@@ -156,7 +169,11 @@ std::unique_ptr<Expr> Parser::nud(Token t) {
         if (is_word(unit, "DAY") || is_word(unit, "DAYS")) lit->unit = 'D';
         else if (is_word(unit, "MONTH") || is_word(unit, "MONTHS")) lit->unit = 'M';
         else if (is_word(unit, "YEAR") || is_word(unit, "YEARS")) lit->unit = 'Y';
-        else throw ParseError{"INTERVAL needs DAY, MONTH or YEAR"};
+        // DQ-0116 (2026-12-18 PT): the time units, for a date-time operand.
+        else if (is_word(unit, "HOUR") || is_word(unit, "HOURS")) lit->unit = 'h';
+        else if (is_word(unit, "MINUTE") || is_word(unit, "MINUTES")) lit->unit = 'm';
+        else if (is_word(unit, "SECOND") || is_word(unit, "SECONDS")) lit->unit = 's';
+        else throw ParseError{"INTERVAL needs DAY, MONTH, YEAR, HOUR, MINUTE or SECOND"};
         m_lex.consume();
         return lit;
       }
@@ -293,15 +310,21 @@ std::unique_ptr<Expr> Parser::led(std::unique_ptr<Expr> left, Token op) {
         if (op.kind != TokKind::Plus && op.kind != TokKind::Minus)
           throw ParseError{"INTERVAL can only be added or subtracted"};
         const double sign = op.kind == TokKind::Minus ? -1.0 : 1.0;
-        if (iv->unit == 'D') {
-          return fold_constant(std::make_unique<Arith>(std::move(left),
-                                                       op.kind == TokKind::Minus ? ArithOp::Sub : ArithOp::Add,
-                                                       std::make_unique<LitNumber>(iv->amount)));
+        // DQ-0116: the node is marked as an interval, so a date-time operand
+        // moves as a date-time when the row is evaluated (Arith::date_kind).
+        if (iv->unit == 'D' || iv->unit == 'h' || iv->unit == 'm' || iv->unit == 's') {
+          auto a = std::make_unique<Arith>(std::move(left),
+                                           op.kind == TokKind::Minus ? ArithOp::Sub : ArithOp::Add,
+                                           std::make_unique<LitNumber>(iv->amount));
+          a->interval_unit = iv->unit;
+          return fold_constant(std::move(a));
         }
         std::vector<std::unique_ptr<Expr>> args;
         args.push_back(std::move(left));
         args.push_back(std::make_unique<LitNumber>(sign * iv->amount * (iv->unit == 'Y' ? 12.0 : 1.0)));
-        return fold_constant(std::make_unique<FunctionCall>("GOMONTH", std::move(args)));
+        auto f = std::make_unique<FunctionCall>("GOMONTH", std::move(args));
+        f->from_interval = true;
+        return fold_constant(std::move(f));
       }
       ArithOp a = ArithOp::Add;
       if (op.kind==TokKind::Minus) a = ArithOp::Sub;
