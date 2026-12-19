@@ -1,0 +1,107 @@
+* ============================================================================
+* XCOL_BUILD -- BUILDCOL / DROPCOL build, check and remove the column copy
+*
+* Status: CANDIDATE / explicit-run. Owner go 2026-12-18 PT (columnar lane C1,
+* white paper option C, rulings CS-a..CS-j; C1b plan posted in the thread).
+* Safety: MUTATING (SANDBOX only; self-bootstrapping and self-erasing)
+*
+* WHY THIS SPEC EXISTS. BUILDCOL writes <table>.xcol beside an x64 table: the
+* same rows, one column at a time, in blocks of 8,192 rows with a checksum
+* and a min/max per column block. The row table stays the truth; the copy is
+* rebuildable. Stamps (write generation, modified time, size, record count
+* and a fingerprint of the field descriptors) say whether the copy is fresh.
+*
+* XCB-X1 build + VERIFY (every value read back against the table), X2 fresh,
+* X3 a REPLACE in the same open makes it stale by the write generation, X4 a
+* FIELDS subset, X5 refusals with nothing written, X6 DROPCOL, X7 ERASE
+* removes the copy with the table, X8 a classic table is refused.
+* Torn and damaged files are covered by src/tests/test_xcol_cli.py.
+* ============================================================================
+
+SET ECHO OFF
+SET TALK OFF
+STOP_ON_ERROR OFF
+SET PATH DBF dbf/sandbox
+SET PATH INDEXES indexes/sandbox
+SET PATH LMDB lmdb/sandbox
+
+FORMULA "XCB-BEGIN"
+
+ERASE TABLE XCBFIX CONFIRM
+ERASE TABLE XCBDBF CONFIRM
+
+CREATE X64 XCBFIX (N N(6,2), G C(4), D1 D, OK L, K I, NOTE M)
+APPEND
+REPLACE N WITH 1.50
+REPLACE G WITH "B"
+REPLACE D1 WITH CTOD("01/02/2024")
+REPLACE OK WITH .T.
+REPLACE K WITH 10
+APPEND
+REPLACE N WITH -3
+REPLACE G WITH "A"
+REPLACE K WITH 20
+APPEND
+REPLACE N WITH 4.25
+REPLACE G WITH "B"
+REPLACE D1 WITH CTOD("12/31/1999")
+APPEND
+APPEND
+REPLACE N WITH 100
+REPLACE G WITH "C"
+REPLACE OK WITH .F.
+REPLACE K WITH -5
+
+FORMULA "XCB-X1-BEGIN"
+BUILDCOL VERIFY
+FORMULA "XCB-X1-END"
+
+FORMULA "XCB-X2-BEGIN"
+BUILDCOL STATUS
+? FILE("dbf/sandbox/XCBFIX.xcol")
+FORMULA "XCB-X2-END"
+
+FORMULA "XCB-X3-BEGIN"
+GO 2
+REPLACE N WITH 7
+BUILDCOL STATUS
+BUILDCOL VERIFY ONLY
+FORMULA "XCB-X3-END"
+
+FORMULA "XCB-X4-BEGIN"
+BUILDCOL FIELDS N, G VERIFY
+BUILDCOL STATUS
+FORMULA "XCB-X4-END"
+
+FORMULA "XCB-X5-BEGIN"
+BUILDCOL FIELDS NOTE
+BUILDCOL FIELDS NOSUCH
+BUILDCOL FIELDS
+BUILDCOL BOGUS
+BUILDCOL STATUS
+FORMULA "XCB-X5-END"
+
+FORMULA "XCB-X6-BEGIN"
+DROPCOL
+DROPCOL
+? FILE("dbf/sandbox/XCBFIX.xcol")
+BUILDCOL STATUS
+FORMULA "XCB-X6-END"
+
+BUILDCOL
+USE
+FORMULA "XCB-X7-BEGIN"
+? FILE("dbf/sandbox/XCBFIX.xcol")
+ERASE TABLE XCBFIX CONFIRM
+? FILE("dbf/sandbox/XCBFIX.xcol")
+FORMULA "XCB-X7-END"
+
+CREATE XCBDBF (A C(4))
+APPEND
+FORMULA "XCB-X8-BEGIN"
+BUILDCOL
+FORMULA "XCB-X8-END"
+USE
+ERASE TABLE XCBDBF CONFIRM
+
+FORMULA "XCB-END"

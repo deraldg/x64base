@@ -1,6 +1,6 @@
 # Columnar C1: column sidecar plan (V1)
 
-Status: C1a done (DQ-0125, PR 502, Grimwood check passed 2026-12-19 PT). C1b and C1c not started.
+Status: C1a done (DQ-0125, PR 502, Grimwood check passed 2026-12-19 PT). C1b built (DQ-0130, 2026-12-19 PT), waiting on the Grimwood check. C1c not started.
 Date: 2026-12-18 PT. Lane: columnar_storage (AIF-209).
 Full plan with prior art and options: Claude Doc "Columnar C1: column sidecar
 plan" (https://claude.ai/artifact/6UT19xLgbWPzyKhCpSmSUo). This file is the
@@ -69,8 +69,41 @@ classic tables untouched, an older table goes 0 -> 1). The golden-bytes x64
 fixtures (GB_X64.dbf, GI_X64.dbf) change at byte 72 only, 00 -> 01, because
 their fixture script writes rows after CREATE.
 
+## C1b: BUILDCOL / DROPCOL (DQ-0130, 2026-12-19 PT)
+
+Built in the CLI, no new engine module: include/cli/xcol_store.hpp (format
+and freshness rules), src/cli/xcol_store.cpp, src/cli/cmd_xcol.cpp.
+
+- `BUILDCOL [FIELDS a, b] [VERIFY]`, `BUILDCOL STATUS`, `BUILDCOL VERIFY ONLY`,
+  `DROPCOL`. The current area only.
+- Format version 1: 128-byte header (stamps, field fingerprint), blocks of
+  8,192 rows (deleted flags, then per column a status byte per row and the
+  values), a column directory, a block index (offset, length, null count,
+  FNV-1a checksum, 16-byte min and max zone keys per column block), and a
+  24-byte footer (header and body checksums). N/F are the exact double the
+  FOR evaluator reads (`fieldNumFromBuffer`); C D L I Y T are raw field
+  bytes; M and W have no column form and are skipped and named.
+- Written as `<table>.xcol.tmp` under the table lock and renamed into place;
+  refused if the stamps moved during the build. A torn or damaged file reads
+  as unusable, never fresh. STATUS reads the header and footer only; VERIFY
+  re-reads the body checksum and every value against the table.
+- Freshness: write generation, modified time, size, record count and a
+  fingerprint of the field descriptors. The known gap above is closed for
+  the building session: `DbArea::rearmWriteGeneration()` (owner approved
+  2026-12-19 PT, one inline line in include/xbase.hpp) makes the next write
+  in the same open move the generation again. Another process that already
+  bumped and keeps writing without a table lock is still caught only by the
+  stamps.
+- STATUS and DESCRIBE print one XCOL line only when a copy exists. ERASE
+  removes the copy (companion list); DDL CREATE OVERWRITE retires it. COPY
+  makes a new table, so no copy goes with it. There is no table RENAME
+  command.
+- Proof (Linux, core-lmdb): spec XCOL_BUILD (registry 195) and
+  src/tests/test_xcol_cli.py (20,000 rows in 3 blocks; torn, no footer,
+  header flip, body flip, junk, rebuild). 1M rows (5 columns): build
+  0.4-0.5 s, 54.7 MB; VERIFY about 0.35 s.
+
 ## Next
 
-- C1b: `.xcol` writer and reader, BUILDCOL / DROPCOL / STATUS line, companion
-  list (ERASE, COPY, RENAME carry the file).
 - C1c: spec XCOL_FRESHNESS, each kind of write flips the line to stale.
+- C2: SQLSEL / FOR column scan with block skipping (reads the zones).
