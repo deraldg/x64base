@@ -14,6 +14,8 @@
 ;           text that is not a date-time refuses.
 ;   OI-086  EXISTS (SELECT 1 ...) / (SELECT NULL ...): EXISTS ignores its list.
 ;   OI-069  LIKE ... ESCAPE 'c' makes % and _ literal.
+;   ISO     CURRENT_DATE / CURRENT_TIMESTAMP / LOCALTIMESTAMP without
+;           parentheses (2026-12-18 PT), read once per statement.
 ;   OI-087  the table itself is built by DDL CREATE ... SEED CSV, which loads
 ;           through IMPORTSQL FILE; a bad seed file leaves no table, and
 ;           REJECTS refuses before anything is written.
@@ -163,6 +165,26 @@ FORMULA "DT-S18-BEGIN"
 SQLSEL SELECT ID FROM DTC WHERE V LIKE 'b!_c' ESCAPE '!' ORDER BY ID
 FORMULA "DT-S18-END"
 
+* DT-S19..S22 (2026-12-18 PT, owner "yes to time/date"): the ISO datetime
+* value functions, written without parentheses. CURRENT_TIMESTAMP is UTC (the
+* zone T fields are stored in; SQLite's is UTC too), LOCALTIMESTAMP local
+* wall-clock, CURRENT_DATE the local date; read once per statement.
+FORMULA "DT-S19-BEGIN"
+SQLSEL SELECT ID FROM DTT WHERE ts < CURRENT_TIMESTAMP ORDER BY ID
+FORMULA "DT-S19-END"
+
+FORMULA "DT-S20-BEGIN"
+SQLSEL SELECT ID FROM DTT WHERE CURRENT_TIMESTAMP > ts AND ID < 4 ORDER BY ID
+FORMULA "DT-S20-END"
+
+FORMULA "DT-S21-BEGIN"
+SQLSEL SELECT ID FROM DTT WHERE dt < CURRENT_DATE AND ts < LOCALTIMESTAMP ORDER BY ID
+FORMULA "DT-S21-END"
+
+FORMULA "DT-S22-BEGIN"
+SQLSEL SELECT ID FROM DTT WHERE dt >= CURRENT_DATE - INTERVAL 10000 DAY ORDER BY ID
+FORMULA "DT-S22-END"
+
 * Refusals: text that is not a date-time, and an impossible one
 FORMULA "DTS-REFUSE-BEGIN"
 SQLSEL SELECT ID FROM DTT WHERE ts > 'yesterday'
@@ -247,6 +269,22 @@ FORMULA "DT-O17-END"
 FORMULA "DT-O18-BEGIN"
 SQLITE SELECT SELECT ID FROM DTC WHERE V LIKE 'b!_c' ESCAPE '!' ORDER BY ID;
 FORMULA "DT-O18-END"
+
+FORMULA "DT-O19-BEGIN"
+SQLITE SELECT SELECT ID FROM DTT WHERE TS < CURRENT_TIMESTAMP ORDER BY ID;
+FORMULA "DT-O19-END"
+
+FORMULA "DT-O20-BEGIN"
+SQLITE SELECT SELECT ID FROM DTT WHERE CURRENT_TIMESTAMP > TS AND ID < 4 ORDER BY ID;
+FORMULA "DT-O20-END"
+
+FORMULA "DT-O21-BEGIN"
+SQLITE SELECT SELECT ID FROM DTT WHERE DT < date('now','localtime') AND TS < datetime('now','localtime') ORDER BY ID;
+FORMULA "DT-O21-END"
+
+FORMULA "DT-O22-BEGIN"
+SQLITE SELECT SELECT ID FROM DTT WHERE DT >= date('now','localtime','-10000 days') ORDER BY ID;
+FORMULA "DT-O22-END"
 
 SQLITE CLOSE
 FORMULA "DT-ORACLE-END"

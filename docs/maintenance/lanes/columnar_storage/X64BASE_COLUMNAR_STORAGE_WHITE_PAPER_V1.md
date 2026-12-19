@@ -404,3 +404,28 @@ keywords today (SQLSEL reads them as column names); DATE() and NOW() are the
 spellings that work. A FOR whose function calls read a field (such as
 `YEAR(D) = YEAR(DATE())`) keeps the per-row text path, but its clock reads now
 share the scan's instant.
+
+### C0e follow-up (2026-12-18 PT): ISO CURRENT_DATE and friends in SQLSEL
+
+Owner "yes to time/date". SQLSEL read `CURRENT_DATE` and `CURRENT_TIMESTAMP`
+as column names. Each bare ISO datetime value function (outside quotes, not
+qualified, not followed by `(`) now becomes the engine function that already
+means it, so the statement's clock pin covers it:
+
+| ISO word | engine function | zone |
+| --- | --- | --- |
+| `CURRENT_DATE` | `DATE()` | local calendar date |
+| `CURRENT_TIME` | `UTIME()` | UTC (ISO: with time zone) |
+| `CURRENT_TIMESTAMP` | `UNOW()` | UTC, the zone T fields are stored in |
+| `LOCALTIME` | `TIME()` | local |
+| `LOCALTIMESTAMP` | `NOW()` | local |
+
+No column of these names exists in the tree (Cascade, TPC-derived and
+pseudo-SAP schemas and fixtures checked); ISO reserves them. The FOR grammar
+is unchanged. SQLSEL_STANDARD_SQL gains DT-S19..S22 against SQLite, which
+passes in UTC, Los Angeles and Tokyo.
+
+Found on the way (DQ-0116, not fixed here): a date-time minus
+`INTERVAL n DAY` subtracts n from the YYYYMMDDhhmmss number, so
+`NOW() - INTERVAL 1 DAY` is one second earlier. Only D values do day
+arithmetic today.
