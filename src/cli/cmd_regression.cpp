@@ -335,6 +335,7 @@ enum class RegressionValidator {
     CountOrderV1,        // 2026-12-19 COUNT counts the same records whatever the index order
     XcolSqlselAggV1,     // 2026-12-19 SQLSEL plain aggregates read from the column copy (columnar lane C2b-2)
     IndexAggV1,          // 2026-12-19 SQLSEL MIN/MAX read from an index tag (columnar step 3, I1)
+    IndexRideAnyV1,      // 2026-12-19 SQLSEL ORDER BY LIMIT rides any tag on the field (columnar step 3, I2)
     ForNullV1,           // 2026-12-19 a FOR that comes out NULL is not taken (ruling R5)
     ScanBoundEvalV1      // 2026-12-18 bound FOR leaves (columnar lane C0b), same rowset
 };
@@ -460,7 +461,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 203> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 204> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -2281,6 +2282,15 @@ constexpr std::array<RegressionSpec, 203> kRegressionSpecs{{
         false,
         RegressionValidator::IndexAggV1,
         true    // INDEX lines and BUILDCOL report through cli::cmdout / SQLSEL diagnostics
+    },
+    {
+        "INDEX_RIDE_ANY",
+        "index_ride_any_regression.dts",
+        "SQLSEL ORDER BY <FIELD> LIMIT N RIDES ANY TAG ON THE FIELD, NOT ONLY THE ACTIVE ORDER (columnar step 3, I2; owner 'Accept all, start I1' 2026-12-19 PT, rulings I-a..I-e: I1 then I2). The INDEX RIDE (2026-12-10) read ORDER BY f LIMIT n from a tag only when it was the area's ACTIVE order; under natural order or another tag every row was read and sorted. Now, when the active order is not on f, a tag NAMED after f is switched in for the walk, under the ride's own conditions (CLI, LIMIT, N/F/I/B/Y/D field, default NULL placement, incremental LMDB CDX, no staged rows) plus SET INDEXTXN ON (trusted as the WHERE seek trusts it). Afterwards the old state is put back: the active tag, or under natural order the tagless upkeep index (the container is reopened with no tag, so STATUS shows none). The ride line says '(not the active order)'. Switch DOTTALK_INDEX_RIDE_ANY=0. Fixture IXRFIX: as INDEX_AGG's (3,000 rows, N N(8,2) NULL with negatives, F, D NULL, W, B with blanks; tags N, F, D, W, B; R untagged). IndexRideAnyV1 grades four blocks against lines captured from the row path (DOTTALK_INDEX_RIDE_ANY=0 gives the same rows and lines but the ride's two): R1 natural order, N ASC (NULLs first) and DESC, D, F DESC with a WHERE, then the record pointer and the tagless index; R2 active order TAG F with ORDER BY N, TAG F still active after; R3 the row path (untagged R, NULLS LAST, SET INDEXTXN OFF); R4 deleted extremes, REPLACE and APPEND BLANK after the tags were built. Disposable SANDBOX IXRFIX erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::IndexRideAnyV1,
+        true    // SQLSEL diagnostics and STATUS report through cli::cmdout
     },
     {
         "FOR_NULL",
@@ -8408,9 +8418,9 @@ bool validate_xcol_sqlsel_agg(const std::string& transcript)
 // machine path before that), and STATUS's LMDB line reduced to its tag.
 template <std::size_t N>
 bool require_index_agg_lines(const std::string& transcript, const char* marker,
-                             const std::array<const char*, N>& expected)
+                             const std::array<const char*, N>& expected,
+                             const char* L = "INDEX_AGG")
 {
-    const char* L = "INDEX_AGG";
     std::vector<std::string> all, got;
     std::string error;
     if (!transcript_block(transcript, std::string(marker) + "-BEGIN",
@@ -8563,6 +8573,85 @@ bool validate_index_agg(const std::string& transcript)
     std::cout << "INDEX_AGG: PASS -- 6/6 blocks: MIN and MAX read from the tags give the row\n"
                  "  path's answers and lines; NULLs, blanks, deleted rows, later writes, an\n"
                  "  alias, every fallback reason and the restored order checked.\n";
+    return true;
+}
+
+bool validate_index_ride_any(const std::string& transcript)
+{
+    static constexpr std::array<const char*, 26> r1{{
+        "N | R",
+        ".NULL. | 37",
+        ".NULL. | 74",
+        ".NULL. | 111",
+        "SQLSEL: LIMIT reached; rows past the limit were not read.",
+        "SQLSEL: ORDER BY N ASC -- index ride on tag N (not the active order) (forward), 81 row(s) read for LIMIT 3; no sort.",
+        "N | R",
+        "10.50 | 13",
+        "10.50 | 36",
+        "10.50 | 59",
+        "SQLSEL: LIMIT reached; rows past the limit were not read.",
+        "SQLSEL: ORDER BY N DESC -- index ride on tag N (not the active order) (backward), 127 row(s) read for LIMIT 3; no sort.",
+        "D | R",
+        ".NULL. | 37",
+        ".NULL. | 74",
+        "SQLSEL: LIMIT reached; rows past the limit were not read.",
+        "SQLSEL: ORDER BY D ASC -- index ride on tag D (not the active order) (forward), 81 row(s) read for LIMIT 2; no sort.",
+        "F | R",
+        "5.000 | 108",
+        "5.000 | 117",
+        "5.000 | 126",
+        "5.000 | 135",
+        "SQLSEL: LIMIT reached; rows past the limit were not read.",
+        "SQLSEL: ORDER BY F DESC -- index ride on tag F (not the active order) (backward), 333 row(s) read for LIMIT 4; no sort.",
+        "17",
+        "LMDB no tag"}};
+    static constexpr std::array<const char*, 7> r2{{
+        "N | R",
+        "10.50 | 13",
+        "10.50 | 36",
+        "SQLSEL: LIMIT reached; rows past the limit were not read.",
+        "SQLSEL: ORDER BY N DESC -- index ride on tag N (not the active order) (backward), 127 row(s) read for LIMIT 2; no sort.",
+        "7",
+        "ORDER TAG 'F'  MODE LMDB  ASC"}};
+    static constexpr std::array<const char*, 14> r3{{
+        "3000",
+        "2999",
+        "SQLSEL: LIMIT reached; 2998 more row(s) available.",
+        "SQLSEL: ORDER BY R DESC -- materialized sort over 3000 matching row(s).",
+        "N | R",
+        "-11.50 | 23",
+        "-11.50 | 46",
+        "SQLSEL: LIMIT reached; 2998 more row(s) available.",
+        "SQLSEL: ORDER BY N ASC NULLS LAST -- materialized sort over 3000 matching row(s).",
+        "N | R",
+        ".NULL. | 37",
+        ".NULL. | 74",
+        "SQLSEL: LIMIT reached; 2998 more row(s) available.",
+        "SQLSEL: ORDER BY N ASC -- materialized sort over 3000 matching row(s)."}};
+    static constexpr std::array<const char*, 12> r4{{
+        "N | R",
+        "777.00 | 3001",
+        "9.50 | 3",
+        "9.50 | 26",
+        "SQLSEL: LIMIT reached; rows past the limit were not read.",
+        "SQLSEL: ORDER BY N DESC -- index ride on tag N (not the active order) (backward), 256 row(s) read for LIMIT 3; no sort.",
+        "N | R",
+        ".NULL. | 37",
+        ".NULL. | 74",
+        "SQLSEL: LIMIT reached; rows past the limit were not read.",
+        "SQLSEL: ORDER BY N ASC -- index ride on tag N (not the active order) (forward), 81 row(s) read for LIMIT 2; no sort.",
+        "LMDB no tag"}};
+
+    const char* L = "INDEX_RIDE_ANY";
+    if (!require_index_agg_lines(transcript, "IXR-R1", r1, L) ||
+        !require_index_agg_lines(transcript, "IXR-R2", r2, L) ||
+        !require_index_agg_lines(transcript, "IXR-R3", r3, L) ||
+        !require_index_agg_lines(transcript, "IXR-R4", r4, L)) {
+        return false;
+    }
+    std::cout << "INDEX_RIDE_ANY: PASS -- 4/4 blocks: ORDER BY ... LIMIT rides a tag that is not\n"
+                 "  the active order with the row path's rows; the active tag, the tagless index\n"
+                 "  and the record pointer are put back; the row path's reasons checked.\n";
     return true;
 }
 
@@ -13187,6 +13276,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_xcol_sqlsel_agg(transcript);
         case RegressionValidator::IndexAggV1:
             return validate_index_agg(transcript);
+        case RegressionValidator::IndexRideAnyV1:
+            return validate_index_ride_any(transcript);
         case RegressionValidator::ForNullV1:
             return validate_for_null(transcript);
         case RegressionValidator::WriteForRefuseV1:

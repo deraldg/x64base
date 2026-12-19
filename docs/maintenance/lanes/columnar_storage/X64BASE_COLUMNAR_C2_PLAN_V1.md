@@ -209,11 +209,34 @@ Plan: Claude Doc "Index-only answers" (2026-12-19 PT). Owner chose
   seek (plan_where_seek) has the same restore pattern (read in the source,
   not measured). Engine-side for the first, so its own ticket.
 
+## Step 3 I2: ORDER BY ... LIMIT rides any tag (DQ-0145)
+
+- Prior art: INDEX RIDE (2026-12-10) rode only the ACTIVE tag; under
+  natural order or another tag, ORDER BY f LIMIT n read and sorted every
+  row.
+- Change: when the active order is not on f, a tag NAMED after f (as the
+  WHERE seek and I1 find tags) is switched in for the walk, under the
+  ride's own conditions (CLI, LIMIT, N/F/I/B/Y/D, default NULL placement,
+  incremental LMDB CDX, file-scan branch = no staged rows) plus SET
+  INDEXTXN ON. A guard drops the cursor and puts the old state back
+  (restore_index_tag, shared with I1), also when the walk is not entered.
+  The ride line says "(not the active order)". CLI only.
+- Switch: DOTTALK_INDEX_RIDE_ANY=0 (only the active tag, as before).
+- Proof (cloud Linux, 2026-12-19 PT): spec INDEX_RIDE_ANY (registry 204,
+  four blocks); a differential of 1,950 generated ORDER BY ... LIMIT
+  statements over 78 random tables (NULLs, blanks, deleted rows,
+  negatives, WHERE, ASC/DESC, NULLS FIRST, natural / other active order),
+  switch on vs off, rows and STATUS compared: 0 differences, 866 switched
+  rides.
+- Linux 1M (CT1M, natural order): ORDER BY A DESC LIMIT 5 0.38 -> 0.03 s.
+- Seen: after a REPLACE under natural order the upkeep index stays on the
+  last tag it touched (see I1), and the old active-tag ride then rides that
+  tag without a switch. The rows are the same; the spec clears it with SET
+  ORDER TO 0 so it grades the switched ride.
+
 ## Next
 
 - Candidate (needs a go): read an undecided block's rows through the bound
   evaluator instead of falling back whole, so a range WHERE also reads
   values from the copy.
-- I2 (approved): ORDER BY f LIMIT n rides any tag on f, not only the active
-  order.
 - C3: delta + MERGECOL (CS-h write hook needs its own scope check).
