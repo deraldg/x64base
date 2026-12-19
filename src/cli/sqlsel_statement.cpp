@@ -12842,10 +12842,58 @@ std::string blob_guard(const std::string& statement, Resolve resolve) {
     return blobsql::blob_use_refusal(statement, blob_names);
 }
 
-bool try_execute_select(QueryExecution& execution, const std::string& tail_in, QueryResult* result_out) {
+// ISO datetime value functions (owner "yes to time/date", 2026-12-18 PT):
+// CURRENT_DATE, CURRENT_TIME, CURRENT_TIMESTAMP, LOCALTIME, LOCALTIMESTAMP are
+// written without parentheses in ISO SQL and were read as column names here.
+// Each bare word (outside quotes, not a qualified name, not followed by '(')
+// becomes the engine function that already means it, read once per statement
+// by the C0e clock pin. ISO's split is kept: CURRENT_TIME / CURRENT_TIMESTAMP
+// carry a time zone, so they are UTC here -- the zone x64 T fields are stored
+// in -- and LOCALTIME / LOCALTIMESTAMP are local wall-clock; CURRENT_DATE is
+// the local calendar date, as DATE() is. No column of these names exists in
+// the tree (checked 2026-12-18 PT, Cascade / TPC / pseudo-SAP included); they
+// are reserved words in ISO SQL.
+static std::string rewrite_iso_datetime_words(const std::string& text) {
+    static const std::array<std::pair<const char*, const char*>, 5> words{{
+        {"CURRENT_TIMESTAMP", "UNOW()"}, {"CURRENT_DATE", "DATE()"},
+        {"CURRENT_TIME", "UTIME()"}, {"LOCALTIMESTAMP", "NOW()"}, {"LOCALTIME", "TIME()"}}};
+    // Cheap exit: most statements name none of them.
+    const std::string upper = up(text);
+    if (upper.find("CURRENT_") == std::string::npos && upper.find("LOCALTIME") == std::string::npos)
+        return text;
+    std::string out;
+    out.reserve(text.size() + 8);
+    bool in_s = false, in_d = false;
+    for (std::size_t i = 0; i < text.size();) {
+        const char c = text[i];
+        if (c == '\'' && !in_d) { in_s = !in_s; out.push_back(c); ++i; continue; }
+        if (c == '"' && !in_s) { in_d = !in_d; out.push_back(c); ++i; continue; }
+        const bool word_start = !in_s && !in_d &&
+            (std::isalpha(static_cast<unsigned char>(c)) || c == '_') &&
+            (i == 0 || !(std::isalnum(static_cast<unsigned char>(text[i - 1])) ||
+                         text[i - 1] == '_' || text[i - 1] == '.'));
+        if (!word_start) { out.push_back(c); ++i; continue; }
+        std::size_t j = i;
+        while (j < text.size() && (std::isalnum(static_cast<unsigned char>(text[j])) || text[j] == '_')) ++j;
+        const std::string w = upper.substr(i, j - i);
+        std::size_t k = j;
+        while (k < text.size() && std::isspace(static_cast<unsigned char>(text[k]))) ++k;
+        const bool called = k < text.size() && text[k] == '(';
+        const bool qualified = j < text.size() && text[j] == '.';
+        const char* repl = nullptr;
+        if (!called && !qualified)
+            for (const auto& [name, fn] : words) if (w == name) { repl = fn; break; }
+        if (repl) out += repl; else out.append(text, i, j - i);
+        i = j;
+    }
+    return out;
+}
+
+bool try_execute_select(QueryExecution& execution, const std::string& tail_raw, QueryResult* result_out) {
     // C0e: one clock read per statement, as ISO SQL reads CURRENT_DATE once
     // per statement; a subquery's nested pin keeps this instant.
     dottalk::date::ClockPin clock_pin;
+    const std::string tail_in = rewrite_iso_datetime_words(tail_raw);
     // DQ-0084 B2: a hex literal is a stored value only, and a BLOB is never
     // compared, sorted, grouped or computed with (ruling B-h).
     if (blobsql::has_hex_literal(tail_in)) {
@@ -13064,7 +13112,7 @@ void trace_statement_result(const StatementResult& result) {
 
 StatementResult execute_dml_statement(const std::string& statement_in) {
     dottalk::date::ClockPin clock_pin;   // C0e: one clock read per statement
-    const std::string statement = statement_without_semicolon(statement_in);
+    const std::string statement = rewrite_iso_datetime_words(statement_without_semicolon(statement_in));
     const std::string verb = leading_word(statement);
     StatementResult result;
     const bool dml = verb == "INSERT" || verb == "UPDATE" || verb == "DELETE";
