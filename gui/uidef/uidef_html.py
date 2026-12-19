@@ -18,7 +18,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 # working copy in this directory. `_vfp` loads the TRACKED tools/vfp reader by
 # absolute path, so a clean clone works and the ignored copy cannot shadow it.
 from _vfp import Dbf
-from uidef import doc_source
+from uidef import doc_source, combo_style
 
 # The profile this target declares, for manifest.py to import (R24.1).
 KINDS_RENDERED = frozenset((
@@ -405,6 +405,10 @@ def generate(path):
             out.append('%s<label%s><input type="%s"%s> %s</label>'
                        % (pad, sattr, ty, tab, esc(cap)))
         elif kind == 'combo':
+            # Style 2 (dropdown list) is exactly <select>. Style 0 (editable) has
+            # no single HTML element; it is drawn as <select> too, as before, and
+            # combo_style still refuses any other value (uidef.combo_style).
+            combo_style(pr, oid)
             out.append('%s<select%s%s></select>' % (pad, sattr, tab))
         elif kind == 'list':
             out.append('%s<select multiple size="4"%s%s></select>' % (pad, sattr, tab))

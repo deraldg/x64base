@@ -254,7 +254,7 @@ if(UIDEF_BUILD_WORKBENCH)
   add_library(uidef_catalog STATIC workbench_catalog.cpp)
   target_link_libraries(uidef_catalog PUBLIC xbase memo)
   target_include_directories(uidef_catalog PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
-  add_library(uidef_session STATIC workbench_session.cpp workbench_images.cpp workbench_table.cpp workbench_navigation.cpp workbench_paths.cpp workbench_metadata.cpp)
+  add_library(uidef_session STATIC workbench_session.cpp workbench_images.cpp workbench_table.cpp workbench_navigation.cpp workbench_paths.cpp)   # the Metadata model is src/datadict/ddict_schema_model.cpp, in dottalk_cli_runtime
   target_link_libraries(uidef_session PUBLIC uidef_catalog dottalk_cli_runtime)
   add_executable(uidef_session_test workbench_session_test.cpp)
   target_link_libraries(uidef_session_test PRIVATE uidef_session dottalk_cli_runtime)

@@ -32,11 +32,19 @@
 //   DDICT EVIDENCE <object>
 //   DDICT OBJECTS [TYPE <type>] [PROFILE <profile>] [FAMILY LEGACY|X64]
 //   DDICT FROM <folder> <any of the above>
+//   DDICT DIFF <folderA> <folderB> [FAMILY <id>] [AS JSON]
+//   DDICT [FROM <folder>] DIFF FAMILY <a> <b> [AS JSON]
+//   DDICT [FROM <folder>] ANOMALIES [FAMILY <id>] [AS JSON]
 //
 // notes:
 //   FROM <folder> reads that folder instead of the active catalog (a dated
 //     harvest snapshot, datadict/harvest/<date>); relative to the DATA root; its
 //     CDX/LMDB lookups stay inside the folder (M2c, DQ-0104).
+//   DIFF and ANOMALIES (M4, DQ-0094) read harvest snapshots through the model
+//     the Workbench Metadata page uses; without FROM they take the newest
+//     datadict/harvest/<date>. Changes: family/table/field/tag/relation added,
+//     removed or changed; display and rule changes; rows (information).
+//     Anomalies are review items (SchemaSpy anomalies, tbls lint ideas).
 //   Bare DDICT reports STATUS, so the command behaves like a status-first inspector.
 //   Alias bridge -- legacy DD* spellings preserved as compatibility names, resolved
 //     for owner lookup. The shared view preserves BOTH physical catalog families:
@@ -87,6 +95,8 @@ role: command-implementation
 #include <fstream>
 #include <iomanip>
 #include <iostream>
+#include <set>
+#include <map>
 #include <sstream>
 #include <string>
 #include <unordered_map>
@@ -99,6 +109,8 @@ role: command-implementation
 #include "datadict/ddict_object_resolver.hpp"
 #include "datadict/ddict_catalog_resolver.hpp"
 #include "datadict/ddict_callsite_bridge.hpp"
+#include "datadict/ddict_schema_model.hpp"
+#include <nlohmann/json.hpp>
 namespace {
 
 namespace fs = std::filesystem;
@@ -882,6 +894,185 @@ bool scope_from_folder(std::istringstream& args, fs::path& folder) {
     return true;
 }
 
+
+// ---- DDICT DIFF / ANOMALIES (metadata viewer M4, DQ-0094) -----------------
+// Both read harvest snapshots through the same model as the Workbench
+// Metadata page (dottalk::datadict::inspect_metadata), so the page and the
+// command report the same differences. Read-only; never master-data rows.
+
+fs::path data_root_quiet() {
+    try { return dottalk::paths::get_slot(dottalk::paths::Slot::DATA); } catch (...) { return {}; }
+}
+
+// A folder token as FROM takes it (relative = under the DATA root).
+bool resolve_snapshot(const std::string& token, fs::path& out, const char* what) {
+    fs::path dir(token);
+    if (dir.is_relative()) dir = data_root_quiet() / dir;
+    std::error_code ec;
+    if (!fs::is_directory(dir, ec)) {
+        cli::cmdout::print_info("DDICT", std::string(what) + ": no folder '" + token + "'. Nothing was read.");
+        return false;
+    }
+    out = normalize_quiet(dir);
+    return true;
+}
+
+// Without FROM: the newest dated harvest snapshot.
+bool default_snapshot(fs::path& out, const char* what) {
+    for (const auto& s : metadata_sources(data_root_quiet()))
+        if (s.snapshot) { out = s.folder; return true; }
+    cli::cmdout::print_info("DDICT", std::string(what) + ": no harvest snapshot under datadict/harvest "
+                            "(measure_test_schemas.py --engine ... --dictionary-snapshot writes one). Nothing was read.");
+    return false;
+}
+
+bool read_model(const fs::path& folder, MetadataModel& m, const char* what) {
+    m = inspect_metadata(folder);
+    if (!m.ok()) {
+        cli::cmdout::print_info("DDICT", std::string(what) + ": " + m.error);
+        return false;
+    }
+    return true;
+}
+
+// Trailing options: [FAMILY <id>] [AS JSON]. Returns false (and says why) on anything else.
+bool read_options(std::istringstream& args, std::string* family, bool& json, const char* what) {
+    std::string tok;
+    while (args >> tok) {
+        const auto u = upper_copy(tok);
+        if (u == "FAMILY" && family && family->empty() && (args >> *family)) continue;
+        if (u == "AS") {
+            std::string j;
+            if ((args >> j) && upper_copy(j) == "JSON" && !json) { json = true; continue; }
+        }
+        cli::cmdout::print_info("DDICT", std::string(what) + ": unexpected '" + tok + "'. Nothing was read.");
+        return false;
+    }
+    return true;
+}
+
+void print_diff(const SchemaDiff& d, const std::string& from, const std::string& to, bool json) {
+    std::map<std::string, std::size_t> counts;
+    for (const auto& c : d.changes) ++counts[c.change + " " + c.object];
+    if (json) {
+        nlohmann::ordered_json j;
+        j["from"] = from; j["to"] = to;
+        j["families_compared"] = d.families_compared; j["tables_compared"] = d.tables_compared;
+        j["summary"] = counts;
+        auto& arr = j["changes"] = nlohmann::ordered_json::array();
+        for (const auto& c : d.changes)
+            arr.push_back({{"change", c.change}, {"object", c.object}, {"family", c.family}, {"table", c.table},
+                           {"name", c.name}, {"before", c.before}, {"after", c.after}});
+        std::cout << j.dump(2) << "\n";
+        return;
+    }
+    std::cout << "DDICT DIFF: " << from << " -> " << to << "\n"
+              << "  " << d.families_compared << " families and " << d.tables_compared << " tables compared; "
+              << d.changes.size() << " change" << (d.changes.size() == 1 ? "" : "s") << "\n";
+    for (const auto& [k, n] : counts) std::cout << "    " << k << ": " << n << "\n";
+    for (const auto& c : d.changes) {
+        // DIFF FAMILY a b: the header names both families, so lines start at the table.
+        const bool pair = c.family.find(" -> ") != std::string::npos;
+        std::string where = pair ? std::string{} : c.family;
+        if (!c.table.empty()) where += (where.empty() ? "" : "/") + c.table;
+        if (!c.name.empty() && c.object != "relation") where += "." + c.name;
+        std::cout << "  " << c.change << " " << c.object << " " << where;
+        if (c.object == "relation") std::cout << ": " << c.name;
+        else if (c.change == "changed") std::cout << ": " << (c.before.empty() ? "(none)" : c.before) << " -> "
+                                                  << (c.after.empty() ? "(none)" : c.after);
+        else if (!c.before.empty() || !c.after.empty()) std::cout << " (" << (c.after.empty() ? c.before : c.after) << ")";
+        std::cout << "\n";
+    }
+}
+
+void run_diff(std::istringstream& args, const fs::path& from_folder) {
+    std::string first;
+    args >> first;
+    bool json = false;
+    if (upper_copy(first) == "FAMILY") {
+        std::string fa, fb;
+        if (!(args >> fa >> fb)) {
+            cli::cmdout::print_info("DDICT", "DIFF FAMILY needs two families, e.g. DDICT DIFF FAMILY dataset.mcc.x64 dataset.mcc.x32");
+            return;
+        }
+        if (!read_options(args, nullptr, json, "DIFF")) return;
+        fs::path folder = from_folder;
+        if (folder.empty() && !default_snapshot(folder, "DIFF")) return;
+        MetadataModel m;
+        if (!read_model(folder, m, "DIFF")) return;
+        const auto d = diff_metadata(m, m, fa, fb);
+        if (!d.ok()) { cli::cmdout::print_info("DDICT", "DIFF: " + d.error + ". Nothing was compared."); return; }
+        print_diff(d, fa, fb, json);
+        return;
+    }
+    if (!from_folder.empty()) {
+        cli::cmdout::print_info("DDICT", "DIFF <folderA> <folderB> names both folders; FROM is for DIFF FAMILY. Nothing was read.");
+        return;
+    }
+    std::string second;
+    if (first.empty() || !(args >> second)) {
+        cli::cmdout::print_info("DDICT", "DIFF needs two folders, e.g. DDICT DIFF datadict/harvest/2026-12-18 datadict/harvest/2026-12-19");
+        return;
+    }
+    std::string family;
+    if (!read_options(args, &family, json, "DIFF")) return;
+    fs::path a, b;
+    if (!resolve_snapshot(first, a, "DIFF") || !resolve_snapshot(second, b, "DIFF")) return;
+    MetadataModel ma, mb;
+    if (!read_model(a, ma, "DIFF") || !read_model(b, mb, "DIFF")) return;
+    const auto d = diff_metadata(ma, mb, family, family);
+    if (!d.ok()) { cli::cmdout::print_info("DDICT", "DIFF: " + d.error + ". Nothing was compared."); return; }
+    print_diff(d, first, second, json);
+}
+
+void run_anomalies(std::istringstream& args, const fs::path& from_folder) {
+    std::string family;
+    bool json = false;
+    if (!read_options(args, &family, json, "ANOMALIES")) return;
+    fs::path folder = from_folder;
+    if (folder.empty() && !default_snapshot(folder, "ANOMALIES")) return;
+    MetadataModel m;
+    if (!read_model(folder, m, "ANOMALIES")) return;
+    if (!family.empty() && find_family(m, family) == static_cast<std::size_t>(-1)) {
+        cli::cmdout::print_info("DDICT", "ANOMALIES: no family '" + family + "' in " + folder.string() + ". Nothing was checked.");
+        return;
+    }
+    const auto found = metadata_anomalies(m, family);
+    std::map<std::string, std::size_t> by_rule;
+    for (const auto& x : found) ++by_rule[x.rule];
+    if (json) {
+        nlohmann::ordered_json j;
+        j["folder"] = folder.generic_string();
+        j["tables"] = m.tables.size();
+        j["summary"] = by_rule;
+        auto& arr = j["anomalies"] = nlohmann::ordered_json::array();
+        for (const auto& x : found)
+            arr.push_back({{"rule", x.rule}, {"family", x.family}, {"table", x.table}, {"detail", x.detail}});
+        std::cout << j.dump(2) << "\n";
+        return;
+    }
+    std::cout << "DDICT ANOMALIES: " << folder.generic_string() << "\n"
+              << "  " << found.size() << " review item" << (found.size() == 1 ? "" : "s") << " over "
+              << m.tables.size() << " tables (review, not failure)\n";
+    for (const auto& [r, n] : by_rule) std::cout << "    " << r << ": " << n << "  -- " << anomaly_rule_text(r) << "\n";
+    // NO_PRIMARY_KEY / NO_INDEX on every table of a family is one line, not N.
+    std::map<std::pair<std::string, std::string>, std::size_t> per;
+    std::map<std::string, std::size_t> family_tables;
+    for (const auto& f : m.families) family_tables[family_key(f)] = f.tables.size();
+    for (const auto& x : found) ++per[{x.family, x.rule}];
+    std::set<std::pair<std::string, std::string>> folded;
+    for (const auto& x : found) {
+        const std::pair<std::string, std::string> key{x.family, x.rule};
+        const bool whole = (x.rule == "NO_PRIMARY_KEY" || x.rule == "NO_INDEX") && per[key] > 1 &&
+                           per[key] == family_tables[x.family];
+        if (whole) {
+            if (folded.insert(key).second) std::cout << "  " << x.rule << " " << x.family << ": all " << per[key] << " tables\n";
+            continue;
+        }
+        std::cout << "  " << x.rule << " " << x.family << "/" << x.table << ": " << x.detail << "\n";
+    }
+}
+
 } // anonymous namespace
 
 void cmd_DDICT(xbase::DbArea& area, std::istringstream& args) {
@@ -922,6 +1113,16 @@ void cmd_DDICT(xbase::DbArea& area, std::istringstream& args) {
 
     if (sub == "STATUS") {
         print_status();
+        return;
+    }
+
+    if (sub == "DIFF") {
+        run_diff(args, folder);
+        return;
+    }
+
+    if (sub == "ANOMALIES") {
+        run_anomalies(args, folder);
         return;
     }
 

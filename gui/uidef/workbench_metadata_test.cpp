@@ -166,6 +166,25 @@ int main(int argc, char** argv) {
                     b1.schema_doc.empty() && a1.lane.empty(),
                 "register line on a catalog table only");
 
+        // M4 (DQ-0094): the same model diffs to nothing; the two dated copies too.
+        {
+            const auto same = dottalk::datadict::diff_metadata(m, m);
+            require(same.ok() && same.changes.empty() && same.families_compared == 2, "a snapshot diffs to nothing against itself");
+            const auto older = inspect_metadata(sources[1].folder);
+            const auto d = dottalk::datadict::diff_metadata(older, m);
+            require(d.ok() && d.changes.empty() && d.tables_compared == 3, "two identical dated snapshots: no changes");
+            const auto x = dottalk::datadict::diff_metadata(m, m, "schema.alpha", "catalog.beta");
+            require(x.ok() && x.tables_compared == 1, "DIFF FAMILY matches STUDENTS across two families");
+            bool removed_enroll = false;
+            for (const auto& c : x.changes) removed_enroll |= c.change == "removed" && c.object == "table" && c.table == "ENROLL";
+            require(removed_enroll, "ENROLL is only in schema.alpha");
+            const auto an = dottalk::datadict::metadata_anomalies(m);
+            bool enroll_no_fields = false;
+            for (const auto& a : an) enroll_no_fields |= a.rule == "NO_FIELDS" && a.table == "ENROLL";
+            require(enroll_no_fields, "ENROLL has no fields: an anomaly");
+            require(dottalk::datadict::metadata_anomalies(m, "schema.nope").empty(), "unknown family: nothing");
+        }
+
         const auto none = inspect_metadata(data / "datadict" / "harvest" / "2026-12-19-empty");
         require(!none.ok() && none.error.find("No Data Dictionary tables") == 0, "refuses a folder with no dictionary");
 
@@ -177,7 +196,7 @@ int main(int argc, char** argv) {
         if (keep) std::cout << "metadata_root=" << data.string() << "\n"; else fs::remove_all(root);
         std::cout << "PASS workbench metadata model: 2 snapshots listed newest first; families, tables, fields, "
                      "tags and relations follow the graph edges; same-named tables stay apart; search; "
-                     "show by kind and register lines; refusal; read-only (" << before.size() << " files unchanged)\n";
+                     "show by kind and register lines; diff and anomalies; refusal; read-only (" << before.size() << " files unchanged)\n";
         return 0;
     } catch (const std::exception& e) {
         std::cerr << "FAIL workbench metadata model: " << e.what() << "\n";

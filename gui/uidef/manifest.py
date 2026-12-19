@@ -135,7 +135,10 @@ PROPS_KNOWN = {
     'FONT': {'name', 'size', 'metrics', 'bold', 'italic'},
     'OBJ':  {'caption', 'columns', 'columnwidths', 'fill', 'filter', 'mask',
              'minpane', 'order', 'readonly', 'rowlimit', 'shows', 'weight',
-             'modal', 'dialogresult', 'container', 'separator', 'mnemonic', 'key', 'message'},
+             'modal', 'dialogresult', 'container', 'separator', 'mnemonic', 'key', 'message',
+             # combo Style 0/2 (uidef.combo_style): wx wxCB_READONLY, Tk state readonly,
+             # HTML <select>, character cell draws [____ v] for both.
+             'style'},
     # `multiline` is deliberately ABSENT. R85's P8 states it, no target reads it,
     # and adding it here before a backend implements it would declare a word known
     # on the strength of wanting it -- which is the silence this check exists to

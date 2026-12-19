@@ -168,6 +168,21 @@ class GraphRows(unittest.TestCase):
         self.assertEqual(at[(tbl, "schema_doc")]["CATALOG_ATTRIBUTE_DETAIL"], "docs/" + "d" * 300 + ".md")
         self.assertEqual(g.cut, 0)
 
+    def test_declared_relations_keep_columns_and_name_a_missing_table(self):
+        cat = json.loads(json.dumps(CATALOG))
+        cat["families"][0]["tables"][1]["relations"].append({"parent": "GONE", "child": "CHILD", "on": [["ID", "PID"]]})
+        g = D.build_graph(cat, D.layouts_from(LIVE), "HARVEST_X", 0)
+        at = {(r["CATALOG_OBJECT_ID"], r["CATALOG_ATTRIBUTE_NAME"]): r
+              for r in g.rows["DATA_DICTIONARY_OBJECT_ATTRIBUTES"]}
+        child = D.hid("OBJ_", "schema.demo", "CHILD")
+        rel = json.loads(at[(child, "relations_on")]["CATALOG_ATTRIBUTE_VALUE"])
+        self.assertEqual([r["parent"] for r in rel], ["PARENT", "GONE"])
+        self.assertEqual(rel[0]["on"], [["ID", "PID"]])
+        self.assertEqual(rel[1]["missing"], ["GONE"])
+        # The dangling one gets no edge (there is no object to point at).
+        refs = [e for e in g.rows["DATA_DICTIONARY_RELATION_EDGES"] if e["RELATION_EDGE_TYPE"] == "REFERENCES"]
+        self.assertEqual(len(refs), 1)
+
     def test_one_run_one_gate_one_evidence_per_family(self):
         self.assertEqual(len(self.g.rows["DATA_DICTIONARY_RUNS"]), 1)
         self.assertEqual(self.g.rows["DATA_DICTIONARY_GATE_RECORDS"][0]["GATE_STATUS_CODE"], "PASS")

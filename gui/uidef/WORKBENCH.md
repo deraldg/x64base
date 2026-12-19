@@ -202,11 +202,20 @@ reads through the same catalog reader as `DDICT FROM <folder>`, so the two agree
   it is for, and the register groups. Identity and security catalogs are never
   harvested (ruling V-g): House catalogs lists one row saying so, and they are
   shown only to the owner or a MAINTAINER on this machine.
+- **Compare with** (M4) picks a second snapshot. **Changes** lists what
+  changed from it to the shown one in the selected table's family (the table's
+  own rows first): tables, fields (type and size), index tags, relations,
+  display, rules, measured rows. **Anomalies** lists the shown snapshot's
+  review items for the family (no primary key, no index, a relation to a
+  missing table or field, a relation field with no index, a flavor that does
+  not match its folder ...; ideas from SchemaSpy and tbls lint). They are the
+  same as `DDICT DIFF` and `DDICT ANOMALIES`, which read through the same model
+  (src/datadict/ddict_schema_model.cpp).
 - A snapshot is written by `measure_test_schemas.py --engine ... --dictionary-snapshot`.
 
 Proof: `uidef_metadata_test` (model, read-only) and `--metadata-smoke <report>`
 (the page over the test's fixture snapshot; `--metadata-table [<family>/]<name>`
-picks the table shown, `--metadata-show all|schemas|catalogs` the Show choice), both run by verify_workbench.py.
+picks the table shown, `--metadata-show all|schemas|catalogs` the Show choice, `--metadata-compare <n>` compares with source n), both run by verify_workbench.py.
 
 ## Paths and defaults
 

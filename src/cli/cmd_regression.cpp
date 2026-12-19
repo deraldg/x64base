@@ -269,6 +269,7 @@ enum class RegressionValidator {
     DescribeDatabaseV1,  // 2026-12-17 metadata viewer M1: DESCRIBE DATABASE
     MetadataReportsGoldenV1, // 2026-12-17 metadata refactor R1: report goldens
     DdictFromV1,         // 2026-12-18 metadata viewer M2c: DDICT FROM <folder>
+    DdictDiffV1,         // 2026-12-19 metadata viewer M4: DDICT DIFF / ANOMALIES
     TransformPictureV1,  // 2026-12-14 self-describing objects U2: TRANSFORM pictures
     FieldReportsV1,      // 2026-12-14 self-describing objects U1: field-list report goldens
     AgentMermaidV1,      // 2026-12-15 AIF-204 agent objects A1: AGENT, DESCRIBE AGENT, MERMAID
@@ -454,7 +455,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 197> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 198> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -1707,6 +1708,15 @@ constexpr std::array<RegressionSpec, 197> kRegressionSpecs{{
         false,
         false,
         RegressionValidator::DdictFromV1,
+        true    // DDICT mixes cmdout and std::cout
+    },
+    {
+        "DDICT_DIFF",
+        "ddict_diff_regression.dts",
+        "DDICT DIFF / ANOMALIES, METADATA VIEWER PHASE M4 (2026-12-19 PT, DQ-0094; owner go 2026-12-19 1:26 AM PT). Every harvest writes a dated data-dictionary snapshot; nothing compared two of them or listed what looks wrong in one. DDICT DIFF <folderA> <folderB> [FAMILY <id>] [AS JSON] lists families, tables, fields (type, width, decimals), index tags and relations added, removed or changed, plus display and rule changes and measured rows (information). DDICT [FROM <folder>] DIFF FAMILY <a> <b> compares two families in one snapshot (MCC x64 against x32/VFP). DDICT [FROM <folder>] ANOMALIES lists review items, never failures (ideas from SchemaSpy's anomalies page and tbls lint): NO_FIELDS, ONE_FIELD, NO_PRIMARY_KEY, NO_INDEX, FLAVOR_MISMATCH, DUPLICATE_RELATION, RELATION_TO_MISSING_TABLE, RELATION_FIELD_MISSING, RELATION_FIELD_NO_INDEX. Both read through the model the Workbench Metadata page uses (src/datadict/ddict_schema_model.cpp, moved there from gui/uidef). Without FROM they take the newest datadict/harvest/<date>. Fixture systems/ddict_diff_fixture (make_fixture.py writes source/a and source/b through dictionary_snapshot.build_graph). DdictDiffV1 grades: twelve tables load (DDD-T1); DIFF a b reports the five changes, x32 family removed, vfp added, AMT N(8,2) -> N(10,2), CODE added, NOTE removed, 1 family and 2 tables compared (DDD-T2); AS JSON parses with the same 5 changes (DDD-T3); FROM a DIFF FAMILY demo x32 reports 0 changes, a flavor difference between families is not a change (DDD-T4); FROM b ANOMALIES lists RELATION_TO_MISSING_TABLE DDDGONE, RELATION_FIELD_NO_INDEX on DDDCHILD.PID, FLAVOR_MISMATCH for the vfp family and folds NO_PRIMARY_KEY into one line per family (DDD-T5); eight refusals exact (DDD-T6). Read-only; tables erased at both ends. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::DdictDiffV1,
         true    // DDICT mixes cmdout and std::cout
     },
     {
@@ -11357,6 +11367,96 @@ bool validate_metadata_reports_golden(const std::string& transcript)
     return true;
 }
 
+bool validate_ddict_diff(const std::string& transcript)
+{
+    const char* label = "DDICT_DIFF";
+    auto fail = [&](const std::string& why) {
+        std::cout << label << ": FAIL -- " << why << "\n";
+        return false;
+    };
+    auto block = [&](const char* id, std::vector<std::string>& out) {
+        std::string error;
+        if (!transcript_block(transcript, std::string(id) + "-BEGIN", std::string(id) + "-END", out, error))
+            return fail(error);
+        for (auto& l : out) std::replace(l.begin(), l.end(), '\\', '/');
+        return true;
+    };
+    auto count = [](const std::vector<std::string>& v, const std::string& w) {
+        std::size_t n = 0;
+        for (const auto& l : v) if (l.find(w) != std::string::npos) ++n;
+        return n;
+    };
+    auto has = [&](const std::vector<std::string>& v, const std::string& w) { return count(v, w) > 0; };
+
+    std::vector<std::string> b;
+    if (!block("DDD-T1", b)) return false;
+    if (count(b, "DDL CREATE DBF: OK") != 12)
+        return fail("DDD-T1 expected 12 x 'DDL CREATE DBF: OK', got " + std::to_string(count(b, "DDL CREATE DBF: OK")));
+
+    b.clear();
+    if (!block("DDD-T2", b)) return false;
+    for (const char* want : {
+             "1 families and 2 tables compared; 5 changes",
+             "removed field schema.ddd_demo/DDDCHILD.NOTE (C(30))",
+             "changed field schema.ddd_demo/DDDPARENT.AMT: N(8,2) -> N(10,2)",
+             "added field schema.ddd_demo/DDDPARENT.CODE (C(4))",
+             "removed family schema.ddd_x32 (2 tables)",
+             "added family schema.ddd_vfp (2 tables)"})
+        if (!has(b, want)) return fail(std::string("DDD-T2 missing: ") + want);
+
+    b.clear();
+    if (!block("DDD-T3", b)) return false;
+    {
+        std::string text;
+        bool in = false;
+        for (const auto& l : b) {
+            const auto p = l.find('{');
+            if (!in && p != std::string::npos) { in = true; text += l.substr(p) + "\n"; continue; }
+            if (in) text += l + "\n";
+        }
+        try {
+            const auto j = nlohmann::json::parse(text);
+            if (!j.contains("changes") || j["changes"].size() != 5) return fail("DDD-T3 JSON does not hold 5 changes");
+            if (j.value("families_compared", 0) != 1) return fail("DDD-T3 JSON families_compared is not 1");
+        } catch (const std::exception& e) {
+            return fail(std::string("DDD-T3 AS JSON is not valid JSON: ") + e.what());
+        }
+    }
+
+    b.clear();
+    if (!block("DDD-T4", b)) return false;
+    if (!has(b, "DDICT DIFF: schema.ddd_demo -> schema.ddd_x32") || !has(b, "1 families and 2 tables compared; 0 changes"))
+        return fail("DDD-T4 expected DIFF FAMILY demo -> x32 with 0 changes");
+
+    b.clear();
+    if (!block("DDD-T5", b)) return false;
+    for (const char* want : {
+             "RELATION_TO_MISSING_TABLE schema.ddd_demo/DDDCHILD: DDDCHILD -> DDDGONE on PID=ID: not in the family: DDDGONE",
+             "RELATION_FIELD_NO_INDEX schema.ddd_demo/DDDCHILD: DDDCHILD -> DDDPARENT on PID=ID: no index on DDDCHILD.PID",
+             "FLAVOR_MISMATCH schema.ddd_vfp/DDDPARENT: flavor x64 in a dbf/vfp folder",
+             "NO_PRIMARY_KEY schema.ddd_demo: all 2 tables",
+             "(review, not failure)"})
+        if (!has(b, want)) return fail(std::string("DDD-T5 missing: ") + want);
+    if (has(b, "FLAVOR_MISMATCH schema.ddd_demo")) return fail("DDD-T5 x64 tables in dbf/x64 flagged as FLAVOR_MISMATCH");
+
+    b.clear();
+    if (!block("DDD-T6", b)) return false;
+    if (count(b, "DDICT: DIFF needs two folders, e.g. DDICT DIFF datadict/harvest/2026-12-18 datadict/harvest/2026-12-19") != 2)
+        return fail("DDD-T6 expected the two-folders refusal twice");
+    for (const char* want : {
+             "DDICT: DIFF: no folder 'no_such_folder'. Nothing was read.",
+             "DDICT: DIFF FAMILY needs two families, e.g. DDICT DIFF FAMILY dataset.mcc.x64 dataset.mcc.x32",
+             "DDICT: DIFF: no family 'schema.nope' in ",
+             "DDICT: DIFF <folderA> <folderB> names both folders; FROM is for DIFF FAMILY. Nothing was read.",
+             "DDICT: ANOMALIES: no family 'schema.nope' in ",
+             "DDICT: ANOMALIES: unexpected 'AS'. Nothing was read."})
+        if (!has(b, want)) return fail(std::string("DDD-T6 missing refusal: ") + want);
+
+    std::cout << label << ": PASS -- 12 tables loaded; DIFF reports 5 changes (text and JSON); DIFF FAMILY 0 changes; "
+                 "ANOMALIES names the missing table, the unindexed relation field and the vfp flavor; 8 refusals\n";
+    return true;
+}
+
 bool validate_ddict_from(const std::string& transcript)
 {
     const char* label = "DDICT_FROM";
@@ -12460,6 +12560,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_metadata_reports_golden(transcript);
         case RegressionValidator::DdictFromV1:
             return validate_ddict_from(transcript);
+        case RegressionValidator::DdictDiffV1:
+            return validate_ddict_diff(transcript);
         case RegressionValidator::TransformPictureV1:
             return validate_transform_picture(transcript);
         case RegressionValidator::FieldReportsV1:
