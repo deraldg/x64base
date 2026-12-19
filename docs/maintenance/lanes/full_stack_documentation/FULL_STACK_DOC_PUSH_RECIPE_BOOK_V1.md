@@ -1,6 +1,6 @@
 # The Full-Stack Documentation Push -- recipe book
 
-    Version   : **v7, 2026-12-19 (full-stack run 4).** Numbered to the push
+    Version   : **v8, 2026-12-19 (full-stack run 5).** Numbered to the push
                 it describes, per the owner's instruction 2026-09-24: the book's
                 version tracks the PUSH, not the document's own edit count.
                 Owner 2026-12-19: "bump the version each time you do the
@@ -25,6 +25,9 @@
                 promote, catalogs, ddict and matrix stages, waits for other
                 builds before every cmake, and stamps this version. Runs 2 and
                 3 did not bump it (still v6); from v7 every run does.
+                v8 = run 5, 2026-12-19 PT (FSRUN-run5): section 0j. The
+                re-stamp after PRs 559-576 (MERGECOL, three new mined files,
+                the STEM pages) and one process change.
     By        : member.ai.claude.cowork, for member.derald
     Lane      : full_stack_documentation (AIF-068)
     Written   : after running flush v6 (DOCFLUSH-20260825-001) end to end

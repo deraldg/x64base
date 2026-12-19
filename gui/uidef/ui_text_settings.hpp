@@ -1,3 +1,12 @@
+// @dottalk.file v1
+// subsystem: gui
+// layer: service
+// owns: the one C++ reader/writer of the per-user text size (text_size.json) for every house wx GUI (DQ-0118..DQ-0127)
+// project: project.x64base.gui
+// lane: AIF-201
+// owner: member.derald
+// status: candidate
+// @dottalk.contract X64BASE_UI_TEXT_SETTINGS_V1
 // gui/uidef/ui_text_settings.hpp -- one per-user text size for the house GUIs.
 //
 // Owner 2026-12-19: "can we add fonts, and or a least typeface sizes, its hard

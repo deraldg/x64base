@@ -1,3 +1,12 @@
+// @dottalk.file v1
+// subsystem: gui
+// layer: service
+// owns: reading, writing and applying the per-user text size to wx frames, menus, lists and combos (DQ-0118..DQ-0127)
+// project: project.x64base.gui
+// lane: AIF-201
+// owner: member.derald
+// status: candidate
+// @dottalk.contract X64BASE_UI_TEXT_SETTINGS_V1
 // gui/uidef/ui_text_settings.cpp -- see ui_text_settings.hpp for the contract.
 #include "ui_text_settings.hpp"
 
