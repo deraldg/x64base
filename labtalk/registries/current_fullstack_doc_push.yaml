@@ -2,21 +2,23 @@ schema: dottalk.fullstack.current.v1
 owner: member.derald
 steward: member.ai.codex
 maintenance_class: maintained_current
-observed_at_utc: 2026-08-26T15:48:51Z
-source_commit: 4eb9ae3a3f08c9464892bf93cccebb2ab3afb298
+observed_at_utc: 2026-12-19T10:21:22Z
+source_commit: 39687c23273e9a1fa3d46560ff025b4c0083b1da
 
 current:
-  run_id: DOCFLUSH-20260825-001
+  run_id: DOCFLUSH-20261013-001
   lane: full_stack_documentation
   canonical_process: development_closeout
-  legacy_label: Gate 7
-  state: closed_publication_entry_failed
+  legacy_label: Phase 8 repair (M4 apply, M5 remeasure)
+  state: development_inputs_green_publication_entry_failed
   publication_state: not_entered
-  authority_path: docs/maintenance/lanes/full_stack_documentation/runs/DOCFLUSH-20260825-001/publication_phase/PHASE8_ENTRY_PREFLIGHT_2026-08-26.md
+  authority_path: docs/maintenance/lanes/full_stack_documentation/runs/DOCFLUSH-20261013-001/gate4_apply_authorization.json
+  run_record: labtalk/registries/runs.d/CODEX-20261015-PHASE8-M4-APPLY-M5-REMEASURE-001.yaml
+  manual_candidate_run: MANRUN-20261015T022545Z-48908677
   next_process: publication_ascent
   next_entry_state: blocked
-  first_open_entry: E2
-  first_open_entry_summary: "Phase 8 owner entry authorization was received, but the executable website matrix is red: canonical HELP predates the current engine executable and include/dottalk/scratch_sidecar.hpp is outside the universal source census; the timestamp rule is a conservative fallback pending a content-addressed HELP-producer fingerprint, and no HELP refresh, source push, Pages deployment, or live publication was attempted"
+  first_open_entry: E8
+  first_open_entry_summary: "Repointed 2026-12-19 (owner card: Yes, add it to PR 528) from DOCFLUSH-20260825-001, which never had a gate4_apply_authorization.json, to the run the site's documentation-progress-v1.json was derived from. The tracked run record says M4 applied the canonical HELP/META harvest and M5 found development inputs green with the website progress authority six fields stale; no publication record (gate8) exists for this run. Later full-stack driver runs (run 4, recipe book v7, 2026-12-19) applied no manual and so are not a current-run candidate."
 
 rules:
   - development closeout does not imply promotion

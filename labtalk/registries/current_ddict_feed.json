@@ -1,8 +1,8 @@
 {
   "schema": "dottalk.ddict.current.v1",
-  "observed_at_utc": "2026-12-19T09:49:41.420257Z",
-  "manifest_sha256": "7397fd7b98196ffbf8b1aa8419b7bf80651a2e828443e8ef95849a7ce0a36292",
-  "workspace": "docs/maintenance/reviews/ddict-feed-run4b-20261219",
+  "observed_at_utc": "2026-12-19T10:42:51Z",
+  "manifest_sha256": "5a292df73f365a8c480694be2d262af1af7d9275c0b53a89e8dd5b97fbbb23bd",
+  "workspace": "docs/maintenance/reviews/ddict-feed-run4b",
   "status": "READY",
   "acceptance": "CANDIDATE"
 }

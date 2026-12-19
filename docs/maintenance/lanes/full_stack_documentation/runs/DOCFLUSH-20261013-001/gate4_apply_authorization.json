@@ -1,0 +1,15 @@
+{
+  "schema": "dottalk.manualgen.gate4_apply_authorization.v1",
+  "decision": "AUTHORIZED_FOR_CANONICAL_APPLY",
+  "plan_run": "MANRUN-20261015T022545Z-48908677",
+  "plan_manifest_sha256": "AAD30FA4A505F6AF6BD0D0ACC1A31F6992FDE79441674418E5F548E40D949E04",
+  "mutation_ledger_sha256": "512931957076E0AAF00F6755B8DC489B6014E887F7BFE66FE053A6C4EC95E663",
+  "mutation_rows_authorized": 168,
+  "required_interpreter": "Python 3.12",
+  "apply_time_finalization_targets": [
+    "docs/manuals/developer/manualgen/accepted_artifacts/command_reference_artifact_v1.json",
+    "docs/manuals/developer/manualgen/accepted_artifacts/primary_reader_artifact_v1.json",
+    "docs/manuals/developer/manualgen/accepted_manifests/developer_manual_canonical_manifest_v1.json"
+  ],
+  "approved_by": "member.derald"
+}

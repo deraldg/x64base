@@ -180,6 +180,17 @@ class DiagramMatrixTests(unittest.TestCase):
         self.assertEqual(rc, 1)
         self.assertTrue(any("matches no file" in m for m in msgs), msgs)
 
+    def test_row_declared_local_only_source_is_a_note(self):
+        # SDLCPARALLEL-002 (owner 2026-12-19): untracked storyboard PNGs stay
+        # local until the Mermaid rebuild; the row says so in its notes.
+        self.write("d/a.svg", GOOD_SVG)
+        self.matrix(source_asset_path="d/a.svg;media/slide-*.svg",
+                    notes="LOCAL-ONLY-SOURCE until the Mermaid rebuild")
+        notes = []
+        rc, msgs, _ = MODULE.check(self.root, None, notes)
+        self.assertFalse(any("matches no file" in m for m in msgs), msgs)
+        self.assertTrue(any("LOCAL-ONLY-SOURCE" in n for n in notes), notes)
+
     def test_missing_site_asset_fails(self):
         self.write("d/a.svg", GOOD_SVG)
         self.matrix(site_asset_path="public/images/gone.svg")
