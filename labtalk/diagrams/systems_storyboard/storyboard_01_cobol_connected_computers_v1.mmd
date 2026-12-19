@@ -1,0 +1,40 @@
+%%{init: {"flowchart": {"wrappingWidth": 420}}}%%
+%% Systems storyboard, slide 2 of 8 (board 1): Foundations: COBOL and Connected Computers.
+%% Source: deck slide 2 (= MEDIA-STORY-001) panel titles, captions, teaching point + speaker notes.
+flowchart TB
+    T["<b>1. Foundations: COBOL and Connected Computers</b><br/><i>Business data, programming languages, and the early networked world.</i>"]:::title
+    subgraph PANELS[" "]
+        direction LR
+        subgraph A["A. Grace Hopper / COBOL"]
+            direction TB
+            A1["Business work described<br/>in English-like statements"]:::item --> A2["COBOL program<br/>IDENTIFICATION / DATA /<br/>PROCEDURE divisions"]:::item --> A3["Punch cards<br/>fed to the machine"]:::item
+            AC["COBOL helped people describe business work to computers."]:::caption
+            A3 --- AC
+        end
+        subgraph B["B. Business Data"]
+            direction TB
+            B1["Fields<br/>EMP-ID, NAME, HOURS,<br/>RATE, GROSS PAY"]:::item -->|become| B2[("Records<br/>one row per employee")]:::store -->|become| B3["Reports<br/>payroll summary, total payroll"]:::item
+            BC["Records, fields, and reports became central to computerized work."]:::caption
+            B3 --- BC
+        end
+        subgraph C["C. ARPANET"]
+            direction TB
+            C1["Source host<br/>(UCLA)"]:::item -->|packets| C2["Other ARPANET sites<br/>SRI, Utah, UCSB,<br/>Illinois, Carnegie Mellon"]:::item -->|packets| C3["Destination host<br/>(MIT)"]:::item
+            C4["Early terminal:<br/>text only, time-sharing,<br/>remote access"]:::item
+            C3 --- C4
+            CC["Networks taught computers to talk across distance."]:::caption
+            C4 --- CC
+        end
+        A ~~~ B ~~~ C
+    end
+    T --> PANELS
+    K["Teaching point: Learning how computers organize information is a foundation for understanding modern AI systems."]:::teach
+    PANELS --> K
+    classDef title fill:#1f3a5f,stroke:#1f3a5f,color:#ffffff,font-weight:bold
+    classDef item fill:#ffffff,stroke:#52616c,color:#172334
+    classDef store fill:#eef3fb,stroke:#1f3a5f,color:#172334
+    classDef caption fill:#e8f4ef,stroke:#26705a,color:#172334,font-style:italic
+    classDef teach fill:#fff4dc,stroke:#b07d12,color:#172334,font-weight:bold
+    classDef frame fill:#f4f7f8,stroke:#f4f7f8
+    class PANELS frame
+    classDef warn fill:#fde8e4,stroke:#b5432f,color:#172334

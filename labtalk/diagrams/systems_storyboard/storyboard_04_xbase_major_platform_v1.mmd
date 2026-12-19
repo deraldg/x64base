@@ -1,0 +1,45 @@
+%%{init: {"flowchart": {"wrappingWidth": 420}}}%%
+%% Systems storyboard, slide 5 of 8 (board 4): xBase as a Major Platform.
+%% Source: deck slide 5 (= MEDIA-STORY-004) panel titles, captions, teaching point + speaker notes.
+flowchart TB
+    T["<b>4. xBase as a Major Platform</b><br/><i>dBASE, Clipper, FoxPro, Visual FoxPro, and the Microsoft data pipeline.</i>"]:::title
+    subgraph PANELS[" "]
+        direction LR
+        subgraph A["A. dBASE"]
+            direction TB
+            A1["Dot prompt:<br/>USE CUSTOMERS, LIST"]:::item --> A2[("CUSTOMERS.DBF<br/>BROWSE")]:::store --> A3["Customers report<br/>with total balance"]:::item
+            AC["dBASE put practical database work within reach of many builders."]:::caption
+            A3 --- AC
+        end
+        subgraph B["B. Clipper"]
+            direction TB
+            B1["Menu: customers, orders,<br/>inventory, vendors"]:::item --> B2["Customer maintenance<br/>screen (F2 save, F3 delete)"]:::item --> B3["Sales summary report"]:::item
+            BC["Clipper turned xBase ideas into compilable production applications."]:::caption
+            B3 --- BC
+        end
+        subgraph C["C. FoxPro / Visual FoxPro"]
+            direction TB
+            C1["FoxPro text mode:<br/>USE ORDERS, BROWSE"]:::item --> C2["Visual FoxPro (Windows):<br/>form designer, table designer"]:::item --> C3["Report designer:<br/>customer statement"]:::item
+            CC["FoxPro and VFP expanded the power of the xBase world."]:::caption
+            C3 --- CC
+        end
+        subgraph D["D. Microsoft Data Pipeline"]
+            direction TB
+            D1["Access<br/>forms, queries, relationships"]:::item --> D2["Excel<br/>analyze, model, exchange data"]:::item --> D3["ODBC<br/>standard bridge between tools"]:::item --> D4[("SQL Server<br/>store, secure, serve at scale")]:::store
+            D4 -.-> D1
+            DC["Microsoft mainstreamed office-to-database pipelines that DotTalk++ intends to tap into."]:::caption
+            D4 --- DC
+        end
+        A ~~~ B ~~~ C ~~~ D
+    end
+    T --> PANELS
+    K["Teaching point: xBase was not a side road -- it was a major way working programmers built real database systems."]:::teach
+    PANELS --> K
+    classDef title fill:#1f3a5f,stroke:#1f3a5f,color:#ffffff,font-weight:bold
+    classDef item fill:#ffffff,stroke:#52616c,color:#172334
+    classDef store fill:#eef3fb,stroke:#1f3a5f,color:#172334
+    classDef caption fill:#e8f4ef,stroke:#26705a,color:#172334,font-style:italic
+    classDef teach fill:#fff4dc,stroke:#b07d12,color:#172334,font-weight:bold
+    classDef frame fill:#f4f7f8,stroke:#f4f7f8
+    class PANELS frame
+    classDef warn fill:#fde8e4,stroke:#b5432f,color:#172334

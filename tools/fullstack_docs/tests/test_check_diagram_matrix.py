@@ -180,6 +180,29 @@ class DiagramMatrixTests(unittest.TestCase):
         self.assertEqual(rc, 1)
         self.assertTrue(any("matches no file" in m for m in msgs), msgs)
 
+    def test_retired_site_only_source_is_a_note_without_site(self):
+        self.matrix(source_asset_path="site:public/images/old.jpg", source_kind="raster",
+                    review_status="retired")
+        notes = []
+        rc, msgs, _ = MODULE.check(self.root, None, notes)
+        self.assertEqual(rc, 0, msgs)
+        self.assertTrue(any("lives in the site tree" in n for n in notes), notes)
+
+    def test_retired_site_only_source_is_checked_with_site(self):
+        self.matrix(source_asset_path="site:public/images/old.jpg", source_kind="raster",
+                    review_status="retired")
+        rc, msgs, _ = self.run_check(site=True)
+        self.assertTrue(any("does not exist in the site tree" in m for m in msgs), msgs)
+        self.write("public/images/old.jpg", "x", base=self.site)
+        self.assertFalse(any("old.jpg" in m for m in self.run_check(site=True)[1]))
+
+    def test_site_only_source_on_live_row_fails(self):
+        self.write("public/images/a.svg", GOOD_SVG, base=self.site)
+        self.matrix(source_asset_path="site:public/images/a.svg")
+        rc, msgs, _ = self.run_check()
+        self.assertEqual(rc, 1)
+        self.assertTrue(any("only a retired row" in m for m in msgs), msgs)
+
     def test_row_declared_local_only_source_is_a_note(self):
         # SDLCPARALLEL-002 (owner 2026-12-19): untracked storyboard PNGs stay
         # local until the Mermaid rebuild; the row says so in its notes.

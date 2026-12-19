@@ -34,8 +34,11 @@ WHAT IT CHECKS (per row)
                 readable without letting an image-only diagram be promoted.
     source      every source_asset_path exists, has the kind's extension, and
                 an .svg is text with no embedded raster (<image> / data:image):
-                a PNG wrapped in SVG is still a PNG.
-    mermaid     a .mmd is bare Mermaid, not wrapped in a ``` markdown fence
+                a PNG wrapped in SVG is still a PNG. A RETIRED row may name a
+                source that lives only in the site tree as `site:<path>`
+                (DQ-0140: the one copy of a retired raster is the site's legacy
+                archive); it is checked with --site and is a note without it.
+    mermaid    a .mmd is bare Mermaid, not wrapped in a ``` markdown fence
                 (the Mermaid CLI renders a fence only from a .md file).
     targets     a promoted row names at least one manual target, and every
                 target is a part id of tools/manualgen/manual_assembly_manifest.yaml
@@ -104,6 +107,7 @@ RETIRED_ONLY_KINDS = {"raster": (".png", ".jpg", ".jpeg", ".gif", ".webp")}
 # the main clone (untracked). A missing source pattern is then a note, not a finding.
 LOCAL_ONLY_SOURCE = "LOCAL-ONLY-SOURCE"
 REFERENCES_ONLY = "references only"
+SITE_SOURCE_PREFIX = "site:"   # retired rows only: source kept in the x64base-site tree
 MERMAID_SOURCE_DIRS = ("labtalk/diagrams", "docs/manuals/assets/diagrams")
 SITE_PAGE_DIRS = ("content", "app", "components")
 SITE_PAGE_EXTS = (".md", ".mdx", ".tsx", ".ts", ".jsx", ".js")
@@ -355,6 +359,23 @@ def check(root: Path, site: Path | None,
             findings.append("%s: no source_asset_path" % tag)
         expanded: list[str] = []
         for s in sources:
+            if s.startswith(SITE_SOURCE_PREFIX):
+                # DQ-0140: a RETIRED row may name evidence that lives only in the
+                # site tree (its legacy archive), e.g. a raster whose original
+                # never entered this tree. Checked with --site, a note without.
+                rel = s[len(SITE_SOURCE_PREFIX):]
+                if status != "retired":
+                    findings.append("%s: source %s is in the site tree; only a retired row "
+                                    "may name a site-only source" % (tag, s))
+                elif not rel.lower().endswith(exts):
+                    findings.append("%s: source %s does not match kind %s (%s)"
+                                    % (tag, s, kind, "/".join(exts)))
+                elif site is None:
+                    notes.append("%s: retired source %s lives in the site tree; not checked "
+                                 "without --site" % (tag, s))
+                elif not (site / rel).exists():
+                    findings.append("%s: source %s does not exist in the site tree" % (tag, s))
+                continue
             if "*" in s or "?" in s:
                 hits = sorted(Path(h).relative_to(root).as_posix()
                               for h in glob.glob(str(root / s)))

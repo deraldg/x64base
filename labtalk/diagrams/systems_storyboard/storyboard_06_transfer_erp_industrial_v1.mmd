@@ -1,0 +1,44 @@
+%%{init: {"flowchart": {"wrappingWidth": 420}}}%%
+%% Systems storyboard, slide 7 of 8 (board 6): Digital Transfer, ERP, and Industrial Scale.
+%% Source: deck slide 7 (= MEDIA-STORY-006) panel titles, captions, teaching point + speaker notes.
+flowchart TB
+    T["<b>6. Digital Transfer, ERP, and Industrial Scale</b><br/><i>From document imaging to enterprise systems, transaction capture, and semiconductor process data.</i>"]:::title
+    subgraph PANELS[" "]
+        direction LR
+        subgraph A["A. TitleSCAN"]
+            direction TB
+            A1["Paper title documents<br/>(deeds)"]:::item --> A2["Scanning / imaging"]:::item --> A3["Extracted index fields:<br/>doc type, grantor, grantee,<br/>property, book, page, date"]:::item --> A4[("Database transfer:<br/>index, images,<br/>metadata, linked docs")]:::store
+            AC["Paper records became searchable digital records through scanning and database transfer."]:::caption
+            A4 --- AC
+        end
+        subgraph B["B. SAP ERP / SQL"]
+            direction TB
+            B1["ERP modules: finance,<br/>materials management,<br/>production planning,<br/>sales and distribution"]:::item --> B2[("Enterprise database<br/>(SQL)")]:::store --> B3["SQL query:<br/>open sales orders"]:::item --> B4["Reports, dashboards,<br/>workflows"]:::item
+            BC["ERP systems connected operations through shared enterprise data and SQL workflows."]:::caption
+            B4 --- BC
+        end
+        subgraph C["C. Spectra-Physics / Datalogic / PSC"]
+            direction TB
+            C1["Auto-ID capture:<br/>barcode scan of item, lot,<br/>qty, location, time"]:::item --> C2["Transaction record:<br/>receive, move, pick, ship"]:::item --> C3[("Transaction database:<br/>real-time capture, lot tracking,<br/>location history, exception<br/>alerts, audit trail")]:::store
+            CC["Auto-ID systems turned physical movement into digital transactions."]:::caption
+            C3 --- CC
+        end
+        subgraph D["D. HYNIX"]
+            direction TB
+            D1["Semiconductor fab:<br/>process and equipment data,<br/>tool monitoring, yield trend"]:::item --> D2["Wafer ID"]:::item --> D3["Process data"]:::item --> D4["Traceability"]:::item --> D5["Yield control"]:::item
+            DC["At semiconductor scale, data becomes process control, yield, and traceability."]:::caption
+            D5 --- DC
+        end
+        A ~~~ B ~~~ C ~~~ D
+    end
+    T --> PANELS
+    K["Teaching point: As systems grow, data becomes the connective tissue between documents, operations, transactions, and precision manufacturing."]:::teach
+    PANELS --> K
+    classDef title fill:#1f3a5f,stroke:#1f3a5f,color:#ffffff,font-weight:bold
+    classDef item fill:#ffffff,stroke:#52616c,color:#172334
+    classDef store fill:#eef3fb,stroke:#1f3a5f,color:#172334
+    classDef caption fill:#e8f4ef,stroke:#26705a,color:#172334,font-style:italic
+    classDef teach fill:#fff4dc,stroke:#b07d12,color:#172334,font-weight:bold
+    classDef frame fill:#f4f7f8,stroke:#f4f7f8
+    class PANELS frame
+    classDef warn fill:#fde8e4,stroke:#b5432f,color:#172334
