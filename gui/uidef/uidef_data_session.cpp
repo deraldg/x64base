@@ -10,12 +10,15 @@
 // gui/uidef/uidef_data_session.cpp -- see uidef_data_session.hpp.
 #include "uidef_data_session.hpp"
 #include "workbench_session.hpp"
+#include "xbase.hpp"
 
 #include <atomic>
 #include <memory>
 #include <optional>
 #include <thread>
 #include <type_traits>
+
+extern "C" xbase::XBaseEngine* shell_engine();
 
 // uidef_data_local.cpp's shutdown() calls the host's release. The Workbench
 // has no wx_host.cpp: its session destroys the engine on its own worker, and
@@ -80,14 +83,49 @@ public:
     void set_order_ordered() override { m_->run([&] { inner_->set_order_ordered(); }); }
     void set_filter(const std::string& e) override { m_->run([&] { inner_->set_filter(e); }); }
     void focus() override { m_->run([&] { inner_->focus(); }); }
+    // A grid read walks the table (DbTupleStream moves the area's record
+    // pointer and selects its area). In the Workbench the record pointer and
+    // the selected area are the user's session state -- SKIP, the record view
+    // and "Current" follow them -- so a page read puts both back. Measured
+    // 2026-12-19: without this, Ctrl+Right after a refill skipped from the
+    // last row read instead of the current record (Workbench --m3-smoke).
+    template <class F> auto keeping_position(F&& f) {
+        return m_->run([&] {
+            xbase::XBaseEngine* eng = shell_engine();
+            const int area = eng ? eng->currentArea() : -1;
+            xbase::DbArea* a = (eng && slot_ >= 0) ? eng->areaPtr(slot_) : nullptr;
+            const bool open = a && a->isOpen();
+            const std::uint64_t rn = open ? a->recno64() : 0;
+            const bool at_eof = open && a->eof();
+            auto out = f();
+            if (open && a->isOpen()) {
+                if (at_eof) (void)a->gotoEof();
+                else if (rn >= 1 && rn <= a->recCount64()) (void)a->gotoRec64(rn);
+            }
+            if (eng && area >= 0) eng->selectArea(area);
+            return out;
+        });
+    }
     std::vector<dottalk::TupleRow> page(std::size_t n) override {
-        return m_->run([&] { return inner_->page(n); });
+        return keeping_position([&] { return inner_->page(n); });
     }
     std::string status(std::uint64_t recno) override {
         return m_->run([&] { return inner_->status(recno); });
     }
     bool field_text(const std::string& field, std::string& value, char& type) override {
         return m_->run([&] { return inner_->field_text(field, value, type); });
+    }
+    // DQ-0134 paging, row states and the current record: the in-process
+    // cursor's own answers (stream skip, TABLE buffer overlay, engine recno),
+    // read on the worker like every other call.
+    std::vector<dottalk::TupleRow> page_from(std::size_t skip, std::size_t n) override {
+        return keeping_position([&] { return inner_->page_from(skip, n); });
+    }
+    std::vector<RowState> states(const std::vector<std::uint64_t>& records) override {
+        return m_->run([&] { return inner_->states(records); });
+    }
+    std::uint64_t current_record() override {
+        return m_->run([&] { return inner_->current_record(); });
     }
 
 private:
