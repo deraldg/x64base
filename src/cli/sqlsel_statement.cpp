@@ -1709,6 +1709,8 @@ void report_xcol_skip(QueryExecution& execution, const std::string& what,
         if (x.dirty > 0 || x.new_rows > 0)   // C3b
             line += " (" + std::to_string(x.dirty) + " changed since the copy, " +
                     std::to_string(x.new_rows) + " new row(s))";
+        if (x.blocks > 0 && static_cast<std::uint64_t>(x.dirty) * 4 > x.blocks)   // ruling C3-f
+            line += "; MERGECOL suggested";
     } else {
         line += "no skipping (" + (x.blocks > 0 ? not_used_why : x.why) + ")";
     }
@@ -7293,6 +7295,8 @@ bool execute_aggregate_term(QueryExecution& execution, const std::string& tail,
                 if (xagg.dirty > 0 || xagg.new_rows > 0)   // C3b
                     line += "; " + std::to_string(xagg.dirty) + " changed block(s) and " +
                             std::to_string(xagg.new_rows) + " new row(s) read from the table";
+                if (xagg.blocks > 0 && static_cast<std::uint64_t>(xagg.dirty) * 4 > xagg.blocks)   // ruling C3-f
+                    line += "; MERGECOL suggested";
                 line += ")";
             } else {
                 line += "not read from the column copy (" + xagg_why + ")";

@@ -696,6 +696,10 @@ bool write_delta(const std::string& path, const DeltaFile& d)
 struct Pending {
     std::uint64_t gen = 0;
     std::vector<std::uint64_t> recnos;
+    // C3b (ruling C3-c): the table as this session found it, taken just after
+    // its generation bump (so mtime is already new and is not kept).
+    bool have_start = false;
+    std::uint64_t start_reccount = 0, start_size = 0, start_finger = 0;
 };
 std::mutex& pending_mutex() { static std::mutex m; return m; }
 std::map<const xbase::DbArea*, Pending>& pending() { static std::map<const xbase::DbArea*, Pending> m; return m; }
@@ -705,10 +709,17 @@ void hook_session_start(xbase::DbArea& a, std::uint64_t gen)
     try {
         std::error_code ec;
         if (!fs::exists(sidecar_path(a), ec)) return;   // no copy: nothing to keep fresh
+        Stamps st;
+        std::string err;
+        const bool have = table_stamps(a, st, &err);
         std::lock_guard<std::mutex> lock(pending_mutex());
         Pending& p = pending()[&a];
         p.gen = gen;
         p.recnos.clear();
+        p.have_start = have;
+        p.start_reccount = st.reccount;
+        p.start_size = st.size;
+        p.start_finger = st.finger;
     } catch (...) {}
 }
 
@@ -808,14 +819,16 @@ DeltaInfo delta_info_impl(xbase::DbArea& a, std::vector<unsigned char>* dirty)
 {
     DeltaInfo di;
     if (!a.isOpen()) return di;
+    Pending open;
     {
         std::lock_guard<std::mutex> lock(pending_mutex());
         const auto it = pending().find(&a);
         if (it != pending().end()) {
             di.open_session = true;
-            std::vector<std::uint64_t> r = it->second.recnos;
-            std::sort(r.begin(), r.end());
-            di.open_rows = static_cast<std::uint64_t>(std::unique(r.begin(), r.end()) - r.begin());
+            open = it->second;
+            std::sort(open.recnos.begin(), open.recnos.end());
+            open.recnos.erase(std::unique(open.recnos.begin(), open.recnos.end()), open.recnos.end());
+            di.open_rows = static_cast<std::uint64_t>(open.recnos.size());
         }
     }
     const std::string path = delta_path(a);
@@ -829,10 +842,33 @@ DeltaInfo delta_info_impl(xbase::DbArea& a, std::vector<unsigned char>* dirty)
     di.copy_gen = h.st.gen;
     Stamps now;
     if (table_stamps(a, now, &why)) di.gen_now = now.gen;
-    if (!file) { di.why = "no closed session yet"; return di; }
     DeltaFile d;
-    if (!read_delta(path, d, why)) { di.valid = false; di.why = why; return di; }
-    if (d.copy_gen != h.st.gen || d.copy_built != h.built) { di.valid = false; di.why = "the delta belongs to an older copy"; return di; }
+    if (file) {
+        if (!read_delta(path, d, why)) { di.valid = false; di.why = why; return di; }
+        if (d.copy_gen != h.st.gen || d.copy_built != h.built) { di.valid = false; di.why = "the delta belongs to an older copy"; return di; }
+    }
+    // C3b (ruling C3-c): this process's own open session on the area may be
+    // read too: every generation before it has a closed session, it is the
+    // generation now, and it found the table as the last closed session (or
+    // the copy) left it. Its rows count as dirty for reading only.
+    if (di.open_session && open.have_start && open.gen == now.gen && now.gen > h.st.gen) {
+        bool chain = true;
+        for (std::uint64_t g = h.st.gen + 1; chain && g < open.gen; ++g)
+            chain = std::any_of(d.sessions.begin(), d.sessions.end(), [&](const DeltaSession& x) { return x.gen_after == g; });
+        std::uint64_t rc = h.st.reccount, sz = h.st.size, fp = h.st.finger;
+        if (!d.sessions.empty()) { rc = d.sessions.back().reccount; sz = d.sessions.back().size; fp = d.sessions.back().finger; }
+        di.open_usable = chain && rc == open.start_reccount && sz == open.start_size && fp == open.start_finger &&
+                         now.finger == fp && now.reccount >= h.rows;
+    }
+    if (!file) {
+        di.why = "no closed session yet";
+        if (dirty && di.open_usable) {
+            dirty->assign(h.blocks, 0);
+            for (const auto r : open.recnos)
+                if (r >= 1 && r <= h.rows) (*dirty)[static_cast<std::size_t>((r - 1) / kBlockRows)] = 1;
+        }
+        return di;
+    }
     di.sessions = static_cast<std::uint32_t>(d.sessions.size());
     std::vector<std::uint64_t> all;
     std::vector<std::uint64_t> gens;
@@ -851,6 +887,9 @@ DeltaInfo delta_info_impl(xbase::DbArea& a, std::vector<unsigned char>* dirty)
         if (blk != last_block) { ++di.dirty_blocks; last_block = blk; }
         if (dirty && blk < dirty->size()) (*dirty)[blk] = 1;
     }
+    if (dirty && di.open_usable)
+        for (const auto r : open.recnos)
+            if (r >= 1 && r <= h.rows) (*dirty)[static_cast<std::size_t>((r - 1) / kBlockRows)] = 1;
     if (now.reccount > h.rows) di.new_rows = now.reccount - h.rows;
     // Complete: every generation after the copy's has a closed session.
     std::sort(gens.begin(), gens.end());
@@ -898,7 +937,10 @@ std::string delta_line(xbase::DbArea& a)
         if (di.complete && di.stamps_match) line += ", complete";
         else line += ", incomplete (" + di.why + ")";
     }
-    if (di.open_session) line += "; open session here: " + std::to_string(di.open_rows) + " row(s)";
+    if (di.open_session) {
+        line += "; open session here: " + std::to_string(di.open_rows) + " row(s)";
+        if (di.open_usable) line += ", read here";   // C3b (ruling C3-c)
+    }
     return line;
 }
 
@@ -968,7 +1010,9 @@ bool copy_usable(xbase::DbArea& a, std::vector<unsigned char>& dirty, std::uint3
     if (st.state != State::Stale || !delta_read_enabled()) return false;
     if (st.why == "table structure changed") return false;
     const DeltaInfo di = delta_info_impl(a, &dirty);
-    if (!di.present || !di.valid || di.sessions == 0 || !di.complete || !di.stamps_match || di.open_session) {
+    const bool closed_ok = di.present && di.valid && di.sessions > 0 && di.complete && di.stamps_match && !di.open_session;
+    const bool open_ok = di.present && di.valid && di.open_session && di.open_usable;
+    if (!closed_ok && !open_ok) {
         dirty.clear();
         return false;
     }
@@ -976,7 +1020,7 @@ bool copy_usable(xbase::DbArea& a, std::vector<unsigned char>& dirty, std::uint3
     std::string err;
     if (!table_stamps(a, now, &err) || now.reccount < st.rows) { dirty.clear(); return false; }
     rows_now = now.reccount;
-    ndirty = di.dirty_blocks;
+    ndirty = static_cast<std::uint32_t>(std::count(dirty.begin(), dirty.end(), static_cast<unsigned char>(1)));
     return true;
 }
 } // namespace

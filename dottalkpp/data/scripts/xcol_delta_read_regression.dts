@@ -12,7 +12,8 @@
 * R2 appended rows (past the copy's end) are read from the table.
 * R3 SQLSEL WHERE skipping and COUNT FOR never pass over a changed block.
 * R4 a DELETE, a NULL and a date in a changed block count as on the rows.
-* R5 an open session in this process: the copy reads stale (rows only).
+* R5 this process's own open session is read too (ruling C3-c); a second
+*    writing area on the table makes it stale; after both close, the delta.
 * R6 PACK breaks the record: stale again, rows only; BUILDCOL makes it fresh.
 * ============================================================================
 
@@ -104,11 +105,24 @@ FORMULA "XDR-R4-END"
 
 FORMULA "XDR-R5-BEGIN"
 USE XDRFIX
-GO 3
+GO 17000
 REPLACE F WITH 1
+BUILDCOL STATUS
 BUILDCOL TRACE ON
 SQLSEL SELECT COUNT(*), SUM(F) FROM XDRFIX
+SET COLUMNAR OFF
+SQLSEL SELECT COUNT(*), SUM(F) FROM XDRFIX
+SET COLUMNAR AUTO
+SELECT 9
+USE XDRFIX AGAIN
+GO 1
+REPLACE F WITH 2
+SELECT 0
+SQLSEL SELECT COUNT(*), SUM(F) FROM XDRFIX
 BUILDCOL TRACE OFF
+SELECT 9
+USE
+SELECT 0
 USE
 USE XDRFIX
 BUILDCOL TRACE ON

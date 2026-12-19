@@ -364,7 +364,9 @@ SelectionResult collect_selected_recnos(xbase::DbArea& area,
                             (zm.dirty_blocks > 0 || zm.new_rows() > 0   // C3b
                                  ? " (" + std::to_string(zm.dirty_blocks) + " changed since the copy, " +
                                        std::to_string(zm.new_rows()) + " new row(s))"
-                                 : std::string())
+                                 : std::string()) +
+                            (zm.blocks > 0 && static_cast<std::uint64_t>(zm.dirty_blocks) * 4 > zm.blocks
+                                 ? "; MERGECOL suggested" : std::string())   // ruling C3-f
                       : "XCOL: no skipping (" + (!bound ? std::string("no bound predicate")
                                                  : !cli::xcol::skip_enabled() ? std::string("skipping is off")
                                                  : zwhy) + ")");

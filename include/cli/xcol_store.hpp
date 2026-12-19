@@ -128,6 +128,7 @@ struct DeltaInfo {
     bool stamps_match = false;     // the last session's size/mtime/count = now
     std::uint64_t open_rows = 0;   // rows written by this process's open session
     bool open_session = false;
+    bool open_usable = false;      // C3b (C3-c): that open session may be read too
 };
 DeltaInfo delta_info(xbase::DbArea& area);
 std::string delta_line(xbase::DbArea& area);   // empty when no delta
@@ -141,7 +142,9 @@ void delta_reset(xbase::DbArea& area);
 // no WHERE ever passes it over) and the aggregate reads its rows from the
 // table, encoded the way BUILDCOL would encode them (encode_rows). Rows past
 // the copy's end (appends) are read from the table too. An incomplete or
-// unreadable delta keeps the copy stale, exactly as before.
+// unreadable delta keeps the copy stale, exactly as before. This process's
+// own open write session on the area is read too (ruling C3-c): its rows are
+// dirty, once every earlier generation has a closed session.
 // DOTTALK_XCOL_DELTA_READ=0 turns this off (any write = stale again).
 bool delta_read_enabled();
 inline constexpr std::uint32_t kBlockRowsPublic = 8192;   // rows per copy block (kBlockRows)
