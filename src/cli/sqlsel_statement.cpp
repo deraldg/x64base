@@ -81,6 +81,8 @@
 #include "expr_tuple_glue.hpp"
 #include "xindex/attach.hpp"
 #include "xindex/index_manager.hpp"
+#include "xindex/null_key.hpp"       // index-only MIN/MAX: NULL class byte of nullable tags
+#include "cli/index_upkeep.hpp"     // index-only MIN/MAX: reopen tagless after the read
 #include "sqlsel/mode.hpp"
 #include "memo/memo_auto.hpp"          // WM-10: the area's bound memo store
 #include "memo/memostore.hpp"          // WM-10: payload kind of the current object
@@ -6749,6 +6751,246 @@ bool try_xcol_aggregate(QueryExecution& execution, const std::string& from_claus
 }
 #endif
 
+#if !defined(SQLSEL_CORE_ONLY) && DOTTALK_HAS_XINDEX
+// INDEX-ONLY MIN/MAX (2026-12-19 PT, columnar step 3 I1; owner "Accept all,
+// start I1", rulings I-a..I-e). A statement whose items are MIN / MAX /
+// COUNT of a bare (or alias.) N, F or D field that has a tag, plus COUNT(*),
+// over one table, with no WHERE, GROUP BY, HAVING, ORDER BY, LIMIT or
+// DISTINCT, is answered from the tags instead of reading every row:
+//   - one pass over the deleted flags (block reads) gives the live rows
+//     (SQLSEL never reads a deleted row; tags key deleted rows too, D1);
+//   - a tag files NULL keys first, then blank keys, then values in value
+//     order, duplicates in record order (null_key.hpp, lmdb_key.hpp), so
+//     the live NULL and blank cells are counted from the low end of the tag
+//     without reading a row;
+//   - MIN is the first live entry after them; MAX the lowest record number
+//     among the live entries of the highest key -- the row path's "first
+//     record wins" on ties -- and the answer is that record's own text.
+// Falls back to the rows (ruling I-b..I-e) unless the tag maintains itself
+// on every write and SET INDEXTXN is ON, nothing is staged, the N/F field is
+// at most 16 wide (15 digits: SQLSEL compares numbers as doubles), and the
+// chosen record's text is a plain decimal (I-c). DOTTALK_INDEX_AGG=0 is off.
+bool index_aggregate_enabled() {
+    static const bool on = [] {
+        const char* v = std::getenv("DOTTALK_INDEX_AGG");
+        return !(v && (std::string(v) == "0" || up(v) == "OFF"));
+    }();
+    return on;
+}
+
+bool try_index_aggregate(QueryExecution& execution, const std::string& from_clause,
+                         const std::string& where_text, const std::vector<AggregateItem>& items,
+                         XcolAggregate& out, QueryResult& source, std::string& why) {
+    out = XcolAggregate{};
+    if (!execution.cli) { why = "no CLI session"; return false; }
+    if (!index_aggregate_enabled()) { why = "DOTTALK_INDEX_AGG=0"; return false; }
+    if (!where_text.empty()) { why = "a WHERE clause"; return false; }
+    if (execution.parallel_workers >= 2) { why = "SET PARALLEL is on"; return false; }
+    if (!cli::Settings::indexTxnOn()) { why = "SET INDEXTXN OFF"; return false; }
+    if (from_clause.find_first_of(",()") != std::string::npos) { why = "not one table"; return false; }
+    TableRef table;
+    std::string parse_error;
+    if (!parse_table_ref(from_clause, table, parse_error)) { why = "not one table"; return false; }
+    if (execution.is_relation(table.name)) { why = "a derived table"; return false; }
+    xbase::DbArea* area = execution.resolve(table.name);
+    if (!area) { why = "table not open"; return false; }
+    table.area = area;
+    if (table_has_staged_changes(area)) { why = "this transaction has staged rows"; return false; }
+
+    xindex::IndexManager* im = nullptr;
+    std::vector<std::string> tags;
+    try {
+        im = xindex::manager_if_attached(*area);
+        if (!im || !im->isCdx() || !im->maintainsIncrementally()) { why = "no self-maintaining tag"; return false; }
+        tags = im->listTags();
+    } catch (...) { why = "no self-maintaining tag"; return false; }
+
+    std::vector<int> fields;
+    std::vector<std::string> field_tag;
+    std::vector<char> field_type;
+    std::vector<std::size_t> item_col(items.size(), 0);
+    bool any_extreme = false;
+    for (std::size_t i = 0; i < items.size(); ++i) {
+        const AggregateItem& item = items[i];
+        if (item.kind == AggregateKind::CountStar) continue;
+        const bool ok_kind = item.kind == AggregateKind::Min || item.kind == AggregateKind::Max ||
+                             item.kind == AggregateKind::Count;
+        std::string name = trim(item.source);
+        if (!ok_kind || item.distinct || item.argument_expression || item.post_expression || !is_bare_column(name)) {
+            why = "an item a tag does not answer (" + item.label + ")"; return false;
+        }
+        if (const std::size_t dot = name.find('.'); dot != std::string::npos) {
+            if (!qualifier_matches(table, name.substr(0, dot))) { why = "an item a tag does not answer (" + item.label + ")"; return false; }
+            name = name.substr(dot + 1);
+        }
+        const auto index = field_index_ci(*area, name);
+        if (!index) { why = "unknown column " + name; return false; }
+        const auto& fd = area->fields()[*index];
+        const char t = static_cast<char>(std::toupper(static_cast<unsigned char>(fd.type)));
+        if (!(t == 'N' || t == 'F' || t == 'D')) { why = "an item a tag does not answer (" + item.label + ")"; return false; }
+        if (t != 'D' && fd.length > 16) { why = "field " + fd.name + " is wider than 15 digits"; return false; }
+        std::string tag;
+        for (const auto& tg : tags) if (up(trim(tg)) == up(fd.name)) { tag = up(trim(tg)); break; }
+        if (tag.empty()) { why = "no tag on " + fd.name; return false; }
+        if (item.kind != AggregateKind::Count) any_extreme = true;
+        const int f1 = static_cast<int>(*index) + 1;
+        const auto at = std::find(fields.begin(), fields.end(), f1);
+        item_col[i] = static_cast<std::size_t>(at - fields.begin());
+        if (at == fields.end()) { fields.push_back(f1); field_tag.push_back(tag); field_type.push_back(t); }
+    }
+    if (!any_extreme) { why = "no MIN or MAX item"; return false; }
+
+    MultiJoinReadTransaction read_lease({table}, execution.context.lock_owner);
+    if (!read_lease.ready) { why = "read lease refused"; return false; }
+
+    // Live rows: one pass over the deleted flags.
+    const std::uint64_t total = static_cast<std::uint64_t>(area->recCount());
+    const std::size_t reclen = static_cast<std::size_t>(area->recLength64());
+    std::vector<bool> live(static_cast<std::size_t>(total) + 1, false);
+    std::uint64_t live_rows = 0;
+    const int64_t saved_recno = static_cast<int64_t>(area->recno());
+    const std::string saved_tag = [&] { try { return im->activeTag(); } catch (...) { return std::string(); } }();
+    bool ok = true;
+    std::vector<char> raw;
+    for (std::uint64_t first = 1; ok && first <= total; first += 8192) {
+        const std::size_t n = static_cast<std::size_t>(std::min<std::uint64_t>(8192, total - first + 1));
+        raw.clear();
+        if (area->readRecordBlock(first, n, raw) != n) { why = "could not read the deleted flags"; ok = false; break; }
+        for (std::size_t i = 0; i < n; ++i) {
+            if (!area->loadRecordRaw(first + i, raw.data() + i * reclen, reclen)) { why = "could not read the deleted flags"; ok = false; break; }
+            if (!area->isDeleted()) { live[static_cast<std::size_t>(first + i)] = true; ++live_rows; }
+        }
+    }
+    const auto is_live = [&](xindex::RecNo r) { return r >= 1 && r <= total && live[static_cast<std::size_t>(r)]; };
+
+    struct Col { std::size_t nulls = 0, blanks = 0; bool have = false; xindex::RecNo mn = 0, mx = 0; std::uint64_t steps = 0; };
+    std::vector<Col> cols(fields.size());
+    constexpr std::uint64_t kMaxSkips = 100000;   // deleted entries passed over before giving up
+    for (std::size_t k = 0; ok && k < fields.size(); ++k) {
+        Col& c = cols[k];
+        const bool carries_class = xindex::nullkey::field_keys_carry_class(*area, fields[k]);
+        const auto key_kind = [&](const xindex::Key& key) {   // 0 NULL, 1 blank, 2 value
+            std::size_t at = 0;
+            if (carries_class) {
+                if (key.empty() || key[0] == xindex::nullkey::kNullClass) return 0;
+                at = 1;
+            }
+            for (std::size_t i = at; i < key.size(); ++i) if (key[i] != ' ') return 2;
+            return 1;
+        };
+        try {
+            if (!im->setTag(field_tag[k]) || !im->activeTagMatchesField(fields[k])) { why = "tag " + field_tag[k] + " is not usable"; ok = false; break; }
+            auto cur = im->scan(xindex::Key{}, xindex::Key{});
+            if (!cur) { why = "tag " + field_tag[k] + " gave no cursor"; ok = false; break; }
+            xindex::Key key;
+            xindex::RecNo rec = 0;
+            std::uint64_t indexed = 0, skipped = 0;
+            bool have = cur->first(key, rec);
+            while (have) {                       // the NULL and blank keys, then MIN
+                ++indexed;
+                const int kind = key_kind(key);
+                if (kind == 2) {
+                    if (is_live(rec)) { c.have = true; c.mn = rec; break; }
+                    if (++skipped > kMaxSkips) { why = "too many deleted entries in tag " + field_tag[k]; ok = false; break; }
+                } else if (is_live(rec)) {
+                    if (kind == 0) ++c.nulls; else ++c.blanks;
+                }
+                have = cur->next(key, rec);
+            }
+            if (!ok) break;
+            if (c.have) {
+                xindex::Key top;
+                skipped = 0;
+                bool found = false;
+                have = cur->last(key, rec);
+                while (have && key_kind(key) == 2) {   // MAX: lowest live record of the highest live key
+                    if (found && key != top) break;
+                    if (is_live(rec)) { found = true; top = key; c.mx = rec; }
+                    else if (!found && ++skipped > kMaxSkips) { why = "too many deleted entries in tag " + field_tag[k]; ok = false; break; }
+                    have = cur->prev(key, rec);
+                }
+                if (ok && !found) { why = "tag " + field_tag[k] + " changed while it was read"; ok = false; }
+            }
+            c.steps = indexed;
+        } catch (const std::exception& ex) {
+            why = std::string("tag read failed: ") + ex.what(); ok = false;
+        } catch (...) {
+            why = "tag read failed"; ok = false;
+        }
+    }
+    // Sanity: every live row is in each tag at most once, so the counts fit.
+    for (std::size_t k = 0; ok && k < fields.size(); ++k)
+        if (cols[k].nulls + cols[k].blanks > live_rows) { why = "tag counts do not fit the table"; ok = false; }
+
+    if (ok) {
+        out.items.resize(items.size());
+        for (std::size_t i = 0; ok && i < items.size(); ++i) {
+            const AggregateItem& item = items[i];
+            if (item.kind == AggregateKind::CountStar) continue;
+            const std::size_t k = item_col[i];
+            const Col& c = cols[k];
+            XcolAggregateItem& x = out.items[i];
+            x.nulls = c.nulls;
+            x.blanks = c.blanks;
+            x.value_count = static_cast<std::size_t>(live_rows) - c.nulls - c.blanks;
+            if (item.kind == AggregateKind::Count) continue;
+            if (!c.have) { x.value_count = 0; continue; }
+            if (x.value_count == 0) { why = "tag counts do not fit the table"; ok = false; break; }
+            const xindex::RecNo rec = item.kind == AggregateKind::Min ? c.mn : c.mx;
+            if (!area->gotoRec64Raw(rec)) { why = "could not read record " + std::to_string(rec); ok = false; break; }
+            std::string text = trim(area->decodeFieldFromBuffer(fields[k]));
+            if (field_type[k] != 'D' && !is_numeric_literal(text)) {
+                why = "record " + std::to_string(rec) + " holds '" + text + "', not a plain number"; ok = false; break;
+            }
+            if (field_type[k] == 'D' && (text.size() != 8 || !std::all_of(text.begin(), text.end(),
+                                         [](char ch) { return ch >= '0' && ch <= '9'; }))) {
+                why = "record " + std::to_string(rec) + " holds a date the tag cannot order"; ok = false; break;
+            }
+            x.chosen = text;
+        }
+    }
+    // Leave the tag state as it was. Under natural order the manager holds the
+    // container open for upkeep with NO tag (SET ORDER TO 0, USE NOINDEX), and
+    // setTag cannot select "no tag", so reopen the same container tagless, as
+    // SET ORDER does on every change (STATUS would otherwise show tag=<last>).
+    try {
+        if (!saved_tag.empty()) {
+            if (up(saved_tag) != up(im->activeTag())) (void)im->setTag(saved_tag);
+        } else if (!im->activeTag().empty()) {
+            const std::string container = im->containerPath();
+            std::string reopen_err;
+            if (!im->openCdx(container, std::string(), &reopen_err))
+                (void)cli::index_upkeep::attach_for_upkeep(*area);
+        }
+    } catch (...) {}
+    try {
+        if (saved_recno >= 1) {
+            area->gotoRec64(static_cast<std::uint64_t>(saved_recno));
+            area->readCurrent();
+        }
+    } catch (...) {}
+    if (!ok) { out = XcolAggregate{}; return false; }
+
+    source = QueryResult{};
+    source.ok = true;
+    int field1 = 0;
+    for (const auto& fd : area->fields()) {
+        ++field1;
+        source.columns.push_back({fd.name, -1, fd.name, fd.type,
+                                  static_cast<int>(fd.length), static_cast<int>(fd.decimals),
+                                  area->fieldIsNullable(field1)});
+        source.columns.mut().back().source = dottalk::intern_column_source(area->filename(), fd.name);
+    }
+    out.used = true;
+    out.rows = live_rows;
+    out.blocks = static_cast<std::uint32_t>(fields.size());
+    std::string list;
+    for (const auto& t : field_tag) list += (list.empty() ? "" : ", ") + t;
+    why = list;
+    return true;
+}
+#endif
+
 bool execute_aggregate_term(QueryExecution& execution, const std::string& tail,
                             const std::string& select_list,
                             bool select_distinct,
@@ -6931,6 +7173,20 @@ bool execute_aggregate_term(QueryExecution& execution, const std::string& tail,
                 line += "not read from the column copy (" + xagg_why + ")";
             }
             diagnostic(execution, DiagnosticCode::Information) << line << "\n";
+        }
+    }
+#endif
+#if !defined(SQLSEL_CORE_ONLY) && DOTTALK_HAS_XINDEX
+    // INDEX-ONLY MIN/MAX (columnar step 3 I1): when the column copy did not
+    // answer, MIN / MAX of tagged fields come from the tags.
+    if (!xagg.used && execution.cli && group_text.empty() && having_text.empty() &&
+        order_items.empty() && limit_n < 0 && !select_distinct) {
+        std::string ix_why;
+        const bool ix_used = try_index_aggregate(execution, from_clause, where_text, items, xagg, source, ix_why);
+        if (cli::xcol::trace_enabled()) {
+            diagnostic(execution, DiagnosticCode::Information)
+                << "INDEX: SQLSEL aggregate " << (ix_used ? "read from tag(s) " : "not read from a tag (")
+                << ix_why << (ix_used ? "" : ")") << "\n";
         }
     }
 #endif
