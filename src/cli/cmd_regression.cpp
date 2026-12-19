@@ -332,6 +332,7 @@ enum class RegressionValidator {
     XcolFreshnessV1,     // 2026-12-19 every write marks the column copy stale (columnar lane C1c)
     XcolSkipV1,          // 2026-12-19 FOR scans skip blocks the zone map rules out (columnar lane C2a)
     XcolSqlselSkipV1,    // 2026-12-19 SQLSEL WHERE skips blocks the zone map rules out (columnar lane C2b-1)
+    CountOrderV1,        // 2026-12-19 COUNT counts the same records whatever the index order
     ForNullV1,           // 2026-12-19 a FOR that comes out NULL is not taken (ruling R5)
     ScanBoundEvalV1      // 2026-12-18 bound FOR leaves (columnar lane C0b), same rowset
 };
@@ -457,7 +458,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 200> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 201> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -2251,6 +2252,15 @@ constexpr std::array<RegressionSpec, 200> kRegressionSpecs{{
         false,
         RegressionValidator::XcolSqlselSkipV1,
         true    // XCOL lines, SET COLUMNAR and BUILDCOL report through cli::cmdout / SQLSEL diagnostics
+    },
+    {
+        "COUNT_ORDER",
+        "count_order_regression.dts",
+        "COUNT COUNTS THE SAME RECORDS WHATEVER THE INDEX ORDER (2026-12-19 PT, owner 'cont' on the plan to fix COUNT under an index order). COUNT FOR <field> = <literal> under an order whose tag is on that field took an 'active tag' fast path that compared the field's TEXT with the literal: COUNT FOR N = 5 under TAG N read '5.00' against '5' and printed 0 (the right answer is 55), COUNT FOR N = -10 printed 0 (56), and COUNT FOR D = DATE '2020-01-07' under TAG D printed 0 (92). It also read every record in tag order: 1M rows, cloud Linux, COUNT FOR A = 500000 under TAG A 1.31 s against 0.08 s with no order. Every tag holds one key per record (deleted rows too, ruling D1; INDEX ON has no FOR or UNIQUE), so the order cannot change which records a whole-table COUNT sees. COUNT now takes the physical walk (block reads, bound evaluator, block skipping) whatever the order; the fast path is gone, so COUNT has one meaning of '='. COUNT LIST and VERBOSE keep the order, because they print rows. DOTTALK_COUNT_ORDERED=1 restores the ordered walk. Fixture COFIX: 3,000 rows, N N(8,2), S C(10) (some blank, some with a leading space), D dates, 230 deleted, tags N, S and D. CountOrderV1 grades six blocks of nine counts: O1..O4 SET DELETED ON with no order, TAG N, TAG S and TAG D, the same nine counts each time; O5..O6 SET DELETED OFF with no order and TAG N. Negative control on the build before the change (cloud Linux 2026-12-19): O2 and O6 read 0 for N = 5 and N = -10, O4 read 0 for D = DATE. Disposable SANDBOX COFIX erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::CountOrderV1,
+        true    // COUNT reports through cli::cmdout
     },
     {
         "FOR_NULL",
@@ -8111,6 +8121,53 @@ bool require_xcol_sqlsel_lines(const std::string& transcript, const char* marker
     return ok;
 }
 
+// COUNT_ORDER (2026-12-19 PT): the count lines of each block, in order.
+bool require_count_order_lines(const std::string& transcript, const char* marker,
+                               const std::array<const char*, 9>& expected)
+{
+    const char* L = "COUNT_ORDER";
+    std::vector<std::string> all, got;
+    std::string error;
+    if (!transcript_block(transcript, std::string(marker) + "-BEGIN",
+                          std::string(marker) + "-END", all, error)) {
+        std::cout << L << ": FAIL -- " << error << "\n";
+        return false;
+    }
+    for (const auto& raw : all) {
+        const std::string l = clean_transcript_line(raw);
+        std::size_t d = 0;
+        while (d < l.size() && l[d] >= '0' && l[d] <= '9') ++d;
+        if (d > 0 && d == l.size()) got.push_back(l);
+    }
+    bool ok = got.size() == expected.size();
+    for (std::size_t i = 0; ok && i < expected.size(); ++i) ok = got[i] == expected[i];
+    if (!ok) {
+        std::cout << L << ": FAIL -- " << marker << " expected " << expected.size() << " count(s):\n";
+        for (const char* e : expected) std::cout << "  expected: " << e << "\n";
+        for (const auto& g : got) std::cout << "  actual  : " << g << "\n";
+    }
+    return ok;
+}
+
+bool validate_count_order(const std::string& transcript)
+{
+    // N = 5, N = 5.00, N = -10, D = DATE, D = CTOD, S = "Aa2", S = "Ba1",
+    // N < 5 AND S > "C", bare COUNT.
+    static constexpr std::array<const char*, 9> live{{"55", "55", "56", "92", "92", "27", "54", "486", "2770"}};
+    static constexpr std::array<const char*, 9> all{{"60", "60", "60", "100", "100", "29", "58", "527", "3000"}};
+    if (!require_count_order_lines(transcript, "COR-O1", live) ||
+        !require_count_order_lines(transcript, "COR-O2", live) ||
+        !require_count_order_lines(transcript, "COR-O3", live) ||
+        !require_count_order_lines(transcript, "COR-O4", live) ||
+        !require_count_order_lines(transcript, "COR-O5", all) ||
+        !require_count_order_lines(transcript, "COR-O6", all)) {
+        return false;
+    }
+    std::cout << "COUNT_ORDER: PASS -- 6/6 blocks: the same counts with no order and under\n"
+                 "  TAG N, TAG S and TAG D, with SET DELETED ON and OFF.\n";
+    return true;
+}
+
 bool validate_xcol_sqlsel_skip(const std::string& transcript)
 {
 #define XQS2 "XCOL: SQLSEL XQSFIX skipped 2 of 3 blocks"
@@ -12722,6 +12779,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_xcol_skip(transcript);
         case RegressionValidator::XcolSqlselSkipV1:
             return validate_xcol_sqlsel_skip(transcript);
+        case RegressionValidator::CountOrderV1:
+            return validate_count_order(transcript);
         case RegressionValidator::ForNullV1:
             return validate_for_null(transcript);
         case RegressionValidator::WriteForRefuseV1:

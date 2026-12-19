@@ -101,6 +101,7 @@
 #include <cctype>
 #include <cmath>
 #include <cstdint>
+#include <cstdlib>
 #include <iostream>
 #include <sstream>
 #include <string>
@@ -219,37 +220,6 @@ struct CountSpec {
     bool verbose{false};   // print EVERY in-scope row with its verdict, then the count
 };
 
-struct CountFastPath {
-    bool usable{false};
-    std::string field;
-    std::string literal;
-};
-
-static bool strip_matching_quotes(std::string& s){
-    s = trim(std::move(s));
-    if (s.size() >= 2) {
-        const char a = s.front();
-        const char b = s.back();
-        if ((a == '"' && b == '"') || (a == '\'' && b == '\'')) {
-            s = s.substr(1, s.size() - 2);
-            return true;
-        }
-    }
-    return false;
-}
-
-static int find_field_index_ci(const xbase::DbArea& area, const std::string& name){
-    const auto& defs = area.fields();
-    const std::string needle = upcopy(trim(name));
-
-    for (size_t i = 0; i < defs.size(); ++i) {
-        if (upcopy(defs[i].name) == needle) {
-            return static_cast<int>(i) + 1; // 1-based
-        }
-    }
-    return 0;
-}
-
 static bool expression_has_function_call(const std::string& expr){
     // Conservative guard: any parenthesized expression is allowed to pass
     // unchanged to the full predicate evaluator. This prevents COUNT from
@@ -257,98 +227,6 @@ static bool expression_has_function_call(const std::string& expr){
     // or LEFT(LNAME,1)="W" before scan_selector evaluates them.
     return expr.find('(') != std::string::npos &&
            expr.find(')') != std::string::npos;
-}
-
-static CountFastPath try_parse_simple_eq_fast_path(const CountSpec& spec){
-    CountFastPath fp;
-    if (spec.mode != CountMode::EXPR) return fp;
-
-    std::string expr = trim(spec.expr);
-    if (expr.empty()) return fp;
-
-    // Reject boolean logic for v1 fast path.
-    const std::string up = upcopy(" " + expr + " ");
-    if (up.find(" AND ") != std::string::npos ||
-        up.find(" OR ")  != std::string::npos ||
-        up.find(" NOT ") != std::string::npos) {
-        return fp;
-    }
-
-    const auto pos = expr.find('=');
-    if (pos == std::string::npos) return fp;
-
-    // Reject <=, >=, ==, != in v1.
-    if ((pos > 0 && (expr[pos - 1] == '<' || expr[pos - 1] == '>' || expr[pos - 1] == '!' || expr[pos - 1] == '=')) ||
-        (pos + 1 < expr.size() && expr[pos + 1] == '=')) {
-        return fp;
-    }
-
-    std::string lhs = trim(expr.substr(0, pos));
-    std::string rhs = trim(expr.substr(pos + 1));
-    if (lhs.empty() || rhs.empty()) return fp;
-
-    // Fast path is only for simple FIELD = literal comparisons.
-    // Function predicates must remain on the full evaluator path.
-    if (expression_has_function_call(lhs) || expression_has_function_call(rhs)) {
-        return fp;
-    }
-
-    strip_matching_quotes(rhs);
-
-    fp.usable  = true;
-    fp.field   = upcopy(lhs);
-    fp.literal = rhs;
-    return fp;
-}
-
-static bool active_tag_matches_field(xbase::DbArea& area, const CountFastPath& fp){
-    if (!fp.usable) return false;
-    if (!orderstate::hasOrder(area)) return false;
-
-    const std::string tag = upcopy(trim(orderstate::activeTag(area)));
-    if (tag.empty() || tag == "(NONE)") return false;
-
-    return tag == fp.field;
-}
-
-static uint64_t do_count_fast_eq_active_tag(xbase::DbArea& area,
-                                            const CountFastPath& fp)
-{
-    uint64_t matched = 0;
-    std::vector<uint64_t> recnos;
-    cli::OrderIterSpec spec{};
-    std::string err;
-
-    if (!cli::order_collect_recnos_asc(area, recnos, &spec, &err) || recnos.empty()) {
-        return 0;
-    }
-
-    const int field_idx = find_field_index_ci(area, fp.field);
-    if (field_idx <= 0) {
-        return 0;
-    }
-
-    const bool case_on = predx::get_case_sensitive();
-
-    for (uint64_t rn : recnos) {
-        if (!area.gotoRec((int32_t)rn)) continue;
-        if (!area.readCurrent()) continue;
-
-        // Keep fast path logically consistent with COUNT selection semantics.
-        // AIF-123: this fast path is only taken when the spec carries no
-        // deleted clause (see usable_fast_path, which refuses ONLY_DELETED and
-        // ONLY_NOT_DELETED), so SessionDefault is the whole of the policy here
-        // and is stated rather than defaulted into silently.
-        if (!filter::visible(&area, nullptr,
-                             filter::DeletedPolicy::SessionDefault)) continue;
-
-        const std::string val = trim(area.get(field_idx));
-        const auto match = dottalk::expr::compare_text_values(val, fp.literal);
-        if (dottalk::expr::text_match_is_true(match, case_on)) {
-            ++matched;
-        }
-    }
-    return matched;
 }
 
 // LIST / VERBOSE ARE ACCEPTED ONLY AS THE LEADING TOKEN, and that is a
@@ -418,12 +296,29 @@ static inline bool count_requires_scan(const CountSpec& spec, bool has_persisten
     return false;
 }
 
+static bool count_ordered_forced()
+{
+    static const bool forced = [] {
+        const char* v = std::getenv("DOTTALK_COUNT_ORDERED");
+        return v && v[0] == '1';
+    }();
+    return forced;
+}
+
 static cli::scan::SelectionSpec to_selection_spec(const CountSpec& spec)
 {
     cli::scan::SelectionSpec ss{};
     ss.scan_mode = cli::scan::ScanMode::All;
     ss.next_n = 0;
-    ss.ordered_snapshot = true;
+    // COUNT UNDER AN INDEX ORDER (2026-12-19 PT, owner "cont"). Every tag holds
+    // one key per record (deleted rows too, ruling D1; INDEX ON has no FOR or
+    // UNIQUE), so the order cannot change WHICH records a whole-table COUNT
+    // sees, only the order it would see them in. The count therefore takes the
+    // physical walk (block reads, bound evaluator, block skipping) whatever the
+    // order. Measured 1M rows, cloud Linux: COUNT FOR A < 1000 under TAG A
+    // 0.59 -> 0.07 s. LIST and VERBOSE print rows, so they keep the order.
+    // DOTTALK_COUNT_ORDERED=1 restores the ordered walk for every COUNT.
+    ss.ordered_snapshot = spec.list || spec.verbose || count_ordered_forced();
 
     switch (spec.mode) {
         case CountMode::ONLY_DELETED:
@@ -597,7 +492,7 @@ void cmd_COUNT(xbase::DbArea& area, std::istringstream& args)
     const bool hides_deleted = cli::Settings::instance().deleted_on.load();
 
     // BOTH FAST PATHS ARE SKIPPED WHEN ROWS ARE ASKED FOR, and that is not an
-    // oversight to optimize away later. `recCount()` and the active-tag counter
+    // oversight to optimize away later. `recCount()` and the delete-flag counter
     // return a NUMBER and never materialize which records it came from, so
     // there is nothing to print. Reporting rows from one path and the count
     // from another is how the two-implementations defect this change removes
@@ -610,7 +505,7 @@ void cmd_COUNT(xbase::DbArea& area, std::istringstream& args)
         // logical rowset really is every physical record.
         result = static_cast<uint64_t>(area.recCount());
     } else if (!wants_rows && spec.mode == CountMode::ALLRECS && !has_persistent_filter &&
-               hides_deleted && orderstate::isNaturalOrder(area)) {
+               hides_deleted && (orderstate::isNaturalOrder(area) || !count_ordered_forced())) {
         // Comparison-readiness round 3 (2026-12-15 PT): a plain COUNT under
         // SET DELETED ON needs only each record's delete flag. The selector
         // path positioned and fully decoded every row (SF1 lineitem after
@@ -624,11 +519,12 @@ void cmd_COUNT(xbase::DbArea& area, std::istringstream& args)
             if (!rows.deleted()) ++result;
         }
     } else {
-        // Keep COUNT's local optimization.
-        const CountFastPath fp = try_parse_simple_eq_fast_path(spec);
-        if (!wants_rows && active_tag_matches_field(area, fp)) {
-            result = do_count_fast_eq_active_tag(area, fp);
-        } else {
+        // 2026-12-19 PT: the active-tag "fast path" that stood here is gone.
+        // It compared the field's TEXT with the literal (COUNT FOR N = 5 under
+        // TAG N read "5.00" against "5" and counted 0; D = DATE '..' under TAG D
+        // counted 0), and it read every record in tag order, 17x slower than
+        // this selector on 1M rows. One selection path, one meaning of `=`.
+        {
             const cli::scan::SelectionSpec sel_spec = to_selection_spec(spec);
             const cli::scan::SelectionResult sel = cli::scan::collect_selected_recnos(area, sel_spec);
 
