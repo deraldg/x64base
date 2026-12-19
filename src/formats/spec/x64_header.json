@@ -25,7 +25,8 @@
         {"name": "autoq_next",        "offset": 24, "kind": "u64", "doc": "Sequence slot; reserved, not wired."},
         {"name": "table_flags",       "offset": 32, "kind": "u32", "doc": "x64 table capability flags (DBF64_FLAG_*)."},
         {"name": "null_bitmap_bytes", "offset": 36, "kind": "u32", "doc": "Width of the trailing NULL bitmap in each record (AIF-169 P1)."},
-        {"name": "reserved",          "offset": 40, "kind": "u64", "count": 3, "doc": "Reserved, written as zero."}
+        {"name": "write_generation",  "offset": 40, "kind": "u64", "doc": "Columnar C1a (CS-d): +1 once per session that writes row bytes and once per whole-file rewrite; 0 on older tables."},
+        {"name": "reserved",          "offset": 48, "kind": "u64", "count": 2, "doc": "Reserved, written as zero."}
       ]
     },
     {

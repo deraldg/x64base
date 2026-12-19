@@ -324,6 +324,12 @@ public:
     bool bulkAppendCommitRow(bool deleted = false);
     bool bulkAppendEnd();
     bool bulkAppendActive() const noexcept { return _bulk_active; }
+    // Columnar C1a (CS-d, owner approved 2026-12-18 PT): the x64 table's write
+    // generation, LargeHeaderExtension::write_generation, read from disk now.
+    // 0 for a classic/VFP table, a table that was never written since the
+    // field existed, or when the header cannot be read. A session that writes
+    // row bytes adds 1 once, at its first write; reads never move it.
+    std::uint64_t writeGeneration();
     bool deleteCurrent();
     // AIF-178 F-1. The inverse of deleteCurrent: clear the delete flag of the
     // CURRENT record and write it through writeCurrent(), the engine's record
@@ -991,6 +997,9 @@ private:
     std::vector<char> makeBlankRecord_() const;
     std::streamoff    findAppendPos_();
     void              patchRecordCount_();
+    // C1a: add 1 to the on-disk write generation, once per open (x64 only).
+    void              bumpWriteGeneration_();
+    bool              _gen_bumped{false};
     bool              bulkAppendFlushChunk_();
     bool              _bulk_active{false};
     std::streamoff    _bulk_pos{0};

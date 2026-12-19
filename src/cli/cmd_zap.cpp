@@ -372,6 +372,8 @@ void cmd_ZAP(xbase::DbArea& A, std::istringstream& in) {
 
     set_dbf_last_updated_and_reccount(headerBlock, 0);
     set_x64_ext_record_count(headerBlock, 0);
+    // Columnar C1a: the zapped table reads as changed (xbase_64.hpp).
+    xbase::bump_write_generation_in_header(headerBlock.data(), headerBlock.size());
 
     std::ofstream out(tmpPath, std::ios::binary | std::ios::trunc);
     if (!out) {

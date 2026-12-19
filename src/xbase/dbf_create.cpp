@@ -590,9 +590,9 @@ bool serialize_x64_dbf(std::ostream& out,
         ext.table_flags |= xbase::DBF64_FLAG_HAS_NULL_BITMAP;
     }
     ext.null_bitmap_bytes = static_cast<std::uint32_t>(nullBitmapBytes);
+    ext.write_generation = 0;
     ext.reserved[0]    = 0;
     ext.reserved[1]    = 0;
-    ext.reserved[2]    = 0;
 
     if (!xbase::disk::write(out, ext)) {
         err = "could not write X64 extension";

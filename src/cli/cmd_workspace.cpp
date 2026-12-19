@@ -4809,7 +4809,18 @@ static bool writeback_to_disk(const std::string& name,
     std::uint64_t bytes = 0;
     bool anyFail = false;
 
-    for (const auto& p : pending) {
+    for (auto& p : pending) {
+        // Columnar C1a: a written-back x64 table reads as changed, so a column
+        // copy beside it goes stale (xbase_64.hpp). Done on the bytes before
+        // they land, so the read-back oracle below still compares like for like.
+        {
+            std::string ext = p.dst.extension().string();
+            for (auto& ch : ext) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+            if (ext == ".dbf") {
+                xbase::bump_write_generation_in_header(
+                    reinterpret_cast<unsigned char*>(p.bytes.data()), p.bytes.size());
+            }
+        }
         {
             std::ofstream out(p.dst, std::ios::binary | std::ios::trunc);
             if (!out) {

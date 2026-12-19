@@ -25,6 +25,7 @@
 #include "xbase_vfp.hpp"
 #include "dottalk/build_vectors.hpp"   // AIF-044 x64 name-policy vectors
 
+#include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <fstream>
@@ -101,7 +102,15 @@ struct LargeHeaderExtension {
     uint32_t null_bitmap_bytes; // width of the trailing NULL bitmap (AIF-169 P1);
                                 // was `reserved32`, always written as 0, and
                                 // must be 0 unless DBF64_FLAG_HAS_NULL_BITMAP
-    uint64_t reserved[3];      // reserved, future use
+    uint64_t write_generation; // columnar C1a (CS-d, 2026-12-18 PT): +1 once
+                               // per session that writes row bytes (first
+                               // write), and once per whole-file rewrite
+                               // (PACK, ZAP, ...). Was reserved[0], always 0,
+                               // so older tables read as generation 0 and
+                               // older exes leave it alone. A column copy
+                               // (.xcol) built at generation G is stale once
+                               // this differs from G.
+    uint64_t reserved[2];      // reserved, future use
 };
 #pragma pack(pop)
 
@@ -906,5 +915,44 @@ inline void readFields(DbArea& area,
 }
 
 } // namespace x64_loader
+
+
+// -----------------------------------------------------------------------------
+// WRITE GENERATION (columnar C1a, CS-d; owner approved 2026-12-18 PT)
+// -----------------------------------------------------------------------------
+// DbArea moves LargeHeaderExtension::write_generation once per writing session
+// (DbArea::bumpWriteGeneration_, dbf_file.cpp). Whole-file rewriters (PACK,
+// ZAP, WORKSPACE WRITEBACK) build the new file from a copy of the old header,
+// which carries the old number; they call one of these so the rewritten table
+// reads as changed. Both do nothing for a classic/VFP header.
+
+// The header block in memory, before it is written.
+inline void bump_write_generation_in_header(unsigned char* hdr, std::size_t n) noexcept {
+    const std::size_t off = sizeof(VfpHeader) + offsetof(LargeHeaderExtension, write_generation);
+    if (hdr == nullptr || n < off + 8 || hdr[0] != DBF_VERSION_64) return;
+    le::store_u64(hdr + off, le::load_u64(hdr + off) + 1);
+}
+
+// A table file on disk, after it was swapped into place. False only when the
+// file is x64 and could not be read or written.
+inline bool bump_write_generation_in_file(const std::string& path) {
+    std::fstream f(path, std::ios::in | std::ios::out | std::ios::binary);
+    if (!f) return false;
+    unsigned char v = 0;
+    f.read(reinterpret_cast<char*>(&v), 1);
+    if (!f) return false;
+    if (v != DBF_VERSION_64) return true;
+    const std::streamoff off = static_cast<std::streamoff>(
+        sizeof(VfpHeader) + offsetof(LargeHeaderExtension, write_generation));
+    unsigned char b[8] = {};
+    f.seekg(off, std::ios::beg);
+    f.read(reinterpret_cast<char*>(b), sizeof(b));
+    if (!f) return false;
+    le::store_u64(b, le::load_u64(b) + 1);
+    f.seekp(off, std::ios::beg);
+    f.write(reinterpret_cast<const char*>(b), sizeof(b));
+    f.flush();
+    return static_cast<bool>(f);
+}
 
 } // namespace xbase

@@ -831,6 +831,8 @@ static bool pack_x64_memo_table(const fs::path& origPath,
 
     set_dbf_last_updated_and_reccount(headerBlock, kept_out);
     set_x64_ext_record_count(headerBlock, static_cast<std::uint64_t>(kept_out));
+    // Columnar C1a: the packed table reads as changed (xbase_64.hpp).
+    xbase::bump_write_generation_in_header(headerBlock.data(), headerBlock.size());
 
     out.seekp(0, std::ios::beg);
     out.write(reinterpret_cast<const char*>(headerBlock.data()),
@@ -1173,6 +1175,8 @@ void cmd_PACK(xbase::DbArea& A, std::istringstream& in)
 
         set_dbf_last_updated_and_reccount(headerBlock, kept);
         set_x64_ext_record_count(headerBlock, static_cast<std::uint64_t>(kept)); // x64 non-memo fix
+        // Columnar C1a: the packed table reads as changed (xbase_64.hpp).
+        xbase::bump_write_generation_in_header(headerBlock.data(), headerBlock.size());
 
         out.seekp(0, std::ios::beg);
         out.write(reinterpret_cast<const char*>(headerBlock.data()), headerLen);
