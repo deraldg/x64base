@@ -54,6 +54,7 @@ current task needs their additional depth.
 14. `../../docs/ai-friendly/AI_ASSIMILATION_BOOK_V1.md`
 15. `../docs/co-development/recursive_coproject_model_v1.md`
 16. `../registries/ai_portal.yaml`
+17. `../../docs/maintenance/AI_CONTEXT_COOKIE_V1.md` -- owner-side context cookie for web-only AIs (`generate_ai_cookie.py`, x64 table SYSAICOOKIE)
 
 ## Onboarding Assessments
 
