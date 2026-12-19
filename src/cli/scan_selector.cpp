@@ -360,7 +360,11 @@ SelectionResult collect_selected_recnos(xbase::DbArea& area,
         }
         if (cli::xcol::report_line(zones)) {
             cli::cmdout::print_line(
-                zones ? "XCOL: skipped " + std::to_string(skipped) + " of " + std::to_string(zm.blocks) + " blocks"
+                zones ? "XCOL: skipped " + std::to_string(skipped) + " of " + std::to_string(zm.blocks) + " blocks" +
+                            (zm.dirty_blocks > 0 || zm.new_rows() > 0   // C3b
+                                 ? " (" + std::to_string(zm.dirty_blocks) + " changed since the copy, " +
+                                       std::to_string(zm.new_rows()) + " new row(s))"
+                                 : std::string())
                       : "XCOL: no skipping (" + (!bound ? std::string("no bound predicate")
                                                  : !cli::xcol::skip_enabled() ? std::string("skipping is off")
                                                  : zwhy) + ")");

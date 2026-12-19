@@ -110,8 +110,8 @@ std::string status_line(xbase::DbArea& area);
 // installs them at start-up unless DOTTALK_XCOL_DELTA=0) records, when the
 // table closes, the record numbers it wrote in place (appends need none:
 // rows past the copy's end are new). A session that never closes leaves no
-// record, so the generation chain breaks and the copy stays stale. C3a only
-// records and reports; reads still treat any write as stale (C3b reads it).
+// record, so the generation chain breaks and the copy stays stale. C3a
+// records and reports; C3b reads it (copy_usable / delta_read_enabled).
 std::string delta_path(const xbase::DbArea& area);
 bool delta_enabled();
 
@@ -134,6 +134,19 @@ std::string delta_line(xbase::DbArea& area);   // empty when no delta
 // BUILDCOL and DROPCOL start the delta over (the copy now holds every row).
 void delta_reset(xbase::DbArea& area);
 
+// Columnar C3b (2026-12-19 PT, C3 plan accepted): a STALE copy is still read
+// when its delta is complete and its stamps match the table now (the same
+// test that makes delta_line say "complete"). The blocks holding a changed
+// row are DIRTY: the zone map marks every cell of a dirty block unusable (so
+// no WHERE ever passes it over) and the aggregate reads its rows from the
+// table, encoded the way BUILDCOL would encode them (encode_rows). Rows past
+// the copy's end (appends) are read from the table too. An incomplete or
+// unreadable delta keeps the copy stale, exactly as before.
+// DOTTALK_XCOL_DELTA_READ=0 turns this off (any write = stale again).
+bool delta_read_enabled();
+inline constexpr std::uint32_t kBlockRowsPublic = 8192;   // rows per copy block (kBlockRows)
+
+
 // ---- C2a: reading the zones (block skipping) -------------------------------
 // One column block as a number range: usable only when EVERY row of the block
 // has a value (no NULL, no blank/unparsed) and the type has a number form the
@@ -149,6 +162,14 @@ struct ZoneMap {
     std::vector<std::uint64_t> first;        // per block: first record
     std::vector<std::uint32_t> rows;         // per block: row count
     std::vector<ZoneRange> cells;            // blocks x columns, row-major
+    // C3b: per block, 1 = holds a row changed since the copy was built (every
+    // cell unusable). rows_now = the table's record count now; rows past the
+    // last block are new (read from the table). Both 0/empty for a fresh copy.
+    std::vector<unsigned char> dirty;
+    std::uint32_t dirty_blocks = 0;
+    std::uint64_t rows_now = 0;
+    std::uint64_t copy_rows = 0;
+    std::uint64_t new_rows() const { return rows_now > copy_rows ? rows_now - copy_rows : 0; }
     const ZoneRange* cell(std::uint32_t block, int field1_no) const;
 };
 
@@ -222,5 +243,13 @@ private:
     std::vector<std::uint32_t> vb_;
     std::vector<Block> blocks_;
 };
+
+// The rows [first, first + rows) of the table, encoded as a copy block would
+// hold them (same status bytes and values as BUILDCOL writes), for the
+// requested fields (1-based). Moves the area's record buffer; the caller
+// puts its cursor back. False, with why, on a read error or a field with no
+// column form.
+bool encode_rows(xbase::DbArea& area, const std::vector<int>& field1s,
+                 std::uint64_t first, std::uint32_t rows, BlockValues& out, std::string* why);
 
 } // namespace cli::xcol
