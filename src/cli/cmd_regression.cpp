@@ -3476,7 +3476,7 @@ bool validate_count_list_verbose(const std::string& transcript)
         // T3: THE DISCRIMINATOR -- the filtered scope.
         "scanned 3, matched 2",
         // T4: the reserved verb answers, and points at the command that replaced it.
-        "SQL: reserved verb -- it no longer scans records.",
+        "SQL: reserved umbrella name -- it no longer scans records.",
         "COUNT VERBOSE FOR <expr>"
     }};
     if (!require_transcript_fragments(transcript, "COUNT LIST/VERBOSE", required)) {
