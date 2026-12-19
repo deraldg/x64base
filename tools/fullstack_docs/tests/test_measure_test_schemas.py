@@ -156,6 +156,41 @@ class EngineDetail(unittest.TestCase):
             self.assertNotIn("cross_check", got)
             self.assertEqual(e.differences, [])
 
+    def test_engine_detail_keeps_stored_display_and_rules_only(self):
+        with tempfile.TemporaryDirectory() as d:
+            data = Path(d)
+            num_dbf(data / "dbf" / "N.dbf")
+            derived = {"caption": {"value": "ID", "prov": "default:name"},
+                       "format": {"value": "", "prov": "none"},
+                       "hidden": {"value": False, "prov": "default:shown"},
+                       "help": {"value": "", "prov": "none"}}
+            stored = {"caption": {"value": "Amount", "prov": "domain:MONEY", "msgid": "AmtCap"},
+                      "format": {"value": "999.99", "prov": "stored"},
+                      "hidden": {"value": False, "prov": "default:shown"},
+                      "help": {"value": "In dollars", "prov": "stored"}, "domain": "MONEY"}
+            rules = {"source": "schemas (SYSRULE/SYSRULEBIND)",
+                     "bindings": [{"field": "AMT", "rule": "POS", "unique": False}],
+                     "definitions": [{"name": "POS", "defined_in": "schemas", "descr": "", "required": True,
+                                      "min": "0"}]}
+            e = self.engine(data, [{"name": "N", "records": 1,
+                                    "fields": [dict({"name": "ID", "type": "C", "length": 8, "decimals": 0}, **derived),
+                                               dict({"name": "AMT", "type": "N", "length": 8, "decimals": 2}, **stored)],
+                                    "rules": rules}])
+            got = e.detail(data / "dbf" / "N.dbf")
+            self.assertEqual(got["display"], {"AMT": {"caption": "Amount", "msgid": "AmtCap", "format": "999.99",
+                                                      "help": "In dollars", "domain": "MONEY",
+                                                      "prov": {"caption": "domain:MONEY", "format": "stored",
+                                                               "help": "stored"}}})
+            self.assertEqual(got["rules"], rules)
+            plain = self.engine(data, [{"name": "N", "records": 1,
+                                        "fields": [dict({"name": "ID", "type": "C", "length": 8, "decimals": 0},
+                                                        **derived),
+                                                   {"name": "AMT", "type": "N", "length": 8, "decimals": 2}],
+                                        "rules": {"source": "none", "bindings": [], "definitions": []}}])
+            got = plain.detail(data / "dbf" / "N.dbf")
+            self.assertNotIn("display", got)
+            self.assertNotIn("rules", got)
+
     def test_a_disagreement_is_recorded_not_hidden(self):
         with tempfile.TemporaryDirectory() as d:
             data = Path(d)

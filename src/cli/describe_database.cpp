@@ -242,6 +242,7 @@ ordered_json rule_block(const xbase::DbArea& a, const fs::path& root)
     if (chain.empty()) {
         r["source"] = "none";
         r["bindings"] = std::move(bindings);
+        r["definitions"] = ordered_json::array();
         return r;
     }
     const auto db = rules::load_database(chain.front());
@@ -249,11 +250,54 @@ ordered_json rule_block(const xbase::DbArea& a, const fs::path& root)
     else r["source"] = where(root, fs::path(chain.front()), "SCHEMAS") +
                        (db->kind == rules::SourceKind::Catalog ? " (SYSRULE/SYSRULEBIND)" : " (text rules)");
     const auto t = db->bindings.find(rules::table_name_for_area(a));
+    // The definition of each bound rule (M3b, DQ-0093): the Workbench shows
+    // what a rule asks for, not only its name. Found up the schemas chain the
+    // way rules::resolve_field finds it (nearest database first).
+    ordered_json defs = ordered_json::array();
+    std::vector<std::string> named;
     if (t != db->bindings.end()) {
-        for (const auto& [field, b] : t->second)
-            bindings.push_back(ordered_json{{"field", field}, {"rule", b.rule}, {"unique", b.unique}});
+        for (const auto& [field, b] : t->second) {
+            ordered_json o{{"field", field}, {"rule", b.rule}, {"unique", b.unique}};
+            if (b.ov.any()) {
+                ordered_json ov;
+                if (b.ov.required) ov["required"] = *b.ov.required;
+                if (b.ov.min_value) ov["min"] = *b.ov.min_value;
+                if (b.ov.max_value) ov["max"] = *b.ov.max_value;
+                if (b.ov.enum_csv) ov["enum"] = *b.ov.enum_csv;
+                if (b.ov.pattern) ov["pattern"] = *b.ov.pattern;
+                if (b.ov.message) ov["message"] = *b.ov.message;
+                o["overrides"] = std::move(ov);
+            }
+            bindings.push_back(std::move(o));
+            if (!b.rule.empty() && std::find(named.begin(), named.end(), b.rule) == named.end())
+                named.push_back(b.rule);
+        }
+    }
+    std::sort(named.begin(), named.end());
+    for (const auto& name : named) {
+        ordered_json d{{"name", name}};
+        bool found = false;
+        for (const auto& dir : chain) {
+            const auto ddb = (dir == chain.front()) ? db : rules::load_database(dir);
+            const auto it = ddb->rules.find(name);
+            if (it == ddb->rules.end()) continue;
+            const auto& c = it->second.c;
+            d["defined_in"] = where(root, fs::path(dir), "SCHEMAS");
+            d["descr"] = it->second.descr;
+            d["required"] = c.required;
+            if (c.min_value) d["min"] = *c.min_value;
+            if (c.max_value) d["max"] = *c.max_value;
+            if (!c.enum_values.empty()) d["enum"] = c.enum_values;
+            if (c.pattern) d["pattern"] = *c.pattern;
+            if (!c.message.empty()) d["message"] = c.message;
+            found = true;
+            break;
+        }
+        if (!found) d["defined_in"] = "";   // bound but defined nowhere: enforces nothing
+        defs.push_back(std::move(d));
     }
     r["bindings"] = std::move(bindings);
+    r["definitions"] = std::move(defs);
     return r;
 }
 

@@ -67,7 +67,15 @@ void build_snapshot(const fs::path& dir) {
            {"AT7", "FLD_A1_2", "ordinal", "2", "EV1"}, {"AT8", "FLD_A1_2", "type", "C", "EV1"},
            {"AT9", "FLD_A1_2", "width", "30", "EV1"},
            {"AT10", "TAG_A1", "on", "SID", "EV1"}, {"AT11", "TAG_A1", "unique", "T", "EV1"},
-           {"AT12", "TAG_A1", "container", "STUDENTS.cdx", "EV1"}, {"AT13", "TAG_A1", "format", "CDX", "EV1"}});
+           {"AT12", "TAG_A1", "container", "STUDENTS.cdx", "EV1"}, {"AT13", "TAG_A1", "format", "CDX", "EV1"},
+           // M3b: stored display on NAME, a bound rule on SID.
+           {"AT14", "FLD_A1_2", "display_caption", "Student name", "EV1"},
+           {"AT15", "FLD_A1_2", "display_help", "Last, first", "EV1"},
+           {"AT16", "FLD_A1_2", "display_prov", R"({"caption":"stored","help":"domain:NAMES"})", "EV1"},
+           {"AT17", "FLD_A1_1", "rule", "POSITIVE_ID", "EV1"}, {"AT18", "FLD_A1_1", "rule_unique", "F", "EV1"},
+           {"AT19", "FLD_A1_1", "rule_definition", R"({"defined_in":"schemas","min":"1","required":true})", "EV1"},
+           {"AT20", "FLD_A1_1", "rule_overrides", R"({"max":"999"})", "EV1"},
+           {"AT21", "TAB_A1", "rules_source", "schemas (SYSRULE/SYSRULEBIND)", "EV1"}});
     table(dir, "DATA_DICTIONARY_RELATION_EDGES",
           {{"RELATION_EDGE_ID", 24}, {"RELATION_FROM_OBJECT_ID", 24}, {"RELATION_TO_OBJECT_ID", 24},
            {"RELATION_EDGE_TYPE", 20}, {"EVIDENCE_RECORD_ID", 24}},
@@ -121,6 +129,14 @@ int main(int argc, char** argv) {
         require(a1.fields[0].name == "SID" && a1.fields[0].type == "N" && a1.fields[0].width == "6",
                 "fields in ordinal order with type and width");
         require(a1.rows == "12" && a1.profile == "ENGINE", "table attributes and profile");
+        require(a1.fields[1].has_display() && a1.fields[1].caption == "Student name" &&
+                    a1.fields[1].help == "Last, first" && a1.fields[1].display_source == "domain:NAMES, stored",
+                "stored display: got " + a1.fields[1].caption + " / " + a1.fields[1].display_source);
+        require(!a1.fields[0].has_display() && !a1.fields[1].has_rule(), "nothing stored = nothing shown");
+        require(a1.fields[0].rule == "POSITIVE_ID" && a1.fields[0].rule_defined_in == "schemas" &&
+                    a1.fields[0].rule_constraint == "required; at least 1; overridden: at most 999",
+                "bound rule: got " + a1.fields[0].rule_constraint + " / " + a1.fields[0].rule_defined_in);
+        require(a1.rules_source == "schemas (SYSRULE/SYSRULEBIND)", "rules source");
         require(a1.tags.size() == 1 && a1.tags[0].on == "SID" && a1.tags[0].unique == "T" && a1.tags[0].format == "CDX",
                 "index tag");
         require(a1.relations.size() == 1 && a1.relations[0].table == "ENROLL" &&

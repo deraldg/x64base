@@ -24,12 +24,23 @@ struct MetadataSource {
 };
 std::vector<MetadataSource> metadata_sources(const std::filesystem::path& data_root);
 
-struct MetaField { std::string ordinal, name, type, width, decimals; };
+struct MetaField {
+    std::string ordinal, name, type, width, decimals;
+    // M3b (DQ-0093): what the field's database STORES for its display
+    // (SYSDISPFLD / SYSDISPDOM, through DESCRIBE DATABASE), and the rule bound
+    // to it (SYSRULE / SYSRULEBIND or text rules). Empty = nothing stored.
+    std::string caption, msgid, format, hidden, help, domain, display_source;
+    std::string rule, rule_unique, rule_constraint, rule_defined_in;
+    bool has_display() const { return !(caption.empty() && msgid.empty() && format.empty() && hidden.empty() &&
+                                        help.empty() && domain.empty()); }
+    bool has_rule() const { return !rule.empty() || !rule_constraint.empty() || rule_unique == "T"; }
+};
 struct MetaTag { std::string name, on, unique, container, format; };
 struct MetaRelation { std::string direction, table, family; };
 struct MetaEvidence { std::string kind, confidence, source, detail; };
 struct MetaTable {
     std::string id, name, family, profile, kind, rows, flavor, primary_key, where, run;
+    std::string rules_source;   // where the rule bindings came from (M3b)
     std::size_t family_index{};
     std::vector<MetaField> fields;
     std::vector<MetaTag> tags;

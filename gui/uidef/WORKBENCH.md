@@ -187,10 +187,19 @@ reads through the same catalog reader as `DDICT FROM <folder>`, so the two agree
 - **Fields**, **Indexes**, **Relations** (both directions) and **Provenance**
   (measured rows, detail source, the harvest run and its evidence) describe
   the selected table. No master-data rows are read.
+- **Display** (M3b) lists what the table's database stores for each field's
+  display (caption, message key, format, hidden, help, domain) and where each
+  came from (`stored` or `domain:<name>`); **Rules** lists the rule bound to
+  each field, what it asks for (required, range, list, pattern, message,
+  overrides) and the schemas folder that defines it. Both are what DESCRIBE
+  DATABASE reported on the snapshot's date, not the live catalogs, so a page
+  always matches its date. A family measured from SQLite or DDL (Cascade) takes
+  them from its x64 mirror (`display_dir` in test_schemas.yaml).
 - A snapshot is written by `measure_test_schemas.py --engine ... --dictionary-snapshot`.
 
 Proof: `uidef_metadata_test` (model, read-only) and `--metadata-smoke <report>`
-(the page over the test's fixture snapshot), both run by verify_workbench.py.
+(the page over the test's fixture snapshot; `--metadata-table <name>` picks the
+table shown), both run by verify_workbench.py.
 
 ## Paths and defaults
 

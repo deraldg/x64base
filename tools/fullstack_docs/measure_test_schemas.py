@@ -249,6 +249,14 @@ class Engine:
             row["flavor"] = str(t["flavor"])
         if t.get("primary_key"):
             row["primary_key"] = list(t["primary_key"])
+        display = stored_display(t.get("fields") or [])
+        if display:
+            row["display"] = display
+        rules = t.get("rules") or {}
+        if rules.get("bindings"):
+            row["rules"] = {"source": str(rules.get("source", "")),
+                            "bindings": list(rules["bindings"]),
+                            "definitions": list(rules.get("definitions") or [])}
         diffs = []
         if head.get("fields_error"):
             diffs.append(f"header unreadable by dbfread.py: {head['fields_error']}")
@@ -263,6 +271,32 @@ class Engine:
 
 
 ENGINE: Engine | None = None
+
+
+def stored_display(fields: list) -> dict:
+    """The display properties a database STORES for its fields (SYSDISPFLD /
+    SYSDISPDOM, through DESCRIBE DATABASE), keyed by field name. A property
+    the engine only derived (default width, the name as caption) is left out,
+    so a table with no display catalog adds nothing to the catalog."""
+    out = {}
+    for f in fields:
+        if not isinstance(f, dict):
+            continue
+        props, prov = {}, {}
+        for key in ("caption", "format", "hidden", "help"):
+            v = f.get(key) or {}
+            p = str(v.get("prov", ""))
+            if p == "stored" or p.startswith("domain:"):
+                props[key] = v.get("value")
+                prov[key] = p
+                if key == "caption" and v.get("msgid"):
+                    props["msgid"] = v["msgid"]
+        if f.get("domain"):
+            props["domain"] = f["domain"]
+        if props:
+            props["prov"] = prov
+            out[str(f.get("name", ""))] = props
+    return out
 
 
 def table_detail(path: Path, name: str | None = None) -> dict:
@@ -365,6 +399,30 @@ def schema_tables(spec: dict, data: Path) -> list[dict]:
                 if hit:
                     t["indexes"] = t["indexes"] or hit["indexes"]
                     t["relations"] = t["relations"] or hit["relations"]
+    # display_dir (M3b, DQ-0093): a family measured from elsewhere (Cascade:
+    # SQLite is the authority) keeps its display catalog and rules in an x64
+    # mirror database. Take the stored display properties and rule bindings
+    # from that mirror through DESCRIBE DATABASE, matched by table name the way
+    # the DDL detail is (CASCADE_Customers <-> Customers).
+    if spec.get("display_dir") and ENGINE is not None and tables:
+        try:
+            mirror = ENGINE.database(str(spec["display_dir"]))
+        except (OSError, ValueError, subprocess.SubprocessError) as e:
+            ENGINE.failures.append(f"{spec['display_dir']}: display_dir: {e}")
+            mirror = {}
+        for t in tables:
+            key = t["name"].upper()
+            hit = mirror.get(key) or next((v for k, v in mirror.items()
+                                           if k.endswith("_" + key) or key.endswith("_" + k)), None)
+            if not hit:
+                continue
+            display = stored_display(hit.get("fields") or [])
+            if display:
+                t["display"] = display
+            rules = hit.get("rules") or {}
+            if rules.get("bindings"):
+                t["rules"] = {"source": str(rules.get("source", "")), "bindings": list(rules["bindings"]),
+                              "definitions": list(rules.get("definitions") or [])}
     return tables
 
 

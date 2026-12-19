@@ -9,8 +9,10 @@
 #include "workbench_metadata.hpp"
 #include "datadict/ddict_catalog_view.hpp"
 #include "datadict/ddict_read_helpers.hpp"
+#include <nlohmann/json.hpp>
 #include <algorithm>
 #include <map>
+#include <set>
 #include <unordered_map>
 
 namespace dottalk::workbench {
@@ -19,6 +21,66 @@ using dottalk::datadict::DDictRow;
 using dottalk::datadict::value_of;
 
 namespace {
+
+// "stored" / "domain:MONEY": the distinct provenances of a field's stored
+// display properties, as DESCRIBE reports them.
+std::string display_source(const std::string& prov_json) {
+    std::set<std::string> seen;
+    try {
+        const auto j = nlohmann::json::parse(prov_json);
+        for (const auto& [k, v] : j.items()) if (v.is_string()) seen.insert(v.get<std::string>());
+    } catch (...) { return prov_json; }
+    std::string out;
+    for (const auto& s : seen) out += (out.empty() ? "" : ", ") + s;
+    return out;
+}
+
+std::string json_text(const nlohmann::json& v) {
+    if (v.is_string()) return v.get<std::string>();
+    if (v.is_array()) {
+        std::string out;
+        for (const auto& x : v) out += (out.empty() ? "" : ",") + json_text(x);
+        return out;
+    }
+    return v.dump();
+}
+
+// What a rule asks for, in one line: "required; 0 .. 4.0; one of A,B; pattern p".
+std::string constraint_text(const nlohmann::json& d) {
+    std::string out;
+    auto add = [&](const std::string& s) { out += (out.empty() ? "" : "; ") + s; };
+    auto get = [&](const char* k) { return d.contains(k) ? json_text(d.at(k)) : std::string{}; };
+    if (d.contains("required")) {
+        const auto& r = d.at("required");
+        if ((r.is_boolean() && r.get<bool>()) || (r.is_string() && r.get<std::string>() == "T")) add("required");
+        else if (r.is_string() && r.get<std::string>() == "F") add("not required");
+    }
+    const auto lo = get("min"), hi = get("max");
+    if (!lo.empty() && !hi.empty()) add(lo + " .. " + hi);
+    else if (!lo.empty()) add("at least " + lo);
+    else if (!hi.empty()) add("at most " + hi);
+    if (const auto e = get("enum"); !e.empty()) add("one of " + e);
+    if (const auto p = get("pattern"); !p.empty()) add("pattern " + p);
+    if (const auto msg = get("message"); !msg.empty()) add("message \"" + msg + "\"");
+    return out;
+}
+
+void rule_detail(MetaField& f, const std::string& def_json, const std::string& over_json) {
+    nlohmann::json def = nlohmann::json::object(), over = nlohmann::json::object();
+    try { if (!def_json.empty()) def = nlohmann::json::parse(def_json); } catch (...) {}
+    try { if (!over_json.empty()) over = nlohmann::json::parse(over_json); } catch (...) {}
+    f.rule_constraint = constraint_text(def);
+    if (!over.empty()) {
+        const auto o = constraint_text(over);
+        f.rule_constraint += (f.rule_constraint.empty() ? "" : "; ") + std::string("overridden: ") + o;
+    }
+    if (def.contains("defined_in")) {
+        f.rule_defined_in = json_text(def.at("defined_in"));
+        if (f.rule_defined_in.empty()) f.rule_defined_in = "defined nowhere (enforces nothing)";
+    }
+    if (def.contains("descr") && !json_text(def.at("descr")).empty())
+        f.rule_constraint += (f.rule_constraint.empty() ? "" : " -- ") + json_text(def.at("descr"));
+}
 
 bool has_dictionary(const fs::path& dir) {
     std::error_code ec;
@@ -124,7 +186,7 @@ MetadataModel inspect_metadata(const fs::path& folder) {
             t.run = artifact(value_of(*o->second, "SRCID"));
         }
         t.kind = a(id, "kind"); t.rows = a(id, "rows"); t.flavor = a(id, "flavor");
-        t.primary_key = a(id, "primary_key"); t.where = a(id, "where");
+        t.primary_key = a(id, "primary_key"); t.where = a(id, "where"); t.rules_source = a(id, "rules_source");
         t.evidence = evidence[id];
         tab_ix[id] = m.tables.size();
         m.tables.push_back(std::move(t));
@@ -151,8 +213,15 @@ MetadataModel inspect_metadata(const fs::path& folder) {
         const auto from = value_of(r, "FROMOBJ"), to = value_of(r, "TOOBJ");
         const auto ft = tab_ix.find(from);
         if (type == "HAS_FIELD" && ft != tab_ix.end()) {
-            m.tables[ft->second].fields.push_back({a(to, "ordinal"), obj.count(to) ? value_of(*obj[to], "NAME") : to,
-                                                  a(to, "type"), a(to, "width"), a(to, "decimals")});
+            MetaField f{a(to, "ordinal"), obj.count(to) ? value_of(*obj[to], "NAME") : to,
+                        a(to, "type"), a(to, "width"), a(to, "decimals")};
+            f.caption = a(to, "display_caption"); f.msgid = a(to, "display_msgid");
+            f.format = a(to, "display_format"); f.hidden = a(to, "display_hidden");
+            f.help = a(to, "display_help"); f.domain = a(to, "display_domain");
+            if (const auto p = a(to, "display_prov"); !p.empty()) f.display_source = display_source(p);
+            f.rule = a(to, "rule"); f.rule_unique = a(to, "rule_unique");
+            rule_detail(f, a(to, "rule_definition"), a(to, "rule_overrides"));
+            m.tables[ft->second].fields.push_back(std::move(f));
         } else if (type == "HAS_INDEX_TAG" && ft != tab_ix.end()) {
             m.tables[ft->second].tags.push_back({obj.count(to) ? value_of(*obj[to], "NAME") : to, a(to, "on"),
                                                 a(to, "unique"), a(to, "container"), a(to, "format")});

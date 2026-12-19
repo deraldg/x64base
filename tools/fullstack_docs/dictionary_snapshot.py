@@ -29,7 +29,10 @@ THE GRAPH. The x64 dictionary is a general object graph, so metadata needs no ne
                 dictionary's own type names, so DDICT FIELDS/TAGS <table> work on a
                 snapshot: a field's or tag's owner is its table name)
     attributes  per object: category, kind, rows, where, flavor, primary key, ordinal,
-                type, width, decimals, tag field, unique, container, LMDB present
+                type, width, decimals, tag field, unique, container, LMDB present;
+                stored display (display_caption/_msgid/_format/_hidden/_help/_domain,
+                display_prov) and the bound rule (rule, rule_unique, rule_overrides,
+                rule_definition) per field, rules_source per table (M3b)
     edges       HAS_TABLE, HAS_FIELD, HAS_INDEX_TAG, TAG_ON_FIELD, REFERENCES (one per
                 foreign key: its columns are part of the edge ID)
     evidence    one row per family: where its detail came from
@@ -37,7 +40,8 @@ THE GRAPH. The x64 dictionary is a general object graph, so metadata needs no ne
     gates       one row: the engine-vs-dbfread.py cross-check
 IDs follow the house form (OBJ_/ATTR_/EDGE_/EVID_ + 20 hex), hashed from the family,
 table and name, so the same object has the same ID in every snapshot (M4 diffs on it).
-A value longer than its column is cut and counted, never silently.
+A display or rule attribute longer than its column goes whole into the DETAIL memo;
+any other value longer than its column is cut and counted, never silently.
 """
 from __future__ import annotations
 
@@ -111,16 +115,27 @@ class Graph:
                  CATALOG_OBJECT_NAME=name, CATALOG_OWNER_NAME=owner, CATALOG_STATUS_CODE="HARVESTED",
                  CATALOG_PROFILE_CODE=profile, SOURCE_ARTIFACT_ID=self.run_id)
 
-    def attr(self, oid: str, name: str, value, evid: str) -> None:
+    def attr(self, oid: str, name: str, value, evid: str, memo: bool = False) -> None:
         if value is None or value == "" or value == []:
             return
         if isinstance(value, bool):
             value = "T" if value else "F"
         elif isinstance(value, (list, tuple)):
             value = ",".join(str(x) for x in value)
+        value = str(value)
+        # memo=True: a value longer than the VALUE column (a help text, a rule
+        # definition) goes whole into the DETAIL memo instead of being cut;
+        # readers take the memo when VALUE is empty (DDICT, the Workbench
+        # Metadata page). Every other long value is still cut and counted.
+        width = next((f.get("length") for f in self.layouts["DATA_DICTIONARY_OBJECT_ATTRIBUTES"]
+                      if f["name"] == "CATALOG_ATTRIBUTE_VALUE"), None)
+        detail = ""
+        if memo and width and len(value) > width and any(f["name"] == "CATALOG_ATTRIBUTE_DETAIL"
+                                                for f in self.layouts["DATA_DICTIONARY_OBJECT_ATTRIBUTES"]):
+            value, detail = "", value
         self.add("DATA_DICTIONARY_OBJECT_ATTRIBUTES", CATALOG_ATTRIBUTE_ID=hid("ATTR_", oid, name),
                  CATALOG_OBJECT_ID=oid, CATALOG_ATTRIBUTE_NAME=name, CATALOG_ATTRIBUTE_VALUE=value,
-                 EVIDENCE_RECORD_ID=evid)
+                 CATALOG_ATTRIBUTE_DETAIL=detail, EVIDENCE_RECORD_ID=evid)
 
     def edge(self, a: str, b: str, kind: str, evid: str, *key: str) -> None:
         # key tells apart two edges of one kind between the same two objects:
@@ -175,6 +190,11 @@ def build_graph(catalog: dict, layouts: dict[str, list[dict]], run_id: str,
             for k in ("kind", "rows", "where", "flavor", "primary_key", "note"):
                 g.attr(to, k, t.get(k), evid)
             fobj = {}
+            display = {str(k).upper(): v for k, v in (t.get("display") or {}).items()}
+            rules = t.get("rules") or {}
+            binds = {str(b.get("field", "")).upper(): b for b in rules.get("bindings") or []}
+            defs = {str(d.get("name", "")).upper(): d for d in rules.get("definitions") or []}
+            g.attr(to, "rules_source", rules.get("source") if binds else None, evid)
             for i, f in enumerate(t.get("fields") or [], 1):
                 fname = str(f[0])
                 xo = hid("OBJ_", fid, tname.upper(), "FIELD", fname.upper())
@@ -185,6 +205,22 @@ def build_graph(catalog: dict, layouts: dict[str, list[dict]], run_id: str,
                 g.attr(xo, "type", f[1], evid)
                 g.attr(xo, "width", f[2], evid)
                 g.attr(xo, "decimals", f[3] if len(f) > 3 else 0, evid)
+                # M3b (DQ-0093): what the database stores for this field's
+                # display, and the rule bound to it, as DESCRIBE DATABASE said.
+                disp = display.get(fname.upper())
+                if disp:
+                    for k in ("caption", "msgid", "format", "hidden", "help", "domain"):
+                        g.attr(xo, "display_" + k, disp.get(k), evid, memo=True)
+                    g.attr(xo, "display_prov", json.dumps(disp.get("prov") or {}, sort_keys=True), evid, memo=True)
+                b = binds.get(fname.upper())
+                if b:
+                    g.attr(xo, "rule", b.get("rule"), evid)
+                    g.attr(xo, "rule_unique", bool(b.get("unique")), evid)
+                    if b.get("overrides"):
+                        g.attr(xo, "rule_overrides", json.dumps(b["overrides"], sort_keys=True), evid, memo=True)
+                    d = defs.get(str(b.get("rule") or "").upper())
+                    if d:
+                        g.attr(xo, "rule_definition", json.dumps(d, sort_keys=True), evid, memo=True)
             for ix in t.get("indexes") or []:
                 iname = str(ix.get("name", ""))
                 io = hid("OBJ_", fid, tname.upper(), "TAG", iname.upper(), str(ix.get("container", "")))

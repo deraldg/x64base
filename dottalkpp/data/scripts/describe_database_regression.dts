@@ -22,6 +22,9 @@
 ;   DDB-T3  MCC x64 folder with the INDEXES slot at indexes/x64: STUDENTS'
 ;           container found through the slot, its six tags, its five rules.
 ;   DDB-T4  five refusals, exact.
+;   DDB-T5  MCC x64, JSON (M3b, DQ-0093, 2026-12-19 PT): STUDENTS' rules carry
+;           each bound rule's definition (GPA_4_0 0.00 .. 4.00, GENDER_CODE
+;           M,F,X, POSITIVE_ID at least 1) and where it is defined.
 ;
 ; NOT CLAIMED: read-only-ness (nothing in the tree changes; proven by the
 ; Grimwood check's before/after hash, not by this spec); stored captions
@@ -46,6 +49,9 @@ SET PATH INDEXES indexes/x64
 FORMULA "DDB-T3-BEGIN"
 DESCRIBE DATABASE dbf/x64
 FORMULA "DDB-T3-END"
+FORMULA "DDB-T5-BEGIN"
+DESCRIBE DATABASE dbf/x64 AS JSON
+FORMULA "DDB-T5-END"
 SET PATH INDEXES indexes
 
 FORMULA "DDB-T4-BEGIN"

@@ -124,7 +124,7 @@ class Workbench : public wxEvtHandler {
     wxComboBox* meta_source_{};
     wxTextCtrl* meta_find_{};
     wxStaticText* meta_stat_{};
-    wxListCtrl *meta_fam_{}, *meta_tab_{}, *meta_fld_{}, *meta_tag_{}, *meta_rel_{}, *meta_prv_{};
+    wxListCtrl *meta_fam_{}, *meta_tab_{}, *meta_fld_{}, *meta_tag_{}, *meta_rel_{}, *meta_dsp_{}, *meta_rul_{}, *meta_prv_{};
     std::vector<dottalk::workbench::MetadataSource> meta_sources_;
     dottalk::workbench::MetadataModel meta_;
     std::future<dottalk::workbench::MetadataModel> meta_pending_;
@@ -134,6 +134,7 @@ class Workbench : public wxEvtHandler {
     unsigned meta_smoke_ticks_{};
     int meta_smoke_page_{-1};
     bool meta_smoke_picked_{};
+    std::string meta_smoke_table_;   // --metadata-table NAME: the smoke shows this table
     std::vector<std::string> meta_captures_;
     wxStaticText* paths_note_{};
     bool follow_catalog_{true}, catalog_refresh_queued_{}, paths_smoke_{}, paths_ok_{true};
@@ -261,13 +262,15 @@ public:
         meta_fld_ = control<wxListCtrl>(frame, "META_FLD");
         meta_tag_ = control<wxListCtrl>(frame, "META_TAG");
         meta_rel_ = control<wxListCtrl>(frame, "META_REL");
+        meta_dsp_ = control<wxListCtrl>(frame, "META_DSP");
+        meta_rul_ = control<wxListCtrl>(frame, "META_RUL");
         meta_prv_ = control<wxListCtrl>(frame, "META_PRV");
         for (auto* g : {meta_fam_, meta_tab_}) g->SetSingleStyle(wxLC_SINGLE_SEL);
         // The page shares its width by weight, not by column widths: a list's best
         // width is the sum of its columns, which the shared text size scales up,
         // so at 20 pt the three panes ran past the window (detail pane out of
         // sight). Each list scrolls sideways instead (ui_text_settings.hpp).
-        for (auto* g : {meta_fam_, meta_tab_, meta_fld_, meta_tag_, meta_rel_, meta_prv_})
+        for (auto* g : {meta_fam_, meta_tab_, meta_fld_, meta_tag_, meta_rel_, meta_dsp_, meta_rul_, meta_prv_})
             g->SetMinSize(wxSize(1, -1));
         columns(meta_fam_, {"Family", "Tables", "Category"});
         meta_fam_->SetColumnWidth(0, 260); meta_fam_->SetColumnWidth(1, 55); meta_fam_->SetColumnWidth(2, 90);
@@ -280,6 +283,15 @@ public:
         meta_tag_->SetColumnWidth(3, 150); meta_tag_->SetColumnWidth(4, 60);
         columns(meta_rel_, {"Direction", "Table", "Family"});
         meta_rel_->SetColumnWidth(0, 160); meta_rel_->SetColumnWidth(1, 170);
+        // Display and Rules (M3b): what each field's database stores, as the
+        // harvest's DESCRIBE DATABASE reported it on the snapshot's date.
+        columns(meta_dsp_, {"Field", "Caption", "Format", "Hidden", "Help", "Domain", "Source"});
+        meta_dsp_->SetColumnWidth(0, 130); meta_dsp_->SetColumnWidth(1, 150); meta_dsp_->SetColumnWidth(2, 80);
+        meta_dsp_->SetColumnWidth(3, 55); meta_dsp_->SetColumnWidth(4, 200); meta_dsp_->SetColumnWidth(5, 80);
+        meta_dsp_->SetColumnWidth(6, 120);
+        columns(meta_rul_, {"Field", "Rule", "Unique", "Asks for", "Defined in"});
+        meta_rul_->SetColumnWidth(0, 130); meta_rul_->SetColumnWidth(1, 130); meta_rul_->SetColumnWidth(2, 55);
+        meta_rul_->SetColumnWidth(3, 260); meta_rul_->SetColumnWidth(4, 160);
         columns(meta_prv_, {"Property", "Value"});
         meta_source_->Bind(wxEVT_COMBOBOX, [this](wxCommandEvent&) { metadata_read(); });
         meta_find_->Bind(wxEVT_TEXT, [this](wxCommandEvent&) { metadata_families(); });
@@ -474,6 +486,7 @@ public:
             else if (arg == "--store-image-smoke") store_smoke_ = true;
             else if (arg == "--paths-smoke") paths_smoke_ = true;
             else if (arg == "--metadata-smoke" && i + 1 < wxTheApp->argc) meta_smoke_ = wxString(wxTheApp->argv[++i]).ToStdWstring();
+            else if (arg == "--metadata-table" && i + 1 < wxTheApp->argc) meta_smoke_table_ = wxString(wxTheApp->argv[++i]).Upper().ToStdString();
             else if (arg == "--loadview-smoke") loadview_smoke_ = true;
             else if (arg == "--openload-smoke") openload_smoke_ = true;
             else if (arg == "--m1-smoke") m1_smoke_ = true;
@@ -632,11 +645,16 @@ public:
         if (!meta_smoke_ticks_ || --meta_smoke_ticks_) return;
         if (!meta_smoke_picked_ && meta_tab_->GetItemCount() > 0) {
             meta_smoke_picked_ = true;
-            // Pick the first table with relations so every tab has rows.
+            // Pick the first table with relations so every tab has rows, or the
+            // table --metadata-table names.
+            const auto wanted = [&](const dottalk::workbench::MetaTable& t) {
+                if (!meta_smoke_table_.empty()) return wxString::FromUTF8(t.name).Upper().ToStdString() == meta_smoke_table_;
+                return !t.relations.empty() && !t.tags.empty();
+            };
             for (std::size_t r = 0; r < meta_fam_rows_.size(); ++r) {
                 bool found = false;
                 for (const auto ti : meta_.families[meta_fam_rows_[r]].tables)
-                    if (!meta_.tables[ti].relations.empty() && !meta_.tables[ti].tags.empty()) found = true;
+                    if (wanted(meta_.tables[ti])) found = true;
                 if (!found) continue;
                 const auto only = [](wxListCtrl* g, long n) {
                     for (long j = 0; j < g->GetItemCount(); ++j) g->SetItemState(j, j == n ? wxLIST_STATE_SELECTED : 0, wxLIST_STATE_SELECTED);
@@ -644,7 +662,7 @@ public:
                 only(meta_fam_, static_cast<long>(r));
                 metadata_tables();
                 for (std::size_t k = 0; k < meta_tab_rows_.size(); ++k)
-                    if (!meta_.tables[meta_tab_rows_[k]].relations.empty() && !meta_.tables[meta_tab_rows_[k]].tags.empty()) {
+                    if (wanted(meta_.tables[meta_tab_rows_[k]])) {
                         only(meta_tab_, static_cast<long>(k));
                         meta_tab_->EnsureVisible(static_cast<long>(k));
                         meta_fam_->EnsureVisible(static_cast<long>(r));
@@ -680,14 +698,20 @@ public:
             << "\nfolder=" << meta_.folder.string() << "\nfamilies=" << meta_fam_->GetItemCount()
             << "\ntables=" << meta_tab_->GetItemCount() << "\nfields=" << meta_fld_->GetItemCount()
             << "\ntags=" << meta_tag_->GetItemCount() << "\nrelations=" << meta_rel_->GetItemCount()
+            << "\ndisplay=" << shown_rows(meta_dsp_) << "\nrules=" << shown_rows(meta_rul_)
             << "\nprovenance=" << meta_prv_->GetItemCount() << "\nstatus=" << meta_stat_->GetLabel().ToStdString() << "\n";
         for (const auto& c : meta_captures_) out << "capture=" << c << "\n";
         out.close();
         meta_smoke_.clear();
         frame_->Close();
     }
+    // Rows a grid shows, not counting its "(none ...)" placeholder.
+    static long shown_rows(wxListCtrl* g) {
+        const long n = g->GetItemCount();
+        return n == 1 && g->GetItemText(0).StartsWith("(") ? 0 : n;
+    }
     void metadata_clear_detail() {
-        for (auto* g : {meta_fld_, meta_tag_, meta_rel_, meta_prv_}) g->DeleteAllItems();
+        for (auto* g : {meta_fld_, meta_tag_, meta_rel_, meta_dsp_, meta_rul_, meta_prv_}) g->DeleteAllItems();
     }
     void metadata_families() {
         meta_fam_->Freeze(); meta_fam_->DeleteAllItems();
@@ -728,9 +752,19 @@ public:
         if (t.tags.empty()) row(meta_tag_, {"(none recorded)"});
         for (const auto& r : t.relations) row(meta_rel_, {r.direction, r.table, r.family});
         if (t.relations.empty()) row(meta_rel_, {"(none declared)"});
+        for (const auto& f : t.fields)
+            if (f.has_display())
+                row(meta_dsp_, {f.name, f.msgid.empty() ? f.caption : f.caption + "  [" + f.msgid + "]", f.format,
+                                f.hidden, f.help, f.domain, f.display_source});
+        if (meta_dsp_->GetItemCount() == 0) row(meta_dsp_, {"(none stored)"});
+        for (const auto& f : t.fields)
+            if (f.has_rule()) row(meta_rul_, {f.name, f.rule.empty() ? "(inline)" : f.rule, f.rule_unique,
+                                              f.rule_constraint, f.rule_defined_in});
+        if (meta_rul_->GetItemCount() == 0) row(meta_rul_, {"(none bound)"});
         for (const auto& [k, v] : std::vector<std::pair<std::string, std::string>>{
                  {"Table", t.name}, {"Family", t.family}, {"Kind", t.kind}, {"Rows (measured)", t.rows},
                  {"Flavor", t.flavor}, {"Primary key", t.primary_key}, {"Where", t.where},
+                 {"Rules from", t.rules_source},
                  {"Detail source", t.profile}, {"Object id", t.id}, {"Dictionary folder", meta_.folder.string()}})
             if (!v.empty()) row(meta_prv_, {k, v});
         if (!t.run.empty()) row(meta_prv_, {"Harvest run", t.run});
