@@ -802,7 +802,11 @@ if (DOTTALK_BUILD_SQLD AND NOT TARGET x64base_sqld)
     set(_sqld_server
         "${CMAKE_SOURCE_DIR}/src/sqld/sqld_config.cpp"
         "${CMAKE_SOURCE_DIR}/src/sqld/sqld_values.cpp"
-        "${CMAKE_SOURCE_DIR}/src/sqld/sqld_worker.cpp")
+        "${CMAKE_SOURCE_DIR}/src/sqld/sqld_worker.cpp"
+        # XWP 1.4 META kinds 4 and 7 (metadata viewer M5a, DQ-0095): the readers
+        # DESCRIBE DATABASE uses, so the server and the CLI cannot disagree.
+        "${CMAKE_SOURCE_DIR}/src/cli/table_index_locate.cpp"
+        "${CMAKE_SOURCE_DIR}/src/cli/ddl_sidecar_relations.cpp")
     add_executable(x64base_sqld "${CMAKE_SOURCE_DIR}/src/sqld/sqld_main.cpp"
         ${_sqld_server} ${_sqld_session} ${_sqld_identity})
     # The server's own version (owner 2026-12-17: "we version it starting alpha"). Set

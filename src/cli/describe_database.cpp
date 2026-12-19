@@ -23,6 +23,7 @@
 
 #include "cdx/cdx_meta.hpp"
 #include "cli/command_output.hpp"
+#include "cli/ddl_sidecar_relations.hpp"
 #include "cli/display_catalog_read.hpp"
 #include "cli/rule_catalog.hpp"
 #include "cli/table_index_locate.hpp"
@@ -64,32 +65,10 @@ std::string up(std::string s)
     return s;
 }
 
-bool is_file(const fs::path& p)
-{
-    std::error_code ec;
-    return fs::is_regular_file(p, ec);
-}
-
 bool is_dir(const fs::path& p)
 {
     std::error_code ec;
     return fs::is_directory(p, ec);
-}
-
-// A file in `dir` whose name matches `name` ignoring case (Linux has case;
-// the tree's bundles mix CASCADE_Customers.dbf with .CDX spellings).
-fs::path find_ci(const fs::path& dir, const std::string& name)
-{
-    if (!is_dir(dir)) return {};
-    const fs::path exact = dir / name;
-    if (is_file(exact)) return exact;
-    const std::string want = up(name);
-    std::error_code ec;
-    for (fs::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec)) {
-        if (!it->is_regular_file(ec)) continue;
-        if (up(it->path().filename().string()) == want) return it->path();
-    }
-    return {};
 }
 
 // Where a found file sits, said so that the answer is the same on every
@@ -124,9 +103,10 @@ ordered_json index_block(const xbase::DbArea& a, const fs::path& root, const fs:
     namespace ti = cli::tableidx;
     ordered_json list = ordered_json::array();
     const std::vector<fs::path> extra = {dbf_dir.parent_path() / "indexes", root / "indexes"};
-    const auto hit = ti::find_index_for_open_area(a, dbf_path, ti::IndexMode::Auto, false, extra);
-    if (!hit) return list;
-    const bool cdx = up(hit->extension().string()) == ".CDX";
+    const auto ix = ti::table_index(a, dbf_path, extra);
+    if (!ix) return list;
+    const fs::path* hit = &ix->container;
+    const bool cdx = ix->format == "CDX";
     ordered_json c;
     // Name the slot the finder took it from: a flavor slot is WORKSPACE
     // OPEN's last resort (AIF-099), and saying INDEXES there would hide it.
@@ -143,18 +123,14 @@ ordered_json index_block(const xbase::DbArea& a, const fs::path& root, const fs:
         else if (same_dir(dottalk::paths::Slot::INDEXES_X64)) slot = "INDEXES_X64";
     }
     c["container"] = where(root, *hit, slot);
-    c["format"] = cdx ? "CDX" : (up(hit->extension().string()) == ".CNX" ? "CNX" : "INX");
-    std::string err;
-    std::vector<ti::TagEntry> es;
-    const bool ok = (c["format"] == "INX") ? true : ti::read_tag_dir(*hit, es, err);
+    c["format"] = ix->format;
     ordered_json tags = ordered_json::array();
-    for (const auto& e : es) {
+    for (const auto& e : ix->tags) {
         ordered_json t;
         t["name"] = e.name;
-        const int f = ti::field_for_tag(a, e.name);
-        if (f >= 0) t["field"] = a.fields()[static_cast<std::size_t>(f)].name;
-        else        t["field"] = nullptr;   // expression tag or renamed field
-        t["unique"] = e.unique();
+        if (!e.field.empty()) t["field"] = e.field;
+        else                  t["field"] = nullptr;   // expression tag or renamed field
+        t["unique"] = e.unique;
         // BUILDLMDB fills keys into the env and never writes the tag
         // directory back, so a CDX tag reads key_len 0 there (METAREPORT
         // note, 2026-09-22): only a real length is reported.
@@ -162,7 +138,7 @@ ordered_json index_block(const xbase::DbArea& a, const fs::path& root, const fs:
         tags.push_back(std::move(t));
     }
     c["tags"] = std::move(tags);
-    if (!ok) c["error"] = err;
+    if (!ix->error.empty()) c["error"] = ix->error;
     if (cdx) {
         ordered_json env;
         try {
@@ -189,46 +165,29 @@ ordered_json index_block(const xbase::DbArea& a, const fs::path& root, const fs:
 
 ordered_json relation_block(const fs::path& root, const fs::path& dbf_dir, const std::string& stem)
 {
-    // The DDL sidecar DDL CREATE ... EMIT SIDECARS writes: beside the DBF,
-    // the bundle's meta/ folder, then the SCHEMAS slot (SchemaResolver's slot).
-    std::vector<std::pair<fs::path, const char*>> dirs = {
-        {dbf_dir, "DBF"}, {dbf_dir.parent_path() / "meta", "META"}, {root / "meta", "META"}};
-    try { dirs.push_back({dottalk::paths::get_slot(dottalk::paths::Slot::SCHEMAS), "SCHEMAS"}); } catch (...) {}
+    // The DDL sidecar DDL CREATE ... EMIT SIDECARS writes, through the shared
+    // reader (cli::ddlrel, M5a): x64base_sqld's META kind 7 reads it too.
+    const auto rels = cli::ddlrel::read_table_relations(root, dbf_dir, stem);
     ordered_json r;
-    fs::path hit;
-    const char* label = "SCHEMAS";
-    for (const auto& [d, l] : dirs) {
-        hit = find_ci(d, stem + ".ddl.json");
-        if (!hit.empty()) { label = l; break; }
-    }
     ordered_json items = ordered_json::array();
-    if (hit.empty()) {
+    if (rels.sidecar.empty()) {
         r["source"] = "none";
         r["items"] = std::move(items);
         return r;
     }
-    r["source"] = where(root, hit, label);
-    try {
-        std::ifstream in(hit);
-        const auto j = nlohmann::json::parse(in, nullptr, true, true);
-        if (j.contains("relations") && j["relations"].is_array()) {
-            for (const auto& rel : j["relations"]) {
-                ordered_json o;
-                o["name"] = rel.value("name", "");
-                o["parent"] = rel.value("parent_table", "");
-                o["child"] = rel.value("child_table", "");
-                ordered_json on = ordered_json::array();
-                if (rel.contains("on") && rel["on"].is_array())
-                    for (const auto& p : rel["on"])
-                        on.push_back(ordered_json{{"child", p.value("child", "")}, {"parent", p.value("parent", "")}});
-                o["on"] = std::move(on);
-                if (rel.contains("cardinality")) o["cardinality"] = rel["cardinality"];
-                items.push_back(std::move(o));
-            }
-        }
-    } catch (const std::exception& e) {
-        r["error"] = std::string("sidecar unreadable: ") + e.what();
+    r["source"] = where(root, rels.sidecar, rels.where_label.c_str());
+    for (const auto& rel : rels.items) {
+        ordered_json o;
+        o["name"] = rel.name;
+        o["parent"] = rel.parent;
+        o["child"] = rel.child;
+        ordered_json on = ordered_json::array();
+        for (const auto& p : rel.on) on.push_back(ordered_json{{"child", p.child}, {"parent", p.parent}});
+        o["on"] = std::move(on);
+        if (rel.has_cardinality) o["cardinality"] = rel.cardinality;
+        items.push_back(std::move(o));
     }
+    if (!rels.error.empty()) r["error"] = rels.error;
     r["items"] = std::move(items);
     return r;
 }

@@ -1,4 +1,4 @@
-# XWP v1 -- the x64base Wire Protocol, version 1.3
+# XWP v1 -- the x64base Wire Protocol, version 1.4
 
 Status: **APPROVED 2026-12-17** by the owner ("ok", 5:37 AM PT, thread "Rough out a
 Cascade ERP sample app"), as amended that day (sections 1a and 7.7a). Phase J0 of AIF-196
@@ -30,7 +30,9 @@ Version 1.1 (2026-12-17 PT, J1 step 4) adds one thing: META kind 6, display hint
 the TXN message (section 7.11) and READY state `'T'`. Version 1.3 (2026-12-17 PT, AIF-196,
 dev queue DQ-0047; owner choice "Server returns the new key") adds generated keys: an
 INSERT that commits answers with the primary keys the engine minted (section 7.12). No
-new message type. Everything else below is 1.0 and unchanged.
+new message type. Version 1.4 (2026-12-19 PT, metadata viewer M5a, DQ-0095) answers META
+kind 4 (indexes) and a new kind 7 (imported keys); no new message type (section 7.7).
+Everything else below is 1.0 and unchanged.
 
 In: connect, version negotiation, authentication, read-only SQL (simple query), batched
 row fetch, long values in chunks, catalog requests, notices and errors, ping, cancel,
@@ -346,8 +348,8 @@ as `getString`, `getCharacterStream`, `getBytes` and `getBinaryStream`.
 META `M`:
 
     u32 stmt_id
-    u8  kind                      1 tables, 2 columns, 3 primary keys, 4 indexes, 5 types,
-                                  6 display hints (1.1)
+    u8  kind                      1 tables, 2 columns, 3 primary keys, 4 indexes (1.4), 5 types,
+                                  6 display hints (1.1), 7 imported keys (1.4)
     str table_pattern             SQL LIKE pattern ('%', '_'); empty = all
     str column_pattern            kind 2 only; empty = all
 
@@ -366,6 +368,15 @@ display width, alignment, hidden, help and domain, each hint with its provenance
 own. `column_pattern` filters fields as for kind 2. The column list is in the server
 contract (`X64BASE_SQLD_SERVER_V1.md` section 9b). A server answers kind 6 only on a
 connection that negotiated 1.1 or later; on 1.0 it is `0A000`.
+
+**Kinds 4 and 7, indexes and imported keys (added in 1.4, 2026-12-19).** Kind 4 answers
+in the JDBC `getIndexInfo` shape, one row per index tag; kind 7 in the JDBC
+`getImportedKeys` shape, one row per column pair of each relation the table declares
+(foreign keys). Both add `X64_*` columns after the JDBC ones (the container and format of
+an index; the names as declared, cardinality, enforcement and source of a relation). The
+column lists are in the server contract (`X64BASE_SQLD_SERVER_V1.md` section 9i). A
+server answers kinds 4 and 7 only on a connection that negotiated 1.4 or later; below
+that it is `0A000`. Kind 5 stays reserved.
 
 ### 7.7a Row identity (primary keys)
 
@@ -641,7 +652,7 @@ needs a minor version or an owner ruling.
 
 The META result columns, server limits and the J5 write messages are fixed in the server
 contract, not here. Implemented: x64base_sqld (J1, 1.1 with META kind 6, 1.2 with writes,
-1.3 with generated keys, 2026-12-17) and the codec + golden-vector test (conversation 7 covers 1.2); the vectors
+1.3 with generated keys, 2026-12-17; 1.4 with META kinds 4 and 7, 2026-12-19) and the codec + golden-vector test (conversation 7 covers 1.2); the vectors
 file has no kind-6 answer frame yet. READY `'F'` is not sent. Savepoints, isolation
-levels and parameter binding are not in 1.3. The vectors file has no 1.3 answer frame yet
+levels and parameter binding are not in 1.3. The vectors file has no 1.3 or 1.4 answer frame yet
 (a 1.3 INSERT answer is ROW_DESC + ROWS + COMPLETE, frames already covered).

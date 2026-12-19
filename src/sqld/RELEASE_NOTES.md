@@ -11,6 +11,11 @@ is 1.1 ("alpha 1.b"); at beta only the word changes.
 
 ## Unreleased (version not bumped yet)
 
+- Indexes and relations over the wire (XWP 1.4, metadata viewer M5a, DQ-0095):
+  META kind 4 answers index tags (JDBC `getIndexInfo` shape) and the new kind 7
+  answers the relations a table declares in its DDL sidecar (JDBC
+  `getImportedKeys` shape), from the same readers `DESCRIBE DATABASE` uses.
+  Older clients get `0A000` for both (server contract 9i).
 - Statement timeout and CANCEL (DQ-0051, contract 9h): `limits.statement_timeout_s`
   is now enforced, and CANCEL stops the target's running statement. Either one
   answers `ERROR 57014`, then READY; the connection stays. Writes are stopped only

@@ -310,4 +310,28 @@ int field_for_tag(const xbase::DbArea& A, const std::string& tag)
     return -1;
 }
 
+std::optional<TableIndex> table_index(const xbase::DbArea& A, const fs::path& dbfPath,
+                                      const std::vector<fs::path>& extra_dirs)
+{
+    const auto hit = find_index_for_open_area(A, dbfPath, IndexMode::Auto, false, extra_dirs);
+    if (!hit) return std::nullopt;
+    TableIndex t;
+    t.container = *hit;
+    t.format = ieq_ext(*hit, ".cdx") ? "CDX" : (ieq_ext(*hit, ".cnx") ? "CNX" : "INX");
+    if (t.format == "INX") return t;
+    std::vector<TagEntry> es;
+    std::string err;
+    if (!read_tag_dir(*hit, es, err)) t.error = err;
+    for (const auto& e : es) {
+        TableIndexTag g;
+        g.name = e.name;
+        const int f = field_for_tag(A, e.name);
+        if (f >= 0) g.field = A.fields()[static_cast<std::size_t>(f)].name;
+        g.unique = e.unique();
+        g.key_len = e.key_len;
+        t.tags.push_back(std::move(g));
+    }
+    return t;
+}
+
 } // namespace cli::tableidx

@@ -6,7 +6,7 @@ title: "x64base_sqld and the XWP Wire Protocol"
 status: DRAFT
 review: PENDING
 anchor: ANCHOR-SQLD-XWP
-last_verified: 2026-12-17
+last_verified: 2026-12-19
 evidence_classes: [SOURCE, CONTRACT]
 lane: sqld_server_readonly
 related_lanes: [AIF-196]
@@ -150,8 +150,9 @@ NULL; blank D/L is `22007`/`22018` unless `blank_as_null=1` (XWP 10.3).
 | 1.1 | META kind 6, display hints: 22 columns per field (caption, format, display width, alignment, hidden, help, domain, each with its `*_SOURCE` provenance); a 1.0 client asking kind 6 gets `0A000` | XWP 7.7; contract S, 9b |
 | 1.2 | writes: option `read_only=0`, INSERT / UPDATE / DELETE answered by COMPLETE with the affected count, the TXN message, READY `'T'` | XWP 7.11; contract S, 9c |
 | 1.3 | generated keys: an INSERT that commits answers with the primary keys the engine minted | XWP 7.12; contract S, 9f |
+| 1.4 | META kind 4, indexes (JDBC `getIndexInfo` shape, one row per tag) and kind 7, imported keys (JDBC `getImportedKeys` shape, the relations a table's DDL sidecar declares), each with `X64_*` columns after the JDBC ones, read by the same code as `DESCRIBE DATABASE`; an older client asking either gets `0A000` | XWP 7.7; contract S, 9i |
 
-Codec: `kMajor = 1`, `kMinor = 3` (`include/xwp/xwp.hpp`). Minor versions only add
+Codec: `kMajor = 1`, `kMinor = 4` (`include/xwp/xwp.hpp`). Minor versions only add
 (XWP 13). The server's own release, "alpha 1.a (1.0.0)", is WELCOME `server_version` (9g).
 
 ### 3.4 Golden vectors
@@ -292,9 +293,9 @@ gave the same results (9h). No REGRESSION spec dedicated to the server was found
   `odbc` and `pydottalk`).
 - **No remote access.** TLS and a non-loopback bind are phase J4, after a security
   review (XWP section 2; contract S, section 6.2).
-- Not in 1.3: server-side prepared statements, parameter binding, savepoints,
+- Not in 1.4: server-side prepared statements, parameter binding, savepoints,
   isolation levels; READY `'F'` is not sent (XWP NOT CLAIMED).
-- META kinds 4 (indexes) and 5 (types) answer `0A000` (contract S, 9a).
+- META kind 5 (types) answers `0A000` (contract S, 9a); kinds 4 and 7 are served from 1.4 (9i).
 - Acceptance items 2 (timed parallel slow SELECTs) and 3 (crash isolation) are not
   automated (contract S, 9b).
 - Index upkeep finding: on a Cascade database, COMMIT's index upkeep does not find
