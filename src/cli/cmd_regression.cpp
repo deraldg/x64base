@@ -333,6 +333,7 @@ enum class RegressionValidator {
     XcolSkipV1,          // 2026-12-19 FOR scans skip blocks the zone map rules out (columnar lane C2a)
     XcolSqlselSkipV1,    // 2026-12-19 SQLSEL WHERE skips blocks the zone map rules out (columnar lane C2b-1)
     CountOrderV1,        // 2026-12-19 COUNT counts the same records whatever the index order
+    XcolSqlselAggV1,     // 2026-12-19 SQLSEL plain aggregates read from the column copy (columnar lane C2b-2)
     ForNullV1,           // 2026-12-19 a FOR that comes out NULL is not taken (ruling R5)
     ScanBoundEvalV1      // 2026-12-18 bound FOR leaves (columnar lane C0b), same rowset
 };
@@ -458,7 +459,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 201> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 202> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -2261,6 +2262,15 @@ constexpr std::array<RegressionSpec, 201> kRegressionSpecs{{
         false,
         RegressionValidator::CountOrderV1,
         true    // COUNT reports through cli::cmdout
+    },
+    {
+        "XCOL_SQLSEL_AGG",
+        "xcol_sqlsel_agg_regression.dts",
+        "SQLSEL PLAIN AGGREGATES ARE READ FROM THE COLUMN COPY, WITH THE SAME ANSWERS (columnar lane C2b-2, owner 'cont' 2026-12-19 PT on the plan; rulings C2b-a..C2b-e). A statement whose items are all COUNT(*), or COUNT / SUM / AVG / MIN / MAX of a bare (or alias.) N or F field, or COUNT / MIN / MAX of a D field, over one table, with no GROUP BY, HAVING, ORDER BY, LIMIT or DISTINCT, is answered from a FRESH column copy (<table>.xcol, BUILDCOL) when the copy's min/max decide the WHERE for every block: a block false for every row is passed over, a block true for every row is read from the copy's values. Deleted rows never count; NULL cells are counted apart; a cell the copy holds as not-a-number is checked on its record: a blank one is counted as blank, anything else ('1e5') sends the statement to the rows. SUM and AVG add the stored doubles in record order; MIN and MAX keep the first record holding the extreme and print its own text. A block the WHERE leaves undecided, staged rows in an SQL transaction, a stale copy, SET PARALLEL or SET COLUMNAR OFF send the WHOLE statement to the row path (ruling C2b-d). The .xcol format moves to v3 (N/F status 0 only for plain decimal text), so a copy built before this needs BUILDCOL again. BUILDCOL TRACE ON prints one 'XCOL: SQLSEL aggregate ...' line saying whether the copy answered and, if not, why; SET COLUMNAR ON prints it only when the copy was not used. CLI only (ruling C2b-e). Fixture XSAFIX: 20,000 rows (3 blocks), A sorted, F N(10,2) and D NULL on every 37th record, E F(12,3), B N(6,1) blank from record 18,001, 198 deleted. XcolSqlselAggV1 grades twelve blocks: G1/G2 every plain aggregate from the copy and the same under OFF; G3/G4 WHERE true on one block and false on two, and the same under OFF; G5/G6 blanks; G7 a WHERE false everywhere (NULL answers); G8 a table alias; G9 the row path and its reasons (undecided block, GROUP BY, COUNT(DISTINCT), SUM(<expr>), a C field, a stale copy); G10 the record pointer stays put; G11 staged rows read their staged value; G12 SET COLUMNAR ON. Disposable SANDBOX XSAFIX erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::XcolSqlselAggV1,
+        true    // XCOL lines and BUILDCOL report through cli::cmdout / SQLSEL diagnostics
     },
     {
         "FOR_NULL",
@@ -8168,6 +8178,221 @@ bool validate_count_order(const std::string& transcript)
     return true;
 }
 
+// XCOL_SQLSEL_AGG (2026-12-19 PT, columnar lane C2b-2): per block, the XCOL
+// and SQLSEL lines, the result rows (' | ') and single-value lines, in order.
+template <std::size_t N>
+bool require_xcol_agg_lines(const std::string& transcript, const char* marker,
+                            const std::array<const char*, N>& expected)
+{
+    const char* L = "XCOL_SQLSEL_AGG";
+    std::vector<std::string> all, got;
+    std::string error;
+    if (!transcript_block(transcript, std::string(marker) + "-BEGIN",
+                          std::string(marker) + "-END", all, error)) {
+        std::cout << L << ": FAIL -- " << error << "\n";
+        return false;
+    }
+    const auto single_value = [](const std::string& l) {
+        std::size_t i = (!l.empty() && l[0] == '-') ? 1 : 0;
+        const std::size_t digits_from = i;
+        while (i < l.size() && l[i] >= '0' && l[i] <= '9') ++i;
+        if (i == digits_from) return false;
+        if (i == l.size()) return true;
+        if (l[i] != '.') return false;
+        const std::size_t frac_from = ++i;
+        while (i < l.size() && l[i] >= '0' && l[i] <= '9') ++i;
+        return i > frac_from && i == l.size();
+    };
+    for (const auto& raw : all) {
+        std::string l = clean_transcript_line(raw);
+        while (l.rfind("sql> ", 0) == 0 || l.rfind(". ", 0) == 0) l = clean_transcript_line(l.substr(l[0] == 's' ? 5 : 2));
+        if (l.rfind("XCOL: ", 0) == 0 || l.rfind("SQLSEL: ", 0) == 0 ||
+            l.find(" | ") != std::string::npos || single_value(l))
+            got.push_back(l);
+    }
+    bool ok = got.size() == N;
+    for (std::size_t i = 0; ok && i < N; ++i) ok = got[i] == expected[i];
+    if (!ok) {
+        std::cout << L << ": FAIL -- " << marker << " expected " << N << " graded line(s):\n";
+        for (const char* e : expected) std::cout << "  expected: " << e << "\n";
+        for (const auto& g : got) std::cout << "  actual  : " << g << "\n";
+    }
+    return ok;
+}
+
+bool validate_xcol_sqlsel_agg(const std::string& transcript)
+{
+    static constexpr std::array<const char*, 16> g1{{
+        "XCOL: SQLSEL aggregate read from the column copy (0 of 3 blocks skipped)",
+        "SQLSEL: COUNT(F) aggregate -- 19267 of 19802 row(s) carried a value; 535 NULL.",
+        "SQLSEL: SUM(F) aggregate -- 19267 of 19802 row(s) carried a value; 535 NULL.",
+        "SQLSEL: AVG(F) aggregate -- 19267 of 19802 row(s) carried a value; 535 NULL.",
+        "SQLSEL: MIN(F) aggregate -- 19267 of 19802 row(s) carried a value; 535 NULL.",
+        "SQLSEL: MAX(F) aggregate -- 19267 of 19802 row(s) carried a value; 535 NULL.",
+        "SQLSEL: COUNT(D) aggregate -- 19267 of 19802 row(s) carried a value; 535 NULL.",
+        "SQLSEL: MIN(D) aggregate -- 19267 of 19802 row(s) carried a value; 535 NULL.",
+        "SQLSEL: MAX(D) aggregate -- 19267 of 19802 row(s) carried a value; 535 NULL.",
+        "SQLSEL: aggregation produced 1 group row(s) from 19802 source row(s).",
+        "COUNT(*) | COUNT(F) | SUM(F) | AVG(F) | MIN(F) | MAX(F) | COUNT(D) | MIN(D) | MAX(D)",
+        "19802 | 19267 | 384354.80 | 19.95 | -30.00 | 69.90 | 19267 | 20200101 | 20200719",
+        "XCOL: SQLSEL aggregate read from the column copy (0 of 3 blocks skipped)",
+        "SQLSEL: aggregation produced 1 group row(s) from 19802 source row(s).",
+        "SUM(A) | AVG(E) | SUM(E) | MIN(E) | MAX(E) | MAX(G)",
+        "198020199 | 69.711 | 1380410.446 | 0.000 | 139.429 | 6"}};
+    static constexpr std::array<const char*, 14> g2{{
+        "SQLSEL: COUNT(F) aggregate -- 19267 of 19802 row(s) carried a value; 535 NULL.",
+        "SQLSEL: SUM(F) aggregate -- 19267 of 19802 row(s) carried a value; 535 NULL.",
+        "SQLSEL: AVG(F) aggregate -- 19267 of 19802 row(s) carried a value; 535 NULL.",
+        "SQLSEL: MIN(F) aggregate -- 19267 of 19802 row(s) carried a value; 535 NULL.",
+        "SQLSEL: MAX(F) aggregate -- 19267 of 19802 row(s) carried a value; 535 NULL.",
+        "SQLSEL: COUNT(D) aggregate -- 19267 of 19802 row(s) carried a value; 535 NULL.",
+        "SQLSEL: MIN(D) aggregate -- 19267 of 19802 row(s) carried a value; 535 NULL.",
+        "SQLSEL: MAX(D) aggregate -- 19267 of 19802 row(s) carried a value; 535 NULL.",
+        "SQLSEL: aggregation produced 1 group row(s) from 19802 source row(s).",
+        "COUNT(*) | COUNT(F) | SUM(F) | AVG(F) | MIN(F) | MAX(F) | COUNT(D) | MIN(D) | MAX(D)",
+        "19802 | 19267 | 384354.80 | 19.95 | -30.00 | 69.90 | 19267 | 20200101 | 20200719",
+        "SQLSEL: aggregation produced 1 group row(s) from 19802 source row(s).",
+        "SUM(A) | AVG(E) | SUM(E) | MIN(E) | MAX(E) | MAX(G)",
+        "198020199 | 69.711 | 1380410.446 | 0.000 | 139.429 | 6"}};
+    static constexpr std::array<const char*, 11> g3{{
+        "XCOL: SQLSEL aggregate read from the column copy (2 of 3 blocks skipped)",
+        "SQLSEL: SUM(F) aggregate -- 3483 of 3580 row(s) carried a value; 97 NULL.",
+        "SQLSEL: MIN(D) aggregate -- 3483 of 3580 row(s) carried a value; 97 NULL.",
+        "SQLSEL: aggregation produced 1 group row(s) from 3580 source row(s).",
+        "COUNT(*) | SUM(F) | MIN(D) | MAX(E)",
+        "3580 | 71011.60 | 20200612 | 139.429",
+        "XCOL: SQLSEL aggregate not read from the column copy (WHERE is undecided for block 1 of 3)",
+        "XCOL: SQLSEL XSAFIX skipped 1 of 3 blocks",
+        "SQLSEL: aggregation produced 1 group row(s) from 15784 source row(s).",
+        "COUNT(*) | AVG(F)",
+        "15784 | 19.85"}};
+    static constexpr std::array<const char*, 10> g4{{
+        "XCOL: SQLSEL XSAFIX no skipping (SET COLUMNAR OFF)",
+        "SQLSEL: SUM(F) aggregate -- 3483 of 3580 row(s) carried a value; 97 NULL.",
+        "SQLSEL: MIN(D) aggregate -- 3483 of 3580 row(s) carried a value; 97 NULL.",
+        "SQLSEL: aggregation produced 1 group row(s) from 3580 source row(s).",
+        "COUNT(*) | SUM(F) | MIN(D) | MAX(E)",
+        "3580 | 71011.60 | 20200612 | 139.429",
+        "XCOL: SQLSEL XSAFIX no skipping (SET COLUMNAR OFF)",
+        "SQLSEL: aggregation produced 1 group row(s) from 15784 source row(s).",
+        "COUNT(*) | AVG(F)",
+        "15784 | 19.85"}};
+    static constexpr std::array<const char*, 9> g5{{
+        "XCOL: SQLSEL aggregate read from the column copy (0 of 3 blocks skipped)",
+        "SQLSEL: COUNT(B) aggregate -- 17822 of 19802 row(s) carried a value; 1980 blank.",
+        "SQLSEL: SUM(B) aggregate -- 17822 of 19802 row(s) carried a value; 1980 blank.",
+        "SQLSEL: AVG(B) aggregate -- 17822 of 19802 row(s) carried a value; 1980 blank.",
+        "SQLSEL: MIN(B) aggregate -- 17822 of 19802 row(s) carried a value; 1980 blank.",
+        "SQLSEL: MAX(B) aggregate -- 17822 of 19802 row(s) carried a value; 1980 blank.",
+        "SQLSEL: aggregation produced 1 group row(s) from 19802 source row(s).",
+        "COUNT(B) | SUM(B) | AVG(B) | MIN(B) | MAX(B)",
+        "17822 | 43691.9 | 2.45 | 0.0 | 4.9"}};
+    static constexpr std::array<const char*, 8> g6{{
+        "SQLSEL: COUNT(B) aggregate -- 17822 of 19802 row(s) carried a value; 1980 blank.",
+        "SQLSEL: SUM(B) aggregate -- 17822 of 19802 row(s) carried a value; 1980 blank.",
+        "SQLSEL: AVG(B) aggregate -- 17822 of 19802 row(s) carried a value; 1980 blank.",
+        "SQLSEL: MIN(B) aggregate -- 17822 of 19802 row(s) carried a value; 1980 blank.",
+        "SQLSEL: MAX(B) aggregate -- 17822 of 19802 row(s) carried a value; 1980 blank.",
+        "SQLSEL: aggregation produced 1 group row(s) from 19802 source row(s).",
+        "COUNT(B) | SUM(B) | AVG(B) | MIN(B) | MAX(B)",
+        "17822 | 43691.9 | 2.45 | 0.0 | 4.9"}};
+    static constexpr std::array<const char*, 4> g7{{
+        "XCOL: SQLSEL aggregate read from the column copy (3 of 3 blocks skipped)",
+        "SQLSEL: aggregation produced 1 group row(s) from 0 source row(s).",
+        "COUNT(*) | COUNT(F) | SUM(F) | MIN(D)",
+        "0 | 0 | .NULL. | .NULL."}};
+    static constexpr std::array<const char*, 10> g8{{
+        "XCOL: SQLSEL aggregate read from the column copy (2 of 3 blocks skipped)",
+        "SQLSEL: SUM(x.F) aggregate -- 3483 of 3580 row(s) carried a value; 97 NULL.",
+        "SQLSEL: aggregation produced 1 group row(s) from 3580 source row(s).",
+        "COUNT(*) | SUM(x.F)",
+        "3580 | 71011.60",
+        "XCOL: SQLSEL aggregate read from the column copy (2 of 3 blocks skipped)",
+        "SQLSEL: SUM(F) aggregate -- 3483 of 3580 row(s) carried a value; 97 NULL.",
+        "SQLSEL: aggregation produced 1 group row(s) from 3580 source row(s).",
+        "COUNT(*) | SUM(F)",
+        "3580 | 71011.60"}};
+    static constexpr std::array<const char*, 32> g9{{
+        "XCOL: SQLSEL aggregate not read from the column copy (WHERE is undecided for block 2 of 3)",
+        "XCOL: SQLSEL XSAFIX skipped 1 of 3 blocks",
+        "SQLSEL: SUM(F) aggregate -- 9634 of 9901 row(s) carried a value; 267 NULL.",
+        "SQLSEL: aggregation produced 1 group row(s) from 9901 source row(s).",
+        "COUNT(*) | SUM(F)",
+        "9901 | 192213.60",
+        "XCOL: SQLSEL aggregate not read from the column copy (GROUP BY, HAVING, ORDER BY, LIMIT or DISTINCT)",
+        "XCOL: SQLSEL XSAFIX skipped 2 of 3 blocks",
+        "SQLSEL: aggregation produced 7 group row(s) from 9 source row(s).",
+        "G | COUNT(*)",
+        "6 | 1",
+        "0 | 2",
+        "1 | 2",
+        "2 | 1",
+        "3 | 1",
+        "4 | 1",
+        "5 | 1",
+        "XCOL: SQLSEL aggregate not read from the column copy (an item the copy does not answer (COUNT(DISTINCT G)))",
+        "SQLSEL: aggregation produced 1 group row(s) from 19802 source row(s).",
+        "7",
+        "XCOL: SQLSEL aggregate not read from the column copy (an item the copy does not answer (SUM(A * 2)))",
+        "SQLSEL: aggregation produced 1 group row(s) from 19802 source row(s).",
+        "396040398.000000",
+        "XCOL: SQLSEL aggregate not read from the column copy (an item the copy does not answer (COUNT(C)))",
+        "SQLSEL: aggregation produced 1 group row(s) from 19802 source row(s).",
+        "19802",
+        "XCOL: SQLSEL aggregate not read from the column copy (stale (write generation 2 -> 3))",
+        "SQLSEL: aggregation produced 1 group row(s) from 19802 source row(s).",
+        "1380389.303",
+        "XCOL: SQLSEL aggregate read from the column copy (0 of 3 blocks skipped)",
+        "SQLSEL: aggregation produced 1 group row(s) from 19802 source row(s).",
+        "1380389.303"}};
+    static constexpr std::array<const char*, 7> g10{{
+        "XCOL: SQLSEL aggregate read from the column copy (0 of 3 blocks skipped)",
+        "SQLSEL: MIN(F) aggregate -- 19267 of 19802 row(s) carried a value; 535 NULL.",
+        "SQLSEL: MAX(F) aggregate -- 19267 of 19802 row(s) carried a value; 535 NULL.",
+        "SQLSEL: aggregation produced 1 group row(s) from 19802 source row(s).",
+        "MIN(F) | MAX(F)",
+        "-30.00 | 69.90",
+        "17"}};
+    static constexpr std::array<const char*, 12> g11{{
+        "SQLSEL: transaction begun; the first DML statement will take its table fence.",
+        "XCOL: SQLSEL XSAFIX (UPDATE/DELETE source) skipped 2 of 3 blocks",
+        "SQLSEL: UPDATE staged 1 row(s) in the active transaction.",
+        "XCOL: SQLSEL aggregate not read from the column copy (this transaction has staged rows)",
+        "SQLSEL: MAX(F) aggregate -- 19267 of 19802 row(s) carried a value; 535 NULL.",
+        "SQLSEL: aggregation produced 1 group row(s) from 19802 source row(s).",
+        "1000.00",
+        "SQLSEL: transaction rolled back.",
+        "XCOL: SQLSEL aggregate read from the column copy (0 of 3 blocks skipped)",
+        "SQLSEL: MAX(F) aggregate -- 19267 of 19802 row(s) carried a value; 535 NULL.",
+        "SQLSEL: aggregation produced 1 group row(s) from 19802 source row(s).",
+        "69.90"}};
+    static constexpr std::array<const char*, 6> g12{{
+        "SQLSEL: SUM(F) aggregate -- 19267 of 19802 row(s) carried a value; 535 NULL.",
+        "SQLSEL: aggregation produced 1 group row(s) from 19802 source row(s).",
+        "384354.80",
+        "XCOL: SQLSEL aggregate not read from the column copy (GROUP BY, HAVING, ORDER BY, LIMIT or DISTINCT)",
+        "SQLSEL: SUM(F) aggregate -- 19267 of 19802 row(s) carried a value; 535 NULL.",
+        "SQLSEL: aggregation produced 0 group row(s) from 19802 source row(s)."}};
+    if (!require_xcol_agg_lines(transcript, "XSA-G1", g1) ||
+        !require_xcol_agg_lines(transcript, "XSA-G2", g2) ||
+        !require_xcol_agg_lines(transcript, "XSA-G3", g3) ||
+        !require_xcol_agg_lines(transcript, "XSA-G4", g4) ||
+        !require_xcol_agg_lines(transcript, "XSA-G5", g5) ||
+        !require_xcol_agg_lines(transcript, "XSA-G6", g6) ||
+        !require_xcol_agg_lines(transcript, "XSA-G7", g7) ||
+        !require_xcol_agg_lines(transcript, "XSA-G8", g8) ||
+        !require_xcol_agg_lines(transcript, "XSA-G9", g9) ||
+        !require_xcol_agg_lines(transcript, "XSA-G10", g10) ||
+        !require_xcol_agg_lines(transcript, "XSA-G11", g11) ||
+        !require_xcol_agg_lines(transcript, "XSA-G12", g12)) {
+        return false;
+    }
+    std::cout << "XCOL_SQLSEL_AGG: PASS -- 12/12 blocks: plain aggregates read from the column\n"
+                 "  copy give the row path's answers and lines; NULLs, blanks, deleted rows,\n"
+                 "  an alias, staged rows and every fallback reason checked.\n";
+    return true;
+}
+
 bool validate_xcol_sqlsel_skip(const std::string& transcript)
 {
 #define XQS2 "XCOL: SQLSEL XQSFIX skipped 2 of 3 blocks"
@@ -8181,7 +8406,11 @@ bool validate_xcol_sqlsel_skip(const std::string& transcript)
     static constexpr std::array<const char*, 2> s3{{"XCOL: SQLSEL XQSFIX skipped 0 of 3 blocks", "100"}};
     static constexpr std::array<const char*, 4> s4{{
         "XCOL: SQLSEL XQSFIX skipped 1 of 3 blocks", "3000", XQS2, "49"}};
-    static constexpr std::array<const char*, 2> s5{{XQS2, "10 | 199955 | 19991 | 20000"}};
+    // C2b-2 (2026-12-19 PT): block 3 straddles A = 19990, so the aggregate is
+    // not answered from the copy; the trace says so before the row scan skips.
+    static constexpr std::array<const char*, 3> s5{{
+        "XCOL: SQLSEL aggregate not read from the column copy (WHERE is undecided for block 3 of 3)",
+        XQS2, "10 | 199955 | 19991 | 20000"}};
     static constexpr std::array<const char*, 4> s6{{XQS2, "399", XQS2, "1801"}};
     static constexpr std::array<const char*, 3> s7{{XQS2, "20000", "19999"}};
     static constexpr std::array<const char*, 2> s8{{XQS2, "9"}};
@@ -12781,6 +13010,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_xcol_sqlsel_skip(transcript);
         case RegressionValidator::CountOrderV1:
             return validate_count_order(transcript);
+        case RegressionValidator::XcolSqlselAggV1:
+            return validate_xcol_sqlsel_agg(transcript);
         case RegressionValidator::ForNullV1:
             return validate_for_null(transcript);
         case RegressionValidator::WriteForRefuseV1:

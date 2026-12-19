@@ -1,0 +1,144 @@
+* ============================================================================
+* XCOL_SQLSEL_AGG -- SQLSEL plain aggregates read from the column copy
+*
+* Status: CANDIDATE / explicit-run. Owner "cont" 2026-12-19 PT on the plan
+* (columnar lane C2b-2, rulings C2b-a..C2b-e).
+* Safety: MUTATING (SANDBOX only; self-bootstrapping and self-erasing)
+*
+* WHY THIS SPEC EXISTS. A plain aggregate statement -- COUNT(*), and COUNT /
+* SUM / AVG / MIN / MAX of a bare N or F field (COUNT / MIN / MAX of a D
+* field), one table, no GROUP BY, HAVING, ORDER BY, LIMIT or DISTINCT -- is
+* answered from a FRESH column copy when the copy decides the WHERE for every
+* block (false for every row: passed over; true for every row: its values are
+* read). Anything else sends the WHOLE statement to the row path. Every
+* answer and every SQLSEL line must equal the answer with SET COLUMNAR OFF.
+* BUILDCOL TRACE ON prints one "XCOL: SQLSEL aggregate ..." line saying
+* whether the copy answered and, if not, why.
+*
+* XSA fixture: 20,000 rows (3 blocks: 8,192 / 8,192 / 3,616). A = RECNO()
+* (sorted); F N(10,2) NULL = MOD(RECNO() * 7, 1000) / 10 - 30, NULL on every
+* 37th record; E F(12,3) = MOD(RECNO() * 31, 977) / 7; D NULL dates (sorted),
+* NULL with F; B N(6,1) blank from record 18,001; G = MOD(RECNO(), 7);
+* records whose A is a multiple of 101 deleted.
+* G1 every plain aggregate, no WHERE, from the copy; G2 the same, OFF.
+* G3 WHERE true on block 3, false on blocks 1-2; G4 the same, OFF.
+* G5 blanks (B) counted on their records; G6 the same, OFF.
+* G7 a WHERE false everywhere: NULL answers. G8 a table alias and x.A.
+* G9 the row path, with the reason: a block WHERE leaves undecided, GROUP BY,
+* COUNT(DISTINCT ..), SUM(<expr>), a C field, a stale copy.
+* G10 the record pointer is where it was. G11 staged rows in an SQL
+* transaction send the statement to the rows (they read the staged value).
+* G12 SET COLUMNAR ON prints only when the copy was not used.
+* ============================================================================
+
+SET ECHO OFF
+SET TALK OFF
+STOP_ON_ERROR OFF
+SET PATH DBF dbf/sandbox
+SET PATH INDEXES indexes/sandbox
+SET PATH LMDB lmdb/sandbox
+
+FORMULA "XSA-BEGIN"
+
+ERASE TABLE XSAFIX CONFIRM
+CREATE X64 XSAFIX (A N(8,0), F N(10,2) NULL, E F(12,3), D D NULL, B N(6,1), G N(4,0), C C(4))
+APPEND MANY 20000
+SQLSEL UPDATE XSAFIX SET A = RECNO(), F = MOD(RECNO() * 7, 1000) / 10 - 30, E = MOD(RECNO() * 31, 977) / 7, D = CTOD('2020-01-01') + INT(RECNO() / 100), B = MOD(RECNO(), 50) / 10, G = MOD(RECNO(), 7), C = 'K' WHERE RECNO() <= 9000
+SQLSEL UPDATE XSAFIX SET A = RECNO(), F = MOD(RECNO() * 7, 1000) / 10 - 30, E = MOD(RECNO() * 31, 977) / 7, D = CTOD('2020-01-01') + INT(RECNO() / 100), B = MOD(RECNO(), 50) / 10, G = MOD(RECNO(), 7), C = 'K' WHERE RECNO() > 9000 AND RECNO() <= 18000
+SQLSEL UPDATE XSAFIX SET A = RECNO(), F = MOD(RECNO() * 7, 1000) / 10 - 30, E = MOD(RECNO() * 31, 977) / 7, D = CTOD('2020-01-01') + INT(RECNO() / 100), G = MOD(RECNO(), 7), C = 'K' WHERE RECNO() > 18000
+SQLSEL UPDATE XSAFIX SET F = NULL, D = NULL WHERE MOD(RECNO(), 37) = 0
+USE
+USE XSAFIX
+DELETE FOR MOD(A, 101) = 0
+USE
+USE XSAFIX
+BUILDCOL
+SET COLUMNAR AUTO
+BUILDCOL TRACE ON
+
+FORMULA "XSA-G1-BEGIN"
+SQLSEL SELECT COUNT(*), COUNT(F), SUM(F), AVG(F), MIN(F), MAX(F), COUNT(D), MIN(D), MAX(D) FROM XSAFIX
+SQLSEL SELECT SUM(A), AVG(E), SUM(E), MIN(E), MAX(E), MAX(G) FROM XSAFIX
+FORMULA "XSA-G1-END"
+
+FORMULA "XSA-G2-BEGIN"
+SET COLUMNAR OFF
+SQLSEL SELECT COUNT(*), COUNT(F), SUM(F), AVG(F), MIN(F), MAX(F), COUNT(D), MIN(D), MAX(D) FROM XSAFIX
+SQLSEL SELECT SUM(A), AVG(E), SUM(E), MIN(E), MAX(E), MAX(G) FROM XSAFIX
+SET COLUMNAR AUTO
+FORMULA "XSA-G2-END"
+
+FORMULA "XSA-G3-BEGIN"
+SQLSEL SELECT COUNT(*), SUM(F), MIN(D), MAX(E) FROM XSAFIX WHERE A > 16384
+SQLSEL SELECT COUNT(*), AVG(F) FROM XSAFIX WHERE A <= 16384 AND D >= DATE '2020-01-01'
+FORMULA "XSA-G3-END"
+
+FORMULA "XSA-G4-BEGIN"
+SET COLUMNAR OFF
+SQLSEL SELECT COUNT(*), SUM(F), MIN(D), MAX(E) FROM XSAFIX WHERE A > 16384
+SQLSEL SELECT COUNT(*), AVG(F) FROM XSAFIX WHERE A <= 16384 AND D >= DATE '2020-01-01'
+SET COLUMNAR AUTO
+FORMULA "XSA-G4-END"
+
+FORMULA "XSA-G5-BEGIN"
+SQLSEL SELECT COUNT(B), SUM(B), AVG(B), MIN(B), MAX(B) FROM XSAFIX
+FORMULA "XSA-G5-END"
+
+FORMULA "XSA-G6-BEGIN"
+SET COLUMNAR OFF
+SQLSEL SELECT COUNT(B), SUM(B), AVG(B), MIN(B), MAX(B) FROM XSAFIX
+SET COLUMNAR AUTO
+FORMULA "XSA-G6-END"
+
+FORMULA "XSA-G7-BEGIN"
+SQLSEL SELECT COUNT(*), COUNT(F), SUM(F), MIN(D) FROM XSAFIX WHERE A > 99999
+FORMULA "XSA-G7-END"
+
+FORMULA "XSA-G8-BEGIN"
+SQLSEL SELECT COUNT(*), SUM(x.F) FROM XSAFIX x WHERE x.A < 0 OR A > 16384
+SQLSEL SELECT COUNT(*), SUM(F) FROM XSAFIX x WHERE x.A > 16384
+FORMULA "XSA-G8-END"
+
+FORMULA "XSA-G9-BEGIN"
+SQLSEL SELECT COUNT(*), SUM(F) FROM XSAFIX WHERE A > 20000 / 2
+SQLSEL SELECT G, COUNT(*) FROM XSAFIX WHERE A > 19990 GROUP BY G
+SQLSEL SELECT COUNT(DISTINCT G) FROM XSAFIX
+SQLSEL SELECT SUM(A * 2) FROM XSAFIX
+SQLSEL SELECT COUNT(C) FROM XSAFIX
+GO 5
+REPLACE E WITH 1
+SQLSEL SELECT SUM(E) FROM XSAFIX
+BUILDCOL
+SQLSEL SELECT SUM(E) FROM XSAFIX
+FORMULA "XSA-G9-END"
+
+FORMULA "XSA-G10-BEGIN"
+GO 17
+SQLSEL SELECT MIN(F), MAX(F) FROM XSAFIX
+? RECNO()
+FORMULA "XSA-G10-END"
+
+FORMULA "XSA-G11-BEGIN"
+SET MODE SQL
+SQLSEL BEGIN TRANSACTION
+SQLSEL UPDATE XSAFIX SET F = 1000 WHERE A = 3
+SQLSEL SELECT MAX(F) FROM XSAFIX
+SQLSEL ROLLBACK
+SQLSEL SELECT MAX(F) FROM XSAFIX
+SET MODE NATIVE
+FORMULA "XSA-G11-END"
+
+FORMULA "XSA-G12-BEGIN"
+BUILDCOL TRACE OFF
+SET COLUMNAR ON
+SQLSEL SELECT SUM(F) FROM XSAFIX
+SQLSEL SELECT SUM(F) FROM XSAFIX GROUP BY G HAVING SUM(F) > 1000000
+SET COLUMNAR AUTO
+BUILDCOL TRACE ON
+FORMULA "XSA-G12-END"
+
+BUILDCOL TRACE OFF
+USE
+ERASE TABLE XSAFIX CONFIRM
+
+FORMULA "XSA-END"

@@ -159,4 +159,38 @@ std::vector<SkipRange> false_ranges(const ZoneMap& zm,
                                     const std::function<bool(std::uint32_t)>& block_false,
                                     std::uint32_t* blocks_skipped = nullptr);
 
+
+// ---- C2b-2: reading column VALUES (SQLSEL plain aggregates) ---------------
+// The rows of one block as the copy holds them: one deleted flag per row, and
+// per requested column one status byte per row (0 value, 1 NULL, 2 blank or
+// not plain text) and the values (N/F: 8-byte double; D: the 8 date bytes).
+struct BlockValues {
+    std::uint64_t first = 0;
+    std::uint32_t rows = 0;
+    std::vector<unsigned char> deleted;
+    std::vector<std::vector<unsigned char>> status;   // per requested column
+    std::vector<std::vector<unsigned char>> values;   // per requested column
+};
+
+// Reads the values of a FRESH copy, block by block, for the requested fields
+// (1-based numbers, in the order given). open() fails, with why, when the
+// copy is not fresh or lacks a field; read() checks each column block's
+// checksum.
+class ColumnReader {
+public:
+    bool open(xbase::DbArea& area, const std::vector<int>& field1s, std::string* why);
+    std::uint32_t blocks() const { return static_cast<std::uint32_t>(blocks_.size()); }
+    std::uint32_t nulls(std::uint32_t b, std::size_t col) const { return blocks_[b].cells[col].nulls; }
+    std::uint32_t blanks(std::uint32_t b, std::size_t col) const { return blocks_[b].cells[col].blanks; }
+    std::uint32_t value_bytes(std::size_t col) const { return vb_[col]; }
+    bool read(std::uint32_t b, BlockValues& out, std::string* why);
+private:
+    struct Cell { std::uint64_t at = 0, len = 0, check = 0; std::uint32_t nulls = 0, blanks = 0; };
+    struct Block { std::uint64_t first = 0, deleted_at = 0; std::uint32_t rows = 0; std::vector<Cell> cells; };
+    std::string path_;
+    std::size_t cols_ = 0;
+    std::vector<std::uint32_t> vb_;
+    std::vector<Block> blocks_;
+};
+
 } // namespace cli::xcol
