@@ -5,8 +5,6 @@
 #include <wx/frame.h>
 #include <wx/bookctrl.h>
 #include <wx/listbox.h>
-#include <wx/choice.h>
-#include <wx/combobox.h>
 #include <wx/listctrl.h>
 #include <wx/menu.h>
 #include <wx/settings.h>
@@ -16,9 +14,6 @@
 
 #include <nlohmann/json.hpp>
 
-#ifdef _WIN32
-#include <wx/msw/wrapwin.h>  // windows.h with NOMINMAX
-#endif
 
 #include <algorithm>
 #include <cmath>
@@ -153,18 +148,6 @@ void apply_one(wxWindow* w, const Settings& s, int sys) {
     w->SetFont(f);
     w->InvalidateBestSize();   // buttons and labels re-measure for the new letters
     if (auto* lb = dynamic_cast<wxListBox*>(w)) fit_list(lb);
-#ifdef _WIN32
-    // A native Windows combo box keeps the height of the letters it was
-    // created with, so larger text was cut at top and bottom (Workbench
-    // Metadata snapshot box, Grimwood 20 pt). Set the edit field and list
-    // item heights for the new letters, then re-measure.
-    if (dynamic_cast<wxComboBox*>(w) || dynamic_cast<wxChoice*>(w)) {
-        const LPARAM h = w->GetCharHeight() + 4;
-        ::SendMessage(static_cast<HWND>(w->GetHandle()), CB_SETITEMHEIGHT, static_cast<WPARAM>(-1), h);
-        ::SendMessage(static_cast<HWND>(w->GetHandle()), CB_SETITEMHEIGHT, 0, h);
-        w->InvalidateBestSize();
-    }
-#endif
     // A grid keeps room for its header and a few rows in the new letters, so
     // a page that runs out of room scrolls instead of squeezing a grid to its
     // header (measured: the Cascade lower panel vanished at 24 pt).
