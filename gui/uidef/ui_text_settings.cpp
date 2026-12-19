@@ -1,6 +1,7 @@
 // gui/uidef/ui_text_settings.cpp -- see ui_text_settings.hpp for the contract.
 #include "ui_text_settings.hpp"
 
+#include <wx/display.h>
 #include <wx/frame.h>
 #include <wx/listbox.h>
 #include <wx/listctrl.h>
@@ -203,6 +204,25 @@ void apply_all(wxWindow* top, const Settings& s) {
     top->Refresh();
 }
 
+// A top-level window never opens larger than the screen's work area (the
+// part the taskbar leaves): at a large text size the sizers ask for more, and
+// the pages scroll instead (owner 2026-12-18: the Workbench status bar sat
+// under the taskbar).
+void fit_screen(wxWindow* top) {
+    if (!top || !top->IsTopLevel()) return;
+    const int at = wxDisplay::GetFromWindow(top);
+    const wxRect area = wxDisplay(at == wxNOT_FOUND ? 0u : static_cast<unsigned>(at)).GetClientArea();
+    if (area.IsEmpty()) return;
+    const wxSize mn = top->GetMinSize();
+    top->SetMinSize(wxSize(mn.x > area.width ? area.width : mn.x, mn.y > area.height ? area.height : mn.y));
+    wxRect r = top->GetRect();
+    r.width = std::min(r.width, area.width);
+    r.height = std::min(r.height, area.height);
+    r.x = std::clamp(r.x, area.x, area.GetRight() - r.width + 1);
+    r.y = std::clamp(r.y, area.y, area.GetBottom() - r.height + 1);
+    if (r != top->GetRect()) top->SetSize(r);
+}
+
 void change(wxFrame* frame, int step) {
     const int sys = system_size();
     Settings s = g_now;
@@ -210,6 +230,7 @@ void change(wxFrame* frame, int step) {
     else s.size = std::clamp((s.size > 0 ? s.size : sys) + step, kMin, kMax);
     g_now = s;
     apply_all(frame, s);
+    fit_screen(frame);
     for (wxWindow* c : frame->GetChildren())   // open dialogs too
         if (c->IsTopLevel()) apply_all(c, s);
     save(s);
@@ -236,6 +257,8 @@ void install(wxFrame* frame) {
     g_reference = base_of(frame).font.GetPointSize();
     g_now = from(read_object());
     apply_all(frame, g_now);   // also at the system size: entry hints get their room
+    fit_screen(frame);
+    frame->CallAfter([frame] { fit_screen(frame); });   // once shown and placed
 
     wxMenuBar* bar = frame->GetMenuBar();
     if (!bar) { bar = new wxMenuBar; frame->SetMenuBar(bar); }
@@ -259,6 +282,7 @@ void dress(wxWindow* top) {
         apply_tree(top, g_now, system_size());
         top->Layout();
         top->Fit();
+        fit_screen(top);
     }
 }
 
