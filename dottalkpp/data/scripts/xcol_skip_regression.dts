@@ -1,0 +1,106 @@
+* ============================================================================
+* XCOL_SKIP -- FOR scans skip blocks the column copy rules out, same rows
+*
+* Status: CANDIDATE / explicit-run. Owner go 2026-12-19 PT (columnar lane C2,
+* "yes" to C2 with a plan; C2a plan posted in the thread).
+* Safety: MUTATING (SANDBOX only; self-bootstrapping and self-erasing)
+*
+* WHY THIS SPEC EXISTS. With a FRESH column copy (<table>.xcol, BUILDCOL), a
+* whole-table FOR scan passes over a block of 8,192 rows when the block's
+* min/max make the bound condition false for every row (a zone map). Every
+* other row is read and decided as before, so every count must equal the
+* count with skipping off. BUILDCOL TRACE ON prints one "XCOL: ..." line per
+* scan, so the spec can see what was skipped.
+*
+* XCB fixture: 20,000 rows (3 blocks: 8,192 / 8,192 / 3,616). A = RECNO()
+* (sorted), B = MOD(RECNO() * 7919, 1000) (shuffled), C = A but NULL on
+* record 100 (block 1 has a NULL).
+* XCS-K1 sorted field: blocks skipped, count right. K2 the same with SKIP OFF.
+* K3 shuffled field: nothing skipped. K4 a NULL in a block keeps it (block
+* 1 is read for C > 17000 although its other values are all below 17000).
+* Note K4: COUNT FOR C < 50 is 49: the NULL on record 100 is not taken
+* (ruling R5, DQ-0139). It read 50 before that fix, which is how this spec
+* found the bug.
+* K5 AND/OR/NOT. K6 DELETE FOR / RECALL FOR over a skipping scan. K7 a stale
+* copy is not used. K8 a term the zone map cannot answer (A * 2 > 0): on
+* the LEFT of AND nothing is skipped (the zone test reads AND left first,
+* as the row test does); on the right the blocks are skipped. A function
+* term (LEN(TRIM(STR(A)))) makes the scan row-at-a-time: no skipping.
+* ============================================================================
+
+SET ECHO OFF
+SET TALK OFF
+STOP_ON_ERROR OFF
+SET PATH DBF dbf/sandbox
+SET PATH INDEXES indexes/sandbox
+SET PATH LMDB lmdb/sandbox
+
+FORMULA "XCS-BEGIN"
+
+ERASE TABLE XCSFIX CONFIRM
+CREATE X64 XCSFIX (A N(8,0), B N(8,0), C N(8,0) NULL)
+APPEND MANY 20000
+SQLSEL UPDATE XCSFIX SET A = RECNO(), B = MOD(RECNO() * 7919, 1000), C = RECNO() WHERE RECNO() <= 10000
+SQLSEL UPDATE XCSFIX SET A = RECNO(), B = MOD(RECNO() * 7919, 1000), C = RECNO() WHERE RECNO() > 10000
+SQLSEL UPDATE XCSFIX SET C = NULL WHERE A = 100
+USE
+USE XCSFIX
+BUILDCOL
+BUILDCOL TRACE ON
+
+FORMULA "XCS-K1-BEGIN"
+COUNT FOR A <= 1000
+COUNT FOR A > 19000
+COUNT FOR A >= 9000 AND A < 9100
+FORMULA "XCS-K1-END"
+
+FORMULA "XCS-K2-BEGIN"
+BUILDCOL SKIP OFF
+COUNT FOR A <= 1000
+COUNT FOR A > 19000
+COUNT FOR A >= 9000 AND A < 9100
+BUILDCOL SKIP ON
+FORMULA "XCS-K2-END"
+
+FORMULA "XCS-K3-BEGIN"
+COUNT FOR B < 5
+FORMULA "XCS-K3-END"
+
+FORMULA "XCS-K4-BEGIN"
+COUNT FOR C > 17000
+COUNT FOR C < 50
+FORMULA "XCS-K4-END"
+
+FORMULA "XCS-K5-BEGIN"
+COUNT FOR A < 100 OR A > 19990
+COUNT FOR NOT A > 10
+COUNT FOR A < 100 AND B < 500
+FORMULA "XCS-K5-END"
+
+FORMULA "XCS-K6-BEGIN"
+SET DELETED OFF
+DELETE FOR A > 19995
+COUNT FOR DELETED()
+RECALL FOR A > 19995
+COUNT FOR DELETED()
+FORMULA "XCS-K6-END"
+
+FORMULA "XCS-K7-BEGIN"
+GO 1
+REPLACE B WITH 999
+COUNT FOR A <= 1000
+BUILDCOL
+COUNT FOR A <= 1000
+FORMULA "XCS-K7-END"
+
+FORMULA "XCS-K8-BEGIN"
+COUNT FOR A * 2 > 0 AND A < 10
+COUNT FOR A < 10 AND A * 2 > 0
+COUNT FOR LEN(TRIM(STR(A))) > 0 AND A < 10
+FORMULA "XCS-K8-END"
+
+BUILDCOL TRACE OFF
+USE
+ERASE TABLE XCSFIX CONFIRM
+
+FORMULA "XCS-END"
