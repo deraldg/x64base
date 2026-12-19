@@ -23,6 +23,10 @@ WHAT IS HASHED. Exactly the files the store's producer reads, and nothing else:
   - The generator itself (src/help/**, src/cli/cmdhelp.*, the bridge) is under
     src/, so a change to HOW the store is built changes the fingerprint too.
 
+Only files git TRACKS count, inside a git work tree (tracked_files): the store is built
+from a clean worktree, so a local untracked file cannot be one of its inputs.
+Outside a work tree (a tarball, the tests' scratch trees) every file on disk counts.
+
 Text is hashed as git stores it (CRLF read as LF), so a Windows checkout of the
 same commit gives the same fingerprint. This is deliberately the SOUND version:
 any edit to a mined file changes it, even an edit that changes no usage
@@ -45,6 +49,7 @@ import datetime
 import hashlib
 import json
 import pathlib
+import subprocess
 import sys
 
 HERE = pathlib.Path(__file__).resolve()
@@ -82,8 +87,32 @@ def skipped_file(name: str) -> bool:
     return n in SKIP_FILES or "_AUTOGEN" in n or n.startswith("MOC_") or n.startswith("QRC_")
 
 
-def mined_files(root: pathlib.Path) -> list[pathlib.Path]:
-    """The files CMDHELP BUILD . src include bindings reads, in a stable order."""
+def tracked_files(root: pathlib.Path):
+    """The mined roots' files git tracks, as posix paths; None outside a git work tree.
+
+    The store is built from a clean worktree of a commit, so only TRACKED files
+    can be inputs to the committed store. Counting whatever sits on disk let a
+    working clone's local files (another lane's untracked source, a scratch
+    .cpp) turn a correct store into DIFFER (run 4, 2026-12-19).
+    """
+    try:
+        r = subprocess.run(["git", "-C", str(root), "ls-files", "-z", "--", *MINED_ROOTS],
+                           capture_output=True, timeout=60)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if r.returncode != 0:
+        return None
+    return {p for p in r.stdout.decode("utf-8", "replace").split("\0") if p}
+
+
+def mined_files(root: pathlib.Path, tracked="auto") -> list[pathlib.Path]:
+    """The files CMDHELP BUILD . src include bindings reads, in a stable order.
+
+    Inside a git work tree only tracked files count (see tracked_files); pass
+    tracked=None to take every file on disk, as the miner itself does.
+    """
+    if tracked == "auto":
+        tracked = tracked_files(root)
     out = []
     for top in MINED_ROOTS:
         base = root / top
@@ -97,7 +126,8 @@ def mined_files(root: pathlib.Path) -> list[pathlib.Path]:
                     if p.name.upper() not in SKIP_DIRS and not p.is_symlink():
                         stack.append(p)
                 elif p.suffix.upper() in SOURCE_EXT and not skipped_file(p.name):
-                    out.append(p)
+                    if tracked is None or p.relative_to(root).as_posix() in tracked:
+                        out.append(p)
     return sorted(out, key=lambda p: p.relative_to(root).as_posix())
 
 
@@ -214,7 +244,7 @@ def stamp(root: pathlib.Path, help_dir: pathlib.Path, exe: pathlib.Path, now=Non
         "inputs_files": count,
         "inputs_sha256": inputs,
         "store_sha256": store_fingerprint(help_dir),
-        "rule": "text hashed as git stores it; mined-file selection mirrors "
+        "rule": "tracked files only (git ls-files); text hashed as git stores it; mined-file selection mirrors "
                 "src/help/helpdata_source_miner.cpp",
     }
     record_path(help_dir).write_text(json.dumps(rec, indent=2) + "\n", encoding="utf-8", newline="\n")

@@ -6,6 +6,8 @@ import io
 import os
 import pathlib
 import re
+import shutil
+import subprocess
 import sys
 import tempfile
 import time
@@ -142,6 +144,42 @@ class FingerprintTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "newer than the exe"):
             hpf.stamp(self.t.root, self.t.help, self.t.exe)
 
+
+@unittest.skipUnless(shutil.which("git"), "git not on PATH")
+class TrackedOnlyTests(unittest.TestCase):
+    """Inside a git work tree only tracked files are inputs (run 4, 2026-12-19)."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory(prefix="hpf-git-")
+        self.t = Tree(pathlib.Path(self.tmp.name))
+        git = lambda *a: subprocess.run(["git", "-C", str(self.t.root), *a], check=True,
+                                        capture_output=True)
+        git("init", "-q")
+        git("add", "src", "include", "bindings")
+        self.git = git
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_untracked_source_is_not_an_input(self):
+        before = hpf.inputs_fingerprint(self.t.root)
+        self.t.write("src/cli/scratch_local.cpp", b"// @dottalk.usage v1\nint scratch;\n")
+        self.assertEqual(before, hpf.inputs_fingerprint(self.t.root))
+        # The same file counts once it is tracked.
+        self.git("add", "src/cli/scratch_local.cpp")
+        after = hpf.inputs_fingerprint(self.t.root)
+        self.assertNotEqual(before, after)
+        self.assertEqual(before[1] + 1, after[1])
+
+    def test_edit_to_a_tracked_file_still_differs(self):
+        before = hpf.inputs_fingerprint(self.t.root)
+        self.t.write("src/cli/cmd_a.cpp", b"// @dottalk.usage v1\nint a2;\n")
+        self.assertNotEqual(before, hpf.inputs_fingerprint(self.t.root))
+
+    def test_outside_a_work_tree_every_file_counts(self):
+        self.t.write("src/cli/scratch_local.cpp", b"int scratch;\n")
+        self.assertEqual(4, len(hpf.mined_files(self.t.root, tracked=None)))
+        self.assertEqual(3, len(hpf.mined_files(self.t.root)))
 
 class BuildOrderCheckTests(unittest.TestCase):
     """help_build_order_check uses the content verdict first, the clock otherwise."""

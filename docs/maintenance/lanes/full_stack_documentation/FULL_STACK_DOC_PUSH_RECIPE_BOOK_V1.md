@@ -784,6 +784,61 @@ chain in the main clone.
     26 are `DOT|SET` line moves in `cmd_set.cpp`, and the rest are `DOT|COUNT`
     rows from PR 536. With paths compared too, 2,753 and 2,750: the spelling
     change accounts for the remainder.
+    **Open: an engine probe.** The miner reads far more than the usage blocks
+    (argument tokens, `cout` literals, syntax strings, message symbols, each with
+    a line number) and caps matches per file and overall, so no Python hash of
+    "the mined blocks" can say whether the store moved without a second parser.
+    The proposed answer is to ask the engine: on DIFFER, run `CMDHELP BUILD
+    LEGACY` then `CMDHELP BUILD` into a scratch help folder under %TEMP% and
+    compare bytes; refuse when the miner's own sources are newer than the exe;
+    opt-in in preflight (it runs the exe), on in the driver. Not built yet.
+
+19. **Only tracked files are inputs.** The store is built from a clean
+    worktree of a commit, so a file git does not track cannot be one of its
+    inputs. `help_producer_fingerprint.py` now takes the miner's selection and
+    keeps only what `git ls-files` lists under `src include bindings`; outside a
+    git work tree (a tarball, the tests' scratch trees) every file counts, as
+    before. A working clone with another lane's untracked `.cpp` in `src` no
+    longer reads as DIFFER. The tests pin both cases. The miner still skips
+    `TESTS` folders and reads no `.ps1`, so the three untracked files sitting in
+    `D:\code\ccode` on 2026-12-19 were never counted: the 1241 -> 1243 DIFFER
+    that day was PR 557 (`include/xbase/write_hooks.hpp`,
+    `src/xbase/write_hooks.cpp`), a true verdict.
+
+20. **Rebuild the site after a progress re-derive, and re-derive the pages that
+    restate its counts.** Release 163's first publish stopped in
+    `build:publish`: `Freshness contract failed:
+    command-reference-current-snapshot`, missing `| HELP lines | 20,560 |` and
+    `| Canonical harvest rows | 49,350 |`. The check build had run BEFORE the
+    progress commit (1656fa520), so it passed against the old counts.
+    `content/docs/dottalk/command-reference.mdx` restates two progress counts in
+    its snapshot table and again in prose; it was fixed by hand (76727d039).
+    The rule: after `derive_documentation_progress.py` writes, build again
+    before any publish. The gold fix is for the derive step to rewrite the
+    snapshot rows it owns, so the page and the artifact cannot disagree.
+
+21. **Run 4 close-out (2026-12-19 PT).**
+    - Live: **release 163**, gh-pages `2eb85ae21`, built from site commit
+      `76727d039` on `claude/project-thread-s6mew5` (16 commits over release
+      162, including the FoxPro SQL and SET RELATION article). The live
+      `site-release.json` confirmed 163.
+    - Engine PRs: 528, 530, 535, 540, 542, 545, 556, and this one.
+    - Four canonical harvest promotions, envelopes
+      `AUTH-FSRUN-RUN4-HELPMETA-PROMOTE-001` to `-004`, each on its own owner
+      approval; rollback copies in `tmp\fullstack_run\run4\promote`,
+      `promote2`, `promote3`, `promote4` (gitignored). After -004: E5 14/14,
+      HELP lines 20,560, harvest rows 49,350.
+    - **Still manual:** the harvest export, plan, envelope and apply (by design:
+      each needs the owner's approval); the page-count build and the progress
+      re-derive and commit; restating counts on command-reference.mdx (item 20);
+      fast-forwarding the dev site; the publish itself, with its stash of the
+      owner's `package-lock.json` and stopping the `:3002` dev server first,
+      because the production build replaces `.next` under it.
+    - Measured traps this run added: a relative path in .NET resolves against
+      the process folder, not the shell's (`[IO.File]` wrote one matrix row into
+      `D:\code\ccode` instead of the lane, restored in two minutes); and
+      `npm run build` under a running dev server breaks it (ENOENT
+      routes-manifest.json).
 
 ## 0b. Refresh ledger -- 2026-09-24, HEAD 9c4179367
 
