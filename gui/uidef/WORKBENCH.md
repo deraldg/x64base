@@ -198,8 +198,8 @@ reads through the same catalog reader as `DDICT FROM <folder>`, so the two agree
 - A snapshot is written by `measure_test_schemas.py --engine ... --dictionary-snapshot`.
 
 Proof: `uidef_metadata_test` (model, read-only) and `--metadata-smoke <report>`
-(the page over the test's fixture snapshot; `--metadata-table <name>` picks the
-table shown), both run by verify_workbench.py.
+(the page over the test's fixture snapshot; `--metadata-table [<family>/]<name>`
+picks the table shown), both run by verify_workbench.py.
 
 ## Paths and defaults
 
