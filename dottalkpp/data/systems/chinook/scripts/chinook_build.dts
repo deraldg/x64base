@@ -13,6 +13,8 @@ DDL CREATE DBF X64 Album.dbf FROM systems/chinook/schemas/Album.schema.json OVER
 USE Album
 IMPORTSQL FILE systems/chinook/feed/Album.psv TO Album DELIM PIPE NULL AS \N
 COUNT
+SET UNIQUE FIELD AlbumId PRIMARY
+VALIDATE UNIQUE FIELD AlbumId
 CDX CREATE
 CDX ADDTAG AlbumId
 CDX ADDTAG ArtistId
@@ -24,6 +26,8 @@ DDL CREATE DBF X64 Artist.dbf FROM systems/chinook/schemas/Artist.schema.json OV
 USE Artist
 IMPORTSQL FILE systems/chinook/feed/Artist.psv TO Artist DELIM PIPE NULL AS \N
 COUNT
+SET UNIQUE FIELD ArtistId PRIMARY
+VALIDATE UNIQUE FIELD ArtistId
 CDX CREATE
 CDX ADDTAG ArtistId
 BUILDLMDB YES
@@ -34,6 +38,8 @@ DDL CREATE DBF X64 Customer.dbf FROM systems/chinook/schemas/Customer.schema.jso
 USE Customer
 IMPORTSQL FILE systems/chinook/feed/Customer.psv TO Customer DELIM PIPE NULL AS \N
 COUNT
+SET UNIQUE FIELD CustomerId PRIMARY
+VALIDATE UNIQUE FIELD CustomerId
 CDX CREATE
 CDX ADDTAG CustomerId
 CDX ADDTAG SupportRepId
@@ -45,6 +51,8 @@ DDL CREATE DBF X64 Employee.dbf FROM systems/chinook/schemas/Employee.schema.jso
 USE Employee
 IMPORTSQL FILE systems/chinook/feed/Employee.psv TO Employee DELIM PIPE NULL AS \N
 COUNT
+SET UNIQUE FIELD EmployeeId PRIMARY
+VALIDATE UNIQUE FIELD EmployeeId
 CDX CREATE
 CDX ADDTAG EmployeeId
 CDX ADDTAG ReportsTo
@@ -56,6 +64,8 @@ DDL CREATE DBF X64 Genre.dbf FROM systems/chinook/schemas/Genre.schema.json OVER
 USE Genre
 IMPORTSQL FILE systems/chinook/feed/Genre.psv TO Genre DELIM PIPE NULL AS \N
 COUNT
+SET UNIQUE FIELD GenreId PRIMARY
+VALIDATE UNIQUE FIELD GenreId
 CDX CREATE
 CDX ADDTAG GenreId
 BUILDLMDB YES
@@ -66,6 +76,8 @@ DDL CREATE DBF X64 Invoice.dbf FROM systems/chinook/schemas/Invoice.schema.json 
 USE Invoice
 IMPORTSQL FILE systems/chinook/feed/Invoice.psv TO Invoice DELIM PIPE NULL AS \N
 COUNT
+SET UNIQUE FIELD InvoiceId PRIMARY
+VALIDATE UNIQUE FIELD InvoiceId
 CDX CREATE
 CDX ADDTAG InvoiceId
 CDX ADDTAG CustomerId
@@ -77,6 +89,8 @@ DDL CREATE DBF X64 InvoiceLine.dbf FROM systems/chinook/schemas/InvoiceLine.sche
 USE InvoiceLine
 IMPORTSQL FILE systems/chinook/feed/InvoiceLine.psv TO InvoiceLine DELIM PIPE NULL AS \N
 COUNT
+SET UNIQUE FIELD InvoiceLineId PRIMARY
+VALIDATE UNIQUE FIELD InvoiceLineId
 CDX CREATE
 CDX ADDTAG InvoiceLineId
 CDX ADDTAG TrackId
@@ -89,6 +103,8 @@ DDL CREATE DBF X64 MediaType.dbf FROM systems/chinook/schemas/MediaType.schema.j
 USE MediaType
 IMPORTSQL FILE systems/chinook/feed/MediaType.psv TO MediaType DELIM PIPE NULL AS \N
 COUNT
+SET UNIQUE FIELD MediaTypeId PRIMARY
+VALIDATE UNIQUE FIELD MediaTypeId
 CDX CREATE
 CDX ADDTAG MediaTypeId
 BUILDLMDB YES
@@ -99,6 +115,8 @@ DDL CREATE DBF X64 Playlist.dbf FROM systems/chinook/schemas/Playlist.schema.jso
 USE Playlist
 IMPORTSQL FILE systems/chinook/feed/Playlist.psv TO Playlist DELIM PIPE NULL AS \N
 COUNT
+SET UNIQUE FIELD PlaylistId PRIMARY
+VALIDATE UNIQUE FIELD PlaylistId
 CDX CREATE
 CDX ADDTAG PlaylistId
 BUILDLMDB YES
@@ -120,6 +138,8 @@ DDL CREATE DBF X64 Track.dbf FROM systems/chinook/schemas/Track.schema.json OVER
 USE Track
 IMPORTSQL FILE systems/chinook/feed/Track.psv TO Track DELIM PIPE NULL AS \N
 COUNT
+SET UNIQUE FIELD TrackId PRIMARY
+VALIDATE UNIQUE FIELD TrackId
 CDX CREATE
 CDX ADDTAG TrackId
 CDX ADDTAG MediaTypeId

@@ -112,7 +112,22 @@
     }
   ],
   "indexes": [],
-  "relations": [],
+  "relations": [
+    {
+      "cardinality": "N:1",
+      "child_table": "Employee",
+      "enforce": "SOFT",
+      "name": "fk_Employee_0",
+      "nullable_fk": "ALLOW",
+      "on": [
+        {
+          "child": "ReportsTo",
+          "parent": "EmployeeId"
+        }
+      ],
+      "parent_table": "Employee"
+    }
+  ],
   "schema_version": "1.0",
   "table": "Employee"
 }

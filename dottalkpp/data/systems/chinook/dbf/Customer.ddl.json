@@ -98,7 +98,22 @@
     }
   ],
   "indexes": [],
-  "relations": [],
+  "relations": [
+    {
+      "cardinality": "N:1",
+      "child_table": "Customer",
+      "enforce": "SOFT",
+      "name": "fk_Customer_0",
+      "nullable_fk": "ALLOW",
+      "on": [
+        {
+          "child": "SupportRepId",
+          "parent": "EmployeeId"
+        }
+      ],
+      "parent_table": "Employee"
+    }
+  ],
   "schema_version": "1.0",
   "table": "Customer"
 }

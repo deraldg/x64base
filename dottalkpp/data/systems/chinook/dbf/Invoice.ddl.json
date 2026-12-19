@@ -70,7 +70,22 @@
     }
   ],
   "indexes": [],
-  "relations": [],
+  "relations": [
+    {
+      "cardinality": "N:1",
+      "child_table": "Invoice",
+      "enforce": "SOFT",
+      "name": "fk_Invoice_0",
+      "nullable_fk": "DISALLOW",
+      "on": [
+        {
+          "child": "CustomerId",
+          "parent": "CustomerId"
+        }
+      ],
+      "parent_table": "Customer"
+    }
+  ],
   "schema_version": "1.0",
   "table": "Invoice"
 }

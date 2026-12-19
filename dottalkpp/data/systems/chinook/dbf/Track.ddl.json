@@ -70,7 +70,50 @@
     }
   ],
   "indexes": [],
-  "relations": [],
+  "relations": [
+    {
+      "cardinality": "N:1",
+      "child_table": "Track",
+      "enforce": "SOFT",
+      "name": "fk_Track_0",
+      "nullable_fk": "DISALLOW",
+      "on": [
+        {
+          "child": "MediaTypeId",
+          "parent": "MediaTypeId"
+        }
+      ],
+      "parent_table": "MediaType"
+    },
+    {
+      "cardinality": "N:1",
+      "child_table": "Track",
+      "enforce": "SOFT",
+      "name": "fk_Track_1",
+      "nullable_fk": "ALLOW",
+      "on": [
+        {
+          "child": "GenreId",
+          "parent": "GenreId"
+        }
+      ],
+      "parent_table": "Genre"
+    },
+    {
+      "cardinality": "N:1",
+      "child_table": "Track",
+      "enforce": "SOFT",
+      "name": "fk_Track_2",
+      "nullable_fk": "ALLOW",
+      "on": [
+        {
+          "child": "AlbumId",
+          "parent": "AlbumId"
+        }
+      ],
+      "parent_table": "Album"
+    }
+  ],
   "schema_version": "1.0",
   "table": "Track"
 }
