@@ -493,7 +493,7 @@ is refused at once with `40001` and its whole transaction rolled back (D2);
 optimistic checks refuse stale and deleted rows; quitting rolls back; the server's
 writes keep the CDX/LMDB tag current (CLI SEEK after). App fix: after a `40001`
 that ends the transaction the provider stops counting staged edits and says so.
-Measured in the cloud (Linux, g++ 13); Windows: Check-M5C.
+Measured in the cloud (Linux, g++ 13); Windows: Check-M5C PASS on Grimwood 2026-12-19 PT (48/48).
 
 ---
 
