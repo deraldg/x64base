@@ -112,6 +112,15 @@ public:
 
     void skip_unreadable(bool on) noexcept { _skip = on; }
 
+    // Columnar C2a: continue so that the next next() visits record `rn`
+    // (records before it are passed over, unread). Only forward; a target at
+    // or before the last record visited does nothing.
+    void skip_to(std::uint64_t rn) noexcept {
+        if (rn <= _last + 1) return;
+        _last = rn - 1;
+        _pos = _have;            // drop the rest of the current block
+    }
+
     std::uint64_t recno() const noexcept { return _visited; }
     bool deleted() const { return _area->isDeleted(); }
     bool failed() const noexcept { return _failed; }

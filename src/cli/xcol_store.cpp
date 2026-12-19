@@ -24,7 +24,10 @@
 #include "xbase/byte_order.hpp"
 
 #include <algorithm>
+#include <atomic>
+#include <cstdlib>
 #include <chrono>
+#include <cmath>
 #include <cstring>
 #include <ctime>
 #include <filesystem>
@@ -40,7 +43,7 @@ namespace le = xbase::le;
 
 constexpr char          kMagic[4]  = {'X', 'C', 'O', 'L'};
 constexpr char          kEnd[8]    = {'X', 'C', 'O', 'L', 'E', 'N', 'D', '1'};
-constexpr std::uint16_t kVersion   = 1;
+constexpr std::uint16_t kVersion   = 2;   // v2 (C2a): blank count per column block, D status 2
 constexpr std::size_t   kHeader    = 128;
 constexpr std::size_t   kFooter    = 24;
 constexpr std::size_t   kDirEntry  = 48;
@@ -126,6 +129,15 @@ std::uint64_t order_double(double d)
     std::uint64_t u; std::memcpy(&u, &d, 8);
     return (u & 0x8000000000000000ull) ? ~u : (u | 0x8000000000000000ull);
 }
+// Inverse of order_double over a big-endian zone key.
+double double_from_key(const unsigned char* k)
+{
+    std::uint64_t u = 0;
+    for (int i = 0; i < 8; ++i) u = (u << 8) | k[i];
+    u = (u & 0x8000000000000000ull) ? (u & ~0x8000000000000000ull) : ~u;
+    double d; std::memcpy(&d, &u, 8);
+    return d;
+}
 std::uint64_t order_signed(std::int64_t v) { return static_cast<std::uint64_t>(v) ^ 0x8000000000000000ull; }
 
 void zone_key(char type, const unsigned char* val, std::uint32_t vb, unsigned char out[kZoneBytes])
@@ -151,6 +163,31 @@ struct Column {
     std::uint32_t vb = 0;        // value bytes per row
     std::size_t rec_off = 0;     // byte offset of the field in the record
 };
+
+struct Zone {
+    std::uint32_t nulls = 0, blanks = 0;
+    bool have = false;
+    unsigned char mn[kZoneBytes] = {}, mx[kZoneBytes] = {};
+};
+
+// One column block's zone: NULL and blank/unparsed counts, and the min and
+// max order key of the values (status 0). Shared by build and verify.
+Zone zone_of(char type, const unsigned char* status, const unsigned char* values,
+             std::size_t rows, std::uint32_t vb)
+{
+    Zone z;
+    unsigned char k[kZoneBytes];
+    for (std::size_t i = 0; i < rows; ++i) {
+        if (status[i] != 0) { if (status[i] == 1) ++z.nulls; else ++z.blanks; continue; }
+        zone_key(type, values + i * vb, vb, k);
+        if (!z.have) { std::memcpy(z.mn, k, kZoneBytes); std::memcpy(z.mx, k, kZoneBytes); z.have = true; }
+        else {
+            if (std::memcmp(k, z.mn, kZoneBytes) < 0) std::memcpy(z.mn, k, kZoneBytes);
+            if (std::memcmp(k, z.mx, kZoneBytes) > 0) std::memcpy(z.mx, k, kZoneBytes);
+        }
+    }
+    return z;
+}
 
 bool plan_columns(const xbase::DbArea& a, const std::vector<std::string>& want,
                   std::vector<Column>& cols, std::vector<std::string>& skipped, std::string* err)
@@ -194,6 +231,14 @@ void encode_value(xbase::DbArea& a, const Column& c, const char* rec,
     }
     status = 0;
     std::memcpy(val, rec + c.rec_off, c.vb);
+    // Format v2 (C2a): a D value that is not exactly eight digits (blank,
+    // padded, junk) is status 2, so a block's date zone covers only values
+    // the bound FOR leaf decides itself. The bytes are kept as they are.
+    if (std::toupper(static_cast<unsigned char>(c.def.type)) == 'D') {
+        bool digits = c.vb == 8;
+        for (std::uint32_t i = 0; digits && i < c.vb; ++i) digits = val[i] >= '0' && val[i] <= '9';
+        if (!digits) status = 2;
+    }
 }
 
 struct Header {
@@ -326,26 +371,15 @@ BuildReport build(xbase::DbArea& a, const std::vector<std::string>& want)
             const std::uint64_t ch = fnv1a(values[c].data(), values[c].size(), h0);
             emit(status[c].data(), status[c].size());
             emit(values[c].data(), values[c].size());
-            std::uint32_t nulls = 0;
-            bool have = false;
-            unsigned char mn[kZoneBytes] = {}, mx[kZoneBytes] = {}, k[kZoneBytes];
-            for (std::size_t i = 0; i < rows; ++i) {
-                if (status[c][i] != 0) { if (status[c][i] == 1) ++nulls; continue; }
-                zone_key(cols[c].def.type, values[c].data() + i * cols[c].vb, cols[c].vb, k);
-                if (!have) { std::memcpy(mn, k, kZoneBytes); std::memcpy(mx, k, kZoneBytes); have = true; }
-                else {
-                    if (std::memcmp(k, mn, kZoneBytes) < 0) std::memcpy(mn, k, kZoneBytes);
-                    if (std::memcmp(k, mx, kZoneBytes) > 0) std::memcpy(mx, k, kZoneBytes);
-                }
-            }
+            const Zone z = zone_of(cols[c].def.type, status[c].data(), values[c].data(), rows, cols[c].vb);
             unsigned char ci[kColIndex] = {};
             le::store_u64(ci, at);
             le::store_u64(ci + 8, pos - at);
-            le::store_u32(ci + 16, nulls);
-            le::store_u32(ci + 20, have ? 1u : 0u);
+            le::store_u32(ci + 16, z.nulls);
+            le::store_u32(ci + 20, z.blanks);   // v2: blank/unparsed count (v1: have-zone flag)
             le::store_u64(ci + 24, ch);
-            std::memcpy(ci + 32, mn, kZoneBytes);
-            std::memcpy(ci + 48, mx, kZoneBytes);
+            std::memcpy(ci + 32, z.mn, kZoneBytes);
+            std::memcpy(ci + 48, z.mx, kZoneBytes);
             index.insert(index.end(), ci, ci + kColIndex);
         }
         first += rows;
@@ -511,6 +545,13 @@ VerifyReport verify(xbase::DbArea& a)
                 }
                 ++v.values;
             }
+            // C2a reads the zones to skip blocks, so they are checked too.
+            const Zone z = zone_of(cols[c].def.type, stp, vp, rows, cols[c].vb);
+            if (z.nulls != le::load_u32(ix + 16) || z.blanks != le::load_u32(ix + 20) ||
+                std::memcmp(z.mn, ix + 32, kZoneBytes) != 0 || std::memcmp(z.mx, ix + 48, kZoneBytes) != 0) {
+                v.error = "column " + cols[c].def.name + " block " + std::to_string(b) + " zone (min/max) differs from its values";
+                return v;
+            }
         }
         v.rows += rows;
         expect_first = first + rows;
@@ -559,5 +600,100 @@ std::string status_line(xbase::DbArea& a)
     if (s.state == State::Fresh && !s.why.empty()) line += " (" + s.why + ")";
     return line;
 }
+
+
+const ZoneRange* ZoneMap::cell(std::uint32_t block, int field1_no) const
+{
+    for (std::size_t c = 0; c < field1.size(); ++c)
+        if (field1[c] == field1_no) return &cells[static_cast<std::size_t>(block) * field1.size() + c];
+    return nullptr;
+}
+
+bool load_zone_map(xbase::DbArea& a, ZoneMap& zm, std::string* why)
+{
+    zm = ZoneMap{};
+    auto fail = [&](const std::string& w) { if (why) *why = w; return false; };
+    const Status st = status(a);
+    if (st.state != State::Fresh) return fail(st.state == State::Stale ? "stale (" + st.why + ")" : st.why);
+    const std::string path = sidecar_path(a);
+    Header h;
+    std::string w;
+    if (!read_header_footer(path, h, w)) return fail(w);
+    const std::uint64_t ilen = static_cast<std::uint64_t>(h.blocks) * (kBlockHead + static_cast<std::uint64_t>(h.cols) * kColIndex);
+    if (h.dir + static_cast<std::uint64_t>(h.cols) * kDirEntry > h.total || h.index + ilen > h.total - kFooter)
+        return fail("index out of range");
+    std::ifstream in(path, std::ios::binary);
+    std::vector<unsigned char> dir(static_cast<std::size_t>(h.cols) * kDirEntry), ix(static_cast<std::size_t>(ilen));
+    in.seekg(static_cast<std::streamoff>(h.dir));
+    in.read(reinterpret_cast<char*>(dir.data()), static_cast<std::streamsize>(dir.size()));
+    in.seekg(static_cast<std::streamoff>(h.index));
+    in.read(reinterpret_cast<char*>(ix.data()), static_cast<std::streamsize>(ix.size()));
+    if (!in) return fail("cannot read the block index");
+    const auto& F = a.fields();
+    std::vector<char> type(h.cols, 0);
+    for (std::uint32_t c = 0; c < h.cols; ++c) {
+        const int f1 = static_cast<int>(le::load_u32(dir.data() + c * kDirEntry + 32));
+        if (f1 < 1 || f1 > static_cast<int>(F.size())) return fail("column names a field the table lacks");
+        zm.field1.push_back(f1);
+        type[c] = static_cast<char>(std::toupper(static_cast<unsigned char>(F[static_cast<std::size_t>(f1 - 1)].type)));
+    }
+    zm.blocks = h.blocks;
+    zm.cells.resize(static_cast<std::size_t>(h.blocks) * h.cols);
+    const unsigned char* p = ix.data();
+    std::uint64_t expect = 1;
+    for (std::uint32_t b = 0; b < h.blocks; ++b) {
+        const std::uint64_t first = le::load_u64(p);
+        const std::uint32_t rows = le::load_u32(p + 8);
+        if (first != expect || rows == 0 || rows > h.block_rows) return fail("block index is inconsistent");
+        zm.first.push_back(first);
+        zm.rows.push_back(rows);
+        expect = first + rows;
+        p += kBlockHead;
+        for (std::uint32_t c = 0; c < h.cols; ++c, p += kColIndex) {
+            ZoneRange& z = zm.cells[static_cast<std::size_t>(b) * h.cols + c];
+            if (le::load_u32(p + 16) != 0 || le::load_u32(p + 20) != 0) continue;   // NULL or blank: unusable
+            const unsigned char* mn = p + 32;
+            const unsigned char* mx = p + 48;
+            if (type[c] == 'N' || type[c] == 'F') {
+                z.mn = double_from_key(mn);
+                z.mx = double_from_key(mx);
+                z.usable = !std::isnan(z.mn) && !std::isnan(z.mx);
+            } else if (type[c] == 'D') {
+                double lo = 0.0, hi = 0.0;
+                bool ok = true;
+                for (int i = 0; i < 8 && ok; ++i) {
+                    ok = mn[i] >= '0' && mn[i] <= '9' && mx[i] >= '0' && mx[i] <= '9';
+                    lo = lo * 10.0 + (mn[i] - '0');
+                    hi = hi * 10.0 + (mx[i] - '0');
+                }
+                if (ok) { z.mn = lo; z.mx = hi; z.usable = true; }
+            }
+        }
+    }
+    if (expect != h.rows + 1) return fail("block index does not cover the table");
+    return true;
+}
+
+
+namespace {
+bool env_is(const char* name, const char* value) {
+    const char* v = std::getenv(name);
+    return v && std::string(v) == value;
+}
+std::atomic<int> g_skip{-1}, g_trace{-1};
+} // namespace
+
+bool skip_enabled() {
+    int v = g_skip.load();
+    if (v < 0) { v = env_is("DOTTALK_XCOL_SKIP", "0") ? 0 : 1; g_skip.store(v); }
+    return v == 1;
+}
+void set_skip(bool on) { g_skip.store(on ? 1 : 0); }
+bool trace_enabled() {
+    int v = g_trace.load();
+    if (v < 0) { v = env_is("DOTTALK_XCOL_TRACE", "1") ? 1 : 0; g_trace.store(v); }
+    return v == 1;
+}
+void set_trace(bool on) { g_trace.store(on ? 1 : 0); }
 
 } // namespace cli::xcol

@@ -35,6 +35,8 @@
 //   BUILDCOL [FIELDS ...] VERIFY
 //   BUILDCOL STATUS
 //   BUILDCOL VERIFY ONLY
+//   BUILDCOL SKIP ON|OFF
+//   BUILDCOL TRACE ON|OFF
 //
 // examples:
 //   BUILDCOL
@@ -47,6 +49,11 @@
 //   VERIFY re-reads every value of the new copy against the table.
 //   STATUS prints one line: fresh, stale (which stamp moved) or absent.
 //   VERIFY ONLY checks an existing copy without rebuilding it.
+//   SKIP ON|OFF turns block skipping (columnar C2a) on or off for this session:
+//   a whole-table FOR scan passes over blocks whose min/max make the condition
+//   false for every row, when the copy is fresh. TRACE ON prints one
+//   "XCOL: skipped k of n blocks" line per such scan. Environment defaults:
+//   DOTTALK_XCOL_SKIP=0 (off), DOTTALK_XCOL_TRACE=1 (on).
 //   The build holds the table lock and refuses if the table changes under it.
 //   The file is written beside the table and renamed into place when complete.
 //
@@ -110,7 +117,7 @@ std::string up(std::string s)
 void buildcol_usage()
 {
     cli::cmdout::print_line("Usage: BUILDCOL [FIELDS <field> [, <field> ...]] [VERIFY]");
-    cli::cmdout::print_line("       BUILDCOL STATUS | BUILDCOL VERIFY ONLY | BUILDCOL USAGE");
+    cli::cmdout::print_line("       BUILDCOL STATUS | BUILDCOL VERIFY ONLY | BUILDCOL SKIP ON|OFF | BUILDCOL TRACE ON|OFF | BUILDCOL USAGE");
     cli::cmdout::print_line("  Builds the column copy <table>.xcol of the current x64 table.");
 }
 
@@ -148,6 +155,14 @@ void cmd_BUILDCOL(xbase::DbArea& A, std::istringstream& S)
     if (toks.size() == 1 && up(toks[0]) == "STATUS") {
         const std::string line = cli::xcol::status_line(A);
         cli::cmdout::print_line(line.empty() ? std::string("XCOL        : absent") : line);
+        return;
+    }
+    if (toks.size() == 2 && (up(toks[0]) == "SKIP" || up(toks[0]) == "TRACE") &&
+        (up(toks[1]) == "ON" || up(toks[1]) == "OFF")) {
+        const bool on = up(toks[1]) == "ON";
+        if (up(toks[0]) == "SKIP") cli::xcol::set_skip(on); else cli::xcol::set_trace(on);
+        cli::cmdout::print_line("BUILDCOL: block skipping " + std::string(cli::xcol::skip_enabled() ? "ON" : "OFF") +
+                                ", trace " + (cli::xcol::trace_enabled() ? "ON" : "OFF"));
         return;
     }
     if (toks.size() == 2 && up(toks[0]) == "VERIFY" && up(toks[1]) == "ONLY") {

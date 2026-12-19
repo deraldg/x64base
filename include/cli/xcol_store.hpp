@@ -12,7 +12,8 @@
 // deleting the .xcol loses nothing and BUILDCOL makes it again. NOTHING READS
 // IT FOR ANSWERS YET -- that is C2 -- so C1b cannot change a query result.
 //
-// FILE LAYOUT (little-endian on every host, version 1):
+// FILE LAYOUT (little-endian on every host, version 2; v1 copies read as
+// unusable and BUILDCOL rebuilds them):
 //   header     128 bytes  magic "XCOL", version, the FRESHNESS STAMPS
 //                         (write generation, table modified time, size,
 //                         record count), a fingerprint of the field
@@ -22,16 +23,17 @@
 //                         (0 value, 1 NULL, 2 blank/unparsed) and the values
 //   directory             per column: name, type, width, decimals, value size
 //   block index           per block: first record, rows, deleted count, and
-//                         per column: offset, length, NULL count, an FNV-1a
-//                         checksum and a zone map (min/max key)
+//                         per column: offset, length, NULL count, blank/
+//                         unparsed count (v2), an FNV-1a checksum and a zone
+//                         map (min/max key of the values, status 0 only)
 //   footer      24 bytes  "XCOLEND1", FNV-1a of the header, FNV-1a of every
 //                         byte between the header and the footer
 //
 // VALUES (plain encoding only in C1b; dictionary/RLE wait for C2's numbers):
 //   N, F          8-byte double, exactly what DbArea::fieldNumFromBuffer gives
 //                 the FOR evaluator; status 2 when it does not parse (blank)
-//   C, D, L, I,   the field's own record bytes, unchanged
-//   Y, T
+//   C, D, L, I,   the field's own record bytes, unchanged; a D value that
+//   Y, T          is not exactly eight digits is status 2 (v2)
 //   M, W, others  not in the copy (BUILDCOL skips them and says so)
 //
 // FRESH means every stamp matches the table now: write generation (C1a),
@@ -100,5 +102,37 @@ bool drop(xbase::DbArea& area, std::string* err);
 
 // The one-line STATUS / DESCRIBE text, or empty when there is no .xcol.
 std::string status_line(xbase::DbArea& area);
+
+// ---- C2a: reading the zones (block skipping) -------------------------------
+// One column block as a number range: usable only when EVERY row of the block
+// has a value (no NULL, no blank/unparsed) and the type has a number form the
+// bound FOR leaves compare: N/F as the stored double, D as YYYYMMDD.
+struct ZoneRange {
+    bool usable = false;
+    double mn = 0.0, mx = 0.0;
+};
+
+struct ZoneMap {
+    std::uint32_t blocks = 0;
+    std::vector<int> field1;                 // per column: 1-based field number
+    std::vector<std::uint64_t> first;        // per block: first record
+    std::vector<std::uint32_t> rows;         // per block: row count
+    std::vector<ZoneRange> cells;            // blocks x columns, row-major
+    const ZoneRange* cell(std::uint32_t block, int field1_no) const;
+};
+
+// Loads the block index of a FRESH copy (header, footer and the index's own
+// range checked). False, with why, when there is no copy, it is stale or
+// unusable, or the area is not open. Reads only the index, not the values.
+bool load_zone_map(xbase::DbArea& area, ZoneMap& zm, std::string* why);
+
+// Block skipping switches for this process. Start from the environment
+// (DOTTALK_XCOL_SKIP=0 off, DOTTALK_XCOL_TRACE=1 on); BUILDCOL SKIP ON|OFF and
+// BUILDCOL TRACE ON|OFF change them, so one session (or a spec) can compare.
+// The trace prints one "XCOL: ..." line per FOR scan that could use a copy.
+bool skip_enabled();
+void set_skip(bool on);
+bool trace_enabled();
+void set_trace(bool on);
 
 } // namespace cli::xcol
