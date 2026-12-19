@@ -3,8 +3,8 @@ flowchart LR
   RO["Read-only schema inspection<br/>tables - columns - indexes - foreign keys - view SQL"]
   CONTRACT["dual_schema_contract.json<br/>58 FK field edges<br/>types - defaults - constraints - relations"]
   SCHEMAS["43 explicit x64 schemas<br/>34 tables + 9 view snapshots"]
-  BUILD["DotTalk++ DDL + IMPORT<br/>validated schemas and sealed CSV"]
-  DBF["x64base DBF mirror<br/>43 namespaced X64 tables"]
+  BUILD["DDL VALIDATE + CREATE ... SEED CSV<br/>from sealed table CSVs and generated view CSVs"]
+  DBF["x64base DBF mirror<br/>43 namespaced X64 tables, 34 keyed (PRIMARY)"]
   SIDECARS["Relational sidecars<br/>DDL - indexes - relations - load receipts"]
   LESSON["LabTalk teaching surface<br/>inspect - compare - migrate - explain"]
 
