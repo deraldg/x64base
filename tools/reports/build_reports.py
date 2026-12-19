@@ -71,6 +71,11 @@ _ap.add_argument('--public', action='store_true',
                  help='emit only publishable reports for x64base.com: skip any report marked '
                       'sensitivity: private in portal.yaml, and apply the documented public omissions '
                       '(no auth-surface map, no connection recipe, no internal absolute paths/banner).')
+_ap.add_argument('--skip-weekly', action='store_true',
+                 help='skip the delegated reports that run_daily_reports.py runs on a weekly '
+                      'cadence (the Command Contract Inventory): their index card is filled from '
+                      'the scheduled run\'s history file instead. The live gateway '
+                      '(serve_dynamic_reports.py) passes this and serves the scheduled copy.')
 _args = _ap.parse_args()
 
 ROOT = Path(_args.root).resolve()
@@ -898,7 +903,44 @@ _rulings = _build_rulings()
 # =====================================================================
 # DAILY REPORTS -- delegated (open items + R backlog, contract inventory)
 # =====================================================================
-def _build_private_daily(script_name, report, pattern):
+# report -> date of the scheduled copy, for each report --skip-weekly skipped
+# (None: the scheduled run has not written one yet).
+SCHEDULED_COPY = {}
+
+def _scheduled_counts(script_name, report, history_keys):
+    """--skip-weekly: skip a report run_daily_reports.py does not run daily.
+
+    Returns (skipped, groups). The cadence comes from that runner's REPORTS table, the
+    same one that decides when the scheduled run builds it; groups are the card's
+    counts read from the last row of the history file that run writes, or None."""
+    if not _args.skip_weekly or not history_keys:
+        return False, None
+    import run_daily_reports
+    sched = run_daily_reports.schedule_of(script_name)
+    if sched is None or sched[0] == 'daily':
+        return False, None
+    cadence, history = sched
+    rows = []
+    hist = ROOT / 'docs' / 'reports' / 'daily' / (history or '')
+    if history and hist.is_file():
+        for line in hist.read_text(encoding='utf-8', errors='replace').splitlines():
+            try:
+                rows.append(json.loads(line))
+            except ValueError:
+                continue
+    rows = [r for r in rows if isinstance(r, dict) and r.get('date')]
+    last = max(rows, key=lambda r: r['date']) if rows else None
+    SCHEDULED_COPY[report] = last['date'] if last else None
+    print(f'SKIPPED ({cadence} per run_daily_reports.py; the scheduled run writes it, '
+          f'last {SCHEDULED_COPY[report] or "never"}): {report}')
+    if last is None:
+        return True, None
+    try:
+        return True, tuple(str(last[k]) for k in history_keys)
+    except KeyError:
+        return True, None
+
+def _build_private_daily(script_name, report, pattern, history_keys=None):
     """Run a private daily-report generator in-process; return its regex groups or None.
 
     Both reports are PRIVATE in portal.yaml and are gated on PUBLIC alone, for
@@ -912,6 +954,9 @@ def _build_private_daily(script_name, report, pattern):
     if PUBLIC:
         print(f'SKIPPED (private per portal.yaml): {report}')
         return None
+    skipped, groups = _scheduled_counts(script_name, report, history_keys)
+    if skipped:
+        return groups
     argv = sys.argv[:]
     buf = io.StringIO()
     try:
@@ -936,7 +981,8 @@ _open_items = _build_private_daily('build_open_items_report.py', 'OPEN_ITEMS_REP
                                    r'\((\d+) due of (\d+)(?:, (\d+) R no row)?')
 _contracts = _build_private_daily('build_contract_inventory_report.py',
                                   'CONTRACT_INVENTORY_REPORT.html',
-                                  r'\((\d+) contract\(s\) in window, (\d+) file\(s\), (\d+) no example')
+                                  r'\((\d+) contract\(s\) in window, (\d+) file\(s\), (\d+) no example',
+                                  history_keys=('contracts', 'files', 'no_examples'))
 
 # =====================================================================
 # INDEX
@@ -968,13 +1014,22 @@ row. Recorded once a day for the trend. Answers: <i>what did I park, and what is
 Currently <b>{_open_items[0]} due</b> of {_open_items[1]}{f', {_open_items[2]} R-numbers with no row' if _open_items[2] else ''}.</div>
 <div style="margin-top:8px"><span class="pill bad">private -- never publish</span></div></div>""")
 
-_contracts_card = ('' if _contracts is None else f"""
-<div class="card"><h3 style="margin-top:0"><a href="CONTRACT_INVENTORY_REPORT.html">Command Contract Inventory -- daily</a></h3>
+# Weekly (run_daily_reports.py, owner 2026-12-18 PT). Under --skip-weekly the card says
+# which scheduled copy it describes, and still shows when no copy exists yet.
+_contracts_weekly = 'CONTRACT_INVENTORY_REPORT.html' in SCHEDULED_COPY
+_contracts_built = SCHEDULED_COPY.get('CONTRACT_INVENTORY_REPORT.html')
+_contracts_label = ('weekly' if not _contracts_weekly else
+                    f'weekly, built {_contracts_built}' if _contracts_built else
+                    'weekly, not built yet')
+_contracts_card = ('' if _contracts is None and not _contracts_weekly else f"""
+<div class="card"><h3 style="margin-top:0"><a href="CONTRACT_INVENTORY_REPORT.html">Command Contract Inventory -- {_contracts_label}</a></h3>
 <div class="dim small">Every command contract whose source was committed in the last seven days, with
 its usage forms and examples verbatim, plus the gaps: no worked example, voluntary blocks, changed
 command files with no contract, empty <code>lane:</code>/<code>owns:</code> headers. Window from
 <code>git log</code>, not file times. Answers: <i>which commands moved this week, and are they documentable?</i>
-Currently <b>{_contracts[0]} contract(s)</b> across {_contracts[1]} file(s), {_contracts[2]} with no example.</div>
+{('The weekly job builds it on Mondays.' if _contracts is None else
+  ('At the last weekly run: ' if _contracts_weekly else 'Currently ')
+  + f'<b>{_contracts[0]} contract(s)</b> across {_contracts[1]} file(s), {_contracts[2]} with no example.')}</div>
 <div style="margin-top:8px"><span class="pill bad">private -- never publish</span></div></div>""")
 
 _rulings_card = ('' if _rulings is None else f"""

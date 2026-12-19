@@ -10,6 +10,13 @@ once from the last good build, which reflects the DBF tables, authoritative
 registry fragments, and AIF queue as of that build (its time is on every page),
 without mutating flat registry build artifacts or ``docs/reports``.
 
+Weekly reports are not rebuilt here. The Command Contract Inventory is built once a
+week by the DotTalkDailyReports scheduled task (run_daily_reports.py, cadence
+"weekly:mon"), so the background build passes ``--skip-weekly`` and the inventory
+page is served from that run's newest dated copy in ``docs/reports/daily/``, labeled
+"weekly, built <date>". Until the job has written one, the page says so (200, not an
+error). /AI/health reports each weekly copy's own date under ``reports.weekly``.
+
 Why not build per request (the earlier design): the full build grew to more than
 a minute (about 74 s on 2026-12-19) while each request allowed 30 s and held one
 lock, so every /AI page and /AI/health queued and then failed with 503.
@@ -184,8 +191,93 @@ def report_name_for_path(raw_path: str) -> str | None:
     return None
 
 
+# Pages the scheduled run builds weekly (build_reports.py --skip-weekly skips them, by
+# run_daily_reports.py's REPORTS cadence) -> the prefix of that run's dated copies in
+# docs/reports/daily/ (build_contract_inventory_report.py --daily writes
+# CONTRACTS_<date>.html).
+WEEKLY_PAGES = {
+    "CONTRACT_INVENTORY_REPORT.html": ("Command Contract Inventory", "CONTRACTS_"),
+}
+WEEKLY_JOB = "the DotTalkDailyReports scheduled task (run_daily_reports.py)"
+_DATED = re.compile(r"(\d{4}-\d{2}-\d{2})\.html$")
+
+
+def latest_weekly_copy(repo_root: Path, name: str) -> tuple[Path, str] | None:
+    """(path, built date) of the newest dated copy the scheduled run wrote, or None."""
+    prefix = WEEKLY_PAGES[name][1]
+    daily = repo_root / "docs" / "reports" / "daily"
+    best: tuple[str, Path] | None = None
+    if daily.is_dir():
+        for path in daily.glob(prefix + "*.html"):
+            m = _DATED.search(path.name)
+            if m and path.name == f"{prefix}{m.group(1)}.html" and path.is_file():
+                try:
+                    dt.date.fromisoformat(m.group(1))
+                except ValueError:
+                    continue
+                if best is None or m.group(1) > best[0]:
+                    best = (m.group(1), path)
+    return None if best is None else (best[1], best[0])
+
+
+def weekly_status(repo_root: Path) -> dict:
+    """/AI/health: each weekly page's served copy and its own built date."""
+    status = {}
+    for name, (title, _prefix) in WEEKLY_PAGES.items():
+        found = latest_weekly_copy(repo_root, name)
+        if found is None:
+            status[name] = {"title": title, "cadence": "weekly", "built": None,
+                            "path": None, "label": "not built yet; the weekly job "
+                            "builds it on Mondays"}
+        else:
+            path, built = found
+            status[name] = {"title": title, "cadence": "weekly", "built": built,
+                            "path": path.relative_to(repo_root).as_posix(),
+                            "label": f"weekly, built {built}"}
+    return status
+
+
+def decorate_weekly_html(body: bytes, built: str, *, show_onboarding: bool = False) -> bytes:
+    """Label a scheduled weekly copy with its own date, not the live build's."""
+    text = body.decode("utf-8", "replace")
+    banner = (
+        '<div class="band" style="background:#e0f2fe;color:#0c4a6e;'
+        'border:1px solid #7dd3fc">WEEKLY REPORT -- weekly, built '
+        f'<code>{html.escape(built)}</code> by {WEEKLY_JOB}. The live view serves '
+        'this copy and does not rebuild it; the job builds it on Mondays.'
+        '</div>'
+    )
+    marker = '<div class="wrap"'
+    start = text.lower().find(marker)
+    if start != -1:
+        opening_end = text.find(">", start)
+        if opening_end != -1:
+            text = text[: opening_end + 1] + banner + text[opening_end + 1 :]
+    return inject_nav(text, show_onboarding=show_onboarding).encode("utf-8")
+
+
+def weekly_not_built_html(name: str, *, show_onboarding: bool = False) -> bytes:
+    title = WEEKLY_PAGES[name][0]
+    page = (
+        '<!doctype html><html><head><meta charset="utf-8">'
+        f'<title>{html.escape(title)} -- not built yet</title></head>'
+        '<body style="font-family:system-ui,-apple-system,sans-serif;'
+        'max-width:40rem;margin:3rem auto;padding:0 1rem">'
+        f'<h1>{html.escape(title)}: not built yet</h1>'
+        f'<p>The weekly job builds it on Mondays: {WEEKLY_JOB}, which writes a dated '
+        'copy to <code>docs/reports/daily/</code>. No copy is there yet. The live view '
+        'serves that copy and does not rebuild this report itself.</p>'
+        '<p><a href="/AI/health">/AI/health</a> shows its status under '
+        '<code>reports.weekly</code>.</p>'
+        '</body></html>'
+    )
+    return inject_nav(page, show_onboarding=show_onboarding).encode("utf-8")
+
+
 def report_builder_command(repo_root: Path, out: Path) -> list[str]:
-    """Build live reports from authoritative fragments, never reviewed snapshots."""
+    """Build live reports from authoritative fragments, never reviewed snapshots.
+
+    --skip-weekly: weekly reports come from the scheduled run (WEEKLY_PAGES)."""
     builder = repo_root / "tools" / "reports" / "build_reports.py"
     return [
         sys.executable,
@@ -196,6 +288,7 @@ def report_builder_command(repo_root: Path, out: Path) -> list[str]:
         str(out),
         "--source",
         "fragments",
+        "--skip-weekly",
     ]
 
 
@@ -316,7 +409,17 @@ class DynamicReportServer(http.server.ThreadingHTTPServer):
         self._stop.set()
 
     def render_report(self, name: str, *, show_onboarding: bool = False) -> tuple[bytes, str]:
-        """Serve a page from the last good build. Never runs the builder."""
+        """Serve a page from the last good build. Never runs the builder.
+
+        A weekly page comes from the scheduled run's newest copy instead, so it is
+        served even before the first live build finishes."""
+        if name in WEEKLY_PAGES:
+            found = latest_weekly_copy(self.repo_root, name)
+            if found is None:
+                return weekly_not_built_html(name, show_onboarding=show_onboarding), "not built"
+            path, built = found
+            return (decorate_weekly_html(path.read_bytes(), built,
+                                         show_onboarding=show_onboarding), built)
         with self.state_lock:
             raw = self.reports.get(name)
             built_at = self.last_render_at
@@ -358,6 +461,7 @@ class DynamicReportServer(http.server.ThreadingHTTPServer):
                 "refresh_seconds": self.refresh_seconds,
                 "build_timeout_seconds": self.build_timeout,
             }
+        reports["weekly"] = weekly_status(self.repo_root)
         # A first build still in progress is not a fault; a failed build is.
         healthy = bool(upstream_ok and registries.get("ok") and not error)
         return {
@@ -611,7 +715,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store, max-age=0")
         self.send_header("Pragma", "no-cache")
         self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("X-DotTalk-Report-Mode", "background-build")
+        self.send_header("X-DotTalk-Report-Mode",
+                         "weekly-copy" if name in WEEKLY_PAGES else "background-build")
         self.send_header("X-DotTalk-Report-Observed-At", observed)
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()

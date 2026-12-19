@@ -316,5 +316,126 @@ class ReportRouteTests(unittest.TestCase):
             first.server_close()
 
 
+
+INVENTORY = "CONTRACT_INVENTORY_REPORT.html"
+
+
+def _weekly_repo(*copies):
+    """A temp repo root holding the scheduled run's dated inventory copies."""
+    tmp = tempfile.TemporaryDirectory()
+    daily = Path(tmp.name) / "docs" / "reports" / "daily"
+    daily.mkdir(parents=True)
+    for day in copies:
+        (daily / f"CONTRACTS_{day}.html").write_text(
+            f'<html><body><div class="wrap"><h1>WEEKLY INVENTORY {day}</h1>'
+            "</div></body></html>", encoding="utf-8")
+    # Siblings the run also writes; neither is a dated copy of the page.
+    (daily / "CONTRACT_INVENTORY_SHARE.html").write_text("<html>share</html>")
+    (daily / "contract_inventory_history.jsonl").write_text("")
+    return tmp
+
+
+def _fake_builder_with_inventory():
+    """A fake build that (wrongly) emits the inventory too: the gateway must ignore it."""
+    script = (
+        "import sys, pathlib\n"
+        "out = pathlib.Path(sys.argv[sys.argv.index('--out') + 1])\n"
+        "(out / 'index.html').write_text('<html><body>FAKE INDEX</body></html>')\n"
+        f"(out / '{INVENTORY}').write_text('<html><body>REBUILT INVENTORY</body></html>')\n"
+    )
+    return lambda _root, out: [sys.executable, "-c", script, "--out", str(out)]
+
+
+class WeeklyInventoryTests(unittest.TestCase):
+    """Owner 2026-12-19: the inventory is weekly, so the live view serves that copy."""
+
+    def _server(self, root):
+        return MODULE.DynamicReportServer(
+            ("127.0.0.1", 0), MODULE.Handler, repo_root=Path(root),
+            upstream="http://127.0.0.1:3002", write_enabled=False)
+
+    def test_background_build_skips_weekly_reports(self):
+        command = MODULE.report_builder_command(Path("repo-root"), Path("out"))
+        self.assertIn("--skip-weekly", command)
+
+    def test_newest_dated_copy_is_served_with_its_own_date(self):
+        with _weekly_repo("2026-12-14", "2026-12-21", "2026-12-07") as root:
+            server = self._server(root)
+            try:
+                with mock.patch.object(MODULE.subprocess, "run") as run:
+                    code, headers, body, seconds = _get(server, "/AI/contracts")
+                    run.assert_not_called()
+            finally:
+                server.server_close()
+        self.assertEqual(code, 200)  # before any live build: it does not need one
+        self.assertIn(b"WEEKLY INVENTORY 2026-12-21", body)
+        self.assertIn(b"weekly, built <code>2026-12-21</code>", body)
+        self.assertNotIn(b"LIVE LOCAL VIEW", body)
+        self.assertEqual(headers.get("X-DotTalk-Report-Mode"), "weekly-copy")
+        self.assertEqual(headers.get("X-DotTalk-Report-Observed-At"), "2026-12-21")
+        self.assertLess(seconds, 5)
+
+    def test_live_build_output_never_replaces_the_weekly_copy(self):
+        with _weekly_repo("2026-12-21") as root:
+            server = self._server(root)
+            try:
+                with mock.patch.object(MODULE, "report_builder_command",
+                                       _fake_builder_with_inventory()):
+                    self.assertTrue(server.build_reports_once())
+                body, observed = server.render_report(INVENTORY)
+                index, _ = server.render_report("index.html")
+            finally:
+                server.server_close()
+        self.assertEqual(observed, "2026-12-21")
+        self.assertIn(b"WEEKLY INVENTORY 2026-12-21", body)
+        self.assertNotIn(b"REBUILT INVENTORY", body)
+        self.assertIn(b"FAKE INDEX", index)
+
+    def test_no_copy_yet_is_a_clear_page_not_an_error(self):
+        with _weekly_repo() as root:
+            server = self._server(root)
+            try:
+                code, headers, body, _ = _get(server, "/AI/CONTRACT_INVENTORY_REPORT")
+            finally:
+                server.server_close()
+        self.assertEqual(code, 200)
+        self.assertTrue(headers.get("Content-Type", "").startswith("text/html"))
+        self.assertIn(b"not built yet", body)
+        self.assertIn(b"builds it on Mondays", body)
+        self.assertNotIn(b"failed", body.lower())
+
+    def test_health_shows_each_weekly_copy_date(self):
+        class Response:
+            status = 200
+            def __enter__(self):
+                return self
+            def __exit__(self, *_args):
+                return False
+
+        def payload(root):
+            server = self._server(root)
+            try:
+                with mock.patch.object(MODULE.urllib.request, "urlopen",
+                                       return_value=Response()), \
+                     mock.patch.object(MODULE.maint_server, "_registry_health",
+                                       return_value={"ok": True, "items": []}):
+                    return server.health_payload()
+            finally:
+                server.server_close()
+
+        with _weekly_repo("2026-12-14", "2026-12-21") as root:
+            built = payload(root)
+        with _weekly_repo() as root:
+            missing = payload(root)
+        entry = built["reports"]["weekly"][INVENTORY]
+        self.assertEqual(entry["built"], "2026-12-21")
+        self.assertEqual(entry["label"], "weekly, built 2026-12-21")
+        self.assertEqual(entry["path"], "docs/reports/daily/CONTRACTS_2026-12-21.html")
+        gone = missing["reports"]["weekly"][INVENTORY]
+        self.assertIsNone(gone["built"])
+        self.assertIn("not built yet", gone["label"])
+        self.assertTrue(missing["ok"])  # no weekly copy is not a gateway fault
+
+
 if __name__ == "__main__":
     unittest.main()
