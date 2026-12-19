@@ -18,7 +18,8 @@
 * tag). R1 natural order: N both ways, D, F with a WHERE; the record pointer
 * and the tagless index stay. R2 active order TAG F, ORDER BY N: TAG F stays.
 * R3 the row path: no tag (R), NULLS LAST, SET INDEXTXN OFF. R4 deleted
-* extremes, REPLACE and APPEND BLANK after the tags were built.
+* extremes, REPLACE and APPEND BLANK after the tags were built. R5 a WHERE
+* seek under natural order leaves no tag behind, alone and before a ride.
 * ============================================================================
 
 SET ECHO OFF
@@ -87,6 +88,19 @@ SQLSEL SELECT N, R FROM IXRFIX ORDER BY N DESC LIMIT 3
 SQLSEL SELECT N, R FROM IXRFIX ORDER BY N LIMIT 2
 STATUS
 FORMULA "IXR-R4-END"
+
+FORMULA "IXR-R5-BEGIN"
+* The WHERE seek switches to the WHERE field's tag to read it; under natural
+* order it used to leave that tag behind (STATUS tag=..., and a later ride
+* took it as the active order). Found by Check-IDXRIDE on Grimwood
+* 2026-12-19 PT.
+SET ORDER TO 0
+SQLSEL SELECT COUNT(*) FROM IXRFIX WHERE N = 9.5
+STATUS
+SQLSEL SELECT N, R FROM IXRFIX WHERE N = 9.5 ORDER BY R LIMIT 2
+SQLSEL SELECT N, R FROM IXRFIX WHERE B < 1 ORDER BY N DESC LIMIT 2
+STATUS
+FORMULA "IXR-R5-END"
 
 USE
 ERASE TABLE IXRFIX CONFIRM

@@ -205,9 +205,9 @@ Plan: Claude Doc "Index-only answers" (2026-12-19 PT). Owner chose
 - Linux 1M (CT1M, tag on A): MIN(A), MAX(A) 0.78 -> 0.05 s.
 - Noted, not changed: a REPLACE under natural order (with_tag_switched_
   upkeep in xindex) leaves the manager on the last tag it touched, because
-  the saved tag was empty: measured, STATUS then shows "tag=N". The WHERE
-  seek (plan_where_seek) has the same restore pattern (read in the source,
-  not measured). Engine-side for the first, so its own ticket.
+  the saved tag was empty: measured, STATUS then shows "tag=N". Engine-side
+  (xindex), so its own ticket. The WHERE seek had the same pattern: fixed
+  in DQ-0146 (below).
 
 ## Step 3 I2: ORDER BY ... LIMIT rides any tag (DQ-0145)
 
@@ -233,6 +233,23 @@ Plan: Claude Doc "Index-only answers" (2026-12-19 PT). Owner chose
   last tag it touched (see I1), and the old active-tag ride then rides that
   tag without a switch. The rows are the same; the spec clears it with SET
   ORDER TO 0 so it grades the switched ride.
+
+## Fix: the WHERE seek left a tag behind (DQ-0146)
+
+- Found by Check-IDXRIDE on Grimwood (2026-12-19 PT): after SELECT ...
+  WHERE C > 50 ORDER BY A LIMIT 5 under natural order, STATUS showed
+  "tag=C". Reproduced in the cloud with the ride switched off and with a
+  plain COUNT(*) WHERE C > 50: the WHERE seek (plan_where_seek_terms and
+  the text seek) switches to the WHERE field's tag and restored only a
+  non-empty saved tag. Pre-existing, not from I2; the I2 ride then saved
+  "C" as the state to put back.
+- Fix: both seek sites call restore_index_tag (CLI only); under
+  SQLSEL_CORE_ONLY (the ODBC driver) the old restore stays.
+- Cost: the tagless reopen is about 0.25 ms per seek statement (cloud
+  Linux, 200 seeks 0.025 -> 0.07 s); rows unchanged.
+- Proof: INDEX_RIDE_ANY block R5 (the pre-fix build reads tag=N in both
+  STATUS lines); all specs same verdicts; I2 differential 1,000 statements
+  0 differences.
 
 ## Next
 

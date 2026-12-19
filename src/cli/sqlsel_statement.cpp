@@ -2020,6 +2020,27 @@ bool c_tag_holds_leading_space(xindex::IndexManager* im, std::size_t len) {
 }
 #endif
 
+#if !defined(SQLSEL_CORE_ONLY) && DOTTALK_HAS_XINDEX
+// Put the manager back on the tag it held before a statement switched tags
+// to read one (WHERE seek, I1 MIN/MAX from tags, I2 switched ride; CLI only).
+// Under natural order (SET ORDER TO 0, USE NOINDEX) the manager
+// holds the container open for upkeep with NO tag, and setTag cannot select
+// "no tag", so the same container is reopened tagless, as SET ORDER does on
+// every change (STATUS would otherwise show tag=<the last tag read>).
+void restore_index_tag(xbase::DbArea& area, xindex::IndexManager& im, const std::string& saved_tag) {
+    try {
+        if (!saved_tag.empty()) {
+            if (up(saved_tag) != up(im.activeTag())) (void)im.setTag(saved_tag);
+        } else if (!im.activeTag().empty()) {
+            const std::string container = im.containerPath();
+            std::string reopen_err;
+            if (!im.openCdx(container, std::string(), &reopen_err))
+                (void)cli::index_upkeep::attach_for_upkeep(area);
+        }
+    } catch (...) {}
+}
+
+#endif
 // The seek over a list of AND terms (plan_where_seek splits a WHERE; the
 // multi-join key read passes only the terms WHERE pushdown gave one source).
 bool plan_where_seek_terms(QueryExecution& execution, const TableRef& table,
@@ -2413,9 +2434,15 @@ bool plan_where_seek_terms(QueryExecution& execution, const TableRef& table,
         }
         describe += (describe.empty() ? "" : "; ") + pr.describe;
     }
+#ifndef SQLSEL_CORE_ONLY
+    // Under natural order saved is empty (no tag): reopen tagless, or STATUS
+    // shows the tag the seek read and a later ride takes it as the order.
+    restore_index_tag(*table.area, *im, saved);
+#else
     if (!saved.empty()) {
         try { if (up(saved) != up(im->activeTag())) (void)im->setTag(saved); } catch (...) {}
     }
+#endif
     if (!any) return false;
     out.tag = first_tag;
     out.value = first_value;
@@ -3055,9 +3082,15 @@ bool read_source_by_keys(QueryExecution& execution, const TableRef& table,
     } catch (...) {
         usable = false;
     }
+#ifndef SQLSEL_CORE_ONLY
+    // Under natural order saved is empty (no tag): reopen tagless, or STATUS
+    // shows the tag the seek read and a later ride takes it as the order.
+    restore_index_tag(*table.area, *im, saved);
+#else
     if (!saved.empty()) {
         try { if (up(saved) != up(im->activeTag())) (void)im->setTag(saved); } catch (...) {}
     }
+#endif
     if (!usable) return false;
     std::sort(recnos.begin(), recnos.end());
     recnos.erase(std::unique(recnos.begin(), recnos.end()), recnos.end());
@@ -6770,24 +6803,6 @@ bool try_xcol_aggregate(QueryExecution& execution, const std::string& from_claus
 // on every write and SET INDEXTXN is ON, nothing is staged, the N/F field is
 // at most 16 wide (15 digits: SQLSEL compares numbers as doubles), and the
 // chosen record's text is a plain decimal (I-c). DOTTALK_INDEX_AGG=0 is off.
-// Put the manager back on the tag it held before a statement switched tags
-// to read one. Under natural order (SET ORDER TO 0, USE NOINDEX) the manager
-// holds the container open for upkeep with NO tag, and setTag cannot select
-// "no tag", so the same container is reopened tagless, as SET ORDER does on
-// every change (STATUS would otherwise show tag=<the last tag read>).
-void restore_index_tag(xbase::DbArea& area, xindex::IndexManager& im, const std::string& saved_tag) {
-    try {
-        if (!saved_tag.empty()) {
-            if (up(saved_tag) != up(im.activeTag())) (void)im.setTag(saved_tag);
-        } else if (!im.activeTag().empty()) {
-            const std::string container = im.containerPath();
-            std::string reopen_err;
-            if (!im.openCdx(container, std::string(), &reopen_err))
-                (void)cli::index_upkeep::attach_for_upkeep(area);
-        }
-    } catch (...) {}
-}
-
 // I2 (columnar step 3): ORDER BY <field> LIMIT n may ride a tag on the field
 // that is not the active order. DOTTALK_INDEX_RIDE_ANY=0 is off (only the
 // active tag is ridden, as before).
