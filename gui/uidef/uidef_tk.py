@@ -28,7 +28,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 # working copy in this directory. `_vfp` loads the TRACKED tools/vfp reader by
 # absolute path, so a clean clone works and the ignored copy cannot shadow it.
 from _vfp import Dbf
-from uidef import doc_source as uidef_doc_source
+from uidef import doc_source as uidef_doc_source, combo_style
 
 # R16: a stated ORIGIN size is ADVISORY for controls whose size their content
 # determines, and AUTHORITATIVE for controls whose size the data determines.
@@ -405,7 +405,8 @@ def build_window(path, registry=None, host=None):
                 'check':  lambda: ttk.Checkbutton(parent, text=cap),
                 'radio':  lambda: ttk.Radiobutton(parent, text=cap),
                 'list':   lambda: tk.Listbox(parent, height=4),
-                'combo':  lambda: ttk.Combobox(parent),
+                # Style 2 = dropdown list: ttk's own readonly state (uidef.combo_style).
+                'combo':  lambda: ttk.Combobox(parent, state='readonly' if combo_style(pr, oid) == 2 else 'normal'),
                 'image':  lambda: ttk.Label(parent, text="[image]"),
                 'panel':  lambda: ttk.Frame(parent, relief='groove', borderwidth=1),
                 'page':   lambda: ttk.Frame(parent),

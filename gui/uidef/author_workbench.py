@@ -263,10 +263,10 @@ def main(stem='WORKBENCH'):
         'Data Dictionary harvest | Families, tables, fields, indexes and relations | Read-only')
     obj('META_TOOLS', 'META_PAGE', 'panel', 2, flow='row')
     obj('META_SRCBOX', 'META_TOOLS', 'panel', 1, flow='column', weight=1)
-    obj('META_SOURCE', 'META_SRCBOX', 'combo', 1, weight=1)
+    obj('META_SOURCE', 'META_SRCBOX', 'combo', 1, weight=1, pairs=[('Style', '2')])
     # Show: schemas, the house's own catalogs, or both (M3b house catalogs).
     obj('META_SHWBOX', 'META_TOOLS', 'panel', 2, flow='column')
-    obj('META_SHOW', 'META_SHWBOX', 'combo', 1)
+    obj('META_SHOW', 'META_SHWBOX', 'combo', 1, pairs=[('Style', '2')])
     for ordinal, (oid, caption, action) in enumerate((
             ('META_CHOOSE', 'Choose folder...', 'choose'),
             ('META_REFRESH', 'Refresh', 'refresh')), 3):
