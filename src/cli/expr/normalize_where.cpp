@@ -191,6 +191,16 @@ std::string normalize_unquoted_rhs_literals(xbase::DbArea& a,
         // function call (lookahead "(")
         if (i + 2 < toks.size() && toks[i + 2] == "(") continue;
 
+        // SQL typed literal DATE 'YYYY-MM-DD' / TIMESTAMP 'YYYY-MM-DD hh:mm:ss'
+        // (2026-12-18 PT): the word is followed by its quoted text. Quoting the
+        // word turned `D > DATE '2024-01-01'` into `D > "DATE" '2024-01-01'`,
+        // which the parser refused; SQLSEL already reads both literals.
+        if (i + 2 < toks.size() && !toks[i + 2].empty() &&
+            (toks[i + 2].front() == '\'' || toks[i + 2].front() == '"')) {
+            const std::string u = upper_copy(rhs);
+            if (u == "DATE" || u == "TIMESTAMP" || u == "DATETIME") continue;
+        }
+
         // rewrite
         rhs = "\"" + escape_string(rhs) + "\"";
     }

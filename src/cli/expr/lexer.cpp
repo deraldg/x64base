@@ -166,6 +166,12 @@ Token Lexer::next() {
   // (api.cpp) pass on a truncated predicate: `"implemented" $ TEXT` compiled as
   // the bare string "implemented", COUNT printed 0 and LIST printed every row.
   // That is the ED-01b silent-prefix class again, one level down in the lexer.
+  // A Visual FoxPro strict date {^yyyy-mm-dd} is not part of this grammar
+  // ({..} is the DotScript bridge form); name the spelling that works.
+  if (c == '{' && peekch() == '^') {
+    throw ParseError{ "{^...} date literals are not supported; write DATE 'YYYY-MM-DD' "
+                      "or TIMESTAMP 'YYYY-MM-DD hh:mm:ss'" };
+  }
   throw ParseError{ std::string("unexpected character '") + c + "' in expression" };
 }
 

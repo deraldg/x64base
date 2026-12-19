@@ -491,3 +491,31 @@ path off (fallback).
 Proof: a test program compared both parsers on 5,300,030 strings (edge
 cases, every N width and scale, random doubles): 0 differ. All registered
 specs give the same verdicts with and without the change.
+
+### C0e follow-up (2026-12-18 PT): DATE and TIMESTAMP literals in a FOR (DQ-0123)
+
+SQLSEL has read `DATE 'YYYY-MM-DD'` and `TIMESTAMP 'YYYY-MM-DD hh:mm:ss'`
+since TPC-H round A and OI-085, and the shared expression parser knows both,
+but `COUNT FOR D > DATE '2024-01-01'` refused ("unexpected input after the
+end of the expression"). The cause was not the grammar: the FOR text
+normalizer (normalize_unquoted_rhs_literals, which turns `NAME = SMITH` into
+`NAME = "SMITH"`) quoted the bare word DATE, so the parser saw
+`D > "DATE" '2024-01-01'`. A parenthesised condition or a literal on the
+left already worked, which is how the cause was found.
+
+Fix: the normalizer leaves DATE, TIMESTAMP and DATETIME alone when a quoted
+text follows them. Two related gaps closed at the same time:
+
+- An impossible `DATE '2024-13-01'` or `DATE '2024-02-30'` passed the shape
+  check and matched no row, silently, in SQLSEL and in FOR. It now refuses
+  ("is not a calendar date"), as SQL does.
+- The Visual FoxPro strict date `{^2024-01-01}` is not part of this grammar
+  (`{..}` is the DotScript bridge form). It still refuses, now with a message
+  that names `DATE '...'` instead of "unexpected character '{'".
+
+A FOR with a DATE literal binds like one with ISO text (C0c date leaf): on
+1M rows `D > DATE '1995-06-01'`, `D > '1995-06-01'` and
+`D > CTOD("1995-06-01")` take the same time. Proof: SCAN_BOUND_EVAL B21
+(TIMESTAMP with and without a zone offset, TIMESTAMP + INTERVAL, the two
+refusals) and B22 (B13/B14 with DATE literals): 22/22, also with each switch
+off; every spec the same verdicts before and after.
