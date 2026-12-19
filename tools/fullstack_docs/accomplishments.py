@@ -398,6 +398,13 @@ def main(argv=None) -> int:
     a = ap.parse_args(argv)
     root = a.root.resolve()
     exe = Path(a.exe) if Path(a.exe).is_absolute() else root / a.exe
+    if not a.from_log and not exe.is_file():
+        # A fresh clone or worktree has no dottalkpp/bin/dottalkpp.exe (*.exe is
+        # gitignored), and subprocess used to report it as a bare "[WinError 2]"
+        # (full-stack run 4). Name the path and the step that creates it.
+        print(f"accomplishments: ERROR -- engine not found at {exe}; stage the runtime first "
+              "(./datarun.ps1 copies the newest build into dottalkpp/bin, or pass --exe)")
+        return 2
     try:
         if a.mode == "seed":
             rc, msg = seed(root, exe)

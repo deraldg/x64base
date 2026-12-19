@@ -1,8 +1,11 @@
 # The Full-Stack Documentation Push -- recipe book
 
-    Version   : **v6, 2026-09-25.** Numbered to the flush generation it
-                describes, per the owner's instruction 2026-09-24: the book's
+    Version   : **v7, 2026-12-19 (full-stack run 4).** Numbered to the push
+                it describes, per the owner's instruction 2026-09-24: the book's
                 version tracks the PUSH, not the document's own edit count.
+                Owner 2026-12-19: "bump the version each time you do the
+                fullstack run" -- so every run raises it by one, and the driver
+                stamps it into each stage's result.json (recipe_book_version).
                 (Was "v1"; the filename keeps its _V1 suffix so the lane's
                 existing citations to it do not break -- see 8f.)
                 History: v1 2026-08-26 after DOCFLUSH-20260825-001; refreshed
@@ -18,6 +21,10 @@
                 2026-12-17 PT: 0g adds full-stack run 3 -- the site drift gate
                 (the site must agree with the ENGINE, not only with itself) and
                 six driver fixes; the stage table rows 1, 2 and 8 updated.
+                v7 = run 4, 2026-12-19 PT: the driver gains the metacollect,
+                promote, catalogs, ddict and matrix stages, waits for other
+                builds before every cmake, and stamps this version. Runs 2 and
+                3 did not bump it (still v6); from v7 every run does.
     By        : member.ai.claude.cowork, for member.derald
     Lane      : full_stack_documentation (AIF-068)
     Written   : after running flush v6 (DOCFLUSH-20260825-001) end to end
@@ -278,6 +285,16 @@ picks a subset; the order is fixed.
 | 7 | glossary | `tools/passes/glossary_audit.py --root .` (and `--json`) -- report mode; `--push --site` is the Phase 7b form. With `--site-root`, also `glossary_sync.py check` of the site worktree's `content/docs/dev/coined-vocabulary-index.mdx` (added 2026-12-13: run 2's site index had drifted and nothing said so) | both glossaries; the site index | `glossary_audit.{txt,json}`, `glossary_site_check.txt` | exit 0 (OK) or 3 (REVIEW); exit 4 stops; a drifted site index stops (re-emit with `glossary_sync.py emit`) |
 | 8 | site | `tools/fullstack_docs/website_trace_check.py --site-root <site worktree>`; `tools/fullstack_docs/ecoschema_map.py --out <site worktree>/public/eco/index.html`; EVERY `node scripts/derive-*-authority.mjs --engine <wt>` (run 3; run 2 ran eco and section-matrix only); the DRIFT GATE: `ecoschema_map.py --check`, `node scripts/derive-eco-authority.mjs --check`, `tools/staging/check_site_artifacts.py` with `X64BASE_SITE_TREE=<site worktree>`; `npm run build` | `--site-root`: a git WORKTREE of x64base-site, never the shared checkout | `website_trace.{txt,json}`, `ecoschema_map.txt`, `derive_<name>.txt` per authority, `eco_page_check.txt`, `derive_eco_check.txt`, `site_artifacts_check.txt`, `site_build.txt` | every derive exits 0, the drift gate finds no fact that differs from the engine (a stale provenance stamp alone is advisory), and the build exits 0; UNMATCHED entries are listed, not failed. check:freshness inside the build then names every sentence that must restate a re-derived number |
 | 9 | demo | copies the Cascade bundle (seven areas' LMDB envs only), help, BBS and identity to `--demo-out`, lays it out as `bin/` + `data/` (the engine takes its data root from the nearest `data/` above the EXE), runs the McCann card as one script, checks each expected line; ODBC part read only via `sqlcmd` | `--demo-source` (the data root the card ran on) | `demo_out.txt`, `odbc_out.txt` | every expected line found; growing counts (members, threads) checked as at least the card's |
+| 1b | metacollect | (run 4) when the cache lacks `DOTTALK_BUILD_METACOLLECT=ON`, `cmake --preset pro-md -DDOTTALK_BUILD_METACOLLECT=ON`; `cmake --build build --target metacollect --config Release`; `tools/coordination/program_freshness_check.py --root .` | sources of the dt_meta TUs | `configure.txt`, `build_metacollect.txt`, `program_freshness.txt` | the freshness tool prints `PASS metacollect` |
+| 3b | promote | (run 4) E5 on the canonical harvest; if behind, the engine's own export `dottalkpp/data/scripts/metadata/HELP_META_HARVEST_EXPORT_v1.ps1` (writes the v1 manifest; `export_help_meta_harvest.py` writes v0 and the planner refuses v1-over-v0), `build_help_meta_harvest_promotion_plan.py --candidate <that export run> --canonical docs/manuals/developer/manualgen/harvested`, then `apply_help_meta_harvest_promotion.py apply --authorization-envelope <--promote-authorization>`; E5 again | the stage-3 harvest | `e5_before.txt`, `plan/`, `apply_record.json`, `e5_after.txt` | E5 N/N. With no envelope the stage stops `AWAITING_OWNER` and names the plan |
+| 7b | catalogs | (run 4) `command_catalog_sync.py check` / `fn-check` on the site worktree's two catalog pages; on drift `emit` / `fn-emit`, then check again | engine tree, site worktree | `*_check_before.txt`, `*_emit.txt`, `*_check_after.txt` | both checks exit 0; commit the rewritten pages in the site worktree |
+| 7c | ddict | (run 4) `cmake --build build --target ddict_export`; `tools/datadict/catalog/ddict_feed.py build ... --out docs/maintenance/reviews/ddict-feed-<run-id>`, then `check`; rewrites `labtalk/registries/current_ddict_feed.json` | `dottalkpp/data/datadict` | `ddict_build.txt`, `ddict_check.txt` | `docpush_preflight.check_ddict_feed` reads READY |
+| 10 | matrix | (run 4, last) `tools/fullstack_docs/website_matrix_check.py --root . --site-root <site worktree>` | engine tree, site worktree | `matrix.txt` | exit 0; any hard FAIL label fails the run |
+
+Run 4 also: every cmake (stages 1, 1b, 7c) first waits up to `--wait-builds-seconds`
+(600) while an MSBuild/cl/link/lib/cmake/ninja process runs on the host, and retries
+LNK1104 at most twice; `--vcpkg-installed <dir>` reuses another tree's vcpkg ports
+when configuring a fresh worktree.
 
 Staging the downloads (`tools/fullstack_docs/stage_assembled_manual_to_site.py
 --site-root <site worktree>`, which reads the gitignored
@@ -543,6 +560,105 @@ DotTalk++ Workbench and the UIDEF target was outside the root build, untrue
 since 2026-12-15), and the third-party acknowledgements (unixODBC). The queue
 check also found DQ-0047's NOTE silently truncated by an unquoted comma;
 `dev_queue.py lint` now refuses fields past the last column.
+
+## 0i. RUN 4 OF 2026-12-19 -- BOOK v7: FIVE STAGES, AND THE FRESH-WORKTREE TRAPS [RAN 2026-12-19 PT]
+
+Full-stack run 4. Owner, 2026-12-19: *"go"*, then *"streamline and improve and
+bump the version each time you do the fullstack run"*. The book is v7 = run 4,
+and from v7 every run bumps it. The driver stamps the version into each stage's
+result.json (`recipe_book_version`), so a run that forgot the bump shows it.
+Platform: Windows host (MSVC Release, pro-md), in a clean engine worktree
+(`D:\code\ccode.worktrees\fullstack-run-4`) with a site worktree beside it.
+Measured before and after with `website_matrix_check.py` and `docpush_preflight.py`.
+
+**What the driver gained** (stage table rows 1b, 3b, 7b, 7c, 10): `metacollect`,
+`promote`, `catalogs`, `ddict`, `matrix`. Every cmake waits for other builds,
+and the matrix stage stages the runtime first.
+
+**What run 4 found.** Each item is something that read as a defect of the
+docs, but was a property of a FRESH WORKTREE or of the host:
+
+1. **The canonical harvest is gitignored, so promotion happens in the main
+   clone after the store merges.** `.gitignore` matches
+   `docs/manuals/developer/manualgen/**/*.csv`, so
+   `docs/manuals/developer/manualgen/harvested` exists only in the clone where it
+   was built. In a worktree, step 7 reports "canonical workspace missing", and a
+   promotion there would change nothing anyone keeps. The order is:
+   1. rebuild the help store in the run's worktree;
+   2. land it by PR;
+   3. sync the development clone;
+   4. export, plan and apply there, under the owner's authorization envelope.
+
+   Owner 2026-12-19: "Yes, promote after merge". The promote stage now fails with
+   that reason when the canonical folder is absent, instead of "missing".
+2. **Use the v1 export, not the v0 one.** `export_help_meta_harvest.py` writes
+   `HELP_META_EXPORT_MANIFEST_v0.csv`. The canonical carries v1 (v0 was
+   superseded 2026-09-02). The planner refuses v1-over-v0 as a rename:
+   `CANONICAL_MISSING:HELP_META_EXPORT_MANIFEST_v0.csv`, `PACKAGE_INCOMPLETE:14/15`.
+   The candidate therefore comes from the engine's own export (dogfood),
+   `dottalkpp/data/scripts/metadata/HELP_META_HARVEST_EXPORT_v1.ps1`. With it the
+   plan was `PASS_PLAN_ONLY` (8 mutations, 7 no-ops) and the candidate measured
+   E5 14/14.
+3. **CRLF on `dictionary.html` broke the DDICT feed's own hash.** `ddict_feed.py`
+   hashes the LF bytes of `dictionary.html` into `DDICT_MANIFEST.json`. `*.html`
+   had no eol rule, so a Windows checkout wrote CRLF. A fresh checkout then
+   failed `ddict_feed.py check` with "Artifact hash mismatch: dictionary.html".
+   This is the OI-068 shape. `.gitattributes` now has `**/dictionary.html text eol=lf`.
+4. **The MSBuild idle-node trap.** MSBuild's default `/nodeReuse:true` leaves
+   worker nodes running for minutes after a build. A "wait while another build
+   runs" check (`Get-OtherBuilds` in the owner's `Check-*-Windows.ps1` scripts,
+   `wait_for_other_builds` in the driver) then waits on the leftovers of its OWN
+   previous build. Run 4's metacollect build waited on four nodes the dottalkpp
+   build had just left. The driver now builds with `/nodeReuse:false`. A check
+   script needs the same: pass `-- /nodeReuse:false` to `cmake --build`, or set
+   `$env:MSBUILDDISABLENODEREUSE = '1'` before it.
+5. **Stage the runtime in a fresh worktree.** `*.exe` is gitignored, so a fresh
+   worktree has no `dottalkpp/bin/dottalkpp.exe`. `accomplishments.py`, which
+   the matrix check runs, failed with a bare `[WinError 2]`. It now names the
+   missing path. The driver's matrix stage first runs `launch-common.ps1`'s own
+   `Update-DotTalkRuntimeExe`, the rule `datarun.ps1` uses. This is the same trap
+   as 0h's demo copy.
+6. **Local-only site sections.** `/portal/overview` lives in `content/portal/`
+   (gitignored by the site) and `app/portal/[...slug]` (excluded locally), so a
+   site worktree has no such page. `check_diagram_matrix.py` now reads the site's
+   own `LOCAL_ONLY_DIRS` (`scripts/strip-local-only-output.mjs`; there is one
+   list, not two). A local-only target with no page in this tree is printed as an
+   UNRUN-local note, not a finding. A local-only page that IS present is still
+   checked. A gitignored source pattern that is absent is reported the same way.
+   DIAG-SDLCPARALLEL-002's slide PNGs are untracked rather than ignored, so that
+   row stays a known fresh-worktree gap under OI-068, recorded in its notes.
+7. **The catalog pages were behind the engine.** Commands were 249 against 255,
+   functions 80 against 85. `command_catalog_sync.py emit` and `fn-emit`
+   re-derived both pages, and the diff was only the new and changed rows. The
+   `catalogs` stage does this on every run now.
+8. **The DDICT feed was REVIEW with 18 diagnostics; it is READY now.** Owner
+   card 2026-12-19: "Fix all 18 now". Two causes, both measured:
+   - Four MEMO diagnostics: five datadict files existed only as untracked files
+     in the main clone (`DATA_DICTIONARY_EVIDENCE_RECORDS.dtx`,
+     `DATA_DICTIONARY_GATE_RECORDS.dtx`, `DATA_DICTIONARY_RUNS.dtx`,
+     `DATA_DICTIONARY_OBJECT_ATTRIBUTES.dbf/.dtx`). A fresh worktree could not
+     read the memo text, and `ATTR_DD096X_0001` had no attribute row to point at.
+     The files are now committed (OI-068 shape: a tracked table needs its
+     sidecars tracked too). The memo text was read back and is genuine DD096X
+     proof text.
+   - Fourteen endpoint diagnostics: seven x64 `WORKSPACE_RELATION` edges name
+     the LEGACY `CATALOG_TABLE` objects (DDOBJECT, DDATTR, DDEVID, DDSOURCE,
+     DDRUN, DDARTIF, DDBASE, DDGATE, DDREVIEW) on purpose
+     (`candidate_catalog_row_design.py` RELATIONS). The active catalog stays
+     legacy. The reader prefixed every x64 id with `x64:`, so the references
+     looked dangling. No edge was removed and no target was invented.
+     `ddict_catalog_view.cpp` now resolves an x64 endpoint that is absent from
+     the x64 namespace as the legacy object it names, and marks the crossing
+     `_DD_TO_FAMILY`/`_DD_FROM_FAMILY = LEGACY`. An id that is in neither family
+     is still a diagnostic, and a test covers both cases.
+   Feed: `docs/maintenance/reviews/ddict-feed-run4b-20261219`, READY, 0
+   diagnostics, FULLY_VERIFIED.
+9. **The `/AI/` restage cannot run from a worktree.** `stage_public.py`
+   regenerates the reports from the BBS store and the identity tables. Both
+   live only in the main clone's `dottalkpp/data/metadata` (`bbs/`, `identity/`).
+   The identity tables must never be copied into a worktree. So the restage
+   runs in the main clone after the merge, alongside the harvest promotion.
+   `stage_public.py --check` stays BEHIND (advisory) until then.
 
 ## 0b. Refresh ledger -- 2026-09-24, HEAD 9c4179367
 

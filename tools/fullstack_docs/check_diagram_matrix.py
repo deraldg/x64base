@@ -82,6 +82,7 @@ import hashlib
 import json
 import os
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -258,7 +259,50 @@ def site_upstreams(site: Path) -> dict[str, str]:
     return ups
 
 
-def check(root: Path, site: Path | None) -> tuple[int, list[str], int]:
+SITE_LOCAL_ONLY_MODULE = Path("scripts/strip-local-only-output.mjs")
+_LOCAL_ONLY_RE = re.compile(r"export\s+const\s+LOCAL_ONLY_DIRS\s*=\s*\[([^\]]*)\]")
+
+
+def site_local_only_dirs(site: Path) -> list[str]:
+    """The site's OWN list of local-only top-level sections (run 4).
+
+    Read from scripts/strip-local-only-output.mjs, the module the site's build,
+    publish and public-content scripts all import, so there is one list and
+    not two. content/portal/ and app/portal/[...slug] are gitignored there, so
+    a site WORKTREE has no /portal/overview while the maintainer's checkout
+    does; a missing local-only page is a note, not a finding. [] when the
+    module is absent: nothing is treated as local-only on a guess.
+    """
+    mod = site / SITE_LOCAL_ONLY_MODULE
+    if not mod.exists():
+        return []
+    m = _LOCAL_ONLY_RE.search(mod.read_text(encoding="utf-8", errors="replace"))
+    return re.findall(r"[\"']([^\"']+)[\"']", m.group(1)) if m else []
+
+
+def is_local_only_route(route: str, local_only: list[str]) -> bool:
+    first = route.strip().strip("/").split("/", 1)[0]
+    return bool(first) and first in local_only
+
+
+def gitignored(root: Path, rel: str) -> bool:
+    """True when git would ignore rel in root (wildcards probed as a literal name)."""
+    probe = rel.replace("*", "x").replace("?", "x")
+    try:
+        p = subprocess.run(["git", "-C", str(root), "check-ignore", "-q", "--no-index", probe],
+                           capture_output=True)
+    except OSError:
+        return False
+    return p.returncode == 0
+
+
+def check(root: Path, site: Path | None,
+          notes: list[str] | None = None) -> tuple[int, list[str], int]:
+    """Return (rc, findings, rows). `notes`, when given, collects UNRUN-local items:
+    inputs this tree cannot have (a gitignored source, a local-only site page).
+    They are not findings, and the caller prints them so they are not lost."""
+    notes = notes if notes is not None else []
+    local_only = site_local_only_dirs(site) if site else []
     path = root / MATRIX_REL
     if not path.exists():
         return 2, ["%s not found" % MATRIX_REL], 0
@@ -311,7 +355,12 @@ def check(root: Path, site: Path | None) -> tuple[int, list[str], int]:
             if "*" in s or "?" in s:
                 hits = sorted(Path(h).relative_to(root).as_posix()
                               for h in glob.glob(str(root / s)))
-                if not hits:
+                if not hits and gitignored(root, s):
+                    # OI-068 shape: the input is gitignored, so a clean clone or
+                    # worktree cannot have it. Unrun here, not a defect of the row.
+                    notes.append("%s: source pattern %s matches no file; it is gitignored, "
+                                 "so this tree cannot have it (UNRUN-local, OI-068)" % (tag, s))
+                elif not hits:
                     findings.append("%s: source pattern %s matches no file" % (tag, s))
                 expanded.extend(hits)
             else:
@@ -380,6 +429,10 @@ def check(root: Path, site: Path | None) -> tuple[int, list[str], int]:
                 for a in assets]
         for t in webs:
             page = page_for_route(site, t)
+            if page is None and is_local_only_route(t, local_only):
+                notes.append("%s: website target %s is a local-only site section with no "
+                             "page in this tree (UNRUN-local)" % (tag, t))
+                continue
             if page is None:
                 findings.append("%s: website target %s has no page in the site" % (tag, t))
                 continue
@@ -443,9 +496,12 @@ def main(argv=None) -> int:
     if site is not None and not site.exists():
         print("diagram matrix: UNRUN -- site root %s not found" % site)
         return 2
-    rc, msgs, n = check(root, site)
+    notes: list[str] = []
+    rc, msgs, n = check(root, site, notes)
     for m in msgs:
         print("  - " + m)
+    for m in notes:
+        print("  note " + m)
     scope = ("site columns and coverage checked" if site
              else "site columns and coverage NOT checked (no --site)")
     verdict = {0: "PASS", 1: "FAIL", 2: "MALFORMED"}[rc]

@@ -120,6 +120,66 @@ class DiagramMatrixTests(unittest.TestCase):
         self.write("content/docs/p.mdx", "![a](/images/a.svg)\n", self.site)
         self.assertEqual(self.run_check(site=True)[0], 0)
 
+    def local_only_site(self):
+        self.write("scripts/strip-local-only-output.mjs",
+                   'export const LOCAL_ONLY_DIRS = ["reports", "retro", "lab", "portal"];\n',
+                   self.site)
+
+    def test_site_local_only_list_is_read_from_the_site(self):
+        self.local_only_site()
+        self.assertEqual(MODULE.site_local_only_dirs(self.site),
+                         ["reports", "retro", "lab", "portal"])
+
+    def test_missing_local_only_page_is_a_note_not_a_finding(self):
+        self.local_only_site()
+        self.write("d/a.svg", GOOD_SVG)
+        self.write("public/images/a.svg", GOOD_SVG, self.site)
+        self.matrix(site_asset_path="public/images/a.svg", website_targets="/portal/overview")
+        notes = []
+        rc, msgs, _ = MODULE.check(self.root, self.site, notes)
+        self.assertEqual((rc, msgs), (0, []))
+        self.assertIn("local-only", notes[0])
+
+    def test_present_local_only_page_is_still_checked(self):
+        self.local_only_site()
+        self.write("d/a.svg", GOOD_SVG)
+        self.write("public/images/a.svg", GOOD_SVG, self.site)
+        self.write("content/portal/overview.mdx", "no image\n", self.site)
+        self.matrix(site_asset_path="public/images/a.svg", website_targets="/portal/overview")
+        rc, msgs, _ = self.run_check(site=True)
+        self.assertEqual(rc, 1)
+        self.assertIn("does not show", msgs[0])
+
+    def test_without_the_site_list_a_missing_page_still_fails(self):
+        self.write("d/a.svg", GOOD_SVG)
+        self.write("public/images/a.svg", GOOD_SVG, self.site)
+        self.matrix(site_asset_path="public/images/a.svg", website_targets="/portal/overview")
+        rc, msgs, _ = self.run_check(site=True)
+        self.assertEqual(rc, 1)
+        self.assertIn("has no page in the site", msgs[0])
+
+    def test_gitignored_source_pattern_is_unrun_local(self):
+        import subprocess
+        if subprocess.run(["git", "init", "-q", str(self.root)]).returncode != 0:
+            self.skipTest("git not available")
+        self.write(".gitignore", "media/*.png\n")
+        self.write("d/a.svg", GOOD_SVG)
+        self.matrix(source_asset_path="d/a.svg;media/slide-*.png")
+        notes = []
+        rc, msgs, _ = MODULE.check(self.root, None, notes)
+        self.assertFalse(any("matches no file" in m for m in msgs), msgs)
+        self.assertTrue(any("UNRUN-local" in n for n in notes), notes)
+
+    def test_tracked_source_pattern_with_no_file_still_fails(self):
+        import subprocess
+        if subprocess.run(["git", "init", "-q", str(self.root)]).returncode != 0:
+            self.skipTest("git not available")
+        self.write("d/a.svg", GOOD_SVG)
+        self.matrix(source_asset_path="d/a.svg;media/slide-*.svg")
+        rc, msgs, _ = self.run_check()
+        self.assertEqual(rc, 1)
+        self.assertTrue(any("matches no file" in m for m in msgs), msgs)
+
     def test_missing_site_asset_fails(self):
         self.write("d/a.svg", GOOD_SVG)
         self.matrix(site_asset_path="public/images/gone.svg")
