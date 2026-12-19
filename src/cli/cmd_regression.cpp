@@ -1145,7 +1145,7 @@ constexpr std::array<RegressionSpec, 194> kRegressionSpecs{{
     {
         "SQLSEL_STANDARD_SQL",
         "sqlsel_standard_sql_regression.dts",
-        "Comparison readiness round 1 (2026-12-15; owner card \"Rounds 1-4, then freeze\"): the SQL the TPC-derived bundles had to work around. Twenty-two SQLsel row sets are compared in order with an in-run SQLite oracle that keeps T as ISO text. OI-085: a T field against ISO date-time text, ISO date text, DATE '...', TIMESTAMP '...' (with a zone offset), CAST(... AS TIMESTAMP), the house YYYYMMDDhhmmss form, a D field, IN and BETWEEN compares as a point in time (a date is midnight, no zone is UTC, an offset converts, a fraction is kept); before, ISO text and DATE literals matched every row, silently. Text that is not a date-time refuses (two refusal lines). OI-086: EXISTS / NOT EXISTS (SELECT 1 ...) and (SELECT NULL ...) are accepted, since EXISTS ignores its select list. OI-069: LIKE ... ESCAPE 'c' makes % and _ literal. ISO datetime value functions (2026-12-18 PT, owner \"yes to time/date\"): CURRENT_TIMESTAMP (UTC, like SQLite's), CURRENT_DATE and LOCALTIMESTAMP without parentheses, read once per statement, four more row sets. OI-087: the table is built by DDL CREATE DBF ... SEED CSV, which loads through IMPORTSQL FILE; REJECTS refuses before anything is written. Fixtures DATA/sqlsel_datetime_rows.csv and DATA/schemas/sqlsel_datetime_ddl.schema.json; self-erasing SANDBOX tables; mints no catalog rows. Explicit-run pending soak.",
+        "Comparison readiness round 1 (2026-12-15; owner card \"Rounds 1-4, then freeze\"): the SQL the TPC-derived bundles had to work around. Twenty-two SQLsel row sets are compared in order with an in-run SQLite oracle that keeps T as ISO text. OI-085: a T field against ISO date-time text, ISO date text, DATE '...', TIMESTAMP '...' (with a zone offset), CAST(... AS TIMESTAMP), the house YYYYMMDDhhmmss form, a D field, IN and BETWEEN compares as a point in time (a date is midnight, no zone is UTC, an offset converts, a fraction is kept); before, ISO text and DATE literals matched every row, silently. Text that is not a date-time refuses (two refusal lines). OI-086: EXISTS / NOT EXISTS (SELECT 1 ...) and (SELECT NULL ...) are accepted, since EXISTS ignores its select list. OI-069: LIKE ... ESCAPE 'c' makes % and _ literal. ISO datetime value functions (2026-12-18 PT, owner \"yes to time/date\"): CURRENT_TIMESTAMP (UTC, like SQLite's), CURRENT_DATE and LOCALTIMESTAMP without parentheses, read once per statement, four more row sets. INTERVAL on date-times (DQ-0116, 2026-12-18 PT): a T value moved by INTERVAL n DAY/MONTH/YEAR/HOUR/MINUTE/SECOND stays a date-time (it used to lose 1 from the 14-digit number), seven more row sets against SQLite datetime(), one projected line and two more refusals (the FOR side is SCAN_BOUND_EVAL B20) (HOUR on a date, a fractional count). OI-087: the table is built by DDL CREATE DBF ... SEED CSV, which loads through IMPORTSQL FILE; REJECTS refuses before anything is written. Fixtures DATA/sqlsel_datetime_rows.csv and DATA/schemas/sqlsel_datetime_ddl.schema.json; self-erasing SANDBOX tables; mints no catalog rows. Explicit-run pending soak.",
         false,
         false,
         RegressionValidator::SqlselStandardSqlV1
@@ -2195,7 +2195,7 @@ constexpr std::array<RegressionSpec, 194> kRegressionSpecs{{
     {
         "SCAN_BOUND_EVAL",
         "scan_bound_eval_regression.dts",
-        "BOUND FOR PREDICATES SELECT THE SAME ROWS AS THE EVALUATOR (columnar lane C0b, 2026-12-18 PT, owner go on C0b). Profiled on 1M rows, a FOR scan spent over half its time in the compiled evaluator's per-row overhead: a field-name lookup per reference, dynamic_casts to find each node's kind and std::function calls into the record view. cli::expr::bind_predicate (src/cli/expr/bound_predicate.cpp) walks the compiled program once and binds simple leaves -- an N/F field against a number, a C field against a text that is not a number, either side -- under AND, OR and NOT; a row the bound form decides takes that answer, any other row (blank or NULL number, an opaque term) runs the evaluator unchanged, and AND/OR settle only where BoolBin would not evaluate the right side. Linux cloud, 1M rows: COUNT FOR C > 50 0.52 -> 0.19 s; three terms 1.09 -> 0.27 s. Differential, Linux: ~2,900 generated predicates over x64 and VFP tables with NULLs, blanks, padding and mixed case, SET CASE and SET DELETED both ways, gave identical transcripts with DOTTALK_BOUND_EVAL=0 and without. ScanBoundEvalV1 grades twelve exact count blocks (B1-B3 numbers incl. a literal on the left, B4-B6 text and NOT/OR, B7 a numeric-looking text literal left to the evaluator, B8/B9 an opaque term on each side, B10 text NE, B11 SET CASE ON, B12 DELETE FOR + SET DELETED ON; C0c 2026-12-18 PT: B13-B15 date leaves against 'YYYY-MM-DD' incl. NULL and blank dates, B16 a FOR under SET FILTER, now that filter::visible builds a record view only when a filter or FOR reads it; C0d 2026-12-18 PT: B17 repeats B13/B14 with constant calls such as CTOD('1995-01-01') and VAL(\"0\"), now expanded once before the scan, and B18 holds the cases that keep their per-row answer -- DATE(), and C > STR(50, 5, 2) whose bare-number expansion the legacy chain compares as text). C0e 2026-12-18 PT: B19 checks that DATE()/TIME()/NOW()/SECONDS() are read once per scan and once per SQLSEL statement -- two SECONDS() reads in one row agree and COUNT(DISTINCT SECONDS()) is 1. Run it once more with DOTTALK_BOUND_EVAL=0 and with DOTTALK_CONST_FOLD=0 to compare. Disposable SANDBOX SBEFIX erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        "BOUND FOR PREDICATES SELECT THE SAME ROWS AS THE EVALUATOR (columnar lane C0b, 2026-12-18 PT, owner go on C0b). Profiled on 1M rows, a FOR scan spent over half its time in the compiled evaluator's per-row overhead: a field-name lookup per reference, dynamic_casts to find each node's kind and std::function calls into the record view. cli::expr::bind_predicate (src/cli/expr/bound_predicate.cpp) walks the compiled program once and binds simple leaves -- an N/F field against a number, a C field against a text that is not a number, either side -- under AND, OR and NOT; a row the bound form decides takes that answer, any other row (blank or NULL number, an opaque term) runs the evaluator unchanged, and AND/OR settle only where BoolBin would not evaluate the right side. Linux cloud, 1M rows: COUNT FOR C > 50 0.52 -> 0.19 s; three terms 1.09 -> 0.27 s. Differential, Linux: ~2,900 generated predicates over x64 and VFP tables with NULLs, blanks, padding and mixed case, SET CASE and SET DELETED both ways, gave identical transcripts with DOTTALK_BOUND_EVAL=0 and without. ScanBoundEvalV1 grades twelve exact count blocks (B1-B3 numbers incl. a literal on the left, B4-B6 text and NOT/OR, B7 a numeric-looking text literal left to the evaluator, B8/B9 an opaque term on each side, B10 text NE, B11 SET CASE ON, B12 DELETE FOR + SET DELETED ON; C0c 2026-12-18 PT: B13-B15 date leaves against 'YYYY-MM-DD' incl. NULL and blank dates, B16 a FOR under SET FILTER, now that filter::visible builds a record view only when a filter or FOR reads it; C0d 2026-12-18 PT: B17 repeats B13/B14 with constant calls such as CTOD('1995-01-01') and VAL(\"0\"), now expanded once before the scan, and B18 holds the cases that keep their per-row answer -- DATE(), and C > STR(50, 5, 2) whose bare-number expansion the legacy chain compares as text). C0e 2026-12-18 PT: B19 checks that DATE()/TIME()/NOW()/SECONDS() are read once per scan and once per SQLSEL statement -- two SECONDS() reads in one row agree and COUNT(DISTINCT SECONDS()) is 1. B20 (DQ-0116): INTERVAL in a FOR moves a T value as a date-time (it lost 1 from the 14-digit number) and CTOD(..) - INTERVAL 1 DAY is date arithmetic (it was 20240300), on SANDBOX SBEIVT. Run it once more with DOTTALK_BOUND_EVAL=0 and with DOTTALK_CONST_FOLD=0 to compare. Disposable SANDBOX SBEFIX and SBEIVT erased; mints no catalog row. Explicit-run until soaked.",
         false,
         false,
         RegressionValidator::ScanBoundEvalV1,
@@ -4430,7 +4430,7 @@ bool validate_sqlsel_join_keyread(const std::string& transcript)
 // EXISTS (SELECT 1) (OI-086), LIKE ESCAPE (OI-069), DDL SEED CSV (OI-087).
 bool validate_sqlsel_standard_sql(const std::string& transcript)
 {
-    static constexpr std::array<SqlselOraclePair, 22> pairs{{
+    static constexpr std::array<SqlselOraclePair, 29> pairs{{
         {"DT-S01", "DT-O01", false}, {"DT-S02", "DT-O02", false}, {"DT-S03", "DT-O03", false},
         {"DT-S04", "DT-O04", false}, {"DT-S05", "DT-O05", false}, {"DT-S06", "DT-O06", false},
         {"DT-S07", "DT-O07", false}, {"DT-S08", "DT-O08", false}, {"DT-S09", "DT-O09", false},
@@ -4440,9 +4440,16 @@ bool validate_sqlsel_standard_sql(const std::string& transcript)
         // ISO CURRENT_DATE / CURRENT_TIMESTAMP / LOCALTIMESTAMP (2026-12-18 PT).
         {"DT-S19", "DT-O19", false}, {"DT-S20", "DT-O20", false}, {"DT-S21", "DT-O21", false},
         {"DT-S22", "DT-O22", false},
+        // INTERVAL on date-times (DQ-0116, 2026-12-18 PT).
+        {"DT-S23", "DT-O23", false}, {"DT-S24", "DT-O24", false}, {"DT-S25", "DT-O25", false},
+        {"DT-S26", "DT-O26", false}, {"DT-S27", "DT-O27", false}, {"DT-S28", "DT-O28", false},
+        {"DT-S29", "DT-O29", false},
     }};
     struct Exact { const char* fragment; std::size_t count; };
-    static constexpr std::array<Exact, 6> lines{{
+    static constexpr std::array<Exact, 9> lines{{
+        {"3 | 20050102090000 | 20050203090000", 1},
+        {"INTERVAL HOUR, MINUTE and SECOND move a date-time", 1},
+        {"an INTERVAL moves by whole units", 1},
         {"DTS_T1_rejects_wrote_no_table:.T.", 1},
         {"DTS_T2_seeded_rows_6:.T.", 1},
         {"DDL CREATE DBF: REFUSED -- REJECTS is not supported", 1},
@@ -4459,7 +4466,7 @@ bool validate_sqlsel_standard_sql(const std::string& transcript)
         }
     }
     if (!validate_sqlsel_oracle_rows(transcript, "SQLSEL_STANDARD_SQL", pairs)) return false;
-    std::cout << "SQLSEL_STANDARD_SQL: PASS -- 22/22 ordered row sets equal SQLite; 2 refusals; "
+    std::cout << "SQLSEL_STANDARD_SQL: PASS -- 29/29 ordered row sets equal SQLite; 4 refusals; "
                  "SEED CSV loaded 6 rows; REJECTS refused with nothing written.\n";
     return true;
 }
@@ -7806,6 +7813,8 @@ bool validate_scan_bound_eval(const std::string& transcript)
     static constexpr std::array<const char*, 5> b19{{
         "10", "SQLSEL: aggregation produced 1 group row(s) from 10 source row(s).",
         "NSEC", "1", "1 row(s) selected."}};
+    // DQ-0116 (2026-12-18 PT): INTERVAL in a FOR moves a date-time as one.
+    static constexpr std::array<const char*, 5> b20{{"1", "3", "2", "6", "6"}};
     if (!require_exact_transcript_block(transcript, L, "SBE-B1", b1) ||
         !require_exact_transcript_block(transcript, L, "SBE-B2", b2) ||
         !require_exact_transcript_block(transcript, L, "SBE-B3", b3) ||
@@ -7824,12 +7833,14 @@ bool validate_scan_bound_eval(const std::string& transcript)
         !require_exact_transcript_block(transcript, L, "SBE-B16", b16) ||
         !require_exact_transcript_block(transcript, L, "SBE-B17", b17) ||
         !require_exact_transcript_block(transcript, L, "SBE-B18", b18) ||
-        !require_exact_transcript_block(transcript, L, "SBE-B19", b19)) {
+        !require_exact_transcript_block(transcript, L, "SBE-B19", b19) ||
+        !require_exact_transcript_block(transcript, L, "SBE-B20", b20)) {
         return false;
     }
-    std::cout << "SCAN_BOUND_EVAL: PASS -- 19/19 blocks: bound number, text and date leaves, NOT/OR,\n"
+    std::cout << "SCAN_BOUND_EVAL: PASS -- 20/20 blocks: bound number, text and date leaves, NOT/OR,\n"
                  "  opaque terms, SET CASE, SET DELETED, SET FILTER and constant calls\n"
-                 "  select the same rows; one clock read per scan and statement.\n";
+                 "  select the same rows; one clock read per scan and statement;\n"
+                 "  INTERVAL in a FOR moves a date-time as a date-time.\n";
     return true;
 }
 

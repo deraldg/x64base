@@ -5835,6 +5835,13 @@ bool evaluate_single_subquery_predicate(QueryExecution& execution, const std::st
 char projected_expression_type(const dottalk::expr::Expr* expression,
                                const dottalk::expr::RecordView* view = nullptr) {
     using namespace dottalk::expr;
+    // DQ-0116: a date-time moved by an INTERVAL is still a date-time.
+    if (view) {
+        try {
+            if (interval_yields_datetime(*view, expression)) return 'T';
+        } catch (const std::exception&) {
+        }
+    }
     if (const auto* arith = dynamic_cast<const Arith*>(expression)) {
         if (view && arith->is_character(*view)) return 'C';   // AIF-169 F1
         if (view) {

@@ -108,6 +108,11 @@ struct FunctionCall : Expr {
         : name(std::move(n)), args(std::move(a)) {}
     bool eval(const RecordView& rv) const override;
     std::string evalString(const RecordView& rv) const override;
+    // DQ-0116 (2026-12-18 PT): set on the GOMONTH call the parser builds for
+    // `x +/- INTERVAL n MONTH|YEAR`. On a date-time x the months move the date
+    // part and the time is kept (SQL: timestamp + interval is a timestamp);
+    // on anything else it is plain GOMONTH, as before.
+    bool from_interval = false;
 };
 
 enum class CmpOp { EQ, NE, LT, LE, GT, GE };
@@ -172,9 +177,24 @@ struct Arith : Expr {
     // date refuses (owner ruling on the card: refuse with a clear error), as do
     // date + date, number - date, a fractional day count and * or / on a date.
     // Until this change D - D subtracted the stored YYYYMMDD numbers.
-    enum class DateArith { None, Days, Date };
+    //
+    // DQ-0116 (2026-12-18 PT): interval_unit is set when the parser built this
+    // node from `x +/- INTERVAL n DAY|HOUR|MINUTE|SECOND` ('D', 'h', 'm', 's').
+    // When x is a date-time (a T field, TIMESTAMP '..', NOW(), UNOW(),
+    // DATETIME(), UDATETIME() or another such interval), date_kind is Stamp:
+    // the YYYYMMDDhhmmss value moves by that many days/hours/minutes/seconds
+    // and stays a date-time. Until this change NOW() - INTERVAL 1 DAY took 1
+    // from the 14-digit number (one second earlier). On a date, DAY is the
+    // date arithmetic above, unchanged; HOUR/MINUTE/SECOND on a date refuse.
+    char interval_unit = 0;
+    enum class DateArith { None, Days, Date, Stamp };
     DateArith date_kind(const RecordView& rv) const;
 };
+
+// DQ-0116: true when e is an INTERVAL shift (an interval Arith or an interval
+// GOMONTH) whose base is a date-time, so its value is a date-time
+// YYYYMMDDhhmmss. SQLSEL projection types such a column T.
+bool interval_yields_datetime(const RecordView& rv, const Expr* e);
 
 // ---------- SQL predicate words (TPC-H gaps round A, 2026-12-11) ----------
 // DATE 'YYYY-MM-DD' (SQL). Its value is the house date text YYYYMMDD, the
@@ -235,7 +255,7 @@ struct Like : Expr {
 // on a date; the parser folds it away there, so evaluating one is an error.
 struct IntervalLit : Expr {
     double amount = 0.0;
-    char unit = 'D';   // D, M or Y
+    char unit = 'D';   // D, M or Y; h, m, s (HOUR, MINUTE, SECOND; DQ-0116)
     bool eval(const RecordView&) const override;
 };
 

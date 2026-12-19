@@ -19,6 +19,7 @@
 #include "date/date_utils.hpp"
 #include "cli/iso_datetime.hpp"
 #include <cmath>
+#include <typeinfo>
 #include <cstdio>
 #include <cstdlib>
 
@@ -80,8 +81,136 @@ bool logical_text(const std::string& raw, bool& out) {
 
 } // namespace
 
+
+// ---------- INTERVAL on date-times (DQ-0116, 2026-12-18 PT) ----------
+// SQL: a timestamp plus or minus an interval is a timestamp. The parser marks
+// the Arith (DAY/HOUR/MINUTE/SECOND) or GOMONTH (MONTH/YEAR) node it builds
+// from an INTERVAL; these helpers decide, per row, whether its base is a
+// date-time, and move the YYYYMMDDhhmmss value by calendar fields. Whole days
+// and months move the date part and keep the clock time, so the result is the
+// same whether the stamp is local (NOW()) or UTC (a T field, UNOW()).
+static std::string value_as_string(const RecordView& rv, const Expr* e);
+namespace {
+bool expr_is_datetime(const RecordView& rv, const Expr* e);
+
+int month_days(int y, int m);
+
+// A FOR condition reaches the parser after its constant calls were expanded
+// to text (C0d/C0e, and the per-row expansion before them), so NOW() arrives
+// as the bare number 20261218103000 and CTOD("2024-03-01") as 20240301. A
+// number is never a valid INTERVAL operand in SQL, so an interval whose base
+// is a whole number literal that reads as a valid YYYYMMDDhhmmss or YYYYMMDD
+// takes it as that date-time or date. Returns 14, 8, or 0 (any other number).
+int number_literal_moment(const Expr* e, std::string& text) {
+  if (!e || typeid(*e) != typeid(LitNumber)) return 0;
+  const double v = static_cast<const LitNumber*>(e)->v;
+  if (!(v >= 10000101.0) || v != std::floor(v) || v >= 1e14) return 0;
+  char buf[32];
+  std::snprintf(buf, sizeof buf, "%.0f", v);
+  const std::string t = buf;
+  if (t.size() != 8 && t.size() != 14) return 0;
+  const int y = std::stoi(t.substr(0, 4)), mo = std::stoi(t.substr(4, 2)), d = std::stoi(t.substr(6, 2));
+  if (y < 1 || mo < 1 || mo > 12 || d < 1 || d > month_days(y, mo)) return 0;
+  if (t.size() == 14 && (std::stoi(t.substr(8, 2)) > 23 || std::stoi(t.substr(10, 2)) > 59 ||
+                         std::stoi(t.substr(12, 2)) > 59)) return 0;
+  text = t;
+  return static_cast<int>(t.size());
+}
+
+// The base value as text for shift_stamp (a number literal without ".000000").
+std::string interval_base_text(const RecordView& rv, const Expr* e) {
+  std::string t;
+  if (number_literal_moment(e, t)) return t;
+  return value_as_string(rv, e);
+}
+
+bool interval_base_is_datetime(const RecordView& rv, const Expr* e) {
+  if (expr_is_datetime(rv, e)) return true;
+  {
+    std::string t;
+    if (number_literal_moment(e, t) == 14) return true;
+  }
+  if (const auto* fn = dynamic_cast<const FunctionCall*>(e)) {
+    const std::string n = upper_name(fn->name);
+    if (n == "NOW" || n == "UNOW" || n == "DATETIME" || n == "UDATETIME") return true;
+    if ((n == "COALESCE" || n == "NVL" || n == "IFNULL") && !fn->args.empty())
+      return interval_base_is_datetime(rv, fn->args.front().get());
+  }
+  return false;
+}
+
+long long interval_whole_count(const RecordView& rv, const Expr* e);
+
+int month_days(int y, int m) {
+  static const int dm[] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+  const bool leap = (y % 4 == 0 && y % 100 != 0) || y % 400 == 0;
+  return (m == 2 && leap) ? 29 : dm[m - 1];
+}
+
+std::string shift_stamp(const std::string& raw, char unit, long long n) {
+  std::string v = raw;
+  while (!v.empty() && v.back() == ' ') v.pop_back();
+  while (!v.empty() && v.front() == ' ') v.erase(v.begin());
+  if (v.empty()) {
+    throw std::runtime_error("date arithmetic on a blank date-time -- a blank has no point in "
+                             "time; refusing");
+  }
+  std::string digits = v, frac;
+  if (const auto dot = v.find('.'); dot != std::string::npos) {
+    digits = v.substr(0, dot);
+    frac = v.substr(dot);
+  }
+  bool ok = digits.size() == 14;
+  for (char c : digits) ok = ok && std::isdigit(static_cast<unsigned char>(c));
+  if (!ok) {
+    throw std::runtime_error("date arithmetic: '" + v + "' is not a date-time YYYYMMDDhhmmss; refusing");
+  }
+  int y = std::stoi(digits.substr(0, 4)), mo = std::stoi(digits.substr(4, 2)), d = std::stoi(digits.substr(6, 2));
+  long long secs = std::stoll(digits.substr(8, 2)) * 3600 + std::stoll(digits.substr(10, 2)) * 60 +
+                   std::stoll(digits.substr(12, 2));
+  std::string d8 = digits.substr(0, 8);
+  if (unit == 'M') {
+    long long months = static_cast<long long>(y) * 12 + (mo - 1) + n;
+    long long ny = months >= 0 ? months / 12 : -((-months + 11) / 12);
+    const int nm = static_cast<int>(months - ny * 12) + 1;
+    if (ny < 1 || ny > 9999) throw std::runtime_error("date arithmetic: the result is out of range; refusing");
+    y = static_cast<int>(ny);
+    if (d > month_days(y, nm)) d = month_days(y, nm);
+    char buf[40];
+    std::snprintf(buf, sizeof buf, "%04d%02d%02d", y, nm, d);
+    d8 = buf;
+  } else {
+    const long long unit_secs = unit == 'D' ? 86400 : unit == 'h' ? 3600 : unit == 'm' ? 60 : 1;
+    secs += n * unit_secs;
+    long long carry = secs >= 0 ? secs / 86400 : -((-secs + 86399) / 86400);
+    secs -= carry * 86400;
+    if (carry != 0) {
+      if (carry > 4000000 || carry < -4000000)
+        throw std::runtime_error("date arithmetic: the result is out of range; refusing");
+      d8 = dottalk::date::add_days(d8, static_cast<int>(carry));
+      if (d8.size() != 8) throw std::runtime_error("date arithmetic: the result is out of range; refusing");
+    }
+  }
+  char tbuf[80];
+  std::snprintf(tbuf, sizeof tbuf, "%02lld%02lld%02lld", secs / 3600, (secs / 60) % 60, secs % 60);
+  return d8 + tbuf + frac;
+}
+} // namespace
+
+bool dottalk::expr::interval_yields_datetime(const RecordView& rv, const Expr* e) {
+  if (const auto* ar = dynamic_cast<const Arith*>(e))
+    return ar->interval_unit && interval_base_is_datetime(rv, ar->lhs.get());
+  if (const auto* fn = dynamic_cast<const FunctionCall*>(e))
+    return fn->from_interval && fn->args.size() == 2 && interval_base_is_datetime(rv, fn->args[0].get());
+  return false;
+}
+
 std::string FunctionCall::evalString(const RecordView& rv) const {
   const std::string fn = upper_name(name);
+  // DQ-0116: GOMONTH built from `t +/- INTERVAL n MONTH|YEAR` on a date-time.
+  if (from_interval && args.size() == 2 && interval_base_is_datetime(rv, args[0].get())) {
+    return shift_stamp(interval_base_text(rv, args[0].get()), 'M', interval_whole_count(rv, args[1].get()));
+  }
   if (fn == "DELETED" || fn == "RECNO" || fn == "RECCOUNT" ||
       fn == "EOF" || fn == "BOF" || fn == "FOUND") {
     if (!args.empty()) throw std::runtime_error(fn + "() takes no arguments");
@@ -259,6 +388,9 @@ bool expr_is_datetime(const RecordView& rv, const Expr* e) {
     const auto t = field_type(rv, e);
     return t && std::toupper(static_cast<unsigned char>(*t)) == 'T';
   }
+  // DQ-0116: an INTERVAL moved date-time compares as a point in time.
+  if (dynamic_cast<const Arith*>(e) || dynamic_cast<const FunctionCall*>(e))
+    return dottalk::expr::interval_yields_datetime(rv, e);
   return false;
 }
 
@@ -531,6 +663,7 @@ double Arith::evalNumber(const RecordView& rv) const {
       return static_cast<double>(dottalk::date::diff_days(date_operand_value(rv, rhs.get()),
                                                           date_operand_value(rv, lhs.get())));
     case DateArith::Date:
+    case DateArith::Stamp:
       return std::stod(evalString(rv));
     case DateArith::None:
       break;
@@ -678,6 +811,7 @@ bool expr_is_date(const RecordView& rv, const Expr* e) {
     if ((name == "COALESCE" || name == "NVL" || name == "IFNULL") && !fn->args.empty()) {
       return expr_is_date(rv, fn->args.front().get());
     }
+    if (fn->from_interval && dottalk::expr::interval_yields_datetime(rv, e)) return false;   // DQ-0116
     return is_date_function(name);
   }
   if (const auto* ar = dynamic_cast<const Arith*>(e)) {
@@ -722,6 +856,20 @@ int date_day_count(const RecordView& rv, const Expr* e) {
                              std::to_string(*n) + "; refusing");
   }
   return static_cast<int>(*n);
+}
+
+// DQ-0116: an INTERVAL count on a date-time, a whole number.
+long long interval_whole_count(const RecordView& rv, const Expr* e) {
+  const auto n = value_as_number(rv, e);
+  if (!n || !std::isfinite(*n)) {
+    throw std::runtime_error("date arithmetic: the INTERVAL count is not a number; refusing");
+  }
+  if (*n != std::floor(*n)) {
+    throw std::runtime_error("date arithmetic: an INTERVAL moves by whole units, not " +
+                             std::to_string(*n) + "; refusing");
+  }
+  if (std::fabs(*n) > 1e12) throw std::runtime_error("date arithmetic: the INTERVAL count is out of range; refusing");
+  return static_cast<long long>(*n);
 }
 
 // Simple-CASE equality: the same number-first, then collation-aware text rule
@@ -797,6 +945,9 @@ std::string CaseExpr::evalString(const RecordView& rv) const {
 
 bool Arith::is_character(const RecordView& rv) const {
   if (op != ArithOp::Add && op != ArithOp::Sub) return false;
+  // DQ-0116: an INTERVAL shift is never string concatenation (a TIMESTAMP
+  // literal is stored as text; text that is not a date refuses below).
+  if (interval_unit) return false;
   const bool lc = expr_is_character(rv, lhs.get());
   const bool rc = expr_is_character(rv, rhs.get());
   if (lc && rc) return true;
@@ -808,6 +959,21 @@ bool Arith::is_character(const RecordView& rv) const {
 }
 
 Arith::DateArith Arith::date_kind(const RecordView& rv) const {
+  if (interval_unit) {   // DQ-0116
+    if (interval_base_is_datetime(rv, lhs.get())) return DateArith::Stamp;
+    std::string d8;
+    if (number_literal_moment(lhs.get(), d8) == 8) {
+      if (interval_unit != 'D') {
+        throw std::runtime_error("date arithmetic: INTERVAL HOUR, MINUTE and SECOND move a date-time "
+                                 "(a T field, TIMESTAMP '..' or NOW()), not a date; refusing");
+      }
+      return DateArith::Date;
+    }
+    if (interval_unit != 'D') {
+      throw std::runtime_error("date arithmetic: INTERVAL HOUR, MINUTE and SECOND move a date-time "
+                               "(a T field, TIMESTAMP '..' or NOW()), not a date; refusing");
+    }
+  }
   const bool ld = expr_is_date(rv, lhs.get());
   const bool rd = expr_is_date(rv, rhs.get());
   if (!ld && !rd) return DateArith::None;
@@ -830,6 +996,19 @@ Arith::DateArith Arith::date_kind(const RecordView& rv) const {
 
 std::string Arith::evalString(const RecordView& rv) const {
   const DateArith dk = date_kind(rv);
+  if (dk == DateArith::Stamp) {   // DQ-0116
+    long long n = interval_whole_count(rv, rhs.get());
+    if (op == ArithOp::Sub) n = -n;
+    return shift_stamp(interval_base_text(rv, lhs.get()), interval_unit, n);
+  }
+  if (interval_unit == 'D' && dk == DateArith::Date) {   // DQ-0116: an expanded date number
+    std::string d8;
+    if (number_literal_moment(lhs.get(), d8) == 8) {
+      long long n = interval_whole_count(rv, rhs.get());
+      if (op == ArithOp::Sub) n = -n;
+      return shift_stamp(d8 + "000000", 'D', n).substr(0, 8);
+    }
+  }
   if (dk == DateArith::Date) {
     const bool ld = expr_is_date(rv, lhs.get());
     const std::string base = date_operand_value(rv, ld ? lhs.get() : rhs.get());
