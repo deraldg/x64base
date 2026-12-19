@@ -42,6 +42,40 @@
       }
     },
     {
+      "id": "schema.cascade_erp.x64",
+      "name": "Cascade Precision Manufacturing ERP (x64 copy)",
+      "purpose": "the x64base mirror of the Cascade SQLite authority, built by DDL CREATE from its schema files",
+      "licence": "part of this repository (GPL-3.0)",
+      "credit": "",
+      "lives": "dottalkpp/data/systems/cascade_erp/dbf (DDL sidecars in meta/)",
+      "copy_of": "schema.cascade_erp",
+      "measured": {
+        "tables": 43,
+        "rows": 421,
+        "rows_note": "DBF header counts, deleted records included"
+      },
+      "measured_from": {
+        "dbf_dir": "systems/cascade_erp/dbf"
+      }
+    },
+    {
+      "id": "schema.chinook.x64",
+      "name": "Chinook (x64 copy)",
+      "purpose": "the x64base conversion of Chinook, checked against the original SQLite database",
+      "licence": "MIT",
+      "credit": "Chinook Database, Copyright (c) 2008-2024 Luis Rocha (lerocha/chinook-database).",
+      "lives": "dottalkpp/data/systems/chinook/dbf",
+      "copy_of": "schema.chinook",
+      "measured": {
+        "tables": 11,
+        "rows": 15607,
+        "rows_note": "DBF header counts, deleted records included"
+      },
+      "measured_from": {
+        "dbf_dir": "systems/chinook/dbf"
+      }
+    },
+    {
       "id": "schema.s4style_erp",
       "name": "pseudo-SAP (S/4-style ERP)",
       "purpose": "benchmark and oracle -- a synthetic S/4-style ERP checked against SQLite",

@@ -141,6 +141,9 @@
        ]
       }
      ],
+     "primary_key": [
+      "AP_Invoice_ID"
+     ],
      "rows": 6,
      "display": {
       "AP_Invoice_ID": {
@@ -277,6 +280,9 @@
         ]
        ]
       }
+     ],
+     "primary_key": [
+      "Payment_ID"
      ],
      "rows": 4,
      "display": {
@@ -415,6 +421,9 @@
        ]
       }
      ],
+     "primary_key": [
+      "AR_Invoice_ID"
+     ],
      "rows": 6,
      "display": {
       "AR_Invoice_ID": {
@@ -552,6 +561,9 @@
        ]
       }
      ],
+     "primary_key": [
+      "Payment_ID"
+     ],
      "rows": 4,
      "display": {
       "Payment_ID": {
@@ -682,6 +694,9 @@
         ]
        ]
       }
+     ],
+     "primary_key": [
+      "BOM_Detail_ID"
      ],
      "rows": 14,
      "display": {
@@ -825,6 +840,9 @@
         ]
        ]
       }
+     ],
+     "primary_key": [
+      "BOM_ID"
      ],
      "rows": 5,
      "display": {
@@ -981,6 +999,9 @@
       }
      ],
      "relations": [],
+     "primary_key": [
+      "Customer_ID"
+     ],
      "rows": 6,
      "display": {
       "Customer_ID": {
@@ -1151,6 +1172,9 @@
         ]
        ]
       }
+     ],
+     "primary_key": [
+      "Dept_ID"
      ],
      "rows": 5,
      "display": {
@@ -1326,6 +1350,9 @@
         ]
        ]
       }
+     ],
+     "primary_key": [
+      "Employee_ID"
      ],
      "rows": 16,
      "display": {
@@ -1508,6 +1535,9 @@
        ]
       }
      ],
+     "primary_key": [
+      "Account_ID"
+     ],
      "rows": 12,
      "display": {
       "Account_ID": {
@@ -1646,6 +1676,9 @@
         ]
        ]
       }
+     ],
+     "primary_key": [
+      "Journal_ID"
      ],
      "rows": 20,
      "display": {
@@ -1833,6 +1866,9 @@
         ]
        ]
       }
+     ],
+     "primary_key": [
+      "Movement_ID"
      ],
      "rows": 16,
      "display": {
@@ -2026,6 +2062,9 @@
       }
      ],
      "relations": [],
+     "primary_key": [
+      "Item_ID"
+     ],
      "rows": 18,
      "display": {
       "Item_ID": {
@@ -2186,6 +2225,12 @@
        "REAL",
        0,
        0
+      ],
+      [
+       "Line_Total",
+       "REAL",
+       0,
+       0
       ]
      ],
      "indexes": [
@@ -2219,6 +2264,9 @@
         ]
        ]
       }
+     ],
+     "primary_key": [
+      "POLine_ID"
      ],
      "rows": 12,
      "display": {
@@ -2411,6 +2459,9 @@
         ]
        ]
       }
+     ],
+     "primary_key": [
+      "Payroll_ID"
      ],
      "rows": 8,
      "display": {
@@ -2620,6 +2671,9 @@
        ]
       }
      ],
+     "primary_key": [
+      "Price_ID"
+     ],
      "rows": 12,
      "display": {
       "Price_ID": {
@@ -2781,6 +2835,9 @@
        ]
       }
      ],
+     "primary_key": [
+      "PO_ID"
+     ],
      "rows": 6,
      "display": {
       "PO_ID": {
@@ -2941,6 +2998,9 @@
        ]
       }
      ],
+     "primary_key": [
+      "Result_ID"
+     ],
      "rows": 6,
      "display": {
       "Result_ID": {
@@ -3089,6 +3149,9 @@
         ]
        ]
       }
+     ],
+     "primary_key": [
+      "Test_ID"
      ],
      "rows": 5,
      "display": {
@@ -3269,6 +3332,9 @@
         ]
        ]
       }
+     ],
+     "primary_key": [
+      "Receipt_ID"
      ],
      "rows": 8,
      "display": {
@@ -3459,6 +3525,9 @@
        ]
       }
      ],
+     "primary_key": [
+      "Routing_ID"
+     ],
      "rows": 12,
      "display": {
       "Routing_ID": {
@@ -3596,6 +3665,12 @@
        "REAL",
        0,
        0
+      ],
+      [
+       "Line_Total",
+       "REAL",
+       0,
+       0
       ]
      ],
      "indexes": [
@@ -3629,6 +3704,9 @@
         ]
        ]
       }
+     ],
+     "primary_key": [
+      "SOLine_ID"
      ],
      "rows": 12,
      "display": {
@@ -3856,6 +3934,9 @@
        ]
       }
      ],
+     "primary_key": [
+      "SO_ID"
+     ],
      "rows": 6,
      "display": {
       "SO_ID": {
@@ -4020,6 +4101,9 @@
        ]
       }
      ],
+     "primary_key": [
+      "Ship_Line_ID"
+     ],
      "rows": 8,
      "display": {
       "Ship_Line_ID": {
@@ -4137,6 +4221,9 @@
         ]
        ]
       }
+     ],
+     "primary_key": [
+      "Shipment_ID"
      ],
      "rows": 4,
      "display": {
@@ -4284,6 +4371,9 @@
         ]
        ]
       }
+     ],
+     "primary_key": [
+      "Stock_ID"
      ],
      "rows": 27,
      "display": {
@@ -4458,6 +4548,9 @@
         ]
        ]
       }
+     ],
+     "primary_key": [
+      "TimeCard_ID"
      ],
      "rows": 14,
      "display": {
@@ -4637,6 +4730,9 @@
        ]
       }
      ],
+     "primary_key": [
+      "Vendor_Item_ID"
+     ],
      "rows": 12,
      "display": {
       "Vendor_Item_ID": {
@@ -4815,6 +4911,9 @@
       }
      ],
      "relations": [],
+     "primary_key": [
+      "Vendor_ID"
+     ],
      "rows": 6,
      "display": {
       "Vendor_ID": {
@@ -4981,6 +5080,9 @@
        ]
       }
      ],
+     "primary_key": [
+      "WO_Material_ID"
+     ],
      "rows": 14,
      "display": {
       "WO_Material_ID": {
@@ -5143,6 +5245,9 @@
        ]
       }
      ],
+     "primary_key": [
+      "WO_Op_ID"
+     ],
      "rows": 12,
      "display": {
       "WO_Op_ID": {
@@ -5291,6 +5396,9 @@
        ]
       }
      ],
+     "primary_key": [
+      "Warehouse_ID"
+     ],
      "rows": 3,
      "display": {
       "Warehouse_ID": {
@@ -5392,6 +5500,9 @@
       }
      ],
      "relations": [],
+     "primary_key": [
+      "Center_ID"
+     ],
      "rows": 5,
      "display": {
       "Center_ID": {
@@ -5582,6 +5693,9 @@
         ]
        ]
       }
+     ],
+     "primary_key": [
+      "WO_ID"
      ],
      "rows": 6,
      "display": {
@@ -7202,6 +7316,9 @@
        ]
       }
      ],
+     "primary_key": [
+      "AlbumId"
+     ],
      "rows": 347
     },
     {
@@ -7223,6 +7340,9 @@
      ],
      "indexes": [],
      "relations": [],
+     "primary_key": [
+      "ArtistId"
+     ],
      "rows": 275
     },
     {
@@ -7328,6 +7448,9 @@
         ]
        ]
       }
+     ],
+     "primary_key": [
+      "CustomerId"
      ],
      "rows": 59
     },
@@ -7447,6 +7570,9 @@
        ]
       }
      ],
+     "primary_key": [
+      "EmployeeId"
+     ],
      "rows": 8
     },
     {
@@ -7468,6 +7594,9 @@
      ],
      "indexes": [],
      "relations": [],
+     "primary_key": [
+      "GenreId"
+     ],
      "rows": 25
     },
     {
@@ -7550,6 +7679,9 @@
        ]
       }
      ],
+     "primary_key": [
+      "InvoiceId"
+     ],
      "rows": 412
     },
     {
@@ -7625,6 +7757,9 @@
        ]
       }
      ],
+     "primary_key": [
+      "InvoiceLineId"
+     ],
      "rows": 2240
     },
     {
@@ -7646,6 +7781,9 @@
      ],
      "indexes": [],
      "relations": [],
+     "primary_key": [
+      "MediaTypeId"
+     ],
      "rows": 5
     },
     {
@@ -7667,6 +7805,9 @@
      ],
      "indexes": [],
      "relations": [],
+     "primary_key": [
+      "PlaylistId"
+     ],
      "rows": 18
     },
     {
@@ -7724,6 +7865,10 @@
         ]
        ]
       }
+     ],
+     "primary_key": [
+      "PlaylistId",
+      "TrackId"
      ],
      "rows": 8715
     },
@@ -7841,7 +7986,8681 @@
        ]
       }
      ],
+     "primary_key": [
+      "TrackId"
+     ],
      "rows": 3503
+    }
+   ]
+  },
+  {
+   "id": "schema.cascade_erp.x64",
+   "kind": "schema",
+   "category": "sample",
+   "name": "Cascade Precision Manufacturing ERP (x64 copy)",
+   "purpose": "the x64base mirror of the Cascade SQLite authority, built by DDL CREATE from its schema files",
+   "licence": "part of this repository (GPL-3.0)",
+   "credit": "",
+   "lives": "dottalkpp/data/systems/cascade_erp/dbf (DDL sidecars in meta/)",
+   "engines": [
+    "x64 + CDX + LMDB"
+   ],
+   "links": [],
+   "copy_of": "schema.cascade_erp",
+   "measured": {
+    "tables": 43,
+    "rows": 421,
+    "rows_note": "DBF header counts, deleted records included"
+   },
+   "measured_from": {
+    "dbf_dir": "systems/cascade_erp/dbf"
+   },
+   "tables": [
+    {
+     "name": "CASCADE_AP_Invoices",
+     "rows": 6,
+     "fields": [
+      [
+       "AP_Invoice_ID",
+       "N",
+       20,
+       0
+      ],
+      [
+       "Vendor_ID",
+       "N",
+       20,
+       0
+      ],
+      [
+       "Invoice_Number",
+       "C",
+       14,
+       0
+      ],
+      [
+       "Invoice_Date",
+       "C",
+       10,
+       0
+      ],
+      [
+       "Due_Date",
+       "C",
+       10,
+       0
+      ],
+      [
+       "Total_Amount",
+       "N",
+       20,
+       6
+      ],
+      [
+       "Amount_Paid",
+       "N",
+       20,
+       6
+      ],
+      [
+       "Status",
+       "C",
+       7,
+       0
+      ],
+      [
+       "PO_ID",
+       "N",
+       20,
+       0
+      ]
+     ],
+     "indexes": [
+      {
+       "name": "AP_INVOICE",
+       "on": "AP_Invoice_ID",
+       "unique": false,
+       "container": "INDEXES/CASCADE_AP_INVOICES.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "PO_ID",
+       "on": "PO_ID",
+       "unique": false,
+       "container": "INDEXES/CASCADE_AP_INVOICES.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "VENDOR_ID",
+       "on": "Vendor_ID",
+       "unique": false,
+       "container": "INDEXES/CASCADE_AP_INVOICES.cdx",
+       "format": "CDX",
+       "lmdb": true
+      }
+     ],
+     "relations": [
+      {
+       "parent": "Purchase_Orders",
+       "child": "AP_Invoices",
+       "on": [
+        {
+         "child": "PO_ID",
+         "parent": "PO_ID"
+        }
+       ]
+      },
+      {
+       "parent": "Vendors",
+       "child": "AP_Invoices",
+       "on": [
+        {
+         "child": "Vendor_ID",
+         "parent": "Vendor_ID"
+        }
+       ]
+      }
+     ],
+     "detail_source": "engine",
+     "flavor": "x64",
+     "primary_key": [
+      "AP_Invoice_ID"
+     ],
+     "display": {
+      "AP_Invoice_ID": {
+       "caption": "AP invoice ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "Vendor_ID": {
+       "caption": "Vendor ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "Invoice_Number": {
+       "caption": "Invoice number",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Invoice_Date": {
+       "caption": "Invoice date",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Due_Date": {
+       "caption": "Due date",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Total_Amount": {
+       "caption": "Total amount",
+       "format": "999,999,999.99",
+       "help": "An amount in dollars",
+       "domain": "MONEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:MONEY",
+        "help": "domain:MONEY"
+       }
+      },
+      "Amount_Paid": {
+       "caption": "Amount paid",
+       "format": "999,999,999.99",
+       "help": "An amount in dollars",
+       "domain": "MONEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:MONEY",
+        "help": "domain:MONEY"
+       }
+      },
+      "Status": {
+       "caption": "Status",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "PO_ID": {
+       "caption": "PO ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      }
+     }
+    },
+    {
+     "name": "CASCADE_AP_Payments",
+     "rows": 4,
+     "fields": [
+      [
+       "Payment_ID",
+       "N",
+       20,
+       0
+      ],
+      [
+       "AP_Invoice_ID",
+       "N",
+       20,
+       0
+      ],
+      [
+       "Payment_Date",
+       "C",
+       10,
+       0
+      ],
+      [
+       "Amount",
+       "N",
+       20,
+       6
+      ],
+      [
+       "Method",
+       "C",
+       5,
+       0
+      ],
+      [
+       "Check_Number",
+       "C",
+       10,
+       0
+      ]
+     ],
+     "indexes": [
+      {
+       "name": "PAYMENT_ID",
+       "on": "Payment_ID",
+       "unique": false,
+       "container": "INDEXES/CASCADE_AP_PAYMENTS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "AP_INVOICE",
+       "on": "AP_Invoice_ID",
+       "unique": false,
+       "container": "INDEXES/CASCADE_AP_PAYMENTS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      }
+     ],
+     "relations": [
+      {
+       "parent": "AP_Invoices",
+       "child": "AP_Payments",
+       "on": [
+        {
+         "child": "AP_Invoice_ID",
+         "parent": "AP_Invoice_ID"
+        }
+       ]
+      }
+     ],
+     "detail_source": "engine",
+     "flavor": "x64",
+     "primary_key": [
+      "Payment_ID"
+     ],
+     "display": {
+      "Payment_ID": {
+       "caption": "Payment ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "AP_Invoice_ID": {
+       "caption": "AP invoice ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "Payment_Date": {
+       "caption": "Payment date",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Amount": {
+       "caption": "Amount",
+       "format": "999,999,999.99",
+       "help": "An amount in dollars",
+       "domain": "MONEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:MONEY",
+        "help": "domain:MONEY"
+       }
+      },
+      "Method": {
+       "caption": "Method",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Check_Number": {
+       "caption": "Check number",
+       "prov": {
+        "caption": "stored"
+       }
+      }
+     }
+    },
+    {
+     "name": "CASCADE_AR_Invoices",
+     "rows": 6,
+     "fields": [
+      [
+       "AR_Invoice_ID",
+       "N",
+       20,
+       0
+      ],
+      [
+       "Customer_ID",
+       "N",
+       20,
+       0
+      ],
+      [
+       "Invoice_Number",
+       "C",
+       9,
+       0
+      ],
+      [
+       "Invoice_Date",
+       "C",
+       10,
+       0
+      ],
+      [
+       "Due_Date",
+       "C",
+       10,
+       0
+      ],
+      [
+       "Total_Amount",
+       "N",
+       20,
+       6
+      ],
+      [
+       "Amount_Paid",
+       "N",
+       20,
+       6
+      ],
+      [
+       "Status",
+       "C",
+       7,
+       0
+      ],
+      [
+       "SO_ID",
+       "N",
+       20,
+       0
+      ]
+     ],
+     "indexes": [
+      {
+       "name": "AR_INVOICE",
+       "on": "AR_Invoice_ID",
+       "unique": false,
+       "container": "INDEXES/CASCADE_AR_INVOICES.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "SO_ID",
+       "on": "SO_ID",
+       "unique": false,
+       "container": "INDEXES/CASCADE_AR_INVOICES.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "CUSTOMER_I",
+       "on": "Customer_ID",
+       "unique": false,
+       "container": "INDEXES/CASCADE_AR_INVOICES.cdx",
+       "format": "CDX",
+       "lmdb": true
+      }
+     ],
+     "relations": [
+      {
+       "parent": "Sales_Orders",
+       "child": "AR_Invoices",
+       "on": [
+        {
+         "child": "SO_ID",
+         "parent": "SO_ID"
+        }
+       ]
+      },
+      {
+       "parent": "Customers",
+       "child": "AR_Invoices",
+       "on": [
+        {
+         "child": "Customer_ID",
+         "parent": "Customer_ID"
+        }
+       ]
+      }
+     ],
+     "detail_source": "engine",
+     "flavor": "x64",
+     "primary_key": [
+      "AR_Invoice_ID"
+     ],
+     "display": {
+      "AR_Invoice_ID": {
+       "caption": "AR invoice ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "Customer_ID": {
+       "caption": "Customer ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "Invoice_Number": {
+       "caption": "Invoice number",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Invoice_Date": {
+       "caption": "Invoice date",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Due_Date": {
+       "caption": "Due date",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Total_Amount": {
+       "caption": "Total amount",
+       "format": "999,999,999.99",
+       "help": "An amount in dollars",
+       "domain": "MONEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:MONEY",
+        "help": "domain:MONEY"
+       }
+      },
+      "Amount_Paid": {
+       "caption": "Amount paid",
+       "format": "999,999,999.99",
+       "help": "An amount in dollars",
+       "domain": "MONEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:MONEY",
+        "help": "domain:MONEY"
+       }
+      },
+      "Status": {
+       "caption": "Status",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "SO_ID": {
+       "caption": "SO ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      }
+     }
+    },
+    {
+     "name": "CASCADE_AR_Payments",
+     "rows": 4,
+     "fields": [
+      [
+       "Payment_ID",
+       "N",
+       20,
+       0
+      ],
+      [
+       "AR_Invoice_ID",
+       "N",
+       20,
+       0
+      ],
+      [
+       "Payment_Date",
+       "C",
+       10,
+       0
+      ],
+      [
+       "Amount",
+       "N",
+       20,
+       6
+      ],
+      [
+       "Method",
+       "C",
+       11,
+       0
+      ],
+      [
+       "Reference",
+       "C",
+       13,
+       0
+      ]
+     ],
+     "indexes": [
+      {
+       "name": "PAYMENT_ID",
+       "on": "Payment_ID",
+       "unique": false,
+       "container": "INDEXES/CASCADE_AR_PAYMENTS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "AR_INVOICE",
+       "on": "AR_Invoice_ID",
+       "unique": false,
+       "container": "INDEXES/CASCADE_AR_PAYMENTS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      }
+     ],
+     "relations": [
+      {
+       "parent": "AR_Invoices",
+       "child": "AR_Payments",
+       "on": [
+        {
+         "child": "AR_Invoice_ID",
+         "parent": "AR_Invoice_ID"
+        }
+       ]
+      }
+     ],
+     "detail_source": "engine",
+     "flavor": "x64",
+     "primary_key": [
+      "Payment_ID"
+     ],
+     "display": {
+      "Payment_ID": {
+       "caption": "Payment ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "AR_Invoice_ID": {
+       "caption": "AR invoice ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "Payment_Date": {
+       "caption": "Payment date",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Amount": {
+       "caption": "Amount",
+       "format": "999,999,999.99",
+       "help": "An amount in dollars",
+       "domain": "MONEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:MONEY",
+        "help": "domain:MONEY"
+       }
+      },
+      "Method": {
+       "caption": "Method",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Reference": {
+       "caption": "Reference",
+       "prov": {
+        "caption": "stored"
+       }
+      }
+     }
+    },
+    {
+     "name": "CASCADE_BOM_Details",
+     "rows": 14,
+     "fields": [
+      [
+       "BOM_Detail_ID",
+       "N",
+       20,
+       0
+      ],
+      [
+       "BOM_ID",
+       "N",
+       20,
+       0
+      ],
+      [
+       "Component_Item_ID",
+       "N",
+       20,
+       0
+      ],
+      [
+       "Qty_Per",
+       "N",
+       20,
+       6
+      ],
+      [
+       "UOM",
+       "C",
+       2,
+       0
+      ],
+      [
+       "Sequence",
+       "N",
+       20,
+       0
+      ],
+      [
+       "Scrap_Pct",
+       "N",
+       20,
+       6
+      ],
+      [
+       "Notes",
+       "C",
+       14,
+       0
+      ]
+     ],
+     "indexes": [
+      {
+       "name": "BOM_DETAIL",
+       "on": "BOM_Detail_ID",
+       "unique": false,
+       "container": "INDEXES/CASCADE_BOM_DETAILS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "COMPONENT_",
+       "on": "Component_Item_ID",
+       "unique": false,
+       "container": "INDEXES/CASCADE_BOM_DETAILS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "BOM_ID",
+       "on": "BOM_ID",
+       "unique": false,
+       "container": "INDEXES/CASCADE_BOM_DETAILS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      }
+     ],
+     "relations": [
+      {
+       "parent": "Items",
+       "child": "BOM_Details",
+       "on": [
+        {
+         "child": "Component_Item_ID",
+         "parent": "Item_ID"
+        }
+       ]
+      },
+      {
+       "parent": "BOM_Headers",
+       "child": "BOM_Details",
+       "on": [
+        {
+         "child": "BOM_ID",
+         "parent": "BOM_ID"
+        }
+       ]
+      }
+     ],
+     "detail_source": "engine",
+     "flavor": "x64",
+     "primary_key": [
+      "BOM_Detail_ID"
+     ],
+     "display": {
+      "BOM_Detail_ID": {
+       "caption": "BOM detail ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "BOM_ID": {
+       "caption": "BOM ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "Component_Item_ID": {
+       "caption": "Component item ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "Qty_Per": {
+       "caption": "Qty per",
+       "format": "99,999,999.99",
+       "help": "A quantity in the item's unit of measure, or hours",
+       "domain": "QTY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:QTY",
+        "help": "domain:QTY"
+       }
+      },
+      "UOM": {
+       "caption": "UOM",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Sequence": {
+       "caption": "Sequence",
+       "format": "9999999",
+       "domain": "COUNT",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:COUNT"
+       }
+      },
+      "Scrap_Pct": {
+       "caption": "Scrap %",
+       "format": "9,999.99",
+       "help": "A percentage",
+       "domain": "PCT",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:PCT",
+        "help": "domain:PCT"
+       }
+      },
+      "Notes": {
+       "caption": "Notes",
+       "prov": {
+        "caption": "stored"
+       }
+      }
+     }
+    },
+    {
+     "name": "CASCADE_BOM_Headers",
+     "rows": 5,
+     "fields": [
+      [
+       "BOM_ID",
+       "N",
+       20,
+       0
+      ],
+      [
+       "Item_ID",
+       "N",
+       20,
+       0
+      ],
+      [
+       "BOM_Name",
+       "C",
+       23,
+       0
+      ],
+      [
+       "Revision",
+       "C",
+       1,
+       0
+      ],
+      [
+       "Effective_Date",
+       "C",
+       10,
+       0
+      ],
+      [
+       "Status",
+       "C",
+       6,
+       0
+      ]
+     ],
+     "indexes": [
+      {
+       "name": "BOM_ID",
+       "on": "BOM_ID",
+       "unique": false,
+       "container": "INDEXES/CASCADE_BOM_HEADERS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "ITEM_ID",
+       "on": "Item_ID",
+       "unique": false,
+       "container": "INDEXES/CASCADE_BOM_HEADERS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      }
+     ],
+     "relations": [
+      {
+       "parent": "Items",
+       "child": "BOM_Headers",
+       "on": [
+        {
+         "child": "Item_ID",
+         "parent": "Item_ID"
+        }
+       ]
+      }
+     ],
+     "detail_source": "engine",
+     "flavor": "x64",
+     "primary_key": [
+      "BOM_ID"
+     ],
+     "display": {
+      "BOM_ID": {
+       "caption": "BOM ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "Item_ID": {
+       "caption": "Item ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "BOM_Name": {
+       "caption": "BOM name",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Revision": {
+       "caption": "Revision",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Effective_Date": {
+       "caption": "Effective date",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Status": {
+       "caption": "Status",
+       "prov": {
+        "caption": "stored"
+       }
+      }
+     }
+    },
+    {
+     "name": "CASCADE_Customers",
+     "rows": 6,
+     "fields": [
+      [
+       "Customer_ID",
+       "N",
+       20,
+       0
+      ],
+      [
+       "Customer_Code",
+       "C",
+       13,
+       0
+      ],
+      [
+       "Customer_Name",
+       "C",
+       24,
+       0
+      ],
+      [
+       "Contact_Name",
+       "C",
+       11,
+       0
+      ],
+      [
+       "Phone",
+       "C",
+       12,
+       0
+      ],
+      [
+       "Email",
+       "C",
+       32,
+       0
+      ],
+      [
+       "Address",
+       "C",
+       17,
+       0
+      ],
+      [
+       "City",
+       "C",
+       8,
+       0
+      ],
+      [
+       "State",
+       "C",
+       2,
+       0
+      ],
+      [
+       "Zip",
+       "C",
+       5,
+       0
+      ],
+      [
+       "Credit_Limit",
+       "N",
+       20,
+       6
+      ],
+      [
+       "Payment_Terms",
+       "C",
+       5,
+       0
+      ],
+      [
+       "Tax_Exempt",
+       "N",
+       20,
+       0
+      ],
+      [
+       "Status",
+       "C",
+       6,
+       0
+      ],
+      [
+       "Since_Date",
+       "C",
+       10,
+       0
+      ]
+     ],
+     "indexes": [
+      {
+       "name": "CUSTOMER_I",
+       "on": "Customer_ID",
+       "unique": false,
+       "container": "INDEXES/CASCADE_CUSTOMERS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "CUSTOMER_C",
+       "on": "Customer_Code",
+       "unique": false,
+       "container": "INDEXES/CASCADE_CUSTOMERS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64",
+     "primary_key": [
+      "Customer_ID"
+     ],
+     "display": {
+      "Customer_ID": {
+       "caption": "Customer ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "Customer_Code": {
+       "caption": "Customer code",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Customer_Name": {
+       "caption": "Customer",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Contact_Name": {
+       "caption": "Contact name",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Phone": {
+       "caption": "Phone",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Email": {
+       "caption": "Email",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Address": {
+       "caption": "Address",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "City": {
+       "caption": "City",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "State": {
+       "caption": "State",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Zip": {
+       "caption": "Zip",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Credit_Limit": {
+       "caption": "Credit limit",
+       "format": "999,999,999.99",
+       "help": "An amount in dollars",
+       "domain": "MONEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:MONEY",
+        "help": "domain:MONEY"
+       }
+      },
+      "Payment_Terms": {
+       "caption": "Payment terms",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Tax_Exempt": {
+       "caption": "Tax exempt",
+       "format": "9",
+       "help": "1 = yes, 0 = no",
+       "domain": "FLAG",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:FLAG",
+        "help": "domain:FLAG"
+       }
+      },
+      "Status": {
+       "caption": "Status",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Since_Date": {
+       "caption": "Customer since",
+       "prov": {
+        "caption": "stored"
+       }
+      }
+     }
+    },
+    {
+     "name": "CASCADE_Departments",
+     "rows": 5,
+     "fields": [
+      [
+       "Dept_ID",
+       "N",
+       20,
+       0
+      ],
+      [
+       "Dept_Code",
+       "C",
+       5,
+       0
+      ],
+      [
+       "Dept_Name",
+       "C",
+       17,
+       0
+      ],
+      [
+       "Cost_Center",
+       "C",
+       3,
+       0
+      ],
+      [
+       "Manager_ID",
+       "N",
+       20,
+       0
+      ],
+      [
+       "Active",
+       "N",
+       20,
+       0
+      ]
+     ],
+     "indexes": [
+      {
+       "name": "DEPT_ID",
+       "on": "Dept_ID",
+       "unique": false,
+       "container": "INDEXES/CASCADE_DEPARTMENTS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "DEPT_CODE",
+       "on": "Dept_Code",
+       "unique": false,
+       "container": "INDEXES/CASCADE_DEPARTMENTS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "MANAGER_ID",
+       "on": "Manager_ID",
+       "unique": false,
+       "container": "INDEXES/CASCADE_DEPARTMENTS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      }
+     ],
+     "relations": [
+      {
+       "parent": "Employees",
+       "child": "Departments",
+       "on": [
+        {
+         "child": "Manager_ID",
+         "parent": "Employee_ID"
+        }
+       ]
+      }
+     ],
+     "detail_source": "engine",
+     "flavor": "x64",
+     "primary_key": [
+      "Dept_ID"
+     ],
+     "display": {
+      "Dept_ID": {
+       "caption": "Dept ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "Dept_Code": {
+       "caption": "Dept code",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Dept_Name": {
+       "caption": "Dept name",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Cost_Center": {
+       "caption": "Cost center",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Manager_ID": {
+       "caption": "Manager ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "Active": {
+       "caption": "Active",
+       "format": "9",
+       "help": "1 = yes, 0 = no",
+       "domain": "FLAG",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:FLAG",
+        "help": "domain:FLAG"
+       }
+      }
+     }
+    },
+    {
+     "name": "CASCADE_Employees",
+     "rows": 16,
+     "fields": [
+      [
+       "Employee_ID",
+       "N",
+       20,
+       0
+      ],
+      [
+       "Employee_Code",
+       "C",
+       4,
+       0
+      ],
+      [
+       "First_Name",
+       "C",
+       6,
+       0
+      ],
+      [
+       "Last_Name",
+       "C",
+       8,
+       0
+      ],
+      [
+       "Dept_ID",
+       "N",
+       20,
+       0
+      ],
+      [
+       "Position",
+       "C",
+       21,
+       0
+      ],
+      [
+       "Hire_Date",
+       "C",
+       10,
+       0
+      ],
+      [
+       "Hourly_Rate",
+       "N",
+       20,
+       6
+      ],
+      [
+       "Annual_Salary",
+       "N",
+       20,
+       6
+      ],
+      [
+       "Pay_Type",
+       "C",
+       6,
+       0
+      ],
+      [
+       "Status",
+       "C",
+       6,
+       0
+      ],
+      [
+       "Reports_To",
+       "N",
+       20,
+       0
+      ],
+      [
+       "Email",
+       "C",
+       29,
+       0
+      ],
+      [
+       "Phone",
+       "C",
+       12,
+       0
+      ]
+     ],
+     "indexes": [
+      {
+       "name": "EMPLOYEE_I",
+       "on": "Employee_ID",
+       "unique": false,
+       "container": "INDEXES/CASCADE_EMPLOYEES.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "EMPLOYEE_C",
+       "on": "Employee_Code",
+       "unique": false,
+       "container": "INDEXES/CASCADE_EMPLOYEES.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "REPORTS_TO",
+       "on": "Reports_To",
+       "unique": false,
+       "container": "INDEXES/CASCADE_EMPLOYEES.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "DEPT_ID",
+       "on": "Dept_ID",
+       "unique": false,
+       "container": "INDEXES/CASCADE_EMPLOYEES.cdx",
+       "format": "CDX",
+       "lmdb": true
+      }
+     ],
+     "relations": [
+      {
+       "parent": "Employees",
+       "child": "Employees",
+       "on": [
+        {
+         "child": "Reports_To",
+         "parent": "Employee_ID"
+        }
+       ]
+      },
+      {
+       "parent": "Departments",
+       "child": "Employees",
+       "on": [
+        {
+         "child": "Dept_ID",
+         "parent": "Dept_ID"
+        }
+       ]
+      }
+     ],
+     "detail_source": "engine",
+     "flavor": "x64",
+     "primary_key": [
+      "Employee_ID"
+     ],
+     "display": {
+      "Employee_ID": {
+       "caption": "Employee ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "Employee_Code": {
+       "caption": "Employee code",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "First_Name": {
+       "caption": "First name",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Last_Name": {
+       "caption": "Last name",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Dept_ID": {
+       "caption": "Dept ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "Position": {
+       "caption": "Position",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Hire_Date": {
+       "caption": "Hire date",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Hourly_Rate": {
+       "caption": "Hourly rate",
+       "format": "999,999,999.99",
+       "help": "An amount in dollars",
+       "domain": "MONEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:MONEY",
+        "help": "domain:MONEY"
+       }
+      },
+      "Annual_Salary": {
+       "caption": "Annual salary",
+       "format": "999,999,999.99",
+       "help": "An amount in dollars",
+       "domain": "MONEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:MONEY",
+        "help": "domain:MONEY"
+       }
+      },
+      "Pay_Type": {
+       "caption": "Pay type",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Status": {
+       "caption": "Status",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Reports_To": {
+       "caption": "Reports to",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "Email": {
+       "caption": "Email",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Phone": {
+       "caption": "Phone",
+       "prov": {
+        "caption": "stored"
+       }
+      }
+     }
+    },
+    {
+     "name": "CASCADE_GL_Accounts",
+     "rows": 12,
+     "fields": [
+      [
+       "Account_ID",
+       "N",
+       20,
+       0
+      ],
+      [
+       "Account_Code",
+       "C",
+       4,
+       0
+      ],
+      [
+       "Account_Name",
+       "C",
+       22,
+       0
+      ],
+      [
+       "Account_Type",
+       "C",
+       9,
+       0
+      ],
+      [
+       "Normal_Balance",
+       "C",
+       6,
+       0
+      ],
+      [
+       "Parent_ID",
+       "N",
+       20,
+       0
+      ],
+      [
+       "Active",
+       "N",
+       20,
+       0
+      ]
+     ],
+     "indexes": [
+      {
+       "name": "ACCOUNT_ID",
+       "on": "Account_ID",
+       "unique": false,
+       "container": "INDEXES/CASCADE_GL_ACCOUNTS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "ACCOUNT_CO",
+       "on": "Account_Code",
+       "unique": false,
+       "container": "INDEXES/CASCADE_GL_ACCOUNTS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "PARENT_ID",
+       "on": "Parent_ID",
+       "unique": false,
+       "container": "INDEXES/CASCADE_GL_ACCOUNTS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      }
+     ],
+     "relations": [
+      {
+       "parent": "GL_Accounts",
+       "child": "GL_Accounts",
+       "on": [
+        {
+         "child": "Parent_ID",
+         "parent": "Account_ID"
+        }
+       ]
+      }
+     ],
+     "detail_source": "engine",
+     "flavor": "x64",
+     "primary_key": [
+      "Account_ID"
+     ],
+     "display": {
+      "Account_ID": {
+       "caption": "Account ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "Account_Code": {
+       "caption": "Account code",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Account_Name": {
+       "caption": "Account name",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Account_Type": {
+       "caption": "Account type",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Normal_Balance": {
+       "caption": "Normal balance",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Parent_ID": {
+       "caption": "Parent ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "Active": {
+       "caption": "Active",
+       "format": "9",
+       "help": "1 = yes, 0 = no",
+       "domain": "FLAG",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:FLAG",
+        "help": "domain:FLAG"
+       }
+      }
+     }
+    },
+    {
+     "name": "CASCADE_GL_Journal",
+     "rows": 20,
+     "fields": [
+      [
+       "Journal_ID",
+       "N",
+       20,
+       0
+      ],
+      [
+       "Entry_Date",
+       "C",
+       10,
+       0
+      ],
+      [
+       "Account_ID",
+       "N",
+       20,
+       0
+      ],
+      [
+       "Description",
+       "C",
+       28,
+       0
+      ],
+      [
+       "Debit",
+       "N",
+       20,
+       6
+      ],
+      [
+       "Credit",
+       "N",
+       20,
+       6
+      ],
+      [
+       "Source_Module",
+       "C",
+       13,
+       0
+      ],
+      [
+       "Source_Ref",
+       "C",
+       12,
+       0
+      ],
+      [
+       "Period",
+       "C",
+       7,
+       0
+      ],
+      [
+       "Posted",
+       "N",
+       20,
+       0
+      ]
+     ],
+     "indexes": [
+      {
+       "name": "JOURNAL_ID",
+       "on": "Journal_ID",
+       "unique": false,
+       "container": "INDEXES/CASCADE_GL_JOURNAL.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "ACCOUNT_ID",
+       "on": "Account_ID",
+       "unique": false,
+       "container": "INDEXES/CASCADE_GL_JOURNAL.cdx",
+       "format": "CDX",
+       "lmdb": true
+      }
+     ],
+     "relations": [
+      {
+       "parent": "GL_Accounts",
+       "child": "GL_Journal",
+       "on": [
+        {
+         "child": "Account_ID",
+         "parent": "Account_ID"
+        }
+       ]
+      }
+     ],
+     "detail_source": "engine",
+     "flavor": "x64",
+     "primary_key": [
+      "Journal_ID"
+     ],
+     "display": {
+      "Journal_ID": {
+       "caption": "Journal ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "Entry_Date": {
+       "caption": "Entry date",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Account_ID": {
+       "caption": "Account ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "Description": {
+       "caption": "Description",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Debit": {
+       "caption": "Debit",
+       "format": "999,999,999.99",
+       "help": "An amount in dollars",
+       "domain": "MONEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:MONEY",
+        "help": "domain:MONEY"
+       }
+      },
+      "Credit": {
+       "caption": "Credit",
+       "format": "999,999,999.99",
+       "help": "An amount in dollars",
+       "domain": "MONEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:MONEY",
+        "help": "domain:MONEY"
+       }
+      },
+      "Source_Module": {
+       "caption": "Source module",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Source_Ref": {
+       "caption": "Source ref",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Period": {
+       "caption": "Period",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Posted": {
+       "caption": "Posted",
+       "format": "9",
+       "help": "1 = yes, 0 = no",
+       "domain": "FLAG",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:FLAG",
+        "help": "domain:FLAG"
+       }
+      }
+     }
+    },
+    {
+     "name": "CASCADE_Inventory_Movements",
+     "rows": 16,
+     "fields": [
+      [
+       "Movement_ID",
+       "N",
+       20,
+       0
+      ],
+      [
+       "Item_ID",
+       "N",
+       20,
+       0
+      ],
+      [
+       "Warehouse_ID",
+       "N",
+       20,
+       0
+      ],
+      [
+       "Movement_Type",
+       "C",
+       8,
+       0
+      ],
+      [
+       "Qty",
+       "N",
+       20,
+       6
+      ],
+      [
+       "Unit_Cost",
+       "N",
+       20,
+       6
+      ],
+      [
+       "Reference_Type",
+       "C",
+       2,
+       0
+      ],
+      [
+       "Reference_ID",
+       "N",
+       20,
+       0
+      ],
+      [
+       "Movement_Date",
+       "C",
+       10,
+       0
+      ],
+      [
+       "Created_By",
+       "N",
+       20,
+       0
+      ]
+     ],
+     "indexes": [
+      {
+       "name": "MOVEMENT_I",
+       "on": "Movement_ID",
+       "unique": false,
+       "container": "INDEXES/CASCADE_INVENTORY_MOVEMENTS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "CREATED_BY",
+       "on": "Created_By",
+       "unique": false,
+       "container": "INDEXES/CASCADE_INVENTORY_MOVEMENTS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "WAREHOUSE_",
+       "on": "Warehouse_ID",
+       "unique": false,
+       "container": "INDEXES/CASCADE_INVENTORY_MOVEMENTS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "ITEM_ID",
+       "on": "Item_ID",
+       "unique": false,
+       "container": "INDEXES/CASCADE_INVENTORY_MOVEMENTS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      }
+     ],
+     "relations": [
+      {
+       "parent": "Employees",
+       "child": "Inventory_Movements",
+       "on": [
+        {
+         "child": "Created_By",
+         "parent": "Employee_ID"
+        }
+       ]
+      },
+      {
+       "parent": "Warehouses",
+       "child": "Inventory_Movements",
+       "on": [
+        {
+         "child": "Warehouse_ID",
+         "parent": "Warehouse_ID"
+        }
+       ]
+      },
+      {
+       "parent": "Items",
+       "child": "Inventory_Movements",
+       "on": [
+        {
+         "child": "Item_ID",
+         "parent": "Item_ID"
+        }
+       ]
+      }
+     ],
+     "detail_source": "engine",
+     "flavor": "x64",
+     "primary_key": [
+      "Movement_ID"
+     ],
+     "display": {
+      "Movement_ID": {
+       "caption": "Movement ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "Item_ID": {
+       "caption": "Item ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "Warehouse_ID": {
+       "caption": "Warehouse ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "Movement_Type": {
+       "caption": "Movement type",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Qty": {
+       "caption": "Qty",
+       "format": "99,999,999.99",
+       "help": "A quantity in the item's unit of measure, or hours",
+       "domain": "QTY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:QTY",
+        "help": "domain:QTY"
+       }
+      },
+      "Unit_Cost": {
+       "caption": "Unit cost",
+       "format": "999,999,999.99",
+       "help": "An amount in dollars",
+       "domain": "MONEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:MONEY",
+        "help": "domain:MONEY"
+       }
+      },
+      "Reference_Type": {
+       "caption": "Reference type",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Reference_ID": {
+       "caption": "Reference ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "Movement_Date": {
+       "caption": "Movement date",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Created_By": {
+       "caption": "Created by",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      }
+     }
+    },
+    {
+     "name": "CASCADE_Items",
+     "rows": 18,
+     "fields": [
+      [
+       "Item_ID",
+       "N",
+       20,
+       0
+      ],
+      [
+       "SKU",
+       "C",
+       14,
+       0
+      ],
+      [
+       "Description",
+       "C",
+       28,
+       0
+      ],
+      [
+       "UOM",
+       "C",
+       2,
+       0
+      ],
+      [
+       "Item_Type",
+       "C",
+       8,
+       0
+      ],
+      [
+       "Cost_Method",
+       "C",
+       8,
+       0
+      ],
+      [
+       "Standard_Cost",
+       "N",
+       20,
+       6
+      ],
+      [
+       "List_Price",
+       "N",
+       20,
+       6
+      ],
+      [
+       "Reorder_Point",
+       "N",
+       20,
+       6
+      ],
+      [
+       "Reorder_Qty",
+       "N",
+       20,
+       6
+      ],
+      [
+       "Lead_Days",
+       "N",
+       20,
+       0
+      ],
+      [
+       "Category",
+       "C",
+       15,
+       0
+      ],
+      [
+       "Active",
+       "N",
+       20,
+       0
+      ]
+     ],
+     "indexes": [
+      {
+       "name": "ITEM_ID",
+       "on": "Item_ID",
+       "unique": false,
+       "container": "INDEXES/CASCADE_ITEMS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "SKU",
+       "on": "SKU",
+       "unique": false,
+       "container": "INDEXES/CASCADE_ITEMS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64",
+     "primary_key": [
+      "Item_ID"
+     ],
+     "display": {
+      "Item_ID": {
+       "caption": "Item ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "SKU": {
+       "caption": "SKU",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Description": {
+       "caption": "Description",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "UOM": {
+       "caption": "UOM",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Item_Type": {
+       "caption": "Item type",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Cost_Method": {
+       "caption": "Cost method",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Standard_Cost": {
+       "caption": "Standard cost",
+       "format": "999,999,999.99",
+       "help": "An amount in dollars",
+       "domain": "MONEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:MONEY",
+        "help": "domain:MONEY"
+       }
+      },
+      "List_Price": {
+       "caption": "List price",
+       "format": "999,999,999.99",
+       "help": "An amount in dollars",
+       "domain": "MONEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:MONEY",
+        "help": "domain:MONEY"
+       }
+      },
+      "Reorder_Point": {
+       "caption": "Reorder point",
+       "format": "99,999,999.99",
+       "help": "A quantity in the item's unit of measure, or hours",
+       "domain": "QTY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:QTY",
+        "help": "domain:QTY"
+       }
+      },
+      "Reorder_Qty": {
+       "caption": "Reorder qty",
+       "format": "99,999,999.99",
+       "help": "A quantity in the item's unit of measure, or hours",
+       "domain": "QTY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:QTY",
+        "help": "domain:QTY"
+       }
+      },
+      "Lead_Days": {
+       "caption": "Lead time (days)",
+       "format": "9999999",
+       "domain": "COUNT",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:COUNT"
+       }
+      },
+      "Category": {
+       "caption": "Category",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Active": {
+       "caption": "Active",
+       "format": "9",
+       "help": "1 = yes, 0 = no",
+       "domain": "FLAG",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:FLAG",
+        "help": "domain:FLAG"
+       }
+      }
+     }
+    },
+    {
+     "name": "CASCADE_Payroll_Runs",
+     "rows": 8,
+     "fields": [
+      [
+       "Payroll_ID",
+       "N",
+       20,
+       0
+      ],
+      [
+       "Employee_ID",
+       "N",
+       20,
+       0
+      ],
+      [
+       "Period_Start",
+       "C",
+       10,
+       0
+      ],
+      [
+       "Period_End",
+       "C",
+       10,
+       0
+      ],
+      [
+       "Hours_Regular",
+       "N",
+       20,
+       6
+      ],
+      [
+       "Hours_OT",
+       "N",
+       20,
+       6
+      ],
+      [
+       "Gross_Pay",
+       "N",
+       20,
+       6
+      ],
+      [
+       "Tax_Federal",
+       "N",
+       20,
+       6
+      ],
+      [
+       "Tax_State",
+       "N",
+       20,
+       6
+      ],
+      [
+       "Tax_FICA",
+       "N",
+       20,
+       6
+      ],
+      [
+       "Deductions",
+       "N",
+       20,
+       6
+      ],
+      [
+       "Net_Pay",
+       "N",
+       20,
+       6
+      ],
+      [
+       "Run_Date",
+       "C",
+       10,
+       0
+      ],
+      [
+       "Check_Number",
+       "C",
+       11,
+       0
+      ]
+     ],
+     "indexes": [
+      {
+       "name": "PAYROLL_ID",
+       "on": "Payroll_ID",
+       "unique": false,
+       "container": "INDEXES/CASCADE_PAYROLL_RUNS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "EMPLOYEE_I",
+       "on": "Employee_ID",
+       "unique": false,
+       "container": "INDEXES/CASCADE_PAYROLL_RUNS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      }
+     ],
+     "relations": [
+      {
+       "parent": "Employees",
+       "child": "Payroll_Runs",
+       "on": [
+        {
+         "child": "Employee_ID",
+         "parent": "Employee_ID"
+        }
+       ]
+      }
+     ],
+     "detail_source": "engine",
+     "flavor": "x64",
+     "primary_key": [
+      "Payroll_ID"
+     ],
+     "display": {
+      "Payroll_ID": {
+       "caption": "Payroll ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "Employee_ID": {
+       "caption": "Employee ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "Period_Start": {
+       "caption": "Period start",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Period_End": {
+       "caption": "Period end",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Hours_Regular": {
+       "caption": "Hours regular",
+       "format": "99,999,999.99",
+       "help": "A quantity in the item's unit of measure, or hours",
+       "domain": "QTY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:QTY",
+        "help": "domain:QTY"
+       }
+      },
+      "Hours_OT": {
+       "caption": "Hours OT",
+       "format": "99,999,999.99",
+       "help": "A quantity in the item's unit of measure, or hours",
+       "domain": "QTY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:QTY",
+        "help": "domain:QTY"
+       }
+      },
+      "Gross_Pay": {
+       "caption": "Gross pay",
+       "format": "999,999,999.99",
+       "help": "An amount in dollars",
+       "domain": "MONEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:MONEY",
+        "help": "domain:MONEY"
+       }
+      },
+      "Tax_Federal": {
+       "caption": "Tax federal",
+       "format": "999,999,999.99",
+       "help": "An amount in dollars",
+       "domain": "MONEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:MONEY",
+        "help": "domain:MONEY"
+       }
+      },
+      "Tax_State": {
+       "caption": "Tax state",
+       "format": "999,999,999.99",
+       "help": "An amount in dollars",
+       "domain": "MONEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:MONEY",
+        "help": "domain:MONEY"
+       }
+      },
+      "Tax_FICA": {
+       "caption": "Tax FICA",
+       "format": "999,999,999.99",
+       "help": "An amount in dollars",
+       "domain": "MONEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:MONEY",
+        "help": "domain:MONEY"
+       }
+      },
+      "Deductions": {
+       "caption": "Deductions",
+       "format": "999,999,999.99",
+       "help": "An amount in dollars",
+       "domain": "MONEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:MONEY",
+        "help": "domain:MONEY"
+       }
+      },
+      "Net_Pay": {
+       "caption": "Net pay",
+       "format": "999,999,999.99",
+       "help": "An amount in dollars",
+       "domain": "MONEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:MONEY",
+        "help": "domain:MONEY"
+       }
+      },
+      "Run_Date": {
+       "caption": "Run date",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Check_Number": {
+       "caption": "Check number",
+       "prov": {
+        "caption": "stored"
+       }
+      }
+     }
+    },
+    {
+     "name": "CASCADE_PO_Lines",
+     "rows": 12,
+     "fields": [
+      [
+       "POLine_ID",
+       "N",
+       20,
+       0
+      ],
+      [
+       "PO_ID",
+       "N",
+       20,
+       0
+      ],
+      [
+       "Item_ID",
+       "N",
+       20,
+       0
+      ],
+      [
+       "Line_Number",
+       "N",
+       20,
+       0
+      ],
+      [
+       "Qty_Ordered",
+       "N",
+       20,
+       6
+      ],
+      [
+       "Qty_Received",
+       "N",
+       20,
+       6
+      ],
+      [
+       "Unit_Price",
+       "N",
+       20,
+       6
+      ],
+      [
+       "Line_Total",
+       "N",
+       20,
+       6
+      ]
+     ],
+     "indexes": [
+      {
+       "name": "POLINE_ID",
+       "on": "POLine_ID",
+       "unique": false,
+       "container": "INDEXES/CASCADE_PO_LINES.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "PO_ID",
+       "on": "PO_ID",
+       "unique": false,
+       "container": "INDEXES/CASCADE_PO_LINES.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "ITEM_ID",
+       "on": "Item_ID",
+       "unique": false,
+       "container": "INDEXES/CASCADE_PO_LINES.cdx",
+       "format": "CDX",
+       "lmdb": true
+      }
+     ],
+     "relations": [
+      {
+       "parent": "Items",
+       "child": "PO_Lines",
+       "on": [
+        {
+         "child": "Item_ID",
+         "parent": "Item_ID"
+        }
+       ]
+      },
+      {
+       "parent": "Purchase_Orders",
+       "child": "PO_Lines",
+       "on": [
+        {
+         "child": "PO_ID",
+         "parent": "PO_ID"
+        }
+       ]
+      }
+     ],
+     "detail_source": "engine",
+     "flavor": "x64",
+     "primary_key": [
+      "POLine_ID"
+     ],
+     "display": {
+      "POLine_ID": {
+       "caption": "PO line ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "PO_ID": {
+       "caption": "PO ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "Item_ID": {
+       "caption": "Item ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "Line_Number": {
+       "caption": "Line",
+       "format": "9999999",
+       "domain": "COUNT",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:COUNT"
+       }
+      },
+      "Qty_Ordered": {
+       "caption": "Qty ordered",
+       "format": "99,999,999.99",
+       "help": "A quantity in the item's unit of measure, or hours",
+       "domain": "QTY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:QTY",
+        "help": "domain:QTY"
+       }
+      },
+      "Qty_Received": {
+       "caption": "Qty received",
+       "format": "99,999,999.99",
+       "help": "A quantity in the item's unit of measure, or hours",
+       "domain": "QTY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:QTY",
+        "help": "domain:QTY"
+       }
+      },
+      "Unit_Price": {
+       "caption": "Unit price",
+       "format": "999,999,999.99",
+       "help": "An amount in dollars",
+       "domain": "MONEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:MONEY",
+        "help": "domain:MONEY"
+       }
+      },
+      "Line_Total": {
+       "caption": "Line total",
+       "format": "999,999,999.99",
+       "help": "An amount in dollars",
+       "domain": "MONEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:MONEY",
+        "help": "domain:MONEY"
+       }
+      }
+     }
+    },
+    {
+     "name": "CASCADE_Price_Lists",
+     "rows": 12,
+     "fields": [
+      [
+       "Price_ID",
+       "N",
+       20,
+       0
+      ],
+      [
+       "Item_ID",
+       "N",
+       20,
+       0
+      ],
+      [
+       "Customer_ID",
+       "N",
+       20,
+       0
+      ],
+      [
+       "Price",
+       "N",
+       20,
+       6
+      ],
+      [
+       "Min_Qty",
+       "N",
+       20,
+       6
+      ],
+      [
+       "Effective_Date",
+       "C",
+       10,
+       0
+      ],
+      [
+       "Expiry_Date",
+       "C",
+       1,
+       0
+      ]
+     ],
+     "indexes": [
+      {
+       "name": "PRICE_ID",
+       "on": "Price_ID",
+       "unique": false,
+       "container": "INDEXES/CASCADE_PRICE_LISTS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "CUSTOMER_I",
+       "on": "Customer_ID",
+       "unique": false,
+       "container": "INDEXES/CASCADE_PRICE_LISTS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "ITEM_ID",
+       "on": "Item_ID",
+       "unique": false,
+       "container": "INDEXES/CASCADE_PRICE_LISTS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      }
+     ],
+     "relations": [
+      {
+       "parent": "Customers",
+       "child": "Price_Lists",
+       "on": [
+        {
+         "child": "Customer_ID",
+         "parent": "Customer_ID"
+        }
+       ]
+      },
+      {
+       "parent": "Items",
+       "child": "Price_Lists",
+       "on": [
+        {
+         "child": "Item_ID",
+         "parent": "Item_ID"
+        }
+       ]
+      }
+     ],
+     "detail_source": "engine",
+     "flavor": "x64",
+     "primary_key": [
+      "Price_ID"
+     ],
+     "display": {
+      "Price_ID": {
+       "caption": "Price ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "Item_ID": {
+       "caption": "Item ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "Customer_ID": {
+       "caption": "Customer ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "Price": {
+       "caption": "Price",
+       "format": "999,999,999.99",
+       "help": "An amount in dollars",
+       "domain": "MONEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:MONEY",
+        "help": "domain:MONEY"
+       }
+      },
+      "Min_Qty": {
+       "caption": "Min qty",
+       "format": "99,999,999.99",
+       "help": "A quantity in the item's unit of measure, or hours",
+       "domain": "QTY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:QTY",
+        "help": "domain:QTY"
+       }
+      },
+      "Effective_Date": {
+       "caption": "Effective date",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Expiry_Date": {
+       "caption": "Expiry date",
+       "prov": {
+        "caption": "stored"
+       }
+      }
+     }
+    },
+    {
+     "name": "CASCADE_Purchase_Orders",
+     "rows": 6,
+     "fields": [
+      [
+       "PO_ID",
+       "N",
+       20,
+       0
+      ],
+      [
+       "PO_Number",
+       "C",
+       9,
+       0
+      ],
+      [
+       "Vendor_ID",
+       "N",
+       20,
+       0
+      ],
+      [
+       "Order_Date",
+       "C",
+       10,
+       0
+      ],
+      [
+       "Expected_Date",
+       "C",
+       10,
+       0
+      ],
+      [
+       "Status",
+       "C",
+       8,
+       0
+      ],
+      [
+       "Total_Amount",
+       "N",
+       20,
+       6
+      ],
+      [
+       "Approved_By",
+       "N",
+       20,
+       0
+      ],
+      [
+       "Notes",
+       "C",
+       21,
+       0
+      ]
+     ],
+     "indexes": [
+      {
+       "name": "PO_ID",
+       "on": "PO_ID",
+       "unique": false,
+       "container": "INDEXES/CASCADE_PURCHASE_ORDERS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "PO_NUMBER",
+       "on": "PO_Number",
+       "unique": false,
+       "container": "INDEXES/CASCADE_PURCHASE_ORDERS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "APPROVED_B",
+       "on": "Approved_By",
+       "unique": false,
+       "container": "INDEXES/CASCADE_PURCHASE_ORDERS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "VENDOR_ID",
+       "on": "Vendor_ID",
+       "unique": false,
+       "container": "INDEXES/CASCADE_PURCHASE_ORDERS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      }
+     ],
+     "relations": [
+      {
+       "parent": "Employees",
+       "child": "Purchase_Orders",
+       "on": [
+        {
+         "child": "Approved_By",
+         "parent": "Employee_ID"
+        }
+       ]
+      },
+      {
+       "parent": "Vendors",
+       "child": "Purchase_Orders",
+       "on": [
+        {
+         "child": "Vendor_ID",
+         "parent": "Vendor_ID"
+        }
+       ]
+      }
+     ],
+     "detail_source": "engine",
+     "flavor": "x64",
+     "primary_key": [
+      "PO_ID"
+     ],
+     "display": {
+      "PO_ID": {
+       "caption": "PO ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "PO_Number": {
+       "caption": "PO number",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Vendor_ID": {
+       "caption": "Vendor ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "Order_Date": {
+       "caption": "Order date",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Expected_Date": {
+       "caption": "Expected date",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Status": {
+       "caption": "Status",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Total_Amount": {
+       "caption": "Total amount",
+       "format": "999,999,999.99",
+       "help": "An amount in dollars",
+       "domain": "MONEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:MONEY",
+        "help": "domain:MONEY"
+       }
+      },
+      "Approved_By": {
+       "caption": "Approved by",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "Notes": {
+       "caption": "Notes",
+       "prov": {
+        "caption": "stored"
+       }
+      }
+     }
+    },
+    {
+     "name": "CASCADE_Quality_Results",
+     "rows": 6,
+     "fields": [
+      [
+       "Result_ID",
+       "N",
+       20,
+       0
+      ],
+      [
+       "Test_ID",
+       "N",
+       20,
+       0
+      ],
+      [
+       "Reference_Type",
+       "C",
+       7,
+       0
+      ],
+      [
+       "Reference_ID",
+       "N",
+       20,
+       0
+      ],
+      [
+       "Test_Date",
+       "C",
+       10,
+       0
+      ],
+      [
+       "Measured_Value",
+       "N",
+       20,
+       6
+      ],
+      [
+       "Pass_Fail",
+       "C",
+       4,
+       0
+      ],
+      [
+       "Inspector_ID",
+       "N",
+       20,
+       0
+      ],
+      [
+       "Notes",
+       "C",
+       21,
+       0
+      ]
+     ],
+     "indexes": [
+      {
+       "name": "RESULT_ID",
+       "on": "Result_ID",
+       "unique": false,
+       "container": "INDEXES/CASCADE_QUALITY_RESULTS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "INSPECTOR_",
+       "on": "Inspector_ID",
+       "unique": false,
+       "container": "INDEXES/CASCADE_QUALITY_RESULTS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "TEST_ID",
+       "on": "Test_ID",
+       "unique": false,
+       "container": "INDEXES/CASCADE_QUALITY_RESULTS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      }
+     ],
+     "relations": [
+      {
+       "parent": "Employees",
+       "child": "Quality_Results",
+       "on": [
+        {
+         "child": "Inspector_ID",
+         "parent": "Employee_ID"
+        }
+       ]
+      },
+      {
+       "parent": "Quality_Tests",
+       "child": "Quality_Results",
+       "on": [
+        {
+         "child": "Test_ID",
+         "parent": "Test_ID"
+        }
+       ]
+      }
+     ],
+     "detail_source": "engine",
+     "flavor": "x64",
+     "primary_key": [
+      "Result_ID"
+     ],
+     "display": {
+      "Result_ID": {
+       "caption": "Result ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "Test_ID": {
+       "caption": "Test ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "Reference_Type": {
+       "caption": "Reference type",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Reference_ID": {
+       "caption": "Reference ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "Test_Date": {
+       "caption": "Test date",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Measured_Value": {
+       "caption": "Measured value",
+       "format": "999,999.9999",
+       "help": "A measured value in the test's unit",
+       "domain": "MEASURE",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:MEASURE",
+        "help": "domain:MEASURE"
+       }
+      },
+      "Pass_Fail": {
+       "caption": "Pass/fail",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Inspector_ID": {
+       "caption": "Inspector ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "Notes": {
+       "caption": "Notes",
+       "prov": {
+        "caption": "stored"
+       }
+      }
+     }
+    },
+    {
+     "name": "CASCADE_Quality_Tests",
+     "rows": 5,
+     "fields": [
+      [
+       "Test_ID",
+       "N",
+       20,
+       0
+      ],
+      [
+       "Test_Name",
+       "C",
+       20,
+       0
+      ],
+      [
+       "Test_Type",
+       "C",
+       8,
+       0
+      ],
+      [
+       "Item_ID",
+       "N",
+       20,
+       0
+      ],
+      [
+       "Specification",
+       "C",
+       29,
+       0
+      ],
+      [
+       "Min_Value",
+       "N",
+       20,
+       6
+      ],
+      [
+       "Max_Value",
+       "N",
+       20,
+       6
+      ],
+      [
+       "UOM",
+       "C",
+       5,
+       0
+      ]
+     ],
+     "indexes": [
+      {
+       "name": "TEST_ID",
+       "on": "Test_ID",
+       "unique": false,
+       "container": "INDEXES/CASCADE_QUALITY_TESTS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "ITEM_ID",
+       "on": "Item_ID",
+       "unique": false,
+       "container": "INDEXES/CASCADE_QUALITY_TESTS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      }
+     ],
+     "relations": [
+      {
+       "parent": "Items",
+       "child": "Quality_Tests",
+       "on": [
+        {
+         "child": "Item_ID",
+         "parent": "Item_ID"
+        }
+       ]
+      }
+     ],
+     "detail_source": "engine",
+     "flavor": "x64",
+     "primary_key": [
+      "Test_ID"
+     ],
+     "display": {
+      "Test_ID": {
+       "caption": "Test ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "Test_Name": {
+       "caption": "Test name",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Test_Type": {
+       "caption": "Test type",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Item_ID": {
+       "caption": "Item ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "Specification": {
+       "caption": "Specification",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Min_Value": {
+       "caption": "Min value",
+       "format": "999,999.9999",
+       "help": "A measured value in the test's unit",
+       "domain": "MEASURE",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:MEASURE",
+        "help": "domain:MEASURE"
+       }
+      },
+      "Max_Value": {
+       "caption": "Max value",
+       "format": "999,999.9999",
+       "help": "A measured value in the test's unit",
+       "domain": "MEASURE",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:MEASURE",
+        "help": "domain:MEASURE"
+       }
+      },
+      "UOM": {
+       "caption": "UOM",
+       "prov": {
+        "caption": "stored"
+       }
+      }
+     }
+    },
+    {
+     "name": "CASCADE_Receiving",
+     "rows": 8,
+     "fields": [
+      [
+       "Receipt_ID",
+       "N",
+       20,
+       0
+      ],
+      [
+       "PO_ID",
+       "N",
+       20,
+       0
+      ],
+      [
+       "POLine_ID",
+       "N",
+       20,
+       0
+      ],
+      [
+       "Receipt_Date",
+       "C",
+       10,
+       0
+      ],
+      [
+       "Qty_Received",
+       "N",
+       20,
+       6
+      ],
+      [
+       "Qty_Accepted",
+       "N",
+       20,
+       6
+      ],
+      [
+       "Qty_Rejected",
+       "N",
+       20,
+       6
+      ],
+      [
+       "Inspector_ID",
+       "N",
+       20,
+       0
+      ],
+      [
+       "Warehouse_ID",
+       "N",
+       20,
+       0
+      ],
+      [
+       "Status",
+       "C",
+       8,
+       0
+      ]
+     ],
+     "indexes": [
+      {
+       "name": "RECEIPT_ID",
+       "on": "Receipt_ID",
+       "unique": false,
+       "container": "INDEXES/CASCADE_RECEIVING.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "WAREHOUSE_",
+       "on": "Warehouse_ID",
+       "unique": false,
+       "container": "INDEXES/CASCADE_RECEIVING.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "INSPECTOR_",
+       "on": "Inspector_ID",
+       "unique": false,
+       "container": "INDEXES/CASCADE_RECEIVING.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "POLINE_ID",
+       "on": "POLine_ID",
+       "unique": false,
+       "container": "INDEXES/CASCADE_RECEIVING.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "PO_ID",
+       "on": "PO_ID",
+       "unique": false,
+       "container": "INDEXES/CASCADE_RECEIVING.cdx",
+       "format": "CDX",
+       "lmdb": true
+      }
+     ],
+     "relations": [
+      {
+       "parent": "Warehouses",
+       "child": "Receiving",
+       "on": [
+        {
+         "child": "Warehouse_ID",
+         "parent": "Warehouse_ID"
+        }
+       ]
+      },
+      {
+       "parent": "Employees",
+       "child": "Receiving",
+       "on": [
+        {
+         "child": "Inspector_ID",
+         "parent": "Employee_ID"
+        }
+       ]
+      },
+      {
+       "parent": "PO_Lines",
+       "child": "Receiving",
+       "on": [
+        {
+         "child": "POLine_ID",
+         "parent": "POLine_ID"
+        }
+       ]
+      },
+      {
+       "parent": "Purchase_Orders",
+       "child": "Receiving",
+       "on": [
+        {
+         "child": "PO_ID",
+         "parent": "PO_ID"
+        }
+       ]
+      }
+     ],
+     "detail_source": "engine",
+     "flavor": "x64",
+     "primary_key": [
+      "Receipt_ID"
+     ],
+     "display": {
+      "Receipt_ID": {
+       "caption": "Receipt ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "PO_ID": {
+       "caption": "PO ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "POLine_ID": {
+       "caption": "PO line ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "Receipt_Date": {
+       "caption": "Receipt date",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Qty_Received": {
+       "caption": "Qty received",
+       "format": "99,999,999.99",
+       "help": "A quantity in the item's unit of measure, or hours",
+       "domain": "QTY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:QTY",
+        "help": "domain:QTY"
+       }
+      },
+      "Qty_Accepted": {
+       "caption": "Qty accepted",
+       "format": "99,999,999.99",
+       "help": "A quantity in the item's unit of measure, or hours",
+       "domain": "QTY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:QTY",
+        "help": "domain:QTY"
+       }
+      },
+      "Qty_Rejected": {
+       "caption": "Qty rejected",
+       "format": "99,999,999.99",
+       "help": "A quantity in the item's unit of measure, or hours",
+       "domain": "QTY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:QTY",
+        "help": "domain:QTY"
+       }
+      },
+      "Inspector_ID": {
+       "caption": "Inspector ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "Warehouse_ID": {
+       "caption": "Warehouse ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "Status": {
+       "caption": "Status",
+       "prov": {
+        "caption": "stored"
+       }
+      }
+     }
+    },
+    {
+     "name": "CASCADE_Routings",
+     "rows": 12,
+     "fields": [
+      [
+       "Routing_ID",
+       "N",
+       20,
+       0
+      ],
+      [
+       "Item_ID",
+       "N",
+       20,
+       0
+      ],
+      [
+       "Step_Number",
+       "N",
+       20,
+       0
+      ],
+      [
+       "Center_ID",
+       "N",
+       20,
+       0
+      ],
+      [
+       "Operation",
+       "C",
+       19,
+       0
+      ],
+      [
+       "Setup_Hours",
+       "N",
+       20,
+       6
+      ],
+      [
+       "Run_Hours_Per",
+       "N",
+       20,
+       6
+      ],
+      [
+       "Description",
+       "C",
+       23,
+       0
+      ]
+     ],
+     "indexes": [
+      {
+       "name": "ROUTING_ID",
+       "on": "Routing_ID",
+       "unique": false,
+       "container": "INDEXES/CASCADE_ROUTINGS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "ITEM_ID",
+       "on": "Item_ID",
+       "unique": false,
+       "container": "INDEXES/CASCADE_ROUTINGS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "CENTER_ID",
+       "on": "Center_ID",
+       "unique": false,
+       "container": "INDEXES/CASCADE_ROUTINGS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      }
+     ],
+     "relations": [
+      {
+       "parent": "Work_Centers",
+       "child": "Routings",
+       "on": [
+        {
+         "child": "Center_ID",
+         "parent": "Center_ID"
+        }
+       ]
+      },
+      {
+       "parent": "Items",
+       "child": "Routings",
+       "on": [
+        {
+         "child": "Item_ID",
+         "parent": "Item_ID"
+        }
+       ]
+      }
+     ],
+     "detail_source": "engine",
+     "flavor": "x64",
+     "primary_key": [
+      "Routing_ID"
+     ],
+     "display": {
+      "Routing_ID": {
+       "caption": "Routing ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "Item_ID": {
+       "caption": "Item ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "Step_Number": {
+       "caption": "Step",
+       "format": "9999999",
+       "domain": "COUNT",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:COUNT"
+       }
+      },
+      "Center_ID": {
+       "caption": "Center ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "Operation": {
+       "caption": "Operation",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Setup_Hours": {
+       "caption": "Setup hours",
+       "format": "99,999,999.99",
+       "help": "A quantity in the item's unit of measure, or hours",
+       "domain": "QTY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:QTY",
+        "help": "domain:QTY"
+       }
+      },
+      "Run_Hours_Per": {
+       "caption": "Run hours per unit",
+       "format": "99,999,999.99",
+       "help": "A quantity in the item's unit of measure, or hours",
+       "domain": "QTY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:QTY",
+        "help": "domain:QTY"
+       }
+      },
+      "Description": {
+       "caption": "Description",
+       "prov": {
+        "caption": "stored"
+       }
+      }
+     }
+    },
+    {
+     "name": "CASCADE_Sales_Orders",
+     "rows": 6,
+     "fields": [
+      [
+       "SO_ID",
+       "N",
+       20,
+       0
+      ],
+      [
+       "SO_Number",
+       "C",
+       9,
+       0
+      ],
+      [
+       "Customer_ID",
+       "N",
+       20,
+       0
+      ],
+      [
+       "Order_Date",
+       "C",
+       10,
+       0
+      ],
+      [
+       "Required_Date",
+       "C",
+       10,
+       0
+      ],
+      [
+       "Ship_Date",
+       "C",
+       10,
+       0
+      ],
+      [
+       "Status",
+       "C",
+       9,
+       0
+      ],
+      [
+       "Subtotal",
+       "N",
+       20,
+       6
+      ],
+      [
+       "Tax_Amount",
+       "N",
+       20,
+       6
+      ],
+      [
+       "Total_Amount",
+       "N",
+       20,
+       6
+      ],
+      [
+       "Sales_Rep_ID",
+       "N",
+       20,
+       0
+      ],
+      [
+       "Ship_To_Address",
+       "C",
+       19,
+       0
+      ],
+      [
+       "Notes",
+       "C",
+       17,
+       0
+      ]
+     ],
+     "indexes": [
+      {
+       "name": "SO_ID",
+       "on": "SO_ID",
+       "unique": false,
+       "container": "INDEXES/CASCADE_SALES_ORDERS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "SO_NUMBER",
+       "on": "SO_Number",
+       "unique": false,
+       "container": "INDEXES/CASCADE_SALES_ORDERS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "SALES_REP_",
+       "on": "Sales_Rep_ID",
+       "unique": false,
+       "container": "INDEXES/CASCADE_SALES_ORDERS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "CUSTOMER_I",
+       "on": "Customer_ID",
+       "unique": false,
+       "container": "INDEXES/CASCADE_SALES_ORDERS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      }
+     ],
+     "relations": [
+      {
+       "parent": "Employees",
+       "child": "Sales_Orders",
+       "on": [
+        {
+         "child": "Sales_Rep_ID",
+         "parent": "Employee_ID"
+        }
+       ]
+      },
+      {
+       "parent": "Customers",
+       "child": "Sales_Orders",
+       "on": [
+        {
+         "child": "Customer_ID",
+         "parent": "Customer_ID"
+        }
+       ]
+      }
+     ],
+     "detail_source": "engine",
+     "flavor": "x64",
+     "primary_key": [
+      "SO_ID"
+     ],
+     "display": {
+      "SO_ID": {
+       "caption": "SO ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "SO_Number": {
+       "caption": "SO number",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Customer_ID": {
+       "caption": "Customer ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "Order_Date": {
+       "caption": "Order date",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Required_Date": {
+       "caption": "Required date",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Ship_Date": {
+       "caption": "Ship date",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Status": {
+       "caption": "Status",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Subtotal": {
+       "caption": "Subtotal",
+       "format": "999,999,999.99",
+       "help": "An amount in dollars",
+       "domain": "MONEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:MONEY",
+        "help": "domain:MONEY"
+       }
+      },
+      "Tax_Amount": {
+       "caption": "Tax amount",
+       "format": "999,999,999.99",
+       "help": "An amount in dollars",
+       "domain": "MONEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:MONEY",
+        "help": "domain:MONEY"
+       }
+      },
+      "Total_Amount": {
+       "caption": "Total amount",
+       "format": "999,999,999.99",
+       "help": "An amount in dollars",
+       "domain": "MONEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:MONEY",
+        "help": "domain:MONEY"
+       }
+      },
+      "Sales_Rep_ID": {
+       "caption": "Sales rep ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "Ship_To_Address": {
+       "caption": "Ship to address",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Notes": {
+       "caption": "Notes",
+       "prov": {
+        "caption": "stored"
+       }
+      }
+     }
+    },
+    {
+     "name": "CASCADE_Shipment_Lines",
+     "rows": 8,
+     "fields": [
+      [
+       "Ship_Line_ID",
+       "N",
+       20,
+       0
+      ],
+      [
+       "Shipment_ID",
+       "N",
+       20,
+       0
+      ],
+      [
+       "SOLine_ID",
+       "N",
+       20,
+       0
+      ],
+      [
+       "Qty_Shipped",
+       "N",
+       20,
+       6
+      ]
+     ],
+     "indexes": [
+      {
+       "name": "SHIP_LINE_",
+       "on": "Ship_Line_ID",
+       "unique": false,
+       "container": "INDEXES/CASCADE_SHIPMENT_LINES.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "SOLINE_ID",
+       "on": "SOLine_ID",
+       "unique": false,
+       "container": "INDEXES/CASCADE_SHIPMENT_LINES.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "SHIPMENT_I",
+       "on": "Shipment_ID",
+       "unique": false,
+       "container": "INDEXES/CASCADE_SHIPMENT_LINES.cdx",
+       "format": "CDX",
+       "lmdb": true
+      }
+     ],
+     "relations": [
+      {
+       "parent": "SO_Lines",
+       "child": "Shipment_Lines",
+       "on": [
+        {
+         "child": "SOLine_ID",
+         "parent": "SOLine_ID"
+        }
+       ]
+      },
+      {
+       "parent": "Shipments",
+       "child": "Shipment_Lines",
+       "on": [
+        {
+         "child": "Shipment_ID",
+         "parent": "Shipment_ID"
+        }
+       ]
+      }
+     ],
+     "detail_source": "engine",
+     "flavor": "x64",
+     "primary_key": [
+      "Ship_Line_ID"
+     ],
+     "display": {
+      "Ship_Line_ID": {
+       "caption": "Ship line ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "Shipment_ID": {
+       "caption": "Shipment ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "SOLine_ID": {
+       "caption": "SO line ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "Qty_Shipped": {
+       "caption": "Qty shipped",
+       "format": "99,999,999.99",
+       "help": "A quantity in the item's unit of measure, or hours",
+       "domain": "QTY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:QTY",
+        "help": "domain:QTY"
+       }
+      }
+     }
+    },
+    {
+     "name": "CASCADE_Shipments",
+     "rows": 4,
+     "fields": [
+      [
+       "Shipment_ID",
+       "N",
+       20,
+       0
+      ],
+      [
+       "SO_ID",
+       "N",
+       20,
+       0
+      ],
+      [
+       "Ship_Date",
+       "C",
+       10,
+       0
+      ],
+      [
+       "Carrier",
+       "C",
+       13,
+       0
+      ],
+      [
+       "Tracking_No",
+       "C",
+       13,
+       0
+      ],
+      [
+       "Warehouse_ID",
+       "N",
+       20,
+       0
+      ],
+      [
+       "Status",
+       "C",
+       9,
+       0
+      ]
+     ],
+     "indexes": [
+      {
+       "name": "SHIPMENT_I",
+       "on": "Shipment_ID",
+       "unique": false,
+       "container": "INDEXES/CASCADE_SHIPMENTS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "WAREHOUSE_",
+       "on": "Warehouse_ID",
+       "unique": false,
+       "container": "INDEXES/CASCADE_SHIPMENTS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "SO_ID",
+       "on": "SO_ID",
+       "unique": false,
+       "container": "INDEXES/CASCADE_SHIPMENTS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      }
+     ],
+     "relations": [
+      {
+       "parent": "Warehouses",
+       "child": "Shipments",
+       "on": [
+        {
+         "child": "Warehouse_ID",
+         "parent": "Warehouse_ID"
+        }
+       ]
+      },
+      {
+       "parent": "Sales_Orders",
+       "child": "Shipments",
+       "on": [
+        {
+         "child": "SO_ID",
+         "parent": "SO_ID"
+        }
+       ]
+      }
+     ],
+     "detail_source": "engine",
+     "flavor": "x64",
+     "primary_key": [
+      "Shipment_ID"
+     ],
+     "display": {
+      "Shipment_ID": {
+       "caption": "Shipment ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "SO_ID": {
+       "caption": "SO ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "Ship_Date": {
+       "caption": "Ship date",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Carrier": {
+       "caption": "Carrier",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Tracking_No": {
+       "caption": "Tracking no.",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Warehouse_ID": {
+       "caption": "Warehouse ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "Status": {
+       "caption": "Status",
+       "prov": {
+        "caption": "stored"
+       }
+      }
+     }
+    },
+    {
+     "name": "CASCADE_SO_Lines",
+     "rows": 12,
+     "fields": [
+      [
+       "SOLine_ID",
+       "N",
+       20,
+       0
+      ],
+      [
+       "SO_ID",
+       "N",
+       20,
+       0
+      ],
+      [
+       "Item_ID",
+       "N",
+       20,
+       0
+      ],
+      [
+       "Line_Number",
+       "N",
+       20,
+       0
+      ],
+      [
+       "Qty_Ordered",
+       "N",
+       20,
+       6
+      ],
+      [
+       "Qty_Shipped",
+       "N",
+       20,
+       6
+      ],
+      [
+       "Qty_Backordered",
+       "N",
+       20,
+       6
+      ],
+      [
+       "Unit_Price",
+       "N",
+       20,
+       6
+      ],
+      [
+       "Discount_Pct",
+       "N",
+       20,
+       6
+      ],
+      [
+       "Line_Total",
+       "N",
+       20,
+       6
+      ]
+     ],
+     "indexes": [
+      {
+       "name": "SOLINE_ID",
+       "on": "SOLine_ID",
+       "unique": false,
+       "container": "INDEXES/CASCADE_SO_LINES.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "SO_ID",
+       "on": "SO_ID",
+       "unique": false,
+       "container": "INDEXES/CASCADE_SO_LINES.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "ITEM_ID",
+       "on": "Item_ID",
+       "unique": false,
+       "container": "INDEXES/CASCADE_SO_LINES.cdx",
+       "format": "CDX",
+       "lmdb": true
+      }
+     ],
+     "relations": [
+      {
+       "parent": "Items",
+       "child": "SO_Lines",
+       "on": [
+        {
+         "child": "Item_ID",
+         "parent": "Item_ID"
+        }
+       ]
+      },
+      {
+       "parent": "Sales_Orders",
+       "child": "SO_Lines",
+       "on": [
+        {
+         "child": "SO_ID",
+         "parent": "SO_ID"
+        }
+       ]
+      }
+     ],
+     "detail_source": "engine",
+     "flavor": "x64",
+     "primary_key": [
+      "SOLine_ID"
+     ],
+     "display": {
+      "SOLine_ID": {
+       "caption": "SO line ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "SO_ID": {
+       "caption": "SO ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "Item_ID": {
+       "caption": "Item ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "Line_Number": {
+       "caption": "Line",
+       "format": "9999999",
+       "domain": "COUNT",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:COUNT"
+       }
+      },
+      "Qty_Ordered": {
+       "caption": "Qty ordered",
+       "format": "99,999,999.99",
+       "help": "A quantity in the item's unit of measure, or hours",
+       "domain": "QTY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:QTY",
+        "help": "domain:QTY"
+       }
+      },
+      "Qty_Shipped": {
+       "caption": "Qty shipped",
+       "format": "99,999,999.99",
+       "help": "A quantity in the item's unit of measure, or hours",
+       "domain": "QTY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:QTY",
+        "help": "domain:QTY"
+       }
+      },
+      "Qty_Backordered": {
+       "caption": "Qty backordered",
+       "format": "99,999,999.99",
+       "help": "A quantity in the item's unit of measure, or hours",
+       "domain": "QTY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:QTY",
+        "help": "domain:QTY"
+       }
+      },
+      "Unit_Price": {
+       "caption": "Unit price",
+       "format": "999,999,999.99",
+       "help": "An amount in dollars",
+       "domain": "MONEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:MONEY",
+        "help": "domain:MONEY"
+       }
+      },
+      "Discount_Pct": {
+       "caption": "Discount %",
+       "format": "9,999.99",
+       "help": "A percentage",
+       "domain": "PCT",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:PCT",
+        "help": "domain:PCT"
+       }
+      },
+      "Line_Total": {
+       "caption": "Line total",
+       "format": "999,999,999.99",
+       "help": "An amount in dollars",
+       "domain": "MONEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:MONEY",
+        "help": "domain:MONEY"
+       }
+      }
+     }
+    },
+    {
+     "name": "CASCADE_Stock_Levels",
+     "rows": 27,
+     "fields": [
+      [
+       "Stock_ID",
+       "N",
+       20,
+       0
+      ],
+      [
+       "Item_ID",
+       "N",
+       20,
+       0
+      ],
+      [
+       "Warehouse_ID",
+       "N",
+       20,
+       0
+      ],
+      [
+       "Bin_Location",
+       "C",
+       4,
+       0
+      ],
+      [
+       "Qty_OnHand",
+       "N",
+       20,
+       6
+      ],
+      [
+       "Qty_Committed",
+       "N",
+       20,
+       6
+      ],
+      [
+       "Qty_OnOrder",
+       "N",
+       20,
+       6
+      ],
+      [
+       "Last_Count_Date",
+       "C",
+       10,
+       0
+      ]
+     ],
+     "indexes": [
+      {
+       "name": "STOCK_ID",
+       "on": "Stock_ID",
+       "unique": false,
+       "container": "INDEXES/CASCADE_STOCK_LEVELS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "ITEM_ID",
+       "on": "Item_ID",
+       "unique": false,
+       "container": "INDEXES/CASCADE_STOCK_LEVELS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "WAREHOUSE_",
+       "on": "Warehouse_ID",
+       "unique": false,
+       "container": "INDEXES/CASCADE_STOCK_LEVELS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      }
+     ],
+     "relations": [
+      {
+       "parent": "Warehouses",
+       "child": "Stock_Levels",
+       "on": [
+        {
+         "child": "Warehouse_ID",
+         "parent": "Warehouse_ID"
+        }
+       ]
+      },
+      {
+       "parent": "Items",
+       "child": "Stock_Levels",
+       "on": [
+        {
+         "child": "Item_ID",
+         "parent": "Item_ID"
+        }
+       ]
+      }
+     ],
+     "detail_source": "engine",
+     "flavor": "x64",
+     "primary_key": [
+      "Stock_ID"
+     ],
+     "display": {
+      "Stock_ID": {
+       "caption": "Stock ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "Item_ID": {
+       "caption": "Item ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "Warehouse_ID": {
+       "caption": "Warehouse ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "Bin_Location": {
+       "caption": "Bin location",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Qty_OnHand": {
+       "caption": "Qty on hand",
+       "format": "99,999,999.99",
+       "help": "A quantity in the item's unit of measure, or hours",
+       "domain": "QTY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:QTY",
+        "help": "domain:QTY"
+       }
+      },
+      "Qty_Committed": {
+       "caption": "Qty committed",
+       "format": "99,999,999.99",
+       "help": "A quantity in the item's unit of measure, or hours",
+       "domain": "QTY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:QTY",
+        "help": "domain:QTY"
+       }
+      },
+      "Qty_OnOrder": {
+       "caption": "Qty on order",
+       "format": "99,999,999.99",
+       "help": "A quantity in the item's unit of measure, or hours",
+       "domain": "QTY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:QTY",
+        "help": "domain:QTY"
+       }
+      },
+      "Last_Count_Date": {
+       "caption": "Last count date",
+       "prov": {
+        "caption": "stored"
+       }
+      }
+     }
+    },
+    {
+     "name": "CASCADE_Time_Cards",
+     "rows": 14,
+     "fields": [
+      [
+       "TimeCard_ID",
+       "N",
+       20,
+       0
+      ],
+      [
+       "Employee_ID",
+       "N",
+       20,
+       0
+      ],
+      [
+       "Work_Date",
+       "C",
+       10,
+       0
+      ],
+      [
+       "Hours_Regular",
+       "N",
+       20,
+       6
+      ],
+      [
+       "Hours_OT",
+       "N",
+       20,
+       6
+      ],
+      [
+       "WO_ID",
+       "N",
+       20,
+       0
+      ],
+      [
+       "Center_ID",
+       "N",
+       20,
+       0
+      ],
+      [
+       "Cost_Center",
+       "C",
+       3,
+       0
+      ],
+      [
+       "Approved",
+       "N",
+       20,
+       0
+      ]
+     ],
+     "indexes": [
+      {
+       "name": "TIMECARD_I",
+       "on": "TimeCard_ID",
+       "unique": false,
+       "container": "INDEXES/CASCADE_TIME_CARDS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "CENTER_ID",
+       "on": "Center_ID",
+       "unique": false,
+       "container": "INDEXES/CASCADE_TIME_CARDS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "WO_ID",
+       "on": "WO_ID",
+       "unique": false,
+       "container": "INDEXES/CASCADE_TIME_CARDS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "EMPLOYEE_I",
+       "on": "Employee_ID",
+       "unique": false,
+       "container": "INDEXES/CASCADE_TIME_CARDS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      }
+     ],
+     "relations": [
+      {
+       "parent": "Work_Centers",
+       "child": "Time_Cards",
+       "on": [
+        {
+         "child": "Center_ID",
+         "parent": "Center_ID"
+        }
+       ]
+      },
+      {
+       "parent": "Work_Orders",
+       "child": "Time_Cards",
+       "on": [
+        {
+         "child": "WO_ID",
+         "parent": "WO_ID"
+        }
+       ]
+      },
+      {
+       "parent": "Employees",
+       "child": "Time_Cards",
+       "on": [
+        {
+         "child": "Employee_ID",
+         "parent": "Employee_ID"
+        }
+       ]
+      }
+     ],
+     "detail_source": "engine",
+     "flavor": "x64",
+     "primary_key": [
+      "TimeCard_ID"
+     ],
+     "display": {
+      "TimeCard_ID": {
+       "caption": "Time card ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "Employee_ID": {
+       "caption": "Employee ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "Work_Date": {
+       "caption": "Work date",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Hours_Regular": {
+       "caption": "Hours regular",
+       "format": "99,999,999.99",
+       "help": "A quantity in the item's unit of measure, or hours",
+       "domain": "QTY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:QTY",
+        "help": "domain:QTY"
+       }
+      },
+      "Hours_OT": {
+       "caption": "Hours OT",
+       "format": "99,999,999.99",
+       "help": "A quantity in the item's unit of measure, or hours",
+       "domain": "QTY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:QTY",
+        "help": "domain:QTY"
+       }
+      },
+      "WO_ID": {
+       "caption": "WO ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "Center_ID": {
+       "caption": "Center ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "Cost_Center": {
+       "caption": "Cost center",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Approved": {
+       "caption": "Approved",
+       "format": "9",
+       "help": "1 = yes, 0 = no",
+       "domain": "FLAG",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:FLAG",
+        "help": "domain:FLAG"
+       }
+      }
+     }
+    },
+    {
+     "name": "CASCADE_v_AP_Aging",
+     "rows": 3,
+     "fields": [
+      [
+       "AP_Invoice_ID",
+       "N",
+       20,
+       0
+      ],
+      [
+       "Invoice_Number",
+       "C",
+       14,
+       0
+      ],
+      [
+       "Vendor_Code",
+       "C",
+       10,
+       0
+      ],
+      [
+       "Vendor_Name",
+       "C",
+       26,
+       0
+      ],
+      [
+       "Invoice_Date",
+       "C",
+       10,
+       0
+      ],
+      [
+       "Due_Date",
+       "C",
+       10,
+       0
+      ],
+      [
+       "Days_Past_Due",
+       "N",
+       20,
+       0
+      ],
+      [
+       "Total_Amount",
+       "N",
+       20,
+       6
+      ],
+      [
+       "Amount_Paid",
+       "N",
+       20,
+       6
+      ],
+      [
+       "Balance",
+       "N",
+       20,
+       6
+      ],
+      [
+       "Status",
+       "C",
+       7,
+       0
+      ]
+     ],
+     "indexes": [],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64",
+     "display": {
+      "AP_Invoice_ID": {
+       "caption": "AP invoice ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "Invoice_Number": {
+       "caption": "Invoice number",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Vendor_Code": {
+       "caption": "Vendor code",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Vendor_Name": {
+       "caption": "Vendor",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Invoice_Date": {
+       "caption": "Invoice date",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Due_Date": {
+       "caption": "Due date",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Days_Past_Due": {
+       "caption": "Days past due",
+       "format": "9999999",
+       "domain": "COUNT",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:COUNT"
+       }
+      },
+      "Total_Amount": {
+       "caption": "Total amount",
+       "format": "999,999,999.99",
+       "help": "An amount in dollars",
+       "domain": "MONEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:MONEY",
+        "help": "domain:MONEY"
+       }
+      },
+      "Amount_Paid": {
+       "caption": "Amount paid",
+       "format": "999,999,999.99",
+       "help": "An amount in dollars",
+       "domain": "MONEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:MONEY",
+        "help": "domain:MONEY"
+       }
+      },
+      "Balance": {
+       "caption": "Balance",
+       "format": "999,999,999.99",
+       "help": "An amount in dollars",
+       "domain": "MONEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:MONEY",
+        "help": "domain:MONEY"
+       }
+      },
+      "Status": {
+       "caption": "Status",
+       "prov": {
+        "caption": "stored"
+       }
+      }
+     }
+    },
+    {
+     "name": "CASCADE_v_AR_Aging",
+     "rows": 4,
+     "fields": [
+      [
+       "AR_Invoice_ID",
+       "N",
+       20,
+       0
+      ],
+      [
+       "Invoice_Number",
+       "C",
+       9,
+       0
+      ],
+      [
+       "Customer_Code",
+       "C",
+       13,
+       0
+      ],
+      [
+       "Customer_Name",
+       "C",
+       24,
+       0
+      ],
+      [
+       "Invoice_Date",
+       "C",
+       10,
+       0
+      ],
+      [
+       "Due_Date",
+       "C",
+       10,
+       0
+      ],
+      [
+       "Days_Past_Due",
+       "N",
+       20,
+       0
+      ],
+      [
+       "Total_Amount",
+       "N",
+       20,
+       6
+      ],
+      [
+       "Amount_Paid",
+       "N",
+       20,
+       6
+      ],
+      [
+       "Balance",
+       "N",
+       20,
+       6
+      ],
+      [
+       "Status",
+       "C",
+       7,
+       0
+      ]
+     ],
+     "indexes": [],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64",
+     "display": {
+      "AR_Invoice_ID": {
+       "caption": "AR invoice ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "Invoice_Number": {
+       "caption": "Invoice number",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Customer_Code": {
+       "caption": "Customer code",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Customer_Name": {
+       "caption": "Customer",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Invoice_Date": {
+       "caption": "Invoice date",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Due_Date": {
+       "caption": "Due date",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Days_Past_Due": {
+       "caption": "Days past due",
+       "format": "9999999",
+       "domain": "COUNT",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:COUNT"
+       }
+      },
+      "Total_Amount": {
+       "caption": "Total amount",
+       "format": "999,999,999.99",
+       "help": "An amount in dollars",
+       "domain": "MONEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:MONEY",
+        "help": "domain:MONEY"
+       }
+      },
+      "Amount_Paid": {
+       "caption": "Amount paid",
+       "format": "999,999,999.99",
+       "help": "An amount in dollars",
+       "domain": "MONEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:MONEY",
+        "help": "domain:MONEY"
+       }
+      },
+      "Balance": {
+       "caption": "Balance",
+       "format": "999,999,999.99",
+       "help": "An amount in dollars",
+       "domain": "MONEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:MONEY",
+        "help": "domain:MONEY"
+       }
+      },
+      "Status": {
+       "caption": "Status",
+       "prov": {
+        "caption": "stored"
+       }
+      }
+     }
+    },
+    {
+     "name": "CASCADE_v_Available_Stock",
+     "rows": 27,
+     "fields": [
+      [
+       "Item_ID",
+       "N",
+       20,
+       0
+      ],
+      [
+       "SKU",
+       "C",
+       14,
+       0
+      ],
+      [
+       "Description",
+       "C",
+       28,
+       0
+      ],
+      [
+       "Item_Type",
+       "C",
+       8,
+       0
+      ],
+      [
+       "Warehouse_Code",
+       "C",
+       4,
+       0
+      ],
+      [
+       "Warehouse_Name",
+       "C",
+       16,
+       0
+      ],
+      [
+       "Bin_Location",
+       "C",
+       4,
+       0
+      ],
+      [
+       "Qty_OnHand",
+       "N",
+       20,
+       6
+      ],
+      [
+       "Qty_Committed",
+       "N",
+       20,
+       6
+      ],
+      [
+       "Qty_OnOrder",
+       "N",
+       20,
+       6
+      ],
+      [
+       "Available",
+       "N",
+       20,
+       6
+      ],
+      [
+       "Reorder_Point",
+       "N",
+       20,
+       6
+      ],
+      [
+       "Reorder_Qty",
+       "N",
+       20,
+       6
+      ]
+     ],
+     "indexes": [],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64",
+     "display": {
+      "Item_ID": {
+       "caption": "Item ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "SKU": {
+       "caption": "SKU",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Description": {
+       "caption": "Description",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Item_Type": {
+       "caption": "Item type",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Warehouse_Code": {
+       "caption": "Warehouse code",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Warehouse_Name": {
+       "caption": "Warehouse name",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Bin_Location": {
+       "caption": "Bin location",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Qty_OnHand": {
+       "caption": "Qty on hand",
+       "format": "99,999,999.99",
+       "help": "A quantity in the item's unit of measure, or hours",
+       "domain": "QTY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:QTY",
+        "help": "domain:QTY"
+       }
+      },
+      "Qty_Committed": {
+       "caption": "Qty committed",
+       "format": "99,999,999.99",
+       "help": "A quantity in the item's unit of measure, or hours",
+       "domain": "QTY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:QTY",
+        "help": "domain:QTY"
+       }
+      },
+      "Qty_OnOrder": {
+       "caption": "Qty on order",
+       "format": "99,999,999.99",
+       "help": "A quantity in the item's unit of measure, or hours",
+       "domain": "QTY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:QTY",
+        "help": "domain:QTY"
+       }
+      },
+      "Available": {
+       "caption": "Available",
+       "format": "99,999,999.99",
+       "help": "A quantity in the item's unit of measure, or hours",
+       "domain": "QTY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:QTY",
+        "help": "domain:QTY"
+       }
+      },
+      "Reorder_Point": {
+       "caption": "Reorder point",
+       "format": "99,999,999.99",
+       "help": "A quantity in the item's unit of measure, or hours",
+       "domain": "QTY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:QTY",
+        "help": "domain:QTY"
+       }
+      },
+      "Reorder_Qty": {
+       "caption": "Reorder qty",
+       "format": "99,999,999.99",
+       "help": "A quantity in the item's unit of measure, or hours",
+       "domain": "QTY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:QTY",
+        "help": "domain:QTY"
+       }
+      }
+     }
+    },
+    {
+     "name": "CASCADE_v_BOM_Explosion",
+     "rows": 14,
+     "fields": [
+      [
+       "BOM_ID",
+       "N",
+       20,
+       0
+      ],
+      [
+       "Parent_SKU",
+       "C",
+       14,
+       0
+      ],
+      [
+       "Parent_Description",
+       "C",
+       28,
+       0
+      ],
+      [
+       "Revision",
+       "C",
+       1,
+       0
+      ],
+      [
+       "Sequence",
+       "N",
+       20,
+       0
+      ],
+      [
+       "Component_SKU",
+       "C",
+       14,
+       0
+      ],
+      [
+       "Component_Description",
+       "C",
+       24,
+       0
+      ],
+      [
+       "Qty_Per",
+       "N",
+       20,
+       6
+      ],
+      [
+       "UOM",
+       "C",
+       2,
+       0
+      ],
+      [
+       "Scrap_Pct",
+       "N",
+       20,
+       6
+      ]
+     ],
+     "indexes": [],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64",
+     "display": {
+      "BOM_ID": {
+       "caption": "BOM ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "Parent_SKU": {
+       "caption": "Parent SKU",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Parent_Description": {
+       "caption": "Parent description",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Revision": {
+       "caption": "Revision",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Sequence": {
+       "caption": "Sequence",
+       "format": "9999999",
+       "domain": "COUNT",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:COUNT"
+       }
+      },
+      "Component_SKU": {
+       "caption": "Component SKU",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Component_Description": {
+       "caption": "Component description",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Qty_Per": {
+       "caption": "Qty per",
+       "format": "99,999,999.99",
+       "help": "A quantity in the item's unit of measure, or hours",
+       "domain": "QTY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:QTY",
+        "help": "domain:QTY"
+       }
+      },
+      "UOM": {
+       "caption": "UOM",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Scrap_Pct": {
+       "caption": "Scrap %",
+       "format": "9,999.99",
+       "help": "A percentage",
+       "domain": "PCT",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:PCT",
+        "help": "domain:PCT"
+       }
+      }
+     }
+    },
+    {
+     "name": "CASCADE_v_Open_Sales_Orders",
+     "rows": 5,
+     "fields": [
+      [
+       "SO_ID",
+       "N",
+       20,
+       0
+      ],
+      [
+       "SO_Number",
+       "C",
+       9,
+       0
+      ],
+      [
+       "Order_Date",
+       "C",
+       10,
+       0
+      ],
+      [
+       "Required_Date",
+       "C",
+       10,
+       0
+      ],
+      [
+       "Status",
+       "C",
+       9,
+       0
+      ],
+      [
+       "Customer_Code",
+       "C",
+       13,
+       0
+      ],
+      [
+       "Customer_Name",
+       "C",
+       24,
+       0
+      ],
+      [
+       "Sales_Rep_Code",
+       "C",
+       4,
+       0
+      ],
+      [
+       "Sales_Rep",
+       "C",
+       11,
+       0
+      ],
+      [
+       "Total_Amount",
+       "N",
+       20,
+       6
+      ]
+     ],
+     "indexes": [],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64",
+     "display": {
+      "SO_ID": {
+       "caption": "SO ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "SO_Number": {
+       "caption": "SO number",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Order_Date": {
+       "caption": "Order date",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Required_Date": {
+       "caption": "Required date",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Status": {
+       "caption": "Status",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Customer_Code": {
+       "caption": "Customer code",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Customer_Name": {
+       "caption": "Customer",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Sales_Rep_Code": {
+       "caption": "Sales rep code",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Sales_Rep": {
+       "caption": "Sales rep",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Total_Amount": {
+       "caption": "Total amount",
+       "format": "999,999,999.99",
+       "help": "An amount in dollars",
+       "domain": "MONEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:MONEY",
+        "help": "domain:MONEY"
+       }
+      }
+     }
+    },
+    {
+     "name": "CASCADE_v_Reorder_Alert",
+     "rows": 14,
+     "fields": [
+      [
+       "Item_ID",
+       "N",
+       20,
+       0
+      ],
+      [
+       "SKU",
+       "C",
+       13,
+       0
+      ],
+      [
+       "Description",
+       "C",
+       28,
+       0
+      ],
+      [
+       "Item_Type",
+       "C",
+       8,
+       0
+      ],
+      [
+       "Warehouse_Code",
+       "C",
+       4,
+       0
+      ],
+      [
+       "Warehouse_Name",
+       "C",
+       16,
+       0
+      ],
+      [
+       "Bin_Location",
+       "C",
+       4,
+       0
+      ],
+      [
+       "Qty_OnHand",
+       "N",
+       20,
+       6
+      ],
+      [
+       "Qty_Committed",
+       "N",
+       20,
+       6
+      ],
+      [
+       "Qty_OnOrder",
+       "N",
+       20,
+       6
+      ],
+      [
+       "Available",
+       "N",
+       20,
+       6
+      ],
+      [
+       "Reorder_Point",
+       "N",
+       20,
+       6
+      ],
+      [
+       "Reorder_Qty",
+       "N",
+       20,
+       6
+      ]
+     ],
+     "indexes": [],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64",
+     "display": {
+      "Item_ID": {
+       "caption": "Item ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "SKU": {
+       "caption": "SKU",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Description": {
+       "caption": "Description",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Item_Type": {
+       "caption": "Item type",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Warehouse_Code": {
+       "caption": "Warehouse code",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Warehouse_Name": {
+       "caption": "Warehouse name",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Bin_Location": {
+       "caption": "Bin location",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Qty_OnHand": {
+       "caption": "Qty on hand",
+       "format": "99,999,999.99",
+       "help": "A quantity in the item's unit of measure, or hours",
+       "domain": "QTY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:QTY",
+        "help": "domain:QTY"
+       }
+      },
+      "Qty_Committed": {
+       "caption": "Qty committed",
+       "format": "99,999,999.99",
+       "help": "A quantity in the item's unit of measure, or hours",
+       "domain": "QTY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:QTY",
+        "help": "domain:QTY"
+       }
+      },
+      "Qty_OnOrder": {
+       "caption": "Qty on order",
+       "format": "99,999,999.99",
+       "help": "A quantity in the item's unit of measure, or hours",
+       "domain": "QTY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:QTY",
+        "help": "domain:QTY"
+       }
+      },
+      "Available": {
+       "caption": "Available",
+       "format": "99,999,999.99",
+       "help": "A quantity in the item's unit of measure, or hours",
+       "domain": "QTY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:QTY",
+        "help": "domain:QTY"
+       }
+      },
+      "Reorder_Point": {
+       "caption": "Reorder point",
+       "format": "99,999,999.99",
+       "help": "A quantity in the item's unit of measure, or hours",
+       "domain": "QTY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:QTY",
+        "help": "domain:QTY"
+       }
+      },
+      "Reorder_Qty": {
+       "caption": "Reorder qty",
+       "format": "99,999,999.99",
+       "help": "A quantity in the item's unit of measure, or hours",
+       "domain": "QTY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:QTY",
+        "help": "domain:QTY"
+       }
+      }
+     }
+    },
+    {
+     "name": "CASCADE_v_Three_Way_Match",
+     "rows": 6,
+     "fields": [
+      [
+       "PO_ID",
+       "N",
+       20,
+       0
+      ],
+      [
+       "PO_Number",
+       "C",
+       9,
+       0
+      ],
+      [
+       "Vendor_Code",
+       "C",
+       10,
+       0
+      ],
+      [
+       "Vendor_Name",
+       "C",
+       26,
+       0
+      ],
+      [
+       "PO_Total",
+       "N",
+       20,
+       6
+      ],
+      [
+       "Received_Value",
+       "N",
+       20,
+       6
+      ],
+      [
+       "Invoice_Total",
+       "N",
+       20,
+       6
+      ],
+      [
+       "Match_Status",
+       "C",
+       8,
+       0
+      ]
+     ],
+     "indexes": [],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64",
+     "display": {
+      "PO_ID": {
+       "caption": "PO ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "PO_Number": {
+       "caption": "PO number",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Vendor_Code": {
+       "caption": "Vendor code",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Vendor_Name": {
+       "caption": "Vendor",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "PO_Total": {
+       "caption": "PO total",
+       "format": "999,999,999.99",
+       "help": "An amount in dollars",
+       "domain": "MONEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:MONEY",
+        "help": "domain:MONEY"
+       }
+      },
+      "Received_Value": {
+       "caption": "Received value",
+       "format": "999,999,999.99",
+       "help": "An amount in dollars",
+       "domain": "MONEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:MONEY",
+        "help": "domain:MONEY"
+       }
+      },
+      "Invoice_Total": {
+       "caption": "Invoice total",
+       "format": "999,999,999.99",
+       "help": "An amount in dollars",
+       "domain": "MONEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:MONEY",
+        "help": "domain:MONEY"
+       }
+      },
+      "Match_Status": {
+       "caption": "Match status",
+       "prov": {
+        "caption": "stored"
+       }
+      }
+     }
+    },
+    {
+     "name": "CASCADE_v_Trial_Balance",
+     "rows": 12,
+     "fields": [
+      [
+       "Account_Code",
+       "C",
+       4,
+       0
+      ],
+      [
+       "Account_Name",
+       "C",
+       22,
+       0
+      ],
+      [
+       "Account_Type",
+       "C",
+       9,
+       0
+      ],
+      [
+       "Normal_Balance",
+       "C",
+       6,
+       0
+      ],
+      [
+       "Total_Debit",
+       "N",
+       20,
+       6
+      ],
+      [
+       "Total_Credit",
+       "N",
+       20,
+       6
+      ],
+      [
+       "Net",
+       "N",
+       20,
+       6
+      ]
+     ],
+     "indexes": [],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64",
+     "display": {
+      "Account_Code": {
+       "caption": "Account code",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Account_Name": {
+       "caption": "Account name",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Account_Type": {
+       "caption": "Account type",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Normal_Balance": {
+       "caption": "Normal balance",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Total_Debit": {
+       "caption": "Total debit",
+       "format": "999,999,999.99",
+       "help": "An amount in dollars",
+       "domain": "MONEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:MONEY",
+        "help": "domain:MONEY"
+       }
+      },
+      "Total_Credit": {
+       "caption": "Total credit",
+       "format": "999,999,999.99",
+       "help": "An amount in dollars",
+       "domain": "MONEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:MONEY",
+        "help": "domain:MONEY"
+       }
+      },
+      "Net": {
+       "caption": "Net",
+       "format": "999,999,999.99",
+       "help": "An amount in dollars",
+       "domain": "MONEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:MONEY",
+        "help": "domain:MONEY"
+       }
+      }
+     }
+    },
+    {
+     "name": "CASCADE_v_Work_Order_Status",
+     "rows": 6,
+     "fields": [
+      [
+       "WO_ID",
+       "N",
+       20,
+       0
+      ],
+      [
+       "WO_Number",
+       "C",
+       9,
+       0
+      ],
+      [
+       "SKU",
+       "C",
+       7,
+       0
+      ],
+      [
+       "Description",
+       "C",
+       28,
+       0
+      ],
+      [
+       "Qty_Ordered",
+       "N",
+       20,
+       6
+      ],
+      [
+       "Qty_Completed",
+       "N",
+       20,
+       6
+      ],
+      [
+       "Qty_Scrapped",
+       "N",
+       20,
+       6
+      ],
+      [
+       "Status",
+       "C",
+       11,
+       0
+      ],
+      [
+       "Start_Date",
+       "C",
+       10,
+       0
+      ],
+      [
+       "Due_Date",
+       "C",
+       10,
+       0
+      ],
+      [
+       "SO_Number",
+       "C",
+       9,
+       0
+      ]
+     ],
+     "indexes": [],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64",
+     "display": {
+      "WO_ID": {
+       "caption": "WO ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "WO_Number": {
+       "caption": "WO number",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "SKU": {
+       "caption": "SKU",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Description": {
+       "caption": "Description",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Qty_Ordered": {
+       "caption": "Qty ordered",
+       "format": "99,999,999.99",
+       "help": "A quantity in the item's unit of measure, or hours",
+       "domain": "QTY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:QTY",
+        "help": "domain:QTY"
+       }
+      },
+      "Qty_Completed": {
+       "caption": "Qty completed",
+       "format": "99,999,999.99",
+       "help": "A quantity in the item's unit of measure, or hours",
+       "domain": "QTY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:QTY",
+        "help": "domain:QTY"
+       }
+      },
+      "Qty_Scrapped": {
+       "caption": "Qty scrapped",
+       "format": "99,999,999.99",
+       "help": "A quantity in the item's unit of measure, or hours",
+       "domain": "QTY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:QTY",
+        "help": "domain:QTY"
+       }
+      },
+      "Status": {
+       "caption": "Status",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Start_Date": {
+       "caption": "Start date",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Due_Date": {
+       "caption": "Due date",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "SO_Number": {
+       "caption": "SO number",
+       "prov": {
+        "caption": "stored"
+       }
+      }
+     }
+    },
+    {
+     "name": "CASCADE_Vendor_Items",
+     "rows": 12,
+     "fields": [
+      [
+       "Vendor_Item_ID",
+       "N",
+       20,
+       0
+      ],
+      [
+       "Vendor_ID",
+       "N",
+       20,
+       0
+      ],
+      [
+       "Item_ID",
+       "N",
+       20,
+       0
+      ],
+      [
+       "Vendor_Part_No",
+       "C",
+       14,
+       0
+      ],
+      [
+       "Unit_Price",
+       "N",
+       20,
+       6
+      ],
+      [
+       "Lead_Days",
+       "N",
+       20,
+       0
+      ],
+      [
+       "Min_Order_Qty",
+       "N",
+       20,
+       6
+      ],
+      [
+       "Is_Preferred",
+       "N",
+       20,
+       0
+      ]
+     ],
+     "indexes": [
+      {
+       "name": "VENDOR_ITE",
+       "on": "Vendor_Item_ID",
+       "unique": false,
+       "container": "INDEXES/CASCADE_VENDOR_ITEMS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "VENDOR_ID",
+       "on": "Vendor_ID",
+       "unique": false,
+       "container": "INDEXES/CASCADE_VENDOR_ITEMS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "ITEM_ID",
+       "on": "Item_ID",
+       "unique": false,
+       "container": "INDEXES/CASCADE_VENDOR_ITEMS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      }
+     ],
+     "relations": [
+      {
+       "parent": "Items",
+       "child": "Vendor_Items",
+       "on": [
+        {
+         "child": "Item_ID",
+         "parent": "Item_ID"
+        }
+       ]
+      },
+      {
+       "parent": "Vendors",
+       "child": "Vendor_Items",
+       "on": [
+        {
+         "child": "Vendor_ID",
+         "parent": "Vendor_ID"
+        }
+       ]
+      }
+     ],
+     "detail_source": "engine",
+     "flavor": "x64",
+     "primary_key": [
+      "Vendor_Item_ID"
+     ],
+     "display": {
+      "Vendor_Item_ID": {
+       "caption": "Vendor item ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "Vendor_ID": {
+       "caption": "Vendor ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "Item_ID": {
+       "caption": "Item ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "Vendor_Part_No": {
+       "caption": "Vendor part no.",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Unit_Price": {
+       "caption": "Unit price",
+       "format": "999,999,999.99",
+       "help": "An amount in dollars",
+       "domain": "MONEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:MONEY",
+        "help": "domain:MONEY"
+       }
+      },
+      "Lead_Days": {
+       "caption": "Lead time (days)",
+       "format": "9999999",
+       "domain": "COUNT",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:COUNT"
+       }
+      },
+      "Min_Order_Qty": {
+       "caption": "Min order qty",
+       "format": "99,999,999.99",
+       "help": "A quantity in the item's unit of measure, or hours",
+       "domain": "QTY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:QTY",
+        "help": "domain:QTY"
+       }
+      },
+      "Is_Preferred": {
+       "caption": "Preferred",
+       "format": "9",
+       "help": "1 = yes, 0 = no",
+       "domain": "FLAG",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:FLAG",
+        "help": "domain:FLAG"
+       }
+      }
+     }
+    },
+    {
+     "name": "CASCADE_Vendors",
+     "rows": 6,
+     "fields": [
+      [
+       "Vendor_ID",
+       "N",
+       20,
+       0
+      ],
+      [
+       "Vendor_Code",
+       "C",
+       10,
+       0
+      ],
+      [
+       "Vendor_Name",
+       "C",
+       26,
+       0
+      ],
+      [
+       "Contact_Name",
+       "C",
+       10,
+       0
+      ],
+      [
+       "Phone",
+       "C",
+       12,
+       0
+      ],
+      [
+       "Email",
+       "C",
+       25,
+       0
+      ],
+      [
+       "Address",
+       "C",
+       14,
+       0
+      ],
+      [
+       "City",
+       "C",
+       11,
+       0
+      ],
+      [
+       "State",
+       "C",
+       2,
+       0
+      ],
+      [
+       "Zip",
+       "C",
+       5,
+       0
+      ],
+      [
+       "Payment_Terms",
+       "C",
+       5,
+       0
+      ],
+      [
+       "Rating",
+       "C",
+       1,
+       0
+      ],
+      [
+       "Active",
+       "N",
+       20,
+       0
+      ]
+     ],
+     "indexes": [
+      {
+       "name": "VENDOR_ID",
+       "on": "Vendor_ID",
+       "unique": false,
+       "container": "INDEXES/CASCADE_VENDORS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "VENDOR_COD",
+       "on": "Vendor_Code",
+       "unique": false,
+       "container": "INDEXES/CASCADE_VENDORS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64",
+     "primary_key": [
+      "Vendor_ID"
+     ],
+     "display": {
+      "Vendor_ID": {
+       "caption": "Vendor ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "Vendor_Code": {
+       "caption": "Vendor code",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Vendor_Name": {
+       "caption": "Vendor",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Contact_Name": {
+       "caption": "Contact name",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Phone": {
+       "caption": "Phone",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Email": {
+       "caption": "Email",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Address": {
+       "caption": "Address",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "City": {
+       "caption": "City",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "State": {
+       "caption": "State",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Zip": {
+       "caption": "Zip",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Payment_Terms": {
+       "caption": "Payment terms",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Rating": {
+       "caption": "Rating",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Active": {
+       "caption": "Active",
+       "format": "9",
+       "help": "1 = yes, 0 = no",
+       "domain": "FLAG",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:FLAG",
+        "help": "domain:FLAG"
+       }
+      }
+     }
+    },
+    {
+     "name": "CASCADE_Warehouses",
+     "rows": 3,
+     "fields": [
+      [
+       "Warehouse_ID",
+       "N",
+       20,
+       0
+      ],
+      [
+       "Warehouse_Code",
+       "C",
+       4,
+       0
+      ],
+      [
+       "Warehouse_Name",
+       "C",
+       16,
+       0
+      ],
+      [
+       "Location",
+       "C",
+       14,
+       0
+      ],
+      [
+       "Manager_ID",
+       "N",
+       20,
+       0
+      ]
+     ],
+     "indexes": [
+      {
+       "name": "WAREHOUSE_",
+       "on": "Warehouse_ID",
+       "unique": false,
+       "container": "INDEXES/CASCADE_WAREHOUSES.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "WAREHOUS~1",
+       "on": "Warehouse_Code",
+       "unique": false,
+       "container": "INDEXES/CASCADE_WAREHOUSES.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "MANAGER_ID",
+       "on": "Manager_ID",
+       "unique": false,
+       "container": "INDEXES/CASCADE_WAREHOUSES.cdx",
+       "format": "CDX",
+       "lmdb": true
+      }
+     ],
+     "relations": [
+      {
+       "parent": "Employees",
+       "child": "Warehouses",
+       "on": [
+        {
+         "child": "Manager_ID",
+         "parent": "Employee_ID"
+        }
+       ]
+      }
+     ],
+     "detail_source": "engine",
+     "flavor": "x64",
+     "primary_key": [
+      "Warehouse_ID"
+     ],
+     "display": {
+      "Warehouse_ID": {
+       "caption": "Warehouse ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "Warehouse_Code": {
+       "caption": "Warehouse code",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Warehouse_Name": {
+       "caption": "Warehouse name",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Location": {
+       "caption": "Location",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Manager_ID": {
+       "caption": "Manager ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      }
+     }
+    },
+    {
+     "name": "CASCADE_WO_Materials",
+     "rows": 14,
+     "fields": [
+      [
+       "WO_Material_ID",
+       "N",
+       20,
+       0
+      ],
+      [
+       "WO_ID",
+       "N",
+       20,
+       0
+      ],
+      [
+       "Item_ID",
+       "N",
+       20,
+       0
+      ],
+      [
+       "Qty_Required",
+       "N",
+       20,
+       6
+      ],
+      [
+       "Qty_Issued",
+       "N",
+       20,
+       6
+      ],
+      [
+       "Warehouse_ID",
+       "N",
+       20,
+       0
+      ]
+     ],
+     "indexes": [
+      {
+       "name": "WO_MATERIA",
+       "on": "WO_Material_ID",
+       "unique": false,
+       "container": "INDEXES/CASCADE_WO_MATERIALS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "WAREHOUSE_",
+       "on": "Warehouse_ID",
+       "unique": false,
+       "container": "INDEXES/CASCADE_WO_MATERIALS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "ITEM_ID",
+       "on": "Item_ID",
+       "unique": false,
+       "container": "INDEXES/CASCADE_WO_MATERIALS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "WO_ID",
+       "on": "WO_ID",
+       "unique": false,
+       "container": "INDEXES/CASCADE_WO_MATERIALS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      }
+     ],
+     "relations": [
+      {
+       "parent": "Warehouses",
+       "child": "WO_Materials",
+       "on": [
+        {
+         "child": "Warehouse_ID",
+         "parent": "Warehouse_ID"
+        }
+       ]
+      },
+      {
+       "parent": "Items",
+       "child": "WO_Materials",
+       "on": [
+        {
+         "child": "Item_ID",
+         "parent": "Item_ID"
+        }
+       ]
+      },
+      {
+       "parent": "Work_Orders",
+       "child": "WO_Materials",
+       "on": [
+        {
+         "child": "WO_ID",
+         "parent": "WO_ID"
+        }
+       ]
+      }
+     ],
+     "detail_source": "engine",
+     "flavor": "x64",
+     "primary_key": [
+      "WO_Material_ID"
+     ],
+     "display": {
+      "WO_Material_ID": {
+       "caption": "WO material ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "WO_ID": {
+       "caption": "WO ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "Item_ID": {
+       "caption": "Item ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "Qty_Required": {
+       "caption": "Qty required",
+       "format": "99,999,999.99",
+       "help": "A quantity in the item's unit of measure, or hours",
+       "domain": "QTY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:QTY",
+        "help": "domain:QTY"
+       }
+      },
+      "Qty_Issued": {
+       "caption": "Qty issued",
+       "format": "99,999,999.99",
+       "help": "A quantity in the item's unit of measure, or hours",
+       "domain": "QTY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:QTY",
+        "help": "domain:QTY"
+       }
+      },
+      "Warehouse_ID": {
+       "caption": "Warehouse ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      }
+     }
+    },
+    {
+     "name": "CASCADE_WO_Operations",
+     "rows": 12,
+     "fields": [
+      [
+       "WO_Op_ID",
+       "N",
+       20,
+       0
+      ],
+      [
+       "WO_ID",
+       "N",
+       20,
+       0
+      ],
+      [
+       "Routing_ID",
+       "N",
+       20,
+       0
+      ],
+      [
+       "Step_Number",
+       "N",
+       20,
+       0
+      ],
+      [
+       "Center_ID",
+       "N",
+       20,
+       0
+      ],
+      [
+       "Status",
+       "C",
+       11,
+       0
+      ],
+      [
+       "Actual_Hours",
+       "N",
+       20,
+       6
+      ],
+      [
+       "Qty_Good",
+       "N",
+       20,
+       0
+      ],
+      [
+       "Qty_Scrap",
+       "N",
+       20,
+       0
+      ]
+     ],
+     "indexes": [
+      {
+       "name": "WO_OP_ID",
+       "on": "WO_Op_ID",
+       "unique": false,
+       "container": "INDEXES/CASCADE_WO_OPERATIONS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "CENTER_ID",
+       "on": "Center_ID",
+       "unique": false,
+       "container": "INDEXES/CASCADE_WO_OPERATIONS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "ROUTING_ID",
+       "on": "Routing_ID",
+       "unique": false,
+       "container": "INDEXES/CASCADE_WO_OPERATIONS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "WO_ID",
+       "on": "WO_ID",
+       "unique": false,
+       "container": "INDEXES/CASCADE_WO_OPERATIONS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      }
+     ],
+     "relations": [
+      {
+       "parent": "Work_Centers",
+       "child": "WO_Operations",
+       "on": [
+        {
+         "child": "Center_ID",
+         "parent": "Center_ID"
+        }
+       ]
+      },
+      {
+       "parent": "Routings",
+       "child": "WO_Operations",
+       "on": [
+        {
+         "child": "Routing_ID",
+         "parent": "Routing_ID"
+        }
+       ]
+      },
+      {
+       "parent": "Work_Orders",
+       "child": "WO_Operations",
+       "on": [
+        {
+         "child": "WO_ID",
+         "parent": "WO_ID"
+        }
+       ]
+      }
+     ],
+     "detail_source": "engine",
+     "flavor": "x64",
+     "primary_key": [
+      "WO_Op_ID"
+     ],
+     "display": {
+      "WO_Op_ID": {
+       "caption": "WO op ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "WO_ID": {
+       "caption": "WO ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "Routing_ID": {
+       "caption": "Routing ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "Step_Number": {
+       "caption": "Step",
+       "format": "9999999",
+       "domain": "COUNT",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:COUNT"
+       }
+      },
+      "Center_ID": {
+       "caption": "Center ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "Status": {
+       "caption": "Status",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Actual_Hours": {
+       "caption": "Actual hours",
+       "format": "99,999,999.99",
+       "help": "A quantity in the item's unit of measure, or hours",
+       "domain": "QTY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:QTY",
+        "help": "domain:QTY"
+       }
+      },
+      "Qty_Good": {
+       "caption": "Qty good",
+       "format": "9999999",
+       "domain": "COUNT",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:COUNT"
+       }
+      },
+      "Qty_Scrap": {
+       "caption": "Qty scrap",
+       "format": "9999999",
+       "domain": "COUNT",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:COUNT"
+       }
+      }
+     }
+    },
+    {
+     "name": "CASCADE_Work_Centers",
+     "rows": 5,
+     "fields": [
+      [
+       "Center_ID",
+       "N",
+       20,
+       0
+      ],
+      [
+       "Center_Code",
+       "C",
+       4,
+       0
+      ],
+      [
+       "Center_Name",
+       "C",
+       16,
+       0
+      ],
+      [
+       "Department",
+       "C",
+       3,
+       0
+      ],
+      [
+       "Capacity_Hours_Day",
+       "N",
+       20,
+       6
+      ],
+      [
+       "Hourly_Rate",
+       "N",
+       20,
+       6
+      ],
+      [
+       "Status",
+       "C",
+       6,
+       0
+      ]
+     ],
+     "indexes": [
+      {
+       "name": "CENTER_ID",
+       "on": "Center_ID",
+       "unique": false,
+       "container": "INDEXES/CASCADE_WORK_CENTERS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "CENTER_COD",
+       "on": "Center_Code",
+       "unique": false,
+       "container": "INDEXES/CASCADE_WORK_CENTERS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64",
+     "primary_key": [
+      "Center_ID"
+     ],
+     "display": {
+      "Center_ID": {
+       "caption": "Center ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "Center_Code": {
+       "caption": "Center code",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Center_Name": {
+       "caption": "Center name",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Department": {
+       "caption": "Department",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Capacity_Hours_Day": {
+       "caption": "Capacity (hours/day)",
+       "format": "99,999,999.99",
+       "help": "A quantity in the item's unit of measure, or hours",
+       "domain": "QTY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:QTY",
+        "help": "domain:QTY"
+       }
+      },
+      "Hourly_Rate": {
+       "caption": "Hourly rate",
+       "format": "999,999,999.99",
+       "help": "An amount in dollars",
+       "domain": "MONEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:MONEY",
+        "help": "domain:MONEY"
+       }
+      },
+      "Status": {
+       "caption": "Status",
+       "prov": {
+        "caption": "stored"
+       }
+      }
+     }
+    },
+    {
+     "name": "CASCADE_Work_Orders",
+     "rows": 6,
+     "fields": [
+      [
+       "WO_ID",
+       "N",
+       20,
+       0
+      ],
+      [
+       "WO_Number",
+       "C",
+       9,
+       0
+      ],
+      [
+       "Item_ID",
+       "N",
+       20,
+       0
+      ],
+      [
+       "BOM_ID",
+       "N",
+       20,
+       0
+      ],
+      [
+       "Qty_Ordered",
+       "N",
+       20,
+       6
+      ],
+      [
+       "Qty_Completed",
+       "N",
+       20,
+       6
+      ],
+      [
+       "Qty_Scrapped",
+       "N",
+       20,
+       6
+      ],
+      [
+       "Status",
+       "C",
+       11,
+       0
+      ],
+      [
+       "Priority",
+       "N",
+       20,
+       0
+      ],
+      [
+       "Start_Date",
+       "C",
+       10,
+       0
+      ],
+      [
+       "Due_Date",
+       "C",
+       10,
+       0
+      ],
+      [
+       "Completion_Date",
+       "C",
+       10,
+       0
+      ],
+      [
+       "SO_ID",
+       "N",
+       20,
+       0
+      ],
+      [
+       "Notes",
+       "C",
+       31,
+       0
+      ]
+     ],
+     "indexes": [
+      {
+       "name": "WO_ID",
+       "on": "WO_ID",
+       "unique": false,
+       "container": "INDEXES/CASCADE_WORK_ORDERS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "WO_NUMBER",
+       "on": "WO_Number",
+       "unique": false,
+       "container": "INDEXES/CASCADE_WORK_ORDERS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "SO_ID",
+       "on": "SO_ID",
+       "unique": false,
+       "container": "INDEXES/CASCADE_WORK_ORDERS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "BOM_ID",
+       "on": "BOM_ID",
+       "unique": false,
+       "container": "INDEXES/CASCADE_WORK_ORDERS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "ITEM_ID",
+       "on": "Item_ID",
+       "unique": false,
+       "container": "INDEXES/CASCADE_WORK_ORDERS.cdx",
+       "format": "CDX",
+       "lmdb": true
+      }
+     ],
+     "relations": [
+      {
+       "parent": "Sales_Orders",
+       "child": "Work_Orders",
+       "on": [
+        {
+         "child": "SO_ID",
+         "parent": "SO_ID"
+        }
+       ]
+      },
+      {
+       "parent": "BOM_Headers",
+       "child": "Work_Orders",
+       "on": [
+        {
+         "child": "BOM_ID",
+         "parent": "BOM_ID"
+        }
+       ]
+      },
+      {
+       "parent": "Items",
+       "child": "Work_Orders",
+       "on": [
+        {
+         "child": "Item_ID",
+         "parent": "Item_ID"
+        }
+       ]
+      }
+     ],
+     "detail_source": "engine",
+     "flavor": "x64",
+     "primary_key": [
+      "WO_ID"
+     ],
+     "display": {
+      "WO_ID": {
+       "caption": "WO ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "WO_Number": {
+       "caption": "WO number",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Item_ID": {
+       "caption": "Item ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "BOM_ID": {
+       "caption": "BOM ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "Qty_Ordered": {
+       "caption": "Qty ordered",
+       "format": "99,999,999.99",
+       "help": "A quantity in the item's unit of measure, or hours",
+       "domain": "QTY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:QTY",
+        "help": "domain:QTY"
+       }
+      },
+      "Qty_Completed": {
+       "caption": "Qty completed",
+       "format": "99,999,999.99",
+       "help": "A quantity in the item's unit of measure, or hours",
+       "domain": "QTY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:QTY",
+        "help": "domain:QTY"
+       }
+      },
+      "Qty_Scrapped": {
+       "caption": "Qty scrapped",
+       "format": "99,999,999.99",
+       "help": "A quantity in the item's unit of measure, or hours",
+       "domain": "QTY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:QTY",
+        "help": "domain:QTY"
+       }
+      },
+      "Status": {
+       "caption": "Status",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Priority": {
+       "caption": "Priority",
+       "format": "9999999",
+       "domain": "COUNT",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:COUNT"
+       }
+      },
+      "Start_Date": {
+       "caption": "Start date",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Due_Date": {
+       "caption": "Due date",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "Completion_Date": {
+       "caption": "Completion date",
+       "prov": {
+        "caption": "stored"
+       }
+      },
+      "SO_ID": {
+       "caption": "SO ID",
+       "format": "99999999",
+       "help": "A record number",
+       "domain": "KEY",
+       "prov": {
+        "caption": "stored",
+        "format": "domain:KEY",
+        "help": "domain:KEY"
+       }
+      },
+      "Notes": {
+       "caption": "Notes",
+       "prov": {
+        "caption": "stored"
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "schema.chinook.x64",
+   "kind": "schema",
+   "category": "sample",
+   "name": "Chinook (x64 copy)",
+   "purpose": "the x64base conversion of Chinook, checked against the original SQLite database",
+   "licence": "MIT",
+   "credit": "Chinook Database, Copyright (c) 2008-2024 Luis Rocha (lerocha/chinook-database).",
+   "lives": "dottalkpp/data/systems/chinook/dbf",
+   "engines": [
+    "x64 + CDX + LMDB"
+   ],
+   "links": [],
+   "copy_of": "schema.chinook",
+   "measured": {
+    "tables": 11,
+    "rows": 15607,
+    "rows_note": "DBF header counts, deleted records included"
+   },
+   "measured_from": {
+    "dbf_dir": "systems/chinook/dbf"
+   },
+   "tables": [
+    {
+     "name": "Album",
+     "rows": 347,
+     "fields": [
+      [
+       "AlbumId",
+       "I",
+       4,
+       0
+      ],
+      [
+       "Title",
+       "C",
+       160,
+       0
+      ],
+      [
+       "ArtistId",
+       "I",
+       4,
+       0
+      ]
+     ],
+     "indexes": [
+      {
+       "name": "ALBUMID",
+       "on": "AlbumId",
+       "unique": false,
+       "container": "INDEXES/ALBUM.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "ARTISTID",
+       "on": "ArtistId",
+       "unique": false,
+       "container": "INDEXES/ALBUM.cdx",
+       "format": "CDX",
+       "lmdb": true
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
+    },
+    {
+     "name": "Artist",
+     "rows": 275,
+     "fields": [
+      [
+       "ArtistId",
+       "I",
+       4,
+       0
+      ],
+      [
+       "Name",
+       "C",
+       120,
+       0
+      ]
+     ],
+     "indexes": [
+      {
+       "name": "ARTISTID",
+       "on": "ArtistId",
+       "unique": false,
+       "container": "INDEXES/ARTIST.cdx",
+       "format": "CDX",
+       "lmdb": true
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
+    },
+    {
+     "name": "Customer",
+     "rows": 59,
+     "fields": [
+      [
+       "CustomerId",
+       "I",
+       4,
+       0
+      ],
+      [
+       "FirstName",
+       "C",
+       40,
+       0
+      ],
+      [
+       "LastName",
+       "C",
+       20,
+       0
+      ],
+      [
+       "Company",
+       "C",
+       80,
+       0
+      ],
+      [
+       "Address",
+       "C",
+       70,
+       0
+      ],
+      [
+       "City",
+       "C",
+       40,
+       0
+      ],
+      [
+       "State",
+       "C",
+       40,
+       0
+      ],
+      [
+       "Country",
+       "C",
+       40,
+       0
+      ],
+      [
+       "PostalCode",
+       "C",
+       10,
+       0
+      ],
+      [
+       "Phone",
+       "C",
+       24,
+       0
+      ],
+      [
+       "Fax",
+       "C",
+       24,
+       0
+      ],
+      [
+       "Email",
+       "C",
+       60,
+       0
+      ],
+      [
+       "SupportRepId",
+       "I",
+       4,
+       0
+      ]
+     ],
+     "indexes": [
+      {
+       "name": "CUSTOMERID",
+       "on": "CustomerId",
+       "unique": false,
+       "container": "INDEXES/CUSTOMER.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "SUPPORTREPID",
+       "on": "SupportRepId",
+       "unique": false,
+       "container": "INDEXES/CUSTOMER.cdx",
+       "format": "CDX",
+       "lmdb": true
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
+    },
+    {
+     "name": "Employee",
+     "rows": 8,
+     "fields": [
+      [
+       "EmployeeId",
+       "I",
+       4,
+       0
+      ],
+      [
+       "LastName",
+       "C",
+       20,
+       0
+      ],
+      [
+       "FirstName",
+       "C",
+       20,
+       0
+      ],
+      [
+       "Title",
+       "C",
+       30,
+       0
+      ],
+      [
+       "ReportsTo",
+       "I",
+       4,
+       0
+      ],
+      [
+       "BirthDate",
+       "T",
+       8,
+       0
+      ],
+      [
+       "HireDate",
+       "T",
+       8,
+       0
+      ],
+      [
+       "Address",
+       "C",
+       70,
+       0
+      ],
+      [
+       "City",
+       "C",
+       40,
+       0
+      ],
+      [
+       "State",
+       "C",
+       40,
+       0
+      ],
+      [
+       "Country",
+       "C",
+       40,
+       0
+      ],
+      [
+       "PostalCode",
+       "C",
+       10,
+       0
+      ],
+      [
+       "Phone",
+       "C",
+       24,
+       0
+      ],
+      [
+       "Fax",
+       "C",
+       24,
+       0
+      ],
+      [
+       "Email",
+       "C",
+       60,
+       0
+      ]
+     ],
+     "indexes": [
+      {
+       "name": "EMPLOYEEID",
+       "on": "EmployeeId",
+       "unique": false,
+       "container": "INDEXES/EMPLOYEE.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "REPORTSTO",
+       "on": "ReportsTo",
+       "unique": false,
+       "container": "INDEXES/EMPLOYEE.cdx",
+       "format": "CDX",
+       "lmdb": true
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
+    },
+    {
+     "name": "Genre",
+     "rows": 25,
+     "fields": [
+      [
+       "GenreId",
+       "I",
+       4,
+       0
+      ],
+      [
+       "Name",
+       "C",
+       120,
+       0
+      ]
+     ],
+     "indexes": [
+      {
+       "name": "GENREID",
+       "on": "GenreId",
+       "unique": false,
+       "container": "INDEXES/GENRE.cdx",
+       "format": "CDX",
+       "lmdb": true
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
+    },
+    {
+     "name": "Invoice",
+     "rows": 412,
+     "fields": [
+      [
+       "InvoiceId",
+       "I",
+       4,
+       0
+      ],
+      [
+       "CustomerId",
+       "I",
+       4,
+       0
+      ],
+      [
+       "InvoiceDate",
+       "T",
+       8,
+       0
+      ],
+      [
+       "BillingAddress",
+       "C",
+       70,
+       0
+      ],
+      [
+       "BillingCity",
+       "C",
+       40,
+       0
+      ],
+      [
+       "BillingState",
+       "C",
+       40,
+       0
+      ],
+      [
+       "BillingCountry",
+       "C",
+       40,
+       0
+      ],
+      [
+       "BillingPostalCode",
+       "C",
+       10,
+       0
+      ],
+      [
+       "Total",
+       "N",
+       12,
+       2
+      ]
+     ],
+     "indexes": [
+      {
+       "name": "INVOICEID",
+       "on": "InvoiceId",
+       "unique": false,
+       "container": "INDEXES/INVOICE.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "CUSTOMERID",
+       "on": "CustomerId",
+       "unique": false,
+       "container": "INDEXES/INVOICE.cdx",
+       "format": "CDX",
+       "lmdb": true
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
+    },
+    {
+     "name": "InvoiceLine",
+     "rows": 2240,
+     "fields": [
+      [
+       "InvoiceLineId",
+       "I",
+       4,
+       0
+      ],
+      [
+       "InvoiceId",
+       "I",
+       4,
+       0
+      ],
+      [
+       "TrackId",
+       "I",
+       4,
+       0
+      ],
+      [
+       "UnitPrice",
+       "N",
+       12,
+       2
+      ],
+      [
+       "Quantity",
+       "I",
+       4,
+       0
+      ]
+     ],
+     "indexes": [
+      {
+       "name": "INVOICELINEID",
+       "on": "InvoiceLineId",
+       "unique": false,
+       "container": "INDEXES/INVOICELINE.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "TRACKID",
+       "on": "TrackId",
+       "unique": false,
+       "container": "INDEXES/INVOICELINE.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "INVOICEID",
+       "on": "InvoiceId",
+       "unique": false,
+       "container": "INDEXES/INVOICELINE.cdx",
+       "format": "CDX",
+       "lmdb": true
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
+    },
+    {
+     "name": "MediaType",
+     "rows": 5,
+     "fields": [
+      [
+       "MediaTypeId",
+       "I",
+       4,
+       0
+      ],
+      [
+       "Name",
+       "C",
+       120,
+       0
+      ]
+     ],
+     "indexes": [
+      {
+       "name": "MEDIATYPEID",
+       "on": "MediaTypeId",
+       "unique": false,
+       "container": "INDEXES/MEDIATYPE.cdx",
+       "format": "CDX",
+       "lmdb": true
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
+    },
+    {
+     "name": "Playlist",
+     "rows": 18,
+     "fields": [
+      [
+       "PlaylistId",
+       "I",
+       4,
+       0
+      ],
+      [
+       "Name",
+       "C",
+       120,
+       0
+      ]
+     ],
+     "indexes": [
+      {
+       "name": "PLAYLISTID",
+       "on": "PlaylistId",
+       "unique": false,
+       "container": "INDEXES/PLAYLIST.cdx",
+       "format": "CDX",
+       "lmdb": true
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
+    },
+    {
+     "name": "PlaylistTrack",
+     "rows": 8715,
+     "fields": [
+      [
+       "PlaylistId",
+       "I",
+       4,
+       0
+      ],
+      [
+       "TrackId",
+       "I",
+       4,
+       0
+      ]
+     ],
+     "indexes": [
+      {
+       "name": "PLAYLISTID",
+       "on": "PlaylistId",
+       "unique": false,
+       "container": "INDEXES/PLAYLISTTRACK.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "TRACKID",
+       "on": "TrackId",
+       "unique": false,
+       "container": "INDEXES/PLAYLISTTRACK.cdx",
+       "format": "CDX",
+       "lmdb": true
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
+    },
+    {
+     "name": "Track",
+     "rows": 3503,
+     "fields": [
+      [
+       "TrackId",
+       "I",
+       4,
+       0
+      ],
+      [
+       "Name",
+       "C",
+       200,
+       0
+      ],
+      [
+       "AlbumId",
+       "I",
+       4,
+       0
+      ],
+      [
+       "MediaTypeId",
+       "I",
+       4,
+       0
+      ],
+      [
+       "GenreId",
+       "I",
+       4,
+       0
+      ],
+      [
+       "Composer",
+       "C",
+       220,
+       0
+      ],
+      [
+       "Milliseconds",
+       "I",
+       4,
+       0
+      ],
+      [
+       "Bytes",
+       "I",
+       4,
+       0
+      ],
+      [
+       "UnitPrice",
+       "N",
+       12,
+       2
+      ]
+     ],
+     "indexes": [
+      {
+       "name": "TRACKID",
+       "on": "TrackId",
+       "unique": false,
+       "container": "INDEXES/TRACK.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "MEDIATYPEID",
+       "on": "MediaTypeId",
+       "unique": false,
+       "container": "INDEXES/TRACK.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "GENREID",
+       "on": "GenreId",
+       "unique": false,
+       "container": "INDEXES/TRACK.cdx",
+       "format": "CDX",
+       "lmdb": true
+      },
+      {
+       "name": "ALBUMID",
+       "on": "AlbumId",
+       "unique": false,
+       "container": "INDEXES/TRACK.cdx",
+       "format": "CDX",
+       "lmdb": true
+      }
+     ],
+     "relations": [],
+     "detail_source": "engine",
+     "flavor": "x64"
     }
    ]
   },
@@ -26407,6 +35226,9 @@
       }
      ],
      "relations": [],
+     "primary_key": [
+      "version_id"
+     ],
      "rows": 1
     },
     {
@@ -26543,6 +35365,9 @@
        ]
       }
      ],
+     "primary_key": [
+      "book_id"
+     ],
      "rows": 66
     },
     {
@@ -26616,6 +35441,9 @@
         ]
        ]
       }
+     ],
+     "primary_key": [
+      "chapter_id"
      ],
      "rows": 1189
     },
@@ -26701,6 +35529,9 @@
        ]
       }
      ],
+     "primary_key": [
+      "lexeme_id"
+     ],
      "rows": 12765
     },
     {
@@ -26742,6 +35573,9 @@
       }
      ],
      "relations": [],
+     "primary_key": [
+      "testament_id"
+     ],
      "rows": 2
     },
     {
@@ -26824,6 +35658,10 @@
         ]
        ]
       }
+     ],
+     "primary_key": [
+      "verse_id",
+      "lexeme_id"
      ],
      "rows": 616199
     },
@@ -26962,6 +35800,9 @@
        ]
       }
      ],
+     "primary_key": [
+      "verse_id"
+     ],
      "rows": 31102
     },
     {
@@ -27018,6 +35859,9 @@
       }
      ],
      "relations": [],
+     "primary_key": [
+      "k"
+     ],
      "rows": 1
     },
     {
@@ -27039,6 +35883,9 @@
      ],
      "indexes": [],
      "relations": [],
+     "primary_key": [
+      "id"
+     ],
      "rows": 1364
     },
     {
@@ -27060,6 +35907,9 @@
      ],
      "indexes": [],
      "relations": [],
+     "primary_key": [
+      "id"
+     ],
      "rows": 31102
     },
     {
@@ -27096,6 +35946,10 @@
       }
      ],
      "relations": [],
+     "primary_key": [
+      "segid",
+      "term"
+     ],
      "rows": 925
     },
     {
@@ -27233,6 +36087,9 @@
         ]
        ]
       }
+     ],
+     "primary_key": [
+      "token_id"
      ],
      "rows": 789645
     }
@@ -29905,7 +38762,7 @@
    ],
    "measured": {
     "tables": 3,
-    "rows": 1175,
+    "rows": 1180,
     "rows_note": "DBF header counts of the tables found on the measuring machine"
    },
    "measured_from": {
@@ -29984,7 +38841,7 @@
     },
     {
      "name": "SYSTHREAD",
-     "rows": 538,
+     "rows": 540,
      "fields": [
       [
        "ID",
@@ -30040,7 +38897,7 @@
     },
     {
      "name": "SYSPOST",
-     "rows": 630,
+     "rows": 633,
      "fields": [
       [
        "ID",
@@ -30135,7 +38992,7 @@
    "links": [],
    "measured": {
     "tables": 10,
-    "rows": 1967,
+    "rows": 2532,
     "rows_note": "DBF header counts of the tables found on the measuring machine"
    },
    "measured_from": {
@@ -30182,7 +39039,7 @@
     },
     {
      "name": "SYSQRUN",
-     "rows": 15,
+     "rows": 18,
      "fields": [
       [
        "RUN_ID",
@@ -30251,7 +39108,7 @@
     },
     {
      "name": "SYSQITEM",
-     "rows": 610,
+     "rows": 824,
      "fields": [
       [
        "RUN_ID",
@@ -30374,7 +39231,7 @@
     },
     {
      "name": "SYSQDONE",
-     "rows": 83,
+     "rows": 255,
      "fields": [
       [
        "QUEUE",
@@ -30581,7 +39438,7 @@
     },
     {
      "name": "SYSCONQ",
-     "rows": 2,
+     "rows": 5,
      "fields": [
       [
        "CKEY",
@@ -30656,7 +39513,7 @@
     },
     {
      "name": "SYSCONLOG",
-     "rows": 1252,
+     "rows": 1425,
      "fields": [
       [
        "ID",
@@ -30734,7 +39591,7 @@
    "links": [],
    "measured": {
     "tables": 3,
-    "rows": 164,
+    "rows": 175,
     "rows_note": "DBF header counts of the tables found on the measuring machine"
    },
    "measured_from": {
@@ -30826,7 +39683,7 @@
     },
     {
      "name": "SYSPASSRUN",
-     "rows": 33,
+     "rows": 42,
      "fields": [
       [
        "RUN_ID",
@@ -30913,7 +39770,7 @@
     },
     {
      "name": "SYSPASSFIND",
-     "rows": 101,
+     "rows": 103,
      "fields": [
       [
        "FIND_KEY",
@@ -31615,7 +40472,7 @@
    ],
    "measured": {
     "tables": 2,
-    "rows": 349,
+    "rows": 352,
     "rows_note": "DBF header counts of the tables found on the measuring machine"
    },
    "measured_from": {
@@ -31626,7 +40483,7 @@
    "tables": [
     {
      "name": "SYSACCOMP",
-     "rows": 89,
+     "rows": 90,
      "fields": [
       [
        "ACC_ID",
@@ -31701,7 +40558,7 @@
     },
     {
      "name": "SYSACCANCH",
-     "rows": 260,
+     "rows": 262,
      "fields": [
       [
        "ACC_ID",
@@ -32002,7 +40859,7 @@
    ],
    "measured": {
     "tables": 3,
-    "rows": 3835,
+    "rows": 4415,
     "rows_note": "DBF header counts of the tables found on the measuring machine"
    },
    "measured_from": {
@@ -32142,7 +40999,7 @@
     },
     {
      "name": "SYSBENCHRUN",
-     "rows": 61,
+     "rows": 69,
      "fields": [
       [
        "RUN_ID",
@@ -32319,7 +41176,7 @@
     },
     {
      "name": "SYSBENCHITEM",
-     "rows": 3761,
+     "rows": 4333,
      "fields": [
       [
        "RUN_ID",
