@@ -1,0 +1,46 @@
+%%{init: {"flowchart": {"wrappingWidth": 420}}}%%
+%% Systems storyboard, slide 3 of 8 (board 2): Case Study One: JUMPS Army System.
+%% Source: deck slide 3 (= MEDIA-STORY-002) panel titles, captions, teaching point + speaker notes.
+flowchart TB
+    T["<b>2. Case Study One: JUMPS Army System</b><br/><i>Military pay, personnel records, and data processing at institutional scale.</i>"]:::title
+    subgraph PANELS[" "]
+        direction LR
+        subgraph A["A. JUMPS Data Entry"]
+            direction TB
+            A1["Pay batch list"]:::item --> A2["Operator keys the record:<br/>name, service no., grade"]:::item --> A3["Allowances minus<br/>deductions = net pay"]:::item
+            AC["Military data systems handled pay and personnel information at large scale."]:::caption
+            A3 --- AC
+        end
+        subgraph B["B. Personnel Records"]
+            direction TB
+            B1["Paper forms<br/>and documents"]:::item --> B2["Data entry<br/>and validation"]:::item --> B3["Punch cards or<br/>electronic records"]:::item --> B4[("JUMPS files<br/>online / batch")]:::store
+            BC["Forms, records, and procedures had to be consistent and traceable."]:::caption
+            B4 --- BC
+        end
+        subgraph C["C. System at Scale"]
+            direction TB
+            C0["Thousands of service members"]:::item --> C1["Centralized JUMPS<br/>processing center"]:::item
+            subgraph CP["Processing and control"]
+                direction LR
+                P1["Input validation<br/>business rules"]:::item --> P2["Batch processing<br/>sort and update"]:::item --> P3[("Master files<br/>pay and personnel")]:::store --> P4["Audit trails<br/>logs and history"]:::item
+            end
+            C1 --> CP
+            CP --> O1["Pay output<br/>disbursements"]:::item & O2["Status and<br/>personnel actions"]:::item & O3["Reports and analysis<br/>command and staff"]:::item
+            E["Errors have consequences: incorrect pay, missed entitlements, audit findings, loss of trust, mission impact"]:::warn
+            O1 & O2 & O3 --- E
+            CC["Large institutions depend on accurate rules and reliable reporting."]:::caption
+            E --- CC
+        end
+        A ~~~ B ~~~ C
+    end
+    T --> PANELS
+    K["Teaching point: Understanding data means understanding rules, workflows, and the real-world consequences of error."]:::teach
+    PANELS --> K
+    classDef title fill:#1f3a5f,stroke:#1f3a5f,color:#ffffff,font-weight:bold
+    classDef item fill:#ffffff,stroke:#52616c,color:#172334
+    classDef store fill:#eef3fb,stroke:#1f3a5f,color:#172334
+    classDef caption fill:#e8f4ef,stroke:#26705a,color:#172334,font-style:italic
+    classDef teach fill:#fff4dc,stroke:#b07d12,color:#172334,font-weight:bold
+    classDef frame fill:#f4f7f8,stroke:#f4f7f8
+    class PANELS frame
+    classDef warn fill:#fde8e4,stroke:#b5432f,color:#172334

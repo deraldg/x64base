@@ -1,0 +1,21 @@
+%%{init: {"flowchart": {"wrappingWidth": 420}}}%%
+%% Systems storyboard, slide 1 of 8: title slide.
+%% Source: docs/media/LabTalk_DotTalkpp_Systems_Storyboard_Deck.pptx slide 1 (text slide) + speaker notes.
+flowchart TB
+    T["<b>LabTalk / DotTalk++</b><br/>Higher-Level Systems Overview <i>Standalone teaching storyboard deck</i>"]:::title
+    subgraph ARC["The data trail in seven boards"]
+        direction LR
+        S1["1. COBOL and<br/>connected computers"]:::item --> S2["2. JUMPS<br/>Army system"]:::item --> S3["3. Unisys / CODASYL<br/>COBOL at ALCOA"]:::item --> S4["4. xBase as a<br/>major platform"]:::item
+        S4 --> S5["5. Earthkids<br/>to CAREPAX"]:::item --> S6["6. Digital transfer, ERP,<br/>industrial scale"]:::item --> S7["7. DotTalk++ / LabTalk<br/>and the AI future"]:::item
+    end
+    T --> ARC
+    B["Artifact boundary: independent of DotTalk++ compilation; suitable for classroom presentation, manual development, and SelfDoc cataloging."]:::caption
+    ARC --> B
+    K["Core thesis: the better students understand data, records, reports, and systems, the better they can work with AI."]:::teach
+    B --> K
+    classDef title fill:#1f3a5f,stroke:#1f3a5f,color:#ffffff,font-weight:bold
+    classDef item fill:#ffffff,stroke:#52616c,color:#172334
+    classDef store fill:#eef3fb,stroke:#1f3a5f,color:#172334
+    classDef caption fill:#e8f4ef,stroke:#26705a,color:#172334,font-style:italic
+    classDef teach fill:#fff4dc,stroke:#b07d12,color:#172334,font-weight:bold
+    classDef warn fill:#fde8e4,stroke:#b5432f,color:#172334

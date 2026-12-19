@@ -1,0 +1,52 @@
+%%{init: {"flowchart": {"wrappingWidth": 420}}}%%
+%% Systems storyboard, slide 8 of 8 (board 7): DotTalk++ / LabTalk and the AI Future.
+%% Source: deck slide 8 (= MEDIA-STORY-007) panel titles, captions, teaching points + speaker notes.
+%% The "Path Not Taken" panel is framed on the slide as imagined ("what xBase might have become").
+flowchart TB
+    T["<b>7. DotTalk++ / LabTalk and the AI Future</b><br/><i>The storyteller of the xBase future that might have been -- and a bridge to modern AI literacy.</i>"]:::title
+    subgraph PANELS[" "]
+        direction LR
+        subgraph A["A. The Path Not Taken"]
+            direction TB
+            A0["xBase ideas continuing into a 64-bit world"]:::item
+            A0 --> AE["DotTalk++<br/>64-bit engine"]:::store
+            subgraph AD["Data and rules"]
+                direction TB
+                A1["DBF-style tables"]:::item ~~~ A2["Relationships:<br/>referential integrity,<br/>cascading rules, indexes, keys"]:::item ~~~ A3["Metadata and dictionaries:<br/>field definitions, validation,<br/>business rules, lineage"]:::item
+            end
+            subgraph AU["Use and exchange"]
+                direction TB
+                A4["Help systems"]:::item ~~~ A5["Browsing and reporting"]:::item ~~~ A6["Modern data interchange:<br/>JSON, XML, API, REST"]:::item
+            end
+            AE --> AD & AU
+            AC["DotTalk++ imagines what xBase might have become if carried forward seriously into the 64-bit era."]:::caption
+            AD & AU --- AC
+        end
+        subgraph B["B. Modern Pipelines"]
+            direction TB
+            B1["Legacy and file sources:<br/>DBF, CSV, Access, Excel"]:::item --> B2["DotTalk++: translate,<br/>inspect, explain, map<br/>+ data dictionary and metadata"]:::store --> B3["Database and enterprise:<br/>ODBC / OLE DB, SQL Server,<br/>other RDBMS, cloud sources"]:::item
+            B2 --> B4["Reporting and output:<br/>tables, reports,<br/>dashboards, exports"]:::item
+            BC["It is not nostalgia alone -- it aims to preserve, inspect, explain, and interoperate across data systems."]:::caption
+            B4 --- BC
+        end
+        subgraph C["C. Why This Matters for AI"]
+            direction TB
+            C1["Structured thinking: understand the data,<br/>know the definitions, follow the relationships,<br/>check the logic, verify the results"]:::item --> C2["Ask the AI assistant:<br/>which fields define the problem?<br/>what do you expect? how will you verify it?"]:::item
+            CC["People who understand computers, data management, and information reporting are better positioned to work effectively with AI."]:::caption
+            C2 --- CC
+        end
+        A ~~~ B ~~~ C
+    end
+    T --> PANELS
+    K["Final teaching point: The better you understand data, records, reports, and systems, the better you can ask questions, judge answers, and work with AI."]:::teach
+    PANELS --> K
+    F["DotTalk++ / LabTalk: telling the story of the xBase future that did not happen -- and using that story to help students imagine what comes next."]:::title
+    K --> F
+    classDef title fill:#1f3a5f,stroke:#1f3a5f,color:#ffffff,font-weight:bold
+    classDef item fill:#ffffff,stroke:#52616c,color:#172334
+    classDef store fill:#eef3fb,stroke:#1f3a5f,color:#172334
+    classDef caption fill:#e8f4ef,stroke:#26705a,color:#172334,font-style:italic
+    classDef teach fill:#fff4dc,stroke:#b07d12,color:#172334,font-weight:bold
+    classDef frame fill:#f4f7f8,stroke:#f4f7f8
+    class PANELS frame
+    classDef warn fill:#fde8e4,stroke:#b5432f,color:#172334

@@ -1,0 +1,42 @@
+%%{init: {"flowchart": {"wrappingWidth": 420}}}%%
+%% Systems storyboard, slide 4 of 8 (board 3): Unisys / CODASYL COBOL at ALCOA.
+%% Source: deck slide 4 (= MEDIA-STORY-003) panel titles, captions, teaching point + speaker notes.
+flowchart TB
+    T["<b>3. Unisys / CODASYL COBOL at ALCOA</b><br/><i>Industrial data, network databases, and linked records in enterprise computing.</i>"]:::title
+    subgraph PANELS[" "]
+        direction LR
+        subgraph A["A. COBOL in Industry"]
+            direction TB
+            A1["COBOL record layouts:<br/>CUSTOMER, ORDER, PRODUCT"]:::item --> A2["Procedure steps: read order,<br/>validate customer, process lines,<br/>update order"]:::item
+            AC["COBOL remained a working language for serious industrial data systems."]:::caption
+            A2 --- AC
+        end
+        subgraph B["B. CODASYL Network Model"]
+            direction TB
+            B1[("CUSTOMER<br/>(owner)")]:::store -->|"owns: ORDER-SET"| B2[("ORDER<br/>(member)")]:::store
+            B2 -->|"contains: LINE-ITEM-SET"| B3[("LINE ITEM<br/>(member)")]:::store
+            B4[("PRODUCT<br/>(owner)")]:::store -.->|"refers to: PRODUCT-SET"| B3
+            BC["CODASYL linked records through explicit relationships and set structures."]:::caption
+            B3 --- BC
+        end
+        subgraph C["C. ALCOA Context"]
+            direction TB
+            C1["Plant operations:<br/>smelting, rolling,<br/>finishing, inventory"]:::item --> C2[("Enterprise network database<br/>customer, order,<br/>line item, product")]:::store --> C3["Enterprise uses:<br/>customer service, shipping,<br/>invoicing, reporting"]:::item
+            C4["Example flow: plant -> order -> materials -> ship -> invoice -> report"]:::item
+            C3 --- C4
+            CC["Enterprise data connected operations, materials, customers, and reporting."]:::caption
+            C4 --- CC
+        end
+        A ~~~ B ~~~ C
+    end
+    T --> PANELS
+    K["Teaching point: Databases are not only storage -- they are models of how real-world entities relate to each other."]:::teach
+    PANELS --> K
+    classDef title fill:#1f3a5f,stroke:#1f3a5f,color:#ffffff,font-weight:bold
+    classDef item fill:#ffffff,stroke:#52616c,color:#172334
+    classDef store fill:#eef3fb,stroke:#1f3a5f,color:#172334
+    classDef caption fill:#e8f4ef,stroke:#26705a,color:#172334,font-style:italic
+    classDef teach fill:#fff4dc,stroke:#b07d12,color:#172334,font-weight:bold
+    classDef frame fill:#f4f7f8,stroke:#f4f7f8
+    class PANELS frame
+    classDef warn fill:#fde8e4,stroke:#b5432f,color:#172334

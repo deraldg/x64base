@@ -630,6 +630,11 @@ docs, but was a property of a FRESH WORKTREE or of the host:
    2026-12-19: "Rebuild them in Mermaid", in a separate lane. Until then the row
    carries `LOCAL-ONLY-SOURCE` in its notes, and the checker reports its missing
    pattern as an UNRUN-local note, not a finding.
+   Closed 2026-12-19 PT by DQ-0140 (the Mermaid lane): that source was wrong
+   (the slides are the systems-history deck, not the chevron image). The row
+   now names its one real copy as `site:<path>` (retired rows only, checked with
+   --site) and no longer carries `LOCAL-ONLY-SOURCE`; the deck is rebuilt in
+   Mermaid as DIAG-STORY-058..065.
 7. **The catalog pages were behind the engine.** Commands were 249 against 255,
    functions 80 against 85. `command_catalog_sync.py emit` and `fn-emit`
    re-derived both pages, and the diff was only the new and changed rows. The

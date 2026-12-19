@@ -79,6 +79,15 @@ Christian Werner (BSD-style license, `www.ch-werner.de/sqliteodbc`), the **Micro
 Engine** and **Microsoft ODBC Driver for SQL Server**. The test data is **Chinook** by Luis Rocha (MIT,
 `github.com/lerocha/chinook-database`). Lane: AIF-205 (`docs/maintenance/X64BASE_ODBC_CLIENT_SCOPING_V1.md`).
 
+**Mermaid** (MIT, Knut Sveidqvist and contributors, `github.com/mermaid-js/mermaid`) and
+**mermaid-cli** (MIT, `github.com/mermaid-js/mermaid-cli`) -- the free diagram tool behind the house's
+`.mmd` diagram sources. Every diagram in the manual and on the site is written as text and rendered by
+the one pinned renderer in x64base-site (`diagrams/manifest.json`), because the house builds with the
+tools it teaches with and students can reproduce every figure. The attachment matrix
+(`docs/manuals/assets/diagrams/diagram_attachment_matrix_v1.csv`) lists each source. The systems
+storyboard deck (`labtalk/diagrams/systems_storyboard/`, DQ-0140) was rebuilt in Mermaid from Derald's
+May 2026 storyboard deck, whose images were generated with ChatGPT (OpenAI).
+
 **An open-source B+tree library, c. 1992 (author pending)** -- the origin of `include/xindex/bptree.hpp`.
 
 The in-memory B+tree in `include/xindex/bptree.hpp` (leaf and internal nodes, splits, merges, linked
