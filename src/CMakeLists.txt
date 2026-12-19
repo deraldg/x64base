@@ -300,6 +300,8 @@ if (NOT DOTTALK_COMPONENT_EXTERNAL)
     "${CMAKE_SOURCE_DIR}/src/cli/cmd_web.cpp"
     "${CMAKE_SOURCE_DIR}/src/cli/cmd_moodle.cpp"
     "${CMAKE_SOURCE_DIR}/src/cli/lms/lms_core.cpp"
+    "${CMAKE_SOURCE_DIR}/src/cli/lms/lms_oauth.cpp"
+    "${CMAKE_SOURCE_DIR}/src/cli/canvas_oauth.cpp"
     "${CMAKE_SOURCE_DIR}/src/cli/cmd_m365.cpp"
     "${CMAKE_SOURCE_DIR}/src/cli/cmd_canvas.cpp"
     "${CMAKE_SOURCE_DIR}/src/cli/cmd_odbc.cpp"
@@ -802,6 +804,11 @@ if (BUILD_TESTING)
     if (Python3_Interpreter_FOUND)
       add_test(NAME m365_token_helper_test
         COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/dottalkpp/tools/m365/test_m365_token.py)
+      # AIF-198 C4: CANVAS CLIENT / LOGIN / LOGOUT end to end against the
+      # offline fixture server (fake keys and tokens; scratch state only).
+      add_test(NAME canvas_oauth_e2e
+        COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/labtalk/canvas/fixtures/canvas_oauth_e2e.py
+                --exe $<TARGET_FILE:dottalkpp>)
     endif()
   endif()
 endif()

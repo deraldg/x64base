@@ -1,0 +1,115 @@
+* user_lms_connectors_oauth_v1 -- proof for docs/manuals/user/lms-connectors.md section 3
+* (CANVAS LOGIN, AIF-198 C4), 2026-12-18 PT. Linux cloud container, libcurl, NOT MSVC.
+* Made by: python labtalk/canvas/fixtures/canvas_oauth_e2e.py --exe <dottalkpp> --transcript FILE
+* against the offline fixture server (fake keys, fake tokens); 19 of 19 cases passed.
+* Ports, state values and the PKCE challenge are masked; no token value appears.
+
+. USER LOGIN: logged in as member.derald (bootstrap: no password set -- run USER PASSWD to secure)
+. Talk is OFF
+. CANVAS SITE: <fixture> (<slug>)
+CANVAS SITE: no token yet -- run CANVAS TOKEN SET
+
+. USER LOGIN: logged in as member.derald (bootstrap: no password set -- run USER PASSWD to secure)
+. Talk is OFF
+. CANVAS LOGIN: sign in to <fixture> in your browser (waiting up to 30 s on 127.0.0.1:<port>):
+  <fixture>/login/oauth2/auth?client_id=10000000000001&response_type=code&redirect_uri=http%3A%2F%2F127.0.0.1%3A<port>%2Fcallback&state=<random>&code_challenge=<S256 of the verifier>&code_challenge_method=S256&purpose=x64base+CANVAS
+CANVAS LOGIN: signed in as Casey Student (fake) (user id 4001) on <fixture>
+CANVAS LOGIN: access token 60 min left; refresh token stored in <scratch>/state/<slug>.oauth (mode 0600)
+CANVAS LOGIN: note -- no client secret, so Canvas ends this sign-in after about 2 hours without use
+. CANVAS STATUS
+  site        : <fixture>  (<slug>)
+  token       : none -- CANVAS TOKEN SET
+  token file  : <scratch>/state/<slug>.token
+  oauth client: 10000000000001; no secret (public key, PKCE only)
+  sign-in     : OAuth2 as Casey Student (fake) (user id 4001), since <time> UTC; used by the read verbs
+  access token: 60 min left; refresh token stored (public key: ends after about 2 idle hours)
+  sign-in file: <scratch>/state/<slug>.oauth
+  tables      : <scratch>/data/lms/canvas/<slug>
+  network     : on
+  identity    : member.derald -- may use network verbs
+  http client : libcurl
+  outbox      : /tmp/labtalk/lms/queue/outbox
+. CANVAS PROBE: signed in as Casey Student (fake) (user id 4001) on <fixture>
+CANVAS PROBE: wrote CNVSITE in <scratch>/data/lms/canvas/<slug>
+. CANVAS COURSES: 2 course(s) -> CNVCOURSE
+  101  CNV101  CNV101 -- x64base Canvas sandbox (fake)
+  102  CNV102  CNV102 -- hidden totals (fake)
+
+. USER LOGIN: logged in as member.derald (bootstrap: no password set -- run USER PASSWD to secure)
+. Talk is OFF
+. CANVAS PROBE: HTTP 401: Invalid access token. -- the sign-in is no longer valid for this site (revoked, or the key was turned off): run CANVAS LOGIN
+
+. USER LOGIN: logged in as member.derald (bootstrap: no password set -- run USER PASSWD to secure)
+. Talk is OFF
+. CANVAS LOGIN: sign in to <fixture> in your browser (waiting up to 30 s on 127.0.0.1:<port>):
+  <fixture>/login/oauth2/auth?client_id=10000000000003&response_type=code&redirect_uri=http%3A%2F%2F127.0.0.1%3A<port>%2Fcallback&state=<random>&code_challenge=<S256 of the verifier>&code_challenge_method=S256&purpose=x64base+CANVAS
+CANVAS LOGIN: signed in as Casey Student (fake) (user id 4001) on <fixture>
+CANVAS LOGIN: access token 1 min left; refresh token stored in <scratch>/state/<slug>.oauth (mode 0600)
+CANVAS LOGIN: note -- no client secret, so Canvas ends this sign-in after about 2 hours without use
+
+. USER LOGIN: logged in as member.derald (bootstrap: no password set -- run USER PASSWD to secure)
+. Talk is OFF
+. CANVAS PROBE: signed in as Casey Student (fake) (user id 4001) on <fixture>
+CANVAS PROBE: wrote CNVSITE in <scratch>/data/lms/canvas/<slug>
+
+. USER LOGIN: logged in as member.derald (bootstrap: no password set -- run USER PASSWD to secure)
+. Talk is OFF
+. CANVAS LOGIN: sign in to <fixture> in your browser (waiting up to 30 s on 127.0.0.1:<port>):
+  <fixture>/login/oauth2/auth?client_id=10000000000002&response_type=code&redirect_uri=http%3A%2F%2F127.0.0.1%3A<port>%2Fcallback&state=<random>&code_challenge=<S256 of the verifier>&code_challenge_method=S256&purpose=x64base+CANVAS
+CANVAS LOGIN: signed in as Casey Student (fake) (user id 4001) on <fixture>
+CANVAS LOGIN: access token 60 min left; refresh token stored in <scratch>/state/<slug>.oauth (mode 0600)
+. CANVAS STATUS
+  site        : <fixture>  (<slug>)
+  token       : none -- CANVAS TOKEN SET
+  token file  : <scratch>/state/<slug>.token
+  oauth client: 10000000000002; secret on file
+  sign-in     : OAuth2 as Casey Student (fake) (user id 4001), since <time> UTC; used by the read verbs
+  access token: 60 min left; refresh token stored
+  sign-in file: <scratch>/state/<slug>.oauth
+  tables      : <scratch>/data/lms/canvas/<slug>
+                CNVSITE (1535 bytes)
+                CNVCOURSE (2153 bytes)
+  network     : on
+  identity    : member.derald -- may use network verbs
+  http client : libcurl
+  outbox      : /tmp/labtalk/lms/queue/outbox
+
+. USER LOGIN: logged in as member.derald (bootstrap: no password set -- run USER PASSWD to secure)
+. Talk is OFF
+. CANVAS LOGIN: sign in to <fixture> in your browser (waiting up to 30 s on 127.0.0.1:<port>):
+  <fixture>/login/oauth2/auth?client_id=10000000000002&response_type=code&redirect_uri=http%3A%2F%2F127.0.0.1%3A<port>%2Fcallback&state=<random>&code_challenge=<S256 of the verifier>&code_challenge_method=S256&purpose=x64base+CANVAS
+CANVAS LOGIN: Canvas said access_denied (the user denied the request) -- you chose Cancel, or the key is off for this account; nothing changed
+
+. USER LOGIN: logged in as member.derald (bootstrap: no password set -- run USER PASSWD to secure)
+. Talk is OFF
+. CANVAS LOGIN: sign in to <fixture> in your browser (waiting up to 30 s on 127.0.0.1:<port>):
+  <fixture>/login/oauth2/auth?client_id=10000000000002&response_type=code&redirect_uri=http%3A%2F%2F127.0.0.1%3A<port>%2Fcallback&state=<random>&code_challenge=<S256 of the verifier>&code_challenge_method=S256&purpose=x64base+CANVAS
+CANVAS LOGIN: refused -- the answer's state does not match this sign-in (an old tab, or not from Canvas); nothing changed
+
+. USER LOGIN: logged in as member.derald (bootstrap: no password set -- run USER PASSWD to secure)
+. Talk is OFF
+. CANVAS LOGIN: sign in to <fixture> in your browser (waiting up to 10 s on 127.0.0.1:<port>):
+  <fixture>/login/oauth2/auth?client_id=10000000000002&response_type=code&redirect_uri=http%3A%2F%2F127.0.0.1%3A<port>%2Fcallback&state=<random>&code_challenge=<S256 of the verifier>&code_challenge_method=S256&purpose=x64base+CANVAS
+CANVAS LOGIN: no answer from the browser within 10 seconds; nothing changed
+
+. USER LOGIN: logged in as member.derald (bootstrap: no password set -- run USER PASSWD to secure)
+. Talk is OFF
+. CANVAS LOGIN: network is off -- set DOTTALK_ALLOW_HOST_COMMANDS=1 and DOTTALK_ALLOW_NETWORK=1
+
+. USER LOGIN: logged in as member.derald (bootstrap: no password set -- run USER PASSWD to secure)
+. Talk is OFF
+. CANVAS LOGOUT: sign-in for <slug> removed here; revoked at Canvas
+. CANVAS STATUS
+  site        : <fixture>  (<slug>)
+  token       : none -- CANVAS TOKEN SET
+  token file  : <scratch>/state/<slug>.token
+  oauth client: 10000000000002; secret on file
+  sign-in     : none (personal token in use, if any) -- CANVAS LOGIN
+  tables      : <scratch>/data/lms/canvas/<slug>
+                CNVSITE (1535 bytes)
+                CNVCOURSE (2153 bytes)
+  network     : on
+  identity    : member.derald -- may use network verbs
+  http client : libcurl
+  outbox      : /tmp/labtalk/lms/queue/outbox
+. CANVAS PROBE: no token for <slug> -- run CANVAS TOKEN SET

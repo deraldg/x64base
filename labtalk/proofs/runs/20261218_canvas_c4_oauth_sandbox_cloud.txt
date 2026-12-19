@@ -1,0 +1,141 @@
+AIF-198 C4 -- CANVAS LOGIN (OAuth2, PKCE, loopback redirect) against the canvas-lms 2019 sandbox, proof (2026-12-18 PT)
+Platform: Linux cloud container (Ubuntu, g++, libcurl), NOT MSVC.
+Build: claude/aif-198-c4-oauth2 on development 2e34fcfd; DOTTALK_PRODUCT=DEVELOPMENT, DOTTALK_INDEX_MODE=LMDB.
+Site: labtalk/canvas/sandbox/canvas_sandbox.sh up, seed, devkey (instructure/canvas-lms:stable, 2019 image, FAKE data, 127.0.0.1:8791).
+Key: confidential developer key 'x64base CANVAS (sandbox, confidential)', redirect URI http://127.0.0.1, minted by devkey (we are the sandbox admin).
+Browser: node labtalk/canvas/sandbox/sandbox_consent.js (Playwright Chromium) signs in as the fake student cnv_student1 and presses Authorize or Cancel.
+This 2019 image predates PKCE (2024): it ignores code_challenge/code_verifier, so only the confidential path is provable here;
+the public-key (PKCE only) path is proven against the fixture server (ctest canvas_oauth_e2e) and waits for the current-build sandbox on Grimwood.
+
+=== 1. LOGIN through the browser (scripted consent as the fake student), STATUS, PROBE, PULL; personal token also on file ===
+. USER LOGIN: logged in as member.derald (bootstrap: no password set -- run USER PASSWD to secure)
+. Talk is OFF
+. CANVAS SITE: http://localhost:8791 (localhost-8791)
+. CANVAS LOGIN: sign in to http://localhost:8791 in your browser (waiting up to 120 s on 127.0.0.1:<port>):
+  http://localhost:8791/login/oauth2/auth?client_id=10000000000002&response_type=code&redirect_uri=http%3A%2F%2F127.0.0.1%3A<port>%2Fcallback&state=<random>&code_challenge=<S256>&code_challenge_method=S256&purpose=x64base+CANVAS
+CANVAS LOGIN: signed in as Casey Student (fake) (user id 3) on http://localhost:8791
+CANVAS LOGIN: access token 60 min left; refresh token stored in ~/.local/share/x64base/canvas/localhost-8791.oauth (mode 0600)
+CANVAS LOGIN: note -- a personal token is also stored for localhost-8791; the read verbs now use this sign-in
+. CANVAS STATUS
+  site        : http://localhost:8791  (localhost-8791)
+  token       : present (plain file; local sandbox)
+  token file  : ~/.local/share/x64base/canvas/localhost-8791.token
+  expires     : 2027-02-11 (54 day(s) left)
+  oauth client: 10000000000002; secret on file
+  sign-in     : OAuth2 as Casey Student (fake) (user id 3), since 2026-12-19 03:09 UTC UTC; used by the read verbs
+  access token: 60 min left; refresh token stored
+  sign-in file: ~/.local/share/x64base/canvas/localhost-8791.oauth
+  tables      : <data>/lms/canvas/localhost-8791
+  network     : on
+  identity    : member.derald -- may use network verbs
+  http client : libcurl
+  outbox      : <scratch>/labtalk/lms/queue/outbox
+[browser] sandbox_consent: consent page: App Login
+sandbox_consent:
+. CANVAS PROBE: signed in as Casey Student (fake) (user id 3) on http://localhost:8791
+CANVAS PROBE: wrote CNVSITE in <data>/lms/canvas/localhost-8791
+. CANVAS PROBE: signed in as Casey Student (fake) (user id 3) on http://localhost:8791
+CANVAS PROBE: wrote CNVSITE in <data>/lms/canvas/localhost-8791
+CANVAS COURSES: 2 course(s) -> CNVCOURSE
+  1  CNV101  CNV101 -- x64base Canvas sandbox (fake)
+  2  CNV103  CNV103 -- many quizzes (fake)
+CANVAS PULL: 2 module(s) -> CNVMODULE, 2 item(s) -> CNVITEM
+CANVAS PULL: 14 assignment(s) in 2 course(s) -> CNVASSIGN
+CANVAS PULL: 2 course total(s) and 14 assignment score(s) -> CNVGRADE
+CANVAS PULL: 1 event(s) in the next 30 day(s) -> CNVEVENT
+CANVAS PULL: 6 of 6 step(s) done; tables in <data>/lms/canvas/localhost-8791
+
+=== 2. LOGIN again with the personal token moved aside (OAuth2 only), PROBE ===
+. USER LOGIN: logged in as member.derald (bootstrap: no password set -- run USER PASSWD to secure)
+. Talk is OFF
+. CANVAS LOGIN: sign in to http://localhost:8791 in your browser (waiting up to 120 s on 127.0.0.1:<port>):
+  http://localhost:8791/login/oauth2/auth?client_id=10000000000002&response_type=code&redirect_uri=http%3A%2F%2F127.0.0.1%3A<port>%2Fcallback&state=<random>&code_challenge=<S256>&code_challenge_method=S256&purpose=x64base+CANVAS
+CANVAS LOGIN: signed in as Casey Student (fake) (user id 3) on http://localhost:8791
+CANVAS LOGIN: access token 60 min left; refresh token stored in ~/.local/share/x64base/canvas/localhost-8791.oauth (mode 0600)
+[browser] sandbox_consent: consent page: App Login
+sandbox_consent: listener answered: The answer from Canvas reached the console. You can close this tab.
+. CANVAS PROBE: signed in as Casey Student (fake) (user id 3) on http://localhost:8791
+CANVAS PROBE: wrote CNVSITE in <data>/lms/canvas/localhost-8791
+
+=== 3. access_expires forced into the past -> PROBE refreshes first (refresh_token grant), STATUS ===
+. USER LOGIN: logged in as member.derald (bootstrap: no password set -- run USER PASSWD to secure)
+. Talk is OFF
+. CANVAS PROBE: signed in as Casey Student (fake) (user id 3) on http://localhost:8791
+CANVAS PROBE: wrote CNVSITE in <data>/lms/canvas/localhost-8791
+. CANVAS STATUS
+  site        : http://localhost:8791  (localhost-8791)
+  token       : none -- CANVAS TOKEN SET
+  token file  : ~/.local/share/x64base/canvas/localhost-8791.token
+  oauth client: 10000000000002; secret on file
+  sign-in     : OAuth2 as Casey Student (fake) (user id 3), since 2026-12-19 03:10 UTC; used by the read verbs
+  access token: 60 min left; refresh token stored
+  sign-in file: ~/.local/share/x64base/canvas/localhost-8791.oauth
+  tables      : <data>/lms/canvas/localhost-8791
+                CNVSITE (1535 bytes)
+                CNVCOURSE (2153 bytes)
+                CNVMODULE (1471 bytes)
+                CNVITEM (2099 bytes)
+                CNVASSIGN (11530 bytes)
+                CNVGRADE (8431 bytes)
+                CNVEVENT (1437 bytes)
+  network     : on
+  identity    : member.derald -- may use network verbs
+  http client : libcurl
+  outbox      : <scratch>/labtalk/lms/queue/outbox
+
+(harness) refresh: access token replaced (values not shown)
+(harness) the OLD access token after the refresh -> HTTP 401
+
+=== 4. LOGOUT (DELETE login/oauth2/token), STATUS, PROBE ===
+. USER LOGIN: logged in as member.derald (bootstrap: no password set -- run USER PASSWD to secure)
+. Talk is OFF
+. CANVAS LOGOUT: sign-in for localhost-8791 removed here; revoked at Canvas
+. CANVAS STATUS
+  site        : http://localhost:8791  (localhost-8791)
+  token       : none -- CANVAS TOKEN SET
+  token file  : ~/.local/share/x64base/canvas/localhost-8791.token
+  oauth client: 10000000000002; secret on file
+  sign-in     : none (personal token in use, if any) -- CANVAS LOGIN
+  tables      : <data>/lms/canvas/localhost-8791
+                CNVSITE (1535 bytes)
+                CNVCOURSE (2153 bytes)
+                CNVMODULE (1471 bytes)
+                CNVITEM (2099 bytes)
+                CNVASSIGN (11530 bytes)
+                CNVGRADE (8431 bytes)
+                CNVEVENT (1437 bytes)
+  network     : on
+  identity    : member.derald -- may use network verbs
+  http client : libcurl
+  outbox      : <scratch>/labtalk/lms/queue/outbox
+. CANVAS PROBE: no token for localhost-8791 -- run CANVAS TOKEN SET
+
+(harness) the access token after LOGOUT -> HTTP 401 (revoked at Canvas)
+
+=== 5. LOGIN, then Cancel on Canvas's consent page ===
+. USER LOGIN: logged in as member.derald (bootstrap: no password set -- run USER PASSWD to secure)
+. Talk is OFF
+. CANVAS LOGIN: sign in to http://localhost:8791 in your browser (waiting up to 120 s on 127.0.0.1:<port>):
+  http://localhost:8791/login/oauth2/auth?client_id=10000000000002&response_type=code&redirect_uri=http%3A%2F%2F127.0.0.1%3A<port>%2Fcallback&state=<random>&code_challenge=<S256>&code_challenge_method=S256&purpose=x64base+CANVAS
+CANVAS LOGIN: Canvas said access_denied -- you chose Cancel, or the key is off for this account; nothing changed
+. CANVAS STATUS
+  site        : http://localhost:8791  (localhost-8791)
+  token       : none -- CANVAS TOKEN SET
+  token file  : ~/.local/share/x64base/canvas/localhost-8791.token
+  oauth client: 10000000000002; secret on file
+  sign-in     : none (personal token in use, if any) -- CANVAS LOGIN
+  tables      : <data>/lms/canvas/localhost-8791
+                CNVSITE (1535 bytes)
+                CNVCOURSE (2153 bytes)
+                CNVMODULE (1471 bytes)
+                CNVITEM (2099 bytes)
+                CNVASSIGN (11530 bytes)
+                CNVGRADE (8431 bytes)
+                CNVEVENT (1437 bytes)
+  network     : on
+  identity    : member.derald -- may use network verbs
+  http client : libcurl
+  outbox      : <scratch>/labtalk/lms/queue/outbox
+[browser] sandbox_consent: consent page: App Login
+sandbox_consent: listener answered: The answer from Canvas reached the console. You can close this tab.
+

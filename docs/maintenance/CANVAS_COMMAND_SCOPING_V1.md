@@ -637,14 +637,108 @@ the owner's check.
     `USER_ID`; `usermod -u 0` fails (exit 4) when the caller is root, so the
     script passes `USER_ID` only for an ordinary user.
   - Proof: `labtalk/proofs/runs/20261213_canvas_current_build_cloud.txt`.
-- **Next:** the Grimwood WSL run of `canvas_current.sh`, then C4 (OAuth2,
-  ruling CV-e) on the owner's go.
+- **C4 (2026-12-18 PT, owner "go"): OAuth2 sign-in.** CLIENT SET / SHOW /
+  CLEAR, LOGIN, LOGOUT, and a self-refreshing access token for every read
+  verb. Design and facts in section 18.
+  - **Measured (Linux cloud):** fixture end to end 19 of 19
+    (`labtalk/canvas/fixtures/canvas_oauth_e2e.py`, ctest `canvas_oauth_e2e`);
+    fixture unit tests 20 of 20; live on the 2019 sandbox with a confidential
+    developer key and a scripted browser consent: LOGIN, PULL 6 of 6, forced
+    refresh (old token then 401), LOGOUT (token then 401), Cancel.
+  - Proofs: `labtalk/proofs/runs/20261218_canvas_c4_oauth_fixture_cloud.txt`,
+    `labtalk/proofs/runs/20261218_canvas_c4_oauth_sandbox_cloud.txt`, and the
+    manual transcript `docs/manuals/user/proofs/user_lms_connectors_oauth_v1.console.txt`.
+  - **UNMEASURED until Grimwood:** the Windows build (Winsock listener,
+    `SO_EXCLUSIVEADDRUSE`, DPAPI for the two new files, `ShellExecuteW`
+    browser launch), and the public-key (PKCE only) path against a real
+    Canvas: the 2019 image predates PKCE, so it waits for `canvas_current.sh
+    devkey public` in WSL.
+- **Next:** the owner's Grimwood runs (CANVASRO on Windows, `canvas_current.sh`
+  in WSL, then C4 on Windows); C5 (writes) stays a separate scoping pass.
+
+## 18. OAuth2 sign-in (C4, as built)
+
+**Why.** Canvas's API policy says an application used by more than one person
+must get its tokens through OAuth2, and asking people to paste personal tokens
+breaks it (section 3). Ruling CV-e: personal token first (C1), OAuth2 built
+later and proved on the sandbox, where we are the admin and can issue keys.
+
+**Gold standard: RFC 8252 (OAuth 2.0 for Native Apps).** A command-line
+program signs in through the user's own browser, the authorization server
+redirects back to a one-shot listener on the loopback interface, and PKCE
+(RFC 7636, S256) binds the code to the process that asked for it. An app
+installed on many machines cannot keep a secret, so the secret is optional:
+when the school's key comes with one, CANVAS sends it.
+
+**Canvas facts (read in canvas-lms source, release 2026-05-20.143 =
+2e2b4a46, on 2026-12-18 PT):**
+- `GET login/oauth2/auth` takes `client_id`, `response_type=code`,
+  `redirect_uri`, `state`, `scope`, `purpose`, `code_challenge` and
+  `code_challenge_method` (S256 only; `lib/canvas/oauth/pkce.rb`, 2024).
+- The redirect must match the developer key: its listed redirect URIs, or the
+  same scheme and host as its legacy redirect URI (port not compared).
+  So a key with redirect URI `http://127.0.0.1` accepts any loopback port.
+- `POST login/oauth2/token`: `authorization_code` (+ `code`,
+  `code_verifier`) or `refresh_token`. A **public** key (`client_type`
+  public) may omit `client_secret` with PKCE and on refresh; Canvas then
+  rotates the refresh token on every refresh and ends the sign-in after two
+  idle hours (`public_client_token_ttl`, 120 minutes). A **confidential** key
+  always sends its secret and keeps one refresh token.
+- Access tokens last an hour (`expires_in`); the answer carries `user.id`
+  and `user.name`. `DELETE login/oauth2/token` revokes the caller's token.
+- Older Canvas (the 2019 image) ignores the PKCE parameters: it works only
+  with a confidential key.
+
+**Verbs.**
+
+| Verb | Network | What it does |
+| --- | --- | --- |
+| `CLIENT SET <client_id> [PORT <n>]` | no | stores the key's id (and a fixed redirect port when the key lists one); asks for the secret at a hidden prompt, Enter = public key |
+| `CLIENT SHOW` / `CLIENT CLEAR` | no | shows (no secret) / removes the client and its secret |
+| `LOGIN [PORT n] [WAIT s] [NOBROWSER] [SCOPES ...]` | yes | binds 127.0.0.1, prints the sign-in address, opens the browser (as WEB OPEN does), waits (default 300 s), checks `state`, swaps the code for tokens |
+| read verbs | yes | use the sign-in when one is on file (it wins over a personal token); refresh first when under a minute is left |
+| `LOGOUT` | when on | revokes at Canvas, then removes the sign-in here; with the network off it removes it and says the token lives until it expires |
+
+**Files** (per site, beside the token, same protection: DPAPI on Windows,
+mode 0600 elsewhere, plain files accepted only for a loopback site):
+`<slug>.client` (plain JSON: client id, port), `<slug>.secret`,
+`<slug>.oauth` (refresh and access tokens, expiry, user, public or not).
+
+**Where the code lives.** Vendor-neutral half in
+`src/cli/lms/lms_oauth.{hpp,cpp}`: CSPRNG values (libsodium), PKCE S256
+(the house `include/security/sha256.hpp`), constant-time state compare, and
+the listener (Winsock / POSIX split as in `src/bbs/bbs_server.cpp`; binds
+127.0.0.1 only; 404 for anything but `GET /callback`; answers with
+`Cache-Control: no-store`, `Referrer-Policy: no-referrer` and a CSP that
+allows nothing). Canvas half in `src/cli/canvas_oauth.{hpp,cpp}`.
+`lms_core` gained `load_protected` / `save_protected` (the token store, for
+any small secret file), `token_credentials` (the token half of
+`open_credentials`) and an `extra` hook on `do_status`. The browser launch is
+WEB OPEN's, shared through `src/cli/web_launch.hpp`.
+
+**Test sites.** The fixture server plays Canvas's three endpoints with three
+fake keys (public, confidential, and public with 5-second access tokens) and
+checks PKCE; `--write-client` stores a fake key as CLIENT SET would. Both
+sandbox scripts gained `devkey [confidential|public]`, which issues a key with
+redirect `http://127.0.0.1`, turns it on for the account, writes the client
+files, and gives the fake student a fresh password in a 0600 file;
+`labtalk/canvas/sandbox/sandbox_consent.js` (Playwright) then plays the
+person's part (local sandbox only; it refuses any other host).
+
+**Not built, on purpose.** Scopes derived from `kEndpoints` (Canvas scope
+names are route templates; worth doing once a school asks for a scoped key);
+`client_credentials` (LTI Advantage service tokens, AIF-194's lane); device
+code (Canvas has none).
 
 ## References
 
 - Pagination: https://developerdocs.instructure.com/services/canvas/basics/file.pagination
 - Throttling: https://canvas.wisc.edu/doc/api/file.throttling.html
 - OAuth2 and manual-token policy: https://canvas.wisc.edu/doc/api/file.oauth.html
+- OAuth2 endpoints: https://canvas.wisc.edu/doc/api/file.oauth_endpoints.html
+- RFC 8252 (OAuth 2.0 for Native Apps): https://www.rfc-editor.org/rfc/rfc8252
+- RFC 7636 (PKCE): https://www.rfc-editor.org/rfc/rfc7636
+- canvas-lms PKCE and public clients (source): https://github.com/instructure/canvas-lms/blob/master/lib/canvas/oauth/pkce.rb
 - Developer keys: https://canvas.wisc.edu/doc/api/file.developer_keys.html
 - User token changes (2025-2026): https://community.canvaslms.com/t5/The-Product-Blog/Strengthening-Security-in-Canvas-Updates-to-User-Access-Token/ba-p/660299
 - Ohio State token notice (2026-08-11): https://it.osu.edu/news/2026/08/11/carmencanvas-personal-access-tokens

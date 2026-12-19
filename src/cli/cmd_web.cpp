@@ -528,3 +528,12 @@ void cmd_WEB(DbArea&, std::istringstream& S)
 
     web_usage();
 }
+
+// AIF-198 C4: the browser launch WEB OPEN uses, shared through
+// cli/web_launch.hpp (first caller: CANVAS LOGIN).
+namespace cli::web {
+bool launch_url(const std::string& url, std::string& err)
+{
+    return launch_url_default_handler(url, err);
+}
+} // namespace cli::web

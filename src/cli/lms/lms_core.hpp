@@ -78,6 +78,15 @@ enum class TokenKind { None, Protected, Plain };
 TokenKind load_token(const Provider& p, const Site& s, std::string& token, std::string& err);
 bool save_token(const Provider& p, const Site& s, const std::string& token, std::string& err);
 
+// Any small secret file, stored like the token (DPAPI on Windows, mode 0600
+// elsewhere, atomic replace). The token, the OAuth2 client secret and the
+// OAuth2 refresh/access tokens all go through these (AIF-198 C4).
+// `redo` names the command that writes the file again, for error text.
+TokenKind load_protected(const Provider& p, const std::filesystem::path& path, std::string& text,
+                         std::string& err, const std::string& redo);
+bool save_protected(const Provider& p, const std::filesystem::path& path, const std::string& text,
+                    std::string& err);
+
 // Token expiry (only when Provider::asks_expiry): <slug>.expires beside the
 // token, one line YYYY-MM-DD as the user typed it at TOKEN SET.
 std::filesystem::path expiry_file(const Provider& p, const Site& s);
@@ -102,6 +111,9 @@ bool network_ok(const Provider& p, const std::string& what);
 // Windows) + expiry (refused after the recorded date, warned before).
 // Prints the reason and returns false when any step fails.
 bool open_credentials(const Provider& p, const std::string& what, Site& site, std::string& token);
+// The token half of open_credentials (no gate, no site load): for an adapter
+// that first checks whether another sign-in (OAuth2) applies.
+bool token_credentials(const Provider& p, const std::string& what, const Site& site, std::string& token);
 
 // --- selfdoc --------------------------------------------------------------------
 // One event per network call: never the token, never row contents.
@@ -192,7 +204,9 @@ void do_token(const Provider& p, std::istringstream& S,
               const std::function<bool(const std::string&)>& shape_ok, const std::string& shape_hint);
 
 // The STATUS lines every adapter shares; `tables` are listed when present.
-void do_status(const Provider& p, const std::vector<const char*>& tables);
+// `extra`, when given, prints the adapter's own lines after the token lines.
+void do_status(const Provider& p, const std::vector<const char*>& tables,
+               const std::function<void(const Site&)>& extra = {});
 
 // CALENDAR [DAYS n]: 30 when absent, -1 when malformed.
 int parse_days(std::istringstream& S);

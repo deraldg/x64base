@@ -42,12 +42,33 @@ Then in dottalkpp (owner login, both network switches on):
 `stop` keeps the site; `down` deletes the containers and the database volume.
 The generated admin password is in `~/.x64base/canvas-sandbox/admin.pass`.
 
+## OAuth2 sign-in (`devkey`, AIF-198 C4)
+
+    bash labtalk/canvas/sandbox/canvas_sandbox.sh devkey
+
+On the sandbox we are the admin, so `devkey` issues the developer key a
+school would: name "x64base CANVAS (sandbox, confidential)", redirect URI
+`http://127.0.0.1` (any port), turned on for the account. It writes
+`localhost-8791.client` and `.secret` (0600) into the same token folders, as
+`CANVAS CLIENT SET` would, and gives `cnv_student1` a fresh random password in
+`~/.x64base/canvas-sandbox/student1.pass` (0600) so a browser can sign in.
+Nothing is printed. Then in dottalkpp:
+
+    CANVAS SITE http://localhost:8791
+    CANVAS LOGIN
+
+Sign in as `cnv_student1` and press Authorize. This 2019 image predates PKCE
+and public keys, so it issues confidential keys only; `canvas_current.sh
+devkey` (default `public`) covers the PKCE-only path. For an unattended run,
+`node labtalk/canvas/sandbox/sandbox_consent.js <address> <password file>`
+plays the browser (Playwright; refuses any host but localhost/127.0.0.1).
+
 ## Fake data
 
 Courses CNV101 (2 assignments, 2 modules, an event, Lab 1 graded 87.5) and
 CNV103 (12 quizzes, enough for Link-header paging at per_page=5). Users
 cnv_teacher, cnv_student1 "Casey Student (fake)", cnv_student2, each with a
-random password nobody needs.
+random password nobody needs (`devkey` resets `cnv_student1`'s into a 0600 file).
 
 ## The current canvas-lms build (`canvas_current.sh`)
 

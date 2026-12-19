@@ -183,10 +183,10 @@ bool load_site(const Provider& p, Site& out, std::string& err)
     return make_site(line, out, err);
 }
 
-TokenKind load_token(const Provider& p, const Site& s, std::string& token, std::string& err)
+TokenKind load_protected(const Provider& p, const fs::path& path, std::string& text, std::string& err,
+                         const std::string& redo)
 {
-    token.clear();
-    const fs::path path = token_file(p, s);
+    text.clear();
     std::error_code ec;
     if (!fs::exists(path, ec)) return TokenKind::None;
     const std::string raw = read_all(path);
@@ -197,36 +197,36 @@ TokenKind load_token(const Provider& p, const Site& s, std::string& token, std::
                      reinterpret_cast<BYTE*>(const_cast<char*>(blob.data()))};
         DATA_BLOB plain_blob{};
         if (!CryptUnprotectData(&in, nullptr, nullptr, nullptr, nullptr, 0, &plain_blob)) {
-            err = "the token file could not be decrypted for this Windows user -- run " + V(p) + " TOKEN SET again";
+            err = path.filename().string() + " could not be decrypted for this Windows user -- run " + redo + " again";
             return TokenKind::None;
         }
-        token.assign(reinterpret_cast<char*>(plain_blob.pbData), plain_blob.cbData);
+        text.assign(reinterpret_cast<char*>(plain_blob.pbData), plain_blob.cbData);
         SecureZeroMemory(plain_blob.pbData, plain_blob.cbData);
         LocalFree(plain_blob.pbData);
         return TokenKind::Protected;
 #else
-        err = "the token file is DPAPI-encrypted (written on Windows) and cannot be read here";
+        (void)p; (void)redo;
+        err = path.filename().string() + " is DPAPI-encrypted (written on Windows) and cannot be read here";
         return TokenKind::None;
 #endif
     }
-    token = trim(raw);
-    if (token.empty()) return TokenKind::None;
+    text = trim(raw);
+    if (text.empty()) return TokenKind::None;
     return TokenKind::Plain;
 }
 
-bool save_token(const Provider& p, const Site& s, const std::string& token, std::string& err)
+bool save_protected(const Provider& p, const fs::path& path, const std::string& text, std::string& err)
 {
     std::error_code ec;
-    fs::create_directories(state_dir(p), ec);
-    const fs::path path = token_file(p, s);
+    fs::create_directories(path.parent_path(), ec);
     std::string content;
 #ifdef _WIN32
-    DATA_BLOB in{static_cast<DWORD>(token.size()),
-                 reinterpret_cast<BYTE*>(const_cast<char*>(token.data()))};
+    DATA_BLOB in{static_cast<DWORD>(text.size()),
+                 reinterpret_cast<BYTE*>(const_cast<char*>(text.data()))};
     DATA_BLOB enc{};
     if (!CryptProtectData(&in, p.dpapi_desc, nullptr, nullptr, nullptr,
                           CRYPTPROTECT_UI_FORBIDDEN, &enc)) {
-        err = "DPAPI could not encrypt the token";
+        err = "DPAPI could not encrypt " + path.filename().string();
         return false;
     }
     content = std::string(kDpapiMagic) +
@@ -234,7 +234,7 @@ bool save_token(const Provider& p, const Site& s, const std::string& token, std:
     LocalFree(enc.pbData);
 #else
     (void)p.dpapi_desc;
-    content = token + "\n";
+    content = text + "\n";
 #endif
     const fs::path tmp = path.string() + ".tmp";
     {
@@ -246,9 +246,22 @@ bool save_token(const Provider& p, const Site& s, const std::string& token, std:
         out << content;
         if (!out) { err = "cannot write " + tmp.string(); return false; }
     }
+    std::fill(content.begin(), content.end(), '\0');
     fs::rename(tmp, path, ec);
     if (ec) { err = "cannot replace " + path.string() + ": " + ec.message(); return false; }
     return true;
+}
+
+TokenKind load_token(const Provider& p, const Site& s, std::string& token, std::string& err)
+{
+    const TokenKind k = load_protected(p, token_file(p, s), token, err, V(p) + " TOKEN SET");
+    if (k == TokenKind::None && !err.empty()) err = "the token file: " + err;
+    return k;
+}
+
+bool save_token(const Provider& p, const Site& s, const std::string& token, std::string& err)
+{
+    return save_protected(p, token_file(p, s), token, err);
 }
 
 // ---------------------------------------------------------------------------
@@ -325,11 +338,9 @@ bool network_ok(const Provider& p, const std::string& what)
     return cli::security::authorize_external_process((V(p) + " " + what).c_str(), true);
 }
 
-bool open_credentials(const Provider& p, const std::string& what, Site& site, std::string& token)
+bool token_credentials(const Provider& p, const std::string& what, const Site& site, std::string& token)
 {
-    if (!network_ok(p, what)) return false;
     std::string err;
-    if (!load_site(p, site, err)) { say(p, what + ": " + err); return false; }
     const TokenKind kind = load_token(p, site, token, err);
     if (kind == TokenKind::None) {
         say(p, what + ": " + (err.empty() ? "no token for " + site.slug + " -- run " + V(p) + " TOKEN SET" : err));
@@ -355,6 +366,14 @@ bool open_credentials(const Provider& p, const std::string& what, Site& site, st
                 std::to_string(left) + " day(s) left)");
     }
     return true;
+}
+
+bool open_credentials(const Provider& p, const std::string& what, Site& site, std::string& token)
+{
+    if (!network_ok(p, what)) return false;
+    std::string err;
+    if (!load_site(p, site, err)) { say(p, what + ": " + err); return false; }
+    return token_credentials(p, what, site, token);
 }
 
 // ---------------------------------------------------------------------------
@@ -554,7 +573,8 @@ void do_outbox(const Provider& p)
     say(p, "OUTBOX: " + std::to_string(n) + " queued message(s) in " + q.string() + " (local only; nothing is sent)");
 }
 
-void do_status(const Provider& p, const std::vector<const char*>& tables)
+void do_status(const Provider& p, const std::vector<const char*>& tables,
+               const std::function<void(const Site&)>& extra)
 {
     Site site; std::string err;
     const bool have_site = load_site(p, site, err);
@@ -587,6 +607,7 @@ void do_status(const Provider& p, const std::vector<const char*>& tables)
                      : exp + " (" + std::to_string(left) + " day(s) left" + (left <= kExpiryWarnDays ? "; renew soon)" : ")");
             std::cout << "  expires     : " << line << "\n";
         }
+        if (extra) extra(site);
         std::cout << "  tables      : " << table_dir(p, site.slug).string() << "\n";
         for (const char* t : tables) {
             const fs::path tp = table_dir(p, site.slug) / (std::string(t) + ".dbf");

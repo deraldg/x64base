@@ -7,7 +7,7 @@
 # lane: canvas_command
 # owner: member.derald
 # status: candidate
-# entry: bash labtalk/canvas/sandbox/canvas_current.sh fetch|build|up|seed|token|status|stop|down
+# entry: bash labtalk/canvas/sandbox/canvas_current.sh fetch|build|up|seed|token|devkey|status|stop|down
 #
 # The second Canvas test site. canvas_sandbox.sh runs Instructure's 2019
 # published image; this one builds canvas-lms from a pinned CURRENT release
@@ -31,6 +31,10 @@
 #   seed    fake courses CNV101 + CNV103, a teacher, two students (idempotent)
 #   token   seed, then write a 60-day token for the fake student to 0600 files
 #           outside the repo (same folders as canvas_sandbox.sh token)
+#   devkey  (C4) issue a developer key, public (default here: no secret, PKCE
+#           only) or confidential, and write <slug>.client (+ .secret) where
+#           CANVAS reads them; also resets the fake student's password into
+#           $CURRENT_DIR/student1.pass. Then: CANVAS SITE ... ; CANVAS LOGIN
 #   status  containers and the login page's HTTP code
 #   stop    stop the containers, keep everything
 #   down    remove the containers AND the database volumes (the clone stays)
@@ -170,6 +174,12 @@ cmd_token() {
   store_seed_token "$(rails_runner -e SEED_PRINT_TOKEN=1 /tmp/seed_canvas_sandbox.rb)" "$SLUG" "$SITE"
 }
 
+cmd_devkey() {
+  need_docker; require_running
+  dc cp "$HERE/devkey_canvas_sandbox.rb" web:/tmp/devkey_canvas_sandbox.rb >/dev/null
+  store_devkey "$(rails_runner -e DEVKEY_KIND="${1:-public}" /tmp/devkey_canvas_sandbox.rb)" "$SLUG" "$SITE" "$CURRENT_DIR"
+}
+
 cmd_status() {
   need_docker
   say "source: $SRC ($REF)"
@@ -184,8 +194,9 @@ case "${1:-}" in
   up)     cmd_up ;;
   seed)   cmd_seed ;;
   token)  cmd_token ;;
+  devkey) cmd_devkey "${2:-public}" ;;
   status) cmd_status ;;
   stop)   need_docker; dc stop ;;
   down)   need_docker; dc down -v ;;
-  *) echo "usage: $0 fetch|build|up|seed|token|status|stop|down" >&2; exit 2 ;;
+  *) echo "usage: $0 fetch|build|up|seed|token|devkey|status|stop|down" >&2; exit 2 ;;
 esac

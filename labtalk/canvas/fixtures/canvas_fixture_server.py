@@ -37,22 +37,54 @@ fixture server makes them happen:
   - a request that carries access_token in the URL is refused with 400, so a
     test can prove the client never puts the token there.
 
+OAuth2 (AIF-198 C4). The server also plays Canvas's sign-in endpoints, so
+CANVAS LOGIN can be tested with no school and no browser:
+
+  - GET /login/oauth2/auth checks the client id, response_type=code, a
+    loopback redirect, and PKCE (S256; required for a public client), then
+    "consents" at once and answers 302 to the redirect with code and state.
+    Add x_fixture=deny to the address to get error=access_denied instead.
+  - POST /login/oauth2/token takes grant_type authorization_code (single-use
+    code, redirect and code_verifier checked) or refresh_token. A
+    confidential client must send its secret; a public one rotates its
+    refresh token on every refresh, as Canvas does.
+  - DELETE /login/oauth2/token revokes the bearer token.
+  - Three fake developer keys (FIXTURE_CLIENTS): public, confidential, and a
+    public one whose access tokens last 5 seconds (so the refresh path runs).
+    Issued access tokens are accepted by every read endpoint.
+
 It listens on 127.0.0.1 only. GET /__fixture/requests (no token) returns the
 requests seen so far (path, query keys, whether Authorization was present;
-never the token value), so a test can check what the client sent.
+never the token value; for the OAuth2 endpoints, the form and query keys
+only), so a test can check what the client sent.
 """
 from __future__ import annotations
 
 import argparse
+import base64
+import hashlib
+import hmac
 import json
 import os
+import secrets
 import threading
+import time
 from datetime import date, timedelta
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import parse_qs, urlencode, urlsplit
+from urllib.parse import parse_qs, urlencode, urlsplit, urlunsplit
 
 FIXTURE_TOKEN = "7~fixture0token0for0x64base0tests0only"
+
+# Fake developer keys (AIF-198 C4). The secret is a published fake that only
+# this server accepts.
+FIXTURE_SECRET = "fixture0client0secret0for0x64base0tests"
+FIXTURE_CLIENTS = {
+    "10000000000001": {"kind": "public", "secret": None, "ttl": 3600},
+    "10000000000002": {"kind": "confidential", "secret": FIXTURE_SECRET, "ttl": 3600},
+    "10000000000003": {"kind": "short", "secret": None, "ttl": 5},
+}
+CLIENT_BY_KIND = {v["kind"]: k for k, v in FIXTURE_CLIENTS.items()}
 
 USER = {"id": 4001, "name": "Casey Student (fake)", "sortable_name": "Student (fake), Casey",
         "short_name": "Casey", "login_id": "cstudent", "locale": "en", "time_zone": "America/Los_Angeles"}
@@ -133,6 +165,9 @@ class State:
         self.lock = threading.Lock()
         self.requests: list[dict] = []
         self.hits: dict[str, int] = {}
+        self.codes: dict[str, dict] = {}      # code -> client, redirect, challenge
+        self.access: dict[str, dict] = {}     # access token -> client, expires
+        self.refresh: dict[str, str] = {}     # refresh token -> client
 
     def hit(self, key: str) -> int:
         with self.lock:
@@ -204,14 +239,18 @@ def make_handler(state: State, token: str):
                     self._send(200, list(state.requests))
                 return
 
+            kind = self._bearer_kind(auth)
             with state.lock:
-                state.requests.append({"path": path, "query_keys": sorted(query.keys()),
-                                       "authorization": bool(auth)})
+                state.requests.append({"method": "GET", "path": path, "query_keys": sorted(query.keys()),
+                                       "authorization": bool(auth), "bearer": kind})
+
+            if path == "/login/oauth2/auth":
+                return self._oauth_auth(query)
 
             if "access_token" in query:
                 self._error(400, "fixture refuses access_token in the URL; send Authorization: Bearer")
                 return
-            if auth != f"Bearer {token}":
+            if kind not in ("fixture", "oauth"):
                 self._error(401, "Invalid access token.", {"WWW-Authenticate": 'Bearer realm="canvas-lms"'})
                 return
 
@@ -277,10 +316,150 @@ def make_handler(state: State, token: str):
                     return self._error(404, "The specified resource does not exist.")
             self._error(404, "The specified resource does not exist.")
 
-        def do_POST(self) -> None:  # noqa: N802
-            self._error(405, "fixture server is read-only (GET only)")
+        # -- OAuth2 (C4) -------------------------------------------------------
+        def _bearer_kind(self, auth: str) -> str:
+            if not auth.startswith("Bearer "):
+                return "none"
+            value = auth[len("Bearer "):]
+            if value == token:
+                return "fixture"
+            with state.lock:
+                t = state.access.get(value)
+            if t is None:
+                return "unknown"
+            return "oauth" if t["expires"] > time.time() else "expired"
 
-        do_PUT = do_DELETE = do_PATCH = do_POST
+        def _oauth_fail(self, status: int, error: str, description: str) -> None:
+            self._send(status, {"error": error, "error_description": description})
+
+        def _oauth_auth(self, query: dict) -> None:
+            q = {k: v[0] for k, v in query.items()}
+            client = FIXTURE_CLIENTS.get(q.get("client_id", ""))
+            if client is None:
+                return self._oauth_fail(400, "invalid_client", "unknown client_id")
+            redirect = q.get("redirect_uri", "")
+            r = urlsplit(redirect)
+            if r.scheme != "http" or r.hostname not in ("127.0.0.1", "localhost"):
+                return self._oauth_fail(400, "invalid_request", "redirect_uri does not match client settings")
+            back = {"state": q["state"]} if "state" in q else {}
+
+            def go(params: dict) -> None:
+                sep = "&" if r.query else "?"
+                self.send_response(302)
+                self.send_header("Location", redirect + sep + urlencode({**params, **back}))
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+
+            if q.get("response_type") != "code":
+                return go({"error": "unsupported_response_type"})
+            challenge = q.get("code_challenge")
+            if challenge and q.get("code_challenge_method") != "S256":
+                return go({"error": "invalid_request", "error_description": "only S256"})
+            if client["secret"] is None and not challenge:
+                return go({"error": "invalid_request", "error_description": "a public client must use PKCE"})
+            if q.get("x_fixture") == "deny":
+                return go({"error": "access_denied", "error_description": "the user denied the request"})
+            code = secrets.token_urlsafe(24)
+            with state.lock:
+                state.codes[code] = {"client": q["client_id"], "redirect": redirect, "challenge": challenge}
+            return go({"code": code})
+
+        def _issue(self, client_id: str, rotate_refresh: str | None = None) -> dict:
+            client = FIXTURE_CLIENTS[client_id]
+            access = "fixture-oauth-" + secrets.token_urlsafe(24)
+            with state.lock:
+                state.access[access] = {"client": client_id, "expires": time.time() + client["ttl"]}
+                if rotate_refresh is None:
+                    rt = "fixture-refresh-" + secrets.token_urlsafe(24)
+                    state.refresh[rt] = client_id
+                else:
+                    rt = rotate_refresh
+            out = {"access_token": access, "token_type": "Bearer", "expires_in": client["ttl"],
+                   "user": {"id": USER["id"], "name": USER["name"], "global_id": "10000000004001"}}
+            if rt:
+                out["refresh_token"] = rt
+            return out
+
+        def _secret_ok(self, client: dict, form: dict) -> bool:
+            sent = form.get("client_secret")
+            if client["secret"] is None:
+                return sent is None
+            return sent is not None and hmac.compare_digest(sent, client["secret"])
+
+        def _form(self) -> dict:
+            n = int(self.headers.get("Content-Length") or 0)
+            raw = self.rfile.read(n).decode("utf-8") if n else ""
+            return {k: v[0] for k, v in parse_qs(raw, keep_blank_values=True).items()}
+
+        def do_POST(self) -> None:  # noqa: N802
+            parts = urlsplit(self.path)
+            if parts.path != "/login/oauth2/token":
+                return self._error(405, "fixture server is read-only (GET only)")
+            form = self._form()
+            with state.lock:
+                state.requests.append({"method": "POST", "path": parts.path, "form_keys": sorted(form.keys()),
+                                       "grant_type": form.get("grant_type", "")})
+            if "access_token" in parse_qs(parts.query):
+                return self._oauth_fail(400, "invalid_request", "no tokens in the URL")
+            client_id = form.get("client_id", "")
+            client = FIXTURE_CLIENTS.get(client_id)
+            if client is None:
+                return self._oauth_fail(401, "invalid_client", "unknown client_id")
+            grant = form.get("grant_type")
+            if grant == "authorization_code":
+                with state.lock:
+                    c = state.codes.pop(form.get("code", ""), None)
+                if c is None or c["client"] != client_id:
+                    return self._oauth_fail(400, "invalid_grant", "authorization_code not found")
+                if form.get("redirect_uri") != c["redirect"]:
+                    return self._oauth_fail(400, "invalid_grant", "redirect_uri does not match")
+                if c["challenge"]:
+                    verifier = form.get("code_verifier", "")
+                    calc = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
+                    if not hmac.compare_digest(calc, c["challenge"]):
+                        return self._oauth_fail(400, "invalid_grant", "code_verifier does not match")
+                elif client["secret"] is None:
+                    return self._oauth_fail(400, "invalid_grant", "a public client must use PKCE")
+                if not self._secret_ok(client, form):
+                    return self._oauth_fail(401, "invalid_client", "invalid client secret")
+                return self._send(200, self._issue(client_id))
+            if grant == "refresh_token":
+                rt = form.get("refresh_token", "")
+                with state.lock:
+                    owner = state.refresh.get(rt)
+                if owner != client_id:
+                    return self._oauth_fail(400, "invalid_grant", "refresh_token not found")
+                if not self._secret_ok(client, form):
+                    return self._oauth_fail(401, "invalid_client", "invalid client secret")
+                if client["secret"] is None:
+                    # Canvas rotates a public client's refresh token on every use.
+                    with state.lock:
+                        del state.refresh[rt]
+                    return self._send(200, self._issue(client_id))
+                return self._send(200, self._issue(client_id, rotate_refresh=""))
+            return self._oauth_fail(400, "unsupported_grant_type", "grant_type not supported")
+
+        def do_DELETE(self) -> None:  # noqa: N802
+            parts = urlsplit(self.path)
+            auth = self.headers.get("Authorization", "")
+            kind = self._bearer_kind(auth)
+            with state.lock:
+                state.requests.append({"method": "DELETE", "path": parts.path, "authorization": bool(auth),
+                                       "bearer": kind})
+            if parts.path != "/login/oauth2/token":
+                return self._error(405, "fixture server is read-only (GET only)")
+            value = auth[len("Bearer "):] if auth.startswith("Bearer ") else ""
+            with state.lock:
+                t = state.access.pop(value, None)
+                if t is not None:
+                    for rt, owner in list(state.refresh.items()):
+                        if owner == t["client"]:
+                            del state.refresh[rt]
+            if t is None:
+                return self._error(401, "Invalid access token.")
+            return self._send(200, {})
+
+        do_PUT = do_PATCH = do_POST
 
     return Handler
 
@@ -331,6 +510,26 @@ def write_token(site: str, days: int = 60) -> Path:
     return tok
 
 
+def write_client(site: str, kind: str) -> Path:
+    """Write <slug>.client (and <slug>.secret for the confidential key) where
+    CANVAS reads them, as CANVAS CLIENT SET would, without a console.
+
+    The ids and the secret are published fakes only this server accepts."""
+    d = state_dir()
+    d.mkdir(parents=True, exist_ok=True)
+    slug = site_slug(site)
+    cid = CLIENT_BY_KIND[kind]
+    (d / f"{slug}.client").write_text(json.dumps({"client_id": cid, "port": 0}) + "\n", encoding="ascii")
+    sec = d / f"{slug}.secret"
+    if FIXTURE_CLIENTS[cid]["secret"]:
+        fd = os.open(sec, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w", encoding="ascii") as f:
+            f.write(FIXTURE_CLIENTS[cid]["secret"] + "\n")
+    elif sec.exists():
+        sec.unlink()
+    return d / f"{slug}.client"
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--port", type=int, default=8790)
@@ -339,7 +538,15 @@ def main() -> int:
     ap.add_argument("--write-token", metavar="SITE", nargs="?", const="",
                     help="write the fake token (and a 60-day .expires) where CANVAS reads it for SITE "
                          "(default http://127.0.0.1:<port>), then exit; used by spec CANVASRO")
+    ap.add_argument("--write-client", metavar="SITE", nargs="?", const="",
+                    help="write a fake OAuth2 client (see --client) where CANVAS reads it for SITE, then exit")
+    ap.add_argument("--client", choices=sorted(CLIENT_BY_KIND), default="public",
+                    help="which fake developer key --write-client stores (default public)")
     args = ap.parse_args()
+    if args.write_client is not None:
+        site = args.write_client or f"http://127.0.0.1:{args.port}"
+        print(f"canvas fixture: fake {args.client} OAuth2 client for {site} written to {write_client(site, args.client)}")
+        return 0
     if args.print_token:
         print(FIXTURE_TOKEN)
         return 0
