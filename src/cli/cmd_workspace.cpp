@@ -583,6 +583,7 @@
 #include <filesystem>
 #include <chrono>
 #include <fstream>
+#include <atomic>
 #include "xbase/ramfs.hpp"
 #include <iomanip>
 #include <iostream>
@@ -615,6 +616,7 @@
 #include <ctime>
 #if DOTTALK_HAS_XINDEX
 #include "xindex/index_manager.hpp"
+#include "xindex/cdx_native_backend.hpp"   // DQ-0155: images carry index keys
 #include "xindex/attach.hpp"
 #include "xindex/index_engine.hpp"
 #endif
@@ -3340,6 +3342,45 @@ static bool derive_rule_members(const std::vector<dottalk::constraints::rules::w
     return ok && err.empty();
 }
 
+// DQ-0155 (owner ruling 2026-12-19 PT, "build keys when saving"): a MINIDB
+// carries every CDX member WITH its keys. A CDX built under the LMDB backend
+// keeps its keys in the LMDB env, which an image does not carry (LMDB is for
+// disks), so the container alone restores as tags with no keys; and a RAM
+// CDX edited since its last build carries a stale order. Build the native
+// CDX-V64 keys (RUN8 payloads) from the live table into a scratch copy of the
+// container with the existing RAM CDX builder, CdxNativeBackend::rebuild,
+// unchanged, and carry that copy. The source container is never written.
+// When the builder cannot serve a tag (it keys on a single field), the
+// container is carried as it is, and the restored order scans (DQ-0154).
+static bool carried_cdx_with_keys(xbase::DbArea& A, const fs::path& cdx, std::string& out) {
+    std::string bytes;
+    if (!read_all_bytes(cdx, bytes)) return false;
+    static std::atomic<unsigned> serial{0};
+    std::error_code ec;
+    const fs::path scratch = fs::temp_directory_path(ec) /
+        ("dottalk-minidb-cdx-" + std::to_string(static_cast<unsigned long long>(
+            std::chrono::steady_clock::now().time_since_epoch().count())) + "-" +
+         std::to_string(serial++) + ".cdx");
+    if (ec) return false;
+    {
+        std::ofstream o(scratch, std::ios::binary | std::ios::trunc);
+        if (!o.good()) return false;
+        o.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
+        if (!o.good()) { o.close(); fs::remove(scratch, ec); return false; }
+    }
+    bool ok = false;
+    try {
+        xindex::CdxNativeBackend builder(A, s8(scratch));
+        builder.rebuild();
+        builder.close();
+        ok = read_all_bytes(scratch, out);
+    } catch (...) {
+        ok = false;
+    }
+    fs::remove(scratch, ec);
+    return ok;
+}
+
 static fs::path rule_dir_for_area(const xbase::DbArea& A) {
     if (!A.dbfDir().empty()) return fs::path(A.dbfDir());
     return fs::path(A.filename()).parent_path();
@@ -3357,7 +3398,7 @@ static std::string build_minidb_container(const std::string& posture, const Save
     std::map<std::string, std::string> sources, destinations;
     std::map<int, std::pair<std::string, std::string>> area_paths;
     files_out = 0; bytes_out = 0;
-    auto add = [&](const fs::path& src, std::string rel, int area0) {
+    auto add = [&](const fs::path& src, std::string rel, int area0, const std::string* supplied = nullptr) {
         std::string source = s8(fs::absolute(src).lexically_normal());
 #if defined(_WIN32)
         source = to_lower(source);
@@ -3369,7 +3410,8 @@ static std::string build_minidb_container(const std::string& posture, const Save
         }
         if (destinations.count(to_lower(rel))) throw std::runtime_error("MINIDB member collision: " + rel);
         std::string bytes;
-        if (!read_all_bytes(src, bytes)) throw std::runtime_error("MINIDB cannot read " + s8(src));
+        if (supplied) bytes = *supplied;
+        else if (!read_all_bytes(src, bytes)) throw std::runtime_error("MINIDB cannot read " + s8(src));
         members += "FILE " + std::to_string(bytes.size()) + " " + rel + "\n";
         members += bytes;
         sources.emplace(source, rel); destinations.emplace(to_lower(rel), source);
@@ -3386,7 +3428,10 @@ static std::string build_minidb_container(const std::string& posture, const Save
             const std::string idx = getOrderNameSafe(A);
             if (!idx.empty() && to_lower(idx) != "none") {
                 const fs::path ip(idx);
-                index_path = add(ip, "indexes/" + s8(ip.filename()), area0).substr(8);
+                std::string keyed;
+                const bool is_cdx = to_lower(s8(ip.extension())) == ".cdx";
+                const bool built = is_cdx && carried_cdx_with_keys(A, ip, keyed);
+                index_path = add(ip, "indexes/" + s8(ip.filename()), area0, built ? &keyed : nullptr).substr(8);
             }
             area_paths.emplace(area0, std::make_pair(table_path, index_path));
             // Memo sidecar carriage, landed 2026-08-12. CITATION CORRECTED

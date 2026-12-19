@@ -147,6 +147,12 @@ int main() {
                     run(session, select);
                     command(session, "GO BOTTOM"); command(session, "SKIP 1");
                     const auto seek = command(session, "SEEK 'committed parent'");
+                    // DQ-0155: the image carried the index keys, so the
+                    // restored order is fresh and serves an ordered LIST.
+                    const auto listed = command(session, "LIST ALL");
+                    require(listed.transcript.find("ordered backend unavailable") == std::string::npos &&
+                            listed.transcript.find("committed parent") != std::string::npos,
+                        "restored index carries its keys: " + listed.transcript);
                     const auto browse = command(session, "BROWSE");
                     require(browse.table.current_record == 1 && browse.table.order != "natural" && !browse.table.order.empty(),
                         "restored active index finds known key: " + seek.transcript);
