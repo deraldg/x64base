@@ -63,6 +63,9 @@
 #include "cli/fn_autoreg.hpp"      // dottalk::ensure_builtin_commands_registered
 #include "app_icon.hpp"            // src/gui/wx/res: the house x64base icon set
 #include "dottalk/version.hpp"      // release_label_of: the app's own version label
+#ifdef UIDEF_TEXT_SIZE
+#include "ui_text_settings.hpp"         // one text size for the house apps
+#endif
 #include <sstream>
 #endif
 
@@ -231,6 +234,26 @@ extern "C" void uidef_host_frame(wxFrame* frame) {
 #endif
 #else
     (void)frame;
+#endif
+}
+
+// One text size for the house apps (owner 2026-12-19: "one source of truth for
+// all our apps"): the per-user file the LabTalk Portal writes too
+// (gui/uidef/ui_text_settings.hpp). Applied after the window is built and before it
+// is shown; a build without ui_text_settings.cpp (uidef_wx_demo) leaves fonts alone.
+extern "C" void uidef_host_frame_ready(wxFrame* frame) {
+#ifdef UIDEF_TEXT_SIZE
+    uidef_text::install(frame);
+#else
+    (void)frame;
+#endif
+}
+
+extern "C" void uidef_host_dress(wxWindow* top) {
+#ifdef UIDEF_TEXT_SIZE
+    uidef_text::dress(top);
+#else
+    (void)top;
 #endif
 }
 

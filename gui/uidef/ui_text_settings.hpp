@@ -1,0 +1,35 @@
+// gui/uidef/ui_text_settings.hpp -- one per-user text size for the house GUIs.
+//
+// Owner 2026-12-19: "can we add fonts, and or a least typeface sizes, its hard
+// for me to see the tiny words in the portal launcher" and "add it to our erp
+// browser too". The LabTalk Portal (Python Tk) and this app read and write the
+// SAME file, and owner 2026-12-19: "that should be central, one source of truth
+// for all our apps". The contract is docs/contracts/X64BASE_UI_TEXT_SETTINGS_V1.md
+// (Python reader: labtalk/portal/ui_text_settings.py); this is the one C++
+// reader/writer, for every wx app (generated UIDEF frames, the Workbench):
+//
+//   Windows  %LOCALAPPDATA%\x64base\ui\text_size.json
+//   else     $XDG_CONFIG_HOME (or ~/.config)/x64base/ui/text_size.json
+//   {"version": 1, "font_size": <points 8..32; missing or <= 0 = system default>,
+//    "font_family": "<family or empty = system default>",
+//    "fixed_family": "<monospace family or empty>"}
+//
+// Missing or bad file = system defaults, never an error. A change rewrites the
+// whole file atomically (temp file, then replace) and keeps unknown keys.
+// Keys: Ctrl+= larger, Ctrl+- smaller (1 point each), Ctrl+0 back to the
+// system default (font_size removed, families emptied); also a View menu.
+#pragma once
+
+class wxWindow;
+class wxFrame;
+
+namespace uidef_text {
+
+// Before the frame is shown: apply the saved size and family to the frame and
+// every window in it, and add the View menu and its keys.
+void install(wxFrame* frame);
+
+// A dialog built later (Add row): the same size and family.
+void dress(wxWindow* top);
+
+}  // namespace uidef_text
