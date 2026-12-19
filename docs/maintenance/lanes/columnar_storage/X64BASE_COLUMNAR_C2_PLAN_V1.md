@@ -339,9 +339,54 @@ Plan: Claude Doc "Index-only answers" (2026-12-19 PT). Owner chose
   LastWriteTime); Check-C3A reports whether the delta line reads "complete"
   after close there.
 
+## C3b: reads use the delta (DQ-0152)
+
+- Owner "goo" (2026-12-19 PT), after C3a passed on Grimwood: carry on through
+  C3b and C3c, each its own PR. CLI only, no engine core.
+- A STALE copy is still read when its delta is complete and its stamps
+  match the table now (the test that makes the XCOL DELTA line say
+  "complete"). The blocks holding a changed row are dirty: load_zone_map
+  marks every cell of a dirty block unusable, so SQLSEL WHERE skipping and
+  COUNT FOR never pass one over, and try_xcol_aggregate reads a dirty block
+  from the table, encoded as BUILDCOL would (new cli::xcol::encode_rows,
+  the same encode_value), deciding it row by row like a C2b-3 undecided
+  block. Rows past the copy's end (appends) are read the same way, in
+  block-sized units.
+- The writer's own open session (ruling C3-c): this process's open write
+  session on the area is read too; its rows are dirty, once every earlier
+  generation has a closed session and the session found the table as the
+  last closed session (or the copy) left it (record count, size,
+  structure; not mtime, which its own generation bump has moved). The
+  XCOL DELTA line then ends "; open session here: R row(s), read here".
+  Specs XCOL_SKIP K6/K7, XCOL_SQLSEL_SKIP S9 and XCOL_SQLSEL_AGG G9 wrote
+  and read in one open and expected "stale": they now read the copy.
+- Not rescued (stale exactly as before, same reason text): an incomplete or
+  damaged delta, another writer's open session (another area or process),
+  a changed structure, fewer rows than the copy.
+- Ruling C3-f: past 25% dirty blocks the trace adds "; MERGECOL
+  suggested".
+- Trace: aggregate line adds "; d changed block(s) and n new row(s) read
+  from the table"; skip lines add "(d changed since the copy, n new
+  row(s))". Switch DOTTALK_XCOL_DELTA_READ=0.
+- Proof: spec XCOL_DELTA_READ (registry 206: R1 one changed row, R2
+  appends, R3 WHERE skip + COUNT FOR, R4 DELETE/NULL/date in a changed
+  block, R5 open session stays stale, R6 PACK stale then BUILDCOL fresh;
+  the build with the switch off fails it); all specs same verdicts as
+  C3a; ODBC driver 8/8; differential with write sessions between BUILDCOL
+  and the reads (UPDATE, REPLACE, DELETE, RECALL, APPEND; seeds 1-100,
+  6,000 statements, COLUMNAR AUTO vs OFF) 0 differences, about 1,250 of
+  them read with changed blocks or new rows.
+- Linux 1M (CT1M, cloud), COUNT/SUM/MIN/MAX plus a WHERE SUM in one
+  process (start-up included), after one closed session that changed:
+  100 rows 0.03 s (switch off 1.7 s, copy off 1.7 s); 1% contiguous (2
+  dirty blocks) 0.03 s vs 1.8 s; 10% contiguous (13 blocks) 0.06 s vs
+  1.6 s; 1% scattered (every block dirty) 0.18 s vs 1.8 s. Same answers in
+  every case.
+- Second differential, half the seeds reading inside the writer's own open
+  session: seeds 201-300, 6,000 statements, 0 differences.
+
 ## Next
 
 - Candidate: a NULL WHERE cell decided by SQL three-valued logic instead
   of falling back (needs a go).
-- C3b: reads use the delta (dirty blocks handled like C2b-3 undecided
-  blocks); C3c: MERGECOL re-encodes the dirty blocks only.
+- C3c: MERGECOL re-encodes the dirty blocks only (next).

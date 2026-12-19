@@ -21,8 +21,8 @@
 * Note K4: COUNT FOR C < 50 is 49: the NULL on record 100 is not taken
 * (ruling R5, DQ-0139). It read 50 before that fix, which is how this spec
 * found the bug.
-* K5 AND/OR/NOT. K6 DELETE FOR / RECALL FOR over a skipping scan. K7 a stale
-* copy is not used. K8 a term the zone map cannot answer (A * 2 > 0): on
+* K5 AND/OR/NOT. K6 DELETE FOR / RECALL FOR over a skipping scan. K7 a changed
+* row: its block is read, not skipped (C3b). K8 a term the zone map cannot answer (A * 2 > 0): on
 * the LEFT of AND nothing is skipped (the zone test reads AND left first,
 * as the row test does); on the right the blocks are skipped. A function
 * term (LEN(TRIM(STR(A)))) makes the scan row-at-a-time: no skipping.

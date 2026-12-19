@@ -1664,6 +1664,8 @@ struct DmlRowFilter {
 struct XcolSkip {
     std::vector<std::pair<std::uint64_t, std::uint64_t>> ranges;
     std::uint32_t blocks = 0, skipped = 0;
+    std::uint32_t dirty = 0;      // C3b: changed since the copy (never skipped)
+    std::uint64_t new_rows = 0;   // C3b: past the copy's end (always read)
     std::string why;
 };
 XcolSkip xcol_skip_ranges(QueryExecution& execution, xbase::DbArea& area,
@@ -1678,6 +1680,8 @@ XcolSkip xcol_skip_ranges(QueryExecution& execution, xbase::DbArea& area,
     cli::xcol::ZoneMap zm;
     if (!cli::xcol::load_zone_map(area, zm, &out.why)) return out;
     out.blocks = zm.blocks;
+    out.dirty = zm.dirty_blocks;
+    out.new_rows = zm.new_rows();
     const auto ranges = cli::xcol::false_ranges(zm, [&](std::uint32_t b) {
         return dottalk::expr::zone_verdict(*bound, [&](int f1, double& mn, double& mx) {
             const cli::xcol::ZoneRange* z = zm.cell(b, f1);
@@ -1702,6 +1706,11 @@ void report_xcol_skip(QueryExecution& execution, const std::string& what,
     std::string line = "XCOL: SQLSEL " + what + " ";
     if (used) {
         line += "skipped " + std::to_string(x.skipped) + " of " + std::to_string(x.blocks) + " blocks";
+        if (x.dirty > 0 || x.new_rows > 0)   // C3b
+            line += " (" + std::to_string(x.dirty) + " changed since the copy, " +
+                    std::to_string(x.new_rows) + " new row(s))";
+        if (x.blocks > 0 && static_cast<std::uint64_t>(x.dirty) * 4 > x.blocks)   // ruling C3-f
+            line += "; MERGECOL suggested";
     } else {
         line += "no skipping (" + (x.blocks > 0 ? not_used_why : x.why) + ")";
     }
@@ -6576,6 +6585,8 @@ struct XcolAggregate {
     bool used = false;
     std::uint64_t rows = 0;
     std::uint32_t blocks = 0, skipped = 0, undecided = 0;
+    std::uint32_t dirty = 0;      // C3b: blocks changed since the copy, read from the table
+    std::uint64_t new_rows = 0;   // C3b: rows past the copy's end, read from the table
     std::vector<XcolAggregateItem> items;
 };
 
@@ -6670,8 +6681,13 @@ bool try_xcol_aggregate(QueryExecution& execution, const std::string& from_claus
     // 0 = false for every row (passed over), 1 = true for every row, 2 =
     // undecided: C2b-3 (2026-12-19 PT, owner "go all three") decides such a
     // block row by row from the copy's values of the WHERE fields.
+    // C3b (2026-12-19 PT): a block changed since the copy was built (zm.dirty)
+    // and the rows past the copy's end are read from the table, encoded as
+    // BUILDCOL would (cli::xcol::encode_rows), and decided row by row like an
+    // undecided block.
     std::vector<unsigned char> take(zm.blocks, 1);
     for (std::uint32_t b = 0; b < zm.blocks; ++b) {
+        if (zm.dirty[b]) { take[b] = 3; ++out.dirty; continue; }
         if (!bound) continue;
         const auto verdict = dottalk::expr::zone_verdict(*bound, [&](int f1, double& mn, double& mx) {
             const cli::xcol::ZoneRange* z = zm.cell(b, f1);
@@ -6698,7 +6714,8 @@ bool try_xcol_aggregate(QueryExecution& execution, const std::string& from_claus
     std::vector<int> wfields;
     std::vector<char> wtype;
     cli::xcol::ColumnReader wreader;
-    if (out.undecided > 0) {
+    out.new_rows = zm.new_rows();
+    if (bound && (out.undecided > 0 || out.dirty > 0 || out.new_rows > 0)) {
         wfields = dottalk::expr::zone_fields(*bound);
         if (wfields.empty()) { why = "no WHERE field the copy holds"; return false; }
         for (const int f1 : wfields)
@@ -6741,11 +6758,26 @@ bool try_xcol_aggregate(QueryExecution& execution, const std::string& from_claus
         }
         return v;
     };
-    for (std::uint32_t b = 0; ok && b < zm.blocks; ++b) {
-        if (!take[b]) continue;
-        if (!reader.read(b, bv, &why)) { ok = false; break; }
-        const bool by_row = take[b] == 2;
-        if (by_row && !wreader.read(b, wbv, &why)) { ok = false; break; }
+    // The copy's blocks, then the new rows past its end in block-sized units.
+    const std::uint64_t tail_units = (out.new_rows + cli::xcol::kBlockRowsPublic - 1) / cli::xcol::kBlockRowsPublic;
+    const std::uint64_t units = static_cast<std::uint64_t>(zm.blocks) + tail_units;
+    for (std::uint64_t u = 0; ok && u < units; ++u) {
+        const std::uint32_t b = static_cast<std::uint32_t>(std::min<std::uint64_t>(u, zm.blocks));
+        const bool from_table = u >= zm.blocks || take[b] == 3;
+        if (u < zm.blocks && !take[b]) continue;
+        if (from_table) {
+            const std::uint64_t first = u < zm.blocks ? zm.first[b]
+                : zm.copy_rows + 1 + (u - zm.blocks) * cli::xcol::kBlockRowsPublic;
+            const std::uint64_t end = u < zm.blocks ? zm.first[b] + zm.rows[b]
+                : std::min<std::uint64_t>(first + cli::xcol::kBlockRowsPublic, zm.rows_now + 1);
+            cursor_moved = true;
+            if (!cli::xcol::encode_rows(*area, fields, first, static_cast<std::uint32_t>(end - first), bv, &why)) { ok = false; break; }
+            if (bound && !cli::xcol::encode_rows(*area, wfields, first, static_cast<std::uint32_t>(end - first), wbv, &why)) { ok = false; break; }
+        } else {
+            if (!reader.read(b, bv, &why)) { ok = false; break; }
+        }
+        const bool by_row = from_table ? static_cast<bool>(bound) : take[b] == 2;
+        if (by_row && !from_table && !wreader.read(b, wbv, &why)) { ok = false; break; }
         for (std::uint32_t r = 0; ok && r < bv.rows; ++r) {
             if (bv.deleted[r]) continue;
             const std::uint64_t recno = bv.first + r;
@@ -6764,7 +6796,7 @@ bool try_xcol_aggregate(QueryExecution& execution, const std::string& from_claus
                 });
                 if (verdict == dottalk::expr::BoundVerdict::Defer) {
                     why = "WHERE is undecided for record " + std::to_string(recno) + " (block " +
-                          std::to_string(b + 1) + " of " + std::to_string(zm.blocks) + ")";
+                          std::to_string(u + 1) + " of " + std::to_string(units) + ")";
                     ok = false;
                     break;
                 }
@@ -7260,6 +7292,11 @@ bool execute_aggregate_term(QueryExecution& execution, const std::string& tail,
                         std::to_string(xagg.blocks) + " blocks skipped";
                 if (xagg.undecided > 0)
                     line += ", " + std::to_string(xagg.undecided) + " decided row by row";
+                if (xagg.dirty > 0 || xagg.new_rows > 0)   // C3b
+                    line += "; " + std::to_string(xagg.dirty) + " changed block(s) and " +
+                            std::to_string(xagg.new_rows) + " new row(s) read from the table";
+                if (xagg.blocks > 0 && static_cast<std::uint64_t>(xagg.dirty) * 4 > xagg.blocks)   // ruling C3-f
+                    line += "; MERGECOL suggested";
                 line += ")";
             } else {
                 line += "not read from the column copy (" + xagg_why + ")";

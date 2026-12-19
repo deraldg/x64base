@@ -337,6 +337,7 @@ enum class RegressionValidator {
     IndexAggV1,          // 2026-12-19 SQLSEL MIN/MAX read from an index tag (columnar step 3, I1)
     IndexRideAnyV1,      // 2026-12-19 SQLSEL ORDER BY LIMIT rides any tag on the field (columnar step 3, I2)
     XcolDeltaV1,         // 2026-12-19 column copy delta (.xcold) recorded per write session (columnar C3a)
+    XcolDeltaReadV1,     // 2026-12-19 reads use the delta: changed blocks + new rows from the table (columnar C3b)
     ForNullV1,           // 2026-12-19 a FOR that comes out NULL is not taken (ruling R5)
     ScanBoundEvalV1      // 2026-12-18 bound FOR leaves (columnar lane C0b), same rowset
 };
@@ -462,7 +463,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 205> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 206> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -2296,11 +2297,20 @@ constexpr std::array<RegressionSpec, 205> kRegressionSpecs{{
     {
         "XCOL_DELTA",
         "xcol_delta_regression.dts",
-        "THE COLUMN COPY RECORDS WHICH ROWS EACH WRITE SESSION CHANGED (columnar lane C3a, owner 'Accept all, start C3a' 2026-12-19 PT on the C3 plan; rulings C3-a..C3-h and the CS-h engine-core write hook). xbase gains a hook seam shaped like index_hooks (xbase/write_hooks.hpp): session_start after a session's write-generation bump, row_write before each in-place row write (writeCurrent), session_close from DbArea::close(). The CLI installs it at start-up (DOTTALK_XCOL_DELTA=0 does not); a process that installs nothing (ODBC driver, BBS daemon) still bumps the generation. When a table with a column copy closes, the session's distinct record numbers, its generations and the table's stamps are appended to <table>.xcold (temp file + rename; the file names its copy by generation and build time). Appends need no entry: rows past the copy's end are new. A session that never closes (crash) leaves no record, so the generation chain breaks. BUILDCOL STATUS and STATUS print one 'XCOL DELTA' line: sessions, changed rows, dirty blocks, new rows, the generation span, complete or incomplete (why), and this process's open session. C3a only records: reads still treat any write as stale (C3b reads the delta, C3c adds MERGECOL). BUILDCOL and DROPCOL start the delta over; ERASE TABLE removes it (table_companions). Fixture XDLFIX: 20,000 rows (3 blocks), A = RECNO(), F. XcolDeltaV1 grades six blocks: D1 an open session in this process, then one closed session (a row written twice counts once); D2 DELETE, APPEND BLANK (one new row) and SQLSEL UPDATE; D3 two work areas (USE AGAIN) closing in the other order stay complete; D4 BUILDCOL removes the .xcold; D5 PACK (no session record) reads incomplete; D6 DROPCOL and ERASE TABLE remove it. Disposable SANDBOX XDLFIX erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        "THE COLUMN COPY RECORDS WHICH ROWS EACH WRITE SESSION CHANGED (columnar lane C3a, owner 'Accept all, start C3a' 2026-12-19 PT on the C3 plan; rulings C3-a..C3-h and the CS-h engine-core write hook). xbase gains a hook seam shaped like index_hooks (xbase/write_hooks.hpp): session_start after a session's write-generation bump, row_write before each in-place row write (writeCurrent), session_close from DbArea::close(). The CLI installs it at start-up (DOTTALK_XCOL_DELTA=0 does not); a process that installs nothing (ODBC driver, BBS daemon) still bumps the generation. When a table with a column copy closes, the session's distinct record numbers, its generations and the table's stamps are appended to <table>.xcold (temp file + rename; the file names its copy by generation and build time). Appends need no entry: rows past the copy's end are new. A session that never closes (crash) leaves no record, so the generation chain breaks. BUILDCOL STATUS and STATUS print one 'XCOL DELTA' line: sessions, changed rows, dirty blocks, new rows, the generation span, complete or incomplete (why), and this process's open session. C3a records; C3b reads the delta (XCOL_DELTA_READ), C3c adds MERGECOL. BUILDCOL and DROPCOL start the delta over; ERASE TABLE removes it (table_companions). Fixture XDLFIX: 20,000 rows (3 blocks), A = RECNO(), F. XcolDeltaV1 grades six blocks: D1 an open session in this process, then one closed session (a row written twice counts once); D2 DELETE, APPEND BLANK (one new row) and SQLSEL UPDATE; D3 two work areas (USE AGAIN) closing in the other order stay complete; D4 BUILDCOL removes the .xcold; D5 PACK (no session record) reads incomplete; D6 DROPCOL and ERASE TABLE remove it. Disposable SANDBOX XDLFIX erased at both ends; mints no catalog row. Explicit-run until soaked.",
         false,
         false,
         RegressionValidator::XcolDeltaV1,
         true    // BUILDCOL / STATUS lines report through cli::cmdout
+    },
+    {
+        "XCOL_DELTA_READ",
+        "xcol_delta_read_regression.dts",
+        "READS USE THE COLUMN COPY'S DELTA: A STALE COPY WITH A COMPLETE RECORD OF CHANGED ROWS IS STILL READ (columnar lane C3b, owner 'Accept all, start C3a' 2026-12-19 PT on the C3 plan, then 'goo' to carry on through C3b). When a copy is stale only because of write sessions that each closed and recorded their rows in <table>.xcold (C3a), and the record is complete and its stamps match the table now, the blocks holding a changed row are DIRTY: every zone of a dirty block is unusable, so no WHERE passes it over (SQLSEL WHERE skipping and COUNT FOR read its rows), and an SQLSEL plain aggregate reads a dirty block from the table, encoded as BUILDCOL would (cli::xcol::encode_rows), deciding it row by row like a C2b-3 undecided block. Rows past the copy's end (appends) are read from the table the same way. This process's own open write session on the area is read too (ruling C3-c: its rows are dirty, once every earlier generation has a closed session and the table is as the last session left it); an incomplete or unreadable record, another writer's open session, or a changed structure leaves the copy stale exactly as before, with the same reason text. Past 25% dirty blocks the trace adds '; MERGECOL suggested' (ruling C3-f). Trace: the aggregate line adds '; d changed block(s) and n new row(s) read from the table', the skip lines add '(d changed since the copy, n new row(s))'. DOTTALK_XCOL_DELTA_READ=0 turns it off. CLI only. Fixture XDRFIX: 20,000 rows (3 blocks), A = RECNO(), F N(10,2) NULL, D. XcolDeltaReadV1 grades six blocks: R1 one changed row, aggregates with and without WHERE, the same under OFF; R2 50 appended rows; R3 SQLSEL WHERE skipping and COUNT FOR keep the changed block and the new rows; R4 DELETE, a NULL and a date in a changed block; R5 the writer's own open session is read, a second writing area makes it stale, after both close the delta answers; R6 PACK breaks the record (stale, rows only), BUILDCOL makes it fresh. Disposable SANDBOX XDRFIX erased at the end; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::XcolDeltaReadV1,
+        true    // SQLSEL diagnostics and STATUS report through cli::cmdout
     },
     {
         "FOR_NULL",
@@ -8106,10 +8116,12 @@ bool validate_xcol_skip(const std::string& transcript)
     static constexpr std::array<const char*, 8> k6{{
         "XCOL: skipped 2 of 3 blocks", "5 deleted",
         "XCOL: no skipping (no bound predicate)", "5",
-        "XCOL: no skipping (stale (write generation * -> *))", "5 recalled",
+        // C3b (ruling C3-c): the writer's own open session reads the copy.
+        "XCOL: skipped 2 of 3 blocks (1 changed since the copy, 0 new row(s)); MERGECOL suggested", "5 recalled",
         "XCOL: no skipping (no bound predicate)", "0"}};
     static constexpr std::array<const char*, 4> k7{{
-        "XCOL: no skipping (stale (write generation * -> *))", "1000",
+        // C3b (ruling C3-c): the writer's own open session reads the copy.
+        "XCOL: skipped 1 of 3 blocks (2 changed since the copy, 0 new row(s)); MERGECOL suggested", "1000",
         "XCOL: skipped 2 of 3 blocks", "1000"}};
     static constexpr std::array<const char*, 6> k8{{
         "XCOL: skipped 0 of 3 blocks", "9",
@@ -8374,7 +8386,8 @@ bool validate_xcol_sqlsel_agg(const std::string& transcript)
         "XCOL: SQLSEL aggregate not read from the column copy (an item the copy does not answer (COUNT(C)))",
         "SQLSEL: aggregation produced 1 group row(s) from 19802 source row(s).",
         "19802",
-        "XCOL: SQLSEL aggregate not read from the column copy (stale (write generation 2 -> 3))",
+        // C3b (ruling C3-c): the writer's own open session reads the copy.
+        "XCOL: SQLSEL aggregate read from the column copy (0 of 3 blocks skipped; 1 changed block(s) and 0 new row(s) read from the table; MERGECOL suggested)",
         "SQLSEL: aggregation produced 1 group row(s) from 19802 source row(s).",
         "1380389.303",
         "XCOL: SQLSEL aggregate read from the column copy (0 of 3 blocks skipped)",
@@ -8638,7 +8651,7 @@ bool validate_xcol_delta(const std::string& transcript)
     static constexpr std::array<const char*, 5> d1{{
         "XCOL        : fresh, 20000 rows, 2 columns, 372 KB",
         "XCOL        : stale (write generation 1 -> 2), 20000 rows, 2 columns, 372 KB",
-        "XCOL DELTA  : 0 session(s), 0 changed row(s) in 0 block(s), 0 new row(s); generation 1 -> 2; open session here: 2 row(s)",
+        "XCOL DELTA  : 0 session(s), 0 changed row(s) in 0 block(s), 0 new row(s); generation 1 -> 2; open session here: 2 row(s), read here",
         "XCOL        : stale (write generation 1 -> 2), 20000 rows, 2 columns, 372 KB",
         "XCOL DELTA  : 1 session(s), 2 changed row(s) in 2 block(s), 0 new row(s); generation 1 -> 2, complete"}};
     static constexpr std::array<const char*, 3> d2{{
@@ -8671,6 +8684,157 @@ bool validate_xcol_delta(const std::string& transcript)
     std::cout << "XCOL_DELTA: PASS -- 6/6 blocks: each write session's changed rows reach\n"
                  "  the .xcold at close; appends, two areas, BUILDCOL, PACK, DROPCOL and ERASE\n"
                  "  checked.\n";
+    return true;
+}
+
+// Columnar C3b (2026-12-19 PT): XCOL_DELTA_READ keeps the XCOL lines (the
+// copy line without its build time), the XCOL: trace lines, SQLSEL result
+// rows (" | "), bare counts, the SQLSEL NULL notes and PACK's line.
+template <std::size_t N>
+bool require_xcol_delta_read_lines(const std::string& transcript, const char* marker,
+                                   const std::array<const char*, N>& expected)
+{
+    const char* L = "XCOL_DELTA_READ";
+    std::vector<std::string> all, got;
+    std::string error;
+    if (!transcript_block(transcript, std::string(marker) + "-BEGIN",
+                          std::string(marker) + "-END", all, error)) {
+        std::cout << L << ": FAIL -- " << error << "\n";
+        return false;
+    }
+    for (const auto& raw : all) {
+        std::string l = clean_transcript_line(raw);
+        while (l.rfind(". ", 0) == 0) l = clean_transcript_line(l.substr(2));
+        if (l.empty() || l == ".") continue;
+        if (l.rfind("XCOL        :", 0) == 0) {
+            const auto b = l.find(", built ");
+            got.push_back(b == std::string::npos ? l : l.substr(0, b));
+        } else if (l.rfind("XCOL", 0) == 0 || l.find(" | ") != std::string::npos ||
+                   l.rfind("PACK complete", 0) == 0 ||
+                   (l.rfind("SQLSEL: ", 0) == 0 && l.find(" aggregate -- ") != std::string::npos) ||
+                   std::all_of(l.begin(), l.end(), [](unsigned char c) { return std::isdigit(c) != 0; })) {
+            got.push_back(l);
+        }
+    }
+    bool ok = got.size() == N;
+    for (std::size_t i = 0; ok && i < N; ++i) ok = got[i] == expected[i];
+    if (!ok) {
+        std::cout << L << ": FAIL -- " << marker << " expected " << N << " graded line(s):\n";
+        for (const char* e : expected) std::cout << "  expected: " << e << "\n";
+        for (const auto& g : got) std::cout << "  actual  : " << g << "\n";
+    }
+    return ok;
+}
+
+bool validate_xcol_delta_read(const std::string& transcript)
+{
+    static constexpr std::array<const char*, 19> r1{{
+        "XCOL        : stale (write generation 1 -> 2), 20000 rows, 3 columns, 548 KB",
+        "XCOL DELTA  : 1 session(s), 1 changed row(s) in 1 block(s), 0 new row(s); generation 1 -> 2, complete",
+        "XCOL: SQLSEL aggregate read from the column copy (0 of 3 blocks skipped; 1 changed block(s) and 0 new row(s) read from the table; MERGECOL suggested)",
+        "COUNT(*) | SUM(F) | MIN(F) | MAX(F)",
+        "20000 | 994995.00 | 0.00 | 5000.00",
+        "XCOL: SQLSEL aggregate read from the column copy (2 of 3 blocks skipped; 1 changed block(s) and 0 new row(s) read from the table; MERGECOL suggested)",
+        "COUNT(*) | SUM(F) | MAX(F)",
+        "7999 | 400995.00 | 5000.00",
+        "XCOL: SQLSEL aggregate read from the column copy (1 of 3 blocks skipped; 1 changed block(s) and 0 new row(s) read from the table; MERGECOL suggested)",
+        "COUNT(*) | SUM(F)",
+        "3616 | 179580.00",
+        "COUNT(*) | SUM(F) | MIN(F) | MAX(F)",
+        "20000 | 994995.00 | 0.00 | 5000.00",
+        "XCOL: SQLSEL XDRFIX no skipping (SET COLUMNAR OFF)",
+        "COUNT(*) | SUM(F) | MAX(F)",
+        "7999 | 400995.00 | 5000.00",
+        "XCOL: SQLSEL XDRFIX no skipping (SET COLUMNAR OFF)",
+        "COUNT(*) | SUM(F)",
+        "3616 | 179580.00"}};
+    static constexpr std::array<const char*, 8> r2{{
+        "XCOL        : stale (write generation 1 -> 3), 20000 rows, 3 columns, 548 KB",
+        "XCOL DELTA  : 2 session(s), 1 changed row(s) in 1 block(s), 50 new row(s); generation 1 -> 3, complete",
+        "XCOL: SQLSEL aggregate read from the column copy (1 of 3 blocks skipped; 1 changed block(s) and 50 new row(s) read from the table; MERGECOL suggested)",
+        "COUNT(*) | SUM(F) | MAX(F) | MAX(D)",
+        "3666 | 529580.00 | 7000.00 | 20300101",
+        "XCOL: SQLSEL XDRFIX no skipping (SET COLUMNAR OFF)",
+        "COUNT(*) | SUM(F) | MAX(F) | MAX(D)",
+        "3666 | 529580.00 | 7000.00 | 20300101"}};
+    static constexpr std::array<const char*, 16> r3{{
+        "XCOL: SQLSEL XDRFIX skipped 2 of 3 blocks (1 changed since the copy, 50 new row(s)); MERGECOL suggested",
+        "A | F",
+        "5 | 5000.00",
+        "20001 | 7000.00",
+        "20002 | 7000.00",
+        "20003 | 7000.00",
+        "XCOL: skipped 2 of 3 blocks (1 changed since the copy, 50 new row(s)); MERGECOL suggested",
+        "4",
+        "XCOL: SQLSEL XDRFIX no skipping (SET COLUMNAR OFF)",
+        "A | F",
+        "5 | 5000.00",
+        "20001 | 7000.00",
+        "20002 | 7000.00",
+        "20003 | 7000.00",
+        "XCOL: no skipping (skipping is off)",
+        "4"}};
+    static constexpr std::array<const char*, 19> r4{{
+        "XCOL        : stale (write generation 1 -> 4), 20000 rows, 3 columns, 548 KB",
+        "XCOL DELTA  : 3 session(s), 3 changed row(s) in 2 block(s), 50 new row(s); generation 1 -> 4, complete",
+        "XCOL: SQLSEL aggregate read from the column copy (0 of 3 blocks skipped; 2 changed block(s) and 50 new row(s) read from the table; MERGECOL suggested)",
+        "SQLSEL: COUNT(F) aggregate -- 20048 of 20049 row(s) carried a value; 1 NULL.",
+        "SQLSEL: SUM(F) aggregate -- 20048 of 20049 row(s) carried a value; 1 NULL.",
+        "COUNT(*) | COUNT(F) | SUM(F) | MIN(D)",
+        "20049 | 20048 | 1344994.00 | 20190601",
+        "XCOL: SQLSEL aggregate read from the column copy (1 of 3 blocks skipped; 2 changed block(s) and 50 new row(s) read from the table; MERGECOL suggested)",
+        "SQLSEL: COUNT(F) aggregate -- 8190 of 8191 row(s) carried a value; 1 NULL.",
+        "COUNT(*) | COUNT(F) | MIN(D)",
+        "8191 | 8190 | 20190601",
+        "SQLSEL: COUNT(F) aggregate -- 20048 of 20049 row(s) carried a value; 1 NULL.",
+        "SQLSEL: SUM(F) aggregate -- 20048 of 20049 row(s) carried a value; 1 NULL.",
+        "COUNT(*) | COUNT(F) | SUM(F) | MIN(D)",
+        "20049 | 20048 | 1344994.00 | 20190601",
+        "XCOL: SQLSEL XDRFIX no skipping (SET COLUMNAR OFF)",
+        "SQLSEL: COUNT(F) aggregate -- 8190 of 8191 row(s) carried a value; 1 NULL.",
+        "COUNT(*) | COUNT(F) | MIN(D)",
+        "8191 | 8190 | 20190601"}};
+    static constexpr std::array<const char*, 17> r5{{
+        "XCOL        : stale (write generation 1 -> 5), 20000 rows, 3 columns, 548 KB",
+        "XCOL DELTA  : 3 session(s), 3 changed row(s) in 2 block(s), 50 new row(s); generation 1 -> 5, incomplete (generation 5 has no closed session); open session here: 1 row(s), read here",
+        "XCOL: SQLSEL aggregate read from the column copy (0 of 3 blocks skipped; 3 changed block(s) and 50 new row(s) read from the table; MERGECOL suggested)",
+        "SQLSEL: SUM(F) aggregate -- 20048 of 20049 row(s) carried a value; 1 NULL.",
+        "COUNT(*) | SUM(F)",
+        "20049 | 1344995.00",
+        "SQLSEL: SUM(F) aggregate -- 20048 of 20049 row(s) carried a value; 1 NULL.",
+        "COUNT(*) | SUM(F)",
+        "20049 | 1344995.00",
+        "XCOL: SQLSEL aggregate not read from the column copy (stale (write generation 1 -> 6))",
+        "SQLSEL: SUM(F) aggregate -- 20048 of 20049 row(s) carried a value; 1 NULL.",
+        "COUNT(*) | SUM(F)",
+        "20049 | 1344996.00",
+        "XCOL: SQLSEL aggregate read from the column copy (0 of 3 blocks skipped; 3 changed block(s) and 50 new row(s) read from the table; MERGECOL suggested)",
+        "SQLSEL: SUM(F) aggregate -- 20048 of 20049 row(s) carried a value; 1 NULL.",
+        "COUNT(*) | SUM(F)",
+        "20049 | 1344996.00"}};
+    static constexpr std::array<const char*, 11> r6{{
+        "PACK complete. Kept 20049 record(s), removed 1 deleted record(s).",
+        "XCOL        : stale (write generation 1 -> 7), 20000 rows, 3 columns, 548 KB",
+        "XCOL DELTA  : 5 session(s), 5 changed row(s) in 3 block(s), 49 new row(s); generation 1 -> 7, incomplete (generation 7 has no closed session)",
+        "XCOL: SQLSEL aggregate not read from the column copy (stale (write generation 1 -> 7))",
+        "SQLSEL: SUM(F) aggregate -- 20048 of 20049 row(s) carried a value; 1 NULL.",
+        "COUNT(*) | SUM(F)",
+        "20049 | 1344996.00",
+        "XCOL: SQLSEL aggregate read from the column copy (0 of 3 blocks skipped)",
+        "SQLSEL: SUM(F) aggregate -- 20048 of 20049 row(s) carried a value; 1 NULL.",
+        "COUNT(*) | SUM(F)",
+        "20049 | 1344996.00"}};
+    if (!require_xcol_delta_read_lines(transcript, "XDR-R1", r1) ||
+        !require_xcol_delta_read_lines(transcript, "XDR-R2", r2) ||
+        !require_xcol_delta_read_lines(transcript, "XDR-R3", r3) ||
+        !require_xcol_delta_read_lines(transcript, "XDR-R4", r4) ||
+        !require_xcol_delta_read_lines(transcript, "XDR-R5", r5) ||
+        !require_xcol_delta_read_lines(transcript, "XDR-R6", r6)) {
+        return false;
+    }
+    std::cout << "XCOL_DELTA_READ: PASS -- 6/6 blocks: a stale copy with a complete delta is\n"
+                 "  read with its changed blocks and new rows taken from the table; the same\n"
+                 "  answers as SET COLUMNAR OFF; the writer's own open session reads it, PACK keeps it stale.\n";
     return true;
 }
 
@@ -8807,7 +8971,8 @@ bool validate_xcol_sqlsel_skip(const std::string& transcript)
     static constexpr std::array<const char*, 2> s8{{XQS2, "9"}};
     static constexpr std::array<const char*, 10> s9{{
         XQSDML, "SQLSEL: UPDATE affected 5 row(s)*",
-        "XCOL: SQLSEL XQSFIX no skipping (stale (write generation * -> *))", "1000",
+        // C3b (ruling C3-c): the writer's own open session reads the copy.
+        "XCOL: SQLSEL XQSFIX skipped 1 of 3 blocks (1 changed since the copy, 0 new row(s)); MERGECOL suggested", "1000",
         XQS2, "1000",
         XQSDML, "SQLSEL: DELETE affected 2 row(s)*",
         XQS2, "8"}};
@@ -13456,6 +13621,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_index_ride_any(transcript);
         case RegressionValidator::XcolDeltaV1:
             return validate_xcol_delta(transcript);
+        case RegressionValidator::XcolDeltaReadV1:
+            return validate_xcol_delta_read(transcript);
         case RegressionValidator::ForNullV1:
             return validate_for_null(transcript);
         case RegressionValidator::WriteForRefuseV1:
