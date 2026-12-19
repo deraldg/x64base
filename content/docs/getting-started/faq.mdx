@@ -5,13 +5,26 @@ description: "Common questions about x64base products, tools, lanes, formats, pr
 
 This FAQ is organized by how the project is actually described on the site: products, tools, lanes, formats, and proof status.
 
-> **FAQ reviewed 2026-12-13.** Each full-stack documentation reconciliation must
+> **FAQ reviewed 2026-12-19.** Each full-stack documentation reconciliation must
 > check this page against changed product, command, interface, workspace, and
 > contributor-operation claims. The matrix records `UPDATED` or `NO_CHANGE`, and
 > the site freshness gate binds this review date to the documentation-progress
 > authority.
 >
-> **Disposition: `UPDATED`.** Every answer was re-read on 2026-12-13 (Pacific)
+> **Disposition: `UPDATED`.** Every answer was re-read on 2026-12-19 against the
+> engine at development `761f099d9` (full-stack run 4) and the work since 2026-12-13.
+> 45 answers were checked. **Two were wrong.** The browsing answer named `SMARTBROWSE`
+> and `SIMPLEBROWSE`, which are not commands (the commands are `SMARTBROWSER` and
+> `SIMPLEBROWSER`), and called `SB` an alias for the smart browser; it is the
+> shortcut for `SIMPLEBROWSER`. The campus answer called all three connector commands
+> read-only and all of it sandbox-only; `M365` also sends a mail and was run live.
+> **Eight were incomplete** and gained a dated sentence: SQL (BLOB columns, the ISO
+> date-time words, the `NULL` rule for `FOR`), memo formats (the BLOB `W` type), CSV
+> (BLOB fields), DESCRIBE (`DESCRIBE DATABASE`), indexing (DEV-45 and the column copy),
+> locking (`UNLOCK`, `SET REPROCESS`, `SET COMMIT CHUNK`), interfaces (the Workbench
+> Metadata page) and coordination (x64de). The other 35 were `NO_CHANGE`.
+>
+> **Previous review, 2026-12-13: `UPDATED`.** Every answer was re-read on 2026-12-13 (Pacific)
 > against the engine at `daaffe8f9` (development plus the open glossary PR) and the
 > work since 2026-12-07. **Two answers were wrong.** "What memo formats are used?"
 > still said FPT64 was the 64-bit memo direction; x64 tables keep memos in a DTX
@@ -142,7 +155,7 @@ The Laboratory Campus is the learning and collaboration layer for x64base and Do
 
 The campus is **alpha**: it mixes planning material, existing evidence, in-development labs, datasets, cases, GUI experiments, and proof-backed lessons.
 
-Some of it already runs. Since 2026-12-13 the engine has read-only `MOODLE`, `CANVAS` and `M365` commands, and LabTalk has an LTI 1.3 tool that opens inside a Moodle course, posts grades back and shows class progress. All of it is proven against local sandboxes with fake users, not a real campus; the [Working today](/products/labtalk#working-today) list says what ran where, with the proof for each.
+Some of it already runs. Since 2026-12-13 the engine has `MOODLE` and `CANVAS` commands that read your own courses, grades and calendar into x64 tables, and an `M365` command that reads your Microsoft profile, calendar, Inbox headers and OneDrive folders and sends one plain-text mail. LabTalk also has an LTI 1.3 tool that opens inside a Moodle course, posts grades back and shows class progress. Since 2026-12-19 `CANVAS` can sign in with OAuth2 as well as a personal token. MOODLE, CANVAS and the LTI tool are proven against local sandboxes with fake users; `M365` was run live on Grimwood against the owner's own account. (Corrected 2026-12-19: this answer called all three commands read-only and all of it sandbox-only.) The [Working today](/products/labtalk#working-today) list says what ran where, with the proof for each.
 
 See: [Laboratory Campus](/products/labtalk), [Laboratory Campus Overview](/docs/labtalk/overview)
 
@@ -233,7 +246,7 @@ commit reports `2 tables committed as ONE decision` -- corrected 2026-09-14,
 this answer called it absent for three days after it shipped. Stored `NULL`
 ships too: SQLsel reads it, writes it into a field declared `NULL`, and follows
 standard SQL `NULL` logic (corrected 2026-12-06; this answer called it absent).
-Subqueries over a joined outer scope ship too, since 2026-12-11 (corrected 2026-12-13; this answer called them absent). Between 2026-12-11 and 12-13 SQLsel also gained derived tables and `WITH`, `EXISTS` and `IN` run as semi- and anti-joins, index-driven `WHERE` and window functions, and it answers the TPC-H, TPC-DS, TPC-C and TPC-E-derived query sets correctly against an oracle (reviewed 2026-12-13; this answer had not caught up). A command's page may also show a catalog status
+Subqueries over a joined outer scope ship too, since 2026-12-11 (corrected 2026-12-13; this answer called them absent). Between 2026-12-11 and 12-13 SQLsel also gained derived tables and `WITH`, `EXISTS` and `IN` run as semi- and anti-joins, index-driven `WHERE` and window functions, and it answers the TPC-H, TPC-DS, TPC-C and TPC-E-derived query sets correctly against an oracle (reviewed 2026-12-13; this answer had not caught up). Since 2026-12-18 SQLsel also reads native BLOB columns, accepts the ISO `CURRENT_DATE`, `CURRENT_TIME`, `CURRENT_TIMESTAMP`, `LOCALTIME` and `LOCALTIMESTAMP` words, and keeps a date-time moved by `INTERVAL` a date-time; its `WHERE` can skip blocks using a fresh column copy. Native `FOR` and `SET FILTER` follow the same `NULL` rule: a condition that comes out `NULL` skips the record (2026-12-19). A command's page may also show a catalog status
 broader than its own contract claims (see below).
 
 See: [SQLsel](/docs/talk-family/sqlsel),
@@ -241,9 +254,9 @@ See: [SQLsel](/docs/talk-family/sqlsel),
 
 ### What browsing and listing tools exist?
 
-The site documents several table and browser surfaces, including `SMARTLIST`, `SMARTBROWSE`, `SM`, `SMART`, `SIMPLEBROWSE`, `SB`, `BROWSE`, `BROWSER`, `BROWSETUI`, `ERSATZ`, and `RBROWSE`.
+The site documents several table and browser surfaces, including `SMARTLIST`, `SMARTBROWSER`, `SIMPLEBROWSER`, `BROWSE`, `BROWSER`, `BROWSETUI`, `ERSATZ`, and `RBROWSE`.
 
-`SB` is an alias for `SMARTBROWSE`. Browser names should be documented from command evidence, not inferred from labels.
+`SB` is a shortcut for `SIMPLEBROWSER`; `SM` and `SMART` are shortcuts for `SMARTBROWSER`. (Corrected 2026-12-19: this answer named `SMARTBROWSE` and `SIMPLEBROWSE`, which are not commands, and called `SB` an alias for the smart browser.) Browser names should be documented from command evidence, not inferred from labels.
 
 See: [Command Catalog](/docs/dottalk/command-catalog), [Runtime Evidence Gallery](/docs/labtalk/runtime-evidence)
 
@@ -276,7 +289,8 @@ See: [DEV-49 The ODBC Command](/downloads/current/developer-manual-latest.html#d
 `DESCRIBE` answers once how each field is shown: caption, format, width, hidden and
 help text, stored in the table's DDL (2026-12-15). The CLI listings, the TUI and wx
 grids, the house GUI and ODBC clients all read it, so a field looks the same
-everywhere.
+everywhere. Since 2026-12-18 `DESCRIBE DATABASE <folder>` reports a whole database the
+same way, read-only, and the Workbench Metadata page shows the harvested data dictionary.
 
 See: [DEV-51 DESCRIBE and Self-Describing Objects](/downloads/current/developer-manual-latest.html#dev-51-describe-and-self-describing-objects)
 
@@ -351,7 +365,7 @@ See: [DBF Flavors and Index Defaults](/docs/engine/dbf-flavors-and-indexes), [DB
 
 ### What memo formats are used?
 
-x64 tables keep memos in a DTX object-memo sidecar (`.dtx`) beside the table, not in a classic `.fpt` file. FoxPro and Visual FoxPro `.fpt` memos are read, read-only. (Corrected 2026-12-13: this answer called FPT64 the 64-bit memo direction; the page linked below was corrected on 2026-12-07 and this answer was missed.) The memo subsystem is also discussed as an object-oriented architecture with `MemoRef`, `MemoManager`, `MemoObject`, and `MemoStore` concepts.
+x64 tables keep memos in a DTX object-memo sidecar (`.dtx`) beside the table, not in a classic `.fpt` file. FoxPro and Visual FoxPro `.fpt` memos are read, read-only. (Corrected 2026-12-13: this answer called FPT64 the 64-bit memo direction; the page linked below was corrected on 2026-12-07 and this answer was missed.) Since 2026-12-18 x64 tables also have a native BLOB field type, `W`: its bytes are binary objects in the same `.dtx` sidecar, `FIELDMGR MODIFY <field> TYPE W` converts a memo, and `LENGTH()` and `SHA256()` read a BLOB value. The memo subsystem is also discussed as an object-oriented architecture with `MemoRef`, `MemoManager`, `MemoObject`, and `MemoStore` concepts.
 
 See: [FPT64 Memo Format](/docs/engine/fpt64-memo-format), [Engine Architecture](/docs/engine/architecture)
 
@@ -359,7 +373,7 @@ See: [FPT64 Memo Format](/docs/engine/fpt64-memo-format), [Engine Architecture](
 
 The site documents INX, CNX, CDX, and LMDB-backed indexing work, including default and optional index choices by DBF flavor where known. Some indexing work is runtime-proven; some is active integration work.
 
-The CNX container has two index engines, chosen with `SET INDEXENGINE`: `SORTED` (the original sorted run) and `BPTREE` (a B+tree per tag). `INDEXBENCH` compares them across table sizes. Neither has its own page here yet; see the [Command Catalog](/docs/dottalk/command-catalog) and the [Vocabulary Index](/docs/dev/coined-vocabulary-index).
+The CNX container has two index engines, chosen with `SET INDEXENGINE`: `SORTED` (the original sorted run) and `BPTREE` (a B+tree per tag). `INDEXBENCH` compares them across table sizes. The developer manual chapter [DEV-45 Index Engines](/downloads/current/developer-manual-latest.html#dev-45-index-engines-sorted-the-btree-and-the-index-object) explains both. Since 2026-12-19 an x64 table can also carry a column copy (`.xcol`, built with `BUILDCOL`, removed with `DROPCOL`). It is never the truth and is read only while fresh: FOR scans and SQLsel `WHERE` skip the blocks its per-block min/max rules out, with the same answer either way.
 
 See: [Indexing Rules](/docs/engine/indexing-rules), [CDX / LMDB Indexing](/docs/engine/cdx-lmdb-indexing)
 
@@ -369,7 +383,9 @@ Yes, CSV import/export and DBF/CSV workflows are part of the documented command 
 
 Since 2026-12-16 the same paths also carry CSV with memo text, JSON and NDJSON rows,
 one SQLite table or view, GeoJSON, vCard 2.1 to 4.0 and GEDCOM records. An import
-refuses a text value longer than its field instead of cutting it short.
+refuses a text value longer than its field instead of cutting it short. Since 2026-12-18
+a BLOB field travels as base64 in CSV and JSON and as a BLOB column in SQLite, and each
+import or export prints a check line for it.
 
 See: [DotScript Language Guide](/docs/dottalk/dotscript-language-guide), [Command Catalog](/docs/dottalk/command-catalog)
 
@@ -391,7 +407,7 @@ See: [Command Catalog](/docs/dottalk/command-catalog), [Feature Crosswalk](/docs
 
 These are commercial-database-style feature areas tracked in the engine and command documentation. The site should distinguish runtime-proven behavior from active or planned work.
 
-Buffering is especially important: TableTalk tracks table-buffer state such as dirty rows, stale fields, validation failures, and writeback behavior.
+Buffering is especially important: TableTalk tracks table-buffer state such as dirty rows, stale fields, validation failures, and writeback behavior. Since 2026-12-18 plain `UNLOCK` releases every lock the session holds in the work area, as in VFP; a write that meets a lock retries for up to `SET REPROCESS` milliseconds; and `SET COMMIT CHUNK` splits a large commit into durable chunks that resume after the last good one.
 
 See: [Feature Crosswalk](/docs/engine/feature-crosswalk), [DotTalk++ Data Mutators](/docs/dottalk/data-mutators), [SET Family](/docs/dottalk/set-family)
 
@@ -410,7 +426,8 @@ The documented interface surfaces include:
 - DotTalk++ CLI command shell.
 - Arctic TUI code-name surface.
 - DotTalk++ Workbench GUI and preview lanes; since 2026-12-15 the house GUI is
-  ArcticTalk Workbench, opened with the `WORKBENCH` command.
+  ArcticTalk Workbench, opened with the `WORKBENCH` command; since 2026-12-18 it has a
+  read-only Metadata page over the harvested data dictionary.
 - Python/Tk preview tools.
 - The ODBC driver, a pre-release for Windows x64 and, since 2026-12-15, Linux
   (unixODBC), that lets ordinary ODBC clients read x64base tables, and write them
@@ -473,7 +490,7 @@ Through queues kept in the repository (2026-12-17). Work waits in one ordered de
 queue; a pull request names its item with an `Item:` line; merges follow a PR queue
 that honours `Depends-on:` lines; and both queues record every run in a house x64
 table. Scheduled upkeep passes check the queues and the worktrees on a calendar.
-The owner merges every pull request.
+The owner merges every pull request. The house process itself is written down as x64de, the x64base development environment: one front door, `.\x64de.ps1`, and one process table (2026-12-17). See [x64de](/docs/dev/x64de).
 
 See: [DEV-50 Coordination: Queues, Landing and Upkeep](/downloads/current/developer-manual-latest.html#dev-50-coordination-queues-landing-and-upkeep), [News](/news)
 

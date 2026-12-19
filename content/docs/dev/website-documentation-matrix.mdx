@@ -247,6 +247,29 @@ moving either stamp.
 | Site build | -- | `MEASURED` -- 179 static pages generated, 172 indexed by Pagefind (the authority carries 178 / 171 from 2026-09-25). | Re-derived into the authority at the next push, not hand-carried. |
 | Image license items under Design authority | -- | `STILL OPEN, RE-VERIFIED` -- `arctic-fox.png` (2026-08-06) and `x64base-glass-engine.png` (2026-07-29) are unchanged on disk. | None; an owner action. |
 
+## 2026-12-19 Site-Wide Freshness Sweep
+
+`DOCFLUSH-20261013-001` is still the authority's run: no newer flush run has a
+Gate 4 authorization. This sweep is the reconciliation for full-stack
+documentation run 4 (recipe book v7). Its engine work merged as PRs 528 and 530,
+and every page bound to the authority was **read** against development at
+`761f099d9`, not just re-dated. Page counts come from this sweep's own local build:
+226 static pages, 223 indexed.
+
+| Route or surface | Class | Freshness disposition | Enforced relationship |
+| --- | --- | --- | --- |
+| `documentation-progress-v1.json` | `maintained_current` | `REGENERATED` -- command keys and parsed contracts 249 to 255, core functions 80 to 85, HELP 464 to 479 commands, 673 to 688 topics and 18,987 to 20,557 lines, canonical harvest 45,126 to 49,343 rows. The harvest was promoted twice, once after each help-store merge. | Eleven contracts interpolate it. |
+| Command and function catalogs | `generated` | `RE-EMITTED` -- six command keys were missing (AGENT, BUILDCOL, DESCRIBE, DROPCOL, ODBC, WORKBENCH) and three rows had changed (APPGUI, GUI, UNLOCK); five functions were missing (LENGTH, OCTET_LENGTH, SHA256, FILETOBLOB, BLOBTOFILE). | `command_catalog_sync.py check` / `fn-check`. |
+| `/docs/dottalk/command-reference` | `maintained_current` | `UPDATED` -- the snapshot advanced to 2026-12-19, with what moved. The 2026-12-13 table is kept below it. | `command-reference-current-snapshot`. |
+| `/docs/getting-started/faq` | `maintained` | `UPDATED` -- all 45 answers were re-read. **Two were wrong:** the browser answer named `SMARTBROWSE` and `SIMPLEBROWSE`, which are not commands, and the campus answer called every connector read-only and sandbox-only. **Eight were incomplete:** SQL, memo formats, CSV, DESCRIBE, indexing, locking, interfaces and coordination. | `faq-reconciliation-check`. |
+| `/docs/labtalk/agent-sync` | `maintained_current` | `POINTER ADVANCED` -- the snapshot label stays 2026-12-13a; one item moved (ODBC 0.3.8), and the page says the rest was not re-checked. | `agent-sync-snapshot-disclosure`. |
+| `/docs/labtalk/current-work` | `maintained_current` envelope / generated body | `DEFERRED_REGENERATION_PENDING`, disclosure corrected -- the task registry changed on 2026-12-17 (`9844c83be`): it is now marked SUPERSEDED and its open tasks were folded into the dev queue (DQ-0017 to DQ-0033). The page said it was last changed on 2026-12-02. | `current-work-freshness-disclosure`. |
+| `/docs/engine/pinocchio-benchmarks` | `maintained` | `UPDATED` -- every row was re-read against its source run; eight still match. The ODBC row and section were behind: driver 0.3.8 (Windows and Linux, 2026-12-15) and five verified clients, as the client register says. Two newer runs (the recipe book's daily cook and RelTalk's TPC-H-derived runs) are named, not yet rows. | `pinocchio-scorecard-review`. |
+| `/news` | `maintained` / generated feed | `REFRESHED` -- one ledger entry dated 2026-12-19, anchored to the two merges on development. It carries the current catalog sentence. | `news-current-status`, `news-current-status-first`. |
+| `/downloads`, `/docs/dev/developer-manual`, `/docs/dev/manual-assembly` | `maintained` envelope / reported artifacts | `NO_CHANGE` -- run 4 rebuilt no manual. The staged manual is still run 3's (2026-12-17, engine `1b945493f`). | Two manual-staging gates. |
+| `/AI/` staged reports | `generated` | `RESTAGED` -- from the main clone after both merges; 204 intake rows shown, all linked. AIF-157 had been missing because its intake row was malformed; the row was repaired. | `stage_public.py --check`. |
+| `/schemas` | `derived` | `UPDATED` -- the database ecology diagram was restored under the catalog cards (owner 2026-12-19). | Diagram matrix DDECOLOGY-029. |
+
 ## 2026-12-13 Site-Wide Freshness Sweep
 
 `DOCFLUSH-20261013-001` is still the authority's run: no newer flush run has a
@@ -453,7 +476,7 @@ them on a schedule, so they are refreshed by hand and reviewed at least every 14
 days, and the matrix check reports them as overdue after that. Snapshots carry
 their dates: every snapshot page shows when it was generated.
 
-**Derived from engine commit `0b6567d5b`: 1,196 rows -- 220 pages and 976 sections.**
+**Derived from engine commit `761f099d9`: 1,198 rows -- 220 pages and 978 sections.**
 
 How to read it:
 

@@ -8,7 +8,31 @@ It leads with the newest local snapshot, then preserves earlier candidates and
 the sealed public checkpoint without duplicating generated command pages into
 the website repository.
 
-## Current full-stack snapshot (2026-12-13)
+## Current full-stack snapshot (2026-12-19)
+
+| Measure | Current value |
+| --- | ---: |
+| Website command keys / parsed contracts | 255 / 255 |
+| Fallback command rows | 0 |
+| HELP commands / reachable topics | 479 / 688 |
+| HELP lines | 20,557 |
+| Canonical harvest rows | 49,343 |
+| Manual candidate | `MANRUN-20261015T022545Z-48908677` |
+
+Publication state: `v9-published-github-pages`.
+First open publication gate: `E8`.
+
+**What moved since the 2026-12-13 snapshot, all measured rather than carried:**
+the website catalog rose 249 to 255 with zero fallback rows. The six new keys
+are AGENT, BUILDCOL, DESCRIBE, DROPCOL, ODBC and WORKBENCH; APPGUI, GUI and
+UNLOCK changed in place. The function catalog rose 80 to 85 core rows (LENGTH,
+OCTET_LENGTH, SHA256, FILETOBLOB and BLOBTOFILE). The HELP store was rebuilt
+twice in full-stack run 4 (the second time to catch up with development): 479
+commands, 688 reachable topics and 20,557 lines, up from 464, 673 and 18,987. The
+canonical harvest was promoted after each merge and holds 49,343 rows, up from
+45,126. The manual candidate did not move.
+
+## Previous full-stack snapshot (2026-12-13)
 
 | Measure | Current value |
 | --- | ---: |

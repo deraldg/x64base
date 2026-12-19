@@ -65,11 +65,22 @@ day, performance work is measured at small scale factors because they are
 fast. Large scale factors are rerun only at milestones, to show a difference
 or to check for a regression.
 
-> **Re-checked at every full-stack push. Current push: 2026-12-13; scorecard
-> last edited 2026-12-15.** The scorecard is maintained by hand: a new
+> **Re-checked at every full-stack push. Current push: 2026-12-19; scorecard
+> last edited 2026-12-19.** The scorecard is maintained by hand: a new
 > comparison run, a closed gap or a published release updates its row and
 > section the same day; each full-stack push re-reads every row against its
 > source and moves the push date above.
+>
+> **2026-12-19 re-check** (full-stack run 4, engine `761f099d9`). Every row was read
+> against its source run, and eight rows still match: the TPC-H/DS/C/E figures and the
+> scale factor 1 runs (`TPC_COMPARISON_2026-12-15.md`, `TPCH_DERIVED_SF1_THREE_WAY_2026-12-14.md`),
+> the business schemas, byte order and the million-row fixture. The ODBC row was
+> behind. It now names driver 0.3.8, released 2026-12-15 for Windows and Linux
+> together, and counts five verified clients, as the client register does. Two runs
+> since the last push are recorded in their own lanes and are not scorecard rows yet:
+> the benchmark recipe book's daily cook (2026-12-16, at scale factor 0.01: TPC-H-derived
+> 23/0/0 and TPC-DS-derived 100/0/0, the same shape as the rows above) and RelTalk's
+> TPC-H-derived runs (2026-12-15/16, `TPCH_DERIVED_RELTALK_2026-12-15.md`).
 
 ## Scorecard
 
@@ -82,7 +93,7 @@ or to check for a regression.
 | [SQL answers: TPC-H-derived at scale factor 1, three ways](#tpc-h-derived-at-scale-factor-1-x64base-access-and-duckdb) | Microsoft Access (and DuckDB) | Answered all 23 queries (Access answered 20 of 22 within an hour); faster than Access on the 20 both answered, 555 s against 924 s, and won 3 of them | Access was faster on 17 of those 20 queries[^access-wins] | 2026-12-15 |
 | [Cores and scaling](#cores-and-scaling) | DuckDB, Microsoft Access | Uses one core, the same as Access | Turning on more cores made TPC-H-derived scale factor 1 slower, not faster[^par-loss] | 2026-12-15 |
 | [Business data: pseudo-SAP, Cascade, Chinook](#business-schemas-against-sqlite) | SQLite | 19/19, 43/43 table counts, 14/14 | Bulk import was 37 rows/s (fixed: 964) | 2026-12-11 |
-| [Connectivity: ODBC](#odbc-real-tools-other-people-wrote) | Excel, Access, LibreOffice, .NET, DBeaver, SQL Server | Six clients verified, Access and LibreOffice also write | SQL Server linked server is partial | 2026-12-11 |
+| [Connectivity: ODBC](#odbc-real-tools-other-people-wrote) | Excel, Access, LibreOffice, .NET, DBeaver, SQL Server, Python pyodbc | Five clients verified, Access and LibreOffice also write; pyodbc drives the TPC-C-derived runs; one driver version on Windows and Linux | SQL Server linked server is partial | 2026-12-15 |
 | [Byte order and IBM mainframes](#byte-order-and-ibm-mainframes) | Big-endian hardware (IBM Z) | Every on-disk format goes through one little-endian codec; a big-endian s390x build writes byte-identical files and passes 61 of 62 tests in a full s390x virtual machine | Run under QEMU emulation only, not yet on real IBM Z hardware | 2026-12-13 |
 | [Scale: the million-row fixture](#stress-test-history-the-million-row-fixture) | Its own earlier self | Ordered navigation 4,000 to 66,000 times faster; addressing past 2^31 | No outside system compared yet | 2026-09-22 |
 
@@ -312,8 +323,10 @@ machine.
 ## ODBC: real tools other people wrote
 
 The clearest sign of growing up is when software nobody wrote for x64base can
-use it without knowing what it is. Driver 0.3.5, two flavours (plain and LMDB
-indexes), published 2026-12-11.
+use it without knowing what it is. Driver 0.3.8, two flavours (plain and LMDB
+indexes), released 2026-12-15 for Windows and for Linux (unixODBC) together, with one
+version number and the same features. Its release runs: Windows 247 and 255 probes
+PASS (plain, LMDB), Linux 246 and 253 PASS, 0 FAIL on both.
 
 | Client | Reads | Writes | Status |
 | --- | --- | --- | --- |
