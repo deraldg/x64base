@@ -131,4 +131,4 @@ still mark the copy stale.
 
 ## Next
 
-- C2: SQLSEL / FOR column scan with block skipping (reads the zones).
+- C2: X64BASE_COLUMNAR_C2_PLAN_V1.md (C2a FOR block skipping, DQ-0138).
