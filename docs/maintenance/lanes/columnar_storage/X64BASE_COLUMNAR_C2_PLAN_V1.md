@@ -114,7 +114,59 @@ about 40% of the WHERE scan, the TupleRow refill about 10%.
   table, each run with SET COLUMNAR AUTO and OFF: 0 differences.
 - Not done here (C2b-2): reading column VALUES for aggregates.
 
+## C2b-2: plain aggregates from column values (DQ-0143)
+
+- What: a SQLSEL statement whose items are all COUNT(*), or COUNT / SUM /
+  AVG / MIN / MAX of a bare (or alias.) N or F field, or COUNT / MIN / MAX
+  of a D field, over one table, with no GROUP BY, HAVING, ORDER BY, LIMIT
+  or DISTINCT, is answered from a FRESH copy when the zone map decides the
+  WHERE (or there is none) for EVERY block: a False block is passed over, a
+  True block's values are read (cli::xcol::ColumnReader, checksum checked
+  per column block). Where: try_xcol_aggregate in
+  src/cli/sqlsel_statement.cpp, called from execute_aggregate_term in place
+  of the source scan; the rest of the aggregate code (result columns,
+  formatting, the per-item "carried a value" lines) runs unchanged and
+  takes the counts, sums and extremes from it.
+- Falls back WHOLE to the row path (ruling C2b-d) on: a block the WHERE
+  leaves undecided, any other item shape, a C field, a subquery, an index
+  seek, staged rows in an SQL transaction, a stale or old-format copy, SET
+  PARALLEL, SET COLUMNAR OFF, or a cell the copy holds as not-a-number that
+  is not blank on its record ('1e5' in an N field).
+- Why the answer cannot change:
+  - deleted rows never count (SQLSEL never reads them);
+  - NULL cells are counted apart; a status-2 cell is checked on its record,
+    so blanks are counted exactly as the row path counts them;
+  - format v3 gives N/F status 0 only for plain decimal text ([+-]digits
+    [.digits] padded), the text value_less compares as numbers, so the
+    stored double is the double std::stod reads from it (fast-number parse,
+    DQ-0122: 5.3M strings, 0 differ);
+  - SUM / AVG add those doubles in record order, as the row path streams;
+  - MIN / MAX keep the FIRST record holding the extreme (strict compare;
+    D as its YYYYMMDD number, which is how value_less compares eight
+    digits) and print that record's own text.
+- Trace: BUILDCOL TRACE ON prints "XCOL: SQLSEL aggregate read from the
+  column copy (k of n blocks skipped)" or "... not read from the column copy
+  (why)"; SET COLUMNAR ON prints only the second. Default output unchanged
+  (ruling C2b-c).
+- Format: .xcol v3. A v2 copy reads as unusable ("unknown .xcol version 2")
+  until BUILDCOL is run again; FOR and SQLSEL then read rows, with the same
+  answers.
+- Proof (cloud Linux, 2026-12-19 PT): spec XCOL_SQLSEL_AGG (registry 202,
+  12 blocks); a differential of 4,200 generated statements over 70 random
+  tables (0 to 41,000 rows; NULLs, blanks, deleted rows, negative and
+  descending keys, alias and table-qualified items, AND/OR/NOT, BETWEEN,
+  IN, dates), each run with SET COLUMNAR AUTO and OFF: 0 differences,
+  about 40% answered from the copy. Byte-patched '1e5' in an N field falls
+  back with the row path's answer.
+- Linux 1M (CD1M, 123 blocks), wall time incl. start-up, AUTO vs OFF:
+  SUM(C) 0.02 vs 0.54 s; six MIN/MAX 0.05 vs 1.87 s; COUNT(C), AVG(C)
+  0.03 vs 0.55 s. WHERE A < 500000 still 0.53 vs 0.88 s: the block that
+  straddles 500000 is undecided, so the statement falls back (C2b-1
+  skipping only).
+
 ## Next
 
-- C2b-2: plain aggregates from column values (rulings C2b-a, C2b-d).
+- Candidate (needs a go): read an undecided block's rows through the bound
+  evaluator instead of falling back whole, so a range WHERE also reads
+  values from the copy.
 - C3: delta + MERGECOL (CS-h write hook needs its own scope check).

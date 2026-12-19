@@ -43,7 +43,8 @@ namespace le = xbase::le;
 
 constexpr char          kMagic[4]  = {'X', 'C', 'O', 'L'};
 constexpr char          kEnd[8]    = {'X', 'C', 'O', 'L', 'E', 'N', 'D', '1'};
-constexpr std::uint16_t kVersion   = 2;   // v2 (C2a): blank count per column block, D status 2
+constexpr std::uint16_t kVersion   = 3;   // v2 (C2a): blank count per column block, D status 2;
+                                          // v3 (C2b-2): N/F status 0 only for plain decimal text
 constexpr std::size_t   kHeader    = 128;
 constexpr std::size_t   kFooter    = 24;
 constexpr std::size_t   kDirEntry  = 48;
@@ -80,6 +81,25 @@ std::uint32_t value_bytes(const xbase::FieldDef& f)
 }
 
 bool is_number(char t) { t = static_cast<char>(std::toupper(static_cast<unsigned char>(t))); return t == 'N' || t == 'F'; }
+
+// Plain decimal text, padded with spaces: [+-]digits[.digits] with at least
+// one digit (SQLSEL's is_numeric_literal over the trimmed text).
+bool plain_decimal(const char* p, std::size_t n)
+{
+    std::size_t b = 0, e = n;
+    while (b < e && p[b] == ' ') ++b;
+    while (e > b && p[e - 1] == ' ') --e;
+    if (b == e) return false;
+    if (p[b] == '+' || p[b] == '-') ++b;
+    bool digit = false, dot = false;
+    for (std::size_t i = b; i < e; ++i) {
+        const char c = p[i];
+        if (c >= '0' && c <= '9') { digit = true; continue; }
+        if (c == '.' && !dot) { dot = true; continue; }
+        return false;
+    }
+    return digit;
+}
 
 // Descriptor fingerprint: names, types, widths, decimals, record length.
 // Any structure change reads as stale whatever the generation says.
@@ -224,9 +244,16 @@ void encode_value(xbase::DbArea& a, const Column& c, const char* rec,
 {
     if (a.fieldIsNullFromBuffer(c.field1)) { status = 1; std::memset(val, 0, c.vb); return; }
     if (is_number(c.def.type)) {
+        // Format v3 (C2b-2): status 0 only when the stored text is a PLAIN
+        // decimal (optional sign, digits, at most one point, padding spaces),
+        // the text SQLSEL's MIN/MAX compare as numbers (is_numeric_literal).
+        // Anything else that strtod still reads ('1e5', hex, 'inf') is status
+        // 2 like a blank, so no answer read from the copy can differ from one
+        // read from the text.
         double d = 0.0;
-        if (a.fieldNumFromBuffer(c.field1, d)) { status = 0; std::memcpy(val, &d, 8); }
-        else { status = 2; std::memset(val, 0, 8); }
+        if (plain_decimal(rec + c.rec_off, c.def.length) && a.fieldNumFromBuffer(c.field1, d)) {
+            status = 0; std::memcpy(val, &d, 8);
+        } else { status = 2; std::memset(val, 0, 8); }
         return;
     }
     status = 0;
@@ -732,5 +759,98 @@ bool trace_enabled() {
     return v == 1;
 }
 void set_trace(bool on) { g_trace.store(on ? 1 : 0); }
+
+
+// ---- C2b-2: reading column VALUES -----------------------------------------
+bool ColumnReader::open(xbase::DbArea& a, const std::vector<int>& field1s, std::string* why)
+{
+    auto fail = [&](const std::string& w) { if (why) *why = w; return false; };
+    *this = ColumnReader{};
+    const Status st = status(a);
+    if (st.state != State::Fresh) return fail(st.state == State::Stale ? "stale (" + st.why + ")" : st.why);
+    path_ = sidecar_path(a);
+    Header h;
+    std::string w;
+    if (!read_header_footer(path_, h, w)) return fail(w);
+    const std::uint64_t ilen = static_cast<std::uint64_t>(h.blocks) * (kBlockHead + static_cast<std::uint64_t>(h.cols) * kColIndex);
+    if (h.dir + static_cast<std::uint64_t>(h.cols) * kDirEntry > h.total || h.index + ilen > h.total - kFooter)
+        return fail("index out of range");
+    std::ifstream in(path_, std::ios::binary);
+    std::vector<unsigned char> dir(static_cast<std::size_t>(h.cols) * kDirEntry), ix(static_cast<std::size_t>(ilen));
+    in.seekg(static_cast<std::streamoff>(h.dir));
+    in.read(reinterpret_cast<char*>(dir.data()), static_cast<std::streamsize>(dir.size()));
+    in.seekg(static_cast<std::streamoff>(h.index));
+    in.read(reinterpret_cast<char*>(ix.data()), static_cast<std::streamsize>(ix.size()));
+    if (!in) return fail("cannot read the block index");
+    std::vector<std::uint32_t> at_col;   // requested column -> file column
+    for (const int want : field1s) {
+        bool found = false;
+        for (std::uint32_t c = 0; c < h.cols; ++c) {
+            if (static_cast<int>(le::load_u32(dir.data() + c * kDirEntry + 32)) != want) continue;
+            at_col.push_back(c);
+            vb_.push_back(le::load_u32(dir.data() + c * kDirEntry + 44));
+            found = true;
+            break;
+        }
+        if (!found) return fail("field " + std::to_string(want) + " is not in the copy");
+    }
+    cols_ = field1s.size();
+    const unsigned char* p = ix.data();
+    std::uint64_t expect = 1;
+    for (std::uint32_t b = 0; b < h.blocks; ++b) {
+        Block blk;
+        blk.first = le::load_u64(p);
+        blk.rows = le::load_u32(p + 8);
+        if (blk.first != expect || blk.rows == 0 || blk.rows > h.block_rows) return fail("block index is inconsistent");
+        expect = blk.first + blk.rows;
+        const unsigned char* ci = p + kBlockHead;
+        blk.deleted_at = le::load_u64(ci) - blk.rows;   // the flags sit just before column 0
+        for (std::size_t k = 0; k < cols_; ++k) {
+            const unsigned char* e = ci + static_cast<std::size_t>(at_col[k]) * kColIndex;
+            Cell cell;
+            cell.at = le::load_u64(e);
+            cell.len = le::load_u64(e + 8);
+            cell.nulls = le::load_u32(e + 16);
+            cell.blanks = le::load_u32(e + 20);
+            cell.check = le::load_u64(e + 24);
+            if (cell.at + cell.len > h.total - kFooter ||
+                cell.len != static_cast<std::uint64_t>(blk.rows) * (1 + vb_[k])) return fail("column block out of range");
+            blk.cells.push_back(cell);
+        }
+        p += kBlockHead + static_cast<std::size_t>(h.cols) * kColIndex;
+        blocks_.push_back(std::move(blk));
+    }
+    if (expect != h.rows + 1) return fail("block index does not cover the table");
+    return true;
+}
+
+bool ColumnReader::read(std::uint32_t b, BlockValues& out, std::string* why)
+{
+    auto fail = [&](const std::string& w) { if (why) *why = w; return false; };
+    if (b >= blocks_.size()) return fail("no such block");
+    const Block& blk = blocks_[b];
+    std::ifstream in(path_, std::ios::binary);
+    out.first = blk.first;
+    out.rows = blk.rows;
+    out.deleted.resize(blk.rows);
+    in.seekg(static_cast<std::streamoff>(blk.deleted_at));
+    in.read(reinterpret_cast<char*>(out.deleted.data()), static_cast<std::streamsize>(blk.rows));
+    out.status.resize(cols_);
+    out.values.resize(cols_);
+    std::vector<unsigned char> buf;
+    for (std::size_t k = 0; k < cols_; ++k) {
+        const Cell& cell = blk.cells[k];
+        buf.resize(static_cast<std::size_t>(cell.len));
+        in.seekg(static_cast<std::streamoff>(cell.at));
+        in.read(reinterpret_cast<char*>(buf.data()), static_cast<std::streamsize>(buf.size()));
+        if (!in) return fail("cannot read block " + std::to_string(b));
+        if (fnv1a(buf.data() + blk.rows, buf.size() - blk.rows, fnv1a(buf.data(), blk.rows)) != cell.check)
+            return fail("block " + std::to_string(b) + " checksum mismatch");
+        out.status[k].assign(buf.begin(), buf.begin() + blk.rows);
+        out.values[k].assign(buf.begin() + blk.rows, buf.end());
+    }
+    if (!in) return fail("cannot read block " + std::to_string(b));
+    return true;
+}
 
 } // namespace cli::xcol

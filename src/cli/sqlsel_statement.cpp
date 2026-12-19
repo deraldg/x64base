@@ -6512,6 +6512,243 @@ struct PreparedNumeric {
     }
 };
 
+// COLUMNAR C2b-2 (2026-12-19 PT, ruling C2b-a option B, second step): a plain
+// aggregate statement -- COUNT(*), and COUNT / SUM / AVG / MIN / MAX of a
+// bare N or F field (COUNT / MIN / MAX of a D field), one table, no GROUP BY,
+// HAVING, ORDER BY, LIMIT or DISTINCT -- is answered from a FRESH column copy
+// (.xcol) when the copy decides the WHERE for every block: a block whose
+// min/max make the WHERE false for every row is passed over, one that makes
+// it true for every row is read from the copy's values; any block left
+// undecided sends the WHOLE statement to the row path (ruling C2b-d), as does
+// anything else this does not cover. The answer is the row path's by
+// construction (ruling C2b-d, identical answers):
+//   - deleted rows never count (SQLSEL never reads them);
+//   - NULL cells are counted apart, a blank cell is checked on its record
+//     (a cell the copy holds as status 2 that is not blank -- '1e5' -- sends
+//     the statement back to the row path);
+//   - SUM / AVG add the stored doubles in record order, which are the
+//     doubles std::stod reads from the same plain decimal text;
+//   - MIN / MAX keep the FIRST record holding the extreme (value_less is a
+//     numeric compare for these texts; D compares as its YYYYMMDD number) and
+//     print that record's own text, as the row path does.
+// CLI only (ruling C2b-e): the ODBC driver's build has no column copy reader.
+struct XcolAggregateItem {
+    std::size_t nulls = 0, blanks = 0, value_count = 0;
+    double sum = 0.0;
+    std::string chosen;   // MIN / MAX: the text of the chosen record
+};
+struct XcolAggregate {
+    bool used = false;
+    std::uint64_t rows = 0;
+    std::uint32_t blocks = 0, skipped = 0;
+    std::vector<XcolAggregateItem> items;
+};
+
+#ifndef SQLSEL_CORE_ONLY
+bool try_xcol_aggregate(QueryExecution& execution, const std::string& from_clause,
+                        const std::string& where_text, const std::vector<AggregateItem>& items,
+                        XcolAggregate& out, QueryResult& source, std::string& why) {
+    out = XcolAggregate{};
+    if (!execution.cli) { why = "no CLI session"; return false; }
+    if (!cli::xcol::skip_enabled()) { why = "SET COLUMNAR OFF"; return false; }
+    if (execution.parallel_workers >= 2) { why = "SET PARALLEL is on"; return false; }
+    if (from_clause.find_first_of(",()") != std::string::npos) { why = "not one table"; return false; }
+    TableRef table;
+    std::string parse_error;
+    if (!parse_table_ref(from_clause, table, parse_error)) { why = "not one table"; return false; }
+    if (execution.is_relation(table.name)) { why = "a derived table"; return false; }
+    xbase::DbArea* area = execution.resolve(table.name);
+    if (!area) { why = "table not open"; return false; }
+    table.area = area;
+    if (table_has_staged_changes(area)) { why = "this transaction has staged rows"; return false; }
+
+    // Each item: COUNT(*) or a plain aggregate of a bare N/F (D: COUNT/MIN/MAX) field.
+    std::vector<int> fields;                 // distinct 1-based fields read from the copy
+    std::vector<std::size_t> item_col(items.size(), 0);
+    std::vector<char> col_type;
+    for (std::size_t i = 0; i < items.size(); ++i) {
+        const AggregateItem& item = items[i];
+        if (item.kind == AggregateKind::CountStar) continue;
+        const bool plain = item.kind == AggregateKind::Count || item.kind == AggregateKind::Sum ||
+                           item.kind == AggregateKind::Avg || item.kind == AggregateKind::Min ||
+                           item.kind == AggregateKind::Max;
+        if (!plain || item.distinct || item.argument_expression || item.post_expression) {
+            why = "an item the copy does not answer (" + item.label + ")"; return false;
+        }
+        std::string name = trim(item.source);
+        if (!is_bare_column(name)) { why = "an item the copy does not answer (" + item.label + ")"; return false; }
+        if (const std::size_t dot = name.find('.'); dot != std::string::npos) {
+            // alias.field / table.field over this one table, as the row path resolves it.
+            if (!qualifier_matches(table, name.substr(0, dot))) {
+                why = "an item the copy does not answer (" + item.label + ")"; return false;
+            }
+            name = name.substr(dot + 1);
+        }
+        const auto index = field_index_ci(*area, name);
+        if (!index) { why = "unknown column " + name; return false; }
+        const char t = static_cast<char>(std::toupper(static_cast<unsigned char>(area->fields()[*index].type)));
+        const bool number = t == 'N' || t == 'F';
+        const bool date_ok = t == 'D' && (item.kind == AggregateKind::Count ||
+                                          item.kind == AggregateKind::Min || item.kind == AggregateKind::Max);
+        if (!number && !date_ok) { why = "an item the copy does not answer (" + item.label + ")"; return false; }
+        const int f1 = static_cast<int>(*index) + 1;
+        const auto at = std::find(fields.begin(), fields.end(), f1);
+        item_col[i] = static_cast<std::size_t>(at - fields.begin());
+        if (at == fields.end()) { fields.push_back(f1); col_type.push_back(t); }
+    }
+
+    // The WHERE must bind and be decided (True or False) for every block.
+    std::unique_ptr<dottalk::expr::Expr> pred;
+    std::shared_ptr<dottalk::expr::BoundPredicate> bound;
+    if (!where_text.empty()) {
+        if (find_subquery_paren(where_text) != std::string::npos) { why = "a subquery in WHERE"; return false; }
+        auto compiled = dottalk::expr::compile_where(where_text);
+        if (!compiled) { why = "WHERE does not compile"; return false; }
+        pred = std::move(compiled.program);
+        std::vector<dottalk::TupleColumn> layout;
+        for (const auto& fd : area->fields()) {
+            dottalk::TupleColumn column;
+            column.name = table.alias + "." + fd.name;
+            column.field = fd.name;
+            column.ftype = fd.type;
+            column.area_slot = -1;
+            layout.push_back(std::move(column));
+        }
+        if (unknown_name_in_layout(pred.get(), layout)) { why = "an unknown name in WHERE"; return false; }
+        WhereSeek seek;
+        if (plan_where_seek(execution, table, pred.get(), seek)) { why = "an index seek answers WHERE"; return false; }
+        bound = dottalk::expr::bind_expr_for_zones(pred.get(), *area, {table.alias, table.name});
+        if (!bound) { why = "no WHERE term the copy can decide"; return false; }
+    }
+    cli::xcol::ZoneMap zm;
+    if (!cli::xcol::load_zone_map(*area, zm, &why)) return false;
+    std::vector<bool> take(zm.blocks, true);
+    for (std::uint32_t b = 0; b < zm.blocks; ++b) {
+        if (!bound) continue;
+        const auto verdict = dottalk::expr::zone_verdict(*bound, [&](int f1, double& mn, double& mx) {
+            const cli::xcol::ZoneRange* z = zm.cell(b, f1);
+            if (!z || !z->usable) return false;
+            mn = z->mn; mx = z->mx;
+            return true;
+        });
+        if (verdict == dottalk::expr::BoundVerdict::Defer) {
+            why = "WHERE is undecided for block " + std::to_string(b + 1) + " of " + std::to_string(zm.blocks);
+            return false;
+        }
+        take[b] = verdict == dottalk::expr::BoundVerdict::True;
+        if (!take[b]) ++out.skipped;
+    }
+    cli::xcol::ColumnReader reader;
+    if (!reader.open(*area, fields, &why)) return false;
+    if (reader.blocks() != zm.blocks) { why = "the copy changed while it was read"; return false; }
+
+    MultiJoinReadTransaction read_lease({table}, execution.context.lock_owner);
+    if (!read_lease.ready) { why = "read lease refused"; return false; }
+
+    const int64_t saved_recno = static_cast<int64_t>(area->recno());
+    bool cursor_moved = false;
+    // Blank test on the record itself: the row path skips a cell whose text
+    // is all spaces; anything else the copy holds as status 2 is not ours.
+    const auto cell_is_blank = [&](std::uint64_t recno, int f1) {
+        cursor_moved = true;
+        if (!area->gotoRec64Raw(recno)) return false;
+        const std::string text = area->decodeFieldFromBuffer(f1);
+        return std::all_of(text.begin(), text.end(),
+                           [](char c) { return std::isspace(static_cast<unsigned char>(c)) != 0; });
+    };
+    struct Col {
+        std::size_t nulls = 0, blanks = 0, values = 0;
+        double sum = 0.0;
+        bool have = false;
+        double mn = 0.0, mx = 0.0;
+        std::uint64_t mn_rec = 0, mx_rec = 0;
+    };
+    std::vector<Col> cols(fields.size());
+    cli::xcol::BlockValues bv;
+    bool ok = true;
+    for (std::uint32_t b = 0; ok && b < zm.blocks; ++b) {
+        if (!take[b]) continue;
+        if (!reader.read(b, bv, &why)) { ok = false; break; }
+        for (std::uint32_t r = 0; ok && r < bv.rows; ++r) {
+            if (bv.deleted[r]) continue;
+            ++out.rows;
+            const std::uint64_t recno = bv.first + r;
+            for (std::size_t k = 0; k < fields.size(); ++k) {
+                Col& c = cols[k];
+                const unsigned char st = bv.status[k][r];
+                if (st == 1) { ++c.nulls; continue; }
+                if (st != 0) {
+                    if (cell_is_blank(recno, fields[k])) { ++c.blanks; continue; }
+                    why = "a value the copy does not hold as a number (field " +
+                          area->fields()[static_cast<std::size_t>(fields[k] - 1)].name +
+                          ", record " + std::to_string(recno) + ")";
+                    ok = false;
+                    break;
+                }
+                double v = 0.0;
+                const unsigned char* p = bv.values[k].data() + static_cast<std::size_t>(r) * reader.value_bytes(k);
+                if (col_type[k] == 'D') {
+                    for (int d = 0; d < 8; ++d) v = v * 10.0 + static_cast<double>(p[d] - '0');
+                } else {
+                    std::memcpy(&v, p, 8);
+                }
+                ++c.values;
+                c.sum += v;
+                if (!c.have || v < c.mn) { c.mn = v; c.mn_rec = recno; }
+                if (!c.have || v > c.mx) { c.mx = v; c.mx_rec = recno; }
+                c.have = true;
+            }
+        }
+    }
+    if (ok) {
+        out.items.resize(items.size());
+        for (std::size_t i = 0; i < items.size(); ++i) {
+            const AggregateItem& item = items[i];
+            if (item.kind == AggregateKind::CountStar) continue;
+            const Col& c = cols[item_col[i]];
+            XcolAggregateItem& x = out.items[i];
+            x.nulls = c.nulls;
+            x.blanks = c.blanks;
+            x.value_count = c.values;
+            x.sum = c.sum;
+            if ((item.kind == AggregateKind::Min || item.kind == AggregateKind::Max) && c.have) {
+                cursor_moved = true;
+                const std::uint64_t rec = item.kind == AggregateKind::Min ? c.mn_rec : c.mx_rec;
+                if (!area->gotoRec64Raw(rec)) { why = "could not read record " + std::to_string(rec); ok = false; break; }
+                std::string text = area->decodeFieldFromBuffer(fields[item_col[i]]);
+                while (!text.empty() && std::isspace(static_cast<unsigned char>(text.back()))) text.pop_back();
+                x.chosen = trim(text);
+            }
+        }
+    }
+    if (cursor_moved) {
+        try {
+            if (saved_recno >= 1) {
+                area->gotoRec64(static_cast<std::uint64_t>(saved_recno));
+                area->readCurrent();
+            }
+        } catch (...) {}
+    }
+    if (!ok) { out = XcolAggregate{}; return false; }
+
+    // The source layout the rest of the aggregate code resolves names in:
+    // every field, as `SELECT *` would project it (no rows).
+    source = QueryResult{};
+    source.ok = true;
+    int field1 = 0;
+    for (const auto& fd : area->fields()) {
+        ++field1;
+        source.columns.push_back({fd.name, -1, fd.name, fd.type,
+                                  static_cast<int>(fd.length), static_cast<int>(fd.decimals),
+                                  area->fieldIsNullable(field1)});
+        source.columns.mut().back().source = dottalk::intern_column_source(area->filename(), fd.name);
+    }
+    out.used = true;
+    out.blocks = zm.blocks;
+    return true;
+}
+#endif
+
 bool execute_aggregate_term(QueryExecution& execution, const std::string& tail,
                             const std::string& select_list,
                             bool select_distinct,
@@ -6672,11 +6909,37 @@ bool execute_aggregate_term(QueryExecution& execution, const std::string& tail,
     // statement whose names cannot be listed (statement_field_references
     // false: `*`, alias.*, macros, FIELD()/EVAL()), no named field at all, a
     // field whose name is an SQL word, or when every field is named anyway.
-    const std::string source_list = aggregate_source_list(execution, from_clause, select_list + " " + tail);
-    std::string source_query = "SELECT " + source_list + " FROM " + from_clause;
-    if (!where_text.empty()) source_query += " WHERE " + where_text;
     QueryResult source;
-    if (!execute_select_term(execution, source_query, &source) || !source.ok) return true;
+    XcolAggregate xagg;
+#ifndef SQLSEL_CORE_ONLY
+    // COLUMNAR C2b-2: a plain aggregate read from the column copy (see
+    // try_xcol_aggregate). It leaves `source` with the table's columns and no
+    // rows; the per-item hooks below take its counts, sums and extremes.
+    if (execution.cli && cli::xcol::skip_enabled()) {
+        std::string xagg_why;
+        const bool shape_ok = group_text.empty() && having_text.empty() && order_items.empty() &&
+                              limit_n < 0 && !select_distinct;
+        if (!shape_ok) xagg_why = "GROUP BY, HAVING, ORDER BY, LIMIT or DISTINCT";
+        const bool xagg_used = shape_ok &&
+            try_xcol_aggregate(execution, from_clause, where_text, items, xagg, source, xagg_why);
+        if (cli::xcol::report_line(xagg_used)) {
+            std::string line = "XCOL: SQLSEL aggregate ";
+            if (xagg_used) {
+                line += "read from the column copy (" + std::to_string(xagg.skipped) + " of " +
+                        std::to_string(xagg.blocks) + " blocks skipped)";
+            } else {
+                line += "not read from the column copy (" + xagg_why + ")";
+            }
+            diagnostic(execution, DiagnosticCode::Information) << line << "\n";
+        }
+    }
+#endif
+    if (!xagg.used) {
+        const std::string source_list = aggregate_source_list(execution, from_clause, select_list + " " + tail);
+        std::string source_query = "SELECT " + source_list + " FROM " + from_clause;
+        if (!where_text.empty()) source_query += " WHERE " + where_text;
+        if (!execute_select_term(execution, source_query, &source) || !source.ok) return true;
+    }
 
     // Qualifier fix (2026-12-12): over ONE FROM item the source columns carry
     // no qualifier, and `alias.field` / `table.field` resolve only when the
@@ -7152,7 +7415,8 @@ bool execute_aggregate_term(QueryExecution& execution, const std::string& tail,
                 continue;
             }
             if (item.kind == AggregateKind::CountStar) {
-                output.values.push_back(std::to_string(group.rows.size()));
+                output.values.push_back(std::to_string(xagg.used ? static_cast<std::size_t>(xagg.rows)
+                                                                 : group.rows.size()));
                 output.cell_kinds.push_back(dottalk::TupleCellKind::Present);
                 continue;
             }
@@ -7193,6 +7457,15 @@ bool execute_aggregate_term(QueryExecution& execution, const std::string& tail,
                 if (!streaming) values.push_back(trim(raw));
                 else if (item.kind != AggregateKind::Count) stream_sum += std::stod(raw);
                 ++contributed[item_index];
+            }
+            if (xagg.used && item_index < xagg.items.size()) {   // C2b-2: from the column copy
+                const XcolAggregateItem& x = xagg.items[item_index];
+                nulls[item_index] += x.nulls;
+                blanks[item_index] += x.blanks;
+                contributed[item_index] += x.value_count;
+                value_count = x.value_count;
+                stream_sum = x.sum;
+                if (!streaming && value_count > 0) values.assign(1, x.chosen);
             }
             // AIF-169 item 4: SUM/AVG/MIN/MAX over no contributing row is SQL
             // NULL. Since P3a it renders .NULL. (owner card 2026-11-29).
@@ -7391,7 +7664,8 @@ bool execute_aggregate_term(QueryExecution& execution, const std::string& tail,
         }
     }
     diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: aggregation produced " << result.rows.size()
-              << " group row(s) from " << source.rows.size() << " source row(s).\n";
+              << " group row(s) from " << (xagg.used ? static_cast<std::size_t>(xagg.rows) : source.rows.size())
+              << " source row(s).\n";
     if (result_out) *result_out = std::move(result);
     else emit_query_result(result);
     if (limit_n >= 0 && before_limit > static_cast<std::size_t>(limit_n)) {
