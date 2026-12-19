@@ -1,0 +1,353 @@
+1:"$Sreact.fragment"
+2:I[62474,["/_next/static/chunks/3zyni3-gf1wde.js","/_next/static/chunks/14mumt5_n0xhi.js"],"ThemeToggle"]
+3:I[62319,["/_next/static/chunks/3zyni3-gf1wde.js","/_next/static/chunks/14mumt5_n0xhi.js"],"Navbar"]
+4:I[39756,["/_next/static/chunks/3zyni3-gf1wde.js","/_next/static/chunks/14mumt5_n0xhi.js"],"default"]
+5:I[37457,["/_next/static/chunks/3zyni3-gf1wde.js","/_next/static/chunks/14mumt5_n0xhi.js"],"default"]
+f:I[68027,["/_next/static/chunks/3zyni3-gf1wde.js","/_next/static/chunks/14mumt5_n0xhi.js"],"default",1]
+:HL["/_next/static/chunks/2wb5u04sr-7up.css","style"]
+:HL["/_next/static/media/70bc3e132a0a741e-s.p.3t6q91iet4nsy.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
+:HL["/_next/static/media/83afe278b6a6bb3c-s.p.27fa3ydrbgk29.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
+0:{"P":null,"c":["","docs","engine","foxpro-sql-history",""],"q":"","i":false,"f":[[["",{"children":["docs",{"children":[["slug","engine/foxpro-sql-history","c",null],{"children":["__PAGE__",{}]}]}]},"$undefined","$undefined",16],[["$","$1","c",{"children":[[["$","link","0",{"rel":"stylesheet","href":"/_next/static/chunks/2wb5u04sr-7up.css","precedence":"next","crossOrigin":"$undefined","nonce":"$undefined"}],["$","script","script-0",{"src":"/_next/static/chunks/3zyni3-gf1wde.js","async":true,"nonce":"$undefined"}],["$","script","script-1",{"src":"/_next/static/chunks/14mumt5_n0xhi.js","async":true,"nonce":"$undefined"}]],["$","html",null,{"lang":"en","suppressHydrationWarning":true,"className":"inter_5901b7c6-module__ec5Qua__variable jetbrains_mono_eaae45be-module__q-fJ7q__variable","children":["$","body",null,{"className":"min-h-screen","children":[["$","script",null,{"dangerouslySetInnerHTML":{"__html":"(function(){try{var t=localStorage.getItem('theme')||'light';var d=t==='dark'||(t==='system'&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.toggle('dark',d);}catch(e){}})();"}}],null,["$","div",null,{"className":"flex flex-wrap items-center justify-center gap-x-2 gap-y-1 border-b border-border bg-card/40 px-4 py-1.5 text-center text-xs text-muted","children":[["$","$L2",null,{}],["$","span",null,{"className":"font-mono text-brand","children":"WEBSITE ALPHA"}]," · ",["$","span",null,{"className":"text-fg","children":"AI-assisted, source-reviewed documentation"}]," · ","Full-stack docs reconciled ","2026-12-19",null]}],["$","$L3",null,{}],["$","main",null,{"className":"mx-auto w-full max-w-6xl px-4 py-10","data-pagefind-body":true,"children":["$","$L4",null,{"parallelRouterKey":"children","error":"$undefined","errorStyles":"$undefined","errorScripts":"$undefined","template":["$","$L5",null,{}],"templateStyles":"$undefined","templateScripts":"$undefined","notFound":[["$","div",null,{"className":"space-y-6","children":[["$","h1",null,{"className":"text-3xl font-semibold tracking-tight","children":"Page not found"}],["$","p",null,{"className":"text-muted","children":"The page you requested does not exist (or hasn’t been published yet)."}],["$","a",null,{"className":"inline-flex rounded-2xl border border-border bg-bg/30 px-4 py-2 text-sm font-semibold hover:bg-bg/40","href":"/?v=76727d0391c2","children":"Back to home"}]]}],[]],"forbidden":"$undefined","unauthorized":"$undefined"}]}],["$","footer",null,{"className":"border-t border-border bg-bg/40","children":["$","div",null,{"className":"mx-auto w-full max-w-6xl px-4 py-10","children":[["$","div",null,{"className":"flex flex-col gap-6 md:flex-row md:items-start md:justify-between","children":[["$","div",null,{"className":"max-w-xl","children":[["$","div",null,{"className":"font-semibold","children":"x64base"}],["$","p",null,{"className":"mt-2 text-sm text-muted","children":"A modern 64-bit research evolution of the xBase lineage. Born in 1993. Reimagined for 2026."}],["$","div",null,{"className":"mt-4 flex flex-wrap gap-4 text-xs","children":[["$","a",null,{"href":"https://github.com/deraldg/x64base","target":"_blank","rel":"noreferrer","className":"text-muted hover:text-fg","children":"GitHub: x64base"}],["$","a",null,{"className":"text-muted hover:text-fg","href":"/docs/dev/selfdoc-website-publication/?v=76727d0391c2","children":"SelfDoc → Website"}],["$","a",null,{"className":"text-muted hover:text-fg","href":"/downloads/?v=76727d0391c2","children":"Downloads"}]]}],["$","div",null,{"className":"mt-4","children":[["$","div",null,{"className":"text-xs font-semibold uppercase tracking-wide text-muted","children":"Credits & Contributors"}],["$","div",null,{"className":"mt-2 flex flex-wrap gap-4 text-xs","children":[["$","a",null,{"className":"text-muted hover:text-fg","href":"/about/contributors/?v=76727d0391c2","children":"Contributors"}],["$","a",null,{"className":"text-muted hover:text-fg","href":"/docs/dev/third-party-acknowledgements/?v=76727d0391c2","children":"Third-party credits"}]]}]]}]]}],["$","div",null,{"className":"grid grid-cols-2 gap-3 text-sm","children":[["$","a",null,{"className":"text-muted hover:text-fg","href":"/docs/?v=76727d0391c2","children":"Documentation"}],["$","a",null,{"className":"text-muted hover:text-fg","href":"/products/?v=76727d0391c2","children":"Products"}],["$","a",null,{"className":"text-muted hover:text-fg","href":"/downloads/?v=76727d0391c2","children":"Downloads"}],"$L6","$L7","$L8"]}]]}],"$L9"]}]}]]}]}]]}],{"children":["$La",{"children":["$Lb",{"children":["$Lc",{},null,false,null]},null,false,"$@d"]},null,false,"$@d"]},null,false,null],"$Le",false]],"m":"$undefined","G":["$f",["$L10"]],"S":true,"h":null,"s":"$undefined","l":"$undefined","p":"$undefined","d":"$undefined","b":"Bp_uePCzQBz8T0kbruIAb"}
+11:I[1922,["/_next/static/chunks/3zyni3-gf1wde.js","/_next/static/chunks/14mumt5_n0xhi.js"],"ReleaseStamp"]
+12:I[6463,["/_next/static/chunks/3zyni3-gf1wde.js","/_next/static/chunks/14mumt5_n0xhi.js"],"VisitorCount"]
+14:I[97367,["/_next/static/chunks/3zyni3-gf1wde.js","/_next/static/chunks/14mumt5_n0xhi.js"],"OutletBoundary"]
+15:"$Sreact.suspense"
+18:I[97367,["/_next/static/chunks/3zyni3-gf1wde.js","/_next/static/chunks/14mumt5_n0xhi.js"],"ViewportBoundary"]
+1a:I[97367,["/_next/static/chunks/3zyni3-gf1wde.js","/_next/static/chunks/14mumt5_n0xhi.js"],"MetadataBoundary"]
+6:["$","a",null,{"className":"text-muted hover:text-fg","href":"/docs/dev/coined-vocabulary-index/?v=76727d0391c2","children":"Glossary"}]
+7:["$","a",null,{"className":"text-muted hover:text-fg","href":"/news/?v=76727d0391c2","children":"News"}]
+8:["$","a",null,{"className":"text-muted hover:text-fg","href":"/contact/?v=76727d0391c2","children":"Contact"}]
+9:["$","div",null,{"className":"mt-8 flex flex-col gap-3 border-t border-border pt-6 text-xs text-muted md:flex-row md:items-center md:justify-between","children":[["$","span",null,{"children":["© 1993–2026 Derald R Grimwood Jr. Dual-licensed: GPLv3, or a ",["$","a",null,{"href":"/licensing","className":"hover:text-fg hover:underline","children":"commercial license"}],". ",["$","a",null,{"href":"/about/legal","className":"hover:text-fg hover:underline","children":"Legal, warranty & trademarks"}],"."]}],["$","span",null,{"className":"flex flex-wrap items-center gap-x-3 gap-y-1","children":[["$","span",null,{"className":"font-mono","children":"DBF_64 • FPT64 • Indexing • Education-first"}],["$","$L11",null,{}],["$","$L12",null,{}]]}]]}]
+a:["$","$1","c",{"children":[null,["$","$L4",null,{"parallelRouterKey":"children","error":"$undefined","errorStyles":"$undefined","errorScripts":"$undefined","template":["$","$L5",null,{}],"templateStyles":"$undefined","templateScripts":"$undefined","notFound":"$undefined","forbidden":"$undefined","unauthorized":"$undefined"}]]}]
+b:["$","$1","c",{"children":[null,["$","$L4",null,{"parallelRouterKey":"children","error":"$undefined","errorStyles":"$undefined","errorScripts":"$undefined","template":["$","$L5",null,{}],"templateStyles":"$undefined","templateScripts":"$undefined","notFound":"$undefined","forbidden":"$undefined","unauthorized":"$undefined"}]]}]
+c:["$","$1","c",{"children":["$L13",[["$","script","script-0",{"src":"/_next/static/chunks/3xuq_c5klwj32.js","async":true,"nonce":"$undefined"}]],["$","$L14",null,{"children":["$","$15",null,{"name":"Next.MetadataOutlet","children":"$@16"}]}]]}]
+17:[]
+d:"$W17"
+e:["$","$1","h",{"children":[null,["$","$L18",null,{"children":"$L19"}],["$","div",null,{"hidden":true,"children":["$","$L1a",null,{"children":["$","$15",null,{"name":"Next.Metadata","children":"$L1b"}]}]}],["$","meta",null,{"name":"next-size-adjust","content":""}]]}]
+10:["$","link","0",{"rel":"stylesheet","href":"/_next/static/chunks/2wb5u04sr-7up.css","precedence":"next","crossOrigin":"$undefined","nonce":"$undefined"}]
+1c:I[87771,["/_next/static/chunks/3zyni3-gf1wde.js","/_next/static/chunks/14mumt5_n0xhi.js","/_next/static/chunks/3xuq_c5klwj32.js"],"Sidebar"]
+13:["$","div",null,{"className":"flex gap-8","children":[["$","$L1c",null,{"groups":[{"label":"Getting Started","items":[{"label":"Overview","href":"/docs/getting-started/overview"},{"label":"Installation","href":"/docs/getting-started/installation"},{"label":"Quickstart","href":"/docs/getting-started/quickstart"},{"label":"User Manual","href":"/docs/getting-started/user-manual"},{"label":"FAQ","href":"/docs/getting-started/faq"}]},{"label":"x64base Engine","items":[{"label":"Architecture","href":"/docs/engine/architecture"},{"label":"Engine Specifications","href":"/docs/engine/specifications"},{"label":"Proven Capabilities","href":"/docs/engine/proven-capabilities"},{"label":"ACID and the Glass-Box Engine","href":"/docs/engine/acid-and-glass-box"},{"label":"Runtime Footprint","href":"/docs/engine/runtime-footprint"},{"label":"xBase Ecosystem Context","href":"/docs/engine/xbase-ecosystem-context"},{"label":"Ecosystem Feature Comparison","href":"/docs/engine/ecosystem-feature-comparison"},{"label":"x64 Capacity Math","href":"/docs/engine/x64-capacity-math"},{"label":"DBF Flavors and Index Defaults","href":"/docs/engine/dbf-flavors-and-indexes"},{"label":"DBF_64 Specification","href":"/docs/engine/dbf-64-specification"},{"label":"FPT64 Memo Format","href":"/docs/engine/fpt64-memo-format"},{"label":"Memo File History","href":"/docs/engine/memo-file-history"},{"label":"FoxPro SQL and SET RELATION","href":"/docs/engine/foxpro-sql-history"},{"label":"RAM DBF and VDISK","href":"/docs/engine/ram-dbf-vdisk"},{"label":"Workspaces","href":"/docs/engine/workspaces"},{"label":"In-Memory Databases","href":"/docs/engine/in-memory-databases"},{"label":"Indexing Rules","href":"/docs/engine/indexing-rules"},{"label":"CDX and LMDB Indexing","href":"/docs/engine/cdx-lmdb-indexing"},{"label":"Pinocchio Benchmarks","href":"/docs/engine/pinocchio-benchmarks"},{"label":"Regression & Proof Testing","href":"/docs/engine/regression-and-proof-testing"},{"label":"Engine Feature Crosswalk","href":"/docs/engine/feature-crosswalk"},{"label":"DBMS and RDBMS","href":"/docs/engine/rdbms"},{"label":"Primary Keys","href":"/docs/engine/primary-keys"},{"label":"SQLsel and SQL Conformance","href":"/docs/engine/sqlsel-and-sql-conformance"},{"label":"Error Codes","href":"/docs/engine/error-codes"},{"label":"Messaging & Localization","href":"/docs/engine/messaging-and-localization"},{"label":"Identity, Authentication & RBAC","href":"/docs/engine/identity-security"},{"label":"API Reference","href":"/docs/engine/api-reference"},{"label":"Python Integration","href":"/docs/engine/python-integration"}]},{"label":"DotTalk++","items":[{"label":"Language Guide","href":"/docs/dottalk/language-guide"},{"label":"DotScript Language Guide","href":"/docs/dottalk/dotscript-language-guide"},{"label":"SET Family","href":"/docs/dottalk/set-family"},{"label":"SET: Output and Session","href":"/docs/dottalk/set-output-and-session"},{"label":"SET: Data and Editing","href":"/docs/dottalk/set-data-and-editing"},{"label":"SET: Paths","href":"/docs/dottalk/set-paths"},{"label":"SET: Filters and Relations","href":"/docs/dottalk/set-filters-and-relations"},{"label":"SET: Formatting","href":"/docs/dottalk/set-formatting"},{"label":"SET: Control and Diagnostics","href":"/docs/dottalk/set-control-and-diagnostics"},{"label":"Command Families","href":"/docs/dottalk/command-families"},{"label":"Data Mutators","href":"/docs/dottalk/data-mutators"},{"label":"Syntax","href":"/docs/dottalk/syntax"},{"label":"REPL","href":"/docs/dottalk/repl"},{"label":"Command Catalog","href":"/docs/dottalk/command-catalog"},{"label":"Command Reference","href":"/docs/dottalk/command-reference"},{"label":"Function Catalog","href":"/docs/dottalk/function-catalog"},{"label":"Examples","href":"/docs/dottalk/examples"},{"label":"Curriculum","href":"/docs/dottalk/curriculum"}]},{"label":"DotTalk++ Workbench","items":[{"label":"TupTalk","href":"/docs/talk-family/tuptalk"},{"label":"TableTalk","href":"/docs/talk-family/tabletalk"},{"label":"RelTalk","href":"/docs/talk-family/reltalk"},{"label":"SQLsel","href":"/docs/talk-family/sqlsel"},{"label":"Parallel GUI/TUI","href":"/docs/talk-family/parallel-gui-tui"},{"label":"Arctic TUI","href":"/docs/talk-family/arctic"}]},{"label":"Laboratory Campus","items":[{"label":"Academic Start Here","href":"/docs/labtalk/academic-start"},{"label":"Overview","href":"/docs/labtalk/overview"},{"label":"AI Portal — Alpha/Experimental","href":"/docs/labtalk/ai-portal"},{"label":"AI Agent Sync -- Snapshot","href":"/docs/labtalk/agent-sync"},{"label":"Current Tasks & Projects","href":"/docs/labtalk/current-work"},{"label":"Cases and Storyboard","href":"/docs/labtalk/cases-storyboard"},{"label":"Database Evolution Path","href":"/docs/labtalk/database-evolution"},{"label":"Education Features","href":"/docs/labtalk/education-features"},{"label":"Lesson Platform","href":"/docs/labtalk/lessons"},{"label":"LMS Communications Lane","href":"/docs/labtalk/lms-integration-lane"},{"label":"Student Lessons","href":"/docs/labtalk/student-lessons"},{"label":"Guided Lesson: Records, Fields, Tables","href":"/docs/labtalk/lesson-records-fields-tables"},{"label":"Career Lessons","href":"/docs/labtalk/career-lessons"},{"label":"Suggest a Lesson","href":"/docs/labtalk/suggest-a-lesson"},{"label":"Runtime Evidence Gallery","href":"/docs/labtalk/runtime-evidence"},{"label":"SelfDoc Lane Diagrams","href":"/docs/labtalk/selfdoc-lane"},{"label":"Non-Profit Guide","href":"/docs/labtalk/non-profit-guide"},{"label":"Examples","href":"/docs/labtalk/examples"},{"label":"Academic Positioning","href":"/docs/labtalk/academic-positioning"}]},{"label":"Developer Resources","items":[{"label":"Development Environment (x64de)","href":"/docs/dev/x64de"},{"label":"Current Project Truth","href":"/docs/dev/project-truth"},{"label":"Recursive Co-development","href":"/docs/dev/recursive-co-development"},{"label":"Current Work Lanes","href":"/docs/dev/current-lanes"},{"label":"Roadmap","href":"/docs/dev/roadmap"},{"label":"Developer Manual (Assembled)","href":"/docs/dev/developer-manual"},{"label":"How the Manual Assembles Itself","href":"/docs/dev/manual-assembly"},{"label":"Documentation Progress","href":"/docs/dev/documentation-progress"},{"label":"Full-stack Documentation Push","href":"/docs/dev/full-stack-documentation-push"},{"label":"Site Improvement Plan","href":"/docs/dev/site-improvement-plan"},{"label":"Important Documents","href":"/docs/dev/important-documents"},{"label":"Website Documentation Matrix","href":"/docs/dev/website-documentation-matrix"},{"label":"Coined Vocabulary (Glossary)","href":"/docs/dev/coined-vocabulary"},{"label":"Vocabulary Index (all terms)","href":"/docs/dev/coined-vocabulary-index"},{"label":"Historical Source Lineage","href":"/docs/dev/historical-source-lineage"},{"label":"Historical Family Tree","href":"/docs/dev/historical-family-tree"},{"label":"Historical Source Files","href":"/docs/dev/historical-source-files"},{"label":"Application UI DSL Lane","href":"/docs/dev/application-ui-dsl-lane"},{"label":"Developer Profile","href":"/docs/dev/developer-profile"},{"label":"Developer Handbook","href":"/docs/dev/developer-handbook"},{"label":"SelfDoc Website Publication","href":"/docs/dev/selfdoc-website-publication"},{"label":"Public Site Architecture","href":"/docs/dev/public-site-architecture"},{"label":"SelfDoc Feed Pipeline","href":"/docs/dev/selfdoc-feed-pipeline"},{"label":"HELP / Message / SelfDoc DFD","href":"/docs/dev/help-message-selfdoc-dfd"},{"label":"Onboarding Guide","href":"/docs/dev/onboarding-guide"},{"label":"Naming Conventions","href":"/docs/dev/naming-conventions"},{"label":"Coding Standards","href":"/docs/dev/coding-standards"},{"label":"Contribution Guide","href":"/docs/dev/contribution-guide"}]}]}],"$L1d"]}]
+1e:T5157,<p>In the early 1990s a FoxPro programmer had two ways to bring related tables
+together. The old way was <strong>navigational</strong>: open each table in its own work
+area, set an index order on the child, and tie the parent to it with
+<code>SET RELATION</code>, so the child follows as the parent record pointer moves. The
+new way, from FoxPro 2.0 on, was <strong>declarative</strong>: write one SQL <code>SELECT</code>, name
+the tables and the matching columns, and get a result set back.</p>
+<p>x64base grew out of that moment, and it still ships both models. This page
+traces the history. <strong>Every historical fact below carries a public source;
+anything we could not source has been left out</strong> rather than stated from
+memory. The x64base facts are checked against the engine tree, with the
+commit named.</p>
+<h2 id="where-x64base-comes-in"><a class="no-underline" href="#where-x64base-comes-in">Where x64base comes in</a></h2>
+<p>Derald began writing his own xBase code around 1993, in the FoxPro 2.x years,
+when joins in his own work were done the navigational way, with
+<code>SET RELATION</code>. The preserved archive of that code carries 1993 and 1995
+timestamps; see <a href="/docs/dev/historical-source-lineage">Historical Source Lineage</a>.
+The code was recovered and rebuilt starting in 2025, with AI assistance that
+is recorded on <a href="/about/ai-assisted-history">AI-Assisted History</a> and the
+<a href="/about/timeline">Timeline</a>.</p>
+<p>The modern engine supports both models side by side: <code>SET RELATION</code> for
+navigation, and <a href="/docs/engine/sqlsel-and-sql-conformance">SQLsel</a> for
+declarative queries. So the engine contains the same two answers that FoxPro
+programmers were weighing in 1993.</p>
+<h2 id="timeline"><a class="no-underline" href="#timeline">Timeline</a></h2>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>When</th><th>What happened</th><th>Source</th></tr></thead><tbody><tr><td>December 1984</td><td>Fox Software releases FoxBASE, a dBASE II work-alike</td><td><a href="https://landley.net/history/mirror/collate/foxpro/foxprotimeline.htm">FoxPro timeline (landley.net mirror)</a></td></tr><tr><td>1989</td><td>FoxPro 1.0 for MS-DOS</td><td><a href="https://landley.net/history/mirror/collate/foxpro/foxprotimeline.htm">FoxPro timeline</a></td></tr><tr><td>May 20, 1991</td><td>Fox Software announces FoxPro 2.0 with SQL <code>SELECT</code>, Relational Query by Example (RQBE), Rushmore and compound (CDX) indexes. The same timeline lists the 2.0 release as July 1991</td><td><a href="https://landley.net/history/mirror/collate/foxpro/pres_rel_foxpro20.htm">Fox Software press releases, FoxPro 2.0</a>; <a href="https://landley.net/history/mirror/collate/foxpro/foxprotimeline.htm">FoxPro timeline</a></td></tr><tr><td>June 1992</td><td>Microsoft and Fox Software merge</td><td><a href="https://landley.net/history/mirror/collate/foxpro/foxprotimeline.htm">FoxPro timeline</a></td></tr><tr><td>September 1992</td><td>Jerry Ela's FoxTalk article "Stalking the Outer Join" explains how to simulate an outer join in FoxPro 2.0 (cited by Sawyer, 1996). Microsoft's Knowledge Base article Q89181 on the same technique is created on 9/13/1992</td><td><a href="https://techshelps.github.io/MSDN/PERIOD96/D1/FT1096.htm">Sawyer, FoxTalk, October 1996</a>; <a href="https://ftp.zx.net.nz/pub/archive/ftp.microsoft.com/MISC/KB/en-us/89/181.HTM">Q89181 (Microsoft KB mirror)</a></td></tr><tr><td>January 1993</td><td>First Windows version, FoxPro 2.5</td><td><a href="https://landley.net/history/mirror/collate/foxpro/foxprotimeline.htm">FoxPro timeline</a></td></tr><tr><td>February 4, 1993</td><td>Knowledge Base article Q95294 on read-only SQL cursors is created</td><td><a href="https://ftp.zx.net.nz/pub/archive/ftp.microsoft.com/MISC/KB/en-us/95/294.HTM">Q95294 (Microsoft KB mirror)</a></td></tr><tr><td>March 1994</td><td>FoxPro 2.6</td><td><a href="https://landley.net/history/mirror/collate/foxpro/foxprotimeline.htm">FoxPro timeline</a></td></tr><tr><td>June 1995</td><td>Visual FoxPro 3.0, the move to an object-oriented language</td><td><a href="https://landley.net/history/mirror/collate/foxpro/foxprotimeline.htm">FoxPro timeline</a></td></tr><tr><td>1996</td><td>Visual FoxPro 5.0 adds <code>JOIN ... ON</code> syntax and real outer joins</td><td><a href="https://techshelps.github.io/MSDN/PERIOD96/D1/FT1096.htm">Sawyer, FoxTalk, October 1996</a></td></tr><tr><td>Visual FoxPro 7</td><td><code>SELECT ... INTO CURSOR</code> gains the <code>READWRITE</code> keyword</td><td><a href="https://www.doughennig.com/Papers/Pub/NewLanguageVFP7.pdf">Hennig, New Language Features in VFP 7</a>; <a href="https://www.dfpug.com/loseblattsammlung/loseblatt/auflage/lose4/02_grunllagen/11_sprachelemente/neue_sprachelemente.htm">Granor, dFPUG</a></td></tr></tbody></table>
+<p>Secondary sources disagree on some of these dates. Where Fox Software's own
+press release gives a date, this page uses it.</p>
+<h2 id="two-commands-called-select"><a class="no-underline" href="#two-commands-called-select">Two commands called SELECT</a></h2>
+<p>FoxPro already had a <code>SELECT</code> command before it had SQL: it makes a work area
+current, as in <code>SELECT 2</code>
+(<a href="https://learn.microsoft.com/en-us/previous-versions/visualstudio/foxpro/8z4hw341(v=vs.71)">Microsoft, SELECT Command</a>).
+The SQL query is documented separately as <code>SELECT - SQL</code>
+(<a href="https://msdn.microsoft.com/en-US/library/h09t6a82(v=vs.71)">Microsoft, SELECT - SQL Command</a>).
+"SELECT - SQL" is the name in the manuals. You type <code>SELECT</code> in both cases.</p>
+<p>Fox announced the SQL form as part of the main language, with no special mode
+or switch needed
+(<a href="https://landley.net/history/mirror/collate/foxpro/pres_rel_foxpro20.htm">Fox Software, FoxPro 2.0</a>).
+x64base made the opposite choice. Its query surface has its own name,
+<code>SQLSEL</code>, so it cannot be mistaken for the work-area verb. A bare <code>SELECT</code>
+reaches SQLsel only after <code>SET MODE SQL</code>
+(<a href="/docs/engine/sqlsel-and-sql-conformance#the-hard-switch-set-mode-sql">SQLsel and SQL Conformance</a>).</p>
+<h2 id="navigate-or-declare"><a class="no-underline" href="#navigate-or-declare">Navigate or declare</a></h2>
+<p>The navigational way. The child table needs an index on the key, and the
+relation then repositions the child each time the parent moves:</p>
+<pre><code class="language-text">SELECT 1
+USE CUSTOMER
+SELECT 2
+USE ORDERS
+SET ORDER TO CUSTID
+SELECT 1
+SET RELATION TO CUSTID INTO ORDERS
+</code></pre>
+<p>The declarative way. The match is stated in the query, the result arrives as
+a new set of rows, and nothing about the open work areas has to be arranged
+first:</p>
+<pre><code class="language-text">SELECT CUSTOMER.NAME, ORDERS.ORDERNO ;
+  FROM CUSTOMER, ORDERS ;
+  WHERE CUSTOMER.CUSTID = ORDERS.CUSTID ;
+  INTO CURSOR RESULTS
+</code></pre>
+<p>Fox's own pitch for 2.0 was that SQL <code>SELECT</code> statements removed the need to
+write and track <code>SET RELATION</code> statements
+(<a href="https://landley.net/history/mirror/collate/foxpro/pres_rel_foxpro20.htm">Fox Software, FoxPro 2.0</a>).
+x64base does not treat one as a replacement for the other. The two answer
+different questions: "where do I go from here?" against "which rows satisfy
+this?" The comparison is on
+<a href="/docs/engine/sqlsel-and-sql-conformance#reltalk-and-sqlsel-two-ways-to-reach-connected-data">SQLsel and SQL Conformance</a>,
+and the navigational side is on
+<a href="/docs/dottalk/set-filters-and-relations">SET: Filters and Relations</a>.</p>
+<h2 id="what-the-first-foxpro-sql-could-and-could-not-do"><a class="no-underline" href="#what-the-first-foxpro-sql-could-and-could-not-do">What the first FoxPro SQL could and could not do</a></h2>
+<h3 id="joins-lived-in-where-and-were-inner-only"><a class="no-underline" href="#joins-lived-in-where-and-were-inner-only">Joins lived in WHERE, and were inner only</a></h3>
+<p>Through Visual FoxPro 3.0b a join was written as tables listed in <code>FROM</code> with
+the matching condition in <code>WHERE</code>, and that gave an inner join only. The
+<code>JOIN ... ON</code> syntax and true outer joins came with Visual FoxPro 5.0
+(<a href="https://techshelps.github.io/MSDN/PERIOD96/D1/FT1096.htm">Sawyer, FoxTalk, October 1996</a>).</p>
+<h3 id="outer-joins-were-built-by-hand"><a class="no-underline" href="#outer-joins-were-built-by-hand">Outer joins were built by hand</a></h3>
+<p>Microsoft's Knowledge Base showed how to get an outer join anyway, for FoxPro
+2.0 and later. The method takes the inner join, adds a <code>UNION</code> with a second
+<code>SELECT</code>, and that second <code>SELECT</code> uses a <code>NOT IN</code> subquery to find the parents
+that have no child. A constant stands in for the missing child column, and the
+two halves must have the same structure. The article also notes that the RQBE
+query tool could not build an outer join, so it had to be written as program
+code
+(<a href="https://infania.net/misc/kbarchive/kb/089/Q89181/index.html">Q89181, Outer Join Syntax Example for SELECT-SQL</a>).
+The shape, in our own table names:</p>
+<pre><code class="language-text">SELECT CUSTOMER.NAME, ORDERS.ORDERNO ;
+  FROM CUSTOMER, ORDERS ;
+  WHERE CUSTOMER.CUSTID = ORDERS.CUSTID ;
+UNION ;
+SELECT CUSTOMER.NAME, 0 ;
+  FROM CUSTOMER ;
+  WHERE CUSTOMER.CUSTID NOT IN ;
+    (SELECT CUSTID FROM ORDERS) ;
+  INTO CURSOR RESULTS
+</code></pre>
+<p>Sawyer's 1996 article calls this kind of workaround "yuck!" and credits Jerry
+Ela's 1992 FoxTalk article for working it out
+(<a href="https://techshelps.github.io/MSDN/PERIOD96/D1/FT1096.htm">Sawyer</a>).</p>
+<h3 id="union-had-rules"><a class="no-underline" href="#union-had-rules">UNION had rules</a></h3>
+<p>For FoxPro 2.x, Microsoft listed these rules for <code>UNION</code>
+(<a href="https://jeffpar.github.io/kbarchive/kb/119/Q119901">Q119901, How to Use the UNION Clause in a FoxPro SELECT Statement</a>):</p>
+<ul>
+<li>the <code>SELECT</code> statements joined by <code>UNION</code> must have identical structures;</li>
+<li>an <code>ORDER BY</code> or <code>INTO</code> clause goes in the last <code>SELECT</code>;</li>
+<li><code>UNION ALL</code> keeps duplicate rows that <code>UNION</code> would remove;</li>
+<li>there is no limit on the number of <code>UNION</code>s, but the whole statement is
+limited to 2,048 characters.</li>
+</ul>
+<h3 id="into-cursor-was-read-only"><a class="no-underline" href="#into-cursor-was-read-only">INTO CURSOR was read-only</a></h3>
+<p>A <code>SELECT ... INTO CURSOR</code> produced a cursor that could not be changed. The
+Knowledge Base gave two ways around it: write the result to a real table with
+<code>INTO TABLE</code> / <code>INTO DBF</code> and delete it later, or build a cursor from the
+table's structure and copy the rows into it
+(<a href="https://jeffpar.github.io/kbarchive/kb/095/Q95294">Q95294, Creating Modifiable Cursor in FoxPro with SQL SELECT</a>).
+That article applies to FoxPro 2.0 through 2.5a and to Visual FoxPro 3.0
+through 6.0. Visual FoxPro 7 added the <code>READWRITE</code> keyword, which makes the
+cursor modifiable in one statement
+(<a href="https://www.doughennig.com/Papers/Pub/NewLanguageVFP7.pdf">Hennig</a>;
+<a href="https://msdn.microsoft.com/en-US/library/h09t6a82(v=vs.71)">Microsoft, SELECT - SQL Command</a>).</p>
+<h2 id="rushmore"><a class="no-underline" href="#rushmore">Rushmore</a></h2>
+<p>Fox Software introduced Rushmore with FoxPro 2.0 and called it a
+"patent-pending" access and filtering optimization. It applied automatically
+to FoxPro commands with a filter condition wherever indexes existed, and it
+was also used with the new SQL <code>SELECT</code>. Fox's own example: a <code>COUNT</code> over a
+140 MB, 1.6-million-record file took 186.5 seconds without Rushmore and 0.126
+seconds with it. That is the vendor's figure, not an independent measurement
+(<a href="https://landley.net/history/mirror/collate/foxpro/pres_rel_foxpro20.htm">Fox Software, FoxPro 2.0</a>).</p>
+<p>Microsoft's later Visual FoxPro 9 documentation describes the rules in more
+detail. Those are VFP 9 rules, so they should not be read as a specification
+of the 1991 version
+(<a href="https://learn.microsoft.com/en-us/previous-versions/1f5d2sa3(v=vs.90)">Microsoft, Using Rushmore Query Optimization</a>):</p>
+<ul>
+<li>a basic optimizable expression compares an indexed expression with a value,
+using operators such as <code>=</code>, <code>&#x3C;</code>, <code>>=</code> and <code>&#x3C;></code>, or <code>BETWEEN()</code>, <code>INLIST()</code>
+and <code>ISNULL()</code>, where the indexed expression must match the index key
+exactly;</li>
+<li>optimizable terms combine through <code>AND</code>, <code>OR</code> and <code>NOT</code> into fully or
+partly optimizable conditions;</li>
+<li>filtered and <code>UNIQUE</code> indexes are not used;</li>
+<li>for queries across several tables, the SQL engine makes its own
+optimization decisions and may even build temporary indexes.</li>
+</ul>
+<h2 id="x64base-today-side-by-side"><a class="no-underline" href="#x64base-today-side-by-side">x64base today, side by side</a></h2>
+<p>The x64base column was checked against the engine's <code>development</code> branch on
+2026-12-18 (commit <code>c669522cf</code>). The index-use details come from the
+engine's own SQLsel internals chapter (DEV-42) and from a source reading of
+SQLsel's access paths done on 2026-12-16.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th></th><th>FoxPro 2.x</th><th>x64base</th></tr></thead><tbody><tr><td>How you type a query</td><td><code>SELECT</code>, part of the main language</td><td><code>SQLSEL ...</code>, or a bare <code>SELECT</code> after <code>SET MODE SQL</code></td></tr><tr><td>Navigational joins</td><td><code>SET RELATION</code></td><td><code>SET RELATION</code> (supported), plus RelTalk <code>REL JOIN</code> / <code>REL ENUM</code></td></tr><tr><td>SQL joins</td><td>tables in <code>FROM</code>, condition in <code>WHERE</code>; inner only</td><td>comma joins, plus <code>INNER</code>, <code>LEFT</code>, <code>RIGHT</code>, <code>FULL</code> and <code>CROSS JOIN ... ON</code> (<a href="/docs/engine/sqlsel-and-sql-conformance#what-it-does-and-does-not-do">details</a>)</td></tr><tr><td>Outer joins</td><td>built by hand from <code>UNION</code> and <code>NOT IN</code></td><td><code>LEFT</code>, <code>RIGHT</code> and <code>FULL JOIN</code>; the missing side is shown as <code>&#x3C;UNMATCHED></code>, which satisfies <code>IS NULL</code></td></tr><tr><td>Where results go</td><td><code>INTO CURSOR</code> (read-only), <code>INTO TABLE</code> / <code>DBF</code>, an array, a Browse window and other outputs</td><td>printed as text in the CLI, or returned row by row to an ODBC client. There is no <code>INTO</code> clause today</td></tr><tr><td>Effect on open tables</td><td>not covered by the sources above</td><td>none: a SQLsel <code>SELECT</code> leaves the record pointer, <code>SET FILTER</code> and relation state as it found them</td></tr><tr><td>Index use</td><td>Rushmore on filtered commands and on SQL <code>SELECT</code></td><td>SQLsel picks a tag on the field itself for <code>AND</code> terms in <code>WHERE</code> and for reading join sources by key. A two-table join probe and <code>ORDER BY ... LIMIT</code> use an index only when the active tag already fits. <code>OR</code> and <code>NOT</code> still scan. The xBase <code>FOR</code> commands and <code>SET FILTER</code> do not use an index yet</td></tr><tr><td>Planning</td><td>not publicly documented for 2.x</td><td>rule-based: fixed thresholds, no statistics, no cost model, and every statement reports the access path it took</td></tr></tbody></table>
+<p>A Rushmore-style index-assisted selection for the xBase <code>FOR</code> commands has been
+scoped for x64base, crediting the Fox Software technique, but it is not built
+yet. Until it is, a <code>FOR</code> clause in x64base reads every row.</p>
+<h2 id="three-questions-for-any-query-engine"><a class="no-underline" href="#three-questions-for-any-query-engine">Three questions for any query engine</a></h2>
+<p>Comparing keyword lists only goes so far. Three questions get closer to how an
+engine actually works:</p>
+<ol>
+<li><strong>Parsing.</strong> How does it recognize the statement? SQLsel has no separate
+SQL lexer or parser. It finds clauses by keyword position and hands the
+predicates and expressions to the same expression engine the xBase
+commands use.</li>
+<li><strong>Planning.</strong> How does it choose indexes and join order? SQLsel follows
+fixed rules. It uses hash joins, and for chains of three or more tables it
+orders the joins greedily, using the real row counts once the sources are
+read.</li>
+<li><strong>Execution.</strong> Does it stream rows, materialize them, or drive the open
+work areas? SQLsel reads records by number in blocks and never uses the
+navigational verbs (<code>SEEK</code>, <code>SKIP</code>, <code>GOTO</code>). Its joins, grouping, sorting
+and set operations are its own code, holding rows in memory.</li>
+</ol>
+<p>For FoxPro 2.x, the public sources above answer only the first part of the
+second question, so this page does not guess at the rest. A measured
+comparison of Rushmore-style index use against SQLsel's current paths is a
+natural next page.</p>
+<h2 id="how-this-page-was-made"><a class="no-underline" href="#how-this-page-was-made">How this page was made</a></h2>
+<p>The page started from an outline that Microsoft Copilot wrote at Derald's
+request. Claude checked each claim against the sources linked here
+and against the x64base engine tree, dropped what could not be sourced, and
+rewrote the rest. Thanks to the people whose work made the checking possible:
+Stephen A. Sawyer, Jerry Ela, Doug Hennig and Tamar E. Granor for their
+FoxPro writing; the keepers of the Microsoft Knowledge Base mirrors
+(jeffpar.github.io kbarchive, infania.net and the ftp.zx.net.nz archive); and
+the landley.net computing-history mirror, which preserves Fox Software's
+press releases and the FoxPro timeline.</p>
+<h2 id="sources"><a class="no-underline" href="#sources">Sources</a></h2>
+<ul>
+<li><a href="https://landley.net/history/mirror/collate/foxpro/pres_rel_foxpro20.htm">Fox Software press releases, FoxPro 2.0 (May 20, 1991), landley.net mirror</a></li>
+<li><a href="https://landley.net/history/mirror/collate/foxpro/foxprotimeline.htm">FoxPro timeline, landley.net mirror</a></li>
+<li><a href="https://infania.net/misc/kbarchive/kb/089/Q89181/index.html">Microsoft KB Q89181, Outer Join Syntax Example for SELECT-SQL Statement</a> (<a href="https://ftp.zx.net.nz/pub/archive/ftp.microsoft.com/MISC/KB/en-us/89/181.HTM">dated copy</a>)</li>
+<li><a href="https://jeffpar.github.io/kbarchive/kb/095/Q95294">Microsoft KB Q95294, Creating Modifiable Cursor in FoxPro with SQL SELECT</a> (<a href="https://ftp.zx.net.nz/pub/archive/ftp.microsoft.com/MISC/KB/en-us/95/294.HTM">dated copy</a>)</li>
+<li><a href="https://jeffpar.github.io/kbarchive/kb/119/Q119901">Microsoft KB Q119901, How to Use the UNION Clause in a FoxPro SELECT Statement</a></li>
+<li><a href="https://techshelps.github.io/MSDN/PERIOD96/D1/FT1096.htm">Stephen A. Sawyer, "OUTER JOINs in Visual FoxPro 5.0", FoxTalk, October 1996</a></li>
+<li><a href="https://www.doughennig.com/Papers/Pub/NewLanguageVFP7.pdf">Doug Hennig, New Language Features in Visual FoxPro 7.0</a></li>
+<li><a href="https://www.dfpug.com/loseblattsammlung/loseblatt/auflage/lose4/02_grunllagen/11_sprachelemente/neue_sprachelemente.htm">Tamar E. Granor, Neue Sprachelemente in Visual FoxPro 7, dFPUG</a></li>
+<li><a href="https://learn.microsoft.com/en-us/previous-versions/visualstudio/foxpro/8z4hw341(v=vs.71)">Microsoft, SELECT Command (Visual FoxPro)</a></li>
+<li><a href="https://msdn.microsoft.com/en-US/library/h09t6a82(v=vs.71)">Microsoft, SELECT - SQL Command (Visual FoxPro)</a></li>
+<li><a href="https://learn.microsoft.com/en-us/previous-versions/1f5d2sa3(v=vs.90)">Microsoft, Using Rushmore Query Optimization to Speed Data Access (Visual FoxPro 9)</a></li>
+</ul>
+<p>x64base facts: the engine tree at <code>development</code> commit <code>c669522cf</code>
+(<code>src/cli/cmd_set_relation.cpp</code>, <code>src/cli/sqlsel_statement.cpp</code>,
+<code>docs/manuals/user/sqlsel.md</code>, <code>docs/manuals/developer/dev/dev-42-sqlsel-internals.md</code>).</p>
+<h2 id="names"><a class="no-underline" href="#names">Names</a></h2>
+<p>FoxPro, Visual FoxPro, FoxBASE, Rushmore, dBASE and Microsoft are trademarks
+of their respective owners. x64base is not affiliated with, sponsored by or
+endorsed by any of them. The names are used here only to describe history and
+compatibility; see <a href="/about/legal">Legal, Warranty and Trademarks</a>.</p>1d:["$","div",null,{"className":"min-w-0 flex-1","children":[["$","nav",null,{"aria-label":"Breadcrumb","className":"mb-6 text-sm text-muted","children":["$","ol",null,{"className":"flex flex-wrap items-center gap-2","children":[["$","li","/",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/?v=76727d0391c2","children":"Home"}],["$","span",null,{"className":"text-border","children":"/"}]]}],["$","li","/docs",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/docs/?v=76727d0391c2","children":"Documentation"}],["$","span",null,{"className":"text-border","children":"/"}]]}],["$","li","/docs/engine/foxpro-sql-history",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/docs/engine/foxpro-sql-history/?v=76727d0391c2","children":"FoxPro SQL and SET RELATION: a History"}],null]}]]}]}],["$","h1",null,{"className":"text-3xl font-semibold tracking-tight","children":"FoxPro SQL and SET RELATION: a History"}],["$","p",null,{"className":"mt-2 text-muted","children":"How FoxPro 2.x put a SQL SELECT beside the xBase SET RELATION model in 1991-1993, what that first SQL could and could not do, how Rushmore used indexes, and how x64base keeps both models today. Every historical fact is linked to a public source."}],["$","div",null,{"className":"mt-8","children":["$","article",null,{"className":"prose dark:prose-invert max-w-none prose-a:text-brand prose-a:no-underline hover:prose-a:underline prose-code:break-words prose-code:whitespace-normal prose-code:rounded prose-code:bg-bg/50 prose-code:px-1 prose-code:py-0.5 prose-code:before:content-none prose-code:after:content-none prose-pre:border prose-pre:border-border prose-pre:bg-bg/30 prose-pre:text-fg [&_pre_code]:text-fg [&_pre_code_span]:text-inherit","dangerouslySetInnerHTML":{"__html":"$1e"},"children":null}]}],"$L1f"]}]
+1f:["$","div",null,{"className":"mt-10 flex flex-col gap-3 border-t border-border pt-6 text-sm md:flex-row md:items-center md:justify-between","children":[["$","div",null,{"children":["$","a",null,{"className":"text-muted hover:text-fg","href":"/docs/engine/memo-file-history/?v=76727d0391c2","children":["← ","Memo File History"]}]}],["$","div",null,{"children":["$","a",null,{"className":"text-muted hover:text-fg","href":"/docs/engine/ram-dbf-vdisk/?v=76727d0391c2","children":["RAM DBF and VDISK"," →"]}]}]]}]
+19:[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]
+20:I[27201,["/_next/static/chunks/3zyni3-gf1wde.js","/_next/static/chunks/14mumt5_n0xhi.js"],"IconMark"]
+16:null
+1b:[["$","title","0",{"children":"FoxPro SQL and SET RELATION: a History — x64base"}],["$","meta","1",{"name":"description","content":"How FoxPro 2.x put a SQL SELECT beside the xBase SET RELATION model in 1991-1993, what that first SQL could and could not do, how Rushmore used indexes, and how x64base keeps both models today. Every historical fact is linked to a public source."}],["$","link","2",{"rel":"canonical","href":"https://x64base.com/docs/engine/foxpro-sql-history/"}],["$","meta","3",{"property":"og:title","content":"FoxPro SQL and SET RELATION: a History"}],["$","meta","4",{"property":"og:description","content":"How FoxPro 2.x put a SQL SELECT beside the xBase SET RELATION model in 1991-1993, what that first SQL could and could not do, how Rushmore used indexes, and how x64base keeps both models today. Every historical fact is linked to a public source."}],["$","meta","5",{"property":"og:url","content":"https://x64base.com/docs/engine/foxpro-sql-history/"}],["$","meta","6",{"property":"og:image","content":"https://x64base.com/og.svg"}],["$","meta","7",{"property":"og:image:width","content":"1200"}],["$","meta","8",{"property":"og:image:height","content":"630"}],["$","meta","9",{"property":"og:image:alt","content":"x64base"}],["$","meta","10",{"name":"twitter:card","content":"summary_large_image"}],["$","meta","11",{"name":"twitter:title","content":"FoxPro SQL and SET RELATION: a History"}],["$","meta","12",{"name":"twitter:description","content":"How FoxPro 2.x put a SQL SELECT beside the xBase SET RELATION model in 1991-1993, what that first SQL could and could not do, how Rushmore used indexes, and how x64base keeps both models today. Every historical fact is linked to a public source."}],["$","meta","13",{"name":"twitter:image","content":"https://x64base.com/og.svg"}],["$","link","14",{"rel":"shortcut icon","href":"/images/brand/x64base-smiling-database-site-icon.jpg"}],["$","link","15",{"rel":"icon","href":"/images/brand/x64base-smiling-database-site-icon.jpg","type":"image/jpeg"}],["$","link","16",{"rel":"apple-touch-icon","href":"/images/brand/x64base-smiling-database-site-icon.jpg"}],["$","$L20","17",{}]]
