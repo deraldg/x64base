@@ -86,6 +86,13 @@ public:
 
     void setTag(const std::string& tag_upper) override;
     std::string activeTag() const override { return tag_upper_; }
+    // Select no tag: the state open() leaves (natural order, open for upkeep).
+    // with_tag_switched_ calls it to put "no tag" back (2026-12-19 PT).
+#if XINDEX_HAVE_LMDB
+    void clearTag() noexcept { tag_upper_.clear(); dbi_ = 0; dbi_flags_ = 0; composite_mode_ = true; }
+#else
+    void clearTag() noexcept { tag_upper_.clear(); }
+#endif
 
     // Diagnostics helpers (CLI)
 #if XINDEX_HAVE_LMDB
