@@ -278,5 +278,74 @@ class NativeFeedTests(unittest.TestCase):
         self.assertEqual({"SCOPE_ALLOWED", "SCOPE_EXCLUDED"}, emit(["src/selected", "src/excluded"], "two-roots"))
 
 
+class TextHashLineEndingTests(unittest.TestCase):
+    """A CRLF working copy of a tracked LF file hashes as git stores it (2026-12-19).
+
+    Needs no native build: it covers ddict_feed.text_sha and the strict
+    producer check that called two unchanged producers stale.
+    """
+
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory(prefix="ddict-eol-test-")
+        self.base = Path(self.temp.name)
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def write(self, name, data):
+        path = self.base / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(data)
+        return path
+
+    def test_crlf_copy_hashes_like_the_lf_blob(self):
+        lf = self.write("lf.cpp", b"int a;\nint b;\n")
+        crlf = self.write("crlf.cpp", b"int a;\r\nint b;\r\n")
+        self.assertEqual(feed.text_sha(lf), feed.text_sha(crlf))
+        self.assertEqual(feed.text_sha(lf), feed.sha(lf))
+        self.assertNotEqual(feed.sha(lf), feed.sha(crlf))
+
+    def test_real_text_change_still_differs(self):
+        a = self.write("a.cpp", b"int a;\r\n")
+        b = self.write("b.cpp", b"int b;\r\n")
+        self.assertNotEqual(feed.text_sha(a), feed.text_sha(b))
+
+    def test_binary_is_hashed_as_it_is(self):
+        binary = self.write("t.dbf", b"\x03\0\r\n\x1a")
+        self.assertEqual(feed.text_sha(binary), feed.sha(binary))
+
+    def test_strict_producer_check_accepts_a_crlf_checkout(self):
+        repo = self.base / "repo"
+        recorded = {}
+        for name in feed.PRODUCERS:
+            self.write("repo/" + name, b"line one\nline two\n")
+            recorded[name] = feed.text_sha(repo / name)
+            self.write("repo/" + name, b"line one\r\nline two\r\n")
+        for name, digest in recorded.items():
+            self.assertEqual(feed.text_sha(repo / name), digest, name)
+        changed = feed.PRODUCERS[0]
+        self.write("repo/" + changed, b"line one\r\nline 2\r\n")
+        self.assertNotEqual(feed.text_sha(repo / changed), recorded[changed])
+
+    def test_committed_feed_verifies_strictly_from_a_crlf_checkout(self):
+        """End to end: the feed this tree points at, with every producer
+        re-written CRLF, still verifies FULLY_VERIFIED; a real edit fails."""
+        pointer = json.loads((ROOT / "labtalk/registries/current_ddict_feed.json").read_text(encoding="utf-8"))
+        workspace = ROOT / pointer["workspace"]
+        manifest = json.loads((workspace / "DDICT_MANIFEST.json").read_text(encoding="utf-8"))
+        repo = self.base / "repo"
+        shutil.copytree(workspace, repo / pointer["workspace"])
+        shutil.copytree(ROOT / manifest["catalog"], repo / manifest["catalog"])
+        for name in feed.PRODUCERS:
+            data = (ROOT / name).read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
+            self.write("repo/" + name, data)
+        result = feed.verify_committed(repo / pointer["workspace"], repo, strict=True)
+        self.assertEqual("FULLY_VERIFIED", result["source_state"])
+        target = repo / feed.PRODUCERS[1]
+        target.write_bytes(target.read_bytes() + b"// edited\r\n")
+        with self.assertRaisesRegex(ValueError, "Stale producer"):
+            feed.verify_committed(repo / pointer["workspace"], repo, strict=True)
+
+
 if __name__ == "__main__":
     unittest.main()

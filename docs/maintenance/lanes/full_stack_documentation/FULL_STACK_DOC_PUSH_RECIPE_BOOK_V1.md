@@ -702,6 +702,41 @@ chain in the main clone.
     page counts of a fresh `npm run build`, so a site worktree needs `npm ci`
     first (about 940 MB, from the public registry). Do not borrow the main site
     checkout's folder: its lockfile can differ from the branch's.
+15. **Promote after the LAST help-store merge, not after the first.** PR 530
+    carried run 4b's rebuilt store, so the harvest promoted after PR 528 went
+    stale again the moment 530 merged (E5 9/14: 2783 -> 2787 arguments,
+    12096 -> 12111 sections, 20537 -> 20557 lines). A promotion is bound by hash
+    to one plan, so each one needs its own authorization envelope. The run's
+    final step is therefore: merge the last PR that touches
+    `dottalkpp/data/help`, sync the main clone, then export, plan, authorize and
+    apply. Ask for that authorization once, naming the last merge, rather than
+    once per merge.
+16. **Hash tracked text the way git compares it.** On 2026-12-19 the main clone
+    held 630 tracked files that `.gitattributes` declares `eol=lf` with CRLF on
+    disk, while `git status` called every one unchanged. The DDICT feed's
+    strict check hashed the raw bytes and called two producers stale
+    (`src/datadict/ddict_dbf_reader.cpp`, `include/datadict/ddict_catalog_view.hpp`).
+    Run 4's `dictionary.html` mismatch (item 3) was the same defect on the other
+    side. `ddict_feed.text_sha` now reads CRLF as LF for producers, artifacts and
+    the manifest; files with a NUL byte (the catalog tables, the exporter) are
+    hashed as they are, and `derive_documentation_progress.py` accepts the gate 8
+    evidence under either form. Tests: `TextHashLineEndingTests` in
+    `tools/datadict/tests/test_ddict_feed.py`, including a strict verify of the
+    committed feed from a CRLF copy of every producer. Changing
+    `ddict_feed.py` changes a producer, so the same PR rebuilt the feed
+    (`ddict-feed-run4c-eol`). The 630 files themselves were left as they are.
+17. **The build wait counts other people's idle nodes too.** `/nodeReuse:false`
+    (item 4) stops the driver leaving nodes behind, but another build on the
+    host that used the default still leaves its idle nodes running.
+    On 2026-12-19 seven MSBuild nodes left by the owner's check sat at about 2 s
+    of CPU for over 20 minutes. The `ddict` stage waited on them, and its feed
+    was built by calling `ddict_feed.py build` and `check` directly, the same two
+    calls the stage makes. A wait check should tell an idle node (`/nodemode:1`,
+    no CPU growth) from a running build.
+    Separately, `NativeFeedTests` cannot run at development `761f099d9`: the
+    `dottalkpp_ddict_catalog_view_test` target fails with C1083 on
+    `nlohmann/json.hpp`, included by `src/cli/cmd_ddict.cpp`. The new
+    `TextHashLineEndingTests` need no native build and pass.
 
 ## 0b. Refresh ledger -- 2026-09-24, HEAD 9c4179367
 

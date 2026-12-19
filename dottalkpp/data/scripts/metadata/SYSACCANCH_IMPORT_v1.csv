@@ -259,3 +259,5 @@ acc.20261217.x64base-sqld-the-engine-answers-sql-over,commit,ccode,cb74242fc,T,m
 acc.20261217.x64base-sqld-the-engine-answers-sql-over,commit,ccode,9c6da9e60,T,merge of PR #387
 acc.20261217.x64base-sqld-the-engine-answers-sql-over,commit,ccode,64a187601,T,merge of PR #389
 acc.20261213.the-site-shows-what-runs-and-the-manual-gets,commit,ccode,a42727db8,T,merge of PR #187 (run 2 manual content)
+acc.20261219.the-fourth-push-found-two-wrong-answers-and,commit,ccode,ed38e78a4,T,merge of PR #528 (full-stack run 4)
+acc.20261219.the-fourth-push-found-two-wrong-answers-and,commit,ccode,806473e96,T,merge of PR #530 (run 4b catch-up)
