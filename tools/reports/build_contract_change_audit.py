@@ -96,6 +96,7 @@ import json
 import re
 import subprocess
 import sys
+import threading
 import traceback
 from pathlib import Path
 
@@ -134,8 +135,63 @@ def asc(s) -> str:
 
 # ------------------------------------------------------------------ git
 class Git:
+    """git for the audit. Blob reads share ONE `git cat-file --batch` process.
+
+    show() used to start one `git show rev:path` per file per side, about 363
+    processes for a busy week, which was 60 of the 68 s the live /AI build took
+    (measured 2026-12-19). The batch reader returns the same text: bytes decoded
+    as UTF-8 with replacement, then newlines translated the way text=True did.
+    """
+
     def __init__(self, root: Path):
         self.root = root
+        self._batch = None
+        self._batch_lock = threading.Lock()
+
+    def close(self):
+        proc, self._batch = self._batch, None
+        if proc is not None:
+            try:
+                proc.stdin.close()
+                proc.wait(timeout=10)
+            except Exception:  # noqa: BLE001 -- best effort on shutdown
+                proc.kill()
+            finally:
+                proc.stdout.close()
+
+    def __del__(self):
+        try:
+            self.close()
+        except Exception:  # noqa: BLE001
+            pass
+
+    def _cat(self, spec: str) -> bytes | None:
+        """One object through the shared batch process; None when missing."""
+        if '\n' in spec or '\r' in spec:
+            return None
+        with self._batch_lock:
+            if self._batch is None or self._batch.poll() is not None:
+                self._batch = subprocess.Popen(
+                    ['git', '--no-optional-locks', '-C', str(self.root),
+                     'cat-file', '--batch'],
+                    stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                    stderr=subprocess.DEVNULL)
+            proc = self._batch
+            proc.stdin.write(spec.encode('utf-8') + b'\n')
+            proc.stdin.flush()
+            header = proc.stdout.readline()
+            if not header:
+                self._batch = None
+                raise RuntimeError('git cat-file --batch ended unexpectedly')
+            fields = header.rstrip(b'\n').split(b' ')
+            if len(fields) != 3 or not fields[2].isdigit():
+                return None  # "<spec> missing" / "ambiguous"
+            size = int(fields[2])
+            data = proc.stdout.read(size)
+            proc.stdout.read(1)  # the LF after the object
+        if fields[1] != b'blob':
+            return None
+        return data
 
     def run(self, *args: str, ok_fail: bool = False) -> str | None:
         r = subprocess.run(['git', '--no-optional-locks', '-C', str(self.root), *args],
@@ -150,7 +206,11 @@ class Git:
     def show(self, rev: str, path: str) -> str | None:
         if not rev:
             return None
-        return self.run('show', '%s:%s' % (rev, path), ok_fail=True)
+        data = self._cat('%s:%s' % (rev, path))
+        if data is None:
+            return None
+        # Same text `git show` gave through subprocess text=True.
+        return data.decode('utf-8', 'replace').replace('\r\n', '\n').replace('\r', '\n')
 
 
 def in_scope(path: str) -> bool:

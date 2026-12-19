@@ -226,6 +226,9 @@ class ReportRouteTests(unittest.TestCase):
         self.assertEqual(code, 503)
         self.assertEqual(headers.get("Retry-After"), "15")
         self.assertIn(b"Reports are building", body)
+        # The browser reloads it by itself; Retry-After alone does not do that.
+        self.assertTrue(headers.get("Content-Type", "").startswith("text/html"))
+        self.assertIn(b'<meta http-equiv="refresh" content="15">', body)
         self.assertLess(seconds, 5)
 
     def test_fake_fast_build_is_served_without_rebuilding(self):

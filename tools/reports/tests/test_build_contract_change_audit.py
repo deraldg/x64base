@@ -73,6 +73,28 @@ class ContractChangeAuditTest(unittest.TestCase):
     def tearDown(self):
         shutil.rmtree(self.root, ignore_errors=True)
 
+    def test_batched_show_matches_git_show(self):
+        """Git.show() reads through one cat-file process and returns the text the
+        old one-process-per-file `git show` returned, CRLF and non-UTF-8 included."""
+        raw = b"a\r\nb\rc\n\xff end\n"
+        (self.root / "src" / "cli" / "crlf.cpp").write_bytes(raw)
+        self.git("-c", "core.autocrlf=false", "add", "-A")
+        self.commit("crlf", days_ago=0)
+        g = cca.Git(self.root)
+        try:
+            for path in ("src/cli/crlf.cpp", "src/cli/cmd_foo.cpp", "include/dotref.hpp"):
+                old = subprocess.run(["git", "-C", str(self.root), "show", "HEAD:" + path],
+                                     capture_output=True, text=True, encoding="utf-8",
+                                     errors="replace").stdout
+                self.assertEqual(g.show("HEAD", path), old, path)
+            self.assertIsNone(g.show("HEAD", "src/cli/no_such_file.cpp"))
+            self.assertIsNone(g.show("HEAD", "src"))  # a tree is not a file
+            self.assertIsNone(g.show("", "src/cli/cmd_foo.cpp"))
+            # Still answering after a miss: the batch stream stayed in step.
+            self.assertIn("cmd_FOO", g.show("HEAD", "src/cli/cmd_foo.cpp"))
+        finally:
+            g.close()
+
     def git(self, *args, env=None):
         subprocess.run(["git", "-C", str(self.root), *args], check=True,
                        capture_output=True, env=env)
