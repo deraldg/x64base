@@ -290,7 +290,11 @@ def read_gate8(run_dir: Path) -> dict | None:
             "  An authorization with nothing to bind to is not a record."
         )
 
-    digest = hashlib.sha256(evidence_path.read_bytes()).hexdigest().upper()
+    # The evidence is tracked text: also accept its hash as git stores it
+    # (CRLF read as LF), so a Windows checkout of the same blob still binds.
+    evidence_bytes = evidence_path.read_bytes()
+    digests = {hashlib.sha256(evidence_bytes).hexdigest().upper(),
+               hashlib.sha256(evidence_bytes.replace(b"\r\n", b"\n")).hexdigest().upper()}
     auth = json.loads(auth_path.read_text(encoding="utf-8"))
 
     schema = auth.get("schema")
@@ -305,11 +309,11 @@ def read_gate8(run_dir: Path) -> dict | None:
         )
 
     named = str(auth.get("evidence_sha256") or "").upper()
-    if named != digest:
+    if named not in digests:
         raise DeriveError(
             "gate8 authorization does not bind to the evidence beside it.\n"
             f"  authorization names: {named or '(absent)'}\n"
-            f"  evidence hashes to : {digest}\n"
+            f"  evidence hashes to : {' or '.join(sorted(digests))}\n"
             "  The evidence changed after it was authorized, or the wrong hash "
             "was recorded. Nothing is derived from an unbound authorization."
         )

@@ -2416,6 +2416,20 @@ static bool resolve_build_source_roots(const std::vector<std::string>& given,
         }
         const std::string key = fs::weakly_canonical(hit, ec).string();
         if (!seen.insert(key).second) continue;   // the same folder twice is harvested once
+        // The miner records every source location under the root it is given,
+        // and the store keeps 2,700+ of them. An absolute root put the build
+        // folder into tracked data (2026-12-17 to 12-19: D:/code/ccode/, a run
+        // folder, a lane worktree) and made the store differ by folder. A root
+        // given relative is handed on relative to the working folder, as the
+        // store spelled it before multi-folder harvest (../../src/...).
+        if (!p.is_absolute()) {
+            std::error_code rec;
+            const fs::path rel = fs::relative(fs::path(key), fs::current_path(rec), rec);
+            if (!rec && !rel.empty()) {
+                resolved.push_back(rel.generic_string());
+                continue;
+            }
+        }
         resolved.push_back(key);
     }
     return true;

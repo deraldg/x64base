@@ -10,6 +10,7 @@ This runs them in one command:
   2. command_catalog_sync check  -- website catalog matches the registry (no drift)    [HARD]
   3. house-style ASCII scan      -- no non-ASCII (em-dash etc.) in this plan doc        [advisory]
   4. help_build_order_check.py   -- catalogs -> exe -> LEGACY -> store, in that order   [HARD]
+                                  (store vs exe by content fingerprint when recorded)
   5. help_store_check.py         -- every HELP_LINE row names a topic (the JOIN)        [HARD]
   6. program_freshness_check.py  -- EVERY program the push runs is newer than its source [HARD]
   6b. metacollect is BUILT       -- Phase 5's exe must exist, not merely be fresh   [HARD]

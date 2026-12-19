@@ -707,6 +707,83 @@ chain in the main clone.
     page counts of a fresh `npm run build`, so a site worktree needs `npm ci`
     first (about 940 MB, from the public registry). Do not borrow the main site
     checkout's folder: its lockfile can differ from the branch's.
+15. **Promote after the LAST help-store merge, not after the first.** PR 530
+    carried run 4b's rebuilt store, so the harvest promoted after PR 528 went
+    stale again the moment 530 merged (E5 9/14: 2783 -> 2787 arguments,
+    12096 -> 12111 sections, 20537 -> 20557 lines). A promotion is bound by hash
+    to one plan, so each one needs its own authorization envelope. The run's
+    final step is therefore: merge the last PR that touches
+    `dottalkpp/data/help`, sync the main clone, then export, plan, authorize and
+    apply. Ask for that authorization once, naming the last merge, rather than
+    once per merge.
+16. **Hash tracked text the way git compares it.** On 2026-12-19 the main clone
+    held 630 tracked files that `.gitattributes` declares `eol=lf` with CRLF on
+    disk, while `git status` called every one unchanged. The DDICT feed's
+    strict check hashed the raw bytes and called two producers stale
+    (`src/datadict/ddict_dbf_reader.cpp`, `include/datadict/ddict_catalog_view.hpp`).
+    Run 4's `dictionary.html` mismatch (item 3) was the same defect on the other
+    side. `ddict_feed.text_sha` now reads CRLF as LF for producers, artifacts and
+    the manifest; files with a NUL byte (the catalog tables, the exporter) are
+    hashed as they are, and `derive_documentation_progress.py` accepts the gate 8
+    evidence under either form. Tests: `TextHashLineEndingTests` in
+    `tools/datadict/tests/test_ddict_feed.py`, including a strict verify of the
+    committed feed from a CRLF copy of every producer. Changing
+    `ddict_feed.py` changes a producer, so the same PR rebuilt the feed
+    (`ddict-feed-run4c-eol`). The 630 files themselves were left as they are.
+17. **The build wait counts other people's idle nodes too.** `/nodeReuse:false`
+    (item 4) stops the driver leaving nodes behind, but another build on the
+    host that used the default still leaves its idle nodes running.
+    On 2026-12-19 seven MSBuild nodes left by the owner's check sat at about 2 s
+    of CPU for over 20 minutes. The `ddict` stage waited on them, and its feed
+    was built by calling `ddict_feed.py build` and `check` directly, the same two
+    calls the stage makes. A wait check should tell an idle node (`/nodemode:1`,
+    no CPU growth) from a running build.
+    Separately, `NativeFeedTests` cannot run at development `761f099d9`: the
+    `dottalkpp_ddict_catalog_view_test` target fails with C1083 on
+    `nlohmann/json.hpp`, included by `src/cli/cmd_ddict.cpp`. The new
+    `TextHashLineEndingTests` need no native build and pass.
+18. **"Store newer than exe" is now decided by content, with the clock as a
+    fallback.** On 2026-12-19 the owner's check relinked `dottalkpp.exe` two
+    minutes after a correct store was built, and preflight step 4 failed. The
+    timestamp rule could not tell that relink from a stale store; rebuilding the
+    store after every relink would never end.
+    `tools/coordination/help_producer_fingerprint.py stamp` now writes
+    `dottalkpp/data/help/HELP_PRODUCER_FINGERPRINT.json` after each rebuild. The
+    driver's `helpstore` stage calls it. The record holds a hash of every file
+    `CMDHELP BUILD . src include bindings` mines, using the miner's own selection
+    and with text hashed as git stores it, plus a hash of the store's tables.
+    `help_build_order_check.py` compares both when the record is present:
+    - a match passes, whatever the exe's time;
+    - a mismatch fails;
+    - with no record, the old timestamp rule decides.
+    `stamp` refuses unless the clock rule holds at that moment, so a record
+    always describes a build that was in order when it was made.
+    Commit the record with the store, in the same commit.
+    The hash covers whole files, not just the usage contracts. The store records
+    source line numbers (`cmd_set.cpp:1057 pattern=set_on_off`), so an edit that
+    only moves lines still changes the store. The first rebuild at development
+    `5fced89d7` showed it: three engine PRs merged after run 4's store
+    (DQ-0141, DQ-0142, the ODBC session test) moved 28 such rows.
+    **The store named its build folder, and that is fixed.** Every rebuild from
+    2026-12-17 (PR 331's multi-folder harvest) to 12-19 recorded each source
+    location under an absolute root: `D:/code/ccode/`, then
+    `D:/code/_fullstack_run3/`, `D:/code/ccode.worktrees/fullstack-run-4/` and
+    a lane worktree, about 2,750 times in each of `HELP_LINE.dbf` and
+    `help_artifacts.dbt`. That leaked the folder into tracked data, and a
+    rebuild from another folder differed in every one of those rows. The store
+    of 12-15 spelled them `../../src/cli/cmd_set.cpp:33`.
+    `resolve_build_source_roots` in `src/cli/cmdhelp.cpp` resolved even
+    `../../src` to an absolute path, so no spelling of the root avoided it.
+    - Engine: a root given relative is handed to the miner relative to the
+      working folder (`../../src`). An absolute root is still taken as given.
+    - Driver: the `helpstore` stage passes `../../src ../../include ../../bindings`.
+    - `stamp` refuses a store that names the folder it was built in, so the
+      `helpstore` stage fails on it.
+    Measured at development `b392293b8`, against the store development carried:
+    with sequence ids set aside, HELP_LINE loses 33 rows and gains 30. Of those,
+    26 are `DOT|SET` line moves in `cmd_set.cpp`, and the rest are `DOT|COUNT`
+    rows from PR 536. With paths compared too, 2,753 and 2,750: the spelling
+    change accounts for the remainder.
 
 ## 0b. Refresh ledger -- 2026-09-24, HEAD 9c4179367
 

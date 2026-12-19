@@ -39,8 +39,16 @@ built before what -- and every one of them produced output that looked correct:
               issues found" (AIF-126). A single-table gate cannot see a broken
               join.
 
+  2026-12-19  a relink with no source change (the owner's check) made the exe
+              newer than a correct store, and "store newer than exe" failed.
+              The clock cannot tell that from a stale store. When the store
+              carries HELP_PRODUCER_FINGERPRINT.json (help_producer_fingerprint.py
+              stamp, run by the driver after each rebuild), the store check is
+              decided by CONTENT; the clock rule is the fallback with no record.
+
 Every one is cheap to detect and expensive to miss. This runs in about a second,
-reads only file times and DBF headers, and needs no engine and no build.
+reads file times and DBF headers (and, when a fingerprint is recorded, hashes
+the mined sources and the store), and needs no engine and no build.
 
   The last clause used to read "and works in a sandbox that cannot compile".
   Corrected 2026-08-26: THE SANDBOX COMPILES (AIF-130). The virtue here is that
@@ -216,7 +224,15 @@ def check_exe_after_catalogs(rep):
 
 
 def check_store_after_exe(rep, exe):
-    """A store rebuilt by a stale exe looks like evidence and is not."""
+    """A store rebuilt by a stale exe looks like evidence and is not.
+
+    CONTENT FIRST, CLOCK AS FALLBACK (2026-12-19). When the store carries a
+    HELP_PRODUCER_FINGERPRINT.json, the verdict is by content: the files the
+    store is mined from, and the store itself, must hash to what was recorded
+    when it was built. A relink that changed no source then passes, which the
+    clock alone could not tell apart from a stale store. With no record, the
+    clock rule below is the whole check, exactly as before.
+    """
     if exe is None:
         return None
     times = {n: mtime(HELP / n) for n in STORE}
@@ -225,6 +241,23 @@ def check_store_after_exe(rep, exe):
         rep.add(FAIL, "store present", "missing %s" % ", ".join(missing))
         return None
     oldest = min(times.values())
+    try:
+        import help_producer_fingerprint as hpf
+        verdict, detail = hpf.compare(ROOT, HELP)
+    except ImportError:
+        verdict, detail = "NONE", "help_producer_fingerprint.py not importable"
+    if verdict == "MATCH":
+        later = (" (the exe was relinked %s after the store; no mined input changed)"
+                 % gap(oldest, exe)) if oldest < exe else ""
+        rep.add(PASS, "store current (content)", detail + later)
+        return times
+    if verdict == "DIFFER":
+        rep.add(FAIL, "store current (content)", detail,
+                "The store is not the one built from the sources on disk now.\n"
+                "Rebuild it (CMDHELP BUILD LEGACY, then CMDHELP BUILD . src include\n"
+                "bindings, as two runs), then record it:\n"
+                "  $py12 tools\\coordination\\help_producer_fingerprint.py stamp")
+        return times
     if oldest < exe:
         rep.add(FAIL, "store newer than exe",
                 "store %s predates exe %s" % (stamp(oldest), stamp(exe)),

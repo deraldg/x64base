@@ -31,6 +31,24 @@ def sha(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def text_sha(path: Path) -> str:
+    """sha256 of a TEXT file as git stores it: CRLF read as LF.
+
+    Producers and artifacts are tracked text, and the hashes recorded for
+    them are of the LF bytes in the repository. A Windows working copy can
+    hold the same file with CRLF endings while git reports it unchanged
+    (2026-12-19: 630 tracked eol=lf files in the main clone were CRLF on
+    disk, and the strict check called two producers stale). Hash what git
+    compares, not the checkout's line endings. A file with a NUL byte is
+    binary and is hashed as it is; so are the catalog tables and the
+    exporter, which use sha().
+    """
+    data = path.read_bytes()
+    if b"\0" not in data:
+        data = data.replace(b"\r\n", b"\n")
+    return hashlib.sha256(data).hexdigest()
+
+
 def contained(root: Path, name: str) -> Path:
     path = (root / name).resolve()
     if not path.is_relative_to(root.resolve()):
@@ -278,7 +296,7 @@ def validate_bundle(directory: Path, repo: Path, *, check_sources: bool = True) 
     if set(manifest["artifacts"]) != expected:
         raise ValueError("Dictionary artifact membership mismatch")
     for name, digest in manifest["artifacts"].items():
-        if sha(contained(directory, name)) != digest:
+        if text_sha(contained(directory, name)) != digest:
             raise ValueError(f"Artifact hash mismatch: {name}")
     native = json.loads((directory / "DDICT_NATIVE.json").read_text(encoding="utf-8"))
     validate_native(native)
@@ -302,9 +320,9 @@ def validate_bundle(directory: Path, repo: Path, *, check_sources: bool = True) 
         # machines, and the producer sources it was built from are checked.
         check_catalog(contained(repo, manifest["catalog"]), manifest["source_files"])
         for name, digest in manifest["producer_hashes"].items():
-            if sha(contained(repo, name)) != digest:
+            if text_sha(contained(repo, name)) != digest:
                 raise ValueError(f"Stale producer: {name}")
-    return {"status": manifest["status"], "acceptance": "CANDIDATE", "manifest_sha256": sha(directory / "DDICT_MANIFEST.json"),
+    return {"status": manifest["status"], "acceptance": "CANDIDATE", "manifest_sha256": text_sha(directory / "DDICT_MANIFEST.json"),
             "object_count": len(native["tables"]["DDOBJECT"]), "identity_count": len(mapping),
             "diagnostic_count": len(native["diagnostics"]), "source_check": check_sources,
             "source_state": "FULLY_VERIFIED" if check_sources else "SNAPSHOT_ONLY"}
@@ -334,7 +352,7 @@ def build(repo: Path, executable: Path, catalog: Path, output: Path) -> dict:
         raise ValueError("Candidate output must be new; overwrite refused")
     before = snapshot(catalog)
     binary_hash = sha(executable)
-    producers = {name: sha(repo / name) for name in PRODUCERS}
+    producers = {name: text_sha(repo / name) for name in PRODUCERS}
     process = subprocess.run([str(executable), str(catalog)], stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False)
     if process.returncode not in (0, 2):
         raise ValueError("Native export failed: " + process.stderr.decode("utf-8", errors="replace"))
@@ -347,7 +365,7 @@ def build(repo: Path, executable: Path, catalog: Path, output: Path) -> dict:
     validate_native(data)
     if (process.returncode == 2) != bool(data["diagnostics"]):
         raise ValueError("Native exit code and review diagnostics disagree")
-    if before != snapshot(catalog) or binary_hash != sha(executable) or producers != {name: sha(repo / name) for name in PRODUCERS}:
+    if before != snapshot(catalog) or binary_hash != sha(executable) or producers != {name: text_sha(repo / name) for name in PRODUCERS}:
         raise ValueError("Inputs changed during export")
     mapping = crosswalk(data)
     dispositions = diagnostic_disposition(data["diagnostics"])
@@ -362,7 +380,7 @@ def build(repo: Path, executable: Path, catalog: Path, output: Path) -> dict:
     (output / "dictionary.md").write_text(report, encoding="utf-8", newline="\n")
     # A safe, self-contained reader; no untrusted HTML/JS from catalog values.
     (output / "dictionary.html").write_text('<!doctype html><html lang="en"><meta charset="utf-8"><title>Data dictionary candidate</title><style>body{max-width:1100px;margin:2rem auto;font:16px system-ui}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style><h1>Data dictionary candidate</h1><p>Internal review snapshot. Not accepted or published.</p><pre>' + html.escape(report) + '</pre></html>', encoding="utf-8", newline="\n")
-    artifacts = {p.name: sha(p) for p in sorted(output.iterdir())}
+    artifacts = {p.name: text_sha(p) for p in sorted(output.iterdir())}
     manifest = {"schema": SCHEMA, "run_id": output.name, "generated_at_utc": datetime.now(timezone.utc).isoformat(),
                 "status": status, "acceptance": "CANDIDATE", "sensitivity": "internal",
                 "catalog": catalog.relative_to(repo).as_posix(), "source_files": before,

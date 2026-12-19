@@ -288,7 +288,13 @@ def st_helpstore(ctx: Ctx, d: Path, log: list[str]) -> tuple[str, dict]:
     # Both runs harvest every source folder the committed store was built from
     # (HELP_ROOTS; PR 331/333 rebuilt it from src include bindings). Run 2 passed
     # src alone, which would silently drop rows from the other folders (run 3 fix).
-    roots = " ".join(HELP_ROOTS)
+    # Pass each root RELATIVE to datarun's working folder (dottalkpp/data), as
+    # ../../src. The store records the root as spelled, in 2,700+ source-location
+    # rows. A bare "src" is resolved to an absolute path, and every rebuild from
+    # 2026-12-17 to 12-19 embedded its own build folder (D:/code/ccode/,
+    # D:/code/_fullstack_run3/, a lane worktree): a path leak, and a store that
+    # differs in every such row from one folder to the next.
+    roots = " ".join("../../" + r for r in HELP_ROOTS)
     if pwsh(f"./datarun.ps1 -CommandLines 'CMDHELP BUILD LEGACY . {roots}'", ctx, log,
             d / "run1_legacy.txt") != 0:
         return "FAIL", {"why": "CMDHELP BUILD LEGACY"}
@@ -307,9 +313,15 @@ def st_helpstore(ctx: Ctx, d: Path, log: list[str]) -> tuple[str, dict]:
                  d / "help_store_check.txt")
     drift = (d / "drift.txt").read_text(encoding="utf-8", errors="replace")
     clean = "CONTRACT DRIFT: CLEAN" in drift
-    ok = clean and rc_chk == 0
+    # Record what this store was built from (2026-12-19), so a later relink that
+    # changes no source does not read as a stale store. Commit the record with
+    # the store; help_build_order_check.py compares content when it is present.
+    rc_fp = run([ctx.py, "tools/coordination/help_producer_fingerprint.py", "stamp"],
+                ctx.wt, log, d / "producer_fingerprint.txt")
+    ok = clean and rc_chk == 0 and rc_fp == 0
     return ("PASS" if ok else "FAIL"), {
         "drift_clean": clean, "help_store_check_exit": rc_chk,
+        "fingerprint_stamp_exit": rc_fp,
         "next": "commit dottalkpp/data/help by hand with X64BASE_ALLOW_DATA=1 (not done here)"}
 
 
