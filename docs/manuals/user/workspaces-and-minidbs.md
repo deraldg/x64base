@@ -485,6 +485,13 @@ what bites you in a workspace context.
 - **Under RAM there is no disk for `.mdb` files**, so CDX falls back to sorted
   in-RAM indexes and does not use LMDB. This is why writeback's contract says
   the destination needs `BUILDLMDB`.
+- **A MiniDB carries its CDX orders WITH their keys** (since 2026-12-19,
+  DQ-0155). At save time the engine builds the in-RAM key list for each tag
+  from the table and carries that copy of the container, so a MiniDB loaded
+  into RAM answers `SEEK` and ordered `LIST` straight away. The container on
+  disk is never changed. A tag the in-RAM builder cannot serve (it keys on a
+  single field) is carried without keys and the loaded order is marked stale,
+  so `SEEK` scans the table and still answers correctly (DQ-0154).
 
 ### What the index refusal actually looks like
 
