@@ -42,7 +42,36 @@
     }
   ],
   "indexes": [],
-  "relations": [],
+  "relations": [
+    {
+      "cardinality": "N:1",
+      "child_table": "InvoiceLine",
+      "enforce": "SOFT",
+      "name": "fk_InvoiceLine_0",
+      "nullable_fk": "DISALLOW",
+      "on": [
+        {
+          "child": "TrackId",
+          "parent": "TrackId"
+        }
+      ],
+      "parent_table": "Track"
+    },
+    {
+      "cardinality": "N:1",
+      "child_table": "InvoiceLine",
+      "enforce": "SOFT",
+      "name": "fk_InvoiceLine_1",
+      "nullable_fk": "DISALLOW",
+      "on": [
+        {
+          "child": "InvoiceId",
+          "parent": "InvoiceId"
+        }
+      ],
+      "parent_table": "Invoice"
+    }
+  ],
   "schema_version": "1.0",
   "table": "InvoiceLine"
 }

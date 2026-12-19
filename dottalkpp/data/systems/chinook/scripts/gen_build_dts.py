@@ -15,6 +15,14 @@ for t, v in c.items():
           f"DDL CREATE DBF X64 {t}.dbf FROM systems/chinook/schemas/{t}.schema.json OVERWRITE EMIT SIDECARS",
           f"USE {t}",
           f"IMPORTSQL FILE systems/chinook/feed/{t}.psv TO {t} DELIM PIPE NULL AS " + chr(92) + "N",
-          "COUNT", "CDX CREATE"] + [f"CDX ADDTAG {g}" for g in tags] + ["BUILDLMDB YES", "USE"]
+          "COUNT"]
+    # The SQLite primary key, stamped into the x64 header AFTER the load: IMPORTSQL
+    # refuses to feed a stamped key (identity is house-owned). VALIDATE UNIQUE then
+    # proves the loaded keys hold. A key over several fields (PlaylistTrack) has no
+    # x64 facility yet and stays unstamped (owner 2026-12-19 PT: still deciding).
+    if len(v["primary_key"]) == 1:
+        pk = v["primary_key"][0]
+        L += [f"SET UNIQUE FIELD {pk} PRIMARY", f"VALIDATE UNIQUE FIELD {pk}"]
+    L += ["CDX CREATE"] + [f"CDX ADDTAG {g}" for g in tags] + ["BUILDLMDB YES", "USE"]
 L += ["SET PATH TMP tmp", "ECHO CHINOOK BUILD END"]
 (root / "scripts" / "chinook_build.dts").write_text("\n".join(L) + "\n", encoding="utf-8")

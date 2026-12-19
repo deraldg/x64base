@@ -21,7 +21,36 @@
     }
   ],
   "indexes": [],
-  "relations": [],
+  "relations": [
+    {
+      "cardinality": "N:1",
+      "child_table": "PlaylistTrack",
+      "enforce": "SOFT",
+      "name": "fk_PlaylistTrack_0",
+      "nullable_fk": "DISALLOW",
+      "on": [
+        {
+          "child": "TrackId",
+          "parent": "TrackId"
+        }
+      ],
+      "parent_table": "Track"
+    },
+    {
+      "cardinality": "N:1",
+      "child_table": "PlaylistTrack",
+      "enforce": "SOFT",
+      "name": "fk_PlaylistTrack_1",
+      "nullable_fk": "DISALLOW",
+      "on": [
+        {
+          "child": "PlaylistId",
+          "parent": "PlaylistId"
+        }
+      ],
+      "parent_table": "Playlist"
+    }
+  ],
   "schema_version": "1.0",
   "table": "PlaylistTrack"
 }
