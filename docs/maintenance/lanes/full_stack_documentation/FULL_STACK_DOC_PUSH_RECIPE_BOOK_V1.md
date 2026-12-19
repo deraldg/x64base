@@ -627,6 +627,10 @@ docs, but was a property of a FRESH WORKTREE or of the host:
    checked. A gitignored source pattern that is absent is reported the same way.
    DIAG-SDLCPARALLEL-002's slide PNGs are untracked rather than ignored, so that
    row stays a known fresh-worktree gap under OI-068, recorded in its notes.
+   Closed 2026-12-19 PT by DQ-0140: that source was wrong (the slides are the
+   systems-history deck, not the chevron image). The row now names its one real
+   copy as `site:<path>` (retired rows only, checked with --site), and the deck
+   is rebuilt in Mermaid as DIAG-STORY-058..065.
 7. **The catalog pages were behind the engine.** Commands were 249 against 255,
    functions 80 against 85. `command_catalog_sync.py emit` and `fn-emit`
    re-derived both pages, and the diff was only the new and changed rows. The
