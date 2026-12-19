@@ -1,0 +1,148 @@
+* ============================================================================
+* SCAN_BOUND_EVAL -- bound FOR predicates select the same rows as the evaluator
+*
+* Status: CANDIDATE / explicit-run. Owner go 2026-12-18 PT (columnar lane C0b,
+* rulings CS-a..CS-j accepted, "go" on C0b).
+* Safety: MUTATING (SANDBOX only; self-bootstrapping and self-erasing)
+*
+* WHY THIS SPEC EXISTS. C0b binds simple FOR leaves once (an N/F field against
+* a number, a C field against a text that is not a number; AND, OR, NOT of
+* them) and answers those rows without the general evaluator. Any row the
+* bound form cannot decide for certain (a blank or NULL number, an opaque term
+* such as a function call) runs the evaluator, unchanged. Every block below is
+* a count the two must agree on: blanks, NULLs, SET CASE, padding, a literal on
+* the left, a numeric-looking text literal (left to the evaluator), and an
+* opaque term on either side of AND/OR. To compare both paths run the spec
+* twice, once with DOTTALK_BOUND_EVAL=0 in the environment.
+*
+* Fixture SBEFIX (x64, N and C nullable):
+*   rec  N      C        K
+*    1   1.50   abc      123
+*    2   50.00  ABC      12.5
+*    3   NULL   " abc"   K05
+*    4   blank  Zeta     zeta
+*    5   -2.50  NULL     -7
+*    6   100.00 "abc  "  abc
+*    7   49.99  ""       A
+*    8   50.01  zeta     Z
+*    9   7.00   K0005    7
+*   10   0.00   "a b"    ""
+* ============================================================================
+
+SET ECHO OFF
+SET TALK OFF
+STOP_ON_ERROR OFF
+SET PATH DBF dbf/sandbox
+SET PATH INDEXES indexes/sandbox
+SET PATH LMDB lmdb/sandbox
+SET CASE OFF
+SET DELETED OFF
+
+FORMULA "SBE-BEGIN"
+
+ERASE TABLE SBEFIX CONFIRM
+
+CREATE X64 SBEFIX (N N(8,2) NULL, C C(8) NULL, K C(6))
+
+APPEND BLANK
+REPLACE N WITH 1.5
+REPLACE C WITH "abc"
+REPLACE K WITH "123"
+APPEND BLANK
+REPLACE N WITH 50
+REPLACE C WITH "ABC"
+REPLACE K WITH "12.5"
+APPEND BLANK
+REPLACE N WITH NULL
+REPLACE C WITH " abc"
+REPLACE K WITH "K05"
+APPEND BLANK
+REPLACE C WITH "Zeta"
+REPLACE K WITH "zeta"
+APPEND BLANK
+REPLACE N WITH -2.5
+REPLACE C WITH NULL
+REPLACE K WITH "-7"
+APPEND BLANK
+REPLACE N WITH 100
+REPLACE C WITH "abc  "
+REPLACE K WITH "abc"
+APPEND BLANK
+REPLACE N WITH 49.99
+REPLACE C WITH ""
+REPLACE K WITH "A"
+APPEND BLANK
+REPLACE N WITH 50.01
+REPLACE C WITH "zeta"
+REPLACE K WITH "Z"
+APPEND BLANK
+REPLACE N WITH 7
+REPLACE C WITH "K0005"
+REPLACE K WITH "7"
+APPEND BLANK
+REPLACE N WITH 0
+REPLACE C WITH "a b"
+REPLACE K WITH ""
+CLOSE ALL
+
+USE SBEFIX
+
+FORMULA "SBE-B1-BEGIN"
+COUNT FOR N > 49.99
+FORMULA "SBE-B1-END"
+
+FORMULA "SBE-B2-BEGIN"
+COUNT FOR 50 <= N
+FORMULA "SBE-B2-END"
+
+FORMULA "SBE-B3-BEGIN"
+COUNT FOR N = 0
+FORMULA "SBE-B3-END"
+
+FORMULA "SBE-B4-BEGIN"
+COUNT FOR C = 'abc'
+FORMULA "SBE-B4-END"
+
+FORMULA "SBE-B5-BEGIN"
+COUNT FOR C > 'ABC' .AND. N > 0
+FORMULA "SBE-B5-END"
+
+FORMULA "SBE-B6-BEGIN"
+COUNT FOR .NOT. (C = 'zeta') .OR. N < 0
+FORMULA "SBE-B6-END"
+
+FORMULA "SBE-B7-BEGIN"
+COUNT FOR K = '12.5'
+FORMULA "SBE-B7-END"
+
+FORMULA "SBE-B8-BEGIN"
+COUNT FOR N > 10 .AND. LEN(C) > 2
+FORMULA "SBE-B8-END"
+
+FORMULA "SBE-B9-BEGIN"
+COUNT FOR LEN(C) > 2 .OR. N > 90
+FORMULA "SBE-B9-END"
+
+FORMULA "SBE-B10-BEGIN"
+COUNT FOR 'abc' <> C
+FORMULA "SBE-B10-END"
+
+FORMULA "SBE-B11-BEGIN"
+SET CASE ON
+COUNT FOR C = 'abc'
+COUNT FOR C < 'Zeta'
+SET CASE OFF
+FORMULA "SBE-B11-END"
+
+FORMULA "SBE-B12-BEGIN"
+SET DELETED ON
+DELETE FOR N > 49
+COUNT FOR C <> 'zz'
+RECALL ALL
+SET DELETED OFF
+FORMULA "SBE-B12-END"
+
+CLOSE ALL
+ERASE TABLE SBEFIX CONFIRM
+
+FORMULA "SBE-END"

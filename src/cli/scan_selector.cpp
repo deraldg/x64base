@@ -14,7 +14,8 @@
 #include "cli/order_state.hpp"
 #include "cli/order_iterator.hpp"
 #include "cli/expr/value_eval.hpp"
-#include "cli/bulk_source.hpp"   // cli::bulk::RowSource: block reads (columnar lane C0a)
+#include "cli/bulk_source.hpp"
+#include "cli/expr/bound_predicate.hpp"   // cli::bulk::RowSource: block reads (columnar lane C0a)
 
 #include <algorithm>
 #include <cctype>
@@ -256,12 +257,24 @@ SelectionResult collect_selected_recnos(xbase::DbArea& area,
     const bool use_raw =
         compiled && dottalk::expr::compiled_predicate_uses_raw(*compiled);
 
+    // Columnar lane C0b (2026-12-18 PT): bind simple comparison leaves once
+    // (field index + type resolved up front). A row the bound form decides
+    // takes that answer; any other row (Defer) runs the compiled evaluator
+    // below, unchanged. Raw view only; DOTTALK_BOUND_EVAL=0 turns it off.
+    std::shared_ptr<dottalk::expr::BoundPredicate> bound;
+    if (use_raw) bound = dottalk::expr::bind_predicate(*compiled, area);
+
     // One row's test, shared by both walks below: visibility, then the
     // compiled predicate. False = not selected (an evaluation failure is
     // counted, not treated as a non-match).
     auto row_selected = [&](void) -> bool {
         if (!row_visible(area, spec.deleted_mode)) return false;
         if (!compiled) return true;
+        if (bound) {
+            const auto v = dottalk::expr::eval_bound(*bound, area);
+            if (v != dottalk::expr::BoundVerdict::Defer)
+                return v == dottalk::expr::BoundVerdict::True;
+        }
         bool evaluated = false;
         bool result = false;
         std::string err;
