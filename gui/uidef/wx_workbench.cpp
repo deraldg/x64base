@@ -263,6 +263,12 @@ public:
         meta_rel_ = control<wxListCtrl>(frame, "META_REL");
         meta_prv_ = control<wxListCtrl>(frame, "META_PRV");
         for (auto* g : {meta_fam_, meta_tab_}) g->SetSingleStyle(wxLC_SINGLE_SEL);
+        // The page shares its width by weight, not by column widths: a list's best
+        // width is the sum of its columns, which the shared text size scales up,
+        // so at 20 pt the three panes ran past the window (detail pane out of
+        // sight). Each list scrolls sideways instead (ui_text_settings.hpp).
+        for (auto* g : {meta_fam_, meta_tab_, meta_fld_, meta_tag_, meta_rel_, meta_prv_})
+            g->SetMinSize(wxSize(1, -1));
         columns(meta_fam_, {"Family", "Tables", "Category"});
         meta_fam_->SetColumnWidth(0, 260); meta_fam_->SetColumnWidth(1, 55); meta_fam_->SetColumnWidth(2, 90);
         columns(meta_tab_, {"Table", "Fields", "Rows", "Source"});

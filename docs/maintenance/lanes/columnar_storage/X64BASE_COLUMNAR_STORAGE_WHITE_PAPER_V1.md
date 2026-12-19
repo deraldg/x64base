@@ -472,7 +472,7 @@ Note: SQLite's `+1 month` overflows (Jan 31 -> Mar 3) where x64base clamps
 (Jan 31 -> Feb 28/29, as GOMONTH and most SQL engines do), so the oracle rows
 avoid month-end starts.
 
-### C0e follow-up (2026-12-18 PT): DATE and TIMESTAMP literals in a FOR (DQ-0120)
+### C0e follow-up (2026-12-18 PT): DATE and TIMESTAMP literals in a FOR (DQ-0123)
 
 SQLSEL has read `DATE 'YYYY-MM-DD'` and `TIMESTAMP 'YYYY-MM-DD hh:mm:ss'`
 since TPC-H round A and OI-085, and the shared expression parser knows both,
