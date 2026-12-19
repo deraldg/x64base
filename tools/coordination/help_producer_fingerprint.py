@@ -130,6 +130,22 @@ def store_fingerprint(help_dir: pathlib.Path) -> str:
     return h.hexdigest()
 
 
+def build_folder_mentions(root: pathlib.Path, help_dir: pathlib.Path) -> dict:
+    """Store files that spell out the folder the store was built in, with counts.
+
+    The store records source locations as the roots were passed. An absolute
+    root leaks the build folder into tracked data and makes the store differ
+    from one folder to the next (2026-12-17 to 12-19, three rebuilds)."""
+    spellings = {root.as_posix().lower().encode(), str(root).lower().encode()}
+    found = {}
+    for p in store_files(help_dir):
+        low = p.read_bytes().lower()
+        n = sum(low.count(s) for s in spellings)
+        if n:
+            found[p.name] = n
+    return found
+
+
 def newest_mtime(paths) -> float:
     return max((p.stat().st_mtime for p in paths), default=0.0)
 
@@ -184,6 +200,12 @@ def stamp(root: pathlib.Path, help_dir: pathlib.Path, exe: pathlib.Path, now=Non
     if min(p.stat().st_mtime for p in stores) < exe_t:
         raise ValueError("refusing to stamp: the store predates the exe; rebuild it first "
                          "(CMDHELP BUILD LEGACY, then CMDHELP BUILD . src include bindings)")
+    leaked = build_folder_mentions(root, help_dir)
+    if leaked:
+        raise ValueError("refusing to stamp: the store names its build folder %s (%s); rebuild "
+                         "with roots relative to dottalkpp/data, as ../../src ../../include "
+                         "../../bindings" % (root.as_posix(), ", ".join(
+                             "%s x%d" % kv for kv in sorted(leaked.items()))))
     inputs, count = inputs_fingerprint(root)
     rec = {
         "schema": SCHEMA,

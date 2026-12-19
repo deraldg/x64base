@@ -288,7 +288,13 @@ def st_helpstore(ctx: Ctx, d: Path, log: list[str]) -> tuple[str, dict]:
     # Both runs harvest every source folder the committed store was built from
     # (HELP_ROOTS; PR 331/333 rebuilt it from src include bindings). Run 2 passed
     # src alone, which would silently drop rows from the other folders (run 3 fix).
-    roots = " ".join(HELP_ROOTS)
+    # Pass each root RELATIVE to datarun's working folder (dottalkpp/data), as
+    # ../../src. The store records the root as spelled, in 2,700+ source-location
+    # rows. A bare "src" is resolved to an absolute path, and every rebuild from
+    # 2026-12-17 to 12-19 embedded its own build folder (D:/code/ccode/,
+    # D:/code/_fullstack_run3/, a lane worktree): a path leak, and a store that
+    # differs in every such row from one folder to the next.
+    roots = " ".join("../../" + r for r in HELP_ROOTS)
     if pwsh(f"./datarun.ps1 -CommandLines 'CMDHELP BUILD LEGACY . {roots}'", ctx, log,
             d / "run1_legacy.txt") != 0:
         return "FAIL", {"why": "CMDHELP BUILD LEGACY"}

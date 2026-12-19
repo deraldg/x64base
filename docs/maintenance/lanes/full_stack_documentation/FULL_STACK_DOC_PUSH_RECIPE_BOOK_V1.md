@@ -764,10 +764,26 @@ chain in the main clone.
     only moves lines still changes the store. The first rebuild at development
     `5fced89d7` showed it: three engine PRs merged after run 4's store
     (DQ-0141, DQ-0142, the ODBC session test) moved 28 such rows.
-    The store also records absolute source paths, here the lane worktree's
-    path, 2,751 times in `HELP_LINE.dbf`. A rebuild from another folder
-    therefore differs in every one of those rows. That is a separate defect,
-    recorded here and not fixed.
+    **The store named its build folder, and that is fixed.** Every rebuild from
+    2026-12-17 (PR 331's multi-folder harvest) to 12-19 recorded each source
+    location under an absolute root: `D:/code/ccode/`, then
+    `D:/code/_fullstack_run3/`, `D:/code/ccode.worktrees/fullstack-run-4/` and
+    a lane worktree, about 2,750 times in each of `HELP_LINE.dbf` and
+    `help_artifacts.dbt`. That leaked the folder into tracked data, and a
+    rebuild from another folder differed in every one of those rows. The store
+    of 12-15 spelled them `../../src/cli/cmd_set.cpp:33`.
+    `resolve_build_source_roots` in `src/cli/cmdhelp.cpp` resolved even
+    `../../src` to an absolute path, so no spelling of the root avoided it.
+    - Engine: a root given relative is handed to the miner relative to the
+      working folder (`../../src`). An absolute root is still taken as given.
+    - Driver: the `helpstore` stage passes `../../src ../../include ../../bindings`.
+    - `stamp` refuses a store that names the folder it was built in, so the
+      `helpstore` stage fails on it.
+    Measured at development `b392293b8`, against the store development carried:
+    with sequence ids set aside, HELP_LINE loses 33 rows and gains 30. Of those,
+    26 are `DOT|SET` line moves in `cmd_set.cpp`, and the rest are `DOT|COUNT`
+    rows from PR 536. With paths compared too, 2,753 and 2,750: the spelling
+    change accounts for the remainder.
 
 ## 0b. Refresh ledger -- 2026-09-24, HEAD 9c4179367
 

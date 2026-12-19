@@ -114,6 +114,24 @@ class FingerprintTests(unittest.TestCase):
         self.assertEqual("DIFFER", verdict)
         self.assertIn("store changed", detail)
 
+    def test_stamp_refuses_a_store_that_names_its_build_folder(self):
+        t = time.time() + 20
+        leak = (self.t.root.as_posix() + "/src/cli/cmd_a.cpp:3 pattern=x").encode()
+        self.t.write("dottalkpp/data/help/HELP_LINE.dbf", b"\x03\0" + leak, t)
+        with self.assertRaisesRegex(ValueError, "names its build folder"):
+            hpf.stamp(self.t.root, self.t.help, self.t.exe)
+
+    def test_relative_source_locations_stamp(self):
+        t = time.time() + 20
+        self.t.write("dottalkpp/data/help/HELP_LINE.dbf",
+                     b"\x03\0../../src/cli/cmd_a.cpp:3 pattern=x", t)
+        hpf.stamp(self.t.root, self.t.help, self.t.exe)
+        self.assertEqual("MATCH", hpf.compare(self.t.root, self.t.help)[0])
+
+    def test_driver_passes_roots_relative_to_the_data_folder(self):
+        drv = (ROOT / "tools/fullstack_docs/run_fullstack_docs.py").read_text(encoding="utf-8")
+        self.assertIn('roots = " ".join("../../" + r for r in HELP_ROOTS)', drv)
+
     def test_stamp_refuses_a_store_older_than_the_exe(self):
         self.t.build_exe(time.time() + 100)
         with self.assertRaisesRegex(ValueError, "predates the exe"):
