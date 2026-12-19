@@ -24,7 +24,8 @@
 * G3 WHERE true on block 3, false on blocks 1-2; G4 the same, OFF.
 * G5 blanks (B) counted on their records; G6 the same, OFF.
 * G7 a WHERE false everywhere: NULL answers. G8 a table alias and x.A.
-* G9 the row path, with the reason: a block WHERE leaves undecided, GROUP BY,
+* G9 a block WHERE leaves undecided, decided row by row (C2b-3); then the
+* row path, with the reason: GROUP BY,
 * COUNT(DISTINCT ..), SUM(<expr>), a C field, a stale copy.
 * G10 the record pointer is where it was. G11 staged rows in an SQL
 * transaction send the statement to the rows (they read the staged value).

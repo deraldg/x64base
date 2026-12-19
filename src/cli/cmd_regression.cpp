@@ -1719,7 +1719,7 @@ constexpr std::array<RegressionSpec, 204> kRegressionSpecs{{
     {
         "DDICT_DIFF",
         "ddict_diff_regression.dts",
-        "DDICT DIFF / ANOMALIES, METADATA VIEWER PHASE M4 (2026-12-19 PT, DQ-0094; owner go 2026-12-19 1:26 AM PT). Every harvest writes a dated data-dictionary snapshot; nothing compared two of them or listed what looks wrong in one. DDICT DIFF <folderA> <folderB> [FAMILY <id>] [AS JSON] lists families, tables, fields (type, width, decimals), index tags and relations added, removed or changed, plus display and rule changes and measured rows (information). DDICT [FROM <folder>] DIFF FAMILY <a> <b> compares two families in one snapshot (MCC x64 against x32/VFP). DDICT [FROM <folder>] ANOMALIES lists review items, never failures (ideas from SchemaSpy's anomalies page and tbls lint): NO_FIELDS, ONE_FIELD, NO_PRIMARY_KEY, NO_INDEX, FLAVOR_MISMATCH, DUPLICATE_RELATION, RELATION_TO_MISSING_TABLE, RELATION_FIELD_MISSING, RELATION_FIELD_NO_INDEX. Both read through the model the Workbench Metadata page uses (src/datadict/ddict_schema_model.cpp, moved there from gui/uidef). Without FROM they take the newest datadict/harvest/<date>. Fixture systems/ddict_diff_fixture (make_fixture.py writes source/a and source/b through dictionary_snapshot.build_graph). DdictDiffV1 grades: twelve tables load (DDD-T1); DIFF a b reports the five changes, x32 family removed, vfp added, AMT N(8,2) -> N(10,2), CODE added, NOTE removed, 1 family and 2 tables compared (DDD-T2); AS JSON parses with the same 5 changes (DDD-T3); FROM a DIFF FAMILY demo x32 reports 0 changes, a flavor difference between families is not a change (DDD-T4); FROM b ANOMALIES lists RELATION_TO_MISSING_TABLE DDDGONE, RELATION_FIELD_NO_INDEX on DDDCHILD.PID, FLAVOR_MISMATCH for the vfp family and folds NO_PRIMARY_KEY into one line per family (DDD-T5); eight refusals exact (DDD-T6). Read-only; tables erased at both ends. Explicit-run until soaked.",
+        "DDICT DIFF / ANOMALIES, METADATA VIEWER PHASE M4 (2026-12-19 PT, DQ-0094; owner go 2026-12-19 1:26 AM PT). Every harvest writes a dated data-dictionary snapshot; nothing compared two of them or listed what looks wrong in one. DDICT DIFF <folderA> <folderB> [FAMILY <id>] [AS JSON] lists families, tables, fields (type, width, decimals), index tags and relations added, removed or changed, plus display and rule changes and measured rows (information). DDICT [FROM <folder>] DIFF FAMILY <a> <b> compares two families in one snapshot (MCC x64 against x32/VFP). DDICT [FROM <folder>] ANOMALIES lists review items, never failures (ideas from SchemaSpy's anomalies page and tbls lint): NO_FIELDS, ONE_FIELD, NO_PRIMARY_KEY, NO_INDEX, FLAVOR_MISMATCH, DUPLICATE_RELATION, RELATION_TO_MISSING_TABLE, RELATION_FIELD_MISSING, RELATION_FIELD_NO_INDEX. Both read through the model the Workbench Metadata page uses (src/datadict/ddict_schema_model.cpp, moved there from gui/uidef). Without FROM they take the newest datadict/harvest/<date>. Fixture systems/ddict_diff_fixture (make_fixture.py writes source/a and source/b through dictionary_snapshot.build_graph). DdictDiffV1 grades: twelve tables load (DDD-T1); DIFF a b reports the five changes, x32 family removed, vfp added, AMT N(8,2) -> N(10,2), CODE added, NOTE removed, 1 family and 2 tables compared (DDD-T2); AS JSON parses with the same 5 changes (DDD-T3); FROM a DIFF FAMILY demo x32 reports 0 changes, a flavor difference between families is not a change (DDD-T4); FROM b ANOMALIES lists RELATION_TO_MISSING_TABLE DDDGONE, RELATION_FIELD_NO_INDEX on DDDCHILD.PID, FLAVOR_MISMATCH for the vfp family and folds NO_PRIMARY_KEY into one line per family (DDD-T5); eight refusals exact (DDD-T6). M4c (owner go 2026-12-19 PT): DDICT [FROM <folder>] DIFF COPY <family> pairs an x64 copy with the family it came from (copy_of in test_schemas.yaml); fields compare by type class (SQLite affinity rules), indexes by key field, and what the copy did not carry is reported; fixture source/c (schema.ddd_lite and its copy) loads six more tables, eighteen in all (DDD-T1); DIFF COPY reports NOTE TEXT -> N(5), CHILD primary key not carried, CODE unique not carried, the extra ID tag, and nothing for INTEGER/REAL/DATETIME, the relation over logical names or the view rows (DDD-T7); naming the original AS JSON gives the same 4 (DDD-T8); ANOMALIES over the copy has no missing-table relation, three refusals exact (DDD-T9). Read-only; tables erased at both ends. Explicit-run until soaked.",
         false,
         false,
         RegressionValidator::DdictDiffV1,
@@ -2268,7 +2268,7 @@ constexpr std::array<RegressionSpec, 204> kRegressionSpecs{{
     {
         "XCOL_SQLSEL_AGG",
         "xcol_sqlsel_agg_regression.dts",
-        "SQLSEL PLAIN AGGREGATES ARE READ FROM THE COLUMN COPY, WITH THE SAME ANSWERS (columnar lane C2b-2, owner 'cont' 2026-12-19 PT on the plan; rulings C2b-a..C2b-e). A statement whose items are all COUNT(*), or COUNT / SUM / AVG / MIN / MAX of a bare (or alias.) N or F field, or COUNT / MIN / MAX of a D field, over one table, with no GROUP BY, HAVING, ORDER BY, LIMIT or DISTINCT, is answered from a FRESH column copy (<table>.xcol, BUILDCOL) when the copy's min/max decide the WHERE for every block: a block false for every row is passed over, a block true for every row is read from the copy's values. Deleted rows never count; NULL cells are counted apart; a cell the copy holds as not-a-number is checked on its record: a blank one is counted as blank, anything else ('1e5') sends the statement to the rows. SUM and AVG add the stored doubles in record order; MIN and MAX keep the first record holding the extreme and print its own text. A block the WHERE leaves undecided, staged rows in an SQL transaction, a stale copy, SET PARALLEL or SET COLUMNAR OFF send the WHOLE statement to the row path (ruling C2b-d). The .xcol format moves to v3 (N/F status 0 only for plain decimal text), so a copy built before this needs BUILDCOL again. BUILDCOL TRACE ON prints one 'XCOL: SQLSEL aggregate ...' line saying whether the copy answered and, if not, why; SET COLUMNAR ON prints it only when the copy was not used. CLI only (ruling C2b-e). Fixture XSAFIX: 20,000 rows (3 blocks), A sorted, F N(10,2) and D NULL on every 37th record, E F(12,3), B N(6,1) blank from record 18,001, 198 deleted. XcolSqlselAggV1 grades twelve blocks: G1/G2 every plain aggregate from the copy and the same under OFF; G3/G4 WHERE true on one block and false on two, and the same under OFF; G5/G6 blanks; G7 a WHERE false everywhere (NULL answers); G8 a table alias; G9 the row path and its reasons (undecided block, GROUP BY, COUNT(DISTINCT), SUM(<expr>), a C field, a stale copy); G10 the record pointer stays put; G11 staged rows read their staged value; G12 SET COLUMNAR ON. Disposable SANDBOX XSAFIX erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        "SQLSEL PLAIN AGGREGATES ARE READ FROM THE COLUMN COPY, WITH THE SAME ANSWERS (columnar lane C2b-2, owner 'cont' 2026-12-19 PT on the plan; rulings C2b-a..C2b-e). A statement whose items are all COUNT(*), or COUNT / SUM / AVG / MIN / MAX of a bare (or alias.) N or F field, or COUNT / MIN / MAX of a D field, over one table, with no GROUP BY, HAVING, ORDER BY, LIMIT or DISTINCT, is answered from a FRESH column copy (<table>.xcol, BUILDCOL) when the copy's min/max decide the WHERE for every block: a block false for every row is passed over, a block true for every row is read from the copy's values. Deleted rows never count; NULL cells are counted apart; a cell the copy holds as not-a-number is checked on its record: a blank one is counted as blank, anything else ('1e5') sends the statement to the rows. SUM and AVG add the stored doubles in record order; MIN and MAX keep the first record holding the extreme and print its own text. A block the WHERE leaves undecided is decided row by row from the copy's values of the WHERE fields (C2b-3, owner 'go all three' 2026-12-19 PT; DOTTALK_XCOL_UNDECIDED=0 restores the old rule); a row it still cannot decide (a NULL or blank WHERE cell, a term the copy never judges), staged rows in an SQL transaction, a stale copy, SET PARALLEL or SET COLUMNAR OFF send the WHOLE statement to the row path (ruling C2b-d). The .xcol format moves to v3 (N/F status 0 only for plain decimal text), so a copy built before this needs BUILDCOL again. BUILDCOL TRACE ON prints one 'XCOL: SQLSEL aggregate ...' line saying whether the copy answered and, if not, why; SET COLUMNAR ON prints it only when the copy was not used. CLI only (ruling C2b-e). Fixture XSAFIX: 20,000 rows (3 blocks), A sorted, F N(10,2) and D NULL on every 37th record, E F(12,3), B N(6,1) blank from record 18,001, 198 deleted. XcolSqlselAggV1 grades twelve blocks: G1/G2 every plain aggregate from the copy and the same under OFF; G3/G4 WHERE true on one block and false on two, and the same under OFF; G5/G6 blanks; G7 a WHERE false everywhere (NULL answers); G8 a table alias; G9 a straddled block decided row by row, then the row path and its reasons (GROUP BY, COUNT(DISTINCT), SUM(<expr>), a C field, a stale copy); G10 the record pointer stays put; G11 staged rows read their staged value; G12 SET COLUMNAR ON. Disposable SANDBOX XSAFIX erased at both ends; mints no catalog row. Explicit-run until soaked.",
         false,
         false,
         RegressionValidator::XcolSqlselAggV1,
@@ -8281,7 +8281,7 @@ bool validate_xcol_sqlsel_agg(const std::string& transcript)
         "SQLSEL: aggregation produced 1 group row(s) from 3580 source row(s).",
         "COUNT(*) | SUM(F) | MIN(D) | MAX(E)",
         "3580 | 71011.60 | 20200612 | 139.429",
-        "XCOL: SQLSEL aggregate not read from the column copy (WHERE is undecided for block 1 of 3)",
+        "XCOL: SQLSEL aggregate not read from the column copy (WHERE is undecided for record 37 (block 1 of 3))",
         "XCOL: SQLSEL XSAFIX skipped 1 of 3 blocks",
         "SQLSEL: aggregation produced 1 group row(s) from 15784 source row(s).",
         "COUNT(*) | AVG(F)",
@@ -8332,9 +8332,10 @@ bool validate_xcol_sqlsel_agg(const std::string& transcript)
         "SQLSEL: aggregation produced 1 group row(s) from 3580 source row(s).",
         "COUNT(*) | SUM(F)",
         "3580 | 71011.60"}};
-    static constexpr std::array<const char*, 32> g9{{
-        "XCOL: SQLSEL aggregate not read from the column copy (WHERE is undecided for block 2 of 3)",
-        "XCOL: SQLSEL XSAFIX skipped 1 of 3 blocks",
+    // C2b-3 (2026-12-19 PT): block 2 straddles A = 10000 and is now decided
+    // row by row from the copy; the answer is the row path's (9901 | 192213.60).
+    static constexpr std::array<const char*, 31> g9{{
+        "XCOL: SQLSEL aggregate read from the column copy (1 of 3 blocks skipped, 1 decided row by row)",
         "SQLSEL: SUM(F) aggregate -- 9634 of 9901 row(s) carried a value; 267 NULL.",
         "SQLSEL: aggregation produced 1 group row(s) from 9901 source row(s).",
         "COUNT(*) | SUM(F)",
@@ -8688,9 +8689,9 @@ bool validate_xcol_sqlsel_skip(const std::string& transcript)
         "XCOL: SQLSEL XQSFIX skipped 1 of 3 blocks", "3000", XQS2, "49"}};
     // C2b-2 (2026-12-19 PT): block 3 straddles A = 19990, so the aggregate is
     // not answered from the copy; the trace says so before the row scan skips.
-    static constexpr std::array<const char*, 3> s5{{
-        "XCOL: SQLSEL aggregate not read from the column copy (WHERE is undecided for block 3 of 3)",
-        XQS2, "10 | 199955 | 19991 | 20000"}};
+    static constexpr std::array<const char*, 2> s5{{
+        "XCOL: SQLSEL aggregate read from the column copy (2 of 3 blocks skipped, 1 decided row by row)",
+        "10 | 199955 | 19991 | 20000"}};
     static constexpr std::array<const char*, 4> s6{{XQS2, "399", XQS2, "1801"}};
     static constexpr std::array<const char*, 3> s7{{XQS2, "20000", "19999"}};
     static constexpr std::array<const char*, 2> s8{{XQS2, "9"}};
@@ -12142,8 +12143,8 @@ bool validate_ddict_diff(const std::string& transcript)
 
     std::vector<std::string> b;
     if (!block("DDD-T1", b)) return false;
-    if (count(b, "DDL CREATE DBF: OK") != 12)
-        return fail("DDD-T1 expected 12 x 'DDL CREATE DBF: OK', got " + std::to_string(count(b, "DDL CREATE DBF: OK")));
+    if (count(b, "DDL CREATE DBF: OK") != 18)
+        return fail("DDD-T1 expected 18 x 'DDL CREATE DBF: OK', got " + std::to_string(count(b, "DDL CREATE DBF: OK")));
 
     b.clear();
     if (!block("DDD-T2", b)) return false;
@@ -12199,13 +12200,60 @@ bool validate_ddict_diff(const std::string& transcript)
              "DDICT: DIFF: no folder 'no_such_folder'. Nothing was read.",
              "DDICT: DIFF FAMILY needs two families, e.g. DDICT DIFF FAMILY dataset.mcc.x64 dataset.mcc.x32",
              "DDICT: DIFF: no family 'schema.nope' in ",
-             "DDICT: DIFF <folderA> <folderB> names both folders; FROM is for DIFF FAMILY. Nothing was read.",
+             "DDICT: DIFF <folderA> <folderB> names both folders; FROM is for DIFF FAMILY and DIFF COPY. Nothing was read.",
              "DDICT: ANOMALIES: no family 'schema.nope' in ",
              "DDICT: ANOMALIES: unexpected 'AS'. Nothing was read."})
         if (!has(b, want)) return fail(std::string("DDD-T6 missing refusal: ") + want);
 
-    std::cout << label << ": PASS -- 12 tables loaded; DIFF reports 5 changes (text and JSON); DIFF FAMILY 0 changes; "
-                 "ANOMALIES names the missing table, the unindexed relation field and the vfp flavor; 8 refusals\n";
+    // M4c: an x64 copy against its SQLite original.
+    b.clear();
+    if (!block("DDD-T7", b)) return false;
+    for (const char* want : {
+             "DDICT DIFF: schema.ddd_lite (original) -> schema.ddd_lite.x64 (x64 copy)",
+             "1 families and 3 tables compared; 3 changes",
+             "changed field CHILD.NOTE: TEXT (text) -> N(5) (number)",
+             "removed primary key CHILD (ID)",
+             "changed tag PARENT.sqlite_autoindex_PARENT_1: on CODE unique -> on CODE CDX (not unique)",
+             "1 note (information, not differences):",
+             "note PARENT: x64 indexes key fields: ID (ID)"})
+        if (!has(b, want)) return fail(std::string("DDD-T7 missing: ") + want);
+    // The tag x64 adds on a key field is a note, not a change (owner 2026-12-19 PT).
+    for (const char* not_want : {"added tag", "PARENT.ID: INTEGER", "PARENT.AMT", "CHILD.WHEN_AT", "relation", "rows", "V_KIDS"})
+        if (has(b, not_want)) return fail(std::string("DDD-T7 reported what the copy kept: ") + not_want);
+
+    b.clear();
+    if (!block("DDD-T8", b)) return false;
+    {
+        std::string text;
+        bool in = false;
+        for (const auto& l : b) {
+            const auto p = l.find('{');
+            if (!in && p != std::string::npos) { in = true; text += l.substr(p) + "\n"; continue; }
+            if (in) text += l + "\n";
+        }
+        try {
+            const auto j = nlohmann::json::parse(text);
+            if (!j.contains("changes") || j["changes"].size() != 3) return fail("DDD-T8 JSON does not hold 3 changes");
+            if (!j.contains("notes") || j["notes"].size() != 1) return fail("DDD-T8 JSON does not hold the key-field tag note");
+            if (j.value("to", std::string{}) != "schema.ddd_lite.x64 (x64 copy)") return fail("DDD-T8 naming the original did not pair it with its copy");
+        } catch (const std::exception& e) {
+            return fail(std::string("DDD-T8 AS JSON is not valid JSON: ") + e.what());
+        }
+    }
+
+    b.clear();
+    if (!block("DDD-T9", b)) return false;
+    if (has(b, "RELATION_TO_MISSING_TABLE")) return fail("DDD-T9 the copy's logical relation names did not resolve to its LITE_* tables");
+    for (const char* want : {
+             "NO_PRIMARY_KEY schema.ddd_lite.x64/LITE_CHILD",
+             "DDICT: DIFF COPY needs a family, e.g. DDICT DIFF COPY schema.cascade_erp.x64",
+             "DDICT: DIFF: family 'schema.ddd_demo' is not an x64 copy and has none (copy_of in test_schemas.yaml). Nothing was compared.",
+             "DDICT: DIFF: no family 'schema.nope' in "})
+        if (!has(b, want)) return fail(std::string("DDD-T9 missing: ") + want);
+
+    std::cout << label << ": PASS -- 18 tables loaded; DIFF reports 5 changes (text and JSON); DIFF FAMILY 0 changes; "
+                 "ANOMALIES names the missing table, the unindexed relation field and the vfp flavor; 8 refusals; "
+                 "DIFF COPY reports the 3 things the x64 copy changed or did not carry and notes its key-field tag (text and JSON); 3 refusals\n";
     return true;
 }
 

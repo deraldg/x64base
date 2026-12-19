@@ -2,7 +2,7 @@
 
 Status: **review-needed**. Plan only: no code, no data change. Owner `member.derald`;
 author Claude (project thread "Scope multi-field keys for x64"), 2026-12-19 PT.
-Measured on `development` 9b38989 (cloud clone). Dev queue item DQ-0148.
+Measured on `development` 9b38989 (cloud clone). Dev queue item DQ-0149.
 Parent lanes: AIF-156 (primary key policy), AIF-184 (field rules per database).
 
 ## 0. In plain words

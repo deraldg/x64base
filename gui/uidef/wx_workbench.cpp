@@ -139,13 +139,19 @@ class Workbench : public wxEvtHandler {
         dottalk::workbench::MetadataModel shown;
         dottalk::datadict::SchemaDiff diff;
         std::string compared_with;
+        bool copy{};   // M4c: compare each x64 copy with its original instead
         std::vector<dottalk::datadict::SchemaAnomaly> anomalies;
     };
     std::future<MetaRead> meta_pending_;
     dottalk::datadict::SchemaDiff meta_diff_;
     std::string meta_compared_with_;
     std::vector<dottalk::datadict::SchemaAnomaly> meta_anom_;
-    int meta_smoke_compare_{-1};   // --metadata-compare N: compare with source N
+    int meta_smoke_compare_{-1};   // --metadata-compare N: compare with source N (copy: the copy entry)
+    // M4c: "Compare copy with its original" -- the shown family against its
+    // copy_of partner in the same snapshot, worked out when a family is picked.
+    bool meta_copy_mode_{};
+    std::string meta_copy_family_;
+    dottalk::datadict::SchemaDiff meta_copy_diff_;
     std::vector<std::size_t> meta_fam_rows_, meta_tab_rows_;
     bool meta_started_{};
     fs::path meta_smoke_;          // --metadata-smoke <report>: read, select, capture, close
@@ -530,7 +536,10 @@ public:
             else if (arg == "--metadata-smoke" && i + 1 < wxTheApp->argc) meta_smoke_ = wxString(wxTheApp->argv[++i]).ToStdWstring();
             else if (arg == "--metadata-show" && i + 1 < wxTheApp->argc) meta_smoke_show_ = wxString(wxTheApp->argv[++i]).ToStdString();
             else if (arg == "--metadata-compare" && i + 1 < wxTheApp->argc) {
-                long n = -1; wxString(wxTheApp->argv[++i]).ToLong(&n); meta_smoke_compare_ = static_cast<int>(n);
+                const wxString v = wxTheApp->argv[++i];
+                long n = -1;
+                if (v.Lower() == "copy") n = -3; else v.ToLong(&n);
+                meta_smoke_compare_ = static_cast<int>(n);
             }
             else if (arg == "--metadata-table" && i + 1 < wxTheApp->argc) meta_smoke_table_ = wxString(wxTheApp->argv[++i]).Upper().ToStdString();
             else if (arg == "--loadview-smoke") loadview_smoke_ = true;
@@ -668,7 +677,8 @@ public:
             if (l.rfind(snap, 0) == 0) l = l.substr(snap.size());
             meta_compare_->Append(wstr("Compare with " + l));
         }
-        meta_compare_->SetSelection(cmp_keep > 0 && cmp_keep <= static_cast<int>(meta_sources_.size()) ? cmp_keep : 0);
+        meta_compare_->Append("Compare copy with its original");
+        meta_compare_->SetSelection(cmp_keep > 0 && cmp_keep <= static_cast<int>(meta_sources_.size()) + 1 ? cmp_keep : 0);
         if (meta_sources_.empty()) {
             meta_stat_->SetLabel(wstr("No Data Dictionary found under " + (data / "datadict").string() +
                 ". Run the harvest (measure_test_schemas.py --dictionary-snapshot) or Choose folder."));
@@ -689,8 +699,10 @@ public:
         const int c = meta_compare_->GetSelection() - 1;
         const fs::path other = c >= 0 && c < static_cast<int>(meta_sources_.size()) ? meta_sources_[static_cast<std::size_t>(c)].folder : fs::path{};
         const std::string other_label = c >= 0 && c < static_cast<int>(meta_sources_.size()) ? meta_sources_[static_cast<std::size_t>(c)].label : std::string{};
-        meta_pending_ = std::async(std::launch::async, [folder, other, other_label] {
+        const bool copy = c == static_cast<int>(meta_sources_.size());
+        meta_pending_ = std::async(std::launch::async, [folder, other, other_label, copy] {
             MetaRead r;
+            r.copy = copy;
             r.shown = dottalk::workbench::inspect_metadata(folder);
             if (r.shown.ok()) r.anomalies = dottalk::datadict::metadata_anomalies(r.shown);
             if (!other.empty()) {
@@ -706,6 +718,9 @@ public:
         meta_ = std::move(read.shown);
         meta_diff_ = std::move(read.diff);
         meta_compared_with_ = std::move(read.compared_with);
+        meta_copy_mode_ = read.copy;
+        meta_copy_family_.clear();
+        meta_copy_diff_ = {};
         meta_anom_ = std::move(read.anomalies);
         if (!meta_.ok()) {
             meta_stat_->SetLabel(wstr(meta_.error));
@@ -719,7 +734,8 @@ public:
             std::to_string(tags) + " index tags, " + std::to_string(rels / 2) + " relations" +
             (meta_.diagnostics.empty() ? std::string{} : " | " + std::to_string(meta_.diagnostics.size()) + " catalog notes") +
             " | " + std::to_string(meta_anom_.size()) + " anomalies" +
-            (meta_compared_with_.empty() ? std::string{}
+            (meta_copy_mode_ ? std::string(" | each x64 copy compared with its original")
+                 : meta_compared_with_.empty() ? std::string{}
                  : !meta_diff_.ok() ? " | compare: " + meta_diff_.error
                  : " | " + std::to_string(meta_diff_.changes.size()) + " changes since " + meta_compared_with_)));
         metadata_families();
@@ -733,7 +749,8 @@ public:
             if (auto* main = dynamic_cast<wxNotebook*>(wxWindow::FindWindowByName("MAIN", frame_))) main->SetSelection(4);
             if (!meta_started_) metadata_action("refresh");
             if (meta_sources_.empty()) meta_smoke_ticks_ = 1;
-            if (meta_smoke_compare_ >= 0 && meta_smoke_compare_ < static_cast<int>(meta_sources_.size())) {
+            if (meta_smoke_compare_ == -3) meta_smoke_compare_ = static_cast<int>(meta_sources_.size());
+            if (meta_smoke_compare_ >= 0 && meta_smoke_compare_ <= static_cast<int>(meta_sources_.size())) {
                 meta_compare_->SetSelection(meta_smoke_compare_ + 1);
                 if (meta_pending_.valid()) meta_pending_.wait();
                 if (meta_pending_.valid()) metadata_loaded();
@@ -812,7 +829,9 @@ public:
             << "\nshow=" << meta_show_->GetStringSelection().ToStdString()
             << "\nfamilies_listed=" << meta_fam_rows_.size()
             << "\ndisplay=" << shown_rows(meta_dsp_) << "\nrules=" << shown_rows(meta_rul_)
-            << "\nchanges_total=" << meta_diff_.changes.size() << "\nchanges=" << shown_rows(meta_chg_)
+            << "\nchanges_total=" << (meta_copy_mode_ ? meta_copy_diff_.changes.size() : meta_diff_.changes.size())
+            << "\nnotes_total=" << (meta_copy_mode_ ? meta_copy_diff_.notes.size() : std::size_t{0})
+            << "\nchanges=" << shown_rows(meta_chg_)
             << "\nanomalies_total=" << meta_anom_.size() << "\nanomalies=" << shown_rows(meta_anm_)
             << "\nprovenance=" << meta_prv_->GetItemCount() << "\nstatus=" << meta_stat_->GetLabel().ToStdString() << "\n";
         for (const auto& c : meta_captures_) out << "capture=" << c << "\n";
@@ -887,7 +906,24 @@ public:
         {
             const auto fam = t.family_index < meta_.families.size() ? dottalk::datadict::family_key(meta_.families[t.family_index]) : std::string{};
             const auto upper = [](const std::string& x) { return wxString::FromUTF8(x).Upper().ToStdString(); };
+            if (meta_copy_mode_ && fam != meta_copy_family_) {
+                meta_copy_family_ = fam;
+                meta_copy_diff_ = dottalk::datadict::diff_copy(meta_, fam);
+            }
+            // A copy's table (CASCADE_AP_Invoices) shows the changes named for
+            // the original's (AP_Invoices).
+            const auto same_table = [&](const std::string& changed) {
+                const auto a = upper(changed), b = upper(t.name);
+                return a == b || (b.size() > a.size() + 1 && b.compare(b.size() - a.size(), a.size(), a) == 0 &&
+                                  b[b.size() - a.size() - 1] == '_');
+            };
             for (int pass = 0; pass < 2; ++pass) {
+                if (meta_copy_mode_) {
+                    for (const auto& c : meta_copy_diff_.changes)
+                        if (same_table(c.table) == (pass == 0)) row(meta_chg_, {c.change, c.object, c.table, c.name, c.before, c.after});
+                    for (const auto& c : meta_copy_diff_.notes)
+                        if (same_table(c.table) == (pass == 0)) row(meta_chg_, {c.change, c.object, c.table, c.name, c.before, c.after});
+                } else
                 for (const auto& c : meta_diff_.changes)
                     if (c.family == fam && c.object != "family" && ((upper(c.table) == upper(t.name)) == (pass == 0)))
                         row(meta_chg_, {c.change, c.object, c.table, c.name, c.before, c.after});
@@ -896,7 +932,9 @@ public:
                         row(meta_anm_, {a.rule, a.table, a.detail});
             }
             if (meta_chg_->GetItemCount() == 0)
-                row(meta_chg_, {meta_compared_with_.empty() ? "(choose Compare with)" : "(no changes in this family)"});
+                row(meta_chg_, {meta_copy_mode_ ? (meta_copy_diff_.ok() ? "(the copy matches its original)"
+                                                                         : "(" + meta_copy_diff_.error + ")")
+                                : meta_compared_with_.empty() ? "(choose Compare with)" : "(no changes in this family)"});
             if (meta_anm_->GetItemCount() == 0) row(meta_anm_, {"(none in this family)"});
             meta_anm_->SetToolTip("Review items, not failures (ideas from SchemaSpy anomalies and tbls lint).");
         }

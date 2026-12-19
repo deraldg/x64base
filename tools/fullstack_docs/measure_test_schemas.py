@@ -344,7 +344,13 @@ def sqlite_detail(f: Path) -> list[dict]:
         for name, kind in con.execute("SELECT name, type FROM sqlite_master WHERE type IN ('table','view') "
                                       "AND name NOT LIKE 'sqlite_%' ORDER BY type, name"):
             q = name.replace('"', '""')
-            info = list(con.execute(f'PRAGMA table_info("{q}")'))
+            # table_xinfo also lists generated columns (hidden 2 or 3), which
+            # table_info leaves out: Cascade's Line_Total is one, and the x64
+            # copy stores it as a field (M4c). hidden 1 (virtual-table hidden) stays out.
+            try:
+                info = [c[:6] for c in con.execute(f'PRAGMA table_xinfo("{q}")') if c[6] != 1]
+            except sqlite3.Error:
+                info = list(con.execute(f'PRAGMA table_info("{q}")'))
             row = {"name": name, "kind": kind,
                    "fields": [[c[1], c[2] or "", 0, 0] for c in info],
                    "indexes": [], "relations": []}
@@ -480,7 +486,8 @@ def family_head(s: dict, kind: str) -> dict:
         raise KeyError(f"{s.get('id')}: category must be one of {CATEGORIES}, got {cat!r}")
     return {"id": s["id"], "kind": kind, "category": cat, "name": s.get("name", ""),
             "purpose": s.get("purpose", ""), "licence": s.get("licence", ""), "credit": s.get("credit", ""),
-            "lives": s.get("lives", ""), "engines": list(s.get("engines") or []), "links": list(s.get("links") or [])}
+            "lives": s.get("lives", ""), "engines": list(s.get("engines") or []), "links": list(s.get("links") or []),
+            **({"copy_of": s["copy_of"]} if s.get("copy_of") else {})}
 
 
 def build_catalog(data: Path) -> dict:
@@ -521,6 +528,10 @@ def build_catalog(data: Path) -> dict:
     dup = sorted({i for i in ids if ids.count(i) > 1})
     if dup:
         raise KeyError(f"duplicate family id {dup}")
+    for f in fams:
+        # M4c: copy_of names the family this one is an x64 copy of (a schema row).
+        if f.get("copy_of") and f["copy_of"] not in {g["id"] for g in fams if g["kind"] == "schema"}:
+            raise KeyError(f"{f['id']}: copy_of {f['copy_of']!r} is not a schema in test_schemas.yaml")
     return {"schema": "x64base.schema_catalog.v1",
             "source": ["labtalk/registries/test_schemas.yaml", "labtalk/registries/dogfood_tables.csv"],
             "tool": "tools/fullstack_docs/measure_test_schemas.py",
@@ -536,6 +547,8 @@ def build(data: Path) -> dict:
     out = []
     for s in reg["schemas"]:
         row = {k: s.get(k, "") for k in ("id", "name", "purpose", "licence", "credit", "lives")}
+        if s.get("copy_of"):
+            row["copy_of"] = s["copy_of"]
         row["measured"] = measure(s.get("measure") or {}, data)
         row["measured_from"] = {k: v for k, v in (s.get("measure") or {}).items()}
         out.append(row)

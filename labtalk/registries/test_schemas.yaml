@@ -22,6 +22,9 @@
 #   display_dir: <dir>         (detail only) an x64 mirror database whose stored display
 #                              catalog and rule bindings the harvest takes (M3b), matched
 #                              by table name; for a family measured from SQLite or DDL
+# copy_of: <schema id>  (a row key, beside measure:) this family is an x64 copy of that one (M4c): DDICT DIFF COPY
+#                              compares them by type class, and the site shows the copy on
+#                              the original's page
 #
 # Per row, also person-decided (DQ-0040, 2026-12-16): category (testing / sample /
 # development / system, the grouping of the 2026-12-16 databases-and-schemas
@@ -65,6 +68,35 @@ schemas:
     measure:
       ddl_dir: systems/chinook/schemas
       sqlite: systems/chinook/sqlite/Chinook.db
+
+  # The x64 copies of the two SQLite databases above (metadata viewer M4c,
+  # DQ-0094, owner go 2026-12-19 PT). copy_of names the original, so
+  # DDICT DIFF COPY and the Workbench compare a copy with what it was
+  # converted from. Owner card 2026-12-19 PT: on the website a copy is a
+  # section of its original's /schemas page, not a card of its own.
+  - id: schema.cascade_erp.x64
+    name: Cascade Precision Manufacturing ERP (x64 copy)
+    purpose: the x64base mirror of the Cascade SQLite authority, built by DDL CREATE from its schema files
+    licence: part of this repository (GPL-3.0)
+    credit: ""
+    lives: dottalkpp/data/systems/cascade_erp/dbf (DDL sidecars in meta/)
+    category: sample
+    engines: ["x64 + CDX + LMDB"]
+    copy_of: schema.cascade_erp
+    measure:
+      dbf_dir: systems/cascade_erp/dbf
+
+  - id: schema.chinook.x64
+    name: Chinook (x64 copy)
+    purpose: the x64base conversion of Chinook, checked against the original SQLite database
+    licence: MIT
+    credit: "Chinook Database, Copyright (c) 2008-2024 Luis Rocha (lerocha/chinook-database)."
+    lives: dottalkpp/data/systems/chinook/dbf
+    category: sample
+    engines: ["x64 + CDX + LMDB"]
+    copy_of: schema.chinook
+    measure:
+      dbf_dir: systems/chinook/dbf
 
   - id: schema.s4style_erp
     name: pseudo-SAP (S/4-style ERP)
