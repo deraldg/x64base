@@ -12,6 +12,9 @@ version; the engine inside it keeps its own ("beta 1.e").
   Smaller text (Ctrl+-), Normal text size (Ctrl+0). The choice is saved in the
   per-user file the LabTalk Portal and the ArcticTalk Workbench read too
   (docs/contracts/X64BASE_UI_TEXT_SETTINGS_V1.md).
+- Layout follows the text size (DQ-0115): the edit hint wraps and the row
+  buttons flow onto a new line, entry boxes keep room for their hint, lists
+  scroll sideways, and the status bar grows to fit its line (checked 8, 20, 32 pt).
 - Faster start (DQ-0062; owner 2026-12-17: "about a 20 second start time on
   the app"). The app used to read every grid on every tab before the window
   opened: on Grimwood over the server, 322 requests in 17 seconds. Now it

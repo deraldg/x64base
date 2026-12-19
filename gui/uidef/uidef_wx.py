@@ -339,7 +339,9 @@ def generate(path, title=None, dispatch=False, stream=False, edit=False):
             'button': 'new wxButton(%s, wxID_ANY, %s, %s, %s)',
             'check':  'new wxCheckBox(%s, wxID_ANY, %s, %s, %s)',
             'radio':  'new wxRadioButton(%s, wxID_ANY, %s, %s, %s)',
-            'list':   'new wxListBox(%s, wxID_ANY, %s, %s)',
+            # A long entry scrolls sideways instead of being cut off at a
+            # larger text size (owner 2026-12-18).
+            'list':   'new wxListBox(%s, wxID_ANY, %s, %s, 0, nullptr, wxLB_HSCROLL)',
             'combo':  'new wxComboBox(%s, wxID_ANY, wxEmptyString, %s, %s)',
             'panel':  'new wxPanel(%s, wxID_ANY, %s, %s)',
             'page':   'new wxPanel(%s, wxID_ANY, %s, %s)',
@@ -737,30 +739,45 @@ def generate(path, title=None, dispatch=False, stream=False, edit=False):
                        weight=weight_of(pr), fill=fill_of(pr))
             if oid in edit_grids:
                 _e = edit_grids[oid]
-                body.append('%sauto* %s_edit = new wxBoxSizer(wxHORIZONTAL);' % (ind, v))
+                # The hint sits on its own line and wraps to the window's width,
+                # and the buttons flow onto a new line when they do not fit, so
+                # the row reflows at every text size (8..32 pt, owner 2026-12-18).
+                body.append('%sauto* %s_edit = new wxBoxSizer(wxVERTICAL);' % (ind, v))
+                body.append('%sauto* %s_buttons = new wxWrapSizer(wxHORIZONTAL);' % (ind, v))
                 body.append('%sauto* %s_hint = new wxStaticText(%s, wxID_ANY, '
-                            '"Double-click a cell (or F2) to stage a new value; the Delete key stages removing the row.");'
+                            '"Double-click a cell (or F2) to stage a new value; the Delete key stages removing the row.",'
+                            ' wxDefaultPosition, wxDefaultSize, wxST_NO_AUTORESIZE);'
                             % (ind, v, parent_var))
+                body.append('%s%s_hint->SetMinSize(wxSize(1, -1));' % (ind, v))
+                # Wrap to the width the sizer gave the hint; a new wrap changes
+                # only its height, so the re-layout does not loop.
+                body.append('%s%s_hint->Bind(wxEVT_SIZE, [h = %s_hint, text = %s_hint->GetLabel(), last = -1, busy = false](wxSizeEvent& e) mutable {'
+                            ' e.Skip(); const int w = e.GetSize().x; const int key = w * 100 + h->GetFont().GetPointSize();'
+                            ' if (busy || w <= 40 || key == last) return; last = key; busy = true;'
+                            ' h->SetLabel(text); h->Wrap(w); h->InvalidateBestSize(); busy = false;'
+                            ' h->CallAfter([h] { if (h->GetParent()) h->GetParent()->Layout(); }); });'
+                            % (ind, v, v, v))
                 body.append('%sauto* %s_commit = new wxButton(%s, wxID_ANY, "Commit edits");'
                             % (ind, v, parent_var))
                 body.append('%sauto* %s_rollback = new wxButton(%s, wxID_ANY, "Roll back");'
                             % (ind, v, parent_var))
-                body.append('%s%s_edit->Add(%s_hint, 1, wxALIGN_CENTER_VERTICAL | wxALL, 3);'
+                body.append('%s%s_edit->Add(%s_hint, 0, wxEXPAND | wxALL, 3);'
                             % (ind, v, v))
+                body.append('%s%s_edit->Add(%s_buttons, 0, wxEXPAND);' % (ind, v, v))
                 # DQ-0047: Add row writes at once (the key is minted when it is
                 # written); Delete row is staged like an edit.
                 body.append('%sauto* %s_add = new wxButton(%s, wxID_ANY, "Add row...");'
                             % (ind, v, parent_var))
                 body.append('%sauto* %s_delete = new wxButton(%s, wxID_ANY, "Delete row");'
                             % (ind, v, parent_var))
-                body.append('%s%s_edit->Add(%s_add, 0, wxALL, 3);' % (ind, v, v))
-                body.append('%s%s_edit->Add(%s_delete, 0, wxALL, 3);' % (ind, v, v))
-                body.append('%s%s_edit->Add(%s_commit, 0, wxALL, 3);' % (ind, v, v))
-                body.append('%s%s_edit->Add(%s_rollback, 0, wxALL, 3);' % (ind, v, v))
+                body.append('%s%s_buttons->Add(%s_add, 0, wxALL, 3);' % (ind, v, v))
+                body.append('%s%s_buttons->Add(%s_delete, 0, wxALL, 3);' % (ind, v, v))
+                body.append('%s%s_buttons->Add(%s_commit, 0, wxALL, 3);' % (ind, v, v))
+                body.append('%s%s_buttons->Add(%s_rollback, 0, wxALL, 3);' % (ind, v, v))
                 body.append('%suidef_edit_wire(%s, &%s, %d, %d, %s_commit, %s_rollback, %s_add, %s_delete);'
                             % (ind, v, _e[1], _e[2], _e[4], v, v, v, v))
                 if sizer_var:
-                    add_to(sizer_var, '%s_edit' % v, ind, is_sizer=True)
+                    add_to(sizer_var, '%s_edit' % v, ind, is_sizer=True, fill=True)
             return
 
         if ctor is None:
@@ -983,7 +1000,7 @@ def generate(path, title=None, dispatch=False, stream=False, edit=False):
     # building. Included unconditionally: the cost is compile time, and a
     # conditional include is one more thing that can be wrong per document.
     head = ['#include <wx/wx.h>\n#include <wx/splitter.h>', '#include <wx/notebook.h>', '#include <wx/gbsizer.h>',
-            '#include <wx/statbox.h>', '#include <wx/listctrl.h>',
+            '#include <wx/statbox.h>', '#include <wx/listctrl.h>', '#include <wx/wrapsizer.h>',
             '#include <wx/treectrl.h>', '#include <map>', '#include <stdexcept>']
     REL_LINES = []
     for _pa, _ch, _ed in stream_relations:

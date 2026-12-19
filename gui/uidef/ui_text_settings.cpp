@@ -5,6 +5,8 @@
 #include <wx/listctrl.h>
 #include <wx/menu.h>
 #include <wx/settings.h>
+#include <wx/statusbr.h>
+#include <wx/textentry.h>
 #include <wx/window.h>
 
 #include <nlohmann/json.hpp>
@@ -94,7 +96,7 @@ Settings g_now;
 // Each window before any change: its own font, and its kind's toolkit default
 // size (read then: on GTK the default follows the live widget, so read after a
 // parent changed it reports the new size).
-struct Base { wxFont font; int ref = 0; };
+struct Base { wxFont font; int ref = 0; wxSize min; };
 std::map<wxWindow*, Base> g_base;
 
 // The size a plain control shows: the main window's own font before any
@@ -113,6 +115,7 @@ Base base_of(wxWindow* w) {
     b.font = w->GetFont();
     const wxFont dflt = w->GetDefaultAttributes().font;
     b.ref = dflt.IsOk() ? dflt.GetPointSize() : 0;
+    b.min = w->GetMinSize();
     g_base.emplace(w, b);
     w->Bind(wxEVT_DESTROY, [w](wxWindowDestroyEvent& e) {
         if (e.GetEventObject() == w) g_base.erase(w);
@@ -140,6 +143,20 @@ void apply_one(wxWindow* w, const Settings& s, int sys) {
     const int was = w->GetFont().GetPointSize();
     w->SetFont(f);
     w->InvalidateBestSize();   // buttons and labels re-measure for the new letters
+    // The status bar keeps the toolkit's height unless told: give it room
+    // for one line of the new letters (measured: cut off at 20 pt).
+    if (auto* bar = dynamic_cast<wxStatusBar*>(w))
+        bar->SetMinHeight(bar->GetCharHeight() + 2 * bar->GetBorderY() + 6);
+    // An entry box shows its hint in full at every size: its minimum width
+    // follows the hint in the new letters (owner 2026-12-18: the Workbench
+    // filter hint was cut off), never below the width it was authored with.
+    if (auto* entry = dynamic_cast<wxTextEntry*>(w)) {
+        const wxString hint = entry->GetHint();
+        if (!hint.empty()) {
+            const int need = w->GetTextExtent(hint).x + 3 * w->GetCharWidth();
+            w->SetMinSize(wxSize(std::max(bb.min.x, need), bb.min.y));
+        }
+    }
     // A grid's columns were sized for the old letters: keep them in proportion.
     if (auto* list = dynamic_cast<wxListCtrl*>(w); list && was > 0 && f.GetPointSize() != was) {
         for (int c = 0; c < list->GetColumnCount(); ++c) {
@@ -195,7 +212,7 @@ void install(wxFrame* frame) {
     if (!frame) return;
     g_reference = base_of(frame).font.GetPointSize();
     g_now = from(read_object());
-    if (g_now.size > 0 || !g_now.family.empty() || !g_now.fixed.empty()) apply_all(frame, g_now);
+    apply_all(frame, g_now);   // also at the system size: entry hints get their room
 
     wxMenuBar* bar = frame->GetMenuBar();
     if (!bar) { bar = new wxMenuBar; frame->SetMenuBar(bar); }
