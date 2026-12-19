@@ -332,10 +332,11 @@ bool visible(xbase::DbArea* area,
     // of a 1M-row COUNT FOR after C0b. Nothing below reads it otherwise.
     if (!fil_ast && !for_ast) return true;
 
-    auto rv = dottalk::expr::glue::make_record_view(*area);
+    // R5 (2026-12-19 PT): a SET FILTER or FOR that comes out NULL is not taken.
+    auto rv = dottalk::expr::glue::make_record_view(*area, /*sql_null=*/true);
 
-    if (fil_ast && !fil_ast->eval(rv)) return false;
-    if (for_ast && !for_ast->eval(rv)) return false;
+    if (fil_ast && !dottalk::expr::eval_condition(fil_ast.get(), rv)) return false;
+    if (for_ast && !dottalk::expr::eval_condition(for_ast.get(), rv)) return false;
     return true;
 }
 

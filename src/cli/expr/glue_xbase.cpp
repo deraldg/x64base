@@ -16,6 +16,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <cstdlib>
 #include <stdexcept>
 #include <unordered_map>
 #include <cstdint>
@@ -164,7 +165,35 @@ static std::string get_logical_field_text_raw(xbase::DbArea& area, int field1) {
 
 namespace dottalk { namespace expr { namespace glue {
 
-RecordView make_record_view(xbase::DbArea& area) {
+namespace {
+// R5 (2026-12-19 PT): a condition view reports a stored NULL as SqlNull.
+// Only tables with a nullable field pay for the check, and only for the
+// fields that can be null.
+void carry_sql_null(RecordView& rv, xbase::DbArea& area) {
+    if (!conditions_carry_null()) return;
+    bool any = false;
+    const int n = static_cast<int>(area.fields().size());
+    for (int i = 1; i <= n && !any; ++i) any = area.fieldIsNullable(i);
+    if (!any) return;
+    auto cache = std::make_shared<std::unordered_map<std::string, int>>();
+    auto is_null = [&area, cache](std::string_view name) -> bool {
+        const int idx = field_index_ci_cached(area, name, *cache);
+        return idx > 0 && area.fieldIsNullable(idx) && area.fieldIsNullFromBuffer(idx);
+    };
+    auto str = rv.get_field_str;
+    auto num = rv.get_field_num;
+    rv.get_field_str = [str, is_null](std::string_view name) -> std::string {
+        if (is_null(name)) throw SqlNull("field '" + std::string(name) + "' is NULL");
+        return str(name);
+    };
+    rv.get_field_num = [num, is_null](std::string_view name) -> std::optional<double> {
+        if (is_null(name)) throw SqlNull("field '" + std::string(name) + "' is NULL");
+        return num(name);
+    };
+}
+} // namespace
+
+static RecordView make_record_view_plain(xbase::DbArea& area) {
     RecordView rv;
 
     // M1: field-name -> index cache shared by this view's accessors, kept alive
@@ -291,7 +320,7 @@ RecordView make_record_view(xbase::DbArea& area) {
 // numeric fast path) rather than from the eager per-field _fd cache. Intended
 // for scans driven by readCurrentRaw(): only the fields the predicate reads are
 // decoded, and N/F numerics decode with no heap allocation.
-RecordView make_record_view_raw(xbase::DbArea& area) {
+static RecordView make_record_view_raw_plain(xbase::DbArea& area) {
     RecordView rv;
 
     auto idx_cache = std::make_shared<std::unordered_map<std::string, int>>();
@@ -405,6 +434,26 @@ RecordView make_record_view_raw(xbase::DbArea& area) {
         return area.fieldIsNullFromBuffer(idx);
     };
 
+    return rv;
+}
+
+bool conditions_carry_null() {
+    static const bool on = [] {
+        const char* v = std::getenv("DOTTALK_FOR_NULL");
+        return !(v && v[0] == '0' && v[1] == '\0');
+    }();
+    return on;
+}
+
+RecordView make_record_view(xbase::DbArea& area, bool sql_null) {
+    RecordView rv = make_record_view_plain(area);
+    if (sql_null) carry_sql_null(rv, area);
+    return rv;
+}
+
+RecordView make_record_view_raw(xbase::DbArea& area, bool sql_null) {
+    RecordView rv = make_record_view_raw_plain(area);
+    if (sql_null) carry_sql_null(rv, area);
     return rv;
 }
 

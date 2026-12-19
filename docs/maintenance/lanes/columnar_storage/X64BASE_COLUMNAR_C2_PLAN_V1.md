@@ -54,10 +54,9 @@ X64BASE_COLUMNAR_STORAGE_WHITE_PAPER_V1.md (option C, rulings CS-a..CS-j).
   155 older specs gave the same verdicts as the base. 1M rows, per scan:
   A < 10000 on a sorted field 0.059 -> 0.014 s (121 of 123 blocks skipped);
   a shuffled field skips nothing and costs the same as before.
-- Found: COUNT FOR C < 50 counts a NULL C as less than 50 (with skipping off
-  and with DOTTALK_BOUND_EVAL=0 too). XCOL_SKIP pins today's answer; a NULL
-  block is never skipped, so skipping cannot change it. The NULL comparison
-  rule is for the NULL lane.
+- Found: COUNT FOR C < 50 counted a NULL C as less than 50 (every condition
+  path read a stored NULL as its blank). Fixed under ruling R5 in DQ-0139
+  (owner "fix" 2026-12-19 PT); XCOL_SKIP K4 now reads 49.
 
 ## Next
 

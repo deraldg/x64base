@@ -331,6 +331,7 @@ enum class RegressionValidator {
     XcolBuildV1,         // 2026-12-19 BUILDCOL/DROPCOL column copy (columnar lane C1b)
     XcolFreshnessV1,     // 2026-12-19 every write marks the column copy stale (columnar lane C1c)
     XcolSkipV1,          // 2026-12-19 FOR scans skip blocks the zone map rules out (columnar lane C2a)
+    ForNullV1,           // 2026-12-19 a FOR that comes out NULL is not taken (ruling R5)
     ScanBoundEvalV1      // 2026-12-18 bound FOR leaves (columnar lane C0b), same rowset
 };
 
@@ -455,7 +456,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 198> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 199> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -2235,11 +2236,20 @@ constexpr std::array<RegressionSpec, 198> kRegressionSpecs{{
     {
         "XCOL_SKIP",
         "xcol_skip_regression.dts",
-        "FOR SCANS SKIP BLOCKS THE COLUMN COPY RULES OUT, AND SELECT THE SAME ROWS (columnar lane C2a, 2026-12-19 PT; rulings CS-a..CS-j). With a FRESH column copy (<table>.xcol, BUILDCOL), a whole-table FOR scan in physical order passes over a block of 8,192 rows when the block's min/max (zone map) make the bound condition false for every row; every other row is read and decided as before. A block with a NULL or a blank value in the field is always read. BUILDCOL SKIP ON|OFF (DOTTALK_XCOL_SKIP=0) turns skipping off and BUILDCOL TRACE ON|OFF (DOTTALK_XCOL_TRACE=1) prints one 'XCOL: ...' line per scan. Fixture: 20,000 rows, 3 blocks, A sorted, B shuffled, C = A with one NULL in block 1. XcolSkipV1 grades the XCOL lines and the counts of eight blocks: K1 sorted field skips 2 of 3 blocks with the right counts; K2 the same counts with skipping off; K3 a shuffled field skips nothing; K4 a NULL keeps its block (and pins the existing answer COUNT FOR C < 50 = 50: FOR reads NULL as less than 50 with skipping off too); K5 OR, NOT, AND; K6 DELETE FOR skips, the write makes the copy stale so RECALL FOR does not; K7 a stale copy is not used until BUILDCOL; K8 a term the zone map cannot answer on the left of AND skips nothing, on the right it skips, a function term is row-at-a-time. The .xcol format moves to version 2 (blank counts per block; v1 copies read unusable and BUILDCOL rebuilds them). Disposable SANDBOX XCSFIX erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        "FOR SCANS SKIP BLOCKS THE COLUMN COPY RULES OUT, AND SELECT THE SAME ROWS (columnar lane C2a, 2026-12-19 PT; rulings CS-a..CS-j). With a FRESH column copy (<table>.xcol, BUILDCOL), a whole-table FOR scan in physical order passes over a block of 8,192 rows when the block's min/max (zone map) make the bound condition false for every row; every other row is read and decided as before. A block with a NULL or a blank value in the field is always read. BUILDCOL SKIP ON|OFF (DOTTALK_XCOL_SKIP=0) turns skipping off and BUILDCOL TRACE ON|OFF (DOTTALK_XCOL_TRACE=1) prints one 'XCOL: ...' line per scan. Fixture: 20,000 rows, 3 blocks, A sorted, B shuffled, C = A with one NULL in block 1. XcolSkipV1 grades the XCOL lines and the counts of eight blocks: K1 sorted field skips 2 of 3 blocks with the right counts; K2 the same counts with skipping off; K3 a shuffled field skips nothing; K4 a NULL keeps its block, and COUNT FOR C < 50 = 49 (the NULL is not taken, ruling R5, DQ-0139; it read 50 before); K5 OR, NOT, AND; K6 DELETE FOR skips, the write makes the copy stale so RECALL FOR does not; K7 a stale copy is not used until BUILDCOL; K8 a term the zone map cannot answer on the left of AND skips nothing, on the right it skips, a function term is row-at-a-time. The .xcol format moves to version 2 (blank counts per block; v1 copies read unusable and BUILDCOL rebuilds them). Disposable SANDBOX XCSFIX erased at both ends; mints no catalog row. Explicit-run until soaked.",
         false,
         false,
         RegressionValidator::XcolSkipV1,
         true    // XCOL trace lines and COUNT report through cli::cmdout
+    },
+    {
+        "FOR_NULL",
+        "for_null_regression.dts",
+        "A FOR OR SET FILTER CONDITION THAT COMES OUT NULL IS NOT TAKEN (owner 'fix' 2026-12-19 PT; ruling R5 2026-11-28, DESIGN_X64_NATIVE_NULL_V1 section 9: native commands stay VFP-style, NULL is carried through the expression and a NULL condition is not true). Found by XCOL_SKIP: COUNT FOR C < 50 counted a NULL C as less than 50, because every condition path (the compiled evaluator, the per-row text expansion, the legacy predicate chains and the bound leaves of C0b) read a stored NULL as its blank. Condition record views now report a stored NULL (glue::make_record_view(area, sql_null)), dottalk::expr::eval_condition combines AND / OR / NOT with the VFP (Kleene) tables (NULL AND .F. = .F., NULL OR .T. = .T., NOT NULL = NULL), and a NULL verdict is not taken. DOTTALK_FOR_NULL=0 restores the old reading. ForNullV1 grades eight blocks on a 10-row fixture with C, S and D NULL on record 3: N1 numbers (<, >=, NOT, <>, C + 0), N2 AND/OR tables, N3 ISNULL / IS NULL still find it, N4 text, dates and functions (EMPTY(NULL) is NULL here; VFP says .F.), L1 LIST, N5 LOCATE/CONTINUE, SUM, SET FILTER, N6 DELETE/RECALL FOR and SORT FOR, N7 SQLSEL agrees. Display (? C), DotScript IF/ELSE and SQLSEL are unchanged. SCAN_BOUND_EVAL B10-B22 counts moved for its NULL rows the same way. Disposable SANDBOX XFNFIX and XFNSRT erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::ForNullV1,
+        true    // COUNT and the command reports go through cli::cmdout
     },
     {
         "WRITE_FOR_REFUSE",
@@ -8024,7 +8034,7 @@ bool validate_xcol_skip(const std::string& transcript)
     static constexpr std::array<const char*, 2> k3{{"XCOL: skipped 0 of 3 blocks", "100"}};
     static constexpr std::array<const char*, 4> k4{{
         "XCOL: skipped 1 of 3 blocks", "3000",
-        "XCOL: skipped 2 of 3 blocks", "50"}};
+        "XCOL: skipped 2 of 3 blocks", "49"}};   // R5 (DQ-0139): the NULL on record 100 is not < 50
     static constexpr std::array<const char*, 6> k5{{
         "XCOL: skipped 1 of 3 blocks", "109",
         "XCOL: skipped 2 of 3 blocks", "10",
@@ -8057,6 +8067,83 @@ bool validate_xcol_skip(const std::string& transcript)
     return true;
 }
 
+// FOR_NULL (2026-12-19 PT, ruling R5): a NULL condition is not taken.
+bool validate_for_null(const std::string& transcript)
+{
+    const char* L = "FOR_NULL";
+    static constexpr std::array<const char*, 5> n1{{"3", "6", "6", "8", "3"}};
+    static constexpr std::array<const char*, 4> n2{{"4", "0", "0", "6"}};
+    static constexpr std::array<const char*, 3> n3{{"1", "1", "9"}};
+    static constexpr std::array<const char*, 6> n4{{"3", "0", "1", "8", "9", "9"}};
+    static constexpr std::array<const char*, 7> n5{{
+        "Located.", "1", "2", "CONTINUE: not found.", "7", "SET FILTER: TO C < 5", "3"}};
+    static constexpr std::array<const char*, 6> n6{{
+        "3 deleted", "3", "3 recalled", "0", "0 recalled",
+        "SORT: scanned 10, selected 3, wrote 3 -> *XFNSRT.dbf"}};
+    static constexpr std::array<const char*, 4> n7{{
+        "SQLSEL: aggregation produced 1 group row(s) from 3 source row(s).", "N", "3", "1 row(s) selected."}};
+    auto block = [&](const char* marker, auto const& expected, bool skip_filter_clear) -> bool {
+        std::vector<std::string> all, got;
+        std::string error;
+        if (!transcript_block(transcript, std::string(marker) + "-BEGIN",
+                              std::string(marker) + "-END", all, error)) {
+            std::cout << L << ": FAIL -- " << error << "\n";
+            return false;
+        }
+        for (const auto& l : all) {
+            if (l.empty() || (skip_filter_clear && l == "SET FILTER: cleared.")) continue;
+            got.push_back(l);
+        }
+        bool ok = got.size() == expected.size();
+        for (std::size_t i = 0; ok && i < expected.size(); ++i) ok = xcol_line_matches(expected[i], got[i]);
+        if (!ok) {
+            std::cout << L << ": FAIL -- " << marker << " expected " << expected.size() << " line(s):\n";
+            for (const char* e : expected) std::cout << "  expected: " << e << "\n";
+            for (const auto& g : got) std::cout << "  actual  : " << g << "\n";
+        }
+        return ok;
+    };
+    if (!block("XFN-N1", n1, false) || !block("XFN-N2", n2, false) ||
+        !block("XFN-N3", n3, false) || !block("XFN-N4", n4, false) ||
+        !block("XFN-N5", n5, true)  || !block("XFN-N6", n6, false) ||
+        !block("XFN-N7", n7, false)) {
+        return false;
+    }
+    {
+        // L1: LIST shows records 1, 2 and 4 only (layout lines are not graded).
+        std::vector<std::string> all;
+        std::string error;
+        if (!transcript_block(transcript, "XFN-L1-BEGIN", "XFN-L1-END", all, error)) {
+            std::cout << L << ": FAIL -- " << error << "\n";
+            return false;
+        }
+        std::vector<std::string> recs;
+        bool listed = false;
+        for (const auto& l0 : all) {
+            const auto b = l0.find_first_not_of(' ');
+            if (b == std::string::npos) continue;
+            const auto e = l0.find_last_not_of(' ');
+            const std::string l = l0.substr(b, e - b + 1);
+            if (l.rfind("3 record(s) listed", 0) == 0) listed = true;
+            const auto sp = l.find(' ');
+            const auto v = sp == std::string::npos ? sp : l.find_first_not_of(' ', sp);
+            if (sp != std::string::npos && sp > 0 && v != std::string::npos &&
+                l.find_first_not_of("0123456789") == sp &&
+                l.find_first_not_of("0123456789", v) == std::string::npos) recs.push_back(l);
+        }
+        const std::vector<std::string> want{"1 1", "2 2", "4 4"};
+        if (!listed || recs != want) {
+            std::cout << L << ": FAIL -- XFN-L1 expected records 1 2 4 and '3 record(s) listed':\n";
+            for (const auto& l : all) std::cout << "  actual  : " << l << "\n";
+            return false;
+        }
+    }
+    std::cout << "FOR_NULL: PASS -- 8/8 blocks: a NULL comparison is not taken in COUNT,\n"
+                 "  LIST, LOCATE, SUM, SET FILTER, DELETE/RECALL and SORT FOR; AND/OR/NOT\n"
+                 "  follow the VFP tables; ISNULL and IS NULL still find it; SQLSEL agrees.\n";
+    return true;
+}
+
 // SCAN_BOUND_EVAL (2026-12-18 PT, columnar lane C0b): bound FOR leaves answer
 // the rows they can decide; every count equals the evaluator's.
 bool validate_scan_bound_eval(const std::string& transcript)
@@ -8071,24 +8158,27 @@ bool validate_scan_bound_eval(const std::string& transcript)
     static constexpr std::array<const char*, 1> b7{{"1"}};
     static constexpr std::array<const char*, 1> b8{{"3"}};
     static constexpr std::array<const char*, 1> b9{{"8"}};
-    static constexpr std::array<const char*, 1> b10{{"6"}};
+    // R5 (2026-12-19 PT, owner "fix"): a FOR that comes out NULL is not taken,
+    // so the NULL rows (3: N and D, 5: C) leave B10, B11, B12, B14, B17, B18
+    // B19 and B22. DOTTALK_FOR_NULL=0 gives the old counts (6, 4, 6, 7, 7, 10, 10, 7).
+    static constexpr std::array<const char*, 1> b10{{"5"}};
     static constexpr std::array<const char*, 4> b11{{
-        "CASE SENSITIVE: ON", "3", "4", "CASE SENSITIVE: OFF"}};
+        "CASE SENSITIVE: ON", "3", "3", "CASE SENSITIVE: OFF"}};
     static constexpr std::array<const char*, 5> b12{{
-        "Deleted visibility: HIDE (ON)", "4 deleted", "6", "4 recalled",
+        "Deleted visibility: HIDE (ON)", "4 deleted", "5", "4 recalled",
         "Deleted visibility: SHOW (OFF)"}};
     // C0c (2026-12-18 PT): date leaves and a FOR under SET FILTER.
     static constexpr std::array<const char*, 1> b13{{"4"}};
-    static constexpr std::array<const char*, 1> b14{{"7"}};
+    static constexpr std::array<const char*, 1> b14{{"6"}};
     static constexpr std::array<const char*, 2> b15{{"2", "2"}};
     static constexpr std::array<const char*, 4> b16{{
         "SET FILTER: TO D > '1994-12-31'", "4", "6", "SET FILTER: cleared."}};
     // C0d (2026-12-18 PT): constant calls expanded once; B18 = per-row cases.
-    static constexpr std::array<const char*, 3> b17{{"4", "7", "7"}};
-    static constexpr std::array<const char*, 4> b18{{"3", "4", "10", "8"}};
+    static constexpr std::array<const char*, 3> b17{{"4", "6", "7"}};
+    static constexpr std::array<const char*, 4> b18{{"3", "4", "9", "8"}};
     // C0e (2026-12-18 PT): one clock read per scan and per SQLSEL statement.
     static constexpr std::array<const char*, 5> b19{{
-        "10", "SQLSEL: aggregation produced 1 group row(s) from 10 source row(s).",
+        "9", "SQLSEL: aggregation produced 1 group row(s) from 10 source row(s).",
         "NSEC", "1", "1 row(s) selected."}};
     // DQ-0116 (2026-12-18 PT): INTERVAL in a FOR moves a date-time as one.
     static constexpr std::array<const char*, 5> b20{{"1", "3", "2", "6", "6"}};
@@ -8097,7 +8187,7 @@ bool validate_scan_bound_eval(const std::string& transcript)
         "3", "2", "2", "4",
         "COUNT FOR error: DATE literal '2005-02-30' is not a calendar date - refusing.",
         "COUNT FOR error: {^...} date literals are not supported; write DATE 'YYYY-MM-DD' or TIMESTAMP 'YYYY-MM-DD hh:mm:ss' - refusing."}};
-    static constexpr std::array<const char*, 2> b22{{"4", "7"}};
+    static constexpr std::array<const char*, 2> b22{{"4", "6"}};   // R5: record 3 (B14 shape)
     if (!require_exact_transcript_block(transcript, L, "SBE-B1", b1) ||
         !require_exact_transcript_block(transcript, L, "SBE-B2", b2) ||
         !require_exact_transcript_block(transcript, L, "SBE-B3", b3) ||
@@ -12534,6 +12624,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_xcol_freshness(transcript);
         case RegressionValidator::XcolSkipV1:
             return validate_xcol_skip(transcript);
+        case RegressionValidator::ForNullV1:
+            return validate_for_null(transcript);
         case RegressionValidator::WriteForRefuseV1:
             return validate_write_for_refuse(spec, transcript);
         case RegressionValidator::OdbcClientV1:

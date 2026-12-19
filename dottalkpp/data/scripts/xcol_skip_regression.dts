@@ -18,10 +18,9 @@
 * XCS-K1 sorted field: blocks skipped, count right. K2 the same with SKIP OFF.
 * K3 shuffled field: nothing skipped. K4 a NULL in a block keeps it (block
 * 1 is read for C > 17000 although its other values are all below 17000).
-* Note K4: COUNT FOR C < 50 is 50, not 49 -- FOR reads the NULL on record
-* 100 as less than 50. That is the evaluator's existing answer with block
-* skipping OFF and with DOTTALK_BOUND_EVAL=0 too; this spec pins it so a
-* skip can never change it, and leaves the NULL ruling to its own lane.
+* Note K4: COUNT FOR C < 50 is 49: the NULL on record 100 is not taken
+* (ruling R5, DQ-0139). It read 50 before that fix, which is how this spec
+* found the bug.
 * K5 AND/OR/NOT. K6 DELETE FOR / RECALL FOR over a skipping scan. K7 a stale
 * copy is not used. K8 a term the zone map cannot answer (A * 2 > 0): on
 * the LEFT of AND nothing is skipped (the zone test reads AND left first,

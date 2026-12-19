@@ -28,6 +28,7 @@ struct EvalValue {
     std::string text;
     bool        tf = false;
     std::int32_t date8 = 0;   // YYYYMMDD
+    bool        is_null = false;  // K_None because the value was SQL NULL (R5, 2026-12-19 PT)
 };
 
 // Evaluate a compiled program (no parsing/compiling here)

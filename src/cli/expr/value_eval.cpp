@@ -886,6 +886,11 @@ EvalValue eval_compiled_program(const Expr* prog, const RecordView& rv) {
         ev.kind = EvalValue::K_Bool;
         ev.tf = prog->eval(rv);
         return ev;
+    } catch (const SqlNull& ex) {
+        ev.kind = EvalValue::K_None;
+        ev.is_null = true;
+        ev.text = ex.what();
+        return ev;
     } catch (const std::exception& ex) {
         ev.kind = EvalValue::K_None;
         ev.text = ex.what();
@@ -953,7 +958,76 @@ static std::string predicate_kind_error(const EvalValue& ev) {
         ? "FOR/WHILE must evaluate to logical/boolean (or numeric truthy)" : ev.text;
 }
 
+// R5 (2026-12-19 PT): does the current row hold a stored NULL in any field?
+// The text expansion and the legacy predicate chain in eval_bool read a NULL
+// as its blank, so such a row is first tried on the compiled path.
+static bool row_has_stored_null(const xbase::DbArea& A) {
+    if (!dottalk::expr::glue::conditions_carry_null()) return false;
+    const int n = static_cast<int>(A.fields().size());
+    for (int i = 1; i <= n; ++i)
+        if (A.fieldIsNullable(i) && A.fieldIsNullFromBuffer(i)) return true;
+    return false;
+}
+
+// One FOR / WHILE verdict from a compiled program, VFP-style for NULL (R5):
+// AND / OR / NOT go through eval_condition's three-valued tables; anything
+// else keeps eval_compiled_program's typing (bool, or a number as truthy) and
+// a NULL result is "not taken". Errors are reported as before.
+static bool condition_verdict(const Expr* prog, const RecordView& rv, bool& out, std::string* errOut) {
+    if (dynamic_cast<const BoolBin*>(prog) || dynamic_cast<const Not*>(prog)) {
+        try {
+            out = eval_condition(prog, rv);
+            return true;
+        } catch (const std::exception& ex) {
+            if (errOut) *errOut = ex.what();
+            return false;
+        } catch (...) {
+            if (errOut) *errOut = "unknown evaluation exception";
+            return false;
+        }
+    }
+    const EvalValue ev = eval_compiled_program(prog, rv);
+    if (ev.kind == EvalValue::K_Bool)   { out = ev.tf; return true; }
+    if (ev.kind == EvalValue::K_Number) { out = (ev.number != 0.0); return true; }
+    if (ev.is_null) { out = false; return true; }
+    if (errOut) *errOut = predicate_kind_error(ev);
+    return false;
+}
+
 bool eval_bool(xbase::DbArea& A, const std::string& exprText, bool& out, std::string* errOut) {
+    // R5 (2026-12-19 PT): the text preprocessing below expands calls such as
+    // EMPTY(S) with the row's values, where a stored NULL reads as its blank.
+    // A row that holds a NULL is decided from the text as written when the
+    // compiler takes it, so the NULL is carried; anything it does not take
+    // (a $memvar, a {block}, a & macro, syntax only the expansion knows) keeps
+    // the path below.
+    if (row_has_stored_null(A) && exprText.find_first_of("${&") == std::string::npos) {
+        std::unique_ptr<Expr> p0;
+        std::string e0;
+        if (compile_where_program(trim(exprText), p0, &e0)) {
+            auto rv0 = dottalk::expr::glue::make_record_view(A, /*sql_null=*/true);
+            // Only when the condition READ a NULL: a row whose NULL sits in a
+            // field the condition does not name keeps the path below exactly.
+            auto touched = std::make_shared<bool>(false);
+            auto str = rv0.get_field_str;
+            auto num = rv0.get_field_num;
+            rv0.get_field_str = [str, touched](std::string_view n) -> std::string {
+                try { return str(n); } catch (const SqlNull&) { *touched = true; throw; }
+            };
+            rv0.get_field_num = [num, touched](std::string_view n) -> std::optional<double> {
+                try { return num(n); } catch (const SqlNull&) { *touched = true; throw; }
+            };
+            bool v = false;
+            std::string e1;
+            const bool ok = condition_verdict(p0.get(), rv0, v, &e1);
+            if (*touched) {
+                if (!ok && errOut) *errOut = e1;
+                out = v;
+                return ok;
+            }
+        }
+    }
+
     const std::string expandedCalls = expand_value_builtins_in_text(A, exprText);
     const std::string foldedDates   = fold_constant_date_algebra_in_text(A, expandedCalls);
     const std::string src = trim(foldedDates);
@@ -983,14 +1057,8 @@ bool eval_bool(xbase::DbArea& A, const std::string& exprText, bool& out, std::st
         return false;
     }
 
-    auto rv = dottalk::expr::glue::make_record_view(A);
-    const EvalValue ev = eval_compiled_program(prog.get(), rv);
-
-    if (ev.kind == EvalValue::K_Bool) { out = ev.tf; return true; }
-    if (ev.kind == EvalValue::K_Number) { out = (ev.number != 0.0); return true; }
-
-    if (errOut) *errOut = predicate_kind_error(ev);
-    return false;
+    auto rv = dottalk::expr::glue::make_record_view(A, /*sql_null=*/true);
+    return condition_verdict(prog.get(), rv, out, errOut);
 }
 
 // --- Compile-once predicate (scan-evaluator optimization lane, M1) -----------
@@ -1038,10 +1106,10 @@ compile_bool_predicate(xbase::DbArea& A, const std::string& exprText, bool allow
         // requires the caller to advance rows with readCurrentRaw(). Otherwise
         // the normal full-decode view (readCurrent()) is used.
         if (allow_raw) {
-            cp->rv  = dottalk::expr::glue::make_record_view_raw(A);
+            cp->rv  = dottalk::expr::glue::make_record_view_raw(A, /*sql_null=*/true);
             cp->raw = true;
         } else {
-            cp->rv  = dottalk::expr::glue::make_record_view(A);
+            cp->rv  = dottalk::expr::glue::make_record_view(A, /*sql_null=*/true);
             cp->raw = false;
         }
         cp->unknown_name = first_unknown_name(cp->prog.get(), *cp->rv);
@@ -1080,12 +1148,7 @@ bool eval_bool_compiled(CompiledPredicate& cp, xbase::DbArea& A, bool& out, std:
         return eval_bool(A, cp.original, out, errOut);
     }
 
-    const EvalValue ev = eval_compiled_program(cp.prog.get(), *cp.rv);
-    if (ev.kind == EvalValue::K_Bool)   { out = ev.tf; return true; }
-    if (ev.kind == EvalValue::K_Number) { out = (ev.number != 0.0); return true; }
-
-    if (errOut) *errOut = predicate_kind_error(ev);
-    return false;
+    return condition_verdict(cp.prog.get(), *cp.rv, out, errOut);
 }
 
 } // namespace dottalk::expr
