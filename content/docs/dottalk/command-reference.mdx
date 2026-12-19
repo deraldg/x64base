@@ -15,8 +15,8 @@ the website repository.
 | Website command keys / parsed contracts | 255 / 255 |
 | Fallback command rows | 0 |
 | HELP commands / reachable topics | 479 / 688 |
-| HELP lines | 20,557 |
-| Canonical harvest rows | 49,343 |
+| HELP lines | 20,554 |
+| Canonical harvest rows | 49,336 |
 | Manual candidate | `MANRUN-20261015T022545Z-48908677` |
 
 Publication state: `v9-published-github-pages`.
@@ -27,10 +27,11 @@ the website catalog rose 249 to 255 with zero fallback rows. The six new keys
 are AGENT, BUILDCOL, DESCRIBE, DROPCOL, ODBC and WORKBENCH; APPGUI, GUI and
 UNLOCK changed in place. The function catalog rose 80 to 85 core rows (LENGTH,
 OCTET_LENGTH, SHA256, FILETOBLOB and BLOBTOFILE). The HELP store was rebuilt
-twice in full-stack run 4 (the second time to catch up with development): 479
-commands, 688 reachable topics and 20,557 lines, up from 464, 673 and 18,987. The
-canonical harvest was promoted after each merge and holds 49,343 rows, up from
-45,126. The manual candidate did not move.
+three times in full-stack run 4, each time to catch up with development; the
+last rebuild also records source locations relative to the tree instead of by
+the build folder's path. It holds 479 commands, 688 reachable topics and 20,554
+lines, up from 464, 673 and 18,987. The canonical harvest was promoted after
+each merge and holds 49,336 rows, up from 45,126. The manual candidate did not move.
 
 ## Previous full-stack snapshot (2026-12-13)
 
