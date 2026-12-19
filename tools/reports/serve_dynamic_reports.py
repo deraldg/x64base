@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import html
 import http.server
 import ipaddress
 import json
@@ -208,6 +209,7 @@ class ReportsNotReady(RuntimeError):
 
 DEFAULT_REFRESH_SECONDS = 300
 DEFAULT_BUILD_TIMEOUT = 600
+BUILDING_RELOAD_SECONDS = 15
 
 
 def _utc_stamp(moment: dt.datetime) -> str:
@@ -566,14 +568,25 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 name, show_onboarding=self._onboarding_is_local()
             )
         except ReportsNotReady as exc:
+            # An HTML page that reloads itself: browsers ignore Retry-After on a
+            # page, so the plain-text answer sat on "building" until a manual
+            # reload (owner report 2026-12-19). Retry-After stays for scripts.
             message = (
-                "Reports are building.\n\n"
-                f"{exc}\n\nThis page retries on reload; /AI/health shows progress.\n"
+                '<!doctype html><html><head><meta charset="utf-8">'
+                f'<meta http-equiv="refresh" content="{BUILDING_RELOAD_SECONDS}">'
+                '<title>Reports are building</title></head>'
+                '<body style="font-family:system-ui,-apple-system,sans-serif;'
+                'max-width:40rem;margin:3rem auto;padding:0 1rem">'
+                '<h1>Reports are building</h1>'
+                f'<p>{html.escape(str(exc))}</p>'
+                f'<p>This page reloads itself every {BUILDING_RELOAD_SECONDS} s. '
+                '<a href="/AI/health">/AI/health</a> shows progress.</p>'
+                '</body></html>'
             ).encode("utf-8", "replace")
             self.send_response(503)
-            self.send_header("Content-Type", "text/plain; charset=utf-8")
+            self.send_header("Content-Type", "text/html; charset=utf-8")
             self.send_header("Cache-Control", "no-store")
-            self.send_header("Retry-After", "15")
+            self.send_header("Retry-After", str(BUILDING_RELOAD_SECONDS))
             self.send_header("Content-Length", str(len(message)))
             self.end_headers()
             if include_body:
