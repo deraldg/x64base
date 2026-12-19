@@ -18,9 +18,11 @@ from typing import Any
 
 try:
     import tkinter as tk
+    from tkinter import font as tkfont
     from tkinter import messagebox, ttk
 except ModuleNotFoundError as exc:  # Headless audit/report paths do not need Tk.
     tk = None  # type: ignore[assignment]
+    tkfont = None  # type: ignore[assignment]
     messagebox = None  # type: ignore[assignment]
     ttk = None  # type: ignore[assignment]
     TK_IMPORT_ERROR: Exception | None = exc
@@ -54,6 +56,27 @@ DEFAULT_PORTAL_REPORTS = LABTALK_ROOT / "reports" / "portal"
 if str(LABTALK_ROOT) not in sys.path:
     sys.path.insert(0, str(LABTALK_ROOT))
 from ai_portal.audit_trail import audit_closeouts as audit_ai_report_closeouts
+
+GUI_SHARED = REPO_ROOT / "gui" / "shared"
+if str(GUI_SHARED) not in sys.path:
+    sys.path.insert(0, str(GUI_SHARED))
+# The one shared text size/font setting for all house GUIs
+# (docs/contracts/X64BASE_UI_TEXT_SETTINGS_V1.md).
+import ui_text_settings  # noqa: E402
+
+# Tk's named fonts. Every widget that does not set its own font uses one of
+# these, so resizing them resizes the whole window at once.
+NAMED_FONTS = (
+    "TkDefaultFont", "TkTextFont", "TkMenuFont", "TkHeadingFont",
+    "TkCaptionFont", "TkSmallCaptionFont", "TkIconFont", "TkTooltipFont",
+)
+FIXED_FONTS = ("TkFixedFont",)
+# Offered in View > Font when installed; "System default" is always offered.
+READABLE_FAMILIES = (
+    "Segoe UI", "Verdana", "Tahoma", "Calibri", "Arial",
+    "Atkinson Hyperlegible", "DejaVu Sans",
+)
+READABLE_FIXED_FAMILIES = ("Consolas", "Cascadia Mono", "Courier New", "DejaVu Sans Mono")
 
 RUNNABLE_KINDS = {
     "dottalk_script",
@@ -940,18 +963,27 @@ class LabTalkPortal(_PortalWindowBase):
 
         self.current_item: PortalItem | None = None
 
+        self._init_text_settings()
+        self._fit_window_to_text()
         self._build_ui()
+        self._build_menu()
         self._load_sections()
         self._set_status("Ready. Select a campus section.")
 
     def _build_ui(self) -> None:
-        self.columnconfigure(1, weight=1)
+        # Widths are in characters, so they grow with the text size. Keep the
+        # requested widths small and let the column weights share the window,
+        # or a large text size pushes the middle (items) column off screen
+        # (seen at 18 pt, 2026-12-18 PT).
+        self.columnconfigure(0, weight=1)
+        self.columnconfigure(1, weight=2)
+        self.columnconfigure(2, weight=3)
         self.rowconfigure(1, weight=1)
 
-        title = ttk.Label(self, text="LabTalk Portal", font=("Segoe UI", 16, "bold"))
+        title = ttk.Label(self, text="LabTalk Portal", font=self.title_font)
         title.grid(row=0, column=0, columnspan=3, sticky="ew", padx=12, pady=(10, 8))
 
-        self.section_list = tk.Listbox(self, exportselection=False, width=24)
+        self.section_list = tk.Listbox(self, exportselection=False, width=16)
         self.section_list.grid(row=1, column=0, sticky="nsew", padx=(12, 6), pady=(0, 8))
         self.section_list.bind("<<ListboxSelect>>", self._on_section_selected)
 
@@ -960,10 +992,10 @@ class LabTalkPortal(_PortalWindowBase):
         middle.rowconfigure(1, weight=1)
         middle.columnconfigure(0, weight=1)
 
-        self.item_heading = ttk.Label(middle, text="Items", font=("Segoe UI", 11, "bold"))
+        self.item_heading = ttk.Label(middle, text="Items", font=self.heading_font)
         self.item_heading.grid(row=0, column=0, sticky="ew", pady=(0, 4))
 
-        self.item_list = tk.Listbox(middle, exportselection=False)
+        self.item_list = tk.Listbox(middle, exportselection=False, width=16)
         self.item_list.grid(row=1, column=0, sticky="nsew")
         self.item_list.bind("<<ListboxSelect>>", self._on_item_selected)
 
@@ -989,13 +1021,119 @@ class LabTalkPortal(_PortalWindowBase):
         self.audit_button = ttk.Button(actions, text="Audit", command=self._audit)
         self.audit_button.grid(row=0, column=4, sticky="w", padx=(6, 0))
 
-        self.detail = tk.Text(right, wrap="word", width=64)
+        self.detail = tk.Text(right, wrap="word", width=30)
         self.detail.grid(row=1, column=0, sticky="nsew")
         self.detail.configure(state="disabled")
 
         self.status = ttk.Label(self, text="", anchor="w")
         self.status.grid(row=2, column=0, columnspan=3, sticky="ew", padx=12, pady=(0, 8))
         self._sync_action_buttons()
+
+    # --- text size and font (shared file: ui_text_settings.py) ---------------
+
+    def _init_text_settings(self) -> None:
+        self.text_settings = ui_text_settings.load()
+        self._startup_fonts = {
+            name: dict(tkfont.nametofont(name).actual())
+            for name in NAMED_FONTS + FIXED_FONTS
+        }
+        base = tkfont.nametofont("TkDefaultFont").actual()
+        self.default_size = abs(int(base.get("size", 10))) or 10
+        self.title_font = tkfont.Font(self, weight="bold")
+        self.heading_font = tkfont.Font(self, weight="bold")
+        self._apply_text_settings()
+
+    def _fit_window_to_text(self) -> None:
+        """Grow the starting window with the text size, capped at the screen."""
+        factor = max(1.0, self.current_text_size() / float(self.default_size))
+        width = min(int(1020 * factor), self.winfo_screenwidth() - 40)
+        height = min(int(660 * factor), self.winfo_screenheight() - 80)
+        self.geometry(f"{width}x{height}")
+
+    def current_text_size(self) -> int:
+        return self.text_settings.font_size or self.default_size
+
+    def _apply_text_settings(self) -> None:
+        size = self.current_text_size()
+        family = self.text_settings.font_family
+        fixed = self.text_settings.fixed_family
+        for name in NAMED_FONTS:
+            font = tkfont.nametofont(name)
+            font.configure(size=size)
+            if family:
+                font.configure(family=family)
+        for name in FIXED_FONTS:
+            font = tkfont.nametofont(name)
+            font.configure(size=size)
+            if fixed:
+                font.configure(family=fixed)
+        heading_family = family or tkfont.nametofont("TkDefaultFont").actual("family")
+        self.title_font.configure(family=heading_family, size=size + 6)
+        self.heading_font.configure(family=heading_family, size=size + 2)
+
+    def _change_text(self, *, size: int | None = None, family: str | None = None,
+                     fixed: str | None = None, reset: bool = False) -> None:
+        if reset:
+            self.text_settings = ui_text_settings.TextSettings()
+            # A family already applied stays on the named fonts until restart;
+            # put the system default back explicitly.
+            for name in NAMED_FONTS + FIXED_FONTS:
+                tkfont.nametofont(name).configure(**self._startup_fonts[name])
+        if size is not None:
+            self.text_settings.font_size = ui_text_settings.clamp_size(size)
+        if family is not None:
+            self.text_settings.font_family = family
+            if not family:
+                for name in NAMED_FONTS:
+                    tkfont.nametofont(name).configure(family=self._startup_fonts[name]["family"])
+        if fixed is not None:
+            self.text_settings.fixed_family = fixed
+            if not fixed:
+                for name in FIXED_FONTS:
+                    tkfont.nametofont(name).configure(family=self._startup_fonts[name]["family"])
+        self._apply_text_settings()
+        try:
+            where = ui_text_settings.save(self.text_settings)
+            note = f"saved to {where}"
+        except OSError as exc:
+            note = f"not saved: {exc}"
+        shown = self.text_settings.font_family or "system font"
+        self._set_status(f"Text size {self.current_text_size()} pt, {shown} ({note}).")
+
+    def _build_menu(self) -> None:
+        menubar = tk.Menu(self)
+        view = tk.Menu(menubar, tearoff=False)
+        view.add_command(label="Larger text", accelerator="Ctrl+=",
+                         command=lambda: self._change_text(size=self.current_text_size() + 1))
+        view.add_command(label="Smaller text", accelerator="Ctrl+-",
+                         command=lambda: self._change_text(size=self.current_text_size() - 1))
+        view.add_command(label="Reset text size and font", accelerator="Ctrl+0",
+                         command=lambda: self._change_text(reset=True))
+        view.add_separator()
+        sizes = tk.Menu(view, tearoff=False)
+        for pt in (10, 12, 14, 16, 18, 20, 24, 28):
+            sizes.add_command(label=f"{pt} pt", command=lambda pt=pt: self._change_text(size=pt))
+        view.add_cascade(label="Text size", menu=sizes)
+        installed = set(tkfont.families(self))
+        fonts = tk.Menu(view, tearoff=False)
+        fonts.add_command(label="System default", command=lambda: self._change_text(family=""))
+        for fam in READABLE_FAMILIES:
+            if fam in installed:
+                fonts.add_command(label=fam, command=lambda fam=fam: self._change_text(family=fam))
+        view.add_cascade(label="Font", menu=fonts)
+        fixed = tk.Menu(view, tearoff=False)
+        fixed.add_command(label="System default", command=lambda: self._change_text(fixed=""))
+        for fam in READABLE_FIXED_FAMILIES:
+            if fam in installed:
+                fixed.add_command(label=fam, command=lambda fam=fam: self._change_text(fixed=fam))
+        view.add_cascade(label="Details font (fixed width)", menu=fixed)
+        menubar.add_cascade(label="View", menu=view)
+        self.configure(menu=menubar)
+        for seq in ("<Control-equal>", "<Control-plus>", "<Control-KP_Add>"):
+            self.bind_all(seq, lambda _e: self._change_text(size=self.current_text_size() + 1))
+        for seq in ("<Control-minus>", "<Control-KP_Subtract>"):
+            self.bind_all(seq, lambda _e: self._change_text(size=self.current_text_size() - 1))
+        self.bind_all("<Control-0>", lambda _e: self._change_text(reset=True))
 
     def _load_sections(self) -> None:
         self.section_list.delete(0, tk.END)

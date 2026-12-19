@@ -87,6 +87,16 @@ Copy it to `labtalk.local.yaml` for machine-local overrides. Relative
 root. The checked-in example is deliberately checkout-relative so development,
 staging, and public clones cannot silently call one another's runtime.
 
+Text size and font:
+
+- View menu, or Ctrl+= / Ctrl+- / Ctrl+0 (larger, smaller, reset), plus a
+  text size list and font lists.
+- The choice is the ONE shared setting for all house GUIs
+  (`docs/contracts/X64BASE_UI_TEXT_SETTINGS_V1.md`), read through
+  `gui/shared/ui_text_settings.py` and saved per user in
+  `%LOCALAPPDATA%\x64base\ui\text_size.json`, so the Cascade ERP browser and
+  the Workbench use the same size.
+
 Registry path policy:
 
 - `portal.yaml` uses repo-relative paths
