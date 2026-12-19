@@ -1,0 +1,106 @@
+* ============================================================================
+* xcol_delta_regression.dts -- columnar C3a: the column copy's delta (.xcold)
+* ============================================================================
+* Owner "Accept all, start C3a" 2026-12-19 PT (rulings C3-a..C3-h, CS-h core
+* write hook). Each writing session records, when its table closes, the
+* records it wrote in place; BUILDCOL STATUS and STATUS show it on an
+* "XCOL DELTA" line. C3a only records: the copy still reads as stale.
+* Fixture XDLFIX: 20,000 rows (3 blocks of 8,192), A = RECNO(), F.
+* D1 a session's rows are open in this process, then one closed session.
+* D2 DELETE, APPEND BLANK (a new row, not a changed one), SQLSEL UPDATE.
+* D3 two work areas on the table close in the other order: still complete.
+* D4 BUILDCOL starts the delta over (no .xcold).
+* D5 PACK rewrites the file with no session record: incomplete.
+* D6 DROPCOL and ERASE TABLE remove the .xcold.
+* ============================================================================
+
+SET ECHO OFF
+SET TALK OFF
+STOP_ON_ERROR OFF
+SET PATH DBF dbf/sandbox
+SET PATH INDEXES indexes/sandbox
+SET PATH LMDB lmdb/sandbox
+
+FORMULA "XDL-BEGIN"
+ERASE TABLE XDLFIX CONFIRM
+CREATE X64 XDLFIX (A N(9,0), F N(10,2))
+APPEND MANY 20000
+SQLSEL UPDATE XDLFIX SET A = RECNO(), F = MOD(RECNO(), 100) WHERE RECNO() <= 10000
+SQLSEL UPDATE XDLFIX SET A = RECNO(), F = MOD(RECNO(), 100) WHERE RECNO() > 10000
+USE
+USE XDLFIX
+BUILDCOL
+
+FORMULA "XDL-D1-BEGIN"
+BUILDCOL STATUS
+GO 5
+REPLACE F WITH 1
+GO 17000
+REPLACE F WITH 2
+GO 5
+REPLACE F WITH 3
+BUILDCOL STATUS
+USE
+USE XDLFIX
+BUILDCOL STATUS
+FORMULA "XDL-D1-END"
+
+FORMULA "XDL-D2-BEGIN"
+GO 9000
+DELETE
+APPEND BLANK
+SQLSEL UPDATE XDLFIX SET F = 7 WHERE A > 19990
+USE
+USE XDLFIX
+BUILDCOL STATUS
+FORMULA "XDL-D2-END"
+
+FORMULA "XDL-D3-BEGIN"
+SELECT 9
+USE XDLFIX AGAIN
+GO 100
+REPLACE F WITH 3
+SELECT 0
+GO 200
+REPLACE F WITH 4
+USE
+SELECT 9
+USE
+SELECT 0
+USE XDLFIX
+STATUS
+FORMULA "XDL-D3-END"
+
+FORMULA "XDL-D4-BEGIN"
+BUILDCOL
+BUILDCOL STATUS
+? FILE("dbf/sandbox/XDLFIX.xcold")
+FORMULA "XDL-D4-END"
+
+FORMULA "XDL-D5-BEGIN"
+GO 3
+REPLACE F WITH 5
+USE
+USE XDLFIX
+PACK
+USE XDLFIX
+BUILDCOL STATUS
+FORMULA "XDL-D5-END"
+
+FORMULA "XDL-D6-BEGIN"
+? FILE("dbf/sandbox/XDLFIX.xcold")
+DROPCOL
+? FILE("dbf/sandbox/XDLFIX.xcold")
+BUILDCOL
+GO 4
+REPLACE F WITH 6
+USE
+? FILE("dbf/sandbox/XDLFIX.xcold")
+ERASE TABLE XDLFIX CONFIRM
+? FILE("dbf/sandbox/XDLFIX.xcold")
+? FILE("dbf/sandbox/XDLFIX.xcol")
+FORMULA "XDL-D6-END"
+
+USE
+ERASE TABLE XDLFIX CONFIRM
+FORMULA "XDL-END"

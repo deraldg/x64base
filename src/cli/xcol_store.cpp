@@ -22,6 +22,7 @@
 #include "xbase_64.hpp"
 #include "xbase_locks.hpp"
 #include "xbase/byte_order.hpp"
+#include "xbase/write_hooks.hpp"
 
 #include <algorithm>
 #include <atomic>
@@ -32,7 +33,10 @@
 #include <ctime>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <limits>
+#include <map>
+#include <mutex>
 #include <system_error>
 
 namespace cli::xcol {
@@ -475,6 +479,7 @@ BuildReport build(xbase::DbArea& a, const std::vector<std::string>& want)
     // The next write in this open moves the generation again (see
     // DbArea::rearmWriteGeneration), so the copy does not rely on file times.
     a.rearmWriteGeneration();
+    delta_reset(a);   // C3a: the new copy holds every row written so far
     r.ok = true;
     r.rows = total;
     r.columns = static_cast<std::uint32_t>(cols.size());
@@ -595,7 +600,295 @@ bool drop(xbase::DbArea& a, std::string* err)
     fs::remove(p, ec);
     if (ec && fs::exists(p)) { if (err) *err = ec.message(); return false; }
     fs::remove(p + ".tmp", ec);
+    delta_reset(a);
     return true;
+}
+
+// ---------------------------------------------------------------------------
+// C3a delta (.xcold). Layout, little-endian:
+//   header 48: "XCOLD\x01\0\0", copy gen u64, copy built i64, copy rows u64,
+//              sessions u32, reserved u32, reserved u64
+//   per session: gen_before u64, gen_after u64, reccount u64, size u64,
+//                mtime i64, fingerprint u64, n u64, n x recno u64 (sorted)
+//   footer 8: fnv1a of everything before it
+// Rewritten whole at each session close (temp + rename), so a torn write
+// leaves the old file. Ties to its copy by the copy's generation + build time.
+namespace {
+
+constexpr std::size_t kDeltaHeader = 48;
+const char kDeltaMagic[8] = {'X', 'C', 'O', 'L', 'D', 1, 0, 0};
+
+struct DeltaSession {
+    std::uint64_t gen_before = 0, gen_after = 0, reccount = 0, size = 0, finger = 0;
+    std::int64_t mtime = 0;
+    std::vector<std::uint64_t> recnos;
+};
+struct DeltaFile {
+    std::uint64_t copy_gen = 0, copy_rows = 0;
+    std::int64_t copy_built = 0;
+    std::vector<DeltaSession> sessions;
+};
+
+bool read_delta(const std::string& path, DeltaFile& d, std::string& why)
+{
+    std::ifstream in(path, std::ios::binary);
+    if (!in) { why = "no .xcold file"; return false; }
+    std::vector<unsigned char> b((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    if (b.size() < kDeltaHeader + 8 || std::memcmp(b.data(), kDeltaMagic, 8) != 0) { why = "delta file damaged (header)"; return false; }
+    if (le::load_u64(b.data() + b.size() - 8) != fnv1a(b.data(), b.size() - 8)) { why = "delta file damaged (checksum)"; return false; }
+    d.copy_gen = le::load_u64(b.data() + 8);
+    d.copy_built = static_cast<std::int64_t>(le::load_u64(b.data() + 16));
+    d.copy_rows = le::load_u64(b.data() + 24);
+    const std::uint32_t n = le::load_u32(b.data() + 32);
+    std::size_t at = kDeltaHeader;
+    const std::size_t end = b.size() - 8;
+    for (std::uint32_t i = 0; i < n; ++i) {
+        if (at + 56 > end) { why = "delta file damaged (session)"; return false; }
+        DeltaSession s;
+        s.gen_before = le::load_u64(b.data() + at);
+        s.gen_after = le::load_u64(b.data() + at + 8);
+        s.reccount = le::load_u64(b.data() + at + 16);
+        s.size = le::load_u64(b.data() + at + 24);
+        s.mtime = static_cast<std::int64_t>(le::load_u64(b.data() + at + 32));
+        s.finger = le::load_u64(b.data() + at + 40);
+        const std::uint64_t k = le::load_u64(b.data() + at + 48);
+        at += 56;
+        if (k > (end - at) / 8) { why = "delta file damaged (records)"; return false; }
+        s.recnos.resize(static_cast<std::size_t>(k));
+        for (std::uint64_t j = 0; j < k; ++j, at += 8) s.recnos[static_cast<std::size_t>(j)] = le::load_u64(b.data() + at);
+        d.sessions.push_back(std::move(s));
+    }
+    if (at != end) { why = "delta file damaged (length)"; return false; }
+    return true;
+}
+
+bool write_delta(const std::string& path, const DeltaFile& d)
+{
+    std::vector<unsigned char> b(kDeltaHeader, 0);
+    std::memcpy(b.data(), kDeltaMagic, 8);
+    le::store_u64(b.data() + 8, d.copy_gen);
+    le::store_u64(b.data() + 16, static_cast<std::uint64_t>(d.copy_built));
+    le::store_u64(b.data() + 24, d.copy_rows);
+    le::store_u32(b.data() + 32, static_cast<std::uint32_t>(d.sessions.size()));
+    unsigned char w[8];
+    const auto put = [&](std::uint64_t v) { le::store_u64(w, v); b.insert(b.end(), w, w + 8); };
+    for (const auto& s : d.sessions) {
+        put(s.gen_before); put(s.gen_after); put(s.reccount); put(s.size);
+        put(static_cast<std::uint64_t>(s.mtime)); put(s.finger); put(s.recnos.size());
+        for (const auto r : s.recnos) put(r);
+    }
+    put(fnv1a(b.data(), b.size()));
+    const std::string tmp = path + ".tmp";
+    {
+        std::ofstream out(tmp, std::ios::binary | std::ios::trunc);
+        if (!out) return false;
+        out.write(reinterpret_cast<const char*>(b.data()), static_cast<std::streamsize>(b.size()));
+        out.flush();
+        if (!out) return false;
+    }
+    std::error_code ec;
+    fs::rename(tmp, path, ec);
+    if (ec) { fs::remove(tmp, ec); return false; }
+    return true;
+}
+
+// Open sessions in this process, by area.
+struct Pending {
+    std::uint64_t gen = 0;
+    std::vector<std::uint64_t> recnos;
+};
+std::mutex& pending_mutex() { static std::mutex m; return m; }
+std::map<const xbase::DbArea*, Pending>& pending() { static std::map<const xbase::DbArea*, Pending> m; return m; }
+
+void hook_session_start(xbase::DbArea& a, std::uint64_t gen)
+{
+    try {
+        std::error_code ec;
+        if (!fs::exists(sidecar_path(a), ec)) return;   // no copy: nothing to keep fresh
+        std::lock_guard<std::mutex> lock(pending_mutex());
+        Pending& p = pending()[&a];
+        p.gen = gen;
+        p.recnos.clear();
+    } catch (...) {}
+}
+
+void hook_row_write(xbase::DbArea& a, std::uint64_t recno)
+{
+    try {
+        std::lock_guard<std::mutex> lock(pending_mutex());
+        const auto it = pending().find(&a);
+        if (it != pending().end()) it->second.recnos.push_back(recno);
+    } catch (...) {}
+}
+
+void hook_session_close(xbase::DbArea& a) noexcept
+{
+    try {
+        Pending p;
+        {
+            std::lock_guard<std::mutex> lock(pending_mutex());
+            const auto it = pending().find(&a);
+            if (it == pending().end()) return;
+            p = std::move(it->second);
+            pending().erase(it);
+        }
+        if (p.gen == 0) return;
+        Header h;
+        std::string why;
+        if (!read_header_footer(sidecar_path(a), h, why)) return;   // no copy now
+        Stamps st;
+        if (!table_stamps(a, st, &why)) return;
+        const std::string path = delta_path(a);
+        DeltaFile d;
+        std::string dwhy;
+        if (!read_delta(path, d, dwhy) || d.copy_gen != h.st.gen || d.copy_built != h.built) {
+            d = DeltaFile{};
+            d.copy_gen = h.st.gen;
+            d.copy_built = h.built;
+            d.copy_rows = h.rows;
+        }
+        std::sort(p.recnos.begin(), p.recnos.end());
+        p.recnos.erase(std::unique(p.recnos.begin(), p.recnos.end()), p.recnos.end());
+        DeltaSession s;
+        s.gen_before = p.gen - 1;
+        s.gen_after = p.gen;
+        s.reccount = st.reccount;
+        s.size = st.size;
+        s.mtime = st.mtime;
+        s.finger = st.finger;
+        s.recnos = std::move(p.recnos);
+        d.sessions.push_back(std::move(s));
+        (void)write_delta(path, d);
+    } catch (...) {}
+}
+
+// Installed once at start-up, in every process that links the CLI's column
+// copy code (the ODBC driver and the BBS daemon do not).
+const bool g_write_hooks_installed = [] {
+    if (delta_enabled())
+        xbase::write_hooks::install({hook_session_start, hook_row_write, hook_session_close});
+    return true;
+}();
+
+} // namespace
+
+std::string delta_path(const xbase::DbArea& area)
+{
+    fs::path p(area.filename());
+    p.replace_extension(".xcold");
+    return p.string();
+}
+
+bool delta_enabled()
+{
+    const char* v = std::getenv("DOTTALK_XCOL_DELTA");
+    return !(v && (std::string(v) == "0" || std::string(v) == "OFF" || std::string(v) == "off"));
+}
+
+void delta_reset(xbase::DbArea& a)
+{
+    {
+        std::lock_guard<std::mutex> lock(pending_mutex());
+        pending().erase(&a);
+    }
+    std::error_code ec;
+    const std::string p = delta_path(a);
+    fs::remove(p, ec);
+    fs::remove(p + ".tmp", ec);
+}
+
+DeltaInfo delta_info(xbase::DbArea& a)
+{
+    DeltaInfo di;
+    if (!a.isOpen()) return di;
+    {
+        std::lock_guard<std::mutex> lock(pending_mutex());
+        const auto it = pending().find(&a);
+        if (it != pending().end()) {
+            di.open_session = true;
+            std::vector<std::uint64_t> r = it->second.recnos;
+            std::sort(r.begin(), r.end());
+            di.open_rows = static_cast<std::uint64_t>(std::unique(r.begin(), r.end()) - r.begin());
+        }
+    }
+    const std::string path = delta_path(a);
+    std::error_code ec;
+    const bool file = fs::exists(path, ec);
+    di.present = file || di.open_session;
+    if (!di.present) return di;
+    Header h;
+    std::string why;
+    if (!read_header_footer(sidecar_path(a), h, why)) { di.valid = false; di.why = why; return di; }
+    di.copy_gen = h.st.gen;
+    Stamps now;
+    if (table_stamps(a, now, &why)) di.gen_now = now.gen;
+    if (!file) { di.why = "no closed session yet"; return di; }
+    DeltaFile d;
+    if (!read_delta(path, d, why)) { di.valid = false; di.why = why; return di; }
+    if (d.copy_gen != h.st.gen || d.copy_built != h.built) { di.valid = false; di.why = "the delta belongs to an older copy"; return di; }
+    di.sessions = static_cast<std::uint32_t>(d.sessions.size());
+    std::vector<std::uint64_t> all;
+    std::vector<std::uint64_t> gens;
+    for (const auto& s : d.sessions) {
+        all.insert(all.end(), s.recnos.begin(), s.recnos.end());
+        gens.push_back(s.gen_after);
+    }
+    std::sort(all.begin(), all.end());
+    all.erase(std::unique(all.begin(), all.end()), all.end());
+    std::uint32_t last_block = std::numeric_limits<std::uint32_t>::max();
+    for (const auto r : all) {
+        if (r > h.rows) continue;   // a row past the copy's end is new, not changed
+        ++di.changed_rows;
+        const std::uint32_t blk = static_cast<std::uint32_t>((r - 1) / kBlockRows);
+        if (blk != last_block) { ++di.dirty_blocks; last_block = blk; }
+    }
+    if (now.reccount > h.rows) di.new_rows = now.reccount - h.rows;
+    // Complete: every generation after the copy's has a closed session.
+    std::sort(gens.begin(), gens.end());
+    di.complete = true;
+    for (std::uint64_t g = h.st.gen + 1; g <= di.gen_now; ++g) {
+        if (!std::binary_search(gens.begin(), gens.end(), g)) {
+            di.complete = false;
+            di.why = "generation " + std::to_string(g) + " has no closed session";
+            break;
+        }
+    }
+    if (!d.sessions.empty()) {
+        // The session that closed LAST (the file's order) took the table's
+        // final stamps; the generation now is the highest any session bumped
+        // to (two areas can close in either order).
+        const DeltaSession& s = d.sessions.back();
+        std::uint64_t top = 0;
+        for (const auto& x : d.sessions) top = std::max(top, x.gen_after);
+        di.stamps_match = top == now.gen && s.reccount == now.reccount && s.size == now.size &&
+                          s.mtime == now.mtime && s.finger == now.finger;
+        if (di.complete && !di.stamps_match) {
+            di.why = s.finger != now.finger ? "table structure changed" :
+                     s.reccount != now.reccount ? "record count changed after the last session" :
+                     s.size != now.size ? "table size changed after the last session" :
+                     s.mtime != now.mtime ? "table modified time changed after the last session" :
+                     "a later generation";
+        }
+    }
+    return di;
+}
+
+std::string delta_line(xbase::DbArea& a)
+{
+    const DeltaInfo di = delta_info(a);
+    if (!di.present) return {};
+    std::string line = "XCOL DELTA  : ";
+    if (!di.valid) return line + "unusable (" + di.why + ")";
+    line += std::to_string(di.sessions) + " session(s), " + std::to_string(di.changed_rows) +
+            " changed row(s) in " + std::to_string(di.dirty_blocks) + " block(s), " +
+            std::to_string(di.new_rows) + " new row(s); generation " + std::to_string(di.copy_gen) +
+            " -> " + std::to_string(di.gen_now);
+    if (di.sessions > 0) {
+        if (di.complete && di.stamps_match) line += ", complete";
+        else line += ", incomplete (" + di.why + ")";
+    }
+    if (di.open_session) line += "; open session here: " + std::to_string(di.open_rows) + " row(s)";
+    return line;
 }
 
 std::string status_line(xbase::DbArea& a)

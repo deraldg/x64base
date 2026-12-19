@@ -104,6 +104,36 @@ bool drop(xbase::DbArea& area, std::string* err);
 // The one-line STATUS / DESCRIBE text, or empty when there is no .xcol.
 std::string status_line(xbase::DbArea& area);
 
+// Columnar C3a (2026-12-19 PT, owner "Accept all, start C3a", rulings
+// C3-a..C3-h): the DELTA beside a copy, <table>.xcold. Each writing session
+// in a process that installed the write hooks (xbase/write_hooks.hpp; the CLI
+// installs them at start-up unless DOTTALK_XCOL_DELTA=0) records, when the
+// table closes, the record numbers it wrote in place (appends need none:
+// rows past the copy's end are new). A session that never closes leaves no
+// record, so the generation chain breaks and the copy stays stale. C3a only
+// records and reports; reads still treat any write as stale (C3b reads it).
+std::string delta_path(const xbase::DbArea& area);
+bool delta_enabled();
+
+struct DeltaInfo {
+    bool present = false;          // a .xcold file or an open session here
+    bool valid = true;             // file readable and belongs to this copy
+    std::string why;               // when not valid, or the chain is broken
+    std::uint32_t sessions = 0;    // closed sessions in the file
+    std::uint64_t changed_rows = 0;     // distinct records written in place
+    std::uint32_t dirty_blocks = 0;     // copy blocks holding one of them
+    std::uint64_t new_rows = 0;         // rows past the copy's end
+    std::uint64_t copy_gen = 0, gen_now = 0;
+    bool complete = false;         // every generation since the copy has a session
+    bool stamps_match = false;     // the last session's size/mtime/count = now
+    std::uint64_t open_rows = 0;   // rows written by this process's open session
+    bool open_session = false;
+};
+DeltaInfo delta_info(xbase::DbArea& area);
+std::string delta_line(xbase::DbArea& area);   // empty when no delta
+// BUILDCOL and DROPCOL start the delta over (the copy now holds every row).
+void delta_reset(xbase::DbArea& area);
+
 // ---- C2a: reading the zones (block skipping) -------------------------------
 // One column block as a number range: usable only when EVERY row of the block
 // has a value (no NULL, no blank/unparsed) and the type has a number form the

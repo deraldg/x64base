@@ -294,8 +294,54 @@ Plan: Claude Doc "Index-only answers" (2026-12-19 PT). Owner chose
   lacks "(not the active order)"); all specs same verdicts; ODBC driver
   8/8.
 
+## C3a: the write hook and the per-session delta file (DQ-0151)
+
+- Plan: C3 plan doc (Claude Doc, 2026-12-19 PT), rulings C3-a..C3-h. Owner
+  chose "Accept all, start C3a" on a card 2026-12-19 PT; that also approved
+  the engine-core seam (CS-h) below. C3a writes the record; reads do not
+  use it yet (C3b), and MERGECOL is C3c.
+- Core seam, include/xbase/write_hooks.hpp + src/xbase/write_hooks.cpp,
+  the same pattern as index_hooks (an upper layer installs function
+  pointers; nothing installed = no cost but one null test):
+  session_start in DbArea::bumpWriteGeneration_ (once per writing
+  session, with the new generation), row_write in DbArea::writeCurrent
+  (before the row bytes, every in-place write and append funnels there),
+  session_close in DbArea::close (while the file is still open).
+- Delta file <table>.xcold beside the copy, written only at session close
+  (temp file + rename): a header naming the copy (generation, build time,
+  rows), then one entry per closed session: generation before and after,
+  record count, size, mtime, fingerprint, and the sorted distinct record
+  numbers written. FNV-1a footer. A delta that names another copy is
+  started afresh; BUILDCOL and DROPCOL remove it; ERASE removes it (table
+  companions).
+- Complete = every generation after the copy's has a closed session, the
+  newest session's generation is the table's now, and its stamps equal the
+  table's now. A crash (no close), PACK, ZAP or a writer without the hook
+  (DOTTALK_XCOL_DELTA=0, older builds, other tools) leaves a generation
+  with no closed session or stamps that differ, so the delta reads
+  "incomplete" and the copy stays stale, as today.
+- Output: STATUS and BUILDCOL STATUS add one line after the XCOL line:
+  "XCOL DELTA  : S session(s), C changed row(s) in B block(s), N new
+  row(s); generation X -> Y, complete" (or ", incomplete (why)"), plus
+  "; open session here: R row(s)" while this process is writing.
+- Switch DOTTALK_XCOL_DELTA=0 installs no hook.
+- Proof: spec XCOL_DELTA (registry 205; D1 one session, D2 two areas closed
+  in either order, D3 append = new rows, D4 PACK = incomplete, D5 writer
+  with the switch off = incomplete, D6 BUILDCOL/DROPCOL reset); XCOL_BUILD
+  and XCOL_FRESHNESS graders skip the new line; all specs same verdicts;
+  ODBC driver 8/8 (it compiles the hook file, installs nothing). By hand:
+  kill -9 mid-session leaves no entry, copy stays stale.
+- Write cost, Linux cloud, 200,000 row writes (SQLSEL UPDATE in 10,000-row
+  statements on a 1M copy, two runs each): hook on 23.6 / 18.5 s, switch
+  off 21.0 / 18.0 s, build before C3a 19.2 / 17.6 s. About 3 %, inside the
+  run-to-run spread. The delta for 200,000 rows is 1.6 MB.
+- Open for C3b: Windows may move a file's mtime after close (NTFS lazy
+  LastWriteTime); Check-C3A reports whether the delta line reads "complete"
+  after close there.
+
 ## Next
 
 - Candidate: a NULL WHERE cell decided by SQL three-valued logic instead
   of falling back (needs a go).
-- C3: delta + MERGECOL (CS-h write hook needs its own scope check).
+- C3b: reads use the delta (dirty blocks handled like C2b-3 undecided
+  blocks); C3c: MERGECOL re-encodes the dirty blocks only.

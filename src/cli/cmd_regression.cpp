@@ -336,6 +336,7 @@ enum class RegressionValidator {
     XcolSqlselAggV1,     // 2026-12-19 SQLSEL plain aggregates read from the column copy (columnar lane C2b-2)
     IndexAggV1,          // 2026-12-19 SQLSEL MIN/MAX read from an index tag (columnar step 3, I1)
     IndexRideAnyV1,      // 2026-12-19 SQLSEL ORDER BY LIMIT rides any tag on the field (columnar step 3, I2)
+    XcolDeltaV1,         // 2026-12-19 column copy delta (.xcold) recorded per write session (columnar C3a)
     ForNullV1,           // 2026-12-19 a FOR that comes out NULL is not taken (ruling R5)
     ScanBoundEvalV1      // 2026-12-18 bound FOR leaves (columnar lane C0b), same rowset
 };
@@ -461,7 +462,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 204> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 205> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -2291,6 +2292,15 @@ constexpr std::array<RegressionSpec, 204> kRegressionSpecs{{
         false,
         RegressionValidator::IndexRideAnyV1,
         true    // SQLSEL diagnostics and STATUS report through cli::cmdout
+    },
+    {
+        "XCOL_DELTA",
+        "xcol_delta_regression.dts",
+        "THE COLUMN COPY RECORDS WHICH ROWS EACH WRITE SESSION CHANGED (columnar lane C3a, owner 'Accept all, start C3a' 2026-12-19 PT on the C3 plan; rulings C3-a..C3-h and the CS-h engine-core write hook). xbase gains a hook seam shaped like index_hooks (xbase/write_hooks.hpp): session_start after a session's write-generation bump, row_write before each in-place row write (writeCurrent), session_close from DbArea::close(). The CLI installs it at start-up (DOTTALK_XCOL_DELTA=0 does not); a process that installs nothing (ODBC driver, BBS daemon) still bumps the generation. When a table with a column copy closes, the session's distinct record numbers, its generations and the table's stamps are appended to <table>.xcold (temp file + rename; the file names its copy by generation and build time). Appends need no entry: rows past the copy's end are new. A session that never closes (crash) leaves no record, so the generation chain breaks. BUILDCOL STATUS and STATUS print one 'XCOL DELTA' line: sessions, changed rows, dirty blocks, new rows, the generation span, complete or incomplete (why), and this process's open session. C3a only records: reads still treat any write as stale (C3b reads the delta, C3c adds MERGECOL). BUILDCOL and DROPCOL start the delta over; ERASE TABLE removes it (table_companions). Fixture XDLFIX: 20,000 rows (3 blocks), A = RECNO(), F. XcolDeltaV1 grades six blocks: D1 an open session in this process, then one closed session (a row written twice counts once); D2 DELETE, APPEND BLANK (one new row) and SQLSEL UPDATE; D3 two work areas (USE AGAIN) closing in the other order stay complete; D4 BUILDCOL removes the .xcold; D5 PACK (no session record) reads incomplete; D6 DROPCOL and ERASE TABLE remove it. Disposable SANDBOX XDLFIX erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::XcolDeltaV1,
+        true    // BUILDCOL / STATUS lines report through cli::cmdout
     },
     {
         "FOR_NULL",
@@ -7907,6 +7917,9 @@ bool require_xcol_block(const std::string& transcript, const char* marker,
         std::cout << L << ": FAIL -- " << error << "\n";
         return false;
     }
+    // C3a (2026-12-19 PT): the XCOL DELTA line is graded by XCOL_DELTA.
+    actual.erase(std::remove_if(actual.begin(), actual.end(), [](const std::string& l) {
+        return l.rfind("XCOL DELTA", 0) == 0; }), actual.end());
     bool ok = actual.size() == expected.size();
     for (std::size_t i = 0; ok && i < N; ++i) ok = xcol_line_matches(expected[i], actual[i]);
     if (!ok) {
@@ -7985,6 +7998,7 @@ bool require_xcol_status_lines(const std::string& transcript, const char* marker
         return false;
     }
     for (const auto& l : all) {
+        if (l.rfind("XCOL DELTA", 0) == 0) continue;   // C3a: graded by XCOL_DELTA
         if (l.rfind("XCOL ", 0) == 0 || l == ".T." || l == ".F." ||
             (l.rfind("DDL CREATE DBF: retired ", 0) == 0 &&
              l.size() >= 5 && l.compare(l.size() - 5, 5, ".xcol") == 0)) got.push_back(l);
@@ -8574,6 +8588,89 @@ bool validate_index_agg(const std::string& transcript)
     std::cout << "INDEX_AGG: PASS -- 6/6 blocks: MIN and MAX read from the tags give the row\n"
                  "  path's answers and lines; NULLs, blanks, deleted rows, later writes, an\n"
                  "  alias, every fallback reason and the restored order checked.\n";
+    return true;
+}
+
+// Columnar C3a (2026-12-19 PT): XCOL_DELTA keeps the XCOL / XCOL DELTA lines
+// (the XCOL line without its build time), BUILDCOL / DROPCOL / PACK / ERASE /
+// SQLSEL result lines (without times and paths) and .T. / .F. markers.
+template <std::size_t N>
+bool require_xcol_delta_lines(const std::string& transcript, const char* marker,
+                              const std::array<const char*, N>& expected)
+{
+    const char* L = "XCOL_DELTA";
+    std::vector<std::string> all, got;
+    std::string error;
+    if (!transcript_block(transcript, std::string(marker) + "-BEGIN",
+                          std::string(marker) + "-END", all, error)) {
+        std::cout << L << ": FAIL -- " << error << "\n";
+        return false;
+    }
+    for (const auto& raw : all) {
+        std::string l = clean_transcript_line(raw);
+        while (l.rfind(". ", 0) == 0) l = clean_transcript_line(l.substr(2));
+        if (l == "." ) continue;
+        if (l.rfind("XCOL DELTA", 0) == 0 || l == ".T." || l == ".F." ||
+            l.rfind("PACK complete", 0) == 0 || l.rfind("ERASE complete", 0) == 0 ||
+            l.rfind("SQLSEL: UPDATE", 0) == 0) {
+            got.push_back(l);
+        } else if (l.rfind("XCOL        :", 0) == 0) {
+            const auto b = l.find(", built ");
+            got.push_back(b == std::string::npos ? l : l.substr(0, b));
+        } else if (l.rfind("BUILDCOL: ", 0) == 0 && l.find(" rows, ") != std::string::npos) {
+            got.push_back(l.substr(0, l.find(" KB in ") == std::string::npos ? l.size() : l.find(" KB in ") + 3));
+        } else if (l.rfind("DROPCOL: removed", 0) == 0) {
+            got.push_back("DROPCOL: removed");
+        }
+    }
+    bool ok = got.size() == N;
+    for (std::size_t i = 0; ok && i < N; ++i) ok = got[i] == expected[i];
+    if (!ok) {
+        std::cout << L << ": FAIL -- " << marker << " expected " << N << " graded line(s):\n";
+        for (const char* e : expected) std::cout << "  expected: " << e << "\n";
+        for (const auto& g : got) std::cout << "  actual  : " << g << "\n";
+    }
+    return ok;
+}
+
+bool validate_xcol_delta(const std::string& transcript)
+{
+    static constexpr std::array<const char*, 5> d1{{
+        "XCOL        : fresh, 20000 rows, 2 columns, 372 KB",
+        "XCOL        : stale (write generation 1 -> 2), 20000 rows, 2 columns, 372 KB",
+        "XCOL DELTA  : 0 session(s), 0 changed row(s) in 0 block(s), 0 new row(s); generation 1 -> 2; open session here: 2 row(s)",
+        "XCOL        : stale (write generation 1 -> 2), 20000 rows, 2 columns, 372 KB",
+        "XCOL DELTA  : 1 session(s), 2 changed row(s) in 2 block(s), 0 new row(s); generation 1 -> 2, complete"}};
+    static constexpr std::array<const char*, 3> d2{{
+        "SQLSEL: UPDATE affected 10 row(s); committed through table buffer + WAL.",
+        "XCOL        : stale (write generation 1 -> 3), 20000 rows, 2 columns, 372 KB",
+        "XCOL DELTA  : 2 session(s), 13 changed row(s) in 3 block(s), 1 new row(s); generation 1 -> 3, complete"}};
+    static constexpr std::array<const char*, 2> d3{{
+        "XCOL        : stale (write generation 1 -> 5), 20000 rows, 2 columns, 372 KB",
+        "XCOL DELTA  : 4 session(s), 15 changed row(s) in 3 block(s), 1 new row(s); generation 1 -> 5, complete"}};
+    static constexpr std::array<const char*, 3> d4{{
+        "BUILDCOL: 20001 rows, 2 columns, 3 blocks, 372 KB",
+        "XCOL        : fresh, 20001 rows, 2 columns, 372 KB",
+        ".F."}};
+    static constexpr std::array<const char*, 3> d5{{
+        "PACK complete. Kept 20000 record(s), removed 1 deleted record(s).",
+        "XCOL        : stale (write generation 5 -> 7), 20001 rows, 2 columns, 372 KB",
+        "XCOL DELTA  : 1 session(s), 1 changed row(s) in 1 block(s), 0 new row(s); generation 5 -> 7, incomplete (generation 7 has no closed session)"}};
+    static constexpr std::array<const char*, 8> d6{{
+        ".T.", "DROPCOL: removed", ".F.",
+        "BUILDCOL: 20000 rows, 2 columns, 3 blocks, 372 KB",
+        ".T.", "ERASE complete. Deleted: 3, Failed: 0", ".F.", ".F."}};
+    if (!require_xcol_delta_lines(transcript, "XDL-D1", d1) ||
+        !require_xcol_delta_lines(transcript, "XDL-D2", d2) ||
+        !require_xcol_delta_lines(transcript, "XDL-D3", d3) ||
+        !require_xcol_delta_lines(transcript, "XDL-D4", d4) ||
+        !require_xcol_delta_lines(transcript, "XDL-D5", d5) ||
+        !require_xcol_delta_lines(transcript, "XDL-D6", d6)) {
+        return false;
+    }
+    std::cout << "XCOL_DELTA: PASS -- 6/6 blocks: each write session's changed rows reach\n"
+                 "  the .xcold at close; appends, two areas, BUILDCOL, PACK, DROPCOL and ERASE\n"
+                 "  checked.\n";
     return true;
 }
 
@@ -13357,6 +13454,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_index_agg(transcript);
         case RegressionValidator::IndexRideAnyV1:
             return validate_index_ride_any(transcript);
+        case RegressionValidator::XcolDeltaV1:
+            return validate_xcol_delta(transcript);
         case RegressionValidator::ForNullV1:
             return validate_for_null(transcript);
         case RegressionValidator::WriteForRefuseV1:

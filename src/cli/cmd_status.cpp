@@ -162,6 +162,8 @@ void print_index_body(xbase::DbArea& A, bool verbose) {
         // table, so STATUS output of tables without one is unchanged.
         const std::string xl = cli::xcol::status_line(A);
         if (!xl.empty()) std::cout << xl << "\n";
+        const std::string dl = cli::xcol::delta_line(A);   // C3a
+        if (!dl.empty()) std::cout << dl << "\n";
     }
 #if DOTTALK_HAS_XINDEX
     const auto* im = xindex::manager_if_attached(A);
