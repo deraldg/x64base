@@ -19,6 +19,14 @@
 * (B13-B15), and B16 runs a FOR under SET FILTER (the visibility check now
 * builds a record view only when a filter or FOR reads it).
 *
+* C0d (2026-12-18 PT): a call whose arguments are literals and whose function
+* always gives the same answer, such as CTOD('1995-01-01') or VAL("50"), is
+* now expanded ONCE before the scan instead of on every row (B17 repeats B13,
+* B14 with such calls). B18 holds the cases that must stay per row or be
+* answered exactly as before: DATE() (a clock), and C > STR(50, 5, 2), whose
+* expanded bare number the legacy chain path compares as text. To compare
+* both, run with DOTTALK_CONST_FOLD=0 too.
+*
 * Fixture SBEFIX (x64, N and C nullable):
 *   rec  N      C        K      D
 *    1   1.50   abc      123    1995-01-01
@@ -174,6 +182,19 @@ COUNT FOR N > 1
 COUNT
 SET FILTER TO
 FORMULA "SBE-B16-END"
+
+FORMULA "SBE-B17-BEGIN"
+COUNT FOR D > CTOD('1995-01-01')
+COUNT FOR CTOD("1995-01-01") >= D .OR. N < VAL("0")
+COUNT FOR D >= CTOD('1995-01-01') - 1
+FORMULA "SBE-B17-END"
+
+FORMULA "SBE-B18-BEGIN"
+COUNT FOR N > VAL("49.995")
+COUNT FOR C = LOWER('ABC')
+COUNT FOR D < DATE()
+COUNT FOR C > STR(50, 5, 2)
+FORMULA "SBE-B18-END"
 
 CLOSE ALL
 ERASE TABLE SBEFIX CONFIRM
