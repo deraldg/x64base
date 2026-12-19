@@ -88,6 +88,11 @@ tools it teaches with and students can reproduce every figure. The attachment ma
 storyboard deck (`labtalk/diagrams/systems_storyboard/`, DQ-0140) was rebuilt in Mermaid from Derald's
 May 2026 storyboard deck, whose images were generated with ChatGPT (OpenAI).
 
+**Wikipedia** -- Wikipedia contributors, "Science, technology, engineering, and mathematics"
+(CC BY-SA 4.0, `en.wikipedia.org/wiki/Science,_technology,_engineering,_and_mathematics`). The STEM
+chapter (`labtalk/stem/LABTALK_STEM_NEEDS_V1.md`, manual part `art-stem`) and the site's STEM pages
+derived from it paraphrase the article's working definition of STEM; no text is copied (2026-12-19).
+
 **An open-source B+tree library, c. 1992 (author pending)** -- the origin of `include/xindex/bptree.hpp`.
 
 The in-memory B+tree in `include/xindex/bptree.hpp` (leaf and internal nodes, splits, merges, linked
