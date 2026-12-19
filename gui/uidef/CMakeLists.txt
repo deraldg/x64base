@@ -381,7 +381,11 @@ if(UIDEF_BUILD_WORKBENCH)
   endif()
   add_executable(uidef_catalog_test workbench_catalog_test.cpp)
   target_link_libraries(uidef_catalog_test PRIVATE uidef_catalog)
-  foreach(_exe arctictalk_workbench uidef_catalog_test uidef_session_test uidef_paths_test uidef_images_test uidef_table_test uidef_save_test uidef_memo_image_test uidef_store_image_test)
+  # Every Workbench test exe lands in the build root, where verify_workbench.py
+  # and build_workbench.py look (DQ-0157: the five newer tests landed in
+  # uidef/<config> and verify_workbench.py stopped on uidef_metadata_test).
+  foreach(_exe arctictalk_workbench uidef_catalog_test uidef_session_test uidef_paths_test uidef_images_test uidef_table_test uidef_save_test uidef_memo_image_test uidef_store_image_test
+               uidef_metadata_test uidef_describe_test uidef_provider_test uidef_grid_test uidef_data_local_test)
     set_target_properties(${_exe} PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
   endforeach()
   enable_testing()
