@@ -292,8 +292,9 @@ if(UIDEF_BUILD_WORKBENCH)
     COMMENT "UIDEF: generating the Cascade sample app (editing)")
   # Client mode (AIF-196 J1 step 4): uidef_data_server.cpp answers the same
   # seam over XWP when the launcher sets UIDEF_SERVER (cascade_app.run.ps1 -Server).
-  add_executable(cascade_app WIN32 "${_casc_cpp}" wx_host.cpp uidef_data_local.cpp uidef_data_server.cpp)
-  target_compile_definitions(cascade_app PRIVATE UIDEF_HOST_IN_TREE=1 UIDEF_WITH_SERVER=1)
+  add_executable(cascade_app WIN32 "${_casc_cpp}" wx_host.cpp uidef_data_local.cpp uidef_data_server.cpp
+    ui_text_settings.cpp)   # one text size for the house apps (owner 2026-12-19)
+  target_compile_definitions(cascade_app PRIVATE UIDEF_HOST_IN_TREE=1 UIDEF_WITH_SERVER=1 UIDEF_TEXT_SIZE=1)
   # The app's own version (owner 2026-12-17: "we version it starting alpha", and
   # "yes" to the app having its own). Set here and nowhere else; rendered by
   # dottalk::version::release_label_of (1.0 + alpha -> "alpha 1.a") in the
@@ -316,6 +317,7 @@ if(UIDEF_BUILD_WORKBENCH)
   endif()
 
   add_executable(arctictalk_workbench WIN32 "${_wb_cpp}" wx_workbench.cpp
+    ui_text_settings.cpp   # one text size for the house apps (owner 2026-12-19)
     "${DOTTALK_ROOT}/src/gui/core/localization.cpp")
   target_link_libraries(arctictalk_workbench PRIVATE uidef_session dottalk_cli_runtime ${wxWidgets_LIBRARIES})
   # The x64base logo (owner, 2026-12-15): reuse the tracked icon set the wx GUI

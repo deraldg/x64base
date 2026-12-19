@@ -459,6 +459,8 @@ def generate(path, title=None, dispatch=False, stream=False, edit=False):
                                 % (ind, v, len(stream_vars)))
             if sub:
                 body.append('%s%s->Layout();' % (ind, v))
+            if stream:
+                body.append('%suidef_host_frame_ready(%s);   // text size, View menu' % (ind, v))
             body.append('%s%s->Show();' % (ind, v))
             if stream and stream_vars:
                 body.append('%suidef_fill_start(%s);   // read the grids on screen; '
@@ -1018,6 +1020,9 @@ def generate(path, title=None, dispatch=False, stream=False, edit=False):
             '// the life of the window; the provider behind them is the HOST\'s.',
             '// The host\'s window half (wx_host.cpp): house icon on the frame.',
             'extern "C" void uidef_host_frame(wxFrame* frame);',
+            '// Owner 2026-12-19: one text size for all house apps (the host reads it).',
+            'extern "C" void uidef_host_frame_ready(wxFrame* frame);',
+            'extern "C" void uidef_host_dress(wxWindow* top);',
             '',
             'std::vector<std::unique_ptr<uidef::data::Cursor>> g_streams;',
             '// Which engine column each grid column shows (from the first row).',
@@ -1452,6 +1457,7 @@ def generate(path, title=None, dispatch=False, stream=False, edit=False):
             '    if (!fv.editable) { uidef_edit_say(e.grid, fv.reason); return; }',
             '    wxTextEntryDialog dlg(e.grid, "New value. It is staged: Commit edits writes it, Roll back drops it.",',
             '                          wxString::FromUTF8(fv.title.c_str()), wxString::FromUTF8(fv.text.c_str()));',
+            '    uidef_host_dress(&dlg);',
             '    if (dlg.ShowModal() != wxID_OK) return;',
             '    const std::string err = data.edit_stage(e.slot, fv, std::string(dlg.GetValue().utf8_str()));',
             '    // A refused edit (someone changed the value first, a rule, the width)',
@@ -1515,6 +1521,7 @@ def generate(path, title=None, dispatch=False, stream=False, edit=False):
             '    top->Add(form, 1, wxEXPAND | wxLEFT | wxRIGHT, 8);',
             '    top->Add(dlg.CreateStdDialogButtonSizer(wxOK | wxCANCEL), 0, wxEXPAND | wxALL, 8);',
             '    dlg.SetSizerAndFit(top);',
+            '    uidef_host_dress(&dlg);',
             '    for (;;) {',
             '        if (dlg.ShowModal() != wxID_OK) return;',
             '        std::vector<std::pair<std::string, std::string>> values;',

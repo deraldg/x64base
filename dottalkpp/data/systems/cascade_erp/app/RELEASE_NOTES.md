@@ -7,6 +7,11 @@ version; the engine inside it keeps its own ("beta 1.e").
 
 ## Unreleased (version not bumped yet)
 
+- Text size (DQ-0112; owner 2026-12-18: "add it to our erp browser too" and
+  "one source of truth for all our apps"). View menu: Larger text (Ctrl+=),
+  Smaller text (Ctrl+-), Normal text size (Ctrl+0). The choice is saved in the
+  per-user file the LabTalk Portal and the ArcticTalk Workbench read too
+  (docs/contracts/X64BASE_UI_TEXT_SETTINGS_V1.md).
 - Faster start (DQ-0062; owner 2026-12-17: "about a 20 second start time on
   the app"). The app used to read every grid on every tab before the window
   opened: on Grimwood over the server, 322 requests in 17 seconds. Now it
