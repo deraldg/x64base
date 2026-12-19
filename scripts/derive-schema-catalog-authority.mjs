@@ -70,8 +70,46 @@ for (const g of NEVER_PUBLISHED) {
 // The page slug: the family id with every '.' and '_' as '-'
 // (schema.cascade_erp -> schema-cascade-erp). Unique by construction, checked.
 const slugOf = (id) => id.toLowerCase().replace(/[._]/g, "-");
+
+// The engine harvest (M2, DESCRIBE DATABASE) gives a CDX/CNX tag's key as its
+// expression text ("AP_Invoice_ID", "PlaylistId,TrackId"); SQLite indexes give
+// a column list. The page wants a list either way: plain field lists are split,
+// any other expression stays whole. Where the tag lives (container, format,
+// lmdb) stays in the engine tree, like measured_from.
+const normIndex = (i) => {
+  const on = Array.isArray(i.on)
+    ? i.on
+    : /^[A-Za-z_][A-Za-z0-9_]*(\s*,\s*[A-Za-z_][A-Za-z0-9_]*)*$/.test(String(i.on ?? "").trim())
+      ? String(i.on).split(",").map((x) => x.trim())
+      : [String(i.on ?? "")];
+  const out = { name: i.name, on };
+  if (i.unique === true) out.unique = true;
+  if (i.format) out.kind = i.format;
+  return out;
+};
+// Per-table display bindings and the harvest's detail_source stay in the
+// engine tree (the Workbench Metadata page shows them); the page shows
+// fields, keys, indexes and relations.
+// A DDL sidecar relation (DESCRIBE DATABASE) names its column pairs as
+// {child, parent}; the SQLite harvest gives [parent, child] pairs already.
+const normRelation = (r) => ({
+  ...r,
+  on: (r.on ?? []).map((p) => (Array.isArray(p) ? p : [p.parent, p.child]))
+});
+// A field marked UNIQUE in the rule tables (SET UNIQUE FIELD <f> ON, written to
+// SYSRULEBIND or the text rules, AIF-184) is the third kind of uniqueness, next
+// to the header's primary key and a unique index tag: carried as unique_fields.
+const normTable = ({ display, detail_source, rules, ...t }) => ({
+  ...t,
+  ...((rules?.bindings ?? []).some((b) => b.unique)
+    ? { unique_fields: rules.bindings.filter((b) => b.unique).map((b) => b.field) }
+    : {}),
+  indexes: (t.indexes ?? []).map(normIndex),
+  relations: (t.relations ?? []).map(normRelation)
+});
+
 const seen = new Map();
-const families = doc.families.map((f) => {
+const all = doc.families.map((f) => {
   const groups = f.measured_from?.register_groups ?? [];
   const bad = groups.filter((g) => NEVER_PUBLISHED.has(g));
   if (bad.length) fail(`${f.id} carries the security group(s) ${bad.join(", ")}; refusing to publish it.`);
@@ -80,8 +118,22 @@ const families = doc.families.map((f) => {
   if (seen.has(slug)) fail(`${f.id} and ${seen.get(slug)} both make the page slug ${slug}.`);
   seen.set(slug, f.id);
   const { measured_from, ...rest } = f;
-  return { slug, ...rest };
+  return { slug, ...rest, tables: (f.tables ?? []).map(normTable) };
 });
+
+// An x64 copy (copy_of in test_schemas.yaml, M4c) is not a card or a page of
+// its own: owner card 2026-12-19 PT, "Copy line on original page". It rides on
+// its original as `copies`, and the original's page shows it as a section.
+const byId = new Map(all.map((f) => [f.id, f]));
+for (const f of all) {
+  if (!f.copy_of) continue;
+  const o = byId.get(f.copy_of);
+  if (!o) fail(`${f.id} is a copy of ${f.copy_of}, which is not in the catalog.`);
+  if (o.copy_of) fail(`${f.id} is a copy of ${f.copy_of}, which is itself a copy.`);
+  (o.copies ??= []).push(f);
+}
+const families = all.filter((f) => !f.copy_of);
+const copies = all.length - families.length;
 
 const engineProv = provenance(engine);
 // --untracked-files=all: the engine clone sets status.showUntrackedFiles=no.
@@ -103,7 +155,8 @@ const authority = {
   source: SOURCE,
   totals: {
     families: families.length,
-    tables: families.reduce((n, f) => n + f.tables.length, 0)
+    tables: families.reduce((n, f) => n + f.tables.length, 0),
+    copies
   },
   categories: doc.categories,
   field_columns: doc.field_columns,
@@ -126,5 +179,5 @@ if (CHECK_ONLY) {
 writeArtifact(OUT, rendered);
 console.log(
   `${TOOL}: wrote ${path.relative(process.cwd(), OUT)} -- ${families.length} families, ` +
-    `${authority.totals.tables} tables at engine ${engineProv.commit_short}.`
+    `${authority.totals.tables} tables (+${copies} x64 copies on their originals' pages) at engine ${engineProv.commit_short}.`
 );

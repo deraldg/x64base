@@ -8,6 +8,7 @@ import {
   type CatalogTable,
   familyBySlug,
   fmt,
+  keyCounts,
   loadSchemaCatalog,
   relationCount,
   tableAnchor
@@ -38,9 +39,22 @@ export async function generateMetadata({
   };
 }
 
-function TableCard({ t }: { t: CatalogTable }) {
+/* A copy's cards sit on the same page as the original's, and Chinook's copy
+ * keeps the original's table names, so a copy's anchors carry a prefix; its
+ * relations name the original's (logical) tables, which a prefixed copy table
+ * (CASCADE_Purchase_Orders) answers by its shortest "_" suffix. */
+function anchorIn(tables: CatalogTable[], prefix: string) {
+  return (name: string) => {
+    const hit = tables
+      .filter((x) => x.name.toLowerCase() === name.toLowerCase() || x.name.toLowerCase().endsWith("_" + name.toLowerCase()))
+      .sort((p, q) => p.name.length - q.name.length)[0];
+    return prefix + tableAnchor(hit ? hit.name : name);
+  };
+}
+
+function TableCard({ t, anchor = tableAnchor }: { t: CatalogTable; anchor?: (name: string) => string }) {
   return (
-    <article id={tableAnchor(t.name)} className="scroll-mt-24 rounded-lg border border-border bg-card/50 p-5">
+    <article id={anchor(t.name)} className="scroll-mt-24 rounded-lg border border-border bg-card/50 p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <h3 className="font-mono text-lg font-semibold text-fg">
           {t.name}
@@ -54,6 +68,8 @@ function TableCard({ t }: { t: CatalogTable }) {
       {t.about ? <p className="mt-2 text-sm leading-6 text-muted">{t.about}</p> : null}
       {t.note ? <p className="mt-2 text-sm leading-6 text-muted"><em>{t.note}</em></p> : null}
       <dl className="mt-3 grid gap-x-4 gap-y-1 font-mono text-[11px] text-muted sm:grid-cols-[auto_1fr]">
+        {t.primary_key?.length ? (<><dt className="text-fg">primary key</dt><dd>{t.primary_key.join(", ")}</dd></>) : null}
+        {t.unique_fields?.length ? (<><dt className="text-fg">unique (rule)</dt><dd>{t.unique_fields.join(", ")}</dd></>) : null}
         {t.where ? (<><dt className="text-fg">lives</dt><dd>{t.where}</dd></>) : null}
         {t.from ? (<><dt className="text-fg">declared in</dt><dd>{t.from}</dd></>) : null}
         {t.lane ? (<><dt className="text-fg">lane</dt><dd>{t.lane}</dd></>) : null}
@@ -104,9 +120,9 @@ function TableCard({ t }: { t: CatalogTable }) {
           <ul className="mt-1 space-y-1 font-mono text-xs text-muted">
             {t.relations.map((r, k) => (
               <li key={k}>
-                <a href={`#${tableAnchor(r.parent)}`} className="text-fg hover:underline">{r.parent}</a>
+                <a href={`#${anchor(r.parent)}`} className="text-fg hover:underline">{r.parent}</a>
                 {" -> "}
-                <a href={`#${tableAnchor(r.child)}`} className="text-fg hover:underline">{r.child}</a>
+                <a href={`#${anchor(r.child)}`} className="text-fg hover:underline">{r.child}</a>
                 {" on "}
                 {r.on.map(([p, c]) => (p === c ? p : `${p} = ${c}`)).join(", ")}
               </li>
@@ -197,6 +213,75 @@ export default async function SchemaFamilyPage({ params }: { params: Promise<{ f
       <section className="grid gap-4 lg:grid-cols-2">
         {f.tables.map((t) => <TableCard key={t.name} t={t} />)}
       </section>
+
+      {(f.copies ?? []).map((c) => {
+        const a = keyCounts(f);
+        const b = keyCounts(c);
+        const rows: [string, number, number][] = [
+          ["tables, views included", a.tables, b.tables],
+          ["of them views (the copy keeps a view's rows as a table)", a.views, b.views],
+          ["tables with a primary key", a.primaryKeys, b.primaryKeys],
+          ["relations", a.relations, b.relations],
+          ["indexes", a.indexes, b.indexes],
+          ["unique indexes", a.unique, b.unique],
+          ["UNIQUE fields in the rule tables", a.uniqueFields, b.uniqueFields]
+        ];
+        return (
+          <section key={c.id} id="x64-copy" className="scroll-mt-24 space-y-5 border-t border-border pt-8">
+            <div className="max-w-4xl">
+              <p className="font-mono text-xs uppercase tracking-[0.24em] text-brand">x64 copy</p>
+              <h2 className="mt-2 text-2xl font-semibold tracking-tight">{c.name}</h2>
+              <p className="mt-3 leading-7 text-muted">{c.purpose}</p>
+              {c.lives ? <p className="mt-3 font-mono text-[11px] text-muted">lives: {c.lives}</p> : null}
+              {c.engines.length ? (
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {c.engines.map((e) => (
+                    <span key={e} className="rounded-full border border-border px-2 py-1 font-mono text-[11px] text-brand">{e}</span>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+            <div className="overflow-x-auto rounded-lg border border-border bg-card/30 p-5">
+              <table className="w-full min-w-[420px] border-collapse font-mono text-xs">
+                <thead>
+                  <tr className="border-b border-border text-left text-muted">
+                    <th className="py-1 pr-4 font-normal">declared</th>
+                    <th className="py-1 pr-4 font-normal">original</th>
+                    <th className="py-1 font-normal">x64 copy</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map(([label, x, y]) => (
+                    <tr key={label} className="border-b border-border/40">
+                      <td className="py-1 pr-4 text-fg">{label}</td>
+                      <td className="py-1 pr-4 text-muted">{x}</td>
+                      <td className={`py-1 ${x === y ? "text-muted" : "text-orange"}`}>{y}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <p className="mt-4 text-xs leading-5 text-muted">
+                Both sides measured from their own files at engine commit{" "}
+                <span className="font-mono">{catalog.engine.commit_short}</span> ({catalog.engine.commit_date}).
+                The copy indexes every key field, so it has more indexes than its original by design. x64 keeps
+                uniqueness three ways: the primary key in the table header (SET UNIQUE FIELD f PRIMARY), a unique
+                index tag, and a UNIQUE field in the rule tables (SET UNIQUE FIELD f ON); an original&apos;s unique
+                index is carried when the copy has either of the last two on that field. Every
+                difference, table by table: <span className="font-mono">DDICT DIFF COPY {c.id}</span>, or the
+                Workbench Metadata page, Compare copy with its original.
+              </p>
+            </div>
+            <details className="rounded-lg border border-border bg-card/30 p-5">
+              <summary className="cursor-pointer font-mono text-xs uppercase tracking-[0.22em] text-brand">
+                the copy&apos;s {c.tables.length} tables
+              </summary>
+              <div className="mt-4 grid gap-4 lg:grid-cols-2">
+                {c.tables.map((t) => <TableCard key={t.name} t={t} anchor={anchorIn(c.tables, "copy-")} />)}
+              </div>
+            </details>
+          </section>
+        );
+      })}
 
       <p className="text-sm text-muted">
         <Link href="/schemas" className="text-brand hover:underline">Back to all schemas</Link>

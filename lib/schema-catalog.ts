@@ -16,6 +16,9 @@ export type CatalogTable = {
   name: string;
   kind?: string;
   rows?: number | null;
+  primary_key?: string[];
+  unique_fields?: string[];   // UNIQUE in the rule tables (SET UNIQUE FIELD <f> ON)
+  flavor?: string;
   fields: CatalogField[];
   indexes: CatalogIndex[];
   relations: CatalogRelation[];
@@ -42,10 +45,14 @@ export type CatalogFamily = {
   links: CatalogLink[];
   measured: { tables?: number | null; views?: number; rows?: number; rows_note?: string };
   tables: CatalogTable[];
+  /* M4c: the family this one is an x64 copy of, and on an original, its copies
+   * (a copy has no card or page of its own: it is a section of its original's). */
+  copy_of?: string;
+  copies?: CatalogFamily[];
 };
 export type SchemaCatalog = {
   engine: { commit_short: string; commit_date: string };
-  totals: { families: number; tables: number };
+  totals: { families: number; tables: number; copies?: number };
   categories: string[];
   excluded_groups: string[];
   families: CatalogFamily[];
@@ -87,4 +94,18 @@ export function relationCount(f: CatalogFamily): number {
 /* A table name is safe as an in-page anchor once lower-cased and stripped. */
 export function tableAnchor(name: string): string {
   return "t-" + name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+}
+
+/* What a family declares, counted the same way for an original and its copy. */
+export function keyCounts(f: CatalogFamily) {
+  const tables = f.tables.filter((t) => t.kind !== "view");
+  return {
+    tables: f.tables.length,
+    views: f.tables.length - tables.length,
+    primaryKeys: tables.filter((t) => (t.primary_key?.length ?? 0) > 0).length,
+    relations: relationCount(f),
+    indexes: f.tables.reduce((n, t) => n + t.indexes.length, 0),
+    unique: f.tables.reduce((n, t) => n + t.indexes.filter((i) => i.unique).length, 0),
+    uniqueFields: f.tables.reduce((n, t) => n + (t.unique_fields?.length ?? 0), 0)
+  };
 }
