@@ -461,6 +461,24 @@ NOT CLAIMED: the CLI has no way to arm the flag yet (no ESCAPE / SET TIMEOUT wir
 with no check point (a single huge sort, an index build) stops only when that call
 returns.
 
+### 9i. Indexes and relations (2026-12-19 PT, XWP 1.4, metadata viewer M5a, DQ-0095)
+
+Owner "go" on M5 (2026-12-19 PT): the metadata viewer works over the server.
+The server answers two more META kinds, from the readers `DESCRIBE DATABASE`
+uses, so a client over the server and `DESCRIBE DATABASE` over the folder
+cannot disagree.
+
+| Item | As built |
+| --- | --- |
+| XWP 1.4 | `kMinor` 4. Kinds 4 and 7 are answered only to a 1.4 client; an older one gets `0A000` (as kind 6 to a 1.0 client). `column_pattern` is not used by either kind. |
+| META kind 4 | Indexes, JDBC `getIndexInfo` shape, 17 columns: `TABLE_CAT`, `TABLE_SCHEM`, `TABLE_NAME`, `NON_UNIQUE` (BOOLEAN), `INDEX_QUALIFIER`, `INDEX_NAME`, `TYPE` (always 3, tableIndexOther), `ORDINAL_POSITION` (1: one key per tag), `COLUMN_NAME` (NULL for an expression tag or a renamed field), `ASC_OR_DESC`, `CARDINALITY`, `PAGES`, `FILTER_CONDITION` (the last four NULL), then `X64_CONTAINER` (path relative to the database folder, never absolute), `X64_FORMAT` (CDX/CNX/INX), `X64_KEY_LEN` (NULL after BUILDLMDB: the keys live in the env), `X64_ERROR`. One row per tag, unique tags first, then by name. Read by `cli::tableidx::table_index`: the container WORKSPACE OPEN would attach, the tag directory read read-only, each tag matched to its field. |
+| META kind 7 | Imported keys (foreign keys), JDBC `getImportedKeys` shape, 19 columns: `PKTABLE_CAT`, `PKTABLE_SCHEM`, `PKTABLE_NAME`, `PKCOLUMN_NAME`, `FKTABLE_CAT`, `FKTABLE_SCHEM`, `FKTABLE_NAME`, `FKCOLUMN_NAME`, `KEY_SEQ`, `UPDATE_RULE`, `DELETE_RULE` (java.sql.DatabaseMetaData values: CASCADE 0, RESTRICT 1, SET NULL 2, NO ACTION 3, SET DEFAULT 4; unnamed = 3), `FK_NAME`, `PK_NAME` (`PK_<TABLE>` when the parent has a declared key, as kind 3 names it), `DEFERRABILITY` (7, not deferrable), then `X64_PKTABLE_DECLARED` and `X64_FKTABLE_DECLARED` (the names as the sidecar writes them), `X64_CARDINALITY`, `X64_ENFORCE`, `X64_SIDECAR`. One row per column pair; ordered by `PKTABLE_NAME`, `FK_NAME`, `KEY_SEQ`. `table_pattern` filters the foreign-key (declaring) table. Read by `cli::ddlrel::read_table_relations` from the table's `<T>.ddl.json` (DDL `EMIT SIDECARS`). |
+| Table names | A sidecar may use logical names (Cascade: `Purchase_Orders` for `CASCADE_Purchase_Orders.dbf`). `cli::ddlrel::resolve_table_name` takes the table equal ignoring case, else the shortest table ending in `_<name>`: the rule the dictionary snapshot uses. An unresolved parent is sent as written. |
+| Shared readers | `cli::tableidx::table_index` (new, `table_index_locate.cpp`) and `cli::ddlrel` (new, `ddl_sidecar_relations.cpp`) are compiled into `x64base_sqld` and into the CLI; `DESCRIBE DATABASE` now answers from them too (its JSON is unchanged: DESCRIBE_DATABASE, METADATA_REPORTS_GOLDEN, DDICT_FROM, DDICT_DIFF and DESCRIBE PASS). The ODBC driver is unchanged; `SQLStatistics` and `SQLForeignKeys` can call the same readers later. |
+| Smoke | `sqld_smoke` 186 checks: kind 4 shape, tag order, the expression tag, X64 columns; kind 7 shape, logical names resolved (equal and by suffix), rules, PK_NAME, X64 columns; empty answers; `0A000` for 1.0 and 1.1 clients. |
+
+Measured in the cloud (Linux, g++ 13). Windows not run yet.
+
 ---
 
 ## 10. Sub-rulings (APPROVED 2026-12-12 1:28 PM PT, all as recommended)
@@ -498,6 +516,6 @@ returns.
 
 As written 2026-12-12: no code, no CMake change, no identity change, no service registered.
 Since then J1 steps 1-4 built the identity change, the codec, the server (section 9a) and the
-display-hint META kind plus the Cascade app's client mode (section 9b);
+display-hint META kind plus the Cascade app's client mode (section 9b), and later the index and relation META kinds (section 9i);
 still no service registered. Process start cost on Windows is an estimate, to be measured
 on Grimwood.

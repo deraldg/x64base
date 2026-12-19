@@ -33,6 +33,8 @@
 #include "memo/memostore.hpp"
 #include "xbase.hpp"
 #include "xbase/dbf_create.hpp"
+#include "cdx/cdx.hpp"                  // XWP 1.4: a CDX tag directory for META kind 4
+#include "xbase/formats/cdx.gen.hpp"
 
 #include <chrono>
 #include <cstdio>
@@ -410,6 +412,42 @@ int main(int argc, char** argv) {
               {{"1", "CUST", "NAME", "", "Customer name", "", "@!", "", "20", "", "The customer's full name", "T"},
                {"2", "CUST", "AMT", "", "Amount", "", "", "", "", "T", "", "T"}});
 
+        // XWP 1.4 (metadata viewer M5a): CUST's index container and two tables
+        // whose DDL sidecar declares relations. The CDX is only a tag directory
+        // (header + entries, the generated disk writer): META kind 4 reads the
+        // directory and never the keys. ID unique, NAME plain, UPNAME an
+        // expression tag (named for no field).
+        {
+            std::ofstream out(db / "cust.cdx", std::ios::binary);
+            cdxfile::CDXHeader h;
+            h.tagdir_offset = cdxfile::disk::kCDXHeaderSize;
+            h.tag_count = 3;
+            check(cdxfile::disk::write(out, h), "write the CUST tag directory header");
+            const std::pair<const char*, std::uint32_t> tags[] = {{"NAME", 0}, {"ID", 1}, {"UPNAME", 0}};
+            std::uint32_t id = 0;
+            for (const auto& [name, flags] : tags) {
+                cdxfile::TagDirEntry e;
+                std::snprintf(e.name, sizeof e.name, "%s", name);
+                e.tag_id = ++id;
+                e.flags = flags;
+                e.key_len = 12;
+                check(cdxfile::disk::write(out, e), std::string("write tag ") + name);
+            }
+        }
+        table(db / "orders.dbf", {{"ID", 'N', 6, 0}, {"CUST_ID", 'N', 6, 0}, {"ITEM_ID", 'N', 6, 0}}, {{"1", "1", "1"}});
+        table(db / "shop_items.dbf", {{"ID", 'N', 6, 0}}, {{"1"}});
+        {
+            // Logical names, as Cascade's sidecars write them: "Cust" is cust,
+            // "Items" is shop_items (the shortest table ending in _ITEMS).
+            std::ofstream out(db / "orders.ddl.json");
+            out << "{ \"schema_version\": 1, \"table\": \"orders\", \"relations\": [\n"
+                   "  { \"name\": \"fk_orders_cust\", \"parent_table\": \"Cust\", \"child_table\": \"Orders\",\n"
+                   "    \"on\": [ { \"child\": \"CUST_ID\", \"parent\": \"ID\" } ], \"cardinality\": \"N:1\",\n"
+                   "    \"enforce\": \"SOFT\", \"cascade\": { \"delete\": \"CASCADE\", \"update\": \"NONE\" } },\n"
+                   "  { \"name\": \"fk_orders_item\", \"parent_table\": \"Items\", \"child_table\": \"Orders\",\n"
+                   "    \"on\": [ { \"child\": \"ITEM_ID\", \"parent\": \"ID\" } ] } ] }\n";
+        }
+
         // The writable database (XWP 1.2): CUST with a declared key, NOKEY without one.
         const fs::path dbrw = root / "dbrw";
         table(dbrw / "cust.dbf", {{"ID", 'N', 6, 0}, {"NAME", 'C', 12, 0}, {"BORN", 'D', 8, 0}, {"ACTIVE", 'L', 1, 0}, {"AMT", 'N', 8, 2}},
@@ -463,7 +501,49 @@ int main(int argc, char** argv) {
                 check(pk.ready && pk.rows.size() == 1 && pk.rows[0][3].text == "ID", "META primary keys: cust.ID (7.7a)");
                 auto cols = c.meta(2, "cust");
                 check(cols.ready && cols.cols.size() == 24 && cols.rows.size() == 5, "META columns: 24 JDBC columns, 5 fields");
-                check(c.welcome->minor == 3, "WELCOME negotiates 1.3 with a 1.3 client");
+                check(c.welcome->minor == 4, "WELCOME negotiates 1.4 with a 1.4 client");
+                {   // XWP 1.4 META kind 4: getIndexInfo order (NON_UNIQUE, TYPE, INDEX_NAME), X64_* after.
+                    auto ix = c.meta(xwp::Meta::Indexes, "cust");
+                    const bool shape = ix.ready && !ix.error && ix.cols.size() == 17 && ix.rows.size() == 3 &&
+                                       ix.cols[3].name == "NON_UNIQUE" && ix.cols[13].name == "X64_CONTAINER";
+                    check(shape, "META indexes (kind 4): 17 columns, 3 tags of cust" +
+                                     (ix.error ? " (" + ix.error->state + " " + ix.error->message + ")" : std::string()));
+                    if (shape) {
+                        const auto& r0 = ix.rows[0];
+                        check(r0[5].text == "ID" && r0[3].i == 0 && r0[8].text == "ID" && r0[6].i == 3 && r0[7].i == 1,
+                              "kind 4 row 1: the unique tag ID first, NON_UNIQUE false, column ID");
+                        check(ix.rows[1][5].text == "NAME" && ix.rows[1][3].i == 1 && ix.rows[1][8].text == "NAME",
+                              "kind 4 row 2: NAME, NON_UNIQUE true");
+                        check(ix.rows[2][5].text == "UPNAME" && ix.rows[2][8].tag == xwp::kTagNull,
+                              "kind 4 row 3: the expression tag UPNAME names no column");
+                        check(r0[13].text == "cust.cdx" && r0[14].text == "CDX" && r0[15].i == 12,
+                              "kind 4 X64 columns: container cust.cdx (relative), format CDX, key length 12");
+                    }
+                    auto none = c.meta(xwp::Meta::Indexes, "orders");
+                    check(none.ready && !none.error && none.rows.empty(), "META indexes for a table with no container: 0 rows");
+                }
+                {   // XWP 1.4 META kind 7: getImportedKeys order (PKTABLE_NAME, KEY_SEQ), X64_* after.
+                    auto fk = c.meta(xwp::Meta::ImportedKeys, "orders");
+                    const bool shape = fk.ready && !fk.error && fk.cols.size() == 19 && fk.rows.size() == 2 &&
+                                       fk.cols[2].name == "PKTABLE_NAME" && fk.cols[14].name == "X64_PKTABLE_DECLARED";
+                    check(shape, "META imported keys (kind 7): 19 columns, 2 relations of orders" +
+                                     (fk.error ? " (" + fk.error->state + " " + fk.error->message + ")" : std::string()));
+                    if (shape) {
+                        const auto& a = fk.rows[0];
+                        check(a[2].text == "cust" && a[3].text == "ID" && a[6].text == "orders" && a[7].text == "CUST_ID" &&
+                                  a[8].i == 1 && a[11].text == "fk_orders_cust",
+                              "kind 7 row 1: orders.CUST_ID -> cust.ID (logical name Cust resolved)");
+                        check(a[9].i == 3 && a[10].i == 0 && a[12].text == "PK_CUST" && a[13].i == 7,
+                              "kind 7 row 1 rules: update NO ACTION 3, delete CASCADE 0, PK_NAME PK_CUST, not deferrable 7");
+                        check(a[14].text == "Cust" && a[16].text == "N:1" && a[17].text == "SOFT" && a[18].text == "orders.ddl.json",
+                              "kind 7 row 1 X64 columns: declared Cust, N:1, SOFT, sidecar orders.ddl.json");
+                        const auto& b = fk.rows[1];
+                        check(b[2].text == "shop_items" && b[7].text == "ITEM_ID" && b[12].tag == xwp::kTagNull,
+                              "kind 7 row 2: orders.ITEM_ID -> shop_items.ID (Items resolved by suffix), no PK_NAME");
+                    }
+                    auto none = c.meta(xwp::Meta::ImportedKeys, "cust");
+                    check(none.ready && !none.error && none.rows.empty(), "META imported keys for a table with no sidecar: 0 rows");
+                }
 #ifdef X64BASE_SQLD_VERSION
                 {   // owner 2026-12-17: "we version it starting alpha"
                     const std::string want = dottalk::version::release_label_of(X64BASE_SQLD_VERSION, X64BASE_SQLD_MATURITY) +
@@ -575,6 +655,8 @@ int main(int argc, char** argv) {
                 check(c.auth("member.ai.sqldsmoke", tok_ok), "AUTH for the 1.0 client");
                 auto d = c.meta(xwp::Meta::Display, "cust");
                 check(d.ready && has_state(d.error, "0A000"), "META kind 6 from a 1.0 client -> 0A000, then READY");
+                auto k4 = c.meta(xwp::Meta::Indexes, "cust");
+                check(k4.ready && has_state(k4.error, "0A000"), "META kind 4 from a 1.0 client -> 0A000 (it needs XWP 1.4)");
                 c.bye();
             }
             {
@@ -592,6 +674,8 @@ int main(int argc, char** argv) {
                 check(c.auth("member.ai.sqldsmoke", tok_ok), "AUTH for the 1.1 client");
                 auto d = c.meta(xwp::Meta::Display, "cust");
                 check(d.ready && !d.error && d.cols.size() == 22, "META kind 6 still served to a 1.1 client");
+                auto k7 = c.meta(xwp::Meta::ImportedKeys, "cust");
+                check(k7.ready && has_state(k7.error, "0A000"), "META kind 7 from a 1.1 client -> 0A000 (it needs XWP 1.4)");
                 auto u = c.query("UPDATE cust SET NAME = 'X' WHERE ID = 1");
                 check(u.ready && has_state(u.error, "25006"), "UPDATE from a 1.1 client -> 25006");
                 xwp::Txn t; t.op = xwp::Txn::Commit;

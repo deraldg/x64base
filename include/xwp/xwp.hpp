@@ -37,7 +37,7 @@
 namespace xwp {
 
 inline constexpr std::uint16_t kMajor = 1;
-inline constexpr std::uint16_t kMinor = 3;   // 1.1 META kind 6 (display hints); 1.2 writes (J5); 1.3 generated keys
+inline constexpr std::uint16_t kMinor = 4;   // 1.1 META kind 6 (display hints); 1.2 writes (J5); 1.3 generated keys; 1.4 META kinds 4 + 7 (indexes, imported keys)
 inline constexpr std::uint32_t kMaxFrame = 16u * 1024u * 1024u;   // 3.2: 16 MiB, length included
 
 struct ProtocolError : std::runtime_error {
@@ -509,7 +509,7 @@ struct Close {
 
 struct Meta {
     static constexpr char type = 'M';
-    enum Kind : std::uint8_t { Tables = 1, Columns = 2, PrimaryKeys = 3, Indexes = 4, Types = 5, Display = 6 };
+    enum Kind : std::uint8_t { Tables = 1, Columns = 2, PrimaryKeys = 3, Indexes = 4, Types = 5, Display = 6, ImportedKeys = 7 };
     std::uint32_t stmt_id = 0;
     std::uint8_t kind = Tables;
     std::string table_pattern, column_pattern;

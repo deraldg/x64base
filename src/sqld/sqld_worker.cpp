@@ -22,6 +22,9 @@
 #include "identity/identity_admin.hpp"
 #include "identity/identity_bootstrap.hpp"
 #include "session/session.hpp"
+#include "cli/table_index_locate.hpp"   // XWP 1.4 META kind 4 (M5a)
+#include "xbase.hpp"
+#include "cli/ddl_sidecar_relations.hpp"   // XWP 1.4 META kind 7 (M5a)
 #include "cli/row_key_plan.hpp"   // XWP 1.3: the keys COMMIT minted (getGeneratedKeys)
 
 #include <algorithm>
@@ -30,6 +33,7 @@
 #include <cstdio>
 #include <ctime>
 #include <fstream>
+#include <map>
 #include <memory>
 #include <optional>
 #include <sstream>
@@ -275,6 +279,8 @@ private:
     bool on_query(const xwp::Query& q);
     bool on_fetch(const xwp::Fetch& f);
     bool on_meta(const xwp::Meta& m);
+    void meta_keys(int kind, const std::vector<std::string>& tables,
+                   std::vector<xwp::Column>& cols, std::vector<std::vector<xwp::Cell>>& rows);
     bool on_dml(const xwp::Query& q, const std::string& verb, const std::function<void(const std::string&)>& done_log);
     bool on_txn(const xwp::Txn& t);
     // Diagnostics of a DML statement or a transaction end: warnings as NOTICE, the first
@@ -872,6 +878,139 @@ bool Conversation::send_materialized(std::uint32_t stmt, const std::vector<xwp::
     return net::send_message(s_, c) && ready();
 }
 
+// XWP 1.4 META kinds 4 (indexes, JDBC getIndexInfo) and 7 (imported keys,
+// JDBC getImportedKeys), metadata viewer M5a (DQ-0095). Both answer from the
+// readers DESCRIBE DATABASE uses (cli::tableidx::table_index,
+// cli::ddlrel::read_table_relations), so a client over the server and
+// DESCRIBE DATABASE over the folder see the same indexes and relations.
+// The JDBC columns come first, in JDBC's order; X64_* columns follow.
+// Paths are said relative to the database folder, never absolute (a client
+// is not told where the server keeps its files).
+void Conversation::meta_keys(int kind, const std::vector<std::string>& tables,
+                             std::vector<xwp::Column>& cols, std::vector<std::vector<xwp::Cell>>& rows) {
+    namespace J = xwp::jdbc;
+    auto col = [](const char* name, std::int32_t t, const char* tn) {
+        xwp::Column c; c.name = name; c.x64_type = '?'; c.jdbc_type = t; c.type_name = tn; return c; };
+    auto s = [](const std::string& v) { return xwp::Cell::of_text(v); };
+    auto opt = [](const std::string& v) { return v.empty() ? xwp::Cell::null() : xwp::Cell::of_text(v); };
+    auto i = [](std::int64_t v) { return xwp::Cell::of_int(v); };
+    const auto null = xwp::Cell::null();
+    auto rel_path = [&](const fs::path& p) {
+        std::error_code ec;
+        const fs::path rel = fs::weakly_canonical(p, ec).lexically_relative(fs::weakly_canonical(db_path_, ec));
+        if (!rel.empty() && rel.generic_string().rfind("..", 0) != 0) return rel.generic_string();
+        return p.filename().string();
+    };
+    // The DBF behind each listed name, by the folder walk WORKSPACE OPEN uses.
+    std::map<std::string, fs::path> dbf_of;
+    for (const auto& p : cli::tableidx::list_dbfs(db_path_)) dbf_of[upper(p.stem().string())] = p;
+    const std::vector<fs::path> extra = {db_path_.parent_path() / "indexes", db_path_ / "indexes"};
+
+    if (kind == 4) {
+        cols = {col("TABLE_CAT", J::VARCHAR, "VARCHAR"), col("TABLE_SCHEM", J::VARCHAR, "VARCHAR"),
+                col("TABLE_NAME", J::VARCHAR, "VARCHAR"), col("NON_UNIQUE", J::BOOLEAN, "BOOLEAN"),
+                col("INDEX_QUALIFIER", J::VARCHAR, "VARCHAR"), col("INDEX_NAME", J::VARCHAR, "VARCHAR"),
+                col("TYPE", J::INTEGER, "INTEGER"), col("ORDINAL_POSITION", J::INTEGER, "INTEGER"),
+                col("COLUMN_NAME", J::VARCHAR, "VARCHAR"), col("ASC_OR_DESC", J::VARCHAR, "VARCHAR"),
+                col("CARDINALITY", J::BIGINT, "BIGINT"), col("PAGES", J::BIGINT, "BIGINT"),
+                col("FILTER_CONDITION", J::VARCHAR, "VARCHAR"),
+                col("X64_CONTAINER", J::VARCHAR, "VARCHAR"), col("X64_FORMAT", J::VARCHAR, "VARCHAR"),
+                col("X64_KEY_LEN", J::INTEGER, "INTEGER"), col("X64_ERROR", J::VARCHAR, "VARCHAR")};
+        for (const auto& t : tables) {
+            const auto d = dbf_of.find(upper(t));
+            if (d == dbf_of.end()) continue;
+            xbase::DbArea a;
+            try { a.open(d->second.string(), xbase::DbArea::OpenMode::ReadOnly); }
+            catch (...) { throw x64odbc::Error(x64odbc::Code::io, "Native table open failed"); }
+            const auto ix = cli::tableidx::table_index(a, d->second, extra);
+            try { a.close(); } catch (...) {}
+            if (!ix) continue;
+            // JDBC order: NON_UNIQUE, TYPE, INDEX_NAME, ORDINAL_POSITION.
+            auto tags = ix->tags;
+            std::stable_sort(tags.begin(), tags.end(), [](const auto& x, const auto& y) {
+                if (x.unique != y.unique) return x.unique;   // unique (NON_UNIQUE false) first
+                return x.name < y.name;
+            });
+            // An INX holds one key and has no tag directory; a tag directory that
+            // could not be read still says so on one row.
+            if (tags.empty() && !ix->error.empty())
+                rows.push_back({s(db_key_), null, s(t), null, null, null, i(3), null, null, null, null, null, null,
+                                s(rel_path(ix->container)), s(ix->format), null, s(ix->error)});
+            for (const auto& g : tags)
+                rows.push_back({s(db_key_), null, s(t), i(g.unique ? 0 : 1), null, s(g.name), i(3), i(1),
+                                opt(g.field), null, null, null, null,
+                                s(rel_path(ix->container)), s(ix->format),
+                                g.key_len ? i(g.key_len) : null, opt(ix->error)});
+        }
+        return;
+    }
+
+    // kind 7
+    cols = {col("PKTABLE_CAT", J::VARCHAR, "VARCHAR"), col("PKTABLE_SCHEM", J::VARCHAR, "VARCHAR"),
+            col("PKTABLE_NAME", J::VARCHAR, "VARCHAR"), col("PKCOLUMN_NAME", J::VARCHAR, "VARCHAR"),
+            col("FKTABLE_CAT", J::VARCHAR, "VARCHAR"), col("FKTABLE_SCHEM", J::VARCHAR, "VARCHAR"),
+            col("FKTABLE_NAME", J::VARCHAR, "VARCHAR"), col("FKCOLUMN_NAME", J::VARCHAR, "VARCHAR"),
+            col("KEY_SEQ", J::INTEGER, "INTEGER"), col("UPDATE_RULE", J::INTEGER, "INTEGER"),
+            col("DELETE_RULE", J::INTEGER, "INTEGER"), col("FK_NAME", J::VARCHAR, "VARCHAR"),
+            col("PK_NAME", J::VARCHAR, "VARCHAR"), col("DEFERRABILITY", J::INTEGER, "INTEGER"),
+            col("X64_PKTABLE_DECLARED", J::VARCHAR, "VARCHAR"), col("X64_FKTABLE_DECLARED", J::VARCHAR, "VARCHAR"),
+            col("X64_CARDINALITY", J::VARCHAR, "VARCHAR"), col("X64_ENFORCE", J::VARCHAR, "VARCHAR"),
+            col("X64_SIDECAR", J::VARCHAR, "VARCHAR")};
+    // java.sql.DatabaseMetaData importedKey* values; anything unnamed is NO ACTION.
+    auto rule = [](const std::string& r) -> std::int64_t {
+        const std::string u = upper(r);
+        if (u == "CASCADE") return 0;
+        if (u == "RESTRICT") return 1;
+        if (u == "SET NULL" || u == "SET_NULL" || u == "SETNULL") return 2;
+        if (u == "SET DEFAULT" || u == "SET_DEFAULT" || u == "SETDEFAULT") return 4;
+        return 3;
+    };
+    const auto all = session_->list_tables();
+    std::map<std::string, bool> has_pk;
+    auto pk_name = [&](const std::string& parent) -> xwp::Cell {
+        if (parent.empty()) return xwp::Cell::null();
+        auto it = has_pk.find(parent);
+        if (it == has_pk.end()) {
+            bool any = false;
+            for (const auto& f : session_->describe_table(parent)) if (f.primary) { any = true; break; }
+            it = has_pk.emplace(parent, any).first;
+        }
+        return it->second ? xwp::Cell::of_text("PK_" + upper(parent)) : xwp::Cell::null();
+    };
+    struct Out { std::string pk_table, fk_name; std::int64_t seq; std::vector<xwp::Cell> row; };
+    std::vector<Out> out;
+    for (const auto& t : tables) {
+        const auto d = dbf_of.find(upper(t));
+        if (d == dbf_of.end()) continue;
+        const auto rels = cli::ddlrel::read_table_relations(db_path_, d->second.parent_path(), d->second.stem().string());
+        if (!rels.error.empty()) throw x64odbc::Error(x64odbc::Code::io, rels.error);
+        for (const auto& r : rels.items) {
+            const std::string parent = cli::ddlrel::resolve_table_name(r.parent, all);
+            std::string child = cli::ddlrel::resolve_table_name(r.child, all);
+            if (child.empty()) child = t;   // a sidecar declares its own table's relations
+            if (upper(child) != upper(t)) continue;
+            std::int64_t seq = 0;
+            for (const auto& p : r.on) {
+                ++seq;
+                out.push_back({parent.empty() ? r.parent : parent, r.name, seq,
+                               {s(db_key_), null, s(parent.empty() ? r.parent : parent), s(p.parent),
+                                s(db_key_), null, s(t), s(p.child), i(seq), i(rule(r.on_update)), i(rule(r.on_delete)),
+                                opt(r.name), pk_name(parent), i(7),
+                                s(r.parent), s(r.child), opt(r.cardinality), opt(r.enforce),
+                                s(rel_path(rels.sidecar))}});
+            }
+        }
+    }
+    // JDBC order: PKTABLE_CAT, PKTABLE_SCHEM, PKTABLE_NAME, KEY_SEQ; one
+    // relation's columns stay together (FK_NAME breaks the tie).
+    std::stable_sort(out.begin(), out.end(), [](const Out& x, const Out& y) {
+        if (x.pk_table != y.pk_table) return x.pk_table < y.pk_table;
+        if (x.fk_name != y.fk_name) return x.fk_name < y.fk_name;
+        return x.seq < y.seq;
+    });
+    for (auto& o : out) rows.push_back(std::move(o.row));
+}
+
 bool Conversation::on_meta(const xwp::Meta& m) {
     namespace J = xwp::jdbc;
     st_ = Statement{};
@@ -948,9 +1087,13 @@ bool Conversation::on_meta(const xwp::Meta& m) {
                                     s(d.display_width_prov), s(d.align), s(d.align_prov), s(d.hidden ? "YES" : "NO"),
                                     s(d.hidden_prov), opt(d.help), s(d.help_prov), opt(d.domain)});
                 }
+        } else if ((kind == 4 || kind == 7) && minor_ >= 4) {   // XWP 1.4: indexes, imported keys (M5a, DQ-0095)
+            meta_keys(kind, tables, cols, rows);
         } else {
-            return send_error(m.stmt_id, "0A000", "META kind " + std::to_string(kind) + " is not served"
-                              + (kind == 6 ? " to a 1.0 client (it needs XWP 1.1)" : " yet (this server serves 1, 2, 3 and, from 1.1, 6)")) && ready();
+            std::string why = " yet (this server serves 1, 2, 3, from 1.1 6, and from 1.4 4 and 7)";
+            if (kind == 6) why = " to a 1.0 client (it needs XWP 1.1)";
+            else if (kind == 4 || kind == 7) why = " to a client below XWP 1.4";
+            return send_error(m.stmt_id, "0A000", "META kind " + std::to_string(kind) + " is not served" + why) && ready();
         }
     } catch (const x64odbc::Error& e) {
         return send_error(m.stmt_id, session_sqlstate(e.code), e.what()) && ready();

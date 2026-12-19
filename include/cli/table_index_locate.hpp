@@ -16,6 +16,8 @@
 //   which index container goes with it  find_index_*     (WORKSPACE OPEN's search)
 //   which tags does that container hold read_tag_dir     (read-only)
 //   which field is a tag named for      field_for_tag    (descriptor tokens too)
+//   all of the above for one open table table_index      (DESCRIBE DATABASE,
+//                                                         x64base_sqld META 4)
 //
 // The search rules are WORKSPACE OPEN's, moved here from cmd_workspace.cpp
 // unchanged: beside the DBF, then the INDEXES slot, then the flavor slot as
@@ -78,5 +80,26 @@ bool read_tag_dir(const std::filesystem::path& container, std::vector<TagEntry>&
 // SHIPMENT_I, a colliding Warehouse_Name -> WAREHOUS~1). 0-based field
 // index, or -1 for an expression tag or a renamed field.
 int field_for_tag(const xbase::DbArea& A, const std::string& tag);
+
+// One open table's index container and its tags, each matched to its field
+// (metadata viewer M5a, DQ-0095): the container find_index_for_open_area
+// finds (Auto, no fallback, `extra_dirs` right after the DBF's own folder),
+// the tags read_tag_dir reads, the field field_for_tag names. DESCRIBE
+// DATABASE and x64base_sqld's META kind 4 both answer from this, so the two
+// cannot disagree. Read-only, as read_tag_dir is.
+struct TableIndexTag {
+    std::string   name;        // upper case, as the directory stores it
+    std::string   field;       // logical field name; empty = expression tag or renamed field
+    bool          unique = false;
+    std::uint32_t key_len = 0; // 0 after BUILDLMDB (keys live in the env)
+};
+struct TableIndex {
+    std::filesystem::path      container;
+    std::string                format;   // CDX, CNX or INX (an INX has no tag directory)
+    std::vector<TableIndexTag> tags;
+    std::string                error;    // set when the tag directory could not be read
+};
+std::optional<TableIndex> table_index(const xbase::DbArea& A, const std::filesystem::path& dbfPath,
+                                      const std::vector<std::filesystem::path>& extra_dirs = {});
 
 } // namespace cli::tableidx
