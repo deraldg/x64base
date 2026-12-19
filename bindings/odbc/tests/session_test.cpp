@@ -71,7 +71,7 @@ int main() {
             {{"ID", 'N', 18, 0}}, xbase::dbf_create::Flavor::X64, error), error.c_str());
         { xbase::DbArea blank; blank.open((root / "a/blank.dbf").string());
           require(blank.appendBlank(), "blank fixture append failed"); blank.close(); }
-        const auto before_a = bytes(root / "a/rows.dbf");
+        auto before_a = bytes(root / "a/rows.dbf");
         const auto before_b = bytes(root / "b/rows.dbf");
         {
             const auto path = root / "a/rows.dbf";
@@ -145,6 +145,11 @@ int main() {
             require(reopened.supports(xbase::AreaCapability::WriteRows) &&
                 reopened.supports(xbase::AreaCapability::DeleteRows), "Writable reopen lost mutation capabilities");
         }
+        // The writable-reopen control above really writes (the same value back),
+        // and since DQ-0125 a write session moves the x64 header write
+        // generation (file byte 72). Take the reference bytes again here, so
+        // the check below is only about the read sessions that follow.
+        before_a = bytes(root / "a/rows.dbf");
         {
             Session a(root / "a"), b(root / "b");
             auto ca = a.open_table("rows"), cb = b.open_table("rows");
