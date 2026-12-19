@@ -1,0 +1,27 @@
+---
+title: "Cybersecurity"
+description: "STEM need: hands-on practice with identity, least privilege, secrets handling and network limits. What x64base already has, and the gap."
+---
+
+{/* Derived from labtalk/stem/LABTALK_STEM_NEEDS_V1.md by tools/fullstack_docs/derive_stem_pages.py. Do not edit; edit the source and re-run. */}
+
+**The need.** Security is easiest to learn on a system you can inspect: who is
+allowed to do what, where secrets live, and what a program may reach on the
+network.
+
+**What we have.**
+
+- Users, roles and an owner gate on sensitive commands, with a no-echo password
+  prompt ([identity and security](/docs/engine/identity-security)).
+- Tokens and passwords kept out of the source tree, stored per user.
+- Network egress controls (NET EGRESS) that can isolate the BBS and AI lanes,
+  and LMS connectors that are read-only first and refuse to run when the
+  network switches are off.
+
+**Gap.** There is no threat-model lesson yet, and the planned hosted lab for
+outside users still needs a security review before it can exist.
+
+---
+
+This page is one field of [STEM: Where x64base Could Fill a Need](/docs/labtalk/stem),
+which explains the question, the definition we use, and the credits.
