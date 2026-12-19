@@ -15,7 +15,7 @@ repository root, `python tools/fullstack_docs/command_catalog_sync.py fn-emit
 --source-root . --out <this-file>` rewrites it, and the same tool's `fn-check
 --source-root . --catalog <this-file>` reports drift without writing.
 
-Source extraction snapshot: `80` core documented expression functions,
+Source extraction snapshot: `85` core documented expression functions,
 plus `2` self-registering student function examples (listed below).
 
 ## Source-Derived Functions
@@ -47,6 +47,11 @@ plus `2` self-registering student function examples (listed below).
 | `CHR` |  | String | 1 | Return the single-character string for a numeric character code. |
 | `CHRTRAN` |  | String | 3 | Replace characters in a string by position-mapped translation. |
 | `EMPTY` |  | Logical | 1 | Return whether a value is empty according to expression-engine rules. |
+| `LENGTH` |  | Numeric | 1 | Return the length of a value in bytes (the SQL name; same as LEN). |
+| `OCTET_LENGTH` |  | Numeric | 1 | Return the length of a value in bytes (SQL OCTET_LENGTH; same as LEN). |
+| `SHA256` |  | Conversion | 1 | Return the SHA-256 of a value's bytes as 64 lowercase hex digits. |
+| `FILETOBLOB` |  | Construction | 1 | Return a file's bytes, exactly, as a BLOB value. |
+| `BLOBTOFILE` |  | Construction | 2-3 | Write a value's bytes to a file, exactly, and return the byte count. |
 | `FILE` |  | Logical | 1 | Return whether a file or directory exists at the given path. |
 | `RAT` |  | Search | 2 | Return the 1-based position of the last occurrence of a substring. |
 | `REPLICATE` |  | Construction | 2 | Repeat a string value a specified number of times. |

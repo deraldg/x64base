@@ -16,7 +16,7 @@ Diagram attachment: `DIAG-CMDAUTH-004`
 Canonical source:
 `docs/manuals/assets/diagrams/command_reference_harvest_v1.svg`
 
-Source extraction snapshot: `249` registered command keys and `249` parsed usage contract blocks.
+Source extraction snapshot: `255` registered command keys and `255` parsed usage contract blocks.
 
 ## Source-Derived Commands
 
@@ -24,10 +24,11 @@ Source extraction snapshot: `249` registered command keys and `249` parsed usage
 | --- | --- | --- | --- | --- |
 | `!` | shell | supported | Launch the host operating-system shell or execute a host shell command. (alias of BANG) | `src\cli\cmd_bang.cpp` |
 | `ABOUT` | report | supported | Print DotTalk++ project identity, lineage, author, runtime environment, and current session summary. | `src\cli\cmd_about.cpp` |
+| `AGENT` | diagnostics | experimental | Call an agent object by name: a named, catalogued job that acts with your own permissions and reports what it did. AGENT LIST shows them; DESCRIBE AGENT &lt;name&gt; describes one. | `src\cli\cmd_agent.cpp` |
 | `AGGS` | aggregate | supported | AGGS is the aggregate family/owner for the direct aggregate verbs SUM, AVG, MIN, and MAX. | `src\cli\cmd_aggs.cpp` |
 | `APPEND` | data | supported | Append one or more blank records to the current table, using smart append paths that maintain keys and active indexes, or raw append paths when requested. | `src\cli\cmd_append.cpp` |
 | `APPEND_BLANK` | data | supported | Append one blank record using the shared append support path so APPEND and APPEND BLANK behavior stay aligned. | `src\cli\cmd_append_blank.cpp` |
-| `APPGUI` | gui | supported | Launch the windowed Workbench GUI -- `dottalk_wb`, built with wxWidgets -- as a separate process, or report by name why it cannot be launched. | `src\cli\app_gui.cpp` |
+| `APPGUI` | gui | experimental | Launch the windowed Workbench GUI -- `dottalk_wb`, built with wxWidgets -- as a separate process, or report by name why it cannot be launched. | `src\cli\app_gui.cpp` |
 | `ARCTICTALK` | turbo-vision-ui | supported-conditional | Launch the ArcticTalk Turbo Vision shell when TV support is available. | `src\tv\cmd_foxtalk.cpp` |
 | `AREA` | workspace | supported | Report the current work-area slot and current area file/session state. | `src\cli\cmd_area.cpp` |
 | `AREA51` | diagnostics | developer | Report the current work-area slot and its cursor/order state WITHOUT invoking the full AREA command and WITHOUT triggering relation refresh. | `src\cli\cmd_area51.cpp` |
@@ -49,6 +50,7 @@ Source extraction snapshot: `249` registered command keys and `249` parsed usage
 | `BROWSETUI` | ui | supported | Enter the full-screen Turbo/console browse UI with create, read, update, delete, append, navigation, and staged edit support. | `src\cli\cmd_browsetui.cpp` |
 | `BROWSETV` | turbo-vision-developer-ui | developer | Open the Turbo Vision grid browser for the current table. | `src\tv\cmd_recordview.cpp` |
 | `BUILD` | diagnostics | supported | Report the compiled engine capacity "build vectors" (AIF-044) -- the selected maximums this binary was configured with, plus a fingerprint. | `src\cli\cmd_buildvectors.cpp` |
+| `BUILDCOL` | index | supported | Build (or rebuild) the column copy &lt;table&gt;.xcol of the current x64 table. | `src\cli\cmd_xcol.cpp` |
 | `BUILDLMDB` | index | supported | Build or rebuild the LMDB backing store for a CDX container using one LMDB environment per table container and named databases for tags. | `src\cli\cmd_buildlmdb.cpp` |
 | `BUILDVECTORS` | diagnostics | supported | Report the compiled engine capacity "build vectors" (AIF-044) -- the selected maximums this binary was configured with, plus a fingerprint. | `src\cli\cmd_buildvectors.cpp` |
 | `CALC` | expression | supported | Evaluate an xexpr scalar expression and print the result. When the input is an assignment to a real field in the current area, CALC delegates to CALCWRITE for mutation semantics. | `src\cli\cmd_calc.cpp` |
@@ -84,11 +86,13 @@ Source extraction snapshot: `249` registered command keys and `249` parsed usage
 | `DEFFN` | diagnostics | experimental | Define an ephemeral, session-only expression function at runtime, without a rebuild or source edit. The function resolves inside ? / CALC / WHERE via the fn_custom seam. Part of the RUNTIME_DEF_FAMILY lane (sibling to DEFCMD). | `src\cli\cmd_deffn.cpp` |
 | `DELETE` | data | supported | Mark the current record or selected records deleted, honoring filters and applying index delete snapshots in direct-write mode. | `src\cli\cmd_delete.cpp` |
 | `DESCEND` | index | supported | Set the active order/tag direction to descending for the current work area. | `src\cli\cmd_descend.cpp` |
+| `DESCRIBE` | diagnostics | experimental | Report what an open table says about itself, for any user interface to render from: each field's facts (name, type, length, decimals, nullable, primary) and its display hints (width in character cells, alignment, caption), every hint tagged with where it came from. | `src\cli\cmd_describe.cpp` |
 | `DIR` | filesystem | supported | List a directory or show a single file entry through DotTalk++ path resolution. | `src\cli\cmd_dir.cpp` |
 | `DISPLAY` | record | supported | Display the current record or display a requested record by record number. | `src\cli\cmd_display.cpp` |
 | `DOTHELP` | help | supported | Show project-native DotTalk++ reference entries from the dotref catalog. | `src\cli\cmd_dothelp.cpp` |
 | `DOTSCRIPT` | script | supported | Run a DotTalk++ script file, resolving bare names through SCRIPTS, supporting @file notation, TRACE mode, and one-level subscript nesting. | `src\cli\cmd_dotscript.cpp` |
 | `DRAWIO` | integration | supported | Launch diagrams.net, or list/open draw.io files from configured diagram paths. | `src\cli\cmd_drawio.cpp` |
+| `DROPCOL` | index | supported | Remove the column copy &lt;table&gt;.xcol of the current table. | `src\cli\cmd_xcol.cpp` |
 | `DUMP` | report | supported | Dump every record from the current work area in legacy pipe-delimited form. | `src\cli\cmd_dump.cpp` |
 | `ECHO` | output | supported | Print or comment-echo text through the output router depending on SET ECHO state. | `src\cli\cmd_echo.cpp` |
 | `EDIT` | utility-editor | supported | Launch the configured external editor for a file path. | `src\edu\edu_edit.cpp` |
@@ -131,7 +135,7 @@ Source extraction snapshot: `249` registered command keys and `249` parsed usage
 | `GOTO` | navigation | supported | Move the current work-area cursor to an absolute record number, first record, or last record through the shared navigation layer. | `src\cli\cmd_goto.cpp` |
 | `GPS` | report | supported | Report current work-area position, including area slot, table label, physical record number, computed logical row, and the workspace that OWNS the area beside the session's CURRENT workspace. | `src\cli\cmd_gps.cpp` |
 | `GROUPCOMMIT` | data | supported | Commit every buffered area as ONE atomic decision, so a crash leaves either ALL members applied or NONE. COMMIT ALL's atomic twin. | `src\cli\cmd_commit.cpp` |
-| `GUI` | gui | supported | Launch the windowed Workbench GUI -- `dottalk_wb`, built with wxWidgets -- as a separate process, or report by name why it cannot be launched. | `src\cli\app_gui.cpp` |
+| `GUI` | gui | experimental | Launch the windowed Workbench GUI -- `dottalk_wb`, built with wxWidgets -- as a separate process, or report by name why it cannot be launched. | `src\cli\app_gui.cpp` |
 | `HANUKKAH` | education-demo | supported | Print the retro colored ASCII Hanukkah menorah demo. | `src\edu\edu_hanukkah.cpp` |
 | `HELP` | help | supported | Route user help requests across DotTalk command, function, FoxPro, PowerShell, SQL, beta, predicate, and educational help surfaces. | `src\cli\cmd_help.cpp` |
 | `HIER` | dev-hierarchy | dev-tool | Developer hierarchy service command for creating, moving, validating, and listing nested hierarchy nodes in the current DbArea. | `src\dewey\cmd_hier.cpp` |
@@ -169,6 +173,7 @@ Source extraction snapshot: `249` registered command keys and `249` parsed usage
 | `NET` | diagnostics | supported | NET EGRESS (M2): read and toggle the WSL/AFB egress isolation as a permissioned, audited capability. OPEN/CLOSE require RBAC permission host.network.egress (Critical, requires_approval) AND DOTTALK_ALLOW_HOST_COMMANDS. Owner (role.maintainer) is exempt; AI members are denied. Windows/mirrored-mode only. | `src\cli\cmd_net.cpp` |
 | `NEXT` | navigation | supported | Move the current work-area cursor to the next visible/logical record. | `src\cli\cmd_next.cpp` |
 | `NORMALIZE` | education-normalization | supported | Demonstrate field-value normalization rules for C/N/D/L field types. | `src\edu\edu_normalize.cpp` |
+| `ODBC` | sql | experimental | Read other databases through ODBC: SQL Server, Access, Excel, SQLite, any DSN, or the x64base ODBC driver itself. The reverse of the x64base ODBC driver. The source is only ever read. Step C0: list drivers and DSNs, connect, look at tables and columns, and run a SELECT. Step C1: write a source table's shape as a schema_json_v1 file (ODBC SCHEMA) and land its rows as an x64 table (ODBC IMPORT) through DDL CREATE ... SEED ODBC and IMPORTSQL FILE ... FORMAT ODBC. | `src\cli\cmd_odbc.cpp` |
 | `PACK` | destructive-table-structure | supported | Physically remove deleted records by rewriting the current DBF; x64 memo tables rebuild both DBF and DTX sidecar with remapped memo ids. | `src\cli\cmd_pack.cpp` |
 | `PRIOR` | navigation | supported | Move to the previous visible record in the current logical view. | `src\cli\cmd_prior.cpp` |
 | `PRN` | output | supported | Report or configure the PRN output destination used by the output router. | `src\cli\cmd_prn.cpp` |
@@ -250,7 +255,7 @@ Source extraction snapshot: `249` registered command keys and `249` parsed usage
 | `UNDEFCMD` | diagnostics | experimental | Remove a scratch command previously defined with DEFCMD. | `src\cli\cmd_defcmd.cpp` |
 | `UNDEFFN` | diagnostics | experimental | Remove a session custom function previously defined with DEFFN. | `src\cli\cmd_deffn.cpp` |
 | `UNDELETE` | table-mutation | supported | Clear deleted flags on the current record or selected deleted records. | `src\cli\cmd_recall.cpp` |
-| `UNLOCK` | locking | supported | Release the current record lock, a specified record lock, or the table lock. | `src\cli\cmd_unlock.cpp` |
+| `UNLOCK` | locking | supported | Release every lock this session holds in the work area (VFP UNLOCK), one record lock, or the table lock. | `src\cli\cmd_unlock.cpp` |
 | `UNTIL` | script | supported | Buffer and execute an UNTIL...ENDUNTIL loop from the current record until a boolean expression becomes true. | `src\cli\cmd_until.cpp` |
 | `UNTIL_BUFFER` | control-buffer-internal | developer | Internal shell target that captures one UNTIL body line. | `src\cli\cmd_until.cpp` |
 | `UPDATE` | sql | supported | Update records in the current DBF work area using SQL-like SET/WHERE syntax. | `src\cli\cmd_sql_update.cpp` |
@@ -266,6 +271,7 @@ Source extraction snapshot: `249` registered command keys and `249` parsed usage
 | `WHERECACHE` | diagnostics | supported | Inspect or tune the shared WHERE expression evaluation cache. | `src\cli\cmd_wherecache.cpp` |
 | `WHILE` | script | supported | Buffer and execute a WHILE...ENDWHILE loop from the current record while a boolean expression remains true. | `src\cli\cmd_while.cpp` |
 | `WHILE_BUFFER` | control-buffer-internal | developer | Internal shell target that captures one WHILE body line. | `src\cli\cmd_while.cpp` |
+| `WORKBENCH` | gui | candidate | Launch the house GUI -- the ArcticTalk Workbench (arctictalk_workbench) -- as a separate process on this session's DATA root, after checking it was built from the same commit as this CLI; or report by name why not. | `src\cli\cmd_workbench.cpp` |
 | `WORKDESK` | diagnostics | experimental | Report the desk -- every open workspace in this session with its areas, identity, lineage and roots. | `src\cli\cmd_workdesk.cpp` |
 | `WORKSPACE` | workspace | supported | Report and manage live work-area/session layout, and the path environment each workspace carries (R131). | `src\cli\cmd_workspace.cpp` |
 | `WSREPORT` | diagnostics | supported | Print a session status report: open workspaces and their areas, the order/LMDB summary, table-buffer state, and per-area index detail. | `src\cli\cmd_wsreport.cpp` |
