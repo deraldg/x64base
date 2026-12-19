@@ -202,6 +202,29 @@ void remeasure_tree(wxWindow* w) {
         if (!c->IsTopLevel()) remeasure_tree(c);
 }
 
+#ifdef _WIN32
+// Scaling-aware on Windows (owner 2026-12-19, house_dpi_aware.manifest): the
+// fonts follow the display's DPI by themselves, but sizes the code gave in
+// plain pixels (list column widths, minimum sizes) were written for 96 DPI.
+// Scale them once, before anything is measured, so a 150% display does not
+// get columns two thirds as wide as their letters.
+void scale_for_dpi(wxWindow* w, double f) {
+    const wxSize mn = w->GetMinSize();
+    if (mn.x > 0 || mn.y > 0)
+        w->SetMinSize(wxSize(mn.x > 0 ? static_cast<int>(std::lround(mn.x * f)) : mn.x,
+                             mn.y > 0 ? static_cast<int>(std::lround(mn.y * f)) : mn.y));
+    if (auto* list = dynamic_cast<wxListCtrl*>(w)) {
+        for (int c = 0; c < list->GetColumnCount(); ++c) {
+            const int cw = list->GetColumnWidth(c);
+            if (cw > 0) list->SetColumnWidth(c, static_cast<int>(std::lround(cw * f)));
+        }
+        return;
+    }
+    for (wxWindow* c : w->GetChildren())
+        if (!c->IsTopLevel()) scale_for_dpi(c, f);
+}
+#endif
+
 void capture_tree(wxWindow* w) {
     base_of(w);
     if (dynamic_cast<wxListCtrl*>(w)) return;
@@ -267,6 +290,13 @@ void fit_list(wxListBox* list) {
 
 void install(wxFrame* frame) {
     if (!frame) return;
+#ifdef _WIN32
+    if (const double f = frame->GetDPIScaleFactor(); f > 1.01) {
+        scale_for_dpi(frame, f);
+        const wxSize sz = frame->GetSize();   // the authored size is in 96-DPI pixels too
+        frame->SetSize(wxSize(static_cast<int>(std::lround(sz.x * f)), static_cast<int>(std::lround(sz.y * f))));
+    }
+#endif
     g_reference = base_of(frame).font.GetPointSize();
     g_now = from(read_object());
     apply_all(frame, g_now);   // also at the system size: entry hints get their room
