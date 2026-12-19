@@ -413,6 +413,12 @@ Plan: Claude Doc "Index-only answers" (2026-12-19 PT). Owner chose
   BUILDCOL 0.34-0.40 s. On a narrow table writing the whole 54 MB file
   dominates; MERGECOL reads the copy instead of every row, which matters
   more for wide rows.
+- Check-C3C PASSED on Grimwood 2026-12-19 PT: all specs, test_xcol_cli
+  14/14, 1M after a 100-row UPDATE MERGECOL VERIFY encoded 1 of 123 blocks
+  and kept 122, the merged 53.4 MB file equals a fresh BUILDCOL outside the
+  build time and header hash, MERGECOL 0.52 s vs BUILDCOL 0.82 s (command's
+  own time); curated 39/39; ODBC 255/263 both flavors. DQ-0153 done; C3
+  (C3a delta, C3b reads, C3c MERGECOL) complete.
 
 ## Next
 
