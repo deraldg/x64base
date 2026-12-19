@@ -85,7 +85,7 @@ struct FakeCursor : uidef::data::Cursor {
                         : r == 8 ? RowState::Deleted : RowState::Current);
         return out;
     }
-    std::uint64_t current_record() override { return slot_ == 3 ? 7 : 0; }
+    std::uint64_t current_record() override { return slot_ == 3 ? 5 : 0; }
 };
 
 struct FakeProvider : uidef::data::Provider {
@@ -212,11 +212,13 @@ int main(int argc, char** argv) {
               uidef::grid::skip_of(log_grid) == 4, "page_to(4): records 5..8");
         check(log_grid->GetItemText(1, 1) == "Buffered" && log_grid->GetItemText(2, 1) == "Delete pending" &&
               log_grid->GetItemText(3, 1) == "Deleted" && log_grid->GetItemText(0, 1) == "Current",
-              "State column: Current, Buffered, Delete pending, Deleted");
-        check(log_grid->GetNextItem(-1, wxLIST_NEXT_ALL, wxLIST_STATE_SELECTED) == 2,
-              "keep_current selects record 7 on its page");
+              "State column: Current (the current record 5), Buffered, Delete pending, Deleted");
+        check(log_grid->GetNextItem(-1, wxLIST_NEXT_ALL, wxLIST_STATE_SELECTED) == 0,
+              "keep_current selects record 5 on its page");
         check(uidef::grid::page_to(log_grid, 8) == 2 && log_grid->GetItemText(1, 0) == "10",
               "last page: records 9..10");
+        check(log_grid->GetItemText(0, 1).empty() && log_grid->GetItemText(1, 1).empty(),
+              "a plain row that is not the current record has a blank State");
         uidef::grid::Options plain;
         uidef::grid::set_options(log_grid, plain);
         check(log_grid->GetColumnCount() == 1 && heading(log_grid, 0) == "N" &&

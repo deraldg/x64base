@@ -101,8 +101,9 @@ void edit_wire(wxListCtrl* grid, Cursor& cursor, int slot, int rows,
 // Per-grid view options (DQ-0134, Workbench shared grids phase 2). All off by
 // default, so a generated grid looks as it always did.
 // - record_column: a leading "Record" column with the record number.
-// - state_column: a leading "State" column: Current, Deleted, Delete pending
-//   (a staged delete) or Buffered (a staged edit), from Cursor::states().
+// - state_column: a leading "State" column: Deleted, Delete pending (a staged
+//   delete) or Buffered (a staged edit), from Cursor::states(); "Current" on
+//   the table's current record's row; blank otherwise.
 // - keep_current: after every fill, select the row of the table's current
 //   record (Cursor::current_record(), read before the page is read).
 struct Options {

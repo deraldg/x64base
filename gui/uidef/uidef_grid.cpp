@@ -381,7 +381,8 @@ void fill(wxListCtrl* grid, Cursor& s, std::size_t max_rows, Provider& data) {
     g_pending.erase(grid);
     // keep_current: the record the table is on BEFORE the page is read (a
     // read walks the table).
-    const std::uint64_t keep = view.opts.keep_current ? s.current_record() : 0;
+    const std::uint64_t at = (view.opts.keep_current || view.opts.state_column) ? s.current_record() : 0;
+    const std::uint64_t keep = view.opts.keep_current ? at : 0;
     const int lead = (view.opts.record_column ? 1 : 0) + (view.opts.state_column ? 1 : 0);
     const int rec_col = view.opts.record_column ? 0 : -1;
     const int state_col = view.opts.state_column ? (view.opts.record_column ? 1 : 0) : -1;
@@ -469,9 +470,12 @@ void fill(wxListCtrl* grid, Cursor& s, std::size_t max_rows, Provider& data) {
             reconciled = true;
         }
         const std::uint64_t rn = recno_of(t);
+        // A plain row is blank; "Current" is the record pointer's row, as in
+        // xBase and the Workbench's own grid (DQ-0135).
         auto state_of = [&]() {
             Cursor::RowState st = ri < states.size() ? states[ri] : Cursor::RowState::Current;
             if (st == Cursor::RowState::Current && deleted_of(t)) st = Cursor::RowState::Deleted;
+            if (st == Cursor::RowState::Current) return wxString(rn && rn == at ? "Current" : "");
             return wxString(state_text(st));
         };
         const wxString first = rec_col == 0 ? (rn ? wxString::Format("%llu", static_cast<unsigned long long>(rn)) : wxString())
