@@ -240,6 +240,17 @@ def build_graph(catalog: dict, layouts: dict[str, list[dict]], run_id: str,
                 for col in ([on] if isinstance(on, str) else list(on or [])):
                     if str(col).upper() in fobj:
                         g.edge(io, fobj[str(col).upper()], "TAG_ON_FIELD", evid)
+            # M4 (DQ-0094): every declared relation with its column pairs,
+            # including one whose table is not in the family (no edge can
+            # point at it), so the anomalies report can name it.
+            declared = []
+            for r in t.get("relations") or []:
+                parent = str(r.get("parent", "")).upper()
+                child = str(r.get("child", "") or tname).upper()
+                declared.append({"parent": parent, "child": child, "on": r.get("on") or [],
+                                 "missing": [n for n in (parent, child) if n not in names]})
+            if declared:
+                g.attr(to, "relations_on", json.dumps(declared, sort_keys=True), evid, memo=True)
             for r in t.get("relations") or []:
                 parent = str(r.get("parent", "")).upper()
                 child = str(r.get("child", "") or tname).upper()

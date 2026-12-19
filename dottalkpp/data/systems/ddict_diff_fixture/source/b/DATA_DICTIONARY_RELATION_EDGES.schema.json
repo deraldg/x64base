@@ -1,0 +1,36 @@
+{
+ "version": "1.0",
+ "name": "DATA_DICTIONARY_RELATION_EDGES",
+ "table": "DATA_DICTIONARY_RELATION_EDGES",
+ "encoding": "UTF-8",
+ "date_policy": "ISO",
+ "null_policy": "EMPTY_AS_EMPTY",
+ "logical_policy": "TF",
+ "fields": [
+  {
+   "name": "RELATION_EDGE_ID",
+   "type": "C",
+   "length": 32
+  },
+  {
+   "name": "RELATION_FROM_OBJECT_ID",
+   "type": "C",
+   "length": 32
+  },
+  {
+   "name": "RELATION_TO_OBJECT_ID",
+   "type": "C",
+   "length": 32
+  },
+  {
+   "name": "RELATION_EDGE_TYPE",
+   "type": "C",
+   "length": 64
+  },
+  {
+   "name": "EVIDENCE_RECORD_ID",
+   "type": "C",
+   "length": 64
+  }
+ ]
+}

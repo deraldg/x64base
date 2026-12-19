@@ -7078,10 +7078,15 @@ const std::vector<MessageDef>& all_messages()
             "  DDICT REL <object-id-or-name> [IN|OUT|BOTH]\n"
             "  DDICT EVIDENCE <object-id-or-name>\n"
             "  DDICT FROM <folder> <any of the above>\n"
+            "  DDICT DIFF <folderA> <folderB> [FAMILY <id>] [AS JSON]\n"
+            "  DDICT [FROM <folder>] DIFF FAMILY <a> <b> [AS JSON]\n"
+            "  DDICT [FROM <folder>] ANOMALIES [FAMILY <id>] [AS JSON]\n"
             "Notes:\n"
             "  DDICT is read-only over the active Data Dictionary catalog.\n"
             "  FROM reads another folder instead, e.g. a harvest snapshot\n"
-            "  (datadict/harvest/<date>); a relative folder is under the DATA root."
+            "  (datadict/harvest/<date>); a relative folder is under the DATA root.\n"
+            "  DIFF and ANOMALIES read harvest snapshots; without FROM they use the\n"
+            "  newest one. Anomalies are review items, not failures."
         },
         {
             MessageId::DDictStatusTitle,
@@ -12294,10 +12299,15 @@ const std::vector<MessageTextDef>& all_message_texts()
             "  DDICT REL <object-id-or-name> [IN|OUT|BOTH]\n"
             "  DDICT EVIDENCE <object-id-or-name>\n"
             "  DDICT FROM <folder> <any of the above>\n"
+            "  DDICT DIFF <folderA> <folderB> [FAMILY <id>] [AS JSON]\n"
+            "  DDICT [FROM <folder>] DIFF FAMILY <a> <b> [AS JSON]\n"
+            "  DDICT [FROM <folder>] ANOMALIES [FAMILY <id>] [AS JSON]\n"
             "Notes:\n"
             "  DDICT is read-only over the active Data Dictionary catalog.\n"
             "  FROM reads another folder instead, e.g. a harvest snapshot\n"
-            "  (datadict/harvest/<date>); a relative folder is under the DATA root." },
+            "  (datadict/harvest/<date>); a relative folder is under the DATA root.\n"
+            "  DIFF and ANOMALIES read harvest snapshots; without FROM they use the\n"
+            "  newest one. Anomalies are review items, not failures." },
         { MessageId::DDictStatusTitle, "en-US", "DDICT STATUS" },
         { MessageId::DDictActiveCatalogLine, "en-US", "  Active catalog: {path}" },
         { MessageId::DDictReadModeLine, "en-US", "  Read mode     : READ-ONLY" },

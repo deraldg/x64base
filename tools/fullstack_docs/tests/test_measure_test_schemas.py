@@ -75,6 +75,9 @@ class Detail(unittest.TestCase):
             self.assertEqual(got["c"]["rows"], 1)
             self.assertEqual(got["c"]["relations"][0]["parent"], "p")
             self.assertTrue(any(i["unique"] for i in got["p"]["indexes"]))
+            # M4: the authority's primary key, so a diff against the x64 copy can say it was lost.
+            self.assertEqual(got["p"]["primary_key"], ["id"])
+            self.assertNotIn("primary_key", got["c"])
 
 
 class Catalogs(unittest.TestCase):
