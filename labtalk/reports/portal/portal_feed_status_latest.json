@@ -1,34 +1,36 @@
 {
   "schema": "dottalk.portal.status.v1",
-  "generated_at_utc": "2026-10-10T03:20:58.298124+00:00",
+  "generated_at_utc": "2026-12-19T10:21:22Z",
   "mode": "development_advisory",
   "current_documentation_push": {
-    "run_id": "DDICT-INTEGRATION-20261009",
+    "run_id": "DOCFLUSH-20261013-001",
     "lane": "full_stack_documentation",
     "canonical_process": "development_closeout",
-    "state": "integration_candidate_review",
+    "legacy_label": "Phase 8 repair (M4 apply, M5 remeasure)",
+    "state": "development_inputs_green_publication_entry_failed",
     "publication_state": "not_entered",
-    "scope": "DDICT integration only; not a full HELP/META refresh or a reconciliation of every historical publication run",
-    "authority_path": "docs/maintenance/reviews/DDICT_INTEGRATION_2026-10-09/CLOSEOUT.md",
-    "next_process": "catalog_data_review",
-    "next_entry_state": "review",
-    "first_open_entry": "DDICT_DATA_REVIEW",
-    "first_open_entry_summary": "Native feed and candidate consumers implemented. Existing catalog memo and relation findings remain; no live metadata import or publication."
+    "authority_path": "docs/maintenance/lanes/full_stack_documentation/runs/DOCFLUSH-20261013-001/gate4_apply_authorization.json",
+    "run_record": "labtalk/registries/runs.d/CODEX-20261015-PHASE8-M4-APPLY-M5-REMEASURE-001.yaml",
+    "manual_candidate_run": "MANRUN-20261015T022545Z-48908677",
+    "next_process": "publication_ascent",
+    "next_entry_state": "blocked",
+    "first_open_entry": "E8",
+    "first_open_entry_summary": "Repointed 2026-12-19 (owner card: Yes, add it to PR 528) from DOCFLUSH-20260825-001, which never had a gate4_apply_authorization.json, to the run the site's documentation-progress-v1.json was derived from. The tracked run record says M4 applied the canonical HELP/META harvest and M5 found development inputs green with the website progress authority six fields stale; no publication record (gate8) exists for this run. Later full-stack driver runs (run 4, recipe book v7, 2026-12-19) applied no manual and so are not a current-run candidate."
   },
   "summary": {
-    "feeds": 7,
+    "feeds": 8,
     "feed_findings": 5,
-    "feed_artifact_observations": 61,
+    "feed_artifact_observations": 69,
     "assertions": 6,
-    "assertion_findings": 4,
-    "assertions_passing": 3,
+    "assertion_findings": 2,
+    "assertions_passing": 4,
     "feed_statuses": {
-      "active": 4,
+      "active": 5,
       "degraded": 3
     },
     "evidence_states": {
       "planned": 1,
-      "runtime-proven": 1,
+      "runtime-proven": 2,
       "source-evidenced": 5
     }
   },
@@ -42,7 +44,7 @@
       "sensitivity": "internal",
       "outputs": 1,
       "consumers": 4,
-      "findings": 5
+      "findings": 0
     },
     {
       "feed_id": "feed.dottalk.help_store",
@@ -53,7 +55,7 @@
       "sensitivity": "internal",
       "outputs": 10,
       "consumers": 2,
-      "findings": 0
+      "findings": 1
     },
     {
       "feed_id": "feed.dottalk.metadata_metacollect",
@@ -64,7 +66,7 @@
       "sensitivity": "internal",
       "outputs": 2,
       "consumers": 2,
-      "findings": 0
+      "findings": 2
     },
     {
       "feed_id": "feed.dottalk.manual_accepted",
@@ -100,6 +102,17 @@
       "findings": 0
     },
     {
+      "feed_id": "feed.github.shipped",
+      "subject_class": "shipped_changes_index",
+      "status": "active",
+      "phase": "development_closeout",
+      "evidence_state": "runtime-proven",
+      "sensitivity": "public",
+      "outputs": 2,
+      "consumers": 2,
+      "findings": 2
+    },
+    {
       "feed_id": "feed.portal.status_projection",
       "subject_class": "portal_status_projection",
       "status": "active",
@@ -117,10 +130,10 @@
       "subject": "full_stack_documentation",
       "predicate": "current_run_id",
       "validity": "perishable",
-      "expected": "DOCFLUSH-20260825-001",
-      "actual": "DDICT-INTEGRATION-20261009",
-      "passed": false,
-      "findings": 2
+      "expected": "DOCFLUSH-20261013-001",
+      "actual": "DOCFLUSH-20261013-001",
+      "passed": true,
+      "findings": 0
     },
     {
       "claim_id": "assertion.fullstack.canonical_process",
@@ -163,6 +176,7 @@
         "trigger.change_source",
         "trigger.write_dotscript",
         "trigger.open_lane",
+        "trigger.review_lane",
         "trigger.commit_or_push",
         "trigger.publish",
         "trigger.close_out",
@@ -177,11 +191,15 @@
         "trigger.read_write_dbf",
         "trigger.use_reference_authority",
         "trigger.capture_proof",
+        "trigger.use_bbs_or_chat",
         "trigger.edit_website",
         "trigger.work_in_sandbox",
         "trigger.fullstack_doc_push",
         "trigger.ddict",
-        "trigger.understand_portal_system"
+        "trigger.understand_portal_system",
+        "trigger.selfdoc",
+        "trigger.manualgen",
+        "trigger.python_companion"
       ],
       "passed": true,
       "findings": 0
@@ -199,6 +217,7 @@
         "feed.dottalk.manual_accepted",
         "feed.portal.current_work",
         "feed.portal.audit_reports",
+        "feed.github.shipped",
         "feed.portal.status_projection"
       ],
       "passed": true,
@@ -208,49 +227,37 @@
   "findings": {
     "feeds": [
       {
-        "feed_id": "feed.dottalk.ddict",
-        "field": "source_authorities[0].retention",
-        "issue": "path is not tracked: src/datadict/ddict_catalog_view.cpp",
+        "feed_id": "feed.dottalk.help_store",
+        "field": "source_authorities[1].sha256",
+        "issue": "ATTESTATION_STALE expected 2478ca5d59143ca8fa15364c1f2f99176a90d9707448ec4b47639a393e01b8ad observed a2c3e0b68d3fbdec28041faf585b45c6da136658d6d103185a92f1dba83f9984",
         "severity": "advisory"
       },
       {
-        "feed_id": "feed.dottalk.ddict",
-        "field": "source_authorities[1].retention",
-        "issue": "path is not tracked: docs/datadict/contracts/DDICT_FEED_CONTRACT_V1.md",
+        "feed_id": "feed.dottalk.metadata_metacollect",
+        "field": "outputs[0].path",
+        "issue": "path does not exist: docs/maintenance/lanes/full_stack_documentation/runs/DOCFLUSH-20260825-001/metacollect_phase/metacollect_facts_v1.csv",
         "severity": "advisory"
       },
       {
-        "feed_id": "feed.dottalk.ddict",
-        "field": "producer.retention",
-        "issue": "path is not tracked: tools/datadict/catalog/ddict_feed.py",
+        "feed_id": "feed.dottalk.metadata_metacollect",
+        "field": "outputs[1].path",
+        "issue": "path does not exist: docs/maintenance/lanes/full_stack_documentation/runs/DOCFLUSH-20260825-001/metacollect_phase/metacollect_compare_v1.csv",
         "severity": "advisory"
       },
       {
-        "feed_id": "feed.dottalk.ddict",
-        "field": "outputs[0].retention",
-        "issue": "path is not tracked: labtalk/registries/current_ddict_feed.json",
+        "feed_id": "feed.github.shipped",
+        "field": "outputs[0].path",
+        "issue": "path does not exist: docs/reports/daily/shipped/shipped_latest.json",
         "severity": "advisory"
       },
       {
-        "feed_id": "feed.dottalk.ddict",
-        "field": "consumers[3].retention",
-        "issue": "path is not tracked: tools/fullstack_docs/build_ddict_website_candidate.py",
+        "feed_id": "feed.github.shipped",
+        "field": "outputs[1].path",
+        "issue": "path does not exist: docs/reports/daily/shipped/shipped_latest.md",
         "severity": "advisory"
       }
     ],
     "assertions": [
-      {
-        "claim_id": "assertion.fullstack.current_run",
-        "field": "expires_at_utc",
-        "issue": "ASSERTION_EXPIRED at 2026-09-02 04:29:19+00:00",
-        "severity": "advisory"
-      },
-      {
-        "claim_id": "assertion.fullstack.current_run",
-        "field": "check",
-        "issue": "ASSERTION_FALSE expected 'DOCFLUSH-20260825-001' observed 'DDICT-INTEGRATION-20261009'",
-        "severity": "advisory"
-      },
       {
         "claim_id": "assertion.fullstack.canonical_process",
         "field": "expires_at_utc",

@@ -10,22 +10,25 @@ assertions:
   - claim_id: assertion.fullstack.current_run
     subject: full_stack_documentation
     predicate: current_run_id
-    expected: DOCFLUSH-20260825-001
+    expected: DOCFLUSH-20261013-001
     status: active
     validity: perishable
     platform: repository
-    measured_at_utc: 2026-08-26T04:29:19Z
-    expires_at_utc: 2026-09-02T04:29:19Z
+    measured_at_utc: 2026-12-19T10:21:22Z
+    expires_at_utc: 2026-12-26T10:21:22Z
     evidence:
-      - path: docs/maintenance/lanes/full_stack_documentation/runs/DOCFLUSH-20260825-001/GATE7_CLOSEOUT_V1.md
+      - path: labtalk/registries/runs.d/CODEX-20261015-PHASE8-M4-APPLY-M5-REMEASURE-001.yaml
         retention: tracked
-        anchor: "Run           : DOCFLUSH-20260825-001"
+        anchor: "runs/DOCFLUSH-20261013-001/PHASE8_REPAIR_M5_REMEASURE_RESULT_V1.md"
+      - path: docs/maintenance/lanes/full_stack_documentation/runs/DOCFLUSH-20261013-001/gate4_apply_authorization.json
+        retention: tracked
+        anchor: "\"plan_run\": \"MANRUN-20261015T022545Z-48908677\""
     check:
       kind: yaml_value
       path: labtalk/registries/current_fullstack_doc_push.yaml
       selector: current.run_id
       operator: equals
-      expected: DOCFLUSH-20260825-001
+      expected: DOCFLUSH-20261013-001
 
   - claim_id: assertion.fullstack.canonical_process
     subject: full_stack_documentation
