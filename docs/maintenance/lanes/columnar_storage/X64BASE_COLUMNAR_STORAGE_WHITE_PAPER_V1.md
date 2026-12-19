@@ -472,7 +472,7 @@ Note: SQLite's `+1 month` overflows (Jan 31 -> Mar 3) where x64base clamps
 (Jan 31 -> Feb 28/29, as GOMONTH and most SQL engines do), so the oracle rows
 avoid month-end starts.
 
-### C0 follow-up: number fields read with std::from_chars (DQ-0121, 2026-12-18 PT)
+### C0 follow-up: number fields read with std::from_chars (DQ-0122, 2026-12-18 PT)
 
 Profile of `COUNT FOR C > 50` over 1M rows (Linux): strtod and its helpers
 (str_to_mpn, round_and_return) took about 38% of the scan, because every
