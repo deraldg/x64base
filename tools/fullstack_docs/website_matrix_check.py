@@ -79,6 +79,25 @@ def commands(root: Path, site_root: Path) -> list[tuple[str, list[str]]]:
             ],
         ),
         (
+            # The accomplishments ledger (owner rulings 2026-12-10/11): /news,
+            # the roadmap's built tables and the Pinocchio proof record and
+            # growth chart are views of SYSACCOMP/SYSACCANCH. Every anchor must
+            # resolve and the tables must match their import CSVs.
+            "accomplishments_ledger",
+            [
+                python,
+                str(tools / "accomplishments.py"),
+                "check",
+                "--site-root",
+                str(site_root),
+            ],
+        ),
+        (
+            # ... and the export the site derives from must be current.
+            "accomplishments_export",
+            [python, str(tools / "accomplishments.py"), "export", "--check"],
+        ),
+        (
             "section_inventory",
             [
                 python,
