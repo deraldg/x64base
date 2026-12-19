@@ -1,8 +1,11 @@
 # The Full-Stack Documentation Push -- recipe book
 
-    Version   : **v6, 2026-09-25.** Numbered to the flush generation it
-                describes, per the owner's instruction 2026-09-24: the book's
+    Version   : **v7, 2026-12-19 (full-stack run 4).** Numbered to the push
+                it describes, per the owner's instruction 2026-09-24: the book's
                 version tracks the PUSH, not the document's own edit count.
+                Owner 2026-12-19: "bump the version each time you do the
+                fullstack run" -- so every run raises it by one, and the driver
+                stamps it into each stage's result.json (recipe_book_version).
                 (Was "v1"; the filename keeps its _V1 suffix so the lane's
                 existing citations to it do not break -- see 8f.)
                 History: v1 2026-08-26 after DOCFLUSH-20260825-001; refreshed
@@ -18,6 +21,10 @@
                 2026-12-17 PT: 0g adds full-stack run 3 -- the site drift gate
                 (the site must agree with the ENGINE, not only with itself) and
                 six driver fixes; the stage table rows 1, 2 and 8 updated.
+                v7 = run 4, 2026-12-19 PT: the driver gains the metacollect,
+                promote, catalogs, ddict and matrix stages, waits for other
+                builds before every cmake, and stamps this version. Runs 2 and
+                3 did not bump it (still v6); from v7 every run does.
     By        : member.ai.claude.cowork, for member.derald
     Lane      : full_stack_documentation (AIF-068)
     Written   : after running flush v6 (DOCFLUSH-20260825-001) end to end
@@ -278,6 +285,16 @@ picks a subset; the order is fixed.
 | 7 | glossary | `tools/passes/glossary_audit.py --root .` (and `--json`) -- report mode; `--push --site` is the Phase 7b form. With `--site-root`, also `glossary_sync.py check` of the site worktree's `content/docs/dev/coined-vocabulary-index.mdx` (added 2026-12-13: run 2's site index had drifted and nothing said so) | both glossaries; the site index | `glossary_audit.{txt,json}`, `glossary_site_check.txt` | exit 0 (OK) or 3 (REVIEW); exit 4 stops; a drifted site index stops (re-emit with `glossary_sync.py emit`) |
 | 8 | site | `tools/fullstack_docs/website_trace_check.py --site-root <site worktree>`; `tools/fullstack_docs/ecoschema_map.py --out <site worktree>/public/eco/index.html`; EVERY `node scripts/derive-*-authority.mjs --engine <wt>` (run 3; run 2 ran eco and section-matrix only); the DRIFT GATE: `ecoschema_map.py --check`, `node scripts/derive-eco-authority.mjs --check`, `tools/staging/check_site_artifacts.py` with `X64BASE_SITE_TREE=<site worktree>`; `npm run build` | `--site-root`: a git WORKTREE of x64base-site, never the shared checkout | `website_trace.{txt,json}`, `ecoschema_map.txt`, `derive_<name>.txt` per authority, `eco_page_check.txt`, `derive_eco_check.txt`, `site_artifacts_check.txt`, `site_build.txt` | every derive exits 0, the drift gate finds no fact that differs from the engine (a stale provenance stamp alone is advisory), and the build exits 0; UNMATCHED entries are listed, not failed. check:freshness inside the build then names every sentence that must restate a re-derived number |
 | 9 | demo | copies the Cascade bundle (seven areas' LMDB envs only), help, BBS and identity to `--demo-out`, lays it out as `bin/` + `data/` (the engine takes its data root from the nearest `data/` above the EXE), runs the McCann card as one script, checks each expected line; ODBC part read only via `sqlcmd` | `--demo-source` (the data root the card ran on) | `demo_out.txt`, `odbc_out.txt` | every expected line found; growing counts (members, threads) checked as at least the card's |
+| 1b | metacollect | (run 4) when the cache lacks `DOTTALK_BUILD_METACOLLECT=ON`, `cmake --preset pro-md -DDOTTALK_BUILD_METACOLLECT=ON`; `cmake --build build --target metacollect --config Release`; `tools/coordination/program_freshness_check.py --root .` | sources of the dt_meta TUs | `configure.txt`, `build_metacollect.txt`, `program_freshness.txt` | the freshness tool prints `PASS metacollect` |
+| 3b | promote | (run 4) E5 on the canonical harvest; if behind, `build_help_meta_harvest_promotion_plan.py --candidate <stage-3 harvest> --canonical docs/manuals/developer/manualgen/harvested`, then `apply_help_meta_harvest_promotion.py apply --authorization-envelope <--promote-authorization>`; E5 again | the stage-3 harvest | `e5_before.txt`, `plan/`, `apply_record.json`, `e5_after.txt` | E5 N/N. With no envelope the stage stops `AWAITING_OWNER` and names the plan |
+| 7b | catalogs | (run 4) `command_catalog_sync.py check` / `fn-check` on the site worktree's two catalog pages; on drift `emit` / `fn-emit`, then check again | engine tree, site worktree | `*_check_before.txt`, `*_emit.txt`, `*_check_after.txt` | both checks exit 0; commit the rewritten pages in the site worktree |
+| 7c | ddict | (run 4) `cmake --build build --target ddict_export`; `tools/datadict/catalog/ddict_feed.py build ... --out docs/maintenance/reviews/ddict-feed-<run-id>`, then `check`; rewrites `labtalk/registries/current_ddict_feed.json` | `dottalkpp/data/datadict` | `ddict_build.txt`, `ddict_check.txt` | `docpush_preflight.check_ddict_feed` reads READY |
+| 10 | matrix | (run 4, last) `tools/fullstack_docs/website_matrix_check.py --root . --site-root <site worktree>` | engine tree, site worktree | `matrix.txt` | exit 0; any hard FAIL label fails the run |
+
+Run 4 also: every cmake (stages 1, 1b, 7c) first waits up to `--wait-builds-seconds`
+(600) while an MSBuild/cl/link/lib/cmake/ninja process runs on the host, and retries
+LNK1104 at most twice; `--vcpkg-installed <dir>` reuses another tree's vcpkg ports
+when configuring a fresh worktree.
 
 Staging the downloads (`tools/fullstack_docs/stage_assembled_manual_to_site.py
 --site-root <site worktree>`, which reads the gitignored

@@ -13,8 +13,17 @@ is not PASS. NOT_RECORDED means no repeatable command has been recorded for
 that stage yet: it is a stop, not a skip, so a run never claims a stage it did
 not do.
 
-Stage order: audit, helpstore, marks, harvest, verify, specs, mdo, build,
-glossary, site, milestones, demo. "specs" creates the fixture folders the spec scripts
+Stage order: audit, helpstore, metacollect, marks, harvest, promote, verify,
+specs, mdo, build, glossary, catalogs, ddict, site, milestones, demo, matrix.
+Run 4 (2026-12-19) added metacollect (Phase 5's program, built ON in the run's own
+build dir and checked newer than its sources), promote (export -> promotion plan
+-> apply, PASS at E5 14/14; the apply needs --promote-authorization, else the
+stage stops AWAITING_OWNER), catalogs (command and function catalog pages synced
+into the site worktree), ddict (native DDICT feed rebuilt and the pointer moved)
+and matrix (website_matrix_check.py, last; any hard FAIL fails the run). Every
+cmake waits for other builds on the host first. result.json carries the recipe
+book version, which tracks the push (owner 2026-09-24; v7 = run 4).
+"specs" creates the fixture folders the spec scripts
 assume (OI-089), then runs each spec in its own datarun (--specs to choose).
 "site" also regenerates the /eco/ ecoschema page (ecoschema_map.py) into the site
 worktree, re-derives EVERY site authority against this engine tree, and fails on
@@ -37,8 +46,21 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
-STAGES = ["audit", "helpstore", "marks", "harvest", "verify", "specs",
-          "mdo", "build", "glossary", "site", "milestones", "demo"]
+STAGES = ["audit", "helpstore", "metacollect", "marks", "harvest", "promote", "verify",
+          "specs", "mdo", "build", "glossary", "catalogs", "ddict", "site", "milestones",
+          "demo", "matrix"]
+
+# A stage that stopped because an OWNER act is due (run 4): the promotion
+# apply needs the owner's hash-bound authorization envelope. It stops the run
+# like FAIL, but nothing is broken; the result names what to write.
+AWAITING_OWNER = "AWAITING_OWNER"
+
+RECIPE_BOOK = "docs/maintenance/lanes/full_stack_documentation/FULL_STACK_DOC_PUSH_RECIPE_BOOK_V1.md"
+_BOOK_VERSION_RE = re.compile(r"^\s*Version\s*:\s*\*\*(v\d+)\b", re.M)
+
+# Processes that mean somebody else is compiling on this host (run 4: an owner
+# check script and a lane check built at the same time and one hit LNK1104).
+BUILD_PROCESSES = ("MSBuild.exe", "cl.exe", "link.exe", "lib.exe", "cmake.exe", "ninja.exe")
 
 # Source folders CMDHELP BUILD harvests (relative roots resolve from the source
 # tree root). Keep in step with the committed HELP store's last rebuild.
@@ -63,6 +85,9 @@ class Ctx:
         self.site_root = a.site_root
         self.demo_out = a.demo_out
         self.specs = [s.strip() for s in (a.specs or ",".join(DEFAULT_SPECS)).split(",") if s.strip()]
+        self.promote_authorization = getattr(a, "promote_authorization", "") or ""
+        self.wait_builds = int(getattr(a, "wait_builds_seconds", 600) or 0)
+        self.vcpkg_installed = getattr(a, "vcpkg_installed", "") or ""
 
 
 def _inside(path: Path, parent: Path) -> bool:
@@ -105,6 +130,94 @@ def assert_git_ready(ctx: Ctx, log: list[str]) -> int:
                 f"Assert-GitReady -Repo '{ctx.wt}'{b}", ctx, log)
 
 
+def recipe_book_version(wt: Path) -> str:
+    """The recipe book's version, read from its header ("Version : **v7, ...").
+
+    The book's version tracks the PUSH (owner 2026-09-24), and the owner asked on
+    2026-12-19 that it be bumped every full-stack run; stamping it into every
+    result.json makes a run that forgot the bump visible. "unknown" when the
+    header cannot be read, never a guess.
+    """
+    try:
+        m = _BOOK_VERSION_RE.search((wt / RECIPE_BOOK).read_text(encoding="utf-8", errors="replace"))
+    except OSError:
+        return "unknown"
+    return m.group(1) if m else "unknown"
+
+
+def other_builds() -> list[str]:
+    """Names and pids of compiler/build processes running on this host now."""
+    if os.name != "nt":
+        return []
+    flt = " OR ".join(f"Name='{n}'" for n in BUILD_PROCESSES)
+    p = subprocess.run(["pwsh", "-NoProfile", "-Command",
+                        f"Get-CimInstance Win32_Process -Filter \"{flt}\" | "
+                        "ForEach-Object { \"$($_.Name) $($_.ProcessId)\" }"],
+                       capture_output=True, text=True, encoding="utf-8", errors="replace")
+    return [x.strip() for x in (p.stdout or "").splitlines() if x.strip()]
+
+
+def wait_for_other_builds(log: list[str], timeout: int, probe=other_builds,
+                          sleep=None, poll: int = 10) -> list[str]:
+    """Wait up to `timeout` seconds while another build runs; return what was seen.
+
+    Mirrors Get-OtherBuilds in the owner's Check-*-Windows.ps1 scripts. It never
+    kills anything: the other build is somebody else's.
+    """
+    import time
+    sleep = sleep or time.sleep
+    seen = probe()
+    if not seen:
+        return []
+    log.append(f"  waiting up to {timeout}s for other builds: {', '.join(seen)}")
+    waited = 0
+    while probe() and waited < timeout:
+        sleep(poll)
+        waited += poll
+    log.append(f"  waited {waited}s" + (" (still running; going ahead)" if probe() else ""))
+    return seen
+
+
+def _vcpkg_env() -> str:
+    return "if (-not $env:VCPKG_ROOT) { $env:VCPKG_ROOT = 'C:\\Users\\deral\\vcpkg' }; "
+
+
+def cmake_configure(ctx: Ctx, d: Path, log: list[str], extra: list[str] | None = None) -> int:
+    """Configure the run's OWN build dir (<worktree>/build) with the house preset.
+
+    --vcpkg-installed reuses another tree's vcpkg_installed (the 12-11 recipe)
+    instead of reinstalling every port into a fresh worktree.
+    """
+    args = ["cmake", "--preset", "pro-md"] + list(extra or [])
+    if ctx.vcpkg_installed:
+        args += [f"-DVCPKG_INSTALLED_DIR={ctx.vcpkg_installed}", "-DVCPKG_MANIFEST_INSTALL=OFF"]
+    wait_for_other_builds(log, ctx.wait_builds)
+    return pwsh(_vcpkg_env() + " ".join(f'"{x}"' if " " in x else x for x in args), ctx, log,
+                d / "configure.txt")
+
+
+def cmake_build(ctx: Ctx, d: Path, log: list[str], target: str, retries: int = 2) -> int:
+    """Build one target in Release, waiting for other builds first; retry LNK1104 at most twice."""
+    rc = 1
+    for attempt in range(retries + 1):
+        wait_for_other_builds(log, ctx.wait_builds)
+        out = d / f"build_{target}{'' if attempt == 0 else f'_retry{attempt}'}.txt"
+        rc = pwsh(_vcpkg_env() + f"cmake --build build --target {target} --config Release -- /m /v:minimal",
+                  ctx, log, out)
+        if rc == 0 or "LNK1104" not in out.read_text(encoding="utf-8", errors="replace"):
+            break
+        log.append(f"  LNK1104 on {target}; retry {attempt + 1} of {retries}")
+    return rc
+
+
+def cmake_cache_has(ctx: Ctx, key: str, value: str) -> bool:
+    cache = ctx.wt / "build" / "CMakeCache.txt"
+    if not cache.exists():
+        return False
+    pat = re.compile(rf"^{re.escape(key)}:[A-Z]+={re.escape(value)}$", re.M | re.I)
+    return bool(pat.search(cache.read_text(encoding="utf-8", errors="replace")))
+
+
 # ------------------------------------------------------------------ stages
 def st_audit(ctx: Ctx, d: Path, log: list[str]) -> tuple[str, dict]:
     py = ctx.py
@@ -132,12 +245,10 @@ def st_audit(ctx: Ctx, d: Path, log: list[str]) -> tuple[str, dict]:
 def st_helpstore(ctx: Ctx, d: Path, log: list[str]) -> tuple[str, dict]:
     if assert_git_ready(ctx, log) != 0:
         return "FAIL", {"why": "Assert-GitReady refused"}
-    env_vcpkg = "if (-not $env:VCPKG_ROOT) { $env:VCPKG_ROOT = 'C:\\Users\\deral\\vcpkg' }; "
     if not (ctx.wt / "build" / "CMakeCache.txt").exists():
-        if pwsh(env_vcpkg + "cmake --preset pro-md", ctx, log, d / "configure.txt") != 0:
+        if cmake_configure(ctx, d, log) != 0:
             return "FAIL", {"why": "cmake configure"}
-    if pwsh(env_vcpkg + "cmake --build build --target dottalkpp --config Release -- /m /v:minimal",
-            ctx, log, d / "build.txt") != 0:
+    if cmake_build(ctx, d, log, "dottalkpp") != 0:
         return "FAIL", {"why": "engine build"}
     # baseline: the committed store, binary-safe
     before = d / "help_before"
@@ -676,6 +787,201 @@ def st_mdo(ctx: Ctx, d: Path, log: list[str]) -> tuple[str, dict]:
                                              "note": "dry run only; inventory/validate need --harvest-workspace"}
 
 
+_FRESH_LINE_RE = re.compile(r"^\s*(PASS|FAIL|skip)\s+metacollect\b(.*)$", re.M)
+
+
+def metacollect_verdict(freshness_out: str) -> tuple[str, str]:
+    """Read program_freshness_check.py's metacollect line: (PASS|FAIL|skip|UNRUN, text)."""
+    m = _FRESH_LINE_RE.search(freshness_out)
+    return (m.group(1), m.group(0).strip()) if m else ("UNRUN", "")
+
+
+def st_metacollect(ctx: Ctx, d: Path, log: list[str]) -> tuple[str, dict]:
+    """Phase 5's program, built in the run's own build dir and newer than its sources.
+
+    DOTTALK_BUILD_METACOLLECT defaults OFF, so a fresh configure drops the target
+    and docpush_preflight 6b fails "NOT BUILT" (run 4 measured exactly that in a
+    clean worktree). The stage turns the option on when the cache lacks it,
+    builds the target, and passes only on program_freshness_check's PASS line.
+    """
+    if not cmake_cache_has(ctx, "DOTTALK_BUILD_METACOLLECT", "ON"):
+        if cmake_configure(ctx, d, log, ["-DDOTTALK_BUILD_METACOLLECT=ON"]) != 0:
+            return "FAIL", {"why": "cmake configure with DOTTALK_BUILD_METACOLLECT=ON"}
+    if cmake_build(ctx, d, log, "metacollect") != 0:
+        return "FAIL", {"why": "metacollect build"}
+    run([ctx.py, "tools/coordination/program_freshness_check.py", "--root", "."], ctx.wt, log,
+        d / "program_freshness.txt")
+    verdict, line = metacollect_verdict(
+        (d / "program_freshness.txt").read_text(encoding="utf-8", errors="replace"))
+    log.append(f"  freshness: {line or 'no metacollect line'}")
+    return ("PASS" if verdict == "PASS" else "FAIL"), {"freshness": verdict, "line": line}
+
+
+_E5_RE = re.compile(r"^E5 (PASS|FAIL)\b.*?(\d+)/(\d+) tables match", re.M)
+CANONICAL_HARVEST_REL = "docs/manuals/developer/manualgen/harvested"
+
+
+def e5_verdict(text: str) -> tuple[bool, str]:
+    """(current, line) from check_help_meta_harvest_freshness output: current = all tables match."""
+    m = _E5_RE.search(text)
+    if not m:
+        line = next((x for x in text.splitlines() if x.startswith("E5 ")), "")
+        return False, line or "no E5 line"
+    ok = m.group(1) == "PASS" and m.group(2) == m.group(3)
+    return ok, m.group(0)
+
+
+def _e5(ctx: Ctx, d: Path, log: list[str], name: str) -> tuple[bool, str]:
+    canon = ctx.wt / CANONICAL_HARVEST_REL
+    if not canon.is_dir():
+        return False, f"canonical workspace missing ({CANONICAL_HARVEST_REL})"
+    run([ctx.py, "tools/fullstack_docs/check_help_meta_harvest_freshness.py", "--repo-root", ".",
+         "--workspace", str(canon)], ctx.wt, log, d / name)
+    return e5_verdict((d / name).read_text(encoding="utf-8", errors="replace"))
+
+
+def _utc_now() -> str:
+    return _dt.datetime.now(_dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def st_promote(ctx: Ctx, d: Path, log: list[str]) -> tuple[str, dict]:
+    """Promote the run's harvest to the CANONICAL workspace: PASS at E5 N/N.
+
+    Exporting alone promotes nothing (docpush_preflight step 7). The chain is
+    export -> build_help_meta_harvest_promotion_plan.py -> apply_help_meta_harvest_promotion.py.
+    The apply is gated on an owner-written, hash-bound authorization envelope
+    (--promote-authorization); without one the stage writes the plan and stops
+    AWAITING_OWNER, naming the plan the envelope must bind.
+    """
+    ok, line = _e5(ctx, d, log, "e5_before.txt")
+    log.append(f"  before: {line}")
+    if ok:
+        return "PASS", {"e5_before": line, "note": "canonical harvest already current; nothing promoted"}
+    cand = ctx.harvest
+    if not (cand.exists() and len(list(cand.glob("*.csv"))) >= 14):
+        cand = d / "candidate"
+        if run([ctx.py, "tools/fullstack_docs/export_help_meta_harvest.py", "--repo-root", ".",
+                "--out", str(cand)], ctx.wt, log, d / "export.txt") != 0:
+            return "FAIL", {"why": "export", "e5_before": line}
+    plan_dir = d / "plan"
+    plan_run = f"FSRUN-{ctx.run_id}"
+    rc_p = run([ctx.py, "tools/fullstack_docs/build_help_meta_harvest_promotion_plan.py",
+                "--repo-root", ".", "--candidate", str(cand),
+                "--canonical", str(ctx.wt / CANONICAL_HARVEST_REL), "--output-dir", str(plan_dir),
+                "--run-id", plan_run, "--observed-at-utc", _utc_now()], ctx.wt, log, d / "plan.txt")
+    plan = plan_dir / "help_meta_harvest_promotion_plan.json"
+    if rc_p != 0 or not plan.exists():
+        return "FAIL", {"why": "promotion plan", "plan_exit": rc_p, "e5_before": line}
+    if not ctx.promote_authorization:
+        log.append(f"  plan written: {plan}; the apply needs the owner's authorization envelope "
+                   f"(run_id {plan_run}); re-run with --promote-authorization <envelope>")
+        return AWAITING_OWNER, {"e5_before": line, "plan": str(plan), "plan_run_id": plan_run,
+                                "todo": "owner writes the authorization envelope for this plan"}
+    rc_a = run([ctx.py, "tools/fullstack_docs/apply_help_meta_harvest_promotion.py", "apply",
+                "--repo-root", ".", "--plan", str(plan),
+                "--authorization-envelope", ctx.promote_authorization,
+                "--execution-dir", str(d / "execution"), "--record-out", str(d / "apply_record.json"),
+                "--confirm", plan_run, "--observed-at-utc", _utc_now()], ctx.wt, log, d / "apply.txt")
+    ok2, line2 = _e5(ctx, d, log, "e5_after.txt")
+    log.append(f"  after: {line2}")
+    return ("PASS" if rc_a == 0 and ok2 else "FAIL"), {
+        "e5_before": line, "e5_after": line2, "apply_exit": rc_a, "plan": str(plan)}
+
+
+# (check verb, emit verb, page under content/docs/dottalk). The command and
+# function catalogs are derived pages: emit rewrites them from source and check
+# is the drift test (run 4: 249/255 commands and 80/85 functions were behind).
+CATALOG_PAGES = [("check", "emit", "command-catalog.mdx"),
+                 ("fn-check", "fn-emit", "function-catalog.mdx")]
+
+
+def st_catalogs(ctx: Ctx, d: Path, log: list[str]) -> tuple[str, dict]:
+    """Sync the site worktree's derived catalog pages to this engine tree, then re-check."""
+    if not ctx.site_root:
+        log.append("  --site-root not given (a worktree of x64base-site)")
+        return "NOT_RECORDED", {"todo": "pass --site-root <site worktree>"}
+    pages = Path(ctx.site_root) / "content" / "docs" / "dottalk"
+    tool = "tools/fullstack_docs/command_catalog_sync.py"
+    res, ok = {}, True
+    for chk, emit, page in CATALOG_PAGES:
+        p = pages / page
+        stem = page.split(".")[0]
+        rc = run([ctx.py, tool, chk, "--source-root", ".", "--catalog", str(p)], ctx.wt, log,
+                 d / f"{stem}_check_before.txt")
+        synced = False
+        if rc != 0:
+            run([ctx.py, tool, emit, "--source-root", ".", "--out", str(p)], ctx.wt, log,
+                d / f"{stem}_emit.txt")
+            rc = run([ctx.py, tool, chk, "--source-root", ".", "--catalog", str(p)], ctx.wt, log,
+                     d / f"{stem}_check_after.txt")
+            synced = True
+        res[page] = {"synced": synced, "check_exit": rc}
+        ok = ok and rc == 0
+    if any(v["synced"] for v in res.values()):
+        log.append("  site pages rewritten: commit them in the site worktree")
+    return ("PASS" if ok else "FAIL"), {"pages": res}
+
+
+DDICT_POINTER = "labtalk/registries/current_ddict_feed.json"
+
+
+def st_ddict(ctx: Ctx, d: Path, log: list[str]) -> tuple[str, dict]:
+    """Rebuild the native DDICT feed (DDICT recipe book section 12) and move the pointer.
+
+    PASS when docpush_preflight.check_ddict_feed reads READY. A new candidate
+    workspace is written under docs/maintenance/reviews (reuse is refused by the
+    tool); the pointer is rewritten to it. Both are tracked files: commit them.
+    """
+    if cmake_build(ctx, d, log, "ddict_export") != 0:
+        return "FAIL", {"why": "ddict_export build"}
+    exe = ctx.wt / "build" / "src" / "Release" / "ddict_export.exe"
+    out = ctx.wt / "docs" / "maintenance" / "reviews" / f"ddict-feed-{ctx.run_id}"
+    tool = "tools/datadict/catalog/ddict_feed.py"
+    rc_b = run([ctx.py, tool, "build", "--repo-root", ".", "--executable", str(exe),
+                "--catalog", "dottalkpp/data/datadict", "--out", str(out)], ctx.wt, log,
+               d / "ddict_build.txt")
+    if rc_b not in (0, 2):
+        return "FAIL", {"why": "ddict_feed build", "build_exit": rc_b}
+    rc_c = run([ctx.py, tool, "check", "--repo-root", ".", "--out", str(out)], ctx.wt, log,
+               d / "ddict_check.txt")
+    try:
+        res = json.loads((d / "ddict_check.txt").read_text(encoding="utf-8"))
+    except ValueError:
+        return "FAIL", {"why": "ddict_feed check printed no JSON", "check_exit": rc_c}
+    pointer = {"schema": "dottalk.ddict.current.v1", "observed_at_utc": _utc_now(),
+               "manifest_sha256": res.get("manifest_sha256"),
+               "workspace": out.relative_to(ctx.wt).as_posix(),
+               "status": res.get("status"), "acceptance": "CANDIDATE"}
+    (ctx.wt / DDICT_POINTER).write_text(json.dumps(pointer, indent=2) + "\n", encoding="utf-8",
+                                        newline="\n")
+    sys.path.insert(0, str(ctx.wt / "tools" / "fullstack_docs"))
+    import docpush_preflight as dp  # noqa: E402
+    final = dp.check_ddict_feed(ctx.wt)
+    log.append(f"  feed {pointer['workspace']}: {final.get('status')}")
+    return ("PASS" if final.get("status") == "READY" else "FAIL"), {
+        "build_exit": rc_b, "check_exit": rc_c, "workspace": pointer["workspace"],
+        "status": final.get("status"), "diagnostics": res.get("diagnostics"),
+        "next": f"commit {pointer['workspace']} and {DDICT_POINTER}"}
+
+
+def matrix_failures(text: str) -> list[str]:
+    """The labels website_matrix_check.py names in its final FAIL line ([] on PASS)."""
+    m = re.search(r"^website-matrix-check: FAIL -- (.+)$", text, re.M)
+    return [x.strip() for x in m.group(1).split(",")] if m else []
+
+
+def st_matrix(ctx: Ctx, d: Path, log: list[str]) -> tuple[str, dict]:
+    """Last stage: the site's fail-closed publication gate, against this engine tree."""
+    if not ctx.site_root:
+        log.append("  --site-root not given (a worktree of x64base-site)")
+        return "NOT_RECORDED", {"todo": "pass --site-root <site worktree>"}
+    rc = run([ctx.py, "tools/fullstack_docs/website_matrix_check.py", "--root", ".",
+              "--site-root", str(ctx.site_root)], ctx.wt, log, d / "matrix.txt")
+    fails = matrix_failures((d / "matrix.txt").read_text(encoding="utf-8", errors="replace"))
+    log.extend(f"  FAIL {f}" for f in fails)
+    return ("PASS" if rc == 0 and not fails else "FAIL"), {"exit": rc, "failed": fails}
+
+
 def not_recorded(what: str):
     def _st(ctx: Ctx, d: Path, log: list[str]) -> tuple[str, dict]:
         log.append(f"  no repeatable command recorded yet for: {what}")
@@ -686,16 +992,21 @@ def not_recorded(what: str):
 HANDLERS = {
     "audit": st_audit,
     "helpstore": st_helpstore,
+    "metacollect": st_metacollect,
     "marks": st_marks,
     "harvest": st_harvest,
+    "promote": st_promote,
     "verify": st_verify,
     "specs": st_specs,
     "mdo": st_mdo,
     "build": st_build,
     "glossary": st_glossary,
+    "catalogs": st_catalogs,
+    "ddict": st_ddict,
     "site": st_site,
     "milestones": st_milestones,
     "demo": st_demo,
+    "matrix": st_matrix,
 }
 
 
@@ -718,6 +1029,12 @@ def main() -> int:
                     "(default: <worktree parent>/_fullstack_run_out/demo)")
     ap.add_argument("--site-root", default="", help="site stage: a git worktree of x64base-site, "
                     "never the shared checkout")
+    ap.add_argument("--promote-authorization", default="", help="promote stage: the owner's "
+                    "hash-bound authorization envelope for the plan this run wrote")
+    ap.add_argument("--wait-builds-seconds", type=int, default=600, help="before each cmake, "
+                    "wait this long while another build runs on the host (default 600)")
+    ap.add_argument("--vcpkg-installed", default="", help="configure: reuse this vcpkg_installed "
+                    "folder (e.g. the main tree's build/vcpkg_installed) instead of reinstalling")
     a = ap.parse_args()
     ctx = Ctx(a)
     wanted = [s.strip() for s in a.stages.split(",") if s.strip()]
@@ -725,6 +1042,8 @@ def main() -> int:
     if unknown:
         ap.error(f"unknown stage(s): {unknown}; known: {STAGES}")
     head = _git(ctx, "rev-parse", "--short", "HEAD").strip()
+    book = recipe_book_version(ctx.wt)
+    print(f"recipe book {book}; run {ctx.run_id} at {head}")
     summary = []
     for s in [x for x in STAGES if x in wanted]:
         d = ctx.out / s
@@ -736,13 +1055,14 @@ def main() -> int:
         except Exception as e:  # noqa: BLE001
             status, detail = "FAIL", {"exception": repr(e)}
         res = {"stage": s, "status": status, "worktree": str(ctx.wt), "head": head,
-               "base": ctx.base, "run_id": ctx.run_id, "started": started,
+               "base": ctx.base, "run_id": ctx.run_id, "recipe_book_version": book,
+               "started": started,
                "finished": _dt.datetime.now().isoformat(timespec="seconds"),
                "platform": sys.platform, "detail": detail}
         (d / "result.json").write_text(json.dumps(res, indent=2), encoding="utf-8")
         (d / "report.md").write_text(
             f"# Stage {s}: {status}\n\nWorktree `{ctx.wt}` at {head}, base {ctx.base}, "
-            f"run {ctx.run_id}, platform {sys.platform}.\n\n```\n" + "\n".join(log) + "\n```\n",
+            f"run {ctx.run_id}, recipe book {book}, platform {sys.platform}.\n\n```\n" + "\n".join(log) + "\n```\n",
             encoding="utf-8")
         summary.append((s, status))
         print(f"{s:10s} {status}")
