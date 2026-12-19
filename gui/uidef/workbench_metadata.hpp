@@ -41,6 +41,8 @@ struct MetaEvidence { std::string kind, confidence, source, detail; };
 struct MetaTable {
     std::string id, name, family, profile, kind, rows, flavor, primary_key, where, run;
     std::string rules_source;   // where the rule bindings came from (M3b)
+    // A house catalog's register line (labtalk/registries/dogfood_tables.csv).
+    std::string lane, seed, schema_doc, about;
     std::size_t family_index{};
     std::vector<MetaField> fields;
     std::vector<MetaTag> tags;
@@ -49,6 +51,7 @@ struct MetaTable {
 };
 struct MetaFamily {
     std::string id, name, category, kind, lives, licence;
+    std::string register_groups;   // a house catalog's dogfood register groups
     std::vector<std::size_t> tables;   // indexes into MetadataModel::tables
     std::vector<MetaEvidence> evidence;   // how the harvest measured this family
 };
@@ -72,7 +75,15 @@ MetadataModel inspect_metadata(const std::filesystem::path& folder);
 
 // Search: families whose name matches, or that hold a table whose name
 // matches (case-insensitive substring). Empty text keeps every family.
-std::vector<std::size_t> metadata_family_matches(const MetadataModel&, const std::string& text);
+// kind: "" every family, "schema" test/benchmark/sample schemas, "catalog" the
+// house's own system catalogs (M3b).
+std::vector<std::size_t> metadata_family_matches(const MetadataModel&, const std::string& text,
+                                                 const std::string& kind = {});
+// The house's security catalogs (dogfood GROUP identity) are never harvested
+// (owner ruling 2026-12-16, V-g: shown locally to the owner or a MAINTAINER only).
+inline constexpr const char* kIdentityNote =
+    "Identity and security catalogs are not harvested; they are shown only to the owner or a MAINTAINER "
+    "on this machine (ruling V-g).";
 // The family's tables, filtered the same way unless the family name itself matches.
 std::vector<std::size_t> metadata_table_matches(const MetadataModel&, std::size_t family, const std::string& text);
 

@@ -189,6 +189,10 @@ def build_graph(catalog: dict, layouts: dict[str, list[dict]], run_id: str,
             g.edge(fo, to, "HAS_TABLE", evid)
             for k in ("kind", "rows", "where", "flavor", "primary_key", "note"):
                 g.attr(to, k, t.get(k), evid)
+            # A house catalog's register line (dogfood_tables.csv): lane, seed
+            # script, schema document, what it is for (M3b house catalogs).
+            for k in ("lane", "seed", "schema_doc", "about"):
+                g.attr(to, k, t.get(k), evid, memo=True)
             fobj = {}
             display = {str(k).upper(): v for k, v in (t.get("display") or {}).items()}
             rules = t.get("rules") or {}

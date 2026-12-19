@@ -125,6 +125,7 @@ class Workbench : public wxEvtHandler {
     // Metadata page (metadata viewer M3, DQ-0093): read-only, off the engine
     // worker -- the catalog reader only opens the dictionary DBFs for reading.
     wxComboBox* meta_source_{};
+    wxComboBox* meta_show_{};   // Schemas and house catalogs / Schemas / House catalogs
     wxTextCtrl* meta_find_{};
     wxStaticText* meta_stat_{};
     wxListCtrl *meta_fam_{}, *meta_tab_{}, *meta_fld_{}, *meta_tag_{}, *meta_rel_{}, *meta_dsp_{}, *meta_rul_{}, *meta_prv_{};
@@ -137,7 +138,8 @@ class Workbench : public wxEvtHandler {
     unsigned meta_smoke_ticks_{};
     int meta_smoke_page_{-1};
     bool meta_smoke_picked_{};
-    std::string meta_smoke_table_;   // --metadata-table NAME: the smoke shows this table
+    std::string meta_smoke_table_;   // --metadata-table [FAMILY/]NAME: the smoke shows this table
+    std::string meta_smoke_show_;    // --metadata-show all|schemas|catalogs
     std::vector<std::string> meta_captures_;
     wxStaticText* paths_note_{};
     bool follow_catalog_{true}, catalog_refresh_queued_{}, paths_smoke_{}, paths_ok_{true};
@@ -264,6 +266,10 @@ public:
         }
         meta_source_ = control<wxComboBox>(frame, "META_SRCBOX");
         meta_source_->SetWindowStyleFlag(meta_source_->GetWindowStyleFlag() | wxCB_READONLY);
+        meta_show_ = control<wxComboBox>(frame, "META_SHWBOX");
+        meta_show_->SetWindowStyleFlag(meta_show_->GetWindowStyleFlag() | wxCB_READONLY);
+        for (const char* s : {"Schemas and house catalogs", "Schemas", "House catalogs"}) meta_show_->Append(s);
+        meta_show_->SetSelection(0);
         meta_find_ = control<wxTextCtrl>(frame, "META_FNDBOX");
         meta_find_->SetHint("Search families and tables");
         meta_stat_ = control<wxStaticText>(frame, "META_NOTE");
@@ -306,6 +312,7 @@ public:
         meta_rul_->SetColumnWidth(3, 260); meta_rul_->SetColumnWidth(4, 160);
         columns(meta_prv_, {"Property", "Value"});
         meta_source_->Bind(wxEVT_COMBOBOX, [this](wxCommandEvent&) { metadata_read(); });
+        meta_show_->Bind(wxEVT_COMBOBOX, [this](wxCommandEvent&) { metadata_families(); });
         meta_find_->Bind(wxEVT_TEXT, [this](wxCommandEvent&) { metadata_families(); });
         meta_fam_->Bind(wxEVT_LIST_ITEM_SELECTED, [this](wxListEvent&) { metadata_tables(); });
         meta_tab_->Bind(wxEVT_LIST_ITEM_SELECTED, [this](wxListEvent&) { metadata_detail(); });
@@ -498,6 +505,7 @@ public:
             else if (arg == "--store-image-smoke") store_smoke_ = true;
             else if (arg == "--paths-smoke") paths_smoke_ = true;
             else if (arg == "--metadata-smoke" && i + 1 < wxTheApp->argc) meta_smoke_ = wxString(wxTheApp->argv[++i]).ToStdWstring();
+            else if (arg == "--metadata-show" && i + 1 < wxTheApp->argc) meta_smoke_show_ = wxString(wxTheApp->argv[++i]).ToStdString();
             else if (arg == "--metadata-table" && i + 1 < wxTheApp->argc) meta_smoke_table_ = wxString(wxTheApp->argv[++i]).Upper().ToStdString();
             else if (arg == "--loadview-smoke") loadview_smoke_ = true;
             else if (arg == "--openload-smoke") openload_smoke_ = true;
@@ -666,6 +674,8 @@ public:
             if (auto* main = dynamic_cast<wxNotebook*>(wxWindow::FindWindowByName("MAIN", frame_))) main->SetSelection(4);
             if (!meta_started_) metadata_action("refresh");
             if (meta_sources_.empty()) meta_smoke_ticks_ = 1;
+            if (meta_smoke_show_ == "schemas") meta_show_->SetSelection(1);
+            else if (meta_smoke_show_ == "catalogs") meta_show_->SetSelection(2);
             return;
         }
         if (!meta_smoke_ticks_ || --meta_smoke_ticks_) return;
@@ -734,6 +744,8 @@ public:
             << "\nfolder=" << meta_.folder.string() << "\nfamilies=" << meta_fam_->GetItemCount()
             << "\ntables=" << meta_tab_->GetItemCount() << "\nfields=" << meta_fld_->GetItemCount()
             << "\ntags=" << meta_tag_->GetItemCount() << "\nrelations=" << meta_rel_->GetItemCount()
+            << "\nshow=" << meta_show_->GetStringSelection().ToStdString()
+            << "\nfamilies_listed=" << meta_fam_rows_.size()
             << "\ndisplay=" << shown_rows(meta_dsp_) << "\nrules=" << shown_rows(meta_rul_)
             << "\nprovenance=" << meta_prv_->GetItemCount() << "\nstatus=" << meta_stat_->GetLabel().ToStdString() << "\n";
         for (const auto& c : meta_captures_) out << "capture=" << c << "\n";
@@ -751,13 +763,20 @@ public:
     }
     void metadata_families() {
         meta_fam_->Freeze(); meta_fam_->DeleteAllItems();
-        meta_fam_rows_ = dottalk::workbench::metadata_family_matches(meta_, meta_find_->GetValue().ToStdString());
+        const int show = meta_show_->GetSelection();
+        meta_fam_rows_ = dottalk::workbench::metadata_family_matches(meta_, meta_find_->GetValue().ToStdString(),
+                                                                    show == 1 ? "schema" : show == 2 ? "catalog" : "");
         for (const auto i : meta_fam_rows_) {
             const auto& f = meta_.families[i];
             row(meta_fam_, {f.name, std::to_string(dottalk::workbench::metadata_table_matches(meta_, i,
                 meta_find_->GetValue().ToStdString()).size()), f.category});
         }
+        // House catalogs: say where the identity catalogs are (V-g), on a row
+        // that selects nothing (it is past meta_fam_rows_).
+        if (show == 2) row(meta_fam_, {"(identity and security: not harvested, owner only)", "", "security"});
         meta_fam_->Thaw();
+        if (show == 2) meta_fam_->SetToolTip(dottalk::workbench::kIdentityNote);
+        else meta_fam_->UnsetToolTip();
         meta_tab_->DeleteAllItems(); metadata_clear_detail();
         if (!meta_fam_rows_.empty()) meta_fam_->SetItemState(0, wxLIST_STATE_SELECTED | wxLIST_STATE_FOCUSED,
                                                              wxLIST_STATE_SELECTED | wxLIST_STATE_FOCUSED);
@@ -801,9 +820,16 @@ public:
                  {"Table", t.name}, {"Family", t.family}, {"Kind", t.kind}, {"Rows (measured)", t.rows},
                  {"Flavor", t.flavor}, {"Primary key", t.primary_key}, {"Where", t.where},
                  {"Rules from", t.rules_source},
+                 {"Register lane", t.lane}, {"Seed script", t.seed}, {"Schema document", t.schema_doc},
+                 {"About", t.about},
                  {"Detail source", t.profile}, {"Object id", t.id}, {"Dictionary folder", meta_.folder.string()}})
             if (!v.empty()) row(meta_prv_, {k, v});
         if (!t.run.empty()) row(meta_prv_, {"Harvest run", t.run});
+        if (t.family_index < meta_.families.size()) {
+            const auto& fam = meta_.families[t.family_index];
+            if (!fam.kind.empty()) row(meta_prv_, {"Family kind", fam.kind == "catalog" ? "house catalog" : fam.kind});
+            if (!fam.register_groups.empty()) row(meta_prv_, {"Register groups", fam.register_groups});
+        }
         const auto evidence_row = [&](const char* who, const dottalk::workbench::MetaEvidence& e) {
             row(meta_prv_, {who, e.kind + " / " + e.confidence + (e.source.empty() || e.source == t.run ? "" : " / run " + e.source) +
                                  (e.detail.empty() ? "" : " / " + e.detail)});
