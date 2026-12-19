@@ -1,11 +1,13 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<!-- gui/uidef/house_dpi_aware.manifest -- the house wx apps draw for the
+<!-- gui/uidef/house_dpi_aware.manifest: the house wx apps draw for the
      display's own scaling instead of being stretched as a bitmap by Windows
      (owner 2026-12-19: "you can change the house app to scaling-aware").
      Per-monitor v2 where Windows has it (10 1703+), per-monitor before that.
      Linked into cascade_app and arctictalk_workbench by gui/uidef/CMakeLists.txt;
      the linker merges it with its own default manifest. Microsoft's reference:
-     "Setting the default DPI awareness for a process" (learn.microsoft.com). -->
+     "Setting the default DPI awareness for a process" (learn.microsoft.com).
+     XML forbids a double hyphen inside a comment, so the house "use two
+     hyphens for a dash" rule does not apply here (mt.exe c1010070, LNK1327). -->
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0"
           xmlns:asmv3="urn:schemas-microsoft-com:asm.v3">
   <asmv3:application>
