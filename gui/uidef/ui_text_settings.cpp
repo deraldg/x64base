@@ -3,6 +3,7 @@
 
 #include <wx/display.h>
 #include <wx/frame.h>
+#include <wx/bookctrl.h>
 #include <wx/listbox.h>
 #include <wx/listctrl.h>
 #include <wx/menu.h>
@@ -189,6 +190,17 @@ void apply_tree(wxWindow* w, const Settings& s, int sys) {
 // of its own reports its parent's, so reading after the parent changed took
 // the new size as its base (measured: tabs and buttons stuck at the new size
 // after Normal text size).
+// A page that was hidden when the letters changed measured its controls with
+// the old letters (GTK restyles a hidden widget lazily, and wx caches the
+// best size): measured, the Workbench Paths page showed squeezed buttons and
+// half-height labels at 20 pt. Re-measure a page when it is shown.
+void remeasure_tree(wxWindow* w) {
+    w->InvalidateBestSize();
+    if (dynamic_cast<wxListCtrl*>(w)) return;
+    for (wxWindow* c : w->GetChildren())
+        if (!c->IsTopLevel()) remeasure_tree(c);
+}
+
 void capture_tree(wxWindow* w) {
     base_of(w);
     if (dynamic_cast<wxListCtrl*>(w)) return;
@@ -259,6 +271,18 @@ void install(wxFrame* frame) {
     apply_all(frame, g_now);   // also at the system size: entry hints get their room
     fit_screen(frame);
     frame->CallAfter([frame] { fit_screen(frame); });   // once shown and placed
+    frame->Bind(wxEVT_BOOKCTRL_PAGE_CHANGED, [](wxBookCtrlEvent& e) {
+        e.Skip();
+        auto* book = dynamic_cast<wxBookCtrlBase*>(e.GetEventObject());
+        if (!book) return;
+        wxWindow* page = book->GetCurrentPage();
+        if (!page) return;
+        book->CallAfter([page] {
+            remeasure_tree(page);
+            page->Layout();
+            page->SendSizeEvent();
+        });
+    });
 
     wxMenuBar* bar = frame->GetMenuBar();
     if (!bar) { bar = new wxMenuBar; frame->SetMenuBar(bar); }
