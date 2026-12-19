@@ -188,8 +188,11 @@ export default function SchemasPage() {
           <h2 className="mt-2 text-3xl font-semibold tracking-tight">SQLite authority and x64base mirror</h2>
           <p className="mt-3 max-w-4xl leading-7 text-muted">
             Structural parity is visible without claiming identical native capabilities. SQLite
-            retains relational enforcement and view SQL. The x64base side provides inspectable DBF
-            projections and snapshots, while sidecars preserve the semantics that DBF cannot enforce.
+            retains foreign-key, CHECK and view-SQL semantics (foreign keys are enforced when a
+            connection turns them on). The x64base side carries 43 inspectable X64 DBFs: 34 table
+            projections with native primary keys and 9 read-only view snapshots. Sidecars preserve
+            what DBF does not enforce: the 58 foreign-key relations, CHECK constraints, defaults and
+            view SQL.
           </p>
         </div>
         <a href="/images/schemas/cascade-dual-carrier-schema-v1.svg" className="block overflow-auto rounded-lg border border-border bg-card/30 p-3">
