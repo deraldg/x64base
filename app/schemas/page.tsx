@@ -336,6 +336,17 @@ export default function SchemasPage() {
             );
           })}
         </div>
+        {/* Restored under the catalog cards (owner 2026-12-19, DDECOLOGY-029:
+          * "Put it back on /schemas"); markup as it stood before e9f8816d3. */}
+        <a href="/images/schemas/database-ecology-schema-catalog-v1.svg" className="block overflow-auto rounded-lg border border-border bg-card/30 p-3">
+          <Image
+            src="/images/schemas/database-ecology-schema-catalog-v1.svg"
+            alt="Database schema catalog showing MCC, HELP, metadata, identity, AI-BBS, AI Portal, DataDict, documentation, locale, application, and fixture families"
+            width={1800}
+            height={1150}
+            className="min-h-[520px] w-full min-w-[900px] object-contain"
+          />
+        </a>
         <div className="rounded-lg border border-border bg-bg/30 p-5 text-sm leading-6 text-muted">
           <strong className="text-fg">What is not here:</strong> the identity and access-control
           tables (members, roles, grants, tokens) are never published. LMDB environments, CDX and
