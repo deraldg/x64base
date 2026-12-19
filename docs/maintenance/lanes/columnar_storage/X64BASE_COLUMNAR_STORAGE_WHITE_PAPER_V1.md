@@ -261,3 +261,41 @@ row (about a quarter of the remaining time), a string copy per text leaf, and
 D (date) leaves, which TPC-H uses heavily and C0b leaves to the evaluator.
 True column-at-a-time batches need field bytes straight from the block
 buffer; that is the C1 sidecar's job, not a reason to touch the core now.
+
+## C0c result (2026-12-18 PT): the visibility gate and date leaves
+
+Measured first, on the 1M-row table with a date column (Linux, best of 3,
+incl. start-up): `C > 50` 0.19 s, `G = 'G0001'` 0.15 s, `D > '1995-01-01'`
+0.73 s, `D >= CTOD("1995-01-01")` 2.01 s. Three findings:
+
+1. `filter::visible` -- the SET FILTER / SET DELETED gate that LIST, COUNT,
+   LOCATE, SCAN and logical navigation all ask -- built a full record view
+   (four `std::function`s and a shared cache) for every row even when no
+   filter and no FOR would read it: about a third of a COUNT FOR after C0b.
+   It now builds the view only when one of them will.
+2. Date leaves were not bound, so a TPC-H-style date predicate paid the whole
+   general path. A D field against `'YYYY-MM-DD'` (or a date literal) now
+   binds: decided when the stored value is exactly eight digits (what
+   `normalize_for_compare('D')` returns unchanged), Defer otherwise.
+3. `CTOD("...")` is re-expanded as text on every row (the predicate is not
+   hoistable): 2 s. Not changed here -- it is the shared expression
+   preprocessing every command uses, so it gets its own step.
+
+| Linux cloud, 1M rows, best of 3, incl. start-up | before | C0c |
+| --- | --- | --- |
+| `COUNT FOR C > 50` | 0.18 s | 0.11 s |
+| `COUNT FOR A > 10 .AND. C > 50 .AND. B > 'K0005'` | 0.26 s | 0.19 s |
+| `COUNT FOR G = 'G0001'` | 0.15 s | 0.07 s |
+| `COUNT FOR D > '1995-01-01'` | 0.75 s | 0.09 s |
+| `COUNT FOR '1995-01-01' <= D .AND. C > 50` | 0.91 s | 0.11 s |
+
+Proof: about 3,000 generated predicates (three seeds) with number, text and
+date leaves (NULL and blank dates, bad ISO text, 8-digit text, opaque date
+functions), COUNT / COUNT LIST / LIST, SET CASE, SET DELETED and SET FILTER,
+over an x64 and a VFP table: identical transcripts from the new build, the
+new build under `DOTTALK_BOUND_EVAL=0`, and the base build. All 194
+registered specs: identical PASS/FAIL verdicts, base vs new (Linux).
+SCAN_BOUND_EVAL gains B13-B16.
+
+Not in the FOR grammar today, noticed while measuring: `DATE '1995-01-01'`
+and `{^1995-01-01}` (SQLSEL accepts the first).

@@ -15,18 +15,22 @@
 * opaque term on either side of AND/OR. To compare both paths run the spec
 * twice, once with DOTTALK_BOUND_EVAL=0 in the environment.
 *
+* C0c (2026-12-18 PT) adds D: a date field against 'YYYY-MM-DD' binds too
+* (B13-B15), and B16 runs a FOR under SET FILTER (the visibility check now
+* builds a record view only when a filter or FOR reads it).
+*
 * Fixture SBEFIX (x64, N and C nullable):
-*   rec  N      C        K
-*    1   1.50   abc      123
-*    2   50.00  ABC      12.5
-*    3   NULL   " abc"   K05
-*    4   blank  Zeta     zeta
-*    5   -2.50  NULL     -7
-*    6   100.00 "abc  "  abc
-*    7   49.99  ""       A
-*    8   50.01  zeta     Z
-*    9   7.00   K0005    7
-*   10   0.00   "a b"    ""
+*   rec  N      C        K      D
+*    1   1.50   abc      123    1995-01-01
+*    2   50.00  ABC      12.5   1994-12-31
+*    3   NULL   " abc"   K05    NULL
+*    4   blank  Zeta     zeta   blank
+*    5   -2.50  NULL     -7     1995-06-15
+*    6   100.00 "abc  "  abc    1992-01-01
+*    7   49.99  ""       A      2000-02-29
+*    8   50.01  zeta     Z      1995-01-02
+*    9   7.00   K0005    7      1998-12-01
+*   10   0.00   "a b"    ""     1995-01-01
 * ============================================================================
 
 SET ECHO OFF
@@ -42,20 +46,23 @@ FORMULA "SBE-BEGIN"
 
 ERASE TABLE SBEFIX CONFIRM
 
-CREATE X64 SBEFIX (N N(8,2) NULL, C C(8) NULL, K C(6))
+CREATE X64 SBEFIX (N N(8,2) NULL, C C(8) NULL, K C(6), D D NULL)
 
 APPEND BLANK
 REPLACE N WITH 1.5
 REPLACE C WITH "abc"
 REPLACE K WITH "123"
+REPLACE D WITH CTOD("1995-01-01")
 APPEND BLANK
 REPLACE N WITH 50
 REPLACE C WITH "ABC"
 REPLACE K WITH "12.5"
+REPLACE D WITH CTOD("1994-12-31")
 APPEND BLANK
 REPLACE N WITH NULL
 REPLACE C WITH " abc"
 REPLACE K WITH "K05"
+REPLACE D WITH NULL
 APPEND BLANK
 REPLACE C WITH "Zeta"
 REPLACE K WITH "zeta"
@@ -63,26 +70,32 @@ APPEND BLANK
 REPLACE N WITH -2.5
 REPLACE C WITH NULL
 REPLACE K WITH "-7"
+REPLACE D WITH CTOD("1995-06-15")
 APPEND BLANK
 REPLACE N WITH 100
 REPLACE C WITH "abc  "
 REPLACE K WITH "abc"
+REPLACE D WITH CTOD("1992-01-01")
 APPEND BLANK
 REPLACE N WITH 49.99
 REPLACE C WITH ""
 REPLACE K WITH "A"
+REPLACE D WITH CTOD("2000-02-29")
 APPEND BLANK
 REPLACE N WITH 50.01
 REPLACE C WITH "zeta"
 REPLACE K WITH "Z"
+REPLACE D WITH CTOD("1995-01-02")
 APPEND BLANK
 REPLACE N WITH 7
 REPLACE C WITH "K0005"
 REPLACE K WITH "7"
+REPLACE D WITH CTOD("1998-12-01")
 APPEND BLANK
 REPLACE N WITH 0
 REPLACE C WITH "a b"
 REPLACE K WITH ""
+REPLACE D WITH CTOD("1995-01-01")
 CLOSE ALL
 
 USE SBEFIX
@@ -141,6 +154,26 @@ COUNT FOR C <> 'zz'
 RECALL ALL
 SET DELETED OFF
 FORMULA "SBE-B12-END"
+
+FORMULA "SBE-B13-BEGIN"
+COUNT FOR D > '1995-01-01'
+FORMULA "SBE-B13-END"
+
+FORMULA "SBE-B14-BEGIN"
+COUNT FOR '1995-01-01' >= D .OR. N < 0
+FORMULA "SBE-B14-END"
+
+FORMULA "SBE-B15-BEGIN"
+COUNT FOR D = '1995-01-01' .AND. C <> 'zz'
+COUNT FOR .NOT. (D <> '1995-01-01')
+FORMULA "SBE-B15-END"
+
+FORMULA "SBE-B16-BEGIN"
+SET FILTER TO D > '1994-12-31'
+COUNT FOR N > 1
+COUNT
+SET FILTER TO
+FORMULA "SBE-B16-END"
 
 CLOSE ALL
 ERASE TABLE SBEFIX CONFIRM

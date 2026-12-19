@@ -33,14 +33,14 @@ namespace dottalk::expr {
 
 namespace {
 
-enum class NodeKind : std::uint8_t { Opaque, And, Or, Not, NumLeaf, TextLeaf };
+enum class NodeKind : std::uint8_t { Opaque, And, Or, Not, NumLeaf, TextLeaf, DateLeaf };
 
 struct Node {
     NodeKind kind = NodeKind::Opaque;
     int lhs = -1, rhs = -1;        // child node indexes (And/Or: both; Not: lhs)
     int field1 = 0;                // 1-based field index (leaves)
     CmpOp op = CmpOp::EQ;          // normalised: field <op> literal
-    double num = 0.0;              // NumLeaf literal
+    double num = 0.0;              // NumLeaf literal; DateLeaf YYYYMMDD as a number
     std::string text_exact;        // TextLeaf literal, trimmed
     std::string text_fold;         // TextLeaf literal, trimmed + upper
 };
@@ -63,6 +63,16 @@ std::string_view trim_view(std::string_view s) {
     while (b < e && std::isspace(static_cast<unsigned char>(s[b]))) ++b;
     while (e > b && std::isspace(static_cast<unsigned char>(s[e - 1]))) --e;
     return s.substr(b, e - b);
+}
+
+// eval.cpp's iso_date_text: 'YYYY-MM-DD' (digits checked, not the calendar).
+bool iso_date_text(const std::string& v, std::string& d8) {
+    if (v.size() != 10 || v[4] != '-' || v[7] != '-') return false;
+    for (std::size_t i : {0u, 1u, 2u, 3u, 5u, 6u, 8u, 9u}) {
+        if (!std::isdigit(static_cast<unsigned char>(v[i]))) return false;
+    }
+    d8 = v.substr(0, 4) + v.substr(5, 2) + v.substr(8, 2);
+    return true;
 }
 
 CmpOp mirror(CmpOp op) {
@@ -151,6 +161,23 @@ struct Binder {
             n.kind = NodeKind::TextLeaf;
             n.text_exact = std::string(trim_view(v));
             n.text_fold = upper_copy(n.text_exact);
+        } else if (type == 'D' && (typeid(*lit) == typeid(LitString) ||
+                                   typeid(*lit) == typeid(LitDate))) {
+            // compare_exprs: an ISO 'YYYY-MM-DD' text facing a date operand
+            // becomes LitDate(YYYYMMDD); both sides then read as numbers
+            // (value_as_number: the D field via normalize_for_compare, the
+            // LitDate via to_number of its text). Any other text is left to it.
+            const std::string& v = static_cast<const LitString*>(lit)->v;
+            std::string d8;
+            if (typeid(*lit) == typeid(LitString)) {
+                if (!iso_date_text(v, d8)) return opaque();
+            } else {
+                d8 = v;
+            }
+            const auto num = to_number(d8);
+            if (!num) return opaque();
+            n.kind = NodeKind::DateLeaf;
+            n.num = *num;
         } else {
             return opaque();
         }
@@ -208,6 +235,22 @@ BoundVerdict eval_node(const BoundPredicate& bp, int i, const xbase::DbArea& are
             // (blank, junk) takes compare_exprs' other branches -> Defer.
             double v = 0.0;
             if (!area.fieldNumFromBuffer(n.field1, v)) return BoundVerdict::Defer;
+            return apply(n.op, v, n.num) ? BoundVerdict::True : BoundVerdict::False;
+        }
+
+        case NodeKind::DateLeaf: {
+            // Decided only when the stored value is exactly eight digits: then
+            // normalize_for_compare('D') returns it unchanged and std::stod reads
+            // it exactly. Blank, padded or anything else -> Defer.
+            std::string raw;
+            try { raw = area.decodeFieldFromBuffer(n.field1); }
+            catch (...) { return BoundVerdict::Defer; }
+            if (raw.size() != 8) return BoundVerdict::Defer;
+            double v = 0.0;
+            for (char c : raw) {
+                if (c < '0' || c > '9') return BoundVerdict::Defer;
+                v = v * 10.0 + static_cast<double>(c - '0');
+            }
             return apply(n.op, v, n.num) ? BoundVerdict::True : BoundVerdict::False;
         }
 

@@ -326,6 +326,12 @@ bool visible(xbase::DbArea* area,
             fil_ast = it->second.ast;
     }
 
+    // Columnar lane C0c (2026-12-18 PT): build the record view only when a
+    // filter or a FOR will read it. It was built for every row of every scan
+    // (LIST, COUNT, LOCATE, SCAN, SKIP ...), allocations and all, about a third
+    // of a 1M-row COUNT FOR after C0b. Nothing below reads it otherwise.
+    if (!fil_ast && !for_ast) return true;
+
     auto rv = dottalk::expr::glue::make_record_view(*area);
 
     if (fil_ast && !fil_ast->eval(rv)) return false;
