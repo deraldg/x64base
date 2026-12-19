@@ -10,6 +10,7 @@
 #include "workbench_catalog.hpp"
 #include "workbench_session.hpp"
 #include "workbench_metadata.hpp"
+#include "workbench_metadata_server.hpp"   // M5b (DQ-0095): the page over x64base_sqld
 #include "gui/core/localization.hpp"
 #include "dottalk/build_stamp.hpp"
 // The x64base mark (the smiling database, identity intake 2026-07-12 image 5):
@@ -143,6 +144,8 @@ class Workbench : public wxEvtHandler {
         std::vector<dottalk::datadict::SchemaAnomaly> anomalies;
     };
     std::future<MetaRead> meta_pending_;
+    dottalk::workbench::ServerSpec meta_server_spec_;   // M5b: the UIDEF_SERVER source, when set
+    std::string meta_server_note_;                     // why the UIDEF_SERVER source is not listed
     dottalk::datadict::SchemaDiff meta_diff_;
     std::string meta_compared_with_;
     std::vector<dottalk::datadict::SchemaAnomaly> meta_anom_;
@@ -663,8 +666,24 @@ public:
             keep = chosen;
         } else {
             meta_sources_ = dottalk::workbench::metadata_sources(data);
-            if (!keep.empty() && std::none_of(meta_sources_.begin(), meta_sources_.end(), [&](const auto& m) { return m.folder == keep; }))
+            if (!keep.empty() && keep.string().rfind("server:", 0) != 0 &&
+                std::none_of(meta_sources_.begin(), meta_sources_.end(), [&](const auto& m) { return m.folder == keep; }))
                 meta_sources_.insert(meta_sources_.begin(), {"Folder " + keep.string(), keep, true});
+        }
+        // M5b (DQ-0095): the server the Cascade app's server mode names
+        // (UIDEF_SERVER, UIDEF_SERVER_MEMBER, UIDEF_SERVER_TOKEN_FILE) is a
+        // source too, listed first; the folder slot holds "server:<spec>" as
+        // its key so the choice survives Refresh.
+        {
+            dottalk::workbench::ServerSpec spec;
+            std::string serr;
+            if (dottalk::workbench::server_spec_from_env(spec, serr)) {
+                meta_server_spec_ = spec;
+                meta_sources_.insert(meta_sources_.begin(),
+                                     {"Server " + spec.text(), fs::path("server:" + spec.text()), false, spec.text()});
+            } else if (!serr.empty()) {
+                meta_server_note_ = serr;
+            }
         }
         meta_started_ = true;
         meta_source_->Clear();
@@ -697,21 +716,48 @@ public:
         if (closing_ || meta_pending_.valid()) return;
         const int i = meta_source_->GetSelection();
         if (i < 0 || i >= static_cast<int>(meta_sources_.size())) return;
-        const auto folder = meta_sources_[static_cast<std::size_t>(i)].folder;
-        meta_stat_->SetLabel(wstr("Reading " + folder.string() + " ..."));
+        const auto src = meta_sources_[static_cast<std::size_t>(i)];
+        meta_stat_->SetLabel(wstr("Reading " + (src.server.empty() ? src.folder.string() : "server " + src.server) + " ..."));
         const int c = meta_compare_->GetSelection() - 1;
-        const fs::path other = c >= 0 && c < static_cast<int>(meta_sources_.size()) ? meta_sources_[static_cast<std::size_t>(c)].folder : fs::path{};
-        const std::string other_label = c >= 0 && c < static_cast<int>(meta_sources_.size()) ? meta_sources_[static_cast<std::size_t>(c)].label : std::string{};
+        const bool has_other = c >= 0 && c < static_cast<int>(meta_sources_.size());
+        const auto other = has_other ? meta_sources_[static_cast<std::size_t>(c)] : dottalk::workbench::MetadataSource{};
         const bool copy = c == static_cast<int>(meta_sources_.size());
-        meta_pending_ = std::async(std::launch::async, [folder, other, other_label, copy] {
+        const auto spec = meta_server_spec_;
+        meta_pending_ = std::async(std::launch::async, [src, other, has_other, copy, spec] {
+            // A folder through the harvest reader; a server over XWP META (M5b).
+            const auto load = [&spec](const dottalk::workbench::MetadataSource& s) {
+                return s.server.empty() ? dottalk::workbench::inspect_metadata(s.folder)
+                                        : dottalk::workbench::inspect_metadata_server(spec);
+            };
             MetaRead r;
             r.copy = copy;
-            r.shown = dottalk::workbench::inspect_metadata(folder);
+            r.shown = load(src);
             if (r.shown.ok()) r.anomalies = dottalk::datadict::metadata_anomalies(r.shown);
-            if (!other.empty()) {
-                // What changed from the compared snapshot to the shown one.
-                r.diff = dottalk::datadict::diff_metadata(dottalk::workbench::inspect_metadata(other), r.shown);
-                r.compared_with = other_label;
+            if (has_other) {
+                // What changed from the compared source to the shown one. A
+                // server database has one family named for the server, so
+                // against a harvest it is compared with the harvested family
+                // that shares most of its table names (the same folder).
+                const auto before = load(other);
+                if (r.shown.ok() && before.ok() && (src.server.empty() != other.server.empty())) {
+                    const bool shown_is_server = !src.server.empty();
+                    const auto& srv = shown_is_server ? r.shown : before;
+                    const auto& folder = shown_is_server ? before : r.shown;
+                    const auto f = srv.families.empty() ? static_cast<std::size_t>(-1)
+                                                        : dottalk::workbench::best_family_match(folder, srv.families[0], srv);
+                    if (f == static_cast<std::size_t>(-1)) {
+                        r.diff.error = "no harvested family shares a table name with the server database";
+                    } else {
+                        const auto fk = dottalk::datadict::family_key(folder.families[f]);
+                        const auto sk = dottalk::datadict::family_key(srv.families[0]);
+                        r.diff = shown_is_server ? dottalk::datadict::diff_metadata(before, r.shown, fk, sk)
+                                                 : dottalk::datadict::diff_metadata(before, r.shown, sk, fk);
+                        r.compared_with = other.label + (shown_is_server ? " (family " + fk + ")" : std::string{});
+                    }
+                } else {
+                    r.diff = dottalk::datadict::diff_metadata(before, r.shown);
+                    r.compared_with = other.label;
+                }
             }
             return r;
         });
@@ -740,7 +786,8 @@ public:
             (meta_copy_mode_ ? std::string(" | each x64 copy compared with its original")
                  : meta_compared_with_.empty() ? std::string{}
                  : !meta_diff_.ok() ? " | compare: " + meta_diff_.error
-                 : " | " + std::to_string(meta_diff_.changes.size()) + " changes since " + meta_compared_with_)));
+                 : " | " + std::to_string(meta_diff_.changes.size()) + " changes since " + meta_compared_with_) +
+            (meta_server_note_.empty() ? std::string{} : " | " + meta_server_note_)));
         metadata_families();
     }
     // --metadata-smoke: open the page once the live session has reported its
@@ -836,6 +883,8 @@ public:
             << "\nnotes_total=" << (meta_copy_mode_ ? meta_copy_diff_.notes.size() : std::size_t{0})
             << "\nchanges=" << shown_rows(meta_chg_)
             << "\nanomalies_total=" << meta_anom_.size() << "\nanomalies=" << shown_rows(meta_anm_)
+            << "\nserver=" << (meta_server_spec_.host.empty() ? std::string("none") : meta_server_spec_.text())
+            << "\ndiagnostics=" << meta_.diagnostics.size()
             << "\nprovenance=" << meta_prv_->GetItemCount() << "\nstatus=" << meta_stat_->GetLabel().ToStdString() << "\n";
         for (const auto& c : meta_captures_) out << "capture=" << c << "\n";
         out.close();

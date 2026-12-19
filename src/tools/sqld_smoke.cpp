@@ -33,6 +33,7 @@
 #include "memo/memostore.hpp"
 #include "xbase.hpp"
 #include "xbase/dbf_create.hpp"
+#include "sqld_test_server.hpp"   // free_port, Server (shared test support)
 #include "cdx/cdx.hpp"                  // XWP 1.4: a CDX tag directory for META kind 4
 #include "xbase/formats/cdx.gen.hpp"
 
@@ -109,80 +110,8 @@ void memo_table(const fs::path& dir, const std::string& name, const std::string&
     }
 }
 
-std::uint16_t free_port() {
-    xwp::net::Startup wsa;
-    Socket s = ::socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
-    sockaddr_in a{}; a.sin_family = AF_INET; a.sin_port = 0;
-    ::inet_pton(AF_INET, "127.0.0.1", &a.sin_addr);
-    ::bind(s, reinterpret_cast<sockaddr*>(&a), sizeof a);
-#ifdef _WIN32
-    int len = sizeof a;
-#else
-    socklen_t len = sizeof a;
-#endif
-    ::getsockname(s, reinterpret_cast<sockaddr*>(&a), &len);
-    const std::uint16_t port = ntohs(a.sin_port);
-    xwp::net::close_socket(s);
-    return port;
-}
-
-// ------------------------------------------------------------------ server process
-
-struct Server {
-#ifdef _WIN32
-    PROCESS_INFORMATION pi{};
-#else
-    pid_t pid = -1;
-#endif
-    bool start(const std::string& exe, const fs::path& config, const fs::path& out) {
-#ifdef _WIN32
-        std::string cmd = "\"" + exe + "\" --config \"" + config.string() + "\"";
-        SECURITY_ATTRIBUTES sa{sizeof sa, nullptr, TRUE};
-        HANDLE log = ::CreateFileA(out.string().c_str(), GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, &sa,
-                                   CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-        STARTUPINFOA si{}; si.cb = sizeof si; si.dwFlags = STARTF_USESTDHANDLES;
-        si.hStdOutput = log; si.hStdError = log; si.hStdInput = nullptr;
-        const BOOL ok = ::CreateProcessA(nullptr, cmd.data(), nullptr, nullptr, TRUE, CREATE_NEW_PROCESS_GROUP,
-                                         nullptr, nullptr, &si, &pi);
-        ::CloseHandle(log);
-        return ok != 0;
-#else
-        pid = ::fork();
-        if (pid == 0) {
-            FILE* f = std::freopen(out.string().c_str(), "w", stderr);
-            (void)f;
-            ::execl(exe.c_str(), "x64base_sqld", "--config", config.string().c_str(), static_cast<char*>(nullptr));
-            ::_exit(127);
-        }
-        return pid > 0;
-#endif
-    }
-    bool running() {
-#ifdef _WIN32
-        return ::WaitForSingleObject(pi.hProcess, 0) == WAIT_TIMEOUT;
-#else
-        int st = 0;
-        return ::waitpid(pid, &st, WNOHANG) == 0;
-#endif
-    }
-    void stop() {
-#ifdef _WIN32
-        // CTRL_BREAK to its own process group: the listener's console handler stops it.
-        ::GenerateConsoleCtrlEvent(CTRL_BREAK_EVENT, pi.dwProcessId);
-        if (::WaitForSingleObject(pi.hProcess, 15000) != WAIT_OBJECT_0) ::TerminateProcess(pi.hProcess, 1);
-        ::CloseHandle(pi.hThread); ::CloseHandle(pi.hProcess);
-#else
-        ::kill(pid, SIGTERM);
-        for (int i = 0; i < 150; ++i) {
-            int st = 0;
-            if (::waitpid(pid, &st, WNOHANG) == pid) return;
-            std::this_thread::sleep_for(100ms);
-        }
-        ::kill(pid, SIGKILL);
-        int st = 0; ::waitpid(pid, &st, 0);
-#endif
-    }
-};
+// free_port() and Server: src/tools/sqld_test_server.hpp (shared with the
+// Workbench metadata server test, M5b).
 
 // ------------------------------------------------------------------ client
 
@@ -459,7 +388,7 @@ int main(int argc, char** argv) {
         }
         table(dbrw / "nokey.dbf", {{"ID", 'N', 6, 0}, {"NAME", 'C', 12, 0}}, {{"1", "Kim"}});
 
-        const std::uint16_t port = free_port();
+        const std::uint16_t port = sqldtest::free_port();
         const fs::path log = root / "sqld.log";
         const fs::path cfg = root / "sqld.json";
         {
@@ -474,7 +403,7 @@ int main(int argc, char** argv) {
                 << "  \"data_root\": " << js(root / "data") << ",\n"
                 << "  \"log\": " << js(log) << "\n}\n";
         }
-        Server server;
+        sqldtest::Server server;
         check(server.start(exe, cfg, root / "listener.out"), "server process started");
         bool up = false;
         for (int i = 0; i < 100 && !up; ++i) {
