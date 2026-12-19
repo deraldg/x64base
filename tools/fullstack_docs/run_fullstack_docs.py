@@ -214,6 +214,21 @@ def cmake_build(ctx: Ctx, d: Path, log: list[str], target: str, retries: int = 2
     return rc
 
 
+def stage_runtime(ctx: Ctx, d: Path, log: list[str]) -> int:
+    """Copy the newest Release build into <worktree>/dottalkpp/bin, as datarun does.
+
+    A fresh worktree has no dottalkpp/bin/dottalkpp.exe (*.exe is gitignored), and
+    the tools that run the engine directly (accomplishments.py under the matrix
+    check) then failed with a bare WinError 2 (run 4). Uses launch-common.ps1's
+    own Update-DotTalkRuntimeExe so there is one staging rule, not two.
+    """
+    wt = str(ctx.wt).replace("'", "''")
+    return pwsh(f". '{wt}\\launch-common.ps1'; "
+                f"$l = Get-DotTalkLayout -EntryScriptPath '{wt}\\datarun.ps1'; "
+                "Update-DotTalkRuntimeExe -Layout $l -Config Release", ctx, log,
+                d / "stage_runtime.txt")
+
+
 def cmake_cache_has(ctx: Ctx, key: str, value: str) -> bool:
     cache = ctx.wt / "build" / "CMakeCache.txt"
     if not cache.exists():
@@ -992,6 +1007,8 @@ def st_matrix(ctx: Ctx, d: Path, log: list[str]) -> tuple[str, dict]:
     if not ctx.site_root:
         log.append("  --site-root not given (a worktree of x64base-site)")
         return "NOT_RECORDED", {"todo": "pass --site-root <site worktree>"}
+    if stage_runtime(ctx, d, log) != 0 or not (ctx.wt / "dottalkpp" / "bin" / "dottalkpp.exe").is_file():
+        return "FAIL", {"why": "could not stage the runtime into dottalkpp/bin (build it first)"}
     rc = run([ctx.py, "tools/fullstack_docs/website_matrix_check.py", "--root", ".",
               "--site-root", str(ctx.site_root)], ctx.wt, log, d / "matrix.txt")
     fails = matrix_failures((d / "matrix.txt").read_text(encoding="utf-8", errors="replace"))

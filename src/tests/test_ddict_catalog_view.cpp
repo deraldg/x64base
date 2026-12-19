@@ -271,6 +271,27 @@ int main(int argc, char** argv) {
                 "space-filled imported links are diagnosed, not treated as null or memo text");
         require(view.rows("DDATTR")[0].at("_DD_MEMO_STATE:CATALOG_ATTRIBUTE_DETAIL")=="INVALID",
                 "space-filled memo exports invalid state");
+        // Full-stack run 4 (2026-12-19): x64 WORKSPACE_RELATION rows name the
+        // legacy CATALOG_TABLE objects. They resolve to the legacy object, and
+        // an id that exists in neither family stays a diagnostic.
+        const auto cross = root/"cross_family";
+        fs::create_directories(cross);
+        create(cross,"DDOBJECT","LEGACY_OBJECT_CATALOG",chars({"OBJID","OBJTYPE","NAME","OWNER","STATUS","PROFILE","SRCID"}),
+            {{"OBJ_RUN","CATALOG_TABLE","DDRUN","","READY","ENGINE",""},
+             {"OBJ_GATE","CATALOG_TABLE","DDGATE","","READY","ENGINE",""}});
+        create(cross,"DATA_DICTIONARY_RELATION_EDGES","DATA_DICTIONARY_RELATION_EDGES",
+            chars({"RELATION_EDGE_ID","RELATION_FROM_OBJECT_ID","RELATION_TO_OBJECT_ID","RELATION_EDGE_TYPE","EVIDENCE_RECORD_ID"}),
+            {{"EDGE_CROSS","OBJ_RUN","OBJ_GATE","WORKSPACE_RELATION","ev"},
+             {"EDGE_GHOST","OBJ_RUN","OBJ_NOWHERE","WORKSPACE_RELATION","ev"}});
+        auto cross_view = read_catalog_view(cross);
+        const auto& cross_edge = cross_view.rows("DDEDGE")[0];
+        require(cross_edge.at("FROMOBJ")=="OBJ_RUN" && cross_edge.at("TOOBJ")=="OBJ_GATE" &&
+                cross_edge.at("_DD_FROM_NAME")=="DDRUN" && cross_edge.at("_DD_TO_NAME")=="DDGATE" &&
+                cross_edge.at("_DD_TO_FAMILY")=="LEGACY" && cross_edge.at("_DD_FAMILY")=="X64",
+                "x64 relation to a legacy catalog table resolves across families");
+        require(cross_view.diagnostics.size()==1 &&
+                cross_view.diagnostics[0].find("unresolved target x64:OBJ_NOWHERE")!=std::string::npos,
+                "an endpoint absent from both families stays unresolved");
         const auto bad_schema = root/"bad_schema";
         fs::create_directories(bad_schema);
         create(bad_schema,"DDOBJECT","BAD_SCHEMA_OBJECTS",chars({"OBJID"}),{{"id-only"}});

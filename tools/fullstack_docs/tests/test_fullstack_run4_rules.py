@@ -134,6 +134,29 @@ class MatrixFailures(unittest.TestCase):
         self.assertEqual(rf.matrix_failures("website-matrix-check: PASS -- all current\n"), [])
 
 
+class MissingEngineIsNamed(unittest.TestCase):
+    """accomplishments.py names the missing exe instead of a bare WinError 2."""
+
+    def test_names_the_path(self):
+        import contextlib
+        import io
+        import accomplishments as acc
+        with tempfile.TemporaryDirectory() as t:
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                rc = acc.main(["export", "--check", "--root", t])
+            self.assertEqual(rc, 2)
+            out = buf.getvalue()
+            self.assertIn("engine not found at", out)
+            self.assertIn("dottalkpp.exe", out)
+            self.assertNotIn("WinError", out)
+
+    def test_matrix_stage_stages_the_runtime_first(self):
+        src = (HERE.parent / "run_fullstack_docs.py").read_text(encoding="utf-8")
+        body = src.split("def st_matrix", 1)[1].split("\ndef ", 1)[0]
+        self.assertLess(body.index("stage_runtime("), body.index("website_matrix_check.py"))
+
+
 class PromoteNeedsTheOwner(unittest.TestCase):
     """Without an envelope the stage must stop AWAITING_OWNER, never PASS."""
 

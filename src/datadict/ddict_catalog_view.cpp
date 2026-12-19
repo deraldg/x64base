@@ -130,10 +130,26 @@ CatalogView read_catalog_view(const std::filesystem::path& directory) {
     for (const auto& r : view.rows("DDATTR")) attrs[value_of(r,"ATTRID")] = value_of(r,"ATTRNAME");
     for (auto& edge : view.tables["DDEDGE"]) {
         for (const bool to : {false,true}) {
-            const auto id = value_of(edge,to ? "TOOBJ" : "FROMOBJ");
-            const bool attribute = to && value_of(edge,"_DD_FAMILY") == "X64" && value_of(edge,"EDGETYPE") == "HAS_CATALOG_ATTRIBUTE";
+            const char* endpoint = to ? "TOOBJ" : "FROMOBJ";
+            auto id = value_of(edge,endpoint);
+            const bool x64 = value_of(edge,"_DD_FAMILY") == "X64";
+            const bool attribute = to && x64 && value_of(edge,"EDGETYPE") == "HAS_CATALOG_ATTRIBUTE";
             const auto& domain = attribute ? attrs : objects;
-            const auto it = domain.find(id);
+            auto it = domain.find(id);
+            // Cross-family endpoint (full-stack run 4, 2026-12-19): the x64 proof
+            // family's WORKSPACE_RELATION rows deliberately name the legacy
+            // CATALOG_TABLE objects (candidate_catalog_row_design.py RELATIONS),
+            // because the active catalog stays legacy. Only when the id is absent
+            // from the x64 namespace, resolve it as the legacy object it names.
+            if (it == domain.end() && x64 && !attribute && id.rfind("x64:",0) == 0) {
+                const auto legacy = objects.find(id.substr(4));
+                if (legacy != objects.end()) {
+                    id = id.substr(4);
+                    edge[endpoint] = id;
+                    edge[to ? "_DD_TO_FAMILY" : "_DD_FROM_FAMILY"] = "LEGACY"; // marks the crossing
+                    it = legacy;
+                }
+            }
             edge[to ? "_DD_TO_KIND" : "_DD_FROM_KIND"] = attribute ? "ATTRIBUTE" : "OBJECT";
             if (it != domain.end()) edge[to ? "_DD_TO_NAME" : "_DD_FROM_NAME"] = it->second;
             else view.diagnostics.push_back(value_of(edge,"_DD_TABLE") + ": unresolved " + (to ? "target " : "source ") + id);
