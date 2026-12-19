@@ -48,6 +48,10 @@ docs/maintenance/external_ai_intake/**/payload/**           -text
 *.json  text eol=lf
 *.yml   text eol=lf
 *.yaml  text eol=lf
+# DDICT feed reader page: its LF bytes are hashed into DDICT_MANIFEST.json, so a
+# Windows checkout (text=auto -> CRLF) failed the feed's own artifact hash
+# (measured 2026-12-19, full-stack run 4: "Artifact hash mismatch: dictionary.html").
+**/dictionary.html text eol=lf
 *.sh    text eol=lf
 # .bash was matched only by `* text=auto` above, so a Windows checkout
 # materialized it CRLF -- and a CRLF shebang line is not a shebang on Linux
