@@ -15,6 +15,7 @@
 #include "xbase/x64_memo_slot.hpp"
 
 #include <algorithm>
+#include <charconv>
 #include <cctype>
 #include <cstdlib>
 #include <cstring>
@@ -265,6 +266,27 @@ bool DbArea::fieldNumFromBuffer(int idx1, double& out) const
         buf[n++] = c;
     }
     buf[n] = '\0';
+
+    // Fast exact path (2026-12-18 PT, columnar lane): the padding trimmed,
+    // std::from_chars reads the plain decimal text -- correctly rounded, the
+    // same double strtod returns, without strtod's locale and multi-precision
+    // set-up, which profiled at about a third of a one-term numeric FOR scan.
+    // Anything it does not read whole (a '+' sign, hex, junk) takes the strtod
+    // path below, unchanged.
+    {
+        const char* first = buf;
+        const char* last = buf + n;
+        while (first < last && (*first == ' ' || *first == '\t')) ++first;
+        while (last > first && (last[-1] == ' ' || last[-1] == '\t')) --last;
+        if (first < last) {
+            double fv = 0.0;
+            const auto r = std::from_chars(first, last, fv);
+            if (r.ec == std::errc() && r.ptr == last) {
+                out = fv;
+                return true;
+            }
+        }
+    }
 
     char* end = nullptr;
     const double v = std::strtod(buf, &end);
