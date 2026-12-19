@@ -86,6 +86,7 @@ export const docsSidebar: SidebarGroup[] = [
     label: "Laboratory Campus",
     items: [
       { label: "Academic Start Here", href: "/docs/labtalk/academic-start" },
+      { label: "STEM: Where We Could Fill a Need", href: "/docs/labtalk/stem" },
       { label: "Overview", href: "/docs/labtalk/overview" },
       { label: "AI Portal — Alpha/Experimental", href: "/docs/labtalk/ai-portal" },
       { label: "AI Agent Sync -- Snapshot", href: "/docs/labtalk/agent-sync" },
