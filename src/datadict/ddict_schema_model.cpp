@@ -172,6 +172,7 @@ MetadataModel inspect_metadata(const fs::path& folder) {
             if (mf.contains("register_groups")) f.register_groups = json_text(mf.at("register_groups"));
             if (mf.contains("dbf_dir")) f.dbf_dir = json_text(mf.at("dbf_dir"));
         } catch (...) {}
+        f.copy_of = a(id, "copy_of");
         const auto shown = a(id, "family_name");
         if (!shown.empty() && shown != f.name) f.name = f.name + "  (" + shown + ")";
         fam_ix[id] = m.families.size();
@@ -227,7 +228,7 @@ MetadataModel inspect_metadata(const fs::path& folder) {
     for (const auto& r : objects)
         if (value_of(r, "OBJTYPE") == "CATALOG_TABLE" && !tab_ix.count(value_of(r, "OBJID")))
             loose.push_back(table_for(value_of(r, "OBJID"), loose_family));
-    if (!loose.empty()) m.families.push_back({"", "(no family)", "", "", "", "", {}, {}, loose, {}});
+    if (!loose.empty()) m.families.push_back({"", "(no family)", "", "", "", "", {}, {}, {}, loose, {}});
 
     for (const auto& r : edges) {
         const auto type = value_of(r, "EDGETYPE");
@@ -336,8 +337,55 @@ std::size_t find_family(const MetadataModel& m, const std::string& name) {
     return static_cast<std::size_t>(-1);
 }
 
-SchemaDiff diff_metadata(const MetadataModel& a, const MetadataModel& b,
-                         const std::string& family_a, const std::string& family_b) {
+namespace {
+// The original's table key a copy's table name maps to: the same name, or the
+// one it ends with after a "_" (CASCADE_AP_INVOICES -> AP_INVOICES), longest wins.
+std::string copy_key(const std::map<std::string, const MetaTable*>& originals, const std::string& name) {
+    if (originals.count(name)) return name;
+    std::string best;
+    for (const auto& [k, v] : originals)
+        if (name.size() > k.size() + 1 && name.compare(name.size() - k.size(), k.size(), k) == 0 &&
+            name[name.size() - k.size() - 1] == '_' && k.size() > best.size())
+            best = k;
+    return best.empty() ? name : best;
+}
+// An index's key field, for comparing across engines: the first name in its
+// key expression ("ArtistId", "UPPER(NAME)" -> NAME, "ID,PID" -> ID).
+// A primary key text ("ID" or "A, B") as upper-case field names.
+std::vector<std::string> split_key_fields(const std::string& pk) {
+    std::vector<std::string> out;
+    std::string cur;
+    for (const char c : pk + ",") {
+        if (c == ',' || c == '+' || c == ' ' || c == '(' || c == ')') {
+            if (!cur.empty()) out.push_back(upper(cur));
+            cur.clear();
+        } else if (c != '"' && c != '[' && c != ']' && c != '\'') cur += c;
+    }
+    return out;
+}
+std::string key_field(const std::string& on) {
+    std::string s = upper(on);
+    if (const auto p = s.find('('); p != std::string::npos) {
+        const auto q = s.find(')', p);
+        s = s.substr(p + 1, q == std::string::npos ? std::string::npos : q - p - 1);
+    }
+    std::string out;
+    for (const char c : s) {
+        if (c == ',' || c == '+' || c == ' ') { if (!out.empty()) break; continue; }
+        if (c == '"' || c == '[' || c == ']' || c == '\'') continue;
+        out += c;
+    }
+    return out;
+}
+bool classes_agree(const std::string& a, const std::string& b) {
+    if (a == b || a == "any" || b == "any") return true;
+    // A SQLite BOOLEAN is numeric affinity: N(1) or L both carry it.
+    return (a == "logical" && b == "number") || (a == "number" && b == "logical");
+}
+std::string class_text(const MetaField& f) { return field_type(f) + " (" + type_class(f.type) + ")"; }
+
+SchemaDiff diff_core(const MetadataModel& a, const MetadataModel& b,
+                     const std::string& family_a, const std::string& family_b, bool copy) {
     SchemaDiff d;
     if (!a.ok()) { d.error = a.error; return d; }
     if (!b.ok()) { d.error = b.error; return d; }
@@ -374,7 +422,30 @@ SchemaDiff diff_metadata(const MetadataModel& a, const MetadataModel& b,
         const auto fam = family_key(fa) == family_key(fb) ? family_key(fa) : family_key(fa) + " -> " + family_key(fb);
         std::map<std::string, const MetaTable*> ta, tb;
         for (const auto i : fa.tables) ta[upper(a.tables[i].name)] = &a.tables[i];
-        for (const auto i : fb.tables) tb[upper(b.tables[i].name)] = &b.tables[i];
+        for (const auto i : fb.tables) {
+            const auto k = upper(b.tables[i].name);
+            tb[copy ? copy_key(ta, k) : k] = &b.tables[i];
+        }
+        // A copy: each table's key fields (its primary key on either side and
+        // the columns of every relation declared in either family), so the
+        // tags x64 adds on them become one note, not a change per tag.
+        std::map<std::string, std::set<std::string>> keys;
+        if (copy) {
+            const auto take = [&](const MetadataModel& m, const MetaFamily& f, bool map_names) {
+                for (const auto i : f.tables) {
+                    const auto& t = m.tables[i];
+                    const auto own = map_names ? copy_key(ta, upper(t.name)) : upper(t.name);
+                    for (const auto& c : split_key_fields(t.primary_key)) keys[own].insert(c);
+                    for (const auto& r : t.declared) {
+                        const auto child = map_names ? copy_key(ta, upper(r.child)) : upper(r.child);
+                        const auto parent = map_names ? copy_key(ta, upper(r.parent)) : upper(r.parent);
+                        for (const auto& [cc, pc] : r.on) { keys[child].insert(upper(cc)); keys[parent].insert(upper(pc)); }
+                    }
+                }
+            };
+            take(a, fa, false);
+            take(b, fb, true);
+        }
         std::set<std::string> names;
         for (const auto& [k, v] : ta) names.insert(k);
         for (const auto& [k, v] : tb) names.insert(k);
@@ -395,16 +466,43 @@ SchemaDiff diff_metadata(const MetadataModel& a, const MetadataModel& b,
                 const auto it = fb2.find(upper(f.name));
                 if (it == fb2.end()) { add("removed", "field", fam, tn, f.name, field_type(f), ""); continue; }
                 const MetaField& g = *it->second;
-                if (upper(field_type(f)) != upper(field_type(g))) add("changed", "field", fam, tn, f.name, field_type(f), field_type(g));
+                if (copy) {
+                    if (!classes_agree(type_class(f.type), type_class(g.type)))
+                        add("changed", "field", fam, tn, f.name, class_text(f), class_text(g));
+                } else if (upper(field_type(f)) != upper(field_type(g))) add("changed", "field", fam, tn, f.name, field_type(f), field_type(g));
                 if (display_text(f) != display_text(g)) add("changed", "display", fam, tn, f.name, display_text(f), display_text(g));
                 if (rule_text(f) != rule_text(g)) add("changed", "rule", fam, tn, f.name, rule_text(f), rule_text(g));
             }
             for (const auto& g : B.fields)
                 if (!fa2.count(upper(g.name))) add("added", "field", fam, tn, g.name, "", field_type(g));
-            // Index tags by name.
+            // Index tags by name (a copy: by key field, since the two engines name them apart).
+            if (copy) {
+                std::map<std::string, const MetaTag*> ka, kb;
+                for (const auto& g : A.tags) ka.emplace(key_field(g.on), &g);
+                for (const auto& g : B.tags) kb.emplace(key_field(g.on), &g);
+                for (const auto& [k, g] : ka) {
+                    const auto it = kb.find(k);
+                    if (it == kb.end()) add("removed", "tag", fam, tn, g->name, tag_text(*g), "");
+                    // House rule (AIF-184): UNIQUE may live in the rule tables
+                    // (SYSRULE/SYSRULEBIND) rather than on the tag; that carries it.
+                    else if (g->unique == "T" && it->second->unique != "T" &&
+                             std::none_of(B.fields.begin(), B.fields.end(), [&](const MetaField& f) {
+                                 return upper(f.name) == k && f.rule_unique == "T"; }))
+                        add("changed", "tag", fam, tn, g->name, tag_text(*g), tag_text(*it->second) + " (not unique)");
+                }
+                std::string on_keys;
+                const auto& key_set = keys[n];
+                for (const auto& [k, g] : kb) {
+                    if (ka.count(k)) continue;
+                    if (key_set.count(upper(k))) on_keys += (on_keys.empty() ? "" : ", ") + g->name + " (" + k + ")";
+                    else add("added", "tag", fam, tn, g->name, "", tag_text(*g));
+                }
+                if (!on_keys.empty())
+                    d.notes.push_back({"note", "tag", fam, tn, "", "", "x64 indexes key fields: " + on_keys});
+            }
             std::map<std::string, const MetaTag*> ga, gb;
-            for (const auto& g : A.tags) ga[upper(g.name)] = &g;
-            for (const auto& g : B.tags) gb[upper(g.name)] = &g;
+            if (!copy) for (const auto& g : A.tags) ga[upper(g.name)] = &g;
+            if (!copy) for (const auto& g : B.tags) gb[upper(g.name)] = &g;
             for (const auto& [k, g] : ga) {
                 const auto it = gb.find(k);
                 if (it == gb.end()) add("removed", "tag", fam, tn, g->name, tag_text(*g), "");
@@ -414,16 +512,75 @@ SchemaDiff diff_metadata(const MetadataModel& a, const MetadataModel& b,
             // Relations by direction + other table.
             std::set<std::string> ra, rb;
             for (const auto& r : A.relations) ra.insert(r.direction + " " + upper(r.table));
-            for (const auto& r : B.relations) rb.insert(r.direction + " " + upper(r.table));
+            for (const auto& r : B.relations) rb.insert(r.direction + " " + (copy ? copy_key(ta, upper(r.table)) : upper(r.table)));
             for (const auto& r : ra) if (!rb.count(r)) add("removed", "relation", fam, tn, r, r, "");
             for (const auto& r : rb) if (!ra.count(r)) add("added", "relation", fam, tn, r, "", r);
-            if (A.primary_key != B.primary_key) add("changed", "table", fam, tn, "primary key", A.primary_key, B.primary_key);
-            if (!A.flavor.empty() && !B.flavor.empty() && A.flavor != B.flavor && family_key(fa) == family_key(fb))
+            if (copy && !A.primary_key.empty() && B.primary_key.empty())
+                add("removed", "primary key", fam, tn, "", A.primary_key, "");
+            else if (copy ? upper(A.primary_key) != upper(B.primary_key) : A.primary_key != B.primary_key)
+                add("changed", "table", fam, tn, "primary key", A.primary_key, B.primary_key);
+            if (!copy && !A.flavor.empty() && !B.flavor.empty() && A.flavor != B.flavor && family_key(fa) == family_key(fb))
                 add("changed", "table", fam, tn, "flavor", A.flavor, B.flavor);
-            if (A.rows != B.rows) add("changed", "rows", fam, tn, "", A.rows, B.rows);
+            // A SQLite view has no stored rows; its x64 copy is a materialized snapshot.
+            if (A.rows != B.rows && !(copy && is_view(A))) add("changed", "rows", fam, tn, "", A.rows, B.rows);
         }
     }
     return d;
+}
+}  // namespace
+
+SchemaDiff diff_metadata(const MetadataModel& a, const MetadataModel& b,
+                         const std::string& family_a, const std::string& family_b) {
+    return diff_core(a, b, family_a, family_b, false);
+}
+
+std::string type_class(const std::string& type) {
+    const auto t = upper(trim_copy(type));
+    if (t.empty()) return "any";
+    if (t.size() == 1) {
+        switch (t[0]) {
+            case 'C': case 'V': case 'M': return "text";
+            case 'N': case 'F': case 'I': case 'B': case 'Y': return "number";
+            case 'D': case 'T': return "date";
+            case 'L': return "logical";
+            default: return "binary";   // G, P, W, Q, 0 and anything else one letter
+        }
+    }
+    auto has = [&](const char* w) { return t.find(w) != std::string::npos; };
+    if (has("DATE") || has("TIME")) return "date";
+    if (has("INT")) return "number";
+    if (has("CHAR") || has("CLOB") || has("TEXT")) return "text";
+    if (has("BLOB")) return "binary";
+    if (has("BOOL")) return "logical";
+    return "number";   // REAL, FLOA, DOUB and NUMERIC affinity (DECIMAL, NUMERIC(10,2), ...)
+}
+
+std::size_t copy_partner(const MetadataModel& m, std::size_t family) {
+    constexpr auto npos = static_cast<std::size_t>(-1);
+    if (family >= m.families.size()) return npos;
+    const auto& f = m.families[family];
+    if (!f.copy_of.empty()) return find_family(m, f.copy_of);
+    const auto key = lower(family_key(f));
+    for (std::size_t i = 0; i < m.families.size(); ++i)
+        if (lower(m.families[i].copy_of) == key) return i;
+    return npos;
+}
+
+SchemaDiff diff_copy(const MetadataModel& m, const std::string& family) {
+    SchemaDiff d;
+    if (!m.ok()) { d.error = m.error; return d; }
+    const auto i = find_family(m, family);
+    constexpr auto npos = static_cast<std::size_t>(-1);
+    if (i == npos) { d.error = "no family '" + family + "' in " + m.folder.string(); return d; }
+    const auto j = copy_partner(m, i);
+    if (j == npos) {
+        d.error = "family '" + family_key(m.families[i]) + "' is not an x64 copy and has none (copy_of in test_schemas.yaml)";
+        return d;
+    }
+    const bool is_copy = !m.families[i].copy_of.empty();
+    const auto& orig = m.families[is_copy ? j : i];
+    const auto& cp = m.families[is_copy ? i : j];
+    return diff_core(m, m, family_key(orig), family_key(cp), true);
 }
 
 std::vector<SchemaAnomaly> metadata_anomalies(const MetadataModel& m, const std::string& family) {

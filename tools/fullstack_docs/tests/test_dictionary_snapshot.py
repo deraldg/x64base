@@ -183,6 +183,25 @@ class GraphRows(unittest.TestCase):
         refs = [e for e in g.rows["DATA_DICTIONARY_RELATION_EDGES"] if e["RELATION_EDGE_TYPE"] == "REFERENCES"]
         self.assertEqual(len(refs), 1)
 
+    def test_a_copy_names_its_original_and_its_logical_relation_names_resolve(self):
+        # M4c: the Cascade x64 copy's DDL keeps the SQLite names (Purchase_Orders)
+        # while its files carry a prefix; the shortest "_" suffix fit wins.
+        cat = json.loads(json.dumps(CATALOG))
+        fam = cat["families"][0]
+        fam["copy_of"] = "schema.orig"
+        fam["tables"][0]["name"] = "X_PARENT"
+        fam["tables"][1]["name"] = "X_CHILD"
+        fam["tables"].append({"name": "X_OTHER_PARENT", "rows": 0, "fields": [["ID", "N", 6, 0]],
+                              "indexes": [], "relations": []})
+        g = D.build_graph(cat, D.layouts_from(LIVE), "HARVEST_X", 0)
+        at = {(r["CATALOG_OBJECT_ID"], r["CATALOG_ATTRIBUTE_NAME"]): r
+              for r in g.rows["DATA_DICTIONARY_OBJECT_ATTRIBUTES"]}
+        self.assertEqual(at[(D.hid("OBJ_", "schema.demo"), "copy_of")]["CATALOG_ATTRIBUTE_VALUE"], "schema.orig")
+        rel = json.loads(at[(D.hid("OBJ_", "schema.demo", "X_CHILD"), "relations_on")]["CATALOG_ATTRIBUTE_VALUE"])
+        self.assertEqual((rel[0]["parent"], rel[0]["child"], rel[0]["missing"]), ("X_PARENT", "X_CHILD", []))
+        refs = [e for e in g.rows["DATA_DICTIONARY_RELATION_EDGES"] if e["RELATION_EDGE_TYPE"] == "REFERENCES"]
+        self.assertEqual(len(refs), 1)
+
     def test_one_run_one_gate_one_evidence_per_family(self):
         self.assertEqual(len(self.g.rows["DATA_DICTIONARY_RUNS"]), 1)
         self.assertEqual(self.g.rows["DATA_DICTIONARY_GATE_RECORDS"][0]["GATE_STATUS_CODE"], "PASS")

@@ -176,11 +176,27 @@ def build_graph(catalog: dict, layouts: dict[str, list[dict]], run_id: str,
         g.attr(fo, "lives", fam.get("lives"), evid)
         g.attr(fo, "licence", fam.get("licence"), evid)
         g.attr(fo, "measured_from", json.dumps(fam.get("measured_from") or {}, sort_keys=True), evid)
+        # M4c (DQ-0094): an x64 copy names the family it was converted from
+        # (test_schemas.yaml copy_of), so DDICT DIFF COPY can pair them.
+        g.attr(fo, "copy_of", fam.get("copy_of"), evid)
         mf = fam.get("measured_from") or {}
         fallback = ("SQLITE" if "sqlite" in mf else "ZIP_HEADER" if "zip_dbf" in mf
                     else "DDL_JSON" if "repo_ddl_glob" in mf else "HEADER")
         names = {str(t.get("name", "")).upper(): hid("OBJ_", fid, str(t.get("name", "")).upper())
                  for t in fam.get("tables") or []}
+
+        def resolve(n: str) -> str:
+            # A relation names its tables the way the DDL that declared it does.
+            # The Cascade x64 copy's DDL keeps the SQLite names (Purchase_Orders)
+            # while its files carry a prefix (CASCADE_Purchase_Orders): match the
+            # same way the harvest matches DDL and display detail, by "_" suffix;
+            # the shortest fit wins (ITEMS is CASCADE_ITEMS, not CASCADE_VENDOR_ITEMS),
+            # and a tie stays unresolved (M4c).
+            if n in names or not n:
+                return n
+            hits = sorted((k for k in names if k.endswith("_" + n)), key=len)
+            return hits[0] if hits and (len(hits) == 1 or len(hits[0]) < len(hits[1])) else n
+
         for t in fam.get("tables") or []:
             tname = str(t.get("name", ""))
             to = names[tname.upper()]
@@ -245,15 +261,15 @@ def build_graph(catalog: dict, layouts: dict[str, list[dict]], run_id: str,
             # point at it), so the anomalies report can name it.
             declared = []
             for r in t.get("relations") or []:
-                parent = str(r.get("parent", "")).upper()
-                child = str(r.get("child", "") or tname).upper()
+                parent = resolve(str(r.get("parent", "")).upper())
+                child = resolve(str(r.get("child", "") or tname).upper())
                 declared.append({"parent": parent, "child": child, "on": r.get("on") or [],
                                  "missing": [n for n in (parent, child) if n not in names]})
             if declared:
                 g.attr(to, "relations_on", json.dumps(declared, sort_keys=True), evid, memo=True)
             for r in t.get("relations") or []:
-                parent = str(r.get("parent", "")).upper()
-                child = str(r.get("child", "") or tname).upper()
+                parent = resolve(str(r.get("parent", "")).upper())
+                child = resolve(str(r.get("child", "") or tname).upper())
                 if parent in names and child in names:
                     on = r.get("on") or []
                     g.edge(names[child], names[parent], "REFERENCES", evid,
