@@ -742,6 +742,32 @@ chain in the main clone.
     `dottalkpp_ddict_catalog_view_test` target fails with C1083 on
     `nlohmann/json.hpp`, included by `src/cli/cmd_ddict.cpp`. The new
     `TextHashLineEndingTests` need no native build and pass.
+18. **"Store newer than exe" is now decided by content, with the clock as a
+    fallback.** On 2026-12-19 the owner's check relinked `dottalkpp.exe` two
+    minutes after a correct store was built, and preflight step 4 failed. The
+    timestamp rule could not tell that relink from a stale store; rebuilding the
+    store after every relink would never end.
+    `tools/coordination/help_producer_fingerprint.py stamp` now writes
+    `dottalkpp/data/help/HELP_PRODUCER_FINGERPRINT.json` after each rebuild. The
+    driver's `helpstore` stage calls it. The record holds a hash of every file
+    `CMDHELP BUILD . src include bindings` mines, using the miner's own selection
+    and with text hashed as git stores it, plus a hash of the store's tables.
+    `help_build_order_check.py` compares both when the record is present:
+    - a match passes, whatever the exe's time;
+    - a mismatch fails;
+    - with no record, the old timestamp rule decides.
+    `stamp` refuses unless the clock rule holds at that moment, so a record
+    always describes a build that was in order when it was made.
+    Commit the record with the store, in the same commit.
+    The hash covers whole files, not just the usage contracts. The store records
+    source line numbers (`cmd_set.cpp:1057 pattern=set_on_off`), so an edit that
+    only moves lines still changes the store. The first rebuild at development
+    `5fced89d7` showed it: three engine PRs merged after run 4's store
+    (DQ-0141, DQ-0142, the ODBC session test) moved 28 such rows.
+    The store also records absolute source paths, here the lane worktree's
+    path, 2,751 times in `HELP_LINE.dbf`. A rebuild from another folder
+    therefore differs in every one of those rows. That is a separate defect,
+    recorded here and not fixed.
 
 ## 0b. Refresh ledger -- 2026-09-24, HEAD 9c4179367
 
