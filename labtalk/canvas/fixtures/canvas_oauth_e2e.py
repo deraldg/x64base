@@ -176,9 +176,11 @@ def main() -> int:
         check("public: sign-in file written, mode 0600",
               f.exists() and (os.name == "nt" or (f.stat().st_mode & 0o777) == 0o600), str(f))
 
-        # 2. a revoked token: the read verb names LOGIN
-        import json
-        tok = json.loads(f.read_text())["access_token"]
+        # 2. a revoked token: the read verb names LOGIN. Tokens are read from
+        # the fixture's own memory (on Windows the sign-in file is DPAPI).
+        fstate = httpd.fixture_state  # type: ignore[attr-defined]
+        with fstate.lock:
+            tok = list(fstate.access)[-1]
         req = urllib.request.Request(site + "/login/oauth2/token", method="DELETE")
         req.add_header("Authorization", f"Bearer {tok}")
         DIRECT.open(req, timeout=5).read()
@@ -187,16 +189,27 @@ def main() -> int:
 
         # 3. short-lived token: refresh runs, refresh token rotates
         fx.write_client(site, "short")
+        short_id = fx.CLIENT_BY_KIND["short"]
+
+        def short_refresh() -> set:
+            with fstate.lock:
+                return {k for k, v in fstate.refresh.items() if v == short_id}
+
         r.script(["CANVAS LOGIN NOBROWSER WAIT 30"], browse="ok")
-        rt1 = json.loads(f.read_text())["refresh_token"]
+        rt1 = short_refresh()
         time.sleep(6)
         before = len(log())
-        out = r.script(["CANVAS PROBE"])
+        out = r.script(["CANVAS PROBE", "CANVAS COURSES"])
         new = log()[before:]
-        rt2 = json.loads(f.read_text())["refresh_token"]
+        rt2 = short_refresh()
         check("short: PROBE refreshes first",
               any(q.get("grant_type") == "refresh_token" for q in new) and "PROBE: signed in as" in out, out)
-        check("short: refresh token rotated and saved", rt1 != rt2)
+        # COURSES in the same run must use the NEW refresh token's access token,
+        # and a second refresh with the rotated token must work.
+        time.sleep(6)
+        out2 = r.script(["CANVAS PROBE"])
+        check("short: refresh token rotated and saved",
+              len(rt1) == 1 and len(rt2) == 1 and rt1 != rt2 and "PROBE: signed in as" in out2, out2)
 
         # 4. confidential key: secret sent
         fx.write_client(site, "confidential")
