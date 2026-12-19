@@ -117,6 +117,12 @@ int main() {
             check(st.size() == 3 && st[0] == uidef::data::Cursor::RowState::Current &&
                   st[1] == uidef::data::Cursor::RowState::Deleted, "states(): 3 Current, 4 Deleted");
             check(a.recno() == 9, "states() leaves the record pointer where it was");
+            (void)cur->page_from(0, 50);
+            check(a.recno() == 9, "page_from() leaves the record pointer where it was (DQ-0135)");
+            eng.selectArea(3);
+            (void)cur->page(20);
+            check(eng.currentArea() == 3, "a page read puts the selected area back");
+            eng.selectArea(0);
             cli::Settings::instance().deleted_on = true;
             auto hidden = cur->page_from(0, 10);
             check(hidden.size() == 10 && first_last(hidden) == "1..11", "SET DELETED ON: record 4 not shown, skip counts shown rows");

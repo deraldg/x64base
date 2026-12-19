@@ -109,6 +109,22 @@ public:
     // DQ-0134: the same read, skipping the first `skip` rows it would keep
     // (after the filter and SET DELETED), for paging.
     std::vector<dottalk::TupleRow> page_from(std::size_t skip, std::size_t max_rows) override {
+        // A read is not a move (DQ-0135; Workbench shared-grids thread: after a
+        // refill, Ctrl+Right skipped from row 100). The table's record and the
+        // selected area are put back when the page has been read. EOF is not:
+        // DbArea has no public way to set it, and that is engine core.
+        struct Keep {
+            xbase::XBaseEngine* eng; int area; xbase::DbArea* a; std::uint64_t rn; bool eof;
+            ~Keep() {
+                if (!eng) return;
+                if (a && a->isOpen() && !eof && rn >= 1 && rn <= a->recCount64()) (void)a->gotoRec64(rn);
+                if (area >= 0) eng->selectArea(area);
+            }
+        };
+        xbase::XBaseEngine* eng = shell_engine();
+        xbase::DbArea* a = (eng && slot_ >= 0) ? eng->areaPtr(slot_) : nullptr;
+        const Keep keep{eng, eng ? eng->currentArea() : -1, a,
+                        (a && a->isOpen()) ? a->recno64() : 0, (a && a->isOpen()) ? a->eof() : true};
         focus();
         stream_.top();
         // DbTupleStream::next_page(n) STEPS n records and keeps the ones the
