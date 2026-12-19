@@ -14,6 +14,7 @@
 #include <sstream>
 #include <iomanip>
 #include <cctype>   // std::isdigit
+#include <cstdlib>  // std::getenv
 
 namespace dottalk {
 namespace date {
@@ -45,9 +46,58 @@ ClockSnapshot format_snapshot(const std::tm& tm) {
     return cs;
 }
 
+// The thread's pin (C0e). depth counts live ClockPins; the instant and the
+// two rendered snapshots belong to the outermost one.
+struct PinState {
+    int depth = 0;
+    std::chrono::system_clock::time_point at{};
+    bool have_local = false, have_utc = false;
+    ClockSnapshot local, utc;
+};
+thread_local PinState g_pin;
+
+bool clock_snapshot_disabled() {
+    const char* v = std::getenv("DOTTALK_CLOCK_SNAPSHOT");
+    return v && v[0] == '0' && v[1] == 0;
+}
+
+ClockSnapshot snapshot_at(std::time_t t, bool utc) {
+    std::tm tm{};
+#if defined(_WIN32)
+    if (utc) gmtime_s(&tm, &t); else localtime_s(&tm, &t);
+#else
+    if (utc) gmtime_r(&t, &tm); else localtime_r(&t, &tm);
+#endif
+    return format_snapshot(tm);
+}
+
 } // namespace
 
+ClockPin::ClockPin() {
+    if (clock_snapshot_disabled()) return;
+    if (g_pin.depth++ == 0) {
+        g_pin.at = std::chrono::system_clock::now();
+        g_pin.have_local = g_pin.have_utc = false;
+    }
+    active_ = true;
+}
+
+ClockPin::~ClockPin() {
+    if (active_) --g_pin.depth;
+}
+
+std::chrono::system_clock::time_point clock_now() {
+    return g_pin.depth > 0 ? g_pin.at : std::chrono::system_clock::now();
+}
+
 ClockSnapshot now_local() {
+    if (g_pin.depth > 0) {
+        if (!g_pin.have_local) {
+            g_pin.local = snapshot_at(std::chrono::system_clock::to_time_t(g_pin.at), false);
+            g_pin.have_local = true;
+        }
+        return g_pin.local;
+    }
     std::time_t t = std::time(nullptr);
     std::tm tm{};
 #if defined(_WIN32)
@@ -74,6 +124,13 @@ ClockSnapshot now_local() {
 // now_local() is unchanged and remains the default for every existing
 // function. This is strictly additive.
 ClockSnapshot now_utc() {
+    if (g_pin.depth > 0) {
+        if (!g_pin.have_utc) {
+            g_pin.utc = snapshot_at(std::chrono::system_clock::to_time_t(g_pin.at), true);
+            g_pin.have_utc = true;
+        }
+        return g_pin.utc;
+    }
     std::time_t t = std::time(nullptr);
     std::tm tm{};
 #if defined(_WIN32)

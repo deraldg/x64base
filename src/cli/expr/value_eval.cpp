@@ -645,12 +645,17 @@ static std::string fold_constant_date_algebra_in_text(xbase::DbArea& A, const st
 // CTOD("1995-01-01") -- expands to the same text on every row, so the per-row
 // path rebuilds identical text each time. These helpers prove that case.
 //
-// The list is an ALLOW-list on purpose: clock, random, file and user-defined
+// The list is an ALLOW-list on purpose: random, file and user-defined
 // functions are absent, and a function added later stays per row until it is
-// added here. SET DATE / CENTURY / DECIMALS cannot change during one scan.
+// added here. Clock functions are listed separately (C0e, once per scan). SET DATE / CENTURY / DECIMALS cannot change during one scan.
+static bool clock_snapshot_disabled() {
+    const char* v = std::getenv("DOTTALK_CLOCK_SNAPSHOT");
+    return v && std::string(v) == "0";
+}
+
 static bool is_constant_foldable_fn_upper(const std::string& nameUpper) {
     static const char* const kFoldable[] = {
-        // date (fn_date.cpp): not DATE/TODAY/TIME/SECONDS/NOW/DATETIME/U*
+        // date (fn_date.cpp); the clock functions are kClock below
         "CTOD", "DTOC", "DTOS", "DAY", "DOW", "MONTH", "YEAR", "CDOW", "CMONTH",
         "GOMONTH", "DATEADD", "DATEDIFF",
         // string (fn_string.cpp): not FILE/FILETOBLOB/BLOBTOFILE
@@ -663,10 +668,25 @@ static bool is_constant_foldable_fn_upper(const std::string& nameUpper) {
         "ABS", "INT", "ROUND", "MIN", "MAX", "BETWEEN", "MOD", "SQRT", "CEILING",
         "FLOOR", "EXP", "LOG", "LOG10", "SIN", "COS", "TAN", "ASIN", "ACOS", "ATAN",
     };
+    // C0e (owner ruling 2026-12-18 PT, "fix the date read"): the clock is read
+    // ONCE per scan, as SQL reads CURRENT_DATE once per statement, so every row
+    // of one scan sees the same DATE()/TIME()/NOW(). compile_bool_predicate runs
+    // once per scan, so expanding here IS the per-scan snapshot. RAND() is not
+    // a clock and stays per row. DOTTALK_CLOCK_SNAPSHOT=0 restores the per-row
+    // clock read.
+    static const char* const kClock[] = {
+        "DATE", "TODAY", "TIME", "SECONDS", "NOW", "DATETIME",
+        "UDATE", "UTIME", "UNOW", "UDATETIME",
+    };
     // A user-defined function of the same name could shadow the built-in.
     if (dottalk::expr::find_custom_fn(nameUpper)) return false;
     for (const char* f : kFoldable) {
         if (nameUpper == f) return true;
+    }
+    if (!clock_snapshot_disabled()) {
+        for (const char* f : kClock) {
+            if (nameUpper == f) return true;
+        }
     }
     return false;
 }

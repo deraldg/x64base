@@ -176,7 +176,7 @@ static std::string dt_seconds(const std::vector<std::string>& /*argv*/) {
     // HHMMSS time6 string, so it was integer-only -- useless for benchmarking
     // and self-timing (deltas rounded to whole seconds). Use a real clock.
     using namespace std::chrono;
-    const auto now = system_clock::now();
+    const auto now = dottalk::date::clock_now();   // pinned per scan/statement (C0e)
     const std::time_t tt = system_clock::to_time_t(now);
     std::tm lt{};
 #if defined(_WIN32)

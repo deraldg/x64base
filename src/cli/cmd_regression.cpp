@@ -2195,7 +2195,7 @@ constexpr std::array<RegressionSpec, 194> kRegressionSpecs{{
     {
         "SCAN_BOUND_EVAL",
         "scan_bound_eval_regression.dts",
-        "BOUND FOR PREDICATES SELECT THE SAME ROWS AS THE EVALUATOR (columnar lane C0b, 2026-12-18 PT, owner go on C0b). Profiled on 1M rows, a FOR scan spent over half its time in the compiled evaluator's per-row overhead: a field-name lookup per reference, dynamic_casts to find each node's kind and std::function calls into the record view. cli::expr::bind_predicate (src/cli/expr/bound_predicate.cpp) walks the compiled program once and binds simple leaves -- an N/F field against a number, a C field against a text that is not a number, either side -- under AND, OR and NOT; a row the bound form decides takes that answer, any other row (blank or NULL number, an opaque term) runs the evaluator unchanged, and AND/OR settle only where BoolBin would not evaluate the right side. Linux cloud, 1M rows: COUNT FOR C > 50 0.52 -> 0.19 s; three terms 1.09 -> 0.27 s. Differential, Linux: ~2,900 generated predicates over x64 and VFP tables with NULLs, blanks, padding and mixed case, SET CASE and SET DELETED both ways, gave identical transcripts with DOTTALK_BOUND_EVAL=0 and without. ScanBoundEvalV1 grades twelve exact count blocks (B1-B3 numbers incl. a literal on the left, B4-B6 text and NOT/OR, B7 a numeric-looking text literal left to the evaluator, B8/B9 an opaque term on each side, B10 text NE, B11 SET CASE ON, B12 DELETE FOR + SET DELETED ON; C0c 2026-12-18 PT: B13-B15 date leaves against 'YYYY-MM-DD' incl. NULL and blank dates, B16 a FOR under SET FILTER, now that filter::visible builds a record view only when a filter or FOR reads it; C0d 2026-12-18 PT: B17 repeats B13/B14 with constant calls such as CTOD('1995-01-01') and VAL(\"0\"), now expanded once before the scan, and B18 holds the cases that keep their per-row answer -- DATE(), and C > STR(50, 5, 2) whose bare-number expansion the legacy chain compares as text). Run it once more with DOTTALK_BOUND_EVAL=0 and with DOTTALK_CONST_FOLD=0 to compare. Disposable SANDBOX SBEFIX erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        "BOUND FOR PREDICATES SELECT THE SAME ROWS AS THE EVALUATOR (columnar lane C0b, 2026-12-18 PT, owner go on C0b). Profiled on 1M rows, a FOR scan spent over half its time in the compiled evaluator's per-row overhead: a field-name lookup per reference, dynamic_casts to find each node's kind and std::function calls into the record view. cli::expr::bind_predicate (src/cli/expr/bound_predicate.cpp) walks the compiled program once and binds simple leaves -- an N/F field against a number, a C field against a text that is not a number, either side -- under AND, OR and NOT; a row the bound form decides takes that answer, any other row (blank or NULL number, an opaque term) runs the evaluator unchanged, and AND/OR settle only where BoolBin would not evaluate the right side. Linux cloud, 1M rows: COUNT FOR C > 50 0.52 -> 0.19 s; three terms 1.09 -> 0.27 s. Differential, Linux: ~2,900 generated predicates over x64 and VFP tables with NULLs, blanks, padding and mixed case, SET CASE and SET DELETED both ways, gave identical transcripts with DOTTALK_BOUND_EVAL=0 and without. ScanBoundEvalV1 grades twelve exact count blocks (B1-B3 numbers incl. a literal on the left, B4-B6 text and NOT/OR, B7 a numeric-looking text literal left to the evaluator, B8/B9 an opaque term on each side, B10 text NE, B11 SET CASE ON, B12 DELETE FOR + SET DELETED ON; C0c 2026-12-18 PT: B13-B15 date leaves against 'YYYY-MM-DD' incl. NULL and blank dates, B16 a FOR under SET FILTER, now that filter::visible builds a record view only when a filter or FOR reads it; C0d 2026-12-18 PT: B17 repeats B13/B14 with constant calls such as CTOD('1995-01-01') and VAL(\"0\"), now expanded once before the scan, and B18 holds the cases that keep their per-row answer -- DATE(), and C > STR(50, 5, 2) whose bare-number expansion the legacy chain compares as text). C0e 2026-12-18 PT: B19 checks that DATE()/TIME()/NOW()/SECONDS() are read once per scan and once per SQLSEL statement -- two SECONDS() reads in one row agree and COUNT(DISTINCT SECONDS()) is 1. Run it once more with DOTTALK_BOUND_EVAL=0 and with DOTTALK_CONST_FOLD=0 to compare. Disposable SANDBOX SBEFIX erased at both ends; mints no catalog row. Explicit-run until soaked.",
         false,
         false,
         RegressionValidator::ScanBoundEvalV1,
@@ -7799,6 +7799,10 @@ bool validate_scan_bound_eval(const std::string& transcript)
     // C0d (2026-12-18 PT): constant calls expanded once; B18 = per-row cases.
     static constexpr std::array<const char*, 3> b17{{"4", "7", "7"}};
     static constexpr std::array<const char*, 4> b18{{"3", "4", "10", "8"}};
+    // C0e (2026-12-18 PT): one clock read per scan and per SQLSEL statement.
+    static constexpr std::array<const char*, 5> b19{{
+        "10", "SQLSEL: aggregation produced 1 group row(s) from 10 source row(s).",
+        "NSEC", "1", "1 row(s) selected."}};
     if (!require_exact_transcript_block(transcript, L, "SBE-B1", b1) ||
         !require_exact_transcript_block(transcript, L, "SBE-B2", b2) ||
         !require_exact_transcript_block(transcript, L, "SBE-B3", b3) ||
@@ -7816,12 +7820,13 @@ bool validate_scan_bound_eval(const std::string& transcript)
         !require_exact_transcript_block(transcript, L, "SBE-B15", b15) ||
         !require_exact_transcript_block(transcript, L, "SBE-B16", b16) ||
         !require_exact_transcript_block(transcript, L, "SBE-B17", b17) ||
-        !require_exact_transcript_block(transcript, L, "SBE-B18", b18)) {
+        !require_exact_transcript_block(transcript, L, "SBE-B18", b18) ||
+        !require_exact_transcript_block(transcript, L, "SBE-B19", b19)) {
         return false;
     }
-    std::cout << "SCAN_BOUND_EVAL: PASS -- 18/18 blocks: bound number, text and date leaves, NOT/OR,\n"
+    std::cout << "SCAN_BOUND_EVAL: PASS -- 19/19 blocks: bound number, text and date leaves, NOT/OR,\n"
                  "  opaque terms, SET CASE, SET DELETED, SET FILTER and constant calls\n"
-                 "  select the same rows.\n";
+                 "  select the same rows; one clock read per scan and statement.\n";
     return true;
 }
 
