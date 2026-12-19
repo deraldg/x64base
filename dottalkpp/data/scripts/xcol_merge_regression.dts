@@ -1,0 +1,110 @@
+* ============================================================================
+* xcol_merge_regression.dts -- columnar C3c: MERGECOL
+* ============================================================================
+* C3 plan accepted by the owner 2026-12-19 PT (ruling C3-e: an explicit
+* MERGECOL that re-encodes only the changed blocks and the new rows, keeps
+* the rest from the old copy, renames into place, then drops the delta).
+* Fixture XMGFIX: 20,000 rows (3 blocks of 8,192), A = RECNO(),
+* F N(10,2) NULL = MOD(RECNO(), 100).
+* M1 MERGECOL on a fresh copy writes nothing.
+* M2 changed rows in block 2 and 30 appended rows: 2 blocks encoded, 1 kept;
+*    VERIFY passes, the copy is fresh, the delta is gone.
+* M3 answers from the merged copy equal SET COLUMNAR OFF.
+* M4 the writer's own open session is merged; later writes start a new one.
+* M5 PACK breaks the record: MERGECOL refuses; BUILDCOL rebuilds.
+* M6 no copy, no table, USAGE.
+* ============================================================================
+
+SET ECHO OFF
+SET TALK OFF
+STOP_ON_ERROR OFF
+SET PATH DBF dbf/sandbox
+SET PATH INDEXES indexes/sandbox
+SET PATH LMDB lmdb/sandbox
+
+FORMULA "XMG-BEGIN"
+ERASE TABLE XMGFIX CONFIRM
+CREATE X64 XMGFIX (A N(9,0), F N(10,2) NULL)
+APPEND MANY 20000
+SQLSEL UPDATE XMGFIX SET A = RECNO(), F = MOD(RECNO(), 100) WHERE RECNO() <= 10000
+SQLSEL UPDATE XMGFIX SET A = RECNO(), F = MOD(RECNO(), 100) WHERE RECNO() > 10000
+USE
+USE XMGFIX
+BUILDCOL
+USE
+
+FORMULA "XMG-M1-BEGIN"
+USE XMGFIX
+MERGECOL
+USE
+FORMULA "XMG-M1-END"
+
+FORMULA "XMG-M2-BEGIN"
+USE XMGFIX
+GO 9000
+REPLACE F WITH 5000
+SQLSEL UPDATE XMGFIX SET F = NULL WHERE A = 9001
+APPEND MANY 30
+SQLSEL UPDATE XMGFIX SET A = RECNO(), F = 7 WHERE RECNO() > 20000
+USE
+USE XMGFIX
+BUILDCOL STATUS
+? FILE("dbf/sandbox/XMGFIX.xcold")
+MERGECOL VERIFY
+BUILDCOL STATUS
+? FILE("dbf/sandbox/XMGFIX.xcold")
+USE
+FORMULA "XMG-M2-END"
+
+FORMULA "XMG-M3-BEGIN"
+USE XMGFIX
+BUILDCOL TRACE ON
+SQLSEL SELECT COUNT(*), COUNT(F), SUM(F), MAX(F) FROM XMGFIX WHERE A > 8000
+SET COLUMNAR OFF
+SQLSEL SELECT COUNT(*), COUNT(F), SUM(F), MAX(F) FROM XMGFIX WHERE A > 8000
+SET COLUMNAR AUTO
+BUILDCOL TRACE OFF
+USE
+FORMULA "XMG-M3-END"
+
+FORMULA "XMG-M4-BEGIN"
+USE XMGFIX
+GO 100
+REPLACE F WITH 11
+MERGECOL
+BUILDCOL STATUS
+GO 101
+REPLACE F WITH 12
+USE
+USE XMGFIX
+BUILDCOL STATUS
+MERGECOL VERIFY
+USE
+FORMULA "XMG-M4-END"
+
+FORMULA "XMG-M5-BEGIN"
+USE XMGFIX
+GO 5
+DELETE
+PACK
+USE
+USE XMGFIX
+MERGECOL
+BUILDCOL STATUS
+BUILDCOL
+MERGECOL
+USE
+FORMULA "XMG-M5-END"
+
+FORMULA "XMG-M6-BEGIN"
+USE XMGFIX
+DROPCOL
+MERGECOL
+USE
+MERGECOL
+MERGECOL USAGE
+MERGECOL NOW
+FORMULA "XMG-M6-END"
+
+ERASE TABLE XMGFIX CONFIRM
+FORMULA "XMG-END"

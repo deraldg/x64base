@@ -327,7 +327,28 @@ std::string sidecar_path(const xbase::DbArea& area)
     return p.string();
 }
 
+namespace {
+// C3c (MERGECOL): when `old` is given, a block whose rows the old copy holds
+// unchanged (same first record and row count, not in `dirty`) is taken from
+// the old copy's values instead of being encoded from the rows. Its zones
+// and checksums are then computed from those values exactly as for an
+// encoded block, so the file is the one BUILDCOL would write.
+struct Reuse {
+    ColumnReader* old = nullptr;
+    const std::vector<unsigned char>* dirty = nullptr;
+    std::uint64_t expect_gen = 0, expect_reccount = 0, expect_size = 0;   // as the dirty list was taken
+    std::uint32_t kept = 0, encoded = 0;
+};
+BuildReport build_impl(xbase::DbArea& a, const std::vector<std::string>& want, Reuse* reuse);
+}
+
 BuildReport build(xbase::DbArea& a, const std::vector<std::string>& want)
+{
+    return build_impl(a, want, nullptr);
+}
+
+namespace {
+BuildReport build_impl(xbase::DbArea& a, const std::vector<std::string>& want, Reuse* reuse)
 {
     BuildReport r;
     const auto t0 = std::chrono::steady_clock::now();
@@ -351,6 +372,10 @@ BuildReport build(xbase::DbArea& a, const std::vector<std::string>& want)
 
     Stamps st;
     if (!table_stamps(a, st, &r.error)) return r;
+    if (reuse && (st.gen != reuse->expect_gen || st.reccount != reuse->expect_reccount || st.size != reuse->expect_size)) {
+        r.error = "the table changed after its record of changes was read; run MERGECOL again";
+        return r;
+    }
 
     const std::string tmp = r.path + ".tmp";
     std::ofstream out(tmp, std::ios::binary | std::ios::trunc);
@@ -377,18 +402,32 @@ BuildReport build(xbase::DbArea& a, const std::vector<std::string>& want)
     std::uint64_t first = 1;
     for (std::uint32_t b = 0; b < nblocks; ++b) {
         const std::size_t rows = static_cast<std::size_t>(std::min<std::uint64_t>(kBlockRows, total - first + 1));
+        std::uint32_t deleted = 0;
+        const bool keep = reuse && reuse->old && b < reuse->old->blocks() && b < reuse->dirty->size() &&
+                          !(*reuse->dirty)[b] && reuse->old->block_first(b) == first &&
+                          reuse->old->block_rows(b) == rows;
+        if (keep) {
+            BlockValues bv;
+            std::string why;
+            if (!reuse->old->read(b, bv, &why)) { r.error = "could not read the old copy: " + why; out.close(); fs::remove(tmp); return r; }
+            delflags.assign(bv.deleted.begin(), bv.deleted.end());
+            for (const auto d : delflags) deleted += d ? 1u : 0u;
+            for (std::size_t c = 0; c < cols.size(); ++c) { status[c] = std::move(bv.status[c]); values[c] = std::move(bv.values[c]); }
+            ++reuse->kept;
+        } else {
         raw.clear();
         const std::size_t got = a.readRecordBlock(first, rows, raw);
         if (got != rows) { r.error = "could not read records " + std::to_string(first) + ".." + std::to_string(first + rows - 1); out.close(); fs::remove(tmp); return r; }
         delflags.assign(rows, 0);
         for (std::size_t c = 0; c < cols.size(); ++c) { status[c].assign(rows, 0); values[c].assign(rows * cols[c].vb, 0); }
-        std::uint32_t deleted = 0;
         for (std::size_t i = 0; i < rows; ++i) {
             const char* rec = raw.data() + i * reclen;
             if (!a.loadRecordRaw(first + i, rec, reclen)) { r.error = "could not load record " + std::to_string(first + i); out.close(); fs::remove(tmp); return r; }
             if (a.isDeleted()) { delflags[i] = 1; ++deleted; }
             for (std::size_t c = 0; c < cols.size(); ++c)
                 encode_value(a, cols[c], rec, status[c][i], values[c].data() + i * cols[c].vb);
+        }
+        if (reuse) ++reuse->encoded;
         }
         unsigned char bh[kBlockHead];
         le::store_u64(bh, first);
@@ -488,6 +527,8 @@ BuildReport build(xbase::DbArea& a, const std::vector<std::string>& want)
     r.seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
     return r;
 }
+
+} // namespace
 
 Status status(xbase::DbArea& a)
 {
@@ -1287,6 +1328,63 @@ bool encode_rows(xbase::DbArea& a, const std::vector<int>& field1s,
             encode_value(a, cols[c], rec, out.status[c][i], out.values[c].data() + static_cast<std::size_t>(i) * cols[c].vb);
     }
     return true;
+}
+
+MergeReport merge(xbase::DbArea& a)
+{
+    MergeReport m;
+    if (!a.isOpen()) { m.build.error = "no table is open in this area"; return m; }
+    const Status st = status(a);
+    if (st.state == State::Absent) { m.build.error = "there is no column copy to merge into (" + st.why + "); run BUILDCOL"; return m; }
+    if (st.state == State::Fresh) {
+        std::error_code ec;
+        if (!fs::exists(delta_path(a), ec)) { m.already_fresh = true; m.build.ok = true; m.build.path = sidecar_path(a); return m; }
+    }
+    std::vector<unsigned char> dirty;
+    std::uint32_t nd = 0;
+    std::uint64_t rows_now = 0;
+    std::string why;
+    // Stamps first: a write after this point changes them, and the build
+    // (under the table lock) refuses if they moved.
+    Stamps now;
+    if (!table_stamps(a, now, &why)) { m.build.error = why; return m; }
+    if (!copy_usable(a, dirty, nd, rows_now, why)) {
+        m.build.error = "the copy's record of changes does not cover every write (" + why + "); run BUILDCOL";
+        return m;
+    }
+    // The old copy's columns, in its order, so the new file names the same ones.
+    Header h;
+    if (!read_header_footer(sidecar_path(a), h, why)) { m.build.error = why; return m; }
+    std::vector<std::string> names;
+    std::vector<int> f1s;
+    {
+        std::ifstream in(sidecar_path(a), std::ios::binary);
+        std::vector<unsigned char> dir(static_cast<std::size_t>(h.cols) * kDirEntry);
+        in.seekg(static_cast<std::streamoff>(h.dir));
+        in.read(reinterpret_cast<char*>(dir.data()), static_cast<std::streamsize>(dir.size()));
+        if (!in) { m.build.error = "cannot read the copy's column directory"; return m; }
+        const auto& F = a.fields();
+        for (std::uint32_t c = 0; c < h.cols; ++c) {
+            const int f1 = static_cast<int>(le::load_u32(dir.data() + c * kDirEntry + 32));
+            if (f1 < 1 || f1 > static_cast<int>(F.size())) { m.build.error = "the copy names a field the table lacks"; return m; }
+            f1s.push_back(f1);
+            names.push_back(F[static_cast<std::size_t>(f1 - 1)].name);
+        }
+    }
+    ColumnReader old;
+    if (!old.open(a, f1s, &why)) { m.build.error = "cannot read the old copy: " + why; return m; }
+    Reuse reuse;
+    reuse.old = &old;
+    reuse.dirty = &dirty;
+    reuse.expect_gen = now.gen;
+    reuse.expect_reccount = now.reccount;
+    reuse.expect_size = now.size;
+    m.dirty_blocks = nd;
+    m.new_rows = rows_now > h.rows ? rows_now - h.rows : 0;
+    m.build = build_impl(a, names, &reuse);
+    m.kept = reuse.kept;
+    m.encoded = reuse.encoded;
+    return m;
 }
 
 } // namespace cli::xcol

@@ -385,8 +385,39 @@ Plan: Claude Doc "Index-only answers" (2026-12-19 PT). Owner chose
 - Second differential, half the seeds reading inside the writer's own open
   session: seeds 201-300, 6,000 statements, 0 differences.
 
+## C3c: MERGECOL (DQ-0153)
+
+- Ruling C3-e (C3 plan accepted 2026-12-19 PT; owner "goo" to carry on).
+  New command MERGECOL [VERIFY] (cmd_xcol.cpp usage contract; registry,
+  dotref). CLI only.
+- Runs only when the copy is fresh (says so, writes nothing) or its delta
+  covers every write (copy_usable, the C3b test, the writer's own open
+  session included). Blocks holding a changed row, and blocks whose row
+  count changed (the last block when rows were appended) plus new blocks,
+  are encoded from the table; every other block's values come from the old
+  copy (ColumnReader, checksums checked). The rest is BUILDCOL's own writer
+  (build_impl): same zones, checksums, temp file + rename, table lock, the
+  same "table moved" refusal, plus a refusal when the table moved after the
+  delta was read. The delta is removed only after the rename.
+- A delta that does not cover the writes (crash, PACK, a writer without the
+  hook) is refused with the reason: run BUILDCOL.
+- Proof: spec XCOL_MERGE (registry 207, M1-M6); all specs same verdicts;
+  ODBC driver 8/8; differential seeds 1-100 (gen4: the C3b writes, then
+  MERGECOL VERIFY on 70 % of seeds): answers AUTO vs OFF 0 differences,
+  VERIFY PASS on every merge, and the merged file equals a fresh BUILDCOL
+  byte for byte except the build time and the header checksum (71 of 71
+  merges). kill -9 during MERGECOL (1M, four timings) leaves the old copy
+  and its delta, still read correctly; the next MERGECOL completes.
+- Linux 1M (CT1M, 5 columns, start-up included): MERGECOL 0.34 s (1 block
+  encoded, 122 kept), 0.31 s (1 %: 2 / 121), 0.32 s (10 %: 13 / 110) vs
+  BUILDCOL 0.34-0.40 s. On a narrow table writing the whole 54 MB file
+  dominates; MERGECOL reads the copy instead of every row, which matters
+  more for wide rows.
+
 ## Next
 
 - Candidate: a NULL WHERE cell decided by SQL three-valued logic instead
   of falling back (needs a go).
-- C3c: MERGECOL re-encodes the dirty blocks only (next).
+- C3 done with C3c. Candidates (each needs a go): MERGECOL on its own past
+  a threshold (C3-e other choice); the ODBC driver installs the write hook
+  (C3-g); MERGECOL copying kept blocks as raw bytes.

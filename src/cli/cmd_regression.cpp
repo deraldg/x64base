@@ -338,6 +338,7 @@ enum class RegressionValidator {
     IndexRideAnyV1,      // 2026-12-19 SQLSEL ORDER BY LIMIT rides any tag on the field (columnar step 3, I2)
     XcolDeltaV1,         // 2026-12-19 column copy delta (.xcold) recorded per write session (columnar C3a)
     XcolDeltaReadV1,     // 2026-12-19 reads use the delta: changed blocks + new rows from the table (columnar C3b)
+    XcolMergeV1,         // 2026-12-19 MERGECOL folds the delta into the copy (columnar C3c)
     ForNullV1,           // 2026-12-19 a FOR that comes out NULL is not taken (ruling R5)
     ScanBoundEvalV1      // 2026-12-18 bound FOR leaves (columnar lane C0b), same rowset
 };
@@ -463,7 +464,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 206> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 207> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -2311,6 +2312,15 @@ constexpr std::array<RegressionSpec, 206> kRegressionSpecs{{
         false,
         RegressionValidator::XcolDeltaReadV1,
         true    // SQLSEL diagnostics and STATUS report through cli::cmdout
+    },
+    {
+        "XCOL_MERGE",
+        "xcol_merge_regression.dts",
+        "MERGECOL FOLDS THE RECORD OF CHANGED ROWS INTO THE COLUMN COPY (columnar lane C3c, owner 'Accept all, start C3a' 2026-12-19 PT on the C3 plan, ruling C3-e; 'goo' to carry on through C3c). MERGECOL [VERIFY] runs only when the copy is fresh (then it says so and writes nothing) or its delta covers every write (the test C3b reads use, including this process's own open session): blocks holding a changed row and the rows past the copy's end are encoded from the table, every other block is taken from the old copy's values, and the file is written beside the table and renamed into place as BUILDCOL does, so its layout, zones and checksums are the ones BUILDCOL writes (a fresh BUILDCOL agrees byte for byte but for the build time); the delta is removed only after the rename. A record that does not cover the writes (crash, PACK, a writer without the hook) is refused with the reason: run BUILDCOL. The build holds the table lock and refuses if the table moved after the record was read. Fixture XMGFIX: 20,000 rows (3 blocks), A = RECNO(), F N(10,2) NULL. XcolMergeV1 grades six blocks: M1 fresh copy, nothing written; M2 two changed rows and 30 appended rows, 2 blocks encoded and 1 kept, VERIFY passes, fresh, .xcold gone; M3 answers equal SET COLUMNAR OFF; M4 the writer's own open session merged, a later write starts a new session; M5 PACK, MERGECOL refused, BUILDCOL; M6 no copy, no table, USAGE, a bad word. Disposable SANDBOX XMGFIX erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::XcolMergeV1,
+        true    // MERGECOL / BUILDCOL / STATUS lines report through cli::cmdout
     },
     {
         "FOR_NULL",
@@ -8838,6 +8848,120 @@ bool validate_xcol_delta_read(const std::string& transcript)
     return true;
 }
 
+// Columnar C3c (2026-12-19 PT): XCOL_MERGE keeps the XCOL lines (without the
+// build time), MERGECOL / BUILDCOL report lines (cut after " KB", and the
+// "already fresh" line without its path), VERIFY lines, .T./.F., SQLSEL result
+// rows and NULL notes, XCOL: trace lines, PACK, DROPCOL and the usage line.
+template <std::size_t N>
+bool require_xcol_merge_lines(const std::string& transcript, const char* marker,
+                              const std::array<const char*, N>& expected)
+{
+    const char* L = "XCOL_MERGE";
+    std::vector<std::string> all, got;
+    std::string error;
+    if (!transcript_block(transcript, std::string(marker) + "-BEGIN",
+                          std::string(marker) + "-END", all, error)) {
+        std::cout << L << ": FAIL -- " << error << "\n";
+        return false;
+    }
+    for (const auto& raw : all) {
+        std::string l = clean_transcript_line(raw);
+        while (l.rfind(". ", 0) == 0) l = clean_transcript_line(l.substr(2));
+        if (l.empty() || l == ".") continue;
+        if (l.rfind("XCOL        :", 0) == 0) {
+            const auto b = l.find(", built ");
+            got.push_back(b == std::string::npos ? l : l.substr(0, b));
+        } else if (l.rfind("MERGECOL: ", 0) == 0 ||
+                   (l.rfind("BUILDCOL: ", 0) == 0 && l.find(" rows, ") != std::string::npos)) {
+            const auto k = l.find(" KB in ");
+            std::string g = k == std::string::npos ? l : l.substr(0, k + 3);
+            const auto p = g.find(" (/");
+            if (p != std::string::npos && g.size() >= 2 && g.compare(g.size() - 2, 2, ").") == 0) g = g.substr(0, p) + ".";
+            else {
+                // A Windows path: " (C:\..." or " (D:\...".
+                const auto q = g.find(":\\");
+                if (q != std::string::npos && q >= 3 && g.compare(q - 3, 2, " (") == 0 &&
+                    g.size() >= 2 && g.compare(g.size() - 2, 2, ").") == 0) g = g.substr(0, q - 3) + ".";
+            }
+            got.push_back(g);
+        } else if (l.rfind("DROPCOL: removed", 0) == 0) {
+            got.push_back("DROPCOL: removed");
+        } else if (l.rfind("XCOL", 0) == 0 || l.rfind("BUILDCOL VERIFY:", 0) == 0 || l == ".T." || l == ".F." ||
+                   l.find(" | ") != std::string::npos || l.rfind("PACK complete", 0) == 0 ||
+                   l.rfind("Usage: MERGECOL", 0) == 0 ||
+                   (l.rfind("SQLSEL: ", 0) == 0 && l.find(" aggregate -- ") != std::string::npos)) {
+            got.push_back(l);
+        }
+    }
+    bool ok = got.size() == N;
+    for (std::size_t i = 0; ok && i < N; ++i) ok = got[i] == expected[i];
+    if (!ok) {
+        std::cout << L << ": FAIL -- " << marker << " expected " << N << " graded line(s):\n";
+        for (const char* e : expected) std::cout << "  expected: " << e << "\n";
+        for (const auto& g : got) std::cout << "  actual  : " << g << "\n";
+    }
+    return ok;
+}
+
+bool validate_xcol_merge(const std::string& transcript)
+{
+    static constexpr std::array<const char*, 1> m1{{
+        "MERGECOL: the column copy is already fresh; nothing to merge."}};
+    static constexpr std::array<const char*, 7> m2{{
+        "XCOL        : stale (write generation 1 -> 2), 20000 rows, 2 columns, 372 KB",
+        "XCOL DELTA  : 1 session(s), 2 changed row(s) in 1 block(s), 30 new row(s); generation 1 -> 2, complete",
+        ".T.",
+        "MERGECOL: 20030 rows, 2 columns, 3 blocks (2 encoded from the table, 1 kept), 373 KB",
+        "BUILDCOL VERIFY: PASS, 20030 rows, 40060 values match the table",
+        "XCOL        : fresh, 20030 rows, 2 columns, 373 KB",
+        ".F."}};
+    static constexpr std::array<const char*, 12> m3{{
+        "XCOL: SQLSEL aggregate read from the column copy (0 of 3 blocks skipped, 1 decided row by row)",
+        "SQLSEL: COUNT(F) aggregate -- 12029 of 12030 row(s) carried a value; 1 NULL.",
+        "SQLSEL: SUM(F) aggregate -- 12029 of 12030 row(s) carried a value; 1 NULL.",
+        "SQLSEL: MAX(F) aggregate -- 12029 of 12030 row(s) carried a value; 1 NULL.",
+        "COUNT(*) | COUNT(F) | SUM(F) | MAX(F)",
+        "12030 | 12029 | 599209.00 | 5000.00",
+        "XCOL: SQLSEL XMGFIX no skipping (SET COLUMNAR OFF)",
+        "SQLSEL: COUNT(F) aggregate -- 12029 of 12030 row(s) carried a value; 1 NULL.",
+        "SQLSEL: SUM(F) aggregate -- 12029 of 12030 row(s) carried a value; 1 NULL.",
+        "SQLSEL: MAX(F) aggregate -- 12029 of 12030 row(s) carried a value; 1 NULL.",
+        "COUNT(*) | COUNT(F) | SUM(F) | MAX(F)",
+        "12030 | 12029 | 599209.00 | 5000.00"}};
+    static constexpr std::array<const char*, 6> m4{{
+        "MERGECOL: 20030 rows, 2 columns, 3 blocks (1 encoded from the table, 2 kept), 373 KB",
+        "XCOL        : fresh, 20030 rows, 2 columns, 373 KB",
+        "XCOL        : stale (write generation 3 -> 4), 20030 rows, 2 columns, 373 KB",
+        "XCOL DELTA  : 1 session(s), 1 changed row(s) in 1 block(s), 0 new row(s); generation 3 -> 4, complete",
+        "MERGECOL: 20030 rows, 2 columns, 3 blocks (1 encoded from the table, 2 kept), 373 KB",
+        "BUILDCOL VERIFY: PASS, 20030 rows, 40060 values match the table"}};
+    static constexpr std::array<const char*, 6> m5{{
+        "PACK complete. Kept 20029 record(s), removed 1 deleted record(s).",
+        "MERGECOL: refused, the copy's record of changes does not cover every write (stale (write generation 4 -> 6)); run BUILDCOL. Nothing was written.",
+        "XCOL        : stale (write generation 4 -> 6), 20030 rows, 2 columns, 373 KB",
+        "XCOL DELTA  : 1 session(s), 1 changed row(s) in 1 block(s), 0 new row(s); generation 4 -> 6, incomplete (generation 6 has no closed session)",
+        "BUILDCOL: 20029 rows, 2 columns, 3 blocks, 373 KB",
+        "MERGECOL: the column copy is already fresh; nothing to merge."}};
+    static constexpr std::array<const char*, 5> m6{{
+        "DROPCOL: removed",
+        "MERGECOL: refused, there is no column copy to merge into (no .xcol file); run BUILDCOL. Nothing was written.",
+        "MERGECOL: no table is open in this area.",
+        "Usage: MERGECOL [VERIFY]   (folds <table>.xcold into <table>.xcol; BUILDCOL rebuilds whole)",
+        "MERGECOL: unexpected 'NOW'. Usage: MERGECOL [VERIFY]"}};
+    if (!require_xcol_merge_lines(transcript, "XMG-M1", m1) ||
+        !require_xcol_merge_lines(transcript, "XMG-M2", m2) ||
+        !require_xcol_merge_lines(transcript, "XMG-M3", m3) ||
+        !require_xcol_merge_lines(transcript, "XMG-M4", m4) ||
+        !require_xcol_merge_lines(transcript, "XMG-M5", m5) ||
+        !require_xcol_merge_lines(transcript, "XMG-M6", m6)) {
+        return false;
+    }
+    std::cout << "XCOL_MERGE: PASS -- 6/6 blocks: MERGECOL re-encodes only the changed\n"
+                 "  blocks and new rows, VERIFY passes, the delta is dropped; the writer's\n"
+                 "  own session, PACK (refused), no copy and usage checked.\n";
+    return true;
+}
+
 bool validate_index_ride_any(const std::string& transcript)
 {
     static constexpr std::array<const char*, 26> r1{{
@@ -13623,6 +13747,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_xcol_delta(transcript);
         case RegressionValidator::XcolDeltaReadV1:
             return validate_xcol_delta_read(transcript);
+        case RegressionValidator::XcolMergeV1:
+            return validate_xcol_merge(transcript);
         case RegressionValidator::ForNullV1:
             return validate_for_null(transcript);
         case RegressionValidator::WriteForRefuseV1:

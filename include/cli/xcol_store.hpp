@@ -237,6 +237,8 @@ public:
     std::uint32_t nulls(std::uint32_t b, std::size_t col) const { return blocks_[b].cells[col].nulls; }
     std::uint32_t blanks(std::uint32_t b, std::size_t col) const { return blocks_[b].cells[col].blanks; }
     std::uint32_t value_bytes(std::size_t col) const { return vb_[col]; }
+    std::uint64_t block_first(std::uint32_t b) const { return blocks_[b].first; }
+    std::uint32_t block_rows(std::uint32_t b) const { return blocks_[b].rows; }
     bool read(std::uint32_t b, BlockValues& out, std::string* why);
 private:
     struct Cell { std::uint64_t at = 0, len = 0, check = 0; std::uint32_t nulls = 0, blanks = 0; };
@@ -254,5 +256,24 @@ private:
 // column form.
 bool encode_rows(xbase::DbArea& area, const std::vector<int>& field1s,
                  std::uint64_t first, std::uint32_t rows, BlockValues& out, std::string* why);
+
+// Columnar C3c (2026-12-19 PT, ruling C3-e): MERGECOL folds the delta into the
+// copy. Only when the copy is fresh or the delta covers every write (the same
+// test reads use, copy_usable): blocks holding a changed row and the rows past
+// the copy's end are encoded from the table, every other block is taken from
+// the old copy's values, and the new file is written and renamed into place
+// exactly as BUILDCOL does (same layout, zones and checksums, so VERIFY and a
+// fresh BUILDCOL agree byte for byte but for the build time). The delta is
+// removed only after the rename. A copy whose delta does not cover the writes
+// is refused: run BUILDCOL.
+struct MergeReport {
+    BuildReport build;              // ok, error, path, rows, columns, blocks, bytes, seconds
+    bool already_fresh = false;     // nothing to merge (fresh, no delta)
+    std::uint32_t dirty_blocks = 0; // blocks with a changed row
+    std::uint64_t new_rows = 0;     // rows past the old copy's end
+    std::uint32_t kept = 0;         // blocks taken from the old copy
+    std::uint32_t encoded = 0;      // blocks encoded from the table
+};
+MergeReport merge(xbase::DbArea& area);
 
 } // namespace cli::xcol
