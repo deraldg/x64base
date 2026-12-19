@@ -18,6 +18,7 @@ version; the engine inside it keeps its own ("beta 1.e").
 - At large text sizes a page scrolls instead of squeezing a panel out of sight,
   each grid keeps room for its header and a few rows, and "Roll back" keeps its
   own width (DQ-0118).
+- The window opens within the screen work area at any text size (DQ-0119).
 - Faster start (DQ-0062; owner 2026-12-17: "about a 20 second start time on
   the app"). The app used to read every grid on every tab before the window
   opened: on Grimwood over the server, 322 requests in 17 seconds. Now it
