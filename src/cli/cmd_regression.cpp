@@ -1145,7 +1145,7 @@ constexpr std::array<RegressionSpec, 194> kRegressionSpecs{{
     {
         "SQLSEL_STANDARD_SQL",
         "sqlsel_standard_sql_regression.dts",
-        "Comparison readiness round 1 (2026-12-15; owner card \"Rounds 1-4, then freeze\"): the SQL the TPC-derived bundles had to work around. Eighteen SQLsel row sets are compared in order with an in-run SQLite oracle that keeps T as ISO text. OI-085: a T field against ISO date-time text, ISO date text, DATE '...', TIMESTAMP '...' (with a zone offset), CAST(... AS TIMESTAMP), the house YYYYMMDDhhmmss form, a D field, IN and BETWEEN compares as a point in time (a date is midnight, no zone is UTC, an offset converts, a fraction is kept); before, ISO text and DATE literals matched every row, silently. Text that is not a date-time refuses (two refusal lines). OI-086: EXISTS / NOT EXISTS (SELECT 1 ...) and (SELECT NULL ...) are accepted, since EXISTS ignores its select list. OI-069: LIKE ... ESCAPE 'c' makes % and _ literal. OI-087: the table is built by DDL CREATE DBF ... SEED CSV, which loads through IMPORTSQL FILE; REJECTS refuses before anything is written. Fixtures DATA/sqlsel_datetime_rows.csv and DATA/schemas/sqlsel_datetime_ddl.schema.json; self-erasing SANDBOX tables; mints no catalog rows. Explicit-run pending soak.",
+        "Comparison readiness round 1 (2026-12-15; owner card \"Rounds 1-4, then freeze\"): the SQL the TPC-derived bundles had to work around. Twenty-two SQLsel row sets are compared in order with an in-run SQLite oracle that keeps T as ISO text. OI-085: a T field against ISO date-time text, ISO date text, DATE '...', TIMESTAMP '...' (with a zone offset), CAST(... AS TIMESTAMP), the house YYYYMMDDhhmmss form, a D field, IN and BETWEEN compares as a point in time (a date is midnight, no zone is UTC, an offset converts, a fraction is kept); before, ISO text and DATE literals matched every row, silently. Text that is not a date-time refuses (two refusal lines). OI-086: EXISTS / NOT EXISTS (SELECT 1 ...) and (SELECT NULL ...) are accepted, since EXISTS ignores its select list. OI-069: LIKE ... ESCAPE 'c' makes % and _ literal. ISO datetime value functions (2026-12-18 PT, owner \"yes to time/date\"): CURRENT_TIMESTAMP (UTC, like SQLite's), CURRENT_DATE and LOCALTIMESTAMP without parentheses, read once per statement, four more row sets. OI-087: the table is built by DDL CREATE DBF ... SEED CSV, which loads through IMPORTSQL FILE; REJECTS refuses before anything is written. Fixtures DATA/sqlsel_datetime_rows.csv and DATA/schemas/sqlsel_datetime_ddl.schema.json; self-erasing SANDBOX tables; mints no catalog rows. Explicit-run pending soak.",
         false,
         false,
         RegressionValidator::SqlselStandardSqlV1
@@ -4430,13 +4430,16 @@ bool validate_sqlsel_join_keyread(const std::string& transcript)
 // EXISTS (SELECT 1) (OI-086), LIKE ESCAPE (OI-069), DDL SEED CSV (OI-087).
 bool validate_sqlsel_standard_sql(const std::string& transcript)
 {
-    static constexpr std::array<SqlselOraclePair, 18> pairs{{
+    static constexpr std::array<SqlselOraclePair, 22> pairs{{
         {"DT-S01", "DT-O01", false}, {"DT-S02", "DT-O02", false}, {"DT-S03", "DT-O03", false},
         {"DT-S04", "DT-O04", false}, {"DT-S05", "DT-O05", false}, {"DT-S06", "DT-O06", false},
         {"DT-S07", "DT-O07", false}, {"DT-S08", "DT-O08", false}, {"DT-S09", "DT-O09", false},
         {"DT-S10", "DT-O10", false}, {"DT-S11", "DT-O11", false}, {"DT-S12", "DT-O12", false},
         {"DT-S13", "DT-O13", false}, {"DT-S14", "DT-O14", false}, {"DT-S15", "DT-O15", false},
         {"DT-S16", "DT-O16", false}, {"DT-S17", "DT-O17", false}, {"DT-S18", "DT-O18", false},
+        // ISO CURRENT_DATE / CURRENT_TIMESTAMP / LOCALTIMESTAMP (2026-12-18 PT).
+        {"DT-S19", "DT-O19", false}, {"DT-S20", "DT-O20", false}, {"DT-S21", "DT-O21", false},
+        {"DT-S22", "DT-O22", false},
     }};
     struct Exact { const char* fragment; std::size_t count; };
     static constexpr std::array<Exact, 6> lines{{
@@ -4456,7 +4459,7 @@ bool validate_sqlsel_standard_sql(const std::string& transcript)
         }
     }
     if (!validate_sqlsel_oracle_rows(transcript, "SQLSEL_STANDARD_SQL", pairs)) return false;
-    std::cout << "SQLSEL_STANDARD_SQL: PASS -- 18/18 ordered row sets equal SQLite; 2 refusals; "
+    std::cout << "SQLSEL_STANDARD_SQL: PASS -- 22/22 ordered row sets equal SQLite; 2 refusals; "
                  "SEED CSV loaded 6 rows; REJECTS refused with nothing written.\n";
     return true;
 }
