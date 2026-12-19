@@ -103,7 +103,15 @@ public:
     std::vector<dottalk::TupleRow> page(std::size_t max_rows) override {
         focus();
         stream_.top();
-        if (!cli::Settings::deletedOn()) return stream_.next_page(max_rows);
+        // DbTupleStream::next_page(n) STEPS n records and keeps the ones the
+        // FOR filter passes, so one call over a filter whose matches lie past
+        // the first n records returns none (measured by the Workbench
+        // shared-grids thread, 2026-12-19: 205 rows, FOR NUMBER > 200,
+        // page(100) gave 0). A short page is therefore not the end. Read on
+        // until max_rows rows are kept or the stream stops moving: at the last
+        // record step() fails and the stream stays put, so the next call either
+        // repeats a record already read or does not move at all.
+        const bool hide_deleted = cli::Settings::deletedOn();
         std::vector<dottalk::TupleRow> out;
         std::set<std::uint64_t> seen;           // records read, this table (any order)
         auto own = [this](const dottalk::TupleRow& row) -> const dottalk::TupleFragment* {
@@ -113,17 +121,16 @@ public:
         };
         while (out.size() < max_rows) {
             const std::size_t want = max_rows - out.size();
+            const auto before = stream_.current_pos();
             auto part = stream_.next_page(want);
             bool again = false;                 // a record already read: the end
             for (auto& row : part) {
                 const auto* f = own(row);
                 const std::uint64_t rn = f ? static_cast<std::uint64_t>(f->recno) : 0;
                 if (rn && !seen.insert(rn).second) { again = true; break; }
-                if (!(f && f->deleted)) out.push_back(std::move(row));
+                if (!(hide_deleted && f && f->deleted)) out.push_back(std::move(row));
             }
-            // A short page means the stream reached its end (or a FOR filter
-            // thinned it, which the plain stream shows short too).
-            if (again || part.size() < want) break;
+            if (again || stream_.current_pos() == before) break;
         }
         return out;
     }
