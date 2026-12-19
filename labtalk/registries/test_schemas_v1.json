@@ -19,7 +19,8 @@
       },
       "measured_from": {
         "ddl_dir": "systems/cascade_erp/sqlite/x64base_mirror/schemas",
-        "sqlite": "systems/cascade_erp/sqlite/cascade_precision_mfg_erp.sqlite"
+        "sqlite": "systems/cascade_erp/sqlite/cascade_precision_mfg_erp.sqlite",
+        "display_dir": "systems/cascade_erp"
       }
     },
     {
