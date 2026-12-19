@@ -24,7 +24,8 @@ Follows the base header at file offset 32.
 | 24 | 8 | u64 LE | `autoq_next` | Sequence slot; reserved, not wired. |
 | 32 | 4 | u32 LE | `table_flags` | x64 table capability flags (DBF64_FLAG_*). |
 | 36 | 4 | u32 LE | `null_bitmap_bytes` | Width of the trailing NULL bitmap in each record (AIF-169 P1). |
-| 40 | 24 | u64[3] LE | `reserved` | Reserved, written as zero. |
+| 40 | 8 | u64 LE | `write_generation` | Columnar C1a (CS-d): +1 once per session that writes row bytes and once per whole-file rewrite; 0 on older tables. |
+| 48 | 16 | u64[2] LE | `reserved` | Reserved, written as zero. |
 
 ## X64MetaLocator (16 bytes)
 

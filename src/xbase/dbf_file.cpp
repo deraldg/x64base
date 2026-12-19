@@ -558,6 +558,52 @@ void DbArea::patchRecordCount_() {
 
 }
 
+// ---- Write generation (columnar C1a, CS-d; owner approved 2026-12-18 PT) ----
+//
+// LargeHeaderExtension::write_generation is how a column copy (.xcol) built at
+// generation G learns the table changed: the SQLite file-change-counter idea.
+// It moves ONCE PER OPEN that writes row bytes, at the first write, not per
+// row: the cost is one 8-byte header write per writing session.
+//
+// ORDER: the bump is written and flushed BEFORE the row bytes it covers. A
+// crash between the two then leaves a copy marked stale for nothing (harmless)
+// rather than a changed table whose copy still looks fresh (wrong answers).
+//
+// If the header cannot be read or written the bump is skipped and retried at
+// the next write; the copy's other stamps (modified time, size, record count)
+// still apply. Classic and VFP tables have no slot: nothing happens.
+void DbArea::bumpWriteGeneration_() {
+    if (_gen_bumped || _read_only || _dbf_version_byte != DBF_VERSION_64) return;
+    const std::streamoff at =
+        static_cast<std::streamoff>(sizeof(VfpHeader)) +
+        static_cast<std::streamoff>(offsetof(LargeHeaderExtension, write_generation));
+    unsigned char b[8] = {};
+    io().clear();
+    io().seekg(at, std::ios::beg);
+    io().read(reinterpret_cast<char*>(b), sizeof(b));
+    if (!io()) { io().clear(); return; }
+    le::store_u64(b, le::load_u64(b) + 1);   // AIF-186 M-b: little-endian on every host
+    io().seekp(at, std::ios::beg);
+    io().write(reinterpret_cast<const char*>(b), sizeof(b));
+    io().flush();
+    if (!io()) { io().clear(); return; }
+    _gen_bumped = true;
+}
+
+std::uint64_t DbArea::writeGeneration() {
+    if (_dbf_version_byte != DBF_VERSION_64) return 0;
+    const std::streamoff at =
+        static_cast<std::streamoff>(sizeof(VfpHeader)) +
+        static_cast<std::streamoff>(offsetof(LargeHeaderExtension, write_generation));
+    unsigned char b[8] = {};
+    io().clear();
+    io().seekg(at, std::ios::beg);
+    io().read(reinterpret_cast<char*>(b), sizeof(b));
+    if (!io()) { io().clear(); return 0; }
+    io().clear();
+    return le::load_u64(b);
+}
+
 bool DbArea::appendBlank() {
     if (_read_only) return false;
     // Empty freshly-opened tables can leave the stream in fail/eof state because
@@ -566,6 +612,7 @@ bool DbArea::appendBlank() {
 
     const std::vector<char> blank = makeBlankRecord_();
 
+    bumpWriteGeneration_();   // C1a: before the row bytes (see the helper)
     const std::streamoff recPos = findAppendPos_();
 
     io().seekp(recPos, std::ios::beg);
@@ -662,6 +709,7 @@ bool DbArea::bulkAppendFlushChunk_() {
             static_cast<std::uint64_t>(std::numeric_limits<int32_t>::max())) {
         return false;
     }
+    bumpWriteGeneration_();   // C1a: before the row bytes (see the helper)
     io().clear();
     io().seekp(_bulk_pos, std::ios::beg);
     io().write(_bulk_buf.data(), static_cast<std::streamsize>(_bulk_buf.size()));

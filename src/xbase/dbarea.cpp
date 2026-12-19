@@ -101,6 +101,7 @@ void DbArea::close() {
     _ram.reset();
     _in_memory = false;
     _read_only = false;
+    _gen_bumped = false;   // C1a: the next open bumps again at its first write
 
     // Clear canonical runtime descriptors
     _clear_paths_and_names_();

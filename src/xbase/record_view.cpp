@@ -321,6 +321,7 @@ bool DbArea::writeCurrent()
 
     storeFieldsToBuffer();
 
+    bumpWriteGeneration_();   // C1a: before the row bytes (dbf_file.cpp says why)
     const std::streampos pos =
         checked_record_pos_(*this, _crn64);
 
