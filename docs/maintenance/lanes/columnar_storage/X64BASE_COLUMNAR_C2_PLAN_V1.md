@@ -385,7 +385,7 @@ Plan: Claude Doc "Index-only answers" (2026-12-19 PT). Owner chose
 - Second differential, half the seeds reading inside the writer's own open
   session: seeds 201-300, 6,000 statements, 0 differences.
 
-## C3c: MERGECOL (DQ-0153)
+## C3c: MERGECOL (DQ-0155)
 
 - Ruling C3-e (C3 plan accepted 2026-12-19 PT; owner "goo" to carry on).
   New command MERGECOL [VERIFY] (cmd_xcol.cpp usage contract; registry,
