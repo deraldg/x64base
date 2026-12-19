@@ -331,6 +331,7 @@ enum class RegressionValidator {
     XcolBuildV1,         // 2026-12-19 BUILDCOL/DROPCOL column copy (columnar lane C1b)
     XcolFreshnessV1,     // 2026-12-19 every write marks the column copy stale (columnar lane C1c)
     XcolSkipV1,          // 2026-12-19 FOR scans skip blocks the zone map rules out (columnar lane C2a)
+    XcolSqlselSkipV1,    // 2026-12-19 SQLSEL WHERE skips blocks the zone map rules out (columnar lane C2b-1)
     ForNullV1,           // 2026-12-19 a FOR that comes out NULL is not taken (ruling R5)
     ScanBoundEvalV1      // 2026-12-18 bound FOR leaves (columnar lane C0b), same rowset
 };
@@ -456,7 +457,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 199> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 200> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -2241,6 +2242,15 @@ constexpr std::array<RegressionSpec, 199> kRegressionSpecs{{
         false,
         RegressionValidator::XcolSkipV1,
         true    // XCOL trace lines and COUNT report through cli::cmdout
+    },
+    {
+        "XCOL_SQLSEL_SKIP",
+        "xcol_sqlsel_skip_regression.dts",
+        "SQLSEL WHERE SCANS SKIP BLOCKS THE COLUMN COPY RULES OUT, AND GIVE THE SAME ANSWERS (columnar lane C2b-1, owner 'Accept all, start C2b-1' 2026-12-19 PT; rulings C2b-a..C2b-e). With a FRESH column copy (<table>.xcol, BUILDCOL), a single-table SQLSEL scan in physical order -- serial, or each SET PARALLEL worker's range -- and the source scan of SQLSEL UPDATE and DELETE (when the transaction has nothing staged) pass over a block of 8,192 rows when the block's min/max make the WHERE false for every row. The leaves are bound by FOR's binder (bound_predicate.cpp, compare_exprs rules) and also read BETWEEN, IN and alias.field; every other row is read and decided as before, under the four-state SQL predicate. Not taken under an index seek or ride, a subquery predicate or staged rows. SET COLUMNAR AUTO|ON|OFF (new; DOTTALK_COLUMNAR=0 starts a process OFF; BUILDCOL SKIP is the C2a synonym): AUTO uses a fresh copy silently, ON also prints why no copy could be used, OFF reads rows. BUILDCOL TRACE ON prints one 'XCOL: SQLSEL ...' line per scan. CLI only (ruling C2b-e): the ODBC driver build has no column-copy reader. Fixture: 20,000 rows, 3 blocks, A sorted, B shuffled, C = A with one NULL in block 1, D sorted dates. XcolSqlselSkipV1 grades eleven blocks: S1 comparisons, alias.field, BETWEEN and IN skip with the right counts; S2 the same counts under SET COLUMNAR OFF; S3 a shuffled field skips nothing; S4 a NULL keeps its block and C < 50 is 49 (UNKNOWN is not taken); S5 COUNT/SUM/MIN/MAX over a skipping scan; S6 date leaves, text and DATE '..'; S7 ORDER BY ... LIMIT; S8 a table alias; S9 UPDATE and DELETE sources skip, the write makes the copy stale until BUILDCOL; S10 SET COLUMNAR ON names the scan that could not use the copy; S11 an opaque term on the left of AND skips nothing, on the right it skips. Disposable SANDBOX XQSFIX erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::XcolSqlselSkipV1,
+        true    // XCOL lines, SET COLUMNAR and BUILDCOL report through cli::cmdout / SQLSEL diagnostics
     },
     {
         "FOR_NULL",
@@ -8067,6 +8077,92 @@ bool validate_xcol_skip(const std::string& transcript)
     return true;
 }
 
+// XCOL_SQLSEL_SKIP (2026-12-19 PT, columnar lane C2b-1): per block, the XCOL
+// lines, SET COLUMNAR lines, counts, aggregate rows and DML reports in order.
+template <std::size_t N>
+bool require_xcol_sqlsel_lines(const std::string& transcript, const char* marker,
+                               const std::array<const char*, N>& expected)
+{
+    const char* L = "XCOL_SQLSEL_SKIP";
+    std::vector<std::string> all, got;
+    std::string error;
+    if (!transcript_block(transcript, std::string(marker) + "-BEGIN",
+                          std::string(marker) + "-END", all, error)) {
+        std::cout << L << ": FAIL -- " << error << "\n";
+        return false;
+    }
+    for (const auto& raw : all) {
+        const std::string l = clean_transcript_line(raw);
+        std::size_t d = 0;
+        while (d < l.size() && l[d] >= '0' && l[d] <= '9') ++d;
+        const bool count = d > 0 && d == l.size();
+        const bool agg = d > 0 && l.compare(d, 3, " | ") == 0;
+        if (count || agg || l.rfind("XCOL: ", 0) == 0 || l.rfind("SET COLUMNAR: ", 0) == 0 ||
+            l.find(" affected ") != std::string::npos)
+            got.push_back(l);
+    }
+    bool ok = got.size() == N;
+    for (std::size_t i = 0; ok && i < N; ++i) ok = xcol_line_matches(expected[i], got[i]);
+    if (!ok) {
+        std::cout << L << ": FAIL -- " << marker << " expected " << N << " graded line(s):\n";
+        for (const char* e : expected) std::cout << "  expected: " << e << "\n";
+        for (const auto& g : got) std::cout << "  actual  : " << g << "\n";
+    }
+    return ok;
+}
+
+bool validate_xcol_sqlsel_skip(const std::string& transcript)
+{
+#define XQS2 "XCOL: SQLSEL XQSFIX skipped 2 of 3 blocks"
+#define XQSOFF "XCOL: SQLSEL XQSFIX no skipping (SET COLUMNAR OFF)"
+#define XQSDML "XCOL: SQLSEL XQSFIX (UPDATE/DELETE source) skipped 2 of 3 blocks"
+    static constexpr std::array<const char*, 8> s1{{
+        XQS2, "1000", XQS2, "1000", XQS2, "100", "XCOL: SQLSEL XQSFIX skipped 1 of 3 blocks", "2"}};
+    static constexpr std::array<const char*, 10> s2{{
+        "SET COLUMNAR: OFF", XQSOFF, "1000", XQSOFF, "1000", XQSOFF, "100", XQSOFF, "2",
+        "SET COLUMNAR: AUTO"}};
+    static constexpr std::array<const char*, 2> s3{{"XCOL: SQLSEL XQSFIX skipped 0 of 3 blocks", "100"}};
+    static constexpr std::array<const char*, 4> s4{{
+        "XCOL: SQLSEL XQSFIX skipped 1 of 3 blocks", "3000", XQS2, "49"}};
+    static constexpr std::array<const char*, 2> s5{{XQS2, "10 | 199955 | 19991 | 20000"}};
+    static constexpr std::array<const char*, 4> s6{{XQS2, "399", XQS2, "1801"}};
+    static constexpr std::array<const char*, 3> s7{{XQS2, "20000", "19999"}};
+    static constexpr std::array<const char*, 2> s8{{XQS2, "9"}};
+    static constexpr std::array<const char*, 10> s9{{
+        XQSDML, "SQLSEL: UPDATE affected 5 row(s)*",
+        "XCOL: SQLSEL XQSFIX no skipping (stale (write generation * -> *))", "1000",
+        XQS2, "1000",
+        XQSDML, "SQLSEL: DELETE affected 2 row(s)*",
+        XQS2, "8"}};
+    static constexpr std::array<const char*, 5> s10{{
+        "SET COLUMNAR: ON", "1000",
+        "XCOL: SQLSEL XQSFIX no skipping (no WHERE term the copy can decide)", "20",
+        "SET COLUMNAR: AUTO"}};
+    static constexpr std::array<const char*, 4> s11{{
+        "XCOL: SQLSEL XQSFIX skipped 0 of 3 blocks", "9", XQS2, "9"}};
+#undef XQS2
+#undef XQSOFF
+#undef XQSDML
+    if (!require_xcol_sqlsel_lines(transcript, "XQS-S1", s1) ||
+        !require_xcol_sqlsel_lines(transcript, "XQS-S2", s2) ||
+        !require_xcol_sqlsel_lines(transcript, "XQS-S3", s3) ||
+        !require_xcol_sqlsel_lines(transcript, "XQS-S4", s4) ||
+        !require_xcol_sqlsel_lines(transcript, "XQS-S5", s5) ||
+        !require_xcol_sqlsel_lines(transcript, "XQS-S6", s6) ||
+        !require_xcol_sqlsel_lines(transcript, "XQS-S7", s7) ||
+        !require_xcol_sqlsel_lines(transcript, "XQS-S8", s8) ||
+        !require_xcol_sqlsel_lines(transcript, "XQS-S9", s9) ||
+        !require_xcol_sqlsel_lines(transcript, "XQS-S10", s10) ||
+        !require_xcol_sqlsel_lines(transcript, "XQS-S11", s11)) {
+        return false;
+    }
+    std::cout << "XCOL_SQLSEL_SKIP: PASS -- 11/11 blocks: SQLSEL WHERE skips blocks with the\n"
+                 "  same answers as SET COLUMNAR OFF; shuffled fields and NULLs keep their\n"
+                 "  blocks; aggregates, dates, ORDER BY/LIMIT, aliases, UPDATE/DELETE sources,\n"
+                 "  a stale copy, SET COLUMNAR ON and opaque terms are safe.\n";
+    return true;
+}
+
 // FOR_NULL (2026-12-19 PT, ruling R5): a NULL condition is not taken.
 bool validate_for_null(const std::string& transcript)
 {
@@ -12624,6 +12720,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_xcol_freshness(transcript);
         case RegressionValidator::XcolSkipV1:
             return validate_xcol_skip(transcript);
+        case RegressionValidator::XcolSqlselSkipV1:
+            return validate_xcol_sqlsel_skip(transcript);
         case RegressionValidator::ForNullV1:
             return validate_for_null(transcript);
         case RegressionValidator::WriteForRefuseV1:

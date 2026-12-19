@@ -103,6 +103,9 @@ FREE_KINDS = {
     "drawio": (".drawio",),
 }
 RETIRED_ONLY_KINDS = {"raster": (".png", ".jpg", ".jpeg", ".gif", ".webp")}
+# A row whose notes carry this token declares that its source files live only in
+# the main clone (untracked). A missing source pattern is then a note, not a finding.
+LOCAL_ONLY_SOURCE = "LOCAL-ONLY-SOURCE"
 REFERENCES_ONLY = "references only"
 SITE_SOURCE_PREFIX = "site:"   # retired rows only: source kept in the x64base-site tree
 MERMAID_SOURCE_DIRS = ("labtalk/diagrams", "docs/manuals/assets/diagrams")
@@ -381,6 +384,12 @@ def check(root: Path, site: Path | None,
                     # worktree cannot have it. Unrun here, not a defect of the row.
                     notes.append("%s: source pattern %s matches no file; it is gitignored, "
                                  "so this tree cannot have it (UNRUN-local, OI-068)" % (tag, s))
+                elif not hits and LOCAL_ONLY_SOURCE in (r["notes"] or ""):
+                    # The row declares its source local-only (owner 2026-12-19:
+                    # SDLCPARALLEL-002's storyboard PNGs stay local until they are
+                    # rebuilt in Mermaid). Reported, not a finding.
+                    notes.append("%s: source pattern %s matches no file; the row declares it "
+                                 "%s (UNRUN-local)" % (tag, s, LOCAL_ONLY_SOURCE))
                 elif not hits:
                     findings.append("%s: source pattern %s matches no file" % (tag, s))
                 expanded.extend(hits)

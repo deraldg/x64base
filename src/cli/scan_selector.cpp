@@ -358,7 +358,7 @@ SelectionResult collect_selected_recnos(xbase::DbArea& area,
             if (row_selected()) res.recnos.push_back(rows.recno());
             want = rows.recno() + 1;
         }
-        if (cli::xcol::trace_enabled()) {
+        if (cli::xcol::report_line(zones)) {
             cli::cmdout::print_line(
                 zones ? "XCOL: skipped " + std::to_string(skipped) + " of " + std::to_string(zm.blocks) + " blocks"
                       : "XCOL: no skipping (" + (!bound ? std::string("no bound predicate")
@@ -370,7 +370,7 @@ SelectionResult collect_selected_recnos(xbase::DbArea& area,
         return res;
     }
 
-    if (cli::xcol::trace_enabled()) {
+    if (cli::xcol::report_line(false)) {
         // C2a: only the whole-table block walk can skip (no SET FILTER, no
         // order, scope ALL, a predicate the selective decode can run).
         cli::cmdout::print_line("XCOL: no skipping (row-at-a-time scan)");

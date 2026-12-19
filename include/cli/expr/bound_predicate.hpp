@@ -47,6 +47,8 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <string>
+#include <vector>
 
 namespace xbase { class DbArea; }
 
@@ -62,6 +64,17 @@ struct BoundPredicate;
 // predicate is not on the raw view, or DOTTALK_BOUND_EVAL=0.
 std::shared_ptr<BoundPredicate> bind_predicate(const CompiledPredicate& cp,
                                                const xbase::DbArea& area);
+
+// Columnar C2b-1 (2026-12-19 PT): bind an already-parsed predicate tree, as
+// SQLSEL holds its WHERE (compile_where), for ZONE use only (zone_verdict).
+// A field written alias.field binds when the part before the dot equals
+// `qualifier` (case-insensitive; empty = only bare names bind). nullptr when
+// no leaf binds. Not switched off by DOTTALK_BOUND_EVAL (that switch is the
+// FOR row path's); SET COLUMNAR OFF is the caller's switch.
+struct Expr;
+std::shared_ptr<BoundPredicate> bind_expr_for_zones(const Expr* prog,
+                                                    const xbase::DbArea& area,
+                                                    const std::vector<std::string>& qualifiers);
 
 // For the area's CURRENT record (selective-decode buffer must be fresh).
 BoundVerdict eval_bound(const BoundPredicate& bp, const xbase::DbArea& area);
