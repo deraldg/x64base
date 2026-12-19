@@ -9,12 +9,12 @@ Owner ruling 2026-12-07: every page and every section is categorized as static
 or dynamic, and as updated manually, automatically, or by AI, so each full-stack
 run knows what to update and why (AIF-033 M2).
 
-Rows: 1198 (220 pages, 978 sections).
+Rows: 1214 (232 pages, 982 sections).
 
 | content_kind | manual | automatic | ai |
 | --- | ---: | ---: | ---: |
 | static | 102 | 0 | 0 |
-| dynamic | 655 | 136 | 305 |
+| dynamic | 655 | 152 | 305 |
 
 ## Pages
 
@@ -134,6 +134,18 @@ Rows: 1198 (220 pages, 978 sections).
 | [docs/labtalk/runtime-evidence](https://x64base.com/docs/labtalk/runtime-evidence/) | reported | dynamic | automatic | 11 | screenshot/transcript evidence gallery |
 | [docs/labtalk/sdlc](https://x64base.com/docs/labtalk/sdlc/) | maintained | dynamic | manual | 5 | docs/planning/SDLC_PDLC_PLANNING_ADOPTION_v0.md; labtalk/LABTALK_SDLC_FRAMEWORK_v0.md; labtalk/diagrams/LABTALK_SDLC_DIAGRAMS_v0.md |
 | [docs/labtalk/selfdoc-lane](https://x64base.com/docs/labtalk/selfdoc-lane/) | maintained | dynamic | manual | 4 | labtalk/diagrams |
+| [docs/labtalk/stem/artificial-intelligence](https://x64base.com/docs/labtalk/stem/artificial-intelligence/) | derived | dynamic | automatic | 0 | generator: tools/fullstack_docs/derive_stem_pages.py; labtalk/stem/LABTALK_STEM_NEEDS_V1.md |
+| [docs/labtalk/stem/computer-data-science](https://x64base.com/docs/labtalk/stem/computer-data-science/) | derived | dynamic | automatic | 0 | generator: tools/fullstack_docs/derive_stem_pages.py; labtalk/stem/LABTALK_STEM_NEEDS_V1.md |
+| [docs/labtalk/stem/computer-engineering](https://x64base.com/docs/labtalk/stem/computer-engineering/) | derived | dynamic | automatic | 0 | generator: tools/fullstack_docs/derive_stem_pages.py; labtalk/stem/LABTALK_STEM_NEEDS_V1.md |
+| [docs/labtalk/stem/cybersecurity](https://x64base.com/docs/labtalk/stem/cybersecurity/) | derived | dynamic | automatic | 0 | generator: tools/fullstack_docs/derive_stem_pages.py; labtalk/stem/LABTALK_STEM_NEEDS_V1.md |
+| [docs/labtalk/stem/digital-preservation](https://x64base.com/docs/labtalk/stem/digital-preservation/) | derived | dynamic | automatic | 0 | generator: tools/fullstack_docs/derive_stem_pages.py; labtalk/stem/LABTALK_STEM_NEEDS_V1.md |
+| [docs/labtalk/stem/educational-technology](https://x64base.com/docs/labtalk/stem/educational-technology/) | derived | dynamic | automatic | 0 | generator: tools/fullstack_docs/derive_stem_pages.py; labtalk/stem/LABTALK_STEM_NEEDS_V1.md |
+| [docs/labtalk/stem/electronic-communications](https://x64base.com/docs/labtalk/stem/electronic-communications/) | derived | dynamic | automatic | 0 | generator: tools/fullstack_docs/derive_stem_pages.py; labtalk/stem/LABTALK_STEM_NEEDS_V1.md |
+| [docs/labtalk/stem/hci-accessibility](https://x64base.com/docs/labtalk/stem/hci-accessibility/) | derived | dynamic | automatic | 0 | generator: tools/fullstack_docs/derive_stem_pages.py; labtalk/stem/LABTALK_STEM_NEEDS_V1.md |
+| [docs/labtalk/stem/information-systems](https://x64base.com/docs/labtalk/stem/information-systems/) | derived | dynamic | automatic | 0 | generator: tools/fullstack_docs/derive_stem_pages.py; labtalk/stem/LABTALK_STEM_NEEDS_V1.md |
+| [docs/labtalk/stem/mathematics](https://x64base.com/docs/labtalk/stem/mathematics/) | derived | dynamic | automatic | 0 | generator: tools/fullstack_docs/derive_stem_pages.py; labtalk/stem/LABTALK_STEM_NEEDS_V1.md |
+| [docs/labtalk/stem/software-engineering](https://x64base.com/docs/labtalk/stem/software-engineering/) | derived | dynamic | automatic | 0 | generator: tools/fullstack_docs/derive_stem_pages.py; labtalk/stem/LABTALK_STEM_NEEDS_V1.md |
+| [docs/labtalk/stem](https://x64base.com/docs/labtalk/stem/) | derived | dynamic | automatic | 4 | generator: tools/fullstack_docs/derive_stem_pages.py; labtalk/stem/LABTALK_STEM_NEEDS_V1.md |
 | [docs/labtalk/student-lessons](https://x64base.com/docs/labtalk/student-lessons/) | maintained | dynamic | manual | 5 | labtalk/lessons/student |
 | [docs/labtalk/suggest-a-lesson](https://x64base.com/docs/labtalk/suggest-a-lesson/) | maintained | dynamic | manual | 5 | labtalk/registries/lessons.yaml |
 | [docs/talk-family/arctic](https://x64base.com/docs/talk-family/arctic/) | maintained | dynamic | manual | 1 | docs/maintenance/ARCTICTALK_RETRO_TUI_WORKBENCH_LANE_V1.md; docs/gui/ARCTICTALK_BRANDING_AND_LINEAGE_V1.md |
@@ -1096,6 +1108,10 @@ inherited value is not repeated here.
 | [docs/labtalk/selfdoc-lane -- Current Flow](https://x64base.com/docs/labtalk/selfdoc-lane/#current-flow) |  |  |  |  |
 | [docs/labtalk/selfdoc-lane -- Evidence Rules](https://x64base.com/docs/labtalk/selfdoc-lane/#evidence-rules) |  |  |  |  |
 | [docs/labtalk/selfdoc-lane -- Local Source](https://x64base.com/docs/labtalk/selfdoc-lane/#local-source) |  |  |  |  |
+| [docs/labtalk/stem -- What STEM means here](https://x64base.com/docs/labtalk/stem/#what-stem-means-here) |  |  |  |  |
+| [docs/labtalk/stem -- The fields](https://x64base.com/docs/labtalk/stem/#the-fields) |  |  |  |  |
+| [docs/labtalk/stem -- How to read the field pages](https://x64base.com/docs/labtalk/stem/#how-to-read-the-field-pages) |  |  |  |  |
+| [docs/labtalk/stem -- Credits](https://x64base.com/docs/labtalk/stem/#credits) |  |  |  |  |
 | [docs/labtalk/student-lessons -- Current Student Lesson Seeds](https://x64base.com/docs/labtalk/student-lessons/#current-student-lesson-seeds) |  |  |  |  |
 | [docs/labtalk/student-lessons -- First Lesson Shape](https://x64base.com/docs/labtalk/student-lessons/#first-lesson-shape) |  |  |  |  |
 | [docs/labtalk/student-lessons -- Candidate Path: Records, Fields, and Tables](https://x64base.com/docs/labtalk/student-lessons/#candidate-path-records-fields-and-tables) |  |  |  |  |

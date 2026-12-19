@@ -109,6 +109,22 @@ parts:
     proof_label: source-evidenced
     status: exists
 
+  # STEM topic (2026-12-19): the source chapter is also the source of the site's
+  # STEM hub and field pages (tools/fullstack_docs/derive_stem_pages.py).
+  - id: art-stem
+    order: 297
+    kind: article
+    class: maintained
+    direction: authored
+    title: "STEM: Where x64base Could Fill a Need"
+    anchor: MAN-ART-STEM
+    region_mode: authored
+    binding: {generator: null, exists: true}
+    source_of_record: labtalk/stem/LABTALK_STEM_NEEDS_V1.md
+    source_file: labtalk/stem/LABTALK_STEM_NEEDS_V1.md
+    proof_label: source-evidenced
+    status: exists
+
   - id: appendix-ddict-snapshot
     order: 896
     kind: appendix

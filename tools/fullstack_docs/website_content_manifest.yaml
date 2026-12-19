@@ -15,7 +15,7 @@ candidate_feeds:
 generated_at: "2026-12-07"
 spine: simplex_duplex_direction_gates   # S-impl | S-rep | D-man | WO
 site_root: x64base-site/content
-totals: {generated: 8, derived: 41, maintained: 82, maintained_current: 9, reported: 4, static: 20, total: 164, app_routes: 17}
+totals: {generated: 8, derived: 53, maintained: 82, maintained_current: 9, reported: 4, static: 20, total: 176, app_routes: 17}
 publication_check:
   runner: tools/fullstack_docs/website_matrix_check.py
   required_gates:
@@ -200,6 +200,19 @@ classes:
       - path: docs/getting-started/user-manual
         contract:
           - docs/manuals/user
+      # STEM topic (2026-12-19): hub + one page per field, derived from the manual chapter (art-stem).
+      - {path: docs/labtalk/stem, generator: tools/fullstack_docs/derive_stem_pages.py, source: "labtalk/stem/LABTALK_STEM_NEEDS_V1.md"}
+      - {path: docs/labtalk/stem/computer-data-science, generator: tools/fullstack_docs/derive_stem_pages.py, source: "labtalk/stem/LABTALK_STEM_NEEDS_V1.md"}
+      - {path: docs/labtalk/stem/information-systems, generator: tools/fullstack_docs/derive_stem_pages.py, source: "labtalk/stem/LABTALK_STEM_NEEDS_V1.md"}
+      - {path: docs/labtalk/stem/electronic-communications, generator: tools/fullstack_docs/derive_stem_pages.py, source: "labtalk/stem/LABTALK_STEM_NEEDS_V1.md"}
+      - {path: docs/labtalk/stem/mathematics, generator: tools/fullstack_docs/derive_stem_pages.py, source: "labtalk/stem/LABTALK_STEM_NEEDS_V1.md"}
+      - {path: docs/labtalk/stem/software-engineering, generator: tools/fullstack_docs/derive_stem_pages.py, source: "labtalk/stem/LABTALK_STEM_NEEDS_V1.md"}
+      - {path: docs/labtalk/stem/cybersecurity, generator: tools/fullstack_docs/derive_stem_pages.py, source: "labtalk/stem/LABTALK_STEM_NEEDS_V1.md"}
+      - {path: docs/labtalk/stem/artificial-intelligence, generator: tools/fullstack_docs/derive_stem_pages.py, source: "labtalk/stem/LABTALK_STEM_NEEDS_V1.md"}
+      - {path: docs/labtalk/stem/educational-technology, generator: tools/fullstack_docs/derive_stem_pages.py, source: "labtalk/stem/LABTALK_STEM_NEEDS_V1.md"}
+      - {path: docs/labtalk/stem/computer-engineering, generator: tools/fullstack_docs/derive_stem_pages.py, source: "labtalk/stem/LABTALK_STEM_NEEDS_V1.md"}
+      - {path: docs/labtalk/stem/digital-preservation, generator: tools/fullstack_docs/derive_stem_pages.py, source: "labtalk/stem/LABTALK_STEM_NEEDS_V1.md"}
+      - {path: docs/labtalk/stem/hci-accessibility, generator: tools/fullstack_docs/derive_stem_pages.py, source: "labtalk/stem/LABTALK_STEM_NEEDS_V1.md"}
   maintained:
     direction: S-impl
     rule: "hand-authored; review-gate when the tracked subject changes; excluded from auto-regen"
