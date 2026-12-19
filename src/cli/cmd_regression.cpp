@@ -327,6 +327,7 @@ enum class RegressionValidator {
     CmdHelpRootsV1,      // 2026-12-16 CMDHELP BUILD harvests every source folder, refuses a missing one
     DdlPrimaryKeyV1,     // 2026-12-17 schema "primary_key" stamped by DDL CREATE (XWP row identity)
     ScanBlockReadV1,     // 2026-12-18 FOR scans read in blocks (columnar lane C0a), same rowset
+    XcolBuildV1,         // 2026-12-19 BUILDCOL/DROPCOL column copy (columnar lane C1b)
     ScanBoundEvalV1      // 2026-12-18 bound FOR leaves (columnar lane C0b), same rowset
 };
 
@@ -451,7 +452,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 194> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 195> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -2200,6 +2201,15 @@ constexpr std::array<RegressionSpec, 194> kRegressionSpecs{{
         false,
         RegressionValidator::ScanBoundEvalV1,
         true    // COUNT/DELETE/RECALL lines are cli::cmdout lines
+    },
+    {
+        "XCOL_BUILD",
+        "xcol_build_regression.dts",
+        "BUILDCOL / DROPCOL BUILD, CHECK AND REMOVE THE COLUMN COPY (columnar lane C1b, 2026-12-19 PT; white paper option C, rulings CS-a..CS-j approved 2026-12-18 PT; CS-d write counter = C1a). BUILDCOL writes <table>.xcol beside an x64 table: the same rows one column at a time, in blocks of 8,192 rows, each column block with a checksum and a min/max zone, and a footer checksum over header and body; written to a .tmp file and renamed into place, under the table lock, refused if the table moved during the build. N/F values are stored as the exact double the FOR evaluator reads (DbArea::fieldNumFromBuffer); C D L I Y T as raw field bytes; M and W have no column form and are skipped and named. The row table stays the truth and the copy is rebuildable, so DROPCOL loses nothing. Freshness: the write generation (C1a), modified time, size, record count and a fingerprint of the field descriptors; BUILDCOL re-arms the generation so a write later in the same open still moves it. STATUS and DESCRIBE show one XCOL line only when a copy exists, so other transcripts are unchanged; ERASE removes the copy with its table. XcolBuildV1 grades eight blocks: X1 build + VERIFY (every value read back), X2 fresh, X3 a REPLACE in the same open reads stale by the write generation and VERIFY ONLY names the differing value, X4 a FIELDS subset, X5 four refusals with the copy unchanged, X6 DROPCOL twice, X7 ERASE removes the .xcol, X8 a classic table is refused. Torn and damaged files: src/tests/test_xcol_cli.py. Disposable SANDBOX XCBFIX and XCBDBF erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::XcolBuildV1,
+        true    // BUILDCOL/DROPCOL report through cli::cmdout
     },
     {
         "WRITE_FOR_REFUSE",
@@ -7780,6 +7790,95 @@ bool validate_scan_block_read(const std::string& transcript)
     return true;
 }
 
+// XCOL_BUILD (2026-12-19 PT, columnar lane C1b): BUILDCOL / DROPCOL.
+// A '*' in an expected line matches any run of characters (times, paths).
+bool xcol_line_matches(const std::string& pat, const std::string& got)
+{
+    std::size_t p = 0, g = 0, star = std::string::npos, mark = 0;
+    while (g < got.size()) {
+        if (p < pat.size() && pat[p] == '*') { star = p++; mark = g; }
+        else if (p < pat.size() && pat[p] == got[g]) { ++p; ++g; }
+        else if (star != std::string::npos) { p = star + 1; g = ++mark; }
+        else return false;
+    }
+    while (p < pat.size() && pat[p] == '*') ++p;
+    return p == pat.size();
+}
+
+template <std::size_t N>
+bool require_xcol_block(const std::string& transcript, const char* marker,
+                        const std::array<const char*, N>& expected)
+{
+    const char* L = "XCOL_BUILD";
+    std::vector<std::string> actual;
+    std::string error;
+    if (!transcript_block(transcript, std::string(marker) + "-BEGIN",
+                          std::string(marker) + "-END", actual, error)) {
+        std::cout << L << ": FAIL -- " << error << "\n";
+        return false;
+    }
+    bool ok = actual.size() == expected.size();
+    for (std::size_t i = 0; ok && i < N; ++i) ok = xcol_line_matches(expected[i], actual[i]);
+    if (!ok) {
+        std::cout << L << ": FAIL -- " << marker << " expected " << N << " line(s):\n";
+        for (const char* e : expected) std::cout << "  expected: " << e << "\n";
+        for (const auto& a : actual) std::cout << "  actual  : " << a << "\n";
+    }
+    return ok;
+}
+
+bool validate_xcol_build(const std::string& transcript)
+{
+    static constexpr std::array<const char*, 3> x1{{
+        "BUILDCOL: 5 rows, 5 columns, 1 blocks, 1 KB in * s -> *XCBFIX.xcol",
+        "BUILDCOL: skipped (no column form): NOTE (M)",
+        "BUILDCOL VERIFY: PASS, 5 rows, 25 values match the table"}};
+    static constexpr std::array<const char*, 2> x2{{
+        "XCOL        : fresh, 5 rows, 5 columns, 1 KB, built *", ".T."}};
+    static constexpr std::array<const char*, 2> x3{{
+        "XCOL        : stale (write generation 1 -> 2), 5 rows, 5 columns, 1 KB, built *",
+        "BUILDCOL VERIFY: FAIL, value differs: field N, record 2"}};
+    static constexpr std::array<const char*, 3> x4{{
+        "BUILDCOL: 5 rows, 2 columns, 1 blocks, 1 KB in * s -> *XCBFIX.xcol",
+        "BUILDCOL VERIFY: PASS, 5 rows, 10 values match the table",
+        "XCOL        : fresh, 5 rows, 2 columns, 1 KB, built *"}};
+    static constexpr std::array<const char*, 5> x5{{
+        "BUILDCOL: refused, field NOTE (M) has no column form. Nothing was written.",
+        "BUILDCOL: refused, no field named NOSUCH. Nothing was written.",
+        "BUILDCOL: FIELDS needs at least one field name.",
+        "BUILDCOL: unexpected 'BOGUS'. Usage: BUILDCOL [FIELDS <field> [, <field> ...]] [VERIFY]",
+        "XCOL        : fresh, 5 rows, 2 columns, 1 KB, built *"}};
+    static constexpr std::array<const char*, 4> x6{{
+        "DROPCOL: removed *XCBFIX.xcol",
+        "DROPCOL: no column copy to remove (*XCBFIX.xcol).",
+        ".F.",
+        "XCOL        : absent"}};
+    static constexpr std::array<const char*, 7> x7{{
+        ".T.",
+        "ERASE: deleting 3 file(s) for table: XCBFIX",
+        "Deleted: XCBFIX.dbf",
+        "Deleted: XCBFIX.dtx",
+        "Deleted: XCBFIX.xcol",
+        "ERASE complete. Deleted: 3, Failed: 0",
+        ".F."}};
+    static constexpr std::array<const char*, 1> x8{{
+        "BUILDCOL: refused, only x64 tables have a column copy (this table is not x64). Nothing was written."}};
+    if (!require_xcol_block(transcript, "XCB-X1", x1) ||
+        !require_xcol_block(transcript, "XCB-X2", x2) ||
+        !require_xcol_block(transcript, "XCB-X3", x3) ||
+        !require_xcol_block(transcript, "XCB-X4", x4) ||
+        !require_xcol_block(transcript, "XCB-X5", x5) ||
+        !require_xcol_block(transcript, "XCB-X6", x6) ||
+        !require_xcol_block(transcript, "XCB-X7", x7) ||
+        !require_xcol_block(transcript, "XCB-X8", x8)) {
+        return false;
+    }
+    std::cout << "XCOL_BUILD: PASS -- 8/8 blocks: build + VERIFY, fresh, stale by write\n"
+                 "  generation in the same open, FIELDS subset, refusals, DROPCOL, ERASE\n"
+                 "  removes the copy, classic table refused.\n";
+    return true;
+}
+
 // SCAN_BOUND_EVAL (2026-12-18 PT, columnar lane C0b): bound FOR leaves answer
 // the rows they can decide; every count equals the evaluator's.
 bool validate_scan_bound_eval(const std::string& transcript)
@@ -12131,6 +12230,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_scan_block_read(transcript);
         case RegressionValidator::ScanBoundEvalV1:
             return validate_scan_bound_eval(transcript);
+        case RegressionValidator::XcolBuildV1:
+            return validate_xcol_build(transcript);
         case RegressionValidator::WriteForRefuseV1:
             return validate_write_for_refuse(spec, transcript);
         case RegressionValidator::OdbcClientV1:

@@ -122,6 +122,7 @@ inline std::vector<std::filesystem::path> same_stem_companions(const std::filesy
     files.push_back(dir / (stem + ".dtx"));         // memo sidecar
     files.push_back(dir / (stem + ".dti.json"));    // indexing stub sidecar
     files.push_back(dir / (stem + ".schema.json")); // schema sidecar
+    files.push_back(dir / (stem + ".xcol"));        // column copy (columnar C1b, rebuildable)
 
     // THE TABLE-BUFFER REDO LOG, AND ITS NAME IS NOT STEM-BASED: it is the
     // whole DBF filename plus ".tbj" (table_state.cpp builds `area.filename()

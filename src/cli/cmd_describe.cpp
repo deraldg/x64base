@@ -72,6 +72,7 @@
 //   DDL
 //
 
+#include "cli/xcol_store.hpp"
 #include <algorithm>
 #include <cctype>
 #include <cstdio>
@@ -254,6 +255,11 @@ void print_text(const xbase::DbArea& a, const std::vector<cli::fielddisp::FieldD
     cli::cmdout::print_line("  kind: table  file: " + file_base(a) +
                             "  records: " + std::to_string(a.recCount()) +
                             "  fields: " + std::to_string(fs.size()));
+    {
+        // Columnar C1b: shown only when a column copy exists.
+        const std::string xl = cli::xcol::status_line(const_cast<xbase::DbArea&>(a));  // reads stamps from disk only
+        if (!xl.empty()) cli::cmdout::print_line("  " + xl);
+    }
 
     std::size_t name_w = 5;   // "FIELD"
     for (const auto& d : fs) name_w = std::max(name_w, d.name.size());

@@ -1,0 +1,563 @@
+// @dottalk.file v1
+// subsystem: cli
+// layer: implementation
+// owns: .xcol column sidecar (columnar C1b)
+// project: project.x64base.runtime
+// lane: AIF-209
+// owner: member.derald
+// status: experimental
+//
+// See include/cli/xcol_store.hpp for the file layout and the freshness rule.
+// Plan: docs/maintenance/lanes/columnar_storage/X64BASE_COLUMNAR_C1_PLAN_V1.md.
+//
+// PRIOR ART USED (and not rebuilt): DbArea::readRecordBlock / loadRecordRaw
+// (the C0a block read path), DbArea::fieldNumFromBuffer (the exact double the
+// FOR evaluator sees), DbArea::fieldIsNullFromBuffer, DbArea::writeGeneration
+// (C1a), xbase::le byte order helpers, xbase::locks::try_lock_table, and the
+// temp-file + rename swap PACK and ZAP use.
+
+#include "cli/xcol_store.hpp"
+
+#include "xbase.hpp"
+#include "xbase_64.hpp"
+#include "xbase_locks.hpp"
+#include "xbase/byte_order.hpp"
+
+#include <algorithm>
+#include <chrono>
+#include <cstring>
+#include <ctime>
+#include <filesystem>
+#include <fstream>
+#include <limits>
+#include <system_error>
+
+namespace cli::xcol {
+namespace {
+
+namespace fs = std::filesystem;
+namespace le = xbase::le;
+
+constexpr char          kMagic[4]  = {'X', 'C', 'O', 'L'};
+constexpr char          kEnd[8]    = {'X', 'C', 'O', 'L', 'E', 'N', 'D', '1'};
+constexpr std::uint16_t kVersion   = 1;
+constexpr std::size_t   kHeader    = 128;
+constexpr std::size_t   kFooter    = 24;
+constexpr std::size_t   kDirEntry  = 48;
+constexpr std::size_t   kZoneBytes = 16;   // min and max key, each 16 bytes
+constexpr std::size_t   kColIndex  = 8 + 8 + 4 + 4 + 8 + kZoneBytes * 2;   // 64
+constexpr std::size_t   kBlockHead = 8 + 4 + 4;
+
+// Header field offsets.
+constexpr std::size_t H_VERSION = 4, H_FLAGS = 6, H_HEADER = 8, H_BLOCKROWS = 12,
+                      H_GEN = 16, H_MTIME = 24, H_SIZE = 32, H_RECCOUNT = 40,
+                      H_FINGER = 48, H_COLS = 56, H_BLOCKS = 60, H_DIR = 64,
+                      H_INDEX = 72, H_BUILT = 80, H_TOTAL = 88, H_ROWS = 96;
+
+std::uint64_t fnv1a(const unsigned char* p, std::size_t n, std::uint64_t h = 1469598103934665603ull)
+{
+    for (std::size_t i = 0; i < n; ++i) { h ^= p[i]; h *= 1099511628211ull; }
+    return h;
+}
+
+std::string upper(std::string s)
+{
+    for (auto& c : s) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+    return s;
+}
+
+// Value bytes per row in the column copy; 0 = the type has no column form.
+std::uint32_t value_bytes(const xbase::FieldDef& f)
+{
+    switch (std::toupper(static_cast<unsigned char>(f.type))) {
+        case 'N': case 'F': return 8;
+        case 'C': case 'D': case 'L': case 'I': case 'Y': case 'T': return f.length;
+        default: return 0;
+    }
+}
+
+bool is_number(char t) { t = static_cast<char>(std::toupper(static_cast<unsigned char>(t))); return t == 'N' || t == 'F'; }
+
+// Descriptor fingerprint: names, types, widths, decimals, record length.
+// Any structure change reads as stale whatever the generation says.
+std::uint64_t fingerprint(const xbase::DbArea& a)
+{
+    std::string s;
+    for (const auto& f : a.fields()) {
+        s += upper(f.name); s += '\x1f'; s += f.type; s += '\x1f';
+        s += std::to_string(f.length); s += '\x1f'; s += std::to_string(f.decimals); s += '\x1e';
+    }
+    s += std::to_string(a.recLength64());
+    return fnv1a(reinterpret_cast<const unsigned char*>(s.data()), s.size());
+}
+
+struct Stamps {
+    std::uint64_t gen = 0, size = 0, reccount = 0, finger = 0;
+    std::int64_t mtime = 0;
+};
+
+bool table_stamps(xbase::DbArea& a, Stamps& st, std::string* err)
+{
+    std::error_code ec;
+    const fs::path p(a.filename());
+    const auto sz = fs::file_size(p, ec);
+    if (ec) { if (err) *err = "cannot read the table's size: " + ec.message(); return false; }
+    const auto mt = fs::last_write_time(p, ec);
+    if (ec) { if (err) *err = "cannot read the table's modified time: " + ec.message(); return false; }
+    st.size = static_cast<std::uint64_t>(sz);
+    st.mtime = static_cast<std::int64_t>(mt.time_since_epoch().count());
+    st.gen = a.writeGeneration();
+    st.reccount = a.recCount64();
+    st.finger = fingerprint(a);
+    return true;
+}
+
+// Zone key: a 16-byte value whose memcmp order is the column's value order.
+//   numbers  -> double mapped to an order-preserving big-endian uint64
+//   I, Y     -> signed int mapped to an order-preserving big-endian uint64
+//   T        -> (julian day, ms) as the same
+//   C, D, L  -> the first 16 bytes of the field
+void put_be64(unsigned char* p, std::uint64_t v)
+{
+    for (int i = 7; i >= 0; --i) { p[i] = static_cast<unsigned char>(v & 0xFF); v >>= 8; }
+}
+std::uint64_t order_double(double d)
+{
+    std::uint64_t u; std::memcpy(&u, &d, 8);
+    return (u & 0x8000000000000000ull) ? ~u : (u | 0x8000000000000000ull);
+}
+std::uint64_t order_signed(std::int64_t v) { return static_cast<std::uint64_t>(v) ^ 0x8000000000000000ull; }
+
+void zone_key(char type, const unsigned char* val, std::uint32_t vb, unsigned char out[kZoneBytes])
+{
+    std::memset(out, 0, kZoneBytes);
+    switch (std::toupper(static_cast<unsigned char>(type))) {
+        case 'N': case 'F': { double d; std::memcpy(&d, val, 8); put_be64(out, order_double(d)); break; }
+        case 'I': put_be64(out, order_signed(static_cast<std::int32_t>(le::load_u32(val)))); break;
+        case 'Y': put_be64(out, order_signed(static_cast<std::int64_t>(le::load_u64(val)))); break;
+        case 'T': {
+            const std::int64_t jdn = static_cast<std::int32_t>(le::load_u32(val));
+            const std::int64_t ms  = static_cast<std::int32_t>(le::load_u32(val + 4));
+            put_be64(out, order_signed(jdn * 86400000LL + ms));
+            break;
+        }
+        default: std::memcpy(out, val, std::min<std::size_t>(vb, kZoneBytes)); break;
+    }
+}
+
+struct Column {
+    int field1 = 0;              // 1-based field number in the table
+    xbase::FieldDef def;
+    std::uint32_t vb = 0;        // value bytes per row
+    std::size_t rec_off = 0;     // byte offset of the field in the record
+};
+
+bool plan_columns(const xbase::DbArea& a, const std::vector<std::string>& want,
+                  std::vector<Column>& cols, std::vector<std::string>& skipped, std::string* err)
+{
+    const auto& F = a.fields();
+    std::size_t off = 1;   // record byte 0 is the delete flag
+    std::vector<Column> all;
+    for (std::size_t i = 0; i < F.size(); ++i) {
+        Column c; c.field1 = static_cast<int>(i + 1); c.def = F[i]; c.vb = value_bytes(F[i]); c.rec_off = off;
+        off += F[i].length;
+        all.push_back(c);
+    }
+    if (off > a.recLength64()) { if (err) *err = "field widths exceed the record length"; return false; }
+    if (want.empty()) {
+        for (const auto& c : all) {
+            if (c.vb) cols.push_back(c);
+            else skipped.push_back(c.def.name + " (" + std::string(1, c.def.type) + ")");
+        }
+        return true;
+    }
+    for (const auto& w : want) {
+        auto it = std::find_if(all.begin(), all.end(), [&](const Column& c) { return upper(c.def.name) == upper(w); });
+        if (it == all.end()) { if (err) *err = "no field named " + w; return false; }
+        if (!it->vb) { if (err) *err = "field " + it->def.name + " (" + std::string(1, it->def.type) + ") has no column form"; return false; }
+        if (std::none_of(cols.begin(), cols.end(), [&](const Column& c) { return c.field1 == it->field1; }))
+            cols.push_back(*it);
+    }
+    return true;
+}
+
+// Fill one column's status + value arrays for the row now loaded in `a`.
+void encode_value(xbase::DbArea& a, const Column& c, const char* rec,
+                  unsigned char& status, unsigned char* val)
+{
+    if (a.fieldIsNullFromBuffer(c.field1)) { status = 1; std::memset(val, 0, c.vb); return; }
+    if (is_number(c.def.type)) {
+        double d = 0.0;
+        if (a.fieldNumFromBuffer(c.field1, d)) { status = 0; std::memcpy(val, &d, 8); }
+        else { status = 2; std::memset(val, 0, 8); }
+        return;
+    }
+    status = 0;
+    std::memcpy(val, rec + c.rec_off, c.vb);
+}
+
+struct Header {
+    std::uint16_t version = 0;
+    std::uint32_t block_rows = 0, cols = 0, blocks = 0;
+    std::uint64_t dir = 0, index = 0, total = 0, rows = 0;
+    std::int64_t built = 0;
+    Stamps st;
+};
+
+bool read_header_footer(const std::string& path, Header& h, std::string& why,
+                        std::vector<unsigned char>* header_bytes = nullptr)
+{
+    std::error_code ec;
+    const auto sz = fs::file_size(path, ec);
+    if (ec) { why = "no .xcol file"; return false; }
+    if (sz < kHeader + kFooter) { why = "file too short (torn)"; return false; }
+    std::ifstream in(path, std::ios::binary);
+    if (!in) { why = "cannot open the .xcol file"; return false; }
+    std::vector<unsigned char> hb(kHeader);
+    in.read(reinterpret_cast<char*>(hb.data()), kHeader);
+    if (!in || std::memcmp(hb.data(), kMagic, 4) != 0) { why = "not an .xcol file"; return false; }
+    const unsigned char* p = hb.data();
+    h.version = le::load_u16(p + H_VERSION);
+    if (h.version != kVersion) { why = "unknown .xcol version " + std::to_string(h.version); return false; }
+    h.block_rows = le::load_u32(p + H_BLOCKROWS);
+    h.st.gen = le::load_u64(p + H_GEN);
+    h.st.mtime = static_cast<std::int64_t>(le::load_u64(p + H_MTIME));
+    h.st.size = le::load_u64(p + H_SIZE);
+    h.st.reccount = le::load_u64(p + H_RECCOUNT);
+    h.st.finger = le::load_u64(p + H_FINGER);
+    h.cols = le::load_u32(p + H_COLS);
+    h.blocks = le::load_u32(p + H_BLOCKS);
+    h.dir = le::load_u64(p + H_DIR);
+    h.index = le::load_u64(p + H_INDEX);
+    h.built = static_cast<std::int64_t>(le::load_u64(p + H_BUILT));
+    h.total = le::load_u64(p + H_TOTAL);
+    h.rows = le::load_u64(p + H_ROWS);
+    if (h.total != sz) { why = "file size does not match its header (torn)"; return false; }
+    unsigned char fb[kFooter];
+    in.seekg(static_cast<std::streamoff>(sz - kFooter), std::ios::beg);
+    in.read(reinterpret_cast<char*>(fb), kFooter);
+    if (!in || std::memcmp(fb, kEnd, 8) != 0) { why = "no footer (torn)"; return false; }
+    if (le::load_u64(fb + 8) != fnv1a(hb.data(), kHeader)) { why = "header checksum mismatch (damaged)"; return false; }
+    if (header_bytes) *header_bytes = std::move(hb);
+    return true;
+}
+
+} // namespace
+
+std::string sidecar_path(const xbase::DbArea& area)
+{
+    fs::path p(area.filename());
+    p.replace_extension(".xcol");
+    return p.string();
+}
+
+BuildReport build(xbase::DbArea& a, const std::vector<std::string>& want)
+{
+    BuildReport r;
+    const auto t0 = std::chrono::steady_clock::now();
+    if (!a.isOpen()) { r.error = "no table is open in this area"; return r; }
+    if (a.versionByte() != xbase::DBF_VERSION_64) { r.error = "only x64 tables have a column copy (this table is not x64)"; return r; }
+    if (a.isReadOnly()) { r.error = "the table is open read-only; BUILDCOL needs it open for writing so it can hold the table lock"; return r; }
+    r.path = sidecar_path(a);
+
+    std::vector<Column> cols;
+    if (!plan_columns(a, want, cols, r.skipped, &r.error)) return r;
+    if (cols.empty()) { r.error = "no field has a column form"; return r; }
+
+    // Hold off cooperating writers for the build (xbase::locks table lock).
+    const bool had_lock = xbase::locks::is_table_locked(a, nullptr);
+    std::string lerr;
+    if (!xbase::locks::try_lock_table(a, &lerr)) {
+        r.error = "the table is locked by another session" + (lerr.empty() ? std::string() : " (" + lerr + ")");
+        return r;
+    }
+    struct Unlock { xbase::DbArea& a; bool keep; ~Unlock() { if (!keep) xbase::locks::unlock_table(a); } } unlock{a, had_lock};
+
+    Stamps st;
+    if (!table_stamps(a, st, &r.error)) return r;
+
+    const std::string tmp = r.path + ".tmp";
+    std::ofstream out(tmp, std::ios::binary | std::ios::trunc);
+    if (!out) { r.error = "cannot write " + tmp; return r; }
+    std::vector<unsigned char> zero(kHeader, 0);
+    out.write(reinterpret_cast<const char*>(zero.data()), kHeader);
+
+    const std::uint64_t total = a.recCount64();
+    const std::size_t reclen = static_cast<std::size_t>(a.recLength64());
+    const std::uint32_t nblocks = static_cast<std::uint32_t>((total + kBlockRows - 1) / kBlockRows);
+    std::vector<unsigned char> index;   // block index, written after the blocks
+    index.reserve(static_cast<std::size_t>(nblocks) * (kBlockHead + cols.size() * kColIndex));
+    std::uint64_t pos = kHeader;
+    std::uint64_t data_hash = 1469598103934665603ull;
+    auto emit = [&](const unsigned char* p, std::size_t n) {
+        out.write(reinterpret_cast<const char*>(p), static_cast<std::streamsize>(n));
+        data_hash = fnv1a(p, n, data_hash);
+        pos += n;
+    };
+
+    std::vector<char> raw;
+    std::vector<unsigned char> delflags;
+    std::vector<std::vector<unsigned char>> status(cols.size()), values(cols.size());
+    std::uint64_t first = 1;
+    for (std::uint32_t b = 0; b < nblocks; ++b) {
+        const std::size_t rows = static_cast<std::size_t>(std::min<std::uint64_t>(kBlockRows, total - first + 1));
+        raw.clear();
+        const std::size_t got = a.readRecordBlock(first, rows, raw);
+        if (got != rows) { r.error = "could not read records " + std::to_string(first) + ".." + std::to_string(first + rows - 1); out.close(); fs::remove(tmp); return r; }
+        delflags.assign(rows, 0);
+        for (std::size_t c = 0; c < cols.size(); ++c) { status[c].assign(rows, 0); values[c].assign(rows * cols[c].vb, 0); }
+        std::uint32_t deleted = 0;
+        for (std::size_t i = 0; i < rows; ++i) {
+            const char* rec = raw.data() + i * reclen;
+            if (!a.loadRecordRaw(first + i, rec, reclen)) { r.error = "could not load record " + std::to_string(first + i); out.close(); fs::remove(tmp); return r; }
+            if (a.isDeleted()) { delflags[i] = 1; ++deleted; }
+            for (std::size_t c = 0; c < cols.size(); ++c)
+                encode_value(a, cols[c], rec, status[c][i], values[c].data() + i * cols[c].vb);
+        }
+        unsigned char bh[kBlockHead];
+        le::store_u64(bh, first);
+        le::store_u32(bh + 8, static_cast<std::uint32_t>(rows));
+        le::store_u32(bh + 12, deleted);
+        index.insert(index.end(), bh, bh + kBlockHead);
+        emit(delflags.data(), delflags.size());
+        for (std::size_t c = 0; c < cols.size(); ++c) {
+            const std::uint64_t at = pos;
+            const std::uint64_t h0 = fnv1a(status[c].data(), status[c].size());
+            const std::uint64_t ch = fnv1a(values[c].data(), values[c].size(), h0);
+            emit(status[c].data(), status[c].size());
+            emit(values[c].data(), values[c].size());
+            std::uint32_t nulls = 0;
+            bool have = false;
+            unsigned char mn[kZoneBytes] = {}, mx[kZoneBytes] = {}, k[kZoneBytes];
+            for (std::size_t i = 0; i < rows; ++i) {
+                if (status[c][i] != 0) { if (status[c][i] == 1) ++nulls; continue; }
+                zone_key(cols[c].def.type, values[c].data() + i * cols[c].vb, cols[c].vb, k);
+                if (!have) { std::memcpy(mn, k, kZoneBytes); std::memcpy(mx, k, kZoneBytes); have = true; }
+                else {
+                    if (std::memcmp(k, mn, kZoneBytes) < 0) std::memcpy(mn, k, kZoneBytes);
+                    if (std::memcmp(k, mx, kZoneBytes) > 0) std::memcpy(mx, k, kZoneBytes);
+                }
+            }
+            unsigned char ci[kColIndex] = {};
+            le::store_u64(ci, at);
+            le::store_u64(ci + 8, pos - at);
+            le::store_u32(ci + 16, nulls);
+            le::store_u32(ci + 20, have ? 1u : 0u);
+            le::store_u64(ci + 24, ch);
+            std::memcpy(ci + 32, mn, kZoneBytes);
+            std::memcpy(ci + 48, mx, kZoneBytes);
+            index.insert(index.end(), ci, ci + kColIndex);
+        }
+        first += rows;
+    }
+
+    // Column directory.
+    const std::uint64_t dir_at = pos;
+    for (const auto& c : cols) {
+        unsigned char d[kDirEntry] = {};
+        const std::string nm = c.def.name.substr(0, 31);
+        std::memcpy(d, nm.data(), nm.size());
+        le::store_u32(d + 32, static_cast<std::uint32_t>(c.field1));
+        d[36] = static_cast<unsigned char>(c.def.type);
+        d[37] = c.def.decimals;
+        le::store_u32(d + 40, c.def.length);
+        le::store_u32(d + 44, c.vb);
+        emit(d, kDirEntry);
+    }
+    const std::uint64_t index_at = pos;
+    emit(index.data(), index.size());
+
+    const std::uint64_t file_total = pos + kFooter;
+    unsigned char hb[kHeader] = {};
+    std::memcpy(hb, kMagic, 4);
+    le::store_u16(hb + H_VERSION, kVersion);
+    le::store_u16(hb + H_FLAGS, 0);
+    le::store_u32(hb + H_HEADER, static_cast<std::uint32_t>(kHeader));
+    le::store_u32(hb + H_BLOCKROWS, kBlockRows);
+    le::store_u64(hb + H_GEN, st.gen);
+    le::store_u64(hb + H_MTIME, static_cast<std::uint64_t>(st.mtime));
+    le::store_u64(hb + H_SIZE, st.size);
+    le::store_u64(hb + H_RECCOUNT, st.reccount);
+    le::store_u64(hb + H_FINGER, st.finger);
+    le::store_u32(hb + H_COLS, static_cast<std::uint32_t>(cols.size()));
+    le::store_u32(hb + H_BLOCKS, nblocks);
+    le::store_u64(hb + H_DIR, dir_at);
+    le::store_u64(hb + H_INDEX, index_at);
+    le::store_u64(hb + H_BUILT, static_cast<std::uint64_t>(std::time(nullptr)));
+    le::store_u64(hb + H_TOTAL, file_total);
+    le::store_u64(hb + H_ROWS, total);
+
+    unsigned char fb[kFooter];
+    std::memcpy(fb, kEnd, 8);
+    le::store_u64(fb + 8, fnv1a(hb, kHeader));
+    le::store_u64(fb + 16, data_hash);
+    out.write(reinterpret_cast<const char*>(fb), kFooter);
+    out.seekp(0, std::ios::beg);
+    out.write(reinterpret_cast<const char*>(hb), kHeader);
+    out.flush();
+    const bool wrote = static_cast<bool>(out);
+    out.close();
+    std::error_code ec;
+    if (!wrote) { fs::remove(tmp, ec); r.error = "write failed: " + tmp; return r; }
+
+    // The table must not have moved while we read it (a non-cooperating writer).
+    Stamps after;
+    if (!table_stamps(a, after, &r.error) || after.gen != st.gen || after.size != st.size ||
+        after.mtime != st.mtime || after.reccount != st.reccount) {
+        fs::remove(tmp, ec);
+        if (r.error.empty()) r.error = "the table changed while the copy was being built; nothing was kept, run BUILDCOL again";
+        return r;
+    }
+    fs::rename(tmp, r.path, ec);
+    if (ec) { fs::remove(tmp, ec); r.error = "cannot move the copy into place: " + ec.message(); return r; }
+
+    // The next write in this open moves the generation again (see
+    // DbArea::rearmWriteGeneration), so the copy does not rely on file times.
+    a.rearmWriteGeneration();
+    r.ok = true;
+    r.rows = total;
+    r.columns = static_cast<std::uint32_t>(cols.size());
+    r.blocks = nblocks;
+    r.file_bytes = file_total;
+    r.seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+    return r;
+}
+
+Status status(xbase::DbArea& a)
+{
+    Status s;
+    if (!a.isOpen()) { s.why = "no table open"; return s; }
+    s.path = sidecar_path(a);
+    Header h;
+    if (!read_header_footer(s.path, h, s.why)) return s;
+    s.file_bytes = h.total;
+    s.rows = h.rows;
+    s.columns = h.cols;
+    s.built_unix = h.built;
+    Stamps now;
+    std::string err;
+    if (!table_stamps(a, now, &err)) { s.state = State::Stale; s.why = err; return s; }
+    s.state = State::Stale;
+    if (now.finger != h.st.finger)        s.why = "table structure changed";
+    else if (now.gen != h.st.gen)         s.why = "write generation " + std::to_string(h.st.gen) + " -> " + std::to_string(now.gen);
+    else if (now.reccount != h.st.reccount) s.why = "record count " + std::to_string(h.st.reccount) + " -> " + std::to_string(now.reccount);
+    else if (now.size != h.st.size)       s.why = "table size changed";
+    else if (now.mtime != h.st.mtime)     s.why = "table modified time changed";
+    else { s.state = State::Fresh; s.why.clear(); }
+    if (s.state == State::Fresh && now.gen == 0) s.why = "checked by stamps only (generation 0)";
+    return s;
+}
+
+VerifyReport verify(xbase::DbArea& a)
+{
+    VerifyReport v;
+    const std::string path = sidecar_path(a);
+    Header h;
+    std::vector<unsigned char> hb;
+    if (!read_header_footer(path, h, v.error, &hb)) return v;
+    std::ifstream in(path, std::ios::binary);
+    std::vector<unsigned char> all(static_cast<std::size_t>(h.total));
+    in.read(reinterpret_cast<char*>(all.data()), static_cast<std::streamsize>(all.size()));
+    if (!in) { v.error = "cannot read the .xcol file"; return v; }
+    const std::size_t body_end = all.size() - kFooter;
+    if (le::load_u64(all.data() + body_end + 16) != fnv1a(all.data() + kHeader, body_end - kHeader)) {
+        v.error = "body checksum mismatch (damaged)"; return v;
+    }
+    if (h.dir + static_cast<std::uint64_t>(h.cols) * kDirEntry > body_end) { v.error = "column directory out of range"; return v; }
+    std::vector<Column> cols(h.cols);
+    const auto& F = a.fields();
+    for (std::uint32_t c = 0; c < h.cols; ++c) {
+        const unsigned char* d = all.data() + h.dir + c * kDirEntry;
+        cols[c].field1 = static_cast<int>(le::load_u32(d + 32));
+        cols[c].vb = le::load_u32(d + 44);
+        if (cols[c].field1 < 1 || cols[c].field1 > static_cast<int>(F.size())) { v.error = "column names a field the table lacks"; return v; }
+        cols[c].def = F[static_cast<std::size_t>(cols[c].field1 - 1)];
+        std::size_t off = 1;
+        for (int i = 1; i < cols[c].field1; ++i) off += F[static_cast<std::size_t>(i - 1)].length;
+        cols[c].rec_off = off;
+        if (cols[c].vb != value_bytes(cols[c].def)) { v.error = "column " + cols[c].def.name + " width differs from the table"; return v; }
+    }
+    const std::size_t reclen = static_cast<std::size_t>(a.recLength64());
+    const unsigned char* ix = all.data() + h.index;
+    std::vector<char> raw;
+    std::vector<unsigned char> val(256);
+    std::uint64_t expect_first = 1;
+    for (std::uint32_t b = 0; b < h.blocks; ++b) {
+        const std::uint64_t first = le::load_u64(ix);
+        const std::uint32_t rows = le::load_u32(ix + 8);
+        ix += kBlockHead;
+        if (first != expect_first) { v.error = "block " + std::to_string(b) + " starts at the wrong record"; return v; }
+        raw.clear();
+        if (a.readRecordBlock(first, rows, raw) != rows) { v.error = "cannot read the table at record " + std::to_string(first); return v; }
+        // Deleted flags sit just before the first column's data.
+        const std::uint64_t col0 = le::load_u64(ix);
+        const unsigned char* del = all.data() + col0 - rows;
+        for (std::uint32_t c = 0; c < h.cols; ++c, ix += kColIndex) {
+            const std::uint64_t at = le::load_u64(ix), len = le::load_u64(ix + 8), ch = le::load_u64(ix + 24);
+            if (at + len > body_end || len != static_cast<std::uint64_t>(rows) * (1 + cols[c].vb)) { v.error = "column block out of range"; return v; }
+            const unsigned char* stp = all.data() + at;
+            const unsigned char* vp = stp + rows;
+            if (fnv1a(vp, len - rows, fnv1a(stp, rows)) != ch) { v.error = "column " + cols[c].def.name + " block " + std::to_string(b) + " checksum mismatch"; return v; }
+            if (val.size() < cols[c].vb) val.resize(cols[c].vb);
+            for (std::uint32_t i = 0; i < rows; ++i) {
+                const char* rec = raw.data() + static_cast<std::size_t>(i) * reclen;
+                if (!a.loadRecordRaw(first + i, rec, reclen)) { v.error = "cannot load record " + std::to_string(first + i); return v; }
+                if (c == 0 && (del[i] != 0) != a.isDeleted()) { v.error = "deleted flag differs at record " + std::to_string(first + i); return v; }
+                unsigned char sv = 0;
+                encode_value(a, cols[c], rec, sv, val.data());
+                if (sv != stp[i] || std::memcmp(val.data(), vp + static_cast<std::size_t>(i) * cols[c].vb, cols[c].vb) != 0) {
+                    v.error = "value differs: field " + cols[c].def.name + ", record " + std::to_string(first + i);
+                    return v;
+                }
+                ++v.values;
+            }
+        }
+        v.rows += rows;
+        expect_first = first + rows;
+    }
+    if (v.rows != a.recCount64()) { v.error = "the copy has " + std::to_string(v.rows) + " rows, the table " + std::to_string(a.recCount64()); return v; }
+    v.ok = true;
+    return v;
+}
+
+bool drop(xbase::DbArea& a, std::string* err)
+{
+    std::error_code ec;
+    const std::string p = sidecar_path(a);
+    fs::remove(p, ec);
+    if (ec && fs::exists(p)) { if (err) *err = ec.message(); return false; }
+    fs::remove(p + ".tmp", ec);
+    return true;
+}
+
+std::string status_line(xbase::DbArea& a)
+{
+    if (!a.isOpen()) return {};
+    std::error_code ec;
+    if (!fs::exists(sidecar_path(a), ec)) return {};
+    const Status s = status(a);
+    std::string line = "XCOL        : ";
+    switch (s.state) {
+        case State::Fresh:  line += "fresh"; break;
+        case State::Stale:  line += "stale (" + s.why + ")"; break;
+        case State::Absent: line += "unusable (" + s.why + ")"; return line;
+    }
+    line += ", " + std::to_string(s.rows) + " rows, " + std::to_string(s.columns) + " columns, " +
+            std::to_string((s.file_bytes + 1023) / 1024) + " KB";
+    if (s.built_unix > 0) {
+        char buf[32] = {};
+        const std::time_t t = static_cast<std::time_t>(s.built_unix);
+        std::tm tmv{};
+#if defined(_WIN32)
+        localtime_s(&tmv, &t);
+#else
+        localtime_r(&t, &tmv);
+#endif
+        std::strftime(buf, sizeof(buf), "%Y-%m-%d %H:%M:%S", &tmv);
+        line += ", built " + std::string(buf);
+    }
+    if (s.state == State::Fresh && !s.why.empty()) line += " (" + s.why + ")";
+    return line;
+}
+
+} // namespace cli::xcol
