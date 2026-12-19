@@ -264,12 +264,15 @@ def main(stem='WORKBENCH'):
     obj('META_TOOLS', 'META_PAGE', 'panel', 2, flow='row')
     obj('META_SRCBOX', 'META_TOOLS', 'panel', 1, flow='column', weight=1)
     obj('META_SOURCE', 'META_SRCBOX', 'combo', 1, weight=1)
+    # Show: schemas, the house's own catalogs, or both (M3b house catalogs).
+    obj('META_SHWBOX', 'META_TOOLS', 'panel', 2, flow='column')
+    obj('META_SHOW', 'META_SHWBOX', 'combo', 1)
     for ordinal, (oid, caption, action) in enumerate((
             ('META_CHOOSE', 'Choose folder...', 'choose'),
-            ('META_REFRESH', 'Refresh', 'refresh')), 2):
+            ('META_REFRESH', 'Refresh', 'refresh')), 3):
         obj(oid, 'META_TOOLS', 'button', ordinal, caption)
         rows[-1]['HANDLERS'] = 'Click = metadata.' + action + ' / host'
-    obj('META_FNDBOX', 'META_TOOLS', 'panel', 4, flow='column', weight=1)
+    obj('META_FNDBOX', 'META_TOOLS', 'panel', 5, flow='column', weight=1)
     obj('META_FIND', 'META_FNDBOX', 'text', 1, weight=1)
     obj('META_NOTE', 'META_PAGE', 'panel', 3, flow='column')
     obj('META_STAT', 'META_NOTE', 'label', 1, 'Select this page to read the newest harvest snapshot.')

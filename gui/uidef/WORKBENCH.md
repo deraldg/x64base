@@ -195,11 +195,18 @@ reads through the same catalog reader as `DDICT FROM <folder>`, so the two agree
   DATABASE reported on the snapshot's date, not the live catalogs, so a page
   always matches its date. A family measured from SQLite or DDL (Cascade) takes
   them from its x64 mirror (`display_dir` in test_schemas.yaml).
+- **Show** (M3b) picks Schemas and house catalogs, Schemas (the test,
+  benchmark and sample schemas) or House catalogs (the engine's own system
+  tables from labtalk/registries/dogfood_tables.csv). A house catalog's
+  Provenance adds its register line: lane, seed script, schema document, what
+  it is for, and the register groups. Identity and security catalogs are never
+  harvested (ruling V-g): House catalogs lists one row saying so, and they are
+  shown only to the owner or a MAINTAINER on this machine.
 - A snapshot is written by `measure_test_schemas.py --engine ... --dictionary-snapshot`.
 
 Proof: `uidef_metadata_test` (model, read-only) and `--metadata-smoke <report>`
 (the page over the test's fixture snapshot; `--metadata-table [<family>/]<name>`
-picks the table shown), both run by verify_workbench.py.
+picks the table shown, `--metadata-show all|schemas|catalogs` the Show choice), both run by verify_workbench.py.
 
 ## Paths and defaults
 
