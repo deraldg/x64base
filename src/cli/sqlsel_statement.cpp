@@ -6770,6 +6770,35 @@ bool try_xcol_aggregate(QueryExecution& execution, const std::string& from_claus
 // on every write and SET INDEXTXN is ON, nothing is staged, the N/F field is
 // at most 16 wide (15 digits: SQLSEL compares numbers as doubles), and the
 // chosen record's text is a plain decimal (I-c). DOTTALK_INDEX_AGG=0 is off.
+// Put the manager back on the tag it held before a statement switched tags
+// to read one. Under natural order (SET ORDER TO 0, USE NOINDEX) the manager
+// holds the container open for upkeep with NO tag, and setTag cannot select
+// "no tag", so the same container is reopened tagless, as SET ORDER does on
+// every change (STATUS would otherwise show tag=<the last tag read>).
+void restore_index_tag(xbase::DbArea& area, xindex::IndexManager& im, const std::string& saved_tag) {
+    try {
+        if (!saved_tag.empty()) {
+            if (up(saved_tag) != up(im.activeTag())) (void)im.setTag(saved_tag);
+        } else if (!im.activeTag().empty()) {
+            const std::string container = im.containerPath();
+            std::string reopen_err;
+            if (!im.openCdx(container, std::string(), &reopen_err))
+                (void)cli::index_upkeep::attach_for_upkeep(area);
+        }
+    } catch (...) {}
+}
+
+// I2 (columnar step 3): ORDER BY <field> LIMIT n may ride a tag on the field
+// that is not the active order. DOTTALK_INDEX_RIDE_ANY=0 is off (only the
+// active tag is ridden, as before).
+bool index_ride_any_enabled() {
+    static const bool on = [] {
+        const char* v = std::getenv("DOTTALK_INDEX_RIDE_ANY");
+        return !(v && (std::string(v) == "0" || up(v) == "OFF"));
+    }();
+    return on;
+}
+
 bool index_aggregate_enabled() {
     static const bool on = [] {
         const char* v = std::getenv("DOTTALK_INDEX_AGG");
@@ -6949,20 +6978,7 @@ bool try_index_aggregate(QueryExecution& execution, const std::string& from_clau
             x.chosen = text;
         }
     }
-    // Leave the tag state as it was. Under natural order the manager holds the
-    // container open for upkeep with NO tag (SET ORDER TO 0, USE NOINDEX), and
-    // setTag cannot select "no tag", so reopen the same container tagless, as
-    // SET ORDER does on every change (STATUS would otherwise show tag=<last>).
-    try {
-        if (!saved_tag.empty()) {
-            if (up(saved_tag) != up(im->activeTag())) (void)im->setTag(saved_tag);
-        } else if (!im->activeTag().empty()) {
-            const std::string container = im->containerPath();
-            std::string reopen_err;
-            if (!im->openCdx(container, std::string(), &reopen_err))
-                (void)cli::index_upkeep::attach_for_upkeep(*area);
-        }
-    } catch (...) {}
+    restore_index_tag(*area, *im, saved_tag);   // leave the tag state as it was
     try {
         if (saved_recno >= 1) {
             area->gotoRec64(static_cast<std::uint64_t>(saved_recno));
@@ -10658,6 +10674,10 @@ bool execute_select_term(QueryExecution& execution, const std::string& tail_in, 
     bool ride_stopped_early = false;
     std::size_t ride_rows_read = 0;
     std::string ride_tag;
+    bool ride_switched = false;                 // I2: the ride switched to a non-active tag
+    std::string ride_saved_tag;
+    xindex::IndexManager* ride_im = nullptr;
+    bool ride_switched_report = false;
     // Typed ORDER BY (2026-12-10): the key compares by the field's declared
     // type; an unknown field leaves Text (the R16d check reports it).
     const auto plain_order_compare = [&]() {
@@ -11127,8 +11147,49 @@ bool execute_select_term(QueryExecution& execution, const std::string& tail_in, 
                     ride = im->scan(xindex::Key{}, xindex::Key{});
                     if (ride) { ride_on = true; ride_tag = im->activeTag(); }
                 }
+#ifndef SQLSEL_CORE_ONLY
+                // I2 (columnar step 3, owner "Accept all, start I1" 2026-12-19
+                // PT): when the active order is not on the field, ride a tag
+                // NAMED after the field (as the WHERE seek finds its tags),
+                // trusted as the seek trusts it: SET INDEXTXN ON (the file-scan
+                // branch already means no staged rows). The tag is switched for
+                // the walk only; ride_tag_guard puts the old state back.
+                else if (ride_type && default_nulls && im && im->isCdx() && im->maintainsIncrementally() &&
+                         index_ride_any_enabled() && cli::Settings::indexTxnOn()) {
+                    const std::string want = up(area->fields()[static_cast<std::size_t>(field1 - 1)].name);
+                    std::string tag;
+                    for (const auto& t : im->listTags()) if (up(trim(t)) == want) { tag = up(trim(t)); break; }
+                    if (!tag.empty()) {
+                        ride_saved_tag = im->activeTag();
+                        ride_im = im;
+                        ride_switched = true;
+                        if (im->setTag(tag) && im->activeTagMatchesField(field1)) {
+                            ride = im->scan(xindex::Key{}, xindex::Key{});
+                            if (ride) { ride_on = true; ride_tag = tag; ride_switched_report = true; }
+                        }
+                    }
+                }
+#endif
             } catch (...) { ride.reset(); ride_on = false; }
         }
+#endif
+#if !defined(SQLSEL_CORE_ONLY) && DOTTALK_HAS_XINDEX
+        // Restores the tag a switched ride took, also when the walk below is
+        // never entered; the cursor goes first (it belongs to that backend).
+        struct RideTagGuard {
+            std::unique_ptr<xindex::Cursor>& cursor;
+            xbase::DbArea& area;
+            xindex::IndexManager*& im;
+            const std::string& saved;
+            bool& switched;
+            void release() {
+                if (!switched || !im) return;
+                cursor.reset();
+                restore_index_tag(area, *im, saved);
+                switched = false;
+            }
+            ~RideTagGuard() { release(); }
+        } ride_tag_guard{ride, *area, ride_im, ride_saved_tag, ride_switched};
 #endif
         std::optional<RawBlockCursor> raw_cursor;
         bool ok = false;
@@ -11276,6 +11337,9 @@ bool execute_select_term(QueryExecution& execution, const std::string& tail_in, 
                     std::reverse(matches.begin() + static_cast<std::ptrdiff_t>(run_start), matches.end());
                 }
                 ride_stopped_early = stopped;
+#if !defined(SQLSEL_CORE_ONLY) && DOTTALK_HAS_XINDEX
+                ride_tag_guard.release();
+#endif
                 ok = false;   // the sequential walk below is not run
             }
             if (seek_on && ok) {
@@ -11443,7 +11507,8 @@ bool execute_select_term(QueryExecution& execution, const std::string& tail_in, 
         }
         diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: ORDER BY " << order_field
                   << (order_desc ? " DESC" : " ASC")
-                  << " -- index ride on tag " << ride_tag << " ("
+                  << " -- index ride on tag " << ride_tag
+                  << (ride_switched_report ? " (not the active order)" : "") << " ("
                   << (order_desc ? "backward" : "forward") << "), " << ride_rows_read
                   << " row(s) read for LIMIT " << limit_n << "; no sort.\n";
         return true;

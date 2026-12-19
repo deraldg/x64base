@@ -1,0 +1,94 @@
+* ============================================================================
+* INDEX_RIDE_ANY -- SQLSEL ORDER BY <field> LIMIT n rides any tag on the field
+*
+* Status: CANDIDATE / explicit-run. Owner "Accept all, start I1" 2026-12-19
+* PT (columnar step 3: I1, then I2; rulings I-a..I-e).
+* Safety: MUTATING (SANDBOX only; self-bootstrapping and self-erasing)
+*
+* WHY THIS SPEC EXISTS. The INDEX RIDE (2026-12-10) read ORDER BY f LIMIT n
+* from a tag only when that tag was the ACTIVE order; under natural order or
+* another tag every row was read and sorted. Now a tag NAMED after the field
+* is switched in for the walk and the old state put back: the active tag,
+* or, under natural order, the tagless upkeep index (STATUS shows no tag).
+* Rows, order (ties in record order) and every line other than the ride's
+* own two must equal the row path's (DOTTALK_INDEX_RIDE_ANY=0 when the spec
+* was made). The ride line says "(not the active order)".
+*
+* IXR fixture: as INDEX_AGG's IXA (3,000 rows; tags N, F, D, W, B; R has no
+* tag). R1 natural order: N both ways, D, F with a WHERE; the record pointer
+* and the tagless index stay. R2 active order TAG F, ORDER BY N: TAG F stays.
+* R3 the row path: no tag (R), NULLS LAST, SET INDEXTXN OFF. R4 deleted
+* extremes, REPLACE and APPEND BLANK after the tags were built.
+* ============================================================================
+
+SET ECHO OFF
+SET TALK OFF
+STOP_ON_ERROR OFF
+SET PATH DBF dbf/sandbox
+SET PATH INDEXES indexes/sandbox
+SET PATH LMDB lmdb/sandbox
+
+FORMULA "IXR-BEGIN"
+
+ERASE TABLE IXRFIX CONFIRM
+CREATE X64 IXRFIX (N N(8,2) NULL, F F(10,3), D D NULL, W N(18,2), B N(6,1), R N(6,0))
+APPEND MANY 3000
+SQLSEL UPDATE IXRFIX SET N = MOD(RECNO() * 7, 23) - 11.5, F = 5 - MOD(RECNO(), 9) / 4, D = CTOD('2020-01-01') + MOD(RECNO() * 3, 17), W = RECNO() * 1000, B = MOD(RECNO(), 50) / 10, R = RECNO() WHERE RECNO() <= 2800
+SQLSEL UPDATE IXRFIX SET N = MOD(RECNO() * 7, 23) - 11.5, F = 5 - MOD(RECNO(), 9) / 4, D = CTOD('2020-01-01') + MOD(RECNO() * 3, 17), W = RECNO() * 1000, R = RECNO() WHERE RECNO() > 2800
+SQLSEL UPDATE IXRFIX SET N = NULL, D = NULL WHERE MOD(RECNO(), 37) = 0
+USE
+USE IXRFIX
+INDEX ON N TAG N
+INDEX ON F TAG F
+INDEX ON D TAG D
+INDEX ON W TAG W
+INDEX ON B TAG B
+SET ORDER TO 0
+
+FORMULA "IXR-R1-BEGIN"
+GO 17
+SQLSEL SELECT N, R FROM IXRFIX ORDER BY N LIMIT 3
+SQLSEL SELECT N, R FROM IXRFIX ORDER BY N DESC LIMIT 3
+SQLSEL SELECT D, R FROM IXRFIX ORDER BY D LIMIT 2
+SQLSEL SELECT F, R FROM IXRFIX WHERE R > 100 ORDER BY F DESC LIMIT 4
+? RECNO()
+STATUS
+FORMULA "IXR-R1-END"
+
+FORMULA "IXR-R2-BEGIN"
+SET ORDER TO TAG F
+GO 7
+SQLSEL SELECT N, R FROM IXRFIX ORDER BY N DESC LIMIT 2
+? RECNO()
+LIST NEXT 1 R
+SET ORDER TO 0
+FORMULA "IXR-R2-END"
+
+FORMULA "IXR-R3-BEGIN"
+SQLSEL SELECT R FROM IXRFIX ORDER BY R DESC LIMIT 2
+SQLSEL SELECT N, R FROM IXRFIX ORDER BY N NULLS LAST LIMIT 2
+SET INDEXTXN OFF
+SQLSEL SELECT N, R FROM IXRFIX ORDER BY N LIMIT 2
+SET INDEXTXN ON
+FORMULA "IXR-R3-END"
+
+FORMULA "IXR-R4-BEGIN"
+DELETE FOR N = 10.5
+GO 1
+REPLACE N WITH -500
+APPEND BLANK
+REPLACE N WITH 777
+REPLACE R WITH 3001
+* A REPLACE under natural order leaves the upkeep index on the last tag it
+* touched (xindex with_tag_switched_, pre-existing); SET ORDER TO 0 clears it
+* so this block grades the switched ride, not that.
+SET ORDER TO 0
+SQLSEL SELECT N, R FROM IXRFIX ORDER BY N DESC LIMIT 3
+SQLSEL SELECT N, R FROM IXRFIX ORDER BY N LIMIT 2
+STATUS
+FORMULA "IXR-R4-END"
+
+USE
+ERASE TABLE IXRFIX CONFIRM
+
+FORMULA "IXR-END"
