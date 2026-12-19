@@ -7,6 +7,9 @@ version; the engine inside it keeps its own ("beta 1.e").
 
 ## Unreleased (version not bumped yet)
 
+- Filtered grids find every match (DQ-0129): a grid whose filter matched
+  only records past its first page showed no rows (in-process mode). A
+  drill-down child now shows its rows wherever they sit in the table.
 - Text size (DQ-0112; owner 2026-12-18: "add it to our erp browser too" and
   "one source of truth for all our apps"). View menu: Larger text (Ctrl+=),
   Smaller text (Ctrl+-), Normal text size (Ctrl+0). The choice is saved in the

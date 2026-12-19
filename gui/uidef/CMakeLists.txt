@@ -318,6 +318,12 @@ if(UIDEF_BUILD_WORKBENCH)
     target_sources(cascade_app PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/house_dpi_aware.manifest")
   endif()
 
+  # The in-process grid cursor reads past a short page: FOR matches beyond the
+  # first page of records are found (DQ-0129).
+  add_executable(uidef_data_local_test uidef_data_local_test.cpp uidef_data_local.cpp)
+  target_include_directories(uidef_data_local_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+  target_link_libraries(uidef_data_local_test PRIVATE uidef_session dottalk_cli_runtime)
+
   add_executable(arctictalk_workbench WIN32 "${_wb_cpp}" wx_workbench.cpp
     ui_text_settings.cpp   # one text size for the house apps (owner 2026-12-19)
     "${DOTTALK_ROOT}/src/gui/core/localization.cpp")
@@ -369,5 +375,6 @@ if(UIDEF_BUILD_WORKBENCH)
   add_test(NAME uidef_memo_image_test COMMAND uidef_memo_image_test)
   add_test(NAME uidef_store_image_test COMMAND uidef_store_image_test)
   add_test(NAME uidef_describe_test COMMAND uidef_describe_test)
+  add_test(NAME uidef_data_local_test COMMAND uidef_data_local_test)
   add_test(NAME uidef_workbench_m1_design COMMAND ${Python3_EXECUTABLE} -B "${CMAKE_CURRENT_SOURCE_DIR}/workbench_m1_test.py")
 endif()
