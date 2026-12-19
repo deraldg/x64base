@@ -436,7 +436,12 @@ public:
             if (e.GetEventObject() == main_pages) {
                 if (main_pages->GetSelection() == 0) selection();
                 else if (main_pages->GetSelection() == 2) image_selection();
-                else if (main_pages->GetSelection() == 4) { if (!meta_started_) metadata_action("refresh"); }
+                else if (main_pages->GetSelection() == 4) {
+                    // The status bar names the page shown, like the other pages
+                    // (it kept the Paths text after a switch, Grimwood 2026-12-18).
+                    status_->SetLabel("Metadata | Data Dictionary harvest | Read-only");
+                    if (!meta_started_) metadata_action("refresh");
+                }
                 else live_status();
             }
             e.Skip();
