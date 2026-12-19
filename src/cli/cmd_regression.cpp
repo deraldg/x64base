@@ -328,6 +328,7 @@ enum class RegressionValidator {
     DdlPrimaryKeyV1,     // 2026-12-17 schema "primary_key" stamped by DDL CREATE (XWP row identity)
     ScanBlockReadV1,     // 2026-12-18 FOR scans read in blocks (columnar lane C0a), same rowset
     XcolBuildV1,         // 2026-12-19 BUILDCOL/DROPCOL column copy (columnar lane C1b)
+    XcolFreshnessV1,     // 2026-12-19 every write marks the column copy stale (columnar lane C1c)
     ScanBoundEvalV1      // 2026-12-18 bound FOR leaves (columnar lane C0b), same rowset
 };
 
@@ -452,7 +453,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 195> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 196> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -2210,6 +2211,15 @@ constexpr std::array<RegressionSpec, 195> kRegressionSpecs{{
         false,
         RegressionValidator::XcolBuildV1,
         true    // BUILDCOL/DROPCOL report through cli::cmdout
+    },
+    {
+        "XCOL_FRESHNESS",
+        "xcol_freshness_regression.dts",
+        "EVERY KIND OF WRITE MARKS THE COLUMN COPY STALE, READS LEAVE IT FRESH (columnar lane C1c, 2026-12-19 PT; rulings CS-a..CS-j, CS-d write counter = C1a, re-arm = C1b). A column copy (<table>.xcol, BUILDCOL) is only safe to read while it matches its table. Each block builds a fresh copy, does one thing to the table and reads BUILDCOL STATUS. XcolFreshnessV1 grades the XCOL line (and ? FILE() results) of fifteen blocks: R1 LIST, COUNT FOR, SQLSEL SELECT and a close/reopen leave it fresh; W1-W7 REPLACE, DELETE, RECALL, APPEND BLANK, SQLSEL INSERT, UPDATE and DELETE each read stale by the write generation; W8 an UPDATE that matches no row leaves it fresh (nothing changed); W9 IMPORTSQL, W10 PACK and W12 ZAP read stale by the write generation; W11 FIELDMGR APPEND reads stale because the table structure changed; C1 COPY TO makes a table with no copy beside it; D1 DDL CREATE DBF ... OVERWRITE retires the old copy. Found while writing it: ZAP warned 'header does not end with 0x0D terminator' on every x64 table (it read the last header byte; the x64 terminator sits on the descriptor grid, as PACK already checked); fixed in cmd_zap.cpp. A write from another process is covered by src/tests/test_xcol_cli.py (CROSS checks). Fixture xcol_freshness_rows.psv (2 rows). Disposable SANDBOX XCFFIX, XCFCPY and XCFDDL erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::XcolFreshnessV1,
+        true    // BUILDCOL STATUS reports through cli::cmdout
     },
     {
         "WRITE_FOR_REFUSE",
@@ -7879,6 +7889,77 @@ bool validate_xcol_build(const std::string& transcript)
     return true;
 }
 
+// XCOL_FRESHNESS (2026-12-19 PT, columnar lane C1c): only the XCOL status
+// lines, ? FILE() results and DDL "retired" lines of each block are graded;
+// the commands' own reports are other specs' business.
+template <std::size_t N>
+bool require_xcol_status_lines(const std::string& transcript, const char* marker,
+                               const std::array<const char*, N>& expected)
+{
+    const char* L = "XCOL_FRESHNESS";
+    std::vector<std::string> all, got;
+    std::string error;
+    if (!transcript_block(transcript, std::string(marker) + "-BEGIN",
+                          std::string(marker) + "-END", all, error)) {
+        std::cout << L << ": FAIL -- " << error << "\n";
+        return false;
+    }
+    for (const auto& l : all) {
+        if (l.rfind("XCOL ", 0) == 0 || l == ".T." || l == ".F." ||
+            (l.rfind("DDL CREATE DBF: retired ", 0) == 0 &&
+             l.size() >= 5 && l.compare(l.size() - 5, 5, ".xcol") == 0)) got.push_back(l);
+    }
+    bool ok = got.size() == N;
+    for (std::size_t i = 0; ok && i < N; ++i) ok = xcol_line_matches(expected[i], got[i]);
+    if (!ok) {
+        std::cout << L << ": FAIL -- " << marker << " expected " << N << " graded line(s):\n";
+        for (const char* e : expected) std::cout << "  expected: " << e << "\n";
+        for (const auto& g : got) std::cout << "  actual  : " << g << "\n";
+    }
+    return ok;
+}
+
+bool validate_xcol_freshness(const std::string& transcript)
+{
+    static constexpr std::array<const char*, 1> fresh{{"XCOL        : fresh, *"}};
+    static constexpr std::array<const char*, 1> gen{{"XCOL        : stale (write generation * -> *), *"}};
+    static constexpr std::array<const char*, 1> shape{{"XCOL        : stale (table structure changed), *"}};
+    static constexpr std::array<const char*, 1> nocopy{{".F."}};
+    static constexpr std::array<const char*, 3> ddl{{
+        ".T.", "DDL CREATE DBF: retired *XCFDDL.xcol", ".F."}};
+    const char* gen_blocks[] = {"XCF-W1", "XCF-W2", "XCF-W3", "XCF-W4", "XCF-W5", "XCF-W6",
+                                "XCF-W7", "XCF-W9", "XCF-W10", "XCF-W12"};
+    if (!require_xcol_status_lines(transcript, "XCF-R1", fresh)) return false;
+    for (const char* b : gen_blocks)
+        if (!require_xcol_status_lines(transcript, b, gen)) return false;
+    if (!require_xcol_status_lines(transcript, "XCF-W8", fresh) ||
+        !require_xcol_status_lines(transcript, "XCF-W11", shape) ||
+        !require_xcol_status_lines(transcript, "XCF-C1", nocopy) ||
+        !require_xcol_status_lines(transcript, "XCF-D1", ddl)) {
+        return false;
+    }
+    {
+        // The ZAP fix found by this spec: no terminator warning on x64.
+        std::vector<std::string> z;
+        std::string error;
+        if (!transcript_block(transcript, "XCF-W12-BEGIN", "XCF-W12-END", z, error)) {
+            std::cout << "XCOL_FRESHNESS: FAIL -- " << error << "\n";
+            return false;
+        }
+        for (const auto& l : z) {
+            if (l.find("0x0D terminator") != std::string::npos) {
+                std::cout << "XCOL_FRESHNESS: FAIL -- XCF-W12 ZAP still warns on an x64 header: " << l << "\n";
+                return false;
+            }
+        }
+    }
+    std::cout << "XCOL_FRESHNESS: PASS -- 15/15 blocks: reads stay fresh; REPLACE, DELETE,\n"
+                 "  RECALL, APPEND, SQLSEL INSERT/UPDATE/DELETE, IMPORTSQL, PACK and ZAP read\n"
+                 "  stale by the write generation, FIELDMGR by structure; a no-row UPDATE stays\n"
+                 "  fresh; COPY TO carries no copy; DDL CREATE OVERWRITE retires it.\n";
+    return true;
+}
+
 // SCAN_BOUND_EVAL (2026-12-18 PT, columnar lane C0b): bound FOR leaves answer
 // the rows they can decide; every count equals the evaluator's.
 bool validate_scan_bound_eval(const std::string& transcript)
@@ -12262,6 +12343,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_scan_bound_eval(transcript);
         case RegressionValidator::XcolBuildV1:
             return validate_xcol_build(transcript);
+        case RegressionValidator::XcolFreshnessV1:
+            return validate_xcol_freshness(transcript);
         case RegressionValidator::WriteForRefuseV1:
             return validate_write_for_refuse(spec, transcript);
         case RegressionValidator::OdbcClientV1:

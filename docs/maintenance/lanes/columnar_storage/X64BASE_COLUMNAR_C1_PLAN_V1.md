@@ -1,6 +1,6 @@
 # Columnar C1: column sidecar plan (V1)
 
-Status: C1a done (DQ-0125, PR 502, Grimwood check passed 2026-12-19 PT). C1b done (DQ-0130, PR 510, Grimwood check passed 2026-12-19 PT: 1M build 0.66 s, curated 39/39). C1c not started.
+Status: C1a done (DQ-0125, PR 502, Grimwood check passed 2026-12-19 PT). C1b done (DQ-0130, PR 510, Grimwood check passed 2026-12-19 PT: 1M build 0.66 s, curated 39/39). C1c built (DQ-0136, 2026-12-19 PT), waiting on the Grimwood check.
 Date: 2026-12-18 PT. Lane: columnar_storage (AIF-209).
 Full plan with prior art and options: Claude Doc "Columnar C1: column sidecar
 plan" (https://claude.ai/artifact/6UT19xLgbWPzyKhCpSmSUo). This file is the
@@ -103,7 +103,32 @@ and freshness rules), src/cli/xcol_store.cpp, src/cli/cmd_xcol.cpp.
   header flip, body flip, junk, rebuild). 1M rows (5 columns): build
   0.4-0.5 s, 54.7 MB; VERIFY about 0.35 s.
 
+## C1c: every write marks the copy stale (DQ-0136, 2026-12-19 PT)
+
+Spec XCOL_FRESHNESS (registry 196) builds a fresh copy before each step and
+reads BUILDCOL STATUS after it:
+
+| Step | XCOL line |
+|---|---|
+| LIST, COUNT FOR, SQLSEL SELECT, close and reopen | fresh |
+| REPLACE, DELETE, RECALL, APPEND BLANK | stale (write generation) |
+| SQLSEL INSERT, UPDATE, DELETE | stale (write generation) |
+| SQLSEL UPDATE matching no row | fresh (nothing changed) |
+| IMPORTSQL, PACK, ZAP | stale (write generation) |
+| FIELDMGR APPEND | stale (table structure changed) |
+| COPY TO | the new table has no copy |
+| DDL CREATE DBF ... OVERWRITE | the old copy is retired |
+
+src/tests/test_xcol_cli.py adds CROSS-W (a write from another process reads
+as generation N -> N+1) and CROSS-R (a reading process leaves it fresh).
+
+Found while writing it: ZAP warned "header does not end with 0x0D
+terminator" on every x64 table, because it read the last header byte; the
+x64 terminator sits on the descriptor grid, as PACK already checked. Fixed
+in cmd_zap.cpp. Noted, not changed: FIELDMGR rebuilds the table, so its
+write generation restarts low; the field fingerprint (and the file stamps)
+still mark the copy stale.
+
 ## Next
 
-- C1c: spec XCOL_FRESHNESS, each kind of write flips the line to stale.
 - C2: SQLSEL / FOR column scan with block skipping (reads the zones).

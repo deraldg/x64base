@@ -364,7 +364,18 @@ void cmd_ZAP(xbase::DbArea& A, std::istringstream& in) {
         return;
     }
 
-    if (headerBlock.back() != 0x0D) {
+    // The terminator ends the field descriptors. A classic header ends with
+    // it; an x64 header (and VFP's backlink) has bytes after it, so look for
+    // it on the descriptor grid, as PACK's header_block_has_terminator does.
+    // Found by columnar C1c (2026-12-19 PT): ZAP warned on every x64 table.
+    bool has_term = false;
+    if (!headerBlock.empty() && headerBlock[0] == xbase::DBF_VERSION_64) {
+        for (std::size_t off = xbase::LARGE_HEADER_SIZE; off < headerBlock.size(); off += 32)
+            if (headerBlock[off] == xbase::HEADER_TERM_BYTE) { has_term = true; break; }
+    } else {
+        has_term = !headerBlock.empty() && headerBlock.back() == 0x0D;
+    }
+    if (!has_term) {
         cli::cmdout::print_prefixed_message("Warning", dottalk::helpdata::MessageId::ZapHeaderNoTerminatorText);
     }
 
