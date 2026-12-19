@@ -1682,7 +1682,7 @@ constexpr std::array<RegressionSpec, 194> kRegressionSpecs{{
     {
         "DESCRIBE_DATABASE",
         "describe_database_regression.dts",
-        "DESCRIBE DATABASE, METADATA VIEWER PHASE M1 (2026-12-17 PT, DQ-0091; owner rulings V-a..V-m approved 2026-12-17, owner go on M1 the same evening). The metadata a viewer shows was harvested by a website build step that reads DBF headers in Python (labtalk/registries/schema_catalog_v1.json); the engine could answer only for one open table. DESCRIBE DATABASE <dir> [AS JSON] answers for a whole database folder or bundle: per table the describe_v1 field objects, index containers and tags each matched to its field (x64 descriptor tokens via plan_x64_unique_fallback), the LMDB env behind a CDX reported present-or-not (never opened), relations from the table's DDL sidecar, the primary key and rule bindings; read-only (tag directories read through the generated cdx/cnx disk readers on an ifstream, never cdxfile::open or IndexManager). DescribeDatabaseV1 grades: Cascade bundle TEXT header and summary exact, the Warehouses tags and the Employees -> Warehouses relation, no tag without a field (DDB-T1); the Cascade JSON parsed: object, summary, Warehouses tag fields, env flag boolean, relation source meta/CASCADE_Warehouses.ddl.json, primary key, 399 field objects (DDB-T2); MCC x64 with INDEXES at indexes/x64: STUDENTS container found through the slot, its six tags and five rules (DDB-T3); five refusals exact (DDB-T4). NOT CLAIMED: read-only-ness (Grimwood check hashes the bundle before and after); stored captions; LMDB env presence; x32/CNX. Read-only over shipped fixtures. Explicit-run until soaked.",
+        "DESCRIBE DATABASE, METADATA VIEWER PHASE M1 (2026-12-17 PT, DQ-0091; owner rulings V-a..V-m approved 2026-12-17, owner go on M1 the same evening). The metadata a viewer shows was harvested by a website build step that reads DBF headers in Python (labtalk/registries/schema_catalog_v1.json); the engine could answer only for one open table. DESCRIBE DATABASE <dir> [AS JSON] answers for a whole database folder or bundle: per table the describe_v1 field objects, index containers and tags each matched to its field (x64 descriptor tokens via plan_x64_unique_fallback), the LMDB env behind a CDX reported present-or-not (never opened), relations from the table's DDL sidecar, the primary key and rule bindings; read-only (tag directories read through the generated cdx/cnx disk readers on an ifstream, never cdxfile::open or IndexManager). DescribeDatabaseV1 grades: Cascade bundle TEXT header and summary exact, the Warehouses tags and the Employees -> Warehouses relation, no tag without a field (DDB-T1); the Cascade JSON parsed: object, summary, Warehouses tag fields, env flag boolean, relation source meta/CASCADE_Warehouses.ddl.json, primary key, 399 field objects (DDB-T2); MCC x64 with INDEXES at indexes/x64: STUDENTS container found through the slot, its six tags and five rules (DDB-T3); five refusals exact (DDB-T4); M3b (2026-12-19 PT, DQ-0093): MCC x64 JSON carries each bound rule's definition (GPA_4_0 0.00 .. 4.00, GENDER_CODE M,F,X, POSITIVE_ID at least 1) and where it is defined (DDB-T5). NOT CLAIMED: read-only-ness (Grimwood check hashes the bundle before and after); stored captions; LMDB env presence; x32/CNX. Read-only over shipped fixtures. Explicit-run until soaked.",
         false,
         false,
         RegressionValidator::DescribeDatabaseV1,
@@ -11284,6 +11284,36 @@ bool validate_describe_database(const std::string& transcript)
         }
     }
 
+    // DDB-T5: the definition of each bound rule (M3b, DQ-0093).
+    {
+        std::vector<std::string> t5;
+        if (!block("DDB-T5", t5)) return false;
+        std::string text;
+        for (const auto& l : t5) text += l + "\n";
+        try {
+            const auto doc = nlohmann::ordered_json::parse(text);
+            const nlohmann::ordered_json* students = nullptr;
+            for (const auto& t : doc.at("tables")) if (t.at("name") == "STUDENTS") students = &t;
+            if (!students) return fail("DDB-T5 has no STUDENTS table");
+            const auto& r = students->at("rules");
+            std::map<std::string, nlohmann::ordered_json> defs;
+            for (const auto& d : r.at("definitions")) defs[d.at("name").get<std::string>()] = d;
+            if (defs.size() != 5) return fail("DDB-T5 expected 5 rule definitions, got " + r.at("definitions").dump());
+            const auto& gpa = defs["GPA_4_0"];
+            if (gpa.value("min", "") != "0.00" || gpa.value("max", "") != "4.00")
+                return fail("DDB-T5 GPA_4_0 definition: " + gpa.dump());
+            if (defs["GENDER_CODE"].value("enum", nlohmann::ordered_json::array()) !=
+                nlohmann::ordered_json::array({"M", "F", "X"}))
+                return fail("DDB-T5 GENDER_CODE definition: " + defs["GENDER_CODE"].dump());
+            if (defs["POSITIVE_ID"].value("min", "") != "1" || defs["POSITIVE_ID"].contains("max"))
+                return fail("DDB-T5 POSITIVE_ID definition: " + defs["POSITIVE_ID"].dump());
+            for (const auto& [n, d] : defs)
+                if (d.value("defined_in", "").empty()) return fail("DDB-T5 " + n + " has no defined_in");
+        } catch (const std::exception& e) {
+            return fail(std::string("DDB-T5 shape: ") + e.what());
+        }
+    }
+
     static constexpr std::array<const char*, 5> kT4 = {{
         "DESCRIBE: DATABASE needs one folder: DESCRIBE DATABASE <dir> [AS JSON]. A folder name with spaces is not supported yet.",
         "DESCRIBE: no folder 'no_such_folder'.",
@@ -11293,7 +11323,7 @@ bool validate_describe_database(const std::string& transcript)
     }};
     if (!require_exact_transcript_block(transcript, label, "DDB-T4", kT4)) return false;
 
-    std::cout << label << ": PASS -- Cascade TEXT + JSON, MCC x64 through INDEXES, 5 refusals\n";
+    std::cout << label << ": PASS -- Cascade TEXT + JSON, MCC x64 through INDEXES, 5 refusals, 5 rule definitions\n";
     return true;
 }
 

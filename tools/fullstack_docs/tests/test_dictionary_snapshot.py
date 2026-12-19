@@ -120,6 +120,35 @@ class GraphRows(unittest.TestCase):
         self.assertEqual(g.cut, 1)
         self.assertEqual(g.rows["DATA_DICTIONARY_GATE_RECORDS"][0]["GATE_STATUS_CODE"], "NOT_RUN")
 
+    def test_stored_display_and_bound_rule_are_field_attributes(self):
+        cat = json.loads(json.dumps(CATALOG))
+        parent = cat["families"][0]["tables"][0]
+        parent["display"] = {"AMT": {"caption": "Amount", "format": "999.99", "help": "h" * 300,
+                                     "prov": {"caption": "stored", "format": "stored", "help": "stored"}}}
+        parent["rules"] = {"source": "schemas (SYSRULE/SYSRULEBIND)",
+                           "bindings": [{"field": "AMT", "rule": "POS", "unique": True,
+                                         "overrides": {"max": "99"}}],
+                           "definitions": [{"name": "POS", "defined_in": "schemas", "required": True, "min": "0"}]}
+        g = D.build_graph(cat, D.layouts_from(LIVE), "HARVEST_X", 0)
+        at = {(r["CATALOG_OBJECT_ID"], r["CATALOG_ATTRIBUTE_NAME"]): r
+              for r in g.rows["DATA_DICTIONARY_OBJECT_ATTRIBUTES"]}
+        amt = D.hid("OBJ_", "schema.demo", "PARENT", "FIELD", "AMT")
+        val = lambda k: at[(amt, k)]["CATALOG_ATTRIBUTE_VALUE"]
+        self.assertEqual(val("display_caption"), "Amount")
+        self.assertEqual(val("display_format"), "999.99")
+        # Longer than VALUE: whole in the memo, not cut.
+        self.assertEqual(val("display_help"), "")
+        self.assertEqual(at[(amt, "display_help")]["CATALOG_ATTRIBUTE_DETAIL"], "h" * 300)
+        self.assertEqual(g.cut, 0)
+        self.assertEqual(val("rule"), "POS")
+        self.assertEqual(val("rule_unique"), "T")
+        self.assertEqual(json.loads(val("rule_overrides")), {"max": "99"})
+        self.assertEqual(json.loads(val("rule_definition"))["min"], "0")
+        tbl = D.hid("OBJ_", "schema.demo", "PARENT")
+        self.assertEqual(at[(tbl, "rules_source")]["CATALOG_ATTRIBUTE_VALUE"], "schemas (SYSRULE/SYSRULEBIND)")
+        idf = D.hid("OBJ_", "schema.demo", "PARENT", "FIELD", "ID")
+        self.assertFalse(any(o == idf and k.startswith(("display_", "rule")) for o, k in at))
+
     def test_one_run_one_gate_one_evidence_per_family(self):
         self.assertEqual(len(self.g.rows["DATA_DICTIONARY_RUNS"]), 1)
         self.assertEqual(self.g.rows["DATA_DICTIONARY_GATE_RECORDS"][0]["GATE_STATUS_CODE"], "PASS")

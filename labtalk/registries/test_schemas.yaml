@@ -19,6 +19,9 @@
 # A row count read from a DBF header includes deleted records.
 #   ddl_dir:    <dir>          (detail only) DDL schema_json_v1 files for indexes and relations
 #   detail: false              count only; no per-table drill-down (for very large bundles)
+#   display_dir: <dir>         (detail only) an x64 mirror database whose stored display
+#                              catalog and rule bindings the harvest takes (M3b), matched
+#                              by table name; for a family measured from SQLite or DDL
 #
 # Per row, also person-decided (DQ-0040, 2026-12-16): category (testing / sample /
 # development / system, the grouping of the 2026-12-16 databases-and-schemas
@@ -47,6 +50,7 @@ schemas:
     measure:
       ddl_dir: systems/cascade_erp/sqlite/x64base_mirror/schemas
       sqlite: systems/cascade_erp/sqlite/cascade_precision_mfg_erp.sqlite
+      display_dir: systems/cascade_erp
 
   - id: schema.chinook
     name: Chinook

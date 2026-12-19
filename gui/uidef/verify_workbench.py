@@ -98,7 +98,8 @@ def main():
                        check=True, timeout=35, startupinfo=startup)
         report = report_path.read_text()
         print(report, end='', flush=True)
-        for want in ('metadata_ok=1\n', 'families=2\n', 'tables=2\n', 'fields=2\n', 'tags=1\n', 'relations=1\n'):
+        for want in ('metadata_ok=1\n', 'families=2\n', 'tables=2\n', 'fields=2\n', 'tags=1\n', 'relations=1\n',
+                     'display=1\n', 'rules=1\n'):
             if want not in report:
                 raise RuntimeError('Metadata page smoke: expected ' + want.strip())
         if args.capture:

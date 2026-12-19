@@ -286,6 +286,8 @@ def main(stem='WORKBENCH'):
     for ordinal, (oid, caption) in enumerate((('META_FLD', 'Fields'),
                                             ('META_TAG', 'Indexes'),
                                             ('META_REL', 'Relations'),
+                                            ('META_DSP', 'Display'),
+                                            ('META_RUL', 'Rules'),
                                             ('META_PRV', 'Provenance')), 1):
         obj(oid, 'META_DETAIL', 'page', ordinal, caption, 'column')
         obj(oid + '_V', oid, 'grid', 1, weight=1, pairs=[('ReadOnly', '.T.')])
