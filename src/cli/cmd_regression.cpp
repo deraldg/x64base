@@ -1719,7 +1719,7 @@ constexpr std::array<RegressionSpec, 204> kRegressionSpecs{{
     {
         "DDICT_DIFF",
         "ddict_diff_regression.dts",
-        "DDICT DIFF / ANOMALIES, METADATA VIEWER PHASE M4 (2026-12-19 PT, DQ-0094; owner go 2026-12-19 1:26 AM PT). Every harvest writes a dated data-dictionary snapshot; nothing compared two of them or listed what looks wrong in one. DDICT DIFF <folderA> <folderB> [FAMILY <id>] [AS JSON] lists families, tables, fields (type, width, decimals), index tags and relations added, removed or changed, plus display and rule changes and measured rows (information). DDICT [FROM <folder>] DIFF FAMILY <a> <b> compares two families in one snapshot (MCC x64 against x32/VFP). DDICT [FROM <folder>] ANOMALIES lists review items, never failures (ideas from SchemaSpy's anomalies page and tbls lint): NO_FIELDS, ONE_FIELD, NO_PRIMARY_KEY, NO_INDEX, FLAVOR_MISMATCH, DUPLICATE_RELATION, RELATION_TO_MISSING_TABLE, RELATION_FIELD_MISSING, RELATION_FIELD_NO_INDEX. Both read through the model the Workbench Metadata page uses (src/datadict/ddict_schema_model.cpp, moved there from gui/uidef). Without FROM they take the newest datadict/harvest/<date>. Fixture systems/ddict_diff_fixture (make_fixture.py writes source/a and source/b through dictionary_snapshot.build_graph). DdictDiffV1 grades: twelve tables load (DDD-T1); DIFF a b reports the five changes, x32 family removed, vfp added, AMT N(8,2) -> N(10,2), CODE added, NOTE removed, 1 family and 2 tables compared (DDD-T2); AS JSON parses with the same 5 changes (DDD-T3); FROM a DIFF FAMILY demo x32 reports 0 changes, a flavor difference between families is not a change (DDD-T4); FROM b ANOMALIES lists RELATION_TO_MISSING_TABLE DDDGONE, RELATION_FIELD_NO_INDEX on DDDCHILD.PID, FLAVOR_MISMATCH for the vfp family and folds NO_PRIMARY_KEY into one line per family (DDD-T5); eight refusals exact (DDD-T6). Read-only; tables erased at both ends. Explicit-run until soaked.",
+        "DDICT DIFF / ANOMALIES, METADATA VIEWER PHASE M4 (2026-12-19 PT, DQ-0094; owner go 2026-12-19 1:26 AM PT). Every harvest writes a dated data-dictionary snapshot; nothing compared two of them or listed what looks wrong in one. DDICT DIFF <folderA> <folderB> [FAMILY <id>] [AS JSON] lists families, tables, fields (type, width, decimals), index tags and relations added, removed or changed, plus display and rule changes and measured rows (information). DDICT [FROM <folder>] DIFF FAMILY <a> <b> compares two families in one snapshot (MCC x64 against x32/VFP). DDICT [FROM <folder>] ANOMALIES lists review items, never failures (ideas from SchemaSpy's anomalies page and tbls lint): NO_FIELDS, ONE_FIELD, NO_PRIMARY_KEY, NO_INDEX, FLAVOR_MISMATCH, DUPLICATE_RELATION, RELATION_TO_MISSING_TABLE, RELATION_FIELD_MISSING, RELATION_FIELD_NO_INDEX. Both read through the model the Workbench Metadata page uses (src/datadict/ddict_schema_model.cpp, moved there from gui/uidef). Without FROM they take the newest datadict/harvest/<date>. Fixture systems/ddict_diff_fixture (make_fixture.py writes source/a and source/b through dictionary_snapshot.build_graph). DdictDiffV1 grades: twelve tables load (DDD-T1); DIFF a b reports the five changes, x32 family removed, vfp added, AMT N(8,2) -> N(10,2), CODE added, NOTE removed, 1 family and 2 tables compared (DDD-T2); AS JSON parses with the same 5 changes (DDD-T3); FROM a DIFF FAMILY demo x32 reports 0 changes, a flavor difference between families is not a change (DDD-T4); FROM b ANOMALIES lists RELATION_TO_MISSING_TABLE DDDGONE, RELATION_FIELD_NO_INDEX on DDDCHILD.PID, FLAVOR_MISMATCH for the vfp family and folds NO_PRIMARY_KEY into one line per family (DDD-T5); eight refusals exact (DDD-T6). M4c (owner go 2026-12-19 PT): DDICT [FROM <folder>] DIFF COPY <family> pairs an x64 copy with the family it came from (copy_of in test_schemas.yaml); fields compare by type class (SQLite affinity rules), indexes by key field, and what the copy did not carry is reported; fixture source/c (schema.ddd_lite and its copy) loads six more tables, eighteen in all (DDD-T1); DIFF COPY reports NOTE TEXT -> N(5), CHILD primary key not carried, CODE unique not carried, the extra ID tag, and nothing for INTEGER/REAL/DATETIME, the relation over logical names or the view rows (DDD-T7); naming the original AS JSON gives the same 4 (DDD-T8); ANOMALIES over the copy has no missing-table relation, three refusals exact (DDD-T9). Read-only; tables erased at both ends. Explicit-run until soaked.",
         false,
         false,
         RegressionValidator::DdictDiffV1,
@@ -12142,8 +12142,8 @@ bool validate_ddict_diff(const std::string& transcript)
 
     std::vector<std::string> b;
     if (!block("DDD-T1", b)) return false;
-    if (count(b, "DDL CREATE DBF: OK") != 12)
-        return fail("DDD-T1 expected 12 x 'DDL CREATE DBF: OK', got " + std::to_string(count(b, "DDL CREATE DBF: OK")));
+    if (count(b, "DDL CREATE DBF: OK") != 18)
+        return fail("DDD-T1 expected 18 x 'DDL CREATE DBF: OK', got " + std::to_string(count(b, "DDL CREATE DBF: OK")));
 
     b.clear();
     if (!block("DDD-T2", b)) return false;
@@ -12199,13 +12199,57 @@ bool validate_ddict_diff(const std::string& transcript)
              "DDICT: DIFF: no folder 'no_such_folder'. Nothing was read.",
              "DDICT: DIFF FAMILY needs two families, e.g. DDICT DIFF FAMILY dataset.mcc.x64 dataset.mcc.x32",
              "DDICT: DIFF: no family 'schema.nope' in ",
-             "DDICT: DIFF <folderA> <folderB> names both folders; FROM is for DIFF FAMILY. Nothing was read.",
+             "DDICT: DIFF <folderA> <folderB> names both folders; FROM is for DIFF FAMILY and DIFF COPY. Nothing was read.",
              "DDICT: ANOMALIES: no family 'schema.nope' in ",
              "DDICT: ANOMALIES: unexpected 'AS'. Nothing was read."})
         if (!has(b, want)) return fail(std::string("DDD-T6 missing refusal: ") + want);
 
-    std::cout << label << ": PASS -- 12 tables loaded; DIFF reports 5 changes (text and JSON); DIFF FAMILY 0 changes; "
-                 "ANOMALIES names the missing table, the unindexed relation field and the vfp flavor; 8 refusals\n";
+    // M4c: an x64 copy against its SQLite original.
+    b.clear();
+    if (!block("DDD-T7", b)) return false;
+    for (const char* want : {
+             "DDICT DIFF: schema.ddd_lite (original) -> schema.ddd_lite.x64 (x64 copy)",
+             "1 families and 3 tables compared; 4 changes",
+             "changed field CHILD.NOTE: TEXT (text) -> N(5) (number)",
+             "removed primary key CHILD (ID)",
+             "changed tag PARENT.sqlite_autoindex_PARENT_1: on CODE unique -> on CODE CDX (not unique)",
+             "added tag PARENT.ID (on ID CDX)"})
+        if (!has(b, want)) return fail(std::string("DDD-T7 missing: ") + want);
+    for (const char* not_want : {"PARENT.ID: INTEGER", "PARENT.AMT", "CHILD.WHEN_AT", "relation", "rows", "V_KIDS"})
+        if (has(b, not_want)) return fail(std::string("DDD-T7 reported what the copy kept: ") + not_want);
+
+    b.clear();
+    if (!block("DDD-T8", b)) return false;
+    {
+        std::string text;
+        bool in = false;
+        for (const auto& l : b) {
+            const auto p = l.find('{');
+            if (!in && p != std::string::npos) { in = true; text += l.substr(p) + "\n"; continue; }
+            if (in) text += l + "\n";
+        }
+        try {
+            const auto j = nlohmann::json::parse(text);
+            if (!j.contains("changes") || j["changes"].size() != 4) return fail("DDD-T8 JSON does not hold 4 changes");
+            if (j.value("to", std::string{}) != "schema.ddd_lite.x64 (x64 copy)") return fail("DDD-T8 naming the original did not pair it with its copy");
+        } catch (const std::exception& e) {
+            return fail(std::string("DDD-T8 AS JSON is not valid JSON: ") + e.what());
+        }
+    }
+
+    b.clear();
+    if (!block("DDD-T9", b)) return false;
+    if (has(b, "RELATION_TO_MISSING_TABLE")) return fail("DDD-T9 the copy's logical relation names did not resolve to its LITE_* tables");
+    for (const char* want : {
+             "NO_PRIMARY_KEY schema.ddd_lite.x64/LITE_CHILD",
+             "DDICT: DIFF COPY needs a family, e.g. DDICT DIFF COPY schema.cascade_erp.x64",
+             "DDICT: DIFF: family 'schema.ddd_demo' is not an x64 copy and has none (copy_of in test_schemas.yaml). Nothing was compared.",
+             "DDICT: DIFF: no family 'schema.nope' in "})
+        if (!has(b, want)) return fail(std::string("DDD-T9 missing: ") + want);
+
+    std::cout << label << ": PASS -- 18 tables loaded; DIFF reports 5 changes (text and JSON); DIFF FAMILY 0 changes; "
+                 "ANOMALIES names the missing table, the unindexed relation field and the vfp flavor; 8 refusals; "
+                 "DIFF COPY reports the 4 things the x64 copy changed or did not carry (text and JSON); 3 refusals\n";
     return true;
 }
 

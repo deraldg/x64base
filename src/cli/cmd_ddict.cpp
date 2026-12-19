@@ -34,6 +34,7 @@
 //   DDICT FROM <folder> <any of the above>
 //   DDICT DIFF <folderA> <folderB> [FAMILY <id>] [AS JSON]
 //   DDICT [FROM <folder>] DIFF FAMILY <a> <b> [AS JSON]
+//   DDICT [FROM <folder>] DIFF COPY <family> [AS JSON]
 //   DDICT [FROM <folder>] ANOMALIES [FAMILY <id>] [AS JSON]
 //
 // notes:
@@ -45,6 +46,9 @@
 //     datadict/harvest/<date>. Changes: family/table/field/tag/relation added,
 //     removed or changed; display and rule changes; rows (information).
 //     Anomalies are review items (SchemaSpy anomalies, tbls lint ideas).
+//   DIFF COPY (M4c) pairs a family with the one it is an x64 copy of (copy_of in
+//     test_schemas.yaml): fields by type class (SQLite affinity), indexes by key
+//     field, and what the copy did not carry (primary key, relation, index).
 //   Bare DDICT reports STATUS, so the command behaves like a status-first inspector.
 //   Alias bridge -- legacy DD* spellings preserved as compatibility names, resolved
 //     for owner lookup. The shared view preserves BOTH physical catalog families:
@@ -1005,8 +1009,30 @@ void run_diff(std::istringstream& args, const fs::path& from_folder) {
         print_diff(d, fa, fb, json);
         return;
     }
+    if (upper_copy(first) == "COPY") {
+        // M4c: an x64 copy against the SQLite database it was converted from
+        // (copy_of in test_schemas.yaml); either family may be named.
+        std::string fam;
+        if (!(args >> fam)) {
+            cli::cmdout::print_info("DDICT", "DIFF COPY needs a family, e.g. DDICT DIFF COPY schema.cascade_erp.x64");
+            return;
+        }
+        if (!read_options(args, nullptr, json, "DIFF")) return;
+        fs::path folder = from_folder;
+        if (folder.empty() && !default_snapshot(folder, "DIFF")) return;
+        MetadataModel m;
+        if (!read_model(folder, m, "DIFF")) return;
+        const auto d = diff_copy(m, fam);
+        if (!d.ok()) { cli::cmdout::print_info("DDICT", "DIFF: " + d.error + ". Nothing was compared."); return; }
+        const auto i = find_family(m, fam);
+        const auto j = copy_partner(m, i);
+        const bool is_copy = !m.families[i].copy_of.empty();
+        print_diff(d, family_key(m.families[is_copy ? j : i]) + " (original)",
+                   family_key(m.families[is_copy ? i : j]) + " (x64 copy)", json);
+        return;
+    }
     if (!from_folder.empty()) {
-        cli::cmdout::print_info("DDICT", "DIFF <folderA> <folderB> names both folders; FROM is for DIFF FAMILY. Nothing was read.");
+        cli::cmdout::print_info("DDICT", "DIFF <folderA> <folderB> names both folders; FROM is for DIFF FAMILY and DIFF COPY. Nothing was read.");
         return;
     }
     std::string second;

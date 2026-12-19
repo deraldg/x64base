@@ -62,6 +62,7 @@ struct MetaFamily {
     std::string id, name, category, kind, lives, licence;
     std::string register_groups;   // a house catalog's dogfood register groups
     std::string dbf_dir;           // M4: the DBF folder it was measured from (measured_from)
+    std::string copy_of;           // M4c: the family this one is an x64 copy of (its key), if any
     std::vector<std::size_t> tables;   // indexes into MetadataModel::tables
     std::vector<MetaEvidence> evidence;   // how the harvest measured this family
 };
@@ -119,6 +120,25 @@ struct SchemaDiff {
 // x64 against x32). Tables match by name, case-insensitive. Read-only.
 SchemaDiff diff_metadata(const MetadataModel& a, const MetadataModel& b,
                          const std::string& family_a = {}, const std::string& family_b = {});
+
+// ---- M4c: an x64 copy against the SQLite database it was converted from ----
+// The family's partner through copy_of: the original for a copy, the copy for
+// an original (the first one, by family order). npos when it has none.
+std::size_t copy_partner(const MetadataModel&, std::size_t family);
+// The type class a declared type belongs to: number, text, date, logical,
+// binary, or any (SQLite: no declared type). x64 one-letter codes (N, C, D,
+// L, M, ...) by their meaning; SQLite declared types by its affinity rules
+// (sqlite.org/datatype3.html, section 3.1: INT, then CHAR/CLOB/TEXT, then
+// BLOB or none, then REAL/FLOA/DOUB, else NUMERIC), refined the house way:
+// a declared type naming DATE or TIME is a date, BOOL a logical.
+std::string type_class(const std::string& type);
+// original -> copy (`family` may name either). Tables match by name, or a
+// copy's prefixed name (CASCADE_AP_Invoices) to the original's (AP_Invoices)
+// by "_" suffix. Fields compare by type class, not exact type, so INTEGER ->
+// N(20) is no change and TEXT -> N is one; widths are the copy's own choice.
+// Indexes compare by key field (names differ between engines). A primary key,
+// relation or index the copy does not carry is a "removed" change. Read-only.
+SchemaDiff diff_copy(const MetadataModel&, const std::string& family);
 
 // One review item (never a failure: like schema_audit, an anomaly is debt).
 // Rules, with credit where the idea came from:

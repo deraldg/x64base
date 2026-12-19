@@ -79,6 +79,16 @@ class Detail(unittest.TestCase):
             self.assertEqual(got["p"]["primary_key"], ["id"])
             self.assertNotIn("primary_key", got["c"])
 
+    def test_sqlite_detail_lists_generated_columns(self):
+        # M4c: table_info leaves a generated column out; the x64 copy stores it.
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "g.sqlite"
+            con = sqlite3.connect(f)
+            con.executescript("CREATE TABLE l(q REAL, p REAL, total REAL GENERATED ALWAYS AS (q * p) STORED);")
+            con.close()
+            got = {t["name"]: t for t in M.sqlite_detail(f)}
+            self.assertEqual([x[0] for x in got["l"]["fields"]], ["q", "p", "total"])
+
 
 class Catalogs(unittest.TestCase):
     def test_security_group_is_refused(self):

@@ -13,3 +13,8 @@ the tree.
 - b: `schema.ddd_demo` a day later (AMT N10.2, new CODE, NOTE gone, a relation
   to DDDGONE, which is not in the family) and `schema.ddd_vfp` (x64 flavor in a
   dbf/vfp folder).
+- c (M4c): `schema.ddd_lite`, a SQLite original (PARENT with a UNIQUE autoindex
+  on CODE, CHILD with an FK index and a relation, view V_KIDS), and
+  `schema.ddd_lite.x64`, its x64 copy (`copy_of`): LITE_* files, the relation
+  in the DDL's logical names, NOTE typed N(5), CODE not unique, no primary key
+  on CHILD. `DDICT DIFF COPY` reports those four and nothing else.

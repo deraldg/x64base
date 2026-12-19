@@ -184,6 +184,21 @@ int main(int argc, char** argv) {
             require(enroll_no_fields, "ENROLL has no fields: an anomaly");
             require(dottalk::datadict::metadata_anomalies(m, "schema.nope").empty(), "unknown family: nothing");
         }
+        // M4c: type classes across engines, and a family with no copy is refused.
+        {
+            using dottalk::datadict::type_class;
+            require(type_class("INTEGER") == "number" && type_class("N") == "number" && type_class("NUMERIC(10,2)") == "number" &&
+                    type_class("REAL") == "number", "number class: INTEGER, N, NUMERIC(10,2), REAL");
+            require(type_class("NVARCHAR(40)") == "text" && type_class("TEXT") == "text" && type_class("C") == "text" &&
+                    type_class("M") == "text", "text class: NVARCHAR, TEXT, C, M");
+            require(type_class("DATETIME") == "date" && type_class("D") == "date" && type_class("T") == "date", "date class");
+            require(type_class("") == "any" && type_class("BLOB") == "binary" && type_class("G") == "binary" &&
+                    type_class("BOOLEAN") == "logical" && type_class("L") == "logical", "any, binary, logical classes");
+            const auto none = dottalk::datadict::diff_copy(m, "schema.alpha");
+            require(!none.ok() && none.error.find("is not an x64 copy and has none") != std::string::npos,
+                    "a family that is not a copy and has none is refused");
+            require(dottalk::datadict::copy_partner(m, 0) == static_cast<std::size_t>(-1), "no copy_of: no partner");
+        }
 
         const auto none = inspect_metadata(data / "datadict" / "harvest" / "2026-12-19-empty");
         require(!none.ok() && none.error.find("No Data Dictionary tables") == 0, "refuses a folder with no dictionary");
@@ -196,7 +211,7 @@ int main(int argc, char** argv) {
         if (keep) std::cout << "metadata_root=" << data.string() << "\n"; else fs::remove_all(root);
         std::cout << "PASS workbench metadata model: 2 snapshots listed newest first; families, tables, fields, "
                      "tags and relations follow the graph edges; same-named tables stay apart; search; "
-                     "show by kind and register lines; diff and anomalies; refusal; read-only (" << before.size() << " files unchanged)\n";
+                     "show by kind and register lines; diff and anomalies; type classes and copy refusal; refusal; read-only (" << before.size() << " files unchanged)\n";
         return 0;
     } catch (const std::exception& e) {
         std::cerr << "FAIL workbench metadata model: " << e.what() << "\n";
