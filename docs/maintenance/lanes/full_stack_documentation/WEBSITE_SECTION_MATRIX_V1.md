@@ -9,12 +9,12 @@ Owner ruling 2026-12-07: every page and every section is categorized as static
 or dynamic, and as updated manually, automatically, or by AI, so each full-stack
 run knows what to update and why (AIF-033 M2).
 
-Rows: 1180 (219 pages, 961 sections).
+Rows: 1196 (220 pages, 976 sections).
 
 | content_kind | manual | automatic | ai |
 | --- | ---: | ---: | ---: |
 | static | 102 | 0 | 0 |
-| dynamic | 638 | 135 | 305 |
+| dynamic | 654 | 135 | 305 |
 
 ## Pages
 
@@ -89,6 +89,7 @@ Rows: 1180 (219 pages, 961 sections).
 | [docs/engine/ecosystem-feature-comparison](https://x64base.com/docs/engine/ecosystem-feature-comparison/) | derived | dynamic | ai | 17 | crosswalk + ecosystem research |
 | [docs/engine/error-codes](https://x64base.com/docs/engine/error-codes/) | generated | dynamic | automatic | 6 | generator: fullstack error harvest; xbase_error_codes.hpp / HRESULT catalog |
 | [docs/engine/feature-crosswalk](https://x64base.com/docs/engine/feature-crosswalk/) | derived | dynamic | ai | 6 | SelfDoc engine feature crosswalk report |
+| [docs/engine/foxpro-sql-history](https://x64base.com/docs/engine/foxpro-sql-history/) | maintained | dynamic | manual | 15 | public sources cited inline; x64 section from src/cli/cmd_set_relation.cpp, src/cli/sqlsel_statement.cpp, docs/manuals/user/sqlsel.md, docs/manuals/developer/dev/dev-42-sqlsel-internals.md; contract: src/cli/cmd_set_relation.cpp, src/cli/sqlsel_statement.cpp, docs/manuals/user/sqlsel.md, docs/manuals/developer/dev/dev-42-sqlsel-internals.md |
 | [docs/engine/fpt64-memo-format](https://x64base.com/docs/engine/fpt64-memo-format/) | derived | dynamic | ai | 6 | FPT64/DTX memo headers |
 | [docs/engine/identity-security](https://x64base.com/docs/engine/identity-security/) | derived | dynamic | ai | 3 | src/cli/cmd_user.cpp; include/identity; docs/maintenance/IDENTITY_RBAC_CONTRACT_V1.md |
 | [docs/engine/in-memory-databases](https://x64base.com/docs/engine/in-memory-databases/) | derived | dynamic | ai | 5 | contract: src/cli/cmd_workspace.cpp, include/dottalk/minidb.hpp |
@@ -696,6 +697,21 @@ inherited value is not repeated here.
 | [docs/engine/feature-crosswalk -- Index, APIs, and integration](https://x64base.com/docs/engine/feature-crosswalk/#index-apis-and-integration) |  |  |  |  |
 | [docs/engine/feature-crosswalk -- Language, UI, and observability](https://x64base.com/docs/engine/feature-crosswalk/#language-ui-and-observability) |  |  |  |  |
 | [docs/engine/feature-crosswalk -- Manualgen result](https://x64base.com/docs/engine/feature-crosswalk/#manualgen-result) |  |  |  |  |
+| [docs/engine/foxpro-sql-history -- Where x64base comes in](https://x64base.com/docs/engine/foxpro-sql-history/#where-x64base-comes-in) |  |  |  |  |
+| [docs/engine/foxpro-sql-history -- Timeline](https://x64base.com/docs/engine/foxpro-sql-history/#timeline) |  |  |  |  |
+| [docs/engine/foxpro-sql-history -- Two commands called SELECT](https://x64base.com/docs/engine/foxpro-sql-history/#two-commands-called-select) |  |  |  |  |
+| [docs/engine/foxpro-sql-history -- Navigate or declare](https://x64base.com/docs/engine/foxpro-sql-history/#navigate-or-declare) |  |  |  |  |
+| [docs/engine/foxpro-sql-history -- What the first FoxPro SQL could and could not do](https://x64base.com/docs/engine/foxpro-sql-history/#what-the-first-foxpro-sql-could-and-could-not-do) |  |  |  |  |
+| &nbsp;&nbsp;[docs/engine/foxpro-sql-history -- Joins lived in WHERE, and were inner only](https://x64base.com/docs/engine/foxpro-sql-history/#joins-lived-in-where-and-were-inner-only) |  |  |  |  |
+| &nbsp;&nbsp;[docs/engine/foxpro-sql-history -- Outer joins were built by hand](https://x64base.com/docs/engine/foxpro-sql-history/#outer-joins-were-built-by-hand) |  |  |  |  |
+| &nbsp;&nbsp;[docs/engine/foxpro-sql-history -- UNION had rules](https://x64base.com/docs/engine/foxpro-sql-history/#union-had-rules) |  |  |  |  |
+| &nbsp;&nbsp;[docs/engine/foxpro-sql-history -- INTO CURSOR was read-only](https://x64base.com/docs/engine/foxpro-sql-history/#into-cursor-was-read-only) |  |  |  |  |
+| [docs/engine/foxpro-sql-history -- Rushmore](https://x64base.com/docs/engine/foxpro-sql-history/#rushmore) |  |  |  |  |
+| [docs/engine/foxpro-sql-history -- x64base today, side by side](https://x64base.com/docs/engine/foxpro-sql-history/#x64base-today-side-by-side) |  |  |  |  |
+| [docs/engine/foxpro-sql-history -- Three questions for any query engine](https://x64base.com/docs/engine/foxpro-sql-history/#three-questions-for-any-query-engine) |  |  |  |  |
+| [docs/engine/foxpro-sql-history -- How this page was made](https://x64base.com/docs/engine/foxpro-sql-history/#how-this-page-was-made) |  |  |  |  |
+| [docs/engine/foxpro-sql-history -- Sources](https://x64base.com/docs/engine/foxpro-sql-history/#sources) |  |  |  |  |
+| [docs/engine/foxpro-sql-history -- Names](https://x64base.com/docs/engine/foxpro-sql-history/#names) |  |  |  |  |
 | [docs/engine/fpt64-memo-format -- Two memo backends](https://x64base.com/docs/engine/fpt64-memo-format/#two-memo-backends) |  |  |  | `4de1bf41c` 2026-12-07 |
 | [docs/engine/fpt64-memo-format -- The memo reference (in the DBF record)](https://x64base.com/docs/engine/fpt64-memo-format/#the-memo-reference-in-the-dbf-record) |  |  |  | `4de1bf41c` 2026-12-07 |
 | [docs/engine/fpt64-memo-format -- The DTX file](https://x64base.com/docs/engine/fpt64-memo-format/#the-dtx-file) |  |  |  | `4de1bf41c` 2026-12-07 |
@@ -750,12 +766,12 @@ inherited value is not repeated here.
 | [docs/engine/pinocchio-benchmarks -- Machine identity](https://x64base.com/docs/engine/pinocchio-benchmarks/#machine-identity) |  |  |  |  |
 | [docs/engine/pinocchio-benchmarks -- Publication boundary](https://x64base.com/docs/engine/pinocchio-benchmarks/#publication-boundary) |  |  |  |  |
 | [docs/engine/pinocchio-benchmarks -- Next benchmark gate](https://x64base.com/docs/engine/pinocchio-benchmarks/#next-benchmark-gate) |  |  |  |  |
-| [docs/engine/primary-keys -- The three behaviours](https://x64base.com/docs/engine/primary-keys/#the-three-behaviours) |  |  |  | `1b945493f` 2026-12-17 |
-| [docs/engine/primary-keys -- It is schema, not session state](https://x64base.com/docs/engine/primary-keys/#it-is-schema-not-session-state) |  |  | primary-key-policy | `1b945493f` 2026-12-17 |
-| [docs/engine/primary-keys -- How each claim is proved](https://x64base.com/docs/engine/primary-keys/#how-each-claim-is-proved) |  |  | primary-key-policy | `1b945493f` 2026-12-17 |
-| &nbsp;&nbsp;[docs/engine/primary-keys -- Why two arms are expected red](https://x64base.com/docs/engine/primary-keys/#why-two-arms-are-expected-red) |  |  |  | `1b945493f` 2026-12-17 |
-| [docs/engine/primary-keys -- Where enforcement stops](https://x64base.com/docs/engine/primary-keys/#where-enforcement-stops) |  |  | primary-key-policy | `1b945493f` 2026-12-17 |
-| [docs/engine/primary-keys -- How this page is kept honest](https://x64base.com/docs/engine/primary-keys/#how-this-page-is-kept-honest) |  |  | primary-key-policy | `1b945493f` 2026-12-17 |
+| [docs/engine/primary-keys -- The three behaviours](https://x64base.com/docs/engine/primary-keys/#the-three-behaviours) |  |  |  | `4b7e20f44` 2026-12-17 |
+| [docs/engine/primary-keys -- It is schema, not session state](https://x64base.com/docs/engine/primary-keys/#it-is-schema-not-session-state) |  |  | primary-key-policy | `4b7e20f44` 2026-12-17 |
+| [docs/engine/primary-keys -- How each claim is proved](https://x64base.com/docs/engine/primary-keys/#how-each-claim-is-proved) |  |  | primary-key-policy | `4b7e20f44` 2026-12-17 |
+| &nbsp;&nbsp;[docs/engine/primary-keys -- Why two arms are expected red](https://x64base.com/docs/engine/primary-keys/#why-two-arms-are-expected-red) |  |  |  | `4b7e20f44` 2026-12-17 |
+| [docs/engine/primary-keys -- Where enforcement stops](https://x64base.com/docs/engine/primary-keys/#where-enforcement-stops) |  |  | primary-key-policy | `4b7e20f44` 2026-12-17 |
+| [docs/engine/primary-keys -- How this page is kept honest](https://x64base.com/docs/engine/primary-keys/#how-this-page-is-kept-honest) |  |  | primary-key-policy | `4b7e20f44` 2026-12-17 |
 | [docs/engine/proven-capabilities -- One engine, three DBF flavors](https://x64base.com/docs/engine/proven-capabilities/#one-engine-three-dbf-flavors) |  |  |  |  |
 | [docs/engine/proven-capabilities -- An index family, not an index](https://x64base.com/docs/engine/proven-capabilities/#an-index-family-not-an-index) |  |  |  |  |
 | [docs/engine/proven-capabilities -- Whole tables -- and their indexes -- in RAM](https://x64base.com/docs/engine/proven-capabilities/#whole-tables----and-their-indexes----in-ram) |  |  |  |  |
@@ -804,23 +820,23 @@ inherited value is not repeated here.
 | [docs/engine/specifications -- Workspaces](https://x64base.com/docs/engine/specifications/#workspaces) |  |  |  |  |
 | [docs/engine/specifications -- Verification surface](https://x64base.com/docs/engine/specifications/#verification-surface) |  |  |  |  |
 | [docs/engine/specifications -- Command and documentation surface](https://x64base.com/docs/engine/specifications/#command-and-documentation-surface) |  |  |  |  |
-| [docs/engine/sqlsel-and-sql-conformance -- What SQLsel is](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#what-sqlsel-is) |  |  | sqlsel-conformance | `1b945493f` 2026-12-17 |
-| [docs/engine/sqlsel-and-sql-conformance -- How it is verified](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#how-it-is-verified) |  |  |  | `1b945493f` 2026-12-17 |
-| [docs/engine/sqlsel-and-sql-conformance -- What it does and does not do](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#what-it-does-and-does-not-do) |  |  | sqlsel-conformance | `1b945493f` 2026-12-17 |
-| &nbsp;&nbsp;[docs/engine/sqlsel-and-sql-conformance -- Not supported](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#not-supported) |  |  |  | `1b945493f` 2026-12-17 |
-| &nbsp;&nbsp;[docs/engine/sqlsel-and-sql-conformance -- NULL, blank and absence](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#null-blank-and-absence) |  |  |  | `1b945493f` 2026-12-17 |
-| &nbsp;&nbsp;[docs/engine/sqlsel-and-sql-conformance -- Memo writes](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#memo-writes) |  |  |  | `1b945493f` 2026-12-17 |
-| &nbsp;&nbsp;[docs/engine/sqlsel-and-sql-conformance -- What a SELECT sees inside a transaction (WM-5)](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#what-a-select-sees-inside-a-transaction-wm-5) |  |  |  | `1b945493f` 2026-12-17 |
-| &nbsp;&nbsp;[docs/engine/sqlsel-and-sql-conformance -- Index use](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#index-use) |  |  |  | `1b945493f` 2026-12-17 |
-| &nbsp;&nbsp;[docs/engine/sqlsel-and-sql-conformance -- The same core under ODBC](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#the-same-core-under-odbc) |  |  |  | `1b945493f` 2026-12-17 |
-| &nbsp;&nbsp;[docs/engine/sqlsel-and-sql-conformance -- Verification counts](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#verification-counts) |  |  | sqlsel-conformance | `1b945493f` 2026-12-17 |
-| [docs/engine/sqlsel-and-sql-conformance -- The hard switch: SET MODE SQL](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#the-hard-switch-set-mode-sql) |  |  | sqlsel-conformance | `1b945493f` 2026-12-17 |
-| [docs/engine/sqlsel-and-sql-conformance -- The SQL command family](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#the-sql-command-family) |  |  | sqlsel-conformance | `1b945493f` 2026-12-17 |
-| [docs/engine/sqlsel-and-sql-conformance -- RelTalk and SQLsel: two ways to reach connected data](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#reltalk-and-sqlsel-two-ways-to-reach-connected-data) |  |  |  | `1b945493f` 2026-12-17 |
-| [docs/engine/sqlsel-and-sql-conformance -- SQL conformance map](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#sql-conformance-map) |  |  | sqlsel-conformance | `1b945493f` 2026-12-17 |
-| [docs/engine/sqlsel-and-sql-conformance -- Checking these claims](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#checking-these-claims) |  |  |  | `1b945493f` 2026-12-17 |
-| [docs/engine/sqlsel-and-sql-conformance -- How this page is kept honest](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#how-this-page-is-kept-honest) |  |  | sqlsel-conformance | `1b945493f` 2026-12-17 |
-| [docs/engine/sqlsel-and-sql-conformance -- Page history](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#page-history) |  |  |  | `1b945493f` 2026-12-17 |
+| [docs/engine/sqlsel-and-sql-conformance -- What SQLsel is](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#what-sqlsel-is) |  |  | sqlsel-conformance | `4b7e20f44` 2026-12-17 |
+| [docs/engine/sqlsel-and-sql-conformance -- How it is verified](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#how-it-is-verified) |  |  |  | `4b7e20f44` 2026-12-17 |
+| [docs/engine/sqlsel-and-sql-conformance -- What it does and does not do](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#what-it-does-and-does-not-do) |  |  | sqlsel-conformance | `4b7e20f44` 2026-12-17 |
+| &nbsp;&nbsp;[docs/engine/sqlsel-and-sql-conformance -- Not supported](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#not-supported) |  |  |  | `4b7e20f44` 2026-12-17 |
+| &nbsp;&nbsp;[docs/engine/sqlsel-and-sql-conformance -- NULL, blank and absence](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#null-blank-and-absence) |  |  |  | `4b7e20f44` 2026-12-17 |
+| &nbsp;&nbsp;[docs/engine/sqlsel-and-sql-conformance -- Memo writes](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#memo-writes) |  |  |  | `4b7e20f44` 2026-12-17 |
+| &nbsp;&nbsp;[docs/engine/sqlsel-and-sql-conformance -- What a SELECT sees inside a transaction (WM-5)](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#what-a-select-sees-inside-a-transaction-wm-5) |  |  |  | `4b7e20f44` 2026-12-17 |
+| &nbsp;&nbsp;[docs/engine/sqlsel-and-sql-conformance -- Index use](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#index-use) |  |  |  | `4b7e20f44` 2026-12-17 |
+| &nbsp;&nbsp;[docs/engine/sqlsel-and-sql-conformance -- The same core under ODBC](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#the-same-core-under-odbc) |  |  |  | `4b7e20f44` 2026-12-17 |
+| &nbsp;&nbsp;[docs/engine/sqlsel-and-sql-conformance -- Verification counts](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#verification-counts) |  |  | sqlsel-conformance | `4b7e20f44` 2026-12-17 |
+| [docs/engine/sqlsel-and-sql-conformance -- The hard switch: SET MODE SQL](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#the-hard-switch-set-mode-sql) |  |  | sqlsel-conformance | `4b7e20f44` 2026-12-17 |
+| [docs/engine/sqlsel-and-sql-conformance -- The SQL command family](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#the-sql-command-family) |  |  | sqlsel-conformance | `4b7e20f44` 2026-12-17 |
+| [docs/engine/sqlsel-and-sql-conformance -- RelTalk and SQLsel: two ways to reach connected data](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#reltalk-and-sqlsel-two-ways-to-reach-connected-data) |  |  |  | `4b7e20f44` 2026-12-17 |
+| [docs/engine/sqlsel-and-sql-conformance -- SQL conformance map](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#sql-conformance-map) |  |  | sqlsel-conformance | `4b7e20f44` 2026-12-17 |
+| [docs/engine/sqlsel-and-sql-conformance -- Checking these claims](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#checking-these-claims) |  |  |  | `4b7e20f44` 2026-12-17 |
+| [docs/engine/sqlsel-and-sql-conformance -- How this page is kept honest](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#how-this-page-is-kept-honest) |  |  | sqlsel-conformance | `4b7e20f44` 2026-12-17 |
+| [docs/engine/sqlsel-and-sql-conformance -- Page history](https://x64base.com/docs/engine/sqlsel-and-sql-conformance/#page-history) |  |  |  | `4b7e20f44` 2026-12-17 |
 | [docs/engine/workspaces -- The command surface](https://x64base.com/docs/engine/workspaces/#the-command-surface) |  |  |  |  |
 | &nbsp;&nbsp;[docs/engine/workspaces -- Version 3, and why version 2 stays](https://x64base.com/docs/engine/workspaces/#version-3-and-why-version-2-stays) |  |  |  |  |
 | &nbsp;&nbsp;[docs/engine/workspaces -- The catalog](https://x64base.com/docs/engine/workspaces/#the-catalog) |  |  |  |  |
