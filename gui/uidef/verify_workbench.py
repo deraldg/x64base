@@ -102,6 +102,16 @@ def main():
                      'display=1\n', 'rules=1\n'):
             if want not in report:
                 raise RuntimeError('Metadata page smoke: expected ' + want.strip())
+        # M3b: Show = House catalogs keeps the catalog family and adds the
+        # identity row (V-g), which selects nothing.
+        cat_path = Path(temp) / 'metadata-catalogs.txt'
+        subprocess.run([str(workbench), '--data-root', meta_root, '--metadata-smoke', str(cat_path),
+                        '--metadata-show', 'catalogs'], check=True, timeout=35, startupinfo=startup)
+        cat_report = cat_path.read_text()
+        for want in ('metadata_ok=1\n', 'show=House catalogs\n', 'families_listed=1\n', 'families=2\n', 'tables=1\n'):
+            if want not in cat_report:
+                raise RuntimeError('Metadata page smoke (house catalogs): expected ' + want.strip())
+        print('house catalogs show: PASS', flush=True)
         if args.capture:
             for tab in ('fields', 'indexes', 'relations', 'provenance'):
                 shutil.copyfile(report_path.with_name('metadata-' + tab + '.png'),

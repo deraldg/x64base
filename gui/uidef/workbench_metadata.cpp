@@ -167,7 +167,11 @@ MetadataModel inspect_metadata(const fs::path& folder) {
         if (value_of(r, "OBJTYPE") != "SCHEMA_FAMILY") continue;
         const auto id = value_of(r, "OBJID");
         MetaFamily f{id, value_of(r, "NAME"), a(id, "category"), value_of(r, "OWNER"),
-                     a(id, "lives"), a(id, "licence"), {}, {}};
+                     a(id, "lives"), a(id, "licence"), {}, {}, {}};
+        try {
+            const auto mf = nlohmann::json::parse(a(id, "measured_from"));
+            if (mf.contains("register_groups")) f.register_groups = json_text(mf.at("register_groups"));
+        } catch (...) {}
         const auto shown = a(id, "family_name");
         if (!shown.empty() && shown != f.name) f.name = f.name + "  (" + shown + ")";
         fam_ix[id] = m.families.size();
@@ -187,6 +191,7 @@ MetadataModel inspect_metadata(const fs::path& folder) {
         }
         t.kind = a(id, "kind"); t.rows = a(id, "rows"); t.flavor = a(id, "flavor");
         t.primary_key = a(id, "primary_key"); t.where = a(id, "where"); t.rules_source = a(id, "rules_source");
+        t.lane = a(id, "lane"); t.seed = a(id, "seed"); t.schema_doc = a(id, "schema_doc"); t.about = a(id, "about");
         t.evidence = evidence[id];
         tab_ix[id] = m.tables.size();
         m.tables.push_back(std::move(t));
@@ -206,7 +211,7 @@ MetadataModel inspect_metadata(const fs::path& folder) {
     for (const auto& r : objects)
         if (value_of(r, "OBJTYPE") == "CATALOG_TABLE" && !tab_ix.count(value_of(r, "OBJID")))
             loose.push_back(table_for(value_of(r, "OBJID"), loose_family));
-    if (!loose.empty()) m.families.push_back({"", "(no family)", "", "", "", "", loose, {}});
+    if (!loose.empty()) m.families.push_back({"", "(no family)", "", "", "", "", {}, loose, {}});
 
     for (const auto& r : edges) {
         const auto type = value_of(r, "EDGETYPE");
@@ -248,11 +253,13 @@ bool contains(const std::string& hay, const std::string& needle) {
 }
 }
 
-std::vector<std::size_t> metadata_family_matches(const MetadataModel& m, const std::string& text) {
+std::vector<std::size_t> metadata_family_matches(const MetadataModel& m, const std::string& text,
+                                                 const std::string& kind) {
     const auto needle = lower(dottalk::datadict::trim_copy(text));
     std::vector<std::size_t> out;
     for (std::size_t i = 0; i < m.families.size(); ++i) {
         const auto& f = m.families[i];
+        if (!kind.empty() && lower(f.kind) != lower(kind)) continue;
         bool hit = contains(f.name, needle);
         for (std::size_t k = 0; !hit && k < f.tables.size(); ++k) hit = contains(m.tables[f.tables[k]].name, needle);
         if (hit) out.push_back(i);

@@ -49,10 +49,10 @@ void build_snapshot(const fs::path& dir) {
            {"CATALOG_OWNER_NAME", 40}, {"CATALOG_STATUS_CODE", 12}, {"CATALOG_PROFILE_CODE", 12},
            {"SOURCE_ARTIFACT_ID", 24}},
           {{"FAM_A", "SCHEMA_FAMILY", "schema.alpha", "schema", "HARVESTED", "HARVEST", "RUN1"},
-           {"FAM_B", "SCHEMA_FAMILY", "schema.beta", "schema", "HARVESTED", "HARVEST", "RUN1"},
+           {"FAM_B", "SCHEMA_FAMILY", "catalog.beta", "catalog", "HARVESTED", "HARVEST", "RUN1"},
            {"TAB_A1", "CATALOG_TABLE", "STUDENTS", "schema.alpha", "HARVESTED", "ENGINE", "RUN1"},
            {"TAB_A2", "CATALOG_TABLE", "ENROLL", "schema.alpha", "HARVESTED", "ENGINE", "RUN1"},
-           {"TAB_B1", "CATALOG_TABLE", "STUDENTS", "schema.beta", "HARVESTED", "HEADER", "RUN1"},
+           {"TAB_B1", "CATALOG_TABLE", "STUDENTS", "catalog.beta", "HARVESTED", "HEADER", "RUN1"},
            {"FLD_A1_2", "CATALOG_FIELD", "NAME", "STUDENTS", "HARVESTED", "ENGINE", "RUN1"},
            {"FLD_A1_1", "CATALOG_FIELD", "SID", "STUDENTS", "HARVESTED", "ENGINE", "RUN1"},
            {"FLD_B1_1", "CATALOG_FIELD", "ID", "STUDENTS", "HARVESTED", "HEADER", "RUN1"},
@@ -75,7 +75,12 @@ void build_snapshot(const fs::path& dir) {
            {"AT17", "FLD_A1_1", "rule", "POSITIVE_ID", "EV1"}, {"AT18", "FLD_A1_1", "rule_unique", "F", "EV1"},
            {"AT19", "FLD_A1_1", "rule_definition", R"({"defined_in":"schemas","min":"1","required":true})", "EV1"},
            {"AT20", "FLD_A1_1", "rule_overrides", R"({"max":"999"})", "EV1"},
-           {"AT21", "TAB_A1", "rules_source", "schemas (SYSRULE/SYSRULEBIND)", "EV1"}});
+           {"AT21", "TAB_A1", "rules_source", "schemas (SYSRULE/SYSRULEBIND)", "EV1"},
+           // M3b house catalogs: a catalog family's register groups and a table's register line.
+           {"AT22", "FAM_B", "measured_from", R"({"register_groups": ["metadata", "sys"]})", "EV1"},
+           {"AT23", "TAB_B1", "lane", "metacollect", "EV1"},
+           {"AT24", "TAB_B1", "seed", "scripts/SEED_v1.dts", "EV1"},
+           {"AT25", "TAB_B1", "about", "engine command metadata", "EV1"}});
     table(dir, "DATA_DICTIONARY_RELATION_EDGES",
           {{"RELATION_EDGE_ID", 24}, {"RELATION_FROM_OBJECT_ID", 24}, {"RELATION_TO_OBJECT_ID", 24},
            {"RELATION_EDGE_TYPE", 20}, {"EVIDENCE_RECORD_ID", 24}},
@@ -124,7 +129,7 @@ int main(int argc, char** argv) {
         require(m.families[0].tables.size() == 2 && m.families[1].tables.size() == 1, "tables follow HAS_TABLE edges");
 
         const auto& a1 = by(m, "schema.alpha", "STUDENTS");
-        const auto& b1 = by(m, "schema.beta", "STUDENTS");
+        const auto& b1 = by(m, "catalog.beta", "STUDENTS");
         require(a1.fields.size() == 2 && b1.fields.size() == 1, "same-named tables in two families stay apart");
         require(a1.fields[0].name == "SID" && a1.fields[0].type == "N" && a1.fields[0].width == "6",
                 "fields in ordinal order with type and width");
@@ -150,6 +155,16 @@ int main(int argc, char** argv) {
         require(metadata_family_matches(m, "enr").size() == 1, "search by table name keeps its family");
         require(metadata_table_matches(m, 0, "enr").size() == 1, "and only the matching table");
         require(metadata_table_matches(m, 0, "ALPHA").size() == 2, "a family-name match keeps all its tables");
+        // M3b: Show = schemas / house catalogs.
+        require(m.families[0].kind == "schema" && m.families[1].kind == "catalog", "family kind from the harvest");
+        const auto cats = metadata_family_matches(m, "", "catalog");
+        const auto schs = metadata_family_matches(m, "", "schema");
+        require(cats.size() == 1 && cats[0] == 1 && schs.size() == 1 && schs[0] == 0, "show filter by kind");
+        require(metadata_family_matches(m, "enr", "catalog").empty(), "search and show filter combine");
+        require(m.families[1].register_groups == "metadata,sys", "register groups: got " + m.families[1].register_groups);
+        require(b1.lane == "metacollect" && b1.seed == "scripts/SEED_v1.dts" && b1.about == "engine command metadata" &&
+                    b1.schema_doc.empty() && a1.lane.empty(),
+                "register line on a catalog table only");
 
         const auto none = inspect_metadata(data / "datadict" / "harvest" / "2026-12-19-empty");
         require(!none.ok() && none.error.find("No Data Dictionary tables") == 0, "refuses a folder with no dictionary");
@@ -162,7 +177,7 @@ int main(int argc, char** argv) {
         if (keep) std::cout << "metadata_root=" << data.string() << "\n"; else fs::remove_all(root);
         std::cout << "PASS workbench metadata model: 2 snapshots listed newest first; families, tables, fields, "
                      "tags and relations follow the graph edges; same-named tables stay apart; search; "
-                     "refusal; read-only (" << before.size() << " files unchanged)\n";
+                     "show by kind and register lines; refusal; read-only (" << before.size() << " files unchanged)\n";
         return 0;
     } catch (const std::exception& e) {
         std::cerr << "FAIL workbench metadata model: " << e.what() << "\n";

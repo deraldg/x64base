@@ -149,6 +149,25 @@ class GraphRows(unittest.TestCase):
         idf = D.hid("OBJ_", "schema.demo", "PARENT", "FIELD", "ID")
         self.assertFalse(any(o == idf and k.startswith(("display_", "rule")) for o, k in at))
 
+    def test_a_house_catalog_keeps_its_register_line(self):
+        cat = {"families": [{"id": "catalog.demo", "kind": "catalog", "category": "system", "name": "Demo",
+                             "measured_from": {"register_groups": ["metadata"]},
+                             "tables": [{"name": "SYSCMD", "rows": 1, "fields": [["CMD", "C", 20, 0]],
+                                         "lane": "metacollect", "seed": "scripts/SEED.dts",
+                                         "schema_doc": "docs/" + "d" * 300 + ".md", "about": "commands"}]}]}
+        g = D.build_graph(cat, D.layouts_from(LIVE), "HARVEST_X", 0)
+        fam = next(r for r in g.rows["DATA_DICTIONARY_OBJECTS"] if r["CATALOG_OBJECT_TYPE"] == "SCHEMA_FAMILY")
+        self.assertEqual(fam["CATALOG_OWNER_NAME"], "catalog")
+        at = {(r["CATALOG_OBJECT_ID"], r["CATALOG_ATTRIBUTE_NAME"]): r
+              for r in g.rows["DATA_DICTIONARY_OBJECT_ATTRIBUTES"]}
+        tbl = D.hid("OBJ_", "catalog.demo", "SYSCMD")
+        self.assertEqual(at[(tbl, "lane")]["CATALOG_ATTRIBUTE_VALUE"], "metacollect")
+        self.assertEqual(at[(tbl, "seed")]["CATALOG_ATTRIBUTE_VALUE"], "scripts/SEED.dts")
+        self.assertEqual(at[(tbl, "about")]["CATALOG_ATTRIBUTE_VALUE"], "commands")
+        # A long document path goes whole into the memo, not cut.
+        self.assertEqual(at[(tbl, "schema_doc")]["CATALOG_ATTRIBUTE_DETAIL"], "docs/" + "d" * 300 + ".md")
+        self.assertEqual(g.cut, 0)
+
     def test_one_run_one_gate_one_evidence_per_family(self):
         self.assertEqual(len(self.g.rows["DATA_DICTIONARY_RUNS"]), 1)
         self.assertEqual(self.g.rows["DATA_DICTIONARY_GATE_RECORDS"][0]["GATE_STATUS_CODE"], "PASS")
