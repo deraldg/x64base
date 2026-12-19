@@ -382,6 +382,7 @@ private:
     Begun begun_;
     Begun doomed_;                               // the row row_delete_begin named
     std::string stage(const std::string& sql);   // opens the transaction on the first staged change
+    static std::string busy(const xwp::client::Result& r);   // 40001 "lock exists" in words
     // Why an UPDATE/DELETE ... WHERE key AND check touched nothing: gone, or changed.
     std::string why_untouched(const Begun& b, const std::string& verb);
 };
@@ -468,13 +469,35 @@ std::string ServerProvider::stage(const std::string& sql) {
     const auto r = client_.query(sql);
     for (const auto& n : r.notices) say(n.state + " " + n.message);
     if (r.ok() && r.affected > 0) { staged_ += 1; return {}; }
+    // A refused statement can end the whole server transaction (40001 "lock
+    // exists; the transaction was rolled back": another app holds the table
+    // while its own edits are staged). READY then says no transaction is open,
+    // so the earlier staged changes are gone too: say so and stop counting
+    // them, or Commit edits would report changes the server never wrote
+    // (measured by uidef_two_client_test S2c, metadata viewer M5c).
+    if (!r.ok() && r.transport.empty() && staged_ > 0 && !r.in_transaction) {
+        const int lost = staged_;
+        staged_ = 0;
+        const auto on = client_.txn(xwp::Txn::AutocommitOn);
+        if (!on.ok()) say("autocommit on: " + on.message());
+        return busy(r) + " The server rolled back this connection's transaction, so the " + std::to_string(lost) +
+               " change(s) staged before it were not written either. Refresh the grids and make them again.";
+    }
     // Nothing staged: with nothing else staged either, leave manual mode, so the
     // connection is as it was (an Add row must not land in an open transaction).
     if (staged_ == 0) {
         const auto on = client_.txn(xwp::Txn::AutocommitOn);
         if (!on.ok()) say("autocommit on: " + on.message());
     }
-    return r.ok() ? std::string("0") : r.message();
+    return r.ok() ? std::string("0") : busy(r);
+}
+
+// A lock refusal in words a person can act on, with the server's own text after it.
+std::string ServerProvider::busy(const xwp::client::Result& r) {
+    const std::string m = r.message();
+    if (m.find("lock exists") == std::string::npos) return m;
+    return "Another user is changing this table and has not committed yet, so it is locked until they commit or "
+           "roll back. Nothing staged; try again after that. (" + m + ")";
 }
 
 std::string ServerProvider::why_untouched(const Begun& b, const std::string& verb) {
@@ -777,4 +800,5 @@ Provider& server_provider() {
     static ServerProvider p;
     return p;
 }
+std::unique_ptr<Provider> make_server_provider() { return std::make_unique<ServerProvider>(); }
 }  // namespace uidef::data

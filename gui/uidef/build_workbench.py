@@ -49,7 +49,7 @@ def main():
     subprocess.run(configure, check=True)
     subprocess.run(['cmake', '--build', str(args.build_dir), '--config', 'Release', '--target',
                     'arctictalk_workbench', 'uidef_catalog_test', 'uidef_session_test', 'uidef_paths_test', 'uidef_images_test', 'uidef_table_test', 'uidef_save_test', 'uidef_memo_image_test', 'uidef_store_image_test',
-                    'uidef_metadata_test', 'uidef_metadata_server_test', 'x64base_sqld', 'uidef_describe_test', 'uidef_provider_test', 'uidef_grid_test', 'uidef_data_local_test', '--parallel', '4'], check=True)
+                    'uidef_metadata_test', 'uidef_metadata_server_test', 'uidef_two_client_test', 'x64base_sqld', 'uidef_describe_test', 'uidef_provider_test', 'uidef_grid_test', 'uidef_data_local_test', '--parallel', '4'], check=True)
     subprocess.run(['ctest', '--test-dir', str(args.build_dir), '-C', 'Release', '--output-on-failure'], check=True)
     binary = args.build_dir / ('Release/' + args.output_name + '.exe' if os.name == 'nt' else args.output_name)
     print('Workbench:', binary)
