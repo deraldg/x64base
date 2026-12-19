@@ -323,9 +323,11 @@ nothing.
   your school's admin.
 - **Snapshots.** A table shows the LMS at `PULLED_AT`. Run PULL again for
   fresh data.
-- **Not yet proven on Windows.** The proofs on this page ran on Linux with
-  libcurl. The Windows build uses WinHTTP, DPAPI and a Winsock listener for
-  `LOGIN`, and still needs its own run.
+- **Proven on Windows for CANVAS (2026-12-19).** The page's proofs ran on
+  Linux with libcurl. On Windows (WinHTTP, DPAPI, the Winsock listener for
+  `LOGIN`), the CANVAS checks passed too, against the fake server:
+  `REGRESSION RUN CANVASRO` and the browser sign-in test. MOODLE has not had
+  its own Windows run yet.
 
 ## Credits
 

@@ -66,5 +66,5 @@ Proof scripts and their console captures are in [proofs/](proofs/README.md).
 | HELP/CMDHELP guide | M1 | HELP gaps fixed in c53e59e04; guide page owed |
 | ERSATZ | M0 | not started |
 | Reading tables from Python (pydottalk) | M4 | read path only; owed: a write workflow, after the trust contract's shipping ruling |
-| Reading your courses from Moodle and Canvas | M4 | proven on Linux with fake data; in the manual build (manifest part user-lms-connectors, 2026-12-18); owed: a Windows (WinHTTP, DPAPI) run |
+| Reading your courses from Moodle and Canvas | M4 | proven on Linux with fake data; CANVAS also on Windows (WinHTTP, DPAPI, 2026-12-19); in the manual build (manifest part user-lms-connectors, 2026-12-18); owed: a MOODLE Windows run |
 | BBS (boards and posts) | M4 | owner run landed 2026-12-07; REPLY not proven; remove OI-052/OI-055 notes when fixed; teach CLOSE after OI-056 |
