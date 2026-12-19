@@ -265,9 +265,7 @@ public:
             }, native_id);
         }
         meta_source_ = control<wxComboBox>(frame, "META_SRCBOX");
-        meta_source_->SetWindowStyleFlag(meta_source_->GetWindowStyleFlag() | wxCB_READONLY);
         meta_show_ = control<wxComboBox>(frame, "META_SHWBOX");
-        meta_show_->SetWindowStyleFlag(meta_show_->GetWindowStyleFlag() | wxCB_READONLY);
         for (const char* s : {"Schemas and house catalogs", "Schemas", "House catalogs"}) meta_show_->Append(s);
         meta_show_->SetSelection(0);
         meta_find_ = control<wxTextCtrl>(frame, "META_FNDBOX");

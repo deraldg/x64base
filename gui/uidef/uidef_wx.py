@@ -17,7 +17,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 # working copy in this directory. `_vfp` loads the TRACKED tools/vfp reader by
 # absolute path, so a clean clone works and the ignored copy cannot shadow it.
 from _vfp import Dbf
-from uidef import doc_source, doc_alias_tables
+from uidef import doc_source, doc_alias_tables, combo_style
 
 KINDS_RENDERED = frozenset((
     'form', 'label', 'text', 'button', 'check', 'radio', 'list', 'combo',
@@ -792,6 +792,9 @@ def generate(path, title=None, dispatch=False, stream=False, edit=False):
             # The native child ID must be correct at creation, not just the wx
             # object's later ID: OS dialog keyboard routing uses the native ID.
             ctor = ctor.replace('wxID_ANY', 'wxID_OK' if result == 'accept' else 'wxID_CANCEL')
+        if kind == 'combo' and combo_style(pr, oid) == 2:
+            # Style 2 = dropdown list, made so at construction (uidef.combo_style).
+            ctor = 'new wxComboBox(%s, wxID_ANY, wxEmptyString, %s, %s, 0, nullptr, wxCB_READONLY)'
         if kind in ('label', 'button', 'check', 'radio'):
             body.append('%sauto* %s = %s;' % (ind, v, ctor % (parent_var, cstr(cap), pos, size)))
         else:
