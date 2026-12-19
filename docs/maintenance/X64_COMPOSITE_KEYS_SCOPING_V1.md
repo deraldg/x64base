@@ -1,0 +1,228 @@
+# Multi-field (composite) keys for x64 -- plan for evaluation V1
+
+Status: **review-needed**. Plan only: no code, no data change. Owner `member.derald`;
+author Claude (project thread "Scope multi-field keys for x64"), 2026-12-19 PT.
+Measured on `development` 9b38989 (cloud clone). Dev queue item DQ-0149.
+Parent lanes: AIF-156 (primary key policy), AIF-184 (field rules per database).
+
+## 0. In plain words
+
+**What "it" means here.** x64 can say "this ONE field is the key". It cannot say "these
+fields TOGETHER name one row" -- PO_Lines (PO_ID + Line_Number), or Chinook's PlaylistTrack
+(PlaylistId + TrackId), which has no other key at all.
+
+**The approach.** Separate two ideas the engine has fused into one:
+
+1. a **key** -- one or more fields whose combined value names exactly one row, checked on
+   every write (SQL's PRIMARY KEY and UNIQUE);
+2. a **number generator** -- the engine mints the next number on APPEND (SQL's IDENTITY,
+   VFP's AUTOINC).
+
+Today `SET UNIQUE FIELD <f> PRIMARY` is both at once, and that is why a composite key has
+nowhere to go: you cannot mint "the next PO_ID + Line_Number". Once they are split, a key is
+a list of fields, the check is a probe of a unique index whose key is the existing per-field
+index keys laid end to end, and ODBC, XWP, the DDL and the harvest report the list in order.
+
+**Key assumptions.**
+
+- Every existing table behaves exactly as today: a single-field PRIMARY keeps minting, keeps
+  refusing edits, keeps its file bytes. Nothing is rewritten on open.
+- x64 flavor only. VFP and classic tables refuse a key they cannot carry, as PRIMARY does now.
+- The gold standard is the SQL standard as SQLite and PostgreSQL implement it. Borrowed
+  ideas are credited (section 9).
+- Engine core (`src/xbase`, the write funnel, record semantics) and the CDX/CNX/LMDB
+  container builders and maintainers change only after Derald's OK per phase.
+
+## 1. The cases this must cover
+
+| Table | Key | Fields (x64 copy) | Kind in SQLite | Rows | NULLs today |
+|---|---|---|---|---|---|
+| Cascade BOM_Headers | Item_ID + Revision | N(20), C(1) | UNIQUE | 5 | none (Revision may be NULL, default 'A') |
+| Cascade PO_Lines | PO_ID + Line_Number | N(20), N(20) | UNIQUE | 12 | none |
+| Cascade Routings | Item_ID + Step_Number | N(20), N(20) | UNIQUE | 12 | none |
+| Cascade SO_Lines | SO_ID + Line_Number | N(20), N(20) | UNIQUE | 12 | none |
+| Cascade Stock_Levels | Item_ID + Warehouse_ID + Bin_Location | N(20), N(20), C(4) | UNIQUE | 27 | none (Bin_Location may be NULL) |
+| Cascade Vendor_Items | Vendor_ID + Item_ID | N(20), N(20) | UNIQUE | 12 | none |
+| Chinook PlaylistTrack | PlaylistId + TrackId | I, I | PRIMARY KEY | 8,715 | never (PK) |
+
+Each Cascade table already has a single-field surrogate PRIMARY (POLine_ID and so on), so
+the six are **alternate keys**. PlaylistTrack is the one table whose **primary** key is
+composite and natural. Later beneficiaries: TPC-C (w_id, d_id, o_id; the README names
+composite tags as the next improvement), TPC-H LINEITEM and PARTSUPP.
+
+## 2. What already exists (prior art)
+
+| Where | What it does today | What it means for this plan |
+|---|---|---|
+| `include/xbase_64.hpp:305` `X64_FIELD_FLAG_PRIMARY` | one field per table, never NULLABLE (AIF-156, R142) | the header slot exists; 14 of its 16 bits are free |
+| `include/xbase_64.hpp:624`, `:692` | readers **fail closed** on unknown field-flag and table-flag bits | a new bit makes an old binary refuse the table instead of misreading it -- the safe way to extend the format |
+| Charter `AI_PRIMARY_KEY_POLICY_CHARTER_V1.md`, addendum 2026-09-06 | PRIMARY = "generated on APPEND + never edited + never reused = unique", so no duplicate search | that is IDENTITY, not a key. A natural or composite key cannot be minted, so it needs a real value check |
+| `src/cli/field_constraints.cpp:315` | a PRIMARY field refuses every user write | keep for PRIMARY parts (K-c) |
+| `SET UNIQUE FIELD <f> ON` -> `SYSRULEBIND.UNIQUE_FLG` (AIF-184 5.3) | **no write path checks it**; only `VALIDATE UNIQUE` finds duplicates afterwards | single-field UNIQUE is not enforced either. This plan fixes both with one check |
+| `src/cli/row_key_plan.cpp` `plan_registered_uniques` | APPEND **mints a number** into any blank UNIQUE field, any type | finding: marking Cascade `Customer_Code` (C) UNIQUE ON would make a later blank APPEND write a number into it (K-h, K-j) |
+| `include/xindex/index_spec.hpp` | `IndexSpec{tag, std::vector<std::string> fields, ascending, unique}` | a field LIST and a unique flag were designed in and never used past one field |
+| `include/cdx/cdx.hpp:51`, `include/cnx/cnx.hpp:43` `TagDirEntry` | reserved `flags`, `expr_hash64`, `for_hash64`, `key_type`, `key_len`, all zero | room for "composite" and "unique" bits and a hash of the field list, without a format bump |
+| AIF-157 step 3; `cmd_index.cpp` | "A CDX TAG IS A FIELD NAME"; on x64, INDEX ON requires TAG = field name | tags are single-field by design; a composite tag needs its own naming rule (K-g) |
+| `include/xindex/lmdb_key.hpp`, `null_key.hpp` | each field type has a fixed-length, order-preserving key, with a NULL class prefix; KEY_FORMAT stamp = 3 | laying part keys end to end keeps sort order, so the codec is reused, not invented |
+| DDL `cmd_ddl.cpp:63-70`; spec DDL_PRIMARY_KEY DPK-T1/T5 | `primary_key` is an array of ONE; a composite key is refused by name | the JSON shape already allows N; only the check changes |
+| Cascade `meta/*.ddl.json` `indexes[]` | the 6 composites are kept as `order: [...]`, `unique: true`, `status: metadata_only` | the declarations are already harvested from SQLite; nothing reads them |
+| DDL `relations[].on[]` | an array of parent/child column pairs | multi-column foreign keys are already expressible |
+| SQLSEL (dev-42) | AND terms intersect single-field tag lists (PR 56); "composite (multi-field) tags" listed as not seeked | a composite tag can serve `a = x AND b = y` later (phase K4) |
+| ODBC driver `bindings/odbc/src/driver.cpp:1467-1640` | SQLPrimaryKeys always says KEY_SEQ 1; SQLStatistics lists only the PRIMARY field; SQLForeignKeys is empty | must list every part with KEY_SEQ 1..n; FK rows are a separate gap |
+| XWP 7.7a (`docs/contracts/X64BASE_XWP_V1.md:370`) | a row is named by its PK value, "at most one field"; a keyless table is read-only | PlaylistTrack is read-only over the server today |
+| R142 | the key declaration travels with the table; one disposition function for COPY/SORT/IMPORT, default REFUSE | composite keys inherit the same way |
+| DDICT DIFF COPY (M4c, PR 547) | reports Cascade copy missing 17 SQLite UNIQUE (11 single, 6 composite) and Chinook missing PKs | the instrument that proves the gap closed |
+| Rushmore scoping (parked 2026-12-15) | assumes single-field tags | composite tags widen it later |
+
+Outside practice:
+
+- **SQL standard**: `PRIMARY KEY (a, b)` and `UNIQUE (a, b)` are table constraints over a
+  column list; PK columns are NOT NULL. In UNIQUE, NULLs are distinct by default; SQL:2023
+  added `UNIQUE NULLS NOT DISTINCT`, which PostgreSQL 15 implements.
+- **SQLite**: composite UNIQUE/PK create `sqlite_autoindex_<table>_N`; NULLs are distinct in
+  UNIQUE. A legacy quirk lets NULL into a non-INTEGER PRIMARY KEY column unless NOT NULL or
+  WITHOUT ROWID -- x64 should not copy that.
+- **Visual FoxPro**: there are no column-list keys. You build an index on an expression such
+  as `STR(po_id,10)+STR(line,5)` and mark it PRIMARY (in a database container) or CANDIDATE.
+  Index keys are limited to 240 bytes (error 112). The expression form is flexible but opaque:
+  a client cannot ask which columns, in which order.
+- **ODBC**: SQLPrimaryKeys returns one row per key column with KEY_SEQ = its position
+  (1..n) and PK_NAME; SQLStatistics returns one row per index column with ORDINAL_POSITION.
+  JDBC `getPrimaryKeys` has the same shape.
+
+## 3. Options
+
+### A. Declare and report only
+
+Composite keys are written into the DDL and the catalog, reported by DESCRIBE, ODBC and the
+harvest, and checked on demand by a `VALIDATE KEY` command. No write is refused.
+
+- Pro: small, touches no core and no container builder.
+- Con: it repeats the defect the charter found: "a key that holds until you quit is
+  worse than no key, because it looks like one" (said of the old process-local map; a key
+  nobody checks has the same flaw). Single-field UNIQUE stays unenforced.
+
+### B. Declared keys, enforced by a unique composite tag (recommended)
+
+PRIMARY KEY and UNIQUE become key constraints over a field list. The generator becomes its
+own property (IDENTITY). Every write path asks one function whether the row's key values
+already exist, by probing a unique tag whose key is the part keys laid end to end.
+
+- Pro: matches the SQL standard, SQLite and every RDBMS a student will meet; ODBC and XWP
+  can report it exactly; the same check finally enforces single-field UNIQUE; reuses the
+  key codec, the write funnel, the catalog and the tag directory's reserved slots.
+- Con: touches engine core (write funnel, header writer) and the container builders, so it
+  needs per-phase OKs; a write now costs one index probe per declared key.
+
+### C. VFP-style expression tags with a CANDIDATE flag
+
+`INDEX ON STR(PO_ID,20)+STR(Line_Number,20) TAG POLINE CANDIDATE`.
+
+- Pro: familiar to VFP users; also gives expression tags (UPPER(), substrings).
+- Con: the expression evaluator must run inside every builder and maintainer; the key is a
+  string, not a field list, so ODBC KEY_SEQ, DDL round trips and foreign-key matching cannot
+  read it; padding and NULL pitfalls. This is the "platinum" path for this goal.
+
+**Recommendation: B.** Expression tags (C) stay a possible later lane for ordering and
+search, not as the way keys are declared (K-k).
+
+## 4. Design sketch for option B
+
+- **Key object**: name, kind (PRIMARY or UNIQUE), field list in order, NULL rule. A table
+  has at most one PRIMARY and any number of UNIQUE keys. A one-field key is just N = 1.
+- **IDENTITY**: a flag on one numeric field: "mint the next number when blank on APPEND".
+  An existing single-field PRIMARY table reads as PRIMARY + IDENTITY, so nothing changes for
+  it. A composite PRIMARY has no IDENTITY; its values come from the writer.
+- **Where it is stored** (K-d): PRIMARY in the x64 header (R142, "ok header it is"): the
+  PRIMARY bit on each part plus a 4-bit key sequence in the free flag bits. UNIQUE keys in
+  the database catalog beside SYSRULEBIND (AIF-184 5.3 already puts UNIQUE there), as
+  SYSKEY (one row per key) + SYSKEYFLD (one row per part, with KEY_SEQ). The old
+  `UNIQUE_FLG` reads as a one-field key.
+- **Physical form** (K-g): a unique tag in the table's structural CDX (and its LMDB env, and
+  CNX), named after the key (for example `UQ_POLINE`). Key bytes = each part's existing key
+  (NULL class prefix + fixed-length value) laid end to end. The tag directory sets a
+  COMPOSITE and a UNIQUE bit in `flags` and stores a hash of the field list in
+  `expr_hash64`. The declaration is the authority; the hash only detects drift, which is
+  refused with a REINDEX hint.
+- **The check** (K-f): one function, `check_keys(area, row image)`, called where a row is
+  committed: APPEND finalization, REPLACE / REPLACE_MULTI / BROWSE / CALCWRITE, SQLSEL
+  INSERT and UPDATE (table_commit_core), the ODBC driver's commit and journal replay.
+  A duplicate is refused with SQLSTATE 23000, naming the key and the values; nothing is
+  written. Bulk verbs (IMPORTSQL, COPY, SORT, DDL SEED) pre-validate the whole set and refuse
+  the whole operation, as the numeric fix did.
+- **NULLs** (K-e): PRIMARY parts may never be NULL. In UNIQUE, NULLs are distinct (SQL
+  default), with an optional per-key NULLS NOT DISTINCT.
+
+## 5. Phases
+
+Each phase is one or a few PRs, gets its own go, and lands with its own spec.
+
+| Phase | What | Touches | Needs OK as |
+|---|---|---|---|
+| K0 | Spec first: KEYS spec with expected-red arms (duplicate via APPEND, REPLACE, SQLSEL INSERT/UPDATE, ODBC, IMPORTSQL, COPY; the UNIQUE minting finding). Test-only. | `tests`, spec registry | plan go |
+| K1 | Declaration and reporting, labelled "declared, not enforced": DDL accepts N-field `primary_key` and `keys[]`; header composite PK + IDENTITY bit; SYSKEY/SYSKEYFLD; DESCRIBE, DESCRIBE DATABASE, DDICT, harvest, DIFF COPY; ODBC SQLPrimaryKeys KEY_SEQ; XWP META kind 3 | header writer/reader (**core**), `cmd_ddl`, rules catalog, `describe_database`, driver catalog calls | core |
+| K2 | Composite unique tag: key concatenation, tag directory bits + hash, BUILDLMDB / REINDEX / REBUILD / maintainers handle N parts; INDEX_CONTRACT rows | CDX/CNX/LMDB builders and maintainers (**curriculum**) | curriculum |
+| K3 | Enforcement: `check_keys()` at the commit points; bulk pre-validate; minting only into IDENTITY fields (K-h) | write funnel, table_commit_core, append, IMPORTSQL/COPY/SORT (**core**) | core |
+| K4 | Clients: XWP 1.4 row identity by all PK parts (PlaylistTrack editable); Cascade app edits by key; ODBC SQLStatistics unique rows; SQLSEL equality seek on a composite tag | `src/sqld`, driver, app, SQLSEL | plan go |
+| K5 | Data: declare the 6 Cascade keys and PlaylistTrack's PK; rebuild sidecars; oracles + row hashes before and after; DIFF COPY shows no key gaps | data bundles, `generate_keys.py`, `gen_build_dts.py` | data go |
+| K6 | Docs: fill dev-24 Primary Keys, manual pages for the new syntax, site primary-keys page (dev review first), credits | docs, site | site review |
+
+Rough size: K0 S, K1 M, K2 L, K3 L, K4 M, K5 S, K6 S.
+
+## 6. What is engine core and what is not
+
+- **Core (OK before change)**: the x64 header field-flag writer and reader
+  (`setFieldPrimaryDurable`, `xbase_64.hpp` validation), the write funnel
+  (`field_constraints`, `gateFieldWrites`, record commit), `row_key_plan` minting,
+  `table_commit_core`.
+- **Curriculum (OK before change)**: CDX/CNX containers and their builders/maintainers
+  (`src/cdx`, `src/cnx`, CDX/CNX/REBUILD/REINDEX/BUILDLMDB, the SORTED path).
+- **Not core**: DDL validation and sidecars, the rules catalog tables, DESCRIBE and the
+  harvest, DDICT, ODBC catalog calls, XWP/sqld, SQLSEL planning, the Cascade app, docs.
+
+## 7. Effect on each surface
+
+- **ODBC**: SQLPrimaryKeys gives one row per part, KEY_SEQ 1..n, PK_NAME; SQLStatistics
+  adds each unique key's rows (NON_UNIQUE 0, ORDINAL_POSITION per part); writes that break a
+  key fail with 23000. SQLForeignKeys could be filled from the DDL relations (separate item).
+- **SQLSEL**: INSERT and UPDATE refuse duplicates; later, `a = x AND b = y` seeks the
+  composite tag instead of intersecting two lists.
+- **XWP / x64base_sqld**: 7.7a changes from "one field" to "all PK parts, in KEY_SEQ order";
+  UPDATE/DELETE name the row with `a = ? AND b = ?`; minor version 1.4.
+- **DDL**: `primary_key` takes N names; `keys[]` (or the existing `indexes[].unique`)
+  becomes physical and enforced; VALIDATE checks parts exist, are not memo/blob, and PK parts
+  are not nullable; EMIT SIDECARS writes them; SEED loads, builds the tag, then verifies.
+- **Metadata harvest**: DESCRIBE DATABASE / snapshot / Workbench Metadata page gain a
+  `keys[]` object per table; DIFF COPY compares key sets with the SQLite original.
+- **COPY / SORT / IMPORT (R142)**: keys inherit; PRESERVE must pass the key check;
+  REGENERATE applies only to IDENTITY fields.
+- **Field rules (AIF-184)**: `UNIQUE_FLG` becomes shorthand for a one-field key.
+
+## 8. Rulings for Derald
+
+| # | Question | Recommendation |
+|---|---|---|
+| K-a | Which option? | B: declared keys enforced by a unique composite tag |
+| K-b | Split the number generator (IDENTITY) from the key? | Yes. Old single-field PRIMARY tables read as PRIMARY + IDENTITY, unchanged |
+| K-c | May PRIMARY parts be edited? | No: keep the 2026-09-06 "never edit a primary key" ruling for every part. UNIQUE parts stay editable, checked |
+| K-d | Where do keys live? | PRIMARY in the x64 header (part bits + 4-bit sequence; old binaries refuse the table); UNIQUE in SYSKEY/SYSKEYFLD beside SYSRULEBIND |
+| K-e | NULLs in UNIQUE keys? | Distinct by default (SQL, SQLite); optional NULLS NOT DISTINCT per key (SQL:2023). PK parts never NULL |
+| K-f | Where is the check, and how does it refuse? | One `check_keys()` at the commit points; 23000 naming key and values; bulk verbs refuse the whole operation |
+| K-g | Physical form and naming? | Unique tag in the structural CDX/LMDB/CNX named after the key; part keys end to end; declaration is the authority, `expr_hash64` detects drift |
+| K-h | Stop minting numbers into blank UNIQUE fields? | Yes, only IDENTITY mints; measure which tables rely on it first |
+| K-i | Limits? | Up to 15 parts; total key at most 511 bytes (the LMDB key limit); longer is refused at declaration |
+| K-j | The pending Cascade sync marks 11 single-field UNIQUE with SET UNIQUE FIELD ON. Wait? | Hold the ON marks (they mint and are not checked); keep them as DDL declarations until K3 |
+| K-k | Expression (VFP-style) tags? | Park as a separate later lane |
+
+## 9. Credits
+
+SQL standard (ISO/IEC 9075) table constraints and SQL:2023 NULLS NOT DISTINCT; PostgreSQL
+(UNIQUE null treatment, version 15); SQLite (autoindexes, NULL handling in UNIQUE);
+Microsoft Visual FoxPro (PRIMARY/CANDIDATE index types, key length limit); Microsoft ODBC
+(SQLPrimaryKeys KEY_SEQ, SQLStatistics); Luis Rocha's Chinook database (MIT) for the
+PlaylistTrack case.
+
+Sources: learn.microsoft.com/sql/odbc/reference/syntax/sqlprimarykeys-function;
+learn.microsoft.com/previous-versions/dzy3hzw9(v=vs.90) (VFP error 112, invalid key length);
+learn.microsoft.com/previous-versions/9x4e2b05(v=vs.90) (VFP INDEX command);
+postgresql.org/about/featurematrix/detail/392/ (UNIQUE NULLS NOT DISTINCT).
