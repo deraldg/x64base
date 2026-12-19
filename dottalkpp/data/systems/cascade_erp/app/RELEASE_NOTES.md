@@ -7,6 +7,9 @@ version; the engine inside it keeps its own ("beta 1.e").
 
 ## Unreleased (version not bumped yet)
 
+- Shared grid code (DQ-0128): filling a grid, the drill-down to child tabs,
+  the status bar and editing now live in one file (gui/uidef/uidef_grid.cpp)
+  that the ArcticTalk Workbench can use too. Nothing changes on screen.
 - Text size (DQ-0112; owner 2026-12-18: "add it to our erp browser too" and
   "one source of truth for all our apps"). View menu: Larger text (Ctrl+=),
   Smaller text (Ctrl+-), Normal text size (Ctrl+0). The choice is saved in the

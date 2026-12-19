@@ -648,13 +648,20 @@ the owner's check.
   - Proofs: `labtalk/proofs/runs/20261218_canvas_c4_oauth_fixture_cloud.txt`,
     `labtalk/proofs/runs/20261218_canvas_c4_oauth_sandbox_cloud.txt`, and the
     manual transcript `docs/manuals/user/proofs/user_lms_connectors_oauth_v1.console.txt`.
-  - **UNMEASURED until Grimwood:** the Windows build (Winsock listener,
-    `SO_EXCLUSIVEADDRUSE`, DPAPI for the two new files, `ShellExecuteW`
-    browser launch), and the public-key (PKCE only) path against a real
-    Canvas: the 2019 image predates PKCE, so it waits for `canvas_current.sh
-    devkey public` in WSL.
-- **Next:** the owner's Grimwood runs (CANVASRO on Windows, `canvas_current.sh`
-  in WSL, then C4 on Windows); C5 (writes) stays a separate scoping pass.
+  - **Windows, measured on Grimwood 2026-12-19 PT** (MSVC Release, development
+    01d4c7da7, `Check-CanvasC4-Windows.ps1`): build PASS; fixture unit tests
+    PASS; `canvas_oauth_e2e` 19 of 19 (Winsock listener, DPAPI sign-in and
+    secret files); CANVASRO on WinHTTP PASS 11 of 11 markers. Proof:
+    `labtalk/proofs/runs/20261219_canvas_c4_windows.txt`. The script's first
+    attempt stopped in the build on another lane's bad DPI manifest
+    (`gui/uidef/house_dpi_aware.manifest`, LNK1327 in arctictalk_workbench);
+    PR 506 fixed it and the second attempt passed.
+  - **Still UNMEASURED:** the `ShellExecuteW` browser launch (the e2e uses
+    NOBROWSER; an interactive `CANVAS LOGIN` shows it), and the public-key
+    (PKCE only) path against a real Canvas: the 2019 image predates PKCE, so it
+    waits for `canvas_current.sh devkey public` in WSL.
+- **Next:** the Grimwood WSL run of `canvas_current.sh` (then `devkey public`
+  for the PKCE-only path); C5 (writes) stays a separate scoping pass.
 
 ## 18. OAuth2 sign-in (C4, as built)
 

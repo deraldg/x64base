@@ -1,0 +1,644 @@
+// @dottalk.file v1
+// subsystem: gui
+// layer: source
+// owns: the shared data-grid runtime for wx house apps (fill, drill, status, edit)
+// project: project.x64base.gui
+// lane: AIF-120
+// owner: member.derald
+// status: experimental
+
+// gui/uidef/uidef_grid.cpp -- see uidef_grid.hpp. Lifted from the text that
+// uidef_wx.py emitted into every generated .cpp (DQ-0128); the behaviour and
+// the reasons for it are unchanged, and the comments that carried those
+// reasons came along.
+#include "uidef_grid.hpp"
+
+#include <wx/wx.h>
+#include <wx/bookctrl.h>
+#include <wx/choicdlg.h>
+#include <wx/dialog.h>
+#include <wx/listctrl.h>
+#include <wx/msgdlg.h>
+#include <wx/sizer.h>
+#include <wx/stattext.h>
+#include <wx/textctrl.h>
+#include <wx/textdlg.h>
+
+#include <algorithm>
+#include <cctype>
+#include <cstdint>
+#include <functional>
+#include <map>
+#include <set>
+#include <stdexcept>
+#include <utility>
+#include <vector>
+
+#include "cli/field_display.hpp"
+#include "cli/field_fit.hpp"
+#include "cli/picture.hpp"
+
+namespace uidef::grid {
+namespace {
+
+Host g_host;
+
+// Which provider each grid reads through (set by fill, bind and edit_wire).
+std::map<wxListCtrl*, Provider*> g_data;
+// Which engine column each grid column shows (from the first row).
+std::map<wxListCtrl*, std::vector<dottalk::TupleColumn>> g_grid_cols;
+
+// Start-up (owner 2026-12-17: "about a 20 second start time on the app";
+// Grimwood: 165 SELECTs + 156 META in 17 s, every grid of every tab read
+// before the window showed). A grid is read when it is ON SCREEN: one that is
+// not (window not shown yet, a tab not current) is remembered with its cursor
+// and read when a tab change shows it. The cursor keeps its filter, so a
+// drill-down aimed at a hidden child is read with the latest parent row when
+// the child appears.
+struct Pending { Cursor* stream; std::size_t rows; };
+std::map<wxListCtrl*, Pending> g_pending;
+std::set<wxListCtrl*> g_self_refill;            // edit grids re-read themselves
+std::function<void(wxListCtrl*)> g_on_filled;   // drill-down: pick row 1
+std::function<void()> g_after_fill;             // status bar: the grid on screen
+std::function<wxListCtrl*(wxListCtrl*)> g_drill_parent;   // a child's master, or null
+
+// Contract 4b(c): the statusbar renders ONE stream's status_line(). With
+// several bound grids the one source is the grid the user is on -- the
+// visible page's grid, or the grid last clicked -- as an Access or VFP status
+// bar follows the active control (owner go, 2026-12-16). A row click moves
+// that table's record pointer to the row; nothing is written.
+struct Bound {
+    wxListCtrl* grid;
+    Cursor* stream;
+    int slot;
+};
+std::vector<Bound> g_bound;
+
+// One SOURCE relation shown as master and detail on one page: the child grid
+// is refilled with the rows whose ON field equals the clicked parent row's (a
+// FOR filter on the child's own stream).
+struct Drill {
+    wxListCtrl* parent;
+    wxListCtrl* child;
+    Cursor* parent_stream;
+    Cursor* child_stream;
+    std::string on;
+    int rows;
+};
+std::vector<Drill> g_drill;
+
+// Editing (owner go 2026-12-16). No second write path: a cell edit is staged
+// through the data seam (in-process: the Workbench's stage_field_edit, field
+// rules, width, gates, "changed while open", TABLE buffer), and Commit / Roll
+// back are the engine's own COMMIT / ROLLBACK on that table. The grid shows
+// staged values because the tuple builder overlays the TABLE buffer.
+struct Edit {
+    wxListCtrl* grid;
+    Cursor* stream;
+    int slot;
+    int rows;
+    Provider* data;
+    int col = -1;
+    int guess = -1;
+};
+std::vector<std::unique_ptr<Edit>> g_edits;
+
+// Cursors handed over by bind(); the grid owns them.
+struct Owned {
+    std::unique_ptr<Cursor> cursor;
+    std::size_t rows = 20;
+};
+std::map<wxListCtrl*, Owned> g_owned;
+
+Provider* data_of(wxListCtrl* g) {
+    const auto it = g_data.find(g);
+    return it == g_data.end() ? nullptr : it->second;
+}
+
+const Bound* bound_of(wxListCtrl* g) {
+    for (const auto& b : g_bound) if (b.grid == g) return &b;
+    return nullptr;
+}
+
+// AIF-201 D5a (2026-12-16). A grid shows a table the way the table describes
+// itself: DESCRIBE's caption heads the column, the stored format (a TRANSFORM
+// picture) shapes the cell, the align hint aligns it, FIT's width sizes it,
+// and a hidden field gets a zero-width column. A table with nothing stored
+// shows its field names and raw values, as before. One description per work
+// area, read once per fill.
+const cli::fielddisp::FieldDescription*
+describe_col(Provider& data, std::map<int, std::vector<cli::fielddisp::FieldDescription>>& cache,
+             const dottalk::TupleColumn& c) {
+    if (c.area_slot < 0 || c.field.empty()) return nullptr;
+    auto it = cache.find(c.area_slot);
+    if (it == cache.end())
+        it = cache.emplace(c.area_slot, data.describe(c.area_slot)).first;
+    auto up = [](std::string v) {
+        for (char& ch : v) ch = static_cast<char>(std::toupper(static_cast<unsigned char>(ch)));
+        return v;
+    };
+    const std::string want = up(c.field);
+    for (const auto& d : it->second) if (up(d.name) == want) return &d;
+    return nullptr;
+}
+
+void dress(wxWindow* w) {
+    if (g_host.dress) g_host.dress(w);
+}
+
+void status_from(wxFrame* f, const Bound& b, bool go_selected) {
+    if (b.slot < 0) return;
+    std::uint64_t rn = 0;
+    if (go_selected) {
+        const long sel = b.grid->GetNextItem(-1, wxLIST_NEXT_ALL, wxLIST_STATE_SELECTED);
+        if (sel >= 0) rn = static_cast<std::uint64_t>(b.grid->GetItemData(sel));
+    }
+    f->SetStatusText(wxString::FromUTF8(b.stream->status(rn).c_str()));
+}
+
+void drill(const Drill& d) {
+    std::string val;
+    char type = 'C';
+    if (!d.parent_stream->field_text(d.on, val, type)) return;
+    Provider* data = data_of(d.child);
+    if (!data) return;
+    const bool num = type == 'N' || type == 'F' || type == 'I' || type == 'B' || type == 'Y';
+    const std::string expr = d.on + " = " + (num ? (val.empty() ? std::string("0") : val)
+                                                 : "\"" + val + "\"");
+    // The child's own cursor reads (R70.5: its area drives and is the
+    // relation anchor), then the parent is the current table again.
+    d.child_stream->set_filter(expr);
+    fill(d.child, *d.child_stream, static_cast<std::size_t>(d.rows), *data);
+    d.parent_stream->focus();
+    // A child that is itself a parent on this page passes the drill on.
+    for (const auto& n : g_drill)
+        if (n.parent == d.child && d.child->GetItemCount() > 0) {
+            d.child->SetItemState(0, wxLIST_STATE_SELECTED, wxLIST_STATE_SELECTED);
+            break;
+        }
+}
+
+void edit_refill(Edit& e, long keep_row) {
+    fill(e.grid, *e.stream, static_cast<std::size_t>(e.rows), *e.data);
+    if (keep_row >= 0 && keep_row < e.grid->GetItemCount()) {
+        e.grid->SetItemState(keep_row, wxLIST_STATE_SELECTED, wxLIST_STATE_SELECTED);
+        e.grid->EnsureVisible(keep_row);
+    }
+}
+
+void edit_say(wxWindow* w, const std::string& text) {
+    wxMessageBox(wxString::FromUTF8(text.c_str()), wxString::FromUTF8(g_host.title.c_str()),
+                 wxOK | wxICON_INFORMATION, w);
+}
+
+void edit_cell(Edit& e, long row) {
+    if (row < 0) return;
+    auto it = g_grid_cols.find(e.grid);
+    if (it == g_grid_cols.end() || it->second.empty()) return;
+    if (e.col < 0 || e.col >= static_cast<int>(it->second.size())) {
+        // No column from the pointer (keyboard, or a platform whose list
+        // control cannot hit-test a column): ask which field.
+        wxArrayString names;
+        for (int c = 0; c < e.grid->GetColumnCount(); ++c) {
+            wxListItem li; li.SetMask(wxLIST_MASK_TEXT);
+            e.grid->GetColumn(c, li);
+            names.Add(li.GetText());
+        }
+        wxSingleChoiceDialog pick(e.grid, "Which field?", "Edit value", names);
+        if (e.guess >= 0 && e.guess < static_cast<int>(names.size())) pick.SetSelection(e.guess);
+        if (pick.ShowModal() != wxID_OK) return;
+        e.col = pick.GetSelection();
+    }
+    const auto& tc = it->second[static_cast<std::size_t>(e.col)];
+    if (tc.area_slot != e.slot) { edit_say(e.grid, "Only this table's own fields can be edited here."); return; }
+    const auto rn = static_cast<std::uint64_t>(e.grid->GetItemData(row));
+    if (!rn) return;
+    auto& data = *e.data;
+    const auto fv = data.edit_begin(e.slot, rn, tc.field);
+    if (!fv.error.empty()) { edit_say(e.grid, fv.error); return; }
+    if (!fv.editable) { edit_say(e.grid, fv.reason); return; }
+    wxTextEntryDialog dlg(e.grid, "New value. It is staged: Commit edits writes it, Roll back drops it.",
+                          wxString::FromUTF8(fv.title.c_str()), wxString::FromUTF8(fv.text.c_str()));
+    dress(&dlg);
+    if (dlg.ShowModal() != wxID_OK) return;
+    const std::string err = data.edit_stage(e.slot, fv, std::string(dlg.GetValue().utf8_str()));
+    // A refused edit (someone changed the value first, a rule, the width)
+    // re-reads the grid too, so the value now stored is what shows.
+    if (!err.empty()) { edit_say(e.grid, err); edit_refill(e, row); return; }
+    edit_refill(e, row);
+}
+
+void edit_finish(Edit& e, bool commit) {
+    const std::string said = e.data->edit_finish(e.slot, commit);
+    const long keep = e.grid->GetNextItem(-1, wxLIST_NEXT_ALL, wxLIST_STATE_SELECTED);
+    edit_refill(e, keep);
+    edit_say(e.grid, said);
+}
+
+// DQ-0047: delete the selected row (staged) after a confirmation.
+void row_delete(Edit& e) {
+    const long row = e.grid->GetNextItem(-1, wxLIST_NEXT_ALL, wxLIST_STATE_SELECTED);
+    if (row < 0) { edit_say(e.grid, "Select the row to delete first."); return; }
+    const auto rn = static_cast<std::uint64_t>(e.grid->GetItemData(row));
+    if (!rn) return;
+    auto& data = *e.data;
+    const auto r = data.row_delete_begin(e.slot, rn);
+    if (!r.error.empty()) { edit_say(e.grid, r.error); return; }
+    if (!r.editable) { edit_say(e.grid, r.reason); return; }
+    const std::string ask = "Delete " + r.text + "?\n\nIt is staged: Commit edits removes the row, Roll back keeps it.";
+    wxMessageDialog sure(e.grid, wxString::FromUTF8(ask.c_str()), "Delete row",
+                         wxYES_NO | wxNO_DEFAULT | wxICON_QUESTION);
+    if (sure.ShowModal() != wxID_YES) return;
+    const std::string err = data.row_delete(e.slot, r);
+    if (!err.empty()) { edit_say(e.grid, err); edit_refill(e, row); return; }
+    edit_refill(e, row > 0 ? row - 1 : 0);
+}
+
+// DQ-0047: a form with one box per field the grid shows (never the key). The
+// row is written at once; the server returns the key it minted, and the grid
+// selects the new row when it is on the page shown.
+void row_add(Edit& e) {
+    auto& data = *e.data;
+    const auto nr = data.row_add_begin(e.slot);
+    if (!nr.error.empty()) { edit_say(e.grid, nr.error); return; }
+    if (!nr.reason.empty()) { edit_say(e.grid, nr.reason); return; }
+    wxDialog dlg(e.grid, wxID_ANY, "Add row", wxDefaultPosition, wxDefaultSize,
+                 wxDEFAULT_DIALOG_STYLE | wxRESIZE_BORDER);
+    auto* top = new wxBoxSizer(wxVERTICAL);
+    top->Add(new wxStaticText(&dlg, wxID_ANY, wxString::FromUTF8(("The key (" + nr.key +
+        ") is minted when the row is written. Blank fields are left out.").c_str())), 0, wxALL, 8);
+    auto* form = new wxFlexGridSizer(2, 4, 8);
+    form->AddGrowableCol(1, 1);
+    std::vector<wxTextCtrl*> boxes;
+    for (std::size_t i = 0; i < nr.fields.size(); ++i) {
+        form->Add(new wxStaticText(&dlg, wxID_ANY, wxString::FromUTF8(nr.captions[i].c_str())),
+                  0, wxALIGN_CENTER_VERTICAL);
+        auto* box = new wxTextCtrl(&dlg, wxID_ANY, wxEmptyString, wxDefaultPosition, wxSize(260, -1));
+        box->SetName(wxString::FromUTF8(nr.fields[i].c_str()));
+        if (nr.types[i] == 'D') box->SetHint("YYYY-MM-DD");
+        else if (nr.types[i] == 'L') box->SetHint("T or F");
+        form->Add(box, 1, wxEXPAND);
+        boxes.push_back(box);
+    }
+    top->Add(form, 1, wxEXPAND | wxLEFT | wxRIGHT, 8);
+    top->Add(dlg.CreateStdDialogButtonSizer(wxOK | wxCANCEL), 0, wxEXPAND | wxALL, 8);
+    dlg.SetSizerAndFit(top);
+    dress(&dlg);
+    for (;;) {
+        if (dlg.ShowModal() != wxID_OK) return;
+        std::vector<std::pair<std::string, std::string>> values;
+        for (std::size_t i = 0; i < boxes.size(); ++i)
+            values.emplace_back(nr.fields[i], std::string(boxes[i]->GetValue().utf8_str()));
+        std::string key;
+        const std::string err = data.row_add(e.slot, values, key);
+        if (!err.empty()) { edit_say(&dlg, err); continue; }
+        edit_refill(e, -1);
+        const auto n = data.row_of_key(e.slot, key);
+        for (long i = 0; n && i < e.grid->GetItemCount(); ++i)
+            if (static_cast<std::uint64_t>(e.grid->GetItemData(i)) == n) {
+                e.grid->SetItemState(i, wxLIST_STATE_SELECTED | wxLIST_STATE_FOCUSED,
+                                     wxLIST_STATE_SELECTED | wxLIST_STATE_FOCUSED);
+                e.grid->EnsureVisible(i);
+                break;
+            }
+        edit_say(e.grid, "Added the row with " + nr.key + " " + (key.empty() ? std::string("(not returned)") : key) +
+                       (n ? "." : "; it is not on the page shown."));
+        return;
+    }
+}
+
+} // namespace
+
+void set_host(const Host& host) { g_host = host; }
+
+bool visible(wxWindow* w) {
+    for (; w; w = w->GetParent()) {
+        if (!w->IsShown()) return false;
+        auto* book = dynamic_cast<wxBookCtrlBase*>(w->GetParent());
+        if (book && book->GetCurrentPage() != w) return false;
+        if (w->IsTopLevel()) return true;
+    }
+    return false;
+}
+
+// A page with sub-tabs holds the grids of ALL its sub-tabs, so "first bound
+// grid under the page" named a hidden one (the Cascade app showed
+// CASCADE_Customers over the AR invoices sub-tab).
+bool on_current_page(wxWindow* grid, wxWindow* page) {
+    for (wxWindow* w = grid; w && w != page; w = w->GetParent()) {
+        auto* book = dynamic_cast<wxBookCtrlBase*>(w->GetParent());
+        if (book && book->GetCurrentPage() != w) return false;
+    }
+    return true;
+}
+
+// next_page(max_rows) is the paging verb (contract 4c); the house clamps
+// max_rows to 1..200 and the generator has already clamped RowLimit to the
+// same range.
+//
+// R70.4. The generator declares one column per comma-separated spec, which is
+// right for `alias.field` and WRONG for `*` and `alias.*`: those are one spec
+// and N values, and N is a property of the SCHEMA, which the generator does
+// not have. So the columns are reconciled against the engine on the first row:
+// the arity comes from TupleRow::columns, the labels from DESCRIBE (AIF-201
+// D5a), falling back to the engine's column name.
+void fill(wxListCtrl* grid, Cursor& s, std::size_t max_rows, Provider& data) {
+    g_data[grid] = &data;
+    grid->DeleteAllItems();
+    if (!visible(grid)) { g_pending[grid] = Pending{&s, max_rows}; return; }
+    g_pending.erase(grid);
+    long row = 0;
+    bool reconciled = false;
+    std::map<int, std::vector<cli::fielddisp::FieldDescription>> described;
+    std::vector<const cli::fielddisp::FieldDescription*> descs;
+    const int cell = std::max(1, grid->GetCharWidth());
+    auto shown = [&](std::size_t c, const std::string& raw) {
+        const auto* d = c < descs.size() ? descs[c] : nullptr;
+        if (!d) return raw;
+        std::string v = raw;
+        const auto b = v.find_first_not_of(' ');
+        v.erase(0, b == std::string::npos ? v.size() : b);
+        const auto e = v.find_last_not_of(' ');
+        v.erase(e == std::string::npos ? 0 : e + 1);
+        // A blank value stays blank: a picture over "" prints its
+        // punctuation (" ,  , .") and blank N/F is SQL NULL over ODBC.
+        if (v.empty() || d->format.empty()) return v;
+        return cli::picture::apply_for_type(raw, d->type, d->format);
+    };
+    for (const auto& t : s.page(max_rows)) {
+        if (t.values.empty()) continue;
+        if (!reconciled) {
+            const int have = grid->GetColumnCount();
+            const int want = static_cast<int>(t.values.size());
+            for (int c = have; c < want; ++c)
+                grid->InsertColumn(c, wxEmptyString, wxLIST_FORMAT_LEFT, 90);
+            descs.assign(static_cast<std::size_t>(want), nullptr);
+            for (int c = 0; c < want; ++c) {
+                const auto uc = static_cast<std::size_t>(c);
+                if (uc >= t.columns.size()) continue;
+                const auto* d = describe_col(data, described, t.columns[uc]);
+                descs[uc] = d;
+                std::string nm = t.columns[uc].name;
+                if (d) nm = d->caption.empty() ? d->name : d->caption;
+                if (nm.empty()) continue;
+                wxListItem col;
+                col.SetMask(wxLIST_MASK_TEXT | wxLIST_MASK_FORMAT);
+                col.SetText(wxString::FromUTF8(nm.c_str()));
+                col.SetAlign(d && d->align == "right" ? wxLIST_FORMAT_RIGHT : wxLIST_FORMAT_LEFT);
+                grid->SetColumn(c, col);
+                if (d) {
+                    const int cells = d->hidden ? 0
+                        : std::max(d->display_width, cli::fielddisp::text_cells(nm));
+                    grid->SetColumnWidth(c, cells == 0 ? 0 : (cells * 6 / 5 + 2) * cell);
+                }
+            }
+            g_grid_cols[grid] = t.columns;
+            reconciled = true;
+        }
+        const long i = grid->InsertItem(
+            row, wxString::FromUTF8(shown(0, t.values[0]).c_str()));
+        // The row's record number, from the tuple's own provenance, so a
+        // click can position the table (status bar follows the grid).
+        for (const auto& fr : t.fragments)
+            if (fr.recno > 0 && !t.columns.empty() && fr.area_slot == t.columns[0].area_slot) {
+                grid->SetItemData(i, static_cast<wxUIntPtr>(fr.recno));
+                break;
+            }
+        for (std::size_t c = 1; c < t.values.size(); ++c)
+            grid->SetItem(i, static_cast<int>(c),
+                          wxString::FromUTF8(shown(c, t.values[c]).c_str()));
+        ++row;
+    }
+}
+
+void fill_pending(bool from_tab) {
+    std::vector<wxListCtrl*> due;
+    for (const auto& [g, p] : g_pending)
+        if (visible(g) && !(from_tab && g_self_refill.count(g))) due.push_back(g);
+    // A drill-down child whose master is still unread waits: the master's
+    // first row reads it, filtered (else it is read twice, once unfiltered).
+    if (g_drill_parent)
+        due.erase(std::remove_if(due.begin(), due.end(), [](wxListCtrl* g) {
+            wxListCtrl* m = g_drill_parent(g);
+            return m && g_pending.count(m) && visible(m);
+        }), due.end());
+    for (wxListCtrl* g : due) {
+        const auto it = g_pending.find(g);
+        if (it == g_pending.end()) continue;   // read meanwhile by a drill-down
+        const Pending p = it->second;
+        Provider* data = data_of(g);
+        if (!data) continue;
+        fill(g, *p.stream, p.rows, *data);
+        if (g_on_filled) g_on_filled(g);
+    }
+    if (!due.empty() && g_after_fill) g_after_fill();
+}
+
+bool fill_if_pending(wxListCtrl* g) {
+    const auto it = g_pending.find(g);
+    if (it == g_pending.end()) return false;
+    const Pending p = it->second;
+    Provider* data = data_of(g);
+    if (!data) return false;
+    fill(g, *p.stream, p.rows, *data);
+    if (g_on_filled) g_on_filled(g);
+    if (g_after_fill) g_after_fill();
+    return true;
+}
+
+void fill_start(wxWindow* top) {
+    fill_pending(false);
+    top->Bind(wxEVT_NOTEBOOK_PAGE_CHANGED, [top](wxBookCtrlEvent& ev) {
+        ev.Skip();
+        top->CallAfter([] { fill_pending(true); });
+    });
+}
+
+void bind_status(wxListCtrl* grid, Cursor& cursor, int slot) {
+    for (auto& b : g_bound)
+        if (b.grid == grid) { b.stream = &cursor; b.slot = slot; return; }
+    g_bound.push_back({grid, &cursor, slot});
+}
+
+void add_drill(wxListCtrl* parent, wxListCtrl* child, Cursor& parent_cursor,
+               Cursor& child_cursor, const std::string& on, int rows) {
+    g_drill.push_back({parent, child, &parent_cursor, &child_cursor, on, rows});
+}
+
+void status_follow(wxFrame* f) {
+    for (const auto& b : g_bound) {
+        // Looked up when the row is clicked, not copied here, so a grid that
+        // is rebound to another cursor reports the new one.
+        wxListCtrl* const grid = b.grid;
+        grid->Bind(wxEVT_LIST_ITEM_SELECTED, [f, grid](wxListEvent& e) {
+            if (const Bound* bb = bound_of(grid)) {
+                const Bound now = *bb;
+                status_from(f, now, true);
+                for (const auto& d : g_drill)
+                    if (d.parent == grid) drill(d);
+                status_from(f, now, false);
+            }
+            e.Skip();
+        });
+    }
+    for (const auto& d : g_drill)
+        if (d.parent->GetItemCount() > 0)
+            d.parent->SetItemState(0, wxLIST_STATE_SELECTED, wxLIST_STATE_SELECTED);
+    // A parent read later (it was not on screen at start) picks its first row
+    // the same way, so its children follow it.
+    g_on_filled = [](wxListCtrl* g) {
+        if (g->GetItemCount() == 0 ||
+            g->GetNextItem(-1, wxLIST_NEXT_ALL, wxLIST_STATE_SELECTED) >= 0) return;
+        for (const auto& d : g_drill)
+            if (d.parent == g) {
+                g->SetItemState(0, wxLIST_STATE_SELECTED, wxLIST_STATE_SELECTED);
+                return;
+            }
+    };
+    g_drill_parent = [](wxListCtrl* g) -> wxListCtrl* {
+        for (const auto& d : g_drill) if (d.child == g) return d.parent;
+        return nullptr;
+    };
+    g_after_fill = [f] {
+        for (const auto& b : g_bound)
+            if (visible(b.grid)) { status_from(f, b, true); return; }
+    };
+    f->Bind(wxEVT_NOTEBOOK_PAGE_CHANGED, [f](wxBookCtrlEvent& e) {
+        e.Skip();
+        auto* nb = dynamic_cast<wxBookCtrlBase*>(e.GetEventObject());
+        wxWindow* page = nb ? nb->GetCurrentPage() : nullptr;
+        if (!page) return;
+        for (const auto& b : g_bound)
+            if (page->IsDescendant(b.grid) && on_current_page(b.grid, page)) {
+                status_from(f, b, true);
+                return;
+            }
+    });
+    if (!g_bound.empty()) status_from(f, g_bound.front(), false);
+}
+
+void edit_wire(wxListCtrl* grid, Cursor& s, int slot, int rows,
+               wxButton* commit, wxButton* rollback, wxButton* add, wxButton* del,
+               Provider& data) {
+    g_data[grid] = &data;
+    g_edits.push_back(std::make_unique<Edit>(Edit{grid, &s, slot, rows, &data}));
+    Edit* e = g_edits.back().get();
+    g_self_refill.insert(grid);
+    // The column is where the pointer is when the row is activated. A mouse
+    // handler on the control is not portable: the generic wxListCtrl (GTK)
+    // delivers clicks to an inner window, not to the control.
+    grid->Bind(wxEVT_LIST_ITEM_ACTIVATED, [e](wxListEvent& ev) {
+        int flags = 0; long col = -1;
+        const wxPoint at = e->grid->ScreenToClient(wxGetMousePosition());
+        e->col = (e->grid->HitTest(at, flags, &col) >= 0 && col >= 0) ? static_cast<int>(col) : -1;
+        e->guess = -1;
+        for (int c = 0, x = 0; c < e->grid->GetColumnCount(); ++c) {
+            x += e->grid->GetColumnWidth(c);
+            if (at.x < x) { e->guess = c; break; }
+        }
+        edit_cell(*e, ev.GetIndex());
+        e->col = -1;
+    });
+    grid->Bind(wxEVT_LIST_KEY_DOWN, [e](wxListEvent& ev) {
+        if (ev.GetKeyCode() == WXK_F2) {
+            e->col = -1;
+            edit_cell(*e, e->grid->GetNextItem(-1, wxLIST_NEXT_ALL, wxLIST_STATE_SELECTED));
+        }
+        else if (ev.GetKeyCode() == WXK_DELETE) row_delete(*e);
+        else ev.Skip();
+    });
+    if (commit) commit->Bind(wxEVT_BUTTON, [e](wxCommandEvent&) { edit_finish(*e, true); });
+    if (rollback) rollback->Bind(wxEVT_BUTTON, [e](wxCommandEvent&) { edit_finish(*e, false); });
+    if (add) add->Bind(wxEVT_BUTTON, [e](wxCommandEvent&) { row_add(*e); });
+    if (del) del->Bind(wxEVT_BUTTON, [e](wxCommandEvent&) { row_delete(*e); });
+    // Owner 2026-12-17: refreshing is automatic, not a button. Besides the
+    // re-reads after an edit, Commit, Roll back, Add and Delete, the grid
+    // re-reads whenever a tab change brings it on screen (what others
+    // committed since). A tab change is a command event, so it reaches the
+    // top-level window from any notebook depth; one bind there per grid.
+    // Staged changes stay staged and still show.
+    if (wxWindow* top = wxGetTopLevelParent(grid))
+        top->Bind(wxEVT_NOTEBOOK_PAGE_CHANGED, [e](wxBookCtrlEvent& ev) {
+            ev.Skip();
+            e->grid->CallAfter([e] {
+                if (!visible(e->grid)) return;
+                // Never read yet (not on screen at start): its first read.
+                if (fill_if_pending(e->grid)) return;
+                edit_refill(*e, e->grid->GetNextItem(-1, wxLIST_NEXT_ALL, wxLIST_STATE_SELECTED));
+            });
+        });
+}
+
+Cursor& bind(wxListCtrl* grid, std::unique_ptr<Cursor> cursor, std::size_t max_rows,
+             Provider& data) {
+    if (g_owned.count(grid)) return rebind(grid, std::move(cursor));
+    Owned& o = g_owned[grid];
+    o.cursor = std::move(cursor);
+    o.rows = max_rows;
+    Cursor& c = *o.cursor;
+    bind_status(grid, c, c.slot());
+    fill(grid, c, max_rows, data);
+    return c;
+}
+
+Cursor& rebind(wxListCtrl* grid, std::unique_ptr<Cursor> cursor) {
+    const auto it = g_owned.find(grid);
+    Provider* data = data_of(grid);
+    if (!data) throw std::logic_error("uidef::grid::rebind: grid has no provider; bind() it first");
+    if (it == g_owned.end()) {
+        // Filled but never handed a cursor (a generated grid): bind it now,
+        // with the provider it last read through.
+        return uidef::grid::bind(grid, std::move(cursor), 20, *data);
+    }
+    Cursor* old = it->second.cursor.get();
+    Cursor& now = *cursor;
+    const int slot = now.slot();
+    // Every registration follows the new cursor before the old one dies.
+    for (auto& b : g_bound) if (b.grid == grid) { b.stream = &now; b.slot = slot; }
+    for (auto& d : g_drill) {
+        if (d.parent_stream == old) d.parent_stream = &now;
+        if (d.child_stream == old) d.child_stream = &now;
+    }
+    for (auto& e : g_edits) if (e->grid == grid) { e->stream = &now; e->slot = slot; }
+    if (auto p = g_pending.find(grid); p != g_pending.end()) p->second.stream = &now;
+    it->second.cursor = std::move(cursor);   // the old cursor is dropped here
+    // R146: the grid's structure belongs to the AREA. Columns go, and the next
+    // fill reconciles them again from the new area's first row and DESCRIBE.
+    g_grid_cols.erase(grid);
+    grid->DeleteAllItems();
+    grid->DeleteAllColumns();
+    fill(grid, now, it->second.rows, *data);
+    return now;
+}
+
+void forget(wxListCtrl* grid) {
+    g_data.erase(grid);
+    g_grid_cols.erase(grid);
+    g_pending.erase(grid);
+    g_self_refill.erase(grid);
+    g_bound.erase(std::remove_if(g_bound.begin(), g_bound.end(),
+                                 [grid](const Bound& b) { return b.grid == grid; }), g_bound.end());
+    g_drill.erase(std::remove_if(g_drill.begin(), g_drill.end(), [grid](const Drill& d) {
+                      return d.parent == grid || d.child == grid; }), g_drill.end());
+    g_edits.erase(std::remove_if(g_edits.begin(), g_edits.end(),
+                                 [grid](const std::unique_ptr<Edit>& e) { return e->grid == grid; }),
+                  g_edits.end());
+    g_owned.erase(grid);
+}
+
+void clear() {
+    g_pending.clear();
+    g_self_refill.clear();
+    g_bound.clear();
+    g_drill.clear();
+    g_grid_cols.clear();
+    g_data.clear();
+    g_on_filled = nullptr;
+    g_after_fill = nullptr;
+    g_drill_parent = nullptr;
+    g_owned.clear();   // cursors hold engine state: they go before shutdown
+    // g_edits stays: its handlers are bound on windows that may still exist
+    // while the app closes, and each holds a pointer into it.
+}
+
+} // namespace uidef::grid
