@@ -830,6 +830,7 @@ public:
             << "\nfamilies_listed=" << meta_fam_rows_.size()
             << "\ndisplay=" << shown_rows(meta_dsp_) << "\nrules=" << shown_rows(meta_rul_)
             << "\nchanges_total=" << (meta_copy_mode_ ? meta_copy_diff_.changes.size() : meta_diff_.changes.size())
+            << "\nnotes_total=" << (meta_copy_mode_ ? meta_copy_diff_.notes.size() : std::size_t{0})
             << "\nchanges=" << shown_rows(meta_chg_)
             << "\nanomalies_total=" << meta_anom_.size() << "\nanomalies=" << shown_rows(meta_anm_)
             << "\nprovenance=" << meta_prv_->GetItemCount() << "\nstatus=" << meta_stat_->GetLabel().ToStdString() << "\n";
@@ -919,6 +920,8 @@ public:
             for (int pass = 0; pass < 2; ++pass) {
                 if (meta_copy_mode_) {
                     for (const auto& c : meta_copy_diff_.changes)
+                        if (same_table(c.table) == (pass == 0)) row(meta_chg_, {c.change, c.object, c.table, c.name, c.before, c.after});
+                    for (const auto& c : meta_copy_diff_.notes)
                         if (same_table(c.table) == (pass == 0)) row(meta_chg_, {c.change, c.object, c.table, c.name, c.before, c.after});
                 } else
                 for (const auto& c : meta_diff_.changes)

@@ -112,6 +112,10 @@ struct SchemaChange { std::string change, object, family, table, name, before, a
 struct SchemaDiff {
     std::string error;
     std::vector<SchemaChange> changes;
+    // Information, not differences (owner 2026-12-19 PT): DIFF COPY puts the
+    // tags x64 adds on a table's key fields (primary key, relation columns)
+    // here, one note per table, instead of one "added tag" change per tag.
+    std::vector<SchemaChange> notes;
     std::size_t families_compared{}, tables_compared{};
     bool ok() const { return error.empty(); }
 };

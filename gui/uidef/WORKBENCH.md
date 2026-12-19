@@ -207,7 +207,10 @@ reads through the same catalog reader as `DDICT FROM <folder>`, so the two agree
   `labtalk/registries/test_schemas.yaml`) in the shown snapshot, as
   `DDICT DIFF COPY` does: types by class, indexes by key field, and what the
   copy did not carry. A copy's table (CASCADE_PO_Lines) shows the rows named
-  for the original's (PO_Lines) first. Smoke: `--metadata-compare copy`.
+  for the original's (PO_Lines) first. The tags x64 adds on key fields show
+  as one "note" row per table, after the changes (information, not a
+  difference). Smoke: `--metadata-compare copy` (report keys changes_total,
+  notes_total).
 - **Compare with** (M4) picks a second snapshot. **Changes** lists what
   changed from it to the shown one in the selected table's family (the table's
   own rows first): tables, fields (type and size), index tags, relations,

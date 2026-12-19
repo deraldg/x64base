@@ -967,6 +967,11 @@ void print_diff(const SchemaDiff& d, const std::string& from, const std::string&
         for (const auto& c : d.changes)
             arr.push_back({{"change", c.change}, {"object", c.object}, {"family", c.family}, {"table", c.table},
                            {"name", c.name}, {"before", c.before}, {"after", c.after}});
+        if (!d.notes.empty()) {
+            auto& notes = j["notes"] = nlohmann::ordered_json::array();
+            for (const auto& c : d.notes)
+                notes.push_back({{"object", c.object}, {"family", c.family}, {"table", c.table}, {"note", c.after}});
+        }
         std::cout << j.dump(2) << "\n";
         return;
     }
@@ -986,6 +991,11 @@ void print_diff(const SchemaDiff& d, const std::string& from, const std::string&
                                                   << (c.after.empty() ? "(none)" : c.after);
         else if (!c.before.empty() || !c.after.empty()) std::cout << " (" << (c.after.empty() ? c.before : c.after) << ")";
         std::cout << "\n";
+    }
+    if (!d.notes.empty()) {
+        std::cout << "  " << d.notes.size() << " note" << (d.notes.size() == 1 ? "" : "s")
+                  << " (information, not differences):\n";
+        for (const auto& c : d.notes) std::cout << "  note " << c.table << ": " << c.after << "\n";
     }
 }
 

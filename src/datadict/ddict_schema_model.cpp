@@ -351,6 +351,18 @@ std::string copy_key(const std::map<std::string, const MetaTable*>& originals, c
 }
 // An index's key field, for comparing across engines: the first name in its
 // key expression ("ArtistId", "UPPER(NAME)" -> NAME, "ID,PID" -> ID).
+// A primary key text ("ID" or "A, B") as upper-case field names.
+std::vector<std::string> split_key_fields(const std::string& pk) {
+    std::vector<std::string> out;
+    std::string cur;
+    for (const char c : pk + ",") {
+        if (c == ',' || c == '+' || c == ' ' || c == '(' || c == ')') {
+            if (!cur.empty()) out.push_back(upper(cur));
+            cur.clear();
+        } else if (c != '"' && c != '[' && c != ']' && c != '\'') cur += c;
+    }
+    return out;
+}
 std::string key_field(const std::string& on) {
     std::string s = upper(on);
     if (const auto p = s.find('('); p != std::string::npos) {
@@ -414,6 +426,26 @@ SchemaDiff diff_core(const MetadataModel& a, const MetadataModel& b,
             const auto k = upper(b.tables[i].name);
             tb[copy ? copy_key(ta, k) : k] = &b.tables[i];
         }
+        // A copy: each table's key fields (its primary key on either side and
+        // the columns of every relation declared in either family), so the
+        // tags x64 adds on them become one note, not a change per tag.
+        std::map<std::string, std::set<std::string>> keys;
+        if (copy) {
+            const auto take = [&](const MetadataModel& m, const MetaFamily& f, bool map_names) {
+                for (const auto i : f.tables) {
+                    const auto& t = m.tables[i];
+                    const auto own = map_names ? copy_key(ta, upper(t.name)) : upper(t.name);
+                    for (const auto& c : split_key_fields(t.primary_key)) keys[own].insert(c);
+                    for (const auto& r : t.declared) {
+                        const auto child = map_names ? copy_key(ta, upper(r.child)) : upper(r.child);
+                        const auto parent = map_names ? copy_key(ta, upper(r.parent)) : upper(r.parent);
+                        for (const auto& [cc, pc] : r.on) { keys[child].insert(upper(cc)); keys[parent].insert(upper(pc)); }
+                    }
+                }
+            };
+            take(a, fa, false);
+            take(b, fb, true);
+        }
         std::set<std::string> names;
         for (const auto& [k, v] : ta) names.insert(k);
         for (const auto& [k, v] : tb) names.insert(k);
@@ -458,8 +490,15 @@ SchemaDiff diff_core(const MetadataModel& a, const MetadataModel& b,
                                  return upper(f.name) == k && f.rule_unique == "T"; }))
                         add("changed", "tag", fam, tn, g->name, tag_text(*g), tag_text(*it->second) + " (not unique)");
                 }
-                for (const auto& [k, g] : kb)
-                    if (!ka.count(k)) add("added", "tag", fam, tn, g->name, "", tag_text(*g));
+                std::string on_keys;
+                const auto& key_set = keys[n];
+                for (const auto& [k, g] : kb) {
+                    if (ka.count(k)) continue;
+                    if (key_set.count(upper(k))) on_keys += (on_keys.empty() ? "" : ", ") + g->name + " (" + k + ")";
+                    else add("added", "tag", fam, tn, g->name, "", tag_text(*g));
+                }
+                if (!on_keys.empty())
+                    d.notes.push_back({"note", "tag", fam, tn, "", "", "x64 indexes key fields: " + on_keys});
             }
             std::map<std::string, const MetaTag*> ga, gb;
             if (!copy) for (const auto& g : A.tags) ga[upper(g.name)] = &g;

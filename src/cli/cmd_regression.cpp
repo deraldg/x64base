@@ -12209,13 +12209,15 @@ bool validate_ddict_diff(const std::string& transcript)
     if (!block("DDD-T7", b)) return false;
     for (const char* want : {
              "DDICT DIFF: schema.ddd_lite (original) -> schema.ddd_lite.x64 (x64 copy)",
-             "1 families and 3 tables compared; 4 changes",
+             "1 families and 3 tables compared; 3 changes",
              "changed field CHILD.NOTE: TEXT (text) -> N(5) (number)",
              "removed primary key CHILD (ID)",
              "changed tag PARENT.sqlite_autoindex_PARENT_1: on CODE unique -> on CODE CDX (not unique)",
-             "added tag PARENT.ID (on ID CDX)"})
+             "1 note (information, not differences):",
+             "note PARENT: x64 indexes key fields: ID (ID)"})
         if (!has(b, want)) return fail(std::string("DDD-T7 missing: ") + want);
-    for (const char* not_want : {"PARENT.ID: INTEGER", "PARENT.AMT", "CHILD.WHEN_AT", "relation", "rows", "V_KIDS"})
+    // The tag x64 adds on a key field is a note, not a change (owner 2026-12-19 PT).
+    for (const char* not_want : {"added tag", "PARENT.ID: INTEGER", "PARENT.AMT", "CHILD.WHEN_AT", "relation", "rows", "V_KIDS"})
         if (has(b, not_want)) return fail(std::string("DDD-T7 reported what the copy kept: ") + not_want);
 
     b.clear();
@@ -12230,7 +12232,8 @@ bool validate_ddict_diff(const std::string& transcript)
         }
         try {
             const auto j = nlohmann::json::parse(text);
-            if (!j.contains("changes") || j["changes"].size() != 4) return fail("DDD-T8 JSON does not hold 4 changes");
+            if (!j.contains("changes") || j["changes"].size() != 3) return fail("DDD-T8 JSON does not hold 3 changes");
+            if (!j.contains("notes") || j["notes"].size() != 1) return fail("DDD-T8 JSON does not hold the key-field tag note");
             if (j.value("to", std::string{}) != "schema.ddd_lite.x64 (x64 copy)") return fail("DDD-T8 naming the original did not pair it with its copy");
         } catch (const std::exception& e) {
             return fail(std::string("DDD-T8 AS JSON is not valid JSON: ") + e.what());
@@ -12249,7 +12252,7 @@ bool validate_ddict_diff(const std::string& transcript)
 
     std::cout << label << ": PASS -- 18 tables loaded; DIFF reports 5 changes (text and JSON); DIFF FAMILY 0 changes; "
                  "ANOMALIES names the missing table, the unindexed relation field and the vfp flavor; 8 refusals; "
-                 "DIFF COPY reports the 4 things the x64 copy changed or did not carry (text and JSON); 3 refusals\n";
+                 "DIFF COPY reports the 3 things the x64 copy changed or did not carry and notes its key-field tag (text and JSON); 3 refusals\n";
     return true;
 }
 

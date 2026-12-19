@@ -29,10 +29,11 @@
 ;   DDD-T7  (M4c) DDICT FROM c DIFF COPY schema.ddd_lite.x64: a SQLite original
 ;           against its x64 copy. INTEGER -> N, REAL -> N(12,2), DATETIME -> T are
 ;           no change (type class); NOTE TEXT -> N(5) is; CODE's UNIQUE not carried;
-;           CHILD's primary key not carried; the copy's extra ID tag is added; the
+;           CHILD's primary key not carried; the copy's extra ID tag is a note; the
 ;           relation (logical names PARENT/CHILD over LITE_* files) matches; the view's
-;           materialized rows are no change. 1 family, 3 tables, 4 changes.
-;   DDD-T8  naming the original works the same, AS JSON: 4 changes.
+;           materialized rows are no change. 1 family, 3 tables, 3 changes;
+;           the tag x64 adds on the key field PARENT.ID is 1 note, not a change.
+;   DDD-T8  naming the original works the same, AS JSON: 3 changes, 1 note.
 ;   DDD-T9  ANOMALIES over the copy: no RELATION_TO_MISSING_TABLE (the logical names
 ;           resolve); refusals exact (no family; not a copy; unknown family).
 ; ============================================================
