@@ -103,6 +103,33 @@ struct Edit {
 };
 std::vector<std::unique_ptr<Edit>> g_edits;
 
+// What each grid shows besides its rows (DQ-0134): leading columns, the page
+// offset, and the cursor and row count it was last read with (so options and
+// paging can read it again).
+struct View {
+    Options opts;
+    std::size_t skip = 0;
+    Cursor* stream = nullptr;
+    std::size_t rows = 20;
+    int lead = 0;          // leading columns now on screen (Record, State)
+};
+std::map<wxListCtrl*, View> g_view;
+
+int lead_of(wxListCtrl* g) {
+    const auto it = g_view.find(g);
+    return it == g_view.end() ? 0 : it->second.lead;
+}
+
+const char* state_text(Cursor::RowState st) {
+    switch (st) {
+    case Cursor::RowState::Deleted:       return "Deleted";
+    case Cursor::RowState::DeletePending: return "Delete pending";
+    case Cursor::RowState::Buffered:      return "Buffered";
+    case Cursor::RowState::Current:       break;
+    }
+    return "Current";
+}
+
 // Cursors handed over by bind(); the grid owns them.
 struct Owned {
     std::unique_ptr<Cursor> cursor;
@@ -195,7 +222,8 @@ void edit_cell(Edit& e, long row) {
     if (row < 0) return;
     auto it = g_grid_cols.find(e.grid);
     if (it == g_grid_cols.end() || it->second.empty()) return;
-    if (e.col < 0 || e.col >= static_cast<int>(it->second.size())) {
+    const int lead = lead_of(e.grid);   // Record / State columns come first
+    if (e.col < 0 || e.col >= lead + static_cast<int>(it->second.size())) {
         // No column from the pointer (keyboard, or a platform whose list
         // control cannot hit-test a column): ask which field.
         wxArrayString names;
@@ -209,7 +237,8 @@ void edit_cell(Edit& e, long row) {
         if (pick.ShowModal() != wxID_OK) return;
         e.col = pick.GetSelection();
     }
-    const auto& tc = it->second[static_cast<std::size_t>(e.col)];
+    if (e.col < lead) { edit_say(e.grid, "Only this table's own fields can be edited here."); return; }
+    const auto& tc = it->second[static_cast<std::size_t>(e.col - lead)];
     if (tc.area_slot != e.slot) { edit_say(e.grid, "Only this table's own fields can be edited here."); return; }
     const auto rn = static_cast<std::uint64_t>(e.grid->GetItemData(row));
     if (!rn) return;
@@ -344,9 +373,41 @@ bool on_current_page(wxWindow* grid, wxWindow* page) {
 // D5a), falling back to the engine's column name.
 void fill(wxListCtrl* grid, Cursor& s, std::size_t max_rows, Provider& data) {
     g_data[grid] = &data;
+    View& view = g_view[grid];
+    view.stream = &s;
+    view.rows = max_rows;
     grid->DeleteAllItems();
     if (!visible(grid)) { g_pending[grid] = Pending{&s, max_rows}; return; }
     g_pending.erase(grid);
+    // keep_current: the record the table is on BEFORE the page is read (a
+    // read walks the table).
+    const std::uint64_t keep = view.opts.keep_current ? s.current_record() : 0;
+    const int lead = (view.opts.record_column ? 1 : 0) + (view.opts.state_column ? 1 : 0);
+    const int rec_col = view.opts.record_column ? 0 : -1;
+    const int state_col = view.opts.state_column ? (view.opts.record_column ? 1 : 0) : -1;
+    const auto rows = view.skip ? s.page_from(view.skip, max_rows) : s.page(max_rows);
+    // The row's record number, from the tuple's own provenance, so a click can
+    // position the table (status bar follows the grid).
+    auto recno_of = [](const dottalk::TupleRow& t) -> std::uint64_t {
+        for (const auto& fr : t.fragments)
+            if (fr.recno > 0 && !t.columns.empty() && fr.area_slot == t.columns[0].area_slot)
+                return static_cast<std::uint64_t>(fr.recno);
+        return 0;
+    };
+    auto deleted_of = [](const dottalk::TupleRow& t) {
+        for (const auto& fr : t.fragments)
+            if (!t.columns.empty() && fr.area_slot == t.columns[0].area_slot) return fr.deleted;
+        return false;
+    };
+    std::vector<Cursor::RowState> states;
+    if (state_col >= 0) {
+        std::vector<std::uint64_t> recs;
+        recs.reserve(rows.size());
+        for (const auto& t : rows) recs.push_back(recno_of(t));
+        states = s.states(recs);
+        states.resize(rows.size(), Cursor::RowState::Current);
+    }
+    view.lead = lead;
     long row = 0;
     bool reconciled = false;
     std::map<int, std::vector<cli::fielddisp::FieldDescription>> described;
@@ -365,13 +426,24 @@ void fill(wxListCtrl* grid, Cursor& s, std::size_t max_rows, Provider& data) {
         if (v.empty() || d->format.empty()) return v;
         return cli::picture::apply_for_type(raw, d->type, d->format);
     };
-    for (const auto& t : s.page(max_rows)) {
+    for (std::size_t ri = 0; ri < rows.size(); ++ri) {
+        const auto& t = rows[ri];
         if (t.values.empty()) continue;
         if (!reconciled) {
             const int have = grid->GetColumnCount();
             const int want = static_cast<int>(t.values.size());
-            for (int c = have; c < want; ++c)
+            for (int c = have; c < lead + want; ++c)
                 grid->InsertColumn(c, wxEmptyString, wxLIST_FORMAT_LEFT, 90);
+            auto head = [&](int c, const char* text, int cells, bool right) {
+                wxListItem col;
+                col.SetMask(wxLIST_MASK_TEXT | wxLIST_MASK_FORMAT);
+                col.SetText(text);
+                col.SetAlign(right ? wxLIST_FORMAT_RIGHT : wxLIST_FORMAT_LEFT);
+                grid->SetColumn(c, col);
+                grid->SetColumnWidth(c, (cells * 6 / 5 + 2) * cell);
+            };
+            if (rec_col >= 0) head(rec_col, "Record", 8, true);
+            if (state_col >= 0) head(state_col, "State", 14, false);
             descs.assign(static_cast<std::size_t>(want), nullptr);
             for (int c = 0; c < want; ++c) {
                 const auto uc = static_cast<std::size_t>(c);
@@ -381,34 +453,72 @@ void fill(wxListCtrl* grid, Cursor& s, std::size_t max_rows, Provider& data) {
                 std::string nm = t.columns[uc].name;
                 if (d) nm = d->caption.empty() ? d->name : d->caption;
                 if (nm.empty()) continue;
+                const int gc = lead + c;
                 wxListItem col;
                 col.SetMask(wxLIST_MASK_TEXT | wxLIST_MASK_FORMAT);
                 col.SetText(wxString::FromUTF8(nm.c_str()));
                 col.SetAlign(d && d->align == "right" ? wxLIST_FORMAT_RIGHT : wxLIST_FORMAT_LEFT);
-                grid->SetColumn(c, col);
+                grid->SetColumn(gc, col);
                 if (d) {
                     const int cells = d->hidden ? 0
                         : std::max(d->display_width, cli::fielddisp::text_cells(nm));
-                    grid->SetColumnWidth(c, cells == 0 ? 0 : (cells * 6 / 5 + 2) * cell);
+                    grid->SetColumnWidth(gc, cells == 0 ? 0 : (cells * 6 / 5 + 2) * cell);
                 }
             }
             g_grid_cols[grid] = t.columns;
             reconciled = true;
         }
-        const long i = grid->InsertItem(
-            row, wxString::FromUTF8(shown(0, t.values[0]).c_str()));
-        // The row's record number, from the tuple's own provenance, so a
-        // click can position the table (status bar follows the grid).
-        for (const auto& fr : t.fragments)
-            if (fr.recno > 0 && !t.columns.empty() && fr.area_slot == t.columns[0].area_slot) {
-                grid->SetItemData(i, static_cast<wxUIntPtr>(fr.recno));
-                break;
-            }
-        for (std::size_t c = 1; c < t.values.size(); ++c)
-            grid->SetItem(i, static_cast<int>(c),
+        const std::uint64_t rn = recno_of(t);
+        auto state_of = [&]() {
+            Cursor::RowState st = ri < states.size() ? states[ri] : Cursor::RowState::Current;
+            if (st == Cursor::RowState::Current && deleted_of(t)) st = Cursor::RowState::Deleted;
+            return wxString(state_text(st));
+        };
+        const wxString first = rec_col == 0 ? (rn ? wxString::Format("%llu", static_cast<unsigned long long>(rn)) : wxString())
+                             : state_col == 0 ? state_of()
+                             : wxString::FromUTF8(shown(0, t.values[0]).c_str());
+        const long i = grid->InsertItem(row, first);
+        if (rn) grid->SetItemData(i, static_cast<wxUIntPtr>(rn));
+        if (state_col > 0) grid->SetItem(i, state_col, state_of());
+        for (std::size_t c = (lead == 0 ? 1 : 0); c < t.values.size(); ++c)
+            grid->SetItem(i, lead + static_cast<int>(c),
                           wxString::FromUTF8(shown(c, t.values[c]).c_str()));
         ++row;
     }
+    if (keep) {
+        for (long i = 0; i < grid->GetItemCount(); ++i)
+            if (static_cast<std::uint64_t>(grid->GetItemData(i)) == keep) {
+                grid->SetItemState(i, wxLIST_STATE_SELECTED | wxLIST_STATE_FOCUSED,
+                                   wxLIST_STATE_SELECTED | wxLIST_STATE_FOCUSED);
+                grid->EnsureVisible(i);
+                break;
+            }
+    }
+}
+
+void set_options(wxListCtrl* grid, const Options& options) {
+    View& v = g_view[grid];
+    v.opts = options;
+    g_grid_cols.erase(grid);
+    grid->DeleteAllItems();
+    grid->DeleteAllColumns();
+    v.lead = 0;
+    Provider* data = data_of(grid);
+    if (v.stream && data) fill(grid, *v.stream, v.rows, *data);
+}
+
+long page_to(wxListCtrl* grid, std::size_t skip) {
+    View& v = g_view[grid];
+    v.skip = skip;
+    Provider* data = data_of(grid);
+    if (!v.stream || !data) return 0;
+    fill(grid, *v.stream, v.rows, *data);
+    return grid->GetItemCount();
+}
+
+std::size_t skip_of(wxListCtrl* grid) {
+    const auto it = g_view.find(grid);
+    return it == g_view.end() ? 0 : it->second.skip;
 }
 
 void fill_pending(bool from_tab) {
@@ -570,7 +680,8 @@ void edit_wire(wxListCtrl* grid, Cursor& s, int slot, int rows,
 }
 
 Cursor& bind(wxListCtrl* grid, std::unique_ptr<Cursor> cursor, std::size_t max_rows,
-             Provider& data) {
+             Provider& data, const Options& options) {
+    g_view[grid].opts = options;
     if (g_owned.count(grid)) return rebind(grid, std::move(cursor));
     Owned& o = g_owned[grid];
     o.cursor = std::move(cursor);
@@ -607,11 +718,14 @@ Cursor& rebind(wxListCtrl* grid, std::unique_ptr<Cursor> cursor) {
     g_grid_cols.erase(grid);
     grid->DeleteAllItems();
     grid->DeleteAllColumns();
+    g_view[grid].skip = 0;   // a new table starts on its first page
+    g_view[grid].lead = 0;
     fill(grid, now, it->second.rows, *data);
     return now;
 }
 
 void forget(wxListCtrl* grid) {
+    g_view.erase(grid);
     g_data.erase(grid);
     g_grid_cols.erase(grid);
     g_pending.erase(grid);
@@ -633,6 +747,7 @@ void clear() {
     g_drill.clear();
     g_grid_cols.clear();
     g_data.clear();
+    g_view.clear();
     g_on_filled = nullptr;
     g_after_fill = nullptr;
     g_drill_parent = nullptr;

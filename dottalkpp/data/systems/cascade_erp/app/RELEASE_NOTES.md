@@ -7,6 +7,10 @@ version; the engine inside it keeps its own ("beta 1.e").
 
 ## Unreleased (version not bumped yet)
 
+- Shared grid paging and row state (DQ-0134): the shared grid can page
+  through a table, show leading Record and State columns, and keep the
+  current record selected. The Cascade app does not turn these on yet, so
+  nothing changes on screen.
 - Shared grid code (DQ-0128): filling a grid, the drill-down to child tabs,
   the status bar and editing now live in one file (gui/uidef/uidef_grid.cpp)
   that the ArcticTalk Workbench can use too. Nothing changes on screen.

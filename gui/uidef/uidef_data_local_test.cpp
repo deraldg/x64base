@@ -94,8 +94,34 @@ int main() {
             cur->set_filter("NUMBER > 150");
             auto capped = cur->page(20);
             check(capped.size() == 20 && first_last(capped) == "151..170", "max_rows still caps the page" + mode);
+            // DQ-0134: paging. Skipped rows count after the filter.
+            cur->set_filter("");
+            auto second = cur->page_from(100, 100);
+            check(second.size() == 100 && first_last(second) == "101..200", "page_from(100, 100) = 101..200" + mode);
+            auto last = cur->page_from(200, 100);
+            check(last.size() == 5 && first_last(last) == "201..205", "page_from(200, 100) = 201..205" + mode);
+            cur->set_filter("NUMBER > 150");
+            auto fpage = cur->page_from(10, 10);
+            check(fpage.size() == 10 && first_last(fpage) == "161..170", "filtered page_from(10, 10) = 161..170" + mode);
+            cur->set_filter("");
         }
         cli::Settings::instance().deleted_on = false;
+        {
+            // DQ-0134: states() and current_record().
+            auto cur = data.cursor("PEOPLE.*", 0, "PEOPLE");
+            xbase::DbArea& a = eng.area(0);
+            check(a.gotoRec64(4) && a.deleteCurrent() && a.writeCurrent(), "fixture: record 4 deleted");
+            (void)a.gotoRec64(9);
+            check(cur->current_record() == 9, "current_record() is the table's record (9)");
+            const auto st = cur->states({3, 4, 0});
+            check(st.size() == 3 && st[0] == uidef::data::Cursor::RowState::Current &&
+                  st[1] == uidef::data::Cursor::RowState::Deleted, "states(): 3 Current, 4 Deleted");
+            check(a.recno() == 9, "states() leaves the record pointer where it was");
+            cli::Settings::instance().deleted_on = true;
+            auto hidden = cur->page_from(0, 10);
+            check(hidden.size() == 10 && first_last(hidden) == "1..11", "SET DELETED ON: record 4 not shown, skip counts shown rows");
+            cli::Settings::instance().deleted_on = false;
+        }
         eng.area(0).close();
         shell_bind_engine(nullptr);
     }
