@@ -1,0 +1,23 @@
+AIF-198 C4 -- CANVAS OAuth2 sign-in and CANVASRO on Windows, proof (2026-12-19 PT)
+Platform: Grimwood, Windows x64, MSVC Release (existing D:\code\ccode build), WinHTTP.
+Tree: development 01d4c7da7 (Merge pull request #506), which holds PR 496 (C4).
+Run by the owner: pwsh -NoProfile -File D:\code\ccode\tmp\Check-CanvasC4-Windows.ps1
+Logs on Grimwood: dottalkpp\data\tmp\canvasc4_check_20261219_002258.log and canvasc4_runs_20261219_002258.log
+Test site: the offline fixture server (fake keys and tokens), 127.0.0.1 only; scratch data roots.
+
+==== Canvas C4 Windows check summary ====
+C4 present               PASS
+Build (Release)          PASS
+Fixture unit tests       PASS
+LOGIN end to end         PASS (19 of 19)
+http client              winhttp
+CANVASRO (WinHTTP)       PASS (11 of 11 markers)
+Kept for your keep/delete call (fake data only): %TEMP%\canvasc4_20261219_002258
+
+First attempt (canvasc4_runs_20261219_001815.log) stopped in the build, not in C4 code:
+  gui\uidef\house_dpi_aware.manifest : general error c1010070: Failed to load and parse the manifest.
+  LINK : fatal error LNK1327: failure during running mt.exe [build\uidef\arctictalk_workbench.vcxproj]
+Another lane's manifest; PR 506 (claude/dpi-manifest-fix) fixed it, and the second attempt above passed.
+
+Not covered here: the ShellExecuteW browser launch (the e2e uses NOBROWSER) and a public
+(PKCE-only) key against a real Canvas (needs canvas_current.sh in WSL).
