@@ -173,6 +173,20 @@ def modal_forms(rows):
     return result
 
 
+def combo_style(pr, oid=''):
+    """A combo's Style, as VFP's ComboBox.Style: 0 = dropdown combo (the
+    entry is editable), 2 = dropdown list (pick an item only). Absent = 0.
+    Every target makes the style when it makes the control: Win32 cannot turn
+    an editable combo into a list later (owner 2026-12-19: a host that tried
+    got a combo clipped to a thin strip on Windows). Anything else is refused.
+    """
+    v = str(pr.get('style', '0')).strip().strip('"') or '0'
+    if v not in ('0', '2'):
+        raise ValueError('REFUSED combo %s Style %s: use 0 (dropdown combo) '
+                         'or 2 (dropdown list)' % (oid, v))
+    return int(v)
+
+
 def refuse_unsupported_modals(rows, target):
     forms = modal_forms(rows)
     if forms:
