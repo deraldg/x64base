@@ -645,6 +645,7 @@ if(TARGET dottalkpp)
     datadict/ddict_dbf_reader.cpp
     datadict/ddict_catalog_view.cpp
     datadict/ddict_object_resolver.cpp
+    datadict/ddict_schema_model.cpp   # snapshot model: DDICT DIFF/ANOMALIES + Workbench Metadata (DQ-0094)
   )
 endif()
 

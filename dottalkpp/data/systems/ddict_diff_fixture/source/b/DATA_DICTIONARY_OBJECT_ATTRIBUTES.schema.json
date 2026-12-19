@@ -1,0 +1,40 @@
+{
+ "version": "1.0",
+ "name": "DATA_DICTIONARY_OBJECT_ATTRIBUTES",
+ "table": "DATA_DICTIONARY_OBJECT_ATTRIBUTES",
+ "encoding": "UTF-8",
+ "date_policy": "ISO",
+ "null_policy": "EMPTY_AS_EMPTY",
+ "logical_policy": "TF",
+ "fields": [
+  {
+   "name": "CATALOG_ATTRIBUTE_ID",
+   "type": "C",
+   "length": 32
+  },
+  {
+   "name": "CATALOG_OBJECT_ID",
+   "type": "C",
+   "length": 32
+  },
+  {
+   "name": "CATALOG_ATTRIBUTE_NAME",
+   "type": "C",
+   "length": 128
+  },
+  {
+   "name": "CATALOG_ATTRIBUTE_VALUE",
+   "type": "C",
+   "length": 254
+  },
+  {
+   "name": "CATALOG_ATTRIBUTE_DETAIL",
+   "type": "M"
+  },
+  {
+   "name": "EVIDENCE_RECORD_ID",
+   "type": "C",
+   "length": 64
+  }
+ ]
+}

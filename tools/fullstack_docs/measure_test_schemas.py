@@ -344,9 +344,15 @@ def sqlite_detail(f: Path) -> list[dict]:
         for name, kind in con.execute("SELECT name, type FROM sqlite_master WHERE type IN ('table','view') "
                                       "AND name NOT LIKE 'sqlite_%' ORDER BY type, name"):
             q = name.replace('"', '""')
+            info = list(con.execute(f'PRAGMA table_info("{q}")'))
             row = {"name": name, "kind": kind,
-                   "fields": [[c[1], c[2] or "", 0, 0] for c in con.execute(f'PRAGMA table_info("{q}")')],
+                   "fields": [[c[1], c[2] or "", 0, 0] for c in info],
                    "indexes": [], "relations": []}
+            # M4 (DQ-0094): the SQLite authority's primary key (table_info pk = its
+            # position in the key), so a diff against the x64 copy can say it was lost.
+            pk = [c[1] for c in sorted((c for c in info if c[5]), key=lambda c: c[5])]
+            if pk:
+                row["primary_key"] = pk
             if kind == "table":
                 row["rows"] = con.execute(f'SELECT count(*) FROM "{q}"').fetchone()[0]
                 for il in con.execute(f'PRAGMA index_list("{q}")'):

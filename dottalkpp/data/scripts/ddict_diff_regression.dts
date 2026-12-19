@@ -1,0 +1,115 @@
+; ============================================================
+; DDICT DIFF / ANOMALIES -- METADATA VIEWER M4 (2026-12-19 PT, DQ-0094)
+;
+; WHY THIS EXISTS. The harvest writes a dated data-dictionary snapshot per run
+; (datadict/harvest/<date>). M4 compares two snapshots (or two families in one,
+; e.g. MCC x64 against x32) and lists review items (anomalies) in one. Both read
+; through the model the Workbench Metadata page uses (src/datadict/ddict_schema_model.cpp).
+; Design: docs/maintenance/lanes/self_describing_objects/METADATA_VIEWER_SCOPING_V1.md
+;
+; FIXTURE. systems/ddict_diff_fixture/source/a and /b, written by its
+; make_fixture.py through dictionary_snapshot.build_graph. a: schema.ddd_demo
+; (DDDPARENT ID N6 tag ID, AMT N8.2; DDDCHILD PID, NOTE C30, relation to
+; DDDPARENT) and schema.ddd_x32 (the same, flavor x32). b: schema.ddd_demo with
+; AMT N10.2, new CODE, NOTE gone and a relation to a table that is not there;
+; schema.ddd_vfp (x64 flavor in a dbf/vfp folder). Loaded into dbf/a and dbf/b
+; with DDL CREATE ... SEED CSV, erased at both ends.
+;
+; WHAT IS ASSERTED (DdictDiffV1):
+;   DDD-T1  the twelve tables load.
+;   DDD-T2  DDICT DIFF a b: x32 removed, vfp added, AMT N(8,2) -> N(10,2), CODE
+;           added, NOTE removed; 1 family compared.
+;   DDD-T3  the same AS JSON: valid JSON with the same change count.
+;   DDD-T4  DDICT FROM a DIFF FAMILY schema.ddd_demo schema.ddd_x32: flavor is
+;           not a change; tags CDX same; 0 changes.
+;   DDD-T5  DDICT FROM b ANOMALIES: RELATION_TO_MISSING_TABLE, RELATION_FIELD_NO_INDEX,
+;           FLAVOR_MISMATCH (vfp), NO_PRIMARY_KEY folded per family.
+;   DDD-T6  refusals exact.
+; ============================================================
+SET ECHO OFF
+STOP_ON_ERROR OFF
+
+FORMULA "DDICT-DIFF-REGRESSION-BEGIN"
+SET PATH DBF systems/ddict_diff_fixture/dbf/a
+SET PATH INDEXES systems/ddict_diff_fixture/dbf/a
+SET PATH LMDB systems/ddict_diff_fixture/dbf/a
+ERASE DATA_DICTIONARY_RUNS CONFIRM
+ERASE DATA_DICTIONARY_OBJECTS CONFIRM
+ERASE DATA_DICTIONARY_OBJECT_ATTRIBUTES CONFIRM
+ERASE DATA_DICTIONARY_RELATION_EDGES CONFIRM
+ERASE DATA_DICTIONARY_EVIDENCE_RECORDS CONFIRM
+ERASE DATA_DICTIONARY_GATE_RECORDS CONFIRM
+SET PATH DBF systems/ddict_diff_fixture/dbf/b
+SET PATH INDEXES systems/ddict_diff_fixture/dbf/b
+SET PATH LMDB systems/ddict_diff_fixture/dbf/b
+ERASE DATA_DICTIONARY_RUNS CONFIRM
+ERASE DATA_DICTIONARY_OBJECTS CONFIRM
+ERASE DATA_DICTIONARY_OBJECT_ATTRIBUTES CONFIRM
+ERASE DATA_DICTIONARY_RELATION_EDGES CONFIRM
+ERASE DATA_DICTIONARY_EVIDENCE_RECORDS CONFIRM
+ERASE DATA_DICTIONARY_GATE_RECORDS CONFIRM
+
+FORMULA "DDD-T1-BEGIN"
+DDL CREATE DBF X64 ../systems/ddict_diff_fixture/dbf/a/DATA_DICTIONARY_RUNS.dbf FROM systems/ddict_diff_fixture/source/a/DATA_DICTIONARY_RUNS.schema.json SEED CSV systems/ddict_diff_fixture/source/a/DATA_DICTIONARY_RUNS.csv
+DDL CREATE DBF X64 ../systems/ddict_diff_fixture/dbf/a/DATA_DICTIONARY_OBJECTS.dbf FROM systems/ddict_diff_fixture/source/a/DATA_DICTIONARY_OBJECTS.schema.json SEED CSV systems/ddict_diff_fixture/source/a/DATA_DICTIONARY_OBJECTS.csv
+DDL CREATE DBF X64 ../systems/ddict_diff_fixture/dbf/a/DATA_DICTIONARY_OBJECT_ATTRIBUTES.dbf FROM systems/ddict_diff_fixture/source/a/DATA_DICTIONARY_OBJECT_ATTRIBUTES.schema.json SEED CSV systems/ddict_diff_fixture/source/a/DATA_DICTIONARY_OBJECT_ATTRIBUTES.csv
+DDL CREATE DBF X64 ../systems/ddict_diff_fixture/dbf/a/DATA_DICTIONARY_RELATION_EDGES.dbf FROM systems/ddict_diff_fixture/source/a/DATA_DICTIONARY_RELATION_EDGES.schema.json SEED CSV systems/ddict_diff_fixture/source/a/DATA_DICTIONARY_RELATION_EDGES.csv
+DDL CREATE DBF X64 ../systems/ddict_diff_fixture/dbf/a/DATA_DICTIONARY_EVIDENCE_RECORDS.dbf FROM systems/ddict_diff_fixture/source/a/DATA_DICTIONARY_EVIDENCE_RECORDS.schema.json SEED CSV systems/ddict_diff_fixture/source/a/DATA_DICTIONARY_EVIDENCE_RECORDS.csv
+DDL CREATE DBF X64 ../systems/ddict_diff_fixture/dbf/a/DATA_DICTIONARY_GATE_RECORDS.dbf FROM systems/ddict_diff_fixture/source/a/DATA_DICTIONARY_GATE_RECORDS.schema.json SEED CSV systems/ddict_diff_fixture/source/a/DATA_DICTIONARY_GATE_RECORDS.csv
+DDL CREATE DBF X64 ../systems/ddict_diff_fixture/dbf/b/DATA_DICTIONARY_RUNS.dbf FROM systems/ddict_diff_fixture/source/b/DATA_DICTIONARY_RUNS.schema.json SEED CSV systems/ddict_diff_fixture/source/b/DATA_DICTIONARY_RUNS.csv
+DDL CREATE DBF X64 ../systems/ddict_diff_fixture/dbf/b/DATA_DICTIONARY_OBJECTS.dbf FROM systems/ddict_diff_fixture/source/b/DATA_DICTIONARY_OBJECTS.schema.json SEED CSV systems/ddict_diff_fixture/source/b/DATA_DICTIONARY_OBJECTS.csv
+DDL CREATE DBF X64 ../systems/ddict_diff_fixture/dbf/b/DATA_DICTIONARY_OBJECT_ATTRIBUTES.dbf FROM systems/ddict_diff_fixture/source/b/DATA_DICTIONARY_OBJECT_ATTRIBUTES.schema.json SEED CSV systems/ddict_diff_fixture/source/b/DATA_DICTIONARY_OBJECT_ATTRIBUTES.csv
+DDL CREATE DBF X64 ../systems/ddict_diff_fixture/dbf/b/DATA_DICTIONARY_RELATION_EDGES.dbf FROM systems/ddict_diff_fixture/source/b/DATA_DICTIONARY_RELATION_EDGES.schema.json SEED CSV systems/ddict_diff_fixture/source/b/DATA_DICTIONARY_RELATION_EDGES.csv
+DDL CREATE DBF X64 ../systems/ddict_diff_fixture/dbf/b/DATA_DICTIONARY_EVIDENCE_RECORDS.dbf FROM systems/ddict_diff_fixture/source/b/DATA_DICTIONARY_EVIDENCE_RECORDS.schema.json SEED CSV systems/ddict_diff_fixture/source/b/DATA_DICTIONARY_EVIDENCE_RECORDS.csv
+DDL CREATE DBF X64 ../systems/ddict_diff_fixture/dbf/b/DATA_DICTIONARY_GATE_RECORDS.dbf FROM systems/ddict_diff_fixture/source/b/DATA_DICTIONARY_GATE_RECORDS.schema.json SEED CSV systems/ddict_diff_fixture/source/b/DATA_DICTIONARY_GATE_RECORDS.csv
+FORMULA "DDD-T1-END"
+
+FORMULA "DDD-T2-BEGIN"
+DDICT DIFF systems/ddict_diff_fixture/dbf/a systems/ddict_diff_fixture/dbf/b
+FORMULA "DDD-T2-END"
+
+FORMULA "DDD-T3-BEGIN"
+DDICT DIFF systems/ddict_diff_fixture/dbf/a systems/ddict_diff_fixture/dbf/b AS JSON
+FORMULA "DDD-T3-END"
+
+FORMULA "DDD-T4-BEGIN"
+DDICT FROM systems/ddict_diff_fixture/dbf/a DIFF FAMILY schema.ddd_demo schema.ddd_x32
+FORMULA "DDD-T4-END"
+
+FORMULA "DDD-T5-BEGIN"
+DDICT FROM systems/ddict_diff_fixture/dbf/b ANOMALIES
+FORMULA "DDD-T5-END"
+
+FORMULA "DDD-T6-BEGIN"
+DDICT DIFF
+DDICT DIFF systems/ddict_diff_fixture/dbf/a
+DDICT DIFF systems/ddict_diff_fixture/dbf/a no_such_folder
+DDICT DIFF FAMILY schema.ddd_demo
+DDICT FROM systems/ddict_diff_fixture/dbf/a DIFF FAMILY schema.ddd_demo schema.nope
+DDICT FROM systems/ddict_diff_fixture/dbf/a DIFF systems/ddict_diff_fixture/dbf/a systems/ddict_diff_fixture/dbf/b
+DDICT FROM systems/ddict_diff_fixture/dbf/b ANOMALIES FAMILY schema.nope
+DDICT FROM systems/ddict_diff_fixture/dbf/b ANOMALIES AS TABLE
+FORMULA "DDD-T6-END"
+
+SET PATH DBF systems/ddict_diff_fixture/dbf/a
+SET PATH INDEXES systems/ddict_diff_fixture/dbf/a
+SET PATH LMDB systems/ddict_diff_fixture/dbf/a
+ERASE DATA_DICTIONARY_RUNS CONFIRM
+ERASE DATA_DICTIONARY_OBJECTS CONFIRM
+ERASE DATA_DICTIONARY_OBJECT_ATTRIBUTES CONFIRM
+ERASE DATA_DICTIONARY_RELATION_EDGES CONFIRM
+ERASE DATA_DICTIONARY_EVIDENCE_RECORDS CONFIRM
+ERASE DATA_DICTIONARY_GATE_RECORDS CONFIRM
+SET PATH DBF systems/ddict_diff_fixture/dbf/b
+SET PATH INDEXES systems/ddict_diff_fixture/dbf/b
+SET PATH LMDB systems/ddict_diff_fixture/dbf/b
+ERASE DATA_DICTIONARY_RUNS CONFIRM
+ERASE DATA_DICTIONARY_OBJECTS CONFIRM
+ERASE DATA_DICTIONARY_OBJECT_ATTRIBUTES CONFIRM
+ERASE DATA_DICTIONARY_RELATION_EDGES CONFIRM
+ERASE DATA_DICTIONARY_EVIDENCE_RECORDS CONFIRM
+ERASE DATA_DICTIONARY_GATE_RECORDS CONFIRM
+SET PATH DBF dbf
+SET PATH INDEXES indexes
+SET PATH LMDB lmdb
+FORMULA "DDICT-DIFF-REGRESSION-END"
