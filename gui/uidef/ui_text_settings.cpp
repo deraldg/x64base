@@ -1,0 +1,225 @@
+// gui/uidef/ui_text_settings.cpp -- see ui_text_settings.hpp for the contract.
+#include "ui_text_settings.hpp"
+
+#include <wx/frame.h>
+#include <wx/listctrl.h>
+#include <wx/menu.h>
+#include <wx/settings.h>
+#include <wx/window.h>
+
+#include <nlohmann/json.hpp>
+
+#include <algorithm>
+#include <cmath>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <map>
+#include <string>
+
+namespace uidef_text {
+namespace {
+
+namespace fs = std::filesystem;
+
+constexpr int kMin = 8;
+constexpr int kMax = 32;
+
+struct Settings {
+    int size = 0;              // points; 0 = system default
+    std::string family;        // "" = system default
+    std::string fixed;         // monospace family; "" = system default
+};
+
+fs::path file_path() {
+#ifdef _WIN32
+    if (const char* l = std::getenv("LOCALAPPDATA"); l && *l)
+        return fs::path(l) / "x64base" / "ui" / "text_size.json";
+    return {};
+#else
+    if (const char* x = std::getenv("XDG_CONFIG_HOME"); x && *x)
+        return fs::path(x) / "x64base" / "ui" / "text_size.json";
+    if (const char* h = std::getenv("HOME"); h && *h)
+        return fs::path(h) / ".config" / "x64base" / "ui" / "text_size.json";
+    return {};
+#endif
+}
+
+// The whole file as an object; anything missing or bad reads as {}.
+nlohmann::json read_object() {
+    const fs::path p = file_path();
+    if (p.empty()) return nlohmann::json::object();
+    std::ifstream in(p, std::ios::binary);
+    if (!in) return nlohmann::json::object();
+    const nlohmann::json j = nlohmann::json::parse(in, nullptr, /*allow_exceptions=*/false);
+    return j.is_object() ? j : nlohmann::json::object();
+}
+
+Settings from(const nlohmann::json& j) {
+    Settings s;
+    if (const auto it = j.find("font_size"); it != j.end() && it->is_number()) {
+        const double v = it->get<double>();
+        if (v > 0) s.size = std::clamp(static_cast<int>(std::lround(v)), kMin, kMax);
+    }
+    if (const auto it = j.find("font_family"); it != j.end() && it->is_string()) s.family = it->get<std::string>();
+    if (const auto it = j.find("fixed_family"); it != j.end() && it->is_string()) s.fixed = it->get<std::string>();
+    return s;
+}
+
+// Rewrite the whole file: keys this app does not know are kept. Temp file, then
+// replace, so a reader never sees half a file. A failure leaves the old file.
+void save(const Settings& s) {
+    const fs::path p = file_path();
+    if (p.empty()) return;
+    nlohmann::json j = read_object();
+    j["version"] = 1;
+    if (s.size > 0) j["font_size"] = s.size;
+    else j.erase("font_size");
+    j["font_family"] = s.family;
+    j["fixed_family"] = s.fixed;
+    std::error_code ec;
+    fs::create_directories(p.parent_path(), ec);
+    const fs::path tmp = p.string() + ".tmp";
+    {
+        std::ofstream out(tmp, std::ios::binary | std::ios::trunc);
+        if (!out) return;
+        out << j.dump(2) << "\n";
+        if (!out) return;
+    }
+    fs::rename(tmp, p, ec);
+    if (ec) fs::remove(tmp, ec);
+}
+
+Settings g_now;
+// Each window before any change: its own font, and its kind's toolkit default
+// size (read then: on GTK the default follows the live widget, so read after a
+// parent changed it reports the new size).
+struct Base { wxFont font; int ref = 0; };
+std::map<wxWindow*, Base> g_base;
+
+// The size a plain control shows: the main window's own font before any
+// change (what the toolkit really gives it), else the system GUI font.
+int g_reference = 0;
+int system_size() {
+    if (g_reference > 0) return g_reference;
+    const int pt = wxSystemSettings::GetFont(wxSYS_DEFAULT_GUI_FONT).GetPointSize();
+    return pt > 0 ? pt : 9;
+}
+
+Base base_of(wxWindow* w) {
+    const auto it = g_base.find(w);
+    if (it != g_base.end()) return it->second;
+    Base b;
+    b.font = w->GetFont();
+    const wxFont dflt = w->GetDefaultAttributes().font;
+    b.ref = dflt.IsOk() ? dflt.GetPointSize() : 0;
+    g_base.emplace(w, b);
+    w->Bind(wxEVT_DESTROY, [w](wxWindowDestroyEvent& e) {
+        if (e.GetEventObject() == w) g_base.erase(w);
+        e.Skip();
+    });
+    return b;
+}
+
+void apply_one(wxWindow* w, const Settings& s, int sys) {
+    const Base bb = base_of(w);
+    const wxFont& base = bb.font;
+    if (!base.IsOk()) return;
+    wxFont f = base;
+    if (s.size > 0) {
+        // Each kind of control has its own toolkit default (GTK buttons and
+        // tabs are not the list's size). A control at its default gets exactly
+        // the chosen size; an authored font keeps its proportion to it.
+        const int ref = bb.ref > 0 ? bb.ref : sys;
+        const int b = base.GetPointSize() > 0 ? base.GetPointSize() : ref;
+        f.SetPointSize(std::max(1, static_cast<int>(std::lround(double(b) * s.size / ref))));
+    }
+    const bool fixed = base.GetFamily() == wxFONTFAMILY_TELETYPE || base.IsFixedWidth();
+    const std::string& face = fixed ? s.fixed : s.family;
+    if (!face.empty()) f.SetFaceName(wxString::FromUTF8(face.c_str()));
+    const int was = w->GetFont().GetPointSize();
+    w->SetFont(f);
+    w->InvalidateBestSize();   // buttons and labels re-measure for the new letters
+    // A grid's columns were sized for the old letters: keep them in proportion.
+    if (auto* list = dynamic_cast<wxListCtrl*>(w); list && was > 0 && f.GetPointSize() != was) {
+        for (int c = 0; c < list->GetColumnCount(); ++c) {
+            const int cw = list->GetColumnWidth(c);
+            if (cw > 0) list->SetColumnWidth(c, std::max(1, static_cast<int>(std::lround(double(cw) * f.GetPointSize() / was))));
+        }
+    }
+}
+
+void apply_tree(wxWindow* w, const Settings& s, int sys) {
+    apply_one(w, s, sys);
+    // A list control passes its font to its own header and rows (the generic
+    // control's inner windows); setting those one by one left them unequal.
+    if (dynamic_cast<wxListCtrl*>(w)) return;
+    for (wxWindow* c : w->GetChildren())
+        if (!c->IsTopLevel()) apply_tree(c, s, sys);
+}
+
+// Every window's own font, read before any is changed: a child with no font
+// of its own reports its parent's, so reading after the parent changed took
+// the new size as its base (measured: tabs and buttons stuck at the new size
+// after Normal text size).
+void capture_tree(wxWindow* w) {
+    base_of(w);
+    if (dynamic_cast<wxListCtrl*>(w)) return;
+    for (wxWindow* c : w->GetChildren())
+        if (!c->IsTopLevel()) capture_tree(c);
+}
+
+void apply_all(wxWindow* top, const Settings& s) {
+    capture_tree(top);
+    apply_tree(top, s, system_size());
+    top->Layout();
+    top->SendSizeEvent();
+    top->Refresh();
+}
+
+void change(wxFrame* frame, int step) {
+    const int sys = system_size();
+    Settings s = g_now;
+    if (step == 0) s = Settings{};
+    else s.size = std::clamp((s.size > 0 ? s.size : sys) + step, kMin, kMax);
+    g_now = s;
+    apply_all(frame, s);
+    for (wxWindow* c : frame->GetChildren())   // open dialogs too
+        if (c->IsTopLevel()) apply_all(c, s);
+    save(s);
+}
+
+}  // namespace
+
+void install(wxFrame* frame) {
+    if (!frame) return;
+    g_reference = base_of(frame).font.GetPointSize();
+    g_now = from(read_object());
+    if (g_now.size > 0 || !g_now.family.empty() || !g_now.fixed.empty()) apply_all(frame, g_now);
+
+    wxMenuBar* bar = frame->GetMenuBar();
+    if (!bar) { bar = new wxMenuBar; frame->SetMenuBar(bar); }
+    // An app that already has a View menu (the Workbench) gets the items there.
+    const int at = bar->FindMenu("View");
+    wxMenu* view = at != wxNOT_FOUND ? bar->GetMenu(static_cast<size_t>(at)) : new wxMenu;
+    if (at != wxNOT_FOUND && view->GetMenuItemCount() > 0) view->AppendSeparator();
+    const int up = wxWindow::NewControlId(), down = wxWindow::NewControlId(), normal = wxWindow::NewControlId();
+    view->Append(up, "&Larger text\tCtrl+=");
+    view->Append(down, "&Smaller text\tCtrl+-");
+    view->Append(normal, "&Normal text size\tCtrl+0");
+    if (at == wxNOT_FOUND) bar->Append(view, "&View");
+    frame->Bind(wxEVT_MENU, [frame](wxCommandEvent&) { change(frame, +1); }, up);
+    frame->Bind(wxEVT_MENU, [frame](wxCommandEvent&) { change(frame, -1); }, down);
+    frame->Bind(wxEVT_MENU, [frame](wxCommandEvent&) { change(frame, 0); }, normal);
+}
+
+void dress(wxWindow* top) {
+    if (top && (g_now.size > 0 || !g_now.family.empty() || !g_now.fixed.empty())) {
+        capture_tree(top);
+        apply_tree(top, g_now, system_size());
+        top->Layout();
+        top->Fit();
+    }
+}
+
+}  // namespace uidef_text

@@ -637,7 +637,7 @@ static std::string fold_constant_date_algebra_in_text(xbase::DbArea& A, const st
     return s;
 }
 
-// --- Constant-call hoisting (columnar lane C0d, DQ-0112) ---------------------
+// --- Constant-call hoisting (columnar lane C0d, DQ-0113) ---------------------
 // compile_bool_predicate compiles a FOR condition once only when the text
 // preprocessing above is a no-op, because an expanded call such as UPPER(NAME)
 // has a different value on every row. A call whose arguments are literals and

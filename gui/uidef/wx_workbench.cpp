@@ -15,6 +15,7 @@
 // The x64base mark (the smiling database, identity intake 2026-07-12 image 5):
 // the tracked icon set in src/gui/wx/res, linked in, never read from disk.
 #include "app_icon.hpp"
+#include "ui_text_settings.hpp"   // one text size for the house apps
 #include <wx/aboutdlg.h>
 #include <wx/listctrl.h>
 #include <wx/combobox.h>
@@ -2787,4 +2788,7 @@ void uidef_after_init(wxWindow* window) {
         if (e.GetWindow() == frame) controller->shutdown();
         e.Skip();
     });
+    // One text size for the house apps (owner 2026-12-19): the per-user file the
+    // LabTalk Portal and the Cascade app use too (ui_text_settings.hpp).
+    uidef_text::install(frame);
 }
