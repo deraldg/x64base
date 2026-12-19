@@ -22,6 +22,9 @@ struct MetadataSource {
     std::string label;
     std::filesystem::path folder;
     bool snapshot{};
+    // M5b (DQ-0095): a running x64base_sqld (host:port/database) instead of a
+    // folder; the Workbench reads it over XWP META. Empty for a folder.
+    std::string server;
 };
 std::vector<MetadataSource> metadata_sources(const std::filesystem::path& data_root);
 

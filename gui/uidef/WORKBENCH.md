@@ -221,10 +221,26 @@ reads through the same catalog reader as `DDICT FROM <folder>`, so the two agree
   same as `DDICT DIFF` and `DDICT ANOMALIES`, which read through the same model
   (src/datadict/ddict_schema_model.cpp).
 - A snapshot is written by `measure_test_schemas.py --engine ... --dictionary-snapshot`.
+- **Over a server** (M5b, DQ-0095). When `UIDEF_SERVER=host:port/database`,
+  `UIDEF_SERVER_MEMBER` and `UIDEF_SERVER_TOKEN_FILE` are set (the Cascade
+  app's server-mode settings), the chooser lists **Server host:port/database**
+  first and the page reads that database from a running x64base_sqld over XWP
+  1.4 META (tables 1, primary keys 3, indexes 4, display 6, relations 7) plus
+  one row count per table, through one read-only connection
+  (`workbench_metadata_server.cpp`). Every tab works as for a snapshot; Rules
+  stays empty (XWP serves no field rules). **Compare with** a snapshot compares
+  the server database with the harvested family that shares most of its table
+  names. A server below XWP 1.4 is named in the status line.
 
 Proof: `uidef_metadata_test` (model, read-only) and `--metadata-smoke <report>`
 (the page over the test's fixture snapshot; `--metadata-table [<family>/]<name>`
 picks the table shown, `--metadata-show all|schemas|catalogs` the Show choice, `--metadata-compare <n>` compares with source n), both run by verify_workbench.py.
+Over a server: `uidef_metadata_server_test <x64base_sqld> [--serve <s>]`
+starts a scratch server over a copy of the Cascade x64 bundle and checks the
+server model against DESCRIBE DATABASE over the same copy, table by table
+(fields, primary key, stored captions, tags, relations, rows); `--serve`
+keeps it up and prints the UIDEF_SERVER settings for a `--metadata-smoke`
+run (report key `server=`).
 
 ## Paths and defaults
 

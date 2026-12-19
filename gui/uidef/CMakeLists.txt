@@ -262,6 +262,14 @@ if(UIDEF_BUILD_WORKBENCH)
   target_link_libraries(uidef_paths_test PRIVATE uidef_session dottalk_cli_runtime)
   add_executable(uidef_metadata_test workbench_metadata_test.cpp)   # metadata viewer M3 (DQ-0093)
   target_link_libraries(uidef_metadata_test PRIVATE uidef_session dottalk_cli_runtime)
+  # Metadata viewer M5b (DQ-0095): the page's server source against DESCRIBE
+  # DATABASE over the same folder, through a scratch x64base_sqld.
+  add_executable(uidef_metadata_server_test workbench_metadata_server_test.cpp workbench_metadata_server.cpp)
+  target_link_libraries(uidef_metadata_server_test PRIVATE uidef_session dottalk_cli_runtime)
+  target_compile_definitions(uidef_metadata_server_test PRIVATE DOTTALK_SOURCE_ROOT="${DOTTALK_ROOT}")
+  if(WIN32)
+    target_link_libraries(uidef_metadata_server_test PRIVATE ws2_32)
+  endif()
   add_executable(uidef_images_test workbench_images_test.cpp)
   target_link_libraries(uidef_images_test PRIVATE uidef_session dottalk_cli_runtime)
   add_executable(uidef_table_test workbench_table_test.cpp)
@@ -346,8 +354,12 @@ if(UIDEF_BUILD_WORKBENCH)
   add_executable(arctictalk_workbench WIN32 "${_wb_cpp}" wx_workbench.cpp
     ui_text_settings.cpp   # one text size for the house apps (owner 2026-12-19)
     uidef_grid.cpp         # shared grids phase 2 (DQ-0132): the Cascade app's grid
+    workbench_metadata_server.cpp   # metadata viewer M5b (DQ-0095): the Metadata page over x64base_sqld
     "${DOTTALK_ROOT}/src/gui/core/localization.cpp")
   target_link_libraries(arctictalk_workbench PRIVATE uidef_data_session uidef_session dottalk_cli_runtime ${wxWidgets_LIBRARIES})
+  if(WIN32)
+    target_link_libraries(arctictalk_workbench PRIVATE ws2_32)   # M5b: the Metadata page's XWP client
+  endif()
   # The x64base logo (owner, 2026-12-15): reuse the tracked icon set the wx GUI
   # already carries (src/gui/wx/res, provenance in its README). On Windows the
   # .rc links the .ico as the exe icon (Explorer) and the named resource
@@ -385,7 +397,7 @@ if(UIDEF_BUILD_WORKBENCH)
   # and build_workbench.py look (DQ-0157: the five newer tests landed in
   # uidef/<config> and verify_workbench.py stopped on uidef_metadata_test).
   foreach(_exe arctictalk_workbench uidef_catalog_test uidef_session_test uidef_paths_test uidef_images_test uidef_table_test uidef_save_test uidef_memo_image_test uidef_store_image_test
-               uidef_metadata_test uidef_describe_test uidef_provider_test uidef_grid_test uidef_data_local_test)
+               uidef_metadata_test uidef_metadata_server_test uidef_describe_test uidef_provider_test uidef_grid_test uidef_data_local_test)
     set_target_properties(${_exe} PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
   endforeach()
   enable_testing()
@@ -393,6 +405,9 @@ if(UIDEF_BUILD_WORKBENCH)
   add_test(NAME uidef_session_test COMMAND uidef_session_test)
   add_test(NAME uidef_paths_test COMMAND uidef_paths_test)
   add_test(NAME uidef_metadata_test COMMAND uidef_metadata_test)
+  if(TARGET x64base_sqld)
+    add_test(NAME uidef_metadata_server_test COMMAND uidef_metadata_server_test "$<TARGET_FILE:x64base_sqld>")
+  endif()
   add_test(NAME uidef_images_test COMMAND uidef_images_test)
   add_test(NAME uidef_table_test COMMAND uidef_table_test)
   add_test(NAME uidef_save_test COMMAND uidef_save_test)

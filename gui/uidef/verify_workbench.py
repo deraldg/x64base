@@ -124,6 +124,43 @@ def main():
         if 'anomalies_total=0\n' in cmp_report:
             raise RuntimeError('Metadata page smoke (compare): expected anomalies in the fixture')
         print('compare and anomalies: PASS', flush=True)
+        # M5b (DQ-0095): the page over a scratch x64base_sqld on a copy of the
+        # Cascade x64 bundle. The test checks the server model against DESCRIBE
+        # DATABASE, then keeps the server up for one page smoke.
+        sqld = binary_dir / ('x64base_sqld' + suffix)
+        if not sqld.exists():
+            print('metadata over a server: SKIPPED (x64base_sqld not built in ' + str(binary_dir) + ')', flush=True)
+        else:
+            serve = subprocess.Popen([str(binary_dir / ('uidef_metadata_server_test' + suffix)), str(sqld), '--serve', '90'],
+                                     stdout=subprocess.PIPE, text=True)
+            settings = {}
+            for line in serve.stdout:
+                print(line, end='', flush=True)
+                if '=' in line and line.split('=', 1)[0] in ('UIDEF_SERVER', 'UIDEF_SERVER_MEMBER', 'UIDEF_SERVER_TOKEN_FILE', 'STOP_FILE'):
+                    key, value = line.rstrip('\n').split('=', 1)
+                    settings[key] = value
+                if 'STOP_FILE' in settings or line.startswith('FAIL') or line.startswith('PASS'):
+                    break
+            try:
+                if 'STOP_FILE' not in settings:
+                    raise RuntimeError('Metadata server test did not start its server')
+                srv_path = Path(temp) / 'metadata-server.txt'
+                env = dict(os.environ, **{k: v for k, v in settings.items() if k != 'STOP_FILE'})
+                subprocess.run([str(workbench), '--data-root', meta_root, '--metadata-smoke', str(srv_path)],
+                               check=True, timeout=60, startupinfo=startup, env=env)
+                srv_report = srv_path.read_text()
+                print(srv_report, end='', flush=True)
+                for want in ('metadata_ok=1\n', 'families=1\n', 'tables=43\n', 'server=' + settings['UIDEF_SERVER'] + '\n'):
+                    if want not in srv_report:
+                        raise RuntimeError('Metadata page smoke (server): expected ' + want.strip())
+            finally:
+                if 'STOP_FILE' in settings:
+                    Path(settings['STOP_FILE']).write_text('stop\n')
+                rest = serve.communicate(timeout=60)[0]
+                print(rest, end='', flush=True)
+            if serve.returncode != 0 or 'PASS workbench metadata over the server' not in rest:
+                raise RuntimeError('Metadata server test failed')
+            print('metadata over a server: PASS', flush=True)
         if args.capture:
             for tab in ('fields', 'indexes', 'relations', 'provenance'):
                 shutil.copyfile(report_path.with_name('metadata-' + tab + '.png'),
