@@ -311,6 +311,7 @@ extern "C" void register_shell_commands(xbase::XBaseEngine& eng, bool include_ui
     registry().add("BUILDLMDB", [](DbArea& A, std::istringstream& S){ cmd_BUILDLMDB(A,S); });
     registry().add("BUILDCOL", [](DbArea& A, std::istringstream& S){ cmd_BUILDCOL(A,S); });
     registry().add("DROPCOL", [](DbArea& A, std::istringstream& S){ cmd_DROPCOL(A,S); });
+    registry().add("MERGECOL", [](DbArea& A, std::istringstream& S){ cmd_MERGECOL(A,S); });
     registry().add("LMDBDUMP",  [](DbArea& A, std::istringstream& S){ cmd_LMDB_DUMP(A,S); });
     registry().add("SETLMDB",   [](DbArea& A, std::istringstream& S){ cmd_SETLMDB(A,S);   });
     registry().add("LMDB",      [](DbArea& A, std::istringstream& S){ cmd_LMDB(A,S);      });

@@ -64,6 +64,7 @@
 //
 // related:
 //   DROPCOL
+//   MERGECOL
 //   STATUS
 //   BUILDLMDB
 
@@ -94,6 +95,49 @@
 //
 // related:
 //   BUILDCOL
+//   MERGECOL
+
+// @dottalk.usage v1
+// owner: DOT|MERGECOL
+// command: MERGECOL
+// category: index
+// status: supported
+// noargs: mutate
+// effect: rebuild
+// mutates: filesystem
+// usage-access: MERGECOL USAGE
+// summary:
+//   Fold the record of changed rows (<table>.xcold) into the column copy.
+//
+// usage:
+//   MERGECOL USAGE
+//   MERGECOL
+//   MERGECOL VERIFY
+//
+// examples:
+//   MERGECOL
+//   MERGECOL VERIFY
+//
+// notes:
+//   Columnar C3c (ruling C3-e). Only the blocks holding a row changed since
+//   the copy was built, and the rows appended since, are encoded from the
+//   table; every other block is taken from the old copy. The new copy is the
+//   one BUILDCOL would write (VERIFY agrees), written beside the table and
+//   renamed into place; the record of changes is removed only after that.
+//   Refused, with the reason, when the record does not cover every write
+//   (a crash, PACK, a writer without the hook): run BUILDCOL instead.
+//   Says so and writes nothing when the copy is already fresh.
+//   The trace suggests MERGECOL once more than a quarter of the blocks changed.
+//
+// risk:
+//   requires_open_table: yes except usage
+//   destructive: no -- replaces only the rebuildable .xcol file
+//   mutates_table_file: no
+//
+// related:
+//   BUILDCOL
+//   DROPCOL
+//   STATUS
 
 #include <cctype>
 #include <cstdio>
@@ -237,4 +281,50 @@ void cmd_DROPCOL(xbase::DbArea& A, std::istringstream& S)
         return;
     }
     cli::cmdout::print_line("DROPCOL: removed " + path);
+}
+
+void cmd_MERGECOL(xbase::DbArea& A, std::istringstream& S)
+{
+    std::string t;
+    S >> t;
+    if (!t.empty() && (up(t) == "USAGE" || up(t) == "HELP" || t == "?")) {
+        cli::cmdout::print_line("Usage: MERGECOL [VERIFY]   (folds <table>.xcold into <table>.xcol; BUILDCOL rebuilds whole)");
+        return;
+    }
+    bool verify = false;
+    if (!t.empty()) {
+        if (up(t) != "VERIFY") {
+            cli::cmdout::print_line("MERGECOL: unexpected '" + t + "'. Usage: MERGECOL [VERIFY]");
+            return;
+        }
+        verify = true;
+        std::string extra;
+        if (S >> extra) {
+            cli::cmdout::print_line("MERGECOL: unexpected '" + extra + "'. Usage: MERGECOL [VERIFY]");
+            return;
+        }
+    }
+    if (!A.isOpen()) {
+        cli::cmdout::print_line("MERGECOL: no table is open in this area.");
+        return;
+    }
+    const cli::xcol::MergeReport m = cli::xcol::merge(A);
+    if (!m.build.ok) {
+        cli::cmdout::print_line("MERGECOL: refused, " + m.build.error + ". Nothing was written.");
+        return;
+    }
+    if (m.already_fresh) {
+        cli::cmdout::print_line("MERGECOL: the column copy is already fresh; nothing to merge (" + m.build.path + ").");
+        if (verify) print_verify(A);
+        return;
+    }
+    char secs[32];
+    std::snprintf(secs, sizeof secs, "%.2f", m.build.seconds);
+    cli::cmdout::print_line("MERGECOL: " + std::to_string(m.build.rows) + " rows, " +
+                            std::to_string(m.build.columns) + " columns, " +
+                            std::to_string(m.build.blocks) + " blocks (" +
+                            std::to_string(m.encoded) + " encoded from the table, " +
+                            std::to_string(m.kept) + " kept), " +
+                            std::to_string((m.build.file_bytes + 1023) / 1024) + " KB in " + secs + " s -> " + m.build.path);
+    if (verify) print_verify(A);
 }
