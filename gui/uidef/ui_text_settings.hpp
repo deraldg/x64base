@@ -22,6 +22,7 @@
 
 class wxWindow;
 class wxFrame;
+class wxListBox;
 
 namespace uidef_text {
 
@@ -31,5 +32,10 @@ void install(wxFrame* frame);
 
 // A dialog built later (Add row): the same size and family.
 void dress(wxWindow* top);
+
+// A list box whose entries were just (re)filled: its minimum width fits the
+// widest entry in the current letters, capped at 40% of the screen (the rest
+// scrolls sideways). Also run for every list box when the size changes.
+void fit_list(wxListBox* list);
 
 }  // namespace uidef_text

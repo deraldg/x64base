@@ -15,6 +15,9 @@ version; the engine inside it keeps its own ("beta 1.e").
 - Layout follows the text size (DQ-0117): the edit hint wraps and the row
   buttons flow onto a new line, entry boxes keep room for their hint, lists
   scroll sideways, and the status bar grows to fit its line (checked 8, 20, 32 pt).
+- At large text sizes a page scrolls instead of squeezing a panel out of sight,
+  each grid keeps room for its header and a few rows, and "Roll back" keeps its
+  own width (DQ-0118).
 - Faster start (DQ-0062; owner 2026-12-17: "about a 20 second start time on
   the app"). The app used to read every grid on every tab before the window
   opened: on Grimwood over the server, 322 requests in 17 seconds. Now it

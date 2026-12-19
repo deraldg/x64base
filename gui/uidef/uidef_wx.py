@@ -344,7 +344,10 @@ def generate(path, title=None, dispatch=False, stream=False, edit=False):
             'list':   'new wxListBox(%s, wxID_ANY, %s, %s, 0, nullptr, wxLB_HSCROLL)',
             'combo':  'new wxComboBox(%s, wxID_ANY, wxEmptyString, %s, %s)',
             'panel':  'new wxPanel(%s, wxID_ANY, %s, %s)',
-            'page':   'new wxPanel(%s, wxID_ANY, %s, %s)',
+            # A page scrolls when its content no longer fits (a large text
+            # size), instead of squeezing a panel out of sight (owner
+            # 2026-12-18). It is still a wxPanel to everything that holds it.
+            'page':   'new wxScrolledWindow(%s, wxID_ANY, %s, %s)',
             'pageset': 'new wxNotebook(%s, wxID_ANY, %s, %s)',
             'splitter': 'new wxSplitterWindow(%s, wxID_ANY, %s, %s)',
         }.get(kind)
@@ -743,7 +746,7 @@ def generate(path, title=None, dispatch=False, stream=False, edit=False):
                 # and the buttons flow onto a new line when they do not fit, so
                 # the row reflows at every text size (8..32 pt, owner 2026-12-18).
                 body.append('%sauto* %s_edit = new wxBoxSizer(wxVERTICAL);' % (ind, v))
-                body.append('%sauto* %s_buttons = new wxWrapSizer(wxHORIZONTAL);' % (ind, v))
+                body.append('%sauto* %s_buttons = new wxWrapSizer(wxHORIZONTAL, 0);  /* 0: the last button keeps its size */' % (ind, v))
                 body.append('%sauto* %s_hint = new wxStaticText(%s, wxID_ANY, '
                             '"Double-click a cell (or F2) to stage a new value; the Delete key stages removing the row.",'
                             ' wxDefaultPosition, wxDefaultSize, wxST_NO_AUTORESIZE);'
@@ -793,6 +796,8 @@ def generate(path, title=None, dispatch=False, stream=False, edit=False):
             body.append('%sauto* %s = %s;' % (ind, v, ctor % (parent_var, cstr(cap), pos, size)))
         else:
             body.append('%sauto* %s = %s;' % (ind, v, ctor % (parent_var, pos, size)))
+        if kind == 'page':
+            body.append('%s%s->SetScrollRate(10, 10);' % (ind, v))
         if kind not in ('panel', 'page', 'pageset', 'splitter'):
             # Stable document identity for native host lookup, tooltips and
             # activation tests. Naming does not create a new dispatch scope.
@@ -1000,7 +1005,7 @@ def generate(path, title=None, dispatch=False, stream=False, edit=False):
     # building. Included unconditionally: the cost is compile time, and a
     # conditional include is one more thing that can be wrong per document.
     head = ['#include <wx/wx.h>\n#include <wx/splitter.h>', '#include <wx/notebook.h>', '#include <wx/gbsizer.h>',
-            '#include <wx/statbox.h>', '#include <wx/listctrl.h>', '#include <wx/wrapsizer.h>',
+            '#include <wx/statbox.h>', '#include <wx/listctrl.h>', '#include <wx/wrapsizer.h>', '#include <wx/scrolwin.h>',
             '#include <wx/treectrl.h>', '#include <map>', '#include <stdexcept>']
     REL_LINES = []
     for _pa, _ch, _ed in stream_relations:
