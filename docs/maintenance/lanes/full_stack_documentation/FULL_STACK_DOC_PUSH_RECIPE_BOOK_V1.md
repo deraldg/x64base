@@ -625,8 +625,11 @@ docs, but was a property of a FRESH WORKTREE or of the host:
    list, not two). A local-only target with no page in this tree is printed as an
    UNRUN-local note, not a finding. A local-only page that IS present is still
    checked. A gitignored source pattern that is absent is reported the same way.
-   DIAG-SDLCPARALLEL-002's slide PNGs are untracked rather than ignored, so that
-   row stays a known fresh-worktree gap under OI-068, recorded in its notes.
+   DIAG-SDLCPARALLEL-002's slide PNGs are untracked rather than ignored. They are a
+   2026-07-03 export of the storyboard .pptx, with no free-tool source. Owner
+   2026-12-19: "Rebuild them in Mermaid", in a separate lane. Until then the row
+   carries `LOCAL-ONLY-SOURCE` in its notes, and the checker reports its missing
+   pattern as an UNRUN-local note, not a finding.
 7. **The catalog pages were behind the engine.** Commands were 249 against 255,
    functions 80 against 85. `command_catalog_sync.py emit` and `fn-emit`
    re-derived both pages, and the diff was only the new and changed rows. The
