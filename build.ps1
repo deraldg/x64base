@@ -306,7 +306,7 @@ $WbTests = @('uidef_catalog_test','uidef_session_test','uidef_paths_test',
              'uidef_images_test','uidef_table_test','uidef_save_test',
              'uidef_memo_image_test','uidef_store_image_test','uidef_describe_test',
              'uidef_provider_test','uidef_metadata_test','uidef_grid_test',
-             'uidef_data_local_test','uidef_metadata_server_test','x64base_sqld')
+             'uidef_data_local_test','uidef_metadata_server_test','uidef_two_client_test','x64base_sqld')
 if ($WbEnabled) {
   $Targets += 'arctictalk_workbench'
   if ($Testing -and -not $NoTests) { $Targets += $WbTests }

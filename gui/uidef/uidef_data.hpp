@@ -155,5 +155,10 @@ public:
 // environment names a server (UIDEF_SERVER=host:port/database).
 Provider& provider();
 Provider& server_provider();
+// A second, independent server provider (its own connection and transaction),
+// reading UIDEF_SERVER* from the environment when it is made. The app uses the
+// single server_provider(); this lets a test run two apps' data layers in one
+// process (metadata viewer M5c, DQ-0095: two clients over one server).
+std::unique_ptr<Provider> make_server_provider();
 
 } // namespace uidef::data

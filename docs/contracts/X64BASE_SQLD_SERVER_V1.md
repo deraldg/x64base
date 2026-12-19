@@ -477,7 +477,23 @@ cannot disagree.
 | Shared readers | `cli::tableidx::table_index` (new, `table_index_locate.cpp`) and `cli::ddlrel` (new, `ddl_sidecar_relations.cpp`) are compiled into `x64base_sqld` and into the CLI; `DESCRIBE DATABASE` now answers from them too (its JSON is unchanged: DESCRIBE_DATABASE, METADATA_REPORTS_GOLDEN, DDICT_FROM, DDICT_DIFF and DESCRIBE PASS). The ODBC driver is unchanged; `SQLStatistics` and `SQLForeignKeys` can call the same readers later. |
 | Smoke | `sqld_smoke` 186 checks: kind 4 shape, tag order, the expression tag, X64 columns; kind 7 shape, logical names resolved (equal and by suffix), rules, PK_NAME, X64 columns; empty answers; `0A000` for 1.0 and 1.1 clients. |
 
-Measured in the cloud (Linux, g++ 13). Windows not run yet.
+Measured in the cloud (Linux, g++ 13). Windows: Check-M5 PASS on Grimwood 2026-12-19 PT.
+
+### 9j. Two apps over one server (2026-12-19 PT, metadata viewer M5c, DQ-0095)
+
+Owner: "open two guiapps over the server to see how they interact".
+`uidef_two_client_test` runs two copies of the Cascade app's server provider
+(`uidef::data::make_server_provider()`, new) as two members over one `read_write`
+scratch server on a Cascade copy with CDX + LMDB, plus a plain reader and the
+Workbench Metadata reader. Findings and the scenario table:
+`docs/maintenance/lanes/self_describing_objects/METADATA_VIEWER_M5C_TWO_CLIENTS_V1.md`.
+In short: no dirty reads; an open transaction holds the table lock
+(`<T>.dbf.lock` + `.tbj.lock`, OW3), so another app's edit of any row in that table
+is refused at once with `40001` and its whole transaction rolled back (D2);
+optimistic checks refuse stale and deleted rows; quitting rolls back; the server's
+writes keep the CDX/LMDB tag current (CLI SEEK after). App fix: after a `40001`
+that ends the transaction the provider stops counting staged edits and says so.
+Measured in the cloud (Linux, g++ 13); Windows: Check-M5C.
 
 ---
 
