@@ -3,6 +3,11 @@
 Status: APPROVED. Owner "go" 2026-12-19 12:15 AM PT on rulings W1-W5 as recommended
 (section 9). Phase 0 = DQ-0128 (PR 508), filter gap DQ-0129 (PR 509), phase 1 = DQ-0131,
 phase 2 = DQ-0132, phase 3 = DQ-0133.
+Phase 3 RULED 2026-12-19 8:10 AM PT (owner accepted the recommendation "skip it, flip
+the default"): the Workbench keeps its own edit buttons, since its edits already write
+through the shared path (stage_field_edit, TABLE buffer, COMMIT/ROLLBACK). DQ-0133 =
+make the shared Table grid the default; the old grid stays behind `--old-table-grid`
+or `X64BASE_WB_SHARED_GRID=0` for one beta (W2). Merge only after the Grimwood check.
 Measured on D:\code\ccode at development e613df730 (PR 503 merge), 2026-12-19 PT.
 Thread: "Move the Workbench onto the shared data grids".
 
