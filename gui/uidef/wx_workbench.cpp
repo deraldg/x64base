@@ -172,11 +172,13 @@ class Workbench : public wxEvtHandler {
     dottalk::workbench::SessionSnapshot live_;
     // Shared grids phase 2 (DQ-0132, plan WORKBENCH_SHARED_GRIDS_PLAN_V1): the
     // Table page's row grid filled by uidef::grid over the session's own
-    // engine worker, the way the Cascade app fills its grids. Opt-in for one
-    // beta (ruling W2): --shared-table-grid or X64BASE_WB_SHARED_GRID=1. The
+    // engine worker, the way the Cascade app fills its grids. The default since
+    // DQ-0133 (owner picked "skip it, flip the default", 2026-12-19). The old
+    // grid stays behind a switch for one beta (ruling W2): --old-table-grid or
+    // X64BASE_WB_SHARED_GRID=0. --shared-table-grid is still accepted. The
     // session's TablePage still drives paging, order, filter and the record
     // view, so both paths read the same page.
-    bool shared_grid_{};
+    bool shared_grid_{true};
     std::unique_ptr<uidef::data::Provider> grid_provider_;
     std::uint64_t grid_handle_{};
     wxTreeCtrl* live_tree_{};
@@ -553,8 +555,9 @@ public:
             else if (arg == "--image-smoke") image_smoke_ = true;
             else if (arg == "--nested-smoke") { nested_smoke_ = true; image_smoke_ = true; }
             else if (arg == "--shared-table-grid") shared_grid_ = true;
+            else if (arg == "--old-table-grid") shared_grid_ = false;
         }
-        if (const char* v = std::getenv("X64BASE_WB_SHARED_GRID"); v && std::string(v) == "1") shared_grid_ = true;
+        if (const char* v = std::getenv("X64BASE_WB_SHARED_GRID"); v && std::string(v) == "0") shared_grid_ = false;
         if (shared_grid_) {
             grid_provider_ = uidef::data::make_session_provider(session_, uidef::data::provider());
             uidef::grid::Host host;
