@@ -1,7 +1,8 @@
 # Metadata viewer M5c: two apps over one server (findings V1)
 
-Status: review-needed. Measured 2026-12-19 PT (cloud Linux, g++ 13, Xvfb). Windows: the
-Grimwood check `Check-M5C-Windows.ps1` (after merge).
+Status: review-needed. Measured 2026-12-19 PT (cloud Linux, g++ 13, Xvfb). Windows:
+Grimwood `Check-M5C-Windows.ps1` PASS 2026-12-19 PT at d1a00130f (48/48, sqld_smoke
+186/186, LMDB 34/34, 4395 data files unchanged).
 Lane: AIF-201, DQ-0095. Owner ask (2026-12-17 PT): "when we get to it we should open two
 guiapps over the server to see how they interact". Plan in
 `METADATA_VIEWER_SCOPING_V1.md` (phase M5, ruling V-l "test at M5").
@@ -99,6 +100,5 @@ worth a dev-queue row.
 
 - The apps were not clicked through by a script (no UI driver in the container); the
   scenarios drive the apps' own data layer.
-- Windows not run until the Grimwood check.
 - Two **processes** writing the folder directly (CLI + server) are covered by the ODBC
   probes `lock.cli-replace-refused` / `lock.cli-holds-odbc-refused`, not re-run here.
