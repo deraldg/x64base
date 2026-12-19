@@ -23,6 +23,10 @@
 //
 // Usage: sqld_smoke <path to x64base_sqld>     Exit 0 = PASS.
 
+// cdx.hpp first: xwp_net.hpp brings <windows.h>, whose STRICT macro breaks
+// cdx.hpp's BindPolicy::STRICT under MSVC (measured on Grimwood 2026-12-19 PT).
+#include "cdx/cdx.hpp"                  // XWP 1.4: a CDX tag directory for META kind 4
+#include "xbase/formats/cdx.gen.hpp"
 #include "xwp/xwp_net.hpp"
 #include "sqld_values.hpp"
 #include "dottalk/version.hpp"   // the server's version label, same rule as the engine's
@@ -34,8 +38,6 @@
 #include "xbase.hpp"
 #include "xbase/dbf_create.hpp"
 #include "sqld_test_server.hpp"   // free_port, Server (shared test support)
-#include "cdx/cdx.hpp"                  // XWP 1.4: a CDX tag directory for META kind 4
-#include "xbase/formats/cdx.gen.hpp"
 
 #include <chrono>
 #include <cstdio>
