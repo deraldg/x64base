@@ -299,3 +299,59 @@ SCAN_BOUND_EVAL gains B13-B16.
 
 Not in the FOR grammar today, noticed while measuring: `DATE '1995-01-01'`
 and `{^1995-01-01}` (SQLSEL accepts the first).
+
+## C0d result (2026-12-18 PT): constant calls expanded once
+
+Owner go 2026-12-18 PT on the C0c finding 3. Before a scan, `compile_bool_predicate`
+compiles a FOR once and reuses it on every row, but only when the text
+preprocessing (`expand_value_builtins_in_text`, `fold_constant_date_algebra_in_text`)
+changed nothing: an expanded call such as `UPPER(NAME)` differs per row. A
+call such as `CTOD("1995-01-01")` expands to the same text on every row, yet
+paid the per-row path anyway (expand, fold, compile, evaluate: ~2 us a row).
+
+`hoistable_predicate_source` (src/cli/expr/value_eval.cpp) now also accepts
+changed text when every expanded call is constant:
+
+1. the function is on an ALLOW-list of functions that always give the same
+   answer for the same input (CTOD, DTOC, DTOS, DAY, MONTH, YEAR, GOMONTH,
+   DATEADD, DATEDIFF, the string functions, the numeric ones). Clock and
+   random functions (DATE, TODAY, TIME, NOW, SECONDS, the U* forms, RAND),
+   file functions (FILE, FILETOBLOB, BLOBTOFILE) and user-defined functions
+   are absent, so they keep their per-row value; a function added later stays
+   per row until it is listed;
+2. its arguments hold only literals and nested listed calls -- no field,
+   `$` variable, `&` macro or `{...}` block;
+3. per row, `eval_bool` tries the legacy predicate chain (FIELD OP VALUE, no
+   quotes or parens) before `compile_where`, and the two disagree on C fields:
+   `C > STR(50, 5, 2)` expands to the bare number `50.00`, which the chain
+   compares as text and the compiled program as a number. Chain-shaped text
+   is hoisted only when every field it names is N, F or D.
+
+`DOTTALK_CONST_FOLD=0` turns it off. The bound form (C0b/C0c) also gains a
+D field against a number, which is what an expanded `CTOD()` becomes; it
+compares the same two numbers `compare_exprs` does.
+
+| Linux cloud, 1M rows, incl. start-up | before | C0d |
+| --- | --- | --- |
+| `COUNT FOR D >= CTOD("1995-01-01")` | 1.88 s | 0.08 s |
+| `COUNT FOR D >= CTOD("1995-01-01") .AND. C > 50` | 3.92 s | 0.11 s |
+| `COUNT FOR CTOD("1995-01-01") - 30 < D` | 2.92 s | 0.08 s |
+| `COUNT FOR C > VAL("50")` | 2.50 s | 0.10 s |
+| `COUNT FOR G = UPPER("g00001")` | 2.13 s | 0.06 s |
+| `COUNT FOR D < DATE()` (stays per row) | 2.18 s | 2.16 s |
+| `COUNT FOR UPPER(G) = "G00001"` (field argument, per row) | 1.94 s | 1.98 s |
+
+Proof: about 7,900 generated predicates (seven seeds) mixing number, text,
+date and constant-call leaves (CTOD with good, bad and empty text, CTOD +/- N,
+GOMONTH, VAL, ROUND, STR, LEFT, PADR, UPPER/LOWER of literals, DATE(), RAND(),
+and calls over fields such as `CTOD(DTOC(D))`), COUNT / COUNT LIST / LIST,
+SET CASE, SET DELETED and SET FILTER over an x64 and a VFP table: identical
+transcripts from the base build, the new build, and the new build under
+`DOTTALK_CONST_FOLD=0` and `DOTTALK_BOUND_EVAL=0`. The first run of that
+test found the STR() case of rule 3, which is why the rule exists.
+SCAN_BOUND_EVAL gains B17 (constant calls) and B18 (cases that keep their
+per-row answer).
+
+Left for later: the expansion turns a numeric-looking TEXT result (STR,
+LOWER('12.5')) into a bare number, so it compares as a number on the compiled
+path. That is today's behaviour on both paths and is not changed here.

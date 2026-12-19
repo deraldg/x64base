@@ -161,6 +161,13 @@ struct Binder {
             n.kind = NodeKind::TextLeaf;
             n.text_exact = std::string(trim_view(v));
             n.text_fold = upper_copy(n.text_exact);
+        } else if (type == 'D' && typeid(*lit) == typeid(LitNumber)) {
+            // C0d: a constant call such as CTOD("1995-01-01") is expanded once
+            // to the number 19950101. compare_exprs has no date rule for a D
+            // field facing a number, so both sides read through value_as_number
+            // -- the same numbers the LitDate case below compares.
+            n.kind = NodeKind::DateLeaf;
+            n.num = static_cast<const LitNumber*>(lit)->v;
         } else if (type == 'D' && (typeid(*lit) == typeid(LitString) ||
                                    typeid(*lit) == typeid(LitDate))) {
             // compare_exprs: an ISO 'YYYY-MM-DD' text facing a date operand

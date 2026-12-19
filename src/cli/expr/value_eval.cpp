@@ -637,6 +637,143 @@ static std::string fold_constant_date_algebra_in_text(xbase::DbArea& A, const st
     return s;
 }
 
+// --- Constant-call hoisting (columnar lane C0d, DQ-0113) ---------------------
+// compile_bool_predicate compiles a FOR condition once only when the text
+// preprocessing above is a no-op, because an expanded call such as UPPER(NAME)
+// has a different value on every row. A call whose arguments are literals and
+// whose function always gives the same answer for the same input -- such as
+// CTOD("1995-01-01") -- expands to the same text on every row, so the per-row
+// path rebuilds identical text each time. These helpers prove that case.
+//
+// The list is an ALLOW-list on purpose: clock, random, file and user-defined
+// functions are absent, and a function added later stays per row until it is
+// added here. SET DATE / CENTURY / DECIMALS cannot change during one scan.
+static bool is_constant_foldable_fn_upper(const std::string& nameUpper) {
+    static const char* const kFoldable[] = {
+        // date (fn_date.cpp): not DATE/TODAY/TIME/SECONDS/NOW/DATETIME/U*
+        "CTOD", "DTOC", "DTOS", "DAY", "DOW", "MONTH", "YEAR", "CDOW", "CMONTH",
+        "GOMONTH", "DATEADD", "DATEDIFF",
+        // string (fn_string.cpp): not FILE/FILETOBLOB/BLOBTOFILE
+        "UPPER", "LOWER", "ALLTRIM", "LTRIM", "RTRIM", "TRIM", "LEFT", "RIGHT",
+        "SUBSTR", "LEN", "LENGTH", "OCTET_LENGTH", "CONCAT", "STRCAT", "EMPTY",
+        "SHA256", "SOUNDEX", "AT", "RAT", "STRTRAN", "CHRTRAN", "STUFF", "PADL",
+        "PADR", "PADC", "PROPER", "CHR", "ASC", "SPACE", "REPLICATE", "VAL", "STR",
+        "TRANSFORM",
+        // numeric (fn_numeric.cpp): not RAND
+        "ABS", "INT", "ROUND", "MIN", "MAX", "BETWEEN", "MOD", "SQRT", "CEILING",
+        "FLOOR", "EXP", "LOG", "LOG10", "SIN", "COS", "TAN", "ASIN", "ACOS", "ATAN",
+    };
+    // A user-defined function of the same name could shadow the built-in.
+    if (dottalk::expr::find_custom_fn(nameUpper)) return false;
+    for (const char* f : kFoldable) {
+        if (nameUpper == f) return true;
+    }
+    return false;
+}
+
+// True when the argument text s[b, e) holds only literals, operators and
+// nested allow-listed calls: no field, variable, macro or block can reach it.
+static bool call_args_are_constant(const std::string& s, size_t b, size_t e) {
+    bool in_dq = false, in_sq = false;
+    for (size_t i = b; i < e; ++i) {
+        const char c = s[i];
+        if (in_dq) {
+            if (c == '\\' && i + 1 < e) { ++i; continue; }
+            if (c == '"') in_dq = false;
+            continue;
+        }
+        if (in_sq) {
+            if (c == '\\' && i + 1 < e) { ++i; continue; }
+            if (c == '\'') in_sq = false;
+            continue;
+        }
+        if (c == '"') { in_dq = true; continue; }
+        if (c == '\'') { in_sq = true; continue; }
+        if (c == '$' || c == '{' || c == '}' || c == '&' || c == '@' || c == '[') return false;
+        if (is_ident_start(c)) {
+            size_t j = i + 1;
+            while (j < e && is_ident_char(s[j])) ++j;
+            const std::string word = up(s.substr(i, j - i));
+            // 1e5 and similar: a name glued to a number is not proven constant.
+            if (i > b && std::isdigit(static_cast<unsigned char>(s[i - 1]))) return false;
+            // .T. / .F. logical literals.
+            if (i > b && s[i - 1] == '.' && j < e && s[j] == '.' &&
+                (word == "T" || word == "F")) { i = j; continue; }
+            size_t k = j;
+            while (k < e && std::isspace(static_cast<unsigned char>(s[k]))) ++k;
+            if (k < e && s[k] == '(' && is_constant_foldable_fn_upper(word)) {
+                i = k;  // the argument text is scanned by this same loop
+                continue;
+            }
+            return false;
+        }
+    }
+    return !in_dq && !in_sq;
+}
+
+// True when every call that expand_value_builtins_in_text would expand in
+// `text` is a constant call, so the expanded text cannot depend on the record.
+static bool expanded_calls_are_constant(const std::string& text) {
+    const auto calls = find_value_fn_calls(text);
+    for (const auto& c : calls) {
+        if (!is_known_value_fn_upper(c.nameUpper)) continue;  // never expanded
+        if (!is_constant_foldable_fn_upper(c.nameUpper)) return false;
+        const size_t open = text.find('(', c.start);
+        if (open == std::string::npos || open > c.end) return false;
+        if (!call_args_are_constant(text, open + 1, c.end)) return false;
+    }
+    return true;
+}
+
+// Every word of `src` that names a field of the area names an N, F or D field.
+static bool chain_fields_are_numeric_or_date(const xbase::DbArea& A, const std::string& src) {
+    const auto F = A.fields();
+    for (size_t i = 0; i < src.size();) {
+        if (!is_ident_start(src[i])) { ++i; continue; }
+        size_t j = i + 1;
+        while (j < src.size() && is_ident_char(src[j])) ++j;
+        const int idx = resolve_field_index_by_name_ci(A, src.substr(i, j - i));
+        if (idx > 0) {
+            const char t = static_cast<char>(std::toupper(
+                static_cast<unsigned char>(F[static_cast<size_t>(idx - 1)].type)));
+            if (t != 'N' && t != 'F' && t != 'D') return false;
+        }
+        i = j;
+    }
+    return true;
+}
+
+static bool constant_fold_disabled() {
+    const char* v = std::getenv("DOTTALK_CONST_FOLD");
+    return v && std::string(v) == "0";
+}
+
+// The text a compile-once predicate may use, or nullopt to keep the per-row
+// eval_bool path. Same rule as before C0d, plus: preprocessing that changed
+// the text is accepted when it only expanded constant calls (above).
+static std::optional<std::string> hoistable_predicate_source(xbase::DbArea& A,
+                                                             const std::string& exprText) {
+    const std::string expandedCalls = expand_value_builtins_in_text(A, exprText);
+    const std::string foldedDates   = fold_constant_date_algebra_in_text(A, expandedCalls);
+    const std::string src           = trim(foldedDates);
+    if (src.empty()) return std::nullopt;
+    if (src.find('$') != std::string::npos || src.find('{') != std::string::npos) return std::nullopt;
+    if (src == trim(exprText)) return src;
+    if (constant_fold_disabled()) return std::nullopt;
+    if (exprText.find('$') != std::string::npos || exprText.find('{') != std::string::npos ||
+        exprText.find('&') != std::string::npos) return std::nullopt;
+    if (!expanded_calls_are_constant(exprText)) return std::nullopt;
+    // Per row, eval_bool tries the legacy predicate chain (FIELD OP VALUE,
+    // no quotes or parens) before compile_where, and the two disagree for C
+    // fields: an expanded STR(50, 5, 2) lands as the bare number 50.00, which
+    // the chain compares as text and compile_where as a number. Only N, F and
+    // D fields -- where the generated differential test found the two equal --
+    // may be hoisted out of chain-shaped text; anything else stays per row.
+    if (predicate_chain_fast_allowed(src) && !chain_fields_are_numeric_or_date(A, src))
+        return std::nullopt;
+    return src;
+}
+
 } // namespace
 
 namespace dottalk::expr {
@@ -864,17 +1001,13 @@ compile_bool_predicate(xbase::DbArea& A, const std::string& exprText, bool allow
     // folded away that could depend on the current record) and the predicate is
     // not a DotScript/bridge predicate ($name / {..}). Anything else keeps the
     // per-row eval_bool path so behavior is byte-for-byte identical.
-    const std::string expandedCalls = expand_value_builtins_in_text(A, exprText);
-    const std::string foldedDates   = fold_constant_date_algebra_in_text(A, expandedCalls);
-    const std::string src           = trim(foldedDates);
-
-    const bool preprocessing_noop = (src == trim(exprText));
-    const bool looks_bridge =
-        (src.find('$') != std::string::npos) || (src.find('{') != std::string::npos);
-
-    if (src.empty() || !preprocessing_noop || looks_bridge) {
+    // C0d: also hoist when preprocessing only expanded constant calls such as
+    // CTOD("1995-01-01") (hoistable_predicate_source; DOTTALK_CONST_FOLD=0 off).
+    const auto hoisted = hoistable_predicate_source(A, exprText);
+    if (!hoisted) {
         return cp;  // fallback = true
     }
+    const std::string& src = *hoisted;
 
     std::unique_ptr<Expr> prog;
     std::string err;
@@ -914,14 +1047,11 @@ std::optional<std::string> unknown_name_in_predicate(xbase::DbArea& A, const std
     // The same hoisting rule compile_bool_predicate uses: only a predicate
     // whose text preprocessing is a no-op and that is not a bridge predicate
     // is checked; anything else keeps its per-row path unchanged.
-    const std::string expandedCalls = expand_value_builtins_in_text(A, exprText);
-    const std::string foldedDates   = fold_constant_date_algebra_in_text(A, expandedCalls);
-    const std::string src           = trim(foldedDates);
-    if (src.empty() || src != trim(exprText)) return std::nullopt;
-    if (src.find('$') != std::string::npos || src.find('{') != std::string::npos) return std::nullopt;
+    const auto src = hoistable_predicate_source(A, exprText);
+    if (!src) return std::nullopt;
     std::unique_ptr<Expr> prog;
     std::string err;
-    if (!compile_where_program(src, prog, &err)) return std::nullopt;
+    if (!compile_where_program(*src, prog, &err)) return std::nullopt;
     return unknown_name_for_area(A, prog.get());
 }
 
