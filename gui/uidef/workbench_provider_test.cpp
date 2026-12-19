@@ -96,6 +96,22 @@ int main() {
             require(rows.size() == 5 && recno(rows.back(), slot) == 5, "seam filter in the first window");
             cur->set_filter("");
 
+            // A grid read leaves the user's record pointer where it was.
+            command("GO 7");
+            (void)cur->page(100); (void)cur->page_from(100, 100);
+            require(command("BROWSE").table.current_record == 7, "page read keeps the record pointer");
+            command("GO BOTTOM"); command("SKIP");
+            (void)cur->page(100);
+            require(command("? EOF()").transcript.find(".T.") != std::string::npos, "page read keeps EOF");
+            command("GO 1");
+
+            // DQ-0134 paging through the seam: the session's second page.
+            rows = cur->page_from(100, 100);
+            require(rows.size() == 100 && recno(rows.front(), slot) == 101 && recno(rows.back(), slot) == 200,
+                    "page_from(100, 100)");
+            rows = cur->page_from(200, 100);
+            require(rows.size() == 5 && recno(rows.back(), slot) == 205, "last partial page");
+
             (void)cur->status(7);
             std::string v; char t = ' ';
             require(cur->field_text("NAME", v, t) && v == "Person 7" && t == 'C', "field_text on record 7");
@@ -114,6 +130,14 @@ int main() {
         require(provider->edit_stage(slot, f, "Staged name").empty(), "edit_stage");
         s = command("BROWSE");
         require(s.table.rows[6].pending && s.table.rows[6].values[0] == "Staged name", "session sees staged edit");
+        {
+            auto cur = provider->cursor(alias + ".*", slot, "");
+            const auto st = cur->states({6, 7});
+            require(st.size() == 2 && st[1] == uidef::data::Cursor::RowState::Buffered &&
+                    st[0] != uidef::data::Cursor::RowState::Buffered, "row states: record 7 buffered");
+            (void)cur->status(7);
+            require(cur->current_record() == 7, "current_record through the seam");
+        }
         (void)provider->edit_finish(slot, false);
         s = command("BROWSE");
         require(!s.table.rows[6].pending && s.table.rows[6].values[0] == "Person 7", "rollback through the seam");
