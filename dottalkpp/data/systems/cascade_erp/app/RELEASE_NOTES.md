@@ -7,6 +7,9 @@ version; the engine inside it keeps its own ("beta 1.e").
 
 ## Unreleased (version not bumped yet)
 
+- Shared grid code (DQ-0128): filling a grid, the drill-down to child tabs,
+  the status bar and editing now live in one file (gui/uidef/uidef_grid.cpp)
+  that the ArcticTalk Workbench can use too. Nothing changes on screen.
 - Filtered grids find every match (DQ-0129): a grid whose filter matched
   only records past its first page showed no rows (in-process mode). A
   drill-down child now shows its rows wherever they sit in the table.

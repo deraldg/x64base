@@ -209,7 +209,7 @@ add_custom_command(
 if(UIDEF_STANDALONE)
 # uidef_data_local.cpp: the in-process data provider behind the generated
 # file's data seam (uidef_data.hpp, owner 2026-12-17 "go client mode").
-add_executable(uidef_wx_demo WIN32 "${_gen}" wx_host.cpp uidef_data_local.cpp ${UIDEF_CLI_SOURCES})
+add_executable(uidef_wx_demo WIN32 "${_gen}" wx_host.cpp uidef_data_local.cpp uidef_grid.cpp ${UIDEF_CLI_SOURCES})
 
 target_include_directories(uidef_wx_demo PRIVATE
   "${CMAKE_CURRENT_SOURCE_DIR}"
@@ -292,7 +292,7 @@ if(UIDEF_BUILD_WORKBENCH)
     COMMENT "UIDEF: generating the Cascade sample app (editing)")
   # Client mode (AIF-196 J1 step 4): uidef_data_server.cpp answers the same
   # seam over XWP when the launcher sets UIDEF_SERVER (cascade_app.run.ps1 -Server).
-  add_executable(cascade_app WIN32 "${_casc_cpp}" wx_host.cpp uidef_data_local.cpp uidef_data_server.cpp
+  add_executable(cascade_app WIN32 "${_casc_cpp}" wx_host.cpp uidef_grid.cpp uidef_data_local.cpp uidef_data_server.cpp
     ui_text_settings.cpp)   # one text size for the house apps (owner 2026-12-19)
   target_compile_definitions(cascade_app PRIVATE UIDEF_HOST_IN_TREE=1 UIDEF_WITH_SERVER=1 UIDEF_TEXT_SIZE=1)
   # The app's own version (owner 2026-12-17: "we version it starting alpha", and
@@ -317,6 +317,13 @@ if(UIDEF_BUILD_WORKBENCH)
     # Scaling-aware (owner 2026-12-19): drawn for the display's DPI, not stretched.
     target_sources(cascade_app PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/house_dpi_aware.manifest")
   endif()
+
+  # The shared grid runtime (DQ-0128) over a fake provider: bind, rebind,
+  # DESCRIBE per area, status bar follows. Needs a display; exits 77 (skipped)
+  # without one.
+  add_executable(uidef_grid_test uidef_grid_test.cpp uidef_grid.cpp)
+  target_include_directories(uidef_grid_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+  target_link_libraries(uidef_grid_test PRIVATE uidef_session dottalk_cli_runtime ${wxWidgets_LIBRARIES})
 
   # The in-process grid cursor reads past a short page: FOR matches beyond the
   # first page of records are found (DQ-0129).
@@ -375,6 +382,8 @@ if(UIDEF_BUILD_WORKBENCH)
   add_test(NAME uidef_memo_image_test COMMAND uidef_memo_image_test)
   add_test(NAME uidef_store_image_test COMMAND uidef_store_image_test)
   add_test(NAME uidef_describe_test COMMAND uidef_describe_test)
+  add_test(NAME uidef_grid_test COMMAND uidef_grid_test)
+  set_tests_properties(uidef_grid_test PROPERTIES SKIP_RETURN_CODE 77)
   add_test(NAME uidef_data_local_test COMMAND uidef_data_local_test)
   add_test(NAME uidef_workbench_m1_design COMMAND ${Python3_EXECUTABLE} -B "${CMAKE_CURRENT_SOURCE_DIR}/workbench_m1_test.py")
 endif()
