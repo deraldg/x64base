@@ -42,6 +42,7 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -134,5 +135,28 @@ bool skip_enabled();
 void set_skip(bool on);
 bool trace_enabled();
 void set_trace(bool on);
+
+// ---- C2b-1: SET COLUMNAR AUTO | ON | OFF (ruling CS-g / C2b-b) -------------
+// AUTO (default): a FRESH copy is used where it can be, without a word.
+// ON: the same, and every scan that could not use a copy says why (one
+//     "XCOL: ..." line). OFF: copies are never read; rows only.
+// DOTTALK_COLUMNAR=0|OFF (or the C2a DOTTALK_XCOL_SKIP=0) starts a process
+// OFF, DOTTALK_COLUMNAR=ON starts it ON. BUILDCOL SKIP ON|OFF is a synonym
+// (ON -> AUTO unless already ON, OFF -> OFF). skip_enabled() == mode != OFF.
+enum class Mode { Auto, On, Off };
+Mode columnar_mode();
+void set_columnar_mode(Mode m);
+const char* mode_name(Mode m);
+// Whether a scan prints its "XCOL: ..." line: always under trace; under ON
+// only when no copy was used.
+bool report_line(bool used);
+
+// The record ranges [first, end) of the blocks block_false(b) answers true
+// for, adjacent blocks merged, ascending. A walk that meets record `first`
+// of a range continues at `end` (C2b-1: SQLSEL's serial and parallel walks).
+struct SkipRange { std::uint64_t first = 0, end = 0; };
+std::vector<SkipRange> false_ranges(const ZoneMap& zm,
+                                    const std::function<bool(std::uint32_t)>& block_false,
+                                    std::uint32_t* blocks_skipped = nullptr);
 
 } // namespace cli::xcol

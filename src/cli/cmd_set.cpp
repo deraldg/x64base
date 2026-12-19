@@ -157,6 +157,7 @@
 #include "sqlsel_statement.hpp"
 #include "xbase_error_context.hpp"   // SET ERRORSTOP -> stop_on_error[severity]
 #include "cli/table_state.hpp"
+#include "cli/xcol_store.hpp"        // SET COLUMNAR (columnar C2b-1)
 
 #include "help/message_catalog.hpp"
 #include "help/helpdata_messages.hpp"
@@ -1977,6 +1978,48 @@ void cmd_SET(xbase::DbArea& A, std::istringstream& args) {
         if (!rows_ok(up, n)) return;
         cli::Settings::setCommitChunkRows(n);
         report();
+        return;
+    }
+
+    // SET COLUMNAR AUTO|ON|OFF  (columnar lane C2b-1, rulings CS-g + C2b-b,
+    // owner approved 2026-12-19 PT). Whether scans may read a FRESH column
+    // copy (.xcol, BUILDCOL) beside the table: FOR block walks (C2a) and
+    // SQLSEL WHERE scans (C2b-1) skip blocks the copy's zone map proves false.
+    // AUTO (default) uses a fresh copy without a word; ON does the same and
+    // prints one "XCOL: ..." line for each scan that could not use one; OFF
+    // reads rows only. A stale or absent copy is never read, so answers are
+    // the same either way. DOTTALK_COLUMNAR=0 starts a process OFF.
+    // BUILDCOL SKIP ON|OFF is the C2a synonym. print_line: catalog-free.
+    // @dottalk.subusage v1
+    // parent: SET
+    // sub: COLUMNAR
+    // category: index
+    // tier: public
+    // status: experimental
+    // disp-style: inline
+    // handler: cmd_SET
+    // usage-access: SET USAGE
+    // brief: Whether scans may read a fresh column copy (.xcol) to skip
+    //   blocks. AUTO (default) uses one when it is fresh, ON also says when
+    //   it could not, OFF reads rows only. Answers are the same either way.
+    // usage:
+    //   SET COLUMNAR
+    //   SET COLUMNAR AUTO|ON|OFF
+    //   SET COLUMNAR STATUS|CHECK
+    //   SET COLUMNAR USAGE|HELP|?
+    if (opt == "COLUMNAR") {
+        const auto report = [&]() {
+            cli::cmdout::print_line(std::string("SET COLUMNAR: ") +
+                                    cli::xcol::mode_name(cli::xcol::columnar_mode()));
+        };
+        std::string tok;
+        if (!(args >> tok)) { report(); return; }
+        const std::string up = up_copy(tok);
+        if (up == "STATUS" || up == "CHECK") { report(); return; }
+        if (up == "AUTO") { cli::xcol::set_columnar_mode(cli::xcol::Mode::Auto); report(); return; }
+        if (up == "ON")   { cli::xcol::set_columnar_mode(cli::xcol::Mode::On);   report(); return; }
+        if (up == "OFF")  { cli::xcol::set_columnar_mode(cli::xcol::Mode::Off);  report(); return; }
+        cli::cmdout::print_line("Usage: SET COLUMNAR AUTO|ON|OFF   (default AUTO; OFF reads rows only)");
         return;
     }
 
