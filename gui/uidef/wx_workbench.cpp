@@ -647,8 +647,18 @@ public:
             meta_smoke_picked_ = true;
             // Pick the first table with relations so every tab has rows, or the
             // table --metadata-table names.
+            // FAMILY/TABLE picks one family's table: one table name is used by
+            // many families (STUDENTS is in nine; Grimwood check 2026-12-19 PT).
+            const auto slash = meta_smoke_table_.find('/');
+            const std::string want_family = slash == std::string::npos ? std::string() : meta_smoke_table_.substr(0, slash);
+            const std::string want_table = slash == std::string::npos ? meta_smoke_table_ : meta_smoke_table_.substr(slash + 1);
             const auto wanted = [&](const dottalk::workbench::MetaTable& t) {
-                if (!meta_smoke_table_.empty()) return wxString::FromUTF8(t.name).Upper().ToStdString() == meta_smoke_table_;
+                if (!want_table.empty()) {
+                    if (wxString::FromUTF8(t.name).Upper().ToStdString() != want_table) return false;
+                    if (want_family.empty()) return true;
+                    const auto fam = wxString::FromUTF8(t.family).Upper().ToStdString();
+                    return fam == want_family || fam.rfind(want_family + "  (", 0) == 0;
+                }
                 return !t.relations.empty() && !t.tags.empty();
             };
             for (std::size_t r = 0; r < meta_fam_rows_.size(); ++r) {
