@@ -1,0 +1,134 @@
+* ============================================================================
+* COUNT_ORDER -- COUNT counts the same records whatever the index order
+*
+* Status: CANDIDATE / explicit-run. Owner "cont" 2026-12-19 PT (plan: fix
+* COUNT under an index order first).
+* Safety: MUTATING (SANDBOX only; self-bootstrapping and self-erasing)
+*
+* WHY THIS SPEC EXISTS. COUNT under an index order on the counted field took
+* an "active tag" fast path that compared the field's TEXT with the literal:
+* COUNT FOR N = 5 under TAG N read "5.00" against "5" and printed 0, and
+* COUNT FOR D = DATE '2020-01-07' under TAG D printed 0. It also read every
+* record in tag order (17x slower on 1M rows). Every tag holds one key per
+* record, so the order cannot change which records a COUNT sees; COUNT now
+* takes the physical walk whatever the order.
+*
+* COFIX: 3,000 rows. N N(8,2) = MOD(RECNO(), 50) - 10, S C(10) two letters and
+* a digit (some blank, some with a leading space), D = 2020-01-01 plus
+* MOD(RECNO(), 30). 230 rows deleted. Tags N, S, D.
+* O1..O4: SET DELETED ON under no order, TAG N, TAG S, TAG D -- the same nine
+* counts each time. O5..O6: SET DELETED OFF, natural and TAG N.
+* ============================================================================
+
+SET ECHO OFF
+SET TALK OFF
+STOP_ON_ERROR OFF
+SET PATH DBF dbf/sandbox
+SET PATH INDEXES indexes/sandbox
+SET PATH LMDB lmdb/sandbox
+
+FORMULA "COR-BEGIN"
+
+ERASE TABLE COFIX CONFIRM
+CREATE X64 COFIX (N N(8,2), S C(10), D D)
+USE COFIX
+APPEND MANY 3000
+SQLSEL UPDATE COFIX SET N = MOD(RECNO(), 50) - 10, S = CHR(65 + MOD(RECNO(), 5)) + LOWER(CHR(65 + MOD(RECNO(), 3))) + STR(MOD(RECNO(), 7), 1), D = CTOD('2020-01-01') + MOD(RECNO(), 30) WHERE RECNO() > 0
+SQLSEL UPDATE COFIX SET S = '' WHERE MOD(RECNO(), 97) = 0
+SQLSEL UPDATE COFIX SET S = ' Ba1' WHERE MOD(RECNO(), 101) = 0
+DELETE FOR MOD(RECNO(), 13) = 0
+INDEX ON N TAG N
+INDEX ON S TAG S
+INDEX ON D TAG D
+SET EXACT OFF
+
+FORMULA "COR-O1-BEGIN"
+SET DELETED ON
+SET ORDER TO 0
+COUNT FOR N = 5
+COUNT FOR N = 5.00
+COUNT FOR N = -10
+COUNT FOR D = DATE '2020-01-07'
+COUNT FOR D = CTOD("2020-01-07")
+COUNT FOR S = "Aa2"
+COUNT FOR S = "Ba1"
+COUNT FOR N < 5 AND S > "C"
+COUNT
+FORMULA "COR-O1-END"
+
+FORMULA "COR-O2-BEGIN"
+SET DELETED ON
+SET ORDER TO TAG N
+COUNT FOR N = 5
+COUNT FOR N = 5.00
+COUNT FOR N = -10
+COUNT FOR D = DATE '2020-01-07'
+COUNT FOR D = CTOD("2020-01-07")
+COUNT FOR S = "Aa2"
+COUNT FOR S = "Ba1"
+COUNT FOR N < 5 AND S > "C"
+COUNT
+FORMULA "COR-O2-END"
+
+FORMULA "COR-O3-BEGIN"
+SET DELETED ON
+SET ORDER TO TAG S
+COUNT FOR N = 5
+COUNT FOR N = 5.00
+COUNT FOR N = -10
+COUNT FOR D = DATE '2020-01-07'
+COUNT FOR D = CTOD("2020-01-07")
+COUNT FOR S = "Aa2"
+COUNT FOR S = "Ba1"
+COUNT FOR N < 5 AND S > "C"
+COUNT
+FORMULA "COR-O3-END"
+
+FORMULA "COR-O4-BEGIN"
+SET DELETED ON
+SET ORDER TO TAG D
+COUNT FOR N = 5
+COUNT FOR N = 5.00
+COUNT FOR N = -10
+COUNT FOR D = DATE '2020-01-07'
+COUNT FOR D = CTOD("2020-01-07")
+COUNT FOR S = "Aa2"
+COUNT FOR S = "Ba1"
+COUNT FOR N < 5 AND S > "C"
+COUNT
+FORMULA "COR-O4-END"
+
+FORMULA "COR-O5-BEGIN"
+SET DELETED OFF
+SET ORDER TO 0
+COUNT FOR N = 5
+COUNT FOR N = 5.00
+COUNT FOR N = -10
+COUNT FOR D = DATE '2020-01-07'
+COUNT FOR D = CTOD("2020-01-07")
+COUNT FOR S = "Aa2"
+COUNT FOR S = "Ba1"
+COUNT FOR N < 5 AND S > "C"
+COUNT
+FORMULA "COR-O5-END"
+
+FORMULA "COR-O6-BEGIN"
+SET DELETED OFF
+SET ORDER TO TAG N
+COUNT FOR N = 5
+COUNT FOR N = 5.00
+COUNT FOR N = -10
+COUNT FOR D = DATE '2020-01-07'
+COUNT FOR D = CTOD("2020-01-07")
+COUNT FOR S = "Aa2"
+COUNT FOR S = "Ba1"
+COUNT FOR N < 5 AND S > "C"
+COUNT
+FORMULA "COR-O6-END"
+
+SET DELETED ON
+SET ORDER TO 0
+USE
+ERASE TABLE COFIX CONFIRM
+
+FORMULA "COR-END"
