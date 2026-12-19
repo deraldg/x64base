@@ -178,6 +178,8 @@ void cmd_SETORDER(DbArea&, std::istringstream&);			// SETCMD
 
 #if DOTTALK_WITH_INDEX
 void cmd_BUILDLMDB(DbArea&, std::istringstream&);			// SETCMD
+void cmd_BUILDCOL(DbArea&, std::istringstream&);			// columnar C1b
+void cmd_DROPCOL(DbArea&, std::istringstream&);			// columnar C1b
 void cmd_CDX(DbArea&, std::istringstream&);
 void cmd_SETCDX(DbArea&, std::istringstream&);				// SETCMD
 void cmd_SETLMDB(DbArea&, std::istringstream&);				// SETCMD

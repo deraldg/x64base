@@ -330,6 +330,12 @@ public:
     // field existed, or when the header cannot be read. A session that writes
     // row bytes adds 1 once, at its first write; reads never move it.
     std::uint64_t writeGeneration();
+    // Columnar C1b: make the next write in THIS open move the generation
+    // again. BUILDCOL calls it after a build, so a write later in the same
+    // open still marks the new column copy stale (otherwise only the file
+    // stamps would show it). Changes no bytes; costs one header write at the
+    // next write, as the first write of an open already does.
+    void rearmWriteGeneration() noexcept { _gen_bumped = false; }
     bool deleteCurrent();
     // AIF-178 F-1. The inverse of deleteCurrent: clear the delete flag of the
     // CURRENT record and write it through writeCurrent(), the engine's record

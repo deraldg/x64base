@@ -43,6 +43,7 @@
 //   WORKSPACE
 //
 
+#include "cli/xcol_store.hpp"
 #include <iostream>
 #include <iomanip>
 #include <string>
@@ -156,6 +157,12 @@ void print_index_body(xbase::DbArea& A, bool verbose) {
     cli::cmdout::print_message(
         dottalk::helpdata::MessageId::StatusRecordsLine,
         {{"value", std::to_string(A.recCount())}});
+    {
+        // Columnar C1b: one line, only when a column copy exists beside the
+        // table, so STATUS output of tables without one is unchanged.
+        const std::string xl = cli::xcol::status_line(A);
+        if (!xl.empty()) std::cout << xl << "\n";
+    }
 #if DOTTALK_HAS_XINDEX
     const auto* im = xindex::manager_if_attached(A);
     if (!im || !im->hasBackend() || !im->isCdx()) {
