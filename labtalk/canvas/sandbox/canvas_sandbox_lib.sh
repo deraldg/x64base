@@ -67,3 +67,32 @@ store_seed_token() {
   tok=""
   say "next: CANVAS SITE $site   then   CANVAS PROBE"
 }
+
+# $1 = devkey output (CLIENT_ID=, optional SECRET=, STUDENT_PASS= lines),
+# $2 = slug, $3 = site URL, $4 = folder for the student password.
+# Writes <slug>.client (JSON), <slug>.secret (0600, confidential keys only)
+# where CANVAS reads them, as CANVAS CLIENT SET would, and the fake student's
+# password to $4/student1.pass (0600). Prints where, never a value. (AIF-198 C4)
+store_devkey() {
+  local out="$1" slug="$2" site="$3" passdir="$4" cid sec pw d
+  printf '%s\n' "$out" | grep '^SEED:' || true
+  cid="$(printf '%s\n' "$out" | sed -n 's/^CLIENT_ID=//p' | head -1)"
+  sec="$(printf '%s\n' "$out" | sed -n 's/^SECRET=//p' | head -1)"
+  pw="$(printf '%s\n' "$out" | sed -n 's/^STUDENT_PASS=//p' | head -1)"
+  [ -n "$cid" ] || die "no developer key came back"
+  while IFS= read -r d; do
+    mkdir -p "$d"
+    printf '{"client_id": "%s", "port": 0}\n' "$cid" > "$d/$slug.client"
+    if [ -n "$sec" ]; then
+      printf '%s' "$sec" | write_secret_file "$d/$slug.secret"
+      say "client $cid and its secret written to $d/$slug.client and $slug.secret"
+    else
+      rm -f "$d/$slug.secret"
+      say "client $cid (public key, no secret) written to $d/$slug.client"
+    fi
+  done < <(token_dirs)
+  printf '%s' "$pw" | write_secret_file "$passdir/student1.pass"
+  say "fake student cnv_student1's new password written to $passdir/student1.pass"
+  sec=""; pw=""
+  say "next: CANVAS SITE $site   then   CANVAS LOGIN   (sign in as cnv_student1, then Authorize)"
+}

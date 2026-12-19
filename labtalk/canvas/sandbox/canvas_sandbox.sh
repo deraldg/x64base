@@ -7,7 +7,7 @@
 # lane: canvas_command
 # owner: member.derald
 # status: candidate
-# entry: bash labtalk/canvas/sandbox/canvas_sandbox.sh up|seed|token|status|stop|down
+# entry: bash labtalk/canvas/sandbox/canvas_sandbox.sh up|seed|token|devkey|status|stop|down
 #
 # Runs Instructure's published canvas-lms image (AGPL-3.0) with Postgres and
 # Redis, bound to 127.0.0.1 only, FAKE data only. All state (the database
@@ -28,6 +28,11 @@
 #           ~/.local/share/x64base/canvas/<slug>.token (+ .expires) and, under
 #           WSL, the Windows user's %LOCALAPPDATA%\x64base\canvas\ (same names)
 #           Then: CANVAS SITE http://localhost:8791 ; CANVAS PROBE
+#   devkey  (C4) issue a confidential developer key (redirect http://127.0.0.1)
+#           and write <slug>.client + <slug>.secret where CANVAS reads them;
+#           also resets the fake student's password into $SANDBOX_DIR/student1.pass
+#           Then: CANVAS SITE http://localhost:8791 ; CANVAS LOGIN
+#           (this 2019 image predates PKCE and public keys: confidential only)
 #   status  containers, HTTP code of the login page
 #   stop    stop containers, keep them (the site survives)
 #   down    remove containers AND the database volume (re-run up)
@@ -111,6 +116,12 @@ cmd_token() {
   store_seed_token "$(rails_runner -e SEED_PRINT_TOKEN=1 /tmp/seed_canvas_sandbox.rb)" "$SLUG" "$SITE"
 }
 
+cmd_devkey() {
+  need; require_running
+  dc cp "$HERE/devkey_canvas_sandbox.rb" web:/tmp/devkey_canvas_sandbox.rb >/dev/null
+  store_devkey "$(rails_runner -e DEVKEY_KIND="${1:-confidential}" /tmp/devkey_canvas_sandbox.rb)" "$SLUG" "$SITE" "$SANDBOX_DIR"
+}
+
 cmd_status() {
   need
   dc ps --format '{{.Service}} {{.State}} {{.Status}}' 2>/dev/null || true
@@ -125,8 +136,9 @@ case "${1:-}" in
   up)     cmd_up ;;
   seed)   cmd_seed ;;
   token)  cmd_token ;;
+  devkey) cmd_devkey "${2:-confidential}" ;;
   status) cmd_status ;;
   stop)   need; dc stop ;;
   down)   need; dc down -v ;;
-  *) echo "usage: $0 up|seed|token|status|stop|down" >&2; exit 2 ;;
+  *) echo "usage: $0 up|seed|token|devkey [confidential|public]|status|stop|down" >&2; exit 2 ;;
 esac

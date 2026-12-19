@@ -1,0 +1,26 @@
+AIF-198 C4 -- CANVAS OAuth2 sign-in against the offline fixture server, proof (2026-12-18 PT)
+Platform: Linux cloud container (Ubuntu, g++, libcurl), NOT MSVC. Build: claude/aif-198-c4-oauth2 on development 2e34fcfd.
+Run: python3 labtalk/canvas/fixtures/canvas_oauth_e2e.py --exe build/src/dottalkpp (also ctest canvas_oauth_e2e).
+Fixture unit tests: python3 labtalk/lms/tests/test_canvas_fixture_server.py -> Ran 20 tests, OK (7 new OAuth2 tests).
+Console transcript: docs/manuals/user/proofs/user_lms_connectors_oauth_v1.console.txt
+
+PASS  public: LOGIN signs in
+PASS  public: PKCE verifier sent, no secret
+PASS  public: auth URL carries S256 challenge and state
+PASS  public: STATUS shows the sign-in
+PASS  public: PROBE reads with the OAuth2 token
+PASS  public: the 2-hour note is shown
+PASS  public: sign-in file written, mode 0600
+PASS  revoked: 401 hint says run CANVAS LOGIN
+PASS  short: PROBE refreshes first
+PASS  short: refresh token rotated and saved
+PASS  confidential: secret and verifier sent
+PASS  confidential: no 2-hour note
+PASS  deny: access_denied reported, nothing changed
+PASS  forged state: refused
+PASS  timeout: no answer within 10 seconds
+PASS  network off: LOGIN refused
+PASS  logout: revoked at Canvas
+PASS  logout: sign-in gone, PROBE falls back to the personal token path
+PASS  no token, refresh token, secret or code on the console
+canvas_oauth_e2e: 19 of 19 passed

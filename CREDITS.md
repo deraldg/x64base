@@ -63,6 +63,13 @@ copied into the tree. Hosted Canvas is Instructure's own service. Canvas is a tr
 Instructure, Inc.; Moodle is a trademark of Moodle Pty Ltd; x64base is not affiliated with either.
 Lane: AIF-198 (`docs/maintenance/CANVAS_COMMAND_SCOPING_V1.md`).
 
+**OAuth 2.0 for native apps** -- `CANVAS LOGIN` follows three IETF standards: RFC 6749 (The OAuth 2.0
+Authorization Framework, D. Hardt, ed.), RFC 7636 (Proof Key for Code Exchange, N. Sakimura, J. Bradley,
+N. Agarwal) and RFC 8252 (OAuth 2.0 for Native Apps, W. Denniss, J. Bradley): the browser signs in, the
+answer comes back to a one-shot listener on 127.0.0.1, and PKCE ties the code to the program that asked.
+The sandbox consent helper (`labtalk/canvas/sandbox/sandbox_consent.js`) drives a browser with
+**Playwright** (Apache-2.0, Microsoft, `github.com/microsoft/playwright`). Lane: AIF-198 C4.
+
 **ODBC** -- the Open Database Connectivity API (Microsoft, after the SQL Access Group's Call Level
 Interface, later ISO/IEC 9075-3 SQL/CLI). The `ODBC` command reads other databases through a driver
 manager: the **Microsoft ODBC Driver Manager** (`odbc32`, part of Windows) on Windows and **unixODBC**

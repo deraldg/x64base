@@ -142,5 +142,139 @@ class WriteTokenTest(unittest.TestCase):
             self.assertRegex(exp, r"^\d{4}-\d{2}-\d{2}$")
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):  # noqa: ANN002, ANN003
+        return None
+
+
+class FixtureOAuthTest(unittest.TestCase):
+    """AIF-198 C4: the fake sign-in endpoints."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.httpd = fx.serve(0)
+        cls.base = f"http://127.0.0.1:{cls.httpd.server_address[1]}"
+        cls.opener = urllib.request.build_opener(_NoRedirect)
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls.httpd.shutdown()
+
+    REDIRECT = "http://127.0.0.1:5999/callback"
+
+    def authorize(self, kind: str, verifier: str | None = "v" * 43, extra: dict | None = None) -> dict:
+        import base64, hashlib
+        from urllib.parse import parse_qs, urlencode, urlsplit
+        q = {"client_id": fx.CLIENT_BY_KIND[kind], "response_type": "code",
+             "redirect_uri": self.REDIRECT, "state": "s1"}
+        if verifier:
+            q["code_challenge"] = base64.urlsafe_b64encode(
+                hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
+            q["code_challenge_method"] = "S256"
+        q.update(extra or {})
+        try:
+            self.opener.open(self.base + "/login/oauth2/auth?" + urlencode(q), timeout=5)
+        except urllib.error.HTTPError as e:
+            self.assertEqual(e.code, 302)
+            loc = e.headers["Location"]
+            self.assertTrue(loc.startswith(self.REDIRECT))
+            return {k: v[0] for k, v in parse_qs(urlsplit(loc).query).items()}
+        self.fail("no redirect")
+
+    def token(self, form: dict):
+        from urllib.parse import urlencode
+        req = urllib.request.Request(self.base + "/login/oauth2/token", data=urlencode(form).encode(), method="POST")
+        try:
+            with urllib.request.urlopen(req, timeout=5) as r:
+                return r.status, json.loads(r.read())
+        except urllib.error.HTTPError as e:
+            return e.code, json.loads(e.read())
+
+    def exchange(self, kind: str, code: str, verifier: str = "v" * 43, secret: str | None = None):
+        form = {"grant_type": "authorization_code", "client_id": fx.CLIENT_BY_KIND[kind],
+                "redirect_uri": self.REDIRECT, "code": code, "code_verifier": verifier}
+        if secret:
+            form["client_secret"] = secret
+        return self.token(form)
+
+    def bearer_get(self, tok: str) -> int:
+        req = urllib.request.Request(self.base + "/api/v1/users/self")
+        req.add_header("Authorization", f"Bearer {tok}")
+        try:
+            with urllib.request.urlopen(req, timeout=5) as r:
+                return r.status
+        except urllib.error.HTTPError as e:
+            return e.code
+
+    def test_public_pkce_round_trip_and_rotation(self) -> None:
+        back = self.authorize("public")
+        self.assertEqual(back["state"], "s1")
+        status, body = self.exchange("public", back["code"])
+        self.assertEqual(status, 200, body)
+        self.assertEqual(body["user"]["id"], 4001)
+        self.assertEqual(self.bearer_get(body["access_token"]), 200)
+        # single-use code
+        self.assertEqual(self.exchange("public", back["code"])[0], 400)
+        # refresh rotates the refresh token
+        status, again = self.token({"grant_type": "refresh_token", "client_id": fx.CLIENT_BY_KIND["public"],
+                                    "refresh_token": body["refresh_token"]})
+        self.assertEqual(status, 200, again)
+        self.assertNotEqual(again["refresh_token"], body["refresh_token"])
+        status, _b = self.token({"grant_type": "refresh_token", "client_id": fx.CLIENT_BY_KIND["public"],
+                                 "refresh_token": body["refresh_token"]})
+        self.assertEqual(status, 400)
+
+    def test_wrong_verifier_is_refused(self) -> None:
+        back = self.authorize("public")
+        status, body = self.exchange("public", back["code"], verifier="w" * 43)
+        self.assertEqual(status, 400)
+        self.assertEqual(body["error"], "invalid_grant")
+
+    def test_public_without_pkce_is_refused(self) -> None:
+        back = self.authorize("public", verifier=None)
+        self.assertEqual(back["error"], "invalid_request")
+
+    def test_confidential_needs_secret(self) -> None:
+        back = self.authorize("confidential")
+        self.assertEqual(self.exchange("confidential", back["code"])[0], 401)
+        back = self.authorize("confidential")
+        status, body = self.exchange("confidential", back["code"], secret=fx.FIXTURE_SECRET)
+        self.assertEqual(status, 200, body)
+
+    def test_deny_and_revoke(self) -> None:
+        back = self.authorize("public", extra={"x_fixture": "deny"})
+        self.assertEqual(back["error"], "access_denied")
+        self.assertEqual(back["state"], "s1")
+        back = self.authorize("public")
+        _s, body = self.exchange("public", back["code"])
+        req = urllib.request.Request(self.base + "/login/oauth2/token", method="DELETE")
+        req.add_header("Authorization", f"Bearer {body['access_token']}")
+        with urllib.request.urlopen(req, timeout=5) as r:
+            self.assertEqual(r.status, 200)
+        self.assertEqual(self.bearer_get(body["access_token"]), 401)
+
+    def test_short_token_expires(self) -> None:
+        back = self.authorize("short")
+        _s, body = self.exchange("short", back["code"])
+        self.assertEqual(body["expires_in"], 5)
+
+    def test_write_client(self) -> None:
+        import os, tempfile
+        with tempfile.TemporaryDirectory() as d:
+            old = os.environ.get("X64BASE_CANVAS_STATE")
+            os.environ["X64BASE_CANVAS_STATE"] = d
+            try:
+                c = fx.write_client("http://127.0.0.1:8790", "confidential")
+                self.assertEqual(json.loads(c.read_text())["client_id"], fx.CLIENT_BY_KIND["confidential"])
+                self.assertEqual((Path(d) / "127-0-0-1-8790.secret").read_text().strip(), fx.FIXTURE_SECRET)
+                fx.write_client("http://127.0.0.1:8790", "public")
+                self.assertFalse((Path(d) / "127-0-0-1-8790.secret").exists())
+            finally:
+                if old is None:
+                    os.environ.pop("X64BASE_CANVAS_STATE")
+                else:
+                    os.environ["X64BASE_CANVAS_STATE"] = old
+
+
 if __name__ == "__main__":
     unittest.main()

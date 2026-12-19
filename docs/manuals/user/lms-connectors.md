@@ -16,8 +16,9 @@ proofs:
 
 Every step on this page was run (`proofs/user_lms_connectors_v1.console.txt`),
 and so was the refusal with the network switches off
-(`proofs/user_lms_connectors_v1_netoff_RED.console.txt`). Both runs were
-against local test sites holding fake data only.
+(`proofs/user_lms_connectors_v1_netoff_RED.console.txt`). The browser sign-in
+in section 2a was run too (`proofs/user_lms_connectors_oauth_v1.console.txt`).
+All runs were against local test sites holding fake data only.
 
 `MOODLE` and `CANVAS` copy **your own** course data out of a learning
 management system (LMS) into ordinary x64 tables. That data is your courses,
@@ -93,6 +94,63 @@ CANVAS TOKEN SET
   under `~/.local/share/x64base/...` that only you can read (mode 0600).
   An unencrypted token file is accepted only for a loopback test site.
 - `TOKEN CLEAR` deletes the stored token.
+
+## 2a. Or sign in through your browser (CANVAS, OAuth2)
+
+A personal token is fine for your own data. For anything other people will
+use, Canvas's API policy wants OAuth2 instead: your school's Canvas admin
+issues a **developer key** for x64base, you sign in once in your browser, and
+CANVAS keeps a refresh token. You never paste a token.
+
+Ask the admin for a key whose redirect URI is `http://127.0.0.1`. They give
+you a **client id** (digits), and for a "confidential" key also a **client
+secret**. Then:
+
+```text
+CANVAS SITE https://canvas.example.edu
+CANVAS CLIENT SET 10000000000001
+CANVAS LOGIN
+```
+
+- `CLIENT SET` stores the client id, then asks for the secret **at a prompt
+  that does not echo**. Press Enter if the key is "public" and has none.
+  A secret typed on the command line is refused. If the key lists one fixed
+  redirect port, add it: `CLIENT SET <client_id> PORT 5317`.
+- `LOGIN` prints the sign-in address, opens your browser, and waits (up to
+  300 seconds; `WAIT <seconds>` changes it, `NOBROWSER` only prints the
+  address). Sign in to Canvas and press **Authorize**. The browser tab then
+  says it can be closed, and the console says who you are:
+
+  ```text
+  CANVAS LOGIN: signed in as Casey Student (fake) (user id 4001) on http://127.0.0.1:8790
+  CANVAS LOGIN: access token 60 min left; refresh token stored in <state>/127-0-0-1-8790.oauth (mode 0600)
+  CANVAS LOGIN: note -- no client secret, so Canvas ends this sign-in after about 2 hours without use
+  ```
+
+- From then on every read verb uses this sign-in, even if a personal token is
+  also stored. The access token lasts an hour, and CANVAS gets a new one by
+  itself when it is about to run out.
+- It is safe by design: the browser answers only to `127.0.0.1` on your own
+  machine, a one-time value (`state`) proves the answer belongs to this
+  sign-in, and PKCE ties the code to this run of CANVAS. Pressing Cancel, or
+  an answer that does not match, changes nothing:
+
+  ```text
+  CANVAS LOGIN: Canvas said access_denied -- you chose Cancel, or the key is off for this account; nothing changed
+  CANVAS LOGIN: refused -- the answer's state does not match this sign-in (an old tab, or not from Canvas); nothing changed
+  ```
+
+- `LOGOUT` revokes the token at Canvas and removes the sign-in here:
+
+  ```text
+  CANVAS LOGOUT: sign-in for 127-0-0-1-8790 removed here; revoked at Canvas
+  ```
+
+- The client secret and the sign-in are stored like the token: encrypted
+  for your Windows account (DPAPI), or mode 0600 on Linux. `CLIENT SHOW` and
+  `STATUS` show them without ever printing a secret.
+- A key with no secret is what Canvas calls "public". Canvas ends its
+  sign-in after about two hours without use, so run `LOGIN` again then.
 
 ## 3. Check the setup
 
@@ -241,6 +299,11 @@ only:
   `labtalk/canvas/sandbox/canvas_sandbox.sh up`, `token` on
   `http://localhost:8791`. The first `up` downloads the images, so it needs
   WSL egress (`NET EGRESS OPEN`).
+- **A developer key for LOGIN**: on the sandbox you are the admin, so
+  `canvas_sandbox.sh devkey` issues a key and stores it as `CLIENT SET`
+  would. Sign in as the fake student `cnv_student1`; `devkey` writes its
+  password to `~/.x64base/canvas-sandbox/student1.pass`. The fixture server
+  has fake keys too: `canvas_fixture_server.py --write-client --client public`.
 
 The graded checks `REGRESSION RUN MOODLERO` and `REGRESSION RUN CANVASRO`
 run the same steps and read the answers back from the tables. They only run
@@ -255,13 +318,14 @@ nothing.
   to the LTI tool at the LabTalk level (`labtalk/lti/README.md`), not to
   these commands.
 - **One person, one token.** A personal token is fine for your own data.
-  Canvas's API policy requires OAuth2 for an app that many people use, and
-  that is a later slice.
+  Canvas's API policy requires OAuth2 for an app that many people use: that
+  is `CLIENT SET` and `LOGIN` (section 2a), and it needs a developer key from
+  your school's admin.
 - **Snapshots.** A table shows the LMS at `PULLED_AT`. Run PULL again for
   fresh data.
 - **Not yet proven on Windows.** The proofs on this page ran on Linux with
-  libcurl. The Windows build uses WinHTTP and DPAPI and still needs its own
-  run.
+  libcurl. The Windows build uses WinHTTP, DPAPI and a Winsock listener for
+  `LOGIN`, and still needs its own run.
 
 ## Credits
 

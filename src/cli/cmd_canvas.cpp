@@ -27,6 +27,11 @@
 //   CANVAS SITE <url>
 //   CANVAS TOKEN SET
 //   CANVAS TOKEN CLEAR
+//   CANVAS CLIENT SET <client_id> [PORT <n>]
+//   CANVAS CLIENT SHOW
+//   CANVAS CLIENT CLEAR
+//   CANVAS LOGIN [PORT <n>] [WAIT <seconds>] [NOBROWSER] [SCOPES <scope> ...]
+//   CANVAS LOGOUT
 //   CANVAS ENDPOINTS
 //   CANVAS OUTBOX
 //   CANVAS PROBE
@@ -45,6 +50,8 @@
 //   CANVAS STATUS
 //   CANVAS ENDPOINTS
 //   CANVAS SITE http://localhost:8790
+//   CANVAS CLIENT SET 10000000000001
+//   CANVAS LOGIN
 //
 // notes:
 //   CANVAS USAGE, STATUS, ENDPOINTS and OUTBOX make no network request and never print the token.
@@ -57,6 +64,15 @@
 //   On Windows the token is stored DPAPI-encrypted (current user) in %LOCALAPPDATA%\x64base\canvas\<site>.token.
 //   Elsewhere it is a plain file with mode 0600 under ~/.local/share/x64base/canvas.
 //   A plain token file is accepted only for a loopback site (the local sandbox or fixture server).
+//   OAuth2 sign-in (the gold path for anyone but yourself): a school admin issues a developer key;
+//   CANVAS CLIENT SET <client_id> stores its id and asks for its secret at a hidden prompt (Enter = public key, none).
+//   The key's redirect URI must be http://127.0.0.1 (any port) or http://127.0.0.1:<port>/callback with CLIENT SET ... PORT <port>.
+//   CANVAS LOGIN prints the sign-in address, opens your browser (NOBROWSER skips that), and waits on 127.0.0.1 (WAIT, default 300 s).
+//   LOGIN uses PKCE (S256) and checks the state value; the code is swapped for tokens at login/oauth2/token.
+//   The refresh and access tokens are stored like the personal token in <site>.oauth; the client secret in <site>.secret.
+//   When a site has a sign-in, the read verbs use it and refresh the access token (1 hour) themselves.
+//   A key with no secret (Canvas "public") ends the sign-in after about 2 hours without use; LOGIN again.
+//   CANVAS LOGOUT revokes the token at Canvas (when the network is on) and removes the sign-in here.
 //   Only https sites are accepted, except plain http on a loopback host.
 //   The token is sent only as an Authorization header, never in a URL.
 //   Every call shows in your Canvas page views; the read verbs change nothing.
@@ -66,11 +82,13 @@
 //   Each read verb replaces its CNV* table whole (a snapshot); PULL refreshes all of them.
 //   canvas-lms is open source (AGPL-3.0); hosted Canvas is Instructure's service. x64base is not affiliated with Instructure.
 //   Network verbs need DOTTALK_ALLOW_HOST_COMMANDS=1 and DOTTALK_ALLOW_NETWORK=1, and the host.shell permission.
-//   AI members may run USAGE, STATUS, ENDPOINTS and OUTBOX only.
+//   AI members may run USAGE, STATUS, ENDPOINTS, OUTBOX and CLIENT SHOW only.
 //
 // risk:
-//   network_access: PROBE COURSES CONTENTS ASSIGNMENTS SUBMISSION GRADES CALENDAR PULL CALL
-//   writes_filesystem: SITE, TOKEN SET/CLEAR
+//   network_access: PROBE COURSES CONTENTS ASSIGNMENTS SUBMISSION GRADES CALENDAR PULL CALL LOGIN LOGOUT
+//   listens: LOGIN only, on 127.0.0.1, until the browser answers or WAIT passes
+//   launches_browser: LOGIN (not with NOBROWSER)
+//   writes_filesystem: SITE, TOKEN SET/CLEAR, CLIENT SET/CLEAR, LOGIN, LOGOUT
 //   mutates_table_data: own CNV* tables under DATA/lms/canvas/<site>/ only
 //   mutates_remote: no
 //   personal_data: yes (own grades; DATA/lms is never committed or backed up)
@@ -86,6 +104,7 @@
 // LMS identity stay above the engine (LabTalk, AIF-194). The vendor-neutral
 // parts live in src/cli/lms/lms_core; this file keeps what Canvas speaks.
 
+#include "cli/canvas_oauth.hpp"
 #include "cli/canvas_site.hpp"
 #include "cli/lms/lms_core.hpp"
 #include "cli/net/http_client.hpp"
@@ -146,6 +165,11 @@ void usage()
         << "  CANVAS SITE <url>\n"
         << "  CANVAS TOKEN SET\n"
         << "  CANVAS TOKEN CLEAR\n"
+        << "  CANVAS CLIENT SET <client_id> [PORT <n>]\n"
+        << "  CANVAS CLIENT SHOW\n"
+        << "  CANVAS CLIENT CLEAR\n"
+        << "  CANVAS LOGIN [PORT <n>] [WAIT <seconds>] [NOBROWSER] [SCOPES <scope> ...]\n"
+        << "  CANVAS LOGOUT\n"
         << "  CANVAS ENDPOINTS\n"
         << "  CANVAS OUTBOX\n"
         << "  CANVAS PROBE\n"
@@ -161,6 +185,8 @@ void usage()
         << "  - USAGE, STATUS, ENDPOINTS and OUTBOX make no network request and never print the token.\n"
         << "  - TOKEN SET prompts without echo, then asks for the expiry date; make the token in\n"
         << "    Canvas under Account > Settings > New access token.\n"
+        << "  - OAuth2 (a developer key from the school): CLIENT SET, then LOGIN signs in through\n"
+        << "    your browser; the read verbs refresh the access token themselves; LOGOUT revokes it.\n"
         << "  - Read verbs replace their CNV* table under DATA/lms/canvas/<site>/ (a snapshot).\n"
         << "  - Network verbs need DOTTALK_ALLOW_HOST_COMMANDS=1 and DOTTALK_ALLOW_NETWORK=1.\n"
         << "  - canvas-lms is open source (AGPL-3.0); hosted Canvas is Instructure's service.\n";
@@ -204,15 +230,21 @@ using cli::lms::jiso;
 using cli::lms::jnum;
 using cli::lms::jtext;
 
+// Set by open_session for the 401 hint (one session per command).
+bool g_oauth = false;
+
 struct Session {
     cli::lms::Site site;
     std::string token;
     std::string userid;   // from users/self, once read
+    bool oauth = false;   // signed in with CANVAS LOGIN (C4), not a personal token
     ~Session() { std::fill(token.begin(), token.end(), '\0'); }
 };
 
 std::string hint_for(int status, const std::string& message)
 {
+    if (status == 401 && g_oauth)
+        return "the sign-in is no longer valid for this site (revoked, or the key was turned off): run CANVAS LOGIN";
     if (status == 401)
         return "the token is not valid for this site (expired, revoked or mistyped): make a new token in Canvas "
                "and run CANVAS TOKEN SET";
@@ -258,9 +290,16 @@ bool skip_course(const std::string& verb, const std::string& cid, int status, co
     return true;
 }
 
+// The OAuth2 sign-in (CANVAS LOGIN, C4) when the site has one; else the
+// personal token (TOKEN SET).
 bool open_session(const std::string& what, Session& s)
 {
-    return cli::lms::open_credentials(kP, what, s.site, s.token);
+    if (!cli::lms::network_ok(kP, what)) return false;
+    std::string err;
+    if (!cli::lms::load_site(kP, s.site, err)) { say(what + ": " + err); return false; }
+    s.oauth = g_oauth = cli::canvas::oauth::present(kP, s.site);
+    if (s.oauth) return cli::canvas::oauth::access_token(kP, what, s.site, s.token);
+    return cli::lms::token_credentials(kP, what, s.site, s.token);
 }
 
 bool write(Session& s, const std::string& verb, const std::string& table, const std::vector<Row>& rows,
@@ -676,7 +715,13 @@ void cmd_CANVAS(DbArea&, std::istringstream& S)
     sub = cli::lms::upper(sub);
 
     if (sub == "USAGE" || sub == "HELP" || sub == "?") { usage(); return; }
-    if (sub == "STATUS")    { cli::lms::do_status(kP, kTables); return; }
+    if (sub == "STATUS") {
+        cli::lms::do_status(kP, kTables, [](const cli::lms::Site& site) { cli::canvas::oauth::status_lines(kP, site); });
+        return;
+    }
+    if (sub == "CLIENT")    { cli::canvas::oauth::do_client(kP, S); return; }
+    if (sub == "LOGIN")     { cli::canvas::oauth::do_login(kP, S); return; }
+    if (sub == "LOGOUT")    { cli::canvas::oauth::do_logout(kP); return; }
     if (sub == "OUTBOX")    { cli::lms::do_outbox(kP); return; }
     if (sub == "ENDPOINTS") { do_endpoints(); return; }
     if (sub == "SITE")      { cli::lms::do_site(kP, S); return; }
