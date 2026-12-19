@@ -22,8 +22,11 @@
 *
 * Run: DO workspace_minidb | regression: REGRESSION RUN WORKSPACE_MINIDB
 * Markers: DB_T1 (row readable from memo-carried table), DB_T2 (order
-* attached from memo-carried index), DB_T3/DB_T4 (memo SIDECAR carriage,
-* added 2026-08-12 -- AIF-108 [SIDECAR] unblock).
+* attached from memo-carried index; it only proves the area is open),
+* DB_T3/DB_T4 (memo SIDECAR carriage, added 2026-08-12 -- AIF-108 [SIDECAR]
+* unblock), DB_T5-DB_T7 (the carried CDX answers TOP, BOTTOM and SEEK+SKIP
+* in key order after a RAM load, added 2026-12-19 -- DQ-0155). Graded since
+* 2026-12-19 (DQ-0158): every DB_ marker must be present and .T.
 *
 * Act 2 sidecar proof shape: the DTX layer bypasses the ramfs, so a
 * RAM-session sidecar is really disk-resident under the mount dir and
@@ -118,9 +121,76 @@ SELECT MDMEMO
 REPLACE NOTES WITH "post-hydration write"
 ? "DB_T4_sidecar_writable_after_hydration:" + (NOTES = "post-hydration write")
 
+* --- act 3: the carried index answers with its keys (DQ-0155) --------------
+* Added 2026-12-19 PT (owner "yes" to grading this spec). DB_T2 above only
+* proves ENROLL is open: on a fresh clone ENROLL's CDX cannot even open at
+* save (its LMDB env is gitignored), so no .cdx is carried and DB_T2 still
+* reads .T. This act builds its own table and CDX in the sandbox, so it does
+* not depend on the MCC fixture's LMDB env. Since DQ-0155 a MINIDB carries
+* each CDX with its keys (RUN8, built at save from the live table); before
+* that a CDX built under LMDB was carried as tags with no keys, and the
+* restored order fell to physical order (DQ-0154 marks it stale).
+* Physical order: MILLER, ADAMS, MILLER, ZEBRA, CARTER. LNAME order: ADAMS(2),
+* CARTER(5), MILLER(1), MILLER(3), ZEBRA(4). TOP and BOTTOM under the order
+* differ from physical TOP (MILLER) and BOTTOM (CARTER). Each move starts
+* from record 3 (MILLER), so a TOP or BOTTOM that fails and leaves the
+* cursor where it was reads .F. (the restored cursor alone sits on record 2,
+* ADAMS, which once made DB_T5 pass with no keys). SEEK alone is no proof:
+* with a stale tag it falls back to a scan and still finds the row. So DB_T7
+* seeks MILLER (record 1) and SKIPs once: key order gives MILLER(3), a
+* physical walk gives ADAMS(2).
+WORKSPACE CLOSE
+VDISK UNMOUNT
+SET PATH DBF dbf/sandbox
+SET PATH INDEXES indexes/sandbox
+SET PATH LMDB lmdb/sandbox
+ERASE MDIDX CONFIRM
+SELECT 1
+CREATE X64 MDIDX (RID N(4,0), LNAME C(12))
+APPEND
+REPLACE RID WITH 1
+REPLACE LNAME WITH "MILLER"
+APPEND
+REPLACE RID WITH 2
+REPLACE LNAME WITH "ADAMS"
+APPEND
+REPLACE RID WITH 3
+REPLACE LNAME WITH "MILLER"
+APPEND
+REPLACE RID WITH 4
+REPLACE LNAME WITH "ZEBRA"
+APPEND
+REPLACE RID WITH 5
+REPLACE LNAME WITH "CARTER"
+USE MDIDX
+CDX CREATE
+CDX ADDTAG LNAME
+BUILDLMDB YES
+USE MDIDX
+SET ORDER TAG LNAME
+WORKSPACE SAVE minidb_index MEMO MINIDB
+WORKSPACE CLOSE
+DO mem
+WORKSPACE LOAD minidb_index MEMO RAM
+SELECT MDIDX
+SET ORDER TAG LNAME
+GOTO 3
+TOP
+? "DB_T5_restored_order_top_is_first_key:" + (LNAME = "ADAMS" .AND. RID = 2)
+GOTO 3
+BOTTOM
+? "DB_T6_restored_order_bottom_is_last_key:" + (LNAME = "ZEBRA" .AND. RID = 4)
+SEEK "MILLER"
+SKIP 1
+? "DB_T7_seek_then_skip_follows_restored_order:" + (LNAME = "MILLER" .AND. RID = 3)
+
 FORMULA "WS-MINIDB-PROOF-END"
 
 * --- teardown ----------------------------------------------------------------
 WORKSPACE CLOSE
 VDISK UNMOUNT
+SET PATH DBF dbf/sandbox
+SET PATH INDEXES indexes/sandbox
+SET PATH LMDB lmdb/sandbox
+ERASE MDIDX CONFIRM
 DO x64
