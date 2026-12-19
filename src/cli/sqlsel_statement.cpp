@@ -6575,11 +6575,21 @@ struct XcolAggregateItem {
 struct XcolAggregate {
     bool used = false;
     std::uint64_t rows = 0;
-    std::uint32_t blocks = 0, skipped = 0;
+    std::uint32_t blocks = 0, skipped = 0, undecided = 0;
     std::vector<XcolAggregateItem> items;
 };
 
 #ifndef SQLSEL_CORE_ONLY
+// C2b-3 (2026-12-19 PT): DOTTALK_XCOL_UNDECIDED=0 restores the C2b-2 rule (an
+// undecided block sends the whole statement to the rows), for measuring.
+bool xcol_undecided_enabled() {
+    static const bool on = [] {
+        const char* v = std::getenv("DOTTALK_XCOL_UNDECIDED");
+        return !(v && (std::string(v) == "0" || up(v) == "OFF"));
+    }();
+    return on;
+}
+
 bool try_xcol_aggregate(QueryExecution& execution, const std::string& from_clause,
                         const std::string& where_text, const std::vector<AggregateItem>& items,
                         XcolAggregate& out, QueryResult& source, std::string& why) {
@@ -6657,7 +6667,10 @@ bool try_xcol_aggregate(QueryExecution& execution, const std::string& from_claus
     }
     cli::xcol::ZoneMap zm;
     if (!cli::xcol::load_zone_map(*area, zm, &why)) return false;
-    std::vector<bool> take(zm.blocks, true);
+    // 0 = false for every row (passed over), 1 = true for every row, 2 =
+    // undecided: C2b-3 (2026-12-19 PT, owner "go all three") decides such a
+    // block row by row from the copy's values of the WHERE fields.
+    std::vector<unsigned char> take(zm.blocks, 1);
     for (std::uint32_t b = 0; b < zm.blocks; ++b) {
         if (!bound) continue;
         const auto verdict = dottalk::expr::zone_verdict(*bound, [&](int f1, double& mn, double& mx) {
@@ -6667,15 +6680,33 @@ bool try_xcol_aggregate(QueryExecution& execution, const std::string& from_claus
             return true;
         });
         if (verdict == dottalk::expr::BoundVerdict::Defer) {
-            why = "WHERE is undecided for block " + std::to_string(b + 1) + " of " + std::to_string(zm.blocks);
-            return false;
+            if (!xcol_undecided_enabled()) {
+                why = "WHERE is undecided for block " + std::to_string(b + 1) + " of " + std::to_string(zm.blocks);
+                return false;
+            }
+            take[b] = 2;
+            ++out.undecided;
+            continue;
         }
-        take[b] = verdict == dottalk::expr::BoundVerdict::True;
+        take[b] = verdict == dottalk::expr::BoundVerdict::True ? 1 : 0;
         if (!take[b]) ++out.skipped;
     }
     cli::xcol::ColumnReader reader;
     if (!reader.open(*area, fields, &why)) return false;
     if (reader.blocks() != zm.blocks) { why = "the copy changed while it was read"; return false; }
+    // The WHERE fields, read only for undecided blocks.
+    std::vector<int> wfields;
+    std::vector<char> wtype;
+    cli::xcol::ColumnReader wreader;
+    if (out.undecided > 0) {
+        wfields = dottalk::expr::zone_fields(*bound);
+        if (wfields.empty()) { why = "no WHERE field the copy holds"; return false; }
+        for (const int f1 : wfields)
+            wtype.push_back(static_cast<char>(std::toupper(static_cast<unsigned char>(
+                area->fields()[static_cast<std::size_t>(f1 - 1)].type))));
+        if (!wreader.open(*area, wfields, &why)) return false;
+        if (wreader.blocks() != zm.blocks) { why = "the copy changed while it was read"; return false; }
+    }
 
     MultiJoinReadTransaction read_lease({table}, execution.context.lock_owner);
     if (!read_lease.ready) { why = "read lease refused"; return false; }
@@ -6699,15 +6730,47 @@ bool try_xcol_aggregate(QueryExecution& execution, const std::string& from_claus
         std::uint64_t mn_rec = 0, mx_rec = 0;
     };
     std::vector<Col> cols(fields.size());
-    cli::xcol::BlockValues bv;
+    cli::xcol::BlockValues bv, wbv;
     bool ok = true;
+    const auto decode = [](const unsigned char* p, char type) {
+        double v = 0.0;
+        if (type == 'D') {
+            for (int d = 0; d < 8; ++d) v = v * 10.0 + static_cast<double>(p[d] - '0');
+        } else {
+            std::memcpy(&v, p, 8);
+        }
+        return v;
+    };
     for (std::uint32_t b = 0; ok && b < zm.blocks; ++b) {
         if (!take[b]) continue;
         if (!reader.read(b, bv, &why)) { ok = false; break; }
+        const bool by_row = take[b] == 2;
+        if (by_row && !wreader.read(b, wbv, &why)) { ok = false; break; }
         for (std::uint32_t r = 0; ok && r < bv.rows; ++r) {
             if (bv.deleted[r]) continue;
-            ++out.rows;
             const std::uint64_t recno = bv.first + r;
+            if (by_row) {
+                // The block test over one row: mn == mx == the row's value.
+                // A WHERE field cell the copy does not hold as a number (NULL,
+                // blank, '1e5') cannot be decided here, nor can a term the
+                // copy never judges; either sends the statement to the rows.
+                const auto verdict = dottalk::expr::zone_verdict(*bound, [&](int f1, double& mn, double& mx) {
+                    const auto at = std::find(wfields.begin(), wfields.end(), f1);
+                    if (at == wfields.end()) return false;
+                    const std::size_t k = static_cast<std::size_t>(at - wfields.begin());
+                    if (wbv.status[k][r] != 0) return false;
+                    mn = mx = decode(wbv.values[k].data() + static_cast<std::size_t>(r) * wreader.value_bytes(k), wtype[k]);
+                    return true;
+                });
+                if (verdict == dottalk::expr::BoundVerdict::Defer) {
+                    why = "WHERE is undecided for record " + std::to_string(recno) + " (block " +
+                          std::to_string(b + 1) + " of " + std::to_string(zm.blocks) + ")";
+                    ok = false;
+                    break;
+                }
+                if (verdict == dottalk::expr::BoundVerdict::False) continue;
+            }
+            ++out.rows;
             for (std::size_t k = 0; k < fields.size(); ++k) {
                 Col& c = cols[k];
                 const unsigned char st = bv.status[k][r];
@@ -6720,13 +6783,8 @@ bool try_xcol_aggregate(QueryExecution& execution, const std::string& from_claus
                     ok = false;
                     break;
                 }
-                double v = 0.0;
-                const unsigned char* p = bv.values[k].data() + static_cast<std::size_t>(r) * reader.value_bytes(k);
-                if (col_type[k] == 'D') {
-                    for (int d = 0; d < 8; ++d) v = v * 10.0 + static_cast<double>(p[d] - '0');
-                } else {
-                    std::memcpy(&v, p, 8);
-                }
+                const double v = decode(bv.values[k].data() + static_cast<std::size_t>(r) * reader.value_bytes(k),
+                                        col_type[k]);
                 ++c.values;
                 c.sum += v;
                 if (!c.have || v < c.mn) { c.mn = v; c.mn_rec = recno; }
@@ -7199,7 +7257,10 @@ bool execute_aggregate_term(QueryExecution& execution, const std::string& tail,
             std::string line = "XCOL: SQLSEL aggregate ";
             if (xagg_used) {
                 line += "read from the column copy (" + std::to_string(xagg.skipped) + " of " +
-                        std::to_string(xagg.blocks) + " blocks skipped)";
+                        std::to_string(xagg.blocks) + " blocks skipped";
+                if (xagg.undecided > 0)
+                    line += ", " + std::to_string(xagg.undecided) + " decided row by row";
+                line += ")";
             } else {
                 line += "not read from the column copy (" + xagg_why + ")";
             }

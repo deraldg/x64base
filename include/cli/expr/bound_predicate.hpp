@@ -94,4 +94,9 @@ int bound_leaf_count(const BoundPredicate& bp);
 using ZoneLookup = std::function<bool(int field1, double& mn, double& mx)>;
 BoundVerdict zone_verdict(const BoundPredicate& bp, const ZoneLookup& lookup);
 
+// Columnar C2b-3 (2026-12-19 PT): the distinct 1-based fields the zone leaves
+// (N/F and D leaves) read, in first-seen order. A caller that decides rows one
+// at a time with zone_verdict (mn == mx == the row's value) reads these.
+std::vector<int> zone_fields(const BoundPredicate& bp);
+
 } // namespace dottalk::expr

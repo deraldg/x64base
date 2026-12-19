@@ -251,9 +251,36 @@ Plan: Claude Doc "Index-only answers" (2026-12-19 PT). Owner chose
   STATUS lines); all specs same verdicts; I2 differential 1,000 statements
   0 differences.
 
+## C2b-3: an undecided block is decided row by row (DQ-0148)
+
+- Owner "go all three" (2026-12-19 PT). Before this, one block whose
+  min/max straddled the WHERE boundary sent the whole aggregate to the
+  rows (C2b-2 ruling C2b-d).
+- Now such a block is read from the copy together with the WHERE fields
+  (zone_fields(bound)), and each live row is judged by the same block test
+  over a single value (zone_verdict with mn == mx == the row's value). The
+  rows that pass are added in record order like a true block, so SUM and
+  first-wins MIN/MAX are unchanged.
+- A row the test cannot decide (a NULL or blank WHERE cell, a cell the copy
+  does not hold as a plain number, a term the copy never judges) still
+  sends the whole statement to the rows, with "WHERE is undecided for
+  record N (block b of n)". Answers stay identical (ruling C2b-d).
+- Trace: "read from the column copy (s of n blocks skipped, u decided row
+  by row)". Switch DOTTALK_XCOL_UNDECIDED=0 restores the old rule.
+- No engine core; CLI only, like C2b-2.
+- Proof: XCOL_SQLSEL_AGG G3 (a NULL in a WHERE field still falls back,
+  record 37) and G9 (a straddled block now from the copy, same 9901 |
+  192213.60), XCOL_SQLSEL_SKIP S5; all specs same verdicts; differential
+  4,800 statements (seeds 101-180, COLUMNAR AUTO vs OFF) 0 differences,
+  205 of them decided row by row.
+- Linux 1M (CT1M, cloud): COUNT/SUM/MIN/MAX WHERE A < 500000 plus SUM WHERE
+  A >= 123457 AND A < 876543 in one run: 0.04 s, vs 1.56 s with the old
+  rule and 2.00 s with SET COLUMNAR OFF.
+
 ## Next
 
-- Candidate (needs a go): read an undecided block's rows through the bound
-  evaluator instead of falling back whole, so a range WHERE also reads
-  values from the copy.
+- Candidate: a NULL WHERE cell decided by SQL three-valued logic instead
+  of falling back (needs a go).
+- REPLACE under natural order leaves a tag (xindex with_tag_switched_):
+  core fix approved 2026-12-19 PT, own PR.
 - C3: delta + MERGECOL (CS-h write hook needs its own scope check).

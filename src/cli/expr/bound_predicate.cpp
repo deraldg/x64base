@@ -23,6 +23,7 @@
 #include "xbase.hpp"
 #include "xbase_field_getters.hpp"
 
+#include <algorithm>
 #include <cctype>
 #include <cstdlib>
 #include <string>
@@ -463,6 +464,15 @@ BoundVerdict zone_node(const BoundPredicate& bp, int i, const ZoneLookup& lookup
 
 BoundVerdict zone_verdict(const BoundPredicate& bp, const ZoneLookup& lookup) {
     return zone_node(bp, bp.root, lookup);
+}
+
+std::vector<int> zone_fields(const BoundPredicate& bp) {
+    std::vector<int> out;
+    for (const Node& n : bp.nodes) {
+        if (n.kind != NodeKind::NumLeaf && n.kind != NodeKind::DateLeaf) continue;
+        if (std::find(out.begin(), out.end(), n.field1) == out.end()) out.push_back(n.field1);
+    }
+    return out;
 }
 
 } // namespace dottalk::expr
