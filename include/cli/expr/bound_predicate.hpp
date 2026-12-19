@@ -45,6 +45,7 @@
 // evaluator), so one build can measure and compare both.
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 
 namespace xbase { class DbArea; }
@@ -67,5 +68,17 @@ BoundVerdict eval_bound(const BoundPredicate& bp, const xbase::DbArea& area);
 
 // How many leaves were bound (for tests and the plan line).
 int bound_leaf_count(const BoundPredicate& bp);
+
+// Columnar C2a (2026-12-19 PT): the same predicate over a BLOCK of rows, from
+// the block's min/max per field (the column copy's zone map). lookup(field1,
+// mn, mx) returns true only when EVERY row of the block has a value of that
+// field the leaf decides itself (N/F: the stored double; D: YYYYMMDD) and all
+// lie in [mn, mx]. The answer is False only when the predicate is false for
+// every row of the block, True only when true for every row; anything else is
+// Defer. AND/OR combine exactly as eval_bound does (left first, short-circuit
+// as BoolBin), so a block answered False never hides a row whose evaluation
+// would have run an opaque term. The caller may skip a False block.
+using ZoneLookup = std::function<bool(int field1, double& mn, double& mx)>;
+BoundVerdict zone_verdict(const BoundPredicate& bp, const ZoneLookup& lookup);
 
 } // namespace dottalk::expr

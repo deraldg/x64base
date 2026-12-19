@@ -330,6 +330,7 @@ enum class RegressionValidator {
     ScanBlockReadV1,     // 2026-12-18 FOR scans read in blocks (columnar lane C0a), same rowset
     XcolBuildV1,         // 2026-12-19 BUILDCOL/DROPCOL column copy (columnar lane C1b)
     XcolFreshnessV1,     // 2026-12-19 every write marks the column copy stale (columnar lane C1c)
+    XcolSkipV1,          // 2026-12-19 FOR scans skip blocks the zone map rules out (columnar lane C2a)
     ScanBoundEvalV1      // 2026-12-18 bound FOR leaves (columnar lane C0b), same rowset
 };
 
@@ -454,7 +455,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 197> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 198> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -2230,6 +2231,15 @@ constexpr std::array<RegressionSpec, 197> kRegressionSpecs{{
         false,
         RegressionValidator::XcolFreshnessV1,
         true    // BUILDCOL STATUS reports through cli::cmdout
+    },
+    {
+        "XCOL_SKIP",
+        "xcol_skip_regression.dts",
+        "FOR SCANS SKIP BLOCKS THE COLUMN COPY RULES OUT, AND SELECT THE SAME ROWS (columnar lane C2a, 2026-12-19 PT; rulings CS-a..CS-j). With a FRESH column copy (<table>.xcol, BUILDCOL), a whole-table FOR scan in physical order passes over a block of 8,192 rows when the block's min/max (zone map) make the bound condition false for every row; every other row is read and decided as before. A block with a NULL or a blank value in the field is always read. BUILDCOL SKIP ON|OFF (DOTTALK_XCOL_SKIP=0) turns skipping off and BUILDCOL TRACE ON|OFF (DOTTALK_XCOL_TRACE=1) prints one 'XCOL: ...' line per scan. Fixture: 20,000 rows, 3 blocks, A sorted, B shuffled, C = A with one NULL in block 1. XcolSkipV1 grades the XCOL lines and the counts of eight blocks: K1 sorted field skips 2 of 3 blocks with the right counts; K2 the same counts with skipping off; K3 a shuffled field skips nothing; K4 a NULL keeps its block (and pins the existing answer COUNT FOR C < 50 = 50: FOR reads NULL as less than 50 with skipping off too); K5 OR, NOT, AND; K6 DELETE FOR skips, the write makes the copy stale so RECALL FOR does not; K7 a stale copy is not used until BUILDCOL; K8 a term the zone map cannot answer on the left of AND skips nothing, on the right it skips, a function term is row-at-a-time. The .xcol format moves to version 2 (blank counts per block; v1 copies read unusable and BUILDCOL rebuilds them). Disposable SANDBOX XCSFIX erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::XcolSkipV1,
+        true    // XCOL trace lines and COUNT report through cli::cmdout
     },
     {
         "WRITE_FOR_REFUSE",
@@ -7970,6 +7980,83 @@ bool validate_xcol_freshness(const std::string& transcript)
     return true;
 }
 
+// XCOL_SKIP (2026-12-19 PT, columnar lane C2a): the XCOL trace lines and
+// the counts of each block are graded; BUILDCOL's own lines are XCOL_BUILD's.
+template <std::size_t N>
+bool require_xcol_skip_lines(const std::string& transcript, const char* marker,
+                             const std::array<const char*, N>& expected)
+{
+    const char* L = "XCOL_SKIP";
+    std::vector<std::string> all, got;
+    std::string error;
+    if (!transcript_block(transcript, std::string(marker) + "-BEGIN",
+                          std::string(marker) + "-END", all, error)) {
+        std::cout << L << ": FAIL -- " << error << "\n";
+        return false;
+    }
+    for (const auto& l : all) {
+        std::size_t d = 0;
+        while (d < l.size() && l[d] >= '0' && l[d] <= '9') ++d;
+        const bool count = d > 0 && (d == l.size() || l.compare(d, std::string::npos, " deleted") == 0 ||
+                                     l.compare(d, std::string::npos, " recalled") == 0);
+        if (count || l.rfind("XCOL: ", 0) == 0) got.push_back(l);
+    }
+    bool ok = got.size() == N;
+    for (std::size_t i = 0; ok && i < N; ++i) ok = xcol_line_matches(expected[i], got[i]);
+    if (!ok) {
+        std::cout << L << ": FAIL -- " << marker << " expected " << N << " graded line(s):\n";
+        for (const char* e : expected) std::cout << "  expected: " << e << "\n";
+        for (const auto& g : got) std::cout << "  actual  : " << g << "\n";
+    }
+    return ok;
+}
+
+bool validate_xcol_skip(const std::string& transcript)
+{
+    static constexpr std::array<const char*, 6> k1{{
+        "XCOL: skipped 2 of 3 blocks", "1000",
+        "XCOL: skipped 2 of 3 blocks", "1000",
+        "XCOL: skipped 2 of 3 blocks", "100"}};
+    static constexpr std::array<const char*, 6> k2{{
+        "XCOL: no skipping (skipping is off)", "1000",
+        "XCOL: no skipping (skipping is off)", "1000",
+        "XCOL: no skipping (skipping is off)", "100"}};
+    static constexpr std::array<const char*, 2> k3{{"XCOL: skipped 0 of 3 blocks", "100"}};
+    static constexpr std::array<const char*, 4> k4{{
+        "XCOL: skipped 1 of 3 blocks", "3000",
+        "XCOL: skipped 2 of 3 blocks", "50"}};
+    static constexpr std::array<const char*, 6> k5{{
+        "XCOL: skipped 1 of 3 blocks", "109",
+        "XCOL: skipped 2 of 3 blocks", "10",
+        "XCOL: skipped 2 of 3 blocks", "50"}};
+    static constexpr std::array<const char*, 8> k6{{
+        "XCOL: skipped 2 of 3 blocks", "5 deleted",
+        "XCOL: no skipping (no bound predicate)", "5",
+        "XCOL: no skipping (stale (write generation * -> *))", "5 recalled",
+        "XCOL: no skipping (no bound predicate)", "0"}};
+    static constexpr std::array<const char*, 4> k7{{
+        "XCOL: no skipping (stale (write generation * -> *))", "1000",
+        "XCOL: skipped 2 of 3 blocks", "1000"}};
+    static constexpr std::array<const char*, 6> k8{{
+        "XCOL: skipped 0 of 3 blocks", "9",
+        "XCOL: skipped 2 of 3 blocks", "9",
+        "XCOL: no skipping (row-at-a-time scan)", "9"}};
+    if (!require_xcol_skip_lines(transcript, "XCS-K1", k1) ||
+        !require_xcol_skip_lines(transcript, "XCS-K2", k2) ||
+        !require_xcol_skip_lines(transcript, "XCS-K3", k3) ||
+        !require_xcol_skip_lines(transcript, "XCS-K4", k4) ||
+        !require_xcol_skip_lines(transcript, "XCS-K5", k5) ||
+        !require_xcol_skip_lines(transcript, "XCS-K6", k6) ||
+        !require_xcol_skip_lines(transcript, "XCS-K7", k7) ||
+        !require_xcol_skip_lines(transcript, "XCS-K8", k8)) {
+        return false;
+    }
+    std::cout << "XCOL_SKIP: PASS -- 8/8 blocks: sorted fields skip blocks with the same\n"
+                 "  counts as skipping off; shuffled fields and NULLs keep their blocks;\n"
+                 "  OR/NOT/AND, DELETE/RECALL FOR, a stale copy and opaque terms are safe.\n";
+    return true;
+}
+
 // SCAN_BOUND_EVAL (2026-12-18 PT, columnar lane C0b): bound FOR leaves answer
 // the rows they can decide; every count equals the evaluator's.
 bool validate_scan_bound_eval(const std::string& transcript)
@@ -12445,6 +12532,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_xcol_build(transcript);
         case RegressionValidator::XcolFreshnessV1:
             return validate_xcol_freshness(transcript);
+        case RegressionValidator::XcolSkipV1:
+            return validate_xcol_skip(transcript);
         case RegressionValidator::WriteForRefuseV1:
             return validate_write_for_refuse(spec, transcript);
         case RegressionValidator::OdbcClientV1:

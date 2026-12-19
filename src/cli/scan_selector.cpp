@@ -16,6 +16,8 @@
 #include "cli/expr/value_eval.hpp"
 #include "cli/bulk_source.hpp"
 #include "cli/expr/bound_predicate.hpp"   // cli::bulk::RowSource: block reads (columnar lane C0a)
+#include "cli/xcol_store.hpp"            // columnar C2a: zone map of a fresh column copy
+#include "cli/command_output.hpp"
 #include "expr/date/date_utils.hpp"   // ClockPin (C0e)
 
 #include <algorithm>
@@ -319,12 +321,59 @@ SelectionResult collect_selected_recnos(xbase::DbArea& area,
     if (block_walk) {
         cli::bulk::RowSource rows(area);
         rows.skip_unreadable(true);   // the per-row walk skipped unreadable rows too
-        while (rows.next()) {
+
+        // Columnar C2a (2026-12-19 PT): with a FRESH column copy beside the
+        // table, a block whose min/max make the bound predicate false for
+        // every row is passed over unread (zone map / min-max index). Every
+        // row of every other block is read and decided exactly as before.
+        // DOTTALK_XCOL_SKIP=0 turns it off; DOTTALK_XCOL_TRACE=1 reports it.
+        cli::xcol::ZoneMap zm;
+        std::string zwhy;
+        const bool zones = bound && cli::xcol::skip_enabled() && cli::xcol::load_zone_map(area, zm, &zwhy);
+        std::uint32_t zb = 0, skipped = 0;
+        std::uint64_t next_block_first = zones && zm.blocks ? zm.first[0] : 0;
+        auto at_block_start = [&](std::uint64_t rn) {
+            // Called with the record about to be read; decides each block once.
+            while (zones && zb < zm.blocks && rn == next_block_first) {
+                const std::uint32_t b = zb;
+                const auto v = dottalk::expr::zone_verdict(*bound, [&](int f1, double& mn, double& mx) {
+                    const cli::xcol::ZoneRange* z = zm.cell(b, f1);
+                    if (!z || !z->usable) return false;
+                    mn = z->mn; mx = z->mx;
+                    return true;
+                });
+                ++zb;
+                next_block_first = zb < zm.blocks ? zm.first[zb] : 0;
+                if (v != dottalk::expr::BoundVerdict::False) return rn;
+                ++skipped;
+                rn = zm.first[b] + zm.rows[b];
+            }
+            return rn;
+        };
+        std::uint64_t want = 1;
+        for (;;) {
+            const std::uint64_t to = at_block_start(want);
+            if (to != want) rows.skip_to(to);
+            if (!rows.next()) break;
             if (row_selected()) res.recnos.push_back(rows.recno());
+            want = rows.recno() + 1;
+        }
+        if (cli::xcol::trace_enabled()) {
+            cli::cmdout::print_line(
+                zones ? "XCOL: skipped " + std::to_string(skipped) + " of " + std::to_string(zm.blocks) + " blocks"
+                      : "XCOL: no skipping (" + (!bound ? std::string("no bound predicate")
+                                                 : !cli::xcol::skip_enabled() ? std::string("skipping is off")
+                                                 : zwhy) + ")");
         }
         // RowSource::finish() (run by the destructor) leaves the area fully
         // decoded on the last row visited, as the per-row walk does below.
         return res;
+    }
+
+    if (cli::xcol::trace_enabled()) {
+        // C2a: only the whole-table block walk can skip (no SET FILTER, no
+        // order, scope ALL, a predicate the selective decode can run).
+        cli::cmdout::print_line("XCOL: no skipping (row-at-a-time scan)");
     }
 
     for (uint64_t rn : scoped) {

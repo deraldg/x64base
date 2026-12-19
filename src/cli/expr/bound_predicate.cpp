@@ -322,4 +322,76 @@ BoundVerdict eval_bound(const BoundPredicate& bp, const xbase::DbArea& area) {
 
 int bound_leaf_count(const BoundPredicate& bp) { return bp.leaves; }
 
+
+namespace {
+
+// One leaf over [mn, mx], every row valued: True / False only when every
+// value in the range gives that answer under apply().
+BoundVerdict zone_leaf(CmpOp op, double mn, double mx, double lit) {
+    switch (op) {
+        case CmpOp::EQ:
+            if (lit < mn || lit > mx) return BoundVerdict::False;
+            if (mn == lit && mx == lit) return BoundVerdict::True;
+            return BoundVerdict::Defer;
+        case CmpOp::NE:
+            if (lit < mn || lit > mx) return BoundVerdict::True;
+            if (mn == lit && mx == lit) return BoundVerdict::False;
+            return BoundVerdict::Defer;
+        case CmpOp::LT:
+            if (mx < lit) return BoundVerdict::True;
+            if (mn >= lit) return BoundVerdict::False;
+            return BoundVerdict::Defer;
+        case CmpOp::LE:
+            if (mx <= lit) return BoundVerdict::True;
+            if (mn > lit) return BoundVerdict::False;
+            return BoundVerdict::Defer;
+        case CmpOp::GT:
+            if (mn > lit) return BoundVerdict::True;
+            if (mx <= lit) return BoundVerdict::False;
+            return BoundVerdict::Defer;
+        case CmpOp::GE:
+            if (mn >= lit) return BoundVerdict::True;
+            if (mx < lit) return BoundVerdict::False;
+            return BoundVerdict::Defer;
+    }
+    return BoundVerdict::Defer;
+}
+
+BoundVerdict zone_node(const BoundPredicate& bp, int i, const ZoneLookup& lookup) {
+    const Node& n = bp.nodes[static_cast<std::size_t>(i)];
+    switch (n.kind) {
+        case NodeKind::Opaque:
+        case NodeKind::TextLeaf:          // text zones wait for a later step
+            return BoundVerdict::Defer;
+        case NodeKind::And: {
+            const BoundVerdict l = zone_node(bp, n.lhs, lookup);
+            if (l != BoundVerdict::True) return l;
+            return zone_node(bp, n.rhs, lookup);
+        }
+        case NodeKind::Or: {
+            const BoundVerdict l = zone_node(bp, n.lhs, lookup);
+            if (l != BoundVerdict::False) return l;
+            return zone_node(bp, n.rhs, lookup);
+        }
+        case NodeKind::Not: {
+            const BoundVerdict v = zone_node(bp, n.lhs, lookup);
+            if (v == BoundVerdict::Defer) return v;
+            return v == BoundVerdict::True ? BoundVerdict::False : BoundVerdict::True;
+        }
+        case NodeKind::NumLeaf:
+        case NodeKind::DateLeaf: {
+            double mn = 0.0, mx = 0.0;
+            if (!lookup || !lookup(n.field1, mn, mx)) return BoundVerdict::Defer;
+            return zone_leaf(n.op, mn, mx, n.num);
+        }
+    }
+    return BoundVerdict::Defer;
+}
+
+} // namespace
+
+BoundVerdict zone_verdict(const BoundPredicate& bp, const ZoneLookup& lookup) {
+    return zone_node(bp, bp.root, lookup);
+}
+
 } // namespace dottalk::expr
