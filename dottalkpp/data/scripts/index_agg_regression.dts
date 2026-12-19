@@ -1,0 +1,114 @@
+* ============================================================================
+* INDEX_AGG -- SQLSEL MIN and MAX read from an index tag
+*
+* Status: CANDIDATE / explicit-run. Owner "Accept all, start I1" 2026-12-19
+* PT (columnar step 3, rulings I-a..I-e).
+* Safety: MUTATING (SANDBOX only; self-bootstrapping and self-erasing)
+*
+* WHY THIS SPEC EXISTS. SELECT MAX(A) read every row even when a tag on A
+* holds the values in order. Now a statement whose items are MIN / MAX /
+* COUNT of tagged N, F or D fields (and COUNT(*)), over one table with no
+* WHERE, GROUP BY, HAVING, ORDER BY, LIMIT or DISTINCT, is answered from the
+* tags: one pass over the deleted flags counts the live rows; NULL and blank
+* keys, which a tag files first, are counted from its low end; MIN is the
+* first live entry after them and MAX the lowest record of the highest live
+* key. Every answer and SQLSEL line must equal the row path's (checked by
+* running the same script with DOTTALK_INDEX_AGG=0 when the spec was made).
+* BUILDCOL TRACE ON prints one "INDEX: SQLSEL aggregate ..." line.
+*
+* IXA fixture: 3,000 rows. N N(8,2) NULL = MOD(RECNO() * 7, 23) - 11.5 with
+* NULL on every 37th record; F F(10,3) = 5 - MOD(RECNO(), 9) / 4; D NULL
+* dates; W N(18,2) (too wide for the tag rule); B N(6,1) blank from record
+* 2,801; R = RECNO() (no tag). Tags N, F, D, W, B.
+* I1 every answer from the tags. I2 the extreme records deleted: the next
+* live ones answer. I3 a write after the tags were built (REPLACE, APPEND
+* BLANK) moves the answers. I4 the row path and its reasons: WHERE, SUM, no
+* tag, a field over 15 digits, SET INDEXTXN OFF, staged rows. I5 the active
+* order, the record pointer and the tagless index (natural order) are where
+* they were. I6 a field whose live cells are all NULL or blank gives NULL.
+* ============================================================================
+
+SET ECHO OFF
+SET TALK OFF
+STOP_ON_ERROR OFF
+SET PATH DBF dbf/sandbox
+SET PATH INDEXES indexes/sandbox
+SET PATH LMDB lmdb/sandbox
+
+FORMULA "IXA-BEGIN"
+
+ERASE TABLE IXAFIX CONFIRM
+CREATE X64 IXAFIX (N N(8,2) NULL, F F(10,3), D D NULL, W N(18,2), B N(6,1), R N(6,0))
+APPEND MANY 3000
+SQLSEL UPDATE IXAFIX SET N = MOD(RECNO() * 7, 23) - 11.5, F = 5 - MOD(RECNO(), 9) / 4, D = CTOD('2020-01-01') + MOD(RECNO() * 3, 17), W = RECNO() * 1000, B = MOD(RECNO(), 50) / 10, R = RECNO() WHERE RECNO() <= 2800
+SQLSEL UPDATE IXAFIX SET N = MOD(RECNO() * 7, 23) - 11.5, F = 5 - MOD(RECNO(), 9) / 4, D = CTOD('2020-01-01') + MOD(RECNO() * 3, 17), W = RECNO() * 1000, R = RECNO() WHERE RECNO() > 2800
+SQLSEL UPDATE IXAFIX SET N = NULL, D = NULL WHERE MOD(RECNO(), 37) = 0
+USE
+USE IXAFIX
+INDEX ON N TAG N
+INDEX ON F TAG F
+INDEX ON D TAG D
+INDEX ON W TAG W
+INDEX ON B TAG B
+SET ORDER TO 0
+BUILDCOL TRACE ON
+
+FORMULA "IXA-I1-BEGIN"
+SQLSEL SELECT COUNT(*), MIN(N), MAX(N), COUNT(N), MIN(F), MAX(F), MIN(D), MAX(D) FROM IXAFIX
+SQLSEL SELECT MIN(B), MAX(B), COUNT(B) FROM IXAFIX x
+SQLSEL SELECT MAX(x.N), MIN(IXAFIX.F) FROM IXAFIX x
+FORMULA "IXA-I1-END"
+
+FORMULA "IXA-I2-BEGIN"
+DELETE FOR N = -11.5 OR N = 10.5
+DELETE FOR F = 3
+SQLSEL SELECT COUNT(*), MIN(N), MAX(N), MIN(F), MAX(F) FROM IXAFIX
+FORMULA "IXA-I2-END"
+
+FORMULA "IXA-I3-BEGIN"
+GO 1
+REPLACE N WITH 500
+GO 2
+REPLACE F WITH -7
+APPEND BLANK
+SQLSEL SELECT COUNT(*), MIN(N), MAX(N), COUNT(N), MIN(F), MAX(F) FROM IXAFIX
+FORMULA "IXA-I3-END"
+
+FORMULA "IXA-I4-BEGIN"
+SQLSEL SELECT MAX(N) FROM IXAFIX WHERE R > 10
+SQLSEL SELECT MAX(N), SUM(N) FROM IXAFIX
+SQLSEL SELECT MAX(R) FROM IXAFIX
+SQLSEL SELECT MAX(W) FROM IXAFIX
+SET INDEXTXN OFF
+SQLSEL SELECT MAX(N) FROM IXAFIX
+SET INDEXTXN ON
+SET MODE SQL
+SQLSEL BEGIN TRANSACTION
+SQLSEL UPDATE IXAFIX SET N = 900 WHERE R = 3
+SQLSEL SELECT MAX(N) FROM IXAFIX
+SQLSEL ROLLBACK
+SQLSEL SELECT MAX(N) FROM IXAFIX
+SET MODE NATIVE
+FORMULA "IXA-I4-END"
+
+FORMULA "IXA-I5-BEGIN"
+SET ORDER TO TAG F
+GO 7
+SQLSEL SELECT MIN(N), MAX(D) FROM IXAFIX
+? RECNO()
+LIST NEXT 1 R
+SET ORDER TO 0
+SQLSEL SELECT MAX(N) FROM IXAFIX
+STATUS
+FORMULA "IXA-I5-END"
+
+FORMULA "IXA-I6-BEGIN"
+SQLSEL UPDATE IXAFIX SET D = NULL WHERE R > 0 AND R <= 3000
+SQLSEL SELECT MIN(D), MAX(D), COUNT(D), COUNT(*) FROM IXAFIX
+FORMULA "IXA-I6-END"
+
+BUILDCOL TRACE OFF
+USE
+ERASE TABLE IXAFIX CONFIRM
+
+FORMULA "IXA-END"

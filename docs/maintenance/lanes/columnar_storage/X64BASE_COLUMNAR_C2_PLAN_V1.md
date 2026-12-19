@@ -164,9 +164,56 @@ about 40% of the WHERE scan, the TupleRow refill about 10%.
   straddles 500000 is undecided, so the statement falls back (C2b-1
   skipping only).
 
+## Step 3 I1: MIN and MAX from index tags (DQ-0144)
+
+Plan: Claude Doc "Index-only answers" (2026-12-19 PT). Owner chose
+"Accept all, start I1" on the card: rulings I-a..I-e as recommended.
+
+- Prior art: INDEX RIDE (ORDER BY f LIMIT n on the ACTIVE tag) and the
+  WHERE seek (any tag, switches and restores). Both trust an incremental
+  LMDB CDX with SET INDEXTXN ON and no staged rows; I1 trusts tags the
+  same way (ruling I-c).
+- Shape: items are MIN / MAX / COUNT of bare (or alias.) N, F or D fields
+  that each have a tag named after the field, plus COUNT(*); at least one
+  MIN or MAX; one table; no WHERE, GROUP BY, HAVING, ORDER BY, LIMIT or
+  DISTINCT; SET PARALLEL below 2. Tried after the column copy (C2b-2)
+  declines. CLI only (sqlsel_statement.cpp, try_index_aggregate, under
+  ifndef SQLSEL_CORE_ONLY). No engine core change.
+- Measured first (ruling I-e): a tag files the NULL class (0x00) first,
+  then blank keys (all spaces), then values; negative numbers order
+  correctly; duplicates are in record order; deleted rows ARE keyed.
+- Algorithm: one pass over the deleted flags counts the live rows. Per
+  field: from the tag's low end, count live NULL and blank keys; MIN is the
+  first live value entry; MAX is the lowest live record of the highest live
+  key (the row path keeps the first record on ties). The chosen record's
+  own text is printed, so the answer is the row path's text.
+- Falls back to the rows (ruling I-d): the chosen text is not a plain
+  number (N/F) or an 8-digit date; an N/F field wider than 15 digits; more
+  than 100,000 deleted entries passed over; any shape above not met.
+- State: the active tag and the record pointer are restored. Under natural
+  order the index is open for upkeep with NO tag and setTag cannot select
+  "no tag", so the container is reopened tagless (as SET ORDER does);
+  without that STATUS showed "tag=<last tag read>".
+- Switch: DOTTALK_INDEX_AGG=0. BUILDCOL TRACE ON prints "INDEX: SQLSEL
+  aggregate read from tag(s) ..." or "... not read from a tag (why)".
+- Proof (cloud Linux, 2026-12-19 PT): spec INDEX_AGG (registry 203, six
+  blocks; lines captured from the row path, DOTTALK_INDEX_AGG=0 gives the
+  same lines but the INDEX one); a differential of 2,000 generated
+  statements over 80 random tables (NULLs, blanks, deleted rows, negatives,
+  later REPLACE/APPEND, alias items) with the switch on and off: 0
+  differences.
+- Linux 1M (CT1M, tag on A): MIN(A), MAX(A) 0.78 -> 0.05 s.
+- Noted, not changed: a REPLACE under natural order (with_tag_switched_
+  upkeep in xindex) leaves the manager on the last tag it touched, because
+  the saved tag was empty: measured, STATUS then shows "tag=N". The WHERE
+  seek (plan_where_seek) has the same restore pattern (read in the source,
+  not measured). Engine-side for the first, so its own ticket.
+
 ## Next
 
 - Candidate (needs a go): read an undecided block's rows through the bound
   evaluator instead of falling back whole, so a range WHERE also reads
   values from the copy.
+- I2 (approved): ORDER BY f LIMIT n rides any tag on f, not only the active
+  order.
 - C3: delta + MERGECOL (CS-h write hook needs its own scope check).

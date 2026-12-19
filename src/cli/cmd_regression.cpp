@@ -334,6 +334,7 @@ enum class RegressionValidator {
     XcolSqlselSkipV1,    // 2026-12-19 SQLSEL WHERE skips blocks the zone map rules out (columnar lane C2b-1)
     CountOrderV1,        // 2026-12-19 COUNT counts the same records whatever the index order
     XcolSqlselAggV1,     // 2026-12-19 SQLSEL plain aggregates read from the column copy (columnar lane C2b-2)
+    IndexAggV1,          // 2026-12-19 SQLSEL MIN/MAX read from an index tag (columnar step 3, I1)
     ForNullV1,           // 2026-12-19 a FOR that comes out NULL is not taken (ruling R5)
     ScanBoundEvalV1      // 2026-12-18 bound FOR leaves (columnar lane C0b), same rowset
 };
@@ -459,7 +460,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 202> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 203> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -2271,6 +2272,15 @@ constexpr std::array<RegressionSpec, 202> kRegressionSpecs{{
         false,
         RegressionValidator::XcolSqlselAggV1,
         true    // XCOL lines and BUILDCOL report through cli::cmdout / SQLSEL diagnostics
+    },
+    {
+        "INDEX_AGG",
+        "index_agg_regression.dts",
+        "SQLSEL MIN AND MAX ARE READ FROM AN INDEX TAG, WITH THE SAME ANSWERS (columnar step 3, I1; owner 'Accept all, start I1' 2026-12-19 PT on the plan, rulings I-a..I-e). A statement whose items are MIN / MAX / COUNT of bare (or alias.) N, F or D fields that each have a tag of the same name, plus COUNT(*), with at least one MIN or MAX, over one table with no WHERE, GROUP BY, HAVING, ORDER BY, LIMIT or DISTINCT, is answered from the tags whatever the active order: one pass over the deleted flags counts the live rows; a tag files NULL keys, then blank keys, then values, so the NULL and blank counts come from its low end; MIN is the first live value entry and MAX the lowest live record of the highest live key (the row path keeps the first record on ties). The chosen record's own text is printed and must be a plain number (N/F) or an 8-digit date, else the statement goes to the rows. Tags are trusted as SEEK and INDEX RIDE trust them (ruling I-c): incremental LMDB CDX only, SET INDEXTXN ON, no staged rows in an SQL transaction. N/F fields over 15 digits stay on the rows (I-d). Afterwards the active tag, the record pointer and, under natural order, the tagless upkeep index are as they were. Switch DOTTALK_INDEX_AGG=0. BUILDCOL TRACE ON prints one 'INDEX: SQLSEL aggregate ...' line saying whether the tags answered and, if not, why. CLI only. Fixture IXAFIX: 3,000 rows, N N(8,2) NULL (negatives, NULL every 37th), F F(10,3), D D NULL, W N(18,2), B N(6,1) blank from record 2,801, R untagged; tags N, F, D, W, B. IndexAggV1 grades six blocks against lines captured from the row path (DOTTALK_INDEX_AGG=0 gives the same lines but the INDEX one): I1 every answer from the tags (NULL, blanks, alias); I2 the extreme records deleted; I3 REPLACE and APPEND BLANK after the tags were built; I4 the row path and its reasons (WHERE, SUM, no tag, over 15 digits, SET INDEXTXN OFF, staged rows, then ROLLBACK); I5 active order, record pointer and tagless index restored; I6 a field with no live value gives NULL. Disposable SANDBOX IXAFIX erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::IndexAggV1,
+        true    // INDEX lines and BUILDCOL report through cli::cmdout / SQLSEL diagnostics
     },
     {
         "FOR_NULL",
@@ -8393,6 +8403,169 @@ bool validate_xcol_sqlsel_agg(const std::string& transcript)
     return true;
 }
 
+// INDEX_AGG grading: the INDEX and SQLSEL lines, the result rows (' | '),
+// single-value lines, the "; ORDER:" line from its TAG on (it carries a
+// machine path before that), and STATUS's LMDB line reduced to its tag.
+template <std::size_t N>
+bool require_index_agg_lines(const std::string& transcript, const char* marker,
+                             const std::array<const char*, N>& expected)
+{
+    const char* L = "INDEX_AGG";
+    std::vector<std::string> all, got;
+    std::string error;
+    if (!transcript_block(transcript, std::string(marker) + "-BEGIN",
+                          std::string(marker) + "-END", all, error)) {
+        std::cout << L << ": FAIL -- " << error << "\n";
+        return false;
+    }
+    const auto single_value = [](const std::string& l) {
+        std::size_t i = (!l.empty() && l[0] == '-') ? 1 : 0;
+        const std::size_t digits_from = i;
+        while (i < l.size() && l[i] >= '0' && l[i] <= '9') ++i;
+        if (i == digits_from) return false;
+        if (i == l.size()) return true;
+        if (l[i] != '.') return false;
+        const std::size_t frac_from = ++i;
+        while (i < l.size() && l[i] >= '0' && l[i] <= '9') ++i;
+        return i > frac_from && i == l.size();
+    };
+    for (const auto& raw : all) {
+        std::string l = clean_transcript_line(raw);
+        while (l.rfind("sql> ", 0) == 0 || l.rfind(". ", 0) == 0) l = clean_transcript_line(l.substr(l[0] == 's' ? 5 : 2));
+        if (l.rfind("INDEX: ", 0) == 0 || l.rfind("SQLSEL: ", 0) == 0 ||
+            l.find(" | ") != std::string::npos || single_value(l)) {
+            got.push_back(l);
+        } else if (l.rfind("; ORDER:", 0) == 0 && l.find(" TAG '") != std::string::npos) {
+            got.push_back("ORDER " + clean_transcript_line(l.substr(l.find(" TAG '") + 1)));
+        } else if (l.rfind("LMDB", 0) == 0 && l.find("envdir=") != std::string::npos) {
+            const auto t = l.find("tag=");
+            got.push_back(t == std::string::npos ? std::string("LMDB no tag")
+                                                 : "LMDB tag=" + clean_transcript_line(l.substr(t + 4)));
+        }
+    }
+    bool ok = got.size() == N;
+    for (std::size_t i = 0; ok && i < N; ++i) ok = got[i] == expected[i];
+    if (!ok) {
+        std::cout << L << ": FAIL -- " << marker << " expected " << N << " graded line(s):\n";
+        for (const char* e : expected) std::cout << "  expected: " << e << "\n";
+        for (const auto& g : got) std::cout << "  actual  : " << g << "\n";
+    }
+    return ok;
+}
+
+bool validate_index_agg(const std::string& transcript)
+{
+    static constexpr std::array<const char*, 21> i1{{
+        "INDEX: SQLSEL aggregate read from tag(s) N, F, D",
+        "SQLSEL: MIN(N) aggregate -- 2919 of 3000 row(s) carried a value; 81 NULL.",
+        "SQLSEL: MAX(N) aggregate -- 2919 of 3000 row(s) carried a value; 81 NULL.",
+        "SQLSEL: COUNT(N) aggregate -- 2919 of 3000 row(s) carried a value; 81 NULL.",
+        "SQLSEL: MIN(D) aggregate -- 2919 of 3000 row(s) carried a value; 81 NULL.",
+        "SQLSEL: MAX(D) aggregate -- 2919 of 3000 row(s) carried a value; 81 NULL.",
+        "SQLSEL: aggregation produced 1 group row(s) from 3000 source row(s).",
+        "COUNT(*) | MIN(N) | MAX(N) | COUNT(N) | MIN(F) | MAX(F) | MIN(D) | MAX(D)",
+        "3000 | -11.50 | 10.50 | 2919 | 3.000 | 5.000 | 20200101 | 20200117",
+        "INDEX: SQLSEL aggregate read from tag(s) B",
+        "SQLSEL: MIN(B) aggregate -- 2800 of 3000 row(s) carried a value; 200 blank.",
+        "SQLSEL: MAX(B) aggregate -- 2800 of 3000 row(s) carried a value; 200 blank.",
+        "SQLSEL: COUNT(B) aggregate -- 2800 of 3000 row(s) carried a value; 200 blank.",
+        "SQLSEL: aggregation produced 1 group row(s) from 3000 source row(s).",
+        "MIN(B) | MAX(B) | COUNT(B)",
+        "0.0 | 4.9 | 2800",
+        "INDEX: SQLSEL aggregate read from tag(s) N, F",
+        "SQLSEL: MAX(x.N) aggregate -- 2919 of 3000 row(s) carried a value; 81 NULL.",
+        "SQLSEL: aggregation produced 1 group row(s) from 3000 source row(s).",
+        "MAX(x.N) | MIN(IXAFIX.F)",
+        "10.50 | 3.000"}};
+    static constexpr std::array<const char*, 6> i2{{
+        "INDEX: SQLSEL aggregate read from tag(s) N, F",
+        "SQLSEL: MIN(N) aggregate -- 2369 of 2441 row(s) carried a value; 72 NULL.",
+        "SQLSEL: MAX(N) aggregate -- 2369 of 2441 row(s) carried a value; 72 NULL.",
+        "SQLSEL: aggregation produced 1 group row(s) from 2441 source row(s).",
+        "COUNT(*) | MIN(N) | MAX(N) | MIN(F) | MAX(F)",
+        "2441 | -10.50 | 9.50 | 3.250 | 5.000"}};
+    static constexpr std::array<const char*, 9> i3{{
+        "INDEX: SQLSEL aggregate read from tag(s) N, F",
+        "SQLSEL: MIN(N) aggregate -- 2369 of 2442 row(s) carried a value; 1 blank, 72 NULL.",
+        "SQLSEL: MAX(N) aggregate -- 2369 of 2442 row(s) carried a value; 1 blank, 72 NULL.",
+        "SQLSEL: COUNT(N) aggregate -- 2369 of 2442 row(s) carried a value; 1 blank, 72 NULL.",
+        "SQLSEL: MIN(F) aggregate -- 2441 of 2442 row(s) carried a value; 1 blank.",
+        "SQLSEL: MAX(F) aggregate -- 2441 of 2442 row(s) carried a value; 1 blank.",
+        "SQLSEL: aggregation produced 1 group row(s) from 2442 source row(s).",
+        "COUNT(*) | MIN(N) | MAX(N) | COUNT(N) | MIN(F) | MAX(F)",
+        "2442 | -10.50 | 500.00 | 2369 | -7.000 | 5.000"}};
+    static constexpr std::array<const char*, 33> i4{{
+        "INDEX: SQLSEL aggregate not read from a tag (a WHERE clause)",
+        "SQLSEL: MAX(N) aggregate -- 2360 of 2432 row(s) carried a value; 72 NULL.",
+        "SQLSEL: aggregation produced 1 group row(s) from 2432 source row(s).",
+        "9.50",
+        "INDEX: SQLSEL aggregate not read from a tag (an item a tag does not answer (SUM(N)))",
+        "SQLSEL: MAX(N) aggregate -- 2369 of 2442 row(s) carried a value; 1 blank, 72 NULL.",
+        "SQLSEL: SUM(N) aggregate -- 2369 of 2442 row(s) carried a value; 1 blank, 72 NULL.",
+        "SQLSEL: aggregation produced 1 group row(s) from 2442 source row(s).",
+        "MAX(N) | SUM(N)",
+        "500.00 | -676.00",
+        "INDEX: SQLSEL aggregate not read from a tag (no tag on R)",
+        "SQLSEL: MAX(R) aggregate -- 2441 of 2442 row(s) carried a value; 1 blank.",
+        "SQLSEL: aggregation produced 1 group row(s) from 2442 source row(s).",
+        "3000",
+        "INDEX: SQLSEL aggregate not read from a tag (field W is wider than 15 digits)",
+        "SQLSEL: MAX(W) aggregate -- 2441 of 2442 row(s) carried a value; 1 blank.",
+        "SQLSEL: aggregation produced 1 group row(s) from 2442 source row(s).",
+        "3000000.00",
+        "INDEX: SQLSEL aggregate not read from a tag (SET INDEXTXN OFF)",
+        "SQLSEL: MAX(N) aggregate -- 2369 of 2442 row(s) carried a value; 1 blank, 72 NULL.",
+        "SQLSEL: aggregation produced 1 group row(s) from 2442 source row(s).",
+        "500.00",
+        "SQLSEL: transaction begun; the first DML statement will take its table fence.",
+        "SQLSEL: UPDATE staged 1 row(s) in the active transaction.",
+        "INDEX: SQLSEL aggregate not read from a tag (this transaction has staged rows)",
+        "SQLSEL: MAX(N) aggregate -- 2369 of 2442 row(s) carried a value; 1 blank, 72 NULL.",
+        "SQLSEL: aggregation produced 1 group row(s) from 2442 source row(s).",
+        "900.00",
+        "SQLSEL: transaction rolled back.",
+        "INDEX: SQLSEL aggregate read from tag(s) N",
+        "SQLSEL: MAX(N) aggregate -- 2369 of 2442 row(s) carried a value; 1 blank, 72 NULL.",
+        "SQLSEL: aggregation produced 1 group row(s) from 2442 source row(s).",
+        "500.00"}};
+    static constexpr std::array<const char*, 13> i5{{
+        "INDEX: SQLSEL aggregate read from tag(s) N, D",
+        "SQLSEL: MIN(N) aggregate -- 2369 of 2442 row(s) carried a value; 1 blank, 72 NULL.",
+        "SQLSEL: MAX(D) aggregate -- 2369 of 2442 row(s) carried a value; 1 blank, 72 NULL.",
+        "SQLSEL: aggregation produced 1 group row(s) from 2442 source row(s).",
+        "MIN(N) | MAX(D)",
+        "-10.50 | 20200117",
+        "7",
+        "ORDER TAG 'F'  MODE LMDB  ASC",
+        "INDEX: SQLSEL aggregate read from tag(s) N",
+        "SQLSEL: MAX(N) aggregate -- 2369 of 2442 row(s) carried a value; 1 blank, 72 NULL.",
+        "SQLSEL: aggregation produced 1 group row(s) from 2442 source row(s).",
+        "500.00",
+        "LMDB no tag"}};
+    static constexpr std::array<const char*, 8> i6{{
+        "SQLSEL: UPDATE affected 2441 row(s); committed through table buffer + WAL.",
+        "INDEX: SQLSEL aggregate read from tag(s) D",
+        "SQLSEL: MIN(D) aggregate -- 0 of 2442 row(s) carried a value; 1 blank, 2441 NULL.",
+        "SQLSEL: MAX(D) aggregate -- 0 of 2442 row(s) carried a value; 1 blank, 2441 NULL.",
+        "SQLSEL: COUNT(D) aggregate -- 0 of 2442 row(s) carried a value; 1 blank, 2441 NULL.",
+        "SQLSEL: aggregation produced 1 group row(s) from 2442 source row(s).",
+        "MIN(D) | MAX(D) | COUNT(D) | COUNT(*)",
+        ".NULL. | .NULL. | 0 | 2442"}};
+
+    if (!require_index_agg_lines(transcript, "IXA-I1", i1) ||
+        !require_index_agg_lines(transcript, "IXA-I2", i2) ||
+        !require_index_agg_lines(transcript, "IXA-I3", i3) ||
+        !require_index_agg_lines(transcript, "IXA-I4", i4) ||
+        !require_index_agg_lines(transcript, "IXA-I5", i5) ||
+        !require_index_agg_lines(transcript, "IXA-I6", i6)) {
+        return false;
+    }
+    std::cout << "INDEX_AGG: PASS -- 6/6 blocks: MIN and MAX read from the tags give the row\n"
+                 "  path's answers and lines; NULLs, blanks, deleted rows, later writes, an\n"
+                 "  alias, every fallback reason and the restored order checked.\n";
+    return true;
+}
+
 bool validate_xcol_sqlsel_skip(const std::string& transcript)
 {
 #define XQS2 "XCOL: SQLSEL XQSFIX skipped 2 of 3 blocks"
@@ -13012,6 +13185,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_count_order(transcript);
         case RegressionValidator::XcolSqlselAggV1:
             return validate_xcol_sqlsel_agg(transcript);
+        case RegressionValidator::IndexAggV1:
+            return validate_index_agg(transcript);
         case RegressionValidator::ForNullV1:
             return validate_for_null(transcript);
         case RegressionValidator::WriteForRefuseV1:
