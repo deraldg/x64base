@@ -1,6 +1,6 @@
 # Columnar C1: column sidecar plan (V1)
 
-Status: C1a done (DQ-0125, PR 502, Grimwood check passed 2026-12-19 PT). C1b done (DQ-0130, PR 510, Grimwood check passed 2026-12-19 PT: 1M build 0.66 s, curated 39/39). C1c built (DQ-0135, 2026-12-19 PT), waiting on the Grimwood check.
+Status: C1a done (DQ-0125, PR 502, Grimwood check passed 2026-12-19 PT). C1b done (DQ-0130, PR 510, Grimwood check passed 2026-12-19 PT: 1M build 0.66 s, curated 39/39). C1c built (DQ-0136, 2026-12-19 PT), waiting on the Grimwood check.
 Date: 2026-12-18 PT. Lane: columnar_storage (AIF-209).
 Full plan with prior art and options: Claude Doc "Columnar C1: column sidecar
 plan" (https://claude.ai/artifact/6UT19xLgbWPzyKhCpSmSUo). This file is the
@@ -103,7 +103,7 @@ and freshness rules), src/cli/xcol_store.cpp, src/cli/cmd_xcol.cpp.
   header flip, body flip, junk, rebuild). 1M rows (5 columns): build
   0.4-0.5 s, 54.7 MB; VERIFY about 0.35 s.
 
-## C1c: every write marks the copy stale (DQ-0135, 2026-12-19 PT)
+## C1c: every write marks the copy stale (DQ-0136, 2026-12-19 PT)
 
 Spec XCOL_FRESHNESS (registry 196) builds a fresh copy before each step and
 reads BUILDCOL STATUS after it:

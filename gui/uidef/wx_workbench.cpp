@@ -16,6 +16,9 @@
 // the tracked icon set in src/gui/wx/res, linked in, never read from disk.
 #include "app_icon.hpp"
 #include "ui_text_settings.hpp"   // one text size for the house apps
+#include "uidef_data_session.hpp" // shared grids phase 2: the seam over this session
+#include "uidef_grid.hpp"         // shared grids phase 2: the grid the Cascade app uses
+#include <cstdlib>
 #include <wx/aboutdlg.h>
 #include <wx/listctrl.h>
 #include <wx/combobox.h>
@@ -145,6 +148,15 @@ class Workbench : public wxEvtHandler {
     dottalk::workbench::WorkbenchSession session_;
     std::future<dottalk::workbench::SessionSnapshot> live_pending_;
     dottalk::workbench::SessionSnapshot live_;
+    // Shared grids phase 2 (DQ-0132, plan WORKBENCH_SHARED_GRIDS_PLAN_V1): the
+    // Table page's row grid filled by uidef::grid over the session's own
+    // engine worker, the way the Cascade app fills its grids. Opt-in for one
+    // beta (ruling W2): --shared-table-grid or X64BASE_WB_SHARED_GRID=1. The
+    // session's TablePage still drives paging, order, filter and the record
+    // view, so both paths read the same page.
+    bool shared_grid_{};
+    std::unique_ptr<uidef::data::Provider> grid_provider_;
+    std::uint64_t grid_handle_{};
     wxTreeCtrl* live_tree_{};
     wxTextCtrl* nav_query_{};
     wxStaticText* nav_note_{};
@@ -497,6 +509,17 @@ public:
             else if (arg == "--table-source" && i + 1 < wxTheApp->argc) table_source_ = wxString(wxTheApp->argv[++i]).ToStdWstring();
             else if (arg == "--image-smoke") image_smoke_ = true;
             else if (arg == "--nested-smoke") { nested_smoke_ = true; image_smoke_ = true; }
+            else if (arg == "--shared-table-grid") shared_grid_ = true;
+        }
+        if (const char* v = std::getenv("X64BASE_WB_SHARED_GRID"); v && std::string(v) == "1") shared_grid_ = true;
+        if (shared_grid_) {
+            grid_provider_ = uidef::data::make_session_provider(session_, uidef::data::provider());
+            uidef::grid::Host host;
+            host.title = "ArcticTalk Workbench";
+            host.dress = &uidef_text::dress;
+            uidef::grid::set_host(host);
+            // Read a grid filled while hidden when a tab change shows it.
+            frame_->CallAfter([this] { if (!closing_) uidef::grid::fill_start(frame_); });
         }
         timer_.Start(50);
         submit_live({});
@@ -511,6 +534,9 @@ public:
         rendering_nav_ = true;
         timer_.Stop();
         stop_.request_stop();
+        // Grid cursors hold engine traversal state: they die on the worker,
+        // before the session stops (uidef_data_session.hpp).
+        if (shared_grid_) { uidef::grid::clear(); grid_provider_.reset(); }
         session_.shutdown();
         // Worker touches only its owned copies and result. No callback into widgets.
         if (pending_.valid()) pending_.wait();
@@ -1199,12 +1225,24 @@ private:
         wxWindow::FindWindowByName("PATHS_TOOLS", frame_)->Disable();
         live_pending_ = session_.submit(std::move(request));
     }
+    // The selected grid row as an index into live_.table.rows, or -1. The
+    // shared grid stores each row's record number as its item data, so the row
+    // is found by record, not by position.
+    long selected_table_row() const {
+        const auto selected = table_rows_->GetNextItem(-1, wxLIST_NEXT_ALL, wxLIST_STATE_SELECTED);
+        if (selected < 0) return -1;
+        if (!shared_grid_) return static_cast<std::size_t>(selected) < live_.table.rows.size() ? selected : -1;
+        const auto rn = static_cast<std::uint64_t>(table_rows_->GetItemData(selected));
+        for (std::size_t i = 0; i < live_.table.rows.size(); ++i)
+            if (live_.table.rows[i].recno == rn) return static_cast<long>(i);
+        return -1;
+    }
     void table_selection() {
         const auto prior_field = table_fields_->GetNextItem(-1, wxLIST_NEXT_ALL, wxLIST_STATE_SELECTED);
         const auto prior_label = prior_field < 0 ? wxString{} : table_fields_->GetItemText(prior_field);
         table_fields_->DeleteAllItems();
-        const auto selected = table_rows_->GetNextItem(-1, wxLIST_NEXT_ALL, wxLIST_STATE_SELECTED);
-        if (selected < 0 || static_cast<std::size_t>(selected) >= live_.table.rows.size()) return;
+        const auto selected = selected_table_row();
+        if (selected < 0) return;
         const auto& values = live_.table.rows[selected].values;
         // The record view labels each field with its stored caption (the name
         // otherwise; the tooltip names the field) and sizes the label column
@@ -1325,8 +1363,8 @@ public:
             if (!table.open) { table_note_->SetLabel("Open and select a table first."); return; }
             r.action = Action::TableCommand; r.name = action; r.enabled = table.deleted_hidden;
             if (action == "delete" || action == "recall") {
-                const auto selected = table_rows_->GetNextItem(-1, wxLIST_NEXT_ALL, wxLIST_STATE_SELECTED);
-                if (selected < 0 || static_cast<std::size_t>(selected) >= table.rows.size()) { table_note_->SetLabel("Select a record first."); return; }
+                const auto selected = selected_table_row();
+                if (selected < 0) { table_note_->SetLabel("Select a record first."); return; }
                 r.record = table.rows[selected].recno;
             }
             if (action != "first" && action != "last" && action != "back" && action != "forward" && action != "deleted")
@@ -1339,8 +1377,8 @@ public:
         if (action == "commit") r.action = Action::CommitTable;
         if (action == "rollback") r.action = Action::RollbackTable;
         if (action == "select" || action == "value" || action == "edit" || action == "null" || action == "image" || action == "store_image") {
-            const auto selected = table_rows_->GetNextItem(-1, wxLIST_NEXT_ALL, wxLIST_STATE_SELECTED);
-            if (selected < 0 || static_cast<std::size_t>(selected) >= table.rows.size()) {
+            const auto selected = selected_table_row();
+            if (selected < 0) {
                 table_note_->SetLabel("Select a table row first."); return;
             }
             r.record = table.rows[selected].recno;
@@ -1385,8 +1423,34 @@ public:
         submit_live(std::move(r));
     }
 private:
+    // DQ-0132: the shared grid reads the same page the session just measured
+    // (same area, order, filter, DELETED and offset). A new area rebinds the
+    // grid, which drops the old cursor and re-reads DESCRIBE (R146).
+    void render_table_shared() {
+        const auto& table = live_.table;
+        if (!table.open || table.slot < 0) {
+            if (grid_handle_) { uidef::grid::forget(table_rows_); grid_handle_ = 0; }
+            table_rows_->DeleteAllItems(); table_rows_->DeleteAllColumns();
+            return;
+        }
+        std::string alias;
+        for (const auto& area : live_.areas) if (area.handle == table.area_handle) alias = area.name;
+        if (alias.empty()) alias = table.name;
+        if (table.area_handle != grid_handle_) {
+            auto cursor = grid_provider_->cursor(alias + ".*", table.slot, "");
+            uidef::grid::Options options;
+            options.record_column = true;
+            options.state_column = true;
+            options.keep_current = true;
+            if (!grid_handle_) uidef::grid::bind(table_rows_, std::move(cursor), 100, *grid_provider_, options);
+            else uidef::grid::rebind(table_rows_, std::move(cursor));
+            grid_handle_ = table.area_handle;
+        }
+        uidef::grid::page_to(table_rows_, table.offset);
+    }
     void render_table() {
         const auto& table = live_.table;
+        if (shared_grid_) { render_table_shared(); table_selection(); render_table_note(); return; }
         table_rows_->Freeze();
         // AIF-201 DESCRIBE in the grid: the stored caption heads the column (the
         // name otherwise), hidden fields are left out of the grid only (the record
@@ -1438,7 +1502,10 @@ private:
             table_rows_->SetItemState(selected, wxLIST_STATE_SELECTED, wxLIST_STATE_SELECTED);
             table_rows_->EnsureVisible(selected);
         }
-        table_rows_->Thaw(); table_selection();
+        table_rows_->Thaw(); table_selection(); render_table_note();
+    }
+    void render_table_note() {
+        const auto& table = live_.table;
         std::string note = "No table selected. Open a table, then type BROWSE.";
         if (table.open) note = table.name + " | " + std::to_string(table.records) + " records | " + table.order +
             (table.expression_filter ? " | Filter on" : "") + (table.deleted_hidden ? " | Deleted hidden" : " | Deleted shown") + " | " + std::to_string(table.rows.size()) +
@@ -2444,6 +2511,9 @@ private:
                 dynamic_cast<wxNotebook*>(wxWindow::FindWindowByName("MAIN", frame_))->ChangeSelection(1);
                 dynamic_cast<wxNotebook*>(wxWindow::FindWindowByName("LIVE_DETAILS", frame_))->ChangeSelection(3);
             }
+            // ChangeSelection sends no page event: read a shared grid that was
+            // filled while its page was hidden, now that it shows.
+            if (shared_grid_) uidef::grid::fill_if_pending(table_rows_);
             if (live_smoke_) advance_live_smoke();
             if (browse_smoke_) advance_browse_smoke();
             if (edit_smoke_) advance_edit_smoke();

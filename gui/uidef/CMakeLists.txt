@@ -345,8 +345,9 @@ if(UIDEF_BUILD_WORKBENCH)
 
   add_executable(arctictalk_workbench WIN32 "${_wb_cpp}" wx_workbench.cpp
     ui_text_settings.cpp   # one text size for the house apps (owner 2026-12-19)
+    uidef_grid.cpp         # shared grids phase 2 (DQ-0132): the Cascade app's grid
     "${DOTTALK_ROOT}/src/gui/core/localization.cpp")
-  target_link_libraries(arctictalk_workbench PRIVATE uidef_session dottalk_cli_runtime ${wxWidgets_LIBRARIES})
+  target_link_libraries(arctictalk_workbench PRIVATE uidef_data_session uidef_session dottalk_cli_runtime ${wxWidgets_LIBRARIES})
   # The x64base logo (owner, 2026-12-15): reuse the tracked icon set the wx GUI
   # already carries (src/gui/wx/res, provenance in its README). On Windows the
   # .rc links the .ico as the exe icon (Explorer) and the named resource

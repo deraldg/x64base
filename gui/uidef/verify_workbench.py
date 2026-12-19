@@ -178,6 +178,27 @@ def main():
                     for form in ('HYD', 'LOAD'):
                         shutil.copyfile(capture.with_stem(capture.stem + '-catalog-' + form),
                                         args.capture.with_stem(args.capture.stem + '-catalog-' + form))
+    # DQ-0132 (Workbench shared grids phase 2): the table smokes again with the
+    # Table page's row grid on the shared grid (uidef_grid.hpp) over the
+    # session worker (uidef_data_session.hpp). Opt-in until the owner flips it.
+    with tempfile.TemporaryDirectory(prefix='workbench-shared-grid-') as temp:
+        for mode in ('browse', 'edit', 'save', 'm3'):
+            result = Path(temp) / (mode + '.txt')
+            command = [str(workbench), '--catalog', str(args.catalog), '--smoke', str(result), '--private-session',
+                       '--' + mode + '-smoke', '--table-source', table_source, '--shared-table-grid']
+            startup = None
+            if os.name == 'nt':
+                startup = subprocess.STARTUPINFO()
+                startup.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+                startup.wShowWindow = 0
+            subprocess.run(command, check=True, timeout=35, startupinfo=startup)
+            report = result.read_text()
+            print('shared grid ' + mode + ': ' + report.splitlines()[0], flush=True)
+            if not report.startswith('PASS '):
+                print(report, end='', flush=True)
+                raise RuntimeError('Native smoke failed with the shared Table grid: ' + mode)
+            if mode == 'm3' and ('m3_steps=18\n' not in report or 'm3_ok=1\n' not in report):
+                raise RuntimeError('M3 proof did not complete with the shared Table grid')
     after = {str(p): digest(p) for p in paths if p.exists()}
     if before != after:
         raise RuntimeError('Input catalog family changed during verification')
