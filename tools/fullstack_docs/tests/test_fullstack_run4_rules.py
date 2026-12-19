@@ -91,6 +91,13 @@ class WaitForOtherBuilds(unittest.TestCase):
         self.assertIn("still running", log[-1])
 
 
+class BuildsLeaveNoIdleNodes(unittest.TestCase):
+    def test_node_reuse_off(self):
+        src = (HERE.parent / "run_fullstack_docs.py").read_text(encoding="utf-8")
+        body = src.split("def cmake_build", 1)[1].split("\ndef ", 1)[0]
+        self.assertIn("/nodeReuse:false", body)
+
+
 class MetacollectVerdict(unittest.TestCase):
     def test_pass(self):
         out = "PASS  metacollect      exe 2026-12-19 newer than src\n"

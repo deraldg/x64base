@@ -202,8 +202,12 @@ def cmake_build(ctx: Ctx, d: Path, log: list[str], target: str, retries: int = 2
     for attempt in range(retries + 1):
         wait_for_other_builds(log, ctx.wait_builds)
         out = d / f"build_{target}{'' if attempt == 0 else f'_retry{attempt}'}.txt"
-        rc = pwsh(_vcpkg_env() + f"cmake --build build --target {target} --config Release -- /m /v:minimal",
-                  ctx, log, out)
+        # /nodeReuse:false: MSBuild's default leaves idle worker nodes running
+        # for minutes after a build, and the NEXT wait then waits on our own
+        # idle nodes (run 4: metacollect waited on four nodes the dottalkpp
+        # build had left behind).
+        rc = pwsh(_vcpkg_env() + f"cmake --build build --target {target} --config Release -- "
+                  "/m /v:minimal /nodeReuse:false", ctx, log, out)
         if rc == 0 or "LNK1104" not in out.read_text(encoding="utf-8", errors="replace"):
             break
         log.append(f"  LNK1104 on {target}; retry {attempt + 1} of {retries}")
@@ -853,16 +857,29 @@ def st_promote(ctx: Ctx, d: Path, log: list[str]) -> tuple[str, dict]:
     (--promote-authorization); without one the stage writes the plan and stops
     AWAITING_OWNER, naming the plan the envelope must bind.
     """
+    if not (ctx.wt / CANONICAL_HARVEST_REL).is_dir():
+        # The canonical harvest's CSVs are gitignored (.gitignore manualgen/**/*.csv),
+        # so a fresh worktree has none and a promotion there would change nothing
+        # anyone keeps (run 4). Promote in the development checkout once the
+        # rebuilt help store has landed there.
+        log.append(f"  {CANONICAL_HARVEST_REL} is absent (gitignored); promote in the "
+                   "development checkout after the help store lands")
+        return "FAIL", {"why": "no canonical harvest in this tree (gitignored)"}
     ok, line = _e5(ctx, d, log, "e5_before.txt")
     log.append(f"  before: {line}")
     if ok:
         return "PASS", {"e5_before": line, "note": "canonical harvest already current; nothing promoted"}
-    cand = ctx.harvest
-    if not (cand.exists() and len(list(cand.glob("*.csv"))) >= 14):
-        cand = d / "candidate"
-        if run([ctx.py, "tools/fullstack_docs/export_help_meta_harvest.py", "--repo-root", ".",
-                "--out", str(cand)], ctx.wt, log, d / "export.txt") != 0:
-            return "FAIL", {"why": "export", "e5_before": line}
+    # The candidate comes from the ENGINE's own EXPORT (dogfood), the exporter that
+    # writes the v1 manifest the canonical carries. export_help_meta_harvest.py
+    # writes a v0 manifest, and the planner refuses v1-over-v0 as a rename
+    # (run 4: CANONICAL_MISSING:HELP_META_EXPORT_MANIFEST_v0.csv, PACKAGE_INCOMPLETE).
+    rc_x = pwsh("& ./dottalkpp/data/scripts/metadata/HELP_META_HARVEST_EXPORT_v1.ps1", ctx, log,
+                d / "export_v1.txt")
+    m = re.search(r"^Manifest: (.+)[\\/]HELP_META_EXPORT_MANIFEST_v1\.csv\s*$",
+                  (d / "export_v1.txt").read_text(encoding="utf-8", errors="replace"), re.M)
+    if rc_x != 0 or not m:
+        return "FAIL", {"why": "HELP_META_HARVEST_EXPORT_v1.ps1", "export_exit": rc_x, "e5_before": line}
+    cand = Path(m.group(1).strip())
     plan_dir = d / "plan"
     plan_run = f"FSRUN-{ctx.run_id}"
     rc_p = run([ctx.py, "tools/fullstack_docs/build_help_meta_harvest_promotion_plan.py",
