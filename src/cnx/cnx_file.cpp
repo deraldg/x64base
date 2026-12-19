@@ -24,6 +24,7 @@
 #include <cctype>
 #include <chrono>
 #include <cstring>
+#include <filesystem>
 #include <fstream>
 #include <memory>
 #include <stdexcept>
@@ -261,8 +262,17 @@ bool open(const std::string& path, CNXHandle*& out)
 
     h->f.open(path, std::ios::in | std::ios::out | std::ios::binary);
     if (!h->f.is_open()) {
-        // create
+        // create. Like the CDX container (cdx_file.cpp ensure_parent_dir), a
+        // missing index folder is made first: on a fresh clone a gitignored
+        // folder such as indexes/sandbox does not exist yet, and CNX CREATE
+        // used to fail there while CDX CREATE in the same folder worked.
         h->f.clear();
+        {
+            std::error_code ec;
+            const std::filesystem::path parent = std::filesystem::path(path).parent_path();
+            if (!parent.empty() && !std::filesystem::exists(parent, ec))
+                std::filesystem::create_directories(parent, ec);
+        }
         h->f.open(path, std::ios::out | std::ios::binary | std::ios::trunc);
         if (!h->f.is_open()) return false;
         h->f.close();

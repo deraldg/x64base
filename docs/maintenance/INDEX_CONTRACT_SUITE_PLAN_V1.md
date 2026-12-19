@@ -296,3 +296,15 @@ curated suite give the same verdicts as before the fix (Linux). Follow-up
 DQ-0155: make the image carry keys so a restored order answers without a
 scan.
 
+## 2026-12-19 PT: first run on a fresh data tree (DQ-0156)
+
+INDEX_CONTRACT failed its first run on a fresh clone or data copy (CNX SORTED
+and BPTREE 1/37 rows) and passed every run after. `indexes/sandbox` is
+gitignored, so it does not exist on a fresh tree; CNX CREATE did not make a
+missing folder (CDX CREATE does, cdx_file.cpp ensure_parent_dir), so both CNX
+pairs ran with no index. The CDX pairs then made the folder, which is why the
+next run passed. Fix: cnx_file open makes the parent folder before it creates
+a container. Proven on Linux: a fresh `git archive` copy passes first time;
+INDEX_CONTRACT, IDXSTALE, INDEX_RIDE_ANY, the curated suite and the ten CNX
+specs give the same verdicts as before the fix.
+
