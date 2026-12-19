@@ -663,6 +663,46 @@ docs, but was a property of a FRESH WORKTREE or of the host:
    runs in the main clone after the merge, alongside the harvest promotion.
    `stage_public.py --check` stays BEHIND (advisory) until then.
 
+**The post-merge half (2026-12-19, after PR 528).** It is the first real use of
+the driver's `helpstore`, `metacollect` and `ddict` stages, and of the promote
+chain in the main clone.
+
+10. **The apply tool wants the envelope INSIDE the repository.**
+    `apply_help_meta_harvest_promotion.py apply` refused an envelope kept
+    beside the worktree: "Path escapes repository root". Put it in the
+    gitignored scratch next to the plan
+    (`tmp/fullstack_run/<run>/promote/authorization_envelope.json`). Bind
+    `plan_sha256` and `ledger_sha256` from the plan built in THAT clone: the
+    worktree's plan had a different ledger. In the main clone the plan was
+    8 mutations and 7 no-ops. Apply changed 8 files with no rollback, and E5
+    went to 14/14. The rollback copy stays in `.../promote/execution/before`.
+11. **A run that lands takes long enough for development to move under it.**
+    28 commits merged after run 4's base. In the main clone, preflight then
+    failed on three checks: metacollect older than a source, contract drift on
+    BUILDCOL and DDICT, and a stale DDICT producer
+    (`src/datadict/ddict_dbf_reader.cpp`). A catch-up run on the new HEAD
+    cleared all three with one driver call:
+    `--stages helpstore,metacollect,ddict`, with `--vcpkg-installed` pointing at
+    the main clone's `build/vcpkg_installed`. Every stage PASSed, and preflight
+    reported contract drift CLEAN, the DDICT feed READY with 0 diagnostics, and
+    metacollect newer than its sources. Plan for the catch-up run: do the
+    main-clone half promptly after the merge, and rerun the three stages if
+    development moved.
+12. **`--run-id` names the DDICT feed folder.** The catch-up used `run4b`, so its
+    feed went to `docs/maintenance/reviews/ddict-feed-run4b`, beside run 4's
+    `ddict-feed-run4b-20261219`. `current_ddict_feed.json` points at the new
+    one. Use a run id that cannot be mistaken for an earlier feed's.
+13. **A malformed intake row hides an AIF from the staged report.**
+    `stage_public.py --check` stayed BEHIND on AIF-157 alone. Its intake row
+    had two cells (id and narrative) where the declared shape has seven, so the
+    report builder skipped it. The AIF-158 row had already recorded the drift.
+    The row is now back-filled from the tree (its claim, its commits, its
+    charter), with the narrative unchanged.
+14. **A site worktree has no `node_modules`.** The progress file needs the
+    page counts of a fresh `npm run build`, so a site worktree needs `npm ci`
+    first (about 940 MB, from the public registry). Do not borrow the main site
+    checkout's folder: its lockfile can differ from the branch's.
+
 ## 0b. Refresh ledger -- 2026-09-24, HEAD 9c4179367
 
 Re-measured, not edited from memory. **Every figure in the body is now the
