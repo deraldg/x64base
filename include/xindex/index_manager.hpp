@@ -69,6 +69,9 @@ public:
                  std::string* err = nullptr);
 
     bool setTag(const std::string& tag_upper, std::string* err = nullptr);
+    // Select no tag on the LMDB CDX backend (the state openCdx(path, "")
+    // leaves); other backends always report a tag and are left as they are.
+    void clearTag() noexcept;
 
     bool isCdx() const noexcept;
     bool isCnx() const noexcept;

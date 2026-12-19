@@ -2286,7 +2286,7 @@ constexpr std::array<RegressionSpec, 204> kRegressionSpecs{{
     {
         "INDEX_RIDE_ANY",
         "index_ride_any_regression.dts",
-        "SQLSEL ORDER BY <FIELD> LIMIT N RIDES ANY TAG ON THE FIELD, NOT ONLY THE ACTIVE ORDER (columnar step 3, I2; owner 'Accept all, start I1' 2026-12-19 PT, rulings I-a..I-e: I1 then I2). The INDEX RIDE (2026-12-10) read ORDER BY f LIMIT n from a tag only when it was the area's ACTIVE order; under natural order or another tag every row was read and sorted. Now, when the active order is not on f, a tag NAMED after f is switched in for the walk, under the ride's own conditions (CLI, LIMIT, N/F/I/B/Y/D field, default NULL placement, incremental LMDB CDX, no staged rows) plus SET INDEXTXN ON (trusted as the WHERE seek trusts it). Afterwards the old state is put back: the active tag, or under natural order the tagless upkeep index (the container is reopened with no tag, so STATUS shows none). The ride line says '(not the active order)'. Switch DOTTALK_INDEX_RIDE_ANY=0. Fixture IXRFIX: as INDEX_AGG's (3,000 rows, N N(8,2) NULL with negatives, F, D NULL, W, B with blanks; tags N, F, D, W, B; R untagged). IndexRideAnyV1 grades five blocks against lines captured from the row path (DOTTALK_INDEX_RIDE_ANY=0 gives the same rows and lines but the ride's two): R1 natural order, N ASC (NULLs first) and DESC, D, F DESC with a WHERE, then the record pointer and the tagless index; R2 active order TAG F with ORDER BY N, TAG F still active after; R3 the row path (untagged R, NULLS LAST, SET INDEXTXN OFF); R4 deleted extremes, REPLACE and APPEND BLANK after the tags were built. R5 (found by Check-IDXRIDE on Grimwood 2026-12-19 PT): the WHERE seek switched to the WHERE field's tag and, under natural order, left it behind (STATUS tag=N; a later ride took it as the active order); now it reopens the index tagless, alone and before a ride (pre-fix build: both STATUS lines read tag=N). Disposable SANDBOX IXRFIX erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        "SQLSEL ORDER BY <FIELD> LIMIT N RIDES ANY TAG ON THE FIELD, NOT ONLY THE ACTIVE ORDER (columnar step 3, I2; owner 'Accept all, start I1' 2026-12-19 PT, rulings I-a..I-e: I1 then I2). The INDEX RIDE (2026-12-10) read ORDER BY f LIMIT n from a tag only when it was the area's ACTIVE order; under natural order or another tag every row was read and sorted. Now, when the active order is not on f, a tag NAMED after f is switched in for the walk, under the ride's own conditions (CLI, LIMIT, N/F/I/B/Y/D field, default NULL placement, incremental LMDB CDX, no staged rows) plus SET INDEXTXN ON (trusted as the WHERE seek trusts it). Afterwards the old state is put back: the active tag, or under natural order the tagless upkeep index (the container is reopened with no tag, so STATUS shows none). The ride line says '(not the active order)'. Switch DOTTALK_INDEX_RIDE_ANY=0. Fixture IXRFIX: as INDEX_AGG's (3,000 rows, N N(8,2) NULL with negatives, F, D NULL, W, B with blanks; tags N, F, D, W, B; R untagged). IndexRideAnyV1 grades six blocks against lines captured from the row path (DOTTALK_INDEX_RIDE_ANY=0 gives the same rows and lines but the ride's two): R1 natural order, N ASC (NULLs first) and DESC, D, F DESC with a WHERE, then the record pointer and the tagless index; R2 active order TAG F with ORDER BY N, TAG F still active after; R3 the row path (untagged R, NULLS LAST, SET INDEXTXN OFF); R4 deleted extremes, REPLACE and APPEND BLANK after the tags were built. R5 (found by Check-IDXRIDE on Grimwood 2026-12-19 PT): the WHERE seek switched to the WHERE field's tag and, under natural order, left it behind (STATUS tag=N; a later ride took it as the active order); now it reopens the index tagless, alone and before a ride (pre-fix build: both STATUS lines read tag=N). R6 (owner-approved core fix 2026-12-19 PT): a REPLACE of tagged fields under natural order left the last tag it updated active (xindex with_tag_switched_ put back only a named tag); now it puts 'no tag' back (IndexManager::clearTag), and a ride after it says '(not the active order)'; under SET ORDER TO TAG F the write keeps F (pre-fix build: STATUS tag=N). Disposable SANDBOX IXRFIX erased at both ends; mints no catalog row. Explicit-run until soaked.",
         false,
         false,
         RegressionValidator::IndexRideAnyV1,
@@ -8659,15 +8659,28 @@ bool validate_index_ride_any(const std::string& transcript)
         "SQLSEL: LIMIT reached; rows past the limit were not read.",
         "SQLSEL: ORDER BY N DESC -- index ride on tag N (not the active order) (backward), 256 row(s) read for LIMIT 2; no sort.",
         "LMDB no tag"}};
+    // R6 (2026-12-19 PT, owner-approved core fix): a REPLACE of tagged fields
+    // under natural order puts "no tag" back (xindex with_tag_switched_ ->
+    // IndexManager::clearTag); the build before reads "LMDB tag=N" and the
+    // ride below then takes N as the active order. Under SET ORDER TO TAG F
+    // the write keeps F.
+    static constexpr std::array<const char*, 6> r6{{
+        "LMDB no tag",
+        "N | R",
+        "777.00 | 3001",
+        "SQLSEL: LIMIT reached; rows past the limit were not read.",
+        "SQLSEL: ORDER BY N DESC -- index ride on tag N (not the active order) (backward), 1 row(s) read for LIMIT 1; no sort.",
+        "LMDB tag=F"}};
     const char* L = "INDEX_RIDE_ANY";
     if (!require_index_agg_lines(transcript, "IXR-R1", r1, L) ||
         !require_index_agg_lines(transcript, "IXR-R2", r2, L) ||
         !require_index_agg_lines(transcript, "IXR-R3", r3, L) ||
         !require_index_agg_lines(transcript, "IXR-R4", r4, L) ||
-        !require_index_agg_lines(transcript, "IXR-R5", r5, L)) {
+        !require_index_agg_lines(transcript, "IXR-R5", r5, L) ||
+        !require_index_agg_lines(transcript, "IXR-R6", r6, L)) {
         return false;
     }
-    std::cout << "INDEX_RIDE_ANY: PASS -- 5/5 blocks: ORDER BY ... LIMIT rides a tag that is not\n"
+    std::cout << "INDEX_RIDE_ANY: PASS -- 6/6 blocks: ORDER BY ... LIMIT rides a tag that is not\n"
                  "  the active order with the row path's rows; the active tag, the tagless index\n"
                  "  and the record pointer are put back, also after a WHERE seek; the row\n"
                  "  path's reasons checked.\n";
