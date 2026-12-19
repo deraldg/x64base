@@ -14,6 +14,7 @@
 // that very evaluator for the row.
 
 #include "cli/expr/bound_predicate.hpp"
+#include "cli/expr/glue_xbase.hpp"   // conditions_carry_null (R5)
 
 #include "cli/expr/ast.hpp"
 #include "cli/expr/eval.hpp"
@@ -237,6 +238,15 @@ BoundVerdict eval_node(const BoundPredicate& bp, int i, const xbase::DbArea& are
             return v == BoundVerdict::True ? BoundVerdict::False : BoundVerdict::True;
         }
 
+        default:
+            break;
+    }
+    // R5 (2026-12-19 PT): a leaf over a stored NULL is NULL, not its blank.
+    // Defer, so the evaluator carries the NULL through AND / OR / NOT.
+    if (area.fieldIsNullable(n.field1) && area.fieldIsNullFromBuffer(n.field1) &&
+        dottalk::expr::glue::conditions_carry_null())
+        return BoundVerdict::Defer;
+    switch (n.kind) {
         case NodeKind::NumLeaf: {
             // The raw view's get_field_num fast path; anything it cannot parse
             // (blank, junk) takes compare_exprs' other branches -> Defer.
@@ -287,6 +297,8 @@ BoundVerdict eval_node(const BoundPredicate& bp, int i, const xbase::DbArea& are
             return apply(n.op, std::string_view(af), std::string_view(n.text_fold))
                        ? BoundVerdict::True : BoundVerdict::False;
         }
+        default:
+            break;
     }
     return BoundVerdict::Defer;
 }

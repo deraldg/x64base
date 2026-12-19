@@ -252,14 +252,39 @@ inline bool eval_clause(const Clause& c, xbase::DbArea& A){
     }
 }
 
-inline bool eval_chain(const std::vector<Clause>& cs, const std::vector<STok>& ops, xbase::DbArea& A){
-    bool acc = eval_clause(cs[0], A);
-    for(size_t i=0;i<ops.size();++i){
-        bool rhs = eval_clause(cs[i+1], A);
-        if(ops[i]==STok::And) acc = acc && rhs;
-        else                  acc = acc || rhs;
+// R5 (owner ruling 2026-11-28, built 2026-12-19 PT): a clause over a field
+// whose stored null bit is set is NULL, not a comparison with its blank, and
+// the chain combines with the VFP (Kleene) AND / OR tables; NULL is not taken.
+inline bool clause_field_is_null(const Clause& c, const xbase::DbArea& A){
+    if(!dottalk::expr::glue::conditions_carry_null()) return false;
+    const auto& F = A.fields();
+    for(size_t i=0;i<F.size();++i){
+        if(dt_upcase(dt_trim(F[i].name))==c.field){
+            const int idx = static_cast<int>(i) + 1;
+            return A.fieldIsNullable(idx) && A.fieldIsNullFromBuffer(idx);
+        }
     }
-    return acc;
+    return false;
+}
+
+inline bool eval_chain(const std::vector<Clause>& cs, const std::vector<STok>& ops, xbase::DbArea& A){
+    using dottalk::expr::Truth;
+    auto clause3 = [&](const Clause& c)->Truth{
+        if(clause_field_is_null(c, A)) return Truth::Unknown;
+        return eval_clause(c, A) ? Truth::True : Truth::False;
+    };
+    Truth acc = clause3(cs[0]);
+    for(size_t i=0;i<ops.size();++i){
+        const Truth rhs = clause3(cs[i+1]);
+        if(ops[i]==STok::And){
+            acc = (acc==Truth::False || rhs==Truth::False) ? Truth::False
+                : (acc==Truth::True && rhs==Truth::True) ? Truth::True : Truth::Unknown;
+        } else {
+            acc = (acc==Truth::True || rhs==Truth::True) ? Truth::True
+                : (acc==Truth::False && rhs==Truth::False) ? Truth::False : Truth::Unknown;
+        }
+    }
+    return acc==Truth::True;
 }
 
 // ---------- Compiled program + Thread-safe LRU cache ----------
@@ -362,8 +387,8 @@ inline bool run_program(const EvalProgram& ep, xbase::DbArea& A) {
     if (ep.simple) {
         return eval_chain(ep.clauses, ep.ops, A);
     } else {
-        auto rv = dottalk::expr::glue::make_record_view(A);
-        return ep.prog->eval(rv);
+        auto rv = dottalk::expr::glue::make_record_view(A, /*sql_null=*/true);
+        return dottalk::expr::eval_condition(ep.prog.get(), rv);
     }
 }
 

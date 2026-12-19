@@ -840,10 +840,17 @@ void cmd_SORT(xbase::DbArea& A, std::istringstream& in) {
 
         // If we have a compiled program, use it
         if (prog) {
-            auto rv = dottalk::expr::glue::make_record_view(A);
+            // R5 (2026-12-19 PT): a FOR / WHILE that comes out NULL is not taken.
+            auto rv = dottalk::expr::glue::make_record_view(A, /*sql_null=*/true);
+            if (dynamic_cast<const dottalk::expr::BoolBin*>(prog.get()) ||
+                dynamic_cast<const dottalk::expr::Not*>(prog.get())) {
+                try { return dottalk::expr::eval_condition(prog.get(), rv); }
+                catch (...) { ok = false; return false; }
+            }
             const auto ev = dottalk::expr::eval_compiled_program(prog.get(), rv);
             if (ev.kind == dottalk::expr::EvalValue::K_Bool) return ev.tf;
             if (ev.kind == dottalk::expr::EvalValue::K_Number) return (ev.number != 0.0);
+            if (ev.is_null) return false;
             ok = false;
             return false;
         }

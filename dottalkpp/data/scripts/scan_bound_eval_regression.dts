@@ -33,6 +33,12 @@
 * SECONDS() reads in one row agree, and one statement sees one instant.
 * DOTTALK_CLOCK_SNAPSHOT=0 restores the per-row clock (B19 can then fail).
 *
+* R5 (2026-12-19 PT, owner "fix"): a FOR that comes out NULL is not taken
+* (VFP-style; DESIGN_X64_NATIVE_NULL_V1 R5). Before, a stored NULL read as
+* its blank, so B10, B11, B12, B14, B17, B18, B19 and B22 counted the NULL rows;
+* DOTTALK_FOR_NULL=0 gives those old counts back. Spec FOR_NULL covers the
+* rule across commands.
+*
 * Fixture SBEFIX (x64, N and C nullable):
 *   rec  N      C        K      D
 *    1   1.50   abc      123    1995-01-01

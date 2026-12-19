@@ -1,0 +1,110 @@
+* ============================================================================
+* FOR_NULL -- a FOR / SET FILTER condition that comes out NULL is not taken
+*
+* Status: CANDIDATE / explicit-run. Owner "fix" 2026-12-19 PT; rule = ruling
+* R5 (2026-11-28, DESIGN_X64_NATIVE_NULL_V1 section 9): native commands stay
+* VFP-style, NULL is carried through the expression and a condition that is
+* NULL is not true, so the row is not taken. AND / OR / NOT use the VFP
+* (Kleene) tables: NULL AND .F. = .F., NULL OR .T. = .T., NOT NULL = NULL.
+* Safety: MUTATING (SANDBOX only; self-bootstrapping and self-erasing)
+*
+* Found by XCOL_SKIP (columnar C2a): COUNT FOR C < 50 counted a NULL C as
+* less than 50, because every condition path read a stored NULL as its blank.
+* DOTTALK_FOR_NULL=0 restores that old reading (fallback switch).
+*
+* Fixture XFNFIX, 10 rows: A = 1..10; C = A, S = 'S' + STR(A, 2), D = a date,
+* all three NULL on record 3. Not changed here: display (? C), IF / ELSE in
+* DotScript (R5 keeps three-valued logic out of IF), SQLSEL (already SQL).
+* Known difference from VFP: EMPTY(NULL) is NULL here (VFP says .F.), so
+* NOT EMPTY(S) also leaves the NULL row out.
+* ============================================================================
+
+SET ECHO OFF
+SET TALK OFF
+STOP_ON_ERROR OFF
+SET PATH DBF dbf/sandbox
+SET PATH INDEXES indexes/sandbox
+SET PATH LMDB lmdb/sandbox
+SET DELETED OFF
+
+FORMULA "XFN-BEGIN"
+
+ERASE TABLE XFNFIX CONFIRM
+ERASE TABLE XFNSRT CONFIRM
+CREATE X64 XFNFIX (A N(8,0), C N(8,0) NULL, S C(10) NULL, D D NULL)
+APPEND MANY 10
+SQLSEL UPDATE XFNFIX SET A = RECNO(), C = RECNO(), S = 'S' + STR(RECNO(), 2), D = CTOD("2001-02-03") WHERE 1 = 1
+SQLSEL UPDATE XFNFIX SET C = NULL, S = NULL, D = NULL WHERE A = 3
+USE
+USE XFNFIX
+
+* N1 numbers: <, >=, NOT, <>, an expression over the NULL
+FORMULA "XFN-N1-BEGIN"
+COUNT FOR C < 5
+COUNT FOR C >= 5
+COUNT FOR NOT C < 5
+COUNT FOR C <> 4
+COUNT FOR C + 0 < 5
+FORMULA "XFN-N1-END"
+
+* N2 AND / OR tables
+FORMULA "XFN-N2-BEGIN"
+COUNT FOR C < 5 OR A = 3
+COUNT FOR C < 5 AND A = 3
+COUNT FOR A = 3 AND C < 5
+COUNT FOR NOT (C < 5 OR A > 100)
+FORMULA "XFN-N2-END"
+
+* N3 asking for NULL still works
+FORMULA "XFN-N3-BEGIN"
+COUNT FOR ISNULL(C)
+COUNT FOR C IS NULL
+COUNT FOR NOT ISNULL(C)
+FORMULA "XFN-N3-END"
+
+* N4 text and dates, functions over a NULL
+FORMULA "XFN-N4-BEGIN"
+COUNT FOR S < 'S 5'
+COUNT FOR EMPTY(S)
+COUNT FOR EMPTY(S) OR A = 3
+COUNT FOR UPPER(S) <> 'S 4'
+COUNT FOR D < CTOD("2005-01-01")
+COUNT FOR D = CTOD("2001-02-03")
+FORMULA "XFN-N4-END"
+
+* L1 LIST (records 1, 2, 4); N5 LOCATE / CONTINUE, SUM, SET FILTER
+FORMULA "XFN-L1-BEGIN"
+LIST A FOR C < 5
+FORMULA "XFN-L1-END"
+FORMULA "XFN-N5-BEGIN"
+LOCATE FOR C < 4
+? RECNO()
+CONTINUE
+? RECNO()
+CONTINUE
+SUM A FOR C < 5
+SET FILTER TO C < 5
+COUNT
+SET FILTER TO
+FORMULA "XFN-N5-END"
+
+* N6 writing commands: DELETE / RECALL FOR, SORT ... FOR
+FORMULA "XFN-N6-BEGIN"
+DELETE FOR C < 5
+COUNT FOR DELETED()
+RECALL FOR NOT C > 100
+COUNT FOR DELETED()
+RECALL ALL
+SORT TO XFNSRT ON A FOR C < 5
+FORMULA "XFN-N6-END"
+
+* N7 SQLSEL agrees (it was already standard SQL)
+FORMULA "XFN-N7-BEGIN"
+SQLSEL SELECT COUNT(*) AS N FROM XFNFIX WHERE C < 5
+FORMULA "XFN-N7-END"
+
+USE
+ERASE TABLE XFNSRT CONFIRM
+ERASE TABLE XFNFIX CONFIRM
+
+FORMULA "XFN-END"

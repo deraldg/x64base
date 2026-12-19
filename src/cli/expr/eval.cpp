@@ -651,6 +651,31 @@ bool BoolBin::eval(const RecordView& rv) const {
 
 bool Not::eval(const RecordView& rv) const { return !inner->eval(rv); }
 
+Truth dottalk::expr::eval_truth(const Expr* e, const RecordView& rv) {
+  if (const auto* b = dynamic_cast<const BoolBin*>(e)) {
+    const Truth l = eval_truth(b->lhs.get(), rv);
+    if (b->op == BoolOp::AND) {
+      if (l == Truth::False) return Truth::False;         // as BoolBin::eval: right not read
+      const Truth r = eval_truth(b->rhs.get(), rv);
+      if (r == Truth::False) return Truth::False;
+      return (l == Truth::True && r == Truth::True) ? Truth::True : Truth::Unknown;
+    }
+    if (l == Truth::True) return Truth::True;
+    const Truth r = eval_truth(b->rhs.get(), rv);
+    if (r == Truth::True) return Truth::True;
+    return (l == Truth::False && r == Truth::False) ? Truth::False : Truth::Unknown;
+  }
+  if (const auto* n = dynamic_cast<const Not*>(e)) {
+    const Truth t = eval_truth(n->inner.get(), rv);
+    return t == Truth::True ? Truth::False : t == Truth::False ? Truth::True : Truth::Unknown;
+  }
+  try {
+    return e->eval(rv) ? Truth::True : Truth::False;
+  } catch (const SqlNull&) {
+    return Truth::Unknown;
+  }
+}
+
 namespace {
 std::string date_operand_value(const RecordView& rv, const Expr* e);
 bool expr_is_character(const RecordView& rv, const Expr* e);

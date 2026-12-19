@@ -163,6 +163,13 @@ The gold standard (P1-P4) is reachable at gold prices. P5 is the only item that 
     must say so where each is described.
   - Nothing built for R5 yet. It shapes P3 (SQLSEL semantics, partly done in AIF-169 item 4: IS NULL,
     COALESCE/NVL/IFNULL, CASE, empty aggregate = NULL) and rules P5 out.
+  - Built 2026-12-19 PT (DQ-0139, owner "fix"): the native FOR / WHILE / SET FILTER half. A
+    stored NULL used to read as its blank in every condition path, so `COUNT FOR C < 50` counted
+    NULL rows. Condition record views now report it (glue::make_record_view(area, sql_null)),
+    `eval_condition` combines AND / OR / NOT with the VFP tables (NULL AND .F. = .F., NULL OR .T. =
+    .T., NOT NULL = NULL) and a NULL condition is not taken. Not changed: display, DotScript
+    IF / ELSE, SQLSEL. Known difference from VFP: EMPTY(NULL) is NULL (VFP: .F.). Switch
+    `DOTTALK_FOR_NULL=0` restores the old reading. Spec FOR_NULL.
 - **R1-R4 -- RULED 2026-11-28 (owner, "all 4"), each as recommended in section 8:**
   - **R1** x64 NULL is the **declared per-row null bitmap** of sections 3.1-3.2 (table flag
     `DBF64_FLAG_HAS_NULL_BITMAP`, field flag `X64_FIELD_FLAG_NULLABLE`, `null_bitmap_bytes` in the header,

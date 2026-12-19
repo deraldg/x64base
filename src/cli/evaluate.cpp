@@ -109,8 +109,8 @@ struct AstPredImpl {
 static bool ast_eval(void* impl, const xbase::DbArea& area) {
   const auto* p = static_cast<const AstPredImpl*>(impl);
   if (!p || !p->program) return false;
-  auto rv = glue::make_record_view(const_cast<xbase::DbArea&>(area));
-  return p->program->eval(rv);
+  auto rv = glue::make_record_view(const_cast<xbase::DbArea&>(area), /*sql_null=*/true);
+  return dottalk::expr::eval_condition(p->program.get(), rv);   // R5: NULL is not taken
 }
 
 static void ast_destroy(void* impl) {

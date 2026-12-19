@@ -141,6 +141,20 @@ struct Not : Expr {
     bool eval(const RecordView& rv) const override;
 };
 
+// A native FOR / WHILE condition, VFP-style (owner ruling R5, 2026-11-28,
+// DESIGN_X64_NATIVE_NULL_V1 section 9): NULL is carried through the
+// expression, and a condition that comes out NULL is not true, so the row is
+// not taken. AND / OR / NOT combine with the VFP (Kleene) tables: NULL AND
+// .F. is .F., NULL OR .T. is .T., NOT NULL is NULL. A NULL arrives as a
+// SqlNull throw from a record view built with sql_null = true (glue_xbase).
+// Built 2026-12-19 PT (DQ for-null-compare); before it a stored NULL read as
+// blank, so COUNT FOR C < 50 counted the NULL rows.
+enum class Truth { False, True, Unknown };
+Truth eval_truth(const Expr* e, const RecordView& rv);
+inline bool eval_condition(const Expr* e, const RecordView& rv) {
+    return eval_truth(e, rv) == Truth::True;
+}
+
 // ---------- Arithmetic ----------
 enum class ArithOp { Add, Sub, Mul, Div };
 
