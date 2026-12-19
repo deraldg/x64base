@@ -126,12 +126,26 @@ class Workbench : public wxEvtHandler {
     // worker -- the catalog reader only opens the dictionary DBFs for reading.
     wxComboBox* meta_source_{};
     wxComboBox* meta_show_{};   // Schemas and house catalogs / Schemas / House catalogs
+    wxComboBox* meta_compare_{};   // M4: Compare with (nothing) / another source
     wxTextCtrl* meta_find_{};
     wxStaticText* meta_stat_{};
     wxListCtrl *meta_fam_{}, *meta_tab_{}, *meta_fld_{}, *meta_tag_{}, *meta_rel_{}, *meta_dsp_{}, *meta_rul_{}, *meta_prv_{};
+    wxListCtrl *meta_chg_{}, *meta_anm_{};   // M4 Changes / Anomalies
     std::vector<dottalk::workbench::MetadataSource> meta_sources_;
     dottalk::workbench::MetadataModel meta_;
-    std::future<dottalk::workbench::MetadataModel> meta_pending_;
+    // The shown snapshot, the one it is compared with (M4), their diff and the
+    // shown one's anomalies, all read off the UI thread.
+    struct MetaRead {
+        dottalk::workbench::MetadataModel shown;
+        dottalk::datadict::SchemaDiff diff;
+        std::string compared_with;
+        std::vector<dottalk::datadict::SchemaAnomaly> anomalies;
+    };
+    std::future<MetaRead> meta_pending_;
+    dottalk::datadict::SchemaDiff meta_diff_;
+    std::string meta_compared_with_;
+    std::vector<dottalk::datadict::SchemaAnomaly> meta_anom_;
+    int meta_smoke_compare_{-1};   // --metadata-compare N: compare with source N
     std::vector<std::size_t> meta_fam_rows_, meta_tab_rows_;
     bool meta_started_{};
     fs::path meta_smoke_;          // --metadata-smoke <report>: read, select, capture, close
@@ -281,12 +295,17 @@ public:
         meta_dsp_ = control<wxListCtrl>(frame, "META_DSP");
         meta_rul_ = control<wxListCtrl>(frame, "META_RUL");
         meta_prv_ = control<wxListCtrl>(frame, "META_PRV");
+        meta_chg_ = control<wxListCtrl>(frame, "META_CHG");
+        meta_anm_ = control<wxListCtrl>(frame, "META_ANM");
+        meta_compare_ = control<wxComboBox>(frame, "META_CMPBOX");
+        meta_compare_->Append("Compare with nothing");
+        meta_compare_->SetSelection(0);
         for (auto* g : {meta_fam_, meta_tab_}) g->SetSingleStyle(wxLC_SINGLE_SEL);
         // The page shares its width by weight, not by column widths: a list's best
         // width is the sum of its columns, which the shared text size scales up,
         // so at 20 pt the three panes ran past the window (detail pane out of
         // sight). Each list scrolls sideways instead (ui_text_settings.hpp).
-        for (auto* g : {meta_fam_, meta_tab_, meta_fld_, meta_tag_, meta_rel_, meta_dsp_, meta_rul_, meta_prv_})
+        for (auto* g : {meta_fam_, meta_tab_, meta_fld_, meta_tag_, meta_rel_, meta_dsp_, meta_rul_, meta_chg_, meta_anm_, meta_prv_})
             g->SetMinSize(wxSize(1, -1));
         columns(meta_fam_, {"Family", "Tables", "Category"});
         meta_fam_->SetColumnWidth(0, 260); meta_fam_->SetColumnWidth(1, 55); meta_fam_->SetColumnWidth(2, 90);
@@ -308,9 +327,15 @@ public:
         columns(meta_rul_, {"Field", "Rule", "Unique", "Asks for", "Defined in"});
         meta_rul_->SetColumnWidth(0, 130); meta_rul_->SetColumnWidth(1, 130); meta_rul_->SetColumnWidth(2, 55);
         meta_rul_->SetColumnWidth(3, 260); meta_rul_->SetColumnWidth(4, 160);
+        columns(meta_chg_, {"Change", "Object", "Table", "Name", "Before", "After"});
+        meta_chg_->SetColumnWidth(0, 70); meta_chg_->SetColumnWidth(1, 70); meta_chg_->SetColumnWidth(2, 150);
+        meta_chg_->SetColumnWidth(3, 150); meta_chg_->SetColumnWidth(4, 120); meta_chg_->SetColumnWidth(5, 120);
+        columns(meta_anm_, {"Rule", "Table", "Detail"});
+        meta_anm_->SetColumnWidth(0, 190); meta_anm_->SetColumnWidth(1, 150); meta_anm_->SetColumnWidth(2, 420);
         columns(meta_prv_, {"Property", "Value"});
         meta_source_->Bind(wxEVT_COMBOBOX, [this](wxCommandEvent&) { metadata_read(); });
         meta_show_->Bind(wxEVT_COMBOBOX, [this](wxCommandEvent&) { metadata_families(); });
+        meta_compare_->Bind(wxEVT_COMBOBOX, [this](wxCommandEvent&) { metadata_read(); });
         meta_find_->Bind(wxEVT_TEXT, [this](wxCommandEvent&) { metadata_families(); });
         meta_fam_->Bind(wxEVT_LIST_ITEM_SELECTED, [this](wxListEvent&) { metadata_tables(); });
         meta_tab_->Bind(wxEVT_LIST_ITEM_SELECTED, [this](wxListEvent&) { metadata_detail(); });
@@ -504,6 +529,9 @@ public:
             else if (arg == "--paths-smoke") paths_smoke_ = true;
             else if (arg == "--metadata-smoke" && i + 1 < wxTheApp->argc) meta_smoke_ = wxString(wxTheApp->argv[++i]).ToStdWstring();
             else if (arg == "--metadata-show" && i + 1 < wxTheApp->argc) meta_smoke_show_ = wxString(wxTheApp->argv[++i]).ToStdString();
+            else if (arg == "--metadata-compare" && i + 1 < wxTheApp->argc) {
+                long n = -1; wxString(wxTheApp->argv[++i]).ToLong(&n); meta_smoke_compare_ = static_cast<int>(n);
+            }
             else if (arg == "--metadata-table" && i + 1 < wxTheApp->argc) meta_smoke_table_ = wxString(wxTheApp->argv[++i]).Upper().ToStdString();
             else if (arg == "--loadview-smoke") loadview_smoke_ = true;
             else if (arg == "--openload-smoke") openload_smoke_ = true;
@@ -629,6 +657,18 @@ public:
         meta_started_ = true;
         meta_source_->Clear();
         for (const auto& m : meta_sources_) meta_source_->Append(wstr(m.label));
+        // Compare with: nothing, or any source (the shown one diffs to nothing).
+        const auto cmp_keep = meta_compare_->GetSelection();
+        meta_compare_->Clear();
+        meta_compare_->Append("Compare with nothing");
+        // Short entries keep the tool row inside the window: "Compare with 2026-12-18".
+        for (const auto& m : meta_sources_) {
+            std::string l = m.label;
+            const std::string snap = "Harvest snapshot ";
+            if (l.rfind(snap, 0) == 0) l = l.substr(snap.size());
+            meta_compare_->Append(wstr("Compare with " + l));
+        }
+        meta_compare_->SetSelection(cmp_keep > 0 && cmp_keep <= static_cast<int>(meta_sources_.size()) ? cmp_keep : 0);
         if (meta_sources_.empty()) {
             meta_stat_->SetLabel(wstr("No Data Dictionary found under " + (data / "datadict").string() +
                 ". Run the harvest (measure_test_schemas.py --dictionary-snapshot) or Choose folder."));
@@ -646,10 +686,27 @@ public:
         if (i < 0 || i >= static_cast<int>(meta_sources_.size())) return;
         const auto folder = meta_sources_[static_cast<std::size_t>(i)].folder;
         meta_stat_->SetLabel(wstr("Reading " + folder.string() + " ..."));
-        meta_pending_ = std::async(std::launch::async, [folder] { return dottalk::workbench::inspect_metadata(folder); });
+        const int c = meta_compare_->GetSelection() - 1;
+        const fs::path other = c >= 0 && c < static_cast<int>(meta_sources_.size()) ? meta_sources_[static_cast<std::size_t>(c)].folder : fs::path{};
+        const std::string other_label = c >= 0 && c < static_cast<int>(meta_sources_.size()) ? meta_sources_[static_cast<std::size_t>(c)].label : std::string{};
+        meta_pending_ = std::async(std::launch::async, [folder, other, other_label] {
+            MetaRead r;
+            r.shown = dottalk::workbench::inspect_metadata(folder);
+            if (r.shown.ok()) r.anomalies = dottalk::datadict::metadata_anomalies(r.shown);
+            if (!other.empty()) {
+                // What changed from the compared snapshot to the shown one.
+                r.diff = dottalk::datadict::diff_metadata(dottalk::workbench::inspect_metadata(other), r.shown);
+                r.compared_with = other_label;
+            }
+            return r;
+        });
     }
     void metadata_loaded() {
-        meta_ = meta_pending_.get();
+        auto read = meta_pending_.get();
+        meta_ = std::move(read.shown);
+        meta_diff_ = std::move(read.diff);
+        meta_compared_with_ = std::move(read.compared_with);
+        meta_anom_ = std::move(read.anomalies);
         if (!meta_.ok()) {
             meta_stat_->SetLabel(wstr(meta_.error));
             meta_fam_->DeleteAllItems(); meta_tab_->DeleteAllItems(); metadata_clear_detail();
@@ -660,7 +717,11 @@ public:
         meta_stat_->SetLabel(wstr(meta_.folder.string() + " | " + std::to_string(meta_.families.size()) + " families, " +
             std::to_string(meta_.tables.size()) + " tables, " + std::to_string(fields) + " fields, " +
             std::to_string(tags) + " index tags, " + std::to_string(rels / 2) + " relations" +
-            (meta_.diagnostics.empty() ? std::string{} : " | " + std::to_string(meta_.diagnostics.size()) + " catalog notes")));
+            (meta_.diagnostics.empty() ? std::string{} : " | " + std::to_string(meta_.diagnostics.size()) + " catalog notes") +
+            " | " + std::to_string(meta_anom_.size()) + " anomalies" +
+            (meta_compared_with_.empty() ? std::string{}
+                 : !meta_diff_.ok() ? " | compare: " + meta_diff_.error
+                 : " | " + std::to_string(meta_diff_.changes.size()) + " changes since " + meta_compared_with_)));
         metadata_families();
     }
     // --metadata-smoke: open the page once the live session has reported its
@@ -672,6 +733,12 @@ public:
             if (auto* main = dynamic_cast<wxNotebook*>(wxWindow::FindWindowByName("MAIN", frame_))) main->SetSelection(4);
             if (!meta_started_) metadata_action("refresh");
             if (meta_sources_.empty()) meta_smoke_ticks_ = 1;
+            if (meta_smoke_compare_ >= 0 && meta_smoke_compare_ < static_cast<int>(meta_sources_.size())) {
+                meta_compare_->SetSelection(meta_smoke_compare_ + 1);
+                if (meta_pending_.valid()) meta_pending_.wait();
+                if (meta_pending_.valid()) metadata_loaded();
+                metadata_read();
+            }
             if (meta_smoke_show_ == "schemas") meta_show_->SetSelection(1);
             else if (meta_smoke_show_ == "catalogs") meta_show_->SetSelection(2);
             return;
@@ -745,6 +812,8 @@ public:
             << "\nshow=" << meta_show_->GetStringSelection().ToStdString()
             << "\nfamilies_listed=" << meta_fam_rows_.size()
             << "\ndisplay=" << shown_rows(meta_dsp_) << "\nrules=" << shown_rows(meta_rul_)
+            << "\nchanges_total=" << meta_diff_.changes.size() << "\nchanges=" << shown_rows(meta_chg_)
+            << "\nanomalies_total=" << meta_anom_.size() << "\nanomalies=" << shown_rows(meta_anm_)
             << "\nprovenance=" << meta_prv_->GetItemCount() << "\nstatus=" << meta_stat_->GetLabel().ToStdString() << "\n";
         for (const auto& c : meta_captures_) out << "capture=" << c << "\n";
         out.close();
@@ -757,7 +826,7 @@ public:
         return n == 1 && g->GetItemText(0).StartsWith("(") ? 0 : n;
     }
     void metadata_clear_detail() {
-        for (auto* g : {meta_fld_, meta_tag_, meta_rel_, meta_dsp_, meta_rul_, meta_prv_}) g->DeleteAllItems();
+        for (auto* g : {meta_fld_, meta_tag_, meta_rel_, meta_dsp_, meta_rul_, meta_chg_, meta_anm_, meta_prv_}) g->DeleteAllItems();
     }
     void metadata_families() {
         meta_fam_->Freeze(); meta_fam_->DeleteAllItems();
@@ -814,6 +883,23 @@ public:
             if (f.has_rule()) row(meta_rul_, {f.name, f.rule.empty() ? "(inline)" : f.rule, f.rule_unique,
                                               f.rule_constraint, f.rule_defined_in});
         if (meta_rul_->GetItemCount() == 0) row(meta_rul_, {"(none bound)"});
+        // M4: the family's changes and anomalies, the selected table's first.
+        {
+            const auto fam = t.family_index < meta_.families.size() ? dottalk::datadict::family_key(meta_.families[t.family_index]) : std::string{};
+            const auto upper = [](const std::string& x) { return wxString::FromUTF8(x).Upper().ToStdString(); };
+            for (int pass = 0; pass < 2; ++pass) {
+                for (const auto& c : meta_diff_.changes)
+                    if (c.family == fam && c.object != "family" && ((upper(c.table) == upper(t.name)) == (pass == 0)))
+                        row(meta_chg_, {c.change, c.object, c.table, c.name, c.before, c.after});
+                for (const auto& a : meta_anom_)
+                    if (a.family == fam && ((upper(a.table) == upper(t.name)) == (pass == 0)))
+                        row(meta_anm_, {a.rule, a.table, a.detail});
+            }
+            if (meta_chg_->GetItemCount() == 0)
+                row(meta_chg_, {meta_compared_with_.empty() ? "(choose Compare with)" : "(no changes in this family)"});
+            if (meta_anm_->GetItemCount() == 0) row(meta_anm_, {"(none in this family)"});
+            meta_anm_->SetToolTip("Review items, not failures (ideas from SchemaSpy anomalies and tbls lint).");
+        }
         for (const auto& [k, v] : std::vector<std::pair<std::string, std::string>>{
                  {"Table", t.name}, {"Family", t.family}, {"Kind", t.kind}, {"Rows (measured)", t.rows},
                  {"Flavor", t.flavor}, {"Primary key", t.primary_key}, {"Where", t.where},

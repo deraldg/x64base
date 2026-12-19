@@ -267,12 +267,16 @@ def main(stem='WORKBENCH'):
     # Show: schemas, the house's own catalogs, or both (M3b house catalogs).
     obj('META_SHWBOX', 'META_TOOLS', 'panel', 2, flow='column')
     obj('META_SHOW', 'META_SHWBOX', 'combo', 1, pairs=[('Style', '2')])
+    # Compare with: a second snapshot; Changes lists what differs (M4, DQ-0094).
+    # Style 2 = dropdown list, set at creation (DQ-0137: Win32 cannot change it later).
+    obj('META_CMPBOX', 'META_TOOLS', 'panel', 3, flow='column')
+    obj('META_COMPARE', 'META_CMPBOX', 'combo', 1, pairs=[('Style', '2')])
     for ordinal, (oid, caption, action) in enumerate((
             ('META_CHOOSE', 'Choose folder...', 'choose'),
-            ('META_REFRESH', 'Refresh', 'refresh')), 3):
+            ('META_REFRESH', 'Refresh', 'refresh')), 4):
         obj(oid, 'META_TOOLS', 'button', ordinal, caption)
         rows[-1]['HANDLERS'] = 'Click = metadata.' + action + ' / host'
-    obj('META_FNDBOX', 'META_TOOLS', 'panel', 5, flow='column', weight=1)
+    obj('META_FNDBOX', 'META_TOOLS', 'panel', 6, flow='column', weight=1)
     obj('META_FIND', 'META_FNDBOX', 'text', 1, weight=1)
     obj('META_NOTE', 'META_PAGE', 'panel', 3, flow='column')
     obj('META_STAT', 'META_NOTE', 'label', 1, 'Select this page to read the newest harvest snapshot.')
@@ -291,6 +295,8 @@ def main(stem='WORKBENCH'):
                                             ('META_REL', 'Relations'),
                                             ('META_DSP', 'Display'),
                                             ('META_RUL', 'Rules'),
+                                            ('META_CHG', 'Changes'),
+                                            ('META_ANM', 'Anomalies'),
                                             ('META_PRV', 'Provenance')), 1):
         obj(oid, 'META_DETAIL', 'page', ordinal, caption, 'column')
         obj(oid + '_V', oid, 'grid', 1, weight=1, pairs=[('ReadOnly', '.T.')])

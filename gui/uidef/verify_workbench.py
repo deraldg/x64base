@@ -112,6 +112,18 @@ def main():
             if want not in cat_report:
                 raise RuntimeError('Metadata page smoke (house catalogs): expected ' + want.strip())
         print('house catalogs show: PASS', flush=True)
+        # M4: Compare with the older dated copy (identical): 0 changes, and the
+        # anomalies the model test plants (ENROLL has no fields).
+        cmp_path = Path(temp) / 'metadata-compare.txt'
+        subprocess.run([str(workbench), '--data-root', meta_root, '--metadata-smoke', str(cmp_path),
+                        '--metadata-compare', '1'], check=True, timeout=35, startupinfo=startup)
+        cmp_report = cmp_path.read_text()
+        for want in ('metadata_ok=1\n', 'changes_total=0\n', ' changes since '):
+            if want not in cmp_report:
+                raise RuntimeError('Metadata page smoke (compare): expected ' + want.strip())
+        if 'anomalies_total=0\n' in cmp_report:
+            raise RuntimeError('Metadata page smoke (compare): expected anomalies in the fixture')
+        print('compare and anomalies: PASS', flush=True)
         if args.capture:
             for tab in ('fields', 'indexes', 'relations', 'provenance'):
                 shutil.copyfile(report_path.with_name('metadata-' + tab + '.png'),
