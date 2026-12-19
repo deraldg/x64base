@@ -113,6 +113,8 @@ namespace {
 struct Binder {
     const xbase::DbArea& area;
     BoundPredicate& bp;
+    // C2b-1: upper-case qualifiers an alias.field reference may carry (SQLSEL).
+    const std::vector<std::string>* qualifiers = nullptr;
 
     int push(Node n) {
         bp.nodes.push_back(std::move(n));
@@ -124,7 +126,17 @@ struct Binder {
     // 1-based index and upper-case type of a plain field reference, or 0.
     int field_of(const Expr* e, char& type) const {
         if (!e || typeid(*e) != typeid(FieldRef)) return 0;
-        const std::string& name = static_cast<const FieldRef*>(e)->name;
+        std::string name = static_cast<const FieldRef*>(e)->name;
+        if (qualifiers) {
+            const std::size_t dot = name.find('.');
+            if (dot != std::string::npos) {
+                const std::string q = upper_copy(name.substr(0, dot));
+                bool known = false;
+                for (const auto& k : *qualifiers) known = known || (k == q);
+                if (!known) return 0;
+                name = name.substr(dot + 1);
+            }
+        }
         if (name.empty() || is_view_special(upper_copy(name))) return 0;
         for (char c : name) {
             if (!(std::isalnum(static_cast<unsigned char>(c)) || c == '_')) return 0;
@@ -136,13 +148,13 @@ struct Binder {
         return idx0 + 1;
     }
 
-    int leaf(const Cmp* c) {
-        const Expr* L = c->lhs.get();
-        const Expr* R = c->rhs.get();
+    int leaf(const Cmp* c) { return leaf3(c->lhs.get(), c->op, c->rhs.get()); }
+
+    int leaf3(const Expr* L, CmpOp cop, const Expr* R) {
         char lt = 0, rt = 0;
         const int lf = field_of(L, lt);
         const int rf = field_of(R, rt);
-        int field1 = 0; char type = 0; const Expr* lit = nullptr; CmpOp op = c->op;
+        int field1 = 0; char type = 0; const Expr* lit = nullptr; CmpOp op = cop;
         if (lf && !rf)      { field1 = lf; type = lt; lit = R; }
         else if (rf && !lf) { field1 = rf; type = rt; lit = L; op = mirror(op); }
         else return opaque();
@@ -204,6 +216,36 @@ struct Binder {
             n.kind = (b->op == BoolOp::AND) ? NodeKind::And : NodeKind::Or;
             n.lhs = l; n.rhs = r;
             return push(std::move(n));
+        }
+        // C2b-1, zone binding only (SQLSEL): BETWEEN is the AND of its two
+        // comparisons (Between::eval: >= low first, then <= high, as AND
+        // short-circuits) and NOT BETWEEN its negation; IN over constants is
+        // the OR of '=' leaves (InList::eval) and NOT IN its negation. FOR's
+        // row path keeps them opaque.
+        if (qualifiers && typeid(*e) == typeid(Between)) {
+            const auto* bt = static_cast<const Between*>(e);
+            Node n;
+            n.kind = NodeKind::And;
+            n.lhs = leaf3(bt->operand.get(), CmpOp::GE, bt->low.get());
+            n.rhs = leaf3(bt->operand.get(), CmpOp::LE, bt->high.get());
+            const int a = push(std::move(n));
+            if (!bt->negated) return a;
+            Node x; x.kind = NodeKind::Not; x.lhs = a;
+            return push(std::move(x));
+        }
+        if (qualifiers && typeid(*e) == typeid(InList)) {
+            const auto* in = static_cast<const InList*>(e);
+            if (in->items.empty()) return opaque();
+            int acc = -1;
+            for (const auto& item : in->items) {
+                const int l = leaf3(in->operand.get(), CmpOp::EQ, item.get());
+                if (acc < 0) { acc = l; continue; }
+                Node o; o.kind = NodeKind::Or; o.lhs = acc; o.rhs = l;
+                acc = push(std::move(o));
+            }
+            if (!in->negated) return acc;
+            Node x; x.kind = NodeKind::Not; x.lhs = acc;
+            return push(std::move(x));
         }
         if (typeid(*e) == typeid(Not)) {
             const int i = bind(static_cast<const Not*>(e)->inner.get());
@@ -323,6 +365,23 @@ std::shared_ptr<BoundPredicate> bind_predicate(const CompiledPredicate& cp,
     auto bp = std::make_shared<BoundPredicate>();
     bp->case_on = predx::get_case_sensitive();
     Binder b{area, *bp};
+    bp->root = b.bind(prog);
+    if (bp->leaves == 0) return nullptr;
+    return bp;
+}
+
+std::shared_ptr<BoundPredicate> bind_expr_for_zones(const Expr* prog,
+                                                    const xbase::DbArea& area,
+                                                    const std::vector<std::string>& qualifiers) {
+    if (!prog) return nullptr;
+    const std::type_info& t = typeid(*prog);
+    if (t != typeid(Cmp) && t != typeid(BoolBin) && t != typeid(Not) &&
+        t != typeid(Between) && t != typeid(InList)) return nullptr;
+    std::vector<std::string> up;
+    for (const auto& q : qualifiers) if (!q.empty()) up.push_back(upper_copy(q));
+    auto bp = std::make_shared<BoundPredicate>();
+    bp->case_on = predx::get_case_sensitive();
+    Binder b{area, *bp, &up};
     bp->root = b.bind(prog);
     if (bp->leaves == 0) return nullptr;
     return bp;

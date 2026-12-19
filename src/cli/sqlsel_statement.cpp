@@ -91,6 +91,8 @@
 #ifndef SQLSEL_CORE_ONLY
 #include "predicate_eval.hpp"           // SET CASE: one text-equality rule (2026-12-16 PT)
 #include "cli/memo_display.hpp"         // DQ-0084 B2b: a BLOB cell is its bytes on the CLI too
+#include "cli/xcol_store.hpp"           // Columnar C2b-1: zone maps of a fresh column copy
+#include "cli/expr/bound_predicate.hpp" // Columnar C2b-1: WHERE leaves against block min/max
 #endif
 
 extern "C" xbase::XBaseEngine* shell_engine();
@@ -1652,6 +1654,61 @@ struct DmlRowFilter {
     }
 };
 
+// COLUMNAR C2b-1 (2026-12-19 PT): the record ranges [first, end) of the
+// blocks a FRESH column copy proves false for `where` on EVERY row (zone map
+// min/max through the FOR binder, bound_predicate.cpp). Empty, with why, when
+// the copy is absent, stale or switched off (SET COLUMNAR OFF), or when no
+// WHERE term binds. blocks = the copy's block count (0 = no copy was used).
+struct XcolSkip {
+    std::vector<std::pair<std::uint64_t, std::uint64_t>> ranges;
+    std::uint32_t blocks = 0, skipped = 0;
+    std::string why;
+};
+XcolSkip xcol_skip_ranges(QueryExecution& execution, xbase::DbArea& area,
+                          const dottalk::expr::Expr* where,
+                          const std::vector<std::string>& qualifiers) {
+    XcolSkip out;
+#ifndef SQLSEL_CORE_ONLY
+    if (!execution.cli || !where) return out;
+    if (!cli::xcol::skip_enabled()) { out.why = "SET COLUMNAR OFF"; return out; }
+    const auto bound = dottalk::expr::bind_expr_for_zones(where, area, qualifiers);
+    if (!bound) { out.why = "no WHERE term the copy can decide"; return out; }
+    cli::xcol::ZoneMap zm;
+    if (!cli::xcol::load_zone_map(area, zm, &out.why)) return out;
+    out.blocks = zm.blocks;
+    const auto ranges = cli::xcol::false_ranges(zm, [&](std::uint32_t b) {
+        return dottalk::expr::zone_verdict(*bound, [&](int f1, double& mn, double& mx) {
+            const cli::xcol::ZoneRange* z = zm.cell(b, f1);
+            if (!z || !z->usable) return false;
+            mn = z->mn; mx = z->mx;
+            return true;
+        }) == dottalk::expr::BoundVerdict::False;
+    }, &out.skipped);
+    for (const auto& r : ranges) out.ranges.emplace_back(r.first, r.end);
+#else
+    (void)execution; (void)area; (void)where; (void)qualifiers;
+#endif
+    return out;
+}
+
+// The one access line (ruling C2b-c): under BUILDCOL TRACE ON, or under SET
+// COLUMNAR ON when no copy was used.
+void report_xcol_skip(QueryExecution& execution, const std::string& what,
+                      const XcolSkip& x, bool used, const std::string& not_used_why) {
+#ifndef SQLSEL_CORE_ONLY
+    if (!cli::xcol::report_line(used)) return;
+    std::string line = "XCOL: SQLSEL " + what + " ";
+    if (used) {
+        line += "skipped " + std::to_string(x.skipped) + " of " + std::to_string(x.blocks) + " blocks";
+    } else {
+        line += "no skipping (" + (x.blocks > 0 ? not_used_why : x.why) + ")";
+    }
+    diagnostic(execution, DiagnosticCode::Information) << line << "\n";
+#else
+    (void)execution; (void)what; (void)x; (void)used; (void)not_used_why;
+#endif
+}
+
 bool materialize_join_source(QueryExecution& execution, const TableRef& table,
                              const dottalk::TupleColumns& columns,
                              std::vector<dottalk::TupleRow>& rows,
@@ -1663,8 +1720,21 @@ bool materialize_join_source(QueryExecution& execution, const TableRef& table,
     // one raw read per row, a block of rows per disk read.
     const auto focus = execution.cli ? execution.cli->focus_area(*table.area) : nullptr;
     SourceRowReader reader(execution, *table.area);
+    // C2b-1: an UPDATE/DELETE source (B1 filter) passes over the blocks the
+    // column copy proves false for its WHERE -- only with nothing staged by
+    // this transaction (a staged record must reach the overlay whatever its
+    // block says).
+    XcolSkip xs;
+    const bool xcol_try = filter && filter->where && filter->staged.empty();
+    if (xcol_try) xs = xcol_skip_ranges(execution, *table.area, filter->where, {table.alias, table.name});
+    std::size_t xs_next = 0;
     for (std::uint64_t recno = 1; recno <= count; ++recno) {
         if (sqlsel::interrupt::should_stop()) break;   // DQ-0051 check point
+        while (xs_next < xs.ranges.size() && xs.ranges[xs_next].second <= recno) ++xs_next;
+        if (xs_next < xs.ranges.size() && xs.ranges[xs_next].first <= recno) {
+            recno = xs.ranges[xs_next].second - 1;
+            continue;
+        }
         std::vector<std::string> values;
         std::vector<bool> nulls;
         if (!reader.read_sequential(recno, values, &nulls) || table.area->isDeleted()) continue;
@@ -1678,6 +1748,7 @@ bool materialize_join_source(QueryExecution& execution, const TableRef& table,
         rows.push_back(std::move(row));
         if (filter && filter->stopped) break;
     }
+    if (xcol_try) report_xcol_skip(execution, table.name + " (UPDATE/DELETE source)", xs, xs.blocks > 0, "");
     // WM-5 (D3): every reader that materializes a table -- DML sources,
     // multi-join chains, and a SELECT over a table this transaction has
     // written -- sees the transaction's own staged rows. A table that is not
@@ -10265,6 +10336,25 @@ bool execute_select_term(QueryExecution& execution, const std::string& tail_in, 
             seek_on = plan_where_seek(execution, seek_table, pred.get(), where_seek);
             if (seek_on) report_where_seek(execution, where_seek);
         }
+        // COLUMNAR C2b-1 (2026-12-19 PT, rulings C2b-a..e): with a FRESH
+        // column copy (.xcol) beside the table, the blocks whose min/max make
+        // the WHERE false for EVERY row are passed over unread, in the serial
+        // raw walk and in each SET PARALLEL worker's range. Every other row is
+        // read and decided exactly as before, so the answer is the same by
+        // construction; the leaves are bound by the same binder as FOR's
+        // (bound_predicate.cpp), which follows compare_exprs. Not taken under
+        // an index seek or ride, a subquery predicate, staged rows (the
+        // branch above), or SET COLUMNAR OFF. CLI only (ruling C2b-e): the
+        // ODBC driver's build (SQLSEL_CORE_ONLY) has no column copy reader.
+        XcolSkip xcol;
+        bool xcol_considered = false;
+        if (scan_error.empty() && !seek_on && pred && !subquery_where) {
+            xcol_considered = execution.cli != nullptr;
+            xcol = xcol_skip_ranges(execution, *area, pred.get(), {single_table.alias, table_name});
+        }
+        const auto& xcol_skip = xcol.ranges;
+        const std::uint32_t xcol_blocks = xcol.blocks;
+        bool xcol_used = false;   // set by the walk that honours xcol_skip
         bool parallel_done = false;
         if (scan_error.empty() && !seek_on) {
             const int requested = execution.parallel_workers;
@@ -10355,7 +10445,7 @@ bool execute_select_term(QueryExecution& execution, const std::string& tail_in, 
                         const bool want_keys = !count_star && !order_field.empty();
                         const bool want_rows = !count_star;
                         pool.emplace_back([lo, hi, program, out, want_keys, want_rows,
-                                           order_field1, &area_path, &predicate_plan]() {
+                                           order_field1, &area_path, &predicate_plan, &xcol_skip]() {
                             try {
                                 xbase::DbArea priv;
                                 priv.open(area_path);
@@ -10366,7 +10456,16 @@ bool execute_select_term(QueryExecution& execution, const std::string& tail_in, 
                                 // that survived PERF-3 (the 8-worker cap).
                                 dottalk::TupleBuildResult row_holder;
                                 bool row_built = false;
+                                std::size_t skip_at = 0;   // C2b-1: next skip range at or after r
                                 for (int64_t r = lo; r <= hi; ++r) {
+                                    // C2b-1: a block the zone map proved false is not read.
+                                    while (skip_at < xcol_skip.size() &&
+                                           xcol_skip[skip_at].second <= static_cast<std::uint64_t>(r)) ++skip_at;
+                                    if (skip_at < xcol_skip.size() &&
+                                        xcol_skip[skip_at].first <= static_cast<std::uint64_t>(r)) {
+                                        r = static_cast<int64_t>(xcol_skip[skip_at].second) - 1;
+                                        continue;
+                                    }
                                     // PERF-1c: RAW navigation -- no eager
                                     // all-fields decode; the plan builder
                                     // decodes only what the row needs.
@@ -10434,6 +10533,7 @@ bool execute_select_term(QueryExecution& execution, const std::string& tail_in, 
                                                std::make_move_iterator(o.found.end()));
                             }
                         }
+                        xcol_used = xcol_blocks > 0;
                         diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: single-table scan access path -- parallel "
                                   << "(workers=" << workers << ", rows=" << rec_count
                                   << ", recno-range partitions).\n";
@@ -10509,7 +10609,12 @@ bool execute_select_term(QueryExecution& execution, const std::string& tail_in, 
         } else if (!parallel_done && scan_error.empty()) {
             if (raw_walk) {
                 raw_cursor.emplace(*area);
-                ok = area->recCount() > 0 && raw_cursor->sequential(1);
+                // C2b-1: the walk starts past any leading skipped blocks.
+                std::uint64_t first = 1;
+                xcol_used = xcol_blocks > 0;
+                for (const auto& r : xcol_skip) if (r.first <= first && first < r.second) first = r.second;
+                ok = area->recCount() > 0 && first <= static_cast<std::uint64_t>(area->recCount()) &&
+                     raw_cursor->sequential(first);
             } else {
                 try { ok = area->top(); } catch (...) { ok = false; }
             }
@@ -10656,6 +10761,7 @@ bool execute_select_term(QueryExecution& execution, const std::string& tail_in, 
                 }
                 ok = false;   // the sequential walk below is not run
             }
+            std::size_t xcol_next = 0;   // C2b-1: next skip range at or after the walk
             for (;ok;) {
                 const int64_t cur = static_cast<int64_t>(area->recno());
                 if (cur <= 0 || cur > rec_count) break;
@@ -10664,8 +10770,13 @@ bool execute_select_term(QueryExecution& execution, const std::string& tail_in, 
                 const int64_t prev = static_cast<int64_t>(area->recno());
                 bool moved = false;
                 if (raw_cursor) {
-                    moved = prev + 1 <= rec_count &&
-                            raw_cursor->sequential(static_cast<std::uint64_t>(prev + 1));
+                    std::uint64_t target = static_cast<std::uint64_t>(prev + 1);
+                    // C2b-1: jump over a block the zone map proved false.
+                    while (xcol_next < xcol_skip.size() && xcol_skip[xcol_next].second <= target) ++xcol_next;
+                    if (xcol_next < xcol_skip.size() && xcol_skip[xcol_next].first <= target)
+                        target = xcol_skip[xcol_next].second;
+                    moved = static_cast<int64_t>(target) <= rec_count &&
+                            raw_cursor->sequential(target);
                 } else {
                     try { moved = area->skip(1); } catch (...) { moved = false; }
                 }
@@ -10675,6 +10786,11 @@ bool execute_select_term(QueryExecution& execution, const std::string& tail_in, 
             }
         }
 
+#ifndef SQLSEL_CORE_ONLY
+        if (xcol_considered)
+            report_xcol_skip(execution, table_name, xcol, xcol_used,
+                             ride_on ? "index ride" : "row-at-a-time scan");
+#endif
         if (scan_error.empty() && !count_star && !order_field.empty()) {
             // Field existence check: an unknown ORDER BY field must report, not
             // silently sort every row on an empty key (R16d).

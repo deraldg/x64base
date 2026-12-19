@@ -683,12 +683,49 @@ bool env_is(const char* name, const char* value) {
 std::atomic<int> g_skip{-1}, g_trace{-1};
 } // namespace
 
-bool skip_enabled() {
+// g_skip holds the C2b-1 mode: 0 OFF, 1 AUTO, 2 ON (-1: not read yet).
+static int mode_value() {
     int v = g_skip.load();
-    if (v < 0) { v = env_is("DOTTALK_XCOL_SKIP", "0") ? 0 : 1; g_skip.store(v); }
-    return v == 1;
+    if (v < 0) {
+        v = 1;
+        if (env_is("DOTTALK_XCOL_SKIP", "0") || env_is("DOTTALK_COLUMNAR", "0") ||
+            env_is("DOTTALK_COLUMNAR", "OFF") || env_is("DOTTALK_COLUMNAR", "off")) v = 0;
+        else if (env_is("DOTTALK_COLUMNAR", "ON") || env_is("DOTTALK_COLUMNAR", "on")) v = 2;
+        g_skip.store(v);
+    }
+    return v;
 }
-void set_skip(bool on) { g_skip.store(on ? 1 : 0); }
+
+bool skip_enabled() { return mode_value() != 0; }
+void set_skip(bool on) {
+    if (!on) { g_skip.store(0); return; }
+    if (mode_value() != 2) g_skip.store(1);
+}
+Mode columnar_mode() {
+    const int v = mode_value();
+    return v == 0 ? Mode::Off : v == 2 ? Mode::On : Mode::Auto;
+}
+void set_columnar_mode(Mode m) { g_skip.store(m == Mode::Off ? 0 : m == Mode::On ? 2 : 1); }
+const char* mode_name(Mode m) { return m == Mode::Off ? "OFF" : m == Mode::On ? "ON" : "AUTO"; }
+bool report_line(bool used) { return trace_enabled() || (!used && mode_value() == 2); }
+
+std::vector<SkipRange> false_ranges(const ZoneMap& zm,
+                                    const std::function<bool(std::uint32_t)>& block_false,
+                                    std::uint32_t* blocks_skipped) {
+    std::vector<SkipRange> out;
+    std::uint32_t n = 0;
+    for (std::uint32_t b = 0; b < zm.blocks; ++b) {
+        if (!block_false(b)) continue;
+        ++n;
+        const std::uint64_t first = zm.first[b];
+        const std::uint64_t end = first + zm.rows[b];
+        if (!out.empty() && out.back().end == first) out.back().end = end;
+        else out.push_back({first, end});
+    }
+    if (blocks_skipped) *blocks_skipped = n;
+    return out;
+}
+
 bool trace_enabled() {
     int v = g_trace.load();
     if (v < 0) { v = env_is("DOTTALK_XCOL_TRACE", "1") ? 1 : 0; g_trace.store(v); }
