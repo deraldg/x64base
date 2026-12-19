@@ -25,6 +25,7 @@
 #include "xbase.hpp"
 #include "xbase/workspace_membership.hpp"
 #include "xbase/index_hooks.hpp"
+#include "xbase/write_hooks.hpp"
 #include "xbase/trigger_hooks.hpp"
 #include "memo/memo_manager.hpp"
 
@@ -79,6 +80,9 @@ void DbArea::close() {
     try { xbase::locks::release_held(*this); } catch (...) {}
 
     _fp.clear();
+
+    // C3a (CS-h): a writing session ends here, while the file is open.
+    write_hooks::session_close(*this);
 
     // An indexed composition may have attached external state.  Detach it
     // while the DbArea is still valid; a table-only build installs no hook.

@@ -155,6 +155,8 @@ void cmd_BUILDCOL(xbase::DbArea& A, std::istringstream& S)
     if (toks.size() == 1 && up(toks[0]) == "STATUS") {
         const std::string line = cli::xcol::status_line(A);
         cli::cmdout::print_line(line.empty() ? std::string("XCOL        : absent") : line);
+        const std::string dl = cli::xcol::delta_line(A);
+        if (!dl.empty()) cli::cmdout::print_line(dl);
         return;
     }
     if (toks.size() == 2 && (up(toks[0]) == "SKIP" || up(toks[0]) == "TRACE") &&

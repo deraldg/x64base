@@ -13,6 +13,7 @@
 #include "xbase_64.hpp"
 #include "xbase/field_codec.hpp"
 #include "xbase/x64_memo_slot.hpp"
+#include "xbase/write_hooks.hpp"
 
 #include <algorithm>
 #include <charconv>
@@ -322,6 +323,7 @@ bool DbArea::writeCurrent()
     storeFieldsToBuffer();
 
     bumpWriteGeneration_();   // C1a: before the row bytes (dbf_file.cpp says why)
+    write_hooks::row_write(*this, _crn64);   // C3a (CS-h): before the row bytes
     const std::streampos pos =
         checked_record_pos_(*this, _crn64);
 

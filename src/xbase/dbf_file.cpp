@@ -39,6 +39,7 @@
 #endif
 
 #include "xbase/index_hooks.hpp"
+#include "xbase/write_hooks.hpp"
 
 namespace xbase {
 
@@ -588,6 +589,7 @@ void DbArea::bumpWriteGeneration_() {
     io().flush();
     if (!io()) { io().clear(); return; }
     _gen_bumped = true;
+    write_hooks::session_start(*this, le::load_u64(b));   // C3a (CS-h)
 }
 
 std::uint64_t DbArea::writeGeneration() {
