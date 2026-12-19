@@ -1,11 +1,18 @@
 #!/usr/bin/env python3
 """Serve local AI operational reports dynamically and proxy the website.
 
-Every report request runs the existing read-only report builder into a fresh
-temporary directory. The response therefore reflects the current DBF tables,
-authoritative registry fragments, and AIF queue without mutating flat registry
-build artifacts or ``docs/reports`` and without relying on a manual regeneration
-step.
+A background thread runs the existing read-only report builder into a fresh
+temporary staging directory at start-up and then every ``--refresh-seconds``.
+When a build succeeds its pages replace the served copy in one step; when it
+fails, the last good copy stays served and the error is reported by
+``/AI/health``. Report requests never run the builder themselves: they answer at
+once from the last good build, which reflects the DBF tables, authoritative
+registry fragments, and AIF queue as of that build (its time is on every page),
+without mutating flat registry build artifacts or ``docs/reports``.
+
+Why not build per request (the earlier design): the full build grew to more than
+a minute (about 74 s on 2026-12-19) while each request allowed 30 s and held one
+lock, so every /AI page and /AI/health queued and then failed with 503.
 
 Non-report requests are proxied to the local website development server. This
 keeps the normal ``http://localhost:3000`` entry point while the reports remain
@@ -29,6 +36,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -120,13 +128,19 @@ def inject_nav(text: str, *, show_onboarding: bool = False) -> str:
     return text[: j + 1] + nav + text[j + 1 :]
 
 
-def decorate_live_html(body: bytes, observed: str, *, show_onboarding: bool = False) -> bytes:
-    """Make request-time status visible without altering static export files."""
+def decorate_live_html(body: bytes, observed: str, *, show_onboarding: bool = False,
+                       refresh_seconds: int | None = None) -> bytes:
+    """Make build-time status visible without altering static export files."""
     text = body.decode("utf-8", "replace")
+    cadence = (
+        f"rebuilt in the background every {refresh_seconds} s"
+        if refresh_seconds else "rebuilt in the background"
+    )
     banner = (
         '<div class="band" style="background:#dcfce7;color:#14532d;'
-        'border:1px solid #86efac">LIVE LOCAL VIEW -- generated for this request '
-        f'from current canonical state at <code>{observed}</code>. Reload to re-read.'
+        'border:1px solid #86efac">LIVE LOCAL VIEW -- built from current canonical '
+        f'state at <code>{observed}</code>; {cadence}. Reload to re-read after '
+        'the next build (/AI/health shows build status).'
         '</div>'
     )
     marker = '<div class="wrap"'
@@ -188,21 +202,179 @@ def health_status_code(payload: dict) -> int:
     return 200 if payload.get("ok") else 503
 
 
+class ReportsNotReady(RuntimeError):
+    """No build has finished yet; the request should retry shortly."""
+
+
+DEFAULT_REFRESH_SECONDS = 300
+DEFAULT_BUILD_TIMEOUT = 600
+
+
+def _utc_stamp(moment: dt.datetime) -> str:
+    return moment.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
 class DynamicReportServer(http.server.ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = False
 
     def __init__(self, address, handler, *, repo_root: Path, upstream: str,
-                 write_enabled: bool = False):
+                 write_enabled: bool = False,
+                 refresh_seconds: int = DEFAULT_REFRESH_SECONDS,
+                 build_timeout: int = DEFAULT_BUILD_TIMEOUT):
         super().__init__(address, handler)
         self.repo_root = repo_root
         self.upstream = upstream.rstrip("/")
-        self.render_lock = threading.Lock()
         self.write_enabled = write_enabled  # console Execute on the shared surface
         self.write_token = secrets.token_urlsafe(32) if write_enabled else ""
         self.started_at = dt.datetime.now(dt.timezone.utc)
-        self.last_render_at = ""
-        self.last_render_error = ""
+        self.refresh_seconds = refresh_seconds
+        self.build_timeout = build_timeout
+        # build_lock: one build at a time. state_lock: guards the served snapshot
+        # and the status fields below; it is never held while a build runs, so a
+        # request never waits on the builder.
+        self.build_lock = threading.Lock()
+        self.state_lock = threading.Lock()
+        self.reports: dict[str, bytes] = {}
+        self.last_render_at = ""      # built_at of the copy being served
+        self.last_render_error = ""   # error of the most recent build, "" if it succeeded
+        self.last_build_seconds: float | None = None
+        self.last_attempt_at = ""
+        self.building = False
+        self.next_build_at = ""
+        self._stop = threading.Event()
+        self._builder_thread: threading.Thread | None = None
+
+    def build_reports_once(self) -> bool:
+        """Run the builder into a staging directory; swap it in only on success."""
+        with self.build_lock:
+            began = dt.datetime.now(dt.timezone.utc)
+            with self.state_lock:
+                self.building = True
+                self.last_attempt_at = _utc_stamp(began)
+            clock = time.monotonic()
+            try:
+                with tempfile.TemporaryDirectory(prefix="dottalk-live-reports-") as temporary:
+                    out = Path(temporary) / "out"
+                    out.mkdir()
+                    log_path = Path(temporary) / "builder.log"
+                    # Output goes to a file, not a pipe: on Windows a pipe held open
+                    # by a grandchild keeps communicate() waiting past the timeout.
+                    with open(log_path, "w+", encoding="utf-8", errors="replace") as log:
+                        completed = subprocess.run(
+                            report_builder_command(self.repo_root, out),
+                            cwd=self.repo_root,
+                            stdout=log,
+                            stderr=subprocess.STDOUT,
+                            timeout=self.build_timeout,
+                            check=False,
+                        )
+                        log.seek(0)
+                        detail = log.read().strip()
+                    if completed.returncode != 0:
+                        raise RuntimeError(
+                            detail[-2000:] or f"report builder exited {completed.returncode}"
+                        )
+                    pages = {p.name: p.read_bytes() for p in out.glob("*.html")}
+                    if "index.html" not in pages:
+                        raise RuntimeError("report builder did not emit index.html")
+                built_at = _utc_stamp(dt.datetime.now(dt.timezone.utc))
+                with self.state_lock:
+                    self.reports = pages
+                    self.last_render_at = built_at
+                    self.last_render_error = ""
+                    self.last_build_seconds = round(time.monotonic() - clock, 1)
+                return True
+            except Exception as exc:  # noqa: BLE001 -- keep the last good copy
+                with self.state_lock:
+                    self.last_render_error = f"{type(exc).__name__}: {exc}"
+                    self.last_build_seconds = round(time.monotonic() - clock, 1)
+                return False
+            finally:
+                with self.state_lock:
+                    self.building = False
+
+    def _builder_loop(self):
+        while not self._stop.is_set():
+            self.build_reports_once()
+            nxt = dt.datetime.now(dt.timezone.utc) + dt.timedelta(seconds=self.refresh_seconds)
+            with self.state_lock:
+                self.next_build_at = _utc_stamp(nxt)
+            if self._stop.wait(self.refresh_seconds):
+                break
+
+    def start_background_builder(self) -> threading.Thread:
+        thread = threading.Thread(target=self._builder_loop, name="report-builder",
+                                  daemon=True)
+        self._builder_thread = thread
+        thread.start()
+        return thread
+
+    def stop_background_builder(self):
+        self._stop.set()
+
+    def render_report(self, name: str, *, show_onboarding: bool = False) -> tuple[bytes, str]:
+        """Serve a page from the last good build. Never runs the builder."""
+        with self.state_lock:
+            raw = self.reports.get(name)
+            built_at = self.last_render_at
+            have_any = bool(self.reports)
+            error = self.last_render_error
+        if raw is None:
+            if not have_any:
+                raise ReportsNotReady(
+                    "reports are building; the first build has not finished yet"
+                    + (f" (last attempt failed: {error})" if error else "")
+                )
+            raise RuntimeError(f"report builder did not emit {name}")
+        body = decorate_live_html(raw, built_at, show_onboarding=show_onboarding,
+                                  refresh_seconds=self.refresh_seconds)
+        return body, built_at
+
+    def health_payload(self) -> dict:
+        """Status only -- this never builds, so it always answers at once."""
+        upstream_ok = False
+        upstream_error = ""
+        try:
+            request = urllib.request.Request(self.upstream + "/", method="HEAD")
+            with urllib.request.urlopen(request, timeout=2) as response:
+                upstream_ok = 200 <= response.status < 500
+        except (OSError, urllib.error.URLError) as exc:
+            upstream_error = str(exc)
+        registries = maint_server._registry_health(self.repo_root)
+        with self.state_lock:
+            built_at = self.last_render_at
+            error = self.last_render_error
+            reports = {
+                "ready": bool(self.reports),
+                "building": self.building,
+                "built_at": built_at,
+                "build_seconds": self.last_build_seconds,
+                "last_attempt_at": self.last_attempt_at,
+                "error": error,
+                "next_build_at": self.next_build_at,
+                "refresh_seconds": self.refresh_seconds,
+                "build_timeout_seconds": self.build_timeout,
+            }
+        # A first build still in progress is not a fault; a failed build is.
+        healthy = bool(upstream_ok and registries.get("ok") and not error)
+        return {
+            "ok": healthy,
+            "mode": "live-development",
+            "report_source": "authoritative registry fragments",
+            "snapshot_source": "reviewed flat registries",
+            "execute_enabled": self.write_enabled,
+            "started_at": _utc_stamp(self.started_at),
+            "last_render_at": built_at,
+            "last_render_error": error,
+            "reports": reports,
+            "upstream": {
+                "url": self.upstream,
+                "ok": upstream_ok,
+                "error": upstream_error,
+            },
+            "registries": registries,
+        }
 
     def handle_error(self, request, client_address):
         """Client aborts get one line; every other exception keeps its traceback.
@@ -222,74 +394,6 @@ class DynamicReportServer(http.server.ThreadingHTTPServer):
             sys.stdout.flush()
             return
         super().handle_error(request, client_address)
-
-    def render_report(self, name: str, *, show_onboarding: bool = False) -> tuple[bytes, str]:
-        try:
-            with self.render_lock, tempfile.TemporaryDirectory(
-                prefix="dottalk-live-reports-"
-            ) as temporary:
-                out = Path(temporary)
-                completed = subprocess.run(
-                    report_builder_command(self.repo_root, out),
-                    cwd=self.repo_root,
-                    capture_output=True,
-                    text=True,
-                    encoding="utf-8",
-                    errors="replace",
-                    timeout=30,
-                    check=False,
-                )
-                if completed.returncode != 0:
-                    detail = (completed.stderr or completed.stdout).strip()
-                    raise RuntimeError(
-                        detail or f"report builder exited {completed.returncode}"
-                    )
-                target = out / name
-                if not target.is_file():
-                    raise RuntimeError(f"report builder did not emit {name}")
-                observed = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-                body = decorate_live_html(
-                    target.read_bytes(), observed, show_onboarding=show_onboarding
-                )
-                self.last_render_at = observed
-                self.last_render_error = ""
-                return body, observed
-        except Exception as exc:
-            self.last_render_error = f"{type(exc).__name__}: {exc}"
-            raise
-
-    def health_payload(self) -> dict:
-        if not self.last_render_at or self.last_render_error:
-            try:
-                self.render_report("index.html")
-            except Exception:
-                pass
-        upstream_ok = False
-        upstream_error = ""
-        try:
-            request = urllib.request.Request(self.upstream + "/", method="HEAD")
-            with urllib.request.urlopen(request, timeout=2) as response:
-                upstream_ok = 200 <= response.status < 500
-        except (OSError, urllib.error.URLError) as exc:
-            upstream_error = str(exc)
-        registries = maint_server._registry_health(self.repo_root)
-        healthy = bool(upstream_ok and registries.get("ok") and not self.last_render_error)
-        return {
-            "ok": healthy,
-            "mode": "live-development",
-            "report_source": "authoritative registry fragments",
-            "snapshot_source": "reviewed flat registries",
-            "execute_enabled": self.write_enabled,
-            "started_at": self.started_at.strftime("%Y-%m-%dT%H:%M:%SZ"),
-            "last_render_at": self.last_render_at,
-            "last_render_error": self.last_render_error,
-            "upstream": {
-                "url": self.upstream,
-                "ok": upstream_ok,
-                "error": upstream_error,
-            },
-            "registries": registries,
-        }
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
@@ -461,6 +565,20 @@ class Handler(http.server.BaseHTTPRequestHandler):
             body, observed = self.server.render_report(
                 name, show_onboarding=self._onboarding_is_local()
             )
+        except ReportsNotReady as exc:
+            message = (
+                "Reports are building.\n\n"
+                f"{exc}\n\nThis page retries on reload; /AI/health shows progress.\n"
+            ).encode("utf-8", "replace")
+            self.send_response(503)
+            self.send_header("Content-Type", "text/plain; charset=utf-8")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Retry-After", "15")
+            self.send_header("Content-Length", str(len(message)))
+            self.end_headers()
+            if include_body:
+                self._write(message)
+            return
         except (OSError, RuntimeError, subprocess.SubprocessError) as exc:
             message = (
                 "Dynamic report generation failed.\n\n"
@@ -480,7 +598,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store, max-age=0")
         self.send_header("Pragma", "no-cache")
         self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("X-DotTalk-Report-Mode", "dynamic")
+        self.send_header("X-DotTalk-Report-Mode", "background-build")
         self.send_header("X-DotTalk-Report-Observed-At", observed)
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
@@ -591,6 +709,12 @@ def parse_args(argv=None):
     parser.add_argument("--enable-write", action="store_true",
                         help="allow the mounted /AI/console to EXECUTE writes (mutate the "
                              "store). Off by default: the shared surface is read + emit only.")
+    parser.add_argument("--refresh-seconds", type=int, default=DEFAULT_REFRESH_SECONDS,
+                        help="seconds between background report builds "
+                             f"(default {DEFAULT_REFRESH_SECONDS})")
+    parser.add_argument("--build-timeout", type=int, default=DEFAULT_BUILD_TIMEOUT,
+                        help="seconds one report build may run before it is stopped "
+                             f"(default {DEFAULT_BUILD_TIMEOUT})")
     return parser.parse_args(argv)
 
 
@@ -611,6 +735,8 @@ def main(argv=None) -> int:
             repo_root=root,
             upstream=args.upstream,
             write_enabled=args.enable_write,
+            refresh_seconds=max(10, args.refresh_seconds),
+            build_timeout=max(30, args.build_timeout),
         )
     except OSError as exc:
         print(f"cannot bind gateway to {args.bind}:{args.port}: {exc}", file=sys.stderr)
@@ -620,13 +746,16 @@ def main(argv=None) -> int:
         f"Dynamic local AI views:  http://{args.bind}:{args.port}/AI/   (alias: /reports/)\n"
         f"Maintenance console:     http://{args.bind}:{args.port}/AI/console   [{mode}]\n"
         f"Website upstream:        {args.upstream}\n"
-        "Reports rebuild from current local state and are never cached."
+        f"Reports rebuild in the background every {server.refresh_seconds} s "
+        f"(build timeout {server.build_timeout} s); pages serve the last good build."
     )
+    server.start_background_builder()
     try:
         server.serve_forever()
     except KeyboardInterrupt:
         pass
     finally:
+        server.stop_background_builder()
         server.server_close()
     return 0
 
