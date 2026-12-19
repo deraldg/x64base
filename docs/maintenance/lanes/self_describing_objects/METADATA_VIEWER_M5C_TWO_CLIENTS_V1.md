@@ -50,13 +50,13 @@ guiapps over the server to see how they interact". Plan in
 | S2 | B edits the same cell while A's edit is staged | Refused at once (43 ms, no wait): `40001 ... lock exists; the transaction was rolled back`. A commits; its value stands. No lost update. |
 | S2b | B edits a **different** customer while A holds customer 1 | Also refused with `40001`. Lock files while A's transaction is open: `CASCADE_Customers.dbf.lock` and `.dbf.tbj.lock`. The lock is the whole table (OW3). |
 | S2c | B stages an Items edit, then edits A's locked Customers row | The refusal rolls back B's **whole** server transaction, so the Items edit is gone too. **Before the fix**, the app still counted it: Commit edits said "Committed 1 change(s) on the server" and nothing was written. **Fixed** (below). |
-| S3 | A edits from its stale grid after B's commit | Refused with the current value: "Someone changed this row since the grid read it: Contact_Name was Priya Desai, now Ann A." A's grid shows the committed value after its re-read. |
+| S3 | B commits `Bob B`; A edits from its stale grid | Refused with the current value: "Someone changed this row since the grid read it: Contact_Name was Ann A, now Bob B." A's grid shows the committed value after its re-read. |
 | S4 | A adds a row | The key (7) is returned. R counts 6 -> 7. The **Metadata page** reports 7 rows for the table. B's re-read grid holds the row. |
 | S5 | A stages a delete; B edits that row after A commits | B still sees the row while the delete is staged. After A's commit, B's edit is refused: "No row has Customer_ID = 7 any more; someone deleted it." |
 | S6 | A quits with an edit staged | The server rolls it back; R reads the old value. |
 | S7 | B commits a new `Customer_Code` (a tagged field) | R finds it by `WHERE`. After the server stops, the CLI `SET ORDER TO TAG CUSTOMER_C` + `SEEK` finds the new code and does not find the deleted row's code, so the index is current. (DQ-0050 is fixed, so Cascade copies can be served `read_write`.) |
 
-Final run: 45 checks passed, 0 failed.
+Final run: 48 checks passed, 0 failed.
 
 Both Cascade apps and the Workbench were also opened at the same time over one served
 copy, under Xvfb. The server log shows one `auth_ok` per app. Screens are in the project

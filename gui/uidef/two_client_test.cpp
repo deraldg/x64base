@@ -411,17 +411,21 @@ void scenarios(const Scratch& s) {
         // Put row K2 back if B's edit landed, so later steps start from known values.
         if (R.value(K2, kField) != k2_before) { B.refresh(); (void)B.edit(K2, kField, k2_before); (void)B.p->edit_finish(1, true); }
     }
-    // S3: A edits from its old grid (it still shows what it read before B's commit).
+    // S3: B commits a change while A's grid still shows the value before it.
     {
+        A.refresh();
+        B.refresh();
+        const auto bs = B.edit(K, kField, "Bob B");
+        const auto bc = bs.empty() ? B.p->edit_finish(1, true) : bs;
+        check(bc.rfind("Committed", 0) == 0, "S3 B commits 'Bob B': " + bc);
         const auto before = A.shows(K, kField);
         Step st("S3 A edits from a stale grid");
         const auto said = A.edit(K, kField, "Cy C");
         st.say("A's grid showed '" + before + "'; app says: " + (said.empty() ? std::string("staged") : said));
         const bool changed = before != R.value(K, kField);
-        if (changed) {
-            check(said.find("Someone changed this row") != std::string::npos,
-                  "S3 a stale-grid edit is refused with the current value: " + said);
-        }
+        check(changed, "S3 A's grid is stale (shows '" + before + "', committed '" + R.value(K, kField) + "')");
+        check(said.find("Someone changed this row") != std::string::npos,
+              "S3 a stale-grid edit is refused with the current value: " + said);
         if (said.empty()) A.p->edit_finish(1, false);
         A.refresh();
         check(A.shows(K, kField) == R.value(K, kField), "S3 A's grid shows the committed value after a refresh");
