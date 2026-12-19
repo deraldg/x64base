@@ -1,7 +1,12 @@
 import importlib.util
 import io
+import sys
+import tempfile
 import threading
+import time
 import unittest
+import urllib.error
+import urllib.request
 from pathlib import Path
 from unittest import mock
 
@@ -11,6 +16,48 @@ SPEC = importlib.util.spec_from_file_location("serve_dynamic_reports", MODULE_PA
 MODULE = importlib.util.module_from_spec(SPEC)
 assert SPEC.loader is not None
 SPEC.loader.exec_module(MODULE)
+
+
+def _server(**kwargs):
+    # The builder runs with cwd=repo_root, so it must be a real directory.
+    return MODULE.DynamicReportServer(
+        ("127.0.0.1", 0),
+        MODULE.Handler,
+        repo_root=Path(tempfile.gettempdir()),
+        upstream="http://127.0.0.1:3002",
+        write_enabled=False,
+        **kwargs,
+    )
+
+
+def _fake_builder(*, exit_code=0, sleep=0):
+    """A stand-in for build_reports.py that finishes in well under a second."""
+    script = (
+        "import sys, time, pathlib\n"
+        f"time.sleep({sleep})\n"
+        "out = pathlib.Path(sys.argv[sys.argv.index('--out') + 1])\n"
+        "(out / 'index.html').write_text("
+        "'<html><body><div class=\"wrap\"><h1>FAKE INDEX</h1></div></body></html>')\n"
+        f"sys.exit({exit_code})\n"
+    )
+    return lambda _root, out: [sys.executable, "-c", script, "--out", str(out)]
+
+
+def _get(server, path):
+    worker = threading.Thread(target=server.handle_request, daemon=True)
+    worker.start()
+    url = f"http://127.0.0.1:{server.server_address[1]}{path}"
+    began = time.monotonic()
+    try:
+        with mock.patch.object(MODULE.Handler, "log_message"):
+            try:
+                with urllib.request.urlopen(url, timeout=10) as response:
+                    return response.status, response.headers, response.read(), \
+                        time.monotonic() - began
+            except urllib.error.HTTPError as exc:
+                return exc.code, exc.headers, exc.read(), time.monotonic() - began
+    finally:
+        worker.join(timeout=5)
 
 
 class ReportRouteTests(unittest.TestCase):
@@ -138,7 +185,7 @@ class ReportRouteTests(unittest.TestCase):
             worker.join(timeout=5)
             server.server_close()
 
-    def test_fresh_health_probes_report_generation_before_ready(self):
+    def test_health_never_runs_the_builder(self):
         class Response:
             status = 200
 
@@ -148,21 +195,10 @@ class ReportRouteTests(unittest.TestCase):
             def __exit__(self, *_args):
                 return False
 
-        server = MODULE.DynamicReportServer(
-            ("127.0.0.1", 0),
-            MODULE.Handler,
-            repo_root=Path("repo-root"),
-            upstream="http://127.0.0.1:3002",
-            write_enabled=False,
-        )
-
-        def rendered(_name):
-            server.last_render_at = "2026-08-16T00:00:00Z"
-            server.last_render_error = ""
-            return b"ok", server.last_render_at
-
+        server = _server()
         try:
-            with mock.patch.object(server, "render_report", side_effect=rendered) as render, \
+            with mock.patch.object(server, "build_reports_once") as build, \
+                 mock.patch.object(MODULE.subprocess, "run") as run, \
                  mock.patch.object(MODULE.urllib.request, "urlopen", return_value=Response()), \
                  mock.patch.object(
                      MODULE.maint_server,
@@ -172,26 +208,82 @@ class ReportRouteTests(unittest.TestCase):
                 payload = server.health_payload()
         finally:
             server.server_close()
-        render.assert_called_once_with("index.html")
+        build.assert_not_called()
+        run.assert_not_called()
+        # A first build still running is not a fault, but it is visible.
         self.assertTrue(payload["ok"])
+        self.assertFalse(payload["reports"]["ready"])
+        self.assertEqual(payload["reports"]["refresh_seconds"], 300)
 
-    def test_render_failure_is_recorded_for_health(self):
-        server = MODULE.DynamicReportServer(
-            ("127.0.0.1", 0),
-            MODULE.Handler,
-            repo_root=Path("repo-root"),
-            upstream="http://127.0.0.1:3002",
-            write_enabled=False,
-        )
+    def test_report_before_first_build_answers_503_at_once(self):
+        server = _server()
         try:
-            with mock.patch.object(
-                MODULE.subprocess,
-                "run",
-                side_effect=MODULE.subprocess.TimeoutExpired(["builder"], 30),
-            ):
-                with self.assertRaises(MODULE.subprocess.TimeoutExpired):
-                    server.render_report("index.html")
+            with self.assertRaises(MODULE.ReportsNotReady):
+                server.render_report("index.html")
+            code, headers, body, seconds = _get(server, "/AI/")
+        finally:
+            server.server_close()
+        self.assertEqual(code, 503)
+        self.assertEqual(headers.get("Retry-After"), "15")
+        self.assertIn(b"Reports are building", body)
+        self.assertLess(seconds, 5)
+
+    def test_fake_fast_build_is_served_without_rebuilding(self):
+        server = _server()
+        try:
+            with mock.patch.object(MODULE, "report_builder_command", _fake_builder()):
+                self.assertTrue(server.build_reports_once())
+            self.assertEqual(server.last_render_error, "")
+            self.assertTrue(server.last_render_at)
+            with mock.patch.object(MODULE.subprocess, "run") as run:
+                code, headers, body, _ = _get(server, "/AI/")
+                run.assert_not_called()
+        finally:
+            server.server_close()
+        self.assertEqual(code, 200)
+        self.assertEqual(headers.get("X-DotTalk-Report-Observed-At"), server.last_render_at)
+        self.assertIn(b"FAKE INDEX", body)
+        self.assertIn(b"LIVE LOCAL VIEW", body)
+        self.assertIn(server.last_render_at.encode(), body)
+
+    def test_failed_build_keeps_last_good_copy(self):
+        server = _server()
+        try:
+            with mock.patch.object(MODULE, "report_builder_command", _fake_builder()):
+                self.assertTrue(server.build_reports_once())
+            good_at = server.last_render_at
+            with mock.patch.object(MODULE, "report_builder_command",
+                                   _fake_builder(exit_code=3)):
+                self.assertFalse(server.build_reports_once())
+            self.assertIn("RuntimeError", server.last_render_error)
+            body, observed = server.render_report("index.html")
+        finally:
+            server.server_close()
+        self.assertEqual(observed, good_at)
+        self.assertIn(b"FAKE INDEX", body)
+
+    def test_build_timeout_is_recorded_for_health(self):
+        server = _server(build_timeout=1)
+        try:
+            with mock.patch.object(MODULE, "report_builder_command",
+                                   _fake_builder(sleep=10)):
+                self.assertFalse(server.build_reports_once())
             self.assertIn("TimeoutExpired", server.last_render_error)
+            self.assertFalse(server.building)
+        finally:
+            server.server_close()
+
+    def test_background_builder_populates_reports(self):
+        server = _server()
+        try:
+            with mock.patch.object(MODULE, "report_builder_command", _fake_builder()):
+                server.start_background_builder()
+                deadline = MODULE.time.monotonic() + 20
+                while not server.reports and MODULE.time.monotonic() < deadline:
+                    MODULE.time.sleep(0.1)
+                server.stop_background_builder()
+            self.assertIn("index.html", server.reports)
+            self.assertTrue(server.next_build_at or server.building)
         finally:
             server.server_close()
 
