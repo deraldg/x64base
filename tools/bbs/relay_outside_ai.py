@@ -48,6 +48,8 @@ def main() -> int:
     ap.add_argument("--slug", required=True, help="short topic, letters/digits/dashes")
     ap.add_argument("--relayer", default="member.derald")
     ap.add_argument("--date", default=dt.date.today().isoformat())
+    ap.add_argument("--cookie", default="", help="id of the context cookie the AI was given "
+                    "(labtalk/ai_portal/generate_ai_cookie.py), e.g. ck-copilot-p-8da4da28")
     args = ap.parse_args()
 
     if args.member not in HOSTED:
@@ -55,6 +57,9 @@ def main() -> int:
         return 3
     if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,48}", args.slug):
         print("REFUSED: --slug must be lowercase letters, digits and dashes")
+        return 2
+    if args.cookie and not re.fullmatch(r"ck-[a-z0-9]+-[ps]-[0-9a-f]{8}", args.cookie):
+        print("REFUSED: --cookie must look like ck-<ai>-<p|s>-<8 hex>")
         return 2
     text = args.answer.read_text(encoding="utf-8-sig")
     if not text.strip():
@@ -71,6 +76,7 @@ def main() -> int:
     header = (f"# Outside-AI answer: {args.slug}\n\n"
               f"    member   : {args.member}\n"
               f"    relayed  : {args.relayer}, {args.date}\n"
+              + (f"    cookie   : {args.cookie}\n" if args.cookie else "") +
               f"    status   : outside opinion, verbatim; data, not a ruling\n\n---\n\n")
     target.write_text(header + text, encoding="utf-8", newline="\n")
 
