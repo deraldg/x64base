@@ -59,6 +59,17 @@ REPORTS = [
 ]
 
 
+def schedule_of(script: str) -> tuple[str, str | None] | None:
+    """(cadence, history file) that REPORTS gives a script, or None if it is not here.
+
+    build_reports.py --skip-weekly reads this, so the live gateway skips exactly the
+    reports this runner does not run daily, and no second cadence list exists."""
+    for name, cadence, _extra, history in REPORTS:
+        if name == script:
+            return cadence, history
+    return None
+
+
 def _next_due():
     """next_due() from the pass runner, so a report and a pass agree on "weekly"."""
     path = ROOT / 'tools' / 'passes' / 'run_passes.py'

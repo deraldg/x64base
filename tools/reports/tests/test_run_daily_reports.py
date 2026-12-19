@@ -60,5 +60,18 @@ class LastRun(unittest.TestCase):
             self.assertIsNone(rdr.last_run(Path(t), None))
 
 
+
+class ScheduleOf(unittest.TestCase):
+    """build_reports.py --skip-weekly reads the cadence from here (one list, not two)."""
+
+    def test_inventory_is_weekly_with_its_history(self):
+        self.assertEqual(rdr.schedule_of('build_contract_inventory_report.py'),
+                         ('weekly:mon', 'contract_inventory_history.jsonl'))
+
+    def test_daily_and_unknown(self):
+        self.assertEqual(rdr.schedule_of('build_open_items_report.py')[0], 'daily')
+        self.assertIsNone(rdr.schedule_of('build_reports.py'))
+
+
 if __name__ == '__main__':
     unittest.main()

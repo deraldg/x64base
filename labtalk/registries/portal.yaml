@@ -310,7 +310,9 @@ sections:
           Weekly, Mondays 06:30 local (or the first run after a missed Monday), via the
           DotTalkDailyReports scheduled task, window "7 days ago"; run_daily_reports.py
           skips it on other days (owner, 2026-12-18 PT).
-          Live view: http://localhost:3000/AI/contracts
+          Live view: http://localhost:3000/AI/contracts serves that run's newest dated copy
+          (docs/reports/daily/CONTRACTS_<date>.html), labeled "weekly, built <date>"; the
+          gateway's background build passes --skip-weekly and does not rebuild it (owner, 2026-12-19).
     local_server: ../tools/reports/serve_dynamic_reports.py
     generator: ../tools/reports/build_reports.py
     publication_note: >-
