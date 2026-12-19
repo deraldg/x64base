@@ -341,6 +341,7 @@ if(UIDEF_BUILD_WORKBENCH)
   add_executable(uidef_data_local_test uidef_data_local_test.cpp uidef_data_local.cpp)
   target_include_directories(uidef_data_local_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
   target_link_libraries(uidef_data_local_test PRIVATE uidef_session dottalk_cli_runtime)
+  target_compile_definitions(uidef_data_local_test PRIVATE UIDEF_HOST_IN_TREE=1)   # the root build's provider, as cascade_app
 
   add_executable(arctictalk_workbench WIN32 "${_wb_cpp}" wx_workbench.cpp
     ui_text_settings.cpp   # one text size for the house apps (owner 2026-12-19)

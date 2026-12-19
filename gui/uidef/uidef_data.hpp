@@ -29,6 +29,8 @@
 // uidef_data_server.cpp (client mode, over x64base_sqld; built into cascade_app).
 #pragma once
 
+#include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -63,6 +65,27 @@ public:
     // A field of the current record, trimmed; type gets the field's type code.
     // Returns false when the table has no such field.
     virtual bool field_text(const std::string& field, std::string& value, char& type) = 0;
+
+    // DQ-0134 (Workbench shared grids, phase 2). These have defaults, so a
+    // provider that does not know them still works; it answers more slowly
+    // (paging) or with less (state, current record).
+    //
+    // Rows skip+1 .. skip+max_rows of what page() would show (first, previous,
+    // next page). Skipped rows count after the filter and SET DELETED, like
+    // the rows shown.
+    virtual std::vector<dottalk::TupleRow> page_from(std::size_t skip, std::size_t max_rows) {
+        auto rows = page(skip + max_rows);
+        rows.erase(rows.begin(), rows.begin() + static_cast<std::ptrdiff_t>(std::min(skip, rows.size())));
+        return rows;
+    }
+    // What each record is right now, for a grid's State column: one call per
+    // page, so a socket carries it as one message.
+    enum class RowState { Current, Deleted, DeletePending, Buffered };
+    virtual std::vector<RowState> states(const std::vector<std::uint64_t>& records) {
+        return std::vector<RowState>(records.size(), RowState::Current);
+    }
+    // The table's current record (0 = none or not known).
+    virtual std::uint64_t current_record() { return 0; }
 };
 
 // One field of one record, read for editing. error or reason says why not.

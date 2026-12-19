@@ -98,6 +98,27 @@ void edit_wire(wxListCtrl* grid, Cursor& cursor, int slot, int rows,
                wxButton* commit, wxButton* rollback, wxButton* add, wxButton* del,
                Provider& data);
 
+// Per-grid view options (DQ-0134, Workbench shared grids phase 2). All off by
+// default, so a generated grid looks as it always did.
+// - record_column: a leading "Record" column with the record number.
+// - state_column: a leading "State" column: Current, Deleted, Delete pending
+//   (a staged delete) or Buffered (a staged edit), from Cursor::states().
+// - keep_current: after every fill, select the row of the table's current
+//   record (Cursor::current_record(), read before the page is read).
+struct Options {
+    bool record_column = false;
+    bool state_column = false;
+    bool keep_current = false;
+};
+// Set a grid's options; its columns are rebuilt and it is read again.
+void set_options(wxListCtrl* grid, const Options& options);
+
+// Paging (DQ-0134): read the grid again from row skip+1 (rows counted after
+// its filter and SET DELETED). The offset stays with the grid until the next
+// page_to or rebind (which starts at 0). Returns the rows shown.
+long page_to(wxListCtrl* grid, std::size_t skip);
+std::size_t skip_of(wxListCtrl* grid);
+
 // Run-time binding (plan gap G2). bind() hands the grid its cursor (the grid
 // owns it from then on), registers it for the status bar, and fills it.
 // rebind() points the same grid at another cursor: the old cursor is dropped,
@@ -105,7 +126,7 @@ void edit_wire(wxListCtrl* grid, Cursor& cursor, int slot, int rows,
 // the columns are cleared and DESCRIBE is read again for the new area. A grid
 // that was never bound is bound. Both return the grid's cursor.
 Cursor& bind(wxListCtrl* grid, std::unique_ptr<Cursor> cursor, std::size_t max_rows,
-             Provider& data);
+             Provider& data, const Options& options = {});
 Cursor& rebind(wxListCtrl* grid, std::unique_ptr<Cursor> cursor);
 
 // Forget one grid (it is being destroyed), or every grid. clear() drops the

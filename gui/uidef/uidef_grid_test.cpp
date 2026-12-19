@@ -36,7 +36,9 @@ void check(bool ok, const char* what) {
 int g_alive = 0;               // cursors not yet destroyed
 std::map<int, int> g_describes; // DESCRIBE calls per slot
 
-// One table per slot: slot 1 = CUSTOMER (ID, NAME), slot 2 = ITEM (SKU, DESC, PRICE).
+// One table per slot: slot 1 = CUSTOMER (ID, NAME), slot 2 = ITEM (SKU, DESC,
+// PRICE), 3 rows each; slot 3 = LOG (N), 10 rows, with states and a current
+// record (DQ-0134).
 struct FakeCursor : uidef::data::Cursor {
     int slot_;
     std::uint64_t at = 1;
@@ -50,9 +52,11 @@ struct FakeCursor : uidef::data::Cursor {
     std::vector<dottalk::TupleRow> page(std::size_t max_rows) override {
         const std::vector<std::string> f = slot_ == 1
             ? std::vector<std::string>{"ID", "NAME"}
-            : std::vector<std::string>{"SKU", "DESC", "PRICE"};
+            : slot_ == 2 ? std::vector<std::string>{"SKU", "DESC", "PRICE"}
+                         : std::vector<std::string>{"N"};
         std::vector<dottalk::TupleRow> out;
-        for (std::size_t r = 1; r <= 3 && r <= max_rows; ++r) {
+        const std::size_t n = slot_ == 3 ? 10 : 3;
+        for (std::size_t r = 1; r <= n && r <= max_rows; ++r) {
             dottalk::TupleRow t;
             for (const auto& n : f) {
                 dottalk::TupleColumn c;
@@ -72,6 +76,16 @@ struct FakeCursor : uidef::data::Cursor {
         return "slot " + std::to_string(slot_) + " rec " + std::to_string(at);
     }
     bool field_text(const std::string&, std::string& v, char& t) override { v = "1"; t = 'N'; return true; }
+    int states_calls = 0;
+    std::vector<RowState> states(const std::vector<std::uint64_t>& recs) override {
+        ++states_calls;
+        std::vector<RowState> out;
+        for (auto r : recs)
+            out.push_back(r == 6 ? RowState::Buffered : r == 7 ? RowState::DeletePending
+                        : r == 8 ? RowState::Deleted : RowState::Current);
+        return out;
+    }
+    std::uint64_t current_record() override { return slot_ == 3 ? 7 : 0; }
 };
 
 struct FakeProvider : uidef::data::Provider {
@@ -177,6 +191,39 @@ int main(int argc, char** argv) {
         grid->Show();
         check(uidef::grid::fill_if_pending(grid) && grid->GetItemCount() == 3,
               "it is read with the new cursor when it shows");
+
+        // DQ-0134: paging, Record/State columns, keep the current record.
+        grid->Show();
+        uidef::grid::Options opts;
+        opts.record_column = true;
+        opts.state_column = true;
+        opts.keep_current = true;
+        auto* log_grid = new wxListCtrl(frame, wxID_ANY, wxDefaultPosition, wxSize(400, 200),
+                                        wxLC_REPORT | wxLC_SINGLE_SEL);
+        auto& lg = uidef::grid::bind(log_grid, data.cursor("", 3, ""), 4, data, opts);
+        auto* fc = dynamic_cast<FakeCursor*>(&lg);
+        check(log_grid->GetColumnCount() == 3 && heading(log_grid, 0) == "Record" &&
+              heading(log_grid, 1) == "State" && heading(log_grid, 2) == "N",
+              "Record and State lead, then the table's columns");
+        check(log_grid->GetItemCount() == 4 && log_grid->GetItemText(0, 0) == "1" &&
+              log_grid->GetItemText(3, 2) == "N4", "first page: records 1..4");
+        check(fc && fc->states_calls == 1, "one states() call per page");
+        check(uidef::grid::page_to(log_grid, 4) == 4 && log_grid->GetItemText(0, 0) == "5" &&
+              uidef::grid::skip_of(log_grid) == 4, "page_to(4): records 5..8");
+        check(log_grid->GetItemText(1, 1) == "Buffered" && log_grid->GetItemText(2, 1) == "Delete pending" &&
+              log_grid->GetItemText(3, 1) == "Deleted" && log_grid->GetItemText(0, 1) == "Current",
+              "State column: Current, Buffered, Delete pending, Deleted");
+        check(log_grid->GetNextItem(-1, wxLIST_NEXT_ALL, wxLIST_STATE_SELECTED) == 2,
+              "keep_current selects record 7 on its page");
+        check(uidef::grid::page_to(log_grid, 8) == 2 && log_grid->GetItemText(1, 0) == "10",
+              "last page: records 9..10");
+        uidef::grid::Options plain;
+        uidef::grid::set_options(log_grid, plain);
+        check(log_grid->GetColumnCount() == 1 && heading(log_grid, 0) == "N" &&
+              log_grid->GetItemText(0, 0) == "N9", "set_options off: table columns only, same page");
+        uidef::grid::rebind(log_grid, data.cursor("", 3, ""));
+        check(uidef::grid::skip_of(log_grid) == 0 && log_grid->GetItemText(0, 0) == "N1",
+              "rebind starts on the first page");
 
         uidef::grid::clear();
         check(g_alive == 0, "clear() drops the bound cursors");

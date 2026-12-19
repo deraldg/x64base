@@ -24,6 +24,7 @@
 #include <cstdlib>
 #include <cctype>
 #include <iostream>
+#include <memory>
 #include <set>
 #include <sstream>
 
@@ -45,6 +46,7 @@
 #include "sqlsel_statement.hpp"
 #include "uidef_sql_literal.hpp"
 #include <map>
+#include <memory>
 void cmd_SHUTDOWN_from(xbase::DbArea&, std::istringstream&, const std::filesystem::path&);
 #endif
 
@@ -101,6 +103,12 @@ public:
     // until Commit writes the flag (DQ-0057, found when a committed delete
     // stayed on screen in-process).
     std::vector<dottalk::TupleRow> page(std::size_t max_rows) override {
+        return page_from(0, max_rows);
+    }
+
+    // DQ-0134: the same read, skipping the first `skip` rows it would keep
+    // (after the filter and SET DELETED), for paging.
+    std::vector<dottalk::TupleRow> page_from(std::size_t skip, std::size_t max_rows) override {
         focus();
         stream_.top();
         // DbTupleStream::next_page(n) STEPS n records and keeps the ones the
@@ -119,8 +127,9 @@ public:
                 if (f.area_slot == slot_) return &f;
             return nullptr;
         };
+        std::size_t skipped = 0;
         while (out.size() < max_rows) {
-            const std::size_t want = max_rows - out.size();
+            const std::size_t want = max_rows - out.size() + (skip - skipped);
             const auto before = stream_.current_pos();
             auto part = stream_.next_page(want);
             bool again = false;                 // a record already read: the end
@@ -128,11 +137,52 @@ public:
                 const auto* f = own(row);
                 const std::uint64_t rn = f ? static_cast<std::uint64_t>(f->recno) : 0;
                 if (rn && !seen.insert(rn).second) { again = true; break; }
-                if (!(hide_deleted && f && f->deleted)) out.push_back(std::move(row));
+                if (hide_deleted && f && f->deleted) continue;
+                if (skipped < skip) { ++skipped; continue; }
+                if (out.size() < max_rows) out.push_back(std::move(row));
             }
             if (again || stream_.current_pos() == before) break;
         }
         return out;
+    }
+
+    // DQ-0134: Deleted from the record's flag; Buffered or Delete pending
+    // from the TABLE buffer's overlay (what COMMIT would write).
+    std::vector<RowState> states(const std::vector<std::uint64_t>& records) override {
+        std::vector<RowState> out(records.size(), RowState::Current);
+        xbase::XBaseEngine* eng = shell_engine();
+        if (!eng || slot_ < 0) return out;
+        xbase::DbArea* a = eng->areaPtr(slot_);
+        if (!a || !a->isOpen()) return out;
+        const std::uint64_t keep = static_cast<std::uint64_t>(a->recno());
+#ifdef UIDEF_HOST_IN_TREE
+        // The TABLE buffer is the root build's (the standalone sample has none).
+        std::unique_ptr<dottalk::table::Table> tb;
+        if (dottalk::table::is_enabled(slot_)) tb = std::make_unique<dottalk::table::Table>(*eng, slot_);
+#endif
+        for (std::size_t i = 0; i < records.size(); ++i) {
+            const std::uint64_t rn = records[i];
+            if (!rn) continue;
+#ifdef UIDEF_HOST_IN_TREE
+            if (tb) {
+                const auto ov = tb->overlay_for(rn);
+                if (ov.has && (ov.flags & dottalk::table::CHANGE_DELETE)) { out[i] = RowState::DeletePending; continue; }
+                if (ov.has) { out[i] = RowState::Buffered; continue; }
+            }
+#endif
+            if (a->gotoRec64(rn) && a->isDeleted()) out[i] = RowState::Deleted;
+        }
+        if (keep) (void)a->gotoRec64(keep);
+        return out;
+    }
+
+    std::uint64_t current_record() override {
+        xbase::XBaseEngine* eng = shell_engine();
+        if (!eng || slot_ < 0) return 0;
+        const xbase::DbArea* a = eng->areaPtr(slot_);
+        if (!a || !a->isOpen()) return 0;
+        const auto rn = a->recno();
+        return rn > 0 ? static_cast<std::uint64_t>(rn) : 0;
     }
 
     std::string status(std::uint64_t recno) override {
