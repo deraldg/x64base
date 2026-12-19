@@ -16030,9 +16030,23 @@
        "lmdb": true
       }
      ],
-     "relations": [],
+     "relations": [
+      {
+       "parent": "Artist",
+       "child": "Album",
+       "on": [
+        {
+         "child": "ArtistId",
+         "parent": "ArtistId"
+        }
+       ]
+      }
+     ],
      "detail_source": "engine",
-     "flavor": "x64"
+     "flavor": "x64",
+     "primary_key": [
+      "AlbumId"
+     ]
     },
     {
      "name": "Artist",
@@ -16063,7 +16077,10 @@
      ],
      "relations": [],
      "detail_source": "engine",
-     "flavor": "x64"
+     "flavor": "x64",
+     "primary_key": [
+      "ArtistId"
+     ]
     },
     {
      "name": "Customer",
@@ -16166,9 +16183,23 @@
        "lmdb": true
       }
      ],
-     "relations": [],
+     "relations": [
+      {
+       "parent": "Employee",
+       "child": "Customer",
+       "on": [
+        {
+         "child": "SupportRepId",
+         "parent": "EmployeeId"
+        }
+       ]
+      }
+     ],
      "detail_source": "engine",
-     "flavor": "x64"
+     "flavor": "x64",
+     "primary_key": [
+      "CustomerId"
+     ]
     },
     {
      "name": "Employee",
@@ -16283,9 +16314,23 @@
        "lmdb": true
       }
      ],
-     "relations": [],
+     "relations": [
+      {
+       "parent": "Employee",
+       "child": "Employee",
+       "on": [
+        {
+         "child": "ReportsTo",
+         "parent": "EmployeeId"
+        }
+       ]
+      }
+     ],
      "detail_source": "engine",
-     "flavor": "x64"
+     "flavor": "x64",
+     "primary_key": [
+      "EmployeeId"
+     ]
     },
     {
      "name": "Genre",
@@ -16316,7 +16361,10 @@
      ],
      "relations": [],
      "detail_source": "engine",
-     "flavor": "x64"
+     "flavor": "x64",
+     "primary_key": [
+      "GenreId"
+     ]
     },
     {
      "name": "Invoice",
@@ -16395,9 +16443,23 @@
        "lmdb": true
       }
      ],
-     "relations": [],
+     "relations": [
+      {
+       "parent": "Customer",
+       "child": "Invoice",
+       "on": [
+        {
+         "child": "CustomerId",
+         "parent": "CustomerId"
+        }
+       ]
+      }
+     ],
      "detail_source": "engine",
-     "flavor": "x64"
+     "flavor": "x64",
+     "primary_key": [
+      "InvoiceId"
+     ]
     },
     {
      "name": "InvoiceLine",
@@ -16460,9 +16522,33 @@
        "lmdb": true
       }
      ],
-     "relations": [],
+     "relations": [
+      {
+       "parent": "Track",
+       "child": "InvoiceLine",
+       "on": [
+        {
+         "child": "TrackId",
+         "parent": "TrackId"
+        }
+       ]
+      },
+      {
+       "parent": "Invoice",
+       "child": "InvoiceLine",
+       "on": [
+        {
+         "child": "InvoiceId",
+         "parent": "InvoiceId"
+        }
+       ]
+      }
+     ],
      "detail_source": "engine",
-     "flavor": "x64"
+     "flavor": "x64",
+     "primary_key": [
+      "InvoiceLineId"
+     ]
     },
     {
      "name": "MediaType",
@@ -16493,7 +16579,10 @@
      ],
      "relations": [],
      "detail_source": "engine",
-     "flavor": "x64"
+     "flavor": "x64",
+     "primary_key": [
+      "MediaTypeId"
+     ]
     },
     {
      "name": "Playlist",
@@ -16524,7 +16613,10 @@
      ],
      "relations": [],
      "detail_source": "engine",
-     "flavor": "x64"
+     "flavor": "x64",
+     "primary_key": [
+      "PlaylistId"
+     ]
     },
     {
      "name": "PlaylistTrack",
@@ -16561,7 +16653,28 @@
        "lmdb": true
       }
      ],
-     "relations": [],
+     "relations": [
+      {
+       "parent": "Track",
+       "child": "PlaylistTrack",
+       "on": [
+        {
+         "child": "TrackId",
+         "parent": "TrackId"
+        }
+       ]
+      },
+      {
+       "parent": "Playlist",
+       "child": "PlaylistTrack",
+       "on": [
+        {
+         "child": "PlaylistId",
+         "parent": "PlaylistId"
+        }
+       ]
+      }
+     ],
      "detail_source": "engine",
      "flavor": "x64"
     },
@@ -16658,9 +16771,43 @@
        "lmdb": true
       }
      ],
-     "relations": [],
+     "relations": [
+      {
+       "parent": "MediaType",
+       "child": "Track",
+       "on": [
+        {
+         "child": "MediaTypeId",
+         "parent": "MediaTypeId"
+        }
+       ]
+      },
+      {
+       "parent": "Genre",
+       "child": "Track",
+       "on": [
+        {
+         "child": "GenreId",
+         "parent": "GenreId"
+        }
+       ]
+      },
+      {
+       "parent": "Album",
+       "child": "Track",
+       "on": [
+        {
+         "child": "AlbumId",
+         "parent": "AlbumId"
+        }
+       ]
+      }
+     ],
      "detail_source": "engine",
-     "flavor": "x64"
+     "flavor": "x64",
+     "primary_key": [
+      "TrackId"
+     ]
     }
    ]
   },
@@ -38992,7 +39139,7 @@
    "links": [],
    "measured": {
     "tables": 10,
-    "rows": 2532,
+    "rows": 2541,
     "rows_note": "DBF header counts of the tables found on the measuring machine"
    },
    "measured_from": {
@@ -39513,7 +39660,7 @@
     },
     {
      "name": "SYSCONLOG",
-     "rows": 1425,
+     "rows": 1434,
      "fields": [
       [
        "ID",
