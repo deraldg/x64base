@@ -445,6 +445,14 @@ bool CdxNativeBackend::open(const std::string& path)
 
     // D2 A: an edit since the last build may have happened before this open.
     stale_ = stale_mark_present_(cdx_path_);
+    // A tag with no RUN8 key payload carries no keys at all: for example a
+    // container written under the LMDB backend (keys live in the LMDB env,
+    // which a MINIDB image does not carry) and restored to the RAM disk.
+    // Answering SEEK from it would report "Not found" for rows that exist, so
+    // it is stale until rebuilt and callers fall to the table scan.
+    for (const auto& t : doc_.tags()) {
+        if (t.meta().embedded_fmt == InxPayload::Format::Unknown) { stale_ = true; break; }
+    }
     return true;
 }
 
