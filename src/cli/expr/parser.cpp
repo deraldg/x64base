@@ -140,6 +140,16 @@ std::unique_ptr<Expr> Parser::nud(Token t) {
           if (i != 4 && i != 7 && !std::isdigit(static_cast<unsigned char>(v[i]))) ok = false;
         }
         if (!ok) throw ParseError{"DATE literal must be 'YYYY-MM-DD'"};
+        // A real calendar date (2026-12-18 PT): DATE '2024-13-01' used to pass
+        // the shape check and match no row, silently; SQL refuses it.
+        {
+          const int y = std::stoi(v.substr(0, 4)), m = std::stoi(v.substr(5, 2)), d = std::stoi(v.substr(8, 2));
+          static const int dm[] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+          const bool leap = (y % 4 == 0 && y % 100 != 0) || y % 400 == 0;
+          const int last = (m >= 1 && m <= 12) ? ((m == 2 && leap) ? 29 : dm[m - 1]) : 0;
+          if (y < 1 || d < 1 || d > last)
+            throw ParseError{"DATE literal '" + v + "' is not a calendar date"};
+        }
         return std::make_unique<LitDate>(v.substr(0, 4) + v.substr(5, 2) + v.substr(8, 2));
       }
       // SQL TIMESTAMP 'YYYY-MM-DD hh:mm:ss[.fff][zone]' literal (OI-085). Same
