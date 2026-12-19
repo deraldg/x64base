@@ -278,3 +278,21 @@ plus BULKNUM, SQLSEL_BUFFER_VIS and TUPTALK gives the same PASS/FAIL lines
 as before the change (TUPTALK TT-T6 fails identically on development in the
 cloud: an extra "Recno: 2" line); curated 24/39 unchanged; ctest 72/73
 (dottalkpp_demo_erp_tour, pre-existing). Not yet run: MSVC on Grimwood.
+
+## 2026-12-19 PT: key-less RAM CDX counts as stale (DQ-0153)
+
+Found by the Workbench save test (uidef_save_test), red since D2 A (PR 408).
+A CDX built under the LMDB backend keeps its keys in the LMDB env; the `.cdx`
+holds only the tag directory. A MINIDB image carries the `.cdx` and not the
+env, so after a restore to the RAM disk the native CDX-V64 backend opened a
+tag with no RUN8 payload as fresh. Since D2 A, SEEK answers from any fresh
+RAM CDX, so it said "Not found" for a row that exists. Before D2 A, SEEK
+never used a RAM CDX and scanned, which hid the gap.
+
+Fix: CdxNativeBackend::open marks the backend stale when any tag has no
+RUN8 payload, so SEEK and INDEXSEEK fall to the table scan (D2 A behaviour
+for a stale RAM CDX). INDEX_CONTRACT, IDXSTALE, INDEX_RIDE_ANY and the
+curated suite give the same verdicts as before the fix (Linux). Follow-up
+DQ-0154: make the image carry keys so a restored order answers without a
+scan.
+
