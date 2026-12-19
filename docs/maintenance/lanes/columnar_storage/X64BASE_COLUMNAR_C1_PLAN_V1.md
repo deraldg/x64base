@@ -1,6 +1,6 @@
 # Columnar C1: column sidecar plan (V1)
 
-Status: C1a in review (DQ-0124). C1b and C1c not started.
+Status: C1a in review (DQ-0125). C1b and C1c not started.
 Date: 2026-12-18 PT. Lane: columnar_storage (AIF-209).
 Full plan with prior art and options: Claude Doc "Columnar C1: column sidecar
 plan" (https://claude.ai/artifact/6UT19xLgbWPzyKhCpSmSUo). This file is the
@@ -22,7 +22,7 @@ table is always the truth (CS-c); deleting a `.xcol` loses nothing.
   the table on open (reads the whole table every open).
 - CS-h (C3 delta write hook) is not decided; it comes with the C3 plan.
 
-## C1a: the write generation (DQ-0124)
+## C1a: the write generation (DQ-0125)
 
 `LargeHeaderExtension::write_generation` (include/xbase_64.hpp, byte 40 of the
 extension, file byte 72) takes the old `reserved[0]` slot, which every
