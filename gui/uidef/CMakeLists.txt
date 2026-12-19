@@ -274,6 +274,17 @@ if(UIDEF_BUILD_WORKBENCH)
   target_link_libraries(uidef_store_image_test PRIVATE uidef_session dottalk_cli_runtime)
   add_executable(uidef_describe_test workbench_describe_test.cpp)   # AIF-201 DESCRIBE in the grid
   target_link_libraries(uidef_describe_test PRIVATE uidef_session dottalk_cli_runtime)
+  # Shared-grids plan phase 1 (owner go 2026-12-19): the Cascade app's data seam
+  # (uidef_data.hpp) answered over the Workbench's session worker. It reuses the
+  # in-process provider (uidef_data_local.cpp) unchanged, built here without
+  # UIDEF_WITH_SERVER; uidef_data_session.cpp supplies the empty host release
+  # wx_host.cpp would. Never link this library into an exe that links wx_host.cpp.
+  add_library(uidef_data_session STATIC uidef_data_session.cpp uidef_data_local.cpp)
+  target_compile_definitions(uidef_data_session PRIVATE UIDEF_HOST_IN_TREE=1)
+  target_include_directories(uidef_data_session PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
+  target_link_libraries(uidef_data_session PUBLIC uidef_session dottalk_cli_runtime)
+  add_executable(uidef_provider_test workbench_provider_test.cpp)
+  target_link_libraries(uidef_provider_test PRIVATE uidef_data_session uidef_session dottalk_cli_runtime)
   # The Cascade ERP sample app with editing (owner go, 2026-12-16): the same
   # CASCADEAPP document, generated with --edit, linked to the Workbench's
   # staged-edit code and the CLI runtime. The standalone uidef_wx_demo build of
@@ -385,5 +396,6 @@ if(UIDEF_BUILD_WORKBENCH)
   add_test(NAME uidef_grid_test COMMAND uidef_grid_test)
   set_tests_properties(uidef_grid_test PROPERTIES SKIP_RETURN_CODE 77)
   add_test(NAME uidef_data_local_test COMMAND uidef_data_local_test)
+  add_test(NAME uidef_provider_test COMMAND uidef_provider_test)
   add_test(NAME uidef_workbench_m1_design COMMAND ${Python3_EXECUTABLE} -B "${CMAKE_CURRENT_SOURCE_DIR}/workbench_m1_test.py")
 endif()

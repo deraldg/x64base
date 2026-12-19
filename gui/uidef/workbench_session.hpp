@@ -12,6 +12,7 @@
 #include "workbench_table.hpp"
 #include "cli/cmd_workdesk.hpp"
 #include "cli/workspace_definition.hpp"
+#include <functional>
 #include <future>
 #include <memory>
 #include <optional>
@@ -114,6 +115,12 @@ public:
     std::future<MemoTarget> inspect_memo_target(FieldEdit edit);
     std::future<ImageTree> inspect_field_image(int slot, std::uint64_t handle, std::uint64_t record,
                                              int field1, std::string field_name, std::stop_token stop = {});
+    // Run fn on the worker that owns the engine, in queue order with every other
+    // request (shared-grids plan phase 1: the uidef::data seam over this session,
+    // uidef_data_session.hpp). fn may call shell_engine(); it must not keep an
+    // engine, area or widget pointer after it returns. An exception from fn
+    // reaches the caller through the future.
+    std::future<void> on_engine(std::function<void()> fn);
     void shutdown();
 private:
     struct Impl;

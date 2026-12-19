@@ -845,6 +845,9 @@ std::future<FieldValue> WorkbenchSession::inspect_field(int slot, std::uint64_t 
         return read_field_value(*engine, slot, handle, record, field1, field_name);
     });
 }
+std::future<void> WorkbenchSession::on_engine(std::function<void()> fn) {
+    return impl_->enqueue<void>([fn = std::move(fn)] { fn(); });
+}
 std::future<MemoTarget> WorkbenchSession::inspect_memo_target(FieldEdit edit) {
     return impl_->enqueue<MemoTarget>([edit = std::move(edit)] {
         if (!engine) { MemoTarget target; target.error = "Engine unavailable"; return target; }
