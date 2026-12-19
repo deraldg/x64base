@@ -88,6 +88,11 @@ compile_bool_predicate(xbase::DbArea& A, const std::string& exprText,
 // (so the caller must use readCurrentRaw()). False for the fallback/full path.
 bool compiled_predicate_uses_raw(const CompiledPredicate& cp);
 
+// Columnar lane C0b (2026-12-18 PT): the compiled program of a predicate bound
+// to the selective-decode (raw) view, or nullptr (fallback, full-decode view,
+// or nothing compiled). Read-only; cli::expr::bind_predicate uses it.
+const Expr* compiled_predicate_raw_program(const CompiledPredicate& cp);
+
 bool eval_bool_compiled(CompiledPredicate& cp,
                         xbase::DbArea& A,
                         bool& out,

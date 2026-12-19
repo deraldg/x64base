@@ -1,0 +1,275 @@
+// @dottalk.file v1
+// subsystem: cli
+// layer: helper
+// owns: bound FOR/WHERE predicate fast path (columnar lane C0b)
+// project: project.x64base.runtime
+// lane: columnar_storage
+// owner: member.derald
+// status: supported
+//
+// See include/cli/expr/bound_predicate.hpp for the contract. Every decided
+// answer here must equal what compare_exprs() / BoolBin::eval / Not::eval in
+// eval.cpp return for the same row on the raw record view
+// (glue::make_record_view_raw). When in doubt a leaf answers Defer, which runs
+// that very evaluator for the row.
+
+#include "cli/expr/bound_predicate.hpp"
+
+#include "cli/expr/ast.hpp"
+#include "cli/expr/eval.hpp"
+#include "cli/expr/value_eval.hpp"
+#include "predicate_eval.hpp"
+#include "xbase.hpp"
+#include "xbase_field_getters.hpp"
+
+#include <cctype>
+#include <cstdlib>
+#include <string>
+#include <string_view>
+#include <typeinfo>
+#include <vector>
+
+namespace dottalk::expr {
+
+namespace {
+
+enum class NodeKind : std::uint8_t { Opaque, And, Or, Not, NumLeaf, TextLeaf };
+
+struct Node {
+    NodeKind kind = NodeKind::Opaque;
+    int lhs = -1, rhs = -1;        // child node indexes (And/Or: both; Not: lhs)
+    int field1 = 0;                // 1-based field index (leaves)
+    CmpOp op = CmpOp::EQ;          // normalised: field <op> literal
+    double num = 0.0;              // NumLeaf literal
+    std::string text_exact;        // TextLeaf literal, trimmed
+    std::string text_fold;         // TextLeaf literal, trimmed + upper
+};
+
+// Names the raw view answers itself before any field lookup (glue_xbase.cpp,
+// make_record_view_raw): a field so named is never read, so never bind it.
+bool is_view_special(const std::string& up) {
+    return up == "DELETED" || up == "EOF" || up == "BOF" || up == "FOUND" ||
+           up == "RECNO" || up == "RECCOUNT";
+}
+
+std::string upper_copy(std::string s) {
+    for (char& c : s) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+    return s;
+}
+
+// Same trimming as text_compare.cpp's trim_both_copy (std::isspace both ends).
+std::string_view trim_view(std::string_view s) {
+    std::size_t b = 0, e = s.size();
+    while (b < e && std::isspace(static_cast<unsigned char>(s[b]))) ++b;
+    while (e > b && std::isspace(static_cast<unsigned char>(s[e - 1]))) --e;
+    return s.substr(b, e - b);
+}
+
+CmpOp mirror(CmpOp op) {
+    switch (op) {
+        case CmpOp::LT: return CmpOp::GT;
+        case CmpOp::LE: return CmpOp::GE;
+        case CmpOp::GT: return CmpOp::LT;
+        case CmpOp::GE: return CmpOp::LE;
+        default:        return op;
+    }
+}
+
+template <class T>
+bool apply(CmpOp op, const T& a, const T& b) {
+    switch (op) {
+        case CmpOp::EQ: return a == b;
+        case CmpOp::NE: return a != b;
+        case CmpOp::LT: return a <  b;
+        case CmpOp::LE: return a <= b;
+        case CmpOp::GT: return a >  b;
+        case CmpOp::GE: return a >= b;
+    }
+    return false;
+}
+
+} // namespace
+
+struct BoundPredicate {
+    std::vector<Node> nodes;
+    int root = -1;
+    int leaves = 0;
+    bool case_on = false;
+};
+
+namespace {
+
+struct Binder {
+    const xbase::DbArea& area;
+    BoundPredicate& bp;
+
+    int push(Node n) {
+        bp.nodes.push_back(std::move(n));
+        return static_cast<int>(bp.nodes.size()) - 1;
+    }
+
+    int opaque() { return push(Node{}); }
+
+    // 1-based index and upper-case type of a plain field reference, or 0.
+    int field_of(const Expr* e, char& type) const {
+        if (!e || typeid(*e) != typeid(FieldRef)) return 0;
+        const std::string& name = static_cast<const FieldRef*>(e)->name;
+        if (name.empty() || is_view_special(upper_copy(name))) return 0;
+        for (char c : name) {
+            if (!(std::isalnum(static_cast<unsigned char>(c)) || c == '_')) return 0;
+        }
+        const int idx0 = xfg::resolve_field_index_std(area, name);
+        if (idx0 < 0) return 0;
+        const auto& f = area.fields()[static_cast<std::size_t>(idx0)];
+        type = static_cast<char>(std::toupper(static_cast<unsigned char>(f.type)));
+        return idx0 + 1;
+    }
+
+    int leaf(const Cmp* c) {
+        const Expr* L = c->lhs.get();
+        const Expr* R = c->rhs.get();
+        char lt = 0, rt = 0;
+        const int lf = field_of(L, lt);
+        const int rf = field_of(R, rt);
+        int field1 = 0; char type = 0; const Expr* lit = nullptr; CmpOp op = c->op;
+        if (lf && !rf)      { field1 = lf; type = lt; lit = R; }
+        else if (rf && !lf) { field1 = rf; type = rt; lit = L; op = mirror(op); }
+        else return opaque();
+        if (!lit) return opaque();
+
+        Node n;
+        n.field1 = field1;
+        n.op = op;
+        if ((type == 'N' || type == 'F') && typeid(*lit) == typeid(LitNumber)) {
+            n.kind = NodeKind::NumLeaf;
+            n.num = static_cast<const LitNumber*>(lit)->v;
+        } else if (type == 'C' && typeid(*lit) == typeid(LitString)) {
+            const std::string& v = static_cast<const LitString*>(lit)->v;
+            // A literal that reads as a number would let compare_exprs compare
+            // a numeric-looking C value as a number: leave that to it.
+            if (to_number(v).has_value()) return opaque();
+            n.kind = NodeKind::TextLeaf;
+            n.text_exact = std::string(trim_view(v));
+            n.text_fold = upper_copy(n.text_exact);
+        } else {
+            return opaque();
+        }
+        ++bp.leaves;
+        return push(std::move(n));
+    }
+
+    int bind(const Expr* e) {
+        if (!e) return opaque();
+        if (typeid(*e) == typeid(Cmp)) return leaf(static_cast<const Cmp*>(e));
+        if (typeid(*e) == typeid(BoolBin)) {
+            const auto* b = static_cast<const BoolBin*>(e);
+            const int l = bind(b->lhs.get());
+            const int r = bind(b->rhs.get());
+            Node n;
+            n.kind = (b->op == BoolOp::AND) ? NodeKind::And : NodeKind::Or;
+            n.lhs = l; n.rhs = r;
+            return push(std::move(n));
+        }
+        if (typeid(*e) == typeid(Not)) {
+            const int i = bind(static_cast<const Not*>(e)->inner.get());
+            Node n;
+            n.kind = NodeKind::Not;
+            n.lhs = i;
+            return push(std::move(n));
+        }
+        return opaque();
+    }
+};
+
+BoundVerdict eval_node(const BoundPredicate& bp, int i, const xbase::DbArea& area) {
+    const Node& n = bp.nodes[static_cast<std::size_t>(i)];
+    switch (n.kind) {
+        case NodeKind::Opaque:
+            return BoundVerdict::Defer;
+
+        case NodeKind::And: {
+            const BoundVerdict l = eval_node(bp, n.lhs, area);
+            if (l != BoundVerdict::True) return l;          // False settles; Defer defers
+            return eval_node(bp, n.rhs, area);
+        }
+        case NodeKind::Or: {
+            const BoundVerdict l = eval_node(bp, n.lhs, area);
+            if (l != BoundVerdict::False) return l;         // True settles; Defer defers
+            return eval_node(bp, n.rhs, area);
+        }
+        case NodeKind::Not: {
+            const BoundVerdict v = eval_node(bp, n.lhs, area);
+            if (v == BoundVerdict::Defer) return v;
+            return v == BoundVerdict::True ? BoundVerdict::False : BoundVerdict::True;
+        }
+
+        case NodeKind::NumLeaf: {
+            // The raw view's get_field_num fast path; anything it cannot parse
+            // (blank, junk) takes compare_exprs' other branches -> Defer.
+            double v = 0.0;
+            if (!area.fieldNumFromBuffer(n.field1, v)) return BoundVerdict::Defer;
+            return apply(n.op, v, n.num) ? BoundVerdict::True : BoundVerdict::False;
+        }
+
+        case NodeKind::TextLeaf: {
+            std::string raw;
+            try { raw = area.decodeFieldFromBuffer(n.field1); }
+            catch (...) { return BoundVerdict::Defer; }   // the view reads "" then
+            const std::string_view a = trim_view(raw);
+            const std::string_view b = n.text_exact;
+            if (n.op == CmpOp::EQ || n.op == CmpOp::NE) {
+                // compare_text_values + text_match_is_true.
+                bool match = (a == b);
+                if (!match && !bp.case_on && a.size() == b.size()) {
+                    match = true;
+                    for (std::size_t k = 0; k < a.size(); ++k) {
+                        if (std::toupper(static_cast<unsigned char>(a[k])) !=
+                            static_cast<unsigned char>(n.text_fold[k])) { match = false; break; }
+                    }
+                }
+                const bool r = (n.op == CmpOp::EQ) ? match : !match;
+                return r ? BoundVerdict::True : BoundVerdict::False;
+            }
+            if (bp.case_on) {
+                return apply(n.op, a, b) ? BoundVerdict::True : BoundVerdict::False;
+            }
+            const std::string af = upper_copy(std::string(a));
+            return apply(n.op, std::string_view(af), std::string_view(n.text_fold))
+                       ? BoundVerdict::True : BoundVerdict::False;
+        }
+    }
+    return BoundVerdict::Defer;
+}
+
+bool bound_eval_disabled() {
+    const char* v = std::getenv("DOTTALK_BOUND_EVAL");
+    return v && v[0] == '0' && v[1] == '\0';
+}
+
+} // namespace
+
+std::shared_ptr<BoundPredicate> bind_predicate(const CompiledPredicate& cp,
+                                               const xbase::DbArea& area) {
+    if (bound_eval_disabled()) return nullptr;
+    const Expr* prog = compiled_predicate_raw_program(cp);
+    if (!prog) return nullptr;
+    // Only a boolean program reaches prog->eval() in eval_compiled_program;
+    // number/string/arithmetic tops take other branches there.
+    const std::type_info& t = typeid(*prog);
+    if (t != typeid(Cmp) && t != typeid(BoolBin) && t != typeid(Not)) return nullptr;
+
+    auto bp = std::make_shared<BoundPredicate>();
+    bp->case_on = predx::get_case_sensitive();
+    Binder b{area, *bp};
+    bp->root = b.bind(prog);
+    if (bp->leaves == 0) return nullptr;
+    return bp;
+}
+
+BoundVerdict eval_bound(const BoundPredicate& bp, const xbase::DbArea& area) {
+    return eval_node(bp, bp.root, area);
+}
+
+int bound_leaf_count(const BoundPredicate& bp) { return bp.leaves; }
+
+} // namespace dottalk::expr

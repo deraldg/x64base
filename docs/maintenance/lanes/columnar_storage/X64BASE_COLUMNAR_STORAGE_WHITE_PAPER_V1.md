@@ -225,3 +225,39 @@ once. Index order, scopes other than ALL and SET FILTER keep the per-row walk.
 Windows numbers come from the Grimwood check (DQ-0098 measured 17 to 20 s there).
 Same transcript from the old build, the new build and the new build under
 `DOTTALK_BULK=0` (spec SCAN_BLOCK_READ plus a wider differential script).
+
+## C0b result (2026-12-18 PT): bound predicate leaves
+
+Profile after C0a (Linux, 1M rows): reading the table was a few hundredths of
+a second; the rest was the compiled evaluator's per-row overhead -- a
+field-name lookup per reference (upper-case copy + hash), dynamic_casts to
+find each node's kind, and std::function calls into the record view. The
+decode itself was small.
+
+C0b (`src/cli/expr/bound_predicate.cpp`, called from the scan selector) walks
+the compiled program once and binds simple leaves: an N/F field against a
+number, a C field against a text literal that is not a number, either side,
+under AND, OR and NOT. Each row gets True, False or Defer. Defer runs the
+evaluator for that row, unchanged, so a row the bound form cannot decide for
+certain (a blank or NULL number, a function call, a field against a field)
+gets exactly today's answer. AND/OR settle a row only where `BoolBin::eval`
+would not have evaluated the right side.
+
+| Linux cloud, 1M rows, warm cache, incl. start-up | before | C0b |
+| --- | --- | --- |
+| `COUNT FOR C > 50` | 0.52 s | 0.19 s |
+| `COUNT FOR C > 50 .AND. G = 'G0001'` | 0.72 s | 0.20 s |
+| `COUNT FOR A > 10 .AND. C > 50 .AND. B > 'K0005'` | 1.09 s | 0.27 s |
+| `COUNT FOR B = 'k000007919'` | 0.70 s | 0.16 s |
+
+Proof: about 2,900 generated predicates (three seeds) over an x64 and a VFP
+table with NULLs, blanks, padding, mixed case and deleted rows, under SET CASE
+and SET DELETED both ways, gave identical transcripts with and without
+`DOTTALK_BOUND_EVAL=0`; about 70% of row verdicts were decided by the bound
+form. Spec SCAN_BOUND_EVAL guards twelve count blocks.
+
+What is left (C0c candidates, measure first): `strtod` per numeric leaf per
+row (about a quarter of the remaining time), a string copy per text leaf, and
+D (date) leaves, which TPC-H uses heavily and C0b leaves to the evaluator.
+True column-at-a-time batches need field bytes straight from the block
+buffer; that is the C1 sidecar's job, not a reason to touch the core now.

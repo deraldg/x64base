@@ -896,6 +896,10 @@ compile_bool_predicate(xbase::DbArea& A, const std::string& exprText, bool allow
     return cp;  // if compile failed, fallback stays true
 }
 
+const Expr* compiled_predicate_raw_program(const CompiledPredicate& cp) {
+    return (cp.raw && !cp.fallback) ? cp.prog.get() : nullptr;
+}
+
 std::optional<std::string> compiled_predicate_unknown_name(const CompiledPredicate& cp) {
     return cp.unknown_name;
 }
