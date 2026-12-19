@@ -2592,6 +2592,7 @@ private:
             list_->Append(wstr(std::string(depth * 3, ' ') + label));
         }
         list_->Thaw();
+        uidef_text::fit_list(list_);   // a long name widens the catalog column
         if (match == wxNOT_FOUND && !visible_.empty()) match = 0;
         list_->SetSelection(match);
         selection();

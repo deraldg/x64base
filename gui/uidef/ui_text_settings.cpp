@@ -2,6 +2,7 @@
 #include "ui_text_settings.hpp"
 
 #include <wx/frame.h>
+#include <wx/listbox.h>
 #include <wx/listctrl.h>
 #include <wx/menu.h>
 #include <wx/settings.h>
@@ -143,6 +144,14 @@ void apply_one(wxWindow* w, const Settings& s, int sys) {
     const int was = w->GetFont().GetPointSize();
     w->SetFont(f);
     w->InvalidateBestSize();   // buttons and labels re-measure for the new letters
+    if (auto* lb = dynamic_cast<wxListBox*>(w)) fit_list(lb);
+    // A grid keeps room for its header and a few rows in the new letters, so
+    // a page that runs out of room scrolls instead of squeezing a grid to its
+    // header (measured: the Cascade lower panel vanished at 24 pt).
+    if (dynamic_cast<wxListCtrl*>(w)) {
+        const int rows = 5 * (w->GetCharHeight() + 8);
+        w->SetMinSize(wxSize(bb.min.x, std::max(bb.min.y, rows)));
+    }
     // The status bar keeps the toolkit's height unless told: give it room
     // for one line of the new letters (measured: cut off at 20 pt).
     if (auto* bar = dynamic_cast<wxStatusBar*>(w))
@@ -207,6 +216,20 @@ void change(wxFrame* frame, int step) {
 }
 
 }  // namespace
+
+void fit_list(wxListBox* list) {
+    if (!list) return;
+    const Base bb = base_of(list);
+    int widest = 0;
+    for (unsigned i = 0; i < list->GetCount(); ++i)
+        widest = std::max(widest, list->GetTextExtent(list->GetString(i)).x);
+    const int cap = wxSystemSettings::GetMetric(wxSYS_SCREEN_X) * 2 / 5;
+    const int need = widest + 3 * list->GetCharWidth() + wxSystemSettings::GetMetric(wxSYS_VSCROLL_X);
+    const int w = std::max(bb.min.x, cap > 0 ? std::min(need, cap) : need);
+    if (list->GetMinSize().x == w) return;
+    list->SetMinSize(wxSize(w, bb.min.y));
+    if (wxWindow* top = wxGetTopLevelParent(list)) top->Layout();
+}
 
 void install(wxFrame* frame) {
     if (!frame) return;
