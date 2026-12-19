@@ -2195,7 +2195,7 @@ constexpr std::array<RegressionSpec, 194> kRegressionSpecs{{
     {
         "SCAN_BOUND_EVAL",
         "scan_bound_eval_regression.dts",
-        "BOUND FOR PREDICATES SELECT THE SAME ROWS AS THE EVALUATOR (columnar lane C0b, 2026-12-18 PT, owner go on C0b). Profiled on 1M rows, a FOR scan spent over half its time in the compiled evaluator's per-row overhead: a field-name lookup per reference, dynamic_casts to find each node's kind and std::function calls into the record view. cli::expr::bind_predicate (src/cli/expr/bound_predicate.cpp) walks the compiled program once and binds simple leaves -- an N/F field against a number, a C field against a text that is not a number, either side -- under AND, OR and NOT; a row the bound form decides takes that answer, any other row (blank or NULL number, an opaque term) runs the evaluator unchanged, and AND/OR settle only where BoolBin would not evaluate the right side. Linux cloud, 1M rows: COUNT FOR C > 50 0.52 -> 0.19 s; three terms 1.09 -> 0.27 s. Differential, Linux: ~2,900 generated predicates over x64 and VFP tables with NULLs, blanks, padding and mixed case, SET CASE and SET DELETED both ways, gave identical transcripts with DOTTALK_BOUND_EVAL=0 and without. ScanBoundEvalV1 grades twelve exact count blocks (B1-B3 numbers incl. a literal on the left, B4-B6 text and NOT/OR, B7 a numeric-looking text literal left to the evaluator, B8/B9 an opaque term on each side, B10 text NE, B11 SET CASE ON, B12 DELETE FOR + SET DELETED ON). Run it once more with DOTTALK_BOUND_EVAL=0 to compare. Disposable SANDBOX SBEFIX erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        "BOUND FOR PREDICATES SELECT THE SAME ROWS AS THE EVALUATOR (columnar lane C0b, 2026-12-18 PT, owner go on C0b). Profiled on 1M rows, a FOR scan spent over half its time in the compiled evaluator's per-row overhead: a field-name lookup per reference, dynamic_casts to find each node's kind and std::function calls into the record view. cli::expr::bind_predicate (src/cli/expr/bound_predicate.cpp) walks the compiled program once and binds simple leaves -- an N/F field against a number, a C field against a text that is not a number, either side -- under AND, OR and NOT; a row the bound form decides takes that answer, any other row (blank or NULL number, an opaque term) runs the evaluator unchanged, and AND/OR settle only where BoolBin would not evaluate the right side. Linux cloud, 1M rows: COUNT FOR C > 50 0.52 -> 0.19 s; three terms 1.09 -> 0.27 s. Differential, Linux: ~2,900 generated predicates over x64 and VFP tables with NULLs, blanks, padding and mixed case, SET CASE and SET DELETED both ways, gave identical transcripts with DOTTALK_BOUND_EVAL=0 and without. ScanBoundEvalV1 grades twelve exact count blocks (B1-B3 numbers incl. a literal on the left, B4-B6 text and NOT/OR, B7 a numeric-looking text literal left to the evaluator, B8/B9 an opaque term on each side, B10 text NE, B11 SET CASE ON, B12 DELETE FOR + SET DELETED ON; C0c 2026-12-18 PT: B13-B15 date leaves against 'YYYY-MM-DD' incl. NULL and blank dates, B16 a FOR under SET FILTER, now that filter::visible builds a record view only when a filter or FOR reads it). Run it once more with DOTTALK_BOUND_EVAL=0 to compare. Disposable SANDBOX SBEFIX erased at both ends; mints no catalog row. Explicit-run until soaked.",
         false,
         false,
         RegressionValidator::ScanBoundEvalV1,
@@ -7790,6 +7790,12 @@ bool validate_scan_bound_eval(const std::string& transcript)
     static constexpr std::array<const char*, 5> b12{{
         "Deleted visibility: HIDE (ON)", "4 deleted", "6", "4 recalled",
         "Deleted visibility: SHOW (OFF)"}};
+    // C0c (2026-12-18 PT): date leaves and a FOR under SET FILTER.
+    static constexpr std::array<const char*, 1> b13{{"4"}};
+    static constexpr std::array<const char*, 1> b14{{"7"}};
+    static constexpr std::array<const char*, 2> b15{{"2", "2"}};
+    static constexpr std::array<const char*, 4> b16{{
+        "SET FILTER: TO D > '1994-12-31'", "4", "6", "SET FILTER: cleared."}};
     if (!require_exact_transcript_block(transcript, L, "SBE-B1", b1) ||
         !require_exact_transcript_block(transcript, L, "SBE-B2", b2) ||
         !require_exact_transcript_block(transcript, L, "SBE-B3", b3) ||
@@ -7801,11 +7807,15 @@ bool validate_scan_bound_eval(const std::string& transcript)
         !require_exact_transcript_block(transcript, L, "SBE-B9", b9) ||
         !require_exact_transcript_block(transcript, L, "SBE-B10", b10) ||
         !require_exact_transcript_block(transcript, L, "SBE-B11", b11) ||
-        !require_exact_transcript_block(transcript, L, "SBE-B12", b12)) {
+        !require_exact_transcript_block(transcript, L, "SBE-B12", b12) ||
+        !require_exact_transcript_block(transcript, L, "SBE-B13", b13) ||
+        !require_exact_transcript_block(transcript, L, "SBE-B14", b14) ||
+        !require_exact_transcript_block(transcript, L, "SBE-B15", b15) ||
+        !require_exact_transcript_block(transcript, L, "SBE-B16", b16)) {
         return false;
     }
-    std::cout << "SCAN_BOUND_EVAL: PASS -- 12/12 blocks: bound number and text leaves, NOT/OR,\n"
-                 "  opaque terms, SET CASE and SET DELETED select the same rows.\n";
+    std::cout << "SCAN_BOUND_EVAL: PASS -- 16/16 blocks: bound number, text and date leaves, NOT/OR,\n"
+                 "  opaque terms, SET CASE, SET DELETED and SET FILTER select the same rows.\n";
     return true;
 }
 
