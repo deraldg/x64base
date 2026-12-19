@@ -355,3 +355,52 @@ per-row answer).
 Left for later: the expansion turns a numeric-looking TEXT result (STR,
 LOWER('12.5')) into a bare number, so it compares as a number on the compiled
 path. That is today's behaviour on both paths and is not changed here.
+
+## C0e result (2026-12-18 PT): one clock read per scan and per statement
+
+Owner ruling 2026-12-18 PT: "fix the date read", and check SQLSEL too. The
+Windows C0d check showed a FOR with DATE() still on the per-row path (~20 s
+per 1M rows). Measured on Linux before the change:
+
+- `COUNT FOR D < DATE()` expanded DATE() as text and recompiled on every row
+  (3.0 s on 1M rows).
+- SQLSEL compiles its WHERE once, but its `FunctionCall` node read the clock
+  on every row: `WHERE D < DATE()` 1.14 s against 0.45 s for
+  `D < DATE '1995-01-01'`, and `COUNT(DISTINCT SECONDS())` over 1M rows was
+  550 -- one statement saw 550 different instants.
+
+The change, in two parts:
+
+1. `dottalk::date::ClockPin` (src/cli/expr/date/date_utils.*): while a pin is
+   alive on a thread, `now_local()`, `now_utc()` and `clock_now()` (used by
+   SECONDS()) return the instant the OUTERMOST pin was taken, rendered once.
+   `collect_selected_recnos` pins for a whole FOR scan; SQLSEL pins in
+   `try_execute_select` and both `execute_dml_statement` entries, so a
+   subquery keeps its statement's instant. This is ISO SQL's rule for
+   CURRENT_DATE / CURRENT_TIMESTAMP (one value per statement).
+2. The C0d allow-list gains the clock functions (DATE, TODAY, TIME, SECONDS,
+   NOW, DATETIME, UDATE, UTIME, UNOW, UDATETIME), so a FOR such as
+   `D < DATE()` is expanded and compiled once per scan. RAND() is not a clock
+   and stays per row.
+
+`DOTTALK_CLOCK_SNAPSHOT=0` restores the per-row clock read for both.
+
+| Linux cloud, 1M rows, incl. start-up | before | C0e |
+| --- | --- | --- |
+| `COUNT FOR D < DATE()` | 3.00 s | 0.09 s |
+| `COUNT FOR D <= TODAY() .AND. C > 50` | 4.71 s | 0.13 s |
+| `SQLSEL ... WHERE D < DATE()` | 1.14 s | 0.62 s |
+| `SQLSEL SELECT COUNT(DISTINCT SECONDS())` | 550 | 1 |
+| `COUNT FOR YEAR(D) = YEAR(DATE())` (field argument, per row) | 3.81 s | 3.70 s |
+
+Proof: the C0d generated predicates (seven seeds, ~7,900) give identical
+transcripts on the C0d build, the C0e build and C0e with
+`DOTTALK_CLOCK_SNAPSHOT=0`; all registered specs give the same verdicts;
+SCAN_BOUND_EVAL B19 checks that two SECONDS() reads in one row agree and
+that one SQLSEL statement sees one instant.
+
+Not changed: ISO `CURRENT_DATE` / `CURRENT_TIMESTAMP` are not SQLSEL
+keywords today (SQLSEL reads them as column names); DATE() and NOW() are the
+spellings that work. A FOR whose function calls read a field (such as
+`YEAR(D) = YEAR(DATE())`) keeps the per-row text path, but its clock reads now
+share the scan's instant.

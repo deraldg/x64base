@@ -11,6 +11,7 @@
 #pragma once
 
 #include <string>
+#include <chrono>
 #include <ctime>
 
 #include "textio.hpp"  // textio::trim assumed to be available
@@ -39,6 +40,27 @@ ClockSnapshot now_local();
 // and in a plausible direction; see the note on now_utc() in date_utils.cpp
 // for the two live defects that motivated adding it.
 ClockSnapshot now_utc();
+
+// ONE CLOCK READ PER SCAN OR STATEMENT (columnar lane C0e, owner ruling
+// 2026-12-18 PT "fix the date read"). While a ClockPin is alive on this
+// thread, now_local(), now_utc() and clock_now() all return the instant the
+// OUTERMOST pin was taken -- the way SQL reads CURRENT_DATE once per
+// statement, so every row of one COUNT FOR or one SQLSEL statement sees the
+// same DATE()/TIME()/NOW()/SECONDS(). Nested pins (a subquery, a FOR inside a
+// statement) keep the outer instant. With no pin, every call reads the clock,
+// as before. DOTTALK_CLOCK_SNAPSHOT=0 makes every pin a no-op.
+class ClockPin {
+public:
+    ClockPin();
+    ~ClockPin();
+    ClockPin(const ClockPin&) = delete;
+    ClockPin& operator=(const ClockPin&) = delete;
+private:
+    bool active_ = false;
+};
+
+// The current instant, or the pinned one while a ClockPin is alive.
+std::chrono::system_clock::time_point clock_now();
 
 // Validate year-month-day (handles leap years)
 bool is_valid_ymd(int year, int month, int day);

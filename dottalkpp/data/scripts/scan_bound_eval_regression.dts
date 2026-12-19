@@ -27,6 +27,12 @@
 * expanded bare number the legacy chain path compares as text. To compare
 * both, run with DOTTALK_CONST_FOLD=0 too.
 *
+* C0e (2026-12-18 PT, owner ruling "fix the date read"): DATE(), TIME(),
+* NOW(), SECONDS() and the UTC forms are read ONCE per scan or SQLSEL
+* statement, as ISO SQL reads CURRENT_DATE once per statement. B19: two
+* SECONDS() reads in one row agree, and one statement sees one instant.
+* DOTTALK_CLOCK_SNAPSHOT=0 restores the per-row clock (B19 can then fail).
+*
 * Fixture SBEFIX (x64, N and C nullable):
 *   rec  N      C        K      D
 *    1   1.50   abc      123    1995-01-01
@@ -195,6 +201,11 @@ COUNT FOR C = LOWER('ABC')
 COUNT FOR D < DATE()
 COUNT FOR C > STR(50, 5, 2)
 FORMULA "SBE-B18-END"
+
+FORMULA "SBE-B19-BEGIN"
+COUNT FOR SECONDS() = SECONDS() .AND. D < DATE()
+SQLSEL SELECT COUNT(DISTINCT SECONDS()) AS NSEC FROM SBEFIX
+FORMULA "SBE-B19-END"
 
 CLOSE ALL
 ERASE TABLE SBEFIX CONFIRM

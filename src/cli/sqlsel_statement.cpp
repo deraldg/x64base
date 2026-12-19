@@ -45,6 +45,7 @@
 #include <filesystem>
 #include <iomanip>
 #include <cstdlib>
+#include "expr/date/date_utils.hpp"   // ClockPin (C0e)
 #include <cstdio>   // WM-3e: std::snprintf for SQL datetime literals
 #include <iostream>
 #include <map>
@@ -12842,6 +12843,9 @@ std::string blob_guard(const std::string& statement, Resolve resolve) {
 }
 
 bool try_execute_select(QueryExecution& execution, const std::string& tail_in, QueryResult* result_out) {
+    // C0e: one clock read per statement, as ISO SQL reads CURRENT_DATE once
+    // per statement; a subquery's nested pin keeps this instant.
+    dottalk::date::ClockPin clock_pin;
     // DQ-0084 B2: a hex literal is a stored value only, and a BLOB is never
     // compared, sorted, grouped or computed with (ruling B-h).
     if (blobsql::has_hex_literal(tail_in)) {
@@ -13059,6 +13063,7 @@ void trace_statement_result(const StatementResult& result) {
 } // namespace
 
 StatementResult execute_dml_statement(const std::string& statement_in) {
+    dottalk::date::ClockPin clock_pin;   // C0e: one clock read per statement
     const std::string statement = statement_without_semicolon(statement_in);
     const std::string verb = leading_word(statement);
     StatementResult result;
@@ -13121,6 +13126,7 @@ StatementResult execute_dml_statement(const std::string& statement_in) {
 // WM-3e-3 (AIF-177): the same statement in a context the caller created --
 // its own table resolver, its own buffers and journals, its own transaction.
 StatementResult execute_dml_statement(DmlContext& context, const std::string& statement) {
+    dottalk::date::ClockPin clock_pin;   // C0e: one clock read per statement
     const DmlContextScope scope(context);
     return execute_dml_statement(statement);
 }

@@ -16,6 +16,7 @@
 #include "cli/expr/value_eval.hpp"
 #include "cli/bulk_source.hpp"
 #include "cli/expr/bound_predicate.hpp"   // cli::bulk::RowSource: block reads (columnar lane C0a)
+#include "expr/date/date_utils.hpp"   // ClockPin (C0e)
 
 #include <algorithm>
 #include <cctype>
@@ -211,6 +212,9 @@ bool match_current(xbase::DbArea& area,
 SelectionResult collect_selected_recnos(xbase::DbArea& area,
                                         const SelectionSpec& spec)
 {
+    // C0e: one clock read for the whole scan (DATE()/TIME()/NOW()/SECONDS()
+    // see the same instant on every row; DOTTALK_CLOCK_SNAPSHOT=0 off).
+    dottalk::date::ClockPin clock_pin;
     SelectionResult res;
 
     // Explicit DELETED scans must inspect the physical table.
