@@ -4,6 +4,8 @@
 from __future__ import annotations
 
 import argparse
+import re
+import subprocess
 from collections import Counter
 from pathlib import Path
 
@@ -94,6 +96,9 @@ def validate(manifest: Path, content_root: Path) -> list[str]:
     phantom = sorted(declared_set - actual)
     if missing:
         findings.append("pages missing from manifest: " + ", ".join(missing))
+        note = unmerged_note(unmerged_declarations(manifest, missing), len(missing))
+        if note:
+            findings.append(note)
     if phantom:
         findings.append("manifest pages missing on disk: " + ", ".join(phantom))
 
@@ -139,6 +144,77 @@ def validate(manifest: Path, content_root: Path) -> list[str]:
     if unknown_gates:
         findings.append("unknown publication gates: " + ", ".join(unknown_gates))
     return findings
+
+
+def _git(cwd: Path, *args: str) -> str | None:
+    try:
+        r = subprocess.run(["git", "-C", str(cwd), *args], capture_output=True, text=True,
+                           encoding="utf-8", errors="replace", timeout=60, check=False)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return r.stdout if r.returncode == 0 else None
+
+
+def unmerged_declarations(manifest: Path, pages: list[str], limit: int = 5) -> dict[str, list[str]]:
+    """Branches not merged into HEAD whose copy of the manifest declares a missing page.
+
+    Full-stack run 5 (2026-12-19): the site merged twelve STEM pages while their
+    manifest rows sat on an unpushed engine branch (claude/stem-topic), and this
+    check said only "pages missing from manifest", which reads like a defect.
+    Naming the branch turns it into an ordering fact with one fix: land it. One
+    pickaxe search over every ref's history of the manifest, then the refs that
+    contain those commits and are not merged into HEAD. Outside git (or on any git
+    error) it returns {} and the finding stays as it was.
+    """
+    if not pages:
+        return {}
+    top = _git(manifest.parent, "rev-parse", "--show-toplevel")
+    if not top:
+        return {}
+    top_dir = Path(top.strip())
+    try:
+        rel = manifest.resolve().relative_to(top_dir.resolve()).as_posix()
+    except ValueError:
+        return {}
+    # POSIX ERE (git -G), not Python re: re.escape writes "\-", undefined in ERE.
+    pattern = "|".join(re.sub(r"([.\[\](){}*+?|^$\\])", r"\\\1", p) for p in pages)
+    commits = _git(top_dir, "log", "--all", "--format=%H", "-G", pattern, "--", rel)
+    if not commits:
+        return {}
+    refs: list[str] = []
+    for sha in commits.split()[:limit]:
+        out = _git(top_dir, "for-each-ref", "--contains", sha, "--no-merged", "HEAD",
+                   "--format=%(refname:short)", "refs/heads", "refs/remotes") or ""
+        refs += [r for r in out.split() if r not in refs]
+    found: dict[str, list[str]] = {}
+    for ref in refs[:4 * limit]:
+        text = _git(top_dir, "show", f"{ref}:{rel}") or ""
+        try:
+            declared = {page_path(v) for spec in ((yaml.safe_load(text) or {}).get("classes") or {}).values()
+                        if isinstance(spec, dict) for v in (spec.get("pages") or [])}
+        except (yaml.YAMLError, ValueError, AttributeError):
+            continue
+        hit = [p for p in pages if p in declared]
+        if hit:
+            found[ref] = hit
+    return found
+
+
+MAINLINES = ("development", "origin/development")
+
+
+def unmerged_note(found: dict[str, list[str]], missing: int) -> str:
+    """One finding that says WHY the pages are missing, or "" when no branch declares them."""
+    if not found:
+        return ""
+    covered = len({p for pages in found.values() for p in pages})
+    main = [r for r in found if r in MAINLINES]
+    if main:
+        return (f"{covered} of the {missing} missing page(s) are declared on {main[0]}, which "
+                "this clone has not merged: sync it (tools/git/Sync-Development.ps1) and re-run")
+    return (f"{covered} of the {missing} missing page(s) are declared only on unmerged "
+            f"branch(es) {', '.join(found)}: the site landed ahead of the engine; land that "
+            "branch (by PR) first")
 
 
 LOCAL_ONLY_DIRS = ("reports", "retro", "lab", "portal")

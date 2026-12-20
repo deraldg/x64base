@@ -166,5 +166,55 @@ totals: {generated: 0, derived: 0, maintained: 2, maintained_current: 0, reporte
             self.assertTrue(any("unknown class 'bogus'" in f for f in findings))
 
 
+
+class UnmergedDeclarationTests(unittest.TestCase):
+    """Run 5: a page missing from HEAD's manifest names the branch that declares it."""
+
+    def _git(self, cwd, *args):
+        import subprocess
+        subprocess.run(["git", "-C", str(cwd), *args], check=True, capture_output=True)
+
+    def test_names_the_unmerged_branch(self) -> None:
+        import shutil
+        if shutil.which("git") is None:
+            self.skipTest("git not installed")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._git(root, "init", "-q", "-b", "main")
+            self._git(root, "config", "user.email", "t@example.invalid")
+            self._git(root, "config", "user.name", "t")
+            manifest = root / "manifest.yaml"
+            manifest.write_text("classes:\n  static: {pages: [old]}\n", encoding="utf-8")
+            self._git(root, "add", "manifest.yaml")
+            self._git(root, "commit", "-q", "-m", "base")
+            self._git(root, "checkout", "-q", "-b", "lane/stem")
+            manifest.write_text("classes:\n  static: {pages: [old, docs/stem, docs/stem/math]}\n",
+                                encoding="utf-8")
+            self._git(root, "commit", "-q", "-am", "stem rows")
+            self._git(root, "checkout", "-q", "main")
+            found = MODULE.unmerged_declarations(manifest, ["docs/stem", "docs/stem/math", "docs/other"])
+            self.assertEqual(found, {"lane/stem": ["docs/stem", "docs/stem/math"]})
+            # Once the branch is merged it is no longer named.
+            self._git(root, "merge", "-q", "--ff-only", "lane/stem")
+            self.assertEqual(MODULE.unmerged_declarations(manifest, ["docs/stem"]), {})
+
+    def test_note_says_sync_when_development_has_them(self) -> None:
+        note = MODULE.unmerged_note({"lane/x": ["a"], "origin/development": ["a", "b"]}, 3)
+        self.assertIn("2 of the 3 missing page(s) are declared on origin/development", note)
+        self.assertIn("Sync-Development.ps1", note)
+
+    def test_note_names_the_lane_branch(self) -> None:
+        note = MODULE.unmerged_note({"lane/stem": ["a", "b"]}, 2)
+        self.assertIn("only on unmerged branch(es) lane/stem", note)
+        self.assertIn("land that branch (by PR) first", note)
+        self.assertEqual(MODULE.unmerged_note({}, 2), "")
+
+    def test_outside_git_is_silent(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            manifest = Path(tmp) / "manifest.yaml"
+            manifest.write_text("classes: {}\n", encoding="utf-8")
+            self.assertEqual(MODULE.unmerged_declarations(manifest, ["docs/x"]), {})
+
+
 if __name__ == "__main__":
     unittest.main()
