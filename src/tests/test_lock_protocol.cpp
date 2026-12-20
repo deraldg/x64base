@@ -569,8 +569,18 @@ int main(int argc, char** argv) {
             xbase::locks::set_write_wait_ms(1000);
             std::thread drop([&] {
                 std::this_thread::sleep_for(std::chrono::milliseconds(150));
-                std::error_code e2;
-                fs::remove(table_lock, e2);
+                // Release the way a real holder does (remove_lock_file in
+                // xbase_locks.cpp): on Windows a delete fails while the waiting
+                // writer has the sidecar open for its few-microsecond read, so
+                // one bare remove could leave the "released" lock in place and
+                // the write refused after the full wait (Grimwood 2026-12-19 PT,
+                // Check-RL1). Retry until it is gone, about 500 ms at most.
+                for (int attempt = 0; attempt < 500; ++attempt) {
+                    std::error_code e2;
+                    fs::remove(table_lock, e2);
+                    if (!fs::exists(table_lock, e2)) break;
+                    std::this_thread::sleep_for(std::chrono::milliseconds(1));
+                }
             });
             {
                 WL w;
