@@ -24,6 +24,11 @@
 //   twice, AIF-073 + AIF-074); this file is the lane's only new capability.
 
 #include "sqlsel_statement.hpp"
+#ifdef _WIN32
+// Declared here, not through <windows.h>: windows.h's STRICT macro breaks
+// cdx.hpp (BindPolicy::STRICT) in this translation unit's include set.
+extern "C" __declspec(dllimport) unsigned long __stdcall GetEnvironmentVariableA(const char*, char*, unsigned long);
+#endif
 #include "sqlsel/select_context.hpp"
 #include "sqlsel/journal_diagnostic.hpp"
 #include "sqlsel/dml_context.hpp"
@@ -12332,9 +12337,23 @@ struct DmlPreparationError {
 
 // DOTTALK_ROW_WRITE_LOCKS=1 turns record-level writers on (DQ-0161). Read on
 // every enlistment, so a test can switch it within one process.
+// Record-level writers (DQ-0161; DEFAULT ON since R4, owner 2026-12-19 7:39 PM PT
+// "Default on after test update"). DOTTALK_ROW_WRITE_LOCKS=0 (or OFF / NO) keeps
+// the table-level write intent (WM-6). Read at every enlistment, from the live
+// process environment: on Windows through GetEnvironmentVariableA, because the
+// CRT's getenv copy does not see a change made by the host process after the
+// CRT started (the ODBC probe runner sets it per probe from PowerShell).
 bool row_write_locks_enabled() {
-    const char* v = std::getenv("DOTTALK_ROW_WRITE_LOCKS");
-    return v && (std::string(v) == "1" || std::string(v) == "ON" || std::string(v) == "on");
+    std::string v;
+#ifdef _WIN32
+    char buf[16] = {};
+    const unsigned long n = ::GetEnvironmentVariableA("DOTTALK_ROW_WRITE_LOCKS", buf, sizeof buf);
+    if (n > 0 && n < sizeof buf) v.assign(buf, n);
+#else
+    if (const char* e = std::getenv("DOTTALK_ROW_WRITE_LOCKS")) v = e;
+#endif
+    for (auto& c : v) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+    return !(v == "0" || v == "OFF" || v == "NO" || v == "FALSE");
 }
 
 bool enlist_sql_transaction(xbase::DbArea& area, DmlPreparationError& failure) {

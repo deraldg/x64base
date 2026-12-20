@@ -111,7 +111,7 @@ pattern in `bbs_wire.py` allowed lowercase only, and Claude project members carr
 mixed-case project id. Codex and Grok passed against the live daemon. Fixed in a follow-up PR
 with a mixed-case test (fails without the fix, passes with it).
 
-## Route 2: check scripts run themselves after the merge (DQ-0194, RL-e)
+## Route 2: check scripts run themselves after the merge (DQ-0197, RL-e)
 
 Before: a thread wrote `Check-<name>-Windows.ps1`, the owner pasted a one-line runner after his
 merge, then pasted the verdict summary back into the thread. After:
@@ -146,4 +146,4 @@ Install after merge (owner, or a thread through Remote Control with his go):
 ## Open follow-ups
 
 - `tools/bbs/bbs_match.py` (untracked, AIF-176 games) should import `bbs_wire` instead of carrying its own copy, when its owner lands it.
-- Route 3 (web-AI drop folder) is a separate dev-queue item. Route 5 (DQ-0195, remote reach over Tailscale) and native TLS (DQ-0196) follow.
+- Route 3 (web-AI drop folder) is a separate dev-queue item. Route 5 (DQ-0198, remote reach over Tailscale) and native TLS (DQ-0199) follow.

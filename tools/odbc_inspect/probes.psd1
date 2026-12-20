@@ -790,16 +790,32 @@
        Want=@{ Rc='SQL_SUCCESS'; Rows=5 }
        Why='After SQLEndTran the connection keeps working: statements re-parse and results are materialized (SQL_CB_PRESERVE).' }
     # ---- write mode (WM-7b): locking between connections (OW3, OW4) --------
-    @{ Id='lock.two-conn-one-process'; Group='lock'; Kind='dml'; Tables='customers'
+    @{ Id='lock.two-conn-one-process'; Group='lock'; Kind='dml'; Tables='customers'; Env=@{ DOTTALK_ROW_WRITE_LOCKS='0' }
        Steps=@("ATTR:102=0", "INSERT INTO customers (CUST_ID,NAME) VALUES (5,'Five')", "OTHER:INSERT INTO customers (CUST_ID,NAME) VALUES (6,'Six')", "ENDTRAN:COMMIT")
        Judged=3
        Want=@{ Rc='SQL_ERROR'; State='40001' }
-       Why='A second writer on a table another connection has enlisted is refused 40001; its autocommit statement is rolled back.' }
-    @{ Id='lock.first-writer-untouched'; Group='lock'; Kind='dml'; Tables='customers'
+       Why='Table-level rule (DOTTALK_ROW_WRITE_LOCKS=0): a second writer on a table another connection has enlisted is refused 40001; its autocommit statement is rolled back.' }
+    @{ Id='lock.first-writer-untouched'; Group='lock'; Kind='dml'; Tables='customers'; Env=@{ DOTTALK_ROW_WRITE_LOCKS='0' }
        Steps=@("ATTR:102=0", "INSERT INTO customers (CUST_ID,NAME) VALUES (5,'Five')", "TRY:OTHER:INSERT INTO customers (CUST_ID,NAME) VALUES (6,'Six')", "ENDTRAN:COMMIT")
        CheckSql='SELECT CUST_ID FROM customers'
        Want=@{ Rc='SQL_SUCCESS'; CheckRows=5; First=@('1') }
-       Why='The refused second writer does not disturb the first: its commit lands, without the refused row.' }
+       Why='Table-level rule (DOTTALK_ROW_WRITE_LOCKS=0): the refused second writer does not disturb the first: its commit lands, without the refused row.' }
+    # Record-level writers, the default since R4 (DQ-0194, owner 2026-12-19 PT).
+    @{ Id='lock.row.second-writer-lands'; Group='lock'; Kind='dml'; Tables='customers'
+       Steps=@("ATTR:102=0", "INSERT INTO customers (CUST_ID,NAME) VALUES (5,'Five')", "OTHER:INSERT INTO customers (CUST_ID,NAME) VALUES (6,'Six')", "ENDTRAN:COMMIT")
+       CheckSql='SELECT CUST_ID FROM customers'
+       Want=@{ Rc='SQL_SUCCESS'; CheckRows=6; First=@('1') }
+       Why='Record-level writers: a second connection writes the same table beside an open transaction; both rows land.' }
+    @{ Id='lock.row.same-row-refused'; Group='lock'; Kind='dml'; Tables='customers'
+       Steps=@("ATTR:102=0", "UPDATE customers SET NAME = 'First' WHERE CUST_ID = 1", "OTHER:UPDATE customers SET NAME = 'Other' WHERE CUST_ID = 1", "ENDTRAN:COMMIT")
+       Judged=3
+       Want=@{ Rc='SQL_ERROR'; State='HYT00' }
+       Why='Record-level writers (RL-1): a second connection changing a row another transaction has staged is refused HYT00, that statement only.' }
+    @{ Id='lock.row.first-writer-keeps-row'; Group='lock'; Kind='dml'; Tables='customers'
+       Steps=@("ATTR:102=0", "UPDATE customers SET NAME = 'First' WHERE CUST_ID = 1", "TRY:OTHER:UPDATE customers SET NAME = 'Other' WHERE CUST_ID = 1", "ENDTRAN:COMMIT")
+       CheckSql='SELECT NAME FROM customers WHERE CUST_ID = 1'
+       Want=@{ Rc='SQL_SUCCESS'; CheckRows=1; First=@('First') }
+       Why='Record-level writers: after the refused clash the first transaction commits its staged row.' }
     @{ Id='lock.reader-during-staging'; Group='lock'; Kind='dml'; Tables='customers'
        Steps=@("ATTR:102=0", "UPDATE customers SET NAME = 'Changed' WHERE CUST_ID = 1", "PEEK:SELECT NAME FROM customers WHERE CUST_ID = 1", "ENDTRAN:ROLLBACK")
        Judged=3

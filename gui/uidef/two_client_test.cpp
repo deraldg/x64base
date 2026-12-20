@@ -900,6 +900,15 @@ int main(int argc, char** argv) {
         setenv("DOTTALK_ROW_WRITE_LOCKS", "1", 1);
 #endif
         std::cout << "MODE record-level writers (DOTTALK_ROW_WRITE_LOCKS=1)\n";
+    } else {
+        // Record-level writers are the default since R4: the table-level
+        // scenarios ask for the table-level rule explicitly.
+#ifdef _WIN32
+        _putenv_s("DOTTALK_ROW_WRITE_LOCKS", "0");
+#else
+        setenv("DOTTALK_ROW_WRITE_LOCKS", "0", 1);
+#endif
+        std::cout << "MODE table-level writers (DOTTALK_ROW_WRITE_LOCKS=0)\n";
     }
     if (source.empty() || !fs::is_directory(source / "dbf")) {
         std::cout << "FAIL no bundle with a dbf/ folder at '" << source.string() << "'\n";
