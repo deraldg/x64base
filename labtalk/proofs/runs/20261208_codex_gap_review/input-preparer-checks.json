@@ -1,0 +1,8 @@
+{
+  "checks": [
+    "bad-source-refused-before-any-copy",
+    "all-three-copied-exactly",
+    "different-destination-preserved"
+  ],
+  "passed": 3
+}
