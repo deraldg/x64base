@@ -53,7 +53,7 @@ BODY_MAX = 240     # include/bbs/bbs_schema.hpp w::BODY; the store refuses longe
 SUBJ_MAX = 160     # include/bbs/bbs_schema.hpp w::SUBJ
 HOST, PORT = "127.0.0.1", 8765
 OWNER_MEMBERS = {"member.derald"}
-MEMBER_RE = re.compile(r"member\.[a-z0-9][a-z0-9._-]{0,95}")
+MEMBER_RE = re.compile(r"member\.[A-Za-z0-9][A-Za-z0-9._-]{0,95}")
 
 
 class BbsError(RuntimeError):
