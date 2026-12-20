@@ -133,17 +133,22 @@ static fs::path find_data_root_guess()
         }
     }
 
+    fs::path fallback;
     for (int i = 0; i < 14; ++i) {
         fs::path cand = p / "data";
         std::error_code ec;
         if (fs::exists(cand, ec) && !ec && fs::is_directory(cand, ec) && !ec) {
-            return norm_abs(cand);
+            // Prefer a marked data root (has `dbf`); keep the first plain
+            // match as the fallback. Termux paths start with /data/data.
+            if (fs::is_directory(cand / "dbf", ec) && !ec) return norm_abs(cand);
+            if (fallback.empty()) fallback = norm_abs(cand);
         }
         if (!p.has_parent_path()) break;
         fs::path parent = p.parent_path();
         if (parent == p) break;
         p = parent;
     }
+    if (!fallback.empty()) return fallback;
     return norm_abs(fs::current_path());
 }
 

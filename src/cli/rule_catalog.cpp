@@ -326,7 +326,7 @@ std::string stamp_of(const fs::path& schemas)
         }
         if (!fs::is_regular_file(p, ec)) { out << p.filename().string() << ":-|"; return; }
         const auto sz = fs::file_size(p, ec);
-        const auto t = fs::last_write_time(p, ec).time_since_epoch().count();
+        const auto t = static_cast<long long>(fs::last_write_time(p, ec).time_since_epoch().count());
         out << p.filename().string() << ':' << sz << ':' << t << '|';
     };
     add(schemas / "SYSRULE.dbf");

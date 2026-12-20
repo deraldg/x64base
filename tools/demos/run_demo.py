@@ -65,6 +65,7 @@ DATA = REPO / "dottalkpp" / "data"
 DEMOS = DATA / "scripts" / "demos"
 EXE_CANDIDATES = [
     REPO / "dottalkpp" / "bin" / "dottalkpp.exe",
+    REPO / "dottalkpp" / "bin" / "dottalkpp",  # staged by datarun.sh (Linux, Termux)
     REPO / "build" / "src" / "Release" / "dottalkpp.exe",
     REPO / "build-wsl" / "src" / "dottalkpp",
 ]

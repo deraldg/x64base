@@ -143,13 +143,25 @@ static fs::path get_executable_dir() {
     return fs::current_path();
 }
 
+// A real data root holds a `dbf` folder. Walking up without that check stops
+// at the first folder that merely has a child named `data` -- on Android
+// (Termux) every path starts with /data/data, so the walk ended at /data/data.
+// An unmarked match is still kept as the fallback, so nothing that worked
+// before changes.
+static bool is_marked_data_dir(const fs::path& cand) {
+    std::error_code ec;
+    return fs::is_directory(cand / "dbf", ec) && !ec;
+}
+
 static fs::path find_data_root_guess() {
+    fs::path fallback;
     // Prefer data relative to the executable folder first.
     fs::path p = get_executable_dir();
     for (int i = 0; i < 14; ++i) {
         const fs::path cand = p / "data";
         if (fs::exists(cand) && fs::is_directory(cand)) {
-            return fs::absolute(cand);
+            if (is_marked_data_dir(cand)) return fs::absolute(cand);
+            if (fallback.empty()) fallback = fs::absolute(cand);
         }
         if (!p.has_parent_path() || p.parent_path() == p) {
             break;
@@ -162,7 +174,8 @@ static fs::path find_data_root_guess() {
     for (int i = 0; i < 14; ++i) {
         const fs::path cand = p / "data";
         if (fs::exists(cand) && fs::is_directory(cand)) {
-            return fs::absolute(cand);
+            if (is_marked_data_dir(cand)) return fs::absolute(cand);
+            if (fallback.empty()) fallback = fs::absolute(cand);
         }
         if (!p.has_parent_path() || p.parent_path() == p) {
             break;
@@ -170,6 +183,7 @@ static fs::path find_data_root_guess() {
         p = p.parent_path();
     }
 
+    if (!fallback.empty()) return fallback;
     return fs::absolute(get_executable_dir());
 }
 

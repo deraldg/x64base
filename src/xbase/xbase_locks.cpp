@@ -542,7 +542,9 @@ static bool write_lock_file(const std::string& path, const Owner& owner, std::st
         if (err) *err = "lock exists";
         return false;
     }
-    if (link_errno != EPERM && link_errno != ENOTSUP && link_errno != EOPNOTSUPP &&
+    // Android app sandboxes (Termux) refuse link(2) with EACCES via SELinux,
+    // even for a temp file this process just created in the same folder.
+    if (link_errno != EPERM && link_errno != EACCES && link_errno != ENOTSUP && link_errno != EOPNOTSUPP &&
         link_errno != ENOSYS && link_errno != EXDEV) {
         if (failure) *failure = PathLockFailure::Io;
         if (err) *err = "cannot create lock";

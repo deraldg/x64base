@@ -30,6 +30,8 @@
 #  include <sys/socket.h>
 #  include <sys/time.h>
 #  include <netdb.h>
+#  include <netinet/in.h>
+#  include <netinet/tcp.h>
 #  include <unistd.h>
    using client_socket_t = int;
    static const client_socket_t kNoSock = -1;
