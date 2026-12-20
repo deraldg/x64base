@@ -111,7 +111,39 @@ pattern in `bbs_wire.py` allowed lowercase only, and Claude project members carr
 mixed-case project id. Codex and Grok passed against the live daemon. Fixed in a follow-up PR
 with a mixed-case test (fails without the fix, passes with it).
 
+## Route 2: check scripts run themselves after the merge (DQ-0200, RL-e)
+
+Before: a thread wrote `Check-<name>-Windows.ps1`, the owner pasted a one-line runner after his
+merge, then pasted the verdict summary back into the thread. After:
+
+1. A PR that needs a Windows check commits it as `tools/checks/pr/Check-<name>-Windows.ps1`
+   (same house rules as before: own transcript and runs log, verdict summary block at the end,
+   is-ancestor check on the PR's commit).
+2. On Grimwood the scheduled task `x64base Merge Checks` (every 10 minutes, one instance,
+   4 h limit) runs `tools/checks/run_merged_checks.py run`. It fetches `origin/development`, walks
+   the first-parent merge commits `Merge pull request #N from <branch>` it has not seen, and for
+   each check script that merge added or changed it copies the script out of git
+   (`git show <sha>:<path>`) to `%LOCALAPPDATA%\x64base\checks\scripts\` and runs it with
+   `pwsh -NoProfile -File`. The log is `dottalkpp\data\tmp\checks\<name>_<stamp>.log`.
+3. Verdict from the script's last `==== ... summary ====` block: any FAIL line -> FAIL, PASS
+   lines and no FAIL -> OK, anything else -> REVIEW. No summary: non-zero exit -> FAIL.
+4. The verdict is recorded three ways: `latest.json` in the state folder (last 50 runs), a
+   SYSPASSRUN row under `PASS.MERGECHECK` (AIF-193 ledger, best effort), and a post on
+   board.worklog, subject `CHECK PR <n> <verdict>`, as `member.svc.passes`. Threads read the board
+   (or the MCP server's `bbs_read`), so the owner does not paste the result back.
+
+Safety: `baseline` (run once by `register_merge_checks.ps1`) marks every existing merge as seen,
+so old scripts never run; `run` refuses without a baseline. A `PAUSE` file in the state folder
+stops all runs; `run.lock` keeps one runner at a time. Scripts run only from merged
+`development` commits, which only the owner can make (PR-only ruleset), so nothing unreviewed
+runs. `--dry-run` lists what would run; `status` prints the last verdicts.
+
+Install after merge (owner, or a thread through Remote Control with his go):
+`pwsh -NoProfile -File tools\checks\register_merge_checks.ps1` (undo: `-Unregister`). If
+`member.svc.passes` has no token, the BBS post is skipped and says so; the ledger and
+`latest.json` still record the verdict.
+
 ## Open follow-ups
 
 - `tools/bbs/bbs_match.py` (untracked, AIF-176 games) should import `bbs_wire` instead of carrying its own copy, when its owner lands it.
-- Route 2 (post-merge check runner) and route 3 (web-AI drop folder) are separate dev-queue items.
+- Route 3 (web-AI drop folder) is a separate dev-queue item. Route 5 (DQ-0201, remote reach over Tailscale) and native TLS (DQ-0202) follow.

@@ -4,3 +4,4 @@ DotTalkWeeklyContractAudit,schedule,170,0;3,yes,,,,PASS.CONTRACT.CHECK,Mondays 0
 x64base Grimwood Backup,schedule,26,0,yes,D:/backups/grimwood/logs/run_*.log,DONE status=(\w+),OK,PASS.BACKUP.NIGHTLY,nightly 21:00 backup; the log's DONE line is read as well as the exit code
 x64base Copilot BBS Bridge,schedule,26,0,yes,,,,PASS.BBS.BRIDGE,nightly 21:30 BBS inbox bridge for Copilot (AIF-191)
 DotTalkBBSD,service,,,yes,,,,,the BBS daemon; must be Running
+x64base Merge Checks,schedule,1,0;3;4,yes,,,,PASS.MERGECHECK,every 10 min: runs the check a merged PR carries (AIF-183 route 2); exit 3/4 = the check said REVIEW/FAIL and is a good run of the task
