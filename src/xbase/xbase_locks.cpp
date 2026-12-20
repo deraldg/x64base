@@ -976,8 +976,20 @@ bool try_lock_table(DbArea& a, const Owner& me, std::string* err) {
     }
     if (!create_or_validate_owned(lp, me, err)) return false;
 
+    // Record-level writers (DQ-0161): a table lock this owner already holds as
+    // its COMMIT FENCE has proved, when it was taken, that no short write lock
+    // is in flight; other writers' shared intent and staged rows are allowed
+    // beside it by design. The commit's own fence borrow (cli::fence) must not
+    // be refused by them.
+    bool under_own_fence = false;
+    if (already_owned) {
+        LockMeta prior;
+        under_own_fence = read_lock_meta(lp, prior) && prior.kind == "fence";
+    }
     std::string record_error;
-    if (table_has_foreign_record_lock(a, me, &record_error)) {
+    if (under_own_fence
+            ? foreign_sidecars(a, me, false, true, &record_error, nullptr, SidecarSkip::ForFence)
+            : table_has_foreign_record_lock(a, me, &record_error)) {
         if (!already_owned) {
             std::string ignored;
             (void)remove_if_owned(lp, me, &ignored);
@@ -1208,6 +1220,14 @@ StageLockResult try_lock_record_staged(DbArea& a, std::uint64_t recno, const Own
     }
     book()[&a].staged[recno] = me;
     return StageLockResult::Locked;
+}
+
+bool holds_record_staged(const DbArea& a, std::uint64_t recno, const Owner& me) {
+    std::lock_guard<std::recursive_mutex> guard(lock_mutex);
+    auto it = book().find(&a);
+    if (it == book().end()) return false;
+    auto f = it->second.staged.find(recno);
+    return f != it->second.staged.end() && f->second == me;
 }
 
 bool unlock_record_staged(DbArea& a, std::uint64_t recno, const Owner& me, std::string* err) {

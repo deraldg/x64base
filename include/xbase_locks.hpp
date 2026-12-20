@@ -192,7 +192,9 @@ bool clear_commit_pending(DbArea& a, const Owner& owner, std::string* err = null
 //   for its apply. It looks past other writers' shared intent and staged rows
 //   (their rows are not this commit's rows) and refuses a foreign table lock,
 //   fence, or short write lock (REPLACE). try_mark_commit_pending then works
-//   as before; unlock_table releases it.
+//   as before; unlock_table releases it. While its owner holds it, that
+//   owner's own try_lock_table (the commit's cli::fence borrow) looks past the
+//   same sidecars the fence did.
 // release_held (area close) drops all three with their recorded owners;
 // release_user_locks (UNLOCK) keeps them.
 bool try_lock_table_writer(DbArea& a, const Owner& owner, std::string* err = nullptr);
@@ -201,6 +203,7 @@ bool holds_table_writer   (const DbArea& a, const Owner& owner);
 enum class StageLockResult { Locked, Busy, Refused };
 StageLockResult try_lock_record_staged(DbArea& a, std::uint64_t recno, const Owner& owner,
                                        std::string* err = nullptr);
+bool holds_record_staged(const DbArea& a, std::uint64_t recno, const Owner& owner);
 bool unlock_record_staged(DbArea& a, std::uint64_t recno, const Owner& owner,
                           std::string* err = nullptr);
 std::size_t release_staged_records(DbArea& a, const Owner& owner);

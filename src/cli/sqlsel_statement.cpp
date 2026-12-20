@@ -11885,6 +11885,11 @@ struct SqlEnlistment {
     xbase::DbArea* area = nullptr;
     int area0 = -1;
     bool lock_acquired_here = false;
+    // Record-level writers (DQ-0161, owner 2026-12-19 PT). `shared`: enlisted
+    // with a shared writer intent and row locks instead of the table-wide
+    // intent lock. `fence_here`: this commit took the per-commit table fence.
+    bool shared = false;
+    bool fence_here = false;
     bool prior_buffer_enabled = false;
     bool prior_history_enabled = false;
     dottalk::table::BufferPersistenceMode prior_persistence =
@@ -12272,7 +12277,15 @@ void release_sql_transaction(bool restore_buffer_policy) noexcept {
             dottalk::table::set_persistence_mode(m.area0, m.prior_persistence);
             if (!m.prior_buffer_enabled) dottalk::table::set_enabled(m.area0, false);
         }
-        if (m.lock_acquired_here) {
+        if (m.shared) {
+            // Fence first (it is the table lock), then this transaction's rows,
+            // then its shared intent.
+            const auto& owner = current_dml_context().owner();
+            std::string ignored;
+            if (m.fence_here) (void)xbase::locks::unlock_table(*m.area, owner, &ignored);
+            (void)xbase::locks::release_staged_records(*m.area, owner);
+            (void)xbase::locks::unlock_table_writer(*m.area, owner, &ignored);
+        } else if (m.lock_acquired_here) {
             std::string ignored;
             (void)xbase::locks::unlock_table(
                 *m.area, current_dml_context().owner(), &ignored);
@@ -12317,6 +12330,13 @@ struct DmlPreparationError {
     std::optional<sqlsel::Diagnostic> diagnostic;
 };
 
+// DOTTALK_ROW_WRITE_LOCKS=1 turns record-level writers on (DQ-0161). Read on
+// every enlistment, so a test can switch it within one process.
+bool row_write_locks_enabled() {
+    const char* v = std::getenv("DOTTALK_ROW_WRITE_LOCKS");
+    return v && (std::string(v) == "1" || std::string(v) == "ON" || std::string(v) == "on");
+}
+
 bool enlist_sql_transaction(xbase::DbArea& area, DmlPreparationError& failure) {
     auto& error = failure.message;
     auto& state = sql_transaction_state();
@@ -12359,6 +12379,20 @@ bool enlist_sql_transaction(xbase::DbArea& area, DmlPreparationError& failure) {
     const bool borrowed = xbase::locks::table_lock_holder(area, &holder) &&
                           holder.owner_id == owner.id;
     std::string lock_error;
+    // RECORD-LEVEL WRITERS (DQ-0161; owner 2026-12-19 PT "record level locks",
+    // RL-1). With DOTTALK_ROW_WRITE_LOCKS on, a transaction that does not
+    // already hold the table takes a SHARED writer intent: other writers may
+    // enlist beside it, each locking only the rows it stages (lock_dml_rows),
+    // and each commit takes the table only for its apply (the fence). Off --
+    // the default for now -- nothing below changes.
+    const bool shared = !borrowed && row_write_locks_enabled();
+    if (shared) {
+        if (!xbase::locks::try_lock_table_writer(area, owner, &lock_error)) {
+            failure.code = DiagnosticCode::LockConflict;   // owner ruling D2
+            error = lock_error.empty() ? "table lock refused" : lock_error;
+            return false;
+        }
+    } else
     // WM-6 (AIF-177, OW4 option A): a WRITE-INTENT lock. To writers it is the
     // table lock it always was; readers may still take leases while the
     // transaction stages. commit_sql_transaction fences them out before the
@@ -12376,7 +12410,8 @@ bool enlist_sql_transaction(xbase::DbArea& area, DmlPreparationError& failure) {
     SqlEnlistment m;
     m.area = &area;
     m.area0 = area0;
-    m.lock_acquired_here = !borrowed;
+    m.lock_acquired_here = !borrowed && !shared;
+    m.shared = shared;
     m.prior_buffer_enabled = dottalk::table::is_enabled(area0);
     m.prior_history_enabled = dottalk::table::is_history_enabled(area0);
     m.prior_persistence = dottalk::table::persistence_mode(area0);
@@ -12393,7 +12428,9 @@ bool enlist_sql_transaction(xbase::DbArea& area, DmlPreparationError& failure) {
     dottalk::table::set_history_enabled(area0, true);
     dottalk::table::set_persistence_mode(
         area0, dottalk::table::BufferPersistenceMode::RamJournal);
-    if (!dottalk::table::journal_note_buffer_on(area0, area.filename(), &failure.journal)) {
+    // A shared writer may take a journal slot of its own (<dbf>.tbj<n>) when
+    // another writer holds <dbf>.tbj.
+    if (!dottalk::table::journal_note_buffer_on(area0, area.filename(), &failure.journal, shared)) {
         failure.diagnostic = sqlsel::journal_open_diagnostic(failure.journal);
         if (failure.diagnostic) failure.code = failure.diagnostic->code;
         // THE WHOLE TRANSACTION DIES, not just this member, and that is not a
@@ -12458,6 +12495,61 @@ bool commit_sql_transaction(std::string& error,
             }
         }
     } pending{context.owner(), {}};
+
+    // RECORD-LEVEL WRITERS (DQ-0161): a shared member takes the table only now,
+    // for its apply -- the commit fence. Other writers' staged rows and shared
+    // intent stay where they are (their rows are not this commit's rows); a
+    // CLI REPLACE in flight or another writer's apply makes the fence wait a
+    // moment (the write wait, SET REPROCESS, default 1 s), then the commit is
+    // refused as contention. Then: a crashed writer's committed journal must
+    // be replayed before anyone writes over its rows.
+    for (auto& m : state.members) {
+        if (!m.shared || m.fence_here) continue;
+        std::string lock_error;
+        xbase::locks::FenceFailure ff = xbase::locks::FenceFailure::None;
+        const auto deadline = std::chrono::steady_clock::now() +
+                              std::chrono::milliseconds(xbase::locks::write_wait_ms());
+        bool fenced = false;
+        for (;;) {
+            fenced = xbase::locks::try_lock_table_commit_fence(*m.area, context.owner(),
+                                                              &lock_error, &ff);
+            if (fenced || ff != xbase::locks::FenceFailure::Busy ||
+                std::chrono::steady_clock::now() >= deadline) break;
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        }
+        std::string why;
+        DiagnosticCode code = DiagnosticCode::LockConflict;
+        if (fenced) {
+            m.fence_here = true;
+            if (dottalk::table::other_journal_needs_recovery(
+                    m.area->filename(), dottalk::table::journal_path(m.area0))) {
+                why = "another writer's committed journal has not been recovered yet "
+                      "(close and USE the table to replay it)";
+                code = DiagnosticCode::AccessDenied;
+            }
+        } else {
+            why = lock_error.empty() ? std::string("another transaction is committing") : lock_error;
+            if (ff == xbase::locks::FenceFailure::Access) code = DiagnosticCode::AccessDenied;
+        }
+        if (why.empty()) continue;
+        if (failure_code) *failure_code = code;
+        error = std::filesystem::path(m.area->filename()).stem().string() +
+                ": commit refused -- " + why;
+        if (context.on_commit_failure == DmlContext::CommitFailure::RollBack) {
+            error += "; the transaction was rolled back";
+            rollback_sql_transaction();
+        } else {
+            if (m.fence_here) {
+                std::string ignored;
+                (void)xbase::locks::unlock_table(*m.area, context.owner(), &ignored);
+                m.fence_here = false;
+            }
+            error += "; the transaction is still open -- retry it with COMMIT or "
+                     "discard it with ROLLBACK, in SQL mode";
+        }
+        return false;
+    }
+
     for (const auto& m : state.members) {
         std::string lock_error;
         xbase::locks::ReadLockFailure lock_failure = xbase::locks::ReadLockFailure::None;
@@ -13099,6 +13191,61 @@ bool stage_dml_rows(xbase::DbArea& area,
     return false;
 }
 
+// RECORD-LEVEL WRITERS (DQ-0161, RL-1). Lock every existing row an UPDATE or
+// DELETE is about to stage, BEFORE anything is staged, so a refusal is a
+// statement with no effect: the transaction keeps its other work. A row this
+// transaction inserted has no record yet and locks nothing (it is appended at
+// commit, OI-043 option A). A row another writer holds is refused at once
+// (D2, no wait); a row is only retried, briefly, while another writer's commit
+// fence is up. Rows this statement newly locked are let go on refusal.
+bool lock_dml_rows(xbase::DbArea& area, const std::vector<PendingDmlRow>& rows,
+                   std::string& error) {
+    const SqlEnlistment* enlisted = enlistment_for(&area);
+    if (!enlisted || !enlisted->shared || enlisted->area0 < 0) return true;
+    const auto& owner = current_dml_context().owner();
+    const auto& buffer = dottalk::table::get_tb_const(enlisted->area0);
+    std::vector<std::uint64_t> taken;
+    auto inserted_here = [&](std::uint64_t rn) {
+        for (auto it = buffer.changes.lower_bound(rn);
+             it != buffer.changes.end() && it->first == rn; ++it)
+            if (it->second.dirty_flags & dottalk::table::CHANGE_INSERT) return true;
+        return false;
+    };
+    for (const auto& row : rows) {
+        if (row.recno == 0 || (row.flags & dottalk::table::CHANGE_INSERT)) continue;
+        if (inserted_here(row.recno)) continue;
+        if (xbase::locks::holds_record_staged(area, row.recno, owner)) continue;
+        std::string why;
+        auto r = xbase::locks::try_lock_record_staged(area, row.recno, owner, &why);
+        const auto deadline = std::chrono::steady_clock::now() +
+                              std::chrono::milliseconds(xbase::locks::write_wait_ms());
+        while (r == xbase::locks::StageLockResult::Busy &&
+               std::chrono::steady_clock::now() < deadline) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+            r = xbase::locks::try_lock_record_staged(area, row.recno, owner, &why);
+        }
+        if (r == xbase::locks::StageLockResult::Locked) { taken.push_back(row.recno); continue; }
+        for (const auto rn : taken) {
+            std::string ignored;
+            (void)xbase::locks::unlock_record_staged(area, rn, owner, &ignored);
+        }
+        error = "record " + std::to_string(row.recno) +
+                " is being changed by another transaction" +
+                (why.empty() ? std::string() : " (" + why + ")") +
+                "; nothing was staged -- try again after it commits or rolls back";
+        return false;
+    }
+    return true;
+}
+
+// The refusal for a row-lock clash (RL-1): this statement only.
+void refuse_locked_statement(const char* verb, bool implicit_scope, const std::string& error) {
+    if (implicit_scope) rollback_sql_transaction(error.c_str());
+    dml_error(DiagnosticCode::RowLocked) << "SQLSEL: " << verb << " refused -- " << error << ".\n";
+    if (!implicit_scope)
+        dml_info() << "SQLSEL: the statement had no effect; the transaction is still open.\n";
+}
+
 // The refusal for a statement whose staging failed. In an explicit
 // transaction whose savepoint held, the transaction stays open and says so;
 // otherwise it is rolled back, which is the whole scope for an autocommit.
@@ -13561,6 +13708,10 @@ bool execute_update_statement(const std::string& statement) {
         dml_error(error_code) << "SQLSEL: UPDATE refused -- " << error << ".\n";
         return true;
     }
+    if (!lock_dml_rows(*table.area, changes, error)) {   // DQ-0161, RL-1
+        refuse_locked_statement("UPDATE", implicit_scope, error);
+        return true;
+    }
     // WM-10: memo texts become objects only now, after every value passed.
     if (!append_memo_objects(*table.area, changes, error, error_code)) {
         if (implicit_scope) rollback_sql_transaction(error.c_str());
@@ -13641,6 +13792,10 @@ bool execute_delete_statement(const std::string& statement) {
     if (!error.empty()) {
         if (implicit_scope) rollback_sql_transaction(error.c_str());
         dml_error(error_code) << "SQLSEL: DELETE refused -- " << error << ".\n";
+        return true;
+    }
+    if (!lock_dml_rows(*table.area, changes, error)) {   // DQ-0161, RL-1
+        refuse_locked_statement("DELETE", implicit_scope, error);
         return true;
     }
     bool undone = false;

@@ -77,6 +77,59 @@ Found on the way and fixed in the same PR (DQ-0162):
 `dottalkpp_ddict_catalog_view_test` did not link on development (cmd_ddict.cpp
 needs ddict_schema_model.cpp since the metadata viewer M4a move); now 226 PASS.
 
+## R2 as built (2026-12-19 PT, DQ-0161)
+
+SQLsel transactions use R1's locks when `DOTTALK_ROW_WRITE_LOCKS=1` (or ON).
+Off by default: with the switch off every path is the old table-level intent,
+byte for byte. R3 decides the default.
+
+SQLsel (`src/cli/sqlsel_statement.cpp`):
+
+- Enlist: shared writer intent (`try_lock_table_writer`) instead of the
+  exclusive intent, and `journal_note_buffer_on(..., allow_slot=true)`, so each
+  writer has its own journal slot. A borrowed lock (CLI FLOCK, TABLE ON) stays
+  as it was.
+- UPDATE and DELETE: each target row is locked (`try_lock_record_staged`)
+  before anything is staged. Rows this transaction inserted, rows already held
+  and recno 0 are skipped. `Busy` (another writer is committing) is retried up
+  to the write wait (`SET REPROCESS`); `Refused` refuses THE STATEMENT with
+  HYT00 (`DiagnosticCode::RowLocked`), releases the rows that statement took,
+  and in an explicit transaction says the transaction is still open (RL-1).
+- INSERT: no row lock; the row is appended at commit (OI-043 option A).
+- Commit: the commit fence (`try_lock_table_commit_fence`, retried up to the
+  write wait), then `other_journal_needs_recovery` (a crashed writer's
+  committed rows are replayed first, refusal otherwise), then the existing
+  pending mark and apply. `try_lock_table` now borrows an own fence, scanning
+  with `SidecarSkip::ForFence`, so `cli::fence::TableFence` inside the apply
+  works unchanged.
+- Release: fence, staged rows, writer sidecar.
+
+Engine fix found by the two-writer test (`src/xbase/dbf_file.cpp`,
+`DbArea::appendBlank`): the new record number came from this area's in-memory
+count. With two writers each committing an INSERT, the second area did not know
+about the first one's row, named it as its own, and its field writes overwrote
+it (both commits answered ok, one row lost). The decision above that OI-043
+"cannot collide" was true only while one writer existed at a time. Now the
+number comes from where the row was written (file end), never smaller than the
+old rule. The bulk append path (IMPORTSQL) is single-writer and is unchanged.
+
+Server wording (`gui/uidef/uidef_data_server.cpp`): HYT00 says another user is
+changing this row, nothing was staged for this cell, and the other staged edits
+are kept.
+
+Proof (cloud Linux, 2026-12-19 PT):
+
+- `uidef_two_client_test --row-locks` (new ctest `uidef_two_client_test_row_locks`):
+  58 of 58. S2 clash = HYT00; S2b/S2c B stages and commits another row while A
+  holds row 1, B's earlier edit survives; S8 two writers each insert and update,
+  both commit, count +2 with distinct keys (failed before the append fix: one
+  row lost); S9 a staged DELETE holds its row (HYT00 for the other writer).
+- Table-level mode (switch off): 48 of 48, unchanged.
+- Lock protocol G1-G10 PASS, table state store 24 of 24, ctest 91 of 95 (one skipped) and
+  REGRESSION CURATED SUITE 24 of 39: the same failures as clean development in
+  this container, verdict lines identical.
+- Windows: `D:\code\ccode\tmp\Check-RL2-Windows.ps1`.
+
 ## What we have today (measured in M5c, cloud Linux and Grimwood)
 
 - An app's first staged edit takes the whole table for its transaction:

@@ -8,7 +8,12 @@
 // status: experimental
 // @dottalk.contract X64BASE_SQLD_SERVER_V1
 //
-// uidef_two_client_test <x64base_sqld> <dottalkpp> [--source <bundle>] [--keep] [--serve <seconds>]
+// uidef_two_client_test <x64base_sqld> <dottalkpp> [--source <bundle>] [--keep] [--serve <seconds>] [--row-locks]
+//
+// --row-locks (record-level writers, DQ-0161): the server runs with
+// DOTTALK_ROW_WRITE_LOCKS=1. S2 then expects HYT00 for the clashing row (RL-1),
+// S2b that B stages another row while A holds one, and S2c that B's earlier
+// edit survives the refusal and commits.
 //
 // Owner, 2026-12-17 PT: "when we get to it we should open two guiapps over the
 // server to see how they interact". This is the scripted half of that test.
@@ -68,6 +73,7 @@ void uidef_host_release() {}
 
 namespace {
 int g_fail = 0, g_pass = 0, g_findings = 0;
+bool g_row_locks = false;   // --row-locks (DQ-0161)
 void check(bool ok, const std::string& what) {
     if (ok) { ++g_pass; return; }
     ++g_fail;
@@ -319,7 +325,11 @@ void scenarios(const Scratch& s) {
             std::cout << "OBSERVED S2 B's commit was refused after A's: " << b << "\n";
         else if (!said.empty()) {
             std::cout << "OBSERVED S2 B could not stage while A's edit was open (refused at once, no wait): " << said << "\n";
-            check(said.find("40001") != std::string::npos, "S2 B's edit of a row A holds is refused with 40001: " + said);
+            if (g_row_locks)
+                check(said.find("HYT00") != std::string::npos && said.find("row") != std::string::npos,
+                      "S2 B's edit of the row A holds is refused with HYT00, that row only: " + said);
+            else
+                check(said.find("40001") != std::string::npos, "S2 B's edit of a row A holds is refused with 40001: " + said);
             check(final_value == "Ann A", "S2 A's committed value stands ('" + final_value + "')");
         }
     }
@@ -362,7 +372,15 @@ void scenarios(const Scratch& s) {
                         "outlive the transaction the server already rolled back.");
             else if (k2_after == "Dee D")
                 std::cout << "OBSERVED S2c B's earlier edit survived the refusal and committed\n";
+            if (g_row_locks) {
+                check(clash.find("HYT00") != std::string::npos, "S2c B's edit of A's row is refused with HYT00: " + clash);
+                check(b.rfind("Committed", 0) == 0 && k2_after == "Dee D",
+                      "S2c B's earlier edit survived the refusal and committed (RL-1): " + b);
+            } else {
+                check(false, "S2b with table-level writers B must not stage another row while A holds one");
+            }
         } else {
+            if (g_row_locks) check(false, "S2b record-level writers: B stages another row while A holds one: " + other);
             std::cout << "OBSERVED S2b the lock is the whole table: B could not stage row " << K2 << ": " << other << "\n";
             // S2c across tables: B stages an Items edit first (a second grid, as
             // the app's other tab), then edits A's locked Customers row.
@@ -489,6 +507,87 @@ void scenarios(const Scratch& s) {
         st.say(c + "; reader finds it by WHERE: " + std::to_string(R.count(std::string(kCoded) + " = 'M5C-IDX'")));
         check(c.rfind("Committed", 0) == 0, "S7 B commits the key-field edit: " + c);
     }
+    // S8 (record-level writers): two raw connections each INSERT a row and
+    // UPDATE a different existing row in open transactions, then both commit.
+    // Each new row gets its own key at its commit (OI-043 option A); nothing
+    // is lost; a third connection sees both. Then a DELETE clash keeps X's
+    // other work (RL-1).
+    if (g_row_locks) {
+        xwp::client::Client X, Y;
+        std::string e1, e2;
+        const bool cx = X.connect("127.0.0.1", s.port, "cascade", {{"read_only", "0"}}, "two-client-x", e1) &&
+                        X.auth("member.ai.wbclienta", token_of(s.token_a), e1);
+        const bool cy = Y.connect("127.0.0.1", s.port, "cascade", {{"read_only", "0"}}, "two-client-y", e2) &&
+                        Y.auth("member.ai.wbclientb", token_of(s.token_b), e2);
+        check(cx && cy, "S8 two raw writers connect: " + e1 + e2);
+        if (cx && cy) {
+            const auto keys = R.c.query(std::string("SELECT ") + kKey + " FROM " + kTable + " ORDER BY " + kKey, 4);
+            auto key_at = [&](std::size_t i) {
+                return keys.ok() && keys.rows.size() > i
+                    ? trim(keys.rows[i][0].text.empty() ? std::to_string(keys.rows[i][0].i) : keys.rows[i][0].text)
+                    : std::string();
+            };
+            const std::string k3 = key_at(2), k4 = key_at(3);
+            const auto before = R.count();
+            const auto old3 = R.value(k3, kField), old4 = R.value(k4, kField);
+            auto ok = [](const xwp::client::Result& r) { return r.ok() ? std::string() : r.message(); };
+            Step st("S8 X and Y each insert a row and update another row, in open transactions");
+            std::string said;
+            said += ok(X.txn(xwp::Txn::AutocommitOff));
+            said += ok(Y.txn(xwp::Txn::AutocommitOff));
+            said += ok(X.query(std::string("INSERT INTO ") + kTable + " (" + kCoded + ", Customer_Name) VALUES ('RL-X', 'Row lock X')"));
+            said += ok(Y.query(std::string("INSERT INTO ") + kTable + " (" + kCoded + ", Customer_Name) VALUES ('RL-Y', 'Row lock Y')"));
+            said += ok(X.query(std::string("UPDATE ") + kTable + " SET " + kField + " = 'X three' WHERE " + kKey + " = " + k3));
+            said += ok(Y.query(std::string("UPDATE ") + kTable + " SET " + kField + " = 'Y four' WHERE " + kKey + " = " + k4));
+            const auto mid = R.count();
+            const auto cxr = X.txn(xwp::Txn::Commit);
+            const auto cyr = Y.txn(xwp::Txn::Commit);
+            st.say((said.empty() ? std::string("staged") : said) + "; reader during: " + std::to_string(mid) +
+                   " rows; X commit " + (cxr.ok() ? "ok" : cxr.message()) + ", Y commit " + (cyr.ok() ? "ok" : cyr.message()));
+            check(said.empty(), "S8 both writers stage beside each other: " + said);
+            check(mid == before, "S8 no dirty read: the reader counts " + std::to_string(before) + " while both are open");
+            check(cxr.ok() && cyr.ok(), "S8 both commit: " + cxr.message() + " / " + cyr.message());
+            check(R.count() == before + 2, "S8 the reader counts both new rows (" + std::to_string(R.count()) + ")");
+            check(R.count(std::string(kCoded) + " = 'RL-X'") == 1 && R.count(std::string(kCoded) + " = 'RL-Y'") == 1,
+                  "S8 each new row once");
+            const auto kx = R.c.query(std::string("SELECT ") + kKey + " FROM " + kTable + " WHERE " + kCoded + " = 'RL-X'");
+            const auto ky = R.c.query(std::string("SELECT ") + kKey + " FROM " + kTable + " WHERE " + kCoded + " = 'RL-Y'");
+            const std::string skx = kx.ok() && !kx.rows.empty() ? trim(kx.rows[0][0].text.empty() ? std::to_string(kx.rows[0][0].i) : kx.rows[0][0].text) : "?";
+            const std::string sky = ky.ok() && !ky.rows.empty() ? trim(ky.rows[0][0].text.empty() ? std::to_string(ky.rows[0][0].i) : ky.rows[0][0].text) : "?";
+            std::cout << "STEP S8 new keys: X " << skx << ", Y " << sky << "\n";
+            check(skx != "?" && sky != "?" && skx != sky, "S8 the two new rows got different keys");
+            check(R.value(k3, kField) == "X three" && R.value(k4, kField) == "Y four",
+                  "S8 both updates landed (no lost update)");
+
+            // S9: X stages a DELETE of the Y row and an UPDATE of k3; Y's
+            // UPDATE of the row X is deleting is refused (HYT00) and Y's other
+            // staged edit survives; then X rolls back, so nothing X did lands.
+            Step s9("S9 X stages a delete + an update; Y clashes on the deleted row");
+            std::string s9said;
+            s9said += ok(X.txn(xwp::Txn::AutocommitOff));
+            s9said += ok(Y.txn(xwp::Txn::AutocommitOff));
+            s9said += ok(X.query(std::string("DELETE FROM ") + kTable + " WHERE " + kKey + " = " + sky));
+            s9said += ok(Y.query(std::string("UPDATE ") + kTable + " SET " + kField + " = 'Y keeps' WHERE " + kKey + " = " + k4));
+            const auto clash = Y.query(std::string("UPDATE ") + kTable + " SET " + kField + " = 'Y clash' WHERE " + kKey + " = " + sky);
+            const auto xr = X.txn(xwp::Txn::Rollback);
+            const auto yr = Y.txn(xwp::Txn::Commit);
+            s9.say((s9said.empty() ? std::string("staged") : s9said) + "; Y's clash: " + clash.message() +
+                   "; X rollback " + (xr.ok() ? "ok" : xr.message()) + ", Y commit " + (yr.ok() ? "ok" : yr.message()));
+            check(s9said.empty(), "S9 X and Y stage: " + s9said);
+            check(!clash.ok() && clash.message().find("HYT00") != std::string::npos,
+                  "S9 Y's edit of the row X is deleting is refused with HYT00: " + clash.message());
+            check(yr.ok() && R.value(k4, kField) == "Y keeps", "S9 Y's other edit survived and committed");
+            check(R.count(std::string(kCoded) + " = 'RL-Y'") == 1, "S9 X's rolled-back delete did not land");
+            // Put the rows back as they were.
+            (void)X.txn(xwp::Txn::AutocommitOn);
+            (void)X.query(std::string("UPDATE ") + kTable + " SET " + kField + " = '" + old3 + "' WHERE " + kKey + " = " + k3);
+            (void)X.query(std::string("UPDATE ") + kTable + " SET " + kField + " = '" + old4 + "' WHERE " + kKey + " = " + k4);
+            (void)X.query(std::string("DELETE FROM ") + kTable + " WHERE " + kCoded + " IN ('RL-X', 'RL-Y')");
+            check(R.count() == before, "S9 the extra rows are deleted again");
+        }
+        X.bye();
+        Y.bye();
+    }
     B.p->close_all();
     R.c.bye();
 }
@@ -533,7 +632,7 @@ void seek_check(const Scratch& s, const fs::path& cli) {
 
 int main(int argc, char** argv) {
     if (argc < 3) {
-        std::cout << "usage: uidef_two_client_test <x64base_sqld> <dottalkpp> [--source <bundle>] [--keep] [--serve <seconds>]\n";
+        std::cout << "usage: uidef_two_client_test <x64base_sqld> <dottalkpp> [--source <bundle>] [--keep] [--serve <seconds>] [--row-locks]\n";
         return 2;
     }
     xwp::net::Startup wsa;
@@ -550,6 +649,16 @@ int main(int argc, char** argv) {
         if (a == "--source" && i + 1 < argc) source = argv[++i];
         else if (a == "--keep") keep = true;
         else if (a == "--serve" && i + 1 < argc) serve = std::atoi(argv[++i]);
+        else if (a == "--row-locks") g_row_locks = true;
+    }
+    if (g_row_locks) {
+        // The server is a child process: it inherits this.
+#ifdef _WIN32
+        _putenv_s("DOTTALK_ROW_WRITE_LOCKS", "1");
+#else
+        setenv("DOTTALK_ROW_WRITE_LOCKS", "1", 1);
+#endif
+        std::cout << "MODE record-level writers (DOTTALK_ROW_WRITE_LOCKS=1)\n";
     }
     if (source.empty() || !fs::is_directory(source / "dbf")) {
         std::cout << "FAIL no bundle with a dbf/ folder at '" << source.string() << "'\n";

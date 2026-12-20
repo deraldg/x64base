@@ -417,6 +417,8 @@ if(UIDEF_BUILD_WORKBENCH)
     add_test(NAME uidef_metadata_server_test COMMAND uidef_metadata_server_test "$<TARGET_FILE:x64base_sqld>")
     if(TARGET dottalkpp)
       add_test(NAME uidef_two_client_test COMMAND uidef_two_client_test "$<TARGET_FILE:x64base_sqld>" "$<TARGET_FILE:dottalkpp>")
+      # Record-level writers (DQ-0161): the same scenarios with DOTTALK_ROW_WRITE_LOCKS=1.
+      add_test(NAME uidef_two_client_test_row_locks COMMAND uidef_two_client_test "$<TARGET_FILE:x64base_sqld>" "$<TARGET_FILE:dottalkpp>" --row-locks)
     endif()
   endif()
   add_test(NAME uidef_images_test COMMAND uidef_images_test)

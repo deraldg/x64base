@@ -495,6 +495,11 @@ std::string ServerProvider::stage(const std::string& sql) {
 // A lock refusal in words a person can act on, with the server's own text after it.
 std::string ServerProvider::busy(const xwp::client::Result& r) {
     const std::string m = r.message();
+    // Record-level writers (DQ-0161, RL-1): HYT00 means another app holds this
+    // ROW; this connection's other staged edits are untouched.
+    if (m.find("HYT00") != std::string::npos)
+        return "Another user is changing this row and has not committed yet. Nothing staged for this cell; your "
+               "other staged edits are kept. Try again after they commit or roll back. (" + m + ")";
     if (m.find("lock exists") == std::string::npos) return m;
     return "Another user is changing this table and has not committed yet, so it is locked until they commit or "
            "roll back. Nothing staged; try again after that. (" + m + ")";
