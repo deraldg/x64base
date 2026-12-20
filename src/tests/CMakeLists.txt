@@ -860,6 +860,9 @@ add_executable(dottalkpp_ddict_catalog_view_test
   ${CMAKE_SOURCE_DIR}/src/datadict/ddict_dbf_reader.cpp
   ${CMAKE_SOURCE_DIR}/src/datadict/ddict_object_resolver.cpp
   ${CMAKE_SOURCE_DIR}/src/datadict/ddict_read_helpers.cpp
+  # cmd_ddict.cpp's DIFF / ANOMALIES / FROM read the metadata model (M4a moved
+  # it here from gui/uidef; DQ-0162).
+  ${CMAKE_SOURCE_DIR}/src/datadict/ddict_schema_model.cpp
   # cmd_ddict.cpp's scope_from_folder calls dottalk::paths::get_slot.
   ${CMAKE_SOURCE_DIR}/src/common/path_state.cpp
 )

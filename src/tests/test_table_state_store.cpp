@@ -35,6 +35,17 @@
 //   H4  drop_from(mark) removes exactly the writes made after the mark
 //   H5  journal_truncate_to cuts the redo log back to its marked length, and
 //       the next redo line lands after the cut
+//
+// Record-level writers (owner ruling 2026-12-19 PT) add journal slots:
+//
+//   J1  with allow_slot, a second store takes "<dbf>.tbj2" instead of a refusal
+//   J2  a third takes "<dbf>.tbj3"; without allow_slot the refusal is unchanged
+//   J3  journal_extra_slots lists the slots on disk, in order
+//   J4  a committed log left in a slot with no live owner is NeedsRecovery,
+//       seen by inspect and by other_journal_needs_recovery
+//   J5  a live writer's own slot is not "another" journal needing recovery
+//   J6  recovery on open replays the slot and removes it
+//   J7  slot 1, freed, is taken again first
 
 #include "cli/table_state.hpp"
 #include "xbase.hpp"
@@ -53,7 +64,7 @@ namespace {
 
 int g_checks = 0;
 int g_failed = 0;
-constexpr int kDeclaredMarkers = 17;
+constexpr int kDeclaredMarkers = 24;
 
 void check(bool ok, const std::string& marker, const std::string& detail) {
     ++g_checks;
@@ -165,6 +176,90 @@ int main() {
         (void)tbl::journal_note_rollback(1);
     }
     b.reset();
+
+    // ---- J1..J7: one journal per writer (record-level writers) -------------
+    {
+        const fs::path jdbf = root / "WMJS.dbf";
+        if (!make_table(jdbf, err)) {
+            std::cerr << "FAIL: slot fixture table could not be built (" << err << ")\n";
+            return 1;
+        }
+        {
+            xbase::DbArea fill; fill.open(jdbf.string());
+            fill.appendBlank(); fill.appendBlank(); fill.close();
+        }
+        const std::string slot2 = tbl::journal_slot_path(jdbf.string(), 2);
+        const std::string slot3 = tbl::journal_slot_path(jdbf.string(), 3);
+        auto w1 = tbl::create_table_state_store(xbase::locks::new_owner());
+        auto w2 = tbl::create_table_state_store(xbase::locks::new_owner());
+        auto w3 = tbl::create_table_state_store(xbase::locks::new_owner());
+        auto open_in = [&](tbl::TableStateStore* st, bool allow, tbl::JournalOpenRefusal* r) {
+            tbl::TableStateStoreScope in(st);
+            tbl::set_persistence_mode(0, tbl::BufferPersistenceMode::RamJournal);
+            return tbl::journal_note_buffer_on(0, jdbf.string(), r, allow);
+        };
+        tbl::JournalOpenRefusal r;
+        const bool o1 = open_in(w1.get(), true, &r);
+        const bool o2 = open_in(w2.get(), true, &r);
+        check(o1 && o2 && fs::exists(jdbf.string() + ".tbj") && fs::exists(slot2),
+              "RLJ_J1_second_writer_takes_slot_2", "slot 2 not taken: " + r.reason);
+        const bool plain = open_in(w3.get(), false, &r);
+        const bool plain_refused = !plain && r.cause == tbl::JournalOpenCause::ForeignOwner;
+        const bool o3 = open_in(w3.get(), true, &r);
+        check(plain_refused && o3 && fs::exists(slot3), "RLJ_J2_third_takes_slot_3_plain_refused",
+              "plain refused " + std::to_string(plain_refused) + ", slot 3 " + std::to_string(o3));
+        const auto extra = tbl::journal_extra_slots(jdbf.string());
+        check(extra.size() == 2 && extra[0] == slot2 && extra[1] == slot3,
+              "RLJ_J3_extra_slots_listed_in_order", "listed " + std::to_string(extra.size()));
+        // w3 commits a change to record 2 and "crashes": its store goes away
+        // with the C marker on disk.
+        bool w3_ok = false;
+        {
+            tbl::TableStateStoreScope in(w3.get());
+            tbl::set_enabled(0, true);
+            tbl::ChangeEntry e;
+            e.recno = 2;
+            e.dirty_flags = tbl::CHANGE_UPDATE;
+            e.priority = tbl::get_tb(0).add_change(2, tbl::CHANGE_UPDATE, nullptr, 1, "77");
+            e.new_values[1] = "77";
+            w3_ok = tbl::journal_note_change(0, e) && tbl::journal_begin_commit(0);
+        }
+        w3.reset();
+        const bool needs = fs::exists(slot3) &&
+            tbl::inspect_table_buffer_journal(jdbf.string()) == tbl::JournalOnOpen::NeedsRecovery &&
+            tbl::other_journal_needs_recovery(jdbf.string(), jdbf.string() + ".tbj");
+        check(w3_ok && needs, "RLJ_J4_crashed_slot_needs_recovery",
+              std::string("commit ") + (w3_ok ? "ok" : "failed") + ", slot 3 " +
+                  (fs::exists(slot3) ? "kept" : "gone"));
+        check(tbl::other_journal_needs_recovery(jdbf.string(), slot3) == false,
+              "RLJ_J5_own_slot_is_not_another", "the crashed slot counted against itself");
+        w1.reset();
+        w2.reset();
+        bool replayed = false;
+        std::string val;
+        {
+            xbase::DbArea rec; rec.open(jdbf.string());
+            tbl::RecoverStats st;
+            replayed = tbl::recover_table_buffer_journal(rec, &st) && st.applied == 1;
+            rec.gotoRec64(2); rec.readCurrent();
+            val = rec.get(1);
+            rec.close();
+        }
+        const bool trimmed = val.find("77") != std::string::npos;
+        check(replayed && trimmed && !fs::exists(slot3) && !fs::exists(slot3 + ".lock"),
+              "RLJ_J6_recovery_replays_the_slot",
+              "replayed " + std::to_string(replayed) + ", value '" + val + "'");
+        auto w4 = tbl::create_table_state_store(xbase::locks::new_owner());
+        const bool o4 = open_in(w4.get(), true, &r);
+        bool slot1 = false;
+        {
+            tbl::TableStateStoreScope in(w4.get());
+            slot1 = o4 && fs::exists(jdbf.string() + ".tbj.lock");
+            (void)tbl::journal_note_rollback(0);
+        }
+        w4.reset();
+        check(slot1, "RLJ_J7_freed_slot_1_taken_first", "slot 1 not reused: " + r.reason);
+    }
 
     // ---- H1..H3: history mode's sequence and capacity (WM-4a) ---------------
     auto h = tbl::create_table_state_store(xbase::locks::new_owner());

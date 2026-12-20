@@ -730,10 +730,16 @@ static std::string describe_lock_holder(const std::string& lock_path) {
     return out;
 }
 
+// Record-level writers: while slot 1 is tried for a writer that may use
+// another slot, a refusal that only means "slot 1 is someone else's" is not
+// news and is not printed.
+static thread_local bool t_quiet_slot_refusal = false;
+
 static bool journal_refuse_open(BufferJournalInfo& j, const std::string& log_path,
                                 const std::string& why, JournalOpenCause cause,
                                 JournalOpenRefusal* refusal) {
     if (refusal) *refusal = {cause, why};
+    if (!(t_quiet_slot_refusal && cause == JournalOpenCause::ForeignOwner))
     std::cout << "TABLE BUFFER: journal NOT opened -- " << log_path << "\n"
               << why
               << "  Buffered changes are still held in memory, but COMMIT will refuse\n"
@@ -745,7 +751,65 @@ static bool journal_refuse_open(BufferJournalInfo& j, const std::string& log_pat
     return false;
 }
 
-bool journal_note_buffer_on(int area0, const std::string& table_name, JournalOpenRefusal* refusal) {
+static bool journal_open_impl(int area0, const std::string& table_name,
+                              JournalOpenRefusal* refusal, const std::string& forced_path);
+
+// ---- Record-level writers: one journal per writer (2026-12-19 PT) -----------
+//
+// "<dbf>.tbj" is single-owner (AIF-178 M1): its lock says whose transaction
+// it holds. Several writers on one table therefore need several logs. Slot 1
+// is the old name, so a lone writer -- and every build before this one --
+// sees exactly what it always did. Slot n >= 2 is "<dbf>.tbj<n>", lock
+// "<dbf>.tbj<n>.lock". Recovery and inspection read every slot.
+std::string journal_slot_path(const std::string& dbf_path, int slot) {
+    return slot <= 1 ? dbf_path + ".tbj" : dbf_path + ".tbj" + std::to_string(slot);
+}
+
+std::vector<std::string> journal_extra_slots(const std::string& dbf_path) {
+    namespace fs = std::filesystem;
+    std::vector<std::pair<int, std::string>> found;
+    const fs::path db(dbf_path);
+    const std::string prefix = db.filename().string() + ".tbj";
+    std::error_code ec;
+    fs::directory_iterator it(db.has_parent_path() ? db.parent_path() : fs::current_path(), ec), end;
+    for (; !ec && it != end; it.increment(ec)) {
+        const std::string name = it->path().filename().string();
+        if (name.size() <= prefix.size() || name.compare(0, prefix.size(), prefix) != 0) continue;
+        const std::string tail = name.substr(prefix.size());
+        if (tail.size() > 3 || tail.find_first_not_of("0123456789") != std::string::npos) continue;
+        const int n = std::atoi(tail.c_str());
+        if (n < 2 || n > kMaxJournalSlots) continue;
+        found.emplace_back(n, journal_slot_path(dbf_path, n));
+    }
+    std::sort(found.begin(), found.end());
+    std::vector<std::string> out;
+    for (auto& f : found) out.push_back(std::move(f.second));
+    return out;
+}
+
+bool journal_note_buffer_on(int area0, const std::string& table_name, JournalOpenRefusal* refusal,
+                            bool allow_slot) {
+    if (!allow_slot || table_name.empty())
+        return journal_open_impl(area0, table_name, refusal, std::string{});
+    JournalOpenRefusal local;
+    JournalOpenRefusal* r = refusal ? refusal : &local;
+    {
+        t_quiet_slot_refusal = true;
+        const bool ok = journal_open_impl(area0, table_name, r, std::string{});
+        t_quiet_slot_refusal = false;
+        if (ok || r->cause != JournalOpenCause::ForeignOwner) return ok;
+    }
+    for (int slot = 2; slot <= kMaxJournalSlots; ++slot) {
+        t_quiet_slot_refusal = slot < kMaxJournalSlots;
+        const bool ok = journal_open_impl(area0, table_name, r, journal_slot_path(table_name, slot));
+        t_quiet_slot_refusal = false;
+        if (ok || r->cause != JournalOpenCause::ForeignOwner) return ok;
+    }
+    return false;
+}
+
+static bool journal_open_impl(int area0, const std::string& table_name,
+                              JournalOpenRefusal* refusal, const std::string& forced_path) {
     if (refusal) *refusal = {};
     if (!is_persistent_enabled(area0)) return true;
 
@@ -756,7 +820,9 @@ bool journal_note_buffer_on(int area0, const std::string& table_name, JournalOpe
     // after a COMMIT), and only then the old cwd-relative fallback.
     std::string want;
     std::string header_name = table_name;
-    if (!table_name.empty()) {
+    if (!forced_path.empty()) {
+        want = forced_path;
+    } else if (!table_name.empty()) {
         want = table_name + ".tbj";
     } else if (!j.path.empty()) {
         want = j.path;
@@ -1203,9 +1269,33 @@ bool journal_note_rollback(int area0) {
 
 // WM-7c (AIF-177): see table_state.hpp. Mirrors the first half of
 // recover_table_buffer_journal below and stops before anything it would write.
+static JournalOnOpen inspect_journal_at(const std::string& dbf_path, const std::string& path);
+
 JournalOnOpen inspect_table_buffer_journal(const std::string& dbf_path) {
     if (is_engine_state_file(dbf_path)) return JournalOnOpen::None;
-    const std::string path = dbf_path + ".tbj";
+    // Every slot; the worst answer wins (NeedsRecovery > InProgress > None).
+    JournalOnOpen worst = inspect_journal_at(dbf_path, dbf_path + ".tbj");
+    for (const auto& slot : journal_extra_slots(dbf_path)) {
+        if (worst == JournalOnOpen::NeedsRecovery) break;
+        const JournalOnOpen one = inspect_journal_at(dbf_path, slot);
+        if (one == JournalOnOpen::NeedsRecovery ||
+            (one == JournalOnOpen::InProgress && worst == JournalOnOpen::None)) worst = one;
+    }
+    return worst;
+}
+
+bool other_journal_needs_recovery(const std::string& dbf_path, const std::string& except_log) {
+    if (is_engine_state_file(dbf_path)) return false;
+    std::vector<std::string> logs{dbf_path + ".tbj"};
+    for (auto& s : journal_extra_slots(dbf_path)) logs.push_back(std::move(s));
+    for (const auto& log : logs) {
+        if (!except_log.empty() && same_file_path(log, except_log)) continue;
+        if (inspect_journal_at(dbf_path, log) == JournalOnOpen::NeedsRecovery) return true;
+    }
+    return false;
+}
+
+static JournalOnOpen inspect_journal_at(const std::string& dbf_path, const std::string& path) {
     {
         std::error_code ec;
         if (!std::filesystem::exists(path, ec)) return JournalOnOpen::None;
@@ -1256,6 +1346,8 @@ JournalOnOpen inspect_table_buffer_journal(const std::string& dbf_path) {
     return JournalOnOpen::NeedsRecovery;
 }
 
+static bool recover_journal_at(xbase::DbArea& area, const std::string& path, RecoverStats& stats);
+
 // Crash recovery: replay a committed <dbf>.tbj on open, else discard it.
 bool recover_table_buffer_journal(xbase::DbArea& area, RecoverStats* out) {
     RecoverStats local;
@@ -1269,8 +1361,22 @@ bool recover_table_buffer_journal(xbase::DbArea& area, RecoverStats* out) {
     // journal is a bug to be found, not a file to be quietly consumed.
     if (is_engine_state_file(area.filename())) return false;
 
-    const std::string path = area.filename() + ".tbj";
+    // Record-level writers: slot 1 first, then any "<dbf>.tbj<n>" a crashed
+    // writer left. Counts add up; a kept log in any slot is a kept log.
+    bool any = recover_journal_at(area, area.filename() + ".tbj", stats);
+    for (const auto& slot : journal_extra_slots(area.filename())) {
+        RecoverStats one;
+        if (recover_journal_at(area, slot, one)) any = true;
+        stats.applied += one.applied;
+        stats.skipped += one.skipped;
+        stats.chunk_skipped += one.chunk_skipped;
+        if (one.chunk_done_recno > stats.chunk_done_recno) stats.chunk_done_recno = one.chunk_done_recno;
+        stats.log_kept = stats.log_kept || one.log_kept;
+    }
+    return any;
+}
 
+static bool recover_journal_at(xbase::DbArea& area, const std::string& path, RecoverStats& stats) {
     {
         std::error_code ec;
         if (!std::filesystem::exists(path, ec)) return false;   // the common case

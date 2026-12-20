@@ -295,8 +295,16 @@ struct JournalOpenRefusal {
     std::string reason;
 };
 // Optional structured refusal is reset on every call, including persistence-off.
+// allow_slot (record-level writers, 2026-12-19 PT): when "<dbf>.tbj" belongs
+// to another live writer, take the first free "<dbf>.tbj<n>" (n = 2 ..
+// kMaxJournalSlots) instead of refusing. Off, the call is exactly as before.
 bool journal_note_buffer_on(int area0, const std::string& table_name = std::string{},
-                            JournalOpenRefusal* refusal = nullptr);
+                            JournalOpenRefusal* refusal = nullptr,
+                            bool allow_slot = false);
+inline constexpr int kMaxJournalSlots = 64;
+std::string journal_slot_path(const std::string& dbf_path, int slot);
+// The "<dbf>.tbj<n>" (n >= 2) files that exist now, in slot order.
+std::vector<std::string> journal_extra_slots(const std::string& dbf_path);
 bool journal_note_change(int area0, const ChangeEntry& entry);
 
 // WM-4b (AIF-177) statement savepoint on the redo log. journal_mark records
@@ -445,6 +453,11 @@ bool recover_table_buffer_journal(xbase::DbArea& area, RecoverStats* out = nullp
 //                  a log this build cannot judge): the DBF may be stale
 enum class JournalOnOpen { None, InProgress, NeedsRecovery };
 JournalOnOpen inspect_table_buffer_journal(const std::string& dbf_path);
+// True when a journal slot of this table OTHER than `except_log` holds a
+// decided transaction no live writer will finish (inspect: NeedsRecovery). A
+// record-level writer checks this under its commit fence: a crashed writer's
+// committed rows must be replayed before anyone writes over them.
+bool other_journal_needs_recovery(const std::string& dbf_path, const std::string& except_log);
 
 // Write one staged field into the CURRENT record of `area` (AIF-169 P3b). The
 // rule WAL replay uses (COMMIT writes the same rule out inline in

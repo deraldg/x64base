@@ -131,6 +131,22 @@ inline std::vector<std::filesystem::path> same_stem_companions(const std::filesy
     // outlives its table is replayed into the next table of that name. The
     // areaN.tbj fallback is keyed to a work-area slot and is not swept.
     files.push_back(dir / (dbf_path.filename().string() + ".tbj"));
+    // Record-level writers (2026-12-19 PT): extra journal slots "<dbf>.tbj<n>",
+    // n = 2..64, one per concurrent writer. Recovery reads them like slot 1.
+    {
+        const std::string prefix = dbf_path.filename().string() + ".tbj";
+        std::error_code ec;
+        for (fs::directory_iterator it(dir.empty() ? fs::path(".") : dir, ec), end;
+             !ec && it != end; it.increment(ec)) {
+            const std::string name = it->path().filename().string();
+            if (name.size() <= prefix.size() || name.size() > prefix.size() + 2 ||
+                name.compare(0, prefix.size(), prefix) != 0) continue;
+            const std::string tail = name.substr(prefix.size());
+            if (tail.find_first_not_of("0123456789") != std::string::npos) continue;
+            const int n = std::stoi(tail);
+            if (n >= 2 && n <= 64) files.push_back(it->path());
+        }
+    }
 
     // Public index containers/files (optional, active INDEXES root)
     const fs::path inx = dottalk::paths::resolve_index(stem + ".inx");

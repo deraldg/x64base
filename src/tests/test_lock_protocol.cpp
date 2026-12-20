@@ -730,6 +730,106 @@ int main(int argc, char** argv) {
         std::cout << "write_intent_ladder: " << (ok ? "PASS" : "FAIL") << "\n";
     }
     {
+        // G10: record-level writers (owner ruling 2026-12-19 PT, "record level
+        // locks"). Two writers share a table; each holds only its staged rows.
+        using namespace xbase::locks;
+        xbase::DbArea a_area, b_area, c_area, reader_area;
+        a_area.open(dbf.string());
+        b_area.open(dbf.string());
+        c_area.open(dbf.string());
+        reader_area.open(dbf.string(), xbase::DbArea::OpenMode::ReadOnly);
+        const auto a = new_owner("writer.a.g10"), b = new_owner("writer.b.g10"),
+                   c = new_owner("cli.g10"), r = new_owner("reader.g10");
+        const fs::path pending_path(dbf.string() + ".lock.pending");
+        bool g = true;
+        error.clear();
+        g &= require(try_lock_table_writer(a_area, a, &error), "G10 writer A: " + error);
+        g &= require(try_lock_table_writer(b_area, b, &error), "G10 writer B shares: " + error);
+        g &= require(try_lock_table_writer(a_area, a, &error), "G10 writer A re-entrant: " + error);
+        g &= require(holds_table_writer(a_area, a) && !holds_table_writer(a_area, c),
+                     "G10 holds_table_writer");
+        g &= require(!fs::exists(table_lock), "G10 shared intent publishes no table lock");
+        // Readers and other-row writes are admitted; FLOCK and exclusive intent are not.
+        ReadLockFailure rf = ReadLockFailure::None;
+        g &= require(try_lock_read(reader_area, r, &error, &rf) && unlock_read(reader_area, r, &error),
+                     "G10 a reader beside two writers: " + error);
+        g &= require(!try_lock_table(c_area, c, &error) && !fs::exists(table_lock),
+                     "G10 FLOCK refused while writers are open");
+        g &= require(!try_lock_table_intent(c_area, c, &error) && !fs::exists(table_lock),
+                     "G10 exclusive intent refused while writers are open");
+        // Rows: A stages 1, B stages 2. B on 1 is refused; A on 1 re-entrant.
+        g &= require(try_lock_record_staged(a_area, 1, a, &error) == StageLockResult::Locked,
+                     "G10 A stages row 1: " + error);
+        g &= require(try_lock_record_staged(b_area, 2, b, &error) == StageLockResult::Locked,
+                     "G10 B stages row 2: " + error);
+        g &= require(try_lock_record_staged(b_area, 1, b, &error) == StageLockResult::Refused,
+                     "G10 B on A's row is refused");
+        g &= require(try_lock_record_staged(a_area, 1, a, &error) == StageLockResult::Locked,
+                     "G10 A's own row is re-entrant: " + error);
+        // A plain REPLACE lock (CLI) on a staged row is refused; on a free row admitted.
+        g &= require(!try_lock_record(c_area, 1, c, &error), "G10 REPLACE on a staged row refused");
+        // A reader still passes a staged row (nothing written until commit)...
+        g &= require(try_lock_read(reader_area, r, &error, &rf) && unlock_read(reader_area, r, &error),
+                     "G10 reader beside staged rows: " + error);
+        g &= require(try_lock_record(c_area, 3, c, &error), "G10 REPLACE on a free row: " + error);
+        // ...but a reader is refused by the CLI's short write lock, as before.
+        g &= require(!try_lock_read(reader_area, r, &error, &rf), "G10 short write lock still fences readers");
+        // The fence: refused while the CLI's short write lock is in flight.
+        FenceFailure ff = FenceFailure::None;
+        g &= require(!try_lock_table_commit_fence(a_area, a, &error, &ff) && ff == FenceFailure::Busy &&
+                     !fs::exists(table_lock), "G10 fence waits for a short write lock");
+        g &= require(unlock_record(c_area, 3, c, &error), "G10 REPLACE lock release");
+        // Now A fences, past B's shared intent and B's staged row.
+        g &= require(try_lock_table_commit_fence(a_area, a, &error, &ff), "G10 A fences: " + error);
+        LockHolder holder;
+        g &= require(table_lock_holder(a_area, &holder) && holder.owner_id == a.id && holder.intent,
+                     "G10 the fence reads as A's intent");
+        // During A's fence: B's fence is busy, B's new row is Busy, a reader passes
+        // until pending, a third writer may still open.
+        g &= require(!try_lock_table_commit_fence(b_area, b, &error, &ff) && ff == FenceFailure::Busy,
+                     "G10 one fence at a time");
+        g &= require(try_lock_record_staged(b_area, 4, b, &error) == StageLockResult::Busy,
+                     "G10 staging under another's fence is Busy");
+        g &= require(try_lock_table_writer(c_area, c, &error), "G10 a writer opens beside a fence: " + error);
+        g &= require(unlock_table_writer(c_area, c, &error), "G10 that writer closes");
+        g &= require(try_lock_read(reader_area, r, &error, &rf) && unlock_read(reader_area, r, &error),
+                     "G10 reader before pending: " + error);
+        g &= require(try_mark_commit_pending(a_area, a, &error, &rf), "G10 pending under the fence: " + error);
+        g &= require(!try_lock_read(reader_area, r, &error, &rf), "G10 pending fences readers");
+        // A commits: releases fence, its rows, its intent.
+        g &= require(unlock_table(a_area, a, &error) && !fs::exists(table_lock) &&
+                     !fs::exists(pending_path), "G10 A's fence released: " + error);
+        g &= require(release_staged_records(a_area, a) == 1 && !fs::exists(record_lock),
+                     "G10 A's staged row released");
+        g &= require(unlock_table_writer(a_area, a, &error), "G10 A's intent released: " + error);
+        // B may now take row 1; area close drops B's locks by their owner.
+        g &= require(try_lock_record_staged(b_area, 1, b, &error) == StageLockResult::Locked,
+                     "G10 B takes the released row: " + error);
+        g &= require(!try_lock_table(c_area, c, &error), "G10 FLOCK still refused while B is open");
+        b_area.close();
+        g &= require(!fs::exists(record_lock) && !fs::exists(fs::path(dbf.string() + ".lock.2")),
+                     "G10 close drops B's staged rows");
+        g &= require(try_lock_table(c_area, c, &error), "G10 close drops B's intent: " + error);
+        // With a FLOCK up, a writer is refused and leaves no sidecar.
+        g &= require(!try_lock_table_writer(a_area, a, &error) && !holds_table_writer(a_area, a),
+                     "G10 a writer is refused under FLOCK");
+        g &= require(unlock_table(c_area, c, &error), "G10 FLOCK release");
+        // UNLOCK (release_user_locks) keeps a transaction's locks.
+        g &= require(try_lock_table_writer(a_area, a, &error) &&
+                     try_lock_record_staged(a_area, 1, a, &error) == StageLockResult::Locked,
+                     "G10 A again: " + error);
+        a_area.close();
+        g &= require(!fs::exists(record_lock), "G10 close drops A");
+        c_area.close();
+        reader_area.close();
+        std::size_t left = 0;
+        for (const auto& e : fs::directory_iterator(dir))
+            if (e.path().filename().string().rfind("LOCKTX.dbf.lock", 0) == 0) ++left;
+        g &= require(left == 0, "G10 no lock sidecars left behind");
+        ok &= g;
+        std::cout << "record_level_writers: " << (g ? "PASS" : "FAIL") << "\n";
+    }
+    {
         // G9: MW3 (AIF-177, owner ruling 2026-12-15 PT). The exclusive hold that
         // PACK, ZAP, TURBOPACK and FIELDMGR APPEND take is refused by every
         // foreign holder -- intent lock (an ODBC transaction), table lock,
@@ -881,6 +981,6 @@ int main(int argc, char** argv) {
 
     fs::remove_all(dir, ec);
     ok &= require(!fs::exists(dir), "scratch directory did not self-erase");
-    if (ok) std::cout << "lock_protocol: PASS -- table/record handshake, abandoned empty sidecars, shared readers, write-intent ladder, exclusive hold, ACL access and process races\n";
+    if (ok) std::cout << "lock_protocol: PASS -- table/record handshake, abandoned empty sidecars, shared readers, write-intent ladder, record-level writers, exclusive hold, ACL access and process races\n";
     return ok ? EXIT_SUCCESS : EXIT_FAILURE;
 }

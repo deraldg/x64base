@@ -25,6 +25,7 @@
 // Its worst case is computed below from the integer types that print it.
 // Shorter ones, kept here so a reader sees the whole set:
 //     <file>.tbj  <file>.tbj.lock  <file>.lock  <file>.lock.pending
+//     <file>.tbj64.lock (journal slots)  <file>.lock.w<16 hex> (writer intent)
 //     <stem>.__fldbak<ext>  <stem>.__fldtmp<ext>  <stem>.turbo.tmp<ext>
 //     <stem>.pack.tmp<ext>  <stem>.pack.bak<ext>  <stem>.zap.tmp<ext>
 //     <stem>.zap.bak<ext>   <stem>.__wbak<ext>
@@ -67,7 +68,9 @@ inline constexpr std::size_t kLeaseTailMax =
     max_printed_digits<unsigned long long>();        // lease_sequence
 
 inline constexpr std::string_view kOtherFileNameTails[] = {
-    ".tbj", ".tbj.lock", ".lock", ".lock.pending"
+    ".tbj", ".tbj.lock", ".lock", ".lock.pending",
+    ".tbj64.lock",               // record-level writers: journal slot 64's lock
+    ".lock.w0123456789abcdef"    // record-level writers: shared intent (fnv64 hex)
 };
 inline constexpr std::string_view kStemInserts[] = {
     ".__fldbak", ".__fldtmp", ".turbo.tmp", ".pack.tmp", ".pack.bak",
