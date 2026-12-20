@@ -12,11 +12,11 @@ the website repository.
 
 | Measure | Current value |
 | --- | ---: |
-| Website command keys / parsed contracts | 255 / 255 |
+| Website command keys / parsed contracts | 256 / 256 |
 | Fallback command rows | 0 |
-| HELP commands / reachable topics | 479 / 688 |
-| HELP lines | 20,560 |
-| Canonical harvest rows | 49,350 |
+| HELP commands / reachable topics | 480 / 689 |
+| HELP lines | 20,583 |
+| Canonical harvest rows | 49,427 |
 | Manual candidate | `MANRUN-20261015T022545Z-48908677` |
 
 Publication state: `v9-published-github-pages`.
@@ -33,6 +33,12 @@ the build folder's path. A fourth rebuild (PR 556) took in the new DDICT DIFF CO
 and harvest promotion -004 followed it. The store holds 479 commands, 688 reachable topics and 20,560
 lines, up from 464, 673 and 18,987. The canonical harvest was promoted after
 each merge and holds 49,350 rows, up from 45,126. The manual candidate did not move.
+
+**Full-stack run 5, the same day:** MERGECOL joined the catalog, which now has 256 keys
+matched to 256 parsed contracts with zero fallback rows. The HELP store was rebuilt for it and
+holds 480 commands, 689 reachable topics and 20,583 lines. The canonical harvest was promoted
+once more and holds 49,427 rows. A later rebuild against eleven newer merges changed no rows,
+so no second promotion was needed.
 
 ## Previous full-stack snapshot (2026-12-13)
 
