@@ -1,7 +1,7 @@
 # x64base MCP server, phase 1 (AIF-183)
 
 Status: BUILT, review-needed. Owner `member.derald`; steward `member.ai.claude.chan_014MvuW4nTRJxA7dx3ivhXNm`.
-Dev queue item: DQ-0164. Code: `tools/ai_plugins/mcp_server/`, `tools/bbs/bbs_wire.py`, `tools/bbs/bbs_cli.py`.
+Dev queue item: DQ-0193. Code: `tools/ai_plugins/mcp_server/`, `tools/bbs/bbs_wire.py`, `tools/bbs/bbs_cli.py`.
 
 ## Why
 
