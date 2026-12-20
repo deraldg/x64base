@@ -867,7 +867,9 @@ add_executable(dottalkpp_ddict_catalog_view_test
   ${CMAKE_SOURCE_DIR}/src/common/path_state.cpp
 )
 target_compile_features(dottalkpp_ddict_catalog_view_test PRIVATE cxx_std_20)
-target_link_libraries(dottalkpp_ddict_catalog_view_test PRIVATE xbase memo)
+# cmd_ddict.cpp and ddict_schema_model.cpp include nlohmann/json.hpp; MSVC
+# finds it only through the vcpkg target (Linux had it in /usr/include).
+target_link_libraries(dottalkpp_ddict_catalog_view_test PRIVATE xbase memo nlohmann_json::nlohmann_json)
 target_include_directories(dottalkpp_ddict_catalog_view_test PRIVATE ${CMAKE_SOURCE_DIR}/src)
 target_compile_definitions(dottalkpp_ddict_catalog_view_test PRIVATE
   DDICT_TEST_ROOT="${CMAKE_BINARY_DIR}/ddict-dogfood")
