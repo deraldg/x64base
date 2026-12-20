@@ -843,6 +843,72 @@ chain in the main clone.
       `npm run build` under a running dev server breaks it (ENOENT
       routes-manifest.json).
 
+## 0j. RUN 5 OF 2026-12-19 -- BOOK v8: THE RE-STAMP, AND A MISSING PAGE THAT NAMES ITS BRANCH [RAN 2026-12-19 PT]
+
+Full-stack run 5, run id `run5` (`FSRUN-run5`). Owner, 2026-12-19: *"go for run 5"*.
+Platform: Windows host (MSVC Release, pro-md). Engine worktree
+`D:\code\_fullstack_run5` (branch `claude/fullstack-run5`, off development
+`b913bff78` = PR 575), own build folder, vcpkg reused from the main clone.
+Site worktree `D:\dev\_site_run5` (branch `claude/site-run5`, off
+`claude/project-thread-s6mew5` `cec3e2280` = PR 576), `npm ci` first (0i item 14).
+Base for marks/verify: `68370f250`, the last matrix PASS after run 4.
+
+**Why the run.** After PRs 559-576 the matrix check failed on the main clone.
+Measured read-only first: none of it was a tool bug.
+- PR 561 added `MERGECOL`. The command catalog was one short (255 of 256),
+  the store had 7 contract-drift lines, and the site's command count was stale.
+- PRs 571 and 572 added three mined files. The store was built from 1243 files,
+  and the tree now had 1246.
+- The site merged twelve STEM pages (`9b1582c32`) while their manifest rows sat
+  on an unpushed engine branch (`claude/stem-topic`, later PR 575).
+- "metacollect not built" was a fresh-worktree artifact (0i item 5). In the
+  main clone it was built and PASSed.
+
+**Stages** (driver, all result.json stamped `recipe_book_version: v8`):
+
+| Stage | Verdict | What it did |
+|---|---|---|
+| audit | PASS (2nd try) | The first try stopped on 2 FAILs: `gui/uidef/ui_text_settings.cpp/.hpp` (DQ-0118..0127) had no `@dottalk.file`. Headers added, no code change. The audit reads COMMITTED content (`--ref HEAD`), so the fix had to be committed before the re-run. |
+| helpstore | PASS | LEGACY, then `. ../../src ../../include ../../bindings`, as two runs. Topics 688 -> 689 (+DOT\|MERGECOL), 20,583 line rows, drift CLEAN, fingerprint over 1246 files. |
+| metacollect, marks, harvest, verify | PASS | verify: BUILDCOL, DROPCOL, MERGECOL, 14 sections, 0 mismatched. |
+| catalogs | PASS | Command catalog re-emitted (+MERGECOL), 256/256. Functions already current. |
+| site | PASS (3rd try) | Every authority re-derived. Three freshness contracts then failed on stamps restated in prose: `website-documentation-matrix.mdx`, `primary-keys.mdx` (also "182 registered specs" -> 207) and `sqlsel-and-sql-conformance.mdx`. Fixed by hand (the 0i item 20 shape). |
+| matrix | FAIL in the worktree, as expected | All gates PASS except two that only the main clone can answer. Step 7: the canonical harvest is gitignored. Step 9: `derive_documentation_progress.py` reads the canonical harvest manifest, so it cannot run in a worktree either. |
+
+**Order learned this run (adds to 0i item 1):**
+1. `derive_documentation_progress.py` needs the canonical harvest, so the
+   progress re-derive (and its rebuild, 0i item 20) is main-clone work. It
+   goes after the promotion, not in the run's worktree.
+2. `build_website_section_matrix.py --write` must re-run after the site
+   pages change. The section matrix is derived from the site's sections, so
+   editing a restated stamp line moved its rows. Then re-run the site stage,
+   so the site's section-matrix artifact is derived from the new CSV.
+3. The page counts this run: `next build` 238 static pages, pagefind 235
+   indexed.
+
+**The v8 process change: a missing page names its branch.**
+`validate_website_content_manifest.py` used to say only "pages missing from
+manifest", which reads like a defect. It now searches every ref's history of
+the manifest, in one `git -G` pass, for the missing pages. It then names the
+branches that declare them and are not merged into HEAD:
+- "declared on origin/development, which this clone has not merged: sync it";
+- "declared only on unmerged branch(es) X: the site landed ahead of the engine;
+  land that branch (by PR) first".
+
+Outside git it adds nothing. Dogfooded on the main clone at `d1a00130f`, it
+printed the sync line for all 12 STEM pages. Chosen over the open item 18
+engine probe because this is the failure that cost time today. The probe
+stays open.
+
+**Still to do in the main clone, after the engine PR merges (0i items 1, 10, 15):**
+1. Sync development.
+2. Export, plan, and get the owner's typed authorization envelope; then apply.
+   Promote after the LAST help-store merge.
+3. `derive_documentation_progress.py --static-pages 238 --indexed-pages 235`
+   (re-measure if the site moved), then rebuild the site.
+4. Run the matrix and preflight to green.
+Nothing is published by this run.
+
 ## 0b. Refresh ledger -- 2026-09-24, HEAD 9c4179367
 
 Re-measured, not edited from memory. **Every figure in the body is now the
