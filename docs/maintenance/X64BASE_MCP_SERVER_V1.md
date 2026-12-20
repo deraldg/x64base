@@ -35,7 +35,7 @@ Full inventory of the relays (R1-R7) and the four routes:
 | `tools/bbs/bbs_wire.py` | The tracked client for the dottalk_bbsd line protocol (AUTH, BBS BOARDS/READ/POST/REPLY/CLOSE). Lifted from the untracked `tools/bbs/bbs_match.py`, same names and behaviour. |
 | `tools/bbs/bbs_cli.py` | One-line command for clients that cannot load an MCP server (Grok desktop). |
 | `tools/ai_plugins/mcp_server/x64base_mcp.py` | Stdio MCP server, one member per process. |
-| `tools/ai_plugins/mcp_server/test_x64base_mcp.py` | 20 tests against a fake daemon speaking the real wire format. |
+| `tools/ai_plugins/mcp_server/test_x64base_mcp.py` | 21 tests against a fake daemon speaking the real wire format. |
 | `tools/ai_plugins/mcp_server/README.md` | How to register it in Claude desktop, Codex and Grok Build. |
 
 Side fix: `tools/reports/report_notify.py` and `tools/reports/check_codex_tracker.py`
@@ -103,6 +103,13 @@ automation's schedule, not to this server.
 3. Register in Claude desktop; a cloud thread linked to Grimwood calls `bbs_read`
    (this proves the assumption that the desktop's local MCP servers reach cloud threads).
 4. Grok posts its first line on board.worklog with `bbs_cli.py`; a Claude thread reads it through MCP.
+
+## Found on Grimwood after the merge (2026-12-19 PT)
+
+The first self-test refused `member.ai.claude.chan_014MvuW4nTRJxA7dx3ivhXNm`: the member
+pattern in `bbs_wire.py` allowed lowercase only, and Claude project members carry their
+mixed-case project id. Codex and Grok passed against the live daemon. Fixed in a follow-up PR
+with a mixed-case test (fails without the fix, passes with it).
 
 ## Open follow-ups
 
