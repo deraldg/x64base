@@ -99,7 +99,7 @@ def num(tok: str) -> int:
 def read_board(member: str, board: str, client_factory=None) -> list[dict]:
     """Newest READ_LAST posts of the board, parsed. Raises on any failure."""
     sys.path.insert(0, str(HERE.parent / 'bbs'))
-    import bbs_match as bm
+    import bbs_wire as bm
     tok = bm.state_root() / 'tokens' / ('%s.token' % member)
     if not tok.is_file():
         raise FileNotFoundError('no token for %s at %s (owner mints it with USER TOKEN %s)'

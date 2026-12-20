@@ -14,7 +14,7 @@
 Two channels, both optional, both best-effort:
 
   BBS    one attributed post to a board (default board.worklog) through the
-         dottalk_bbsd daemon, reusing tools/bbs/bbs_match.py's BbsClient -- the
+         dottalk_bbsd daemon, reusing tools/bbs/bbs_wire.py's BbsClient -- the
          same transport and token store the agent matches use. The member's own
          token is read from %LOCALAPPDATA%\\x64base\\bbs\\tokens\\<member>.token
          (minted by the owner with USER TOKEN <member>). Never another member's.
@@ -148,7 +148,7 @@ def post_bbs(member: str, board: str, subject: str, body: str, dry_run: bool = F
     """-> one status line. Never raises."""
     try:
         sys.path.insert(0, str(HERE.parent / 'bbs'))
-        import bbs_match as bm
+        import bbs_wire as bm
         body = body[:bm.BODY_MAX]
         if dry_run:
             return 'bbs: DRY RUN -- would post to %s as %s: %s :: %s' % (board, member, subject, body)

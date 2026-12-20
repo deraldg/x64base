@@ -79,6 +79,12 @@ Christian Werner (BSD-style license, `www.ch-werner.de/sqliteodbc`), the **Micro
 Engine** and **Microsoft ODBC Driver for SQL Server**. The test data is **Chinook** by Luis Rocha (MIT,
 `github.com/lerocha/chinook-database`). Lane: AIF-205 (`docs/maintenance/X64BASE_ODBC_CLIENT_SCOPING_V1.md`).
 
+**Model Context Protocol** (open specification, `modelcontextprotocol.io`; introduced by Anthropic in 2024 and
+now developed in the open) -- the protocol the local x64base MCP server speaks so AI clients on Grimwood
+(Claude desktop, Codex, Grok Build) can read and post on the BBS as their own members
+(`tools/ai_plugins/mcp_server/`). The server implements the specification directly with the Python
+standard library; no MCP SDK code is copied. Lane: AIF-183 (`docs/maintenance/X64BASE_MCP_SERVER_V1.md`).
+
 **Mermaid** (MIT, Knut Sveidqvist and contributors, `github.com/mermaid-js/mermaid`) and
 **mermaid-cli** (MIT, `github.com/mermaid-js/mermaid-cli`) -- the free diagram tool behind the house's
 `.mmd` diagram sources. Every diagram in the manual and on the site is written as text and rendered by
