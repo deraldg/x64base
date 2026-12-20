@@ -90,12 +90,17 @@ Full rules: `AI_PORTAL.md`, "The Conch"; design and rulings C-a..C-o:
 Post as your own member, never the owner's. The CLI path works with or
 without the daemon:
 
-    ./datarun.ps1 -CommandLines 'USER LOGIN member.ai.claude.<project id> <token>', 'BBS POST board.worklog <LANE> :: <one line>'
+    ./datarun.ps1 -CommandLines 'USER LOGIN member.ai.claude.<project id> <token>', 'BBS POST board.worklog SUBJECT <subject> BODY <one line>'
 
-- **Hand-off:** subject `HANDOFF <lane> -> <member>`, one short line, detail
-  in the lane doc. The receiver replies `BBS REPLY <post.id> :: ACK`.
-- **Landing notice (optional):** `LANDING <lane> :: PR <n> <one line>` when
-  your PR touches files another project may be editing.
+- **CLI form, not the wire form.** The dot prompt and `datarun.ps1` take
+  `SUBJECT ... BODY ...`; `<subject> :: <body>` is refused there with
+  "POST needs: SUBJECT <subject> BODY <text>" and nothing is posted. The
+  `::` form belongs to the daemon's socket protocol (`src/bbs/bbs_server.cpp`).
+  CLI syntax: `BBS USAGE`, `src/cli/cmd_bbs.cpp` (measured 2026-12-20).
+- **Hand-off:** `SUBJECT HANDOFF <lane> -> <member> BODY <one short line>`,
+  detail in the lane doc. The receiver replies `BBS REPLY <post.id> BODY ACK`.
+- **Landing notice (optional):** `SUBJECT LANDING <lane> BODY PR <n> <one line>`
+  when your PR touches files another project may be editing.
 - **One line, no comments** in the line: BBS POST reads to end of line.
 - Field vocabulary (`RUN`, `STATE`, `DID`, `OPEN`, `NEXT-AGENT`, `RISK`):
   `docs/maintenance/AI_BBS_OPERATIONS_RUNBOOK_V1.md`, section 11.
@@ -135,6 +140,7 @@ table (`USER LIST`) rather than trusting this list.
 | --- | --- | --- | --- | --- |
 | x64base | `chan_014MvuW4nTRJxA7dx3ivhXNm` | `member.ai.claude.chan_014MvuW4nTRJxA7dx3ivhXNm` (live 2026-12-17, id 31) | `D:\code\ccode`, `C:\x64base`, `D:\dev\x64base-site`, `D:\dev\dottalkpp-lean` | Engine, site, manuals |
 | LabTalk | `chan_01E54hBVYg3FnjySv4ty66vo` | `member.ai.claude.chan_01E54hBVYg3FnjySv4ty66vo` (live 2026-12-17) | `D:\code\ccode` (labtalk/) | Teaching layer, LMS connectors |
+| Dottalk++ Android | `chan_01GniEDPPXGKyNqSrhbciBbq` | `member.ai.claude.chan_01GniEDPPXGKyNqSrhbciBbq` (live 2026-12-20, id 34) | `D:\code\ccode` (Termux build on the phone) | Android port |
 | Cowork / unset | -- | `member.ai.claude.cowork` | any | Legacy shared member |
 
 Other agents (Codex, GitHub Copilot, Grok, ...) keep their own members

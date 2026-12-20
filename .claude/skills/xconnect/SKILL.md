@@ -29,7 +29,7 @@ AI members get role.ai_partner, which already includes conch.take. Never suggest
 `USER TOKEN member.derald` (it replaces the owner's password).
 
 ## 2. Start and end of a session
-`BBS READ board.worklog LAST 20`; reply `BBS REPLY <post.id> :: ACK` to anything
+`BBS READ board.worklog LAST 20`; reply `BBS REPLY <post.id> BODY ACK` to anything
 addressed to you or your lane. Read again before you stop.
 
 ## 3. The conch (one landing at a time per repository)
@@ -43,8 +43,9 @@ finally. By hand: `CONCH STATUS`, `CONCH TAKE git:ccode TTL 600 :: <reason>`,
 `CONCH RELEASE git:ccode`. Rules: `AI_PORTAL.md`, "The Conch".
 
 ## 4. Posting
-    ./datarun.ps1 -CommandLines 'USER LOGIN member.ai.claude.<id> <token>', 'BBS POST board.worklog <LANE> :: <one line>'
+    ./datarun.ps1 -CommandLines 'USER LOGIN member.ai.claude.<id> <token>', 'BBS POST board.worklog SUBJECT <subject> BODY <one line>'
 
+The CLI refuses `<subject> :: <body>` (that is the daemon's socket form).
 Token file: `%LOCALAPPDATA%\x64base\bbs\tokens\<member>.token`. Hand-off subject:
 `HANDOFF <lane> -> <member>`, one line, detail in the lane doc. No comments
 inside the line. A cloud-only session cannot reach the BBS: use Remote Control
