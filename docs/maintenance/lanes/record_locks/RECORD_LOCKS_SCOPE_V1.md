@@ -207,7 +207,7 @@ DDICT view 226, sqld_smoke 186/186, two-app table 48/48 and row 67/67 (S8
 both inserts kept), 4395 files unchanged, curated 39/39, ODBC driver
 regression gate PASS both flavors (nolmdb 258, lmdb 266, 0 FAIL), all 5 lock
 probes PASS, no journal slots left. Record-level writers R1-R4 are DONE.
-Open follow-ups (not filed): F2 a live connection needs a reconnect to replay
+Follow-ups filed as DQ-0197 (F2) and DQ-0198 (F3): F2 a live connection needs a reconnect to replay
 another writer's crashed journal; F3 `LOCK WHO` on a stage lock names no member.
 
 ## What we have today (measured in M5c, cloud Linux and Grimwood)
