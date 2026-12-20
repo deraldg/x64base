@@ -8,7 +8,7 @@
 // status: experimental
 // @dottalk.contract X64BASE_SQLD_SERVER_V1
 //
-// uidef_two_client_test <x64base_sqld> <dottalkpp> [--source <bundle>] [--keep] [--serve <seconds>] [--row-locks]
+// uidef_two_client_test <x64base_sqld> <dottalkpp> [--source <bundle>] [--keep] [--serve <seconds>] [--row-locks [--crash-sqld <hooked x64base_sqld>]]
 //
 // --row-locks (record-level writers, DQ-0161): the server runs with
 // DOTTALK_ROW_WRITE_LOCKS=1. S2 then expects HYT00 for the clashing row (RL-1),
@@ -74,6 +74,7 @@ void uidef_host_release() {}
 namespace {
 int g_fail = 0, g_pass = 0, g_findings = 0;
 bool g_row_locks = false;   // --row-locks (DQ-0161)
+fs::path g_cli;              // dottalkpp, for CLI steps (C1 BUILDLMDB)
 void check(bool ok, const std::string& what) {
     if (ok) { ++g_pass; return; }
     ++g_fail;
@@ -592,6 +593,243 @@ void scenarios(const Scratch& s) {
     R.c.bye();
 }
 
+// Run a CLI script over the copy; returns what it printed.
+std::string run_cli(const Scratch& s, const std::string& name, const std::string& body) {
+    const fs::path script = s.db / (name + ".dts");
+    {
+        std::ofstream out(script);
+        out << "SET PATH DBF " << s.dbf.string() << "\nSET PATH INDEXES " << s.dbf.string()
+            << "\nSET PATH LMDB " << s.lmdb.string() << "\n" << body;
+    }
+    const fs::path log = s.db / (name + ".log");
+    const std::string cmd = "cd " +
+#ifdef _WIN32
+        std::string("/d ") +
+#endif
+        q(s.db) + " && " + q(g_cli) + " --script " + q(script) + " > " + q(log) + " 2>&1";
+    (void)std::system(cmd.c_str());
+    std::ifstream in(log);
+    std::stringstream ss;
+    ss << in.rdbuf();
+    return ss.str();
+}
+std::string between(const std::string& out, const std::string& a, const std::string& b) {
+    const auto i = out.find(a), j = out.find(b);
+    return i == std::string::npos || j == std::string::npos || j < i ? std::string() : out.substr(i + a.size(), j - i - a.size());
+}
+
+// C2 (record-level writers R3, DQ-0163): the CLI meets a server transaction
+// that holds a staged row. A CLI REPLACE of that row is refused (after the
+// write wait); a REPLACE of another row goes in; LOCK TABLE (FLOCK) is refused
+// while the writer is open and LOCK WHO names the server member; once the writer commits, the CLI writes the row.
+void cli_clash(const Scratch& s) {
+    Reader R;
+    std::string err;
+    check(R.c.connect("127.0.0.1", s.port, "cascade", {{"blank_as_null", "1"}}, "clash-reader", err) &&
+          R.c.auth("member.ai.wbclientb", token_of(s.token_b), err), "C2 reader connects: " + err);
+    const auto keys = R.c.query(std::string("SELECT ") + kKey + " FROM " + kTable + " ORDER BY " + kKey, 3);
+    auto key_at = [&](std::size_t i) {
+        return keys.ok() && keys.rows.size() > i
+            ? trim(keys.rows[i][0].text.empty() ? std::to_string(keys.rows[i][0].i) : keys.rows[i][0].text)
+            : std::string();
+    };
+    const std::string k2 = key_at(1), k3 = key_at(2);
+    if (k3.empty()) { check(false, "C2 reader finds rows 2 and 3"); return; }
+    const auto o2 = R.value(k2, kField), o3 = R.value(k3, kField);
+    xwp::client::Client X;
+    std::string e;
+    check(X.connect("127.0.0.1", s.port, "cascade", {{"read_only", "0"}}, "clash-x", e) &&
+          X.auth("member.ai.wbclienta", token_of(s.token_a), e), "C2 a writer connects: " + e);
+    Step st("C2 the CLI meets a server transaction holding row " + k2);
+    std::string said;
+    auto ok = [](const xwp::client::Result& r) { return r.ok() ? std::string() : r.message(); };
+    said += ok(X.txn(xwp::Txn::AutocommitOff));
+    said += ok(X.query(std::string("UPDATE ") + kTable + " SET " + kField + " = 'X holds' WHERE " + kKey + " = " + k2));
+    const std::string body = std::string("SET REPROCESS TO 200\nUSE ") + kTable + "\n"
+        "? \"MARK_A\"\nLOCATE FOR " + kKey + " = " + k2 + "\nREPLACE " + kField + " WITH \"CLI two\"\n"
+        "? \"MARK_B\"\nLOCATE FOR " + kKey + " = " + k3 + "\nREPLACE " + kField + " WITH \"CLI three\"\n"
+        "? \"MARK_C\"\nLOCK TABLE\nLOCK WHO " + k2 + "\n? \"MARK_D\"\nUNLOCK\nCLOSE ALL\n";
+    const std::string out = run_cli(s, "clash_open", body);
+    const std::string a = between(out, "MARK_A", "MARK_B"), b = between(out, "MARK_B", "MARK_C"),
+                      c = between(out, "MARK_C", "MARK_D");
+    const auto v2 = R.value(k2, kField), v3 = R.value(k3, kField);
+    const auto xr = X.txn(xwp::Txn::Commit);
+    const std::string after = run_cli(s, "clash_after", std::string("USE ") + kTable + "\n? \"MARK_A\"\nLOCATE FOR " +
+        kKey + " = " + k2 + "\nREPLACE " + kField + " WITH \"CLI after\"\n? \"MARK_B\"\nCLOSE ALL\n");
+    const auto w2 = R.value(k2, kField);
+    auto one_line = [](std::string t) { for (auto& ch : t) if (ch == '\n' || ch == '\r') ch = ' '; return trim(t); };
+    st.say((said.empty() ? std::string("staged") : said) + "; CLI same row: [" + one_line(a) + "]; other row: [" +
+           one_line(b) + "]; LOCK TABLE / WHO: [" + one_line(c) + "]; rows now '" + v2 + "', '" + v3 + "'; X commit " +
+           (xr.ok() ? "ok" : xr.message()) + "; CLI after: [" + one_line(between(after, "MARK_A", "MARK_B")) + "] -> '" + w2 + "'");
+    check(said.empty(), "C2 X stages: " + said);
+    check(v2 == o2, "C2 the CLI's REPLACE of the staged row did not land ('" + v2 + "')");
+    check(a.find("lock") != std::string::npos || a.find("Lock") != std::string::npos,
+          "C2 the CLI says the row is locked: " + one_line(a));
+    check(v3 == "CLI three", "C2 the CLI writes another row beside the server transaction ('" + v3 + "')");
+    check(c.find("lock") != std::string::npos && c.find("refused") + c.find("locked") + c.find("exists") != 3 * std::string::npos,
+          "C2 LOCK TABLE is refused while a server writer is open: " + one_line(c));
+    check(xr.ok(), "C2 X commits after the CLI: " + xr.message());
+    check(w2 == "CLI after", "C2 after X commits, the CLI writes the row ('" + w2 + "')");
+    (void)X.txn(xwp::Txn::AutocommitOn);
+    (void)X.query(std::string("UPDATE ") + kTable + " SET " + kField + " = '" + o2 + "' WHERE " + kKey + " = " + k2);
+    (void)X.query(std::string("UPDATE ") + kTable + " SET " + kField + " = '" + o3 + "' WHERE " + kKey + " = " + k3);
+    X.bye();
+    R.c.bye();
+}
+
+// Start the server again over the same copy (the identity store is made once
+// per process, so this reuses the config and tokens start() wrote).
+bool relaunch(const Scratch& s, const std::string& exe, sqldtest::Server& server, const std::string& tag) {
+    check(server.start(exe, s.cfg, s.root / ("listener_" + tag + ".out")), "server process started (" + tag + ")");
+    const bool up = sqldtest::listening(s.port);
+    check(up, "server listens again (" + tag + ")");
+    return up;
+}
+
+// Journal slot files (<dbf>.tbj2 .. .tbj64, and their .lock) in the copy.
+std::vector<std::string> slot_files(const Scratch& s) {
+    std::vector<std::string> out;
+    std::error_code ec;
+    for (const auto& e : fs::directory_iterator(s.dbf, ec)) {
+        const std::string n = e.path().filename().string();
+        const auto at = n.rfind(".tbj");
+        if (at == std::string::npos) continue;
+        std::size_t i = at + 4;
+        if (i < n.size() && n[i] >= '0' && n[i] <= '9') out.push_back(n);
+    }
+    return out;
+}
+
+// C1 (record-level writers R3, DQ-0163): a writer's connection dies in the
+// middle of its commit (decided, one record applied: crash point apply-1, the
+// one the ODBC regression uses) while another writer holds a staged edit in
+// its own journal slot. Proves: the other writer cannot commit over the
+// unfinished journal; after a restart the crashed commit is replayed whole
+// (never half), the dead writer's locks are reclaimed, and no slot is left.
+// Needs a server built with -DDOTTALK_SQLD_TEST_HOOKS=ON (--crash-sqld).
+void crash_scenario(const Scratch& s, const std::string& hooked, const std::string& exe) {
+    sqldtest::Server server;
+    set_env("X64BASE_ODBC_TEST_CRASH_AT", "apply-1");
+    const bool up = relaunch(s, hooked, server, "crash");
+    set_env("X64BASE_ODBC_TEST_CRASH_AT", "");
+    if (!up) { server.stop(); return; }
+    auto ok = [](const xwp::client::Result& r) { return r.ok() ? std::string() : r.message(); };
+    auto key_text = [](const xwp::client::Result& r, std::size_t i) {
+        return r.ok() && r.rows.size() > i
+            ? trim(r.rows[i][0].text.empty() ? std::to_string(r.rows[i][0].i) : r.rows[i][0].text)
+            : std::string();
+    };
+    std::string k5, k6, k7, o5, o6, o7, ycommit;
+    {
+        Reader R;
+        std::string err;
+        check(R.c.connect("127.0.0.1", s.port, "cascade", {{"blank_as_null", "1"}}, "crash-reader", err) &&
+              R.c.auth("member.ai.wbclientb", token_of(s.token_b), err), "C1 reader connects: " + err);
+        const auto keys = R.c.query(std::string("SELECT ") + kKey + " FROM " + kTable + " ORDER BY " + kKey, 6);
+        k5 = key_text(keys, 3); k6 = key_text(keys, 4); k7 = key_text(keys, 5);
+        check(!k5.empty() && !k6.empty() && !k7.empty(), "C1 reader finds rows 4 to 6");
+        if (k7.empty()) { server.stop(); return; }
+        o5 = R.value(k5, kField); o6 = R.value(k6, kField); o7 = R.value(k7, kField);
+
+        xwp::client::Client X, Y;
+        std::string e1, e2;
+        const bool cx = X.connect("127.0.0.1", s.port, "cascade", {{"read_only", "0"}}, "crash-x", e1) &&
+                        X.auth("member.ai.wbclienta", token_of(s.token_a), e1);
+        const bool cy = Y.connect("127.0.0.1", s.port, "cascade", {{"read_only", "0"}}, "crash-y", e2) &&
+                        Y.auth("member.ai.wbclientb", token_of(s.token_b), e2);
+        check(cx && cy, "C1 two raw writers connect: " + e1 + e2);
+        Step st("C1 X dies in the middle of its commit while Y holds a staged edit");
+        std::string said;
+        said += ok(X.txn(xwp::Txn::AutocommitOff));
+        said += ok(Y.txn(xwp::Txn::AutocommitOff));
+        said += ok(X.query(std::string("UPDATE ") + kTable + " SET " + kField + " = 'X crash' WHERE " + kKey +
+                           " = " + k5 + " OR " + kKey + " = " + k6));
+        said += ok(Y.query(std::string("UPDATE ") + kTable + " SET " + kField + " = 'Y after' WHERE " + kKey + " = " + k7));
+        const auto slots_open = slot_files(s);
+        const auto xr = X.txn(xwp::Txn::Commit);
+        std::this_thread::sleep_for(std::chrono::milliseconds(300));
+        const auto during = R.value(k5, kField) + " / " + R.value(k6, kField);
+        const auto yr = Y.txn(xwp::Txn::Commit);
+        ycommit = yr.ok() ? "ok" : yr.message();
+        st.say((said.empty() ? std::string("staged") : said) + "; slot files while both open: " +
+               std::to_string(slots_open.size()) + "; X commit: " + (xr.ok() ? "ok" : xr.message()) +
+               "; reader after the crash: " + during + "; Y commit: " + ycommit);
+        check(said.empty(), "C1 X and Y stage beside each other: " + said);
+        check(!slots_open.empty(), "C1 the second writer has its own journal slot (.tbj<n>)");
+        check(!xr.ok(), "C1 X's connection dies at the crash point (no answer to its commit)");
+        check(!yr.ok() || (R.value(k5, kField) == "X crash" && R.value(k6, kField) == "X crash"),
+              "C1 Y does not commit over X's unfinished journal (refused, or X's rows were recovered first)");
+        (void)Y.txn(xwp::Txn::Rollback);
+        Y.bye();
+        R.c.bye();
+    }
+    server.stop();
+
+    // Restart with a normal server: the first read-write open replays X.
+    if (!relaunch(s, exe, server, "after-crash")) { server.stop(); return; }
+    {
+        xwp::client::Client W;
+        std::string e;
+        check(W.connect("127.0.0.1", s.port, "cascade", {{"read_only", "0"}}, "after-crash-w", e) &&
+              W.auth("member.ai.wbclienta", token_of(s.token_a), e), "C1 a writer connects after the restart: " + e);
+        Reader R;
+        std::string err;
+        check(R.c.connect("127.0.0.1", s.port, "cascade", {{"blank_as_null", "1"}}, "after-crash-reader", err) &&
+              R.c.auth("member.ai.wbclientb", token_of(s.token_b), err), "C1 reader connects after the restart: " + err);
+        Step st("C1 after the restart");
+        const auto first = W.query(std::string("SELECT COUNT(*) FROM ") + kTable);
+        const auto v5 = R.value(k5, kField), v6 = R.value(k6, kField), v7 = R.value(k7, kField);
+        const auto refused = W.query(std::string("UPDATE ") + kTable + " SET " + kField + " = '" + o5 + "' WHERE " + kKey + " = " + k5);
+        const auto left = slot_files(s);
+        st.say("first read-write read " + std::string(first.ok() ? "ok" : first.message()) + "; rows now '" + v5 +
+               "', '" + v6 + "', '" + v7 + "'; next write " + (refused.ok() ? "ok" : refused.message()) +
+               "; slot files left: " + std::to_string(left.size()));
+        check(first.ok(), "C1 the first read-write read after the restart works: " + first.message());
+        check(v5 == "X crash" && v6 == "X crash", "C1 X's decided commit is replayed whole, never half ('" + v5 + "', '" + v6 + "')");
+        check(ycommit == "ok" ? v7 == "Y after" : v7 == o7, "C1 Y's row matches its commit answer ('" + v7 + "')");
+        check(left.empty(), "C1 no journal slot is left after recovery (" + (left.empty() ? std::string() : left[0]) + ")");
+        // Recovery writes rows without index maintenance and marks the LMDB
+        // index (WM-14, the ODBC regression's lmdb.crash probes): the next
+        // write is refused until BUILDLMDB. Same rule as one writer.
+        check(!refused.ok() && refused.message().find("BUILDLMDB") != std::string::npos,
+              "C1 the next write asks for BUILDLMDB (recovered rows skip index upkeep, WM-14): " + refused.message());
+        W.bye();
+        R.c.bye();
+    }
+    server.stop();
+    {
+        const fs::path script = s.db / "crash_rebuild.dts";
+        {
+            std::ofstream out(script);
+            out << "SET PATH DBF " << s.dbf.string() << "\nSET PATH INDEXES " << s.dbf.string()
+                << "\nSET PATH LMDB " << s.lmdb.string() << "\nUSE " << kTable << "\nBUILDLMDB YES QUIET\nCLOSE ALL\n";
+        }
+        const std::string cmd = "cd " +
+#ifdef _WIN32
+            std::string("/d ") +
+#endif
+            q(s.db) + " && " + q(fs::absolute(g_cli)) + " --script " + q(script) + " > " + q(s.db / "crash_rebuild.log") + " 2>&1";
+        (void)std::system(cmd.c_str());
+    }
+    if (!relaunch(s, exe, server, "after-rebuild")) { server.stop(); return; }
+    {
+        xwp::client::Client W;
+        std::string e;
+        check(W.connect("127.0.0.1", s.port, "cascade", {{"read_only", "0"}}, "after-rebuild-w", e) &&
+              W.auth("member.ai.wbclienta", token_of(s.token_a), e), "C1 a writer connects after BUILDLMDB: " + e);
+        Step st("C1 after BUILDLMDB in the CLI");
+        std::string said;
+        for (const auto& [k, o] : {std::pair{k5, o5}, std::pair{k6, o6}, std::pair{k7, o7}}) {
+            const auto r = W.query(std::string("UPDATE ") + kTable + " SET " + kField + " = '" + o + "' WHERE " + kKey + " = " + k);
+            if (!r.ok()) said += r.message();
+        }
+        st.say(said.empty() ? "rows put back" : said);
+        check(said.empty(), "C1 the dead writer's row locks are reclaimed: the rows are written again: " + said);
+        W.bye();
+    }
+    server.stop();
+}
+
 // After the server: SEEK through the CDX tag + LMDB, in the CLI.
 void seek_check(const Scratch& s, const fs::path& cli) {
     const fs::path script = s.db / "seek_check.dts";
@@ -632,24 +870,27 @@ void seek_check(const Scratch& s, const fs::path& cli) {
 
 int main(int argc, char** argv) {
     if (argc < 3) {
-        std::cout << "usage: uidef_two_client_test <x64base_sqld> <dottalkpp> [--source <bundle>] [--keep] [--serve <seconds>] [--row-locks]\n";
+        std::cout << "usage: uidef_two_client_test <x64base_sqld> <dottalkpp> [--source <bundle>] [--keep] [--serve <seconds>] [--row-locks [--crash-sqld <hooked x64base_sqld>]]\n";
         return 2;
     }
     xwp::net::Startup wsa;
     const std::string exe = argv[1];
     const fs::path cli = fs::absolute(argv[2]);
+    g_cli = cli;
     fs::path source;
 #ifdef DOTTALK_SOURCE_ROOT
     source = fs::path(DOTTALK_SOURCE_ROOT) / "dottalkpp" / "data" / "systems" / "cascade_erp";
 #endif
     bool keep = false;
     int serve = 0;
+    std::string crash_exe;   // --crash-sqld: a server built with DOTTALK_SQLD_TEST_HOOKS (R3)
     for (int i = 3; i < argc; ++i) {
         const std::string a = argv[i];
         if (a == "--source" && i + 1 < argc) source = argv[++i];
         else if (a == "--keep") keep = true;
         else if (a == "--serve" && i + 1 < argc) serve = std::atoi(argv[++i]);
         else if (a == "--row-locks") g_row_locks = true;
+        else if (a == "--crash-sqld" && i + 1 < argc) crash_exe = argv[++i];
     }
     if (g_row_locks) {
         // The server is a child process: it inherits this.
@@ -675,9 +916,13 @@ int main(int argc, char** argv) {
     // so one run serves one copy (measured: a second bootstrap is refused).
     if (serve == 0 && (check(make_copy(source, cli, s, "test"), "LMDB indexes built in the copy"), g_fail == 0)) {
         sqldtest::Server server;
-        if (start(s, exe, server)) scenarios(s);
+        if (start(s, exe, server)) {
+            scenarios(s);
+            if (g_row_locks) cli_clash(s);
+        }
         server.stop();
         seek_check(s, cli);
+        if (!crash_exe.empty() && g_row_locks) crash_scenario(s, crash_exe, exe);
     }
     if (!s.root.empty()) {
         if (keep) std::cout << "kept " << s.root.string() << "\n";

@@ -130,6 +130,45 @@ Proof (cloud Linux, 2026-12-19 PT):
   this container, verdict lines identical.
 - Windows: `D:\code\ccode\tmp\Check-RL2-Windows.ps1`.
 
+## R3: measurements before the default (2026-12-19 PT, DQ-0163)
+
+New scenarios in `uidef_two_client_test`, record-level mode only:
+
+- C2 (`--row-locks`): a server transaction holds a staged row, then the CLI
+  runs. A CLI REPLACE of that row is refused after the write wait ("record is
+  locked (lock exists)"); a REPLACE of another row goes in beside the server
+  transaction; `LOCK TABLE` is refused ("record locked"); `LOCK WHO <n>` names
+  the server worker's owner id; once the server commits, the CLI writes the row.
+- C1 (`--crash-sqld <exe>`, a server built with `-DDOTTALK_SQLD_TEST_HOOKS=ON`,
+  the ODBC regression's crash points): writer X dies at `apply-1` (decided, one
+  of two rows applied) while writer Y holds a staged edit in its own journal
+  slot.
+
+Measured (cloud Linux, both modes PASS: table 48/48, row 89/89):
+
+- Y cannot commit over X's unfinished journal: refused, HY000 "another writer's
+  committed journal has not been recovered yet", Y rolled back.
+- Readers get HY000 "committed transaction not yet applied" until a
+  read-write open replays it (the existing single-writer rule).
+- After a restart the first read-write open replays X whole (both rows, never
+  half), and no journal slot is left.
+- The next write asks for BUILDLMDB, because recovered rows skip index upkeep
+  (WM-14, the same rule as one writer). After BUILDLMDB in the CLI, the dead
+  writer's rows are written again (its locks were reclaimed).
+
+Findings (for the default decision, not bugs):
+
+- F1: a refused commit rolls back the whole transaction (ruling D2,
+  `on_commit_failure`). RL-1 covers statements, not COMMIT.
+- F2: inside a running server, a live connection that already has the table
+  open does not replay another writer's crashed journal; only a new
+  read-write open does. Y's refusal text says "close and USE the table", which
+  over a server means reconnect.
+- F3: `LOCK WHO` on a staged row prints "no member recorded": the stage lock
+  carries the worker's owner id but not the member.
+- F4: building x64base_sqld alone with `DOTTALK_INDEX_MODE` NONE (the `core`
+  preset's default) fails to link (`-lxindex`); use LMDB.
+
 ## What we have today (measured in M5c, cloud Linux and Grimwood)
 
 - An app's first staged edit takes the whole table for its transaction:
