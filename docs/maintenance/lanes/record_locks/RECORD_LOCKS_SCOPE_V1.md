@@ -201,6 +201,15 @@ probes PASS; bindings/odbc ctest 8/8; two-app test table 48/48, row with C1/C2
 development in this container (24 of 39, the same 15 names). The lmdb flavor
 needs vcpkg here and is proven on Windows: `Check-RL4-Windows.ps1`.
 
+Proof (Grimwood, Windows, 2026-12-19 7:55 PM PT, after PR 590 merged):
+`Check-RL4-Windows.ps1` ALL PASS. Lock protocol incl. G10, table state 24/24,
+DDICT view 226, sqld_smoke 186/186, two-app table 48/48 and row 67/67 (S8
+both inserts kept), 4395 files unchanged, curated 39/39, ODBC driver
+regression gate PASS both flavors (nolmdb 258, lmdb 266, 0 FAIL), all 5 lock
+probes PASS, no journal slots left. Record-level writers R1-R4 are DONE.
+Open follow-ups (not filed): F2 a live connection needs a reconnect to replay
+another writer's crashed journal; F3 `LOCK WHO` on a stage lock names no member.
+
 ## What we have today (measured in M5c, cloud Linux and Grimwood)
 
 - An app's first staged edit takes the whole table for its transaction:
