@@ -18,14 +18,20 @@ platform:
 
 ## Preset
 
-`termux-core` (in `CMakePresets.json`): LEAN / PROD, `DOTTALK_INDEX_MODE=NONE`,
+`termux-core` (in `CMakePresets.json`): LEAN / PROD, `DOTTALK_INDEX_MODE=LMDB`
+(xindex: LMDB-backed CDX, CNX, INX and the in-memory house B+tree), no BBS
+daemon (`DOTTALK_BUILD_BBSD=OFF`),
 no Turbo Vision, GUI, wxWidgets or Python bindings, tests ON. It sets
 `DOTTALK_SYSTEM_DEPS=ON`, which resolves lmdb, libsodium and nlohmann_json from
 Termux packages via pkg-config (`cmake/sysdeps/DotTalkSystemDeps.cmake`) while
 leaving every vcpkg preset untouched. SQLite comes from CMake's FindSQLite3.
 
-LMDB is still linked with index mode NONE: the runtime message catalog keeps
-LMDB mirrors regardless of the index engine (`src/CMakeLists.txt`).
+LMDB is linked regardless of the index engine: the runtime message catalog
+keeps LMDB mirrors (`src/CMakeLists.txt`). Until 2026-12-20 the preset used
+index mode NONE, which left out xindex, the CDX/CNX/INDEX/SEEK commands and
+`x64base_sqld`; pass `-DDOTTALK_INDEX_MODE=NONE` for that table-only build.
+`LEGACY` also builds on the device (CNX, INX, B+tree) but x64 tables index
+through an LMDB-backed CDX, which LEGACY refuses.
 
 ## Build
 

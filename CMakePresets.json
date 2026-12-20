@@ -35,12 +35,14 @@
     {
       "name": "termux-core",
       "displayName": "Android Termux native core (system dependencies)",
-      "description": "Native build ON the Android device inside Termux (Termux clang, cmake, ninja; aarch64 normally). Not an NDK cross-compile and no vcpkg: lmdb, libsodium and nlohmann_json come from Termux packages via pkg-config (cmake/sysdeps/DotTalkSystemDeps.cmake), SQLite via FindSQLite3. LEAN/PROD, index NONE, no TV/GUI/WX/Python. Prereqs: pkg install git clang cmake ninja pkg-config python liblmdb libsodium nlohmann-json sqlite. Keep the tree and data under $HOME, not shared storage.",
+      "description": "Native build ON the Android device inside Termux (Termux clang, cmake, ninja; aarch64 normally). Not an NDK cross-compile and no vcpkg: lmdb, libsodium and nlohmann_json come from Termux packages via pkg-config (cmake/sysdeps/DotTalkSystemDeps.cmake), SQLite via FindSQLite3. LEAN/PROD, index LMDB (xindex: LMDB-backed CDX, CNX, INX and the house B+tree), no BBS daemon, no TV/GUI/WX/Python. Prereqs: pkg install git clang cmake ninja pkg-config python liblmdb libsodium nlohmann-json sqlite. Keep the tree and data under $HOME, not shared storage.",
       "inherits": "core-base",
       "generator": "Ninja",
       "binaryDir": "${sourceDir}/build/termux-core",
       "cacheVariables": {
         "CMAKE_CXX_COMPILER": "clang++",
+        "DOTTALK_INDEX_MODE": "LMDB",
+        "DOTTALK_BUILD_BBSD": "OFF",
         "DOTTALK_SYSTEM_DEPS": "ON",
         "DOTTALK_SKIP_PACKAGE_INVENTORY": "ON"
       }
