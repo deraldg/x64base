@@ -184,10 +184,20 @@ chat summary. It should:
 2. read `AI_PORTAL_PROFESSIONAL_SYSTEM_MODEL_V1.md` for the normalized
    relationships and authority boundary;
 3. inspect `portal_identifier_model.yaml` rather than inventing field meanings;
-4. run `python labtalk/ai_portal/validate_portal_identifiers.py --check` before
-   trusting `portal_identifier_status_latest.*`; and
+4. run `python labtalk/ai_portal/refresh_portal_state.py --check` before
+   trusting generated Portal state; use `--include-storage` only when the task
+   needs the slower AIF-136 physical-storage census; and
 5. name which consumer it is updating: local dynamic `/AI/`, private local
    `/portal`, or reviewed public `/docs/labtalk`.
+
+To refresh the generated control-plane reports after an authorized local
+change, omit `--check`. This updates Tier 0, identifiers, feeds, the truth
+audit, and the bounded AIF-136 history/recall proof in one fail-fast pass.
+The same command enforces the Tier-1 seed's self-declared byte budget and
+verifies that mandatory onboarding documents and scripts are tracked, so a
+local success cannot silently depend on material absent from a clone. Physical
+files are neither moved nor deleted. Add `--include-storage` only to rebuild
+the read-only inventory and its derived classification.
 
 Those consumers are deliberately different. `/AI/` is a live local generated
 operations surface. `/portal` is an ignored website workbench and cannot be a

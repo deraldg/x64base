@@ -1,14 +1,4 @@
 #!/usr/bin/env python3
-# @dottalk.file v1
-# subsystem: ai_portal
-# layer: generator
-# owns: labtalk/ai_portal/TIER0_STATE.md, the generated Tier 0 state projection
-# project: project.x64base.runtime
-# lane: AIF-082
-# owner: member.derald
-# status: candidate
-# entry: python labtalk/ai_portal/generate_tier0_state.py --check | --write
-# invoked_by: .git/hooks/pre-commit (tier0-refresh block), tools/staging/refresh-tier0.ps1, manual
 """Generate the Tier 0 state projection for the AI Portal (AIF-082, 6.1).
 
 Tier 0 answers "where are we" without prose. It is GENERATED, never authored,
@@ -38,11 +28,12 @@ Usage (PowerShell 7, from D:\\code\\ccode):
 
     python labtalk\\ai_portal\\generate_tier0_state.py            # print only
     python labtalk\\ai_portal\\generate_tier0_state.py --write    # write the file
-    python labtalk\\ai_portal\\generate_tier0_state.py --check    # compare with file
+    python labtalk\\ai_portal\\generate_tier0_state.py --check    # worktree freshness + committed visibility
     python labtalk\\ai_portal\\generate_tier0_state.py --lane AIF-NNN  # read-only handoff
 
-Exit codes: 0 ok/current, 1 input could not be read, 2 invalid arguments,
-3 stale, unavailable, or ambiguous.
+Exit codes: 0 ok/current in the worktree, 1 input could not be read,
+2 invalid arguments, 3 stale, unavailable, or ambiguous. Clone visibility
+in --check is reported separately and does not change the freshness exit code.
 """
 
 from __future__ import annotations
@@ -51,7 +42,7 @@ import argparse
 import re
 import subprocess
 import sys
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 OUTPUT_RELATIVE = Path("labtalk/ai_portal/TIER0_STATE.md")
@@ -68,15 +59,11 @@ def repo_root() -> Path:
     raise SystemExit(1)
 
 
-def git(root: Path, *args: str) -> str:
-    """Run git, returning stripped stdout. Empty string on any failure.
-
-    Never raises. A sandbox or a git-less environment degrades to 'unknown'
-    rather than failing the projection.
-    """
+def git_output(root: Path, *args: str) -> str | None:
+    """Read Git stdout verbatim, distinguishing empty output from failure."""
     try:
         out = subprocess.run(
-            ["git", *args],
+            ["git", "--no-optional-locks", *args],
             cwd=root,
             capture_output=True,
             text=True,
@@ -85,9 +72,14 @@ def git(root: Path, *args: str) -> str:
             timeout=30,
             check=False,
         )
-        return out.stdout.strip() if out.returncode == 0 else ""
+        return out.stdout if out.returncode == 0 else None
     except (OSError, subprocess.SubprocessError):
-        return ""
+        return None
+
+
+def git(root: Path, *args: str) -> str:
+    """Read stripped stdout; existing projections use empty for unknown."""
+    return (git_output(root, *args) or "").strip()
 
 
 def claimed_lanes(root: Path) -> list[tuple[str, str, str]]:
@@ -142,6 +134,34 @@ def utc_stamp(value) -> datetime | None:
         return None
 
 
+def untracked_grader_evidence(root: Path, lane: str, registered: set[str],
+                              handoff: datetime | None = None) -> list[str]:
+    """Find lane-prefixed grader notes without adding them to the handoff candidates."""
+    pattern = f":(icase,glob)docs/maintenance/AIF{lane[4:]}_*GRADER*.md"
+    untracked = git(root, "ls-files", "-z", "--others", "--exclude-standard", "--", pattern)
+    lines = []
+    for rel in sorted(set(untracked.split("\0")) - registered - {""}):
+        path = root / rel
+        if not path.is_file() or not path.resolve().is_relative_to(root.resolve()):
+            continue
+        details = ""
+        try:
+            body = path.read_text(encoding="utf-8")
+            match = re.search(
+                r"^##[ \t]+verification completed[ \t]+(\d{4}-\d{2}-\d{2})\b",
+                body, flags=re.MULTILINE | re.IGNORECASE,
+            )
+            if match:
+                day = date.fromisoformat(match.group(1))
+                details = f"; recorded verification date {day}"
+                if handoff and day > handoff.date():
+                    details += " (later than the handoff's UTC date)"
+        except (OSError, ValueError):
+            pass  # The path is evidence even if its date could not be measured.
+        lines.append(f"untracked grader evidence: {rel}{details}; not an official handoff")
+    return lines
+
+
 def lane_handoff(root: Path, lane: str) -> tuple[str, int]:
     """Resolve a claimed lane against its run records, without writing state."""
     import yaml
@@ -169,6 +189,7 @@ def lane_handoff(root: Path, lane: str) -> tuple[str, int]:
     ranked = {}
     issues = set()
     legacy_unranked = set()
+    registered = set()
     for run in records:
         if lane not in (run.get("lanes") or []):
             continue
@@ -183,6 +204,7 @@ def lane_handoff(root: Path, lane: str) -> tuple[str, int]:
                     or relative.is_absolute() or relative.drive or ".." in relative.parts):
                 raise ValueError(f"invalid closeout path in {source}: {rel}")
             rel = path.relative_to(root).as_posix()
+            registered.add(rel)
             if not path.is_file():
                 issues.add(f"absent from worktree: {rel}")
                 continue
@@ -246,6 +268,7 @@ def lane_handoff(root: Path, lane: str) -> tuple[str, int]:
                 lines.append(f"run record: {source} ({visibility})")
             for rel in sorted(legacy_unranked):
                 lines.append(f"unranked legacy companion (no recorded or committed UTC): {rel}")
+            lines.extend(untracked_grader_evidence(root, lane, registered, stamp))
             return "\n".join(lines), 0
         if len(winners) > 1:
             issues.add("equally recent UTC records: " + ", ".join(sorted(winners)))
@@ -253,7 +276,9 @@ def lane_handoff(root: Path, lane: str) -> tuple[str, int]:
                   for rel in legacy_unranked)
     if not ranked and not issues:
         issues.add("no closeout registered for this claim")
-    return "\n".join(lines + ["No handoff selected.", *sorted(issues)]), 3
+    lines.extend(["No handoff selected.", *sorted(issues)])
+    lines.extend(untracked_grader_evidence(root, lane, registered))
+    return "\n".join(lines), 3
 
 
 def untracked_closeouts(root: Path, head: str) -> list[str]:
@@ -554,6 +579,46 @@ def normalized_for_check(text: str) -> str:
     )
 
 
+def snapshot_visibility(root: Path, persisted: str | None) -> list[str]:
+    """Read committed snapshots as a clone would, without querying the remote."""
+    rel = OUTPUT_RELATIVE.as_posix()
+    worktree = normalized_for_check(persisted) if persisted is not None else None
+    upstream_name = git(root, "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}")
+    upstream_label = "fresh clone (cached upstream" + (f" {upstream_name}" if upstream_name else "") + ")"
+    lines = []
+    for ref, label in (("HEAD", "local HEAD"), ("@{u}", upstream_label)):
+        commit = git(root, "rev-parse", "--verify", ref)
+        if not commit:
+            lines.append(f"tier0: {label} -- unmeasured; ref unavailable")
+            continue
+        prefix = f"tier0: {label} at {commit[:12]} -- "
+        tree_paths = git_output(root, "ls-tree", "--name-only", commit, "--", rel)
+        if tree_paths is None:
+            lines.append(prefix + "unmeasured; could not inspect the commit")
+        elif not tree_paths.strip():
+            lines.append(prefix + "no Tier 0 snapshot in this commit")
+        else:
+            committed = git_output(root, "show", f"{commit}:{rel}")
+            if committed is None:
+                lines.append(prefix + "unmeasured; could not read the committed snapshot")
+                continue
+            if worktree is None:
+                comparison = "snapshot present; no working-copy snapshot to compare"
+            elif normalized_for_check(committed) == worktree:
+                comparison = "same state as working copy"
+            else:
+                comparison = "different from working copy"
+            match = re.search(r"^[ \t]*HEAD[ \t]*:[ \t]*([0-9a-f]{7,64})\b",
+                              committed, flags=re.MULTILINE | re.IGNORECASE)
+            stamp = match.group(1) if match else "unknown"
+            if match:
+                alignment = "matches ref" if commit.lower().startswith(stamp.lower()) else "does not match ref"
+                stamp += f" ({alignment})"
+            lines.append(prefix + f"{comparison}; recorded HEAD {stamp}")
+    lines.append("tier0: clone view is based on the cached upstream ref; remote not queried.")
+    return lines
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Generate the Tier 0 state projection.")
     mode = parser.add_mutually_exclusive_group()
@@ -561,7 +626,7 @@ def main(argv: list[str] | None = None) -> int:
     mode.add_argument(
         "--check",
         action="store_true",
-        help="fail when the persisted projection differs from current measured state",
+        help="check working-copy freshness and report committed clone visibility",
     )
     mode.add_argument("--lane", metavar="AIF-NNN", help="show the assigned lane's handoff without writing")
     args = parser.parse_args(argv)
@@ -587,22 +652,20 @@ def main(argv: list[str] | None = None) -> int:
         target.write_text(body, encoding="utf-8", newline="\n")
         print(f"tier0: wrote {OUTPUT_RELATIVE.as_posix()}  {size} B")
     elif args.check:
-        if not target.is_file():
+        persisted = target.read_text(encoding="utf-8", errors="replace") if target.is_file() else None
+        if persisted is None:
             print(
-                f"tier0: stale -- missing {OUTPUT_RELATIVE.as_posix()}",
+                f"tier0: stale -- missing working-copy snapshot {OUTPUT_RELATIVE.as_posix()}",
                 file=sys.stderr,
             )
             result = 3
+        elif normalized_for_check(persisted) != normalized_for_check(body):
+            print(f"tier0: stale -- working-copy snapshot {OUTPUT_RELATIVE.as_posix()}", file=sys.stderr)
+            result = 3
         else:
-            persisted = target.read_text(encoding="utf-8", errors="replace")
-            if normalized_for_check(persisted) != normalized_for_check(body):
-                print(
-                    f"tier0: stale -- {OUTPUT_RELATIVE.as_posix()}",
-                    file=sys.stderr,
-                )
-                result = 3
-            else:
-                print(f"tier0: current -- {OUTPUT_RELATIVE.as_posix()}")
+            print(f"tier0: current -- working-copy snapshot {OUTPUT_RELATIVE.as_posix()}")
+        for line in snapshot_visibility(root, persisted):
+            print(line)
     else:
         print(body)
         print(f"--- tier0: {size} B (target under {SIZE_TARGET})", file=sys.stderr)

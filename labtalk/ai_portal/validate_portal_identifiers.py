@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import subprocess
 import sys
 from collections import Counter
 from pathlib import Path
@@ -54,6 +55,22 @@ def yaml_files(directory: Path) -> list[Path]:
     if not directory.is_dir():
         return []
     return sorted(path for path in directory.glob("*.yaml") if path.name != "_header.yaml")
+
+
+def git_tracked_paths(root: Path) -> set[str] | None:
+    """Return tracked paths, or None when the supplied root is not a Git worktree."""
+    result = subprocess.run(
+        ["git", "--no-optional-locks", "-C", str(root), "ls-files", "-z"],
+        check=False,
+        capture_output=True,
+    )
+    if result.returncode != 0:
+        return None
+    return {
+        item.decode("utf-8", errors="surrogateescape").replace("\\", "/")
+        for item in result.stdout.split(b"\0")
+        if item
+    }
 
 
 def validate_model(data: dict[str, Any], root: Path) -> tuple[dict[str, Any], list[dict[str, str]]]:
@@ -124,11 +141,25 @@ def validate_model(data: dict[str, Any], root: Path) -> tuple[dict[str, Any], li
     for lane_id in duplicates(intake_ids):
         findings.append(finding(lane_id, "lane_id", "duplicate AIF intake row"))
     claim_ids = []
+    claim_paths: list[Path] = []
     if claims_path.is_dir():
         for path in claims_path.glob("AIF-*.claim"):
             match = AIF_CLAIM_RE.match(path.name)
             if match:
                 claim_ids.append(canon_aif(match.group(1)))
+                claim_paths.append(path)
+    tracked = git_tracked_paths(root)
+    if tracked is not None:
+        for path in claim_paths:
+            relative = path.resolve().relative_to(root.resolve()).as_posix()
+            if relative not in tracked:
+                findings.append(
+                    finding(
+                        path.stem,
+                        "claim_ledger",
+                        f"claim file is present but not tracked: {relative}",
+                    )
+                )
 
     ruling_text = rulings_path.read_text(encoding="utf-8", errors="replace") if rulings_path.is_file() else ""
     ruling_ids = [f"R{int(value)}" for value in R_ROW_RE.findall(ruling_text)]

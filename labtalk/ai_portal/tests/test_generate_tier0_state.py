@@ -75,6 +75,15 @@ class LaneHandoffTests(unittest.TestCase):
             + "".join(f"- {path}\n" for path in paths),
         )
 
+    def grader_note(self) -> tuple[str, tuple[str, ...]]:
+        path = "docs/maintenance/AIF171_WORKSPACE_GRADERS_20261016.md"
+        self.write(path, "# Grader notes\n\n## Verification completed 2026-10-17 (America/Los_Angeles)\n")
+        command = (
+            "ls-files", "-z", "--others", "--exclude-standard", "--",
+            ":(icase,glob)docs/maintenance/AIF171_*GRADER*.md",
+        )
+        return path, command
+
     def report(self, name: str, hour: str) -> None:
         self.write(
             name, f"---\nai_report_audit:\n  recorded_at_utc: 2026-10-15T{hour}:00Z\n---\n# Closeout\n"
@@ -136,6 +145,28 @@ class LaneHandoffTests(unittest.TestCase):
         body, code = self.resolve(lane="AIF-999")
         self.assertEqual(code, 3)
         self.assertIn("No durable claim", body)
+
+    def test_newer_untracked_grader_evidence_does_not_replace_the_handoff(self) -> None:
+        official = "docs/maintenance/registered-closeout.md"
+        self.records(official)
+        self.report(official, "18:02")
+        grader, command = self.grader_note()
+        body, code = self.resolve((command, grader + "\0"))
+        self.assertEqual(code, 0)
+        self.assertEqual([line for line in body.splitlines() if line.startswith("closeout:")],
+                         [f"closeout: {official}"])
+        self.assertIn(f"untracked grader evidence: {grader}", body)
+        self.assertIn("recorded verification date 2026-10-17 (later than the handoff's UTC date)", body)
+        self.assertIn("not an official handoff", body)
+
+    def test_untracked_evidence_alone_cannot_satisfy_the_handoff_lookup(self) -> None:
+        self.records()
+        grader, command = self.grader_note()
+        body, code = self.resolve((command, grader + "\0"))
+        self.assertEqual(code, 3)
+        self.assertIn("No handoff selected.", body)
+        self.assertIn(f"untracked grader evidence: {grader}", body)
+        self.assertNotIn("closeout:", body)
 
 
 class Tier0Tests(unittest.TestCase):
@@ -202,6 +233,7 @@ class Tier0Tests(unittest.TestCase):
             with (
                 mock.patch.object(t0, "repo_root", return_value=root),
                 mock.patch.object(t0, "render", return_value=fresh),
+                mock.patch.object(t0, "snapshot_visibility", return_value=[]),
                 contextlib.redirect_stderr(stderr),
             ):
                 result = t0.main(["--check"])
@@ -217,6 +249,7 @@ class Tier0Tests(unittest.TestCase):
             with (
                 mock.patch.object(t0, "repo_root", return_value=root),
                 mock.patch.object(t0, "render", return_value=fresh),
+                mock.patch.object(t0, "snapshot_visibility", return_value=[]),
                 contextlib.redirect_stderr(stderr),
             ):
                 result = t0.main(["--check"])
@@ -236,12 +269,59 @@ class Tier0Tests(unittest.TestCase):
             with (
                 mock.patch.object(t0, "repo_root", return_value=root),
                 mock.patch.object(t0, "render", return_value=fresh),
+                mock.patch.object(t0, "snapshot_visibility", return_value=[]),
                 contextlib.redirect_stdout(stdout),
             ):
                 result = t0.main(["--check"])
 
         self.assertEqual(result, 0)
         self.assertIn("tier0: current", stdout.getvalue())
+
+    def test_current_worktree_does_not_imply_clone_sees_the_snapshot(self) -> None:
+        local = "a" * 40
+        upstream = "b" * 40
+        rel = t0.OUTPUT_RELATIVE.as_posix()
+        fresh = "# Tier 0\n    HEAD : aaaaaaa (2026-10-15)\n"
+        old = "# Tier 0\n    HEAD : ccccccc (2026-10-13)\n"
+        answers = {
+            ("rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"): "origin/development\n",
+            ("rev-parse", "--verify", "HEAD"): local + "\n",
+            ("rev-parse", "--verify", "@{u}"): upstream + "\n",
+            ("ls-tree", "--name-only", local, "--", rel): rel + "\n",
+            ("ls-tree", "--name-only", upstream, "--", rel): rel + "\n",
+            ("show", f"{local}:{rel}"): fresh,
+            ("show", f"{upstream}:{rel}"): old,
+        }
+        stdout = io.StringIO()
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            target = root / t0.OUTPUT_RELATIVE
+            target.parent.mkdir(parents=True)
+            target.write_text(fresh, encoding="utf-8")
+            with (
+                mock.patch.object(t0, "repo_root", return_value=root),
+                mock.patch.object(t0, "render", return_value=fresh),
+                mock.patch.object(t0, "git_output", side_effect=lambda _, *args: answers.get(args)),
+                contextlib.redirect_stdout(stdout),
+            ):
+                self.assertEqual(t0.main(["--check"]), 0)
+        lines = stdout.getvalue()
+        self.assertIn("tier0: current -- working-copy snapshot", lines)
+        self.assertIn("local HEAD at aaaaaaaaaaaa -- same state as working copy", lines)
+        self.assertIn("fresh clone (cached upstream origin/development) at bbbbbbbbbbbb"
+                      " -- different from working copy; recorded HEAD ccccccc (does not match ref)", lines)
+        self.assertIn("remote not queried", lines)
+
+    def test_clone_visibility_distinguishes_absent_file_from_unavailable_ref(self) -> None:
+        head = "a" * 40
+        answers = {
+            ("rev-parse", "--verify", "HEAD"): head,
+            ("ls-tree", "--name-only", head, "--", t0.OUTPUT_RELATIVE.as_posix()): "",
+        }
+        with mock.patch.object(t0, "git_output", side_effect=lambda _, *args: answers.get(args)):
+            lines = t0.snapshot_visibility(Path("."), None)
+        self.assertIn("local HEAD at aaaaaaaaaaaa -- no Tier 0 snapshot", lines[0])
+        self.assertIn("fresh clone (cached upstream) -- unmeasured; ref unavailable", lines[1])
 
 
 if __name__ == "__main__":

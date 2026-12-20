@@ -83,6 +83,22 @@ class RefreshPortalStateTests(unittest.TestCase):
         self.assertLess(len(rendered), 140)
         self.assertIn("output clipped", rendered)
 
+    def test_current_tier0_keeps_clone_visibility_in_refresh_summary(self) -> None:
+        step = next(step for step in refresh_portal_state.STEPS if step.label == "tier-0 state")
+        stdout = io.StringIO()
+        result = mock.Mock(
+            returncode=0,
+            stdout="tier0: current -- working-copy snapshot\n"
+                   "tier0: fresh clone (cached upstream origin/development) -- different from working copy\n",
+        )
+        with (
+            mock.patch.object(refresh_portal_state.subprocess, "run", return_value=result),
+            contextlib.redirect_stdout(stdout),
+        ):
+            self.assertTrue(refresh_portal_state.run_step(step, check=True))
+        self.assertIn("PASS  tier-0 state -- tier0: current -- working-copy snapshot", stdout.getvalue())
+        self.assertIn("fresh clone (cached upstream origin/development) -- different", stdout.getvalue())
+
     def test_check_summary_counts_successes_not_attempts(self) -> None:
         steps = (
             refresh_portal_state.RefreshStep("green", "green.py"),
