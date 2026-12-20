@@ -18,7 +18,14 @@ function(x64base_link_odbc_client target)
   else()
     find_package(ODBC QUIET)
     if (ODBC_FOUND)
-      target_link_libraries(${target} PRIVATE ODBC::ODBC)
+      # Plain library and include paths, not the imported ODBC::ODBC target: an
+      # imported target is visible only in the directory that found it, and the
+      # Workbench's dottalk_cli_runtime (cmake/AddUidefWorkbench.cmake) copies
+      # dottalkpp's LINK_LIBRARIES from another directory -- "ODBC::ODBC ... the
+      # target was not found" on any Linux box with unixodbc-dev (record-locks
+      # R4, 2026-12-19 PT).
+      target_include_directories(${target} PRIVATE ${ODBC_INCLUDE_DIRS})
+      target_link_libraries(${target} PRIVATE ${ODBC_LIBRARIES})
       target_compile_definitions(${target} PRIVATE DOTTALK_HAVE_ODBC=1)
     endif()
   endif()

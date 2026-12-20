@@ -48,6 +48,8 @@
 //       sidecar is left behind
 //   D15 a SELECT on a table another owner holds with a plain table lock is
 //       refused 40001 (single-table SELECT now takes a reader lease, F6)
+// D1-D15 run with DOTTALK_ROW_WRITE_LOCKS=0 (the table-level rule). RL1-RL3:
+// record-level writers, the default since R4 (DQ-0194).
 
 #include "sqlsel/dml_context.hpp"
 #include "sqlsel/select_context.hpp"
@@ -79,6 +81,14 @@ void check(bool ok, const std::string& marker, const std::string& detail) {
         ++g_failed;
         std::cerr << "FAIL: " << marker << " -- " << detail << "\n";
     }
+}
+
+void set_row_locks(bool on) {
+#ifdef _WIN32
+    _putenv_s("DOTTALK_ROW_WRITE_LOCKS", on ? "1" : "0");
+#else
+    setenv("DOTTALK_ROW_WRITE_LOCKS", on ? "1" : "0", 1);
+#endif
 }
 
 bool make_table(const fs::path& path) {
@@ -148,6 +158,10 @@ int main() {
     fs::create_directories(root / "b", ec);
     fs::create_directories(root / "sys", ec);
     dottalk::paths::set_slot(dottalk::paths::Slot::SYS, root / "sys");
+    // D1-D15 measure the TABLE-LEVEL write rule (WM-3e/WM-4c/WM-6). Record-level
+    // writers are the default since R4 (DQ-0194), so these ask for the table-level
+    // rule; the RL markers at the end switch it back on.
+    set_row_locks(false);
 
     const fs::path ta = root / "a" / "t.dbf";
     const fs::path tb = root / "b" / "t.dbf";
@@ -361,6 +375,67 @@ int main() {
              "WM6_D15_plain_table_lock_refuses_select", d15_text);
 
         dump = "A:\n" + a.sink.str() + "\nB:\n" + b.sink.str();
+    }
+
+    // ---- RL1-RL3: record-level writers (the default since R4) ----------------
+    // Two contexts on one table: both write; a same-row clash refuses only that
+    // statement (HYT00) and the other transaction keeps its staged edit (RL-1).
+    set_row_locks(true);
+    {
+        const fs::path rl = root / "a" / "r.dbf";
+        if (!make_table(rl)) mark(false, "RL_setup", "create r.dbf failed");
+        Connection c, d;
+        c.open("R", rl);
+        d.open("R", rl);
+        c.start();
+        d.start();
+
+        c.run("BEGIN");
+        auto r = c.run("INSERT INTO R (ID) VALUES (30)");
+        const bool c_staged = r.kind == sqlsel::StatementKind::RowCount;
+        r = d.run("INSERT INTO R (ID) VALUES (40)");   // autocommit beside c's open transaction
+        const bool d_landed = r.kind == sqlsel::StatementKind::RowCount && rows_on_disk(rl) == "40";
+        const std::string d_text = text_of(r);
+        r = c.run("COMMIT");
+        mark(c_staged && d_landed && r.kind == sqlsel::StatementKind::TransactionControl &&
+                 rows_on_disk(rl) == "40,30",
+             "RL1_second_writer_beside_open_transaction",
+             d_text + text_of(r) + " R='" + rows_on_disk(rl) + "'");
+
+        // The session reopens a write table at each new transaction (session.cpp),
+        // so a connection sees rows other writers committed; do the same here.
+        c.open("R", rl);
+        d.open("R", rl);
+        c.run("BEGIN");
+        r = c.run("UPDATE R SET ID = 31 WHERE ID = 30");
+        const bool held = r.kind == sqlsel::StatementKind::RowCount && r.affected == 1;
+        d.run("BEGIN");
+        const auto other = d.run("UPDATE R SET ID = 41 WHERE ID = 40");
+        r = d.run("UPDATE R SET ID = 39 WHERE ID = 30");   // c holds this row
+        const bool hyt00 = !r.diagnostics.empty() && std::string(r.diagnostics.front().sqlstate()) == "HYT00";
+        const bool d_open = sqlsel::dml_context_transaction_active(*d.context);
+        const std::string clash = text_of(r);
+        r = d.run("COMMIT");
+        const auto cr = c.run("COMMIT");
+        mark(held && other.kind == sqlsel::StatementKind::RowCount && hyt00 && d_open &&
+                 r.kind == sqlsel::StatementKind::TransactionControl &&
+                 cr.kind == sqlsel::StatementKind::TransactionControl && rows_on_disk(rl) == "41,31",
+             "RL2_same_row_refuses_statement_only",
+             clash + " d open " + (d_open ? "yes" : "no") + " R='" + rows_on_disk(rl) + "'");
+
+        // RL3: while c has a staged row, a plain table lock (FLOCK) is refused.
+        c.open("R", rl);
+        c.run("BEGIN");
+        c.run("UPDATE R SET ID = 32 WHERE ID = 31");
+        xbase::DbArea probe;
+        probe.open(rl.string());
+        std::string lock_err;
+        const xbase::locks::Owner flocker = xbase::locks::new_owner("flocker.rl3");
+        const bool took = xbase::locks::try_lock_table(probe, flocker, &lock_err);
+        if (took) (void)xbase::locks::unlock_table(probe, flocker, &lock_err);
+        c.run("ROLLBACK");
+        mark(!took && rows_on_disk(rl) == "41,31", "RL3_flock_refused_while_writer_open",
+             "took " + std::string(took ? "yes" : "no") + " " + lock_err);
     }
 
     std::cout.rdbuf(prior);

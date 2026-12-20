@@ -263,6 +263,35 @@ function Get-CliFlags([string[]]$out) {
   $flags -join '|'
 }
 
+# A probe's Env = @{ NAME = 'value' } is set in this process for the probe
+# alone and put back after it. The driver reads DOTTALK_ROW_WRITE_LOCKS live
+# (GetEnvironmentVariableA on Windows) at each enlistment, so a probe can ask
+# for the table-level write rule (record-level is the default since R4).
+# On Linux .NET keeps its own copy of the environment, so the native one the
+# driver's getenv reads is set through libc as well.
+function Set-ProbeEnv([string]$k, $v) {
+  [Environment]::SetEnvironmentVariable($k, $v)
+  if (-not $onWin) {
+    if (-not ('ProbeNativeEnv' -as [type])) {
+      Add-Type -TypeDefinition @'
+using System.Runtime.InteropServices;
+public static class ProbeNativeEnv {
+  [DllImport("libc", SetLastError = true)] public static extern int setenv(string name, string value, int overwrite);
+  [DllImport("libc", SetLastError = true)] public static extern int unsetenv(string name);
+}
+'@
+    }
+    if ($null -eq $v) { [void][ProbeNativeEnv]::unsetenv($k) } else { [void][ProbeNativeEnv]::setenv($k, [string]$v, 1) }
+  }
+}
+function Invoke-WithProbeEnv($p, [scriptblock]$body) {
+  if (-not $p.Env) { return & $body }
+  $saved = @{}
+  foreach ($k in $p.Env.Keys) { $saved[$k] = [Environment]::GetEnvironmentVariable($k); Set-ProbeEnv $k ([string]$p.Env[$k]) }
+  try { return & $body }
+  finally { foreach ($k in $saved.Keys) { Set-ProbeEnv $k $saved[$k] } }
+}
+
 function Invoke-Dml($p) {
   $scratch = Join-Path "$Data-write" $p.Id
   New-Item -ItemType Directory -Force $scratch | Out-Null
@@ -486,8 +515,8 @@ try {
       'params'    { [OdbcProbe]::Params($p.Sql, [string[]]@($p.Params), $getAs) }
       'dotnet-schema' { Invoke-DotNetSchema $p }
       'dotnet'    { Invoke-DotNet $p }
-      'dml'       { Invoke-Dml $p }
-      'crash'     { Invoke-Dml $p }
+      'dml'       { Invoke-WithProbeEnv $p { Invoke-Dml $p } }
+      'crash'     { Invoke-WithProbeEnv $p { Invoke-Dml $p } }
       default     { throw "Unknown probe kind '$($p.Kind)' in $($p.Id)" }
     }
     if ($p.Root) { $main = [OdbcProbe]::Connect((ConnStr $Data)) }

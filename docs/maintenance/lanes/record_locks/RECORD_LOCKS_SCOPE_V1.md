@@ -169,6 +169,38 @@ Findings (for the default decision, not bugs):
 - F4: building x64base_sqld alone with `DOTTALK_INDEX_MODE` NONE (the `core`
   preset's default) fails to link (`-lxindex`); use LMDB.
 
+## R4: record-level writers are the default (2026-12-19 PT, DQ-0194)
+
+Owner 2026-12-19 7:39 PM PT (card): "Default on after test update".
+
+- `row_write_locks_enabled()` is ON unless `DOTTALK_ROW_WRITE_LOCKS` is `0`,
+  `OFF`, `NO` or `FALSE` (any case); those keep the table-level write intent
+  (WM-6). Read at every enlistment from the live process environment (Windows:
+  `GetEnvironmentVariableA`, because the CRT copy does not see a later change
+  by the host process). The R2 text above ("off by default") describes R2.
+- Windows Check-RL3 (2026-12-19 7:05 PM PT) with the switch on: everything
+  passed except tests written for the table-level rule: ODBC probes
+  `lock.two-conn-one-process`, `lock.first-writer-untouched` and the
+  `odbc_dml_context` markers D6, D10, D11, D12 (cloud repro: the same four).
+  No bug: with row locks the second writer succeeds.
+- Tests for both rules: those two probes carry `Env=@{ DOTTALK_ROW_WRITE_LOCKS='0' }`
+  (the probe runner sets a probe's Env for that probe alone, natively on Linux
+  too); new probes `lock.row.second-writer-lands`, `lock.row.same-row-refused`
+  (HYT00), `lock.row.first-writer-keeps-row`. `odbc_dml_context` runs D1-D15
+  with the switch at 0 and adds RL1-RL3 (second writer beside an open
+  transaction, same-row clash HYT00 statement only, FLOCK refused while a
+  writer is open). `uidef_two_client_test` without `--row-locks` sets 0.
+- F5 (fixed here): on Linux with unixodbc-dev installed the root build failed
+  to configure the Workbench ("ODBC::ODBC ... the target was not found"):
+  `cmake/X64baseOdbcClient.cmake` linked the directory-scoped imported target;
+  it now links `${ODBC_LIBRARIES}` and `${ODBC_INCLUDE_DIRS}`.
+
+Proof (cloud Linux): ODBC probe matrix (nolmdb) gate PASS 256, the 3 new
+probes PASS; bindings/odbc ctest 8/8; two-app test table 48/48, row with C1/C2
+89/89; ctest and REGRESSION CURATED SUITE same failure set as clean
+development in this container (24 of 39, the same 15 names). The lmdb flavor
+needs vcpkg here and is proven on Windows: `Check-RL4-Windows.ps1`.
+
 ## What we have today (measured in M5c, cloud Linux and Grimwood)
 
 - An app's first staged edit takes the whole table for its transaction:
