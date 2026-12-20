@@ -38,6 +38,11 @@ import bbs_cli  # noqa: E402
 import x64base_mcp as mcp  # noqa: E402
 
 
+# A Claude project member carries its mixed-case project id (Grimwood 2026-12-19:
+# the first build refused it because the member pattern was lowercase only).
+PROJECT = "member.ai.claude.chan_014MvuW4nTRJxA7dx3ivhXNm"
+
+
 class FakeDaemon:
     """Enough of dottalk_bbsd: AUTH against a token table, BOARDS, READ, POST, REPLY."""
 
@@ -118,7 +123,7 @@ class Base(unittest.TestCase):
         self.state = Path(self.tmp.name) / "bbs"
         (self.state / "tokens").mkdir(parents=True)
         self.tokens = {"member.ai.grok.xai": "tok-grok", "member.ai.codex.local": "tok-codex",
-                       "member.derald": "tok-owner"}
+                       "member.derald": "tok-owner", PROJECT: "tok-project"}
         for m, t in self.tokens.items():
             (self.state / "tokens" / f"{m}.token").write_text(t + "\n", encoding="utf-8")
         self._old = os.environ.get("X64BASE_BBS_STATE")
@@ -153,6 +158,13 @@ class WireTests(Base):
         with self.assertRaises(FileNotFoundError) as e:
             bw.load_token("member.ai.nobody")
         self.assertIn("USER TOKEN member.ai.nobody", str(e.exception))
+
+    def test_project_member_mixed_case(self):
+        self.assertEqual(bw.check_member(PROJECT), PROJECT)
+        c = bw.client_for(PROJECT, port=self.d.port)
+        self.assertEqual(c.post("s", "from the project member"), 2)
+        self.assertEqual(self.d.posts[-1]["by"], PROJECT)
+        self.assertEqual(mcp.main(["--member", PROJECT, "--port", str(self.d.port), "--self-test"]), 0)
 
     def test_bad_member_key(self):
         with self.assertRaises(ValueError):
