@@ -227,10 +227,9 @@ the ccode matrix commit (order rule from the Dec 7 audit).
 ## 8. AIF intake (filed as AIF-210 after the 2026-12-19 PT ruling)
 
 - Number: from `.\AIFgen.ps1 -Lane planning_tools` on Grimwood, after the ruling.
-- **AIF-210 watch:** Claude's unmerged branch `claude/aif-210-snowflake-plan` holds an
-  AIF-210 claim that is not on Grimwood. AIFgen would hand out 210 next. Recommended: when
-  this lane is filed, if AIFgen returns 210, stop and settle Snowflake's number first (Derald
-  ruled 12-19 to keep that branch and renumber it to whatever AIFgen gives Grok's bot).
+- **AIF-210 watch (settled 2026-12-19 PT):** Derald ruled that planning takes AIF-210 from
+  AIFgen; the unmerged branch `claude/aif-210-snowflake-plan` renumbers to the next number when
+  it is filed.
 - Lane: `planning_tools` under `project.coordination` (planning is part of the Coordination
   workflow; dev queue is its sibling lane).
 - Title: "Planning tools: in-house plan of record, outside tools as one-way views".
