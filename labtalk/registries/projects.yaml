@@ -451,7 +451,7 @@ projects:
     owning_lifecycle: ai_systems_integration_sdlc
     incorporating_lifecycle: ai_systems_integration_sdlc
     sdlc_lane: design
-    lanes: [AIF-086, AIF-191]
+    lanes: [AIF-086, AIF-183, AIF-191]
     phases:
       - M0_analyze
       - M1_requirements

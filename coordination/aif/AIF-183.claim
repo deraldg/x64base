@@ -1,5 +1,5 @@
 aif: AIF-183
-run_id: claude-mcpticket-20261207
-member: member.ai.claude.cowork
-lane: x64base MCP server for AI clients (BACKLOG, PROPOSED; number held, work not started)
-claimed_utc: 2026-12-08T03:24:47Z
+run_id: claude-relay-routes-20261219
+member: member.ai.claude.chan_014MvuW4nTRJxA7dx3ivhXNm
+lane: x64base MCP server phase 1 (local stdio, BBS as own member, logs) -- relay routes route 1
+claimed_utc: 2026-12-20T02:59:55Z

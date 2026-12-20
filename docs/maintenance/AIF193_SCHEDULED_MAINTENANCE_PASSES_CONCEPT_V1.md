@@ -454,6 +454,8 @@ the bridge's REVIEW to `oi-due`, which is ruling P-e working as written.
   a fresh worktree). The weekly audit has the same dependency. The scheduled
   runner runs from the main clone, so it works there; a clean clone would log
   `bbs: FAILED -- ModuleNotFoundError`. Pre-existing, not changed here.
+  FIXED 2026-12-19 PT (AIF-183, DQ-0193): both tools now import the tracked
+  `tools/bbs/bbs_wire.py`.
 - An `oi-due` finding is listed by `run` and `status`; writing the OI row is a
   commit, so a person or an agent does it on a branch. Automating that PR is P2.
 - Notification is for a FAIL that is NEW. A FAIL that stays open is not re-sent
