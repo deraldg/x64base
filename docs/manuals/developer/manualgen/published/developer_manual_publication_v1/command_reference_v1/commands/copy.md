@@ -26,6 +26,20 @@ Copy the current DBF, convert the current table to a target DBF flavor, or copy 
 - COPY TO &lt;DBFNAME&gt; AS X64 VECTOR [KEY DROP] [OVERWRITE]
 - COPY FILE &lt;SRC&gt; TO &lt;DST&gt; [OVERWRITE]
 
+## Copy a table between workspaces
+
+Open both workspaces in this session. Use `COPY TABLE STUDENTS FROM mcc_x64 TO mcc_v3 WITH INDEXES`
+to name both ends. To copy the current table out, use `COPY TABLE TO mcc_v3 WITH INDEXES`.
+To bring a table in, close every area using the destination first, then name
+the table explicitly, for example `COPY TABLE STUDENTS FROM mcc_x64 OVERWRITE`.
+
+An omitted table name comes from the current work area. An omitted workspace
+defaults to the current workspace. Specify at least one of `FROM` and `TO`.
+Even with `OVERWRITE`, the command refuses an open destination before writing.
+
+Source supplement from `src/cli/cmd_copy.cpp` (usage, examples and notes).
+The provenance counts below describe the original HELP extract only.
+
 ## Example
 
 - COPY TO students_copy

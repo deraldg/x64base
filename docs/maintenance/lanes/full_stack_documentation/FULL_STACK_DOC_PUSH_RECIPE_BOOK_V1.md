@@ -676,6 +676,8 @@ the driver's `helpstore`, `metacollect` and `ddict` stages, and of the promote
 chain in the main clone.
 
 10. **The apply tool wants the envelope INSIDE the repository.**
+    See the [authorization envelope contract](FULL_STACK_AUTHORIZATION_ENVELOPE_CONTRACT_V1.md)
+    for required fields, plan binding and completion checks.
     `apply_help_meta_harvest_promotion.py apply` refused an envelope kept
     beside the worktree: "Path escapes repository root". Put it in the
     gitignored scratch next to the plan
