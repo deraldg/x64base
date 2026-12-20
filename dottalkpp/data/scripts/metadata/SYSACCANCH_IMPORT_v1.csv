@@ -118,6 +118,7 @@ acc.20261210.the-news-page-was-not-on-the-matrix,commit,ccode,614fc99d5,T,
 acc.20261210.the-news-page-was-not-on-the-matrix,commit,site,681d316cb,T,
 acc.20261213.the-site-shows-what-runs-and-the-manual-gets,commit,ccode,15d2af622,T,
 acc.20261213.the-site-shows-what-runs-and-the-manual-gets,commit,ccode,0b66c6d21,T,
+acc.20261213.the-site-shows-what-runs-and-the-manual-gets,commit,ccode,a42727db8,T,merge of PR #187 (run 2 manual content)
 acc.20261214.the-index-object-gets-its-own-lane,commit,ccode,62628bb0c,T,merge of PR #212
 acc.20261214.tpch-derived-scale-factor-1-three-ways,commit,ccode,6d58bb2d6,T,
 acc.20261215.a-frozen-baseline-for-every-comparison,tag,ccode,comparison-baseline-2026-12-15,T,
@@ -258,7 +259,9 @@ acc.20261217.x64base-sqld-the-engine-answers-sql-over,commit,ccode,853ae7d4f,T,m
 acc.20261217.x64base-sqld-the-engine-answers-sql-over,commit,ccode,cb74242fc,T,merge of PR #384
 acc.20261217.x64base-sqld-the-engine-answers-sql-over,commit,ccode,9c6da9e60,T,merge of PR #387
 acc.20261217.x64base-sqld-the-engine-answers-sql-over,commit,ccode,64a187601,T,merge of PR #389
-acc.20261213.the-site-shows-what-runs-and-the-manual-gets,commit,ccode,a42727db8,T,merge of PR #187 (run 2 manual content)
+acc.20261219.the-fifth-push-promoted-the-harvest-once-then,commit,ccode,5b9c5e1b9,T,merge of PR #577 (full-stack run 5)
 acc.20261219.the-fourth-push-found-two-wrong-answers-and,commit,ccode,ed38e78a4,T,merge of PR #528 (full-stack run 4)
 acc.20261219.the-fourth-push-found-two-wrong-answers-and,commit,ccode,806473e96,T,merge of PR #530 (run 4b catch-up)
-acc.20261219.the-fifth-push-promoted-the-harvest-once-then,commit,ccode,5b9c5e1b9,T,merge of PR #577 (full-stack run 5)
+acc.20261219.x64base-runs-natively-on-android-termux,commit,ccode,e5e474b2e,T,merge of PR #597 (first Android build)
+acc.20261219.x64base-runs-natively-on-android-termux,commit,ccode,688adf2a0,T,merge of PR #598 (Android index build)
+acc.20261219.x64base-runs-natively-on-android-termux,commit,ccode,81ec19bf7,F,commit built and tested on the phone
