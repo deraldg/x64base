@@ -1,5 +1,9 @@
 from __future__ import annotations
-import importlib.util, unittest
+import csv
+import importlib.util
+import json
+import tempfile
+import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -24,16 +28,66 @@ class CrosswalkTests(unittest.TestCase):
         self.assertEqual({"ARGUMENT": 221, "COMMAND": 307, "FUNCTION": 65}, manifest["entity_counts"])
         self.assertEqual([], manifest["duplicate_logical_ids"])
         self.assertEqual("DOCFLUSH-20260716-001", manifest["run_id"])
-    # Same inputs as the test above (build() reads the run's inventory before it
-    # looks at run_id), so the same skip: measured 2026-12-16 on a clean clone,
-    # this test errored with FileNotFoundError on the gitignored run folder.
-    @unittest.skipUnless(
-        all(path.exists() for path in DEVELOPMENT_CROSSWALK_INPUTS),
-        "development authority and metacollect evidence are intentionally absent from the public projection",
-    )
+
     def test_explicit_run_id_is_recorded(self):
-        _, _, manifest = MOD.build(ROOT, run_id="DOCFLUSH-20990101-001")
-        self.assertEqual("DOCFLUSH-20990101-001", manifest["run_id"])
+        # This unit contract must run without ignored historical-run evidence.
+        # Exercise the real CSV reader and crosswalk with a disposable repo.
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            inputs = {
+                "joined_reference_inventory": {
+                    "identity": "SET ORDER",
+                    "classification": "ALIGNED_COMMAND",
+                    "in_static_registry": "True",
+                    "in_usage_contract": "True",
+                    "in_dotref": "False",
+                    "in_foxref": "False",
+                    "in_edref": "False",
+                    "dotref_evidence": "",
+                    "foxref_evidence": "",
+                    "edref_evidence": "",
+                    "registry_evidence": "fixture",
+                    "usage_evidence": "fixture",
+                },
+                "sysfunc_candidate": {
+                    "CAN_NAME": "ABS",
+                    "SRC_AUTH": "function_catalog",
+                    "OWNER": "core",
+                    "FUNC_CAT": "numeric",
+                    "FUNC_ID": "FN_ABS",
+                    "SRC_FILE": "fixture",
+                    "IMPL_STAT": "supported",
+                },
+                "sysargs_candidate": {
+                    "OWNER_KND": "command",
+                    "OWNER_NAM": "SET ORDER",
+                    "ARG_KIND": "placeholder",
+                    "ARG_NAME": "VALUE",
+                    "ARG_ID": "ARG_ORDER_VALUE",
+                    "SRC_AUTH": "usage_contract_v1",
+                    "SRC_FILE": "fixture",
+                    "REQUIRED": "true",
+                    "REPEAT": "false",
+                    "VAL_SHAPE": "value",
+                },
+            }
+            evidence = []
+            for name, row in inputs.items():
+                relative = name + ".csv"
+                with (root / relative).open("w", encoding="utf-8", newline="") as handle:
+                    writer = csv.DictWriter(handle, fieldnames=list(row))
+                    writer.writeheader()
+                    writer.writerow(row)
+                evidence.append({"evidence_id": name, "path": relative})
+            (root / "selfdoc").mkdir()
+            (root / "selfdoc/reference_identity_authority_v1.json").write_text(
+                json.dumps({"contract": "fixture", "evidence_inputs": evidence}), encoding="utf-8")
+            rows, excluded, manifest = MOD.build(root, run_id="DOCFLUSH-20990101-001")
+            self.assertEqual("DOCFLUSH-20990101-001", manifest["run_id"])
+            self.assertEqual({"CMD:SET ORDER", "FN:ABS", "ARG:COMMAND:SET ORDER:PLACEHOLDER:VALUE"}, {row["logical_id"] for row in rows})
+            self.assertEqual([], excluded)
+            self.assertEqual(set(inputs), set(manifest["input_hashes"]))
+
     def test_educational_topic_is_excluded(self):
         row = {"identity":"INTRO","classification":"EDUCATIONAL_TOPIC"}
         self.assertIsNone(MOD.command_row(row, "H", "C"))
