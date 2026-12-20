@@ -634,7 +634,12 @@ static std::vector<HopSeeker>& hop_seekers() {
     return v;
 }
 
-struct CharKeyVerdict;
+struct CharKeyVerdict {
+    const xbase::DbArea* area{nullptr};
+    std::string dbf;
+    int field1{0};
+    bool ok{false};
+};
 static std::vector<CharKeyVerdict>& char_key_verdicts();
 
 static void release_hop_seekers() noexcept {
@@ -677,12 +682,8 @@ static bool is_char_key_type(char t) noexcept { return t == 'C' || t == 'c'; }
 static constexpr std::size_t kCharCheckCap = 100000;
 static constexpr std::size_t kCharWalkCap = 4096;
 
-struct CharKeyVerdict {
-    const xbase::DbArea* area{nullptr};
-    std::string dbf;
-    int field1{0};
-    bool ok{false};
-};
+// CharKeyVerdict is defined above release_hop_seekers(): libc++ needs the
+// complete type where that function clears the vector.
 static std::vector<CharKeyVerdict>& char_key_verdicts() {
     static std::vector<CharKeyVerdict> v;
     return v;
