@@ -1,3 +1,13 @@
+# @dottalk.file v1
+# subsystem: docs
+# layer: test
+# owns: authorization envelope acceptance and refusal regression tests
+# project: project.x64base.runtime
+# lane: AIF-171
+# owner: member.derald
+# status: candidate
+# entry: python -m unittest discover -s tools/fullstack_docs/tests -p test_validate_authorization_envelope.py
+# invoked_by: unittest discovery
 import copy
 import importlib.util
 import json
