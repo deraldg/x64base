@@ -794,6 +794,14 @@ if (DOTTALK_BUILD_SQLD AND NOT TARGET x64base_sqld)
     # resolve to itself through the core's src/ include path (the ODBC build orders it so too).
     target_include_directories(sqld_sqlsel_core BEFORE PRIVATE "${CMAKE_SOURCE_DIR}/include")
     target_link_libraries(sqld_sqlsel_core PUBLIC xbase memo xindex)
+    # Record-level writers R3 (DQ-0163): the commit's test-only crash points
+    # (X64BASE_ODBC_TEST_CRASH_AT, the ones the ODBC regression uses), for a
+    # SEPARATE test build of the server only (uidef_two_client_test --crash-sqld).
+    # OFF for the server anyone runs.
+    option(DOTTALK_SQLD_TEST_HOOKS "Compile the commit's test-only crash points into x64base_sqld" OFF)
+    if (DOTTALK_SQLD_TEST_HOOKS)
+        target_compile_definitions(sqld_sqlsel_core PRIVATE X64BASE_TEST_CRASH_HOOKS=1)
+    endif()
     set(_sqld_session)
     foreach(_rel IN LISTS X64BASE_SESSION_SOURCES X64BASE_SESSION_SUPPORT_SOURCES)
         list(APPEND _sqld_session "${CMAKE_SOURCE_DIR}/${_rel}")
