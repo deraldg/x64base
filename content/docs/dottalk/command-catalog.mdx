@@ -16,7 +16,7 @@ Diagram attachment: `DIAG-CMDAUTH-004`
 Canonical source:
 `docs/manuals/assets/diagrams/command_reference_harvest_v1.svg`
 
-Source extraction snapshot: `255` registered command keys and `255` parsed usage contract blocks.
+Source extraction snapshot: `256` registered command keys and `256` parsed usage contract blocks.
 
 ## Source-Derived Commands
 
@@ -166,6 +166,7 @@ Source extraction snapshot: `255` registered command keys and `255` parsed usage
 | `MAX` | aggregate | supported | Report the maximum numeric value over the visible record set. | `src\cli\cmd_aggs.cpp` |
 | `MCC` | demo | supported | Load the MCC v32 demo workspace as a one-command starter demo. | `src\cli\cmd_mcc.cpp` |
 | `MEMO` | memo | supported | Inspect and maintain x64 memo sidecar/object storage for the current work area or all open work areas. | `src\cli\cmd_memo.cpp` |
+| `MERGECOL` | index | supported | Fold the record of changed rows (&lt;table&gt;.xcold) into the column copy. | `src\cli\cmd_xcol.cpp` |
 | `MIN` | aggregate | supported | Report the minimum numeric value over the visible record set. | `src\cli\cmd_aggs.cpp` |
 | `MOODLE` | network | experimental | Read your own Moodle courses, assignments, grades and calendar through Moodle Web Services and land them as x64 tables. Read-only. | `src\cli\cmd_moodle.cpp` |
 | `MSGMGR` | messaging | supported | Message Manager command house for runtime messaging and locale-spine inspection surfaces. | `src\cli\cmd_msgmgr.cpp` |
