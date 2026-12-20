@@ -626,7 +626,26 @@ bool DbArea::appendBlank() {
     if (!io()) return false;
 
     // Runtime truth first.
-    ++_rec_count64;
+    //
+    // The new record's number comes from WHERE it was written, not only from
+    // this area's in-memory count (record-level writers, R2 2026-12-19 PT).
+    // Another process may have appended since this area last read the header
+    // (two writers on one table, each committing under the commit fence); the
+    // append position is the file end, so counting from memory alone named
+    // the OTHER writer's row as ours and the field writes overwrote it.
+    // Never smaller than the old rule, so a table whose file is shorter than
+    // its header count behaves as before.
+    {
+        std::uint64_t next = _rec_count64 + 1;
+        const std::uint64_t ds = _data_start64;
+        const std::uint64_t rl = _record_length64;
+        if (rl > 0 && recPos >= 0 && static_cast<std::uint64_t>(recPos) >= ds &&
+            (static_cast<std::uint64_t>(recPos) - ds) % rl == 0) {
+            const std::uint64_t at = (static_cast<std::uint64_t>(recPos) - ds) / rl + 1;
+            if (at > next) next = at;
+        }
+        _rec_count64 = next;
+    }
 
     // The header and (x64) extension counts, patched in place (patchRecordCount_).
     patchRecordCount_();

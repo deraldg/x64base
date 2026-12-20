@@ -29,7 +29,11 @@ enum class DiagnosticCode { Information, Syntax, UnknownTable, UnknownColumn,
     FractionalTruncation,
     // DQ-0051 (owner 2026-12-17): a statement stopped by its host's timeout or
     // cancel (sqlsel/interrupt.hpp). Appended.
-    Canceled };
+    Canceled,
+    // Record-level writers, RL-1 (owner 2026-12-19 PT): a row another
+    // transaction holds. Only that statement is refused; the transaction keeps
+    // its other staged work. HYT00 (lock timeout, no wait). Appended.
+    RowLocked };
 struct Diagnostic {
     DiagnosticCode code;
     std::string text;
@@ -58,6 +62,7 @@ struct Diagnostic {
         case DiagnosticCode::InvalidDatetimeFormat: return "22007";
         case DiagnosticCode::FractionalTruncation: return "01S07";
         case DiagnosticCode::Canceled: return "57014";
+        case DiagnosticCode::RowLocked: return "HYT00";
         default: return "HY000";
         }
     }
