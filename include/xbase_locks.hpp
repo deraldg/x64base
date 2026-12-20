@@ -172,6 +172,41 @@ bool try_lock_table_intent(DbArea& a, const Owner& owner, std::string* err = nul
 bool try_mark_commit_pending(DbArea& a, const Owner& owner, std::string* err = nullptr,
                              ReadLockFailure* failure = nullptr);
 bool clear_commit_pending(DbArea& a, const Owner& owner, std::string* err = nullptr);
+
+// -------- Record-level writers (owner ruling 2026-12-19 PT) -------------------
+// "record level locks": several SQL transactions may write one table at once,
+// each holding only the rows it staged. Scope: docs/maintenance/lanes/
+// record_locks/RECORD_LOCKS_SCOPE_V1.md (RL-1: a clash refuses that edit only).
+//
+// try_lock_table_writer -- a writer's SHARED write intent,
+//   "<table>.lock.w<owner hash>" (kind=writer). Any number of owners may hold
+//   one. It refuses, and is refused by, a plain table lock (FLOCK, PACK) and
+//   the exclusive try_lock_table_intent; it admits readers and other writers,
+//   and opens beside another writer's commit fence. Re-entrant for the owner.
+// try_lock_record_staged -- the row a transaction staged, kind=stage, held to
+//   commit or rollback. Another owner's REPLACE, staged row or FLOCK on that
+//   row is refused; readers are not (nothing is written until commit). Busy
+//   means only that another owner's commit fence is up (milliseconds):
+//   retrying is safe. Refused means the row (or the table) is held.
+// try_lock_table_commit_fence -- the table lock, kind=fence, a writer takes
+//   for its apply. It looks past other writers' shared intent and staged rows
+//   (their rows are not this commit's rows) and refuses a foreign table lock,
+//   fence, or short write lock (REPLACE). try_mark_commit_pending then works
+//   as before; unlock_table releases it.
+// release_held (area close) drops all three with their recorded owners;
+// release_user_locks (UNLOCK) keeps them.
+bool try_lock_table_writer(DbArea& a, const Owner& owner, std::string* err = nullptr);
+bool unlock_table_writer  (DbArea& a, const Owner& owner, std::string* err = nullptr);
+bool holds_table_writer   (const DbArea& a, const Owner& owner);
+enum class StageLockResult { Locked, Busy, Refused };
+StageLockResult try_lock_record_staged(DbArea& a, std::uint64_t recno, const Owner& owner,
+                                       std::string* err = nullptr);
+bool unlock_record_staged(DbArea& a, std::uint64_t recno, const Owner& owner,
+                          std::string* err = nullptr);
+std::size_t release_staged_records(DbArea& a, const Owner& owner);
+enum class FenceFailure { None, Busy, Access };
+bool try_lock_table_commit_fence(DbArea& a, const Owner& owner, std::string* err = nullptr,
+                                 FenceFailure* failure = nullptr);
 bool is_table_locked(const DbArea& a, std::string* owner_out); // owner string if locked
 
 // Back-compat shims (behave as "current_owner"):

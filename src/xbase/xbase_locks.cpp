@@ -181,6 +181,12 @@ struct LockBook {
     std::vector<ReaderLease> readers;
     bool table{false};
     std::unordered_set<std::uint64_t> recs;
+    // Record-level writers (owner ruling 2026-12-19 PT, "record level locks").
+    // Kept apart from `recs` on purpose: these belong to an open SQL
+    // transaction's OWNER (a connection), not to the process, and UNLOCK
+    // (release_user_locks) must not drop them.
+    std::unordered_map<std::uint64_t, Owner> staged;
+    std::vector<ReaderLease> writers;   // "<table>.lock.w<hash>" sidecars
 };
 
 static std::unordered_map<const DbArea*, LockBook>& book() {
@@ -206,6 +212,16 @@ static std::string table_lock_path(const DbArea& a) {
 // with no new check on the reader side.
 static std::string table_pending_path(const DbArea& a) {
     return table_lock_path(a) + ".pending";
+}
+
+// Record-level writers: one shared write-intent sidecar per writer, in the
+// "<table>.lock." namespace on purpose. try_lock_table (FLOCK, PACK) and the
+// exclusive try_lock_table_intent already refuse any foreign sidecar there, so
+// a table with an open record-level writer is fenced from them with no new
+// check on their side. The name is the owner's hash, so the same owner always
+// finds its own sidecar again.
+static std::string table_writer_path(const DbArea& a, const Owner& me) {
+    return table_lock_path(a) + ".w" + fnv64_hex(me.id);
 }
 
 static std::string record_lock_path(const DbArea& a, std::uint64_t recno) {
@@ -801,6 +817,10 @@ static bool create_or_validate_owned(const std::string& path, const Owner& me, s
 // Readers publish before checking writers; writers check readers after publishing.
 // Therefore overlapping acquisitions cannot both return success. Unknown metadata
 // is an access failure, never evidence of a dead owner or retryable contention.
+static bool lock_kind_admits_readers(const std::string& kind) {
+    return kind == "intent" || kind == "writer" || kind == "stage" || kind == "fence";
+}
+
 static bool foreign_sidecar(const std::string& path, const Owner& me,
                             std::string* err, ReadLockFailure* failure, const char* kind = "table",
                             bool intent_admits_readers = false) {
@@ -822,14 +842,26 @@ static bool foreign_sidecar(const std::string& path, const Owner& me,
     }
     // WM-6 (AIF-177, OW4 option A): a write-intent table lock admits readers.
     // Its commit is fenced from them by the pending sidecar instead.
-    if (intent_admits_readers && meta.kind == "intent") return false;
+    // Record-level writers (2026-12-19 PT): so do a writer's shared intent
+    // ("writer"), a staged row ("stage": nothing is written until commit) and
+    // the commit fence before its pending mark ("fence").
+    if (intent_admits_readers && lock_kind_admits_readers(meta.kind)) return false;
     if (err) *err = std::string(kind) + " locked" + held_elsewhere_note(meta);
     if (failure) *failure = ReadLockFailure::Conflict;
     return true;
 }
+// SidecarSkip: which foreign writer sidecars a caller looks past.
+//   None        -- every foreign sidecar counts (FLOCK, exclusive intent).
+//   ForReaders  -- a reader lease looks past writer/stage/fence kinds.
+//   ForFence    -- the commit fence looks past other writers' shared intent
+//                  and their staged rows (row locks already keep them off
+//                  this commit's rows); a short REPLACE lock still counts.
+enum class SidecarSkip { None, ForReaders, ForFence };
+
 static bool foreign_sidecars(DbArea& a, const Owner& me, bool readers_only,
                              bool writers_only, std::string* err,
-                             ReadLockFailure* failure = nullptr) {
+                             ReadLockFailure* failure = nullptr,
+                             SidecarSkip skip = SidecarSkip::None) {
     if (xbase::ramfs::is_virtual(a.filename())) return false;
     fs::path db(a.filename());
     const std::string prefix = db.filename().string() + ".lock.";
@@ -841,8 +873,14 @@ static bool foreign_sidecars(DbArea& a, const Owner& me, bool readers_only,
         const bool reader = name.size() > prefix.size() && name[prefix.size()] == 'r';
         if ((readers_only && !reader) || (writers_only && reader)) continue;
         const bool pending = name == prefix + "pending";
+        if (skip == SidecarSkip::ForFence && !reader && !pending) {
+            LockMeta meta;
+            if (read_lock_meta(it->path().string(), meta) &&
+                (meta.kind == "writer" || meta.kind == "stage")) continue;
+        }
         if (foreign_sidecar(it->path().string(), me, err, failure,
-                            reader ? "reader" : pending ? "table (commit pending)" : "record")) return true;
+                            reader ? "reader" : pending ? "table (commit pending)" : "record",
+                            skip == SidecarSkip::ForReaders)) return true;
     }
     if (ec) {
         if (err) *err = "cannot inspect lock directory";
@@ -881,7 +919,7 @@ bool try_lock_read(DbArea& a, const Owner& me, std::string* err, ReadLockFailure
     }
     try {
         if (foreign_sidecar(table_lock_path(a), me, err, failure, "table", true) ||
-            foreign_sidecars(a, me, false, true, err, failure)) {
+            foreign_sidecars(a, me, false, true, err, failure, SidecarSkip::ForReaders)) {
             std::string ignored;
             remove_if_owned(path, me, &ignored);
             return false;
@@ -1049,6 +1087,187 @@ bool clear_commit_pending(DbArea& a, const Owner& me, std::string* err) {
     return remove_if_owned(table_pending_path(a), me, err);
 }
 
+// ---------------- Public API: record-level writers (2026-12-19 PT) ------------
+//
+// Owner ruling 2026-12-19 PT, "record level locks": several transactions may
+// write one table at once, each holding only the rows it staged. Same
+// publish-then-check handshake as every other lock here:
+//
+//   writer side -- publish "<table>.lock.w<hash>", then look at the table lock;
+//   fence side  -- FLOCK / exclusive intent publish the table lock, then scan
+//                  the sidecars, where the writer's sidecar is a foreign one.
+//
+// So a writer and a FLOCK may both be refused, never both admitted.
+
+static bool foreign_table_lock_refuses_writer(DbArea& a, const Owner& me, std::string* err) {
+    const std::string lp = table_lock_path(a);
+    std::error_code ec;
+    if (!fs::exists(lp, ec) && !ec) return false;
+    if (!ec && reclaim_abandoned_empty_lock(lp)) return false;
+    LockMeta meta;
+    if (ec || !read_lock_meta(lp, meta)) { if (err) *err = "table locked (owner unreadable)"; return true; }
+    if (lock_is_mine(meta, me)) return false;
+    if (owner_provably_dead(meta)) {
+        if (force_remove(lp, err)) return false;
+        return true;
+    }
+    // Another writer's commit fence is a few milliseconds of apply. Opening a
+    // transaction beside it is safe: nothing is written until this writer
+    // takes the fence itself.
+    if (meta.kind == "fence") return false;
+    if (err) *err = "table locked" + held_elsewhere_note(meta);
+    return true;
+}
+
+bool try_lock_table_writer(DbArea& a, const Owner& me, std::string* err) {
+    std::lock_guard<std::recursive_mutex> guard(lock_mutex);
+    if (a.isReadOnly()) { if (err) *err = "table is read-only"; return false; }
+    if (xbase::ramfs::is_virtual(a.filename())) return true;
+    if (foreign_table_lock_refuses_writer(a, me, err)) return false;
+    const std::string wp = table_writer_path(a, me);
+    bool already_owned = false;
+    {
+        std::error_code ec;
+        if (fs::exists(wp, ec)) {
+            LockMeta prior;
+            already_owned = read_lock_meta(wp, prior) && lock_is_mine(prior, me);
+        }
+    }
+    if (!create_or_validate_owned(wp, me, err, nullptr, "writer")) return false;
+    // The second look closes the FLOCK race (see above).
+    if (foreign_table_lock_refuses_writer(a, me, err)) {
+        if (!already_owned) { std::string ignored; (void)remove_if_owned(wp, me, &ignored); }
+        return false;
+    }
+    if (!already_owned) book()[&a].writers.push_back({wp, me});
+    return true;
+}
+
+bool unlock_table_writer(DbArea& a, const Owner& me, std::string* err) {
+    std::lock_guard<std::recursive_mutex> guard(lock_mutex);
+    if (xbase::ramfs::is_virtual(a.filename())) return true;
+    const std::string wp = table_writer_path(a, me);
+    const bool ok = remove_if_owned(wp, me, err);
+    if (ok) {
+        auto it = book().find(&a);
+        if (it != book().end()) {
+            auto& w = it->second.writers;
+            for (std::size_t i = w.size(); i > 0; --i)
+                if (w[i-1].path == wp) w.erase(w.begin() + (i-1));
+        }
+    }
+    return ok;
+}
+
+bool holds_table_writer(const DbArea& a, const Owner& me) {
+    std::lock_guard<std::recursive_mutex> guard(lock_mutex);
+    if (xbase::ramfs::is_virtual(a.filename())) return false;
+    LockMeta meta;
+    return read_lock_meta(table_writer_path(a, me), meta) && lock_is_mine(meta, me);
+}
+
+StageLockResult try_lock_record_staged(DbArea& a, std::uint64_t recno, const Owner& me,
+                                       std::string* err) {
+    std::lock_guard<std::recursive_mutex> guard(lock_mutex);
+    if (a.isReadOnly()) { if (err) *err = "table is read-only"; return StageLockResult::Refused; }
+    if (recno == 0) { if (err) *err = "bad recno"; return StageLockResult::Refused; }
+    if (xbase::ramfs::is_virtual(a.filename())) return StageLockResult::Locked;
+
+    auto table_state = [&](std::string* why) -> StageLockResult {
+        const std::string lp = table_lock_path(a);
+        std::error_code ec;
+        if (!fs::exists(lp, ec) && !ec) return StageLockResult::Locked;
+        LockMeta meta;
+        if (ec || !read_lock_meta(lp, meta)) { if (why) *why = "table locked (owner unreadable)"; return StageLockResult::Refused; }
+        if (lock_is_mine(meta, me) || owner_provably_dead(meta)) return StageLockResult::Locked;
+        if (why) *why = (meta.kind == "fence" ? "another transaction is committing" : "table locked")
+                        + held_elsewhere_note(meta);
+        return meta.kind == "fence" ? StageLockResult::Busy : StageLockResult::Refused;
+    };
+
+    StageLockResult t = table_state(err);
+    if (t != StageLockResult::Locked) return t;
+
+    const std::string rp = record_lock_path(a, recno);
+    bool already_owned = false;
+    {
+        std::error_code ec;
+        if (fs::exists(rp, ec)) {
+            LockMeta prior;
+            already_owned = read_lock_meta(rp, prior) && lock_is_mine(prior, me);
+        }
+    }
+    PathLockFailure pf = PathLockFailure::None;
+    if (!create_or_validate_owned(rp, me, err, &pf, "stage")) {
+        return StageLockResult::Refused;
+    }
+    t = table_state(err);
+    if (t != StageLockResult::Locked) {
+        if (!already_owned) { std::string ignored; (void)remove_if_owned(rp, me, &ignored); }
+        return t;
+    }
+    book()[&a].staged[recno] = me;
+    return StageLockResult::Locked;
+}
+
+bool unlock_record_staged(DbArea& a, std::uint64_t recno, const Owner& me, std::string* err) {
+    std::lock_guard<std::recursive_mutex> guard(lock_mutex);
+    if (recno == 0) { if (err) *err = "bad recno"; return false; }
+    if (xbase::ramfs::is_virtual(a.filename())) return true;
+    const bool ok = remove_if_owned(record_lock_path(a, recno), me, err);
+    if (ok) {
+        auto it = book().find(&a);
+        if (it != book().end()) it->second.staged.erase(recno);
+    }
+    return ok;
+}
+
+std::size_t release_staged_records(DbArea& a, const Owner& me) {
+    std::lock_guard<std::recursive_mutex> guard(lock_mutex);
+    auto it = book().find(&a);
+    if (it == book().end()) return 0;
+    std::vector<std::uint64_t> mine;
+    for (const auto& [rn, owner] : it->second.staged) if (owner == me) mine.push_back(rn);
+    std::size_t n = 0;
+    for (const auto rn : mine) {
+        std::string ignored;
+        if (unlock_record_staged(a, rn, me, &ignored)) ++n;
+    }
+    return n;
+}
+
+bool try_lock_table_commit_fence(DbArea& a, const Owner& me, std::string* err,
+                                 FenceFailure* failure) {
+    std::lock_guard<std::recursive_mutex> guard(lock_mutex);
+    if (failure) *failure = FenceFailure::None;
+    if (a.isReadOnly()) { if (err) *err = "table is read-only"; if (failure) *failure = FenceFailure::Access; return false; }
+    if (xbase::ramfs::is_virtual(a.filename())) return true;
+    const std::string lp = table_lock_path(a);
+    bool already_owned = false;
+    {
+        std::error_code ec;
+        if (fs::exists(lp, ec)) {
+            LockMeta prior;
+            already_owned = read_lock_meta(lp, prior) && lock_is_mine(prior, me);
+        }
+    }
+    PathLockFailure pf = PathLockFailure::None;
+    if (!create_or_validate_owned(lp, me, err, &pf, "fence")) {
+        if (failure) *failure = pf == PathLockFailure::Io ? FenceFailure::Access : FenceFailure::Busy;
+        return false;
+    }
+    std::string why;
+    ReadLockFailure rf = ReadLockFailure::None;
+    if (foreign_sidecars(a, me, false, true, &why, &rf, SidecarSkip::ForFence)) {
+        if (!already_owned) { std::string ignored; (void)remove_if_owned(lp, me, &ignored); }
+        if (err) *err = why;
+        if (failure) *failure = rf == ReadLockFailure::Access ? FenceFailure::Access : FenceFailure::Busy;
+        return false;
+    }
+    book()[&a].table = true;
+    return true;
+}
+
 bool is_table_locked(const DbArea& a, std::string* owner_out) {
     const std::string lp = table_lock_path(a);
     if (!fs::exists(lp)) {
@@ -1174,7 +1393,8 @@ bool table_lock_holder(const DbArea& a, LockHolder* out) {
     (void)holder_from_file(lp, out);
     if (out) {
         LockMeta meta;
-        out->intent = read_lock_meta(lp, meta) && meta.kind == "intent";
+        out->intent = read_lock_meta(lp, meta) &&
+                      (meta.kind == "intent" || meta.kind == "fence");
         std::error_code ec;
         out->pending = fs::exists(table_pending_path(a), ec);
     }
@@ -1340,6 +1560,21 @@ void release_held(DbArea& a) {
     }
     it->second.recs.clear();
 
+    // Record-level writers: by the owner recorded with each, because a
+    // connection's transaction owns them, not the process.
+    const auto staged = it->second.staged;
+    for (const auto& [rn, owner] : staged) {
+        std::string ignored;
+        (void)remove_if_owned(record_lock_path(a, rn), owner, &ignored);
+    }
+    it->second.staged.clear();
+    const auto writers = it->second.writers;
+    for (const auto& w : writers) {
+        std::string ignored;
+        (void)remove_if_owned(w.path, w.owner, &ignored);
+    }
+    it->second.writers.clear();
+
     if (it->second.table) {
         std::string ignored;
         (void)unlock_table(a, me, &ignored);
@@ -1369,7 +1604,7 @@ static bool path_lock_is_mine(const std::string& path, const Owner& me,
     // A write-intent lock admits readers (WM-6), so it does not fence a
     // direct write from them the way a plain table lock does: such a write
     // takes its own record lock, which checks the reader leases.
-    return !(refuse_intent && meta.kind == "intent");
+    return !(refuse_intent && (meta.kind == "intent" || meta.kind == "fence"));
 }
 
 // ---------------- The write wait (ruling C-k) -----------------------------------

@@ -345,6 +345,12 @@ per transaction instead of per table (R1/R2 make the `.tbj` single-owner),
 record-lock bookkeeping for staged rows, and phantom rules for INSERT. That is
 WAL S5 territory (first-committer-wins). Parked.
 
+UN-PARKED IN PART 2026-12-19 PT (owner: "record level locks", after the
+metadata viewer M5c two-app test). Pessimistic row locks at stage, not WAL S5's
+first-committer-wins: `docs/maintenance/lanes/record_locks/RECORD_LOCKS_SCOPE_V1.md`
+(R1 = lock primitives + one journal per writer; R2 = SQLsel wiring). This
+paragraph is left standing because it was the ruling until then.
+
 ### 5.4 Mixed CLI and ODBC writers
 
 - An ODBC writer holds the table lock (intent) from its first DML. A CLI
