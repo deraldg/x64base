@@ -3369,6 +3369,7 @@ static bool carried_cdx_with_keys(xbase::DbArea& A, const fs::path& cdx, std::st
         if (!o.good()) { o.close(); fs::remove(scratch, ec); return false; }
     }
     bool ok = false;
+#if DOTTALK_HAS_XINDEX
     try {
         xindex::CdxNativeBackend builder(A, s8(scratch));
         builder.rebuild();
@@ -3377,6 +3378,9 @@ static bool carried_cdx_with_keys(xbase::DbArea& A, const fs::path& cdx, std::st
     } catch (...) {
         ok = false;
     }
+#else
+    (void)A;  // index engine NONE: no CDX builder, images carry no keys
+#endif
     fs::remove(scratch, ec);
     return ok;
 }

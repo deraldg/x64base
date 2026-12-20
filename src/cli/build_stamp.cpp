@@ -98,7 +98,8 @@ std::string build_stamp()
         const auto ftime = fs::last_write_time(exe, ec);
         if (!ec) {
             const auto sctp = std::chrono::system_clock::now() +
-                              (ftime - fs::file_time_type::clock::now());
+                              std::chrono::duration_cast<std::chrono::system_clock::duration>(
+                                  ftime - fs::file_time_type::clock::now());
             const std::time_t tt = std::chrono::system_clock::to_time_t(sctp);
             std::tm tm_buf{};
 #if defined(_WIN32)

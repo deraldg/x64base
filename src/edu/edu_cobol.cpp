@@ -89,16 +89,22 @@ namespace {
 static fs::path find_data_root_guess()
 {
     fs::path p = fs::current_path();
+    fs::path fallback;
     for (int i = 0; i < 14; ++i) {
         fs::path cand = p / "data";
         if (fs::exists(cand) && fs::is_directory(cand)) {
-            return fs::absolute(cand);
+            // Prefer a marked data root (has `dbf`); keep the first plain
+            // match as the fallback. Termux paths start with /data/data.
+            std::error_code ec;
+            if (fs::is_directory(cand / "dbf", ec) && !ec) return fs::absolute(cand);
+            if (fallback.empty()) fallback = fs::absolute(cand);
         }
         if (!p.has_parent_path()) break;
         fs::path parent = p.parent_path();
         if (parent == p) break;
         p = parent;
     }
+    if (!fallback.empty()) return fallback;
     return fs::absolute(fs::current_path());
 }
 
