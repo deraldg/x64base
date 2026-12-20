@@ -37,12 +37,15 @@ assertions:
     status: active
     validity: perishable
     platform: repository
-    measured_at_utc: 2026-08-26T04:29:19Z
-    expires_at_utc: 2026-09-02T04:29:19Z
+    measured_at_utc: 2026-12-19T10:21:22Z
+    expires_at_utc: 2026-12-26T10:21:22Z
     evidence:
-      - path: docs/maintenance/lanes/full_stack_documentation/runs/DOCFLUSH-20260825-001/GATE7_CLOSEOUT_V1.md
+      - path: labtalk/registries/current_fullstack_doc_push.yaml
         retention: tracked
-        anchor: "Status        : **CLOSED** (development tree). review-needed."
+        anchor: "canonical_process: development_closeout"
+      - path: labtalk/registries/runs.d/CODEX-20261015-PHASE8-M4-APPLY-M5-REMEASURE-001.yaml
+        retention: tracked
+        anchor: "development inputs green and the website"
     check:
       kind: yaml_value
       path: labtalk/registries/current_fullstack_doc_push.yaml
@@ -57,12 +60,15 @@ assertions:
     status: active
     validity: perishable
     platform: repository
-    measured_at_utc: 2026-08-26T04:29:19Z
-    expires_at_utc: 2026-09-02T04:29:19Z
+    measured_at_utc: 2026-12-19T10:21:22Z
+    expires_at_utc: 2026-12-26T10:21:22Z
     evidence:
-      - path: docs/maintenance/lanes/full_stack_documentation/runs/DOCFLUSH-20260825-001/GATE7_CLOSEOUT_V1.md
+      - path: labtalk/registries/current_fullstack_doc_push.yaml
         retention: tracked
-        anchor: "NOT claimed   : no public promotion, no push to `main`, no website publish."
+        anchor: "publication_state: not_entered"
+      - path: labtalk/registries/runs.d/CODEX-20261015-PHASE8-M4-APPLY-M5-REMEASURE-001.yaml
+        retention: tracked
+        anchor: "development inputs green and the website"
     check:
       kind: yaml_value
       path: labtalk/registries/current_fullstack_doc_push.yaml

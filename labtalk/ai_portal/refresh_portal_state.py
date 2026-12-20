@@ -96,9 +96,9 @@ def run_step(step: RefreshStep, check: bool) -> bool:
     if result.returncode == 0:
         detail = result.stdout.strip()
         if check:
-            detail = next(
-                (line for line in detail.splitlines() if line.startswith("portal-readiness:")),
-                "",
+            detail = "\n  ".join(
+                line for line in detail.splitlines()
+                if line.startswith(("portal-readiness:", "tier0:"))
             )
             print(f"PASS  {step.label}" + (f" -- {detail}" if detail else ""), flush=True)
         else:
