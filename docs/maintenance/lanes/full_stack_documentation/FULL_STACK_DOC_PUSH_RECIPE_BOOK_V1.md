@@ -909,6 +909,20 @@ stays open.
 4. Run the matrix and preflight to green.
 Nothing is published by this run.
 
+**Run 5 finish (2026-12-19 PT).** Promotion `AUTH-FSRUN-RUN5-HELPMETA-PROMOTE-001`
+was applied on the owner's typed approval: 7 files, E5 14/14, harvest 49,427
+rows. Eleven PRs merged after the plan (record locks, the MCP member case,
+planning tools), so `help_build_order_check` called the store stale again. The
+catch-up rebuild (driver run `run5b`, all five stages PASS) changed only the
+last-update date in the COMMANDS and CMD_ARGS headers and the fingerprint. No
+row moved, so E5 stayed 14/14 and no second promotion or approval was needed.
+
+*Rule:* after a catch-up rebuild, compare the store bytes before asking for a
+promotion. A header-date-only change needs none. The site rebuild also showed
+that `derive_documentation_progress.py` stamps `as_of_date` in UTC; on a run
+that crosses midnight UTC, keep the run's Pacific date so the dated freshness
+contracts match the pages.
+
 ## 0b. Refresh ledger -- 2026-09-24, HEAD 9c4179367
 
 Re-measured, not edited from memory. **Every figure in the body is now the
