@@ -1,6 +1,6 @@
 # Expression evaluator vs Rushmore-style index seek vs column copy (measured)
 
-As of 2026-12-20 PT. Measured on the Linux cloud with the C3c build (claude/columnar-c3c 118971b47, which has the same engine as development at that time). Thread "Scope a columnar storage option". Rushmore is Fox Software's (FoxPro 2.0) technique, later Microsoft's; this tree calls it index-assisted selection.
+As of 2026-12-20 PT. Measured on the Linux cloud with the C3c build (claude/columnar-c3c 118971b47, which has the same engine as development at that time). Thread "Scope a columnar storage option". Rushmore is the technique of the Fox Software development team led by Dr. David Fulton (FoxPro 2.0), later Microsoft's; this tree calls its own engine Rangefinder (index-assisted selection).
 
 Table: CT1M, 1,005,000 rows, fields A (= RECNO()-1, in table order), B C(10), G C(5), C N (two decimals, not in order), D date (not in order; the last 5,000 rows have blank D). Tags A, C, D (LMDB-backed CDX, built by INDEX ON, natural order). Column copy built by BUILDCOL (123 blocks of 8,192 rows). Each figure is the best of 3 runs, one `dottalkpp --script` per run, start-up included (start-up is about 0 s on Linux). Harness: a throwaway Python script (one dottalkpp run per figure); the commands are the ones in the table.
 

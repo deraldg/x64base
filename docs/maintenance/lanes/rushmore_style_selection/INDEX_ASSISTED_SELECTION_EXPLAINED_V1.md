@@ -12,12 +12,13 @@ PR 621 (the date range merge, open when this was written).
 
 ## Credit
 
-Rushmore is the query optimization technique of FoxPro and Visual FoxPro. Fox Software built it
+Rushmore is the query optimization technique of FoxPro and Visual FoxPro. Fox Software (the development team led by Dr. David Fulton; Dave Fulton and Eric Christensen designed Rushmore, and Christensen implemented it) built it
 for FoxPro 2.0 (1989-1991), and Microsoft acquired it with Fox Software in 1992. The idea taught
 here (match each condition to an index, build a set of record numbers per condition, combine the
 sets, read only the rows that survive, and say how well a command was optimized) is borrowed from
 Rushmore, with credit to Fox Software and Microsoft. No Fox or Microsoft code or text is used.
-x64base calls its own feature "index-assisted selection".
+x64base calls its own engine Rangefinder, described as "index-assisted selection" (name ruled by the
+owner 2026-12-21; rationale in [ENGINE_NAME_RATIONALE_V1.md](ENGINE_NAME_RATIONALE_V1.md)).
 
 ## 1. The problem in one paragraph
 
