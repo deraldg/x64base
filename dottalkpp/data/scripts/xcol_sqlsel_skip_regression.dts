@@ -24,6 +24,11 @@
 * says when no copy could be used. S11 a term the zone map cannot answer on
 * the LEFT of AND skips nothing (the zone test reads AND left first, as the
 * row test does); on the right the blocks are skipped.
+* 2026-12-20 PT (columnar demo round): a lone SELECT COUNT(*) is now answered
+* from the copy the way COUNT(*), SUM(x) is (same block verdicts), so S1, S3,
+* S6, S8 and S9's counts print "XCOL: SQLSEL COUNT(*) read from the column
+* copy (...)"; S4, S7, S11 and the S9 UPDATE/DELETE sources still prove the
+* row-path skip.
 * ============================================================================
 
 SET ECHO OFF

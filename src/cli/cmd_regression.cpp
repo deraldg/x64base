@@ -2255,7 +2255,7 @@ constexpr std::array<RegressionSpec, 207> kRegressionSpecs{{
     {
         "XCOL_SQLSEL_SKIP",
         "xcol_sqlsel_skip_regression.dts",
-        "SQLSEL WHERE SCANS SKIP BLOCKS THE COLUMN COPY RULES OUT, AND GIVE THE SAME ANSWERS (columnar lane C2b-1, owner 'Accept all, start C2b-1' 2026-12-19 PT; rulings C2b-a..C2b-e). With a FRESH column copy (<table>.xcol, BUILDCOL), a single-table SQLSEL scan in physical order -- serial, or each SET PARALLEL worker's range -- and the source scan of SQLSEL UPDATE and DELETE (when the transaction has nothing staged) pass over a block of 8,192 rows when the block's min/max make the WHERE false for every row. The leaves are bound by FOR's binder (bound_predicate.cpp, compare_exprs rules) and also read BETWEEN, IN and alias.field; every other row is read and decided as before, under the four-state SQL predicate. Not taken under an index seek or ride, a subquery predicate or staged rows. SET COLUMNAR AUTO|ON|OFF (new; DOTTALK_COLUMNAR=0 starts a process OFF; BUILDCOL SKIP is the C2a synonym): AUTO uses a fresh copy silently, ON also prints why no copy could be used, OFF reads rows. BUILDCOL TRACE ON prints one 'XCOL: SQLSEL ...' line per scan. CLI only (ruling C2b-e): the ODBC driver build has no column-copy reader. Fixture: 20,000 rows, 3 blocks, A sorted, B shuffled, C = A with one NULL in block 1, D sorted dates. XcolSqlselSkipV1 grades eleven blocks: S1 comparisons, alias.field, BETWEEN and IN skip with the right counts; S2 the same counts under SET COLUMNAR OFF; S3 a shuffled field skips nothing; S4 a NULL keeps its block and C < 50 is 49 (UNKNOWN is not taken); S5 COUNT/SUM/MIN/MAX over a skipping scan; S6 date leaves, text and DATE '..'; S7 ORDER BY ... LIMIT; S8 a table alias; S9 UPDATE and DELETE sources skip, the write makes the copy stale until BUILDCOL; S10 SET COLUMNAR ON names the scan that could not use the copy; S11 an opaque term on the left of AND skips nothing, on the right it skips. Disposable SANDBOX XQSFIX erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        "SQLSEL WHERE SCANS SKIP BLOCKS THE COLUMN COPY RULES OUT, AND GIVE THE SAME ANSWERS (columnar lane C2b-1, owner 'Accept all, start C2b-1' 2026-12-19 PT; rulings C2b-a..C2b-e). With a FRESH column copy (<table>.xcol, BUILDCOL), a single-table SQLSEL scan in physical order -- serial, or each SET PARALLEL worker's range -- and the source scan of SQLSEL UPDATE and DELETE (when the transaction has nothing staged) pass over a block of 8,192 rows when the block's min/max make the WHERE false for every row. The leaves are bound by FOR's binder (bound_predicate.cpp, compare_exprs rules) and also read BETWEEN, IN and alias.field; every other row is read and decided as before, under the four-state SQL predicate. Not taken under an index seek or ride, a subquery predicate or staged rows. SET COLUMNAR AUTO|ON|OFF (new; DOTTALK_COLUMNAR=0 starts a process OFF; BUILDCOL SKIP is the C2a synonym): AUTO uses a fresh copy silently, ON also prints why no copy could be used, OFF reads rows. BUILDCOL TRACE ON prints one 'XCOL: SQLSEL ...' line per scan. CLI only (ruling C2b-e): the ODBC driver build has no column-copy reader. Fixture: 20,000 rows, 3 blocks, A sorted, B shuffled, C = A with one NULL in block 1, D sorted dates. XcolSqlselSkipV1 grades eleven blocks: S1 comparisons, alias.field, BETWEEN and IN skip with the right counts; S2 the same counts under SET COLUMNAR OFF; S3 a shuffled field skips nothing; S4 a NULL keeps its block and C < 50 is 49 (UNKNOWN is not taken); S5 COUNT/SUM/MIN/MAX over a skipping scan; S6 date leaves, text and DATE '..'; S7 ORDER BY ... LIMIT; S8 a table alias; S9 UPDATE and DELETE sources skip, the write makes the copy stale until BUILDCOL; S10 SET COLUMNAR ON names the scan that could not use the copy; S11 an opaque term on the left of AND skips nothing, on the right it skips. Disposable SANDBOX XQSFIX erased at both ends; mints no catalog row. Explicit-run until soaked. Since 2026-12-20 PT (columnar demo round) a lone SELECT COUNT(*) is answered from the copy like COUNT(*), SUM(x), with the same block verdicts; S4, S7, S11 and the S9 UPDATE/DELETE sources keep the row-path skip.",
         false,
         false,
         RegressionValidator::XcolSqlselSkipV1,
@@ -9093,12 +9093,18 @@ bool validate_xcol_sqlsel_skip(const std::string& transcript)
 #define XQS2 "XCOL: SQLSEL XQSFIX skipped 2 of 3 blocks"
 #define XQSOFF "XCOL: SQLSEL XQSFIX no skipping (SET COLUMNAR OFF)"
 #define XQSDML "XCOL: SQLSEL XQSFIX (UPDATE/DELETE source) skipped 2 of 3 blocks"
+// Columnar demo round (2026-12-20 PT): a lone COUNT(*) is answered from the
+// copy like COUNT(*), SUM(x), with the same block verdicts; S4, S7, S11 and
+// the S9 UPDATE/DELETE sources still prove the row-path skip.
+#define XQC2 "XCOL: SQLSEL COUNT(*) read from the column copy (2 of 3 blocks skipped, 1 decided row by row)"
     static constexpr std::array<const char*, 8> s1{{
-        XQS2, "1000", XQS2, "1000", XQS2, "100", "XCOL: SQLSEL XQSFIX skipped 1 of 3 blocks", "2"}};
+        XQC2, "1000", XQC2, "1000", XQC2, "100",
+        "XCOL: SQLSEL COUNT(*) read from the column copy (1 of 3 blocks skipped, 2 decided row by row)", "2"}};
     static constexpr std::array<const char*, 10> s2{{
         "SET COLUMNAR: OFF", XQSOFF, "1000", XQSOFF, "1000", XQSOFF, "100", XQSOFF, "2",
         "SET COLUMNAR: AUTO"}};
-    static constexpr std::array<const char*, 2> s3{{"XCOL: SQLSEL XQSFIX skipped 0 of 3 blocks", "100"}};
+    static constexpr std::array<const char*, 2> s3{{
+        "XCOL: SQLSEL COUNT(*) read from the column copy (0 of 3 blocks skipped, 3 decided row by row)", "100"}};
     static constexpr std::array<const char*, 4> s4{{
         "XCOL: SQLSEL XQSFIX skipped 1 of 3 blocks", "3000", XQS2, "49"}};
     // C2b-2 (2026-12-19 PT): block 3 straddles A = 19990, so the aggregate is
@@ -9106,16 +9112,17 @@ bool validate_xcol_sqlsel_skip(const std::string& transcript)
     static constexpr std::array<const char*, 2> s5{{
         "XCOL: SQLSEL aggregate read from the column copy (2 of 3 blocks skipped, 1 decided row by row)",
         "10 | 199955 | 19991 | 20000"}};
-    static constexpr std::array<const char*, 4> s6{{XQS2, "399", XQS2, "1801"}};
+    static constexpr std::array<const char*, 4> s6{{XQC2, "399", XQC2, "1801"}};
     static constexpr std::array<const char*, 3> s7{{XQS2, "20000", "19999"}};
-    static constexpr std::array<const char*, 2> s8{{XQS2, "9"}};
+    static constexpr std::array<const char*, 2> s8{{XQC2, "9"}};
     static constexpr std::array<const char*, 10> s9{{
         XQSDML, "SQLSEL: UPDATE affected 5 row(s)*",
         // C3b (ruling C3-c): the writer's own open session reads the copy.
-        "XCOL: SQLSEL XQSFIX skipped 1 of 3 blocks (1 changed since the copy, 0 new row(s)); MERGECOL suggested", "1000",
-        XQS2, "1000",
+        "XCOL: SQLSEL COUNT(*) read from the column copy (1 of 3 blocks skipped, 1 decided row by row; "
+        "1 changed block(s) and 0 new row(s) read from the table; MERGECOL suggested)", "1000",
+        XQC2, "1000",
         XQSDML, "SQLSEL: DELETE affected 2 row(s)*",
-        XQS2, "8"}};
+        XQC2, "8"}};
     static constexpr std::array<const char*, 5> s10{{
         "SET COLUMNAR: ON", "1000",
         "XCOL: SQLSEL XQSFIX no skipping (no WHERE term the copy can decide)", "20",
@@ -9125,6 +9132,7 @@ bool validate_xcol_sqlsel_skip(const std::string& transcript)
 #undef XQS2
 #undef XQSOFF
 #undef XQSDML
+#undef XQC2
     if (!require_xcol_sqlsel_lines(transcript, "XQS-S1", s1) ||
         !require_xcol_sqlsel_lines(transcript, "XQS-S2", s2) ||
         !require_xcol_sqlsel_lines(transcript, "XQS-S3", s3) ||

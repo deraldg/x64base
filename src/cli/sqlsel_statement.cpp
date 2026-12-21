@@ -6497,6 +6497,21 @@ bool xcol_undecided_enabled() {
     return on;
 }
 
+// The trace text for an aggregate the column copy answered, shared by the
+// aggregate path and the lone COUNT(*) path (columnar demo round, 2026-12-20 PT).
+std::string xcol_aggregate_used_text(const XcolAggregate& xagg) {
+    std::string line = "read from the column copy (" + std::to_string(xagg.skipped) + " of " +
+                       std::to_string(xagg.blocks) + " blocks skipped";
+    if (xagg.undecided > 0)
+        line += ", " + std::to_string(xagg.undecided) + " decided row by row";
+    if (xagg.dirty > 0 || xagg.new_rows > 0)   // C3b
+        line += "; " + std::to_string(xagg.dirty) + " changed block(s) and " +
+                std::to_string(xagg.new_rows) + " new row(s) read from the table";
+    if (xagg.blocks > 0 && static_cast<std::uint64_t>(xagg.dirty) * 4 > xagg.blocks)   // ruling C3-f
+        line += "; MERGECOL suggested";
+    return line + ")";
+}
+
 bool try_xcol_aggregate(QueryExecution& execution, const std::string& from_clause,
                         const std::string& where_text, const std::vector<AggregateItem>& items,
                         XcolAggregate& out, QueryResult& source, std::string& why) {
@@ -7184,16 +7199,7 @@ bool execute_aggregate_term(QueryExecution& execution, const std::string& tail,
         if (cli::xcol::report_line(xagg_used)) {
             std::string line = "XCOL: SQLSEL aggregate ";
             if (xagg_used) {
-                line += "read from the column copy (" + std::to_string(xagg.skipped) + " of " +
-                        std::to_string(xagg.blocks) + " blocks skipped";
-                if (xagg.undecided > 0)
-                    line += ", " + std::to_string(xagg.undecided) + " decided row by row";
-                if (xagg.dirty > 0 || xagg.new_rows > 0)   // C3b
-                    line += "; " + std::to_string(xagg.dirty) + " changed block(s) and " +
-                            std::to_string(xagg.new_rows) + " new row(s) read from the table";
-                if (xagg.blocks > 0 && static_cast<std::uint64_t>(xagg.dirty) * 4 > xagg.blocks)   // ruling C3-f
-                    line += "; MERGECOL suggested";
-                line += ")";
+                line += xcol_aggregate_used_text(xagg);
             } else {
                 line += "not read from the column copy (" + xagg_why + ")";
             }
@@ -10701,6 +10707,34 @@ bool execute_select_term(QueryExecution& execution, const std::string& tail_in, 
     long long matched_total = 0;
     std::string scan_error;
 
+    // COLUMNAR demo round (2026-12-20 PT): a lone COUNT(*) is answered from a
+    // usable column copy the way the aggregate path answers COUNT(*), SUM(x)
+    // (try_xcol_aggregate, same rules: blocks the WHERE rules out are passed
+    // over, the rest decided from the copy's values, changed blocks and new
+    // rows read from the table). The count is the row path's by construction;
+    // anything the copy does not decide takes the scan below unchanged, and
+    // its own XCOL line reports why.
+    bool xcount_used = false;
+#ifndef SQLSEL_CORE_ONLY
+    if (count_star && !subquery_where && !select_distinct && execution.cli && cli::xcol::skip_enabled()) {
+        AggregateItem count_item;
+        count_item.kind = AggregateKind::CountStar;
+        count_item.label = "COUNT(*)";
+        XcolAggregate xcount;
+        QueryResult xcount_source;
+        std::string xcount_why;
+        xcount_used = try_xcol_aggregate(execution, table_clause, where_text, {count_item},
+                                         xcount, xcount_source, xcount_why);
+        if (xcount_used) {
+            matched_total = static_cast<long long>(xcount.rows);
+            if (cli::xcol::report_line(true)) {
+                diagnostic(execution, DiagnosticCode::Information)
+                    << "XCOL: SQLSEL COUNT(*) " << xcol_aggregate_used_text(xcount) << "\n";
+            }
+        }
+    }
+#endif
+
     // WM-5 (AIF-177, D3; owner ruling 2026-12-05, option 1: the CLI too).
     // A SELECT inside a SQL transaction sees that transaction's own staged
     // rows. The scan below reads the file record by record and re-reads each
@@ -10712,7 +10746,9 @@ bool execute_select_term(QueryExecution& execution, const std::string& tail_in, 
     // two branches -- the result, the LIMIT and ORDER BY lines -- is shared.
     // A table with nothing staged, which is every SELECT outside a
     // transaction, takes the file scan exactly as before.
-    if (table_has_staged_changes(area)) {
+    if (xcount_used) {
+        // answered from the column copy above
+    } else if (table_has_staged_changes(area)) {
         TableRef visible = single_table;
         visible.area = area;
         const auto visible_columns = join_source_columns(visible);
