@@ -44,6 +44,15 @@ MODES
               registry ids nothing references, and placeholder mismatches
               between a locale and en-US. Exit 2 on drift unless --report-only.
 
+  drafts      Draft translations (PASS.MSG.SERVICE, owner ruling P-h
+              2026-12-10: a draft ships marked draft and the engine shows
+              English until the owner accepts it). Reads only the registry
+              and docs/messaging/drafts/message_text_drafts.csv, so it runs
+              without the message store. Exit 2 if a draft row is invalid:
+              unknown id, locale not in the registry, already translated in
+              the registry, duplicate, placeholders that differ from en-US,
+              or an en-US text that changed since the draft was written.
+
 EXEMPT SURFACES (owner rulings, not oversights)
     bindings/odbc/  ODBC driver diagnostics stay English, keyed by SQLSTATE.
                     Ruled by Derald 2026-12-09 (PT). Reported, never counted.
@@ -74,6 +83,8 @@ import dbfread  # noqa: E402  the one shared x64/DBF reader
 REGISTRY_HPP = "src/help/helpdata_messages.hpp"
 REGISTRY_CPP = "src/help/helpdata_messages.cpp"
 STORE_DIR = "dottalkpp/data/messaging"
+DRAFTS_CSV = "docs/messaging/drafts/message_text_drafts.csv"
+DRAFT_STATUSES = {"draft"}
 SOURCE_EXT = {".cpp", ".hpp", ".c", ".h", ".cc", ".hh"}
 # Not user-facing: test drivers and dev tools print to a log or a developer.
 NOT_USER_FACING = ("src/tests/", "tests/", "tools/")
@@ -355,6 +366,7 @@ def drift(root: Path, used: set[str]) -> dict:
     missing_msg = sorted(e for e in enum if e not in store["messages"])
     extra_msg = sorted(e for e in store["messages"] if e not in set(enum))
     per_locale, stale, ph, unhashed = {}, [], [], []
+    drafted = check_drafts(reg, read_drafts(root))["per_locale"]
     for loc in locales:
         reg_ids = {e for (e, l) in reg["texts"] if l == loc}
         st_ids = {e for (e, l) in store["texts"] if l == loc}
@@ -363,6 +375,7 @@ def drift(root: Path, used: set[str]) -> dict:
             "missing_in_store": sorted(reg_ids - st_ids),
             "store_only": sorted(st_ids - reg_ids),
             "untranslated": len(enum) - len(reg_ids) if loc != "en-US" else 0,
+            "drafted": drafted.get(loc, 0),
         }
     for (e, loc), t in sorted(reg["texts"].items()):
         row = store["texts"].get((e, loc))
@@ -392,6 +405,77 @@ def drift(root: Path, used: set[str]) -> dict:
         "unreferenced_ids": unreferenced,
         "exempt_surfaces": EXEMPT,
     }
+
+
+# --------------------------------------------------------------------------- #
+# draft translations (PASS.MSG.SERVICE; ruling P-h)
+# --------------------------------------------------------------------------- #
+def _unescape_draft(t: str) -> str:
+    """The CSV keeps one row per line: a newline is written as \\n and a
+    backslash as \\\\."""
+    out, i = [], 0
+    while i < len(t):
+        if t[i] == "\\" and i + 1 < len(t):
+            out.append("\n" if t[i + 1] == "n" else t[i + 1])
+            i += 2
+        else:
+            out.append(t[i])
+            i += 1
+    return "".join(out)
+
+
+def read_drafts(root: Path) -> list[dict]:
+    """Rows of the draft file; [] when there is none. Never served at runtime."""
+    import csv
+    p = root / DRAFTS_CSV
+    if not p.is_file():
+        return []
+    with p.open(encoding="utf-8", newline="") as f:
+        return [{**r, "TEXT": _unescape_draft(r["TEXT"])} for r in csv.DictReader(f)]
+
+
+def check_drafts(reg: dict, drafts: list[dict]) -> dict:
+    """Validate draft rows against the registry; count them per locale."""
+    enum = set(reg["enum"])
+    reg_locales = {loc for _e, loc in reg["texts"]}
+    problems: list[dict] = []
+    seen: set[tuple[str, str]] = set()
+    per_locale: dict[str, int] = {}
+
+    def bad(r: dict, why: str) -> None:
+        problems.append({"id": r.get("ENUMNAME", ""), "locale": r.get("LOCALE", ""),
+                         "problem": why})
+
+    for r in drafts:
+        eid, loc = r.get("ENUMNAME", ""), r.get("LOCALE", "")
+        key = (eid, loc)
+        if eid not in enum:
+            bad(r, "unknown MessageId")
+            continue
+        if loc == "en-US" or loc not in reg_locales:
+            bad(r, "locale is not a registry translation locale")
+            continue
+        if r.get("STATUS", "") not in DRAFT_STATUSES:
+            bad(r, f"status {r.get('STATUS', '')!r} is not one of {sorted(DRAFT_STATUSES)}")
+        if key in seen:
+            bad(r, "duplicate draft row")
+            continue
+        seen.add(key)
+        if key in reg["texts"]:
+            bad(r, "already translated in the registry; drop the draft row")
+            continue
+        base = reg["texts"].get((eid, "en-US"))
+        if base is None:
+            bad(r, "no en-US text to translate from")
+            continue
+        if r.get("EN_SHA256", "").lower() != sha(base["text"]):
+            bad(r, "en-US text changed since this draft was written")
+        if set(PLACEHOLDER_RE.findall(base["text"])) != \
+                set(PLACEHOLDER_RE.findall(r["TEXT"])):
+            bad(r, "placeholders differ from en-US")
+        per_locale[loc] = per_locale.get(loc, 0) + 1
+    return {"file": DRAFTS_CSV, "rows": len(drafts), "per_locale": per_locale,
+            "problems": problems}
 
 
 def drift_count(d: dict) -> int:
@@ -431,7 +515,8 @@ def print_drift(d: dict, limit: int) -> None:
     for loc, v in d["locales"].items():
         print(f"  {loc:6s} registry {v['registry']:5d}  store {v['store']:5d}  "
               f"missing in store {len(v['missing_in_store']):4d}  "
-              f"store only {len(v['store_only']):3d}  untranslated {v['untranslated']}")
+              f"store only {len(v['store_only']):3d}  untranslated {v['untranslated']}"
+              f"  drafted {v.get('drafted', 0)}")
     print(f"  stale text hash: {len(d['stale_text_hash'])}  placeholder mismatch: "
           f"{len(d['placeholder_mismatch'])}  unhashed store texts: "
           f"{len(d['unhashed_store_texts'])}  unreferenced ids: "
@@ -466,11 +551,31 @@ def mode_drift(a) -> int:
     return 2 if p["drift"]["count"] and not a.report_only else 0
 
 
+def mode_drafts(a) -> int:
+    root = Path(a.source_root).resolve()
+    reg = read_registry(root)
+    r = check_drafts(reg, read_drafts(root))
+    write_json(a.out_json, {"provenance": {"head": head_commit(root),
+                                           "tool": "tools/fullstack_docs/message_inventory.py"},
+                            "drafts": r})
+    locales = sorted(loc for _e, loc in reg["texts"] if loc != "en-US")
+    print(f"MESSAGE DRAFTS: {r['rows']} row(s) in {r['file']}, "
+          f"{len(r['problems'])} problem(s)")
+    for loc in sorted(set(locales)):
+        have = sum(1 for (_e, l) in reg["texts"] if l == loc)
+        print(f"  {loc:6s} translated {have:5d}  drafted {r['per_locale'].get(loc, 0):5d}  "
+              f"untranslated {len(reg['enum']) - have}")
+    for p in r["problems"][:a.limit]:
+        print(f"  PROBLEM {p['id']} [{p['locale']}]: {p['problem']}")
+    return 2 if r["problems"] else 0
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="mode", required=True)
-    for name, fn in (("inventory", mode_inventory), ("drift", mode_drift)):
+    for name, fn in (("inventory", mode_inventory), ("drift", mode_drift),
+                     ("drafts", mode_drafts)):
         s = sub.add_parser(name)
         s.add_argument("--source-root", default=".")
         s.add_argument("--since", default=None,
@@ -478,6 +583,7 @@ def main(argv=None) -> int:
         s.add_argument("--out-json")
         if name == "drift":
             s.add_argument("--report-only", action="store_true")
+        if name in ("drift", "drafts"):
             s.add_argument("--limit", type=int, default=20)
         s.set_defaults(fn=fn)
     a = ap.parse_args(argv)

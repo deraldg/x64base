@@ -1,0 +1,106 @@
+ENUMNAME,LOCALE,STATUS,EN_SHA256,TEXT
+LocateUsageText,es,draft,7acfcfba3b868e1f53c1865953bd84efebe7c1965012532839c42aa8a3852a3a,"Uso:\n  LOCATE USAGE\n  LOCATE FOR <expr>\n  LOCATE <field> <op> <value>\nEjemplos:\n  LOCATE FOR LNAME = Smith\n  LOCATE LNAME = Smith\n  LOCATE FOR BALANCE > 100\nNotas:\n  - LOCATE requiere una tabla abierta, excepto LOCATE USAGE.\n  - LOCATE se sitúa en el primer registro que coincide y actualiza el estado de CONTINUE."
+LocateUsageText,fr,draft,7acfcfba3b868e1f53c1865953bd84efebe7c1965012532839c42aa8a3852a3a,"Utilisation :\n  LOCATE USAGE\n  LOCATE FOR <expr>\n  LOCATE <field> <op> <value>\nExemples :\n  LOCATE FOR LNAME = Smith\n  LOCATE LNAME = Smith\n  LOCATE FOR BALANCE > 100\nRemarques :\n  - LOCATE exige une table ouverte, sauf pour LOCATE USAGE.\n  - LOCATE se place sur le premier enregistrement correspondant et met à jour l'état de CONTINUE."
+LocateUsageText,it,draft,7acfcfba3b868e1f53c1865953bd84efebe7c1965012532839c42aa8a3852a3a,"Uso:\n  LOCATE USAGE\n  LOCATE FOR <expr>\n  LOCATE <field> <op> <value>\nEsempi:\n  LOCATE FOR LNAME = Smith\n  LOCATE LNAME = Smith\n  LOCATE FOR BALANCE > 100\nNote:\n  - LOCATE richiede una tabella aperta, tranne LOCATE USAGE.\n  - LOCATE si posiziona sul primo record corrispondente e aggiorna lo stato di CONTINUE."
+LocateFoundText,es,draft,f93cd144e6388417bcfc52e0a5a8d402b424b94cddab2dd6be8005797b09f998,Encontrado.
+LocateFoundText,fr,draft,f93cd144e6388417bcfc52e0a5a8d402b424b94cddab2dd6be8005797b09f998,Trouvé.
+LocateFoundText,it,draft,f93cd144e6388417bcfc52e0a5a8d402b424b94cddab2dd6be8005797b09f998,Trovato.
+LocateNotFoundText,es,draft,57c1ce1ec74bafa1f3383c23f0efedc8db4f30c4a0577295933a93627d4ba973,No encontrado.
+LocateNotFoundText,fr,draft,57c1ce1ec74bafa1f3383c23f0efedc8db4f30c4a0577295933a93627d4ba973,Introuvable.
+LocateNotFoundText,it,draft,57c1ce1ec74bafa1f3383c23f0efedc8db4f30c4a0577295933a93627d4ba973,Non trovato.
+GoUsageText,es,draft,04cb83d7ddbe003da0208320e2e02c2a63b336e9a02a258c1fba56549b410258,Uso:\n  GO\n  GO USAGE\n  GO TOP\n  GO BOTTOM\n  GO FIRST\n  GO LAST\n  GO TO <recno>\n  GO RECORD <recno>\n  GO <recno>\n  GO +<n>\n  GO -<n>
+GoUsageText,fr,draft,04cb83d7ddbe003da0208320e2e02c2a63b336e9a02a258c1fba56549b410258,Utilisation :\n  GO\n  GO USAGE\n  GO TOP\n  GO BOTTOM\n  GO FIRST\n  GO LAST\n  GO TO <recno>\n  GO RECORD <recno>\n  GO <recno>\n  GO +<n>\n  GO -<n>
+GoUsageText,it,draft,04cb83d7ddbe003da0208320e2e02c2a63b336e9a02a258c1fba56549b410258,Uso:\n  GO\n  GO USAGE\n  GO TOP\n  GO BOTTOM\n  GO FIRST\n  GO LAST\n  GO TO <recno>\n  GO RECORD <recno>\n  GO <recno>\n  GO +<n>\n  GO -<n>
+GotoUsageText,es,draft,755949a80621f010460f6a46fc33d90efb3bcd1b0a35edc6697e21c281e04aea,Uso:\n  GOTO USAGE\n  GOTO <recno>\n  GOTO FIRST\n  GOTO LAST
+GotoUsageText,fr,draft,755949a80621f010460f6a46fc33d90efb3bcd1b0a35edc6697e21c281e04aea,Utilisation :\n  GOTO USAGE\n  GOTO <recno>\n  GOTO FIRST\n  GOTO LAST
+GotoUsageText,it,draft,755949a80621f010460f6a46fc33d90efb3bcd1b0a35edc6697e21c281e04aea,Uso:\n  GOTO USAGE\n  GOTO <recno>\n  GOTO FIRST\n  GOTO LAST
+ContinueUsageText,es,draft,cb59855c92b5b5221b7c87904ab0e5756e848a6f3819b44948993a1234e92a39,Uso:\n  CONTINUE\n  CONTINUE USAGE\n  CONTINUE FOR <expr>
+ContinueUsageText,fr,draft,cb59855c92b5b5221b7c87904ab0e5756e848a6f3819b44948993a1234e92a39,Utilisation :\n  CONTINUE\n  CONTINUE USAGE\n  CONTINUE FOR <expr>
+ContinueUsageText,it,draft,cb59855c92b5b5221b7c87904ab0e5756e848a6f3819b44948993a1234e92a39,Uso:\n  CONTINUE\n  CONTINUE USAGE\n  CONTINUE FOR <expr>
+FindUsageText,es,draft,c32c0bf95b0707edd9ae304ef7d6e723c4248031dd42f95d25c00545bce32c9d,"Uso:\n  FIND USAGE\n  FIND <text>\n  FIND <field> <text>\n  FIND <text> IN <field>\nNotas:\n  - FIND requiere una tabla abierta, excepto FIND USAGE.\n  - FIND delega en SEEK cuando el orden activo puede atender la petición.\n  - En otro caso, FIND recorre el campo pedido y se sitúa en el registro encontrado."
+FindUsageText,fr,draft,c32c0bf95b0707edd9ae304ef7d6e723c4248031dd42f95d25c00545bce32c9d,"Utilisation :\n  FIND USAGE\n  FIND <text>\n  FIND <field> <text>\n  FIND <text> IN <field>\nRemarques :\n  - FIND exige une table ouverte, sauf pour FIND USAGE.\n  - FIND délègue à SEEK quand l'ordre actif peut traiter la demande.\n  - Sinon, FIND parcourt le champ demandé et se place sur l'enregistrement trouvé."
+FindUsageText,it,draft,c32c0bf95b0707edd9ae304ef7d6e723c4248031dd42f95d25c00545bce32c9d,"Uso:\n  FIND USAGE\n  FIND <text>\n  FIND <field> <text>\n  FIND <text> IN <field>\nNote:\n  - FIND richiede una tabella aperta, tranne FIND USAGE.\n  - FIND delega a SEEK quando l'ordine attivo può soddisfare la richiesta.\n  - Altrimenti FIND scorre il campo richiesto e si posiziona sul record trovato."
+SeekUsageText,es,draft,487c2a2b85fe200ff28aa0e90846502e0b99bfa077412f6fd7f0b1a06030abf7,"Uso:\n  SEEK USAGE\n  SEEK <value> IN <field> [TRACE ON|OFF]\n  SEEK <field> = <value> [TRACE ON|OFF]\n  SEEK <field> <value>   [TRACE ON|OFF]\n  SEEK <value>           (usa el orden/etiqueta activo si lo hay)\n  SEEK TRACE ON|OFF\nNotas:\n  SEEK requiere una tabla abierta, excepto SEEK USAGE.\n  SEEK <value> usa el orden/etiqueta activo cuando hay uno."
+SeekUsageText,fr,draft,487c2a2b85fe200ff28aa0e90846502e0b99bfa077412f6fd7f0b1a06030abf7,"Utilisation :\n  SEEK USAGE\n  SEEK <value> IN <field> [TRACE ON|OFF]\n  SEEK <field> = <value> [TRACE ON|OFF]\n  SEEK <field> <value>   [TRACE ON|OFF]\n  SEEK <value>           (utilise l'ordre/la balise actif s'il y en a un)\n  SEEK TRACE ON|OFF\nRemarques :\n  SEEK exige une table ouverte, sauf pour SEEK USAGE.\n  SEEK <value> utilise l'ordre/la balise actif quand il y en a un."
+SeekUsageText,it,draft,487c2a2b85fe200ff28aa0e90846502e0b99bfa077412f6fd7f0b1a06030abf7,"Uso:\n  SEEK USAGE\n  SEEK <value> IN <field> [TRACE ON|OFF]\n  SEEK <field> = <value> [TRACE ON|OFF]\n  SEEK <field> <value>   [TRACE ON|OFF]\n  SEEK <value>           (usa l'ordine/tag attivo se impostato)\n  SEEK TRACE ON|OFF\nNote:\n  SEEK richiede una tabella aperta, tranne SEEK USAGE.\n  SEEK <value> usa l'ordine/tag attivo quando è impostato."
+SkipUsageText,es,draft,a2557104ff537e86da47892a640509bc284572cabaec255a5e2657e13a6f3240,Uso:\n  SKIP\n  SKIP USAGE\n  SKIP <n>
+SkipUsageText,fr,draft,a2557104ff537e86da47892a640509bc284572cabaec255a5e2657e13a6f3240,Utilisation :\n  SKIP\n  SKIP USAGE\n  SKIP <n>
+SkipUsageText,it,draft,a2557104ff537e86da47892a640509bc284572cabaec255a5e2657e13a6f3240,Uso:\n  SKIP\n  SKIP USAGE\n  SKIP <n>
+TopUsageText,es,draft,829c6fa249bf0ada792b97143d0cc24dc4d61dbc717d4eb49b44039b88632022,Uso:\n  TOP\n  TOP USAGE
+TopUsageText,fr,draft,829c6fa249bf0ada792b97143d0cc24dc4d61dbc717d4eb49b44039b88632022,Utilisation :\n  TOP\n  TOP USAGE
+TopUsageText,it,draft,829c6fa249bf0ada792b97143d0cc24dc4d61dbc717d4eb49b44039b88632022,Uso:\n  TOP\n  TOP USAGE
+BottomUsageText,es,draft,3b8e374ba68ac309a604cc0091d656ab0f4336d998eaa9c351ad3c94bd61d8f9,Uso:\n  BOTTOM\n  BOTTOM USAGE
+BottomUsageText,fr,draft,3b8e374ba68ac309a604cc0091d656ab0f4336d998eaa9c351ad3c94bd61d8f9,Utilisation :\n  BOTTOM\n  BOTTOM USAGE
+BottomUsageText,it,draft,3b8e374ba68ac309a604cc0091d656ab0f4336d998eaa9c351ad3c94bd61d8f9,Uso:\n  BOTTOM\n  BOTTOM USAGE
+CountUsageText,es,draft,9696f53e9e57432740af7d7e948394a2713cf7afe5fa5ce5835bee6be1188774,"Uso:\n  COUNT\n  COUNT USAGE\n  COUNT ALL\n  COUNT FOR <expr>\n  COUNT WHERE <expr>\n  COUNT <expr>\n  COUNT DELETED\n  COUNT NOT DELETED\n  COUNT !DELETED\nNotas:\n  - COUNT sin argumentos cuenta el conjunto lógico de filas actual.\n  - Sin una tabla abierta, COUNT mantiene el comportamiento existente e imprime 0.\n  - COUNT conserva el cursor activo siempre que puede después de un recorrido."
+CountUsageText,fr,draft,9696f53e9e57432740af7d7e948394a2713cf7afe5fa5ce5835bee6be1188774,"Utilisation :\n  COUNT\n  COUNT USAGE\n  COUNT ALL\n  COUNT FOR <expr>\n  COUNT WHERE <expr>\n  COUNT <expr>\n  COUNT DELETED\n  COUNT NOT DELETED\n  COUNT !DELETED\nRemarques :\n  - COUNT sans argument compte l'ensemble logique de lignes courant.\n  - Sans table ouverte, COUNT garde le comportement existant et affiche 0.\n  - COUNT conserve le curseur actif dans la mesure du possible après un parcours."
+CountUsageText,it,draft,9696f53e9e57432740af7d7e948394a2713cf7afe5fa5ce5835bee6be1188774,"Uso:\n  COUNT\n  COUNT USAGE\n  COUNT ALL\n  COUNT FOR <expr>\n  COUNT WHERE <expr>\n  COUNT <expr>\n  COUNT DELETED\n  COUNT NOT DELETED\n  COUNT !DELETED\nNote:\n  - COUNT senza argomenti conta l'insieme logico di righe corrente.\n  - Senza una tabella aperta, COUNT mantiene il comportamento esistente e stampa 0.\n  - COUNT conserva il cursore attivo quando possibile dopo una scansione."
+ContinueNoActiveLocateText,es,draft,72dc83878711dc8fda50bcb20c038674aa8795c1f8600c794fc880936c0db705,no hay ningún LOCATE activo.
+ContinueNoActiveLocateText,fr,draft,72dc83878711dc8fda50bcb20c038674aa8795c1f8600c794fc880936c0db705,aucun LOCATE actif.
+ContinueNoActiveLocateText,it,draft,72dc83878711dc8fda50bcb20c038674aa8795c1f8600c794fc880936c0db705,nessun LOCATE attivo.
+ContinueNotFoundText,es,draft,e09199096bf39c7a910475a5d899bf71da41a4958604497a8793c54e9257c1a6,no encontrado.
+ContinueNotFoundText,fr,draft,e09199096bf39c7a910475a5d899bf71da41a4958604497a8793c54e9257c1a6,introuvable.
+ContinueNotFoundText,it,draft,e09199096bf39c7a910475a5d899bf71da41a4958604497a8793c54e9257c1a6,non trovato.
+ContinueFoundAtText,es,draft,d30b7b024bc425fd9f0806d98c46c43cff375de7ee3872f37abe28a1317797d3,Encontrado en {recno}.
+ContinueFoundAtText,fr,draft,d30b7b024bc425fd9f0806d98c46c43cff375de7ee3872f37abe28a1317797d3,Trouvé en {recno}.
+ContinueFoundAtText,it,draft,d30b7b024bc425fd9f0806d98c46c43cff375de7ee3872f37abe28a1317797d3,Trovato in {recno}.
+NavNoFileOpenText,es,draft,1695eeadfe0f2382a70e4d8f2799187e29845c4707c90328d8f61d373aaf37fb,no hay ningún archivo abierto.
+NavNoFileOpenText,fr,draft,1695eeadfe0f2382a70e4d8f2799187e29845c4707c90328d8f61d373aaf37fb,aucun fichier ouvert.
+NavNoFileOpenText,it,draft,1695eeadfe0f2382a70e4d8f2799187e29845c4707c90328d8f61d373aaf37fb,nessun file aperto.
+NavReadCurrentFailedText,es,draft,6354eb3543d16f53a300df725886e522361e229d345d9f4a815c2a9b89314684,no se pudo leer el registro.
+NavReadCurrentFailedText,fr,draft,6354eb3543d16f53a300df725886e522361e229d345d9f4a815c2a9b89314684,échec de lecture de l'enregistrement.
+NavReadCurrentFailedText,it,draft,6354eb3543d16f53a300df725886e522361e229d345d9f4a815c2a9b89314684,lettura del record non riuscita.
+NavAtTopText,es,draft,047adbfd540a31875a1c21c43fa6c74be1a67f669cc6ae096101b66658e6acdb,al principio.
+NavAtTopText,fr,draft,047adbfd540a31875a1c21c43fa6c74be1a67f669cc6ae096101b66658e6acdb,au début.
+NavAtTopText,it,draft,047adbfd540a31875a1c21c43fa6c74be1a67f669cc6ae096101b66658e6acdb,all'inizio.
+NavAtEndText,es,draft,47ecf1ceb91edacca7acfc460cb6c4fef8f52dd7b7840c7583389994608a5945,al final.
+NavAtEndText,fr,draft,47ecf1ceb91edacca7acfc460cb6c4fef8f52dd7b7840c7583389994608a5945,à la fin.
+NavAtEndText,it,draft,47ecf1ceb91edacca7acfc460cb6c4fef8f52dd7b7840c7583389994608a5945,alla fine.
+NavFailedText,es,draft,2a559fcf5764e8e58ad38b674d25b523a87b44dacbbbce04e7fdfe407ff04926,falló.
+NavFailedText,fr,draft,2a559fcf5764e8e58ad38b674d25b523a87b44dacbbbce04e7fdfe407ff04926,échec.
+NavFailedText,it,draft,2a559fcf5764e8e58ad38b674d25b523a87b44dacbbbce04e7fdfe407ff04926,non riuscito.
+NavRecnoLine,es,draft,623379acfcb250730a5f7f89c6b50e72de4a7d6823e06e0e406c40b2b1239f65,Recno: {recno}
+NavRecnoLine,fr,draft,623379acfcb250730a5f7f89c6b50e72de4a7d6823e06e0e406c40b2b1239f65,Recno : {recno}
+NavRecnoLine,it,draft,623379acfcb250730a5f7f89c6b50e72de4a7d6823e06e0e406c40b2b1239f65,Recno: {recno}
+GoExpectedPositiveRecordNumberText,es,draft,f1d404d4e57978ebfd1d44e5ce271dc8370d107d33db5b094cbc73156227a3ca,se esperaba un número de registro positivo
+GoExpectedPositiveRecordNumberText,fr,draft,f1d404d4e57978ebfd1d44e5ce271dc8370d107d33db5b094cbc73156227a3ca,numéro d'enregistrement positif attendu
+GoExpectedPositiveRecordNumberText,it,draft,f1d404d4e57978ebfd1d44e5ce271dc8370d107d33db5b094cbc73156227a3ca,atteso un numero di record positivo
+GoAreaQualifierNotSupportedYetText,es,draft,a130da0b64788aae206dc8b5a3895e8efbac22354d19adb2b1fc2a6c2896380b,'IN <alias>' aún no se admite (seleccione el área con SELECT y luego GO ...)
+GoAreaQualifierNotSupportedYetText,fr,draft,a130da0b64788aae206dc8b5a3895e8efbac22354d19adb2b1fc2a6c2896380b,"'IN <alias>' n'est pas encore pris en charge (sélectionnez la zone avec SELECT, puis GO ...)"
+GoAreaQualifierNotSupportedYetText,it,draft,a130da0b64788aae206dc8b5a3895e8efbac22354d19adb2b1fc2a6c2896380b,"'IN <alias>' non ancora supportato (selezionare l'area con SELECT, poi GO ...)"
+GoUnrecognizedCommandFormText,es,draft,8a3dc10026cfcc555fd077d53715689728002a2f31cfa564ee07ff71a870435c,forma no reconocida
+GoUnrecognizedCommandFormText,fr,draft,8a3dc10026cfcc555fd077d53715689728002a2f31cfa564ee07ff71a870435c,forme non reconnue
+GoUnrecognizedCommandFormText,it,draft,8a3dc10026cfcc555fd077d53715689728002a2f31cfa564ee07ff71a870435c,forma non riconosciuta
+FindFoundText,es,draft,854feb628468b5031399b20ddfb84859820e6bbe73826ccfbe136b4ad2178fc0,Encontrado.
+FindFoundText,fr,draft,854feb628468b5031399b20ddfb84859820e6bbe73826ccfbe136b4ad2178fc0,Trouvé.
+FindFoundText,it,draft,854feb628468b5031399b20ddfb84859820e6bbe73826ccfbe136b4ad2178fc0,Trovato.
+FindNotFoundText,es,draft,0802559db1375af3ff5caabba71acea1d6299f1a7fc64b6a5024f19cbd33b72f,No encontrado.
+FindNotFoundText,fr,draft,0802559db1375af3ff5caabba71acea1d6299f1a7fc64b6a5024f19cbd33b72f,Introuvable.
+FindNotFoundText,it,draft,0802559db1375af3ff5caabba71acea1d6299f1a7fc64b6a5024f19cbd33b72f,Non trovato.
+SeekEmptyText,es,draft,d29a0939bcb51176dd565a5e2d33214ce5204806b384bd80a72cb40861cdc7b9,(vacío)
+SeekEmptyText,fr,draft,d29a0939bcb51176dd565a5e2d33214ce5204806b384bd80a72cb40861cdc7b9,(vide)
+SeekEmptyText,it,draft,d29a0939bcb51176dd565a5e2d33214ce5204806b384bd80a72cb40861cdc7b9,(vuoto)
+SeekTraceStatusText,es,draft,368686139a01d7cc8e05362ab122611e74eabc8b0a134b5e7933310bfc20ab62,SEEK TRACE está {state}.
+SeekTraceStatusText,fr,draft,368686139a01d7cc8e05362ab122611e74eabc8b0a134b5e7933310bfc20ab62,SEEK TRACE est {state}.
+SeekTraceStatusText,it,draft,368686139a01d7cc8e05362ab122611e74eabc8b0a134b5e7933310bfc20ab62,SEEK TRACE è {state}.
+SeekUnknownFieldText,es,draft,1e8b33b5cb3480e99c886425b504d74f1ae4709b128f9d815f931171b2aa8997,campo desconocido: {field}
+SeekUnknownFieldText,fr,draft,1e8b33b5cb3480e99c886425b504d74f1ae4709b128f9d815f931171b2aa8997,champ inconnu : {field}
+SeekUnknownFieldText,it,draft,1e8b33b5cb3480e99c886425b504d74f1ae4709b128f9d815f931171b2aa8997,campo sconosciuto: {field}
+SeekFoundAtText,es,draft,d30b7b024bc425fd9f0806d98c46c43cff375de7ee3872f37abe28a1317797d3,Encontrado en {recno}.
+SeekFoundAtText,fr,draft,d30b7b024bc425fd9f0806d98c46c43cff375de7ee3872f37abe28a1317797d3,Trouvé en {recno}.
+SeekFoundAtText,it,draft,d30b7b024bc425fd9f0806d98c46c43cff375de7ee3872f37abe28a1317797d3,Trovato in {recno}.
+SeekNearMatchAtText,es,draft,da87b5490b63050da8d90ce5915d0605958eac750aad84eb19c39b0bb2cc8fe6,Coincidencia aproximada en {recno}.
+SeekNearMatchAtText,fr,draft,da87b5490b63050da8d90ce5915d0605958eac750aad84eb19c39b0bb2cc8fe6,Correspondance approchée en {recno}.
+SeekNearMatchAtText,it,draft,da87b5490b63050da8d90ce5915d0605958eac750aad84eb19c39b0bb2cc8fe6,Corrispondenza approssimativa in {recno}.
+SeekNotFoundText,es,draft,0802559db1375af3ff5caabba71acea1d6299f1a7fc64b6a5024f19cbd33b72f,No encontrado.
+SeekNotFoundText,fr,draft,0802559db1375af3ff5caabba71acea1d6299f1a7fc64b6a5024f19cbd33b72f,Introuvable.
+SeekNotFoundText,it,draft,0802559db1375af3ff5caabba71acea1d6299f1a7fc64b6a5024f19cbd33b72f,Non trovato.
+RecnoUsageText,es,draft,ea11e21ae3e91275ec57857ca2ab2f6c1cb6c22b9338b0fe1c7a31ba7c922b76,Uso:\n  RECNO\n  RECNO USAGE\n  RECNO <n>
+RecnoUsageText,fr,draft,ea11e21ae3e91275ec57857ca2ab2f6c1cb6c22b9338b0fe1c7a31ba7c922b76,Utilisation :\n  RECNO\n  RECNO USAGE\n  RECNO <n>
+RecnoUsageText,it,draft,ea11e21ae3e91275ec57857ca2ab2f6c1cb6c22b9338b0fe1c7a31ba7c922b76,Uso:\n  RECNO\n  RECNO USAGE\n  RECNO <n>
+RecnoOutOfRangeText,es,draft,c0a1c4de99b82ba46b5ec33c748eaff6654d4a792769bd6a4305abc262b21f46,Número de registro fuera de rango (1..{max}).
+RecnoOutOfRangeText,fr,draft,c0a1c4de99b82ba46b5ec33c748eaff6654d4a792769bd6a4305abc262b21f46,Numéro d'enregistrement hors limites (1..{max}).
+RecnoOutOfRangeText,it,draft,c0a1c4de99b82ba46b5ec33c748eaff6654d4a792769bd6a4305abc262b21f46,Numero di record fuori intervallo (1..{max}).
+RecnoUnableNavigateText,es,draft,61e4edd1516d0b7ec540d8fdc1dc00a7016e355861005f13da32ab3b3c802af2,No se puede ir al registro {recno}.
+RecnoUnableNavigateText,fr,draft,61e4edd1516d0b7ec540d8fdc1dc00a7016e355861005f13da32ab3b3c802af2,Impossible d'aller à l'enregistrement {recno}.
+RecnoUnableNavigateText,it,draft,61e4edd1516d0b7ec540d8fdc1dc00a7016e355861005f13da32ab3b3c802af2,Impossibile spostarsi sul record {recno}.
