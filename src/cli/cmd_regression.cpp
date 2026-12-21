@@ -350,7 +350,8 @@ enum class RegressionValidator {
     ForFieldCallV1,       // 2026-12-21 a FOR calling a function on a field compiles once (DQ-0211)
     ForBangNotV1,         // 2026-12-21 `!` is NOT in FOR and WHERE (DQ-0224, DQ-0211 item 3)
     OptimizeReportV1,     // 2026-12-21 SET OPTIMIZE REPORT says how rows were chosen (DQ-0212)
-    SortRowRulesV1        // 2026-12-21 SORT honors SET FILTER and SET DELETED (DQ-0223)
+    SortRowRulesV1,       // 2026-12-21 SORT honors SET FILTER and SET DELETED (DQ-0223)
+    LockEscalateV1        // 2026-12-21 SQLSEL row-lock escalation + SET LOCKESCALATE (DQ-0225)
 };
 
 struct RegressionSpec {
@@ -474,7 +475,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 217> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 218> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -2459,6 +2460,15 @@ constexpr std::array<RegressionSpec, 217> kRegressionSpecs{{
         false,
         RegressionValidator::SortRowRulesV1,
         true    // SORT and COUNT print through cli::cmdout
+    },
+    {
+        "LOCK_ESCALATE",
+        "lock_escalate_regression.dts",
+        "SQLSEL TAKES THE WHOLE TABLE PAST N ROW LOCKS (2026-12-21 PT, DQ-0225, record locks R5; owner card 'Escalate past a measured N', 'default 100', 'set yes'). Every staged UPDATE/DELETE row locks itself with a file beside the table, about 5.4 ms a row on Windows (a 10,000-row UPDATE spent 55.3 s on its locks). When one transaction's row locks on a table would reach N, it takes the table write intent instead and removes its row lock files (0.85 s for the same UPDATE); a writer that cannot (another holds rows) keeps row locks and asks again at twice the count. SET LOCKESCALATE TO <rows>|OFF|DEFAULT sets N for the process; DEFAULT goes back to env DOTTALK_ROW_LOCK_ESCALATE, else 100. LockEscalateV1 grades LES-1 (default 100, TO 5, OFF, refusals of 100000001 and a word leave it unchanged), LES-2 (N = 5: a 3-row UPDATE keeps its row lock file, the next 10 rows take the table: row files gone, table lock held, COMMIT releases it and writes 13 rows) and LES-3 (OFF: one lock file per row, ROLLBACK removes them, nothing written). Two writers are graded by uidef_two_client_test --row-locks S10a/S10b. Disposable SANDBOX LESFIX erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::LockEscalateV1,
+        true    // SET lines print through cli::cmdout
     }
 }};
 
@@ -10707,6 +10717,64 @@ bool validate_for_bang_not(const std::string& transcript)
     return true;
 }
 
+// LOCK_ESCALATE (2026-12-21 PT, DQ-0225): SQLSEL row-lock escalation and
+// SET LOCKESCALATE. Each wanted line must appear, in order, in its block.
+bool validate_lock_escalate(const std::string& transcript)
+{
+    const char* L = "LOCK_ESCALATE";
+    auto exact = [&](const char* id, const std::vector<std::string>& want) -> bool {
+        std::vector<std::string> raw;
+        std::string error;
+        if (!transcript_block(transcript, std::string(id) + "-BEGIN", std::string(id) + "-END", raw, error)) {
+            std::cout << L << ": FAIL -- " << error << "\n";
+            return false;
+        }
+        std::vector<std::string> b;
+        for (const auto& l : raw) {
+            // Prompts only ("sql> ", ". "): ".T." keeps its leading dot.
+            std::string t = l;
+            for (;;) {
+                if (t.rfind("sql> ", 0) == 0) t = t.substr(5);
+                else if (t.rfind(". ", 0) == 0) t = t.substr(2);
+                else break;
+            }
+            while (!t.empty() && (t.back() == '\r' || t.back() == ' ')) t.pop_back();
+            if (!t.empty()) b.push_back(t);
+        }
+        std::size_t k = 0;
+        for (const auto& l : b) if (k < want.size() && l == want[k]) ++k;
+        if (k == want.size()) return true;
+        std::cout << L << ": FAIL -- " << id << " expected '" << want[k] << "'\n";
+        for (const auto& l : b) std::cout << "  got: " << l << "\n";
+        return false;
+    };
+    if (!exact("LES-1", {
+            "SET LOCKESCALATE: 100 rows (default)",
+            "SET LOCKESCALATE: 100 rows (default)",
+            "SET LOCKESCALATE: 5 rows (set)",
+            "SET LOCKESCALATE: 5 rows (set)",
+            "SET LOCKESCALATE: OFF (row locks only, never the whole table) (set)",
+            "SET LOCKESCALATE: refused -- the row count must be 0..100000000 (or OFF / DEFAULT); the setting is unchanged",
+            "Usage: SET LOCKESCALATE TO <rows>|OFF|DEFAULT   (0..100000000 rows; 0 = OFF; default 100)",
+            "SET LOCKESCALATE: OFF (row locks only, never the whole table) (set)"})) return false;
+    if (!exact("LES-2", {
+            "SQLSEL: UPDATE staged 3 row(s) in the active transaction.",
+            ".T.",
+            "SQLSEL: UPDATE staged 10 row(s) in the active transaction.",
+            ".F.", ".F.", ".T.",
+            "SQLSEL: transaction committed.",
+            ".F.", "13"})) return false;
+    if (!exact("LES-3", {
+            "SQLSEL: UPDATE staged 10 row(s) in the active transaction.",
+            ".T.", ".T.", ".F.",
+            "SQLSEL: transaction rolled back.",
+            ".F.", "0"})) return false;
+    std::cout << "LOCK_ESCALATE: PASS -- SET LOCKESCALATE defaults to 100, sets, turns OFF and refuses\n"
+                 "  bad values; at N = 5 a transaction takes the table and drops its row locks;\n"
+                 "  OFF keeps one lock file per row; COMMIT and ROLLBACK release them.\n";
+    return true;
+}
+
 // SORT_ROW_RULES (2026-12-21 PT, DQ-0223): SORT honors SET FILTER and SET
 // DELETED like COUNT. Each wanted text must appear, in order, within a line.
 bool validate_sort_row_rules(const std::string& transcript)
@@ -14395,6 +14463,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_optimize_report(transcript);
         case RegressionValidator::SortRowRulesV1:
             return validate_sort_row_rules(transcript);
+        case RegressionValidator::LockEscalateV1:
+            return validate_lock_escalate(transcript);
         case RegressionValidator::DotscriptOutV1:
             return validate_dotscript_out(transcript);
         case RegressionValidator::TuptalkV1:

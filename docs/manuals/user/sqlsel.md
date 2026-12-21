@@ -578,6 +578,50 @@ default suite proves the decision row and both members on every REGRESSION ALL.
 If COMMIT cannot clear the buffered work, the transaction remains available
 for retry or rollback. A caller-owned table lock remains owned by the caller.
 
+### 9a. Write locks: rows first, then the whole table (added 2026-12-21 PT)
+
+Two writers can change the same table at the same time. Since 2026-12-19 a
+SQLsel UPDATE or DELETE locks only the rows it stages, each with its own lock
+file beside the table (`<table>.dbf.lock.<recno>`). Another writer may change
+other rows meanwhile, and an edit of a row someone else holds is refused with
+HYT00 (that statement only; the transaction stays open). INSERT takes no row
+lock: the new row is numbered when it commits. `DOTTALK_ROW_WRITE_LOCKS=0`
+goes back to one write lock for the whole table.
+
+A lock file is not free. Measured on Grimwood (Windows, 2026-12-21 PT): each
+row lock costs about 5.4 ms, so a 10,000-row UPDATE spent 55.3 s on its locks.
+On Linux the same lock costs about 35 microseconds.
+
+**Lock escalation.** When one transaction's row locks on a table would reach
+N rows, it locks the whole table instead (the table write intent) and removes
+its row lock files. The same 10,000-row UPDATE then took 0.85 s on Grimwood.
+While it holds the table, other writers on that table are refused (40001, as
+for `LOCK TABLE`; in a manual transaction that rolls their transaction back)
+until it commits or rolls back. Readers still read. If another writer already
+holds rows or is committing on that table, the transaction cannot take the
+whole table: it keeps its row locks and tries again once its count has
+doubled. Other databases do the same; SQL Server, whose locks live in memory,
+escalates at about 5,000.
+
+| Setting | Effect |
+|---|---|
+| `SET LOCKESCALATE` / `SET LOCKESCALATE STATUS` | Shows N and whether it was set or is the default |
+| `SET LOCKESCALATE TO <rows>` | Escalate at that many row locks per table per transaction (0..100000000) |
+| `SET LOCKESCALATE TO OFF` (or `TO 0`) | Never escalate: row locks only |
+| `SET LOCKESCALATE TO DEFAULT` | Back to `DOTTALK_ROW_LOCK_ESCALATE`, else 100 |
+| env `DOTTALK_ROW_LOCK_ESCALATE=<rows>` (`0`/`OFF`) | The value before any SET; read when a transaction starts on a table |
+
+The default is **100** (owner 2026-12-21 PT). At 5.4 ms a row that caps the
+lock cost of a statement near half a second on Windows, while edits of a few
+rows (a grid, a form, ODBC clients) keep row-level sharing. The setting is for
+the whole process, like `SET REPROCESS`. For one-user bulk work, `LOCK TABLE`
+before the statements is still the plainest choice: SQLsel uses the caller's
+lock and takes no row locks at all.
+
+Evidence: spec `LOCK_ESCALATE`; `uidef_two_client_test --row-locks` S10a/S10b
+(two writers); `tools/checks/pr/Check-LOCKESC-Windows.ps1` (the Windows sweep);
+lane doc `docs/maintenance/lanes/record_locks/RECORD_LOCKS_SCOPE_V1.md`, R5.
+
 ## 10. Blanks, NULL, and memo fields
 
 A field declared `NULL` at `CREATE` (x64 tables since AIF-169 P1, VFP-flavor

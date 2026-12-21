@@ -250,7 +250,7 @@ As built (`src/cli/sqlsel_statement.cpp`, `src/xbase/xbase_locks.cpp`):
   transaction that means rolled back). Readers still read.
 - `DOTTALK_ROW_LOCK_ESCALATE=<rows>` sets N; `0` / `OFF` / `NO` / `FALSE`
   never escalates. Read at enlistment from the live environment. Default
-  1000 until the owner sets N from the sweep.
+  1000 in PR 629; 100 since the owner's ruling below.
 - INSERT takes no row locks (unchanged). The CLI's own REPLACE/RLOCK path is
   unchanged.
 
@@ -262,6 +262,39 @@ a row, so X cannot escalate: 4 row-lock files, both commit); table mode
 10,000-row table, best of 3, row locks vs escalated): about 35 microseconds a
 row on Linux, indistinguishable below 300 rows; 1,000 rows 56 vs 23 ms;
 10,000 rows 427 vs 73 ms. Windows sweep: `Check-LOCKESC-Windows.ps1`.
+
+Grimwood (Windows, 2026-12-21 11:24 AM PT, `Check-LOCKESC-Windows.ps1`
+after PR 629 merged): ALL PASS (lock protocol, table state 24/24, sqld_smoke
+186/186, two apps 48/48 and 77/77 incl. S10a/S10b, curated 39/39, ODBC
+nolmdb 258 / lmdb 266, all 5 lock probes). Sweep, UPDATE of n rows of a
+10,000-row table, best of 3:
+
+| rows | row locks | escalated | per row lock |
+|---|---|---|---|
+| 10 | 105 ms | 58 ms | 4.7 ms |
+| 100 | 579 ms | 88 ms | 4.9 ms |
+| 300 | 1,700 ms | 68 ms | 5.4 ms |
+| 1,000 | 5,421 ms | 129 ms | 5.3 ms |
+| 10,000 | 55,317 ms | 846 ms | 5.5 ms |
+
+The time crossover is about 10 rows; the lock files cost about 150 times
+what they cost on Linux.
+
+Rulings after the sweep (owner 2026-12-21 PT, project chat): "default 100"
+(card offered 10, 100, 1000 and 5000; 100 caps a statement's lock cost near
+0.5 s on Windows while edits of a few rows keep row-level sharing), "set
+yes" (a SET command for N) and "document it".
+
+- `SET LOCKESCALATE [TO <rows>|OFF|DEFAULT] | STATUS | USAGE`
+  (`src/cli/cmd_set.cpp`, shape of SET REPROCESS). The value lives in
+  `xbase::locks` (`set_row_lock_escalation`, `clear_row_lock_escalation`,
+  `row_lock_escalation`): a SET value wins; otherwise the live env
+  `DOTTALK_ROW_LOCK_ESCALATE`; otherwise `kDefaultRowLockEscalation` = 100.
+  Range 0..100000000; 0 / OFF never escalates.
+- Spec `LOCK_ESCALATE` (one process: the SET surface, N = 5 escalation with
+  the lock files checked, OFF). User manual: `docs/manuals/user/sqlsel.md`
+  section 9a; pointers in `odbc.md` section 7 (which still described the
+  table-level rule) and `performance.md` habits.
 
 ## What we have today (measured in M5c, cloud Linux and Grimwood)
 

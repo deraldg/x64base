@@ -1,0 +1,75 @@
+; ============================================================================
+; LOCK_ESCALATE -- SQLSEL row-lock escalation and SET LOCKESCALATE
+; (record locks R5, DQ-0225; owner 2026-12-21 PT: card "Escalate past a
+; measured N", "default 100", "set yes", "document it")
+;
+; Status: CANDIDATE / explicit-run
+; Safety: MUTATING (SANDBOX only; LESFIX erased at both ends)
+;
+; Proves:
+;   LES-1 SET LOCKESCALATE reports the default 100, takes TO <n>, OFF and
+;         DEFAULT, and refuses a count past 100000000 or a word, unchanged.
+;   LES-2 N = 5: a 3-row UPDATE in a transaction keeps its row lock files;
+;         the next 10-row UPDATE (13 >= 5) takes the table instead: the
+;         row lock files are gone and the table lock is held; COMMIT
+;         releases it and writes all 13 rows.
+;   LES-3 OFF: a 10-row UPDATE keeps one row lock file per row; ROLLBACK
+;         removes them and writes nothing.
+; Two writers (the refusal while one is escalated, and an escalation another
+; writer blocks) need two processes: uidef_two_client_test --row-locks
+; S10a/S10b grades those.
+; Read rule: REGRESSION RUN LOCK_ESCALATE must print LOCK_ESCALATE: PASS.
+; ============================================================================
+
+SET ECHO OFF
+STOP_ON_ERROR OFF
+SET PATH DBF dbf/sandbox
+SET PATH INDEXES indexes/sandbox
+SET PATH LMDB lmdb/sandbox
+ERASE TABLE LESFIX CONFIRM
+CREATE X64 LESFIX (ID N(6,0), A N(6,0))
+APPEND MANY 20
+SQLSEL UPDATE LESFIX SET ID = RECNO(), A = 0 WHERE RECNO() > 0
+
+FORMULA "LES-1-BEGIN"
+SET LOCKESCALATE TO DEFAULT
+SET LOCKESCALATE
+SET LOCKESCALATE TO 5
+SET LOCKESCALATE STATUS
+SET LOCKESCALATE TO OFF
+SET LOCKESCALATE TO 100000001
+SET LOCKESCALATE TO ABC
+SET LOCKESCALATE
+FORMULA "LES-1-END"
+
+SET LOCKESCALATE TO 5
+SET MODE SQL
+FORMULA "LES-2-BEGIN"
+BEGIN TRANSACTION
+UPDATE LESFIX SET A = 1 WHERE ID <= 3
+? FILE("dbf/sandbox/LESFIX.dbf.lock.1")
+UPDATE LESFIX SET A = 2 WHERE ID > 10
+? FILE("dbf/sandbox/LESFIX.dbf.lock.1")
+? FILE("dbf/sandbox/LESFIX.dbf.lock.11")
+? FILE("dbf/sandbox/LESFIX.dbf.lock")
+COMMIT
+? FILE("dbf/sandbox/LESFIX.dbf.lock")
+SELECT COUNT(*) FROM LESFIX WHERE A > 0
+FORMULA "LES-2-END"
+
+SET LOCKESCALATE TO OFF
+FORMULA "LES-3-BEGIN"
+BEGIN TRANSACTION
+UPDATE LESFIX SET A = 3 WHERE ID > 10
+? FILE("dbf/sandbox/LESFIX.dbf.lock.11")
+? FILE("dbf/sandbox/LESFIX.dbf.lock.20")
+? FILE("dbf/sandbox/LESFIX.dbf.lock")
+ROLLBACK
+? FILE("dbf/sandbox/LESFIX.dbf.lock.11")
+SELECT COUNT(*) FROM LESFIX WHERE A = 3
+FORMULA "LES-3-END"
+SET MODE NATIVE
+
+SET LOCKESCALATE TO DEFAULT
+USE
+ERASE TABLE LESFIX CONFIRM

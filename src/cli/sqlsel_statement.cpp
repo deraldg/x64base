@@ -12453,30 +12453,6 @@ bool row_write_locks_enabled() {
     return !(v == "0" || v == "OFF" || v == "NO" || v == "FALSE");
 }
 
-// LOCK ESCALATION (owner 2026-12-21 PT, card "Escalate past a measured N";
-// prior art: SQL Server escalates row locks to one table lock at about 5,000
-// locks and, when another session blocks that, keeps its row locks and tries
-// again later). DOTTALK_ROW_LOCK_ESCALATE=<rows> sets N; 0 / OFF / NO / FALSE
-// never escalates (every row keeps its own lock file). Read at enlistment,
-// from the live environment, as row_write_locks_enabled() is.
-constexpr std::size_t kDefaultRowLockEscalation = 1000;
-std::size_t row_lock_escalation_threshold() {
-    std::string v;
-#ifdef _WIN32
-    char buf[24] = {};
-    const unsigned long n = ::GetEnvironmentVariableA("DOTTALK_ROW_LOCK_ESCALATE", buf, sizeof buf);
-    if (n > 0 && n < sizeof buf) v.assign(buf, n);
-#else
-    if (const char* e = std::getenv("DOTTALK_ROW_LOCK_ESCALATE")) v = e;
-#endif
-    for (auto& c : v) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
-    if (v.empty()) return kDefaultRowLockEscalation;
-    if (v == "0" || v == "OFF" || v == "NO" || v == "FALSE") return 0;
-    if (v.find_first_not_of("0123456789") != std::string::npos || v.size() > 12)
-        return kDefaultRowLockEscalation;
-    return static_cast<std::size_t>(std::stoull(v));
-}
-
 bool enlist_sql_transaction(xbase::DbArea& area, DmlPreparationError& failure) {
     auto& error = failure.message;
     auto& state = sql_transaction_state();
@@ -12552,7 +12528,7 @@ bool enlist_sql_transaction(xbase::DbArea& area, DmlPreparationError& failure) {
     m.area0 = area0;
     m.lock_acquired_here = !borrowed && !shared;
     m.shared = shared;
-    m.escalate_at = shared ? row_lock_escalation_threshold() : 0;
+    m.escalate_at = shared ? xbase::locks::row_lock_escalation() : 0;   // SET LOCKESCALATE (R5)
     m.prior_buffer_enabled = dottalk::table::is_enabled(area0);
     m.prior_history_enabled = dottalk::table::is_history_enabled(area0);
     m.prior_persistence = dottalk::table::persistence_mode(area0);
