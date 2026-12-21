@@ -99,6 +99,7 @@
 #include "cli/expr/glue_xbase.hpp"  // glue::make_record_view(...)
 #include "filters/filter_registry.hpp"
 #include "cli/expr/normalize_where.hpp"  // parity with COUNT FOR / SET FILTER
+#include "cli/scan_selector.hpp"         // DQ-0207: the one selection path
 
 // Must match the linkage used by shell.cpp (see cmd_count.cpp)
 extern "C" void shell_rel_refresh_push() noexcept;
@@ -443,24 +444,8 @@ static void normalize_agg_predicate(xbase::DbArea& area, AggSpec& spec) {
 }
 
 // AIF-123. ALLRECS is not "show everything" -- it is "this command carried no
-// deleted clause", which is exactly when the session default should decide.
-// Reading it as "show everything" is how a bare COUNT/SUM came to include
-// deleted rows while SET DELETED said hide.
-static filter::DeletedPolicy deleted_policy_for(DelMode m) {
-    return (m == DelMode::ALLRECS) ? filter::DeletedPolicy::SessionDefault
-                                   : filter::DeletedPolicy::CallerHandles;
-}
-
-static bool passes_deleted_mode(xbase::DbArea& area, DelMode m) {
-    if (m == DelMode::ALLRECS) return true;
-
-    const bool del = area.isDeleted();
-
-    if (m == DelMode::ONLY_DELETED) return del;
-    if (m == DelMode::ONLY_NOT_DELETED) return !del;
-
-    return true;
-}
+// deleted clause", which is exactly when the session default (SET DELETED)
+// decides. The selector's row_visible gate applies that rule (to_scan_deleted).
 
 // case-insensitive field lookup -> 1-based index
 static int field_index_ci(const xbase::DbArea& A, const std::string& name) {
@@ -635,6 +620,62 @@ static std::string format_number_classic(double v) {
     return oss.str();
 }
 
+// ONE SELECTION PATH (DQ-0207, 2026-12-20 PT, index-assisted selection lane,
+// owner "clarity first"). SUM/AVG/MIN/MAX and AGGS ALL used to walk the table
+// with their own loop: a seek and a full decode of EVERY row, then the FOR
+// through filter::visible -- 2.0-2.8 s on 1M rows where COUNT FOR, on the
+// shared selector, takes 0.07 s (S0 baseline). They now ask the same selector
+// COUNT, DELETE, RECALL and LOCATE ask (block reads, the compiled and bound
+// predicate, SET FILTER and SET DELETED in its row_visible gate) and read the
+// value of each selected row while it is current. Rows are visited in
+// physical order, as the old loop did, so a SUM adds in the same order.
+// A row whose FOR cannot be evaluated is no longer skipped silently: the
+// command refuses, as COUNT FOR does since 2026-12-15 ("no row matched" and
+// "I could not answer" are different answers).
+struct AggAccum {
+    double sum = 0.0;
+    uint64_t n = 0;
+    bool have = false;
+    double vmin = 0.0;
+    double vmax = 0.0;
+};
+
+static cli::scan::DeletedMode to_scan_deleted(DelMode m) {
+    if (m == DelMode::ONLY_DELETED) return cli::scan::DeletedMode::OnlyDeleted;
+    if (m == DelMode::ONLY_NOT_DELETED) return cli::scan::DeletedMode::OnlyAlive;
+    return cli::scan::DeletedMode::UseDefault;   // ALLRECS: SET DELETED decides (AIF-123)
+}
+
+// False when rows could not be evaluated; `refusal` is then the line to print.
+static bool accumulate_selected(xbase::DbArea& area, const AggSpec& spec, ValuePlan& vp,
+                                AggAccum& acc, const std::string& verb, std::string& refusal) {
+    RecordView rv_raw = dottalk::expr::glue::make_record_view_raw(area);
+    RecordView rv_full = dottalk::expr::glue::make_record_view(area);
+
+    cli::scan::SelectionSpec ss;
+    ss.scan_mode = cli::scan::ScanMode::All;
+    ss.deleted_mode = to_scan_deleted(spec.del_mode);
+    ss.use_expr = spec.has_pred;
+    ss.expr = spec.pred_expr;
+    ss.ordered_snapshot = false;           // physical order, as before
+    ss.block_walk_without_expr = true;     // the value is read through the raw contract below
+    ss.on_selected = [&](xbase::DbArea& a, bool raw) {
+        double v = 0.0;
+        if (!eval_value_plan(vp, a, raw ? rv_raw : rv_full, v, raw)) return;
+        acc.sum += v;
+        ++acc.n;
+        if (!acc.have) { acc.vmin = acc.vmax = v; acc.have = true; }
+        else { if (v < acc.vmin) acc.vmin = v; if (v > acc.vmax) acc.vmax = v; }
+    };
+    const cli::scan::SelectionResult sel = cli::scan::collect_selected_recnos(area, ss);
+    if (sel.eval_error_rows > 0) {
+        refusal = verb + " FOR error: " + sel.eval_error + " (" + std::to_string(sel.eval_error_rows) +
+                  " row(s) could not be evaluated) - refusing.";
+        return false;
+    }
+    return true;
+}
+
 static void run_agg(AggOp op, const char* opname, xbase::DbArea& area, std::istringstream& args) {
     std::string tail;
     std::getline(args, tail);
@@ -701,65 +742,32 @@ static void run_agg(AggOp op, const char* opname, xbase::DbArea& area, std::istr
 
     const int saved = area.recno();
 
-    // M4 selective decode: when there is no FOR/WHERE predicate and no persistent
-    // SET FILTER, only the value expression's field(s) need decoding — advance
-    // rows with readCurrentRaw() over the raw record view. Any predicate/filter
-    // needs the fully decoded record (filter::visible), so fall back there.
-    const bool use_raw = !spec.has_pred && !filter::has_active_filter(&area);
-    RecordView rv = use_raw ? dottalk::expr::glue::make_record_view_raw(area)
-                            : dottalk::expr::glue::make_record_view(area);
-
     shell_rel_refresh_push();
-
-    double sum = 0.0;
-    uint64_t n = 0;
-
-    bool have_best = false;
-    double best = 0.0;
-
-    for (int r = 1; r <= total; ++r) {
-        if (!area.gotoRec(r)) continue;
-        if (use_raw) {
-            if (!area.readCurrentRaw()) continue;
-        } else {
-            if (!area.readCurrent()) continue;
-        }
-
-        if (!passes_deleted_mode(area, spec.del_mode)) continue;
-
-        // Persistent SET FILTER + optional command FOR/WHERE together define visibility.
-        // AIF-123: ALLRECS means the command carried no deleted clause, so the
-        // gate applies SET DELETED. An explicit clause has already spoken on the
-        // line above and must not be undone here.
-        if (!filter::visible(&area, pred_ast, deleted_policy_for(spec.del_mode))) continue;
-
-        double v = 0.0;
-        if (!eval_value_plan(vp, area, rv, v, use_raw)) continue;
-
-        if (op == AggOp::SUM || op == AggOp::AVG) {
-            sum += v;
-            ++n;
-            continue;
-        }
-
-        if (!have_best) {
-            best = v;
-            have_best = true;
-        } else {
-            if (op == AggOp::MIN) {
-                if (v < best) best = v;
-            } else {
-                if (v > best) best = v;
-            }
-        }
+    AggAccum acc;
+    std::string refusal;
+    bool ok = false;
+    try {
+        ok = accumulate_selected(area, spec, vp, acc, opname, refusal);
+    } catch (const std::exception& e) {
+        refusal = std::string(opname) + " " +
+                  cli::cmdout::message_text(dottalk::helpdata::MessageId::AggErrorDetail, {{"detail", e.what()}});
     }
-
     shell_rel_refresh_pop();
 
     if (saved >= 1 && saved <= total) {
         (void)area.gotoRec(saved);
         (void)area.readCurrent();
     }
+
+    if (!ok) {
+        cli::cmdout::print_line(refusal);
+        return;
+    }
+
+    const double sum = acc.sum;
+    const uint64_t n = acc.n;
+    const bool have_best = acc.have;
+    const double best = (op == AggOp::MIN) ? acc.vmin : acc.vmax;
 
     if (op == AggOp::SUM) {
         cli::cmdout::print_line(format_number_classic(sum));
@@ -836,43 +844,32 @@ static void run_agg_all(xbase::DbArea& area, std::istringstream& args) {
 
     const int saved = area.recno();
 
-    // M4 selective decode (same gating as the single-aggregate path).
-    const bool use_raw = !spec.has_pred && !filter::has_active_filter(&area);
-    RecordView rv = use_raw ? dottalk::expr::glue::make_record_view_raw(area)
-                            : dottalk::expr::glue::make_record_view(area);
-
     shell_rel_refresh_push();
-
-    double sum = 0.0;
-    uint64_t n = 0;
-    bool have_best = false;
-    double vmin = 0.0, vmax = 0.0;
-
-    for (int r = 1; r <= total; ++r) {
-        if (!area.gotoRec(r)) continue;
-        if (use_raw) {
-            if (!area.readCurrentRaw()) continue;
-        } else {
-            if (!area.readCurrent()) continue;
-        }
-        if (!passes_deleted_mode(area, spec.del_mode)) continue;
-        if (!filter::visible(&area, pred_ast, deleted_policy_for(spec.del_mode))) continue;
-
-        double v = 0.0;
-        if (!eval_value_plan(vp, area, rv, v, use_raw)) continue;
-
-        sum += v;
-        ++n;
-        if (!have_best) { vmin = vmax = v; have_best = true; }
-        else { if (v < vmin) vmin = v; if (v > vmax) vmax = v; }
+    AggAccum acc;
+    std::string refusal;
+    bool ok = false;
+    try {
+        ok = accumulate_selected(area, spec, vp, acc, "AGGS", refusal);
+    } catch (const std::exception& e) {
+        refusal = "AGGS " + cli::cmdout::message_text(dottalk::helpdata::MessageId::AggErrorDetail,
+                                                      {{"detail", e.what()}});
     }
-
     shell_rel_refresh_pop();
 
     if (saved >= 1 && saved <= total) {
         (void)area.gotoRec(saved);
         (void)area.readCurrent();
     }
+
+    if (!ok) {
+        cli::cmdout::print_line(refusal);
+        return;
+    }
+
+    const double sum = acc.sum;
+    const uint64_t n = acc.n;
+    const bool have_best = acc.have;
+    const double vmin = acc.vmin, vmax = acc.vmax;
 
     std::string out = "COUNT=" + std::to_string(n)
         + " SUM=" + format_number_classic(sum)

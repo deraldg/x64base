@@ -1,0 +1,91 @@
+* ============================================================================
+* AGGS_SELECTOR -- SUM/AVG/MIN/MAX and AGGS ALL take the shared selector
+*
+* Status: CANDIDATE / explicit-run. Owner 2026-12-20 PT: rulings R-a..R-k
+* (index-assisted selection, ruling R-k: aggregates onto the selector first)
+* and "clarity first" (one selection path). DQ-0207.
+* Safety: MUTATING (SANDBOX only; self-bootstrapping and self-erasing)
+*
+* WHY THIS SPEC EXISTS. The aggregate commands walked the table with their own
+* loop (a seek and a full decode of every row, then the FOR through
+* filter::visible): 2.0-2.8 s on 1M rows where COUNT FOR on the shared
+* selector takes 0.07 s. They now ask the selector COUNT asks and read the
+* value of each selected row while it is current. The answers must not
+* change: every number below was recorded on the build BEFORE the change.
+* The one deliberate change is A4: a FOR that cannot be evaluated now
+* refuses in COUNT FOR's words (before: "Command error: ...").
+*
+* AGFIX: 3,000 rows. N N(8,2) = MOD(RECNO(), 50) - 10 (NULL every 97th row),
+* S C(10) two letters and a digit (some blank, some with a leading space),
+* D = 2020-01-01 plus MOD(RECNO(), 30). 230 rows deleted.
+* A1 SET DELETED ON, A2 SET DELETED OFF, A3 SET FILTER, A4 refusal,
+* A5 the cursor comes back to where it was.
+* ============================================================================
+
+SET ECHO OFF
+SET TALK OFF
+STOP_ON_ERROR OFF
+SET PATH DBF dbf/sandbox
+SET PATH INDEXES indexes/sandbox
+SET PATH LMDB lmdb/sandbox
+
+FORMULA "AGS-BEGIN"
+
+ERASE TABLE AGFIX CONFIRM
+CREATE X64 AGFIX (N N(8,2), S C(10), D D)
+USE AGFIX
+APPEND MANY 3000
+SQLSEL UPDATE AGFIX SET N = MOD(RECNO(), 50) - 10, S = CHR(65 + MOD(RECNO(), 5)) + LOWER(CHR(65 + MOD(RECNO(), 3))) + STR(MOD(RECNO(), 7), 1), D = CTOD('2020-01-01') + MOD(RECNO(), 30) WHERE RECNO() > 0
+SQLSEL UPDATE AGFIX SET S = '' WHERE MOD(RECNO(), 89) = 0
+SQLSEL UPDATE AGFIX SET S = ' Ba1' WHERE MOD(RECNO(), 101) = 0
+SQLSEL UPDATE AGFIX SET N = NULL WHERE MOD(RECNO(), 97) = 0
+DELETE FOR MOD(RECNO(), 13) = 0
+SET EXACT OFF
+
+FORMULA "AGS-A1-BEGIN"
+SET DELETED ON
+SUM N
+SUM N FOR N > 0
+AVG N FOR D = DATE '2020-01-07'
+MIN N FOR S = "Aa2"
+MAX N FOR N < 5 AND S > "C"
+AGGS ALL N FOR N > 0
+SUM N DELETED
+SUM N NOT DELETED
+FORMULA "AGS-A1-END"
+
+FORMULA "AGS-A2-BEGIN"
+SET DELETED OFF
+SUM N
+SUM N FOR N > 0
+AVG N FOR D = DATE '2020-01-07'
+MIN N FOR S = "Aa2"
+MAX N FOR N < 5 AND S > "C"
+AGGS ALL N FOR N > 0
+SUM N DELETED
+SUM N NOT DELETED
+FORMULA "AGS-A2-END"
+
+FORMULA "AGS-A3-BEGIN"
+SET DELETED ON
+SET FILTER TO N > 20
+SUM N
+SUM N FOR S = "Ba1"
+AGGS ALL N + 1
+SET FILTER TO
+FORMULA "AGS-A3-END"
+
+FORMULA "AGS-A4-BEGIN"
+SUM N FOR NOSUCHFUNC(N) > 1
+FORMULA "AGS-A4-END"
+
+FORMULA "AGS-A5-BEGIN"
+GO 17
+SUM N FOR N > 0
+? RECNO()
+FORMULA "AGS-A5-END"
+
+USE
+ERASE TABLE AGFIX CONFIRM
+SET DELETED ON
+FORMULA "AGS-END"

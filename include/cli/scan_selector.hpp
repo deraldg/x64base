@@ -10,6 +10,7 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -40,6 +41,22 @@ struct SelectionSpec {
     std::string expr;
 
     bool ordered_snapshot{true};
+
+    // Index-assisted selection, one selection path (DQ-0207, 2026-12-20 PT):
+    // a caller that needs a value from every selected row (SUM/AVG/MIN/MAX)
+    // gets it HERE, while that row is the current record, instead of walking
+    // the table again with its own loop. `raw` true: only the record buffer is
+    // fresh (the selective-decode contract: read fields with the raw record
+    // view, fieldNumFromBuffer or decodeFieldFromBuffer); false: the record is
+    // fully decoded. Rows are visited in the walk's order (physical order when
+    // ordered_snapshot is false), once each, after they are selected.
+    std::function<void(xbase::DbArea& area, bool raw)> on_selected;
+
+    // With no FOR/WHERE and no SET FILTER, a whole-table walk in physical
+    // order may read the table in blocks too (rows then reach on_selected with
+    // raw = true). Off by default: only callers that read values through the
+    // raw contract opt in.
+    bool block_walk_without_expr{false};
 };
 
 struct SelectionResult {
