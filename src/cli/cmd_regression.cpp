@@ -340,7 +340,8 @@ enum class RegressionValidator {
     XcolDeltaReadV1,     // 2026-12-19 reads use the delta: changed blocks + new rows from the table (columnar C3b)
     XcolMergeV1,         // 2026-12-19 MERGECOL folds the delta into the copy (columnar C3c)
     ForNullV1,           // 2026-12-19 a FOR that comes out NULL is not taken (ruling R5)
-    ScanBoundEvalV1      // 2026-12-18 bound FOR leaves (columnar lane C0b), same rowset
+    ScanBoundEvalV1,     // 2026-12-18 bound FOR leaves (columnar lane C0b), same rowset
+    AggsSelectorV1       // 2026-12-20 SUM/AVG/MIN/MAX/AGGS ALL take the shared selector (DQ-0207)
 };
 
 struct RegressionSpec {
@@ -464,7 +465,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 207> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 208> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -2359,6 +2360,15 @@ constexpr std::array<RegressionSpec, 207> kRegressionSpecs{{
         false,
         RegressionValidator::CmdHelpRootsV1,
         true    // CMDHELP prints through the output router (cli::cmdout)
+    },
+    {
+        "AGGS_SELECTOR",
+        "aggs_selector_regression.dts",
+        "SUM, AVG, MIN, MAX AND AGGS ALL TAKE THE SHARED SELECTOR (2026-12-20 PT; owner rulings R-a..R-k for index-assisted selection, R-k: aggregates onto the selector first, and 'clarity first': one selection path; DQ-0207). The aggregate commands walked the table with their own loop: a seek and a full decode of every row, then the FOR through filter::visible, 2.0-2.8 s on 1M rows where COUNT FOR on the shared selector (cli::scan::scan_selector) takes 0.07 s. They now build the same SelectionSpec COUNT builds and read the value of each selected row while it is current (SelectionSpec::on_selected); a bare SUM with no FOR or filter also takes the block walk (block_walk_without_expr). Cloud Linux 1M rows: SUM C 1.09 -> 0.08 s, SUM C FOR 2.35 -> 0.07 s, MIN FOR date range 3.02 -> 0.12 s, AGGS ALL FOR 2.37 -> 0.09 s, same answers. A 3,625-line differential (N/F/I/Y/C/D/L, NULLs, deleted rows, SET DELETED, SET FILTER, DELETED / NOT DELETED, cursor restore) was identical except unevaluable predicates, which now refuse in COUNT FOR's words. AggsSelectorV1 grades five blocks on a 3,000-row fixture whose numbers were recorded on the build BEFORE the change: A1 SET DELETED ON and A2 OFF (every verb, FOR on N, D and S, DELETED / NOT DELETED), A3 SET FILTER, A4 the refusal (before: 'Command error: unknown function'), A5 the cursor returns to record 17. Disposable SANDBOX AGFIX erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::AggsSelectorV1,
+        true    // aggregate values print through cli::cmdout
     }
 }};
 
@@ -10324,6 +10334,43 @@ bool require_lines_in_transcript_block(const std::string& transcript,
     return true;
 }
 
+// AGGS_SELECTOR (2026-12-20 PT, DQ-0207): the aggregates take the shared
+// selector and print the numbers the old loop printed.
+bool validate_aggs_selector(const std::string& transcript)
+{
+    const char* L = "AGGS_SELECTOR";
+    static constexpr std::array<const char*, 9> a1{{
+        "Deleted visibility: HIDE (ON)",
+        "40155", "43206", "15.8913", "-10", "4",
+        "COUNT=2160 SUM=43206 AVG=20.0028 MIN=1 MAX=39",
+        "3345", "40155"}};
+    static constexpr std::array<const char*, 9> a2{{
+        "Deleted visibility: SHOW (OFF)",
+        "43500", "46800", "16", "-10", "4",
+        "COUNT=2340 SUM=46800 AVG=20 MIN=1 MAX=39",
+        "3345", "40155"}};
+    static constexpr std::array<const char*, 6> a3{{
+        "Deleted visibility: HIDE (ON)",
+        "SET FILTER: TO N > 20",
+        "31586", "295",
+        "COUNT=1053 SUM=32639 AVG=30.9962 MIN=22 MAX=40",
+        "SET FILTER: cleared."}};
+    static constexpr std::array<const char*, 1> a4{{
+        "SUM FOR error: unknown function 'NOSUCHFUNC' (2770 row(s) could not be evaluated) - refusing."}};
+    static constexpr std::array<const char*, 2> a5{{"43206", "17"}};
+    if (!require_exact_transcript_block(transcript, L, "AGS-A1", a1) ||
+        !require_exact_transcript_block(transcript, L, "AGS-A2", a2) ||
+        !require_exact_transcript_block(transcript, L, "AGS-A3", a3) ||
+        !require_exact_transcript_block(transcript, L, "AGS-A4", a4) ||
+        !require_exact_transcript_block(transcript, L, "AGS-A5", a5)) {
+        return false;
+    }
+    std::cout << "AGGS_SELECTOR: PASS -- SUM, AVG, MIN, MAX and AGGS ALL give the numbers the\n"
+                 "  old loop gave under SET DELETED ON/OFF, DELETED/NOT DELETED and SET FILTER;\n"
+                 "  an unevaluable FOR refuses; the cursor comes back.\n";
+    return true;
+}
+
 bool validate_cmdhelp_roots(const std::string& transcript)
 {
     static constexpr std::array<const char*, 2> kMarkers = {{
@@ -13781,6 +13828,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_odbc_client(transcript);
         case RegressionValidator::CmdHelpRootsV1:
             return validate_cmdhelp_roots(transcript);
+        case RegressionValidator::AggsSelectorV1:
+            return validate_aggs_selector(transcript);
         case RegressionValidator::DotscriptOutV1:
             return validate_dotscript_out(transcript);
         case RegressionValidator::TuptalkV1:

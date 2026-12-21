@@ -315,8 +315,13 @@ SelectionResult collect_selected_recnos(xbase::DbArea& area,
     // walk, so one build can measure both.
     const bool physical_order =
         !use_ordered_snapshot || !orderstate::hasOrder(area);
+    // DQ-0207: with no predicate at all, the same block walk serves a caller
+    // that opted in (no SET FILTER: visibility is then only the delete flag,
+    // which the record buffer carries).
+    const bool bare_block_ok = spec.block_walk_without_expr && !compiled &&
+                               !filter::has_active_filter(&area);
     const bool block_walk =
-        use_raw && physical_order && spec.scan_mode == ScanMode::All;
+        (use_raw || bare_block_ok) && physical_order && spec.scan_mode == ScanMode::All;
 
     if (block_walk) {
         cli::bulk::RowSource rows(area);
@@ -355,7 +360,10 @@ SelectionResult collect_selected_recnos(xbase::DbArea& area,
             const std::uint64_t to = at_block_start(want);
             if (to != want) rows.skip_to(to);
             if (!rows.next()) break;
-            if (row_selected()) res.recnos.push_back(rows.recno());
+            if (row_selected()) {
+                res.recnos.push_back(rows.recno());
+                if (spec.on_selected) spec.on_selected(area, true);
+            }
             want = rows.recno() + 1;
         }
         if (cli::xcol::report_line(zones)) {
@@ -391,7 +399,10 @@ SelectionResult collect_selected_recnos(xbase::DbArea& area,
         } else {
             if (!area.gotoRec64(rn)) continue;
         }
-        if (row_selected()) res.recnos.push_back(rn);
+        if (row_selected()) {
+            res.recnos.push_back(rn);
+            if (spec.on_selected) spec.on_selected(area, use_raw);
+        }
     }
 
     // The raw fast path leaves the area's decoded-field cache (_fd) stale at the
