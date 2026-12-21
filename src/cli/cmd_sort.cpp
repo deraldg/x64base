@@ -41,7 +41,12 @@
 //   default, owner ruling 2026-12-15 PT) is refused before anything is written.
 //   SORT requires an open table except for SORT USAGE.
 //   SORT creates a DBF output file and refuses existing output unless OVERWRITE is supplied.
-//   ALL includes deleted records; DELETED selects only deleted records.
+//   SET FILTER applies, and SET DELETED decides whether deleted records are
+//     sorted (they keep their delete mark), as for COUNT, LIST and COPY
+//     (DQ-0223, 2026-12-21). ALL is the whole table, as in COUNT ALL.
+//   DELETED selects only deleted records, whatever SET DELETED says.
+//   DOTTALK_SORT_SHARED_ROWS=0 restores the old rule (SET FILTER ignored,
+//     deleted records left out unless ALL or DELETED).
 //   ON accepts one or more key expressions.
 //   ASC and DESC can be attached to key expressions.
 //   FOR and WHILE filter selected records.
@@ -89,6 +94,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cstdint>
+#include <cstdlib>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
@@ -114,6 +120,7 @@
 #include "xbase/rewrite_specs.hpp"
 #include "cli/expr/value_eval.hpp"
 #include "cli/scan_selector.hpp"   // DQ-0208: the shared row test
+#include "filters/filter_registry.hpp"   // DQ-0223: SET FILTER + SET DELETED
 #include "cli/expr/glue_xbase.hpp"
 #include "cli/expr/ast.hpp"
 
@@ -812,9 +819,21 @@ void cmd_SORT(xbase::DbArea& A, std::istringstream& in) {
 
     // FOR / WHILE: the shared row test (DQ-0208, 2026-12-21 PT, one selection
     // path). Compiled once, evaluated per record with the predicate COUNT uses
-    // (the R5 NULL rule included). SORT keeps its own visibility rules (owner
-    // card 2026-12-21: pure move): it ignores SET FILTER, and without ALL or
-    // DELETED it leaves deleted rows out whatever SET DELETED says.
+    // (the R5 NULL rule included).
+    //
+    // Row visibility (DQ-0223, owner card 2026-12-21 11:53 AM PT "Adopt the
+    // shared rules"): SORT now uses the gate COUNT, LIST and COPY use
+    // (filter::visible): SET FILTER applies, and without ALL or DELETED the
+    // session's SET DELETED decides whether deleted rows are sorted (they keep
+    // their delete mark in the output). ALL is a scope, as in COUNT ALL, so
+    // SET DELETED still decides; DELETED (deleted rows only) is the explicit
+    // clause that beats it. Before this, SORT ignored SET FILTER, always left
+    // deleted rows out, and ALL meant "include deleted rows".
+    // DOTTALK_SORT_SHARED_ROWS=0 keeps the old rule.
+    const bool shared_rows = [] {
+        const char* v = std::getenv("DOTTALK_SORT_SHARED_ROWS");
+        return !(v && std::string(v) == "0");
+    }();
     bool have_for = !trim(clauses.for_expr).empty();
     bool have_while = !trim(clauses.while_expr).empty();
 
@@ -890,8 +909,18 @@ void cmd_SORT(xbase::DbArea& A, std::istringstream& in) {
         ++scanned;
 
         const bool del = A.isDeleted();
-        if (!include_deleted && del) continue;
-        if (only_deleted && !del) continue;
+        if (shared_rows) {
+            // ALL is a scope here, as in COUNT ALL and FoxPro: SET DELETED
+            // still decides. Only DELETED (deleted rows only) is an explicit
+            // clause that beats it.
+            const auto policy = only_deleted ? filter::DeletedPolicy::CallerHandles
+                                             : filter::DeletedPolicy::SessionDefault;
+            if (!filter::visible(&A, nullptr, policy)) continue;
+            if (only_deleted && !del) continue;
+        } else {
+            if (!include_deleted && del) continue;
+            if (only_deleted && !del) continue;
+        }
 
         bool ok = true;
 

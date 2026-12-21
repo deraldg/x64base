@@ -104,6 +104,9 @@ have cancelled anything". The rulings R-a..R-k stand; the ORDER changes, and not
 4. HELD until Derald has reviewed 1-3 (not cancelled): S2 bitmap sets + planner on
    BoundPredicate, S3 OR/NOT with the exactness rule, S5 SET OPTIMIZE/NOOPTIMIZE switches,
    S6 deleted-row stamp and exact COUNT, a statistics-based planner, the vectorized evaluator.
+   Beside the statistics-based planner (Derald, 2026-12-21 11:56 AM PT): the "rangefinder" idea,
+   tied to the word SCOPE, of a smart indexer that picks which kind of index answers each request
+   (CDX, LMDB, INX, CNX, or column-copy zones). Recorded for step 4 planning, not a task yet.
 
 ## V2.4 First batch (see R-k for the order)
 

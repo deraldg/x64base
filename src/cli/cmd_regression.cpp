@@ -349,7 +349,8 @@ enum class RegressionValidator {
     SqlselDateRangeSeekV1, // 2026-12-21 both bounds of a date range in one tag walk (DQ-0210)
     ForFieldCallV1,       // 2026-12-21 a FOR calling a function on a field compiles once (DQ-0211)
     ForBangNotV1,         // 2026-12-21 `!` is NOT in FOR and WHERE (DQ-0224, DQ-0211 item 3)
-    OptimizeReportV1      // 2026-12-21 SET OPTIMIZE REPORT says how rows were chosen (DQ-0212)
+    OptimizeReportV1,     // 2026-12-21 SET OPTIMIZE REPORT says how rows were chosen (DQ-0212)
+    SortRowRulesV1        // 2026-12-21 SORT honors SET FILTER and SET DELETED (DQ-0223)
 };
 
 struct RegressionSpec {
@@ -473,7 +474,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 216> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 217> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -2449,6 +2450,15 @@ constexpr std::array<RegressionSpec, 216> kRegressionSpecs{{
         false,
         RegressionValidator::OptimizeReportV1,
         true    // the report lines print through cli::cmdout / SQLSEL diagnostics
+    },
+    {
+        "SORT_ROW_RULES",
+        "sort_row_rules_regression.dts",
+        "SORT HONORS SET FILTER AND SET DELETED LIKE COUNT, LIST, COPY AND FOXPRO (2026-12-21 PT, DQ-0223; owner card 'Adopt the shared rules', index-assisted selection lane). SORT ignored SET FILTER and, without ALL or DELETED, always left deleted rows out, so with SET DELETED OFF and a filter it wrote rows the other commands did not see (measured: 10 rows, 1 deleted, SET FILTER TO N > 5, SET DELETED OFF: SORT wrote 9, COUNT saw 5). It now uses the shared visibility gate (filter::visible): SET FILTER applies, SET DELETED decides whether deleted rows are sorted (they keep their mark), WHILE starts at the first visible row, and ALL is a scope as in COUNT ALL; DELETED still selects deleted rows only. DOTTALK_SORT_SHARED_ROWS=0 keeps the old rule. SortRowRulesV1 grades SRR-1 (SET DELETED ON: 15 = COUNT), SRR-2 (SET DELETED OFF: 20 with 5 marked deleted; the old build wrote 15), SRR-3 (SET FILTER TO N > 10: 10 under OFF, 8 under ON; the old build wrote 8 and 8), SRR-4 (WHILE: 0 and 5) and SRR-5 (ALL under SET DELETED ON: 15, the old build 20; DELETED: 5). Disposable SANDBOX SRRFIX/SRROUT erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::SortRowRulesV1,
+        true    // SORT and COUNT print through cli::cmdout
     }
 }};
 
@@ -10697,6 +10707,47 @@ bool validate_for_bang_not(const std::string& transcript)
     return true;
 }
 
+// SORT_ROW_RULES (2026-12-21 PT, DQ-0223): SORT honors SET FILTER and SET
+// DELETED like COUNT. Each wanted text must appear, in order, within a line.
+bool validate_sort_row_rules(const std::string& transcript)
+{
+    const char* L = "SORT_ROW_RULES";
+    auto has = [&](const char* id, const std::vector<std::string>& want) -> bool {
+        std::vector<std::string> raw;
+        std::string error;
+        if (!transcript_block(transcript, std::string(id) + "-BEGIN", std::string(id) + "-END", raw, error)) {
+            std::cout << L << ": FAIL -- " << error << "\n";
+            return false;
+        }
+        std::vector<std::string> b;
+        for (const auto& l : raw) {
+            const std::string t = frt_strip_prompt(l);
+            if (!t.empty()) b.push_back(t);
+        }
+        std::size_t k = 0;
+        for (const auto& l : b) {
+            if (k < want.size() && l.find(want[k]) != std::string::npos) ++k;
+        }
+        if (k == want.size()) return true;
+        std::cout << L << ": FAIL -- " << id << " expected a line holding '" << want[k] << "'\n";
+        for (const auto& l : b) std::cout << "  got: " << l << "\n";
+        return false;
+    };
+    const auto sorted = [](int n) {
+        return "selected " + std::to_string(n) + ", wrote " + std::to_string(n) + " ->";
+    };
+    auto count_line = [](int n) { return std::to_string(n); };
+    if (!has("SRR-1", {sorted(15), count_line(15)})) return false;
+    if (!has("SRR-2", {sorted(20), count_line(20), "Record count 20", count_line(5)})) return false;
+    if (!has("SRR-3", {sorted(10), count_line(10), sorted(8), count_line(8)})) return false;
+    if (!has("SRR-4", {sorted(0), sorted(5)})) return false;
+    if (!has("SRR-5", {sorted(15), count_line(15), sorted(5)})) return false;
+    std::cout << "SORT_ROW_RULES: PASS -- SORT sees the rows COUNT sees: SET FILTER applies,\n"
+                 "  SET DELETED decides deleted rows (kept with their mark), WHILE starts at\n"
+                 "  the first visible row, ALL is a scope and DELETED still selects them.\n";
+    return true;
+}
+
 // OPTIMIZE_REPORT (2026-12-21 PT, DQ-0212): SET OPTIMIZE REPORT ON prints one
 // plain-words OPTIMIZE: line per command and never changes an answer.
 bool validate_optimize_report(const std::string& transcript)
@@ -14336,6 +14387,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_for_bang_not(transcript);
         case RegressionValidator::OptimizeReportV1:
             return validate_optimize_report(transcript);
+        case RegressionValidator::SortRowRulesV1:
+            return validate_sort_row_rules(transcript);
         case RegressionValidator::DotscriptOutV1:
             return validate_dotscript_out(transcript);
         case RegressionValidator::TuptalkV1:
