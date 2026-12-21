@@ -30,6 +30,9 @@ $verdicts = [ordered]@{}
 
 function Add-KitGrades([string]$mode) {
     # One verdict row per line the grader prints; "not run" is a state, not a failure.
+    # The grader answers with its exit code (1 a FAIL, 3 not run). The git helper that CheckWait.ps1
+    # loads turns a nonzero exit into a stop, so switch that off here.
+    $PSNativeCommandUseErrorActionPreference = $false
     $out = @(& $py12 $kit grade --mode $mode *>&1 | ForEach-Object { "$_" })
     $code = $LASTEXITCODE
     $out | Out-File -Append -FilePath $runLog
@@ -58,6 +61,8 @@ try {
         foreach ($d in 'Snowflake ODBC', 'SQLite3 ODBC Driver') {
             $drv = Get-OdbcDriver -Name $d -Platform 64-bit -ErrorAction SilentlyContinue
             $dll = if ($drv) { $drv.Attribute['Driver'] } else { '' }
+            # A 32-bit PowerShell sees SysWOW64 under the name system32; the 64-bit folder is Sysnative.
+            if ([Environment]::Is64BitOperatingSystem -and -not [Environment]::Is64BitProcess) { $dll = $dll -ireplace '\\system32\\', '\Sysnative\' }
             $verdicts["Driver $d"] = if ($dll -and (Test-Path -LiteralPath $dll)) { "PASS ($((Get-Item -LiteralPath $dll).VersionInfo.FileVersion))" } else { 'FAIL (not installed, 64-bit)' }
         }
 
