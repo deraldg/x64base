@@ -46,8 +46,8 @@ it is always right: question N27 shows one way to be more exact than Microsoft's
 |---|---|---|---|
 | SQL Server 2022 (the key) | 27 | 0 | Windows |
 | x64base beta 1.e | 23 | 4 | Windows and Linux |
-| PostgreSQL 16.15 | 23 | 4 | Linux |
-| DuckDB 2.0.1 | 22 | 5 | Linux |
+| PostgreSQL 18.7 and 16.15 | 23 | 4 | Windows (18.7) and Linux (16.15) |
+| DuckDB 2.0.1 | 22 | 5 | Windows and Linux |
 | SQLite 3.49.1 and 3.53.1 | 21 | 6 | Windows and Linux |
 
 What differs:
