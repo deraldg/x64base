@@ -19,9 +19,9 @@ them compares COUNTED FACTS and nothing counted moved.
 This page is not syntax. `HELP`, `CMDHELP` and `SQLSEL USAGE` own syntax. This
 page exists so a reader arriving cold does not believe the catalog.
 
-**If you read only one thing:** the catalog says SQLSEL does bare column names
-only, with no joins and no GROUP BY, and that its legacy predicate form is still
-accepted. All three clauses are false. Read Part 1, then Part 2.
+**If you read only one thing:** until 2026-12-21 the catalog said SQLSEL does
+bare column names only, with no joins and no GROUP BY, and that its legacy
+predicate form is still accepted. All three clauses were false. Read Part 1, then Part 2.
 
 ---
 
@@ -66,11 +66,13 @@ The file says so itself, in its own usage contract:
 >     The legacy predicate form was RETIRED 2026-09-09 (AIF-074, owner ruling).
 >       COUNT carries that job -- COUNT FOR <expr>, COUNT LIST, COUNT VERBOSE.
 
-Three other authorities carried the dead claim. Two are now corrected; one is
-not.
+Three other authorities carried the dead claim. All three are now corrected
+(the third on 2026-12-21).
 
-1. **The DOTREF catalog summary -- STILL WRONG.** It is what `CMDHELP` prints
-   and what any reader browsing commands sees first:
+1. **The DOTREF catalog summary -- CORRECTED 2026-12-21** (DQ-0215, after a
+   local-model test was misled by it; `include/dotref.hpp` now lists joins,
+   GROUP BY/HAVING, subqueries, set operations and the writes). It is what `HELP` and `CMDHELP` print
+   and what any reader browsing commands sees first. It read:
 
    > Bare column names only in v1 (no expression projection, joins, or GROUP
    > BY). The legacy predicate-scan form SQLSEL [COUNT] [FOR <expr>] is still
@@ -78,7 +80,9 @@ not.
 
    Both halves false. The first describes a v1 that has not existed since the
    join and aggregate work landed; the second describes a form that was
-   deleted. It lives behind `src/cli/cmdhelp.cpp`.
+   deleted. It lives in `include/dotref.hpp` (printed through
+   `src/cli/cmdhelp.cpp`). The help store DBFs under `dottalkpp/data/help`
+   still hold the old copy until their next rebuild.
 
 2. **`SQLSEL_SELECT_V1`'s registry blurb -- CORRECTED at `7c4044afb`.** It
    ended *"Legacy predicate form preserved."* for three days after the

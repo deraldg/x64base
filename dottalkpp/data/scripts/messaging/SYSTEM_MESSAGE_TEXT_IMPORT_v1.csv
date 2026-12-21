@@ -909,15 +909,18 @@ Notes:
   REPLACE USAGE
   REPLACE <field_index> WITH <value>
   REPLACE <field_name>  WITH <value>
+  REPLACE [ALL|REST|NEXT <n>|RECORD <n>] <field> WITH <value> [FOR <cond>] [WHILE <cond>]
 Examples:
   REPLACE LNAME WITH ""Smith""
   REPLACE 3 WITH TODAY
+  REPLACE ALL GPA WITH 4 FOR MAJOR = ""MATH""
 Notes:
-  - REPLACE requires an open table and a current record.
+  - Without a scope, FOR or WHILE, REPLACE writes the current record.
+  - FOR alone means ALL; WHILE means REST. Every row is checked before any is written.
   - RHS values are evaluated before validation/storage.
   - X64 memo text is converted to stored memo object-id text.
   - TABLE ON buffers field changes and marks fields stale/dirty.
-  - TABLE OFF writes immediately through DbArea storage.",aefd0f3ec4f51f9005f93e322ace6515ad4b18dfb3d39b9a6638cbb8696b1c05,ACTIVE,src/help/helpdata_messages.cpp
+  - TABLE OFF writes immediately through DbArea storage.",4f085333ec285d084190b9cc5fe0397a33fcdca2107ed98147e39cdba86c6647,ACTIVE,src/help/helpdata_messages.cpp
 390,REPLACE_NO_FILE_OPEN_TEXT,ReplaceNoFileOpenText,en-US,0000000390|en-US,REPLACE_NO_FILE_OPEN_TEXT|en-US,no file open.,1695eeadfe0f2382a70e4d8f2799187e29845c4707c90328d8f61d373aaf37fb,ACTIVE,src/help/helpdata_messages.cpp
 391,REPLACE_FIELD_NOT_FOUND_TEXT,ReplaceFieldNotFoundText,en-US,0000000391|en-US,REPLACE_FIELD_NOT_FOUND_TEXT|en-US,field not found.,9391f416bd7cbb56578638e6996d5825092ddec606bde236d7553db5b42a10ae,ACTIVE,src/help/helpdata_messages.cpp
 392,REPLACE_NO_CURRENT_RECORD_TEXT,ReplaceNoCurrentRecordText,en-US,0000000392|en-US,REPLACE_NO_CURRENT_RECORD_TEXT|en-US,no current record.,48cd000ef04197f297f7b3d35fec0717efad57734c5149135e2ca6d49fecb991,ACTIVE,src/help/helpdata_messages.cpp

@@ -1,0 +1,195 @@
+* ============================================================================
+* REPLACE_SCOPE -- scoped REPLACE: ALL / REST / NEXT n / RECORD n, FOR, WHILE
+*
+* Status: CANDIDATE / explicit-run. DQ-0216, owner card 2026-12-21 ("Add
+* scoped REPLACE"), from the local-model test: the models wrote the dBase form
+* REPLACE ALL GPA WITH 4 FOR MAJOR = "MATH" and it was refused.
+* Safety: MUTATING (SANDBOX only; self-bootstrapping and self-erasing)
+*
+* WHAT IS GRADED. Each RS_ marker is a field comparison that must read .T.,
+* in order; each RS-Wn block is the exact transcript between its fences.
+*   S1 leading scope + FOR (the model-test form), cursor left where it was
+*   S2 FOR alone means ALL; the value is evaluated on EACH row (GPA - 1)
+*   S3 trailing ALL; NEXT 2 from record 2; RECORD 4
+*   S4 WHILE stops at the first false row (REST from record 1)
+*   S5 FOR + WHILE together
+*   S6 SET FILTER and SET DELETED ON are honoured
+*   S7 a CDX tag on the field follows the write (SEEK finds the new value)
+*   S8 TABLE ON buffers every row; ROLLBACK undoes them all
+* Refusals, each followed by a reading that proves nothing was written:
+*   W1 a value that does not fit ONE row (record 3) writes no row at all
+*   W2 a FOR that cannot be evaluated
+*   W3 a WHILE that cannot be evaluated
+*   W4 a memo field in the scoped form
+*   W5 two scopes; W6 NEXT 0
+* W1 is the discriminator for the two-phase rule: a one-pass loop would have
+* written records 1 and 2 before it reached record 3.
+* ============================================================================
+
+SET ECHO OFF
+STOP_ON_ERROR OFF
+SET TALK OFF
+SET PATH DBF dbf/sandbox
+SET PATH INDEXES indexes/sandbox
+SET PATH LMDB lmdb/sandbox
+
+FORMULA "RS-BEGIN"
+CLOSE ALL
+ERASE RSCFIX CONFIRM
+
+CREATE X64 RSCFIX (ID N(4,0), MAJOR C(6), GPA N(4,2), SMALL N(3,0), NOTE M)
+APPEND
+REPLACE ID WITH 1
+REPLACE MAJOR WITH "MATH"
+REPLACE GPA WITH 3.1
+REPLACE SMALL WITH 5
+APPEND
+REPLACE ID WITH 2
+REPLACE MAJOR WITH "CSCI"
+REPLACE GPA WITH 2.5
+REPLACE SMALL WITH 9
+APPEND
+REPLACE ID WITH 3
+REPLACE MAJOR WITH "MATH"
+REPLACE GPA WITH 2.0
+REPLACE SMALL WITH 50
+APPEND
+REPLACE ID WITH 4
+REPLACE MAJOR WITH "HIST"
+REPLACE GPA WITH 3.9
+REPLACE SMALL WITH 7
+CLOSE ALL
+USE RSCFIX
+
+* S1: the model-test form, scope first. The cursor stays on record 2.
+GO 2
+FORMULA "RS-S1-BEGIN"
+REPLACE ALL GPA WITH 4 FOR MAJOR = "MATH"
+FORMULA "RS-S1-END"
+? "RS_M01_cursor_kept:" + (ID = 2)
+GO 1
+? "RS_M02_math_row1:" + (GPA = 4)
+GO 2
+? "RS_M03_csci_untouched:" + (GPA = 2.5)
+GO 3
+? "RS_M04_math_row3:" + (GPA = 4)
+
+* S2: FOR alone is ALL, and the value is evaluated per row.
+FORMULA "RS-S2-BEGIN"
+REPLACE GPA WITH GPA - 1 FOR MAJOR = "MATH"
+FORMULA "RS-S2-END"
+GO 1
+? "RS_M05_per_row_value:" + (GPA = 3)
+
+* W1: SMALL * 100 fits rows 1, 2 and 4 but not row 3 (5000 does not fit N(3,0)).
+GO 1
+FORMULA "RS-W1-BEGIN"
+REPLACE SMALL WITH SMALL * 100 ALL
+FORMULA "RS-W1-END"
+? "RS_M06_w1_row1_unchanged:" + (SMALL = 5)
+GO 2
+? "RS_M07_w1_row2_unchanged:" + (SMALL = 9)
+
+* S3: trailing ALL, NEXT 2 from record 2, RECORD 4.
+FORMULA "RS-S3-BEGIN"
+REPLACE SMALL WITH SMALL + 1 ALL
+GO 2
+REPLACE MAJOR WITH "XX" NEXT 2
+REPLACE MAJOR WITH "YY" RECORD 4
+FORMULA "RS-S3-END"
+FORMULA "RS-W5-BEGIN"
+REPLACE MAJOR WITH "ZZ" ALL REST
+FORMULA "RS-W5-END"
+FORMULA "RS-W6-BEGIN"
+REPLACE MAJOR WITH "ZZ" NEXT 0
+FORMULA "RS-W6-END"
+GO 1
+? "RS_M08_all_row1:" + (SMALL = 6 .AND. TRIM(MAJOR) = "MATH")
+GO 2
+? "RS_M09_next_row2:" + (SMALL = 10 .AND. TRIM(MAJOR) = "XX")
+GO 3
+? "RS_M10_next_row3:" + (SMALL = 51 .AND. TRIM(MAJOR) = "XX")
+GO 4
+? "RS_M11_record4:" + (TRIM(MAJOR) = "YY")
+
+* S4: WHILE from record 1 stops at record 3 (ID < 3 is false there).
+GO 1
+FORMULA "RS-S4-BEGIN"
+REPLACE SMALL WITH 0 WHILE ID < 3
+FORMULA "RS-S4-END"
+GO 2
+? "RS_M12_while_row2:" + (SMALL = 0)
+GO 3
+? "RS_M13_while_stopped:" + (SMALL = 51)
+
+* S5: FOR + WHILE: rows 1-3 are in the WHILE run, only the XX rows match.
+GO 1
+FORMULA "RS-S5-BEGIN"
+REPLACE GPA WITH 1.5 WHILE ID <= 3 FOR TRIM(MAJOR) = "XX"
+FORMULA "RS-S5-END"
+GO 1
+? "RS_M14_for_skipped_row1:" + (GPA = 3)
+GO 3
+? "RS_M15_for_while_row3:" + (GPA = 1.5)
+
+* W2, W3: conditions that cannot be evaluated refuse, and write nothing.
+FORMULA "RS-W2-BEGIN"
+REPLACE GPA WITH 0 FOR NOSUCHFN(ID) > 0
+FORMULA "RS-W2-END"
+GO 1
+FORMULA "RS-W3-BEGIN"
+REPLACE GPA WITH 0 WHILE NOSUCHFN(ID) > 0
+FORMULA "RS-W3-END"
+? "RS_M16_w2_w3_wrote_nothing:" + (GPA = 3)
+
+* W4: memo fields are refused in the scoped form.
+FORMULA "RS-W4-BEGIN"
+REPLACE NOTE WITH "hello" ALL
+FORMULA "RS-W4-END"
+
+* S6: SET FILTER and SET DELETED ON.
+GO 4
+DELETE
+SET DELETED ON
+SET FILTER TO ID > 1
+FORMULA "RS-S6-BEGIN"
+REPLACE SMALL WITH 99 ALL
+FORMULA "RS-S6-END"
+SET FILTER TO
+SET DELETED OFF
+GO 1
+? "RS_M17_filter_skipped_row1:" + (SMALL = 0)
+GO 4
+? "RS_M18_deleted_row4_skipped:" + (SMALL = 8)
+RECALL
+SET DELETED ON
+
+* S7: a CDX tag on GPA follows the scoped write.
+CLOSE ALL
+USE RSCFIX
+CDX CREATE
+CDX ADDTAG GPA
+BUILDLMDB YES
+USE RSCFIX
+SET ORDER TAG GPA
+FORMULA "RS-S7-BEGIN"
+REPLACE GPA WITH 2.25 FOR ID = 4
+FORMULA "RS-S7-END"
+SET NEAR OFF
+SEEK 2.25
+? "RS_M19_index_follows:" + (ID = 4)
+SET ORDER TO 0
+
+* S8: TABLE ON stages every row; ROLLBACK undoes them all.
+TABLE ON
+FORMULA "RS-S8-BEGIN"
+REPLACE ALL SMALL WITH 77
+FORMULA "RS-S8-END"
+ROLLBACK
+TABLE OFF
+GO 2
+? "RS_M20_rollback_undid:" + (SMALL = 99)
+
+CLOSE ALL
+ERASE RSCFIX CONFIRM
+FORMULA "RS-END"

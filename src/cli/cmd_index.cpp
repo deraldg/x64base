@@ -69,6 +69,10 @@
 //     the order to that tag; TAG must equal the field name and 1INX/2INX are
 //     refused.
 //   INDEX writes an index file through the INDEXES path resolver and does not mutate table records.
+//   A bare TAG name lands in the INDEXES path slot, NOT beside the table: a SETPATH
+//     DBF alone leaves INDEXES where it was, so set SETPATH INDEXES too when the
+//     table lives in its own folder (2026-12-21, model-test finding 4: by design,
+//     SET INDEX, SET ORDER and the LMDB env all look in the same slot).
 //
 // risk:
 //   reads_table_records: yes

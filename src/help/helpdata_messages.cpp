@@ -3293,7 +3293,7 @@ const std::vector<MessageDef>& all_messages()
             "COMMAND:REPLACE",
             "USAGE",
             "INFO",
-            "Usage:\n  REPLACE USAGE\n  REPLACE <field_index> WITH <value>\n  REPLACE <field_name>  WITH <value>\nExamples:\n  REPLACE LNAME WITH \"Smith\"\n  REPLACE 3 WITH TODAY\nNotes:\n  - REPLACE requires an open table and a current record.\n  - RHS values are evaluated before validation/storage.\n  - X64 memo text is converted to stored memo object-id text.\n  - TABLE ON buffers field changes and marks fields stale/dirty.\n  - TABLE OFF writes immediately through DbArea storage."
+            "Usage:\n  REPLACE USAGE\n  REPLACE <field_index> WITH <value>\n  REPLACE <field_name>  WITH <value>\n  REPLACE [ALL|REST|NEXT <n>|RECORD <n>] <field> WITH <value> [FOR <cond>] [WHILE <cond>]\nExamples:\n  REPLACE LNAME WITH \"Smith\"\n  REPLACE 3 WITH TODAY\n  REPLACE ALL GPA WITH 4 FOR MAJOR = \"MATH\"\nNotes:\n  - Without a scope, FOR or WHILE, REPLACE writes the current record.\n  - FOR alone means ALL; WHILE means REST. Every row is checked before any is written.\n  - RHS values are evaluated before validation/storage.\n  - X64 memo text is converted to stored memo object-id text.\n  - TABLE ON buffers field changes and marks fields stale/dirty.\n  - TABLE OFF writes immediately through DbArea storage."
         },
         {
             MessageId::ReplaceNoFileOpenText,
@@ -10378,7 +10378,7 @@ const std::vector<MessageTextDef>& all_message_texts()
         { MessageId::CalcWriteBufferedFieldValueText, "en-US", "buffered {field} = {value} at rec {recno}." },
         { MessageId::CalcWriteBufferedFieldText, "en-US", "buffered {field}." },
         { MessageId::CalcWriteWroteFieldValueText, "en-US", "wrote {field} = {value}" },
-        { MessageId::ReplaceUsageText,      "en-US", "Usage:\n  REPLACE USAGE\n  REPLACE <field_index> WITH <value>\n  REPLACE <field_name>  WITH <value>\nExamples:\n  REPLACE LNAME WITH \"Smith\"\n  REPLACE 3 WITH TODAY\nNotes:\n  - REPLACE requires an open table and a current record.\n  - RHS values are evaluated before validation/storage.\n  - X64 memo text is converted to stored memo object-id text.\n  - TABLE ON buffers field changes and marks fields stale/dirty.\n  - TABLE OFF writes immediately through DbArea storage." },
+        { MessageId::ReplaceUsageText,      "en-US", "Usage:\n  REPLACE USAGE\n  REPLACE <field_index> WITH <value>\n  REPLACE <field_name>  WITH <value>\n  REPLACE [ALL|REST|NEXT <n>|RECORD <n>] <field> WITH <value> [FOR <cond>] [WHILE <cond>]\nExamples:\n  REPLACE LNAME WITH \"Smith\"\n  REPLACE 3 WITH TODAY\n  REPLACE ALL GPA WITH 4 FOR MAJOR = \"MATH\"\nNotes:\n  - Without a scope, FOR or WHILE, REPLACE writes the current record.\n  - FOR alone means ALL; WHILE means REST. Every row is checked before any is written.\n  - RHS values are evaluated before validation/storage.\n  - X64 memo text is converted to stored memo object-id text.\n  - TABLE ON buffers field changes and marks fields stale/dirty.\n  - TABLE OFF writes immediately through DbArea storage." },
         { MessageId::ReplaceNoFileOpenText, "en-US", "no file open." },
         { MessageId::ReplaceFieldNotFoundText, "en-US", "field not found." },
         { MessageId::ReplaceNoCurrentRecordText, "en-US", "no current record." },

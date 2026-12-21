@@ -43,17 +43,27 @@
 //   REPLACE <field_name> WITH <value>
 //   REPLACE <field_index|field_name> WITH NULL
 //   REPLACE <field_index|field_name> WITH .NULL.
+//   REPLACE [ALL|REST|NEXT <n>|RECORD <n>] <field> WITH <value> [FOR <cond>] [WHILE <cond>]
 //
 // examples:
 //   REPLACE LNAME WITH "Smith"
 //   REPLACE 3 WITH TODAY
 //   REPLACE NOTES WITH "updated memo text"
 //   REPLACE VNAME WITH NULL
+//   REPLACE ALL GPA WITH 4 FOR MAJOR = "MATH"
+//   REPLACE SMALL WITH SMALL + 1 WHILE ID < 3
 //
 // notes:
-//   REPLACE has no FOR or WHILE clause (2026-12-15 PT): an unquoted FOR or WHILE
-//   outside parentheses is refused and nothing is written (it used to be read as
-//   part of the WITH value). Spec WRITE_FOR_REFUSE.
+//   Scoped REPLACE (DQ-0216, owner card 2026-12-21): a scope (ALL, REST, NEXT n,
+//   RECORD n), FOR and WHILE may follow the value, and the scope may also come
+//   before the field, as in dBase. FOR alone means ALL; WHILE means REST and stops
+//   at the first row where it is false. SET FILTER and SET DELETED apply.
+//   Every row is checked first (the WITH value is evaluated on each row and must
+//   fit; FOR and WHILE must evaluate); any refusal writes nothing. Memo and BLOB
+//   fields are refused in the scoped form. It prints "REPLACE: <n> replaced" and
+//   leaves the cursor where it was. Spec REPLACE_SCOPE.
+//   Before 2026-12-21 an unquoted FOR or WHILE was refused (2026-12-15 PT; it
+//   used to be read as part of the WITH value). Spec WRITE_FOR_REFUSE.
 //   REPLACE requires an open table and a current record.
 //   REPLACE resolves fields by standard field index/name rules.
 //   RHS values pass through the expression/RHS evaluator and legacy string/date function handling.
@@ -139,6 +149,7 @@
 #include "memo/memostore.hpp"
 
 #include "workarea_util.hpp"
+#include "cli/scan_selector.hpp"
 using cli::Settings;
 
 static std::string to_upper_copy(std::string s) {
@@ -453,34 +464,399 @@ static void print_replace_usage()
 } // namespace
 
 
-// The first FOR or WHILE word in `text` that stands outside quotes and
-// parentheses, upper-cased, or "" when there is none. Quoted text and function
-// arguments are skipped, so `WITH "FOR SALE"` and `WITH LEFT(X, 3)` are values.
-static std::string unquoted_scope_keyword(const std::string& text) {
+// The RHS of REPLACE, evaluated against the CURRENT record: the expression
+// evaluator first, then the legacy string/date forms, else the raw text.
+// One definition for the single-record and the scoped form (2026-12-21).
+static std::string evaluate_replace_value(xbase::DbArea& A, const std::string& value_raw)
+{
+    std::string user_value = value_raw;
+    std::string err;
+    const dottalk::expr::EvalValue ev =
+        dottalk::expr::eval_rhs(&A, value_raw, &err);
+
+    if (ev.kind != dottalk::expr::EvalValue::K_None) {
+        switch (ev.kind) {
+            case dottalk::expr::EvalValue::K_String:
+                user_value = ev.text;
+                break;
+
+            case dottalk::expr::EvalValue::K_Number: {
+                // Canonical engine form, locale-independent.  The process/global
+                // locale can group thousands (e.g. "50,000,000"), which then fails
+                // I-field int32 parsing and D-field YYYYMMDD parsing.  std::to_string
+                // is fixed to the "C" locale for integral values; the classic locale
+                // is imbued explicitly for the fractional path.
+                const double n = ev.number;
+                if (n >= -9.2e18 && n <= 9.2e18 &&
+                    static_cast<double>(static_cast<long long>(n)) == n) {
+                    user_value = std::to_string(static_cast<long long>(n));
+                } else {
+                    // Fractional: shortest round-trip fixed notation (exact, no
+                    // scientific, locale-independent).  The default ostream
+                    // precision (6 sig figs) silently truncated B/Y values with
+                    // more precision (3.140625 -> "3.14062", 1234.5678 ->
+                    // "1234.57"), corrupting the stored double / currency.
+                    char buf[512];
+                    auto res = std::to_chars(buf, buf + sizeof(buf), n,
+                                             std::chars_format::fixed);
+                    if (res.ec == std::errc()) {
+                        user_value.assign(buf, res.ptr);
+                    } else {
+                        std::ostringstream os;
+                        os.imbue(std::locale::classic());
+                        os << std::setprecision(17) << n;
+                        user_value = os.str();
+                    }
+                }
+                break;
+            }
+
+            case dottalk::expr::EvalValue::K_Bool:
+                user_value = ev.tf ? "T" : "F";
+                break;
+
+            case dottalk::expr::EvalValue::K_Date:
+                user_value = std::to_string(ev.date8);
+                break;
+
+            default:
+                break;
+        }
+    } else {
+        std::string legacy_value;
+        if (eval_legacy_replace_expr(A, value_raw, legacy_value)) {
+            user_value = legacy_value;
+        }
+    }
+    return user_value;
+}
+
+// ---- Scoped REPLACE (DQ-0216, owner card 2026-12-21: "Add scoped REPLACE") --
+//
+//   REPLACE <field> WITH <value> [ALL | REST | NEXT <n> | RECORD <n>]
+//                                [FOR <condition>] [WHILE <condition>]
+//
+// dBase/VFP scope rules: no scope and no FOR/WHILE is the current record (the
+// single-record path below, unchanged); FOR alone means ALL; WHILE alone means
+// REST. WHILE stops at the first row in scope where it is false; FOR skips a
+// row. SET FILTER and SET DELETED apply, as for DELETE FOR.
+//
+// TWO PHASES, AND THE FIRST WRITES NOTHING. Phase one selects every row and,
+// for each, evaluates the WITH value on THAT row and runs the same currency,
+// width/type and constraint checks the single-record form runs. Any refusal --
+// a FOR or WHILE that cannot be evaluated, a value that does not fit one row,
+// a PRIMARY key -- stops the whole command with nothing written (the owner's
+// bulk-write rule: IMPORT/COPY/SORT pre-validate and refuse the whole job).
+// Phase two writes the prepared values through the same funnel
+// (replaceFieldStored / replaceFieldNull), so TABLE ON buffers them and
+// ROLLBACK undoes them, and TABLE OFF maintains the indexes row by row.
+//
+// NOT IN THIS SLICE, refused by name: memo and BLOB fields (their write
+// creates a memo object, so it cannot be prepared without a side effect).
+// The cursor is restored to the record it was on.
+
+namespace {
+
+struct ReplaceScope {
+    bool any = false;
+    enum class Kind { None, All, Rest, Next, Record } kind = Kind::None;
+    std::int64_t n = 0;
+    bool has_for = false;
+    std::string for_expr;
+    bool has_while = false;
+    std::string while_expr;
+};
+
+// Top-level (outside quotes and parentheses) clause words in `text`, as
+// (position, upper-cased word). Only whole words preceded by white space count,
+// so `WITH REST_DAYS` and `WITH "FOR SALE"` stay values.
+static std::vector<std::pair<std::size_t, std::string>>
+top_level_clause_words(const std::string& text)
+{
+    static const char* kWords[] = {"FOR", "WHILE", "ALL", "REST", "NEXT", "RECORD"};
+    std::vector<std::pair<std::size_t, std::string>> out;
     int depth = 0;
     char quote = 0;
-    std::string word;
-    auto check = [&](const std::string& w) -> std::string {
-        const std::string u = to_upper_copy(w);
-        return (u == "FOR" || u == "WHILE") ? u : std::string{};
-    };
-    for (char c : text) {
-        if (quote) { if (c == quote) quote = 0; continue; }
-        if (c == '"' || c == '\'' || c == '[') {
-            if (depth == 0) { if (auto k = check(word); !k.empty()) return k; }
-            word.clear();
-            quote = (c == '[') ? ']' : c;
+    std::size_t i = 0;
+    while (i < text.size()) {
+        const char c = text[i];
+        if (quote) { if (c == quote) quote = 0; ++i; continue; }
+        if (c == '"' || c == '\'' || c == '[') { quote = (c == '[') ? ']' : c; ++i; continue; }
+        if (c == '(') { ++depth; ++i; continue; }
+        if (c == ')') { if (depth > 0) --depth; ++i; continue; }
+        if (std::isalnum(static_cast<unsigned char>(c)) || c == '_') {
+            const std::size_t b = i;
+            while (i < text.size() &&
+                   (std::isalnum(static_cast<unsigned char>(text[i])) || text[i] == '_')) ++i;
+            if (depth != 0 || b == 0 ||
+                !std::isspace(static_cast<unsigned char>(text[b - 1]))) continue;
+            const std::string u = to_upper_copy(text.substr(b, i - b));
+            for (const char* w : kWords) {
+                if (u == w) { out.emplace_back(b, u); break; }
+            }
             continue;
         }
-        if (c == '(') { ++depth; word.clear(); continue; }
-        if (c == ')') { if (depth > 0) --depth; word.clear(); continue; }
-        if (std::isalnum(static_cast<unsigned char>(c)) || c == '_') { word.push_back(c); continue; }
-        if (depth == 0) { if (auto k = check(word); !k.empty()) return k; }
-        word.clear();
+        ++i;
     }
-    if (depth == 0) return check(word);
-    return {};
+    return out;
 }
+
+static bool parse_count(const std::string& t, std::int64_t& n) {
+    if (t.empty() || t.size() > 18) return false;
+    for (char c : t) if (!std::isdigit(static_cast<unsigned char>(c))) return false;
+    n = std::stoll(t);
+    return n > 0;
+}
+
+// Splits `tail` (everything after WITH) into the value and its clauses.
+// Returns false with `err` set when the clauses are malformed.
+static bool split_replace_scope(const std::string& tail, std::string& value,
+                                ReplaceScope& sc, std::string& err)
+{
+    value = tail;
+    const auto words = top_level_clause_words(tail);
+    if (words.empty()) return true;
+
+    sc.any = true;
+    value = textio::trim(tail.substr(0, words.front().first));
+    if (value.empty()) { err = "WITH needs a value before " + words.front().second; return false; }
+
+    for (std::size_t k = 0; k < words.size(); ++k) {
+        const std::string& w = words[k].second;
+        const std::size_t from = words[k].first + w.size();
+        const std::size_t to = (k + 1 < words.size()) ? words[k + 1].first : tail.size();
+        const std::string arg = textio::trim(tail.substr(from, to - from));
+
+        if (w == "FOR" || w == "WHILE") {
+            const bool is_for = (w == "FOR");
+            if (is_for ? sc.has_for : sc.has_while) { err = w + " is given twice"; return false; }
+            if (arg.empty()) { err = w + " needs a condition"; return false; }
+            (is_for ? sc.for_expr : sc.while_expr) = arg;
+            (is_for ? sc.has_for : sc.has_while) = true;
+            continue;
+        }
+        if (sc.kind != ReplaceScope::Kind::None) { err = "only one scope (ALL, REST, NEXT n, RECORD n) may be given"; return false; }
+        if (w == "ALL" || w == "REST") {
+            if (!arg.empty()) { err = w + " takes no argument (got '" + arg + "')"; return false; }
+            sc.kind = (w == "ALL") ? ReplaceScope::Kind::All : ReplaceScope::Kind::Rest;
+            continue;
+        }
+        if (!parse_count(arg, sc.n)) { err = w + " needs a whole number of 1 or more"; return false; }
+        sc.kind = (w == "NEXT") ? ReplaceScope::Kind::Next : ReplaceScope::Kind::Record;
+    }
+
+    if (sc.kind == ReplaceScope::Kind::None) {
+        // dBase defaults: FOR alone is ALL; WHILE (with or without FOR) is REST.
+        sc.kind = sc.has_while ? ReplaceScope::Kind::Rest : ReplaceScope::Kind::All;
+    }
+    return true;
+}
+
+struct ReplaceCursorRestore {
+    xbase::DbArea& a;
+    std::uint64_t saved;
+    explicit ReplaceCursorRestore(xbase::DbArea& area) : a(area), saved(area.recno64()) {}
+    ~ReplaceCursorRestore() {
+        try {
+            if (saved >= 1 && saved <= static_cast<std::uint64_t>(a.recCount())) (void)a.gotoRec64(saved);
+        } catch (...) {}
+    }
+};
+
+static void scoped_refuse(const std::string& why) {
+    cli::cmdout::print_line("REPLACE: " + why + " - refusing; nothing was written.");
+}
+
+// One row's test of a FOR or WHILE condition on the CURRENT record, with an
+// evaluation failure kept apart from "false".
+static bool eval_row_condition(xbase::DbArea& A, const std::string& expr,
+                               bool& result, std::string& err)
+{
+    cli::scan::SelectionSpec spec{};
+    spec.scan_mode = cli::scan::ScanMode::Current;
+    spec.use_expr = true;
+    spec.expr = expr;
+    const auto sel = cli::scan::collect_selected_recnos(A, spec);
+    if (sel.eval_error_rows > 0) { err = sel.eval_error; return false; }
+    result = !sel.recnos.empty();
+    return true;
+}
+
+static void replace_scoped(xbase::DbArea& A, const std::string& field_name,
+                           const std::string& value_raw, const ReplaceScope& sc)
+{
+    const int fldIndex0 = xfg::resolve_field_index_std(A, field_name);
+    if (fldIndex0 < 0) {
+        cli::cmdout::print_prefixed_message(
+            "REPLACE", dottalk::helpdata::MessageId::ReplaceFieldNotFoundText);
+        return;
+    }
+    const int field1 = fldIndex0 + 1;
+    const auto& fd = A.fields()[static_cast<std::size_t>(fldIndex0)];
+
+    if (xbase::is_x64_blob_field(A, field1) || is_x64_memo_field(A, field1) ||
+        xfg::is_memo_type(fd.type) || fd.type == 'G' || fd.type == 'g') {
+        scoped_refuse("field " + fd.name + " is a memo or BLOB field, which scoped REPLACE "
+                      "(ALL/REST/NEXT/RECORD/FOR/WHILE) does not write yet; use REPLACE on one "
+                      "record at a time");
+        return;
+    }
+
+    const int area0 = cli::slot_of_area(&A);
+    if (area0 < 0) {
+        cli::cmdout::print_prefixed_message(
+            "REPLACE", dottalk::helpdata::MessageId::ReplaceCannotDetermineCurrentAreaText);
+        return;
+    }
+
+    const std::string nv = to_upper_copy(textio::trim(value_raw));
+    const bool null_value = (nv == "NULL" || nv == ".NULL.");
+
+    ReplaceCursorRestore restore(A);
+
+    // ---- Phase 1a: the rows in scope (SET FILTER and SET DELETED apply). ----
+    std::vector<std::uint64_t> rows;
+    try {
+        cli::scan::SelectionSpec spec{};
+        if (sc.kind == ReplaceScope::Kind::Record) {
+            spec.scan_mode = cli::scan::ScanMode::All;
+        } else if (sc.kind == ReplaceScope::Kind::Rest) {
+            spec.scan_mode = cli::scan::ScanMode::Rest;
+        } else if (sc.kind == ReplaceScope::Kind::Next) {
+            spec.scan_mode = cli::scan::ScanMode::NextN;
+            spec.next_n = static_cast<int>(std::min<std::int64_t>(sc.n, INT_MAX));
+        } else {
+            spec.scan_mode = cli::scan::ScanMode::All;
+        }
+        // Without WHILE the FOR rides the shared selector (compiled once,
+        // index-assisted where it can be). WHILE needs the rows in order, so
+        // FOR is then tested row by row beside it.
+        if (sc.has_for && !sc.has_while) {
+            spec.use_expr = true;
+            spec.expr = sc.for_expr;
+        }
+        const auto sel = cli::scan::collect_selected_recnos(A, spec);
+        if (sel.eval_error_rows > 0) {
+            cli::cmdout::print_line("REPLACE FOR error: " + sel.eval_error + " (" +
+                std::to_string(sel.eval_error_rows) +
+                " row(s) could not be evaluated) - refusing; nothing was written.");
+            return;
+        }
+        if (sc.kind == ReplaceScope::Kind::Record) {
+            for (std::uint64_t rn : sel.recnos)
+                if (static_cast<std::int64_t>(rn) == sc.n) { rows.push_back(rn); break; }
+        } else {
+            rows = sel.recnos;
+        }
+    } catch (const std::exception& e) {
+        scoped_refuse(std::string(sc.has_for ? "FOR" : "scope") + " error: " + e.what());
+        return;
+    }
+
+    // ---- Phase 1b: WHILE / FOR per row, then the value per row. ----
+    std::vector<std::pair<std::uint64_t, std::string>> plan;
+    plan.reserve(rows.size());
+    for (std::uint64_t rn : rows) {
+        if (!A.gotoRec64(rn)) { scoped_refuse("record " + std::to_string(rn) + " could not be read"); return; }
+        try {
+            if (sc.has_while) {
+                bool go = false; std::string err;
+                if (!eval_row_condition(A, sc.while_expr, go, err)) {
+                    cli::cmdout::print_line("REPLACE WHILE error: " + err + " (at record " +
+                        std::to_string(rn) + ") - refusing; nothing was written.");
+                    return;
+                }
+                if (!go) break;
+                if (sc.has_for) {
+                    bool take = false;
+                    if (!eval_row_condition(A, sc.for_expr, take, err)) {
+                        cli::cmdout::print_line("REPLACE FOR error: " + err + " (at record " +
+                            std::to_string(rn) + ") - refusing; nothing was written.");
+                        return;
+                    }
+                    if (!take) continue;
+                }
+            }
+        } catch (const std::exception& e) {
+            scoped_refuse(std::string("condition error at record ") + std::to_string(rn) + ": " + e.what());
+            return;
+        }
+
+        if (null_value) { plan.emplace_back(rn, std::string{}); continue; }
+
+        const std::string user_value = evaluate_replace_value(A, value_raw);
+        std::string normalized, err;
+        if (!cli_currency::validate_and_normalize_currency_pair_field(A, field1, user_value, normalized, err)) {
+            scoped_refuse("record " + std::to_string(rn) + ": " + err);
+            return;
+        }
+        std::string stored;
+        if (!dottalk::cli::memo_field_store::build_x64_memo_stored_value(A, field1, normalized, stored, err)) {
+            scoped_refuse("record " + std::to_string(rn) + ": " + err);
+            return;
+        }
+        if (!dottalk::fieldstore::validate_and_normalize(A, field1, stored, err)) {
+            scoped_refuse("record " + std::to_string(rn) + ": " + err);
+            return;
+        }
+        plan.emplace_back(rn, std::move(stored));
+    }
+
+    // ---- Phase 1c: whole-command gates. ----
+    if (!plan.empty()) {
+        std::string gate_err;
+        if (!xbase::cli::gateFieldWrites(A, {{field1, plan.front().second}}, &gate_err)) {
+            scoped_refuse(fd.name + ": " + gate_err);
+            return;
+        }
+    }
+    const bool buffered = dottalk::table::is_enabled(area0);
+    if (buffered && null_value) {
+        scoped_refuse("WITH NULL cannot be buffered while TABLE buffering is ON (COMMIT or ROLLBACK first)");
+        return;
+    }
+    if (buffered) {
+        const std::size_t held = dottalk::table::get_tb(area0).record_count();
+        if (held + plan.size() > dottalk::table::TableBuffer::kMaxChanges) {
+            scoped_refuse(std::to_string(plan.size()) + " row(s) would not fit in the table buffer (" +
+                          std::to_string(held) + " of " +
+                          std::to_string(dottalk::table::TableBuffer::kMaxChanges) +
+                          " records held); COMMIT first or narrow the scope");
+            return;
+        }
+    }
+
+    // ---- Phase 2: write. ----
+    std::size_t written = 0;
+    std::string warn;
+    for (const auto& [rn, stored] : plan) {
+        std::string err;
+        bool ok = false;
+        try {
+            ok = A.gotoRec64(rn) &&
+                 (null_value ? xbase::cli::replaceFieldNull(A, field1, true, &err)
+                             : xbase::cli::replaceFieldStored(A, field1, stored, &err));
+        } catch (const std::exception& e) {
+            ok = false; err = e.what();
+        }
+        if (!ok) {
+            cli::cmdout::print_line("REPLACE: stopped at record " + std::to_string(rn) + ": " +
+                (err.empty() ? std::string("write failed") : err) + "; " +
+                std::to_string(written) + " record(s) were already " +
+                (buffered ? "staged (ROLLBACK undoes them)." : "written."));
+            return;
+        }
+        if (!err.empty() && warn.empty()) warn = err;
+        ++written;
+    }
+    if (!warn.empty()) {
+        cli::cmdout::print_line("REPLACE: records written, but " + warn + "; REINDEX/REBUILD needed.");
+    }
+    cli::cmdout::print_line("REPLACE: " + std::to_string(written) + " replaced" +
+                            (buffered ? " (buffered)" : ""));
+}
+
+} // namespace
 
 void cmd_REPLACE(xbase::DbArea& A, std::istringstream& in) {
     const std::string raw_args = in.str();
@@ -497,6 +873,22 @@ void cmd_REPLACE(xbase::DbArea& A, std::istringstream& in) {
 
     std::string field_name, with, value_raw;
     in >> field_name >> with;
+
+    // dBase order: the scope may come FIRST -- REPLACE ALL GPA WITH 4 FOR ...
+    // (DQ-0216). A field that is itself named ALL/REST/NEXT/RECORD still works,
+    // because then the word after it is WITH.
+    std::string lead_scope;
+    {
+        const std::string u = to_upper_copy(field_name);
+        if ((u == "ALL" || u == "REST") && to_upper_copy(with) != "WITH") {
+            lead_scope = u;
+            field_name = with;
+            in >> with;
+        } else if ((u == "NEXT" || u == "RECORD") && to_upper_copy(with) != "WITH") {
+            lead_scope = u + " " + with;
+            in >> field_name >> with;
+        }
+    }
     if (to_upper_copy(with) != "WITH") {
         print_replace_usage();
         return;
@@ -504,16 +896,21 @@ void cmd_REPLACE(xbase::DbArea& A, std::istringstream& in) {
 
     std::getline(in, value_raw);
     value_raw = textio::trim(value_raw);
+    if (!lead_scope.empty()) value_raw += " " + lead_scope;
 
-    // 2026-12-15 PT: REPLACE has no FOR or WHILE clause yet. Before this check
-    // `REPLACE TOPICKEY WITH "X" FOR <pred>` took the whole tail as the value
-    // and STORED the text `"X" FOR <pred>` in the field (measured on cloud
-    // Linux). A FOR or WHILE word outside quotes and parentheses now refuses
-    // before anything is written.
-    if (const std::string kw = unquoted_scope_keyword(value_raw); !kw.empty()) {
-        cli::cmdout::print_line("REPLACE: " + kw +
-            " is not supported in REPLACE yet - refusing; nothing was written.");
-        return;
+    // 2026-12-15 PT the FOR/WHILE words were refused (they used to be read as
+    // part of the value). 2026-12-21 (DQ-0216) they are the scoped form.
+    {
+        std::string value_only, scope_err;
+        ReplaceScope sc;
+        if (!split_replace_scope(value_raw, value_only, sc, scope_err)) {
+            scoped_refuse(scope_err);
+            return;
+        }
+        if (sc.any) {
+            replace_scoped(A, field_name, value_only, sc);
+            return;
+        }
     }
 
     const int fldIndex0 = xfg::resolve_field_index_std(A, field_name);
@@ -611,67 +1008,7 @@ void cmd_REPLACE(xbase::DbArea& A, std::istringstream& in) {
         }
     }
 
-    std::string user_value = value_raw;
-    if (!blob_valued) {
-        std::string err;
-        const dottalk::expr::EvalValue ev =
-            dottalk::expr::eval_rhs(&A, value_raw, &err);
-
-        if (ev.kind != dottalk::expr::EvalValue::K_None) {
-            switch (ev.kind) {
-                case dottalk::expr::EvalValue::K_String:
-                    user_value = ev.text;
-                    break;
-
-                case dottalk::expr::EvalValue::K_Number: {
-                    // Canonical engine form, locale-independent.  The process/global
-                    // locale can group thousands (e.g. "50,000,000"), which then fails
-                    // I-field int32 parsing and D-field YYYYMMDD parsing.  std::to_string
-                    // is fixed to the "C" locale for integral values; the classic locale
-                    // is imbued explicitly for the fractional path.
-                    const double n = ev.number;
-                    if (n >= -9.2e18 && n <= 9.2e18 &&
-                        static_cast<double>(static_cast<long long>(n)) == n) {
-                        user_value = std::to_string(static_cast<long long>(n));
-                    } else {
-                        // Fractional: shortest round-trip fixed notation (exact, no
-                        // scientific, locale-independent).  The default ostream
-                        // precision (6 sig figs) silently truncated B/Y values with
-                        // more precision (3.140625 -> "3.14062", 1234.5678 ->
-                        // "1234.57"), corrupting the stored double / currency.
-                        char buf[512];
-                        auto res = std::to_chars(buf, buf + sizeof(buf), n,
-                                                 std::chars_format::fixed);
-                        if (res.ec == std::errc()) {
-                            user_value.assign(buf, res.ptr);
-                        } else {
-                            std::ostringstream os;
-                            os.imbue(std::locale::classic());
-                            os << std::setprecision(17) << n;
-                            user_value = os.str();
-                        }
-                    }
-                    break;
-                }
-
-                case dottalk::expr::EvalValue::K_Bool:
-                    user_value = ev.tf ? "T" : "F";
-                    break;
-
-                case dottalk::expr::EvalValue::K_Date:
-                    user_value = std::to_string(ev.date8);
-                    break;
-
-                default:
-                    break;
-            }
-        } else {
-            std::string legacy_value;
-            if (eval_legacy_replace_expr(A, value_raw, legacy_value)) {
-                user_value = legacy_value;
-            }
-        }
-    }
+    std::string user_value = blob_valued ? value_raw : evaluate_replace_value(A, value_raw);
 
     std::string stored_value = user_value;
     std::string memo_err;
