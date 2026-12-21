@@ -20,6 +20,7 @@ projects:
       - docs/maintenance/X64BASE_ODBC_LINUX_PDLC_V1.md
       - docs/maintenance/X64BASE_ODBC_CLIENT_SCOPING_V1.md
       - docs/maintenance/lanes/snowflake/SNOWFLAKE_INTEGRATION_PLAN_V1.md
+      - docs/maintenance/lanes/snowflake/SNOWFLAKE_TRIAL_RUNBOOK_V1.md
       - docs/maintenance/X64BASE_ODBC_SESSION_SPIKE_V1.md
       - bindings/odbc/README.md
       - docs/contracts/X64BASE_ODBC_SPIKE_CONTRACT_V1.md

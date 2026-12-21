@@ -12,6 +12,7 @@ phase; Phases 2-4 are parked (section "Phases" below).
 | planned_by | Grok (member.ai.grok.xai), hosted_proposal, 2026-12-19 PT |
 | reviewed_by / authored_by (this doc) | Claude (member.ai.claude.chan_014MvuW4nTRJxA7dx3ivhXNm) |
 | committer | member.derald (merge) |
+| Phase 1 runbook | `SNOWFLAKE_TRIAL_RUNBOOK_V1.md` (this folder): rehearsal before the trial, then the live run; kit in `tools/odbc/snowflake/` |
 | Dev queue | DQ-0227 P1a, DQ-0228 P1b, DQ-0229 P2 scoping, DQ-0230 P3/P4, DQ-0231 sqld J4 |
 
 ## Decisions already made (do not re-derive)
