@@ -187,9 +187,14 @@ Measured 2026-12-21 in a cloud container (Linux): with `pkgs.tailscale.com`,
 `controlplane.tailscale.com`, `login.tailscale.com` and `log.tailscale.io` allowed, the
 static tailscale 1.106.6 downloads, `tailscaled --tun=userspace-networking` starts, reaches
 the control plane through the agent proxy (CONNECT 200, ts2021 key exchange) and rejects a
-bogus auth key with "invalid key". Not yet measured: the DERP relay through the proxy (there
-is no UDP, so every packet relays). That is the first test once a real key exists; the proxy
-names any relay host it refuses.
+bogus auth key with "invalid key". PROVEN 2026-12-21 2:22 PM PT: with the owner's tagged key and
+policy in place, the cloud node joined as `tag:x64-agent`, pinged Grimwood through DERP
+region `sea` (about 65 ms; no UDP, so every packet relays), read `board.worklog` and posted
+#731 as `member.ai.claude.chan_014MvuW4nTRJxA7dx3ivhXNm`. Grimwood's home relay is Seattle,
+so the environment allows `derp10b`, `derp10c` and `derp10d.tailscale.com`; tailscaled's
+latency probes to other relays are refused by the proxy and are harmless. If Grimwood's
+home region changes (`tailscale netcheck`), allow that region's hosts instead (DERP map:
+`https://login.tailscale.com/derpmap/default`).
 
 Pieces:
 
