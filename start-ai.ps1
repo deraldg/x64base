@@ -68,6 +68,14 @@
 #   powershell -ExecutionPolicy Bypass -File <repo>\start-ai.ps1            (dev)
 #   powershell -ExecutionPolicy Bypass -File <repo>\start-ai.ps1 -Built     (search works)
 #   powershell -ExecutionPolicy Bypass -File <repo>\start-ai.ps1 -EnableWrite
+#   powershell -ExecutionPolicy Bypass -File <repo>\start-ai.ps1 -Status    (check only)
+#
+# -Status starts nothing and changes nothing. For :3000 and :3002 it names the
+# listener, GETs /robots.txt with a 10 s timeout, and gives a verdict per port:
+# OK, HUNG (accepts the connection, no answer in 10 s), DOWN (refused) or ERROR
+# (answered with a 4xx/5xx). Exit 0 when both are OK, 6 otherwise. Added
+# 2026-12-20 PT after next dev sat idle-hung on :3002 for hours, so every page
+# through :3000 looked "painfully slow" when nothing was being served at all.
 #
 # Overridable:
 #   $env:X64BASE_SITE    website source dir   [default: D:/dev/x64base-site]
@@ -83,7 +91,8 @@
 
 param(
   [switch]$Built,
-  [switch]$EnableWrite
+  [switch]$EnableWrite,
+  [switch]$Status
 )
 
 # 'Continue', not 'Stop'. Every failure this script cares about is checked
@@ -169,6 +178,65 @@ function Wait-Port([int]$port, [string]$label, [int]$tries = 60) {
   }
   Write-Host ("  WARNING: {0} never came up on :{1} -- check its window" -f $label, $port)
   return $false
+}
+
+# ===========================================================================
+# -Status -- READ-ONLY. Starts nothing, stops nothing, changes nothing.
+# ===========================================================================
+#
+# A BOUND PORT IS NOT A SERVING ONE (measured 2026-12-20 PT): next dev on :3002
+# accepted every connection and answered none, at zero CPU, for hours. Test-Port
+# said "up"; the browser said "painfully slow". So this probes one real request
+# per port and tells the three states apart: refused (DOWN), accepted but silent
+# (HUNG), answered (OK, or ERROR for a 4xx/5xx).
+#
+# Through :3000 a page rides the gateway to :3002, so a hung :3002 also reads as
+# HUNG on :3000. The summary names :3002 first for that reason.
+function Get-PortStatus([int]$port) {
+  $r = [ordered]@{ Port = $port; Listener = 'nothing listening'; Verdict = 'DOWN'; Code = '-'; Seconds = '-'; Detail = '' }
+  try {
+    $l = Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction Stop | Select-Object -First 1
+    $p = Get-Process -Id $l.OwningProcess -ErrorAction SilentlyContinue
+    $r.Listener = ('pid {0} {1}' -f $l.OwningProcess, $(if ($p) { $p.ProcessName } else { '?' }))
+  } catch { }
+  if (-not (Test-Port $port)) { $r.Detail = 'connection refused'; return [pscustomobject]$r }
+  $client = [Net.Http.HttpClient]::new()
+  $client.Timeout = [TimeSpan]::FromSeconds(10)
+  $clock = [Diagnostics.Stopwatch]::StartNew()
+  try {
+    $resp = $client.GetAsync(('http://127.0.0.1:{0}/robots.txt' -f $port)).GetAwaiter().GetResult()
+    $r.Code = [int]$resp.StatusCode
+    $r.Verdict = if ($r.Code -lt 400) { 'OK' } else { 'ERROR' }
+  } catch [Threading.Tasks.TaskCanceledException] {
+    $r.Verdict = 'HUNG'; $r.Detail = 'accepted the connection, no answer in 10 s'
+  } catch {
+    $e = $_.Exception; while ($e.InnerException) { $e = $e.InnerException }
+    $r.Verdict = 'DOWN'; $r.Detail = $e.Message
+  } finally { $client.Dispose() }
+  $r.Seconds = '{0:N2}' -f $clock.Elapsed.TotalSeconds
+  return [pscustomobject]$r
+}
+
+if ($Status) {
+  $rows = @(3000, 3002) | ForEach-Object { Get-PortStatus $_ }
+  foreach ($row in $rows) {
+    Write-Host ('  :{0}  {1,-5}  GET /robots.txt -> {2} in {3} s  [{4}]{5}' -f $row.Port, $row.Verdict,
+      $row.Code, $row.Seconds, $row.Listener, $(if ($row.Detail) { ' -- ' + $row.Detail } else { '' }))
+  }
+  $gw = $rows[0]; $web = $rows[1]
+  if ($gw.Verdict -eq 'OK' -and $web.Verdict -eq 'OK') {
+    Write-Host 'site OK: :3000 gateway and :3002 website both answer'
+    exit 0
+  }
+  if ($web.Verdict -ne 'OK') {
+    # BOTH windows: a relaunch refuses any occupied port (exit 2), so closing only
+    # :3002 while the gateway still holds :3000 would just be refused.
+    $hint = 'close the :3002 and :3000 windows, then run .\start-ai.ps1'
+    Write-Host ('site {0}: {1}' -f $web.Verdict, $hint) -ForegroundColor Yellow
+  } else {
+    Write-Host ('gateway {0}: close the :3000 and :3002 windows, then run .\start-ai.ps1' -f $gw.Verdict) -ForegroundColor Yellow
+  }
+  exit 6
 }
 
 # 8770 WAS IN THIS LIST AND IS NOT ANY MORE (fixed 2026-09-25). Measured:

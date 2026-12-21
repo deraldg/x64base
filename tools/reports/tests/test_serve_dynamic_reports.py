@@ -1,5 +1,7 @@
+import http.server
 import importlib.util
 import io
+import socket
 import sys
 import tempfile
 import threading
@@ -435,6 +437,127 @@ class WeeklyInventoryTests(unittest.TestCase):
         self.assertIsNone(gone["built"])
         self.assertIn("not built yet", gone["label"])
         self.assertTrue(missing["ok"])  # no weekly copy is not a gateway fault
+
+
+# A large body that is not one repeated byte, so a dropped or reordered chunk shows.
+BIG_BODY = b"".join(b"%07d\n" % i for i in range(60000))  # 480,000 bytes
+
+
+class _FakeSite(http.server.BaseHTTPRequestHandler):
+    """Stands in for next dev on :3002. /big streams, /hang never answers."""
+    seen_headers: list = []
+    release = threading.Event()
+
+    def do_GET(self):
+        _FakeSite.seen_headers.append(dict(self.headers.items()))
+        if self.path.startswith("/hang"):
+            _FakeSite.release.wait(10)
+            return
+        if self.path.startswith("/big"):
+            self.send_response(200)
+            self.send_header("Content-Type", "application/octet-stream")
+            self.end_headers()  # no Content-Length: close-delimited (HTTP/1.0)
+            for start in range(0, len(BIG_BODY), 50000):
+                self.wfile.write(BIG_BODY[start:start + 50000])
+                self.wfile.flush()
+            return
+        body = b"ok"
+        self.send_response(200)
+        self.send_header("Content-Type", "text/x-component" if self.headers.get("RSC")
+                         else "text/html")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *args):
+        pass
+
+
+class ProxyTests(unittest.TestCase):
+    def setUp(self):
+        _FakeSite.seen_headers = []
+        _FakeSite.release = threading.Event()
+        self.site = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _FakeSite)
+        self.site.daemon_threads = True
+        threading.Thread(target=self.site.serve_forever, daemon=True).start()
+
+    def tearDown(self):
+        _FakeSite.release.set()
+        self.site.shutdown()
+        self.site.server_close()
+
+    def _gateway(self, upstream=None, upstream_timeout=2.0):
+        return MODULE.DynamicReportServer(
+            ("127.0.0.1", 0), MODULE.Handler,
+            repo_root=Path(tempfile.gettempdir()),
+            upstream=upstream or f"http://127.0.0.1:{self.site.server_address[1]}",
+            write_enabled=False, upstream_timeout=upstream_timeout)
+
+    def _fetch(self, server, path, headers=None):
+        worker = threading.Thread(target=server.handle_request, daemon=True)
+        worker.start()
+        url = f"http://127.0.0.1:{server.server_address[1]}{path}"
+        request = urllib.request.Request(url, headers=headers or {})
+        began = time.monotonic()
+        try:
+            with mock.patch.object(MODULE.Handler, "log_message"):
+                try:
+                    with urllib.request.urlopen(request, timeout=20) as response:
+                        return (response.status, response.headers, response.read(),
+                                time.monotonic() - began)
+                except urllib.error.HTTPError as exc:
+                    return exc.code, exc.headers, exc.read(), time.monotonic() - began
+        finally:
+            worker.join(timeout=10)
+            server.server_close()
+
+    def test_streamed_body_arrives_intact(self):
+        status, _headers, body, _ = self._fetch(self._gateway(), "/big")
+        self.assertEqual(status, 200)
+        self.assertEqual(len(body), len(BIG_BODY))
+        self.assertEqual(body, BIG_BODY)
+
+    def test_content_length_passes_through(self):
+        status, headers, body, _ = self._fetch(self._gateway(), "/small")
+        self.assertEqual(status, 200)
+        self.assertEqual(body, b"ok")
+        self.assertEqual(headers.get("Content-Length"), "2")
+
+    def test_next_navigation_headers_are_forwarded(self):
+        sent = {"RSC": "1", "Next-Router-State-Tree": "%5B%22%22%5D",
+                "Next-Router-Prefetch": "1", "Next-Url": "/docs/labtalk/stem/",
+                "Next-Router-Segment-Prefetch": "/_tree"}
+        status, headers, _body, _ = self._fetch(
+            self._gateway(), "/docs/labtalk/overview/?_rsc=abc12", headers=sent)
+        self.assertEqual(status, 200)
+        self.assertEqual(headers.get("Content-Type"), "text/x-component")
+        got = {k.lower(): v for k, v in _FakeSite.seen_headers[-1].items()}
+        for key, value in sent.items():
+            self.assertEqual(got.get(key.lower()), value, key)
+        self.assertEqual(got.get("host"), f"127.0.0.1:{self.site.server_address[1]}")
+
+    def test_hung_upstream_gives_504_page_within_timeout(self):
+        status, headers, body, elapsed = self._fetch(
+            self._gateway(upstream_timeout=1.0), "/hang")
+        self.assertEqual(status, 504)
+        self.assertIn("text/html", headers.get("Content-Type"))
+        self.assertIn(b"Local website not answering", body)
+        self.assertIn(b"start-ai.ps1 -Status", body)
+        self.assertIn(b"/AI/", body)
+        self.assertLess(elapsed, 5.0)
+
+    def test_refused_upstream_gives_502_page(self):
+        probe = socket.socket()
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+        probe.close()  # nothing listens here now
+        status, headers, body, elapsed = self._fetch(
+            self._gateway(upstream=f"http://127.0.0.1:{port}"), "/docs/")
+        self.assertEqual(status, 502)
+        self.assertIn("text/html", headers.get("Content-Type"))
+        self.assertIn(b"is not reachable", body)
+        self.assertIn(f"127.0.0.1:{port}".encode(), body)
+        self.assertLess(elapsed, 8.0)
 
 
 if __name__ == "__main__":
