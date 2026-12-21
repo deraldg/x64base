@@ -289,6 +289,24 @@ UserLockRelease release_user_locks(DbArea& a);
 void          set_write_wait_ms(std::uint32_t ms);
 std::uint32_t write_wait_ms();
 
+// -------- Row-lock escalation (record locks R5, owner 2026-12-21 PT) ------------
+// A SQLSEL transaction whose staged-row locks on one table would reach this
+// many rows takes the table's write intent instead (WM-6) and drops its row
+// locks; 0 = never. Owner rulings: card "Escalate past a measured N", default
+// "default 100" (Grimwood sweep: a row lock costs about 5.4 ms; 10,000 rows
+// 55.3 s with row locks vs 0.85 s escalated), and "set yes" (a SET command).
+// Which value counts: one set with SET LOCKESCALATE (set_row_lock_escalation)
+// wins; otherwise env DOTTALK_ROW_LOCK_ESCALATE, read live at every call (the
+// ODBC probe runner and the two-apps test set it per process); otherwise 100.
+// clear_row_lock_escalation() (SET LOCKESCALATE TO DEFAULT) drops the SET
+// value. Process-wide, like the write wait.
+constexpr std::size_t kDefaultRowLockEscalation = 100;
+constexpr std::size_t kMaxRowLockEscalation = 100000000;
+void        set_row_lock_escalation(std::size_t rows);
+void        clear_row_lock_escalation();
+bool        row_lock_escalation_is_set();
+std::size_t row_lock_escalation();
+
 class RecordWriteLock {
 public:
     enum class Mode { None, Acquired, AlreadyHeld, UnderTableLock };

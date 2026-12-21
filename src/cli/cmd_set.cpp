@@ -1862,6 +1862,70 @@ void cmd_SET(xbase::DbArea& A, std::istringstream& args) {
         return;
     }
 
+    // SET LOCKESCALATE TO <rows>|OFF|DEFAULT  (record locks R5, DQ-0225; owner
+    // 2026-12-21 PT: card "Escalate past a measured N", "default 100", "set
+    // yes"). A SQLSEL transaction whose staged-row locks on one table would
+    // reach <rows> takes the table's write intent instead and drops its row
+    // locks (each row lock is a file: about 5.4 ms a row on Windows; a
+    // 10,000-row UPDATE took 55.3 s with row locks, 0.85 s escalated). While
+    // it holds the table other writers are refused (40001); readers still
+    // read. Prior art: SQL Server lock escalation (about 5,000 locks). Shape
+    // copies SET REPROCESS; the value lives in xbase::locks, process-wide.
+    // @dottalk.subusage v1
+    // parent: SET
+    // sub: LOCKESCALATE
+    // category: table
+    // tier: public
+    // status: experimental
+    // disp-style: inline
+    // handler: cmd_SET
+    // usage-access: SET USAGE
+    // brief: How many row locks one SQLSEL transaction may take on a table
+    //   before it locks the whole table instead (lock escalation). Default
+    //   100; 0 or OFF never escalates; DEFAULT goes back to env
+    //   DOTTALK_ROW_LOCK_ESCALATE, else 100. Other writers wait for that
+    //   table until the transaction commits or rolls back.
+    // usage:
+    //   SET LOCKESCALATE
+    //   SET LOCKESCALATE TO <rows>|OFF|DEFAULT
+    //   SET LOCKESCALATE STATUS
+    //   SET LOCKESCALATE USAGE|HELP|?
+    if (opt == "LOCKESCALATE") {
+        const auto report = [&]() {
+            const std::size_t n = xbase::locks::row_lock_escalation();
+            const std::string from = xbase::locks::row_lock_escalation_is_set()
+                ? std::string("set") : std::string("default");
+            cli::cmdout::print_line(n == 0
+                ? "SET LOCKESCALATE: OFF (row locks only, never the whole table) (" + from + ")"
+                : "SET LOCKESCALATE: " + std::to_string(n) + " rows (" + from + ")");
+        };
+        const auto usage = [&]() {
+            cli::cmdout::print_line("Usage: SET LOCKESCALATE TO <rows>|OFF|DEFAULT   (0..100000000 rows; 0 = OFF; default 100)");
+        };
+        std::string tok;
+        if (!(args >> tok)) { report(); return; }
+        std::string up = up_copy(tok);
+        if (up == "STATUS" || up == "CHECK") { report(); return; }
+        if (up == "USAGE" || up == "HELP" || up == "?") { usage(); return; }
+        if (up == "TO") {
+            if (!(args >> tok)) { usage(); return; }
+            up = up_copy(tok);
+        }
+        if (up == "OFF") { xbase::locks::set_row_lock_escalation(0); report(); return; }
+        if (up == "DEFAULT") { xbase::locks::clear_row_lock_escalation(); report(); return; }
+        std::uint64_t n = 0;
+        bool digits = !up.empty() && up.size() <= 10;
+        for (char c : up) { if (c < '0' || c > '9') { digits = false; break; } n = n * 10 + static_cast<std::uint64_t>(c - '0'); }
+        if (!digits) { usage(); return; }
+        if (n > xbase::locks::kMaxRowLockEscalation) {
+            cli::cmdout::print_line("SET LOCKESCALATE: refused -- the row count must be 0..100000000 (or OFF / DEFAULT); the setting is unchanged");
+            return;
+        }
+        xbase::locks::set_row_lock_escalation(static_cast<std::size_t>(n));
+        report();
+        return;
+    }
+
     // SET BLOBMAX TO <bytes>|DEFAULT  (DQ-0084 phase B1, ruling B-f, owner
     // approved 2026-12-17 PT). The largest value one x64 BLOB (W) may hold.
     // Default 1 GiB, hard cap 2147483647 (2^31-1); a value outside 1..cap is

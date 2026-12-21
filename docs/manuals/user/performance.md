@@ -125,6 +125,10 @@ function-eval surcharge), scheduled only if a workload demands it.
 4. On a laptop on battery, fewer workers can beat more; measure once.
 5. A statement still slow at 12 workers has an expensive per-row
    expression -- simplify the WHERE before adding cores.
+6. A big UPDATE or DELETE pays for its row locks: each one is a file, about
+   5.4 ms a row on Windows. Past 100 rows a transaction takes the whole table
+   instead (`SET LOCKESCALATE`, SQLsel manual section 9a); for one-user bulk
+   work, `LOCK TABLE` first skips row locks altogether.
 
 ## 6. Verification
 

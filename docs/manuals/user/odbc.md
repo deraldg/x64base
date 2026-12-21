@@ -300,8 +300,16 @@ finishes it the next time the table is opened.
 
 ## 7. Other users at the same time
 
-- Two writers on the same table: the second is refused `40001` while the
-  first holds it, in another connection, another process, or the CLI.
+- Two writers on the same table may work at the same time (record-level
+  write locks, the default since 2026-12-19): each UPDATE or DELETE locks only
+  the rows it stages, and an edit of a row another writer holds is refused
+  `HYT00` (that statement only; the transaction stays open). A transaction
+  that would hold 100 or more row locks on one table takes the whole table
+  instead (lock escalation, `SET LOCKESCALATE` in the CLI, env
+  `DOTTALK_ROW_LOCK_ESCALATE` for the server); while it does, other writers on
+  that table are refused `40001`. Details and measurements: the SQLsel user
+  manual, section 9a. `DOTTALK_ROW_WRITE_LOCKS=0` restores the older rule: the
+  second writer is refused `40001` while the first holds the table.
 - A reader can read a table that a writer is still staging (it sees the
   committed rows only). Once the writer starts its commit, a reader is
   refused `40001` for that moment rather than shown half a commit.

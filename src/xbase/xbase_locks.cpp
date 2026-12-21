@@ -1665,6 +1665,44 @@ static std::atomic<std::uint32_t>& write_wait_store() {
 void set_write_wait_ms(std::uint32_t ms) { write_wait_store().store(ms); }
 std::uint32_t write_wait_ms() { return write_wait_store().load(); }
 
+// ---------------- Row-lock escalation (record locks R5) -------------------------
+
+namespace {
+constexpr std::uint64_t kEscalationUnset = ~std::uint64_t{0};
+std::atomic<std::uint64_t>& escalation_store() {
+    static std::atomic<std::uint64_t> v{kEscalationUnset};
+    return v;
+}
+}  // namespace
+
+void set_row_lock_escalation(std::size_t rows) {
+    escalation_store().store(std::min<std::uint64_t>(rows, kMaxRowLockEscalation));
+}
+void clear_row_lock_escalation() { escalation_store().store(kEscalationUnset); }
+bool row_lock_escalation_is_set() { return escalation_store().load() != kEscalationUnset; }
+
+std::size_t row_lock_escalation() {
+    const std::uint64_t set = escalation_store().load();
+    if (set != kEscalationUnset) return static_cast<std::size_t>(set);
+    // From the LIVE environment: on Windows through GetEnvironmentVariableA,
+    // because the CRT's getenv copy does not see a change the host process
+    // made after the CRT started (same as DOTTALK_ROW_WRITE_LOCKS).
+    std::string v;
+#ifdef _WIN32
+    char buf[24] = {};
+    const unsigned long n = ::GetEnvironmentVariableA("DOTTALK_ROW_LOCK_ESCALATE", buf, sizeof buf);
+    if (n > 0 && n < sizeof buf) v.assign(buf, n);
+#else
+    if (const char* e = std::getenv("DOTTALK_ROW_LOCK_ESCALATE")) v = e;
+#endif
+    for (auto& c : v) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+    if (v.empty()) return kDefaultRowLockEscalation;
+    if (v == "0" || v == "OFF" || v == "NO" || v == "FALSE") return 0;
+    if (v.find_first_not_of("0123456789") != std::string::npos || v.size() > 9)
+        return kDefaultRowLockEscalation;
+    return static_cast<std::size_t>(std::min<std::uint64_t>(std::stoull(v), kMaxRowLockEscalation));
+}
+
 // BUSY, NOT BROKEN. Only a refusal that names another owner's lock is worth
 // waiting out; an inspection or I/O failure, a read-only table or a bad recno
 // will say the same thing in a second, so they refuse at once.
