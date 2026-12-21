@@ -88,6 +88,7 @@ extern "C" __declspec(dllimport) unsigned long __stdcall GetEnvironmentVariableA
 #include "xindex/index_manager.hpp"
 #include "xindex/null_key.hpp"       // index-only MIN/MAX: NULL class byte of nullable tags
 #include "cli/index_upkeep.hpp"     // index-only MIN/MAX: reopen tagless after the read
+#include "cli/index_assist.hpp"     // index-assisted selection S1: the shared index probe
 #include "sqlsel/mode.hpp"
 #include "memo/memo_auto.hpp"          // WM-10: the area's bound memo store
 #include "memo/memostore.hpp"          // WM-10: payload kind of the current object
@@ -2010,48 +2011,17 @@ std::string seek_number_text(double v) {
 }
 
 #if DOTTALK_HAS_XINDEX
-// True when the ACTIVE C tag (field length len) holds a value key starting
-// with whitespace or a control character, other than the blank key: such a
-// stored value ('  ABC' = 'ABC' after trimming) sits under another key, so a
-// seek of the trimmed text would miss it. Shared by the WHERE text seek and
-// the join key read; an unreadable tag counts as holding one.
-bool c_tag_holds_leading_space(xindex::IndexManager* im, std::size_t len) {
-    const auto any_key = [&](const std::string& lo_raw, const std::string& hi_raw) -> bool {
-        const xindex::Key low = im->buildActiveTagBaseKeyFromString(lo_raw);
-        const xindex::Key high = im->buildActiveTagBaseKeyFromString(hi_raw);
-        if (low.empty() || high.empty() || high < low) return false;
-        auto cursor = im->scan(low, high);
-        if (!cursor) return true;   // cannot tell: treat as present
-        xindex::Key landed;
-        xindex::RecNo rec = 0;
-        return cursor->first(landed, rec);
-    };
-    if (len == 0) return true;
-    if (any_key(std::string(len, '\0'), std::string(len - 1, ' ') + "\x1f")) return true;
-    if (len >= 2 && any_key(std::string(len - 1, ' ') + "!", " " + std::string(len - 1, '\xff')))
-        return true;
-    return false;
-}
+// The C-tag leading-blank rule and the tag restore live in the shared index
+// probe (cli/index_assist, index-assisted selection S1, 2026-12-20 PT), one
+// copy for SQLSEL and, in later steps, the FOR commands and RelTalk hop.
+using cli::index_assist::c_tag_holds_leading_space;
 #endif
 
 #if !defined(SQLSEL_CORE_ONLY) && DOTTALK_HAS_XINDEX
 // Put the manager back on the tag it held before a statement switched tags
 // to read one (WHERE seek, I1 MIN/MAX from tags, I2 switched ride; CLI only).
-// Under natural order (SET ORDER TO 0, USE NOINDEX) the manager
-// holds the container open for upkeep with NO tag, and setTag cannot select
-// "no tag", so the same container is reopened tagless, as SET ORDER does on
-// every change (STATUS would otherwise show tag=<the last tag read>).
 void restore_index_tag(xbase::DbArea& area, xindex::IndexManager& im, const std::string& saved_tag) {
-    try {
-        if (!saved_tag.empty()) {
-            if (up(saved_tag) != up(im.activeTag())) (void)im.setTag(saved_tag);
-        } else if (!im.activeTag().empty()) {
-            const std::string container = im.containerPath();
-            std::string reopen_err;
-            if (!im.openCdx(container, std::string(), &reopen_err))
-                (void)cli::index_upkeep::attach_for_upkeep(area);
-        }
-    } catch (...) {}
+    cli::index_assist::restore_tag(area, im, saved_tag);
 }
 
 #endif
@@ -2067,15 +2037,9 @@ bool plan_where_seek_terms(QueryExecution& execution, const TableRef& table,
     // it OFF a SQL write leaves the tags unmaintained, so the tag is not asked.
     // The ODBC driver (no CLI) always maintains every tag in its commit (WM-14).
     if (execution.cli && !cli::Settings::indexTxnOn()) return false;
-    xindex::IndexManager* im = nullptr;
     std::vector<std::string> tags;
-    try {
-        im = xindex::manager_if_attached(*table.area);
-        if (!im || !im->isCdx() || !im->maintainsIncrementally()) return false;
-        tags = im->listTags();
-    } catch (...) {
-        return false;
-    }
+    xindex::IndexManager* im = cli::index_assist::self_maintaining_cdx(*table.area, &tags);
+    if (!im) return false;
     // MULTI-FIELD AND RANGE SEEKS (2026-12-11, owner card "Combine single-field
     // tags"). Every top-level AND term `field op number` (op = < <= = >= >, the
     // number on either side) on a tagged N/F/I/B/Y field of this table is
@@ -2310,21 +2274,11 @@ bool plan_where_seek_terms(QueryExecution& execution, const TableRef& table,
         bool usable = false;
         std::vector<std::uint64_t> recnos;
         try {
-            if (!im->setTag(w.tag) || !im->activeTagMatchesField(static_cast<int>(w.index0) + 1)) continue;
+            if (!cli::index_assist::use_tag_for_field(*im, w.tag, static_cast<int>(w.index0) + 1)) continue;
             if (w.has_eq) {
                 if (w.eq == 0.0) continue;
                 const std::string text = seek_number_text(w.eq);
-                const xindex::Key key = im->buildActiveTagBaseKeyFromString(text);
-                if (key.empty()) continue;
-                auto cursor = im->seek(key);
-                if (!cursor) continue;
-                xindex::Key landed;
-                xindex::RecNo rec = 0;
-                bool found = cursor->first(landed, rec);
-                while (found && landed == key) {
-                    if (rec >= 1) recnos.push_back(static_cast<std::uint64_t>(rec));
-                    found = cursor->next(landed, rec);
-                }
+                if (!cli::index_assist::append_equal_key(*im, text, recnos)) continue;
                 usable = true;
                 part = "tag=" + w.tag + ", key=" + text;
                 if (first_tag.empty()) { first_tag = w.tag; first_value = text; }
@@ -2335,22 +2289,12 @@ bool plan_where_seek_terms(QueryExecution& execution, const TableRef& table,
                 if (!below_zero_ok && !above_zero_ok) continue;
                 if (w.has_lo && w.has_hi && w.lo > w.hi) { usable = true; }
                 else {
-                    xindex::Key low, high;
-                    if (w.has_lo) low = im->buildActiveTagBaseKeyFromString(seek_number_text(w.lo));
-                    if (w.has_hi) high = im->buildActiveTagBaseKeyFromString(seek_number_text(w.hi));
-                    if ((w.has_lo && low.empty()) || (w.has_hi && high.empty())) continue;
-                    auto cursor = im->scan(low, high);
-                    if (!cursor) continue;
-                    xindex::Key landed;
-                    xindex::RecNo rec = 0;
-                    bool found = cursor->first(landed, rec);
-                    bool too_many = false;
-                    while (found) {
-                        if (rec >= 1) recnos.push_back(static_cast<std::uint64_t>(rec));
-                        if (recnos.size() > range_limit) { too_many = true; break; }
-                        found = cursor->next(landed, rec);
-                    }
-                    if (too_many) continue;
+                    const std::string lo_text = w.has_lo ? seek_number_text(w.lo) : std::string();
+                    const std::string hi_text = w.has_hi ? seek_number_text(w.hi) : std::string();
+                    if (cli::index_assist::append_key_range(*im, w.has_lo ? &lo_text : nullptr,
+                                                            w.has_hi ? &hi_text : nullptr, range_limit,
+                                                            recnos) != cli::index_assist::RangeWalk::Ok)
+                        continue;
                     usable = true;
                 }
                 part = "tag=" + w.tag + ", range=";
@@ -2363,8 +2307,7 @@ bool plan_where_seek_terms(QueryExecution& execution, const TableRef& table,
             usable = false;
         }
         if (!usable) continue;
-        std::sort(recnos.begin(), recnos.end());
-        recnos.erase(std::unique(recnos.begin(), recnos.end()), recnos.end());
+        cli::index_assist::sort_unique(recnos);
         if (!any) {
             result = std::move(recnos);
             any = true;
@@ -2389,7 +2332,7 @@ bool plan_where_seek_terms(QueryExecution& execution, const TableRef& table,
         bool usable = false;
         std::vector<std::uint64_t> recnos;
         try {
-            if (!im->setTag(pr.tag) || !im->activeTagMatchesField(static_cast<int>(pr.index0) + 1)) continue;
+            if (!cli::index_assist::use_tag_for_field(*im, pr.tag, static_cast<int>(pr.index0) + 1)) continue;
             if (pr.kind == 'C') {
                 const std::size_t len = static_cast<std::size_t>(table.area->fields()[pr.index0].length);
                 if (c_tag_has_leading_space(len)) continue;
@@ -2397,45 +2340,22 @@ bool plan_where_seek_terms(QueryExecution& execution, const TableRef& table,
             if (!pr.range) {
                 bool bad = false;
                 for (const std::string& text : pr.keys) {
-                    const xindex::Key key = im->buildActiveTagBaseKeyFromString(text);
-                    if (key.empty()) { bad = true; break; }
-                    auto cursor = im->seek(key);
-                    if (!cursor) { bad = true; break; }
-                    xindex::Key landed;
-                    xindex::RecNo rec = 0;
-                    bool found = cursor->first(landed, rec);
-                    while (found && landed == key) {
-                        if (rec >= 1) recnos.push_back(static_cast<std::uint64_t>(rec));
-                        found = cursor->next(landed, rec);
-                    }
+                    if (!cli::index_assist::append_equal_key(*im, text, recnos)) { bad = true; break; }
                 }
                 if (bad) continue;
                 usable = true;
             } else {
-                xindex::Key low, high;
-                if (pr.has_lo) low = im->buildActiveTagBaseKeyFromString(pr.lo);
-                if (pr.has_hi) high = im->buildActiveTagBaseKeyFromString(pr.hi);
-                if ((pr.has_lo && low.empty()) || (pr.has_hi && high.empty())) continue;
-                auto cursor = im->scan(low, high);
-                if (!cursor) continue;
-                xindex::Key landed;
-                xindex::RecNo rec = 0;
-                bool found = cursor->first(landed, rec);
-                bool too_many = false;
-                while (found) {
-                    if (rec >= 1) recnos.push_back(static_cast<std::uint64_t>(rec));
-                    if (recnos.size() > range_limit) { too_many = true; break; }
-                    found = cursor->next(landed, rec);
-                }
-                if (too_many) continue;
+                if (cli::index_assist::append_key_range(*im, pr.has_lo ? &pr.lo : nullptr,
+                                                        pr.has_hi ? &pr.hi : nullptr, range_limit,
+                                                        recnos) != cli::index_assist::RangeWalk::Ok)
+                    continue;
                 usable = true;
             }
         } catch (...) {
             usable = false;
         }
         if (!usable) continue;
-        std::sort(recnos.begin(), recnos.end());
-        recnos.erase(std::unique(recnos.begin(), recnos.end()), recnos.end());
+        cli::index_assist::sort_unique(recnos);
         if (first_tag.empty()) { first_tag = pr.tag; first_value = pr.describe; }
         if (!any) {
             result = std::move(recnos);
@@ -2448,15 +2368,9 @@ bool plan_where_seek_terms(QueryExecution& execution, const TableRef& table,
         }
         describe += (describe.empty() ? "" : "; ") + pr.describe;
     }
-#ifndef SQLSEL_CORE_ONLY
     // Under natural order saved is empty (no tag): reopen tagless, or STATUS
     // shows the tag the seek read and a later ride takes it as the order.
-    restore_index_tag(*table.area, *im, saved);
-#else
-    if (!saved.empty()) {
-        try { if (up(saved) != up(im->activeTag())) (void)im->setTag(saved); } catch (...) {}
-    }
-#endif
+    cli::index_assist::restore_tag(*table.area, *im, saved);
     if (!any) return false;
     out.tag = first_tag;
     out.value = first_value;
@@ -3038,15 +2952,9 @@ bool read_source_by_keys(QueryExecution& execution, const TableRef& table,
     if (execution.cli && !cli::Settings::indexTxnOn()) return false;
     if (table_has_staged_changes(table.area)) return false;
     const std::uint64_t count = static_cast<std::uint64_t>(table.area->recCount());
-    xindex::IndexManager* im = nullptr;
     std::vector<std::string> tags;
-    try {
-        im = xindex::manager_if_attached(*table.area);
-        if (!im || !im->isCdx() || !im->maintainsIncrementally()) return false;
-        tags = im->listTags();
-    } catch (...) {
-        return false;
-    }
+    xindex::IndexManager* im = cli::index_assist::self_maintaining_cdx(*table.area, &tags);
+    if (!im) return false;
     const auto& fd = table.area->fields()[field0];
     const char type = static_cast<char>(std::toupper(static_cast<unsigned char>(fd.type)));
     const bool numeric = (type == 'N' || type == 'F' || type == 'I' || type == 'B' || type == 'Y');
@@ -3076,38 +2984,21 @@ bool read_source_by_keys(QueryExecution& execution, const TableRef& table,
     std::vector<std::uint64_t> recnos;
     bool usable = true;
     try {
-        if (!im->setTag(tag) || !im->activeTagMatchesField(static_cast<int>(field0) + 1)) usable = false;
+        if (!cli::index_assist::use_tag_for_field(*im, tag, static_cast<int>(field0) + 1)) usable = false;
         if (usable && !numeric && c_tag_holds_leading_space(im, static_cast<std::size_t>(fd.length)))
             usable = false;
         for (std::size_t i = 0; usable && i < seek_texts.size(); ++i) {
-            const xindex::Key key = im->buildActiveTagBaseKeyFromString(seek_texts[i]);
-            if (key.empty()) { usable = false; break; }
-            auto cursor = im->seek(key);
-            if (!cursor) { usable = false; break; }
-            xindex::Key landed;
-            xindex::RecNo rec = 0;
-            bool found = cursor->first(landed, rec);
-            while (found && landed == key) {
-                if (rec >= 1) recnos.push_back(static_cast<std::uint64_t>(rec));
-                found = cursor->next(landed, rec);
-            }
+            if (!cli::index_assist::append_equal_key(*im, seek_texts[i], recnos)) { usable = false; break; }
             if (recnos.size() > count / 2) { usable = false; break; }
         }
     } catch (...) {
         usable = false;
     }
-#ifndef SQLSEL_CORE_ONLY
     // Under natural order saved is empty (no tag): reopen tagless, or STATUS
     // shows the tag the seek read and a later ride takes it as the order.
-    restore_index_tag(*table.area, *im, saved);
-#else
-    if (!saved.empty()) {
-        try { if (up(saved) != up(im->activeTag())) (void)im->setTag(saved); } catch (...) {}
-    }
-#endif
+    cli::index_assist::restore_tag(*table.area, *im, saved);
     if (!usable) return false;
-    std::sort(recnos.begin(), recnos.end());
-    recnos.erase(std::unique(recnos.begin(), recnos.end()), recnos.end());
+    cli::index_assist::sort_unique(recnos);
     read_source_recnos(execution, table, full_columns, keep, recnos, out);
     tag_used = tag;
     rows_read = static_cast<std::size_t>(count);
