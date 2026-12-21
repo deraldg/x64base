@@ -2090,6 +2090,7 @@ bool plan_where_seek_terms(QueryExecution& execution, const TableRef& table,
         std::vector<std::string> keys;   // exact keys (= or IN), raw field text
         bool range = false, has_lo = false, has_hi = false;
         std::string lo, hi;              // D range bounds, YYYYMMDD
+        std::string lo_sym, hi_sym;      // the comparison each bound came from
         std::string describe;
     };
     std::vector<KeyProbe> probes;
@@ -2193,12 +2194,36 @@ bool plan_where_seek_terms(QueryExecution& execution, const TableRef& table,
                     pr.keys.push_back(k);
                     pr.describe = "tag=" + pr.tag + ", key=" + k;
                 } else {
-                    pr.range = true;
-                    if (op == CmpOp::GT || op == CmpOp::GE) { pr.has_lo = true; pr.lo = k; }
-                    else { pr.has_hi = true; pr.hi = k; }
                     // Bounds are scanned inclusive; the WHERE drops a strict bound's equal rows.
                     const char* sym = op == CmpOp::GT ? ">" : op == CmpOp::GE ? ">=" : op == CmpOp::LT ? "<" : "<=";
-                    pr.describe = "tag=" + pr.tag + ", range=" + sym + k;
+                    const bool lower = (op == CmpOp::GT || op == CmpOp::GE);
+                    // DQ-0210 (2026-12-21 PT): the range terms of ONE date field
+                    // merge into one [lo, hi] walk, as the numeric fields below
+                    // do. Before, `D >= DATE '..' AND D <= DATE '..'` made two
+                    // open-ended probes; each was costed alone, the wider one
+                    // failed the cost rule and the seek read only one bound
+                    // (S0, 1M rows: 23,856 candidates for 11,341 rows). The
+                    // tighter bound wins; on equal keys a strict one is kept
+                    // (the walk is inclusive either way).
+                    KeyProbe* same = nullptr;
+                    for (auto& q : probes)
+                        if (q.kind == 'D' && q.range && q.index0 == pr.index0) { same = &q; break; }
+                    KeyProbe* target = same ? same : &pr;
+                    target->range = true;
+                    if (lower) {
+                        if (!target->has_lo || k > target->lo || (k == target->lo && op == CmpOp::GT)) {
+                            target->has_lo = true; target->lo = k; target->lo_sym = sym;
+                        }
+                    } else {
+                        if (!target->has_hi || k < target->hi || (k == target->hi && op == CmpOp::LT)) {
+                            target->has_hi = true; target->hi = k; target->hi_sym = sym;
+                        }
+                    }
+                    target->describe = "tag=" + target->tag + ", range=" +
+                        (target->has_lo ? target->lo_sym + target->lo : std::string()) +
+                        (target->has_lo && target->has_hi ? " and " : "") +
+                        (target->has_hi ? target->hi_sym + target->hi : std::string());
+                    if (same) continue;
                 }
                 probes.push_back(std::move(pr));
             }

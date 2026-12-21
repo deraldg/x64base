@@ -1,0 +1,54 @@
+* ============================================================================
+* SQLSEL_DATE_RANGE_SEEK -- both bounds of a date range in one tag walk
+*
+* Status: CANDIDATE / explicit-run. DQ-0210 (2026-12-21 PT), index-assisted
+* selection lane, owner order "clarity first" step 1 (SQLSEL date-bound merge).
+* Safety: MUTATING (SANDBOX only; self-bootstrapping and self-erasing)
+*
+* WHY THIS SPEC EXISTS. `D >= DATE 'a' AND D <= DATE 'b'` made two open-ended
+* probes, each costed alone; the wide one failed the cost rule, so the seek
+* read only one bound, or none (S0, 1M rows). The range terms of one date
+* field now merge into one [lo, hi] walk, as numeric fields always did.
+* DRS-1 and DRS-2: the access path names both bounds and the candidate count
+* is the rows in the range (the pre-change build seeks one bound or scans).
+* DRS-3: bounds that cross find nothing. DRS-4: the answer equals the scan's.
+*
+* DRSFIX: 3,000 rows, D = 2020-01-01 + MOD(RECNO(), 300): 10 rows per day.
+* ============================================================================
+
+SET ECHO OFF
+SET TALK OFF
+STOP_ON_ERROR OFF
+SET PATH DBF dbf/sandbox
+SET PATH INDEXES indexes/sandbox
+SET PATH LMDB lmdb/sandbox
+
+FORMULA "DRS-BEGIN"
+
+ERASE TABLE DRSFIX CONFIRM
+CREATE X64 DRSFIX (N N(6,0), D D)
+USE DRSFIX
+APPEND MANY 3000
+SQLSEL UPDATE DRSFIX SET N = RECNO(), D = CTOD('2020-01-01') + MOD(RECNO(), 300) WHERE RECNO() > 0
+INDEX ON D TAG D
+SET ORDER TO 0
+
+FORMULA "DRS-1-BEGIN"
+SQLSEL SELECT COUNT(*) FROM DRSFIX WHERE D >= DATE '2020-02-01' AND D <= DATE '2020-02-10'
+FORMULA "DRS-1-END"
+
+FORMULA "DRS-2-BEGIN"
+SQLSEL SELECT COUNT(*) FROM DRSFIX WHERE D > DATE '2020-02-01' AND D < DATE '2020-02-20' AND D >= DATE '2020-02-05'
+FORMULA "DRS-2-END"
+
+FORMULA "DRS-3-BEGIN"
+SQLSEL SELECT COUNT(*) FROM DRSFIX WHERE D >= DATE '2020-06-01' AND D <= DATE '2020-02-01'
+FORMULA "DRS-3-END"
+
+FORMULA "DRS-4-BEGIN"
+COUNT FOR D >= CTOD('2020-02-01') AND D <= CTOD('2020-02-10')
+FORMULA "DRS-4-END"
+
+USE
+ERASE TABLE DRSFIX CONFIRM
+FORMULA "DRS-END"

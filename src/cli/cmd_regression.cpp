@@ -345,7 +345,8 @@ enum class RegressionValidator {
     ForNullV1,           // 2026-12-19 a FOR that comes out NULL is not taken (ruling R5)
     ScanBoundEvalV1,     // 2026-12-18 bound FOR leaves (columnar lane C0b), same rowset
     AggsSelectorV1,      // 2026-12-20 SUM/AVG/MIN/MAX/AGGS ALL take the shared selector (DQ-0207)
-    ForRowTestV1         // 2026-12-21 LIST/SCAN/SORT test FOR with the shared row test (DQ-0208)
+    ForRowTestV1,        // 2026-12-21 LIST/SCAN/SORT test FOR with the shared row test (DQ-0208)
+    SqlselDateRangeSeekV1 // 2026-12-21 both bounds of a date range in one tag walk (DQ-0210)
 };
 
 struct RegressionSpec {
@@ -469,7 +470,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 212> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 213> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -2409,6 +2410,15 @@ constexpr std::array<RegressionSpec, 212> kRegressionSpecs{{
         false,
         RegressionValidator::ForRowTestV1,
         true    // COUNT, SCAN and SORT print through cli::cmdout
+    },
+    {
+        "SQLSEL_DATE_RANGE_SEEK",
+        "sqlsel_date_range_seek_regression.dts",
+        "BOTH BOUNDS OF A DATE RANGE IN ONE TAG WALK (2026-12-21 PT, DQ-0210; index-assisted selection lane, owner order 'clarity first' step 1). SQLSEL's WHERE seek gathered the range terms of one NUMERIC field into one [low, high] walk, but each DATE range term became its own open-ended probe, costed alone: in `D >= DATE 'a' AND D <= DATE 'b'` the wide side failed the cost rule (max(1000, N/4)), so the seek read only one bound, or nothing (S0 baseline, 1M rows: 23,856 candidates for 11,341 rows, or a full scan). The range terms of one date field now merge into one probe, the tighter bound winning (a strict one kept on equal keys; the walk is inclusive and the WHERE re-check drops the equal-to-bound rows). Measured 1M rows, cloud Linux: a one-month range 2.5 s (scan) -> 0.1 s; a 300-query random date-range differential gave identical answers (3 more queries seek; one ORDER BY now sorts 0 seeked rows instead of riding a tag over 1M). SqlselDateRangeSeekV1 grades four exact blocks on a 3,000-row fixture with 10 rows a day: DRS-1 and DRS-2 (the access path names both bounds and the candidates are the rows in range; the pre-change build prints range=<=20200210, candidates=410), DRS-3 (crossed bounds find nothing), DRS-4 (COUNT FOR gives the same 100). Disposable SANDBOX DRSFIX erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::SqlselDateRangeSeekV1,
+        true    // SQLSEL's access-path line prints through cli::cmdout
     }
 }};
 
@@ -10455,6 +10465,32 @@ bool require_lines_in_transcript_block(const std::string& transcript,
     return true;
 }
 
+// SQLSEL_DATE_RANGE_SEEK (2026-12-21 PT, DQ-0210): both bounds in one walk.
+bool validate_sqlsel_date_range_seek(const std::string& transcript)
+{
+    const char* L = "SQLSEL_DATE_RANGE_SEEK";
+    static constexpr std::array<const char*, 4> d1{{
+        "SQLSEL: WHERE access path -- CDX seek (tag=D, range=>=20200201 and <=20200210, candidates=100).",
+        "COUNT(*)", "100", "1 row(s) selected."}};
+    static constexpr std::array<const char*, 4> d2{{
+        "SQLSEL: WHERE access path -- CDX seek (tag=D, range=>=20200205 and <20200220, candidates=160).",
+        "COUNT(*)", "150", "1 row(s) selected."}};
+    static constexpr std::array<const char*, 4> d3{{
+        "SQLSEL: WHERE access path -- CDX seek (tag=D, range=>=20200601 and <=20200201, candidates=0).",
+        "COUNT(*)", "0", "1 row(s) selected."}};
+    static constexpr std::array<const char*, 1> d4{{"100"}};
+    if (!require_exact_transcript_block(transcript, L, "DRS-1", d1) ||
+        !require_exact_transcript_block(transcript, L, "DRS-2", d2) ||
+        !require_exact_transcript_block(transcript, L, "DRS-3", d3) ||
+        !require_exact_transcript_block(transcript, L, "DRS-4", d4)) {
+        return false;
+    }
+    std::cout << "SQLSEL_DATE_RANGE_SEEK: PASS -- a date range seeks both bounds in one tag\n"
+                 "  walk (candidates = the rows in range), crossed bounds find nothing, and\n"
+                 "  COUNT FOR agrees.\n";
+    return true;
+}
+
 // FOR_ROW_TEST (2026-12-21 PT, DQ-0208): LIST, SCAN and SORT select the rows
 // COUNT counts, and SCAN says what it could not evaluate.
 static std::string frt_strip_prompt(const std::string& line)
@@ -14092,6 +14128,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_aggs_selector(transcript);
         case RegressionValidator::ForRowTestV1:
             return validate_for_row_test(transcript);
+        case RegressionValidator::SqlselDateRangeSeekV1:
+            return validate_sqlsel_date_range_seek(transcript);
         case RegressionValidator::DotscriptOutV1:
             return validate_dotscript_out(transcript);
         case RegressionValidator::TuptalkV1:
