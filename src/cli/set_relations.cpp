@@ -14,6 +14,7 @@
 //           user messaging belong in the command layer that calls into it.
 
 #include "set_relations.hpp"
+#include "cli/index_assist.hpp"   // DQ-0209: the shared index probe
 
 #include "cli/command_output.hpp"
 #include "help/helpdata_messages.hpp"
@@ -672,14 +673,14 @@ static bool is_char_key_type(char t) noexcept { return t == 'C' || t == 'c'; }
 // the stored text upper-cased and padded. The two agree on every row EXCEPT a
 // child value that begins with a blank or a control character: the scan trims
 // it, the key keeps it, so a seek for "ABC" would miss a child holding " ABC".
-// Such keys sort below every printable one, so one short walk from the start of
-// the tag answers the question for the whole tag: past the all-blank keys, the
-// first key must not begin with a byte <= 0x20. If one does (or the walk is
-// longer than kCharCheckCap blank keys), this child tag is scanned for the
-// command. Checked once per child/tag per hop scope, so only inside a scope.
+// Such keys sort below every printable one, so two short range probes answer
+// the question for the whole tag (cli::index_assist::c_tag_holds_leading_space,
+// the rule SQLSEL's text seek uses; DQ-0209 replaced this file's own walk past
+// the blank keys, which gave up after 100,000 of them). If the tag holds one,
+// this child tag is scanned for the command. Checked once per child/tag per hop
+// scope, so only inside a scope.
 // A numeric-looking needle also scans: values_match compares two numeric
 // literals AS NUMBERS ("7" equals "007"), which no text key can do.
-static constexpr std::size_t kCharCheckCap = 100000;
 static constexpr std::size_t kCharWalkCap = 4096;
 
 // CharKeyVerdict is defined above release_hop_seekers(): libc++ needs the
@@ -687,33 +688,6 @@ static constexpr std::size_t kCharWalkCap = 4096;
 static std::vector<CharKeyVerdict>& char_key_verdicts() {
     static std::vector<CharKeyVerdict> v;
     return v;
-}
-
-static bool char_tag_has_no_leading_blank_values(xindex::IndexManager& im, std::size_t field_len) {
-    const xindex::Key blank = im.buildActiveTagBaseKeyFromString(std::string());
-    if (blank.size() < field_len) return false;
-    const std::size_t prefix = blank.size() - field_len;   // the NULL class byte, when the field carries it
-    auto cur = im.scan(xindex::Key{}, xindex::Key{});
-    if (!cur) return false;
-    xindex::Key k;
-    xindex::RecNo r = 0;
-    std::size_t blanks = 0;
-    bool more = cur->first(k, r);
-    while (more) {
-        if (k.size() != blank.size()) return false;
-        if (prefix > 0 && k[0] != blank[0]) {               // a NULL-class key: below every value
-            more = cur->next(k, r);
-            continue;
-        }
-        if (k == blank) {
-            if (++blanks > kCharCheckCap) return false;
-            more = cur->next(k, r);
-            continue;
-        }
-        const unsigned char first = static_cast<unsigned char>(k[prefix]);
-        return first > 0x20;                                 // the lowest non-blank value decides
-    }
-    return true;                                             // only blank or NULL keys
 }
 
 static bool char_keys_seekable(xbase::DbArea& child, int field1, xindex::IndexManager& im) {
@@ -728,7 +702,9 @@ static bool char_keys_seekable(xbase::DbArea& child, int field1, xindex::IndexMa
     v.field1 = field1;
     try {
         const auto& fds = child.fields();
-        v.ok = char_tag_has_no_leading_blank_values(im, static_cast<std::size_t>(fds[static_cast<std::size_t>(field1 - 1)].length));
+        // DQ-0209: the shared C-tag rule SQLSEL's text seek uses (one copy).
+        v.ok = !cli::index_assist::c_tag_holds_leading_space(
+            &im, static_cast<std::size_t>(fds[static_cast<std::size_t>(field1 - 1)].length));
     } catch (...) {
         v.ok = false;
     }
@@ -819,55 +795,21 @@ static bool cdx_hop_seek_matches(xbase::DbArea& child,
     if (char_key && !char_keys_seekable(child, field1, *im)) return false;
 
     try {
-        const xindex::Key key = im->buildActiveTagBaseKeyFromString(needle);
-        if (key.empty()) return false;
-        // Character key: the walk starts at the needle's PREFIX (see below).
-        const std::size_t fl = static_cast<std::size_t>(fds[static_cast<std::size_t>(field1 - 1)].length);
-        if (char_key && key.size() < fl) return false;
-        const std::size_t prefix = char_key ? key.size() - fl : 0;
-        const std::size_t n = prefix + std::min(needle.size(), fl);
-        const xindex::Key lo = char_key ? xindex::Key(key.begin(), key.begin() + static_cast<std::ptrdiff_t>(n)) : key;
-        auto cursor = im->seek(lo);
-        if (!cursor) return false;
-        std::vector<int> cands;
-        xindex::Key landed;
-        xindex::RecNo r = 0;
-        const int32_t rc = child.recCount();
-        bool found = cursor->first(landed, r);
+        // DQ-0209: the key walks are the shared probe's (cli/index_assist).
+        std::vector<std::uint64_t> keyed;
         if (!char_key) {
-            while (found && landed == key) {
-                const auto rn = static_cast<int64_t>(r);
-                if (rn <= 0 || rn > rc) return false;      // index disagrees with table
-                cands.push_back(static_cast<int>(rn));
-                found = cursor->next(landed, r);
-            }
+            if (!cli::index_assist::append_equal_key(*im, needle, keyed)) return false;
         } else {
-            // Character key: the cursor sits at the needle's PREFIX, not its padded
-            // key, because the scan also trims TRAILING whitespace -- a child value
-            // "ABC<tab>" equals "ABC" there, and its key "ABC<tab>  " sorts just below
-            // "ABC   ". Every key that is the prefix followed only by whitespace is a
-            // candidate. Keys under one prefix sort by the next byte, and every
-            // whitespace byte is <= 0x20, so the first key whose next byte is above
-            // 0x20 ends the walk. Keys in between ("ABC DEF" for "ABC") are stepped
-            // over; past kCharWalkCap of them the hop scans instead.
-            std::size_t stepped = 0;
-            while (found && landed.size() == key.size() &&
-                   std::equal(lo.begin(), lo.end(), landed.begin())) {
-                bool tail_blank = true;
-                for (std::size_t i = n; i < landed.size(); ++i) {
-                    if (!textio::is_space(static_cast<unsigned char>(landed[i]))) { tail_blank = false; break; }
-                }
-                if (tail_blank) {
-                    const auto rn = static_cast<int64_t>(r);
-                    if (rn <= 0 || rn > rc) return false;  // index disagrees with table
-                    cands.push_back(static_cast<int>(rn));
-                } else if (static_cast<unsigned char>(landed[n]) > 0x20) {
-                    break;                                 // no whitespace-only tail past here
-                } else if (++stepped > kCharWalkCap) {
-                    return false;                          // too many near misses: scan
-                }
-                found = cursor->next(landed, r);
-            }
+            const std::size_t fl = static_cast<std::size_t>(fds[static_cast<std::size_t>(field1 - 1)].length);
+            if (cli::index_assist::append_char_key_trimmed(*im, needle, fl, kCharWalkCap, keyed) !=
+                cli::index_assist::RangeWalk::Ok) return false;   // unusable, or too many near misses: scan
+        }
+        const int32_t rc = child.recCount();
+        std::vector<int> cands;
+        cands.reserve(keyed.size());
+        for (std::uint64_t r : keyed) {
+            if (r == 0 || r > static_cast<std::uint64_t>(rc)) return false;   // index disagrees with table
+            cands.push_back(static_cast<int>(r));
         }
         std::sort(cands.begin(), cands.end());
         ScopedEngineSelect focus(&child);

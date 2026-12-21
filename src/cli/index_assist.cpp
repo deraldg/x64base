@@ -10,7 +10,8 @@
 // Index-assisted selection step S1: see include/cli/index_assist.hpp. The
 // technique follows Rushmore (Fox Software, FoxPro 2.0; later Microsoft).
 // Moved verbatim from sqlsel_statement.cpp (plan_where_seek_terms,
-// read_source_by_keys, c_tag_holds_leading_space, restore_index_tag).
+// read_source_by_keys, c_tag_holds_leading_space, restore_index_tag), and in
+// DQ-0209 the RelTalk hop's character-key walk (set_relations.cpp).
 
 #include "cli/index_assist.hpp"
 
@@ -79,6 +80,38 @@ RangeWalk append_key_range(xindex::IndexManager& im,
     while (found) {
         if (rec >= 1) out.push_back(static_cast<std::uint64_t>(rec));
         if (out.size() > limit) return RangeWalk::TooMany;
+        found = cursor->next(landed, rec);
+    }
+    return RangeWalk::Ok;
+}
+
+RangeWalk append_char_key_trimmed(xindex::IndexManager& im, const std::string& needle,
+                                  std::size_t field_len, std::size_t step_cap,
+                                  std::vector<std::uint64_t>& out) {
+    const xindex::Key key = im.buildActiveTagBaseKeyFromString(needle);
+    if (key.empty() || key.size() < field_len) return RangeWalk::Unusable;
+    const std::size_t prefix = key.size() - field_len;   // the NULL class byte, when the field carries it
+    const std::size_t n = prefix + std::min(needle.size(), field_len);
+    const xindex::Key lo(key.begin(), key.begin() + static_cast<std::ptrdiff_t>(n));
+    auto cursor = im.seek(lo);
+    if (!cursor) return RangeWalk::Unusable;
+    xindex::Key landed;
+    xindex::RecNo rec = 0;
+    std::size_t stepped = 0;
+    bool found = cursor->first(landed, rec);
+    while (found && landed.size() == key.size() &&
+           std::equal(lo.begin(), lo.end(), landed.begin())) {
+        bool tail_blank = true;
+        for (std::size_t i = n; i < landed.size(); ++i) {
+            if (!textio::is_space(static_cast<unsigned char>(landed[i]))) { tail_blank = false; break; }
+        }
+        if (tail_blank) {
+            out.push_back(static_cast<std::uint64_t>(rec));
+        } else if (static_cast<unsigned char>(landed[n]) > 0x20) {
+            break;                                         // no whitespace-only tail past here
+        } else if (++stepped > step_cap) {
+            return RangeWalk::TooMany;                     // too many near misses
+        }
         found = cursor->next(landed, rec);
     }
     return RangeWalk::Ok;
