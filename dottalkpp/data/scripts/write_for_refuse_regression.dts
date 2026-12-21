@@ -68,7 +68,9 @@ RECALL FOR LEFT(TXT,4) = "PACK"
 COUNT DELETED
 FORMULA "WFR-W4-END"
 
-* W5: REPLACE ... FOR refuses and the field keeps its value.
+* W5: REPLACE ... FOR with an unknown function refuses and the field keeps
+* its value. (Before 2026-12-21 REPLACE refused every FOR; since DQ-0216 FOR
+* is the scoped form, so this arm now grades the evaluation refusal.)
 GO 1
 FORMULA "WFR-W5-BEGIN"
 REPLACE TOPICKEY WITH "X" FOR NOSUCHFN(TXT) > 0
@@ -81,9 +83,9 @@ REPLACE TXT WITH "FOR SALE"
 FORMULA "WFR-W6-END"
 ? "WFR_M2_quoted_for_is_a_value:" + (TRIM(TXT) = "FOR SALE")
 
-* W7: REPLACE ... WHILE refuses too.
+* W7: REPLACE ... WHILE that cannot be evaluated refuses too.
 FORMULA "WFR-W7-BEGIN"
-REPLACE TOPICKEY WITH "Z" WHILE .T.
+REPLACE TOPICKEY WITH "Z" WHILE NOSUCHFN(TXT) > 0
 FORMULA "WFR-W7-END"
 ? "WFR_M3_replace_while_wrote_nothing:" + (TRIM(TOPICKEY) = "DOT|PACK")
 

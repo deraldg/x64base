@@ -319,6 +319,7 @@ enum class RegressionValidator {
     CnxRamLoadV1,        // 2026-12-14 a RAM posture LOAD reattaches its CNX
     CdxSeekV1,           // 2026-12-14 SEEK/INDEXSEEK under CDX through IIndexBackend::walkValue
     InxSeekV1,           // 2026-12-21 bare SEEK under a single-order .inx reads the field from its header
+    ReplaceScopeV1,      // 2026-12-21 scoped REPLACE (DQ-0216)
     CnxSkipOrderV1,      // 2026-12-14 SKIP / ERSATZ under CNX follow the index's own order
     CnxTreeWalkV1,       // 2026-12-14 SKIP / GO TOP under a BPTREE CNX order walk the tree
     IndexContractV1,     // 2026-12-14 one answer table across every index container/engine pair
@@ -466,7 +467,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 209> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 210> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -2347,11 +2348,20 @@ constexpr std::array<RegressionSpec, 209> kRegressionSpecs{{
     {
         "WRITE_FOR_REFUSE",
         "write_for_refuse_regression.dts",
-        "DELETE, RECALL AND REPLACE REFUSE A FOR THEY CANNOT USE, BEFORE ANY ROW CHANGES (owner ruling 2026-12-15 PT: 'pros win -- we don't have a legacy to protect'). After COUNT_EVAL_REFUSE the writing commands still had the hole: DELETE FOR and RECALL FOR read every row whose predicate could not be evaluated as a non-match and printed '0 deleted' / '0 recalled'; and REPLACE, which has no FOR or WHILE clause, took the whole tail as the value, so REPLACE TOPICKEY WITH \"X\" FOR <pred> STORED the text of the clause in the field. DELETE FOR and RECALL FOR now read SelectionResult::eval_error_rows after selection and before any write, and refuse with the first message; REPLACE refuses a FOR or WHILE word that stands outside quotes and parentheses. WriteForRefuseV1 grades six exact blocks and three true markers: W1/W3/W5 are the discriminators (each refusal followed by a reading that proves nothing changed: COUNT DELETED stays 0, then 1; the field keeps DOT|PACK), W2/W4 the counterweight (a working function FOR still deletes and recalls), M2 the quoted word FOR is still a value, W7/M3 WHILE refuses. Negative control, cloud Linux 2026-12-15 on the pre-change build: W1 '0 deleted', W3 '0 recalled', M1 and M3 .F. (the clause text was written). COPY has no FOR clause and already refuses one. Disposable SANDBOX WFRFIX erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        "DELETE, RECALL AND REPLACE REFUSE A FOR THEY CANNOT USE, BEFORE ANY ROW CHANGES (owner ruling 2026-12-15 PT: 'pros win -- we don't have a legacy to protect'). After COUNT_EVAL_REFUSE the writing commands still had the hole: DELETE FOR and RECALL FOR read every row whose predicate could not be evaluated as a non-match and printed '0 deleted' / '0 recalled'; and REPLACE, which has no FOR or WHILE clause, took the whole tail as the value, so REPLACE TOPICKEY WITH \"X\" FOR <pred> STORED the text of the clause in the field. DELETE FOR and RECALL FOR now read SelectionResult::eval_error_rows after selection and before any write, and refuse with the first message; REPLACE refuses a FOR or WHILE word that stands outside quotes and parentheses. WriteForRefuseV1 grades six exact blocks and three true markers: W1/W3/W5 are the discriminators (each refusal followed by a reading that proves nothing changed: COUNT DELETED stays 0, then 1; the field keeps DOT|PACK), W2/W4 the counterweight (a working function FOR still deletes and recalls), M2 the quoted word FOR is still a value, W7/M3 WHILE refuses. Negative control, cloud Linux 2026-12-15 on the pre-change build: W1 '0 deleted', W3 '0 recalled', M1 and M3 .F. (the clause text was written). COPY has no FOR clause and already refuses one. Disposable SANDBOX WFRFIX erased at both ends; mints no catalog row. Explicit-run until soaked. 2026-12-21 (DQ-0216, scoped REPLACE): REPLACE now HAS FOR and WHILE, so W5 and W7 grade the evaluation refusal (unknown function in FOR / WHILE) instead of a blanket refusal; M1 and M3 still prove nothing was written. The scoped form itself is graded by REPLACE_SCOPE.",
         false,
         false,
         RegressionValidator::WriteForRefuseV1,
         true    // DELETE/RECALL counts and the refusals are cli::cmdout lines
+    },
+    {
+        "REPLACE_SCOPE",
+        "replace_scope_regression.dts",
+        "SCOPED REPLACE (DQ-0216, owner card 2026-12-21 'Add scoped REPLACE'; found by the local-model test, whose models wrote REPLACE ALL GPA WITH 4 FOR MAJOR = \"MATH\" and were refused). REPLACE <field> WITH <value> takes ALL, REST, NEXT n or RECORD n, FOR and WHILE after the value, and the scope may come before the field as in dBase; FOR alone means ALL and WHILE means REST, stopping at the first false row. TWO PHASES: every row is selected and its WITH value evaluated and checked (currency, width/type, constraint gate, table-buffer room) before any row is written, so one bad row writes nothing; the writes then go through the same funnel as single-record REPLACE (TABLE ON buffers, ROLLBACK undoes; TABLE OFF maintains indexes). ReplaceScopeV1 grades twenty RS_ field markers in order and ten exact blocks: S1 the model-test form with the cursor kept, S2 a per-row value, S3 trailing ALL / NEXT 2 / RECORD 4, S4 WHILE stopping, S5 FOR with WHILE, S6 SET FILTER and SET DELETED, S7 a CDX tag following the write (SEEK), S8 TABLE ON then ROLLBACK; W1 a value that fits three rows but not record 3 writes no row (the two-phase discriminator), W2/W3 an unevaluable FOR / WHILE, W4 a memo field (refused in the scoped form), W5 two scopes, W6 NEXT 0. NOT CLAIMED: REST and NEXT under an index order follow the shared selector, which compares record numbers, not order position. Disk sandbox (dbf/sandbox, indexes/sandbox, lmdb/sandbox), RSCFIX erased at both ends; needs an LMDB build; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::ReplaceScopeV1,
+        true    // REPLACE counts and refusals are cli::cmdout lines
     },
     {
         "ODBC_CLIENT",
@@ -9326,6 +9336,57 @@ bool validate_scan_bound_eval(const std::string& transcript)
     return true;
 }
 
+// REPLACE_SCOPE (2026-12-21 PT, DQ-0216): scoped REPLACE, two phases.
+bool validate_replace_scope(const RegressionSpec& spec, const std::string& transcript)
+{
+    const char* L = "REPLACE_SCOPE";
+    static constexpr std::array<const char*, 1> s1{{"REPLACE: 2 replaced"}};
+    static constexpr std::array<const char*, 1> w1{{
+        "REPLACE: record 3: invalid numeric for field - refusing; nothing was written."}};
+    static constexpr std::array<const char*, 3> s3{{
+        "REPLACE: 4 replaced", "REPLACE: 2 replaced", "REPLACE: 1 replaced"}};
+    static constexpr std::array<const char*, 1> w5{{
+        "REPLACE: only one scope (ALL, REST, NEXT n, RECORD n) may be given - refusing; nothing was written."}};
+    static constexpr std::array<const char*, 1> w6{{
+        "REPLACE: NEXT needs a whole number of 1 or more - refusing; nothing was written."}};
+    static constexpr std::array<const char*, 1> s4{{"REPLACE: 2 replaced"}};
+    static constexpr std::array<const char*, 1> w2{{
+        "REPLACE FOR error: unknown function 'NOSUCHFN' (4 row(s) could not be evaluated) - refusing; nothing was written."}};
+    static constexpr std::array<const char*, 1> w3{{
+        "REPLACE WHILE error: unknown function 'NOSUCHFN' (at record 1) - refusing; nothing was written."}};
+    static constexpr std::array<const char*, 1> w4{{
+        "REPLACE: field NOTE is a memo or BLOB field, which scoped REPLACE (ALL/REST/NEXT/RECORD/FOR/WHILE) does not write yet; use REPLACE on one record at a time - refusing; nothing was written."}};
+    static constexpr std::array<const char*, 1> s8{{"REPLACE: 4 replaced (buffered)"}};
+    if (!require_exact_transcript_block(transcript, L, "RS-S1", s1) ||
+        !require_exact_transcript_block(transcript, L, "RS-W1", w1) ||
+        !require_exact_transcript_block(transcript, L, "RS-S3", s3) ||
+        !require_exact_transcript_block(transcript, L, "RS-W5", w5) ||
+        !require_exact_transcript_block(transcript, L, "RS-W6", w6) ||
+        !require_exact_transcript_block(transcript, L, "RS-S4", s4) ||
+        !require_exact_transcript_block(transcript, L, "RS-W2", w2) ||
+        !require_exact_transcript_block(transcript, L, "RS-W3", w3) ||
+        !require_exact_transcript_block(transcript, L, "RS-W4", w4) ||
+        !require_exact_transcript_block(transcript, L, "RS-S8", s8)) {
+        return false;
+    }
+    static constexpr std::array<const char*, 20> kMarkers = {{
+        "RS_M01_cursor_kept", "RS_M02_math_row1", "RS_M03_csci_untouched",
+        "RS_M04_math_row3", "RS_M05_per_row_value", "RS_M06_w1_row1_unchanged",
+        "RS_M07_w1_row2_unchanged", "RS_M08_all_row1", "RS_M09_next_row2",
+        "RS_M10_next_row3", "RS_M11_record4", "RS_M12_while_row2",
+        "RS_M13_while_stopped", "RS_M14_for_skipped_row1", "RS_M15_for_while_row3",
+        "RS_M16_w2_w3_wrote_nothing", "RS_M17_filter_skipped_row1",
+        "RS_M18_deleted_row4_skipped", "RS_M19_index_follows", "RS_M20_rollback_undid"
+    }};
+    if (!validate_true_marker_contract(transcript, spec.name, "RS_", kMarkers)) {
+        return false;
+    }
+    std::cout << "REPLACE_SCOPE: PASS -- scope, FOR and WHILE select the right rows, the value\n"
+                 "  is evaluated per row, one row that does not fit writes nothing, and the\n"
+                 "  index, the table buffer and the cursor behave as for single-record REPLACE.\n";
+    return true;
+}
+
 // WRITE_FOR_REFUSE (2026-12-15 PT): DELETE/RECALL/REPLACE refuse a FOR they
 // cannot use, before any row changes.
 bool validate_write_for_refuse(const RegressionSpec& spec, const std::string& transcript)
@@ -9340,9 +9401,9 @@ bool validate_write_for_refuse(const RegressionSpec& spec, const std::string& tr
         "1"}};
     static constexpr std::array<const char*, 2> w4{{"1 recalled", "0"}};
     static constexpr std::array<const char*, 1> w5{{
-        "REPLACE: FOR is not supported in REPLACE yet - refusing; nothing was written."}};
+        "REPLACE FOR error: unknown function 'NOSUCHFN' (3 row(s) could not be evaluated) - refusing; nothing was written."}};
     static constexpr std::array<const char*, 1> w7{{
-        "REPLACE: WHILE is not supported in REPLACE yet - refusing; nothing was written."}};
+        "REPLACE WHILE error: unknown function 'NOSUCHFN' (at record 1) - refusing; nothing was written."}};
     if (!require_exact_transcript_block(transcript, L, "WFR-W1", w1) ||
         !require_exact_transcript_block(transcript, L, "WFR-W2", w2) ||
         !require_exact_transcript_block(transcript, L, "WFR-W3", w3) ||
@@ -9360,8 +9421,8 @@ bool validate_write_for_refuse(const RegressionSpec& spec, const std::string& tr
         return false;
     }
     std::cout << "WRITE_FOR_REFUSE: PASS -- DELETE FOR and RECALL FOR refuse an unevaluable\n"
-                 "  predicate and change nothing, working FORs still write, REPLACE refuses FOR\n"
-                 "  and WHILE without writing, and a quoted FOR is still a value.\n";
+                 "  predicate and change nothing, working FORs still write, REPLACE refuses an\n"
+                 "  unevaluable FOR and WHILE without writing, and a quoted FOR is still a value.\n";
     return true;
 }
 
@@ -13884,6 +13945,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_for_null(transcript);
         case RegressionValidator::WriteForRefuseV1:
             return validate_write_for_refuse(spec, transcript);
+        case RegressionValidator::ReplaceScopeV1:
+            return validate_replace_scope(spec, transcript);
         case RegressionValidator::OdbcClientV1:
             return validate_odbc_client(transcript);
         case RegressionValidator::CmdHelpRootsV1:
