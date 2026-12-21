@@ -41,54 +41,10 @@ try {
     # and the build stops before dottalkpp. The Workbench exe itself is built,
     # so a second build finds it up to date, skips the copy and goes on.
     $buildArgs = @('--build', 'build', '--target', 'dottalkpp', '--config', 'Release')
-    $PSNativeCommandUseErrorActionPreference = $false
-    # Another build writing D:\code\ccode\build at the same time (another
-    # thread's check, an IDE) makes LINK/LIB fail with LNK1104 on a file it is
-    # still writing. Name every compiler/linker/MSBuild process running now,
-    # wait (up to 10 min) until none is left, then build once more.
-    function Get-OtherBuilds {
-        @(Get-CimInstance Win32_Process -Filter "Name='MSBuild.exe' OR Name='cl.exe' OR Name='link.exe' OR Name='lib.exe' OR Name='cmake.exe' OR Name='ninja.exe'" -ErrorAction SilentlyContinue |
-            Where-Object { $_.ProcessId -ne $PID })
-    }
-    function Describe-Builds($procs) {
-        ($procs | ForEach-Object {
-            $par = Get-CimInstance Win32_Process -Filter "ProcessId=$($_.ParentProcessId)" -ErrorAction SilentlyContinue
-            $cmd = "$($_.CommandLine)"; if ($cmd.Length -gt 120) { $cmd = $cmd.Substring(0, 120) + '...' }
-            "$($_.Name) PID $($_.ProcessId) (parent $(if ($par) { "$($par.Name) PID $($par.ProcessId)" } else { 'exited' })): $cmd"
-        }) -join '; '
-    }
-    $others = Get-OtherBuilds
-    if ($others.Count -gt 0) {
-        "Builds already running before this one: $(Describe-Builds $others)" | Out-File -Append -FilePath $runLog
-        Write-Host "Another build is running ($($others.Count) process(es)); waiting up to 10 minutes for it to finish..."
-        $deadline = (Get-Date).AddMinutes(10)
-        while ((Get-OtherBuilds).Count -gt 0 -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 10 }
-        $verdicts['Other build before ours'] = "WAITED ($(Describe-Builds $others))"
-    }
-    $mark = if (Test-Path $runLog) { (Get-Content $runLog).Count } else { 0 }
-    cmake @buildArgs *>&1 | Out-File -Append -FilePath $runLog
-    $rc = $LASTEXITCODE
-    for ($try = 1; $rc -ne 0 -and $try -le 2; $try++) {
-        $tailLog = Get-Content $runLog | Select-Object -Skip $mark
-        if ($tailLog -match 'StageWorkbench: could not copy') {
-            $verdicts['Workbench staging'] = 'WARN (a running Workbench held dottalkpp\bin\arctictalk_workbench.exe; not staged, built again without it)'
-        }
-        elseif ($tailLog -match 'LNK1104') {
-            $held = ($tailLog | Where-Object { $_ -match 'LNK1104' } | Select-Object -First 1).Trim()
-            $now = Get-OtherBuilds
-            $verdicts["Build retry $try"] = "WARN ($($held.Substring(0, [Math]::Min(160, $held.Length))); other builds then: $(if ($now.Count) { Describe-Builds $now } else { 'none seen' }))"
-            $deadline = (Get-Date).AddMinutes(10)
-            while ((Get-OtherBuilds).Count -gt 0 -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 10 }
-            Start-Sleep -Seconds 5
-        }
-        else { break }
-        $mark = (Get-Content $runLog).Count
-        cmake @buildArgs *>&1 | Out-File -Append -FilePath $runLog
-        $rc = $LASTEXITCODE
-    }
-    $PSNativeCommandUseErrorActionPreference = $true
-    if ($rc -ne 0) { throw "cmake build failed (exit $rc); see the runs log" }
-    $verdicts['Build (Release)'] = 'PASS'
+    . $(if ($PSScriptRoot -and (Test-Path (Join-Path $PSScriptRoot 'CheckWait.ps1'))) { Join-Path $PSScriptRoot 'CheckWait.ps1' } else { 'D:\code\ccode\tools\checks\pr\CheckWait.ps1' })
+    Invoke-CheckBuild -BuildArgs $buildArgs -RunLog $runLog -Verdicts $verdicts
+    # Two checks never run engine specs in dottalkpp\data at once (CheckWait.ps1).
+    Enter-CheckData -Verdicts $verdicts
 
     # Stage the fresh build into the runtime bin before any datarun call.
     $built = Join-Path (Get-Location) 'build\src\Release\dottalkpp.exe'
@@ -148,6 +104,7 @@ catch {
     }
 }
 finally {
+    if (Get-Command Exit-CheckData -ErrorAction SilentlyContinue) { Exit-CheckData }
     Write-Host ''
     Write-Host '==== Index-assisted selection DQ-0212 plan report check summary ===='
     foreach ($k in $verdicts.Keys) { Write-Host ('{0,-38} {1}' -f $k, $verdicts[$k]) }
