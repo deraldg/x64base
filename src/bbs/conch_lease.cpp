@@ -46,6 +46,10 @@ inline const SeedKey kSeedKeys[] = {
     { "git:x64base-staging", "C:/x64base",             "staging repository" },
     { "git:x64base-site",    "D:/dev/x64base-site",    "x64base.com site repository" },
     { "git:dottalkpp-lean",  "D:/dev/dottalkpp-lean",  "dottalkpp.com site repository" },
+    // Not a repository: the development data tree that check scripts run engine
+    // specs and suites in (tools/checks/pr/CheckWait.ps1, 2026-12-21 PT). Two
+    // checks running specs there at once trample each other's fixtures.
+    { "data:ccode",          "D:/code/ccode/dottalkpp/data", "development data tree (check scripts' spec and suite runs)" },
 };
 
 std::string upper(std::string s) {

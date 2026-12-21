@@ -64,7 +64,8 @@ before you stop, and about hourly while working. Rule: `AGENTS.md`,
 ## 3. The conch: one landing at a time
 
 The conch is a lease from `dottalk_bbsd` on one repository key
-(`git:ccode`, `git:x64base-staging`, `git:x64base-site`, `git:dottalkpp-lean`).
+(`git:ccode`, `git:x64base-staging`, `git:x64base-site`, `git:dottalkpp-lean`), plus
+`data:ccode` for the development data tree, which check scripts hold around spec and suite runs.
 It guards landings (worktree add, commit, stash, merge, push), not editing.
 Full rules: `AI_PORTAL.md`, "The Conch"; design and rulings C-a..C-o:
 `docs/maintenance/X64BASE_CONCH_LEASE_LOCK_SCOPING_V1.md`.

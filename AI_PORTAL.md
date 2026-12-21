@@ -1086,6 +1086,7 @@ conch can come later):
 | `git:x64base-staging` | `C:\x64base` |
 | `git:x64base-site` | `D:\dev\x64base-site` |
 | `git:dottalkpp-lean` | `D:\dev\dottalkpp-lean` |
+| `data:ccode` | not a repository: `D:\code\ccode\dottalkpp\data`, held by check scripts around their spec and suite runs (`tools/checks/pr/CheckWait.ps1`, 2026-12-21) |
 
 It guards **landings**: worktree creation, commit, stash, merge and push. It
 does not guard editing files. Git's own `.git/index.lock` still stops two git
