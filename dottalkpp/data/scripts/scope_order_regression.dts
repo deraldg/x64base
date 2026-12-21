@@ -1,0 +1,116 @@
+* ============================================================================
+* SCOPE_ORDER -- REST and NEXT n follow the index order (DQ-0220)
+*
+* Status: CANDIDATE / explicit-run. Found 2026-12-21 while building scoped
+* REPLACE (DQ-0216); owner 2026-12-21 "no separate pr -- continue work under
+* current umbrella". The shared selector (cli::scan::collect_selected_recnos,
+* used by DELETE, RECALL and REPLACE) took REST / NEXT n as "rows with a record
+* number at or above the current one", so under an index order REST from B in
+* A,B,C,D,E took B and E only. It now starts at the current row's POSITION in
+* the order, as dBase and FoxPro do.
+* Safety: MUTATING (SANDBOX only; table and index files erased at both ends)
+*
+* Fixture (VFP table; INX attaches to classic tables):
+*   SOR_T  NAME C(4) / N N(3,0)
+*   rec 1 D, rec 2 C, rec 3 A, rec 4 B, rec 5 E     order by NAME: A B C D E
+*
+* Arms (fence SO-<arm>-BEGIN/END, graded exactly by ScopeOrderV1; SO_ markers
+* are field comparisons that must read .T.):
+*   O1 SEEK "B", REPLACE REST          -> B C D E (4 rows; old build: 2)
+*   O2 SEEK "C", REPLACE NEXT 2        -> C D     (old build: B C)
+*   O3 SEEK "B", REPLACE WHILE <= "D"  -> B C D   (WHILE means REST; old: 1)
+*   O4 SEEK "D", DELETE REST           -> D E     (old build: all five)
+*   O6 no order, GO 2, REPLACE REST    -> recs 2..5 (counterweight: physical
+*      order reads the same either way)
+* NOT CLAIMED: RECALL REST / NEXT walk PHYSICAL order on purpose (an order
+* vector may leave deleted rows out), so they do not follow the index; DELETED
+* scans in cmd_recall.cpp set ordered_snapshot = false.
+* ============================================================================
+
+SET ECHO OFF
+STOP_ON_ERROR OFF
+SET TALK OFF
+SET DELETED OFF
+SET PATH DBF dbf/sandbox
+SET PATH INDEXES indexes/sandbox
+
+FORMULA "SO-BEGIN"
+WORKSPACE CLOSE
+CLOSE ALL
+ERASE SOR_T CONFIRM
+
+SELECT 0
+CREATE VFP SOR_T (NAME C(4), N N(3,0))
+APPEND
+REPLACE NAME WITH "D"
+APPEND
+REPLACE NAME WITH "C"
+APPEND
+REPLACE NAME WITH "A"
+APPEND
+REPLACE NAME WITH "B"
+APPEND
+REPLACE NAME WITH "E"
+INDEX ON NAME TAG sor_t_name
+CLOSE ALL
+
+USE SOR_T
+SET INDEX TO sor_t_name
+SET NEAR OFF
+
+* O1: REST from B.
+SEEK "B"
+FORMULA "SO-O1-BEGIN"
+REPLACE REST N WITH 1
+FORMULA "SO-O1-END"
+GO 2
+? "SO_M01_rest_took_c:" + (N = 1)
+GO 1
+? "SO_M02_rest_took_d:" + (N = 1)
+GO 3
+? "SO_M03_rest_left_a:" + EMPTY(N)
+
+* O2: NEXT 2 from C.
+SEEK "C"
+FORMULA "SO-O2-BEGIN"
+REPLACE NEXT 2 N WITH 2
+FORMULA "SO-O2-END"
+GO 1
+? "SO_M04_next_took_d:" + (N = 2)
+GO 4
+? "SO_M05_next_left_b:" + (N = 1)
+
+* O3: WHILE (REST) from B, stopping at E.
+SEEK "B"
+FORMULA "SO-O3-BEGIN"
+REPLACE N WITH 3 WHILE NAME <= "D"
+FORMULA "SO-O3-END"
+GO 1
+? "SO_M06_while_took_d:" + (N = 3)
+GO 5
+? "SO_M07_while_left_e:" + (N = 1)
+
+* O4: DELETE REST from D.
+SEEK "D"
+FORMULA "SO-O4-BEGIN"
+DELETE REST
+FORMULA "SO-O4-END"
+GO 3
+? "SO_M08_delete_left_a:" + (.NOT. DELETED())
+GO 5
+? "SO_M09_delete_took_e:" + DELETED()
+
+* O6: physical order, counterweight.
+SET ORDER TO 0
+GO 2
+FORMULA "SO-O6-BEGIN"
+REPLACE REST N WITH 9
+FORMULA "SO-O6-END"
+GO 1
+? "SO_M10_physical_left_rec1:" + (N = 3)
+GO 3
+? "SO_M11_physical_took_rec3:" + (N = 9)
+
+CLOSE ALL
+ERASE SOR_T CONFIRM
+FORMULA "SO-END"
