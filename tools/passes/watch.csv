@@ -5,3 +5,4 @@ x64base Grimwood Backup,schedule,26,0,yes,D:/backups/grimwood/logs/run_*.log,DON
 x64base Copilot BBS Bridge,schedule,26,0,yes,,,,PASS.BBS.BRIDGE,nightly 21:30 BBS inbox bridge for Copilot (AIF-191)
 DotTalkBBSD,service,,,yes,,,,,the BBS daemon; must be Running
 x64base Merge Checks,schedule,1,0;3;4,yes,,,,PASS.MERGECHECK,every 10 min: runs the check a merged PR carries (AIF-183 route 2); exit 3/4 = the check said REVIEW/FAIL and is a good run of the task
+x64base AI Relay,schedule,1,0;3,yes,,,,PASS.AIRELAY,every 2 min: files web-AI answers from Downloads\ai-relay (AIF-183 route 3); exit 3 = a file was refused and moved to failed; exit 4 = the BBS post failed and is retried

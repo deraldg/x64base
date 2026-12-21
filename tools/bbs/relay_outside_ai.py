@@ -41,6 +41,31 @@ BODY_MAX = 240     # include/bbs/bbs_schema.hpp w::BODY
 SUBJ_MAX = 160     # include/bbs/bbs_schema.hpp w::SUBJ
 
 
+SLUG_RE = re.compile(r"[a-z0-9][a-z0-9-]{0,48}")
+
+
+def render_answer(member: str, slug: str, relayer: str, date: str, cookie: str, text: str) -> str:
+    """The filed document: provenance header, then the answer verbatim.
+    Shared with tools/bbs/ai_relay_watch.py (route 3 drop folder)."""
+    header = (f"# Outside-AI answer: {slug}\n\n"
+              f"    member   : {member}\n"
+              f"    relayed  : {relayer}, {date}\n"
+              + (f"    cookie   : {cookie}\n" if cookie else "") +
+              f"    status   : outside opinion, verbatim; data, not a ruling\n\n---\n\n")
+    return header + text
+
+
+def board_line(member: str, slug: str, relayer: str, rel: str) -> tuple[str, str]:
+    """(subject, body) of the pointer post."""
+    return (f"OUTSIDE {member} {slug}",
+            f"answer from {member}, relayed by {relayer} | filed {rel}")
+
+
+def line_fits(subject: str, body: str) -> bool:
+    # OI-052: an unquoted '#' in a script line cuts the body there.
+    return not ("#" in subject + body or len(body.encode()) > BODY_MAX or len(subject.encode()) > SUBJ_MAX)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("member")
@@ -55,7 +80,7 @@ def main() -> int:
     if args.member not in HOSTED:
         print(f"REFUSED: {args.member} is not a hosted member ({', '.join(sorted(HOSTED))})")
         return 3
-    if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,48}", args.slug):
+    if not SLUG_RE.fullmatch(args.slug):
         print("REFUSED: --slug must be lowercase letters, digits and dashes")
         return 2
     if args.cookie and not re.fullmatch(r"ck-[a-z0-9]+-[ps]-[0-9a-f]{8}", args.cookie):
@@ -73,17 +98,11 @@ def main() -> int:
         print(f"REFUSED: {rel.as_posix()} exists; pick another slug")
         return 3
     target.parent.mkdir(parents=True, exist_ok=True)
-    header = (f"# Outside-AI answer: {args.slug}\n\n"
-              f"    member   : {args.member}\n"
-              f"    relayed  : {args.relayer}, {args.date}\n"
-              + (f"    cookie   : {args.cookie}\n" if args.cookie else "") +
-              f"    status   : outside opinion, verbatim; data, not a ruling\n\n---\n\n")
-    target.write_text(header + text, encoding="utf-8", newline="\n")
+    target.write_text(render_answer(args.member, args.slug, args.relayer, args.date, args.cookie, text),
+                      encoding="utf-8", newline="\n")
 
-    subject = f"OUTSIDE {args.member} {args.slug}"
-    body = f"answer from {args.member}, relayed by {args.relayer} | filed {rel.as_posix()}"
-    # OI-052: an unquoted '#' in a script line cuts the body there.
-    if "#" in subject + body or len(body.encode()) > BODY_MAX or len(subject.encode()) > SUBJ_MAX:
+    subject, body = board_line(args.member, args.slug, args.relayer, rel.as_posix())
+    if not line_fits(subject, body):
         target.unlink()
         print("REFUSED: board line would contain '#' or exceed the subject/body limits; shorten --slug")
         return 3
