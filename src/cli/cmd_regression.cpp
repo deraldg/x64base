@@ -347,7 +347,8 @@ enum class RegressionValidator {
     AggsSelectorV1,      // 2026-12-20 SUM/AVG/MIN/MAX/AGGS ALL take the shared selector (DQ-0207)
     ForRowTestV1,        // 2026-12-21 LIST/SCAN/SORT test FOR with the shared row test (DQ-0208)
     SqlselDateRangeSeekV1, // 2026-12-21 both bounds of a date range in one tag walk (DQ-0210)
-    ForFieldCallV1        // 2026-12-21 a FOR calling a function on a field compiles once (DQ-0211)
+    ForFieldCallV1,       // 2026-12-21 a FOR calling a function on a field compiles once (DQ-0211)
+    ForBangNotV1          // 2026-12-21 `!` is NOT in FOR and WHERE (DQ-0224, DQ-0211 item 3)
 };
 
 struct RegressionSpec {
@@ -471,7 +472,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 214> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 215> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -2429,6 +2430,15 @@ constexpr std::array<RegressionSpec, 214> kRegressionSpecs{{
         false,
         RegressionValidator::ForFieldCallV1,
         true    // COUNT, SUM and LIST print through cli::cmdout
+    },
+    {
+        "FOR_BANG_NOT",
+        "for_bang_not_regression.dts",
+        "`!` IS NOT IN FOR AND WHERE CONDITIONS, AS IN FOXPRO (2026-12-21 PT, DQ-0224 and DQ-0211 item 3; owner card 'All three, as recommended', index-assisted selection lane, owner order 'clarity first' step 2). The expression lexer knew `!=` but not a lone `!`, so COUNT FOR !L, LIST FOR !DELETED(), LOCATE FOR !L and SQLSEL ... WHERE !L refused with \"unexpected character '!'\", and SCAN FOR !L matched no row in silence until DQ-0208 (now it reports the rows it could not evaluate). One lexer rule: a `!` not followed by `=` is the NOT keyword, with NOT's precedence (below the comparisons, so !N > 5 is NOT (N > 5), as NOT N > 5 already was). A differential of 17 `!` conditions against their NOT spellings (COUNT, SUM, LOCATE, LIST, SCAN, SORT, DELETE and RECALL FOR, SQLSEL WHERE, ?) gave identical answers. ForBangNotV1 grades BNG-1 (COUNT FOR !L equals NOT L; !(ID > 4) AND !L), BNG-2 (LIST), BNG-3 (SCAN), BNG-4 (SQLSEL WHERE !L; the pre-change build refuses all four) and BNG-5 (`!=` is still not-equal; '!' inside a string is a character). Disposable SANDBOX BNGFIX erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::ForBangNotV1,
+        true    // COUNT, SCAN and SQLSEL print through cli::cmdout
     }
 }};
 
@@ -10639,6 +10649,45 @@ bool validate_for_field_call(const std::string& transcript)
                  "  a character answer as the whole FOR is still refused.\n";
     return true;
 }
+// FOR_BANG_NOT (2026-12-21 PT, DQ-0224): `!` is NOT in FOR and WHERE.
+bool validate_for_bang_not(const std::string& transcript)
+{
+    const char* L = "FOR_BANG_NOT";
+    auto lines = [&](const char* id, std::vector<std::string>& out) -> bool {
+        std::vector<std::string> raw;
+        std::string error;
+        if (!transcript_block(transcript, std::string(id) + "-BEGIN", std::string(id) + "-END", raw, error)) {
+            std::cout << L << ": FAIL -- " << error << "\n";
+            return false;
+        }
+        out.clear();
+        for (const auto& l : raw) {
+            const std::string t = frt_strip_prompt(l);
+            if (!t.empty()) out.push_back(t);
+        }
+        return true;
+    };
+    auto exact = [&](const char* id, const std::vector<std::string>& want) -> bool {
+        std::vector<std::string> b;
+        if (!lines(id, b)) return false;
+        std::size_t k = 0;
+        for (const auto& l : b) if (k < want.size() && l == want[k]) ++k;
+        if (k == want.size()) return true;
+        std::cout << L << ": FAIL -- " << id << " expected '" << want[k] << "'\n";
+        for (const auto& l : b) std::cout << "  got: " << l << "\n";
+        return false;
+    };
+    if (!exact("BNG-1", {"6", "6", "3"})) return false;
+    if (!exact("BNG-2", {"1 1", "2 2", "2 record(s) listed (limit 20). Use LIST ALL to show more."})) return false;
+    if (!exact("BNG-3", {"8", "ENDSCAN: 1 match(es), 1 iteration(s) over 1 line(s)."})) return false;
+    if (!exact("BNG-4", {"6"})) return false;
+    if (!exact("BNG-5", {"8", "1"})) return false;
+    std::cout << "FOR_BANG_NOT: PASS -- `!` is NOT in COUNT, LIST, SCAN and SQLSEL; `!=` is\n"
+                 "  still not-equal and '!' in a string is a character.\n";
+    return true;
+}
+
+
 
 
 // AGGS_SELECTOR (2026-12-20 PT, DQ-0207): the aggregates take the shared
@@ -14197,6 +14246,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_sqlsel_date_range_seek(transcript);
         case RegressionValidator::ForFieldCallV1:
             return validate_for_field_call(transcript);
+        case RegressionValidator::ForBangNotV1:
+            return validate_for_bang_not(transcript);
         case RegressionValidator::DotscriptOutV1:
             return validate_dotscript_out(transcript);
         case RegressionValidator::TuptalkV1:
