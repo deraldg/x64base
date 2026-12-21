@@ -63,10 +63,21 @@ Per table: USE, COUNT, LIST NEXT 2, GO BOTTOM, DISPLAY.
    gap 4 (code page on read) and gap 5 (CDX/NTX/DBC/ADD read-only) as their
    own items.
 
-## Licensing (needs the owner's ruling)
+## Licensing (ruled by the owner 2026-12-21 PT)
 
-Xbase++ is a commercial product (Alaska Software); its sample data is not
-known to be redistributable. The VFP Northwind is Microsoft sample data. Until
-ruled: keep the folder out of git (this PR adds it to .gitignore), use it only
-as local test input, and credit Alaska Software and Microsoft wherever results
-are published.
+A sample database is not public domain, so each source is ruled on its own:
+
+- Northwind (Microsoft's Northwind Traders, first shipped as the Access
+  sample): may be published for comparison work, but only from Microsoft's
+  sql-server-samples repository (https://github.com/microsoft/sql-server-samples),
+  which states its samples are under the MIT licence. Credit Microsoft with
+  the MIT notice. The VFP DBF copy in xbasepp_datasets is not the published
+  source.
+- Xbase++ sample tables (cars, customer, dgetcust, mhelp, parts, bmpdb): ship
+  with Alaska Software's commercial product; no public licence found. Local
+  test input only; neither the data nor results built on it are published.
+- The folder's SQLite and PostgreSQL Northwind copies: no source or licence
+  attached; local oracle only.
+
+The folder stays out of git (.gitignore). Credit Alaska Software for Xbase++
+wherever these local findings are described.
