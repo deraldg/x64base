@@ -697,6 +697,13 @@ void cmd_LIST(xbase::DbArea& a, std::istringstream& iss) {
             return r;
         };
     }
+    // SET OPTIMIZE REPORT (DQ-0212): one line after the listing.
+    cli::scan::PlanLineAtExit plan_line;
+    if (matcher && matcher->active()) {
+        plan_line = cli::scan::PlanLineAtExit(
+            "LIST FOR", "row-at-a-time (LIST walks its own order, scope and limit)",
+            [&matcher] { return matcher->plan_text(); });
+    }
 
     const int32_t total = a.recCount();
     if (total <= 0) {

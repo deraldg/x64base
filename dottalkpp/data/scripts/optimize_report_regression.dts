@@ -1,0 +1,91 @@
+* ============================================================================
+* OPTIMIZE_REPORT -- SET OPTIMIZE REPORT says how rows were chosen
+*
+* Status: CANDIDATE / explicit-run. DQ-0212 (2026-12-21 PT), index-assisted
+* selection lane (Rushmore-style, after Fox Software's FoxPro 2.0 Rushmore,
+* now Microsoft's), owner order "clarity first" step 3 (a visible plan),
+* ruling R-e.
+* Safety: MUTATING (SANDBOX only; self-bootstrapping and self-erasing)
+*
+* WHY THIS SPEC EXISTS. The selection paths (the shared FOR selector, the
+* row test LIST/SCAN/SORT use, LOCATE/CONTINUE, the SQLSEL WHERE seek) chose
+* rows without saying how. SET OPTIMIZE REPORT ON prints one "OPTIMIZE:" line
+* after each command, in plain words: the walk, the block skipping, whether
+* the condition was compiled once, and why SQLSEL did not seek. It never
+* changes an answer: OPR-1 (report OFF) and OPR-2 (report ON) count the same
+* rows, and OPR-9 (OFF again) prints no OPTIMIZE line.
+*
+* OPRFIX: 3,000 rows, N = RECNO() (tagged), B = MOD(RECNO(), 10) (no tag).
+* ============================================================================
+
+SET ECHO OFF
+SET TALK OFF
+STOP_ON_ERROR OFF
+SET PATH DBF dbf/sandbox
+SET PATH INDEXES indexes/sandbox
+SET PATH LMDB lmdb/sandbox
+SET OPTIMIZE REPORT OFF
+
+FORMULA "OPR-BEGIN"
+
+ERASE TABLE OPRFIX CONFIRM
+CREATE X64 OPRFIX (N N(6,0), B N(4,0))
+USE OPRFIX
+APPEND MANY 3000
+SQLSEL UPDATE OPRFIX SET N = RECNO(), B = MOD(RECNO(), 10) WHERE RECNO() > 0
+INDEX ON N TAG N
+SET ORDER TO 0
+
+FORMULA "OPR-1-BEGIN"
+SET OPTIMIZE REPORT
+COUNT FOR B > 5
+FORMULA "OPR-1-END"
+
+SET OPTIMIZE REPORT ON
+
+FORMULA "OPR-2-BEGIN"
+COUNT FOR B > 5
+FORMULA "OPR-2-END"
+
+FORMULA "OPR-3-BEGIN"
+SET FILTER TO N > 0
+COUNT FOR B > 5
+SET FILTER TO
+FORMULA "OPR-3-END"
+
+FORMULA "OPR-4-BEGIN"
+SUM B FOR B > 5
+FORMULA "OPR-4-END"
+
+FORMULA "OPR-5-BEGIN"
+GO TOP
+LIST NEXT 10 FOR B > 5
+FORMULA "OPR-5-END"
+
+FORMULA "OPR-6-BEGIN"
+LOCATE FOR B = 7
+FORMULA "OPR-6-END"
+
+FORMULA "OPR-7-BEGIN"
+SQLSEL SELECT COUNT(*) FROM OPRFIX WHERE N = 5
+SQLSEL SELECT COUNT(*) FROM OPRFIX WHERE N = 5 OR N = 6
+SQLSEL SELECT COUNT(*) FROM OPRFIX WHERE B = 3
+SQLSEL SELECT COUNT(*) FROM OPRFIX WHERE N > 1
+SQLSEL SELECT COUNT(*) FROM OPRFIX WHERE N = 0
+SQLSEL SELECT COUNT(*) FROM OPRFIX WHERE N = 5 AND N <> 7
+FORMULA "OPR-7-END"
+
+FORMULA "OPR-8-BEGIN"
+SET OPTIMIZE ON
+FORMULA "OPR-8-END"
+
+SET OPTIMIZE REPORT OFF
+
+FORMULA "OPR-9-BEGIN"
+SQLSEL SELECT COUNT(*) FROM OPRFIX WHERE N = 5 OR N = 6
+COUNT FOR B > 5
+FORMULA "OPR-9-END"
+
+USE
+ERASE TABLE OPRFIX CONFIRM
+FORMULA "OPR-END"

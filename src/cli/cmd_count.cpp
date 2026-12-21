@@ -400,6 +400,7 @@ static void emit_selected_rows(xbase::DbArea& area,
     cli::scan::SelectionSpec scope_spec = sel_spec;
     scope_spec.use_expr = false;
     scope_spec.expr.clear();
+    scope_spec.report_as.clear();   // the in-scope pre-pass is not the command's plan
     const cli::scan::SelectionResult scope = cli::scan::collect_selected_recnos(area, scope_spec);
 
     const std::unordered_set<uint64_t> hit(matched.recnos.begin(), matched.recnos.end());
@@ -525,7 +526,8 @@ void cmd_COUNT(xbase::DbArea& area, std::istringstream& args)
         // counted 0), and it read every record in tag order, 17x slower than
         // this selector on 1M rows. One selection path, one meaning of `=`.
         {
-            const cli::scan::SelectionSpec sel_spec = to_selection_spec(spec);
+            cli::scan::SelectionSpec sel_spec = to_selection_spec(spec);
+            sel_spec.report_as = "COUNT";   // SET OPTIMIZE REPORT line (DQ-0212)
             const cli::scan::SelectionResult sel = cli::scan::collect_selected_recnos(area, sel_spec);
 
             // 2026-12-15 PT: the compile check above exempts predicates with a

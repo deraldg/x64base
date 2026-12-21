@@ -387,11 +387,21 @@ void cmd_LOCATE(xbase::DbArea& A, std::istringstream& iss)
 
     const bool use_dottalk = looks_complex_where(where_text);
 
+    // SET OPTIMIZE REPORT (DQ-0212): one line after LOCATE's own output. The
+    // tag path below walks the active tag from its first key and tests each
+    // row it reaches; it never seeks, so the report says so.
+    cli::scan::PlanLineAtExit plan_line;
+
     // --- CDX fast path
     if (!use_dottalk) {
         int found_recno = 0;
 
         if (try_locate_cdx_simple(A, where_text, found_recno)) {
+            plan_line = cli::scan::PlanLineAtExit(
+                "LOCATE FOR",
+                "walks the active tag " + orderstate::activeTag(A) +
+                    " from its first key and tests each row it reaches (a walk, not a seek)",
+                [] { return std::string("simple comparison checked per row"); });
             if (found_recno > 0) {
                 A.setFound(true);
                 cli::cmdout::print_message(dottalk::helpdata::MessageId::LocateFoundText);
@@ -417,6 +427,11 @@ void cmd_LOCATE(xbase::DbArea& A, std::istringstream& iss)
     // the same way CONTINUE does (cmd_continue.cpp continue_ordered_shared), so
     // LOCATE and CONTINUE walk one sequence.
     const int32_t start_rec = A.recno();
+    plan_line = cli::scan::PlanLineAtExit(
+        "LOCATE FOR",
+        orderstate::hasOrder(A) ? "row-at-a-time in the active order, stops at the first match"
+                                : "row-at-a-time in physical order, stops at the first match",
+        [] { return std::string("condition checked per row as text (LOCATE and CONTINUE are not on the compiled path yet)"); });
     std::vector<int32_t> sequence;
     if (orderstate::hasOrder(A)) {
         std::vector<uint64_t> recnos;
