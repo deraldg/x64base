@@ -1,4 +1,4 @@
-# Windows check for row-lock escalation (PR 628, DQ-0225, AIF-177; owner
+# Windows check for row-lock escalation (PR 629, DQ-0225, AIF-177; owner
 # 2026-12-21 PT card "Escalate past a measured N"). SQLSEL: once a
 # transaction's row locks on one table would pass N
 # (DOTTALK_ROW_LOCK_ESCALATE, default 1000; 0 = never), it takes the
@@ -58,8 +58,8 @@ try {
     git merge-base --is-ancestor 1e40e871c HEAD
     $merged = ($LASTEXITCODE -eq 0)
     $PSNativeCommandUseErrorActionPreference = $true
-    if (-not $merged) { throw 'PR 628 is not merged into development yet (commit 1e40e871c is missing). Merge PR 628 on GitHub, then run this script again.' }
-    $verdicts['PR 628 present'] = 'PASS'
+    if (-not $merged) { throw 'PR 629 is not merged into development yet (commit 1e40e871c is missing). Merge PR 629 on GitHub, then run this script again.' }
+    $verdicts['PR 629 present'] = 'PASS'
 
     Write-Host 'Building dottalkpp + the lock and journal tests + x64base_sqld + sqld_smoke + uidef_two_client_test (output in the runs log)...'
     $buildArgs = @('--build', 'build', '--target', 'dottalkpp', 'dottalkpp_lock_protocol_test', 'dottalkpp_table_state_store_test', 'x64base_sqld', 'sqld_smoke', 'uidef_two_client_test', '--config', 'Release')
