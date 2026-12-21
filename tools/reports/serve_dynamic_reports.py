@@ -35,6 +35,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import html
+import http.client
 import http.server
 import ipaddress
 import json
@@ -302,6 +303,9 @@ class ReportsNotReady(RuntimeError):
 
 DEFAULT_REFRESH_SECONDS = 300
 DEFAULT_BUILD_TIMEOUT = 600
+DEFAULT_UPSTREAM_TIMEOUT = 120  # first byte from the website; a first next-dev compile is slow
+UPSTREAM_CONNECT_TIMEOUT = 5
+PROXY_CHUNK = 64 * 1024
 BUILDING_RELOAD_SECONDS = 15
 
 
@@ -316,8 +320,12 @@ class DynamicReportServer(http.server.ThreadingHTTPServer):
     def __init__(self, address, handler, *, repo_root: Path, upstream: str,
                  write_enabled: bool = False,
                  refresh_seconds: int = DEFAULT_REFRESH_SECONDS,
-                 build_timeout: int = DEFAULT_BUILD_TIMEOUT):
+                 build_timeout: int = DEFAULT_BUILD_TIMEOUT,
+                 upstream_timeout: float = DEFAULT_UPSTREAM_TIMEOUT,
+                 connect_timeout: float = UPSTREAM_CONNECT_TIMEOUT):
         super().__init__(address, handler)
+        self.upstream_timeout = upstream_timeout
+        self.connect_timeout = connect_timeout
         self.repo_root = repo_root
         self.upstream = upstream.rstrip("/")
         self.write_enabled = write_enabled  # console Execute on the shared surface
@@ -771,42 +779,110 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if include_body:
             self._write(body)
 
-    def _proxy(self, *, include_body: bool):
-        target = self.server.upstream + self.path
-        request = urllib.request.Request(target, method="GET" if include_body else "HEAD")
-        for key in ("Accept", "Accept-Language", "User-Agent"):
-            value = self.headers.get(key)
-            if value:
-                request.add_header(key, value)
-        try:
-            response = urllib.request.urlopen(request, timeout=30)
-        except urllib.error.HTTPError as exc:
-            response = exc
-        except urllib.error.URLError as exc:
-            message = (
-                "The local website server is unavailable, but /reports/ remains "
-                f"available.\n\nUpstream: {self.server.upstream}\n{exc}\n"
-            ).encode("utf-8", "replace")
-            self.send_response(502)
-            self.send_header("Content-Type", "text/plain; charset=utf-8")
-            self.send_header("Content-Length", str(len(message)))
-            self.end_headers()
-            if include_body:
-                self._write(message)
-            return
+    def _upstream_down(self, code: int, error: str, *, include_body: bool):
+        """A small HTML page for a website upstream that is refused (502) or hung (504)."""
+        what = ("is not answering: it accepted the connection but sent nothing back"
+                if code == 504 else "is not reachable")
+        page = (
+            '<!doctype html><html><head><meta charset="utf-8">'
+            '<title>Local website not answering</title></head>'
+            '<body style="font-family:system-ui,-apple-system,sans-serif;'
+            'max-width:44rem;margin:3rem auto;padding:0 1rem;line-height:1.5">'
+            '<h1>Local website not answering</h1>'
+            f'<p>The local website (next dev on :3002) {html.escape(what)}.</p>'
+            '<p><a href="/AI/">/AI/</a> still works; it is served by this gateway.</p>'
+            "<p>Fix: close the :3002 window and this gateway's :3000 window, then run "
+            '<code>.\\start-ai.ps1</code> again from D:\\code\\ccode (it refuses a port that '
+            'is still occupied). Check first with <code>.\\start-ai.ps1 -Status</code>.</p>'
+            f'<p>Upstream: <code>{html.escape(self.server.upstream + self.path)}</code><br>'
+            f'Error: <code>{html.escape(error)}</code></p>'
+            '</body></html>'
+        )
+        self.log_message("upstream %d for %s: %s", code, self.path, error)
+        self._send_html(code, page, include_body=include_body)
 
-        body = response.read() if include_body else b""
-        self.send_response(response.status)
-        for key, value in response.headers.items():
-            lower = key.lower()
-            if lower in HOP_BY_HOP_HEADERS or lower == "content-length":
-                continue
-            self.send_header(key, value)
-        if include_body:
-            self.send_header("Content-Length", str(len(body)))
-        self.end_headers()
-        if include_body:
-            self._write(body)
+    def _proxy(self, *, include_body: bool):
+        """Pass a request to the website upstream and stream its answer back.
+
+        Connect is short (connect_timeout); the first byte may take
+        upstream_timeout, because a first `next dev` compile can be slow. The
+        body is relayed in chunks as it arrives, never buffered whole. All
+        request headers pass except hop-by-hop ones and Host: Next.js client
+        navigation needs RSC, Next-Router-State-Tree, Next-Url and the
+        prefetch headers. Accept-Encoding passes too, and the body is relayed
+        byte for byte with its Content-Encoding.
+        """
+        split = urllib.parse.urlsplit(self.server.upstream)
+        conn_cls = (http.client.HTTPSConnection if split.scheme == "https"
+                    else http.client.HTTPConnection)
+        conn = conn_cls(split.hostname, split.port,
+                        timeout=self.server.connect_timeout)
+        dropped = set(HOP_BY_HOP_HEADERS) | {"host", "proxy-connection", "content-length"}
+        for token in self.headers.get("Connection", "").split(","):
+            if token.strip():
+                dropped.add(token.strip().lower())
+        headers = {}
+        for key, value in self.headers.items():
+            if key.lower() not in dropped:
+                headers[key] = value
+        headers["Host"] = split.netloc
+        headers["Connection"] = "close"
+        method = "GET" if include_body else "HEAD"
+        try:
+            try:
+                conn.connect()
+            except OSError as exc:
+                self._upstream_down(502, f"{type(exc).__name__}: {exc}",
+                                    include_body=include_body)
+                return
+            conn.sock.settimeout(self.server.upstream_timeout)
+            try:
+                conn.request(method, self.path, headers=headers)
+                response = conn.getresponse()
+            except (TimeoutError, OSError) as exc:  # socket.timeout is TimeoutError
+                code = 504 if isinstance(exc, TimeoutError) else 502
+                detail = (f"no answer within {self.server.upstream_timeout} s"
+                          if code == 504 else f"{type(exc).__name__}: {exc}")
+                self._upstream_down(code, detail, include_body=include_body)
+                return
+            except http.client.HTTPException as exc:
+                self._upstream_down(502, f"{type(exc).__name__}: {exc}",
+                                    include_body=include_body)
+                return
+
+            self.send_response(response.status)
+            length = None
+            for key, value in response.getheaders():
+                lower = key.lower()
+                if lower in HOP_BY_HOP_HEADERS:
+                    continue
+                if lower == "content-length":
+                    length = value
+                    continue
+                self.send_header(key, value)
+            if length is not None:
+                self.send_header("Content-Length", length)
+            # Without a length the body is close-delimited, which is valid for
+            # this HTTP/1.0 handler; with one, closing afterwards is harmless.
+            self.send_header("Connection", "close")
+            self.close_connection = True
+            self.end_headers()
+            if not include_body:
+                return
+            try:
+                while True:
+                    chunk = response.read1(PROXY_CHUNK) if hasattr(response, "read1") \
+                        else response.read(PROXY_CHUNK)
+                    if not chunk:
+                        break
+                    if not self._write(chunk):
+                        return
+                    self.wfile.flush()
+            except (TimeoutError, OSError, http.client.HTTPException) as exc:
+                # Headers are already sent; all we can do is stop and close.
+                self.log_message("upstream body for %s stopped: %s", self.path, exc)
+        finally:
+            conn.close()
 
     def log_message(self, fmt: str, *args):
         timestamp = dt.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
@@ -833,6 +909,10 @@ def parse_args(argv=None):
     parser.add_argument("--build-timeout", type=int, default=DEFAULT_BUILD_TIMEOUT,
                         help="seconds one report build may run before it is stopped "
                              f"(default {DEFAULT_BUILD_TIMEOUT})")
+    parser.add_argument("--upstream-timeout", type=float, default=DEFAULT_UPSTREAM_TIMEOUT,
+                        help="seconds to wait for the website upstream's first byte before "
+                             "answering 504 (default %(default)s; connect allows "
+                             f"{UPSTREAM_CONNECT_TIMEOUT} s)")
     return parser.parse_args(argv)
 
 
@@ -855,6 +935,7 @@ def main(argv=None) -> int:
             write_enabled=args.enable_write,
             refresh_seconds=max(10, args.refresh_seconds),
             build_timeout=max(30, args.build_timeout),
+            upstream_timeout=max(1.0, args.upstream_timeout),
         )
     except OSError as exc:
         print(f"cannot bind gateway to {args.bind}:{args.port}: {exc}", file=sys.stderr)
@@ -863,7 +944,8 @@ def main(argv=None) -> int:
     print(
         f"Dynamic local AI views:  http://{args.bind}:{args.port}/AI/   (alias: /reports/)\n"
         f"Maintenance console:     http://{args.bind}:{args.port}/AI/console   [{mode}]\n"
-        f"Website upstream:        {args.upstream}\n"
+        f"Website upstream:        {args.upstream}  (first-byte timeout "
+        f"{server.upstream_timeout:g} s)\n"
         f"Reports rebuild in the background every {server.refresh_seconds} s "
         f"(build timeout {server.build_timeout} s); pages serve the last good build."
     )
