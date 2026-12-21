@@ -1,13 +1,13 @@
 {
   "schema": "dottalk.help.producer_fingerprint.v1",
-  "stamped_at_utc": "2026-12-20T04:04:01Z",
+  "stamped_at_utc": "2026-12-21T03:20:32Z",
   "mined_roots": [
     "src",
     "include",
     "bindings"
   ],
   "inputs_files": 1246,
-  "inputs_sha256": "855b1dba42dc71897c8bf2bbf1ee33f281081239cc6126a2f7539400c4124695",
-  "store_sha256": "c043b4c9fb423670728942ac650f8f7ba467ee94397e295fb1bcdf0e0d9496e9",
+  "inputs_sha256": "c67d1cb28b66542969c8b9c5ec37db315c52bf336b73f3caf4d000326853716f",
+  "store_sha256": "527472454c3471a05fbcbb446abe3515789d5fce7e0c1593158a20ca08bdf0b7",
   "rule": "tracked files only (git ls-files); text hashed as git stores it; mined-file selection mirrors src/help/helpdata_source_miner.cpp"
 }
