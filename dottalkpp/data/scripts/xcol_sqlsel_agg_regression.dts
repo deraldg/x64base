@@ -24,12 +24,15 @@
 * G3 WHERE true on block 3, false on blocks 1-2; G4 the same, OFF.
 * G5 blanks (B) counted on their records; G6 the same, OFF.
 * G7 a WHERE false everywhere: NULL answers. G8 a table alias and x.A.
-* G9 a block WHERE leaves undecided, decided row by row (C2b-3); then the
-* row path, with the reason: GROUP BY,
-* COUNT(DISTINCT ..), SUM(<expr>), a C field, a stale copy.
+* G9 a block WHERE leaves undecided, decided row by row (C2b-3); SUM(A * 2)
+* from the copy (CG-1); then the row path, with the reason: GROUP BY,
+* COUNT(DISTINCT ..), a C field, a stale copy.
 * G10 the record pointer is where it was. G11 staged rows in an SQL
 * transaction send the statement to the rows (they read the staged value).
 * G12 SET COLUMNAR ON prints only when the copy was not used.
+* G13 (CG-1, 2026-12-21 PT) SUM / AVG of + - * / over N/F fields from the
+* copy, the same under OFF; a blank field reads 0; a NULL operand, a
+* function call and a C field send the statement to the rows.
 * ============================================================================
 
 SET ECHO OFF
@@ -137,6 +140,21 @@ SQLSEL SELECT SUM(F) FROM XSAFIX GROUP BY G HAVING SUM(F) > 1000000
 SET COLUMNAR AUTO
 BUILDCOL TRACE ON
 FORMULA "XSA-G12-END"
+
+FORMULA "XSA-G13-BEGIN"
+SQLSEL SELECT SUM(A * 2), AVG(E * (1 - G)), SUM(E / 7), SUM(A / G), COUNT(*) FROM XSAFIX WHERE A > 20000 / 2
+SET COLUMNAR OFF
+SQLSEL SELECT SUM(A * 2), AVG(E * (1 - G)), SUM(E / 7), SUM(A / G), COUNT(*) FROM XSAFIX WHERE A > 20000 / 2
+SET COLUMNAR AUTO
+SQLSEL SELECT SUM(B * 2 - 1), COUNT(*) FROM XSAFIX WHERE A > 17990
+SET COLUMNAR OFF
+SQLSEL SELECT SUM(B * 2 - 1), COUNT(*) FROM XSAFIX WHERE A > 17990
+SET COLUMNAR AUTO
+SQLSEL SELECT SUM(F * 2) FROM XSAFIX
+SQLSEL SELECT SUM(ROUND(E, 1)) FROM XSAFIX
+SQLSEL SELECT SUM(C + C) FROM XSAFIX
+SQLSEL SELECT SUM(X.A * 2) FROM XSAFIX AS X
+FORMULA "XSA-G13-END"
 
 BUILDCOL TRACE OFF
 USE

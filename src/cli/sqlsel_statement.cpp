@@ -101,6 +101,7 @@ extern "C" __declspec(dllimport) unsigned long __stdcall GetEnvironmentVariableA
 #include "cli/memo_display.hpp"         // DQ-0084 B2b: a BLOB cell is its bytes on the CLI too
 #include "cli/xcol_store.hpp"           // Columnar C2b-1: zone maps of a fresh column copy
 #include "cli/expr/bound_predicate.hpp" // Columnar C2b-1: WHERE leaves against block min/max
+#include "cli/expr/typed_batch.hpp"     // Columnar CG-1: the shared batch evaluator
 #endif
 
 extern "C" xbase::XBaseEngine* shell_engine();
@@ -6694,9 +6695,38 @@ bool try_xcol_aggregate(QueryExecution& execution, const std::string& from_claus
     std::vector<int> fields;                 // distinct 1-based fields read from the copy
     std::vector<std::size_t> item_col(items.size(), 0);
     std::vector<char> col_type;
+    std::vector<char> plain_field;           // CG-1: read by a plain item (counted per field)
+    // CG-1 (DQ-0245, ruling CG-a): SUM / AVG of + - * / over N/F fields and
+    // numbers, computed per block by the shared batch evaluator.
+    std::vector<int> item_expr(items.size(), -1);
+    std::vector<dottalk::expr::BatchNumeric> exprs;
     for (std::size_t i = 0; i < items.size(); ++i) {
         const AggregateItem& item = items[i];
         if (item.kind == AggregateKind::CountStar) continue;
+        if (item.argument_expression && !item.distinct && !item.post_expression &&
+            (item.kind == AggregateKind::Sum || item.kind == AggregateKind::Avg)) {
+            auto compiled = dottalk::expr::compile_where(item.source);
+            std::string expr_why;
+            dottalk::expr::BatchNumeric prepared;
+            // No qualifiers: the row path refuses alias.field inside an
+            // aggregate argument today (DQ-0234), so the copy must not
+            // answer it either (ruling CG-b). Pass {table.alias, table.name}
+            // here when DQ-0234 lands.
+            if (!compiled || !prepared.prepare(compiled.program.get(), *area, {}, &expr_why)) {
+                why = "an item the copy does not answer (" + item.label + (expr_why.empty() ? "" : ": " + expr_why) + ")";
+                return false;
+            }
+            for (const int f1 : prepared.fields()) {
+                if (std::find(fields.begin(), fields.end(), f1) != fields.end()) continue;
+                fields.push_back(f1);
+                col_type.push_back(static_cast<char>(std::toupper(static_cast<unsigned char>(
+                    area->fields()[static_cast<std::size_t>(f1 - 1)].type))));
+                plain_field.push_back(0);
+            }
+            item_expr[i] = static_cast<int>(exprs.size());
+            exprs.push_back(std::move(prepared));
+            continue;
+        }
         const bool plain = item.kind == AggregateKind::Count || item.kind == AggregateKind::Sum ||
                            item.kind == AggregateKind::Avg || item.kind == AggregateKind::Min ||
                            item.kind == AggregateKind::Max;
@@ -6722,7 +6752,8 @@ bool try_xcol_aggregate(QueryExecution& execution, const std::string& from_claus
         const int f1 = static_cast<int>(*index) + 1;
         const auto at = std::find(fields.begin(), fields.end(), f1);
         item_col[i] = static_cast<std::size_t>(at - fields.begin());
-        if (at == fields.end()) { fields.push_back(f1); col_type.push_back(t); }
+        if (at == fields.end()) { fields.push_back(f1); col_type.push_back(t); plain_field.push_back(1); }
+        else plain_field[item_col[i]] = 1;
     }
 
     // The WHERE must bind and be decided (True or False) for every block.
@@ -6820,6 +6851,10 @@ bool try_xcol_aggregate(QueryExecution& execution, const std::string& from_claus
     };
     std::vector<Col> cols(fields.size());
     cli::xcol::BlockValues bv, wbv;
+    std::vector<std::uint32_t> selection;          // CG-1: rows of the block the WHERE takes
+    std::vector<double> expr_values;
+    std::vector<double> expr_sums(exprs.size(), 0.0);
+    std::vector<std::size_t> expr_counts(exprs.size(), 0);
     bool ok = true;
     const auto decode = [](const unsigned char* p, char type) {
         double v = 0.0;
@@ -6850,32 +6885,42 @@ bool try_xcol_aggregate(QueryExecution& execution, const std::string& from_claus
         }
         const bool by_row = from_table ? static_cast<bool>(bound) : take[b] == 2;
         if (by_row && !from_table && !wreader.read(b, wbv, &why)) { ok = false; break; }
-        for (std::uint32_t r = 0; ok && r < bv.rows; ++r) {
-            if (bv.deleted[r]) continue;
-            const std::uint64_t recno = bv.first + r;
-            if (by_row) {
-                // The block test over one row: mn == mx == the row's value.
-                // A WHERE field cell the copy does not hold as a number (NULL,
-                // blank, '1e5') cannot be decided here, nor can a term the
-                // copy never judges; either sends the statement to the rows.
-                const auto verdict = dottalk::expr::zone_verdict(*bound, [&](int f1, double& mn, double& mx) {
-                    const auto at = std::find(wfields.begin(), wfields.end(), f1);
-                    if (at == wfields.end()) return false;
-                    const std::size_t k = static_cast<std::size_t>(at - wfields.begin());
-                    if (wbv.status[k][r] != 0) return false;
-                    mn = mx = decode(wbv.values[k].data() + static_cast<std::size_t>(r) * wreader.value_bytes(k), wtype[k]);
-                    return true;
-                });
-                if (verdict == dottalk::expr::BoundVerdict::Defer) {
-                    why = "WHERE is undecided for record " + std::to_string(recno) + " (block " +
-                          std::to_string(u + 1) + " of " + std::to_string(units) + ")";
-                    ok = false;
-                    break;
-                }
-                if (verdict == dottalk::expr::BoundVerdict::False) continue;
+        // CG-1 (DQ-0245): the block as typed batches, and the rows the WHERE
+        // takes as a selection list from the shared batch evaluator. A row the
+        // copy cannot decide (a WHERE field cell it does not hold as a number --
+        // NULL, blank, '1e5' -- or a term the zone rules never judge) sends the
+        // statement to the rows, after the rows before it, as before CG-1.
+        const auto as_batch = [&](const cli::xcol::BlockValues& v, const std::vector<int>& f1s,
+                                  const std::vector<char>& types, const cli::xcol::ColumnReader& rd) {
+            dottalk::expr::TypedBatch tb;
+            tb.first = v.first;
+            tb.rows = v.rows;
+            tb.deleted = bv.deleted.data();
+            for (std::size_t k = 0; k < f1s.size(); ++k) {
+                dottalk::expr::BatchColumn c;
+                c.field1 = f1s[k];
+                c.kind = types[k] == 'D' ? 'D' : 'N';
+                c.width = rd.value_bytes(k);
+                c.values = v.values[k].data();
+                c.status = v.status[k].data();
+                tb.columns.push_back(c);
             }
+            return tb;
+        };
+        const dottalk::expr::TypedBatch tb = as_batch(bv, fields, col_type, reader);
+        std::uint32_t deferred = 0;
+        bool all_decided = true;
+        if (by_row) {
+            const dottalk::expr::TypedBatch wtb = as_batch(wbv, wfields, wtype, wreader);
+            all_decided = dottalk::expr::select_batch(bound.get(), wtb, selection, &deferred);
+        } else {
+            dottalk::expr::select_batch(nullptr, tb, selection, nullptr);
+        }
+        for (const std::uint32_t r : selection) {
+            const std::uint64_t recno = bv.first + r;
             ++out.rows;
             for (std::size_t k = 0; k < fields.size(); ++k) {
+                if (!plain_field[k]) continue;
                 Col& c = cols[k];
                 const unsigned char st = bv.status[k][r];
                 if (st == 1) { ++c.nulls; continue; }
@@ -6895,6 +6940,20 @@ bool try_xcol_aggregate(QueryExecution& execution, const std::string& from_claus
                 if (!c.have || v > c.mx) { c.mx = v; c.mx_rec = recno; }
                 c.have = true;
             }
+            if (!ok) break;
+        }
+        // Expression arguments over the same selection, summed in record
+        // order with the row path's per-row text rounding (ruling CG-c).
+        for (std::size_t e = 0; ok && e < exprs.size(); ++e) {
+            expr_values.clear();
+            if (!exprs[e].compute(tb, selection, cell_is_blank, true, expr_values, &why)) { ok = false; break; }
+            for (const double v : expr_values) expr_sums[e] += v;
+            expr_counts[e] += expr_values.size();
+        }
+        if (ok && !all_decided) {
+            why = "WHERE is undecided for record " + std::to_string(bv.first + deferred) + " (block " +
+                  std::to_string(u + 1) + " of " + std::to_string(units) + ")";
+            ok = false;
         }
     }
     if (ok) {
@@ -6902,8 +6961,13 @@ bool try_xcol_aggregate(QueryExecution& execution, const std::string& from_claus
         for (std::size_t i = 0; i < items.size(); ++i) {
             const AggregateItem& item = items[i];
             if (item.kind == AggregateKind::CountStar) continue;
-            const Col& c = cols[item_col[i]];
             XcolAggregateItem& x = out.items[i];
+            if (item_expr[i] >= 0) {   // CG-1: never NULL or blank (NULL operands go to rows)
+                x.value_count = expr_counts[static_cast<std::size_t>(item_expr[i])];
+                x.sum = expr_sums[static_cast<std::size_t>(item_expr[i])];
+                continue;
+            }
+            const Col& c = cols[item_col[i]];
             x.nulls = c.nulls;
             x.blanks = c.blanks;
             x.value_count = c.values;
@@ -7454,6 +7518,12 @@ bool execute_aggregate_term(QueryExecution& execution, const std::string& tail,
                 compiled.program.get(), &materialize_view_ctx.view_for(scratch));
             swap_in(first);
         }
+        // CG-1 (DQ-0245): the column copy answered this argument (pure + - * /
+        // over N/F fields, so projected_expression_type gives 'N' on every
+        // row), and `source` holds no rows to type it from. With rows the row
+        // path would have typed it from the first one; with none it stays C.
+        if (xagg.used && source.rows.empty() && xagg.rows > 0)
+            column.ftype = projected_expression_type(compiled.program.get());
         if (column.ftype == 'N') column.fdec = 6;   // computed values print %.6f
         PreparedNumeric prepared;
         const bool use_prepared = prepared.prepare(compiled.program.get(), scratch);
