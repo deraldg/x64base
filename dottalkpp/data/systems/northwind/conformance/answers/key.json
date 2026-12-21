@@ -1,0 +1,254 @@
+{
+  "answered_by": "SQL Server 16.0.1230.4 Developer Edition (64-bit), collation SQL_Latin1_General_CP1_CI_AS",
+  "source_sha256": "3cc62b3fca6d244a47dbde698b809331e4f85988a0685b2b370717d431e94871",
+  "date": "2026-12-21",
+  "questions": {
+    "N01": {
+      "sql": "SELECT COUNT(*) AS Orders, (SELECT COUNT(*) FROM \"Order Details\") AS OrderLines, (SELECT COUNT(*) FROM Products) AS Products FROM Orders",
+      "kinds": [
+        "number",
+        "number",
+        "number"
+      ]
+    },
+    "N02": {
+      "sql": "SELECT City, CompanyName, ContactName, 'Customers' AS Relationship FROM Customers UNION SELECT City, CompanyName, ContactName, 'Suppliers' FROM Suppliers",
+      "kinds": [
+        "text",
+        "text",
+        "text",
+        "text"
+      ]
+    },
+    "N03": {
+      "sql": "SELECT P.ProductID, P.ProductName, P.SupplierID, P.CategoryID, P.QuantityPerUnit, P.UnitPrice, P.UnitsInStock, P.UnitsOnOrder, P.ReorderLevel, P.Discontinued, C.CategoryName FROM Products AS P JOIN Categories AS C ON C.CategoryID = P.CategoryID WHERE P.Discontinued = 0",
+      "kinds": [
+        "number",
+        "text",
+        "number",
+        "number",
+        "text",
+        "number",
+        "number",
+        "number",
+        "number",
+        "number",
+        "text"
+      ]
+    },
+    "N04": {
+      "sql": "SELECT O.OrderID, O.CustomerID, O.EmployeeID, O.OrderDate, O.RequiredDate, O.ShippedDate, O.ShipVia, O.Freight, O.ShipName, O.ShipAddress, O.ShipCity, O.ShipRegion, O.ShipPostalCode, O.ShipCountry, C.CompanyName, C.Address, C.City, C.Region, C.PostalCode, C.Country FROM Customers AS C JOIN Orders AS O ON C.CustomerID = O.CustomerID",
+      "kinds": [
+        "number",
+        "text",
+        "number",
+        "date",
+        "date",
+        "date",
+        "number",
+        "number",
+        "text",
+        "text",
+        "text",
+        "text",
+        "text",
+        "text",
+        "text",
+        "text",
+        "text",
+        "text",
+        "text",
+        "text"
+      ]
+    },
+    "N05": {
+      "sql": "SELECT ProductName, UnitPrice FROM Products WHERE UnitPrice > (SELECT AVG(UnitPrice) FROM Products)",
+      "kinds": [
+        "text",
+        "number"
+      ]
+    },
+    "N06": {
+      "sql": "SELECT DISTINCT C.CustomerID, C.CompanyName, C.City, C.Country FROM Customers AS C RIGHT JOIN Orders AS O ON C.CustomerID = O.CustomerID WHERE O.OrderDate >= '1997-01-01' AND O.OrderDate < '1998-01-01'",
+      "kinds": [
+        "text",
+        "text",
+        "text",
+        "text"
+      ]
+    },
+    "N07": {
+      "sql": "SELECT O.ShipName, O.ShipCity, O.ShipRegion, O.CustomerID, C.CompanyName AS CustomerName, E.FirstName + ' ' + E.LastName AS Salesperson, O.OrderID, O.OrderDate, O.RequiredDate, O.ShippedDate, S.CompanyName AS ShipperName, D.ProductID, P.ProductName, D.UnitPrice, D.Quantity, D.Discount, CAST(D.UnitPrice * D.Quantity * (1 - CAST(D.Discount AS DECIMAL(4,2))) AS DECIMAL(19,2)) AS ExtendedPrice, O.Freight FROM Orders AS O JOIN Customers AS C ON C.CustomerID = O.CustomerID JOIN Employees AS E ON E.EmployeeID = O.EmployeeID JOIN Shippers AS S ON S.ShipperID = O.ShipVia JOIN \"Order Details\" AS D ON D.OrderID = O.OrderID JOIN Products AS P ON P.ProductID = D.ProductID",
+      "kinds": [
+        "text",
+        "text",
+        "text",
+        "text",
+        "text",
+        "text",
+        "number",
+        "date",
+        "date",
+        "date",
+        "text",
+        "number",
+        "text",
+        "number",
+        "number",
+        "number",
+        "number",
+        "number"
+      ]
+    },
+    "N08": {
+      "sql": "SELECT D.OrderID, D.ProductID, P.ProductName, D.UnitPrice, D.Quantity, D.Discount, CAST(D.UnitPrice * D.Quantity * (1 - D.Discount) / 100 AS DECIMAL(19,4)) * 100 AS ExtendedPrice FROM Products AS P JOIN \"Order Details\" AS D ON P.ProductID = D.ProductID",
+      "kinds": [
+        "number",
+        "number",
+        "text",
+        "number",
+        "number",
+        "number",
+        "number"
+      ]
+    },
+    "N09": {
+      "sql": "SELECT D.OrderID AS OrderID, SUM(CAST(D.UnitPrice * D.Quantity * (1 - CAST(D.Discount AS DECIMAL(4,2))) AS DECIMAL(19,2))) AS Subtotal FROM \"Order Details\" AS D GROUP BY D.OrderID",
+      "kinds": [
+        "number",
+        "number"
+      ]
+    },
+    "N10": {
+      "sql": "SELECT C.CategoryName, P.ProductName, SUM(CAST(D.UnitPrice * D.Quantity * (1 - CAST(D.Discount AS DECIMAL(4,2))) AS DECIMAL(19,2))) AS ProductSales FROM Categories AS C JOIN Products AS P ON C.CategoryID = P.CategoryID JOIN \"Order Details\" AS D ON P.ProductID = D.ProductID JOIN Orders AS O ON O.OrderID = D.OrderID WHERE O.ShippedDate >= '1997-01-01' AND O.ShippedDate < '1998-01-01' GROUP BY C.CategoryName, P.ProductName",
+      "kinds": [
+        "text",
+        "text",
+        "number"
+      ]
+    },
+    "N11": {
+      "sql": "SELECT X.CategoryName, SUM(X.ProductSales) AS CategorySales FROM (SELECT C.CategoryName, P.ProductName, SUM(CAST(D.UnitPrice * D.Quantity * (1 - CAST(D.Discount AS DECIMAL(4,2))) AS DECIMAL(19,2))) AS ProductSales FROM Categories AS C JOIN Products AS P ON C.CategoryID = P.CategoryID JOIN \"Order Details\" AS D ON P.ProductID = D.ProductID JOIN Orders AS O ON O.OrderID = D.OrderID WHERE O.ShippedDate >= '1997-01-01' AND O.ShippedDate < '1998-01-01' GROUP BY C.CategoryName, P.ProductName) AS X GROUP BY X.CategoryName",
+      "kinds": [
+        "text",
+        "number"
+      ]
+    },
+    "N12": {
+      "sql": "SELECT C.CategoryID, C.CategoryName, P.ProductName, SUM(CAST(D.UnitPrice * D.Quantity * (1 - CAST(D.Discount AS DECIMAL(4,2))) AS DECIMAL(19,2))) AS ProductSales FROM Categories AS C JOIN Products AS P ON C.CategoryID = P.CategoryID JOIN \"Order Details\" AS D ON P.ProductID = D.ProductID JOIN Orders AS O ON O.OrderID = D.OrderID WHERE O.OrderDate >= '1997-01-01' AND O.OrderDate < '1998-01-01' GROUP BY C.CategoryID, C.CategoryName, P.ProductName",
+      "kinds": [
+        "number",
+        "text",
+        "text",
+        "number"
+      ]
+    },
+    "N13": {
+      "sql": "SELECT S.Subtotal AS SaleAmount, O.OrderID, C.CompanyName, O.ShippedDate FROM (SELECT D.OrderID AS OrderID, SUM(CAST(D.UnitPrice * D.Quantity * (1 - CAST(D.Discount AS DECIMAL(4,2))) AS DECIMAL(19,2))) AS Subtotal FROM \"Order Details\" AS D GROUP BY D.OrderID) AS S JOIN Orders AS O ON O.OrderID = S.OrderID JOIN Customers AS C ON C.CustomerID = O.CustomerID WHERE S.Subtotal > 2500 AND O.ShippedDate >= '1997-01-01' AND O.ShippedDate < '1998-01-01'",
+      "kinds": [
+        "number",
+        "number",
+        "text",
+        "date"
+      ]
+    },
+    "N14": {
+      "sql": "SELECT O.ShippedDate, O.OrderID, S.Subtotal FROM Orders AS O JOIN (SELECT D.OrderID AS OrderID, SUM(CAST(D.UnitPrice * D.Quantity * (1 - CAST(D.Discount AS DECIMAL(4,2))) AS DECIMAL(19,2))) AS Subtotal FROM \"Order Details\" AS D GROUP BY D.OrderID) AS S ON O.OrderID = S.OrderID WHERE O.ShippedDate IS NOT NULL",
+      "kinds": [
+        "date",
+        "number",
+        "number"
+      ]
+    },
+    "N15": {
+      "sql": "SELECT TOP (10) ProductName, UnitPrice FROM Products ORDER BY UnitPrice DESC",
+      "kinds": [
+        "text",
+        "number"
+      ]
+    },
+    "N16": {
+      "sql": "SELECT C.CustomerID, C.CompanyName FROM Customers AS C LEFT JOIN Orders AS O ON C.CustomerID = O.CustomerID WHERE O.OrderID IS NULL",
+      "kinds": [
+        "text",
+        "text"
+      ]
+    },
+    "N17": {
+      "sql": "SELECT E.LastName, M.LastName AS Manager FROM Employees AS E LEFT JOIN Employees AS M ON E.ReportsTo = M.EmployeeID",
+      "kinds": [
+        "text",
+        "text"
+      ]
+    },
+    "N18": {
+      "sql": "SELECT COUNT(*) AS AllOrders, COUNT(ShipRegion) AS WithRegion, COUNT(ShippedDate) AS Shipped, COUNT(DISTINCT ShipCountry) AS Countries FROM Orders",
+      "kinds": [
+        "number",
+        "number",
+        "number",
+        "number"
+      ]
+    },
+    "N19": {
+      "sql": "SELECT EmployeeID, COUNT(*) AS Late FROM Orders WHERE ShippedDate > RequiredDate GROUP BY EmployeeID HAVING COUNT(*) >= 5",
+      "kinds": [
+        "number",
+        "number"
+      ]
+    },
+    "N20": {
+      "sql": "SELECT AVG(Freight) AS Average, MIN(Freight) AS Lowest, MAX(Freight) AS Highest FROM Orders",
+      "kinds": [
+        "number",
+        "number",
+        "number"
+      ]
+    },
+    "N21": {
+      "sql": "SELECT COUNT(*) AS Customers FROM Customers WHERE City = 'london'",
+      "kinds": [
+        "number"
+      ]
+    },
+    "N22": {
+      "sql": "SELECT COUNT(*) AS Customers FROM Customers WHERE CustomerID = 'ALFKI '",
+      "kinds": [
+        "number"
+      ]
+    },
+    "N23": {
+      "sql": "SELECT SUM(Quantity) / COUNT(*) AS Average FROM \"Order Details\"",
+      "kinds": [
+        "number"
+      ]
+    },
+    "N24": {
+      "sql": "SELECT COUNT(*) AS Orders FROM Orders WHERE OrderDate BETWEEN '1997-01-01' AND '1997-12-31'",
+      "kinds": [
+        "number"
+      ]
+    },
+    "N25": {
+      "sql": "SELECT TOP (5) Region, CustomerID FROM Customers ORDER BY Region, CustomerID",
+      "kinds": [
+        "text",
+        "text"
+      ]
+    },
+    "N26": {
+      "sql": "SELECT CompanyName FROM Customers ORDER BY CompanyName",
+      "kinds": [
+        "text"
+      ]
+    },
+    "N27": {
+      "sql": "SELECT D.OrderID, D.ProductID, CAST(D.UnitPrice * D.Quantity * (1 - CAST(D.Discount AS DECIMAL(4,2))) AS DECIMAL(19,2)) AS LinePrice FROM \"Order Details\" AS D",
+      "kinds": [
+        "number",
+        "number",
+        "number"
+      ]
+    }
+  }
+}

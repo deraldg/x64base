@@ -705,6 +705,28 @@ lessons:
     yet), then a reviewed worksheet.
   notes: Registered 2026-12-17 (campus review); the document existed with this Registry ID but had no
     row.
+- id: lesson.student.northwind_five_engines
+  title: Same Data, Same Question, Different Answer
+  kind: lesson
+  lane: student
+  status: draft
+  audience:
+  - student
+  - self-learner
+  - instructor
+  path: lessons/student/northwind_five_engines_v0.md
+  website_path: /docs/labtalk/student-lessons
+  concepts:
+  - concept.database.table
+  apps:
+  - app.dottalkpp.runtime
+  commands:
+  - SQLSEL
+  proof_links:
+  - dottalkpp/data/systems/northwind/README.md
+  - dottalkpp/data/systems/northwind/conformance/questions.py
+  proof_state: source_defined
+  next_gate: A student who did not write it follows the lesson, then a reviewed worksheet.
 - id: lesson.student.properties_of_valid_data
   title: The Properties of Valid Data
   kind: lesson

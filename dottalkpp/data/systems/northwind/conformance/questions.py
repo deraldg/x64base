@@ -74,9 +74,12 @@ _SUBTOTALS = f"SELECT D.OrderID AS OrderID, SUM({LINE}) AS Subtotal FROM {{Order
 
 _EXACT = f"SELECT D.OrderID, D.ProductID, {LINE} AS LinePrice FROM {{Order Details}} AS D"
 
+_HALF = ("The discount is floating point, so a price that is exactly half a cent on paper lands a hair above "
+         "or below it, and every difference is one cent.")
 _ONE = "1 of 1 row(s) differ, first: "
 _TOP10 = "SELECT ProductName, UnitPrice FROM Products ORDER BY UnitPrice DESC LIMIT 10"
 _NULLS = "SELECT Region, CustomerID FROM Customers ORDER BY Region, CustomerID LIMIT 5"
+_BERG = "first: B's Beverages, the key has Berglunds snabbk\u00f6p"
 
 QUESTIONS = [
     Q("N01", "How many orders, order lines and products are there?",
@@ -126,7 +129,11 @@ QUESTIONS = [
       wording={"sqlite": "SELECT D.OrderID, D.ProductID, P.ProductName, D.UnitPrice, D.Quantity, D.Discount, "
                          "ROUND(D.UnitPrice * D.Quantity * (1 - D.Discount) / 100, 4) * 100 AS ExtendedPrice "
                          "FROM Products AS P JOIN {Order Details} AS D ON P.ProductID = D.ProductID"},
-      why={"sqlite": "SQLite's CAST AS DECIMAL does not round, so the rounding is written ROUND(x, 4)."}),
+      why={"sqlite": "SQLite's CAST AS DECIMAL does not round, so the rounding is written ROUND(x, 4)."},
+      differs={e: (f"{n} of 2155 row(s) differ, first: {first}", f"{_HALF} {name} rounds some of them the other way.")
+               for e, name, n, first in (("sqlite", "SQLite", 26, "163.62, the key has 163.63"),
+                                         ("postgres", "PostgreSQL", 28, "163.62, the key has 163.63"),
+                                         ("x64base", "x64base", 19, "1133.83, the key has 1133.82"))}),
     money("N09", "The total of each order", "GROUP BY and SUM", _SUBTOTALS, source='view "Order Subtotals"'),
     money("N10", "1997 sales by product", "GROUP BY after a four-table join",
           f"SELECT C.CategoryName, P.ProductName, SUM({LINE}) AS ProductSales "
@@ -205,14 +212,20 @@ QUESTIONS = [
                for e, n in (("duckdb", "DuckDB"), ("postgres", "PostgreSQL"))}),
     Q("N26", "Customers in A to Z order", "Sorting names with accents and apostrophes",
       "SELECT CompanyName FROM Customers ORDER BY CompanyName", ordered=True,
-      differs={e: ("PIN", f"{n} sorts by the bytes of the text, so an accented letter comes after z.")
-               for e, n in (("sqlite", "SQLite"), ("duckdb", "DuckDB"), ("x64base", "x64base"))}),
+      differs={**{e: ("29 of 91 row(s) differ, " + _BERG,
+                      f"{n} sorts by the bytes of the text: an apostrophe comes before every letter, and an "
+                      "accented letter after z. SQL Server sorts by language rules.")
+                  for e, n in (("sqlite", "SQLite"), ("duckdb", "DuckDB"), ("x64base", "x64base"))},
+               "postgres": ("7 of 91 row(s) differ, " + _BERG,
+                            "PostgreSQL also sorts by language rules here, but it counts the apostrophe in B's "
+                            "Beverages, and SQL Server skips it. Only that one name moves.")}),
     Q("N27", "Every order line, rounded with exact decimals",
       "Half a cent again: exact decimals always round it up, floating point does not", _EXACT,
       wording={"sqlite": _EXACT.replace(LINE, "ROUND(D.UnitPrice * D.Quantity * (1 - D.Discount), 2)")},
       why={"sqlite": "SQLite's CAST AS DECIMAL does not round, so the rounding is written ROUND(x, 2)."},
-      differs={e: ("PIN", f"{n} computes in floating point, where half a cent can be a hair less than half.")
-               for e, n in (("sqlite", "SQLite"), ("x64base", "x64base"))}),
+      differs={e: (d, f"{n} computes in floating point, where half a cent can be a hair less than half.")
+               for e, n, d in (("sqlite", "SQLite", "14 of 2155 row(s) differ, first: 413.52, the key has 413.53"),
+                               ("x64base", "x64base", "3 of 2155 row(s) differ, first: 578.93, the key has 578.94"))}),
 ]
 
 
