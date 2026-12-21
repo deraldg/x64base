@@ -1,0 +1,76 @@
+* ============================================================================
+* FOR_FIELD_CALL -- a FOR that calls a function on a field compiles once
+*
+* Status: CANDIDATE / explicit-run. DQ-0211 item 1 (2026-12-21 PT), owner
+* card "All three, as recommended", index-assisted selection lane, owner order
+* "clarity first" step 2 (typed values parsed once).
+* Safety: MUTATING (SANDBOX only; self-bootstrapping and self-erasing)
+*
+* WHY THIS SPEC EXISTS. A FOR such as YEAR(D) = 2020 used to be rewritten as
+* text and parsed again on EVERY row: the call was evaluated for the row, its
+* answer pasted into the text, and the text compiled again. It is now compiled
+* once from the text as written (pure built-ins only), and the compiled call
+* runs per row. DOTTALK_FIELD_CALL_COMPILE=0 keeps the old path.
+* FFC-1 the same count as the plain date range. FFC-2 the text rewrite turned
+* a number-looking answer ('0012') into a number; the compiled call keeps it
+* character, so it counts the same as the plain field (pre-change: 0 and 12).
+* FFC-3 a character call joined with + ran into "type mismatch" for '12'
+* (pre-change: refused). FFC-4 an unknown field inside a call is refused
+* (pre-change: counted 12). FFC-5 a call that answers character where a truth
+* value is wanted is still refused. FFC-6 SUM and LIST agree with COUNT.
+*
+* FFCFIX: 12 rows, D = 2019-12-31 + n, C = '0012' (1-3), '12' (4-6),
+* 'abc' (7-9), '9' (10-12).
+* ============================================================================
+
+SET ECHO OFF
+SET TALK OFF
+STOP_ON_ERROR OFF
+SET PATH DBF dbf/sandbox
+SET PATH INDEXES indexes/sandbox
+SET PATH LMDB lmdb/sandbox
+
+FORMULA "FFC-BEGIN"
+
+ERASE TABLE FFCFIX CONFIRM
+CREATE X64 FFCFIX (ID N(4,0), C C(10), D D)
+USE FFCFIX
+APPEND MANY 12
+SQLSEL UPDATE FFCFIX SET ID = RECNO(), D = CTOD('2019-12-30') + RECNO() WHERE RECNO() > 0
+SQLSEL UPDATE FFCFIX SET C = '0012' WHERE ID <= 3
+SQLSEL UPDATE FFCFIX SET C = '12' WHERE ID > 3 AND ID <= 6
+SQLSEL UPDATE FFCFIX SET C = 'abc' WHERE ID > 6 AND ID <= 9
+SQLSEL UPDATE FFCFIX SET C = '9' WHERE ID > 9
+
+FORMULA "FFC-1-BEGIN"
+COUNT FOR YEAR(D) = 2020
+COUNT FOR D >= CTOD('2020-01-01')
+FORMULA "FFC-1-END"
+
+FORMULA "FFC-2-BEGIN"
+COUNT FOR UPPER(C) <= '02/29/2020'
+COUNT FOR C <= '02/29/2020'
+COUNT FOR TRIM(C) > '02/29/2020'
+COUNT FOR C > '02/29/2020'
+FORMULA "FFC-2-END"
+
+FORMULA "FFC-3-BEGIN"
+COUNT FOR UPPER(TRIM(C)) + 'Z' = '12Z'
+FORMULA "FFC-3-END"
+
+FORMULA "FFC-4-BEGIN"
+COUNT FOR LEN(NOSUCH) > 0
+FORMULA "FFC-4-END"
+
+FORMULA "FFC-5-BEGIN"
+COUNT FOR UPPER(C)
+FORMULA "FFC-5-END"
+
+FORMULA "FFC-6-BEGIN"
+SUM ID FOR MONTH(D) = 1 AND LEFT(C, 1) = '9'
+LIST ID FOR MONTH(D) = 1 AND LEFT(C, 1) = '9'
+FORMULA "FFC-6-END"
+
+USE
+ERASE TABLE FFCFIX CONFIRM
+FORMULA "FFC-END"

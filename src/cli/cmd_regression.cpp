@@ -346,7 +346,8 @@ enum class RegressionValidator {
     ScanBoundEvalV1,     // 2026-12-18 bound FOR leaves (columnar lane C0b), same rowset
     AggsSelectorV1,      // 2026-12-20 SUM/AVG/MIN/MAX/AGGS ALL take the shared selector (DQ-0207)
     ForRowTestV1,        // 2026-12-21 LIST/SCAN/SORT test FOR with the shared row test (DQ-0208)
-    SqlselDateRangeSeekV1 // 2026-12-21 both bounds of a date range in one tag walk (DQ-0210)
+    SqlselDateRangeSeekV1, // 2026-12-21 both bounds of a date range in one tag walk (DQ-0210)
+    ForFieldCallV1        // 2026-12-21 a FOR calling a function on a field compiles once (DQ-0211)
 };
 
 struct RegressionSpec {
@@ -470,7 +471,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 213> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 214> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -2419,6 +2420,15 @@ constexpr std::array<RegressionSpec, 213> kRegressionSpecs{{
         false,
         RegressionValidator::SqlselDateRangeSeekV1,
         true    // SQLSEL's access-path line prints through cli::cmdout
+    },
+    {
+        "FOR_FIELD_CALL",
+        "for_field_call_regression.dts",
+        "A FOR THAT CALLS A FUNCTION ON A FIELD COMPILES ONCE (2026-12-21 PT, DQ-0211 item 1; owner card 'All three, as recommended', index-assisted selection lane, owner order 'clarity first' step 2, typed values parsed once). A FOR such as YEAR(D) = 2020 or LEFT(G,2) = 'G0' was rewritten as TEXT on every row: each call evaluated for the row, its answer pasted into the text, the text compiled again. It is now compiled once from the text as written when every call is a pure built-in (the constant-fold list: no clock, RAND, file or user-defined function, no RECNO/DELETED), the text holds no $variable, macro, block or array, and any call standing where a truth value is wanted is EMPTY or BETWEEN; the compiled FunctionCall node runs the same built-in spec. DOTTALK_FIELD_CALL_COMPILE=0 keeps the old path (measured identical to the pre-change build). A generated differential of 671 conditions x COUNT and SUM x four settings (plain, SET EXACT ON, SET DELETED ON/OFF), with stored NULLs, an F field, LOCATE/CONTINUE, LIST, SCAN and SORT, was identical except 15 conditions, all in three classes graded here: a number-looking call answer ('0012') no longer turns into a number, so the call counts as the plain field does (FFC-2); a character call joined with + no longer refuses 'type mismatch' (FFC-3); an unknown field inside a call is refused instead of counted (FFC-4). 1M rows, cloud Linux, COUNT FOR: LEFT/UPPER/YEAR/DTOS/EMPTY/BETWEEN/MOD 3.4-7.8 s -> 1.1-2.6 s. ForFieldCallV1 grades FFC-1..FFC-6 exactly on a 12-row fixture (FFC-5: a character call as the whole FOR is still refused; FFC-6: SUM and LIST agree). Disposable SANDBOX FFCFIX erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::ForFieldCallV1,
+        true    // COUNT, SUM and LIST print through cli::cmdout
     }
 }};
 
@@ -8212,7 +8222,10 @@ bool validate_xcol_skip(const std::string& transcript)
     static constexpr std::array<const char*, 6> k8{{
         "XCOL: skipped 0 of 3 blocks", "9",
         "XCOL: skipped 2 of 3 blocks", "9",
-        "XCOL: no skipping (row-at-a-time scan)", "9"}};
+        // DQ-0211 item 1: a function term on the LEFT of AND is compiled
+        // once now, so the scan is the block walk; like A * 2 > 0 it is
+        // read first and nothing is skipped.
+        "XCOL: skipped 0 of 3 blocks", "9"}};
     if (!require_xcol_skip_lines(transcript, "XCS-K1", k1) ||
         !require_xcol_skip_lines(transcript, "XCS-K2", k2) ||
         !require_xcol_skip_lines(transcript, "XCS-K3", k3) ||
@@ -10575,6 +10588,58 @@ bool validate_for_row_test(const std::string& transcript)
                  "  evaluate and refuses an unknown field.\n";
     return true;
 }
+
+// FOR_FIELD_CALL (2026-12-21 PT, DQ-0211 item 1): a FOR calling a function on
+// a field is compiled once, and its answers are the plain field's.
+bool validate_for_field_call(const std::string& transcript)
+{
+    const char* L = "FOR_FIELD_CALL";
+    auto block = [&](const char* id, std::vector<std::string>& out) -> bool {
+        std::vector<std::string> raw;
+        std::string error;
+        if (!transcript_block(transcript, std::string(id) + "-BEGIN", std::string(id) + "-END", raw, error)) {
+            std::cout << L << ": FAIL -- " << error << "\n";
+            return false;
+        }
+        out.clear();
+        for (const auto& l : raw) {
+            const std::string t = frt_strip_prompt(l);
+            if (!t.empty()) out.push_back(t);
+        }
+        return true;
+    };
+    auto fail = [&](const char* id, const std::string& want, const std::vector<std::string>& got) {
+        std::cout << L << ": FAIL -- " << id << " expected '" << want << "'\n";
+        for (const auto& l : got) std::cout << "  got: " << l << "\n";
+        return false;
+    };
+    auto exact = [&](const char* id, const std::vector<std::string>& want) -> bool {
+        std::vector<std::string> b;
+        if (!block(id, b)) return false;
+        std::size_t k = 0;
+        for (const auto& l : b) if (k < want.size() && l == want[k]) ++k;
+        if (k != want.size()) return fail(id, want[k], b);
+        return true;
+    };
+    auto contains = [&](const char* id, const std::string& want) -> bool {
+        std::vector<std::string> b;
+        if (!block(id, b)) return false;
+        for (const auto& l : b) if (l.find(want) != std::string::npos) return true;
+        return fail(id, want, b);
+    };
+    if (!exact("FFC-1", {"11", "11"})) return false;
+    if (!exact("FFC-2", {"3", "3", "9", "9"})) return false;
+    if (!exact("FFC-3", {"3"})) return false;
+    if (!contains("FFC-4", "unknown field 'NOSUCH'")) return false;
+    if (!contains("FFC-5", "COUNT FOR error: FOR/WHILE must evaluate to logical/boolean (or numeric truthy); got a character value")) return false;
+    if (!exact("FFC-6", {"33", "12 12", "1 record(s) listed (limit 20). Use LIST ALL to show more."})) return false;
+    std::cout << "FOR_FIELD_CALL: PASS -- a FOR calling a function on a field compiles once:\n"
+                 "  the date call counts as the plain range, a number-looking answer stays\n"
+                 "  character, + on a character call works, an unknown field is refused, and\n"
+                 "  a character answer as the whole FOR is still refused.\n";
+    return true;
+}
+
 
 // AGGS_SELECTOR (2026-12-20 PT, DQ-0207): the aggregates take the shared
 // selector and print the numbers the old loop printed.
@@ -14130,6 +14195,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_for_row_test(transcript);
         case RegressionValidator::SqlselDateRangeSeekV1:
             return validate_sqlsel_date_range_seek(transcript);
+        case RegressionValidator::ForFieldCallV1:
+            return validate_for_field_call(transcript);
         case RegressionValidator::DotscriptOutV1:
             return validate_dotscript_out(transcript);
         case RegressionValidator::TuptalkV1:
