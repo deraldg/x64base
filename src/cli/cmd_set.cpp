@@ -1298,10 +1298,14 @@ void cmd_SET(xbase::DbArea& A, std::istringstream& args) {
     // DQ-0212, ruling R-e (owner 2026-12-20 "Approve all as recommended";
     // clarity-first step 3): the counterpart of Visual FoxPro's SYS(3054).
     // ON prints one line after each FOR / WHERE naming the path it took (index
-    // seek, block walk with or without skipping, row-at-a-time walk) and why
-    // an index or the compile-once path was not used. OFF by default, so no
-    // transcript changes. SET OPTIMIZE ON|OFF (the index-set optimizer switch)
-    // is held with the index sets themselves (DQ-0213) and is refused here.
+    // narrowing, block walk with or without skipping, row-at-a-time walk) and
+    // why an index or the compile-once path was not used. OFF by default, so
+    // no transcript changes.
+    //
+    // SET OPTIMIZE ON|OFF (step 4a, DQ-0213, owner "approved" 2026-12-21
+    // 11:58 AM PT): the switch for index narrowing in the FOR commands on the
+    // shared selector (COUNT, SUM/AVG/MIN/MAX, AGGS, DELETE, RECALL, REPLACE
+    // FOR). OFF by default for now. SQLSEL's WHERE seek is not governed by it.
     // @dottalk.subusage v1
     // parent: SET
     // sub: OPTIMIZE
@@ -1312,9 +1316,12 @@ void cmd_SET(xbase::DbArea& A, std::istringstream& args) {
     // handler: cmd_SET
     // usage-access: SET USAGE
     // summary:
-    //   SET OPTIMIZE REPORT ON prints, after each FOR or WHERE, the path it
-    //   took and why (VFP SYS(3054) counterpart). Default OFF.
+    //   SET OPTIMIZE ON lets FOR commands narrow their rows with an index tag
+    //   (Rushmore-style). SET OPTIMIZE REPORT ON prints, after each FOR or
+    //   WHERE, the path it took and why (VFP SYS(3054) counterpart). Both
+    //   default OFF.
     // usage:
+    //   SET OPTIMIZE ON|OFF
     //   SET OPTIMIZE REPORT ON|OFF
     //   SET OPTIMIZE REPORT
     //   SET OPTIMIZE
@@ -1322,13 +1329,21 @@ void cmd_SET(xbase::DbArea& A, std::istringstream& args) {
         const auto state = [&]() {
             return std::string("SET OPTIMIZE REPORT: ") + (S.optimize_report_on.load() ? "ON" : "OFF");
         };
+        const auto opt_state = [&]() {
+            return std::string("SET OPTIMIZE: ") + (S.optimize_on.load() ? "ON" : "OFF");
+        };
         std::string tok;
-        if (!(args >> tok)) { cli::cmdout::print_line(state()); return; }
+        if (!(args >> tok)) { cli::cmdout::print_line(opt_state()); cli::cmdout::print_line(state()); return; }
         const std::string up = up_copy(tok);
-        if (up == "STATUS" || up == "CHECK") { cli::cmdout::print_line(state()); return; }
+        if (up == "STATUS" || up == "CHECK") { cli::cmdout::print_line(opt_state()); cli::cmdout::print_line(state()); return; }
         if (up != "REPORT") {
-            cli::cmdout::print_line("SET OPTIMIZE " + up + ": not available yet -- there is no index-set "
-                                    "optimizer to switch (held, DQ-0213). Use SET OPTIMIZE REPORT ON|OFF.");
+            bool on = S.optimize_on.load();
+            if (!parse_on_off(tok, on)) {
+                cli::cmdout::print_line("Usage: SET OPTIMIZE ON|OFF   (default OFF)   or   SET OPTIMIZE REPORT ON|OFF");
+                return;
+            }
+            S.optimize_on.store(on);
+            cli::cmdout::print_line(opt_state());
             return;
         }
         std::string val;

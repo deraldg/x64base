@@ -99,4 +99,27 @@ BoundVerdict zone_verdict(const BoundPredicate& bp, const ZoneLookup& lookup);
 // at a time with zone_verdict (mn == mx == the row's value) reads these.
 std::vector<int> zone_fields(const BoundPredicate& bp);
 
+// Index-assisted selection, step 4a (DQ-0213, owner "approved" 2026-12-21
+// 11:58 AM PT; Rushmore technique: the Fox Software development team and
+// Dr. David Fulton, FoxPro 2.0). The comparisons a tag can answer: every leaf
+// on the TOP-LEVEL AND chain (never under OR or NOT) that compares an N/F field
+// with a number or a D field with a date, with = < <= > >= (never <>). The
+// leaves of one field merge into one term: an equality, or one [lo, hi] range
+// (the tighter bound wins; on equal values a strict bound is kept). Each row
+// the whole predicate takes satisfies every term, so the record numbers a tag
+// files under a term are a superset of the rows taken; the caller re-checks
+// the whole predicate on each candidate. `kind` is 'N' or 'D' (D values are
+// YYYYMMDD as a number). Text leaves wait for a later step (SET EXACT).
+struct IndexTerm {
+    int field1 = 0;
+    char kind = 'N';
+    bool has_eq = false;
+    double eq = 0.0;
+    bool has_lo = false, lo_strict = false;
+    double lo = 0.0;
+    bool has_hi = false, hi_strict = false;
+    double hi = 0.0;
+};
+std::vector<IndexTerm> and_index_terms(const BoundPredicate& bp);
+
 } // namespace dottalk::expr

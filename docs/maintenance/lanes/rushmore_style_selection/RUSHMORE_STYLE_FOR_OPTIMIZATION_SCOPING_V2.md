@@ -107,6 +107,9 @@ have cancelled anything". The rulings R-a..R-k stand; the ORDER changes, and not
    Beside the statistics-based planner (Derald, 2026-12-21 11:56 AM PT): the "rangefinder" idea,
    tied to the word SCOPE, of a smart indexer that picks which kind of index answers each request
    (CDX, LMDB, INX, CNX, or column-copy zones). Recorded for step 4 planning, not a task yet.
+   Test idea (Derald, 2026-12-21 12:11 PM PT), for 4c/4d: run a dataset with 20% deleted rows,
+   then PACK and run the same test with no deleted-row check, to measure what knowing "this table
+   has no deleted rows" (for example a stamp count kept after PACK) could save the planner.
 
 ## V2.4 First batch (see R-k for the order)
 

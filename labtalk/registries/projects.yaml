@@ -13,12 +13,13 @@ projects:
     upstream_authority: project.x64base.runtime
     owning_lifecycle: dottalkpp_sdlc
     sdlc_lane: design
-    related_aifs: [AIF-177, AIF-203, AIF-205]
-    lanes: [connection, read_only, insert, update, logical_delete, release, linux_unixodbc, odbc_client]
+    related_aifs: [AIF-177, AIF-203, AIF-205, AIF-211]
+    lanes: [connection, read_only, insert, update, logical_delete, release, linux_unixodbc, odbc_client, snowflake-pull-pdlc]
     docs:
       - docs/maintenance/X64BASE_ODBC_PDLC_V1.md
       - docs/maintenance/X64BASE_ODBC_LINUX_PDLC_V1.md
       - docs/maintenance/X64BASE_ODBC_CLIENT_SCOPING_V1.md
+      - docs/maintenance/lanes/snowflake/SNOWFLAKE_INTEGRATION_PLAN_V1.md
       - docs/maintenance/X64BASE_ODBC_SESSION_SPIKE_V1.md
       - bindings/odbc/README.md
       - docs/contracts/X64BASE_ODBC_SPIKE_CONTRACT_V1.md

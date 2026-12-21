@@ -141,6 +141,10 @@ struct Settings {
     // SET OPTIMIZE REPORT (DQ-0212, ruling R-e, 2026-12-21): one line after each
     // FOR / WHERE naming the path it took and why. OFF by default.
     std::atomic<bool> optimize_report_on{false};
+    // SET OPTIMIZE ON|OFF (step 4a, DQ-0213, 2026-12-21): FOR commands on the
+    // shared selector narrow their rows with a tag first. OFF by default
+    // until the Grimwood run; answers never change (every row is re-checked).
+    std::atomic<bool> optimize_on{false};
     std::atomic<bool> status_on{false};       // SET STATUS
     std::atomic<bool> time_on{false};         // SET TIME
     std::atomic<bool> passive_dev_diagnostics_on{detail::default_passive_dev_diagnostics_enabled()}; // SET DEVDIAG
@@ -249,6 +253,7 @@ struct Settings {
     static bool verboseOn() { return instance().verbose_on.load(); }
     static void setVerbose(bool on) { instance().verbose_on.store(on); }
     static bool optimizeReportOn() { return instance().optimize_report_on.load(); }
+    static bool optimizeOn() { return instance().optimize_on.load(); }
 
     // Convenience used elsewhere
     static bool deletedOn() { return instance().deleted_on.load(); }
