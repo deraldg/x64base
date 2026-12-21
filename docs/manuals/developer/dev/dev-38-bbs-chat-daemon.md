@@ -194,7 +194,7 @@ lone `.` line. A reply line that is exactly `.` is dot-stuffed to ` .`
 | --- | --- |
 | `--data` | `<cwd>/dottalkpp/data`; it must match the CLI's data root |
 | `--port` | 8765 |
-| `--model` | `qwen2.5-coder:7b` |
+| `--model` | `qwen3:8b` |
 | `--operator` | `member.derald` |
 
 `main` then:
@@ -294,7 +294,7 @@ On failure it answers `ERR connect to Ollama failed (is it running on
 - **The host and port are literals.** There is no environment or flag
   override, so pointing CHAT elsewhere is a code change.
 - **The model** comes from `serve`'s argument: `--model` on the daemon or
-  `MODEL` on `BBS SERVE`. The default is `qwen2.5-coder:7b`.
+  `MODEL` on `BBS SERVE`. The default is `qwen3:8b` (it was `qwen2.5-coder:7b` until 2026-12-21; the house roster is `SYSMODEL`).
 - **A CHAT turn blocks the server's single slot**, so one slow generation
   stalls every other client.
 - **On the owner's host there are two Ollama installs that can answer on that

@@ -366,7 +366,7 @@ void do_remote(std::istringstream& iss) {
 
 // M4: owner starts the localhost, token-authenticated agent server.
 void do_serve(std::istringstream& iss) {
-    std::uint16_t port = 8765; std::string model = "qwen2.5-coder:7b";
+    std::uint16_t port = 8765; std::string model = "qwen3:8b";
     std::string kw;
     while (iss >> kw) {
         std::string U = upcase(kw);

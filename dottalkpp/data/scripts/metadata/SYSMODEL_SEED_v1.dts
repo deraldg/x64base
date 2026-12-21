@@ -14,7 +14,12 @@
 && pages and the 2026-12-10 pull (ollama list). The CSV is the reviewable source; the x64 table is what DotTalk++ and
 && SQLsel query. Every row's CREDIT line is the model's credit.
 &&
-&& EXPECTED AFTER RUN: SYSMODEL 6 records.
+&& 2026-12-21 (owner card): default tier qwen3:8b for CHAT and TALK, deep tier
+&& qwen3-coder:30b. qwen2.5-coder:7b and qwen3:14b demoted to none; mimo-v2.6:9b
+&& and inkling-2-mini:26b-a5b added as measured challengers. Results:
+&& docs/maintenance/X64BASE_HOUSE_MODEL_SHORTLIST_2026-12_V1.md
+&&
+&& EXPECTED AFTER RUN: SYSMODEL 9 records.
 &&
 && Run:  ./datarun.ps1 -CommandLines 'DOTSCRIPT <abs path to this file>'
 

@@ -87,7 +87,7 @@ rung is one you cannot use yet.
 client -- localhost plaintext, no TLS. Measured in `src/bbs/bbs_server.cpp`:
 
     endpoint : 127.0.0.1:11434  /api/generate   ("stream": false)
-    model    : default qwen2.5-coder:7b, overridden per-serve by
+    model    : default qwen3:8b (owner card 2026-12-21), overridden per-serve by
                `BBS SERVE [PORT <n>] [MODEL <name>]`  (`src/cli/cmd_bbs.cpp`)
 
 **The host and port are literals in the source. There is no environment override

@@ -17,7 +17,7 @@
 // Usage: dottalk_bbsd [--data <dir>] [--port <n>] [--model <name>] [--operator <member.key>]
 //   --data      DATA root (default: <cwd>/dottalkpp/data). MUST match the CLI's data root.
 //   --port      listen port (default 8765)
-//   --model     Ollama model for CHAT (default qwen2.5-coder:7b)
+//   --model     Ollama model for CHAT (default qwen3:8b)
 //   --operator  operator/owner identity for save-restore + SHUTDOWN (default member.derald)
 
 #include "bbs/bbs_server.hpp"
@@ -34,7 +34,7 @@ namespace fs = std::filesystem;
 int main(int argc, char** argv) {
     fs::path      data_root;
     std::uint16_t port  = 8765;
-    std::string   model = "qwen2.5-coder:7b";
+    std::string   model = "qwen3:8b";
     std::string   op    = "member.derald";
 
     for (int i = 1; i < argc; ++i) {
@@ -42,7 +42,7 @@ int main(int argc, char** argv) {
         auto next = [&](const char* def) -> std::string { return (i + 1 < argc) ? std::string(argv[++i]) : std::string(def); };
         if      (a == "--data")     data_root = next("");
         else if (a == "--port")     { try { int p = std::stoi(next("8765")); if (p > 0 && p < 65536) port = static_cast<std::uint16_t>(p); } catch (...) {} }
-        else if (a == "--model")    model = next("qwen2.5-coder:7b");
+        else if (a == "--model")    model = next("qwen3:8b");
         else if (a == "--operator") op = next("member.derald");
         else if (a == "--help" || a == "-h") {
             std::cerr << "usage: dottalk_bbsd [--data <dir>] [--port <n>] [--model <name>] [--operator <member.key>]\n";
