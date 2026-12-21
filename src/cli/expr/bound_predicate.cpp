@@ -14,6 +14,7 @@
 // that very evaluator for the row.
 
 #include "cli/expr/bound_predicate.hpp"
+#include "cli/expr/typed_batch.hpp"
 #include "cli/expr/glue_xbase.hpp"   // conditions_carry_null (R5)
 
 #include "cli/expr/ast.hpp"
@@ -24,6 +25,7 @@
 #include "xbase_field_getters.hpp"
 
 #include <algorithm>
+#include <cstdint>
 #include <cctype>
 #include <cstdlib>
 #include <string>
@@ -464,6 +466,61 @@ BoundVerdict zone_node(const BoundPredicate& bp, int i, const ZoneLookup& lookup
 
 BoundVerdict zone_verdict(const BoundPredicate& bp, const ZoneLookup& lookup) {
     return zone_node(bp, bp.root, lookup);
+}
+
+// Columnar CG-1 (DQ-0245): zone_node over a whole batch, one node at a time
+// (column at a time). Each row's answer is what zone_node gives with
+// lookup(field1) = that row's own value when its status is 0 (mn == mx), and
+// "no value" (Defer) otherwise -- so AND / OR / NOT combine per row exactly as
+// zone_node does: AND keeps a left answer that is not True, OR one that is
+// not False, NOT swaps True and False and keeps Defer.
+namespace {
+
+constexpr std::uint8_t kF = 0, kT = 1, kD = 2;
+
+void batch_node(const BoundPredicate& bp, int i, const TypedBatch& b, std::vector<std::uint8_t>& out) {
+    const Node& n = bp.nodes[static_cast<std::size_t>(i)];
+    const std::uint32_t rows = b.rows;
+    out.assign(rows, kD);
+    switch (n.kind) {
+        case NodeKind::Opaque:
+        case NodeKind::TextLeaf:
+            return;
+        case NodeKind::And:
+        case NodeKind::Or: {
+            batch_node(bp, n.lhs, b, out);
+            std::vector<std::uint8_t> right;
+            batch_node(bp, n.rhs, b, right);
+            const std::uint8_t pass = n.kind == NodeKind::And ? kT : kF;
+            for (std::uint32_t r = 0; r < rows; ++r)
+                if (out[r] == pass) out[r] = right[r];
+            return;
+        }
+        case NodeKind::Not:
+            batch_node(bp, n.lhs, b, out);
+            for (std::uint32_t r = 0; r < rows; ++r)
+                if (out[r] != kD) out[r] = out[r] == kT ? kF : kT;
+            return;
+        case NodeKind::NumLeaf:
+        case NodeKind::DateLeaf: {
+            const BatchColumn* c = b.column(n.field1);
+            if (!c || (c->kind != 'N' && c->kind != 'D')) return;
+            for (std::uint32_t r = 0; r < rows; ++r) {
+                if (c->status[r] != 0) continue;
+                const double v = batch_number(*c, r);
+                const BoundVerdict verdict = zone_leaf(n.op, v, v, n.num);
+                out[r] = verdict == BoundVerdict::True ? kT : verdict == BoundVerdict::False ? kF : kD;
+            }
+            return;
+        }
+    }
+}
+
+} // namespace
+
+void batch_verdicts(const BoundPredicate& bp, const TypedBatch& batch, std::vector<std::uint8_t>& out) {
+    if (bp.root < 0) { out.assign(batch.rows, kD); return; }
+    batch_node(bp, bp.root, batch, out);
 }
 
 std::vector<int> zone_fields(const BoundPredicate& bp) {

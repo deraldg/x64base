@@ -463,6 +463,62 @@ SQLSEL borrows a lock the caller already holds and takes no row locks
 normal row-lock path. The per-row cost itself is a record-locks question
 (escalation past N rows), raised with the owner, not changed here.
 
+## Step 2 CG-1: one batch evaluator; expression sums from the copy (DQ-0245)
+
+Plan: Claude Doc "Columnar GROUP BY in batches: plan"
+(https://claude.ai/artifact/V4EytCKEeXp5LPm8JevxX5). Owner card 2026-12-21
+3:11 PM PT "Accept all, start CG-1": rulings CG-a..CG-f as recommended
+(one table, bare-field keys, plain aggregates plus + - * / arguments;
+answers byte-identical to the row path, any doubt goes to rows; keep the
+six-decimal per-row rounding; one batch evaluator in src/cli/expr, reused
+by Rangefinder step 4e; 10,000-group limit; order CG-1, CG-2, CG-3). CLI
+only, no engine core.
+
+Prior art: the column-at-a-time engines MonetDB/X100 (Boncz, Zukowski,
+Nes, CIDR 2005) and DuckDB (2,048-value vectors with selection vectors);
+in our tree BoundPredicate/zone_verdict (block skipping), PreparedNumeric
+(the row path's expression program) and try_xcol_aggregate.
+
+What CG-1 adds (include/cli/expr/typed_batch.hpp, src/cli/expr/typed_batch.cpp):
+
+- TypedBatch: one block's typed cells (8-byte doubles for N/F, YYYYMMDD
+  digits for D, text otherwise) with their status bytes and deleted flags.
+- batch_verdicts / select_batch: the WHERE decided per row from the typed
+  cells, with the same True / False / Defer rules as zone_verdict; the first
+  live undecided row sends the statement to the rows.
+- BatchNumeric: + - * / over N/F fields and numbers, a column at a time.
+  A NULL operand, a function call, a non-N/F field, RECNO()/DELETED() or an
+  alias-qualified field (the rows refuse that too, DQ-0234) sends the
+  statement to the rows. x/0 gives 0 as the row path does.
+- Rounding (ruling CG-c): the row path stores each expression value as
+  std::to_string text and sums std::stod of it. include/cli/expr/text_round.hpp
+  gives the same double without the text when it can prove it (|v*1e6| <
+  2^52 and not near a half), else does the text round trip.
+  dottalkpp_text_round_test checks 13,000,016 values (TPC-H shapes, random,
+  near halves, edges): 0 differ.
+
+try_xcol_aggregate now answers SUM / AVG of such expressions with no
+GROUP BY. Spec XCOL_SQLSEL_AGG block G13 (and G9's SUM(A * 2) line moved:
+read from the copy).
+
+Measured, Linux cloud, 4 cores, TPC-H-derived SF1 lineitem (6,001,215 rows,
+BUILDCOL 6.8 s, 997 MB, 733 blocks), warm cache, same answers AUTO vs OFF:
+
+| Statement | Copy | Rows |
+|---|---|---|
+| Q06 (123141078.228299) | 0.75 s | 13.8 s |
+| SUM(price * (1 - disc)), AVG(price * (1 - disc) * (1 + tax)), COUNT(*) | 0.55 s | 16.5 s |
+| Plain sums of bare fields (C2b-2) | 0.45 s | 11.9 s |
+
+Proof, Linux: differential (100 seeds, 8,000 statements over random tables
+with writes between, 40% expression aggregates; 2,430 read from the copy,
+2,400 of them with changed blocks): 0 differences AUTO vs OFF. All specs:
+see the PR. Windows: tools/checks/pr/Check-CG1EVAL-Windows.ps1 (rounding
+test, column copy specs, SF1 Q06 and the expression aggregate AUTO vs OFF,
+curated suite, ODBC regression).
+
+Next: CG-2, GROUP BY from the copy (TPC-H Q01), then CG-3 docs.
+
 ## Next
 
 - Candidate: a NULL WHERE cell decided by SQL three-valued logic instead

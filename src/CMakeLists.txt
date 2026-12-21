@@ -784,6 +784,12 @@ if (BUILD_TESTING)
   target_compile_features(dottalkpp_http_client_test PRIVATE cxx_std_17)
   x64base_link_http_client(dottalkpp_http_client_test)
   add_test(NAME dottalkpp_http_client_test COMMAND dottalkpp_http_client_test)
+  # Columnar CG-1 (DQ-0245, ruling CG-c): the column copy's computed values
+  # round exactly as the row path's std::to_string / std::stod round trip.
+  add_executable(dottalkpp_text_round_test ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_text_round.cpp)
+  target_include_directories(dottalkpp_text_round_test PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_compile_features(dottalkpp_text_round_test PRIVATE cxx_std_17)
+  add_test(NAME dottalkpp_text_round_test COMMAND dottalkpp_text_round_test)
   # AIF-205 C0: the ODBC client adapter. Portable checks always; live checks
   # against a copy of the tracked Chinook.db when a driver manager is linked
   # and a "SQLite3" ODBC driver is installed (SKIPPED otherwise).
