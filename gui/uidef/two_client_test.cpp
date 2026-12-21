@@ -52,6 +52,7 @@
 #include "xwp/xwp_client.hpp"
 #include "../../src/tools/sqld_test_server.hpp"
 
+#include <cctype>
 #include <chrono>
 #include <cstdlib>
 #include <filesystem>
@@ -585,6 +586,81 @@ void scenarios(const Scratch& s) {
             (void)X.query(std::string("UPDATE ") + kTable + " SET " + kField + " = '" + old4 + "' WHERE " + kKey + " = " + k4);
             (void)X.query(std::string("DELETE FROM ") + kTable + " WHERE " + kCoded + " IN ('RL-X', 'RL-Y')");
             check(R.count() == before, "S9 the extra rows are deleted again");
+
+            // S10 (lock escalation, owner 2026-12-21 PT): the server runs with
+            // DOTTALK_ROW_LOCK_ESCALATE=3. S10a: X's 3-row UPDATE takes the
+            // table instead of 3 row locks (no row-lock files left), Y's edit
+            // of another row is refused (40001, ruling D2, the table-level rule)
+            // while the reader still reads;
+            // after X commits, Y writes. S10b: Y holds one staged row, so X's
+            // 3-row UPDATE cannot escalate: it goes on with row locks and
+            // both commit (SQL Server's rule: a blocked escalation keeps the
+            // row locks).
+            const std::string k1 = key_at(0), k2 = key_at(1);
+            const auto o1 = R.value(k1, kField), o2 = R.value(k2, kField);
+            const std::string three = std::string(" WHERE ") + kKey + " IN (" + k1 + ", " + k2 + ", " + k3 + ")";
+            auto row_lock_files = [&]() {
+                std::size_t n = 0;
+                std::error_code ec;
+                const std::string prefix = std::string(kTable) + ".dbf.lock.";
+                for (const auto& e : fs::directory_iterator(s.dbf, ec)) {
+                    std::string f = e.path().filename().string();
+                    for (auto& c : f) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+                    std::string up = prefix;
+                    for (auto& c : up) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+                    if (f.rfind(up, 0) == 0 && f.size() > up.size() &&
+                        std::isdigit(static_cast<unsigned char>(f[up.size()]))) ++n;
+                }
+                return n;
+            };
+            Step s10("S10a X updates 3 rows (escalates); Y edits another row");
+            std::string s10said;
+            s10said += ok(X.txn(xwp::Txn::AutocommitOff));
+            s10said += ok(Y.txn(xwp::Txn::AutocommitOff));
+            s10said += ok(X.query(std::string("UPDATE ") + kTable + " SET " + kField + " = 'X esc'" + three));
+            const auto files_escalated = row_lock_files();
+            const auto blocked = Y.query(std::string("UPDATE ") + kTable + " SET " + kField + " = 'Y four' WHERE " + kKey + " = " + k4);
+            const auto during = R.count();
+            const auto x10 = X.txn(xwp::Txn::Commit);
+            const auto y10 = Y.query(std::string("UPDATE ") + kTable + " SET " + kField + " = 'Y after' WHERE " + kKey + " = " + k4);
+            const auto y10c = Y.txn(xwp::Txn::Commit);
+            s10.say((s10said.empty() ? std::string("staged") : s10said) + "; row-lock files while escalated: " +
+                    std::to_string(files_escalated) + "; Y: " + blocked.message() + "; X commit " +
+                    (x10.ok() ? "ok" : x10.message()) + "; Y after " + (y10.ok() && y10c.ok() ? "ok" : y10.message() + y10c.message()));
+            check(s10said.empty(), "S10a X stages a 3-row UPDATE: " + s10said);
+            check(files_escalated == 0, "S10a the escalated UPDATE left no row-lock files (" + std::to_string(files_escalated) + ")");
+            // The table-level refusal of ruling D2, as for LOCK TABLE or the
+            // WM-6 intent: Y cannot enlist, 40001, Y's transaction rolled back.
+            check(!blocked.ok() && blocked.message().find("40001") != std::string::npos,
+                  "S10a Y's edit of another row is refused (40001, ruling D2) while X holds the table: " + blocked.message());
+            (void)Y.txn(xwp::Txn::AutocommitOff);
+            check(during == before, "S10a the reader still reads while X holds the table (" + std::to_string(during) + ")");
+            check(x10.ok() && R.value(k1, kField) == "X esc" && R.value(k3, kField) == "X esc",
+                  "S10a X's escalated UPDATE commits: " + x10.message());
+            check(y10.ok() && y10c.ok() && R.value(k4, kField) == "Y after", "S10a Y writes after X commits");
+
+            Step s10b("S10b Y holds a row; X's 3-row UPDATE cannot escalate");
+            std::string s10bsaid;
+            s10bsaid += ok(Y.txn(xwp::Txn::AutocommitOff));
+            s10bsaid += ok(X.txn(xwp::Txn::AutocommitOff));
+            s10bsaid += ok(Y.query(std::string("UPDATE ") + kTable + " SET " + kField + " = 'Y holds' WHERE " + kKey + " = " + k4));
+            s10bsaid += ok(X.query(std::string("UPDATE ") + kTable + " SET " + kField + " = 'X rows'" + three));
+            const auto files_rows = row_lock_files();
+            const auto xb = X.txn(xwp::Txn::Commit);
+            const auto yb = Y.txn(xwp::Txn::Commit);
+            s10b.say((s10bsaid.empty() ? std::string("staged") : s10bsaid) + "; row-lock files: " +
+                     std::to_string(files_rows) + "; X commit " + (xb.ok() ? "ok" : xb.message()) +
+                     ", Y commit " + (yb.ok() ? "ok" : yb.message()));
+            check(s10bsaid.empty(), "S10b both stage (X falls back to row locks): " + s10bsaid);
+            check(files_rows == 4, "S10b X holds 3 row locks and Y 1 (" + std::to_string(files_rows) + " files)");
+            check(xb.ok() && yb.ok() && R.value(k2, kField) == "X rows" && R.value(k4, kField) == "Y holds",
+                  "S10b both commit: " + xb.message() + " / " + yb.message());
+            check(row_lock_files() == 0, "S10 no row-lock files are left");
+            (void)X.txn(xwp::Txn::AutocommitOn);
+            (void)X.query(std::string("UPDATE ") + kTable + " SET " + kField + " = '" + o1 + "' WHERE " + kKey + " = " + k1);
+            (void)X.query(std::string("UPDATE ") + kTable + " SET " + kField + " = '" + o2 + "' WHERE " + kKey + " = " + k2);
+            (void)X.query(std::string("UPDATE ") + kTable + " SET " + kField + " = '" + old3 + "' WHERE " + kKey + " = " + k3);
+            (void)X.query(std::string("UPDATE ") + kTable + " SET " + kField + " = '" + old4 + "' WHERE " + kKey + " = " + k4);
         }
         X.bye();
         Y.bye();
@@ -899,7 +975,10 @@ int main(int argc, char** argv) {
 #else
         setenv("DOTTALK_ROW_WRITE_LOCKS", "1", 1);
 #endif
-        std::cout << "MODE record-level writers (DOTTALK_ROW_WRITE_LOCKS=1)\n";
+        // S10 escalates at 3 rows; every other scenario stages 1 or 2 rows
+        // per table, so it keeps its row locks.
+        set_env("DOTTALK_ROW_LOCK_ESCALATE", "3");
+        std::cout << "MODE record-level writers (DOTTALK_ROW_WRITE_LOCKS=1, DOTTALK_ROW_LOCK_ESCALATE=3)\n";
     } else {
         // Record-level writers are the default since R4: the table-level
         // scenarios ask for the table-level rule explicitly.

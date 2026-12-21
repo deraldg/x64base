@@ -11996,6 +11996,14 @@ struct SqlEnlistment {
     // intent lock. `fence_here`: this commit took the per-commit table fence.
     bool shared = false;
     bool fence_here = false;
+    // LOCK ESCALATION (owner 2026-12-21 PT card "Escalate past a measured N").
+    // `rows_locked`: staged-row locks this member holds. `escalate_at`: the
+    // count at which it next asks for the whole table (0 = never).
+    // `escalated`: it holds the table-level write intent (WM-6) instead of row
+    // locks; other writers are refused until it commits or rolls back.
+    std::size_t rows_locked = 0;
+    std::size_t escalate_at = 0;
+    bool escalated = false;
     bool prior_buffer_enabled = false;
     bool prior_history_enabled = false;
     dottalk::table::BufferPersistenceMode prior_persistence =
@@ -12385,10 +12393,11 @@ void release_sql_transaction(bool restore_buffer_policy) noexcept {
         }
         if (m.shared) {
             // Fence first (it is the table lock), then this transaction's rows,
-            // then its shared intent.
+            // then its shared intent. An escalated member's table lock is its
+            // write intent; it goes first for the same reason.
             const auto& owner = current_dml_context().owner();
             std::string ignored;
-            if (m.fence_here) (void)xbase::locks::unlock_table(*m.area, owner, &ignored);
+            if (m.fence_here || m.escalated) (void)xbase::locks::unlock_table(*m.area, owner, &ignored);
             (void)xbase::locks::release_staged_records(*m.area, owner);
             (void)xbase::locks::unlock_table_writer(*m.area, owner, &ignored);
         } else if (m.lock_acquired_here) {
@@ -12455,6 +12464,30 @@ bool row_write_locks_enabled() {
 #endif
     for (auto& c : v) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
     return !(v == "0" || v == "OFF" || v == "NO" || v == "FALSE");
+}
+
+// LOCK ESCALATION (owner 2026-12-21 PT, card "Escalate past a measured N";
+// prior art: SQL Server escalates row locks to one table lock at about 5,000
+// locks and, when another session blocks that, keeps its row locks and tries
+// again later). DOTTALK_ROW_LOCK_ESCALATE=<rows> sets N; 0 / OFF / NO / FALSE
+// never escalates (every row keeps its own lock file). Read at enlistment,
+// from the live environment, as row_write_locks_enabled() is.
+constexpr std::size_t kDefaultRowLockEscalation = 1000;
+std::size_t row_lock_escalation_threshold() {
+    std::string v;
+#ifdef _WIN32
+    char buf[24] = {};
+    const unsigned long n = ::GetEnvironmentVariableA("DOTTALK_ROW_LOCK_ESCALATE", buf, sizeof buf);
+    if (n > 0 && n < sizeof buf) v.assign(buf, n);
+#else
+    if (const char* e = std::getenv("DOTTALK_ROW_LOCK_ESCALATE")) v = e;
+#endif
+    for (auto& c : v) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+    if (v.empty()) return kDefaultRowLockEscalation;
+    if (v == "0" || v == "OFF" || v == "NO" || v == "FALSE") return 0;
+    if (v.find_first_not_of("0123456789") != std::string::npos || v.size() > 12)
+        return kDefaultRowLockEscalation;
+    return static_cast<std::size_t>(std::stoull(v));
 }
 
 bool enlist_sql_transaction(xbase::DbArea& area, DmlPreparationError& failure) {
@@ -12532,6 +12565,7 @@ bool enlist_sql_transaction(xbase::DbArea& area, DmlPreparationError& failure) {
     m.area0 = area0;
     m.lock_acquired_here = !borrowed && !shared;
     m.shared = shared;
+    m.escalate_at = shared ? row_lock_escalation_threshold() : 0;
     m.prior_buffer_enabled = dottalk::table::is_enabled(area0);
     m.prior_history_enabled = dottalk::table::is_history_enabled(area0);
     m.prior_persistence = dottalk::table::persistence_mode(area0);
@@ -12625,6 +12659,24 @@ bool commit_sql_transaction(std::string& error,
     // be replayed before anyone writes over its rows.
     for (auto& m : state.members) {
         if (!m.shared || m.fence_here) continue;
+        if (m.escalated) {
+            // Already holds the table (its write intent), as WM-6 does; only
+            // the crashed-writer check of the fence path applies.
+            if (!dottalk::table::other_journal_needs_recovery(
+                    m.area->filename(), dottalk::table::journal_path(m.area0))) continue;
+            if (failure_code) *failure_code = DiagnosticCode::AccessDenied;
+            error = std::filesystem::path(m.area->filename()).stem().string() +
+                    ": commit refused -- another writer's committed journal has not been "
+                    "recovered yet (close and USE the table to replay it)";
+            if (context.on_commit_failure == DmlContext::CommitFailure::RollBack) {
+                error += "; the transaction was rolled back";
+                rollback_sql_transaction();
+            } else {
+                error += "; the transaction is still open -- retry it with COMMIT or "
+                         "discard it with ROLLBACK, in SQL mode";
+            }
+            return false;
+        }
         std::string lock_error;
         xbase::locks::FenceFailure ff = xbase::locks::FenceFailure::None;
         const auto deadline = std::chrono::steady_clock::now() +
@@ -13320,8 +13372,9 @@ bool stage_dml_rows(xbase::DbArea& area,
 // fence is up. Rows this statement newly locked are let go on refusal.
 bool lock_dml_rows(xbase::DbArea& area, const std::vector<PendingDmlRow>& rows,
                    std::string& error) {
-    const SqlEnlistment* enlisted = enlistment_for(&area);
+    SqlEnlistment* enlisted = enlistment_for(&area);
     if (!enlisted || !enlisted->shared || enlisted->area0 < 0) return true;
+    if (enlisted->escalated) return true;   // the table is held: no row locks
     const auto& owner = current_dml_context().owner();
     const auto& buffer = dottalk::table::get_tb_const(enlisted->area0);
     std::vector<std::uint64_t> taken;
@@ -13331,10 +13384,32 @@ bool lock_dml_rows(xbase::DbArea& area, const std::vector<PendingDmlRow>& rows,
             if (it->second.dirty_flags & dottalk::table::CHANGE_INSERT) return true;
         return false;
     };
+    auto needs_lock = [&](const PendingDmlRow& row) {
+        return row.recno != 0 && !(row.flags & dottalk::table::CHANGE_INSERT) &&
+               !inserted_here(row.recno) &&
+               !xbase::locks::holds_record_staged(area, row.recno, owner);
+    };
+    // Escalation is asked BEFORE this statement's rows are locked, so a big
+    // statement never makes its row-lock files at all. Refused (another
+    // writer holds rows or its intent, or is committing): carry on row by row
+    // and ask again once the count has doubled.
+    if (enlisted->escalate_at > 0) {
+        std::size_t wanted = 0;
+        for (const auto& row : rows) if (needs_lock(row)) ++wanted;
+        const std::size_t total = enlisted->rows_locked + wanted;
+        if (wanted > 0 && total >= enlisted->escalate_at) {
+            std::string why;
+            if (xbase::locks::try_lock_table_intent(area, owner, &why)) {
+                (void)xbase::locks::release_staged_records(area, owner);
+                enlisted->escalated = true;
+                enlisted->rows_locked = 0;
+                return true;
+            }
+            enlisted->escalate_at = total * 2;
+        }
+    }
     for (const auto& row : rows) {
-        if (row.recno == 0 || (row.flags & dottalk::table::CHANGE_INSERT)) continue;
-        if (inserted_here(row.recno)) continue;
-        if (xbase::locks::holds_record_staged(area, row.recno, owner)) continue;
+        if (!needs_lock(row)) continue;
         std::string why;
         auto r = xbase::locks::try_lock_record_staged(area, row.recno, owner, &why);
         const auto deadline = std::chrono::steady_clock::now() +
@@ -13344,10 +13419,15 @@ bool lock_dml_rows(xbase::DbArea& area, const std::vector<PendingDmlRow>& rows,
             std::this_thread::sleep_for(std::chrono::milliseconds(10));
             r = xbase::locks::try_lock_record_staged(area, row.recno, owner, &why);
         }
-        if (r == xbase::locks::StageLockResult::Locked) { taken.push_back(row.recno); continue; }
+        if (r == xbase::locks::StageLockResult::Locked) {
+            taken.push_back(row.recno);
+            ++enlisted->rows_locked;
+            continue;
+        }
         for (const auto rn : taken) {
             std::string ignored;
-            (void)xbase::locks::unlock_record_staged(area, rn, owner, &ignored);
+            if (xbase::locks::unlock_record_staged(area, rn, owner, &ignored) &&
+                enlisted->rows_locked > 0) --enlisted->rows_locked;
         }
         error = "record " + std::to_string(row.recno) +
                 " is being changed by another transaction" +
