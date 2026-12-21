@@ -146,7 +146,17 @@ int main() {
         check(b.handle(A, "FROB git:ccode").at(0).rfind("ERR CONCH: unknown verb", 0) == 0, "K9 unknown verb refused");
         check(b.handle(A, "TAKE git:ccode TTL").at(0).rfind("ERR CONCH TAKE", 0) == 0, "K9 malformed TAKE refused");
         r = b.handle(A, "STATUS");
-        check(starts(r, "OK STATUS 4 key(s)"), "K9 four seeded keys: " + first(r));
+        check(starts(r, "OK STATUS 6 key(s)"), "K9 six seeded keys (four repositories, data:ccode, build:ccode): " + first(r));
+        bool has_build = false, has_data = false;
+        for (const auto& line : r) {
+            if (line.find("build:ccode") != std::string::npos) has_build = true;
+            if (line.find("data:ccode") != std::string::npos) has_data = true;
+        }
+        check(has_build && has_data, "K9 STATUS lists data:ccode and build:ccode");
+        r = b.handle(A, "TAKE build:ccode TTL 900 :: cmake");
+        check(starts(r, "OK GRANTED build:ccode lease=1"), "K9 build:ccode can be taken: " + first(r));
+        r = b.handle(A, "RELEASE build:ccode 1 :: built");
+        check(starts(r, "OK RELEASED build:ccode lease=1"), "K9 build:ccode release: " + first(r));
     }
 
     {   // K8: restart over the same tables
@@ -165,7 +175,7 @@ int main() {
         const std::uint64_t logs = count_rows(dir / "SYSCONLOG.dbf");
         std::cout << "  K9 | SYSCONLOG rows: " << logs << "\n";
         check(logs >= 20, "K9 audit has every event (rows=" + std::to_string(logs) + ")");
-        check(count_rows(dir / "SYSCONKEY.dbf") == 4, "K9 four registered keys in SYSCONKEY");
+        check(count_rows(dir / "SYSCONKEY.dbf") == 6, "K9 six registered keys in SYSCONKEY (four repositories, data:ccode, build:ccode)");
     }
 
     {   // K11: history (C4): LOG filters, hides RENEW unless asked, keeps the newest n; NOTE FALLBACK

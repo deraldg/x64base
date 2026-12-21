@@ -24,9 +24,16 @@
 #                        holds the data folder and the queue is first come,
 #                        first served.
 #
-# The build folder itself is not leased here: that is DQ-0226 (conch key
-# build:ccode, rulings pending). When it lands, Invoke-CheckBuild is the one
-# place to take it.
+#   Invoke-CheckBuild    also takes the conch build:ccode (the build folder
+#                        D:\code\ccode\build) around cmake when the daemon knows
+#                        the key (DQ-0226, owner rulings 2026-12-21 PT): checks
+#                        queue for the folder first come, first served, and CONCH
+#                        STATUS shows who is building. 15-min lease renewed every
+#                        5 min; a check waits up to 60 min, then stops naming the
+#                        holder. Builds by hand (IDE, cmake) take no lease, so the
+#                        process wait still runs after the lease is granted.
+#                        Never held together with data:ccode (one conch per
+#                        script): a check builds, releases, then takes the data.
 #
 # Rules this file keeps (see the check-script notes): no function is named
 # after an exe or a cmdlet; nothing touches another process's memory.
@@ -34,6 +41,8 @@
 $script:CheckWaitData = 'D:\code\ccode\dottalkpp\data'
 $script:CheckDataLock = $null
 $script:CheckDataConch = $false
+$script:CheckBuildConch = $false
+$script:CheckBuildHeldEnv = $null
 # The conch client (Enter-Conch, Release-Conch). Loading it runs nothing.
 $script:CheckWaitConchClient = 'D:\code\ccode\tools\git\Assert-GitReady.ps1'
 $script:CheckWaitHasConch = $false
@@ -70,6 +79,57 @@ function Wait-CheckBuilds {
     while ((Get-CheckOtherBuilds).Count -gt 0 -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 10 }
 }
 
+function Enter-CheckBuildConch {
+    # The conch build:ccode, only when this daemon knows the key (a daemon built
+    # before DQ-0226 says "unknown key": then the process wait alone guards, and
+    # no fallback warning is written). Sets $script:CheckBuildConch; returns a
+    # plain-words note for the verdict row. Throws when the 60-min wait runs out
+    # (Enter-Conch's message names the holder).
+    param([string]$Reason)
+    $script:CheckBuildConch = $false
+    if (-not $script:CheckWaitHasConch) { return 'process wait only (no conch client: Assert-GitReady.ps1 not found)' }
+    if ($global:X64ConchState) { return "process wait only (this script already holds $($global:X64ConchState.Key); one conch at a time)" }
+    try {
+        $cred = Get-ConchCredential
+        $r = Invoke-ConchLine -Line 'STATUS build:ccode' -Cred $cred -TimeoutMs 5000
+    }
+    catch { return "process wait only (conch not reached: $($_.Exception.Message))" }
+    if ($r.Error) { return "process wait only (daemon not reached: $($r.Error))" }
+    if ($r.Lines.Count -eq 0 -or $r.Lines[0] -like 'ERR*') {
+        return 'process wait only (the daemon does not know build:ccode yet: rebuild and restart dottalk_bbsd)'
+    }
+    # Enter-Conch writes X64BASE_CONCH_HELD for child scripts and clears it on
+    # release; keep a parent's value (another key) intact around this lease.
+    $script:CheckBuildHeldEnv = $env:X64BASE_CONCH_HELD
+    if ($env:X64BASE_CONCH_HELD) { Remove-Item Env:\X64BASE_CONCH_HELD -ErrorAction SilentlyContinue }
+    $started = Get-Date
+    try {
+        $script:CheckBuildConch = [bool](Enter-Conch -Repo 'D:\code\ccode' -Key 'build:ccode' -Ttl 900 -WaitSeconds 3600 -Reason $Reason)
+    }
+    catch {
+        if ($script:CheckBuildHeldEnv) { $env:X64BASE_CONCH_HELD = $script:CheckBuildHeldEnv }
+        throw
+    }
+    if (-not $script:CheckBuildConch) {
+        if ($script:CheckBuildHeldEnv) { $env:X64BASE_CONCH_HELD = $script:CheckBuildHeldEnv }
+        return 'process wait only (the conch was not granted; see the warning above)'
+    }
+    $lease = $global:X64ConchState.Lease
+    $secs = [int]((Get-Date) - $started).TotalSeconds
+    if ($secs -lt 45) { return "FREE (conch build:ccode lease $lease)" }
+    $waited = if ($secs -lt 120) { "$secs s" } else { "$([int]($secs / 60)) min" }
+    return "WAITED $waited in the queue (conch build:ccode lease $lease)"
+}
+
+function Exit-CheckBuildConch {
+    # Gives build:ccode back. Safe when nothing is held; never throws.
+    if ($script:CheckBuildConch) {
+        try { Release-Conch -Reason 'check build finished' } catch { }
+        $script:CheckBuildConch = $false
+        if ($script:CheckBuildHeldEnv) { $env:X64BASE_CONCH_HELD = $script:CheckBuildHeldEnv }
+    }
+}
+
 function Invoke-CheckBuild {
     # Waits for other builds, builds, retries twice on LNK1104 or a held
     # Workbench copy. Writes verdict rows; throws when the build fails.
@@ -80,6 +140,10 @@ function Invoke-CheckBuild {
     )
     # This build leaves no idle worker nodes behind for the next check to see.
     $env:MSBUILDDISABLENODEREUSE = '1'
+    # The build folder lease first (the queue), then the process wait for
+    # builds that take no lease (IDE, cmake by hand).
+    $Verdicts['Build folder'] = Enter-CheckBuildConch -Reason "$(Get-CheckCallerName) PID $PID builds in D:\code\ccode\build"
+    try {
     $others = Get-CheckOtherBuilds
     if ($others.Count -gt 0) {
         "Builds already running before this one: $(Format-CheckBuilds $others)" | Out-File -Append -FilePath $RunLog
@@ -112,6 +176,8 @@ function Invoke-CheckBuild {
     }
     if ($rc -ne 0) { throw "cmake build failed (exit $rc); see the runs log" }
     $Verdicts['Build (Release)'] = 'PASS'
+    }
+    finally { Exit-CheckBuildConch }
 }
 
 function Get-CheckCallerName {
