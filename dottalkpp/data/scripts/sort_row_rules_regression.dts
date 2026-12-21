@@ -1,0 +1,82 @@
+* ============================================================================
+* SORT_ROW_RULES -- SORT honors SET FILTER and SET DELETED like COUNT and FoxPro
+*
+* Status: CANDIDATE / explicit-run. DQ-0223 (2026-12-21 PT), owner card
+* "Adopt the shared rules", index-assisted selection lane.
+* Safety: MUTATING (SANDBOX only; self-bootstrapping and self-erasing)
+*
+* WHY THIS SPEC EXISTS. SORT ignored SET FILTER and always left deleted rows
+* out (unless ALL or DELETED), so with SET DELETED OFF and a filter it wrote
+* rows that COUNT, LIST and COPY did not see. It now uses the same visibility
+* gate. SRR-1: SET DELETED ON, no filter. SRR-2: SET DELETED OFF keeps deleted
+* rows (with their mark). SRR-3: SET FILTER applies. SRR-4: WHILE starts at the
+* first visible row. SRR-5: ALL is a scope (SET DELETED still decides);
+* DELETED still selects deleted rows only. Each SORT count is followed by the
+* COUNT that must agree with it.
+*
+* SRRFIX: 20 rows, N = RECNO(); rows 1, 5, 9, 13, 17 deleted.
+* ============================================================================
+
+SET ECHO OFF
+SET TALK OFF
+STOP_ON_ERROR OFF
+SET PATH DBF dbf/sandbox
+SET PATH INDEXES indexes/sandbox
+SET PATH LMDB lmdb/sandbox
+
+FORMULA "SRR-BEGIN"
+
+ERASE TABLE SRRFIX CONFIRM
+ERASE TABLE SRROUT CONFIRM
+CREATE X64 SRRFIX (N N(4,0))
+USE SRRFIX
+APPEND MANY 20
+SQLSEL UPDATE SRRFIX SET N = RECNO() WHERE RECNO() > 0
+DELETE FOR MOD(N, 4) = 1
+
+FORMULA "SRR-1-BEGIN"
+SET DELETED ON
+SORT OVERWRITE TO SRROUT ON N
+COUNT
+FORMULA "SRR-1-END"
+
+FORMULA "SRR-2-BEGIN"
+SET DELETED OFF
+SORT OVERWRITE TO SRROUT ON N
+COUNT
+SELECT 1
+USE SRROUT
+COUNT FOR DELETED()
+USE
+SELECT 0
+FORMULA "SRR-2-END"
+
+FORMULA "SRR-3-BEGIN"
+SET DELETED OFF
+SET FILTER TO N > 10
+SORT OVERWRITE TO SRROUT ON N
+COUNT
+SET DELETED ON
+SORT OVERWRITE TO SRROUT ON N
+COUNT
+SET FILTER TO
+FORMULA "SRR-3-END"
+
+FORMULA "SRR-4-BEGIN"
+SET DELETED ON
+SORT OVERWRITE TO SRROUT ON N WHILE N < 2
+SORT OVERWRITE TO SRROUT ON N WHILE N < 8
+FORMULA "SRR-4-END"
+
+FORMULA "SRR-5-BEGIN"
+SET DELETED ON
+SORT OVERWRITE ALL TO SRROUT ON N
+COUNT ALL
+SORT OVERWRITE DELETED TO SRROUT ON N
+FORMULA "SRR-5-END"
+
+USE
+SET DELETED ON
+ERASE TABLE SRRFIX CONFIRM
+ERASE TABLE SRROUT CONFIRM
+FORMULA "SRR-END"
