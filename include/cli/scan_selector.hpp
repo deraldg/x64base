@@ -11,10 +11,12 @@
 
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <string>
 #include <vector>
 
 namespace xbase { class DbArea; }
+namespace dottalk::expr { struct CompiledPredicate; }
 
 namespace cli::scan {
 
@@ -77,6 +79,41 @@ struct SelectionResult {
 // Honors SET FILTER, deleted policy, and optional expr.
 bool match_current(xbase::DbArea& area,
                    const SelectionSpec& spec);
+
+// ONE ROW TEST (DQ-0208, 2026-12-21 PT, index-assisted selection lane, owner
+// "clarity first": one selection path). The FOR test that collect_selected_
+// recnos runs on each row, for commands that walk rows themselves and cannot
+// take a precomputed set: LIST (TOP/BOTTOM, NEXT, limits, index order), SCAN
+// (FoxPro tests FOR when it REACHES a row, after the body ran on earlier rows,
+// so a snapshot would change results) and SORT (WHILE stops the walk). Before
+// this each of them carried its own evaluator; now they all use the compiled
+// predicate COUNT uses (compile once, the R5 NULL rule, the unknown-name
+// refusal) and count the rows they could not evaluate.
+//
+// Construct once per command, before any row. Throws std::runtime_error
+// ("unknown field 'X'") when the predicate names a field the area lacks.
+// test() needs the row current and FULLY decoded (gotoRec / readCurrent); it
+// checks only the predicate -- visibility (SET FILTER, SET DELETED, a DELETED
+// clause) stays the caller's rule.
+class RowMatcher {
+public:
+    RowMatcher(xbase::DbArea& area, const std::string& expr);
+
+    // False when there is no predicate (test() then always passes).
+    bool active() const noexcept { return static_cast<bool>(compiled_); }
+
+    // True: the predicate is true on the current row. False: false, NULL, or
+    // not evaluable (counted in eval_error_rows, first message in eval_error).
+    bool test(xbase::DbArea& area);
+
+    std::uint64_t eval_error_rows() const noexcept { return eval_error_rows_; }
+    const std::string& eval_error() const noexcept { return eval_error_; }
+
+private:
+    std::shared_ptr<dottalk::expr::CompiledPredicate> compiled_;
+    std::uint64_t eval_error_rows_ = 0;
+    std::string eval_error_;
+};
 
 // Collect selected recnos according to the spec.
 SelectionResult collect_selected_recnos(xbase::DbArea& area,

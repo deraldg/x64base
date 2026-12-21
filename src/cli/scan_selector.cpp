@@ -187,7 +187,54 @@ void refuse_unknown_name_once(xbase::DbArea& area, const std::string& expr_norm)
     checked_text = expr_norm;
 }
 
+// The one compiled-predicate test (collect_selected_recnos and RowMatcher).
+// A row whose predicate cannot be evaluated is not a non-match: it is counted
+// in `error_rows`, and the first message is kept in `error`.
+static bool eval_compiled_counting(dottalk::expr::CompiledPredicate& cp,
+                                   xbase::DbArea& area,
+                                   std::uint64_t& error_rows,
+                                   std::string& error)
+{
+    bool evaluated = false;
+    bool result = false;
+    std::string err;
+    try {
+        evaluated = dottalk::expr::eval_bool_compiled(cp, area, result, &err);
+    } catch (const std::exception& e) {
+        evaluated = false;
+        err = e.what();
+    } catch (...) {
+        evaluated = false;
+    }
+    if (!evaluated) {
+        if (error_rows++ == 0) {
+            error = err.empty() ? "the predicate could not be evaluated" : err;
+        }
+        return false;
+    }
+    return result;
+}
+
 } // namespace
+
+RowMatcher::RowMatcher(xbase::DbArea& area, const std::string& expr)
+{
+    const std::string expr_norm = normalize_expr(expr);
+    if (expr_norm.empty()) return;
+    // Full-decode view: the callers read rows with gotoRec / readCurrent.
+    compiled_ = dottalk::expr::compile_bool_predicate(area, expr_norm, /*allow_raw=*/false);
+    if (compiled_) {
+        if (const auto unknown = dottalk::expr::compiled_predicate_unknown_name(*compiled_)) {
+            throw std::runtime_error("unknown field '" + *unknown + "'");
+        }
+    }
+}
+
+bool RowMatcher::test(xbase::DbArea& area)
+{
+    if (!compiled_) return true;
+    return eval_compiled_counting(*compiled_, area, eval_error_rows_, eval_error_);
+}
 
 bool match_current(xbase::DbArea& area,
                    const SelectionSpec& spec)
@@ -289,27 +336,9 @@ SelectionResult collect_selected_recnos(xbase::DbArea& area,
             if (v != dottalk::expr::BoundVerdict::Defer)
                 return v == dottalk::expr::BoundVerdict::True;
         }
-        bool evaluated = false;
-        bool result = false;
-        std::string err;
-        try {
-            evaluated = dottalk::expr::eval_bool_compiled(*compiled, area, result, &err);
-        } catch (const std::exception& e) {
-            evaluated = false;
-            err = e.what();
-        } catch (...) {
-            evaluated = false;
-        }
-        if (!evaluated) {
-            // Not a non-match: the predicate could not be evaluated on this
-            // row. Counted separately so COUNT can refuse instead of
-            // printing a confident 0 (see SelectionResult::eval_error_rows).
-            if (res.eval_error_rows++ == 0) {
-                res.eval_error = err.empty() ? "the predicate could not be evaluated" : err;
-            }
-            return false;
-        }
-        return result;
+        // Not a non-match when it fails: counted separately so COUNT can
+        // refuse instead of printing a confident 0 (eval_error_rows).
+        return eval_compiled_counting(*compiled, area, res.eval_error_rows, res.eval_error);
     };
 
     // Columnar lane C0a (CS-b, 2026-12-18 PT): a whole-table FOR scan in

@@ -112,6 +112,19 @@ TPC-C-derived answers identical, ODBC regression), S2 bitmap + AND-only planner 
 with SET FILTER folded in, behind an OFF-by-default switch, plus a differential spec OPTIMIZE ON vs
 OFF. Engine core (`src/xbase`) is still untouched by S0-S5; stop and ask if that changes.
 
+
+## V2.7 Step 1 progress (2026-12-21 PT)
+
+- DQ-0206 S1 shared index probe: PR 606, merged, Grimwood check passed.
+- DQ-0207 aggregates on the selector: PR 607, merged, Grimwood check passed. 1M SUM FOR 2.35 s to 0.07 s.
+- DQ-0208 LIST, SCAN and SORT: they now test FOR with `cli::scan::RowMatcher`, the compiled predicate COUNT uses, and keep their own walks.
+  - LIST keeps its scopes and index order.
+  - SCAN keeps FoxPro's live test as each row is reached. A snapshot would change results when the body edits later rows.
+  - SORT keeps WHILE. By owner card (2026-12-21 8:34 AM PT, "Keep answers, ticket it") it also keeps its own rules: it ignores SET FILTER and leaves deleted rows out unless ALL or DELETED is given. The question is DQ-0223.
+  - TUPEXPORT does not move. Its FOR runs over joined tuples (for example `MAJORS.NAME = "CS"`) in the tuple graph cursor, which is not a one-table selection.
+- Found by the DQ-0208 differential: SCAN FOR with a leading `!` (`!L`, `!DELETED()`, `!ISNULL(N)`) matches no row, before and after the move. DQ-0224.
+- Speed-ups stay held (DQ-0213). LIST got faster only because its per-row evaluator stopped re-parsing, and a discarded second walk was removed.
+
 ---
 
 # Rushmore-style FOR optimization for x64base: scoping V1

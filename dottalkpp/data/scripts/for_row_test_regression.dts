@@ -1,0 +1,77 @@
+* ============================================================================
+* FOR_ROW_TEST -- LIST, SCAN and SORT test FOR with the shared row test
+*
+* Status: CANDIDATE / explicit-run. Owner 2026-12-20 PT "clarity first" (one
+* selection path) and 2026-12-21 PT card "Keep answers, ticket it" (SORT keeps
+* its own SET FILTER / SET DELETED rules). DQ-0208.
+* Safety: MUTATING (SANDBOX only; self-bootstrapping and self-erasing)
+*
+* WHY THIS SPEC EXISTS. LIST, SCAN and SORT each carried their own FOR
+* evaluator. They now use cli::scan::RowMatcher, the compiled predicate COUNT
+* uses, and keep their own walks (LIST scopes, SCAN's live per-row test, SORT's
+* WHILE). The answers must not change: R1-R3 show LIST, SCAN and SORT select
+* the rows COUNT counts. The visible changes are R4 (SCAN says which rows it
+* could not evaluate; before: silence) and R5 (SCAN refuses an unknown field;
+* before: "0 match(es)").
+*
+* RTF: 30 rows. N = MOD(RECNO(), 10), S = "A" or "B", NULL N on row 7, row 5
+* deleted.
+* ============================================================================
+
+SET ECHO OFF
+SET TALK OFF
+STOP_ON_ERROR OFF
+SET PATH DBF dbf/sandbox
+SET PATH INDEXES indexes/sandbox
+SET PATH LMDB lmdb/sandbox
+
+FORMULA "RTF-BEGIN"
+
+ERASE TABLE RTF CONFIRM
+ERASE TABLE RTFOUT CONFIRM
+CREATE X64 RTF (N N(4,0), S C(4))
+USE RTF
+APPEND MANY 30
+SQLSEL UPDATE RTF SET N = MOD(RECNO(), 10), S = 'B' WHERE RECNO() > 0
+SQLSEL UPDATE RTF SET S = 'A' WHERE MOD(RECNO(), 2) = 0
+SQLSEL UPDATE RTF SET N = NULL WHERE RECNO() = 7
+DELETE FOR RECNO() = 5
+SET DELETED ON
+
+FORMULA "RTF-R1-BEGIN"
+COUNT FOR N > 6 AND S = "B"
+LIST ALL N FOR N > 6 AND S = "B"
+FORMULA "RTF-R1-END"
+
+FORMULA "RTF-R2-BEGIN"
+SCAN FOR N > 6 AND S = "B"
+? RECNO()
+ENDSCAN
+FORMULA "RTF-R2-END"
+
+FORMULA "RTF-R3-BEGIN"
+SORT OVERWRITE TO RTFOUT ON N FOR N > 6 AND S = "B"
+SELECT 1
+USE RTFOUT
+? RECCOUNT()
+USE
+SELECT 0
+FORMULA "RTF-R3-END"
+
+FORMULA "RTF-R4-BEGIN"
+SCAN FOR LEFT(S) = "A"
+? RECNO()
+ENDSCAN
+FORMULA "RTF-R4-END"
+
+FORMULA "RTF-R5-BEGIN"
+SCAN FOR NOSUCHFIELD > 1
+? RECNO()
+ENDSCAN
+FORMULA "RTF-R5-END"
+
+USE
+ERASE TABLE RTF CONFIRM
+ERASE TABLE RTFOUT CONFIRM
+SET DELETED ON
+FORMULA "RTF-END"

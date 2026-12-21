@@ -83,10 +83,12 @@
 
 #include "cmd_scan.hpp"
 
+#include "cli/scan_selector.hpp"   // DQ-0208: the shared row test
 #include <algorithm>
 #include <cctype>
 #include <cstdlib>
 #include <iostream>
+#include <memory>
 #include <sstream>
 #include <string>
 #include <utility>
@@ -189,21 +191,25 @@ enum class DelGate {
     Any
 };
 
+// DQ-0208 (2026-12-21 PT, one selection path): the FOR text is kept here and
+// compiled at ENDSCAN into the shared row test (cli::scan::RowMatcher), the
+// predicate COUNT uses. Before this SCAN called eval_bool on the TEXT for
+// every row (re-parsing it each time) and read a row it could not evaluate as
+// a non-match without saying so.
 struct EvalProg {
     bool enabled{false};
     std::string expr;
+    std::shared_ptr<cli::scan::RowMatcher> matcher;
+
+    // Compile once, before the first row. Throws on an unknown field name.
+    void prepare(xbase::DbArea& A) {
+        if (!enabled || expr.empty()) return;
+        matcher = std::make_shared<cli::scan::RowMatcher>(A, expr);
+    }
 
     bool eval(xbase::DbArea& A) const {
-        if (!enabled) return true;
-
-        bool result = false;
-        std::string err;
-
-        try {
-            return dottalk::expr::eval_bool(A, expr, result, &err) && result;
-        } catch (...) {
-            return false;
-        }
+        if (!enabled || !matcher) return true;
+        return matcher->test(A);
     }
 };
 
@@ -628,6 +634,14 @@ void cmd_ENDSCAN(DbArea& A, std::istringstream& S)
                   << " control line(s) inside SCAN body.\n";
     }
 
+    try {
+        filter.E.prepare(A);
+    } catch (const std::exception& e) {
+        // The body never ran before either: every row failed the test.
+        std::cout << "SCAN FOR error: " << e.what() << " - refusing.\n";
+        return;
+    }
+
     int nrecs = 0;
     try { nrecs = A.recCount(); } catch (...) { nrecs = 0; }
 
@@ -717,4 +731,12 @@ void cmd_ENDSCAN(DbArea& A, std::istringstream& S)
               << " match(es), " << iterations
               << " iteration(s) over " << buffered
               << " line(s).\n";
+    // A row whose FOR could not be evaluated was not taken. SCAN cannot
+    // refuse afterwards (the body already ran on the rows that matched), so
+    // it says so instead of passing those rows over in silence.
+    if (filter.E.matcher && filter.E.matcher->eval_error_rows() > 0) {
+        std::cout << "SCAN FOR error: " << filter.E.matcher->eval_error() << " ("
+                  << filter.E.matcher->eval_error_rows()
+                  << " row(s) could not be evaluated and were not scanned).\n";
+    }
 }
