@@ -18,12 +18,20 @@
 #include "cli/expr/bound_predicate.hpp"   // cli::bulk::RowSource: block reads (columnar lane C0a)
 #include "cli/xcol_store.hpp"            // columnar C2a: zone map of a fresh column copy
 #include "cli/command_output.hpp"
-#include "cli/settings.hpp"            // SET OPTIMIZE REPORT (DQ-0212)
+#include "cli/settings.hpp"            // SET OPTIMIZE REPORT (DQ-0212), SET OPTIMIZE (4a)
+#include "cli/index_assist.hpp"        // step 4a: the shared index probe
+#include "cli/table_state.hpp"         // step 4a: a table buffer with changes declines
+#include "workarea_util.hpp"           // cli::slot_of_area
+#if DOTTALK_HAS_XINDEX
+#include "xindex/index_manager.hpp"
+#endif
 #include "expr/date/date_utils.hpp"   // ClockPin (C0e)
 
 #include <algorithm>
 #include <exception>
 #include <cctype>
+#include <cstdio>
+#include <iterator>
 #include <memory>
 #include <stdexcept>
 #include <string>
@@ -250,7 +258,7 @@ void report_plan_line(const std::string& cmd, const std::string& walk,
                       const std::string& condition)
 {
     if (!cli::Settings::optimizeReportOn()) return;
-    cli::cmdout::print_line("OPTIMIZE: " + cmd + " -- no index narrowing (index sets are held, DQ-0213); " + walk +
+    cli::cmdout::print_line("OPTIMIZE: " + cmd + " -- no index narrowing (this command walks its own rows); " + walk +
                             (condition.empty() ? std::string() : "; " + condition));
 }
 
@@ -294,6 +302,195 @@ bool match_current(xbase::DbArea& area,
     }
 
     return true;
+}
+
+// --------------------------------------------------
+// index narrowing (step 4a, DQ-0213)
+// --------------------------------------------------
+// Index-assisted selection, the Rushmore technique of the Fox Software
+// development team and Dr. David Fulton (FoxPro 2.0, later Microsoft's Visual
+// FoxPro): before the walk, ask a tag for the record numbers the condition
+// can only take, read only those, and re-check the WHOLE condition (and
+// SET FILTER / SET DELETED) on each one. The tags may only narrow; they never
+// decide a row. The rules are SQLSEL's WHERE seek rules (plan_where_seek_terms)
+// for the same reasons, through the same probe (cli/index_assist):
+//   * SET OPTIMIZE ON, scope ALL, physical order (no active index order).
+//   * SET DELETED ON and no DELETED clause: indexes built before 2026-12-17
+//     do not hold deleted rows and carry no mark saying so (S6, step 4c).
+//   * SET INDEXTXN ON, a self-maintaining CDX (LMDB), and no uncommitted
+//     table-buffer change on the area (the tag cannot see staged rows).
+//   * Only top-level AND comparisons of an N/F field with a number or a D
+//     field with a date (dottalk::expr::and_index_terms), on a tag named after
+//     the field. N: no 0 (a blank cell reads 0 but is not filed under the 0
+//     key), no negative (unmeasured), no range that holds 0. D: an equality or
+//     a range with a lower bound above 0, so blank dates are never at stake.
+//   * A range term whose candidates pass max(1000, a quarter of the table)
+//     is dropped (reading that many rows by number costs more than the walk).
+// Several terms intersect. `why` says, in plain words, why nothing narrowed.
+struct Narrowed {
+    bool used = false;
+    std::vector<uint64_t> recnos;   // ascending, unique
+    std::string describe;           // "tag N key=5; tag D range>=20200101"
+    std::string why;                // the first reason it did not narrow
+};
+
+static Narrowed narrow_by_index(xbase::DbArea& area, const SelectionSpec& spec,
+                                const dottalk::expr::BoundPredicate* bound, bool physical_order)
+{
+    Narrowed nw;
+    if (!cli::Settings::optimizeOn()) { nw.why = "SET OPTIMIZE is OFF"; return nw; }
+    if (spec.scan_mode != ScanMode::All) { nw.why = "the scope is not ALL"; return nw; }
+    if (!physical_order) { nw.why = "an index order is active"; return nw; }
+    if (spec.deleted_mode == DeletedMode::OnlyDeleted || !cli::Settings::deletedOn()) {
+        nw.why = "SET DELETED is OFF, and older indexes may not hold deleted rows";
+        return nw;
+    }
+    if (filter::has_active_filter(&area)) { nw.why = "SET FILTER is on"; return nw; }
+    if (!bound) { nw.why = "no comparison an index can answer"; return nw; }
+#if DOTTALK_HAS_XINDEX
+    const auto terms = dottalk::expr::and_index_terms(*bound);
+    if (terms.empty()) { nw.why = "no AND comparison of a number or date field with a constant"; return nw; }
+    if (!cli::Settings::indexTxnOn()) { nw.why = "SET INDEXTXN is OFF, so the tags may lag the table"; return nw; }
+    {
+        const int area0 = cli::slot_of_area(&area);
+        if (dottalk::table::in_range(area0) && !dottalk::table::get_tb_const(area0).empty()) {
+            nw.why = "the table buffer holds uncommitted changes";
+            return nw;
+        }
+    }
+    std::vector<std::string> tags;
+    xindex::IndexManager* im = cli::index_assist::self_maintaining_cdx(area, &tags);
+    if (!im) { nw.why = "the table has no self-maintaining index open"; return nw; }
+
+    const auto up = [](std::string t) {
+        for (char& c : t) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+        while (!t.empty() && std::isspace(static_cast<unsigned char>(t.back()))) t.pop_back();
+        std::size_t b = 0;
+        while (b < t.size() && std::isspace(static_cast<unsigned char>(t[b]))) ++b;
+        return t.substr(b);
+    };
+    const auto& fields = area.fields();
+    const std::uint64_t rec_count = static_cast<std::uint64_t>(area.recCount());
+    const std::uint64_t range_limit = std::max<std::uint64_t>(1000, rec_count / 4);
+    const auto d8 = [](double v) {
+        char buf[16];
+        std::snprintf(buf, sizeof buf, "%08.0f", v);
+        return std::string(buf);
+    };
+    const std::string saved = im->activeTag();
+    bool any = false;
+    std::vector<uint64_t> result;
+    std::string first_why;
+    const auto skip = [&](const std::string& w) { if (first_why.empty()) first_why = w; };
+    for (const auto& t : terms) {
+        if (t.field1 < 1 || static_cast<std::size_t>(t.field1) > fields.size()) continue;
+        const std::string fname = up(fields[static_cast<std::size_t>(t.field1 - 1)].name);
+        std::string tag;
+        for (const auto& x : tags) if (up(x) == fname) { tag = up(x); break; }
+        if (tag.empty()) { skip(fname + " has no tag named after it"); continue; }
+        std::vector<uint64_t> recnos;
+        std::string part;
+        bool usable = false;
+        try {
+            if (!cli::index_assist::use_tag_for_field(*im, tag, t.field1)) {
+                skip("tag " + tag + " could not be used for " + fname);
+                continue;
+            }
+            if (t.kind == 'N') {
+                if (t.has_eq) {
+                    if (t.eq <= 0.0) {
+                        skip(fname + (t.eq == 0.0 ? " = 0 is never narrowed, since a blank cell reads 0 but is not filed under the 0 key"
+                                                  : " is compared with a negative number; negative keys are never narrowed"));
+                        continue;
+                    }
+                    const std::string text = cli::index_assist::number_key_text(t.eq);
+                    if (text.empty() || !cli::index_assist::append_equal_key(*im, text, recnos)) {
+                        skip("tag " + tag + " could not be read for " + fname);
+                        continue;
+                    }
+                    part = "tag " + tag + " key=" + text;
+                    usable = true;
+                } else {
+                    if ((t.has_lo && t.lo < 0.0) || (t.has_hi && t.hi < 0.0)) {
+                        skip(fname + " is compared with a negative number; negative keys are never narrowed");
+                        continue;
+                    }
+                    const bool above_zero = t.has_lo && (t.lo > 0.0 || (t.lo == 0.0 && t.lo_strict));
+                    if (!above_zero) {
+                        skip("the range on " + fname + " holds 0, and a blank cell reads 0 but is not filed under the 0 key");
+                        continue;
+                    }
+                    const std::string lo = cli::index_assist::number_key_text(t.lo);
+                    const std::string hi = t.has_hi ? cli::index_assist::number_key_text(t.hi) : std::string();
+                    if (lo.empty() || (t.has_hi && hi.empty())) { skip("a bound on " + fname + " cannot be keyed"); continue; }
+                    if (!(t.has_hi && t.hi < t.lo)) {
+                        const auto walk = cli::index_assist::append_key_range(*im, &lo, t.has_hi ? &hi : nullptr,
+                                                                              range_limit, recnos);
+                        if (walk == cli::index_assist::RangeWalk::TooMany) {
+                            skip("the range on " + fname + " matches more than " + std::to_string(range_limit) +
+                                 " rows, the limit of 1,000 or a quarter of the table, so the walk is cheaper");
+                            continue;
+                        }
+                        if (walk != cli::index_assist::RangeWalk::Ok) { skip("tag " + tag + " could not be read for " + fname); continue; }
+                    }
+                    part = "tag " + tag + " range" + (t.lo_strict ? ">" : ">=") + lo +
+                           (t.has_hi ? std::string(t.hi_strict ? " <" : " <=") + hi : std::string());
+                    usable = true;
+                }
+            } else {   // 'D': YYYYMMDD
+                if (t.has_eq) {
+                    if (t.eq < 10000101.0 || t.eq > 99991231.0) { skip(fname + " is compared with a value that is not a date"); continue; }
+                    const std::string key = d8(t.eq);
+                    if (!cli::index_assist::append_equal_key(*im, key, recnos)) { skip("tag " + tag + " could not be read for " + fname); continue; }
+                    part = "tag " + tag + " key=" + key;
+                    usable = true;
+                } else {
+                    if (!t.has_lo || t.lo < 10000101.0) {
+                        skip("the range on " + fname + " has no lower date bound, so a blank date would be at stake");
+                        continue;
+                    }
+                    if (t.has_hi && (t.hi < 10000101.0 || t.hi > 99991231.0)) { skip("a bound on " + fname + " is not a date"); continue; }
+                    const std::string lo = d8(t.lo);
+                    const std::string hi = t.has_hi ? d8(t.hi) : std::string();
+                    if (!(t.has_hi && t.hi < t.lo)) {
+                        const auto walk = cli::index_assist::append_key_range(*im, &lo, t.has_hi ? &hi : nullptr,
+                                                                              range_limit, recnos);
+                        if (walk == cli::index_assist::RangeWalk::TooMany) {
+                            skip("the range on " + fname + " matches more than " + std::to_string(range_limit) +
+                                 " rows, the limit of 1,000 or a quarter of the table, so the walk is cheaper");
+                            continue;
+                        }
+                        if (walk != cli::index_assist::RangeWalk::Ok) { skip("tag " + tag + " could not be read for " + fname); continue; }
+                    }
+                    part = "tag " + tag + " range" + (t.lo_strict ? ">" : ">=") + lo +
+                           (t.has_hi ? std::string(t.hi_strict ? " <" : " <=") + hi : std::string());
+                    usable = true;
+                }
+            }
+        } catch (...) {
+            usable = false;
+            skip("tag " + tag + " could not be read for " + fname);
+        }
+        if (!usable) continue;
+        cli::index_assist::sort_unique(recnos);
+        if (!any) { result = std::move(recnos); any = true; }
+        else {
+            std::vector<uint64_t> both;
+            std::set_intersection(result.begin(), result.end(), recnos.begin(), recnos.end(),
+                                  std::back_inserter(both));
+            result = std::move(both);
+        }
+        nw.describe += (nw.describe.empty() ? "" : "; ") + part;
+    }
+    cli::index_assist::restore_tag(area, *im, saved);
+    if (!any) { nw.why = first_why.empty() ? "no term could be narrowed" : first_why; return nw; }
+    nw.used = true;
+    nw.recnos = std::move(result);
+    return nw;
+#else
+    nw.why = "this build has no index support";
+    return nw;
+#endif
 }
 
 // --------------------------------------------------
@@ -362,10 +559,10 @@ SelectionResult collect_selected_recnos(xbase::DbArea& area,
     // OPTIMIZE REPORT ON, in plain words. Reads only what the walk decided;
     // it never changes which rows are chosen.
     const bool report = !spec.report_as.empty() && cli::Settings::optimizeReportOn();
+    std::string narrow_text = "no index narrowing";   // step 4a fills in why
     auto plan_line = [&](const std::string& walk) {
         if (!report) return;
-        std::string line = spec.report_as + (have_expr ? " FOR" : "") +
-                           " -- no index narrowing (index sets are held, DQ-0213); " + walk;
+        std::string line = spec.report_as + (have_expr ? " FOR" : "") + " -- " + narrow_text + "; " + walk;
         if (compiled) {
             const std::string why = dottalk::expr::compiled_predicate_per_row_reason(*compiled);
             if (why.empty()) {
@@ -398,6 +595,33 @@ SelectionResult collect_selected_recnos(xbase::DbArea& area,
         // refuse instead of printing a confident 0 (eval_error_rows).
         return eval_compiled_counting(*compiled, area, res.eval_error_rows, res.eval_error);
     };
+
+    const bool physical_order_4a =
+        !use_ordered_snapshot || !orderstate::hasOrder(area);
+    // Step 4a (DQ-0213): narrow with a tag first when SET OPTIMIZE is ON.
+    {
+        const Narrowed nw = have_expr ? narrow_by_index(area, spec, bound.get(), physical_order_4a) : Narrowed{};
+        if (have_expr && !nw.used && !nw.why.empty()) narrow_text += " (" + nw.why + ")";
+        if (nw.used) {
+            narrow_text = "index narrowed to " + std::to_string(nw.recnos.size()) + " candidate row" +
+                          (nw.recnos.size() == 1 ? "" : "s") + " (" + nw.describe + "), each re-checked";
+            for (uint64_t rn : nw.recnos) {
+                if (use_raw) { if (!area.gotoRec64Raw(rn)) continue; }
+                else         { if (!area.gotoRec64(rn)) continue; }
+                if (row_selected()) {
+                    res.recnos.push_back(rn);
+                    if (spec.on_selected) spec.on_selected(area, use_raw);
+                }
+            }
+            // Leave the cursor where the full walk leaves it: on the last row,
+            // fully decoded.
+            const int total = area.recCount();
+            if (total > 0) (void)area.gotoRec(total);
+            else if (use_raw) (void)area.readCurrent();
+            plan_line("reads only the candidates");
+            return res;
+        }
+    }
 
     // Columnar lane C0a (CS-b, 2026-12-18 PT): a whole-table FOR scan in
     // physical order reads the table in blocks through the bulk layer's one

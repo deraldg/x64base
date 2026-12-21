@@ -15,6 +15,29 @@
 
 #include "cli/index_assist.hpp"
 
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <string>
+
+namespace cli::index_assist {
+
+std::string number_key_text(double v) {
+    if (!std::isfinite(v) || std::fabs(v) >= 1e15) return {};
+    char buf[64];
+    for (int decimals = 0; decimals <= 15; ++decimals) {
+        std::snprintf(buf, sizeof buf, "%.*f", decimals, v);
+        if (std::strtod(buf, nullptr) == v) {
+            std::string t = buf;
+            if (t == "-0") t = "0";
+            return t;
+        }
+    }
+    return {};
+}
+
+} // namespace cli::index_assist
+
 #if DOTTALK_HAS_XINDEX
 
 #include <algorithm>

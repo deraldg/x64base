@@ -163,9 +163,9 @@ these documents, 4 speed-ups only after review of 1-3 (DEV_QUEUE DQ-0213). Nothi
 
 | Held item | What it would add | Why it needs care |
 |---|---|---|
-| S2 index sets in the selector | COUNT, SUM, DELETE FOR and the others use the probe, as SQLSEL does | The tags now hold deleted rows (PR 403), but indexes built before 2026-12-17 do not and carry no stamp, so SET DELETED OFF needs an exactness check (S6) |
+| S2 index sets in the selector | COUNT, SUM, DELETE FOR and the others use the probe, as SQLSEL does (AND only, SET DELETED ON only: step 4a, section 7b) | The tags now hold deleted rows (PR 403), but indexes built before 2026-12-17 do not and carry no stamp, so SET DELETED OFF needs an exactness check (S6) |
 | S3 OR and NOT | `A OR B` = union of two sets; `NOT A` = all rows minus set A | NOT is only right when set A is EXACT (every candidate truly passes). A superset is fine for AND and OR, because of the re-test, but NOT of a superset drops rows that should pass |
-| S5 SET OPTIMIZE ON/OFF | A switch to compare both paths | Comes with S2 |
+| S5 SET OPTIMIZE ON/OFF | A switch to compare both paths | Built with step 4a (section 7b), off by default |
 | Statistics planner, vectorized evaluator | Better choices than the fixed limit; testing a block of rows at once | Depend on the above |
 
 Rushmore itself used bitmaps (one bit per record) for its sets. SQLSEL today uses sorted lists of
@@ -191,14 +191,13 @@ one line after each command saying how its rows were chosen. It never changes an
 differential of about 6,700 FOR and WHERE commands gave the same output with the report on
 (once the report lines are taken out) and the same transcripts with it off.
 
-Read a line left to right: the command, whether an index narrowed the rows (not yet: index sets
-are held, DQ-0213), how the rows were walked, how the condition was checked, and how many rows
+Read a line left to right: the command, whether an index narrowed the rows (section 7b), how the rows were walked, how the condition was checked, and how many rows
 were chosen.
 
 ```
 SET OPTIMIZE REPORT ON
 COUNT FOR B > 5
-OPTIMIZE: COUNT FOR -- no index narrowing (index sets are held, DQ-0213); block walk, no block
+OPTIMIZE: COUNT FOR -- no index narrowing (SET OPTIMIZE is OFF); block walk, no block
   skipping (no .xcol file); condition compiled once, 1 comparison bound; 1200 rows selected
 SET FILTER TO N > 0
 COUNT FOR B > 5
@@ -226,8 +225,61 @@ SQLSEL keeps its seek line and adds the reasons a WHERE term was not used, for e
 `OPTIMIZE: SQLSEL WHERE -- no index seek: an OR is never split into seeks.` See section 5 of
 [SQLSEL_PLANNING_EXPLAINED_V1.md](SQLSEL_PLANNING_EXPLAINED_V1.md).
 
-`SET OPTIMIZE ON|OFF` (FoxPro's switch for the optimizer itself) is refused for now: there is no
-index-set optimizer to switch until DQ-0213.
+## 7b. Index narrowing for FOR commands: SET OPTIMIZE ON|OFF (DQ-0213, step 4a)
+
+`SET OPTIMIZE ON` lets the shared selector (COUNT, SUM, AVERAGE, the other AGGS, DELETE, RECALL,
+REPLACE FOR) ask an index for candidate rows first, the way SQLSEL already does. It is OFF by
+default until a clean Grimwood run; `SET OPTIMIZE` alone prints both switches. SQLSEL is not
+governed by it (SQLSEL has always used its seek).
+
+The rule that keeps answers right: **the index only proposes rows; every candidate is tested
+against the whole FOR condition again.** So a superset is harmless, and the only way to get a
+wrong answer would be a candidate list that MISSES a passing row. Each decline below exists to
+rule that out.
+
+```
+SET OPTIMIZE ON
+SET OPTIMIZE REPORT ON
+COUNT FOR N = 5
+OPTIMIZE: COUNT FOR -- index narrowed to 1 candidate row (tag N key=5), each re-checked;
+  reads only the candidates; condition compiled once, 1 comparison bound; 1 row selected
+COUNT FOR N > 2990
+OPTIMIZE: COUNT FOR -- index narrowed to 11 candidate rows (tag N range>2990), each re-checked; ...
+COUNT FOR N = 0
+OPTIMIZE: COUNT FOR -- no index narrowing (N = 0 is never narrowed, since a blank cell reads 0
+  but is not filed under the 0 key); block walk, ...
+```
+
+What it uses: the comparisons of a number (N, F) or date (D) field with a constant that are
+joined by AND at the top level of the condition (`N = 5`, `N >= 100 AND N < 120`,
+`D >= CTOD('2010-03-01') AND D <= CTOD('2010-03-31')`). Two terms on one field merge into one
+range; terms on different fields are intersected. Anything else in the condition (a C compare,
+an OR, a function call) is simply left for the re-test.
+
+When it declines (the report line says which):
+
+| Decline | Why |
+|---|---|
+| SET OPTIMIZE is OFF | the switch |
+| a scope other than ALL, an index order, SET FILTER | the command must walk rows in that order or that subset |
+| SET DELETED is OFF | indexes built before 2026-12-17 do not hold deleted rows and carry no stamp (step 4c) |
+| INDEXTXN OFF, uncommitted table-buffer changes, no self-maintaining (LMDB) tag named after the field | a tag that is not current would miss rows |
+| N = 0, a range holding 0, a negative bound, a date range with no lower bound | a blank cell reads 0 (or a blank date) but is not filed under that key |
+| more candidates than max(1,000, a quarter of the table) | reading rows by number is then slower than the block walk |
+
+Measured on 1 million rows (cloud build, 2026-12-21; same answers ON and OFF):
+
+| Command | OFF | ON |
+|---|---|---|
+| `COUNT FOR N = 5` (100 rows) | 0.064 s | 0.016 s |
+| `SUM F FOR N = 5` | 0.061 s | 0.010 s |
+| `COUNT FOR N >= 100 AND N < 120` (2,000 rows) | 0.084 s | 0.012 s |
+| `COUNT FOR D` in one month (3,441 rows) | 0.114 s | 0.010 s |
+| `COUNT FOR N > 5000` (500,000 rows: declined, too many) | 0.101 s | 0.090 s |
+
+The cloud block walk is already fast, so the gain here is modest; the Windows check measures the
+same commands on Grimwood. LIST, SCAN, SORT, LOCATE and CONTINUE walk their own rows and are not
+narrowed yet (their report line says so).
 
 ## 8. Where to look
 
@@ -240,7 +292,7 @@ index-set optimizer to switch until DQ-0213.
 - Baselines: [RUSHMORE_S0_BASELINE_2026-12-20.md](RUSHMORE_S0_BASELINE_2026-12-20.md).
 - Specs: AGGS_SELECTOR, FOR_ROW_TEST, SCAN_BLOCK_READ, SCAN_BOUND_EVAL, COUNT_EVAL_REFUSE,
   SQLSEL_WHERE_SEEK, SQLSEL_RANGE_SEEK, SQLSEL_TEXT_SEEK, SQLSEL_DATE_RANGE_SEEK, RELSEEK,
-  OPTIMIZE_REPORT.
+  OPTIMIZE_REPORT (OPR-8 grades narrowing).
 
 ## 9. To update after step 2
 

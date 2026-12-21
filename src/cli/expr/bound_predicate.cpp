@@ -475,4 +475,48 @@ std::vector<int> zone_fields(const BoundPredicate& bp) {
     return out;
 }
 
+namespace {
+
+void collect_index_terms(const BoundPredicate& bp, int i, std::vector<IndexTerm>& out) {
+    if (i < 0) return;
+    const Node& n = bp.nodes[static_cast<std::size_t>(i)];
+    if (n.kind == NodeKind::And) {
+        collect_index_terms(bp, n.lhs, out);
+        collect_index_terms(bp, n.rhs, out);
+        return;
+    }
+    if (n.kind != NodeKind::NumLeaf && n.kind != NodeKind::DateLeaf) return;
+    if (n.op == CmpOp::NE) return;
+    const char kind = n.kind == NodeKind::NumLeaf ? 'N' : 'D';
+    IndexTerm* t = nullptr;
+    for (auto& x : out) if (x.field1 == n.field1) { t = &x; break; }
+    if (!t) { out.push_back(IndexTerm{}); t = &out.back(); t->field1 = n.field1; t->kind = kind; }
+    const double v = n.num;
+    switch (n.op) {
+        case CmpOp::EQ:
+            if (!t->has_eq) { t->has_eq = true; t->eq = v; }
+            break;
+        case CmpOp::GT: case CmpOp::GE:
+            if (!t->has_lo || v > t->lo || (v == t->lo && n.op == CmpOp::GT)) {
+                t->has_lo = true; t->lo = v; t->lo_strict = (n.op == CmpOp::GT);
+            }
+            break;
+        case CmpOp::LT: case CmpOp::LE:
+            if (!t->has_hi || v < t->hi || (v == t->hi && n.op == CmpOp::LT)) {
+                t->has_hi = true; t->hi = v; t->hi_strict = (n.op == CmpOp::LT);
+            }
+            break;
+        default:
+            break;
+    }
+}
+
+} // namespace
+
+std::vector<IndexTerm> and_index_terms(const BoundPredicate& bp) {
+    std::vector<IndexTerm> out;
+    collect_index_terms(bp, bp.root, out);
+    return out;
+}
+
 } // namespace dottalk::expr
