@@ -681,3 +681,5 @@ scripts/build/
 
 # AIF-196: x64base_sqld config (example tracked as tools/sqld/sqld.example.json)
 dottalkpp/data/sqld.json
+# Xbase++ (Alaska Software, commercial) sample data: local test input only, not redistributed (DQ-0221)
+xbasepp_datasets/

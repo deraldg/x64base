@@ -1,3 +1,13 @@
+# @dottalk.file v1
+# subsystem: ai_portal
+# layer: test
+# owns: unit tests for validate_portal_feeds.py
+# project: project.x64base.runtime
+# lane: AIF-082
+# owner: member.derald
+# status: candidate
+# entry: python -m unittest labtalk/ai_portal/tests/test_validate_portal_feeds.py
+# invoked_by: gate
 from __future__ import annotations
 
 import hashlib

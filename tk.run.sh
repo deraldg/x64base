@@ -1,4 +1,14 @@
 #!/usr/bin/env bash
+# @dottalk.file v1
+# subsystem: gui
+# layer: launcher
+# owns: WSL launcher for the Tk GUI preview (tools/gui_preview/dottalk_gui_preview.py)
+# project: project.x64base.runtime
+# lane:
+# owner: member.derald
+# status: candidate
+# entry: bash ./tk.run.sh
+# invoked_by: manual
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

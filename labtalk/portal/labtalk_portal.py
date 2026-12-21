@@ -1,3 +1,13 @@
+# @dottalk.file v1
+# subsystem: portal
+# layer: launcher
+# owns: LabTalk Portal P0: the small local campus launcher over the LabTalk registries
+# project: project.x64base.runtime
+# lane:
+# owner: member.derald
+# status: candidate
+# entry: python labtalk/portal/labtalk_portal.py
+# invoked_by: labtalk/aops/launch_portal.ps1
 """LabTalk Portal P0.
 
 Small local campus launcher for LabTalk registries.

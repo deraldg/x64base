@@ -64,7 +64,8 @@
 //   (one path for every backend) instead of CDX- and CNX-specific calls.
 //   SEEK USAGE works without an open table.
 //   Bare SEEK with no open table preserves existing behavior and prints (empty).
-//   SEEK <value> uses the active order/tag when one is set.
+//   SEEK <value> uses the active order/tag when one is set. Under a
+//   single-order .inx (no tag name) it uses the field the INX header names.
 //   SET NEAR affects near-match reporting policy.
 //   SEEK may temporarily move the cursor while searching and leaves the cursor on a found/near match.
 //   A miss parks at end of file (RECCOUNT()+1, EOF() .T., FOUND() .F.), as in
@@ -93,6 +94,7 @@
 #include "xindex/index_backend.hpp" // walkValue: the keyed lookup, any backend
 #include "xindex/lmdb_key.hpp"      // numeric fields compare as numbers
 #include "xindex/null_key.hpp"      // AIF-169 P4: a NULL row never matches
+#include "cli/inx_null.hpp"         // INX header: the field a single-order .inx indexes
 #include "textio.hpp"
 #include "cli/command_output.hpp"
 #include "cli/order_state.hpp"
@@ -616,6 +618,12 @@ void cmd_SEEK(xbase::DbArea& a, std::istringstream& iss)
         value = toks[0];
         if (orderstate::hasOrder(a)) {
             field = orderstate::activeTag(a);
+            // A single-order .inx carries no tag name: its header names the
+            // indexed field (2026-12-21, model-test finding 3: bare SEEK under
+            // SET INDEX TO SID.inx printed usage while SEEK SID = <v> worked).
+            if (field.empty() && orderstate::isInx(a)) {
+                (void)dottalk::inxnull::check_inx_file(a, orderstate::orderName(a), &field);
+            }
         }
         if (field.empty()) {
             seek_usage();

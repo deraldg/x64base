@@ -1,4 +1,14 @@
 #!/usr/bin/env bash
+# @dottalk.file v1
+# subsystem: launcher
+# layer: launcher
+# owns: WSL launcher that runs the ArcticTalk DotScript (dottalkpp/data/scripts/arctictalk.dts) through datarun_wsl.sh
+# project: project.x64base.runtime
+# lane:
+# owner: member.derald
+# status: candidate
+# entry: bash ./arctictalk.datarun.sh
+# invoked_by: manual
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

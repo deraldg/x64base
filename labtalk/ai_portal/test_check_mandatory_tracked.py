@@ -1,3 +1,13 @@
+# @dottalk.file v1
+# subsystem: ai_portal
+# layer: test
+# owns: tests for the path normalization in check_mandatory_tracked.py
+# project: project.x64base.runtime
+# lane: AIF-082
+# owner: member.derald
+# status: candidate
+# entry: python -m unittest labtalk/ai_portal/test_check_mandatory_tracked.py
+# invoked_by: manual
 """Tests for the mandatory-tracked checker's path normalization.
 
 WHY THIS FILE EXISTS. This checker was written on 2026-07-31 after

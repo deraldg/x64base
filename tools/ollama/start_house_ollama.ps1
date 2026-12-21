@@ -28,7 +28,9 @@
   setting there would outlive the start. After a start, the script reads the
   server's log for Ollama's own line "Ollama cloud disabled: <true|false>" and
   THROWS if it does not match what was asked. A server too old to print the
-  line is reported as UNKNOWN and also throws for -Cloud off.
+  line is reported as UNKNOWN and also throws for -Cloud off. For WSL it reads
+  only the current service run's journal. Status falls back to
+  /etc/ollama/house.env when that run's line cannot be found, and says so.
 
   WSL commands run as root through `wsl -u root`, so no sudo password is
   asked. The WSL cloud choice lives in /etc/ollama/house.env, read by the
@@ -105,9 +107,33 @@ function Get-CloudFlagFromText([string[]]$Lines) {
   if ($hit) { $hit.Matches[0].Groups[1].Value } else { 'UNKNOWN' }
 }
 
-function Get-WslCloudFlag {
-  $lines = & wsl -u root -- bash -lc "journalctl -u ollama --no-pager -n 400 2>/dev/null"
-  Get-CloudFlagFromText $lines
+function Invoke-WslRootScript([string]$Script) {
+  # Piped on stdin, CRs stripped, so wsl.exe never re-quotes the embedded quotes (see Install-House).
+  ($Script -replace "`r", '') | & wsl -u root -- bash -c "tr -d '\r' | bash -s"
+}
+
+function Get-WslCloudFlag([switch]$LogOnly) {
+  # Read the CURRENT service run's journal, not the last N lines: a busy server
+  # scrolls Ollama's one "cloud disabled" line out of any fixed window, and an
+  # older run's line would describe a server that is no longer running
+  # (2026-12-21: Status showed UNKNOWN on a cloud-off server).
+  $flag = Get-CloudFlagFromText (Invoke-WslRootScript @'
+id=$(systemctl show -p InvocationID --value ollama 2>/dev/null)
+if [ -n "$id" ]; then journalctl --no-pager "_SYSTEMD_INVOCATION_ID=$id" 2>/dev/null | grep -m1 'Ollama cloud disabled'; fi
+'@)
+  if ($flag -ne 'UNKNOWN' -or $LogOnly) { return $flag }
+  # Status only: fall back to the startup choice the drop-in hands the service,
+  # labelled as such, because it is what the server was told, not what it said.
+  $envState = Invoke-WslRootScript @'
+if [ ! -f /etc/ollama/house.env ]; then echo missing
+elif grep -qE '^OLLAMA_NO_CLOUD=(1|true)' /etc/ollama/house.env; then echo off
+else echo on; fi
+'@
+  switch ("$envState".Trim()) {
+    'off' { 'true (from house.env; log line not found)' }
+    'on'  { 'false (from house.env; log line not found)' }
+    default { 'UNKNOWN' }
+  }
 }
 
 function Get-WinCloudFlag {
@@ -202,7 +228,7 @@ function Start-Wsl {
   & wsl -u root -- bash -lc "mkdir -p /etc/ollama && printf '%s\n' '$line' > /etc/ollama/house.env && systemctl restart ollama"
   Wait-Port $WslPort
   Start-Sleep -Seconds 2
-  Assert-CloudMatches 'wsl' (Get-WslCloudFlag)
+  Assert-CloudMatches 'wsl' (Get-WslCloudFlag -LogOnly)
 }
 
 function Start-Windows {

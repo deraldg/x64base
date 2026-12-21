@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: ai_portal
+# layer: tool
+# owns: the owner-approved AIF136-M5B-001 exact reclaim
+# project: project.x64base.runtime
+# lane: AIF-136
+# owner: member.derald
+# status: candidate
+# entry: python labtalk/ai_portal/run_aif136_m5b_reclaim.py
+# invoked_by: manual
 """Execute the owner-approved AIF136-M5B-001 exact reclaim.
 
 The executor validates the approved manifest and restore proof, remeasures the

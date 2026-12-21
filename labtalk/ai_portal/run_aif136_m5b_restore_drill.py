@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: ai_portal
+# layer: harness
+# owns: the owner-approved AIF-136 M5-B isolated restore drill
+# project: project.x64base.runtime
+# lane: AIF-136
+# owner: member.derald
+# status: candidate
+# entry: python labtalk/ai_portal/run_aif136_m5b_restore_drill.py
+# invoked_by: manual
 """Run the owner-approved AIF-136 M5-B isolated restore drill.
 
 The runner rebuilds from isolated DBF/CDX copies, copies only its generated

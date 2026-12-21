@@ -140,22 +140,30 @@ static std::vector<uint64_t> apply_scope(xbase::DbArea& area,
         return out;
     }
 
-    if (spec.scan_mode == ScanMode::Rest) {
+    // REST / NEXT n start AT THE CURRENT RECORD'S POSITION IN THE WALK ORDER
+    // (DQ-0220, 2026-12-21 PT). Under an index order `base` is in key order, so
+    // "from here on" means the rows after this one in that order, not the rows
+    // with a higher record number: REST from B in order A,B,C,D (B = rec 4)
+    // used to take only the rows numbered 4 and up. In physical order the two
+    // readings are the same. The current record may be outside the order (a
+    // row an order vector leaves out, such as a deleted one); then the old
+    // record-number reading is kept, so nothing that worked before changes.
+    // At EOF (recno past the last row) neither reading selects anything.
+    if (spec.scan_mode == ScanMode::Rest || spec.scan_mode == ScanMode::NextN) {
         const int start = area.recno();
-        for (uint64_t rn : base) {
-            if ((int)rn >= start)
-                out.push_back(rn);
+        auto from = std::find(base.begin(), base.end(), (uint64_t)(start < 0 ? 0 : start));
+        const bool by_position = start >= 1 && from != base.end();
+        const std::size_t limit = spec.scan_mode == ScanMode::NextN
+            ? (spec.next_n > 0 ? (std::size_t)spec.next_n : 0)
+            : base.size();
+        if (by_position) {
+            for (auto it = from; it != base.end() && out.size() < limit; ++it)
+                out.push_back(*it);
+            return out;
         }
-        return out;
-    }
-
-    if (spec.scan_mode == ScanMode::NextN) {
-        int count = 0;
-        const int start = area.recno();
-
         for (uint64_t rn : base) {
             if ((int)rn < start) continue;
-            if (count++ >= spec.next_n) break;
+            if (out.size() >= limit) break;
             out.push_back(rn);
         }
         return out;

@@ -1,3 +1,13 @@
+# @dottalk.file v1
+# subsystem: portal
+# layer: test
+# owns: unit tests for that the Portal's relative runtime paths resolve from the repository root
+# project: project.x64base.runtime
+# lane:
+# owner: member.derald
+# status: candidate
+# entry: python -m unittest labtalk/portal/tests/test_runtime_paths.py
+# invoked_by: manual
 from __future__ import annotations
 
 import sys

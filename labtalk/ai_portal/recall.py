@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: ai_portal
+# layer: tool
+# owns: Recall: the bounded working set for a trigger, resolved from labtalk/registries/portal_recall_graph.yaml
+# project: project.x64base.runtime
+# lane: AIF-082
+# owner: member.derald
+# status: candidate
+# entry: python labtalk/ai_portal/recall.py <trigger>
+# invoked_by: manual
 """Recall: assemble a bounded working set from a trigger.
 
 AIF-082, 6.3. The inverse of triage. Where consolidation compresses a session

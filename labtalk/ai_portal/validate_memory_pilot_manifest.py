@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: ai_portal
+# layer: gate
+# owns: validation of the AIF-136 M3 pilot manifest against the current M1 inventory
+# project: project.x64base.runtime
+# lane: AIF-136
+# owner: member.derald
+# status: candidate
+# entry: python labtalk/ai_portal/validate_memory_pilot_manifest.py
+# invoked_by: labtalk/ai_portal/refresh_portal_state.py
 """Validate the AIF-136 M3 pilot manifest against the current M1 inventory."""
 
 from __future__ import annotations

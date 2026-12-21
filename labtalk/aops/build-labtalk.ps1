@@ -1,3 +1,13 @@
+# @dottalk.file v1
+# subsystem: build
+# layer: build
+# owns: LabTalk build entry point: runs the root build.ps1 for the LabTalk targets and pydottalk
+# project: project.x64base.runtime
+# lane:
+# owner: member.derald
+# status: candidate
+# entry: pwsh -File labtalk/aops/build-labtalk.ps1 [-Config Release]
+# invoked_by: manual
 param(
     [ValidateSet('Debug','Release')]
     [string]$Config = 'Release',

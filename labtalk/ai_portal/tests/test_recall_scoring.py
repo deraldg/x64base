@@ -1,3 +1,13 @@
+# @dottalk.file v1
+# subsystem: ai_portal
+# layer: test
+# owns: unit tests for free-text recall routing by meaningful terms, not filler words
+# project: project.x64base.runtime
+# lane: AIF-082
+# owner: member.derald
+# status: candidate
+# entry: python -m unittest labtalk/ai_portal/tests/test_recall_scoring.py
+# invoked_by: manual
 """Free-text recall must route by meaningful terms, not by filler words.
 
 Regression for the scoring bug fixed 2026-11-30: the old matcher counted raw

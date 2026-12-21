@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: ai_portal
+# layer: gate
+# owns: validation of the AI Portal identifier model, with an advisory crosswalk
+# project: project.x64base.runtime
+# lane: AIF-082
+# owner: member.derald
+# status: candidate
+# entry: python labtalk/ai_portal/validate_portal_identifiers.py
+# invoked_by: labtalk/ai_portal/refresh_portal_state.py, tools/reports/build_reports.py
 """Validate the AI Portal identifier model and render an advisory crosswalk.
 
 The validator classifies legacy fields without rewriting history. Structural

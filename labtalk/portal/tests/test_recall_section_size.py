@@ -1,3 +1,13 @@
+# @dottalk.file v1
+# subsystem: portal
+# layer: test
+# owns: unit tests for that recall.section_size does not read code-fence comments as headings
+# project: project.x64base.runtime
+# lane: AIF-082
+# owner: member.derald
+# status: candidate
+# entry: python -m unittest labtalk/portal/tests/test_recall_section_size.py
+# invoked_by: manual
 """Regression: recall.section_size must not read code-fence comments as headings.
 
 WHY THIS EXISTS (AIF-118, 2026-08-16)
