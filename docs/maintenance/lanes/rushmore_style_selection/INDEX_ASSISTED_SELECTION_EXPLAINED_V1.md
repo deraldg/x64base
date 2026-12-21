@@ -1,0 +1,201 @@
+# Index-assisted selection, explained (V1)
+
+A teaching document for x64base's Rushmore-style selection: how a FOR or WHERE condition picks
+its rows today, what an index adds, and what is still to come. It is written for a reader who
+knows xBase commands but has not read the code. The companion document,
+[SQLSEL_PLANNING_EXPLAINED_V1.md](SQLSEL_PLANNING_EXPLAINED_V1.md), follows one SQL statement
+through SQLSEL.
+
+Date: 2026-12-21 (Pacific). Lane: index-assisted selection, DEV_QUEUE DQ-0212 (owner order
+"clarity first", step 3). Code described: `development` after PRs 606, 607, 619 and 620, plus
+PR 621 (the date range merge, open when this was written).
+
+## Credit
+
+Rushmore is the query optimization technique of FoxPro and Visual FoxPro. Fox Software built it
+for FoxPro 2.0 (1989-1991), and Microsoft acquired it with Fox Software in 1992. The idea taught
+here (match each condition to an index, build a set of record numbers per condition, combine the
+sets, read only the rows that survive, and say how well a command was optimized) is borrowed from
+Rushmore, with credit to Fox Software and Microsoft. No Fox or Microsoft code or text is used.
+x64base calls its own feature "index-assisted selection".
+
+## 1. The problem in one paragraph
+
+`COUNT FOR ODATE >= CTOD('2020-02-01') AND AMT > 50` has to answer one question for every row of
+the table: does this row pass? The plain way reads every row, decodes the fields the condition
+names, and tests it. On a million rows that is a million reads, even when only a few hundred rows
+pass. An index already knows where the rows with a given key live. Rushmore's insight is that the
+index can answer part of the question before any row is read: "these 280 record numbers are the
+only ones whose ODATE is in range". Then only those 280 rows are read and tested.
+
+## 2. The words used below
+
+| Word | Meaning here |
+|---|---|
+| Predicate | The FOR or WHERE condition, as text the user typed |
+| Compiled predicate | The same condition parsed once into a tree the engine can run per row without parsing again |
+| Bound predicate | A faster form of the simple parts (`field op literal`) with the field position and type looked up once |
+| Selector | `cli::scan::collect_selected_recnos` in `src/cli/scan_selector.cpp`: the one routine that walks a table and returns the record numbers that pass |
+| Probe | `cli::index_assist` in `src/cli/index_assist.cpp`: the one routine that asks a tag for the record numbers under a key or a key range |
+| Candidates | Record numbers an index says might pass. Every candidate is still tested against the whole predicate |
+| Tag | One index order on one field, kept in the table's CDX (LMDB-backed) container |
+
+## 3. How a FOR command picks rows today
+
+Since step 1 of the clarity-first order, every one-table FOR command goes through one of two
+doors in the same file, so there is one set of rules for visibility, scope, compiling and errors.
+
+```mermaid
+flowchart TD
+    A["COUNT, SUM, AVG, MIN, MAX, DELETE, RECALL FOR"] --> S["Selector: collect_selected_recnos"]
+    B["LIST, SCAN, SORT FOR"] --> M["RowMatcher: the same compiled test, one row at a time"]
+    S --> C["Compile the predicate once"]
+    M --> C
+    C --> D{"Simple parts can be bound?"}
+    D -- yes --> E["Bound test: field and type looked up once"]
+    D -- no --> F["Compiled test only"]
+    E --> G["Row passes or fails; an evaluation error is counted, never read as a no"]
+    F --> G
+```
+
+The selector does the walking itself. It reads the table in 4 MiB blocks through the bulk layer
+(`cli::bulk::RowSource`) when it can, and one row at a time when an order, a scope other than ALL,
+or SET FILTER needs it. LIST, SCAN and SORT keep their own walks because each has a rule the
+selector does not: LIST walks scopes in index order, SCAN tests each row as it is reached (its
+body may change later rows, as in FoxPro), and SORT keeps its own deleted-row and filter rules
+(owner ruling 2026-12-21, question kept as DQ-0223). They borrow only the test.
+
+Inside the selector, the order of work is:
+
+```mermaid
+flowchart LR
+    A["Base list: physical order or the active order"] --> B["Scope: ALL, NEXT, REST, RECORD, WHILE"]
+    B --> C["Compile and bind the predicate"]
+    C --> D{"Whole table, physical order, no SET FILTER?"}
+    D -- yes --> E["Block walk; a fresh column copy may skip whole blocks by min and max"]
+    D -- no --> F["Row-at-a-time walk"]
+    E --> G["For each row: visible? then bound test, then compiled test"]
+    F --> G
+    G --> H["Record numbers that passed"]
+```
+
+What is missing from this picture is the index. Today no xBase FOR command asks a tag for
+candidates; the block walk and the zone skip make the full read cheap instead. That is deliberate:
+the owner ruled (2026-12-20, "clarity will win us speed") that the FOR commands are normalized
+first and the index sets come after. Section 6 lists what is held.
+
+## 4. What an index adds (the part SQLSEL already does)
+
+SQLSEL's WHERE already uses the probe. The steps, in plain words:
+
+1. **Split the condition at its top-level ANDs.** `A AND B AND C` becomes three terms. Each term
+   can be answered on its own, and a row must pass all of them.
+2. **For each term, ask: can a tag answer it?** Yes when the term is `field op literal` on a
+   field that has its own tag of the same name, and the literal is safe to look up (rules in
+   section 5).
+3. **Ask the tag for the record numbers.** An equality reads one key; a range walks the tag from
+   the low key to the high key. Several range terms on one field merge first into one walk.
+4. **Throw away a term that would return too many rows.** If a range would return more than
+   max(1,000, a quarter of the table), reading those rows by number costs more than a block read
+   of the whole table, so that term is not used. The others still are.
+5. **Intersect the lists.** Rows must pass every term, so only record numbers on every list
+   survive.
+6. **Read only the survivors, and test each one against the WHOLE condition.** The index only
+   narrows; it never decides. This is what keeps the answer right when a term was skipped, when a
+   key is padded or case-folded, or when the condition has parts no tag can answer.
+
+```mermaid
+flowchart TD
+    W["WHERE ODATE >= a AND ODATE <= b AND AMT > 50"] --> T1["Term group ODATE: one range walk a..b"]
+    W --> T2["Term AMT > 50"]
+    T1 --> P1["Probe tag ODATE: 280 record numbers"]
+    T2 --> P2["Probe would return 4,900: over the limit, dropped"]
+    P1 --> I["Intersect the lists that were kept"]
+    I --> R["Read 280 rows, test the whole WHERE on each"]
+    R --> Ans["136 rows pass"]
+```
+
+### 4.1 Worked example (run on the cloud build, 2026-12-21)
+
+Table TEACHORD, 10,000 rows. `ODATE` cycles through 2020 (about 27 rows a day), `AMT` cycles
+0..99, `CUST` is one of 50 codes `C0`..`C49`. Tags ODATE, CUST and AMT, natural order active.
+
+| # | Statement | What the engine printed | Answer | What happened |
+|---|---|---|---|---|
+| W1 | `SQLSEL SELECT COUNT(*) FROM TEACHORD WHERE ODATE >= DATE '2020-02-01' AND ODATE <= DATE '2020-02-10' AND AMT > 50` | `CDX seek (tag=ODATE, range=>=20200201 and <=20200210, candidates=280)` | 136 | The two ODATE bounds became one walk of 10 days. `AMT > 50` would return 4,900 rows, over the limit of 2,500, so it was not probed; the re-test applied it to the 280 rows |
+| W2 | `... WHERE CUST = 'C7' AND ODATE >= DATE '2020-02-01' AND ODATE <= DATE '2020-03-31'` | `CDX seek (tag=CUST, key='C7'; tag=ODATE, range=>=20200201 and <=20200331, candidates=33)` | 33 | Two probes: 200 rows for C7, about 1,640 for the two months. Their intersection is 33 rows, and only those were read |
+| W3 | `... WHERE CUST = 'C7' OR AMT > 98` | no access-path line | 200 | OR is not split, so no probe; the whole table was read |
+| W4 | `... WHERE AMT > 10` | no access-path line | 8,900 | The only term is over the limit; the whole table was read |
+| W5 | `COUNT FOR ODATE >= CTOD('2020-02-01') AND ODATE <= CTOD('2020-02-10') AND AMT > 50` | (none) | 136 | Same answer as W1 through the selector, with no index (section 3) |
+
+Two teaching points from the table:
+
+- The answer never depends on whether an index was used. W1 and W5 agree; the regression specs
+  check the same thing on every probe kind (SQLSEL_WHERE_SEEK, SQLSEL_RANGE_SEEK,
+  SQLSEL_TEXT_SEEK, SQLSEL_DATE_RANGE_SEEK).
+- W3 and W4 print nothing about why the index was not used. That silence is the gap the plan
+  report in step 3 closes: every FOR and WHERE will say which path it took and why.
+
+## 5. The safety rules, and why each exists
+
+Each rule below was learned from a wrong answer or a measured slowdown. They live in one place
+now (`src/cli/index_assist.cpp` plus the term reader in `plan_where_seek_terms`), so SQLSEL, the
+SQLSEL join reads and the RelTalk relation hops all follow the same copy.
+
+| Rule | Why |
+|---|---|
+| Only a tag kept current on every write (LMDB-backed CDX, `maintainsIncrementally`), and in the CLI only under SET INDEXTXN ON | A stale tag would hide rows that were changed since it was built |
+| Numeric 0, and a range that holds 0, are not probed | A blank numeric cell reads as 0 but is not filed under the 0 key |
+| A negative literal is not probed | The parser reads `-1` as minus applied to 1, not as a literal (also slow in COUNT FOR; DQ-0211 item 2) |
+| A C literal that looks like a number is not probed | SQL `=` compares two number-like texts as numbers (`'0012' = '12'`), which a key lookup cannot do |
+| A C tag holding any key that starts with a space or control character is not used for `=` | The comparison trims both sides, so `'  ABC'` equals `'ABC'` but sits under another key |
+| C keys are trimmed, upper-cased and padded before the lookup | That is how C tags store keys |
+| An ISO text date (`'2020-02-01'` without `DATE`) is not probed | It compares as text (OI-080) |
+| NOT IN and OR are never probed | A probe returns a superset at best; NOT over a superset would drop real rows (section 6) |
+| Staged rows of an open SQL transaction are added to the candidates | The tag does not hold them yet |
+| Too many candidates (over max(1,000, N/4)) drops that term | Reading rows by number is slower than one block read of the table |
+
+## 6. What is held, and why it waits
+
+Owner order (2026-12-20): 1 one selection path, 2 typed values parsed once, 3 a visible plan and
+these documents, 4 speed-ups only after review of 1-3 (DEV_QUEUE DQ-0213). Nothing is cancelled.
+
+| Held item | What it would add | Why it needs care |
+|---|---|---|
+| S2 index sets in the selector | COUNT, SUM, DELETE FOR and the others use the probe, as SQLSEL does | The tags now hold deleted rows (PR 403), but indexes built before 2026-12-17 do not and carry no stamp, so SET DELETED OFF needs an exactness check (S6) |
+| S3 OR and NOT | `A OR B` = union of two sets; `NOT A` = all rows minus set A | NOT is only right when set A is EXACT (every candidate truly passes). A superset is fine for AND and OR, because of the re-test, but NOT of a superset drops rows that should pass |
+| S5 SET OPTIMIZE ON/OFF | A switch to compare both paths | Comes with S2 |
+| Statistics planner, vectorized evaluator | Better choices than the fixed limit; testing a block of rows at once | Depend on the above |
+
+Rushmore itself used bitmaps (one bit per record) for its sets. SQLSEL today uses sorted lists of
+record numbers, which are smaller when few rows pass. The S2 design picks per set.
+
+## 7. Measured effect so far (1 million rows, cloud build)
+
+| Change | Before | After |
+|---|---|---|
+| SUM FOR moved onto the selector (PR 607) | 2.35 s | 0.07 s |
+| LIST ALL FOR on the shared compiled test (PR 619) | 5.3 s | 2.5 s |
+| SQLSEL month range, both bounds in one walk (PR 621) | 2.5 s | 0.1 s |
+| COUNT FOR with a function call, e.g. `YEAR(ODATE) = 2020` | 2.4 to 3.9 s | step 2 target (DQ-0211 item 1) |
+
+The last row is the reason step 2 comes before any index set: a function call in a FOR condition
+is rewritten as text and parsed again on every row. Fixing that helps every command, indexed or
+not.
+
+## 8. Where to look
+
+- `src/cli/scan_selector.cpp`: `collect_selected_recnos`, `RowMatcher`.
+- `src/cli/index_assist.cpp`, `include/cli/index_assist.hpp`: the probe.
+- `src/cli/sqlsel_statement.cpp`: `plan_where_seek_terms`, `materialize_where_source`,
+  `report_where_seek`.
+- `src/cli/set_relations.cpp`: the RelTalk hop on the probe (PR 620).
+- Plan and rulings: [RUSHMORE_STYLE_FOR_OPTIMIZATION_SCOPING_V2.md](RUSHMORE_STYLE_FOR_OPTIMIZATION_SCOPING_V2.md).
+- Baselines: [RUSHMORE_S0_BASELINE_2026-12-20.md](RUSHMORE_S0_BASELINE_2026-12-20.md).
+- Specs: AGGS_SELECTOR, FOR_ROW_TEST, SCAN_BLOCK_READ, SCAN_BOUND_EVAL, COUNT_EVAL_REFUSE,
+  SQLSEL_WHERE_SEEK, SQLSEL_RANGE_SEEK, SQLSEL_TEXT_SEEK, SQLSEL_DATE_RANGE_SEEK, RELSEEK.
+
+## 9. To update after step 2
+
+Section 3's diagram gains a "typed values" box between compile and test, and section 7's last row
+gets its measured result.
