@@ -763,6 +763,95 @@ static bool chain_fields_are_numeric_or_date(const xbase::DbArea& A, const std::
     return true;
 }
 
+// --- Field calls compiled once (DQ-0211 item 1, owner card 2026-12-21) ------
+// A FOR condition that calls a function on a FIELD, such as YEAR(ODATE) = 2020
+// or LEFT(CUST, 2) = 'C7', used to stay on the per-row path: the text
+// preprocessing above evaluated each call with the row's values, wrote the
+// answer back into the text, and parsed the new text again, for every row
+// (2.4 to 3.9 s for COUNT FOR on 1M rows, against 0.1 s for a plain compare).
+// The compiled tree evaluates the same built-in (FunctionCall -> find_builtin,
+// the same spec tables the text path calls), so such a condition is compiled
+// ONCE from the text as written. Only the pure built-ins of the constant list
+// qualify (no clock, RAND, file or user-defined function, no RECNO/DELETED and
+// the like), every call in the text must be one of them, and the text must hold
+// no variable, macro, block or array. The generated differential that proved
+// each function equal on both paths is spec FOR_FIELD_CALL.
+// DOTTALK_FIELD_CALL_COMPILE=0 keeps the per-row path.
+static bool field_call_compile_disabled() {
+    const char* v = std::getenv("DOTTALK_FIELD_CALL_COMPILE");
+    return v && std::string(v) == "0";
+}
+
+static bool is_pure_field_call_fn_upper(const std::string& nameUpper) {
+    static const char* const kPure[] = {
+        "CTOD", "DTOC", "DTOS", "DAY", "DOW", "MONTH", "YEAR", "CDOW", "CMONTH",
+        "GOMONTH", "DATEADD", "DATEDIFF",
+        "UPPER", "LOWER", "ALLTRIM", "LTRIM", "RTRIM", "TRIM", "LEFT", "RIGHT",
+        "SUBSTR", "LEN", "LENGTH", "OCTET_LENGTH", "CONCAT", "STRCAT", "EMPTY",
+        "SHA256", "SOUNDEX", "AT", "RAT", "STRTRAN", "CHRTRAN", "STUFF", "PADL",
+        "PADR", "PADC", "PROPER", "CHR", "ASC", "SPACE", "REPLICATE", "VAL", "STR",
+        "TRANSFORM",
+        "ABS", "INT", "ROUND", "MIN", "MAX", "BETWEEN", "MOD", "SQRT", "CEILING",
+        "FLOOR", "EXP", "LOG", "LOG10", "SIN", "COS", "TAN", "ASIN", "ACOS", "ATAN",
+    };
+    if (dottalk::expr::find_custom_fn(nameUpper)) return false;
+    for (const char* f : kPure) {
+        if (nameUpper == f) return true;
+    }
+    return false;
+}
+
+// True when `text` holds at least one call, every call (nested ones too) is a
+// pure built-in, and nothing outside the quotes is a variable, macro, block or
+// array reference.
+static bool field_calls_are_pure(const std::string& s) {
+    bool in_dq = false, in_sq = false, any = false;
+    for (size_t i = 0; i < s.size(); ++i) {
+        const char c = s[i];
+        if (in_dq) {
+            if (c == '\\' && i + 1 < s.size()) { ++i; continue; }
+            if (c == '"') in_dq = false;
+            continue;
+        }
+        if (in_sq) {
+            if (c == '\\' && i + 1 < s.size()) { ++i; continue; }
+            if (c == '\'') in_sq = false;
+            continue;
+        }
+        if (c == '"') { in_dq = true; continue; }
+        if (c == '\'') { in_sq = true; continue; }
+        if (c == '$' || c == '{' || c == '}' || c == '&' || c == '@' || c == '[') return false;
+        if (!is_ident_start(c)) continue;
+        size_t j = i + 1;
+        while (j < s.size() && is_ident_char(s[j])) ++j;
+        size_t k = j;
+        while (k < s.size() && std::isspace(static_cast<unsigned char>(s[k]))) ++k;
+        if (k < s.size() && s[k] == '(') {
+            if (!is_pure_field_call_fn_upper(up(s.substr(i, j - i)))) return false;
+            any = true;
+        }
+        i = j - 1;
+    }
+    return any && !in_dq && !in_sq;
+}
+
+// The truth places of a condition: the root, and each side of AND / OR / NOT.
+// A function call there must be EMPTY or BETWEEN (they answer .T. / .F.).
+static bool calls_in_truth_places_are_logical(const dottalk::expr::Expr* e) {
+    using namespace dottalk::expr;
+    if (!e) return true;
+    if (const auto* b = dynamic_cast<const BoolBin*>(e))
+        return calls_in_truth_places_are_logical(b->lhs.get()) &&
+               calls_in_truth_places_are_logical(b->rhs.get());
+    if (const auto* n = dynamic_cast<const Not*>(e))
+        return calls_in_truth_places_are_logical(n->inner.get());
+    if (const auto* f = dynamic_cast<const FunctionCall*>(e)) {
+        const std::string n = up(f->name);
+        return n == "EMPTY" || n == "BETWEEN";
+    }
+    return true;
+}
+
 static bool constant_fold_disabled() {
     const char* v = std::getenv("DOTTALK_CONST_FOLD");
     return v && std::string(v) == "0";
@@ -782,7 +871,25 @@ static std::optional<std::string> hoistable_predicate_source(xbase::DbArea& A,
     if (constant_fold_disabled()) return std::nullopt;
     if (exprText.find('$') != std::string::npos || exprText.find('{') != std::string::npos ||
         exprText.find('&') != std::string::npos) return std::nullopt;
-    if (!expanded_calls_are_constant(exprText)) return std::nullopt;
+    if (!expanded_calls_are_constant(exprText)) {
+        // DQ-0211 item 1: a call on a field compiles once from the text as
+        // written, when every call is a pure built-in and the date folding has
+        // nothing to fold in the original text.
+        if (field_call_compile_disabled() || !field_calls_are_pure(exprText)) return std::nullopt;
+        const std::string as_written = trim(exprText);
+        if (trim(fold_constant_date_algebra_in_text(A, as_written)) != as_written) return std::nullopt;
+        // A call standing where a truth value is wanted (the whole FOR, or
+        // one side of AND / OR / NOT) must be one that answers .T. or .F.:
+        // the text path turned a character answer there into a quoted
+        // literal and refused it ("got a character value"), where the
+        // compiled call would read any non-blank text as true. Anything
+        // else in that place stays per row (COUNT_EVAL_REFUSE CER-E3).
+        std::unique_ptr<dottalk::expr::Expr> probe;
+        std::string perr;
+        if (!dottalk::expr::compile_where_program(as_written, probe, &perr)) return std::nullopt;
+        if (!calls_in_truth_places_are_logical(probe.get())) return std::nullopt;
+        return as_written;
+    }
     // Per row, eval_bool tries the legacy predicate chain (FIELD OP VALUE,
     // no quotes or parens) before compile_where, and the two disagree for C
     // fields: an expanded STR(50, 5, 2) lands as the bare number 50.00, which
