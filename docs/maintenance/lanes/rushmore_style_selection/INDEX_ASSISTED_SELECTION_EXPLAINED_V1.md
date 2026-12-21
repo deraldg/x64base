@@ -183,6 +183,51 @@ The last row is the reason step 2 comes before any index set: a function call in
 is rewritten as text and parsed again on every row. Fixing that helps every command, indexed or
 not.
 
+## 7a. Seeing the plan: SET OPTIMIZE REPORT (DQ-0212)
+
+`SET OPTIMIZE REPORT ON` (off by default, the counterpart of Visual FoxPro's `SYS(3054)`) prints
+one line after each command saying how its rows were chosen. It never changes an answer: a
+differential of about 6,700 FOR and WHERE commands gave the same output with the report on
+(once the report lines are taken out) and the same transcripts with it off.
+
+Read a line left to right: the command, whether an index narrowed the rows (not yet: index sets
+are held, DQ-0213), how the rows were walked, how the condition was checked, and how many rows
+were chosen.
+
+```
+SET OPTIMIZE REPORT ON
+COUNT FOR B > 5
+OPTIMIZE: COUNT FOR -- no index narrowing (index sets are held, DQ-0213); block walk, no block
+  skipping (no .xcol file); condition compiled once, 1 comparison bound; 1200 rows selected
+SET FILTER TO N > 0
+COUNT FOR B > 5
+OPTIMIZE: COUNT FOR -- ...; row-at-a-time (SET FILTER is on); condition compiled once; 1200 rows selected
+LOCATE FOR B = 7
+OPTIMIZE: LOCATE FOR -- ...; row-at-a-time in physical order, stops at the first match;
+  condition checked per row as text (LOCATE and CONTINUE are not on the compiled path yet)
+```
+
+(Lines are wrapped here; the shell prints each on one line.) The pieces you can meet:
+
+| Piece | Means |
+|---|---|
+| `block walk` | the table is read in 4 MiB blocks (whole table, physical order, no SET FILTER) |
+| `skipped N of M blocks` | a fresh column copy (.xcol) let whole blocks be passed over unread |
+| `row-at-a-time (why)` | one row at a time, because of a scope, an index order, SET FILTER, a condition that needs the whole record, or the command's own walk (LIST, SCAN, SORT, LOCATE, CONTINUE) |
+| `condition compiled once, K comparisons bound` | parsed once; K simple comparisons read the raw record directly |
+| `condition checked per row (why)` | the text is re-read for every row, and the reason says why (a `$`, a call not on the compile-once list, ...) |
+
+LOCATE has one more form. With an active tag named after the field and a simple comparison, it
+says `walks the active tag X from its first key and tests each row it reaches (a walk, not a
+seek)`: it follows the tag's order but reads every row until one matches.
+
+SQLSEL keeps its seek line and adds the reasons a WHERE term was not used, for example
+`OPTIMIZE: SQLSEL WHERE -- no index seek: an OR is never split into seeks.` See section 5 of
+[SQLSEL_PLANNING_EXPLAINED_V1.md](SQLSEL_PLANNING_EXPLAINED_V1.md).
+
+`SET OPTIMIZE ON|OFF` (FoxPro's switch for the optimizer itself) is refused for now: there is no
+index-set optimizer to switch until DQ-0213.
+
 ## 8. Where to look
 
 - `src/cli/scan_selector.cpp`: `collect_selected_recnos`, `RowMatcher`.
@@ -193,7 +238,8 @@ not.
 - Plan and rulings: [RUSHMORE_STYLE_FOR_OPTIMIZATION_SCOPING_V2.md](RUSHMORE_STYLE_FOR_OPTIMIZATION_SCOPING_V2.md).
 - Baselines: [RUSHMORE_S0_BASELINE_2026-12-20.md](RUSHMORE_S0_BASELINE_2026-12-20.md).
 - Specs: AGGS_SELECTOR, FOR_ROW_TEST, SCAN_BLOCK_READ, SCAN_BOUND_EVAL, COUNT_EVAL_REFUSE,
-  SQLSEL_WHERE_SEEK, SQLSEL_RANGE_SEEK, SQLSEL_TEXT_SEEK, SQLSEL_DATE_RANGE_SEEK, RELSEEK.
+  SQLSEL_WHERE_SEEK, SQLSEL_RANGE_SEEK, SQLSEL_TEXT_SEEK, SQLSEL_DATE_RANGE_SEEK, RELSEEK,
+  OPTIMIZE_REPORT.
 
 ## 9. To update after step 2
 

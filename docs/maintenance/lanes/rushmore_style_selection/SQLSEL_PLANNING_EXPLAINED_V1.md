@@ -166,9 +166,22 @@ flowchart LR
   back afterwards. Two places can still depend on the active order: the two-table join's inner
   probe, and the ORDER BY ride (which can also pick a tag named after the ORDER BY field, PR 541).
 - **Deleted rows are never part of an SQL result.**
-- **The plan is printed after the run, not before.** There is no EXPLAIN yet, and a seek that was
-  considered and refused prints nothing. Step 3 of the clarity order (DQ-0212) adds one report of
-  the path every FOR and WHERE took, including why an index was not used.
+- **The plan is printed after the run, not before.** There is no EXPLAIN yet. The seek line
+  prints whenever a tag was used. With `SET OPTIMIZE REPORT ON` (DQ-0212), a WHERE that did not
+  seek, or left a term out, also says why, in plain words:
+
+  | WHERE | Report line |
+  |---|---|
+  | `N = 5 OR N = 6` | `no index seek: an OR is never split into seeks.` |
+  | `B = 3` (B has no tag) | `no index seek: B has no tag named after it.` |
+  | `N > 1` (3,000 rows) | `no index seek: the range on N matches more than 1000 rows (the limit is 1,000 or a quarter of the table, whichever is larger), so reading the table is cheaper.` |
+  | `N = 0` | `no index seek: N = 0 is never seeked (a blank cell reads 0 but is not filed under the 0 key).` |
+  | `N = 5 AND N <> 7` | the seek line, then `not used: <> on N is never seeked.` |
+
+  Each line starts `OPTIMIZE: SQLSEL WHERE --`. Other reasons: SET INDEXTXN OFF, no
+  self-maintaining index, NOT and NOT IN, BETWEEN (two comparisons seek; BETWEEN does not), LIKE,
+  a negative number, a text value that reads as a number, a date written as text instead of
+  `DATE '...'`, and a C tag holding a value that starts with a space.
 
 ## 6. Setup used for both walk-throughs
 

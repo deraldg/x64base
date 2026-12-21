@@ -13,6 +13,7 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace xbase { class DbArea; }
@@ -59,6 +60,13 @@ struct SelectionSpec {
     // raw = true). Off by default: only callers that read values through the
     // raw contract opt in.
     bool block_walk_without_expr{false};
+
+    // Plan report (DQ-0212, 2026-12-21 PT, ruling R-e): the command's name as
+    // the report line shows it ("COUNT", "DELETE", ...). Under SET OPTIMIZE
+    // REPORT ON the selector prints one "OPTIMIZE: <name> ..." line after the
+    // walk saying how the rows were chosen. Empty: no line. Never changes
+    // which rows are chosen.
+    std::string report_as;
 };
 
 struct SelectionResult {
@@ -106,6 +114,11 @@ public:
     // not evaluable (counted in eval_error_rows, first message in eval_error).
     bool test(xbase::DbArea& area);
 
+    // Plan report (DQ-0212): how the condition is checked, in plain words,
+    // e.g. "condition compiled once" or "condition checked per row (it calls
+    // X(), ...)". Empty when there is no predicate.
+    std::string plan_text() const;
+
     std::uint64_t eval_error_rows() const noexcept { return eval_error_rows_; }
     const std::string& eval_error() const noexcept { return eval_error_; }
 
@@ -118,5 +131,37 @@ private:
 // Collect selected recnos according to the spec.
 SelectionResult collect_selected_recnos(xbase::DbArea& area,
                                         const SelectionSpec& spec);
+
+// Plan report (DQ-0212): print "OPTIMIZE: <cmd> -- no index (...); <walk>;
+// <condition>" when SET OPTIMIZE REPORT is ON. For commands that walk rows
+// themselves (LIST, SCAN, SORT, LOCATE, CONTINUE). `walk` is the caller's
+// plain-words account of how it visits rows; `condition` is usually
+// RowMatcher::plan_text(). Does nothing when the report is OFF.
+void report_plan_line(const std::string& cmd, const std::string& walk,
+                      const std::string& condition);
+
+// The same line, printed when the returned guard goes out of scope (after the
+// command's own output), unless an exception is unwinding. For commands with
+// several return points. Empty guard when the report is OFF.
+class PlanLineAtExit {
+public:
+    PlanLineAtExit() = default;
+    PlanLineAtExit(std::string cmd, std::string walk, std::function<std::string()> condition);
+    // Moving hands the line over: the source no longer prints it.
+    PlanLineAtExit(PlanLineAtExit&& o) noexcept { *this = std::move(o); }
+    PlanLineAtExit& operator=(PlanLineAtExit&& o) noexcept {
+        armed_ = o.armed_; o.armed_ = false;
+        cmd_ = std::move(o.cmd_); walk_ = std::move(o.walk_); condition_ = std::move(o.condition_);
+        return *this;
+    }
+    PlanLineAtExit(const PlanLineAtExit&) = delete;
+    PlanLineAtExit& operator=(const PlanLineAtExit&) = delete;
+    ~PlanLineAtExit();
+    void cancel() noexcept { armed_ = false; }
+private:
+    bool armed_ = false;
+    std::string cmd_, walk_;
+    std::function<std::string()> condition_;
+};
 
 } // namespace cli::scan

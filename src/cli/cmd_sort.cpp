@@ -832,6 +832,20 @@ void cmd_SORT(xbase::DbArea& A, std::istringstream& in) {
         return;
     }
 
+    // SET OPTIMIZE REPORT (DQ-0212): one line after SORT's own output.
+    cli::scan::PlanLineAtExit plan_line;
+    if (match_for || match_while) {
+        plan_line = cli::scan::PlanLineAtExit(
+            std::string("SORT") + (match_for ? " FOR" : "") + (match_while ? " WHILE" : ""),
+            "row-at-a-time (SORT reads the rows in physical order; WHILE stops the walk)",
+            [&match_for, &match_while] {
+                std::string t;
+                if (match_for) t = "FOR " + match_for->plan_text();
+                if (match_while) t += (t.empty() ? "" : "; ") + std::string("WHILE ") + match_while->plan_text();
+                return t;
+            });
+    }
+
     auto eval_filter = [&](const std::unique_ptr<cli::scan::RowMatcher>& m, bool& ok) -> bool {
         ok = true;
         if (!m) return true;

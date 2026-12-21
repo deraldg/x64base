@@ -334,6 +334,7 @@ void cmd_DELETE(xbase::DbArea& area, std::istringstream& iss)
         std::string expr = fld + " " + op + " " + val;
         spec.expr = normalize_unquoted_rhs_literals(area, expr);
 
+        spec.report_as = "DELETE";
         const auto sel = cli::scan::collect_selected_recnos(area, spec);
         // 2026-12-15 PT (owner ruling): a FOR that could not be evaluated on
         // some row REFUSES, before any row is flagged. Selection is complete
@@ -362,6 +363,7 @@ void cmd_DELETE(xbase::DbArea& area, std::istringstream& iss)
         cli::scan::SelectionSpec spec{};
         spec.scan_mode = cli::scan::ScanMode::All;
 
+        spec.report_as = "DELETE";
         const auto sel = cli::scan::collect_selected_recnos(area, spec);
         const int32_t cnt = delete_targets_by_recno(area, sel.recnos);
         cli::cmdout::print_message(
@@ -374,6 +376,7 @@ void cmd_DELETE(xbase::DbArea& area, std::istringstream& iss)
         cli::scan::SelectionSpec spec{};
         spec.scan_mode = cli::scan::ScanMode::Rest;
 
+        spec.report_as = "DELETE";
         const auto sel = cli::scan::collect_selected_recnos(area, spec);
         const int32_t cnt = delete_targets_by_recno(area, sel.recnos);
         cli::cmdout::print_message(
@@ -393,6 +396,7 @@ void cmd_DELETE(xbase::DbArea& area, std::istringstream& iss)
         spec.scan_mode = cli::scan::ScanMode::NextN;
         spec.next_n = n;
 
+        spec.report_as = "DELETE";
         const auto sel = cli::scan::collect_selected_recnos(area, spec);
         const int32_t cnt = delete_targets_by_recno(area, sel.recnos);
         cli::cmdout::print_message(

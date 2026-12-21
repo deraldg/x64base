@@ -385,6 +385,7 @@ void cmd_RECALL(xbase::DbArea& area, std::istringstream& iss)
         std::string expr = fld + " " + op + " " + val;
         spec.expr = normalize_unquoted_rhs_literals(area, expr);
 
+        spec.report_as = "RECALL";
         const auto sel = cli::scan::collect_selected_recnos(area, spec);
         // 2026-12-15 PT (owner ruling): refuse before any row is recalled when
         // the FOR could not be evaluated on some row (see DELETE FOR).
@@ -411,6 +412,7 @@ void cmd_RECALL(xbase::DbArea& area, std::istringstream& iss)
         spec.deleted_mode = cli::scan::DeletedMode::OnlyDeleted;
         spec.ordered_snapshot = false;
 
+        spec.report_as = "RECALL";
         const auto sel = cli::scan::collect_selected_recnos(area, spec);
         cli::cmdout::print_message(
             dottalk::helpdata::MessageId::RecallCountText,
@@ -424,6 +426,7 @@ void cmd_RECALL(xbase::DbArea& area, std::istringstream& iss)
         spec.deleted_mode = cli::scan::DeletedMode::OnlyDeleted;
         spec.ordered_snapshot = false;
 
+        spec.report_as = "RECALL";
         const auto sel = cli::scan::collect_selected_recnos(area, spec);
         cli::cmdout::print_message(
             dottalk::helpdata::MessageId::RecallCountText,
@@ -444,6 +447,7 @@ void cmd_RECALL(xbase::DbArea& area, std::istringstream& iss)
         spec.deleted_mode = cli::scan::DeletedMode::OnlyDeleted;
         spec.ordered_snapshot = false;
 
+        spec.report_as = "RECALL";
         const auto sel = cli::scan::collect_selected_recnos(area, spec);
         cli::cmdout::print_message(
             dottalk::helpdata::MessageId::RecallCountText,

@@ -285,6 +285,13 @@ void cmd_CONTINUE(xbase::DbArea& A, std::istringstream& in)
     int32_t found_recno = 0;
     bool found = false;
 
+    // SET OPTIMIZE REPORT (DQ-0212): one line after CONTINUE's own output.
+    cli::scan::PlanLineAtExit plan_line(
+        "CONTINUE",
+        orderstate::hasOrder(A) ? "row-at-a-time in the active order, from the row after the last match"
+                                : "row-at-a-time in physical order, from the row after the last match",
+        [] { return std::string("condition checked per row as text (LOCATE and CONTINUE are not on the compiled path yet)"); });
+
     if (orderstate::hasOrder(A)) {
         found = continue_ordered_shared(A, start_rec, where_text, use_expr, found_recno);
     } else {

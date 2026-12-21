@@ -18,9 +18,11 @@
 #include "cli/expr/bound_predicate.hpp"   // cli::bulk::RowSource: block reads (columnar lane C0a)
 #include "cli/xcol_store.hpp"            // columnar C2a: zone map of a fresh column copy
 #include "cli/command_output.hpp"
+#include "cli/settings.hpp"            // SET OPTIMIZE REPORT (DQ-0212)
 #include "expr/date/date_utils.hpp"   // ClockPin (C0e)
 
 #include <algorithm>
+#include <exception>
 #include <cctype>
 #include <memory>
 #include <stdexcept>
@@ -236,6 +238,37 @@ bool RowMatcher::test(xbase::DbArea& area)
     return eval_compiled_counting(*compiled_, area, eval_error_rows_, eval_error_);
 }
 
+std::string RowMatcher::plan_text() const
+{
+    if (!compiled_) return std::string();
+    const std::string why = dottalk::expr::compiled_predicate_per_row_reason(*compiled_);
+    return why.empty() ? std::string("condition compiled once")
+                       : "condition checked per row (" + why + ")";
+}
+
+void report_plan_line(const std::string& cmd, const std::string& walk,
+                      const std::string& condition)
+{
+    if (!cli::Settings::optimizeReportOn()) return;
+    cli::cmdout::print_line("OPTIMIZE: " + cmd + " -- no index narrowing (index sets are held, DQ-0213); " + walk +
+                            (condition.empty() ? std::string() : "; " + condition));
+}
+
+PlanLineAtExit::PlanLineAtExit(std::string cmd, std::string walk, std::function<std::string()> condition)
+    : armed_(cli::Settings::optimizeReportOn()), cmd_(std::move(cmd)), walk_(std::move(walk)),
+      condition_(std::move(condition))
+{
+}
+
+PlanLineAtExit::~PlanLineAtExit()
+{
+    if (!armed_ || std::uncaught_exceptions() > 0) return;
+    try {
+        report_plan_line(cmd_, walk_, condition_ ? condition_() : std::string());
+    } catch (...) {
+    }
+}
+
 bool match_current(xbase::DbArea& area,
                    const SelectionSpec& spec)
 {
@@ -324,6 +357,31 @@ SelectionResult collect_selected_recnos(xbase::DbArea& area,
     // below, unchanged. Raw view only; DOTTALK_BOUND_EVAL=0 turns it off.
     std::shared_ptr<dottalk::expr::BoundPredicate> bound;
     if (use_raw) bound = dottalk::expr::bind_predicate(*compiled, area);
+
+    // Plan report (DQ-0212, ruling R-e): one after-run line under SET
+    // OPTIMIZE REPORT ON, in plain words. Reads only what the walk decided;
+    // it never changes which rows are chosen.
+    const bool report = !spec.report_as.empty() && cli::Settings::optimizeReportOn();
+    auto plan_line = [&](const std::string& walk) {
+        if (!report) return;
+        std::string line = spec.report_as + (have_expr ? " FOR" : "") +
+                           " -- no index narrowing (index sets are held, DQ-0213); " + walk;
+        if (compiled) {
+            const std::string why = dottalk::expr::compiled_predicate_per_row_reason(*compiled);
+            if (why.empty()) {
+                line += "; condition compiled once";
+                if (bound) {
+                    const int k = dottalk::expr::bound_leaf_count(*bound);
+                    line += ", " + std::to_string(k) + " comparison" + (k == 1 ? "" : "s") + " bound";
+                }
+            } else {
+                line += "; condition checked per row (" + why + ")";
+            }
+        }
+        line += "; " + std::to_string(res.recnos.size()) + " row" +
+                (res.recnos.size() == 1 ? "" : "s") + " selected";
+        cli::cmdout::print_line("OPTIMIZE: " + line);
+    };
 
     // One row's test, shared by both walks below: visibility, then the
     // compiled predicate. False = not selected (an evaluation failure is
@@ -416,6 +474,11 @@ SelectionResult collect_selected_recnos(xbase::DbArea& area,
                                                  : !cli::xcol::skip_enabled() ? std::string("skipping is off")
                                                  : zwhy) + ")");
         }
+        plan_line(std::string("block walk, ") +
+                    (zones ? "skipped " + std::to_string(skipped) + " of " + std::to_string(zm.blocks) + " blocks"
+                           : "no block skipping (" + (!bound ? std::string("no bound comparison")
+                                                     : !cli::xcol::skip_enabled() ? std::string("skipping is off")
+                                                     : zwhy) + ")"));
         // RowSource::finish() (run by the destructor) leaves the area fully
         // decoded on the last row visited, as the per-row walk does below.
         return res;
@@ -448,6 +511,16 @@ SelectionResult collect_selected_recnos(xbase::DbArea& area,
     // (matches the previous per-row readCurrent() behavior). One record, cheap.
     if (use_raw) {
         (void)area.readCurrent();
+    }
+
+    if (report) {
+        std::string why;
+        if (spec.scan_mode != ScanMode::All)            why = "the scope is not ALL";
+        else if (!physical_order)                       why = "an index order is active";
+        else if (filter::has_active_filter(&area))      why = "SET FILTER is on";
+        else if (compiled)                              why = "the condition needs the whole record";
+        else                                            why = "no condition";
+        plan_line("row-at-a-time (" + why + ")");
     }
 
     return res;

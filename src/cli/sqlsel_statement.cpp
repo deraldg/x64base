@@ -1991,6 +1991,10 @@ struct WhereSeek {
     std::string value;
     std::string describe;                // "tag=GRP, key=2; tag=AMT, range=>9"
     std::vector<std::uint64_t> recnos;   // ascending, unique
+    // Plan report (DQ-0212, SET OPTIMIZE REPORT ON, CLI only): why a WHERE
+    // term or tag was NOT used, in plain words. Filled only while the report
+    // is on; never read by the seek itself.
+    std::vector<std::string> declined;
 };
 
 // Plain decimal text (never exponent form: "100", not "1e+02") that reads
@@ -2032,14 +2036,24 @@ bool plan_where_seek_terms(QueryExecution& execution, const TableRef& table,
 #if DOTTALK_HAS_XINDEX
     using namespace dottalk::expr;
     if (terms.empty() || !table.area) return false;
+    // Plan report (DQ-0212): reasons are noted only under SET OPTIMIZE REPORT
+    // ON, and only in the CLI; they never change what is read.
+    const bool note = execution.cli && cli::Settings::optimizeReportOn();
+    const auto decline = [&](const std::string& why) { if (note) out.declined.push_back(why); };
     // A tag is only as good as the commits that kept it. The CLI's COMMIT
     // maintains CDX/LMDB tags only under SET INDEXTXN ON (default ON); with
     // it OFF a SQL write leaves the tags unmaintained, so the tag is not asked.
     // The ODBC driver (no CLI) always maintains every tag in its commit (WM-14).
-    if (execution.cli && !cli::Settings::indexTxnOn()) return false;
+    if (execution.cli && !cli::Settings::indexTxnOn()) {
+        decline("SET INDEXTXN is OFF, so the tags may lag the table");
+        return false;
+    }
     std::vector<std::string> tags;
     xindex::IndexManager* im = cli::index_assist::self_maintaining_cdx(*table.area, &tags);
-    if (!im) return false;
+    if (!im) {
+        decline("the table has no self-maintaining index open");
+        return false;
+    }
     // MULTI-FIELD AND RANGE SEEKS (2026-12-11, owner card "Combine single-field
     // tags"). Every top-level AND term `field op number` (op = < <= = >= >, the
     // number on either side) on a tagged N/F/I/B/Y field of this table is
@@ -2286,6 +2300,87 @@ bool plan_where_seek_terms(QueryExecution& execution, const TableRef& table,
             }
         }
     }
+    if (note) {
+        // Plan report: say, in plain words, why a term was never a seek
+        // candidate. These rules restate the two loops above; a term that
+        // gets no reason here was a candidate, and the reads below say why
+        // a candidate was dropped.
+        const auto field_label = [&](const Expr* e, std::string& name, std::string& tag, char& type) -> bool {
+            const auto* f = dynamic_cast<const FieldRef*>(e);
+            if (!f) return false;
+            name = f->name;
+            const auto dot = name.rfind('.');
+            if (dot != std::string::npos) {
+                if (!qualifier_matches(table, name.substr(0, dot))) return false;
+                name = name.substr(dot + 1);
+            }
+            const auto idx = field_index_ci(*table.area, name);
+            if (!idx) return false;
+            name = up(table.area->fields()[*idx].name);
+            type = static_cast<char>(std::toupper(static_cast<unsigned char>(table.area->fields()[*idx].type)));
+            tag.clear();
+            for (const auto& t : tags) if (up(trim(t)) == name) { tag = name; break; }
+            return true;
+        };
+        const auto is_lit = [](const Expr* e) {
+            return dynamic_cast<const LitNumber*>(e) || dynamic_cast<const LitString*>(e) ||
+                   dynamic_cast<const LitBool*>(e) || dynamic_cast<const LitNull*>(e);
+        };
+        const auto no_tag = [](const std::string& f) { return f + " has no tag named after it"; };
+        for (const Expr* term : terms) {
+            std::string name, tag;
+            char type = 0;
+            if (const auto* bb = dynamic_cast<const BoolBin*>(term)) {
+                if (bb->op == BoolOp::OR) decline("an OR is never split into seeks");
+                continue;
+            }
+            if (dynamic_cast<const Not*>(term)) { decline("a NOT term is never seeked"); continue; }
+            if (const auto* b = dynamic_cast<const Between*>(term)) {
+                decline(field_label(b->operand.get(), name, tag, type)
+                            ? "BETWEEN on " + name + " is never seeked (two comparisons are)"
+                            : std::string("BETWEEN is never seeked"));
+                continue;
+            }
+            if (dynamic_cast<const Like*>(term)) { decline("LIKE is never seeked"); continue; }
+            if (const auto* in = dynamic_cast<const InList*>(term)) {
+                if (in->negated) { decline("NOT IN is never seeked"); continue; }
+                if (!field_label(in->operand.get(), name, tag, type)) { decline("IN on an expression is never seeked"); continue; }
+                if (tag.empty()) { decline(no_tag(name)); continue; }
+                if (in->items.size() > 1000) decline("IN on " + name + " has more than 1,000 items");
+                continue;
+            }
+            const auto* cmp = dynamic_cast<const Cmp*>(term);
+            if (!cmp) { decline("this kind of condition is never seeked"); continue; }
+            const Expr* val = cmp->rhs.get();
+            if (!field_label(cmp->lhs.get(), name, tag, type)) {
+                val = cmp->lhs.get();
+                if (!field_label(cmp->rhs.get(), name, tag, type)) {
+                    decline("only a field compared with a constant is seeked");
+                    continue;
+                }
+            }
+            if (!is_lit(val)) { decline(name + " is compared with an expression, not a constant"); continue; }
+            if (tag.empty()) { decline(no_tag(name)); continue; }
+            if (cmp->op == CmpOp::NE) { decline("<> on " + name + " is never seeked"); continue; }
+            const bool numeric = (type == 'N' || type == 'F' || type == 'I' || type == 'B' || type == 'Y');
+            if (numeric) {
+                const auto* n = dynamic_cast<const LitNumber*>(val);
+                if (!n) decline(name + " is compared with a value that is not a number");
+                else if (n->v < 0) decline(name + " is compared with a negative number; negative keys are never seeked");
+            } else if (type == 'C') {
+                const auto* t = dynamic_cast<const LitString*>(val);
+                if (cmp->op != CmpOp::EQ) decline("only = is seeked on the text field " + name);
+                else if (!t || dynamic_cast<const LitDate*>(val)) decline(name + " is compared with a value that is not text");
+                else if (to_number(trim(t->v)).has_value() || trim(t->v).empty())
+                    decline(name + ": a blank text value, or one that reads as a number (it compares as a number), is never seeked");
+            } else if (type == 'D') {
+                if (!dynamic_cast<const LitDate*>(val))
+                    decline(name + " is compared with text, not DATE 'yyyy-mm-dd' (text compares as text, OI-080)");
+            } else {
+                decline(name + " is a field of type " + std::string(1, type) + ", which is never seeked");
+            }
+        }
+    }
     if (wants.empty() && probes.empty()) return false;
 
     const std::uint64_t rec_count = static_cast<std::uint64_t>(table.area->recCount());
@@ -2299,11 +2394,21 @@ bool plan_where_seek_terms(QueryExecution& execution, const TableRef& table,
         bool usable = false;
         std::vector<std::uint64_t> recnos;
         try {
-            if (!cli::index_assist::use_tag_for_field(*im, w.tag, static_cast<int>(w.index0) + 1)) continue;
+            const std::string fname = up(table.area->fields()[w.index0].name);
+            if (!cli::index_assist::use_tag_for_field(*im, w.tag, static_cast<int>(w.index0) + 1)) {
+                decline("tag " + w.tag + " could not be used for " + fname);
+                continue;
+            }
             if (w.has_eq) {
-                if (w.eq == 0.0) continue;
+                if (w.eq == 0.0) {
+                    decline(fname + " = 0 is never seeked (a blank cell reads 0 but is not filed under the 0 key)");
+                    continue;
+                }
                 const std::string text = seek_number_text(w.eq);
-                if (!cli::index_assist::append_equal_key(*im, text, recnos)) continue;
+                if (!cli::index_assist::append_equal_key(*im, text, recnos)) {
+                    decline("tag " + w.tag + " could not be read for " + fname + " = " + text);
+                    continue;
+                }
                 usable = true;
                 part = "tag=" + w.tag + ", key=" + text;
                 if (first_tag.empty()) { first_tag = w.tag; first_value = text; }
@@ -2311,15 +2416,26 @@ bool plan_where_seek_terms(QueryExecution& execution, const TableRef& table,
                 // A range holding 0 would miss blank cells (they read 0).
                 const bool below_zero_ok = w.has_hi && (w.hi < 0.0 || (w.hi == 0.0 && w.hi_strict));
                 const bool above_zero_ok = w.has_lo && (w.lo > 0.0 || (w.lo == 0.0 && w.lo_strict));
-                if (!below_zero_ok && !above_zero_ok) continue;
+                if (!below_zero_ok && !above_zero_ok) {
+                    decline("the range on " + fname + " holds 0 (a blank cell reads 0 but is not filed under the 0 key)");
+                    continue;
+                }
                 if (w.has_lo && w.has_hi && w.lo > w.hi) { usable = true; }
                 else {
                     const std::string lo_text = w.has_lo ? seek_number_text(w.lo) : std::string();
                     const std::string hi_text = w.has_hi ? seek_number_text(w.hi) : std::string();
-                    if (cli::index_assist::append_key_range(*im, w.has_lo ? &lo_text : nullptr,
-                                                            w.has_hi ? &hi_text : nullptr, range_limit,
-                                                            recnos) != cli::index_assist::RangeWalk::Ok)
+                    const auto walk = cli::index_assist::append_key_range(*im, w.has_lo ? &lo_text : nullptr,
+                                                                          w.has_hi ? &hi_text : nullptr, range_limit,
+                                                                          recnos);
+                    if (walk == cli::index_assist::RangeWalk::TooMany) {
+                        decline("the range on " + fname + " matches more than " + std::to_string(range_limit) +
+                                " rows (the limit is 1,000 or a quarter of the table, whichever is larger), so reading the table is cheaper");
                         continue;
+                    }
+                    if (walk != cli::index_assist::RangeWalk::Ok) {
+                        decline("tag " + w.tag + " could not be read for the range on " + fname);
+                        continue;
+                    }
                     usable = true;
                 }
                 part = "tag=" + w.tag + ", range=";
@@ -2357,23 +2473,42 @@ bool plan_where_seek_terms(QueryExecution& execution, const TableRef& table,
         bool usable = false;
         std::vector<std::uint64_t> recnos;
         try {
-            if (!cli::index_assist::use_tag_for_field(*im, pr.tag, static_cast<int>(pr.index0) + 1)) continue;
+            const std::string fname = up(table.area->fields()[pr.index0].name);
+            if (!cli::index_assist::use_tag_for_field(*im, pr.tag, static_cast<int>(pr.index0) + 1)) {
+                decline("tag " + pr.tag + " could not be used for " + fname);
+                continue;
+            }
             if (pr.kind == 'C') {
                 const std::size_t len = static_cast<std::size_t>(table.area->fields()[pr.index0].length);
-                if (c_tag_has_leading_space(len)) continue;
+                if (c_tag_has_leading_space(len)) {
+                    decline("tag " + pr.tag + " holds a value that starts with a space, so text on " + fname +
+                            " is not seeked");
+                    continue;
+                }
             }
             if (!pr.range) {
                 bool bad = false;
                 for (const std::string& text : pr.keys) {
                     if (!cli::index_assist::append_equal_key(*im, text, recnos)) { bad = true; break; }
                 }
-                if (bad) continue;
+                if (bad) {
+                    decline("tag " + pr.tag + " could not be read for " + fname);
+                    continue;
+                }
                 usable = true;
             } else {
-                if (cli::index_assist::append_key_range(*im, pr.has_lo ? &pr.lo : nullptr,
-                                                        pr.has_hi ? &pr.hi : nullptr, range_limit,
-                                                        recnos) != cli::index_assist::RangeWalk::Ok)
+                const auto walk = cli::index_assist::append_key_range(*im, pr.has_lo ? &pr.lo : nullptr,
+                                                                      pr.has_hi ? &pr.hi : nullptr, range_limit,
+                                                                      recnos);
+                if (walk == cli::index_assist::RangeWalk::TooMany) {
+                    decline("the range on " + fname + " matches more than " + std::to_string(range_limit) +
+                            " rows (the limit is 1,000 or a quarter of the table, whichever is larger), so reading the table is cheaper");
                     continue;
+                }
+                if (walk != cli::index_assist::RangeWalk::Ok) {
+                    decline("tag " + pr.tag + " could not be read for the range on " + fname);
+                    continue;
+                }
                 usable = true;
             }
         } catch (...) {
@@ -2430,7 +2565,9 @@ bool materialize_where_source(QueryExecution& execution, const TableRef& table,
                               DmlRowFilter* filter = nullptr) {
     seek = WhereSeek{};
     if (!plan_where_seek(execution, table, where, seek)) {
+        std::vector<std::string> declined = std::move(seek.declined);   // plan report (DQ-0212)
         seek = WhereSeek{};
+        seek.declined = std::move(declined);
         return materialize_join_source(execution, table, columns, rows, error, filter);
     }
     std::vector<std::uint64_t> recnos = seek.recnos;
@@ -2461,10 +2598,22 @@ bool materialize_where_source(QueryExecution& execution, const TableRef& table,
 }
 
 void report_where_seek(QueryExecution& execution, const WhereSeek& seek) {
-    if (seek.tag.empty()) return;
-    diagnostic(execution, DiagnosticCode::Information)
-        << "SQLSEL: WHERE access path -- CDX seek (" << seek.describe
-        << ", candidates=" << seek.recnos.size() << ").\n";
+    if (!seek.tag.empty()) {
+        diagnostic(execution, DiagnosticCode::Information)
+            << "SQLSEL: WHERE access path -- CDX seek (" << seek.describe
+            << ", candidates=" << seek.recnos.size() << ").\n";
+    }
+    // Plan report (DQ-0212, SET OPTIMIZE REPORT ON): what was not used and why.
+    if (!execution.cli || !cli::Settings::optimizeReportOn()) return;
+    std::string why;
+    for (const auto& d : seek.declined) why += (why.empty() ? "" : "; ") + d;
+    if (seek.tag.empty()) {
+        diagnostic(execution, DiagnosticCode::Information)
+            << "OPTIMIZE: SQLSEL WHERE -- no index seek" << (why.empty() ? std::string() : ": " + why) << ".\n";
+    } else if (!why.empty()) {
+        diagnostic(execution, DiagnosticCode::Information)
+            << "OPTIMIZE: SQLSEL WHERE -- not used: " << why << ".\n";
+    }
 }
 
 // Which source a field name reads, resolved the way CiIndex resolves it over
@@ -10954,7 +11103,7 @@ bool execute_select_term(QueryExecution& execution, const std::string& tail_in, 
             TableRef seek_table = single_table;
             seek_table.area = area;
             seek_on = plan_where_seek(execution, seek_table, pred.get(), where_seek);
-            if (seek_on) report_where_seek(execution, where_seek);
+            report_where_seek(execution, where_seek);   // off-seek: plan report reasons only (DQ-0212)
         }
         // COLUMNAR C2b-1 (2026-12-19 PT, rulings C2b-a..e): with a FRESH
         // column copy (.xcol) beside the table, the blocks whose min/max make

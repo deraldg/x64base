@@ -860,24 +860,66 @@ static bool constant_fold_disabled() {
 // The text a compile-once predicate may use, or nullopt to keep the per-row
 // eval_bool path. Same rule as before C0d, plus: preprocessing that changed
 // the text is accepted when it only expanded constant calls (above).
+// The first call in `s` (outside quotes) that is not a pure built-in, for the
+// plan report; empty when there is none.
+static std::string first_impure_call(const std::string& s) {
+    bool in_dq = false, in_sq = false;
+    for (size_t i = 0; i < s.size(); ++i) {
+        const char c = s[i];
+        if (in_dq) { if (c == '"') in_dq = false; continue; }
+        if (in_sq) { if (c == '\'') in_sq = false; continue; }
+        if (c == '"') { in_dq = true; continue; }
+        if (c == '\'') { in_sq = true; continue; }
+        if (!is_ident_start(c)) continue;
+        size_t j = i + 1;
+        while (j < s.size() && is_ident_char(s[j])) ++j;
+        size_t k = j;
+        while (k < s.size() && std::isspace(static_cast<unsigned char>(s[k]))) ++k;
+        if (k < s.size() && s[k] == '(') {
+            const std::string name = up(s.substr(i, j - i));
+            if (!is_pure_field_call_fn_upper(name)) return name;
+        }
+        i = j - 1;
+    }
+    return {};
+}
+
+// The text a compile-once predicate may use, or nullopt to keep the per-row
+// eval_bool path. Same rule as before C0d, plus: preprocessing that changed
+// the text is accepted when it only expanded constant calls (above), and
+// (DQ-0211 item 1) a call on a field when every call is a pure built-in.
+// `why` (DQ-0212 plan report) gets the reason when nullopt is returned.
 static std::optional<std::string> hoistable_predicate_source(xbase::DbArea& A,
-                                                             const std::string& exprText) {
+                                                             const std::string& exprText,
+                                                             std::string* why = nullptr) {
+    const auto no = [&](const std::string& reason) -> std::optional<std::string> {
+        if (why) *why = reason;
+        return std::nullopt;
+    };
     const std::string expandedCalls = expand_value_builtins_in_text(A, exprText);
     const std::string foldedDates   = fold_constant_date_algebra_in_text(A, expandedCalls);
     const std::string src           = trim(foldedDates);
-    if (src.empty()) return std::nullopt;
-    if (src.find('$') != std::string::npos || src.find('{') != std::string::npos) return std::nullopt;
+    if (src.empty()) return no("the condition is empty");
+    if (src.find('$') != std::string::npos || src.find('{') != std::string::npos)
+        return no("it holds $ (a variable or the substring operator) or a {block}");
     if (src == trim(exprText)) return src;
-    if (constant_fold_disabled()) return std::nullopt;
+    if (constant_fold_disabled()) return no("DOTTALK_CONST_FOLD=0");
     if (exprText.find('$') != std::string::npos || exprText.find('{') != std::string::npos ||
-        exprText.find('&') != std::string::npos) return std::nullopt;
+        exprText.find('&') != std::string::npos)
+        return no("it holds $ (a variable or the substring operator), a & macro or a {block}");
     if (!expanded_calls_are_constant(exprText)) {
         // DQ-0211 item 1: a call on a field compiles once from the text as
         // written, when every call is a pure built-in and the date folding has
         // nothing to fold in the original text.
-        if (field_call_compile_disabled() || !field_calls_are_pure(exprText)) return std::nullopt;
+        if (field_call_compile_disabled()) return no("DOTTALK_FIELD_CALL_COMPILE=0");
+        if (!field_calls_are_pure(exprText)) {
+            const std::string f = first_impure_call(exprText);
+            return no(f.empty() ? std::string("it holds a macro, block or array reference")
+                                : "it calls " + f + "(), which is not on the compile-once list");
+        }
         const std::string as_written = trim(exprText);
-        if (trim(fold_constant_date_algebra_in_text(A, as_written)) != as_written) return std::nullopt;
+        if (trim(fold_constant_date_algebra_in_text(A, as_written)) != as_written)
+            return no("it holds date arithmetic on a literal date number");
         // A call standing where a truth value is wanted (the whole FOR, or
         // one side of AND / OR / NOT) must be one that answers .T. or .F.:
         // the text path turned a character answer there into a quoted
@@ -886,8 +928,10 @@ static std::optional<std::string> hoistable_predicate_source(xbase::DbArea& A,
         // else in that place stays per row (COUNT_EVAL_REFUSE CER-E3).
         std::unique_ptr<dottalk::expr::Expr> probe;
         std::string perr;
-        if (!dottalk::expr::compile_where_program(as_written, probe, &perr)) return std::nullopt;
-        if (!calls_in_truth_places_are_logical(probe.get())) return std::nullopt;
+        if (!dottalk::expr::compile_where_program(as_written, probe, &perr))
+            return no("the compiler refused it (" + perr + ")");
+        if (!calls_in_truth_places_are_logical(probe.get()))
+            return no("a call other than EMPTY() or BETWEEN() stands where a truth value is wanted");
         return as_written;
     }
     // Per row, eval_bool tries the legacy predicate chain (FIELD OP VALUE,
@@ -897,7 +941,7 @@ static std::optional<std::string> hoistable_predicate_source(xbase::DbArea& A,
     // D fields -- where the generated differential test found the two equal --
     // may be hoisted out of chain-shaped text; anything else stays per row.
     if (predicate_chain_fast_allowed(src) && !chain_fields_are_numeric_or_date(A, src))
-        return std::nullopt;
+        return no("a constant call next to a character field in the short FIELD op VALUE form");
     return src;
 }
 
@@ -1180,6 +1224,7 @@ struct CompiledPredicate {
     std::string original;              // predicate text as handed in (fallback path)
     std::unique_ptr<Expr> prog;        // compiled program (when !fallback)
     std::optional<RecordView> rv;      // cached live view over the bound area
+    std::string why_per_row;           // DQ-0212: why fallback (empty when compiled)
 };
 
 bool compiled_predicate_uses_raw(const CompiledPredicate& cp) {
@@ -1198,7 +1243,7 @@ compile_bool_predicate(xbase::DbArea& A, const std::string& exprText, bool allow
     // per-row eval_bool path so behavior is byte-for-byte identical.
     // C0d: also hoist when preprocessing only expanded constant calls such as
     // CTOD("1995-01-01") (hoistable_predicate_source; DOTTALK_CONST_FOLD=0 off).
-    const auto hoisted = hoistable_predicate_source(A, exprText);
+    const auto hoisted = hoistable_predicate_source(A, exprText, &cp->why_per_row);
     if (!hoisted) {
         return cp;  // fallback = true
     }
@@ -1220,8 +1265,16 @@ compile_bool_predicate(xbase::DbArea& A, const std::string& exprText, bool allow
             cp->raw = false;
         }
         cp->unknown_name = first_unknown_name(cp->prog.get(), *cp->rv);
+    } else {
+        cp->why_per_row = "the compiler refused it (" + err + ")";
     }
     return cp;  // if compile failed, fallback stays true
+}
+
+std::string compiled_predicate_per_row_reason(const CompiledPredicate& cp) {
+    return cp.fallback ? (cp.why_per_row.empty() ? std::string("it cannot be compiled once")
+                                                 : cp.why_per_row)
+                       : std::string();
 }
 
 const Expr* compiled_predicate_raw_program(const CompiledPredicate& cp) {

@@ -138,6 +138,9 @@ struct Settings {
     // (today: SQLSEL's 01S07 rounding notes). OFF, and nothing turns it on
     // for --script, so script transcripts never change (Derald 2026-12-09).
     std::atomic<bool> verbose_on{false};      // SET VERBOSE
+    // SET OPTIMIZE REPORT (DQ-0212, ruling R-e, 2026-12-21): one line after each
+    // FOR / WHERE naming the path it took and why. OFF by default.
+    std::atomic<bool> optimize_report_on{false};
     std::atomic<bool> status_on{false};       // SET STATUS
     std::atomic<bool> time_on{false};         // SET TIME
     std::atomic<bool> passive_dev_diagnostics_on{detail::default_passive_dev_diagnostics_enabled()}; // SET DEVDIAG
@@ -245,6 +248,7 @@ struct Settings {
 
     static bool verboseOn() { return instance().verbose_on.load(); }
     static void setVerbose(bool on) { instance().verbose_on.store(on); }
+    static bool optimizeReportOn() { return instance().optimize_report_on.load(); }
 
     // Convenience used elsewhere
     static bool deletedOn() { return instance().deleted_on.load(); }

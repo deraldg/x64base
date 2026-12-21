@@ -739,4 +739,9 @@ void cmd_ENDSCAN(DbArea& A, std::istringstream& S)
                   << filter.E.matcher->eval_error_rows()
                   << " row(s) could not be evaluated and were not scanned).\n";
     }
+    // SET OPTIMIZE REPORT (DQ-0212): how the FOR was checked.
+    if (filter.E.matcher && filter.E.matcher->active()) {
+        cli::scan::report_plan_line("SCAN FOR", "row-at-a-time (SCAN tests FOR as it reaches each row)",
+                                    filter.E.matcher->plan_text());
+    }
 }

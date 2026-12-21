@@ -110,6 +110,9 @@ bool eval_bool_compiled(CompiledPredicate& cp,
 // text the preprocessor rewrites): those keep their per-row behavior.
 std::optional<std::string> unknown_name_for_area(xbase::DbArea& A, const Expr* program);
 std::optional<std::string> unknown_name_in_predicate(xbase::DbArea& A, const std::string& exprText);
+// DQ-0212 plan report: why a compiled predicate runs per row (empty when it
+// was compiled once).
+std::string compiled_predicate_per_row_reason(const CompiledPredicate& cp);
 std::optional<std::string> compiled_predicate_unknown_name(const CompiledPredicate& cp);
 
 } // namespace dottalk::expr

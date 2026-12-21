@@ -348,7 +348,8 @@ enum class RegressionValidator {
     ForRowTestV1,        // 2026-12-21 LIST/SCAN/SORT test FOR with the shared row test (DQ-0208)
     SqlselDateRangeSeekV1, // 2026-12-21 both bounds of a date range in one tag walk (DQ-0210)
     ForFieldCallV1,       // 2026-12-21 a FOR calling a function on a field compiles once (DQ-0211)
-    ForBangNotV1          // 2026-12-21 `!` is NOT in FOR and WHERE (DQ-0224, DQ-0211 item 3)
+    ForBangNotV1,         // 2026-12-21 `!` is NOT in FOR and WHERE (DQ-0224, DQ-0211 item 3)
+    OptimizeReportV1      // 2026-12-21 SET OPTIMIZE REPORT says how rows were chosen (DQ-0212)
 };
 
 struct RegressionSpec {
@@ -472,7 +473,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 215> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 216> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -2439,6 +2440,15 @@ constexpr std::array<RegressionSpec, 215> kRegressionSpecs{{
         false,
         RegressionValidator::ForBangNotV1,
         true    // COUNT, SCAN and SQLSEL print through cli::cmdout
+    },
+    {
+        "OPTIMIZE_REPORT",
+        "optimize_report_regression.dts",
+        "SET OPTIMIZE REPORT SAYS HOW ROWS WERE CHOSEN (2026-12-21 PT, DQ-0212, ruling R-e; index-assisted selection lane, after the Rushmore technique of Fox Software's FoxPro 2.0, now Microsoft's; owner order 'clarity first' step 3, a visible plan). The selection paths chose rows without saying how. SET OPTIMIZE REPORT ON (off by default) prints one OPTIMIZE: line after COUNT, SUM/AVG/MIN/MAX, DELETE, RECALL and REPLACE FOR (the shared selector: block walk or row-at-a-time and why, block skipping, condition compiled once or checked per row and why, rows selected), after LIST, SCAN, SORT, LOCATE and CONTINUE (their own walks), and after SQLSEL WHERE when it did not seek or left a term out (OR never split, no tag, the cost limit, = 0, <>, ...). It never changes an answer. SET OPTIMIZE ON|OFF is refused: there is no index-set optimizer yet (held, DQ-0213). OptimizeReportV1 grades OPR-1 (report OFF: no line, 1200), OPR-2 (block walk, compiled once, 1 comparison bound, same 1200), OPR-3 (SET FILTER: row-at-a-time), OPR-4 (SUM), OPR-5 (LIST), OPR-6 (LOCATE, checked per row as text), OPR-7 (SQLSEL: seek line, OR, no tag, cost limit, = 0, <> left out), OPR-8 (SET OPTIMIZE ON refused) and OPR-9 (OFF again: no line, same answers). Disposable SANDBOX OPRFIX erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::OptimizeReportV1,
+        true    // the report lines print through cli::cmdout / SQLSEL diagnostics
     }
 }};
 
@@ -10687,6 +10697,82 @@ bool validate_for_bang_not(const std::string& transcript)
     return true;
 }
 
+// OPTIMIZE_REPORT (2026-12-21 PT, DQ-0212): SET OPTIMIZE REPORT ON prints one
+// plain-words OPTIMIZE: line per command and never changes an answer.
+bool validate_optimize_report(const std::string& transcript)
+{
+    const char* L = "OPTIMIZE_REPORT";
+    auto lines = [&](const char* id, std::vector<std::string>& out) -> bool {
+        std::vector<std::string> raw;
+        std::string error;
+        if (!transcript_block(transcript, std::string(id) + "-BEGIN", std::string(id) + "-END", raw, error)) {
+            std::cout << L << ": FAIL -- " << error << "\n";
+            return false;
+        }
+        out.clear();
+        for (const auto& l : raw) {
+            const std::string t = frt_strip_prompt(l);
+            if (!t.empty()) out.push_back(t);
+        }
+        return true;
+    };
+    // Each wanted text must appear, in order, as part of a line of the block
+    // (several wanted texts may sit on one line, left to right).
+    auto has = [&](const char* id, const std::vector<std::string>& want) -> bool {
+        std::vector<std::string> b;
+        if (!lines(id, b)) return false;
+        std::size_t k = 0;
+        for (const auto& l : b) {
+            std::size_t from = 0;
+            while (k < want.size()) {
+                const std::size_t at = l.find(want[k], from);
+                if (at == std::string::npos) break;
+                from = at + want[k].size();
+                ++k;
+            }
+        }
+        if (k == want.size()) return true;
+        std::cout << L << ": FAIL -- " << id << " expected a line holding '" << want[k] << "'\n";
+        for (const auto& l : b) std::cout << "  got: " << l << "\n";
+        return false;
+    };
+    auto quiet = [&](const char* id) -> bool {
+        std::vector<std::string> b;
+        if (!lines(id, b)) return false;
+        for (const auto& l : b) {
+            if (l.find("OPTIMIZE:") != std::string::npos) {
+                std::cout << L << ": FAIL -- " << id << " printed a report line with the report OFF: " << l << "\n";
+                return false;
+            }
+        }
+        return true;
+    };
+    const std::string none = "no index narrowing (index sets are held, DQ-0213)";
+    if (!quiet("OPR-1") || !has("OPR-1", {"SET OPTIMIZE REPORT: OFF", "1200"})) return false;
+    if (!has("OPR-2", {"OPTIMIZE: COUNT FOR -- " + none + "; block walk, no block skipping",
+                       "condition compiled once, 1 comparison bound; 1200 rows selected", "1200"})) return false;
+    if (!has("OPR-3", {"row-at-a-time (SET FILTER is on); condition compiled once; 1200 rows selected", "1200"}))
+        return false;
+    if (!has("OPR-4", {"OPTIMIZE: SUM FOR -- " + none + "; block walk", "1200 rows selected", "9000"})) return false;
+    if (!has("OPR-5", {"4 record(s) listed (NEXT 10).",
+                       "OPTIMIZE: LIST FOR -- " + none + "; row-at-a-time (LIST walks its own order, scope and limit); condition compiled once"}))
+        return false;
+    if (!has("OPR-6", {"Located.", "OPTIMIZE: LOCATE FOR -- " + none + "; row-at-a-time in physical order",
+                       "condition checked per row as text"})) return false;
+    if (!has("OPR-7", {"SQLSEL: WHERE access path -- CDX seek (tag=N, key=5, candidates=1).", "1",
+                       "OPTIMIZE: SQLSEL WHERE -- no index seek: an OR is never split into seeks.", "2",
+                       "OPTIMIZE: SQLSEL WHERE -- no index seek: B has no tag named after it.", "300",
+                       "OPTIMIZE: SQLSEL WHERE -- no index seek: the range on N matches more than 1000 rows", "2999",
+                       "OPTIMIZE: SQLSEL WHERE -- no index seek: N = 0 is never seeked", "0",
+                       "SQLSEL: WHERE access path -- CDX seek (tag=N, key=5, candidates=1).",
+                       "OPTIMIZE: SQLSEL WHERE -- not used: <> on N is never seeked."})) return false;
+    if (!has("OPR-8", {"SET OPTIMIZE ON: not available yet"})) return false;
+    if (!quiet("OPR-9") || !has("OPR-9", {"2", "1200"})) return false;
+    std::cout << "OPTIMIZE_REPORT: PASS -- one plain-words OPTIMIZE: line per command with the\n"
+                 "  report ON, none with it OFF, and the same answers either way.\n";
+    return true;
+}
+
 
 
 
@@ -14248,6 +14334,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_for_field_call(transcript);
         case RegressionValidator::ForBangNotV1:
             return validate_for_bang_not(transcript);
+        case RegressionValidator::OptimizeReportV1:
+            return validate_optimize_report(transcript);
         case RegressionValidator::DotscriptOutV1:
             return validate_dotscript_out(transcript);
         case RegressionValidator::TuptalkV1:

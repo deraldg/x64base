@@ -1292,6 +1292,59 @@ void cmd_SET(xbase::DbArea& A, std::istringstream& args) {
         return;
     }
 
+    // ---------------------------------------------------------------
+    // SET OPTIMIZE REPORT
+    // ---------------------------------------------------------------
+    // DQ-0212, ruling R-e (owner 2026-12-20 "Approve all as recommended";
+    // clarity-first step 3): the counterpart of Visual FoxPro's SYS(3054).
+    // ON prints one line after each FOR / WHERE naming the path it took (index
+    // seek, block walk with or without skipping, row-at-a-time walk) and why
+    // an index or the compile-once path was not used. OFF by default, so no
+    // transcript changes. SET OPTIMIZE ON|OFF (the index-set optimizer switch)
+    // is held with the index sets themselves (DQ-0213) and is refused here.
+    // @dottalk.subusage v1
+    // parent: SET
+    // sub: OPTIMIZE
+    // category: output
+    // tier: public
+    // status: supported
+    // disp-style: inline
+    // handler: cmd_SET
+    // usage-access: SET USAGE
+    // summary:
+    //   SET OPTIMIZE REPORT ON prints, after each FOR or WHERE, the path it
+    //   took and why (VFP SYS(3054) counterpart). Default OFF.
+    // usage:
+    //   SET OPTIMIZE REPORT ON|OFF
+    //   SET OPTIMIZE REPORT
+    //   SET OPTIMIZE
+    if (opt == "OPTIMIZE") {
+        const auto state = [&]() {
+            return std::string("SET OPTIMIZE REPORT: ") + (S.optimize_report_on.load() ? "ON" : "OFF");
+        };
+        std::string tok;
+        if (!(args >> tok)) { cli::cmdout::print_line(state()); return; }
+        const std::string up = up_copy(tok);
+        if (up == "STATUS" || up == "CHECK") { cli::cmdout::print_line(state()); return; }
+        if (up != "REPORT") {
+            cli::cmdout::print_line("SET OPTIMIZE " + up + ": not available yet -- there is no index-set "
+                                    "optimizer to switch (held, DQ-0213). Use SET OPTIMIZE REPORT ON|OFF.");
+            return;
+        }
+        std::string val;
+        if (!(args >> val)) { cli::cmdout::print_line(state()); return; }
+        const std::string vup = up_copy(val);
+        if (vup == "STATUS" || vup == "CHECK") { cli::cmdout::print_line(state()); return; }
+        bool on = S.optimize_report_on.load();
+        if (!parse_on_off(val, on)) {
+            cli::cmdout::print_line("Usage: SET OPTIMIZE REPORT ON|OFF   (default OFF)");
+            return;
+        }
+        S.optimize_report_on.store(on);
+        cli::cmdout::print_line(state());
+        return;
+    }
+
     // ─────────────────────────────────────────────────────────────
     // SET ECHO
     // ─────────────────────────────────────────────────────────────

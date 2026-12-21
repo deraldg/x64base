@@ -658,7 +658,8 @@ static bool accumulate_selected(xbase::DbArea& area, const AggSpec& spec, ValueP
     ss.use_expr = spec.has_pred;
     ss.expr = spec.pred_expr;
     ss.ordered_snapshot = false;           // physical order, as before
-    ss.block_walk_without_expr = true;     // the value is read through the raw contract below
+    ss.block_walk_without_expr = true;
+    ss.report_as = verb;                   // SET OPTIMIZE REPORT line (DQ-0212)     // the value is read through the raw contract below
     ss.on_selected = [&](xbase::DbArea& a, bool raw) {
         double v = 0.0;
         if (!eval_value_plan(vp, a, raw ? rv_raw : rv_full, v, raw)) return;

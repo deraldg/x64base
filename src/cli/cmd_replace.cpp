@@ -735,6 +735,7 @@ static void replace_scoped(xbase::DbArea& A, const std::string& field_name,
             spec.use_expr = true;
             spec.expr = sc.for_expr;
         }
+        spec.report_as = "REPLACE";   // SET OPTIMIZE REPORT line (DQ-0212)
         const auto sel = cli::scan::collect_selected_recnos(A, spec);
         if (sel.eval_error_rows > 0) {
             cli::cmdout::print_line("REPLACE FOR error: " + sel.eval_error + " (" +
