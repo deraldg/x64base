@@ -210,6 +210,59 @@ probes PASS, no journal slots left. Record-level writers R1-R4 are DONE.
 Follow-ups filed as DQ-0197 (F2) and DQ-0198 (F3): F2 a live connection needs a reconnect to replay
 another writer's crashed journal; F3 `LOCK WHO` on a stage lock names no member.
 
+## R5: lock escalation past a measured N (2026-12-21 PT, DQ-0225)
+
+Owner 2026-12-21 PT (card, after the columnar demo timed out on Grimwood):
+"Escalate past a measured N"; plan approved ("good").
+
+Why. Every staged UPDATE/DELETE row makes and removes its own lock file. On
+Grimwood that was about 4 ms a row: ten 10,000-row UPDATEs took about 510 s
+(the columnar_tour demo, PR 626 now fills under LOCK TABLE). On Linux a
+10,000-row UPDATE made 40,110 opens and 20,012 unlinks. A run killed mid-way
+leaves thousands of `<table>.dbf.lock.<recno>` files behind.
+
+Prior art. SQL Server escalates row locks to one table lock at about 5,000
+locks per statement and, when another session's lock blocks that, keeps its
+row locks and tries again later (DB2 escalates on lock-list size). In the
+tree: the WM-6 table write intent (the rule before R4, still there with
+`DOTTALK_ROW_WRITE_LOCKS=0`) and the "borrowed" path (a caller's own LOCK
+TABLE: SQLSEL takes no row locks).
+
+As built (`src/cli/sqlsel_statement.cpp`, `src/xbase/xbase_locks.cpp`):
+
+- Per-row cost first (owner rule: fix per-row costs before anything
+  else). A commit's lock scan (`foreign_sidecars`, two scans per commit)
+  read every staged-row file back, its own included. A staged row this
+  process booked for this owner is now skipped without a read. 10,000-row
+  UPDATE, Linux: 40,110 -> 20,092 opens.
+- `lock_dml_rows`: before a statement's rows are locked, if the member's
+  locked rows plus the rows this statement needs would reach N, it asks for
+  `try_lock_table_intent` (the WM-6 write intent; refused while any other
+  writer has its shared intent, a staged row or a fence on the table). Got
+  it: its staged-row files are released and the member is `escalated`: no
+  more row locks. Refused: it goes on row by row and asks again once the
+  count has doubled.
+- Commit of an escalated member: no fence (it holds the table), the same
+  crashed-writer check, then the existing pending mark and apply. Release
+  drops the intent first, then rows, then the shared intent.
+- Other writers while a member is escalated: the table-level refusal of
+  ruling D2, as for LOCK TABLE or the WM-6 intent (40001; in a manual
+  transaction that means rolled back). Readers still read.
+- `DOTTALK_ROW_LOCK_ESCALATE=<rows>` sets N; `0` / `OFF` / `NO` / `FALSE`
+  never escalates. Read at enlistment from the live environment. Default
+  1000 until the owner sets N from the sweep.
+- INSERT takes no row locks (unchanged). The CLI's own REPLACE/RLOCK path is
+  unchanged.
+
+Proof (cloud Linux): `uidef_two_client_test --row-locks` (the server runs with
+N = 3) 77/77 with new S10a (X's 3-row UPDATE escalates: no row-lock files,
+Y refused 40001, the reader reads, X commits, then Y writes) and S10b (Y holds
+a row, so X cannot escalate: 4 row-lock files, both commit); table mode
+48/48; lock protocol and table state store PASS. Sweep (UPDATE of n rows of a
+10,000-row table, best of 3, row locks vs escalated): about 35 microseconds a
+row on Linux, indistinguishable below 300 rows; 1,000 rows 56 vs 23 ms;
+10,000 rows 427 vs 73 ms. Windows sweep: `Check-LOCKESC-Windows.ps1`.
+
 ## What we have today (measured in M5c, cloud Linux and Grimwood)
 
 - An app's first staged edit takes the whole table for its transaction:

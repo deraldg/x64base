@@ -875,6 +875,22 @@ static bool foreign_sidecars(DbArea& a, const Owner& me, bool readers_only,
         const bool reader = name.size() > prefix.size() && name[prefix.size()] == 'r';
         if ((readers_only && !reader) || (writers_only && reader)) continue;
         const bool pending = name == prefix + "pending";
+        // A staged row this process booked for THIS owner is its own lock: it
+        // made the file and nobody else may take it while the owner lives
+        // (owner_provably_dead). Reading it back proves nothing new, and with
+        // thousands of staged rows those reads were most of a commit's lock
+        // scan (2026-12-21 PT, lock escalation round: two full scans per
+        // commit, one open per staged row each).
+        if (!reader && !pending && name.size() > prefix.size()) {
+            const std::string tail = name.substr(prefix.size());
+            if (tail.find_first_not_of("0123456789") == std::string::npos && tail.size() < 20) {
+                const auto bit = book().find(&a);
+                if (bit != book().end()) {
+                    const auto sit = bit->second.staged.find(std::stoull(tail));
+                    if (sit != bit->second.staged.end() && sit->second == me) continue;
+                }
+            }
+        }
         if (skip == SidecarSkip::ForFence && !reader && !pending) {
             LockMeta meta;
             if (read_lock_meta(it->path().string(), meta) &&
