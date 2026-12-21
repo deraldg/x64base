@@ -25,7 +25,9 @@
 * row: its block is read, not skipped (C3b). K8 a term the zone map cannot answer (A * 2 > 0): on
 * the LEFT of AND nothing is skipped (the zone test reads AND left first,
 * as the row test does); on the right the blocks are skipped. A function
-* term (LEN(TRIM(STR(A)))) makes the scan row-at-a-time: no skipping.
+* term (LEN(TRIM(STR(A)))) on the left: since DQ-0211 the condition is
+* compiled once and block-walked, and like A * 2 > 0 nothing is skipped
+* (it was a row-at-a-time scan before).
 * ============================================================================
 
 SET ECHO OFF
