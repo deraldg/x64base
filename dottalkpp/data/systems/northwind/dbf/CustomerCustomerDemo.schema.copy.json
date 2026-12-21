@@ -1,0 +1,61 @@
+{
+  "version": "1.0",
+  "name": "CustomerCustomerDemo",
+  "table": "CustomerCustomerDemo",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_NULL",
+  "logical_policy": "TF",
+  "fields": [
+    {
+      "name": "CustomerID",
+      "type": "C",
+      "length": 5,
+      "required": true
+    },
+    {
+      "name": "CustomerTypeID",
+      "type": "C",
+      "length": 10,
+      "required": true
+    }
+  ],
+  "relations": [
+    {
+      "name": "fk_CustomerCustomerDemo_0",
+      "parent_table": "CustomerDemographics",
+      "child_table": "CustomerCustomerDemo",
+      "cardinality": "N:1",
+      "enforce": "SOFT",
+      "nullable_fk": "DISALLOW",
+      "on": [
+        {
+          "parent": "CustomerTypeID",
+          "child": "CustomerTypeID"
+        }
+      ]
+    },
+    {
+      "name": "fk_CustomerCustomerDemo_1",
+      "parent_table": "Customers",
+      "child_table": "CustomerCustomerDemo",
+      "cardinality": "N:1",
+      "enforce": "SOFT",
+      "nullable_fk": "DISALLOW",
+      "on": [
+        {
+          "parent": "CustomerID",
+          "child": "CustomerID"
+        }
+      ]
+    }
+  ],
+  "x-northwind": {
+    "source_table": "CustomerCustomerDemo",
+    "primary_key": [
+      "CustomerID",
+      "CustomerTypeID"
+    ],
+    "left_out": []
+  }
+}

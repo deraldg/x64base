@@ -1,0 +1,94 @@
+{
+  "version": "1.0",
+  "name": "Customers",
+  "table": "Customers",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_NULL",
+  "logical_policy": "TF",
+  "fields": [
+    {
+      "name": "CustomerID",
+      "type": "C",
+      "length": 5,
+      "required": true
+    },
+    {
+      "name": "CompanyName",
+      "type": "C",
+      "length": 40,
+      "required": true
+    },
+    {
+      "name": "ContactName",
+      "type": "C",
+      "length": 30,
+      "required": false,
+      "nullable": true
+    },
+    {
+      "name": "ContactTitle",
+      "type": "C",
+      "length": 30,
+      "required": false,
+      "nullable": true
+    },
+    {
+      "name": "Address",
+      "type": "C",
+      "length": 60,
+      "required": false,
+      "nullable": true
+    },
+    {
+      "name": "City",
+      "type": "C",
+      "length": 15,
+      "required": false,
+      "nullable": true
+    },
+    {
+      "name": "Region",
+      "type": "C",
+      "length": 15,
+      "required": false,
+      "nullable": true
+    },
+    {
+      "name": "PostalCode",
+      "type": "C",
+      "length": 10,
+      "required": false,
+      "nullable": true
+    },
+    {
+      "name": "Country",
+      "type": "C",
+      "length": 15,
+      "required": false,
+      "nullable": true
+    },
+    {
+      "name": "Phone",
+      "type": "C",
+      "length": 24,
+      "required": false,
+      "nullable": true
+    },
+    {
+      "name": "Fax",
+      "type": "C",
+      "length": 24,
+      "required": false,
+      "nullable": true
+    }
+  ],
+  "relations": [],
+  "x-northwind": {
+    "source_table": "Customers",
+    "primary_key": [
+      "CustomerID"
+    ],
+    "left_out": []
+  }
+}

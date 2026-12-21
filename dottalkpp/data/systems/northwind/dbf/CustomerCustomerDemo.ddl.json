@@ -1,0 +1,56 @@
+{
+  "dbf_flavor": "X64",
+  "engine": "DBF",
+  "engine_notes": [
+    "DBF header written"
+  ],
+  "fields": [
+    {
+      "decimals": 0,
+      "descriptor_name": "CUSTOMERID",
+      "length": 5,
+      "name": "CustomerID",
+      "type": "C"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "CUSTOMERTY",
+      "length": 10,
+      "name": "CustomerTypeID",
+      "type": "C"
+    }
+  ],
+  "indexes": [],
+  "relations": [
+    {
+      "cardinality": "N:1",
+      "child_table": "CustomerCustomerDemo",
+      "enforce": "SOFT",
+      "name": "fk_CustomerCustomerDemo_0",
+      "nullable_fk": "DISALLOW",
+      "on": [
+        {
+          "child": "CustomerTypeID",
+          "parent": "CustomerTypeID"
+        }
+      ],
+      "parent_table": "CustomerDemographics"
+    },
+    {
+      "cardinality": "N:1",
+      "child_table": "CustomerCustomerDemo",
+      "enforce": "SOFT",
+      "name": "fk_CustomerCustomerDemo_1",
+      "nullable_fk": "DISALLOW",
+      "on": [
+        {
+          "child": "CustomerID",
+          "parent": "CustomerID"
+        }
+      ],
+      "parent_table": "Customers"
+    }
+  ],
+  "schema_version": "1.0",
+  "table": "CustomerCustomerDemo"
+}

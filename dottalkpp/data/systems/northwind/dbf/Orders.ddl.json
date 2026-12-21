@@ -1,0 +1,154 @@
+{
+  "dbf_flavor": "X64",
+  "engine": "DBF",
+  "engine_notes": [
+    "DBF header written"
+  ],
+  "fields": [
+    {
+      "decimals": 0,
+      "descriptor_name": "ORDERID",
+      "length": 4,
+      "name": "OrderID",
+      "type": "I"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "CUSTOMERID",
+      "length": 5,
+      "name": "CustomerID",
+      "type": "C"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "EMPLOYEEID",
+      "length": 4,
+      "name": "EmployeeID",
+      "type": "I"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "ORDERDATE",
+      "length": 8,
+      "name": "OrderDate",
+      "type": "T"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "REQUIREDDA",
+      "length": 8,
+      "name": "RequiredDate",
+      "type": "T"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "SHIPPEDDAT",
+      "length": 8,
+      "name": "ShippedDate",
+      "type": "T"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "SHIPVIA",
+      "length": 4,
+      "name": "ShipVia",
+      "type": "I"
+    },
+    {
+      "decimals": 4,
+      "descriptor_name": "FREIGHT",
+      "length": 20,
+      "name": "Freight",
+      "type": "N"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "SHIPNAME",
+      "length": 40,
+      "name": "ShipName",
+      "type": "C"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "SHIPADDRES",
+      "length": 60,
+      "name": "ShipAddress",
+      "type": "C"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "SHIPCITY",
+      "length": 15,
+      "name": "ShipCity",
+      "type": "C"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "SHIPREGION",
+      "length": 15,
+      "name": "ShipRegion",
+      "type": "C"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "SHIPPOSTAL",
+      "length": 10,
+      "name": "ShipPostalCode",
+      "type": "C"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "SHIPCOUNTR",
+      "length": 15,
+      "name": "ShipCountry",
+      "type": "C"
+    }
+  ],
+  "indexes": [],
+  "relations": [
+    {
+      "cardinality": "N:1",
+      "child_table": "Orders",
+      "enforce": "SOFT",
+      "name": "fk_Orders_0",
+      "nullable_fk": "ALLOW",
+      "on": [
+        {
+          "child": "CustomerID",
+          "parent": "CustomerID"
+        }
+      ],
+      "parent_table": "Customers"
+    },
+    {
+      "cardinality": "N:1",
+      "child_table": "Orders",
+      "enforce": "SOFT",
+      "name": "fk_Orders_1",
+      "nullable_fk": "ALLOW",
+      "on": [
+        {
+          "child": "EmployeeID",
+          "parent": "EmployeeID"
+        }
+      ],
+      "parent_table": "Employees"
+    },
+    {
+      "cardinality": "N:1",
+      "child_table": "Orders",
+      "enforce": "SOFT",
+      "name": "fk_Orders_2",
+      "nullable_fk": "ALLOW",
+      "on": [
+        {
+          "child": "ShipVia",
+          "parent": "ShipperID"
+        }
+      ],
+      "parent_table": "Shippers"
+    }
+  ],
+  "schema_version": "1.0",
+  "table": "Orders"
+}

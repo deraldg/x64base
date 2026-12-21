@@ -1,0 +1,34 @@
+{
+  "dbf_flavor": "X64",
+  "engine": "DBF",
+  "engine_notes": [
+    "DBF header written"
+  ],
+  "fields": [
+    {
+      "decimals": 0,
+      "descriptor_name": "CATEGORYID",
+      "length": 4,
+      "name": "CategoryID",
+      "type": "I"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "CATEGORYNA",
+      "length": 15,
+      "name": "CategoryName",
+      "type": "C"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "DESCRIPTIO",
+      "length": 8,
+      "name": "Description",
+      "type": "M"
+    }
+  ],
+  "indexes": [],
+  "relations": [],
+  "schema_version": "1.0",
+  "table": "Categories"
+}

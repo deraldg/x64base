@@ -12,6 +12,7 @@ Current seed lessons:
 - `schema_change_real_world_field_types_v0.md`
 - `sorted_array_vs_btree_v0.md`
 - `lmdb_map_growth_80_20_v0.md`
+- `northwind_five_engines_v0.md`
 
 Promotion rule:
 

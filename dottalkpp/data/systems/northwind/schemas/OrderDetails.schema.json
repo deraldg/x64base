@@ -1,0 +1,78 @@
+{
+  "version": "1.0",
+  "name": "OrderDetails",
+  "table": "OrderDetails",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_NULL",
+  "logical_policy": "TF",
+  "fields": [
+    {
+      "name": "OrderID",
+      "type": "I",
+      "required": true
+    },
+    {
+      "name": "ProductID",
+      "type": "I",
+      "required": true
+    },
+    {
+      "name": "UnitPrice",
+      "type": "N",
+      "length": 20,
+      "decimals": 4,
+      "required": true
+    },
+    {
+      "name": "Quantity",
+      "type": "I",
+      "required": true
+    },
+    {
+      "name": "Discount",
+      "type": "B",
+      "length": 8,
+      "decimals": 2,
+      "required": true
+    }
+  ],
+  "relations": [
+    {
+      "name": "fk_OrderDetails_0",
+      "parent_table": "Orders",
+      "child_table": "OrderDetails",
+      "cardinality": "N:1",
+      "enforce": "SOFT",
+      "nullable_fk": "DISALLOW",
+      "on": [
+        {
+          "parent": "OrderID",
+          "child": "OrderID"
+        }
+      ]
+    },
+    {
+      "name": "fk_OrderDetails_1",
+      "parent_table": "Products",
+      "child_table": "OrderDetails",
+      "cardinality": "N:1",
+      "enforce": "SOFT",
+      "nullable_fk": "DISALLOW",
+      "on": [
+        {
+          "parent": "ProductID",
+          "child": "ProductID"
+        }
+      ]
+    }
+  ],
+  "x-northwind": {
+    "source_table": "Order Details",
+    "primary_key": [
+      "OrderID",
+      "ProductID"
+    ],
+    "left_out": []
+  }
+}

@@ -120,3 +120,8 @@ dottalkpp/data/json_rows/** -text
 dottalkpp/data/geojson_rows/** -text
 dottalkpp/data/vcard_rows/** -text
 dottalkpp/data/gedcom_rows/** -text
+# Northwind: the script is Microsoft's file byte for byte (its SHA-256 is checked
+# at run time), and a feed or answer value may itself hold a line break.
+dottalkpp/data/systems/northwind/source/** -text
+dottalkpp/data/systems/northwind/feed/** -text
+dottalkpp/data/systems/northwind/conformance/answers/** -text

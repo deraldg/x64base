@@ -1,0 +1,38 @@
+{
+  "version": "1.0",
+  "name": "Categories",
+  "table": "Categories",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_NULL",
+  "logical_policy": "TF",
+  "fields": [
+    {
+      "name": "CategoryID",
+      "type": "I",
+      "required": true
+    },
+    {
+      "name": "CategoryName",
+      "type": "C",
+      "length": 15,
+      "required": true
+    },
+    {
+      "name": "Description",
+      "type": "M",
+      "required": false,
+      "nullable": true
+    }
+  ],
+  "relations": [],
+  "x-northwind": {
+    "source_table": "Categories",
+    "primary_key": [
+      "CategoryID"
+    ],
+    "left_out": [
+      "Picture"
+    ]
+  }
+}

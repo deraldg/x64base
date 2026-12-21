@@ -98,6 +98,19 @@ schemas:
     measure:
       dbf_dir: systems/chinook/dbf
 
+  - id: schema.northwind
+    name: Northwind
+    purpose: teaching and conformance -- the same 27 questions asked of every SQL engine, answers compared
+    licence: MIT
+    credit: "Northwind sample database, Copyright (c) Microsoft Corporation (microsoft/sql-server-samples). Not affiliated with or endorsed by Microsoft."
+    lives: dottalkpp/data/systems/northwind (source/instnwnd.sql is the original; dbf/ is the conversion)
+    category: sample
+    engines: ["x64 + CDX + LMDB", "SQL Server (answer key)", "SQLite", "DuckDB", "PostgreSQL"]
+    links: []
+    measure:
+      ddl_dir: systems/northwind/schemas
+      dbf_dir: systems/northwind/dbf
+
   - id: schema.s4style_erp
     name: pseudo-SAP (S/4-style ERP)
     purpose: benchmark and oracle -- a synthetic S/4-style ERP checked against SQLite

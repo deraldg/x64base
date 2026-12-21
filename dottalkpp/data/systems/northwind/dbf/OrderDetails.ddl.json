@@ -1,0 +1,77 @@
+{
+  "dbf_flavor": "X64",
+  "engine": "DBF",
+  "engine_notes": [
+    "DBF header written"
+  ],
+  "fields": [
+    {
+      "decimals": 0,
+      "descriptor_name": "ORDERID",
+      "length": 4,
+      "name": "OrderID",
+      "type": "I"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "PRODUCTID",
+      "length": 4,
+      "name": "ProductID",
+      "type": "I"
+    },
+    {
+      "decimals": 4,
+      "descriptor_name": "UNITPRICE",
+      "length": 20,
+      "name": "UnitPrice",
+      "type": "N"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "QUANTITY",
+      "length": 4,
+      "name": "Quantity",
+      "type": "I"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "DISCOUNT",
+      "length": 8,
+      "name": "Discount",
+      "type": "B"
+    }
+  ],
+  "indexes": [],
+  "relations": [
+    {
+      "cardinality": "N:1",
+      "child_table": "OrderDetails",
+      "enforce": "SOFT",
+      "name": "fk_OrderDetails_0",
+      "nullable_fk": "DISALLOW",
+      "on": [
+        {
+          "child": "OrderID",
+          "parent": "OrderID"
+        }
+      ],
+      "parent_table": "Orders"
+    },
+    {
+      "cardinality": "N:1",
+      "child_table": "OrderDetails",
+      "enforce": "SOFT",
+      "name": "fk_OrderDetails_1",
+      "nullable_fk": "DISALLOW",
+      "on": [
+        {
+          "child": "ProductID",
+          "parent": "ProductID"
+        }
+      ],
+      "parent_table": "Products"
+    }
+  ],
+  "schema_version": "1.0",
+  "table": "OrderDetails"
+}

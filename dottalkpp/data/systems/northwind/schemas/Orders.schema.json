@@ -1,0 +1,154 @@
+{
+  "version": "1.0",
+  "name": "Orders",
+  "table": "Orders",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_NULL",
+  "logical_policy": "TF",
+  "fields": [
+    {
+      "name": "OrderID",
+      "type": "I",
+      "required": true
+    },
+    {
+      "name": "CustomerID",
+      "type": "C",
+      "length": 5,
+      "required": false,
+      "nullable": true
+    },
+    {
+      "name": "EmployeeID",
+      "type": "I",
+      "required": false,
+      "nullable": true
+    },
+    {
+      "name": "OrderDate",
+      "type": "T",
+      "required": false,
+      "nullable": true
+    },
+    {
+      "name": "RequiredDate",
+      "type": "T",
+      "required": false,
+      "nullable": true
+    },
+    {
+      "name": "ShippedDate",
+      "type": "T",
+      "required": false,
+      "nullable": true
+    },
+    {
+      "name": "ShipVia",
+      "type": "I",
+      "required": false,
+      "nullable": true
+    },
+    {
+      "name": "Freight",
+      "type": "N",
+      "length": 20,
+      "decimals": 4,
+      "required": false,
+      "nullable": true
+    },
+    {
+      "name": "ShipName",
+      "type": "C",
+      "length": 40,
+      "required": false,
+      "nullable": true
+    },
+    {
+      "name": "ShipAddress",
+      "type": "C",
+      "length": 60,
+      "required": false,
+      "nullable": true
+    },
+    {
+      "name": "ShipCity",
+      "type": "C",
+      "length": 15,
+      "required": false,
+      "nullable": true
+    },
+    {
+      "name": "ShipRegion",
+      "type": "C",
+      "length": 15,
+      "required": false,
+      "nullable": true
+    },
+    {
+      "name": "ShipPostalCode",
+      "type": "C",
+      "length": 10,
+      "required": false,
+      "nullable": true
+    },
+    {
+      "name": "ShipCountry",
+      "type": "C",
+      "length": 15,
+      "required": false,
+      "nullable": true
+    }
+  ],
+  "relations": [
+    {
+      "name": "fk_Orders_0",
+      "parent_table": "Customers",
+      "child_table": "Orders",
+      "cardinality": "N:1",
+      "enforce": "SOFT",
+      "nullable_fk": "ALLOW",
+      "on": [
+        {
+          "parent": "CustomerID",
+          "child": "CustomerID"
+        }
+      ]
+    },
+    {
+      "name": "fk_Orders_1",
+      "parent_table": "Employees",
+      "child_table": "Orders",
+      "cardinality": "N:1",
+      "enforce": "SOFT",
+      "nullable_fk": "ALLOW",
+      "on": [
+        {
+          "parent": "EmployeeID",
+          "child": "EmployeeID"
+        }
+      ]
+    },
+    {
+      "name": "fk_Orders_2",
+      "parent_table": "Shippers",
+      "child_table": "Orders",
+      "cardinality": "N:1",
+      "enforce": "SOFT",
+      "nullable_fk": "ALLOW",
+      "on": [
+        {
+          "parent": "ShipperID",
+          "child": "ShipVia"
+        }
+      ]
+    }
+  ],
+  "x-northwind": {
+    "source_table": "Orders",
+    "primary_key": [
+      "OrderID"
+    ],
+    "left_out": []
+  }
+}

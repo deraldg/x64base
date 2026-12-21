@@ -1,0 +1,31 @@
+{
+  "version": "1.0",
+  "name": "CustomerDemographics",
+  "table": "CustomerDemographics",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_NULL",
+  "logical_policy": "TF",
+  "fields": [
+    {
+      "name": "CustomerTypeID",
+      "type": "C",
+      "length": 10,
+      "required": true
+    },
+    {
+      "name": "CustomerDesc",
+      "type": "M",
+      "required": false,
+      "nullable": true
+    }
+  ],
+  "relations": [],
+  "x-northwind": {
+    "source_table": "CustomerDemographics",
+    "primary_key": [
+      "CustomerTypeID"
+    ],
+    "left_out": []
+  }
+}

@@ -1,0 +1,19 @@
+* ============================================================================
+* northwind.dts  --  enter the Northwind database:  DO northwind
+*
+* Sets up the NORTHWIND workspace with its own path environment, the way
+* DO chinook does. A second DO northwind in the same session gets a "name
+* already exists" line from NEW, which is harmless.
+*
+* Then:  DOTSCRIPT systems/northwind/scripts/northwind_open.dts   (all 13
+*        tables with their indexes), or USE a table by name.
+* Fresh clone: the search files are not in git. Run once first:
+*        DOTSCRIPT systems/northwind/scripts/northwind_lmdb.dts
+* Northwind is Microsoft's sample (MIT); see systems/northwind/LICENSE.md.
+* ============================================================================
+WORKSPACE NEW NORTHWIND
+WORKSPACE SWITCH NORTHWIND
+SET PATH DBF systems/northwind/dbf
+SET PATH INDEXES systems/northwind/indexes
+SET PATH LMDB systems/northwind/lmdb
+ECHO NORTHWIND: workspace NORTHWIND, paths set to systems/northwind

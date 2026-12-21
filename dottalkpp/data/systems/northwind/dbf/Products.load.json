@@ -1,0 +1,25 @@
+{
+  "engine": {
+    "dbf_flavor": "X64",
+    "name": "dottalkpp",
+    "platform": "dbf-create-backend",
+    "version": "alpha"
+  },
+  "operation": "CREATE",
+  "result": {
+    "rows_rejected": 0,
+    "rows_written": 0
+  },
+  "schema": {
+    "name": "Products",
+    "path": "/home/user/wt-nw/dottalkpp/data/systems/northwind/schemas/Products.schema.json",
+    "version": "1.0"
+  },
+  "source": {
+    "type": "NONE"
+  },
+  "table": "Products",
+  "timestamps": {
+    "finished": "2026-12-21T20:49:25Z"
+  }
+}

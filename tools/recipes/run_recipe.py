@@ -77,7 +77,7 @@ import run_passes as rp  # noqa: E402  (Store, widths, CSV, T stamps: shared cod
 
 TIERS = ("daily", "weekly", "milestone", "manual")
 PATHS = {"tpch": ("sqlsel", "sqlsel-per-query"), "tpcds": ("sqlsel",), "tpcc": ("engine-pipe", "odbc"),
-         "tpce": ("sqlsel",), "chinook": ("sqlsel",), "psap": ("sqlsel",), "cascade": ("sqlsel",)}
+         "tpce": ("sqlsel",), "chinook": ("sqlsel",), "northwind": ("sqlsel",), "psap": ("sqlsel",), "cascade": ("sqlsel",)}
 ORACLES = ("duckdb", "sqlite", "none")
 EXIT = {"OK": 0, "REVIEW": 3, "FAIL": 4}
 NOISE_FLOOR_MS = 20.0      # items faster than this on both sides are never flagged (timer noise)
@@ -529,7 +529,7 @@ def sqlite_version() -> str:
     return f"sqlite {sqlite3.sqlite_version}"
 
 
-SQLITE_ITEM_RE = re.compile(r"^(PASS|FAIL)\s+(Q\d+)\b")
+SQLITE_ITEM_RE = re.compile(r"^(PASS|FAIL)\s+([QN]\d+)\b")
 
 
 def parse_sqlite_oracle_report(text: str) -> dict:
@@ -1006,6 +1006,36 @@ class ChinookAdapter(SqliteOracleAdapter):
                           "rebuild with systems/chinook/scripts/chinook_build.dts")
 
 
+class NorthwindAdapter(SqliteOracleAdapter):
+    """Northwind (MIT, Microsoft): judged against the saved SQL Server answers, SQLite beside it.
+    Correctness only: the runner takes no timing, so the times in the ledger stay empty."""
+    family = "northwind"
+    bundle_dir = DATA / "systems" / "northwind"
+
+    def oracle_cmd(self) -> list:
+        return [self.py, "-I", self.bundle_dir / "conformance" / "northwind_conformance.py",
+                "--engines", "sqlite,x64base", "--engine", self.engine]
+
+    def cook_once(self, work: Path, log) -> dict:
+        work.mkdir(parents=True, exist_ok=True)
+        rc = run_logged(self.oracle_cmd() + ["--items", work / "oracle_report.txt"], work / "runner_output.txt",
+                        timeout=int(self.r["TIMEOUT_S"]) * 40)
+        if not (work / "oracle_report.txt").is_file():
+            raise RecipeError(f"the runner wrote no report (exit {rc}); read {work / 'runner_output.txt'}")
+        return self.parse_saved(work)
+
+    def built(self) -> bool:
+        return (self.bundle_dir / "lmdb" / "EmployeeTerritories.cdx.d").is_dir()
+
+    def build(self, log) -> None:
+        log("build Northwind's search files (the tables ship in the tree)")
+        out = self.bundle_dir / "lmdb_build.txt"
+        run_logged([self.engine, "--script", self.bundle_dir / "scripts" / "northwind_lmdb.dts"], out, timeout=600, cwd=DATA)
+        if not self.built():
+            raise RecipeError(f"the search files were not built; read {out}")
+        out.unlink()
+
+
 class PsapAdapter(SqliteOracleAdapter):
     """Pseudo-SAP (S/4-style, not affiliated with SAP): own seeded generator, SQLite oracle."""
     family = "psap"
@@ -1125,7 +1155,7 @@ class CascadeAdapter(Adapter):
 
 
 ADAPTERS = {"tpch": TpchAdapter, "tpcds": TpcdsAdapter, "tpcc": TpccAdapter, "tpce": TpceAdapter,
-            "chinook": ChinookAdapter, "psap": PsapAdapter, "cascade": CascadeAdapter}
+            "chinook": ChinookAdapter, "northwind": NorthwindAdapter, "psap": PsapAdapter, "cascade": CascadeAdapter}
 
 
 # --------------------------------------------------------------------------

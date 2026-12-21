@@ -1,0 +1,27 @@
+{
+  "dbf_flavor": "X64",
+  "engine": "DBF",
+  "engine_notes": [
+    "DBF header written"
+  ],
+  "fields": [
+    {
+      "decimals": 0,
+      "descriptor_name": "REGIONID",
+      "length": 4,
+      "name": "RegionID",
+      "type": "I"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "REGIONDESC",
+      "length": 50,
+      "name": "RegionDescription",
+      "type": "C"
+    }
+  ],
+  "indexes": [],
+  "relations": [],
+  "schema_version": "1.0",
+  "table": "Region"
+}
