@@ -37,11 +37,11 @@ try {
     git log --oneline -1
 
     $PSNativeCommandUseErrorActionPreference = $false
-    git merge-base --is-ancestor CG1_COMMIT HEAD
+    git merge-base --is-ancestor cbcc0e8635 HEAD
     $merged = ($LASTEXITCODE -eq 0)
     $PSNativeCommandUseErrorActionPreference = $true
     if (-not $merged) {
-        throw 'The CG-1 PR is not merged into development yet (commit CG1_COMMIT is missing). Merge it on GitHub, then run this script again.'
+        throw 'The CG-1 PR is not merged into development yet (commit cbcc0e8635 is missing). Merge it on GitHub, then run this script again.'
     }
     $verdicts['CG-1 PR present'] = 'PASS'
 
