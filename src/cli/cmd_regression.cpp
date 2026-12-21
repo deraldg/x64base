@@ -318,6 +318,7 @@ enum class RegressionValidator {
     CnxSeekTreeV1,       // 2026-12-14 tree-direct SEEK: SORTED and BPTREE answer alike
     CnxRamLoadV1,        // 2026-12-14 a RAM posture LOAD reattaches its CNX
     CdxSeekV1,           // 2026-12-14 SEEK/INDEXSEEK under CDX through IIndexBackend::walkValue
+    InxSeekV1,           // 2026-12-21 bare SEEK under a single-order .inx reads the field from its header
     CnxSkipOrderV1,      // 2026-12-14 SKIP / ERSATZ under CNX follow the index's own order
     CnxTreeWalkV1,       // 2026-12-14 SKIP / GO TOP under a BPTREE CNX order walk the tree
     IndexContractV1,     // 2026-12-14 one answer table across every index container/engine pair
@@ -465,7 +466,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 208> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 209> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -654,6 +655,15 @@ constexpr std::array<RegressionSpec, 208> kRegressionSpecs{{
         false,
         RegressionValidator::CdxSeekV1,
         true    // INDEXSEEK lines are routed
+    },
+    {
+        "INX_SEEK",
+        "inx_seek_regression.dts",
+        "BARE SEEK UNDER A SINGLE-ORDER .INX (2026-12-21 PT, model-test finding 3, owner 'yes' to the fix). With SET INDEX TO <file>.inx on a classic table, a bare SEEK <value> printed SEEK usage while SEEK <field> = <value> worked: SEEK took the field from the active TAG name, and a single-order .inx carries no tag name. SEEK now reads the indexed field from the INX header through the existing reader (cli/inx_null.hpp check_inx_file), for 2INX and 1INX alike. InxSeekV1 grades the SEEK answer after each of five fences exactly: bare numeric hit and miss on a 2INX over SID, the field = value form still working, bare text hit on a 2INX over LNAME, and bare text hit on a 1INX. I1, I2, I4 and I5 are the discriminators (measured on the pre-change build, cloud Linux 2026-12-21: each printed SEEK usage); I3 is the counterweight. Disk sandbox (dbf/sandbox, indexes/sandbox), VFP table ISK_T erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::InxSeekV1,
+        true    // SEEK answers are routed
     },
     {
         "CNX_SKIPORDER",
@@ -11822,6 +11832,56 @@ bool validate_cdx_seek(const std::string& transcript)
     return ok;
 }
 
+// 2026-12-21 PT: bare SEEK under a single-order .inx (model-test finding 3).
+bool validate_inx_seek(const std::string& transcript)
+{
+    struct Want { const char* tag; const char* line; };
+    static const Want kWant[] = {
+        {"I1", "Found at 3."}, {"I2", "Not found."}, {"I3", "Found at 2."},
+        {"I4", "Found at 3."}, {"I5", "Found at 2."},
+    };
+    auto trim = [](std::string v) {
+        while (!v.empty() && (v.back() == '\r' || v.back() == ' ')) v.pop_back();
+        std::size_t i = 0;
+        while (i < v.size() && (v[i] == '.' || v[i] == ' ')) ++i;   // prompt dots
+        return v.substr(i);
+    };
+    std::vector<std::string> lines;
+    {
+        std::istringstream in(transcript);
+        std::string l;
+        while (std::getline(in, l)) lines.push_back(trim(l));
+    }
+    auto is_answer = [](const std::string& l) {
+        return l.rfind("Found at ", 0) == 0 || l.rfind("Near match at ", 0) == 0 ||
+               l == "Not found." || l.rfind("Usage:", 0) == 0 || l.rfind("SEEK ", 0) == 0;
+    };
+    bool ok = true;
+    int good = 0;
+    std::size_t from = 0;
+    for (const auto& w : kWant) {
+        const std::string fence = std::string("IS|") + w.tag;
+        std::size_t i = from;
+        while (i < lines.size() && lines[i] != fence) ++i;
+        if (i == lines.size()) {
+            std::cout << "INX_SEEK: FAIL -- fence " << fence << " not found (in order).\n";
+            ok = false; continue;
+        }
+        from = i + 1;
+        std::string got;
+        for (std::size_t j = i + 1; j < lines.size() && lines[j].rfind("IS|", 0) != 0; ++j)
+            if (is_answer(lines[j])) { got = lines[j]; break; }
+        if (got == w.line) { ++good; continue; }
+        std::cout << "INX_SEEK: FAIL -- " << fence << " answered [" << got
+                  << "], expected [" << w.line << "]\n";
+        ok = false;
+    }
+    std::cout << "INX_SEEK: " << good << "/" << (sizeof(kWant) / sizeof(kWant[0]))
+              << " answers exact\n";
+    std::cout << "INX_SEEK: " << (ok ? "PASS" : "FAIL") << "\n";
+    return ok;
+}
+
 // 2026-12-14 PT: SKIP / ERSATZ under CNX walk the index's own order.
 bool validate_cnx_skip_order(const std::string& transcript)
 {
@@ -13868,6 +13928,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_cnx_ramload(transcript);
         case RegressionValidator::CdxSeekV1:
             return validate_cdx_seek(transcript);
+        case RegressionValidator::InxSeekV1:
+            return validate_inx_seek(transcript);
         case RegressionValidator::CnxSkipOrderV1:
             return validate_cnx_skip_order(transcript);
         case RegressionValidator::CnxTreeWalkV1:

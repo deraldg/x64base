@@ -1,0 +1,76 @@
+; ============================================================================
+; inx_seek_regression.dts -- bare SEEK <value> under a single-order .inx
+; ============================================================================
+;
+; Model-test finding 3 (2026-12-21, owner "yes" to fixing it): with
+; SET INDEX TO <file>.inx on a classic table, a bare SEEK 50000042 printed
+; SEEK usage, while SEEK SID = 50000042 worked. SEEK took the field from the
+; active TAG name, and a single-order .inx carries none. SEEK now reads the
+; indexed field from the INX header (cli/inx_null.hpp check_inx_file).
+;
+; Fixture (VFP table, INX attaches to classic tables only):
+;   ISK_T  SID N(8,0) / LNAME C(12)
+;   rec 1 50000040 MILLER  rec 2 50000041 ADAMS  rec 3 50000042 HARPER
+;   rec 4 50000043 MILLER
+;
+; Arms (fence IS|<n>, graded by InxSeekV1 on the first SEEK answer after it):
+;   I1  2INX on SID, bare SEEK 50000042            -> Found at 3.
+;   I2  2INX on SID, bare SEEK 50000099            -> Not found.
+;   I3  2INX on SID, SEEK SID = 50000041 (old form) -> Found at 2.
+;   I4  2INX on LNAME, bare SEEK "HARPER"          -> Found at 3.
+;   I5  1INX on LNAME, bare SEEK "ADAMS"           -> Found at 2.
+;   I1, I2, I4 and I5 are the discriminators: the pre-change build prints SEEK
+;   usage there (measured, cloud Linux 2026-12-21). I3 is the counterweight.
+;
+; Safety: MUTATING (SANDBOX only; table and index files erased at both ends).
+; ============================================================================
+
+SET ECHO OFF
+STOP_ON_ERROR OFF
+SET PATH DBF dbf/sandbox
+SET PATH INDEXES indexes/sandbox
+
+WORKSPACE CLOSE
+CLOSE ALL
+ERASE ISK_T CONFIRM
+
+SELECT 0
+CREATE VFP ISK_T (SID N(8,0), LNAME C(12))
+APPEND
+REPLACE SID WITH 50000040
+REPLACE LNAME WITH "MILLER"
+APPEND
+REPLACE SID WITH 50000041
+REPLACE LNAME WITH "ADAMS"
+APPEND
+REPLACE SID WITH 50000042
+REPLACE LNAME WITH "HARPER"
+APPEND
+REPLACE SID WITH 50000043
+REPLACE LNAME WITH "MILLER"
+INDEX ON SID TAG isk_t_sid
+INDEX ON LNAME TAG isk_t_lname
+INDEX ON LNAME TAG isk_t_lname1 1INX
+CLOSE ALL
+
+USE ISK_T
+SET INDEX TO isk_t_sid
+SET NEAR OFF
+FORMULA "IS|I1"
+SEEK 50000042
+FORMULA "IS|I2"
+SEEK 50000099
+FORMULA "IS|I3"
+SEEK SID = 50000041
+
+SET INDEX TO isk_t_lname
+FORMULA "IS|I4"
+SEEK "HARPER"
+
+SET INDEX TO isk_t_lname1
+FORMULA "IS|I5"
+SEEK "ADAMS"
+
+FORMULA "IS|END"
+CLOSE ALL
+ERASE ISK_T CONFIRM
