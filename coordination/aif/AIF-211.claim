@@ -1,0 +1,5 @@
+aif: AIF-211
+run_id: AIFGEN-20261219-snowflake
+member: member.ai.grok.xai
+lane: snowflake-pull-pdlc
+claimed_utc: 2026-12-20T06:00:00Z
