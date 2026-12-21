@@ -19,7 +19,7 @@
 && and inkling-2-mini:26b-a5b added as measured challengers. Results:
 && docs/maintenance/X64BASE_HOUSE_MODEL_SHORTLIST_2026-12_V1.md
 &&
-&& EXPECTED AFTER RUN: SYSMODEL 9 records.
+&& EXPECTED AFTER RUN: SYSMODEL 9 records; the readback lists all 9.
 &&
 && Run:  ./datarun.ps1 -CommandLines 'DOTSCRIPT <abs path to this file>'
 
@@ -51,7 +51,9 @@ BUILDLMDB CLEAN SMALL YES
 ; ===== READBACK =====
 USE SYSMODEL
 COUNT
-SQLSEL SELECT MODEL_ID,TIER,STATE,LICENSE FROM SYSMODEL WHERE STATE = "planned"
+&& Lists the whole roster. It filtered on STATE = "planned" until 2026-12-21; no row
+&& has been planned since the 2026-12-10 pull, so it printed 0 rows (DQ-0222).
+SQLSEL SELECT MODEL_ID,TIER,STATE,LICENSE FROM SYSMODEL
 
 ; ===== SYSMODEL SEED END =====
 QUIT
