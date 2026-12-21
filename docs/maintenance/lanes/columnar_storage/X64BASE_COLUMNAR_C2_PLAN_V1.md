@@ -420,6 +420,36 @@ Plan: Claude Doc "Index-only answers" (2026-12-19 PT). Owner chose
   own time); curated 39/39; ODBC 255/263 both flavors. DQ-0153 done; C3
   (C3a delta, C3b reads, C3c MERGECOL) complete.
 
+## Demo stopping point (2026-12-20 PT, DQ-0205)
+
+Owner 2026-12-20 PT: "let's finish columnar to a reasonable stopping point,
+for a demo. Then we will decide later how far to take it." No new phase; three
+pieces:
+
+- Demo `dottalkpp/data/scripts/demos/columnar_tour.dts` (+ golden), run by
+  `tools/demos/run_demo.py` (demos ruling option C, 2026-12-09). It builds a
+  100,000-row table in the engine, BUILDCOL (13 blocks), asks a date-range
+  aggregate with SET COLUMNAR OFF then AUTO (11 of 13 blocks skipped), an
+  AMOUNT question (nothing skipped, still read from the column values), the
+  same on a copy SORTed by AMOUNT (12 of 13 skipped: clustering on a sort key),
+  a 50-row UPDATE (1 changed block read from the table), MERGECOL VERIFY
+  (1 block encoded, 12 kept). Times are normalized out of the golden.
+- Fix found while measuring the evaluator vs index vs column copy comparison
+  (X64BASE_EVALUATOR_VS_INDEX_VS_COLUMN_COPY_2026-12-20.md beside this file):
+  a lone `SELECT COUNT(*) ... [WHERE ...]` took the single-table COUNT(*) scan
+  and never the copy's aggregate. It now calls try_xcol_aggregate first (same
+  rules; trace "XCOL: SQLSEL COUNT(*) read from the column copy (...)"), and
+  anything the copy does not decide takes the scan unchanged. Linux 1M,
+  C > 50: 0.36 -> 0.04 s. Spec XCOL_SQLSEL_SKIP S1/S3/S6/S8/S9 expectations
+  moved; S4/S7/S11 and the S9 UPDATE/DELETE sources keep the row-path skip.
+  Linux: all specs same verdicts as development cc17bfa33; differential seeds
+  401-460 (3,600 statements, 723 lone COUNT(*) read from the copy, writes
+  between) 0 differences AUTO vs OFF.
+- TPC-H: the copy answers only plain one-table aggregates of bare fields and
+  WHERE block skipping; TPC-H's queries are joins, GROUP BY and expressions,
+  and lineitem is not clustered on a date, so little change is expected. The
+  Windows check measures SF0.01 and SF1 with and without copies (Check-COLDEMO).
+
 ## Next
 
 - Candidate: a NULL WHERE cell decided by SQL three-valued logic instead

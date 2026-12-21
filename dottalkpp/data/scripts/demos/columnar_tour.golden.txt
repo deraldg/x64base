@@ -1,0 +1,132 @@
+. Talk is OFF
+. SETPATH: DBF = <DATA>/tmp/demos/columnar_tour/dbf
+. SETPATH: INDEXES = <DATA>/tmp/demos/columnar_tour/indexes
+. SETPATH: LMDB = <DATA>/tmp/demos/columnar_tour/lmdb
+. WORKSPACE CLOSE: Closing all work areas...
+REL: cleared all
+WORKSPACE: 0 area(s) closed.
+. ERASE: Table not found: SALES.dbf
+. ERASE: Table not found: SALES_BY_AMT.dbf
+. ; ============================================================
+. ; PART A -- a row table and its column copy
+. ; ============================================================
+. ; 100,000 sales rows: SDATE rises with the row number (300 a day),
+. ; AMOUNT jumps around, so the two fields are stored very differently.
+. Created <DATA>/tmp/demos/columnar_tour/dbf/SALES.dbf [X64]
+Opened <DATA>/tmp/demos/columnar_tour/dbf/SALES.dbf with 0 records.
+. . SQLSEL: UPDATE affected 10000 row(s); committed through table buffer + WAL.
+. SQLSEL: UPDATE affected 10000 row(s); committed through table buffer + WAL.
+. SQLSEL: UPDATE affected 10000 row(s); committed through table buffer + WAL.
+. SQLSEL: UPDATE affected 10000 row(s); committed through table buffer + WAL.
+. SQLSEL: UPDATE affected 10000 row(s); committed through table buffer + WAL.
+. SQLSEL: UPDATE affected 10000 row(s); committed through table buffer + WAL.
+. SQLSEL: UPDATE affected 10000 row(s); committed through table buffer + WAL.
+. SQLSEL: UPDATE affected 10000 row(s); committed through table buffer + WAL.
+. SQLSEL: UPDATE affected 10000 row(s); committed through table buffer + WAL.
+. SQLSEL: UPDATE affected 10000 row(s); committed through table buffer + WAL.
+. Closed.
+. Opened SALES (v64) : Record count 100000
+Valid Index/Indices   : CDX, CNX
+. ; BUILDCOL writes the column copy beside the table: 13 blocks of 8,192 rows.
+. BUILDCOL: 100000 rows, 4 columns, 13 blocks, 3227 KB in <N> s -> <DATA>/tmp/demos/columnar_tour/dbf/SALES.xcol
+. BUILDCOL: block skipping ON, trace ON
+. ;
+. ; ============================================================
+. ; PART B -- the same question, rows vs columns
+. ; ============================================================
+. ; March sales. First with the copy switched off: every row is read.
+. SET COLUMNAR: OFF
+. INDEX: SQLSEL aggregate not read from a tag (a WHERE clause)
+XCOL: SQLSEL SALES no skipping (SET COLUMNAR OFF)
+SQLSEL: aggregation produced 1 group row(s) from 9300 source row(s).
+COUNT(*) | SUM(AMOUNT)
+9300 | 4971070.50
+1 row(s) selected.
+. ; Now with the copy. The zone map shows which blocks can hold March,
+. ; the others are passed over unread, and the answer is the same.
+. SET COLUMNAR: AUTO
+. XCOL: SQLSEL aggregate read from the column copy (11 of 13 blocks skipped, 2 decided row by row)
+SQLSEL: aggregation produced 1 group row(s) from 9300 source row(s).
+COUNT(*) | SUM(AMOUNT)
+9300 | 4971070.50
+1 row(s) selected.
+. ; A question on AMOUNT, which is not in order: no block can be ruled
+. ; out, but the copy still answers from compact column values, not rows.
+. XCOL: SQLSEL aggregate read from the column copy (0 of 13 blocks skipped, 13 decided row by row)
+SQLSEL: aggregation produced 1 group row(s) from 999 source row(s).
+COUNT(*) | SUM(AMOUNT) | MAX(AMOUNT)
+999 | 994005.00 | 999.99
+1 row(s) selected.
+. ;
+. ; ============================================================
+. ; PART C -- order matters: the same table sorted by AMOUNT
+. ; ============================================================
+. ; Column stores keep data clustered on a sort key for this reason.
+. ; SORT writes a copy of the rows in AMOUNT order, then BUILDCOL again.
+. SORT: scanned 100000, selected 100000, wrote 100000 -> <DATA>/tmp/demos/columnar_tour/dbf/SALES_BY_AMT.dbf
+. Opened SALES_BY_AMT (v64) : Record count 100000
+Valid Index/Indices   : CDX, CNX
+. BUILDCOL: 100000 rows, 4 columns, 13 blocks, 3227 KB in <N> s -> <DATA>/tmp/demos/columnar_tour/dbf/SALES_BY_AMT.xcol
+. XCOL: SQLSEL aggregate read from the column copy (12 of 13 blocks skipped, 1 decided row by row)
+SQLSEL: aggregation produced 1 group row(s) from 999 source row(s).
+COUNT(*) | SUM(AMOUNT) | MAX(AMOUNT)
+999 | 994005.00 | 999.99
+1 row(s) selected.
+. Closed.
+. Opened SALES (v64) : Record count 100000
+Valid Index/Indices   : CDX, CNX
+. ;
+. ; ============================================================
+. ; PART D -- a write, and the copy keeps working
+. ; ============================================================
+. ; Change 50 March rows. The copy is now out of date, but the write was
+. ; recorded (<table>.xcold), so reads still use it.
+. XCOL: SQLSEL SALES (UPDATE/DELETE source) skipped 12 of 13 blocks
+SQLSEL: UPDATE affected 50 row(s); committed through table buffer + WAL.
+. Closed.
+. Opened SALES (v64) : Record count 100000
+Valid Index/Indices   : CDX, CNX
+. XCOL        : stale (write generation 1 -> 2), 100000 rows, 4 columns, 3227 KB, built <DATE> <HH:MM:SS>
+XCOL DELTA  : 1 session(s), 50 changed row(s) in 1 block(s), 0 new row(s); generation 1 -> 2, complete
+. ; The same March question: one changed block is read from the table,
+. ; every other block from the copy.
+. XCOL: SQLSEL aggregate read from the column copy (11 of 13 blocks skipped, 1 decided row by row; 1 changed block(s) and 0 new row(s) read from the table)
+SQLSEL: aggregation produced 1 group row(s) from 9300 source row(s).
+COUNT(*) | SUM(AMOUNT)
+9300 | 4971120.50
+1 row(s) selected.
+. SET COLUMNAR: OFF
+. INDEX: SQLSEL aggregate not read from a tag (a WHERE clause)
+XCOL: SQLSEL SALES no skipping (SET COLUMNAR OFF)
+SQLSEL: aggregation produced 1 group row(s) from 9300 source row(s).
+COUNT(*) | SUM(AMOUNT)
+9300 | 4971120.50
+1 row(s) selected.
+. SET COLUMNAR: AUTO
+. ;
+. ; ============================================================
+. ; PART E -- MERGECOL folds the changes in
+. ; ============================================================
+. ; Only the changed block is encoded again, the other 12 are kept.
+. ; VERIFY re-reads every value of the copy against the table.
+. MERGECOL: 100000 rows, 4 columns, 13 blocks (1 encoded from the table, 12 kept), 3227 KB in <N> s -> <DATA>/tmp/demos/columnar_tour/dbf/SALES.xcol
+BUILDCOL VERIFY: PASS, 100000 rows, 400000 values match the table
+. XCOL: SQLSEL aggregate read from the column copy (11 of 13 blocks skipped, 2 decided row by row)
+SQLSEL: aggregation produced 1 group row(s) from 9300 source row(s).
+COUNT(*) | SUM(AMOUNT)
+9300 | 4971120.50
+1 row(s) selected.
+. BUILDCOL: block skipping ON, trace OFF
+. WORKSPACE CLOSE: Closing all work areas...
+REL: cleared all
+WORKSPACE: 1 area(s) closed.
+. ERASE: deleting 2 file(s) for table: SALES
+  Deleted: SALES.dbf
+  Deleted: SALES.xcol
+ERASE complete. Deleted: 2, Failed: 0
+. ERASE: deleting 2 file(s) for table: SALES_BY_AMT
+  Deleted: SALES_BY_AMT.dbf
+  Deleted: SALES_BY_AMT.xcol
+ERASE complete. Deleted: 2, Failed: 0
+. ;
+. ; End of the columnar tour.

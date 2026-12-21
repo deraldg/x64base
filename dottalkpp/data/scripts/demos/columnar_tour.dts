@@ -1,0 +1,120 @@
+; @dottalk.demo v1
+; name: columnar_tour
+; title: A column copy beside a row table: BUILDCOL, block skipping, a write, MERGECOL
+; audience: database students and practitioners comparing row and column stores
+; minutes: 5
+; graded: by golden transcript (tools/demos/run_demo.py)
+; paired_specs: XCOL_BUILD, XCOL_SQLSEL_SKIP, XCOL_SQLSEL_AGG, XCOL_DELTA, XCOL_DELTA_READ, XCOL_MERGE
+; lane: AIF-209
+; normalize: built [0-9]{4}-[0-9]{2}-[0-9]{2} => built <DATE>
+; normalize: ^\.? *warning: path does not exist$ => <DROP>
+; ============================================================
+; WHAT A DEMO IS HERE. A narrated tour. It asserts NOTHING (house rule): the
+; REGRESSION specs in paired_specs are the evidence that the behaviour works;
+; this file only shows what it looks like. tools/demos/run_demo.py replays it
+; and compares the transcript with columnar_tour.golden.txt: CURRENT or
+; DRIFTED, never PASS. Times are normalized out; run it live to see them.
+;
+; WHAT IT SHOWS. x64base keeps rows in the DBF. BUILDCOL writes a column copy
+; (<table>.xcol) beside it: each field stored on its own in blocks of 8,192
+; rows, with each block's min and max (a zone map, as in column stores such
+; as Parquet, ORC and DuckDB). SQLSEL uses the copy for plain aggregates and to
+; pass over blocks a WHERE rules out. Writes after the build are recorded in
+; <table>.xcold; reads still use the copy, reading only the changed blocks
+; from the table, and MERGECOL folds the changes back in.
+;
+; SAFETY. Writes two scratch tables under tmp/demos/columnar_tour and erases
+; them at both ends.
+; ============================================================
+
+SET TALK OFF
+SET PATH DBF tmp/demos/columnar_tour/dbf
+SET PATH INDEXES tmp/demos/columnar_tour/indexes
+SET PATH LMDB tmp/demos/columnar_tour/lmdb
+WORKSPACE CLOSE ALL
+ERASE TABLE SALES CONFIRM
+ERASE TABLE SALES_BY_AMT CONFIRM
+
+ECHO ============================================================
+ECHO PART A -- a row table and its column copy
+ECHO ============================================================
+ECHO 100,000 sales rows: SDATE rises with the row number (300 a day),
+ECHO AMOUNT jumps around, so the two fields are stored very differently.
+CREATE X64 SALES (ID N(9,0), SDATE D, AMOUNT N(10,2), REGION C(4))
+APPEND MANY 100000
+SQLSEL UPDATE SALES SET ID = RECNO(), SDATE = DATE '2026-01-01' + INT((RECNO() - 1) / 300), AMOUNT = MOD(RECNO() * 37, 100000) / 100, REGION = 'R' + STR(MOD(RECNO(), 7), 1) WHERE RECNO() > 0 AND RECNO() <= 10000
+SQLSEL UPDATE SALES SET ID = RECNO(), SDATE = DATE '2026-01-01' + INT((RECNO() - 1) / 300), AMOUNT = MOD(RECNO() * 37, 100000) / 100, REGION = 'R' + STR(MOD(RECNO(), 7), 1) WHERE RECNO() > 10000 AND RECNO() <= 20000
+SQLSEL UPDATE SALES SET ID = RECNO(), SDATE = DATE '2026-01-01' + INT((RECNO() - 1) / 300), AMOUNT = MOD(RECNO() * 37, 100000) / 100, REGION = 'R' + STR(MOD(RECNO(), 7), 1) WHERE RECNO() > 20000 AND RECNO() <= 30000
+SQLSEL UPDATE SALES SET ID = RECNO(), SDATE = DATE '2026-01-01' + INT((RECNO() - 1) / 300), AMOUNT = MOD(RECNO() * 37, 100000) / 100, REGION = 'R' + STR(MOD(RECNO(), 7), 1) WHERE RECNO() > 30000 AND RECNO() <= 40000
+SQLSEL UPDATE SALES SET ID = RECNO(), SDATE = DATE '2026-01-01' + INT((RECNO() - 1) / 300), AMOUNT = MOD(RECNO() * 37, 100000) / 100, REGION = 'R' + STR(MOD(RECNO(), 7), 1) WHERE RECNO() > 40000 AND RECNO() <= 50000
+SQLSEL UPDATE SALES SET ID = RECNO(), SDATE = DATE '2026-01-01' + INT((RECNO() - 1) / 300), AMOUNT = MOD(RECNO() * 37, 100000) / 100, REGION = 'R' + STR(MOD(RECNO(), 7), 1) WHERE RECNO() > 50000 AND RECNO() <= 60000
+SQLSEL UPDATE SALES SET ID = RECNO(), SDATE = DATE '2026-01-01' + INT((RECNO() - 1) / 300), AMOUNT = MOD(RECNO() * 37, 100000) / 100, REGION = 'R' + STR(MOD(RECNO(), 7), 1) WHERE RECNO() > 60000 AND RECNO() <= 70000
+SQLSEL UPDATE SALES SET ID = RECNO(), SDATE = DATE '2026-01-01' + INT((RECNO() - 1) / 300), AMOUNT = MOD(RECNO() * 37, 100000) / 100, REGION = 'R' + STR(MOD(RECNO(), 7), 1) WHERE RECNO() > 70000 AND RECNO() <= 80000
+SQLSEL UPDATE SALES SET ID = RECNO(), SDATE = DATE '2026-01-01' + INT((RECNO() - 1) / 300), AMOUNT = MOD(RECNO() * 37, 100000) / 100, REGION = 'R' + STR(MOD(RECNO(), 7), 1) WHERE RECNO() > 80000 AND RECNO() <= 90000
+SQLSEL UPDATE SALES SET ID = RECNO(), SDATE = DATE '2026-01-01' + INT((RECNO() - 1) / 300), AMOUNT = MOD(RECNO() * 37, 100000) / 100, REGION = 'R' + STR(MOD(RECNO(), 7), 1) WHERE RECNO() > 90000 AND RECNO() <= 100000
+USE
+USE SALES
+ECHO BUILDCOL writes the column copy beside the table: 13 blocks of 8,192 rows.
+BUILDCOL
+BUILDCOL TRACE ON
+
+ECHO
+ECHO ============================================================
+ECHO PART B -- the same question, rows vs columns
+ECHO ============================================================
+ECHO March sales. First with the copy switched off: every row is read.
+SET COLUMNAR OFF
+SQLSEL SELECT COUNT(*), SUM(AMOUNT) FROM SALES WHERE SDATE >= DATE '2026-03-01' AND SDATE < DATE '2026-04-01'
+ECHO Now with the copy. The zone map shows which blocks can hold March,
+ECHO the others are passed over unread, and the answer is the same.
+SET COLUMNAR AUTO
+SQLSEL SELECT COUNT(*), SUM(AMOUNT) FROM SALES WHERE SDATE >= DATE '2026-03-01' AND SDATE < DATE '2026-04-01'
+ECHO A question on AMOUNT, which is not in order: no block can be ruled
+ECHO out, but the copy still answers from compact column values, not rows.
+SQLSEL SELECT COUNT(*), SUM(AMOUNT), MAX(AMOUNT) FROM SALES WHERE AMOUNT > 990
+
+ECHO
+ECHO ============================================================
+ECHO PART C -- order matters: the same table sorted by AMOUNT
+ECHO ============================================================
+ECHO Column stores keep data clustered on a sort key for this reason.
+ECHO SORT writes a copy of the rows in AMOUNT order, then BUILDCOL again.
+SORT TO SALES_BY_AMT ON AMOUNT
+USE SALES_BY_AMT
+BUILDCOL
+SQLSEL SELECT COUNT(*), SUM(AMOUNT), MAX(AMOUNT) FROM SALES_BY_AMT WHERE AMOUNT > 990
+USE
+USE SALES
+
+ECHO
+ECHO ============================================================
+ECHO PART D -- a write, and the copy keeps working
+ECHO ============================================================
+ECHO Change 50 March rows. The copy is now out of date, but the write was
+ECHO recorded (<table>.xcold), so reads still use it.
+SQLSEL UPDATE SALES SET AMOUNT = AMOUNT + 1 WHERE ID > 20000 AND ID <= 20050
+USE
+USE SALES
+BUILDCOL STATUS
+ECHO The same March question: one changed block is read from the table,
+ECHO every other block from the copy.
+SQLSEL SELECT COUNT(*), SUM(AMOUNT) FROM SALES WHERE SDATE >= DATE '2026-03-01' AND SDATE < DATE '2026-04-01'
+SET COLUMNAR OFF
+SQLSEL SELECT COUNT(*), SUM(AMOUNT) FROM SALES WHERE SDATE >= DATE '2026-03-01' AND SDATE < DATE '2026-04-01'
+SET COLUMNAR AUTO
+
+ECHO
+ECHO ============================================================
+ECHO PART E -- MERGECOL folds the changes in
+ECHO ============================================================
+ECHO Only the changed block is encoded again, the other 12 are kept.
+ECHO VERIFY re-reads every value of the copy against the table.
+MERGECOL VERIFY
+SQLSEL SELECT COUNT(*), SUM(AMOUNT) FROM SALES WHERE SDATE >= DATE '2026-03-01' AND SDATE < DATE '2026-04-01'
+BUILDCOL TRACE OFF
+
+WORKSPACE CLOSE ALL
+ERASE TABLE SALES CONFIRM
+ERASE TABLE SALES_BY_AMT CONFIRM
+ECHO
+ECHO End of the columnar tour.
