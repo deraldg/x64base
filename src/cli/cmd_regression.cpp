@@ -344,7 +344,8 @@ enum class RegressionValidator {
     XcolMergeV1,         // 2026-12-19 MERGECOL folds the delta into the copy (columnar C3c)
     ForNullV1,           // 2026-12-19 a FOR that comes out NULL is not taken (ruling R5)
     ScanBoundEvalV1,     // 2026-12-18 bound FOR leaves (columnar lane C0b), same rowset
-    AggsSelectorV1       // 2026-12-20 SUM/AVG/MIN/MAX/AGGS ALL take the shared selector (DQ-0207)
+    AggsSelectorV1,      // 2026-12-20 SUM/AVG/MIN/MAX/AGGS ALL take the shared selector (DQ-0207)
+    ForRowTestV1         // 2026-12-21 LIST/SCAN/SORT test FOR with the shared row test (DQ-0208)
 };
 
 struct RegressionSpec {
@@ -468,7 +469,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 211> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 212> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -2399,6 +2400,15 @@ constexpr std::array<RegressionSpec, 211> kRegressionSpecs{{
         false,
         RegressionValidator::AggsSelectorV1,
         true    // aggregate values print through cli::cmdout
+    },
+    {
+        "FOR_ROW_TEST",
+        "for_row_test_regression.dts",
+        "LIST, SCAN AND SORT TEST FOR WITH THE SHARED ROW TEST (2026-12-21 PT; owner 'clarity first', one selection path, and card 'Keep answers, ticket it': SORT keeps its own SET FILTER / SET DELETED rules; DQ-0208). Each of the three carried its own FOR evaluator: LIST a parsed program through filter::visible, SCAN eval_bool on the TEXT for every row, SORT compile_where_program plus a hand-written NULL rule. They now use cli::scan::RowMatcher, the compiled predicate COUNT uses (compiled once, the R5 NULL rule, the unknown-name refusal, rows that cannot be evaluated counted), and keep their own walks: LIST its scopes and index order, SCAN FoxPro's live test as each row is reached (no snapshot, so a body that edits later rows still steers them), SORT its WHILE. A 2,487-command differential (34 predicates x LIST ALL/NEXT/REST/TOP/BOTTOM/FIELDS/DELETED, SCAN, SORT FOR/ALL/WHILE, under plain, SET DELETED OFF, SET FILTER and an index order) was identical except: SCAN reports rows it could not evaluate and refuses an unknown field; a refused SORT leaves the cursor where it was; LIST NEXT under an order reports the row it stopped on (a discarded logical-row walk that moved the cursor is gone). 1M rows, cloud Linux: LIST ALL FOR 5.3 -> 2.5 s. ForRowTestV1 grades R1-R3 (LIST, SCAN and SORT select the 6 rows COUNT counts; NULL row 7 and deleted row 5 left out), R4 (SCAN names the rows it could not evaluate; the pre-change build prints only '0 match(es)') and R5 (SCAN refuses an unknown field; pre-change '0 match(es)'). Disposable SANDBOX RTF and RTFOUT erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::ForRowTestV1,
+        true    // COUNT, SCAN and SORT print through cli::cmdout
     }
 }};
 
@@ -10445,6 +10455,91 @@ bool require_lines_in_transcript_block(const std::string& transcript,
     return true;
 }
 
+// FOR_ROW_TEST (2026-12-21 PT, DQ-0208): LIST, SCAN and SORT select the rows
+// COUNT counts, and SCAN says what it could not evaluate.
+static std::string frt_strip_prompt(const std::string& line)
+{
+    std::size_t i = 0;
+    while (i < line.size() && (line[i] == '.' || line[i] == ' ')) ++i;
+    std::string t = line.substr(i);
+    while (!t.empty() && (t.back() == ' ' || t.back() == '\r')) t.pop_back();
+    return t;
+}
+
+bool validate_for_row_test(const std::string& transcript)
+{
+    const char* L = "FOR_ROW_TEST";
+    auto block = [&](const char* id, std::vector<std::string>& out) -> bool {
+        std::vector<std::string> raw;
+        std::string error;
+        if (!transcript_block(transcript, std::string(id) + "-BEGIN", std::string(id) + "-END", raw, error)) {
+            std::cout << L << ": FAIL -- " << error << "\n";
+            return false;
+        }
+        out.clear();
+        for (const auto& l : raw) out.push_back(frt_strip_prompt(l));
+        return true;
+    };
+    auto has = [](const std::vector<std::string>& v, const std::string& want) {
+        return std::find(v.begin(), v.end(), want) != v.end();
+    };
+    auto fail = [&](const char* id, const std::string& want, const std::vector<std::string>& got) {
+        std::cout << L << ": FAIL -- " << id << " expected a line '" << want << "'\n";
+        for (const auto& l : got) std::cout << "  got: " << l << "\n";
+        return false;
+    };
+    const std::array<const char*, 6> rows{{"7", "9", "17", "19", "27", "29"}};
+    std::vector<std::string> b;
+
+    if (!block("RTF-R1", b)) return false;
+    if (!has(b, "6")) return fail("RTF-R1", "6", b);
+    if (!has(b, "6 record(s) listed.")) return fail("RTF-R1", "6 record(s) listed.", b);
+    for (const char* r : rows) {
+        bool found = false;
+        for (const auto& l : b) if (l.rfind(std::string(r) + " ", 0) == 0) found = true;
+        if (!found) return fail("RTF-R1", std::string(r) + " <N>", b);
+    }
+
+    if (!block("RTF-R2", b)) return false;
+    for (const char* r : rows) {
+        bool found = false;
+        for (const auto& l : b) if (l == r) found = true;
+        if (!found) return fail("RTF-R2", r, b);
+    }
+    {
+        bool found = false;
+        for (const auto& l : b) if (l.find("ENDSCAN: 6 match(es), 6 iteration(s) over 1 line(s).") != std::string::npos) found = true;
+        if (!found) return fail("RTF-R2", "ENDSCAN: 6 match(es), 6 iteration(s) over 1 line(s).", b);
+    }
+
+    if (!block("RTF-R3", b)) return false;
+    {
+        bool found = false;
+        for (const auto& l : b) if (l.rfind("SORT: scanned 30, selected 6, wrote 6", 0) == 0) found = true;
+        if (!found) return fail("RTF-R3", "SORT: scanned 30, selected 6, wrote 6 -> ...", b);
+        if (!has(b, "6")) return fail("RTF-R3", "6", b);
+    }
+
+    if (!block("RTF-R4", b)) return false;
+    {
+        const std::string want = "SCAN FOR error: LEFT() received the wrong number of arguments (29 row(s) could not be evaluated and were not scanned).";
+        if (!has(b, want)) return fail("RTF-R4", want, b);
+    }
+
+    if (!block("RTF-R5", b)) return false;
+    {
+        const std::string want = "SCAN FOR error: unknown field 'NOSUCHFIELD' - refusing.";
+        bool found = false;
+        for (const auto& l : b) if (l.find(want) != std::string::npos) found = true;
+        if (!found) return fail("RTF-R5", want, b);
+    }
+
+    std::cout << "FOR_ROW_TEST: PASS -- LIST, SCAN and SORT select the rows COUNT counts\n"
+                 "  (NULL and deleted rows left out); SCAN names the rows it could not\n"
+                 "  evaluate and refuses an unknown field.\n";
+    return true;
+}
+
 // AGGS_SELECTOR (2026-12-20 PT, DQ-0207): the aggregates take the shared
 // selector and print the numbers the old loop printed.
 bool validate_aggs_selector(const std::string& transcript)
@@ -13995,6 +14090,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_cmdhelp_roots(transcript);
         case RegressionValidator::AggsSelectorV1:
             return validate_aggs_selector(transcript);
+        case RegressionValidator::ForRowTestV1:
+            return validate_for_row_test(transcript);
         case RegressionValidator::DotscriptOutV1:
             return validate_dotscript_out(transcript);
         case RegressionValidator::TuptalkV1:

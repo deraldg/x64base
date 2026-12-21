@@ -87,6 +87,7 @@
 //   COUNT
 //   LOCATE
 //
+#include "cli/scan_selector.hpp"   // DQ-0208: the shared row test
 #include "workarea_util.hpp"
 #include "xbase.hpp"
 #include "textio.hpp"
@@ -116,6 +117,7 @@
 
 #include <iostream>
 #include <iomanip>
+#include <stdexcept>
 #include <string>
 #include <cctype>
 #include <algorithm>
@@ -393,6 +395,7 @@ struct NextScope {
 
     NextScope(const Options& o, const cli::smartlist::QuerySpec& q) : opt(o), vis(q) {
         vis.expr_prog.reset();
+        vis.row_test = nullptr;
     }
     // Call on a positioned, read record. false: the scope is used up, stop.
     // A record the scope does not visit returns true without counting; the
@@ -430,55 +433,6 @@ static cli::smartlist::QuerySpec make_query_spec(
     }
 
     return spec;
-}
-
-static std::int64_t compute_physical_logical_row(xbase::DbArea& a,
-                                                 int32_t physical_recno,
-                                                 const cli::smartlist::QuerySpec& qspec)
-{
-    if (physical_recno < 1 || physical_recno > a.recCount()) return 0;
-
-    xbase::cursor_hook::Guard suppress_cursor;
-    std::int64_t logical_row = 0;
-
-    for (int32_t rn = 1; rn <= physical_recno; ++rn) {
-        if (!a.gotoRec(rn) || !a.readCurrent()) continue;
-        if (!cli::smartlist::pass_all_filters(a, qspec)) continue;
-        ++logical_row;
-    }
-    return logical_row;
-}
-
-static std::int64_t compute_ordered_logical_row(xbase::DbArea& a,
-                                                const std::vector<uint64_t>& recnos_asc,
-                                                const cli::OrderIterSpec& spec,
-                                                int32_t physical_recno,
-                                                const cli::smartlist::QuerySpec& qspec)
-{
-    if (physical_recno < 1 || physical_recno > a.recCount()) return 0;
-
-    xbase::cursor_hook::Guard suppress_cursor;
-    std::int64_t logical_row = 0;
-
-    if (spec.ascending) {
-        for (uint64_t rn64 : recnos_asc) {
-            const int32_t rn = static_cast<int32_t>(rn64);
-            if (!a.gotoRec(rn) || !a.readCurrent()) continue;
-            if (!cli::smartlist::pass_all_filters(a, qspec)) continue;
-            ++logical_row;
-            if (rn == physical_recno) return logical_row;
-        }
-    } else {
-        for (auto it = recnos_asc.rbegin(); it != recnos_asc.rend(); ++it) {
-            const int32_t rn = static_cast<int32_t>(*it);
-            if (!a.gotoRec(rn) || !a.readCurrent()) continue;
-            if (!cli::smartlist::pass_all_filters(a, qspec)) continue;
-            ++logical_row;
-            if (rn == physical_recno) return logical_row;
-        }
-    }
-
-    return 0;
 }
 
 static const char* backend_name(const cli::OrderIterSpec& spec) {
@@ -530,24 +484,11 @@ static void print_summary(xbase::DbArea& a,
                           const cli::OrderIterSpec& spec,
                           const cli::smartlist::QuerySpec& qspec)
 {
-    const int32_t physical =
-        (a.recno() >= 1 && a.recno() <= a.recCount()) ? a.recno() : 0;
-
-    std::int64_t logical = 0;
-
-    if (spec.backend == cli::OrderBackend::Natural) {
-        logical = compute_physical_logical_row(a, physical, qspec);
-    } else {
-        std::vector<uint64_t> recnos_asc;
-        cli::OrderIterSpec tmp_spec{};
-        std::string err;
-
-        if (cli::order_collect_recnos_asc(a, recnos_asc, &tmp_spec, &err) && !recnos_asc.empty()) {
-            logical = compute_ordered_logical_row(a, recnos_asc, tmp_spec, physical, qspec);
-        }
-    }
-
-    (void)logical; // cursor_status will compute/report using area state
+    // DQ-0208 (2026-12-21 PT): the logical row this used to compute here was
+    // thrown away ((void)logical) -- a second walk over the table, with the FOR
+    // tested again on every row, for nothing. cursor_status reports the
+    // position from the area's own state.
+    (void)qspec;
 
     if (spec.backend == cli::OrderBackend::Natural) {
         if (opt.next_n >= 0) {
@@ -731,7 +672,31 @@ void cmd_LIST(xbase::DbArea& a, std::istringstream& iss) {
         }
     }
 
+    // DQ-0208 (2026-12-21 PT, one selection path): the FOR is tested by the
+    // shared row test (the predicate COUNT uses), not by the parsed program
+    // above, which now only decides whether LIST refuses before any row.
+    std::unique_ptr<cli::scan::RowMatcher> matcher;
+    if (_prog) {
+        try {
+            matcher = std::make_unique<cli::scan::RowMatcher>(a, normalize_unquoted_rhs_literals(a, opt.forExpr));
+        } catch (const std::exception& e) {
+            std::cout << "; LIST FOR error: " << e.what() << " - refusing.\n";
+            return;
+        }
+        _prog.reset();
+    }
     cli::smartlist::QuerySpec qspec = make_query_spec(opt, _prog);
+    if (matcher && matcher->active()) {
+        // A row whose FOR cannot be evaluated stops LIST with that message,
+        // as the old per-row evaluator did (it threw; the shell prints
+        // "Command error: <message>"). Same answer, now from the shared test.
+        qspec.row_test = [&matcher](xbase::DbArea& area) {
+            const std::uint64_t before = matcher->eval_error_rows();
+            const bool r = matcher->test(area);
+            if (matcher->eval_error_rows() != before) throw std::runtime_error(matcher->eval_error());
+            return r;
+        };
+    }
 
     const int32_t total = a.recCount();
     if (total <= 0) {

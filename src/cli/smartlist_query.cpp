@@ -49,6 +49,7 @@ bool pass_all_filters(xbase::DbArea& a, const QuerySpec& spec) {
                             ? filter::DeletedPolicy::SessionDefault
                             : filter::DeletedPolicy::CallerHandles;
     if (!filter::visible(&a, spec.expr_prog, policy)) return false;
+    if (spec.row_test && !spec.row_test(a)) return false;
 
     if (spec.haveFieldFilter &&
         !predicates::eval(a, spec.fld, spec.op, spec.val)) {

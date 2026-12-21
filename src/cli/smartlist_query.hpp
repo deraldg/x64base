@@ -37,6 +37,11 @@ struct QuerySpec {
     std::string fld, op, val;
 
     std::shared_ptr<dottalk::expr::Expr> expr_prog;
+
+    // DQ-0208 (2026-12-21 PT, one selection path): when set, the FOR test is
+    // this hook (LIST passes the shared cli::scan::RowMatcher) and expr_prog
+    // is left empty. It runs after the deleted and SET FILTER gates.
+    std::function<bool(xbase::DbArea&)> row_test;
 };
 
 struct QueryStats {

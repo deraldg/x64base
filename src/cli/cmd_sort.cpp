@@ -113,6 +113,7 @@
 #include "xbase/null_carry.hpp"
 #include "xbase/rewrite_specs.hpp"
 #include "cli/expr/value_eval.hpp"
+#include "cli/scan_selector.hpp"   // DQ-0208: the shared row test
 #include "cli/expr/glue_xbase.hpp"
 #include "cli/expr/ast.hpp"
 
@@ -809,57 +810,35 @@ void cmd_SORT(xbase::DbArea& A, std::istringstream& in) {
         return;
     }
 
-    // Compile FOR / WHILE (compile once; evaluated per record)
-    std::unique_ptr<dottalk::expr::Expr> prog_for;
-    std::unique_ptr<dottalk::expr::Expr> prog_while;
-
+    // FOR / WHILE: the shared row test (DQ-0208, 2026-12-21 PT, one selection
+    // path). Compiled once, evaluated per record with the predicate COUNT uses
+    // (the R5 NULL rule included). SORT keeps its own visibility rules (owner
+    // card 2026-12-21: pure move): it ignores SET FILTER, and without ALL or
+    // DELETED it leaves deleted rows out whatever SET DELETED says.
     bool have_for = !trim(clauses.for_expr).empty();
     bool have_while = !trim(clauses.while_expr).empty();
 
-    if (have_for) {
-        std::string err;
-        if (!dottalk::expr::compile_where_program(clauses.for_expr, prog_for, &err)) {
-            // Fallback: allow predicate-chain at runtime; if that also fails we'll abort during scan.
-            // (We do not abort here because compile_where doesn't always accept chain syntax.)
-            prog_for.reset();
-        }
-    }
-    if (have_while) {
-        std::string err;
-        if (!dottalk::expr::compile_where_program(clauses.while_expr, prog_while, &err)) {
-            prog_while.reset();
-        }
+    std::unique_ptr<cli::scan::RowMatcher> match_for;
+    std::unique_ptr<cli::scan::RowMatcher> match_while;
+    try {
+        if (have_for) match_for = std::make_unique<cli::scan::RowMatcher>(A, clauses.for_expr);
+        if (have_while) match_while = std::make_unique<cli::scan::RowMatcher>(A, clauses.while_expr);
+    } catch (const std::exception&) {
+        // A name the table does not have: no row could be evaluated, which
+        // SORT has always reported as an evaluation failure.
+        ::cli::cmdout::print_prefixed_message("SORT",
+            have_for && !match_for ? dottalk::helpdata::MessageId::SortForEvalFailedText
+                                   : dottalk::helpdata::MessageId::SortWhileEvalFailedText);
+        return;
     }
 
-    auto eval_filter = [&](const std::string& srcText,
-                           const std::unique_ptr<dottalk::expr::Expr>& prog,
-                           bool& ok) -> bool {
+    auto eval_filter = [&](const std::unique_ptr<cli::scan::RowMatcher>& m, bool& ok) -> bool {
         ok = true;
-        const std::string src = trim(srcText);
-        if (src.empty()) return true;
-
-        // If we have a compiled program, use it
-        if (prog) {
-            // R5 (2026-12-19 PT): a FOR / WHILE that comes out NULL is not taken.
-            auto rv = dottalk::expr::glue::make_record_view(A, /*sql_null=*/true);
-            if (dynamic_cast<const dottalk::expr::BoolBin*>(prog.get()) ||
-                dynamic_cast<const dottalk::expr::Not*>(prog.get())) {
-                try { return dottalk::expr::eval_condition(prog.get(), rv); }
-                catch (...) { ok = false; return false; }
-            }
-            const auto ev = dottalk::expr::eval_compiled_program(prog.get(), rv);
-            if (ev.kind == dottalk::expr::EvalValue::K_Bool) return ev.tf;
-            if (ev.kind == dottalk::expr::EvalValue::K_Number) return (ev.number != 0.0);
-            if (ev.is_null) return false;
-            ok = false;
-            return false;
-        }
-
-        // Otherwise use full pipeline boolean helper (includes predicate_chain fast path)
-        bool b = false;
-        std::string err;
-        if (!dottalk::expr::eval_bool(A, src, b, &err)) { ok = false; return false; }
-        return b;
+        if (!m) return true;
+        const std::uint64_t before = m->eval_error_rows();
+        const bool r = m->test(A);
+        if (m->eval_error_rows() != before) { ok = false; return false; }
+        return r;
     };
 
     // Output schema: full or projection
@@ -904,14 +883,14 @@ void cmd_SORT(xbase::DbArea& A, std::istringstream& in) {
 
         // WHILE: stop scanning at first false
         if (have_while) {
-            const bool wb = eval_filter(clauses.while_expr, prog_while, ok);
+            const bool wb = eval_filter(match_while, ok);
             if (!ok) { ::cli::cmdout::print_prefixed_message("SORT", dottalk::helpdata::MessageId::SortWhileEvalFailedText); return; }
             if (!wb) break;
         }
 
         // FOR: include only when true
         if (have_for) {
-            const bool fb = eval_filter(clauses.for_expr, prog_for, ok);
+            const bool fb = eval_filter(match_for, ok);
             if (!ok) { ::cli::cmdout::print_prefixed_message("SORT", dottalk::helpdata::MessageId::SortForEvalFailedText); return; }
             if (!fb) continue;
         }
