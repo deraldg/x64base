@@ -102,6 +102,19 @@ class Tests(unittest.TestCase):
         self.assertEqual(rmc.verdict_of("no summary at all", 0)[0], "REVIEW")
         self.assertEqual(rmc.verdict_of("==== s summary ====\nScript stopped  PR 9 is not merged yet\n", 1)[0], "REVIEW")
 
+    def test_zero_fail_count_is_not_a_fail(self):
+        # PR 606 (Check-S1PROBE) was graded FAIL on 2026-12-20 by these two lines
+        s1 = ("==== Index-assisted selection S1 check summary ====\n"
+              "Build (Release)            PASS\n"
+              "ODBC regression nolmdb     PASS exit=0 gate PASS -- PASS 258, EXPECTED-RED 3, "
+              "KNOWN-GAP 0, GAP-CLOSED 0, FAIL 0, SKIP 0\n"
+              "ODBC regression lmdb       PASS exit=0 gate PASS -- PASS 266, FAIL=0, SKIP 0\n"
+              "Curated suite              PASS (39/39) 0 FAIL\n")
+        v, block = rmc.verdict_of(s1, 0)
+        self.assertEqual((v, rmc.counts(block)), ("OK", (4, 0)))
+        for real in ("X   FAIL", "X   FAIL 2", "X   FAIL: 1 of 3", "X   PASS 3, FAIL 1", "X FAILED (exit 1)"):
+            self.assertEqual(rmc.verdict_of("==== s summary ====\nA PASS\n" + real + "\n", 0)[0], "FAIL", real)
+
     def test_baseline_then_new_merge_runs_once(self):
         self.repo.merge_pr({"tools/checks/pr/Check-OLD-Windows.ps1": "==== o summary ====\nx PASS\n"})
         r = self.repo.r
