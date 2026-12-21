@@ -29,8 +29,13 @@ finally {
   first come, first served). Why: on 2026-12-21 the runner's Check-DATERANGE and a hand-run
   Check-FIELDCALL ran the curated suite in the same folder at the same minute, and both lost
   SQLSEL_PARALLEL to each other's fixture (38/39).
-- The build folder lease (`build:ccode`) is DQ-0225; when it lands, `Invoke-CheckBuild` is
-  where it goes.
+- `Invoke-CheckBuild` also takes the conch `build:ccode` (the build folder `D:\code\ccode\build`)
+  around cmake, when the daemon knows the key (DQ-0226, owner rulings 2026-12-21): checks
+  queue for the folder first come, first served, and CONCH STATUS shows who is building.
+  15-min lease renewed every 5 min; a check waits up to 60 min, then stops naming the holder.
+  Builds by hand (IDE, cmake) take no lease, so the process wait still runs after the grant.
+  The verdict row `Build folder` says FREE, WAITED or "process wait only" (and why).
+  One conch per script: build first, release, then `Enter-CheckData`.
 
 Scripts already merged keep their inline wait on purpose: the runner re-runs every check
 script a merge CHANGES, so moving them would re-run ten finished checks.

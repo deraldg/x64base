@@ -1087,6 +1087,7 @@ conch can come later):
 | `git:x64base-site` | `D:\dev\x64base-site` |
 | `git:dottalkpp-lean` | `D:\dev\dottalkpp-lean` |
 | `data:ccode` | not a repository: `D:\code\ccode\dottalkpp\data`, held by check scripts around their spec and suite runs (`tools/checks/pr/CheckWait.ps1`, 2026-12-21) |
+| `build:ccode` | not a repository: `D:\code\ccode\build`, held by check scripts around cmake (`Invoke-CheckBuild` in `tools/checks/pr/CheckWait.ps1`, DQ-0226, 2026-12-21). 15-min lease renewed every 5 min; a check waits up to 60 min in the queue, then stops naming the holder. Builds by hand take no lease (the process wait still sees them). Never held together with `data:ccode` |
 
 It guards **landings**: worktree creation, commit, stash, merge and push. It
 does not guard editing files. Git's own `.git/index.lock` still stops two git

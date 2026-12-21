@@ -50,6 +50,12 @@ inline const SeedKey kSeedKeys[] = {
     // specs and suites in (tools/checks/pr/CheckWait.ps1, 2026-12-21 PT). Two
     // checks running specs there at once trample each other's fixtures.
     { "data:ccode",          "D:/code/ccode/dottalkpp/data", "development data tree (check scripts' spec and suite runs)" },
+    // Not a repository: the development build folder. Check scripts hold it
+    // around cmake (Invoke-CheckBuild in tools/checks/pr/CheckWait.ps1, DQ-0226,
+    // owner rulings 2026-12-21 PT), so two checks queue for it instead of one
+    // failing LNK1104 on a file the other is still writing. Never held together
+    // with data:ccode: a check builds, releases, then takes the data tree.
+    { "build:ccode",         "D:/code/ccode/build",    "development build folder (check scripts' cmake builds)" },
 };
 
 std::string upper(std::string s) {

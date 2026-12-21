@@ -33,7 +33,7 @@ AI members get role.ai_partner, which already includes conch.take. Never suggest
 addressed to you or your lane. Read again before you stop.
 
 ## 3. The conch (one landing at a time per repository)
-Keys: `git:ccode`, `git:x64base-staging`, `git:x64base-site`, `git:dottalkpp-lean`; `data:ccode` (the data tree; check scripts take it through `tools/checks/pr/CheckWait.ps1`).
+Keys: `git:ccode`, `git:x64base-staging`, `git:x64base-site`, `git:dottalkpp-lean`; `data:ccode` (the data tree) and `build:ccode` (the build folder; check scripts take both through `tools/checks/pr/CheckWait.ps1`, one at a time).
 It guards commit, stash, merge, push and worktree add -- not editing.
 New-LanePR.ps1, Sync-Development.ps1 and Sync-SetAside.ps1 take and release it.
 Set `$env:X64BASE_CONCH_MEMBER = 'member.ai.claude.<id>'` first, or they hold it
