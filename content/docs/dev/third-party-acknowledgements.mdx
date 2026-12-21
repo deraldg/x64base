@@ -93,6 +93,15 @@ listed with their counts on the [schemas page](/schemas#test-and-benchmark-schem
 | pseudo-SAP (S/4-style ERP) | A synthetic S/4-style ERP schema used as a benchmark and oracle | Written for this project; every row is synthetic. Not affiliated with or endorsed by SAP SE. SAP and S/4HANA are trademarks of SAP SE. | `dottalkpp/data/systems/s4style_erp` |
 | My Community College (MCC) | The teaching college: the frozen test fixture and the LabTalk house copy | Invented by ChatGPT (OpenAI) for this project, about July 2025. All people in it are fictional. | `dottalkpp/data/dbf/MyCommunityCollege.zip`, `labtalk/house_schema` |
 
+## Techniques We Borrow
+
+Ideas and techniques from other systems that x64base builds on. No code or text from these
+systems is used; each is credited because the idea is theirs.
+
+| Technique | Where it lives in x64base | Credit | How it is used |
+| --- | --- | --- | --- |
+| Rushmore query optimization | **Rangefinder**, x64base's index-assisted selection: FOR and WHERE conditions are matched to index tags, the row sets are combined, only the surviving rows are read, and `SET OPTIMIZE REPORT` says which path was taken. | Created by the **Fox Software development team led by Dr. David Fulton** for FoxPro 2.0 (Perrysburg, Ohio, announced May 20, 1991). Dave Fulton and Eric Christensen designed Rushmore, and Christensen implemented it. Microsoft acquired Fox Software in 1992 and carried Rushmore into Visual FoxPro; Rushmore is a Microsoft product name. Sources: [FoxPro 2.0 press release](https://landley.net/history/mirror/collate/foxpro/pres_rel_foxpro20.htm), [the original Fox team](https://landley.net/history/mirror/collate/foxpro/original_team.htm). | The idea only, under our own name. The Rushmore name is usually said to come from the Mount Rushmore climax of Alfred Hitchcock's *North by Northwest* (1959), as the story is told; Rangefinder keeps the habit of a borrowed, credited name. |
+
 ## Contributor Credits
 
 Beyond upstream open-source projects, x64base credits individual contributors.
