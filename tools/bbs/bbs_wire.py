@@ -39,6 +39,15 @@ overrides the base). This module never accepts a token for a member other than
 the file's own name, and refuses the owner's member outright: an AI posts as
 itself (CLAUDE.md "Post as yourself").
 
+REMOTE (relay route 5, over Tailscale). A cloud session on the owner's tailnet
+reaches the daemon through `tailscale serve --tcp=8765` on Grimwood:
+X64BASE_BBS_HOST / X64BASE_BBS_PORT change the default address, and
+X64BASE_BBS_SOCKS5=127.0.0.1:1055 sends the connection through a userspace
+tailscaled's SOCKS5 server (tools/bbs/tailnet_up.sh), which also resolves
+MagicDNS names such as "grimwood". Where no token file can exist, the token may
+come from X64BASE_BBS_TOKEN, used ONLY for the member named in
+X64BASE_BBS_MEMBER (and never for the owner).
+
 Stdlib only.
 """
 from __future__ import annotations
@@ -51,7 +60,8 @@ from pathlib import Path
 BOARD = "board.worklog"
 BODY_MAX = 240     # include/bbs/bbs_schema.hpp w::BODY; the store refuses longer
 SUBJ_MAX = 160     # include/bbs/bbs_schema.hpp w::SUBJ
-HOST, PORT = "127.0.0.1", 8765
+HOST = os.environ.get("X64BASE_BBS_HOST") or "127.0.0.1"
+PORT = int(os.environ.get("X64BASE_BBS_PORT") or 8765)
 OWNER_MEMBERS = {"member.derald"}
 MEMBER_RE = re.compile(r"member\.[A-Za-z0-9][A-Za-z0-9._-]{0,95}")
 
@@ -82,6 +92,9 @@ def token_path(member: str) -> Path:
 def load_token(member: str) -> str:
     """The member's own token, from its own file. Raises FileNotFoundError naming the fix."""
     check_member(member)
+    env_tok = os.environ.get("X64BASE_BBS_TOKEN", "").strip()
+    if env_tok and os.environ.get("X64BASE_BBS_MEMBER", "").strip() == member:
+        return env_tok
     path = token_path(member)
     if not path.is_file():
         raise FileNotFoundError(f"no token for {member}: expected {path}. The owner mints it with "
@@ -100,6 +113,46 @@ def clean_line(text: str, limit: int) -> str:
     return t
 
 
+def socks5_connect(proxy: str, host: str, port: int, timeout: float) -> socket.socket:
+    """CONNECT host:port through a no-auth SOCKS5 server (RFC 1928); the proxy resolves the name."""
+    ph, _, pp = proxy.rpartition(":")
+    s = socket.create_connection((ph or "127.0.0.1", int(pp)), timeout=timeout)
+    try:
+        s.sendall(b"\x05\x01\x00")
+        if s.recv(2) != b"\x05\x00":
+            raise ConnectionError(f"SOCKS5 proxy {proxy} refused the no-auth greeting")
+        name = host.encode("idna")
+        s.sendall(b"\x05\x01\x00\x03" + bytes([len(name)]) + name + port.to_bytes(2, "big"))
+        head = b""
+        while len(head) < 4:
+            chunk = s.recv(4 - len(head))
+            if not chunk:
+                raise ConnectionError("SOCKS5 proxy closed the connection")
+            head += chunk
+        if head[1] != 0:
+            raise ConnectionError(f"SOCKS5 proxy could not reach {host}:{port} (reply code {head[1]})")
+        tail = {1: 4, 4: 16}.get(head[3])
+        if tail is None:
+            tail = s.recv(1)[0]
+        need = tail + 2
+        while need:
+            chunk = s.recv(need)
+            if not chunk:
+                raise ConnectionError("SOCKS5 proxy closed the connection")
+            need -= len(chunk)
+        return s
+    except BaseException:
+        s.close()
+        raise
+
+
+def connect(host: str, port: int, timeout: float) -> socket.socket:
+    proxy = os.environ.get("X64BASE_BBS_SOCKS5", "").strip()
+    if proxy:
+        return socks5_connect(proxy, host, port, timeout)
+    return socket.create_connection((host, port), timeout=timeout)
+
+
 class BbsClient:
     """Line protocol client for dottalk_bbsd. One connection per call."""
 
@@ -109,7 +162,7 @@ class BbsClient:
         self.board = board
 
     def _session(self, commands: list[str]) -> list[list[str]]:
-        with socket.create_connection((self.host, self.port), timeout=self.timeout) as s:
+        with connect(self.host, self.port, self.timeout) as s:
             f = s.makefile("rw", encoding="utf-8", newline="\n")
 
             def send(line: str) -> list[str]:
