@@ -35,6 +35,7 @@ Plan, prior art and the owner's rulings R-a..R-l (all approved 2026-12-16 PT):
 | tpcc | `dottalkpp/data/systems/tpcc_derived` | SQLite replay | ODBC path: Windows and the installed driver |
 | tpce | `dottalkpp/data/systems/tpce_derived` | DuckDB | DuckDB CLI; data in `X64BASE_TPC_DATA` (default `~/x64base-tpc`); EGen kit in `X64BASE_EGEN_KIT` for the milestone |
 | chinook | `dottalkpp/data/systems/chinook` | SQLite | nothing extra |
+| northwind | `dottalkpp/data/systems/northwind` | saved SQL Server answers, plus SQLite | nothing extra |
 | psap | `dottalkpp/data/systems/s4style_erp` (S/4-style, not affiliated with SAP) | SQLite | nothing extra |
 | cascade | `dottalkpp/data/systems/cascade_erp` + `scripts/sqlsel_cascade_oracle_regression.dts` | the engine's SQLITE SELECT | nothing extra |
 

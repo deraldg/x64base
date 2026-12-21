@@ -393,6 +393,7 @@ def main() -> int:
     ap.add_argument("--only", help="comma list of question ids, such as N05,N21")
     ap.add_argument("--write-key", action="store_true", help="save SQL Server's answers as the answer key")
     ap.add_argument("--report", type=Path, help="also write the report to this Markdown file")
+    ap.add_argument("--items", type=Path, help="also write x64base's verdicts here, one line each (the recipe book reads it)")
     ap.add_argument("--engine", help="path of the dottalkpp program")
     ap.add_argument("--sqlserver", help="ODBC connection string for SQL Server")
     ap.add_argument("--psql", help="path of the psql program")
@@ -474,6 +475,11 @@ def main() -> int:
     print(text)
     if a.report:
         a.report.write_text(text, encoding="utf-8", newline="\n")
+    if a.items and "x64base" in got:
+        said = [f"{'PASS' if v['x64base'][0] in ('MATCH', 'EXPLAINED') else 'FAIL'} {q.id}: "
+                f"{len(got['x64base'][q.id]) if isinstance(got['x64base'][q.id], list) else 0} row(s); "
+                + " ".join(": ".join(filter(None, v["x64base"])).split()) for q, v in lines]
+        a.items.write_text("\n".join(said + [f"TOTAL {len(said)}"]) + "\n", encoding="utf-8", newline="\n")
     if not any(c["MATCH"] for c in counts.values()):
         return 2
     return 1 if any(c["FAIL"] or c["REVIEW"] for c in counts.values()) else 0

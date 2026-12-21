@@ -131,7 +131,7 @@ How a compare becomes a REVIEW:
 | --- | --- |
 | RECIPE_ID | `RCP.<FAMILY>.<SCALE>.<PATH>` |
 | VERSION | bumped whenever a change can move the numbers; runs compare only within a version |
-| FAMILY | tpch, tpcds, tpcc, tpce, chinook, psap, cascade |
+| FAMILY | tpch, tpcds, tpcc, tpce, chinook, northwind, psap, cascade |
 | TITLE | one line |
 | SCALE | `key=value` words, separated by `;` (sf=0.01, w=1;mini;txns=200, customers=200;days=2) |
 | SEED | generator seed, where the family has one |
@@ -217,7 +217,8 @@ to the BBS and by email. A REVIEW (slower than the band) is recorded in
 ## 7. Credits
 
 DuckDB (TPC-H and TPC-DS generators and oracle), SQLite (replay and query
-oracle), the Chinook sample database (MIT licence, Luis Rocha), and the TPC
+oracle), the Chinook sample database (MIT licence, Luis Rocha), the Northwind sample
+database (MIT licence, Microsoft), and the TPC
 specifications the derived data sets follow. The recipe and ledger shape
 borrows from BenchBase, HammerDB and ClickBench. Pseudo-SAP is S/4-style test
 data, not affiliated with SAP.
@@ -317,6 +318,21 @@ Chinook (MIT; Luis Rocha): 14 SQLSEL queries vs SQLite.
 | Notes | Tables ship in the tree; times are tiny: correctness is the point |
 
 Cook it: `run_recipe.py run RCP.CHINOOK.SQLSEL`
+
+#### `RCP.NORTHWIND.SQLSEL` (version 1)
+
+Northwind (MIT; Microsoft): 27 questions vs the saved SQL Server answers.
+
+| Part | Value |
+| --- | --- |
+| Ingredients | family `northwind`, scale `full` |
+| Equipment | path `sqlsel`, flavor `lmdb`, SET PARALLEL OFF; oracle SQLite |
+| Serving | 1 repeat(s), median per item; compare band 10%; timeout 600 s per statement |
+| Time | about 1 min |
+| Status | active |
+| Notes | Correctness only: no times are taken; tables ship in the tree |
+
+Cook it: `run_recipe.py run RCP.NORTHWIND.SQLSEL`
 
 #### `RCP.PSAP.SF0_01.SQLSEL` (version 1)
 
