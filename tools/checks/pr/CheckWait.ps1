@@ -24,7 +24,7 @@
 #                        holds the data folder and the queue is first come,
 #                        first served.
 #
-# The build folder itself is not leased here: that is DQ-0225 (conch key
+# The build folder itself is not leased here: that is DQ-0226 (conch key
 # build:ccode, rulings pending). When it lands, Invoke-CheckBuild is the one
 # place to take it.
 #
