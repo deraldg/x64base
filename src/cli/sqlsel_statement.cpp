@@ -6424,6 +6424,45 @@ bool execute_expression_projection(QueryExecution& execution, const std::string&
     return true;
 }
 
+// The most decimals any row of one column shows, at least `decimals` and at
+// most `cap`. For a column whose declared decimals do not say: a computed
+// value, or a B (double) field. A NULL or blank cell shows none.
+int shown_decimals(const std::vector<dottalk::TupleRow>& rows, std::size_t position,
+                   int decimals, std::size_t cap) {
+    for (const auto& row : rows) {
+        if (position >= row.values.size()) continue;
+        const std::string& v = row.values[position];
+        const std::size_t dot = v.find('.');
+        if (dot == std::string::npos) continue;
+        std::size_t end = v.size();
+        while (end > dot + 1 && v[end - 1] == ' ') --end;
+        decimals = std::max(decimals, static_cast<int>(std::min<std::size_t>(end - dot - 1, cap)));
+    }
+    return decimals;
+}
+
+// DQ-0233: a B (double) field declares 0 decimals, which says nothing about
+// its values (field_codec.cpp prints a double with up to 10). SUM and AVG
+// over it were rounded to a whole number and to 2 decimals.
+constexpr std::size_t kDoubleTextDecimals = 10;
+
+bool is_double_column(const dottalk::TupleColumn& column) {
+    return column.ftype == 'B' || column.ftype == 'b';
+}
+
+// The decimals an aggregate over this column keeps: the declared ones, or for
+// a B field the ones its values show (AVG at least 6, as AVG over a computed
+// value and AVG(...) OVER print).
+int aggregate_source_decimals(const QueryResult& source, std::size_t position, AggregateKind kind) {
+    const auto& column = source.columns[position];
+    if (!is_double_column(column) || (kind != AggregateKind::Sum && kind != AggregateKind::Avg)) {
+        return column.fdec;
+    }
+    return shown_decimals(source.rows, position,
+                          std::max(kind == AggregateKind::Avg ? 6 : 0, static_cast<int>(column.fdec)),
+                          kDoubleTextDecimals);
+}
+
 std::string format_aggregate_number(double value, int decimals) {
     std::ostringstream out;
     out << std::fixed << std::setprecision(std::max(0, decimals)) << value;
@@ -7671,7 +7710,7 @@ bool execute_aggregate_term(QueryExecution& execution, const std::string& tail,
                 return true;
             }
             item.source_type = source.columns[item.source_pos].ftype;
-            item.source_decimals = source.columns[item.source_pos].fdec;
+            item.source_decimals = aggregate_source_decimals(source, item.source_pos, item.kind);
             const char aggregate_type = static_cast<char>(std::toupper(
                 static_cast<unsigned char>(item.source_type)));
             const bool numeric_type = aggregate_type == 'N' || aggregate_type == 'F' ||
@@ -7725,7 +7764,7 @@ bool execute_aggregate_term(QueryExecution& execution, const std::string& tail,
                     return true;
                 }
                 hidden.source_type = source.columns[hidden.source_pos].ftype;
-                hidden.source_decimals = source.columns[hidden.source_pos].fdec;
+                hidden.source_decimals = aggregate_source_decimals(source, hidden.source_pos, hidden.kind);
                 const char type = static_cast<char>(std::toupper(
                     static_cast<unsigned char>(hidden.source_type)));
                 const bool numeric = type == 'N' || type == 'F' || type == 'B' ||
@@ -7775,7 +7814,7 @@ bool execute_aggregate_term(QueryExecution& execution, const std::string& tail,
                         return true;
                     }
                     hidden.source_type = source.columns[hidden.source_pos].ftype;
-                    hidden.source_decimals = source.columns[hidden.source_pos].fdec;
+                    hidden.source_decimals = aggregate_source_decimals(source, hidden.source_pos, hidden.kind);
                     const char type = static_cast<char>(std::toupper(
                         static_cast<unsigned char>(hidden.source_type)));
                     const bool numeric = type == 'N' || type == 'F' || type == 'B' ||
@@ -8463,17 +8502,7 @@ bool register_relation(QueryExecution& execution, const std::string& name, Query
         auto& column = relation.columns.mut()[i];
         const char t = static_cast<char>(std::toupper(static_cast<unsigned char>(column.ftype)));
         if ((t != 'N' && t != 'F') || column.flen != 0) continue;
-        int digits = column.fdec;
-        for (const auto& row : relation.rows) {
-            if (i >= row.values.size()) continue;
-            const std::string& v = row.values[i];
-            const std::size_t dot = v.find('.');
-            if (dot == std::string::npos) continue;
-            std::size_t end = v.size();
-            while (end > dot + 1 && (v[end - 1] == ' ')) --end;
-            digits = std::max(digits, static_cast<int>(std::min<std::size_t>(end - dot - 1, 15)));
-        }
-        column.fdec = digits;
+        column.fdec = shown_decimals(relation.rows, i, column.fdec, 15);
     }
     // TPC-DS round 3 (Q51): a relation holds values. An outer-join miss
     // inside it (printed <UNMATCHED> by the join itself) is SQL NULL once it
@@ -9991,16 +10020,9 @@ bool expand_window_functions(QueryExecution& execution, std::string& tail, bool&
         int decimals = 0;
         if (spec.func == "AVG") decimals = 6;
         else if (spec.func == "SUM" && arg_col != std::string::npos) {
-            decimals = std::max(0, relation.columns[arg_col].fdec);
-            for (const auto& row : relation.rows) {
-                const std::string& v = row.values[arg_col];
-                const std::size_t dot = v.find('.');
-                if (dot != std::string::npos) {
-                    std::size_t end = v.size();
-                    while (end > dot + 1 && v[end - 1] == ' ') --end;
-                    decimals = std::max(decimals, static_cast<int>(std::min<std::size_t>(end - dot - 1, 6)));
-                }
-            }
+            const auto& arg_column = relation.columns[arg_col];
+            decimals = shown_decimals(relation.rows, arg_col, std::max(0, static_cast<int>(arg_column.fdec)),
+                                      is_double_column(arg_column) ? kDoubleTextDecimals : 6);
         }
         std::vector<std::string> out_value(n);
         std::vector<bool> out_null(n, false);

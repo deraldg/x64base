@@ -379,6 +379,13 @@ and only `COUNT(*)` accepts `*`. Measured on the student sample:
 `SUM(*) is not supported; only COUNT(*) accepts '*'`. A computed aggregate
 prints with more decimals than a stored column's declared width.
 
+Since 2026-12-21 (DQ-0233): a B (double) field declares no decimals, so `SUM`
+over it shows as many as its values do (up to 10), and `AVG` shows at least six.
+On the Northwind sample `SQLSEL SUM(Discount) AS D FROM OrderDetails` returns
+`121.04`. Before, the sum was rounded to a whole number (`121`) and the average
+to two decimals, with no message; `HAVING` and expressions over the sum used
+the rounded value too. N, F, I and Y fields were not affected.
+
 Since 2026-12-11 (TPC-DS-derived round 2):
 
 - `STDDEV_SAMP` (also `STDDEV`) and `VAR_SAMP` (also `VARIANCE`) are
