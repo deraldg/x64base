@@ -1,3 +1,13 @@
+# @dottalk.file v1
+# subsystem: portal
+# layer: test
+# owns: unit tests for that the Tier 2 recall fallback table never drifts from the recall graph
+# project: project.x64base.runtime
+# lane: AIF-082
+# owner: member.derald
+# status: candidate
+# entry: python -m unittest labtalk/portal/tests/test_recall_fallback_sync.py
+# invoked_by: manual
 """The Tier 2 fallback table must never drift from the graph it was demoted into.
 
 WHY THIS EXISTS (AIF-118, 2026-08-16)

@@ -1,3 +1,13 @@
+# @dottalk.file v1
+# subsystem: ai_portal
+# layer: test
+# owns: unit tests for run_aif136_m5a_reconstruction.py
+# project: project.x64base.runtime
+# lane: AIF-136
+# owner: member.derald
+# status: candidate
+# entry: python -m unittest labtalk/ai_portal/tests/test_run_aif136_m5a_reconstruction.py
+# invoked_by: manual
 from __future__ import annotations
 
 import json

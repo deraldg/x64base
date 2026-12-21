@@ -1,4 +1,14 @@
 #!/usr/bin/env bash
+# @dottalk.file v1
+# subsystem: launcher
+# layer: launcher
+# owns: stage the newest WSL-built dottalkpp into dottalkpp/bin and run it from dottalkpp/data
+# project: project.x64base.runtime
+# lane:
+# owner: member.derald
+# status: candidate
+# entry: bash ./datarun_wsl.sh [--script FILE]
+# invoked_by: launcher
 set -euo pipefail
 
 # datarun_wsl.sh

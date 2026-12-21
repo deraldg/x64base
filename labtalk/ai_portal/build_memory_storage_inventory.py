@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: ai_portal
+# layer: generator
+# owns: the read-only AIF-136 Portal memory and storage inventory
+# project: project.x64base.runtime
+# lane: AIF-136
+# owner: member.derald
+# status: candidate
+# entry: python labtalk/ai_portal/build_memory_storage_inventory.py
+# invoked_by: labtalk/ai_portal/refresh_portal_state.py
 """Build the read-only AIF-136 Portal memory and storage inventory.
 
 The scanner never follows symlinks or Windows reparse points, never opens a

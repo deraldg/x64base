@@ -1,3 +1,13 @@
+# @dottalk.file v1
+# subsystem: portal
+# layer: test
+# owns: unit tests for the Portal output acceptance markers
+# project: project.x64base.runtime
+# lane:
+# owner: member.derald
+# status: candidate
+# entry: python -m unittest labtalk/portal/tests/test_output_acceptance.py
+# invoked_by: manual
 from __future__ import annotations
 
 import sys

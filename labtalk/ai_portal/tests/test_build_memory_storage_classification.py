@@ -1,3 +1,13 @@
+# @dottalk.file v1
+# subsystem: ai_portal
+# layer: test
+# owns: unit tests for build_memory_storage_classification.py
+# project: project.x64base.runtime
+# lane: AIF-136
+# owner: member.derald
+# status: candidate
+# entry: python -m unittest labtalk/ai_portal/tests/test_build_memory_storage_classification.py
+# invoked_by: manual
 from __future__ import annotations
 
 import json

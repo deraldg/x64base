@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: ai_portal
+# layer: harness
+# owns: the owner-approved AIF-136 M5-A isolated reconstruction proof
+# project: project.x64base.runtime
+# lane: AIF-136
+# owner: member.derald
+# status: candidate
+# entry: python labtalk/ai_portal/run_aif136_m5a_reconstruction.py
+# invoked_by: manual
 """Run the owner-approved AIF-136 M5-A isolated reconstruction proof.
 
 This runner may remove only files it created inside its new tmp/aif136_m5a

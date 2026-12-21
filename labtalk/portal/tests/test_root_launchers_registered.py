@@ -1,3 +1,13 @@
+# @dottalk.file v1
+# subsystem: portal
+# layer: test
+# owns: unit tests for that every root launcher script is in a Portal launcher tab or excluded on purpose
+# project: project.x64base.runtime
+# lane:
+# owner: member.derald
+# status: candidate
+# entry: python -m unittest labtalk/portal/tests/test_root_launchers_registered.py
+# invoked_by: manual
 """Every root launcher script is in a portal launcher tab or excluded on purpose.
 
 Added 2026-12-17 PT (owner ask: "add the new scripts ... and keep it up to

@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: ai_portal
+# layer: gate
+# owns: completeness reconciliation of the AI report index against the reports on disk (OI-024 decision 1)
+# project: project.x64base.runtime
+# lane: AIF-078
+# owner: member.derald
+# status: candidate
+# entry: python labtalk/ai_portal/check_report_index_completeness.py
+# invoked_by: manual
 """Completeness reconciliation for the AI report index (OI-024 decision 1).
 
 THE GAP THIS CLOSES IS ABSENCE, NOT MALFORMATION.

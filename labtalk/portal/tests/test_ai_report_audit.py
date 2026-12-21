@@ -1,3 +1,13 @@
+# @dottalk.file v1
+# subsystem: portal
+# layer: test
+# owns: unit tests for the Portal truth audit's AI report gate (a missing launcher blocks, a missing historical proof is advisory)
+# project: project.x64base.runtime
+# lane: AIF-082
+# owner: member.derald
+# status: candidate
+# entry: python -m unittest labtalk/portal/tests/test_ai_report_audit.py
+# invoked_by: manual
 from __future__ import annotations
 
 import contextlib

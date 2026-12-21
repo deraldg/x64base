@@ -1,3 +1,13 @@
+# @dottalk.file v1
+# subsystem: ai_portal
+# layer: test
+# owns: unit tests for generate_tier0_state.py
+# project: project.x64base.runtime
+# lane: AIF-082
+# owner: member.derald
+# status: candidate
+# entry: python -m unittest labtalk/ai_portal/tests/test_generate_tier0_state.py
+# invoked_by: manual
 """Tier 0 must never print "Staleness warnings: none" over inputs it failed to read.
 
 Regression for proof.ai_portal.reentry_43day_20260923, P1. Git is stubbed, so
