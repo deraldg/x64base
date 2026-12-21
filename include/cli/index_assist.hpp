@@ -20,7 +20,9 @@
 // rule, and how the area is put back on the tag it held. Callers keep their
 // own term analysis (which comparison becomes which key) and their own cost
 // rules; S1 moves code, it does not change an answer. The xBase FOR commands
-// (scan_selector) and the RelTalk hop seek move onto it in later steps.
+// (scan_selector) and the RelTalk hop seek move onto it in later steps; the
+// RelTalk CDX/CNX hop did in DQ-0209 (its 2INX reader stays in set_relations:
+// a 2INX is a file the hop reads itself, not an IndexManager tag).
 //
 // Every function here may throw what the index manager throws, exactly as the
 // inline code did; callers keep their try/catch around a probe.
@@ -62,6 +64,23 @@ enum class RangeWalk { Ok, Unusable, TooMany };
 RangeWalk append_key_range(xindex::IndexManager& im,
                            const std::string* lo, const std::string* hi,
                            std::size_t limit, std::vector<std::uint64_t>& out);
+
+// Every record number whose CHARACTER key equals `needle` once trailing
+// whitespace is trimmed, appended to `out` (DQ-0209, moved from the RelTalk
+// hop seek). A trimmed comparison (the hop's values_match) also treats a child
+// value "ABC<tab>" as "ABC", and its key "ABC<tab>  " sorts just below
+// "ABC   ", so the walk starts at the needle's PREFIX and takes every key that
+// is the prefix followed only by whitespace. Keys under one prefix sort by the
+// next byte and every whitespace byte is <= 0x20, so the first key whose next
+// byte is above 0x20 ends the walk; keys in between ("ABC DEF" for "ABC") are
+// stepped over, and past `step_cap` of them the walk gives up (TooMany).
+// `field_len` is the field's length; the key may carry one NULL class byte in
+// front of it. The needle is upper-cased by the key builder, as a C tag is.
+// Unusable: the key cannot be built or is shorter than the field. Record
+// numbers are appended as the tag holds them (the caller checks the range).
+RangeWalk append_char_key_trimmed(xindex::IndexManager& im, const std::string& needle,
+                                  std::size_t field_len, std::size_t step_cap,
+                                  std::vector<std::uint64_t>& out);
 
 // Sort and drop duplicates (a candidate set is ascending and unique).
 void sort_unique(std::vector<std::uint64_t>& v);
