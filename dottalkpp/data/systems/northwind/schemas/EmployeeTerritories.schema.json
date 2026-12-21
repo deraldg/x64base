@@ -1,0 +1,60 @@
+{
+  "version": "1.0",
+  "name": "EmployeeTerritories",
+  "table": "EmployeeTerritories",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_NULL",
+  "logical_policy": "TF",
+  "fields": [
+    {
+      "name": "EmployeeID",
+      "type": "I",
+      "required": true
+    },
+    {
+      "name": "TerritoryID",
+      "type": "C",
+      "length": 20,
+      "required": true
+    }
+  ],
+  "relations": [
+    {
+      "name": "fk_EmployeeTerritories_0",
+      "parent_table": "Employees",
+      "child_table": "EmployeeTerritories",
+      "cardinality": "N:1",
+      "enforce": "SOFT",
+      "nullable_fk": "DISALLOW",
+      "on": [
+        {
+          "parent": "EmployeeID",
+          "child": "EmployeeID"
+        }
+      ]
+    },
+    {
+      "name": "fk_EmployeeTerritories_1",
+      "parent_table": "Territories",
+      "child_table": "EmployeeTerritories",
+      "cardinality": "N:1",
+      "enforce": "SOFT",
+      "nullable_fk": "DISALLOW",
+      "on": [
+        {
+          "parent": "TerritoryID",
+          "child": "TerritoryID"
+        }
+      ]
+    }
+  ],
+  "x-northwind": {
+    "source_table": "EmployeeTerritories",
+    "primary_key": [
+      "EmployeeID",
+      "TerritoryID"
+    ],
+    "left_out": []
+  }
+}

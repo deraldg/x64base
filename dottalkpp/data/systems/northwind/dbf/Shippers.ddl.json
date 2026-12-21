@@ -1,0 +1,34 @@
+{
+  "dbf_flavor": "X64",
+  "engine": "DBF",
+  "engine_notes": [
+    "DBF header written"
+  ],
+  "fields": [
+    {
+      "decimals": 0,
+      "descriptor_name": "SHIPPERID",
+      "length": 4,
+      "name": "ShipperID",
+      "type": "I"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "COMPANYNAM",
+      "length": 40,
+      "name": "CompanyName",
+      "type": "C"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "PHONE",
+      "length": 24,
+      "name": "Phone",
+      "type": "C"
+    }
+  ],
+  "indexes": [],
+  "relations": [],
+  "schema_version": "1.0",
+  "table": "Shippers"
+}

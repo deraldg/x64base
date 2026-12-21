@@ -1,0 +1,368 @@
+{
+  "source": "https://github.com/microsoft/sql-server-samples/blob/master/samples/databases/northwind-pubs/instnwnd.sql",
+  "source_sha256": "3cc62b3fca6d244a47dbde698b809331e4f85988a0685b2b370717d431e94871",
+  "tables": {
+    "Employees": {
+      "source_table": "Employees",
+      "rows": 9,
+      "primary_key": [
+        "EmployeeID"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "ReportsTo"
+          ],
+          "parent": "Employees",
+          "to": [
+            "EmployeeID"
+          ]
+        }
+      ],
+      "columns": {
+        "EmployeeID": "int NOT NULL",
+        "LastName": "nvarchar (20) NOT NULL",
+        "FirstName": "nvarchar (10) NOT NULL",
+        "Title": "nvarchar (30)",
+        "TitleOfCourtesy": "nvarchar (25)",
+        "BirthDate": "datetime",
+        "HireDate": "datetime",
+        "Address": "nvarchar (60)",
+        "City": "nvarchar (15)",
+        "Region": "nvarchar (15)",
+        "PostalCode": "nvarchar (10)",
+        "Country": "nvarchar (15)",
+        "HomePhone": "nvarchar (24)",
+        "Extension": "nvarchar (4)",
+        "Photo": "image",
+        "Notes": "ntext",
+        "ReportsTo": "int",
+        "PhotoPath": "nvarchar (255)"
+      },
+      "left_out": [
+        "Photo"
+      ]
+    },
+    "Categories": {
+      "source_table": "Categories",
+      "rows": 8,
+      "primary_key": [
+        "CategoryID"
+      ],
+      "foreign_keys": [],
+      "columns": {
+        "CategoryID": "int NOT NULL",
+        "CategoryName": "nvarchar (15) NOT NULL",
+        "Description": "ntext",
+        "Picture": "image"
+      },
+      "left_out": [
+        "Picture"
+      ]
+    },
+    "Customers": {
+      "source_table": "Customers",
+      "rows": 91,
+      "primary_key": [
+        "CustomerID"
+      ],
+      "foreign_keys": [],
+      "columns": {
+        "CustomerID": "nchar (5) NOT NULL",
+        "CompanyName": "nvarchar (40) NOT NULL",
+        "ContactName": "nvarchar (30)",
+        "ContactTitle": "nvarchar (30)",
+        "Address": "nvarchar (60)",
+        "City": "nvarchar (15)",
+        "Region": "nvarchar (15)",
+        "PostalCode": "nvarchar (10)",
+        "Country": "nvarchar (15)",
+        "Phone": "nvarchar (24)",
+        "Fax": "nvarchar (24)"
+      },
+      "left_out": []
+    },
+    "Shippers": {
+      "source_table": "Shippers",
+      "rows": 3,
+      "primary_key": [
+        "ShipperID"
+      ],
+      "foreign_keys": [],
+      "columns": {
+        "ShipperID": "int NOT NULL",
+        "CompanyName": "nvarchar (40) NOT NULL",
+        "Phone": "nvarchar (24)"
+      },
+      "left_out": []
+    },
+    "Suppliers": {
+      "source_table": "Suppliers",
+      "rows": 29,
+      "primary_key": [
+        "SupplierID"
+      ],
+      "foreign_keys": [],
+      "columns": {
+        "SupplierID": "int NOT NULL",
+        "CompanyName": "nvarchar (40) NOT NULL",
+        "ContactName": "nvarchar (30)",
+        "ContactTitle": "nvarchar (30)",
+        "Address": "nvarchar (60)",
+        "City": "nvarchar (15)",
+        "Region": "nvarchar (15)",
+        "PostalCode": "nvarchar (10)",
+        "Country": "nvarchar (15)",
+        "Phone": "nvarchar (24)",
+        "Fax": "nvarchar (24)",
+        "HomePage": "ntext"
+      },
+      "left_out": []
+    },
+    "Orders": {
+      "source_table": "Orders",
+      "rows": 830,
+      "primary_key": [
+        "OrderID"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "CustomerID"
+          ],
+          "parent": "Customers",
+          "to": [
+            "CustomerID"
+          ]
+        },
+        {
+          "from": [
+            "EmployeeID"
+          ],
+          "parent": "Employees",
+          "to": [
+            "EmployeeID"
+          ]
+        },
+        {
+          "from": [
+            "ShipVia"
+          ],
+          "parent": "Shippers",
+          "to": [
+            "ShipperID"
+          ]
+        }
+      ],
+      "columns": {
+        "OrderID": "int NOT NULL",
+        "CustomerID": "nchar (5)",
+        "EmployeeID": "int",
+        "OrderDate": "datetime",
+        "RequiredDate": "datetime",
+        "ShippedDate": "datetime",
+        "ShipVia": "int",
+        "Freight": "money",
+        "ShipName": "nvarchar (40)",
+        "ShipAddress": "nvarchar (60)",
+        "ShipCity": "nvarchar (15)",
+        "ShipRegion": "nvarchar (15)",
+        "ShipPostalCode": "nvarchar (10)",
+        "ShipCountry": "nvarchar (15)"
+      },
+      "left_out": []
+    },
+    "Products": {
+      "source_table": "Products",
+      "rows": 77,
+      "primary_key": [
+        "ProductID"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "CategoryID"
+          ],
+          "parent": "Categories",
+          "to": [
+            "CategoryID"
+          ]
+        },
+        {
+          "from": [
+            "SupplierID"
+          ],
+          "parent": "Suppliers",
+          "to": [
+            "SupplierID"
+          ]
+        }
+      ],
+      "columns": {
+        "ProductID": "int NOT NULL",
+        "ProductName": "nvarchar (40) NOT NULL",
+        "SupplierID": "int",
+        "CategoryID": "int",
+        "QuantityPerUnit": "nvarchar (20)",
+        "UnitPrice": "money",
+        "UnitsInStock": "smallint",
+        "UnitsOnOrder": "smallint",
+        "ReorderLevel": "smallint",
+        "Discontinued": "bit NOT NULL"
+      },
+      "left_out": []
+    },
+    "OrderDetails": {
+      "source_table": "Order Details",
+      "rows": 2155,
+      "primary_key": [
+        "OrderID",
+        "ProductID"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "OrderID"
+          ],
+          "parent": "Orders",
+          "to": [
+            "OrderID"
+          ]
+        },
+        {
+          "from": [
+            "ProductID"
+          ],
+          "parent": "Products",
+          "to": [
+            "ProductID"
+          ]
+        }
+      ],
+      "columns": {
+        "OrderID": "int NOT NULL",
+        "ProductID": "int NOT NULL",
+        "UnitPrice": "money NOT NULL",
+        "Quantity": "smallint NOT NULL",
+        "Discount": "real NOT NULL"
+      },
+      "left_out": []
+    },
+    "CustomerCustomerDemo": {
+      "source_table": "CustomerCustomerDemo",
+      "rows": 0,
+      "primary_key": [
+        "CustomerID",
+        "CustomerTypeID"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "CustomerTypeID"
+          ],
+          "parent": "CustomerDemographics",
+          "to": [
+            "CustomerTypeID"
+          ]
+        },
+        {
+          "from": [
+            "CustomerID"
+          ],
+          "parent": "Customers",
+          "to": [
+            "CustomerID"
+          ]
+        }
+      ],
+      "columns": {
+        "CustomerID": "nchar (5) NOT NULL",
+        "CustomerTypeID": "nchar (10) NOT NULL"
+      },
+      "left_out": []
+    },
+    "CustomerDemographics": {
+      "source_table": "CustomerDemographics",
+      "rows": 0,
+      "primary_key": [
+        "CustomerTypeID"
+      ],
+      "foreign_keys": [],
+      "columns": {
+        "CustomerTypeID": "nchar (10) NOT NULL",
+        "CustomerDesc": "ntext"
+      },
+      "left_out": []
+    },
+    "Region": {
+      "source_table": "Region",
+      "rows": 4,
+      "primary_key": [
+        "RegionID"
+      ],
+      "foreign_keys": [],
+      "columns": {
+        "RegionID": "int NOT NULL",
+        "RegionDescription": "nchar (50) NOT NULL"
+      },
+      "left_out": []
+    },
+    "Territories": {
+      "source_table": "Territories",
+      "rows": 53,
+      "primary_key": [
+        "TerritoryID"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "RegionID"
+          ],
+          "parent": "Region",
+          "to": [
+            "RegionID"
+          ]
+        }
+      ],
+      "columns": {
+        "TerritoryID": "nvarchar (20) NOT NULL",
+        "TerritoryDescription": "nchar (50) NOT NULL",
+        "RegionID": "int NOT NULL"
+      },
+      "left_out": []
+    },
+    "EmployeeTerritories": {
+      "source_table": "EmployeeTerritories",
+      "rows": 49,
+      "primary_key": [
+        "EmployeeID",
+        "TerritoryID"
+      ],
+      "foreign_keys": [
+        {
+          "from": [
+            "EmployeeID"
+          ],
+          "parent": "Employees",
+          "to": [
+            "EmployeeID"
+          ]
+        },
+        {
+          "from": [
+            "TerritoryID"
+          ],
+          "parent": "Territories",
+          "to": [
+            "TerritoryID"
+          ]
+        }
+      ],
+      "columns": {
+        "EmployeeID": "int NOT NULL",
+        "TerritoryID": "nvarchar (20) NOT NULL"
+      },
+      "left_out": []
+    }
+  }
+}

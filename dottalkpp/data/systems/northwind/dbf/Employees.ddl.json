@@ -1,0 +1,147 @@
+{
+  "dbf_flavor": "X64",
+  "engine": "DBF",
+  "engine_notes": [
+    "DBF header written"
+  ],
+  "fields": [
+    {
+      "decimals": 0,
+      "descriptor_name": "EMPLOYEEID",
+      "length": 4,
+      "name": "EmployeeID",
+      "type": "I"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "LASTNAME",
+      "length": 20,
+      "name": "LastName",
+      "type": "C"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "FIRSTNAME",
+      "length": 10,
+      "name": "FirstName",
+      "type": "C"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "TITLE",
+      "length": 30,
+      "name": "Title",
+      "type": "C"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "TITLEOFCOU",
+      "length": 25,
+      "name": "TitleOfCourtesy",
+      "type": "C"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "BIRTHDATE",
+      "length": 8,
+      "name": "BirthDate",
+      "type": "T"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "HIREDATE",
+      "length": 8,
+      "name": "HireDate",
+      "type": "T"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "ADDRESS",
+      "length": 60,
+      "name": "Address",
+      "type": "C"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "CITY",
+      "length": 15,
+      "name": "City",
+      "type": "C"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "REGION",
+      "length": 15,
+      "name": "Region",
+      "type": "C"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "POSTALCODE",
+      "length": 10,
+      "name": "PostalCode",
+      "type": "C"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "COUNTRY",
+      "length": 15,
+      "name": "Country",
+      "type": "C"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "HOMEPHONE",
+      "length": 24,
+      "name": "HomePhone",
+      "type": "C"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "EXTENSION",
+      "length": 4,
+      "name": "Extension",
+      "type": "C"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "NOTES",
+      "length": 8,
+      "name": "Notes",
+      "type": "M"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "REPORTSTO",
+      "length": 4,
+      "name": "ReportsTo",
+      "type": "I"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "PHOTOPATH",
+      "length": 255,
+      "name": "PhotoPath",
+      "type": "C"
+    }
+  ],
+  "indexes": [],
+  "relations": [
+    {
+      "cardinality": "N:1",
+      "child_table": "Employees",
+      "enforce": "SOFT",
+      "name": "fk_Employees_0",
+      "nullable_fk": "ALLOW",
+      "on": [
+        {
+          "child": "ReportsTo",
+          "parent": "EmployeeID"
+        }
+      ],
+      "parent_table": "Employees"
+    }
+  ],
+  "schema_version": "1.0",
+  "table": "Employees"
+}

@@ -1,0 +1,56 @@
+{
+  "dbf_flavor": "X64",
+  "engine": "DBF",
+  "engine_notes": [
+    "DBF header written"
+  ],
+  "fields": [
+    {
+      "decimals": 0,
+      "descriptor_name": "EMPLOYEEID",
+      "length": 4,
+      "name": "EmployeeID",
+      "type": "I"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "TERRITORYI",
+      "length": 20,
+      "name": "TerritoryID",
+      "type": "C"
+    }
+  ],
+  "indexes": [],
+  "relations": [
+    {
+      "cardinality": "N:1",
+      "child_table": "EmployeeTerritories",
+      "enforce": "SOFT",
+      "name": "fk_EmployeeTerritories_0",
+      "nullable_fk": "DISALLOW",
+      "on": [
+        {
+          "child": "EmployeeID",
+          "parent": "EmployeeID"
+        }
+      ],
+      "parent_table": "Employees"
+    },
+    {
+      "cardinality": "N:1",
+      "child_table": "EmployeeTerritories",
+      "enforce": "SOFT",
+      "name": "fk_EmployeeTerritories_1",
+      "nullable_fk": "DISALLOW",
+      "on": [
+        {
+          "child": "TerritoryID",
+          "parent": "TerritoryID"
+        }
+      ],
+      "parent_table": "Territories"
+    }
+  ],
+  "schema_version": "1.0",
+  "table": "EmployeeTerritories"
+}

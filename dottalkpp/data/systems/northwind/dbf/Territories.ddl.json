@@ -1,0 +1,49 @@
+{
+  "dbf_flavor": "X64",
+  "engine": "DBF",
+  "engine_notes": [
+    "DBF header written"
+  ],
+  "fields": [
+    {
+      "decimals": 0,
+      "descriptor_name": "TERRITORYI",
+      "length": 20,
+      "name": "TerritoryID",
+      "type": "C"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "TERRITORYD",
+      "length": 50,
+      "name": "TerritoryDescription",
+      "type": "C"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "REGIONID",
+      "length": 4,
+      "name": "RegionID",
+      "type": "I"
+    }
+  ],
+  "indexes": [],
+  "relations": [
+    {
+      "cardinality": "N:1",
+      "child_table": "Territories",
+      "enforce": "SOFT",
+      "name": "fk_Territories_0",
+      "nullable_fk": "DISALLOW",
+      "on": [
+        {
+          "child": "RegionID",
+          "parent": "RegionID"
+        }
+      ],
+      "parent_table": "Region"
+    }
+  ],
+  "schema_version": "1.0",
+  "table": "Territories"
+}

@@ -1,0 +1,30 @@
+{
+  "version": "1.0",
+  "name": "Region",
+  "table": "Region",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_NULL",
+  "logical_policy": "TF",
+  "fields": [
+    {
+      "name": "RegionID",
+      "type": "I",
+      "required": true
+    },
+    {
+      "name": "RegionDescription",
+      "type": "C",
+      "length": 50,
+      "required": true
+    }
+  ],
+  "relations": [],
+  "x-northwind": {
+    "source_table": "Region",
+    "primary_key": [
+      "RegionID"
+    ],
+    "left_out": []
+  }
+}

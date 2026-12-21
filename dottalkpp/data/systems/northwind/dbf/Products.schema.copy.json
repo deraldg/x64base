@@ -1,0 +1,109 @@
+{
+  "version": "1.0",
+  "name": "Products",
+  "table": "Products",
+  "encoding": "UTF-8",
+  "date_policy": "ISO",
+  "null_policy": "EMPTY_AS_NULL",
+  "logical_policy": "TF",
+  "fields": [
+    {
+      "name": "ProductID",
+      "type": "I",
+      "required": true
+    },
+    {
+      "name": "ProductName",
+      "type": "C",
+      "length": 40,
+      "required": true
+    },
+    {
+      "name": "SupplierID",
+      "type": "I",
+      "required": false,
+      "nullable": true
+    },
+    {
+      "name": "CategoryID",
+      "type": "I",
+      "required": false,
+      "nullable": true
+    },
+    {
+      "name": "QuantityPerUnit",
+      "type": "C",
+      "length": 20,
+      "required": false,
+      "nullable": true
+    },
+    {
+      "name": "UnitPrice",
+      "type": "N",
+      "length": 20,
+      "decimals": 4,
+      "required": false,
+      "nullable": true
+    },
+    {
+      "name": "UnitsInStock",
+      "type": "I",
+      "required": false,
+      "nullable": true
+    },
+    {
+      "name": "UnitsOnOrder",
+      "type": "I",
+      "required": false,
+      "nullable": true
+    },
+    {
+      "name": "ReorderLevel",
+      "type": "I",
+      "required": false,
+      "nullable": true
+    },
+    {
+      "name": "Discontinued",
+      "type": "L",
+      "required": true
+    }
+  ],
+  "relations": [
+    {
+      "name": "fk_Products_0",
+      "parent_table": "Categories",
+      "child_table": "Products",
+      "cardinality": "N:1",
+      "enforce": "SOFT",
+      "nullable_fk": "ALLOW",
+      "on": [
+        {
+          "parent": "CategoryID",
+          "child": "CategoryID"
+        }
+      ]
+    },
+    {
+      "name": "fk_Products_1",
+      "parent_table": "Suppliers",
+      "child_table": "Products",
+      "cardinality": "N:1",
+      "enforce": "SOFT",
+      "nullable_fk": "ALLOW",
+      "on": [
+        {
+          "parent": "SupplierID",
+          "child": "SupplierID"
+        }
+      ]
+    }
+  ],
+  "x-northwind": {
+    "source_table": "Products",
+    "primary_key": [
+      "ProductID"
+    ],
+    "left_out": []
+  }
+}

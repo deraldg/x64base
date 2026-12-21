@@ -1,0 +1,27 @@
+{
+  "dbf_flavor": "X64",
+  "engine": "DBF",
+  "engine_notes": [
+    "DBF header written"
+  ],
+  "fields": [
+    {
+      "decimals": 0,
+      "descriptor_name": "CUSTOMERTY",
+      "length": 10,
+      "name": "CustomerTypeID",
+      "type": "C"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "CUSTOMERDE",
+      "length": 8,
+      "name": "CustomerDesc",
+      "type": "M"
+    }
+  ],
+  "indexes": [],
+  "relations": [],
+  "schema_version": "1.0",
+  "table": "CustomerDemographics"
+}

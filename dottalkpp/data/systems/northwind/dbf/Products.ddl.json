@@ -1,0 +1,112 @@
+{
+  "dbf_flavor": "X64",
+  "engine": "DBF",
+  "engine_notes": [
+    "DBF header written"
+  ],
+  "fields": [
+    {
+      "decimals": 0,
+      "descriptor_name": "PRODUCTID",
+      "length": 4,
+      "name": "ProductID",
+      "type": "I"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "PRODUCTNAM",
+      "length": 40,
+      "name": "ProductName",
+      "type": "C"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "SUPPLIERID",
+      "length": 4,
+      "name": "SupplierID",
+      "type": "I"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "CATEGORYID",
+      "length": 4,
+      "name": "CategoryID",
+      "type": "I"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "QUANTITYPE",
+      "length": 20,
+      "name": "QuantityPerUnit",
+      "type": "C"
+    },
+    {
+      "decimals": 4,
+      "descriptor_name": "UNITPRICE",
+      "length": 20,
+      "name": "UnitPrice",
+      "type": "N"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "UNITSINSTO",
+      "length": 4,
+      "name": "UnitsInStock",
+      "type": "I"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "UNITSONORD",
+      "length": 4,
+      "name": "UnitsOnOrder",
+      "type": "I"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "REORDERLEV",
+      "length": 4,
+      "name": "ReorderLevel",
+      "type": "I"
+    },
+    {
+      "decimals": 0,
+      "descriptor_name": "DISCONTINU",
+      "length": 1,
+      "name": "Discontinued",
+      "type": "L"
+    }
+  ],
+  "indexes": [],
+  "relations": [
+    {
+      "cardinality": "N:1",
+      "child_table": "Products",
+      "enforce": "SOFT",
+      "name": "fk_Products_0",
+      "nullable_fk": "ALLOW",
+      "on": [
+        {
+          "child": "CategoryID",
+          "parent": "CategoryID"
+        }
+      ],
+      "parent_table": "Categories"
+    },
+    {
+      "cardinality": "N:1",
+      "child_table": "Products",
+      "enforce": "SOFT",
+      "name": "fk_Products_1",
+      "nullable_fk": "ALLOW",
+      "on": [
+        {
+          "child": "SupplierID",
+          "parent": "SupplierID"
+        }
+      ],
+      "parent_table": "Suppliers"
+    }
+  ],
+  "schema_version": "1.0",
+  "table": "Products"
+}
