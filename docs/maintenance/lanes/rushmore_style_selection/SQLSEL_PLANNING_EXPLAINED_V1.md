@@ -4,7 +4,7 @@ A teaching document: what happens between typing an `SQLSEL SELECT ...` and seei
 is written for a reader who knows SQL but has not read `src/cli/sqlsel_statement.cpp`. It
 follows two real statements step by step. The companion document,
 [INDEX_ASSISTED_SELECTION_EXPLAINED_V1.md](INDEX_ASSISTED_SELECTION_EXPLAINED_V1.md), explains
-the index part (the Rushmore-style technique, credited there to Fox Software and Microsoft) in
+the index part (the Rushmore-style technique, credited there to the Fox Software development team led by Dr. David Fulton, and to Microsoft) in
 more depth.
 
 Date: 2026-12-21 (Pacific). Lane: index-assisted selection, DEV_QUEUE DQ-0212. Builds on

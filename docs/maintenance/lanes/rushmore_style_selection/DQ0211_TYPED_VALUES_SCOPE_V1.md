@@ -1,6 +1,6 @@
 # DQ-0211 scope: typed values parsed once (V1, 2026-12-21 PT)
 
-Index-assisted selection lane, step 2 of the clarity-first order (owner, 2026-12-20 8:28 PM PT). This is a read-only survey for the owner's scope check. No code has been written. The technique credit stays with Rushmore (Fox Software, FoxPro 2.0; later Microsoft).
+Index-assisted selection lane, step 2 of the clarity-first order (owner, 2026-12-20 8:28 PM PT). This is a read-only survey for the owner's scope check. No code has been written. The technique credit stays with Rushmore (the Fox Software development team led by Dr. David Fulton, FoxPro 2.0; later Microsoft).
 
 ## What "parsed once" means here
 

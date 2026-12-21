@@ -5,8 +5,8 @@ Re-measured against: `deraldg/x64base` branch `development` at cc17bfa3 (merge o
 801 first-parent commits after V1's base f35d111. V1 is kept unchanged below this section.
 Thread: "Add Rushmore-style index-assisted selection".
 
-Credit (unchanged): index-assisted FOR/WHERE selection follows the Rushmore technique created by
-Fox Software for FoxPro 2.0 and later owned by Microsoft (Visual FoxPro). No Fox or Microsoft code
+Credit (updated 2026-12-21 to name the team): index-assisted FOR/WHERE selection follows the Rushmore technique created by the Fox Software development team led by Dr. David Fulton
+for FoxPro 2.0 and later owned by Microsoft (Visual FoxPro). No Fox or Microsoft code
 or text is used.
 
 ## V2.1 What changed since V1 (measured file by file)
@@ -135,17 +135,19 @@ Thread: "Add Rushmore-style FOR optimization".
 
 ## Credit
 
-Rushmore is the query optimization technique of FoxPro and Visual FoxPro. Fox Software built it
+Rushmore is the query optimization technique of FoxPro and Visual FoxPro. Fox Software (the development team led by Dr. David Fulton; Dave Fulton and Eric Christensen designed Rushmore, and Christensen implemented it) built it
 for FoxPro 2.0 (1989-1991), and Microsoft acquired it with Fox Software in 1992. The approach
 proposed here (match each FOR/WHERE condition to an index, build a record-number set per
 condition, combine the sets with AND/OR/NOT, read only the surviving records, and report how
 well a command was optimized) is borrowed from Rushmore, with credit to Fox Software and
-Microsoft. "Rushmore" is used here only to name the technique. x64base's own feature would get
-its own name (proposal: "index-assisted selection", report surface `SET OPTIMIZE`). Credit line
+Microsoft. "Rushmore" is used here only to name the technique. x64base's own engine is named
+Rangefinder (owner ruling 2026-12-21; see ENGINE_NAME_RATIONALE_V1.md), described as
+"index-assisted selection", report surface `SET OPTIMIZE`. Credit line
 for the manual and the site's third-party credits page:
 
-> Index-assisted FOR/WHERE selection follows the Rushmore technique created by Fox Software for
-> FoxPro 2.0 and later owned by Microsoft (Visual FoxPro).
+> Rangefinder, x64base's index-assisted FOR/WHERE selection, follows the Rushmore technique
+> created by the Fox Software development team led by Dr. David Fulton for FoxPro 2.0 and later
+> owned by Microsoft (Visual FoxPro).
 
 No Fox or Microsoft code or text is used.
 

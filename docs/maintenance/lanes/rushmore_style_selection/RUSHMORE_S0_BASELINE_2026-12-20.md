@@ -2,8 +2,8 @@
 
 Date: 2026-12-20 (Pacific). Build: development cc17bfa3, Linux cloud (4 cores), Release,
 LMDB index mode (DOTTALK_SYSTEM_DEPS=ON). Thread "Add Rushmore-style index-assisted selection".
-Rushmore is Fox Software's technique (FoxPro 2.0), later Microsoft's; x64base calls it
-index-assisted selection.
+Rushmore is the technique of the Fox Software development team led by Dr. David Fulton (FoxPro 2.0), later Microsoft's; x64base calls its
+own engine Rangefinder (index-assisted selection).
 
 Table R1M: 1,000,000 rows, CREATE X64 (A N(10,0), B C(20), G C(6), C N(12,2), D D), loaded by
 IMPORTSQL from the same generator the columnar C0c check uses (A = 0..999999 in table order,

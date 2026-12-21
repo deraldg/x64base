@@ -121,6 +121,21 @@ from about 1992. The original author and license may be recorded in the owner's 
 restated here; credit is pending, and this entry is to be completed when they are found. Nothing in
 the tree includes the header today; it is kept for historical purposes (owner ruling, 2026-12-13).
 
+## Techniques we borrow
+
+**Rushmore, by the Fox Software development team led by Dr. David Fulton** -- the technique behind
+**Rangefinder**, x64base's index-assisted selection.
+
+Rushmore is the query optimization technique of FoxPro 2.0 (Fox Software, Perrysburg, Ohio,
+announced May 20, 1991). Dave Fulton and Eric Christensen designed it, and Christensen implemented
+it. Microsoft acquired Fox Software in 1992 and carried Rushmore into Visual FoxPro. Rangefinder
+borrows the idea (match each FOR/WHERE condition to an index, combine the row sets, read only the
+rows that survive, and report how a command was optimized); no Fox or Microsoft code or text is
+used, and "Rushmore" is used only to name the technique. The Rushmore name is usually said to come
+from the Mount Rushmore climax of Alfred Hitchcock's *North by Northwest* (1959), as the story is
+told. Lane docs: `docs/maintenance/lanes/rushmore_style_selection/` (name rationale:
+`ENGINE_NAME_RATIONALE_V1.md`).
+
 ---
 
 ## How to read this file
