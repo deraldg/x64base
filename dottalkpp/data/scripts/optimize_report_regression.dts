@@ -13,7 +13,9 @@
 * after each command, in plain words: the walk, the block skipping, whether
 * the condition was compiled once, and why SQLSEL did not seek. It never
 * changes an answer: OPR-1 (report OFF) and OPR-2 (report ON) count the same
-* rows, and OPR-9 (OFF again) prints no OPTIMIZE line.
+* rows, and OPR-9 (OFF again) prints no OPTIMIZE line. OPR-8 (step 4a,
+* DQ-0213): with SET OPTIMIZE ON the tag narrows COUNT FOR N = 5 to one
+* candidate and N > 2990 to eleven, and N = 0 says why it is never narrowed.
 *
 * OPRFIX: 3,000 rows, N = RECNO() (tagged), B = MOD(RECNO(), 10) (no tag).
 * ============================================================================
@@ -77,6 +79,10 @@ FORMULA "OPR-7-END"
 
 FORMULA "OPR-8-BEGIN"
 SET OPTIMIZE ON
+COUNT FOR N = 5
+COUNT FOR N > 2990
+COUNT FOR N = 0
+SET OPTIMIZE OFF
 FORMULA "OPR-8-END"
 
 SET OPTIMIZE REPORT OFF

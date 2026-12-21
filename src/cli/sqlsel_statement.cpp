@@ -1997,22 +1997,9 @@ struct WhereSeek {
     std::vector<std::string> declined;
 };
 
-// Plain decimal text (never exponent form: "100", not "1e+02") that reads
-// back as exactly v. The tag key builder parses this text like a stored field
-// value, so an exponent form would risk a mis-keyed seek. Empty = no seek.
-std::string seek_number_text(double v) {
-    if (!std::isfinite(v) || std::fabs(v) >= 1e15) return {};
-    char buf[64];
-    for (int decimals = 0; decimals <= 15; ++decimals) {
-        std::snprintf(buf, sizeof buf, "%.*f", decimals, v);
-        if (std::strtod(buf, nullptr) == v) {
-            std::string t = buf;
-            if (t == "-0") t = "0";
-            return t;
-        }
-    }
-    return {};
-}
+// Plain decimal text that reads back as exactly v (the shared index probe's
+// number_key_text, one copy for SQLSEL and the FOR commands). Empty = no seek.
+std::string seek_number_text(double v) { return cli::index_assist::number_key_text(v); }
 
 #if DOTTALK_HAS_XINDEX
 // The C-tag leading-blank rule and the tag restore live in the shared index

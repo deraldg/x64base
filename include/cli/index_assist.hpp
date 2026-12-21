@@ -37,6 +37,13 @@ namespace xindex { class IndexManager; }
 
 namespace cli::index_assist {
 
+// Plain decimal text (never exponent form: "100", not "1e+02") that reads
+// back as exactly v: the text a numeric tag key is built from. The key
+// builder parses it like a stored field value, so an exponent form would risk
+// a mis-keyed seek. Empty when v is not finite or |v| >= 1e15 (no seek).
+// Moved from SQLSEL (step 4a, 2026-12-21) so the FOR commands use the same.
+std::string number_key_text(double v);
+
 #if DOTTALK_HAS_XINDEX
 
 // The index a probe may ask: attached, CDX, and maintained on every write
