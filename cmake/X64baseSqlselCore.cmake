@@ -56,6 +56,9 @@ set(X64BASE_SQLSEL_CORE_SOURCES
   src/cli/display_catalog_read.cpp
   src/cli/row_key_plan.cpp
   src/cli/unique_registry.cpp
+  # Index-assisted selection S1 (2026-12-20 PT): the shared index probe the
+  # WHERE seek and the join key read call (one copy for SQLSEL and FOR).
+  src/cli/index_assist.cpp
 )
 
 # The absolute paths of the list under `root`, in `out_var`.
