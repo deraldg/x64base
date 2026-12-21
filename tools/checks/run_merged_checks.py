@@ -149,12 +149,22 @@ def summary_block(text: str) -> list[str]:
     return []
 
 
+# A zero count is not a failure: "FAIL 0", "FAIL=0", "FAIL: 0", "0 FAIL" (the ODBC gate line
+# "PASS 258, ... FAIL 0, SKIP 0" was graded FAIL on 2026-12-20, PR 606).
+ZERO_FAIL_RE = re.compile(r"\bFAIL(?:ED|S|URES?)?\s*[:=]?\s*0+\b(?!\.\d)|\b0+\s+FAIL(?:ED|S|URES?)?\b")
+FAIL_RE = re.compile(r"\bFAIL(ED)?\b")
+
+
+def is_fail_line(line: str) -> bool:
+    return bool(FAIL_RE.search(ZERO_FAIL_RE.sub(" ", line)))
+
+
 def verdict_of(text: str, exit_code: int) -> tuple[str, list[str]]:
     block = summary_block(text)
     if not block:
         return ("FAIL" if exit_code != 0 else "REVIEW"), []
     words = " ".join(block)
-    if re.search(r"\bFAIL(ED)?\b", words):
+    if any(is_fail_line(l) for l in block):
         return "FAIL", block
     if re.search(r"\bPASS(ED)?\b", words):
         return "OK", block
@@ -163,7 +173,7 @@ def verdict_of(text: str, exit_code: int) -> tuple[str, list[str]]:
 
 def counts(block: list[str]) -> tuple[int, int]:
     p = sum(1 for l in block if re.search(r"\bPASS(ED)?\b", l))
-    f = sum(1 for l in block if re.search(r"\bFAIL(ED)?\b", l))
+    f = sum(1 for l in block if is_fail_line(l))
     return p, f
 
 
