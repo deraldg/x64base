@@ -22,7 +22,7 @@ a shell. It shares the **same data root** as `dottalkpp`, so a token issued in t
   - `--data <dir>` DATA root (default `<cwd>/dottalkpp/data`). **Must match the CLI's data root** so
     identity catalog + board tables line up.
   - `--port <n>` listen port (default 8765).
-  - `--model <name>` Ollama model for `CHAT` (default `qwen2.5-coder:7b`).
+  - `--model <name>` Ollama model for `CHAT` (default `qwen3:8b` since 2026-12-21; `qwen2.5-coder:7b` before).
   - `--operator <member.key>` owner identity for save/restore + `SHUTDOWN` (default `member.derald`).
 - **Bind:** `127.0.0.1` only (loopback); the token is the trust boundary.
 

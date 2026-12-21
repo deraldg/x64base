@@ -51,6 +51,20 @@ features switched off. Its inference runs on **ggml / llama.cpp** (MIT), which i
 Each model the house pulls carries its own license and is credited in the model roster when it is
 added. Lane: AIF-187 (`docs/maintenance/X64BASE_OLLAMA_EXPANSION_SCOPING_V1.md`).
 
+The models the house runs or has measured, each under its own open license (roster:
+`dottalkpp/data/scripts/metadata/SYSMODEL_IMPORT_v1.csv`):
+
+- **Qwen3** and **Qwen3-Coder** by the Qwen team (Alibaba Cloud), Apache-2.0. `qwen3:8b` is the
+  default model for `CHAT` and `TALK`, and `qwen3-coder:30b` is the deep tier (owner, 2026-12-21).
+  **Qwen2.5-Coder**, also Apache-2.0, was the `CHAT` default before that.
+- **MiMo-V2.6** by Xiaomi MiMo, MIT. Measured as a default-tier candidate on 2026-12-21.
+- **Inkling 2 Mini** by Thinking Machines, Apache-2.0. Measured on 2026-12-21; it does not run yet
+  on the house's Ollama version.
+- **nomic-embed-text** by Nomic AI, Apache-2.0, the embedding model for local RAG; and
+  **Mistral 7B** by Mistral AI, Apache-2.0, kept for the benchmark and the lab.
+
+Measurements: `docs/maintenance/X64BASE_HOUSE_MODEL_SHORTLIST_2026-12_V1.md`.
+
 **Moodle** (GPL-3.0, Moodle HQ and contributors, `github.com/moodle/moodle`) and **moodle-docker**
 (GPL-3.0, `github.com/moodlehq/moodle-docker`) -- the LMS behind `MOODLE` and the local test site it
 is proven against (`labtalk/lti/sandbox/moodle_sandbox.sh`), which is also the LTI 1.3 test platform.

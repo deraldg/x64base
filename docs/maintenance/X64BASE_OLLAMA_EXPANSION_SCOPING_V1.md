@@ -74,7 +74,7 @@ gates or the manual pipeline may come to need Ollama.
 | Minimal raw-socket HTTP/1.1 POST, loopback, plaintext, no TLS | `src/bbs/bbs_server.cpp:177` (`http_post_local`) |
 | Host `127.0.0.1`, port `11434`, path `/api/generate` are **literals** | `src/bbs/bbs_server.cpp:220` |
 | Error text names its own diagnosis | `src/bbs/bbs_server.cpp:186` |
-| Default model `qwen2.5-coder:7b`; `--model` on the daemon, `MODEL` on `BBS SERVE` | `src/tools/bbsd_main.cpp:37`, `src/cli/cmd_bbs.cpp:207` |
+| Default model `qwen2.5-coder:7b` (changed to `qwen3:8b` 2026-12-21, section 10c); `--model` on the daemon, `MODEL` on `BBS SERVE` | `src/tools/bbsd_main.cpp:37`, `src/cli/cmd_bbs.cpp:207` |
 | Accept loop serves **one connection at a time**; a CHAT turn blocks every other client | `src/bbs/bbs_server.cpp` header; `docs/ai-friendly/AI_BBS_LANE_V1.md:76` |
 | Per-session identity (M4.1) **not landed**: no `thread_local` in `src/identity` or `src/bbs` | measured 2026-12-10 (grep) |
 
@@ -528,6 +528,18 @@ separate test start of a server) and CPU package power.
 
 Items 1 and 2 begin after O1 is proven (both servers up, cloud off, matched
 versions). Items 3 to 5 stay background work, no deadline (O-l).
+
+---
+
+## 10c. Default and deep tier ruling (owner 2026-12-21)
+
+The roster was measured again with three new open models (MiMo-V2.6 9B, Qwen3-Coder 30B, Inkling 2
+Mini) on 2026-12-21. Owner, decision card: **`qwen3:8b` is the default model for CHAT and TALK**,
+and **`qwen3-coder:30b` is the deep tier**. `qwen2.5-coder:7b` is demoted (it was the CHAT default;
+it returns tool calls as text) and so is `qwen3:14b` (the old deep tier, kept for the item 5 lab).
+CHAT's source default (`BBS SERVE`, `dottalk_bbsd --model`) is now `qwen3:8b`; TALK already was.
+Measurements, method and follow-ups (the scheduled task still passes the old model; CHAT has no
+per-request model): `X64BASE_HOUSE_MODEL_SHORTLIST_2026-12_V1.md`.
 
 ---
 
