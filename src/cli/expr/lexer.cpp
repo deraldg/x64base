@@ -122,6 +122,11 @@ Token Lexer::next() {
     ++m_i; return Token{TokKind::Eq, "="};
   }
   if (c=='!' && peekch()=='=') { m_i+=2; return Token{TokKind::Ne, "!="}; }
+  // DQ-0224 / DQ-0211 item 3 (owner card 2026-12-21, "All three, as
+  // recommended"): a lone `!` is NOT, as in FoxPro and Clipper (`!DELETED()`,
+  // `!L`, `!(A > 5)`). It used to refuse as an unknown character in COUNT,
+  // LIST and SQLSEL, and SCAN FOR matched no row in silence until DQ-0208.
+  if (c=='!') { ++m_i; return Token{TokKind::KW_NOT, "!"}; }
 
   // xBase NOT-EQUAL, added 2026-08-27. `<>` is the canonical spelling in dBase,
   // FoxPro and Clipper, and `#` is its short form; `cmd_locate.cpp:260`,

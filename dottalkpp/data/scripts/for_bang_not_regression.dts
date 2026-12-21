@@ -1,0 +1,66 @@
+* ============================================================================
+* FOR_BANG_NOT -- `!` is NOT in FOR and WHERE conditions, as in FoxPro
+*
+* Status: CANDIDATE / explicit-run. DQ-0224, DQ-0211 item 3 (2026-12-21 PT),
+* owner card "All three, as recommended", index-assisted selection lane.
+* Safety: MUTATING (SANDBOX only; self-bootstrapping and self-erasing)
+*
+* WHY THIS SPEC EXISTS. The expression lexer knew `!=` but not a lone `!`, so
+* COUNT FOR !L, LIST FOR !DELETED() and SQLSEL ... WHERE !L refused with
+* "unexpected character '!'", and SCAN FOR !L matched no row in silence until
+* DQ-0208. `!` now lexes as NOT. BNG-1..BNG-4: COUNT, LIST, SCAN and SQLSEL
+* give the NOT answer (pre-change: refused, or 0 matches). BNG-5: `!=` is still
+* not-equal, and `!` inside a string is just a character.
+*
+* BNGFIX: 10 rows, L = .T. on rows 3, 6, 9; row 10 deleted; C = '!' on row 1.
+* ============================================================================
+
+SET ECHO OFF
+SET TALK OFF
+STOP_ON_ERROR OFF
+SET PATH DBF dbf/sandbox
+SET PATH INDEXES indexes/sandbox
+SET PATH LMDB lmdb/sandbox
+
+FORMULA "BNG-BEGIN"
+
+ERASE TABLE BNGFIX CONFIRM
+CREATE X64 BNGFIX (ID N(4,0), C C(4), L L)
+USE BNGFIX
+APPEND MANY 10
+SQLSEL UPDATE BNGFIX SET ID = RECNO() WHERE RECNO() > 0
+SQLSEL UPDATE BNGFIX SET L = .T. WHERE MOD(ID, 3) = 0
+SQLSEL UPDATE BNGFIX SET C = '!' WHERE ID = 1
+DELETE FOR ID = 10
+SET DELETED ON
+
+FORMULA "BNG-1-BEGIN"
+COUNT FOR !L
+COUNT FOR NOT L
+COUNT FOR !(ID > 4) AND !L
+FORMULA "BNG-1-END"
+
+FORMULA "BNG-2-BEGIN"
+GO TOP
+LIST ID FOR !L .AND. ID < 3
+FORMULA "BNG-2-END"
+
+FORMULA "BNG-3-BEGIN"
+GO TOP
+SCAN FOR !L .AND. ID > 7
+? ID
+ENDSCAN
+FORMULA "BNG-3-END"
+
+FORMULA "BNG-4-BEGIN"
+SQLSEL SELECT COUNT(*) FROM BNGFIX WHERE !L
+FORMULA "BNG-4-END"
+
+FORMULA "BNG-5-BEGIN"
+COUNT FOR ID != 2
+COUNT FOR C = '!'
+FORMULA "BNG-5-END"
+
+USE
+ERASE TABLE BNGFIX CONFIRM
+FORMULA "BNG-END"
