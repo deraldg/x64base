@@ -320,6 +320,7 @@ enum class RegressionValidator {
     CdxSeekV1,           // 2026-12-14 SEEK/INDEXSEEK under CDX through IIndexBackend::walkValue
     InxSeekV1,           // 2026-12-21 bare SEEK under a single-order .inx reads the field from its header
     ReplaceScopeV1,      // 2026-12-21 scoped REPLACE (DQ-0216)
+    ScopeOrderV1,        // 2026-12-21 REST / NEXT n follow the index order (DQ-0220)
     CnxSkipOrderV1,      // 2026-12-14 SKIP / ERSATZ under CNX follow the index's own order
     CnxTreeWalkV1,       // 2026-12-14 SKIP / GO TOP under a BPTREE CNX order walk the tree
     IndexContractV1,     // 2026-12-14 one answer table across every index container/engine pair
@@ -467,7 +468,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 210> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 211> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -2357,11 +2358,20 @@ constexpr std::array<RegressionSpec, 210> kRegressionSpecs{{
     {
         "REPLACE_SCOPE",
         "replace_scope_regression.dts",
-        "SCOPED REPLACE (DQ-0216, owner card 2026-12-21 'Add scoped REPLACE'; found by the local-model test, whose models wrote REPLACE ALL GPA WITH 4 FOR MAJOR = \"MATH\" and were refused). REPLACE <field> WITH <value> takes ALL, REST, NEXT n or RECORD n, FOR and WHILE after the value, and the scope may come before the field as in dBase; FOR alone means ALL and WHILE means REST, stopping at the first false row. TWO PHASES: every row is selected and its WITH value evaluated and checked (currency, width/type, constraint gate, table-buffer room) before any row is written, so one bad row writes nothing; the writes then go through the same funnel as single-record REPLACE (TABLE ON buffers, ROLLBACK undoes; TABLE OFF maintains indexes). ReplaceScopeV1 grades twenty RS_ field markers in order and ten exact blocks: S1 the model-test form with the cursor kept, S2 a per-row value, S3 trailing ALL / NEXT 2 / RECORD 4, S4 WHILE stopping, S5 FOR with WHILE, S6 SET FILTER and SET DELETED, S7 a CDX tag following the write (SEEK), S8 TABLE ON then ROLLBACK; W1 a value that fits three rows but not record 3 writes no row (the two-phase discriminator), W2/W3 an unevaluable FOR / WHILE, W4 a memo field (refused in the scoped form), W5 two scopes, W6 NEXT 0. NOT CLAIMED: REST and NEXT under an index order follow the shared selector, which compares record numbers, not order position. Disk sandbox (dbf/sandbox, indexes/sandbox, lmdb/sandbox), RSCFIX erased at both ends; needs an LMDB build; mints no catalog row. Explicit-run until soaked.",
+        "SCOPED REPLACE (DQ-0216, owner card 2026-12-21 'Add scoped REPLACE'; found by the local-model test, whose models wrote REPLACE ALL GPA WITH 4 FOR MAJOR = \"MATH\" and were refused). REPLACE <field> WITH <value> takes ALL, REST, NEXT n or RECORD n, FOR and WHILE after the value, and the scope may come before the field as in dBase; FOR alone means ALL and WHILE means REST, stopping at the first false row. TWO PHASES: every row is selected and its WITH value evaluated and checked (currency, width/type, constraint gate, table-buffer room) before any row is written, so one bad row writes nothing; the writes then go through the same funnel as single-record REPLACE (TABLE ON buffers, ROLLBACK undoes; TABLE OFF maintains indexes). ReplaceScopeV1 grades twenty RS_ field markers in order and ten exact blocks: S1 the model-test form with the cursor kept, S2 a per-row value, S3 trailing ALL / NEXT 2 / RECORD 4, S4 WHILE stopping, S5 FOR with WHILE, S6 SET FILTER and SET DELETED, S7 a CDX tag following the write (SEEK), S8 TABLE ON then ROLLBACK; W1 a value that fits three rows but not record 3 writes no row (the two-phase discriminator), W2/W3 an unevaluable FOR / WHILE, W4 a memo field (refused in the scoped form), W5 two scopes, W6 NEXT 0. REST and NEXT under an index order are graded by SCOPE_ORDER (DQ-0220). Disk sandbox (dbf/sandbox, indexes/sandbox, lmdb/sandbox), RSCFIX erased at both ends; needs an LMDB build; mints no catalog row. Explicit-run until soaked.",
         false,
         false,
         RegressionValidator::ReplaceScopeV1,
         true    // REPLACE counts and refusals are cli::cmdout lines
+    },
+    {
+        "SCOPE_ORDER",
+        "scope_order_regression.dts",
+        "REST AND NEXT n FOLLOW THE INDEX ORDER (DQ-0220, found 2026-12-21 while building scoped REPLACE; owner the same day: 'no separate pr -- continue work under current umbrella'). The shared selector (cli::scan::collect_selected_recnos, behind DELETE, RECALL and scoped REPLACE) read REST / NEXT n as 'rows whose record number is at or above the current one', so under an index order REST from B in A,B,C,D,E took B and E, and DELETE REST from D (record 1) deleted every row. apply_scope now starts at the current row's POSITION in the walk order, as dBase and FoxPro do; physical order reads the same either way, and a current row outside the order keeps the old reading. One VFP table SOR_T (records D C A B E) with an INX on NAME. ScopeOrderV1 grades five exact blocks and eleven true markers: O1 REPLACE REST from B (4 rows), O2 REPLACE NEXT 2 from C (C and D), O3 REPLACE ... WHILE NAME <= \"D\" from B (3 rows), O4 DELETE REST from D (2 rows), and O6 the counterweight, REPLACE REST from record 2 with no order (4 rows). MEASURED BEFORE THE FIX (cloud Linux 2026-12-21): O1 2, O3 1, O4 5 deleted, with the markers false. NOT CLAIMED: RECALL REST / NEXT walk physical order on purpose (an order vector may leave deleted rows out). Disk sandbox (dbf/sandbox, indexes/sandbox), SOR_T erased at both ends; leaves SET DELETED OFF; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::ScopeOrderV1,
+        true    // REPLACE and DELETE counts are cli::cmdout lines
     },
     {
         "ODBC_CLIENT",
@@ -9387,6 +9397,36 @@ bool validate_replace_scope(const RegressionSpec& spec, const std::string& trans
     return true;
 }
 
+// SCOPE_ORDER (2026-12-21 PT, DQ-0220): REST / NEXT n follow the index order.
+bool validate_scope_order(const RegressionSpec& spec, const std::string& transcript)
+{
+    const char* L = "SCOPE_ORDER";
+    static constexpr std::array<const char*, 1> o1{{"REPLACE: 4 replaced"}};
+    static constexpr std::array<const char*, 1> o2{{"REPLACE: 2 replaced"}};
+    static constexpr std::array<const char*, 1> o3{{"REPLACE: 3 replaced"}};
+    static constexpr std::array<const char*, 1> o4{{"2 deleted"}};
+    static constexpr std::array<const char*, 1> o6{{"REPLACE: 4 replaced"}};
+    if (!require_exact_transcript_block(transcript, L, "SO-O1", o1) ||
+        !require_exact_transcript_block(transcript, L, "SO-O2", o2) ||
+        !require_exact_transcript_block(transcript, L, "SO-O3", o3) ||
+        !require_exact_transcript_block(transcript, L, "SO-O4", o4) ||
+        !require_exact_transcript_block(transcript, L, "SO-O6", o6)) {
+        return false;
+    }
+    static constexpr std::array<const char*, 11> kMarkers = {{
+        "SO_M01_rest_took_c", "SO_M02_rest_took_d", "SO_M03_rest_left_a",
+        "SO_M04_next_took_d", "SO_M05_next_left_b", "SO_M06_while_took_d",
+        "SO_M07_while_left_e", "SO_M08_delete_left_a", "SO_M09_delete_took_e",
+        "SO_M10_physical_left_rec1", "SO_M11_physical_took_rec3"
+    }};
+    if (!validate_true_marker_contract(transcript, spec.name, "SO_", kMarkers)) {
+        return false;
+    }
+    std::cout << "SCOPE_ORDER: PASS -- REST, NEXT n and WHILE start at the current row's place\n"
+                 "  in the index order for REPLACE and DELETE; physical order is unchanged.\n";
+    return true;
+}
+
 // WRITE_FOR_REFUSE (2026-12-15 PT): DELETE/RECALL/REPLACE refuse a FOR they
 // cannot use, before any row changes.
 bool validate_write_for_refuse(const RegressionSpec& spec, const std::string& transcript)
@@ -13947,6 +13987,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_write_for_refuse(spec, transcript);
         case RegressionValidator::ReplaceScopeV1:
             return validate_replace_scope(spec, transcript);
+        case RegressionValidator::ScopeOrderV1:
+            return validate_scope_order(spec, transcript);
         case RegressionValidator::OdbcClientV1:
             return validate_odbc_client(transcript);
         case RegressionValidator::CmdHelpRootsV1:
