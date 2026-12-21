@@ -95,8 +95,8 @@ To write a new key, on a machine with SQL Server:
 
 ## What it found in x64base
 
-Each has a row in `coordination/DEV_QUEUE.csv`: DQ-0233 (SUM of a double field loses its
-decimals), DQ-0234 (a table alias inside SUM on a one-table query), DQ-0235 (no exact decimal
+Each has a row in `coordination/DEV_QUEUE.csv`: DQ-0233 (SUM of a double field lost its
+decimals; fixed 2026-12-21), DQ-0234 (a table alias inside SUM on a one-table query), DQ-0235 (no exact decimal
 arithmetic), DQ-0236 (three small SQL gaps), DQ-0237 (text comparison rules missing from the
 manual) and DQ-0239 (USE writes a file beside a FoxPro table).
 

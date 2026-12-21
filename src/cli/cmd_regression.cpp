@@ -1092,7 +1092,7 @@ constexpr std::array<RegressionSpec, 218> kRegressionSpecs{{
     {
         "SQLSEL_AGGREGATES",
         "sqlsel_group_aggregate_regression.dts",
-        "SQLsel P4.6 (AIF-074): typed GROUP BY and HAVING plus COUNT(*), COUNT(column), SUM, AVG, MIN, and MAX over single-table and joined TupleRow sources. Seven marked SQLsel row sets are compared with an in-run SQLite oracle whose blank numeric inputs are mapped to NULL. The validator pins R28 skip-and-report counts, SQL clause order, date MIN/MAX typing, join-source aggregation, two cursor restorations, one join fence/path, and five corrective aggregate/grouping refusals. Self-erasing SANDBOX fixtures. Explicit-run pending mutation proof, independent review, and soak.",
+        "SQLsel P4.6 (AIF-074): typed GROUP BY and HAVING plus COUNT(*), COUNT(column), SUM, AVG, MIN, and MAX over single-table and joined TupleRow sources; SUM and AVG over a B (double) field keep its decimals (DQ-0233). Twelve marked SQLsel row sets are compared with an in-run SQLite oracle whose blank numeric inputs are mapped to NULL. The validator pins R28 skip-and-report counts, SQL clause order, date MIN/MAX typing, join-source aggregation, two cursor restorations, one join fence/path, and five corrective aggregate/grouping refusals. Self-erasing SANDBOX fixtures. Explicit-run pending mutation proof, independent review, and soak.",
         false,
         false,
         RegressionValidator::SqlselAggregatesV1
@@ -5278,14 +5278,20 @@ bool validate_sqlsel_date_arith(const std::string& transcript)
 
 bool validate_sqlsel_aggregates(const std::string& transcript)
 {
-    static constexpr std::array<SqlselOraclePair, 7> pairs{{
+    static constexpr std::array<SqlselOraclePair, 12> pairs{{
         {"SQLSEL-GA-GLOBAL", "SQLSEL-GA-O1"},
         {"SQLSEL-GA-GROUPED", "SQLSEL-GA-O2"},
         {"SQLSEL-GA-HAVING-COUNT", "SQLSEL-GA-O3"},
         {"SQLSEL-GA-HAVING-AVG", "SQLSEL-GA-O4"},
         {"SQLSEL-GA-WHERE", "SQLSEL-GA-O5"},
         {"SQLSEL-GA-DATE", "SQLSEL-GA-O6"},
-        {"SQLSEL-GA-JOIN", "SQLSEL-GA-O7"}
+        {"SQLSEL-GA-JOIN", "SQLSEL-GA-O7"},
+        // DQ-0233: SUM / AVG over a B (double) field keep its decimals.
+        {"SQLSEL-GA-DOUBLE", "SQLSEL-GA-O8"},
+        {"SQLSEL-GA-DOUBLE-HAVING", "SQLSEL-GA-O9"},
+        {"SQLSEL-GA-DOUBLE-EXPR", "SQLSEL-GA-O10"},
+        {"SQLSEL-GA-DOUBLE-JOIN", "SQLSEL-GA-O11"},
+        {"SQLSEL-GA-DOUBLE-WINDOW", "SQLSEL-GA-O12"}
     }};
     static constexpr std::array<const char*, 2> cursors{{
         "GA_C1_fact_cursor_restored:.T.",
@@ -5322,8 +5328,9 @@ bool validate_sqlsel_aggregates(const std::string& transcript)
         transcript, "SQLSEL: aggregation produced ");
     const std::size_t join_fences = transcript_count(
         transcript, "SQLSEL: INNER JOIN read transaction -- table fence (SQLAGG -> SQLDEPT).");
-    if (aggregate_reports != pairs.size() || join_fences != 1) {
-        std::cout << "SQLSEL AGGREGATE ORACLE: FAIL -- expected 7 aggregation reports and "
+    // Every pair but the window one, which aggregates without grouping.
+    if (aggregate_reports != pairs.size() - 1 || join_fences != 1) {
+        std::cout << "SQLSEL AGGREGATE ORACLE: FAIL -- expected 11 aggregation reports and "
                      "one joined-source read fence; got "
                   << aggregate_reports << " and " << join_fences << ".\n";
         return false;
@@ -5332,7 +5339,7 @@ bool validate_sqlsel_aggregates(const std::string& transcript)
     std::cout << "SQLSEL AGGREGATE ORACLE: PASS -- " << pairs.size() << '/'
               << pairs.size() << " ordered row sets equal SQLite; GROUP BY/HAVING, aliases, and six "
                  "aggregates proven; R28 blank split reported; typed date and joined TupleRow "
-                 "sources proven; cursors 2/2; refusals 5/5.\n";
+                 "sources proven; B (double) decimals kept; cursors 2/2; refusals 5/5.\n";
     return true;
 }
 
