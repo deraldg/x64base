@@ -14,7 +14,10 @@ WORKSPACE: 0 area(s) closed.
 . ; AMOUNT jumps around, so the two fields are stored very differently.
 . Created <DATA>/tmp/demos/columnar_tour/dbf/SALES.dbf [X64]
 Opened <DATA>/tmp/demos/columnar_tour/dbf/SALES.dbf with 0 records.
-. . SQLSEL: UPDATE affected 10000 row(s); committed through table buffer + WAL.
+. . ; The fill below runs under LOCK TABLE. Holding the whole table, each
+. ; UPDATE skips the per-row write locks it would otherwise take, which is
+. ; the usual way to do one-user bulk work.
+. LOCK: table locked.
 . SQLSEL: UPDATE affected 10000 row(s); committed through table buffer + WAL.
 . SQLSEL: UPDATE affected 10000 row(s); committed through table buffer + WAL.
 . SQLSEL: UPDATE affected 10000 row(s); committed through table buffer + WAL.
@@ -24,6 +27,8 @@ Opened <DATA>/tmp/demos/columnar_tour/dbf/SALES.dbf with 0 records.
 . SQLSEL: UPDATE affected 10000 row(s); committed through table buffer + WAL.
 . SQLSEL: UPDATE affected 10000 row(s); committed through table buffer + WAL.
 . SQLSEL: UPDATE affected 10000 row(s); committed through table buffer + WAL.
+. SQLSEL: UPDATE affected 10000 row(s); committed through table buffer + WAL.
+. UNLOCK: table unlocked.
 . Closed.
 . Opened SALES (v64) : Record count 100000
 Valid Index/Indices   : CDX, CNX

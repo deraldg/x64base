@@ -450,6 +450,19 @@ pieces:
   and lineitem is not clustered on a date, so little change is expected. The
   Windows check measures SF0.01 and SF1 with and without copies (Check-COLDEMO).
 
+Follow-up 2026-12-21 PT. On Grimwood the demo took about 510 s and
+run_demo.py's 300 s limit killed it (PR 605's check showed "RUN"). Almost all
+of it was the ten 10,000-row setup UPDATEs: with record-level write locks on
+(the default since 2026-12-19) every staged row creates and removes its own
+lock file, about 4 ms a row on Windows (Linux strace: 400,362 opens and
+200,096 unlinks for the fill). A run killed mid-fill also leaves thousands of
+SALES.dbf.lock.<recno> files behind. The demo now fills under LOCK TABLE:
+SQLSEL borrows a lock the caller already holds and takes no row locks
+(sqlsel_statement.cpp enlist_sql_transaction, "borrowed"). Linux: 347 opens,
+60 unlinks, demo 10.6 -> 5.4 s. The 50-row UPDATE in part D still takes the
+normal row-lock path. The per-row cost itself is a record-locks question
+(escalation past N rows), raised with the owner, not changed here.
+
 ## Next
 
 - Candidate: a NULL WHERE cell decided by SQL three-valued logic instead
