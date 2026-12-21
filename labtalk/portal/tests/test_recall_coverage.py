@@ -1,3 +1,13 @@
+# @dottalk.file v1
+# subsystem: portal
+# layer: test
+# owns: unit tests for that every recall trigger resolves to a real, non-thin working set
+# project: project.x64base.runtime
+# lane: AIF-082
+# owner: member.derald
+# status: candidate
+# entry: python -m unittest labtalk/portal/tests/test_recall_coverage.py
+# invoked_by: manual
 """Every recall trigger must resolve to a real, non-thin working set.
 
 WHY THIS EXISTS (AIF-118, 2026-08-16)

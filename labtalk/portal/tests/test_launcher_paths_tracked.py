@@ -1,3 +1,13 @@
+# @dottalk.file v1
+# subsystem: portal
+# layer: test
+# owns: unit tests for that every Portal launcher entry points at a file git tracks
+# project: project.x64base.runtime
+# lane:
+# owner: member.derald
+# status: candidate
+# entry: python -m unittest labtalk/portal/tests/test_launcher_paths_tracked.py
+# invoked_by: manual
 """Every launcher entry (portal.launchers and portal.launchers.*) must point at a file git tracks.
 
 Added 2026-12-14. Four Launchers-tab entries pointed at scripts that existed

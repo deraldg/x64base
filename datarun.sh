@@ -1,4 +1,14 @@
 #!/usr/bin/env bash
+# @dottalk.file v1
+# subsystem: launcher
+# layer: launcher
+# owns: WSL/Linux peer of datarun.ps1: stage the newest Linux dottalkpp build and run it over dottalkpp/data
+# project: project.x64base.runtime
+# lane:
+# owner: member.derald
+# status: candidate
+# entry: bash ./datarun.sh [command lines]
+# invoked_by: manual
 set -euo pipefail
 
 # WSL/Linux peer of datarun.ps1.

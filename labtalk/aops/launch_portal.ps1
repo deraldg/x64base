@@ -1,3 +1,13 @@
+# @dottalk.file v1
+# subsystem: portal
+# layer: launcher
+# owns: open the LabTalk Portal window (labtalk/portal/labtalk_portal.py)
+# project: project.x64base.runtime
+# lane:
+# owner: member.derald
+# status: candidate
+# entry: pwsh -File labtalk/aops/launch_portal.ps1
+# invoked_by: manual
 param(
     [Parameter(ValueFromRemainingArguments = $true)]
     [string[]]$AppArgs

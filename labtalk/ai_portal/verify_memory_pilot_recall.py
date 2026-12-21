@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: ai_portal
+# layer: gate
+# owns: proof of the approved AIF-136 M4 cognitive-demotion recall behaviour
+# project: project.x64base.runtime
+# lane: AIF-136
+# owner: member.derald
+# status: candidate
+# entry: python labtalk/ai_portal/verify_memory_pilot_recall.py
+# invoked_by: labtalk/ai_portal/refresh_portal_state.py
 """Prove the approved AIF-136 M4 cognitive-demotion recall behavior."""
 
 from __future__ import annotations

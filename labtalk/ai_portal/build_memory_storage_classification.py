@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: ai_portal
+# layer: generator
+# owns: the non-destructive AIF-136 M2 memory and storage classification and lineage report
+# project: project.x64base.runtime
+# lane: AIF-136
+# owner: member.derald
+# status: candidate
+# entry: python labtalk/ai_portal/build_memory_storage_classification.py
+# invoked_by: labtalk/ai_portal/refresh_portal_state.py
 """Build the non-destructive AIF-136 M2 classification and lineage report.
 
 This tool consumes the M1 inventory. It does not open database payloads, hash

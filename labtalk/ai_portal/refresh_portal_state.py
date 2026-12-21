@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: ai_portal
+# layer: generator
+# owns: refresh or check every generated AI Portal state file as one bounded operation
+# project: project.x64base.runtime
+# lane: AIF-136
+# owner: member.derald
+# status: candidate
+# entry: python labtalk/ai_portal/refresh_portal_state.py [--check]
+# invoked_by: manual
 """Refresh or check the generated AI Portal state as one bounded operation.
 
 The default set is the fast onboarding/control plane. The AIF-136 physical

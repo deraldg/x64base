@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# @dottalk.file v1
+# subsystem: ai_portal
+# layer: generator
+# owns: the bounded AIF-136 history summary built from the approved M3 manifest
+# project: project.x64base.runtime
+# lane: AIF-136
+# owner: member.derald
+# status: candidate
+# entry: python labtalk/ai_portal/build_portal_history_summary.py
+# invoked_by: labtalk/ai_portal/refresh_portal_state.py
 """Build the bounded AIF-136 history summary from the approved M3 manifest."""
 
 from __future__ import annotations
