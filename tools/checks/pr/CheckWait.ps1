@@ -1,0 +1,196 @@
+# CheckWait.ps1 -- shared waits for the Windows check scripts (tools/checks/pr).
+#
+# Dot-source it near the top of a check script:
+#     . (Join-Path $PSScriptRoot 'CheckWait.ps1')
+# (a copy run from D:\code\ccode\tmp finds it with the fallback path below).
+#
+# Three things every check needs, written once instead of in each script
+# (owner go 2026-12-21 PT, after Check-FIELDCALL waited 10 minutes on idle
+# MSBuild workers and then failed 38/39 because a second check's curated suite
+# ran in the same data folder at the same minute):
+#
+#   Invoke-CheckBuild    waits for other builds, then runs cmake --build, with
+#                        the LNK1104 and Workbench-staging retries the scripts
+#                        already had. It no longer waits on idle MSBuild worker
+#                        nodes (/nodemode: with no live parent), and its own
+#                        build sets MSBUILDDISABLENODEREUSE=1 so it leaves none.
+#   Enter-CheckData      takes the development data folder before the first
+#   Exit-CheckData       engine run (spec, suite, probe) and gives it back in
+#                        the script's finally. Two checks never run specs in
+#                        dottalkpp\data at once: the second one waits its turn.
+#                        The guard is a lock file held open (freed by Windows if
+#                        the script dies) and, when the BBS daemon knows the key,
+#                        the conch data:ccode too, so CONCH STATUS shows who
+#                        holds the data folder and the queue is first come,
+#                        first served.
+#
+# The build folder itself is not leased here: that is DQ-0225 (conch key
+# build:ccode, rulings pending). When it lands, Invoke-CheckBuild is the one
+# place to take it.
+#
+# Rules this file keeps (see the check-script notes): no function is named
+# after an exe or a cmdlet; nothing touches another process's memory.
+
+$script:CheckWaitData = 'D:\code\ccode\dottalkpp\data'
+$script:CheckDataLock = $null
+$script:CheckDataConch = $false
+# The conch client (Enter-Conch, Release-Conch). Loading it runs nothing.
+$script:CheckWaitConchClient = 'D:\code\ccode\tools\git\Assert-GitReady.ps1'
+$script:CheckWaitHasConch = $false
+if (Test-Path -LiteralPath $script:CheckWaitConchClient) {
+    . $script:CheckWaitConchClient
+    $script:CheckWaitHasConch = $true
+}
+
+function Get-CheckOtherBuilds {
+    # Compiler, linker, MSBuild, cmake and ninja processes other than this one.
+    # An MSBuild worker node (command line holds /nodemode:) whose parent has
+    # exited is idle: MSBuild keeps it about 15 minutes for reuse, and it
+    # writes nothing. A live build still shows through its own MSBuild, cmake,
+    # cl or link process, so dropping idle workers loses no real build.
+    $all = @(Get-CimInstance Win32_Process -Filter "Name='MSBuild.exe' OR Name='cl.exe' OR Name='link.exe' OR Name='lib.exe' OR Name='cmake.exe' OR Name='ninja.exe'" -ErrorAction SilentlyContinue |
+        Where-Object { $_.ProcessId -ne $PID })
+    $live = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | ForEach-Object { $_.ProcessId })
+    @($all | Where-Object {
+        -not ($_.Name -eq 'MSBuild.exe' -and "$($_.CommandLine)" -match '/nodemode:' -and ($live -notcontains $_.ParentProcessId))
+    })
+}
+
+function Format-CheckBuilds($procs) {
+    ($procs | ForEach-Object {
+        $par = Get-CimInstance Win32_Process -Filter "ProcessId=$($_.ParentProcessId)" -ErrorAction SilentlyContinue
+        $cmd = "$($_.CommandLine)"; if ($cmd.Length -gt 120) { $cmd = $cmd.Substring(0, 120) + '...' }
+        "$($_.Name) PID $($_.ProcessId) (parent $(if ($par) { "$($par.Name) PID $($par.ProcessId)" } else { 'exited' })): $cmd"
+    }) -join '; '
+}
+
+function Wait-CheckBuilds {
+    param([int]$Minutes = 10)
+    $deadline = (Get-Date).AddMinutes($Minutes)
+    while ((Get-CheckOtherBuilds).Count -gt 0 -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 10 }
+}
+
+function Invoke-CheckBuild {
+    # Waits for other builds, builds, retries twice on LNK1104 or a held
+    # Workbench copy. Writes verdict rows; throws when the build fails.
+    param(
+        [Parameter(Mandatory)][string[]]$BuildArgs,
+        [Parameter(Mandatory)][string]$RunLog,
+        [Parameter(Mandatory)][System.Collections.IDictionary]$Verdicts
+    )
+    # This build leaves no idle worker nodes behind for the next check to see.
+    $env:MSBUILDDISABLENODEREUSE = '1'
+    $others = Get-CheckOtherBuilds
+    if ($others.Count -gt 0) {
+        "Builds already running before this one: $(Format-CheckBuilds $others)" | Out-File -Append -FilePath $RunLog
+        Write-Host "Another build is running ($($others.Count) process(es)); waiting up to 10 minutes for it to finish..."
+        Wait-CheckBuilds -Minutes 10
+        $Verdicts['Other build before ours'] = "WAITED ($(Format-CheckBuilds $others))"
+    }
+    # A failed cmake must not throw here: its exit code drives the retries.
+    # Local to this function, so the caller's own setting is left alone.
+    $PSNativeCommandUseErrorActionPreference = $false
+    $mark = if (Test-Path $RunLog) { (Get-Content $RunLog).Count } else { 0 }
+    cmake @BuildArgs *>&1 | Out-File -Append -FilePath $RunLog
+    $rc = $LASTEXITCODE
+    for ($try = 1; $rc -ne 0 -and $try -le 2; $try++) {
+        $tailLog = Get-Content $RunLog | Select-Object -Skip $mark
+        if ($tailLog -match 'StageWorkbench: could not copy') {
+            $Verdicts['Workbench staging'] = 'WARN (a running Workbench held dottalkpp\bin\arctictalk_workbench.exe; not staged, built again without it)'
+        }
+        elseif ($tailLog -match 'LNK1104') {
+            $held = ($tailLog | Where-Object { $_ -match 'LNK1104' } | Select-Object -First 1).Trim()
+            $now = Get-CheckOtherBuilds
+            $Verdicts["Build retry $try"] = "WARN ($($held.Substring(0, [Math]::Min(160, $held.Length))); other builds then: $(if ($now.Count) { Format-CheckBuilds $now } else { 'none seen' }))"
+            Wait-CheckBuilds -Minutes 10
+            Start-Sleep -Seconds 5
+        }
+        else { break }
+        $mark = (Get-Content $RunLog).Count
+        cmake @BuildArgs *>&1 | Out-File -Append -FilePath $RunLog
+        $rc = $LASTEXITCODE
+    }
+    if ($rc -ne 0) { throw "cmake build failed (exit $rc); see the runs log" }
+    $Verdicts['Build (Release)'] = 'PASS'
+}
+
+function Get-CheckCallerName {
+    $frame = Get-PSCallStack | Where-Object { $_.ScriptName -and $_.ScriptName -notlike '*CheckWait.ps1' } | Select-Object -First 1
+    if ($frame) { Split-Path -Leaf $frame.ScriptName } else { 'a check script' }
+}
+
+function Enter-CheckDataConch {
+    # The conch data:ccode, only when this daemon knows the key (a daemon built
+    # before the key was added says "unknown key": then the lock file alone
+    # guards, and no fallback warning is written). Returns $true when taken.
+    param([string]$Reason)
+    if (-not $script:CheckWaitHasConch) { return $false }
+    try {
+        $cred = Get-ConchCredential
+        $r = Invoke-ConchLine -Line 'STATUS data:ccode' -Cred $cred -TimeoutMs 5000
+    }
+    catch { return $false }
+    if ($r.Error -or $r.Lines.Count -eq 0 -or $r.Lines[0] -like 'ERR*') { return $false }
+    return [bool](Enter-Conch -Repo 'D:\code\ccode' -Key 'data:ccode' -Ttl 900 -WaitSeconds 3600 -Reason $Reason)
+}
+
+function Enter-CheckData {
+    # Take the data folder before the first engine run. Waits up to $Minutes
+    # for another check to finish with it; writes the verdict row.
+    param(
+        [Parameter(Mandatory)][System.Collections.IDictionary]$Verdicts,
+        [int]$Minutes = 60
+    )
+    $tmp = Join-Path $script:CheckWaitData 'tmp'
+    $lockPath = Join-Path $tmp 'check_data.lock'
+    $holderPath = Join-Path $tmp 'check_data.holder.txt'
+    $me = "$(Get-CheckCallerName) PID $PID"
+    $started = Get-Date
+
+    $script:CheckDataConch = $false
+    try { $script:CheckDataConch = Enter-CheckDataConch -Reason "$me runs engine specs in dottalkpp\data" }
+    catch { Write-Warning "data folder: the conch data:ccode was not taken ($($_.Exception.Message)); the lock file still guards." }
+
+    $deadline = $started.AddMinutes($Minutes)
+    $told = $false
+    while ($true) {
+        try {
+            $script:CheckDataLock = [System.IO.File]::Open($lockPath, [System.IO.FileMode]::OpenOrCreate,
+                [System.IO.FileAccess]::ReadWrite, [System.IO.FileShare]::None)
+            break
+        }
+        catch [System.IO.IOException] {
+            $holder = if (Test-Path -LiteralPath $holderPath) { (Get-Content -LiteralPath $holderPath -Raw).Trim() } else { 'another check' }
+            if ((Get-Date) -ge $deadline) {
+                throw "STOP: waited $Minutes min for the data folder, still held by $holder. Run this check again when it is done."
+            }
+            if (-not $told) {
+                Write-Host "Data folder in use by $holder; waiting up to $Minutes min for it..."
+                $told = $true
+            }
+            Start-Sleep -Seconds 15
+        }
+    }
+    Set-Content -LiteralPath $holderPath -Value "$me since $(Get-Date -Format 'HH:mm:ss')" -Encoding utf8NoBOM
+    $secs = [int]((Get-Date) - $started).TotalSeconds
+    $waited = if ($secs -lt 120) { "$secs s" } else { "$([int]($secs / 60)) min" }
+    $how = if ($script:CheckDataConch) { 'conch data:ccode + lock file' } else { 'lock file' }
+    $Verdicts['Data folder'] = if ($told) { "WAITED $waited ($how)" } else { "FREE ($how)" }
+}
+
+function Exit-CheckData {
+    # Call from the script's finally. Safe when nothing is held; never throws.
+    if ($script:CheckDataLock) {
+        try {
+            $holderPath = Join-Path $script:CheckWaitData 'tmp\check_data.holder.txt'
+            if (Test-Path -LiteralPath $holderPath) { Remove-Item -LiteralPath $holderPath -Force -ErrorAction SilentlyContinue }
+            $script:CheckDataLock.Dispose()
+        }
+        catch { }
+        $script:CheckDataLock = $null
+    }
+    if ($script:CheckDataConch) {
+        try { Release-Conch -Reason 'check finished with the data folder' } catch { }
+        $script:CheckDataConch = $false
+    }
+}
