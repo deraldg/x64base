@@ -298,8 +298,13 @@ std::unique_ptr<Expr> Parser::nud(Token t) {
       return e;
     }
     case TokKind::Minus: { // unary minus: 0 - expr
+      // DQ-0211 item 2 (owner card 2026-12-21, "All three, as recommended"):
+      // -1 is folded to one number here, like 0 - 1 already was, so C > -1
+      // binds once instead of subtracting on every row (1M rows: 1.33 s, against
+      // 0.11 s for C > 0-1). Only a plain number folds (fold_constant); -FIELD
+      // stays 0 - FIELD. SQLSEL's seek still refuses negative bounds.
       auto rhs = expression(60);
-      return std::make_unique<Arith>(std::make_unique<LitNumber>(0.0), ArithOp::Sub, std::move(rhs));
+      return fold_constant(std::make_unique<Arith>(std::make_unique<LitNumber>(0.0), ArithOp::Sub, std::move(rhs)));
     }
     default:
       throw ParseError{"Unexpected token"};
