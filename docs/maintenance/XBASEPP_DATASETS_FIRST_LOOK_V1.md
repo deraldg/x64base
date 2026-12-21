@@ -81,3 +81,28 @@ A sample database is not public domain, so each source is ruled on its own:
 
 The folder stays out of git (.gitignore). Credit Alaska Software for Xbase++
 wherever these local findings are described.
+
+## Results (2026-12-21 PT)
+
+Run: tmp\Check-XBPP-Windows.ps1 on Grimwood, ccode c637cd8e3, dottalkpp.exe
+built 2026-12-21 12:17 PM PT; Northwind compare tool tmp\xbpp_nw_compare.py
+(EXPORT CSV MEMO TEXT vs the SQLite copy, row by row on the key, memo and
+blob columns skipped).
+
+- All 20 DBFs open with record counts matching their headers.
+- Northwind: 13/13 tables compared, no difference caused by the DBF reader.
+  Every difference is an edit in the SQLite copy: 2 extra customers (VALON,
+  Val2), employee birth dates shifted about 20 years, "Westerns", apostrophes
+  turned into "-", postal codes stored as numbers (leading zeros lost), line
+  breaks in addresses, and 96 values that are not valid UTF-8.
+- products.dbf holds DOS code page 850 text although its header says
+  Windows-1252 (a mislabelled source file, not a reader fault).
+- EXPORT writing raw memo pointer bytes into CSV: gone with MEMO TEXT.
+
+Still open, filed as their own items:
+
+- DQ-0240 LIST/DISPLAY/GO BOTTOM on a 0-record table: Internal error.
+- DQ-0241 DISPLAY prints binary memo content raw.
+- DQ-0242 VFP W (blob) fields not read from the .fpt (see DQ-0084).
+- DQ-0243 DBF code page byte not honored on read (needs rulings).
+- DQ-0244 Read-only .cdx/.ntx/.dbc/.add: scoping, parked.
