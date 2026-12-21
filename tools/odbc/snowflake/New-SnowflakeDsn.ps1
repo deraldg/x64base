@@ -9,6 +9,13 @@ param(
     [string]$User = 'X64BASE_SVC'
 )
 $ErrorActionPreference = 'Stop'
+# The plain pwsh command may be a 32-bit PowerShell; the DSN is for the 64-bit driver.
+if ([Environment]::Is64BitOperatingSystem -and -not [Environment]::Is64BitProcess) {
+    $pwsh64 = Join-Path $env:ProgramW6432 'PowerShell\7\pwsh.exe'
+    if (-not (Test-Path -LiteralPath $pwsh64)) { throw 'Run this in a 64-bit PowerShell.' }
+    & $pwsh64 -NoProfile -File $PSCommandPath -Account $Account -User $User
+    exit $LASTEXITCODE
+}
 $name = 'x64base_snowflake'
 $driver = 'Snowflake ODBC'
 if (-not (Get-OdbcDriver -Name $driver -Platform 64-bit -ErrorAction SilentlyContinue)) {
