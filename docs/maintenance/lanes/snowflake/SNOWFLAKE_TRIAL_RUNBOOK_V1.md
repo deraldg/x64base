@@ -1,6 +1,6 @@
 # Snowflake trial runbook (AIF-211, DQ-0227) -- V1
 
-As of 2026-12-21 PT. Audience: the owner, at Grimwood. Lane plan and rulings:
+Sleet is the x64base-to-Snowflake interface. As of 2026-12-21 PT. Audience: the owner, at Grimwood. Lane plan and rulings:
 `SNOWFLAKE_INTEGRATION_PLAN_V1.md` in this folder.
 
 The trial clock starts at sign-up, so everything that can be done without an account is part 1.
