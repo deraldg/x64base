@@ -19,6 +19,7 @@
 #include "xbase_vfp.hpp"
 #include "xbase_64.hpp"
 #include "xbase/ramfs.hpp"
+#include "common/disk_case.hpp"
 // NOTE: removed "utils.hpp" include to avoid current header parser issue
 
 #include <algorithm>
@@ -118,7 +119,14 @@ void DbArea::open(const std::string& filename, OpenMode mode)
     if (!p.is_absolute()) p = fs::absolute(p);
 
     // Normalize without full canonicalization.
-    const fs::path norm = p.lexically_normal();
+    fs::path norm = p.lexically_normal();
+
+    // THE REAL NAME IS FOUND HERE, ONCE (disk_case.hpp). On a case-sensitive
+    // file system `udef` opens UDEF.dbf under that spelling, and the .lock,
+    // memo, .tbj journal and index names below are all derived from it -- so
+    // two programs that typed UDEF and udef lock ONE file. A RAM path is left
+    // alone: ramfs has its own registry. Identity on Windows.
+    if (!xbase::ramfs::is_virtual(norm.string())) norm = dottalk::diskcase::on_disk(norm);
     const std::string abs = norm.string();
 
     // In-memory tables (AIF-043 V2): a path under a mounted ramfs root is served
@@ -144,6 +152,9 @@ void DbArea::open(const std::string& filename, OpenMode mode)
     }
     else {
         if (!fs::exists(norm)) {
+            const std::string twins = dottalk::diskcase::ambiguity_note(norm);
+            if (!twins.empty())
+                throw std::runtime_error("DbArea: " + twins + ": " + abs);
             throw std::runtime_error("DbArea: file does not exist: " + abs);
         }
         if (!fs::is_regular_file(norm)) {

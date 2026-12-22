@@ -12,6 +12,7 @@
 
 #include "cli/cmd_setpath.hpp"
 #include "common/path_state.hpp"
+#include "common/disk_case.hpp"
 
 #include <algorithm>
 #include <filesystem>
@@ -36,11 +37,16 @@ static bool file_exists(const fs::path& p)
     return fs::exists(p, ec) && !ec && fs::is_regular_file(p, ec) && !ec;
 }
 
+// The real on-disk spelling is tried as well: on a case-sensitive file system
+// "Scripts/Demo.dot" finds scripts/demo.dot (disk_case.hpp). Identity on Windows.
 static fs::path abs_if_exists(const fs::path& p)
 {
     std::error_code ec;
     if (file_exists(p))
         return fs::absolute(p, ec);
+    const fs::path real = diskcase::on_disk(p);
+    if (real != p && file_exists(real))
+        return fs::absolute(real, ec);
     return {};
 }
 
@@ -142,17 +148,21 @@ fs::path resolve_in_slot(const fs::path& slot_root, const std::string& token)
 {
     fs::path p(token);
 
+    // Every answer is the ON-DISK spelling (disk_case.hpp): DBF/SANDBOX/udef
+    // finds dbf/sandbox/UDEF on a case-sensitive file system, and a name that
+    // does not exist yet keeps its typed leaf under its folders' real names.
+    // Identity on Windows.
     if (p.is_absolute()) {
-        return p;
+        return diskcase::on_disk(p);
     }
 
     // If token already contains separators, treat it as relative to DATA root,
     // so "dbf/students.dbf" works regardless of current working directory.
     if (has_any_sep(token)) {
-        return fs::absolute(state().data_root / p);
+        return diskcase::on_disk(fs::absolute(state().data_root / p));
     }
 
-    return fs::absolute(slot_root / p);
+    return diskcase::on_disk(fs::absolute(slot_root / p));
 }
 
 fs::path ensure_ext(fs::path p, const std::string& ext_with_dot)
@@ -166,8 +176,10 @@ fs::path ensure_ext(fs::path p, const std::string& ext_with_dot)
 fs::path resolve_dbf(const std::string& token)
 {
     const fs::path root = get_slot(Slot::DBF);
-    const fs::path p = resolve_in_slot(root, token);
-    return ensure_ext(p, ".dbf");
+    // The extension is added BEFORE the on-disk spelling is looked up, so
+    // `udef` finds UDEF.dbf and not merely a folder called UDEF.
+    const fs::path p = ensure_ext(resolve_in_slot(root, token), ".dbf");
+    return diskcase::on_disk(p);
 }
 
 fs::path resolve_index(const std::string& token)
