@@ -11,6 +11,7 @@
 #include "xindex/cdx_backend.hpp"
 #include "xindex/null_key.hpp"   // AIF-169 P4: NULL in a key
 #include "xindex/lmdb_key.hpp"   // numeric keys in numeric order
+#include "xbase_field_getters.hpp"   // the one field resolver (tag_field1_)
 #include "xindex/lmdb_map_growth.hpp"   // OI-076: grow a full map, warn at 80%
 
 #include "xbase.hpp"
@@ -40,6 +41,7 @@ std::unique_ptr<Cursor> CdxBackend::scan(const Key&, const Key&) const { return 
 void CdxBackend::setTag(const std::string&) {}
 bool CdxBackend::hasNonEmptyTag(const std::string&) const { return false; }
 bool CdxBackend::anyNonEmptyTag() const { return false; }
+std::vector<std::string> CdxBackend::nonEmptyTags(bool) const { return {}; }
 bool CdxBackend::seekRecnoUserKey(const std::string&, std::uint64_t&, std::string& out_err) const {
     out_err = "LMDB not available in this build";
     return false;
@@ -160,11 +162,9 @@ std::string CdxBackend::norm_key_(std::string s) {
 
 int CdxBackend::tag_field1_() const {
     if (tag_upper_.empty() || !area_.isOpen()) return 0;
-    const auto& defs = area_.fields();
-    for (int i = 0; i < static_cast<int>(defs.size()); ++i) {
-        if (upper_copy_(defs[static_cast<std::size_t>(i)].name) == tag_upper_) return i + 1;
-    }
-    return 0;
+    // The one resolver (AIF-157), as the key builders use: a tag named by a long
+    // field's 10-byte token must be probed with that field's key form.
+    return xfg::resolve_field_index_std(area_, tag_upper_) + 1;
 }
 
 bool CdxBackend::tag_keys_carry_class_() const {
@@ -330,11 +330,13 @@ bool CdxBackend::hasNonEmptyTag(const std::string& tag_upper) const {
     return result;
 }
 
-bool CdxBackend::anyNonEmptyTag() const {
-    if (!env_) return false;
+bool CdxBackend::anyNonEmptyTag() const { return !nonEmptyTags(true).empty(); }
+
+std::vector<std::string> CdxBackend::nonEmptyTags(bool first_only) const {
+    std::vector<std::string> result;
+    if (!env_) return result;
     MDB_txn* txn = nullptr;
-    if (mdb_txn_begin(env_, nullptr, MDB_RDONLY, &txn) != MDB_SUCCESS) return false;
-    bool result = false;
+    if (mdb_txn_begin(env_, nullptr, MDB_RDONLY, &txn) != MDB_SUCCESS) return result;
     MDB_dbi main_dbi = 0;
     MDB_cursor* cur = nullptr;
     // Named databases are the keys of LMDB's unnamed main database.
@@ -342,7 +344,7 @@ bool CdxBackend::anyNonEmptyTag() const {
         mdb_cursor_open(txn, main_dbi, &cur) == MDB_SUCCESS) {
         MDB_val k{}, v{};
         int rc = mdb_cursor_get(cur, &k, &v, MDB_FIRST);
-        while (rc == MDB_SUCCESS && !result) {
+        while (rc == MDB_SUCCESS && !(first_only && !result.empty())) {
             const std::string name(static_cast<const char*>(k.mv_data), k.mv_size);
             MDB_dbi dbi = 0;
             int orc = mdb_dbi_open(txn, name.c_str(), 0, &dbi);
@@ -350,7 +352,7 @@ bool CdxBackend::anyNonEmptyTag() const {
                 orc = mdb_dbi_open(txn, name.c_str(), MDB_DUPSORT | MDB_DUPFIXED, &dbi);
             if (orc == MDB_SUCCESS) {
                 MDB_stat st{};
-                if (mdb_stat(txn, dbi, &st) == MDB_SUCCESS && st.ms_entries > 0) result = true;
+                if (mdb_stat(txn, dbi, &st) == MDB_SUCCESS && st.ms_entries > 0) result.push_back(name);
             }
             rc = mdb_cursor_get(cur, &k, &v, MDB_NEXT);
         }
@@ -897,6 +899,18 @@ bool CdxBackend::seekRecnoUserKey(const std::string& user_key, std::uint64_t& ou
                 return false;
             }
             user_norm = lmdbkey::numeric_key(user_key);
+        }
+        // A T tag stores datetime_key.hpp's 8 bytes. Text that is no datetime,
+        // or lies between two milliseconds, equals no stored value.
+        if (f1 > 0 && dtkey::is_datetime_type(area_.fields()[static_cast<std::size_t>(f1 - 1)].type)) {
+            std::int32_t day = 0;
+            std::uint32_t ms = 0;
+            bool between = false;
+            if (!dtkey::parse(user_key, day, ms, between) || between) {
+                out_err = "not found";
+                return false;
+            }
+            user_norm = dtkey::key(user_key);
         }
     }
 

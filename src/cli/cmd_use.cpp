@@ -124,6 +124,7 @@
 #include "xbase_64.hpp"
 #include "xbase/area_kind_util.hpp"
 #include "xbase/ramfs.hpp"            // the USE existence guard must see RAM-disk tables
+#include "cli/inx_null.hpp"     // old_datetime_inx
 #include "cli/command_output.hpp"
 #include "cli/table_state.hpp"   // crash recovery of the table-buffer .tbj journal
 #include "cli/order_state.hpp"
@@ -1338,6 +1339,12 @@ void cmd_USE(DbArea& current_area, std::istringstream& iss)
                     return false;
                 }
             } else {
+                // DQ-0250 step 2: a T index without the time is not attached.
+                const std::string old_t = dottalk::inxnull::old_datetime_inx(a, p.string());
+                if (!old_t.empty()) {
+                    cli::cmdout::print_line("USE: index not attached -- " + old_t);
+                    return false;
+                }
                 orderstate::setOrder(a, p.string());
                 orderstate::setAscending(a, true);
                 orderhooks::reconcile_after_mutation(a);

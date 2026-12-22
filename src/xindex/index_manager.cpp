@@ -230,7 +230,7 @@ bool IndexManager::openCdx(const std::string& cdx_container_path,
                 dottalk::paths::resolve_lmdb_env_for_cdx(fs::path(cdx_container_path));
             std::error_code ec;
             if (!fs::exists(env_probe / "data.mdb", ec)) {
-                fresh.key_format = lmdbkey::kKeyFormat;
+                fresh.key_format = cdxmeta::key_format_for(area_);
                 fresh.lmdb_host  = lmdbkey::host_stamp();
                 // Step 4c: every key this env will ever hold is written by
                 // this binary, which keys deleted rows (ruling D1).
@@ -306,6 +306,35 @@ bool IndexManager::openCdx(const std::string& cdx_container_path,
         }
         // (Format 1, numeric keys stored as text, is covered by the same test:
         // any env below 3 with a built tag is refused, numeric or not.)
+
+        // KEY FORMAT 4 (DQ-0250 step 2, ruling MS-e): a T tag built before it
+        // holds only the date, so rows of one day are out of order and SEEK
+        // for a time misses them. Refuse the container only when it has such a
+        // tag with entries. One whose T tags are all empty holds no old key:
+        // it moves up to 4 here, before this binary writes the first new one.
+        if (cdxmeta::key_format_for(area_) >= lmdbkey::kDatetimeKeyFormat &&
+            fmt < lmdbkey::kDatetimeKeyFormat) {
+            std::string old_tag;
+            for (const std::string& tag : b->nonEmptyTags()) {
+                const int idx0 = xfg::resolve_field_index_std(area_, tag);
+                if (idx0 < 0) continue;
+                const auto& fd = area_.fields()[static_cast<std::size_t>(idx0)];
+                if (dtkey::is_datetime_type(fd.type)) { old_tag = fd.name; break; }
+            }
+            if (!old_tag.empty()) {
+                if (err) {
+                    *err = "openCdx: the LMDB index of " + area_.filename() +
+                           " has a tag on datetime field " + old_tag +
+                           " built before key format " +
+                           std::to_string(lmdbkey::kDatetimeKeyFormat) +
+                           " (it holds the date without the time); run BUILDLMDB to rebuild it";
+                }
+                return false;
+            }
+            std::string stamp_err;
+            (void)cdxmeta::set_key_format(area_, cdx_container_path,
+                                          lmdbkey::kDatetimeKeyFormat, &stamp_err);
+        }
     }
 
     backend_ = std::move(b);
@@ -567,7 +596,12 @@ Key IndexManager::buildActiveTagBaseKeyFromString(const std::string& raw_value) 
         // the live value and probe with the field's text, so they keep it.
         const bool lmdb_keys = dynamic_cast<const CdxBackend*>(backend_.get()) != nullptr;
         const char key_type = lmdb_keys ? fdef.type : (is_char ? 'C' : 'X');
-        if (keylen > 0 || lmdbkey::is_numeric_type(key_type)) {
+        // DQ-0250: a T field's text is longer than its 8 bytes on disk. Cut to
+        // the field length it is the date alone, so an edit of the time looked
+        // like no change and a CNX tag was never told. Keep the whole text.
+        if (!lmdb_keys && dtkey::is_datetime_type(fdef.type)) {
+            out.assign(raw_value.begin(), raw_value.end());
+        } else if (keylen > 0 || lmdbkey::is_numeric_type(key_type)) {
             out = lmdbkey::base_key(key_type, static_cast<std::size_t>(keylen > 0 ? keylen : 0), raw_value);
         } else {
             std::string s = raw_value;

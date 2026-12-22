@@ -212,27 +212,34 @@ static std::string key_bytes_to_text(const xindex::Key& kb) {
     return s;
 }
 
-// The 1-based field a tag keys, when that field is numeric; 0 otherwise.
-static int numeric_tag_field(const xbase::DbArea& db, const std::string& tag) {
+// The 1-based field a tag keys, when its keys are encoded (numeric or datetime);
+// 0 otherwise.
+static int encoded_tag_field(const xbase::DbArea& db, const std::string& tag) {
     const auto& defs = db.fields();
     for (std::size_t i = 0; i < defs.size(); ++i) {
         std::string n = defs[i].name;
         for (char& c : n) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
-        if (n == tag) return xindex::lmdbkey::is_numeric_type(defs[i].type) ? static_cast<int>(i) + 1 : 0;
+        if (n == tag)
+            return xindex::lmdbkey::is_numeric_type(defs[i].type) ||
+                   xindex::dtkey::is_datetime_type(defs[i].type) ? static_cast<int>(i) + 1 : 0;
     }
     return 0;
 }
 
 // A stored key as text. A numeric tag's keys (xindex/lmdb_key.hpp) read back as
-// the number; a NULL key reads as .NULL.
-static std::string display_key(const xbase::DbArea& db, int numeric_field, const xindex::Key& kb) {
-    if (numeric_field <= 0) return key_bytes_to_text(kb);
+// the number, a datetime tag's (datetime_key.hpp) as the datetime; a NULL key reads as .NULL.
+static std::string display_key(const xbase::DbArea& db, int encoded_field, const xindex::Key& kb) {
+    if (encoded_field <= 0) return key_bytes_to_text(kb);
     std::string s(kb.begin(), kb.end());
-    if (xindex::nullkey::field_keys_carry_class(db, numeric_field) && !s.empty()) {
+    if (xindex::nullkey::field_keys_carry_class(db, encoded_field) && !s.empty()) {
         if (static_cast<unsigned char>(s[0]) == xindex::nullkey::kNullClass) return ".NULL.";
         s.erase(0, 1);
     }
     std::string out;
+    if (xindex::dtkey::is_datetime_type(db.fields()[static_cast<std::size_t>(encoded_field - 1)].type)) {
+        if (xindex::dtkey::key_text(s, out)) return out;
+        return key_bytes_to_text(kb);
+    }
     if (xindex::lmdbkey::numeric_key_text(s, out)) return out;
     return key_bytes_to_text(kb);
 }
@@ -370,7 +377,7 @@ void cmd_LMDB(xbase::DbArea& db, std::istringstream& iss) {
             return;
         }
 
-        const int num_field = numeric_tag_field(db, upper_copy(im->activeTag()));
+        const int key_field = encoded_tag_field(db, upper_copy(im->activeTag()));
         auto cur = xindex::ensure_manager(db).scan(xindex::Key{}, xindex::Key{});
         if (!cur) {
             cli::cmdout::print_prefixed_message("LMDB", dottalk::helpdata::MessageId::LmdbDumpCursorOpenFailedText);
@@ -383,7 +390,7 @@ void cmd_LMDB(xbase::DbArea& db, std::istringstream& iss) {
 
         if (cur->first(k, r)) {
             do {
-                std::cout << display_key(db, num_field, k) << " -> " << static_cast<std::uint32_t>(r) << "\n";
+                std::cout << display_key(db, key_field, k) << " -> " << static_cast<std::uint32_t>(r) << "\n";
                 ++printed;
                 if (maxn > 0 && printed >= maxn) break;
             } while (cur->next(k, r));
@@ -418,10 +425,10 @@ void cmd_LMDB(xbase::DbArea& db, std::istringstream& iss) {
 
         // A numeric tag stores lmdb_key.hpp's form, so the bounds are built
         // the same way; other tags keep the bounds as typed.
-        const int num_field = numeric_tag_field(db, upper_copy(im->activeTag()));
+        const int key_field = encoded_tag_field(db, upper_copy(im->activeTag()));
         xindex::Key lo(low.begin(), low.end());
         xindex::Key hi(high.begin(), high.end());
-        if (num_field > 0) {
+        if (key_field > 0) {
             lo = xindex::ensure_manager(db).buildActiveTagBaseKeyFromString(low);
             hi = xindex::ensure_manager(db).buildActiveTagBaseKeyFromString(high);
         }
@@ -438,7 +445,7 @@ void cmd_LMDB(xbase::DbArea& db, std::istringstream& iss) {
 
         if (cur->first(k, r)) {
             do {
-                std::cout << display_key(db, num_field, k) << " -> " << static_cast<std::uint32_t>(r) << "\n";
+                std::cout << display_key(db, key_field, k) << " -> " << static_cast<std::uint32_t>(r) << "\n";
                 ++shown;
                 if (shown >= 200) break; // safety
             } while (cur->next(k, r));

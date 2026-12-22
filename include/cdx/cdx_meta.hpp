@@ -39,6 +39,8 @@ struct MetaRecord {
     // env built before numeric keys were stored in numeric order (2026-12-06);
     // BUILDLMDB writes KEY_FORMAT=2 after rebuilding every tag. openCdx refuses
     // a container below 2 that has a tag on a numeric field.
+    // 4 marks a table with a T field, whose T tags hold time-order keys
+    // (DQ-0250 step 2); see key_format_for.
     std::uint32_t key_format{1};
     // The kind of machine that built the LMDB env (xindex/lmdb_key.hpp
     // host_stamp(): "le64", "be64", ...), written as LMDB_HOST by the same
@@ -70,6 +72,10 @@ bool matches(const TableIdentity& a, const MetaRecord& b);
 // is written from the table's identity first. Clearing a sidecar that is not
 // marked (or absent) changes nothing.
 bool set_needs_rebuild(const xbase::DbArea& area, const std::string& cdx_path, bool on, std::string* err = nullptr);
+
+// The key format this binary builds for this table: 4 when it has a T field,
+// 3 otherwise (xindex/lmdb_key.hpp).
+std::uint32_t key_format_for(const xbase::DbArea& area);
 
 // Record the env's key format in <cdx>.meta (written from the table's identity
 // when absent), and the kind of machine that built it (LMDB_HOST). BUILDLMDB

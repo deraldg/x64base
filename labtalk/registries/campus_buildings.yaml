@@ -20,6 +20,12 @@
 # is defined there, and that every `building:` in campus_services.yaml is a slug
 # here.
 #
+# "Building" is a display label, not a model (owner 2026-12-17: "it's really
+# just labeled cells and arrays ... we Darwin them out right away"). A row is a
+# label plus a list of ids. Do not add rooms, nesting or behavior on top of it,
+# and do not distinguish software buildings from the house dataset's physical
+# BUILDING/ROOMS tables; drop or rename the word whenever something better wins.
+#
 # best_proof_state uses the proof-state vocabulary in proofs.d/_header.yaml and
 # names the strongest state any member has reached, not the building's average.
 
@@ -66,7 +72,7 @@ campus_buildings:
     datasets: [dataset.house.mcc]
     services: [campus.svc.bbs_daemon]
     best_proof_state: runtime_observed
-    next_gate: Run the literacy starter on the house dataset tables and add HELP/CMDHELP readback.
+    next_gate: Owner review of the literacy starter and its lesson, then a first run by someone who did not write them.
 
   - id: building.history_lab
     slug: history_lab
@@ -79,7 +85,7 @@ campus_buildings:
     apps: [app.labtalk.case_library, app.labtalk.dataset_library]
     lessons: [lesson.student.database_history_trail, lesson.career.legacy_systems_as_labs]
     best_proof_state: case_registered
-    next_gate: Fact and source review of the first-wave HIST cases before a lab document is written.
+    next_gate: Owner answers labtalk/reports/history/HIST_FIRST_WAVE_REVIEW_SHEET_V1.md; the cases are corrected from the answers before a lab document is written.
 
   - id: building.selfdoc_lab
     slug: selfdoc_lab
@@ -128,13 +134,15 @@ campus_buildings:
     plan_name: GUI Design Lab
     role: lab
     status: draft
+    labs: [lab.interface.workbench_starter]
     apps: []
+    datasets: [dataset.house.mcc]
     docs:
       - gui/uidef/WORKBENCH.md
       - docs/maintenance/AIF120_WORKBENCH_MILESTONES_V1.md
     proofs_prefix: proof.gui.uidef_workbench_
-    best_proof_state: source_defined
-    next_gate: A lab row over the existing wx workbench (AIF-120) with one starter exercise.
+    best_proof_state: runtime_observed
+    next_gate: Someone who did not write the starter exercise does it from the page alone, then owner review.
 
   - id: building.academic_start_here
     slug: academic_start_here
@@ -144,10 +152,11 @@ campus_buildings:
     status: idea
     services: []
     docs:
+      - labtalk/docs/ACADEMIC_START_HERE_V0.md
       - labtalk/LABTALK_EDUCATION_MAP_v0.md
       - labtalk/lti/README.md
     best_proof_state: idea
-    next_gate: An in-tree source page for the pathway (research agenda, guided route, LTI/Moodle entry) for owner approval.
+    next_gate: Owner approval of ACADEMIC_START_HERE_V0.md, then an in-tree source for the research agenda it lists as missing.
 
   # Buildings that run services but are not on the website picture.
   - id: building.lms

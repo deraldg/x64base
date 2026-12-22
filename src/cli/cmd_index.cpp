@@ -279,6 +279,7 @@ bool write_1inx(const fs::path& outPath, const std::string& exprTok, const std::
 
 bool write_2inx(const fs::path& outPath,
                 const std::string& exprTok,
+                uint16_t version,
                 uint16_t keylen,
                 int32_t recCountSnapshot,
                 const std::vector<dottalk::Entry>& ents) {
@@ -295,7 +296,7 @@ bool write_2inx(const fs::path& outPath,
     }
 
     out.write("2INX", 4);
-    wr_u16(out, dottalk::inxkey::kVersion);   // DQ-0083: version 3 = numeric keys encoded
+    wr_u16(out, version);   // inxkey::version_for: 3, or 4 over a T field
     wr_u16(out, keylen);
     wr_u16(out, static_cast<uint16_t>(exprTok.size()));
     out.write(exprTok.data(), static_cast<std::streamsize>(exprTok.size()));
@@ -580,7 +581,9 @@ void cmd_INDEX(DbArea& A, std::istringstream& in)
     if (fmt == dottalk::InxFmt::V1_1INX) {
         ok = write_1inx(outPath, exprTok, ents);
     } else {
-        ok = write_2inx(outPath, exprTok, keylen, recSnap, ents);
+        ok = write_2inx(outPath, exprTok,
+                        dottalk::inxkey::version_for(A.fields()[static_cast<std::size_t>(fldIdx - 1)]),
+                        keylen, recSnap, ents);
     }
 
     if (!ok) {

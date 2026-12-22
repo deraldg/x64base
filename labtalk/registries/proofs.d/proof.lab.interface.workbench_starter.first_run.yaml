@@ -1,0 +1,12 @@
+id: proof.lab.interface.workbench_starter.first_run
+label: Interface Workbench Starter exercise, workbench grid against LIST at the prompt
+state: runtime_observed
+source: labtalk/proofs/runs/20261222_085800_interface_workbench_starter.txt
+related:
+- labtalk/proofs/runs/20261222_085800_interface_workbench_starter_major_order.png
+- labtalk/proofs/runs/20261222_085800_interface_workbench_starter_file_order.png
+- labtalk/labs/interface_workbench/LAB_INTERFACE_WORKBENCH_STARTER_v0.md
+- docs/maintenance/AIF120_WORKBENCH_BROWSE_V1.md
+notes: Windows, workbench and CLI both build f8d4c8bf, 2026-12-22. A script typed the exercise commands
+  into the workbench; the grid and LIST gave the same five records in MAJOR order. No learner has done
+  the exercise yet.

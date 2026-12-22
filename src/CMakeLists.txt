@@ -796,6 +796,12 @@ if (BUILD_TESTING)
   target_include_directories(dottalkpp_exact_number_test PRIVATE ${CMAKE_SOURCE_DIR}/include)
   target_compile_features(dottalkpp_exact_number_test PRIVATE cxx_std_17)
   add_test(NAME dottalkpp_exact_number_test COMMAND dottalkpp_exact_number_test)
+  # DQ-0250 step 2: the 8-byte index key of a T field (xindex/datetime_key.hpp).
+  add_executable(dottalkpp_datetime_key_test ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_datetime_key.cpp)
+  target_link_libraries(dottalkpp_datetime_key_test PRIVATE xbase)
+  target_include_directories(dottalkpp_datetime_key_test PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_compile_features(dottalkpp_datetime_key_test PRIVATE cxx_std_17)
+  add_test(NAME dottalkpp_datetime_key_test COMMAND dottalkpp_datetime_key_test)
   # AIF-205 C0: the ODBC client adapter. Portable checks always; live checks
   # against a copy of the tracked Chinook.db when a driver manager is linked
   # and a "SQLite3" ODBC driver is installed (SKIPPED otherwise).
