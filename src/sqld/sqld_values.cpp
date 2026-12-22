@@ -9,6 +9,8 @@
 // @dottalk.contract X64BASE_XWP_V1
 #include "sqld_values.hpp"
 
+#include "xindex/datetime_key.hpp"
+
 #include <cctype>
 #include <charconv>
 #include <climits>
@@ -142,7 +144,7 @@ xwp::Column describe(const SourceType& t) {
         case 'B': return col('B', 0, 0, J::DOUBLE, "DOUBLE");
         case 'L': return col('L', 0, 0, J::BOOLEAN, "BOOLEAN");
         case 'D': return col('D', 0, 0, J::DATE, "DATE");
-        case 'T': return col('T', 0, 0, J::TIMESTAMP_WITH_TIMEZONE, "TIMESTAMP WITH TIME ZONE");
+        case 'T': return col('T', 0, 3, J::TIMESTAMP_WITH_TIMEZONE, "TIMESTAMP WITH TIME ZONE");
         case 'M': return col('M', 0, 0, J::LONGVARCHAR, "LONGVARCHAR");
         case 'W': return col('M', 0, 0, J::LONGVARBINARY, "LONGVARBINARY");
         case 'G': return col('G', 0, 0, J::LONGVARBINARY, "LONGVARBINARY");
@@ -221,9 +223,19 @@ CellOutcome convert(const SourceType& t, const xwp::Column& c, bool present, con
             cell = xwp::Cell::of_bytes(xwp::Bytes(native.begin(), native.end()));
             if (!native.empty()) cell.tag = xwp::kTagLong;
             return CellOutcome::Value;
+        case J::TIMESTAMP_WITH_TIMEZONE: {
+            // DQ-0250 step 5: YYYYMMDDHHMMSS[.mmm], UTC, as milliseconds since
+            // 1970-01-01T00:00:00Z. A blank T follows the blank D rule (10.3).
+            if (all_blank(native)) return blank_as_null ? CellOutcome::BlankAsNull : CellOutcome::BlankDate;
+            std::int32_t day = 0;
+            std::uint32_t ms = 0;
+            bool inexact = false;
+            if (!xindex::dtkey::parse(native, day, ms, inexact) || inexact) return CellOutcome::Bad;
+            constexpr std::int64_t kEpochDay = 2440588;   // Julian day number of 1970-01-01
+            cell = xwp::Cell::of_int((day - kEpochDay) * 86400000 + ms);
+            return CellOutcome::Value;
+        }
         default:
-            // TIMESTAMP: SQLSEL refuses T fields today (session decode_field), so no
-            // value reaches here; refuse rather than guess an epoch.
             return CellOutcome::Bad;
     }
 }

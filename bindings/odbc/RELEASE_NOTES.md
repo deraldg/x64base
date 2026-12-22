@@ -12,10 +12,20 @@ with a T field once its index was rebuilt by the new engine; update both.
 **New: a datetime (T) field keeps milliseconds** (DQ-0250 step 3, 2026-12-22).
 A literal such as `'2024-01-15 12:00:00.250'` is stored to the millisecond
 instead of refused; finer digits round, with warning `01S07`. An UPDATE of
-another column no longer drops the milliseconds already in the row. A timestamp
-parameter with a fraction is still refused `22008`, and reading a T column is
-still refused `0A000`. If a table already held milliseconds, rebuild its T
+another column no longer drops the milliseconds already in the row. If a table already held milliseconds, rebuild its T
 indexes once with `BUILDLMDB`.
+
+**New: a datetime (T) column can be read** (DQ-0250 step 5, 2026-12-22). It is
+`SQL_TYPE_TIMESTAMP` with 3 decimals (size 23), always UTC; it used to be refused
+`0A000`. It converts to a timestamp, a date (warning `01S07` when a time of day is
+left out) and text; to a number is `07006`. A blank T follows the blank date rule:
+`22007`, or NULL when the connection opts in. SQLColumns and SQLDescribeCol report
+the type instead of unknown, and SQLGetTypeInfo lists TIMESTAMP, its twelfth type.
+
+**New: a timestamp parameter keeps its milliseconds** (DQ-0250 step 5). Digits
+finer than a millisecond round to the nearest one, with warning `01S07`; until now
+any fraction was refused `22008`. In a WHERE the parameter compares exactly. A
+timestamp parameter bound as text now carries its fraction too, which was dropped.
 
 **Fixed: SQL_DESC_BASE_COLUMN_NAME names the field under an AS alias.**
 `SELECT ID AS ITEM_ID ...` reported ITEM_ID as the base column; it now reports

@@ -232,7 +232,7 @@ Measured through the driver (probe ids in brackets):
 | a timestamp parameter with a time of day | date | refused `22007`, never cut [`wm11.timestamp-time-into-date`] |
 | a timestamp parameter | datetime (T) | stored, read as UTC [`wm11.timestamp-into-t`] |
 | a literal with fractional seconds, `'2024-01-15 12:00:00.250'` | datetime (T) | stored to the millisecond; finer digits round to the nearest one with warning `01S07` (since 2026-12-22) |
-| a timestamp parameter with fractional seconds | datetime (T) | refused `22008` for now [`wm11.timestamp-fraction`] |
+| a timestamp parameter with fractional seconds | datetime (T) | stored to the millisecond [`wm11.timestamp-fraction`]; finer digits round to the nearest one with warning `01S07` [`wm11.timestamp-fraction-rounds`] (since 2026-12-22; driver 0.3.8 and earlier refused it `22008`) |
 
 **A row's PRIMARY key is minted when the row is created**, the highest value
 plus one, as APPEND does, so an INSERT leaves it out [`wm11.insert-mints-key`];
@@ -253,9 +253,18 @@ NULL. Omitting the column writes NULL in a field declared NULL and a blank date
 otherwise [`write.empty-date-omitted`]; a blank date written that way, or by the
 CLI, is still unreadable over ODBC until it is filled in.
 
-**Trap: datetime columns are write-only over ODBC for now.** A T column can be
-written, but selecting it is refused `0A000` until the driver has a datetime
-decoder.
+**Datetime columns.** A T column reads as `SQL_TYPE_TIMESTAMP` with 3 decimals
+of a second, always UTC [`type.datetime-struct`, `dotnet.datetime`]. As text it is
+`2024-01-15 12:00:00.250`; a value on a whole second shows no fraction
+[`type.datetime-as-text`, `type.datetime-whole-second-text`]. Read as a date it
+gives the date, with warning `01S07` when a time of day is left out. A blank T is
+refused `22007`, as a blank date is [`type.datetime-blank-default`]. A comparison
+is exact: `STAMP = ?` with `12:00:00.250` finds only that millisecond
+[`wm11.timestamp-where`]. Some clients cut finer digits themselves before the
+driver sees them, so nothing is rounded or warned: Python's pyodbc does.
+
+**Trap: driver 0.3.8 and earlier cannot read a datetime column.** They can write
+one, but selecting it is refused `0A000`. The next release reads it.
 
 **Field rules come from the table's own database.** A field has a value rule
 only when its database binds one: `<db>/schemas/tables/<TABLE>.rules` naming a

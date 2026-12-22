@@ -11,6 +11,10 @@ is 1.1 ("alpha 1.b"); at beta only the word changes.
 
 ## Unreleased (version not bumped yet)
 
+- Datetime (T) columns can be read (DQ-0250 step 5, 2026-12-22): TIMESTAMP WITH
+  TIME ZONE, scale 3, as milliseconds since 1970 UTC, the encoding XWP 1.0
+  already defined (10.1). They used to end the statement with an error. A
+  blank T follows the blank date rule: `22007`, or NULL with `blank_as_null=1`.
 - Indexes and relations over the wire (XWP 1.4, metadata viewer M5a, DQ-0095):
   META kind 4 answers index tags (JDBC `getIndexInfo` shape) and the new kind 7
   answers the relations a table declares in its DDL sidecar (JDBC

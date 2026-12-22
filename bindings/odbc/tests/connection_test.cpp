@@ -456,6 +456,69 @@ int main(int argc, char** argv) {
             ok(SQLCloseCursor(stmt),SQL_HANDLE_STMT,stmt,"Close blank numeric");
             if(ctarget==SQL_C_CHAR) { execute(stmt,W("SELECT AMOUNT FROM typed")); ok(SQLFetch(stmt),SQL_HANDLE_STMT,stmt,"Refetch"); ok(SQLFetch(stmt),SQL_HANDLE_STMT,stmt,"Refetch blank"); }
         }
+        // DQ-0250 step 5: a T column reads as a timestamp, to the millisecond.
+        // One column per C type, since SQLGetData gives each value once.
+        datetime_fixture(root/W("a"));
+        const auto moments_before=sql_bytes(root/W("a/moments.dbf"));
+        execute(stmt,W("SELECT MOMENT, MOMENT AS D2, MOMENT AS D3, MOMENT AS D4, MOMENT AS D5 FROM moments ORDER BY ID"));
+        ok(SQLDescribeColW(stmt,1,cname,40,&cn,&ctype,&width,&scale,&nullable),SQL_HANDLE_STMT,stmt,"Datetime metadata");
+        require(ctype==SQL_TYPE_TIMESTAMP && width==23 && scale==3,"Datetime metadata incorrect");
+        for(const auto& [attribute,expected]:std::initializer_list<std::pair<SQLUSMALLINT,SQLLEN>>{
+                {SQL_DESC_TYPE,SQL_DATETIME},{SQL_DESC_CONCISE_TYPE,SQL_TYPE_TIMESTAMP},
+                {SQL_DESC_DATETIME_INTERVAL_CODE,SQL_CODE_TIMESTAMP},{SQL_DESC_PRECISION,3},{SQL_DESC_SCALE,3},
+                {SQL_DESC_LENGTH,23},{SQL_DESC_OCTET_LENGTH,SQLLEN(sizeof(SQL_TIMESTAMP_STRUCT))},{SQL_DESC_DISPLAY_SIZE,23}}) {
+            SQLLEN got=-1;
+            ok(SQLColAttributeW(stmt,1,attribute,nullptr,0,nullptr,&got),SQL_HANDLE_STMT,stmt,"Datetime attribute");
+            require(got==expected,"Datetime attribute incorrect");
+        }
+        struct Moment { SQL_TIMESTAMP_STRUCT at; const char* text; };
+        for(const auto& want:std::initializer_list<Moment>{{{2024,1,15,12,0,0,250000000},"2024-01-15 12:00:00.250"},
+                {{2024,1,15,12,0,0,0},"2024-01-15 12:00:00"},{{2023,12,31,23,59,59,999000000},"2023-12-31 23:59:59.999"},
+                {{1900,1,1,0,0,0,0},"1900-01-01 00:00:00"}}) {
+            ok(SQLFetch(stmt),SQL_HANDLE_STMT,stmt,"Datetime fetch");
+            const auto same=[&](const SQL_TIMESTAMP_STRUCT& t) {
+                return t.year==want.at.year && t.month==want.at.month && t.day==want.at.day && t.hour==want.at.hour &&
+                    t.minute==want.at.minute && t.second==want.at.second && t.fraction==want.at.fraction;
+            };
+            SQL_TIMESTAMP_STRUCT stamp{};
+            ok(SQLGetData(stmt,1,SQL_C_TYPE_TIMESTAMP,&stamp,sizeof(stamp),&label_len),SQL_HANDLE_STMT,stmt,"Datetime conversion");
+            require(label_len==SQLLEN(sizeof(stamp)) && same(stamp),"Datetime conversion incorrect");
+            stamp={};
+            ok(SQLGetData(stmt,2,SQL_C_DEFAULT,&stamp,sizeof(stamp),&label_len),SQL_HANDLE_STMT,stmt,"Datetime default conversion");
+            require(same(stamp),"Datetime default conversion incorrect");
+            char shown[32]{};
+            ok(SQLGetData(stmt,3,SQL_C_CHAR,shown,sizeof(shown),&label_len),SQL_HANDLE_STMT,stmt,"Datetime as text");
+            require(std::string(shown)==want.text,"Datetime text incorrect");
+            // The date alone: 01S07 when a time of day is left out.
+            SQL_DATE_STRUCT day{};
+            const bool midnight=!want.at.hour && !want.at.minute && !want.at.second && !want.at.fraction;
+            const auto rc=SQLGetData(stmt,4,SQL_C_TYPE_DATE,&day,sizeof(day),&label_len);
+            require(midnight ? rc==SQL_SUCCESS : rc==SQL_SUCCESS_WITH_INFO && diag(SQL_HANDLE_STMT,stmt).substr(0,5)==W("01S07"),"Datetime as date diagnostic");
+            require(day.year==want.at.year && day.month==want.at.month && day.day==want.at.day,"Datetime as date incorrect");
+            double number{};
+            require(SQLGetData(stmt,5,SQL_C_DOUBLE,&number,sizeof(number),&label_len)==SQL_ERROR &&
+                    diag(SQL_HANDLE_STMT,stmt).substr(0,5)==W("07006"),"Datetime converted to a number");
+        }
+        require(SQLFetch(stmt)==SQL_ERROR && diag(SQL_HANDLE_STMT,stmt).substr(0,5)==W("22007"),"Blank datetime must fail fetch by default");
+        ok(SQLCloseCursor(stmt),SQL_HANDLE_STMT,stmt,"Close datetime");
+        // A timestamp parameter compares exactly: .250 finds its row, and a digit
+        // finer than a millisecond equals no stored value but still orders.
+        {
+            const auto count=[&](const wch* sql,SQLUINTEGER fraction) {
+                SQL_TIMESTAMP_STRUCT value{2024,1,15,12,0,0,fraction}; SQLLEN value_len=sizeof(value); SQLBIGINT rows=-1;
+                ok(SQLBindParameter(stmt,1,SQL_PARAM_INPUT,SQL_C_TYPE_TIMESTAMP,SQL_TYPE_TIMESTAMP,29,9,&value,0,&value_len),SQL_HANDLE_STMT,stmt,"Bind timestamp");
+                execute(stmt,sql);
+                ok(SQLFetch(stmt),SQL_HANDLE_STMT,stmt,"Timestamp count");
+                ok(SQLGetData(stmt,1,SQL_C_SBIGINT,&rows,sizeof(rows),nullptr),SQL_HANDLE_STMT,stmt,"Timestamp count value");
+                ok(SQLCloseCursor(stmt),SQL_HANDLE_STMT,stmt,"Close timestamp count");
+                ok(SQLFreeStmt(stmt,SQL_RESET_PARAMS),SQL_HANDLE_STMT,stmt,"Reset timestamp");
+                return rows;
+            };
+            const auto* equal=W("SELECT COUNT(*) FROM moments WHERE MOMENT = ?");
+            const auto* above=W("SELECT COUNT(*) FROM moments WHERE MOMENT > ?");
+            require(count(equal,250000000)==1 && count(equal,0)==1 && count(equal,250000100)==0,"Timestamp parameter equality");
+            require(count(above,249999900)==1 && count(above,250000100)==0,"Timestamp parameter order");
+        }
         ok(SQLSetConnectAttrW(a,12001,reinterpret_cast<SQLPOINTER>(1),0),SQL_HANDLE_DBC,a,"Blank opt-in");
         SQLUINTEGER blank_policy=9;
         ok(SQLGetConnectAttrW(b,12001,&blank_policy,0,nullptr),SQL_HANDLE_DBC,b,"Other blank policy");
@@ -468,6 +531,12 @@ int main(int argc, char** argv) {
             require(label_len==SQL_NULL_DATA,"Blank mapped to sentinel");
         }
         ok(SQLCloseCursor(stmt),SQL_HANDLE_STMT,stmt,"Close blank opt-in");
+        execute(stmt,W("SELECT MOMENT FROM moments WHERE ID=5"));
+        require(SQLFetch(stmt)==SQL_SUCCESS_WITH_INFO && diag(SQL_HANDLE_STMT,stmt).substr(0,5)==W("01000"),"Blank datetime opt-in diagnostic");
+        ok(SQLGetData(stmt,1,SQL_C_CHAR,label,sizeof(label),&label_len),SQL_HANDLE_STMT,stmt,"Blank datetime mapped NULL");
+        require(label_len==SQL_NULL_DATA,"Blank datetime mapped to sentinel");
+        ok(SQLCloseCursor(stmt),SQL_HANDLE_STMT,stmt,"Close blank datetime");
+        require(sql_bytes(root/W("a/moments.dbf"))==moments_before,"Datetime read changed DBF bytes");
         require(sql_bytes(root/W("a/typed.dbf"))==typed_before,"Typed read changed DBF bytes");
         require(SQLExecute(stmt)==SQL_ERROR,"Execute without prepare accepted");
         ok(SQLPrepareW(stmt,Q(W("SELECT ID FROM rows WHERE ID=100")),SQL_NTS),SQL_HANDLE_STMT,stmt,"Prepare SELECT");

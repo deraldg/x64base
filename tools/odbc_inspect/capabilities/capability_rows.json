@@ -367,10 +367,10 @@
    "capability": "Datetime (T) columns",
    "limit": {
     "status": "Partial",
-    "text": "A T column can be written over ODBC but is not yet readable through it.",
+    "text": "A T column can be written over ODBC but not read by driver 0.3.8 and earlier; the next release reads it as a timestamp with milliseconds.",
     "evidence": {
      "file": "docs/manuals/user/odbc.md",
-     "contains": "datetime columns are write-only over ODBC for now"
+     "contains": "driver 0.3.8 and earlier cannot read a datetime column"
     }
    },
    "probes": [

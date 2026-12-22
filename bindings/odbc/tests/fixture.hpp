@@ -113,14 +113,28 @@ inline void vfp_fpt_fixture(const std::filesystem::path& root, const std::string
  block(8,1,text_cp1252); block(10,2,general);
  std::ofstream(root/"vfpmemo.fpt",std::ios::binary|std::ios::trunc) << fpt;
 }
-// A table whose STAMP column (T) SELECT cannot decode over ODBC yet.
+// A table whose STAMP column no ODBC decoder reads: a General (G) field, which
+// x64 has no storage for (retyped from C(8), since no flavour creates G). It was
+// a T field until DQ-0250 step 5 gave T a decoder.
 inline void stamp_fixture(const std::filesystem::path& root) {
  std::string error;
- if(!xbase::dbf_create::create_dbf((root/"stamped.dbf").string(),{{"ID",'N',4,0},{"STAMP",'T',8,0}},
+ if(!xbase::dbf_create::create_dbf((root/"stamped.dbf").string(),{{"ID",'N',4,0},{"STAMP",'C',8,0}},
     xbase::dbf_create::Flavor::X64,error)) throw std::runtime_error(error);
- xbase::DbArea area; area.open((root/"stamped.dbf").string());
- for(int row=1;row<=2;++row)
-    if(!area.appendBlank() || !area.set(1,std::to_string(row)) || !area.writeCurrent()) throw std::runtime_error("stamp fixture");
+ { xbase::DbArea area; area.open((root/"stamped.dbf").string());
+   for(int row=1;row<=2;++row)
+    if(!area.appendBlank() || !area.set(1,std::to_string(row)) || !area.writeCurrent()) throw std::runtime_error("stamp fixture"); }
+ patch_byte(root/"stamped.dbf",descriptor_offset(root/"stamped.dbf","STAMP")+11,'G');
+}
+// DQ-0250 step 5: T values with and without milliseconds, and a blank one.
+inline void datetime_fixture(const std::filesystem::path& root) {
+ std::string error;
+ if(!xbase::dbf_create::create_dbf((root/"moments.dbf").string(),{{"ID",'N',4,0},{"MOMENT",'T',8,0}},
+    xbase::dbf_create::Flavor::X64,error)) throw std::runtime_error(error);
+ xbase::DbArea area; area.open((root/"moments.dbf").string());
+ int id=0;
+ for(const char* at:{"20240115120000.250","20240115120000","20231231235959.999","19000101000000",""})
+    if(!area.appendBlank() || !area.set(1,std::to_string(++id)) || !area.set(2,at) || !area.writeCurrent())
+      throw std::runtime_error("datetime fixture");
 }
 inline void typed_fixture(const std::filesystem::path& root) {
  std::string error;

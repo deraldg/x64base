@@ -259,6 +259,17 @@ void value_checks() {
     check(describe({'M', 8, 0}).jdbc_type == xwp::jdbc::LONGVARCHAR, "M is LONGVARCHAR");
     xwp::Cell c;
     check(convert({'N', 9, 0}, n9, true, "         ", false, c) == CellOutcome::Null, "blank N is NULL (ruling 2026-12-05)");
+    // DQ-0250 step 5: a T value is milliseconds since 1970-01-01T00:00:00Z.
+    const auto tc = describe({'T', 8, 0});
+    check(tc.jdbc_type == xwp::jdbc::TIMESTAMP_WITH_TIMEZONE && tc.scale == 3, "T is TIMESTAMP WITH TIME ZONE, scale 3");
+    check(convert({'T', 8, 0}, tc, true, "20240115120000.250", false, c) == CellOutcome::Value && c.i == 1705320000250LL,
+          "2024-01-15 12:00:00.250 UTC is 1705320000250");
+    check(convert({'T', 8, 0}, tc, true, "19691231235959.999", false, c) == CellOutcome::Value && c.i == -1,
+          "one millisecond before 1970 is -1");
+    check(convert({'T', 8, 0}, tc, true, "19700101000000", false, c) == CellOutcome::Value && c.i == 0, "1970-01-01 is 0");
+    check(convert({'T', 8, 0}, tc, true, "20240230120000", false, c) == CellOutcome::Bad, "2024-02-30 is refused");
+    check(convert({'T', 8, 0}, tc, true, "", false, c) == CellOutcome::BlankDate, "blank T is refused by default");
+    check(convert({'T', 8, 0}, tc, true, "", true, c) == CellOutcome::BlankAsNull, "blank T under blank_as_null is NULL");
     const auto dc = describe({'D', 8, 0});
     check(convert({'D', 8, 0}, dc, true, "        ", false, c) == CellOutcome::BlankDate, "blank D refused without the opt-in");
     check(convert({'D', 8, 0}, dc, true, "        ", true, c) == CellOutcome::BlankAsNull, "blank D NULL with the opt-in");
@@ -325,6 +336,8 @@ int main(int argc, char** argv) {
         for (std::size_t i = 0; i < big.size(); i += 1000) big[i] = static_cast<char>('A' + (i / 1000) % 26);
         memo_table(db, "notes", big);
         table(db / "blankd.dbf", {{"ID", 'N', 4, 0}, {"D", 'D', 8, 0}}, {{"1", "20260101"}, {"2", ""}});
+        table(db / "moments.dbf", {{"ID", 'N', 4, 0}, {"MOMENT", 'T', 8, 0}},
+              {{"1", "20240115120000.250"}, {"2", "20240115120000"}, {"3", ""}});
         // DQ-0051: BIG has 1,000 rows, so a three-way join over it is a billion
         // combinations -- a statement that runs far past the 2-second limit below.
         {
@@ -540,6 +553,12 @@ int main(int argc, char** argv) {
                 check(ins.ready && has_state(ins.error, "25006"), "INSERT -> 25006, then READY");
                 auto bd = c.query("SELECT ID, D FROM blankd ORDER BY ID");
                 check(bd.ready && bd.rows.size() == 1 && has_state(bd.error, "22007"), "blank date -> row 1 delivered, then 22007");
+                auto mo = c.query("SELECT ID, MOMENT FROM moments WHERE ID < 3 ORDER BY ID", 10);
+                check(mo.ready && !mo.error && mo.cols.size() == 2 && mo.cols[1].jdbc_type == xwp::jdbc::TIMESTAMP_WITH_TIMEZONE &&
+                          mo.cols[1].scale == 3 && mo.rows.size() == 2 && mo.rows[0][1].i == 1705320000250LL && mo.rows[1][1].i == 1705320000000LL,
+                      "a T column arrives as milliseconds since 1970 UTC" + (mo.error ? " (" + mo.error->state + " " + mo.error->message + ")" : std::string()));
+                auto mb = c.query("SELECT MOMENT FROM moments WHERE ID = 3");
+                check(mb.ready && has_state(mb.error, "22007"), "blank T -> 22007");
                 auto bad = c.query("SELECT NOPE FROM cust");
                 check(bad.ready && bad.error && bad.error->state != "00000", "bad column -> ERROR then READY (" + (bad.error ? bad.error->state : std::string("none")) + ")");
                 auto miss = c.query("SELECT * FROM missing_table");

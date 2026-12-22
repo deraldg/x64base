@@ -314,10 +314,12 @@ int main(int argc, char** argv) {
         std::cout << (at != std::string::npos && f ? "OK t_general retyped\n" : "SKIP t_general: retype failed\n");
         if (at == std::string::npos || !f) { std::error_code ec; fs::remove(dbf, ec); }
     }
-    // D7 pruning (ODBC-018): T is a real x64 type SELECT cannot decode over ODBC
-    // yet, so a JOIN that never names STAMP must not touch it.
+    // T fields for the timestamp write probes; both stored values are blank.
     make(dir, "t_stamp", {{"ID", 'N', 4, 0}, {"NAME", 'C', 10, 0}, {"STAMP", 'T', 8, 0}},
          {{"1", "first", ""}, {"2", "second", ""}});
+    // DQ-0250 step 5: T values read as timestamps, with and without milliseconds.
+    make(dir, "t_moment", {{"ID", 'N', 4, 0}, {"MOMENT", 'T', 8, 0}},
+         {{"1", "20240115120000.250"}, {"2", "20240115120000"}, {"3", "20231231235959.999"}});
     // A durable PRIMARY designation on a field that is NOT the first one, so a
     // driver that guesses "first column" cannot pass SQLPrimaryKeys.
     // Text that a parameter must match exactly: an apostrophe and a backslash

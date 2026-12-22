@@ -761,7 +761,7 @@ sqlsel::SelectResult Session::execute_select(const std::string& sql) {
         if(type=='M') return impl_->memo_payload(area,field,native);
         if(type=='W' && xbase::is_x64_blob_field(area,field)) return impl_->memo_payload(area,field,native);   // DQ-0084 B2
         if(type=='G') throw Error(Code::unsupported,"General field storage has no x64 decoder");
-        if(std::string("CNFDLIYB").find(type)==std::string::npos)
+        if(std::string("CNFDLIYBT").find(type)==std::string::npos)   // T: DQ-0250 step 5
             throw Error(Code::unsupported,"Field needs a lossless session-owned ODBC decoder");
         if(area.fields().at(field-1).type!='B') return native;
         if(native.empty()) return native;
