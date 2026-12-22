@@ -2506,7 +2506,7 @@ constexpr std::array<RegressionSpec, 224> kRegressionSpecs{{
     {
         "OPTIMIZE_REPORT",
         "optimize_report_regression.dts",
-        "SET OPTIMIZE REPORT SAYS HOW ROWS WERE CHOSEN (2026-12-21 PT, DQ-0212, ruling R-e; index-assisted selection lane, after the Rushmore technique of Fox Software's FoxPro 2.0, now Microsoft's; owner order 'clarity first' step 3, a visible plan). The selection paths chose rows without saying how. SET OPTIMIZE REPORT ON (off by default) prints one OPTIMIZE: line after COUNT, SUM/AVG/MIN/MAX, DELETE, RECALL and REPLACE FOR (the shared selector: block walk or row-at-a-time and why, block skipping, condition compiled once or checked per row and why, rows selected), after LIST, SCAN, SORT, LOCATE and CONTINUE (their own walks), and after SQLSEL WHERE when it did not seek or left a term out (OR never split, no tag, the cost limit, = 0, <>, ...). It never changes an answer. SET OPTIMIZE ON|OFF (step 4a) switches index narrowing for the shared-selector FOR commands; the line names the tag and the candidate count. OptimizeReportV1 grades OPR-1 (report OFF: no line, 1200), OPR-2 (block walk, compiled once, 1 comparison bound, same 1200), OPR-3 (SET FILTER: row-at-a-time), OPR-4 (SUM), OPR-5 (LIST), OPR-6 (LOCATE, checked per row as text), OPR-7 (SQLSEL: seek line, OR, no tag, cost limit, = 0, <> left out), OPR-8 (step 4a, DQ-0213: SET OPTIMIZE ON narrows COUNT FOR N = 5 to 1 candidate and N > 2990 to 11, and says why N = 0 is never narrowed) and OPR-9 (OFF again: no line, same answers). Disposable SANDBOX OPRFIX erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        "SET OPTIMIZE REPORT SAYS HOW ROWS WERE CHOSEN (2026-12-21 PT, DQ-0212, ruling R-e; index-assisted selection lane, after the Rushmore technique of Fox Software's FoxPro 2.0, now Microsoft's; owner order 'clarity first' step 3, a visible plan). The selection paths chose rows without saying how. SET OPTIMIZE REPORT ON (off by default) prints one OPTIMIZE: line after COUNT, SUM/AVG/MIN/MAX, DELETE, RECALL and REPLACE FOR (the shared selector: block walk or row-at-a-time and why, block skipping, condition compiled once or checked per row and why, rows selected), after LIST, SCAN, SORT, LOCATE and CONTINUE (their own walks), and after SQLSEL WHERE when it did not seek or left a term out (OR never split, no tag, the cost limit, = 0, <>, ...). It never changes an answer. SET OPTIMIZE ON|OFF (step 4a) switches index narrowing for the shared-selector FOR commands and LOCATE; the line names the tag and the candidate count. OptimizeReportV1 grades OPR-1 (report OFF: no line, 1200), OPR-2 (block walk, compiled once, 1 comparison bound, same 1200), OPR-3 (SET FILTER: row-at-a-time), OPR-4 (SUM), OPR-5 (LIST), OPR-6 (LOCATE, checked per row as text), OPR-7 (SQLSEL: seek line, OR, no tag, cost limit, = 0, <> left out), OPR-8 (step 4a, DQ-0213: SET OPTIMIZE ON narrows COUNT FOR N = 5 to 1 candidate and N > 2990 to 11, says why N = 0 is never narrowed, narrows LOCATE FOR N = 5 to 1 candidate, and says CONTINUE walks on) and OPR-9 (OFF again: no line, same answers). Disposable SANDBOX OPRFIX erased at both ends; mints no catalog row. Explicit-run until soaked.",
         false,
         false,
         RegressionValidator::OptimizeReportV1,
@@ -11436,7 +11436,7 @@ bool validate_optimize_report(const std::string& transcript)
     if (!has("OPR-5", {"4 record(s) listed (NEXT 10).",
                        "OPTIMIZE: LIST FOR -- " + own + "; row-at-a-time (LIST walks its own order, scope and limit); condition compiled once"}))
         return false;
-    if (!has("OPR-6", {"Located.", "OPTIMIZE: LOCATE FOR -- " + own + "; row-at-a-time in physical order",
+    if (!has("OPR-6", {"Located.", "OPTIMIZE: LOCATE FOR -- " + none + "; row-at-a-time in physical order",
                        "condition checked per row as text"})) return false;
     if (!has("OPR-7", {"SQLSEL: WHERE access path -- CDX seek (tag=N, key=5, candidates=1).", "1",
                        "OPTIMIZE: SQLSEL WHERE -- no index seek: an OR is never split into seeks.", "2",
@@ -11450,6 +11450,10 @@ bool validate_optimize_report(const std::string& transcript)
                        "1 row selected", "1",
                        "index narrowed to 11 candidate rows (tag N range>2990), each re-checked", "10 rows selected", "10",
                        "no index narrowing (N = 0 is never narrowed", "0",
+                       "Located.",
+                       "OPTIMIZE: LOCATE FOR -- index narrowed to 1 candidate row (tag N key=5), each re-checked; "
+                       "reads only the candidates in record order, stops at the first match",
+                       "OPTIMIZE: CONTINUE -- no index narrowing (CONTINUE walks on from the last match)",
                        "SET OPTIMIZE: OFF"})) return false;
     if (!quiet("OPR-9") || !has("OPR-9", {"2", "1200"})) return false;
     std::cout << "OPTIMIZE_REPORT: PASS -- one plain-words OPTIMIZE: line per command with the\n"
