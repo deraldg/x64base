@@ -156,6 +156,9 @@ Token Lexer::next() {
   if (c=='*') { ++m_i; return Token{TokKind::Star,  "*"}; }
   if (c=='/') { ++m_i; return Token{TokKind::Slash, "/"}; }
 
+  // `||` is the SQL text join (DQ-0236). One `|` alone refuses below.
+  if (c=='|' && peekch()=='|') { m_i+=2; return Token{TokKind::Concat, "||"}; }
+
   // `$` is the xBase substring operator (dBASE, FoxPro, Clipper): `a $ b` is
   // true when a occurs inside b. A `$` that begins a name ($var, DotScript
   // memvars) never reaches this lexer: eval_bool routes those to the DotScript

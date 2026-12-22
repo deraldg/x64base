@@ -1,0 +1,74 @@
+* ============================================================================
+* SQLSEL_SQL_GAPS -- quoted names, || and a literal beside COUNT(*) (DQ-0236)
+*
+* Found by the Northwind conformance run, 2026-12-21 PT.
+* G1 a quoted table name, alias and qualifier read like the plain ones, in a
+* join, in a subquery and in INSERT / UPDATE / DELETE.
+* G2 where a quoted word can be text it stays text; a quoted name with a space
+* or a reserved word is refused by name.
+* G3 || joins text: numbers as SELECT prints them, NULL gives NULL, in WHERE
+* and FOR too. G4 a literal beside COUNT(*) with and without rows; a column
+* beside it still needs GROUP BY. G5 one | alone is refused.
+* Disposable SANDBOX SGAPA and SGAPB, erased at both ends.
+* ============================================================================
+
+SET ECHO OFF
+SET TALK OFF
+STOP_ON_ERROR OFF
+SET PATH DBF dbf/sandbox
+SET PATH INDEXES indexes/sandbox
+SET PATH LMDB lmdb/sandbox
+
+ERASE TABLE SGAPA CONFIRM
+ERASE TABLE SGAPB CONFIRM
+SELECT 1
+CREATE X64 SGAPA (ID N(4,0), QTY N(6,2), C C(6), D C(5) NULL)
+SELECT 2
+CREATE X64 SGAPB (ID N(4,0), NOTE C(8))
+SELECT 1
+SQLSEL INSERT INTO "SGAPA" (ID, QTY, C, D) VALUES (1, 7.5, 'ab', 'xy')
+SQLSEL INSERT INTO SGAPA (ID, QTY, C, D) VALUES (2, 12, 'cd', NULL)
+SQLSEL INSERT INTO SGAPA (ID, QTY, C, D) VALUES (3, 1, 'zz', 'zz')
+SQLSEL INSERT INTO "SGAPB" (ID, NOTE) VALUES (1, 'one')
+SQLSEL INSERT INTO SGAPB (ID, NOTE) VALUES (2, 'two')
+SQLSEL UPDATE "SGAPA" SET C = "ef" WHERE "SGAPA".ID = 2
+SQLSEL DELETE FROM "SGAPA" WHERE ID = 3
+
+FORMULA "SGP-G1-BEGIN"
+SQLSEL SELECT ID, C FROM "SGAPA" ORDER BY ID
+SQLSEL SELECT "O"."ID", B."NOTE" FROM "SGAPA" AS "O" JOIN "SGAPB" B ON "O".ID = B."ID" ORDER BY "O".ID
+SQLSEL SELECT NOTE FROM SGAPB WHERE ID IN (SELECT ID FROM "SGAPA" WHERE D IS NULL)
+FORMULA "SGP-G1-END"
+
+FORMULA "SGP-G2-BEGIN"
+SQLSEL SELECT ID FROM SGAPA WHERE C = "ab"
+SQLSEL SELECT ID FROM SGAPA WHERE C = "ab".AND.D = "xy"
+SQLSEL SELECT "C" AS T, ID FROM SGAPA WHERE ID = 1
+SQLSEL SELECT ID FROM "SGAP A"
+SQLSEL SELECT ID FROM "ORDER"
+FORMULA "SGP-G2-END"
+
+FORMULA "SGP-G3-BEGIN"
+SQLSEL SELECT ID, C || '-' || D AS P FROM SGAPA ORDER BY ID
+SQLSEL SELECT ID, 'q' || QTY || 5 AS P, 'n' || 1.5 AS N FROM SGAPA ORDER BY ID
+SQLSEL SELECT ID FROM SGAPA WHERE C || D = 'abxy'
+SQLSEL SELECT MAX(C || '!') AS M FROM SGAPA
+COUNT FOR C || D = "abxy"
+FORMULA "SGP-G3-END"
+
+FORMULA "SGP-G4-BEGIN"
+SQLSEL SELECT 'x', COUNT(*) FROM SGAPA
+SQLSEL SELECT 5, COUNT(*), 'y' FROM SGAPA WHERE ID > 100
+SQLSEL SELECT C, COUNT(*) FROM SGAPA
+FORMULA "SGP-G4-END"
+
+FORMULA "SGP-G5-BEGIN"
+SQLSEL SELECT C | D FROM SGAPA
+FORMULA "SGP-G5-END"
+
+SELECT 2
+USE
+SELECT 1
+USE
+ERASE TABLE SGAPA CONFIRM
+ERASE TABLE SGAPB CONFIRM

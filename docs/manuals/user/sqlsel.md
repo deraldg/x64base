@@ -168,6 +168,14 @@ Since 2026-12-11 (TPC-DS-derived round 2):
   `REAL`, `FLOAT` and the text types (`VARCHAR`, `CHAR`, `TEXT`) leave the value
   as it is. Any other type is refused. `SUBSTRING(s, start, len)` is `SUBSTR`.
 - An alias may be quoted: `SUM(QTY) AS "total qty"`.
+- Since 2026-12-21, a table name, a table alias and a qualifier may be quoted
+  too: `SELECT O."OrderID" FROM "Orders" AS "O"`. The quoted name must be
+  letters, digits and `_`, and not a reserved word. A double-quoted word on its
+  own is still text, so `"OrderID"` without a qualifier is not a column.
+- Since 2026-12-21, `a || b` joins text, as `CONCAT(a, b)` does. A number joins
+  as `SELECT` prints it, and NULL on either side gives NULL.
+- Since 2026-12-21, a literal may stand beside `COUNT(*)` without an alias and
+  without `GROUP BY`: `SELECT 'orders', COUNT(*) FROM ORDERS`.
 - `*` and `alias.*` may stand beside other items: `SQLSEL UPPER(NAME) AS U, *
   FROM CUSTOMER`.
 - ORDER BY may name a column the select list does not carry, or a column under
@@ -784,6 +792,7 @@ works, with a worked block:
 | GROUP BY ROLLUP with GROUPING() | implemented (2026-12-11) |
 | window functions: RANK, DENSE_RANK, ROW_NUMBER, SUM/AVG/MIN/MAX/COUNT OVER (...) | implemented (2026-12-12) |
 | GROUP BY CUBE / GROUPING SETS, LAG/LEAD, sliding window frames | refused |
+| quoted table names and qualifiers, `\|\|` text join, a literal beside COUNT(*) | implemented (2026-12-21) |
 | CAST, SUBSTRING, STDDEV_SAMP / VAR_SAMP, quoted aliases, `*` beside other items | implemented (2026-12-11) |
 | RIGHT/FULL JOIN with a derived table or WITH name | implemented (2026-12-12) |
 | RIGHT/FULL inside a join chain | refused |
