@@ -152,7 +152,8 @@ dependency closed without merging, or a dependency cycle).
 Publishing, after the owner's go: run
 `tools/fullstack_docs/refresh_site_matrix.py --site-root <site worktree>` and
 merge the one or two PRs it leads to, then `.\Publish-Site.ps1` (`-DryRun`
-first). It refuses while the matrix is behind the site. Points 1 to 3 are advice until the
+first). It refuses while the matrix is behind the site, or while the engine tree
+is behind `development` (run `.\Sync-Development.ps1`). Points 1 to 3 are advice until the
 owner runs `tools/git/Set-RepoBranchRules.ps1 -Step site`, which makes GitHub
 refuse a site PR that is not up to date.
 
