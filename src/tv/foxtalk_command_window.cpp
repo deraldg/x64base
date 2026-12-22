@@ -98,6 +98,12 @@ void FoxtalkCommandWindow::clearMessage()
         msgLine_->clear();
 }
 
+void FoxtalkCommandWindow::sizeLimits(TPoint& min, TPoint& max)
+{
+    TWindow::sizeLimits(min, max);
+    min.y = 4;
+}
+
 void FoxtalkCommandWindow::close()
 {
     // TWindow::close() would destroy the window and leave TFoxtalkApp's pointer
