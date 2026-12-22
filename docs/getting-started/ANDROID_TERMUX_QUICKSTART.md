@@ -1,8 +1,8 @@
 # DotTalk++ on Android (Termux) -- quickstart
 
-Status: review-needed. Milestone 1 of the native Termux port: build the real
-`dottalkpp` CLI on the device and reach its prompt, with no change to database
-semantics. Not yet measured on a device; see "What has been verified" below.
+Status: review-needed. The native Termux port: build the real `dottalkpp` CLI
+on the device and reach its prompt, with no change to database semantics.
+Measured on a device since 2026-12-19; see "What has been verified" below.
 
 ## What this is
 
@@ -69,13 +69,24 @@ Batch form:
 
     bash ./datarun.sh -CommandLines 'VERSION' 'HELP'
 
+## Local AI (TALK)
+
+`TALK` works on the phone, either with a small model in Termux's own Ollama or
+with a PC's model through an SSH tunnel the PC keeps open. Setup, timings and
+the `dottalkpp` launcher that picks between the two:
+[`docs/manuals/user/talk-on-android.md`](../manuals/user/talk-on-android.md).
+
 ## What has been verified
 
 - Configure and full build of the `termux-core` preset with clang on x86_64
   Ubuntu (a stand-in: same flags and dependency path, glibc and libstdc++ rather
   than Bionic and libc++).
 - The vcpkg presets do not include the system-deps path (option defaults OFF).
+- On an Android phone (Termux, aarch64, 2026-12-19 to 2026-12-22): the
+  `termux-core` build, `ctest` (67 of 72 at development `547e18aa2`; the five
+  failures are named in the PR 597 and 598 records), opening x64 tables with
+  their CDX tags, SEEK, `BUILDLMDB` over copied CDX containers, and `TALK` on
+  both routes above.
 
-Not yet verified: anything on an Android device. The acceptance checklist for
-the port (open/append/update DBF, FPT64 memos, locking, SQLsel, relations,
-clean shutdown, regression suite) is run on the device after this milestone.
+Not yet verified on the device: the full acceptance checklist (FPT64 memos,
+SQLsel, relations, the regression suite).
