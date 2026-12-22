@@ -1023,6 +1023,19 @@ static inline std::string getCnxEngineSafe(Area& a) {
     return {};
 }
 
+// Write an area's pending index edits to its container, so a caller can copy
+// the container's bytes. True when there is nothing to save, which includes a
+// build without the index library (DOTTALK_INDEX_MODE=NONE).
+static inline bool save_pending_index_edits(xbase::DbArea& a, std::string& err) {
+#if DOTTALK_HAS_XINDEX
+    if (auto* im = xindex::manager_if_attached(a)) return im->saveIndex(&err);
+#else
+    (void)a;
+    (void)err;
+#endif
+    return true;
+}
+
 // Pin one area's CNX backend to an engine (WORKSPACE LOAD of `engine=`).
 // False when the area has no CNX backend.
 template <typename Area>
@@ -3437,11 +3450,9 @@ static std::string build_minidb_container(const std::string& posture, const Save
                 const fs::path ip(idx);
                 // Index edits live in the session until a save; write them to
                 // the container before its bytes are captured (as memo flush does).
-                if (auto* im = xindex::manager_if_attached(A)) {
-                    std::string ierr;
-                    if (!im->saveIndex(&ierr))
-                        throw std::runtime_error("MINIDB cannot save index " + s8(ip) + ": " + ierr);
-                }
+                std::string ierr;
+                if (!save_pending_index_edits(A, ierr))
+                    throw std::runtime_error("MINIDB cannot save index " + s8(ip) + ": " + ierr);
                 std::string keyed;
                 const bool is_cdx = to_lower(s8(ip.extension())) == ".cdx";
                 const bool built = is_cdx && carried_cdx_with_keys(A, ip, keyed);
@@ -4775,14 +4786,12 @@ static bool writeback_to_disk(const std::string& name,
         for (int area0 = 0; area0 < xbase::MAX_AREA; ++area0) {
             xbase::DbArea& A = get_area_0based(area0);
             if (!area_open(A)) continue;
-            if (auto* im = xindex::manager_if_attached(A)) {
-                std::string ierr;
-                if (!im->saveIndex(&ierr)) {
-                    std::cout << "WORKSPACE WRITEBACK: ABORTED -- cannot save the index of "
-                              << s8(fs::path(A.filename()).filename()) << ": " << ierr
-                              << " (nothing was written)\n";
-                    return false;
-                }
+            std::string ierr;
+            if (!save_pending_index_edits(A, ierr)) {
+                std::cout << "WORKSPACE WRITEBACK: ABORTED -- cannot save the index of "
+                          << s8(fs::path(A.filename()).filename()) << ": " << ierr
+                          << " (nothing was written)\n";
+                return false;
             }
         }
         const fs::path idxSrcRoot = paths::get_slot(paths::Slot::INDEXES);
