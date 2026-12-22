@@ -939,6 +939,10 @@ void TFoxtalkApp::relayoutIfDesktopResized()
         cmdWin_->select();
         cmdWin_->focusInput();
     }
+
+    // Repaint everything: a menu left open across a rotation otherwise keeps
+    // the old frames on screen until something else redraws them.
+    redraw();
 }
 
 void TFoxtalkApp::applyStateToWindows()

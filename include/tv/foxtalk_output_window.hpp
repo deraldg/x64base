@@ -25,6 +25,9 @@ class FoxtalkLogView;
 
 class FoxtalkOutputWindow : public TWindow {
 public:
+    // The app keeps a pointer to this window for its whole life, so the close
+    // box hides it (F2/F3/F4 or Ctrl-Q show it again) instead of destroying it.
+    void close() override;
     FoxtalkOutputWindow(const TRect& bounds, const char* title, ushort number = 0);
 
     FoxtalkLogView* logView() const;

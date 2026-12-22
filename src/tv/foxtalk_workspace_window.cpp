@@ -46,4 +46,11 @@ void FoxtalkWorkspaceWindow::clearSnapshot()
         workspaceView_->clearSnapshot();
 }
 
+void FoxtalkWorkspaceWindow::close()
+{
+    // TWindow::close() would destroy the window and leave TFoxtalkApp's pointer
+    // to it dangling; the next refresh or F-key then crashed (found on Termux).
+    hide();
+}
+
 } // namespace foxtalk
