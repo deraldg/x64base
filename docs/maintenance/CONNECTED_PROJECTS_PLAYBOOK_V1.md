@@ -126,6 +126,9 @@ included). Nobody pushes them. Rules P1-P8:
   `D:\code\ccode` mount.
 - **Order:** a PR that needs another first carries `Depends-on: #N`
   (`-DependsOn N`). Dev-queue items: `Item: DQ-nnnn` (`-Item`).
+- **Site pull requests** (into `claude/project-thread-s6mew5`) merge one at a
+  time and never carry the generated website matrix. The four rules are in
+  `docs/maintenance/AI_LANE_BRANCH_PR_WORKFLOW_V1.md`, "Merge order: the PR queue".
 - **Scripts handed to the owner** are files run with `pwsh -NoProfile -File`,
   set `$env:GIT_PAGER = 'cat'`, start with `Assert-GitReady`, `throw` on any
   non-zero git exit, log to a file, and end with a verdict summary.

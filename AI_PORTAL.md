@@ -828,7 +828,8 @@ committed there or merged into that branch, pushed, and shown to the owner on
 the local dev server run from that folder; the owner approves the final
 content, and any change made after that approval needs a new review. Then stop
 the dev server (a production build replaces `.next` under it) and publish from
-that folder at the pushed commit with `npm run publish:github-pages`, which
+that folder at the pushed commit with `.\Publish-Site.ps1` (it holds the site
+conch and runs `npm run publish:github-pages`), which
 refuses any other folder, branch, a dirty tree, or a commit that is not the
 branch tip on origin. Nothing is copied from `gh-pages` or the live site back
 into the source. dottalkpp.com has no equivalent step yet (OI-093).
@@ -1125,9 +1126,10 @@ All landing and sync tools take the conch by default:
 | `tools/git/New-LanePR.ps1` | before the worktree add, and again on the lane worktree | `git commit`, `git push` |
 | `Sync-Development.ps1` (root wrapper over `tools/git/`) | before the fetch and merge | restore and merge |
 | `Sync-SetAside.ps1` (root wrapper over `tools/git/`) | for the whole set-aside; its inner Sync-Development inherits the lease | stash and sync |
+| `Publish-Site.ps1` | before the checks, for the whole publish (key `git:x64base-site`) | the build, the push to `gh-pages` |
 
-Each one skips the conch with `-NoConch`, and stops instead of falling back
-with `-RequireConch`. Each releases it in a `finally` block, so a script that
+Each one skips the conch with `-NoConch` (not `Publish-Site.ps1`), and stops
+instead of falling back with `-RequireConch`. Each releases it in a `finally` block, so a script that
 fails still gives it back.
 
 A landing script you hand to the owner must do the same:
