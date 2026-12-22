@@ -627,7 +627,7 @@ Measured, Linux, SF1, one query per process, peak memory unchanged:
 
 Only Q05's order changed in a way that matters; the other rows are within
 this machine's run-to-run spread (Q09 under the old rule: 37 s in the same
-session). Proof: a differential of 80 seeds and 2,000 random 3-to-6-table
+session). Proof: a differential of 100 seeds and 2,500 random 3-to-6-table
 joins (INNER, LEFT at the end, WHERE equalities across tables, mixed N and C
 keys, NULL keys, deleted rows), new rule against `DOTTALK_JOIN_ORDER=SIZE`,
 gave 0 differences; all six TPC-H answers are identical; every spec gives
