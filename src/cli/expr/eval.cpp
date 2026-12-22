@@ -1120,4 +1120,43 @@ std::optional<std::string> first_unknown_name(const Expr* e, const RecordView& r
   return out;
 }
 
+void for_each_field_name(Expr* e, const std::function<void(std::string&)>& fn) {
+  if (!e) return;
+  if (auto* f = dynamic_cast<FieldRef*>(e)) {
+    fn(f->name);
+  } else if (auto* c = dynamic_cast<FunctionCall*>(e)) {
+    for (auto& a : c->args) for_each_field_name(a.get(), fn);
+  } else if (auto* c = dynamic_cast<Cmp*>(e)) {
+    for_each_field_name(c->lhs.get(), fn);
+    for_each_field_name(c->rhs.get(), fn);
+  } else if (auto* b = dynamic_cast<BoolBin*>(e)) {
+    for_each_field_name(b->lhs.get(), fn);
+    for_each_field_name(b->rhs.get(), fn);
+  } else if (auto* n = dynamic_cast<Not*>(e)) {
+    for_each_field_name(n->inner.get(), fn);
+  } else if (auto* a = dynamic_cast<Arith*>(e)) {
+    for_each_field_name(a->lhs.get(), fn);
+    for_each_field_name(a->rhs.get(), fn);
+  } else if (auto* in = dynamic_cast<InList*>(e)) {
+    for_each_field_name(in->operand.get(), fn);
+    for (auto& item : in->items) for_each_field_name(item.get(), fn);
+  } else if (auto* b = dynamic_cast<Between*>(e)) {
+    for_each_field_name(b->operand.get(), fn);
+    for_each_field_name(b->low.get(), fn);
+    for_each_field_name(b->high.get(), fn);
+  } else if (auto* l = dynamic_cast<Like*>(e)) {
+    for_each_field_name(l->operand.get(), fn);
+    for_each_field_name(l->pattern.get(), fn);
+  } else if (auto* t = dynamic_cast<IsNullTest*>(e)) {
+    for_each_field_name(t->operand.get(), fn);
+  } else if (auto* k = dynamic_cast<CaseExpr*>(e)) {
+    for_each_field_name(k->subject.get(), fn);
+    for (auto& arm : k->arms) {
+      for_each_field_name(arm.first.get(), fn);
+      for_each_field_name(arm.second.get(), fn);
+    }
+    for_each_field_name(k->otherwise.get(), fn);
+  }
+}
+
 }} // namespace dottalk::expr

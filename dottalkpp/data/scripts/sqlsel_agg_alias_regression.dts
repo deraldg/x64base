@@ -1,0 +1,68 @@
+* ============================================================================
+* SQLSEL_AGG_ALIAS -- alias.field inside an aggregate's expression, one table
+*
+* Status: CANDIDATE / explicit-run. DQ-0234 (found 2026-12-21 PT by the
+* Northwind tester): SUM(D.PRICE * D.QTY) FROM ... AS D said column 'D.PRICE'
+* was not found, while SUM(D.QTY) and the unaliased expression worked.
+* Safety: MUTATING (SANDBOX only; self-bootstrapping and self-erasing)
+*
+* WHAT IS GRADED (exact answers; each A block is paired with the same question
+* written without the alias, and the two must agree)
+*   A1 SUM / AVG of an expression, by alias and by table name
+*   A2 GROUP BY an aliased key and an aliased expression, with HAVING
+*   A3 CASE, COUNT(DISTINCT expr), and arithmetic between two aggregates
+*   A4 the same over a derived table
+*   R1 a qualifier that names another table, and a column the table lacks,
+*      are still refused, by the name the statement used
+* ============================================================================
+
+SET ECHO OFF
+STOP_ON_ERROR OFF
+SET TALK OFF
+SET DELETED ON
+SET PATH DBF dbf/sandbox
+SET PATH INDEXES indexes/sandbox
+SET PATH LMDB lmdb/sandbox
+
+FORMULA "AA-BEGIN"
+CLOSE ALL
+ERASE AAFIX CONFIRM
+CREATE X64 AAFIX (ID N(4,0), GRP C(1), PRICE N(8,2), QTY N(4,0))
+SQLSEL INSERT INTO AAFIX (ID, GRP, PRICE, QTY) VALUES (1, 'A', 10.50, 2)
+SQLSEL INSERT INTO AAFIX (ID, GRP, PRICE, QTY) VALUES (2, 'A', 3.25, 4)
+SQLSEL INSERT INTO AAFIX (ID, GRP, PRICE, QTY) VALUES (3, 'B', 100.00, 1)
+SQLSEL INSERT INTO AAFIX (ID, GRP, PRICE, QTY) VALUES (4, 'B', 0.99, 10)
+CLOSE ALL
+USE AAFIX
+
+FORMULA "AA-A1-BEGIN"
+SQLSEL SELECT SUM(D.PRICE * D.QTY) AS T, AVG(D.PRICE * 2) AS V FROM AAFIX AS D
+SQLSEL SELECT SUM(PRICE * QTY) AS T, AVG(PRICE * 2) AS V FROM AAFIX
+SQLSEL SELECT SUM(AAFIX.PRICE * AAFIX.QTY) AS T, AVG(AAFIX.PRICE * 2) AS V FROM AAFIX
+FORMULA "AA-A1-END"
+
+FORMULA "AA-A2-BEGIN"
+SQLSEL SELECT D.GRP, SUM(D.PRICE * D.QTY) AS T FROM AAFIX AS D GROUP BY D.GRP HAVING SUM(D.PRICE * D.QTY) > 50 ORDER BY D.GRP
+SQLSEL SELECT GRP, SUM(PRICE * QTY) AS T FROM AAFIX GROUP BY GRP HAVING SUM(PRICE * QTY) > 50 ORDER BY GRP
+SQLSEL SELECT MOD(D.ID, 2) AS M, COUNT(*) AS N FROM AAFIX AS D GROUP BY MOD(D.ID, 2) ORDER BY M
+SQLSEL SELECT MOD(ID, 2) AS M, COUNT(*) AS N FROM AAFIX GROUP BY MOD(ID, 2) ORDER BY M
+FORMULA "AA-A2-END"
+
+FORMULA "AA-A3-BEGIN"
+SQLSEL SELECT SUM(CASE WHEN D.QTY > 3 THEN D.QTY ELSE 0 END) AS S, COUNT(DISTINCT D.QTY * 0 + D.PRICE) AS N, SUM(D.QTY * 2) / MAX(D.QTY) AS R FROM AAFIX AS D
+SQLSEL SELECT SUM(CASE WHEN QTY > 3 THEN QTY ELSE 0 END) AS S, COUNT(DISTINCT QTY * 0 + PRICE) AS N, SUM(QTY * 2) / MAX(QTY) AS R FROM AAFIX
+FORMULA "AA-A3-END"
+
+FORMULA "AA-A4-BEGIN"
+SQLSEL SELECT SUM(Q.V * 2) AS T FROM (SELECT QTY AS V FROM AAFIX) AS Q
+SQLSEL SELECT SUM(V * 2) AS T FROM (SELECT QTY AS V FROM AAFIX) AS Q
+FORMULA "AA-A4-END"
+
+FORMULA "AA-R1-BEGIN"
+SQLSEL SELECT SUM(Z.PRICE * Z.QTY) FROM AAFIX AS D
+SQLSEL SELECT SUM(D.NOSUCH * 2) FROM AAFIX AS D
+FORMULA "AA-R1-END"
+
+CLOSE ALL
+ERASE AAFIX CONFIRM
+FORMULA "AA-END"
