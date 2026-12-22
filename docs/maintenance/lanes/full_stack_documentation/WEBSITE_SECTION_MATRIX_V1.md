@@ -9,12 +9,12 @@ Owner ruling 2026-12-07: every page and every section is categorized as static
 or dynamic, and as updated manually, automatically, or by AI, so each full-stack
 run knows what to update and why (AIF-033 M2).
 
-Rows: 1210 (221 pages, 989 sections).
+Rows: 1212 (221 pages, 991 sections).
 
 | content_kind | manual | automatic | ai |
 | --- | ---: | ---: | ---: |
 | static | 102 | 0 | 0 |
-| dynamic | 656 | 136 | 316 |
+| dynamic | 656 | 136 | 318 |
 
 ## Pages
 
@@ -83,7 +83,7 @@ Rows: 1210 (221 pages, 989 sections).
 | [docs/engine/acid-and-glass-box](https://x64base.com/docs/engine/acid-and-glass-box/) | maintained | dynamic | manual | 9 | labtalk/docs/acid/acid_assessment_beta-1.md; labtalk/docs/acid/acid_glass_box_analysis_v1.md; labtalk/labs/acid/LAB_ACID_EDUCATIONAL_CONTRACT_v0.md |
 | [docs/engine/api-reference](https://x64base.com/docs/engine/api-reference/) | derived | dynamic | ai | 9 | runtime/GUI/codec API surface |
 | [docs/engine/architecture](https://x64base.com/docs/engine/architecture/) | derived | dynamic | ai | 12 | engine layer source |
-| [docs/engine/cdx-lmdb-indexing](https://x64base.com/docs/engine/cdx-lmdb-indexing/) | derived | dynamic | ai | 9 | index backend source |
+| [docs/engine/cdx-lmdb-indexing](https://x64base.com/docs/engine/cdx-lmdb-indexing/) | derived | dynamic | ai | 11 | index backend source |
 | [docs/engine/dbf-64-specification](https://x64base.com/docs/engine/dbf-64-specification/) | derived | dynamic | ai | 7 | `xbase_64.hpp` / DBF_64 header layout + field-codec |
 | [docs/engine/dbf-flavors-and-indexes](https://x64base.com/docs/engine/dbf-flavors-and-indexes/) | maintained | dynamic | manual | 5 | docs/maintenance/GENERAL_FIELD_FPT_READS_SCOPING_V1.md; include/xbase.hpp; include/xbase_64.hpp; include/xbase_vfp.hpp; src/cli/memo_display.cpp; src/xbase/fpt_reader.cpp |
 | [docs/engine/ecosystem-feature-comparison](https://x64base.com/docs/engine/ecosystem-feature-comparison/) | derived | dynamic | ai | 17 | crosswalk + ecosystem research |
@@ -655,6 +655,8 @@ inherited value is not repeated here.
 | [docs/engine/cdx-lmdb-indexing -- Teaching Model](https://x64base.com/docs/engine/cdx-lmdb-indexing/#teaching-model) |  |  |  |  |
 | [docs/engine/cdx-lmdb-indexing -- CDX's backend depends on where the table lives](https://x64base.com/docs/engine/cdx-lmdb-indexing/#cdxs-backend-depends-on-where-the-table-lives) |  |  |  |  |
 | [docs/engine/cdx-lmdb-indexing -- Why CNX was reactivated for v64](https://x64base.com/docs/engine/cdx-lmdb-indexing/#why-cnx-was-reactivated-for-v64) |  |  |  |  |
+| [docs/engine/cdx-lmdb-indexing -- Which index to use](https://x64base.com/docs/engine/cdx-lmdb-indexing/#which-index-to-use) |  |  |  |  |
+| [docs/engine/cdx-lmdb-indexing -- Container and backend](https://x64base.com/docs/engine/cdx-lmdb-indexing/#container-and-backend) |  |  |  |  |
 | [docs/engine/cdx-lmdb-indexing -- Source Evidence](https://x64base.com/docs/engine/cdx-lmdb-indexing/#source-evidence) |  |  |  |  |
 | [docs/engine/cdx-lmdb-indexing -- Operational Flow](https://x64base.com/docs/engine/cdx-lmdb-indexing/#operational-flow) |  |  |  |  |
 | [docs/engine/cdx-lmdb-indexing -- Command Surface](https://x64base.com/docs/engine/cdx-lmdb-indexing/#command-surface) |  |  |  |  |
