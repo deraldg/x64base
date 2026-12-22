@@ -9,12 +9,12 @@ Owner ruling 2026-12-07: every page and every section is categorized as static
 or dynamic, and as updated manually, automatically, or by AI, so each full-stack
 run knows what to update and why (AIF-033 M2).
 
-Rows: 1223 (233 pages, 990 sections).
+Rows: 1226 (233 pages, 993 sections).
 
 | content_kind | manual | automatic | ai |
 | --- | ---: | ---: | ---: |
 | static | 102 | 0 | 0 |
-| dynamic | 656 | 152 | 313 |
+| dynamic | 656 | 152 | 316 |
 
 ## Pages
 
@@ -109,7 +109,7 @@ Rows: 1223 (233 pages, 990 sections).
 | [docs/engine/workspaces](https://x64base.com/docs/engine/workspaces/) | maintained | dynamic | manual | 6 | contract: src/cli/cmd_workspace.cpp |
 | [docs/engine/x64-capacity-math](https://x64base.com/docs/engine/x64-capacity-math/) | derived | dynamic | ai | 11 | trinity headers + RECNO64/limits status |
 | [docs/engine/xbase-ecosystem-context](https://x64base.com/docs/engine/xbase-ecosystem-context/) | maintained | dynamic | manual | 7 | docs/manuals/developer/dev/dev-34-xbase-ecosystem-context-and-feature-comparison.md |
-| [docs/getting-started/android](https://x64base.com/docs/getting-started/android/) | derived | dynamic | ai | 7 | contract: docs/manuals/user/talk-on-android.md, docs/getting-started/ANDROID_TERMUX_QUICKSTART.md |
+| [docs/getting-started/android](https://x64base.com/docs/getting-started/android/) | derived | dynamic | ai | 10 | contract: docs/manuals/user/talk-on-android.md, docs/getting-started/ANDROID_TERMUX_QUICKSTART.md |
 | [docs/getting-started/faq](https://x64base.com/docs/getting-started/faq/) | maintained | dynamic | manual | 52 | site:public/artifacts/documentation-progress-v1.json |
 | [docs/getting-started/installation](https://x64base.com/docs/getting-started/installation/) | maintained | dynamic | manual | 11 | docs/manuals/user/install.md |
 | [docs/getting-started/overview](https://x64base.com/docs/getting-started/overview/) | maintained | dynamic | manual | 3 | docs/manuals/user/getting-started.md |
@@ -525,7 +525,7 @@ inherited value is not repeated here.
 | [docs/dev/website-documentation-matrix -- 2026-09-14 Site-Wide Freshness Sweep (retained)](https://x64base.com/docs/dev/website-documentation-matrix/#2026-09-14-site-wide-freshness-sweep-retained) |  |  | freshness-sweep-matrix-record |  |
 | [docs/dev/website-documentation-matrix -- 2026-09-02 Site-Wide Freshness Sweep (retained)](https://x64base.com/docs/dev/website-documentation-matrix/#2026-09-02-site-wide-freshness-sweep-retained) |  |  | freshness-sweep-matrix-record |  |
 | [docs/dev/website-documentation-matrix -- 2026-08-26 Site-Wide Freshness Sweep (retained)](https://x64base.com/docs/dev/website-documentation-matrix/#2026-08-26-site-wide-freshness-sweep-retained) |  |  | freshness-sweep-matrix-record |  |
-| [docs/dev/website-documentation-matrix -- Per-Page and Per-Section Matrix](https://x64base.com/docs/dev/website-documentation-matrix/#per-page-and-per-section-matrix) |  |  | website-section-matrix |  |
+| [docs/dev/website-documentation-matrix -- Per-Page and Per-Section Matrix](https://x64base.com/docs/dev/website-documentation-matrix/#per-page-and-per-section-matrix) |  |  |  |  |
 | [docs/dev/website-documentation-matrix -- Website Section Matrix](https://x64base.com/docs/dev/website-documentation-matrix/#website-section-matrix) |  |  | ai-portal-matrix-record |  |
 | [docs/dev/website-documentation-matrix -- Data-Mining Feed Matrix](https://x64base.com/docs/dev/website-documentation-matrix/#data-mining-feed-matrix) |  |  |  |  |
 | [docs/dev/website-documentation-matrix -- Publication Matrix Check](https://x64base.com/docs/dev/website-documentation-matrix/#publication-matrix-check) |  |  |  |  |
@@ -883,7 +883,10 @@ inherited value is not repeated here.
 | [docs/getting-started/android -- 4. Route B: a PC's model through an SSH tunnel](https://x64base.com/docs/getting-started/android/#4-route-b-a-pcs-model-through-an-ssh-tunnel) |  |  |  |  |
 | &nbsp;&nbsp;[docs/getting-started/android -- Keep the tunnel open](https://x64base.com/docs/getting-started/android/#keep-the-tunnel-open) |  |  |  |  |
 | &nbsp;&nbsp;[docs/getting-started/android -- One command for both routes](https://x64base.com/docs/getting-started/android/#one-command-for-both-routes) |  |  |  |  |
-| [docs/getting-started/android -- 5. Common problems](https://x64base.com/docs/getting-started/android/#5-common-problems) |  |  |  |  |
+| [docs/getting-started/android -- 5. ArcticTalk, the text UI](https://x64base.com/docs/getting-started/android/#5-arctictalk-the-text-ui) |  |  |  |  |
+| [docs/getting-started/android -- 6. The Workbench GUI](https://x64base.com/docs/getting-started/android/#6-the-workbench-gui) |  |  |  |  |
+| [docs/getting-started/android -- 7. Home-screen icons](https://x64base.com/docs/getting-started/android/#7-home-screen-icons) |  |  |  |  |
+| [docs/getting-started/android -- 8. Common problems](https://x64base.com/docs/getting-started/android/#8-common-problems) |  |  |  |  |
 | [docs/getting-started/faq -- Products](https://x64base.com/docs/getting-started/faq/#products) |  |  |  | `4b416fef0` 2026-12-17 |
 | &nbsp;&nbsp;[docs/getting-started/faq -- Is this a clone of classic xBase?](https://x64base.com/docs/getting-started/faq/#is-this-a-clone-of-classic-xbase) |  |  |  | `4b416fef0` 2026-12-17 |
 | &nbsp;&nbsp;[docs/getting-started/faq -- What is x64base?](https://x64base.com/docs/getting-started/faq/#what-is-x64base) |  |  |  | `4b416fef0` 2026-12-17 |
