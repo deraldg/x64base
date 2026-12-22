@@ -863,7 +863,21 @@ void crash_scenario(const Scratch& s, const std::string& hooked, const std::stri
         check(!xr.ok(), "C1 X's connection dies at the crash point (no answer to its commit)");
         check(!yr.ok() || (R.value(k5, kField) == "X crash" && R.value(k6, kField) == "X crash"),
               "C1 Y does not commit over X's unfinished journal (refused, or X's rows were recovered first)");
+        check(yr.ok() || ycommit.find("next statement on the table replays it") != std::string::npos,
+              "C1 the refusal says what to do next: " + ycommit);
         (void)Y.txn(xwp::Txn::Rollback);
+        // DQ-0197: the SAME connection carries on. Its next statement on the
+        // table replays X's commit first; no reconnect, no server restart.
+        const auto live_read = Y.query(std::string("SELECT ") + kField + " FROM " + kTable + " WHERE " + kKey + " = " + k6);
+        const auto live_write = Y.query(std::string("UPDATE ") + kTable + " SET " + kField + " = 'Y live' WHERE " + kKey + " = " + k7);
+        const auto live5 = R.value(k5, kField), live6 = R.value(k6, kField);
+        const auto live_left = slot_files(s);
+        Step sl("C1 Y's next statements on the same connection");
+        sl.say("read " + (live_read.ok() ? std::string("ok") : live_read.message()) + "; write " +
+               (live_write.ok() ? std::string("ok") : live_write.message()) + "; rows now '" + live5 + "', '" + live6 +
+               "'; slot files left: " + std::to_string(live_left.size()));
+        check(live_read.ok() && live5 == "X crash" && live6 == "X crash",
+              "C1 the live connection replays X's commit whole ('" + live5 + "', '" + live6 + "')");
         Y.bye();
         R.c.bye();
     }

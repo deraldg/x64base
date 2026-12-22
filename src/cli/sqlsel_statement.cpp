@@ -12962,6 +12962,13 @@ bool commit_sql_transaction(std::string& error,
     // moment (the write wait, SET REPROCESS, default 1 s), then the commit is
     // refused as contention. Then: a crashed writer's committed journal must
     // be replayed before anyone writes over its rows.
+    // DQ-0197: what the user does next. The CLI's table is replayed by USE. A
+    // connection reopens its tables between transactions, and that replays it
+    // (Session::settle_journal), so it needs no reconnect.
+    const std::string unrecovered =
+        std::string("another writer's committed journal has not been recovered yet (") +
+        (context.cli ? "close and USE the table to replay it"
+                     : "this connection's next statement on the table replays it") + ")";
     for (auto& m : state.members) {
         if (!m.shared || m.fence_here) continue;
         if (m.escalated) {
@@ -12971,8 +12978,7 @@ bool commit_sql_transaction(std::string& error,
                     m.area->filename(), dottalk::table::journal_path(m.area0))) continue;
             if (failure_code) *failure_code = DiagnosticCode::AccessDenied;
             error = std::filesystem::path(m.area->filename()).stem().string() +
-                    ": commit refused -- another writer's committed journal has not been "
-                    "recovered yet (close and USE the table to replay it)";
+                    ": commit refused -- " + unrecovered;
             if (context.on_commit_failure == DmlContext::CommitFailure::RollBack) {
                 error += "; the transaction was rolled back";
                 rollback_sql_transaction();
@@ -13000,8 +13006,7 @@ bool commit_sql_transaction(std::string& error,
             m.fence_here = true;
             if (dottalk::table::other_journal_needs_recovery(
                     m.area->filename(), dottalk::table::journal_path(m.area0))) {
-                why = "another writer's committed journal has not been recovered yet "
-                      "(close and USE the table to replay it)";
+                why = unrecovered;
                 code = DiagnosticCode::AccessDenied;
             }
         } else {

@@ -378,6 +378,13 @@ Needs a DEV_QUEUE row and un-parks part of WAL S5 (record that in ruling R-e).
 
 ## Follow-ups (2026-12-22 PT)
 
+F2 was not so (measured 2026-12-22 PT, DQ-0197). A connection reopens its
+tables between transactions, and that reopen replays the crashed commit: in
+crash scenario C1 the refused writer's next statement, on the same
+connection, found both rows whole. Only the refusal text sent people to a
+reconnect; it now says the next statement replays it. As after any replay, an
+LMDB-indexed table then asks for BUILDLMDB before the next write.
+
 F3 is fixed (2026-12-22 PT, DQ-0198). A connection's lock owner now carries
 the member the process is logged in as, so every lock it takes (writer, staged
 row, fence, journal) names that member, and `LOCK WHO` prints it. The CLI
