@@ -1,0 +1,156 @@
+---
+title: "Getting Started: Android (Termux)"
+description: "Run DotTalk++ natively on an Android phone in Termux, and ask TALK questions with a small model on the phone or a PC's model through an SSH tunnel."
+---
+
+This page is derived from the user manual's
+[`docs/manuals/user/talk-on-android.md`](https://github.com/deraldg/x64base/blob/development/docs/manuals/user/talk-on-android.md)
+and
+[`docs/getting-started/ANDROID_TERMUX_QUICKSTART.md`](https://github.com/deraldg/x64base/blob/development/docs/getting-started/ANDROID_TERMUX_QUICKSTART.md)
+at commit `79d866238` (2026-12-22). Every timing below was measured on one
+Android phone, and the manual names the console capture that proves it. The
+manual is the authority: if this page and the manual disagree, the manual wins.
+
+> **Status: experimental.** Runtime-proven on one phone (Termux, aarch64) from
+> 2026-12-19 to 2026-12-22. Not yet run on a second device.
+
+## 1. DotTalk++ on the phone
+
+DotTalk++ builds **natively** on Android: Termux's own clang compiles the real
+`dottalkpp` on the phone. It is not an APK and not a cross-compile. Android is
+one more Linux-like platform, beside Windows, Ubuntu and WSL.
+
+```sh
+pkg update && pkg upgrade
+pkg install git clang cmake ninja pkg-config python \
+    liblmdb libsodium nlohmann-json sqlite
+cd ~
+git clone https://github.com/deraldg/x64base.git
+cd x64base
+git checkout development
+cmake --preset termux-core
+cmake --build --preset termux-core --target dottalkpp
+bash ./datarun.sh
+```
+
+The `termux-core` preset is the lean product with LMDB-backed CDX indexes and
+no BBS daemon. Keep the source and data under `$HOME`, not shared storage
+(`/sdcard`), which does not give the engine's lock files the behaviour they
+need. If Android's low-memory killer stops the build, add `-j2`.
+
+Measured on the phone: the build, 67 of 72 `ctest` tests, opening x64 tables
+with their CDX tags, `SEEK`, and `BUILDLMDB` over copied index containers.
+
+## 2. TALK, the house AI
+
+`TALK` asks a local model a question in plain words, from the dot prompt. It
+adds two kinds of sources to each question unless you turn them off:
+
+- **Manual excerpts** from the DotTalk++ documents, listed under `Sources:` in
+  the answer.
+- **Built-in reference**: the HELP entry of any command named in the question,
+  so the model copies real syntax.
+
+`TALK SOURCES OFF` drops both. The setting is not saved: every new session
+starts with sources on. `TALK STATUS` shows the model, port and sources in use.
+
+TALK only ever connects to a model server at `127.0.0.1`, the machine it runs
+on. That is a fixed rule, not a setting. So a phone has two routes:
+
+| Route | Model runs on | Answer time (measured) | Needs |
+| --- | --- | --- | --- |
+| A. The phone alone | the phone's CPU | 30 s to 4 min, sources off | Ollama in Termux |
+| B. A PC on your network | the PC | 4 to 18 s, sources on | the PC on and signed in, an SSH tunnel |
+
+Use route B for real questions. Route A works without a PC but is slow, and
+only short questions finish within TALK's 300-second limit.
+
+## 3. Route A: a model on the phone
+
+Run `ollama serve` in its own Termux session (swipe in from the left edge, then
+**New session**), because it keeps that session busy:
+
+```sh
+pkg install ollama
+ollama serve
+```
+
+In another session:
+
+```sh
+ollama pull llama3.2:1b
+dottalkpp
+```
+
+Then at the dot prompt:
+
+```text
+TALK MODEL llama3.2:1b
+TALK SOURCES OFF
+TALK In one sentence, what is a DBF file?
+```
+
+On the test phone "Say hi." took 30 seconds and the DBF question 258 seconds.
+With sources on, the same question ran past the 300-second limit. A 1B model
+without sources does not know DotTalk++ commands, so treat it as a novelty.
+
+## 4. Route B: a PC's model through an SSH tunnel
+
+The PC opens an SSH connection **to** the phone and asks the phone to forward
+one of its ports back to the PC's Ollama:
+
+```text
+phone 127.0.0.1:11435  --(ssh -R, opened by the PC)-->  PC 127.0.0.1:11434
+```
+
+Nothing on the PC listens on the network: the PC only dials out. Both ends of
+the model traffic stay on loopback, and SSH encrypts the link in between. Your
+questions do leave the phone, for your own PC.
+
+**On the phone:** run Termux's SSH server (`pkg install openssh`, then
+`sshd`, which listens on port 8022) and add the PC's public key to
+`~/.ssh/authorized_keys`.
+
+**On the PC:** run Ollama with the model you want (the test used `qwen3:8b`),
+and an SSH client with the matching private key.
+
+Try it once from the PC, with your own key and the phone's Wi-Fi or Tailscale
+address:
+
+```sh
+ssh -i ~/.ssh/YOUR_KEY -p 8022 -N -R 11435:127.0.0.1:11434 PHONE_ADDRESS
+```
+
+Then on the phone:
+
+```sh
+DOTTALK_TALK_PORT=11435 DOTTALK_TALK_MODEL=qwen3:8b dottalkpp
+```
+
+On the test phone, `TALK How do I open a table named STUDENTS and show its
+structure?` came back in 4 seconds with `USE STUDENTS` then `STRUCT`, and five
+manual sources. For the sources, copy the PC's `dottalkpp/data/tmp/rag` folder
+to the same place on the phone (142 MB without its build inputs).
+
+### Keep the tunnel open
+
+On a Windows PC, `tools/termux/talk-tunnel.ps1` runs that `ssh` in a loop: it
+tries each phone address in turn and reconnects when the link drops. The
+manual has the scheduled-task commands that start it when you sign in, and
+`Stop-ScheduledTask` / `Disable-ScheduledTask` to turn it off. On Linux or
+macOS, the same `ssh` line under a systemd user unit or `autossh` does the job.
+
+### One command for both routes
+
+`tools/termux/dottalkpp-launcher.sh`, installed as `$PREFIX/bin/dottalkpp`,
+checks for the tunnel each time it starts. If the tunnel answers, TALK uses
+the PC's `qwen3:8b`; if not, it uses the phone's `llama3.2:1b`. Variables you
+set by hand win.
+
+## 5. Common problems
+
+| You see | Do |
+| --- | --- |
+| `the model server closed the connection without a reply (timeout?)` | on route A, `TALK SOURCES OFF` and a shorter question; or use route B |
+| `TALK STATUS` shows port `11434` when you expected the PC | the tunnel was down when `dottalkpp` started: check the PC is signed in and `sshd` runs on the phone, then restart `dottalkpp` |
+| `Unknown command` for `pkg` or another shell command | you are at the dot prompt; type `QUIT` to get back to Termux first |

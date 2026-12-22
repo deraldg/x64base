@@ -10,6 +10,7 @@ export const docsSidebar: SidebarGroup[] = [
       { label: "Overview", href: "/docs/getting-started/overview" },
       { label: "Installation", href: "/docs/getting-started/installation" },
       { label: "Quickstart", href: "/docs/getting-started/quickstart" },
+      { label: "Android (Termux)", href: "/docs/getting-started/android" },
       { label: "User Manual", href: "/docs/getting-started/user-manual" },
       { label: "FAQ", href: "/docs/getting-started/faq" }
     ]
