@@ -789,7 +789,7 @@ int ServerProvider::match_count(const std::string& child) {
         if (!current_->field_text(r.on, v, t) || !ensure()) return 0;
         const bool num = t == 'N' || t == 'F' || t == 'I' || t == 'B' || t == 'Y';
         const auto n = client_.query("SELECT COUNT(*) FROM " + actual_table(child) + " WHERE " + r.on + " = " +
-                                     (num ? (v.empty() ? std::string("0") : v) : quoted(v)));
+                                     (num ? (v.empty() ? std::string("0") : v) : uidef::sqllit::quoted(v)));
         if (!n.ok() || n.rows.empty() || n.rows[0].empty()) return 0;
         const auto& c = n.rows[0][0];
         return static_cast<int>(c.text.empty() ? c.i : std::stoll(c.text));
