@@ -326,6 +326,7 @@ enum class RegressionValidator {
     IndexContractV1,     // 2026-12-14 one answer table across every index container/engine pair
     ForDollarListV1,     // 2026-12-15 $ operator, unknown characters refuse, LIST FIELDS/clauses
     CountEvalRefuseV1,   // 2026-12-15 COUNT refuses a predicate it cannot evaluate
+    EmptyTableNavV1,     // 2026-12-21 GO / TOP / BOTTOM / DISPLAY on a table with no records (DQ-0240)
     WriteForRefuseV1,    // 2026-12-15 DELETE/RECALL/REPLACE refuse a FOR they cannot use
     OdbcClientV1,        // 2026-12-16 ODBC SCHEMA / ODBC IMPORT / FORMAT ODBC wiring, no driver
     CmdHelpRootsV1,      // 2026-12-16 CMDHELP BUILD harvests every source folder, refuses a missing one
@@ -475,7 +476,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 218> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 219> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -2352,6 +2353,15 @@ constexpr std::array<RegressionSpec, 218> kRegressionSpecs{{
         false,
         RegressionValidator::ForNullV1,
         true    // COUNT and the command reports go through cli::cmdout
+    },
+    {
+        "EMPTY_TABLE_NAV",
+        "empty_table_nav_regression.dts",
+        "MOVING AND SHOWING ON A TABLE WITH NO RECORDS IS NOT AN ERROR (DQ-0240, found 2026-12-21 PT on two empty Northwind tables by DQ-0221). DISPLAY printed 'Internal error', and GO TOP, GO BOTTOM, TOP, BOTTOM, FIRST and LAST printed 'failed.', while COUNT said 0 and LIST said '(empty)'. The moves now go to end of file as FoxPro does (EOF() .T.), silent under SET TALK OFF and '(empty)' under SET TALK ON; DISPLAY prints '(empty)', and past the last record of a table that has some it prints 'at end.' instead of 'Internal error'. EmptyTableNavV1 grades five exact blocks and five true markers; E4 (one record appended, the same verbs) is the counterweight against a fix that always parks at end of file. Disk sandbox (dbf/sandbox), ETNAV erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::EmptyTableNavV1,
+        true
     },
     {
         "WRITE_FOR_REFUSE",
@@ -9618,6 +9628,34 @@ bool validate_scope_order(const RegressionSpec& spec, const std::string& transcr
     return true;
 }
 
+// EMPTY_TABLE_NAV (2026-12-21 PT, DQ-0240): no records is not a failure.
+bool validate_empty_table_nav(const RegressionSpec& spec, const std::string& transcript)
+{
+    const char* L = "EMPTY_TABLE_NAV";
+    static constexpr std::array<const char*, 0> e1{};
+    static constexpr std::array<const char*, 3> e2{{"(empty)", "(empty)", "(empty)"}};
+    static constexpr std::array<const char*, 1> e3{{"(empty)"}};
+    static constexpr std::array<const char*, 3> e4{{"Record 1", "ID = 7", "NAME = ONLY"}};
+    static constexpr std::array<const char*, 1> e5{{"DISPLAY: at end."}};
+    if (!require_exact_transcript_block(transcript, L, "ET-E1", e1) ||
+        !require_exact_transcript_block(transcript, L, "ET-E2", e2) ||
+        !require_exact_transcript_block(transcript, L, "ET-E3", e3) ||
+        !require_exact_transcript_block(transcript, L, "ET-E4", e4) ||
+        !require_exact_transcript_block(transcript, L, "ET-E5", e5)) {
+        return false;
+    }
+    static constexpr std::array<const char*, 5> kMarkers = {{
+        "ET_M01_at_eof", "ET_M02_no_records", "ET_M03_on_the_record",
+        "ET_M04_not_eof", "ET_M05_back_on_the_record"
+    }};
+    if (!validate_true_marker_contract(transcript, spec.name, "ET_", kMarkers)) {
+        return false;
+    }
+    std::cout << "EMPTY_TABLE_NAV: PASS -- on a table with no records the moves go to end of\n"
+                 "  file without an error, and DISPLAY, LIST and SMARTLIST say (empty).\n";
+    return true;
+}
+
 // WRITE_FOR_REFUSE (2026-12-15 PT): DELETE/RECALL/REPLACE refuse a FOR they
 // cannot use, before any row changes.
 bool validate_write_for_refuse(const RegressionSpec& spec, const std::string& transcript)
@@ -14557,6 +14595,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_xcol_merge(transcript);
         case RegressionValidator::ForNullV1:
             return validate_for_null(transcript);
+        case RegressionValidator::EmptyTableNavV1:
+            return validate_empty_table_nav(spec, transcript);
         case RegressionValidator::WriteForRefuseV1:
             return validate_write_for_refuse(spec, transcript);
         case RegressionValidator::ReplaceScopeV1:

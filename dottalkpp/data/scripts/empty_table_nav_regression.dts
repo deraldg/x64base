@@ -1,0 +1,74 @@
+* ============================================================================
+* EMPTY_TABLE_NAV -- moving and showing on a table with no records is not an error
+*
+* Status: CANDIDATE / explicit-run. DQ-0240 (found 2026-12-21 PT on two empty
+* Northwind tables): DISPLAY printed "Internal error", and GO TOP, GO BOTTOM,
+* TOP, BOTTOM, FIRST and LAST printed "failed.". COUNT said 0 correctly.
+* Safety: MUTATING (SANDBOX only; self-bootstrapping and self-erasing)
+*
+* WHAT IS GRADED (exact transcript blocks and ET_ markers)
+*   E1 SET TALK OFF: the seven moves print nothing and stand at end of file
+*   E2 DISPLAY, LIST and SMARTLIST ALL each print "(empty)"
+*   E3 SET TALK ON: GO BOTTOM prints "(empty)", not a record number
+*   E4 one record appended: the same verbs work, DISPLAY shows it
+*   E5 past the last record (SKIP), DISPLAY says "at end.", then GO TOP returns
+* E4 is the counterweight: a fix that always parked at end of file fails it.
+* ============================================================================
+
+SET ECHO OFF
+STOP_ON_ERROR OFF
+SET TALK OFF
+SET DELETED OFF
+SET PATH DBF dbf/sandbox
+SET PATH INDEXES indexes/sandbox
+SET PATH LMDB lmdb/sandbox
+
+FORMULA "ET-BEGIN"
+CLOSE ALL
+ERASE ETNAV CONFIRM
+CREATE X64 ETNAV (ID N(4,0), NAME C(6))
+
+FORMULA "ET-E1-BEGIN"
+GO TOP
+GO BOTTOM
+TOP
+BOTTOM
+FIRST
+LAST
+GOTO LAST
+FORMULA "ET-E1-END"
+? "ET_M01_at_eof:" + EOF()
+? "ET_M02_no_records:" + (RECCOUNT() = 0)
+
+FORMULA "ET-E2-BEGIN"
+DISPLAY
+LIST
+SMARTLIST ALL
+FORMULA "ET-E2-END"
+
+SET TALK ON
+FORMULA "ET-E3-BEGIN"
+GO BOTTOM
+FORMULA "ET-E3-END"
+SET TALK OFF
+
+APPEND
+REPLACE ID WITH 7
+REPLACE NAME WITH "ONLY"
+FORMULA "ET-E4-BEGIN"
+GO BOTTOM
+DISPLAY
+FORMULA "ET-E4-END"
+? "ET_M03_on_the_record:" + (ID = 7)
+? "ET_M04_not_eof:" + (.NOT. EOF())
+
+SKIP
+FORMULA "ET-E5-BEGIN"
+DISPLAY
+FORMULA "ET-E5-END"
+GO TOP
+? "ET_M05_back_on_the_record:" + (ID = 7)
+
+CLOSE ALL
+ERASE ETNAV CONFIRM
+FORMULA "ET-END"

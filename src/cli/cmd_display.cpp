@@ -140,6 +140,19 @@ void cmd_DISPLAY(DbArea& a, std::istringstream& iss)
         a.gotoRec((int32_t)want);
     }
 
+    // No record to show is an answer, not an internal error (DQ-0240,
+    // 2026-12-21 PT): an empty table prints what LIST prints, and the
+    // end-of-file position (after a failed LOCATE or SEEK, or SKIP past the
+    // last record) says so.
+    if (a.recCount64() == 0) {
+        cli::cmdout::print_message(dottalk::helpdata::MessageId::SeekEmptyText);
+        return;
+    }
+    if (a.recno64() > a.recCount64()) {
+        cli::cmdout::print_prefixed_message("DISPLAY", dottalk::helpdata::MessageId::NavAtEndText);
+        return;
+    }
+
     const long rec = a.recno();
     if (rec <= 0 || rec > (long)a.recCount()) {
         print_line(text(Code::InternalError)); // fallback for bad state
