@@ -61,8 +61,10 @@ TOTALS = {"region": ("r_regionkey", None), "nation": ("n_nationkey", None),
           "supplier": ("s_suppkey", "s_acctbal"), "customer": ("c_custkey", "c_acctbal"),
           "part": ("p_partkey", "p_retailprice"), "partsupp": ("ps_partkey", "ps_supplycost"),
           "orders": ("o_orderkey", "o_totalprice"), "lineitem": ("l_orderkey", "l_extendedprice")}
+# Whole cents, not 0.05 and 0.07: SQLite 3.43.2 (the Windows ODBC driver) reads a typed 0.07 as
+# just under the stored one and drops those rows. Snowflake decimals give the same answer either way.
 Q06_WHERE = ("l_shipdate >= '1994-01-01' AND l_shipdate < '1995-01-01' "
-             "AND l_discount >= 0.05 AND l_discount <= 0.07 AND l_quantity < 24")
+             "AND ROUND(l_discount * 100) BETWEEN 5 AND 7 AND l_quantity < 24")
 
 # Live only: how Snowflake's own types land. (id, what it shows, select, expectation)
 # expectation: "land" must land, "refuse" must be refused, "record" is written down, not graded.
