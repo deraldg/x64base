@@ -2397,7 +2397,7 @@ constexpr std::array<RegressionSpec, 223> kRegressionSpecs{{
     {
         "BINARY_MEMO_LABEL",
         "binary_memo_label_regression.dts",
-        "DISPLAY SHOWS A LABEL FOR A PICTURE IN A MEMO, NOT ITS BYTES (DQ-0241, found 2026-12-21 PT on the Xbase++ sample tables: one DISPLAY printed 130 KB of control bytes). A memo with a zero byte inside it shows as <PNG picture N bytes>, <JPEG picture ...>, <GIF picture ...>, <BMP picture ...> or <binary N bytes>. Two exact blocks on an x64 table: B1 the five labels, text that only starts like a picture (BM, GIF89a) staying text, a blank memo and a memo no writer touched; B2 the counterweight, SQLSEL and LEN() still see the memo's own bytes, and a memo no writer touched is empty in SQLSEL (it used to come out as the number 2314885530818453536). NOT CLAIMED: a FoxPro .fpt memo, which goes through the same code but which the engine does not write; the Windows check reads a real one. Disk sandbox (dbf/sandbox), BMX64 erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        "DISPLAY SHOWS A LABEL FOR A PICTURE IN A MEMO, NOT ITS BYTES (DQ-0241, found 2026-12-21 PT on the Xbase++ sample tables: one DISPLAY printed 130 KB of control bytes). A memo with a zero byte inside it shows as <PNG picture N bytes>, <JPEG picture ...>, <GIF picture ...>, <BMP picture ...> or <binary N bytes>. Two exact blocks on an x64 table: B1 the five labels, text that only starts like a picture (BM, GIF89a) staying text, a blank memo, a memo no writer touched, and a bitmap without its BM file header (the form those tables hold); B2 the counterweight, SQLSEL and LEN() still see the memo's own bytes, and a memo no writer touched is empty in SQLSEL (it used to come out as the number 2314885530818453536). NOT CLAIMED: a FoxPro .fpt memo, which goes through the same code but which the engine does not write; the Windows check reads a real one. Disk sandbox (dbf/sandbox), BMX64 erased at both ends; mints no catalog row. Explicit-run until soaked.",
         false,
         false,
         RegressionValidator::BinaryMemoLabelV1,
@@ -9907,7 +9907,7 @@ bool validate_sqlsel_sql_gaps(const RegressionSpec&, const std::string& transcri
 bool validate_binary_memo_label(const RegressionSpec&, const std::string& transcript)
 {
     const char* L = "BINARY_MEMO_LABEL";
-    static constexpr std::array<const char*, 36> b1{{
+    static constexpr std::array<const char*, 40> b1{{
         "Recno: 1",
         "Record 1",
         "ID = 1",
@@ -9943,7 +9943,11 @@ bool validate_binary_memo_label(const RegressionSpec&, const std::string& transc
         "Recno: 9",
         "Record 9",
         "ID = 9",
-        "M ="}};
+        "M =",
+        "Recno: 10",
+        "Record 10",
+        "ID = 10",
+        "M = <BMP picture 41 bytes>"}};
     static constexpr std::array<const char*, 19> b2{{
         "SQLSEL: expression projection evaluated 7 typed TupleRow source row(s).",
         "ID | L",

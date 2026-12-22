@@ -5,7 +5,8 @@
 * shows a label with the kind and size, and leaves text alone.
 *   B1  an x64 table: PNG, JPEG, GIF, BMP and other binary memos, then text
 *       that only looks close (starts with BM or GIF89a, ends in zero bytes),
-*       a blank memo and a memo no writer touched.
+*       a blank memo, a memo no writer touched, and a bitmap without its "BM"
+*       file header (the form the Xbase++ sample tables hold).
 *   B2  the counterweight: only the screen changes. SQLSEL and LEN() still see
 *       the memo's own bytes, and a memo no writer touched is empty, not a
 *       number.
@@ -23,7 +24,7 @@ ERASE BMX64 CONFIRM
 
 SELECT 1
 CREATE X64 BMX64 (ID N(4,0), M M)
-APPEND MANY 9
+APPEND MANY 10
 REPLACE ALL ID WITH RECNO()
 GO 1
 REPLACE M WITH CHR(137) + "PNG" + CHR(13) + CHR(10) + CHR(26) + CHR(10) + CHR(0) + CHR(0) + "x"
@@ -41,6 +42,8 @@ GO 7
 REPLACE M WITH "GIF89a is a format"
 GO 8
 REPLACE M WITH ""
+GO 10
+REPLACE M WITH CHR(40) + REPLICATE(CHR(0),3) + CHR(8) + REPLICATE(CHR(0),3) + CHR(8) + REPLICATE(CHR(0),3) + CHR(1) + CHR(0) + CHR(24) + REPLICATE(CHR(0),25) + "x"
 ? "BML-B1-BEGIN"
 GO 1
 DISPLAY
@@ -60,12 +63,14 @@ GO 8
 DISPLAY
 GO 9
 DISPLAY
+GO 10
+DISPLAY
 ? "BML-B1-END"
 
 SELECT 1
 ? "BML-B2-BEGIN"
 SQLSEL SELECT ID, LEN(M) AS L FROM BMX64 WHERE ID < 8
-SQLSEL SELECT ID, M || '!' AS T FROM BMX64 WHERE ID > 5
+SQLSEL SELECT ID, M || '!' AS T FROM BMX64 WHERE ID > 5 AND ID < 10
 GO 5
 ? LEN(M)
 ? "BML-B2-END"
