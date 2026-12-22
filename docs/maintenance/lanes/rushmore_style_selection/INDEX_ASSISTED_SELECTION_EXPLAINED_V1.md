@@ -163,7 +163,7 @@ these documents, 4 speed-ups only after review of 1-3 (DEV_QUEUE DQ-0213). Nothi
 
 | Held item | What it would add | Why it needs care |
 |---|---|---|
-| S2 index sets in the selector | COUNT, SUM, DELETE FOR and the others use the probe, as SQLSEL does (AND only, SET DELETED ON only: step 4a, section 7b) | The tags now hold deleted rows (PR 403), but indexes built before 2026-12-17 do not and carry no stamp, so SET DELETED OFF needs an exactness check (S6) |
+| S2 index sets in the selector | COUNT, SUM, DELETE FOR and the others use the probe, as SQLSEL does (step 4a, section 7b; OR/NOT step 4b, 7c) | Done. SET DELETED OFF narrows only on an index with the deleted-rows stamp (step 4c, section 7d) |
 | S3 OR and NOT (built in step 4b, section 7c) | `A OR B` = union of two sets; `NOT A` = all rows minus set A | NOT is only right when set A is EXACT (every candidate truly passes). A superset is fine for AND and OR, because of the re-test, but NOT of a superset drops rows that should pass |
 | S5 SET OPTIMIZE ON/OFF | A switch to compare both paths | Built with step 4a (section 7b), off by default |
 | Statistics planner, vectorized evaluator | Better choices than the fixed limit; testing a block of rows at once | Depend on the above |
@@ -262,7 +262,7 @@ When it declines (the report line says which):
 |---|---|
 | SET OPTIMIZE is OFF | the switch |
 | a scope other than ALL, an index order, SET FILTER | the command must walk rows in that order or that subset |
-| SET DELETED is OFF | indexes built before 2026-12-17 do not hold deleted rows and carry no stamp (step 4c) |
+| SET DELETED is OFF, on an index without the deleted-rows stamp | indexes built before 2026-12-17 do not hold deleted rows; since step 4c a full BUILDLMDB stamps the ones that do (section 7d) |
 | INDEXTXN OFF, uncommitted table-buffer changes, no self-maintaining (LMDB) tag named after the field | a tag that is not current would miss rows |
 | N = 0, a range holding 0, a negative bound, a date range with no lower bound | a blank cell reads 0 (or a blank date) but is not filed under that key |
 | more candidates than max(1,000, a quarter of the table) | reading rows by number is then slower than the block walk |
@@ -330,6 +330,57 @@ RECALL under SET DELETED ON/OFF, SET FILTER and an index order, ON vs OFF) and 5
 clauses (SELECT, aggregates, LIMIT, UPDATE inside a transaction, new rule vs
 `DOTTALK_SQLSEL_OR_SEEK=0`): identical output. 1 million rows, cloud build: `COUNT FOR N = 5 OR
 N = 7 OR N = 9` 0.17 s to 0.015 s; SQLSEL `WHERE N = 5 OR N = 7 OR N = 9` 1.5 s to 0.004 s.
+
+## 7d. Deleted rows: the stamp (DQ-0213, step 4c, 2026-12-22)
+
+Since ruling D1 (2026-12-17), every index keeps the keys of deleted rows, and SET DELETED filters them when
+the rows are read, as dBASE, Clipper and FoxPro do. An LMDB index built before that has no keys for the
+rows that were already deleted, and until step 4c nothing on disk said which kind an index was. So narrowing
+declined whenever deleted rows were visible.
+
+Derald's ruling ("Simple stamp line", 2026-12-21) adds one line to the index's sidecar,
+`<table>.cdx.meta`:
+
+```
+DELETED_ROWS_KEYED=1
+```
+
+- **Who writes it.** BUILDLMDB, once every tag is built, and a brand-new container, whose keys are all
+  written by a D1 binary.
+- **Who clears it.** The message-catalog seed, whose builder still skips deleted rows.
+- **Who drops it.** An older binary drops the line whenever it rewrites the sidecar, because it writes
+  only the lines it knows. That covers its WM-14 mark and its own BUILDLMDB.
+- **What it changes.** With the stamp, SET DELETED OFF (or a DELETED clause) no longer stops narrowing.
+  The candidates include the deleted rows, and the re-check keeps or drops them by the setting.
+  Without the stamp the reason says so:
+
+```
+SET DELETED OFF
+COUNT FOR N = 4
+OPTIMIZE: COUNT FOR -- index narrowed to 20 candidate rows (tag N key=4), each re-checked; ...; 20 rows selected
+(an unstamped index)
+OPTIMIZE: COUNT FOR -- no index narrowing (SET DELETED is OFF, and this index may not hold deleted rows
+  (it has no deleted-rows stamp; BUILDLMDB rebuilds and stamps it)); block walk, ...
+```
+
+**The accepted catch.** An exe built between 2026-12-09 and 2026-12-17 still erases a key when it
+deletes a row. This includes the published v1.4.0-beta and ODBC drivers 0.3.5 to 0.3.8. If such an exe
+deletes rows in a stamped table, SET DELETED OFF can miss them, both in SEEK and in narrowing. That was
+already true before the stamp.
+
+**The road not taken.** A new key format 4 was built and tested first, so that older exes would refuse
+the index outright. That turned out worse. An older exe that refuses an index still writes the rows and
+only warns ("writes here will not update it"). The new exe then trusted a stale index: `COUNT FOR N = 9`
+answered 0 instead of 1. The stamp leaves older exes keeping the index current.
+
+**How it was checked.**
+- `dottalkpp_lmdb_key_format_test` gained arms for the stamp, narrowing under SET DELETED OFF (same counts
+  as SET OPTIMIZE OFF) and an unstamped sidecar's decline.
+- The 700-condition differential of section 7c, ON vs OFF, is still identical. It now narrows 284 times
+  instead of 229, 50 of them under SET DELETED OFF.
+- An older exe (development before 4c) keeps the index current on a stamped table, and its BUILDLMDB
+  drops the stamp.
+- `DOTTALK_NARROW_DELETED_OFF=0` brings back the 4a rule.
 
 ## 8. Where to look
 

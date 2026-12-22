@@ -31,6 +31,7 @@
 #include <exception>
 #include <cctype>
 #include <cstdio>
+#include <cstdlib>
 #include <functional>
 #include <iterator>
 #include <memory>
@@ -316,8 +317,9 @@ bool match_current(xbase::DbArea& area,
 // decide a row. The rules are SQLSEL's WHERE seek rules (plan_where_seek_terms)
 // for the same reasons, through the same probe (cli/index_assist):
 //   * SET OPTIMIZE ON, scope ALL, physical order (no active index order).
-//   * SET DELETED ON and no DELETED clause: indexes built before 2026-12-17
-//     do not hold deleted rows and carry no mark saying so (S6, step 4c).
+//   * Deleted rows visible (SET DELETED OFF or a DELETED clause) only on an
+//     index stamped DELETED_ROWS_KEYED (step 4c). An unstamped one may be from
+//     before ruling D1 (2026-12-17) and lack the keys of deleted rows.
 //   * SET INDEXTXN ON, a self-maintaining CDX (LMDB), and no uncommitted
 //     table-buffer change on the area (the tag cannot see staged rows).
 //   * Only top-level AND comparisons of an N/F field with a number or a D
@@ -342,8 +344,19 @@ static Narrowed narrow_by_index(xbase::DbArea& area, const SelectionSpec& spec,
     if (!cli::Settings::optimizeOn()) { nw.why = "SET OPTIMIZE is OFF"; return nw; }
     if (spec.scan_mode != ScanMode::All) { nw.why = "the scope is not ALL"; return nw; }
     if (!physical_order) { nw.why = "an index order is active"; return nw; }
-    if (spec.deleted_mode == DeletedMode::OnlyDeleted || !cli::Settings::deletedOn()) {
-        nw.why = "SET DELETED is OFF, and older indexes may not hold deleted rows";
+    // Deleted rows visible (SET DELETED OFF, or a DELETED clause): narrowing
+    // is safe only when the index promises every deleted row is keyed: its
+    // sidecar's DELETED_ROWS_KEYED stamp (step 4c, checked once the index is known).
+    // DOTTALK_NARROW_DELETED_OFF=0 keeps the 4a rule (never narrow then).
+    const bool deleted_visible =
+        spec.deleted_mode == DeletedMode::OnlyDeleted || !cli::Settings::deletedOn();
+    static const bool narrow_deleted_off = [] {
+        const char* v = std::getenv("DOTTALK_NARROW_DELETED_OFF");
+        return !(v && std::string(v) == "0");
+    }();
+    if (deleted_visible && !narrow_deleted_off) {
+        nw.why = "SET DELETED is OFF, and narrowing with deleted rows visible is switched off "
+                 "(DOTTALK_NARROW_DELETED_OFF=0)";
         return nw;
     }
     if (filter::has_active_filter(&area)) { nw.why = "SET FILTER is on"; return nw; }
@@ -365,6 +378,11 @@ static Narrowed narrow_by_index(xbase::DbArea& area, const SelectionSpec& spec,
     std::vector<std::string> tags;
     xindex::IndexManager* im = cli::index_assist::self_maintaining_cdx(area, &tags);
     if (!im) { nw.why = "the table has no self-maintaining index open"; return nw; }
+    if (deleted_visible && !cli::index_assist::holds_deleted_rows(*im)) {
+        nw.why = "SET DELETED is OFF, and this index may not hold deleted rows "
+                 "(it has no deleted-rows stamp; BUILDLMDB rebuilds and stamps it)";
+        return nw;
+    }
 
     const auto up = [](std::string t) {
         for (char& c : t) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));

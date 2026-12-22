@@ -1,7 +1,7 @@
 # @dottalk.file v1
 # subsystem: xindex
 # layer: test
-# owns: LMDB key format 3 -- equal keys in record order, and the refusals
+# owns: LMDB key format 3 -- equal keys in record order, the refusals, and the deleted-rows stamp
 # project: project.x64base.mainframe
 # lane: AIF-186
 # owner: member.derald
@@ -20,6 +20,16 @@
 #   arm D  host     : a sidecar stamped by another kind of machine is refused
 #   arm E  unbuild  : a tag LMDB cannot hold is removed and named; the rest stamp
 #                     with "different kind of machine"
+#
+# DQ-0213 step 4c (owner card "Simple stamp line", 2026-12-21 PT): a full
+# BUILDLMDB and a brand-new container write DELETED_ROWS_KEYED=1 (every row is
+# keyed, deleted rows too, ruling D1). arms B and C check the stamp, and:
+#   arm G  narrowing: on a stamped index with deleted rows, COUNT FOR under SET
+#                     DELETED OFF narrows and counts the deleted rows, with the
+#                     same answers as SET OPTIMIZE OFF
+#   arm F  unstamped: the same sidecar without the line (as an older binary
+#                     rewrites it) opens, and narrowing declines under SET
+#                     DELETED OFF with the same answers
 #
 # Usage: cmake -DDOTTALKPP=<exe> -DWORK=<dir> -P lmdb_key_format_test.cmake
 
@@ -93,6 +103,10 @@ if(NOT _m MATCHES "KEY_FORMAT=3")
   message(SEND_ERROR "arm B: sidecar lacks KEY_FORMAT=3:\n${_m}")
   set(_fail 1)
 endif()
+if(NOT _m MATCHES "DELETED_ROWS_KEYED=1")
+  message(SEND_ERROR "arm B: sidecar lacks the deleted-rows stamp DELETED_ROWS_KEYED=1:\n${_m}")
+  set(_fail 1)
+endif()
 if(NOT _m MATCHES "LMDB_HOST=(le|be)(32|64)")
   message(SEND_ERROR "arm B: sidecar lacks LMDB_HOST:\n${_m}")
   set(_fail 1)
@@ -112,6 +126,7 @@ string(REGEX REPLACE "KEY_FORMAT=3" "KEY_FORMAT=2" _m2 "${_m}")
 # A real format-2 sidecar has no guard line and no LMDB_HOST.
 string(REGEX REPLACE "NEEDS_REBUILD=1\r?\n" "" _m2 "${_m2}")
 string(REGEX REPLACE "LMDB_HOST=[a-z0-9]+\r?\n" "" _m2 "${_m2}")
+string(REGEX REPLACE "DELETED_ROWS_KEYED=1\r?\n" "" _m2 "${_m2}")
 file(WRITE "${_meta}" "${_m2}")
 run_cli(armC1 "USE LK_TIES\nSET ORDER TO TAG K\n${_walk}CLOSE\n" _outC1)
 if(NOT _outC1 MATCHES "before key format 3" OR NOT _outC1 MATCHES "run BUILDLMDB")
@@ -121,8 +136,8 @@ endif()
 run_cli(armC2 "USE LK_TIES\nBUILDLMDB YES\nSET ORDER TO TAG K\n${_walk}CLOSE\n" _outC2)
 recnos("${_outC2}" _gotC2)
 file(READ "${_meta}" _m3)
-if(NOT _m3 MATCHES "KEY_FORMAT=3" OR NOT _gotC2 STREQUAL _wantA)
-  message(SEND_ERROR "arm C: BUILDLMDB did not restore format 3 and record order "
+if(NOT _m3 MATCHES "KEY_FORMAT=3" OR NOT _m3 MATCHES "DELETED_ROWS_KEYED=1" OR NOT _gotC2 STREQUAL _wantA)
+  message(SEND_ERROR "arm C: BUILDLMDB did not restore format 3, the stamp and record order "
                      "(walked [${_gotC2}]); see ${WORK}/armC2.out.txt")
   set(_fail 1)
 endif()
@@ -160,7 +175,53 @@ if(NOT _outE MATCHES "tag BIG cannot be built in LMDB" OR NOT _outE MATCHES "TOP
   set(_fail 1)
 endif()
 
+# ---- arm G: narrowing with deleted rows visible on a stamped index -----------
+# 200 rows, N = MOD(RECNO(), 10), every 4th row deleted. Under SET DELETED OFF
+# N = 4 holds 20 rows (10 of them deleted), N > 6 holds 60 (15 deleted).
+set(_g "CREATE X64 LK_DEL (N N(6))\nUSE LK_DEL\n")
+foreach(_i RANGE 1 200)
+  string(APPEND _g "APPEND BLANK\nREPLACE N WITH MOD(RECNO(), 10)\n")
+endforeach()
+string(APPEND _g "DELETE FOR MOD(RECNO(), 4) = 0\nINDEX ON N TAG N\nCLOSE\n")
+string(APPEND _g "USE LK_DEL\nBUILDLMDB YES\nSET ORDER TO 0\n")
+# COUNT prints the count on its own line, after the SET OPTIMIZE REPORT line.
+set(_gq "SET OPTIMIZE REPORT ON\nSET DELETED OFF\n? \"G1\"\nCOUNT FOR N = 4\n? \"G2\"\nCOUNT FOR N > 6\nSET DELETED ON\n? \"G3\"\nCOUNT FOR N = 4\nCLOSE\n")
+set(_gwant "G1\r?\n[^\n]*\r?\n20\r?\n" "G2\r?\n[^\n]*\r?\n60\r?\n" "G3\r?\n[^\n]*\r?\n10\r?\n")
+run_cli(armG1 "${_g}SET OPTIMIZE ON\n${_gq}" _outG1)
+run_cli(armG2 "USE LK_DEL\nSET ORDER TO 0\nSET OPTIMIZE OFF\n${_gq}" _outG2)
+foreach(_v IN LISTS _gwant)
+  if(NOT _outG1 MATCHES "${_v}" OR NOT _outG2 MATCHES "${_v}")
+    message(SEND_ERROR "arm G: want the count after ${_v} with SET OPTIMIZE ON and OFF; see ${WORK}/armG1.out.txt, armG2.out.txt")
+    set(_fail 1)
+  endif()
+endforeach()
+string(REGEX MATCHALL "index narrowed to [0-9]+ candidate rows" _gn "${_outG1}")
+list(LENGTH _gn _gn_count)
+if(NOT _gn_count EQUAL 3)
+  message(SEND_ERROR "arm G: want 3 narrowed COUNTs on a stamped index (2 under SET DELETED OFF), got ${_gn_count}; see ${WORK}/armG1.out.txt")
+  set(_fail 1)
+endif()
+
+# ---- arm F: without the stamp, narrowing declines under SET DELETED OFF ------
+set(_metaG "${WORK}/data/indexes/LK_DEL.cdx.meta")
+file(READ "${_metaG}" _mG)
+string(REGEX REPLACE "DELETED_ROWS_KEYED=1\r?\n" "" _mF "${_mG}")
+file(WRITE "${_metaG}" "${_mF}")
+run_cli(armF "USE LK_DEL\nSET ORDER TO 0\nSET OPTIMIZE ON\n${_gq}" _outF)
+string(REGEX MATCHALL "index narrowed to [0-9]+ candidate rows" _fn "${_outF}")
+list(LENGTH _fn _fn_count)
+if(NOT _outF MATCHES "no deleted-rows stamp" OR NOT _fn_count EQUAL 1)
+  message(SEND_ERROR "arm F: an unstamped index did not decline under SET DELETED OFF (and narrow under ON); see ${WORK}/armF.out.txt")
+  set(_fail 1)
+endif()
+foreach(_v IN LISTS _gwant)
+  if(NOT _outF MATCHES "${_v}")
+    message(SEND_ERROR "arm F: want the count after ${_v}; see ${WORK}/armF.out.txt")
+    set(_fail 1)
+  endif()
+endforeach()
+
 if(_fail)
   message(FATAL_ERROR "LMDB KEY FORMAT: FAIL")
 endif()
-message(STATUS "LMDB KEY FORMAT: PASS (ties in record order; stamp; format-2 and foreign-host refusals; unbuildable tag)")
+message(STATUS "LMDB KEY FORMAT: PASS (ties in record order; stamp; format-2 and foreign-host refusals; unbuildable tag; deleted-rows stamp and narrowing)")
