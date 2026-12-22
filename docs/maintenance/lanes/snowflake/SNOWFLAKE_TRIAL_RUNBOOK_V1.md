@@ -71,7 +71,18 @@ commands the live run uses. It contacts nobody.
    pwsh -NoProfile -File D:\code\ccode\tools\odbc\snowflake\New-SnowflakeDsn.ps1 -Account $account
    ```
 
-4. Open dottalkpp the same way as in part 1, step 2, and type:
+4. Write a fresh live script. One made before 2026-12-22 deletes same-named indexes from the shared
+   `data\lmdb` and `data\indexes` folders (it took `customer` in the rehearsal); a fresh one keeps to
+   its own run folder.
+
+   ```powershell
+   cd D:\code\ccode
+   .\.venv312\Scripts\python.exe .\tools\odbc\snowflake\snowflake_kit.py make --mode live
+   Select-String -Path .\tmp\snowflake_kit\live.dts -Pattern 'SET PATH (INDEXES|LMDB)'
+   ```
+
+   The last line must print two lines, both inside `tmp\snowflake_kit\live_...`. If not, stop.
+   Then open dottalkpp the same way as in part 1, step 2, and type:
 
    ```text
    USER LOGIN member.derald
