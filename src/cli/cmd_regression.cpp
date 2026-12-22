@@ -220,6 +220,7 @@ enum class RegressionValidator {
     SqlselStoredNullV1,
     SqlselOrderByV1,
     SqlselWhereSeekV1,
+    SqlselLongDigitsV1,
     SqlselRangeSeekV1,
     SqlselTextSeekV1,
     SqlselSemiAntiV1,
@@ -482,7 +483,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 225> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 226> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -1135,6 +1136,15 @@ constexpr std::array<RegressionSpec, 225> kRegressionSpecs{{
         false,
         false,
         RegressionValidator::SqlselOrderByV1
+    },
+    {
+        "SQLSEL_LONG_DIGITS",
+        "sqlsel_long_digits_regression.dts",
+        "Values of more than 15 digits compared exactly (DQ-0250 step 1, 2026-12-22 PT; owner card \"Approve all, start step 1\", ruling MS-d). SQLSEL compared two numeric-looking values as doubles, so '123456789012345672' equalled '123456789012345673' and different values were merged or matched with no warning. Thirty-one SQLsel row sets are compared with an in-run SQLite oracle over three SANDBOX x64 tables whose C(20) and N(20,0) fields hold neighbouring 18-digit values: DISTINCT, GROUP BY, COUNT(DISTINCT), WHERE with every comparison, BETWEEN, IN and NOT IN over lists and subqueries, ORDER BY, MIN and MAX, two- and three-table joins, correlated EXISTS and aggregate subqueries, UNION, INTERSECT and EXCEPT, and scalar subquery answers. Three of them pin the exception: a B field is a double and still equals the N field of the same amount. Four compare TIMESTAMP literals and a T field with fractions of a second. COUNT FOR shares the evaluator and is checked three times. Self-erasing SANDBOX fixtures; needs no index; mints no catalog rows. Explicit-run pending soak.",
+        false,
+        false,
+        RegressionValidator::SqlselLongDigitsV1,
+        true    // COUNT prints through cli::cmdout
     },
     {
         "SQLSEL_WHERE_SEEK",
@@ -2665,7 +2675,7 @@ const RegressionGroup kRegressionGroups[] = {
      "INDEX_X32 INDEX_X64 X64_METRICS SQLSEL_BUFFER_VIS NULLASSERT VARCHARRESET",
      "x32/x64 index fixtures and SQL buffer fixtures; no child processes."},
     {"SQL_QUERY", "mode routing -> select -> joins -> equivalent execution paths",
-     "SQLMODE_SMOKE SQLSEL_SELECT_V1 SQLSEL_INNER_JOIN SQLSEL_JOIN_EDGES SQLSEL_LEFT_JOIN SQLSEL_JOIN_FAMILY SQLSEL_PARALLEL SQLSEL_CASCADE SQLSEL_NULL_CASE SQLSEL_STORED_NULL SQLSEL_ORDERBY SQLSEL_WHERE_SEEK SQLSEL_RANGE_SEEK SQLSEL_TEXT_SEEK SQLSEL_SEMI_ANTI SQLSEL_JOIN_KEYREAD SQLSEL_JOIN_ORDER SQLSEL_PREDICATES SQLSEL_JOIN_SUBQUERY SQLSEL_DERIVED SQLSEL_COMMA_JOIN SQLSEL_COMMA_EDGES SQLSEL_SUBQUERY_FILTER SQLSEL_SUBQUERY_BOOL SQLSEL_DS_ROUND2 SQLSEL_WINDOW SQLSEL_SET_HASH SQLSEL_QUALIFIER EXPR_UNKNOWN_NAME SQLSEL_DML_NULL SQLSEL_DATE_ARITH",
+     "SQLMODE_SMOKE SQLSEL_SELECT_V1 SQLSEL_INNER_JOIN SQLSEL_JOIN_EDGES SQLSEL_LEFT_JOIN SQLSEL_JOIN_FAMILY SQLSEL_PARALLEL SQLSEL_CASCADE SQLSEL_NULL_CASE SQLSEL_STORED_NULL SQLSEL_ORDERBY SQLSEL_LONG_DIGITS SQLSEL_WHERE_SEEK SQLSEL_RANGE_SEEK SQLSEL_TEXT_SEEK SQLSEL_SEMI_ANTI SQLSEL_JOIN_KEYREAD SQLSEL_JOIN_ORDER SQLSEL_PREDICATES SQLSEL_JOIN_SUBQUERY SQLSEL_DERIVED SQLSEL_COMMA_JOIN SQLSEL_COMMA_EDGES SQLSEL_SUBQUERY_FILTER SQLSEL_SUBQUERY_BOOL SQLSEL_DS_ROUND2 SQLSEL_WINDOW SQLSEL_SET_HASH SQLSEL_QUALIFIER EXPR_UNKNOWN_NAME SQLSEL_DML_NULL SQLSEL_DATE_ARITH",
      "SQL scripts create SANDBOX fixtures; SQLite oracle supplied by the engine."},
     {"SQL_DML", "SQL mutations -> transactions -> index maintenance -> read visibility",
      "SQLSEL_DML SQLSEL_BUFFER_VIS INDEX_X64 NULLASSERT",
@@ -4481,6 +4491,62 @@ bool validate_sqlsel_orderby(const std::string& transcript)
     }
     std::cout << "SQLSEL_ORDERBY: PASS -- 15/15 ordered row sets equal SQLite; 3 index rides, "
                  "2 declined rides, 2 refusals.\n";
+    return true;
+}
+
+// DQ-0250 step 1 (2026-12-22 PT): values of more than 15 digits, compared exactly.
+bool validate_sqlsel_long_digits(const std::string& transcript)
+{
+    static constexpr std::array<SqlselOraclePair, 31> pairs{{
+        {"LD-S01", "LD-O01", false},  // DISTINCT over C digits
+        {"LD-S02", "LD-O02", false},  // GROUP BY C digits
+        {"LD-S03", "LD-O03", false},  // COUNT(DISTINCT) over C and N
+        {"LD-S04", "LD-O04", false},  // WHERE C = text literal
+        {"LD-S05", "LD-O05", false},  // WHERE N = number literal
+        {"LD-S06", "LD-O06", false},  // WHERE N <> and a negative literal
+        {"LD-S07", "LD-O07", false},  // WHERE N < : a tie of doubles is still an order
+        {"LD-S08", "LD-O08", false},  // BETWEEN
+        {"LD-S09", "LD-O09", false},  // IN a list of numbers
+        {"LD-S10", "LD-O10", false},  // NOT IN a list of short numbers
+        {"LD-S11", "LD-O11", false},  // IN a subquery
+        {"LD-S12", "LD-O12", false},  // NOT IN a subquery
+        {"LD-S13", "LD-O13", false},  // ORDER BY N
+        {"LD-S14", "LD-O14", false},  // MIN and MAX of N
+        {"LD-S15", "LD-O15", false},  // two-table join on C
+        {"LD-S16", "LD-O16", false},  // two-table join on N
+        {"LD-S17", "LD-O17", false},  // three-table join
+        {"LD-S18", "LD-O18", false},  // correlated EXISTS
+        {"LD-S19", "LD-O19", false},  // correlated aggregate
+        {"LD-S20", "LD-O20", true},  // INTERSECT
+        {"LD-S21", "LD-O21", true},  // EXCEPT
+        {"LD-S22", "LD-O22", true},  // UNION
+        {"LD-S23", "LD-O23", false},  // a B field still joins the N field of the same amount
+        {"LD-S24", "LD-O24", false},  // B and N in one WHERE, and a B field against its literal
+        {"LD-S25", "LD-O25", false},  // B column in an IN subquery
+        {"LD-S26", "LD-O26", false},  // N against the MAX of N, under an OR
+        {"LD-S27", "LD-O27", false},  // N against the MIN of N, written into the WHERE
+        {"LD-S28", "LD-O28", false},  // a B answer written against an N column
+        {"LD-S29", "LD-O29", false},  // milliseconds in TIMESTAMP literals
+        {"LD-S30", "LD-O30", false},  // equal milliseconds, different zeros
+        {"LD-S31", "LD-O31", false},  // a T field against a fraction
+    }};
+    if (!validate_sqlsel_oracle_rows(transcript, "SQLSEL_LONG_DIGITS", pairs)) return false;
+    // COUNT FOR prints a bare number per line: S = ...672, N = ...672, N > ...672.
+    std::vector<std::string> lines;
+    std::string error;
+    std::string counts;
+    if (!transcript_block(transcript, "LD-FOR-BEGIN", "LD-FOR-END", lines, error)) {
+        std::cout << "SQLSEL_LONG_DIGITS: FAIL -- " << error << "\n";
+        return false;
+    }
+    for (const std::string& line : lines)
+        for (const char c : line)
+            if (c >= '0' && c <= '9') counts.push_back(c);
+    if (counts != "221") {
+        std::cout << "SQLSEL_LONG_DIGITS: FAIL -- COUNT FOR answered '" << counts << "', expected 2, 2, 1.\n";
+        return false;
+    }
+    std::cout << "SQLSEL_LONG_DIGITS: PASS -- 31/31 row sets equal SQLite; COUNT FOR 3/3.\n";
     return true;
 }
 
@@ -14920,6 +14986,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_sqlsel_stored_null(transcript);
         case RegressionValidator::SqlselOrderByV1:
             return validate_sqlsel_orderby(transcript);
+        case RegressionValidator::SqlselLongDigitsV1:
+            return validate_sqlsel_long_digits(transcript);
         case RegressionValidator::SqlselWhereSeekV1:
             return validate_sqlsel_where_seek(transcript);
         case RegressionValidator::SqlselRangeSeekV1:

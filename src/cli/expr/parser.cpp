@@ -9,6 +9,7 @@
 
 #include "cli/expr/parser.hpp"
 #include "cli/expr/eval.hpp"
+#include "cli/expr/exact_number.hpp"
 #include "cli/iso_datetime.hpp"
 #include <cctype>
 #include <cstdio>
@@ -120,7 +121,7 @@ Token Parser::expect(TokKind k, const char* msg) {
 
 std::unique_ptr<Expr> Parser::nud(Token t) {
   switch (t.kind) {
-    case TokKind::Number:   return std::make_unique<LitNumber>(t.number);
+    case TokKind::Number:   return std::make_unique<LitNumber>(t.number, t.lexeme);
     case TokKind::String:   return std::make_unique<LitString>(t.lexeme);
     case TokKind::Ident: {
       std::string U = t.lexeme;
@@ -306,6 +307,15 @@ std::unique_ptr<Expr> Parser::nud(Token t) {
       // 0.11 s for C > 0-1). Only a plain number folds (fold_constant); -FIELD
       // stays 0 - FIELD. SQLSEL's seek still refuses negative bounds.
       auto rhs = expression(60);
+      // DQ-0250: a written number keeps its digits under the sign. Folding it
+      // as 0 - n would round it to 15 digits, as arithmetic does.
+      if (is_plain_number(rhs.get())) {
+        const auto* number = static_cast<const LitNumber*>(rhs.get());
+        if (!number->text.empty()) {
+          return std::make_unique<LitNumber>(number->v == 0.0 ? 0.0 : -number->v,
+              number->text.front() == '-' ? number->text.substr(1) : "-" + number->text);
+        }
+      }
       return fold_constant(std::make_unique<Arith>(std::make_unique<LitNumber>(0.0), ArithOp::Sub, std::move(rhs)));
     }
     default:
@@ -459,7 +469,10 @@ std::unique_ptr<Expr> Parser::led(std::unique_ptr<Expr> left, Token op) {
           node->numeric_set = true;
           for (const auto& item : node->items) {
             std::optional<double> n;
-            if (const auto* number = dynamic_cast<const LitNumber*>(item.get())) n = number->v;
+            if (const auto* number = dynamic_cast<const LitNumber*>(item.get())) {
+              // DQ-0250: a long item is compared digit by digit, not looked up.
+              if (!plain_number_exceeds_double(number->text)) n = number->v;
+            }
             else if (const auto* date = dynamic_cast<const LitDate*>(item.get())) {
               const std::string& d = date->v;
               bool digits = d.size() == 8;

@@ -219,6 +219,11 @@ inline dottalk::expr::RecordView make_record_view(const TupleRow& row) {
         return std::nullopt;
     };
 
+    rv.field_from_double = [idx, row](std::string_view name) {   // DQ-0250
+        const auto pos = idx.find(name);
+        return pos && dottalk::column_text_from_double(row.columns[*pos]);
+    };
+
     rv.get_field_type = [idx, row](std::string_view name) -> std::optional<char> {
         if (dottalk::expr::iequals(name, "RECNO") ||
             dottalk::expr::iequals(name, "RECCOUNT")) return 'N';
@@ -351,6 +356,12 @@ private:
             if (const std::size_t* hit = cached(name)) return dottalk::is_null_cell(current_->cell_kind(*hit));
             if (auto pos = idx_->find(name)) return dottalk::is_null_cell(current_->cell_kind(*pos));
             return std::nullopt;
+        };
+
+        view_.field_from_double = [this](std::string_view name) {   // DQ-0250
+            if (const std::size_t* hit = cached(name)) return dottalk::column_text_from_double(current_->columns[*hit]);
+            const auto pos = idx_->find(name);
+            return pos && dottalk::column_text_from_double(current_->columns[*pos]);
         };
 
         view_.get_field_type = [this](std::string_view name) -> std::optional<char> {

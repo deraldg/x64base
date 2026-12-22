@@ -83,6 +83,7 @@ extern "C" __declspec(dllimport) unsigned long __stdcall GetEnvironmentVariableA
 #include "tuple_builder.hpp"
 #include "tuple_types.hpp"
 #include "cli/expr/value_eval.hpp"
+#include "cli/expr/exact_number.hpp"   // DQ-0250: digits compared exactly
 #include "cli/expr/api.hpp"
 #include "expr_tuple_glue.hpp"
 #include "xindex/attach.hpp"
@@ -412,11 +413,21 @@ bool is_numeric_literal(const std::string& s) {
     return digit;
 }
 
+// DQ-0250 step 1 (2026-12-22 PT, ruling MS-d): the digits are compared, not the
+// nearest doubles, which cannot tell apart values of more than 15 digits.
 bool value_less(const std::string& a, const std::string& b) {
-    if (is_numeric_literal(a) && is_numeric_literal(b)) {
-        try { return std::stod(a) < std::stod(b); } catch (...) {}
-    }
+    if (is_numeric_literal(a) && is_numeric_literal(b))
+        return dottalk::expr::compare_plain_numbers(a, b) < 0;
     return a < b;
+}
+
+// A column whose text was printed from a double: a B field, or a number SQLSEL
+// computed (an aggregate, an expression). Its last digits are the printing's,
+// so against ANOTHER column it still compares as a double: a B field holding
+// 123456789012.12 prints 123456789012.1199951172 and equals the N field
+// 123456789012.12. Two values of one such column need no exception.
+bool column_is_approximate(const dottalk::TupleColumn& column) {
+    return dottalk::column_text_from_double(column);
 }
 
 // ONE TEXT-EQUALITY RULE (2026-12-16 PT, comma-join hardening after Codex's
@@ -443,11 +454,15 @@ std::string sql_text_key(std::string t) {
     return t;
 }
 
-bool value_equal(const std::string& a_raw, const std::string& b_raw) {
+// `approximate`: the two values come from different columns and one of them is
+// column_is_approximate(); they are equal when their doubles are.
+bool value_equal(const std::string& a_raw, const std::string& b_raw, bool approximate = false) {
     const std::string a = trim(a_raw);
     const std::string b = trim(b_raw);
     if (!a.empty() && !b.empty() && is_numeric_literal(a) && is_numeric_literal(b)) {
-        try { return std::stod(a) == std::stod(b); } catch (...) {}
+        if (dottalk::expr::compare_plain_numbers(a, b) == 0) return true;
+        if (!approximate) return false;
+        try { return std::stod(a) == std::stod(b); } catch (...) { return false; }
     }
     if (a == b) return true;
     return a.size() == b.size() && sql_text_folds() && sql_text_key(a) == sql_text_key(b);
@@ -612,7 +627,8 @@ int order_cell_compare(const OrderCell& a, const OrderCell& b, OrderCompare kind
         if (kind == OrderCompare::Number && a.rank == 1) {
             if (a.number < b.number) return -1;
             if (b.number < a.number) return 1;
-            return 0;
+            // One double can stand for several long values (DQ-0250).
+            return dottalk::expr::compare_plain_numbers(a.text, b.text);
         }
         if (kind == OrderCompare::Logical && a.rank > 0) return 0;
     }
@@ -1274,12 +1290,14 @@ bool tuple_value_equal(const dottalk::TupleRow& lhs,
 // tuple_row_key builds a string that is equal exactly when tuple_value_equal
 // says the rows are equal, so a hash set gives the same answer in O(n + m):
 //   - cell kinds must match; a NULL kind keys by its kind alone;
-//   - a trimmed value that is a numeric literal and parses keys by its double
-//     (bit pattern, -0 folded to 0), so 1, 1.0 and 1.00 agree as before;
-//   - anything else (including a numeric literal stod refuses) keys by its
-//     trimmed text, exactly value_equal's fallback.
+//   - a trimmed value that is a numeric literal keys by its digits without
+//     sign or zero padding (DQ-0250; it was the double's bits), so 1, 1.0 and
+//     1.00 agree as before and long values stay apart;
+//   - anything else keys by its trimmed text, exactly value_equal's fallback.
 // Each part is length-prefixed so no two different rows share a key.
-std::string tuple_row_key(const dottalk::TupleRow& row) {
+// `approximate`, one flag per column, is value_equal's: a set operation whose
+// two sides differ in kind there keys the number by its double.
+std::string tuple_row_key(const dottalk::TupleRow& row, const std::vector<char>* approximate = nullptr) {
     std::string key;
     key.reserve(row.values.size() * 12);
     key += std::to_string(row.values.size());
@@ -1291,15 +1309,23 @@ std::string tuple_row_key(const dottalk::TupleRow& row) {
         const std::string v = trim(row.values[i]);
         bool numeric = false;
         if (!v.empty() && is_numeric_literal(v)) {
-            try {
-                double d = std::stod(v);
-                if (d == 0.0) d = 0.0;
-                std::uint64_t bits = 0;
-                std::memcpy(&bits, &d, sizeof bits);
-                key += 'N';
-                key.append(reinterpret_cast<const char*>(&bits), sizeof bits);
+            if (approximate && i < approximate->size() && (*approximate)[i]) {
+                try {
+                    double d = std::stod(v);
+                    if (d == 0.0) d = 0.0;
+                    std::uint64_t bits = 0;
+                    std::memcpy(&bits, &d, sizeof bits);
+                    key += 'N';
+                    key.append(reinterpret_cast<const char*>(&bits), sizeof bits);
+                    numeric = true;
+                } catch (...) {}
+            }
+            if (!numeric) {
+                key += 'X';
+                dottalk::expr::append_plain_number_key(v, key);
+                key += ';';   // never part of a number, so it ends the cell
                 numeric = true;
-            } catch (...) {}
+            }
         }
         if (!numeric) {
             key += 'T';
@@ -4455,6 +4481,10 @@ bool execute_join(QueryExecution& execution, const std::string& select_list,
         }
 
         bool matched_outer = false;
+        // Two table fields: only a B field's text is printed from a double.
+        const bool equi_approximate = simple_equi_on &&
+            (std::toupper(static_cast<unsigned char>(left.area->fields()[on_left.field_index].type)) == 'B' ||
+             std::toupper(static_cast<unsigned char>(right.area->fields()[on_right.field_index].type)) == 'B');
         const auto append_match = [&](std::vector<std::string> rv,
                                       std::vector<bool> rnull,
                                       std::uint64_t ri,
@@ -4467,7 +4497,7 @@ bool execute_join(QueryExecution& execution, const std::string& select_list,
                 // NULL = anything is UNKNOWN, never a match (AIF-169 P3a).
                 const bool key_null = lnull[on_left.field_index] || rnull[on_right.field_index];
                 matches = !key_null &&
-                          value_equal(lv[on_left.field_index], rv[on_right.field_index]);
+                          value_equal(lv[on_left.field_index], rv[on_right.field_index], equi_approximate);
             } else if (on_program) {
                 const PredicateVerdict verdict = evaluate_tuple_predicate(on_program.get(), candidate, on_view_ctx);
                 if (verdict.state == PredicateState::Error) {
@@ -5282,6 +5312,7 @@ struct SubqueryRuntime {
     // decorrelation of a scalar aggregate subquery.
     struct AggregatePlan {
         std::vector<std::size_t> outer_positions;       // in the outer row layout
+        std::vector<char> approximate;                   // per key part, value_equal's flag
         dottalk::TupleColumn value_column;
         std::unordered_map<std::string, std::pair<std::string, dottalk::TupleCellKind>> values;
         bool count_only = false;                         // a missing group is 0, not NULL
@@ -5290,12 +5321,18 @@ struct SubqueryRuntime {
 };
 
 // FINDING 3 FIX: hash key that preserves value_equal's semantics EXACTLY --
-// numeric literals compare by value (stod: "007" == "7" == "7.0"), everything
-// else by trimmed text. Distinct namespaces so a stored string can never
-// collide with a numeric's canonical form.
-std::string in_probe_key(const std::string& raw) {
+// numeric literals compare by value ("007" == "7" == "7.0", by their digits
+// since DQ-0250), everything else by trimmed text. Distinct namespaces so a
+// stored string can never collide with a numeric's canonical form.
+// `approximate` as in value_equal; both sides of a probe must pass the same.
+std::string in_probe_key(const std::string& raw, bool approximate = false) {
     const std::string t = trim(raw);
     if (!t.empty() && is_numeric_literal(t)) {
+        if (!approximate) {
+            std::string key = "N:";
+            dottalk::expr::append_plain_number_key(t, key);
+            return key;
+        }
         try {
             std::ostringstream os;
             os.precision(17);
@@ -5434,8 +5471,8 @@ bool text_names_qualifier(const std::string& text, const std::string& qualifier)
     return false;
 }
 
-std::string correlation_key_part(const std::string& raw) {
-    return in_probe_key(raw) + '\x1f';
+std::string correlation_key_part(const std::string& raw, bool approximate) {
+    return in_probe_key(raw, approximate) + '\x1f';
 }
 
 // Builds the grouped plan, or returns false with `error` set when the
@@ -5557,12 +5594,16 @@ bool build_aggregate_plan(QueryExecution& execution, const std::string& sql, con
     }
     const std::size_t value_pos = inner_keys.size();
     plan.value_column = groups.columns[value_pos];
+    plan.approximate.clear();
+    for (std::size_t i = 0; i < inner_keys.size(); ++i)
+        plan.approximate.push_back(column_is_approximate(groups.columns[i]) ||
+                                   column_is_approximate(outer.columns[plan.outer_positions[i]]));
     for (const auto& row : groups.rows) {
         std::string key;
         bool null_key = false;
         for (std::size_t i = 0; i < inner_keys.size(); ++i) {
             if (dottalk::is_null_cell(row.cell_kind(i))) { null_key = true; break; }
-            key += correlation_key_part(row.values[i]);
+            key += correlation_key_part(row.values[i], plan.approximate[i] != 0);
         }
         if (null_key) continue;   // NULL never equals an outer value
         plan.values[key] = {row.values[value_pos], row.cell_kind(value_pos)};
@@ -5702,9 +5743,10 @@ bool materialize_subquery(QueryExecution& execution, const std::string& sql,
             row.columns = result.columns;
             std::string key;
             bool null_key = false;
-            for (const std::size_t pos : plan.outer_positions) {
+            for (std::size_t k = 0; k < plan.outer_positions.size(); ++k) {
+                const std::size_t pos = plan.outer_positions[k];
                 if (dottalk::is_null_cell(outer.cell_kind(pos))) { null_key = true; break; }
-                key += correlation_key_part(outer.values[pos]);
+                key += correlation_key_part(outer.values[pos], plan.approximate[k] != 0);
             }
             const auto hit = null_key ? plan.values.end() : plan.values.find(key);
             if (hit != plan.values.end()) {
@@ -6219,6 +6261,8 @@ bool evaluate_single_subquery_predicate(QueryExecution& execution, const std::st
         bool found = false;
         bool answer_has_null = false;
         const bool left_null = dottalk::is_null_cell(context.cell_kind(left_pos));
+        const bool approximate = column_is_approximate(context.columns[left_pos]) ||
+                                 column_is_approximate(subquery->columns[0]);
         if (from_cache) {
             // FINDING 3 FIX: uncorrelated IN membership is a hash probe,
             // built once per subquery text -- the old linear walk paid the
@@ -6229,18 +6273,18 @@ bool evaluate_single_subquery_predicate(QueryExecution& execution, const std::st
                 bool has_null = false;
                 for (const auto& row : subquery->rows) {
                     if (dottalk::is_null_cell(row.cell_kind(0))) { has_null = true; continue; }
-                    probe_set.insert(in_probe_key(row.values[0]));
+                    probe_set.insert(in_probe_key(row.values[0], approximate));
                 }
                 runtime.in_set_null[sub_sql] = has_null;
             }
             answer_has_null = runtime.in_set_null[sub_sql];
-            if (!left_null) found = probe_set.count(in_probe_key(context.values[left_pos])) != 0;
+            if (!left_null) found = probe_set.count(in_probe_key(context.values[left_pos], approximate)) != 0;
         } else {
             // Correlated: the result differs per outer row, so one linear
             // pass is already optimal -- no set to amortize.
             for (const auto& row : subquery->rows) {
                 if (dottalk::is_null_cell(row.cell_kind(0))) { answer_has_null = true; continue; }
-                if (!left_null && value_equal(context.values[left_pos], row.values[0])) { found = true; break; }
+                if (!left_null && value_equal(context.values[left_pos], row.values[0], approximate)) { found = true; break; }
             }
         }
         if (found) {
@@ -6270,6 +6314,8 @@ bool evaluate_single_subquery_predicate(QueryExecution& execution, const std::st
         {"__SQ_LEFT", -1, "__SQ_LEFT", context.columns[left_pos].ftype},
         {"__SQ_RIGHT", -1, "__SQ_RIGHT", subquery->columns[0].ftype}
     };
+    comparison.columns.mut()[0].exact_digits = !column_is_approximate(context.columns[left_pos]);   // DQ-0250
+    comparison.columns.mut()[1].exact_digits = !column_is_approximate(subquery->columns[0]);
     comparison.values = {context.values[left_pos], subquery->rows[0].values[0]};
     comparison.cell_kinds = {context.cell_kind(left_pos), subquery->rows[0].cell_kind(0)};
     auto compiled = dottalk::expr::compile_where("__SQ_LEFT " + op + " __SQ_RIGHT");
@@ -7265,6 +7311,26 @@ bool try_xcol_aggregate(QueryExecution& execution, const std::string& from_claus
     std::vector<std::uint32_t> selection;          // CG-1: rows of the block the WHERE takes
     std::vector<double> expr_values;
     bool ok = true;
+    // DQ-0250: the copy holds an N or F value as a double, which stands for
+    // several long values. A group key or a MIN / MAX candidate that long
+    // (more than 15 digits at the field's scale) goes to the rows; SUM, AVG
+    // and COUNT add the same doubles the row path adds.
+    std::vector<double> exact_limit(fields.size(), std::numeric_limits<double>::infinity());
+    std::vector<char> order_field(fields.size(), 0);
+    for (std::size_t k = 0; k < fields.size(); ++k) {
+        const auto& fd = area->fields()[static_cast<std::size_t>(fields[k] - 1)];
+        if (col_type[k] != 'N' && col_type[k] != 'F') continue;
+        if (static_cast<int>(fd.length) <= static_cast<int>(dottalk::expr::kExactDoubleDigits)) continue;
+        exact_limit[k] = std::pow(10.0, static_cast<int>(dottalk::expr::kExactDoubleDigits) - static_cast<int>(fd.decimals));
+    }
+    for (std::size_t i = 0; i < items.size(); ++i)
+        if ((items[i].kind == AggregateKind::Min || items[i].kind == AggregateKind::Max) &&
+            item_expr[i] < 0) order_field[item_col[i]] = 1;
+    const auto too_long = [&](std::size_t k, std::uint64_t recno) {
+        return "a value of more than 15 digits, which the copy holds rounded (field " +
+               area->fields()[static_cast<std::size_t>(fields[k] - 1)].name + ", record " +
+               std::to_string(recno) + ")";
+    };
     const auto decode = [](const unsigned char* p, char type) {
         double v = 0.0;
         if (type == 'D') {
@@ -7351,6 +7417,7 @@ bool try_xcol_aggregate(QueryExecution& execution, const std::string& from_claus
                         double v = 0.0;
                         std::memcpy(&v, p, 8);
                         if (v == 0.0) v = 0.0;   // -0 equals 0
+                        if (std::fabs(v) >= exact_limit[k]) { why = too_long(k, recno); ok = false; break; }
                         key_text.append(reinterpret_cast<const char*>(&v), 8);
                     } else if (col_type[k] == 'D') {
                         key_text.append(reinterpret_cast<const char*>(p), 8);
@@ -7401,6 +7468,7 @@ bool try_xcol_aggregate(QueryExecution& execution, const std::string& from_claus
                 }
                 const double v = decode(bv.values[k].data() + static_cast<std::size_t>(r) * reader.value_bytes(k),
                                         col_type[k]);
+                if (order_field[k] && std::fabs(v) >= exact_limit[k]) { why = too_long(k, recno); ok = false; break; }
                 ++c.values;
                 c.sum += v;
                 if (!c.have || v < c.mn) { c.mn = v; c.mn_rec = recno; }
@@ -8443,6 +8511,8 @@ bool execute_aggregate_term(QueryExecution& execution, const std::string& tail,
         } else if (item.kind == AggregateKind::Min || item.kind == AggregateKind::Max) {
             column.ftype = item.source_type;
             column.fdec = item.source_decimals;
+            column.exact_digits = item.source_pos < source.columns.size() &&   // DQ-0250: a stored value's own text
+                                  !column_is_approximate(source.columns[item.source_pos]);
         } else {
             column.ftype = 'N';
             column.fdec = item.kind == AggregateKind::Avg
@@ -8516,10 +8586,7 @@ bool execute_aggregate_term(QueryExecution& execution, const std::string& tail,
                 }
                 if (item.distinct) {
                     // A number is keyed by its value, anything else by its trimmed text.
-                    std::string text_key;
-                    std::optional<std::string> number_key;
-                    join_scan_keys(raw, text_key, number_key);
-                    if (!seen_distinct.insert(number_key ? *number_key : text_key).second) continue;
+                    if (!seen_distinct.insert(in_probe_key(raw)).second) continue;
                 }
                 ++value_count;
                 if (!streaming) values.push_back(trim(raw));
@@ -9490,6 +9557,20 @@ bool answer_literal(const std::string& raw, char kind, std::string& out) {
     return false;
 }
 
+// DQ-0250: a number worked out as a double (or a B field's) with more than 15
+// digits is not written as a literal: a literal's digits are compared exactly,
+// this one's last digits are the printing's. The per-statement subquery path,
+// which knows the column, compares it as the double it is.
+bool answer_is_long_double(const QueryResult& answer) {
+    if (answer.columns.empty() || !column_is_approximate(answer.columns[0])) return false;
+    for (const auto& row : answer.rows) {
+        if (row.values.empty() || dottalk::is_null_cell(row.cell_kind(0))) continue;
+        const std::string v = trim(row.values[0]);
+        if (is_numeric_literal(v) && dottalk::expr::plain_number_exceeds_double(v)) return true;
+    }
+    return false;
+}
+
 // The kind (N, C, D) of a bare column named in the FROM clause, or 0.
 char from_column_kind(QueryExecution& execution, const std::string& from_text, const std::string& token) {
     std::vector<TableRef> refs;
@@ -9703,7 +9784,8 @@ bool literalize_uncorrelated_subqueries(QueryExecution& execution, std::string& 
                     left = trim(left.substr(0, not_pos));
                 }
                 if (!trim(term.substr(close + 1)).empty() || !is_bare_column(left) || kind == 0 ||
-                    from_column_kind(execution, from_text, left) != kind || answer.rows.size() > 1024) {
+                    from_column_kind(execution, from_text, left) != kind || answer.rows.size() > 1024 ||
+                    answer_is_long_double(answer)) {
                     cursor = close + 1;
                     continue;
                 }
@@ -9749,7 +9831,10 @@ bool literalize_uncorrelated_subqueries(QueryExecution& execution, std::string& 
             const std::string column = trim(lhs.substr(0, lhs.size() - op.size()));
             const bool comparison = !op.empty() && is_bare_column(column) && trim(term.substr(close + 1)).empty();
             if (comparison) {
-                if (from_column_kind(execution, from_text, column) != kind) { cursor = close + 1; continue; }
+                if (from_column_kind(execution, from_text, column) != kind || answer_is_long_double(answer)) {
+                    cursor = close + 1;
+                    continue;
+                }
             } else if (kind != 'N') {
                 cursor = close + 1;
                 continue;
@@ -12453,8 +12538,12 @@ QueryResult apply_set_operation(QueryResult left,
     // EXCEPT return left rows only and keep the left origin.
     if (op == SetOperation::UnionAll || op == SetOperation::UnionDistinct) {
         for (std::size_t i = 0; i < result.columns.size(); ++i) {
-            if (i >= right.columns.size() || right.columns[i].source != result.columns[i].source)
+            if (i >= right.columns.size() || right.columns[i].source != result.columns[i].source) {
+                const bool exact = i < right.columns.size() && !column_is_approximate(left.columns[i]) &&
+                                   !column_is_approximate(right.columns[i]);   // DQ-0250
                 result.columns.mut()[i].source = 0;
+                result.columns.mut()[i].exact_digits = exact;
+            }
         }
     }
     auto append = [&](dottalk::TupleRow row) {
@@ -12468,23 +12557,26 @@ QueryResult apply_set_operation(QueryResult left,
         for (auto& row : right.rows) append(std::move(row));
         return result;
     }
+    std::vector<char> approximate(left.columns.size(), 0);
+    for (std::size_t i = 0; i < approximate.size() && i < right.columns.size(); ++i)
+        approximate[i] = column_is_approximate(left.columns[i]) || column_is_approximate(right.columns[i]);
     std::unordered_set<std::string> emitted;
     emitted.reserve((left.rows.size() + right.rows.size()) * 2);
     if (op == SetOperation::UnionDistinct) {
         for (auto& row : left.rows) {
-            if (emitted.insert(tuple_row_key(row)).second) append(std::move(row));
+            if (emitted.insert(tuple_row_key(row, &approximate)).second) append(std::move(row));
         }
         for (auto& row : right.rows) {
-            if (emitted.insert(tuple_row_key(row)).second) append(std::move(row));
+            if (emitted.insert(tuple_row_key(row, &approximate)).second) append(std::move(row));
         }
         return result;
     }
     std::unordered_set<std::string> right_keys;
     right_keys.reserve(right.rows.size() * 2);
-    for (const auto& row : right.rows) right_keys.insert(tuple_row_key(row));
+    for (const auto& row : right.rows) right_keys.insert(tuple_row_key(row, &approximate));
     const bool keep_matched = (op == SetOperation::Intersect);
     for (auto& row : left.rows) {
-        std::string key = tuple_row_key(row);
+        std::string key = tuple_row_key(row, &approximate);
         if ((right_keys.count(key) != 0) != keep_matched) continue;
         if (emitted.insert(std::move(key)).second) append(std::move(row));
     }

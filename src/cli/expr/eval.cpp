@@ -9,6 +9,7 @@
 
 #include "cli/expr/ast.hpp"
 #include "cli/expr/eval.hpp"
+#include "cli/expr/exact_number.hpp"
 #include "cli/expr/text_compare.hpp"
 #include "predicate_eval.hpp"
 #include "cli/expr/fn_string.hpp"
@@ -394,36 +395,44 @@ bool expr_is_datetime(const RecordView& rv, const Expr* e) {
   return false;
 }
 
-std::optional<double> stamp_number(const std::string& stamp) {
-  return to_number(stamp);
+// DQ-0250 step 1 (2026-12-22 PT, ruling MS-d): two stamps are compared as
+// text, which is their order in time: fourteen digits, then the fraction
+// without trailing zeros. As doubles, 1,000 milliseconds of one second were
+// 257 values.
+std::string without_zero_fraction(std::string stamp) {
+  if (stamp.find('.') != std::string::npos) {
+    while (stamp.back() == '0') stamp.pop_back();
+    if (stamp.back() == '.') stamp.pop_back();
+  }
+  return stamp;
 }
 
-// The comparable value of one side, as the number YYYYMMDDhhmmss[.f]. Empty
+// The comparable value of one side, as the text YYYYMMDDhhmmss[.f]. Empty
 // for a blank value (the old comparison decides blanks, unchanged). A
 // literal that cannot be a date or time refuses instead of comparing as
 // text: that silent text comparison is the bug.
-std::optional<double> datetime_key(const RecordView& rv, const Expr* e) {
-  if (const auto* lt = dynamic_cast<const LitDateTime*>(e)) return stamp_number(lt->v);
+std::optional<std::string> datetime_key(const RecordView& rv, const Expr* e) {
+  if (const auto* lt = dynamic_cast<const LitDateTime*>(e)) return without_zero_fraction(lt->v);
   const auto blank = [](const std::string& v) { return v.find_first_not_of(' ') == std::string::npos; };
   if (expr_is_datetime(rv, e)) {
     const std::string v = value_as_string(rv, e);
     if (blank(v)) return std::nullopt;
     std::string stamp, why;
-    if (sqlsel::iso_compare_stamp(v, stamp, why) == sqlsel::IsoDatetime::Converted) return stamp_number(stamp);
+    if (sqlsel::iso_compare_stamp(v, stamp, why) == sqlsel::IsoDatetime::Converted) return without_zero_fraction(stamp);
     return std::nullopt;
   }
   if (expr_is_date(rv, e)) {
     const std::string v = value_as_string(rv, e);
     if (blank(v)) return std::nullopt;
     std::string stamp, why;
-    if (sqlsel::iso_compare_stamp(v, stamp, why) == sqlsel::IsoDatetime::Converted) return stamp_number(stamp);
+    if (sqlsel::iso_compare_stamp(v, stamp, why) == sqlsel::IsoDatetime::Converted) return without_zero_fraction(stamp);
     return std::nullopt;
   }
   if (const auto* ls = dynamic_cast<const LitString*>(e)) {
     if (blank(ls->v)) return std::nullopt;
     std::string stamp, why;
     switch (sqlsel::iso_compare_stamp(ls->v, stamp, why)) {
-      case sqlsel::IsoDatetime::Converted: return stamp_number(stamp);
+      case sqlsel::IsoDatetime::Converted: return without_zero_fraction(stamp);
       case sqlsel::IsoDatetime::Refused:
         throw std::runtime_error("'" + ls->v + "' is not a valid date-time: " + why);
       case sqlsel::IsoDatetime::NotIso:
@@ -435,8 +444,33 @@ std::optional<double> datetime_key(const RecordView& rv, const Expr* e) {
   const std::string v = value_as_string(rv, e);
   if (blank(v)) return std::nullopt;
   std::string stamp, why;
-  if (sqlsel::iso_compare_stamp(v, stamp, why) == sqlsel::IsoDatetime::Converted) return stamp_number(stamp);
+  if (sqlsel::iso_compare_stamp(v, stamp, why) == sqlsel::IsoDatetime::Converted) return without_zero_fraction(stamp);
   return std::nullopt;
+}
+} // namespace
+
+namespace {
+bool expr_is_character(const RecordView& rv, const Expr* e);
+
+// The operand's number as its own digits, when it has them: a literal as
+// written, or a field or character expression whose text is a plain number.
+// False for a value that only exists as a double (B, arithmetic, a computed
+// column).
+bool exact_number_text(const RecordView& rv, const Expr* e, std::string& out) {
+  if (const auto* ln = dynamic_cast<const LitNumber*>(e)) out = ln->text;
+  else if (const auto* fr = dynamic_cast<const FieldRef*>(e)) {
+    const auto t = field_type(rv, e);
+    if (t && std::toupper(static_cast<unsigned char>(*t)) == 'B') return false;
+    if (rv.field_from_double && rv.field_from_double(fr->name)) return false;
+    out = value_as_string(rv, e);
+  } else if (expr_is_character(rv, e)) out = value_as_string(rv, e);
+  else return false;
+  const auto space = [](char c) { return std::isspace(static_cast<unsigned char>(c)) != 0; };
+  while (!out.empty() && space(out.back())) out.pop_back();
+  std::size_t lead = 0;
+  while (lead < out.size() && space(out[lead])) ++lead;
+  out.erase(0, lead);
+  return is_plain_number_text(out);
 }
 } // namespace
 
@@ -490,6 +524,14 @@ static bool compare_exprs(const RecordView& rv, const Expr* lhs_in, CmpOp op, co
   auto rn = value_as_number(rv, rhs);
   if (ln && rn) {
     double a = *ln, b = *rn;
+    // DQ-0250: different doubles always order their values rightly, but equal
+    // ones can stand for different long values, so only a tie looks again.
+    std::string at, bt;
+    if (a == b && exact_number_text(rv, lhs, at) && exact_number_text(rv, rhs, bt) &&
+        (plain_number_exceeds_double(at) || plain_number_exceeds_double(bt))) {
+      a = compare_plain_numbers(at, bt);
+      b = 0.0;
+    }
     switch (op) {
       case CmpOp::EQ: return a == b;
       case CmpOp::NE: return a != b;
@@ -550,7 +592,13 @@ bool InList::eval(const RecordView& rv) const {
     // Same answer as the walk below: with a number on both sides it compares
     // with ==. An operand that does not read as a number takes the walk.
     const std::optional<double> n = value_as_number(rv, operand.get());
-    if (n) return (numbers.count(*n == 0.0 ? 0.0 : *n) != 0) != negated;
+    if (n) {
+      if (numbers.count(*n == 0.0 ? 0.0 : *n) == 0) return negated;
+      // A long operand can share an item's double without equalling it
+      // (DQ-0250): the walk decides.
+      std::string text;
+      if (!exact_number_text(rv, operand.get(), text) || !plain_number_exceeds_double(text)) return !negated;
+    }
   }
   // A NULL operand throws SqlNull out of the first comparison: UNKNOWN.
   bool saw_null = false;
