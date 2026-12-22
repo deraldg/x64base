@@ -224,6 +224,7 @@ enum class RegressionValidator {
     SqlselTextSeekV1,
     SqlselSemiAntiV1,
     SqlselJoinKeyreadV1,
+    SqlselJoinOrderV1,
     SqlselPredicatesV1,
     SqlselStandardSqlV1,
     SqlselJoinStreamV1,   // 2026-12-15 round 3: joined rows filtered as built; plain COUNT by block
@@ -481,7 +482,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 224> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 225> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -1174,6 +1175,14 @@ constexpr std::array<RegressionSpec, 224> kRegressionSpecs{{
         false,
         false,
         RegressionValidator::SqlselJoinKeyreadV1
+    },
+    {
+        "SQLSEL_JOIN_ORDER",
+        "sqlsel_join_order_regression.dts",
+        "Join order by estimated stage size (2026-12-22 PT, faster joins plan J-1; owner card \"Accept all, start J-1\"). The planned INNER prefix of a join of three or more tables is ordered by the smallest sum of estimated intermediate rows (dynamic programming over table subsets, Selinger et al. 1979): a subset's rows are its tables' rows times, along its most selective spanning tree, 1 / the larger distinct-key count of each linking equality, counted during the statement; a stage also costs its new table's rows per bucket key part. Equalities that share a column imply one more within one field type (c.NK = s.NK and s.NK = n.NK give c.NK = n.NK), which may bound an earlier stage. Only the order and the early drops change: rows are still sorted back to FROM order and the full ON and WHERE decide every row, so DOTTALK_JOIN_ORDER=SIZE (the rule before J-1) returns the same rows. Five SQLsel row sets are compared in order with an in-run SQLite oracle over six SANDBOX x64 tables (3 regions, 12 nations, 300 suppliers, 600 customers, 3,000 orders, 9,000 lines): the TPC-H Q05 shape, a chain from the small end, three tables on one nation key, a LEFT stage after the planned prefix, a composite key. The validator pins the planned order lines and the implied-term lines. Self-erasing SANDBOX fixture; mints no catalog rows. Explicit-run pending soak.",
+        false,
+        false,
+        RegressionValidator::SqlselJoinOrderV1
     },
     {
         "SQLSEL_PREDICATES",
@@ -2656,7 +2665,7 @@ const RegressionGroup kRegressionGroups[] = {
      "INDEX_X32 INDEX_X64 X64_METRICS SQLSEL_BUFFER_VIS NULLASSERT VARCHARRESET",
      "x32/x64 index fixtures and SQL buffer fixtures; no child processes."},
     {"SQL_QUERY", "mode routing -> select -> joins -> equivalent execution paths",
-     "SQLMODE_SMOKE SQLSEL_SELECT_V1 SQLSEL_INNER_JOIN SQLSEL_JOIN_EDGES SQLSEL_LEFT_JOIN SQLSEL_JOIN_FAMILY SQLSEL_PARALLEL SQLSEL_CASCADE SQLSEL_NULL_CASE SQLSEL_STORED_NULL SQLSEL_ORDERBY SQLSEL_WHERE_SEEK SQLSEL_RANGE_SEEK SQLSEL_TEXT_SEEK SQLSEL_SEMI_ANTI SQLSEL_JOIN_KEYREAD SQLSEL_PREDICATES SQLSEL_JOIN_SUBQUERY SQLSEL_DERIVED SQLSEL_COMMA_JOIN SQLSEL_COMMA_EDGES SQLSEL_SUBQUERY_FILTER SQLSEL_SUBQUERY_BOOL SQLSEL_DS_ROUND2 SQLSEL_WINDOW SQLSEL_SET_HASH SQLSEL_QUALIFIER EXPR_UNKNOWN_NAME SQLSEL_DML_NULL SQLSEL_DATE_ARITH",
+     "SQLMODE_SMOKE SQLSEL_SELECT_V1 SQLSEL_INNER_JOIN SQLSEL_JOIN_EDGES SQLSEL_LEFT_JOIN SQLSEL_JOIN_FAMILY SQLSEL_PARALLEL SQLSEL_CASCADE SQLSEL_NULL_CASE SQLSEL_STORED_NULL SQLSEL_ORDERBY SQLSEL_WHERE_SEEK SQLSEL_RANGE_SEEK SQLSEL_TEXT_SEEK SQLSEL_SEMI_ANTI SQLSEL_JOIN_KEYREAD SQLSEL_JOIN_ORDER SQLSEL_PREDICATES SQLSEL_JOIN_SUBQUERY SQLSEL_DERIVED SQLSEL_COMMA_JOIN SQLSEL_COMMA_EDGES SQLSEL_SUBQUERY_FILTER SQLSEL_SUBQUERY_BOOL SQLSEL_DS_ROUND2 SQLSEL_WINDOW SQLSEL_SET_HASH SQLSEL_QUALIFIER EXPR_UNKNOWN_NAME SQLSEL_DML_NULL SQLSEL_DATE_ARITH",
      "SQL scripts create SANDBOX fixtures; SQLite oracle supplied by the engine."},
     {"SQL_DML", "SQL mutations -> transactions -> index maintenance -> read visibility",
      "SQLSEL_DML SQLSEL_BUFFER_VIS INDEX_X64 NULLASSERT",
@@ -4685,6 +4694,39 @@ bool validate_sqlsel_semi_anti(const std::string& transcript)
     }
     std::cout << "SQLSEL_SEMI_ANTI: PASS -- 11/11 ordered row sets equal SQLite; 10 plans hashed "
                  "(7 on two keys), 1 OR not hashed, 10 stop at the first match.\n";
+    return true;
+}
+
+// J-1 (2026-12-22 PT): join order by estimated stage size.
+bool validate_sqlsel_join_order(const std::string& transcript)
+{
+    static constexpr std::array<SqlselOraclePair, 5> pairs{{
+        {"JO-S01", "JO-O01", false},  // the Q05 shape
+        {"JO-S02", "JO-O02", false},  // a chain from the small end
+        {"JO-S03", "JO-O03", false},  // three tables on one nation key
+        {"JO-S04", "JO-O04", false},  // LEFT stage after the planned prefix
+        {"JO-S05", "JO-O05", false},  // composite key
+    }};
+    if (!validate_sqlsel_oracle_rows(transcript, "SQLSEL_JOIN_ORDER", pairs)) return false;
+    struct Exact { const char* fragment; std::size_t count; };
+    static constexpr std::array<Exact, 6> lines{{
+        {"SQLSEL: join order planned by estimated stage size --", 5},
+        {"SQLSEL: join order planned by estimated stage size -- n, r, c, o, l, s (FROM order c, o, l, s, n, r);", 1},
+        {"SQLSEL: join order planned by estimated stage size -- s, n, c (FROM order s, c, n);", 1},
+        {"SQLSEL: join order planned by estimated stage size -- l, o, c, n (FROM order o, l, c, n);", 1},
+        {"SQLSEL: 1 equal-key term(s) implied by the join's equalities also bound the inner stages;", 2},
+        {"SQLSEL: join order planned by filtered size", 0},
+    }};
+    for (const Exact& line : lines) {
+        const std::size_t got = transcript_count(transcript, line.fragment);
+        if (got != line.count) {
+            std::cout << "SQLSEL_JOIN_ORDER: FAIL -- expected " << line.count << " line(s) '"
+                      << line.fragment << "'; got " << got << ".\n";
+            return false;
+        }
+    }
+    std::cout << "SQLSEL_JOIN_ORDER: PASS -- 5/5 ordered row sets equal SQLite; 5 orders planned by "
+                 "estimated stage size, 2 implied equal-key terms.\n";
     return true;
 }
 
@@ -14885,6 +14927,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_sqlsel_semi_anti(transcript);
         case RegressionValidator::SqlselJoinKeyreadV1:
             return validate_sqlsel_join_keyread(transcript);
+        case RegressionValidator::SqlselJoinOrderV1:
+            return validate_sqlsel_join_order(transcript);
         case RegressionValidator::SqlselPredicatesV1:
             return validate_sqlsel_predicates(transcript);
         case RegressionValidator::SqlselStandardSqlV1:
