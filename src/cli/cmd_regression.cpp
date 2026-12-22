@@ -1138,7 +1138,7 @@ constexpr std::array<RegressionSpec, 224> kRegressionSpecs{{
     {
         "SQLSEL_WHERE_SEEK",
         "sqlsel_where_seek_regression.dts",
-        "Index-driven WHERE for single-table SELECT, UPDATE and DELETE (2026-12-11 round; owner card \"Go, as planned\"). A top-level AND term `field = number` on an N/F/I/B/Y field with an attached, self-maintaining CDX/LMDB tag named after the field reads only the tag's candidates, in record order; the full WHERE still decides every row. Fourteen SQLsel row sets are compared in order with an in-run SQLite oracle over one SANDBOX x64 table with tags ID, GRP, AMT and NAME: a plain equality, an extra AND term narrowing the candidates, the number on the left, a decimal literal (12.5) finding a value stored at scale (12.50), a qualified name, no candidates (COUNT(*) 0), an aggregate over the seek; a C field (seeked since the 2026-12-12 text round); not seeked: an OR, a SET INDEXTXN OFF session; UPDATE and DELETE through the seek, after which the AMT tag finds the new value (the COMMIT maintained it under SET INDEXTXN ON); and inside a SQL transaction a staged update moving a row INTO the key, a staged insert and a staged delete, all seen, then gone after ROLLBACK, then kept after COMMIT with the tag agreeing. The validator pins the access-path lines (seventeen seeks, each key and candidate count). Needs an LMDB build. Self-erasing SANDBOX fixture; mints no catalog rows. Explicit-run pending soak.",
+        "Index-driven WHERE for single-table SELECT, UPDATE and DELETE (2026-12-11 round; owner card \"Go, as planned\"). A top-level AND term `field = number` on an N/F/I/B/Y field with an attached, self-maintaining CDX/LMDB tag named after the field reads only the tag's candidates, in record order; the full WHERE still decides every row. Fourteen SQLsel row sets are compared in order with an in-run SQLite oracle over one SANDBOX x64 table with tags ID, GRP, AMT and NAME: a plain equality, an extra AND term narrowing the candidates, the number on the left, a decimal literal (12.5) finding a value stored at scale (12.50), a qualified name, no candidates (COUNT(*) 0), an aggregate over the seek; a C field (seeked since the 2026-12-12 text round); not seeked: a SET INDEXTXN OFF session (an OR was not seeked either until step 4b, DQ-0213 2026-12-22 PT: now both sides seek and the lists are unioned, WS-S08); UPDATE and DELETE through the seek, after which the AMT tag finds the new value (the COMMIT maintained it under SET INDEXTXN ON); and inside a SQL transaction a staged update moving a row INTO the key, a staged insert and a staged delete, all seen, then gone after ROLLBACK, then kept after COMMIT with the tag agreeing. The validator pins the access-path lines (seventeen seeks, each key and candidate count). Needs an LMDB build. Self-erasing SANDBOX fixture; mints no catalog rows. Explicit-run pending soak.",
         false,
         false,
         RegressionValidator::SqlselWhereSeekV1
@@ -2506,7 +2506,7 @@ constexpr std::array<RegressionSpec, 224> kRegressionSpecs{{
     {
         "OPTIMIZE_REPORT",
         "optimize_report_regression.dts",
-        "SET OPTIMIZE REPORT SAYS HOW ROWS WERE CHOSEN (2026-12-21 PT, DQ-0212, ruling R-e; index-assisted selection lane, after the Rushmore technique of Fox Software's FoxPro 2.0, now Microsoft's; owner order 'clarity first' step 3, a visible plan). The selection paths chose rows without saying how. SET OPTIMIZE REPORT ON (off by default) prints one OPTIMIZE: line after COUNT, SUM/AVG/MIN/MAX, DELETE, RECALL and REPLACE FOR (the shared selector: block walk or row-at-a-time and why, block skipping, condition compiled once or checked per row and why, rows selected), after LIST, SCAN, SORT, LOCATE and CONTINUE (their own walks), and after SQLSEL WHERE when it did not seek or left a term out (OR never split, no tag, the cost limit, = 0, <>, ...). It never changes an answer. SET OPTIMIZE ON|OFF (step 4a) switches index narrowing for the shared-selector FOR commands and LOCATE; the line names the tag and the candidate count. OptimizeReportV1 grades OPR-1 (report OFF: no line, 1200), OPR-2 (block walk, compiled once, 1 comparison bound, same 1200), OPR-3 (SET FILTER: row-at-a-time), OPR-4 (SUM), OPR-5 (LIST), OPR-6 (LOCATE, checked per row as text), OPR-7 (SQLSEL: seek line, OR, no tag, cost limit, = 0, <> left out), OPR-8 (step 4a, DQ-0213: SET OPTIMIZE ON narrows COUNT FOR N = 5 to 1 candidate and N > 2990 to 11, says why N = 0 is never narrowed, narrows LOCATE FOR N = 5 to 1 candidate, and says CONTINUE walks on) and OPR-9 (OFF again: no line, same answers). Disposable SANDBOX OPRFIX erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        "SET OPTIMIZE REPORT SAYS HOW ROWS WERE CHOSEN (2026-12-21 PT, DQ-0212, ruling R-e; index-assisted selection lane, after the Rushmore technique of Fox Software's FoxPro 2.0, now Microsoft's; owner order 'clarity first' step 3, a visible plan). The selection paths chose rows without saying how. SET OPTIMIZE REPORT ON (off by default) prints one OPTIMIZE: line after COUNT, SUM/AVG/MIN/MAX, DELETE, RECALL and REPLACE FOR (the shared selector: block walk or row-at-a-time and why, block skipping, condition compiled once or checked per row and why, rows selected), after LIST, SCAN, SORT, LOCATE and CONTINUE (their own walks), and after SQLSEL WHERE when it did not seek or left a term out (OR never split, no tag, the cost limit, = 0, <>, ...). It never changes an answer. SET OPTIMIZE ON|OFF (step 4a) switches index narrowing for the shared-selector FOR commands and LOCATE; the line names the tag and the candidate count. OptimizeReportV1 grades OPR-1 (report OFF: no line, 1200), OPR-2 (block walk, compiled once, 1 comparison bound, same 1200), OPR-3 (SET FILTER: row-at-a-time), OPR-4 (SUM), OPR-5 (LIST), OPR-6 (LOCATE, checked per row as text), OPR-7 (SQLSEL: seek line, OR, no tag, cost limit, = 0, <> left out), OPR-8 (step 4a, DQ-0213: SET OPTIMIZE ON narrows COUNT FOR N = 5 to 1 candidate and N > 2990 to 11, says why N = 0 is never narrowed, narrows LOCATE FOR N = 5 to 1 candidate, says CONTINUE walks on, and, since step 4b, unions an OR and subtracts a NOT key); OPR-7's OR now seeks as a union and OPR-9 (OFF again: no line, same answers). Disposable SANDBOX OPRFIX erased at both ends; mints no catalog row. Explicit-run until soaked.",
         false,
         false,
         RegressionValidator::OptimizeReportV1,
@@ -4487,7 +4487,7 @@ bool validate_sqlsel_where_seek(const std::string& transcript)
         {"WS-S05", "WS-O05", false},  // no candidates: COUNT(*) 0
         {"WS-S06", "WS-O06", false},  // aggregate over the seek
         {"WS-S07", "WS-O07", false},  // C field: seeked since the 2026-12-12 text round
-        {"WS-S08", "WS-O08", false},  // OR: not seeked
+        {"WS-S08", "WS-O08", false},  // OR: both sides seeked, lists unioned (step 4b)
         {"WS-S09", "WS-O09", false},  // after UPDATE through the seek
         {"WS-S10", "WS-O10", false},  // the AMT tag followed the UPDATE
         {"WS-S11", "WS-O11", false},  // staged update/insert/delete seen inside the transaction
@@ -4497,7 +4497,9 @@ bool validate_sqlsel_where_seek(const std::string& transcript)
     }};
     if (!validate_sqlsel_oracle_rows(transcript, "SQLSEL_WHERE_SEEK", pairs)) return false;
     struct Exact { const char* fragment; std::size_t count; };
-    static constexpr std::array<Exact, 10> lines{{
+    static constexpr std::array<Exact, 11> lines{{
+        // WS-S08 since step 4b (DQ-0213, 2026-12-22 PT): an OR whose sides all seek is a union.
+        {"SQLSEL: WHERE access path -- CDX seek ((tag=GRP, key=2) OR (tag=GRP, key=3), candidates=6).", 1},
         {"SQLSEL: WHERE access path -- CDX seek (tag=GRP, key=2, candidates=4).", 4},
         // WS-S07 since the 2026-12-12 text round: a C equality seeks the upper-cased key.
         {"SQLSEL: WHERE access path -- CDX seek (tag=NAME, key='six', candidates=1).", 1},
@@ -4520,12 +4522,12 @@ bool validate_sqlsel_where_seek(const std::string& transcript)
         }
     }
     const std::size_t seeks = transcript_count(transcript, "SQLSEL: WHERE access path -- CDX seek");
-    if (seeks != 18) {
-        std::cout << "SQLSEL_WHERE_SEEK: FAIL -- expected 18 seeks; got " << seeks << ".\n";
+    if (seeks != 19) {
+        std::cout << "SQLSEL_WHERE_SEEK: FAIL -- expected 19 seeks; got " << seeks << ".\n";
         return false;
     }
-    std::cout << "SQLSEL_WHERE_SEEK: PASS -- 14/14 ordered row sets equal SQLite; 18 seeks, "
-                 "2 statements not seeked.\n";
+    std::cout << "SQLSEL_WHERE_SEEK: PASS -- 14/14 ordered row sets equal SQLite; 19 seeks "
+                 "(one an OR union), 1 statement not seeked.\n";
     return true;
 }
 
@@ -4543,7 +4545,7 @@ bool validate_sqlsel_range_seek(const std::string& transcript)
         {"RS-S07", "RS-O07", false},  // two lower bounds: the tighter one wins
         {"RS-S08", "RS-O08", false},  // closed point range
         {"RS-S09", "RS-O09", false},  // COUNT(*) over equality AND decimal range
-        {"RS-S10", "RS-O10", false},  // OR: not seeked
+        {"RS-S10", "RS-O10", false},  // OR: both sides seeked, lists unioned (step 4b)
         {"RS-S11", "RS-O11", false},  // negative-only range; blank row dropped by the recheck
         {"RS-S12", "RS-O12", false},  // after UPDATE through a range: AMT tag followed
         {"RS-S13", "RS-O13", false},  // after DELETE through an intersection
@@ -4552,7 +4554,9 @@ bool validate_sqlsel_range_seek(const std::string& transcript)
     }};
     if (!validate_sqlsel_oracle_rows(transcript, "SQLSEL_RANGE_SEEK", pairs)) return false;
     struct Exact { const char* fragment; std::size_t count; };
-    static constexpr std::array<Exact, 14> lines{{
+    static constexpr std::array<Exact, 15> lines{{
+        // RS-S10 since step 4b (DQ-0213, 2026-12-22 PT): a range side and a key side, unioned.
+        {"SQLSEL: WHERE access path -- CDX seek ((tag=QTY, range=>3) OR (tag=GRP, key=1), candidates=11).", 1},
         {"SQLSEL: WHERE access path -- CDX seek (tag=GRP, key=2; tag=QTY, key=5, candidates=2).", 1},
         {"SQLSEL: WHERE access path -- CDX seek (tag=GRP, key=2; tag=QTY, range=>3, candidates=4).", 1},
         {"SQLSEL: WHERE access path -- CDX seek (tag=QTY, range=>=3 <8, candidates=8).", 1},
@@ -4577,12 +4581,12 @@ bool validate_sqlsel_range_seek(const std::string& transcript)
         }
     }
     const std::size_t seeks = transcript_count(transcript, "SQLSEL: WHERE access path -- CDX seek");
-    if (seeks != 16) {
-        std::cout << "SQLSEL_RANGE_SEEK: FAIL -- expected 16 seeks; got " << seeks << ".\n";
+    if (seeks != 17) {
+        std::cout << "SQLSEL_RANGE_SEEK: FAIL -- expected 17 seeks; got " << seeks << ".\n";
         return false;
     }
-    std::cout << "SQLSEL_RANGE_SEEK: PASS -- 15/15 ordered row sets equal SQLite; 16 seeks, "
-                 "2 statements not seeked.\n";
+    std::cout << "SQLSEL_RANGE_SEEK: PASS -- 15/15 ordered row sets equal SQLite; 17 seeks "
+                 "(one an OR union), 1 statement not seeked.\n";
     return true;
 }
 
@@ -11439,7 +11443,7 @@ bool validate_optimize_report(const std::string& transcript)
     if (!has("OPR-6", {"Located.", "OPTIMIZE: LOCATE FOR -- " + none + "; row-at-a-time in physical order",
                        "condition checked per row as text"})) return false;
     if (!has("OPR-7", {"SQLSEL: WHERE access path -- CDX seek (tag=N, key=5, candidates=1).", "1",
-                       "OPTIMIZE: SQLSEL WHERE -- no index seek: an OR is never split into seeks.", "2",
+                       "SQLSEL: WHERE access path -- CDX seek ((tag=N, key=5) OR (tag=N, key=6), candidates=2).", "2",
                        "OPTIMIZE: SQLSEL WHERE -- no index seek: B has no tag named after it.", "300",
                        "OPTIMIZE: SQLSEL WHERE -- no index seek: the range on N matches more than 1000 rows", "2999",
                        "OPTIMIZE: SQLSEL WHERE -- no index seek: N = 0 is never seeked", "0",
@@ -11454,6 +11458,8 @@ bool validate_optimize_report(const std::string& transcript)
                        "OPTIMIZE: LOCATE FOR -- index narrowed to 1 candidate row (tag N key=5), each re-checked; "
                        "reads only the candidates in record order, stops at the first match",
                        "OPTIMIZE: CONTINUE -- no index narrowing (CONTINUE walks on from the last match)",
+                       "index narrowed to 2 candidate rows (tag N key=5 OR tag N key=6), each re-checked", "2 rows selected", "2",
+                       "(tag N range>2990 minus tag N key=2995), each re-checked", "9 rows selected", "9",
                        "SET OPTIMIZE: OFF"})) return false;
     if (!quiet("OPR-9") || !has("OPR-9", {"2", "1200"})) return false;
     std::cout << "OPTIMIZE_REPORT: PASS -- one plain-words OPTIMIZE: line per command with the\n"

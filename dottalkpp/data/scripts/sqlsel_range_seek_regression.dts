@@ -12,7 +12,7 @@
 ;     bounds on one tag; an empty range; a range holding 0 not seeked (a blank
 ;     QTY reads 0 and is not filed under 0, so row 9 must still be found);
 ;     the number on the left; two lower bounds merged; equal bounds; an
-;     aggregate over an intersection; OR not seeked; a range below zero;
+;     aggregate over an intersection; an OR (seeked as a union since step 4b); a range below zero;
 ;   - UPDATE and DELETE through range and intersection, then the tags agree;
 ;   - inside a SQL transaction a staged update moving a row INTO a range and
 ;     a staged insert are seen; after ROLLBACK they are gone.
