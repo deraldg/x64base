@@ -50,6 +50,10 @@ sections:
         label: Database Literacy Starter Lab
         kind: markdown
         path: labs/database_literacy_starter/LAB_DATABASE_LITERACY_STARTER_v0.md
+      - id: doc.interface_workbench_starter
+        label: Interface Workbench Starter Lab
+        kind: markdown
+        path: labs/interface_workbench/LAB_INTERFACE_WORKBENCH_STARTER_v0.md
       - id: doc.selfdoc_comments_to_contracts
         label: SelfDoc Comments to Contracts Lab
         kind: markdown
@@ -401,6 +405,18 @@ sections:
         script: labs/database_literacy_starter/database_literacy_starter_v0.dts
         status: runnable
         proof_output_dir: proofs/runs
+        # The house college is rebuilt from a committed feed, so these answers are
+        # fixed. Missing tables or a changed answer fail the run (return code 3).
+        required_output_patterns:
+          - "Opened STUDENTS (v64) : Record count 200"
+          - "Opened TEACHERS (v64) : Record count 23"
+          - "5 cdx(lmdb) indexed record(s) (tag=MAJOR) listed (NEXT 5)."
+          - "Found at 9."
+          - "ENDSCAN: 6 match(es), 6 iteration(s)"
+          - "LABTALK_DATABASE_LITERACY_END"
+        reject_output_patterns:
+          - "FORMULA error:"
+          - "no current HELP DATA topic matched"
       - id: runtime.help
         label: HELP
         kind: dottalk_command

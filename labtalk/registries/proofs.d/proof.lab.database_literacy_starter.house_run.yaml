@@ -1,0 +1,12 @@
+id: proof.lab.database_literacy_starter.house_run
+label: Database Literacy Starter on the house college tables, with HELP and CMDHELP readback
+state: runtime_observed
+source: labtalk/proofs/runs/20261222_085535_runtime_database_literacy_starter.txt
+item_id: runtime.database_literacy_starter
+return_code: 0
+related:
+- labtalk/labs/database_literacy_starter/database_literacy_starter_v0.dts
+- labtalk/house_schema/README.md
+notes: Windows, CLI build f8d4c8bf, 2026-12-22. Reads STUDENTS and TEACHERS of dataset.house.mcc. The
+  portal item checks six fixed answers and fails the run if one is missing. No table or index data changed;
+  LMDB updated its lock.mdb reader files, as it does on any read.

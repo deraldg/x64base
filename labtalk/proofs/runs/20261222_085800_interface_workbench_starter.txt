@@ -1,0 +1,62 @@
+Interface Lab starter exercise -- first run
+date: 2026-12-22 08:58 PT   platform: Windows 11 (Grimwood)
+workbench: dottalkpp\bin\arctictalk_workbench.exe, stamp identity=1.4|f8d4c8bf|1
+prompt: dottalkpp\bin\dottalkpp.exe, build f8d4c8bf
+how it was driven: a helper script typed each line into the command box and
+pressed Run command. No person did the exercise, so this proves the steps work,
+not that a learner finds them clear.
+screens: 20261222_085800_interface_workbench_starter_major_order.png
+         20261222_085800_interface_workbench_starter_file_order.png
+
+COMMANDS RUN IN THE WORKBENCH
+=============================
+SET PATH DBF systems/labtalk_house/dbf
+SET PATH INDEXES systems/labtalk_house/indexes
+SET PATH LMDB systems/labtalk_house/lmdb
+USE STUDENTS
+SET ORDER TO TAG MAJOR
+GO TOP
+LIST NEXT 5 SID, LNAME, FNAME, MAJOR, GPA
+BROWSE
+SET ORDER TO 0
+BROWSE
+
+WORKBENCH TABLE PAGE HEADER, READ FROM THE WINDOW
+=================================================
+MAJOR ORDER HEADER: STUDENTS | 200 records | D:\code\ccode\dottalkpp\data\systems\labtalk_house\indexes\STUDENTS.cdx / MAJOR ASC | Deleted hidden | 100 rows from offset 0 | Current record 14 | TABLE OFF | 0 buffered records
+FILE ORDER HEADER: STUDENTS | 200 records | NATURAL ASC | Deleted hidden | 100 rows from offset 0 | Current record 14 | TABLE OFF | 0 buffered records
+
+WORKBENCH GRID, READ FROM THE SCREENS
+=====================================
+MAJOR order, first rows: records 14, 45, 58, 68, 73 (then 88, 104, 114)
+File order: records run 7, 8, 9 ... 14 in view; record 14 is still marked Current
+
+SAME COMMANDS AT THE DOT PROMPT
+===============================
+Hello World!
+. SETPATH: DBF = D:\code\ccode\dottalkpp\data\systems\labtalk_house\dbf
+. SETPATH: INDEXES = D:\code\ccode\dottalkpp\data\systems\labtalk_house\indexes
+. SETPATH: LMDB = D:\code\ccode\dottalkpp\data\systems\labtalk_house\lmdb
+. Opened STUDENTS (v64) : Record count 200
+Valid Index/Indices   : CDX, CNX
+Auto-attached order: STUDENTS.cdx (tag: SID)
+. SET ORDER: CDX TAG 'MAJOR' (ASC)
+. .       SID      LNAME                FNAME           MAJOR GPA  
+; ORDER: file 'D:\code\ccode\dottalkpp\data\systems\labtalk_house\indexes\STUDENTS.cdx'  TAG 'MAJOR'  MODE LMDB  ASC
+    14 50000013 Smith                Isabella        ACCT  3.58 
+    45 50000044 Clark                Taylor          ACCT  2.88 
+    58 50000057 Garcia               Mia             ACCT  3.71 
+    68 50000067 Martinez             Taylor          ACCT  3.23 
+    73 50000072 Lewis                Taylor          ACCT  3.90 
+5 cdx(lmdb) indexed record(s) (tag=MAJOR) listed (NEXT 5).
+Cursor: Area 0 of 0 ... 511  Physical Recno 88, Logical Row 88
+. SET ORDER: cleared (physical order).
+. .       SID      LNAME                FNAME           MAJOR GPA  
+     1 50000000 Taylor               Quinn           CSCI  2.97 
+     2 50000001 Martin               Mason           CSCI  3.59 
+     3 50000002 Ramirez              Skyler          HIST  2.58 
+     4 50000003 Davis                Sophia          PHYS  3.81 
+     5 50000004 Rodriguez            Evan            ARTS  2.37 
+5 record(s) listed (NEXT 5).
+Cursor: Area 0 of 0 ... 511  Physical Recno 6, Logical Row 6
+. SHUTDOWN: processing D:\code\ccode\dottalkpp\bin\shutdown.ini
