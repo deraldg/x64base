@@ -35,6 +35,11 @@ projects:
       Peer-review connection corrections passed CTest 2/2 in ODBC-004.
       Next gate is SQL context/results and read-only SELECT. No DSN installed,
       engine mutation, staging promotion or public release in the opening slice.
+    related_aif_sleet: >-
+      AIF-211 (lane snowflake-pull-pdlc): Sleet, the x64base-to-Snowflake
+      interface (Snowflake Link for Extract, Export and Transfer). Named by the
+      owner 2026-12-22 PT. Commands stay ODBC. Doc:
+      docs/maintenance/lanes/snowflake/SNOWFLAKE_INTEGRATION_PLAN_V1.md.
     related_aif_linux_unixodbc: >-
       AIF-203 (claimed 2026-12-14, lane linux_unixodbc, parent AIF-177): the
       same driver on Linux through unixODBC, iODBC/macOS and s390x later (L6).

@@ -7,6 +7,7 @@ phase; Phases 2-4 are parked (section "Phases" below).
 | Field | Value |
 | --- | --- |
 | AIF | AIF-211 (claim `coordination/aif/AIF-211.claim`, lane `snowflake-pull-pdlc`; number first claimed by Grok on its unpushed branch `grok/snowflake-pull-pdlc`) |
+| Name | **Sleet** (Snowflake Link for Extract, Export and Transfer): the owner's name for the x64base-to-Snowflake interface, public and internal, 2026-12-22 PT. Commands stay `ODBC ...`; files, folders and AIF-211 keep their names. Web search only, no trademark check. Known overlap: Sleet, a small open-source tool that hosts .NET packages (github.com/emgarten/Sleet). |
 | Parent project | project.x64base.odbc (Phase 1 rides AIF-205, the ODBC client) |
 | owner | member.derald |
 | planned_by | Grok (member.ai.grok.xai), hosted_proposal, 2026-12-19 PT |
