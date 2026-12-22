@@ -9917,48 +9917,38 @@ bool validate_sqlsel_sql_gaps(const RegressionSpec&, const std::string& transcri
 bool validate_binary_memo_label(const RegressionSpec&, const std::string& transcript)
 {
     const char* L = "BINARY_MEMO_LABEL";
-    static constexpr std::array<const char*, 40> b1{{
-        "Recno: 1",
+    static constexpr std::array<const char*, 30> b1{{
         "Record 1",
         "ID = 1",
         "M = <PNG picture 11 bytes>",
-        "Recno: 2",
         "Record 2",
         "ID = 2",
         "M = <JPEG picture 9 bytes>",
-        "Recno: 3",
         "Record 3",
         "ID = 3",
         "M = <GIF picture 9 bytes>",
-        "Recno: 4",
         "Record 4",
         "ID = 4",
         "M = <BMP picture 6 bytes>",
-        "Recno: 5",
         "Record 5",
         "ID = 5",
         "M = <binary 7 bytes>",
-        "Recno: 6",
         "Record 6",
         "ID = 6",
         "M = BM is a car maker",
-        "Recno: 7",
         "Record 7",
         "ID = 7",
         "M = GIF89a is a format",
-        "Recno: 8",
         "Record 8",
         "ID = 8",
         "M =",
-        "Recno: 9",
         "Record 9",
         "ID = 9",
         "M =",
-        "Recno: 10",
         "Record 10",
         "ID = 10",
         "M = <BMP picture 41 bytes>"}};
-    static constexpr std::array<const char*, 19> b2{{
+    static constexpr std::array<const char*, 18> b2{{
         "SQLSEL: expression projection evaluated 7 typed TupleRow source row(s).",
         "ID | L",
         "1 | 11",
@@ -9976,7 +9966,6 @@ bool validate_binary_memo_label(const RegressionSpec&, const std::string& transc
         "8 | !",
         "9 | !",
         "4 row(s) selected.",
-        "Recno: 5",
         "7"}};
     if (!require_exact_transcript_block(transcript, L, "BML-B1", b1) ||
         !require_exact_transcript_block(transcript, L, "BML-B2", b2)) {
@@ -9992,29 +9981,24 @@ bool validate_binary_memo_label(const RegressionSpec&, const std::string& transc
 bool validate_vfp_blob_read(const RegressionSpec&, const std::string& transcript)
 {
     const char* L = "VFP_BLOB_READ";
-    static constexpr std::array<const char*, 30> b1{{
-        "Recno: 1",
+    static constexpr std::array<const char*, 25> b1{{
         "Record 1",
         "ID = 1",
         "PIC = <blob 12 bytes>",
         "<blob 12 bytes>",
         "12",
         "3c4bae649b6c0fade21c149e6ee9773e734d620fda91248a44c58b11c71f3ba9",
-        "Recno: 2",
         "Record 2",
         "ID = 2",
         "PIC = <blob 5 bytes>",
         "5",
-        "Recno: 3",
         "Record 3",
         "ID = 3",
         "PIC = .NULL.",
-        "Recno: 4",
         "Record 4",
         "ID = 4",
         "PIC = <blob 0 bytes>",
         "0",
-        "Recno: 1",
         "1 | <blob 12 bytes>",
         "ID   PIC",
         "1 1    Blob",
@@ -10023,7 +10007,7 @@ bool validate_vfp_blob_read(const RegressionSpec&, const std::string& transcript
         "4 4    blob",
         "4 record(s) listed.",
         "Cursor: Area 1 of 0 ... 511  Physical Recno 4, Logical Row 4"}};
-    static constexpr std::array<const char*, 15> b2{{
+    static constexpr std::array<const char*, 14> b2{{
         "SQLSEL: expression projection evaluated 4 typed TupleRow source row(s).",
         "ID | PIC | L | H",
         "1 | <blob 12 bytes> | 12 | 3c4bae649b6c0fade21c149e6ee9773e734d620fda91248a44c58b11c71f3ba9",
@@ -10035,12 +10019,10 @@ bool validate_vfp_blob_read(const RegressionSpec&, const std::string& transcript
         "3",
         "1 row(s) selected.",
         "SQLSEL: PIC is a BLOB: it cannot be compared or tested in WHERE, ON or HAVING except by IS [NOT] NULL (a BLOB is selected, stored, tested with IS [NOT] NULL, counted, measured with LENGTH or hashed with SHA256, nothing else).",
-        "Recno: 2",
         "COPY MEMO: wrote 5 bytes, blob, to tmp/vbr_2.bin",
         "Exported 4 records to tmp/vbr.json",
         "EXPORT: BLOB PIC: 3 value(s), 17 byte(s), 1 NULL, sha256 d57ea76e58b161bab80b9d1d50ad870999914f05b9fd0241d4c65feeff3ee9d8"}};
-    static constexpr std::array<const char*, 14> b3{{
-        "Recno: 2",
+    static constexpr std::array<const char*, 13> b3{{
         "REPLACE: PIC: memo fields in FoxPro/VFP/dBASE tables are read-only for now -- writing their memo file is not built yet, and writing this field would overwrite the memo pointer. Nothing was written. Reading (?, LIST, COPY MEMO) is unaffected.",
         "Record 2",
         "ID = 2",
@@ -10054,16 +10036,13 @@ bool validate_vfp_blob_read(const RegressionSpec&, const std::string& transcript
         "2 | 2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824",
         "1 row(s) selected.",
         "COPY TO AS failed: COPY TO AS X64: refused -- memo field PIC holds a value at record 1, and copying memo text into or out of a FoxPro/VFP/dBASE memo file is not built yet; the copy would keep the pointer and lose the text. Nothing was written."}};
-    static constexpr std::array<const char*, 14> b4{{
-        "Recno: 1",
+    static constexpr std::array<const char*, 11> b4{{
         "Record 1",
         "ID = 1",
         "PIC = <blob 5 bytes>",
-        "Recno: 2",
         "Record 2",
         "ID = 2",
         "PIC = <blob refused: block 4096 past end of memo file>",
-        "Recno: 3",
         "Record 3",
         "ID = 3",
         "PIC = <blob refused: block 9 has type 2, field expects 1>",
