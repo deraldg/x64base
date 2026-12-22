@@ -57,6 +57,12 @@ namespace cli_memo
                                       int field1,
                                       const std::string& raw_value);
 
+    // The same value for a screen: a memo that holds a picture or other binary
+    // data shows as "<PNG picture N bytes>" or "<binary N bytes>" (DQ-0241).
+    std::string resolve_screen_value(xbase::DbArea& area,
+                                     int field1,
+                                     const std::string& raw_value);
+
     // Strict memo read (EXPORT ... MEMO TEXT). NotMemo: the field is not a
     // memo, use the raw value. Text: out holds the memo text (empty for a blank
     // slot). Refused: reason says why (no backend, unreadable, binary, G/P,

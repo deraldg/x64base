@@ -330,6 +330,7 @@ enum class RegressionValidator {
     LegacyMemoNoDtxV1,   // 2026-12-21 opening a FoxPro memo table creates no .dtx (DQ-0239)
     SqlselAggAliasV1,    // 2026-12-21 alias.field inside an aggregate's expression (DQ-0234)
     SqlselSqlGapsV1,     // 2026-12-21 quoted names, ||, a literal beside COUNT(*) (DQ-0236)
+    BinaryMemoLabelV1,   // 2026-12-22 a picture memo shows as a label in DISPLAY (DQ-0241)
     WriteForRefuseV1,    // 2026-12-15 DELETE/RECALL/REPLACE refuse a FOR they cannot use
     OdbcClientV1,        // 2026-12-16 ODBC SCHEMA / ODBC IMPORT / FORMAT ODBC wiring, no driver
     CmdHelpRootsV1,      // 2026-12-16 CMDHELP BUILD harvests every source folder, refuses a missing one
@@ -479,7 +480,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 222> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 223> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -2391,6 +2392,15 @@ constexpr std::array<RegressionSpec, 222> kRegressionSpecs{{
         false,
         false,
         RegressionValidator::SqlselSqlGapsV1,
+        true
+    },
+    {
+        "BINARY_MEMO_LABEL",
+        "binary_memo_label_regression.dts",
+        "DISPLAY SHOWS A LABEL FOR A PICTURE IN A MEMO, NOT ITS BYTES (DQ-0241, found 2026-12-21 PT on the Xbase++ sample tables: one DISPLAY printed 130 KB of control bytes). A memo with a zero byte inside it shows as <PNG picture N bytes>, <JPEG picture ...>, <GIF picture ...>, <BMP picture ...> or <binary N bytes>. Two exact blocks on an x64 table: B1 the five labels, text that only starts like a picture (BM, GIF89a) staying text, a blank memo, a memo no writer touched, and a bitmap without its BM file header (the form those tables hold); B2 the counterweight, SQLSEL and LEN() still see the memo's own bytes, and a memo no writer touched is empty in SQLSEL (it used to come out as the number 2314885530818453536). NOT CLAIMED: a FoxPro .fpt memo, which goes through the same code but which the engine does not write; the Windows check reads a real one. Disk sandbox (dbf/sandbox), BMX64 erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::BinaryMemoLabelV1,
         true
     },
     {
@@ -9892,6 +9902,81 @@ bool validate_sqlsel_sql_gaps(const RegressionSpec&, const std::string& transcri
     return true;
 }
 
+// BINARY_MEMO_LABEL (2026-12-22 PT, DQ-0241): DISPLAY shows a picture memo as
+// a label; everything that is not a screen keeps the bytes.
+bool validate_binary_memo_label(const RegressionSpec&, const std::string& transcript)
+{
+    const char* L = "BINARY_MEMO_LABEL";
+    static constexpr std::array<const char*, 40> b1{{
+        "Recno: 1",
+        "Record 1",
+        "ID = 1",
+        "M = <PNG picture 11 bytes>",
+        "Recno: 2",
+        "Record 2",
+        "ID = 2",
+        "M = <JPEG picture 9 bytes>",
+        "Recno: 3",
+        "Record 3",
+        "ID = 3",
+        "M = <GIF picture 9 bytes>",
+        "Recno: 4",
+        "Record 4",
+        "ID = 4",
+        "M = <BMP picture 6 bytes>",
+        "Recno: 5",
+        "Record 5",
+        "ID = 5",
+        "M = <binary 7 bytes>",
+        "Recno: 6",
+        "Record 6",
+        "ID = 6",
+        "M = BM is a car maker",
+        "Recno: 7",
+        "Record 7",
+        "ID = 7",
+        "M = GIF89a is a format",
+        "Recno: 8",
+        "Record 8",
+        "ID = 8",
+        "M =",
+        "Recno: 9",
+        "Record 9",
+        "ID = 9",
+        "M =",
+        "Recno: 10",
+        "Record 10",
+        "ID = 10",
+        "M = <BMP picture 41 bytes>"}};
+    static constexpr std::array<const char*, 19> b2{{
+        "SQLSEL: expression projection evaluated 7 typed TupleRow source row(s).",
+        "ID | L",
+        "1 | 11",
+        "2 | 9",
+        "3 | 9",
+        "4 | 6",
+        "5 | 7",
+        "6 | 17",
+        "7 | 18",
+        "7 row(s) selected.",
+        "SQLSEL: expression projection evaluated 4 typed TupleRow source row(s).",
+        "ID | T",
+        "6 | BM is a car maker!",
+        "7 | GIF89a is a format!",
+        "8 | !",
+        "9 | !",
+        "4 row(s) selected.",
+        "Recno: 5",
+        "7"}};
+    if (!require_exact_transcript_block(transcript, L, "BML-B1", b1) ||
+        !require_exact_transcript_block(transcript, L, "BML-B2", b2)) {
+        return false;
+    }
+    std::cout << "BINARY_MEMO_LABEL: PASS -- DISPLAY names a picture memo's kind and size, text stays\n"
+                 "  text, and SQLSEL and LEN() still see the memo's own bytes.\n";
+    return true;
+}
+
 // WRITE_FOR_REFUSE (2026-12-15 PT): DELETE/RECALL/REPLACE refuse a FOR they
 // cannot use, before any row changes.
 bool validate_write_for_refuse(const RegressionSpec& spec, const std::string& transcript)
@@ -14839,6 +14924,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_sqlsel_agg_alias(spec, transcript);
         case RegressionValidator::SqlselSqlGapsV1:
             return validate_sqlsel_sql_gaps(spec, transcript);
+        case RegressionValidator::BinaryMemoLabelV1:
+            return validate_binary_memo_label(spec, transcript);
         case RegressionValidator::WriteForRefuseV1:
             return validate_write_for_refuse(spec, transcript);
         case RegressionValidator::ReplaceScopeV1:

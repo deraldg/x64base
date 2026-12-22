@@ -192,7 +192,7 @@ void cmd_DISPLAY(DbArea& a, std::istringstream& iss)
             if (cli::nulldisp::is_null_cell(a, (int)i + 1)) {
                 shown = cli::nulldisp::kMarker;
             } else {
-                shown = cli_memo::resolve_display_value(a, (int)i + 1, raw);
+                shown = cli_memo::resolve_screen_value(a, (int)i + 1, raw);
             }
 
             cli::cmdout::print_message(
