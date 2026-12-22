@@ -135,6 +135,18 @@ void FoxtalkLogView::appendInternal(const std::string& s)
     }
 }
 
+void FoxtalkLogView::changeBounds(const TRect& bounds)
+{
+    // Keep the newest output in view when the window changes size (a phone
+    // rotation or the soft keyboard): TScroller keeps delta.y, so the tail
+    // used to scroll out of sight when the view got taller or shorter.
+    const int n = static_cast<int>(lines_.size());
+    const bool atEnd = delta.y + size.y >= n;
+    TScroller::changeBounds(bounds);
+    if (atEnd)
+        scrollTo(delta.x, S(std::max<int>(0, n - size.y)));
+}
+
 void FoxtalkLogView::finalizeAppend()
 {
     const short limX = std::max<short>(S(1), maxWidth_);
