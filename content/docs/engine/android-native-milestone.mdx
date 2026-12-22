@@ -6,8 +6,9 @@ description: "x64base and DotTalk++ compiled and run on an Android phone in Term
 In December 2026, x64base and DotTalk++ were compiled on an Android phone and
 run there. On the same phone, x64base answered all 23 queries of a
 TPC-H-derived benchmark with the same rows as DuckDB. It was about 20 times
-slower than DuckDB, and part of the regression suite still failed. This page
-gives the method, the numbers and the limits.
+slower than DuckDB. With a fix for file-name case, 33 of the 39 specs in the
+curated regression suite pass on the phone, up from 22. This page gives the
+method, the numbers and the limits.
 
 > **Status: experimental.** Measured on one phone, 2026-12-19 to 2026-12-22.
 > Not yet run on a second device.
@@ -94,21 +95,33 @@ comes from.
 
 The benchmark checks 23 queries. The
 [curated regression suite](/docs/engine/regression-and-proof-testing) covers
-much more of the engine, and on the phone it did not all pass.
+much more of the engine. The first run on the phone, on 2026-12-22, exposed a
+portability bug, and the suite was run again the same day on a build with the
+fix ([PR 713](https://github.com/deraldg/x64base/pull/713)).
 
-| Run on the phone | Passed | Date |
-| --- | ---: | --- |
-| Before the file-name case fix | 22 of 39 | 2026-12-22 |
-| After the file-name case fix | *pending* | *pending* |
+| Specs passed | Before the fix | With the fix |
+| --- | ---: | ---: |
+| Android phone | 22 of 39 | 33 of 39 |
+| Linux (WSL) | 22 of 39 | 34 of 39 |
+| Windows | 39 of 39 | 39 of 39 |
 
-The 17 failures before the fix have two causes:
+**The bug was file-name case.** Android and Linux treat `UDEF.dbf` and
+`udef.dbf` as different files, and Windows does not. A spec that spelled a file
+or folder one way on disk and another way in a command failed. With the fix,
+the engine finds the name that is on disk and uses it from then on. In a
+separate test, two programs opened one table under two spellings and shared one
+lock file. All 6 checks passed on the phone and on Linux.
 
-- **File-name case, 15 specs.** Android treats `UDEF.dbf` and `udef.dbf` as
-  different files, and Windows does not. A spec that spells a file or folder
-  one way on disk and another way in a command fails on the phone. The same 17
-  specs fail on Linux.
+Six specs still fail on the phone:
+
 - **Commands left out of the build, 2 specs.** The phone runs the lean build,
-  which leaves out some commands those specs use.
+  which leaves out some commands those specs use. They fail on Linux too.
+- **Windows paths, 3 specs.** They use backslash paths such as `dbf\x64`, and a
+  backslash does not separate folders on Android or Linux.
+- **An Android-only bug, 1 spec.** Closing a table leaves its work area counted
+  as open. The phone's earlier build does the same, so the fix did not cause it.
+
+The benchmark times above come from the build before the fix.
 
 ## What this does not show
 
