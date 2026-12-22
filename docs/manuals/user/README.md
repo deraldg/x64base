@@ -43,6 +43,10 @@ Generated HELP/CMDHELP owns command existence and syntax. The User Manual explai
   read-only MOODLE and CANVAS commands: switches, site and token, PULL into
   x64 tables, SQLSEL over them, and the local test sites (experimental,
   2026-12).
+- [Asking TALK questions on an Android phone](talk-on-android.md) -- the house
+  AI in Termux: a small model on the phone, or a PC's model through an SSH
+  tunnel, what SOURCES does, and the launcher that picks between them
+  (2026-12-22).
 - [Running DotTalk++ from a card clone](card-clone.md) -- the mobile setup:
   a development clone on a removable drive, its role declaration, venv,
   hooks, build, local identity catalog, and the pre-pull identity backup.
@@ -68,3 +72,4 @@ Proof scripts and their console captures are in [proofs/](proofs/README.md).
 | Reading tables from Python (pydottalk) | M4 | read path only; owed: a write workflow, after the trust contract's shipping ruling |
 | Reading your courses from Moodle and Canvas | M4 | proven on Linux with fake data; CANVAS also on Windows (WinHTTP, DPAPI, 2026-12-19); in the manual build (manifest part user-lms-connectors, 2026-12-18); owed: a MOODLE Windows run |
 | BBS (boards and posts) | M4 | owner run landed 2026-12-07; REPLY not proven; remove OI-052/OI-055 notes when fixed; teach CLOSE after OI-056 |
+| TALK on an Android phone | M3 | runtime-proven on one phone 2026-12-22 (proof capture in proofs/); owed: a scripted proof run and a second device |

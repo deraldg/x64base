@@ -1,0 +1,96 @@
+user_talk_android_v1 -- TALK on an Android phone (Termux, aarch64)
+Captured 2026-12-21/22 by member.ai.claude.chan_01GniEDPPXGKyNqSrhbciBbq over SSH to the phone.
+Engine: development 547e18aa2 build of the termux-core preset (banner "dottalk++ beta 1.e").
+Each block: the script lines fed with `dottalkpp --script`, then the console after the banner
+(ANSI colour stripped). "secs" is wall-clock time measured around the run.
+Manual: docs/manuals/user/talk-on-android.md
+
+== 1. Route A, phone's own Ollama 0.40.25, sources on (default) ==
+script: TALK MODEL llama3.2:1b
+        TALK In one sentence, what is a DBF file?
+. TALK: model is now llama3.2:1b
+. TALK: answering without manual sources: no store at /data/data/com.termux/files/home/dottalkpp/data/tmp/rag/SYSRAGCHUNK.dbf (build: python tools/ollama/house_rag.py build, then DOTSCRIPT scripts/metadata/SYSRAGCHUNK_LOAD_v1.dts).
+TALK: the model server closed the connection without a reply (timeout?).
+TALK: AI is optional and nothing else is affected. To start the house server: pwsh -NoProfile -File tools/ollama/start_house_ollama.ps1 -Action Start -Target wsl
+secs=310
+
+== 2. Route A, sources off ==
+script: TALK MODEL llama3.2:1b
+        TALK SOURCES OFF
+        TALK Say hi.
+. TALK: model is now llama3.2:1b
+. TALK: sources off (TALK SOURCES ON to answer from the manual and the built-in help)
+. "Hi."
+secs=30
+
+script: TALK MODEL llama3.2:1b
+        TALK SOURCES OFF
+        TALK In one sentence, what is a DBF file?
+. TALK: model is now llama3.2:1b
+. TALK: sources off (TALK SOURCES ON to answer from the manual and the built-in help)
+. A DBF file is a simple database file that stores structured data in a text-based format, commonly used in various applications and systems for storing and retrieving data.
+secs=258
+
+== 3. Route B, PC's Ollama 0.40.21 through `ssh -R 11435:127.0.0.1:11434`, before the manual store was copied ==
+env:    DOTTALK_TALK_PORT=11435 DOTTALK_TALK_MODEL=qwen3:8b
+script: TALK STATUS
+        TALK How do I open a table named STUDENTS and show its structure?
+. Model       : qwen3:8b
+Endpoint    : 127.0.0.1:11435  (loopback only)
+Context     : 8192
+Turns kept  : 0
+Sources     : on, but no store at /data/data/com.termux/files/home/dottalkpp/data/tmp/rag/SYSRAGCHUNK.dbf (build: python tools/ollama/house_rag.py build, then DOTSCRIPT scripts/metadata/SYSRAGCHUNK_LOAD_v1.dts)
+Reference   : on, built-in help for commands named in a question (TALK LOOKUP <name> to see one)
+Server      : running, version 0.40.21
+Loaded      : none
+. TALK: answering without manual sources: no store at /data/data/com.termux/files/home/dottalkpp/data/tmp/rag/SYSRAGCHUNK.dbf (build: python tools/ollama/house_rag.py build, then DOTSCRIPT scripts/metadata/SYSRAGCHUNK_LOAD_v1.dts).
+Use `USE STUDENTS` to open the table, then `DISPLAY STRUCTURE` to show its structure.
+secs=16
+
+== 4. Route B, after copying the PC's data/tmp/rag store to the phone (142 MB) ==
+env:    DOTTALK_TALK_PORT=11435 DOTTALK_TALK_MODEL=qwen3:8b
+script: TALK SOURCES
+        TALK How do I open a table named STUDENTS and show its structure?
+. TALK: sources on, 2506 document chunks (nomic-embed-text, built 2026-12-12)
+. Use the `USE` command to open the table and `STRUCT` to show its structure:
+
+```text
+USE STUDENTS
+STRUCT
+```
+
+This is covered in the [EDUCATIONAL_USE > Summary](1) and [Getting started](2) sections.
+Sources:
+  [1] docs/manuals/developer/manualgen/published/developer_manual_publication_v1/command_reference_v1/commands/educational_use#summary
+  [2] docs/manuals/user/getting-started.md#2-read-the-sample-database
+  [3] docs/manuals/user/getting-started.md#search-by-any-condition
+  [4] docs/manuals/developer/manualgen/published/developer_manual_publication_v1/command_reference_v1/commands/create.md#example
+  [5] docs/manuals/developer/dev/dev-22-uidef-gui-language.md#16a-a-documents-source-executed
+secs=4
+
+== 5. Launcher (tools/termux/dottalkpp-launcher.sh installed as $PREFIX/bin/dottalkpp), tunnel kept by talk-tunnel.ps1 ==
+script: TALK MODEL
+        TALK How do I count the records in a table?
+. TALK: model is qwen3:8b
+. Use the `COUNT` command. The syntax is:
+
+```
+COUNT
+```
+
+This counts all records in the current work area. If you need to count based on a condition, use:
+
+```
+COUNT FOR <expr>
+```
+secs=18
+
+script: TALK STATUS   (tunnel up)
+. Model       : qwen3:8b
+Endpoint    : 127.0.0.1:11435  (loopback only)
+Sources     : on, 2506 document chunks (nomic-embed-text, built 2026-12-12)
+Server      : running, version 0.40.21
+
+script: TALK STATUS   (DOTTALK_TALK_TUNNEL_PORT=1, so no tunnel is found)
+. Model       : llama3.2:1b
+Endpoint    : 127.0.0.1:11434  (loopback only)
