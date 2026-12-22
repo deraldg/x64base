@@ -67,7 +67,7 @@
 //   On a true x64 table (owner ruling 2026-12-06) INDEX ON adds the tag to the
 //     table's structural CDX, creating it if missing, runs BUILDLMDB and sets
 //     the order to that tag; TAG must equal the field name and 1INX/2INX are
-//     refused.
+//     refused. On the RAM disk it runs REINDEX CDX instead of BUILDLMDB.
 //   INDEX writes an index file through the INDEXES path resolver and does not mutate table records.
 //   A bare TAG name lands in the INDEXES path slot, NOT beside the table: a SETPATH
 //     DBF alone leaves INDEXES where it was, so set SETPATH INDEXES too when the
@@ -124,6 +124,7 @@ void cmd_CDX(xbase::DbArea& area, std::istringstream& args);
 void cmd_SETORDER(xbase::DbArea& area, std::istringstream& args);
 #if DOTTALK_WITH_INDEX
 void cmd_BUILDLMDB(xbase::DbArea& area, std::istringstream& args);
+void cmd_REINDEX(xbase::DbArea& area, std::istringstream& args);
 #endif
 
 namespace {
@@ -360,6 +361,10 @@ static void print_index_usage() {
 //   (only when the tag is missing) -> BUILDLMDB YES -> SET ORDER TO TAG <field>.
 // cmd_reindex.cpp calls cmd_BUILDLMDB the same way.
 //
+// IN RAM (DQ-0253). LMDB must map a real file, so BUILDLMDB cannot build a
+// container on the RAM disk. REINDEX CDX already builds one there with the
+// native CDX-V64 backend, so a RAM container takes that step instead.
+//
 // LIMITS, refused rather than guessed: a CDX tag here IS a field name
 // (cmd_cdx.cpp ADDTAG), so TAG <t> must name the indexed field; 1INX/2INX are
 // INX formats and mean nothing to a CDX.
@@ -443,7 +448,10 @@ static bool index_on_x64_cdx(DbArea& A,
         cmd_CDX(A, s);
         if (!cdx_has_tag(cdx, fieldU)) return false;   // ADDTAG printed why
     }
-    {
+    if (xbase::ramfs::is_virtual(cdx.string())) {
+        std::istringstream s("CDX");
+        cmd_REINDEX(A, s);
+    } else {
         std::istringstream s("YES");
         cmd_BUILDLMDB(A, s);
     }

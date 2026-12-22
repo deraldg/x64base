@@ -20,6 +20,9 @@
 *   CV_T5  a REBUILD agrees with the maintained order
 *   CV_T6  an edit made after that survives CLOSE and a reopen IN RAM
 *          (the close saved into ramfs, the reopen read it back)
+*   CV_T7-T11 (2026-12-22, DQ-0253)  INDEX ON <f> TAG <f> on an x64 table in
+*          RAM. It ran BUILDLMDB, which cannot build on the vdisk, so the CDX
+*          stayed empty. It now builds through REINDEX CDX.
 *
 * Every marker is a FIELD comparison (RECNO()/FOUND() render empty in a ?
 * marker). RAM only: the table and container never touch disk, and VDISK
@@ -72,6 +75,33 @@ SET ORDER TAG LNAME
 GO TOP
 SKIP
 ? "CV_T6_reopen_in_ram_second_is_AAAAB:" + (ALLTRIM(LNAME) = "AAAAB")
+CLOSE
+CREATE X64 CDXVDR (SID N(8), LNAME C(20))
+APPEND
+REPLACE SID WITH 1
+REPLACE LNAME WITH "ZEBRA"
+APPEND
+REPLACE SID WITH 2
+REPLACE LNAME WITH "MILLER"
+APPEND
+REPLACE SID WITH 3
+REPLACE LNAME WITH "ANDERSON"
+INDEX ON LNAME TAG LNAME
+GO TOP
+? "CV_T7_index_on_in_ram_top_is_ANDERSON:" + (ALLTRIM(LNAME) = "ANDERSON")
+SKIP
+? "CV_T8_index_on_in_ram_second_is_MILLER:" + (ALLTRIM(LNAME) = "MILLER")
+INDEX ON SID TAG SID DESC
+GO TOP
+? "CV_T9_second_tag_desc_top_is_SID_3:" + (SID = 3)
+SET ORDER TO TAG LNAME
+GO TOP
+? "CV_T10_first_tag_still_top_is_ANDERSON:" + (ALLTRIM(LNAME) = "ANDERSON")
+GO 1
+REPLACE LNAME WITH "AAAAA"
+INDEX ON LNAME TAG LNAME
+GO TOP
+? "CV_T11_index_on_again_after_edit_top_is_AAAAA:" + (ALLTRIM(LNAME) = "AAAAA")
 FORMULA "CNX-VDISK-REGRESSION-END"
 CLOSE
 VDISK STATUS

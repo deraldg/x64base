@@ -1979,7 +1979,7 @@ constexpr std::array<RegressionSpec, 229> kRegressionSpecs{{
     {
         "CNX_VDISK",
         "cnx_vdisk_regression.dts",
-        "CNX ON THE VDISK (2026-12-08, DEV-43 finding F7). CNX was brought to x64 so RAM tables could have an index that stays in order as they are edited (XIDX-TXN-02 M1), but every proof of that ran on disk. On the vdisk CNX CREATE made the container in RAM and then CNX ADDTAG, REBUILD and SET CNX all reported file not found, because each tested existence with a plain fs::exists that cannot see the RAM registry; they now ask xbase::ramfs for a virtual path. CnxVdiskV1 grades six exact true markers on an X64 table in RAM: REBUILD builds the tag (CV_T1), a REPLACE re-places the row with no rebuild (CV_T2/T3), the permutation is intact (CV_T4), a REBUILD agrees with the maintained order (CV_T5), and an edit made after that survives CLOSE and a reopen in RAM, so the close saved into ramfs and the reopen read it back (CV_T6). Before the fix CV_T1, T3, T4 and T6 read false (T2 and T5 hold by coincidence of physical order). NOT CLAIMED: a vdisk .cdx still routes to native CDX-V64, there is no automatic CDX-to-CNX fallback, and the index manager's own attach path is untouched. RAM only; VDISK UNMOUNT at both ends; mints no catalog row. Explicit-run until soaked.",
+        "CNX ON THE VDISK (2026-12-08, DEV-43 finding F7). CNX was brought to x64 so RAM tables could have an index that stays in order as they are edited (XIDX-TXN-02 M1), but every proof of that ran on disk. On the vdisk CNX CREATE made the container in RAM and then CNX ADDTAG, REBUILD and SET CNX all reported file not found, because each tested existence with a plain fs::exists that cannot see the RAM registry; they now ask xbase::ramfs for a virtual path. CnxVdiskV1 grades eleven exact true markers on X64 tables in RAM: REBUILD builds the tag (CV_T1), a REPLACE re-places the row with no rebuild (CV_T2/T3), the permutation is intact (CV_T4), a REBUILD agrees with the maintained order (CV_T5), and an edit made after that survives CLOSE and a reopen in RAM, so the close saved into ramfs and the reopen read it back (CV_T6). Before the fix CV_T1, T3, T4 and T6 read false (T2 and T5 hold by coincidence of physical order). CV_T7-T11 (2026-12-22, DQ-0253) grade INDEX ON <f> TAG <f> for an X64 table in RAM, which ran BUILDLMDB there and failed: it now builds through REINDEX CDX, orders the rows (T7/T8), adds a second tag DESC (T9), leaves the first tag usable (T10) and rebuilds after an edit (T11). NOT CLAIMED: a vdisk .cdx still routes to native CDX-V64, there is no automatic CDX-to-CNX fallback, and the index manager's own attach path is untouched. RAM only; VDISK UNMOUNT at both ends; mints no catalog row. Explicit-run until soaked.",
         false,
         false,
         RegressionValidator::CnxVdiskV1,
@@ -10440,13 +10440,18 @@ bool validate_tuptalk(const std::string& transcript)
 // DEV-43 F7: a CNX index built, maintained and saved entirely on the vdisk.
 bool validate_cnx_vdisk(const std::string& transcript)
 {
-    static constexpr std::array<const char*, 6> kExpected = {{
+    static constexpr std::array<const char*, 11> kExpected = {{
         "CV_T1_rebuild_on_vdisk_top_is_ANDERSON",
         "CV_T2_realtime_top_is_AAAAA",
         "CV_T3_second_is_ANDERSON",
         "CV_T4_bottom_is_ZEBRA",
         "CV_T5_rebuild_agrees_top_is_AAAAA",
-        "CV_T6_reopen_in_ram_second_is_AAAAB"
+        "CV_T6_reopen_in_ram_second_is_AAAAB",
+        "CV_T7_index_on_in_ram_top_is_ANDERSON",
+        "CV_T8_index_on_in_ram_second_is_MILLER",
+        "CV_T9_second_tag_desc_top_is_SID_3",
+        "CV_T10_first_tag_still_top_is_ANDERSON",
+        "CV_T11_index_on_again_after_edit_top_is_AAAAA"
     }};
     return validate_true_marker_contract(transcript, "CNX_VDISK", "CV_", kExpected);
 }

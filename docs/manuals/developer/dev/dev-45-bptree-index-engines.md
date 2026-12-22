@@ -201,6 +201,14 @@ stopped compiling.
 A CDX in a MiniDB takes another route: the save builds the in-RAM keys for the
 carried copy (DQ-0155), and a carried tag with no keys opens stale (DQ-0154).
 
+### 5.4 INDEX ON in RAM
+
+DQ-0253 [R, Linux cloud, 2026-12-22; spec CNX_VDISK CV_T7 to CV_T11]. INDEX ON for
+an x64 table always ran BUILDLMDB. LMDB must map a real file, so on the RAM disk
+the build failed and the CDX stayed empty. INDEX ON now runs REINDEX CDX for a
+container on the RAM disk, which builds it with `CdxNativeBackend`. A container
+on disk still goes through BUILDLMDB.
+
 ## 6. INDEXBENCH and the IDXBENCH log
 
 PR 169, `66a460fea` [R, Grimwood, MSVC Release, after PR 170, run by the owner;
@@ -405,10 +413,6 @@ Nothing here is built. The scoping doc's sections 17 and 18 hold the state.
   SEEK were built first because the AUTO design (ruling A-j) needed them.
 - **Maintaining a RAM CDX on edits** [P] (D2, option B). It would clear the
   seven marked cells in section 9.
-- **INDEX ON for an x64 table in RAM** [R, Linux cloud, 2026-12-22]. It calls the
-  LMDB builder, which fails there. `REINDEX CDX` builds the RAM container, so the
-  working route is INDEX ON (or CDX CREATE and CDX ADDTAG), REINDEX CDX, then SET
-  ORDER.
 - **Retiring the specs INDEX_CONTRACT folds in**, after two Grimwood greens (D4).
   The first was 2026-12-17.
 - **A position map for SORTED**, so SKIP is not O(position) there [P].

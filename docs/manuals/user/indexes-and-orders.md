@@ -30,7 +30,7 @@ hold several named tags in one file, and a tag is named after its field.
 | In RAM or in a MiniDB, read only | CDX or CNX | a MiniDB carries both, ready to use |
 
 **An edit does not update a CDX order in RAM.** `LIST` then leaves out the new
-rows and gives no warning. `SEEK` still finds them, because it reads the table
+rows without saying so. `SEEK` still finds them, because it reads the table
 instead. Run `REINDEX CDX` and set the order again to bring `LIST` up to date.
 In the proof run, a table with MARTIN and CLARK gained a BROWN row:
 
@@ -344,9 +344,9 @@ order.
 - `SET ORDER TO 1` (a tag by number) is not implemented. Name the tag.
 - The sample tables (DO X64) come with their CDX and LMDB already built. Use
   `SET ORDER TO TAG <name>`. You do not need to build anything.
-- In RAM, `INDEX ON <field> TAG <field>` creates the CDX but can't build it: it
-  prints `BUILDLMDB: failed to build LMDB environment`. Run `REINDEX CDX`, then
-  `SET ORDER TO TAG <field>`.
+- `INDEX ON <field> TAG <field>` also works on an x64 table in RAM since December
+  22, 2026 (DQ-0253). An older program prints `BUILDLMDB: failed to build LMDB
+  environment` there. Run `REINDEX CDX`, then `SET ORDER TO TAG <field>`.
 - Other INDEX ON options (for example DESC) are listed in `HELP INDEX ON`;
   this page proves only the ascending tag.
 
