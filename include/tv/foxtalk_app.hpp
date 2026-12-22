@@ -9,6 +9,7 @@
 
 #pragma once
 
+#include <map>
 #include <mutex>
 #include <string>
 #include <vector>
@@ -103,6 +104,21 @@ private:
     RedirectController redirect_;
     ShellBridge shell_;
     LayoutState layout_;
+
+    // Layouts kept per desktop height while the width stays the same, so
+    // opening and closing a phone's keyboard keeps the panes the user arranged.
+    struct KeptLayout {
+        WindowGeometry output;
+        WindowGeometry command;
+        WindowGeometry workspace;
+    };
+    std::map<int, KeptLayout> keptByHeight_;
+    // The layout at the last idle before a resize. Turbo Vision has already
+    // stretched the windows by their grow modes when idle() sees the new size,
+    // so the arrangement to keep has to be taken before that.
+    KeptLayout lastSeen_;
+    KeptLayout captureLayout() const;
+    void applyKeptLayout(const KeptLayout& k);
 
     std::mutex qMutex_;
     std::vector<std::string> pending_;

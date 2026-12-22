@@ -149,7 +149,11 @@ static FoxtalkZones canonicalZones()
     const int dh = desktopHeight();
 
     const int commandH = std::min(4, std::max(3, dh - 2));
-    const int commandY = std::max(0, dh - commandH);
+    // initDeskTop() gives the desktop the whole screen, so the menu bar covers
+    // its row 0 and the status line its last row. End the Command window above
+    // the status line; otherwise its bottom frame, and the resize corner, sit
+    // under it (seen on a phone in portrait).
+    const int commandY = std::max(0, dh - 1 - commandH);
     const int paneX = 1;
     const int paneW = std::max(20, dw - 2);
 
@@ -924,9 +928,62 @@ void TFoxtalkApp::saveStateFromWindows()
 // size, the same way a fresh start would, and keep the command line focused.
 void TFoxtalkApp::relayoutIfDesktopResized()
 {
-    if (!deskTop || savedGeometryMatchesDesktop())
+    if (!deskTop)
         return;
+    if (savedGeometryMatchesDesktop()) {
+        lastSeen_ = captureLayout();
+        return;
+    }
 
+    const int oldW = gLoadedDesktopSize.w;
+    const int oldH = gLoadedDesktopSize.h;
+    const int dw = desktopWidth();
+    const int dh = desktopHeight();
+
+    // Only the height changed: a phone's on-screen keyboard opened or closed.
+    // Keep the user's own arrangement. Remember it at the old height, then use
+    // the arrangement last seen at the new height, or fit the current one to it
+    // with the Command window kept on screen.
+    if (oldW > 0 && oldH > 0 && std::abs(oldW - dw) <= 2) {
+        keptByHeight_[oldH] = lastSeen_;
+        const auto it = keptByHeight_.find(dh);
+        const bool fromKept = it != keptByHeight_.end();
+        KeptLayout k = fromKept ? it->second : lastSeen_;
+
+        // The status line covers the desktop's last row (see canonicalZones).
+        const int bottom = std::max(1, dh - 1);
+        WindowGeometry& c = k.command;
+        // A Command window docked at the bottom stays docked; a kept layout was
+        // already arranged for this height, so it is only clamped.
+        const bool cmdAtBottom = !fromKept && c.y + c.h >= oldH - 1;
+        c.h = std::max(4, std::min(c.h, bottom - 1));
+        if (cmdAtBottom || c.y + c.h > bottom)
+            c.y = std::max(1, bottom - c.h);
+
+        WindowGeometry& o = k.output;
+        if (o.y < c.y && o.y + o.h > c.y)
+            o.h = std::max(3, c.y - o.y);
+        for (WindowGeometry* g : {&k.output, &k.workspace}) {
+            g->h = std::max(3, std::min(g->h, bottom - 1));
+            if (g->y + g->h > bottom)
+                g->y = std::max(1, bottom - g->h);
+        }
+
+        applyKeptLayout(k);
+        lastSeen_ = captureLayout();
+        stampCurrentDesktopSize();
+        saveStateFromWindows();
+        if (cmdWin_) {
+            cmdWin_->show();
+            cmdWin_->select();
+            cmdWin_->focusInput();
+        }
+        redraw();
+        return;
+    }
+
+    // The width changed (a rotation): lay out again for the new shape.
+    keptByHeight_.clear();
     applyStateToWindows();  // reflows output and command to the new size
 
     if (wsWin_) {
@@ -943,6 +1000,37 @@ void TFoxtalkApp::relayoutIfDesktopResized()
     // Repaint everything: a menu left open across a rotation otherwise keeps
     // the old frames on screen until something else redraws them.
     redraw();
+}
+
+static WindowGeometry geometryOf(const TView* v)
+{
+    return v ? makeWindowGeometry(v->origin.x, v->origin.y, v->size.x, v->size.y)
+             : WindowGeometry{};
+}
+
+TFoxtalkApp::KeptLayout TFoxtalkApp::captureLayout() const
+{
+    KeptLayout k;
+    k.output = geometryOf(outWin_);
+    k.command = geometryOf(cmdWin_);
+    k.workspace = geometryOf(wsWin_);
+    return k;
+}
+
+void TFoxtalkApp::applyKeptLayout(const KeptLayout& k)
+{
+    if (outWin_ && k.output.w > 0) {
+        TRect r = rectFromGeometry(k.output);
+        outWin_->locate(r);
+    }
+    if (wsWin_ && k.workspace.w > 0) {
+        TRect r = rectFromGeometry(k.workspace);
+        wsWin_->locate(r);
+    }
+    if (cmdWin_ && k.command.w > 0) {
+        TRect r = rectFromGeometry(k.command);
+        cmdWin_->locate(r);
+    }
 }
 
 void TFoxtalkApp::applyStateToWindows()
