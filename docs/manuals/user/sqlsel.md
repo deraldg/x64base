@@ -562,6 +562,26 @@ WITH name may read an earlier one. Both may be join inputs (INNER, LEFT, CROSS);
 hash joins and WHERE pushdown apply, index seeks do not. `WITH RECURSIVE` and
 `LATERAL` are refused.
 
+### Dates with a time, to the millisecond (added 2026-12-22 PT)
+
+A datetime (`T`) field holds UTC, to the millisecond. It shows as
+`20240115120000`, or `20240115120000.250` when the milliseconds are not zero.
+In SQLsel you can also write it the usual SQL way:
+
+```text
+SQLSEL COUNT(*) FROM EVENTS WHERE STAMP >= '2024-01-15 12:00:00.250'
+SQLSEL INSERT INTO EVENTS (ID,STAMP) VALUES (7,CURRENT_TIMESTAMP(3))
+```
+
+- `CURRENT_TIMESTAMP` and `UNOW()` give the UTC time in whole seconds.
+  `CURRENT_TIMESTAMP(3)` and `UNOW(3)` add the milliseconds.
+- A value with finer digits is rounded to the nearest millisecond when it is
+  stored. An import counts those: `IMPORT: 3 value(s) rounded to the nearest
+  millisecond in STAMP`.
+- A comparison does not round, so `= '2024-01-15 12:00:00.2505'` matches nothing.
+- An offset is converted to UTC, with or without a blank before it:
+  `'2024-01-15 12:00:00 +02:00'` is stored as 10:00.
+
 ## 8. INSERT, UPDATE, and DELETE
 
 In native mode, use the SQLSEL prefix:
