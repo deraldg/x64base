@@ -725,6 +725,49 @@ transactions are untouched; this is a read-side feature only. Measured on the
 at 12 workers. Full treatment -- worker-count curve, decline rules, and why
 it was slow -- in the [Performance chapter](performance.md).
 
+## 11b. Answers from the column copy (added 2026-12-22 PT)
+
+`BUILDCOL` writes a column copy of the open table (`<table>.xcol`): every
+field stored column by column in blocks of 8,192 rows, numbers as doubles,
+with each block's smallest and largest value. Under `SET COLUMNAR AUTO` (the
+default) SQLSEL answers some one-table statements from the copy instead of
+reading every row, with the same answer:
+
+- `COUNT(*)`, and `COUNT` / `SUM` / `AVG` / `MIN` / `MAX` of bare N and F
+  fields (D: `COUNT`, `MIN`, `MAX`);
+- `SUM` and `AVG` of `+ - * /` over N and F fields and numbers, such as
+  `SUM(PRICE * (1 - DISC))`, each row's value rounded exactly as the row path
+  rounds it;
+- `GROUP BY` of bare N, F, D and C fields, with `HAVING`, `ORDER BY`, `LIMIT`
+  and `DISTINCT` working on the group rows as before.
+
+```text
+USE LINEITEM
+BUILDCOL
+BUILDCOL TRACE ON
+SQLSEL L_RETURNFLAG, COUNT(*), SUM(L_EXTENDEDPRICE * (1 - L_DISCOUNT))
+       FROM LINEITEM WHERE L_SHIPDATE <= DATE '1998-09-02'
+       GROUP BY L_RETURNFLAG ORDER BY L_RETURNFLAG
+```
+
+`BUILDCOL TRACE ON` prints one line per statement, `XCOL: SQLSEL aggregate
+read from the column copy (S of B blocks skipped, U decided row by row, N
+group(s))`, or `not read from the column copy (<reason>)`. Whenever the copy
+cannot be sure of the row path's answer, the whole statement reads the rows.
+That happens for a function call inside an aggregate, a NULL operand, a blank
+or text-that-looks-like-a-number GROUP BY key (on the rows `'0012'` and `'12'`
+are one group), an expression key, more than 10,000 groups, a join, staged
+rows in a transaction, or a stale copy. Write date constants as
+`DATE '1998-09-02'`. A `CTOD(...)` call in WHERE is not folded into a
+constant, so the copy cannot use it, and the rows answer instead.
+
+Measured on Linux over TPC-H-derived lineitem at SF1 (6.0 million rows): Q01
+took 3.2 s from the copy and 32.1 s from the rows, with peak memory of 19 MB
+and 5.1 GB. Q06 took 0.75 s and 13.8 s. `SET COLUMNAR OFF` always reads rows.
+`DROPCOL` removes the copy. After writes, `MERGECOL` refreshes it. How it
+works, with a worked block:
+`docs/maintenance/lanes/columnar_storage/COLUMN_COPY_BATCHES_EXPLAINED_V1.md`.
+
 ## 12. Current development capability boundary
 
 | Capability | State |
