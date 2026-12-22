@@ -242,7 +242,7 @@ pages:
   products/memotalk:
     source_of_record: "src/memo; include/dottalk/minidb.hpp; src/memo/memo_zoo.cpp"   # lane/source owning the subject
   products/parallel-gui-tui:
-    source_of_record: "docs/gui/GUI_TUI_STATUS_AND_BRANCH_STRATEGY_V1.md; docs/gui/WORKBENCH_STORY_V1.md"   # lane/source owning the subject
+    source_of_record: "docs/gui/GUI_TUI_STATUS_AND_BRANCH_STRATEGY_V1.md; docs/gui/WORKBENCH_STORY_V1.md; gui/uidef/WORKBENCH.md; src/cli/cmd_workbench.cpp; src/cli/app_gui.cpp"   # lane/source owning the subject
   products/reltalk:
     source_of_record: "src/cli/join_engine.cpp"   # paths the page cites (1)
   products/tabletalk:
