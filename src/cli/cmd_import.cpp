@@ -86,6 +86,7 @@
 #include "cli/rule_catalog.hpp"
 #include "cli/append_fence.hpp"
 #include "cli/bulk_rows.hpp"
+#include "cli/import_rounding.hpp"
 #include "cli/import_index.hpp"
 #include "cli/table_state.hpp"
 #include "workarea_util.hpp"
@@ -211,6 +212,8 @@ void cmd_IMPORT(DbArea& a, std::istringstream& iss) {
     // ONE GATE FOR BOTH PASSES. Each mapped, non-empty cell goes through the
     // same type gate REPLACE uses and is replaced by its normalized form; an
     // empty cell stores a blank. Returns false with the refusal line printed.
+    dottalk::importing::RoundedDatetimes rounded_times;   // counted in pass one
+    bool counting = true;
     auto gate_row = [&](std::vector<std::string>& cols, std::size_t data_row,
                         const char* tail) -> bool {
         for (std::size_t c = 0; c < cols.size() && c < col2fld.size(); ++c) {
@@ -222,6 +225,8 @@ void cmd_IMPORT(DbArea& a, std::istringstream& iss) {
             std::string gate_err;
             dottalk::fieldstore::StoreRefusal refusal;
             if (dottalk::fieldstore::validate_and_normalize(a, fi, value, gate_err, &refusal)) {
+                if (counting && (fd.type == 'T' || fd.type == 't'))
+                    rounded_times.look(static_cast<std::size_t>(fi - 1), cols[c]);
                 cols[c] = std::move(value);
                 continue;
             }
@@ -257,6 +262,7 @@ void cmd_IMPORT(DbArea& a, std::istringstream& iss) {
         ++data_rows;
         if (!gate_row(cols, data_rows, "Nothing was imported.")) return;
     }
+    counting = false;
     in.clear();
     in.seekg(0, std::ios::beg);
     if (!in || !csv::read_record(in, record)) {
@@ -343,6 +349,8 @@ void cmd_IMPORT(DbArea& a, std::istringstream& iss) {
             " imported row(s) are not in the attached index; the order is marked stale. "
             "Rebuild it (BUILDLMDB YES for a CDX, REINDEX otherwise) before relying on it.");
     }
+    rounded_times.report([&](std::size_t k) { return textio::trim(a.fields()[k].name); },
+                         [](const std::string& l) { cli::cmdout::print_line(l); });
     cli::cmdout::print_message(
         dottalk::helpdata::MessageId::ImportedCountText,
         {{"count", std::to_string(imported)}, {"file", csvfile}});

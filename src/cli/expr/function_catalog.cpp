@@ -699,12 +699,14 @@ FunctionDoc{
     "UNOW",
     {},
     FunctionCategory::Date,
-    0, 0,
+    0, 1,
     "Return the current UTC date and time. Zero-argument alias for NOW(\"UTC\").",
-    { "UNOW()" },
-    { "UNOW()", "UNOW() = NOW(\"UTC\")" },
+    { "UNOW()", "UNOW(<digits>)" },
+    { "UNOW()", "UNOW() = NOW(\"UTC\")", "UNOW(3)" },
     {
         "Zero-argument by design so it works in command position as UNOW.",
+        "UNOW(3) adds the milliseconds, as in 20240115120000.250; a zero fraction is left off. UNOW() stays at whole seconds.",
+        "SQLSEL: CURRENT_TIMESTAMP(3) is UNOW(3).",
         "Preferred for any timestamp written into evidence another process compares."
     },
     {
@@ -716,9 +718,9 @@ FunctionDoc{
     "UDATETIME",
     {},
     FunctionCategory::Date,
-    0, 0,
+    0, 1,
     "Return the current UTC date and time. Alias of UNOW().",
-    { "UDATETIME()" },
+    { "UDATETIME()", "UDATETIME(<digits>)" },
     { "UDATETIME()", "UDATETIME() = UNOW()" },
     {
         "Shares the UNOW implementation; provided for symmetry with DATETIME()."

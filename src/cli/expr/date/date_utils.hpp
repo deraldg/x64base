@@ -26,6 +26,7 @@ struct ClockSnapshot {
     Date8 date8;           // "YYYYMMDD"
     std::string time6;     // "HHMMSS"
     std::string datetime14; // "YYYYMMDDHHMMSS"
+    int millis = 0;         // of the same instant, 0..999 (DQ-0250 step 4)
 };
 
 // Get current local date/time as strings.

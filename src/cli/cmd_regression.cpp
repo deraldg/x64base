@@ -223,6 +223,7 @@ enum class RegressionValidator {
     SqlselLongDigitsV1,
     DatetimeIndexV1,
     DatetimeMsV1,
+    DatetimeExchangeV1,
     SqlselRangeSeekV1,
     SqlselTextSeekV1,
     SqlselSemiAntiV1,
@@ -485,7 +486,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 228> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 229> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -2084,6 +2085,15 @@ constexpr std::array<RegressionSpec, 228> kRegressionSpecs{{
         true    // markers, SQLSEL rows and INDEXSEEK lines are routed or std::cout
     },
     {
+        "DATETIME_EXCHANGE",
+        "datetime_exchange_regression.dts",
+        "MILLISECONDS SURVIVE AN IMPORT AND AN EXPORT, AND THE CLOCK CAN GIVE THEM (DQ-0250 step 4, 2026-12-22 PT, owner card 'Approve all, start step 1', rulings MS-c and MS-f). DatetimeExchangeV1 FAILS unless 13 true markers hold (IMPORTSQL and IMPORT round finer digits to the nearest millisecond, an offset written after a blank is converted, SQLite and CSV files bring back the same values, UNOW() stays at whole seconds, UNOW(3) and CURRENT_TIMESTAMP(3) add milliseconds, a bad precision writes nothing), the import says three rounded values in STAMP, one in SEEN and one from the CSV while the way back says none, and three SQL answers are 12, 1 and 6. Reads datetime_ms_import.psv and .csv. Fixtures DMXA and DMXB (x64), SANDBOX only, erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::DatetimeExchangeV1,
+        true    // markers, import reports and SQLSEL rows are routed or std::cout
+    },
+    {
         "INXNUMKEY",
         "inx_numeric_key_regression.dts",
         "A 2INX OVER A NUMERIC FIELD ORDERS AND SEEKS AS NUMBERS (DQ-0083, 2026-12-18 PT, owner 'fix'). Until then INDEX ON wrote a numeric 2INX key as get()'s trimmed text, so entries were not fixed-size, and REINDEX padded the text on the right, so the order was text order. Both builders now use the one key builder (cli/inx_key.hpp), which reuses the order-preserving numeric key of xindex/lmdb_key.hpp, and write version 3; readers refuse a version-2 numeric 2INX. InxNumericKeyV1 FAILS unless three true markers hold (the INDEX ON order is numeric with negatives and decimals, REINDEX gives the same order, a C tag on the same table still orders as text) and the eight INDEXSEEK lines read 3, 5, 0, 4 twice (2.5, -10.25, absent 7, 100; before and after REINDEX). Fixture INK (6 rows), SANDBOX only, erased at both ends; mints no catalog row. Explicit-run until soaked.",
@@ -2692,7 +2702,7 @@ const RegressionGroup kRegressionGroups[] = {
      "WORKSPACE_SCOPE USE_ARGS NAME_AMBIG WSMULTI WSLADDER RELSCOPE2 NAV_NATURAL OPENJOIN WSENV",
      "Workspace scripts prepare their own fixtures; catalog minters are isolated."},
     {"INDEX_WRITEBACK", "record update -> index maintenance -> seek -> buffered visibility",
-     "INDEX_X32 INDEX_X64 DATETIME_INDEX DATETIME_MS X64_METRICS SQLSEL_BUFFER_VIS NULLASSERT VARCHARRESET",
+     "INDEX_X32 INDEX_X64 DATETIME_INDEX DATETIME_MS DATETIME_EXCHANGE X64_METRICS SQLSEL_BUFFER_VIS NULLASSERT VARCHARRESET",
      "x32/x64 index fixtures and SQL buffer fixtures; no child processes."},
     {"SQL_QUERY", "mode routing -> select -> joins -> equivalent execution paths",
      "SQLMODE_SMOKE SQLSEL_SELECT_V1 SQLSEL_INNER_JOIN SQLSEL_JOIN_EDGES SQLSEL_LEFT_JOIN SQLSEL_JOIN_FAMILY SQLSEL_PARALLEL SQLSEL_CASCADE SQLSEL_NULL_CASE SQLSEL_STORED_NULL SQLSEL_ORDERBY SQLSEL_LONG_DIGITS SQLSEL_WHERE_SEEK SQLSEL_RANGE_SEEK SQLSEL_TEXT_SEEK SQLSEL_SEMI_ANTI SQLSEL_JOIN_KEYREAD SQLSEL_JOIN_ORDER SQLSEL_PREDICATES SQLSEL_JOIN_SUBQUERY SQLSEL_DERIVED SQLSEL_COMMA_JOIN SQLSEL_COMMA_EDGES SQLSEL_SUBQUERY_FILTER SQLSEL_SUBQUERY_BOOL SQLSEL_DS_ROUND2 SQLSEL_WINDOW SQLSEL_SET_HASH SQLSEL_QUALIFIER EXPR_UNKNOWN_NAME SQLSEL_DML_NULL SQLSEL_DATE_ARITH",
@@ -10897,6 +10907,62 @@ bool validate_datetime_ms(const std::string& transcript)
     return ok;
 }
 
+// DQ-0250 step 4 (2026-12-22 PT): milliseconds in imports, exports and the clock.
+bool validate_datetime_exchange(const std::string& transcript)
+{
+    static constexpr std::array<const char*, 13> kMarkers = {{
+        "DMX_T1_importsql_rounds",
+        "DMX_T2_offset_after_a_blank",
+        "DMX_T3_rounds_into_the_next_day",
+        "DMX_T4_exact_values",
+        "DMX_T5_import_rounds",
+        "DMX_T6_import_exact",
+        "DMX_T7_all_rows_came_back",
+        "DMX_T8_plain_forms_are_whole_seconds",
+        "DMX_T9_between_two_plain_reads",
+        "DMX_T10_has_milliseconds",
+        "DMX_T11_bad_digits_give_blank",
+        "DMX_T12_stored_in_order",
+        "DMX_T13_bad_precision_wrote_nothing"
+    }};
+    bool ok = validate_true_marker_contract(transcript, "DATETIME_EXCHANGE", "DMX_", kMarkers);
+    const auto fail = [&ok](const std::string& why) {
+        std::cout << "DATETIME_EXCHANGE: FAIL -- " << why << ".\n";
+        ok = false;
+    };
+
+    // The "rounded" lines of each load, as "<count> <field> ".
+    const auto rounded = [&](const std::string& block) {
+        std::vector<std::string> lines;
+        std::string error, seen;
+        if (!transcript_block(transcript, block + "-BEGIN", block + "-END", lines, error)) fail(error);
+        const std::string head = "IMPORT: ", mid = " value(s) rounded to the nearest millisecond in ";
+        for (const std::string& l : lines) {
+            const auto a = l.find(head), b = l.find(mid);
+            if (a == std::string::npos || b == std::string::npos) continue;
+            seen += l.substr(a + head.size(), b - a - head.size()) + " " + textio::trim(l.substr(b + mid.size())) + " ";
+        }
+        return seen;
+    };
+    const std::string in = rounded("DMX-IMPORT"), back = rounded("DMX-BACK");
+    if (in != "3 STAMP 1 SEEN 1 STAMP ") fail("the imports reported '" + in + "', expected '3 STAMP 1 SEEN 1 STAMP '");
+    if (!back.empty()) fail("the way back reported '" + back + "', expected nothing rounded");
+
+    std::string answers;
+    for (const char* block : {"DMX-SQL", "DMX-CLOCK"}) {
+        std::vector<std::string> lines;
+        std::string error;
+        if (!transcript_block(transcript, std::string(block) + "-BEGIN", std::string(block) + "-END", lines, error)) fail(error);
+        for (const std::string& raw : lines) {
+            const std::string l = textio::trim(raw);
+            if (!l.empty() && l.find_first_not_of("0123456789") == std::string::npos) answers += l + " ";
+        }
+    }
+    if (answers != "12 1 6 ") fail("the SQL answers are '" + answers + "', expected '12 1 6 '");
+    if (ok) std::cout << "DATETIME_EXCHANGE: PASS -- 13/13 checks, the rounding reports, 3/3 SQL answers.\n";
+    return ok;
+}
+
 bool validate_rel_seek_inx(const std::string& transcript)
 {
     bool ok = true;
@@ -15143,6 +15209,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_datetime_index(transcript);
         case RegressionValidator::DatetimeMsV1:
             return validate_datetime_ms(transcript);
+        case RegressionValidator::DatetimeExchangeV1:
+            return validate_datetime_exchange(transcript);
         case RegressionValidator::SqlselWhereSeekV1:
             return validate_sqlsel_where_seek(transcript);
         case RegressionValidator::SqlselRangeSeekV1:

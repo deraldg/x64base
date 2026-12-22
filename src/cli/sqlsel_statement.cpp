@@ -14753,6 +14753,17 @@ static std::string rewrite_iso_datetime_words(const std::string& text) {
         while (k < text.size() && std::isspace(static_cast<unsigned char>(text[k]))) ++k;
         const bool called = k < text.size() && text[k] == '(';
         const bool qualified = j < text.size() && text[j] == '.';
+        // CURRENT_TIMESTAMP(p) is UNOW(p), p one digit (DQ-0250 step 4, ruling
+        // MS-f). Any other argument stays as written and is refused as no function.
+        if (called && !qualified && w == "CURRENT_TIMESTAMP") {
+            const std::size_t d = text.find_first_not_of(" \t", k + 1);
+            const std::size_t e = d == std::string::npos ? d : text.find_first_not_of(" \t", d + 1);
+            if (e != std::string::npos && text[d] >= '0' && text[d] <= '9' && text[e] == ')') {
+                out += "UNOW";
+                i = j;
+                continue;
+            }
+        }
         const char* repl = nullptr;
         if (!called && !qualified)
             for (const auto& [name, fn] : words) if (w == name) { repl = fn; break; }

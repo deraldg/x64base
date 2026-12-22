@@ -83,6 +83,7 @@ static void portable()
     check(land_type(8, 15, 0, "FLOAT").text() == "B", "map: DOUBLE -> B");
     check(land_type(91, 10, 0, "DATE").text() == "D", "map: DATE -> D");
     check(land_type(93, 23, 3, "DATETIME2").text() == "T", "map: TIMESTAMP -> T");
+    check(land_type(93, 23, 3, "DATETIME2").note.rfind("milliseconds", 0) == 0, "map: TIMESTAMP keeps milliseconds");
     check(land_type(-155, 34, 7, "DATETIMEOFFSET").text() == "T", "map: DATETIMEOFFSET -> T (UTC)");
     check(land_type(-11, 36, 0, "UNIQUEIDENTIFIER").text() == "C(36)", "map: GUID -> C(36)");
     check(land_type(-3, 16, 0, "VARBINARY").text() == "W", "map: VARBINARY -> W");

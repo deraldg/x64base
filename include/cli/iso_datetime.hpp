@@ -129,6 +129,9 @@ inline IsoDatetime iso_datetime_to_stamp(std::string& value, std::string& why) {
     }
 
     int offset_minutes = 0;
+    // One blank before a numeric offset: how SQL Server (datetimeoffset) and
+    // Snowflake (TIMESTAMP_TZ) write it.
+    if (at + 1 < s.size() && s[at] == ' ' && (s[at + 1] == '+' || s[at + 1] == '-')) ++at;
     if (at < s.size()) {
         const char z = s[at];
         if ((z == 'Z' || z == 'z') && at + 1 == s.size()) {
