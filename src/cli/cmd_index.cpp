@@ -568,6 +568,14 @@ void cmd_INDEX(DbArea& A, std::istringstream& in)
     const std::string exprTok = fieldTok; // store original token (e.g. "LNAME" or "#2")
     const int32_t recSnap = A.recCount();
 
+    // DQ-0076: a fresh clone has no indexes/sandbox folder, and the file cannot
+    // be opened until something makes it. A folder that cannot be made shows as
+    // the "cannot write file" message below.
+    if (outPath.has_parent_path()) {
+        std::error_code ec;
+        fs::create_directories(outPath.parent_path(), ec);
+    }
+
     bool ok = false;
     if (fmt == dottalk::InxFmt::V1_1INX) {
         ok = write_1inx(outPath, exprTok, ents);
