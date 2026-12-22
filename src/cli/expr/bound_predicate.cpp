@@ -19,6 +19,7 @@
 
 #include "cli/expr/ast.hpp"
 #include "cli/expr/eval.hpp"
+#include "cli/expr/fn_custom.hpp"   // find_custom_fn (DQ-0248)
 #include "cli/expr/value_eval.hpp"
 #include "predicate_eval.hpp"
 #include "xbase.hpp"
@@ -77,6 +78,42 @@ bool iso_date_text(const std::string& v, std::string& d8) {
     }
     d8 = v.substr(0, 4) + v.substr(5, 2) + v.substr(8, 2);
     return true;
+}
+
+// DQ-0248: a date worked out from constants alone -- CTOD('1998-09-02'), DATE
+// '..', either moved by days or by GOMONTH / DATEADD (what INTERVAL n MONTH
+// parses to). A user-defined function of the same name is never constant.
+bool is_constant_date(const Expr* e) {
+    if (!e) return false;
+    if (typeid(*e) == typeid(LitDate)) return true;
+    if (typeid(*e) == typeid(FunctionCall)) {
+        const auto* fn = static_cast<const FunctionCall*>(e);
+        const std::string name = upper_copy(fn->name);
+        if (name != "CTOD" && name != "GOMONTH" && name != "DATEADD") return false;
+        if (fn->args.empty() || find_custom_fn(name)) return false;
+        for (const auto& arg : fn->args) {
+            if (!arg) return false;
+            if (typeid(*arg) != typeid(LitString) && typeid(*arg) != typeid(LitNumber) &&
+                !is_constant_date(arg.get())) return false;
+        }
+        return true;
+    }
+    if (typeid(*e) == typeid(Arith)) {
+        const auto* a = static_cast<const Arith*>(e);
+        if (a->op != ArithOp::Add && a->op != ArithOp::Sub) return false;
+        return is_constant_date(a->lhs.get()) && a->rhs && typeid(*a->rhs) == typeid(LitNumber);
+    }
+    return false;
+}
+
+// The YYYYMMDD value of a constant date, from the evaluator the rows would
+// use. False when it refuses or gives anything but eight digits (CTOD of
+// text that is no date): the leaf then stays with the rows, which report it.
+bool constant_date8(const Expr* e, std::string& d8) {
+    if (!is_constant_date(e)) return false;
+    try { d8 = e->evalString(RecordView{}); }
+    catch (...) { return false; }
+    return d8.size() == 8 && std::all_of(d8.begin(), d8.end(), [](char c) { return c >= '0' && c <= '9'; });
 }
 
 CmpOp mirror(CmpOp op) {
@@ -184,6 +221,14 @@ struct Binder {
             // -- the same numbers the LitDate case below compares.
             n.kind = NodeKind::DateLeaf;
             n.num = static_cast<const LitNumber*>(lit)->v;
+        } else if (std::string date8; type == 'D' && qualifiers && typeid(*lit) != typeid(LitDate) &&
+                                      constant_date8(lit, date8)) {
+            // DQ-0248, SQLSEL binding only (FOR expands the call in its text,
+            // C0d): the call is worked out once, then compared as a LitDate.
+            const auto num = to_number(date8);
+            if (!num) return opaque();
+            n.kind = NodeKind::DateLeaf;
+            n.num = *num;
         } else if (type == 'D' && (typeid(*lit) == typeid(LitString) ||
                                    typeid(*lit) == typeid(LitDate))) {
             // compare_exprs: an ISO 'YYYY-MM-DD' text facing a date operand

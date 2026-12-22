@@ -24,6 +24,8 @@
 //     <C field>   <op> <text literal>         (either side; literal not a number)
 //     <D field>   <op> 'YYYY-MM-DD' or a date literal   (C0c, either side)
 //     <D field>   <op> <number>, e.g. an expanded CTOD("..")  (C0d, either side)
+//     <D field>   <op> a constant date call such as CTOD('..') + 1 (DQ-0248,
+//                 either side, SQLSEL binding only)
 //     AND / OR / NOT of those
 //
 // Any other node is OPAQUE. eval_bound() answers True, False or Defer for the

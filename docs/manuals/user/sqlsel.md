@@ -757,9 +757,8 @@ cannot be sure of the row path's answer, the whole statement reads the rows.
 That happens for a function call inside an aggregate, a NULL operand, a blank
 or text-that-looks-like-a-number GROUP BY key (on the rows `'0012'` and `'12'`
 are one group), an expression key, more than 10,000 groups, a join, staged
-rows in a transaction, or a stale copy. Write date constants as
-`DATE '1998-09-02'`. A `CTOD(...)` call in WHERE is not folded into a
-constant, so the copy cannot use it, and the rows answer instead.
+rows in a transaction, or a stale copy. A date constant in WHERE may be
+written `DATE '1998-09-02'` or `CTOD('1998-09-02')`.
 
 Measured on Linux over TPC-H-derived lineitem at SF1 (6.0 million rows): Q01
 took 3.2 s from the copy and 32.1 s from the rows, with peak memory of 19 MB
