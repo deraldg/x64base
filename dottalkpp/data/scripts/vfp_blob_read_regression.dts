@@ -15,6 +15,8 @@
 * ============================================================================
 SET ECHO OFF
 STOP_ON_ERROR OFF
+* GO prints the record number only while TALK is on, and the machine sets TALK.
+SET TALK OFF
 SET PATH DBF dbf/memo
 CLOSE ALL
 
