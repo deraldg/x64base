@@ -331,7 +331,7 @@ LandType land_type(int sql_type, long long column_size, int decimal_digits, cons
     case kTypeDate: case kDate:
         t.type = 'D'; return t;
     case kTypeTimestamp: case kTimestamp:
-        t.type = 'T'; t.note = "whole seconds, taken as UTC (OC-f)"; return t;
+        t.type = 'T'; t.note = "milliseconds, taken as UTC (OC-f)"; return t;
     case kTypeTime: case kTime: case kSsTime2:
         t.type = 'C'; t.len = 8; t.note = "time of day as HH:MM:SS"; return t;
     case kGuid:

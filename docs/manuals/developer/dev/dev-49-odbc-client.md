@@ -112,7 +112,7 @@ Ruling OC-d: the driver's map run backwards. As built in `land_type()`
 | DATETIMEOFFSET | T | offset converted to UTC |
 | REAL, FLOAT, DOUBLE | B | |
 | DATE | D | |
-| TIMESTAMP | T | whole seconds, taken as UTC (OC-f) |
+| TIMESTAMP | T | milliseconds, taken as UTC (OC-f); finer digits round and are counted |
 | TIME | C(8) | time of day as HH:MM:SS |
 | GUID | C(36) | |
 | BINARY, VARBINARY, LONGVARBINARY | W | reported, but refused when a schema is written (below) |

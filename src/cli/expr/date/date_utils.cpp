@@ -61,14 +61,19 @@ bool clock_snapshot_disabled() {
     return v && v[0] == '0' && v[1] == 0;
 }
 
-ClockSnapshot snapshot_at(std::time_t t, bool utc) {
+ClockSnapshot snapshot_at(std::chrono::system_clock::time_point at, bool utc) {
+    using namespace std::chrono;
+    const auto whole = floor<seconds>(at);
+    const std::time_t t = system_clock::to_time_t(whole);
     std::tm tm{};
 #if defined(_WIN32)
     if (utc) gmtime_s(&tm, &t); else localtime_s(&tm, &t);
 #else
     if (utc) gmtime_r(&t, &tm); else localtime_r(&t, &tm);
 #endif
-    return format_snapshot(tm);
+    ClockSnapshot cs = format_snapshot(tm);
+    cs.millis = static_cast<int>(duration_cast<milliseconds>(at - whole).count());
+    return cs;
 }
 
 } // namespace
@@ -93,19 +98,12 @@ std::chrono::system_clock::time_point clock_now() {
 ClockSnapshot now_local() {
     if (g_pin.depth > 0) {
         if (!g_pin.have_local) {
-            g_pin.local = snapshot_at(std::chrono::system_clock::to_time_t(g_pin.at), false);
+            g_pin.local = snapshot_at(g_pin.at, false);
             g_pin.have_local = true;
         }
         return g_pin.local;
     }
-    std::time_t t = std::time(nullptr);
-    std::tm tm{};
-#if defined(_WIN32)
-    localtime_s(&tm, &t);
-#else
-    localtime_r(&t, &tm);
-#endif
-    return format_snapshot(tm);
+    return snapshot_at(std::chrono::system_clock::now(), false);
 }
 
 // ADDED 2026-07-26. There was no UTC clock anywhere in the engine: every
@@ -126,19 +124,12 @@ ClockSnapshot now_local() {
 ClockSnapshot now_utc() {
     if (g_pin.depth > 0) {
         if (!g_pin.have_utc) {
-            g_pin.utc = snapshot_at(std::chrono::system_clock::to_time_t(g_pin.at), true);
+            g_pin.utc = snapshot_at(g_pin.at, true);
             g_pin.have_utc = true;
         }
         return g_pin.utc;
     }
-    std::time_t t = std::time(nullptr);
-    std::tm tm{};
-#if defined(_WIN32)
-    gmtime_s(&tm, &t);
-#else
-    gmtime_r(&t, &tm);
-#endif
-    return format_snapshot(tm);
+    return snapshot_at(std::chrono::system_clock::now(), true);
 }
 
 bool is_valid_ymd(int y, int m, int d) {
