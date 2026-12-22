@@ -9,12 +9,12 @@ Owner ruling 2026-12-07: every page and every section is categorized as static
 or dynamic, and as updated manually, automatically, or by AI, so each full-stack
 run knows what to update and why (AIF-033 M2).
 
-Rows: 1241 (234 pages, 1007 sections).
+Rows: 1248 (235 pages, 1013 sections).
 
 | content_kind | manual | automatic | ai |
 | --- | ---: | ---: | ---: |
 | static | 102 | 0 | 0 |
-| dynamic | 656 | 152 | 331 |
+| dynamic | 663 | 152 | 331 |
 
 ## Pages
 
@@ -81,6 +81,7 @@ Rows: 1241 (234 pages, 1007 sections).
 | [docs/dottalk/set-paths](https://x64base.com/docs/dottalk/set-paths/) | derived | dynamic | ai | 3 | contract: src/cli/cmd_setpath.cpp, src/cli/cmd_setpath_command.cpp |
 | [docs/dottalk/syntax](https://x64base.com/docs/dottalk/syntax/) | derived | dynamic | ai | 3 | grammar/parser source |
 | [docs/engine/acid-and-glass-box](https://x64base.com/docs/engine/acid-and-glass-box/) | maintained | dynamic | manual | 9 | labtalk/docs/acid/acid_assessment_beta-1.md; labtalk/docs/acid/acid_glass_box_analysis_v1.md; labtalk/labs/acid/LAB_ACID_EDUCATIONAL_CONTRACT_v0.md |
+| [docs/engine/android-native-milestone](https://x64base.com/docs/engine/android-native-milestone/) | maintained | dynamic | manual | 6 | phone runs of 2026-12-22; method from the TPC-H-derived bundle; port facts from the Android quickstart; contract: docs/getting-started/ANDROID_TERMUX_QUICKSTART.md, dottalkpp/data/systems/tpch_derived/scripts/tpch_bundle.py |
 | [docs/engine/api-reference](https://x64base.com/docs/engine/api-reference/) | derived | dynamic | ai | 9 | runtime/GUI/codec API surface |
 | [docs/engine/architecture](https://x64base.com/docs/engine/architecture/) | derived | dynamic | ai | 12 | engine layer source |
 | [docs/engine/cdx-lmdb-indexing](https://x64base.com/docs/engine/cdx-lmdb-indexing/) | derived | dynamic | ai | 11 | index backend source |
@@ -643,6 +644,12 @@ inherited value is not repeated here.
 | [docs/engine/acid-and-glass-box -- Update -- 2026-07-19: buffered-lane durability (table-buffer WAL)](https://x64base.com/docs/engine/acid-and-glass-box/#update--2026-07-19-buffered-lane-durability-table-buffer-wal) |  |  |  |  |
 | [docs/engine/acid-and-glass-box -- Source-defined limits](https://x64base.com/docs/engine/acid-and-glass-box/#source-defined-limits) |  |  |  |  |
 | [docs/engine/acid-and-glass-box -- ACID as a lesson](https://x64base.com/docs/engine/acid-and-glass-box/#acid-as-a-lesson) |  |  |  |  |
+| [docs/engine/android-native-milestone -- What runs on the phone](https://x64base.com/docs/engine/android-native-milestone/#what-runs-on-the-phone) |  |  |  |  |
+| [docs/engine/android-native-milestone -- How the benchmark was run](https://x64base.com/docs/engine/android-native-milestone/#how-the-benchmark-was-run) |  |  |  |  |
+| [docs/engine/android-native-milestone -- Results in three power modes](https://x64base.com/docs/engine/android-native-milestone/#results-in-three-power-modes) |  |  |  |  |
+| [docs/engine/android-native-milestone -- Compared with the PC baseline](https://x64base.com/docs/engine/android-native-milestone/#compared-with-the-pc-baseline) |  |  |  |  |
+| [docs/engine/android-native-milestone -- Regression suite](https://x64base.com/docs/engine/android-native-milestone/#regression-suite) |  |  |  |  |
+| [docs/engine/android-native-milestone -- What this does not show](https://x64base.com/docs/engine/android-native-milestone/#what-this-does-not-show) |  |  |  |  |
 | [docs/engine/api-reference -- Core engine API](https://x64base.com/docs/engine/api-reference/#core-engine-api) |  |  |  |  |
 | [docs/engine/api-reference -- Workspace and area API](https://x64base.com/docs/engine/api-reference/#workspace-and-area-api) |  |  |  |  |
 | [docs/engine/api-reference -- Open Index API](https://x64base.com/docs/engine/api-reference/#open-index-api) |  |  |  |  |
