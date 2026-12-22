@@ -37,6 +37,7 @@ export const docsSidebar: SidebarGroup[] = [
       { label: "Indexing Rules", href: "/docs/engine/indexing-rules" },
       { label: "CDX and LMDB Indexing", href: "/docs/engine/cdx-lmdb-indexing" },
       { label: "Pinocchio Benchmarks", href: "/docs/engine/pinocchio-benchmarks" },
+      { label: "Android Milestone", href: "/docs/engine/android-native-milestone" },
       { label: "Regression & Proof Testing", href: "/docs/engine/regression-and-proof-testing" },
       { label: "Engine Feature Crosswalk", href: "/docs/engine/feature-crosswalk" },
       { label: "DBMS and RDBMS", href: "/docs/engine/rdbms" },
