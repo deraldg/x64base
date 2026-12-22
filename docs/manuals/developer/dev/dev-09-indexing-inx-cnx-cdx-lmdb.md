@@ -69,6 +69,39 @@ Manual rule:
 - do not flatten `SCX`/`SIX` into the ordinary CNX/CDX/LMDB abstraction
 - do not let a browser or GUI description become the authority for index state
 
+## What an index stores
+
+- `CDX` over LMDB stores a key per row, built in one place
+  (`include/xindex/lmdb_key.hpp`): text upper-cased and padded, numbers and
+  datetimes as 8 bytes whose byte order is their value order. `2INX` files use
+  the same number and datetime keys (`include/cli/inx_key.hpp`).
+- `CNX` stores no keys. It compares the live field values
+  (`include/xindex/sort_key.hpp`).
+
+A datetime (`T`) key is the day number, then the milliseconds of the day, each
+4 bytes, high byte first (`include/xindex/datetime_key.hpp`, DQ-0250,
+2026-12-22). Before that a `T` key held the date alone: rows of one day came
+back in record order and `SEEK` for a time missed. All zero bytes are a blank,
+which sorts first. Text finer than a millisecond is kept as a lower bound and
+equals nothing.
+
+The `.cdx.meta` file beside a container says which keys it holds:
+
+| `KEY_FORMAT` | Meaning |
+| --- | --- |
+| 2 | numbers in number order |
+| 3 | and equal keys in record order |
+| 4 | and datetimes in time order; written only for a table with a `T` field |
+
+A container older than its table needs is refused with "run BUILDLMDB". A
+format-3 container of a table with a `T` field opens as long as no tag is on
+that field. An older program refuses a format-4 container. `2INX` files carry
+version 3, or 4 over a `T` field; an older one over a `T` field is refused with
+"rebuild it with REINDEX or INDEX ON". An older program does not check for the
+newer version: its `INDEXSEEK` misses in such a file. Specs: `DATETIME_INDEX`,
+`INXNUMKEY`; unit tests `dottalkpp_datetime_key_test`,
+`dottalkpp_lmdb_key_format_test`.
+
 ## Current practical direction
 
 The intended practical direction is:

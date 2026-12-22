@@ -667,6 +667,13 @@ void cmd_SETINDEX(xbase::DbArea& A, std::istringstream& args)
                                     " in the format before NULL keys; rebuild it with REINDEX or INDEX ON.");
             return;
         }
+        // DQ-0250 step 2: a T key without the time orders one day's rows wrong.
+        const std::string old_t = dottalk::inxnull::old_datetime_inx(A, p.string());
+        if (!old_t.empty()) {
+            clear_index_state(A);
+            cli::cmdout::print_line("SET INDEX: refused -- " + old_t);
+            return;
+        }
     }
 
     // -------------------------------------------------------

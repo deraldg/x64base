@@ -221,6 +221,7 @@ enum class RegressionValidator {
     SqlselOrderByV1,
     SqlselWhereSeekV1,
     SqlselLongDigitsV1,
+    DatetimeIndexV1,
     SqlselRangeSeekV1,
     SqlselTextSeekV1,
     SqlselSemiAntiV1,
@@ -483,7 +484,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 226> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 227> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -2064,6 +2065,15 @@ constexpr std::array<RegressionSpec, 226> kRegressionSpecs{{
         true    // markers, SET COMMIT CHUNK lines and COMMIT lines are routed or std::cout
     },
     {
+        "DATETIME_INDEX",
+        "datetime_index_regression.dts",
+        "AN INDEX ON A DATETIME (T) FIELD ORDERS AND SEEKS BY TIME (DQ-0250 step 2, 2026-12-22 PT, owner card 'Approve all, start step 1', ruling MS-e). A CDX or 2INX key over a T field was its text cut to 8 characters, the date alone, so rows of one day came back in record order and SEEK for an exact time missed. The key is now the day number and the milliseconds of the day (include/xindex/datetime_key.hpp). DatetimeIndexV1 FAILS unless eighteen true markers hold and INDEXSEEK answers 3, 0, 2, 6: order within a day, blank first, NULL before blank, exact, absent and date-only SEEK, SET NEAR, and an edit of the time alone moving the row, over CDX, CNX (both index engines) and 2INX (INDEX ON and REINDEX). Fixtures DTIX (x64) and DTIV (VFP), SANDBOX only, erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::DatetimeIndexV1,
+        true    // markers and INDEXSEEK lines are routed or std::cout
+    },
+    {
         "INXNUMKEY",
         "inx_numeric_key_regression.dts",
         "A 2INX OVER A NUMERIC FIELD ORDERS AND SEEKS AS NUMBERS (DQ-0083, 2026-12-18 PT, owner 'fix'). Until then INDEX ON wrote a numeric 2INX key as get()'s trimmed text, so entries were not fixed-size, and REINDEX padded the text on the right, so the order was text order. Both builders now use the one key builder (cli/inx_key.hpp), which reuses the order-preserving numeric key of xindex/lmdb_key.hpp, and write version 3; readers refuse a version-2 numeric 2INX. InxNumericKeyV1 FAILS unless three true markers hold (the INDEX ON order is numeric with negatives and decimals, REINDEX gives the same order, a C tag on the same table still orders as text) and the eight INDEXSEEK lines read 3, 5, 0, 4 twice (2.5, -10.25, absent 7, 100; before and after REINDEX). Fixture INK (6 rows), SANDBOX only, erased at both ends; mints no catalog row. Explicit-run until soaked.",
@@ -2672,7 +2682,7 @@ const RegressionGroup kRegressionGroups[] = {
      "WORKSPACE_SCOPE USE_ARGS NAME_AMBIG WSMULTI WSLADDER RELSCOPE2 NAV_NATURAL OPENJOIN WSENV",
      "Workspace scripts prepare their own fixtures; catalog minters are isolated."},
     {"INDEX_WRITEBACK", "record update -> index maintenance -> seek -> buffered visibility",
-     "INDEX_X32 INDEX_X64 X64_METRICS SQLSEL_BUFFER_VIS NULLASSERT VARCHARRESET",
+     "INDEX_X32 INDEX_X64 DATETIME_INDEX X64_METRICS SQLSEL_BUFFER_VIS NULLASSERT VARCHARRESET",
      "x32/x64 index fixtures and SQL buffer fixtures; no child processes."},
     {"SQL_QUERY", "mode routing -> select -> joins -> equivalent execution paths",
      "SQLMODE_SMOKE SQLSEL_SELECT_V1 SQLSEL_INNER_JOIN SQLSEL_JOIN_EDGES SQLSEL_LEFT_JOIN SQLSEL_JOIN_FAMILY SQLSEL_PARALLEL SQLSEL_CASCADE SQLSEL_NULL_CASE SQLSEL_STORED_NULL SQLSEL_ORDERBY SQLSEL_LONG_DIGITS SQLSEL_WHERE_SEEK SQLSEL_RANGE_SEEK SQLSEL_TEXT_SEEK SQLSEL_SEMI_ANTI SQLSEL_JOIN_KEYREAD SQLSEL_JOIN_ORDER SQLSEL_PREDICATES SQLSEL_JOIN_SUBQUERY SQLSEL_DERIVED SQLSEL_COMMA_JOIN SQLSEL_COMMA_EDGES SQLSEL_SUBQUERY_FILTER SQLSEL_SUBQUERY_BOOL SQLSEL_DS_ROUND2 SQLSEL_WINDOW SQLSEL_SET_HASH SQLSEL_QUALIFIER EXPR_UNKNOWN_NAME SQLSEL_DML_NULL SQLSEL_DATE_ARITH",
@@ -10765,6 +10775,47 @@ bool validate_inx_numeric_key(const std::string& transcript)
     return ok;
 }
 
+// DQ-0250 step 2 (2026-12-22 PT): an index on a T field orders and seeks by time.
+bool validate_datetime_index(const std::string& transcript)
+{
+    static constexpr std::array<const char*, 18> kMarkers = {{
+        "DTI_T1_cdx_time_order_blank_first",
+        "DTI_T2_cdx_seek_exact_time",
+        "DTI_T3_cdx_seek_last_of_day",
+        "DTI_T4_cdx_seek_absent_time",
+        "DTI_T5_cdx_a_date_is_midnight",
+        "DTI_T6_cdx_zero_fraction_is_the_same_time",
+        "DTI_T7_cdx_finer_than_stored_is_absent",
+        "DTI_T8_cdx_replace_moves_the_row",
+        "DTI_T9_cdx_old_time_is_gone",
+        "DTI_T10_cdx_null_then_blank_then_times",
+        "DTI_T11_cdx_near_stops_at_the_next_time",
+        "DTI_T12_cnx_time_order",
+        "DTI_T13_cnx_seek_exact_time",
+        "DTI_T14_cnx_replace_moves_the_row",
+        "DTI_T15_bptree_replace_moves_the_row",
+        "DTI_T16_bptree_seek_exact_time",
+        "DTI_T17_inx_time_order",
+        "DTI_T18_reindex_same_order"
+    }};
+    bool ok = validate_true_marker_contract(transcript, "DATETIME_INDEX", "DTI_", kMarkers);
+
+    std::string seeks;
+    std::istringstream in(transcript);
+    std::string line;
+    while (std::getline(in, line)) {
+        line = clean_transcript_line(std::move(line));
+        const auto at = line.find("INDEXSEEK(): ");
+        if (at != std::string::npos) seeks += textio::trim(line.substr(at + 13)) + " ";
+    }
+    if (seeks != "3 0 2 6 ") {
+        std::cout << "DATETIME_INDEX: FAIL -- INDEXSEEK answered '" << seeks << "', expected '3 0 2 6 '.\n";
+        ok = false;
+    }
+    if (ok) std::cout << "DATETIME_INDEX: PASS -- 18/18 checks, 4/4 INDEXSEEK answers.\n";
+    return ok;
+}
+
 bool validate_rel_seek_inx(const std::string& transcript)
 {
     bool ok = true;
@@ -15006,6 +15057,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_sqlsel_orderby(transcript);
         case RegressionValidator::SqlselLongDigitsV1:
             return validate_sqlsel_long_digits(transcript);
+        case RegressionValidator::DatetimeIndexV1:
+            return validate_datetime_index(transcript);
         case RegressionValidator::SqlselWhereSeekV1:
             return validate_sqlsel_where_seek(transcript);
         case RegressionValidator::SqlselRangeSeekV1:

@@ -22,8 +22,11 @@
 // maintenance, ordered stepping, the SQLSEL join probe) and SEEK's keyed fast
 // path. If they disagree, a rebuilt tag and an edited one order differently.
 //
-// CHARACTER and every non-numeric type: unchanged. C is upper-cased; all are
-// cut or padded with spaces to the field length.
+// CHARACTER and every other type (D, L, ...): unchanged. C is upper-cased; all
+// are cut or padded with spaces to the field length.
+//
+// DATETIME (T): 8 bytes in time order, built by datetime_key.hpp. See KEY_FORMAT
+// 4 below.
 //
 // NUMERIC (N, F, I, B, Y): a fixed-length decimal form whose byte order is the
 // numeric order, built from the decimal TEXT, so there is no floating-point
@@ -59,6 +62,13 @@
 // duplicates order the same way. A container below format 3 with any built tag
 // is refused until BUILDLMDB rebuilds it.
 //
+// KEY_FORMAT 4 (DQ-0250 step 2, ruling MS-e, 2026-12-22 PT): T KEYS IN TIME
+// ORDER. A T tag used to hold the value's text cut to 8 characters, the date
+// alone. Only containers of a table WITH a T field are stamped 4
+// (cdx_meta.hpp key_format_for); every other container stays at 3 and needs no
+// rebuild. openCdx refuses a container below 4 only when it holds a built tag
+// on a T field.
+//
 // LMDB_HOST. The key bytes above are portable; LMDB's own file (data.mdb) is
 // not -- its page format is the host's byte order and word size. BUILDLMDB
 // stamps host_stamp() into the sidecar, and openCdx refuses an env stamped by a
@@ -66,6 +76,7 @@
 // LMDB fail with "not an LMDB file" (ruling M-d: containers are platform-local,
 // rebuilt on the target, never converted).
 
+#include "xindex/datetime_key.hpp"
 #include "xindex/key_common.hpp"
 
 #include <cctype>
@@ -78,6 +89,7 @@ namespace xindex::lmdbkey {
 inline constexpr std::size_t kMantissaDigits = 32;
 inline constexpr std::size_t kNumericKeyLen  = 2 + kMantissaDigits;
 inline constexpr std::uint32_t kKeyFormat    = 3;   // the .meta KEY_FORMAT value
+inline constexpr std::uint32_t kDatetimeKeyFormat = 4;  // the same, for a table with a T field
 inline constexpr std::size_t   kRecnoLen     = 8;   // the record-number suffix and value
 
 // The record number as stored in an LMDB key suffix and value: 8 bytes,
@@ -118,7 +130,8 @@ inline bool is_numeric_type(char t) noexcept
 // The length of a base key (without the null class byte) for a field.
 inline std::size_t base_key_length(char type, std::size_t field_length) noexcept
 {
-    return is_numeric_type(type) ? kNumericKeyLen : field_length;
+    if (is_numeric_type(type)) return kNumericKeyLen;
+    return dtkey::is_datetime_type(type) ? dtkey::kKeyLen : field_length;
 }
 
 // Parses decimal text: optional sign, digits, optional point and digits,
@@ -266,6 +279,7 @@ inline bool numeric_key_text(const std::string& key, std::string& out)
 inline std::string base_key_text(char type, std::size_t field_length, const std::string& raw)
 {
     if (is_numeric_type(type)) return numeric_key(raw, blank_is_zero_type(type));
+    if (dtkey::is_datetime_type(type)) return dtkey::key(raw);
     std::string s = raw;
     if (type == 'C' || type == 'c') {
         for (char& c : s) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));

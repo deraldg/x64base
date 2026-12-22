@@ -123,7 +123,8 @@ std::optional<MetaRecord> read_meta(const std::string& cdx_path, std::string* er
     MetaRecord m{};
     std::string line;
     bool legacy_mark = false;    // NEEDS_REBUILD=1
-    bool rebuild_mark = false;   // REBUILD_REQUIRED=1 (format 3 and later)
+    bool rebuild_mark = false;   // REBUILD_REQUIRED=1 (format 3)
+    bool rebuild_mark4 = false;  // REINDEX_REQUIRED=1 (format 4)
 
     try {
         while (std::getline(in, line)) {
@@ -143,6 +144,7 @@ std::optional<MetaRecord> read_meta(const std::string& cdx_path, std::string* er
             else if (k == "SOURCE")       m.table.source       = v;
             else if (k == "NEEDS_REBUILD") legacy_mark         = (v == "1");
             else if (k == "REBUILD_REQUIRED") rebuild_mark     = (v == "1");
+            else if (k == "REINDEX_REQUIRED") rebuild_mark4    = (v == "1");
             else if (k == "KEY_FORMAT")  m.key_format        = static_cast<std::uint32_t>(std::stoul(v));
             else if (k == "LMDB_HOST")   m.lmdb_host         = v;
             else if (k == "DELETED_ROWS_KEYED") m.deleted_rows_keyed = (v == "1");
@@ -154,7 +156,9 @@ std::optional<MetaRecord> read_meta(const std::string& cdx_path, std::string* er
 
     // From key format 3 the WM-14 mark is REBUILD_REQUIRED, and NEEDS_REBUILD=1
     // is always written as a guard for OLDER binaries (see write_meta).
-    m.needs_rebuild = (m.key_format >= lmdbkey::kKeyFormat) ? rebuild_mark : legacy_mark;
+    // From format 4 it is REINDEX_REQUIRED, for the same reason.
+    m.needs_rebuild = (m.key_format >= lmdbkey::kDatetimeKeyFormat) ? rebuild_mark4
+                    : (m.key_format >= lmdbkey::kKeyFormat)         ? rebuild_mark : legacy_mark;
     return m;
 }
 
@@ -185,7 +189,16 @@ bool write_meta(const std::string& cdx_path, const MetaRecord& m, std::string* e
     // REBUILD_REQUIRED. An older binary then refuses ("run BUILDLMDB"), and if
     // its BUILDLMDB runs it rebuilds the env in its own format -- never a
     // silent misread in either direction.
-    if (m.key_format >= lmdbkey::kKeyFormat) {
+    //
+    // KEY_FORMAT 4 (T keys in time order, DQ-0250 step 2) repeats the move: a
+    // format-3 binary would miss every T SEEK and write date-only T keys beside
+    // the new ones. It refuses on REBUILD_REQUIRED=1, so a format-4 sidecar
+    // always carries that too, and the real mark is REINDEX_REQUIRED.
+    if (m.key_format >= lmdbkey::kDatetimeKeyFormat) {
+        out << "NEEDS_REBUILD=1\n";
+        out << "REBUILD_REQUIRED=1\n";
+        if (m.needs_rebuild) out << "REINDEX_REQUIRED=1\n";
+    } else if (m.key_format >= lmdbkey::kKeyFormat) {
         out << "NEEDS_REBUILD=1\n";
         if (m.needs_rebuild) out << "REBUILD_REQUIRED=1\n";
     } else if (m.needs_rebuild) {
@@ -222,6 +235,12 @@ bool set_needs_rebuild(const xbase::DbArea& area, const std::string& cdx_path, b
     if (meta->needs_rebuild == on) return true;
     meta->needs_rebuild = on;
     return write_meta(cdx_path, *meta, err);
+}
+
+std::uint32_t key_format_for(const xbase::DbArea& area) {
+    for (const auto& fd : area.fields())
+        if (dtkey::is_datetime_type(fd.type)) return lmdbkey::kDatetimeKeyFormat;
+    return lmdbkey::kKeyFormat;
 }
 
 bool set_key_format(const xbase::DbArea& area, const std::string& cdx_path, std::uint32_t key_format, std::string* err) {

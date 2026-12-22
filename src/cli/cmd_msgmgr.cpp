@@ -152,7 +152,7 @@ static void stamp_rebuilt_containers(const dottalk::helpdata::MessageCatalogSeed
         try {
             xbase::DbArea area;
             area.open(dbf.string());
-            if (!xindex::cdxmeta::set_key_format(area, cdx, xindex::lmdbkey::kKeyFormat, &err)) {
+            if (!xindex::cdxmeta::set_key_format(area, cdx, xindex::cdxmeta::key_format_for(area), &err)) {
                 cli::cmdout::print_line("  key format stamp    : failed for " + cdx + ": " + err);
             }
             // Step 4c: the seed's builder (message_catalog.cpp
