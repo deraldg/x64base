@@ -36,6 +36,7 @@ extern "C" __declspec(dllimport) unsigned long __stdcall GetEnvironmentVariableA
 #include "sqlsel/blob_sql.hpp"    // DQ-0084 B2: X'..' literals and the B-h BLOB-use refusals
 #include "sqlsel_cli_hooks.hpp"   // WM-3c: CLI-only operations, by table
 
+#include <bit>
 #include <algorithm>
 #include <array>
 #include <cctype>
@@ -3812,7 +3813,7 @@ bool execute_multi_join(QueryExecution& execution, const std::string& select_lis
                 }
                 order.clear();
                 for (std::size_t set = full; set; ) {
-                    const std::size_t t = (set & (set - 1)) == 0 ? static_cast<std::size_t>(__builtin_ctzll(set))
+                    const std::size_t t = (set & (set - 1)) == 0 ? static_cast<std::size_t>(std::countr_zero(set))
                                                                  : static_cast<std::size_t>(last_of[set]);
                     order.push_back(t);
                     set &= ~(std::size_t{1} << t);
