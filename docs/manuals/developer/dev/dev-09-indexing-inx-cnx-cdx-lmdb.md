@@ -85,6 +85,12 @@ back in record order and `SEEK` for a time missed. All zero bytes are a blank,
 which sorts first. Text finer than a millisecond is kept as a lower bound and
 equals nothing.
 
+The field codec returns milliseconds since DQ-0250 step 3 (same day). A `T`
+index or an `.xcol` copy built earlier over rows that already held milliseconds
+(written by FoxPro, say) has them at the whole second. No version number tells
+these apart, because the key format did not change: rebuild them once. Spec:
+`DATETIME_MS`; unit test `dottalkpp_datetime_codec_test`.
+
 The `.cdx.meta` file beside a container says which keys it holds:
 
 | `KEY_FORMAT` | Meaning |

@@ -87,6 +87,14 @@ December 22, 2026 held only the date. It is refused until you rebuild it: run
 `BUILDLMDB` for an x64 table, or `REINDEX` for an `.inx` file. Other indexes
 keep working.
 
+Datetime fields hold milliseconds: `SEEK "20240115180000.250"` finds a quarter
+of a second past 6:00 PM. Before December 22, 2026 the program read whole
+seconds only. If a table already held milliseconds, for example a FoxPro table,
+rebuild its datetime indexes once (`BUILDLMDB`, `CNX REBUILD` or `REINDEX`), and
+run `BUILDCOL` again if you keep a column copy. Nothing warns you about these:
+until then rows within one second can come back out of order, and `SEEK` can miss
+them. Tables written only by this program held whole seconds and need nothing.
+
 ## Back to physical order
 
 ```text

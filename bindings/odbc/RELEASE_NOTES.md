@@ -9,6 +9,14 @@ Experimental. No installer; see `docs/manuals/user/odbc.md`, section 2.
 naming `BUILDLMDB`. The other way round, an older lmdb driver refuses a table
 with a T field once its index was rebuilt by the new engine; update both.
 
+**New: a datetime (T) field keeps milliseconds** (DQ-0250 step 3, 2026-12-22).
+A literal such as `'2024-01-15 12:00:00.250'` is stored to the millisecond
+instead of refused; finer digits round, with warning `01S07`. An UPDATE of
+another column no longer drops the milliseconds already in the row. A timestamp
+parameter with a fraction is still refused `22008`, and reading a T column is
+still refused `0A000`. If a table already held milliseconds, rebuild its T
+indexes once with `BUILDLMDB`.
+
 **Fixed: SQL_DESC_BASE_COLUMN_NAME names the field under an AS alias.**
 `SELECT ID AS ITEM_ID ...` reported ITEM_ID as the base column; it now reports
 ID, the field the column copies (the origin the SQL core records since AIF-201

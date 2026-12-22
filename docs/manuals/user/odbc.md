@@ -231,7 +231,8 @@ Measured through the driver (probe ids in brackets):
 | a timestamp parameter at midnight (.NET `DateTime`) | date | stored [`wm11.timestamp-into-date`] |
 | a timestamp parameter with a time of day | date | refused `22007`, never cut [`wm11.timestamp-time-into-date`] |
 | a timestamp parameter | datetime (T) | stored, read as UTC [`wm11.timestamp-into-t`] |
-| a timestamp parameter with fractional seconds | datetime (T) | refused `22008`; T holds whole seconds [`wm11.timestamp-fraction`] |
+| a literal with fractional seconds, `'2024-01-15 12:00:00.250'` | datetime (T) | stored to the millisecond; finer digits round to the nearest one with warning `01S07` (since 2026-12-22) |
+| a timestamp parameter with fractional seconds | datetime (T) | refused `22008` for now [`wm11.timestamp-fraction`] |
 
 **A row's PRIMARY key is minted when the row is created**, the highest value
 plus one, as APPEND does, so an INSERT leaves it out [`wm11.insert-mints-key`];
