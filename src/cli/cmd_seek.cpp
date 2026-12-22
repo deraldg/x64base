@@ -63,6 +63,8 @@
 //   (2026-12-15 PT). The keyed lookup goes through the index backend's walkValue
 //   (one path for every backend) instead of CDX- and CNX-specific calls.
 //   SEEK USAGE works without an open table.
+//   On a datetime (T) field the value is digits: YYYYMMDD (midnight),
+//   YYYYMMDDhhmmss, or with .mmm for the milliseconds (DQ-0250).
 //   Bare SEEK with no open table preserves existing behavior and prints (empty).
 //   SEEK <value> uses the active order/tag when one is set. Under a
 //   single-order .inx (no tag name) it uses the field the INX header names.

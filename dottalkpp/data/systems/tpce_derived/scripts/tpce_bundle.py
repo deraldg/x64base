@@ -146,7 +146,7 @@ def load(a) -> int:
     t0 = time.perf_counter()
     contract = {"disclaimer": DISCLAIMER, "flat": str(flat),
                 "source": "STAND-IN (made-up values, not EGen; never a result)" if standin else "EGenLoader flat files",
-                "deviations": ["date-time values cut to whole seconds on both sides (x64 T holds whole seconds)",
+                "deviations": ["date-time values cut to whole seconds on both sides (kept so runs compare)",
                                "NEWS_ITEM.NI_ITEM (LOB) not loaded; Security-Detail runs with access_lob_flag = 0"],
                 "tables": {}}
     check_flat_names(flat)

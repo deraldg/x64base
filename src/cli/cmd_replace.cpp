@@ -50,6 +50,7 @@
 //   REPLACE 3 WITH TODAY
 //   REPLACE NOTES WITH "updated memo text"
 //   REPLACE VNAME WITH NULL
+//   REPLACE STAMP WITH "20240115120000.250"
 //   REPLACE ALL GPA WITH 4 FOR MAJOR = "MATH"
 //   REPLACE SMALL WITH SMALL + 1 WHILE ID < 3
 //
@@ -69,6 +70,10 @@
 //   RHS values pass through the expression/RHS evaluator and legacy string/date function handling.
 //   X64 memo text is converted into stored object-id text before DBF storage.
 //   Field values are validated and normalized before storage.
+//   A datetime (T) value is digits, YYYYMMDDhhmmss with an optional .mmm for the
+//     milliseconds (DQ-0250); finer digits round to the nearest millisecond, and a
+//     date alone is midnight. The dashed form '2024-01-15 12:00:00' is refused here;
+//     SQLSEL and IMPORTSQL take it.
 //   WITH NULL (or .NULL.) sets the field's null bit and clears its value. It is
 //     intercepted before the value pipeline, so a null is never evaluated,
 //     normalized or width-validated into the string "NULL".

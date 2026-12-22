@@ -58,7 +58,24 @@ Record 2
   ACTIVE = T
 ```
 
-REPLACE writes to the current record only, so move to the record first.
+Without a scope, REPLACE writes to the current record only, so move to the
+record first. `ALL`, `REST`, `NEXT <n>`, `FOR` and `WHILE` widen it.
+
+A datetime (`T`) field takes digits: year, month, day, hour, minute, second,
+and, if you want them, a dot and the milliseconds:
+
+```text
+REPLACE STAMP WITH "20240115120000.250"
+```
+
+```text
+Record 1
+  STAMP = 20240115120000.250
+```
+
+The milliseconds show only when they are not zero. A date alone means
+midnight. REPLACE refuses the dashed form (`2024-01-15 12:00:00`); SQLSEL and
+IMPORTSQL take it (see [SQLsel](sqlsel.md)).
 
 ## Delete, look, recall
 
