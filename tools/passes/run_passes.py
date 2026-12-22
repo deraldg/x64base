@@ -558,6 +558,13 @@ def _claims():
     return mod
 
 
+def _bloat():
+    spec = importlib.util.spec_from_file_location("bloat_audit", HERE / "bloat_audit.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
 def _portal():
     spec = importlib.util.spec_from_file_location("portal_audit", HERE / "portal_audit.py")
     mod = importlib.util.module_from_spec(spec)
@@ -591,6 +598,7 @@ CHECKS = {
     "PASS.TIER0": lambda root, now: _portal().check_tier0(root, now),
     "PASS.DOCS.LINKS": lambda root, now: _portal().check_links(root, now),
     "PASS.CLAIMS": lambda root, now: _claims().check_claims(root, now),
+    "PASS.BLOAT": lambda root, now: _bloat().check_bloat(root, now),
 }
 
 

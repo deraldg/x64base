@@ -1,0 +1,13 @@
+ENGINE,VERSION,SF,ROWS,ROWS_BYTES,INDEX_BYTES,DISK_BYTES,MEASURED,SOURCE
+x64base,,0.01,86805,16213722,14390754,88571068,2026-12-22,bundle .dbf files built 2026-12-14; 15 tags rebuilt 2026-12-22 on a scratch copy (bulk BUILDLMDB)
+mssql,16.0.1230.4 Developer Edition (64-bit),0.01,86805,11599872,4923392,75497472,2026-12-22,"bloat_compare.py mssql; scratch database, dropped"
+sqlite,3.49.1,0.01,86805,11288576,2437120,13725696,2026-12-22,bloat_compare.py sqlite
+duckdb,2.0.1,0.01,86805,4468736,7077888,11546624,2026-12-22,bloat_compare.py duckdb; no-index size equals the bundle file at SF 0.01
+access,ACE DAO 16.0,0.01,86805,17829888,1564672,19394560,2026-12-22,.accdb built 2026-12-14 by tpch_access.py; indexes dropped and compacted in a copy 2026-12-22
+lmdb,0.9 (the engine's lmdb.dll),0.01,86805,11378688,2158592,13516800,2026-12-22,bloat_compare.py lmdb; packed records of our own choosing
+x64base,exe sha256 7b69b322f3eb,1,8661245,1617261122,1411282378,3129313292,2026-12-22,bundle .dbf files built 2026-12-14; 15 tags rebuilt 2026-12-22 on a scratch copy (bulk BUILDLMDB)
+mssql,16.0.1230.4 Developer Edition (64-bit),1,8661245,1146757120,424861696,1619001344,2026-12-22,"bloat_compare.py mssql; scratch database, dropped"
+sqlite,3.49.1,1,8661245,1149665280,269713408,1419378688,2026-12-22,bloat_compare.py sqlite
+duckdb,2.0.1,1,8661245,293875712,503840768,797716480,2026-12-22,bloat_compare.py duckdb; no-index size equals the bundle file at SF 0.01
+access,ACE DAO 16.0,1,8661245,1741807616,149356544,1891164160,2026-12-22,.accdb built 2026-12-14 by tpch_access.py; indexes dropped and compacted in a copy 2026-12-22
+lmdb,0.9 (the engine's lmdb.dll),1,8661245,1126744064,209207296,1335930880,2026-12-22,bloat_compare.py lmdb; packed records of our own choosing
