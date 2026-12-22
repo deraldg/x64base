@@ -7129,14 +7129,17 @@ bool validate_workspace_markers(const RegressionSpec& spec,
     if (name == "WORKSPACE_MINIDB") {
         // DQ-0158: graded since 2026-12-19. DB_T2 only proves the ENROLL area
         // opened; DB_T5-DB_T7 prove the carried CDX answers TOP/BOTTOM/SEEK+SKIP in key order.
-        static constexpr std::array<const char*, 7> kExpected = {{
+        static constexpr std::array<const char*, 10> kExpected = {{
             "DB_T1_students_from_memo",
             "DB_T2_index_from_memo",
             "DB_T3_memo_value_from_container",
             "DB_T4_sidecar_writable_after_hydration",
             "DB_T5_restored_order_top_is_first_key",
             "DB_T6_restored_order_bottom_is_last_key",
-            "DB_T7_seek_then_skip_follows_restored_order"
+            "DB_T7_seek_then_skip_follows_restored_order",
+            "DB_T8_sorted_cnx_edit_carried_by_save",
+            "DB_T9_bptree_cnx_edit_carried_by_save",
+            "DB_T10_cnx_edit_carried_by_writeback"
         }};
         return validate_true_marker_contract(transcript, "WORKSPACE_MINIDB", "DB_", kExpected);
     }
