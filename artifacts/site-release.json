@@ -1,10 +1,10 @@
 {
   "site": "x64base.com",
   "package_version": "0.1.0",
-  "release_number": 164,
+  "release_number": 165,
   "source_branch": "claude/project-thread-s6mew5",
-  "source_commit": "dedd7875cb36d8db0ca615ddd9fe23e9831bd89f",
-  "published_at_utc": "2026-12-22T18:02:45.267Z",
+  "source_commit": "8aedb9368d285fd0cdcbe8313744240e681bbf1d",
+  "published_at_utc": "2026-12-22T22:23:07.900Z",
   "publish_mode": "github-pages",
   "source_root": "website source tree",
   "deploy_branch": "gh-pages",

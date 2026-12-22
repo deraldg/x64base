@@ -1,0 +1,203 @@
+1:"$Sreact.fragment"
+4:I[97367,["/_next/static/chunks/19m3fugwbonbq.js","/_next/static/chunks/14mumt5_n0xhi.js"],"OutletBoundary"]
+5:"$Sreact.suspense"
+2:T23b4,<h2 id="one-engine-many-ways-in"><a class="no-underline" href="#one-engine-many-ways-in">One engine, many ways in</a></h2>
+<p>x64base is a family of programs around one database engine. The shell, the
+windows, the drivers and the servers all run the same engine code, so they can
+work on the same tables.</p>
+<p>The pieces are not equally ready. Only the shell comes in the beta download, and
+the ODBC driver has its own. Everything else is built from source. This page
+says which is which, <strong>as of 2026-12-22</strong>.</p>
+<h2 id="how-the-pieces-connect"><a class="no-underline" href="#how-the-pieces-connect">How the pieces connect</a></h2>
+<p><a href="/images/engine/x64base-suite-map-v1.svg"><img src="/images/engine/x64base-suite-map-v1.svg" alt="Map of the x64base suite. Access, Excel, LibreOffice and .NET reach the engine through the ODBC driver, and Python scripts through pydottalk. Members and AI helpers use the BBS server. The Cascade ERP sample app uses either the SQL server or the engine directly. The Workbench, the shell and the text UI use the engine directly. The shell also reads other databases."></a></p>
+<p>Green pieces are in the beta download. Amber pieces are pre-release, or built
+from source. Dashed boxes are other people's programs, or the people themselves.
+Select the map to open it full size.</p>
+<p>Two things in the map are easy to miss:</p>
+<ul>
+<li><strong>The drivers do not need a server.</strong> The ODBC driver and <code>pydottalk</code> carry
+the engine with them and open the table files directly.</li>
+<li><strong>The two servers do different jobs.</strong> One serves tables and the other serves
+messages. They run as separate programs, and you can run either one alone.</li>
+</ul>
+<h2 id="engine"><a class="no-underline" href="#engine">Engine</a></h2>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Piece</th><th>What it does</th><th>How ready</th></tr></thead><tbody><tr><td><a href="/products/x64base-engine">x64base engine</a></td><td>Reads and writes DBF-family tables, memos, indexes and relations, with locks for shared use. <a href="/products/sqlsel">SQLsel</a> is its SQL.</td><td>Beta 1.e (1.4), released 2026-12-21. An evaluation release, not for production.</td></tr></tbody></table>
+<h2 id="servers"><a class="no-underline" href="#servers">Servers</a></h2>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Piece</th><th>What it does</th><th>How ready</th></tr></thead><tbody><tr><td>SQL server, <code>x64base_sqld</code></td><td>Serves tables to client programs over its own protocol, with member sign-in, transactions and row-level locks. Read-only unless a database is set to allow writes.</td><td>Alpha 1.a. Built from source for Windows and Linux. Accepts connections from the same machine only, because it has no encryption yet.</td></tr><tr><td>BBS server, <code>dottalk_bbsd</code></td><td>Runs message boards with member sign-in and permissions. It also keeps the <em>conch</em>, a lock that lets only one job at a time change a shared source tree.</td><td>In daily use by the project. Built from source. Listens on its own machine only. Other machines reach it through a private network such as Tailscale, first done 2026-12-21.</td></tr></tbody></table>
+<h2 id="clients"><a class="no-underline" href="#clients">Clients</a></h2>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Piece</th><th>What it does</th><th>How ready</th></tr></thead><tbody><tr><td>Cascade app in client mode</td><td>Opens no tables itself. It reads and edits them through the SQL server.</td><td>Alpha 1.a. Runs on Windows and Linux, on the same machine as the server.</td></tr><tr><td><code>BBS REMOTE</code> command</td><td>Reads and posts to a BBS on another machine, from the shell.</td><td>In the beta download. Remote replies are refused in this release, and the command has not had its test between two machines yet.</td></tr><tr><td><code>ODBC</code> command</td><td>Reads other databases and saves their tables as x64base tables. It never writes to them.</td><td>Experimental. Proven with SQLite, Access and SQL Server 2022.</td></tr><tr><td>Sleet</td><td>The link to Snowflake. It uses the <code>ODBC</code> commands with Snowflake's own driver, to copy data in.</td><td>Rehearsed on one machine with a stand-in database. <strong>Not yet tried against a real Snowflake account.</strong> Sending data to Snowflake is not built.</td></tr></tbody></table>
+<h2 id="drivers"><a class="no-underline" href="#drivers">Drivers</a></h2>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Piece</th><th>What it does</th><th>How ready</th></tr></thead><tbody><tr><td><a href="/products/odbc">ODBC driver</a></td><td>Lets Access, Excel, LibreOffice Base, .NET and other ODBC programs use x64base tables. Read-only unless the connection asks to write.</td><td>Pre-release 0.3.9, for Windows and Linux (x86-64). No installer; you register it by hand.</td></tr><tr><td><a href="/docs/engine/python-integration"><code>pydottalk</code></a></td><td>Lets Python scripts open tables directly.</td><td>Built from source. The user manual teaches reading only.</td></tr><tr><td>JDBC driver, for Java</td><td>Would let Java programs use the SQL server.</td><td>Not built. The protocol it would speak is written, and the SQL server uses it.</td></tr></tbody></table>
+<h2 id="apps"><a class="no-underline" href="#apps">Apps</a></h2>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Piece</th><th>What it does</th><th>How ready</th></tr></thead><tbody><tr><td><a href="/products/dottalk">DotTalk++</a></td><td>The command shell, and the main way to use the engine. Includes <a href="/products/dotscript">DotScript</a> for scripts and <a href="/products/talk">TALK</a> for questions to a local AI model.</td><td>In the beta download for Windows. Builds from source on Linux and <a href="/docs/getting-started/android">Android</a>. <code>TALK</code> is experimental.</td></tr><tr><td><a href="/docs/talk-family/arctic">ArcticTalk</a></td><td>A full-screen text interface over the shell.</td><td>In the beta download: type <code>ARCTICTALK</code>.</td></tr><tr><td>ArcticTalk Workbench</td><td>The windowed interface: tables, saved workspaces and a live session.</td><td>The project's main GUI since 2026-12-15. Built from source; not in the beta download.</td></tr><tr><td>Cascade ERP sample app</td><td>A small business application over a sample company database. It shows that the engine can carry a real program.</td><td>Alpha 1.a. Built from source. Customers, orders and items can be edited; the other screens are read-only.</td></tr></tbody></table>
+<p>DotTalk++, ArcticTalk and the Workbench also run on an Android phone. That is
+experimental and has been done on one phone.</p>
+<h2 id="for-learning"><a class="no-underline" href="#for-learning">For learning</a></h2>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Piece</th><th>What it does</th><th>How ready</th></tr></thead><tbody><tr><td><a href="/products/labtalk">LabTalk</a></td><td>Lessons, labs and cases that run on the real engine.</td><td>Alpha.</td></tr><tr><td><a href="/downloads">Manuals</a> and this site</td><td>Explain each piece, and record the test runs behind the claims.</td><td>In place, and updated as the engine changes.</td></tr></tbody></table>
+<h2 id="what-has-not-been-done-yet"><a class="no-underline" href="#what-has-not-been-done-yet">What has not been done yet</a></h2>
+<ul>
+<li>No client has used the SQL server from another machine.</li>
+<li>The <code>BBS REMOTE</code> command has not been tested between two machines.</li>
+<li>Sleet has not connected to Snowflake.</li>
+<li>Neither server encrypts its own traffic.</li>
+<li>There is no single download that installs the whole suite.</li>
+</ul>
+<h2 id="where-to-go-deeper"><a class="no-underline" href="#where-to-go-deeper">Where to go deeper</a></h2>
+<ul>
+<li><a href="/docs/engine/architecture">Engine architecture</a>: the layers inside the engine.</li>
+<li><a href="/docs/engine/proven-capabilities">Proven capabilities</a>: what has been shown to work, and how.</li>
+<li><a href="/docs/engine/pinocchio-benchmarks">Pinocchio benchmarks</a>: how x64base compares with mature databases.</li>
+<li>Developer manual chapters:
+<a href="/downloads/current/developer-manual-latest.html#dev-47-x64base_sqld-and-the-xwp-wire-protocol">SQL server</a>,
+<a href="/downloads/current/developer-manual-latest.html#dev-38-bbs-chat-and-the-bbsd-daemon">BBS server</a>,
+<a href="/downloads/current/developer-manual-latest.html#dev-48-the-cascade-erp-sample-app">Cascade app</a>,
+<a href="/downloads/current/developer-manual-latest.html#dev-49-the-odbc-command-reading-other-databases">ODBC command</a>.</li>
+</ul>
+<h2 id="credits"><a class="no-underline" href="#credits">Credits</a></h2>
+<p>The map is drawn with <a href="https://mermaid.js.org/">Mermaid</a>. "The conch" comes from
+William Golding's <em>Lord of the Flies</em>. Access, Excel, SQL Server and .NET are
+Microsoft products, and Snowflake, Tailscale, LibreOffice and Android belong to
+their owners. None of them is affiliated with x64base. The full list is on
+<a href="/docs/dev/third-party-acknowledgements">Third-Party Credits</a>.</p>0:{"rsc":["$","$1","c",{"children":[["$","div",null,{"children":[["$","nav",null,{"aria-label":"Breadcrumb","className":"mb-6 text-sm text-muted","children":["$","ol",null,{"className":"flex flex-wrap items-center gap-2","children":[["$","li","/",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/?v=8aedb9368d28","children":"Home"}],["$","span",null,{"className":"text-border","children":"/"}]]}],["$","li","/products",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/products/?v=8aedb9368d28","children":"Products"}],["$","span",null,{"className":"text-border","children":"/"}]]}],["$","li","/products/suite",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/products/suite/?v=8aedb9368d28","children":"The x64base Suite"}],null]}]]}]}],["$","h1",null,{"className":"text-3xl font-semibold tracking-tight","children":"The x64base Suite"}],["$","p",null,{"className":"mt-2 text-muted","children":"One engine, and the servers, clients, drivers and apps built on it: what each piece does, how they connect, and how ready each one is."}],null,["$","div",null,{"className":"mt-8","children":["$","article",null,{"className":"prose dark:prose-invert max-w-none prose-a:text-brand prose-a:no-underline hover:prose-a:underline prose-code:break-words prose-code:whitespace-normal prose-code:rounded prose-code:bg-bg/50 prose-code:px-1 prose-code:py-0.5 prose-code:before:content-none prose-code:after:content-none prose-pre:border prose-pre:border-border prose-pre:bg-bg/30 prose-pre:text-fg [&_pre_code]:text-fg [&_pre_code_span]:text-inherit [&_pre_code]:whitespace-pre-wrap","dangerouslySetInnerHTML":{"__html":"$2"},"children":null}]}]]}],null,"$L3"]}],"isPartial":false,"staleTime":300,"varyParams":null,"buildId":"vh5P_wEXyLlckE5gQdGYh"}
+3:["$","$L4",null,{"children":["$","$5",null,{"name":"Next.MetadataOutlet","children":"$@6"}]}]
+6:null

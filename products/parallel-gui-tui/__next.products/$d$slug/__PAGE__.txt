@@ -1,29 +1,80 @@
 1:"$Sreact.fragment"
-4:I[97367,["/_next/static/chunks/2pv8cdwdd1cwn.js","/_next/static/chunks/14mumt5_n0xhi.js"],"OutletBoundary"]
+4:I[97367,["/_next/static/chunks/19m3fugwbonbq.js","/_next/static/chunks/14mumt5_n0xhi.js"],"OutletBoundary"]
 5:"$Sreact.suspense"
-2:T2b73,<h2 id="overview"><a class="no-underline" href="#overview">Overview</a></h2>
-<p>Parallel GUI/TUI is the DotTalk++ Workbench product lane for keeping graphical
-and terminal interfaces aligned over the same x64base and DotTalk++ runtime.</p>
-<p>The goal is a shared engine truth: the GUI, TUI, CLI, browser, and workbench
-surfaces should report the same work areas, table-buffer state, relation graph,
-tuple output, command results, help metadata, and diagnostics.</p>
-<p>Arctic is the code name for the TUI version. Arctic is not the family group and
-is not positioned as one of the main products.</p>
-<h2 id="scope"><a class="no-underline" href="#scope">Scope</a></h2>
+2:T323a,<h2 id="overview"><a class="no-underline" href="#overview">Overview</a></h2>
+<p>Parallel GUI/TUI is the idea that every x64base interface shows the same truth.
+The windows, the text screens and the dot prompt report the same work areas,
+buffered edits, relations and command results, because they run the same engine.</p>
+<p><strong>As of 2026-12-22 there are three interfaces to use, and one that is frozen:</strong></p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Interface</th><th>Open it with</th><th>How ready</th></tr></thead><tbody><tr><td>DotTalk++ prompt</td><td><code>dottalkpp</code></td><td>In the beta download.</td></tr><tr><td>Text screens (code name Arctic)</td><td><code>ARCTICTALK</code></td><td>In the beta download.</td></tr><tr><td><strong>ArcticTalk Workbench</strong>, the main window</td><td><code>WORKBENCH</code></td><td>Built from source on Windows; not in the beta download. Also runs on one Android phone, experimental.</td></tr><tr><td>DotTalk++ Workbench, the older window</td><td><code>APPGUI</code> or <code>GUI</code></td><td>Frozen as alpha since 2026-12-15. It still opens, and says it is frozen.</td></tr></tbody></table>
+<h2 id="arctictalk-workbench-the-main-window"><a class="no-underline" href="#arctictalk-workbench-the-main-window">ArcticTalk Workbench, the main window</a></h2>
+<p>The ArcticTalk Workbench has been the project's main GUI since 2026-12-15. It
+has the engine built in and runs commands with the same code as the dot prompt,
+so a command typed in the window does what it does at the prompt.</p>
+<p><a href="/images/evidence/arctictalk-workbench-live-session-evidence-20261222.png"><img src="/images/evidence/arctictalk-workbench-live-session-evidence-20261222.png" alt="The ArcticTalk Workbench on its Live session page: a workspace tree on the left, a command box holding BROWSE, and the STUDENTS table in MAJOR order with 200 records, record 14 marked Current and its fields listed beside the grid"></a></p>
+<p><em>The Live session page on Windows, 2026-12-22, at commit <code>f8d4c8bf</code>: a sample
+table of fictional students, in order of major. A script typed the commands for
+this <a href="https://github.com/deraldg/x64base/blob/development/labtalk/proofs/runs/20261222_085800_interface_workbench_starter.txt">recorded run</a>,
+which lists the same first five records at the dot prompt.</em></p>
+<p>It has five pages:</p>
 <ul>
-<li>DotTalk++ Workbench GUI and preview surfaces.</li>
-<li>Arctic TUI menus, panes, tuple grids, and record popups.</li>
-<li>CLI evidence that proves the same commands and runtime state outside the GUI.</li>
-<li>Shared command routing, HELP/SelfDoc metadata, workspaces, relations, table
-buffers, and output readback.</li>
+<li><strong>Saved catalogs</strong>: your saved workspaces and their history. Look inside one,
+or load it.</li>
+<li><strong>Live session</strong>: open workspaces and tables, type commands, browse, filter,
+order and seek. Edits made with the page's buttons wait until you commit them.</li>
+<li><strong>Database images</strong>: look inside a database stored in a file or a memo field,
+and load it into RAM.</li>
+<li><strong>Paths and defaults</strong>: see and change where the session looks for its files.</li>
+<li><strong>Metadata</strong>: a read-only view of the data dictionary, with changes between
+dates and a list of things to review.</li>
 </ul>
-<h2 id="the-dottalk-workbench-as-it-stands"><a class="no-underline" href="#the-dottalk-workbench-as-it-stands">The DotTalk++ Workbench, as it stands</a></h2>
+<p>The window is a separate program. <code>WORKBENCH</code> starts it on the same data folder
+as your prompt, but not on the same session: tables open at the prompt are not
+open in the window. The command also refuses a Workbench built from a different
+commit than the prompt, so an old window never opens new data by accident.</p>
+<p>Some things still need the prompt: full-screen text browsers such as <code>ERSATZ</code>,
+and commands that stop to ask you a question.</p>
+<p>The window is described in a table and generated from it. See
+<a href="/docs/dev/application-ui-dsl-lane">the application UI lane</a> for how, and the
+<a href="https://github.com/deraldg/x64base/blob/development/gui/uidef/WORKBENCH.md">Workbench guide</a>
+for every button.</p>
+<h2 id="the-older-dottalk-workbench-frozen"><a class="no-underline" href="#the-older-dottalk-workbench-frozen">The older DotTalk++ Workbench (frozen)</a></h2>
 <blockquote>
-<p><strong>Alpha.</strong> Workbench is an active development surface. Its screenshots are
-runtime evidence, including visible warnings and development-build labels,
-rather than release-polish claims.</p>
+<p><strong>Frozen as alpha since 2026-12-15.</strong> This section describes the older window
+as it was in August 2026. Its screenshots are kept as runtime evidence,
+warnings included.</p>
 </blockquote>
-<p>The Workbench is the wxWidgets front end, launched from the shell by <code>APPGUI</code>
+<p>The older Workbench is a wxWidgets front end, launched from the shell by <code>APPGUI</code>
 (alias <code>GUI</code>). It is one window over the same engine the CLI drives -- not a
 second implementation of the table mechanics -- and it reaches the runtime
 through the command bridge, so a menu action and a typed command travel the same
@@ -92,35 +143,22 @@ container. Inspection names the boundary and performs no hydration.</em></p>
 <p><a href="/images/evidence/dottalk-workbench-minidb-rebuild-alpha-20260826.png"><img src="/images/evidence/dottalk-workbench-minidb-rebuild-alpha-20260826.png" alt="Alpha Workbench evidence inspecting a MINIDB 1 memo and reporting a complete rebuild of 13 tables and 11 index containers"></a></p>
 <p><em>A database as a value: inspect the carrier, validate its members, rebuild the
 database into RAM, then open the resulting workspace in the same Workbench.</em></p>
-<h3 id="early-multi-workspace-work"><a class="no-underline" href="#early-multi-workspace-work">Early multi-workspace work</a></h3>
-<p>Co-residency and nesting have since landed. Several workspaces are resident at
-once (<code>OPEN</code> and <code>LOAD</code> are both additive since 2026-08-26), a workspace records
-its parent's durable id and its depth when it is created, cycles are refused, and
-<code>DESTROY</code> retires only an empty, childless workspace.</p>
-<p>What the architectural issue reduced to is <strong>scope</strong>: each hydrated MINIDB still
-needs an owned RAM root so identical table names do not collapse into one global
-namespace, and cross-workspace name resolution is still open. The lane stays
-Alpha because that surface is still moving -- not because the behaviour is
-unproven.</p>
-<p>The house rule behind both behaviours is the same one the engine follows: a
+<p>Both windows follow the same rule as the engine: a
 surface that cannot do what you asked should refuse and name the reason, not
 proceed and look successful.</p>
-<h2 id="current-status"><a class="no-underline" href="#current-status">Current Status</a></h2>
-<p>This is an active <strong>Alpha</strong> lane. Runtime screenshots show real GUI, TUI, and CLI
-states, but they are evidence artifacts, not final release-polish claims.</p>
-<p>Two things are visible in current Workbench evidence and are recorded here
-rather than smoothed. A directory scan can admit a table's own backup sidecar as
-an extra area, so an area count may exceed the table count for a directory; the
-scanner's admission rules are under review. And a workspace load whose posture
+<h3 id="two-known-problems-in-the-older-window"><a class="no-underline" href="#two-known-problems-in-the-older-window">Two known problems in the older window</a></h3>
+<p>Both are visible in its August evidence and are recorded here rather than
+smoothed. A directory scan can admit a table's own backup sidecar as
+an extra area, so an area count may exceed the table count for a directory. And a workspace load whose posture
 names a CDX container without selecting a tag warns that the active order could
-not be used and falls back to physical order -- the warning is correct, and
-carrying a tag selection through the load is open work.</p>
+not be used and falls back to physical order. The
+warning is correct.</p>
 <p><a href="/images/evidence/dottalk-workbench-workspace-open-directory-evidence-20260820.png"><img src="/images/evidence/dottalk-workbench-workspace-open-directory-evidence-20260820.png" alt="DotTalk++ Workbench after opening a directory of tables from disk, showing fourteen areas where thirteen tables exist because a table&#x27;s backup sidecar was admitted as an area, and a log pane warning that the active order could not be used and physical order was substituted"></a></p>
 <p><em>Both open items in one frame: fourteen areas over thirteen tables, and the
 order-unavailable warning. Published as-is rather than reshot, because a page
 that only shows the good frames is not evidence.</em></p>
 <p>See <a href="/docs/talk-family/parallel-gui-tui">Parallel GUI/TUI docs</a>,
 <a href="/docs/talk-family/arctic">Arctic TUI docs</a>, and the
-<a href="/docs/labtalk/runtime-evidence">Runtime Evidence Gallery</a>.</p>0:{"rsc":["$","$1","c",{"children":[["$","div",null,{"children":[["$","nav",null,{"aria-label":"Breadcrumb","className":"mb-6 text-sm text-muted","children":["$","ol",null,{"className":"flex flex-wrap items-center gap-2","children":[["$","li","/",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/?v=dedd7875cb36","children":"Home"}],["$","span",null,{"className":"text-border","children":"/"}]]}],["$","li","/products",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/products/?v=dedd7875cb36","children":"Products"}],["$","span",null,{"className":"text-border","children":"/"}]]}],["$","li","/products/parallel-gui-tui",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/products/parallel-gui-tui/?v=dedd7875cb36","children":"Parallel GUI/TUI"}],null]}]]}]}],["$","h1",null,{"className":"text-3xl font-semibold tracking-tight","children":"Parallel GUI/TUI"}],["$","p",null,{"className":"mt-2 text-muted","children":"DotTalk++ Workbench product lane for aligned graphical and terminal interfaces over the same runtime."}],null,["$","div",null,{"className":"mt-8","children":["$","article",null,{"className":"prose dark:prose-invert max-w-none prose-a:text-brand prose-a:no-underline hover:prose-a:underline prose-code:break-words prose-code:whitespace-normal prose-code:rounded prose-code:bg-bg/50 prose-code:px-1 prose-code:py-0.5 prose-code:before:content-none prose-code:after:content-none prose-pre:border prose-pre:border-border prose-pre:bg-bg/30 prose-pre:text-fg [&_pre_code]:text-fg [&_pre_code_span]:text-inherit [&_pre_code]:whitespace-pre-wrap","dangerouslySetInnerHTML":{"__html":"$2"},"children":null}]}]]}],null,"$L3"]}],"isPartial":false,"staleTime":300,"varyParams":null,"buildId":"wiTklgcTVPbhVc18cy5xO"}
+<a href="/docs/labtalk/runtime-evidence">Runtime Evidence Gallery</a>.</p>0:{"rsc":["$","$1","c",{"children":[["$","div",null,{"children":[["$","nav",null,{"aria-label":"Breadcrumb","className":"mb-6 text-sm text-muted","children":["$","ol",null,{"className":"flex flex-wrap items-center gap-2","children":[["$","li","/",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/?v=8aedb9368d28","children":"Home"}],["$","span",null,{"className":"text-border","children":"/"}]]}],["$","li","/products",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/products/?v=8aedb9368d28","children":"Products"}],["$","span",null,{"className":"text-border","children":"/"}]]}],["$","li","/products/parallel-gui-tui",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/products/parallel-gui-tui/?v=8aedb9368d28","children":"Parallel GUI/TUI"}],null]}]]}]}],["$","h1",null,{"className":"text-3xl font-semibold tracking-tight","children":"Parallel GUI/TUI"}],["$","p",null,{"className":"mt-2 text-muted","children":"The windows, text screens and dot prompt of x64base, all over the same engine, led by the ArcticTalk Workbench."}],null,["$","div",null,{"className":"mt-8","children":["$","article",null,{"className":"prose dark:prose-invert max-w-none prose-a:text-brand prose-a:no-underline hover:prose-a:underline prose-code:break-words prose-code:whitespace-normal prose-code:rounded prose-code:bg-bg/50 prose-code:px-1 prose-code:py-0.5 prose-code:before:content-none prose-code:after:content-none prose-pre:border prose-pre:border-border prose-pre:bg-bg/30 prose-pre:text-fg [&_pre_code]:text-fg [&_pre_code_span]:text-inherit [&_pre_code]:whitespace-pre-wrap","dangerouslySetInnerHTML":{"__html":"$2"},"children":null}]}]]}],null,"$L3"]}],"isPartial":false,"staleTime":300,"varyParams":null,"buildId":"vh5P_wEXyLlckE5gQdGYh"}
 3:["$","$L4",null,{"children":["$","$5",null,{"name":"Next.MetadataOutlet","children":"$@6"}]}]
 6:null
