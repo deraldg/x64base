@@ -936,7 +936,7 @@ promotions, each on its own typed approval, then the manual and the site.
 | Store re-stamp | PR 688, built three times as merges landed (runs `run5h`, `run5i`, `run5j`); final at development 61c0c2439. CMD_ARGS 2,797 -> 2,803, HELP_LINE 20,634 -> 20,649, HELP_SECTION/ARTIFACTS 12,166 -> 12,177, topics 689 identical; drift CLEAN |
 | Promotion -003 | `AUTH-FSRUN-RUN5-HELPMETA-PROMOTE-003`, plan `2F96F107`, ledger `8DD56B5E`: 6 replaced, 9 verified no-op, no rollback, E5 14/14, harvest 49,585 rows |
 | build | run `run5m` at `ad970bbe8`: 96 parts (+DEV-52, the Moodle/Canvas user chapter, the STEM article), 191 command pages, 85 functions, 44 figures, 3,200 headings, 42,284 lines; PDF 1,004 internal / 1,003 public. Manual drift gate PASS, 96 checked, 0 fail, 0 review |
-| site | downloads/current staged from the public build; documentation-progress re-derived (227 static pages, 224 indexed; the STEM hold took 12 pages out); three pages restating the counts edited; `npm run build` green |
+| site | downloads/current staged from the public build; documentation-progress re-derived (227 static pages, 224 indexed; the STEM hold took 12 pages out); three pages restating the counts edited; Vocabulary Index re-emitted (126 coined + 35 product = the manual's 161 terms, only the commit stamp moved); `npm run build` green |
 | matrix, preflight | all gates PASS except step 4 "store current", because PR 691 (src/cli) merged after the pin. Expected; the next store re-stamp clears it |
 
 **What this run taught:**
@@ -955,6 +955,9 @@ promotions, each on its own typed approval, then the manual and the site.
    progress on a new day moves `as_of_date`, and six dated contracts then ask
    the pages to claim a review that day (news status, FAQ, freshness sweep,
    scorecard). Keep the sweep's date; the counts still update.
+   **Carried to the next run:** the site-wide dated sweep (news status,
+   current-work, agent-sync, FAQ, freshness sweep, scorecard), then move
+   `as_of_date` past 2026-12-19.
 4. **An idle interactive `dottalkpp.exe` is not a build.** Two runs waited on a
    dottalkpp an operator had left open in a PowerShell window (0 CPU over 30 s).
    Check its CPU and parent before counting it as busy.
