@@ -61,3 +61,10 @@ foreach ($n in 'user_quickstart_v1','user_first_table_v1','user_change_delete_v1
 
 A capture is evidence only for the build that wrote it. After an engine
 change, rerun the scripts and compare before you update a page.
+
+## TALK on Android (capture only)
+
+`user_talk_android_v1.console.txt` is a console capture, not a script in the
+run order above: it needs a phone, an Ollama server and, for route B, an SSH
+tunnel from a PC, so it cannot run from this folder. It backs
+[`../talk-on-android.md`](../talk-on-android.md) at M3. A scripted run is owed.

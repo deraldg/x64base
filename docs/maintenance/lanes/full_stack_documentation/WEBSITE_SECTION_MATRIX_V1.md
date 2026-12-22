@@ -9,12 +9,12 @@ Owner ruling 2026-12-07: every page and every section is categorized as static
 or dynamic, and as updated manually, automatically, or by AI, so each full-stack
 run knows what to update and why (AIF-033 M2).
 
-Rows: 1214 (232 pages, 982 sections).
+Rows: 1210 (221 pages, 989 sections).
 
 | content_kind | manual | automatic | ai |
 | --- | ---: | ---: | ---: |
 | static | 102 | 0 | 0 |
-| dynamic | 655 | 152 | 305 |
+| dynamic | 656 | 136 | 316 |
 
 ## Pages
 
@@ -58,7 +58,7 @@ Rows: 1214 (232 pages, 982 sections).
 | [docs/dev/selfdoc-feed-pipeline](https://x64base.com/docs/dev/selfdoc-feed-pipeline/) | maintained | dynamic | manual | 10 | docs/manuals/developer/generated/x64base_engine_feature_crosswalk_manual_section_v1.md; labtalk/reports/selfdoc/x64base_engine_feature_crosswalk_v1.csv; labtalk/reports/selfdoc/x64base_engine_feature_crosswalk_v1.md |
 | [docs/dev/selfdoc-website-publication](https://x64base.com/docs/dev/selfdoc-website-publication/) | maintained | dynamic | manual | 11 | docs/contracts/WEBSITE_SELFDOC_PUBLICATION_CONTRACT_V1.md |
 | [docs/dev/site-improvement-plan](https://x64base.com/docs/dev/site-improvement-plan/) | maintained | dynamic | manual | 9 | docs/maintenance/lanes/full_stack_documentation/WEBSITE_SECTION_MATRIX_V1.md |
-| [docs/dev/third-party-acknowledgements](https://x64base.com/docs/dev/third-party-acknowledgements/) | maintained | dynamic | manual | 11 | vcpkg.json; docs/ai-friendly/GNUCOBOL_ACKNOWLEDGEMENT_AND_TOOLCHAIN_V1.md |
+| [docs/dev/third-party-acknowledgements](https://x64base.com/docs/dev/third-party-acknowledgements/) | maintained | dynamic | manual | 12 | vcpkg.json; docs/ai-friendly/GNUCOBOL_ACKNOWLEDGEMENT_AND_TOOLCHAIN_V1.md |
 | [docs/dev/website-documentation-matrix](https://x64base.com/docs/dev/website-documentation-matrix/) | maintained_current | dynamic | manual | 22 | site:public/artifacts/documentation-progress-v1.json; site:public/artifacts/website-section-matrix-v1.json |
 | [docs/dev/x64de](https://x64base.com/docs/dev/x64de/) | maintained | dynamic | manual | 9 | docs/manuals/developer/dev/dev-52-x64base-development-environment.md; coordination/X64DE_PROCESSES.csv; x64de.ps1; tools/x64de/check_x64de.py |
 | [docs/dottalk/command-catalog](https://x64base.com/docs/dottalk/command-catalog/) | generated | dynamic | automatic | 2 | generator: tools/fullstack_docs/command_catalog_sync.py; shell_commands.cpp + @dottalk.usage |
@@ -109,6 +109,7 @@ Rows: 1214 (232 pages, 982 sections).
 | [docs/engine/workspaces](https://x64base.com/docs/engine/workspaces/) | maintained | dynamic | manual | 6 | contract: src/cli/cmd_workspace.cpp |
 | [docs/engine/x64-capacity-math](https://x64base.com/docs/engine/x64-capacity-math/) | derived | dynamic | ai | 11 | trinity headers + RECNO64/limits status |
 | [docs/engine/xbase-ecosystem-context](https://x64base.com/docs/engine/xbase-ecosystem-context/) | maintained | dynamic | manual | 7 | docs/manuals/developer/dev/dev-34-xbase-ecosystem-context-and-feature-comparison.md |
+| [docs/getting-started/android](https://x64base.com/docs/getting-started/android/) | derived | dynamic | ai | 10 | contract: docs/manuals/user/talk-on-android.md, docs/getting-started/ANDROID_TERMUX_QUICKSTART.md |
 | [docs/getting-started/faq](https://x64base.com/docs/getting-started/faq/) | maintained | dynamic | manual | 52 | site:public/artifacts/documentation-progress-v1.json |
 | [docs/getting-started/installation](https://x64base.com/docs/getting-started/installation/) | maintained | dynamic | manual | 11 | docs/manuals/user/install.md |
 | [docs/getting-started/overview](https://x64base.com/docs/getting-started/overview/) | maintained | dynamic | manual | 3 | docs/manuals/user/getting-started.md |
@@ -134,18 +135,6 @@ Rows: 1214 (232 pages, 982 sections).
 | [docs/labtalk/runtime-evidence](https://x64base.com/docs/labtalk/runtime-evidence/) | reported | dynamic | automatic | 11 | screenshot/transcript evidence gallery |
 | [docs/labtalk/sdlc](https://x64base.com/docs/labtalk/sdlc/) | maintained | dynamic | manual | 5 | docs/planning/SDLC_PDLC_PLANNING_ADOPTION_v0.md; labtalk/LABTALK_SDLC_FRAMEWORK_v0.md; labtalk/diagrams/LABTALK_SDLC_DIAGRAMS_v0.md |
 | [docs/labtalk/selfdoc-lane](https://x64base.com/docs/labtalk/selfdoc-lane/) | maintained | dynamic | manual | 4 | labtalk/diagrams |
-| [docs/labtalk/stem/artificial-intelligence](https://x64base.com/docs/labtalk/stem/artificial-intelligence/) | derived | dynamic | automatic | 0 | generator: tools/fullstack_docs/derive_stem_pages.py; labtalk/stem/LABTALK_STEM_NEEDS_V1.md |
-| [docs/labtalk/stem/computer-data-science](https://x64base.com/docs/labtalk/stem/computer-data-science/) | derived | dynamic | automatic | 0 | generator: tools/fullstack_docs/derive_stem_pages.py; labtalk/stem/LABTALK_STEM_NEEDS_V1.md |
-| [docs/labtalk/stem/computer-engineering](https://x64base.com/docs/labtalk/stem/computer-engineering/) | derived | dynamic | automatic | 0 | generator: tools/fullstack_docs/derive_stem_pages.py; labtalk/stem/LABTALK_STEM_NEEDS_V1.md |
-| [docs/labtalk/stem/cybersecurity](https://x64base.com/docs/labtalk/stem/cybersecurity/) | derived | dynamic | automatic | 0 | generator: tools/fullstack_docs/derive_stem_pages.py; labtalk/stem/LABTALK_STEM_NEEDS_V1.md |
-| [docs/labtalk/stem/digital-preservation](https://x64base.com/docs/labtalk/stem/digital-preservation/) | derived | dynamic | automatic | 0 | generator: tools/fullstack_docs/derive_stem_pages.py; labtalk/stem/LABTALK_STEM_NEEDS_V1.md |
-| [docs/labtalk/stem/educational-technology](https://x64base.com/docs/labtalk/stem/educational-technology/) | derived | dynamic | automatic | 0 | generator: tools/fullstack_docs/derive_stem_pages.py; labtalk/stem/LABTALK_STEM_NEEDS_V1.md |
-| [docs/labtalk/stem/electronic-communications](https://x64base.com/docs/labtalk/stem/electronic-communications/) | derived | dynamic | automatic | 0 | generator: tools/fullstack_docs/derive_stem_pages.py; labtalk/stem/LABTALK_STEM_NEEDS_V1.md |
-| [docs/labtalk/stem/hci-accessibility](https://x64base.com/docs/labtalk/stem/hci-accessibility/) | derived | dynamic | automatic | 0 | generator: tools/fullstack_docs/derive_stem_pages.py; labtalk/stem/LABTALK_STEM_NEEDS_V1.md |
-| [docs/labtalk/stem/information-systems](https://x64base.com/docs/labtalk/stem/information-systems/) | derived | dynamic | automatic | 0 | generator: tools/fullstack_docs/derive_stem_pages.py; labtalk/stem/LABTALK_STEM_NEEDS_V1.md |
-| [docs/labtalk/stem/mathematics](https://x64base.com/docs/labtalk/stem/mathematics/) | derived | dynamic | automatic | 0 | generator: tools/fullstack_docs/derive_stem_pages.py; labtalk/stem/LABTALK_STEM_NEEDS_V1.md |
-| [docs/labtalk/stem/software-engineering](https://x64base.com/docs/labtalk/stem/software-engineering/) | derived | dynamic | automatic | 0 | generator: tools/fullstack_docs/derive_stem_pages.py; labtalk/stem/LABTALK_STEM_NEEDS_V1.md |
-| [docs/labtalk/stem](https://x64base.com/docs/labtalk/stem/) | derived | dynamic | automatic | 4 | generator: tools/fullstack_docs/derive_stem_pages.py; labtalk/stem/LABTALK_STEM_NEEDS_V1.md |
 | [docs/labtalk/student-lessons](https://x64base.com/docs/labtalk/student-lessons/) | maintained | dynamic | manual | 5 | labtalk/lessons/student |
 | [docs/labtalk/suggest-a-lesson](https://x64base.com/docs/labtalk/suggest-a-lesson/) | maintained | dynamic | manual | 5 | labtalk/registries/lessons.yaml |
 | [docs/talk-family/arctic](https://x64base.com/docs/talk-family/arctic/) | maintained | dynamic | manual | 1 | docs/maintenance/ARCTICTALK_RETRO_TUI_WORKBENCH_LANE_V1.md; docs/gui/ARCTICTALK_BRANDING_AND_LINEAGE_V1.md |
@@ -504,6 +493,7 @@ inherited value is not repeated here.
 | [docs/dev/third-party-acknowledgements -- ODBC Clients We Test With](https://x64base.com/docs/dev/third-party-acknowledgements/#odbc-clients-we-test-with) |  |  |  | `4b416fef0` 2026-12-17 |
 | [docs/dev/third-party-acknowledgements -- Education and Integration Candidates](https://x64base.com/docs/dev/third-party-acknowledgements/#education-and-integration-candidates) |  |  |  | `4b416fef0` 2026-12-17 |
 | [docs/dev/third-party-acknowledgements -- Test and Benchmark Data](https://x64base.com/docs/dev/third-party-acknowledgements/#test-and-benchmark-data) |  |  |  | `4b416fef0` 2026-12-17 |
+| [docs/dev/third-party-acknowledgements -- Techniques We Borrow](https://x64base.com/docs/dev/third-party-acknowledgements/#techniques-we-borrow) |  |  |  | `4b416fef0` 2026-12-17 |
 | [docs/dev/third-party-acknowledgements -- Contributor Credits](https://x64base.com/docs/dev/third-party-acknowledgements/#contributor-credits) |  |  |  | `4b416fef0` 2026-12-17 |
 | [docs/dev/third-party-acknowledgements -- AI Systems](https://x64base.com/docs/dev/third-party-acknowledgements/#ai-systems) |  |  |  | `4b416fef0` 2026-12-17 |
 | [docs/dev/third-party-acknowledgements -- Website and Documentation Tooling](https://x64base.com/docs/dev/third-party-acknowledgements/#website-and-documentation-tooling) |  |  |  | `4b416fef0` 2026-12-17 |
@@ -875,6 +865,16 @@ inherited value is not repeated here.
 | [docs/engine/xbase-ecosystem-context -- What To Say](https://x64base.com/docs/engine/xbase-ecosystem-context/#what-to-say) |  |  |  |  |
 | [docs/engine/xbase-ecosystem-context -- Website Treatment](https://x64base.com/docs/engine/xbase-ecosystem-context/#website-treatment) |  |  |  |  |
 | [docs/engine/xbase-ecosystem-context -- Sources](https://x64base.com/docs/engine/xbase-ecosystem-context/#sources) |  |  |  |  |
+| [docs/getting-started/android -- 1. DotTalk++ on the phone](https://x64base.com/docs/getting-started/android/#1-dottalk-on-the-phone) |  |  |  |  |
+| [docs/getting-started/android -- 2. TALK, the house AI](https://x64base.com/docs/getting-started/android/#2-talk-the-house-ai) |  |  |  |  |
+| [docs/getting-started/android -- 3. Route A: a model on the phone](https://x64base.com/docs/getting-started/android/#3-route-a-a-model-on-the-phone) |  |  |  |  |
+| [docs/getting-started/android -- 4. Route B: a PC's model through an SSH tunnel](https://x64base.com/docs/getting-started/android/#4-route-b-a-pcs-model-through-an-ssh-tunnel) |  |  |  |  |
+| &nbsp;&nbsp;[docs/getting-started/android -- Keep the tunnel open](https://x64base.com/docs/getting-started/android/#keep-the-tunnel-open) |  |  |  |  |
+| &nbsp;&nbsp;[docs/getting-started/android -- One command for both routes](https://x64base.com/docs/getting-started/android/#one-command-for-both-routes) |  |  |  |  |
+| [docs/getting-started/android -- 5. ArcticTalk, the text UI](https://x64base.com/docs/getting-started/android/#5-arctictalk-the-text-ui) |  |  |  |  |
+| [docs/getting-started/android -- 6. The Workbench GUI](https://x64base.com/docs/getting-started/android/#6-the-workbench-gui) |  |  |  |  |
+| [docs/getting-started/android -- 7. Home-screen icons](https://x64base.com/docs/getting-started/android/#7-home-screen-icons) |  |  |  |  |
+| [docs/getting-started/android -- 8. Common problems](https://x64base.com/docs/getting-started/android/#8-common-problems) |  |  |  |  |
 | [docs/getting-started/faq -- Products](https://x64base.com/docs/getting-started/faq/#products) |  |  |  | `4b416fef0` 2026-12-17 |
 | &nbsp;&nbsp;[docs/getting-started/faq -- Is this a clone of classic xBase?](https://x64base.com/docs/getting-started/faq/#is-this-a-clone-of-classic-xbase) |  |  |  | `4b416fef0` 2026-12-17 |
 | &nbsp;&nbsp;[docs/getting-started/faq -- What is x64base?](https://x64base.com/docs/getting-started/faq/#what-is-x64base) |  |  |  | `4b416fef0` 2026-12-17 |
@@ -1108,10 +1108,6 @@ inherited value is not repeated here.
 | [docs/labtalk/selfdoc-lane -- Current Flow](https://x64base.com/docs/labtalk/selfdoc-lane/#current-flow) |  |  |  |  |
 | [docs/labtalk/selfdoc-lane -- Evidence Rules](https://x64base.com/docs/labtalk/selfdoc-lane/#evidence-rules) |  |  |  |  |
 | [docs/labtalk/selfdoc-lane -- Local Source](https://x64base.com/docs/labtalk/selfdoc-lane/#local-source) |  |  |  |  |
-| [docs/labtalk/stem -- What STEM means here](https://x64base.com/docs/labtalk/stem/#what-stem-means-here) |  |  |  |  |
-| [docs/labtalk/stem -- The fields](https://x64base.com/docs/labtalk/stem/#the-fields) |  |  |  |  |
-| [docs/labtalk/stem -- How to read the field pages](https://x64base.com/docs/labtalk/stem/#how-to-read-the-field-pages) |  |  |  |  |
-| [docs/labtalk/stem -- Credits](https://x64base.com/docs/labtalk/stem/#credits) |  |  |  |  |
 | [docs/labtalk/student-lessons -- Current Student Lesson Seeds](https://x64base.com/docs/labtalk/student-lessons/#current-student-lesson-seeds) |  |  |  |  |
 | [docs/labtalk/student-lessons -- First Lesson Shape](https://x64base.com/docs/labtalk/student-lessons/#first-lesson-shape) |  |  |  |  |
 | [docs/labtalk/student-lessons -- Candidate Path: Records, Fields, and Tables](https://x64base.com/docs/labtalk/student-lessons/#candidate-path-records-fields-and-tables) |  |  |  |  |
