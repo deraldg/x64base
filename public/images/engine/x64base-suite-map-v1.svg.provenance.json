@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "diagram_id": "x64base-suite-map-v1",
+  "path": "public/images/engine/x64base-suite-map-v1.svg",
+  "derived_from": [
+    "diagrams/sources/x64base_suite_map_v1.mmd"
+  ],
+  "upstream_authority": "ccode:labtalk/diagrams/x64base_suite_map_v1.mmd",
+  "generator": "@mermaid-js/mermaid-cli@11.16.0",
+  "generator_config": "diagrams/mermaid-config.json",
+  "source_sha256": "58bfd321e8ffd917713f45b0a72b6582c67559c00b364af38ea0da50ec74950d",
+  "output_sha256": "dc91a5a2f365dda940857e348f7e3bf96e712166f9f87118eaac06d32697d7ae",
+  "truth_status": "source-derived",
+  "review_status": "review-needed"
+}
