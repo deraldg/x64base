@@ -12,6 +12,7 @@
 // without VFP. Real-file proof (VFPX Northwind/employee) is recorded in
 // docs/maintenance/GENERAL_FIELD_FPT_READS_SCOPING_V1.md.
 
+#include "xbase.hpp"
 #include "xbase/dbf_create.hpp"
 #include "xbase/fpt_reader.hpp"
 #include "xbase/ole_unwrap.hpp"
@@ -149,12 +150,64 @@ static void seed_checks(const fs::path& dir) {
     }
 }
 
+// DQ-0242: a new row's empty Blob (W) slot is block 0, four zero bytes, as M, G
+// and P already were (AIF-070 W0). Spaces there would be a pointer to block
+// 0x20202020. Checked after the append and again after the row is rewritten; a
+// slot that holds a pointer keeps it.
+static void blank_slot_checks(const fs::path& dir) {
+    using namespace xbase::dbf_create;
+    const fs::path dbf = dir / "blankw.dbf";
+    std::vector<FieldSpec> spec(3);
+    spec[0].name = "ID"; spec[0].type = 'N'; spec[0].len = 4;
+    spec[1].name = "NOTES"; spec[1].type = 'M'; spec[1].len = 4;
+    spec[2].name = "PIC"; spec[2].type = 'C'; spec[2].len = 4;   // retyped below; CREATE has no VFP W
+    std::string err;
+    CHECK(create_dbf(dbf.string(), spec, Flavor::VFP, err));
+    {
+        std::fstream f(dbf, std::ios::in | std::ios::out | std::ios::binary);
+        f.seekp(32 + 2 * 32 + 11);
+        f.put('W');
+    }
+    const auto slots = [&dbf](int row) {   // NOTES and PIC of a 0-based row
+        std::ifstream in(dbf, std::ios::binary);
+        const std::string b((std::istreambuf_iterator<char>(in)), {});
+        const auto u16 = [&b](std::size_t at) {
+            return std::size_t(static_cast<unsigned char>(b.at(at))) |
+                   (std::size_t(static_cast<unsigned char>(b.at(at + 1))) << 8);
+        };
+        return b.substr(u16(8) + std::size_t(row) * u16(10) + 5, 8);
+    };
+    {
+        xbase::DbArea a;
+        a.open(dbf.string());
+        CHECK(a.fields().at(2).type == 'W');
+        CHECK(a.appendBlank());
+    }
+    CHECK(slots(0) == std::string(8, '\0'));
+    {
+        xbase::DbArea a;
+        a.open(dbf.string());
+        CHECK(a.gotoRec(1) && a.readCurrent() && a.set(1, "1") && a.writeCurrent());
+        CHECK(a.set(3, std::string()) && a.writeCurrent());
+    }
+    CHECK(slots(0) == std::string(8, '\0'));
+    {
+        xbase::DbArea a;
+        a.open(dbf.string());
+        CHECK(a.gotoRec(1) && a.readCurrent());
+        CHECK(a.set(3, std::string("\x08\0\0\0", 4)) && a.writeCurrent());
+        CHECK(a.set(1, "2") && a.writeCurrent());
+    }
+    CHECK(slots(0) == std::string(4, '\0') + std::string("\x08\0\0\0", 4));
+}
+
 int main() {
     ole_checks();
 
     const fs::path dir = fs::temp_directory_path() / "dottalk_fpt_reader_test";
     fs::create_directories(dir);
     seed_checks(dir);
+    blank_slot_checks(dir);
 
     const std::uint32_t bs = 64;
     std::vector<unsigned char> b(512, 0);
