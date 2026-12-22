@@ -202,6 +202,18 @@ const startPoints = [
   }
 ];
 
+// Written by hand, unlike the derived cards it sits beside (owner, 2026-12-22:
+// an Android/ARM notice under the ODBC "Binding surface" card). It opens a
+// milestone page and has no developer-manual chapter, so it can't be a row in the
+// engine tree's home_cards_v1.csv. If it gets a chapter, add the row and delete this.
+const androidNotice = {
+  kicker: "Platform",
+  title: "x64base on Android and ARM",
+  text: "The engine and the DotTalk++ shell run natively on a 64-bit ARM Android phone, inside Termux, and gave correct answers to all 23 queries of a TPC-H-derived check.",
+  href: "/docs/engine/android-native-milestone",
+  linkLabel: "Android milestone"
+};
+
 export default function HomePage() {
   return (
     <div className="space-y-16">
@@ -327,16 +339,16 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* New in x64base: DERIVED from the engine tree (lib/home-cards.ts). Do not
-          add a card here by hand; add a row to docs/manuals/anchors/home_cards_v1.csv
+      {/* New in x64base: DERIVED from the engine tree (lib/home-cards.ts), except the
+          Android notice (androidNotice above). Do not add a card here by hand; add a row to docs/manuals/anchors/home_cards_v1.csv
           in the engine tree, give it a manual chapter, and re-derive. */}
       <section aria-labelledby="new-in-x64base" className="rounded-lg border border-border bg-card/40 p-5">
         <p className="font-mono text-xs uppercase tracking-wide text-brand">New in x64base</p>
         <h2 id="new-in-x64base" className="mt-2 text-2xl font-semibold tracking-tight">
-          Recently landed, each with its developer-manual chapter.
+          Recently landed, each with its chapter or milestone page.
         </h2>
         <p className="mt-2 text-sm leading-6 text-muted">
-          Every card opens its chapter in the developer manual. The dated record, with the commits behind
+          Each card opens its developer-manual chapter, or its milestone page. The dated record, with the commits behind
           each item, is in <Link href="/news" className="font-semibold text-brand hover:underline">News</Link>.
         </p>
         <div className="mt-5 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
@@ -354,6 +366,17 @@ export default function HomePage() {
               </span>
             </a>
           ))}
+          <Link
+            href={androidNotice.href}
+            className="group rounded-lg border border-border bg-card/70 p-5 shadow-soft transition hover:border-brand/60 hover:bg-card/90"
+          >
+            <p className="font-mono text-xs text-muted">{androidNotice.kicker}</p>
+            <h3 className="mt-2 text-lg font-semibold tracking-tight">{androidNotice.title}</h3>
+            <p className="mt-2 text-sm leading-6 text-muted">{androidNotice.text}</p>
+            <span className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-brand">
+              {androidNotice.linkLabel} <ArrowRight size={14} aria-hidden="true" />
+            </span>
+          </Link>
         </div>
       </section>
       <section className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
