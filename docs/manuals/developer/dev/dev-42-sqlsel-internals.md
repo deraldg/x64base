@@ -682,7 +682,7 @@ only on a tie of longer numbers. Text printed from a double (`B` fields, SUM,
 AVG, computed columns) is marked approximate and keeps the double comparison.
 Hash-join buckets still use the double, because the exact test follows.
 `SQLSEL_LONG_DIGITS` (31 row sets against SQLite, plus three COUNT FOR
-counts) is explicit-run.
+counts and two column copy counts) is explicit-run.
 
 **Joins over relations** (2026-12-11). `SQLSEL_DERIVED` (14 row sets) and
 `SQLSEL_COMMA_JOIN` (12 row sets, an intentional cross product, a WHERE

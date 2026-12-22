@@ -1140,7 +1140,7 @@ constexpr std::array<RegressionSpec, 226> kRegressionSpecs{{
     {
         "SQLSEL_LONG_DIGITS",
         "sqlsel_long_digits_regression.dts",
-        "Values of more than 15 digits compared exactly (DQ-0250 step 1, 2026-12-22 PT; owner card \"Approve all, start step 1\", ruling MS-d). SQLSEL compared two numeric-looking values as doubles, so '123456789012345672' equalled '123456789012345673' and different values were merged or matched with no warning. Thirty-one SQLsel row sets are compared with an in-run SQLite oracle over three SANDBOX x64 tables whose C(20) and N(20,0) fields hold neighbouring 18-digit values: DISTINCT, GROUP BY, COUNT(DISTINCT), WHERE with every comparison, BETWEEN, IN and NOT IN over lists and subqueries, ORDER BY, MIN and MAX, two- and three-table joins, correlated EXISTS and aggregate subqueries, UNION, INTERSECT and EXCEPT, and scalar subquery answers. Three of them pin the exception: a B field is a double and still equals the N field of the same amount. Four compare TIMESTAMP literals and a T field with fractions of a second. COUNT FOR shares the evaluator and is checked three times. Self-erasing SANDBOX fixtures; needs no index; mints no catalog rows. Explicit-run pending soak.",
+        "Values of more than 15 digits compared exactly (DQ-0250 step 1, 2026-12-22 PT; owner card \"Approve all, start step 1\", ruling MS-d). SQLSEL compared two numeric-looking values as doubles, so '123456789012345672' equalled '123456789012345673' and different values were merged or matched with no warning. Thirty-one SQLsel row sets are compared with an in-run SQLite oracle over three SANDBOX x64 tables whose C(20) and N(20,0) fields hold neighbouring 18-digit values: DISTINCT, GROUP BY, COUNT(DISTINCT), WHERE with every comparison, BETWEEN, IN and NOT IN over lists and subqueries, ORDER BY, MIN and MAX, two- and three-table joins, correlated EXISTS and aggregate subqueries, UNION, INTERSECT and EXCEPT, and scalar subquery answers. Three of them pin the exception: a B field is a double and still equals the N field of the same amount. Four compare TIMESTAMP literals and a T field with fractions of a second. COUNT FOR shares the evaluator and is checked three times. Two COUNT(*) statements over a column copy check that a tie with a short number is still answered from the copy and a tie with a long one from the rows. Self-erasing SANDBOX fixtures; needs no index; mints no catalog rows. Explicit-run pending soak.",
         false,
         false,
         RegressionValidator::SqlselLongDigitsV1,
@@ -4546,7 +4546,25 @@ bool validate_sqlsel_long_digits(const std::string& transcript)
         std::cout << "SQLSEL_LONG_DIGITS: FAIL -- COUNT FOR answered '" << counts << "', expected 2, 2, 1.\n";
         return false;
     }
-    std::cout << "SQLSEL_LONG_DIGITS: PASS -- 31/31 row sets equal SQLite; COUNT FOR 3/3.\n";
+    // The column copy decides a tie with a short number itself; a tie with a
+    // long number is left to the rows. Both COUNT(*) answers are 2.
+    lines.clear();
+    if (!transcript_block(transcript, "LD-COPY-BEGIN", "LD-COPY-END", lines, error)) {
+        std::cout << "SQLSEL_LONG_DIGITS: FAIL -- " << error << "\n";
+        return false;
+    }
+    std::size_t from_copy = 0;
+    std::size_t answers = 0;
+    for (const std::string& line : lines) {
+        if (line.find("SQLSEL COUNT(*) read from the column copy") != std::string::npos) ++from_copy;
+        if (line == "2") ++answers;
+    }
+    if (from_copy != 1 || answers != 2) {
+        std::cout << "SQLSEL_LONG_DIGITS: FAIL -- column copy block: " << from_copy
+                  << " answer(s) from the copy (expected 1), " << answers << " of 2 counts right.\n";
+        return false;
+    }
+    std::cout << "SQLSEL_LONG_DIGITS: PASS -- 31/31 row sets equal SQLite; COUNT FOR 3/3; column copy 2/2.\n";
     return true;
 }
 

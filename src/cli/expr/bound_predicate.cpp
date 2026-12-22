@@ -27,6 +27,7 @@
 #include "xbase_field_getters.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <cctype>
 #include <cstdlib>
@@ -210,9 +211,14 @@ struct Binder {
             n.kind = NodeKind::NumLeaf;
             const auto* number = static_cast<const LitNumber*>(lit);
             n.num = number->v;
+            // A short literal can only tie a longer field value when it is so
+            // large that the field's scale adds digits past the 15th. Below
+            // that (24 against N(17,2)) equal doubles are equal numbers.
+            const auto& fd = area.fields()[static_cast<std::size_t>(field1 - 1)];
             n.long_digits = !number->text.empty() &&
                 (plain_number_exceeds_double(number->text) ||
-                 static_cast<std::size_t>(area.fields()[static_cast<std::size_t>(field1 - 1)].length) > kExactDoubleDigits);
+                 (static_cast<std::size_t>(fd.length) > kExactDoubleDigits &&
+                  std::fabs(n.num) >= std::pow(10.0, static_cast<int>(kExactDoubleDigits) - static_cast<int>(fd.decimals))));
         } else if (type == 'C' && typeid(*lit) == typeid(LitString)) {
             const std::string& v = static_cast<const LitString*>(lit)->v;
             // A literal that reads as a number would let compare_exprs compare
