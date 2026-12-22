@@ -62,6 +62,15 @@ enum class NumericFit { Ok, Blank, Format, Overflow };
 NumericFit format_fixed_numeric(const std::string& raw, int width, int decimals,
                                 std::string& out);
 
+// The one T (datetime) text rule, shared by the T codec and the cli write gate.
+// Takes YYYYMMDD (midnight) or YYYYMMDDHHMMSS with an optional fraction, spaces
+// ignored; digits past the millisecond round to the nearest one (DQ-0250
+// ruling MS-c). `out` is the text to store: the input when it has no fraction,
+// else YYYYMMDDHHMMSS, plus .mmm when the milliseconds are not zero. A blank
+// gives "". False for text that is no date and time, or that rounds past the
+// end of year 9999. *rounded (when given) says a non-zero digit was dropped.
+bool normalize_datetime_text(const std::string& raw, std::string& out, bool* rounded = nullptr);
+
 // A STORED N/F cell that a same-width copy (COPY TO AS, SORT) may re-encode:
 // a blank, a number that fits, or a foreign all-asterisk overflow marker,
 // which the copy keeps as it is. False for text that is not a number or a

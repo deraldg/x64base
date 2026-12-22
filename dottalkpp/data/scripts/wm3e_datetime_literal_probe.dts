@@ -3,7 +3,7 @@
 ; AIF-177 WM-3e -- SQL datetime literals into a T field, under the owner's
 ; ruling of 2026-12-04 ("y all 5"; X64BASE_ODBC_WRITE_MODE_SCOPING_V1.md
 ; s15.2): a T field holds UTC; Z and no-zone are stored as written, an offset
-; is converted to UTC, '.000' is accepted, a non-zero fraction is refused, a
+; is converted to UTC, a fraction is kept to the millisecond (DQ-0250), a
 ; datetime into a D field is refused. Run with X64BASE_SQLSEL_RESULT_TRACE set
 ; to see the SQLSTATE of each refusal.
 ;
@@ -37,9 +37,9 @@ SQLSEL INSERT INTO WM3EDL (ID,T1) VALUES (9,'2024-01-15T13:45:00+05')
 SQLSEL INSERT INTO WM3EDL (ID,T1) VALUES (10,'2024-01-15')
 SQLSEL INSERT INTO WM3EDL (ID,T1) VALUES (11,'20240115134500')
 SQLSEL INSERT INTO WM3EDL (ID,T1) VALUES (12,NULL)
+SQLSEL INSERT INTO WM3EDL (ID,T1) VALUES (20,'2024-01-15T13:45:00.500')
 
 ; --- refused -----------------------------------------------------------------
-SQLSEL INSERT INTO WM3EDL (ID,T1) VALUES (20,'2024-01-15T13:45:00.500')
 SQLSEL INSERT INTO WM3EDL (ID,T1) VALUES (21,'2024-01-15T13:45:00+5:00')
 SQLSEL INSERT INTO WM3EDL (ID,T1) VALUES (22,'2024-02-30T10:00:00')
 SQLSEL INSERT INTO WM3EDL (ID,T1) VALUES (23,'2024-01-15T24:00:00')

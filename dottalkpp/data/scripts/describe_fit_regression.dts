@@ -17,7 +17,7 @@
 ;           "Order number"); SHIPTO C(100) cut to 80; INTERNAL (hidden) left
 ;           out; form label 15, value 62, 23 fields a page, two-up no; SHIPTO
 ;           and the memo NOTES flagged.
-;   DSF-T3  FIT 132x43, exact: 2 pages of columns, SHIPTO whole.
+;   DSF-T3  FIT 132x43, exact: 3 pages of columns, SHIPTO whole.
 ;   DSF-T4  FIT 80x25 AS JSON: the "fit" block parsed and compared whole.
 ;   DSF-T5  FIT 1000x8 AS JSON: one page of columns, form two-up yes, form
 ;           6 fields a page over 2 pages.

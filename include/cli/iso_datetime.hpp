@@ -57,8 +57,8 @@ inline std::string iso_date_to_dtos(const std::string& value) {
 //
 // zone is nothing (taken as UTC, stored as written), `Z` (stored as written),
 // or an offset `+hh:mm`, `+hhmm` or `+hh` (either sign), converted to UTC. A
-// fraction must be all zeros ('.000', which ODBC tools send): the field holds
-// whole seconds, so a non-zero fraction is refused rather than dropped.
+// non-zero fraction is kept as written after the stamp ("...12.5"); the field
+// gate rounds it to milliseconds (DQ-0250 step 3). '.000' adds nothing.
 // Anything not of this shape passes through unchanged for the gate, so the
 // compact YYYYMMDDhhmmss form is untouched.
 enum class IsoDatetime { NotIso, Converted, Refused };
@@ -116,20 +116,16 @@ inline IsoDatetime iso_datetime_to_stamp(std::string& value, std::string& why) {
         !iso_digits(s, 11, 2, hh) || !iso_digits(s, 14, 2, mi) || !iso_digits(s, 17, 2, ss))
         return IsoDatetime::NotIso;
 
+    std::string fraction;
     std::size_t at = 19;
     if (at < s.size() && s[at] == '.') {
         ++at;
         const std::size_t start = at;
-        bool nonzero = false;
-        while (at < s.size() && s[at] >= '0' && s[at] <= '9') {
-            if (s[at] != '0') nonzero = true;
-            ++at;
-        }
+        while (at < s.size() && s[at] >= '0' && s[at] <= '9') ++at;
         if (at == start) { why = "malformed fractional seconds"; return IsoDatetime::Refused; }
-        if (nonzero) {
-            why = "the field holds whole seconds; a non-zero fraction is not stored";
-            return IsoDatetime::Refused;
-        }
+        fraction = s.substr(start - 1, at - start + 1);
+        while (fraction.back() == '0') fraction.pop_back();
+        if (fraction == ".") fraction.clear();
     }
 
     int offset_minutes = 0;
@@ -175,16 +171,15 @@ inline IsoDatetime iso_datetime_to_stamp(std::string& value, std::string& why) {
 
     char buf[16];
     std::snprintf(buf, sizeof(buf), "%04d%02d%02d%02d%02d%02d", y, mo, d, hh, mi, ss);
-    value = buf;
+    value = buf + fraction;
     return IsoDatetime::Converted;
 }
 
 // OI-085 (2026-12-15, comparison readiness): the same literal rules, for a
 // COMPARISON with a T field or a TIMESTAMP literal instead of a store. The
 // result is a comparable stamp "YYYYMMDDhhmmss" with ".fff" kept when the
-// literal carries a non-zero fraction (a stored T value has whole seconds, so
-// t >= '09:00:00.5' must read as t >= 09:00:01, and t = '09:00:00.5' never
-// matches). Accepted text, after trimming:
+// literal carries a non-zero fraction, never rounded: a literal finer than a
+// millisecond equals no stored value. Accepted text, after trimming:
 //
 //   YYYY-MM-DD                        midnight
 //   YYYY-MM-DD[T| ]hh:mm:ss[.f][zone] as iso_datetime_to_stamp, fraction kept
@@ -194,7 +189,7 @@ inline IsoDatetime iso_datetime_to_stamp(std::string& value, std::string& why) {
 // Returns NotIso for anything else (the caller decides), Refused with `why`
 // for an ISO shape that is not a real date and time.
 inline IsoDatetime iso_compare_stamp(const std::string& text, std::string& stamp, std::string& why) {
-    std::string s = isodetail::trim_copy(text);
+    const std::string s = isodetail::trim_copy(text);
     const auto all_digits = [](const std::string& v) {
         for (char c : v) if (c < '0' || c > '9') return false;
         return !v.empty();
@@ -207,23 +202,10 @@ inline IsoDatetime iso_compare_stamp(const std::string& text, std::string& stamp
         stamp = s;   // DQ-0250: as TIMESTAMP and INTERVAL arithmetic write a fraction
         return IsoDatetime::Converted;
     }
-    // Keep a non-zero fraction aside; the store helper refuses one.
-    std::string fraction;
-    if (s.size() > 19 && s[19] == '.') {
-        std::size_t at = 20;
-        while (at < s.size() && s[at] >= '0' && s[at] <= '9') ++at;
-        if (at == 20) { why = "malformed fractional seconds"; return IsoDatetime::Refused; }
-        const std::string digits = s.substr(20, at - 20);
-        if (digits.find_first_not_of('0') != std::string::npos) {
-            fraction = "." + digits;
-            while (!fraction.empty() && fraction.back() == '0') fraction.pop_back();
-        }
-        s.erase(19, at - 19);
-    }
     std::string value = s;
     const IsoDatetime got = iso_datetime_to_stamp(value, why);
     if (got != IsoDatetime::Converted) return got;
-    stamp = (value.size() == 8 ? value + "000000" : value) + fraction;
+    stamp = value.size() == 8 ? value + "000000" : value;
     return IsoDatetime::Converted;
 }
 

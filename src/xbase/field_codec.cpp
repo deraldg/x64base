@@ -26,6 +26,7 @@
 #include "xbase/field_codec.hpp"
 #include "xbase.hpp"   // xbase::FieldDef
 
+#include <algorithm>
 #include <array>
 #include <cctype>
 #include <cerrno>
@@ -319,47 +320,85 @@ bool cur_encode(const std::string& text, const FieldDef& /*f*/, char* out,
 }
 
 // ---- T: 8-byte datetime = 4-byte JDN + 4-byte milliseconds (little-endian) ----
-// Canonical engine text is "YYYYMMDDHHMMSS"; encode also accepts "YYYYMMDD"
-// (midnight).  All-zero bytes decode to blank (append-blank / cleared datetime).
+// Canonical engine text is "YYYYMMDDHHMMSS", with ".mmm" after it when the
+// milliseconds are not zero (DQ-0250 step 3, ruling MS-a); encode also accepts
+// "YYYYMMDD" (midnight) and a fraction of any length, rounded to the nearest
+// millisecond.  All-zero bytes decode to blank (append-blank / cleared datetime).
+std::string dt_text(std::int32_t jdn, std::int32_t ms) {
+    int y = 0, m = 0, d = 0;
+    jdn_to_gregorian(jdn, y, m, d);
+    if (ms < 0) ms = 0;
+    const int totsec = ms / 1000;
+    char buf[48];
+    std::snprintf(buf, sizeof(buf), "%04d%02d%02d%02d%02d%02d", y, m, d,
+                  totsec / 3600, (totsec % 3600) / 60, totsec % 60);
+    std::string out(buf);
+    if (ms % 1000) {
+        std::snprintf(buf, sizeof(buf), ".%03d", ms % 1000);
+        out += buf;
+    }
+    return out;
+}
+// Reads datetime text that is not blank. False when it is no datetime, or when
+// rounding would pass the end of year 9999.
+bool dt_parse(const std::string& s, std::int32_t& jdn, std::int32_t& ms, bool& rounded) {
+    rounded = false;
+    const std::size_t digits = std::min(s.find('.'), s.size());
+    if (digits != 8 && digits != 14) return false;
+    for (std::size_t i = 0; i < s.size(); ++i)
+        if (i != digits && (s[i] < '0' || s[i] > '9')) return false;
+    auto num = [&](std::size_t off, std::size_t n) { return std::atoi(s.substr(off, n).c_str()); };
+    const int y = num(0, 4), m = num(4, 2), d = num(6, 2);
+    if (m < 1 || m > 12 || d < 1) return false;
+    static constexpr int kDays[] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+    const bool leap = (y % 4 == 0 && y % 100 != 0) || y % 400 == 0;
+    if (d > kDays[m - 1] + (m == 2 && leap ? 1 : 0)) return false;
+    int hh = 0, mi = 0, ss = 0;
+    if (digits == 14) {
+        hh = num(8, 2); mi = num(10, 2); ss = num(12, 2);
+        if (hh > 23 || mi > 59 || ss > 59) return false;
+    }
+    int frac = 0;
+    if (digits < s.size()) {
+        if (digits != 14 || digits + 1 == s.size()) return false;
+        for (std::size_t i = 0; i < 3; ++i) {
+            const std::size_t at = digits + 1 + i;
+            frac = frac * 10 + (at < s.size() ? s[at] - '0' : 0);
+        }
+        if (s.size() > digits + 4) {
+            rounded = s.find_first_not_of('0', digits + 4) != std::string::npos;
+            if (s[digits + 4] >= '5') ++frac;
+        }
+    }
+    constexpr std::int32_t kDayMs = 86400000;
+    jdn = gregorian_to_jdn(y, m, d);
+    ms = ((hh * 60 + mi) * 60 + ss) * 1000 + frac;
+    if (ms >= kDayMs) {   // 23:59:59.9995 is the next midnight
+        if (y == 9999 && m == 12 && d == 31) return false;
+        ms -= kDayMs;
+        ++jdn;
+    }
+    return true;
+}
 std::string dt_decode(const char* bytes, std::size_t len, const FieldDef& /*f*/) {
     if (len < 8 || all_spaces(bytes, len)) return {};
     const std::int32_t jdn = static_cast<std::int32_t>(rd_u32le(bytes));
     const std::int32_t ms  = static_cast<std::int32_t>(rd_u32le(bytes + 4));
     if (jdn == 0 && ms == 0) return {};
-    int y = 0, m = 0, d = 0;
-    jdn_to_gregorian(jdn, y, m, d);
-    const int totsec = (ms >= 0 ? ms : 0) / 1000;
-    const int hh = totsec / 3600;
-    const int mi = (totsec % 3600) / 60;
-    const int ss = totsec % 60;
-    char buf[16];
-    std::snprintf(buf, sizeof(buf), "%04d%02d%02d%02d%02d%02d", y, m, d, hh, mi, ss);
-    return std::string(buf);
+    return dt_text(jdn, ms);
 }
 bool dt_encode(const std::string& text, const FieldDef& /*f*/, char* out,
                std::string* err) {
     const std::string s = strip_spaces(text);
     if (s.empty()) { wr_u32le(out, 0); wr_u32le(out + 4, 0); return true; }
-    if (s.size() != 8 && s.size() != 14) {
-        if (err) *err = "invalid datetime (expected YYYYMMDD or YYYYMMDDHHMMSS)";
+    std::int32_t jdn = 0, ms = 0;
+    bool rounded = false;
+    if (!dt_parse(s, jdn, ms, rounded)) {
+        if (err) *err = "invalid datetime (expected YYYYMMDD or YYYYMMDDHHMMSS[.mmm])";
         return false;
     }
-    for (char c : s) {
-        if (c < '0' || c > '9') { if (err) *err = "invalid datetime"; return false; }
-    }
-    auto num = [&](std::size_t off, std::size_t n) {
-        return std::atoi(s.substr(off, n).c_str());
-    };
-    const int y = num(0, 4), m = num(4, 2), d = num(6, 2);
-    int hh = 0, mi = 0, ss = 0;
-    if (s.size() == 14) { hh = num(8, 2); mi = num(10, 2); ss = num(12, 2); }
-    if (m < 1 || m > 12 || d < 1 || d > 31 ||
-        hh > 23 || mi > 59 || ss > 59) {
-        if (err) *err = "invalid datetime (out of range)";
-        return false;
-    }
-    wr_u32le(out, static_cast<std::uint32_t>(gregorian_to_jdn(y, m, d)));
-    wr_u32le(out + 4, static_cast<std::uint32_t>(((hh * 60 + mi) * 60 + ss) * 1000));
+    wr_u32le(out, static_cast<std::uint32_t>(jdn));
+    wr_u32le(out + 4, static_cast<std::uint32_t>(ms));
     return true;
 }
 
@@ -534,6 +573,18 @@ bool numeric_cell_copyable(const std::string& stored, int width, int decimals,
     const NumericFit f = format_fixed_numeric(stored, width, decimals, canon);
     if (fit) *fit = f;
     return f == NumericFit::Ok || f == NumericFit::Blank;
+}
+
+bool normalize_datetime_text(const std::string& raw, std::string& out, bool* rounded) {
+    if (rounded) *rounded = false;
+    out = strip_spaces(raw);
+    if (out.empty()) return true;
+    std::int32_t jdn = 0, ms = 0;
+    bool rounds = false;
+    if (!dt_parse(out, jdn, ms, rounds)) return false;
+    if (rounded) *rounded = rounds;
+    if (out.find('.') != std::string::npos) out = dt_text(jdn, ms);
+    return true;
 }
 
 NumericFit format_fixed_numeric(const std::string& raw, int width, int decimals,

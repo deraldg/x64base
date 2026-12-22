@@ -222,6 +222,7 @@ enum class RegressionValidator {
     SqlselWhereSeekV1,
     SqlselLongDigitsV1,
     DatetimeIndexV1,
+    DatetimeMsV1,
     SqlselRangeSeekV1,
     SqlselTextSeekV1,
     SqlselSemiAntiV1,
@@ -484,7 +485,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 227> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 228> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -2074,6 +2075,15 @@ constexpr std::array<RegressionSpec, 227> kRegressionSpecs{{
         true    // markers and INDEXSEEK lines are routed or std::cout
     },
     {
+        "DATETIME_MS",
+        "datetime_ms_regression.dts",
+        "A DATETIME (T) FIELD READS AND WRITES MILLISECONDS (DQ-0250 step 3, 2026-12-22 PT, owner card 'Approve all, start step 1', rulings MS-a and MS-c). The 8 bytes always had room for them, but the text stopped at whole seconds: a fraction was refused, and one already on disk was dropped on read and wiped by an edit of another field. DatetimeMsV1 FAILS unless 34 true markers hold (rounding across a second, midnight and a year, refusals past 9999 and for 30 February, an edit of another field and table copies keep them, SQL INSERT and UPDATE, numbers typed without quotes, NULL, CDX, CNX and 2INX order), the SQL UPDATE warns 01S07, seven SQL answers over all 1,000 milliseconds of one second are right, and INDEXSEEK answers 963. Fixtures DMSX and DMSC (x64), DMSV, DMSW and DMSV2 (VFP), SANDBOX only, erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::DatetimeMsV1,
+        true    // markers, SQLSEL rows and INDEXSEEK lines are routed or std::cout
+    },
+    {
         "INXNUMKEY",
         "inx_numeric_key_regression.dts",
         "A 2INX OVER A NUMERIC FIELD ORDERS AND SEEKS AS NUMBERS (DQ-0083, 2026-12-18 PT, owner 'fix'). Until then INDEX ON wrote a numeric 2INX key as get()'s trimmed text, so entries were not fixed-size, and REINDEX padded the text on the right, so the order was text order. Both builders now use the one key builder (cli/inx_key.hpp), which reuses the order-preserving numeric key of xindex/lmdb_key.hpp, and write version 3; readers refuse a version-2 numeric 2INX. InxNumericKeyV1 FAILS unless three true markers hold (the INDEX ON order is numeric with negatives and decimals, REINDEX gives the same order, a C tag on the same table still orders as text) and the eight INDEXSEEK lines read 3, 5, 0, 4 twice (2.5, -10.25, absent 7, 100; before and after REINDEX). Fixture INK (6 rows), SANDBOX only, erased at both ends; mints no catalog row. Explicit-run until soaked.",
@@ -2682,7 +2692,7 @@ const RegressionGroup kRegressionGroups[] = {
      "WORKSPACE_SCOPE USE_ARGS NAME_AMBIG WSMULTI WSLADDER RELSCOPE2 NAV_NATURAL OPENJOIN WSENV",
      "Workspace scripts prepare their own fixtures; catalog minters are isolated."},
     {"INDEX_WRITEBACK", "record update -> index maintenance -> seek -> buffered visibility",
-     "INDEX_X32 INDEX_X64 DATETIME_INDEX X64_METRICS SQLSEL_BUFFER_VIS NULLASSERT VARCHARRESET",
+     "INDEX_X32 INDEX_X64 DATETIME_INDEX DATETIME_MS X64_METRICS SQLSEL_BUFFER_VIS NULLASSERT VARCHARRESET",
      "x32/x64 index fixtures and SQL buffer fixtures; no child processes."},
     {"SQL_QUERY", "mode routing -> select -> joins -> equivalent execution paths",
      "SQLMODE_SMOKE SQLSEL_SELECT_V1 SQLSEL_INNER_JOIN SQLSEL_JOIN_EDGES SQLSEL_LEFT_JOIN SQLSEL_JOIN_FAMILY SQLSEL_PARALLEL SQLSEL_CASCADE SQLSEL_NULL_CASE SQLSEL_STORED_NULL SQLSEL_ORDERBY SQLSEL_LONG_DIGITS SQLSEL_WHERE_SEEK SQLSEL_RANGE_SEEK SQLSEL_TEXT_SEEK SQLSEL_SEMI_ANTI SQLSEL_JOIN_KEYREAD SQLSEL_JOIN_ORDER SQLSEL_PREDICATES SQLSEL_JOIN_SUBQUERY SQLSEL_DERIVED SQLSEL_COMMA_JOIN SQLSEL_COMMA_EDGES SQLSEL_SUBQUERY_FILTER SQLSEL_SUBQUERY_BOOL SQLSEL_DS_ROUND2 SQLSEL_WINDOW SQLSEL_SET_HASH SQLSEL_QUALIFIER EXPR_UNKNOWN_NAME SQLSEL_DML_NULL SQLSEL_DATE_ARITH",
@@ -10816,6 +10826,77 @@ bool validate_datetime_index(const std::string& transcript)
     return ok;
 }
 
+// DQ-0250 step 3 (2026-12-22 PT): a T field reads and writes milliseconds.
+bool validate_datetime_ms(const std::string& transcript)
+{
+    static constexpr std::array<const char*, 34> kMarkers = {{
+        "DMS_T1_milliseconds_read_back",
+        "DMS_T1B_text_is_18_long",
+        "DMS_T2_short_fraction",
+        "DMS_T3_zero_fraction_shows_as_before",
+        "DMS_T4_rounds_down",
+        "DMS_T5_rounds_up",
+        "DMS_T6_rounds_into_the_next_second",
+        "DMS_T7_rounds_into_the_next_day",
+        "DMS_T8_rounds_into_the_next_year",
+        "DMS_T9_last_moment",
+        "DMS_T10_past_year_9999_refused",
+        "DMS_T11_bare_point_refused",
+        "DMS_T12_fraction_of_a_date_refused",
+        "DMS_T13_30_february_refused",
+        "DMS_T14_edit_of_another_field_keeps_them",
+        "DMS_T15_copy_as_x64_keeps_them",
+        "DMS_T16_plain_copy_keeps_them",
+        "DMS_T17_sql_insert",
+        "DMS_T18_sql_update_with_offset",
+        "DMS_T19_sql_rounds",
+        "DMS_T20_replace_unquoted",
+        "DMS_T21_multirep_unquoted",
+        "DMS_T22_calcwrite_unquoted",
+        "DMS_T23_long_number_unquoted",
+        "DMS_T24_field_to_field",
+        "DMS_T25_blank",
+        "DMS_T33_null_and_back",
+        "DMS_T26_last_row",
+        "DMS_T27_cdx_order",
+        "DMS_T28_cdx_seek",
+        "DMS_T29_cdx_seek_between",
+        "DMS_T30_cnx_order",
+        "DMS_T31_cnx_seek",
+        "DMS_T32_inx_order"
+    }};
+    bool ok = validate_true_marker_contract(transcript, "DATETIME_MS", "DMS_", kMarkers);
+    const auto fail = [&ok](const std::string& why) {
+        std::cout << "DATETIME_MS: FAIL -- " << why << ".\n";
+        ok = false;
+    };
+
+    std::vector<std::string> lines;
+    std::string error;
+    if (!transcript_block(transcript, "DMS-WARN-BEGIN", "DMS-WARN-END", lines, error)) fail(error);
+    else if (std::none_of(lines.begin(), lines.end(), [](const std::string& l) {
+                 return l.find("01S07") != std::string::npos &&
+                        l.find("STAMP rounded to milliseconds") != std::string::npos; })) {
+        fail("the UPDATE with finer digits did not warn 01S07");
+    }
+
+    // The result rows alone: every one of them is a bare whole number.
+    std::string answers;
+    lines.clear();
+    if (!transcript_block(transcript, "DMS-SQL-BEGIN", "DMS-SQL-END", lines, error)) fail(error);
+    for (const std::string& raw : lines) {
+        const std::string l = textio::trim(raw);
+        if (!l.empty() && l.find_first_not_of("0123456789") == std::string::npos) answers += l + " ";
+    }
+    if (answers != "1000 1000 1000 99 0 1000 999 998 963 ") {
+        fail("the SQL answers are '" + answers + "', expected '1000 1000 1000 99 0 1000 999 998 963 '");
+    }
+
+    if (transcript.find("INDEXSEEK(): 963") == std::string::npos) fail("INDEXSEEK did not answer 963");
+    if (ok) std::cout << "DATETIME_MS: PASS -- 34/34 checks, 01S07, 7/7 SQL answers, INDEXSEEK.\n";
+    return ok;
+}
+
 bool validate_rel_seek_inx(const std::string& transcript)
 {
     bool ok = true;
@@ -13463,9 +13544,9 @@ bool validate_describe(const std::string& transcript)
         "3  GPA    N        4   2  yes   -            6  right  GPA",
         "4  BORN   D        8   0  no    -            8  left   BORN",
         "5  OK     L        1   0  no    -            1  left   OK",
-        "6  STAMP  T        8   0  no    -           14  left   STAMP",
+        "6  STAMP  T        8   0  no    -           18  left   STAMP",
         "7  QTY    I        4   0  no    -           11  right  QTY",
-        "hints from: derived:length derived:type_numeric default:name derived:type_text derived:nullable_marker derived:type_T_displays_14 derived:type_I_displays_11",
+        "hints from: derived:length derived:type_numeric default:name derived:type_text derived:nullable_marker derived:type_T_displays_18 derived:type_I_displays_11",
         "stored display properties: none (database data has no display catalog)"
     }};
     static constexpr std::array<const char*, 5> kT3 = {{
@@ -13508,7 +13589,7 @@ bool validate_describe(const std::string& transcript)
         {"GPA",   "N",  4, 2, true,  false,  6, "derived:nullable_marker",    "right", "derived:type_numeric"},
         {"BORN",  "D",  8, 0, false, false,  8, "derived:length",             "left",  "derived:type_text"},
         {"OK",    "L",  1, 0, false, false,  1, "derived:length",             "left",  "derived:type_text"},
-        {"STAMP", "T",  8, 0, false, false, 14, "derived:type_T_displays_14", "left",  "derived:type_text"},
+        {"STAMP", "T",  8, 0, false, false, 18, "derived:type_T_displays_18", "left",  "derived:type_text"},
         {"QTY",   "I",  4, 0, false, false, 11, "derived:type_I_displays_11", "right", "derived:type_numeric"}
     };
     using nlohmann::ordered_json;
@@ -14345,10 +14426,10 @@ bool validate_describe_fit(const std::string& transcript)
         "7  STATUS    C        1   0  no    -            1  left   STATUS",
         "8  SHIPTO    C      100   0  no    -          100  left   Ship-to address",
         "9  INTERNAL  C       10   0  no    -           10  left   INTERNAL  [hidden]",
-        "10  UPDATED   T        8   0  no    -           14  left   UPDATED",
+        "10  UPDATED   T        8   0  no    -           18  left   UPDATED",
         "11  NOTES     M        8   0  no    -            8  left   NOTES",
         "12  ACTIVE    L        1   0  no    -            1  left   ACTIVE",
-        "hints from: derived:length derived:type_numeric stored derived:type_text default:name derived:type_T_displays_14",
+        "hints from: derived:length derived:type_numeric stored derived:type_text default:name derived:type_T_displays_18",
         "stored display properties: 6 field(s) from database describe_fit_fixture"
     }};
     auto with_describe = [&](std::initializer_list<const char*> fit) {
@@ -14362,15 +14443,16 @@ bool validate_describe_fit(const std::string& transcript)
         "page 1: ID(12) CUST(30) ORDERED(10) QTY(5) PRICE(10)  = 71 cells",
         "page 2: TOTAL(11) STATUS(6)  = 18 cells",
         "page 3: SHIPTO(80, cut)  = 80 cells",
-        "page 4: UPDATED(14) NOTES(8) ACTIVE(6)  = 30 cells",
+        "page 4: UPDATED(18) NOTES(8) ACTIVE(6)  = 34 cells",
         "hidden, not shown: INTERNAL",
         "form: label 15, value 62, 23 fields per page, 1 page(s), two-up no",
         "cut in the form: SHIPTO (wider than value) NOTES (memo)"});
     const std::vector<std::string> kT3 = with_describe({
         "FIT 132x43  (derived:fit_v1; grid chrome 3 lines, form chrome 2 lines)",
-        "grid: 40 data rows, 2 page(s) of columns",
+        "grid: 40 data rows, 3 page(s) of columns",
         "page 1: ID(12) CUST(30) ORDERED(10) QTY(5) PRICE(10) TOTAL(11) STATUS(6)  = 90 cells",
-        "page 2: SHIPTO(100) UPDATED(14) NOTES(8) ACTIVE(6)  = 131 cells",
+        "page 2: SHIPTO(100) UPDATED(18) NOTES(8)  = 128 cells",
+        "page 3: ACTIVE(6)  = 6 cells",
         "hidden, not shown: INTERNAL",
         "form: label 15, value 114, 41 fields per page, 1 page(s), two-up no",
         "cut in the form: NOTES (memo)"});
@@ -14460,7 +14542,7 @@ bool validate_describe_fit(const std::string& transcript)
       {"name": "TOTAL", "header": "TOTAL", "width": 11, "page": 2, "truncated": false},
       {"name": "STATUS", "header": "STATUS", "width": 6, "page": 2, "truncated": false},
       {"name": "SHIPTO", "header": "Ship-to address", "width": 80, "page": 3, "truncated": true},
-      {"name": "UPDATED", "header": "UPDATED", "width": 14, "page": 4, "truncated": false},
+      {"name": "UPDATED", "header": "UPDATED", "width": 18, "page": 4, "truncated": false},
       {"name": "NOTES", "header": "NOTES", "width": 8, "page": 4, "truncated": false},
       {"name": "ACTIVE", "header": "ACTIVE", "width": 6, "page": 4, "truncated": false}]},
   "record_layout": {"chrome_lines": 2, "label_sep": 3, "label_width": 15, "value_width": 62,
@@ -15059,6 +15141,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_sqlsel_long_digits(transcript);
         case RegressionValidator::DatetimeIndexV1:
             return validate_datetime_index(transcript);
+        case RegressionValidator::DatetimeMsV1:
+            return validate_datetime_ms(transcript);
         case RegressionValidator::SqlselWhereSeekV1:
             return validate_sqlsel_where_seek(transcript);
         case RegressionValidator::SqlselRangeSeekV1:

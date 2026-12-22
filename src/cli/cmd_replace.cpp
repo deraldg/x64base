@@ -142,6 +142,7 @@
 
 #include "cli/expr/fn_string.hpp"
 #include "cli/expr/fn_date.hpp"
+#include "cli/expr/exact_number.hpp"
 #include "cli/expr/rhs_eval.hpp"
 #include "cli/expr/value_eval.hpp"
 
@@ -469,6 +470,8 @@ static void print_replace_usage()
 // One definition for the single-record and the scoped form (2026-12-21).
 static std::string evaluate_replace_value(xbase::DbArea& A, const std::string& value_raw)
 {
+    if (const auto digits = dottalk::expr::long_number_literal(value_raw); !digits.empty())
+        return std::string(digits);
     std::string user_value = value_raw;
     std::string err;
     const dottalk::expr::EvalValue ev =

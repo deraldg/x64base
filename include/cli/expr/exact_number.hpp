@@ -101,4 +101,14 @@ inline bool plain_number_exceeds_double(std::string_view s) noexcept {
     return digits > kExactDoubleDigits;
 }
 
+// The value of a write (REPLACE ... WITH) that is nothing but a number too
+// long for a double: its text, blanks trimmed, else "". Evaluated instead,
+// 20240115120000.123 stored .120 in a T field and 123456789012345673 stored
+// ...680 in an N field, with no message (DQ-0250 step 3).
+inline std::string_view long_number_literal(std::string_view s) noexcept {
+    while (!s.empty() && (s.front() == ' ' || s.front() == '\t')) s.remove_prefix(1);
+    while (!s.empty() && (s.back() == ' ' || s.back() == '\t' || s.back() == '\r')) s.remove_suffix(1);
+    return is_plain_number_text(s) && plain_number_exceeds_double(s) ? s : std::string_view{};
+}
+
 } // namespace dottalk::expr
