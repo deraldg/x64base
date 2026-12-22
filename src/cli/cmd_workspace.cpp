@@ -104,6 +104,9 @@
 //   default. V2 and MINIDB together are REFUSED rather than upgraded.
 //   WORKSPACE SAVE <name> MEMO MINIDB
 //
+//   INDEX EDITS TRAVEL WITH A MINIDB (DQ-0251, 2026-12-22). SAVE ... MEMO MINIDB
+//   and WRITEBACK ... WITH INDEXES first save index edits still in memory, so the
+//   carried order holds every row the table holds.
 //   FIELD RULES TRAVEL WITH A MINIDB (AIF-184 P3, 2026-12-08). SAVE ... MEMO
 //   MINIDB carries schemas/SYSRULE.dbf and schemas/SYSRULEBIND.dbf, derived at
 //   save: the in-scope tables' live bindings and every rule they name,
