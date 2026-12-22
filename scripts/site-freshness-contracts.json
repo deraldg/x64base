@@ -157,7 +157,7 @@
       "target": "content/docs/dev/website-documentation-matrix.mdx",
       "mustContain": [
         "## Per-Page and Per-Section Matrix",
-        "**Derived from engine commit `{engine.commit_short}`: {totals.rows:comma} rows -- {totals.pages} pages and {totals.sections} sections.**"
+        "The matrix is refreshed once, just before each publish, not with every page"
       ]
     },
     {

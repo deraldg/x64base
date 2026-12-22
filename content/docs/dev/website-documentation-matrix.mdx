@@ -476,7 +476,11 @@ them on a schedule, so they are refreshed by hand and reviewed at least every 14
 days, and the matrix check reports them as overdue after that. Snapshots carry
 their dates: every snapshot page shows when it was generated.
 
-**Derived from engine commit `c18ff3b9d`: 1,248 rows -- 235 pages and 1013 sections.**
+{{SECTION_MATRIX_STAMP}}
+
+The matrix is refreshed once, just before each publish, not with every page
+change, and a publish is refused while it is behind the site. In between, this
+source tree may hold pages and sections that have no row yet.
 
 How to read it:
 
