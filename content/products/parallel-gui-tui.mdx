@@ -1,35 +1,68 @@
 ---
 title: "Parallel GUI/TUI"
-description: "DotTalk++ Workbench product lane for aligned graphical and terminal interfaces over the same runtime."
+description: "The windows, text screens and dot prompt of x64base, all over the same engine, led by the ArcticTalk Workbench."
 ---
 
 ## Overview
 
-Parallel GUI/TUI is the DotTalk++ Workbench product lane for keeping graphical
-and terminal interfaces aligned over the same x64base and DotTalk++ runtime.
+Parallel GUI/TUI is the idea that every x64base interface shows the same truth.
+The windows, the text screens and the dot prompt report the same work areas,
+buffered edits, relations and command results, because they run the same engine.
 
-The goal is a shared engine truth: the GUI, TUI, CLI, browser, and workbench
-surfaces should report the same work areas, table-buffer state, relation graph,
-tuple output, command results, help metadata, and diagnostics.
+**As of 2026-12-22 there are three interfaces to use, and one that is frozen:**
 
-Arctic is the code name for the TUI version. Arctic is not the family group and
-is not positioned as one of the main products.
+| Interface | Open it with | How ready |
+| --- | --- | --- |
+| DotTalk++ prompt | `dottalkpp` | In the beta download. |
+| Text screens (code name Arctic) | `ARCTICTALK` | In the beta download. |
+| **ArcticTalk Workbench**, the main window | `WORKBENCH` | Built from source on Windows; not in the beta download. Also runs on one Android phone, experimental. |
+| DotTalk++ Workbench, the older window | `APPGUI` or `GUI` | Frozen as alpha since 2026-12-15. It still opens, and says it is frozen. |
 
-## Scope
+## ArcticTalk Workbench, the main window
 
-- DotTalk++ Workbench GUI and preview surfaces.
-- Arctic TUI menus, panes, tuple grids, and record popups.
-- CLI evidence that proves the same commands and runtime state outside the GUI.
-- Shared command routing, HELP/SelfDoc metadata, workspaces, relations, table
-  buffers, and output readback.
+The ArcticTalk Workbench has been the project's main GUI since 2026-12-15. It
+has the engine built in and runs commands with the same code as the dot prompt,
+so a command typed in the window does what it does at the prompt.
 
-## The DotTalk++ Workbench, as it stands
+[![The ArcticTalk Workbench on its Live session page: a workspace tree on the left, a command box holding BROWSE, and the STUDENTS table in MAJOR order with 200 records, record 14 marked Current and its fields listed beside the grid](/images/evidence/arctictalk-workbench-live-session-evidence-20261222.png)](/images/evidence/arctictalk-workbench-live-session-evidence-20261222.png)
 
-> **Alpha.** Workbench is an active development surface. Its screenshots are
-> runtime evidence, including visible warnings and development-build labels,
-> rather than release-polish claims.
+*The Live session page on Windows, 2026-12-22, at commit `f8d4c8bf`: a sample
+table of fictional students, in order of major. A script typed the commands for
+this [recorded run](https://github.com/deraldg/x64base/blob/development/labtalk/proofs/runs/20261222_085800_interface_workbench_starter.txt),
+which lists the same first five records at the dot prompt.*
 
-The Workbench is the wxWidgets front end, launched from the shell by `APPGUI`
+It has five pages:
+
+- **Saved catalogs**: your saved workspaces and their history. Look inside one,
+  or load it.
+- **Live session**: open workspaces and tables, type commands, browse, filter,
+  order and seek. Edits made with the page's buttons wait until you commit them.
+- **Database images**: look inside a database stored in a file or a memo field,
+  and load it into RAM.
+- **Paths and defaults**: see and change where the session looks for its files.
+- **Metadata**: a read-only view of the data dictionary, with changes between
+  dates and a list of things to review.
+
+The window is a separate program. `WORKBENCH` starts it on the same data folder
+as your prompt, but not on the same session: tables open at the prompt are not
+open in the window. The command also refuses a Workbench built from a different
+commit than the prompt, so an old window never opens new data by accident.
+
+Some things still need the prompt: full-screen text browsers such as `ERSATZ`,
+and commands that stop to ask you a question.
+
+The window is described in a table and generated from it. See
+[the application UI lane](/docs/dev/application-ui-dsl-lane) for how, and the
+[Workbench guide](https://github.com/deraldg/x64base/blob/development/gui/uidef/WORKBENCH.md)
+for every button.
+
+## The older DotTalk++ Workbench (frozen)
+
+> **Frozen as alpha since 2026-12-15.** This section describes the older window
+> as it was in August 2026. Its screenshots are kept as runtime evidence,
+> warnings included.
+
+The older Workbench is a wxWidgets front end, launched from the shell by `APPGUI`
 (alias `GUI`). It is one window over the same engine the CLI drives -- not a
 second implementation of the table mechanics -- and it reaches the runtime
 through the command bridge, so a menu action and a typed command travel the same
@@ -118,35 +151,18 @@ container. Inspection names the boundary and performs no hydration.*
 *A database as a value: inspect the carrier, validate its members, rebuild the
 database into RAM, then open the resulting workspace in the same Workbench.*
 
-### Early multi-workspace work
-
-Co-residency and nesting have since landed. Several workspaces are resident at
-once (`OPEN` and `LOAD` are both additive since 2026-08-26), a workspace records
-its parent's durable id and its depth when it is created, cycles are refused, and
-`DESTROY` retires only an empty, childless workspace.
-
-What the architectural issue reduced to is **scope**: each hydrated MINIDB still
-needs an owned RAM root so identical table names do not collapse into one global
-namespace, and cross-workspace name resolution is still open. The lane stays
-Alpha because that surface is still moving -- not because the behaviour is
-unproven.
-
-The house rule behind both behaviours is the same one the engine follows: a
+Both windows follow the same rule as the engine: a
 surface that cannot do what you asked should refuse and name the reason, not
 proceed and look successful.
 
-## Current Status
+### Two known problems in the older window
 
-This is an active **Alpha** lane. Runtime screenshots show real GUI, TUI, and CLI
-states, but they are evidence artifacts, not final release-polish claims.
-
-Two things are visible in current Workbench evidence and are recorded here
-rather than smoothed. A directory scan can admit a table's own backup sidecar as
-an extra area, so an area count may exceed the table count for a directory; the
-scanner's admission rules are under review. And a workspace load whose posture
+Both are visible in its August evidence and are recorded here rather than
+smoothed. A directory scan can admit a table's own backup sidecar as
+an extra area, so an area count may exceed the table count for a directory. And a workspace load whose posture
 names a CDX container without selecting a tag warns that the active order could
-not be used and falls back to physical order -- the warning is correct, and
-carrying a tag selection through the load is open work.
+not be used and falls back to physical order. The
+warning is correct.
 
 [![DotTalk++ Workbench after opening a directory of tables from disk, showing fourteen areas where thirteen tables exist because a table's backup sidecar was admitted as an area, and a log pane warning that the active order could not be used and physical order was substituted](/images/evidence/dottalk-workbench-workspace-open-directory-evidence-20260820.png)](/images/evidence/dottalk-workbench-workspace-open-directory-evidence-20260820.png)
 
