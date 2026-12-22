@@ -9,12 +9,12 @@ Owner ruling 2026-12-07: every page and every section is categorized as static
 or dynamic, and as updated manually, automatically, or by AI, so each full-stack
 run knows what to update and why (AIF-033 M2).
 
-Rows: 1235 (234 pages, 1001 sections).
+Rows: 1247 (235 pages, 1012 sections).
 
 | content_kind | manual | automatic | ai |
 | --- | ---: | ---: | ---: |
 | static | 102 | 0 | 0 |
-| dynamic | 663 | 152 | 318 |
+| dynamic | 663 | 152 | 330 |
 
 ## Pages
 
@@ -190,6 +190,7 @@ Rows: 1235 (234 pages, 1001 sections).
 | [products/parallel-gui-tui](https://x64base.com/products/parallel-gui-tui/) | derived | dynamic | ai | 8 | docs/gui/GUI_TUI_STATUS_AND_BRANCH_STRATEGY_V1.md; docs/gui/WORKBENCH_STORY_V1.md |
 | [products/reltalk](https://x64base.com/products/reltalk/) | derived | dynamic | ai | 2 | src/cli/join_engine.cpp |
 | [products/sqlsel](https://x64base.com/products/sqlsel/) | derived | dynamic | ai | 10 | SQLSEL statement contract + `docs/maintenance/SQLSEL_PDLC_LANE_V1.md` (R19 names the product, R20 publishes it); site:public/artifacts/sqlsel-conformance-v1.json |
+| [products/suite](https://x64base.com/products/suite/) | derived | dynamic | ai | 11 | contract: labtalk/diagrams/x64base_suite_map_v1.mmd, src/sqld/RELEASE_NOTES.md, bindings/odbc/RELEASE_NOTES.md, dottalkpp/data/systems/cascade_erp/app/RELEASE_NOTES.md, docs/maintenance/lanes/snowflake/SNOWFLAKE_TRIAL_RUNBOOK_V1.md, RELEASE_NOTES.md |
 | [products/tabletalk](https://x64base.com/products/tabletalk/) | derived | dynamic | ai | 1 | src/cli/table_buffer.cpp; src/cli/table_commit_core.cpp; src/cli/cmd_commit.cpp; src/cli/cmd_rollback.cpp |
 | [products/talk](https://x64base.com/products/talk/) | derived | dynamic | ai | 6 | contract: src/cli/cmd_talk.cpp, docs/maintenance/HOUSE_TALK_CONCEPT_RFC_V1.md |
 | [products/tuptalk](https://x64base.com/products/tuptalk/) | derived | dynamic | ai | 2 | src/cli/cmd_tuptalk.cpp; src/cli/cmd_tuple.cpp; src/cli/cmd_tupexport.cpp; src/cli/cmd_tupvalidate.cpp |
@@ -1247,6 +1248,17 @@ inherited value is not repeated here.
 | [products/sqlsel -- Names resolve inside the current workspace](https://x64base.com/products/sqlsel/#names-resolve-inside-the-current-workspace) |  |  |  |  |
 | [products/sqlsel -- Deliberate boundaries](https://x64base.com/products/sqlsel/#deliberate-boundaries) |  |  |  |  |
 | [products/sqlsel -- Relationship to RelTalk](https://x64base.com/products/sqlsel/#relationship-to-reltalk) |  |  |  |  |
+| [products/suite -- One engine, many ways in](https://x64base.com/products/suite/#one-engine-many-ways-in) |  |  |  |  |
+| [products/suite -- How the pieces connect](https://x64base.com/products/suite/#how-the-pieces-connect) |  |  |  |  |
+| [products/suite -- Engine](https://x64base.com/products/suite/#engine) |  |  |  |  |
+| [products/suite -- Servers](https://x64base.com/products/suite/#servers) |  |  |  |  |
+| [products/suite -- Clients](https://x64base.com/products/suite/#clients) |  |  |  |  |
+| [products/suite -- Drivers](https://x64base.com/products/suite/#drivers) |  |  |  |  |
+| [products/suite -- Apps](https://x64base.com/products/suite/#apps) |  |  |  |  |
+| [products/suite -- For learning](https://x64base.com/products/suite/#for-learning) |  |  |  |  |
+| [products/suite -- What has not been done yet](https://x64base.com/products/suite/#what-has-not-been-done-yet) |  |  |  |  |
+| [products/suite -- Where to go deeper](https://x64base.com/products/suite/#where-to-go-deeper) |  |  |  |  |
+| [products/suite -- Credits](https://x64base.com/products/suite/#credits) |  |  |  |  |
 | [products/tabletalk -- Overview](https://x64base.com/products/tabletalk/#overview) |  |  |  |  |
 | [products/talk -- Overview](https://x64base.com/products/talk/#overview) |  |  |  |  |
 | [products/talk -- Status](https://x64base.com/products/talk/#status) |  |  |  |  |

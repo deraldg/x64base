@@ -30,6 +30,7 @@
 #include "memo/memo_manager.hpp"
 
 #include "xbase_locks.hpp"
+#include "common/disk_case.hpp"
 
 #include <functional>
 #include <algorithm>
@@ -266,8 +267,10 @@ void DbArea::_compute_paths_and_names_(const std::string& abs_dbf_path) {
     _logical_name = to_upper_copy(_dbf_basename);
 
     // 3) Memo detection (co-located only): prefer .fpt, else .dbt
-    const fs::path fpt = p.parent_path() / (_dbf_basename + ".fpt");
-    const fs::path dbt = p.parent_path() / (_dbf_basename + ".dbt");
+    // The memo keeps ITS OWN on-disk spelling: UDEF.dbf beside udef.FPT is one
+    // table on Windows, so it is one table here. Identity on Windows.
+    const fs::path fpt = dottalk::diskcase::on_disk(p.parent_path() / (_dbf_basename + ".fpt"));
+    const fs::path dbt = dottalk::diskcase::on_disk(p.parent_path() / (_dbf_basename + ".dbt"));
 
     _memo_abs_path.clear();
     _memo_kind = MemoKind::NONE;

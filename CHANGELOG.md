@@ -2,6 +2,35 @@
 
 This project follows a lightweight form of Keep a Changelog.
 
+## Unreleased
+
+### Breaking change
+
+- An index on a datetime (`T`) field now holds the date and the time. One built
+  by an earlier build held only the date, and is refused until you rebuild it
+  with `BUILDLMDB` (x64 tables) or `REINDEX` (`.inx` files). Tables with no
+  datetime index need nothing. (DQ-0250.)
+
+### Added
+
+- Datetime (`T`) fields read and write milliseconds, shown as
+  `20240115120000.250` and left off when zero. The table format is unchanged.
+  `REPLACE`, `SEEK`, `IMPORT`, `IMPORTSQL`, `EXPORT` and SQLSEL all take them;
+  finer digits round to the nearest millisecond, and an import reports how many
+  it rounded. (DQ-0250.)
+- `UNOW(3)` and SQLSEL `CURRENT_TIMESTAMP(3)` give the UTC time with
+  milliseconds. `NOW()`, `UNOW()` and `CURRENT_TIMESTAMP` stay at whole
+  seconds. (DQ-0250.)
+- ODBC driver and SQL server: datetime columns read as timestamps with three
+  decimals, in UTC. This needs driver 0.3.9 or later. (DQ-0250.)
+
+### Fixed
+
+- SQLSEL and `COUNT FOR` compare long numbers digit by digit. Two numbers of
+  more than 15 digits that differed only at the end used to count as equal, so
+  a query over such numbers can now return more groups or fewer matches.
+  (DQ-0250.)
+
 ## 1.4.0-beta (beta 1.e) -- 2026-12-13
 
 Highlights (detail in `RELEASE_NOTES.md`, "Changes since beta 1.d"): remote

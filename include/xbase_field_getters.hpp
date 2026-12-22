@@ -377,8 +377,8 @@ inline std::optional<bool> tryGetFieldAsBool(xbase::DbArea& db, const std::strin
 // Date / datetime access
 //
 // These remain string-oriented for now.
-// For 'T' fields, this returns the raw string representation currently exposed
-// by DbArea::get(); it is not yet a full native VFP datetime decoder.
+// For 'T' fields, this returns the text DbArea::get() decodes: YYYYMMDDhhmmss,
+// plus .mmm when the milliseconds are not zero (DQ-0250).
 // -----------------------------------------------------------------------------
 inline std::string getFieldAsDateString(xbase::DbArea& db, const std::string& name) {
     const int idx0 = resolve_field_index_std(db, name);

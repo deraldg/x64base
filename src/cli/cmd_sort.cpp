@@ -90,6 +90,8 @@
 
 #include "cli/bulk_rows.hpp"
 #include "cli/cmd_sort.hpp"
+#include "common/disk_case.hpp"
+#include "xbase/ramfs.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -1044,6 +1046,10 @@ void cmd_SORT(xbase::DbArea& A, std::istringstream& in) {
         const std::filesystem::path src_dir = std::filesystem::path(A.filename()).parent_path();
         if (!has_dir && !src_dir.empty()) out_path = src_dir / out_path.filename();
     }
+    // On-disk spelling before the exists/OVERWRITE check, so SORT TO a name
+    // that differs only by case sees the table that is there (disk_case.hpp).
+    if (!xbase::ramfs::is_virtual(out_path.string()))
+        out_path = dottalk::diskcase::on_disk(out_path);
     // AIF-184 P4: an output out of every database would leave the field rules
     // behind -- refused before anything is written, unless WITHOUT RULES.
     if (!without_rules && dottalk::constraints::rules::write::copy_would_drop_rules(

@@ -124,7 +124,8 @@ others are better". Run one check at a time on Grimwood. Lands by PR into develo
 ## 7. Findings from the cloud build (stand-in data, engine 936195bc)
 
 - OI-085: a T field compared with an ISO date-time literal silently matches nothing; with a DATE
-  literal it compares wrong; TIMESTAMP literals are refused; T holds whole seconds.
+  literal it compares wrong; TIMESTAMP literals are refused; T holds whole seconds
+  (as built then; since 2026-12-22 PT T keeps milliseconds, DQ-0250).
 - OI-086: correlated EXISTS (SELECT 1 ...) is refused (projecting a column works).
 - OI-087: DDL USAGE offers SEED CSV / REJECTS, but SEED CSV is not implemented, and the refused
   CREATE leaves an empty table behind.

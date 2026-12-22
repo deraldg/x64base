@@ -8,8 +8,8 @@ the column order of EGenLoader's flat file ("flat_columns"; "not_loaded" lists c
 bundle skips: NEWS_ITEM.NI_ITEM, a LOB of up to 100,000 bytes).
 
 Field types: N with 0 decimals and length 15 holds identifiers (IDENT_T / TRADE_T), C text,
-N decimal, D date, T date and time (whole seconds in x64, so values are cut to whole seconds on
-both sides at load: ruling E9 finding, 2026-12-12), L boolean.
+N decimal, D date, T date and time (values are cut to whole seconds on both sides at load: ruling
+E9 finding, 2026-12-12; x64 has kept milliseconds since 2026-12-22, DQ-0250), L boolean.
 
 TPC-E is a trademark of the Transaction Processing Performance Council. This file holds no TPC code.
 """

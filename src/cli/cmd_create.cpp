@@ -64,6 +64,7 @@
 //
 
 #include "xbase.hpp"
+#include "common/disk_case.hpp"
 #include "xbase/x64_memo_slot.hpp"   // DQ-0084: type_uses_object_store
 #include "xbase_64.hpp"
 #include "xbase/dbf_create.hpp"
@@ -118,9 +119,12 @@ static inline std::filesystem::path dbf_slot_root_fallback()
 
 static inline std::filesystem::path resolve_dbf_slot_path(std::filesystem::path p)
 {
+    // On-disk spelling (disk_case.hpp): CREATE udef beside UDEF.dbf targets
+    // UDEF.dbf, exactly the file Windows would, so no case-only twin is ever
+    // made. Identity on Windows.
     if (p.empty()) return p;
-    if (p.is_absolute()) return p;
-    return dbf_slot_root_fallback() / p;
+    if (p.is_absolute()) return dottalk::diskcase::on_disk(p);
+    return dottalk::diskcase::on_disk(dbf_slot_root_fallback() / p);
 }
 
 static std::string trim(std::string s)

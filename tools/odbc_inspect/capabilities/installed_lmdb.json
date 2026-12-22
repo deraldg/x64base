@@ -2,14 +2,14 @@
   "schema": "x64base.odbc.capabilities.v1",
   "flavor": "lmdb",
   "driver_name": "x64base ODBC lmdb (experimental)",
-  "measured_at": "2026-12-08T23:46:58-08:00",
+  "measured_at": "2026-12-22T13:30:18-08:00",
   "machine": "GRIMWOOD",
   "database": "C:\\ProgramData\\x64base\\odbc\\sample",
   "dll": {
     "path": "C:\\ProgramData\\x64base\\odbc\\x64base_odbc_lmdb.dll",
-    "sha256": "1324dd07c2c192e12a3848f45c1d8bfa2a6ca9f3cc9882466a380c730be2ab7a",
-    "file_version": "0.3.4 lmdb",
-    "file_date": "2026-12-07 20:22"
+    "sha256": "5d58ba6d9c414d80098d23e94d471947ae43cb403c7ab272e3774d126442c2b8",
+    "file_version": "0.3.9 lmdb",
+    "file_date": "2026-12-22 11:53"
   },
   "connect": {
     "rc": 0,
@@ -92,7 +92,7 @@
       "id": 7,
       "kind": "str",
       "rc": 0,
-      "value": "00.03.0004 lmdb",
+      "value": "00.03.0009 lmdb",
       "diag": ""
     },
     "SQL_DRIVER_ODBC_VER": {
@@ -113,7 +113,7 @@
       "id": 18,
       "kind": "str",
       "rc": 0,
-      "value": "00.03.0004 lmdb",
+      "value": "00.03.0009 lmdb",
       "diag": ""
     },
     "SQL_DATA_SOURCE_READ_ONLY": {
@@ -176,7 +176,7 @@
       "id": 36,
       "kind": "str",
       "rc": 0,
-      "value": "Y",
+      "value": "N",
       "diag": ""
     },
     "SQL_MULTIPLE_ACTIVE_TXN": {
@@ -392,7 +392,7 @@
   },
   "catalog": {
     "tables_rows": 60,
-    "typeinfo_rows": 11
+    "typeinfo_rows": 12
   },
   "functions_rc": 0
 }

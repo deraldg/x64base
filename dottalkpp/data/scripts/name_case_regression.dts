@@ -1,0 +1,84 @@
+* ============================================================================
+* name_case_regression.dts
+*
+* LINUX-NAME-CASE, 2026-12-22. A NAME TYPED IN ANOTHER CASE FINDS THE FILE.
+*
+* WHAT WAS WRONG. The engine treats table, index and folder names as
+*   case-insensitive and Windows agrees, so every spec in this tree mixes
+*   spellings freely: CREATE UDEF then USE udef, DBF/SANDBOX beside
+*   dbf/sandbox, SET ORDER TO students.cnx beside STUDENTS.cnx. On Linux and
+*   Android none of those resolved. Measured 2026-12-22: the curated suite read
+*   22 of 39 on a phone AND on WSL, and 15 of the 17 failures were this alone.
+*
+* THE RULE (include/common/disk_case.hpp, owner-approved 2026-12-22): the
+*   exact spelling wins; otherwise a single case-only match is used under its
+*   REAL spelling; two case-only matches and no exact one refuse and name both.
+*   The real name is found once, when the table opens, and every sidecar is
+*   derived from it.
+*
+* ON WINDOWS EVERY MARKER HERE IS GREEN WITHOUT THE FIX, by construction: the
+*   file system folds case. This spec only discriminates on a case-sensitive
+*   file system, which is the point of it.
+*
+* NOT HERE, and where it is instead: two programs locking one table under two
+*   spellings, the twin refusal, and ERASE's printed names -- all need a second
+*   process or a file the engine refuses to make, so they live in
+*   tools/regression/name_case_two_process.sh.
+*
+* Self-bootstrapping NCMIX in SANDBOX, self-erasing.
+*   Standalone:  DO name_case_regression
+*   Regression:  REGRESSION RUN NAME_CASE
+* ============================================================================
+SET ECHO OFF
+STOP_ON_ERROR OFF
+
+SET PATH DBF dbf/sandbox
+
+FORMULA "NAME-CASE-BEGIN"
+
+WORKSPACE CLOSE ALL
+ERASE ncmix CONFIRM
+
+SELECT 0
+CREATE X64 NCMIX (ID N(4), MARK C(10), NOTE M)
+APPEND
+REPLACE ID WITH 7
+REPLACE MARK WITH "MIX"
+REPLACE NOTE WITH "memo follows the table"
+WORKSPACE CLOSE ALL
+
+* --- NCASE_T1: a lower-case USE opens the upper-case file ---------------------
+USE ncmix
+GO TOP
+? "NCASE_T1_lower_case_use_opens_the_table:" + (ALLTRIM(MARK) = "MIX")
+
+* --- NCASE_T2: the memo is found beside it under its own spelling -------------
+? "NCASE_T2_memo_found_through_the_real_name:" + (ALLTRIM(NOTE) = "memo follows the table")
+WORKSPACE CLOSE ALL
+
+* --- NCASE_T3: a mixed-case FOLDER path opens the table -----------------------
+USE DBF/SANDBOX/NcMix
+GO TOP
+? "NCASE_T3_mixed_case_folder_path_opens:" + (ID = 7)
+WORKSPACE CLOSE ALL
+
+* --- NCASE_T4: FILE() answers through the same rule ---------------------------
+? "NCASE_T4_file_function_folds_case:" + FILE("DBF/SANDBOX/ncmix.dbf")
+
+* --- NCASE_T5: CREATE in another case does not make a twin --------------------
+* It targets the existing file exactly as Windows would; the row it replaces
+* proves which file it wrote.
+SELECT 0
+CREATE X64 ncmix (ID N(4), MARK C(10), NOTE M)
+APPEND
+REPLACE ID WITH 8
+REPLACE MARK WITH "SECOND"
+WORKSPACE CLOSE ALL
+USE NCMIX
+GO TOP
+? "NCASE_T5_create_in_other_case_wrote_the_same_file:" + (ALLTRIM(MARK) = "SECOND")
+WORKSPACE CLOSE ALL
+
+ERASE ncmix CONFIRM
+FORMULA "NAME-CASE-END"
+

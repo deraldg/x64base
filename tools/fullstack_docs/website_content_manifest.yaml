@@ -15,7 +15,7 @@ candidate_feeds:
 generated_at: "2026-12-07"
 spine: simplex_duplex_direction_gates   # S-impl | S-rep | D-man | WO
 site_root: x64base-site/content
-totals: {generated: 8, derived: 54, maintained: 83, maintained_current: 9, reported: 4, static: 20, total: 178, app_routes: 17}
+totals: {generated: 8, derived: 55, maintained: 83, maintained_current: 9, reported: 4, static: 20, total: 179, app_routes: 17}
 publication_check:
   runner: tools/fullstack_docs/website_matrix_check.py
   required_gates:
@@ -163,6 +163,15 @@ classes:
           - bindings/odbc/CMakeLists.txt
           - bindings/odbc/RELEASE_NOTES.md
           - docs/manuals/user/odbc.md
+      # Added 2026-12-22: one page that shows the pieces as a suite, with the readiness of each.
+      - path: products/suite
+        contract:
+          - labtalk/diagrams/x64base_suite_map_v1.mmd
+          - src/sqld/RELEASE_NOTES.md
+          - bindings/odbc/RELEASE_NOTES.md
+          - dottalkpp/data/systems/cascade_erp/app/RELEASE_NOTES.md
+          - docs/maintenance/lanes/snowflake/SNOWFLAKE_TRIAL_RUNBOOK_V1.md
+          - RELEASE_NOTES.md
       # Added 2026-12-10 (AIF-188): placeholder product page; fills in after the talk rulings.
       # 2026-12-14: the page now documents the shipped TALK command (AIF-192), so the
       # command and its usage header lead; the RFC stays as background for the vocabulary.

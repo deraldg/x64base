@@ -98,6 +98,7 @@
 #include <sstream>
 #include <string>
 #include <filesystem>
+#include "common/disk_case.hpp"
 #include <cctype>
 #include <limits>
 #include <vector>
@@ -259,7 +260,7 @@ static fs::path resolve_index_path(const xbase::DbArea& area,
                                                              : area.logicalName();
         fs::path p = dottalk::paths::resolve_index(stem);
         if (!p.has_extension()) p.replace_extension(defaultExt);
-        return p;
+        return dottalk::diskcase::on_disk(p);   // STUDENTS.cnx for students
     }
 
     if (ends_with_ci(token, ".CDX.D")) {
@@ -273,7 +274,7 @@ static fs::path resolve_index_path(const xbase::DbArea& area,
 
     fs::path p = dottalk::paths::resolve_index(token);
     if (!p.has_extension()) p.replace_extension(defaultExt);
-    return p;
+    return dottalk::diskcase::on_disk(p);
 }
 
 static int resolve_area_index_by_name(xbase::XBaseEngine& eng, const std::string& tokRaw) {

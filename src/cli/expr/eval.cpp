@@ -439,7 +439,7 @@ std::optional<std::string> datetime_key(const RecordView& rv, const Expr* e) {
         break;
     }
     throw std::runtime_error("cannot compare a date-time with '" + ls->v +
-                             "': write 'YYYY-MM-DD hh:mm:ss', TIMESTAMP '...' or 'YYYYMMDDhhmmss'");
+                             "': write 'YYYY-MM-DD hh:mm:ss[.mmm]', TIMESTAMP '...' or 'YYYYMMDDhhmmss[.mmm]'");
   }
   const std::string v = value_as_string(rv, e);
   if (blank(v)) return std::nullopt;

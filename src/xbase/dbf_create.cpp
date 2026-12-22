@@ -8,6 +8,7 @@
 // status: supported
 
 #include "xbase/dbf_create.hpp"
+#include "common/disk_case.hpp"
 
 #include "xbase.hpp"
 #include "xbase_vfp.hpp"
@@ -800,11 +801,23 @@ bool supports_type_now(char code, Flavor flavor) noexcept
 namespace {
 
 // The create itself, after the caller has checked the name budget.
-bool create_dbf_checked(const std::string& path,
+bool create_dbf_checked(const std::string& path_in,
                         const std::vector<FieldSpec>& fields,
                         Flavor flavor,
                         std::string& err)
 {
+    // EVERY WRITER THAT MAKES A TABLE COMES THROUGH HERE -- CREATE, COPY TO,
+    // SORT TO, DDL -- and each writer below runs create_directories on the
+    // parent. Given `DBF/SANDBOX/X` on a case-sensitive file system that made
+    // a SECOND folder tree beside dbf/sandbox (measured 2026-12-22: SORT TO
+    // DBF/SANDBOX/CN_S1 built data/DBF/SANDBOX/, and every later lookup of
+    // that spelling then found the twin). The on-disk spelling is taken once
+    // here so no writer can make a case-only twin of a folder or a table
+    // (disk_case.hpp). RAM paths are left alone. Identity on Windows.
+    const std::string path = xbase::ramfs::is_virtual(path_in)
+        ? path_in
+        : dottalk::diskcase::on_disk(std::filesystem::path(path_in)).string();
+
     if (!validate_lengths_for_flavor(fields, flavor, err)) {
         return false;
     }

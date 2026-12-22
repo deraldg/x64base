@@ -486,7 +486,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 229> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 230> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -1419,6 +1419,14 @@ constexpr std::array<RegressionSpec, 229> kRegressionSpecs{{
         "use_argument_validation.dts",
         "USE refuses arguments it does not understand, and IN <n> places (AIF-121, 2026-08-22). USE parsed its tail with THREE independent NON-CONSUMING scans -- contains_noindex, contains_again, parse_alias_clause -- each saving the stream position, sweeping for its own keyword, and rewinding. Nothing ever enumerated the tail, so NO TOKEN WAS EVER UNACCOUNTED FOR: unknown arguments were not ignored by oversight, nothing was in a position to notice them. MEASURED at baada444: `USE dbf\\x64\\students` then `USE dbf\\x32\\students IN 1` printed two 'Opened' lines, WORKSPACE REGISTRY reported members 1, and AREA showed slot 0 holding the x32 table -- the second open replaced the first and said NOTHING. `IN <n>` is FoxPro-standard and documented in this tree twice (command_argchk.cpp:47-48, printed in EVERY REGRESSION CURATED SUITE run, and fox_standard_catalog.cpp:78); it was swallowed, so the house's own CMDREL recipe died on 'No table is currently open.' Implementing the clause makes both doc sites TRUE rather than correcting them down to a limitation. U_T1 IS THE DISCRIMINATOR and asserts two things in one read: after `USE utgt IN 3` it reads MARK WITHOUT selecting, so a green proves the current area is still 0 (IN does not move you -- the FoxPro contract) AND still holds its occupant; under the old parser IN 3 was dropped and utgt opened over it, reding both at once. U_T4 IS THE CONTIGUITY ARM and it MOVED when the allocator was scoped on owner ruling: DEFAULT holds areas 0 and 3, a global lowest-free sweep answers 1, and the workspace-scoped allocator answers 4 -- the slot after this workspace's highest member -- because a workspace's areas stay contiguous and a global sweep can drop an area inside a NEIGHBOUR'S run once two workspaces exist. If U_T4 ever reads 1 again, IN FREE has gone back to workspace-blind. U_T5 is the gate arm and asks the answerable question (did the KNOWN OCCUPANT SURVIVE) rather than asserting a refusal, per USE_AGAIN's finding that no marker in this language can assert an area is empty and an errored marker prints nothing rather than going red. U_T7 covers the digits-only parse: std::stoll would read '3junk' as 3, the same longest-valid-prefix trap that let AIF-116 read pid=16,984 as 16. Owner rulings carried: IN FREE not IN NEXT (NEXT implies forward adjacency the allocator does not keep); AGAIN and IN compose with NO interaction rule because AGAIN carries no placement opinion (cmd_use.cpp:743, it lands in the current area -- so IN is the half AGAIN shipped without, and AGAIN is destructive today unless the caller SELECTs a free area first, which USE_AGAIN's spec does every time, which is why the property was exercised around rather than tested); IN 0 is area 0 literally, no magic zero. NOT ASSERTED, stated rather than implied: refusal WORDING (markers are field-value comparisons only, FIELDMGR_APPEND doctrine) and AGAIN+IN together (needs a memo-free duplicate-open fixture; separate arm). The message catalog's USAGE text does not yet list IN -- the help DBFs belong to the concurrent full-stack document push -- so the refusal path prints the correct syntax inline meanwhile. Self-bootstrapping UDEF/UTGT/UFRE/UBAD in SANDBOX, self-erasing. VERIFIED IN-SUITE 2026-08-23: promoted, then run inside REGRESSION CURATED SUITE. This spec inherited 14 open areas from the spec before it, closed them in its own opening WORKSPACE CLOSE, and built its fixture from a clean slate -- order-independence demonstrated rather than assumed, which is what promotion actually requires. Explicit-run until soaked, then promote to default. PROMOTED to the default suite 2026-08-23. The soak was the AIF-078 slot-lane step 1 lift, which MOVED the code this spec covers -- find_free_area_for_workspace left cmd_use.cpp for workarea_util and took its engine and membership table as arguments -- and both arms read green afterward. THE REASON FOR PROMOTION IS A MEASURED COVERAGE HOLE, not the soak alone: REGRESSION CURATED SUITE CANNOT REACH IN FREE. A grep of the whole .dts corpus finds the phrase in exactly two files, this one and the other of this pair, and both were explicit-run -- so a change to the free-slot allocator could pass the entire default suite and say nothing about the policy. That is what happened on 2026-08-23: ALL ran ten specs green over a commit that rewrote the allocator, and the allocator was not exercised once. U_T4 read engine area 4 after the lift -- DEFAULT holding areas 0 and 3, lowest free 1 -- so the workspace-scoped placement survived the move. If it ever reads 1 again, IN FREE has gone back to workspace-blind.",
         true,
+        false,
+        RegressionValidator::RemainingDefaultV1
+    },
+    {
+        "NAME_CASE",
+        "name_case_regression.dts",
+        "A NAME TYPED IN ANOTHER CASE FINDS THE FILE ON A CASE-SENSITIVE FILE SYSTEM (linux-name-case, 2026-12-22). The engine treats table, index and folder names as case-insensitive and Windows agrees, so specs mix spellings freely; on Linux and Android none of those resolved, and 15 of the 17 curated failures measured on a phone and on WSL that day were this alone. The rule lives in include/common/disk_case.hpp: the exact spelling wins, otherwise a single case-only match is used under its REAL spelling, and two case-only matches with no exact one refuse and name both. The real name is found once, in DbArea::open, and the .lock, memo, .tbj journal and index names are derived from it. Five markers: a lower-case USE opens the upper-case table (NCASE_T1), its memo is found (NCASE_T2), a mixed-case folder path opens it (NCASE_T3), FILE() folds case (NCASE_T4), and CREATE in another case writes the same file rather than a twin (NCASE_T5). ON WINDOWS EVERY MARKER IS GREEN WITHOUT THE FIX, by construction; it discriminates only on a case-sensitive file system. NOT HERE: two programs locking one table under two spellings, the twin refusal and ERASE's printed names need a second process or a file the engine refuses to make, and live in tools/regression/name_case_two_process.sh. Self-bootstrapping NCMIX in SANDBOX, self-erasing; mints no catalog row. Explicit-run until soaked.",
+        false,
         false,
         RegressionValidator::RemainingDefaultV1
     },
@@ -7588,6 +7596,16 @@ bool validate_remaining_default(const RegressionSpec& spec,
             "IX32_T12_cleared_order_top_is_Taylor"
         }};
         return validate_true_marker_contract(transcript, spec.name, "IX32_", kExpected);
+    }
+    if (name == "NAME_CASE") {
+        static constexpr std::array<const char*, 5> kExpected = {{
+            "NCASE_T1_lower_case_use_opens_the_table",
+            "NCASE_T2_memo_found_through_the_real_name",
+            "NCASE_T3_mixed_case_folder_path_opens",
+            "NCASE_T4_file_function_folds_case",
+            "NCASE_T5_create_in_other_case_wrote_the_same_file"
+        }};
+        return validate_true_marker_contract(transcript, spec.name, "NCASE_", kExpected);
     }
     if (name == "X64_METRICS") {
         static constexpr std::array<const char*, 8> kExpected = {{
