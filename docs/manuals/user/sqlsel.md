@@ -335,6 +335,30 @@ the right key. It reports `CDX seek`, `nested-loop scan`, or an honest hybrid.
 Join chains currently report correctness-first nested-loop stages. Equal row
 sets do not prove the requested access path; read the report.
 
+### Join order in a chain (added 2026-12-22 PT)
+
+In a chain of three or more INNER joins, SQLsel may run the tables in a
+different order from FROM. It picks the order with the fewest estimated rows
+in the middle: for each pair of tables it counts the distinct values of the
+key that links them, during the statement, and estimates each stage from
+those counts (the dynamic-programming join order of Selinger et al., System R,
+1979). When two equalities share a column, as in `c.NK = s.NK` and
+`s.NK = n.NK`, SQLsel also uses `c.NK = n.NK` if all three fields have one
+type, so a table can join through the table it is really tied to.
+
+The order never changes the answer. Rows come back in FROM order, and the
+full ON and WHERE still decide every row. The report says what was done:
+
+```text
+SQLSEL: join order planned by estimated stage size -- n, r, c, o, l, s (FROM order c, o, l, s, n, r); rows are returned in FROM order.
+SQLSEL: 1 equal-key term(s) implied by the join's equalities also bound the inner stages; the full ON and WHERE still decide every joined row.
+```
+
+On TPC-H-derived Q05 at SF1 (Linux, 4 cores) this took the query from 140 s
+to 16 s. The environment variable `DOTTALK_JOIN_ORDER=SIZE` brings back the
+rule used before: the smallest linked table next. Evidence: spec
+`SQLSEL_JOIN_ORDER`.
+
 ## 5. DISTINCT and set operations
 
 DISTINCT removes duplicate typed rows:

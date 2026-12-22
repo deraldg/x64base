@@ -576,3 +576,60 @@ works. Fixed 2026-12-21 PT (DQ-0248): the SQLSEL binder works a constant date ou
 - C3 done with C3c. Candidates (each needs a go): MERGECOL on its own past
   a threshold (C3-e other choice); the ODBC driver installs the write hook
   (C3-g); MERGECOL copying kept blocks as raw bytes.
+
+## Step 3: faster joins (plan approved 2026-12-21 PT)
+
+Owner card "Accept all, start J-1" (2026-12-21 8:17 PM PT) approved the plan
+"Faster joins from the column copy: plan"
+(https://claude.ai/artifact/N9DT4A8C8kudTRzu4mzbHM) and its rulings JN-a to
+JN-f. Joins already worked and gave the right answers; this step makes them
+faster and smaller. Measured at SF1 on Linux (development 64a8ce9ef5): Q05
+140 s (110 s matching rows in a poor join order), Q20 113 s (one grouped
+subquery built three times), Q21 73 s, Q09 42 s and 6.5 GB, Q03 28 s
+(15 s reading and filtering rows), Q18 26 s.
+
+| Step | What | Uses the column copy |
+| --- | --- | --- |
+| J-1 | Join order by estimated stage size, equal-key classes | no |
+| J-2 | Field pruning with subqueries and derived tables | no |
+| J-3 | Filter and read join sources from the column copy | yes |
+| J-4 | Subqueries that repeat work (Q20, Q21) | partly |
+| J-5 | Join sources held as columns (memory) | yes |
+
+Rulings: JN-a include J-1, J-2 and J-4; JN-b order J-1 to J-5; JN-c answers
+byte-identical, any doubt goes to today's path; JN-d estimates from counts
+made during the statement, no stored statistics (those stay with Rangefinder
+step 4d); JN-e no engine-core change; JN-f peak memory reported in every PR.
+
+### J-1: join order by estimated stage size (DQ-0249)
+
+`execute_multi_join` (src/cli/sqlsel_statement.cpp) orders the planned INNER
+prefix (3 to 12 tables) by dynamic programming over table subsets. A subset's
+rows are its tables' rows times, along its most selective spanning tree, 1 /
+the larger distinct-key count of each linking equality (counted from the
+filtered sources). Multiplying every equality instead underestimated the
+composite (partkey, suppkey) key of Q09 and made it slower, so the spanning
+tree is used. A stage also costs its new table's rows per bucket key part,
+and a stage files rows under one key part per new-table column. Equalities
+that share a column imply one more when every column in the class has one
+field type (text and number equality is not transitive across types).
+`DOTTALK_JOIN_ORDER=SIZE` restores the old rule exactly.
+
+Measured, Linux, SF1, one query per process, peak memory unchanged:
+
+| Query | Before (s) | J-1 (s) |
+| --- | --- | --- |
+| Q05 | 140 | 16 |
+| Q09 | 42 | 37 |
+| Q21 | 73 | 61 |
+| Q03 | 28 | 19 |
+| Q18 | 26 | 27 |
+
+Only Q05's order changed in a way that matters; the other rows are within
+this machine's run-to-run spread (Q09 under the old rule: 37 s in the same
+session). Proof: a differential of 80 seeds and 2,000 random 3-to-6-table
+joins (INNER, LEFT at the end, WHERE equalities across tables, mixed N and C
+keys, NULL keys, deleted rows), new rule against `DOTTALK_JOIN_ORDER=SIZE`,
+gave 0 differences; all six TPC-H answers are identical; every spec gives
+the same verdict as development 64a8ce9ef5; new spec `SQLSEL_JOIN_ORDER`
+(five row sets equal SQLite). Check: `tools/checks/pr/Check-JOINORDER-Windows.ps1`.

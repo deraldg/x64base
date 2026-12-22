@@ -1,0 +1,138 @@
+; ============================================================================
+; sqlsel_join_order_regression.dts
+; Join order by estimated stage size (2026-12-22 PT, faster joins plan J-1;
+; owner card "Accept all, start J-1").
+;
+; Status: CANDIDATE / explicit-run. Owner: member.derald.
+;   authored_by: member.ai.claude (2026-12-22).
+;
+; WHAT IT PINS (each SQLSEL row set compared in order with an in-run SQLite
+; oracle; every statement has ORDER BY or one row):
+;   - a six-table chain shaped like TPC-H Q05: the planned order follows the
+;     smallest estimated intermediate rows (region, nation, customer, orders,
+;     lines, supplier), not the smallest next table;
+;   - an equality that two others imply (c.NK = n.NK from c.NK = s.NK and
+;     s.NK = n.NK) also bounds a stage;
+;   - three tables tied by one nation key: one implied term;
+;   - a LEFT stage after the planned INNER prefix keeps FROM order;
+;   - a composite key (orders and lines on two fields).
+; Answers never depend on the order: DOTTALK_JOIN_ORDER=SIZE gives the same
+; rows (the differential in the PR). Disposable SANDBOX tables; mints no
+; catalog row.
+; ============================================================================
+
+SET ECHO OFF
+SET TALK OFF
+STOP_ON_ERROR OFF
+
+SET PATH DBF dbf/sandbox
+
+WORKSPACE CLOSE
+CLOSE ALL
+ERASE TABLE JO_R CONFIRM
+ERASE TABLE JO_N CONFIRM
+ERASE TABLE JO_S CONFIRM
+ERASE TABLE JO_C CONFIRM
+ERASE TABLE JO_O CONFIRM
+ERASE TABLE JO_L CONFIRM
+
+SELECT 1
+CREATE X64 JO_R (RK N(4,0), RNAME C(6))
+USE JO_R
+APPEND MANY 3
+SQLSEL UPDATE JO_R SET RK = RECNO(), RNAME = SUBSTR('R1R2R3', RECNO() * 2 - 1, 2) WHERE RECNO() > 0
+SELECT 2
+CREATE X64 JO_N (NK N(4,0), RK N(4,0))
+USE JO_N
+APPEND MANY 12
+SQLSEL UPDATE JO_N SET NK = RECNO(), RK = MOD(RECNO(), 3) + 1 WHERE RECNO() > 0
+SELECT 3
+CREATE X64 JO_S (SK N(6,0), NK N(4,0))
+USE JO_S
+APPEND MANY 300
+SQLSEL UPDATE JO_S SET SK = RECNO(), NK = MOD(RECNO() + INT(RECNO() / 12), 12) + 1 WHERE RECNO() > 0
+SELECT 4
+CREATE X64 JO_C (CK N(6,0), NK N(4,0))
+USE JO_C
+APPEND MANY 600
+SQLSEL UPDATE JO_C SET CK = RECNO(), NK = MOD(RECNO() * 5 + INT(RECNO() / 7), 12) + 1 WHERE RECNO() > 0
+SELECT 5
+CREATE X64 JO_O (OK N(8,0), CK N(6,0), OD N(4,0))
+USE JO_O
+APPEND MANY 3000
+SQLSEL UPDATE JO_O SET OK = RECNO(), CK = MOD(RECNO() * 13, 600) + 1, OD = MOD(INT(RECNO() / 3), 10) WHERE RECNO() > 0
+SELECT 6
+CREATE X64 JO_L (LK N(8,0), OK N(8,0), SK N(6,0), Q N(4,0), OD N(4,0))
+USE JO_L
+APPEND MANY 9000
+SQLSEL UPDATE JO_L SET LK = RECNO(), OK = MOD(RECNO() * 7, 3000) + 1, SK = MOD(RECNO() * 11 + INT(RECNO() / 300), 300) + 1, Q = MOD(INT(RECNO() / 5), 9) + 1, OD = MOD(INT((MOD(RECNO() * 7, 3000) + 1) / 3), 10) WHERE RECNO() > 0
+
+* JO-S01: the Q05 shape
+FORMULA "JO-S01-BEGIN"
+SQLSEL SELECT n.NK, COUNT(*), SUM(l.Q) FROM JO_C c JOIN JO_O o ON c.CK = o.CK JOIN JO_L l ON l.OK = o.OK JOIN JO_S s ON l.SK = s.SK JOIN JO_N n ON s.NK = n.NK JOIN JO_R r ON n.RK = r.RK WHERE c.NK = s.NK AND r.RNAME = 'R2' AND o.OD < 3 GROUP BY n.NK ORDER BY n.NK
+FORMULA "JO-S01-END"
+
+* JO-S02: a chain from the small end, row by row
+FORMULA "JO-S02-BEGIN"
+SQLSEL SELECT o.OK, l.LK FROM JO_R r JOIN JO_N n ON n.RK = r.RK JOIN JO_S s ON s.NK = n.NK JOIN JO_L l ON l.SK = s.SK JOIN JO_O o ON o.OK = l.OK WHERE r.RNAME = 'R1' AND o.OD = 0 AND l.Q = 1 ORDER BY o.OK, l.LK
+FORMULA "JO-S02-END"
+
+* JO-S03: three tables on one nation key: one implied term
+FORMULA "JO-S03-BEGIN"
+SQLSEL SELECT COUNT(*), SUM(s.SK), SUM(c.CK) FROM JO_S s JOIN JO_C c ON c.NK = s.NK JOIN JO_N n ON n.NK = c.NK WHERE n.RK = 3
+FORMULA "JO-S03-END"
+
+* JO-S04: a LEFT stage after the planned INNER prefix
+FORMULA "JO-S04-BEGIN"
+SQLSEL SELECT COUNT(*), COUNT(c.CK) FROM JO_R r JOIN JO_N n ON n.RK = r.RK JOIN JO_S s ON s.NK = n.NK JOIN JO_L l ON l.SK = s.SK LEFT JOIN JO_C c ON c.CK = l.OK AND c.NK = n.NK WHERE r.RNAME = 'R3' AND l.Q = 2
+FORMULA "JO-S04-END"
+
+* JO-S05: a composite key (orders and lines on OK and OD)
+FORMULA "JO-S05-BEGIN"
+SQLSEL SELECT COUNT(*), SUM(l.Q) FROM JO_O o JOIN JO_L l ON l.OK = o.OK AND l.OD = o.OD JOIN JO_C c ON c.CK = o.CK JOIN JO_N n ON n.NK = c.NK WHERE n.RK = 1 AND o.OD = 4
+FORMULA "JO-S05-END"
+
+FORMULA "JO-ORACLE-BEGIN"
+SQLITE OPEN :memory:
+SQLITE EXEC CREATE TABLE JO_R (RK INTEGER, RNAME TEXT);
+SQLITE EXEC INSERT INTO JO_R VALUES (1,'R1'),(2,'R2'),(3,'R3');
+SQLITE EXEC CREATE TABLE JO_N (NK INTEGER, RK INTEGER);
+SQLITE EXEC WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 12) INSERT INTO JO_N SELECT i, i % 3 + 1 FROM n;
+SQLITE EXEC CREATE TABLE JO_S (SK INTEGER, NK INTEGER);
+SQLITE EXEC WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 300) INSERT INTO JO_S SELECT i, (i + i / 12) % 12 + 1 FROM n;
+SQLITE EXEC CREATE TABLE JO_C (CK INTEGER, NK INTEGER);
+SQLITE EXEC WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 600) INSERT INTO JO_C SELECT i, (i * 5 + i / 7) % 12 + 1 FROM n;
+SQLITE EXEC CREATE TABLE JO_O (OK INTEGER, CK INTEGER, OD INTEGER);
+SQLITE EXEC WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 3000) INSERT INTO JO_O SELECT i, (i * 13) % 600 + 1, (i / 3) % 10 FROM n;
+SQLITE EXEC CREATE TABLE JO_L (LK INTEGER, OK INTEGER, SK INTEGER, Q INTEGER, OD INTEGER);
+SQLITE EXEC WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 9000) INSERT INTO JO_L SELECT i, (i * 7) % 3000 + 1, (i * 11 + i / 300) % 300 + 1, (i / 5) % 9 + 1, (((i * 7) % 3000 + 1) / 3) % 10 FROM n;
+
+FORMULA "JO-O01-BEGIN"
+SQLITE SELECT SELECT n.NK, COUNT(*), SUM(l.Q) FROM JO_C c JOIN JO_O o ON c.CK = o.CK JOIN JO_L l ON l.OK = o.OK JOIN JO_S s ON l.SK = s.SK JOIN JO_N n ON s.NK = n.NK JOIN JO_R r ON n.RK = r.RK WHERE c.NK = s.NK AND r.RNAME = 'R2' AND o.OD < 3 GROUP BY n.NK ORDER BY n.NK;
+FORMULA "JO-O01-END"
+
+FORMULA "JO-O02-BEGIN"
+SQLITE SELECT SELECT o.OK, l.LK FROM JO_R r JOIN JO_N n ON n.RK = r.RK JOIN JO_S s ON s.NK = n.NK JOIN JO_L l ON l.SK = s.SK JOIN JO_O o ON o.OK = l.OK WHERE r.RNAME = 'R1' AND o.OD = 0 AND l.Q = 1 ORDER BY o.OK, l.LK;
+FORMULA "JO-O02-END"
+
+FORMULA "JO-O03-BEGIN"
+SQLITE SELECT SELECT COUNT(*), SUM(s.SK), SUM(c.CK) FROM JO_S s JOIN JO_C c ON c.NK = s.NK JOIN JO_N n ON n.NK = c.NK WHERE n.RK = 3;
+FORMULA "JO-O03-END"
+
+FORMULA "JO-O04-BEGIN"
+SQLITE SELECT SELECT COUNT(*), COUNT(c.CK) FROM JO_R r JOIN JO_N n ON n.RK = r.RK JOIN JO_S s ON s.NK = n.NK JOIN JO_L l ON l.SK = s.SK LEFT JOIN JO_C c ON c.CK = l.OK AND c.NK = n.NK WHERE r.RNAME = 'R3' AND l.Q = 2;
+FORMULA "JO-O04-END"
+
+FORMULA "JO-O05-BEGIN"
+SQLITE SELECT SELECT COUNT(*), SUM(l.Q) FROM JO_O o JOIN JO_L l ON l.OK = o.OK AND l.OD = o.OD JOIN JO_C c ON c.CK = o.CK JOIN JO_N n ON n.NK = c.NK WHERE n.RK = 1 AND o.OD = 4;
+FORMULA "JO-O05-END"
+SQLITE CLOSE
+FORMULA "JO-ORACLE-END"
+
+CLOSE ALL
+ERASE TABLE JO_R CONFIRM
+ERASE TABLE JO_N CONFIRM
+ERASE TABLE JO_S CONFIRM
+ERASE TABLE JO_C CONFIRM
+ERASE TABLE JO_O CONFIRM
+ERASE TABLE JO_L CONFIRM

@@ -53,6 +53,7 @@ extern "C" __declspec(dllimport) unsigned long __stdcall GetEnvironmentVariableA
 #include "expr/date/date_utils.hpp"   // ClockPin (C0e)
 #include <cstdio>   // WM-3e: std::snprintf for SQL datetime literals
 #include <iostream>
+#include <functional>
 #include <map>
 #include <memory>
 #include <optional>
@@ -2778,6 +2779,8 @@ struct LeanKeyPart {
     std::string right_name;
 };
 
+bool join_order_by_estimate();
+
 std::vector<LeanKeyPart> plan_lean_hash(const std::vector<const dottalk::expr::Expr*>& predicates,
                                         const dottalk::TupleRow& layout, std::size_t width,
                                         const std::vector<dottalk::TupleColumn>& right_columns) {
@@ -2802,7 +2805,13 @@ std::vector<LeanKeyPart> plan_lean_hash(const std::vector<const dottalk::expr::E
         part.right_name = a_left ? b : a;
         if (is_logical(layout.columns[part.left_pos]) || is_logical(right_columns[part.right_pos])) continue;
         bool dup = false;
-        for (const auto& p : parts) dup = dup || (p.left_pos == part.left_pos && p.right_pos == part.right_pos);
+        // J-1: one part per new-table column. A second equality on the same
+        // column (an implied one, or a.x = l.k AND b.y = l.k) adds hashing
+        // work on the new table but no selectivity worth it; the full
+        // predicate still decides every candidate.
+        const bool one_per_column = join_order_by_estimate();
+        for (const auto& p : parts)
+            dup = dup || (p.right_pos == part.right_pos && (one_per_column || p.left_pos == part.left_pos));
         if (dup) continue;
         parts.push_back(std::move(part));
         if (parts.size() == 4) break;   // 2^4 bucket keys per row at most
@@ -3179,6 +3188,41 @@ bool read_source_by_keys(QueryExecution& execution, const TableRef& table,
 #endif
 }
 
+// J-1 (faster joins plan, 2026-12-22 PT): the planned join order picks the
+// next table by ESTIMATED stage output -- rows so far x the new table's rows
+// / the larger distinct-key count of the linking equality (the textbook
+// estimate, Selinger et al. 1979) -- instead of by the new table's size, and
+// equalities that share a column imply one more (a = b and b = c give a = c,
+// columns of one type only), so a table can join through the table it is
+// really tied to. Both change only the order the stages run in and which rows
+// a stage can drop early; the output is still sorted back to FROM order and
+// the full ON and WHERE still decide every row, so answers do not change.
+// DOTTALK_JOIN_ORDER=SIZE keeps the rule before J-1 (smallest linked table,
+// no implied equalities).
+bool join_order_by_estimate() {
+    static const bool on = [] {
+        const char* v = std::getenv("DOTTALK_JOIN_ORDER");
+        return !(v && up(v) == "SIZE");
+    }();
+    return on;
+}
+
+// Distinct non-NULL values in one column of a join source (right-trimmed
+// text, hashed to 64 bits; an estimate only, never an answer).
+std::size_t join_column_distinct(const JoinSource& source, std::size_t pos) {
+    std::vector<std::uint64_t> hashes;
+    hashes.reserve(source.rows.size());
+    const std::hash<std::string_view> h;
+    for (const auto& row : source.rows) {
+        if (pos >= row.values.size() || dottalk::is_null_cell(row.cell_kind(pos))) continue;
+        std::string_view v(row.values[pos]);
+        while (!v.empty() && (v.back() == ' ' || v.back() == '\0')) v.remove_suffix(1);
+        hashes.push_back(static_cast<std::uint64_t>(h(v)));
+    }
+    std::sort(hashes.begin(), hashes.end());
+    return static_cast<std::size_t>(std::unique(hashes.begin(), hashes.end()) - hashes.begin());
+}
+
 // Position of `name` in a source's kept columns (full name first, then a
 // unique short name); -1 when absent or ambiguous.
 int source_column_position(const std::vector<dottalk::TupleColumn>& columns, const std::string& name) {
@@ -3514,12 +3558,82 @@ bool execute_multi_join(QueryExecution& execution, const std::string& select_lis
             collect_and_conjuncts(where_for_plan.get(), terms);
             for (const auto* term : terms) where_terms_pooled += conj_of(term, prefix_tables - 1, true) > 0 ? 1 : 0;
         }
+        // J-1: one equality side = (table, kept-column position).
+        struct EqSide { std::size_t t = 0; std::size_t pos = 0; std::string name; };
+        const auto eq_sides = [&](const dottalk::expr::Expr* term, EqSide& a, EqSide& b) -> bool {
+            const auto* c = dynamic_cast<const dottalk::expr::Cmp*>(term);
+            if (!c || c->op != dottalk::expr::CmpOp::EQ) return false;
+            const auto* l = dynamic_cast<const dottalk::expr::FieldRef*>(c->lhs.get());
+            const auto* r = dynamic_cast<const dottalk::expr::FieldRef*>(c->rhs.get());
+            if (!l || !r) return false;
+            const int ol = pushdown_owner(l->name, source_columns);
+            const int orr = pushdown_owner(r->name, source_columns);
+            if (ol < 0 || orr < 0 || ol == orr) return false;
+            const int pl = source_column_position(source_columns[static_cast<std::size_t>(ol)], l->name);
+            const int pr = source_column_position(source_columns[static_cast<std::size_t>(orr)], r->name);
+            if (pl < 0 || pr < 0) return false;
+            a = {static_cast<std::size_t>(ol), static_cast<std::size_t>(pl), l->name};
+            b = {static_cast<std::size_t>(orr), static_cast<std::size_t>(pr), r->name};
+            return true;
+        };
+        const bool by_estimate = join_order_by_estimate();
+        std::vector<std::unique_ptr<dottalk::expr::Expr>> implied_terms;   // owned for the run
+        if (plannable && by_estimate) {
+            // Equal-key classes over the pooled equalities (union-find on
+            // table/column). A class whose columns are not all one field
+            // type implies nothing (text vs number equality is not transitive
+            // across types).
+            std::vector<EqSide> cols;
+            std::vector<std::size_t> parent;
+            const auto col_id = [&](const EqSide& side) {
+                for (std::size_t i = 0; i < cols.size(); ++i)
+                    if (cols[i].t == side.t && cols[i].pos == side.pos) return i;
+                cols.push_back(side);
+                parent.push_back(parent.size());
+                return cols.size() - 1;
+            };
+            const std::function<std::size_t(std::size_t)> find = [&](std::size_t i) {
+                while (parent[i] != i) i = parent[i] = parent[parent[i]];
+                return i;
+            };
+            std::set<std::pair<std::size_t, std::size_t>> direct;
+            for (const auto& c : pool) {
+                EqSide a, b;
+                if (!c.equality || !eq_sides(c.expr, a, b)) continue;
+                const std::size_t ia = col_id(a), ib = col_id(b);
+                parent[find(ia)] = find(ib);
+                direct.insert({std::min(ia, ib), std::max(ia, ib)});
+            }
+            for (std::size_t i = 0; i < cols.size(); ++i) {
+                for (std::size_t j = i + 1; j < cols.size(); ++j) {
+                    if (find(i) != find(j) || cols[i].t == cols[j].t || direct.count({i, j})) continue;
+                    bool one_type = true;
+                    for (std::size_t k = 0; k < cols.size(); ++k)
+                        if (find(k) == find(i) && source_columns[cols[k].t][cols[k].pos].ftype !=
+                                                  source_columns[cols[i].t][cols[i].pos].ftype) one_type = false;
+                    if (!one_type || source_columns[cols[i].t][cols[i].pos].ftype == ' ') continue;
+                    implied_terms.push_back(std::make_unique<dottalk::expr::Cmp>(
+                        std::make_unique<dottalk::expr::FieldRef>(cols[i].name), dottalk::expr::CmpOp::EQ,
+                        std::make_unique<dottalk::expr::FieldRef>(cols[j].name)));
+                    pool.push_back({implied_terms.back().get(),
+                                    (std::uint64_t{1} << cols[i].t) | (std::uint64_t{1} << cols[j].t), true});
+                    direct.insert({i, j});
+                }
+            }
+        }
         if (plannable) {
             std::vector<std::size_t> order;
             std::uint64_t joined = 0;
             const auto smaller = [&](std::size_t a, std::size_t b) {
                 return sources[a].rows.size() < sources[b].rows.size() ||
                        (sources[a].rows.size() == sources[b].rows.size() && a < b);
+            };
+            std::map<std::pair<std::size_t, std::size_t>, std::size_t> distinct_cache;
+            const auto distinct_of = [&](std::size_t t, std::size_t pos) {
+                const auto key = std::make_pair(t, pos);
+                auto it = distinct_cache.find(key);
+                if (it == distinct_cache.end()) it = distinct_cache.emplace(key, join_column_distinct(sources[t], pos)).first;
+                return std::max<std::size_t>(it->second, 1);
             };
             std::optional<std::size_t> start;
             for (std::size_t t = 0; t < prefix_tables; ++t) {   // a table WHERE pushdown reduced is the selective start
@@ -3548,9 +3662,103 @@ bool execute_multi_join(QueryExecution& execution, const std::string& select_lis
                 order.push_back(next);
                 joined |= std::uint64_t{1} << next;
             }
+            if (by_estimate && prefix_tables <= 12) {
+                // J-1: the left-deep order with the smallest sum of estimated
+                // intermediate rows, by dynamic programming over table subsets
+                // (Selinger et al. 1979). A stage also costs its new table's
+                // rows times the bucket key parts it is filed under. A table
+                // joins a subset it is tied to by an equality when one exists;
+                // otherwise it is a cross step.
+                // Edges: per pair of tables, the most selective single
+                // equality between them, 1 / max(distinct keys). A subset's
+                // rows = its tables' rows x the edges of its most selective
+                // spanning tree (Kruskal). Multiplying every equality would
+                // assume independent keys and badly underestimate a composite
+                // key such as (partkey, suppkey).
+                const std::size_t m = prefix_tables;
+                struct Edge { std::size_t a, b; double sel; };
+                std::vector<Edge> edges;
+                for (const auto& c : pool) {
+                    EqSide a, b;
+                    if (!c.equality || !eq_sides(c.expr, a, b) || a.t >= m || b.t >= m) continue;
+                    const double sel = 1.0 / static_cast<double>(std::max(distinct_of(a.t, a.pos), distinct_of(b.t, b.pos)));
+                    bool merged = false;
+                    for (auto& e : edges) {
+                        if ((e.a == a.t && e.b == b.t) || (e.a == b.t && e.b == a.t)) { e.sel = std::min(e.sel, sel); merged = true; }
+                    }
+                    if (!merged) edges.push_back({a.t, b.t, sel});
+                }
+                std::sort(edges.begin(), edges.end(), [](const Edge& x, const Edge& y) {
+                    return x.sel < y.sel || (x.sel == y.sel && (x.a < y.a || (x.a == y.a && x.b < y.b)));
+                });
+                const std::size_t full = (std::size_t{1} << m) - 1;
+                std::vector<double> rows_of(full + 1, 0), cost_of(full + 1, -1);
+                std::vector<int> last_of(full + 1, -1);
+                for (std::size_t set = 1; set <= full; ++set) {
+                    double r = 1;
+                    for (std::size_t t = 0; t < m; ++t) if (set & (std::size_t{1} << t)) r *= static_cast<double>(sources[t].rows.size());
+                    std::vector<std::size_t> comp(m);
+                    for (std::size_t t = 0; t < m; ++t) comp[t] = t;
+                    const std::function<std::size_t(std::size_t)> root = [&](std::size_t q) {
+                        while (comp[q] != q) q = comp[q] = comp[comp[q]];
+                        return q;
+                    };
+                    for (const auto& e : edges) {
+                        if (!(set & (std::size_t{1} << e.a)) || !(set & (std::size_t{1} << e.b))) continue;
+                        const std::size_t ra = root(e.a), rb = root(e.b);
+                        if (ra == rb) continue;
+                        comp[ra] = rb;
+                        r *= e.sel;
+                    }
+                    rows_of[set] = r;
+                }
+                const auto tied = [&](std::size_t t, std::size_t rest) {
+                    for (const auto& c : pool)
+                        if (c.equality && (c.mask & (std::uint64_t{1} << t)) && (c.mask & rest) &&
+                            (c.mask & ~(rest | (std::uint64_t{1} << t))) == 0) return true;
+                    return false;
+                };
+                for (std::size_t t = 0; t < m; ++t) cost_of[std::size_t{1} << t] = rows_of[std::size_t{1} << t];
+                for (std::size_t set = 1; set <= full; ++set) {
+                    if ((set & (set - 1)) == 0) continue;
+                    bool any_tied = false;
+                    for (std::size_t t = 0; t < m && !any_tied; ++t)
+                        if ((set & (std::size_t{1} << t)) && tied(t, set & ~(std::size_t{1} << t))) any_tied = true;
+                    for (std::size_t t = 0; t < m; ++t) {
+                        const std::size_t bit = std::size_t{1} << t;
+                        if (!(set & bit)) continue;
+                        const std::size_t rest = set & ~bit;
+                        if (cost_of[rest] < 0 || (any_tied && !tied(t, rest))) continue;
+                        // Each stage also files every row of its new table under
+                        // one bucket key part per linking column of that table.
+                        std::set<std::size_t> key_cols;
+                        for (const auto& pc : pool) {
+                            EqSide a, b;
+                            if (!pc.equality || !(pc.mask & bit) || (pc.mask & ~(rest | bit)) != 0 || !eq_sides(pc.expr, a, b)) continue;
+                            key_cols.insert(a.t == t ? a.pos : b.pos);
+                        }
+                        const double c = cost_of[rest] + rows_of[set] +
+                            static_cast<double>(sources[t].rows.size()) * static_cast<double>(std::min<std::size_t>(key_cols.size(), 4));
+                        if (cost_of[set] < 0 || c < cost_of[set] ||
+                            (c == cost_of[set] && smaller(t, static_cast<std::size_t>(last_of[set])))) {
+                            cost_of[set] = c;
+                            last_of[set] = static_cast<int>(t);
+                        }
+                    }
+                }
+                order.clear();
+                for (std::size_t set = full; set; ) {
+                    const std::size_t t = (set & (set - 1)) == 0 ? static_cast<std::size_t>(__builtin_ctzll(set))
+                                                                 : static_cast<std::size_t>(last_of[set]);
+                    order.push_back(t);
+                    set &= ~(std::size_t{1} << t);
+                }
+                std::reverse(order.begin(), order.end());
+                joined = full;
+            }
             bool identity = true;
             for (std::size_t k = 0; k < prefix_tables; ++k) identity = identity && order[k] == k;
-            if (!identity || where_terms_pooled > 0) {
+            if (!identity || where_terms_pooled > 0 || !implied_terms.empty()) {
                 for (std::size_t t = prefix_tables; t < n; ++t) order.push_back(t);
                 std::vector<const JoinSource*> planned_sources;
                 for (const std::size_t t : order) planned_sources.push_back(&sources[t]);
@@ -3571,12 +3779,17 @@ bool execute_multi_join(QueryExecution& execution, const std::string& select_lis
                 if (run.ok) {
                     if (!identity) {
                         std::ostringstream plan_line;
-                        plan_line << "SQLSEL: join order planned by filtered size -- ";
+                        plan_line << "SQLSEL: join order planned by " << (by_estimate ? "estimated stage size" : "filtered size") << " -- ";
                         for (std::size_t k = 0; k < n; ++k) plan_line << (k ? ", " : "") << tables[order[k]].alias;
                         plan_line << " (FROM order ";
                         for (std::size_t k = 0; k < n; ++k) plan_line << (k ? ", " : "") << tables[k].alias;
                         plan_line << "); rows are returned in FROM order.\n";
                         diagnostic(execution, DiagnosticCode::Information) << plan_line.str();
+                    }
+                    if (!implied_terms.empty()) {
+                        diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: " << implied_terms.size()
+                                  << " equal-key term(s) implied by the join's equalities also bound the inner stages;"
+                                  << " the full ON and WHERE still decide every joined row.\n";
                     }
                     if (where_terms_pooled > 0) {
                         diagnostic(execution, DiagnosticCode::Information) << "SQLSEL: " << where_terms_pooled
