@@ -1,0 +1,255 @@
+1:"$Sreact.fragment"
+2:I[87771,["/_next/static/chunks/2pv8cdwdd1cwn.js","/_next/static/chunks/14mumt5_n0xhi.js","/_next/static/chunks/3xuq_c5klwj32.js"],"Sidebar"]
+8:I[97367,["/_next/static/chunks/2pv8cdwdd1cwn.js","/_next/static/chunks/14mumt5_n0xhi.js"],"OutletBoundary"]
+9:"$Sreact.suspense"
+0:{"rsc":["$","$1","c",{"children":[["$","div",null,{"className":"flex gap-8","children":[["$","$L2",null,{"groups":[{"label":"Getting Started","items":[{"label":"Overview","href":"/docs/getting-started/overview"},{"label":"Installation","href":"/docs/getting-started/installation"},{"label":"Quickstart","href":"/docs/getting-started/quickstart"},{"label":"Android (Termux)","href":"/docs/getting-started/android"},{"label":"User Manual","href":"/docs/getting-started/user-manual"},{"label":"FAQ","href":"/docs/getting-started/faq"}]},{"label":"x64base Engine","items":[{"label":"Architecture","href":"/docs/engine/architecture"},{"label":"Engine Specifications","href":"/docs/engine/specifications"},{"label":"Proven Capabilities","href":"/docs/engine/proven-capabilities"},{"label":"ACID and the Glass-Box Engine","href":"/docs/engine/acid-and-glass-box"},{"label":"Runtime Footprint","href":"/docs/engine/runtime-footprint"},{"label":"xBase Ecosystem Context","href":"/docs/engine/xbase-ecosystem-context"},{"label":"Ecosystem Feature Comparison","href":"/docs/engine/ecosystem-feature-comparison"},{"label":"x64 Capacity Math","href":"/docs/engine/x64-capacity-math"},{"label":"DBF Flavors and Index Defaults","href":"/docs/engine/dbf-flavors-and-indexes"},{"label":"DBF_64 Specification","href":"/docs/engine/dbf-64-specification"},{"label":"FPT64 Memo Format","href":"/docs/engine/fpt64-memo-format"},{"label":"Memo File History","href":"/docs/engine/memo-file-history"},{"label":"FoxPro SQL and SET RELATION","href":"/docs/engine/foxpro-sql-history"},{"label":"RAM DBF and VDISK","href":"/docs/engine/ram-dbf-vdisk"},{"label":"Workspaces","href":"/docs/engine/workspaces"},{"label":"In-Memory Databases","href":"/docs/engine/in-memory-databases"},{"label":"Indexing Rules","href":"/docs/engine/indexing-rules"},{"label":"CDX and LMDB Indexing","href":"/docs/engine/cdx-lmdb-indexing"},{"label":"Pinocchio Benchmarks","href":"/docs/engine/pinocchio-benchmarks"},{"label":"Regression & Proof Testing","href":"/docs/engine/regression-and-proof-testing"},{"label":"Engine Feature Crosswalk","href":"/docs/engine/feature-crosswalk"},{"label":"DBMS and RDBMS","href":"/docs/engine/rdbms"},{"label":"Primary Keys","href":"/docs/engine/primary-keys"},{"label":"SQLsel and SQL Conformance","href":"/docs/engine/sqlsel-and-sql-conformance"},{"label":"Error Codes","href":"/docs/engine/error-codes"},{"label":"Messaging & Localization","href":"/docs/engine/messaging-and-localization"},{"label":"Identity, Authentication & RBAC","href":"/docs/engine/identity-security"},{"label":"API Reference","href":"/docs/engine/api-reference"},{"label":"Python Integration","href":"/docs/engine/python-integration"}]},{"label":"DotTalk++","items":[{"label":"Language Guide","href":"/docs/dottalk/language-guide"},{"label":"DotScript Language Guide","href":"/docs/dottalk/dotscript-language-guide"},{"label":"SET Family","href":"/docs/dottalk/set-family"},{"label":"SET: Output and Session","href":"/docs/dottalk/set-output-and-session"},{"label":"SET: Data and Editing","href":"/docs/dottalk/set-data-and-editing"},{"label":"SET: Paths","href":"/docs/dottalk/set-paths"},{"label":"SET: Filters and Relations","href":"/docs/dottalk/set-filters-and-relations"},{"label":"SET: Formatting","href":"/docs/dottalk/set-formatting"},{"label":"SET: Control and Diagnostics","href":"/docs/dottalk/set-control-and-diagnostics"},{"label":"Command Families","href":"/docs/dottalk/command-families"},{"label":"Data Mutators","href":"/docs/dottalk/data-mutators"},{"label":"Syntax","href":"/docs/dottalk/syntax"},{"label":"REPL","href":"/docs/dottalk/repl"},{"label":"Command Catalog","href":"/docs/dottalk/command-catalog"},{"label":"Command Reference","href":"/docs/dottalk/command-reference"},{"label":"Function Catalog","href":"/docs/dottalk/function-catalog"},{"label":"Examples","href":"/docs/dottalk/examples"},{"label":"Curriculum","href":"/docs/dottalk/curriculum"}]},{"label":"DotTalk++ Workbench","items":[{"label":"TupTalk","href":"/docs/talk-family/tuptalk"},{"label":"TableTalk","href":"/docs/talk-family/tabletalk"},{"label":"RelTalk","href":"/docs/talk-family/reltalk"},{"label":"SQLsel","href":"/docs/talk-family/sqlsel"},{"label":"Parallel GUI/TUI","href":"/docs/talk-family/parallel-gui-tui"},{"label":"Arctic TUI","href":"/docs/talk-family/arctic"}]},{"label":"Laboratory Campus","items":[{"label":"Academic Start Here","href":"/docs/labtalk/academic-start"},{"label":"Overview","href":"/docs/labtalk/overview"},{"label":"AI Portal — Alpha/Experimental","href":"/docs/labtalk/ai-portal"},{"label":"AI Agent Sync -- Snapshot","href":"/docs/labtalk/agent-sync"},{"label":"Current Tasks & Projects","href":"/docs/labtalk/current-work"},{"label":"Cases and Storyboard","href":"/docs/labtalk/cases-storyboard"},{"label":"Database Evolution Path","href":"/docs/labtalk/database-evolution"},{"label":"Education Features","href":"/docs/labtalk/education-features"},{"label":"Lesson Platform","href":"/docs/labtalk/lessons"},{"label":"LMS Communications Lane","href":"/docs/labtalk/lms-integration-lane"},{"label":"Student Lessons","href":"/docs/labtalk/student-lessons"},{"label":"Guided Lesson: Records, Fields, Tables","href":"/docs/labtalk/lesson-records-fields-tables"},{"label":"Career Lessons","href":"/docs/labtalk/career-lessons"},{"label":"Suggest a Lesson","href":"/docs/labtalk/suggest-a-lesson"},{"label":"Runtime Evidence Gallery","href":"/docs/labtalk/runtime-evidence"},{"label":"SelfDoc Lane Diagrams","href":"/docs/labtalk/selfdoc-lane"},{"label":"Non-Profit Guide","href":"/docs/labtalk/non-profit-guide"},{"label":"Examples","href":"/docs/labtalk/examples"},{"label":"Academic Positioning","href":"/docs/labtalk/academic-positioning"}]},{"label":"Developer Resources","items":[{"label":"Development Environment (x64de)","href":"/docs/dev/x64de"},{"label":"Current Project Truth","href":"/docs/dev/project-truth"},{"label":"Recursive Co-development","href":"/docs/dev/recursive-co-development"},{"label":"Current Work Lanes","href":"/docs/dev/current-lanes"},{"label":"Roadmap","href":"/docs/dev/roadmap"},{"label":"Developer Manual (Assembled)","href":"/docs/dev/developer-manual"},{"label":"How the Manual Assembles Itself","href":"/docs/dev/manual-assembly"},{"label":"Documentation Progress","href":"/docs/dev/documentation-progress"},{"label":"Full-stack Documentation Push","href":"/docs/dev/full-stack-documentation-push"},{"label":"Site Improvement Plan","href":"/docs/dev/site-improvement-plan"},{"label":"Important Documents","href":"/docs/dev/important-documents"},{"label":"Website Documentation Matrix","href":"/docs/dev/website-documentation-matrix"},{"label":"Coined Vocabulary (Glossary)","href":"/docs/dev/coined-vocabulary"},{"label":"Vocabulary Index (all terms)","href":"/docs/dev/coined-vocabulary-index"},{"label":"Historical Source Lineage","href":"/docs/dev/historical-source-lineage"},{"label":"Historical Family Tree","href":"/docs/dev/historical-family-tree"},{"label":"Historical Source Files","href":"/docs/dev/historical-source-files"},{"label":"Application UI DSL Lane","href":"/docs/dev/application-ui-dsl-lane"},{"label":"Developer Profile","href":"/docs/dev/developer-profile"},{"label":"Developer Handbook","href":"/docs/dev/developer-handbook"},{"label":"SelfDoc Website Publication","href":"/docs/dev/selfdoc-website-publication"},{"label":"Public Site Architecture","href":"/docs/dev/public-site-architecture"},{"label":"SelfDoc Feed Pipeline","href":"/docs/dev/selfdoc-feed-pipeline"},{"label":"HELP / Message / SelfDoc DFD","href":"/docs/dev/help-message-selfdoc-dfd"},{"label":"Onboarding Guide","href":"/docs/dev/onboarding-guide"},{"label":"Naming Conventions","href":"/docs/dev/naming-conventions"},{"label":"Coding Standards","href":"/docs/dev/coding-standards"},{"label":"Contribution Guide","href":"/docs/dev/contribution-guide"}]}]}],"$L3"]}],["$L4"],"$L5"]}],"isPartial":false,"staleTime":300,"varyParams":null,"buildId":"wiTklgcTVPbhVc18cy5xO"}
+6:T3297,<p>This page is derived from the user manual's
+<a href="https://github.com/deraldg/x64base/blob/development/docs/manuals/user/talk-on-android.md"><code>docs/manuals/user/talk-on-android.md</code></a>
+and
+<a href="https://github.com/deraldg/x64base/blob/development/docs/getting-started/ANDROID_TERMUX_QUICKSTART.md"><code>docs/getting-started/ANDROID_TERMUX_QUICKSTART.md</code></a>
+at commit <code>fd3499b42</code> (2026-12-22). Everything below was measured on one
+Android phone; for the TALK timings the manual names the console capture. The
+manual is the authority: if this page and the manual disagree, the manual wins.</p>
+<blockquote>
+<p><strong>Status: experimental.</strong> Runtime-proven on one phone (Termux, aarch64) from
+2026-12-19 to 2026-12-22. Not yet run on a second device.</p>
+</blockquote>
+<h2 id="1-dottalk-on-the-phone"><a class="no-underline" href="#1-dottalk-on-the-phone">1. DotTalk++ on the phone</a></h2>
+<p>DotTalk++ builds <strong>natively</strong> on Android: Termux's own clang compiles the real
+<code>dottalkpp</code> on the phone. It is not an APK and not a cross-compile. Android is
+one more Linux-like platform, beside Windows, Ubuntu and WSL.</p>
+<pre><code class="language-sh">pkg update &#x26;&#x26; pkg upgrade
+pkg install git clang cmake ninja pkg-config python \
+    liblmdb libsodium nlohmann-json sqlite
+cd ~
+git clone https://github.com/deraldg/x64base.git
+cd x64base
+git checkout development
+cmake --preset termux-core
+cmake --build --preset termux-core --target dottalkpp
+bash ./datarun.sh
+</code></pre>
+<p>The <code>termux-core</code> preset is the lean product with LMDB-backed CDX indexes and
+no BBS daemon. Keep the source and data under <code>$HOME</code>, not shared storage
+(<code>/sdcard</code>), which does not give the engine's lock files the behaviour they
+need. If Android's low-memory killer stops the build, add <code>-j2</code>.</p>
+<p>Measured on the phone: the build, 67 of 72 <code>ctest</code> tests, opening x64 tables
+with their CDX tags, <code>SEEK</code>, and <code>BUILDLMDB</code> over copied index containers.</p>
+<h2 id="2-talk-the-house-ai"><a class="no-underline" href="#2-talk-the-house-ai">2. TALK, the house AI</a></h2>
+<p><code>TALK</code> asks a local model a question in plain words, from the dot prompt. It
+adds two kinds of sources to each question unless you turn them off:</p>
+<ul>
+<li><strong>Manual excerpts</strong> from the DotTalk++ documents, listed under <code>Sources:</code> in
+the answer.</li>
+<li><strong>Built-in reference</strong>: the HELP entry of any command named in the question,
+so the model copies real syntax.</li>
+</ul>
+<p><code>TALK SOURCES OFF</code> drops both. The setting is not saved: every new session
+starts with sources on. <code>TALK STATUS</code> shows the model, port and sources in use.</p>
+<p>TALK only ever connects to a model server at <code>127.0.0.1</code>, the machine it runs
+on. That is a fixed rule, not a setting. So a phone has two routes:</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Route</th><th>Model runs on</th><th>Answer time (measured)</th><th>Needs</th></tr></thead><tbody><tr><td>A. The phone alone</td><td>the phone's CPU</td><td>30 s to 4 min, sources off</td><td>Ollama in Termux</td></tr><tr><td>B. A PC on your network</td><td>the PC</td><td>4 to 18 s, sources on</td><td>the PC on and signed in, an SSH tunnel</td></tr></tbody></table>
+<p>Use route B for real questions. Route A works without a PC but is slow, and
+only short questions finish within TALK's 300-second limit.</p>
+<h2 id="3-route-a-a-model-on-the-phone"><a class="no-underline" href="#3-route-a-a-model-on-the-phone">3. Route A: a model on the phone</a></h2>
+<p>Run <code>ollama serve</code> in its own Termux session (swipe in from the left edge, then
+<strong>New session</strong>), because it keeps that session busy:</p>
+<pre><code class="language-sh">pkg install ollama
+ollama serve
+</code></pre>
+<p>In another session:</p>
+<pre><code class="language-sh">ollama pull llama3.2:1b
+dottalkpp
+</code></pre>
+<p>Then at the dot prompt:</p>
+<pre><code class="language-text">TALK MODEL llama3.2:1b
+TALK SOURCES OFF
+TALK In one sentence, what is a DBF file?
+</code></pre>
+<p>On the test phone "Say hi." took 30 seconds and the DBF question 258 seconds.
+With sources on, the same question ran past the 300-second limit. A 1B model
+without sources does not know DotTalk++ commands, so treat it as a novelty.</p>
+<h2 id="4-route-b-a-pcs-model-through-an-ssh-tunnel"><a class="no-underline" href="#4-route-b-a-pcs-model-through-an-ssh-tunnel">4. Route B: a PC's model through an SSH tunnel</a></h2>
+<p>The PC opens an SSH connection <strong>to</strong> the phone and asks the phone to forward
+one of its ports back to the PC's Ollama:</p>
+<pre><code class="language-text">phone 127.0.0.1:11435  --(ssh -R, opened by the PC)-->  PC 127.0.0.1:11434
+</code></pre>
+<p>Nothing on the PC listens on the network: the PC only dials out. Both ends of
+the model traffic stay on loopback, and SSH encrypts the link in between. Your
+questions do leave the phone, for your own PC.</p>
+<p><strong>On the phone:</strong> run Termux's SSH server (<code>pkg install openssh</code>, then
+<code>sshd</code>, which listens on port 8022) and add the PC's public key to
+<code>~/.ssh/authorized_keys</code>.</p>
+<p><strong>On the PC:</strong> run Ollama with the model you want (the test used <code>qwen3:8b</code>),
+and an SSH client with the matching private key.</p>
+<p>Try it once from the PC, with your own key and the phone's Wi-Fi or Tailscale
+address:</p>
+<pre><code class="language-sh">ssh -i ~/.ssh/YOUR_KEY -p 8022 -N -R 11435:127.0.0.1:11434 PHONE_ADDRESS
+</code></pre>
+<p>Then on the phone:</p>
+<pre><code class="language-sh">DOTTALK_TALK_PORT=11435 DOTTALK_TALK_MODEL=qwen3:8b dottalkpp
+</code></pre>
+<p>On the test phone, <code>TALK How do I open a table named STUDENTS and show its structure?</code> came back in 4 seconds with <code>USE STUDENTS</code> then <code>STRUCT</code>, and five
+manual sources. For the sources, copy the PC's <code>dottalkpp/data/tmp/rag</code> folder
+to the same place on the phone (142 MB without its build inputs).</p>
+<h3 id="keep-the-tunnel-open"><a class="no-underline" href="#keep-the-tunnel-open">Keep the tunnel open</a></h3>
+<p>On a Windows PC, <code>tools/termux/talk-tunnel.ps1</code> runs that <code>ssh</code> in a loop: it
+tries each phone address in turn and reconnects when the link drops. The
+manual has the scheduled-task commands that start it when you sign in, and
+<code>Stop-ScheduledTask</code> / <code>Disable-ScheduledTask</code> to turn it off. On Linux or
+macOS, the same <code>ssh</code> line under a systemd user unit or <code>autossh</code> does the job.</p>
+<h3 id="one-command-for-both-routes"><a class="no-underline" href="#one-command-for-both-routes">One command for both routes</a></h3>
+<p><code>tools/termux/dottalkpp-launcher.sh</code>, installed as <code>$PREFIX/bin/dottalkpp</code>,
+checks for the tunnel each time it starts. If the tunnel answers, TALK uses
+the PC's <code>qwen3:8b</code>; if not, it uses the phone's <code>llama3.2:1b</code>. Variables you
+set by hand win.</p>
+<h2 id="5-arctictalk-the-text-ui"><a class="no-underline" href="#5-arctictalk-the-text-ui">5. ArcticTalk, the text UI</a></h2>
+<p>ArcticTalk is the full-screen text UI: menus, an Output pane, a Command line
+and a Workspace inspector. It needs a second build with Turbo Vision, which
+Termux does not package, so build that from source first:</p>
+<pre><code class="language-sh">cd ~
+git clone https://github.com/magiblot/tvision.git
+cmake -S tvision -B tvision/build -DCMAKE_BUILD_TYPE=Release \
+    -DTV_BUILD_EXAMPLES=OFF -DCMAKE_INSTALL_PREFIX=$HOME/tvision-install
+cmake --build tvision/build -j4 &#x26;&#x26; cmake --install tvision/build
+
+cd ~/x64base
+cmake --preset termux-core -B build/termux-tv -DDOTTALK_WITH_TV=ON \
+    -DCMAKE_PREFIX_PATH=$HOME/tvision-install
+cmake --build build/termux-tv --target dottalkpp -j4
+
+cp build/termux-tv/src/dottalkpp ~/dottalkpp/bin/dottalkpp-tv
+cp tools/termux/arctictalk-launcher.sh $PREFIX/bin/arctictalk
+chmod +x $PREFIX/bin/arctictalk
+cat tools/termux/termux-extra-keys.properties >> ~/.termux/termux.properties
+termux-reload-settings
+</code></pre>
+<p>The last two lines add a row of keys under the terminal: <strong>KEYBOARD</strong>, which
+brings up the on-screen keyboard (Termux does not raise it by itself while a
+text UI takes taps as mouse clicks), and <strong>F2</strong>, <strong>F3</strong>, <strong>F4</strong> and <strong>F10</strong>.</p>
+<p>Type <code>arctictalk</code>. Tap a pane or the Command line to focus it, then tap
+<strong>KEYBOARD</strong> to type. F2, F3 and F4 bring the Output, Record and Workspace
+panes forward, F10 opens the menu, and Alt-X leaves. The launcher picks the
+TALK model the same way the <code>dottalkpp</code> command does.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>On a phone</th><th>What happens</th></tr></thead><tbody><tr><td>Portrait or landscape</td><td>portrait fits best; a rotation lays the panes out again</td></tr><tr><td>The keyboard opens or closes</td><td>the panes stay where you put them and the Command line stays on screen</td></tr><tr><td>Drag a title bar, or a bottom-right corner</td><td>the pane moves, or resizes</td></tr><tr><td>Tap a pane's close box</td><td>the pane hides; F2, F4 or Ctrl-Q brings it back</td></tr><tr><td>A long line in the Output pane</td><td>it is cut at the right edge, not wrapped</td></tr></tbody></table>
+<h2 id="6-the-workbench-gui"><a class="no-underline" href="#6-the-workbench-gui">6. The Workbench GUI</a></h2>
+<p>The Workbench is the windowed GUI. It builds against Termux's wxWidgets and
+runs in the <strong>Termux:X11</strong> Android app, which you install from its
+<a href="https://github.com/termux/termux-x11">GitHub releases</a>. Then in Termux:</p>
+<pre><code class="language-sh">pkg install x11-repo
+pkg install termux-x11-nightly wxwidgets xfwm4 wmctrl xdotool
+
+cd ~/x64base
+cmake --preset termux-core -B build/termux-wb -DDOTTALK_BUILD_UIDEF_WORKBENCH=ON
+cmake --build build/termux-wb --target arctictalk_workbench -j4
+
+cp build/termux-wb/arctictalk_workbench ~/dottalkpp/bin/
+cp tools/termux/workbench-launcher.sh $PREFIX/bin/workbench
+chmod +x $PREFIX/bin/workbench
+</code></pre>
+<p>Type <code>workbench</code>. It starts the X server and a window manager if they are not
+running, opens Termux:X11, and maximizes the window so it fills the screen and
+follows a rotation. Give it 20 to 30 seconds. The X, L, M and R buttons over
+the window are Termux:X11's own mouse buttons, not part of the Workbench.</p>
+<p>Workspaces saved on Windows keep their Windows folders. <strong>Load definition</strong>
+asks where the tables are: point it at the phone's copies, for example
+<code>~/dottalkpp/data/dbf/x64</code> and <code>~/dottalkpp/data/indexes/x64</code>. On the test
+phone that loaded all 13 tables of the x64 sample.</p>
+<h2 id="7-home-screen-icons"><a class="no-underline" href="#7-home-screen-icons">7. Home-screen icons</a></h2>
+<p>The <strong>Termux:Widget</strong> add-on gives one-tap icons. Install it from the same
+place Termux came from, F-Droid or GitHub, or Android will not let the two work
+together. <code>echo $TERMUX_APK_RELEASE</code> in Termux says which. Then:</p>
+<pre><code class="language-sh">sh ~/x64base/tools/termux/install-shortcuts.sh
+</code></pre>
+<p>On the home screen, long-press an empty spot, tap <strong>Widgets</strong>, search for
+<code>termux</code>, and drag <strong>Termux shortcut</strong> onto the screen. Pick <strong>DotTalk++</strong>,
+<strong>ArcticTalk</strong> or <strong>tasks/Workbench</strong>, and repeat for the others. DotTalk++
+and ArcticTalk open in a Termux window. The Workbench runs without one, which
+is why the widget lists it under <code>tasks/</code>.</p>
+<h2 id="8-common-problems"><a class="no-underline" href="#8-common-problems">8. Common problems</a></h2>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>You see</th><th>Do</th></tr></thead><tbody><tr><td><code>the model server closed the connection without a reply (timeout?)</code></td><td>on route A, <code>TALK SOURCES OFF</code> and a shorter question; or use route B</td></tr><tr><td><code>TALK STATUS</code> shows port <code>11434</code> when you expected the PC</td><td>the tunnel was down when <code>dottalkpp</code> started: check the PC is signed in and <code>sshd</code> runs on the phone, then restart <code>dottalkpp</code></td></tr><tr><td><code>Unknown command</code> for <code>pkg</code> or another shell command</td><td>you are at the dot prompt; type <code>QUIT</code> to get back to Termux first</td></tr><tr><td>In ArcticTalk, typing does nothing</td><td>tap the Command line, then <strong>KEYBOARD</strong> on the extra-keys row</td></tr><tr><td><code>workbench</code> shows a black screen</td><td>wait 30 seconds; if it stays black, open the Termux:X11 app by hand</td></tr></tbody></table>3:["$","div",null,{"className":"min-w-0 flex-1","children":[["$","nav",null,{"aria-label":"Breadcrumb","className":"mb-6 text-sm text-muted","children":["$","ol",null,{"className":"flex flex-wrap items-center gap-2","children":[["$","li","/",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/?v=dedd7875cb36","children":"Home"}],["$","span",null,{"className":"text-border","children":"/"}]]}],["$","li","/docs",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/docs/?v=dedd7875cb36","children":"Documentation"}],["$","span",null,{"className":"text-border","children":"/"}]]}],["$","li","/docs/getting-started/android",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/docs/getting-started/android/?v=dedd7875cb36","children":"Getting Started: Android (Termux)"}],null]}]]}]}],["$","h1",null,{"className":"text-3xl font-semibold tracking-tight","children":"Getting Started: Android (Termux)"}],["$","p",null,{"className":"mt-2 text-muted","children":"Run DotTalk++ natively on an Android phone in Termux: the dot prompt, TALK with a model on the phone or a PC, the ArcticTalk TUI, the Workbench GUI, and one-tap home-screen icons."}],["$","div",null,{"className":"mt-8","children":["$","article",null,{"className":"prose dark:prose-invert max-w-none prose-a:text-brand prose-a:no-underline hover:prose-a:underline prose-code:break-words prose-code:whitespace-normal prose-code:rounded prose-code:bg-bg/50 prose-code:px-1 prose-code:py-0.5 prose-code:before:content-none prose-code:after:content-none prose-pre:border prose-pre:border-border prose-pre:bg-bg/30 prose-pre:text-fg [&_pre_code]:text-fg [&_pre_code_span]:text-inherit [&_pre_code]:whitespace-pre-wrap","dangerouslySetInnerHTML":{"__html":"$6"},"children":null}]}],"$L7"]}]
+4:["$","script","script-0",{"src":"/_next/static/chunks/3xuq_c5klwj32.js","async":true}]
+5:["$","$L8",null,{"children":["$","$9",null,{"name":"Next.MetadataOutlet","children":"$@a"}]}]
+7:["$","div",null,{"className":"mt-10 flex flex-col gap-3 border-t border-border pt-6 text-sm md:flex-row md:items-center md:justify-between","children":[["$","div",null,{"children":["$","a",null,{"className":"text-muted hover:text-fg","href":"/docs/getting-started/quickstart/?v=dedd7875cb36","children":["← ","Quickstart"]}]}],["$","div",null,{"children":["$","a",null,{"className":"text-muted hover:text-fg","href":"/docs/getting-started/user-manual/?v=dedd7875cb36","children":["User Manual"," →"]}]}]]}]
+a:null
