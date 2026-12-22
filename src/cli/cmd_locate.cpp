@@ -37,6 +37,8 @@
 //   LOCATE with no predicate shows usage.
 //   LOCATE clears previous LOCATE and CONTINUE bridge state before searching.
 //   Simple predicates on the active CDX tag may use the CDX fast path.
+//   Under SET OPTIMIZE ON in physical order, a self-maintaining tag may narrow
+//   the rows tested to its candidates (same answer; SET OPTIMIZE REPORT shows it).
 //   Complex predicates are evaluated through the selector and expression path.
 //   LOCATE positions on the first matching record and sets FOUND() .T.
 //   A miss parks at end of file (RECCOUNT()+1, EOF() .T., FOUND() .F.), as in
@@ -402,6 +404,7 @@ void cmd_LOCATE(xbase::DbArea& A, std::istringstream& iss)
                 "walks the active tag " + orderstate::activeTag(A) +
                     " from its first key and tests each row it reaches (a walk, not a seek)",
                 [] { return std::string("simple comparison checked per row"); });
+            plan_line.set_narrow("no index narrowing (an index order is active)");
             if (found_recno > 0) {
                 A.setFound(true);
                 cli::cmdout::print_message(dottalk::helpdata::MessageId::LocateFoundText);
@@ -427,13 +430,24 @@ void cmd_LOCATE(xbase::DbArea& A, std::istringstream& iss)
     // the same way CONTINUE does (cmd_continue.cpp continue_ordered_shared), so
     // LOCATE and CONTINUE walk one sequence.
     const int32_t start_rec = A.recno();
+    // Step 4a (DQ-0213, 2026-12-22 PT): under SET OPTIMIZE ON, in physical
+    // order, a tag may propose the candidate rows (the rules of
+    // collect_selected_recnos). They come in ascending record order and each
+    // is tested in full below, so the first one that passes is the row the
+    // whole-table walk would stop on.
+    const cli::scan::IndexCandidates ic = cli::scan::index_candidates(A, where_text);
     plan_line = cli::scan::PlanLineAtExit(
         "LOCATE FOR",
-        orderstate::hasOrder(A) ? "row-at-a-time in the active order, stops at the first match"
-                                : "row-at-a-time in physical order, stops at the first match",
+        ic.used ? "reads only the candidates in record order, stops at the first match"
+        : orderstate::hasOrder(A) ? "row-at-a-time in the active order, stops at the first match"
+                                  : "row-at-a-time in physical order, stops at the first match",
         [] { return std::string("condition checked per row as text (LOCATE and CONTINUE are not on the compiled path yet)"); });
+    plan_line.set_narrow(ic.narrow);
     std::vector<int32_t> sequence;
-    if (orderstate::hasOrder(A)) {
+    if (ic.used) {
+        sequence.reserve(ic.recnos.size());
+        for (uint64_t rn : ic.recnos) sequence.push_back(static_cast<int32_t>(rn));
+    } else if (orderstate::hasOrder(A)) {
         std::vector<uint64_t> recnos;
         cli::OrderIterSpec ospec{};
         std::string err;
@@ -447,7 +461,7 @@ void cmd_LOCATE(xbase::DbArea& A, std::istringstream& iss)
             }
         }
     }
-    if (sequence.empty()) {
+    if (sequence.empty() && !ic.used) {
         for (int32_t rn = 1; rn <= A.recCount(); ++rn) sequence.push_back(rn);
     }
 

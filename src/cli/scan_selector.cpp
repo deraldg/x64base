@@ -255,10 +255,10 @@ std::string RowMatcher::plan_text() const
 }
 
 void report_plan_line(const std::string& cmd, const std::string& walk,
-                      const std::string& condition)
+                      const std::string& condition, const std::string& narrow)
 {
     if (!cli::Settings::optimizeReportOn()) return;
-    cli::cmdout::print_line("OPTIMIZE: " + cmd + " -- no index narrowing (this command walks its own rows); " + walk +
+    cli::cmdout::print_line("OPTIMIZE: " + cmd + " -- " + narrow + "; " + walk +
                             (condition.empty() ? std::string() : "; " + condition));
 }
 
@@ -272,7 +272,7 @@ PlanLineAtExit::~PlanLineAtExit()
 {
     if (!armed_ || std::uncaught_exceptions() > 0) return;
     try {
-        report_plan_line(cmd_, walk_, condition_ ? condition_() : std::string());
+        report_plan_line(cmd_, walk_, condition_ ? condition_() : std::string(), narrow_);
     } catch (...) {
     }
 }
@@ -491,6 +491,41 @@ static Narrowed narrow_by_index(xbase::DbArea& area, const SelectionSpec& spec,
     nw.why = "this build has no index support";
     return nw;
 #endif
+}
+
+IndexCandidates index_candidates(xbase::DbArea& area, const std::string& expr)
+{
+    IndexCandidates out;
+    out.narrow = "no index narrowing";
+    try {
+        // The cheap decline first, so SET OPTIMIZE OFF costs nothing.
+        if (!cli::Settings::optimizeOn()) { out.narrow += " (SET OPTIMIZE is OFF)"; return out; }
+        const std::string expr_norm = normalize_expr(expr);
+        if (expr_norm.empty()) { out.narrow += " (no condition)"; return out; }
+        // Bound comparisons exist only on the raw view, which SET FILTER
+        // rules out (narrow_by_index declines a filter anyway).
+        std::shared_ptr<dottalk::expr::BoundPredicate> bound;
+        if (!filter::has_active_filter(&area)) {
+            const auto compiled = dottalk::expr::compile_bool_predicate(area, expr_norm, /*allow_raw=*/true);
+            if (compiled && dottalk::expr::compiled_predicate_uses_raw(*compiled))
+                bound = dottalk::expr::bind_predicate(*compiled, area);
+        }
+        SelectionSpec spec{};
+        spec.scan_mode = ScanMode::All;
+        const Narrowed nw = narrow_by_index(area, spec, bound.get(), !orderstate::hasOrder(area));
+        if (nw.used) {
+            out.used = true;
+            out.recnos = nw.recnos;
+            out.narrow = "index narrowed to " + std::to_string(nw.recnos.size()) + " candidate row" +
+                         (nw.recnos.size() == 1 ? "" : "s") + " (" + nw.describe + "), each re-checked";
+        } else if (!nw.why.empty()) {
+            out.narrow += " (" + nw.why + ")";
+        }
+    } catch (...) {
+        out = IndexCandidates{};
+        out.narrow = "no index narrowing (the condition could not be read for an index)";
+    }
+    return out;
 }
 
 // --------------------------------------------------

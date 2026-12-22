@@ -138,7 +138,24 @@ SelectionResult collect_selected_recnos(xbase::DbArea& area,
 // plain-words account of how it visits rows; `condition` is usually
 // RowMatcher::plan_text(). Does nothing when the report is OFF.
 void report_plan_line(const std::string& cmd, const std::string& walk,
-                      const std::string& condition);
+                      const std::string& condition,
+                      const std::string& narrow = "no index narrowing (this command walks its own rows)");
+
+// Step 4a for LOCATE and CONTINUE (DQ-0213, 2026-12-22 PT): the candidate
+// rows a tag allows for `expr` under the collect_selected_recnos rules
+// (SET OPTIMIZE ON, physical order, SET DELETED ON, no SET FILTER, INDEXTXN
+// ON, a clean table buffer, top-level AND comparisons of an N/F/D field with
+// a constant on a self-maintaining tag named after the field). The tag only
+// proposes rows: the caller still tests each one in full, in ascending record
+// order, so the first candidate that passes is the first row that passes.
+// `used` false: walk every row as before; `narrow` then says why, in the
+// report's words ("no index narrowing (SET OPTIMIZE is OFF)"). Never throws.
+struct IndexCandidates {
+    bool used = false;
+    std::vector<uint64_t> recnos;   // ascending, unique
+    std::string narrow;             // the report line's narrowing piece
+};
+IndexCandidates index_candidates(xbase::DbArea& area, const std::string& expr);
 
 // The same line, printed when the returned guard goes out of scope (after the
 // command's own output), unless an exception is unwinding. For commands with
@@ -152,15 +169,20 @@ public:
     PlanLineAtExit& operator=(PlanLineAtExit&& o) noexcept {
         armed_ = o.armed_; o.armed_ = false;
         cmd_ = std::move(o.cmd_); walk_ = std::move(o.walk_); condition_ = std::move(o.condition_);
+        narrow_ = std::move(o.narrow_);
         return *this;
     }
     PlanLineAtExit(const PlanLineAtExit&) = delete;
     PlanLineAtExit& operator=(const PlanLineAtExit&) = delete;
     ~PlanLineAtExit();
     void cancel() noexcept { armed_ = false; }
+    // Replaces the narrowing piece (default: "no index narrowing (this command
+    // walks its own rows)").
+    void set_narrow(std::string narrow) { narrow_ = std::move(narrow); }
 private:
     bool armed_ = false;
     std::string cmd_, walk_;
+    std::string narrow_ = "no index narrowing (this command walks its own rows)";
     std::function<std::string()> condition_;
 };
 

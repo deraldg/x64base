@@ -291,6 +291,11 @@ void cmd_CONTINUE(xbase::DbArea& A, std::istringstream& in)
         orderstate::hasOrder(A) ? "row-at-a-time in the active order, from the row after the last match"
                                 : "row-at-a-time in physical order, from the row after the last match",
         [] { return std::string("condition checked per row as text (LOCATE and CONTINUE are not on the compiled path yet)"); });
+    // Step 4a narrows LOCATE but not CONTINUE: a candidate list kept from the
+    // LOCATE could miss a row changed since (a REPLACE inside the loop), and a
+    // fresh probe on every CONTINUE costs more than the short walk to the
+    // next match.
+    plan_line.set_narrow("no index narrowing (CONTINUE walks on from the last match)");
 
     if (orderstate::hasOrder(A)) {
         found = continue_ordered_shared(A, start_rec, where_text, use_expr, found_recno);
