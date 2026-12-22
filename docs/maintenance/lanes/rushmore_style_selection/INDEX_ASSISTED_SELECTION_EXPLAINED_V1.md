@@ -277,9 +277,27 @@ Measured on 1 million rows (cloud build, 2026-12-21; same answers ON and OFF):
 | `COUNT FOR D` in one month (3,441 rows) | 0.114 s | 0.010 s |
 | `COUNT FOR N > 5000` (500,000 rows: declined, too many) | 0.101 s | 0.090 s |
 
-The cloud block walk is already fast, so the gain here is modest; the Windows check measures the
-same commands on Grimwood. LIST, SCAN, SORT, LOCATE and CONTINUE walk their own rows and are not
-narrowed yet (their report line says so).
+The cloud block walk is already fast, so the gain here is modest. On Grimwood (Check-NARROW4A,
+2026-12-21, compare ON with OFF from the same run only) the key and small-range commands ran about
+10 to 20 times faster and the one-month date range (12,124 rows) about 2 times faster, with the
+same answers.
+
+**LOCATE** (2026-12-22) takes the same candidates under the same rules, in ascending record order,
+and tests each in full; the first candidate that passes is the row the whole-table walk stops on,
+because every row that passes is among the candidates. CONTINUE keeps its walk: a candidate list
+kept from the LOCATE could miss a row changed since (a REPLACE inside a `DO WHILE FOUND()` loop),
+and a fresh probe on every CONTINUE costs more than the short walk to the next match.
+
+```
+SET OPTIMIZE ON
+LOCATE FOR N = 5
+OPTIMIZE: LOCATE FOR -- index narrowed to 1 candidate row (tag N key=5), each re-checked; reads
+  only the candidates in record order, stops at the first match; condition checked per row as text
+CONTINUE
+OPTIMIZE: CONTINUE -- no index narrowing (CONTINUE walks on from the last match); ...
+```
+
+LIST, SCAN and SORT walk their own rows and are not narrowed (their report line says so).
 
 ## 8. Where to look
 
