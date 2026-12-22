@@ -18,6 +18,13 @@ import path from "node:path";
 
 export const SECTION_MATRIX_MARKER = "<p>{{SECTION_MATRIX}}</p>";
 
+/**
+ * The "Derived from engine commit" line, printed from the artifact. It was typed
+ * into the page until 2026-12-22, so every refresh edited the page as well and
+ * any two site pull requests clashed on that one line.
+ */
+export const SECTION_MATRIX_STAMP_MARKER = "<p>{{SECTION_MATRIX_STAMP}}</p>";
+
 type Matrix = {
   engine: { commit_short: string; commit_date: string };
   totals: {
@@ -40,9 +47,29 @@ const local = (url: string) => url.replace(/^https:\/\/x64base\.com/, "");
 
 const num = (n: number) => n.toLocaleString("en-US");
 
-export function renderSectionMatrix(): string {
+function readMatrix(): Matrix {
   const file = path.join(process.cwd(), "public", "artifacts", "website-section-matrix-v1.json");
-  const m = JSON.parse(fs.readFileSync(file, "utf8")) as Matrix;
+  return JSON.parse(fs.readFileSync(file, "utf8")) as Matrix;
+}
+
+function renderStamp(m: Matrix): string {
+  return (
+    `<p><strong>Derived from engine commit <code>${esc(m.engine.commit_short)}</code> ` +
+    `(${esc(m.engine.commit_date)}): ${num(m.totals.rows)} rows -- ${num(m.totals.pages)} pages and ` +
+    `${num(m.totals.sections)} sections.</strong></p>`
+  );
+}
+
+/** Swap both matrix markers in a compiled page; any other page is untouched. */
+export function renderSectionMatrixMarkers(content: string): string {
+  if (!content.includes(SECTION_MATRIX_MARKER) && !content.includes(SECTION_MATRIX_STAMP_MARKER)) return content;
+  const m = readMatrix();
+  return content
+    .replace(SECTION_MATRIX_STAMP_MARKER, () => renderStamp(m))
+    .replace(SECTION_MATRIX_MARKER, () => renderSectionMatrix(m));
+}
+
+function renderSectionMatrix(m: Matrix): string {
   const c = Object.fromEntries(m.columns.map((k, i) => [k, i])) as Record<string, number>;
   const v = (r: string[], k: string) => r[c[k]] ?? "";
 
