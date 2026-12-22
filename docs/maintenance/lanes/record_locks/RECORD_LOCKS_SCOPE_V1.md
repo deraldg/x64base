@@ -375,3 +375,12 @@ Needs a DEV_QUEUE row and un-parks part of WAL S5 (record that in ruling R-e).
   edit only. The transaction and its other staged edits stay; SQLSTATE HYT00.
   40001 keeps meaning "transaction rolled back" (journal R1/R2, commit
   contention).
+
+## Follow-ups (2026-12-22 PT)
+
+F3 is fixed (2026-12-22 PT, DQ-0198). A connection's lock owner now carries
+the member the process is logged in as, so every lock it takes (writer, staged
+row, fence, journal) names that member, and `LOCK WHO` prints it. The CLI
+follows a later `USER LOGIN`. The ODBC driver has no login, so its locks still
+say "no member recorded". Tests: two-app scenario S9, and
+`REGRESSION SQLCONTEXT`.

@@ -52,6 +52,7 @@
 #include "xwp/xwp_client.hpp"
 #include "../../src/tools/sqld_test_server.hpp"
 
+#include <algorithm>
 #include <cctype>
 #include <chrono>
 #include <cstdlib>
@@ -266,6 +267,30 @@ std::string token_of(const fs::path& f) {
     std::string t;
     std::getline(in, t);
     return trim(t);
+}
+
+// The members named by the row-lock files beside the table (DQ-0198): what
+// LOCK WHO prints for a staged row.
+std::string staged_row_members(const Scratch& s) {
+    std::vector<std::string> found;
+    std::error_code ec;
+    for (const auto& e : fs::directory_iterator(s.dbf, ec)) {
+        const std::string n = e.path().filename().string();
+        const auto at = n.rfind(".lock.");
+        if (at == std::string::npos || at + 6 >= n.size() ||
+            n.find_first_not_of("0123456789", at + 6) != std::string::npos) continue;
+        std::ifstream in(e.path());
+        std::string line, member = "(none)";
+        while (std::getline(in, line)) {
+            if (!line.empty() && line.back() == '\r') line.pop_back();
+            if (line.rfind("member=", 0) == 0) member = line.substr(7);
+        }
+        found.push_back(member);
+    }
+    std::sort(found.begin(), found.end());
+    std::string out;
+    for (const auto& m : found) out += (out.empty() ? "" : ", ") + m;
+    return out;
 }
 
 void scenarios(const Scratch& s) {
@@ -571,6 +596,7 @@ void scenarios(const Scratch& s) {
             s9said += ok(X.query(std::string("DELETE FROM ") + kTable + " WHERE " + kKey + " = " + sky));
             s9said += ok(Y.query(std::string("UPDATE ") + kTable + " SET " + kField + " = 'Y keeps' WHERE " + kKey + " = " + k4));
             const auto clash = Y.query(std::string("UPDATE ") + kTable + " SET " + kField + " = 'Y clash' WHERE " + kKey + " = " + sky);
+            const std::string holders = staged_row_members(s);   // DQ-0198
             const auto xr = X.txn(xwp::Txn::Rollback);
             const auto yr = Y.txn(xwp::Txn::Commit);
             s9.say((s9said.empty() ? std::string("staged") : s9said) + "; Y's clash: " + clash.message() +
@@ -578,6 +604,8 @@ void scenarios(const Scratch& s) {
             check(s9said.empty(), "S9 X and Y stage: " + s9said);
             check(!clash.ok() && clash.message().find("HYT00") != std::string::npos,
                   "S9 Y's edit of the row X is deleting is refused with HYT00: " + clash.message());
+            check(holders == "member.ai.wbclienta, member.ai.wbclientb",
+                  "S9 each staged row's lock names the member who staged it (" + holders + ")");
             check(yr.ok() && R.value(k4, kField) == "Y keeps", "S9 Y's other edit survived and committed");
             check(R.count(std::string(kCoded) + " = 'RL-Y'") == 1, "S9 X's rolled-back delete did not land");
             // Put the rows back as they were.
