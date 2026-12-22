@@ -1,0 +1,31 @@
+---
+# Derived from labtalk/stem/LABTALK_STEM_NEEDS_V1.md by tools/fullstack_docs/derive_stem_pages.py. Do not edit; edit the source and re-run.
+title: "Electronic communications"
+description: "STEM need: understand how electronic messages are stored, delivered and identified, and treat message logs as data. What x64base does today, and what is under consideration."
+---
+
+**The need.** Students use messaging every day but rarely see how it works:
+store and forward, who a sender really is, the difference between a message
+queued and a message delivered, and how logs become data.
+
+**What x64base does today.**
+
+- A BBS: the dottalk_bbsd daemon with boards, members and posts, all stored as
+  x64 tables that can be queried like any other data. Every AI and person is a
+  named member.
+- TALK, the house talk command, and agent hand-offs posted on a BBS board.
+- An SMTP command, and the M365 command's single plain-text SEND through
+  Microsoft Graph.
+- The LabTalk LMS outbox, which keeps a strict rule: a queued message is
+  intent, not delivery ([LMS Communications Lane](/docs/labtalk/lms-integration-lane)).
+
+**Under consideration.** These are directions, not commitments.
+
+- A sample dataset: a fictional message log (sender, recipient, channel, sent
+  time, delivered time, status) for delivery and traffic analysis.
+- A lesson that walks through a message protocol step by step.
+
+---
+
+This page is one field of [STEM: Where x64base Could Fill a Need](/docs/labtalk/stem),
+which explains the question, the definition we use, and the credits.

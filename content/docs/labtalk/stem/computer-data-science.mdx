@@ -1,0 +1,39 @@
+---
+# Derived from labtalk/stem/LABTALK_STEM_NEEDS_V1.md by tools/fullstack_docs/derive_stem_pages.py. Do not edit; edit the source and re-run.
+title: "Computer and data science"
+description: "STEM need: see how a database really works from the inside, then use it to analyze data. What x64base does today, and what is under consideration."
+---
+
+**The need.** Most students meet databases as a black box: they type a query
+and an answer appears. Data science courses then ask them to reason about query
+cost, indexes and data quality without ever having seen inside an engine.
+
+**What x64base does today.**
+
+- An open engine whose internals are documented and visible: the
+  [x64 table format](/docs/engine/dbf-64-specification), the
+  [CDX and LMDB indexes](/docs/engine/cdx-lmdb-indexing), and the B+tree
+  work behind them.
+- SQLSEL, a relational engine on xBase storage with a rule-based planner, and
+  RelTalk relations for the navigational style. Both are in
+  [SQLSEL and SQL conformance](/docs/engine/sqlsel-and-sql-conformance).
+- TPC-derived benchmark bundles (H, DS, C and E) and a benchmark recipe book.
+  When x64base is slower, the [Pinocchio page](/docs/engine/pinocchio-benchmarks)
+  explains why, which is a lesson in itself.
+- SQLSEL aggregates for basic statistics (SUM, AVG, MIN, MAX, COUNT, STDDEV,
+  VARIANCE).
+- pydottalk, so the same tables can be read from Python
+  ([Python integration](/docs/engine/python-integration)).
+
+**Under consideration.** These are directions, not commitments.
+
+- A notebook-style analysis path from x64 tables into Python.
+- A cost-based query optimizer, beside today's rule-based planner.
+- A sample dataset of fictional measurements, for example readings from a few
+  weather stations over a month, with gaps and outliers to clean, index and
+  summarize.
+
+---
+
+This page is one field of [STEM: Where x64base Could Fill a Need](/docs/labtalk/stem),
+which explains the question, the definition we use, and the credits.

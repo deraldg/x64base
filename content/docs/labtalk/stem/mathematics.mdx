@@ -1,0 +1,36 @@
+---
+# Derived from labtalk/stem/LABTALK_STEM_NEEDS_V1.md by tools/fullstack_docs/derive_stem_pages.py. Do not edit; edit the source and re-run.
+title: "Mathematics in support"
+description: "STEM need: the mathematics behind data work, such as sets, relations, statistics and numeric precision, taught on real tables. What x64base does today, and what is under consideration."
+---
+
+**The need.** Mathematics here supports the other sciences. Data work rests on
+set theory and relational algebra, on basic statistics, and on knowing how a
+computer stores and rounds numbers.
+
+**What x64base does today.**
+
+- Relational algebra in practice: SQLSEL for joins, projection and selection,
+  and RelTalk for relations as navigation.
+- Expression math functions: SQRT, EXP, LOG, LOG10, and the trigonometric
+  functions (SIN, COS, TAN and their inverses). They are listed in the
+  [function catalog](/docs/dottalk/function-catalog).
+- SQLSEL statistics aggregates: STDDEV and VARIANCE (sample forms) beside SUM
+  and AVG.
+- Fixed-scale numeric fields with a stated rounding rule (half away from
+  zero). Testing found that an N(8,2) value was once stored as "12.5" instead
+  of "12.50"; the fix is a ready-made lesson in precision.
+- [x64 capacity math](/docs/engine/x64-capacity-math), which works the limits of
+  the format out on paper.
+
+**Under consideration.** These are directions, not commitments.
+
+- Mathematics lessons built on real tables.
+- Regression and correlation functions.
+- A sample dataset of values chosen to exercise rounding, scale, overflow and
+  the statistics aggregates, with the expected answers worked out on paper.
+
+---
+
+This page is one field of [STEM: Where x64base Could Fill a Need](/docs/labtalk/stem),
+which explains the question, the definition we use, and the credits.
