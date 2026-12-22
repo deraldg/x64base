@@ -1,21 +1,21 @@
 {
  "schema": "x64base.odbc.regression_snapshot.v1",
  "flavor": "nolmdb",
- "source_report": "ODBC_INSPECTION_20261222-111842.json",
- "stamp": "20261222-111842",
+ "source_report": "ODBC_INSPECTION_20261222-114631.json",
+ "stamp": "20261222-114631",
  "gate": "PASS",
  "counts": {
-  "FAIL": 0,
   "EXPECTED-RED": 3,
-  "KNOWN-GAP": 0,
-  "GAP-CLOSED": 0,
+  "FAIL": 0,
+  "SKIP": 0,
   "PASS": 269,
-  "SKIP": 0
+  "GAP-CLOSED": 0,
+  "KNOWN-GAP": 0
  },
- "git_head": "bc7ea9838",
- "git_branch": "development",
+ "git_head": "aecfe2fb8",
+ "git_branch": "HEAD",
  "dirty_count": 0,
- "dll_sha": "7d2f1ca705dde63c",
+ "dll_sha": "9ab83cf9c76cd6c0",
  "verdicts": {
   "conn.open": "PASS",
   "conn.missing-root": "PASS",
