@@ -37,9 +37,9 @@ bool is_long_type(char ftype);
 enum class CellOutcome {
     Value,        // `cell` holds tag 1 (or tag 2 for long types)
     Null,         // tag 0
-    BlankDate,    // blank D under blank_as_null=0 -> ERROR 22007
+    BlankDate,    // blank D or T under blank_as_null=0 -> ERROR 22007
     BlankLogical, // blank L under blank_as_null=0 -> ERROR 22018
-    BlankAsNull,  // blank D/L under blank_as_null=1 -> tag 0 plus NOTICE 01000
+    BlankAsNull,  // blank D/T/L under blank_as_null=1 -> tag 0 plus NOTICE 01000
     Bad           // the stored text is not a valid value of its type -> ERROR 22018 / 22007
 };
 

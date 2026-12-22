@@ -817,7 +817,8 @@ bool Conversation::stream(std::uint32_t count) {
             if (out == CellOutcome::BlankDate || out == CellOutcome::BlankLogical || out == CellOutcome::Bad) {
                 // 10.3: rows before this one are delivered; the statement ends here.
                 if (!flush()) return false;
-                const bool date = st_.cols[i].jdbc_type == xwp::jdbc::DATE;
+                const bool date = st_.cols[i].jdbc_type == xwp::jdbc::DATE ||
+                                  st_.cols[i].jdbc_type == xwp::jdbc::TIMESTAMP_WITH_TIMEZONE;
                 const std::string state = date ? "22007" : "22018";
                 const std::string msg = out == CellOutcome::Bad
                     ? "Stored value of column " + st_.cols[i].name + " is not a valid " + st_.cols[i].type_name
@@ -1054,9 +1055,10 @@ bool Conversation::on_meta(const xwp::Meta& m) {
                     const bool numeric = c.jdbc_type == J::BIGINT || c.jdbc_type == J::DECIMAL || c.jdbc_type == J::INTEGER || c.jdbc_type == J::DOUBLE;
                     const std::int64_t size = c.length ? c.length
                         : c.jdbc_type == J::INTEGER ? 10 : c.jdbc_type == J::DOUBLE ? 15 : c.jdbc_type == J::DATE ? 10
+                        : c.jdbc_type == J::TIMESTAMP_WITH_TIMEZONE ? 23
                         : c.jdbc_type == J::BOOLEAN ? 1 : 2147483647;
                     rows.push_back({s(db_key_), null, s(t), s(f.name), i(c.jdbc_type), s(c.type_name), i(size), null,
-                                    numeric ? i(c.scale) : null, numeric ? i(10) : null, i(1),
+                                    numeric || c.jdbc_type == J::TIMESTAMP_WITH_TIMEZONE ? i(c.scale) : null, numeric ? i(10) : null, i(1),
                                     f.help.empty() ? null : s(f.help), null, i(c.jdbc_type), null,
                                     c.jdbc_type == J::CHAR ? i(c.length) : null, i(static_cast<std::int64_t>(k + 1)), s("YES"),
                                     null, null, null, null, s("NO"), s("NO")});

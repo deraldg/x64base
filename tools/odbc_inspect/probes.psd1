@@ -79,14 +79,17 @@
        Want=@{ Rc='SQL_ERROR'; State='HYC00' }
        Why='An info id the driver does not know is refused with HYC00, and the message names the number.' }
     @{ Id='typeinfo.all'; Group='catalog'; Kind='typeinfo'; DataType=0
-       Want=@{ Rc='OK'; Rows=11; First=@('LOGICAL','-7'); NoFetchError=$true }
-       Why='SQLGetTypeInfo(SQL_ALL_TYPES) lists the eleven types the driver reports (BLOB and GENERAL added by D7, ODBC-018), ordered by DATA_TYPE.' }
+       Want=@{ Rc='OK'; Rows=12; First=@('LOGICAL','-7'); NoFetchError=$true }
+       Why='SQLGetTypeInfo(SQL_ALL_TYPES) lists the twelve types the driver reports (BLOB and GENERAL added by D7, ODBC-018; TIMESTAMP by DQ-0250), ordered by DATA_TYPE.' }
     @{ Id='typeinfo.longvarbinary'; Group='catalog'; Kind='typeinfo'; DataType=-4
        Want=@{ Rc='OK'; Rows=2; First=@('BLOB','-4'); NoFetchError=$true }
        Why='D7: SQL_LONGVARBINARY lists BLOB (binary memo) and GENERAL, the two names SQLColumns can report for it.' }
     @{ Id='typeinfo.date-odbc2'; Group='catalog'; Kind='typeinfo'; DataType=9
        Want=@{ Rc='OK'; Rows=1; First=@('DATE','91') }
        Why='An ODBC 2 SQL_DATE request finds the one DATE type.' }
+    @{ Id='typeinfo.timestamp-odbc2'; Group='catalog'; Kind='typeinfo'; DataType=11
+       Want=@{ Rc='OK'; Rows=1; First=@('TIMESTAMP','93') }
+       Why='DQ-0250: an ODBC 2 SQL_TIMESTAMP request finds the one TIMESTAMP type.' }
     @{ Id='typeinfo.none'; Group='catalog'; Kind='typeinfo'; DataType=12
        Want=@{ Rc='OK'; Rows=0 }
        Why='A type the driver never reports (VARCHAR) yields an empty result, not an error.' }
@@ -290,14 +293,35 @@
        Sql='SELECT PIC FROM t_general'
        Want=@{ Rc='SQL_ERROR'; State='0A000' }
        Why='D7 scope (ODBC-018): no flavour creates G and x64 has no G storage, so a selected General column is refused with 0A000, not guessed.' }
-    @{ Id='type.join-unused-undecodable'; Group='types'; Kind='exec'; Tables='t_stamp'
-       Sql='SELECT a.ID, b.NAME FROM t_stamp a JOIN t_stamp b ON a.ID=b.ID ORDER BY a.ID'
-       Want=@{ Rc='OK'; Rows=2; First=@('1','first'); NoFetchError=$true }
-       Why='D7: a JOIN source field the query never names (T, no ODBC decoder yet) does not block the JOIN.' }
-    @{ Id='type.join-selected-undecodable'; Group='types'; Kind='exec'; Tables='t_stamp'
-       Sql='SELECT a.STAMP FROM t_stamp a JOIN t_stamp b ON a.ID=b.ID'
+    @{ Id='type.join-unused-undecodable'; Group='types'; Kind='exec'; Tables='t_general'
+       Sql='SELECT a.ID, b.ID FROM t_general a JOIN t_general b ON a.ID=b.ID ORDER BY a.ID'
+       Want=@{ Rc='OK'; Rows=1; First=@('1','1'); NoFetchError=$true }
+       Why='D7: a JOIN source field the query never names (G, no x64 decoder) does not block the JOIN. It was a T field until DQ-0250 gave T a decoder.' }
+    @{ Id='type.join-selected-undecodable'; Group='types'; Kind='exec'; Tables='t_general'
+       Sql='SELECT a.PIC FROM t_general a JOIN t_general b ON a.ID=b.ID'
        Want=@{ Rc='SQL_ERROR'; State='0A000' }
        Why='D7: the same field, once named, is still refused with 0A000; pruning never hides a real refusal.' }
+    # DQ-0250 step 5 (rulings MS-a, MS-c, MS-d, MS-g): T fields over ODBC.
+    @{ Id='type.datetime-struct'; Group='types'; Kind='exec'; Tables='t_moment'; GetAs='timestamp'
+       Sql='SELECT MOMENT FROM t_moment WHERE ID = 1'
+       Want=@{ Rc='OK'; Rows=1; Columns=@('MOMENT TIMESTAMP(23,3) NULL'); First=@('2024-01-15 12:00:00.250000000'); NoFetchError=$true }
+       Why='A T field is SQL_TYPE_TIMESTAMP with 3 decimals; the milliseconds arrive as nanoseconds in the fraction.' }
+    @{ Id='type.datetime-as-text'; Group='types'; Kind='exec'; Tables='t_moment'
+       Sql='SELECT MOMENT, ID FROM t_moment WHERE ID = 3'
+       Want=@{ Rc='OK'; Rows=1; First=@('2023-12-31 23:59:59.999','3'); NoFetchError=$true }
+       Why='T read as text: yyyy-mm-dd hh:mm:ss with .mmm when it is not zero, exactly what is stored.' }
+    @{ Id='type.datetime-whole-second-text'; Group='types'; Kind='exec'; Tables='t_moment'
+       Sql='SELECT MOMENT FROM t_moment WHERE ID = 2'
+       Want=@{ Rc='OK'; Rows=1; First=@('2024-01-15 12:00:00'); NoFetchError=$true }
+       Why='A T value on a whole second shows no fraction (MS-a).' }
+    @{ Id='type.datetime-order'; Group='types'; Kind='exec'; Tables='t_moment'
+       Sql='SELECT ID FROM t_moment ORDER BY MOMENT DESC'
+       Want=@{ Rc='OK'; Rows=3; First=@('1'); NoFetchError=$true }
+       Why='Two moments of the same second order by their milliseconds.' }
+    @{ Id='type.datetime-blank-default'; Group='types'; Kind='exec'; Tables='t_stamp'
+       Sql='SELECT STAMP FROM t_stamp'
+       Want=@{ State='22007' }
+       Why='A blank T follows the blank D rule (D1): the fetch fails 22007 unless the connection opts in to NULL.' }
 
     # ---- prepared statements --------------------------------------------
     @{ Id='prepare.repeat'; Group='prepare'; Kind='prepare'; Repeat=3; Tables='orders'
@@ -512,8 +536,13 @@
     @{ Id='write.iso-datetime'; Group='write'; Kind='dml'; Tables='t_stamp'
        Steps=@("INSERT INTO t_stamp (ID, NAME, STAMP) VALUES (9, 'zone', '2024-01-15T23:30:00-08:00')")
        CheckSql='SELECT ID, NAME, STAMP FROM t_stamp WHERE ID = 9'
-       Want=@{ Rc='SQL_SUCCESS'; Rows=1; TableBytes='changed' }
-       Why='An ISO datetime with an offset into a T field is accepted (converted to UTC, s15.2). A T field cannot yet be read back over ODBC (0A000, no decoder), so this checks the write only.' }
+       Want=@{ Rc='SQL_SUCCESS'; Rows=1; CheckRows=1; First=@('9','zone','2024-01-16 07:30:00') }
+       Why='An ISO datetime with an offset into a T field is accepted, converted to UTC (s15.2), and reads back as UTC.' }
+    @{ Id='write.iso-datetime-ms'; Group='write'; Kind='dml'; Tables='t_stamp'
+       Steps=@("INSERT INTO t_stamp (ID, NAME, STAMP) VALUES (9, 'ms', '2024-01-15 12:00:00.2504')")
+       CheckSql='SELECT ID, STAMP FROM t_stamp WHERE ID = 9'
+       Want=@{ Rc='SQL_SUCCESS_WITH_INFO'; State='01S07'; CheckRows=1; First=@('9','2024-01-15 12:00:00.250') }
+       Why='MS-c: a literal finer than a millisecond rounds to the nearest one and warns 01S07.' }
     @{ Id='write.foreign-format-dbase'; Group='write'; Kind='dml'; Tables='t_dbase'
        Steps=@("INSERT INTO t_dbase (ID,NAME) VALUES (2,'two')")
        Want=@{ Rc='SQL_ERROR'; State='0A000'; TableBytes='unchanged' }
@@ -996,6 +1025,9 @@
     @{ Id='catalog.columns-general'; Group='catalog'; Kind='columns'; Table='t_general'; Tables='t_general'
        Want=@{ Rc='OK'; Contains='GENERAL'; Like='-4'; NoFetchError=$true }
        Why='D7: a General column describes as SQL_LONGVARBINARY (-4), type name GENERAL, even though SELECT refuses it.' }
+    @{ Id='catalog.columns-datetime'; Group='catalog'; Kind='columns'; Table='t_moment'; Tables='t_moment'
+       Want=@{ Rc='OK'; Contains='TIMESTAMP'; Like='93'; NoFetchError=$true }
+       Why='DQ-0250: a T field describes as SQL_TYPE_TIMESTAMP (93), consistent with SELECT.' }
     # 0.3.3 (SQL Server linked server, Msg 7356): SQLColumns NULLABLE, SQLDescribeCol
     # nullable and SQLColAttribute SQL_DESC_NULLABLE agree for every column, and
     # IS_NULLABLE follows NULLABLE (the probe notes any column that disagrees).
@@ -1163,12 +1195,27 @@
        Why='A timestamp with a time of day is not a date; refused rather than truncated: 22007 from the SQL datetime rule, as the same text in a literal is (a SQL_TYPE_TIMESTAMP marker does not know its column is a date).' }
     @{ Id='wm11.timestamp-into-t'; Group='client'; Kind='dml'; Tables='t_stamp'; Params='timestamp:2024-01-15 10:30:00'
        Steps=@("INSERT INTO t_stamp (ID, NAME, STAMP) VALUES (9, 'param', ?)")
-       Want=@{ Rc='SQL_SUCCESS'; Rows=1; TableBytes='changed' }
+       CheckSql='SELECT ID, STAMP FROM t_stamp WHERE ID = 9'
+       Want=@{ Rc='SQL_SUCCESS'; Rows=1; CheckRows=1; First=@('9','2024-01-15 10:30:00') }
        Why='A timestamp parameter writes a T field (no zone: UTC, s15.2).' }
     @{ Id='wm11.timestamp-fraction'; Group='client'; Kind='dml'; Tables='t_stamp'; Params='timestamp:2024-01-15 10:30:00.5'
        Steps=@("INSERT INTO t_stamp (ID, NAME, STAMP) VALUES (9, 'param', ?)")
-       Want=@{ Rc='SQL_ERROR'; State='22008'; TableBytes='unchanged' }
-       Why='Fractional seconds are not stored; refused rather than dropped.' }
+       CheckSql='SELECT ID, STAMP FROM t_stamp WHERE ID = 9'
+       Want=@{ Rc='SQL_SUCCESS'; Rows=1; CheckRows=1; First=@('9','2024-01-15 10:30:00.500') }
+       Why='DQ-0250: a timestamp parameter keeps its milliseconds (refused 22008 until step 5).' }
+    @{ Id='wm11.timestamp-fraction-rounds'; Group='client'; Kind='dml'; Tables='t_stamp'; Params='timestamp:2024-12-31 23:59:59.9996'
+       Steps=@("INSERT INTO t_stamp (ID, NAME, STAMP) VALUES (9, 'param', ?)")
+       CheckSql='SELECT ID, STAMP FROM t_stamp WHERE ID = 9'
+       Want=@{ Rc='SQL_SUCCESS_WITH_INFO'; State='01S07'; CheckRows=1; First=@('9','2025-01-01 00:00:00') }
+       Why='MS-c: a parameter finer than a millisecond (.NET sends 100 ns) rounds to the nearest one, here into the next year, and warns 01S07.' }
+    @{ Id='wm11.timestamp-where'; Group='client'; Kind='dotnet'; Tables='t_moment'; Params='datetime:2024-01-15 12:00:00.250'
+       Sql='SELECT ID FROM t_moment WHERE MOMENT = ?'
+       Want=@{ Rc='OK'; Rows=1; First=@('1') }
+       Why='A .NET DateTime with milliseconds finds its row.' }
+    @{ Id='dotnet.datetime'; Group='client'; Kind='dotnet'; Tables='t_moment'
+       Sql='SELECT MOMENT FROM t_moment ORDER BY ID'
+       Want=@{ Rc='OK'; Rows=3; Columns=@('MOMENT DateTime') }
+       Why='.NET reads a T column as System.DateTime.' }
     # --- WM-12: network shares and the host-aware stale-lock rule (AIF-178 F-4) ---
     # Each planted lock has a pid that is alive on no host this run can see.
     @{ Id='wm12.remote-lock-respected'; Group='write'; Kind='dml'; Tables='customers'; PlantLock=@{ Host='remote' }

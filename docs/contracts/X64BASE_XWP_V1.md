@@ -284,7 +284,7 @@ ROW_DESC `d`:
       str  table                  source table, or empty for computed columns
       u8   x64_type               ASCII storage letter: C N F I B Y D T L M G V, or '?' computed
       u32  length                 declared width (C, N, F, V); 0 when not applicable
-      u16  scale                  decimals (N, F, Y); else 0
+      u16  scale                  decimals (N, F, Y); 3 for T (milliseconds); else 0
       u8   nullable               1 always in 1.0 (see 10.2)
       i32  jdbc_type              java.sql.Types code, section 10.1
       str  type_name              e.g. "CHAR", "DECIMAL"
@@ -560,6 +560,7 @@ Access marks non-nullable text fields Required). A NULL stored in an x64 field i
 | --- | --- | --- |
 | blank N or F | tag 0 (NULL), no notice, always (owner ruling 2026-12-05) | same |
 | blank D | ROWS stop before this row; `ERROR 22007` "Blank date/logical is not NULL; explicit blank policy required" | tag 0, plus `NOTICE 01000` "Blank date/logical returned as NULL by connection policy" |
+| blank T | as blank D: `ERROR 22007` (T is served since 2026-12-22, DQ-0250) | as above |
 | blank L | as above with `ERROR 22018` | as above |
 | blank C | tag 1, empty `str` (blank is the xBase "no value", not NULL) | same |
 

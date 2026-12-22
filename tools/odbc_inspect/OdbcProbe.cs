@@ -725,6 +725,12 @@ public static class OdbcProbe {
                 if (g != 0 && g != 1) { Note(r, "SQLGetData(col" + c + ",DATE)", g, STMT, st); return "<" + RcName(g) + ">"; }
                 if (ind == -1) return "NULL";
                 return string.Format("{0:D4}-{1:D2}-{2:D2}", BitConverter.ToInt16(buf, 0), BitConverter.ToUInt16(buf, 2), BitConverter.ToUInt16(buf, 4));
+            case "timestamp":   // DQ-0250: the fraction as nanoseconds, all nine digits
+                g = SQLGetData(st, c, 93 /*SQL_C_TYPE_TIMESTAMP*/, buf, buf.Length, out ind);
+                if (g != 0 && g != 1) { Note(r, "SQLGetData(col" + c + ",TIMESTAMP)", g, STMT, st); return "<" + RcName(g) + ">"; }
+                if (ind == -1) return "NULL";
+                return string.Format("{0:D4}-{1:D2}-{2:D2} {3:D2}:{4:D2}:{5:D2}.{6:D9}", BitConverter.ToInt16(buf, 0), BitConverter.ToUInt16(buf, 2), BitConverter.ToUInt16(buf, 4),
+                    BitConverter.ToUInt16(buf, 6), BitConverter.ToUInt16(buf, 8), BitConverter.ToUInt16(buf, 10), BitConverter.ToUInt32(buf, 12));
             case "bit":
                 g = SQLGetData(st, c, -7 /*SQL_C_BIT*/, buf, buf.Length, out ind);
                 if (g != 0 && g != 1) { Note(r, "SQLGetData(col" + c + ",BIT)", g, STMT, st); return "<" + RcName(g) + ">"; }

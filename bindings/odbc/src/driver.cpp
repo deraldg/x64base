@@ -18,6 +18,7 @@
 #include "odbc_platform.hpp" // AIF-203 L2: the few OS calls (trace file, DSN keys, clock)
 #include "x64base_odbc_version.hpp"   // generated: version and flavor, set in CMakeLists.txt
 #include "sqlsel/dml_context.hpp"   // WM-10b: byte values beside the SQL text
+#include "xindex/datetime_key.hpp"  // DQ-0250: the text of a T value, read one way
 #include <algorithm>
 #include <cctype>
 #include <climits>
@@ -943,9 +944,23 @@ SQLSMALLINT sql_type(const dottalk::TupleColumn& c) {
     case 'I': return SQL_INTEGER;
     case 'Y': return SQL_DECIMAL;
     case 'D': return SQL_TYPE_DATE;
+    case 'T': return SQL_TYPE_TIMESTAMP;   // DQ-0250 step 5: UTC, to the millisecond
     case 'L': return SQL_BIT;
     default: return SQL_CHAR;
     }
+}
+// DQ-0250 step 5: a T value's text (YYYYMMDDHHMMSS, .mmm when not zero) as the
+// ODBC structure, whose fraction counts nanoseconds. The text rule is the one
+// the index keys use.
+bool timestamp_struct(const std::string& value, SQL_TIMESTAMP_STRUCT& out) {
+    std::int32_t day=0; std::uint32_t ms=0; bool inexact=false;
+    if (!xindex::dtkey::parse(value,day,ms,inexact) || inexact) return false;
+    int y=0,m=0,d=0;
+    xindex::dtkey::detail::civil_from_julian_day(day,y,m,d);
+    out.year=SQLSMALLINT(y); out.month=SQLUSMALLINT(m); out.day=SQLUSMALLINT(d);
+    out.hour=SQLUSMALLINT(ms/3600000); out.minute=SQLUSMALLINT(ms/60000%60); out.second=SQLUSMALLINT(ms/1000%60);
+    out.fraction=SQLUINTEGER(ms%1000)*1000000u;
+    return true;
 }
 SQLRETURN copy_cell(Handle& h, SQLUSMALLINT column, SQLSMALLINT type,
                     SQLPOINTER output, SQLLEN capacity, SQLLEN* indicator, bool chunks) {
@@ -966,6 +981,7 @@ SQLRETURN copy_cell(Handle& h, SQLUSMALLINT column, SQLSMALLINT type,
         const auto st=sql_type(h.result.columns[column-1]);
         type=st==SQL_BIGINT ? SQL_C_SBIGINT : st==SQL_INTEGER ? SQL_C_SLONG :
             st==SQL_DOUBLE ? SQL_C_DOUBLE : st==SQL_TYPE_DATE ? SQL_C_TYPE_DATE :
+            st==SQL_TYPE_TIMESTAMP ? SQL_C_TYPE_TIMESTAMP :
             st==SQL_BIT ? SQL_C_BIT : st==SQL_SMALLINT ? SQL_C_SSHORT :
             st==SQL_LONGVARBINARY ? SQL_C_BINARY : SQL_C_CHAR; // decimal text preserves all digits
     }
@@ -991,6 +1007,32 @@ SQLRETURN copy_cell(Handle& h, SQLUSMALLINT column, SQLSMALLINT type,
     // WM-11: an ODBC 2 application (Access) asks with the old codes,
     // SQL_C_DATE and SQL_C_TIMESTAMP; a date read as a timestamp is midnight.
     if(type==SQL_C_DATE) type=SQL_C_TYPE_DATE;
+    // DQ-0250 step 5: a T field. Its date alone is the date with warning 01S07
+    // when a time of day is left out; as text it is yyyy-mm-dd hh:mm:ss, with
+    // .mmm when the milliseconds are not zero (ruling MS-a), as the CLI shows it.
+    if(source=='T') {
+        SQL_TIMESTAMP_STRUCT t{};
+        if(!timestamp_struct(value,t)) return fail(&h,"22007",u"Invalid datetime value");
+        if(type==SQL_C_TIMESTAMP || type==SQL_C_TYPE_TIMESTAMP) {
+            *static_cast<SQL_TIMESTAMP_STRUCT*>(output)=t;
+            if(indicator) *indicator=sizeof(SQL_TIMESTAMP_STRUCT);
+            if(chunks) offset=size_t(-1); return SQL_SUCCESS;
+        }
+        if(type==SQL_C_TYPE_DATE) {
+            *static_cast<SQL_DATE_STRUCT*>(output)={t.year,t.month,t.day};
+            if(indicator) *indicator=sizeof(SQL_DATE_STRUCT);
+            if(chunks) offset=size_t(-1);
+            if(!t.hour && !t.minute && !t.second && !t.fraction) return SQL_SUCCESS;
+            fail(&h,"01S07",u"Time of day left out of a date"); return SQL_SUCCESS_WITH_INFO;
+        }
+        if(type!=SQL_C_CHAR && type!=SQL_C_WCHAR)
+            return fail(&h,"07006",u"A datetime column converts to a timestamp, a date or text");
+        char shown[40];
+        std::snprintf(shown,sizeof shown,"%04d-%02d-%02d %02d:%02d:%02d",int(t.year),int(t.month),int(t.day),
+                      int(t.hour),int(t.minute),int(t.second));
+        value=shown;
+        if(t.fraction) { std::snprintf(shown,sizeof shown,".%03d",int(t.fraction/1000000u)); value+=shown; }
+    }
     if((type==SQL_C_TIMESTAMP || type==SQL_C_TYPE_TIMESTAMP) && source=='D') {
         if(value.size()!=8 || value.find_first_not_of("0123456789")!=std::string::npos)
             return fail(&h,"22007",u"Invalid date value");
@@ -1143,15 +1185,15 @@ SQLSMALLINT column_nullability(const dottalk::TupleColumn&) {
 ColumnFacts facts(const dottalk::TupleColumn& c, SQLULEN longest_text = 0) {
     ColumnFacts f{};
     f.concise = sql_type(c);
-    f.verbose = f.concise==SQL_TYPE_DATE ? SQL_DATETIME : f.concise;
-    f.datetime_sub = f.concise==SQL_TYPE_DATE ? SQL_CODE_DATE : 0;
-    f.size = c.ftype=='Y' ? 19 : c.ftype=='D' ? 10 : c.ftype=='L' ? 1 :
+    f.verbose = f.concise==SQL_TYPE_DATE || f.concise==SQL_TYPE_TIMESTAMP ? SQL_DATETIME : f.concise;
+    f.datetime_sub = f.concise==SQL_TYPE_DATE ? SQL_CODE_DATE : f.concise==SQL_TYPE_TIMESTAMP ? SQL_CODE_TIMESTAMP : 0;
+    f.size = c.ftype=='Y' ? 19 : c.ftype=='D' ? 10 : c.ftype=='T' ? 23 : c.ftype=='L' ? 1 :
         c.ftype=='I' ? 10 : (c.ftype=='F' || c.ftype=='B') ? 15 : c.ftype==CATALOG_SMALLINT ? 5 :
         (c.ftype=='M' || c.ftype=='W' || c.ftype=='G') ? 2147483647 : std::max<SQLULEN>(1,SQLULEN(std::max(0,c.flen)));
     if (c.ftype=='C' && !c.flen) f.size = std::max<SQLULEN>(1,longest_text);
     if (c.ftype=='N' && f.concise==SQL_INTEGER) f.size = 10;
     if (c.ftype=='N' && f.concise==SQL_SMALLINT) f.size = 5;
-    f.scale = static_cast<SQLSMALLINT>(c.ftype=='Y' ? 4 : f.concise==SQL_DECIMAL ? c.fdec : 0);
+    f.scale = static_cast<SQLSMALLINT>(c.ftype=='Y' ? 4 : c.ftype=='T' ? 3 : f.concise==SQL_DECIMAL ? c.fdec : 0);
     switch (f.concise) {
     case SQL_BIGINT:   f.octet=8; f.display=20; f.precision=SQLSMALLINT(f.size); f.radix=10; f.type_name=u"BIGINT"; break;
     case SQL_INTEGER:  f.octet=4; f.display=11; f.precision=10; f.radix=10; f.type_name=u"INTEGER"; break;
@@ -1160,6 +1202,9 @@ ColumnFacts facts(const dottalk::TupleColumn& c, SQLULEN longest_text = 0) {
     case SQL_DECIMAL:  f.octet=SQLLEN(f.size)+2; f.display=SQLLEN(f.size)+2; f.precision=SQLSMALLINT(f.size); f.radix=10;
                        f.type_name=c.ftype=='Y' ? u"CURRENCY" : u"DECIMAL"; break;
     case SQL_TYPE_DATE: f.octet=sizeof(SQL_DATE_STRUCT); f.display=10; f.is_unsigned=true; f.type_name=u"DATE"; break;
+    // 23 characters: yyyy-mm-dd hh:mm:ss.fff. Precision and scale are the 3
+    // decimals of a second.
+    case SQL_TYPE_TIMESTAMP: f.octet=sizeof(SQL_TIMESTAMP_STRUCT); f.display=23; f.precision=3; f.is_unsigned=true; f.type_name=u"TIMESTAMP"; break;
     case SQL_BIT:      f.octet=1; f.display=1; f.is_unsigned=true; f.type_name=u"LOGICAL"; break;
     case SQL_LONGVARCHAR: f.octet=SQLLEN(f.size); f.display=SQLLEN(f.size); f.is_unsigned=true; f.character=true; f.type_name=u"MEMO"; break;
     case SQL_LONGVARBINARY: f.octet=SQLLEN(f.size); f.display=SQLLEN(f.size); f.is_unsigned=true; f.type_name=c.ftype=='G' ? u"GENERAL" : u"BLOB"; break;
@@ -1443,7 +1488,7 @@ X64_ODBC_API SQLColumnsW(SQLHSTMT id, SQLWCHAR* catalog, SQLSMALLINT catalog_len
                 if (!matches_pattern(col,fi.name)) continue;
                 dottalk::TupleColumn tc=catalog_column(fi.name.c_str(),fi.type,int(fi.length),fi.nullable);
                 tc.fdec=fi.decimals;
-                const bool known=std::string("CNFDLIYBMWG").find(fi.type)!=std::string::npos;
+                const bool known=std::string("CNFDLIYBTMWG").find(fi.type)!=std::string::npos;
                 const auto f=facts(tc);
                 const bool numeric=f.radix!=0;
                 const SQLSMALLINT nulls=column_nullability(tc);
@@ -1451,7 +1496,7 @@ X64_ODBC_API SQLColumnsW(SQLHSTMT id, SQLWCHAR* catalog, SQLSMALLINT catalog_len
                     number(known ? app_type(h,f.concise) : SQL_UNKNOWN_TYPE),
                     known ? x64text::narrow_units(f.type_name) : std::string("X64_")+fi.type,
                     number(known ? SQLLEN(f.size) : SQLLEN(fi.length)), number(known ? f.octet : SQLLEN(fi.length)),
-                    numeric ? CatalogCell(number(f.scale)) : std::nullopt,
+                    numeric || fi.type=='T' ? CatalogCell(number(f.scale)) : std::nullopt,
                     numeric ? CatalogCell(number(f.radix)) : std::nullopt,
                     // REMARKS: the field's stored help text (AIF-201 U5a), else NULL.
                     number(nulls), fi.help.empty() ? CatalogCell(std::nullopt) : CatalogCell(fi.help), std::nullopt,
@@ -1594,7 +1639,7 @@ X64_ODBC_API SQLSpecialColumnsW(SQLHSTMT id, SQLUSMALLINT kind, SQLWCHAR* catalo
                     catalog_row(r,{number(SQL_SCOPE_SESSION),fi.name,number(app_type(h,f.concise)),
                         x64text::narrow_units(f.type_name),
                         number(SQLLEN(f.size)),number(f.octet),
-                        f.radix ? CatalogCell(number(f.scale)) : std::nullopt,number(SQL_PC_NOT_PSEUDO)});
+                        f.radix || fi.type=='T' ? CatalogCell(number(f.scale)) : std::nullopt,number(SQL_PC_NOT_PSEUDO)});
                 }
             } catch (const x64odbc::Error&) {
                 h.diagnostics.push_back({"01000",u"Table could not be described: "+widen(name)});
@@ -1679,20 +1724,22 @@ X64_ODBC_API SQLGetTypeInfoW(SQLHSTMT id, SQLSMALLINT data_type) {
             {"INTEGER",  SQL_INTEGER,     10,         nullptr, nullptr,           SQL_PRED_BASIC,      true, false, 0, 0},
             {"DOUBLE",   SQL_DOUBLE,      15,         nullptr, nullptr,           SQL_PRED_BASIC,      true, false,-1,-1},
             {"DATE",     SQL_TYPE_DATE,   10,         nullptr, nullptr,           SQL_PRED_BASIC,      false,false,-1,-1},
+            {"TIMESTAMP",SQL_TYPE_TIMESTAMP,23,       nullptr, nullptr,           SQL_PRED_BASIC,      false,false, 3, 3},
         };
-        // An ODBC 2 application asks for SQL_DATE (9); it means the one DATE type.
-        const int wanted=data_type==SQL_DATE ? SQL_TYPE_DATE : data_type;
+        // An ODBC 2 application asks for SQL_DATE (9) or SQL_TIMESTAMP (11); each
+        // means the one type of that name.
+        const int wanted=data_type==SQL_DATE ? SQL_TYPE_DATE : data_type==SQL_TIMESTAMP ? SQL_TYPE_TIMESTAMP : data_type;
         const auto opt=[](const char* v)->CatalogCell { return v ? CatalogCell(std::string(v)) : std::nullopt; };
         const auto scale_cell=[](int v)->CatalogCell { return v<0 ? std::nullopt : CatalogCell(number(v)); };
         for (const auto& t:rows) {
             if (wanted!=SQL_ALL_TYPES && wanted!=t.type) continue;
-            const bool date=t.type==SQL_TYPE_DATE;
+            const bool date=t.type==SQL_TYPE_DATE, stamp=t.type==SQL_TYPE_TIMESTAMP;
             catalog_row(r,{std::string(t.name), number(app_type(h,SQLSMALLINT(t.type))), number(t.size), opt(t.quote), opt(t.quote), opt(t.create),
                            number(SQL_NULLABLE), number(t.quote ? SQL_TRUE : SQL_FALSE), number(t.searchable),
                            t.numeric ? CatalogCell(number(SQL_FALSE)) : std::nullopt, number(t.fixed ? SQL_TRUE : SQL_FALSE),
                            t.numeric ? CatalogCell(number(SQL_FALSE)) : std::nullopt, std::string(t.name),
-                           scale_cell(t.min_scale), scale_cell(t.max_scale), number(date ? SQL_DATETIME : t.type),
-                           date ? CatalogCell(number(SQL_CODE_DATE)) : std::nullopt,
+                           scale_cell(t.min_scale), scale_cell(t.max_scale), number(date || stamp ? SQL_DATETIME : t.type),
+                           date ? CatalogCell(number(SQL_CODE_DATE)) : stamp ? CatalogCell(number(SQL_CODE_TIMESTAMP)) : std::nullopt,
                            t.numeric ? CatalogCell(number(10)) : std::nullopt, std::nullopt});
         }
         return open_catalog(h,std::move(r));
@@ -1885,17 +1932,24 @@ bool decimal_text(std::string s, std::string& out) {
 }
 std::string number_literal(const std::string& n) { return n[0]=='-' ? "("+n+")" : n; }
 // WM-11: a Date or Timestamp value as ISO text: YYYY-MM-DD at midnight, else
-// YYYY-MM-DD hh:mm:ss. The fraction is the caller's to judge.
+// YYYY-MM-DD hh:mm:ss. DQ-0250 step 5: a fraction follows with every digit it
+// was given (up to nanoseconds); the engine rounds it to the millisecond where
+// it is stored, with warning 01S07 (ruling MS-c), and compares it exactly.
 bool timestamp_text(const ParamValue& v, std::string& out) {
     if (!valid_date(v.y,v.m,v.d)) return false;
     char buf[32];
-    if (v.kind==ParamValue::Date || (!v.hh && !v.mi && !v.ss)) {
+    if (v.kind==ParamValue::Date || (!v.hh && !v.mi && !v.ss && !v.fraction)) {
         std::snprintf(buf,sizeof buf,"%04d-%02d-%02d",v.y,v.m,v.d);
     } else {
-        if (v.hh<0 || v.hh>23 || v.mi<0 || v.mi>59 || v.ss<0 || v.ss>59) return false;
+        if (v.hh<0 || v.hh>23 || v.mi<0 || v.mi>59 || v.ss<0 || v.ss>59 || v.fraction>999999999) return false;
         std::snprintf(buf,sizeof buf,"%04d-%02d-%02d %02d:%02d:%02d",v.y,v.m,v.d,v.hh,v.mi,v.ss);
     }
-    out=buf; return true;
+    out=buf;
+    if (v.kind==ParamValue::Timestamp && v.fraction) {
+        std::snprintf(buf,sizeof buf,".%09lu",v.fraction);
+        out+=buf; out.erase(out.find_last_not_of('0')+1);
+    }
+    return true;
 }
 // Renders one value for the marker's declared SQL type. Returns false after fail().
 // WM-10b: bytes do not become a literal. They are kept in `bytes` and the
@@ -1974,14 +2028,12 @@ bool render_param(Handle& h, SQLUSMALLINT number, SQLSMALLINT sql, const ParamVa
     if (timestamp_sql_type(sql)) {
         // WM-11: rendered as the ISO text the SQL datetime rule reads (scoping
         // s15.2): midnight as YYYY-MM-DD, which a D field and a T field both
-        // take; else YYYY-MM-DD hh:mm:ss, which a T field takes as UTC and a D
-        // field refuses 22007. A T field holds whole seconds, so a fraction is
-        // refused here rather than dropped.
+        // take; else YYYY-MM-DD hh:mm:ss[.fff...], which a T field takes as UTC
+        // and a D field refuses 22007. A T field holds milliseconds: the engine
+        // rounds finer digits and says so (01S07).
         std::string iso;
         if (v.kind==ParamValue::Timestamp || v.kind==ParamValue::Date) {
             if (!timestamp_text(v,iso)) return refuse("22007",u"Invalid date or time of day");
-            if (v.kind==ParamValue::Timestamp && v.fraction)
-                return refuse("22008",u"Fractional seconds are not stored; round the value to whole seconds");
         } else if (v.kind==ParamValue::Text) {
             iso=v.text;
         } else return refuse("07006",u"Only a date, a timestamp or text binds to a timestamp parameter");
@@ -2284,7 +2336,7 @@ X64_ODBC_API SQLExecDirectW(SQLHSTMT id, SQLWCHAR* input, SQLINTEGER length) {
             return fail(&h,h.diagnostics.front().first.c_str(),h.diagnostics.front().second.c_str());
         }
         for(const auto& c:result.rows.columns)
-            if(std::string("CNFDLIYBMW").find(c.ftype)==std::string::npos) return fail(&h,"0A000",u"Result type is unsupported by this read-only slice");
+            if(std::string("CNFDLIYBTMW").find(c.ftype)==std::string::npos) return fail(&h,"0A000",u"Result type is unsupported by this read-only slice");
         fit_numeric_columns(result.rows);
         h.result=std::move(result.rows); h.next_row=0; h.current_row=size_t(-1); h.offsets.clear();
         h.base_tables=dbc->session->last_select_base_tables();
@@ -2436,7 +2488,7 @@ X64_ODBC_API SQLDescribeColW(SQLHSTMT id, SQLUSMALLINT column, SQLWCHAR* name, S
         const auto f=result_facts(h,column-1);
         if(type) *type=app_type(h,f.concise);
         if(size) *size=f.size;
-        if(scale) *scale=static_cast<SQLSMALLINT>(c.ftype=='Y' ? 4 : c.fdec);
+        if(scale) *scale=static_cast<SQLSMALLINT>(c.ftype=='Y' ? 4 : c.ftype=='T' ? 3 : c.fdec);
         if(nullable) *nullable=result_nullability(h,column);
         return text(&h,result_label(c),name,capacity,length);
     });
@@ -2482,11 +2534,11 @@ X64_ODBC_API SQLFetch(SQLHSTMT id) {
                 row.cell_kinds[i]=dottalk::TupleCellKind::Null;
                 continue;
             }
-            if((type=='D' || type=='L') && row.cell_kind(i)==dottalk::TupleCellKind::Present &&
+            if((type=='D' || type=='T' || type=='L') && row.cell_kind(i)==dottalk::TupleCellKind::Present &&
                 row.values[i].find_first_not_of(' ')==std::string::npos) {
                 if(!dbc || !dbc->blank_as_null) {
                     h.current_row=size_t(-1);
-                    return rc=fail(&h,type=='D' ? "22007" : "22018",u"Blank date/logical is not NULL; explicit blank policy required");
+                    return rc=fail(&h,type=='L' ? "22018" : "22007",u"Blank date/logical is not NULL; explicit blank policy required");
                 }
                 if(row.cell_kinds.empty()) row.cell_kinds.resize(row.values.size(),dottalk::TupleCellKind::Present);
                 row.cell_kinds[i]=dottalk::TupleCellKind::Null;
