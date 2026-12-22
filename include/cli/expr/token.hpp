@@ -18,7 +18,8 @@ enum class TokKind {
   LParen, RParen, Comma,
   KW_NOT, KW_AND, KW_OR,
   Plus, Minus, Star, Slash,       // <-- arithmetic
-  Dollar                          // xBase substring operator: a $ b
+  Dollar,                         // xBase substring operator: a $ b
+  Concat                          // SQL text join: a || b (DQ-0236)
 };
 
 struct Token {

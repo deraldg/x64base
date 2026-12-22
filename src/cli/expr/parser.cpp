@@ -11,6 +11,7 @@
 #include "cli/expr/eval.hpp"
 #include "cli/iso_datetime.hpp"
 #include <cctype>
+#include <cstdio>
 #include <optional>
 #include <string>
 #include <stdexcept>
@@ -94,7 +95,8 @@ int Parser::lbp(const Token& t) const {
     case TokKind::Star:
     case TokKind::Slash: return 60; // highest infix precedence
     case TokKind::Plus:
-    case TokKind::Minus: return 50;
+    case TokKind::Minus:
+    case TokKind::Concat: return 50;
     case TokKind::Eq:
     case TokKind::EqEq:
     case TokKind::Ne:
@@ -346,6 +348,23 @@ std::unique_ptr<Expr> Parser::led(std::unique_ptr<Expr> left, Token op) {
       else if (op.kind==TokKind::Star) a = ArithOp::Mul;
       else if (op.kind==TokKind::Slash) a = ArithOp::Div;
       return fold_constant(std::make_unique<Arith>(std::move(left), a, std::move(right)));
+    }
+    // DQ-0236 (2026-12-21 PT): SQL `a || b` is CONCAT(a, b), so the answer, its
+    // character type and the name checks are the ones CONCAT has. NULL on
+    // either side gives NULL, as SQL says. A number literal joins as it is
+    // written (5, not 5.000000).
+    case TokKind::Concat: {
+      auto right = expression(50);
+      const auto as_text = [](std::unique_ptr<Expr> e) -> std::unique_ptr<Expr> {
+        if (!is_plain_number(e.get())) return e;
+        char buf[40];
+        std::snprintf(buf, sizeof buf, "%.15g", static_cast<const LitNumber*>(e.get())->v);
+        return std::make_unique<LitString>(buf);
+      };
+      std::vector<std::unique_ptr<Expr>> args;
+      args.push_back(as_text(std::move(left)));
+      args.push_back(as_text(std::move(right)));
+      return std::make_unique<FunctionCall>("CONCAT", std::move(args));
     }
     case TokKind::Eq:
     case TokKind::EqEq:

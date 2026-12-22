@@ -862,6 +862,13 @@ std::string relation_column_field(const dottalk::TupleColumn& column) {
 
 
 bool parse_table_ref(const std::string& text, TableRef& out, std::string& error) {
+    if (text.find('"') != std::string::npos) {
+        // unquote_identifiers has taken the quotes off every name that can
+        // stand alone; what is left has a space or is a reserved word.
+        error = "a quoted table name or alias must be letters, digits and _ and not a reserved word (got " +
+                trim(text) + ")";
+        return false;
+    }
     std::istringstream in(text);
     std::vector<std::string> words;
     for (std::string word; in >> word;) words.push_back(word);
@@ -10792,7 +10799,8 @@ bool execute_select_term(QueryExecution& execution, const std::string& tail_in, 
     const bool has_grouping_clause = find_kw(tail, "GROUP", from_pos + 4) != std::string::npos ||
                                      find_kw(tail, "HAVING", from_pos + 4) != std::string::npos;
     bool has_new_aggregate = false;
-    for (const std::string& token : split_csv(select_list)) {
+    const std::vector<std::string> select_items = split_csv(select_list);
+    for (const std::string& token : select_items) {
         AggregateItem aggregate;
         std::string aggregate_error;
         if (!parse_aggregate_item(token, aggregate, aggregate_error)) {
@@ -10807,6 +10815,7 @@ bool execute_select_term(QueryExecution& execution, const std::string& tail_in, 
         }
         if (aggregate.kind != AggregateKind::None &&
             (aggregate.kind != AggregateKind::CountStar ||
+             select_items.size() > 1 ||   // DQ-0236: SELECT 'x', COUNT(*)
              find_kw(token, "AS") != std::string::npos)) {
             has_new_aggregate = true;
         } else if (aggregate.kind == AggregateKind::None &&
@@ -14357,11 +14366,84 @@ static std::string rewrite_iso_datetime_words(const std::string& text) {
     return out;
 }
 
+// DQ-0236 (2026-12-21 PT): SQL quotes a table name as "Orders" and a column as
+// O."OrderID". In this dialect a double-quoted word is also a character
+// literal ("ab" = 'ab'), so the quotes come off only where a literal cannot
+// stand: a name or alias in a FROM clause, the target of UPDATE / INSERT INTO /
+// DELETE FROM, and either side of a qualifying dot. The name must be an
+// identifier and no reserved word; any other quoted text is left as written.
+static std::string unquote_identifiers(const std::string& text) {
+    if (text.find('"') == std::string::npos) return text;
+    static const std::unordered_set<std::string> reserved{
+        "SELECT", "FROM", "WHERE", "GROUP", "ORDER", "BY", "HAVING", "LIMIT", "UNION", "INTERSECT",
+        "EXCEPT", "JOIN", "INNER", "LEFT", "RIGHT", "FULL", "CROSS", "OUTER", "NATURAL", "ON", "USING",
+        "AS", "AND", "OR", "NOT", "IN", "IS", "NULL", "LIKE", "BETWEEN", "CASE", "WHEN", "THEN", "ELSE",
+        "END", "EXISTS", "DISTINCT", "ALL", "SET", "VALUES", "INTO", "WITH", "OFFSET", "FETCH", "FOR"};
+    static const std::unordered_set<std::string> ends_from{
+        "ON", "USING", "WHERE", "GROUP", "HAVING", "ORDER", "LIMIT", "OFFSET", "FETCH", "UNION",
+        "INTERSECT", "EXCEPT", "SET", "VALUES", "SELECT"};
+    struct Level { bool select; bool in_from; };
+    std::vector<Level> levels{{true, false}};
+    const auto word_char = [](char c) { return std::isalnum(static_cast<unsigned char>(c)) || c == '_'; };
+    std::string out, last_word;       // last_word: the word just before here, "" after anything else
+    out.reserve(text.size());
+    for (std::size_t i = 0; i < text.size();) {
+        const char c = text[i];
+        if (std::isspace(static_cast<unsigned char>(c))) { out.push_back(c); ++i; continue; }
+        if (c == '\'' || c == '"') {
+            std::size_t j = text.find(c, i + 1);
+            while (j != std::string::npos && j + 1 < text.size() && text[j + 1] == c) j = text.find(c, j + 2);
+            if (j == std::string::npos) return out + text.substr(i);
+            const std::string body = text.substr(i + 1, j - i - 1);
+            bool name = false;
+            if (c == '"' && is_identifier(body) && !reserved.count(up(body))) {
+                name = levels.back().in_from || last_word == "UPDATE" || last_word == "INTO";
+                // <quoted>.<name>, but not <quoted>.AND.
+                if (!name && j + 2 < text.size() && text[j + 1] == '.' && (word_char(text[j + 2]) || text[j + 2] == '"')) {
+                    std::size_t k = j + 2;
+                    while (k < text.size() && word_char(text[k])) ++k;
+                    name = text[j + 2] == '"' || k >= text.size() || text[k] != '.';
+                }
+                // <name>.<quoted>, but not .AND.<quoted>
+                if (!name && out.size() >= 2 && out.back() == '.' && word_char(out[out.size() - 2])) {
+                    std::size_t k = out.size() - 1;
+                    while (k > 0 && word_char(out[k - 1])) --k;
+                    name = k == 0 || out[k - 1] != '.';
+                }
+            }
+            out += name ? body : text.substr(i, j - i + 1);
+            last_word.clear();
+            i = j + 1;
+            continue;
+        }
+        if (word_char(c)) {
+            std::size_t j = i;
+            while (j < text.size() && word_char(text[j])) ++j;
+            const std::string word = up(text.substr(i, j - i));
+            Level& level = levels.back();
+            if (word == "SELECT") level.select = true;
+            if ((word == "FROM" && last_word != "DISTINCT") || word == "JOIN") level.in_from = level.select;
+            else if (ends_from.count(word)) level.in_from = false;
+            out.append(text, i, j - i);
+            last_word = word;
+            i = j;
+            continue;
+        }
+        // Inside a FROM clause a parenthesis groups joins, until a SELECT.
+        if (c == '(') levels.push_back({levels.back().in_from, levels.back().in_from});
+        else if (c == ')' && levels.size() > 1) levels.pop_back();
+        out.push_back(c);
+        last_word.clear();
+        ++i;
+    }
+    return out;
+}
+
 bool try_execute_select(QueryExecution& execution, const std::string& tail_raw, QueryResult* result_out) {
     // C0e: one clock read per statement, as ISO SQL reads CURRENT_DATE once
     // per statement; a subquery's nested pin keeps this instant.
     dottalk::date::ClockPin clock_pin;
-    const std::string tail_in = rewrite_iso_datetime_words(tail_raw);
+    const std::string tail_in = unquote_identifiers(rewrite_iso_datetime_words(tail_raw));
     // DQ-0084 B2: a hex literal is a stored value only, and a BLOB is never
     // compared, sorted, grouped or computed with (ruling B-h).
     if (blobsql::has_hex_literal(tail_in)) {
@@ -14580,7 +14662,7 @@ void trace_statement_result(const StatementResult& result) {
 
 StatementResult execute_dml_statement(const std::string& statement_in) {
     dottalk::date::ClockPin clock_pin;   // C0e: one clock read per statement
-    const std::string statement = rewrite_iso_datetime_words(statement_without_semicolon(statement_in));
+    const std::string statement = unquote_identifiers(rewrite_iso_datetime_words(statement_without_semicolon(statement_in)));
     const std::string verb = leading_word(statement);
     StatementResult result;
     const bool dml = verb == "INSERT" || verb == "UPDATE" || verb == "DELETE";

@@ -329,6 +329,7 @@ enum class RegressionValidator {
     EmptyTableNavV1,     // 2026-12-21 GO / TOP / BOTTOM / DISPLAY on a table with no records (DQ-0240)
     LegacyMemoNoDtxV1,   // 2026-12-21 opening a FoxPro memo table creates no .dtx (DQ-0239)
     SqlselAggAliasV1,    // 2026-12-21 alias.field inside an aggregate's expression (DQ-0234)
+    SqlselSqlGapsV1,     // 2026-12-21 quoted names, ||, a literal beside COUNT(*) (DQ-0236)
     WriteForRefuseV1,    // 2026-12-15 DELETE/RECALL/REPLACE refuse a FOR they cannot use
     OdbcClientV1,        // 2026-12-16 ODBC SCHEMA / ODBC IMPORT / FORMAT ODBC wiring, no driver
     CmdHelpRootsV1,      // 2026-12-16 CMDHELP BUILD harvests every source folder, refuses a missing one
@@ -478,7 +479,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 221> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 222> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -2381,6 +2382,15 @@ constexpr std::array<RegressionSpec, 221> kRegressionSpecs{{
         false,
         false,
         RegressionValidator::SqlselAggAliasV1,
+        true
+    },
+    {
+        "SQLSEL_SQL_GAPS",
+        "sqlsel_sql_gaps_regression.dts",
+        "THREE SQL SPELLINGS THE NORTHWIND QUESTIONS NEEDED (DQ-0236, 2026-12-21 PT). A double-quoted table name, alias or qualifier (FROM \"Orders\" AS \"O\", O.\"OrderID\") was refused; the SQL text join || was an unknown character; SELECT 'x', COUNT(*) without GROUP BY was refused unless an item had an alias. SqlselSqlGapsV1 grades five exact blocks: G1 quoted names in a table, a join and a subquery (the fixture is filled through quoted INSERT INTO, UPDATE and DELETE FROM); G2 a double-quoted word stays text wherever text can stand, and a quoted name with a space or a reserved word is refused by name; G3 || with text, numbers and NULL, in the select list, WHERE, an aggregate and a native FOR; G4 a literal beside COUNT(*) with rows and with none, and a bare column beside it still needs GROUP BY; G5 a single | is refused. NOT CLAIMED: a quoted column name on its own is still text. Disk sandbox (dbf/sandbox), SGAPA and SGAPB erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::SqlselSqlGapsV1,
         true
     },
     {
@@ -9801,6 +9811,87 @@ bool validate_sqlsel_agg_alias(const RegressionSpec&, const std::string& transcr
     return true;
 }
 
+// SQLSEL_SQL_GAPS (2026-12-21 PT, DQ-0236): quoted table names, || and a
+// literal beside COUNT(*).
+bool validate_sqlsel_sql_gaps(const RegressionSpec&, const std::string& transcript)
+{
+    const char* L = "SQLSEL_SQL_GAPS";
+    static constexpr std::array<const char*, 17> g1{{
+        "ID | C",
+        "1 | ab",
+        "2 | ef",
+        "2 row(s) selected.",
+        "SQLSEL: ORDER BY ID ASC -- materialized sort over 2 matching row(s).",
+        "SQLSEL: INNER JOIN read transaction -- table fence (SGAPA -> SGAPB).",
+        "SQLSEL: INNER JOIN access path -- nested-loop scan (outer=3 row(s), inner=2 row(s)).",
+        "SQLSEL: INNER JOIN inner rows read once (2 row(s)); scan offered only the ON-key bucket (2 candidate(s) over 2 outer row(s)).",
+        "O.ID | B.NOTE",
+        "1 | one",
+        "2 | two",
+        "2 row(s) selected.",
+        "SQLSEL: IN subquery run once -- 1 value(s), written into the WHERE as a list.",
+        "SQLSEL: subquery evaluation count -- correlated=0, uncorrelated=1.",
+        "NOTE",
+        "two",
+        "1 row(s) selected."}};
+    static constexpr std::array<const char*, 12> g2{{
+        "ID",
+        "1",
+        "1 row(s) selected.",
+        "ID",
+        "1",
+        "1 row(s) selected.",
+        "SQLSEL: expression projection evaluated 1 typed TupleRow source row(s).",
+        "T | ID",
+        "C | 1",
+        "1 row(s) selected.",
+        "SQLSEL: a quoted table name or alias must be letters, digits and _ and not a reserved word (got \"SGAP A\").",
+        "SQLSEL: a quoted table name or alias must be letters, digits and _ and not a reserved word (got \"ORDER\")."}};
+    static constexpr std::array<const char*, 20> g3{{
+        "SQLSEL: ORDER BY 1 result column(s) -- materialized sort over 2 row(s).",
+        "SQLSEL: expression projection evaluated 2 typed TupleRow source row(s).",
+        "ID | P",
+        "1 | ab-xy",
+        "2 | .NULL.",
+        "2 row(s) selected.",
+        "SQLSEL: ORDER BY 1 result column(s) -- materialized sort over 2 row(s).",
+        "SQLSEL: expression projection evaluated 2 typed TupleRow source row(s).",
+        "ID | P | N",
+        "1 | q7.505 | n1.5",
+        "2 | q12.005 | n1.5",
+        "2 row(s) selected.",
+        "ID",
+        "1",
+        "1 row(s) selected.",
+        "SQLSEL: aggregation produced 1 group row(s) from 2 source row(s).",
+        "M",
+        "ef!",
+        "1 row(s) selected.",
+        "1"}};
+    static constexpr std::array<const char*, 9> g4{{
+        "SQLSEL: aggregation produced 1 group row(s) from 2 source row(s).",
+        "'x' | COUNT(*)",
+        "x | 2",
+        "1 row(s) selected.",
+        "SQLSEL: aggregation produced 1 group row(s) from 0 source row(s).",
+        "5 | COUNT(*) | 'y'",
+        "5.000000 | 0 | y",
+        "1 row(s) selected.",
+        "SQLSEL: selected column 'C' must appear in GROUP BY."}};
+    static constexpr std::array<const char*, 1> g5{{
+        "SQLSEL: could not compile projection expression 'C | D': unexpected character '|' in expression."}};
+    if (!require_exact_transcript_block(transcript, L, "SGP-G1", g1) ||
+        !require_exact_transcript_block(transcript, L, "SGP-G2", g2) ||
+        !require_exact_transcript_block(transcript, L, "SGP-G3", g3) ||
+        !require_exact_transcript_block(transcript, L, "SGP-G4", g4) ||
+        !require_exact_transcript_block(transcript, L, "SGP-G5", g5)) {
+        return false;
+    }
+    std::cout << "SQLSEL_SQL_GAPS: PASS -- quoted table names, aliases and qualifiers, || with\n"
+                 "  numbers and NULL, and a literal beside COUNT(*) without GROUP BY.\n";
+    return true;
+}
+
 // WRITE_FOR_REFUSE (2026-12-15 PT): DELETE/RECALL/REPLACE refuse a FOR they
 // cannot use, before any row changes.
 bool validate_write_for_refuse(const RegressionSpec& spec, const std::string& transcript)
@@ -14746,6 +14837,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_legacy_memo_no_dtx(spec, transcript);
         case RegressionValidator::SqlselAggAliasV1:
             return validate_sqlsel_agg_alias(spec, transcript);
+        case RegressionValidator::SqlselSqlGapsV1:
+            return validate_sqlsel_sql_gaps(spec, transcript);
         case RegressionValidator::WriteForRefuseV1:
             return validate_write_for_refuse(spec, transcript);
         case RegressionValidator::ReplaceScopeV1:
