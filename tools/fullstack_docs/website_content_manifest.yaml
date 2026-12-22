@@ -15,7 +15,7 @@ candidate_feeds:
 generated_at: "2026-12-07"
 spine: simplex_duplex_direction_gates   # S-impl | S-rep | D-man | WO
 site_root: x64base-site/content
-totals: {generated: 8, derived: 54, maintained: 82, maintained_current: 9, reported: 4, static: 20, total: 177, app_routes: 17}
+totals: {generated: 8, derived: 54, maintained: 83, maintained_current: 9, reported: 4, static: 20, total: 178, app_routes: 17}
 publication_check:
   runner: tools/fullstack_docs/website_matrix_check.py
   required_gates:
@@ -267,6 +267,12 @@ classes:
           - src/cli/sqlsel_statement.cpp
           - docs/manuals/user/sqlsel.md
           - docs/manuals/developer/dev/dev-42-sqlsel-internals.md
+      # Added 2026-12-22: Android milestone; phone benchmark and regression figures, hand-written.
+      - path: docs/engine/android-native-milestone
+        source: "phone runs of 2026-12-22; method from the TPC-H-derived bundle; port facts from the Android quickstart"
+        contract:
+          - docs/getting-started/ANDROID_TERMUX_QUICKSTART.md
+          - dottalkpp/data/systems/tpch_derived/scripts/tpch_bundle.py
       - docs/getting-started/installation
       - docs/getting-started/overview
       - docs/getting-started/quickstart
