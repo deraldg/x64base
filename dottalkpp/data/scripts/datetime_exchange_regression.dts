@@ -1,0 +1,99 @@
+* ============================================================================
+* datetime_exchange_regression.dts -- DATETIME_EXCHANGE (DQ-0250 step 4, 2026-12-22 PT)
+* ============================================================================
+*
+* MILLISECONDS SURVIVE AN IMPORT AND AN EXPORT, AND THE CLOCK CAN GIVE THEM.
+* Rulings MS-c (finer digits round; an import says how many) and MS-f (NOW,
+* UNOW and CURRENT_TIMESTAMP stay at whole seconds; UNOW(3) and
+* CURRENT_TIMESTAMP(3) add milliseconds).
+*
+* WHAT IS GRADED (DatetimeExchangeV1): the DMX_ markers, every one true, and
+* the import report lines.
+*   T1-T4   IMPORTSQL: rounding, an offset after a blank (SQL Server and
+*           Snowflake write it so), midnight, a compact stamp
+*   T5-T6   IMPORT from CSV
+*   T7      out to SQLite and CSV and back: the same values, nothing rounded
+*   T8-T13  the clock
+*
+* FIXTURE: SANDBOX tables DMXA and DMXB (x64), erased at both ends; the files
+* tmp/datetime_exchange.db and .csv stay. Reads DATA/datetime_ms_import.psv
+* and .csv. Mints no catalog row. Safety: MUTATING (SANDBOX only).
+* Explicit-run until soaked.
+* ============================================================================
+
+SET ECHO OFF
+STOP_ON_ERROR OFF
+SET PATH DBF dbf/sandbox
+SET PATH INDEXES indexes/sandbox
+SET PATH LMDB lmdb/sandbox
+
+WORKSPACE CLOSE
+CLOSE ALL
+ERASE DMXA CONFIRM
+ERASE DMXB CONFIRM
+
+SELECT 0
+CREATE X64 DMXA (ID N(4,0), STAMP T, SEEN T)
+? "DMX-IMPORT-BEGIN"
+IMPORTSQL FILE datetime_ms_import.psv TO DMXA DELIM PIPE
+IMPORT datetime_ms_import.csv
+? "DMX-IMPORT-END"
+GO 1
+? "DMX_T1_importsql_rounds:" + (STAMP = "20240115120000.123" AND SEEN = "20240115120000.250")
+GO 2
+? "DMX_T2_offset_after_a_blank:" + (STAMP = "20240115100000.124" AND EMPTY(SEEN))
+GO 3
+? "DMX_T3_rounds_into_the_next_day:" + (STAMP = "20240116000000" AND SEEN = "20240115120000")
+GO 4
+? "DMX_T4_exact_values:" + (STAMP = "20240115200000.500" AND SEEN = "20240115000000")
+GO 5
+? "DMX_T5_import_rounds:" + (STAMP = "20240115120000.778")
+GO 6
+? "DMX_T6_import_exact:" + (STAMP = "20240115120000.777")
+
+* --- out and back ----------------------------------------------------------
+EXPORT DMXA TO tmp/datetime_exchange.db SQLITE TABLE T REPLACE
+EXPORT DMXA TO tmp/datetime_exchange.csv
+CLOSE ALL
+SELECT 0
+CREATE X64 DMXB (ID N(4,0), STAMP T, SEEN T)
+? "DMX-BACK-BEGIN"
+IMPORTSQL FILE tmp/datetime_exchange.db TO DMXB FORMAT SQLITE TABLE T
+IMPORT tmp/datetime_exchange.csv
+? "DMX-BACK-END"
+CLOSE ALL
+SELECT 1
+USE DMXA
+SELECT 2
+USE DMXB
+? "DMX_T7_all_rows_came_back:" + (RECCOUNT() = 12)
+? "DMX-SQL-BEGIN"
+SQLSEL SELECT COUNT(*) FROM DMXA A, DMXB B WHERE A.ID = B.ID AND A.STAMP = B.STAMP AND A.SEEN = B.SEEN
+? "DMX-SQL-END"
+
+* --- the clock -------------------------------------------------------------
+VAR before = UNOW()
+VAR fine = UNOW(3)
+VAR after = UNOW()
+? "DMX_T8_plain_forms_are_whole_seconds:" + (LEN(UNOW()) = 14 AND LEN(NOW()) = 14 AND LEN(UNOW(0)) = 14)
+? "DMX_T9_between_two_plain_reads:" + (LEFT($fine, 14) >= $before AND LEFT($fine, 14) <= $after)
+* One read in 1,000 has a zero fraction, and shows 14 characters.
+? "DMX_T10_has_milliseconds:" + (LEN(UNOW(3)) = 18 OR LEN(UNOW(3)) = 18 OR LEN(UNOW(3)) = 18)
+? "DMX_T11_bad_digits_give_blank:" + EMPTY(UNOW("X"))
+SELECT 1
+GO 1
+REPLACE STAMP WITH UNOW(3)
+SQLSEL UPDATE DMXA SET SEEN = CURRENT_TIMESTAMP(3) WHERE ID = 1
+GO 1
+? "DMX_T12_stored_in_order:" + (STAMP <= SEEN AND STAMP >= $before)
+? "DMX-CLOCK-BEGIN"
+SQLSEL SELECT COUNT(*) FROM DMXA WHERE SEEN <= CURRENT_TIMESTAMP(3) AND SEEN > CURRENT_TIMESTAMP(3) - INTERVAL 1 HOUR
+SQLSEL SELECT COUNT(*) FROM DMXA WHERE CURRENT_TIMESTAMP(3) = CURRENT_TIMESTAMP(3)
+SQLSEL UPDATE DMXA SET SEEN = CURRENT_TIMESTAMP(X) WHERE ID = 2
+? "DMX-CLOCK-END"
+GO 2
+? "DMX_T13_bad_precision_wrote_nothing:" + EMPTY(SEEN)
+
+CLOSE ALL
+ERASE DMXA CONFIRM
+ERASE DMXB CONFIRM

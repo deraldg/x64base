@@ -230,8 +230,27 @@ static std::string dt_utime(const std::vector<std::string>& /*argv*/) {
     return dottalk::date::now_utc().time6;
 }
 
-static std::string dt_unow(const std::vector<std::string>& /*argv*/) {
-    return dottalk::date::now_utc().datetime14;
+// UNOW(n) adds the clock's fraction (DQ-0250 step 4, ruling MS-f): n digits,
+// cut and not rounded, so the moment is never in the future. 3 is the finest a
+// T field holds, so 4 to 9 give 3. A zero fraction is left off, the form a T
+// field shows (ruling MS-a). Anything else as n gives "", as a bad zone does.
+static std::string dt_unow(const std::vector<std::string>& argv) {
+    int digits = 0;
+    if (!argv.empty()) {
+        std::string n;
+        for (const char c : argv[0]) if (c != ' ') n.push_back(c);
+        const std::size_t dot = n.find('.');   // a number argument may arrive as "3.000000"
+        if (dot != std::string::npos && n.find_first_not_of('0', dot + 1) == std::string::npos) n.resize(dot);
+        if (n.size() != 1 || n[0] < '0' || n[0] > '9') return {};
+        digits = std::min(n[0] - '0', 3);
+    }
+    const auto cs = dottalk::date::now_utc();
+    int ms = cs.millis;
+    if (digits < 3) ms -= ms % (digits == 2 ? 10 : digits == 1 ? 100 : 1000);
+    if (ms == 0) return cs.datetime14;
+    char buf[8];
+    std::snprintf(buf, sizeof(buf), ".%03d", ms);
+    return cs.datetime14 + buf;
 }
 
 static std::string dt_ctod(const std::vector<std::string>& argv) {
@@ -433,8 +452,8 @@ static const BuiltinFnSpec kDateFns[] = {
     // whole point is the bare spelling, and UDATE("LOCAL") would be nonsense.
     { "UDATE",     0, 0, &dt_udate },
     { "UTIME",     0, 0, &dt_utime },
-    { "UNOW",      0, 0, &dt_unow },
-    { "UDATETIME", 0, 0, &dt_unow },
+    { "UNOW",      0, 1, &dt_unow },
+    { "UDATETIME", 0, 1, &dt_unow },
 
     { "CTOD",      1, 1, &dt_ctod },
     { "DTOC",      1, 2, &dt_dtoc },

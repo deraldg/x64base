@@ -163,6 +163,7 @@
 #include "xbase/x64_memo_slot.hpp"
 #include "xbase/x64_blob_limits.hpp"
 #include "cli/import_index.hpp"
+#include "cli/import_rounding.hpp"   // T values rounded to milliseconds, reported
 #include "cli/iso_datetime.hpp"
 #include "cli/table_state.hpp"
 #include "cli/unique_registry.hpp"
@@ -2301,6 +2302,7 @@ namespace
             std::vector<bool> is_null;
         };
         std::vector<PlannedRow> plan;
+        dottalk::importing::RoundedDatetimes roundedTimes;
 
         const std::size_t nf = area.fields().size();
         if (scan.expectedColumns > nf)
@@ -2435,6 +2437,7 @@ namespace
                         refuse("invalid datetime for field (" + why + ")");
                         return;
                     }
+                    roundedTimes.look(i, value);
                 }
                 else if (t == 'D')
                 {
@@ -2672,6 +2675,9 @@ namespace
                          " marked stale. Rebuild it (BUILDLMDB YES for a CDX, REINDEX"
                          " otherwise) before relying on it.\n";
         }
+
+        roundedTimes.report([&](std::size_t k) { return area.fields()[k].name; },
+                            [](const std::string& l) { std::cout << l << "\n"; });
 
         std::cout << "\n";
         std::cout << "IMPORT: OK\n";
