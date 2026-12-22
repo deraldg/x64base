@@ -327,6 +327,7 @@ enum class RegressionValidator {
     ForDollarListV1,     // 2026-12-15 $ operator, unknown characters refuse, LIST FIELDS/clauses
     CountEvalRefuseV1,   // 2026-12-15 COUNT refuses a predicate it cannot evaluate
     EmptyTableNavV1,     // 2026-12-21 GO / TOP / BOTTOM / DISPLAY on a table with no records (DQ-0240)
+    LegacyMemoNoDtxV1,   // 2026-12-21 opening a FoxPro memo table creates no .dtx (DQ-0239)
     WriteForRefuseV1,    // 2026-12-15 DELETE/RECALL/REPLACE refuse a FOR they cannot use
     OdbcClientV1,        // 2026-12-16 ODBC SCHEMA / ODBC IMPORT / FORMAT ODBC wiring, no driver
     CmdHelpRootsV1,      // 2026-12-16 CMDHELP BUILD harvests every source folder, refuses a missing one
@@ -476,7 +477,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 219> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 220> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -2361,6 +2362,15 @@ constexpr std::array<RegressionSpec, 219> kRegressionSpecs{{
         false,
         false,
         RegressionValidator::EmptyTableNavV1,
+        true
+    },
+    {
+        "LEGACY_MEMO_NO_DTX",
+        "legacy_memo_no_dtx_regression.dts",
+        "OPENING A FOXPRO TABLE LEAVES NO .dtx FILE BESIDE IT (DQ-0239, found 2026-12-21 PT on Microsoft's Northwind files). USE of any table with a memo field created the x64 memo store beside it when it was missing, so a FoxPro table that was only read gained a 4,096-byte .dtx that nothing reads. The store is now created and bound for x64 tables only; an existing .dtx still opens as before. Six true markers: a VFP and a FOX26 memo table keep their .fpt (M01, M02) and gain no .dtx from CREATE or USE (M03, M04, false on the build before the fix), and an x64 memo table still gets its .dtx and reads its memo back (M05, M06, the counterweight). Disk sandbox (dbf/sandbox), LMVFP, LMFOX and LMX64 erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::LegacyMemoNoDtxV1,
         true
     },
     {
@@ -9656,6 +9666,21 @@ bool validate_empty_table_nav(const RegressionSpec& spec, const std::string& tra
     return true;
 }
 
+// LEGACY_MEMO_NO_DTX (2026-12-21 PT, DQ-0239): the .dtx is for x64 tables only.
+bool validate_legacy_memo_no_dtx(const RegressionSpec& spec, const std::string& transcript)
+{
+    static constexpr std::array<const char*, 6> kMarkers = {{
+        "LM_M01_vfp_has_fpt", "LM_M02_fox_has_fpt", "LM_M03_vfp_no_dtx",
+        "LM_M04_fox_no_dtx", "LM_M05_x64_has_dtx", "LM_M06_x64_memo_reads"
+    }};
+    if (!validate_true_marker_contract(transcript, spec.name, "LM_", kMarkers)) {
+        return false;
+    }
+    std::cout << "LEGACY_MEMO_NO_DTX: PASS -- a FoxPro memo table gains no .dtx from CREATE or\n"
+                 "  USE, and an x64 memo table still keeps its memos in one.\n";
+    return true;
+}
+
 // WRITE_FOR_REFUSE (2026-12-15 PT): DELETE/RECALL/REPLACE refuse a FOR they
 // cannot use, before any row changes.
 bool validate_write_for_refuse(const RegressionSpec& spec, const std::string& transcript)
@@ -14597,6 +14622,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_for_null(transcript);
         case RegressionValidator::EmptyTableNavV1:
             return validate_empty_table_nav(spec, transcript);
+        case RegressionValidator::LegacyMemoNoDtxV1:
+            return validate_legacy_memo_no_dtx(spec, transcript);
         case RegressionValidator::WriteForRefuseV1:
             return validate_write_for_refuse(spec, transcript);
         case RegressionValidator::ReplaceScopeV1:

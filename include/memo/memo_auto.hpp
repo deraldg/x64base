@@ -28,7 +28,7 @@
 namespace cli_memo {
 
 struct MemoConfig {
-    bool autocreate = true;  // create sidecar if table has memo fields and file absent
+    bool autocreate = true;  // create sidecar if an x64 table has memo fields and file absent
     bool strict     = false; // if true and sidecar missing/corrupt => fail USE
 };
 

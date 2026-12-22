@@ -1,0 +1,55 @@
+* ============================================================================
+* LEGACY_MEMO_NO_DTX -- opening a FoxPro table leaves no .dtx file beside it
+*
+* Status: CANDIDATE / explicit-run. DQ-0239 (found 2026-12-21 PT on Microsoft's
+* Northwind files): USE of a FoxPro table with a memo field created a
+* 4,096-byte .dtx beside it. That file is the memo store of x64 tables; a
+* FoxPro table keeps its memos in its own .fpt.
+* Safety: MUTATING (SANDBOX only; self-bootstrapping and self-erasing)
+*
+* WHAT IS GRADED. Each LM_ marker must read .T.
+*   M01/M02 a VFP and a FOX26 memo table are created with their .fpt
+*   M03/M04 neither creating nor opening them made a .dtx
+*   M05     an x64 memo table still gets its .dtx (the counterweight)
+*   M06     and its memo text still reads back after it is opened again
+* ============================================================================
+
+SET ECHO OFF
+STOP_ON_ERROR OFF
+SET TALK OFF
+SET PATH DBF dbf/sandbox
+SET PATH INDEXES indexes/sandbox
+SET PATH LMDB lmdb/sandbox
+
+FORMULA "LM-BEGIN"
+CLOSE ALL
+ERASE LMVFP CONFIRM
+ERASE LMFOX CONFIRM
+ERASE LMX64 CONFIRM
+
+CREATE VFP LMVFP (ID N(4,0), NOTE M)
+CREATE FOX26 LMFOX (ID N(4,0), NOTE M)
+CREATE X64 LMX64 (ID N(4,0), NOTE M)
+APPEND
+REPLACE NOTE WITH "kept in the dtx"
+CLOSE ALL
+USE LMVFP
+APPEND
+DISPLAY
+USE LMFOX
+APPEND
+DISPLAY
+CLOSE ALL
+? "LM_M01_vfp_has_fpt:" + FILE("dbf/sandbox/LMVFP.fpt")
+? "LM_M02_fox_has_fpt:" + FILE("dbf/sandbox/LMFOX.fpt")
+? "LM_M03_vfp_no_dtx:" + NOT FILE("dbf/sandbox/LMVFP.dtx")
+? "LM_M04_fox_no_dtx:" + NOT FILE("dbf/sandbox/LMFOX.dtx")
+? "LM_M05_x64_has_dtx:" + FILE("dbf/sandbox/LMX64.dtx")
+USE LMX64
+? "LM_M06_x64_memo_reads:" + (NOTE = "kept in the dtx")
+
+CLOSE ALL
+ERASE LMVFP CONFIRM
+ERASE LMFOX CONFIRM
+ERASE LMX64 CONFIRM
+FORMULA "LM-END"

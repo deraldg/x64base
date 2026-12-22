@@ -14,6 +14,7 @@
 #include <unordered_map>
 
 #include "memo/memostore.hpp"
+#include "xbase_64.hpp"
 
 namespace fs = std::filesystem;
 
@@ -97,7 +98,16 @@ bool memo_auto_on_use(xbase::DbArea& area,
             return true;
         }
 
-        // Missing sidecar
+        // Missing sidecar. THE .dtx STORE BELONGS TO x64 TABLES ONLY (DQ-0239,
+        // 2026-12-21 PT). A FoxPro, VFP or dBASE table keeps its memos in its own
+        // .fpt or .dbt, which this store never reads or writes, so creating a
+        // .dtx here only left a 4,096-byte file beside someone else's table
+        // because it was opened to be read. No backend is bound for it: every
+        // user of the backend asks for an x64 memo or BLOB field first.
+        if (area.versionByte() != xbase::DBF_VERSION_64) {
+            return true;
+        }
+
         if (g_cfg.autocreate) {
             r = store->open(dtxPath, dottalk::memo::OpenMode::CreateIfMissing);
             if (!r.ok) {
