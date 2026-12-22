@@ -151,6 +151,22 @@ inline bool go_absolute(xbase::DbArea& A, int n, const char* who)
     return go_absolute(A, static_cast<std::uint64_t>(n), who);
 }
 
+// A TABLE WITH NO RECORDS HAS NO FIRST OR LAST ONE, AND THAT IS NOT A FAILURE
+// (DQ-0240, 2026-12-21 PT). GO TOP / GO BOTTOM and their relatives printed
+// "failed." there. FoxPro moves to end of file (EOF() .T., RECNO() 1) and says
+// nothing; so does this, except that under SET TALK ON it prints "(empty)",
+// the word LIST uses, where a record number would otherwise be shown.
+// False when the table has records: the caller goes on as before.
+inline bool settle_on_empty_table(xbase::DbArea& A)
+{
+    if (!A.isOpen() || A.recCount64() != 0) return false;
+    (void)A.gotoEof();
+    if (cli::Settings::instance().talk_on.load()) {
+        cli::cmdout::print_message(dottalk::helpdata::MessageId::SeekEmptyText);
+    }
+    return true;
+}
+
 inline bool go_endpoint(xbase::DbArea& A, Endpoint ep, const char* who)
 {
     if (!A.isOpen()) {
@@ -159,6 +175,8 @@ inline bool go_endpoint(xbase::DbArea& A, Endpoint ep, const char* who)
             dottalk::helpdata::MessageId::NavNoFileOpenText);
         return false;
     }
+
+    if (settle_on_empty_table(A)) return true;
 
     std::uint64_t rn = 0;
 

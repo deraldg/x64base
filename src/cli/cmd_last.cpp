@@ -55,6 +55,7 @@
 #include <cstdint>
 
 #include "cli/command_output.hpp"
+#include "cli/nav_move.hpp"
 #include "xbase.hpp"
 #include "cli/logical_nav.hpp"
 #include "cli/settings.hpp"
@@ -106,6 +107,8 @@ void cmd_LAST(xbase::DbArea& A, std::istringstream& in)
         cli::cmdout::print_prefixed_message("LAST", dottalk::helpdata::MessageId::NavNoFileOpenText);
         return;
     }
+
+    if (cli::nav::settle_on_empty_table(A)) return;   // DQ-0240
 
     const std::uint64_t rn = cli::logical_nav::last_recno(A);
     if (rn == 0) {
