@@ -66,6 +66,21 @@ hard refusal. Two things did **not** change, and both matter:
   the workspace posture (`index=` / `indextype=`), which is what lets one
   workspace mix CNX, CDX and INX.
 
+## Which index to use
+
+Use CDX for a table on disk and CNX for a table you edit in RAM or carry in a
+MiniDB. A CNX order follows every edit in either place. A CDX order in RAM does
+not: `LIST` leaves out new rows until you run `REINDEX CDX`.
+
+CNX also lets you choose how the order is kept in memory while you work.
+`SET INDEXENGINE TO SORTED`, the default, keeps a sorted list, which is copied on
+every edit. `SET INDEXENGINE TO BPTREE` keeps a B+tree, which takes longer to
+build on a large table but stays quick as edits add up. The file on disk is the
+same either way, and a saved MiniDB remembers which engine each CNX table used.
+`INDEXBENCH` times both on your own machine.
+
+## Container and backend
+
 CDX is the container, creator, and manager surface for indexes in the xBase
 lineage. LMDB is the embedded database technology used underneath the modern
 x64base implementation **on disk**.
