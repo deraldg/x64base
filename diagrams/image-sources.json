@@ -34,7 +34,7 @@
       "path": "public/images/engine/index_order_cdx_lmdb_v1.svg",
       "class": "ccode-copy",
       "upstream": "ccode:docs/manuals/assets/diagrams/index_order_cdx_lmdb_v1.svg",
-      "sha256": "85ed7b15b4dfad3f453e41a171b5b8efcd6d5cc18eed935bbf0695bdf0d38c23"
+      "sha256": "c161ec506511d7f58ba5ed2f806657683b5e7880d2b5b44563a33fa66db1ed1e"
     },
     {
       "path": "public/images/engine/locking_lifecycle_v1.svg",
