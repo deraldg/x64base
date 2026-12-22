@@ -26,6 +26,7 @@ export const metadata: Metadata = {
 // rather than the engine. Anything not named in ORDER is appended alphabetically
 // instead of dropped -- the omission that started this could not happen again.
 const ORDER = [
+  "suite",
   "x64base-engine",
   "dottalk",
   "dotscript",
