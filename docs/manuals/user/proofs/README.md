@@ -52,6 +52,7 @@ foreach ($n in 'user_quickstart_v1','user_first_table_v1','user_change_delete_v1
 | `user_first_table_v1.dts` | getting-started, core-commands | SET PATH, ERASE TABLE, CREATE X64, STRUCT, APPEND, REPLACE, LIST ALL, COUNT, GO, SKIP, DISPLAY, LIST NEXT, LOCATE / CONTINUE, LIST FOR, SEEK field, CLOSE, USE |
 | `user_change_delete_v1.dts` | core-commands | REPLACE, DELETE, LIST DELETED, COUNT DELETED, RECALL ALL, DELETE FOR, SET DELETED, PACK |
 | `user_index_order_v1.dts` | indexes-and-orders | INDEX ON ... TAG, INDEX STATUS, CDX TAGS, SET ORDER TO TAG, SEEK, SET ORDER TO 0, reattach on reopen |
+| `user_index_engine_v1.dts` | indexes-and-orders | CNX CREATE, ADDTAG, REBUILD, SET INDEXENGINE, SET CNX, edits under a CNX order, a MiniDB that carries its order and engine, a stale CDX order in RAM and REINDEX CDX, INDEXBENCH and IDXBENCH. Linux cloud run 2026-12-22, development cc28bb81. Create `data/tmp/userproof/workspaces` first: the MiniDB is saved to a scratch catalog there. Run with `DOTTALK_INDEX_TRACE=0` and `DOTTALK_APPEND_TRACE=0` for a readable capture |
 | `user_known_issues_v1.dts` | troubleshooting | green check for KI-1..KI-7 after c53e59e04 |
 | `user_install_release_v1.dts` | install | release zip: hash check, unzip, start.ps1 -FirstRun, Anderson check |
 | (no .dts; console only) `user_install_source_v1.console.txt` | install | clean clone of main, pro-md configure and build, databuild -Yes, datarun quickstart |

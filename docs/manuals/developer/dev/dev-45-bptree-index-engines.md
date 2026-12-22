@@ -6,10 +6,10 @@ title: "Index Engines: SORTED, the B+tree, and the Index Object"
 status: DRAFT
 review: PENDING
 anchor: ANCHOR-X64-INDEX-ENGINES
-last_verified: 2026-12-13
+last_verified: 2026-12-22
 evidence_classes: [SOURCE, MEASURED]
 lane: bptree_reuse
-related_lanes: [XIDX-TXN-02, AIF-070, AIF-168, AIF-186]
+related_lanes: [AIF-202, XIDX-TXN-02, AIF-070, AIF-168, AIF-186]
 parent_chapter: DEV-09
 sibling_chapter: DEV-43
 ```
@@ -22,8 +22,10 @@ became the second engine, the benchmark that compares them, and the index
 object that both live behind.
 
 **Written from the tree.** The lane record is
-`docs/maintenance/BPTREE_REUSE_IDX_MINIDB_SCOPING_V1.md` (sections 7 to 17;
-section 17 is the hand-over listing what landed and what is parked). The
+`docs/maintenance/BPTREE_REUSE_IDX_MINIDB_SCOPING_V1.md` (sections 7 to 18;
+section 17 is the 2026-12-14 hand-over and section 18 is what changed after
+it). The user's view, which index to use and when, is
+`docs/manuals/user/indexes-and-orders.md`. The
 object's contract is `docs/maintenance/INDEX_OBJECT_DESIGN_NOTE_V1.md`. Every
 section below cites the PR and commit that landed it, and the spec that proves
 it. This chapter teaches only forms a spec grades. Anything else is marked
@@ -180,6 +182,25 @@ order and no message. `index_file_exists` now asks ramfs for RAM paths and the
 OS otherwise. An index that still does not attach prints
 `! AREA n (slot s): index not attached (...)` instead of passing silently.
 
+### 5.3 A MiniDB and a writeback carry the edits still in memory
+
+PR 679, `46c792665`, DQ-0251 [R, Linux cloud; spec WORKSPACE_MINIDB, DB_T8
+SORTED, DB_T9 BPTREE, DB_T10 writeback]. Found while testing the user manual's
+MiniDB example. A CNX order keeps its edits in the session until the index is
+saved, under either engine. `WORKSPACE SAVE ... MEMO MINIDB` and
+`WORKSPACE WRITEBACK ... WITH INDEXES` read the container's bytes without that
+save, so after a load the newest rows were in the table but not in the order:
+LIST skipped them and SEEK said "Not found". Both now call
+`IndexManager::saveIndex` first and stop if it fails. The three markers are
+false without the fix.
+
+PR 681, `d3c78fc20`, put the two calls behind the `DOTTALK_HAS_XINDEX` guard. PR
+679 had left them outside it, and the `core` preset (`DOTTALK_INDEX_MODE=NONE`)
+stopped compiling.
+
+A CDX in a MiniDB takes another route: the save builds the in-RAM keys for the
+carried copy (DQ-0155), and a carried tag with no keys opens stale (DQ-0154).
+
 ## 6. INDEXBENCH and the IDXBENCH log
 
 PR 169, `66a460fea` [R, Grimwood, MSVC Release, after PR 170, run by the owner;
@@ -321,22 +342,57 @@ DESCENDING` lands on record 4 (it was 6, ascending).
 PR 182, `013723f37` (plan: `docs/maintenance/INDEX_CONTRACT_SUITE_PLAN_V1.md`;
 owner card "Suite first, own PR"). Each change in sections 7 and 8 had added its
 own spec. INDEX_CONTRACT replaces that habit: one fixture, one command block,
-four pairs (CNX SORTED, CNX BPTREE, CDX disk, CDX RAM), 22 graded rows each:
-walks, DESC, SEEK and NEAR, a date tag, edits with no rebuild, SET DELETED OFF,
-reopen, each pair's own builder, and ADDTAG on a built index. A new backend or
-engine is one setup block and one column, not a new spec.
+four pairs (CNX SORTED, CNX BPTREE, CDX disk, CDX RAM), 22 graded rows each when
+it landed and 37 since PR 409: walks, DESC and the words ASCENDING and
+DESCENDING, SEEK, NEAR and INDEXSEEK, ERSATZ, a date tag, NULL keys, edits with no
+rebuild, SET DELETED OFF, reopen, each pair's own builder, ADDTAG on a built
+index, and which engine is reported. A new backend or engine is one setup block
+and one column, not a new spec.
 
-Marked cells record today's behaviour on purpose: RAM CDX ignores SET NEAR ON,
-and RAM CDX does not maintain its order on edits until REINDEX CDX.
+Nine marked cells record a difference between pairs on purpose. Two are by
+design: only CNX has an engine to report. The other seven are one fact, that RAM
+CDX does not maintain its order on edits until REINDEX CDX.
+
+### 9.1 What changed after the suite landed
+
+| PR | Commit | Change |
+|---|---|---|
+| 400 | `4ad7e1909` | the suite grew from 22 to 32 rows, tests only |
+| 403 | `344ddd46e` | deleted rows stay in the order (9.2) |
+| 408 | `c9ac3b548` | a RAM CDX remembers that it is stale (9.3) |
+| 409 | `39217dbad` | ERSATZ reads a CDX order through the index object, and its moves obey SET DELETED and SET FILTER |
+| 562 | `e5693d37b` | CNX CREATE makes a missing index folder, as CDX CREATE does (DQ-0156) |
+
+### 9.2 Deleted rows stay in the order
+
+PR 403 [R, Linux cloud and Grimwood; INDEX_CONTRACT R5, CNX_TREEWALK]. Until
+2026-12-17 DELETE removed a row's keys, so SET DELETED OFF could not show the row
+under an index, while a CNX REBUILD put it back. Owner ruling D1: the order keeps
+deleted rows and SET DELETED filters them.
+
+- DELETE and a buffered COMMIT leave the keys in place. The CDX builders key
+  deleted rows too.
+- SEEK and INDEXSEEK pass over a deleted row only under SET DELETED ON.
+
+### 9.3 A RAM CDX knows when it is stale
+
+PR 408 [R, Linux cloud and Grimwood; INDEX_CONTRACT R3.4, R3.7, R6.2]. Owner ruling
+D2, option A. The first edit writes a `<cdx>.stale` mark beside the container on
+the RAM disk, opening the container reads it, and a rebuild erases it. SEEK, with
+or without SET NEAR, and INDEXSEEK now use a fresh RAM CDX through the same keyed
+walk as the other pairs. On a stale one they scan the table, so the answer is
+still right. LIST and SKIP follow the stale order, which leaves out new rows
+until REINDEX CDX.
 
 ## 10. Parked and planned
 
-Nothing here is built. Each waits for the owner to restart it (scoping doc
-section 17, "Landed, in review, parked").
+Nothing here is built. The scoping doc's sections 17 and 18 hold the state.
 
 - **AUTO v1** [P] and its lesson. A third engine value that chooses SORTED or
   BPTREE per area. Design: INDEXENGINE_AUTO_DESIGN_V1 (rulings A-a to A-k,
-  approved 2026-12-13), kept in the project files until AUTO is built.
+  approved 2026-12-13), kept in the project files until AUTO is built. Owner
+  ruling D3 (2026-12-17) has it wait for the changes in 9.2 and 9.3, which have
+  landed, and a fresh Grimwood benchmark run, which is owed.
 - **Derald's AUTO theory** (credit: Derald, member.derald, 2026-12-13):
 
   > scope vs session time vs worktype = index type selection
@@ -347,13 +403,14 @@ section 17, "Landed, in review, parked").
   everywhere, and section 6.2 shows why: the sorted index pays O(n) per edit,
   the tree O(log n) per edit but more to build. BPTBULK and the tree-direct
   SEEK were built first because the AUTO design (ruling A-j) needed them.
-- **Deleted rows under an index** [P, open owner question]. Measured on every
-  pair, CDX included: a deleted record leaves the order, so SET DELETED OFF
-  cannot show it under an index.
-- **I-d**: RAM CDX SEEK with SET NEAR. It needs RAM CDX staleness to survive a
-  reopen, which is a builder and maintainer question.
-- **A keyed SEEK for RAM CDX.**
-- **Retiring the specs INDEX_CONTRACT folds in**, after two greens.
+- **Maintaining a RAM CDX on edits** [P] (D2, option B). It would clear the
+  seven marked cells in section 9.
+- **INDEX ON for an x64 table in RAM** [R, Linux cloud, 2026-12-22]. It calls the
+  LMDB builder, which fails there. `REINDEX CDX` builds the RAM container, so the
+  working route is INDEX ON (or CDX CREATE and CDX ADDTAG), REINDEX CDX, then SET
+  ORDER.
+- **Retiring the specs INDEX_CONTRACT folds in**, after two Grimwood greens (D4).
+  The first was 2026-12-17.
 - **A position map for SORTED**, so SKIP is not O(position) there [P].
 
 ## 11. Evidence index
@@ -374,6 +431,10 @@ section 17, "Landed, in review, parked").
 | 8.3 | 180 | `1d3f518ec` | CNX_SKIPORDER K8, K9 |
 | 9 | 182 | `013723f37` | INDEX_CONTRACT |
 | 2 (I-c) | 183 | `bc1084a57` | INDEX_CONTRACT |
+| 5.3 | 679, 681 | `46c792665`, `d3c78fc20` | WORKSPACE_MINIDB DB_T8 to DB_T10; `core` preset build |
+| 9.1 | 400, 409 | `4ad7e1909`, `39217dbad` | INDEX_CONTRACT |
+| 9.2 | 403 | `344ddd46e` | INDEX_CONTRACT R5, CNX_TREEWALK |
+| 9.3 | 408 | `c9ac3b548` | INDEX_CONTRACT R3.4, R3.7, R6.2 |
 
 ### 11.1 Re-run on Grimwood for this chapter
 
@@ -390,7 +451,20 @@ CNX_TREEWALK failed with `CNX CREATE: open/create failed`. Their scripts
 (it is gitignored), and the engine only warns `path does not exist`. With no
 index the walks came back in natural order. Once a later spec had created the
 folder, both passed unchanged. A spec that uses `indexes/sandbox` should
-create it first, or run after one that does.
+create it first, or run after one that does. Fixed since: CNX CREATE now makes
+the missing folder (DQ-0156).
+
+### 11.2 Later runs
+
+- [R, Grimwood, MSVC Release, development `69edf54bd`, 2026-12-17 PT]: 34 of 38
+  index-related specs PASS under both engines, INDEX_CONTRACT 37 of 37 on all
+  four pairs, curated suite 39 of 39. TUPTALK failed, as it also did on Linux
+  before these changes, and three specs are not graded.
+- [R, Linux cloud, g++ 13, development `cc28bb815`, 2026-12-22 PT]: the specs in
+  11.1 plus IDXALGO_STABLE, CNX_VDISK, CNX_ADDTAG and WORKSPACE_MINIDB, 18 in
+  all, PASS with `DOTTALK_INDEX_ENGINE` set to SORTED and to BPTREE.
+
+The changes in 5.3 have no Windows result recorded here yet.
 
 Lane record: `docs/maintenance/BPTREE_REUSE_IDX_MINIDB_SCOPING_V1.md`. Object
 contract: `docs/maintenance/INDEX_OBJECT_DESIGN_NOTE_V1.md`.

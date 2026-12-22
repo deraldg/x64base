@@ -689,3 +689,22 @@ section D3, and its sweep `tools/bench/bulk_crossover.py`.
   question; I-d (RAM CDX SEEK with SET NEAR, which needs RAM CDX staleness to
   survive a reopen, a builder/maintainer question); retiring the specs that
   INDEX_CONTRACT folds in (after two greens); a keyed SEEK for RAM CDX.
+
+## 18. After the wrap-up (2026-12-17 to 2026-12-22 PT)
+
+Sections 16 and 17 call deleted rows an open question and park I-d and a keyed
+SEEK for RAM CDX. Those are settled. DEV-45 sections 5.3 and 9 describe the
+result.
+
+- D1 (owner card, 2026-12-17): deleted rows stay in the order and SET DELETED
+  filters them. PR 403.
+- D2 option A (same card): a RAM CDX records that it is stale, and SEEK, SET NEAR
+  and INDEXSEEK use it while it is fresh. PR 408. Option B, maintaining a RAM CDX
+  on edits, is later work.
+- D3: AUTO v1 waits for D1, D2 and a fresh Grimwood benchmark run. The run is
+  owed.
+- D4: INDEX_CONTRACT grew first (PR 400, now 37 rows with 9 marked cells). The
+  folded specs retire after two Grimwood greens; the first was 2026-12-17.
+- ERSATZ follows a CDX order through the index object. PR 409.
+- DQ-0251: MINIDB save and WRITEBACK WITH INDEXES save a CNX index before copying
+  it. PRs 679 and 681.

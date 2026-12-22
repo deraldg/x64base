@@ -1,0 +1,263 @@
+[32mINIT: Paths
+  BIN        : /tmp/b2/src
+  DATA       : /tmp/rD/dottalkpp/data
+  DBF        : /tmp/rD/dottalkpp/data/dbf
+  INDEXES    : /tmp/rD/dottalkpp/data/indexes
+  LMDB       : /tmp/rD/dottalkpp/data/lmdb
+  WORKSPACES : /tmp/rD/dottalkpp/data/workspaces
+  SCHEMAS    : /tmp/rD/dottalkpp/data/schemas
+  PROJECTS   : /tmp/rD/dottalkpp/data/projects
+  SCRIPTS    : /tmp/rD/dottalkpp/data/scripts
+  TESTS      : /tmp/rD/dottalkpp/data/tests
+  HELP       : /tmp/rD/dottalkpp/data/help
+  LOGS       : /tmp/rD/dottalkpp/data/logs
+  SYS        : /tmp/rD/dottalkpp/data/sys
+  TMP        : /tmp/rD/dottalkpp/data/tmp
+INIT: no .ini file found in /tmp/b2/src
+DotTalk++ type HELP. USE, SELECT <n>, AREA, COLOR <GREEN|AMBER|DEFAULT>, ABOUT, QUIT.
+
+Dev: CMDHELPCHK, GPS, WORKSPACE, ERSATZ.
+
+Hello World!
+. . . . . . . . REL: cleared all
+Closed.
+. Echo is ON
+. Talk is ON
+. ===== USER INDEX ENGINE V1 START =====
+. SETPATH: WORKSPACES = /tmp/rD/dottalkpp/data/tmp/userproof/workspaces
+. VDISK: note: RAM disk mounted (in-process VFS): /tmp/rD/dottalkpp/data/ram
+VDISK: note:   DBF     -> /tmp/rD/dottalkpp/data/ram
+VDISK: note:   INDEXES -> /tmp/rD/dottalkpp/data/ram/indexes
+VDISK: note:   LMDB    -> /tmp/rD/dottalkpp/data/ram/lmdb
+. Created /tmp/rD/dottalkpp/data/ram/IXDEMO.dbf [X64]
+Opened /tmp/rD/dottalkpp/data/ram/IXDEMO.dbf with 0 records.
+. Appended blank record 1
+. REPLACE: Replaced field #1 at rec 1.
+. REPLACE: Replaced field #2 at rec 1.
+. Appended blank record 2
+. REPLACE: Replaced field #1 at rec 2.
+. REPLACE: Replaced field #2 at rec 2.
+. Appended blank record 3
+. REPLACE: Replaced field #1 at rec 3.
+. REPLACE: Replaced field #2 at rec 3.
+. CNX: created: "/tmp/rD/dottalkpp/data/ram/indexes/IXDEMO.cnx"
+. CNX ADDTAG: added 'LNAME'.
+. REINDEX CNX -> REBUILD
+CNX container: /tmp/rD/dottalkpp/data/ram/indexes/IXDEMO.cnx
+[CNX NO ROOT] tag=LNAME
+[VERIFY WRITE] tag=LNAME root=4192 read_ok=yes hdr=RUN1
+[CNX REBUILD] tag=LNAME recs=3 root=4192
+[CNX READ RUN1] tag=LNAME entries=3
+[CNX REBUILD COMPLETE]
+  [1] LNAME : OK
+REBUILD: done  OK=1  SKIP=0  FAIL=0
+. INDEXENGINE: SORTED
+. INDEXENGINE: BPTREE
+. SET CNX: attached "/tmp/rD/dottalkpp/data/ram/indexes/IXDEMO.cnx"
+. [CNX READ RUN1] tag=LNAME entries=3
+SET ORDER: CNX TAG 'LNAME' (ASC)
+. INDEXENGINE: BPTREE
+INDEXENGINE AREA: BPTREE
+. Appended blank record 4
+. REPLACE: Replaced field #1 at rec 4.
+. REPLACE: Replaced field #2 at rec 4.
+. Recno: 2
+.       RID    LNAME        
+; ORDER: file '/tmp/rD/dottalkpp/data/ram/indexes/IXDEMO.cnx'  TAG 'LNAME'  ASC
+     2 2      ADAMS        
+     4 4      BROWN        
+     3 3      CLARK        
+     1 1      MARTIN       
+4 cnx indexed record(s) (tag=LNAME) listed.
+Cursor: Area 0 of 0 ... 511  Physical Recno 1, Logical Row 1
+. Found at 4.
+. ----- SAVE AND LOAD THE MINIDB -----
+. WORKSPACE SAVE: workspace 1 (DEFAULT) and any nested workspaces -- 1 area(s).
+[CNX SAVE] tag=LNAME recs=4 root=4236
+WORKSPACE SAVE: wrote memo 'ixdemo_db' (4971 B, oracle byte-compare OK) to /tmp/rD/dottalkpp/data/tmp/userproof/workspaces/WORKSPACES.dbf
+  PAYLOAD_SHA: 1b5a37890ab9d2d3ab9b7d1b62d41ad32987f8b8ad36428a95653f3a1e0e5f4e
+  MINIDB 1: 2 file(s), 4612 B of table+index bytes carried IN the memo (posture 285 B)
+. WORKSPACE CLOSE: closing workspace 1 (DEFAULT) and any nested workspaces...
+WORKSPACE: 1 area(s) closed.
+. VDISK: note: RAM disk unmounted; all RAM files dropped
+. INDEXENGINE: SORTED
+. VDISK: note: RAM disk mounted (in-process VFS): /tmp/rD/dottalkpp/data/ram
+VDISK: note:   DBF     -> /tmp/rD/dottalkpp/data/ram
+VDISK: note:   INDEXES -> /tmp/rD/dottalkpp/data/ram/indexes
+VDISK: note:   LMDB    -> /tmp/rD/dottalkpp/data/ram/lmdb
+.   DBFROOT: /tmp/rD/dottalkpp/data/ram
+  IDXROOT: /tmp/rD/dottalkpp/data/ram/indexes
+  WSID: M1
+  FLAVOR: X64
+[CNX READ RUN1] tag=LNAME entries=4
+  ENGINE: AREA 0 (slot 0) pinned BPTREE
+WORKSPACE LOAD: restored 1 area(s) and 0 relation(s) (+ 1 cursor(s)).
+WORKSPACE MINIDB: hydrated 'ixdemo_db' FROM THE MEMO: 2 file(s), 4612 B in 0.193398 ms (read from the memo, nothing touched a disk)
+. Selected area 0.
+Current area: 0
+  File: /tmp/rD/dottalkpp/data/ram/IXDEMO.dbf  Recs: 4  Recno: 4
+. INDEXENGINE: SORTED
+INDEXENGINE AREA: BPTREE (pinned by WORKSPACE LOAD)
+. Recno: 2
+.       RID    LNAME        
+; ORDER: file '/tmp/rD/dottalkpp/data/ram/indexes/IXDEMO.cnx'  TAG 'LNAME'  ASC
+     2 2      ADAMS        
+     4 4      BROWN        
+     3 3      CLARK        
+     1 1      MARTIN       
+4 cnx indexed record(s) (tag=LNAME) listed.
+Cursor: Area 0 of 0 ... 511  Physical Recno 1, Logical Row 1
+. Found at 4.
+. REPLACE: Replaced field #2 at rec 4.
+. Recno: 2
+.       RID    LNAME        
+; ORDER: file '/tmp/rD/dottalkpp/data/ram/indexes/IXDEMO.cnx'  TAG 'LNAME'  ASC
+     2 2      ADAMS        
+     3 3      CLARK        
+     1 1      MARTIN       
+     4 4      ZED          
+4 cnx indexed record(s) (tag=LNAME) listed.
+Cursor: Area 0 of 0 ... 511  Physical Recno 4, Logical Row 4
+. WORKSPACE CLOSE: closing workspace 1 (DEFAULT) and any nested workspaces...
+[CNX SAVE] tag=LNAME recs=4 root=4284
+WORKSPACE: 1 area(s) closed.
+. VDISK: note: RAM disk unmounted; all RAM files dropped
+. ----- A CDX ORDER IN RAM GOES STALE ON AN EDIT -----
+. VDISK: note: RAM disk mounted (in-process VFS): /tmp/rD/dottalkpp/data/ram
+VDISK: note:   DBF     -> /tmp/rD/dottalkpp/data/ram
+VDISK: note:   INDEXES -> /tmp/rD/dottalkpp/data/ram/indexes
+VDISK: note:   LMDB    -> /tmp/rD/dottalkpp/data/ram/lmdb
+. Created /tmp/rD/dottalkpp/data/ram/RAMCDX.dbf [X64]
+Opened /tmp/rD/dottalkpp/data/ram/RAMCDX.dbf with 0 records.
+. Appended blank record 1
+. REPLACE: Replaced field #2 at rec 1.
+. Appended blank record 2
+. REPLACE: Replaced field #2 at rec 2.
+. CDX: created: "/tmp/rD/dottalkpp/data/ram/indexes/RAMCDX.cdx"
+. CDX ADDTAG: added 'LNAME'.
+. REINDEX CDX -> BUILDLMDB
+REINDEX: note: native CDX-V64 rebuilt in RAM: /tmp/rD/dottalkpp/data/ram/indexes/RAMCDX.cdx
+. SET ORDER: CDX TAG 'LNAME' (ASC)
+. Recno: 2
+.       RID    LNAME        
+; ORDER: file '/tmp/rD/dottalkpp/data/ram/indexes/RAMCDX.cdx'  TAG 'LNAME'  MODE LMDB  ASC
+     2        CLARK        
+     1        MARTIN       
+2 cdx(lmdb) indexed record(s) (tag=LNAME) listed.
+Cursor: Area 0 of 0 ... 511  Physical Recno 1, Logical Row 1
+. Appended blank record 3
+. REPLACE: Replaced field #2 at rec 3.
+. Recno: 2
+.       RID    LNAME        
+; ORDER: file '/tmp/rD/dottalkpp/data/ram/indexes/RAMCDX.cdx'  TAG 'LNAME'  MODE LMDB  ASC
+     2        CLARK        
+     1        MARTIN       
+2 cdx(lmdb) indexed record(s) (tag=LNAME) listed.
+Cursor: Area 0 of 0 ... 511  Physical Recno 1, Logical Row 1
+. Found at 3.
+. REINDEX CDX -> BUILDLMDB
+REINDEX: note: native CDX-V64 rebuilt in RAM: /tmp/rD/dottalkpp/data/ram/indexes/RAMCDX.cdx
+. SET ORDER: CDX TAG 'LNAME' (ASC)
+. Recno: 3
+.       RID    LNAME        
+; ORDER: file '/tmp/rD/dottalkpp/data/ram/indexes/RAMCDX.cdx'  TAG 'LNAME'  MODE LMDB  ASC
+     3        BROWN        
+     2        CLARK        
+     1        MARTIN       
+3 cdx(lmdb) indexed record(s) (tag=LNAME) listed.
+Cursor: Area 0 of 0 ... 511  Physical Recno 1, Logical Row 1
+. Closed.
+. VDISK: note: RAM disk unmounted; all RAM files dropped
+. ----- INDEXBENCH -----
+. VDISK: note: RAM disk mounted (in-process VFS): /tmp/rD/dottalkpp/data/ram
+VDISK: note:   DBF     -> /tmp/rD/dottalkpp/data/ram
+VDISK: note:   INDEXES -> /tmp/rD/dottalkpp/data/ram/indexes
+VDISK: note:   LMDB    -> /tmp/rD/dottalkpp/data/ram/lmdb
+. INDEXBENCH: storage RAM, 200 ops per measurement, seed 20261213
+INDEXBENCH: 1000 rows, SORTED
+INDEXBENCH: 1000 rows, BPTREE
+INDEXBENCH: 1000 rows, SQLSEL scan
+INDEXBENCH: 10000 rows, SORTED
+INDEXBENCH: 10000 rows, BPTREE
+INDEXBENCH: 10000 rows, SQLSEL scan
+ENGINE        ROWS  OP        N_OPS         US/OP HEIGHT WORKERS  NOTE
+SORTED        1000  BUILD         1       974.875      0       1  
+SORTED        1000  SEEK        200         3.159      0       1  *
+SORTED        1000  RANGE       200         3.035      0       1  *
+SORTED        1000  INSERT      200        11.672      0       1  *
+SORTED        1000  UPDATE      200        23.265      0       1  *
+SORTED        1000  MIXED       200         5.273      0       1  *
+SORTED        1000  SKIP        200         1.075      0       1  *
+SORTED        1000  DELETE      200        10.417      0       1  *
+BPTREE        1000  BUILD         1      1182.676      2       1  *
+BPTREE        1000  SEEK        200         0.519      2       1  
+BPTREE        1000  RANGE       200         0.863      2       1  
+BPTREE        1000  INSERT      200         1.539      2       1  
+BPTREE        1000  UPDATE      200         1.823      2       1  
+BPTREE        1000  MIXED       200         0.653      2       1  
+BPTREE        1000  SKIP        200         0.290      2       1  
+BPTREE        1000  DELETE      200         0.551      2       1  
+SQLSEL        1000  SCAN          5      1637.660      0       1  
+SORTED       10000  BUILD         1     10102.599      0       1  
+SORTED       10000  SEEK        200         4.620      0       1  *
+SORTED       10000  RANGE       200         4.712      0       1  *
+SORTED       10000  INSERT      200        85.556      0       1  *
+SORTED       10000  UPDATE      200       171.960      0       1  *
+SORTED       10000  MIXED       200        22.028      0       1  *
+SORTED       10000  SKIP        200         8.834      0       1  *
+SORTED       10000  DELETE      200        90.594      0       1  *
+BPTREE       10000  BUILD         1     13967.787      3       1  *
+BPTREE       10000  SEEK        200         0.697      3       1  
+BPTREE       10000  RANGE       200         1.195      3       1  
+BPTREE       10000  INSERT      200         2.389      3       1  
+BPTREE       10000  UPDATE      200         2.792      3       1  
+BPTREE       10000  MIXED       200         0.861      3       1  
+BPTREE       10000  SKIP        200         0.583      3       1  
+BPTREE       10000  DELETE      200         1.070      3       1  
+SQLSEL       10000  SCAN          5     14713.136      0       1  
+  * = this engine lost here; the NOTE column in IDXBENCH says why.
+INDEXBENCH: 34 row(s) written to /tmp/rD/dottalkpp/data/ram/edu/IDXBENCH.dbf
+. Opened IDXBENCH (v64) : Record count 34
+Valid Index/Indices   : CDX, CNX
+. SQLSEL: ORDER BY 2 result column(s) -- materialized sort over 17 row(s).
+SQLSEL: expression projection evaluated 17 typed TupleRow source row(s).
+OP | ENGINE | US_PER_OP
+BUILD | BPTREE | 13967.787
+BUILD | SORTED | 10102.599
+DELETE | BPTREE | 1.070
+DELETE | SORTED | 90.594
+INSERT | BPTREE | 2.389
+INSERT | SORTED | 85.556
+MIXED | BPTREE | 0.861
+MIXED | SORTED | 22.028
+RANGE | BPTREE | 1.195
+RANGE | SORTED | 4.712
+SCAN | SQLSEL | 14713.136
+SEEK | BPTREE | 0.697
+SEEK | SORTED | 4.620
+SKIP | BPTREE | 0.583
+SKIP | SORTED | 8.834
+UPDATE | BPTREE | 2.792
+UPDATE | SORTED | 171.960
+17 row(s) selected.
+. OP | ENGINE | NOTE
+INSERT | SORTED | the sorted permutation copies the whole array on every edit, O(n); this is the cost the B+tree exists to remove
+INSERT | BPTREE | 
+2 row(s) selected.
+. Closed.
+. INDEXENGINE: SORTED
+. VDISK: note: RAM disk unmounted; all RAM files dropped
+. Usage:
+  SET INDEXENGINE
+  SET INDEXENGINE USAGE
+  SET INDEXENGINE TO SORTED
+  SET INDEXENGINE TO BPTREE
+. Usage:
+  SET INDEXENGINE
+  SET INDEXENGINE USAGE
+  SET INDEXENGINE TO SORTED
+  SET INDEXENGINE TO BPTREE
+. REL: cleared all
+Closed.
+. ===== USER INDEX ENGINE V1 END =====
+. SHUTDOWN: no shutdown.ini found in /tmp/b2/src

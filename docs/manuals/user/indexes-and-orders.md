@@ -4,10 +4,11 @@ title: Indexes and orders on x64 tables
 audience: users who have done Getting started
 status: DEVELOPMENT-RUNTIME-VERIFIED
 maturity: M4
-last_verified: 2026-12-06
-runtime_scope: "Windows x64; release v1.3.0-beta (beta 1.d, 33674082), also development 7b87b7fe3"
+last_verified: 2026-12-22
+runtime_scope: "CDX sections: Windows x64, release v1.3.0-beta, 2026-12-06. Index choice, CNX, MiniDB and engine sections: Linux x64 (cloud), development cc28bb81, 2026-12-22; Windows run owed"
 proofs:
   - proofs/user_index_order_v1.dts
+  - proofs/user_index_engine_v1.dts
 ---
 
 # Indexes and orders on x64 tables
@@ -16,6 +17,42 @@ An x64 table keeps its index tags in a **CDX** container. LMDB stores each
 tag's data. On disk, `indexes\<table>.cdx` holds the tag list and
 `lmdb\<table>.cdx.d\` holds the keys. A tag is named after the field it
 orders.
+
+## Which index to use
+
+Use **CDX** for a table on disk and **CNX** for a table you edit in RAM. Both
+hold several named tags in one file, and a tag is named after its field.
+
+| Your table | Use | Why |
+| --- | --- | --- |
+| x64, on disk | CDX: `INDEX ON <field> TAG <field>` | APPEND and REPLACE keep it current, and it comes back when you reopen the table |
+| In RAM or in a MiniDB, and you will edit it | CNX | its order follows every edit |
+| In RAM or in a MiniDB, read only | CDX or CNX | a MiniDB carries both, ready to use |
+
+**An edit does not update a CDX order in RAM.** `LIST` then leaves out the new
+rows and gives no warning. `SEEK` still finds them, because it reads the table
+instead. Run `REINDEX CDX` and set the order again to bring `LIST` up to date.
+In the proof run, a table with MARTIN and CLARK gained a BROWN row:
+
+```text
+. Recno: 2
+.       RID    LNAME        
+     2        CLARK        
+     1        MARTIN       
+2 cdx(lmdb) indexed record(s) (tag=LNAME) listed.
+. Found at 3.
+```
+
+CNX has one more choice, the **index engine**: how it keeps the order in memory
+while you work. The file is the same either way.
+
+- `SORTED` (the default) is a sorted list. Every edit copies the list, so edits
+  slow down as the table grows.
+- `BPTREE` is a B+tree. It takes longer to build on a large table, but edits stay
+  quick as the table grows. Choose it when you will make many edits to a large CNX table.
+
+You don't have to choose for a small table. To see the difference on your own
+machine, run [INDEXBENCH](#command-entry-indexbench).
 
 ## Build an order
 
@@ -105,6 +142,182 @@ LIST ALL
 
 The records come back in record-number order: MARTIN, ADAMS, CLARK, BROWN.
 
+## A CNX order in a MiniDB, step by step
+
+This example builds a small table in RAM, gives it a CNX order, saves it as a
+MiniDB and loads it back. [Workspaces and MiniDBs](workspaces-and-minidbs.md)
+explains the workspace commands.
+
+**1. Create the table and its CNX order.**
+
+```text
+VDISK MOUNT
+CREATE X64 IXDEMO (RID N(6), LNAME C(12))
+APPEND
+REPLACE RID WITH 1
+REPLACE LNAME WITH "MARTIN"
+APPEND
+REPLACE RID WITH 2
+REPLACE LNAME WITH "ADAMS"
+APPEND
+REPLACE RID WITH 3
+REPLACE LNAME WITH "CLARK"
+CNX CREATE
+CNX ADDTAG LNAME
+REBUILD
+```
+
+**2. Choose the engine, then attach the order.** The engine is read when an
+order is attached, so set it first.
+
+```text
+SET INDEXENGINE TO BPTREE
+SET CNX
+SET ORDER TAG LNAME
+SET INDEXENGINE
+```
+
+```text
+. INDEXENGINE: BPTREE
+INDEXENGINE AREA: BPTREE
+```
+
+**3. Add a row.** It takes its place in the order with no rebuild.
+
+```text
+APPEND
+REPLACE RID WITH 4
+REPLACE LNAME WITH "BROWN"
+GO TOP
+LIST ALL
+SEEK BROWN
+```
+
+```text
+     2 2      ADAMS        
+     4 4      BROWN        
+     3 3      CLARK        
+     1 1      MARTIN       
+4 cnx indexed record(s) (tag=LNAME) listed.
+. Found at 4.
+```
+
+**4. Save it as a MiniDB and drop the RAM disk.** The MiniDB is stored in your
+workspace catalog on disk.
+
+```text
+WORKSPACE SAVE ixdemo_db MEMO MINIDB
+WORKSPACE CLOSE
+VDISK UNMOUNT
+```
+
+**5. Load it back.** The order, the new row and the engine all return. Here the
+session was set to SORTED before the load, and the loaded table still runs
+BPTREE.
+
+```text
+SET INDEXENGINE TO SORTED
+VDISK MOUNT
+WORKSPACE LOAD ixdemo_db MEMO RAM
+SELECT IXDEMO
+SET INDEXENGINE
+GO TOP
+LIST ALL
+```
+
+```text
+  ENGINE: AREA 0 (slot 0) pinned BPTREE
+...
+. INDEXENGINE: SORTED
+INDEXENGINE AREA: BPTREE (pinned by WORKSPACE LOAD)
+...
+     2 2      ADAMS        
+     4 4      BROWN        
+     3 3      CLARK        
+     1 1      MARTIN       
+4 cnx indexed record(s) (tag=LNAME) listed.
+```
+
+**A MiniDB saved before December 22, 2026** may be missing the newest rows from
+its CNX order, because the save left out index edits still in memory (DQ-0251).
+The rows themselves are in the table. After loading it, run `REBUILD`,
+`SET CNX` and `SET ORDER TAG <name>`, then save it again.
+
+## Command entry: SET INDEXENGINE
+
+Chooses the engine that keeps a CNX order in memory.
+
+```text
+SET INDEXENGINE
+SET INDEXENGINE TO SORTED
+SET INDEXENGINE TO BPTREE
+SET INDEXENGINE USAGE
+```
+
+- With no argument it reports the session setting. If the current table has a CNX
+  order, a second line, `INDEXENGINE AREA`, reports that table's engine.
+- The default is `SORTED`. To start with the tree, set the environment variable
+  `DOTTALK_INDEX_ENGINE=BPTREE` before you start the program.
+- It applies to orders attached after the change. An order that is already
+  attached keeps its engine until you set it again.
+- It affects CNX only. CDX and INX have no engine to choose.
+- `WORKSPACE SAVE` records each CNX table's engine, and `WORKSPACE LOAD` pins the
+  table to it. A pinned table ignores the session setting. A workspace saved
+  with no engine recorded loads as `SORTED`.
+- Any other word prints the usage and changes nothing.
+
+Related: `CNX`, `REBUILD`, `SET ORDER`, `INDEXBENCH`.
+
+## Command entry: INDEXBENCH
+
+Times the two engines on this machine and logs the results to a table. Its status
+is experimental.
+
+```text
+INDEXBENCH
+INDEXBENCH [ROWS n[,n...]] [OPS n] [ENGINES SORTED,BPTREE] [WORKERS n[,n...]] [SEED n] [LOGDIR dir] [NOLOG]
+INDEXBENCH USAGE
+```
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `ROWS` | 1000,10000,100000,1000000 | table sizes to test |
+| `OPS` | 1000 | operations timed for each measurement |
+| `ENGINES` | SORTED,BPTREE | engines to test |
+| `WORKERS` | 1 | worker counts for the SQLSEL scan rows |
+| `SEED` | 20261213 | the same seed gives the same test data |
+| `LOGDIR` | `edu` under the DBF_X64 path | folder for the IDXBENCH table, relative to the DBF path |
+| `NOLOG` | off | print the results and write no table |
+
+- **Plain `INDEXBENCH` starts at once** and tests up to a million rows. Start
+  with a smaller `ROWS`, as below.
+- Mount the RAM disk first (`VDISK MOUNT`) to test in RAM. Otherwise the test
+  table goes to the DBF folder on disk and is erased at the end.
+- The times cover the index work only, not the record write or the command line.
+- It restores your `SET INDEXENGINE` and `SET PARALLEL` settings.
+
+```text
+VDISK MOUNT
+INDEXBENCH ROWS 1000,10000 OPS 200 LOGDIR edu
+USE ram/edu/IDXBENCH
+SQLSEL OP, ENGINE, US_PER_OP FROM IDXBENCH WHERE ROWS = 10000 ORDER BY OP, ENGINE
+```
+
+Some of the rows from the proof run, in microseconds per operation:
+
+| Operation, 10,000 rows | SORTED | BPTREE |
+| --- | --- | --- |
+| BUILD | 10102.599 | 13967.787 |
+| SEEK | 4.620 | 0.697 |
+| INSERT | 85.556 | 2.389 |
+| UPDATE | 171.960 | 2.792 |
+
+These numbers belong to one cloud machine and one short run, so expect your own to
+differ. Where an engine lost, the `NOTE` column in IDXBENCH says why.
+
+Related: `SET INDEXENGINE`, `SET PARALLEL`. The developer manual's DEV-45 covers
+how the engines work and has the million-row results.
+
 ## What reattaches on reopen
 
 ```text
@@ -131,9 +344,14 @@ order.
 - `SET ORDER TO 1` (a tag by number) is not implemented. Name the tag.
 - The sample tables (DO X64) come with their CDX and LMDB already built. Use
   `SET ORDER TO TAG <name>`. You do not need to build anything.
+- In RAM, `INDEX ON <field> TAG <field>` creates the CDX but can't build it: it
+  prints `BUILDLMDB: failed to build LMDB environment`. Run `REINDEX CDX`, then
+  `SET ORDER TO TAG <field>`.
 - Other INDEX ON options (for example DESC) are listed in `HELP INDEX ON`;
   this page proves only the ascending tag.
 
 **Proof:** `proofs/user_index_order_v1.dts` and
-`proofs/user_index_order_v1.console.txt`. The refusal of a mismatched tag
+`proofs/user_index_order_v1.console.txt`. The index choice, CNX, MiniDB and
+engine sections are from `proofs/user_index_engine_v1.dts` and
+`proofs/user_index_engine_v1.console.txt`. The refusal of a mismatched tag
 name is from `proofs/user_known_issues_v1.console.txt`.
