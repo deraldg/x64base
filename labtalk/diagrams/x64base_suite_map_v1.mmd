@@ -1,0 +1,47 @@
+flowchart LR
+  classDef beta fill:#e8f4ef,stroke:#26705a,color:#13251f,stroke-width:2px
+  classDef early fill:#fff4dc,stroke:#a46a12,color:#302313,stroke-width:2px
+  classDef outside fill:#ffffff,stroke:#606a73,color:#1e2429,stroke-width:2px,stroke-dasharray:5 4
+
+  subgraph others["Clients: other programs and people"]
+    tools["Access, Excel,<br/>LibreOffice, .NET"]:::outside
+    py["Python scripts"]:::outside
+    remote["Members and AI helpers"]:::outside
+  end
+
+  subgraph apps["Apps"]
+    cascade["Cascade ERP<br/>sample app"]:::early
+    wb["ArcticTalk Workbench"]:::early
+    shell["DotTalk++ shell and<br/>ArcticTalk text UI"]:::beta
+  end
+
+  subgraph ways["Drivers"]
+    odbc["ODBC driver"]:::early
+    pyd["pydottalk"]:::early
+  end
+
+  subgraph servers["Servers"]
+    bbsd["BBS server<br/>dottalk_bbsd"]:::early
+    sqld["SQL server<br/>x64base_sqld"]:::early
+  end
+
+  other["Other databases:<br/>SQLite, SQL Server, Access"]:::outside
+  engine["x64base engine<br/>tables, memos, indexes,<br/>relations, locks, SQLsel"]:::beta
+
+  tools --> odbc
+  py --> pyd
+  remote --> bbsd
+  cascade -->|"client mode"| sqld
+  odbc --> engine
+  pyd --> engine
+  bbsd --> engine
+  sqld --> engine
+  cascade -->|"local mode"| engine
+  wb --> engine
+  shell --> engine
+  shell -->|"ODBC command reads"| other
+
+  style others fill:#f4f7f8,stroke:#c3ccd2
+  style apps fill:#f4f7f8,stroke:#c3ccd2
+  style ways fill:#f4f7f8,stroke:#c3ccd2
+  style servers fill:#f4f7f8,stroke:#c3ccd2
