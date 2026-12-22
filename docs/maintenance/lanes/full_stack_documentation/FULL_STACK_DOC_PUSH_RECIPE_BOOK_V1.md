@@ -925,6 +925,49 @@ that `derive_documentation_progress.py` stamps `as_of_date` in UTC; on a run
 that crosses midnight UTC, keep the run's Pacific date so the dated freshness
 contracts match the pages.
 
+## 0k. RUN 5 CLOSE-OUT OF 2026-12-22 -- TWO MORE PROMOTIONS AND THE MANUAL [RAN 2026-12-22 PT]
+
+Owner: *"sync the manuals before you write the updates"* (2026-12-22). Two more
+promotions, each on its own typed approval, then the manual and the site.
+
+| Step | Result |
+| --- | --- |
+| Promotion -002 | `AUTH-FSRUN-RUN5-HELPMETA-PROMOTE-002`, plan `1BE54E39`, to the store of PR 667: 6 files, E5 14/14 |
+| Store re-stamp | PR 688, built three times as merges landed (runs `run5h`, `run5i`, `run5j`); final at development 61c0c2439. CMD_ARGS 2,797 -> 2,803, HELP_LINE 20,634 -> 20,649, HELP_SECTION/ARTIFACTS 12,166 -> 12,177, topics 689 identical; drift CLEAN |
+| Promotion -003 | `AUTH-FSRUN-RUN5-HELPMETA-PROMOTE-003`, plan `2F96F107`, ledger `8DD56B5E`: 6 replaced, 9 verified no-op, no rollback, E5 14/14, harvest 49,585 rows |
+| build | run `run5m` at `ad970bbe8`: 96 parts (+DEV-52, the Moodle/Canvas user chapter, the STEM article), then 95 with STEM held (item 5), 191 command pages, 85 functions, 44 figures, 3,200 headings, 42,284 lines; PDF 1,004 internal / 1,003 public. Manual drift gate PASS, 96 checked, 0 fail, 0 review |
+| site | downloads/current staged from the public build; documentation-progress re-derived (227 static pages, 224 indexed; the STEM hold took 12 pages out); three pages restating the counts edited; Vocabulary Index re-emitted (126 coined + 35 product = the manual's 161 terms, only the commit stamp moved); `npm run build` green |
+| matrix, preflight | all gates PASS except step 4 "store current", because PR 691 (src/cli) merged after the pin. Expected; the next store re-stamp clears it |
+
+**What this run taught:**
+1. **Pin the manual, not the clone.** Merges kept landing during the run, three
+   of them touching mined sources. Each forced a rebuild; the stop rule that
+   worked was "rebuild once on the tip the coordinator names, after quiet".
+   The manual build runs on its own branch at the store-merge commit, so a
+   later engine merge cannot move it.
+2. **The verify stage cannot read a file with two contracts under one key.**
+   `cmd_lmdb.cpp` carries `DOT|LMDB` twice (the header comment and
+   `DT_USAGE_LMDB`). The harvest files both under one topic, verify compares
+   each contract alone, so it fails as soon as that file is touched (PR 686).
+   The drift check, the authority, stayed CLEAN. Open item: verify should join
+   the contracts of one key before it compares.
+3. **Do not move `as_of_date` past the last site-wide sweep.** Re-deriving
+   progress on a new day moves `as_of_date`, and six dated contracts then ask
+   the pages to claim a review that day (news status, FAQ, freshness sweep,
+   scorecard). Keep the sweep's date; the counts still update.
+   **Carried to the next run:** the site-wide dated sweep (news status,
+   current-work, agent-sync, FAQ, freshness sweep, scorecard), then move
+   `as_of_date` past 2026-12-19.
+4. **An idle interactive `dottalkpp.exe` is not a build.** Two runs waited on a
+   dottalkpp an operator had left open in a PowerShell window (0 CPU over 30 s).
+   Check its CPU and parent before counting it as busy.
+5. **STEM is held out of the manual too.** Owner, 2026-12-22: *"Leave STEM
+   out for now"*. The site holds the STEM section out (site a4b3fa6f3), so
+   `art-stem` is commented out in `tools/manualgen/manual_assembly_manifest.yaml`
+   with a HELD note, and the downloads were rebuilt without it (95 parts).
+   **Restore `art-stem` when STEM is released**, together with the site's STEM
+   pages, then rebuild the manual.
+
 ## 0b. Refresh ledger -- 2026-09-24, HEAD 9c4179367
 
 Re-measured, not edited from memory. **Every figure in the body is now the

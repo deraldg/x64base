@@ -74,11 +74,12 @@ def render(page: dict) -> str:
     text = "\n".join(body).strip("\n")
     out = [
         "---",
+        # A YAML comment: the site renders pages as Markdown, so a {/* */} note
+        # in the body would show up as visible text.
+        f"# Derived from {SOURCE_REL} by tools/fullstack_docs/derive_stem_pages.py. Do not edit; edit the source and re-run.",
         f'title: "{esc(page["title"])}"',
         f'description: "{esc(page["description"])}"',
         "---",
-        "",
-        f"{{/* Derived from {SOURCE_REL} by tools/fullstack_docs/derive_stem_pages.py. Do not edit; edit the source and re-run. */}}",
         "",
         text,
         "",

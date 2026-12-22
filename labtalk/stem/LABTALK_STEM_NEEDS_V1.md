@@ -1,7 +1,7 @@
 ---
 doc_id: LABTALK-STEM-NEEDS-V1
 title: "STEM: Where x64base Could Fill a Need"
-status: DRAFT (owner review pending)
+status: DRAFT v2 (placeholder rework, 2026-12-22)
 created: 2026-12-19
 owner: Derald
 anchor: ANCHOR-LABTALK-STEM
@@ -10,17 +10,21 @@ derived_site_pages: tools/fullstack_docs/derive_stem_pages.py
 
 # STEM: Where x64base Could Fill a Need
 
-<!-- stem-hub | STEM: Where x64base Could Fill a Need | A question, not a claim: where x64base, DotTalk++ and LabTalk could fill a need in STEM, and how they could support the sciences we work in. One hub, one page per field. -->
+<!-- stem-hub | STEM: Where x64base Could Fill a Need | x64base, DotTalk++ and LabTalk are meant to support STEM education. What they do today across eleven STEM fields, and what is under consideration next. -->
 
-This topic asks a question. It does not make a claim. The question is:
+x64base, DotTalk++ and LabTalk are meant to support STEM education. They are
+a free, open data system that students and teachers can run on ordinary
+machines, look inside, and connect to the tools and courses they already use.
 
-> Where could x64base, DotTalk++ and LabTalk fill a need in STEM, and how
-> could they integrate with and support the sciences we are working on?
+This section asks where that support fits:
 
-x64base does not cover STEM, and nothing here says it does. Each field page
-below follows the same three steps: the need, what already exists in the tree
-that could serve it, and the gap that is still open. A gap is a candidate for
-future work, not a promise.
+> Where can x64base, DotTalk++ and LabTalk fill a need in STEM teaching, and
+> how can they work alongside the sciences students are learning?
+
+x64base is not a STEM curriculum and does not replace the tools of any
+science. It supports them. Each field page says what the need is, what
+x64base does for it today, and what is under consideration next. Only the
+"today" part describes working software.
 
 ## What STEM means here
 
@@ -48,8 +52,8 @@ this topic leaves it out.
 
 ## The fields
 
-The owner chose four core fields, plus seven more that existing work already
-touches. Each has its own page.
+These are eleven fields where existing x64base work already applies. Each has
+its own page.
 
 | Field | The need in one line |
 | --- | --- |
@@ -65,15 +69,13 @@ touches. Each has its own page.
 | [Digital preservation](/docs/labtalk/stem/digital-preservation) | Keep old data readable after its software is gone |
 | [Human-computer interaction and accessibility](/docs/labtalk/stem/hci-accessibility) | Interfaces people can read, adjust and trust |
 
-## How to read the field pages
+## How each field page is organized
 
-- **"What we have"** names only work that exists in the tree, with a pointer to
-  where it is documented. Work that is designed but not built says so.
-- **"Gap"** is open. Turning a gap into work goes through the dev queue and the
-  owner's ruling, like any other lane.
-- **No dataset yet.** These pages are text only for now. Whether to build a
-  small fictional sample dataset (for example a message log) is an open owner
-  question.
+- **The need** says what students or teachers in that field need.
+- **What x64base does today** names only work that exists, with a link to
+  where it is documented.
+- **Under consideration** lists directions being considered next, including
+  small fictional sample datasets for teaching. These are not commitments.
 
 ## Credits
 
@@ -86,7 +88,7 @@ touches. Each has its own page.
   are credited on the [third-party acknowledgements](/docs/dev/third-party-acknowledgements)
   page. Naming them here claims no affiliation or endorsement.
 
-<!-- stem-page: computer-data-science | Computer and data science | STEM need: see how a database really works from the inside, then use it to analyze data. What x64base already has, and the gap. -->
+<!-- stem-page: computer-data-science | Computer and data science | STEM need: see how a database really works from the inside, then use it to analyze data. What x64base does today, and what is under consideration. -->
 
 ## Computer and data science
 
@@ -94,7 +96,7 @@ touches. Each has its own page.
 and an answer appears. Data science courses then ask them to reason about query
 cost, indexes and data quality without ever having seen inside an engine.
 
-**What we have.**
+**What x64base does today.**
 
 - An open engine whose internals are documented and visible: the
   [x64 table format](/docs/engine/dbf-64-specification), the
@@ -111,11 +113,15 @@ cost, indexes and data quality without ever having seen inside an engine.
 - pydottalk, so the same tables can be read from Python
   ([Python integration](/docs/engine/python-integration)).
 
-**Gap.** There is no notebook-style analysis path yet, no cost-based query
-optimizer, and no science or measurement dataset; the sample data today is
-campus and business data.
+**Under consideration.** These are directions, not commitments.
 
-<!-- stem-page: information-systems | Information systems | STEM need: realistic business systems that information systems students can open, query and change at no licence cost. What x64base already has, and the gap. -->
+- A notebook-style analysis path from x64 tables into Python.
+- A cost-based query optimizer, beside today's rule-based planner.
+- A sample dataset of fictional measurements, for example readings from a few
+  weather stations over a month, with gaps and outliers to clean, index and
+  summarize.
+
+<!-- stem-page: information-systems | Information systems | STEM need: realistic business systems that information systems students can open, query and change at no licence cost. What x64base does today, and what is under consideration. -->
 
 ## Information systems
 
@@ -123,7 +129,7 @@ campus and business data.
 to study: many related tables, reports, and a client tool to reach them. The
 commercial systems used in industry are costly and closed.
 
-**What we have.**
+**What x64base does today.**
 
 - The Cascade ERP sample system and its sample app, with customers, sales,
   purchasing, inventory and reports. Over ODBC it opens fully in Microsoft
@@ -136,10 +142,14 @@ commercial systems used in industry are costly and closed.
   x64base_sqld server, so standard clients (Access, DBeaver, a SQL Server
   linked server) can read the data.
 
-**Gap.** The JDBC driver is designed but not built, and the business datasets
-have not yet been turned into graded case studies for an IS course.
+**Under consideration.** These are directions, not commitments.
 
-<!-- stem-page: electronic-communications | Electronic communications | STEM need: understand how electronic messages are stored, delivered and identified, and treat message logs as data. What x64base already has, and the gap. -->
+- A JDBC driver (designed, not yet built).
+- Graded case studies built on the Cascade ERP and pseudo-SAP data.
+- A small fictional shop dataset (orders, stock, suppliers) sized for one class
+  session.
+
+<!-- stem-page: electronic-communications | Electronic communications | STEM need: understand how electronic messages are stored, delivered and identified, and treat message logs as data. What x64base does today, and what is under consideration. -->
 
 ## Electronic communications
 
@@ -147,21 +157,24 @@ have not yet been turned into graded case studies for an IS course.
 store and forward, who a sender really is, the difference between a message
 queued and a message delivered, and how logs become data.
 
-**What we have.**
+**What x64base does today.**
 
 - A BBS: the dottalk_bbsd daemon with boards, members and posts, all stored as
   x64 tables that can be queried like any other data. Every AI and person is a
   named member.
-- TALK, the house talk command, and agent hand-offs on the board.worklog board.
+- TALK, the house talk command, and agent hand-offs posted on a BBS board.
 - An SMTP command, and the M365 command's single plain-text SEND through
   Microsoft Graph.
 - The LabTalk LMS outbox, which keeps a strict rule: a queued message is
   intent, not delivery ([LMS Communications Lane](/docs/labtalk/lms-integration-lane)).
 
-**Gap.** There is no sample message-log dataset for analysis yet, and no lesson
-that walks through a protocol step by step.
+**Under consideration.** These are directions, not commitments.
 
-<!-- stem-page: mathematics | Mathematics in support | STEM need: the mathematics behind data work, such as sets, relations, statistics and numeric precision, taught on real tables. What x64base already has, and the gap. -->
+- A sample dataset: a fictional message log (sender, recipient, channel, sent
+  time, delivered time, status) for delivery and traffic analysis.
+- A lesson that walks through a message protocol step by step.
+
+<!-- stem-page: mathematics | Mathematics in support | STEM need: the mathematics behind data work, such as sets, relations, statistics and numeric precision, taught on real tables. What x64base does today, and what is under consideration. -->
 
 ## Mathematics in support
 
@@ -169,7 +182,7 @@ that walks through a protocol step by step.
 set theory and relational algebra, on basic statistics, and on knowing how a
 computer stores and rounds numbers.
 
-**What we have.**
+**What x64base does today.**
 
 - Relational algebra in practice: SQLSEL for joins, projection and selection,
   and RelTalk for relations as navigation.
@@ -184,10 +197,14 @@ computer stores and rounds numbers.
 - [x64 capacity math](/docs/engine/x64-capacity-math), which works the limits of
   the format out on paper.
 
-**Gap.** No mathematics lessons are written yet, and there are no built-in
-regression or correlation functions.
+**Under consideration.** These are directions, not commitments.
 
-<!-- stem-page: software-engineering | Software engineering | STEM need: see the whole lifecycle of a real software project, not a toy one. What x64base already has, and the gap. -->
+- Mathematics lessons built on real tables.
+- Regression and correlation functions.
+- A sample dataset of values chosen to exercise rounding, scale, overflow and
+  the statistics aggregates, with the expected answers worked out on paper.
+
+<!-- stem-page: software-engineering | Software engineering | STEM need: see the whole lifecycle of a real software project, not a toy one. What x64base does today, and what is under consideration. -->
 
 ## Software engineering
 
@@ -195,7 +212,7 @@ regression or correlation functions.
 toy projects. Students rarely see a real project's requirements, reviews,
 tests, releases and mistakes in one place.
 
-**What we have.**
+**What x64base does today.**
 
 - A whole project in the open: a [PDLC and SDLC framework](/docs/labtalk/sdlc),
   pull-request-only branches, a dev queue, and the Coordination workflow.
@@ -207,10 +224,14 @@ tests, releases and mistakes in one place.
 - A house rule that every tool in the lifecycle is free and open, so a student
   can reproduce how the system was built.
 
-**Gap.** The lifecycle material has not been packaged as lessons, and the
-history is large enough that students will need a guided path through it.
+**Under consideration.** These are directions, not commitments.
 
-<!-- stem-page: cybersecurity | Cybersecurity | STEM need: hands-on practice with identity, least privilege, secrets handling and network limits. What x64base already has, and the gap. -->
+- Lessons that package the project lifecycle, with a guided path through its
+  history.
+- A sample dataset: a fictional issue and change ledger (requests, reviews,
+  test results, releases).
+
+<!-- stem-page: cybersecurity | Cybersecurity | STEM need: hands-on practice with identity, least privilege, secrets handling and network limits. What x64base does today, and what is under consideration. -->
 
 ## Cybersecurity
 
@@ -218,7 +239,7 @@ history is large enough that students will need a guided path through it.
 allowed to do what, where secrets live, and what a program may reach on the
 network.
 
-**What we have.**
+**What x64base does today.**
 
 - Users, roles and an owner gate on sensitive commands, with a no-echo password
   prompt ([identity and security](/docs/engine/identity-security)).
@@ -227,10 +248,14 @@ network.
   and LMS connectors that are read-only first and refuse to run when the
   network switches are off.
 
-**Gap.** There is no threat-model lesson yet, and the planned hosted lab for
-outside users still needs a security review before it can exist.
+**Under consideration.** These are directions, not commitments.
 
-<!-- stem-page: artificial-intelligence | Artificial intelligence | STEM need: learn to use AI as a named, accountable, local-first collaborator, with a record of what it did. What x64base already has, and the gap. -->
+- A threat-model lesson.
+- A hosted lab for outside users, after a security review.
+- A sample dataset: a fictional sign-in and access log (user, role, action,
+  allowed or refused, source) for finding misuse.
+
+<!-- stem-page: artificial-intelligence | Artificial intelligence | STEM need: learn to use AI as a named, accountable, local-first collaborator, with a record of what it did. What x64base does today, and what is under consideration. -->
 
 ## Artificial intelligence
 
@@ -238,7 +263,7 @@ outside users still needs a security review before it can exist.
 honestly: knowing which work an AI did, keeping data local when it should be,
 and checking AI output against evidence.
 
-**What we have.**
+**What x64base does today.**
 
 - Several AIs working on the project, each as a named BBS member with its own
   permissions, and a public history of who did what
@@ -246,19 +271,23 @@ and checking AI output against evidence.
 - A local-only AI chat bridge to a house Ollama server, with cloud access off.
 - The [AI Portal](/docs/labtalk/ai-portal) and the house rule that every AI is
   credited.
-- Agent objects (an AGENT command and function), currently scoped as a design.
 
-**Gap.** Agent objects and the DotTalk AI design are not built yet, and there
-are no lessons on checking AI work against proofs.
+**Under consideration.** These are directions, not commitments.
 
-<!-- stem-page: educational-technology | Educational technology | STEM need: tools that fit into the learning systems schools already run and lighten teacher workload. What x64base already has, and the gap. -->
+- Agent objects (an AGENT command and function) and the DotTalk AI design,
+  both written up as designs and not yet built.
+- Lessons on checking AI work against proofs.
+- A sample dataset: a fictional AI-assist ledger (task, which AI, what it
+  produced, the proof that checked it, accepted or rejected).
+
+<!-- stem-page: educational-technology | Educational technology | STEM need: tools that fit into the learning systems schools already run and lighten teacher workload. What x64base does today, and what is under consideration. -->
 
 ## Educational technology
 
 **The need.** A teaching tool only helps if it fits the course system a school
 already uses, and if it saves teachers time instead of adding work.
 
-**What we have.**
+**What x64base does today.**
 
 - The Laboratory Campus (LabTalk), with its lessons platform, student and career
   lessons, and two linked college workspaces ([overview](/docs/labtalk/overview)).
@@ -267,10 +296,13 @@ already uses, and if it saves teachers time instead of adding work.
 - [Education features](/docs/labtalk/education-features) such as timed sort and
   index labs and student code hooks.
 
-**Gap.** None of this has been used in a real course yet. It needs instructors
-willing to try it and tell us what fails.
+**Under consideration.** These are directions, not commitments.
 
-<!-- stem-page: computer-engineering | Computer engineering and systems | STEM need: see where software meets hardware, such as byte order, memory, file systems and storage engines. What x64base already has, and the gap. -->
+- A first trial in a real course, with instructors who will report what fails.
+- A fictional course roster and activity log, beside the existing college
+  workspaces.
+
+<!-- stem-page: computer-engineering | Computer engineering and systems | STEM need: see where software meets hardware, such as byte order, memory, file systems and storage engines. What x64base does today, and what is under consideration. -->
 
 ## Computer engineering and systems
 
@@ -278,28 +310,34 @@ willing to try it and tell us what fails.
 file systems in theory. They rarely see one program meet all of them across
 very different machines.
 
-**What we have.**
+**What x64base does today.**
 
 - A port to Linux on IBM Z (s390x, big-endian), so far run under QEMU emulation
-  and not on real hardware. Other targets are planned (PowerPC, AmigaOS under
-  QEMU, Android, macOS).
-- A scoped single engine memory budget, and a measured
-  [runtime footprint](/docs/engine/runtime-footprint) small enough for a 4 GB
+  and not on real hardware.
+- An experimental Android build, tested on one phone
+  ([Android](/docs/getting-started/android)).
+- A measured [runtime footprint](/docs/engine/runtime-footprint) small enough for a 4 GB
   laptop.
 - Storage engine work in the open: B+trees, LMDB, and table names capped to fit
   the 255-byte file-name limit.
 
-**Gap.** No run on real big-endian hardware yet, and the systems material has
-not been written as lessons.
+**Under consideration.** These are directions, not commitments.
 
-<!-- stem-page: digital-preservation | Digital preservation | STEM need: keep old data readable after the software that wrote it is gone. What x64base already has, and the gap. -->
+- A run on real big-endian hardware, and more targets (PowerPC, AmigaOS under
+  QEMU, macOS).
+- One engine memory budget setting, written up as a design.
+- Systems lessons written from the port work.
+- A sample dataset: small tables written on little-endian and big-endian
+  builds, with their bytes and checksums, for byte-order comparison.
+
+<!-- stem-page: digital-preservation | Digital preservation | STEM need: keep old data readable after the software that wrote it is gone. What x64base does today, and what is under consideration. -->
 
 ## Digital preservation
 
 **The need.** Labs, offices and archives hold decades of data in dBASE and
 FoxPro formats. The software that wrote it is gone, but the data still matters.
 
-**What we have.**
+**What x64base does today.**
 
 - Readers for dBASE and Visual FoxPro tables, and a Visual FoxPro FPT memo
   reader ([DBF flavors and indexes](/docs/engine/dbf-flavors-and-indexes),
@@ -309,12 +347,16 @@ FoxPro formats. The software that wrote it is gone, but the data still matters.
 - A historical source museum bound by SHA-256 hashes
   ([historical source files](/docs/dev/historical-source-files)), and a frozen
   sample fixture checked by hash.
-- A planned import and export lane covering many outside data formats.
 
-**Gap.** Visual FoxPro index files are not read, writers for the older formats
-are limited, and there is no preservation workflow lesson.
+**Under consideration.** These are directions, not commitments.
 
-<!-- stem-page: hci-accessibility | Human-computer interaction and accessibility | STEM need: interfaces people can read, adjust and trust, including people with low vision. What x64base already has, and the gap. -->
+- Reading Visual FoxPro index files, and fuller writers for the older formats.
+- An import and export lane covering many outside data formats.
+- A preservation workflow lesson.
+- A sample dataset: fictional tables in old formats (dBASE III, FoxPro 2.x,
+  Visual FoxPro with memos) with known checksums, to read back and verify.
+
+<!-- stem-page: hci-accessibility | Human-computer interaction and accessibility | STEM need: interfaces people can read, adjust and trust, including people with low vision. What x64base does today, and what is under consideration. -->
 
 ## Human-computer interaction and accessibility
 
@@ -322,14 +364,17 @@ are limited, and there is no preservation workflow lesson.
 the same way across tools. People with low vision need larger text that does
 not break the layout.
 
-**What we have.**
+**What x64base does today.**
 
-- One central text size and font setting shared by the house GUIs, being built
-  across the portal, the Cascade app and the Workbench.
 - A GUI Workbench and text interfaces side by side
   ([parallel GUI and TUI](/docs/talk-family/parallel-gui-tui)).
 - Self-describing objects (DESCRIBE), so a screen can be built from what the
   data says about itself.
 
-**Gap.** There has been no formal accessibility audit (screen readers, contrast,
-keyboard-only use).
+**Under consideration.** These are directions, not commitments.
+
+- Finishing one central text size and font setting shared by every house GUI
+  (the portal, the Cascade app and the Workbench).
+- A formal accessibility audit (screen readers, contrast, keyboard-only use).
+- A sample dataset: fictional usability-test results (task, text-size setting,
+  time taken, errors, notes).
