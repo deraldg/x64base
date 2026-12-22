@@ -52,7 +52,13 @@ What ships today:
   `CASE`, three-valued `WHERE` / `ON` / `HAVING`, and
   `ORDER BY ... NULLS FIRST | NULLS LAST`
 - typed date arithmetic: `date - date` is whole days, `date + n` is a date,
-  with `DATEADD`, `DATEDIFF` and ISO `YYYY-MM-DD` date literals in DML
+  with `DATEADD`, `DATEDIFF` and ISO `YYYY-MM-DD` date literals in DML;
+  `INTERVAL` moves a date or a datetime, as in `ts - INTERVAL 1 DAY`
+- `||` joins text, table names and aliases may be quoted, and a literal may
+  stand beside `COUNT(*)` (2026-12-21)
+- counts, sums, averages, `MIN` / `MAX` and simple `GROUP BY` over one table,
+  answered from a column copy of the table when you have built one with
+  `BUILDCOL` (2026-12-22)
 - `INSERT`, `UPDATE` and `DELETE`, autocommitted or inside an explicit
   transaction that may span several tables
 - the same core behind the [ODBC driver](/products/odbc): since release 0.3.5
@@ -175,13 +181,24 @@ compares every answer with DuckDB, row for row:
   seeks, hashed correlated `EXISTS`, multi-join read by key: PRs 99, 101, 102).
 
 Every one is slower than DuckDB, and the slower number is read as a lesson,
-not a failure. SQLsel reads whole DBF rows one at a time and plans by fixed
-rules; DuckDB stores columns, processes thousands of rows at once, plans by cost
-and uses every core. No single bug is left to fix; cost-based join order,
-compiled expressions and multi-core joins would improve it, and none is
-approved yet. DuckDB is better here because it was built for analytics from its
-first line, and x64base grew from record-at-a-time xBase. The measured runs,
-every one kept, and the footnotes are on the
+not a failure. In those runs SQLsel read whole DBF rows one at a time and
+planned by fixed rules; DuckDB stores columns, processes thousands of rows at
+once, plans by cost and uses every core. DuckDB is better here because it was
+built for analytics from its first line, and x64base grew from
+record-at-a-time xBase.
+
+Two changes since then narrow the gap for some queries. Both were measured on
+Linux at scale factor 1, and neither is in the scorecard yet:
+
+- **The column copy.** `BUILDCOL` writes a copy of a table stored column by
+  column, and `SET COLUMNAR AUTO`, the default, uses it when it can be sure of
+  the same answer. TPC-H-derived Q01 took 3.2 s from the copy and 32.1 s from
+  the rows; Q06 took 0.75 s and 13.8 s. Joins still read the rows.
+- **Join order by estimated size.** A chain of `INNER` joins over three or more
+  tables is now read in the order expected to produce the fewest rows, instead
+  of a fixed one. TPC-H-derived Q05 went from 140 s to 16 s.
+
+The measured runs, every one kept, and the footnotes are on the
 [Pinocchio scorecard](/docs/engine/pinocchio-benchmarks#scorecard).
 
 These are TPC-derived workloads: they are not TPC results, are not audited,
@@ -226,6 +243,11 @@ path. A few rules a SQL reader would not guess:
   row is added. See [Primary Keys](/docs/engine/primary-keys).
 - **`UPDATE` and `DELETE` need a `WHERE`.** A whole-table change goes through a
   deliberately different house operation.
+- **Writers lock rows, not the table.** An `UPDATE` or `DELETE` locks only the
+  rows it changes, so two people can change different rows of one table at the
+  same time. A row someone else holds is refused (`HYT00`) and the transaction
+  stays open. A transaction that reaches 100 rows in a table takes the whole
+  table instead; `SET LOCKESCALATE` changes that number.
 - **Dates are typed.** An ISO `'YYYY-MM-DD'` literal goes into a `D` field; an
   empty or blank value into a `D` field refuses (`22007`), where native xBase
   commands still write a blank date. A `T` field holds UTC.
@@ -286,8 +308,9 @@ reason:
   a single table (engine PR 60). A correlated aggregate subquery is run once,
   grouped by its correlation columns, so it may correlate only through
   `<inner column> = <outer column>` conditions.
-- **No cost-based optimizer.** SQLsel picks its access paths by fixed rules,
-  not by cost, and there is no `EXPLAIN`. Instead every statement prints the
+- **No general cost-based optimizer.** SQLsel estimates sizes only to order a
+  chain of `INNER` joins. It picks its other access paths by fixed rules, and
+  there is no `EXPLAIN`. Instead every statement prints the
   path it took, one line per decision. A join prints its kind and path:
 
   ```text
