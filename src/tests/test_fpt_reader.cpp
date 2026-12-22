@@ -180,6 +180,14 @@ int main() {
     r = read_memo(fpt, 'P', 4, ptr4(12));
     CHECK(r.status == ReadStatus::Ok && r.bytes == "pic");
 
+    // Blob (W): Visual FoxPro stores it in a type 1 block, like a memo. Any
+    // other block type refuses.
+    CHECK(xbase::fpt::expected_block_type('W') == 1);
+    r = read_memo(fpt, 'W', 4, ptr4(8));
+    CHECK(r.status == ReadStatus::Ok && r.bytes == text);
+    CHECK(read_memo(fpt, 'W', 4, ptr4(12)).status == ReadStatus::Error);
+    CHECK(read_memo(fpt, 'W', 4, std::string(4, '\0')).status == ReadStatus::Null);
+
     // The text codec strips TRAILING SPACES, which for a 4-byte LE pointer are
     // its HIGH bytes. Block 0x20000008 decodes to "\x08\0\0"; padding that
     // back with zeros would silently read block 8's text. It must be restored

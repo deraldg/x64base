@@ -86,19 +86,21 @@ inline void vfp_fpt_fixture(const std::filesystem::path& root, const std::string
                             const std::string& general) {
  std::string error;
  const auto dbf=root/"vfpmemo.dbf";
- if(!xbase::dbf_create::create_dbf(dbf.string(),{{"ID",'N',4,0},{"NOTES",'M',4,0},{"PIC",'C',4,0}},
+ if(!xbase::dbf_create::create_dbf(dbf.string(),{{"ID",'N',4,0},{"NOTES",'M',4,0},{"PIC",'C',4,0},{"BLB",'C',4,0}},
     xbase::dbf_create::Flavor::VFP,error)) throw std::runtime_error(error);
  { xbase::DbArea area; area.open(dbf.string());
    for(const char* id:{"1","2","3"}) if(!(area.appendBlank() && area.set(1,id) && area.writeCurrent()))
      throw std::runtime_error("fixture vfp rows"); }
  patch_byte(dbf,descriptor_offset(dbf,"PIC")+11,'G');
+ patch_byte(dbf,descriptor_offset(dbf,"BLB")+11,'W');   // DQ-0242: a Blob, a type 1 block like a memo
  const auto bytes=sql_bytes(dbf);
  const std::size_t data=static_cast<unsigned char>(bytes[8])|(static_cast<unsigned char>(bytes[9])<<8);
  const std::size_t rec=static_cast<unsigned char>(bytes[10])|(static_cast<unsigned char>(bytes[11])<<8);
  auto ptr=[&](std::size_t row,std::size_t field_offset,std::uint32_t block){
   for(int i=0;i<4;++i) patch_byte(dbf,data+row*rec+field_offset+i,static_cast<unsigned char>(block>>(8*i)));
  };
- ptr(0,5,8); ptr(0,9,10);        // row 1: NOTES -> block 8, PIC -> block 10
+ ptr(0,5,8); ptr(0,9,10); ptr(0,13,8);   // row 1: NOTES and BLB -> block 8, PIC -> block 10
+ ptr(2,13,10);                    // row 3: BLB on a type 2 block, refused
  ptr(2,5,4096);                   // row 3: NOTES past EOF; row 2 stays NULL
  std::string fpt(512,'\0'); fpt[7]=64;
  auto block=[&](std::uint32_t n,std::uint32_t type,const std::string& payload){

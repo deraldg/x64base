@@ -125,6 +125,23 @@ inline bool is_x64_blob_field(const FieldDef& f, bool is_x64) noexcept
     return x64_memo_slot_kind(f, is_x64) == X64MemoSlotKind::BlobId8;
 }
 
+// DQ-0242: a Visual FoxPro Blob field, W(4). The slot is a block number in the
+// .fpt, not an object id, and x64base only reads it.
+inline bool is_vfp_blob_field(const DbArea& area, int field1)
+{
+    if (field1 < 1 || field1 > area.fieldCount()) return false;
+    if (area.versionByte() == DBF_VERSION_64) return false;
+    const auto& f = area.fields()[static_cast<std::size_t>(field1 - 1)];
+    return (f.type == 'W' || f.type == 'w') && f.length == 4;
+}
+
+// Either kind of BLOB: the READ question ("is this value bytes?"). A write must
+// keep asking is_x64_blob_field, because only that slot holds an object id.
+inline bool is_blob_field(const DbArea& area, int field1)
+{
+    return is_x64_blob_field(area, field1) || is_vfp_blob_field(area, field1);
+}
+
 // DQ-0084: the slot holds an 8-byte DTX object id -- a text memo M(8) or a
 // BLOB W(8). The storage question; see the block above the enum.
 inline bool is_x64_object_slot(const FieldDef& f, bool is_x64) noexcept

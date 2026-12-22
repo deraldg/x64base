@@ -40,6 +40,7 @@ int expected_block_type(char field_type) noexcept {
     switch (std::toupper(static_cast<unsigned char>(field_type))) {
         case 'P': return 0;
         case 'M': return 1;
+        case 'W': return 1;   // DQ-0242: VFP stores a Blob in a type 1 block
         case 'G': return 2;
         default:  return -1;
     }
@@ -107,7 +108,7 @@ MemoRead read_memo(const std::string& memo_path,
 
     // 4. Block type must match the field (ruling G-f taken as REFUSE).
     const int want = expected_block_type(field_type);
-    if (want < 0) return fail("field type is not M, G or P");
+    if (want < 0) return fail("field type is not M, W, G or P");
     if (type != static_cast<std::uint32_t>(want))
         return fail("block " + std::to_string(block) + " has type " +
                     std::to_string(type) + ", field expects " +

@@ -136,8 +136,28 @@ bool resolve_legacy_memo(xbase::DbArea& area,
     return false;
 }
 
-// LIST column marker for a FoxPro/VFP memo, General or Picture field, VFP's own
-// convention: "Memo"/"Gen"/"Pic" when the pointer is set, lower case when not.
+// The bytes of a Visual FoxPro Blob field (DQ-0242). An empty slot is the empty
+// BLOB. False, with the reason, when the .fpt cannot answer.
+static bool vfp_blob_read(const xbase::DbArea& area, int field1, const std::string& raw_value,
+                          std::string& out, std::string& why)
+{
+    out.clear();
+    if (area.memoKind() != xbase::DbArea::MemoKind::FPT) {
+        why = "no .fpt memo file beside the table";
+        return false;
+    }
+    const auto& f = area.fields()[static_cast<std::size_t>(field1 - 1)];
+    auto r = xbase::fpt::read_memo(area.memoPath(), 'W', f.length, raw_value);
+    if (r.status == xbase::fpt::ReadStatus::Error) {
+        why = r.error;
+        return false;
+    }
+    if (r.status == xbase::fpt::ReadStatus::Ok) out = std::move(r.bytes);
+    return true;
+}
+
+// LIST column marker for a FoxPro/VFP memo, Blob, General or Picture field, VFP's
+// own convention: "Memo"/"Blob"/"Gen"/"Pic" when the pointer is set, lower case when not.
 // Reads only the pointer; never opens the memo file.
 bool legacy_memo_list_marker(const xbase::DbArea& area,
                              int field1,
@@ -154,13 +174,13 @@ bool legacy_memo_list_marker(const xbase::DbArea& area,
     if (area.memoKind() == xbase::DbArea::MemoKind::DBT) return false;
     const auto& f = fields[static_cast<std::size_t>(field1 - 1)];
     const char t = static_cast<char>(std::toupper(static_cast<unsigned char>(f.type)));
-    if (t != 'M' && t != 'G' && t != 'P') return false;
+    if (t != 'M' && t != 'G' && t != 'P' && !xbase::is_vfp_blob_field(area, field1)) return false;
     if (t == 'M' && f.length == 10 && area.memoKind() == xbase::DbArea::MemoKind::NONE)
         return false;
     bool set = false;
     for (char c : raw_value)
         if (c != '\0' && c != ' ') { set = true; break; }
-    const char* word = (t == 'M') ? "memo" : (t == 'G') ? "gen" : "pic";
+    const char* word = (t == 'M') ? "memo" : (t == 'W') ? "blob" : (t == 'G') ? "gen" : "pic";
     out = word;
     if (set) out[0] = static_cast<char>(std::toupper(static_cast<unsigned char>(out[0])));
     return true;
@@ -172,12 +192,20 @@ bool legacy_memo_list_marker(const xbase::DbArea& area,
 // for the empty BLOB (id 0, or a never-written space-filled slot), and
 // "<blob refused: ...>" when the store cannot answer. NULL is decided by the
 // caller BEFORE this (the null bitmap, R1), exactly as for a memo. Reads only
-// the object's size, never its payload.
+// the object's size, never its payload. A Visual FoxPro Blob shows the same
+// marker (DQ-0242).
 bool x64_blob_marker(xbase::DbArea& area,
                      int field1,
                      const std::string& raw_value,
                      std::string& out)
 {
+    if (xbase::is_vfp_blob_field(area, field1)) {
+        std::string bytes, why;
+        out = vfp_blob_read(area, field1, raw_value, bytes, why)
+                  ? blob_marker_for_size(bytes.size())
+                  : "<blob refused: " + why + ">";
+        return true;
+    }
     if (!is_x64_blob_field(area, field1)) return false;
     const std::uint64_t id = parse_u64_or_zero(raw_value);
     if (id == 0 || id == dottalk::memo::kSpaceFilledMemoSlot) {
@@ -212,8 +240,15 @@ bool x64_blob_bytes(xbase::DbArea& area,
 {
     out.clear();
     if (ok) *ok = true;
-    if (!is_x64_blob_field(area, field1)) return false;
     std::string why;
+    if (xbase::is_vfp_blob_field(area, field1)) {
+        if (!vfp_blob_read(area, field1, raw_value, out, why)) {
+            if (ok) *ok = false;
+            if (reason) *reason = why;
+        }
+        return true;
+    }
+    if (!is_x64_blob_field(area, field1)) return false;
     const auto answer = dottalk::memo::read_blob_strict_by_id(
         memo_store_for_area(area), parse_u64_or_zero(raw_value), out, why);
     if (answer != dottalk::memo::StrictBlobAnswer::Bytes) {
@@ -343,7 +378,7 @@ MemoTextAnswer read_memo_text_strict(xbase::DbArea& area,
         }
     }
 
-    if (is_x64_blob_field(area, field1)) {
+    if (xbase::is_blob_field(area, field1)) {
         // A BLOB holds bytes, never text (B-d). Text formats carry BLOBs as
         // base64 from phase B3; until then the strict text read refuses.
         reason = "the field is a BLOB (bytes, not text); text exports carry BLOBs from phase B3";

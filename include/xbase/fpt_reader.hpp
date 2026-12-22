@@ -17,6 +17,8 @@
 //   bytes 0-3  next free block      bytes 6-7  block size
 //   block at (block number * block size): >II (block type, length) + payload
 //   block type 0 = picture (P), 1 = text (M), 2 = object (G)
+//   A Blob field (W) is also written as type 1. Measured 2026-12-22 on tables
+//   Visual FoxPro wrote: 17 of 17 blobs in two Northwind tables (DQ-0242).
 //
 // THE POINTER ENCODING IS DECIDED BY FIELD WIDTH, NEVER BY SNIFFING: width 4 is
 // a binary little-endian block number (FoxPro/VFP), width 10 is ASCII digits.
@@ -40,7 +42,7 @@ struct MemoRead {
     std::string   error;           // reason, when Error
 };
 
-// Block type a field type expects: M -> 1, G -> 2, P -> 0. -1 for any other type.
+// Block type a field type expects: M -> 1, W -> 1, G -> 2, P -> 0. -1 for any other type.
 int expected_block_type(char field_type) noexcept;
 
 // `raw_field` is the field's value as DbArea::get() returns it: the text codec

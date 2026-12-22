@@ -106,6 +106,9 @@ int main(){
     require(vm.rows.ok && vm.rows.columns[0].ftype=='M' && vm.rows.rows[0].values[0]=="caf\xc3\xa9 \xe2\x82\xac","VFP text memo");
     auto vg=a.execute_select("SELECT PIC FROM vfpmemo WHERE ID=1");
     require(vg.rows.ok && vg.rows.columns[0].ftype=='G' && vg.rows.rows[0].values[0]==ole,"VFP General raw bytes");
+    auto vw=a.execute_select("SELECT BLB FROM vfpmemo WHERE ID=1");   // DQ-0242: bytes, not text
+    require(vw.rows.ok && vw.rows.columns[0].ftype=='W' && vw.rows.rows[0].values[0]==std::string("caf\xe9 \x80",6),"VFP Blob raw bytes");
+    require(!a.execute_select("SELECT BLB FROM vfpmemo WHERE ID=3").rows.ok,"VFP Blob on another block type was read");
     auto vn=a.execute_select("SELECT NOTES, PIC FROM vfpmemo WHERE ID=2");
     require(vn.rows.ok && vn.rows.rows[0].values[0].empty() && vn.rows.rows[0].values[1].empty(),"VFP null memo");
     auto vbad=a.execute_select("SELECT NOTES FROM vfpmemo WHERE ID=3");

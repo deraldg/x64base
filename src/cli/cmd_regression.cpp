@@ -331,6 +331,7 @@ enum class RegressionValidator {
     SqlselAggAliasV1,    // 2026-12-21 alias.field inside an aggregate's expression (DQ-0234)
     SqlselSqlGapsV1,     // 2026-12-21 quoted names, ||, a literal beside COUNT(*) (DQ-0236)
     BinaryMemoLabelV1,   // 2026-12-22 a picture memo shows as a label in DISPLAY (DQ-0241)
+    VfpBlobReadV1,       // 2026-12-22 a FoxPro Blob field reads from the .fpt (DQ-0242)
     WriteForRefuseV1,    // 2026-12-15 DELETE/RECALL/REPLACE refuse a FOR they cannot use
     OdbcClientV1,        // 2026-12-16 ODBC SCHEMA / ODBC IMPORT / FORMAT ODBC wiring, no driver
     CmdHelpRootsV1,      // 2026-12-16 CMDHELP BUILD harvests every source folder, refuses a missing one
@@ -480,7 +481,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 223> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 224> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -2401,6 +2402,15 @@ constexpr std::array<RegressionSpec, 223> kRegressionSpecs{{
         false,
         false,
         RegressionValidator::BinaryMemoLabelV1,
+        true
+    },
+    {
+        "VFP_BLOB_READ",
+        "vfp_blob_read_regression.dts",
+        "A VISUAL FOXPRO BLOB FIELD (W) IS READ FROM THE .fpt (DQ-0242, found 2026-12-21 PT on the Northwind sample tables, whose category and employee pictures are Blobs). DISPLAY showed the four pointer bytes, LEN() was 4, EXPORT wrote empty values, and REPLACE wrote text over the pointer, which lost the picture. Four exact blocks on two handmade tables (tools/vfp/make_vfp_blob_fixture.py): B1 DISPLAY, ?, LEN(), SHA256(), TUPLE and LIST on a picture, text, NULL and an empty value; B2 SQLSEL, COPY MEMO and EXPORT; B3 REPLACE, scoped REPLACE, SQLSEL UPDATE and COPY TO AS are refused and the value is still there; B4 a pointer past the end of the file and a block of another kind are refused by name, and EXPORT writes nothing. NOT CLAIMED: writing a FoxPro Blob; ODBC (odbc_standalone_sqlsel reads one). The tables are only read; writes tmp/vbr_2.bin and tmp/vbr.json; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::VfpBlobReadV1,
         true
     },
     {
@@ -9977,6 +9987,99 @@ bool validate_binary_memo_label(const RegressionSpec&, const std::string& transc
     return true;
 }
 
+// VFP_BLOB_READ (2026-12-22 PT, DQ-0242): a Visual FoxPro Blob field reads as
+// the bytes in the .fpt, and nothing can write over its pointer.
+bool validate_vfp_blob_read(const RegressionSpec&, const std::string& transcript)
+{
+    const char* L = "VFP_BLOB_READ";
+    static constexpr std::array<const char*, 30> b1{{
+        "Recno: 1",
+        "Record 1",
+        "ID = 1",
+        "PIC = <blob 12 bytes>",
+        "<blob 12 bytes>",
+        "12",
+        "3c4bae649b6c0fade21c149e6ee9773e734d620fda91248a44c58b11c71f3ba9",
+        "Recno: 2",
+        "Record 2",
+        "ID = 2",
+        "PIC = <blob 5 bytes>",
+        "5",
+        "Recno: 3",
+        "Record 3",
+        "ID = 3",
+        "PIC = .NULL.",
+        "Recno: 4",
+        "Record 4",
+        "ID = 4",
+        "PIC = <blob 0 bytes>",
+        "0",
+        "Recno: 1",
+        "1 | <blob 12 bytes>",
+        "ID   PIC",
+        "1 1    Blob",
+        "2 2    Blob",
+        "3 3    .NULL.",
+        "4 4    blob",
+        "4 record(s) listed.",
+        "Cursor: Area 1 of 0 ... 511  Physical Recno 4, Logical Row 4"}};
+    static constexpr std::array<const char*, 15> b2{{
+        "SQLSEL: expression projection evaluated 4 typed TupleRow source row(s).",
+        "ID | PIC | L | H",
+        "1 | <blob 12 bytes> | 12 | 3c4bae649b6c0fade21c149e6ee9773e734d620fda91248a44c58b11c71f3ba9",
+        "2 | <blob 5 bytes> | 5 | 2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824",
+        "3 | .NULL. | .NULL. | .NULL.",
+        "4 | <blob 0 bytes> | 0 | e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "4 row(s) selected.",
+        "ID",
+        "3",
+        "1 row(s) selected.",
+        "SQLSEL: PIC is a BLOB: it cannot be compared or tested in WHERE, ON or HAVING except by IS [NOT] NULL (a BLOB is selected, stored, tested with IS [NOT] NULL, counted, measured with LENGTH or hashed with SHA256, nothing else).",
+        "Recno: 2",
+        "COPY MEMO: wrote 5 bytes, blob, to tmp/vbr_2.bin",
+        "Exported 4 records to tmp/vbr.json",
+        "EXPORT: BLOB PIC: 3 value(s), 17 byte(s), 1 NULL, sha256 d57ea76e58b161bab80b9d1d50ad870999914f05b9fd0241d4c65feeff3ee9d8"}};
+    static constexpr std::array<const char*, 14> b3{{
+        "Recno: 2",
+        "REPLACE: PIC: memo fields in FoxPro/VFP/dBASE tables are read-only for now -- writing their memo file is not built yet, and writing this field would overwrite the memo pointer. Nothing was written. Reading (?, LIST, COPY MEMO) is unaffected.",
+        "Record 2",
+        "ID = 2",
+        "PIC = <blob 5 bytes>",
+        "REPLACE: field PIC is a memo or BLOB field, which scoped REPLACE (ALL/REST/NEXT/RECORD/FOR/WHILE) does not write yet; use REPLACE on one record at a time - refusing; nothing was written.",
+        "ROLLBACK: discarded 0 change(s).",
+        "SQLSEL: transaction rolled back -- PIC: memo fields in FoxPro/VFP/dBASE tables are read-only for now -- writing their memo file is not built yet, and writing this field would overwrite the memo pointer. Nothing was written. Reading (?, LIST, COPY MEMO) is unaffected.",
+        "SQLSEL: UPDATE refused -- PIC: memo fields in FoxPro/VFP/dBASE tables are read-only for now -- writing their memo file is not built yet, and writing this field would overwrite the memo pointer. Nothing was written. Reading (?, LIST, COPY MEMO) is unaffected.",
+        "SQLSEL: expression projection evaluated 1 typed TupleRow source row(s).",
+        "ID | H",
+        "2 | 2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824",
+        "1 row(s) selected.",
+        "COPY TO AS failed: COPY TO AS X64: refused -- memo field PIC holds a value at record 1, and copying memo text into or out of a FoxPro/VFP/dBASE memo file is not built yet; the copy would keep the pointer and lose the text. Nothing was written."}};
+    static constexpr std::array<const char*, 14> b4{{
+        "Recno: 1",
+        "Record 1",
+        "ID = 1",
+        "PIC = <blob 5 bytes>",
+        "Recno: 2",
+        "Record 2",
+        "ID = 2",
+        "PIC = <blob refused: block 4096 past end of memo file>",
+        "Recno: 3",
+        "Record 3",
+        "ID = 3",
+        "PIC = <blob refused: block 9 has type 2, field expects 1>",
+        "COPY MEMO: refused: block 9 has type 2, field expects 1",
+        "EXPORT: JSON refused at row 2, field PIC: the BLOB could not be read: block 4096 past end of memo file. Nothing was exported."}};
+    if (!require_exact_transcript_block(transcript, L, "VBR-B1", b1) ||
+        !require_exact_transcript_block(transcript, L, "VBR-B2", b2) ||
+        !require_exact_transcript_block(transcript, L, "VBR-B3", b3) ||
+        !require_exact_transcript_block(transcript, L, "VBR-B4", b4)) {
+        return false;
+    }
+    std::cout << "VFP_BLOB_READ: PASS -- a FoxPro Blob reads as its bytes from the .fpt, writes to it\n"
+                 "  are refused, and a bad pointer or block is named.\n";
+    return true;
+}
+
 // WRITE_FOR_REFUSE (2026-12-15 PT): DELETE/RECALL/REPLACE refuse a FOR they
 // cannot use, before any row changes.
 bool validate_write_for_refuse(const RegressionSpec& spec, const std::string& transcript)
@@ -14926,6 +15029,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_sqlsel_sql_gaps(spec, transcript);
         case RegressionValidator::BinaryMemoLabelV1:
             return validate_binary_memo_label(spec, transcript);
+        case RegressionValidator::VfpBlobReadV1:
+            return validate_vfp_blob_read(spec, transcript);
         case RegressionValidator::WriteForRefuseV1:
             return validate_write_for_refuse(spec, transcript);
         case RegressionValidator::ReplaceScopeV1:

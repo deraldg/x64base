@@ -1,0 +1,72 @@
+* ============================================================================
+* vfp_blob_read_regression.dts -- VFP_BLOB_READ (2026-12-22 PT, DQ-0242)
+* ============================================================================
+* A Visual FoxPro Blob field (W) holds a 4-byte pointer into the .fpt file.
+* DISPLAY used to print the pointer, LEN() was 4, EXPORT wrote nothing, and
+* REPLACE wrote text over the pointer, which lost the picture.
+*   B1  DISPLAY, ?, LEN(), SHA256(), LIST and TUPLE: a picture, plain text,
+*       NULL and an empty value.
+*   B2  SQLSEL rows, LENGTH, SHA256 and IS NULL; a compare is refused.
+*   B3  every write is refused, and the value is still there after each one.
+*   B4  a pointer past the end of the .fpt and a block of another kind are
+*       refused by name, and EXPORT writes nothing.
+* The tables are handmade: tools/vfp/make_vfp_blob_fixture.py. They are only
+* read. Writes tmp/vbr_2.bin and tmp/vbr.json.
+* ============================================================================
+SET ECHO OFF
+STOP_ON_ERROR OFF
+SET PATH DBF dbf/memo
+CLOSE ALL
+
+SELECT 1
+USE VFPBLOB NOINDEX
+? "VBR-B1-BEGIN"
+GO 1
+DISPLAY
+? PIC
+? LEN(PIC)
+? SHA256(PIC)
+GO 2
+DISPLAY
+? LEN(PIC)
+GO 3
+DISPLAY
+GO 4
+DISPLAY
+? LEN(PIC)
+GO 1
+TUPLE *
+LIST ALL
+? "VBR-B1-END"
+
+? "VBR-B2-BEGIN"
+SQLSEL SELECT ID, PIC, LENGTH(PIC) AS L, SHA256(PIC) AS H FROM VFPBLOB
+SQLSEL SELECT ID FROM VFPBLOB WHERE PIC IS NULL
+SQLSEL SELECT ID FROM VFPBLOB WHERE PIC = 'hello'
+GO 2
+COPY MEMO PIC TO tmp/vbr_2.bin OVERWRITE
+EXPORT TO tmp/vbr.json JSON
+? "VBR-B2-END"
+
+? "VBR-B3-BEGIN"
+GO 2
+REPLACE PIC WITH "x"
+DISPLAY
+REPLACE ALL PIC WITH "x"
+SQLSEL UPDATE VFPBLOB SET PIC = 'x' WHERE ID = 2
+SQLSEL SELECT ID, SHA256(PIC) AS H FROM VFPBLOB WHERE ID = 2
+COPY TO dbf/sandbox/VBRX AS X64
+? "VBR-B3-END"
+
+USE VFPBLOBX NOINDEX
+? "VBR-B4-BEGIN"
+GO 1
+DISPLAY
+GO 2
+DISPLAY
+GO 3
+DISPLAY
+COPY MEMO PIC TO tmp/vbr_3.bin OVERWRITE
+EXPORT TO tmp/vbrx.json JSON
+? "VBR-B4-END"
+CLOSE ALL
