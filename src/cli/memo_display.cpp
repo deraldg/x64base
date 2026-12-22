@@ -243,8 +243,10 @@ std::string resolve_display_value(xbase::DbArea& area,
     if (!is_x64_memo_field(area, field1))
         return raw_value;
 
+    // A slot no writer has touched is all spaces; it reads as a number, but it
+    // is a blank memo (memo/memo_text_strict.hpp has the same rule).
     const std::uint64_t object_id = parse_u64_or_zero(raw_value);
-    if (object_id == 0)
+    if (object_id == 0 || object_id == dottalk::memo::kSpaceFilledMemoSlot)
         return std::string{};
 
     auto* store = memo_store_for_area(area);
@@ -256,6 +258,45 @@ std::string resolve_display_value(xbase::DbArea& area,
         return raw_value;
 
     return text;
+}
+
+// SCREEN VALUE (DQ-0241). Old tables keep pictures in memo fields, and DISPLAY
+// used to print their bytes to the terminal. A memo that is not text shows as
+// "<PNG picture 4096 bytes>" or "<binary 4096 bytes>". Only the screen gets the
+// label: resolve_display_value also feeds SQLSEL rows and TUPLE, which need the
+// memo's own bytes.
+//
+// "Not text" means a zero byte inside the value. The picture formats named here
+// all have one early on. Zeros at the END are padding some writers leave, so
+// they do not count. The FoxPro binary flag alone does not count either: it
+// means "do not translate the code page", and such a memo is often plain text.
+static bool not_text(const std::string& bytes)
+{
+    const auto last = bytes.find_last_not_of('\0');
+    if (last == std::string::npos) return !bytes.empty();
+    const auto zero = bytes.find('\0');
+    return zero != std::string::npos && zero < last;
+}
+
+static const char* picture_kind(const std::string& b)
+{
+    if (b.rfind("\x89PNG\r\n\x1a\n", 0) == 0) return "PNG picture";
+    if (b.rfind("\xFF\xD8\xFF", 0) == 0) return "JPEG picture";
+    if (b.rfind("GIF87a", 0) == 0 || b.rfind("GIF89a", 0) == 0) return "GIF picture";
+    if (b.rfind("BM", 0) == 0) return "BMP picture";
+    return "binary";
+}
+
+std::string resolve_screen_value(xbase::DbArea& area,
+                                 int field1,
+                                 const std::string& raw_value)
+{
+    std::string shown = resolve_display_value(area, field1, raw_value);
+    const auto& fields = area.fields();
+    if (field1 < 1 || field1 > static_cast<int>(fields.size())) return shown;
+    const char t = fields[static_cast<std::size_t>(field1 - 1)].type;
+    if ((t != 'M' && t != 'm') || !not_text(shown)) return shown;
+    return std::string("<") + picture_kind(shown) + " " + std::to_string(shown.size()) + " bytes>";
 }
 
 // STRICT MEMO TEXT (EXPORT ... MEMO TEXT, 2026-12-15). Unlike
