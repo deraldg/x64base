@@ -1,6 +1,12 @@
 # AIF-120: compose the generated host from the CLI's actual build inventory.
 # Keep product filters, platform exclusions and linked libraries in one home.
 find_package(unofficial-lmdb CONFIG REQUIRED)
+# dottalkpp links CURL::libcurl off Windows (cmake/X64baseHttpClient.cmake finds
+# it in src/'s scope); imported targets are directory-scoped, so find it here too
+# or the LINK_LIBRARIES copied below name a target this scope cannot see.
+if(NOT WIN32)
+  find_package(CURL QUIET)
+endif()
 get_target_property(_wb_sources dottalkpp SOURCES)
 get_target_property(_wb_source_dir dottalkpp SOURCE_DIR)
 set(_wb_runtime_sources)
