@@ -70,7 +70,7 @@ hard refusal. Two things did **not** change, and both matter:
 
 Use CDX for a table on disk and CNX for a table you edit in RAM or carry in a
 MiniDB. A CNX order follows every edit in either place. A CDX order in RAM does
-not: `LIST` leaves out new rows until you run `REINDEX CDX`.
+not: `LIST` leaves out new rows until you run `REINDEX CDX` and set the order again.
 
 CNX also lets you choose how the order is kept in memory while you work.
 `SET INDEXENGINE TO SORTED`, the default, keeps a sorted list, which is copied on
