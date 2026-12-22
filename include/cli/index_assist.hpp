@@ -54,6 +54,12 @@ std::string number_key_text(double v);
 xindex::IndexManager* self_maintaining_cdx(xbase::DbArea& area,
                                            std::vector<std::string>* tags = nullptr) noexcept;
 
+// True when the manager's container promises that deleted rows are keyed:
+// its <container>.meta carries DELETED_ROWS_KEYED=1 (DQ-0213 step 4c). An env
+// without it may come from before ruling D1 (2026-12-17) and lack the keys of
+// deleted rows. Never throws.
+bool holds_deleted_rows(const xindex::IndexManager& im) noexcept;
+
 // Make `tag` the manager's active tag and confirm it indexes 1-based field
 // `field1`. False when either fails (the caller does not use the tag).
 bool use_tag_for_field(xindex::IndexManager& im, const std::string& tag, int field1);

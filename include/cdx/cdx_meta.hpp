@@ -46,6 +46,15 @@ struct MetaRecord {
     // order and word size, so openCdx refuses a different stamp with a message
     // to rebuild (AIF-186 ruling M-d). Empty on a sidecar written before it.
     std::string lmdb_host;
+    // DQ-0213 step 4c (owner card "Simple stamp line", 2026-12-21 PT): the env
+    // keys EVERY row, deleted rows included (ruling D1, 2026-12-17). Written
+    // as DELETED_ROWS_KEYED=1 by a full BUILDLMDB and by a brand-new container.
+    // An env without it may have been built before D1 and lack the keys of
+    // deleted rows. An older binary that rewrites the sidecar drops the line
+    // (it writes only the lines it knows), so the stamp can only be lost,
+    // never claimed falsely by a rebuild. It does not stop an older binary's
+    // DELETE from erasing a key (owner accepted, the same as before 4c).
+    bool deleted_rows_keyed{false};
 };
 
 TableIdentity build_identity(const xbase::DbArea& area);
@@ -66,5 +75,10 @@ bool set_needs_rebuild(const xbase::DbArea& area, const std::string& cdx_path, b
 // when absent), and the kind of machine that built it (LMDB_HOST). BUILDLMDB
 // calls it after every tag was rebuilt.
 bool set_key_format(const xbase::DbArea& area, const std::string& cdx_path, std::uint32_t key_format, std::string* err = nullptr);
+
+// Step 4c: set or clear DELETED_ROWS_KEYED in <cdx>.meta (written from the
+// table's identity when absent). BUILDLMDB sets it after every tag was built;
+// a builder that skips deleted rows (the message-catalog seed) clears it.
+bool set_deleted_rows_keyed(const xbase::DbArea& area, const std::string& cdx_path, bool on, std::string* err = nullptr);
 
 } // namespace xindex::cdxmeta

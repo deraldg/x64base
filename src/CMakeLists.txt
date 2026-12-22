@@ -675,7 +675,8 @@ if (BUILD_TESTING AND TARGET dottalkpp)
             "-DSET=indexes"
             -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/format_golden_bytes_test.cmake")
     # AIF-186 (owner "yes" 2026-12-09): LMDB KEY_FORMAT 3 -- equal keys in
-    # record order, the LMDB_HOST stamp, and the two refusals.
+    # record order, the LMDB_HOST stamp, and the two refusals. DQ-0213 step 4c:
+    # the DELETED_ROWS_KEYED stamp and narrowing with deleted rows visible.
     add_test(NAME dottalkpp_lmdb_key_format_test
       COMMAND "${CMAKE_COMMAND}"
               "-DDOTTALKPP=$<TARGET_FILE:dottalkpp>"

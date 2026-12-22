@@ -89,6 +89,10 @@
 //     KEY_FORMAT=3 and LMDB_HOST (le64/be64). A container with a built tag in an
 //     older key format, or another host's byte order, is refused at open with
 //     "run BUILDLMDB"; this command is the upgrade.
+//   DELETED-ROWS STAMP (DQ-0213 step 4c, 2026-12-21). Once every tag is built,
+//     the .meta also gets DELETED_ROWS_KEYED=1: deleted rows are keyed (ruling
+//     D1), so SET OPTIMIZE ON may narrow with SET DELETED OFF. An index built
+//     before 2026-12-17 lacks the stamp until this command rebuilds it.
 //   BULK BUILDER (2026-12-15). By default every tag is built from ONE block-read
 //     pass over the table, each tag's keys sorted in memory and written with
 //     MDB_APPEND (see "THE BULK BUILDER" below). ROWWISE, DOTTALK_BULK=0 or
@@ -1353,6 +1357,12 @@ void cmd_BUILDLMDB(xbase::DbArea& area, std::istringstream& args)
             if (!xindex::cdxmeta::set_key_format(area, cdx_container.string(), xindex::lmdbkey::kKeyFormat, &merr) &&
                 !quiet) {
                 std::cout << "BUILDLMDB: could not record the key format: " << merr << "\n";
+            }
+            // Step 4c: both builders key deleted rows (ruling D1), so the env
+            // now holds every row; narrowing may use it under SET DELETED OFF.
+            if (!xindex::cdxmeta::set_deleted_rows_keyed(area, cdx_container.string(), true, &merr) &&
+                !quiet) {
+                std::cout << "BUILDLMDB: could not record that deleted rows are keyed: " << merr << "\n";
             }
         }
         if (!quiet || !all_built) {

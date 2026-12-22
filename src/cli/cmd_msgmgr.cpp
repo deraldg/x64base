@@ -155,6 +155,12 @@ static void stamp_rebuilt_containers(const dottalk::helpdata::MessageCatalogSeed
             if (!xindex::cdxmeta::set_key_format(area, cdx, xindex::lmdbkey::kKeyFormat, &err)) {
                 cli::cmdout::print_line("  key format stamp    : failed for " + cdx + ": " + err);
             }
+            // Step 4c: the seed's builder (message_catalog.cpp
+            // build_tag_lmdb_from_field) still skips deleted rows, so these
+            // envs must not carry the DELETED_ROWS_KEYED stamp.
+            if (!xindex::cdxmeta::set_deleted_rows_keyed(area, cdx, false, &err)) {
+                cli::cmdout::print_line("  key format stamp    : failed for " + cdx + ": " + err);
+            }
             area.close();
         } catch (const std::exception& ex) {
             cli::cmdout::print_line("  key format stamp    : failed for " + cdx + ": " + ex.what());
