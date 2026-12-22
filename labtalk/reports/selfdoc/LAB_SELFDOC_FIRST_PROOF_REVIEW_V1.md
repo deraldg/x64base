@@ -1,6 +1,6 @@
 # SelfDoc Lab -- review of the first proof artifact v1
 
-Status: AI review done 2026-12-17; OWNER REVIEW PENDING.
+Status: AI review done 2026-12-17; rerun 2026-12-22 (see the last section); OWNER REVIEW PENDING.
 Lab: `lab.selfdoc.comments_to_contracts`
 Proof: `proof.lab.selfdoc.comments_to_contracts.first_run` (state `validated`)
 Lesson: `lesson.student.selfdoc_comments_to_help`
@@ -54,3 +54,40 @@ python .\labtalk\portal\labtalk_portal.py --run-item runtime.selfdoc.comments_to
 ```
 
 Then read the new transcript under `labtalk\proofs\runs\` for F1 and F2.
+
+## Rerun 2026-12-22
+
+- Platform: Windows (Grimwood), MSVC Release, run through the portal item
+  `runtime.selfdoc.comments_to_contracts.first_lab`; return code 0, `lab_result=PASS`.
+- Build: `beta 1.e, 984597ae`, built 2026-12-21 20:57:56 PT.
+- Not the newest source. A rebuild was tried first and failed: this checkout
+  (`0c1c4bbf1`) did not compile under MSVC (`src/cli/sqlsel_statement.cpp`,
+  C3861 `__builtin_ctzll`). PR 682 fixes that upstream; the checkout had not been
+  synced to it. Between `984597ae` and `origin/development` at `f8d4c8bf9` no
+  file under `dottalkpp/data/help` changed, nor did `src/cli/cmdhelp.cpp` or
+  `src/cli/command_helpchk.cpp`, so the findings below are expected to hold there.
+- Transcript: `labtalk/proofs/runs/20261222_083337_runtime_selfdoc_comments_to_contracts_first_lab.txt`
+
+| # | 2026-12-22 | Evidence |
+|---|---|---|
+| F1 | Fixed | No Christmas banner and no `EDU_BIBLETALK QUOTE failed` line. The banner commands run from `init_interactive.ini`, which is skipped when output is captured. The INIT path list and the short startup greeting remain; neither reports a failure. |
+| F2 | Still present | The DOT CMDHELP NOTE lines are still in text order. "(nearest parent with CMakeLists.txt and src/) ..." now comes first, before the sentence it continues, and "harvested (recursively) and must exist ..." comes last. See the cause below. Ticketed as OI-099. |
+| F3 | Still present | HELP for CMDHELPCHK still omits `CMDHELPCHK USAGE`. HELP for CMDHELP likewise omits `CMDHELP USAGE`, which its source contract declares. |
+| F4 | Still present, new form | The DOT CMDHELP SUMMARY has the contract sentence followed by the older text in parentheses, "(Build / report the HELP command catalogs. ...", with its Examples and Notes. DOT CMDHELPCHK also has two similar SUMMARY lines. |
+| F5 | Still present | `likely_unregistered_contract_docs=190` (was 179), `registered_but_not_discovered=16` (was 15). The lesson's instructor note covers it. |
+| F6 | Fixed | The proof row now cites the 2026-12-22 transcript. |
+
+**F2 cause (read from the store and source, not yet fixed).** `HELP_LINE.dbf` holds
+the notes in source order: `LINEID` 14949 to 14963 match the `notes:` block. Each note is
+its own artifact, so every row has `LINE_NO` 1 and `PART_NO` 1. The CMDHELP topic
+display in `src/cli/cmdhelp.cpp` sorts by `LINE_NO`, then `PART_NO`, then text, so
+the tie falls to text. The defect is in the display order, not in the stored data.
+
+The lab also rewrote `labtalk/reports/selfdoc/lab_selfdoc_first_crosswalk_v0.md`.
+The committed copy is still the 2026-10-07 one; the transcript above
+carries the new crosswalk and scanner numbers in full.
+
+**Verdict after the rerun.** The fresh-run condition is met: F1 is cleared and F2
+is settled as a real defect that works as an exercise. What remains before
+`student_ready` is the owner's review and a setup trial by someone other than the
+author.

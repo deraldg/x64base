@@ -69,10 +69,13 @@ source comment
 
 ## Instructor Notes
 
-- Questions 2 and 3 have real answers in the October 2026 proof run: the
-  USAGE lists differ (`CMDHELPCHK USAGE` is missing from HELP), and the NOTE
-  lines came out in sorted order, which broke sentences. See
-  `reports/selfdoc/LAB_SELFDOC_FIRST_PROOF_REVIEW_V1.md`, findings F2 and F3.
+- Questions 2 and 3 have real answers in the 2026-12-22 proof run. Question 2:
+  the USAGE lists differ (`CMDHELPCHK USAGE` is missing from HELP). Question 3:
+  the NOTE lines come out in text order, which breaks sentences; the list opens
+  with "(nearest parent with CMakeLists.txt and src/)", the middle of a
+  sentence. The stored notes are in source order; the display sorts them
+  (OI-099). See `reports/selfdoc/LAB_SELFDOC_FIRST_PROOF_REVIEW_V1.md`,
+  findings F2 and F3 and the section "Rerun 2026-12-22".
   Re-check both on the current build before class: if either has been fixed,
   the question still works, but the expected answer changes.
 - The contracts scanner numbers (finding F5) count documents that look like
@@ -85,13 +88,15 @@ source comment
 ## Review Checklist (for student_ready)
 
 - [ ] Owner has read `reports/selfdoc/LAB_SELFDOC_FIRST_PROOF_REVIEW_V1.md`.
-- [ ] Fresh host run on the current build; transcript has no unrelated
-      startup failure lines (finding F1).
-- [ ] Expected answers to questions 2 and 3 checked against that run.
-- [ ] Proof row points at the newest run (finding F6).
+- [x] Fresh host run; transcript has no unrelated startup failure lines
+      (finding F1). Done 2026-12-22 on build `984597ae`.
+- [x] Expected answers to questions 2 and 3 checked against that run
+      (2026-12-22).
+- [x] Proof row points at the newest run (finding F6; 2026-12-22).
 - [ ] Setup notes tried by someone other than the author.
 
 ## Next Gate
 
-Owner review of this lesson and the proof review, then a fresh host run that
-clears the checklist above. Promote to `student_ready` only after that.
+Owner review of this lesson and the proof review, and a setup trial by someone
+other than the author. The fresh host run was done 2026-12-22. Promote to
+`student_ready` only after both.
