@@ -16,14 +16,28 @@ cross-process locks and index maintenance as the same statement typed in the
 DotTalk++ CLI. The CLI sees an ODBC commit from its next statement, and the
 driver sees a CLI commit the same way.
 
-**Status as of 2026-12-11:** 0.3.5, pre-release. Windows x64 only, no
-installer; the driver is registered by hand. Every behaviour the user guide
-describes is checked by a probe in the ODBC inspection harness.
+**Status as of 2026-12-22:** 0.3.9, pre-release, for 64-bit Windows and Linux.
+Both are built from one source and released together with the same features.
+There is no installer; you register the driver by hand.
 
-0.3.5 compiles the CLI's own SQLSEL core, so a query runs as fast through the
-driver as at the DotTalk++ prompt and returns the same rows. The change came
-from a TPC-C-derived run that found the 0.3.4-era driver about 17,000 times
-slower than the CLI on a two-table join.
+The driver compiles the CLI's own SQLSEL core (since 0.3.5), so a query runs the
+same code through the driver as at the DotTalk++ prompt.
+
+## New in 0.3.9
+
+- **Datetime (T) columns can be read**, as timestamps to the millisecond, in UTC.
+  Values are written to the millisecond too.
+- **BLOB columns** are read and written as their exact bytes.
+- **Two connections can write to one table at the same time.** Only a row that
+  another transaction holds is refused. A transaction that changes 100 or more
+  rows of a table takes the whole table instead.
+
+> **Before you update: rebuild each index on a datetime field once.** An index
+> built before 2026-12-22 is refused until you rebuild it, with `BUILDLMDB` for an
+> x64 table or `REINDEX` for an `.inx` file, in a DotTalk++ built from development
+> on or after that date. The released DotTalk++ 1.4.0-beta still builds the old
+> kind. If you use it with datetime indexes and the `lmdb` driver, stay on driver
+> 0.3.8 until the next DotTalk++ release. Other indexes need nothing.
 
 ## Two flavors, both permanent
 
@@ -33,9 +47,10 @@ names.
 
 | | `nolmdb` | `lmdb` |
 | --- | --- | --- |
-| DLL | `x64base_odbc.dll` | `x64base_odbc_lmdb.dll` |
+| Windows file | `x64base_odbc.dll` | `x64base_odbc_lmdb.dll` |
+| Linux file | `libx64base_odbc.so` | `libx64base_odbc_lmdb.so` |
 | Indexes kept current on write | CNX, in files only | CNX, and LMDB-backed CDX, every tag inside the commit |
-| LMDB | never linked or loaded | statically linked; no `lmdb.dll` to install |
+| LMDB | never linked or loaded | Windows: built in, no `lmdb.dll` to install. Linux: needs the system LMDB library |
 | LMDB-indexed tables | read, writes refused | read and written |
 | Network shares | read and written, LMDB-indexed tables read-only | read and written, LMDB-indexed tables read-only |
 
@@ -46,6 +61,14 @@ its own right, not a fallback.
 **lmdb** writes tables whose CDX index lives in LMDB, keeping every tag
 current in one LMDB transaction, so a CLI in another process sees each row in
 `SEEK` and `SET ORDER` as soon as the write commits.
+
+## What it needs
+
+- **Windows:** 64-bit, with the Microsoft Visual C++ 2015-2022 x64 runtime. A
+  32-bit program cannot load the driver.
+- **Linux:** x86-64, unixODBC 2.3.x, glibc 2.38 or newer and libstdc++ from GCC
+  13.2 or newer, for example Ubuntu 24.04, Debian 13 or Fedora 39. iODBC is not
+  supported yet. The `lmdb` flavor also needs `liblmdb.so.0`.
 
 ## Read-only unless you ask
 
@@ -65,6 +88,10 @@ and VFP tables are read, never written.
 
 ## Proven with real clients
 
+These runs were on Windows, each with the driver version current at the time. On
+Linux the driver passes the same probes, except the Windows-only network share
+ones, and is proven with Python's `pyodbc` and unixODBC's own `isql` and `iusql`.
+
 - **Microsoft Access** (64-bit): the Cascade ERP database opens whole, all 43
   linked tables and 9 pass-through views, with row counts unchanged. That run
   found the 0.3.2 fix: a blank number now reads as SQL NULL instead of
@@ -80,20 +107,20 @@ and VFP tables are read, never written.
 
 ## Not in it yet
 
-DDL (`CREATE`, `DROP`, `ALTER`), positioned updates, `INSERT ... SELECT`,
-reading datetime (T) columns, isolation levels other than READ COMMITTED, a
-setup dialog and an installer. Each is refused with a message, never ignored.
+The driver refuses these with a message: DDL (`CREATE`, `DROP`, `ALTER`),
+positioned updates, `INSERT ... SELECT`, a user name or password, and isolation
+levels above READ COMMITTED. There is also no setup dialog and no installer.
 
-## JDBC: design only
+## JDBC: no driver yet
 
 Java programs are the next client family: BI and ETL tools, DBeaver, app
 servers, student Java code, and later a JVM on a mainframe. ODBC cannot reach
 all of them, because a JDBC-to-ODBC bridge needs an ODBC driver manager, and
 z/OS has none. The plan (AIF-196, scoped and approved 2026-12-12) is an
-open-source, pure-Java Type 4 JDBC driver that talks to a dedicated x64base SQL
-server process. The first step, the J0 wire protocol specification with golden
-test frames, is written (`docs/contracts/X64BASE_XWP_V1.md`). **No driver is
-built yet.** Scoping:
+open-source, pure-Java Type 4 JDBC driver that talks to the x64base SQL server.
+The wire protocol is written (`docs/contracts/X64BASE_XWP_V1.md`) and the server,
+`x64base_sqld`, speaks it as an alpha that accepts connections from its own
+machine only. **The Java driver itself is not built yet.** Scoping:
 [X64BASE_JDBC_DRIVER_SCOPING_V1.md](https://github.com/deraldg/x64base/blob/development/docs/maintenance/X64BASE_JDBC_DRIVER_SCOPING_V1.md).
 
 ## Where the current state lives
@@ -104,6 +131,8 @@ The surface moves faster than this page.
   is the authority for installing, connecting and what a write accepts.
 - [Release notes](https://github.com/deraldg/x64base/blob/development/bindings/odbc/RELEASE_NOTES.md)
   record every version, with the inspection run that verified it.
-- Downloads: [0.3.5 nolmdb](https://github.com/deraldg/x64base/releases/tag/odbc-v0.3.5-nolmdb)
-  and [0.3.5 lmdb](https://github.com/deraldg/x64base/releases/tag/odbc-v0.3.5-lmdb),
+- [The ODBC capability matrix](https://github.com/deraldg/x64base/blob/development/docs/manuals/user/odbc-capability-matrix.md)
+  lists every ODBC function and client, with the evidence for each status.
+- Downloads, Windows and Linux: [0.3.9 nolmdb](https://github.com/deraldg/x64base/releases/tag/odbc-v0.3.9-nolmdb)
+  and [0.3.9 lmdb](https://github.com/deraldg/x64base/releases/tag/odbc-v0.3.9-lmdb),
   or [all releases](https://github.com/deraldg/x64base/releases).
