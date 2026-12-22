@@ -558,7 +558,15 @@ HAVING, ORDER BY, LIMIT, DISTINCT, SET CASE ON and an active index order in
 some seeds; writes between): see the PR for totals. All specs: see the PR.
 Windows: tools/checks/pr/Check-CG2GROUP-Windows.ps1.
 
-Next: CG-3, the docs.
+Merged as PR 651.
+
+## Step 2 CG-3: the docs (DQ-0247)
+
+Teaching document COLUMN_COPY_BATCHES_EXPLAINED_V1.md beside this file (credit, words, a
+Mermaid flow, a worked block run as written, the fallback reasons, the proof and the numbers);
+SQLsel manual section 11b; performance manual habit 7. Found while writing: a WHERE with
+CTOD('...') is not folded into a constant, so the copy cannot use it (DQ-0248, open); DATE '...'
+works.
 
 ## Next
 
