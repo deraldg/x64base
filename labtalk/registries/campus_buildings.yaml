@@ -20,6 +20,12 @@
 # is defined there, and that every `building:` in campus_services.yaml is a slug
 # here.
 #
+# "Building" is a display label, not a model (owner 2026-12-17: "it's really
+# just labeled cells and arrays ... we Darwin them out right away"). A row is a
+# label plus a list of ids. Do not add rooms, nesting or behavior on top of it,
+# and do not distinguish software buildings from the house dataset's physical
+# BUILDING/ROOMS tables; drop or rename the word whenever something better wins.
+#
 # best_proof_state uses the proof-state vocabulary in proofs.d/_header.yaml and
 # names the strongest state any member has reached, not the building's average.
 
