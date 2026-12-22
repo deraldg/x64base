@@ -6821,11 +6821,9 @@ bool try_xcol_aggregate(QueryExecution& execution, const std::string& from_claus
             auto compiled = dottalk::expr::compile_where(item.source);
             std::string expr_why;
             dottalk::expr::BatchNumeric prepared;
-            // No qualifiers: the row path refuses alias.field inside an
-            // aggregate argument today (DQ-0234), so the copy must not
-            // answer it either (ruling CG-b). Pass {table.alias, table.name}
-            // here when DQ-0234 lands.
-            if (!compiled || !prepared.prepare(compiled.program.get(), *area, {}, &expr_why)) {
+            // alias.field and table.field bind over this one table, as the
+            // row path resolves them (DQ-0234; ruling CG-b: same answers).
+            if (!compiled || !prepared.prepare(compiled.program.get(), *area, {table.alias, table.name}, &expr_why)) {
                 why = "an item the copy does not answer (" + item.label + (expr_why.empty() ? "" : ": " + expr_why) + ")";
                 return false;
             }
@@ -7710,6 +7708,21 @@ bool execute_aggregate_term(QueryExecution& execution, const std::string& tail,
             diagnostic(execution, DiagnosticCode::Syntax) << "SQLSEL: could not compile aggregate argument '" << item.source
                       << "': " << compiled.error << ".\n";
             return false;
+        }
+        // DQ-0234 (2026-12-21 PT): over one FROM item the source columns carry
+        // no qualifier, so SUM(D.UnitPrice * D.Quantity) FROM OrderDetails AS D
+        // found nothing, while SUM(D.Quantity) worked. A qualified name inside
+        // the argument now settles by the bare column's own rule
+        // (resolve_result_column): only when the qualifier names that one item
+        // and it has the column. Any other name stays as written, so the check
+        // below refuses it by the name the statement used.
+        if (aggregate_table) {
+            dottalk::expr::for_each_field_name(compiled.program.get(), [&](std::string& name) {
+                if (name.find('.') == std::string::npos) return;
+                std::size_t at = 0;
+                std::string ignored;
+                if (resolve_result_column(source, name, at, ignored, aggregate_table)) name = source.columns[at].name;
+            });
         }
         // Unknown-name fix B: an aggregate argument names source columns only.
         if (const auto unknown = unknown_name_in_layout(compiled.program.get(), source.columns)) {

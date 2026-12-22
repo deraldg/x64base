@@ -328,6 +328,7 @@ enum class RegressionValidator {
     CountEvalRefuseV1,   // 2026-12-15 COUNT refuses a predicate it cannot evaluate
     EmptyTableNavV1,     // 2026-12-21 GO / TOP / BOTTOM / DISPLAY on a table with no records (DQ-0240)
     LegacyMemoNoDtxV1,   // 2026-12-21 opening a FoxPro memo table creates no .dtx (DQ-0239)
+    SqlselAggAliasV1,    // 2026-12-21 alias.field inside an aggregate's expression (DQ-0234)
     WriteForRefuseV1,    // 2026-12-15 DELETE/RECALL/REPLACE refuse a FOR they cannot use
     OdbcClientV1,        // 2026-12-16 ODBC SCHEMA / ODBC IMPORT / FORMAT ODBC wiring, no driver
     CmdHelpRootsV1,      // 2026-12-16 CMDHELP BUILD harvests every source folder, refuses a missing one
@@ -477,7 +478,7 @@ struct RegressionSpec {
 // compile error ("too many initializers"), which is the safe failure -- but it
 // is a recurring papercut: it happened when CNXLIVE was added on 2026-07-31.
 // Bump it when you add a regression.
-constexpr std::array<RegressionSpec, 220> kRegressionSpecs{{
+constexpr std::array<RegressionSpec, 221> kRegressionSpecs{{
     {
         "COUNT_LIST_VERBOSE",
         "count_list_verbose_regression.dts",
@@ -2371,6 +2372,15 @@ constexpr std::array<RegressionSpec, 220> kRegressionSpecs{{
         false,
         false,
         RegressionValidator::LegacyMemoNoDtxV1,
+        true
+    },
+    {
+        "SQLSEL_AGG_ALIAS",
+        "sqlsel_agg_alias_regression.dts",
+        "ALIAS.FIELD INSIDE AN AGGREGATE'S EXPRESSION WORKS OVER ONE TABLE (DQ-0234, found 2026-12-21 PT by the Northwind tester). SUM(D.UnitPrice * D.Quantity) FROM OrderDetails AS D said column 'D.UnitPrice' was not found, while SUM(D.Quantity), the same expression without the alias, and the same expression in a join all worked: over one table the source columns carry no qualifier, and only bare aggregate arguments knew the rule that settles one. Expressions now settle by that same rule (the qualifier must name the one table or its alias). SqlselAggAliasV1 grades five exact blocks: A1 to A4 ask each question with and without the alias and the two answers must agree (SUM / AVG, GROUP BY and HAVING over expressions, CASE, COUNT(DISTINCT), aggregate arithmetic, a derived table), and R1 keeps the refusals (another table's qualifier, a column the table lacks). XCOL_SQLSEL_AGG block G13 grades the same question read from the column copy. Disk sandbox (dbf/sandbox), AAFIX erased at both ends; mints no catalog row. Explicit-run until soaked.",
+        false,
+        false,
+        RegressionValidator::SqlselAggAliasV1,
         true
     },
     {
@@ -8592,8 +8602,8 @@ bool validate_xcol_sqlsel_agg(const std::string& transcript)
         "SQLSEL: aggregation produced 0 group row(s) from 19802 source row(s)."}};
     // CG-1 (DQ-0245, 2026-12-21 PT): SUM / AVG of + - * / over N/F fields from
     // the copy, the same lines under OFF; blank B reads 0; a NULL operand, a
-    // function call, a C field and an alias-qualified field (refused by
-    // the rows too, DQ-0234) send the statement to the rows.
+    // function call and a C field send the statement to the rows. An
+    // alias.field is answered from the copy, a wrong qualifier refused (DQ-0234).
     // CG-2 (DQ-0246, 2026-12-22 PT): GROUP BY from the copy (two keys with
     // ORDER BY, a NULL date key with HAVING / ORDER BY DESC / LIMIT, a NULL
     // number key over 1,001 groups), the same lines under OFF, then three
@@ -8667,7 +8677,7 @@ bool validate_xcol_sqlsel_agg(const std::string& transcript)
         "SQLSEL: LIMIT reached; 19801 more row(s) available.",
         "XCOL: SQLSEL aggregate not read from the column copy (a GROUP BY key the copy does not answer (G + 1))",
         "SQLSEL: aggregation produced 0 group row(s) from 19802 source row(s)."}};
-    static constexpr std::array<const char*, 27> g13{{
+    static constexpr std::array<const char*, 32> g13{{
         "XCOL: SQLSEL aggregate read from the column copy (1 of 3 blocks skipped, 1 decided row by row)",
         "SQLSEL: aggregation produced 1 group row(s) from 9901 source row(s).",
         "SUM(A * 2) | AVG(E * (1 - G)) | SUM(E / 7) | SUM(A / G) | COUNT(*)",
@@ -8693,8 +8703,13 @@ bool validate_xcol_sqlsel_agg(const std::string& transcript)
         "1380388.100000",
         "XCOL: SQLSEL aggregate not read from the column copy (an item the copy does not answer (SUM(C + C): field C is not N or F))",
         "SQLSEL: SUM(C + C) requires a numeric column (got type 'C').",
-        "XCOL: SQLSEL aggregate not read from the column copy (an item the copy does not answer (SUM(X.A * 2): a qualifier the table does not answer to (X.A)))",
-        "SQLSEL: column 'X.A' was not found in XSAFIX."}};
+        "XCOL: SQLSEL aggregate read from the column copy (0 of 3 blocks skipped)",
+        "SQLSEL: aggregation produced 1 group row(s) from 19802 source row(s).",
+        "396040398.000000",
+        "SQLSEL: aggregation produced 1 group row(s) from 19802 source row(s).",
+        "396040398.000000",
+        "XCOL: SQLSEL aggregate not read from the column copy (an item the copy does not answer (SUM(Z.A * 2): a qualifier the table does not answer to (Z.A)))",
+        "SQLSEL: column 'Z.A' was not found in XSAFIX."}};
     if (!require_xcol_agg_lines(transcript, "XSA-G1", g1) ||
         !require_xcol_agg_lines(transcript, "XSA-G2", g2) ||
         !require_xcol_agg_lines(transcript, "XSA-G3", g3) ||
@@ -9678,6 +9693,84 @@ bool validate_legacy_memo_no_dtx(const RegressionSpec& spec, const std::string& 
     }
     std::cout << "LEGACY_MEMO_NO_DTX: PASS -- a FoxPro memo table gains no .dtx from CREATE or\n"
                  "  USE, and an x64 memo table still keeps its memos in one.\n";
+    return true;
+}
+
+// SQLSEL_AGG_ALIAS (2026-12-21 PT, DQ-0234): alias.field inside an aggregate's
+// expression over one table answers what the bare name answers.
+bool validate_sqlsel_agg_alias(const RegressionSpec&, const std::string& transcript)
+{
+    const char* L = "SQLSEL_AGG_ALIAS";
+    static constexpr std::array<const char*, 12> a1{{
+        "SQLSEL: aggregation produced 1 group row(s) from 4 source row(s).",
+        "T | V",
+        "143.900000 | 57.370000",
+        "1 row(s) selected.",
+        "SQLSEL: aggregation produced 1 group row(s) from 4 source row(s).",
+        "T | V",
+        "143.900000 | 57.370000",
+        "1 row(s) selected.",
+        "SQLSEL: aggregation produced 1 group row(s) from 4 source row(s).",
+        "T | V",
+        "143.900000 | 57.370000",
+        "1 row(s) selected."}};
+    static constexpr std::array<const char*, 22> a2{{
+        "SQLSEL: aggregate ORDER BY D.GRP ASC -- materialized sort over 1 group(s).",
+        "SQLSEL: aggregation produced 1 group row(s) from 4 source row(s).",
+        "GRP | T",
+        "B | 109.900000",
+        "1 row(s) selected.",
+        "SQLSEL: aggregate ORDER BY GRP ASC -- materialized sort over 1 group(s).",
+        "SQLSEL: aggregation produced 1 group row(s) from 4 source row(s).",
+        "GRP | T",
+        "B | 109.900000",
+        "1 row(s) selected.",
+        "SQLSEL: aggregate ORDER BY M ASC -- materialized sort over 2 group(s).",
+        "SQLSEL: aggregation produced 2 group row(s) from 4 source row(s).",
+        "M | N",
+        "0 | 2",
+        "1 | 2",
+        "2 row(s) selected.",
+        "SQLSEL: aggregate ORDER BY M ASC -- materialized sort over 2 group(s).",
+        "SQLSEL: aggregation produced 2 group row(s) from 4 source row(s).",
+        "M | N",
+        "0 | 2",
+        "1 | 2",
+        "2 row(s) selected."}};
+    static constexpr std::array<const char*, 8> a3{{
+        "SQLSEL: aggregation produced 1 group row(s) from 4 source row(s).",
+        "S | N | R",
+        "14.000000 | 4 | 3.400000",
+        "1 row(s) selected.",
+        "SQLSEL: aggregation produced 1 group row(s) from 4 source row(s).",
+        "S | N | R",
+        "14.000000 | 4 | 3.400000",
+        "1 row(s) selected."}};
+    static constexpr std::array<const char*, 12> a4{{
+        "SQLSEL: expression projection evaluated 4 typed TupleRow source row(s).",
+        "SQLSEL: derived table Q run once -- 4 row(s), kept in memory for the statement.",
+        "SQLSEL: aggregation produced 1 group row(s) from 4 source row(s).",
+        "T",
+        "34.000000",
+        "1 row(s) selected.",
+        "SQLSEL: expression projection evaluated 4 typed TupleRow source row(s).",
+        "SQLSEL: derived table Q run once -- 4 row(s), kept in memory for the statement.",
+        "SQLSEL: aggregation produced 1 group row(s) from 4 source row(s).",
+        "T",
+        "34.000000",
+        "1 row(s) selected."}};
+    static constexpr std::array<const char*, 2> r1{{
+        "SQLSEL: column 'Z.PRICE' was not found in AAFIX.",
+        "SQLSEL: column 'D.NOSUCH' was not found in AAFIX."}};
+    if (!require_exact_transcript_block(transcript, L, "AA-A1", a1) ||
+        !require_exact_transcript_block(transcript, L, "AA-A2", a2) ||
+        !require_exact_transcript_block(transcript, L, "AA-A3", a3) ||
+        !require_exact_transcript_block(transcript, L, "AA-A4", a4) ||
+        !require_exact_transcript_block(transcript, L, "AA-R1", r1)) {
+        return false;
+    }
+    std::cout << "SQLSEL_AGG_ALIAS: PASS -- alias.field and table.field inside an aggregate's\n"
+                 "  expression answer as the bare name does, and a wrong qualifier is refused.\n";
     return true;
 }
 
@@ -14624,6 +14717,8 @@ bool validate_regression_transcript(const RegressionSpec& spec,
             return validate_empty_table_nav(spec, transcript);
         case RegressionValidator::LegacyMemoNoDtxV1:
             return validate_legacy_memo_no_dtx(spec, transcript);
+        case RegressionValidator::SqlselAggAliasV1:
+            return validate_sqlsel_agg_alias(spec, transcript);
         case RegressionValidator::WriteForRefuseV1:
             return validate_write_for_refuse(spec, transcript);
         case RegressionValidator::ReplaceScopeV1:

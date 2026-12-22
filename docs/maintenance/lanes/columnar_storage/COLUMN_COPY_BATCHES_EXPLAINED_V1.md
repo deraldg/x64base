@@ -149,7 +149,7 @@ reasons:
 | `no WHERE term the copy can decide` | No WHERE term is a field compared with a constant; `CTOD('...')` is not folded, write `DATE '...'` |
 | `WHERE is undecided for record N` | A WHERE cell the batch cannot decide (NULL, blank, `1e5`) or a term the zone rules never judge |
 | `a NULL in an aggregate argument (record N)` | The row path's arithmetic treats NULL its own way |
-| `an item the copy does not answer (...)` | A function call (`ROUND`), a C field in arithmetic, DISTINCT, alias.field inside an argument (DQ-0234) |
+| `an item the copy does not answer (...)` | A function call (`ROUND`), a C field in arithmetic, DISTINCT |
 | `a GROUP BY key the copy does not answer (...)` | An expression or a select alias as key, or a key of another type than N, F, D, C |
 | `a GROUP BY value the copy does not hold (...)` | A blank or not-a-number key cell |
 | `a GROUP BY text the copy does not compare as the rows do (...)` | A text key that looks like a number: the rows call `0012` and `12` equal |

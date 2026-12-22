@@ -315,4 +315,9 @@ bool row_knows_name(const RecordView& rv, const std::string& name);
 // read, the way VFP does ("Variable 'X' is not found", SQL error 1806).
 std::optional<std::string> first_unknown_name(const Expr* e, const RecordView& rv);
 
+// Calls `fn` on the name of every field reference in `e`, walking the same
+// node kinds as first_unknown_name; `fn` may change the name. Lets a caller
+// settle a qualified name (T.FIELD) once, before any row is read (DQ-0234).
+void for_each_field_name(Expr* e, const std::function<void(std::string&)>& fn);
+
 }} // namespace dottalk::expr

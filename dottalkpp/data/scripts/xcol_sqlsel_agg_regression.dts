@@ -33,6 +33,7 @@
 * G13 (CG-1, 2026-12-21 PT) SUM / AVG of + - * / over N/F fields from the
 * copy, the same under OFF; a blank field reads 0; a NULL operand, a
 * function call and a C field send the statement to the rows.
+* An alias.field in the argument is answered from the copy too (DQ-0234).
 * G14 (CG-2, 2026-12-22 PT, DQ-0246) GROUP BY from the copy (two keys, a
 * NULL date key with HAVING / ORDER BY DESC / LIMIT, a NULL number key over
 * 1,001 groups), the same under OFF; then a blank key cell, more than 10,000
@@ -158,6 +159,10 @@ SQLSEL SELECT SUM(F * 2) FROM XSAFIX
 SQLSEL SELECT SUM(ROUND(E, 1)) FROM XSAFIX
 SQLSEL SELECT SUM(C + C) FROM XSAFIX
 SQLSEL SELECT SUM(X.A * 2) FROM XSAFIX AS X
+SET COLUMNAR OFF
+SQLSEL SELECT SUM(X.A * 2) FROM XSAFIX AS X
+SET COLUMNAR AUTO
+SQLSEL SELECT SUM(Z.A * 2) FROM XSAFIX AS X
 FORMULA "XSA-G13-END"
 
 FORMULA "XSA-G14-BEGIN"
