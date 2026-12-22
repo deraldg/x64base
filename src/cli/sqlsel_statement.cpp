@@ -6685,6 +6685,18 @@ struct XcolAggregate {
     std::uint32_t dirty = 0;      // C3b: blocks changed since the copy, read from the table
     std::uint64_t new_rows = 0;   // C3b: rows past the copy's end, read from the table
     std::vector<XcolAggregateItem> items;
+    // CG-2 (DQ-0246): GROUP BY answered from the copy. One entry per group in
+    // first-appearance (record) order, as the row path files them: the key
+    // cells as the row path reads them from the group's first record, and
+    // that group's counts and sums. Empty when there is no GROUP BY.
+    struct Group {
+        std::vector<std::string> key_values;
+        std::vector<dottalk::TupleCellKind> key_kinds;
+        std::uint64_t rows = 0;
+        std::vector<XcolAggregateItem> items;
+    };
+    bool grouped = false;
+    std::vector<Group> groups;
 };
 
 #ifndef SQLSEL_CORE_ONLY
@@ -6698,6 +6710,18 @@ bool xcol_undecided_enabled() {
     return on;
 }
 
+// CG-2 (DQ-0246, 2026-12-22 PT): GROUP BY from the copy. Ruling CG-e: past
+// 10,000 groups the statement goes to the rows. DOTTALK_XCOL_GROUP=0 sends
+// every GROUP BY to the rows, as before CG-2.
+constexpr std::size_t kXcolGroupLimit = 10000;
+bool xcol_group_enabled() {
+    static const bool on = [] {
+        const char* v = std::getenv("DOTTALK_XCOL_GROUP");
+        return !(v && (std::string(v) == "0" || up(v) == "OFF"));
+    }();
+    return on;
+}
+
 // The trace text for an aggregate the column copy answered, shared by the
 // aggregate path and the lone COUNT(*) path (columnar demo round, 2026-12-20 PT).
 std::string xcol_aggregate_used_text(const XcolAggregate& xagg) {
@@ -6705,6 +6729,8 @@ std::string xcol_aggregate_used_text(const XcolAggregate& xagg) {
                        std::to_string(xagg.blocks) + " blocks skipped";
     if (xagg.undecided > 0)
         line += ", " + std::to_string(xagg.undecided) + " decided row by row";
+    if (xagg.grouped)   // CG-2
+        line += ", " + std::to_string(xagg.groups.size()) + " group(s)";
     if (xagg.dirty > 0 || xagg.new_rows > 0)   // C3b
         line += "; " + std::to_string(xagg.dirty) + " changed block(s) and " +
                 std::to_string(xagg.new_rows) + " new row(s) read from the table";
@@ -6715,7 +6741,8 @@ std::string xcol_aggregate_used_text(const XcolAggregate& xagg) {
 
 bool try_xcol_aggregate(QueryExecution& execution, const std::string& from_clause,
                         const std::string& where_text, const std::vector<AggregateItem>& items,
-                        XcolAggregate& out, QueryResult& source, std::string& why) {
+                        XcolAggregate& out, QueryResult& source, std::string& why,
+                        const std::string& group_text = std::string{}) {
     out = XcolAggregate{};
     if (!execution.cli) { why = "no CLI session"; return false; }
     if (!cli::xcol::skip_enabled()) { why = "SET COLUMNAR OFF"; return false; }
@@ -6739,9 +6766,56 @@ bool try_xcol_aggregate(QueryExecution& execution, const std::string& from_claus
     // numbers, computed per block by the shared batch evaluator.
     std::vector<int> item_expr(items.size(), -1);
     std::vector<dottalk::expr::BatchNumeric> exprs;
+    // CG-2 (DQ-0246, ruling CG-a): GROUP BY keys are bare fields of this
+    // table (N, F, D or C), read from the copy. Anything else -- an
+    // expression, a select alias, another type -- goes to the rows.
+    std::vector<std::size_t> key_col;        // index into fields
+    const auto add_field = [&](int f1, char t, char plain) {
+        const auto at = std::find(fields.begin(), fields.end(), f1);
+        if (at != fields.end()) {
+            if (plain) plain_field[static_cast<std::size_t>(at - fields.begin())] = 1;
+            return static_cast<std::size_t>(at - fields.begin());
+        }
+        fields.push_back(f1); col_type.push_back(t); plain_field.push_back(plain);
+        return fields.size() - 1;
+    };
+    const auto bare_field = [&](std::string name) -> std::optional<std::size_t> {
+        name = trim(name);
+        if (!is_bare_column(name)) return std::nullopt;
+        if (const std::size_t dot = name.find('.'); dot != std::string::npos) {
+            if (!qualifier_matches(table, name.substr(0, dot))) return std::nullopt;
+            name = name.substr(dot + 1);
+        }
+        return field_index_ci(*area, name);
+    };
+    if (!group_text.empty()) {
+        if (!xcol_group_enabled()) { why = "GROUP BY (DOTTALK_XCOL_GROUP=0)"; return false; }
+        out.grouped = true;
+        for (const std::string& token : split_csv(group_text)) {
+            const auto index = bare_field(token);
+            if (!index) { why = "a GROUP BY key the copy does not answer (" + trim(token) + ")"; return false; }
+            const char t = static_cast<char>(std::toupper(static_cast<unsigned char>(area->fields()[*index].type)));
+            if (t != 'N' && t != 'F' && t != 'D' && t != 'C') {
+                why = "a GROUP BY key the copy does not answer (" + trim(token) + ": type " + std::string(1, t) + ")";
+                return false;
+            }
+            key_col.push_back(add_field(static_cast<int>(*index) + 1, t, 0));
+        }
+    }
     for (std::size_t i = 0; i < items.size(); ++i) {
         const AggregateItem& item = items[i];
         if (item.kind == AggregateKind::CountStar) continue;
+        if (out.grouped && item.kind == AggregateKind::None) {
+            // A grouped column: the row path prints the group key. One that is
+            // not a key is the row path's own error to report.
+            const auto index = item.post_expression || item.argument_expression
+                ? std::optional<std::size_t>{} : bare_field(item.source);
+            bool is_key = false;
+            for (const std::size_t k : key_col)
+                if (index && fields[k] == static_cast<int>(*index) + 1) is_key = true;
+            if (!is_key) { why = "an item the copy does not answer (" + item.label + ")"; return false; }
+            continue;
+        }
         if (item.argument_expression && !item.distinct && !item.post_expression &&
             (item.kind == AggregateKind::Sum || item.kind == AggregateKind::Avg)) {
             auto compiled = dottalk::expr::compile_where(item.source);
@@ -6788,11 +6862,7 @@ bool try_xcol_aggregate(QueryExecution& execution, const std::string& from_claus
         const bool date_ok = t == 'D' && (item.kind == AggregateKind::Count ||
                                           item.kind == AggregateKind::Min || item.kind == AggregateKind::Max);
         if (!number && !date_ok) { why = "an item the copy does not answer (" + item.label + ")"; return false; }
-        const int f1 = static_cast<int>(*index) + 1;
-        const auto at = std::find(fields.begin(), fields.end(), f1);
-        item_col[i] = static_cast<std::size_t>(at - fields.begin());
-        if (at == fields.end()) { fields.push_back(f1); col_type.push_back(t); plain_field.push_back(1); }
-        else plain_field[item_col[i]] = 1;
+        item_col[i] = add_field(static_cast<int>(*index) + 1, t, 1);
     }
 
     // The WHERE must bind and be decided (True or False) for every block.
@@ -6888,12 +6958,30 @@ bool try_xcol_aggregate(QueryExecution& execution, const std::string& from_claus
         double mn = 0.0, mx = 0.0;
         std::uint64_t mn_rec = 0, mx_rec = 0;
     };
-    std::vector<Col> cols(fields.size());
+    // One accumulator per group (CG-2); a statement without GROUP BY is
+    // one group, summed exactly as before.
+    struct Acc {
+        std::uint64_t first = 0, rows = 0;
+        std::vector<Col> cols;
+        std::vector<double> expr_sums;
+        std::vector<std::size_t> expr_counts;
+    };
+    std::vector<Acc> accs;
+    const auto new_acc = [&](std::uint64_t first) {
+        Acc a;
+        a.first = first;
+        a.cols.resize(fields.size());
+        a.expr_sums.assign(exprs.size(), 0.0);
+        a.expr_counts.assign(exprs.size(), 0);
+        accs.push_back(std::move(a));
+    };
+    if (!out.grouped) new_acc(0);
+    std::unordered_map<std::string, std::uint32_t> group_of;
+    std::string key_text;
+    std::vector<std::uint32_t> row_group;          // CG-2: the group of each selected row
     cli::xcol::BlockValues bv, wbv;
     std::vector<std::uint32_t> selection;          // CG-1: rows of the block the WHERE takes
     std::vector<double> expr_values;
-    std::vector<double> expr_sums(exprs.size(), 0.0);
-    std::vector<std::size_t> expr_counts(exprs.size(), 0);
     bool ok = true;
     const auto decode = [](const unsigned char* p, char type) {
         double v = 0.0;
@@ -6955,12 +7043,70 @@ bool try_xcol_aggregate(QueryExecution& execution, const std::string& from_claus
         } else {
             dottalk::expr::select_batch(nullptr, tb, selection, nullptr);
         }
+        row_group.clear();
         for (const std::uint32_t r : selection) {
             const std::uint64_t recno = bv.first + r;
             ++out.rows;
+            std::uint32_t g = 0;
+            if (out.grouped) {
+                // The row path's group equality (row_in_group: value_equal,
+                // NULL kinds equal), as one exact key per row. A key cell
+                // whose equality the copy cannot reproduce goes to the rows.
+                key_text.clear();
+                for (const std::size_t k : key_col) {
+                    const unsigned char st = bv.status[k][r];
+                    if (st == 1) { key_text += "\x01"; continue; }
+                    const std::string& name = area->fields()[static_cast<std::size_t>(fields[k] - 1)].name;
+                    if (st != 0) {
+                        why = "a GROUP BY value the copy does not hold (field " + name +
+                              ", record " + std::to_string(recno) + ")";
+                        ok = false;
+                        break;
+                    }
+                    const unsigned char* p = bv.values[k].data() + static_cast<std::size_t>(r) * reader.value_bytes(k);
+                    key_text += "\x02";
+                    if (col_type[k] == 'N' || col_type[k] == 'F') {
+                        double v = 0.0;
+                        std::memcpy(&v, p, 8);
+                        if (v == 0.0) v = 0.0;   // -0 equals 0
+                        key_text.append(reinterpret_cast<const char*>(&v), 8);
+                    } else if (col_type[k] == 'D') {
+                        key_text.append(reinterpret_cast<const char*>(p), 8);
+                    } else {
+                        const std::uint32_t w = reader.value_bytes(k);
+                        bool plain = true;
+                        for (std::uint32_t i = 0; plain && i < w; ++i) plain = p[i] >= 0x20 && p[i] < 0x7f;
+                        std::string text = plain ? trim(std::string(reinterpret_cast<const char*>(p), w)) : std::string{};
+                        if (!plain || is_numeric_literal(text)) {
+                            why = std::string("a GROUP BY text the copy does not compare as the rows do (field ") +
+                                  name + ", record " + std::to_string(recno) + ")";
+                            ok = false;
+                            break;
+                        }
+                        text = sql_text_key(std::move(text));
+                        const std::uint32_t n = static_cast<std::uint32_t>(text.size());
+                        key_text.append(reinterpret_cast<const char*>(&n), 4);
+                        key_text += text;
+                    }
+                }
+                if (!ok) break;
+                const auto [it, fresh] = group_of.try_emplace(key_text, static_cast<std::uint32_t>(accs.size()));
+                if (fresh) {
+                    if (accs.size() >= kXcolGroupLimit) {
+                        why = "more than " + std::to_string(kXcolGroupLimit) + " groups";
+                        ok = false;
+                        break;
+                    }
+                    new_acc(recno);
+                }
+                g = it->second;
+            }
+            row_group.push_back(g);
+            Acc& acc = accs[g];
+            ++acc.rows;
             for (std::size_t k = 0; k < fields.size(); ++k) {
                 if (!plain_field[k]) continue;
-                Col& c = cols[k];
+                Col& c = acc.cols[k];
                 const unsigned char st = bv.status[k][r];
                 if (st == 1) { ++c.nulls; continue; }
                 if (st != 0) {
@@ -6986,8 +7132,11 @@ bool try_xcol_aggregate(QueryExecution& execution, const std::string& from_claus
         for (std::size_t e = 0; ok && e < exprs.size(); ++e) {
             expr_values.clear();
             if (!exprs[e].compute(tb, selection, cell_is_blank, true, expr_values, &why)) { ok = false; break; }
-            for (const double v : expr_values) expr_sums[e] += v;
-            expr_counts[e] += expr_values.size();
+            for (std::size_t i = 0; i < expr_values.size(); ++i) {
+                Acc& acc = accs[row_group[i]];
+                acc.expr_sums[e] += expr_values[i];
+                ++acc.expr_counts[e];
+            }
         }
         if (ok && !all_decided) {
             why = "WHERE is undecided for record " + std::to_string(bv.first + deferred) + " (block " +
@@ -6995,18 +7144,20 @@ bool try_xcol_aggregate(QueryExecution& execution, const std::string& from_claus
             ok = false;
         }
     }
-    if (ok) {
-        out.items.resize(items.size());
+    // The results of one group's accumulator, MIN / MAX read back as the
+    // chosen record's own text.
+    const auto finish = [&](const Acc& acc, std::vector<XcolAggregateItem>& xitems) {
+        xitems.resize(items.size());
         for (std::size_t i = 0; i < items.size(); ++i) {
             const AggregateItem& item = items[i];
-            if (item.kind == AggregateKind::CountStar) continue;
-            XcolAggregateItem& x = out.items[i];
+            if (item.kind == AggregateKind::CountStar || item.kind == AggregateKind::None) continue;
+            XcolAggregateItem& x = xitems[i];
             if (item_expr[i] >= 0) {   // CG-1: never NULL or blank (NULL operands go to rows)
-                x.value_count = expr_counts[static_cast<std::size_t>(item_expr[i])];
-                x.sum = expr_sums[static_cast<std::size_t>(item_expr[i])];
+                x.value_count = acc.expr_counts[static_cast<std::size_t>(item_expr[i])];
+                x.sum = acc.expr_sums[static_cast<std::size_t>(item_expr[i])];
                 continue;
             }
-            const Col& c = cols[item_col[i]];
+            const Col& c = acc.cols[item_col[i]];
             x.nulls = c.nulls;
             x.blanks = c.blanks;
             x.value_count = c.values;
@@ -7014,11 +7165,46 @@ bool try_xcol_aggregate(QueryExecution& execution, const std::string& from_claus
             if ((item.kind == AggregateKind::Min || item.kind == AggregateKind::Max) && c.have) {
                 cursor_moved = true;
                 const std::uint64_t rec = item.kind == AggregateKind::Min ? c.mn_rec : c.mx_rec;
-                if (!area->gotoRec64Raw(rec)) { why = "could not read record " + std::to_string(rec); ok = false; break; }
+                if (!area->gotoRec64Raw(rec)) { why = "could not read record " + std::to_string(rec); return false; }
                 std::string text = area->decodeFieldFromBuffer(fields[item_col[i]]);
                 while (!text.empty() && std::isspace(static_cast<unsigned char>(text.back()))) text.pop_back();
                 x.chosen = trim(text);
             }
+        }
+        return true;
+    };
+    if (ok && !out.grouped) {
+        ok = finish(accs.front(), out.items);
+    } else if (ok) {
+        // CG-2: each group's key cells as the row path reads them (rtrimmed
+        // field text, Null where the bit is set) from its first record,
+        // checked against the key the copy grouped by.
+        out.groups.reserve(accs.size());
+        for (const Acc& acc : accs) {
+            XcolAggregate::Group grp;
+            grp.rows = acc.rows;
+            cursor_moved = true;
+            if (!area->gotoRec64Raw(acc.first)) { why = "could not read record " + std::to_string(acc.first); ok = false; break; }
+            for (const std::size_t k : key_col) {
+                const int f1 = fields[k];
+                if (area->fieldIsNullable(f1) && area->fieldIsNullFromBuffer(f1)) {
+                    grp.key_values.emplace_back();
+                    grp.key_kinds.push_back(dottalk::TupleCellKind::Null);
+                    continue;
+                }
+                std::string text = xfg::rtrim_copy(area->decodeFieldFromBuffer(f1));
+                const std::string t = trim(text);
+                const bool numeric = col_type[k] == 'N' || col_type[k] == 'F';
+                if ((numeric && !is_numeric_literal(t)) || (col_type[k] == 'C' && is_numeric_literal(t))) {
+                    why = "a GROUP BY value read back differently (record " + std::to_string(acc.first) + ")";
+                    ok = false;
+                    break;
+                }
+                grp.key_values.push_back(std::move(text));
+                grp.key_kinds.push_back(dottalk::TupleCellKind::Present);
+            }
+            if (!ok || !finish(acc, grp.items)) { ok = false; break; }
+            out.groups.push_back(std::move(grp));
         }
     }
     if (cursor_moved) {
@@ -7455,11 +7641,13 @@ bool execute_aggregate_term(QueryExecution& execution, const std::string& tail,
     // rows; the per-item hooks below take its counts, sums and extremes.
     if (execution.cli && cli::xcol::skip_enabled()) {
         std::string xagg_why;
-        const bool shape_ok = group_text.empty() && having_text.empty() && order_items.empty() &&
-                              limit_n < 0 && !select_distinct;
+        // CG-2: with GROUP BY, HAVING, ORDER BY, LIMIT and DISTINCT work on
+        // the group rows, which the copy's groups reproduce, so they may ride.
+        const bool shape_ok = !group_text.empty() ||
+                              (having_text.empty() && order_items.empty() && limit_n < 0 && !select_distinct);
         if (!shape_ok) xagg_why = "GROUP BY, HAVING, ORDER BY, LIMIT or DISTINCT";
         const bool xagg_used = shape_ok &&
-            try_xcol_aggregate(execution, from_clause, where_text, items, xagg, source, xagg_why);
+            try_xcol_aggregate(execution, from_clause, where_text, items, xagg, source, xagg_why, group_text);
         if (cli::xcol::report_line(xagg_used)) {
             std::string line = "XCOL: SQLSEL aggregate ";
             if (xagg_used) {
@@ -7923,6 +8111,25 @@ bool execute_aggregate_term(QueryExecution& execution, const std::string& tail,
         groups.push_back({{}, {}});
         for (const auto& row : source.rows) groups.front().rows.push_back(&row);
     }
+    // CG-2 (DQ-0246): the groups the column copy filed, in the same order,
+    // with the same key cells; their counts and sums come from xagg below.
+    if (xagg.used && xagg.grouped) {
+        if (xagg.groups.size() > 0 && xagg.groups.front().key_values.size() != group_positions.size()) {
+            diagnostic(execution, DiagnosticCode::Evaluation)
+                << "SQLSEL: internal error: the column copy's GROUP BY keys do not match.\n";
+            return true;
+        }
+        groups.clear();
+        for (const auto& xg : xagg.groups) {
+            dottalk::TupleRow key;
+            for (std::size_t k = 0; k < group_positions.size(); ++k) {
+                key.columns.push_back(source.columns[group_positions[k]]);
+                key.values.push_back(xg.key_values[k]);
+                key.cell_kinds.push_back(xg.key_kinds[k]);
+            }
+            groups.push_back({std::move(key), {}});
+        }
+    }
 
     QueryResult result;
     result.ok = true;
@@ -7955,6 +8162,13 @@ bool execute_aggregate_term(QueryExecution& execution, const std::string& tail,
     for (const Group& group : groups) {
         dottalk::TupleRow output;
         output.columns = result.columns;
+        // The copy's numbers for this group: the one statement-wide set
+        // without GROUP BY (C2b-2), or this group's own (CG-2).
+        const std::size_t group_index = static_cast<std::size_t>(&group - groups.data());
+        const std::vector<XcolAggregateItem>& xitems =
+            xagg.grouped && group_index < xagg.groups.size() ? xagg.groups[group_index].items : xagg.items;
+        const std::uint64_t xrows =
+            xagg.grouped && group_index < xagg.groups.size() ? xagg.groups[group_index].rows : xagg.rows;
         for (std::size_t item_index = 0; item_index < items.size(); ++item_index) {
             const AggregateItem& item = items[item_index];
             if (item.post_expression) {   // filled once every aggregate is known
@@ -7972,7 +8186,7 @@ bool execute_aggregate_term(QueryExecution& execution, const std::string& tail,
                 continue;
             }
             if (item.kind == AggregateKind::CountStar) {
-                output.values.push_back(std::to_string(xagg.used ? static_cast<std::size_t>(xagg.rows)
+                output.values.push_back(std::to_string(xagg.used ? static_cast<std::size_t>(xrows)
                                                                  : group.rows.size()));
                 output.cell_kinds.push_back(dottalk::TupleCellKind::Present);
                 continue;
@@ -8015,8 +8229,8 @@ bool execute_aggregate_term(QueryExecution& execution, const std::string& tail,
                 else if (item.kind != AggregateKind::Count) stream_sum += std::stod(raw);
                 ++contributed[item_index];
             }
-            if (xagg.used && item_index < xagg.items.size()) {   // C2b-2: from the column copy
-                const XcolAggregateItem& x = xagg.items[item_index];
+            if (xagg.used && item_index < xitems.size()) {   // C2b-2 / CG-2: from the column copy
+                const XcolAggregateItem& x = xitems[item_index];
                 nulls[item_index] += x.nulls;
                 blanks[item_index] += x.blanks;
                 contributed[item_index] += x.value_count;

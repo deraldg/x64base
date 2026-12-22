@@ -25,14 +25,18 @@
 * G5 blanks (B) counted on their records; G6 the same, OFF.
 * G7 a WHERE false everywhere: NULL answers. G8 a table alias and x.A.
 * G9 a block WHERE leaves undecided, decided row by row (C2b-3); SUM(A * 2)
-* from the copy (CG-1); then the row path, with the reason: GROUP BY,
-* COUNT(DISTINCT ..), a C field, a stale copy.
+* and a GROUP BY from the copy (CG-1, CG-2); then the row path, with the
+* reason: COUNT(DISTINCT ..), a C field, a stale copy.
 * G10 the record pointer is where it was. G11 staged rows in an SQL
 * transaction send the statement to the rows (they read the staged value).
 * G12 SET COLUMNAR ON prints only when the copy was not used.
 * G13 (CG-1, 2026-12-21 PT) SUM / AVG of + - * / over N/F fields from the
 * copy, the same under OFF; a blank field reads 0; a NULL operand, a
 * function call and a C field send the statement to the rows.
+* G14 (CG-2, 2026-12-22 PT, DQ-0246) GROUP BY from the copy (two keys, a
+* NULL date key with HAVING / ORDER BY DESC / LIMIT, a NULL number key over
+* 1,001 groups), the same under OFF; then a blank key cell, more than 10,000
+* groups and an expression key send the statement to the rows.
 * ============================================================================
 
 SET ECHO OFF
@@ -155,6 +159,20 @@ SQLSEL SELECT SUM(ROUND(E, 1)) FROM XSAFIX
 SQLSEL SELECT SUM(C + C) FROM XSAFIX
 SQLSEL SELECT SUM(X.A * 2) FROM XSAFIX AS X
 FORMULA "XSA-G13-END"
+
+FORMULA "XSA-G14-BEGIN"
+SQLSEL SELECT G, C, COUNT(*), SUM(F), AVG(E * (1 - G)), MIN(D), MAX(A) FROM XSAFIX WHERE A > 10000 GROUP BY G, C ORDER BY G
+SQLSEL SELECT D, COUNT(*) FROM XSAFIX WHERE A <= 300 GROUP BY D HAVING COUNT(*) > 50 ORDER BY D DESC LIMIT 3
+SQLSEL SELECT F, COUNT(*) FROM XSAFIX GROUP BY F ORDER BY COUNT(*) DESC, F LIMIT 2
+SET COLUMNAR OFF
+SQLSEL SELECT G, C, COUNT(*), SUM(F), AVG(E * (1 - G)), MIN(D), MAX(A) FROM XSAFIX WHERE A > 10000 GROUP BY G, C ORDER BY G
+SQLSEL SELECT D, COUNT(*) FROM XSAFIX WHERE A <= 300 GROUP BY D HAVING COUNT(*) > 50 ORDER BY D DESC LIMIT 3
+SQLSEL SELECT F, COUNT(*) FROM XSAFIX GROUP BY F ORDER BY COUNT(*) DESC, F LIMIT 2
+SET COLUMNAR AUTO
+SQLSEL SELECT B, COUNT(*) FROM XSAFIX WHERE A > 17990 GROUP BY B ORDER BY B LIMIT 2
+SQLSEL SELECT A, COUNT(*) FROM XSAFIX GROUP BY A ORDER BY A DESC LIMIT 1
+SQLSEL SELECT COUNT(*) FROM XSAFIX GROUP BY G + 1 HAVING COUNT(*) < 0
+FORMULA "XSA-G14-END"
 
 BUILDCOL TRACE OFF
 USE

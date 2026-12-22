@@ -517,7 +517,48 @@ see the PR. Windows: tools/checks/pr/Check-CG1EVAL-Windows.ps1 (rounding
 test, column copy specs, SF1 Q06 and the expression aggregate AUTO vs OFF,
 curated suite, ODBC regression).
 
-Next: CG-2, GROUP BY from the copy (TPC-H Q01), then CG-3 docs.
+Merged as PR 649; Check-CG1EVAL passed on Grimwood 2026-12-21.
+
+## Step 2 CG-2: GROUP BY from the copy (DQ-0246)
+
+Same plan and rulings as CG-1 (CG-a bare-field keys, CG-b identical
+answers, CG-e 10,000 groups). try_xcol_aggregate takes the GROUP BY text and
+files each selected row into a group by one exact key built from the copy's
+typed cells, with the row path's equality (row_in_group, value_equal):
+
+- N/F: the stored double (-0 counted as 0; the copy holds status 0 only for
+  plain decimal text, so the double is the one value_equal compares).
+- D: the eight stored digits.
+- C: the trimmed text, upper-cased unless SET CASE ON (sql_text_key). A text
+  that looks like a number ('0012' equals '12' on the rows) or holds a byte
+  outside printable ASCII goes to the rows.
+- NULL: one group per key position, as the rows file NULL kinds together.
+- A blank or not-a-number key cell (status 2), an expression key or a select
+  alias, a type other than N/F/D/C, or more than 10,000 groups go to the rows.
+
+Groups keep first-record order, as the row path files them. Each group's
+key cells are read back from its first record exactly as the row path reads
+them (rtrimmed field text, Null where the bit is set). COUNT(*), plain
+aggregates and CG-1 expression sums are kept per group in record order.
+HAVING, ORDER BY, LIMIT and DISTINCT then work on the group rows unchanged,
+so with GROUP BY they no longer send the statement to the rows. Trace:
+"XCOL: SQLSEL aggregate read from the column copy (..., N group(s))".
+Switch DOTTALK_XCOL_GROUP=0. Spec XCOL_SQLSEL_AGG G9 and G12 lines moved and
+block G14 was added.
+
+Measured, Linux cloud, 4 cores, TPC-H-derived SF1 lineitem, warm cache:
+Q01 3.2 s from the copy vs 32.1 s on rows, peak memory 19 MB vs 5.1 GB, with
+identical result rows. The WHERE (l_shipdate <= a date) leaves every block
+undecided (lineitem is not sorted by date), so every row is decided from the
+copy's date column.
+
+Proof, Linux: differential of GROUP BY statements (keys G, C with mixed
+case, numeric-looking and blank text, D and F with NULLs, B, E, A and pairs;
+HAVING, ORDER BY, LIMIT, DISTINCT, SET CASE ON and an active index order in
+some seeds; writes between): see the PR for totals. All specs: see the PR.
+Windows: tools/checks/pr/Check-CG2GROUP-Windows.ps1.
+
+Next: CG-3, the docs.
 
 ## Next
 
