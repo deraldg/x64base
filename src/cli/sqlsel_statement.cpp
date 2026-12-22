@@ -12410,6 +12410,11 @@ public:
     bool maintain_indexes = false;
 
     const xbase::locks::Owner& owner() const noexcept { return owner_; }
+    // The CLI's context is made once, and USER LOGIN can come later (DQ-0198).
+    // The member is attribution only; the id, which is the owner, never moves.
+    void follow_member(const xbase::locks::Owner& process) {
+        if (owner_ == process && owner_.member != process.member) owner_.member = process.member;
+    }
     // WM-3d: null for the default context, which uses the CLI's store.
     dottalk::table::TableStateStore* store() const noexcept { return store_.get(); }
 
@@ -12431,15 +12436,23 @@ private:
 
 void DmlContextDeleter::operator()(DmlContext* context) const noexcept { delete context; }
 
+// A connection's own owner id, with the member this process is logged in as
+// (DQ-0198), so LOCK WHO can name who staged a row. The SQL server logs in
+// before it opens the session. A process nobody logged in to (the ODBC driver)
+// has no member, and LOCK WHO keeps saying so.
+static xbase::locks::Owner connection_owner() {
+    return xbase::locks::new_owner(xbase::locks::current_owner().member);
+}
+
 DmlContextPtr create_dml_context() {
-    DmlContextPtr context(new DmlContext(xbase::locks::new_owner(), true));
+    DmlContextPtr context(new DmlContext(connection_owner(), true));
     context->on_commit_failure = DmlContext::CommitFailure::RollBack;   // WM-4c
     context->maintain_indexes = true;                                     // WM-8b
     return context;
 }
 
 DmlContextPtr create_dml_context(DmlTableResolver resolver, std::ostream* out) {
-    DmlContextPtr context(new DmlContext(xbase::locks::new_owner(), true));
+    DmlContextPtr context(new DmlContext(connection_owner(), true));
     context->on_commit_failure = DmlContext::CommitFailure::RollBack;   // WM-4c
     context->maintain_indexes = true;                                     // WM-8b
     context->resolve = std::move(resolver);
@@ -12456,6 +12469,7 @@ DmlContext& default_dml_context() {
 #endif
         return c;
     }();
+    context.follow_member(xbase::locks::current_owner());
     return context;
 }
 
@@ -12948,6 +12962,13 @@ bool commit_sql_transaction(std::string& error,
     // moment (the write wait, SET REPROCESS, default 1 s), then the commit is
     // refused as contention. Then: a crashed writer's committed journal must
     // be replayed before anyone writes over its rows.
+    // DQ-0197: what the user does next. The CLI's table is replayed by USE. A
+    // connection reopens its tables between transactions, and that replays it
+    // (Session::settle_journal), so it needs no reconnect.
+    const std::string unrecovered =
+        std::string("another writer's committed journal has not been recovered yet (") +
+        (context.cli ? "close and USE the table to replay it"
+                     : "this connection's next statement on the table replays it") + ")";
     for (auto& m : state.members) {
         if (!m.shared || m.fence_here) continue;
         if (m.escalated) {
@@ -12957,8 +12978,7 @@ bool commit_sql_transaction(std::string& error,
                     m.area->filename(), dottalk::table::journal_path(m.area0))) continue;
             if (failure_code) *failure_code = DiagnosticCode::AccessDenied;
             error = std::filesystem::path(m.area->filename()).stem().string() +
-                    ": commit refused -- another writer's committed journal has not been "
-                    "recovered yet (close and USE the table to replay it)";
+                    ": commit refused -- " + unrecovered;
             if (context.on_commit_failure == DmlContext::CommitFailure::RollBack) {
                 error += "; the transaction was rolled back";
                 rollback_sql_transaction();
@@ -12986,8 +13006,7 @@ bool commit_sql_transaction(std::string& error,
             m.fence_here = true;
             if (dottalk::table::other_journal_needs_recovery(
                     m.area->filename(), dottalk::table::journal_path(m.area0))) {
-                why = "another writer's committed journal has not been recovered yet "
-                      "(close and USE the table to replay it)";
+                why = unrecovered;
                 code = DiagnosticCode::AccessDenied;
             }
         } else {

@@ -6,6 +6,7 @@
 // lane: AIF-177
 // owner: member.derald
 // status: experimental
+#include "sqlsel/dml_context.hpp"
 #include "sqlsel/select_context.hpp"
 #include "xbase.hpp"
 #include "xbase/dbf_create.hpp"
@@ -133,6 +134,21 @@ bool run_sqlsel_context_regression() {
             check(a.recno64()==2 && b.recno64()==3,"error cursor restoration");
         }
         check(bytes(pa)==beforeA && bytes(pb)==beforeB,"query changed DBF bytes");
+        {
+            // DQ-0198: locks name the member logged in NOW. The CLI's context
+            // already exists here (the queries above used it), which is the
+            // case of a USER LOGIN after the first SQL statement.
+            struct MemberBack {
+                std::string was=xbase::locks::current_owner().member;
+                ~MemberBack() { xbase::locks::set_current_member(was); }
+            } member_back;
+            const std::string id=sqlsel::dml_context_owner(sqlsel::current_dml_context()).id;
+            xbase::locks::set_current_member("member.context.probe");
+            const auto& cli_owner=sqlsel::dml_context_owner(sqlsel::current_dml_context());
+            check(cli_owner.member=="member.context.probe" && cli_owner.id==id,"the CLI context follows a login");
+            const auto connection=sqlsel::create_dml_context();
+            check(sqlsel::dml_context_owner(*connection).member=="member.context.probe","a connection's owner names the member");
+        }
         ok=true;
     } catch (const std::exception& e) { std::cout << "SQLCONTEXT failure: " << e.what() << "\n"; }
     std::error_code ec; fs::remove_all(root,ec);
