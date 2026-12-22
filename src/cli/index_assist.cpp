@@ -47,6 +47,7 @@ std::string number_key_text(double v) {
 #include "xbase.hpp"
 #include "xindex/attach.hpp"
 #include "xindex/index_manager.hpp"
+#include "cdx/cdx_meta.hpp"        // DELETED_ROWS_KEYED (step 4c)
 #ifndef SQLSEL_CORE_ONLY
 #include "cli/index_upkeep.hpp"
 #endif
@@ -65,6 +66,17 @@ xindex::IndexManager* self_maintaining_cdx(xbase::DbArea& area, std::vector<std:
         return im;
     } catch (...) {
         return nullptr;
+    }
+}
+
+bool holds_deleted_rows(const xindex::IndexManager& im) noexcept {
+    try {
+        const std::string& container = im.containerPath();
+        if (container.empty()) return false;
+        const auto meta = xindex::cdxmeta::read_meta(container);
+        return meta.has_value() && meta->deleted_rows_keyed;
+    } catch (...) {
+        return false;
     }
 }
 

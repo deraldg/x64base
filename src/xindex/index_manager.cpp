@@ -232,6 +232,9 @@ bool IndexManager::openCdx(const std::string& cdx_container_path,
             if (!fs::exists(env_probe / "data.mdb", ec)) {
                 fresh.key_format = lmdbkey::kKeyFormat;
                 fresh.lmdb_host  = lmdbkey::host_stamp();
+                // Step 4c: every key this env will ever hold is written by
+                // this binary, which keys deleted rows (ruling D1).
+                fresh.deleted_rows_keyed = true;
             }
         }
 

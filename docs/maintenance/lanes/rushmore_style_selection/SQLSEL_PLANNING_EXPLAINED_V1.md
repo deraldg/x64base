@@ -160,8 +160,14 @@ flowchart LR
 
 - **The index narrows, the WHERE decides.** Every candidate is tested against the whole WHERE.
   This is why a skipped or partial seek can make a query slower but never makes it wrong.
-- **Only top-level AND terms seek.** `A OR B`, `NOT IN` and anything inside a function call are
-  answered by reading rows. OR and NOT sets are held work (DQ-0213).
+- **Top-level AND terms seek, and so does an OR whose every side can.** Since step 4b
+  (DQ-0213, 2026-12-22) `WHERE N = 5 OR N = 7` seeks each side and unions the two record lists:
+  `CDX seek ((tag=N, key=5) OR (tag=N, key=7), candidates=200)`. Each side is planned as its own
+  AND list, so a side may be `A = 1 AND B > 2`. If one side cannot seek (`N = 5 OR C = 'A'` with
+  no tag on C), a row could pass through that side, so the whole OR is read from the table. The
+  union counts against the same cost limit. `NOT IN` and anything inside a function call are
+  still answered by reading rows. `DOTTALK_SQLSEL_OR_SEEK=0` restores the old rule (an OR never
+  seeks). 1 million rows, cloud build: `COUNT(*) WHERE N = 5 OR N = 7 OR N = 9` 1.5 s to 0.004 s.
 - **SQLSEL picks the tag by field name**, not the user's active order, and puts the user's tag
   back afterwards. Two places can still depend on the active order: the two-table join's inner
   probe, and the ORDER BY ride (which can also pick a tag named after the ORDER BY field, PR 541).
@@ -172,7 +178,7 @@ flowchart LR
 
   | WHERE | Report line |
   |---|---|
-  | `N = 5 OR N = 6` | `no index seek: an OR is never split into seeks.` |
+  | `N = 5 OR C = 'A'` (C has no tag) | `no index seek: an OR is seeked only when every side can be, and one side cannot.` |
   | `B = 3` (B has no tag) | `no index seek: B has no tag named after it.` |
   | `N > 1` (3,000 rows) | `no index seek: the range on N matches more than 1000 rows (the limit is 1,000 or a quarter of the table, whichever is larger), so reading the table is cheaper.` |
   | `N = 0` | `no index seek: N = 0 is never seeked (a blank cell reads 0 but is not filed under the 0 key).` |

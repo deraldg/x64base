@@ -124,4 +124,27 @@ struct IndexTerm {
 };
 std::vector<IndexTerm> and_index_terms(const BoundPredicate& bp);
 
+// Step 4b (DQ-0213, 2026-12-22 PT): the index plan of a whole condition, for
+// OR and NOT. Every set it leads to is a SUPERSET of the rows that pass, so
+// the caller must still test each row in full.
+//   And: intersect the sets of `terms` (top-level AND comparisons of an N/F/D
+//        field with a constant, merged per field) and of the usable `kids`
+//        (OR groups inside the AND; one that cannot narrow is just left out),
+//        then subtract `minus`: the equality keys under NOT (NOT N = 5) or a
+//        <> (N <> 5). Subtracting is safe only for an EXACT set, and an
+//        equality key holds exactly the rows that read that value (a NULL row
+//        fails both N = 5 and NOT N = 5, so removing it changes nothing);
+//        a range walk is not exact, so a NOT over a range is never used.
+//   Or:  the union of every kid; usable only when EVERY kid narrows, because
+//        a row the index cannot vouch for may pass through the missing side.
+//   None: nothing an index can answer (a lone NOT, a C or logical test, ...).
+struct IndexPlan {
+    enum class Kind : std::uint8_t { None, And, Or };
+    Kind kind = Kind::None;
+    std::vector<IndexTerm> terms;   // And
+    std::vector<IndexPlan> kids;    // And: OR groups; Or: the alternatives
+    std::vector<IndexTerm> minus;   // And: exact equality keys to subtract
+};
+IndexPlan index_plan(const BoundPredicate& bp);
+
 } // namespace dottalk::expr

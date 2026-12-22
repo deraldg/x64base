@@ -152,7 +152,7 @@ SQLSEL join reads and the RelTalk relation hops all follow the same copy.
 | A C tag holding any key that starts with a space or control character is not used for `=` | The comparison trims both sides, so `'  ABC'` equals `'ABC'` but sits under another key |
 | C keys are trimmed, upper-cased and padded before the lookup | That is how C tags store keys |
 | An ISO text date (`'2020-02-01'` without `DATE`) is not probed | It compares as text (OI-080) |
-| NOT IN and OR are never probed | A probe returns a superset at best; NOT over a superset would drop real rows (section 6) |
+| NOT IN is never probed; an OR only when every side probes; a NOT only as an exact equality key subtracted inside an AND (step 4b, section 7c) | A probe returns a superset at best; NOT over a superset would drop real rows (section 6) |
 | Staged rows of an open SQL transaction are added to the candidates | The tag does not hold them yet |
 | Too many candidates (over max(1,000, N/4)) drops that term | Reading rows by number is slower than one block read of the table |
 
@@ -163,8 +163,8 @@ these documents, 4 speed-ups only after review of 1-3 (DEV_QUEUE DQ-0213). Nothi
 
 | Held item | What it would add | Why it needs care |
 |---|---|---|
-| S2 index sets in the selector | COUNT, SUM, DELETE FOR and the others use the probe, as SQLSEL does (AND only, SET DELETED ON only: step 4a, section 7b) | The tags now hold deleted rows (PR 403), but indexes built before 2026-12-17 do not and carry no stamp, so SET DELETED OFF needs an exactness check (S6) |
-| S3 OR and NOT | `A OR B` = union of two sets; `NOT A` = all rows minus set A | NOT is only right when set A is EXACT (every candidate truly passes). A superset is fine for AND and OR, because of the re-test, but NOT of a superset drops rows that should pass |
+| S2 index sets in the selector | COUNT, SUM, DELETE FOR and the others use the probe, as SQLSEL does (step 4a, section 7b; OR/NOT step 4b, 7c) | Done. SET DELETED OFF narrows only on an index with the deleted-rows stamp (step 4c, section 7d) |
+| S3 OR and NOT (built in step 4b, section 7c) | `A OR B` = union of two sets; `NOT A` = all rows minus set A | NOT is only right when set A is EXACT (every candidate truly passes). A superset is fine for AND and OR, because of the re-test, but NOT of a superset drops rows that should pass |
 | S5 SET OPTIMIZE ON/OFF | A switch to compare both paths | Built with step 4a (section 7b), off by default |
 | Statistics planner, vectorized evaluator | Better choices than the fixed limit; testing a block of rows at once | Depend on the above |
 
@@ -222,7 +222,7 @@ says `walks the active tag X from its first key and tests each row it reaches (a
 seek)`: it follows the tag's order but reads every row until one matches.
 
 SQLSEL keeps its seek line and adds the reasons a WHERE term was not used, for example
-`OPTIMIZE: SQLSEL WHERE -- no index seek: an OR is never split into seeks.` See section 5 of
+`OPTIMIZE: SQLSEL WHERE -- no index seek: B has no tag named after it.` See section 5 of
 [SQLSEL_PLANNING_EXPLAINED_V1.md](SQLSEL_PLANNING_EXPLAINED_V1.md).
 
 ## 7b. Index narrowing for FOR commands: SET OPTIMIZE ON|OFF (DQ-0213, step 4a)
@@ -262,7 +262,7 @@ When it declines (the report line says which):
 |---|---|
 | SET OPTIMIZE is OFF | the switch |
 | a scope other than ALL, an index order, SET FILTER | the command must walk rows in that order or that subset |
-| SET DELETED is OFF | indexes built before 2026-12-17 do not hold deleted rows and carry no stamp (step 4c) |
+| SET DELETED is OFF, on an index without the deleted-rows stamp | indexes built before 2026-12-17 do not hold deleted rows; since step 4c a full BUILDLMDB stamps the ones that do (section 7d) |
 | INDEXTXN OFF, uncommitted table-buffer changes, no self-maintaining (LMDB) tag named after the field | a tag that is not current would miss rows |
 | N = 0, a range holding 0, a negative bound, a date range with no lower bound | a blank cell reads 0 (or a blank date) but is not filed under that key |
 | more candidates than max(1,000, a quarter of the table) | reading rows by number is then slower than the block walk |
@@ -277,9 +277,110 @@ Measured on 1 million rows (cloud build, 2026-12-21; same answers ON and OFF):
 | `COUNT FOR D` in one month (3,441 rows) | 0.114 s | 0.010 s |
 | `COUNT FOR N > 5000` (500,000 rows: declined, too many) | 0.101 s | 0.090 s |
 
-The cloud block walk is already fast, so the gain here is modest; the Windows check measures the
-same commands on Grimwood. LIST, SCAN, SORT, LOCATE and CONTINUE walk their own rows and are not
-narrowed yet (their report line says so).
+The cloud block walk is already fast, so the gain here is modest. On Grimwood (Check-NARROW4A,
+2026-12-21, compare ON with OFF from the same run only) the key and small-range commands ran about
+10 to 20 times faster and the one-month date range (12,124 rows) about 2 times faster, with the
+same answers.
+
+**LOCATE** (2026-12-22) takes the same candidates under the same rules, in ascending record order,
+and tests each in full; the first candidate that passes is the row the whole-table walk stops on,
+because every row that passes is among the candidates. CONTINUE keeps its walk: a candidate list
+kept from the LOCATE could miss a row changed since (a REPLACE inside a `DO WHILE FOUND()` loop),
+and a fresh probe on every CONTINUE costs more than the short walk to the next match.
+
+```
+SET OPTIMIZE ON
+LOCATE FOR N = 5
+OPTIMIZE: LOCATE FOR -- index narrowed to 1 candidate row (tag N key=5), each re-checked; reads
+  only the candidates in record order, stops at the first match; condition checked per row as text
+CONTINUE
+OPTIMIZE: CONTINUE -- no index narrowing (CONTINUE walks on from the last match); ...
+```
+
+LIST, SCAN and SORT walk their own rows and are not narrowed (their report line says so).
+
+## 7c. OR and NOT (DQ-0213, step 4b, 2026-12-22)
+
+The selector, LOCATE and SQLSEL's WHERE seek now read the whole condition as a small plan
+instead of only its top-level AND terms:
+
+| Shape | What the index does | Why it is safe |
+|---|---|---|
+| `A AND B` | intersect the sets it can make; a side it cannot answer is left to the re-test | each set holds every row that passes its side, so the intersection holds every row that passes both |
+| `A OR B` | union the two sets, only if **both** sides make one | a row that passes `B` but has no set to vouch for it could otherwise be missed |
+| `A AND NOT N = 5`, `A AND N <> 5` | take set A and remove the rows filed under key 5 | the key-5 rows all read 5 (or NULL), so none of them can pass `N <> 5`. A range walk is **not** exact (it is a superset), so a NOT over a range is never used |
+| `NOT A` alone | nothing | "every row except A" is nearly the whole table: the walk is cheaper |
+
+```
+SET OPTIMIZE ON
+SET OPTIMIZE REPORT ON
+COUNT FOR N = 5 OR N = 6
+OPTIMIZE: COUNT FOR -- index narrowed to 2 candidate rows (tag N key=5 OR tag N key=6), each re-checked; ...
+COUNT FOR N > 2990 AND NOT N = 2995
+OPTIMIZE: COUNT FOR -- index narrowed to 10 candidate rows (tag N range>2990 minus tag N key=2995), each re-checked; ...
+COUNT FOR N = 5 OR C = 'A'
+OPTIMIZE: COUNT FOR -- no index narrowing (no comparison of a number or date field with a constant
+  that an index can answer (an OR needs one on every side)); block walk, ...
+```
+
+SQLSEL takes the same OR rule (section 5 of
+[SQLSEL_PLANNING_EXPLAINED_V1.md](SQLSEL_PLANNING_EXPLAINED_V1.md)); its NOT and `<>` are still
+not seeked. Checked by a differential of 700 random OR/NOT conditions (COUNT, SUM, LOCATE, DELETE,
+RECALL under SET DELETED ON/OFF, SET FILTER and an index order, ON vs OFF) and 500 SQLSEL WHERE
+clauses (SELECT, aggregates, LIMIT, UPDATE inside a transaction, new rule vs
+`DOTTALK_SQLSEL_OR_SEEK=0`): identical output. 1 million rows, cloud build: `COUNT FOR N = 5 OR
+N = 7 OR N = 9` 0.17 s to 0.015 s; SQLSEL `WHERE N = 5 OR N = 7 OR N = 9` 1.5 s to 0.004 s.
+
+## 7d. Deleted rows: the stamp (DQ-0213, step 4c, 2026-12-22)
+
+Since ruling D1 (2026-12-17), every index keeps the keys of deleted rows, and SET DELETED filters them when
+the rows are read, as dBASE, Clipper and FoxPro do. An LMDB index built before that has no keys for the
+rows that were already deleted, and until step 4c nothing on disk said which kind an index was. So narrowing
+declined whenever deleted rows were visible.
+
+Derald's ruling ("Simple stamp line", 2026-12-21) adds one line to the index's sidecar,
+`<table>.cdx.meta`:
+
+```
+DELETED_ROWS_KEYED=1
+```
+
+- **Who writes it.** BUILDLMDB, once every tag is built, and a brand-new container, whose keys are all
+  written by a D1 binary.
+- **Who clears it.** The message-catalog seed, whose builder still skips deleted rows.
+- **Who drops it.** An older binary drops the line whenever it rewrites the sidecar, because it writes
+  only the lines it knows. That covers its WM-14 mark and its own BUILDLMDB.
+- **What it changes.** With the stamp, SET DELETED OFF (or a DELETED clause) no longer stops narrowing.
+  The candidates include the deleted rows, and the re-check keeps or drops them by the setting.
+  Without the stamp the reason says so:
+
+```
+SET DELETED OFF
+COUNT FOR N = 4
+OPTIMIZE: COUNT FOR -- index narrowed to 20 candidate rows (tag N key=4), each re-checked; ...; 20 rows selected
+(an unstamped index)
+OPTIMIZE: COUNT FOR -- no index narrowing (SET DELETED is OFF, and this index may not hold deleted rows
+  (it has no deleted-rows stamp; BUILDLMDB rebuilds and stamps it)); block walk, ...
+```
+
+**The accepted catch.** An exe built between 2026-12-09 and 2026-12-17 still erases a key when it
+deletes a row. This includes the published v1.4.0-beta and ODBC drivers 0.3.5 to 0.3.8. If such an exe
+deletes rows in a stamped table, SET DELETED OFF can miss them, both in SEEK and in narrowing. That was
+already true before the stamp.
+
+**The road not taken.** A new key format 4 was built and tested first, so that older exes would refuse
+the index outright. That turned out worse. An older exe that refuses an index still writes the rows and
+only warns ("writes here will not update it"). The new exe then trusted a stale index: `COUNT FOR N = 9`
+answered 0 instead of 1. The stamp leaves older exes keeping the index current.
+
+**How it was checked.**
+- `dottalkpp_lmdb_key_format_test` gained arms for the stamp, narrowing under SET DELETED OFF (same counts
+  as SET OPTIMIZE OFF) and an unstamped sidecar's decline.
+- The 700-condition differential of section 7c, ON vs OFF, is still identical. It now narrows 284 times
+  instead of 229, 50 of them under SET DELETED OFF.
+- An older exe (development before 4c) keeps the index current on a stamped table, and its BUILDLMDB
+  drops the stamp.
+- `DOTTALK_NARROW_DELETED_OFF=0` brings back the 4a rule.
 
 ## 8. Where to look
 

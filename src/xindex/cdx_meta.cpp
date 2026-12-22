@@ -145,6 +145,7 @@ std::optional<MetaRecord> read_meta(const std::string& cdx_path, std::string* er
             else if (k == "REBUILD_REQUIRED") rebuild_mark     = (v == "1");
             else if (k == "KEY_FORMAT")  m.key_format        = static_cast<std::uint32_t>(std::stoul(v));
             else if (k == "LMDB_HOST")   m.lmdb_host         = v;
+            else if (k == "DELETED_ROWS_KEYED") m.deleted_rows_keyed = (v == "1");
         }
     } catch (const std::exception& ex) {
         if (err) *err = std::string("read_meta parse error: ") + ex.what();
@@ -192,6 +193,7 @@ bool write_meta(const std::string& cdx_path, const MetaRecord& m, std::string* e
     }
     if (m.key_format > 1) out << "KEY_FORMAT=" << m.key_format << "\n";
     if (!m.lmdb_host.empty()) out << "LMDB_HOST=" << m.lmdb_host << "\n";
+    if (m.deleted_rows_keyed) out << "DELETED_ROWS_KEYED=1\n";
 
     if (!out) {
         if (err) *err = "write_meta: write failed";
@@ -233,6 +235,18 @@ bool set_key_format(const xbase::DbArea& area, const std::string& cdx_path, std:
     if (meta->key_format == key_format && meta->lmdb_host == host) return true;
     meta->key_format = key_format;
     meta->lmdb_host  = host;
+    return write_meta(cdx_path, *meta, err);
+}
+
+bool set_deleted_rows_keyed(const xbase::DbArea& area, const std::string& cdx_path, bool on, std::string* err) {
+    if (err) err->clear();
+    auto meta = read_meta(cdx_path, err);
+    if (!meta) {
+        meta = MetaRecord{};
+        meta->table = build_identity(area);
+    }
+    if (meta->deleted_rows_keyed == on) return true;
+    meta->deleted_rows_keyed = on;
     return write_meta(cdx_path, *meta, err);
 }
 

@@ -81,6 +81,7 @@ private:
     void loadState();
     void saveStateFromWindows();
     void applyStateToWindows();
+    void relayoutIfDesktopResized();
 
     void toggleZoomCommandWindow();
     void resetCommandWindow();

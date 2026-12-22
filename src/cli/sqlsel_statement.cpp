@@ -2035,6 +2035,10 @@ bool plan_where_seek_terms(QueryExecution& execution, const TableRef& table,
     // Plan report (DQ-0212): reasons are noted only under SET OPTIMIZE REPORT
     // ON, and only in the CLI; they never change what is read.
     const bool note = execution.cli && cli::Settings::optimizeReportOn();
+    static const bool or_seek_on = [] {
+        const char* e = std::getenv("DOTTALK_SQLSEL_OR_SEEK");
+        return !(e && e[0] == '0' && e[1] == '\0');
+    }();
     const auto decline = [&](const std::string& why) { if (note) out.declined.push_back(why); };
     // A tag is only as good as the commits that kept it. The CLI's COMMIT
     // maintains CDX/LMDB tags only under SET INDEXTXN ON (default ON); with
@@ -2327,7 +2331,7 @@ bool plan_where_seek_terms(QueryExecution& execution, const TableRef& table,
             std::string name, tag;
             char type = 0;
             if (const auto* bb = dynamic_cast<const BoolBin*>(term)) {
-                if (bb->op == BoolOp::OR) decline("an OR is never split into seeks");
+                if (bb->op == BoolOp::OR && !or_seek_on) decline("an OR is never split into seeks (DOTTALK_SQLSEL_OR_SEEK=0)");
                 continue;
             }
             if (dynamic_cast<const Not*>(term)) { decline("a NOT term is never seeked"); continue; }
@@ -2377,7 +2381,21 @@ bool plan_where_seek_terms(QueryExecution& execution, const TableRef& table,
             }
         }
     }
-    if (wants.empty() && probes.empty()) return false;
+    // Step 4b (DQ-0213, 2026-12-22 PT): an OR term is seeked when EVERY side
+    // of it can be (each side is planned as its own AND list, so a side may
+    // itself be `A = 1 AND B > 2` or hold a nested OR); the sides' record
+    // lists are UNIONED, and that union is intersected with the other terms'
+    // lists. One side that cannot be seeked leaves the whole OR to the
+    // scan, since a row could pass through that side. The full WHERE still
+    // decides every row. DOTTALK_SQLSEL_OR_SEEK=0 keeps the old rule (an OR
+    // is never seeked).
+    std::vector<const BoolBin*> or_terms;
+    if (or_seek_on) {
+        for (const Expr* term : terms)
+            if (const auto* bb = dynamic_cast<const BoolBin*>(term))
+                if (bb->op == BoolOp::OR) or_terms.push_back(bb);
+    }
+    if (wants.empty() && probes.empty() && or_terms.empty()) return false;
 
     const std::uint64_t rec_count = static_cast<std::uint64_t>(table.area->recCount());
     const std::uint64_t range_limit = std::max<std::uint64_t>(1000, rec_count / 4);
@@ -2527,6 +2545,52 @@ bool plan_where_seek_terms(QueryExecution& execution, const TableRef& table,
     // Under natural order saved is empty (no tag): reopen tagless, or STATUS
     // shows the tag the seek read and a later ride takes it as the order.
     cli::index_assist::restore_tag(*table.area, *im, saved);
+    for (const BoolBin* orb : or_terms) {
+        std::vector<const Expr*> sides;
+        std::vector<const Expr*> stack{orb->rhs.get(), orb->lhs.get()};
+        while (!stack.empty()) {
+            const Expr* e = stack.back(); stack.pop_back();
+            const auto* b = dynamic_cast<const BoolBin*>(e);
+            if (b && b->op == BoolOp::OR) { stack.push_back(b->rhs.get()); stack.push_back(b->lhs.get()); }
+            else sides.push_back(e);
+        }
+        std::vector<std::uint64_t> uni;
+        std::string or_describe, or_tag, or_value;
+        bool ok = !sides.empty();
+        for (const Expr* side : sides) {
+            std::vector<const Expr*> side_terms;
+            collect_and_conjuncts(side, side_terms);
+            WhereSeek sub;
+            if (!plan_where_seek_terms(execution, table, side_terms, sub)) {
+                decline("an OR is seeked only when every side can be, and one side cannot");
+                ok = false;
+                break;
+            }
+            std::vector<std::uint64_t> u;
+            std::set_union(uni.begin(), uni.end(), sub.recnos.begin(), sub.recnos.end(), std::back_inserter(u));
+            uni = std::move(u);
+            if (uni.size() > range_limit) {
+                decline("the OR matches more than " + std::to_string(range_limit) +
+                        " rows (the limit is 1,000 or a quarter of the table, whichever is larger), so reading the table is cheaper");
+                ok = false;
+                break;
+            }
+            or_describe += (or_describe.empty() ? "(" : " OR (") + sub.describe + ")";
+            if (or_tag.empty()) { or_tag = sub.tag; or_value = sub.value; }
+        }
+        if (!ok) continue;
+        if (first_tag.empty()) { first_tag = or_tag; first_value = or_value; }
+        if (!any) {
+            result = std::move(uni);
+            any = true;
+        } else {
+            std::vector<std::uint64_t> both;
+            std::set_intersection(result.begin(), result.end(), uni.begin(), uni.end(),
+                                  std::back_inserter(both));
+            result = std::move(both);
+        }
+        describe += (describe.empty() ? "" : "; ") + or_describe;
+    }
     if (!any) return false;
     out.tag = first_tag;
     out.value = first_value;
