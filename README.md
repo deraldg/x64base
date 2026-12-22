@@ -109,18 +109,25 @@ The live public site is served by GitHub Pages from:
 - local deployment worktree: `.gh-pages-deploy`
 - custom domain: `x64base.com`
 
-Use this from the laptop site root:
+Refresh the website matrix first (once per publish, never in an ordinary site
+pull request: every one of them used to rewrite it, so they clashed). In the
+engine tree, on a lane branch, run
+`tools/fullstack_docs/refresh_site_matrix.py --site-root <this tree>` and follow
+what it prints. Then publish, from the engine tree's root:
 
-```bash
-npm run publish:github-pages
+```powershell
+.\Publish-Site.ps1
 ```
 
-That command:
+It takes the site conch (`git:x64base-site`), runs `npm run publish:github-pages`
+here, and gives the conch back. The npm command refuses to run without the conch.
+It:
 
 1. pulls/rebases `.gh-pages-deploy` from `origin/gh-pages`,
 2. refuses to publish unless it runs in `D:\dev\x64base-site` itself, on the site
    branch (`claude/project-thread-s6mew5`), with no uncommitted source changes, at
-   a commit that is exactly the tip of that branch on origin,
+   a commit that is exactly the tip of that branch on origin, with a current
+   website matrix (`scripts/check-section-matrix-artifact.mjs --publish`),
 3. runs the static Next export,
 4. writes `out/artifacts/site-release.json` with source commit provenance,
 5. refreshes `.gh-pages-deploy` from `out/`,

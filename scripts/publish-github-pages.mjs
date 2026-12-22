@@ -273,6 +273,36 @@ function assertDevBeforeProd(sourceCommit, sourceBranch) {
   }
 }
 
+// THE SITE CONCH (owner "yea" 2026-12-22). A publish holds git:x64base-site, the
+// lease the BBS daemon keeps for this repository, so no other session lands in
+// this folder while it builds, and the PR queue holds site merges back.
+// The engine tree's Publish-Site.ps1 takes, renews and releases it, and starts
+// this script with X64BASE_CONCH_HELD (key|lease|member|session) and
+// X64BASE_CONCH_LIB (its tools/git/Assert-GitReady.ps1). When the daemon is
+// down, Publish-Site.ps1 warns and sets X64BASE_PUBLISH_NO_CONCH=1: the house
+// rule is to go on under the local checks (ruling C-j).
+const CONCH_KEY = "git:x64base-site";
+
+function assertConch(before) {
+  if (process.env.X64BASE_PUBLISH_NO_CONCH === "1") {
+    console.warn(`WARNING: publishing without the site conch (before ${before}).`);
+    return;
+  }
+  const lib = process.env.X64BASE_CONCH_LIB;
+  if (!(process.env.X64BASE_CONCH_HELD ?? "").startsWith(`${CONCH_KEY}|`) || !lib) {
+    throw new Error(
+      `Refusing to publish without the site conch (${CONCH_KEY}). Run Publish-Site.ps1 from the engine tree; it takes the conch and starts this script.`,
+    );
+  }
+  // Entering an inherited lease re-checks it with the daemon and throws if it was lost.
+  run("pwsh", [
+    "-NoProfile",
+    "-Command",
+    `. $env:X64BASE_CONCH_LIB; [void](Enter-Conch -Repo . -Key '${CONCH_KEY}' -RequireConch)`,
+  ]);
+}
+
+assertConch("the build");
 ensureDeployRepo();
 
 const sourceStatus = output("git", ["status", "--short"]);
@@ -286,6 +316,8 @@ const sourceCommit = output("git", ["rev-parse", "HEAD"]);
 const sourceBranch = output("git", ["branch", "--show-current"]);
 const packageVersion = readPackageVersion();
 assertDevBeforeProd(sourceCommit, sourceBranch);
+// The matrix is refreshed once per publish, so this is where it must be current.
+run("node", ["scripts/check-section-matrix-artifact.mjs", "--publish"]);
 
 run("git", ["fetch", "origin", "gh-pages"], { cwd: deployDir });
 run("git", ["pull", "--rebase", "origin", "gh-pages"], { cwd: deployDir });
@@ -308,6 +340,17 @@ assertLocalOnlyReportsAbsent();
 
 writeReleaseMetadata({ sourceCommit, sourceBranch, packageVersion });
 const releaseNumber = assertReleaseArtifactShippable();
+
+// The conch stops other sessions, not a merge on GitHub. A late merge cannot
+// change what is published (this build is pinned to sourceCommit), but it is not
+// in this release either, so say so.
+run("git", ["fetch", "origin", SITE_BRANCH]);
+if (output("git", ["rev-parse", `origin/${SITE_BRANCH}`]) !== sourceCommit) {
+  console.warn(
+    `NOTE: ${SITE_BRANCH} moved on GitHub during the build. This release is ${sourceCommit.slice(0, 9)}; the newer merge waits for the next publish.`,
+  );
+}
+assertConch("the push");
 
 removeDeployContents();
 copyDir(outDir, deployDir);
