@@ -152,7 +152,7 @@ SQLSEL join reads and the RelTalk relation hops all follow the same copy.
 | A C tag holding any key that starts with a space or control character is not used for `=` | The comparison trims both sides, so `'  ABC'` equals `'ABC'` but sits under another key |
 | C keys are trimmed, upper-cased and padded before the lookup | That is how C tags store keys |
 | An ISO text date (`'2020-02-01'` without `DATE`) is not probed | It compares as text (OI-080) |
-| NOT IN and OR are never probed | A probe returns a superset at best; NOT over a superset would drop real rows (section 6) |
+| NOT IN is never probed; an OR only when every side probes; a NOT only as an exact equality key subtracted inside an AND (step 4b, section 7c) | A probe returns a superset at best; NOT over a superset would drop real rows (section 6) |
 | Staged rows of an open SQL transaction are added to the candidates | The tag does not hold them yet |
 | Too many candidates (over max(1,000, N/4)) drops that term | Reading rows by number is slower than one block read of the table |
 
@@ -164,7 +164,7 @@ these documents, 4 speed-ups only after review of 1-3 (DEV_QUEUE DQ-0213). Nothi
 | Held item | What it would add | Why it needs care |
 |---|---|---|
 | S2 index sets in the selector | COUNT, SUM, DELETE FOR and the others use the probe, as SQLSEL does (AND only, SET DELETED ON only: step 4a, section 7b) | The tags now hold deleted rows (PR 403), but indexes built before 2026-12-17 do not and carry no stamp, so SET DELETED OFF needs an exactness check (S6) |
-| S3 OR and NOT | `A OR B` = union of two sets; `NOT A` = all rows minus set A | NOT is only right when set A is EXACT (every candidate truly passes). A superset is fine for AND and OR, because of the re-test, but NOT of a superset drops rows that should pass |
+| S3 OR and NOT (built in step 4b, section 7c) | `A OR B` = union of two sets; `NOT A` = all rows minus set A | NOT is only right when set A is EXACT (every candidate truly passes). A superset is fine for AND and OR, because of the re-test, but NOT of a superset drops rows that should pass |
 | S5 SET OPTIMIZE ON/OFF | A switch to compare both paths | Built with step 4a (section 7b), off by default |
 | Statistics planner, vectorized evaluator | Better choices than the fixed limit; testing a block of rows at once | Depend on the above |
 
@@ -222,7 +222,7 @@ says `walks the active tag X from its first key and tests each row it reaches (a
 seek)`: it follows the tag's order but reads every row until one matches.
 
 SQLSEL keeps its seek line and adds the reasons a WHERE term was not used, for example
-`OPTIMIZE: SQLSEL WHERE -- no index seek: an OR is never split into seeks.` See section 5 of
+`OPTIMIZE: SQLSEL WHERE -- no index seek: B has no tag named after it.` See section 5 of
 [SQLSEL_PLANNING_EXPLAINED_V1.md](SQLSEL_PLANNING_EXPLAINED_V1.md).
 
 ## 7b. Index narrowing for FOR commands: SET OPTIMIZE ON|OFF (DQ-0213, step 4a)
@@ -298,6 +298,38 @@ OPTIMIZE: CONTINUE -- no index narrowing (CONTINUE walks on from the last match)
 ```
 
 LIST, SCAN and SORT walk their own rows and are not narrowed (their report line says so).
+
+## 7c. OR and NOT (DQ-0213, step 4b, 2026-12-22)
+
+The selector, LOCATE and SQLSEL's WHERE seek now read the whole condition as a small plan
+instead of only its top-level AND terms:
+
+| Shape | What the index does | Why it is safe |
+|---|---|---|
+| `A AND B` | intersect the sets it can make; a side it cannot answer is left to the re-test | each set holds every row that passes its side, so the intersection holds every row that passes both |
+| `A OR B` | union the two sets, only if **both** sides make one | a row that passes `B` but has no set to vouch for it could otherwise be missed |
+| `A AND NOT N = 5`, `A AND N <> 5` | take set A and remove the rows filed under key 5 | the key-5 rows all read 5 (or NULL), so none of them can pass `N <> 5`. A range walk is **not** exact (it is a superset), so a NOT over a range is never used |
+| `NOT A` alone | nothing | "every row except A" is nearly the whole table: the walk is cheaper |
+
+```
+SET OPTIMIZE ON
+SET OPTIMIZE REPORT ON
+COUNT FOR N = 5 OR N = 6
+OPTIMIZE: COUNT FOR -- index narrowed to 2 candidate rows (tag N key=5 OR tag N key=6), each re-checked; ...
+COUNT FOR N > 2990 AND NOT N = 2995
+OPTIMIZE: COUNT FOR -- index narrowed to 10 candidate rows (tag N range>2990 minus tag N key=2995), each re-checked; ...
+COUNT FOR N = 5 OR C = 'A'
+OPTIMIZE: COUNT FOR -- no index narrowing (no comparison of a number or date field with a constant
+  that an index can answer (an OR needs one on every side)); block walk, ...
+```
+
+SQLSEL takes the same OR rule (section 5 of
+[SQLSEL_PLANNING_EXPLAINED_V1.md](SQLSEL_PLANNING_EXPLAINED_V1.md)); its NOT and `<>` are still
+not seeked. Checked by a differential of 700 random OR/NOT conditions (COUNT, SUM, LOCATE, DELETE,
+RECALL under SET DELETED ON/OFF, SET FILTER and an index order, ON vs OFF) and 500 SQLSEL WHERE
+clauses (SELECT, aggregates, LIMIT, UPDATE inside a transaction, new rule vs
+`DOTTALK_SQLSEL_OR_SEEK=0`): identical output. 1 million rows, cloud build: `COUNT FOR N = 5 OR
+N = 7 OR N = 9` 0.17 s to 0.015 s; SQLSEL `WHERE N = 5 OR N = 7 OR N = 9` 1.5 s to 0.004 s.
 
 ## 8. Where to look
 

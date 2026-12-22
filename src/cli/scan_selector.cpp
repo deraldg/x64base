@@ -31,6 +31,7 @@
 #include <exception>
 #include <cctype>
 #include <cstdio>
+#include <functional>
 #include <iterator>
 #include <memory>
 #include <stdexcept>
@@ -348,8 +349,11 @@ static Narrowed narrow_by_index(xbase::DbArea& area, const SelectionSpec& spec,
     if (filter::has_active_filter(&area)) { nw.why = "SET FILTER is on"; return nw; }
     if (!bound) { nw.why = "no comparison an index can answer"; return nw; }
 #if DOTTALK_HAS_XINDEX
-    const auto terms = dottalk::expr::and_index_terms(*bound);
-    if (terms.empty()) { nw.why = "no AND comparison of a number or date field with a constant"; return nw; }
+    if (dottalk::expr::index_plan(*bound).kind == dottalk::expr::IndexPlan::Kind::None) {
+        nw.why = "no comparison of a number or date field with a constant that an index can answer "
+                 "(an OR needs one on every side)";
+        return nw;
+    }
     if (!cli::Settings::indexTxnOn()) { nw.why = "SET INDEXTXN is OFF, so the tags may lag the table"; return nw; }
     {
         const int area0 = cli::slot_of_area(&area);
@@ -382,56 +386,59 @@ static Narrowed narrow_by_index(xbase::DbArea& area, const SelectionSpec& spec,
     std::vector<uint64_t> result;
     std::string first_why;
     const auto skip = [&](const std::string& w) { if (first_why.empty()) first_why = w; };
-    for (const auto& t : terms) {
-        if (t.field1 < 1 || static_cast<std::size_t>(t.field1) > fields.size()) continue;
+    // One term's candidate rows (ascending, unique) and its report text.
+    // False: this term cannot narrow (the first reason is kept for the line).
+    const auto probe = [&](const dottalk::expr::IndexTerm& t, std::vector<uint64_t>& recnos,
+                           std::string& part) -> bool {
+        if (t.field1 < 1 || static_cast<std::size_t>(t.field1) > fields.size()) return false;
         const std::string fname = up(fields[static_cast<std::size_t>(t.field1 - 1)].name);
         std::string tag;
         for (const auto& x : tags) if (up(x) == fname) { tag = up(x); break; }
-        if (tag.empty()) { skip(fname + " has no tag named after it"); continue; }
-        std::vector<uint64_t> recnos;
-        std::string part;
+        if (tag.empty()) { skip(fname + " has no tag named after it"); return false; }
+        recnos.clear();
+        part.clear();
         bool usable = false;
         try {
             if (!cli::index_assist::use_tag_for_field(*im, tag, t.field1)) {
                 skip("tag " + tag + " could not be used for " + fname);
-                continue;
+                return false;
             }
             if (t.kind == 'N') {
                 if (t.has_eq) {
                     if (t.eq <= 0.0) {
                         skip(fname + (t.eq == 0.0 ? " = 0 is never narrowed, since a blank cell reads 0 but is not filed under the 0 key"
                                                   : " is compared with a negative number; negative keys are never narrowed"));
-                        continue;
+                        return false;
                     }
                     const std::string text = cli::index_assist::number_key_text(t.eq);
                     if (text.empty() || !cli::index_assist::append_equal_key(*im, text, recnos)) {
                         skip("tag " + tag + " could not be read for " + fname);
-                        continue;
+                        return false;
                     }
                     part = "tag " + tag + " key=" + text;
                     usable = true;
                 } else {
                     if ((t.has_lo && t.lo < 0.0) || (t.has_hi && t.hi < 0.0)) {
                         skip(fname + " is compared with a negative number; negative keys are never narrowed");
-                        continue;
+                        return false;
                     }
                     const bool above_zero = t.has_lo && (t.lo > 0.0 || (t.lo == 0.0 && t.lo_strict));
                     if (!above_zero) {
                         skip("the range on " + fname + " holds 0, and a blank cell reads 0 but is not filed under the 0 key");
-                        continue;
+                        return false;
                     }
                     const std::string lo = cli::index_assist::number_key_text(t.lo);
                     const std::string hi = t.has_hi ? cli::index_assist::number_key_text(t.hi) : std::string();
-                    if (lo.empty() || (t.has_hi && hi.empty())) { skip("a bound on " + fname + " cannot be keyed"); continue; }
+                    if (lo.empty() || (t.has_hi && hi.empty())) { skip("a bound on " + fname + " cannot be keyed"); return false; }
                     if (!(t.has_hi && t.hi < t.lo)) {
                         const auto walk = cli::index_assist::append_key_range(*im, &lo, t.has_hi ? &hi : nullptr,
                                                                               range_limit, recnos);
                         if (walk == cli::index_assist::RangeWalk::TooMany) {
                             skip("the range on " + fname + " matches more than " + std::to_string(range_limit) +
                                  " rows, the limit of 1,000 or a quarter of the table, so the walk is cheaper");
-                            continue;
+                            return false;
                         }
-                        if (walk != cli::index_assist::RangeWalk::Ok) { skip("tag " + tag + " could not be read for " + fname); continue; }
+                        if (walk != cli::index_assist::RangeWalk::Ok) { skip("tag " + tag + " could not be read for " + fname); return false; }
                     }
                     part = "tag " + tag + " range" + (t.lo_strict ? ">" : ">=") + lo +
                            (t.has_hi ? std::string(t.hi_strict ? " <" : " <=") + hi : std::string());
@@ -439,17 +446,17 @@ static Narrowed narrow_by_index(xbase::DbArea& area, const SelectionSpec& spec,
                 }
             } else {   // 'D': YYYYMMDD
                 if (t.has_eq) {
-                    if (t.eq < 10000101.0 || t.eq > 99991231.0) { skip(fname + " is compared with a value that is not a date"); continue; }
+                    if (t.eq < 10000101.0 || t.eq > 99991231.0) { skip(fname + " is compared with a value that is not a date"); return false; }
                     const std::string key = d8(t.eq);
-                    if (!cli::index_assist::append_equal_key(*im, key, recnos)) { skip("tag " + tag + " could not be read for " + fname); continue; }
+                    if (!cli::index_assist::append_equal_key(*im, key, recnos)) { skip("tag " + tag + " could not be read for " + fname); return false; }
                     part = "tag " + tag + " key=" + key;
                     usable = true;
                 } else {
                     if (!t.has_lo || t.lo < 10000101.0) {
                         skip("the range on " + fname + " has no lower date bound, so a blank date would be at stake");
-                        continue;
+                        return false;
                     }
-                    if (t.has_hi && (t.hi < 10000101.0 || t.hi > 99991231.0)) { skip("a bound on " + fname + " is not a date"); continue; }
+                    if (t.has_hi && (t.hi < 10000101.0 || t.hi > 99991231.0)) { skip("a bound on " + fname + " is not a date"); return false; }
                     const std::string lo = d8(t.lo);
                     const std::string hi = t.has_hi ? d8(t.hi) : std::string();
                     if (!(t.has_hi && t.hi < t.lo)) {
@@ -458,9 +465,9 @@ static Narrowed narrow_by_index(xbase::DbArea& area, const SelectionSpec& spec,
                         if (walk == cli::index_assist::RangeWalk::TooMany) {
                             skip("the range on " + fname + " matches more than " + std::to_string(range_limit) +
                                  " rows, the limit of 1,000 or a quarter of the table, so the walk is cheaper");
-                            continue;
+                            return false;
                         }
-                        if (walk != cli::index_assist::RangeWalk::Ok) { skip("tag " + tag + " could not be read for " + fname); continue; }
+                        if (walk != cli::index_assist::RangeWalk::Ok) { skip("tag " + tag + " could not be read for " + fname); return false; }
                     }
                     part = "tag " + tag + " range" + (t.lo_strict ? ">" : ">=") + lo +
                            (t.has_hi ? std::string(t.hi_strict ? " <" : " <=") + hi : std::string());
@@ -471,16 +478,93 @@ static Narrowed narrow_by_index(xbase::DbArea& area, const SelectionSpec& spec,
             usable = false;
             skip("tag " + tag + " could not be read for " + fname);
         }
-        if (!usable) continue;
+        if (!usable) return false;
         cli::index_assist::sort_unique(recnos);
-        if (!any) { result = std::move(recnos); any = true; }
-        else {
-            std::vector<uint64_t> both;
-            std::set_intersection(result.begin(), result.end(), recnos.begin(), recnos.end(),
-                                  std::back_inserter(both));
-            result = std::move(both);
+        return true;
+    };
+    const auto intersect = [](std::vector<uint64_t>& a, const std::vector<uint64_t>& b) {
+        std::vector<uint64_t> both;
+        std::set_intersection(a.begin(), a.end(), b.begin(), b.end(), std::back_inserter(both));
+        a = std::move(both);
+    };
+    // Step 4b: run the plan. AND intersects what it can (a term or OR group
+    // that cannot narrow is left to the full test), then subtracts the exact
+    // equality keys of its NOTs; OR needs every alternative and unions them.
+    std::function<bool(const dottalk::expr::IndexPlan&, std::vector<uint64_t>&, std::string&)> run;
+    run = [&](const dottalk::expr::IndexPlan& p, std::vector<uint64_t>& out, std::string& desc) -> bool {
+        using K = dottalk::expr::IndexPlan::Kind;
+        out.clear();
+        desc.clear();
+        if (p.kind == K::Or) {
+            for (const auto& k : p.kids) {
+                std::vector<uint64_t> part_set;
+                std::string part_desc;
+                if (!run(k, part_set, part_desc)) {
+                    skip("one side of an OR cannot be narrowed, so a row could pass through it");
+                    return false;
+                }
+                std::vector<uint64_t> u;
+                std::set_union(out.begin(), out.end(), part_set.begin(), part_set.end(), std::back_inserter(u));
+                out = std::move(u);
+                if (out.size() > range_limit) {
+                    skip("the OR matches more than " + std::to_string(range_limit) +
+                         " rows, the limit of 1,000 or a quarter of the table, so the walk is cheaper");
+                    return false;
+                }
+                const bool group = part_desc.find("; ") != std::string::npos || part_desc.find(" minus ") != std::string::npos;
+                desc += (desc.empty() ? "" : " OR ") + (group ? "(" + part_desc + ")" : part_desc);
+            }
+            return true;
         }
-        nw.describe += (nw.describe.empty() ? "" : "; ") + part;
+        if (p.kind != K::And) return false;
+        bool have = false;
+        for (const auto& t : p.terms) {
+            std::vector<uint64_t> recnos;
+            std::string part;
+            if (!probe(t, recnos, part)) continue;
+            if (!have) { out = std::move(recnos); have = true; } else intersect(out, recnos);
+            desc += (desc.empty() ? "" : "; ") + part;
+        }
+        for (const auto& k : p.kids) {
+            std::vector<uint64_t> part_set;
+            std::string part_desc;
+            if (!run(k, part_set, part_desc)) continue;
+            if (!have) { out = std::move(part_set); have = true; } else intersect(out, part_set);
+            const bool lone = p.terms.empty() && p.kids.size() == 1;
+            desc += (desc.empty() ? "" : "; ") + (lone ? part_desc : "(" + part_desc + ")");
+        }
+        if (!have) return false;
+        for (const auto& t : p.minus) {
+            // Only an equality key is exact; a negative key is never read.
+            if (!t.has_eq || t.eq < 0.0) continue;
+            if (t.kind == 'D' && (t.eq < 10000101.0 || t.eq > 99991231.0)) continue;
+            if (t.field1 < 1 || static_cast<std::size_t>(t.field1) > fields.size()) continue;
+            const std::string fname = up(fields[static_cast<std::size_t>(t.field1 - 1)].name);
+            std::string tag;
+            for (const auto& x : tags) if (up(x) == fname) { tag = up(x); break; }
+            if (tag.empty()) continue;
+            std::vector<uint64_t> drop;
+            std::string key;
+            try {
+                if (!cli::index_assist::use_tag_for_field(*im, tag, t.field1)) continue;
+                key = t.kind == 'N' ? cli::index_assist::number_key_text(t.eq) : d8(t.eq);
+                if (key.empty() || !cli::index_assist::append_equal_key(*im, key, drop)) continue;
+            } catch (...) {
+                continue;
+            }
+            cli::index_assist::sort_unique(drop);
+            std::vector<uint64_t> rest;
+            std::set_difference(out.begin(), out.end(), drop.begin(), drop.end(), std::back_inserter(rest));
+            out = std::move(rest);
+            desc += " minus tag " + tag + " key=" + key;
+        }
+        return true;
+    };
+    const auto plan = dottalk::expr::index_plan(*bound);
+    if (plan.kind != dottalk::expr::IndexPlan::Kind::None) {
+        std::string desc;
+        any = run(plan, result, desc);
+        nw.describe = desc;
     }
     cli::index_assist::restore_tag(area, *im, saved);
     if (!any) { nw.why = first_why.empty() ? "no term could be narrowed" : first_why; return nw; }

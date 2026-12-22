@@ -613,7 +613,82 @@ void collect_index_terms(const BoundPredicate& bp, int i, std::vector<IndexTerm>
     }
 }
 
+void plan_and(const BoundPredicate& bp, int i, IndexPlan& p);
+
+void plan_node(const BoundPredicate& bp, int i, IndexPlan& p) {
+    p = IndexPlan{};
+    if (i < 0) return;
+    const Node& n = bp.nodes[static_cast<std::size_t>(i)];
+    if (n.kind == NodeKind::Or) {
+        p.kind = IndexPlan::Kind::Or;
+        // Flatten the OR chain, left to right (the order the line names them).
+        std::vector<int> stack{n.rhs, n.lhs};
+        std::vector<int> alts;
+        while (!stack.empty()) {
+            const int j = stack.back(); stack.pop_back();
+            if (j >= 0 && bp.nodes[static_cast<std::size_t>(j)].kind == NodeKind::Or) {
+                stack.push_back(bp.nodes[static_cast<std::size_t>(j)].rhs);
+                stack.push_back(bp.nodes[static_cast<std::size_t>(j)].lhs);
+            } else {
+                alts.push_back(j);
+            }
+        }
+        for (int j : alts) {
+            IndexPlan k;
+            plan_node(bp, j, k);
+            if (k.kind == IndexPlan::Kind::None) { p = IndexPlan{}; return; }
+            p.kids.push_back(std::move(k));
+        }
+        return;
+    }
+    plan_and(bp, i, p);
+    if (p.terms.empty() && p.kids.empty()) p = IndexPlan{};
+}
+
+void plan_and(const BoundPredicate& bp, int i, IndexPlan& p) {
+    p.kind = IndexPlan::Kind::And;
+    std::vector<int> stack{i};
+    while (!stack.empty()) {
+        const int j = stack.back(); stack.pop_back();
+        if (j < 0) continue;
+        const Node& n = bp.nodes[static_cast<std::size_t>(j)];
+        if (n.kind == NodeKind::And) { stack.push_back(n.rhs); stack.push_back(n.lhs); continue; }
+        if (n.kind == NodeKind::NumLeaf || n.kind == NodeKind::DateLeaf) {
+            if (n.op == CmpOp::NE) {
+                IndexTerm t; t.field1 = n.field1; t.kind = n.kind == NodeKind::NumLeaf ? 'N' : 'D';
+                t.has_eq = true; t.eq = n.num;
+                p.minus.push_back(t);
+            } else {
+                collect_index_terms(bp, j, p.terms);
+            }
+            continue;
+        }
+        if (n.kind == NodeKind::Not && n.lhs >= 0) {
+            const Node& c = bp.nodes[static_cast<std::size_t>(n.lhs)];
+            if ((c.kind == NodeKind::NumLeaf || c.kind == NodeKind::DateLeaf) && c.op == CmpOp::EQ) {
+                IndexTerm t; t.field1 = c.field1; t.kind = c.kind == NodeKind::NumLeaf ? 'N' : 'D';
+                t.has_eq = true; t.eq = c.num;
+                p.minus.push_back(t);
+            }
+            continue;
+        }
+        if (n.kind == NodeKind::Or) {
+            IndexPlan k;
+            plan_node(bp, j, k);
+            if (k.kind != IndexPlan::Kind::None) p.kids.push_back(std::move(k));
+            continue;
+        }
+        // Opaque, text and anything else: left for the full test.
+    }
+}
+
 } // namespace
+
+IndexPlan index_plan(const BoundPredicate& bp) {
+    IndexPlan p;
+    plan_node(bp, bp.root, p);
+    return p;
+}
 
 std::vector<IndexTerm> and_index_terms(const BoundPredicate& bp) {
     std::vector<IndexTerm> out;

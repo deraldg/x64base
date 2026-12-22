@@ -15,7 +15,7 @@
 ;     works; a decimal literal finds the value stored at the field's scale;
 ;     no candidates gives COUNT(*) 0; an aggregate rides the same seek;
 ;   - a C field (seeked since the 2026-12-12 text round; it was not before);
-;   - not seeked: an OR, a SET INDEXTXN OFF session;
+;   - not seeked: a SET INDEXTXN OFF session (an OR is seeked as a union since step 4b);
 ;   - UPDATE and DELETE find their rows through the seek, and the COMMIT
 ;     (SET INDEXTXN ON) moves the keys, so the next seek finds the new value;
 ;   - inside a transaction, a staged update that moves a row INTO the key,
