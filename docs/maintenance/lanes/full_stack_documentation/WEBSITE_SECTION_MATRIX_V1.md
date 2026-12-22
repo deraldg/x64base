@@ -9,12 +9,12 @@ Owner ruling 2026-12-07: every page and every section is categorized as static
 or dynamic, and as updated manually, automatically, or by AI, so each full-stack
 run knows what to update and why (AIF-033 M2).
 
-Rows: 1247 (235 pages, 1012 sections).
+Rows: 1248 (235 pages, 1013 sections).
 
 | content_kind | manual | automatic | ai |
 | --- | ---: | ---: | ---: |
 | static | 102 | 0 | 0 |
-| dynamic | 663 | 152 | 330 |
+| dynamic | 663 | 152 | 331 |
 
 ## Pages
 
@@ -186,8 +186,8 @@ Rows: 1247 (235 pages, 1012 sections).
 | [products/dottalk](https://x64base.com/products/dottalk/) | derived | dynamic | ai | 5 | src/cli/shell_commands.cpp; docs/manuals/user/core-commands.md |
 | [products/labtalk](https://x64base.com/products/labtalk/) | derived | dynamic | ai | 13 | labtalk/LABTALK_CAMPUS_ARCHITECTURE_v0.md |
 | [products/memotalk](https://x64base.com/products/memotalk/) | derived | dynamic | ai | 6 | src/memo; include/dottalk/minidb.hpp; src/memo/memo_zoo.cpp |
-| [products/odbc](https://x64base.com/products/odbc/) | derived | dynamic | ai | 7 | contract: bindings/odbc/CMakeLists.txt, bindings/odbc/RELEASE_NOTES.md, docs/manuals/user/odbc.md |
-| [products/parallel-gui-tui](https://x64base.com/products/parallel-gui-tui/) | derived | dynamic | ai | 8 | docs/gui/GUI_TUI_STATUS_AND_BRANCH_STRATEGY_V1.md; docs/gui/WORKBENCH_STORY_V1.md |
+| [products/odbc](https://x64base.com/products/odbc/) | derived | dynamic | ai | 9 | contract: bindings/odbc/CMakeLists.txt, bindings/odbc/RELEASE_NOTES.md, docs/manuals/user/odbc.md |
+| [products/parallel-gui-tui](https://x64base.com/products/parallel-gui-tui/) | derived | dynamic | ai | 7 | docs/gui/GUI_TUI_STATUS_AND_BRANCH_STRATEGY_V1.md; docs/gui/WORKBENCH_STORY_V1.md; gui/uidef/WORKBENCH.md; src/cli/cmd_workbench.cpp; src/cli/app_gui.cpp |
 | [products/reltalk](https://x64base.com/products/reltalk/) | derived | dynamic | ai | 2 | src/cli/join_engine.cpp |
 | [products/sqlsel](https://x64base.com/products/sqlsel/) | derived | dynamic | ai | 10 | SQLSEL statement contract + `docs/maintenance/SQLSEL_PDLC_LANE_V1.md` (R19 names the product, R20 publishes it); site:public/artifacts/sqlsel-conformance-v1.json |
 | [products/suite](https://x64base.com/products/suite/) | derived | dynamic | ai | 11 | contract: labtalk/diagrams/x64base_suite_map_v1.mmd, src/sqld/RELEASE_NOTES.md, bindings/odbc/RELEASE_NOTES.md, dottalkpp/data/systems/cascade_erp/app/RELEASE_NOTES.md, docs/maintenance/lanes/snowflake/SNOWFLAKE_TRIAL_RUNBOOK_V1.md, RELEASE_NOTES.md |
@@ -1222,20 +1222,21 @@ inherited value is not repeated here.
 | [products/memotalk -- Round trip](https://x64base.com/products/memotalk/#round-trip) |  |  |  |  |
 | [products/memotalk -- State](https://x64base.com/products/memotalk/#state) |  |  |  |  |
 | [products/odbc -- Overview](https://x64base.com/products/odbc/#overview) |  |  |  |  |
+| [products/odbc -- New in 0.3.9](https://x64base.com/products/odbc/#new-in-039) |  |  |  |  |
 | [products/odbc -- Two flavors, both permanent](https://x64base.com/products/odbc/#two-flavors-both-permanent) |  |  |  |  |
+| [products/odbc -- What it needs](https://x64base.com/products/odbc/#what-it-needs) |  |  |  |  |
 | [products/odbc -- Read-only unless you ask](https://x64base.com/products/odbc/#read-only-unless-you-ask) |  |  |  |  |
 | [products/odbc -- Proven with real clients](https://x64base.com/products/odbc/#proven-with-real-clients) |  |  |  |  |
 | [products/odbc -- Not in it yet](https://x64base.com/products/odbc/#not-in-it-yet) |  |  |  |  |
-| [products/odbc -- JDBC: design only](https://x64base.com/products/odbc/#jdbc-design-only) |  |  |  |  |
+| [products/odbc -- JDBC: no driver yet](https://x64base.com/products/odbc/#jdbc-no-driver-yet) |  |  |  |  |
 | [products/odbc -- Where the current state lives](https://x64base.com/products/odbc/#where-the-current-state-lives) |  |  |  |  |
 | [products/parallel-gui-tui -- Overview](https://x64base.com/products/parallel-gui-tui/#overview) |  |  |  |  |
-| [products/parallel-gui-tui -- Scope](https://x64base.com/products/parallel-gui-tui/#scope) |  |  |  |  |
-| [products/parallel-gui-tui -- The DotTalk++ Workbench, as it stands](https://x64base.com/products/parallel-gui-tui/#the-dottalk-workbench-as-it-stands) |  |  |  |  |
+| [products/parallel-gui-tui -- ArcticTalk Workbench, the main window](https://x64base.com/products/parallel-gui-tui/#arctictalk-workbench-the-main-window) |  |  |  |  |
+| [products/parallel-gui-tui -- The older DotTalk++ Workbench (frozen)](https://x64base.com/products/parallel-gui-tui/#the-older-dottalk-workbench-frozen) |  |  |  |  |
 | &nbsp;&nbsp;[products/parallel-gui-tui -- A database out of a memo field, opened in the GUI](https://x64base.com/products/parallel-gui-tui/#a-database-out-of-a-memo-field-opened-in-the-gui) |  |  |  |  |
 | &nbsp;&nbsp;[products/parallel-gui-tui -- The memo browser refuses, and says why](https://x64base.com/products/parallel-gui-tui/#the-memo-browser-refuses-and-says-why) |  |  |  |  |
 | &nbsp;&nbsp;[products/parallel-gui-tui -- Inspect, rebuild, then open](https://x64base.com/products/parallel-gui-tui/#inspect-rebuild-then-open) |  |  |  |  |
-| &nbsp;&nbsp;[products/parallel-gui-tui -- Early multi-workspace work](https://x64base.com/products/parallel-gui-tui/#early-multi-workspace-work) |  |  |  |  |
-| [products/parallel-gui-tui -- Current Status](https://x64base.com/products/parallel-gui-tui/#current-status) |  |  |  |  |
+| &nbsp;&nbsp;[products/parallel-gui-tui -- Two known problems in the older window](https://x64base.com/products/parallel-gui-tui/#two-known-problems-in-the-older-window) |  |  |  |  |
 | [products/reltalk -- Overview](https://x64base.com/products/reltalk/#overview) |  |  |  |  |
 | [products/reltalk -- The join](https://x64base.com/products/reltalk/#the-join) |  |  |  |  |
 | [products/sqlsel -- Overview](https://x64base.com/products/sqlsel/#overview) |  |  |  |  |
