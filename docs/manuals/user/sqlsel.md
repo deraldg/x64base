@@ -160,6 +160,24 @@ SQLSEL MAJOR,LNAME,SID FROM STUDENTS
 SQLsel reports materialized sorting and reports when LIMIT hides additional
 rows. Without `ORDER BY`, observed output order is not a durable contract.
 
+### Letter case: comparing and sorting are different
+
+Under the default `SET CASE OFF`, comparing text ignores letter case and
+sorting does not:
+
+| Where | `apple` and `APPLE` | Rule |
+|---|---|---|
+| `=`, `<>`, `<`, `>`, `IN`, `BETWEEN`, `LIKE` | equal | letter case is ignored |
+| `GROUP BY`, `DISTINCT` | one group | letter case is ignored; one spelling is shown |
+| `ORDER BY`, `MIN`, `MAX` | `APPLE` first | by bytes: `A` to `Z` come before `a` to `z` |
+
+So `WHERE NAME > 'A' ORDER BY NAME` picks rows by one rule and lists them by
+the other: `Banana` is listed before `apple`. To sort without regard to case,
+write `ORDER BY UPPER(NAME)` (add `, NAME` for a fixed order between equal
+names). `SET CASE ON` makes comparisons and groups follow letter case; the
+sort stays the same. Other engines differ: `=` follows letter case in
+PostgreSQL, DuckDB and SQLite, and the column's collation in SQL Server.
+
 Since 2026-12-11 (TPC-DS-derived round 2):
 
 - `CAST(x AS type)`: `DATE` over a `'YYYY-MM-DD'` literal is a date;
