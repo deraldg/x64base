@@ -190,9 +190,11 @@ bool to_cell(const xbase::FieldDef& f, const std::string& raw, bool is_null,
         return false;
     case 'T':
         if (t.empty()) { out = sq::Cell::null(); return true; }
-        if ((t.size() == 14 || t.size() == 8) && all_digits(t)) {
-            const std::string hms = t.size() == 14
-                ? t.substr(8, 2) + ":" + t.substr(10, 2) + ":" + t.substr(12, 2)
+        // YYYYMMDDHHMMSS, or .mmm after it when there are milliseconds.
+        if (((t.size() == 14 || t.size() == 8) && all_digits(t)) ||
+            (t.size() == 18 && t[14] == '.' && all_digits(t.substr(0, 14)) && all_digits(t.substr(15)))) {
+            const std::string hms = t.size() >= 14
+                ? t.substr(8, 2) + ":" + t.substr(10, 2) + ":" + t.substr(12)
                 : std::string("00:00:00");
             out = sq::Cell::text_value(t.substr(0, 4) + "-" + t.substr(4, 2) + "-" +
                                        t.substr(6, 2) + " " + hms);

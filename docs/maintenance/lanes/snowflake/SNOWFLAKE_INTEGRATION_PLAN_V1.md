@@ -121,6 +121,9 @@ skips writing our own JWT signer (the tree has no RSA/RS256 code today).
   CAST in the query, or a client rule "DECIMAL(p,0) with p > 20 -> N(20,0),
   refuse on a value that does not fit". Recommend the client rule (gold: no
   reliance on a driver flag, overflow still refused at the write gate).
+  Changed 2026-12-22 PT (owner yes): land it as N(p,0), up to N(38,0), so no
+  value is refused. N(38,0) stores and compares 38 digits exactly; SUM is exact
+  to about 16. The cost is 18 more bytes a row for each such column.
 - G2 TIMESTAMP_TZ/LTZ: the client stores T as whole seconds UTC (OC-f). The
   offset and fractions are lost. Recommend: TZ lands as T (UTC) plus a C
   companion holding the original text when the schema asks; default T only.

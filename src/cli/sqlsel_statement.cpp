@@ -13784,8 +13784,14 @@ bool evaluate_store_expression(const std::string& expression,
     // statement warns 01S07 naming the column (once per column per statement).
     // Recorded, never printed by the CLI unless SET VERBOSE is ON (Derald
     // ruling 2026-12-09: scripts must not change); see try_execute_statement.
-    const bool rounds = (type == 'N' || type == 'F') &&
-                        dottalk::fieldstore::numeric_text_rounds(value, static_cast<int>(field.decimals));
+    // A T field keeps milliseconds; finer digits round the same way (DQ-0250
+    // ruling MS-c).
+    bool rounds = (type == 'N' || type == 'F') &&
+                  dottalk::fieldstore::numeric_text_rounds(value, static_cast<int>(field.decimals));
+    if (type == 'T') {
+        std::string stored;
+        (void)xbase::fieldcodec::normalize_datetime_text(value, stored, &rounds);
+    }
     dottalk::fieldstore::StoreRefusal refusal;
     if (!dottalk::fieldstore::validate_and_normalize(area, field1, value, error, &refusal)) {
         // WM-3e (AIF-177): the shared gate says why. A date or datetime the
@@ -13803,9 +13809,10 @@ bool evaluate_store_expression(const std::string& expression,
     }
     if (rounds) {
         if (auto* result = current_dml_result()) {
-            const std::string note = "Fractional truncation: " + field.name +
-                                     " rounded to " + std::to_string(static_cast<int>(field.decimals)) +
-                                     " decimal place(s)";
+            const std::string note = "Fractional truncation: " + field.name + " rounded to " +
+                                     (type == 'T' ? std::string("milliseconds")
+                                                  : std::to_string(static_cast<int>(field.decimals)) +
+                                                        " decimal place(s)");
             bool seen = false;
             for (const auto& d : result->diagnostics)
                 if (d.code == DiagnosticCode::FractionalTruncation && d.text == note) seen = true;

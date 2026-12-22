@@ -231,8 +231,8 @@ struct LitDate : LitString {
 // TIMESTAMP 'YYYY-MM-DD hh:mm:ss[.fff][zone]' (SQL; OI-085, 2026-12-15). Its
 // value is the house T-field text YYYYMMDDhhmmss in UTC (owner T-field ruling
 // 2026-12-04: no zone = UTC, an offset converts), plus '.fff' when the
-// literal has a non-zero fraction. A T field holds whole seconds, so the
-// fraction only matters to a comparison: t >= '09:00:00.5' is t >= 09:00:01.
+// literal has a non-zero fraction. It compares as
+// written, so a fraction finer than a millisecond equals no T field value.
 // It compares like a T field (expr_is_datetime knows it).
 struct LitDateTime : LitString {
     explicit LitDateTime(std::string stamp) : LitString(std::move(stamp)) {}

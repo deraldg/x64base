@@ -1,0 +1,204 @@
+* ============================================================================
+* datetime_ms_regression.dts -- DATETIME_MS (DQ-0250 step 3, 2026-12-22 PT)
+* ============================================================================
+*
+* A DATETIME (T) FIELD READS AND WRITES MILLISECONDS. Its 8 bytes always had
+* room for them, but the text stopped at whole seconds: a fraction was refused,
+* and one already on disk was dropped on read and wiped by an edit of any other
+* field. Rulings MS-a (shown as .mmm only when not zero), MS-c (finer digits
+* round to the nearest millisecond, SQL warns 01S07).
+*
+* WHAT IS GRADED (DatetimeMsV1): the DMS_ markers, every one true.
+*   T1-T9    write and read, rounding across a second, midnight and a year
+*   T10-T13  refusals leave the field as it was
+*   T14-T16  the two loss cases: an edit of another field, and a table copy
+*   T17-T19  SQL INSERT, UPDATE with a zone offset, 01S07 (block DMS-WARN)
+*   T20-T25  numbers typed without quotes, field to field, blank
+*   T26-T32  all 1,000 milliseconds of one second: DISTINCT, GROUP BY, join,
+*            WHERE and ORDER BY (block DMS-SQL), and the order of CDX, CNX and
+*            2INX, with one INDEXSEEK
+*   T33      NULL and back in a nullable field
+*
+* FIXTURE: SANDBOX tables DMSX (x64), DMSV, DMSW (VFP) and DMSC (x64), erased at
+* both ends. Mints no catalog row. Safety: MUTATING (SANDBOX only).
+* Explicit-run until soaked.
+* ============================================================================
+
+SET ECHO OFF
+STOP_ON_ERROR OFF
+SET PATH DBF dbf/sandbox
+SET PATH INDEXES indexes/sandbox
+SET PATH LMDB lmdb/sandbox
+
+WORKSPACE CLOSE
+CLOSE ALL
+ERASE DMSX CONFIRM
+ERASE DMSV CONFIRM
+ERASE DMSW CONFIRM
+ERASE DMSC CONFIRM
+ERASE DMSV2 CONFIRM
+
+SELECT 0
+CREATE X64 DMSX (ID N(4,0), STAMP T, SEEN T, BIG N(20,0))
+APPEND BLANK
+REPLACE STAMP WITH "20240115120000.250"
+? "DMS_T1_milliseconds_read_back:" + (STAMP = "20240115120000.250")
+? "DMS_T1B_text_is_18_long:" + (LEN(STAMP) = 18)
+REPLACE STAMP WITH "20240115120000.5"
+? "DMS_T2_short_fraction:" + (STAMP = "20240115120000.500")
+REPLACE STAMP WITH "20240115120000.000"
+? "DMS_T3_zero_fraction_shows_as_before:" + (LEN(STAMP) = 14)
+REPLACE STAMP WITH "20240115120000.0014"
+? "DMS_T4_rounds_down:" + (STAMP = "20240115120000.001")
+REPLACE STAMP WITH "20240115120000.0015"
+? "DMS_T5_rounds_up:" + (STAMP = "20240115120000.002")
+REPLACE STAMP WITH "20240115120000.9995"
+? "DMS_T6_rounds_into_the_next_second:" + (STAMP = "20240115120001")
+REPLACE STAMP WITH "20240115235959.9999"
+? "DMS_T7_rounds_into_the_next_day:" + (STAMP = "20240116000000")
+REPLACE STAMP WITH "20231231235959.9995"
+? "DMS_T8_rounds_into_the_next_year:" + (STAMP = "20240101000000")
+REPLACE STAMP WITH "99991231235959.999"
+? "DMS_T9_last_moment:" + (STAMP = "99991231235959.999")
+REPLACE STAMP WITH "99991231235959.9995"
+? "DMS_T10_past_year_9999_refused:" + (STAMP = "99991231235959.999")
+REPLACE STAMP WITH "20240115120000."
+? "DMS_T11_bare_point_refused:" + (STAMP = "99991231235959.999")
+REPLACE STAMP WITH "20240115.5"
+? "DMS_T12_fraction_of_a_date_refused:" + (STAMP = "99991231235959.999")
+REPLACE STAMP WITH "20240230120000"
+? "DMS_T13_30_february_refused:" + (STAMP = "99991231235959.999")
+CLOSE ALL
+
+SELECT 0
+CREATE VFP DMSV (ID N(4,0), STAMP T)
+APPEND BLANK
+REPLACE STAMP WITH "20240115120000.250"
+CLOSE ALL
+USE DMSV
+REPLACE ID WITH 7
+CLOSE ALL
+USE DMSV
+? "DMS_T14_edit_of_another_field_keeps_them:" + (STAMP = "20240115120000.250" .AND. ID = 7)
+COPY TO DMSC AS X64
+COPY TO DMSW
+CLOSE ALL
+USE DMSC
+? "DMS_T15_copy_as_x64_keeps_them:" + (STAMP = "20240115120000.250")
+CLOSE ALL
+USE DMSW
+? "DMS_T16_plain_copy_keeps_them:" + (STAMP = "20240115120000.250")
+CLOSE ALL
+
+USE DMSX
+SQLSEL INSERT INTO DMSX (ID, STAMP) VALUES (2, '2024-01-15 12:00:00.125')
+GO 2
+? "DMS_T17_sql_insert:" + (STAMP = "20240115120000.125")
+SQLSEL UPDATE DMSX SET STAMP = '2024-01-15T12:00:00.750+02:00' WHERE ID = 2
+GO 2
+? "DMS_T18_sql_update_with_offset:" + (STAMP = "20240115100000.750")
+SET VERBOSE ON
+? "DMS-WARN-BEGIN"
+SQLSEL UPDATE DMSX SET STAMP = '2024-01-15 12:00:00.1239999' WHERE ID = 2
+? "DMS-WARN-END"
+SET VERBOSE OFF
+GO 2
+? "DMS_T19_sql_rounds:" + (STAMP = "20240115120000.124")
+REPLACE STAMP WITH 20240115120000.123
+? "DMS_T20_replace_unquoted:" + (STAMP = "20240115120000.123")
+MULTIREP ID WITH 2, STAMP WITH 20240115120000.127
+? "DMS_T21_multirep_unquoted:" + (STAMP = "20240115120000.127")
+CALCWRITE STAMP = 20240115120000.129
+? "DMS_T22_calcwrite_unquoted:" + (STAMP = "20240115120000.129")
+REPLACE BIG WITH 123456789012345673
+? "DMS_T23_long_number_unquoted:" + (LTRIM(STR(BIG)) = "123456789012345673" .OR. TRANSFORM(BIG) = "123456789012345673")
+REPLACE SEEN WITH STAMP
+? "DMS_T24_field_to_field:" + (SEEN = "20240115120000.129")
+REPLACE STAMP WITH ""
+? "DMS_T25_blank:" + EMPTY(STAMP)
+CLOSE ALL
+ERASE DMSX CONFIRM
+
+SELECT 0
+CREATE X64 DMSX (ID N(4,0), STAMP T NULL)
+APPEND BLANK
+REPLACE STAMP WITH "20240115120000.250"
+REPLACE STAMP WITH .NULL.
+VAR wasnull = 0
+VAR wasnull = 0 + ISNULL(STAMP)
+REPLACE STAMP WITH "20240115120000.007"
+? "DMS_T33_null_and_back:" + ($wasnull = 1 AND STAMP = "20240115120000.007")
+CLOSE ALL
+ERASE DMSX CONFIRM
+
+* --- every millisecond of one second, written in reverse -------------------
+SELECT 0
+CREATE X64 DMSX (ID N(4,0), STAMP T)
+APPEND MANY 1000
+REPLACE ALL ID WITH RECNO()
+* The space keeps + a text join: two numeric-looking texts would be added.
+REPLACE ALL STAMP WITH "20240115 120000." + RIGHT(STR(2000 - RECNO(),4,0),3)
+GO 1000
+? "DMS_T26_last_row:" + (STAMP = "20240115120000")
+? "DMS-SQL-BEGIN"
+SQLSEL SELECT COUNT(DISTINCT STAMP) FROM DMSX
+SQLSEL SELECT COUNT(*) FROM (SELECT STAMP FROM DMSX GROUP BY STAMP) G
+SQLSEL SELECT COUNT(*) FROM DMSX A, DMSX B WHERE A.STAMP = B.STAMP
+SQLSEL SELECT COUNT(*) FROM DMSX WHERE STAMP > TIMESTAMP '2024-01-15 12:00:00.9'
+SQLSEL SELECT COUNT(*) FROM DMSX WHERE STAMP = '2024-01-15 12:00:00.0375'
+SQLSEL SELECT ID FROM DMSX ORDER BY STAMP LIMIT 3
+SQLSEL SELECT ID FROM DMSX WHERE STAMP = '2024-01-15 12:00:00.037'
+? "DMS-SQL-END"
+CDX CREATE
+CDX ADDTAG STAMP
+BUILDLMDB YES
+SET INDEX TO DMSX
+SET ORDER TO TAG STAMP
+VAR want = 1001
+VAR good = 0
+SCAN
+VAR want = $want - 1
+VAR good = $good + (RECNO() = $want)
+ENDSCAN
+? "DMS_T27_cdx_order:" + ($good = 1000)
+SEEK "20240115120000.037"
+? "DMS_T28_cdx_seek:" + (RECNO() = 963)
+SEEK "20240115120000.0375"
+? "DMS_T29_cdx_seek_between:" + !FOUND()
+COPY TO DMSV2 AS VFP
+CLOSE ALL
+
+USE DMSV2
+CNX CREATE
+CNX ADDTAG STAMP
+REBUILD
+SET INDEX TO DMSV2.cnx
+SET ORDER TO TAG STAMP
+VAR want = 1001
+VAR good = 0
+SCAN
+VAR want = $want - 1
+VAR good = $good + (RECNO() = $want)
+ENDSCAN
+? "DMS_T30_cnx_order:" + ($good = 1000)
+SEEK "20240115120000.037"
+? "DMS_T31_cnx_seek:" + (RECNO() = 963)
+SET INDEX TO
+INDEX ON STAMP TAG DMSV2
+CLOSE ALL
+USE DMSV2
+SET INDEX TO DMSV2.inx
+VAR want = 1001
+VAR good = 0
+SCAN
+VAR want = $want - 1
+VAR good = $good + (RECNO() = $want)
+ENDSCAN
+? "DMS_T32_inx_order:" + ($good = 1000)
+INDEXSEEK 20240115120000.037 TAG DMSV2
+CLOSE ALL
+ERASE DMSX CONFIRM
+ERASE DMSV CONFIRM
+ERASE DMSW CONFIRM
+ERASE DMSC CONFIRM
+ERASE DMSV2 CONFIRM

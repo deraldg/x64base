@@ -96,6 +96,21 @@ int main() {
         if (failures > 10) break;
     }
 #endif
+    // DQ-0250 step 3: the values a write must take as typed, not as a double.
+    const auto literal = [](const char* s, const char* want) {
+        if (dottalk::expr::long_number_literal(s) != want) {
+            ++failures;
+            std::cout << "exact_number: FAIL -- long_number_literal(" << s << ")\n";
+        }
+    };
+    literal(" 20240115120000.123 ", "20240115120000.123");
+    literal("-123456789012345673", "-123456789012345673");
+    literal("123.45", "");
+    literal("20240115120000", "");
+    literal("123456789012345673 + 1", "");
+    literal("\"20240115120000.123\"", "");
+    literal("", "");
+
     std::cout << (failures ? "exact_number: FAIL\n" : "exact_number: PASS\n");
     return failures ? EXIT_FAILURE : EXIT_SUCCESS;
 }

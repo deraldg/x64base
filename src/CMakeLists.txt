@@ -802,6 +802,12 @@ if (BUILD_TESTING)
   target_include_directories(dottalkpp_datetime_key_test PRIVATE ${CMAKE_SOURCE_DIR}/include)
   target_compile_features(dottalkpp_datetime_key_test PRIVATE cxx_std_17)
   add_test(NAME dottalkpp_datetime_key_test COMMAND dottalkpp_datetime_key_test)
+  # DQ-0250 step 3: a T field reads and writes milliseconds (field_codec.cpp).
+  add_executable(dottalkpp_datetime_codec_test ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_datetime_codec.cpp)
+  target_link_libraries(dottalkpp_datetime_codec_test PRIVATE xbase)
+  target_include_directories(dottalkpp_datetime_codec_test PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_compile_features(dottalkpp_datetime_codec_test PRIVATE cxx_std_17)
+  add_test(NAME dottalkpp_datetime_codec_test COMMAND dottalkpp_datetime_codec_test)
   # AIF-205 C0: the ODBC client adapter. Portable checks always; live checks
   # against a copy of the tracked Chinook.db when a driver manager is linked
   # and a "SQLite3" ODBC driver is installed (SKIPPED otherwise).

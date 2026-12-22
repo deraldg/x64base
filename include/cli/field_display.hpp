@@ -63,7 +63,7 @@ inline constexpr const char* kContract = "describe_v1";
 inline int display_data_width(const xbase::FieldDef& f) noexcept
 {
     int stored = static_cast<int>(f.length);
-    if (f.type == 'T' && stored < 14) stored = 14;   // YYYYMMDDHHMMSS
+    if (f.type == 'T' && stored < 18) stored = 18;   // YYYYMMDDHHMMSS.mmm
     if (f.type == 'I' && stored < 11) stored = 11;   // -2147483648
     // x64 BLOB W(8) shows "<blob N bytes>", never the 8 id bytes (DQ-0084
     // B-i); 23 cells hold the marker up to the hard cap 2147483647.
@@ -74,7 +74,7 @@ inline int display_data_width(const xbase::FieldDef& f) noexcept
 // The rule display_data_width() applied, for the provenance string.
 inline const char* display_data_width_rule(const xbase::FieldDef& f) noexcept
 {
-    if (f.type == 'T' && f.length < 14) return "derived:type_T_displays_14";
+    if (f.type == 'T' && f.length < 18) return "derived:type_T_displays_18";
     if (f.type == 'I' && f.length < 11) return "derived:type_I_displays_11";
     if ((f.type == 'W' || f.type == 'w') && f.length < 23) return "derived:type_W_displays_blob_marker_23";
     return "derived:length";

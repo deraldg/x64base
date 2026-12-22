@@ -71,8 +71,8 @@ The pieces:
 | piece | what it answers |
 | --- | --- |
 | `kContract` | the contract version, `describe_v1` |
-| `display_data_width(f)` | cells the value needs: T at least 14, I at least 11, otherwise the stored length |
-| `display_data_width_rule(f)` | the provenance for that width (`derived:length`, `derived:type_T_displays_14`, `derived:type_I_displays_11`) |
+| `display_data_width(f)` | cells the value needs: T at least 18, I at least 11, otherwise the stored length |
+| `display_data_width_rule(f)` | the provenance for that width (`derived:length`, `derived:type_T_displays_18`, `derived:type_I_displays_11`) |
 | `display_width(a, field1)` | the value width widened for the six-cell `.NULL.` marker on a nullable field |
 | `is_numeric_type(t)` | N F I B Y align right, everything else left |
 | `FieldDescription` | one field: the facts, then each hint with its `_prov` |

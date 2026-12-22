@@ -129,6 +129,7 @@
 #include "workarea_util.hpp"          // AIF-151: cli::slot_of_area
 #include "cli/cli_currency.hpp"
 #include "cli/field_store_validation.hpp"   // WM-3e-2: the shared type gate
+#include "cli/expr/exact_number.hpp"
 #include "cli/expr/rhs_eval.hpp"
 #include "cli/expr/value_eval.hpp"
 #include "memo/memo_auto.hpp"
@@ -243,6 +244,8 @@ static std::string format_number_for_internal_transfer(double value) {
 }
 
 static std::string rhs_to_user_value(xbase::DbArea& A, const std::string& raw) {
+    if (const auto digits = dottalk::expr::long_number_literal(raw); !digits.empty())
+        return std::string(digits);
     std::string err;
     const dottalk::expr::EvalValue ev = dottalk::expr::eval_rhs(&A, raw, &err);
 

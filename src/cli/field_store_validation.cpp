@@ -168,32 +168,6 @@ bool normalize_date_value(const std::string& raw, std::string& out) {
     return false;
 }
 
-// x64 T (datetime) accepts a blank (clear) or a compact all-digit stamp:
-// "YYYYMMDD" (midnight) or "YYYYMMDDHHMMSS". Keep this in step with the T codec
-// (src/xbase/field_codec.cpp dt_encode), which does the byte encoding.
-bool normalize_datetime_value(const std::string& raw, std::string& out) {
-    std::string s;
-    for (char c : trim_copy(raw)) {
-        if (c != ' ') s.push_back(c);
-    }
-    if (s.empty()) { out.clear(); return true; }
-    if (s.size() != 8 && s.size() != 14) return false;
-    for (char c : s) {
-        if (c < '0' || c > '9') return false;
-    }
-    const int mo = std::stoi(s.substr(4, 2));
-    const int dy = std::stoi(s.substr(6, 2));
-    int hh = 0, mi = 0, ss = 0;
-    if (s.size() == 14) {
-        hh = std::stoi(s.substr(8, 2));
-        mi = std::stoi(s.substr(10, 2));
-        ss = std::stoi(s.substr(12, 2));
-    }
-    if (mo < 1 || mo > 12 || dy < 1 || dy > 31 || hh > 23 || mi > 59 || ss > 59) return false;
-    out = s;
-    return true;
-}
-
 bool normalize_logical_value(const std::string& raw, std::string& out) {
     const std::string s = up_copy(trim_copy(raw));
     if (s == "T" || s == ".T." || s == "TRUE" || s == "Y" || s == "1") { out = "T"; return true; }
@@ -288,7 +262,7 @@ bool validate_and_normalize(const xbase::DbArea& area,
     }
 
     case 'T':
-        if (!normalize_datetime_value(stored_value, norm))
+        if (!xbase::fieldcodec::normalize_datetime_text(stored_value, norm))
             return refuse(refusal, error, t, Reason::Format, "invalid datetime for field");
         stored_value = norm;
         return true;

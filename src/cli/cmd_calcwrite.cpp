@@ -91,6 +91,7 @@
 
 #include "value_normalize.hpp"
 
+#include "cli/expr/exact_number.hpp"
 #include "cli/settings.hpp"
 #include "cli/table_state.hpp"
 #include "cli/cli_currency.hpp"
@@ -521,6 +522,11 @@ void cmd_CALCWRITE(xbase::DbArea& area, std::istringstream& in) {
         default:
             er.kind = EvalResult::K_None;
             break;
+    }
+
+    if (const auto digits = dottalk::expr::long_number_literal(rhs); !digits.empty()) {
+        er.kind = EvalResult::K_String;
+        er.text = std::string(digits);
     }
 
     const std::string candidate_value = build_candidate_for_field(ftype, flen, fdec, er);
