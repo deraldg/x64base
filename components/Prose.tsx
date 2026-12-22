@@ -36,6 +36,11 @@ export function Prose({ children, className, html }: PropsWithChildren<{ classNa
         // The children of <pre> carry their own colour from the highlighter, so
         // inheritance alone does not reach them.
         "[&_pre_code]:text-fg [&_pre_code_span]:text-inherit",
+        // prose-code:whitespace-normal above lets long inline code wrap, but it
+        // also matched the <code> inside <pre>, so every multi-line block showed
+        // (and copied) as one run-on line. Blocks keep their line breaks and
+        // wrap when a line is too long; found 2026-12-22 on the Android page.
+        "[&_pre_code]:whitespace-pre-wrap",
         className
       )}
       dangerouslySetInnerHTML={html ? { __html: html } : undefined}
