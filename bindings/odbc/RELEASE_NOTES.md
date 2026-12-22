@@ -23,8 +23,10 @@ such index built before 2026-12-22 must be rebuilt, with `BUILDLMDB` for an x64
 table or `REINDEX` for an `.inx` file, in a DotTalk++ built from development on
 or after that date. Until then the index is refused. Update DotTalk++ and the
 lmdb driver at the same time: driver 0.3.8 and earlier refuses a table whose
-datetime index has been rebuilt. Other indexes, and tables with no datetime
-index, need nothing.
+datetime index has been rebuilt. The released DotTalk++ 1.4.0-beta still builds
+the old kind: if you use it with datetime indexes and the lmdb driver, stay on
+driver 0.3.8 until the next DotTalk++ release. Other indexes, and tables with no
+datetime index, need nothing.
 
 **Changed: index keys of datetime (T) fields hold the time** (DQ-0250 step 2,
 2026-12-22). The lmdb driver refuses an older index with a tag on a T field,
