@@ -256,6 +256,9 @@ pages:
 # Ledger views (owner ruling 5, 2026-12-11): these sections render rows of the
 # accomplishments ledger (SYSACCOMP / SYSACCANCH) through a {{LEDGER:<view>}} marker.
 sections:
+  # The credits section added 2026-12-21 (DQ-0212, bb728ea99) names its own sources; kept here so --write keeps them.
+  "docs/dev/third-party-acknowledgements#techniques-we-borrow":
+    source_of_record: "CREDITS.md; docs/maintenance/lanes/rushmore_style_selection/ENGINE_NAME_RATIONALE_V1.md"
   "about/ai-assisted-history#after-the-start-the-ai-members":
     content_kind: dynamic
     update_by: ai
