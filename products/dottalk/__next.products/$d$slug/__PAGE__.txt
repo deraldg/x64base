@@ -1,7 +1,7 @@
 1:"$Sreact.fragment"
-4:I[97367,["/_next/static/chunks/19m3fugwbonbq.js","/_next/static/chunks/14mumt5_n0xhi.js"],"OutletBoundary"]
+4:I[97367,["/_next/static/chunks/1t-f4tms37p1w.js","/_next/static/chunks/14mumt5_n0xhi.js"],"OutletBoundary"]
 5:"$Sreact.suspense"
-2:Te9b,<h2 id="overview"><a class="no-underline" href="#overview">Overview</a></h2>
+2:Tea0,<h2 id="overview"><a class="no-underline" href="#overview">Overview</a></h2>
 <p>DotTalk++ is not just an educational scripting language. In the local project it is the canonical runtime surface for x64base work.</p>
 <p>It owns or exposes:</p>
 <ul>
@@ -9,7 +9,7 @@
 <li>table opening, work areas, cursor movement, record inspection, and mutation commands.</li>
 <li>HELP, command reflection, function references, and <code>CMDHELPCHK</code>.</li>
 <li>relation-aware browsing through <code>ERSATZ</code> / <code>RBROWSE</code>.</li>
-<li>table listing and browsing through <code>SMARTLIST</code>, <code>SMARTBROWSE</code>, <code>SM</code>, <code>SMART</code>, <code>SIMPLEBROWSE</code>, <code>SB</code>, <code>BROWSE</code>, <code>BROWSER</code>, and <code>BROWSETUI</code>.</li>
+<li>table listing and browsing through <code>SMARTLIST</code>, <code>SMARTBROWSER</code> (<code>SM</code> or <code>SMART</code>), <code>SIMPLEBROWSER</code> (<code>SB</code>), <code>BROWSE</code>, <code>BROWSER</code>, and <code>BROWSETUI</code>.</li>
 <li>workspace save/load behavior and relation state.</li>
 <li>metadata validation, data dictionary work, and generated reports.</li>
 <li>TUI, wxWidgets, and Python/Tk GUI lanes over the same runtime concepts.</li>
@@ -26,8 +26,8 @@ API teaching lane. See <a href="/docs/engine/python-integration">Python Integrat
 <h2 id="runtime-footprint"><a class="no-underline" href="#runtime-footprint">Runtime footprint</a></h2>
 <p>The current Windows release build is intentionally more than a thin launcher.
 <code>dottalkpp.exe</code> carries the command shell, DBF runtime surface, scripting,
-SelfDoc/HELP, metadata, workspace, relation, browser, and TUI hooks. SQLite and
-LMDB are kept as separate DLL dependencies rather than being folded into the
+SelfDoc/HELP, metadata, workspace, relation, browser, and TUI hooks. SQLite, LMDB and
+libsodium are kept as separate DLLs rather than being folded into the
 executable.</p>
 <p>See <a href="/docs/engine/runtime-footprint">Runtime Footprint and Dependencies</a>.</p>
 <h2 id="references"><a class="no-underline" href="#references">References</a></h2>
@@ -42,6 +42,6 @@ executable.</p>
 <li><a href="/docs/dottalk/examples">Examples</a></li>
 <li><a href="/docs/dottalk/curriculum">Curriculum</a></li>
 <li><a href="https://github.com/deraldg/x64base">Public GitHub repo: deraldg/x64base</a></li>
-</ul>0:{"rsc":["$","$1","c",{"children":[["$","div",null,{"children":[["$","nav",null,{"aria-label":"Breadcrumb","className":"mb-6 text-sm text-muted","children":["$","ol",null,{"className":"flex flex-wrap items-center gap-2","children":[["$","li","/",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/?v=8aedb9368d28","children":"Home"}],["$","span",null,{"className":"text-border","children":"/"}]]}],["$","li","/products",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/products/?v=8aedb9368d28","children":"Products"}],["$","span",null,{"className":"text-border","children":"/"}]]}],["$","li","/products/dottalk",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/products/dottalk/?v=8aedb9368d28","children":"DotTalk++"}],null]}]]}]}],["$","h1",null,{"className":"text-3xl font-semibold tracking-tight","children":"DotTalk++"}],["$","p",null,{"className":"mt-2 text-muted","children":"The canonical command shell, scripting surface, and teaching runtime for x64base."}],null,["$","div",null,{"className":"mt-8","children":["$","article",null,{"className":"prose dark:prose-invert max-w-none prose-a:text-brand prose-a:no-underline hover:prose-a:underline prose-code:break-words prose-code:whitespace-normal prose-code:rounded prose-code:bg-bg/50 prose-code:px-1 prose-code:py-0.5 prose-code:before:content-none prose-code:after:content-none prose-pre:border prose-pre:border-border prose-pre:bg-bg/30 prose-pre:text-fg [&_pre_code]:text-fg [&_pre_code_span]:text-inherit [&_pre_code]:whitespace-pre-wrap","dangerouslySetInnerHTML":{"__html":"$2"},"children":null}]}]]}],null,"$L3"]}],"isPartial":false,"staleTime":300,"varyParams":null,"buildId":"vh5P_wEXyLlckE5gQdGYh"}
+</ul>0:{"rsc":["$","$1","c",{"children":[["$","div",null,{"children":[["$","nav",null,{"aria-label":"Breadcrumb","className":"mb-6 text-sm text-muted","children":["$","ol",null,{"className":"flex flex-wrap items-center gap-2","children":[["$","li","/",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/?v=22dd6bdc73f8","children":"Home"}],["$","span",null,{"className":"text-border","children":"/"}]]}],["$","li","/products",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/products/?v=22dd6bdc73f8","children":"Products"}],["$","span",null,{"className":"text-border","children":"/"}]]}],["$","li","/products/dottalk",{"className":"flex items-center gap-2","children":[["$","a",null,{"className":"hover:text-fg","href":"/products/dottalk/?v=22dd6bdc73f8","children":"DotTalk++"}],null]}]]}]}],["$","h1",null,{"className":"text-3xl font-semibold tracking-tight","children":"DotTalk++"}],["$","p",null,{"className":"mt-2 text-muted","children":"The canonical command shell, scripting surface, and teaching runtime for x64base."}],null,["$","div",null,{"className":"mt-8","children":["$","article",null,{"className":"prose dark:prose-invert max-w-none prose-a:text-brand prose-a:no-underline hover:prose-a:underline prose-code:break-words prose-code:whitespace-normal prose-code:rounded prose-code:bg-bg/50 prose-code:px-1 prose-code:py-0.5 prose-code:before:content-none prose-code:after:content-none prose-pre:border prose-pre:border-border prose-pre:bg-bg/30 prose-pre:text-fg [&_pre_code]:text-fg [&_pre_code_span]:text-inherit [&_pre_code]:whitespace-pre-wrap","dangerouslySetInnerHTML":{"__html":"$2"},"children":null}]}]]}],null,"$L3"]}],"isPartial":false,"staleTime":300,"varyParams":null,"buildId":"8-cDmFn2MxpeigSoLeZUe"}
 3:["$","$L4",null,{"children":["$","$5",null,{"name":"Next.MetadataOutlet","children":"$@6"}]}]
 6:null
