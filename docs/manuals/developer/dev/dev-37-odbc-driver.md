@@ -210,8 +210,8 @@ field types to ODBC types; the storage types themselves are dev-08's subject
 - A result column outside the decodable types is refused `0A000`
   (`driver.cpp:2077-2078`).
 - A datetime (T) column is `SQL_TYPE_TIMESTAMP`, size 23, 3 decimals, always
-  UTC (DQ-0250 step 5, 2026-12-22; driver 0.3.8 and earlier refused to read
-  it, `0A000`). `timestamp_struct` in `driver.cpp` parses the text with the
+  UTC (DQ-0250 step 5, 2026-12-22; read since driver 0.3.9; 0.3.8 and
+  earlier refused it, `0A000`). `timestamp_struct` in `driver.cpp` parses the text with the
   same rule the index keys use (`include/xindex/datetime_key.hpp`).
 
 **NULL and blank.** ODBC has no "blank"; xBase has no NULL in most fields.

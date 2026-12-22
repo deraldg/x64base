@@ -17,8 +17,8 @@ that index. If a table already held milliseconds, for example one written by
 FoxPro, also run `CNX REBUILD` on a CNX index and `BUILDCOL` on a column copy.
 Nothing warns you about those two. Other indexes need nothing.
 
-The ODBC driver reads datetime columns in a release newer than 0.3.8; driver
-0.3.8 and earlier cannot. Update the driver at the same time as the program if
+The ODBC driver reads datetime columns from version 0.3.9 on; driver 0.3.8 and
+earlier cannot. Update the driver at the same time as the program if
 you use the LMDB one: an older driver refuses a table whose datetime index was
 rebuilt.
 
