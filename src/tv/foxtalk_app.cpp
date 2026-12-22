@@ -509,6 +509,7 @@ TDeskTop* TFoxtalkApp::initDeskTop(TRect bounds)
 void TFoxtalkApp::idle()
 {
     TApplication::idle();
+    relayoutIfDesktopResized();
     std::cout.flush();
     std::cerr.flush();
     // printf and fprintf use the C files. Flush them before the window
@@ -913,6 +914,30 @@ void TFoxtalkApp::saveStateFromWindows()
         layout_.command.w = cmdWin_->size.x;
         layout_.command.h = cmdWin_->size.y;
         layout_.command.zoomed = false;
+    }
+}
+
+// A terminal resize after startup (a phone's on-screen keyboard opening, a
+// rotation, a dragged terminal edge) left every pane at its old size: the
+// Command window could end up below the screen, so typed text went nowhere
+// visible. When the desktop size changes, lay the panes out again for the new
+// size, the same way a fresh start would, and keep the command line focused.
+void TFoxtalkApp::relayoutIfDesktopResized()
+{
+    if (!deskTop || savedGeometryMatchesDesktop())
+        return;
+
+    applyStateToWindows();  // reflows output and command to the new size
+
+    if (wsWin_) {
+        TRect r = rectFromGeometry(canonicalWorkspaceGeometry());
+        wsWin_->locate(r);
+    }
+
+    if (cmdWin_) {
+        cmdWin_->show();
+        cmdWin_->select();
+        cmdWin_->focusInput();
     }
 }
 
