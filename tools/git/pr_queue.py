@@ -27,6 +27,13 @@ How the order is decided
   3. Shared files: two open PRs that change the same path are flagged; the
      later one should be re-checked after the earlier one merges.
   4. Otherwise oldest first.
+  5. One line for the site branch (SERIAL_BASES, owner "yea" 2026-12-22): of the
+     PRs into it, only the first is offered, and only once it contains the
+     branch's newest commit. The others wait. GitHub's own merge queue would do
+     this, but it is for organization repositories only. A PR that is blocked,
+     or waits for a PR elsewhere, does not hold up the line.
+     --site-hold "<who>" (PR-Queue.ps1 passes it while the site conch is taken)
+     makes the whole line wait: a publish is running.
 
 States
   READY    nothing open ahead of it, not a draft, no conflict, checks not red
@@ -77,6 +84,11 @@ qc = _load_core()
 
 DEFAULT_REPO = "deraldg/x64base"
 
+# The x64base.com source branch, as SITE_BRANCH in the site's
+# scripts/publish-github-pages.mjs. PRs into a branch listed here merge one at a time.
+SITE_BRANCH = "claude/project-thread-s6mew5"
+SERIAL_BASES = {SITE_BRANCH}
+
 # Separators stay on one line: "[\s,;and]*" let a match run over the newline and eat
 # the "D" of the next "Depends-on:" line (the class holds a, n, d and the pattern is
 # case-blind), so a second Depends-on line was silently ignored (PR 375, 2026-12-17).
@@ -111,6 +123,7 @@ class Pr:
     mergeable_state: str = ""   # clean, dirty, blocked, unstable, behind, unknown, ""
     checks: str = ""            # green, red, running, none
     url: str = ""
+    behind: int = 0             # commits its base has that it lacks (read for SERIAL_BASES only)
     # filled in by order_queue
     depends: list[int] = field(default_factory=list)
     shared: list[int] = field(default_factory=list)
@@ -141,11 +154,13 @@ def declared_depends(body: str) -> list[int]:
     return out
 
 
-def order_queue(prs: list[Pr], closed_state: dict[int, str] | None = None) -> list[Pr]:
+def order_queue(prs: list[Pr], closed_state: dict[int, str] | None = None,
+                site_hold: str = "") -> list[Pr]:
     """Give every PR its dependencies, state, reasons and merge position.
 
     closed_state maps a dependency number that is NOT open to "merged" or
     "closed" (closed without merging). Unknown numbers count as "missing".
+    site_hold names who holds the site conch, or "" when it is free.
     """
     closed_state = closed_state or {}
     by_num = {p.number: p for p in prs}
@@ -176,6 +191,7 @@ def order_queue(prs: list[Pr], closed_state: dict[int, str] | None = None) -> li
 
     # States, in queue order, so "WAIT" can see what is ahead.
     seen_files: dict[str, int] = {}
+    first_in_line: dict[str, int] = {}
     for i, p in enumerate(placed, 1):
         p.position = i
         blocked: list[str] = []
@@ -214,11 +230,24 @@ def order_queue(prs: list[Pr], closed_state: dict[int, str] | None = None) -> li
         elif waiting:
             p.state = "WAIT"
             p.why.insert(0, "merge " + ", ".join(waiting) + " first")
+        elif p.base == SITE_BRANCH and site_hold:
+            p.state = "WAIT"
+            p.why.insert(0, f"hold site merges: {site_hold}")
+        elif p.base in SERIAL_BASES and p.base in first_in_line:
+            p.state = "WAIT"
+            p.why.insert(0, f"behind #{first_in_line[p.base]} in the line for {p.base}")
+        elif p.base in SERIAL_BASES and p.behind:
+            first_in_line[p.base] = p.number
+            p.state = "WAIT"
+            p.why.insert(0, f"first in line, but {p.behind} commit(s) behind {p.base}: its author "
+                            "merges that branch in (or Update branch on GitHub), then it is offered")
         elif p.checks == "running":
             p.state = "WAIT"
             p.why.insert(0, "checks still running")
+            first_in_line.setdefault(p.base, p.number)
         else:
             p.state = "READY"
+            first_in_line.setdefault(p.base, p.number)
             if p.mergeable_state in ("", "unknown"):
                 p.why.append("GitHub has not computed mergeability yet")
             if not p.why:
@@ -275,6 +304,12 @@ def checks_state(repo: str, sha: str) -> str:
     return "green"
 
 
+def commits_behind(repo: str, base: str, sha: str) -> int:
+    """How many commits of the base branch the PR's head does not contain."""
+    # per_page=1: only the count is used, not the commits
+    return int(gh_get(f"repos/{repo}/compare/{base}...{sha}?per_page=1")["behind_by"])
+
+
 def load(repo: str) -> tuple[list[Pr], dict[int, str]]:
     prs: list[Pr] = []
     for raw in gh_pages(f"repos/{repo}/pulls?state=open"):
@@ -293,6 +328,8 @@ def load(repo: str) -> tuple[list[Pr], dict[int, str]]:
             mergeable_state=(detail.get("mergeable_state") or ""),
             checks=checks_state(repo, raw["head"]["sha"]),
             url=raw.get("html_url", ""),
+            behind=commits_behind(repo, raw["base"]["ref"], raw["head"]["sha"])
+            if raw["base"]["ref"] in SERIAL_BASES else 0,
         ))
     # GitHub computes mergeability lazily: the first GET starts it, so ask once more.
     if any(p.mergeable_state in ("", "unknown") for p in prs):
@@ -559,6 +596,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--markdown", action="store_true")
     ap.add_argument("--no-record", action="store_true", help="do not write the run to the x64 tables")
+    ap.add_argument("--site-hold", default="", metavar="WHO",
+                    help="who holds the site conch: PRs into the site branch wait")
     a = ap.parse_args(argv)
     root = Path(a.root)
     exe = resolve_exe(root, a.exe)
@@ -591,7 +630,7 @@ def main(argv: list[str] | None = None) -> int:
     except RuntimeError as e:
         print(f"STOP: could not read GitHub: {e}", file=sys.stderr)
         return 2
-    placed = order_queue(prs, closed)
+    placed = order_queue(prs, closed, a.site_hold)
 
     ledger = ""
     if not a.no_record:
@@ -619,7 +658,8 @@ def main(argv: list[str] | None = None) -> int:
             print(f"Merge next: #{p.number}  {p.title}")
             print(f"  {p.url}")
             print(f"  why: {'; '.join(p.why)}")
-            print("After merging: .\\Sync-Development.ps1, then .\\PR-Queue.ps1 -Next again.")
+            sync = "" if p.base == SITE_BRANCH else ".\\Sync-Development.ps1, then "
+            print(f"After merging: {sync}.\\PR-Queue.ps1 -Next again.")
     elif not placed:
         print(f"No open pull requests on {a.repo}.")
     else:

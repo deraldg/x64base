@@ -107,6 +107,35 @@ class OrderTests(unittest.TestCase):
         got, _ = order(pr(1, "a", body="Depends-on: #2"), pr(2, "b", body="Depends-on: #1"), pr(3, "c"))
         self.assertEqual(sorted(got), [(1, "BLOCKED"), (2, "BLOCKED"), (3, "READY")])
 
+    def test_site_prs_merge_one_at_a_time(self):
+        site = pq.SITE_BRANCH
+        got, by = order(pr(1, "a", base=site), pr(2, "b", base=site), pr(3, "c"), pr(4, "d"))
+        self.assertEqual(got, [(1, "READY"), (2, "WAIT"), (3, "READY"), (4, "READY")])
+        self.assertIn("behind #1 in the line", by[2].why[0])
+
+    def test_first_site_pr_must_contain_the_branch_tip(self):
+        site = pq.SITE_BRANCH
+        got, by = order(pr(1, "a", base=site, behind=2), pr(2, "b", base=site))
+        self.assertEqual(got, [(1, "WAIT"), (2, "WAIT")])
+        self.assertIn("2 commit(s) behind", by[1].why[0])
+        self.assertIn("behind #1", by[2].why[0])
+
+    def test_running_checks_keep_the_place_in_line(self):
+        site = pq.SITE_BRANCH
+        got, _ = order(pr(1, "a", base=site, checks="running"), pr(2, "b", base=site))
+        self.assertEqual(got, [(1, "WAIT"), (2, "WAIT")])
+
+    def test_blocked_or_waiting_site_pr_does_not_hold_the_line(self):
+        site = pq.SITE_BRANCH
+        got, _ = order(pr(1, "a", base=site, draft=True), pr(2, "b", base=site, mergeable_state="dirty"),
+                       pr(3, "c", base=site, body="Depends-on: #9"), pr(4, "d", base=site), pr(9, "e"))
+        self.assertEqual(dict(got), {1: "BLOCKED", 2: "BLOCKED", 3: "WAIT", 4: "READY", 9: "READY"})
+
+    def test_publish_holds_only_site_prs(self):
+        placed = pq.order_queue([pr(1, "a", base=pq.SITE_BRANCH), pr(2, "b")], {}, "member.x is publishing")
+        self.assertEqual([(p.number, p.state) for p in placed], [(1, "WAIT"), (2, "READY")])
+        self.assertIn("hold site merges: member.x is publishing", placed[0].why[0])
+
     def test_agent_from_branch(self):
         self.assertEqual(pr(1, "a", head="codex/mw-0").agent, "Codex")
         self.assertEqual(pr(1, "a", head="copilot/x").agent, "Copilot")

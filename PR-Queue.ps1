@@ -44,5 +44,20 @@ if ($Markdown) { $argsList += '--markdown' }
 if ($Json) { $argsList += '--json' }
 if ($NoRecord) { $argsList += '--no-record' }
 if ($Exe) { $argsList += @('--exe', $Exe) }
+if ($Mode -eq 'show') {
+  # While someone holds the site conch (a publish, usually), site PRs wait
+  # (owner "yea" 2026-12-22). Read-only; no answer from the daemon means no hold.
+  $hold = & {
+    try {
+      . (Join-Path $root 'tools/git/Assert-GitReady.ps1')
+      $r = Invoke-ConchLine -Line 'STATUS git:x64base-site' -Cred (Get-ConchCredential) -TimeoutMs 5000
+      if ($r.Error) { throw $r.Error }
+      foreach ($l in $r.Lines) {
+        if ($l -match '^git:x64base-site HELD ') { "$(Get-ConchField $l 'holder') holds the site conch ($(Get-ConchField $l 'session'))" }
+      }
+    } catch { Write-Warning "site conch not checked: $($_.Exception.Message)" }
+  }
+  if ($hold) { $argsList += @('--site-hold', "$hold") }
+}
 & $py @argsList
 exit $LASTEXITCODE
